@@ -72,6 +72,8 @@ pub(crate) enum Func {
     Cell,
     /// A string function (`left`, `mid`, `text`, ...).
     Str(StrFn),
+    /// A sum given to `date` or `time`: not a function that a formula can name.
+    DateArg,
 }
 
 pub(crate) enum Resolved {
@@ -84,7 +86,7 @@ pub(crate) enum Resolved {
 pub(crate) fn resolve(name: &str, argc: usize) -> Resolved {
     if name.eq_ignore_ascii_case("round") {
         return match argc {
-            1 => Resolved::Found(Func::U(nint), "round"),
+            1 => Resolved::Found(Func::U(f64::round), "round"),
             2 => Resolved::Found(Func::B(round_digits), "round"),
             _ => Resolved::BadArity { name: "round", expected: "1 or 2 arguments".into() },
         };
@@ -112,7 +114,7 @@ pub(crate) fn resolve(name: &str, argc: usize) -> Resolved {
 
 fn arity(f: Func) -> (usize, usize) {
     match f {
-        Func::U(_) | Func::Agg(_) => (1, 1),
+        Func::U(_) | Func::Agg(_) | Func::DateArg => (1, 1),
         Func::B(_) => (2, 2),
         Func::MinMax { .. } => (1, usize::MAX),
         Func::IfElse => (3, 3),
@@ -120,7 +122,7 @@ fn arity(f: Func) -> (usize, usize) {
         Func::Vec(VecFn::Shift) => (2, 2),
         Func::Vec(_) => (1, 1),
         Func::N(_, k) => (k, k),
-        Func::Lookup => (3, 3),
+        Func::Lookup => (2, 3),
         Func::Cell => (2, 2),
         Func::Str(f) => f.arity(),
     }
@@ -145,12 +147,12 @@ static TABLE: &[(&str, Func)] = &[
     ("sinh", Func::U(f64::sinh)),
     ("cosh", Func::U(f64::cosh)),
     ("tanh", Func::U(f64::tanh)),
-    ("asinh", Func::U(f64::asinh)),
-    ("acosh", Func::U(f64::acosh)),
-    ("atanh", Func::U(f64::atanh)),
+    ("asinh", Func::U(asinh)),
+    ("acosh", Func::U(acosh)),
+    ("atanh", Func::U(atanh)),
     ("degrees", Func::U(f64::to_degrees)),
     ("radians", Func::U(f64::to_radians)),
-    ("int", Func::U(f64::trunc)),
+    ("int", Func::U(int)),
     ("nint", Func::U(nint)),
     ("floor", Func::U(f64::floor)),
     ("ceil", Func::U(f64::ceil)),
@@ -226,6 +228,7 @@ static TABLE: &[(&str, Func)] = &[
     ("rnd", Func::Rand { gauss: false }),
     ("grnd", Func::Rand { gauss: true }),
     ("lookup", Func::Lookup),
+    // `lookup(x, ref)` without a result column returns the matched ref value (measured).
     ("cell", Func::Cell),
     ("distance", Func::N(distance, 4)),
 ];
@@ -296,11 +299,19 @@ pub(crate) fn apply_bin(op: BinOp, a: f64, b: f64) -> f64 {
         BinOp::Ge => f64::from(ordered(a) >= ordered(b)),
         // A missing value equals another missing value (so `col(A)==1/0` finds the gaps), and Origin's stored
         // missing number (T685: `col(A)==-1.23456789e-300` is 1 on a gap).
-        BinOp::Eq => f64::from(ordered(a) == ordered(b)),
-        BinOp::Ne => f64::from(ordered(a) != ordered(b)),
+        BinOp::Eq => f64::from(nearly_equal(ordered(a), ordered(b))),
+        BinOp::Ne => f64::from(!nearly_equal(ordered(a), ordered(b))),
         BinOp::And => f64::from(truthy(a) && truthy(b)),
         BinOp::Or => f64::from(truthy(a) || truthy(b)),
     }
+}
+
+/// Origin's `==`: equal within 2e-14 of the larger magnitude (measured: at 1, 90 ulps apart are equal
+/// and 92 are not; at 1.9, 168 are and 176 are not). Zero equals only itself, and an infinity only the same
+/// infinity. `<` and `>` are exact.
+#[inline]
+fn nearly_equal(a: f64, b: f64) -> bool {
+    a == b || (a.is_finite() && b.is_finite() && (a - b).abs() <= 2.0e-14 * a.abs().max(b.abs()))
 }
 
 /// `min`/`max` of two numbers; a missing value on either side gives missing.
@@ -334,8 +345,36 @@ fn log2(x: f64) -> f64 {
     if x <= 0.0 { NA } else { x.log2() }
 }
 
+/// Origin's `int` and `nint` work in 32 bits and stop at its ends (measured: `int(1e10)` is 2147483647).
+fn to_i32_range(x: f64) -> f64 {
+    if x.is_nan() { NA } else { x.clamp(f64::from(i32::MIN), f64::from(i32::MAX)) }
+}
+
+fn int(x: f64) -> f64 {
+    to_i32_range(x.trunc())
+}
+
+/// Origin's `nint` adds a half and truncates, so 0.49999999999999994 is 1 (measured).
 fn nint(x: f64) -> f64 {
-    x.round()
+    if x.is_nan() {
+        return NA;
+    }
+    to_i32_range((x.abs() + 0.5).floor().copysign(x))
+}
+
+/// Origin computes the inverse hyperbolic functions from the textbook logarithms, so `asinh(1e-20)`
+/// is 0 and `atanh(1e-10)` is 1.000000082740371e-10 (measured).
+fn asinh(x: f64) -> f64 {
+    (x + (x * x + 1.0).sqrt()).ln()
+}
+
+/// The half-angle form reproduces Origin next to 1, where `ln(x + sqrt(x*x - 1))` does not.
+fn acosh(x: f64) -> f64 {
+    if x < 1.0 { NA } else { 2.0 * (((x + 1.0) / 2.0).sqrt() + ((x - 1.0) / 2.0).sqrt()).ln() }
+}
+
+fn atanh(x: f64) -> f64 {
+    if x.abs() >= 1.0 { NA } else { 0.5 * ((1.0 + x).ln() - (1.0 - x).ln()) }
 }
 
 fn round_digits(x: f64, n: f64) -> f64 {
@@ -352,10 +391,10 @@ fn round_digits(x: f64, n: f64) -> f64 {
     if r.is_finite() { r } else { x }
 }
 
+/// A missing value reads as Origin's stored (negative) missing number, so its sign is -1 (measured).
 fn sign(x: f64) -> f64 {
-    if x.is_nan() {
-        NA
-    } else if x > 0.0 {
+    let x = ordered(x);
+    if x > 0.0 {
         1.0
     } else if x < 0.0 {
         -1.0
@@ -473,7 +512,9 @@ pub(crate) fn erfc(x: f64) -> f64 {
     if x < 0.0 {
         return 2.0 - erfc(-x);
     }
-    if x < 1.5 { 1.0 - erf_series(x) } else { erfc_cf(x) }
+    let v = if x < 1.5 { 1.0 - erf_series(x) } else { erfc_cf(x) };
+    // Origin flushes a denormal to zero: erfc(27) is 0 (measured).
+    if v < f64::MIN_POSITIVE { 0.0 } else { v }
 }
 
 /// `erf(x) = 2/sqrt(pi) * exp(-x^2) * sum 2^n x^(2n+1) / (2n+1)!!`, all terms positive.
@@ -622,7 +663,17 @@ fn bessel(order: u32, x: f64) -> f64 {
         return NA;
     }
     let a = x.abs();
-    let v = if a < 50.0 {
+    let v = if a < 1.0 {
+        // The power series: exact 0 for J1(0), and no cancellation for tiny arguments.
+        let q = -a * a / 4.0;
+        let mut term = if order == 0 { 1.0 } else { a / 2.0 };
+        let mut sum = term;
+        for k in 1..=20u32 {
+            term *= q / f64::from(k * (k + order));
+            sum += term;
+        }
+        sum
+    } else if a < 50.0 {
         let n = a as usize + 48;
         let step = 2.0 * PI / n as f64;
         let nu = f64::from(order);
@@ -671,13 +722,11 @@ fn bessel_j1(x: f64) -> f64 {
 // Factorial, dates, distance
 // ---------------------------------------------------------------------------------------------
 
-/// Factorial of the whole part. Negative, missing or above 170 (overflow) gives missing.
+/// Factorial of the whole part. A negative whole part or above 170 (overflow) gives missing; a missing
+/// input reads as the stored missing number (-1.2e-300), whose whole part is 0, so it gives 1 (measured).
 fn fact(x: f64) -> f64 {
-    if x.is_nan() || x < 0.0 {
-        return NA;
-    }
-    let n = x.trunc();
-    if n > 170.0 {
+    let n = ordered(x).trunc();
+    if !(0.0..=170.0).contains(&n) {
         return NA;
     }
     let mut r = 1.0;
@@ -728,21 +777,32 @@ fn days_in_month(y: i64, m: i64) -> i64 {
     }
 }
 
-/// `date(y, m, d)`: the date number at midnight; an impossible date is missing.
+/// `date(y, m, d)`: the date number at midnight; an impossible date is missing. As Origin (measured):
+/// each argument is rounded, a missing one reads 0, and a year from 0 to 99 is 2000 to 2049 below 50
+/// and 1950 to 1999 from 50.
 fn date_fn(a: &[f64]) -> f64 {
-    if a.iter().any(|v| !v.is_finite()) || a[0].abs() > 1.0e6 {
+    let part = |v: f64| if v.is_nan() { 0.0 } else { v.round() };
+    let (mut y, m, d) = (part(a[0]), part(a[1]), part(a[2]));
+    if !(0.0..=9999.0).contains(&y) || !(1.0..=12.0).contains(&m) || !(1.0..=31.0).contains(&d) {
         return NA;
     }
-    let (y, m, d) = (a[0].trunc() as i64, a[1].trunc() as i64, a[2].trunc() as i64);
-    if !(1..=12).contains(&m) || d < 1 || d > days_in_month(y, m) {
+    if y < 100.0 {
+        // Origin's pivot (measured: 44 is 2044, 45 is 1945), after the rounding (44.5 is 1945).
+        y += if y < 45.0 { 2000.0 } else { 1900.0 };
+    }
+    let (y, m, d) = (y as i64, m as i64, d as i64);
+    if d > days_in_month(y, m) {
         return NA;
     }
     days_from_civil(y, m, d) as f64 + UNIX_EPOCH_VALUE
 }
 
-/// `time(h, m, s)`: the fraction of a day. Not wrapped: `time(25,0,0)` is above 1.
+/// `time(h, m, s)`: the fraction of a day. Not wrapped: `time(25,0,0)` is above 1. As Origin
+/// (measured): hours and minutes are rounded, seconds are not; a missing hour or minute reads 0.
 fn time_fn(a: &[f64]) -> f64 {
-    (a[0] * 3600.0 + a[1] * 60.0 + a[2]) / 86_400.0
+    let part = |v: f64| if v.is_nan() { 0.0 } else { v.round() };
+    let v = (part(a[0]) * 3600.0 + part(a[1]) * 60.0 + ordered(a[2])) / 86_400.0;
+    finite(v)
 }
 
 /// What `year`, `month`, `day`, `weekday`, `hour`, `minute` and `second` return for a number with no
@@ -832,7 +892,9 @@ pub(crate) fn system_now() -> f64 {
 
 /// `distance(x1, y1, x2, y2)`: Euclidean distance.
 fn distance(a: &[f64]) -> f64 {
-    (a[2] - a[0]).hypot(a[3] - a[1])
+    // The plain square root of the squares, as Origin (measured: points 1e200 apart give missing).
+    let (dx, dy) = (a[2] - a[0], a[3] - a[1]);
+    (dx * dx + dy * dy).sqrt()
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -852,22 +914,13 @@ fn vec_fn_raw(kind: VecFn, x: &[f64], n: f64) -> Vec<f64> {
         VecFn::Cumsum => {
             // The running sum skips missing values; a missing input row stays missing.
             let mut acc = 0.0;
-            let mut comp = 0.0;
             x.iter()
                 .map(|&v| {
                     if v.is_nan() {
                         return NA;
                     }
-                    let t = acc + v;
-                    if !t.is_finite() {
-                        comp = 0.0;
-                    } else if acc.abs() >= v.abs() {
-                        comp += (acc - t) + v;
-                    } else {
-                        comp += (v - t) + acc;
-                    }
-                    acc = t;
-                    acc + comp
+                    acc += v;
+                    acc
                 })
                 .collect()
         }
@@ -933,31 +986,24 @@ pub(crate) fn normal(state: &std::cell::Cell<u64>) -> f64 {
 // Aggregates and cumulative functions
 // ---------------------------------------------------------------------------------------------
 
-/// Sum of the non-missing values (Neumaier compensated summation) and their count.
-/// With an infinite value the plain sum is returned (infinite, or missing for `inf - inf`),
-/// because the compensation term would turn it into a missing value.
+/// Sum of the non-missing values and their count, added one after another in row order: that is
+/// Origin's sum, rounding and all (measured: `total` of 1e16, 1, 1, 1, -1e16 is 0).
 fn sum_count(data: &[f64]) -> (f64, usize) {
-    if data.iter().any(|x| x.is_infinite()) {
-        let valid = data.iter().filter(|x| !x.is_nan());
-        return (valid.clone().sum::<f64>(), valid.count());
-    }
-    let mut sum = 0.0;
-    let mut comp = 0.0;
-    let mut n = 0;
-    for &x in data {
-        if x.is_nan() {
-            continue;
-        }
+    data.iter().filter(|x| !x.is_nan()).fold((0.0, 0), |(s, n), &x| (s + x, n + 1))
+}
+
+/// Sum of squared deviations from the mean by Welford's recurrence, in the order of operations that
+/// reproduces Origin's `stddev` to the last bit (measured on random columns).
+fn squared_deviations(data: &[f64]) -> (f64, usize) {
+    let (mut mean, mut ss, mut n) = (0.0, 0.0, 0usize);
+    for &x in data.iter().filter(|x| !x.is_nan()) {
         n += 1;
-        let t = sum + x;
-        if sum.abs() >= x.abs() {
-            comp += (sum - t) + x;
-        } else {
-            comp += (x - t) + sum;
-        }
-        sum = t;
+        let k = n as f64;
+        let d = x - mean;
+        ss += (d / k) * (k - 1.0) * d;
+        mean += d / k;
     }
-    (sum + comp, n)
+    (ss, n)
 }
 
 /// Reduces `data` to one number, ignoring missing values.
@@ -975,17 +1021,10 @@ fn aggregate_raw(kind: Agg, data: &[f64]) -> f64 {
             if n == 0 { NA } else { s / n as f64 }
         }
         Agg::Var | Agg::Sd | Agg::Sdp | Agg::Sem => {
-            let (s, n) = sum_count(data);
+            let (ss, n) = squared_deviations(data);
             if n < 2 && !(kind == Agg::Sdp && n == 1) {
                 return NA;
             }
-            let mean = s / n as f64;
-            if !mean.is_finite() {
-                // An infinite value makes the spread undefined, not zero.
-                return NA;
-            }
-            let dev: Vec<f64> = data.iter().filter(|x| !x.is_nan()).map(|x| (x - mean) * (x - mean)).collect();
-            let ss = sum_count(&dev).0;
             match kind {
                 Agg::Var => ss / (n - 1) as f64,
                 Agg::Sd => (ss / (n - 1) as f64).sqrt(),

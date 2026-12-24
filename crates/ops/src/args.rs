@@ -195,6 +195,16 @@ pub enum BandKind {
     Both,
 }
 
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum AlgorithmKind {
+    /// Levenberg Marquardt.
+    Lm,
+    /// Simplex (Nelder-Mead).
+    Simplex,
+    /// Orthogonal distance regression: errors in x and in y.
+    Odr,
+}
+
 #[derive(Args, Debug)]
 pub struct FitArgs {
     /// A data file, a .argos project or an Origin .opj or .opju project. Not needed with --list.
@@ -234,8 +244,8 @@ pub struct FitArgs {
     /// columns, or one per --y column in the same order.
     #[arg(long, value_delimiter = ',', value_name = "COLUMNS")]
     pub yerr: Vec<String>,
-    /// The X-error column for --model linearx (a straight line fitted with errors in x and y), by
-    /// short or long name; without it the sheet's own X-error column is used.
+    /// The X-error column for --algorithm odr or --model linearx (a straight line fitted with errors in x and y),
+    /// by short or long name; without it the sheet's own X-error column is used.
     #[arg(long, value_name = "COLUMN")]
     pub xerr: Option<String>,
     /// Multiple linear regression of the first Y column on these independent variables
@@ -251,11 +261,12 @@ pub struct FitArgs {
     /// Akaike weights, BIC and the F-test.
     #[arg(long, value_name = "MODEL", conflicts_with_all = ["rank", "global"])]
     pub compare: Option<String>,
-    /// Rank these built-in functions on the first Y column by AICc (comma-separated names).
+    /// Rank these built-in functions on the first Y column by BIC (comma-separated names).
     #[arg(long, value_delimiter = ',', value_name = "FUNCTIONS", conflicts_with = "global")]
     pub rank: Vec<String>,
     /// Do not scale the parameter errors by sqrt(reduced chi-square) (Origin's default is to scale;
-    /// without weights Origin always scales, so this only matters with --weight).
+    /// without weights Origin always scales, so this only matters with --weight). Not for
+    /// --model linearx, which scales only when the reduced chi-square is above 1, as Origin does.
     #[arg(long)]
     pub no_scale_errors: bool,
     /// Add the covariance matrix of the parameters to the parameter sheet (Origin's Covariance
@@ -282,9 +293,13 @@ pub struct FitArgs {
     /// Confidence level of the bands in percent (95 means 95 %).
     #[arg(long, default_value_t = 95.0, value_name = "PERCENT")]
     pub level: f64,
-    /// Most iterations of a nonlinear fit.
-    #[arg(long, default_value_t = 400, value_name = "N")]
-    pub max_iterations: usize,
+    /// The iteration algorithm of a nonlinear fit. odr (orthogonal distance regression) fits one curve with
+    /// errors in x (--xerr) and y (--weight and --yerr); an error that is not given counts as 1.
+    #[arg(long, value_enum, default_value_t = AlgorithmKind::Lm)]
+    pub algorithm: AlgorithmKind,
+    /// Most iterations of a nonlinear fit (default 400; with --rank 100, Origin's limit there, but 400 with --algorithm odr).
+    #[arg(long, value_name = "N")]
+    pub max_iterations: Option<usize>,
     /// Convergence tolerance of a nonlinear fit.
     #[arg(long, default_value_t = 1e-9)]
     pub tolerance: f64,
@@ -1542,8 +1557,8 @@ pub enum ComparisonArg {
     HolmBonferroni,
     /// Sidak-Holm step-down (one-way ANOVA only).
     HolmSidak,
-    /// Dunnett: every group against the control group (see --control); one-way ANOVA only. Checked against
-    /// scipy, not Origin.
+    /// Dunnett: every group against the control group (see --control); one-way ANOVA and one-way repeated
+    /// measures ANOVA. Checked against Origin's repeated measures table (and scipy for unequal group sizes).
     Dunnett,
     /// No means comparison.
     None,
@@ -1831,6 +1846,24 @@ pub enum FftWindowArg {
     Hanning,
     Hamming,
     Blackman,
+}
+
+/// Graphs of an FFT result.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum FftGraphArg {
+    /// The amplitude above the phase.
+    AmplitudePhase,
+    /// The power above the phase.
+    PowerPhase,
+    /// Both parts in one panel.
+    RealImaginary,
+    Real,
+    Imaginary,
+    Magnitude,
+    Amplitude,
+    Phase,
+    Power,
+    Db,
 }
 
 /// FFT window correction.
@@ -2132,6 +2165,10 @@ pub enum AnalyzeTool {
     Fft {
         #[command(flatten)]
         target: TargetArgs,
+        /// The column with the imaginary part of the signal (without it the signal is real). A complex signal gives a
+        /// two-sided spectrum.
+        #[arg(long)]
+        imaginary: Option<String>,
         /// Sampling interval; by default the X step of the column (1 without an X column).
         #[arg(long)]
         interval: Option<f64>,
@@ -2145,6 +2182,9 @@ pub enum AnalyzeTool {
         /// All frequencies instead of 0 to the Nyquist frequency.
         #[arg(long)]
         two_sided: bool,
+        /// Insist on 0 to the Nyquist frequency (the default for a real signal): refused for a complex one.
+        #[arg(long, conflicts_with = "two_sided")]
+        one_sided: bool,
         /// Two-sided: keep the FFT order instead of putting zero in the middle.
         #[arg(long)]
         no_shift: bool,
@@ -2155,6 +2195,9 @@ pub enum AnalyzeTool {
         science: bool,
         #[arg(long, value_enum, default_value_t = FftPowerArg::Msa)]
         power: FftPowerArg,
+        /// Make these graphs of each result, comma-separated.
+        #[arg(long, value_enum, value_delimiter = ',', value_name = "KINDS")]
+        graphs: Vec<FftGraphArg>,
     },
     /// The inverse FFT of each column as the real part of a spectrum (Origin's Signal Processing >
     /// FFT > IFFT): time, real, imaginary, amplitude and phase in a new sheet.
@@ -2175,6 +2218,19 @@ pub enum AnalyzeTool {
         /// The +1 sign convention of the forward transform.
         #[arg(long)]
         science: bool,
+        /// Multiply the rows of the spectrum by this window before the transform; with --undo-window the window that
+        /// the FFT used.
+        #[arg(long, value_enum, default_value_t = FftWindowArg::Rectangle)]
+        window: FftWindowArg,
+        #[arg(long, value_enum, default_value_t = FftCorrectionArg::Amplitude)]
+        correction: FftCorrectionArg,
+        /// Divide the result by the window and correction of the FFT, to get the original signal back. Rows where the
+        /// window is 0 (the ends of Bartlett, Hanning and Blackman) are lost and stay missing.
+        #[arg(long)]
+        undo_window: bool,
+        /// Make these graphs of each result, comma-separated: amplitude-phase, real, imaginary, amplitude or phase.
+        #[arg(long, value_enum, value_delimiter = ',', value_name = "KINDS")]
+        graphs: Vec<FftGraphArg>,
     },
     /// Filter each column in the frequency domain (Origin's Signal Processing > FFT Filters), the
     /// result beside it. Frequencies left out take Origin's automatic values.
@@ -2803,8 +2859,8 @@ pub enum AnalyzeTool {
         /// End Points Weighted baseline: End Points(%), the share of the rows at each end.
         #[arg(long, default_value_t = 12.0)]
         end_points: f64,
-        /// Where a peak starts and ends: baseline (where the corrected curve reaches the baseline
-        /// or the valley to the next peak) or half-height.
+        /// Where a peak starts and ends: baseline (Origin's base markers: the first point below 0.8 x
+        /// the noise level, else the point nearest the baseline before the next peak) or half-height.
         #[arg(long, value_enum)]
         limits: Option<PeakLimitKind>,
         /// Add area, area percent, FWHM and limits of every peak.
@@ -3164,9 +3220,12 @@ pub enum AnalyzeTool {
         #[arg(long)]
         interaction: bool,
         /// One-way means comparison methods (comma-separated; `none` for no comparison; Tukey when not given).
-        /// Not offered for the two-way design. Dunnett is not offered.
+        /// Not offered for the two-way design.
         #[arg(long, value_enum, value_delimiter = ',')]
         comparison: Vec<ComparisonArg>,
+        /// Dunnett's control level: its number among the factor's levels, in the order they first appear, from 1.
+        #[arg(long, default_value_t = 1)]
+        control: usize,
         /// Significance level of the means comparisons.
         #[arg(long, default_value_t = 0.05)]
         comparison_alpha: f64,
@@ -4398,12 +4457,15 @@ pub struct MatrixArgs {
 pub enum MatrixAction {
     /// Add a new matrix (optionally filled by a formula) to a project, which is made if needed.
     New(NewArgs),
-    /// Convert worksheet columns (or XYZ columns on a regular grid) to a matrix.
+    /// Convert worksheet columns (or XYZ columns on a regular grid) to a matrix; --expand N joins every N
+    /// worksheet rows or columns.
     Convert(Box<ConvertArgs>),
     /// Change the size or the ranges of a matrix, or set its values by a formula in i, j, x and y.
     Set(SetArgs),
     /// Transpose, flip, rotate, expand or shrink a matrix.
     Transform(TransformArgs),
+    /// Apply one of Origin's special filters (3 x 3 average, Prewitt or Sobel) to a matrix.
+    Filter(MatrixFilterArgs),
     /// Write a matrix as worksheet columns (direct, or three XYZ columns).
     ToSheet(ToSheetArgs),
     /// Statistics of the numbers in a matrix: n, missing, mean, sd, min, max, sum.
@@ -4462,6 +4524,17 @@ pub enum LayoutArg {
     YAcross,
 }
 
+/// What `argos matrix convert --expand` joins.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum ExpandOrderArg {
+    /// Worksheet rows, into matrix rows.
+    #[value(alias = "row")]
+    Rows,
+    /// Worksheet columns, into matrix columns.
+    #[value(alias = "column", alias = "col")]
+    Columns,
+}
+
 #[derive(Args, Debug)]
 pub struct ConvertArgs {
     /// A data file, a .argos project or an Origin .opj project with the worksheet to convert.
@@ -4501,6 +4574,15 @@ pub struct ConvertArgs {
     /// Keep rows and columns that hold no number (Origin trims them).
     #[arg(long)]
     pub no_trim: bool,
+    /// Convert to Matrix > Expand: this many worksheet rows, end to end, make one matrix row (with
+    /// --order columns: this many worksheet columns, one under the other, make one matrix column).
+    #[arg(long, value_name = "N", allow_hyphen_values = true,
+          conflicts_with_all = ["xyz", "layout", "labels", "coords_in_first_column", "tolerance", "linear_fit",
+                                "no_trim"])]
+    pub expand: Option<String>,
+    /// What --expand joins.
+    #[arg(long, value_enum, default_value_t = ExpandOrderArg::Rows, requires = "expand")]
+    pub order: ExpandOrderArg,
     #[command(flatten)]
     pub read: ReadOptions,
 }
@@ -4567,6 +4649,51 @@ pub struct TransformArgs {
     /// coordinate.
     #[arg(long)]
     pub coordinates: bool,
+    /// Write the result here instead of back to the project.
+    #[arg(short, long)]
+    pub output: Option<PathBuf>,
+}
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum SpecialFilterArg {
+    /// The mean of the 3 x 3 cells around each cell.
+    Average,
+    /// The row above minus the row below, weights 1, 1, 1.
+    HorizontalPrewitt,
+    /// The column on the left minus the column on the right, weights 1, 1, 1.
+    VerticalPrewitt,
+    /// The row above minus the row below, weights 1, 2, 1.
+    HorizontalSobel,
+    /// The column on the left minus the column on the right, weights 1, 2, 1.
+    VerticalSobel,
+}
+
+/// What stands outside the matrix where a filter reaches over its border.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum FilterPaddingArg {
+    /// Zeros.
+    Zero,
+    /// Reflection; for these 3 x 3 filters the same numbers as repeat.
+    Map,
+    /// The border cells repeated.
+    Repeat,
+}
+
+#[derive(Args, Debug)]
+pub struct MatrixFilterArgs {
+    /// A .argos project (or .opj) that has a matrix.
+    pub project: PathBuf,
+    /// The filter.
+    #[arg(value_enum)]
+    pub filter: SpecialFilterArg,
+    #[command(flatten)]
+    pub target: MatrixTarget,
+    /// What stands outside the matrix where the filter reaches over its border.
+    #[arg(long, value_enum, default_value_t = FilterPaddingArg::Zero)]
+    pub padding: FilterPaddingArg,
+    /// Replace the values of the matrix instead of adding a new matrix window.
+    #[arg(long)]
+    pub in_place: bool,
     /// Write the result here instead of back to the project.
     #[arg(short, long)]
     pub output: Option<PathBuf>,

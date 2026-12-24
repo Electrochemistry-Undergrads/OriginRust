@@ -200,6 +200,10 @@ pub struct FitDialog {
     /// Every numeric column of the sheet, for the weight column of direct weighting.
     weight_choices: Vec<(ColumnId, String)>,
     weight_col: Option<ColumnId>,
+    /// The X-error column of an orthogonal distance regression; `None` takes the sheet's own, whose label is
+    /// `own_x_error`.
+    x_error_col: Option<ColumnId>,
+    own_x_error: Option<String>,
     /// The Y columns that can be fitted together with `y` (no fit results).
     dataset_choices: Vec<(ColumnId, String)>,
     /// Further columns fitted together with `y`.
@@ -247,16 +251,34 @@ pub struct FitDialog {
     message: Option<String>,
     /// Every message of the session, oldest first (the Messages tab).
     log: Vec<String>,
-    /// The table at the moment a trial converged; while the table still equals it, the fit is
-    /// converged and Done reports it as such.
-    converged_at: Option<Vec<ParamRow>>,
-    /// What the lower panel draws, with the request it was made for.
-    preview: Option<(FitRequest, Preview)>,
+    /// The table and the data ([`Self::stamps`]) at the moment a trial converged; while both are
+    /// still the same, the fit is converged and Done reports it as such.
+    converged_at: Option<(Vec<ParamRow>, Vec<Option<u64>>)>,
+    /// What the lower panel draws, with the request and data it was made for.
+    preview: Option<((FitRequest, Option<u64>), Preview)>,
+    /// What the fitted columns held when last read ([`Self::read_data`]).
+    data: Option<DataRead>,
     /// Iterations made by the Fit and 1 Iteration buttons since the function was chosen.
     iterations: usize,
     /// The parameter table and iteration count before each Fit / 1 Iteration press, newest
     /// last, for Revert.
     history: Vec<(Vec<ParamRow>, usize)>,
+    /// The damping (lambda) the last trial fit ended with and the fit it belongs to
+    /// ([`Self::session_key`]). Like Origin's NLFit window, the next trial and the fit that is written go
+    /// on with it; any change to what is fitted (the values of the points too) or to the table forgets it (T15,
+    /// `docs/spec/fitting.md` section 3).
+    damping: Option<(SessionKey, f64)>,
+}
+
+/// The requests of a fit without their output options, the shared parameters of a global fit and the
+/// stamps of the fitted values.
+type SessionKey = (Vec<FitRequest>, Option<Vec<String>>, Vec<Option<u64>>);
+
+/// [`Project::fit_data_stamp`] of each request, kept until the document or the requests change.
+struct DataRead {
+    revision: u64,
+    requests: Vec<FitRequest>,
+    stamps: Vec<Option<u64>>,
 }
 
 impl FitDialog {
@@ -356,6 +378,8 @@ impl FitDialog {
             correlation_matrix: false,
             weight_choices,
             weight_col,
+            x_error_col: None,
+            own_x_error: None,
             dataset_choices,
             extra: Vec::new(),
             multi_mode: MultiMode::Independent,
@@ -391,9 +415,11 @@ impl FitDialog {
             log: Vec::new(),
             converged_at: None,
             preview: None,
+            data: None,
 
             iterations: 0,
             history: Vec::new(),
+            damping: None,
         };
         d.column_changed(project);
         d.refresh_params();
@@ -408,6 +434,8 @@ impl FitDialog {
         };
         let index = sheet.column_index(self.y).expect("located");
         self.has_error_column = sheet.y_error_for(index).is_some();
+        self.own_x_error = argos_core::fitting::own_x_error(sheet, index)
+            .map(|c| format!("{}: {} (the sheet's X error)", c.short_name, c.axis_title()));
         if !self.has_error_column && self.weighting == FitWeighting::Instrumental {
             self.weighting = FitWeighting::None;
         }
@@ -520,6 +548,7 @@ impl FitDialog {
         if let Some(n) = max_iterations {
             request.max_iterations = n;
         }
+        request.damping = self.carried_damping();
         self.problem = None;
         self.message = None;
         let mut copy = project.clone();
@@ -530,6 +559,9 @@ impl FitDialog {
                         r.max_iterations = n;
                     }
                 }
+                // Only the first dataset's values go back into the table (and a global fit takes its
+                // settings from the first request), so the damping is its own.
+                requests[0].damping = request.damping;
                 copy.fit_multi(&requests, shared.as_deref()).map(|m| (m.outcomes[0].report.clone(), m.message))
             }
             _ => copy.fit(&request).map(|o| (o.report, o.message)),
@@ -574,11 +606,60 @@ impl FitDialog {
             ),
         };
         self.say(text);
-        self.converged_at = converged.then(|| self.params.clone());
+        self.converged_at = converged.then(|| (self.params.clone(), self.stamps()));
+        // The key is taken after the values went back into the table.
+        self.damping = report.damping.and_then(|l| Some((self.session_key()?, l)));
+    }
+
+    /// What the damping of a trial fit belongs to: everything that decides the iterations. The output
+    /// options and the stopping limits do not (in an Origin script session the tolerance can be changed
+    /// without restarting the damping).
+    fn session_key(&self) -> Option<SessionKey> {
+        let (mut requests, shared) = self.requests()?;
+        for r in &mut requests {
+            let d = FitRequest::new(r.y, r.model.clone());
+            (r.confidence_level, r.curve_points, r.curve_range) = (d.confidence_level, d.curve_points, d.curve_range);
+            (r.add_to_graphs, r.update_legend) = (d.add_to_graphs, d.update_legend);
+            (r.bands, r.band_level, r.plot_bands) = (d.bands, d.band_level, d.plot_bands);
+            (r.max_iterations, r.tolerance, r.scale_errors) = (d.max_iterations, d.tolerance, d.scale_errors);
+            (r.covariance_matrix, r.correlation_matrix) = (d.covariance_matrix, d.correlation_matrix);
+        }
+        Some((requests, shared, self.stamps()))
+    }
+
+    /// Reads the fitted values again when the document or the requests changed. The window is not
+    /// modal: cells can be edited or masked while it is open, without the requests changing.
+    fn read_data(&mut self, doc: &Document) {
+        let Some((requests, _)) = self.requests() else {
+            self.data = None;
+            return;
+        };
+        let revision = doc.revision();
+        if self.data.as_ref().is_none_or(|d| d.revision != revision || d.requests != requests) {
+            let stamps = requests.iter().map(|r| doc.project().fit_data_stamp(r)).collect();
+            self.data = Some(DataRead { revision, requests, stamps });
+        }
+    }
+
+    fn stamps(&self) -> Vec<Option<u64>> {
+        self.data.as_ref().map(|d| d.stamps.clone()).unwrap_or_default()
+    }
+
+    fn carried_damping(&self) -> Option<f64> {
+        let (key, lambda) = self.damping.as_ref()?;
+        (self.session_key().as_ref() == Some(key)).then_some(*lambda)
+    }
+
+    /// Forgets the damping as soon as the fit differs from the one it came from, so that a change that is
+    /// taken back (a box ticked and unticked) restarts it too, as in Origin.
+    fn check_damping(&mut self) {
+        if self.damping.is_some() && self.carried_damping().is_none() {
+            self.damping = None;
+        }
     }
 
     fn converged(&self) -> bool {
-        self.converged_at.as_ref() == Some(&self.params)
+        self.converged_at.as_ref().is_some_and(|(rows, stamps)| *rows == self.params && *stamps == self.stamps())
     }
 
     /// Ticks Mark EC50 on the Graph (for tests).
@@ -597,6 +678,21 @@ impl FitDialog {
     #[cfg(test)]
     pub(crate) fn rows_for_test(&self) -> Vec<(String, bool, f64)> {
         self.params.iter().map(|p| (p.name.clone(), p.set_initial, p.initial)).collect()
+    }
+
+    /// Test hook: starting values typed into the table, in its order.
+    #[cfg(test)]
+    pub(crate) fn set_initial_for_test(&mut self, values: &[f64]) {
+        for (row, v) in self.params.iter_mut().zip(values) {
+            row.set_initial = true;
+            row.initial = *v;
+        }
+    }
+
+    /// Test hook: ticks or unticks Fixed of the first parameter.
+    #[cfg(test)]
+    pub(crate) fn toggle_fixed_for_test(&mut self) {
+        self.params[0].fixed = !self.params[0].fixed;
     }
 
     #[cfg(test)]
@@ -651,6 +747,7 @@ impl FitDialog {
     /// Puts the Parameters table back as it was before the last Fit or 1 Iteration.
     fn revert(&mut self) {
         if let Some((rows, iterations)) = self.history.pop() {
+            self.damping = None;
             self.params = rows;
             self.iterations = iterations;
             self.problem = None;
@@ -680,14 +777,18 @@ impl FitDialog {
         if self.weighting == FitWeighting::Direct {
             r.y_error = self.weight_col;
         }
-        r.scale_errors = self.scale_errors;
+        // The X-error fit has no such switch (the box is hidden), so a state left from another fit must not reach it.
+        r.scale_errors = self.scale_errors || self.kind == FitKind::LinearXError;
         r.covariance_matrix = self.covariance_matrix;
         r.correlation_matrix = self.correlation_matrix;
         r.confidence_level = self.confidence / 100.0;
         r.bands = self.bands;
         r.band_level = self.band_level / 100.0;
         r.max_iterations = self.max_iterations;
-        r.algorithm = self.algorithm;
+        r.algorithm = if closed_form { Algorithm::LevenbergMarquardt } else { self.algorithm };
+        if self.odr() {
+            r.x_error = self.x_error_col;
+        }
         r.auto_init = self.auto_init;
         r.rout = self.rout.then_some(self.rout_q / 100.0);
         r.curve_points = self.curve_points;
@@ -706,6 +807,11 @@ impl FitDialog {
             RowMode::XRange => RowRange::XBetween(self.x_from, self.x_to),
         };
         Some(r)
+    }
+
+    /// Whether the fit counts errors of X as well (orthogonal distance regression).
+    fn odr(&self) -> bool {
+        self.iterative() && self.algorithm == Algorithm::OrthogonalDistance
     }
 
     /// Whether the window fits several columns at once.
@@ -928,12 +1034,25 @@ impl FitDialog {
                 ui.label("Iteration Algorithm");
                 egui::ComboBox::from_id_salt("fit_algorithm").selected_text(self.algorithm.label()).show_ui(ui, |ui| {
                     for a in Algorithm::ALL {
-                        if ui.selectable_value(&mut self.algorithm, a, a.label()).changed() {
+                        // A surface has no X errors here.
+                        let possible = a != Algorithm::OrthogonalDistance || !self.surface();
+                        if ui
+                            .add_enabled_ui(possible, |ui| ui.selectable_value(&mut self.algorithm, a, a.label()))
+                            .inner
+                            .changed()
+                        {
                             changed = true;
+                            // The error columns of the sheet are the weights of X and Y, as in Origin.
+                            if self.odr() && self.has_error_column && self.weighting == FitWeighting::None {
+                                self.weighting = FitWeighting::Instrumental;
+                            }
                         }
                     }
                 });
             });
+            if self.odr() {
+                ui.weak("Errors in X and in Y: choose the error columns on the Data Selection page.");
+            }
         }
         ui.horizontal_top(|ui| {
             ui.label("Description");
@@ -999,6 +1118,22 @@ impl FitDialog {
                 egui::ComboBox::from_id_salt("fit_weight_column").selected_text(label).width(300.0).show_ui(ui, |ui| {
                     for (id, l) in &self.weight_choices {
                         ui.selectable_value(&mut self.weight_col, Some(*id), l);
+                    }
+                });
+            });
+        }
+        if self.odr() {
+            ui.horizontal(|ui| {
+                ui.label("X errors");
+                let own = self.own_x_error.clone().unwrap_or_else(|| "(none: 1 for every point)".to_string());
+                let label = self
+                    .x_error_col
+                    .and_then(|w| self.weight_choices.iter().find(|(c, _)| *c == w))
+                    .map_or(own.clone(), |(_, l)| l.clone());
+                egui::ComboBox::from_id_salt("fit_x_error").selected_text(label).width(300.0).show_ui(ui, |ui| {
+                    ui.selectable_value(&mut self.x_error_col, None, own);
+                    for (id, l) in &self.weight_choices {
+                        ui.selectable_value(&mut self.x_error_col, Some(*id), l);
                     }
                 });
             });
@@ -1165,9 +1300,12 @@ impl FitDialog {
             ui.add(DragValue::new(&mut self.tolerance_digits).range(3..=15))
                 .on_hover_text("Nonlinear fits only; a straight line or polynomial is solved directly.");
         });
-        ui.checkbox(&mut self.scale_errors, "Scale Error with sqrt(Reduced Chi-Sqr)").on_hover_text(
-            "Multiplies the parameter variances by the reduced chi-square. Without weights Origin always scales, so this only matters with weights.",
-        );
+        // Origin's linear fit with X error has no such option.
+        if self.kind != FitKind::LinearXError {
+            ui.checkbox(&mut self.scale_errors, "Scale Error with sqrt(Reduced Chi-Sqr)").on_hover_text(
+                "Multiplies the parameter variances by the reduced chi-square. Without weights Origin always scales, so this only matters with weights.",
+            );
+        }
         ui.add_space(4.0);
         ui.strong("Quantities");
         ui.horizontal(|ui| {
@@ -1290,7 +1428,8 @@ impl FitDialog {
     /// fit run with no iterations on a copy of the project, so the curve is the model at the
     /// values of the Parameters table.
     fn refresh_preview(&mut self, project: &Project) {
-        let key = self.request();
+        let stamp = self.data.as_ref().and_then(|d| d.stamps.first().copied().flatten());
+        let key = self.request().map(|r| (r, stamp));
         if self.preview.as_ref().map(|(k, _)| k) == key.as_ref() {
             return;
         }
@@ -1298,7 +1437,7 @@ impl FitDialog {
             self.preview = None;
             return;
         };
-        if key.surface.is_some() {
+        if key.0.surface.is_some() {
             let preview = Preview {
                 error: Some("A surface fit has no curve to preview; Fit writes the fitted surface to a sheet.".into()),
                 ..Preview::default()
@@ -1306,7 +1445,7 @@ impl FitDialog {
             self.preview = Some((key, preview));
             return;
         }
-        let mut r = key.clone();
+        let mut r = key.0.clone();
         r.max_iterations = 0;
         r.curve_points = r.curve_points.min(400);
         r.bands = BandChoice::None;
@@ -1418,6 +1557,7 @@ impl FitDialog {
         if doc.project().column(self.y).is_none() || doc.project().workbook(self.book).is_none() {
             return FitDialogOutcome::Closed;
         }
+        self.read_data(doc);
         if self.lower_open {
             self.refresh_preview(doc.project());
         }
@@ -1490,11 +1630,15 @@ impl FitDialog {
                     },
                 );
                 if model_changed {
+                    if self.surface() && self.odr() {
+                        self.algorithm = Algorithm::LevenbergMarquardt;
+                    }
                     self.refresh_params();
                     self.message = None;
                     self.history.clear();
                     self.iterations = 0;
                     self.converged_at = None;
+                    self.damping = None;
                 }
                 ui.separator();
                 if let Some(p) = self.model_problem.as_ref().or(self.problem.as_ref()) {
@@ -1532,6 +1676,8 @@ impl FitDialog {
             self.column_changed(doc.project());
         }
         self.sync_surface_columns(doc.project(), false);
+        self.read_data(doc);
+        self.check_damping();
 
         if revert {
             self.revert();
@@ -1549,6 +1695,7 @@ impl FitDialog {
             if done && self.iterative() && !self.converged() {
                 request.max_iterations = 0;
             }
+            request.damping = self.carried_damping();
             let y = self.y;
             if self.multi()
                 && let Some((mut requests, shared)) = self.requests()
@@ -1556,6 +1703,7 @@ impl FitDialog {
                 for r in &mut requests {
                     r.max_iterations = request.max_iterations;
                 }
+                requests[0].damping = request.damping;
                 let result = doc.edit("Fit", |p| -> Result<(MultiFitOutcome, Option<WindowId>), FitRequestError> {
                     let outcome = p.fit_multi(&requests, shared.as_deref())?;
                     let graph = if outcome.outcomes[0].graphs.is_empty() {

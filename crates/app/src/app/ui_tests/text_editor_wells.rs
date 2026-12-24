@@ -127,7 +127,8 @@ fn add_does_not_rewrite_the_text_draft_and_saved_color_keeps_unicode_script_sele
     click(&mut h, "Superscript");
     choose(&mut h);
     choose(&mut h);
-    type_into_text_window(&mut h, "-1", false);
+    // The whole superscript group is the selection, so typing replaces it (graphing 7.13).
+    type_into_text_window(&mut h, r"\+(-1)", false);
     assert_eq!(project(&h), &before);
     click(&mut h, "Apply");
     let applied = project(&h).clone();

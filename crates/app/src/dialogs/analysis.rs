@@ -31,8 +31,8 @@ use argos_core::analysis::{
 };
 use argos_core::analysis::{
     CoherenceOptions, CoherenceSpec, CoherenceWindow, DecimateFilter, DecimateSpec, EnvelopeOptions, EnvelopeSpec,
-    EnvelopeType, FftFilterOptions, FftFilterSpec, FftFilterType, FftSpec, FftWindow, IfftSpec, PowerNorm,
-    TraceInterpSpec, TraceMethod, WindowCorrection,
+    EnvelopeType, FftFilterOptions, FftFilterSpec, FftFilterType, FftGraphKind, FftSpec, FftWindow, IfftSpec,
+    PowerNorm, TraceInterpSpec, TraceMethod, WindowCorrection,
 };
 use argos_core::analysis::{NormalizeRef, RefStat, StemLeafOptions};
 use argos_core::column::{Designation, RecalcMode};
@@ -1373,7 +1373,46 @@ fn fsd_options(ui: &mut egui::Ui, o: &mut FsdOptions) {
     ui.weak("X must be evenly spaced. Bands of the given width come out about K times narrower, with the same area.");
 }
 
-fn fft_options(ui: &mut egui::Ui, spec: &mut FftSpec) {
+/// The window and its correction, as FFT and IFFT have them.
+fn window_rows(ui: &mut egui::Ui, window: &mut FftWindow, correction: &mut WindowCorrection) {
+    ui.horizontal(|ui| {
+        ui.label("Window");
+        egui::ComboBox::from_id_salt("fft_window")
+            .selected_text(WINDOWS.iter().find(|w| w.1 == *window).map_or("", |w| w.0))
+            .show_ui(ui, |ui| {
+                for (label, w) in WINDOWS {
+                    ui.selectable_value(window, w, label);
+                }
+            });
+    });
+    ui.horizontal(|ui| {
+        ui.label("Window Correction");
+        ui.radio_value(correction, WindowCorrection::None, "None");
+        ui.radio_value(correction, WindowCorrection::Amplitude, "Amplitude");
+        ui.radio_value(correction, WindowCorrection::Power, "Power");
+    });
+}
+
+/// The result graphs of FFT and IFFT, one box each.
+fn fft_graph_rows(ui: &mut egui::Ui, offered: &[FftGraphKind], graphs: &mut Vec<FftGraphKind>) {
+    ui.label("Result Graphs").on_hover_text("A graph window of each kind for each input");
+    egui::Grid::new("fft_graphs").num_columns(3).show(ui, |ui| {
+        for (i, kind) in offered.iter().enumerate() {
+            let mut on = graphs.contains(kind);
+            if ui.checkbox(&mut on, kind.label()).changed() {
+                graphs.retain(|k| k != kind);
+                if on {
+                    graphs.push(*kind);
+                }
+            }
+            if i % 3 == 2 {
+                ui.end_row();
+            }
+        }
+    });
+}
+
+fn fft_options(ui: &mut egui::Ui, spec: &mut FftSpec, complex: bool) {
     let o = &mut spec.options;
     ui.horizontal(|ui| {
         ui.label("Sampling interval");
@@ -1381,29 +1420,18 @@ fn fft_options(ui: &mut egui::Ui, spec: &mut FftSpec) {
             .on_hover_text("The X step of the input column; 1 without an X column.");
         ui.add_enabled(!spec.auto_interval, DragValue::new(&mut o.interval).speed(0.01).range(1e-300..=f64::MAX));
     });
-    ui.horizontal(|ui| {
-        ui.label("Window");
-        egui::ComboBox::from_id_salt("fft_window")
-            .selected_text(WINDOWS.iter().find(|w| w.1 == o.window).map_or("", |w| w.0))
-            .show_ui(ui, |ui| {
-                for (label, w) in WINDOWS {
-                    ui.selectable_value(&mut o.window, w, label);
-                }
-            });
-    });
-    ui.horizontal(|ui| {
-        ui.label("Window Correction");
-        ui.radio_value(&mut o.correction, WindowCorrection::None, "None");
-        ui.radio_value(&mut o.correction, WindowCorrection::Amplitude, "Amplitude");
-        ui.radio_value(&mut o.correction, WindowCorrection::Power, "Power");
-    });
+    window_rows(ui, &mut o.window, &mut o.correction);
     ui.checkbox(&mut o.normalize, "Normalize Real, Imaginary and Magnitude");
     ui.horizontal(|ui| {
         ui.label("Spectrum Type");
-        ui.radio_value(&mut o.two_sided, false, "One-sided");
-        ui.radio_value(&mut o.two_sided, true, "Two-sided");
+        let mut kind = (spec.one_sided, o.two_sided);
+        ui.radio_value(&mut kind, (false, false), "Auto")
+            .on_hover_text("One-sided for a real signal, two-sided for a complex one");
+        ui.radio_value(&mut kind, (true, false), "One-sided");
+        ui.radio_value(&mut kind, (false, true), "Two-sided");
+        (spec.one_sided, o.two_sided) = kind;
     });
-    ui.add_enabled(o.two_sided, egui::Checkbox::new(&mut o.shift, "Shift (zero frequency in the middle)"));
+    ui.add_enabled(o.two_sided || complex, egui::Checkbox::new(&mut o.shift, "Shift (zero frequency in the middle)"));
     ui.checkbox(&mut o.unwrap, "Unwrap Phase");
     ui.horizontal(|ui| {
         ui.label("Factor");
@@ -1418,6 +1446,7 @@ fn fft_options(ui: &mut egui::Ui, spec: &mut FftSpec) {
     })
     .response
     .on_hover_text("Mean square, sum square or time-interval square amplitude");
+    fft_graph_rows(ui, &FftGraphKind::FFT, &mut spec.graphs);
 }
 
 fn reference_choices(project: &Project, exclude: &[ColumnId]) -> Vec<(ColumnId, String)> {
@@ -1553,20 +1582,23 @@ impl AnalysisDialog {
             AnalysisKind::Convolution
                 | AnalysisKind::Deconvolution
                 | AnalysisKind::SignalCorrelation
+                | AnalysisKind::Fft
                 | AnalysisKind::Ifft
                 | AnalysisKind::Coherence
                 | AnalysisKind::WaveletReconstruct
                 | AnalysisKind::ContinuousWavelet
         );
         let reference_choices = reference_choices(project, if signal { &[] } else { &columns });
-        // IFFT: the column right after the (first) input is the imaginary part, as an FFT sheet has it.
+        // FFT and IFFT: the column right after the (first) input is the imaginary part, as an FFT sheet has it.
         let next_column = columns.first().and_then(|c| {
             let (_, sheet, _) = project.locate(*c)?;
             let at = sheet.column_index(*c)?;
             sheet.columns.get(at + 1).map(|n| n.id)
         });
         let first_reference = match (kind, next_column) {
-            (AnalysisKind::Ifft, Some(id)) => reference_choices.iter().position(|(c, _)| *c == id).unwrap_or(0),
+            (AnalysisKind::Fft | AnalysisKind::Ifft, Some(id)) => {
+                reference_choices.iter().position(|(c, _)| *c == id).unwrap_or(0)
+            }
             _ => 0,
         };
         let sheet_columns: Vec<(ColumnId, String)> = sheet
@@ -1638,7 +1670,7 @@ impl AnalysisDialog {
             curve_op: CurveOp::Add,
             // Origin's Simple Column Math starts on Constant 10.
             use_reference: kind == AnalysisKind::SubtractRef
-                || (kind != AnalysisKind::ColumnMath && !reference_choices.is_empty()),
+                || (!matches!(kind, AnalysisKind::ColumnMath | AnalysisKind::Fft) && !reference_choices.is_empty()),
             constant: if kind == AnalysisKind::ColumnMath { 10.0 } else { 1.0 },
             reference_choices,
             reference: first_reference,
@@ -2265,6 +2297,17 @@ impl AnalysisDialog {
         self.tool().ok().map(|t| (t, self.kind.menu_label()))
     }
 
+    /// The column chosen as the imaginary part (FFT and IFFT), if that box is ticked.
+    fn imaginary(&self) -> Result<Option<ColumnId>, String> {
+        if !self.use_reference {
+            return Ok(None);
+        }
+        match self.reference_choices.get(self.reference) {
+            Some((id, _)) => Ok(Some(*id)),
+            None => Err("there is no other column with numbers to use as the imaginary part".into()),
+        }
+    }
+
     fn tool(&self) -> Result<Tool, String> {
         if self.kind == AnalysisKind::PeakChain {
             match self.chain_baseline {
@@ -2303,7 +2346,7 @@ impl AnalysisDialog {
             }
             AnalysisKind::LevelCrossing => Tool::LevelCrossing(self.level_crossing),
             AnalysisKind::Hilbert => Tool::Hilbert,
-            AnalysisKind::Fft => Tool::Fft(self.fft),
+            AnalysisKind::Fft => Tool::Fft(FftSpec { imaginary: self.imaginary()?, ..self.fft.clone() }),
             AnalysisKind::Stft => Tool::Stft(self.stft),
             AnalysisKind::FftFilter => Tool::FftFilter(self.fft_filter),
             AnalysisKind::IirFilter => self.filters.iir_tool(),
@@ -2338,19 +2381,7 @@ impl AnalysisDialog {
                 self.wavelet.cwt_tool(scales)
             }
             AnalysisKind::TraceInterp => Tool::TraceInterp(self.trace_interp),
-            AnalysisKind::Ifft => {
-                let imaginary = if self.use_reference {
-                    Some(
-                        self.reference_choices
-                            .get(self.reference)
-                            .map(|(id, _)| *id)
-                            .ok_or("there is no other column with numbers to use as the imaginary part")?,
-                    )
-                } else {
-                    None
-                };
-                Tool::Ifft(IfftSpec { imaginary, ..self.ifft })
-            }
+            AnalysisKind::Ifft => Tool::Ifft(IfftSpec { imaginary: self.imaginary()?, ..self.ifft.clone() }),
             AnalysisKind::Convolution | AnalysisKind::Deconvolution | AnalysisKind::SignalCorrelation => {
                 let other = self
                     .reference_choices
@@ -2702,12 +2733,17 @@ impl AnalysisDialog {
         })
     }
 
-    fn request(&self) -> Result<Request, String> {
-        let rows = match self.row_mode {
+    /// The rows the "From row" / "X from" choices limit the input to.
+    fn row_range(&self) -> RowRange {
+        match self.row_mode {
             RowMode::All => RowRange::All,
             RowMode::Rows => RowRange::Rows(self.from, self.to),
             RowMode::XRange => RowRange::XBetween(self.x_from, self.x_to),
-        };
+        }
+    }
+
+    fn request(&self) -> Result<Request, String> {
+        let rows = self.row_range();
         let tool = self.tool()?;
         let columns = if self.kind == AnalysisKind::Anova2 && !self.stats.two_way_raw {
             let [a, b, y] = self.stats.two_way_columns;
@@ -2744,9 +2780,24 @@ impl AnalysisDialog {
                 _ => return Err("the sheet needs two columns: the row variable and the column variable".to_string()),
             }
         } else {
-            self.columns.clone()
+            let mut columns = self.columns.clone();
+            // The imaginary part belongs to the other input; it is not a signal of its own.
+            if let Tool::Fft(FftSpec { imaginary: Some(im), .. }) = &tool
+                && columns.iter().any(|c| c != im)
+            {
+                columns.retain(|c| c != im);
+            }
+            columns
         };
         Ok(Request { columns, rows, tool })
+    }
+
+    /// The box and the list of the imaginary part (FFT and IFFT).
+    fn imaginary_rows(&mut self, ui: &mut egui::Ui) {
+        ui.add_enabled_ui(!self.reference_choices.is_empty(), |ui| {
+            ui.checkbox(&mut self.use_reference, "The input is the real part; imaginary part from");
+        });
+        ui.add_enabled_ui(self.use_reference, |ui| self.reference_options(ui));
     }
 
     /// The reference list and the options that belong to it.
@@ -2758,7 +2809,7 @@ impl AnalysisDialog {
             AnalysisKind::SignalCorrelation | AnalysisKind::Coherence => "Second signal",
             AnalysisKind::WaveletReconstruct => "Detail Coefficients",
             AnalysisKind::ContinuousWavelet => "Scale",
-            AnalysisKind::Ifft => "Imaginary",
+            AnalysisKind::Fft | AnalysisKind::Ifft => "Imaginary",
             _ => "Reference",
         };
         let text = match self.reference_choices.get(self.reference) {
@@ -2785,6 +2836,7 @@ impl AnalysisDialog {
                 | AnalysisKind::Convolution
                 | AnalysisKind::Deconvolution
                 | AnalysisKind::SignalCorrelation
+                | AnalysisKind::Fft
                 | AnalysisKind::Ifft
                 | AnalysisKind::Coherence
                 | AnalysisKind::WaveletReconstruct
@@ -2847,7 +2899,10 @@ impl AnalysisDialog {
                 self.reference_options(ui);
                 ui.weak("The reference is interpolated onto the X values of the data.");
             }
-            AnalysisKind::Fft => fft_options(ui, &mut self.fft),
+            AnalysisKind::Fft => {
+                self.imaginary_rows(ui);
+                fft_options(ui, &mut self.fft, self.use_reference);
+            }
             AnalysisKind::Stft => stft_options(ui, &mut self.stft),
             AnalysisKind::FftFilter => fft_filter_options(ui, &mut self.fft_filter),
             AnalysisKind::IirFilter => super::filter_options::iir_options(ui, &mut self.filters.iir, filter_fs),
@@ -2871,10 +2926,7 @@ impl AnalysisDialog {
             }
             AnalysisKind::TraceInterp => trace_interp_options(ui, &mut self.trace_interp),
             AnalysisKind::Ifft => {
-                ui.add_enabled_ui(!self.reference_choices.is_empty(), |ui| {
-                    ui.checkbox(&mut self.use_reference, "The input is the real part; imaginary part from");
-                });
-                ui.add_enabled_ui(self.use_reference, |ui| self.reference_options(ui));
+                self.imaginary_rows(ui);
                 let spec = &mut self.ifft;
                 ui.horizontal(|ui| {
                     ui.label("Sampling interval");
@@ -2892,6 +2944,16 @@ impl AnalysisDialog {
                     ui.radio_value(&mut spec.options.science, false, "-1 (Electrical Engineering)");
                     ui.radio_value(&mut spec.options.science, true, "+1 (Science)");
                 });
+                window_rows(ui, &mut spec.options.window, &mut spec.options.correction);
+                ui.add_enabled(
+                    spec.options.window != FftWindow::Rectangle,
+                    egui::Checkbox::new(&mut spec.options.undo_window, "Undo the window of the FFT"),
+                )
+                .on_hover_text(
+                    "Divides the result by this window, to get the signal back that the FFT multiplied by it. Off: \
+                     the rows of the spectrum are multiplied by the window before the transform.",
+                );
+                fft_graph_rows(ui, &FftGraphKind::IFFT, &mut spec.graphs);
             }
             AnalysisKind::Hilbert => {
                 ui.weak(
@@ -3595,7 +3657,7 @@ impl AnalysisDialog {
                 })
                 .response
                 .on_hover_text(
-                    "A 2 x 2 table gets the Cochran-Mantel-Haenszel test, the common odds ratio and Breslow-Day's test                      over the levels of this column (textbook formulas, not measured in Origin).",
+                    "A 2 x 2 table gets the Cochran-Mantel-Haenszel test, the common odds ratio and Breslow-Day's test                      over the levels of this column (checked against Origin).",
                 );
                 ui.weak(
                     "Each column holds the levels (text or numbers) of one variable; one row of the sheet is one case,                      or as many cases as its number in the frequency column (rounded; negative numbers are kept, as                      in Origin).",
@@ -4417,6 +4479,7 @@ impl AnalysisDialog {
             AnalysisKind::Convolution
                 | AnalysisKind::Deconvolution
                 | AnalysisKind::SignalCorrelation
+                | AnalysisKind::Fft
                 | AnalysisKind::Ifft
                 | AnalysisKind::Coherence
                 | AnalysisKind::WaveletReconstruct
@@ -4490,6 +4553,15 @@ impl AnalysisDialog {
                 | AnalysisKind::MedianFilter
                 | AnalysisKind::Fsd
         )
+    }
+
+    /// True when FFT or IFFT makes a result graph, so that every run writes a new sheet and new graphs.
+    fn makes_fft_graphs(&self) -> bool {
+        match self.kind {
+            AnalysisKind::Fft => !self.fft.graphs.is_empty(),
+            AnalysisKind::Ifft => !self.ifft.graphs.is_empty(),
+            _ => false,
+        }
     }
 
     /// The target of the results as the Output node has it set.
@@ -4580,11 +4652,12 @@ impl AnalysisDialog {
         let request = self.request()?;
         let output = self.output_target()?;
         let mode = if Project::can_link(&request.tool) { self.recalc } else { RecalcMode::None };
-        // A histogram makes a graph that plots the new columns, which must stay.
+        // A histogram makes a graph that plots the new columns, which must stay; so do the FFT graphs.
         let previous = if matches!(
             self.kind,
             AnalysisKind::Histogram | AnalysisKind::ProbPlot | AnalysisKind::QQPlot | AnalysisKind::GraphSummary
-        ) {
+        ) || self.makes_fft_graphs()
+        {
             None
         } else {
             self.applied.clone()
@@ -4781,6 +4854,13 @@ impl AnalysisDialog {
             return AnalysisOutcome::Closed;
         }
         self.load_dataset_points(doc.project());
+        if self.kind == AnalysisKind::RmAnova1
+            && let Ok(ids) = self.rm.picked(&self.sheet_columns)
+            && let Some((_, sheet, _)) = doc.project().locate(ids[0])
+        {
+            let levels = argos_core::analysis::rm_level_names(sheet, ids[0], ids[1], self.row_range());
+            self.rm.set_levels(levels);
+        }
         let mut open = true;
         let mut pressed: Option<DialogButton> = None;
         let mut preview_now = false;
@@ -4869,7 +4949,7 @@ impl AnalysisDialog {
                     let allowed = !matches!(
                         self.kind,
                         AnalysisKind::ProbPlot | AnalysisKind::QQPlot | AnalysisKind::GraphSummary
-                    );
+                    ) && !self.makes_fft_graphs();
                     if !allowed {
                         self.auto_apply = false;
                     }

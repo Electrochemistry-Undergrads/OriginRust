@@ -916,7 +916,9 @@ pub(super) fn run_cox(
     }
     let strata: Vec<usize> = labels.iter().map(|l| names.iter().position(|n| n == l).unwrap_or(0)).collect();
     let ties = if spec.efron { calc::cox::Ties::Efron } else { calc::cox::Ties::Breslow };
-    let fit = calc::cox::cox_stratified(&x, &t, &failed, &strata, spec.confidence, ties)
+    // Stopped where Origin's `phm_Cox` stops, so that the numbers are Origin's.
+    let tolerance = calc::cox::ORIGIN_TOLERANCE;
+    let fit = calc::cox::cox_to_tolerance(&x, &t, &failed, &strata, spec.confidence, ties, tolerance)
         .map_err(|e| AnalysisError::BadOption(e.to_string()))?;
     let pct = num(100.0 * spec.confidence);
     let low = format!("HR lower {pct}%");
@@ -1718,7 +1720,8 @@ mod tests {
         assert!(m.iter().sum::<f64>().abs() < 1e-9, "Breslow martingale residuals sum to 0");
         let sch: Vec<f64> =
             s.columns.iter().find(|c| c.long_name.starts_with("Schoenfeld ")).unwrap().numeric().unwrap().to_vec();
-        assert!(sch.iter().sum::<f64>().abs() < 1e-7 && sch.len() == 27, "{}", sch.len());
+        // Their sum is the gradient of the likelihood, not quite 0 where Origin's stopping rule ends the fit.
+        assert!(sch.iter().sum::<f64>().abs() < 1e-2 && sch.len() == 27, "{} {:?}", sch.len(), sch.iter().sum::<f64>());
         assert_eq!(col("Row")[0], 1.0);
         let gc = super::super::dist::plot_columns(&p, out.new_graph.unwrap());
         assert_eq!(gc.len(), 2, "the curve at the means and at A = 1");

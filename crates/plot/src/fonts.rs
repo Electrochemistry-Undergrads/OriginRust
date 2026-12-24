@@ -232,7 +232,9 @@ impl TextMeasurer for SystemFonts {
         };
         let mut em = 0.0;
         for c in text.chars() {
-            em += self.advance(&mut cache, id, c).unwrap_or(0.55);
+            // A character that the face lacks comes from another font: an ideograph is as wide as it is high.
+            let missing = if argos_core::cell_text::is_full_width(c) { 1.0 } else { 0.55 };
+            em += self.advance(&mut cache, id, c).unwrap_or(missing);
         }
         em * size_pt
     }
@@ -279,6 +281,15 @@ mod tests {
         for name in ["Arial", "Ari", "Cour", "Missing", "S", "Default", "Default: Arial"] {
             assert_eq!(unique_family_prefix(&families, name), None, "{name}");
         }
+    }
+
+    #[test]
+    fn a_character_the_font_lacks_is_measured_as_its_script_draws_it() {
+        let fonts = SystemFonts::shared();
+        let f = Font::new("Liberation Sans", 10.0);
+        // An ideograph is as wide as it is high; its neighbours do not overlap it.
+        assert!((fonts.width("测量", &f, 10.0) - 20.0).abs() < 1e-9);
+        assert!((fonts.width("\u{E123}", &f, 10.0) - 5.5).abs() < 1e-9, "other missing characters as before");
     }
 
     #[test]

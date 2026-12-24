@@ -435,7 +435,12 @@ pub fn defs() -> Vec<Def> {
                         ),
                     ),
                     ("rearrange", b("Arrange panels on the grid. If false, keep the original frames. Default: true.")),
-                    ("add_extra_layers", b("Fill vacant grid cells with independent blank layers. Default: false.")),
+                    (
+                        "add_extra_layers",
+                        b(
+                            "Add one independent blank layer per vacant grid cell. With group_sources they stand at the default layer position, as in Origin; without it, in their cells. Default: false.",
+                        ),
+                    ),
                     (
                         "link",
                         b(
@@ -628,17 +633,35 @@ pub fn defs() -> Vec<Def> {
                     ("bounds", fit_bounds),
                     ("weighting", en(&["none", "instrumental", "statistical", "direct"], "How points are weighted.")),
                     ("yerr", strs("Error or weight columns for instrumental or direct weighting.")),
-                    ("xerr", s("X error column (linearx).")),
+                    ("xerr", s("X error column (linearx, or algorithm odr).")),
+                    (
+                        "algorithm",
+                        en(
+                            &["lm", "simplex", "odr"],
+                            "Iteration algorithm of a nonlinear fit (default lm). odr fits one curve with errors in x (xerr) and y (weighting, yerr).",
+                        ),
+                    ),
                     ("confidence", n("Confidence level of parameter limits, between 0 and 1 (default 0.95).")),
                     ("bands", en(&["none", "confidence", "prediction", "both"], "Bands around the curve.")),
                     ("band_level", n("Band level in percent (default 95).")),
-                    ("max_iterations", t("integer", "Iteration limit (default 400).")),
+                    (
+                        "max_iterations",
+                        t(
+                            "integer",
+                            "Iteration limit (default 400; with rank 100, as in Origin, but 400 with algorithm odr).",
+                        ),
+                    ),
                     ("tolerance", n("Convergence tolerance (default 1e-9).")),
                     (
                         "rout",
                         n("Robust fit with ROUT outlier removal at this false discovery rate Q in percent (e.g. 1)."),
                     ),
-                    ("scale_errors", b("Scale parameter errors with the reduced chi-square (default true).")),
+                    (
+                        "scale_errors",
+                        b(
+                            "Scale parameter errors with the reduced chi-square (default true). false is refused for linearx.",
+                        ),
+                    ),
                     (
                         "covariance_matrix",
                         b("Add the parameters' covariance matrix to the parameter sheet (default false)."),

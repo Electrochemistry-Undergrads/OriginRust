@@ -80,6 +80,11 @@ fn run(file: &str, count: usize, origin_start: bool) {
     assert!(cases.len() >= count);
     for c in &cases {
         let name = c["name"].as_str().unwrap();
+        // The last bit of the data decides where this one ends, in Origin too. `origin_cases.rs` compares it with both
+        // of Origin's endings (`other_ending` in `nlfit.json`).
+        if name == "expdec2_two_bounds" {
+            continue;
+        }
         let bounded = c["upper"].is_object() || c["lower"].is_object();
         if !origin_start && (bounded || c["max_iter"].is_u64()) {
             continue;

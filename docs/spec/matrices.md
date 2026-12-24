@@ -69,9 +69,25 @@ For a matrix with `rows` x `cols`:
 | Rotate 90 clockwise | `new[r][c] = old[rows-1-c][r]`, size `cols` x `rows`; new X range = old Y range reversed (`y_to` to `y_from`), new Y range = old X range |
 | Rotate 90 counter-clockwise | `new[r][c] = old[c][cols-1-r]`; new X range = old Y range, new Y range = old X range reversed |
 | Rotate 180 | both axes mirrored; both ranges reversed (the coordinates travel with the values) |
-| Expand by `fc` x `fr` (Origin's default 2 x 2) | `cols * fc` columns and `rows * fr` rows; the first and last column and row stay where they are (the ranges do not change); new values by bilinear interpolation at fractional position `k * (n - 1) / (N - 1)` |
+| Expand by `fc` x `fr` (Origin's default 2 x 2) | `cols * fc` columns and `rows * fr` rows; the first and last column and row stay where they are (the ranges do not change); new values by the three-point parabola of section 4a, not bilinear interpolation |
 | Shrink by `fc` x `fr` (default 2 x 2) | `ceil(cols / fc)` columns and `ceil(rows / fr)` rows; every block of `fc` x `fr` cells becomes its mean, blocks cut short at the edge average the cells they have; ranges unchanged. A missing cell counts as 0 and the block is still divided by all its cells; a block of only missing cells is missing (measured T703: `--, 12, 21, --` gives 8.25, an edge block `--, 25` 12.5, a 3 x 3 block with one gap 176/9) |
 | Statistics (`mstats`) | `n` (cells holding a number), `missing`, `mean`, `sd` (sample, n - 1), `min`, `max`, `sum`; measured with two missing cells |
+
+### 4a. Expand (`mexpand`), measured 2026-12-22
+
+Until this date Argos interpolated bilinearly, which Origin does not do (an impulse comes out with negative
+lobes). Along one direction with `n` old and `N` new values, new value `k` lies at `t = at * (n - 1)`,
+`at` being `k / (N - 1)`. With `n >= 3` the result is the parabola through old values `c - 1`, `c`, `c + 1`
+at `t`, where `c` is `t` rounded (halfway up) and kept within `1 .. n - 2`; with `n = 2` it is linear, with
+`n = 1` constant. Two directions are the product of the two weights. A missing value anywhere among the nine
+(four, two, three) makes the result missing, also where its weight is 0.
+
+Where a new position lies exactly halfway between two old ones, rounding errors decide: Origin computes `at`
+for a column as `k * (1 / (N - 1))` and for a row by adding `1 / (N - 1)` up `k` times. These two expressions
+reproduce the side taken at all 48 halfway columns and all 48 halfway rows of 15 pairs of size and factor
+(candidates of the other kind reproduce 29 or fewer of the rows). The whole rule reproduces the 50 cases of
+`cases/matrix_expand.json` (24 of them, from 16 books, made after it was found) and the 8 expand cases of
+`cases/matrix_reversed.json`, to 1e-12.
 
 ## 5. Worksheet and matrix conversions (`matrix_convert.rs`)
 
@@ -80,16 +96,21 @@ For a matrix with `rows` x `cols`:
 Origin's defaults: no coordinates (`xy` = none), trim missing rows and columns (`trim` = 1), tolerance 5 for
 even spacing (`tol`), no linear fit (`lr` = 0). Measured results:
 
-- No coordinates: sheet column `c` becomes matrix column `c`, sheet row `r` becomes matrix row `r`; X is
-  1..cols and Y is 1..rows. A short column is padded with missing cells. With `trim`, rows and columns that
-  hold no number at all are left out; the range still runs from the coordinate of the first to the coordinate of
-  the last row (column) that is kept (a matrix of 4 rows whose third row is empty has 3 rows and Y values 1,
-  2.5, 4).
+- No coordinates (`xy` = none): sheet column `c` becomes matrix column `c`, sheet row `r` becomes matrix row
+  `r`; X is 1..cols and Y is 1..rows. A short column is padded with missing cells.
+- Rows at the end of the sheet that hold nothing in any column (coordinate columns included) are not part of the
+  data: they make no matrix rows, with `trim` or without. A row that has only its coordinate is a row.
+- With `trim`, rows and columns that hold no number at all are left out, but **the ranges come from all the
+  coordinates**, also those of the rows and columns left out (measured 2026-12-23: empty first, last, both, middle
+  and two end columns and rows; a matrix of 4 columns whose last is empty has 3 columns at X 1, 2.5, 4). The
+  evenness check and the linear fit see all coordinates too. When no cell holds a number, nothing is left out.
 - X across columns (`xy` = xcol): each data column has an X value, read from the first data row (`xlabel` =
   row1; that row is then not data) or from a label row of the column (`param`: long name, units, comments or a
   user parameter). With "first column holds Y" (`ycol`) the first column holds the Y values (its first cell, in
   the X row, is ignored); without it Y is 1..rows. The matrix X range runs from the first to the last X value
-  (reversed ranges are allowed: descending X values give a reversed range).
+  (reversed ranges are allowed: descending X values give a reversed range). With neither `xlabel` nor `ycol`
+  there are no X coordinates and the X range is 1 to 10 (that of a new matrix), whatever the labels of the
+  columns; with `ycol` and no `xlabel` the X values are 1, 2, 3, ...
 - Y across columns (`xy` = ycol): the same with the roles swapped; sheet column `k` becomes matrix row `k`, and
   the first column (`xcol`) holds the X values.
 - Even spacing: the coordinates of a matrix are always evenly spaced, so uneven coordinates are refused when they
@@ -110,6 +131,25 @@ even spacing (`tol`), no linear fit (`lr` = 0). Measured results:
   floating point, which the rounding absorbs); 0 to 8 and 10: 79 / 80 (80). Without the rounding, 0, 1, 2, 3.1,
   the set with the short step, 0 to 5.5 and 0, 0.8, ..., 4 would be refused at tolerances Origin accepts. The same sets with `lr` = 1 have the same
   thresholds: the linear fit does not change the check. Y values in the first column follow the same rule.
+- The rest of the check (measured 2026-12-22, `cases/matrix_w2m.json`, 652 cases at that date, the `ho-*` and `ho-m*` sets
+  drawn after the rules were found):
+  - `tol` must be 0 to 100: `-0.001`, `100.0001` and `100.5` are refused whatever the coordinates.
+  - When the steps add up to exactly zero (all equal, or ending where they began) every tolerance accepts:
+    `5, 5, 5`, `0, 10, 0` and `1, 2, 1, 2, 1` make matrices; `0.7, 0.1, 0.2, 0.9, 0.7`, whose floating-point
+    steps add up to -1.1E-16, is refused at 100.
+  - A missing coordinate takes part in the check as Origin's missing number, `-1.23456789E-300`, and a step
+    that comes out as that very number (a missing value after a 0) counts as 0. So `0, --, 20` is refused
+    below 100 (as `0, 0, 20`), `0, 0, --` is accepted at 0 and `--, 0, 0` only at 100.
+  - The range of the matrix runs from the first to the last coordinate. A missing first one gives 1, a missing
+    last one 10 (the range of a new matrix): `--, 10, 20` gives 1 to 20, `0, 10, --` gives 0 to 10.
+  - With `lr` = 1 the line is fitted with missing coordinates next to 0 (all missing: 1 to 10, no fit). A single
+    coordinate **read from the sheet** (the label row or the first column) is refused; a matrix of one column or
+    row with no coordinates of its own (`xy` = none, or no `xlabel` and no `ycol`) is accepted.
+  - The `cases/matrix_w2m.json` sets `rg-*` hold the measurements of 2026-12-23, and `rgh0` to `rgh39` are 40
+    random cases (trim, missing coordinates, `lr`, all layouts) made after the rules were written into Argos.
+  - Not copied: with a label row and no data row under it Origin leaves its new matrix's 32 rows, Argos refuses
+    (known). Not measured: text in a label row; coordinates from a label row of the columns (`xlabel` other
+    than `row1`).
 - Linear fit (`lr`, measured T726): the first and last coordinate are placed on the least-squares line through
   all coordinates against their position: X values 0, 1, 2, 3.1 accepted with tolerance 10 give the X range
   -0.02 to 3.07 (columns at -0.02, 1.01, 2.04, 3.07), as Argos computes.
@@ -126,11 +166,36 @@ give 52.5). Argos refuses points that do not fall on the grid with an error that
 (Origin, given scattered points, makes a grid of its own with a guessed size that has no meaning; this was
 measured for one set and is not copied).
 
-Other gridding methods of Origin (random: Renka-Cline, Shepard, thin plate spline; sparse) are not implemented.
+Of Origin's other gridding methods Argos has the thin plate spline (below); Renka-Cline, Shepard and Sparse are
+not implemented (T789), and their cases in `cases/matrix_grid.json` are listed as known.
 For scattered points Argos has its own method, `scatter_to_matrix`: Delaunay triangulation (Bowyer-Watson, up to
 20 000 points) read off a regular grid by linear interpolation, `4 * sqrt(n)` nodes on each side (at least 50, at
 most 250) over the bounding box; nodes outside the convex hull are missing. It is used by contour plots of XYZ
 columns and is not meant to reproduce any Origin method.
+
+### Thin plate spline (Origin's `xyz_tps`), measured 2026-12-22
+
+X and Y are scaled to 0..1 by their own ranges, the spline is `a + b x + c y + sum w_i r_i^2 ln r_i`, and the
+weights solve `(K + lambda I) w + P (a, b, c) = z`, `P^T w = 0`. The smoothing weight is **half the square of
+the mean distance between the scaled points**, the mean taken over all ordered pairs with each point itself
+included. It reproduces the cases of `cases/matrix_grid.json` (5 to 120 points) to 3E-7 absolute, except those
+listed as known. Fitting the weight freely to each case leaves the same residuals. Default size 35 x 35 (20 x 20
+for Shepard, Renka-Cline and Sparse).
+
+What is left over is rounding inside Origin that we did not identify. It is 1E-7 to 9E-7 for coordinates near
+0 (Z within +-10) and **grows with the offset of the coordinates relative to their range** when the smallest and
+largest coordinate are not whole numbers: one 9-point set with a range of 1 differs by 1.5E-7 at 0, 6.4E-5 at
+100 and 1.0E-3 at 1000, in X or in Y alike (`off0`, `off100`, `off1000`; six such sets measured, the growth is
+not monotonic in all of them). Argos gives the same Z at every offset. One set showed no growth: offsets up to
+1E6 of the coordinate whose smallest and largest value were whole numbers stayed at 1E-7. Single precision of
+the coordinates or of the range ends does not reproduce the residual.
+
+Missing values (measured 2026-12-23): a point with X and Y but no Z **counts with Z = 0** (Origin's missing
+number is next to 0), so it is part of the bounding box and of the spline; Argos does the same. Origin's Z for
+six sets with missing Z (`noz0` to `noz5`, made after the rule was found, 1 to 5 missing) is bit for bit its Z
+for the same sets with 0 written in; four of them are listed as known only for the residual above. A point with a missing X or Y is left out by Argos, but not by Origin,
+whose results for such data we did not reproduce (its bounding box is the minimum and maximum of each column on
+its own; T789).
 
 ### Matrix to worksheet (Origin's `m2w`)
 
@@ -184,9 +249,12 @@ of a heat map's X axis are written rotated by 90 degrees. Ticks: the step neares
 
 ### Levels
 
-- Range of the scale: let `s` be the span of the data and `q` the largest of 1, 2, 5 times a power of ten that is
-  at most `s / 200`. The lowest level is the data minimum rounded down to a multiple of `q`; the highest level is
-  the data maximum rounded up to a multiple of `q`, or the maximum itself when it already is one (within 1e-9).
+- Range of the scale: a quantum `q` of 1, 2 or 5 times a power of ten is picked from the span of the data (the rule
+  of graphing 27c: 1 for spans from 192 to 384, 2 to 896, 5 to 1920, 10 from there, the same in every decade). The
+  lowest level is the data minimum rounded down to a multiple of `q`; the highest level is the data maximum rounded up
+  to a multiple of `q`, or the maximum itself when it already is one or is below zero, less than `q / 2` under the next
+  one and that one is not zero. The quotients are taken without a tolerance, and equal values are first widened by 10 %
+  of the value (all zeros give -1 to 1); known disagreements and the sweeps are in graphing 27c.
   Measured on more than twenty data ranges (for example -4.9615..9.9410 gives -5..9.95, 0.1235..0.8765 gives 0.122..0.878,
   13.37..98.76 gives 13.2..98.8, -73.1..12.9 gives -73.2..13, -99123..200456 gives -100000..201000, 0..7.3 stays,
   0.1235..43.12 gives 0..43.2). The user can set both ends instead.
@@ -194,6 +262,8 @@ of a heat map's X axis are written rotated by 90 degrees. Ticks: the step neares
   `lo + k * (hi - lo) / n`, and of major level `j` it is `lo + j * (hi - lo) / major`. Float noise is part of
   what Origin shows (a scale from -3.3 to 3.3 has the middle label `-4.441E-16`); the same formulas reproduce it
   (tested).
+- Missing cells do not count: the range is that of the numbers present (36 cases, four data ranges with nine
+  patterns of missing cells, `crates/plot/tests/data/origin/matrix_contour.json`).
 - A value belongs to band `floor((v - lo) / (hi - lo) * n)`, the highest value to the last band. Values outside
   the scale (only possible with levels set by hand) are painted white above and black below for the rainbow
   palette (white both ways for blue-white-red).
@@ -256,8 +326,10 @@ that was meant to make one did not finish).
 |---|---|
 | `matrix new -o P --cols N --rows N --x-range=A:B --y-range=A:B --formula F` | adds a matrix to project P (made if needed) |
 | `matrix convert INPUT -o P [--xyz] [--columns A,B,C] [--layout none|x-across|y-across] [--labels none|row1|param:L] [--coords-in-first-column] [--tolerance 5] [--linear-fit] [--no-trim]` | worksheet or XYZ columns of a data file or project to a matrix |
+| `matrix convert INPUT -o P --expand N [--order rows|columns] [--columns A,B,C]` | Convert to Matrix > Expand (section 7n): every N worksheet rows (columns) make one matrix row (column) |
 | `matrix set P [--formula F] [--cols N --rows N --x-range --y-range]` | Set Values and Set Dimensions |
 | `matrix transform P transpose|flip-horizontal|flip-vertical|rotate-cw|rotate-ccw|rotate-180|expand|shrink [--cols f --rows f] [--coordinates]` | structure operations |
+| `matrix filter P average|horizontal-prewitt|vertical-prewitt|horizontal-sobel|vertical-sobel [--padding zero|map|repeat] [--in-place]` | Special Filter (section 7m), into a new matrix window or over the values |
 | `matrix to-sheet P [--method direct|xyz] [--layout ...] [--y-const-first] [--skip-missing] [--export FILE]` | matrix to a new worksheet |
 | `matrix stats P` | n, missing, mean, sd, min, max, sum |
 | `matrix plot INPUT -o fig.png [-t contour|contour-lines|heatmap] [--xyz X,Y,Z] [--major N --minor N --z-min --z-max] [--lines|--no-lines] [--labels] [--no-scale] [--palette ...] [--save P]` | heat map or contour plot of a matrix or of XYZ columns |
@@ -312,7 +384,10 @@ when something is left out, such as those labels.
 - **XYZ Gridding** takes exactly three selected columns as X, Y and Z on a regular grid
   (`xyz_regular`, section 5). Scattered points are refused with the core's message. Origin's
   random/sparse gridding methods are not built.
-- Each conversion is one undo step ("Convert to Matrix"). Extract stays grey.
+- **Expand...** joins every few worksheet rows or columns into one matrix row or column (section 7n). It opens a
+  small window. Until 2026-12-23 Argos had a grey entry "Extract" here. That was a misreading: the owner looked
+  at Origin's menu on 2026-12-23, and the entry is called "Expand".
+- Each conversion is one undo step ("Convert to Matrix").
 
 ## 7d. Analysis > Mathematics > Inverse (T193, 2026-11-20; measured by T290, 2026-11-21)
 
@@ -562,11 +637,109 @@ to 0 is filled.
 - **Argos choice:** Origin's profiles are interactive (lines dragged on the graph, with live
   profile panels); Argos makes a static cut.
 
+## 7m. Analysis > Mathematics > Special Filter (T755, 2026-12-22, not measured)
+
+Origin's `specialflt2`, from the search extracts of OriginLab's pages on Special Filter, Custom Filter (`filter2`) and
+the Origin C matrix methods `ApplyFilter` and `Padding`.
+
+**Documented**
+
+- It works on a matrix. The window has an input matrix, the filter, the padding option and an output matrix.
+- The filters, 3 x 3, first row first:
+
+| Filter | Row 1 | Row 2 | Row 3 |
+|---|---|---|---|
+| Average | 1 1 1 | 1 1 1 | 1 1 1 |
+| Horizontal Prewitt | 1 1 1 | 0 0 0 | -1 -1 -1 |
+| Vertical Prewitt | 1 0 -1 | 1 0 -1 | 1 0 -1 |
+| Horizontal Sobel | 1 2 1 | 0 0 0 | -1 -2 -1 |
+| Vertical Sobel | 1 0 -1 | 2 0 -2 | 1 0 -1 |
+
+- Padding, for the cells outside the matrix: Zero, Map (reflection) or Repeat (the border cells).
+
+**Inferred** from the pages on Custom Filter, `ApplyFilter` and `Padding`; the text found on Special Filter itself
+does not say it:
+
+- The filter is centred on each cell, its elements are multiplied by the cells under them (it is not turned
+  round first), and the sum replaces the cell. The sign of the Prewitt and Sobel results depends on this.
+- Map repeats the immediate neighbours and reflects cells further in only for more than one line of padding. A
+  3 x 3 filter needs one line, so Map and Repeat give the same numbers here.
+
+**Argos's choices**
+
+- **Divisor:** the average is divided by the filter's weight, 9, at the border too. `filter2` and `ApplyFilter`
+  divide by the weight by default; the text found on `specialflt2` does not say. The Prewitt and Sobel filters
+  have weight 0 and are not divided. (Origin 2016's `imgEdge`, section 7i, does scale them, by 3 and 4.)
+- **Defaults:** Average and Zero Padding. Zero is the documented default of `filter2` and `medianflt2`; that of
+  `specialflt2` was not found.
+- **Missing cells:** a missing cell anywhere under the filter gives a missing cell, under an element of 0 too. A
+  result that is
+  not a finite number is stored as missing, as in Set Values.
+- **Output:** a new matrix book "Special Filter of MBookN" whose sheet is named after the filter, or the input
+  matrix itself. The size, ranges and labels are the input's. One undo step ("Special Filter").
+- The input is the sheet that was active when the window opened; the window names it. The item is in the matrix
+  window's Analysis > Mathematics, and in the workbook
+  and graph menus, where it is disabled because no matrix window is active.
+
+## 7n. Worksheet > Convert to Matrix > Expand (T818, measured 2026-12-24)
+
+Origin's `wexpand2m`: a matrix that was stored in a text file with fewer columns than it has is put together again.
+`argos_core::matrix_expand`; the window is `dialogs/expand_to_matrix.rs`. Measured in Origin with 25 cases (suite
+`matrix_wexpand2m`, read back with `m2w`) and a few runs outside the suite for text, filters and names.
+
+- `expand` ("Expand for Every Row/Col", default 1): how many worksheet rows (columns) make one matrix row (column).
+- `order` ("Orientation"): Row (default) or Column.
+- Inside a group the pieces are joined end to end:
+
+| Orientation | Size, for `n` rows and `w` columns and the number `f` | Worksheet cell (row `r`, column `c`, from 0) goes to matrix cell |
+|---|---|---|
+| Row | ceil(n / f) rows x (w * f) columns | row r / f, column (r mod f) * w + c |
+| Column | (n * f) rows x ceil(w / f) columns | row (c mod f) * n + r, column c / f |
+
+- **Nothing is left out.** An incomplete last group, short columns and empty rows and columns are missing cells, and
+  the matrix has the full size of the table above. Direct leaves empty rows and columns out; Expand has no such
+  option. A sheet without any number gives an all-missing matrix.
+- **X and Y run from 1 to 10**, whatever the size. (Direct counts them from 1.)
+- The new sheet is called `ExpandMat1`, and nothing is written as a label.
+- **Text cells** in a numeric column are missing. For a column of the format Text, Origin puts the row numbers 1, 2,
+  3, ... into the matrix instead of the text (seen in 3 sheets, also where the text looks like a number). Argos
+  does not copy that: such cells are missing and the user is told.
+- **Rows that a filter hides are skipped**, and the groups are made of the rows that are left. Hidden columns are used.
+- A number below 1 is refused.
+
+**Argos's choices**
+
+- **Input:** the selected columns, or the whole active sheet when none is selected. Origin always takes the whole
+  sheet, also with columns selected. The window lists the columns; they are joined in the order of the sheet. On the
+  command line `--columns` gives the order.
+- **An empty sheet** (no rows) is refused; Origin makes a matrix of one empty row.
+- **The user is told** (status bar and log; `note:` lines on the command line) of an incomplete last group and of
+  text that became missing.
+- **Refused** as well: a number that is not whole, and a result over 200 000 000 cells, counted before any memory is
+  taken. The window shows the size, or the reason, while the number is typed.
+- **Many columns:** above 2,000 matrix columns the window warns that the new matrix window will be slow to draw. The
+  matrix window lays out every column in each frame; the conversion itself is quick.
+- **Masked cells** are converted like the rest (not measured).
+- **While the window is open** it stays with the sheet it was opened for, also when the sheets change places, and
+  closes when that sheet is gone. A selected column that was removed meanwhile is left out.
+- The long name of the new book is the workbook's, as for Direct. Origin leaves it empty.
+
+**Direct and filters** (measured 2026-12-24 in ten sheets): Origin's `w2m` also skips the rows that a filter hides, and so
+does Argos (tests in `crates/core/tests/matrix_expand.rs`).
+
+- Coordinates that are counted run from 1 to the number of the last row shown: rows 2 and 4 of 5 give Y from 1 to 4.
+- Coordinates read from the first column are those of the rows shown, and must be evenly spaced among themselves.
+- With the coordinates across the columns in the first row, the first row *shown* is read. When a filter hides row 1,
+  that row stays among the data as well.
+- A filter that hides every row is refused.
+- Not measured: the conversion of XYZ columns with a filter (Argos uses all rows).
+
 ## 8. What was not verified, and what is left
 
-- Not run in Origin: XYZ gridding of scattered data
-  by any of Origin's methods; Origin's triangular contour picture; Origin's minor-tick, line-label and
-  colour-scale-title details; contour plots of data with missing values; reversed-axis matrices in plots.
+- Not run in Origin: Origin's triangular contour picture; Origin's minor-tick, line-label and
+  colour-scale-title details; the picture of a contour plot with missing values (only its level range was
+  measured, section 6); reversed-axis matrices in plots (their numbers were measured, not their graphs).
+- Gridding: only the thin plate spline is matched (section 5); Renka-Cline, Shepard and Sparse are T789.
 - Stage 2 (app): the matrix window (cells, column and row headers with coordinates, sheet tabs), menus for matrix
   windows (Matrix, Plot > Contour, Image), dialogs (Set Values, Dimensions, Convert, Plot Details levels tab),
   New > Matrix, explorer type "Matrix", copy and paste of cells.

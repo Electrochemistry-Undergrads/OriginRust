@@ -15,6 +15,7 @@ fn into_project_keeps_window_names_and_drops_trailing_missing_cells() {
     cols.push(Column::new(ColumnId(2), "B", Designation::Y, ColumnData::text(vec!["a".into(), String::new()])));
     cols.push(Column::new(ColumnId(3), "C", Designation::Y, ColumnData::numeric(vec![f64::NAN; 32])));
     let import = OpjImport {
+        root_dates: (None, None),
         workbooks: vec![book],
         graphs: Vec::new(),
         folders: Vec::new(),
@@ -679,6 +680,7 @@ fn into_project_renumbers_the_stack_offsets_with_the_columns() {
         PlotOffset { y: 7.0, ..PlotOffset::new(ColumnId(99)) },
     ];
     let import = OpjImport {
+        root_dates: (None, None),
         workbooks: vec![book],
         graphs: vec![graph],
         folders: Vec::new(),

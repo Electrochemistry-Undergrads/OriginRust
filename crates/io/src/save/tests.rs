@@ -397,6 +397,12 @@ fn page_setup_survives_an_argos_project_and_the_opj_companion() {
         paper: Paper::Letter,
         orientation: Orientation::Landscape,
         margins: Margins { left: 10.0, top: 20.0, right: 30.0, bottom: 40.0 },
+        sheet: argos_core::page_setup::SheetPageSetup {
+            margins: Margins::all(9.0),
+            header: true,
+            page_number: true,
+            landscape: true,
+        },
     };
     // A .argos project.
     let out = save_project(&p, &dir.join("a.argos")).unwrap();
@@ -582,4 +588,25 @@ fn nonlinear_custom_scale_preserves_formulas_in_project_and_companion() {
     assert_eq!(axis.custom_scale, Some(formula));
     let bare = crate::opj::read_opj(&opj).unwrap();
     assert_eq!(bare.graphs[0].layers[0].x_axis.scale, ScaleKind::Linear);
+}
+
+#[test]
+fn a_legend_title_in_an_opj_keeps_the_legend_automatic() {
+    use argos_core::graph::LegendPosition;
+    let dir = scratch("legend-title");
+    let mut p = workbook_project();
+    let y = p.workbooks().next().unwrap().sheets[0].columns[1].id;
+    let g = p.add_graph(Template::Line);
+    p.add_plot(g, 0, y).unwrap();
+    // This position adds no note of its own.
+    let legend = &mut p.graph_mut(g).unwrap().layers[0].legend;
+    legend.position = LegendPosition::Manual { x: 0.5, y: 0.5 };
+    let path = dir.join("plain.opj");
+    assert!(save_project(&p, &path).unwrap().companion.is_none(), "without a title nothing is lost");
+    p.graph_mut(g).unwrap().layers[0].legend.set_title("Run 7");
+    let path = dir.join("titled.opj");
+    assert!(save_project(&p, &path).unwrap().companion.is_some());
+    let back = open_project(&path).unwrap().project;
+    let legend = &back.graphs().next().unwrap().layers[0].legend;
+    assert_eq!((legend.title.as_deref(), &legend.text), (Some("Run 7"), &None));
 }

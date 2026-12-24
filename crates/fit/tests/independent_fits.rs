@@ -51,7 +51,8 @@ fn york_parameters_and_standard_errors() {
         [1.0_f64, 1.8, 4.0, 8.0, 20.0, 20.0, 70.0, 70.0, 100.0, 500.0].iter().map(|w| 1.0 / w.sqrt()).collect();
     let [a, b, sa, sb, sa_s, sb_s, chi, cov] = fx::YORK.try_into().unwrap();
     for (scale, ea, eb) in [(false, sa, sb), (true, sa_s, sb_s)] {
-        let r = fit_linear_xerr(&x, &y, &sx, &sy, &XErrOptions { scale_errors: scale, ..Default::default() }).unwrap();
+        let r = fit_linear_xerr(&x, &y, &sx, &sy, &XErrOptions { scale_errors: Some(scale), ..Default::default() })
+            .unwrap();
         all_close(&values(&r), &[a, b], 1e-8, "York line");
         all_close(&errors(&r), &[ea, eb], 1e-7, "York errors");
         close(r.stats.reduced_chi_sqr, chi, 1e-8, "York reduced chi-square");
@@ -212,9 +213,10 @@ fn compare_two_datasets() {
     all_close(&errors(&b), fx::CD_SE2, 1e-10, "line 2 errors");
 }
 
-/// AICc, BIC and Akaike weights of four models (formulas of fitting.md 11 in numpy), best first.
+/// AICc, BIC and Akaike weights of four models (formulas of fitting.md 11 in numpy), ranked by BIC
+/// as Origin does.
 #[test]
-fn rank_by_aicc() {
+fn rank_orders_by_bic() {
     let m: Vec<ModelSummary> = [(3.2, 2), (1.9, 3), (1.85, 5), (7.0, 2)]
         .iter()
         .enumerate()
@@ -222,7 +224,7 @@ fn rank_by_aicc() {
         .collect();
     let ranked = rank(&m);
     let order: Vec<&str> = ranked.iter().map(|r| r.summary.name.as_str()).collect();
-    assert_eq!(order, ["1", "0", "3", "2"]);
+    assert_eq!(order, ["1", "0", "2", "3"]);
     for r in &ranked {
         let i: usize = r.summary.name.parse().unwrap();
         close(r.aic, fx::RANK_AICC[i], 1e-12, "AICc");

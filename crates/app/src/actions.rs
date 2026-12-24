@@ -75,6 +75,8 @@ pub enum LabelRow {
     Sparklines,
     /// The Categories row (T187): the categories of a categorical column, read-only.
     Categories,
+    /// The Filter row (T92): the worksheet filter's condition, read-only.
+    Filter,
     /// A user parameter row, by name.
     Param(String),
 }
@@ -160,7 +162,7 @@ pub enum GraphOp {
     LegendTextColorFollowsPlot { layer: usize, enabled: bool },
     /// Text Color Follows Plot in an X or Y axis title's context menu.
     TitleTextColorFollowsPlot { layer: usize, y: bool, enabled: bool },
-    /// Reconstruct Legend: the legend text is made again from the plots (the automatic text).
+    /// Reconstruct Legend: the entries are made again from the plots (the automatic text); a title stays.
     ReconstructLegend { layer: usize },
     /// Update Legend: custom legend text is kept; lines of plots that are gone are dropped and
     /// lines for plots that the text does not mention are added. Automatic text needs no update.
@@ -361,6 +363,17 @@ pub enum Action {
         rect: (f64, f64, f64, f64),
         resize: bool,
     },
+    /// A graph, worksheet or text put on a layout page with a click or a drag (T237): its content
+    /// and rectangle in page fractions.
+    LayoutPlace {
+        layout: WindowId,
+        content: argos_core::layout_page::LayoutContent,
+        rect: (f64, f64, f64, f64),
+    },
+    /// Rotate Page in a layout page's right-click menu (T237): width and height change places (`LayoutPage::rotate`).
+    LayoutRotate {
+        layout: WindowId,
+    },
     /// Delete on a selected layout item (T237 slice 2): one undo step.
     LayoutDeleteItem {
         layout: WindowId,
@@ -371,6 +384,9 @@ pub enum Action {
     LayoutText {
         layout: WindowId,
         index: Option<usize>,
+        /// Where new text goes (page fractions), from the page's right-click menu; `None` waits for
+        /// a click.
+        at: Option<(f64, f64)>,
     },
     /// Layout > Add Rectangle / Ellipse / Line (T237 slice 11): one undo step.
     LayoutAddShape {
@@ -437,6 +453,12 @@ pub enum Action {
         book: WindowId,
         columns: Vec<argos_core::ColumnId>,
         xyz: bool,
+    },
+    /// Worksheet > Convert to Matrix > Expand...: opens its window for `columns` (all of the active sheet when
+    /// empty), T818.
+    ExpandToMatrix {
+        book: WindowId,
+        columns: Vec<argos_core::ColumnId>,
     },
     /// An Image menu command on the active sheet of matrix book `id` (T207).
     ImageCmd {
@@ -531,6 +553,11 @@ pub enum Action {
     },
     /// A data cell's Define Name...: its window (T396).
     DefineName {
+        column: ColumnId,
+        row: usize,
+    },
+    /// A data cell's Insert Variables...: its window (T820).
+    InsertVariable {
         column: ColumnId,
         row: usize,
     },
@@ -633,6 +660,14 @@ pub enum Action {
         layer: usize,
         page: (f64, f64),
     },
+    /// A graph's Paste Link and Paste Link Transpose: a text or table linked to the copied worksheet
+    /// cells, at the layer and page point of the right-click menu or (`None`) where Paste puts things
+    /// (T756).
+    PasteLinkInGraph {
+        graph: WindowId,
+        at: Option<(usize, (f64, f64))>,
+        transpose: bool,
+    },
     /// Column > Fill Column With > Row Numbers / Uniform / Normal Random Numbers: fill these columns
     /// at once, one undo step.
     QuickFill {
@@ -661,6 +696,8 @@ pub enum Action {
     ImportWizard,
     /// Edit > Go to... (Ctrl+G) in a workbook.
     GoToCell(WindowId),
+    /// Edit > Select... in a workbook (T756).
+    SelectColumns(WindowId),
     /// Statistics > Power and Sample Size > a test.
     /// Statistics > Acceptance Sampling...: its window (T369).
     AcceptanceSampling,
@@ -756,6 +793,8 @@ pub enum Action {
     FitOrganizer,
     /// Tools > Import Filters Manager...: the import file types and the saved import settings.
     FilterManager,
+    /// File > Import > Add/Remove File Types...: the Import Menu Customization window.
+    CustomizeImportMenu,
     /// Plot > System Templates...: the window of the built-in templates, for these columns.
     SystemTemplates {
         book: WindowId,
@@ -1290,7 +1329,7 @@ pub enum Action {
         graph: WindowId,
         layer: usize,
     },
-    /// Graph > Legend > Add Legend Title (T751): the legend editor with a title line to type over.
+    /// Graph > Legend > Add Legend Title (T751): the legend editor with a title to type over in its Title box.
     AddLegendTitle {
         graph: WindowId,
         layer: usize,
@@ -1359,6 +1398,12 @@ pub enum Action {
         line: usize,
     },
     /// Edits the title of an existing colour or bubble scale.
+    /// Properties of a colour or bubble scale: the Color Scale Control, or Plot Details for a bubble scale.
+    ScaleProperties {
+        graph: WindowId,
+        layer: usize,
+        scale: usize,
+    },
     EditScaleTitle {
         graph: WindowId,
         layer: usize,
@@ -1483,9 +1528,30 @@ pub enum Action {
         graph: WindowId,
         layer: usize,
     },
-    PasteLegendStyles {
+    /// Paste Format To of a legend format onto one axis.
+    PasteLegendAxis {
         graph: WindowId,
         layer: usize,
+        y: bool,
+        kind: argos_core::format_clip::AllKind,
+    },
+    /// The page's Paste Format To > All with a legend format; with an axis format, the kinds that
+    /// change nothing.
+    PasteLegendOntoPage {
+        graph: WindowId,
+        kind: argos_core::format_clip::AllKind,
+    },
+    /// A plot's Paste Format To.
+    PastePlotFormat {
+        graph: WindowId,
+        layer: usize,
+        plot: usize,
+        kind: argos_core::format_clip::AllKind,
+    },
+    /// The page's Paste Format To > All Legends.
+    PasteAllLegends {
+        graph: WindowId,
+        part: argos_core::format_clip::LegendPart,
     },
     /// A legend's Copy Format > Dimensions or All (T179).
     CopyLegendFormat {
@@ -1502,7 +1568,6 @@ pub enum Action {
     /// Edit > Paste Format...: the Apply Formats window.
     PasteFormatDialog {
         graph: WindowId,
-        layer: usize,
     },
     /// Gadgets > Integrate on a graph.
     StartIntegrate {
@@ -1583,7 +1648,8 @@ pub enum Action {
     /// File > Print...: the graph page through the system print dialog.
     Print(WindowId),
     PrintPreview(WindowId),
-    PageSetup,
+    /// File > Page Setup..., in the form of the active window's kind.
+    PageSetup(crate::dialogs::printing::SetupKind),
     /// Bring a window's tab to the front, reopening it if it was closed.
     Focus(WindowId),
     /// Window > Window Switcher: the switcher stays open until a window is chosen.

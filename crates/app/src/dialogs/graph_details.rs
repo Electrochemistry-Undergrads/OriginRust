@@ -1422,6 +1422,10 @@ fn layer_tab(
         return;
     }
     let link = graph.layers[l].link.as_ref().map(|k| k.parent);
+    // Only a link in "% of Linked Layer" keeps the frame in fractions of the parent; in any other unit
+    // the linked layer's numbers are on the page.
+    let frame_parent = graph.frame_parent(l);
+    let link_units = graph.link_parent(l).map(|p| (p, graph.layers[l].link_options.units));
     // The ids that `\l(n)` and `%(n)` in the legend text refer to.
     let stock_multi_y = graph.layers[l].legend.stock_multi_y;
     let legend_ids = if stock_multi_y {
@@ -1432,13 +1436,20 @@ fn layer_tab(
         graph.legend_ids(l, &|j| graph.layers[j].plots.iter().filter(|p| p.visible).count())
     };
     let page = (graph.page.width_pt, graph.page.height_pt);
+    let automatic = automatic_legend(graph, l, &legend_ids);
     let layer = &mut graph.layers[l];
     match tab {
         DetailTab::Size => {
-            if let Some(parent) = link {
+            if let Some(parent) = frame_parent {
                 ui.weak(format!(
                     "This layer follows layer {}: the values are fractions of that layer's plot area.",
                     parent + 1
+                ));
+            } else if let Some((parent, units)) = link_units {
+                ui.weak(format!(
+                    "This layer is linked to layer {} in {}: the values are on the page.",
+                    parent + 1,
+                    units.name()
                 ));
             }
             // Origin's Layer Area units (% of Page by default; pixel is not offered). The choice is
@@ -1447,13 +1458,13 @@ fn layer_tab(
                 [("% of Page", 0.0), ("inch", 72.0), ("cm", 72.0 / 2.54), ("mm", 72.0 / 25.4), ("point", 1.0)];
             let unit_id = ui.id().with("layer_area_unit");
             let mut unit: usize = ui.data(|d| d.get_temp(unit_id)).unwrap_or(0);
-            if link.is_some() {
+            if frame_parent.is_some() {
                 unit = 0;
             }
             section(ui, "Layer Area");
             grid(ui, "frame_props", |ui| {
                 ui.label("Units");
-                ui.add_enabled_ui(link.is_none(), |ui| {
+                ui.add_enabled_ui(frame_parent.is_none(), |ui| {
                     egui::ComboBox::from_id_salt("layer_area_units").selected_text(UNITS[unit].0).show_ui(ui, |ui| {
                         for (k, (name, _)) in UNITS.iter().enumerate() {
                             ui.selectable_value(&mut unit, k, *name);
@@ -1539,7 +1550,7 @@ fn layer_tab(
             }
             group_box(ui, "Border", |ui| look::border_ui(ui, "bg_border", &mut layer.background_style.border));
         }
-        DetailTab::Legend => legend_ui(ui, &mut layer.legend, l, &legend_ids),
+        DetailTab::Legend => legend_ui(ui, &mut layer.legend, automatic),
         _ => {
             ui.label(format!(
                 "{} plot(s) in this layer. Select one in the tree to change its look.",
@@ -1655,8 +1666,9 @@ fn link_tab(ui: &mut egui::Ui, graph: &mut Graph, l: usize) {
                         layer.link.as_mut().map_or(&mut none, |k| if axis == "X" { &mut k.x } else { &mut k.y });
                     ui.radio_value(value, ScaleLink::None, "None");
                     ui.radio_value(value, ScaleLink::Straight, "Straight (1 to 1)");
-                    let not_yet = "Not in Argos yet: the scale is a formula of the parent's";
-                    ui.add_enabled(false, egui::RadioButton::new(false, "Align")).on_disabled_hover_text(not_yet);
+                    let align = matches!(value, ScaleLink::Align { .. });
+                    ui.add_enabled(false, egui::RadioButton::new(align, "Align"))
+                        .on_disabled_hover_text("Set it in Layer Management > Link.");
                     let boxes = |ui: &mut egui::Ui, labels: &[String]| {
                         for label in labels {
                             ui.horizontal(|ui| {
@@ -1669,7 +1681,11 @@ fn link_tab(ui: &mut egui::Ui, graph: &mut Graph, l: usize) {
                             });
                         }
                     };
-                    boxes(ui, &[axis.to_string()]);
+                    if let ScaleLink::Align { at } = value {
+                        ui.label(format!("{axis} = {at}"));
+                    } else {
+                        boxes(ui, &[axis.to_string()]);
+                    }
                     let custom = matches!(value, ScaleLink::Custom { .. });
                     ui.add_enabled(false, egui::RadioButton::new(custom, "Custom"))
                         .on_disabled_hover_text("Set endpoint formulas in New Layer (Axes).");
@@ -1789,7 +1805,17 @@ fn stack_tab(ui: &mut egui::Ui, layer: &mut Layer) {
     }
 }
 
-fn legend_ui(ui: &mut egui::Ui, legend: &mut Legend, layer: usize, ids: &[String]) {
+/// The automatic text of the legend of layer `l` in the order it is drawn, for the plots with these ids. `None`
+/// for a parallel plot: its legend lists the groups and has no text.
+fn automatic_legend(graph: &Graph, l: usize, ids: &[String]) -> Option<String> {
+    let legend = &graph.layers[l].legend;
+    let layers = if legend.scope == LegendScope::Graph { graph.same_frame(l) } else { vec![l] };
+    let mut listed = layers.iter().flat_map(|&i| &graph.layers[i].plots).filter(|p| p.visible).peekable();
+    let text = legend.drawn_text(l, ids, listed.peek().copied());
+    (!listed.any(|p| p.kind.is_parallel())).then_some(text)
+}
+
+fn legend_ui(ui: &mut egui::Ui, legend: &mut Legend, automatic: Option<String>) {
     grid(ui, "legend_props", |ui| {
         ui.label("Show legend");
         ui.checkbox(&mut legend.visible, "");
@@ -1843,9 +1869,20 @@ fn legend_ui(ui: &mut egui::Ui, legend: &mut Legend, layer: usize, ids: &[String
         ui.add(DragValue::new(&mut legend.columns).range(1..=12).speed(0.1))
             .on_hover_text("The entries stand in this many columns, filled top to bottom");
         ui.end_row();
+        let label = ui.label("Title");
+        let mut title = legend.title.clone().unwrap_or_default();
+        let shown = ui
+            .add_enabled(automatic.is_some(), egui::TextEdit::singleline(&mut title).desired_width(260.0))
+            .labelled_by(label.id)
+            .on_hover_text("Stands above all columns of entries; empty for no title")
+            .on_disabled_hover_text("The legend of a parallel plot lists its groups and has no title");
+        if shown.changed() {
+            legend.set_title(&title);
+        }
+        ui.end_row();
         ui.label("Text");
         ui.vertical(|ui| {
-            let automatic = legend.default_text(layer, ids);
+            let automatic = automatic.unwrap_or_default();
             let mut text = legend.text.clone().unwrap_or_else(|| automatic.clone());
             let shown = ui.add(egui::TextEdit::multiline(&mut text).desired_rows(3).desired_width(260.0));
             if shown.changed() {

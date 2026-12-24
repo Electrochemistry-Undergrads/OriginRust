@@ -1,6 +1,6 @@
 # Handoff
 
-Updated 2026-12-13, against local `main` at `a9e8a5d9`.
+Updated 2026-12-24.
 Start here, then read [the prioritized plan](docs/tasks/PLAN.md),
 [the task workflow/index](docs/tasks/README.md), and **one** task brief. Open only the spec sections
 that brief names.
@@ -51,6 +51,10 @@ GitHub: renumber them if the board already used them.
   code take `util::spread`, `flat` and `rounding_at` (calc) or `rounding.rs` (fit), not a comparison with 0.
 - **Statistics on Columns (T763):** every quantity Origin documents, weights and the variance divisor; the default output is
   as before. A new quantity goes into `StatQuantity`, which feeds the window, the command line and the MCP server.
+- **FFT (T765):** complex signals, windows of the inverse FFT and result graphs; both tools can be recalculated. A link reads
+  the column its options name too: ask `AnalysisLink::sources`, not `columns`, what a result depends on.
+- **Curve fits with errors in X and Y (T764):** the Iteration Algorithm Orthogonal Distance Regression in the fit window,
+  `argos fit --algorithm odr --xerr`, MCP `fit`; one curve at a time (`crates/fit/src/odr.rs`).
 
 ## Cloud session of 2026-12-22 (second session, branch `claude/sharp-tesla-vxnz7a`)
 
@@ -74,20 +78,53 @@ Merged into `main` on the owner's word. It had no access to the board or to Orig
 
 ## Cloud session of 2026-12-22 (third session, branch `claude/admiring-cray-k6hgak`)
 
-Unfinished items of the greyed menus; T750 to T753 are merged into `main` on the owner's word, T747, T749, T754 to T757 and
-the rest of T72 are in work. It had no access to the board or to Origin, so everything below follows
-Origin's public documentation and is **not measured**. The numbers T750 to T757 were free on GitHub: renumber them if
+Unfinished items of the greyed menus. Merged into `main` on the owner's word (2026-12-22 and 2026-12-24): T750 to T756, T747,
+T818, T820 and the Apply Formats part of T72; T757 was examined and not built. In work: T749, T819 and T821. The session
+had no access to the board or to Origin, so everything below follows Origin's public documentation and is
+**not measured**. The numbers T750 to T757 were free on GitHub: renumber them if
 the board already used them.
 
+- **For other sessions (2026-12-23).** This session also takes T819 (row height with the
+  mouse) and T821 (rows and cells of linked and calculated sheets). Draft plans for T813, T814 and T816 were written
+  before those claims were seen; they are in [docs/tasks/drafts](docs/tasks/drafts) for whoever takes them (T815 to T817 were released on 2026-12-23).
 - **Snap Objects to Grid (T750)** and **Snap Layers to Grid (T752).** Layers could not be moved with the mouse at all;
   T752 adds that too: a click on the empty part of the active layer, or Alt+click, shows eight handles.
-- **Add Legend Title (T751).** A stored flag (`Legend::title_row`) puts the title above all columns, so existing
+- **Add Legend Title (T751, T747).** The title is a field of its own (`Legend::title`), not part of the legend text: automatic
+  entries go on following the plots, and Update and Reconstruct Legend keep it. It stands above all columns; existing
   legends draw as before.
 - **Wrap Text (T753).** Wrapped text that does not fit its cell ends in "…". Float (T214) had only stored its switch:
   the text was still cut at its own cell. It now runs on over empty cells.
+- **Print and worksheet images (T754).** Text that does not fit ends in "…"; the grid draws # signs by default (T59). Before, 1.23456E-10 printed as
+  1.23456E-1 at the usual column width: `sheet::cut` must never return a part without the mark.
+- **Insert Variables... (T820).** A data cell's menu writes a name or number of the project, book, sheet, column or imported
+  file into the cell as a fixed text or number; what the list shows is what the cell gets. Insert as Link waits for a look
+  at Origin. A text in a Numeric column makes it Text & Numeric, and `.opj` files keep no number format for those.
+- **Links keep to their cells (T211, T756, T439).** Linked cells had stayed at their row number when rows were inserted,
+  deleted, sorted or filtered, and wrote over the user's data. Every row change is now noted (`row_moves.rs`) and the
+  document follows it after each edit (`Document::edit`). A new command that moves rows must note them too.
+- **Convert to Matrix > Expand (T818)** replaces the grey "Extract", which was a misreading. With thousands of columns the
+  matrix window is slow (it lays out every column in each frame); Expand makes such matrices easily and only warns.
 - **Convert to Standard Font Size** will not be built: Origin offers it only for graphs made before 8.5.1 SR0 (T751).
 - The abandoned branches `shape-resize`, `codex/t60-merge-preview` and `chi-text-real` were compared with `main`:
   their work is there in a later form. Nothing was deleted.
+
+## Comparisons with Origin, 2026-12-23 and 2026-12-24 (branch `origin-pool`)
+
+The tasks that waited for a comparison with the installed Origin are done and merged; the specs hold the rules, the briefs
+their status. What is left is one list: [open points](docs/tasks/origin-comparison-open-points.md).
+
+- **Origin pool:** `tools/origin-ref/origin-pool.ps1 start` keeps five hidden Origins warm for all worktrees; the reference
+  scripts use it by themselves, so runs no longer wait for one Origin to start. `stop` it when you are done. Windows of Origin
+  are still driven one at a time (`origin-dialog.ps1`, screen lock).
+- **Numbers:** peaks, curve fits (iterations, X errors), statistics, expression functions, matrices and plot numbers are case
+  files; `cargo nextest run --test origin_cases` replays all of them without Origin.
+- **Windows and menus compared:** Paste Format To, Merge Graph Windows, Format Cells, the Format toolbar, corner menu with Filter
+  row, Re-Import, filter windows, layout page, printing, color scale, export of worksheets and graphs, Find in Project, NLFit iterations.
+- **Printed worksheets** look as in Origin: label rows and cells only, 9 pt, own margins and always portrait unless set.
+- **Convert to Matrix > Expand (T818)** now follows Origin's measured `wexpand2m`, not the documentation.
+- **Import of `.opj`:** the list of shown label rows has 4 bytes for each row; Comments and F(x)= were hidden before.
+- **Fetch `origin/main` before merging:** the GitHub sessions cannot measure in Origin, so where their text says "not
+  measured" and a later spec line gives a measurement, the measurement holds.
 
 ## State on 2026-12-13
 
@@ -106,8 +143,8 @@ the board already used them.
   case entries there, not new one-off test files.
 - **Fitting functions keep 0^0 = 1** (measured: `nlf_Weibull3` at w2 = 1 gives exp(-x)), while a
   worksheet formula gives missing for 0^0 (T685). `Host::fitting_power` carries the difference.
-- Greyed inventory: 47 item locations (42 menu bar, 0 toolbar, 5 context menu): 10 not planned,
-  15 scripting (`B16`), 22 others. [Parity table](docs/spec/feature-parity.md): every row was
+- Greyed inventory: 66 item locations (42 menu bar, 0 toolbar, 24 context menu): 11 not planned,
+  15 scripting (`B16`), 40 others. [Parity table](docs/spec/feature-parity.md): every row was
   checked against the code on 2026-12-23 (not against Origin).
 - The brief for running the desktop app on Linux is now **T740** (it shared T526 with the finished
   numeric-factor task).
@@ -129,24 +166,19 @@ dashboard re-reads it each time it looks for boxes. On 2026-12-13:
 1. **Large partly done areas:** graph text and its Format toolbar (**T58**), worksheet cell
    formatting (**T59**), Merge Graph Windows (**T60**), layers and multiple Y axes (**T61**), and the
    worksheet, import and export leftovers listed in the task index.
-2. **Origin measurements still open,** queued on the lead's workflows: the numerical ports and
-   follow-up tasks (peaks, fit, expression functions and fill patterns, vector and stacked-histogram
-   numbers, matrices T192, the T14/T15/T16 leftovers) and the GUI tasks (T65, T72/T179, T74, T60, T106,
-   T95/T100, T98, T92, T97, T58, T59, T80, T12, T99, T237, T19, T333, T27, T06). Claim them only after
-   checking the board: the lead holds them.
+2. **Comparisons with Origin:** the [open points](docs/tasks/origin-comparison-open-points.md).
 3. **Linux desktop app:** [T740](docs/tasks/T740-linux-desktop-app.md), works on X11 and Wayland; a person still has to
    use it on a real GNOME or KDE desktop.
 4. **Large items:** general 3D graphs, scripting (`B16`, T18) and the remaining `.opj` coverage.
 5. **Other "unmeasured" notes** in briefs and parity rows (some are old). Use `tools/origin-ref/` (the
    install lives in `D:\OriginLab\Origin2016`; `C:\Program Files\OriginLab\Origin2016` is a junction to
    it). Some interactive dialogs need screenshots (`origin-screenshot.ps1`, `origin-dialog.ps1`); a
-   failed script call does not establish that a feature is unscriptable. Tools that only run from a
-   dialog (probability and Q-Q plots, ROC curve, 2D kernel density, the repeated-measures Dunnett
-   table, the proportion tests) keep their dialog-measured tests.
+   failed script call does not establish that a feature is unscriptable: Origin C can run the tools that have
+   only a dialog (`rmanova-ref.c`, README "op_create").
 6. **Newer Origin features:** [origin-2026-2027-gaps.md](docs/tasks/origin-2026-2027-gaps.md).
 7. **A person clicking through the desktop app** (see the roadmap).
 
-**Waiting for the owner:** the 9 `N` items in [greyed-items.md](docs/tasks/greyed-items.md)
+**Waiting for the owner:** the 11 `N` items in [greyed-items.md](docs/tasks/greyed-items.md)
 (including Office linking, menu sets and Fit Layer to Graph) stay grey until asked for.
 
 Do not rebuild working stacked lines/waterfall, Double-Y, column-based 2/4/9-panel or Stack plots,
@@ -205,15 +237,8 @@ or stacked bars/areas.
 
 ## In flight (check for recent edits before claiming)
 
-Live claims are on the board. On 2026-12-13 the lead holds:
-
-- `origin-cases-integrate` (worktree `.claude/worktrees/origin-integrate`): current `main` plus the
-  harness ports for signal, multivar, tests2, desc and smooth and `gui-t89-copycols` (Copy Columns to).
-  Its `-NoOrigin` case run passes (1,652 passed, 171 known, 0 failed); the full gate has not run.
-- `origin-cases-*` branches with uncommitted work in their worktrees: desc, tests2, misc and peaks
-  (each at its second step); fit, expr and plotnum not started.
-- `gui-t74-windows` (Fill Column With windows; evidence to re-capture), `gui-t65-scroll` and
-  `gui-t72-t179-menus` (worktrees `gui-lane1`, `gui-lane2`, uncommitted work).
+Live claims are on the board. The branches `origin-cases-*`, `gui-t65-scroll`, `gui-t72-t179-menus`, `gui-t74-windows` and `op-*`
+of the comparisons are merged (`op-params` and `op-tree` belong to another session).
 
 Older branches and worktrees from 2026-11 (for example `excel-io`, `graph-p0`, `hist-prob`,
 `so-crosstab`, `so-dist`, `so-dunnett`, `stats-origin`, `autosave`, `root-pending-wip`) and some stashes

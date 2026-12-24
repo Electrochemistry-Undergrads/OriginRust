@@ -77,8 +77,8 @@ fn extra_grid_layers_are_included_in_preview_and_in_the_undoable_merge() {
     assert_eq!(merged.layers.len(), 9);
     let empty = &merged.layers[8];
     assert!(empty.plots.is_empty() && empty.link.is_none());
-    assert!(empty.frame.left > merged.layers[7].frame.left);
-    assert_eq!(empty.frame.top, merged.layers[7].frame.top);
+    // Origin leaves it where a new layer stands (graphing 15.7c), over the panels.
+    assert!((empty.frame.left - 0.1791).abs() < 1e-9 && (empty.frame.top - 0.1158).abs() < 1e-9);
     menu(&mut h, "Edit", "Undo Merge Graph Windows");
     assert_eq!(project(&h), &before);
 }
@@ -222,7 +222,7 @@ fn the_active_page_can_be_previewed_and_merged_in_a_one_graph_project() {
             ..Default::default()
         })
         .unwrap();
-    assert_eq!(project(&h), &expected);
+    assert_eq!(project(&h).without_folder_dates(), expected.without_folder_dates());
     menu(&mut h, "Edit", "Undo Merge Graph Windows");
     assert_eq!(project(&h), &before);
 }
@@ -264,7 +264,7 @@ fn open_folder_uses_current_window_visibility_and_includes_multilayer_graphs() {
             ..Default::default()
         })
         .unwrap();
-    assert_eq!(project(&h), &expected);
+    assert_eq!(project(&h).without_folder_dates(), expected.without_folder_dates());
 }
 
 #[test]
@@ -295,7 +295,7 @@ fn include_embedded_adds_graphs_from_the_folders_books_and_deduplicates_windows(
         ..Default::default()
     };
     expected.merge_graphs(&opts).unwrap();
-    assert_eq!(project(&h), &expected);
+    assert_eq!(project(&h).without_folder_dates(), expected.without_folder_dates());
 }
 
 #[test]
@@ -310,13 +310,13 @@ fn active_folder_merges_only_its_graphs_in_the_measured_order_and_undoes_once() 
     let merged = expected
         .merge_graphs(&argos_core::merge::MergeOptions { sources: vec![ids[2], ids[3]], ..Default::default() })
         .unwrap();
-    assert_eq!(project(&h), &expected);
+    assert_eq!(project(&h).without_folder_dates(), expected.without_folder_dates());
     assert_eq!(h.state().active, Some(merged));
     assert_eq!(h.state().doc.undo_label(), Some("Merge Graph Windows"));
     menu(&mut h, "Edit", "Undo Merge Graph Windows");
     assert_eq!(project(&h), &before);
     menu(&mut h, "Edit", "Redo Merge Graph Windows");
-    assert_eq!(project(&h), &expected);
+    assert_eq!(project(&h).without_folder_dates(), expected.without_folder_dates());
 }
 
 #[test]
@@ -333,7 +333,7 @@ fn recursive_folder_uses_native_depth_first_name_order_and_renders_only_chosen_l
     let mut expected = before;
     let sources = [2, 3, 6, 7, 4].map(|i| ids[i]).to_vec();
     let merged = expected.merge_graphs(&argos_core::merge::MergeOptions { sources, ..Default::default() }).unwrap();
-    assert_eq!(project(&h), &expected);
+    assert_eq!(project(&h).without_folder_dates(), expected.without_folder_dates());
     let g = project(&h).graph(merged).unwrap();
     let names: Vec<_> = g.layers.iter().map(|l| l.legend.text.as_deref().unwrap()).collect();
     assert_eq!(names, ["LocalZ", "LocalA", "ChildA", "DeepA", "ChildZ"]);
@@ -366,7 +366,7 @@ fn root_includes_implicit_graphs_and_cancel_discards_folder_modes() {
     expected
         .merge_graphs(&argos_core::merge::MergeOptions { sources: vec![ids[0], ids[1]], ..Default::default() })
         .unwrap();
-    assert_eq!(project(&h), &expected);
+    assert_eq!(project(&h).without_folder_dates(), expected.without_folder_dates());
 }
 
 #[test]
@@ -387,7 +387,7 @@ fn folder_modes_keep_specified_ticks_and_existing_project_source_order() {
     expected
         .merge_graphs(&argos_core::merge::MergeOptions { sources: ids[1..].to_vec(), ..Default::default() })
         .unwrap();
-    assert_eq!(project(&h), &expected);
+    assert_eq!(project(&h).without_folder_dates(), expected.without_folder_dates());
 }
 
 #[test]
@@ -403,7 +403,7 @@ fn the_folder_is_captured_and_tree_edits_cannot_retarget_a_merge() {
     expected
         .merge_graphs(&argos_core::merge::MergeOptions { sources: vec![ids[2], ids[3]], ..Default::default() })
         .unwrap();
-    assert_eq!(project(&h), &expected);
+    assert_eq!(project(&h).without_folder_dates(), expected.without_folder_dates());
 
     for mode in ["All in Active Folder", "All in Active Folder (Recursive)"] {
         for change in 0..4 {
@@ -486,7 +486,7 @@ fn a_multilayer_source_is_kept_together_and_source_removal_and_saves_keep_folder
             ..Default::default()
         })
         .unwrap();
-    assert_eq!(project(&h), &expected);
+    assert_eq!(project(&h).without_folder_dates(), expected.without_folder_dates());
     assert!(project(&h).graph(ids[2]).is_none() && project(&h).graph(ids[3]).is_none());
     let layers: Vec<_> =
         project(&h).graph(merged).unwrap().layers.iter().map(|l| l.legend.text.as_deref().unwrap()).collect();
@@ -494,7 +494,7 @@ fn a_multilayer_source_is_kept_together_and_source_removal_and_saves_keep_folder
     menu(&mut h, "Edit", "Undo Merge Graph Windows");
     assert_eq!(project(&h), &before);
     menu(&mut h, "Edit", "Redo Merge Graph Windows");
-    assert_eq!(project(&h), &expected);
+    assert_eq!(project(&h).without_folder_dates(), expected.without_folder_dates());
     let saved_graph = project(&h).graph(merged).unwrap().clone();
     let saved_root = project(&h).root.clone();
     let dir = save_dir("merge-folder-save");
@@ -503,6 +503,15 @@ fn a_multilayer_source_is_kept_together_and_source_removal_and_saves_keep_folder
         h.state_mut().save_to(file.clone());
         let back = start(vec![file]);
         assert_eq!(project(&back).graph(merged), Some(&saved_graph), "{extension}");
-        assert_eq!(project(&back).root, saved_root, "{extension}");
+        // A .opj gives a folder that had no date the time of writing.
+        if extension == "argos" {
+            assert_eq!(project(&back).root, saved_root, "{extension}");
+        } else {
+            assert_eq!(
+                project(&back).without_folder_dates().root,
+                project(&h).without_folder_dates().root,
+                "{extension}"
+            );
+        }
     }
 }

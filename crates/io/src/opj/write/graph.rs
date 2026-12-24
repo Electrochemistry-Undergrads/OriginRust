@@ -329,7 +329,7 @@ impl Writer {
             unwritten_layer_features(graph, index, &roles, &mut notes);
             // A linked layer's frame is a part of its parent's frame; Origin gets the place on the page.
             let placed;
-            let layer = match graph.link_parent(index) {
+            let layer = match graph.frame_parent(index) {
                 Some(parent) => {
                     placed = Layer { frame: within(graph.layers[parent].frame, layer.frame), ..layer.clone() };
                     &placed
@@ -372,9 +372,12 @@ impl Writer {
             );
         }
         if layer.link.as_ref().is_some_and(|link| {
-            matches!(link.x, ScaleLink::Custom { .. }) || matches!(link.y, ScaleLink::Custom { .. })
+            [&link.x, &link.y].iter().any(|axis| matches!(axis, ScaleLink::Custom { .. } | ScaleLink::Align { .. }))
         }) {
             notes.push("axis link formulas were not written (the .opj.argos companion keeps them)".into());
+        }
+        if layer.link.is_some() && layer.link_options.units != LinkUnit::LinkedLayer {
+            notes.push("the units of a layer link were not written (the .opj.argos companion keeps them)".into());
         }
         if !layer.element_scale.is_default() {
             notes.push("layer management element scaling was not written (the companion file keeps it)".into());
@@ -651,7 +654,7 @@ impl Writer {
                     (lines, longest)
                 }
                 None => {
-                    let selected: Vec<_> = if layer.legend.stock_multi_y {
+                    let mut selected: Vec<_> = if layer.legend.stock_multi_y {
                         let drawable: Vec<_> = entries.iter().filter(|(_, plot)| plot.visible).collect();
                         let model_ids = graph.legend_ids_by_slot(ctx.index, |j| {
                             graph.layers[j].stock_legend_plot_slots(
@@ -671,6 +674,11 @@ impl Writer {
                     } else {
                         entries.iter().collect()
                     };
+                    // Below a title the lines are no automatic text for the reader: they keep the drawn order.
+                    let first = selected.iter().map(|(_, plot)| *plot).find(|plot| plot.visible);
+                    if layer.legend.shown_title().is_some() && layer.legend.lists_last_first(first) {
+                        selected.reverse();
+                    }
                     let mut lines = Vec::new();
                     for (id, plot) in &selected {
                         match &plot.label {
@@ -689,6 +697,15 @@ impl Writer {
                     (lines, longest)
                 }
             };
+            // The title is the first line, as in a legend that Origin's user gave one (T747).
+            let title = layer.legend.shown_title().map(str::to_string);
+            if title.is_some() {
+                // Without a note no companion is written, and the title and the automatic entries are lost.
+                notes.push("the legend's title was written as the first line of its text (the .opj.argos companion keeps it apart from the entries)".into());
+            }
+            let longest = longest.max(title.as_ref().map_or(0, |t| t.chars().count()));
+            let empty = title.is_some() && layer.legend.text.as_deref() == Some("");
+            let lines: Vec<String> = title.into_iter().chain(lines.into_iter().filter(|_| !empty)).collect();
             let text = lines.join("\r\n");
             let size = layer.legend.font.size_pt;
             let w = CHAR_WIDTH * size * longest as f64 + 2.6 * size;

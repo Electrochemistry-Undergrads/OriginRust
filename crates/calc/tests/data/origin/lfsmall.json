@@ -1,0 +1,1322 @@
+{
+ "suite": "lfsmall",
+ "about": "The kstest and lillietest X-Functions for 2, 3 and 4 numbers (n = 4: 24 samples with a distance from 0.2 to the largest found; exponential, cubed exponential and normal draws rounded to 4 places, numpy default_rng seed 77): whether Origin answers below the five numbers Argos needs for the Lilliefors test, and with which p (T16 item 4, docs/spec/statistics.md).",
+ "note": "Made by tools/origin-ref/origin_cases.py from cases/lfsmall.json. Do not edit by hand.",
+ "books": {
+  "n4a": {
+   "A": [
+    2.1633,
+    0.8636,
+    -1.1199,
+    0.4087
+   ],
+   "B": [
+    2.2815,
+    0.377,
+    1.1131,
+    4.6185
+   ],
+   "C": [
+    -0.0135,
+    0.1476,
+    0.7536,
+    -0.7604
+   ],
+   "D": [
+    0.3554,
+    -0.1896,
+    -0.0456,
+    0.4985
+   ],
+   "E": [
+    1.4374,
+    1.053,
+    -0.2163,
+    -1.2225
+   ],
+   "F": [
+    0.3005,
+    1.1528,
+    0.0001,
+    0.4804
+   ],
+   "G": [
+    0.3779,
+    2.5823,
+    0.1257,
+    0.9807
+   ],
+   "H": [
+    1.5867,
+    0.7166,
+    1.7712,
+    0.8268
+   ],
+   "I": [
+    0.4305,
+    0.03,
+    1.0311,
+    0.3724
+   ],
+   "J": [
+    0.6085,
+    0.5771,
+    1.3269,
+    1.2322
+   ],
+   "K": [
+    6.885,
+    0.0027,
+    0.0265,
+    7.8444
+   ],
+   "L": [
+    3.0148,
+    1.5589,
+    1.2318,
+    1.0231
+   ],
+   "M": [
+    0.5807,
+    1.0023,
+    1.7063,
+    -2.325
+   ],
+   "N": [
+    5.2655,
+    0.9855,
+    1.6333,
+    0.5324
+   ],
+   "O": [
+    0.0891,
+    0.0772,
+    5.6464,
+    31.5352
+   ],
+   "P": [
+    -0.1798,
+    -1.737,
+    -0.4834,
+    -0.315
+   ],
+   "Q": [
+    -0.6763,
+    2.5786,
+    -0.7028,
+    -0.2295
+   ],
+   "R": [
+    0.568,
+    3.4531,
+    1.0673,
+    1.1322
+   ],
+   "S": [
+    0.0022,
+    0.7401,
+    0.0506,
+    6.9398
+   ],
+   "T": [
+    0.5697,
+    0.1349,
+    0.4067,
+    3.8627
+   ]
+  },
+  "n4b": {
+   "A": [
+    3.8651,
+    0.0061,
+    60.5478,
+    0.0
+   ],
+   "B": [
+    1.5514,
+    0.1079,
+    0.1427,
+    0.0507
+   ],
+   "C": [
+    0.1398,
+    0.1833,
+    5.2423,
+    0.0006
+   ],
+   "D": [
+    0.0001,
+    0.0004,
+    0.0,
+    101.6989
+   ]
+  },
+  "n3a": {
+   "A": [
+    0.5,
+    -1.2,
+    0.9
+   ],
+   "B": [
+    1.0,
+    2.0,
+    7.5
+   ]
+  },
+  "n2a": {
+   "A": [
+    0.5,
+    -1.2
+   ]
+  }
+ },
+ "cases": [
+  {
+   "id": "n4a_A",
+   "tool": "normtests",
+   "book": "n4a",
+   "args": {
+    "x": "A"
+   },
+   "tol": {
+    "ks_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "lf_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "ks_p": {
+     "rel": 1e-08,
+     "abs": 1e-10
+    },
+    "lf_p": {
+     "rel": 0,
+     "abs": 1e-08
+    }
+   },
+   "origin_only": [
+    "ks_df",
+    "lf_df"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ks_d": 0.20000531027631785,
+     "ks_df": 4.0,
+     "ks_p": 1.0,
+     "lf_d": 0.20000531027631785,
+     "lf_df": 4.0,
+     "lf_p": 0.2
+    }
+   }
+  },
+  {
+   "id": "n4a_B",
+   "tool": "normtests",
+   "book": "n4a",
+   "args": {
+    "x": "B"
+   },
+   "tol": {
+    "ks_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "lf_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "ks_p": {
+     "rel": 1e-08,
+     "abs": 1e-10
+    },
+    "lf_p": {
+     "rel": 0,
+     "abs": 1e-08
+    }
+   },
+   "origin_only": [
+    "ks_df",
+    "lf_df"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ks_d": 0.21048970917956367,
+     "ks_df": 4.0,
+     "ks_p": 1.0,
+     "lf_d": 0.21048970917956367,
+     "lf_df": 4.0,
+     "lf_p": 0.2
+    }
+   }
+  },
+  {
+   "id": "n4a_C",
+   "tool": "normtests",
+   "book": "n4a",
+   "args": {
+    "x": "C"
+   },
+   "tol": {
+    "ks_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "lf_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "ks_p": {
+     "rel": 1e-08,
+     "abs": 1e-10
+    },
+    "lf_p": {
+     "rel": 0,
+     "abs": 1e-08
+    }
+   },
+   "origin_only": [
+    "ks_df",
+    "lf_df"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ks_d": 0.22099707062085272,
+     "ks_df": 4.0,
+     "ks_p": 1.0,
+     "lf_d": 0.22099707062085272,
+     "lf_df": 4.0,
+     "lf_p": 0.2
+    }
+   }
+  },
+  {
+   "id": "n4a_D",
+   "tool": "normtests",
+   "book": "n4a",
+   "args": {
+    "x": "D"
+   },
+   "tol": {
+    "ks_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "lf_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "ks_p": {
+     "rel": 1e-08,
+     "abs": 1e-10
+    },
+    "lf_p": {
+     "rel": 0,
+     "abs": 1e-08
+    }
+   },
+   "origin_only": [
+    "ks_df",
+    "lf_df"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ks_d": 0.23149997395367172,
+     "ks_df": 4.0,
+     "ks_p": 1.0,
+     "lf_d": 0.23149997395367172,
+     "lf_df": 4.0,
+     "lf_p": 0.2
+    }
+   }
+  },
+  {
+   "id": "n4a_E",
+   "tool": "normtests",
+   "book": "n4a",
+   "args": {
+    "x": "E"
+   },
+   "tol": {
+    "ks_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "lf_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "ks_p": {
+     "rel": 1e-08,
+     "abs": 1e-10
+    },
+    "lf_p": {
+     "rel": 0,
+     "abs": 1e-08
+    }
+   },
+   "origin_only": [
+    "ks_df",
+    "lf_df"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ks_d": 0.2419846834248096,
+     "ks_df": 4.0,
+     "ks_p": 1.0,
+     "lf_d": 0.2419846834248096,
+     "lf_df": 4.0,
+     "lf_p": 0.2
+    }
+   }
+  },
+  {
+   "id": "n4a_F",
+   "tool": "normtests",
+   "book": "n4a",
+   "args": {
+    "x": "F"
+   },
+   "tol": {
+    "ks_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "lf_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "ks_p": {
+     "rel": 1e-08,
+     "abs": 1e-10
+    },
+    "lf_p": {
+     "rel": 0,
+     "abs": 1e-08
+    }
+   },
+   "origin_only": [
+    "ks_df",
+    "lf_df"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ks_d": 0.25249214432754363,
+     "ks_df": 4.0,
+     "ks_p": 1.0,
+     "lf_d": 0.25249214432754363,
+     "lf_df": 4.0,
+     "lf_p": 0.2
+    }
+   }
+  },
+  {
+   "id": "n4a_G",
+   "tool": "normtests",
+   "book": "n4a",
+   "args": {
+    "x": "G"
+   },
+   "tol": {
+    "ks_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "lf_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "ks_p": {
+     "rel": 1e-08,
+     "abs": 1e-10
+    },
+    "lf_p": {
+     "rel": 0,
+     "abs": 1e-08
+    }
+   },
+   "origin_only": [
+    "ks_df",
+    "lf_df"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ks_d": 0.2629923579359237,
+     "ks_df": 4.0,
+     "ks_p": 0.9683686820367873,
+     "lf_d": 0.2629923579359237,
+     "lf_df": 4.0,
+     "lf_p": 0.2
+    }
+   }
+  },
+  {
+   "id": "n4a_H",
+   "tool": "normtests",
+   "book": "n4a",
+   "args": {
+    "x": "H"
+   },
+   "tol": {
+    "ks_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "lf_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "ks_p": {
+     "rel": 1e-08,
+     "abs": 1e-10
+    },
+    "lf_p": {
+     "rel": 0,
+     "abs": 1e-08
+    }
+   },
+   "origin_only": [
+    "ks_df",
+    "lf_df"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ks_d": 0.2734869570358805,
+     "ks_df": 4.0,
+     "ks_p": 0.9241630490624927,
+     "lf_d": 0.2734869570358805,
+     "lf_df": 4.0,
+     "lf_p": 0.2
+    }
+   }
+  },
+  {
+   "id": "n4a_I",
+   "tool": "normtests",
+   "book": "n4a",
+   "args": {
+    "x": "I"
+   },
+   "tol": {
+    "ks_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "lf_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "ks_p": {
+     "rel": 1e-08,
+     "abs": 1e-10
+    },
+    "lf_p": {
+     "rel": 0,
+     "abs": 1e-08
+    }
+   },
+   "origin_only": [
+    "ks_df",
+    "lf_df"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ks_d": 0.28399369892075466,
+     "ks_df": 4.0,
+     "ks_p": 0.8802317918544651,
+     "lf_d": 0.28399369892075466,
+     "lf_df": 4.0,
+     "lf_p": 0.2
+    }
+   }
+  },
+  {
+   "id": "n4a_J",
+   "tool": "normtests",
+   "book": "n4a",
+   "args": {
+    "x": "J"
+   },
+   "tol": {
+    "ks_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "lf_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "ks_p": {
+     "rel": 1e-08,
+     "abs": 1e-10
+    },
+    "lf_p": {
+     "rel": 0,
+     "abs": 1e-08
+    }
+   },
+   "origin_only": [
+    "ks_df",
+    "lf_df"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ks_d": 0.29449059400435396,
+     "ks_df": 4.0,
+     "ks_p": 0.8367411962329325,
+     "lf_d": 0.29449059400435396,
+     "lf_df": 4.0,
+     "lf_p": 0.2
+    }
+   }
+  },
+  {
+   "id": "n4a_K",
+   "tool": "normtests",
+   "book": "n4a",
+   "args": {
+    "x": "K"
+   },
+   "tol": {
+    "ks_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "lf_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "ks_p": {
+     "rel": 1e-08,
+     "abs": 1e-10
+    },
+    "lf_p": {
+     "rel": 0,
+     "abs": 1e-08
+    }
+   },
+   "origin_only": [
+    "ks_df",
+    "lf_df"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ks_d": 0.3049856779280813,
+     "ks_df": 4.0,
+     "ks_p": 0.7937332345832582,
+     "lf_d": 0.3049856779280813,
+     "lf_df": 4.0,
+     "lf_p": 0.18687979492610185
+    }
+   }
+  },
+  {
+   "id": "n4a_L",
+   "tool": "normtests",
+   "book": "n4a",
+   "args": {
+    "x": "L"
+   },
+   "tol": {
+    "ks_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "lf_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "ks_p": {
+     "rel": 1e-08,
+     "abs": 1e-10
+    },
+    "lf_p": {
+     "rel": 0,
+     "abs": 1e-08
+    }
+   },
+   "origin_only": [
+    "ks_df",
+    "lf_df"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ks_d": 0.3154746695614017,
+     "ks_df": 4.0,
+     "ks_p": 0.7513024751569461,
+     "lf_d": 0.3154746695614017,
+     "lf_df": 4.0,
+     "lf_p": 0.1592771853647324
+    }
+   }
+  },
+  {
+   "id": "n4a_M",
+   "tool": "normtests",
+   "book": "n4a",
+   "args": {
+    "x": "M"
+   },
+   "tol": {
+    "ks_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "lf_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "ks_p": {
+     "rel": 1e-08,
+     "abs": 1e-10
+    },
+    "lf_p": {
+     "rel": 0,
+     "abs": 1e-08
+    }
+   },
+   "origin_only": [
+    "ks_df",
+    "lf_df"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ks_d": 0.32597068425061626,
+     "ks_df": 4.0,
+     "ks_p": 0.7094752970909752,
+     "lf_d": 0.32597068425061626,
+     "lf_df": 4.0,
+     "lf_p": 0.13866540922240594
+    }
+   }
+  },
+  {
+   "id": "n4a_N",
+   "tool": "normtests",
+   "book": "n4a",
+   "args": {
+    "x": "N"
+   },
+   "tol": {
+    "ks_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "lf_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "ks_p": {
+     "rel": 1e-08,
+     "abs": 1e-10
+    },
+    "lf_p": {
+     "rel": 0,
+     "abs": 1e-08
+    }
+   },
+   "origin_only": [
+    "ks_df",
+    "lf_df"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ks_d": 0.3364646759793997,
+     "ks_df": 4.0,
+     "ks_p": 0.6683693086577319,
+     "lf_d": 0.3364646759793997,
+     "lf_df": 4.0,
+     "lf_p": 0.12160178998607324
+    }
+   }
+  },
+  {
+   "id": "n4a_O",
+   "tool": "normtests",
+   "book": "n4a",
+   "args": {
+    "x": "O"
+   },
+   "tol": {
+    "ks_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "lf_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "ks_p": {
+     "rel": 1e-08,
+     "abs": 1e-10
+    },
+    "lf_p": {
+     "rel": 0,
+     "abs": 1e-08
+    }
+   },
+   "origin_only": [
+    "ks_df",
+    "lf_df"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ks_d": 0.3469874567350782,
+     "ks_df": 4.0,
+     "ks_p": 0.6279498248090097,
+     "lf_d": 0.3469874567350782,
+     "lf_df": 4.0,
+     "lf_p": 0.10449135872569693
+    }
+   }
+  },
+  {
+   "id": "n4a_P",
+   "tool": "normtests",
+   "book": "n4a",
+   "args": {
+    "x": "P"
+   },
+   "tol": {
+    "ks_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "lf_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "ks_p": {
+     "rel": 1e-08,
+     "abs": 1e-10
+    },
+    "lf_p": {
+     "rel": 0,
+     "abs": 1e-08
+    }
+   },
+   "origin_only": [
+    "ks_df",
+    "lf_df"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ks_d": 0.35749081929687687,
+     "ks_df": 4.0,
+     "ks_p": 0.5884880191455337,
+     "lf_d": 0.35749081929687687,
+     "lf_df": 4.0,
+     "lf_p": 0.08187930706999917
+    }
+   }
+  },
+  {
+   "id": "n4a_Q",
+   "tool": "normtests",
+   "book": "n4a",
+   "args": {
+    "x": "Q"
+   },
+   "tol": {
+    "ks_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "lf_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "ks_p": {
+     "rel": 1e-08,
+     "abs": 1e-10
+    },
+    "lf_p": {
+     "rel": 0,
+     "abs": 1e-08
+    }
+   },
+   "origin_only": [
+    "ks_df",
+    "lf_df"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ks_d": 0.36797464731106855,
+     "ks_df": 4.0,
+     "ks_p": 0.5500657611855148,
+     "lf_d": 0.36797464731106855,
+     "lf_df": 4.0,
+     "lf_p": 0.06189300922370672
+    }
+   }
+  },
+  {
+   "id": "n4a_R",
+   "tool": "normtests",
+   "book": "n4a",
+   "args": {
+    "x": "R"
+   },
+   "tol": {
+    "ks_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "lf_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "ks_p": {
+     "rel": 1e-08,
+     "abs": 1e-10
+    },
+    "lf_p": {
+     "rel": 0,
+     "abs": 1e-08
+    }
+   },
+   "origin_only": [
+    "ks_df",
+    "lf_df"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ks_d": 0.37847866220114534,
+     "ks_df": 4.0,
+     "ks_p": 0.5126257736485377,
+     "lf_d": 0.37847866220114534,
+     "lf_df": 4.0,
+     "lf_p": 0.04627248001152102
+    }
+   }
+  },
+  {
+   "id": "n4a_S",
+   "tool": "normtests",
+   "book": "n4a",
+   "args": {
+    "x": "S"
+   },
+   "tol": {
+    "ks_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "lf_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "ks_p": {
+     "rel": 1e-08,
+     "abs": 1e-10
+    },
+    "lf_p": {
+     "rel": 0,
+     "abs": 1e-08
+    }
+   },
+   "origin_only": [
+    "ks_df",
+    "lf_df"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ks_d": 0.3889451024666363,
+     "ks_df": 4.0,
+     "ks_p": 0.4764607728788325,
+     "lf_d": 0.3889451024666363,
+     "lf_df": 4.0,
+     "lf_p": 0.03427075027203896
+    }
+   }
+  },
+  {
+   "id": "n4a_T",
+   "tool": "normtests",
+   "book": "n4a",
+   "args": {
+    "x": "T"
+   },
+   "tol": {
+    "ks_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "lf_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "ks_p": {
+     "rel": 1e-08,
+     "abs": 1e-10
+    },
+    "lf_p": {
+     "rel": 0,
+     "abs": 1e-08
+    }
+   },
+   "origin_only": [
+    "ks_df",
+    "lf_df"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ks_d": 0.39945951002709484,
+     "ks_df": 4.0,
+     "ks_p": 0.44136862987882364,
+     "lf_d": 0.39945951002709484,
+     "lf_df": 4.0,
+     "lf_p": 0.025082545033826203
+    }
+   }
+  },
+  {
+   "id": "n4b_A",
+   "tool": "normtests",
+   "book": "n4b",
+   "args": {
+    "x": "A"
+   },
+   "tol": {
+    "ks_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "lf_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "ks_p": {
+     "rel": 1e-08,
+     "abs": 1e-10
+    },
+    "lf_p": {
+     "rel": 0,
+     "abs": 1e-08
+    }
+   },
+   "origin_only": [
+    "ks_df",
+    "lf_df"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ks_d": 0.40994882752292855,
+     "ks_df": 4.0,
+     "ks_p": 0.40769054765630164,
+     "lf_d": 0.40994882752292855,
+     "lf_df": 4.0,
+     "lf_p": 0.018179993871596058
+    }
+   }
+  },
+  {
+   "id": "n4b_B",
+   "tool": "normtests",
+   "book": "n4b",
+   "args": {
+    "x": "B"
+   },
+   "tol": {
+    "ks_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "lf_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "ks_p": {
+     "rel": 1e-08,
+     "abs": 1e-10
+    },
+    "lf_p": {
+     "rel": 0,
+     "abs": 1e-08
+    }
+   },
+   "origin_only": [
+    "ks_df",
+    "lf_df"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ks_d": 0.42044328874286674,
+     "ks_df": 4.0,
+     "ks_p": 0.3754207770987087,
+     "lf_d": 0.42044328874286674,
+     "lf_df": 4.0,
+     "lf_p": 0.013037673283173885
+    }
+   }
+  },
+  {
+   "id": "n4b_C",
+   "tool": "normtests",
+   "book": "n4b",
+   "args": {
+    "x": "C"
+   },
+   "tol": {
+    "ks_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "lf_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "ks_p": {
+     "rel": 1e-08,
+     "abs": 1e-10
+    },
+    "lf_p": {
+     "rel": 0,
+     "abs": 1e-08
+    }
+   },
+   "origin_only": [
+    "ks_df",
+    "lf_df"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ks_d": 0.4309699493330887,
+     "ks_df": 4.0,
+     "ks_p": 0.3445811106286849,
+     "lf_d": 0.4309699493330887,
+     "lf_df": 4.0,
+     "lf_p": 0.009242599334356066
+    }
+   }
+  },
+  {
+   "id": "n4b_D",
+   "tool": "normtests",
+   "book": "n4b",
+   "args": {
+    "x": "D"
+   },
+   "tol": {
+    "ks_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "lf_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "ks_p": {
+     "rel": 1e-08,
+     "abs": 1e-10
+    },
+    "lf_p": {
+     "rel": 0,
+     "abs": 1e-08
+    }
+   },
+   "origin_only": [
+    "ks_df",
+    "lf_df"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ks_d": 0.44146084574316447,
+     "ks_df": 4.0,
+     "ks_p": 0.3154686647609569,
+     "lf_d": 0.44146084574316447,
+     "lf_df": 4.0,
+     "lf_p": 0.006491465677687185
+    }
+   }
+  },
+  {
+   "id": "n3a_A",
+   "tool": "normtests",
+   "book": "n3a",
+   "args": {
+    "x": "A"
+   },
+   "tol": {
+    "ks_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "lf_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "ks_p": {
+     "rel": 1e-08,
+     "abs": 1e-10
+    },
+    "lf_p": {
+     "rel": 0,
+     "abs": 1e-08
+    }
+   },
+   "origin_only": [
+    "ks_df",
+    "lf_df"
+   ],
+   "origin_expect": "error",
+   "note": "Origin's kstest answers for 3 numbers, but its lillietest refuses them (needs 4).",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] lillietest irng:=col(1) stat:=c2145_lf_d df:=c2145_lf_df prob:=c2145_lf_p;"
+    ],
+    "outputs": {
+     "ks_d": 0.31788907839694885,
+     "ks_df": 3.0,
+     "ks_p": 0.8957603920944353,
+     "lf_d": null,
+     "lf_df": null,
+     "lf_p": null
+    }
+   }
+  },
+  {
+   "id": "n3a_B",
+   "tool": "normtests",
+   "book": "n3a",
+   "args": {
+    "x": "B"
+   },
+   "tol": {
+    "ks_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "lf_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "ks_p": {
+     "rel": 1e-08,
+     "abs": 1e-10
+    },
+    "lf_p": {
+     "rel": 0,
+     "abs": 1e-08
+    }
+   },
+   "origin_only": [
+    "ks_df",
+    "lf_df"
+   ],
+   "origin_expect": "error",
+   "note": "Origin's kstest answers for 3 numbers, but its lillietest refuses them (needs 4).",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] lillietest irng:=col(2) stat:=c2146_lf_d df:=c2146_lf_df prob:=c2146_lf_p;"
+    ],
+    "outputs": {
+     "ks_d": 0.33254909576904185,
+     "ks_df": 3.0,
+     "ks_p": 0.8189937259510167,
+     "lf_d": null,
+     "lf_df": null,
+     "lf_p": null
+    }
+   }
+  },
+  {
+   "id": "n2a_A",
+   "tool": "normtests",
+   "book": "n2a",
+   "args": {
+    "x": "A"
+   },
+   "tol": {
+    "ks_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "lf_d": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "ks_p": {
+     "rel": 1e-08,
+     "abs": 1e-10
+    },
+    "lf_p": {
+     "rel": 0,
+     "abs": 1e-08
+    }
+   },
+   "origin_only": [
+    "ks_df",
+    "lf_df"
+   ],
+   "origin_expect": "error",
+   "note": "Origin's kstest and lillietest both refuse 2 numbers.",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] kstest irng:=col(1) stat:=c2147_ks_d df:=c2147_ks_df prob:=c2147_ks_p;",
+     "[False] lillietest irng:=col(1) stat:=c2147_lf_d df:=c2147_lf_df prob:=c2147_lf_p;"
+    ],
+    "outputs": {
+     "ks_d": null,
+     "ks_df": null,
+     "ks_p": null,
+     "lf_d": null,
+     "lf_df": null,
+     "lf_p": null
+    }
+   }
+  }
+ ]
+}

@@ -1922,6 +1922,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
     if let Some(g) = doc.project().graph(graph_id) {
         c.activate_by_icon_only = g.page.style.activate_by_icon_only;
         c.icon_double_click_plot_setup = g.page.style.icon_double_click_plot_setup;
+        c.link_cells = !g.layers.is_empty() && crate::cell_link_clip::available(doc.project());
         let layer = state.active_layer;
         c.active_layer_only = (g.layers.len() >= 2 && layer < g.layers.len())
             .then(|| g.layers.iter().enumerate().all(|(i, l)| l.display.hidden == (i != layer)));
@@ -2040,23 +2041,41 @@ fn view_input(ui: &mut egui::Ui, response: &egui::Response, rect: Rect, page: Ve
         }
     }
     if response.hovered() && !state.pan_tool {
-        let (scroll, zoom_delta, pointer) =
-            ui.input(|i| (i.smooth_scroll_delta, i.zoom_delta(), i.pointer.hover_pos()));
+        let (zoom_delta, pointer) = ui.input(|i| (i.zoom_delta(), i.pointer.hover_pos()));
         if (zoom_delta - 1.0).abs() > f32::EPSILON
             && let Some(at) = pointer
         {
             let factor = state.zoom.factor * zoom_delta;
             state.zoom = graph_zoom::zoom_about(rect, page, state.zoom, factor, at);
         }
-        if scroll != Vec2::ZERO && state.zoom.factor > 1.0 {
-            state.zoom = graph_zoom::pan(rect, page, state.zoom, scroll);
-            ui.input_mut(|i| i.smooth_scroll_delta = Vec2::ZERO);
+        if state.zoom.factor > 1.0 {
+            // Origin (measured): one wheel message scrolls the page up or down by a tenth of the
+            // fitted page's height, whatever its size; Shift+wheel sideways is Argos's choice.
+            let raw = ui.input(|i| i.raw_scroll_delta);
+            if raw != Vec2::ZERO && (zoom_delta - 1.0).abs() <= f32::EPSILON {
+                let fit = graph_zoom::layout(rect, page, state.zoom).fit;
+                let dir = |v: f32| {
+                    if v > 0.0 {
+                        1.0
+                    } else if v < 0.0 {
+                        -1.0
+                    } else {
+                        0.0
+                    }
+                };
+                let (dx, dy) = (dir(raw.x), dir(raw.y));
+                let by = vec2(dx * fit.x, dy * fit.y) * graph_zoom::WHEEL_STEP;
+                state.zoom = graph_zoom::pan(rect, page, state.zoom, by);
+                ui.input_mut(|i| {
+                    i.smooth_scroll_delta = Vec2::ZERO;
+                    i.raw_scroll_delta = Vec2::ZERO;
+                });
+            }
         }
     }
     // The scroll bars.
     let lay = graph_zoom::layout(rect, page, state.zoom);
-    let content = graph_zoom::content(rect);
-    let (show_x, show_y) = bars_shown(rect, &lay);
+    let (show_x, show_y) = (lay.zoomed, lay.zoomed);
     for vertical in [false, true] {
         if !(if vertical { show_y } else { show_x }) {
             continue;
@@ -2066,9 +2085,9 @@ fn view_input(ui: &mut egui::Ui, response: &egui::Response, rect: Rect, page: Ve
         let resp = ui.interact(track, id, Sense::click_and_drag());
         if let Some(pos) = resp.interact_pointer_pos().filter(|_| resp.dragged() || resp.clicked()) {
             let (len, total, view, from) = if vertical {
-                (track.height(), lay.image.height(), content.height(), track.top())
+                (track.height(), lay.image.height(), lay.fit.y, track.top())
             } else {
-                (track.width(), lay.image.width(), content.width(), track.left())
+                (track.width(), lay.image.width(), lay.fit.x, track.left())
             };
             let at = if vertical { pos.y } else { pos.x } - from;
             let scroll = graph_zoom::scroll_for_thumb(len, total, view, at) / lay.scale;
@@ -2079,13 +2098,6 @@ fn view_input(ui: &mut egui::Ui, response: &egui::Response, rect: Rect, page: Ve
             }
         }
     }
-}
-
-/// Whether the horizontal and the vertical scroll bar show: the page is larger than the content
-/// area on that axis.
-fn bars_shown(rect: Rect, lay: &graph_zoom::Layout) -> (bool, bool) {
-    let content = graph_zoom::content(rect);
-    (lay.image.width() > content.width() + 0.01, lay.image.height() > content.height() + 0.01)
 }
 
 /// The track of a scroll bar along the right (vertical) or bottom edge of the window.
@@ -2105,8 +2117,7 @@ fn bar_track(rect: Rect, vertical: bool, both: bool) -> Rect {
 /// the window.
 fn paint_scroll_bars(painter: &egui::Painter, rect: Rect, page: Vec2, zoom: Zoom) {
     let lay = graph_zoom::layout(rect, page, zoom);
-    let content = graph_zoom::content(rect);
-    let (show_x, show_y) = bars_shown(rect, &lay);
+    let (show_x, show_y) = (lay.zoomed, lay.zoomed);
     for vertical in [false, true] {
         if !(if vertical { show_y } else { show_x }) {
             continue;
@@ -2114,9 +2125,9 @@ fn paint_scroll_bars(painter: &egui::Painter, rect: Rect, page: Vec2, zoom: Zoom
         let track = bar_track(rect, vertical, show_x && show_y);
         painter.rect_filled(track, 0.0, Color32::from_gray(225));
         let (len, total, view, scroll) = if vertical {
-            (track.height(), lay.image.height(), content.height(), lay.scroll.y * lay.scale)
+            (track.height(), lay.image.height(), lay.fit.y, lay.scroll.y * lay.scale)
         } else {
-            (track.width(), lay.image.width(), content.width(), lay.scroll.x * lay.scale)
+            (track.width(), lay.image.width(), lay.fit.x, lay.scroll.x * lay.scale)
         };
         let (start, size) = graph_zoom::thumb(len, total, view, scroll);
         let thumb = if vertical {
@@ -2126,6 +2137,14 @@ fn paint_scroll_bars(painter: &egui::Painter, rect: Rect, page: Vec2, zoom: Zoom
         };
         painter.rect_filled(thumb.shrink(1.5), 2.0, Color32::from_gray(130));
     }
+}
+
+/// The menu context of a layout page window's right-click menus (T237).
+pub(crate) fn layout_context(layout: WindowId) -> MenuContext<'static> {
+    let mut c = graph_context(layout, 0, GraphTool::default());
+    c.kind = WindowKind::Layout;
+    c.graph = None;
+    c
 }
 
 /// The menu context of a graph window's own menus.
@@ -2140,6 +2159,7 @@ fn graph_context(graph_id: WindowId, layer: usize, tool: GraphTool) -> MenuConte
         cells: false,
         whole_columns: false,
         imported: false,
+        import_menu: None,
         undo: None,
         redo: None,
         undo_ai: false,
@@ -2164,6 +2184,7 @@ fn graph_context(graph_id: WindowId, layer: usize, tool: GraphTool) -> MenuConte
         curve: None,
         graph_pick: None,
         graph_paste: false,
+        link_cells: false,
         layer_curves: Vec::new(),
         stack: None,
         can_cumulate: false,
@@ -2232,7 +2253,7 @@ pub fn properties_of(graph_id: WindowId, layer: usize, kind: ObjectKind) -> Acti
         ObjectKind::Shape(shape) => Action::EditShape { graph: graph_id, layer, shape },
         ObjectKind::Slope(slope) => Action::EditSlope { graph: graph_id, layer, slope },
         ObjectKind::StraightLine(line) => Action::EditStraightLine { graph: graph_id, layer, line },
-        ObjectKind::Scale(_) => open(PropsTab::Plots, None),
+        ObjectKind::Scale(scale) => Action::ScaleProperties { graph: graph_id, layer, scale },
     }
 }
 
@@ -2691,7 +2712,7 @@ pub fn apply_op(project: &mut Project, graph: WindowId, op: GraphOp, resolved: O
         GraphOp::AddScale { kind, .. } => {
             // One scale of each kind per layer.
             if argos_core::layer_scale::LayerScale::applies(l, kind) && !l.scales.iter().any(|s| s.kind == kind) {
-                l.scales.push(argos_core::layer_scale::LayerScale::new(kind));
+                l.scales.push(argos_core::layer_scale::LayerScale::added_from_menu(kind));
             }
         }
         GraphOp::DeleteScale { scale, .. } => {
@@ -2743,7 +2764,8 @@ fn update_legend_text(custom: &str, auto: &str) -> String {
     let valid: Vec<&str> = auto.lines().filter_map(|l| legend_plot_refs(l).first().copied()).collect();
     let mut kept: Vec<&str> = Vec::new();
     let mut mentioned: Vec<&str> = Vec::new();
-    for line in custom.split('\n') {
+    // No text has no line to keep.
+    for line in custom.split('\n').filter(|_| !custom.is_empty()) {
         let refs = legend_plot_refs(line);
         if !refs.is_empty() && !refs.iter().any(|r| valid.contains(r)) {
             continue;
@@ -2790,10 +2812,11 @@ mod legend_update_tests {
         // Plot 4 is gone, plot 3 is new, plot 1 keeps its custom text.
         let custom = "\\l(1) T = 5 K\n\\l(4) %(4)\nnote\n\\l(2) %(2)";
         assert_eq!(update_legend_text(custom, auto), "\\l(1) T = 5 K\nnote\n\\l(2) %(2)\n\\l(3) %(3)");
+        assert_eq!(update_legend_text("", auto), auto);
     }
 
     #[test]
-    fn keeps_a_title_with_a_percent_sign_and_a_line_with_sample_options() {
+    fn keeps_a_line_with_a_percent_sign_and_one_with_sample_options() {
         let auto = "\\l(1) %(1)\n\\l(2) %(2)";
         let custom = "Water, 50 %(v/v)\n\\l(1, s:5) first\n\\l(2) %(2)";
         assert_eq!(update_legend_text(custom, auto), custom);

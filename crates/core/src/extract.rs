@@ -48,6 +48,8 @@ impl Project {
                 }
             }
         }
+        // Cells that its labels and tables name (T756).
+        wanted.extend(self.label_linked_books(id));
         let mut out = Project::new();
         let mut primary = 0;
         for w in self.windows.iter().filter(|w| wanted.contains(&w.id())) {
@@ -60,8 +62,11 @@ impl Project {
         drop_outside_formulas(&mut out, &mut notes);
         let kept: HashSet<ColumnId> =
             out.workbooks().flat_map(|b| b.sheets.iter().flat_map(|s| s.columns.iter().map(|c| c.id))).collect();
-        let links =
-            self.analysis_links.iter().filter(|l| l.columns.iter().chain(&l.outputs).any(|c| kept.contains(c))).count();
+        let links = self
+            .analysis_links
+            .iter()
+            .filter(|l| l.sources().iter().chain(&l.outputs).any(|c| kept.contains(c)))
+            .count();
         for col in out.windows.iter_mut().filter_map(|w| match w {
             Window::Workbook(b) => Some(b),
             Window::Graph(_) | Window::Notes(_) | Window::Matrix(_) | Window::Layout(_) => None,

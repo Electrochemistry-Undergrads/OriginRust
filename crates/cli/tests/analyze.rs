@@ -472,6 +472,52 @@ fn ifft_of_two_columns() {
     assert!(row0.starts_with("0,5,2,"), "{row0}");
 }
 
+/// T765: a complex signal, the graphs, and an inverse that undoes the window.
+#[test]
+fn a_complex_signal_through_fft_and_back() {
+    let dir = scratch("fft-complex");
+    let path = dir.join("iq.csv");
+    let rows = [(1.0, 0.5), (3.0, -1.0), (-2.0, 2.0), (4.0, 0.0), (0.0, 3.0)];
+    let text: String = rows.iter().enumerate().map(|(i, (a, b))| format!("{},{a},{b}\n", i as f64 * 0.5)).collect();
+    std::fs::write(&path, format!("t,re,im\n{text}")).unwrap();
+    let (file, project) = (path.to_str().unwrap(), dir.join("fft.argos"));
+    let fft = ["analyze", "fft", file, "--y", "re", "--imaginary", "im", "--window", "hanning"];
+    let (ok, out, err) =
+        argos(&[&fft[..], &["--graphs", "amplitude-phase,db", "--save", project.to_str().unwrap()]].concat());
+    assert!(ok, "{err}");
+    assert!(out.contains("FFT of B + i C") || out.contains("FFT1"), "{out}");
+    let sheet = dir.join("back.csv");
+    let (ok, out, err) = argos(&[
+        "analyze",
+        "ifft",
+        project.to_str().unwrap(),
+        "--sheet",
+        "FFT1",
+        "--y",
+        "Real",
+        "--imaginary",
+        "Imaginary",
+        "--window",
+        "hanning",
+        "--undo-window",
+        "--export",
+        sheet.to_str().unwrap(),
+    ]);
+    assert!(ok, "{err}");
+    assert!(out.contains("rows 1 and 5 of the result are missing"), "{out}");
+    let text = std::fs::read_to_string(&sheet).unwrap();
+    for (i, line) in text.lines().filter(|l| l.starts_with(|c: char| c.is_ascii_digit())).enumerate() {
+        let v: Vec<Option<f64>> = line.split(',').map(|c| c.parse().ok()).collect();
+        assert!((v[0].unwrap() - i as f64 * 0.5).abs() < 1e-12, "{text}");
+        match (v[1], v[2]) {
+            (Some(a), Some(b)) => assert!((a - rows[i].0).abs() < 1e-12 && (b - rows[i].1).abs() < 1e-12, "{text}"),
+            _ => assert!(i == 0 || i == 4, "{text}"),
+        }
+    }
+    let (ok, _, err) = argos(&[&fft[..], &["--one-sided"]].concat());
+    assert!(!ok && err.contains("needs a real signal"), "{err}");
+}
+
 #[test]
 fn fft_filter_adds_a_column() {
     let dir = scratch("fft-filter");
@@ -2932,11 +2978,17 @@ fn rmanova_reports_origins_one_way_tables_and_refuses_what_it_cannot_do() {
     let (ok, out, err) = argos(&["analyze", "rmanova", file, "--y", "level,y,subject", "--comparison", "none"]);
     assert!(ok && !out.contains("means comparison"), "{out}{err}");
 
-    // Two columns are too few, Dunnett and the interaction of a one-way design are refused.
+    // Dunnett against the second level; a control past the last level is refused.
+    let (ok, out, err) =
+        argos(&["analyze", "rmanova", file, "--y", "level,y,subject", "--comparison", "dunnett", "--control", "2"]);
+    assert!(ok && out.contains("Dunnett: every other level against the control"), "{out}{err}");
+    let (ok, _, err) =
+        argos(&["analyze", "rmanova", file, "--y", "level,y,subject", "--comparison", "dunnett", "--control", "5"]);
+    assert!(!ok && err.contains("control level"), "{err}");
+
+    // Two columns are too few, and the interaction of a one-way design is refused.
     let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "level,y"]);
     assert!(!ok && err.contains("FACTOR,DATA,SUBJECT"), "{err}");
-    let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "level,y,subject", "--comparison", "dunnett"]);
-    assert!(!ok && err.contains("Dunnett"), "{err}");
     let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "level,y,subject", "--interaction"]);
     assert!(!ok && err.contains("two-way"), "{err}");
     let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "level,y,subject", "--x-range", "1:3"]);

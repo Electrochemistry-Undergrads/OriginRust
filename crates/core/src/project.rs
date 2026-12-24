@@ -99,6 +99,15 @@ pub struct Folder {
     pub folders: Vec<Folder>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub windows: Vec<WindowId>,
+    /// When the folder was made and last modified (Folder Properties; [`crate::folder_info`]). `None`
+    /// when unknown, as in projects saved before this was recorded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub modified: Option<f64>,
+    /// Folder Properties' User Tree.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub user_tree: Vec<crate::folder_info::TreeNode>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -319,6 +328,12 @@ pub enum ProjectError {
     GraphMaker(&'static str),
     #[error("there is no window with id {0:?}")]
     NoSuchWindow(WindowId),
+    #[error("column '{0}' recalculates its formula, so the file cannot be read into it")]
+    ReimportFormula(String),
+    #[error("sheet '{0}' of the import is no longer in the workbook, so the file cannot be read into it")]
+    ReimportSheetDeleted(String),
+    #[error("sheet '{0}' has a column of its own where the file's data goes, so the file cannot be read into it")]
+    ReimportColumnsChanged(String),
     #[error("there is no window named '{0}'")]
     NoSuchWindowName(String),
     #[error("window '{0}' is not a workbook")]
@@ -592,6 +607,15 @@ impl Project {
         let id = self.next_id;
         self.next_id += 1;
         id
+    }
+
+    pub(crate) fn next_id(&self) -> u64 {
+        self.next_id
+    }
+
+    /// Where new ids go on (see [`crate::Document`]). Never below an id that is in use.
+    pub(crate) fn set_next_id(&mut self, id: u64) {
+        self.next_id = id;
     }
 
     /// A fresh window identifier.
@@ -901,6 +925,7 @@ impl Project {
         let id = WindowId(self.fresh_id());
         book.id = id;
         book.name = self.unique_name("Book");
+        book.record_imported();
         let mut all = std::collections::HashMap::new();
         for sheet in &mut book.sheets {
             let mut renamed = std::collections::HashMap::new();
@@ -968,6 +993,8 @@ impl Project {
         let w = |id: WindowId| WindowId(id.0 + shift);
         let c = |id: ColumnId| ColumnId(id.0 + shift);
         let dropped_links = other.analysis_links.len();
+        // What the labels link to there, before books of this project can have the same names.
+        let linked = other.label_link_columns().into_iter().map(|(text, id)| (text, c(id))).collect();
         let mut new_ids = Vec::new();
         for window in &mut other.windows {
             match window {
@@ -1055,6 +1082,7 @@ impl Project {
                 }
             }
         }
+        self.adopt_label_links(first_new, &linked);
         if let Some(folder) = folder {
             let mut sub = other.root;
             sub.name = folder.to_string();
@@ -2495,8 +2523,12 @@ impl Project {
         let styles: Vec<Option<HistogramStyle>> = columns
             .iter()
             .map(|y| {
-                argos_calc::freq::freq_counts(&self.shown_values(*y), &opts).map(|freq| {
-                    let end = freq.rows.last().map_or(freq.bin_start + freq.bin_size, |r| r.end);
+                let values = self.shown_values(*y);
+                argos_calc::freq::freq_counts(&values, &opts).map(|freq| {
+                    // The end as Origin forms it, not start + size x bins: the X step depends on its last bit.
+                    let finite = values.iter().copied().filter(|v| !v.is_nan());
+                    let (min, max) = finite.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| (a.min(v), b.max(v)));
+                    let (_, end) = argos_calc::freq::auto_bin_range(min, max, freq.bin_size);
                     HistogramStyle {
                         bin_size: Some(freq.bin_size),
                         begin: Some(freq.bin_start),
@@ -2523,6 +2555,10 @@ impl Project {
         if let Some(g) = self.graph_mut(graph) {
             for (k, (layer, style)) in g.layers.iter_mut().zip(styles).enumerate() {
                 layer.x_axis.show_title = k == 0;
+                // Origin stores the step when it makes the panel (graphing 13.16).
+                if let Some(HistogramStyle { begin: Some(begin), end: Some(end), .. }) = style {
+                    layer.x_axis.major_step = Some(crate::autorange::stacked_histogram_step(end - begin));
+                }
                 for axis in [&mut layer.x_axis, &mut layer.y_axis] {
                     axis.show_opposite = true;
                     axis.opposite_ticks = false;

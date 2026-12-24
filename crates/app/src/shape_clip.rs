@@ -111,11 +111,14 @@ pub fn placed(graph: &Graph, layer: usize, page: (f64, f64)) -> Option<Pasted> {
             // A pasted copy is not in the source's group (T162).
             Pasted::Shape(Shape { x1, y1, x2, y2, group: None, ..shape })
         }
-        Clip::Label(label) => {
-            let (x, y) = at((0.0, 0.0));
-            Pasted::Label(TextLabel { x, y, group: None, ..label })
-        }
+        Clip::Label(label) => Pasted::Label(label_at(graph, layer, page, label)?),
     })
+}
+
+/// `label` with its anchor at the page point `page`, in no group; `None` when the layer is missing.
+pub fn label_at(graph: &Graph, layer: usize, page: (f64, f64), label: TextLabel) -> Option<TextLabel> {
+    let (fx, fy, fw, fh) = frame_pt(graph, layer)?;
+    Some(TextLabel { x: (page.0 - fx) / fw, y: (page.1 - fy) / fh, group: None, ..label })
 }
 
 /// A picture object (T216) for a PNG of `width_px` x `height_px` with its top left corner at the page

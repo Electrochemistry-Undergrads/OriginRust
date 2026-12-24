@@ -80,14 +80,15 @@ fn paper_sized_pdf_selects_graph_and_refuses_invalid_inputs() {
     assert!(!pdf_text.contains("/Subtype /Image"), "printing stays vector");
     let streams = decoded_streams(&bytes);
     assert!(streams.contains(" re") || streams.contains(" m"), "PDF needs vector drawing: {streams}");
-    assert!(streams.contains("1.62 0 0 1.62 72 144 cm"), "incorrect placement: {streams}");
+    // The 400 x 200 pt page is made the paper's size, not scaled as a picture: the margins of the
+    // setup do not move it (graphing.md 19.4).
+    assert!(!streams.contains("1.62 0 0 1.62"), "the page was scaled: {streams}");
     let mut changed = argos_io::project_file::load(&project).unwrap();
     changed.page_setup.margins = Margins { left: 36., right: 72., top: 100., bottom: 80. };
     argos_io::project_file::save(&changed, &project).unwrap();
     let o = cli(&["print", text(&project), "--output", text(&pdf)]);
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
-    let streams = decoded_streams(&std::fs::read(&pdf).unwrap());
-    assert!(streams.contains("1.71 0 0 1.71 36 145 cm"), "incorrect asymmetric placement: {streams}");
+    assert_eq!(decoded_streams(&std::fs::read(&pdf).unwrap()), streams, "margins do not apply to a graph");
     let o = cli(&["print", text(&project), "--graph", "missing", "--output", text(&pdf)]);
     assert!(!o.status.success());
     let o = cli(&["print", text(&project), "--output", text(&project)]);

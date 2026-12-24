@@ -8,7 +8,12 @@ use argos_fit::compare::{Comparison, F_TEST_ALPHA, ModelSummary, Ranked, Verdict
 use argos_fit::multi::{MultiOptions, fit_multiple};
 use argos_fit::subset::{SubsetResult, best_subsets};
 
-use super::{FitModel, FitReport, FitRequest, FitRequestError, Project, run_engine, sheet_column, stats_rows};
+use argos_fit::nlsf::Algorithm;
+use argos_fit::report::FitStatus;
+
+use super::{
+    FitModel, FitReport, FitRequest, FitRequestError, Project, fits_x_errors, run_engine, sheet_column, stats_rows,
+};
 use crate::analysis::{AnalysisError, RowRange, column_label, free_sheet_name, resolve_rows};
 use crate::column::{Column, ColumnData, Designation};
 use crate::ids::{ColumnId, WindowId};
@@ -67,6 +72,9 @@ pub struct RankOutcome {
     pub sheet: usize,
     pub message: String,
 }
+
+/// Iteration limit of the fits of Rank Models: Origin's `funcRank` reports a fit that is not done after 100 as failed.
+const RANK_ITERATIONS: usize = 100;
 
 fn verdict_text(v: Verdict, names: &[String; 2]) -> String {
     match v {
@@ -253,6 +261,12 @@ impl Project {
         if a.y != b.y {
             return Err(FitRequestError::BadOption("both models must be fitted to the same Y column".into()));
         }
+        // One sum of squares counts the errors of X, the other does not.
+        if fits_x_errors(a) != fits_x_errors(b) && a.algorithm != b.algorithm {
+            return Err(FitRequestError::BadOption(
+                "orthogonal distance regression can only be compared with another fit by it".into(),
+            ));
+        }
         let fits = self.fit_for_comparison(&[a.clone(), b.clone()]);
         let mut done = Vec::new();
         for f in fits {
@@ -278,6 +292,9 @@ impl Project {
         let mut rows: Vec<(String, f64, f64, String)> = Vec::new();
         let mut row = |q: &str, x: f64, y: f64, t: &str| rows.push((q.to_string(), x, y, t.to_string()));
         row("Function", nan, nan, &format!("{} | {}", names[0], names[1]));
+        if fits_x_errors(a) {
+            row("Iteration algorithm", nan, nan, a.algorithm.label());
+        }
         row("Number of points", c.models[0].n as f64, c.models[1].n as f64, "");
         row("Number of parameters", c.models[0].params as f64, c.models[1].params as f64, "");
         row("Degrees of freedom", c.models[0].dof() as f64, c.models[1].dof() as f64, "");
@@ -355,19 +372,33 @@ impl Project {
         })
     }
 
-    /// Fits each of the named built-in functions to the request's column and ranks them by AICc
-    /// (best first), with Akaike weights, BIC and adjusted R-square. A function that cannot be
-    /// fitted is skipped and listed. The table goes to a new sheet `FitRank<n>`.
-    pub fn rank_models(&mut self, request: &FitRequest, functions: &[String]) -> Result<RankOutcome, FitRequestError> {
+    /// Fits each of the named built-in functions to the request's column and ranks them by BIC
+    /// (best first, as Origin's Rank Models), with the AIC, Akaike weights and adjusted R-square. A function that
+    /// cannot be fitted, or that has not converged at the iteration limit, is skipped and listed. The limit is
+    /// `iterations`, or when `None` Origin's [`RANK_ITERATIONS`]
+    /// (`request.max_iterations` for orthogonal distance regression, which Origin does not rank with). The table
+    /// goes to a new sheet `FitRank<n>`.
+    pub fn rank_models(
+        &mut self,
+        request: &FitRequest,
+        functions: &[String],
+        iterations: Option<usize>,
+    ) -> Result<RankOutcome, FitRequestError> {
         if functions.len() < 2 {
             return Err(FitRequestError::BadOption("choose at least two functions to rank".into()));
         }
+        // Orthogonal distance regression takes far more, smaller steps, and Origin does not rank with it.
+        let limit = iterations.unwrap_or(match request.algorithm {
+            Algorithm::OrthogonalDistance => request.max_iterations,
+            _ => RANK_ITERATIONS,
+        });
         let requests: Vec<FitRequest> = functions
             .iter()
             .map(|f| {
                 let mut r = request.clone();
                 r.model = FitModel::BuiltIn(f.clone());
                 r.params = Vec::new();
+                r.max_iterations = limit;
                 r
             })
             .collect();
@@ -377,6 +408,9 @@ impl Project {
         let mut skipped = Vec::new();
         for (f, fit) in functions.iter().zip(fits) {
             match fit {
+                Ok((_, r)) if r.status == FitStatus::MaxIterations => {
+                    skipped.push((f.clone(), format!("the fit did not converge in {limit} iterations")));
+                }
                 Ok((label, r)) if r.stats.rss.is_finite() => {
                     let mut s = ModelSummary::from_report(&r);
                     s.name = label;
@@ -420,8 +454,8 @@ impl Project {
         sheet_column(self, &mut ws, Designation::Y, "Parameters", "", col(&|r| r.summary.params as f64));
         sheet_column(self, &mut ws, Designation::Y, "Residual Sum of Squares", "", col(&|r| r.summary.rss));
         sheet_column(self, &mut ws, Designation::Y, "Adj. R-Square", "", col(&|r| adj_of(&r.summary.name)));
-        sheet_column(self, &mut ws, Designation::Y, "AICc", "", col(&|r| r.aic));
-        sheet_column(self, &mut ws, Designation::Y, "AICc minus the smallest", "", col(&|r| r.aic_delta));
+        sheet_column(self, &mut ws, Designation::Y, "AIC", "", col(&|r| r.aic));
+        sheet_column(self, &mut ws, Designation::Y, "AIC minus the smallest", "", col(&|r| r.aic_delta));
         sheet_column(self, &mut ws, Designation::Y, "Akaike weight", "", col(&|r| r.aic_weight));
         sheet_column(self, &mut ws, Designation::Y, "BIC", "", col(&|r| r.bic));
         sheet_column(self, &mut ws, Designation::Y, "BIC minus the smallest", "", col(&|r| r.bic_delta));
@@ -614,12 +648,16 @@ mod tests {
     fn rank_models_orders_the_functions_and_lists_the_ones_that_failed() {
         let (mut p, _, _, _, cd) = project();
         let req = FitRequest::new(cd, FitModel::Linear);
-        let names = ["ExpDec1".to_string(), "Gauss".to_string(), "NoSuchFunction".to_string()];
-        let out = p.rank_models(&req, &names).unwrap();
+        // A Gauss curve has no minimum on a decay: it is still moving at the iteration limit, Origin's "Failed".
+        let names = ["ExpDec1".to_string(), "Line".to_string(), "Gauss".to_string(), "NoSuchFunction".to_string()];
+        let out = p.rank_models(&req, &names, None).unwrap();
         assert_eq!(out.ranking[0].summary.name, "ExpDec1");
-        assert_eq!(out.skipped.len(), 1);
+        assert_eq!(out.skipped.iter().map(|s| s.0.as_str()).collect::<Vec<_>>(), ["Gauss", "NoSuchFunction"]);
         assert_eq!(p.workbook(out.book).unwrap().sheets[out.sheet].name, "FitRank1");
-        assert!(p.rank_models(&req, &names[..1]).is_err());
+        assert!(p.rank_models(&req, &names[..1], None).is_err());
+        // A given limit is used: no nonlinear fit of the decay converges in one iteration.
+        let short = p.rank_models(&req, &names[..2], Some(1)).map(|o| o.skipped);
+        assert!(format!("{short:?}").contains("in 1 iterations"), "{short:?}");
     }
 
     #[test]
@@ -666,7 +704,7 @@ mod tests {
         // Rank Models and Compare Models gather their data like the main fit.
         let rank = |mut q: Project| {
             let out = q
-                .rank_models(&FitRequest::new(cd, FitModel::Linear), &["ExpDec1".to_string(), "Gauss".to_string()])
+                .rank_models(&FitRequest::new(cd, FitModel::Linear), &["ExpDec1".to_string(), "Line".to_string()], None)
                 .unwrap();
             format!(
                 "{:?}",

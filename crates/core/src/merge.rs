@@ -10,7 +10,7 @@
 //! Graphs" links the layers to the first one in position only; "Show Axes Frame" hides the X tick
 //! labels and ticks of a panel that touches the one below it.
 
-use crate::graph::{Font, Frame, Graph, Layer, LayerLink, Page, ScaleLink, TextLabel, TickDirection};
+use crate::graph::{Font, Frame, Graph, Layer, LayerLink, LinkUnit, Page, ScaleLink, TextLabel, TickDirection};
 use crate::ids::WindowId;
 use crate::panels::{PanelError, PanelLayout, PanelOrder, PanelPage};
 use crate::project::{Project, Window};
@@ -393,14 +393,14 @@ pub fn merge_graphs(sources: &[&Graph], opts: &MergeOptions) -> Result<Graph, Me
                         lk.parent = base + p;
                     }
                 }
-                None => {
-                    l.link = None;
-                    l.frame = if bbox.width > 0.0 && bbox.height > 0.0 {
-                        layer.frame.relative_to(bbox).within(target)
-                    } else {
-                        target
-                    };
-                }
+                None => l.link = None,
+            }
+            if src.frame_parent(i).is_none() {
+                l.frame = if bbox.width > 0.0 && bbox.height > 0.0 {
+                    layer.frame.relative_to(bbox).within(target)
+                } else {
+                    target
+                };
             }
             scale_text(&mut l, factor);
             if opts.hide_inner && opts.rearrange {
@@ -421,6 +421,7 @@ pub fn merge_graphs(sources: &[&Graph], opts: &MergeOptions) -> Result<Graph, Me
                     let x = if opts.share_x { ScaleLink::Straight } else { ScaleLink::None };
                     g.layers[i].link = Some(LayerLink { parent: 0, x, y: ScaleLink::None });
                     g.layers[i].frame = frame;
+                    g.layers[i].link_options.units = LinkUnit::LinkedLayer;
                 }
             }
         }
@@ -428,7 +429,11 @@ pub fn merge_graphs(sources: &[&Graph], opts: &MergeOptions) -> Result<Graph, Me
     }
     if opts.rearrange && opts.add_extra_layers && cells.len() > panel_count {
         let empty = Template::Line.new_graph(WindowId(0), "");
-        for &frame in &cells[panel_count..] {
+        for &cell in &cells[panel_count..] {
+            // With each source graph as a unit Origin leaves the blank layers where a new layer
+            // stands, over the panels, in its dialog as from script (measured; common scale too).
+            // Without that option they take their cells.
+            let frame = if opts.group_sources { empty.layers[0].frame } else { cell };
             let mut layer = empty.layers[0].clone();
             layer.frame = frame;
             scale_text(&mut layer, opts.text_scale.factor(frame, true));

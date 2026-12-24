@@ -12,13 +12,14 @@ pub(super) struct Context<'a> {
     pub graph: WindowId,
     pub layer: usize,
     pub object: ObjectKind,
-    /// The first line of a legend is its title (`Legend::title_row`).
-    pub title_row: bool,
+    /// The title of a legend.
+    pub title: &'a str,
 }
 
 #[derive(Clone, PartialEq)]
 struct Key {
     text: String,
+    title: String,
     font: Font,
     rotation: f64,
     pixels_per_point: f32,
@@ -60,6 +61,7 @@ impl Preview {
     pub fn show(&mut self, ui: &mut egui::Ui, text: &str, font: Font, rotation: f64) {
         let key = Key {
             text: text.to_string(),
+            title: String::new(),
             font,
             rotation,
             pixels_per_point: ui.ctx().pixels_per_point(),
@@ -71,6 +73,7 @@ impl Preview {
     pub fn show_object(&mut self, ui: &mut egui::Ui, text: &str, font: Font, context: Context<'_>) {
         let key = Key {
             text: text.to_string(),
+            title: context.title.to_string(),
             font,
             rotation: 0.0,
             pixels_per_point: ui.ctx().pixels_per_point(),
@@ -89,7 +92,7 @@ impl Preview {
         if self.key.as_ref() != Some(&key) {
             self.texture = None;
             self.error = None;
-            if !argos_plot::markup::plain(&key.text).is_empty() {
+            if [&key.text, &key.title].iter().any(|t| !argos_plot::markup::plain(t).is_empty()) {
                 match render(&key) {
                     Ok(image) => {
                         let image = egui::ColorImage::from_rgba_unmultiplied(
@@ -118,7 +121,7 @@ impl Preview {
 }
 
 fn render_object(key: &Key, context: Context<'_>) -> Result<Raster, String> {
-    if key.text.chars().count() > 8192 {
+    if key.text.chars().count() + key.title.chars().count() > 8192 {
         return Err("Text is too long for a preview.".into());
     }
     let mut project = context.doc.project().clone();
@@ -146,7 +149,7 @@ fn render_object(key: &Key, context: Context<'_>) -> Result<Raster, String> {
         }
         ObjectKind::Legend => {
             layer.legend.text = Some(key.text.clone());
-            layer.legend.title_row = context.title_row;
+            layer.legend.set_title(&key.title);
             layer.legend.font = key.font.clone();
             layer.legend.visible = true;
         }
@@ -234,12 +237,13 @@ mod tests {
         let before = doc.project().clone();
         let key = Key {
             text: raw.into(),
+            title: String::new(),
             font: Font::new("Arial", 18.0),
             rotation: 0.0,
             pixels_per_point: 1.0,
             context: None,
         };
-        let actual = render_object(&key, Context { doc: &doc, graph, layer, object, title_row: false }).unwrap();
+        let actual = render_object(&key, Context { doc: &doc, graph, layer, object, title: "" }).unwrap();
         let mut control = project.clone();
         let target = &mut control.graph_mut(graph).unwrap().layers[layer];
         let axis = if object == ObjectKind::XTitle { &mut target.x_axis } else { &mut target.y_axis };
@@ -249,7 +253,7 @@ mod tests {
         literal.text = expected.into();
         literal.font.color = color;
         let expected_image =
-            render_object(&literal, Context { doc: &control, graph, layer, object, title_row: false }).unwrap();
+            render_object(&literal, Context { doc: &control, graph, layer, object, title: "" }).unwrap();
         assert_eq!((actual.width, actual.height), (expected_image.width, expected_image.height), "{raw}");
         assert!(actual.rgba == expected_image.rgba, "{raw}: preview must match literal text and its source colour");
         assert_eq!(doc.project(), &before);
@@ -407,6 +411,7 @@ mod tests {
     fn preview_uses_published_colour_and_decoration_rendering_and_bounds_its_image() {
         let key = Key {
             text: r"\c4(\u(cm\+(-2)))".into(),
+            title: String::new(),
             font: Font::new("Arial", 30.0),
             rotation: 25.0,
             pixels_per_point: 2.0,

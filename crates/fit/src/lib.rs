@@ -23,6 +23,7 @@ pub mod linear;
 pub mod multi;
 pub mod multipeak;
 pub mod nlsf;
+pub mod odr;
 pub mod report;
 mod rounding;
 pub mod rout;

@@ -1,6 +1,6 @@
 # T237: Layout pages (B14, slice 1)
 
-**Status:** slices 1 to 12 done 2026-11-20 (Claude Windows "claude:2"), **not measured** (the default page size was measured in T274).
+**Status:** slices 1 to 12 done 2026-11-20 (Claude Windows "claude:2"); slice 13 (placement, worksheet look, menus, Layout Page window) measured and done 2026-12-23.
 **Size:** L (several slices). **Source:** greyed inventory package B14 ("New: Layout",
 "Standard: New Layout").
 **Spec:** `docs/spec/layout-page.md`.
@@ -85,8 +85,28 @@
   (`layout_shape_svg` now takes the content). Tests: `layout_page::tests`, `layout_render::tests`,
   `layout_page::a_drawn_rectangle_is_added_and_a_double_click_sets_its_colour`.
 
+## Done in slice 13 (2026-12-23, measured)
+
+- A graph or worksheet (and new text) is placed by a click or a drag, at Origin's size
+  (`LayoutPage::click_rect`, `drag_rect`, `layout_view::text_rect`); text is 22 pt by default.
+- A worksheet is drawn as Origin draws it: whole cells at a fixed scale (`layout_sheet_svg`).
+- The page's and the ground's right-click menus, Origin's Layout menu items, Rotate Page.
+- Format > Layout Page... has Origin's three tabs; the paper presets and Portrait/Landscape of
+  slice 4 are gone, as Origin has none.
+
+## Review fixes (2026-12-24)
+
+- A worksheet on a page shows the sheet window's blank rows and only the label rows that fit; the
+  sheet's last row needs 2 page units more (measured). The menu bar's Add Text... always waits for a
+  click, and a slow or jittery click places at the click's size, with the primary button only.
+- Rotate Page and the Layout Page window's Width / Height move and size objects as measured in
+  Origin (`LayoutPage::rotate`, `resize`): a graph keeps its shape.
+- Known: Origin rounds column widths to pixels, so it shows a last column up to 2 pt earlier.
+
 ## Left (next slices)
 
-- Other page properties (printer page, theme).
-- Dashes and start arrowheads on drawn objects; a font/colour toolbar for layout text.
+- The greyed controls of the Layout Page window (printer page printing, gradient, master items, view
+  modes) and themes.
+- Picture holders, New Table, Paste; the objects' right-click menus (not measured).
+- Dashes and start arrowheads on drawn objects; a font/colour toolbar and in-place typing for text.
 - Writing the page to `.opj`.

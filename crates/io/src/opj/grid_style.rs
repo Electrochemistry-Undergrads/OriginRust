@@ -20,11 +20,12 @@ const SHEET_LABEL_ROWS_AT: usize = 0x131;
 /// A sheet has far fewer kinds of label rows.
 const MOST_ROWS: usize = 64;
 
-/// The kinds of label rows by their number in the file.
+/// The kinds of label rows by their number in the file (a user parameter has 15 or more).
 const LONG_NAME: u16 = 0;
 const UNITS: u16 = 1;
 const COMMENTS: u16 = 2;
 const SPARKLINES: u16 = 14;
+const FILTER: u16 = 144;
 const FORMULA: u16 = 145;
 const CATEGORIES: u16 = 146;
 
@@ -66,14 +67,16 @@ fn show_rows(sheet: &mut Worksheet, rows: &[u16]) {
     view.units = rows.contains(&UNITS);
     view.comments = rows.contains(&COMMENTS);
     view.formula = rows.contains(&FORMULA);
+    view.filter_row = rows.contains(&FILTER);
     view.sparklines = rows.contains(&SPARKLINES);
     view.categories = rows.contains(&CATEGORIES);
 }
 
+/// The count takes two bytes and each number four, in the files of every version seen (4.2811 to 4.3168).
 fn plain_rows(b: &[u8]) -> Option<Vec<u16>> {
     let count = Some(usize::from(u16_at(b, PLAIN_ROWS_AT))).filter(|n| *n <= MOST_ROWS)?;
-    let list = b.get(PLAIN_ROWS_AT + 2..PLAIN_ROWS_AT + 2 + 2 * count)?;
-    Some(list.as_chunks::<2>().0.iter().map(|c| u16_at(c, 0)).collect())
+    let list = b.get(PLAIN_ROWS_AT + 2..PLAIN_ROWS_AT + 2 + 4 * count)?;
+    list.as_chunks::<4>().0.iter().map(|c| u16::try_from(u32::from_le_bytes(*c)).ok()).collect()
 }
 
 /// Whether the settings of an `.opj` file have looks of cell ranges behind the last open range. Their form has not been

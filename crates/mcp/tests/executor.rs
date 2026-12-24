@@ -252,6 +252,8 @@ fn new_project_replaces_the_document_and_clears_the_history() {
     ok(&c.call("new_project", json!({})));
     assert!(c.doc.undo_label().is_none());
     assert_eq!(c.doc.project().workbooks().count(), 0);
+    let root = &c.doc.project().root;
+    assert!(root.created.is_some() && root.modified >= root.created, "{root:?}");
     assert_eq!(c.doc.generation(), 1);
     assert!(c.session.suggested.is_empty());
 }
@@ -295,6 +297,26 @@ fn the_fit_tool_adds_the_covariance_and_correlation_matrices_on_request() {
     ok(&headless(&mut s, "export_data", json!({"path": "p.csv", "sheet": "FitLinear1"})));
     let csv = std::fs::read_to_string(d.root.join("p.csv")).unwrap();
     assert!(csv.lines().next().unwrap().ends_with("Intercept,Slope,Intercept,Slope"), "{csv}");
+}
+
+#[test]
+fn the_fit_tool_fits_with_errors_in_x_and_y() {
+    let d = Dirs::new("odr");
+    let mut text = String::from("x,y,ey,ex\n");
+    for i in 0..=20 {
+        let x = 0.5 * f64::from(i);
+        text.push_str(&format!("{x},{},0.05,0.1\n", 1.0 + 8.0 * (-x / 1.5).exp() + 0.05 * (7.0 * x).cos()));
+    }
+    std::fs::write(d.root.join("a.csv"), text).unwrap();
+    let mut s = Server::new(d.roots());
+    ok(&headless(&mut s, "import_files", json!({"files": ["a.csv"]})));
+    let fit = |algorithm: &str| json!({"model": "ExpDec1", "y": ["y"], "weighting": "instrumental", "yerr": ["ey"], "xerr": "ex", "algorithm": algorithm});
+    let r = ok(&headless(&mut s, "fit", fit("odr"))).to_string();
+    assert!(r.contains("ExpDec1 (ODR)"), "{r}");
+    let e = refused(&headless(&mut s, "fit", fit("lm")));
+    assert!(e.contains("odr"), "{e}");
+    let e = refused(&headless(&mut s, "fit", fit("york")));
+    assert!(e.contains("algorithm"), "{e}");
 }
 
 #[test]
@@ -593,7 +615,9 @@ fn the_headless_server_and_the_executor_give_the_same_results() {
         assert_eq!(a["isError"], false, "step {i} {tool}: {a}");
         assert_eq!(a, b, "step {i} {tool}");
     }
-    assert_eq!(s.project(), c.doc.project());
+    // The two were made at different moments, so their folders carry different dates.
+    assert!(s.project().root.created.is_some() && c.doc.project().root.modified.is_some());
+    assert_eq!(s.project().without_folder_dates(), c.doc.project().without_folder_dates());
     assert!(d.root.join("out.xlsx").exists(), "an extension-less xlsx export is written as .xlsx");
 
     clean(&d);
@@ -603,7 +627,7 @@ fn the_headless_server_and_the_executor_give_the_same_results() {
     for (i, ((tool, _), (x, y))) in script.iter().zip(first.iter().zip(&third)).enumerate() {
         assert_eq!(x, y, "attached, step {i} {tool}");
     }
-    assert_eq!(s.project(), a.doc.project());
+    assert_eq!(s.project().without_folder_dates(), a.doc.project().without_folder_dates());
     assert_eq!(d.names().iter().filter(|n| n.contains("tmp")).count(), 0, "{:?}", d.names());
 }
 

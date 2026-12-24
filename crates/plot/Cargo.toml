@@ -32,6 +32,8 @@ color_quant = "1.1"
 
 [dev-dependencies]
 roxmltree = "0.20"
+# float_roundtrip: the Origin fixtures' inputs must be the doubles sent to Origin, to the last bit.
+serde_json = { workspace = true, features = ["float_roundtrip"] }
 
 [lints]
 workspace = true

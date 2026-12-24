@@ -595,6 +595,10 @@ impl MergeGraphsDialog {
                 ui.end_row();
             });
             ui.checkbox(&mut self.add_extra_layers, "Add Extra Layer(s) for Grid");
+            // Either common scale unticks and greys it, as in Origin.
+            if self.common_width || self.common_height {
+                self.keep_aspect = false;
+            }
             ui.add_enabled(
                 !(self.common_width || self.common_height),
                 egui::Checkbox::new(&mut self.keep_aspect, "Keep Layer Aspect Ratio"),

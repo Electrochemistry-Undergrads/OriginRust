@@ -7,7 +7,7 @@
 use crate::buttons::{PushButton as _, push};
 use std::collections::BTreeSet;
 
-use argos_core::graph::{Axis, Coords, Frame, Graph, Layer, LayerDrawingOrder, ScaleKind, ScaleLink};
+use argos_core::graph::{Axis, Coords, Frame, Graph, Layer, LayerDrawingOrder, LinkUnit, ScaleKind, ScaleLink};
 use argos_core::layer_manage::{AlignEdge, ArrangeOptions, ArrangeOrder, LayerError, SizeUnit};
 use argos_core::layers::NewLayerKind;
 use argos_core::scales::CustomScale;
@@ -21,6 +21,8 @@ use axes::AxesDraft;
 use display::DisplayDraft;
 
 const HINT: &str = "Use the Apply buttons on each tab to update your preview graph. Use the OK button to apply the changes in preview graph to source graph.";
+/// What Origin shows under the window on the Size/Position tab.
+const SIZE_HINT: &str = "Resize, move and align will take effect on all selected layers in the layer selection list.\nAll linked layer(s) with % of Linked Layer as Units will keep its spatial relationship.";
 
 /// What the application should do after a frame of the window.
 pub enum Outcome {
@@ -93,6 +95,9 @@ pub struct LayerManagementDialog {
     link_to: Option<usize>,
     link_x: ScaleLink,
     link_y: ScaleLink,
+    link_units: LinkUnit,
+    /// "When dragged to reposition, also reposition parent layer".
+    link_reposition: bool,
     /// The layer whose link the Link tab shows (the first selected one when the tab was drawn).
     link_shown_for: Option<usize>,
     axes: AxesDraft,
@@ -140,6 +145,8 @@ impl LayerManagementDialog {
             link_to: None,
             link_x: ScaleLink::None,
             link_y: ScaleLink::None,
+            link_units: LinkUnit::LinkedLayer,
+            link_reposition: false,
             link_shown_for: None,
             axes: AxesDraft::default(),
             display: DisplayDraft::default(),
@@ -240,7 +247,8 @@ impl LayerManagementDialog {
                     ui.colored_label(ui.visuals().error_fg_color, e);
                 }
                 ui.separator();
-                ui.add(egui::Label::new(HINT).wrap());
+                let hint = if self.tab == Tab::SizePosition { SIZE_HINT } else { HINT };
+                ui.add(egui::Label::new(hint).wrap());
                 ui.horizontal(|ui| {
                     if ui.add_enabled(!self.history.is_empty(), push(egui::Button::new("Undo"))).clicked() {
                         self.undo();
@@ -460,6 +468,10 @@ impl LayerManagementDialog {
                 ui.end_row();
             });
             ui.checkbox(&mut o.add_extra_layers, "Add Extra Layer(s) for Grid");
+            // Either common scale unticks and greys it, as in Origin.
+            if self.common_width || self.common_height {
+                o.keep_aspect = false;
+            }
             ui.add_enabled(
                 !(self.common_width || self.common_height),
                 egui::Checkbox::new(&mut o.keep_aspect, "Keep Layer Aspect Ratio"),

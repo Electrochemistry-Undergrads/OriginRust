@@ -149,6 +149,9 @@ pub fn place_workbook_with(
                 let mut columns = new.columns;
                 for (old, col) in dest.sheets[t.sheet].columns.iter().zip(columns.iter_mut()) {
                     col.id = old.id;
+                    // The book keeps its source, so Re-Import still finds the columns it fills (T98).
+                    col.imported_sheet = old.imported_sheet;
+                    col.made_up = old.made_up;
                 }
                 dest.sheets[t.sheet] = Worksheet {
                     name,
@@ -181,6 +184,7 @@ pub fn place_workbook_with(
                     cell_links: Vec::new(),
                     cell_formulas: Vec::new(),
                     sticky: dest.sheets[t.sheet].sticky.clone(),
+                    row_moves: Default::default(),
                 };
             }
             // Further sheets of the file (several data blocks) follow as new sheets.

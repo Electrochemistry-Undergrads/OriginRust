@@ -158,14 +158,14 @@ fn cells_html_invalid_active_input_blocks_use_add_and_enter_across_all_three_gro
                 field(&mut h, prefix, "HTML", valid);
                 assert!(!h.get_by_label(&format!("Use {prefix}")).accesskit_node().is_disabled());
             }
-            field(&mut h, prefix, "Red", "256");
+            field(&mut h, prefix, "Red", "-");
             assert!(
                 h.get_by_label(&format!("Use {prefix}")).accesskit_node().is_disabled(),
                 "valid inactive HTML cannot mask invalid RGB"
             );
             field(&mut h, prefix, "HTML", "#112233");
             assert!(!h.get_by_label(&format!("Use {prefix}")).accesskit_node().is_disabled());
-            field(&mut h, prefix, "Hue", "256");
+            field(&mut h, prefix, "Hue", "-");
             assert!(
                 h.get_by_label(&format!("Use {prefix}")).accesskit_node().is_disabled(),
                 "valid inactive HTML cannot mask invalid HSL"

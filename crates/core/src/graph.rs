@@ -185,6 +185,13 @@ impl Graph {
         (link.parent < index && self.layers[link.parent].link.is_none()).then_some(link.parent)
     }
 
+    /// The layer whose frame layer `index` is measured in: its valid parent when the link's units
+    /// are "% of Linked Layer". In any other unit the linked layer keeps its own place on the page
+    /// (Origin: only its scales follow).
+    pub fn frame_parent(&self, index: usize) -> Option<usize> {
+        self.link_parent(index).filter(|_| self.layers[index].link_options.units == LinkUnit::LinkedLayer)
+    }
+
     /// The link of layer `index` when it is valid (see [`Graph::link_parent`]).
     pub fn valid_link(&self, index: usize) -> Option<&LayerLink> {
         self.link_parent(index)?;
@@ -211,24 +218,27 @@ impl Graph {
     /// layer. A right Y layer has the place of the layer it belongs to; a panel linked to the first
     /// panel of a stack has a place of its own (graphing spec section 15).
     pub fn place(&self, index: usize) -> Frame {
-        match self.link_parent(index) {
-            Some(_) => self.layers[index].frame,
-            None => Frame::WHOLE,
+        match (self.link_parent(index), self.frame_parent(index)) {
+            (Some(p), None) => self.layers[index].frame.relative_to(self.layers[p].frame),
+            (Some(_), Some(_)) => self.layers[index].frame,
+            (None, _) => Frame::WHOLE,
         }
     }
 
     /// Gives the page a new size. With `keep_layer_size` the layers that stand on the page keep their
     /// size and distance from the top left corner in points (their frames are fractions of the page,
-    /// so these are scaled back); without it they grow and shrink with the page. Layers that follow
-    /// another layer are fractions of it and need no change.
+    /// so these are scaled back); without it they grow and shrink with the page. Layers measured in
+    /// their parent's frame ([`Graph::frame_parent`]) need no change. A linked layer in an absolute
+    /// unit keeps its size and place whatever `keep_layer_size` says.
     pub fn resize_page(&mut self, width_pt: f64, height_pt: f64, keep_layer_size: bool) {
-        if keep_layer_size && width_pt > 0.0 && height_pt > 0.0 {
+        if width_pt > 0.0 && height_pt > 0.0 {
             let (kx, ky) = (self.page.width_pt / width_pt, self.page.height_pt / height_pt);
-            for layer in self.layers.iter_mut().filter(|l| l.link.is_none()) {
-                layer.frame.left *= kx;
-                layer.frame.width *= kx;
-                layer.frame.top *= ky;
-                layer.frame.height *= ky;
+            for i in 0..self.layers.len() {
+                let on_page = self.frame_parent(i).is_none();
+                let absolute = self.link_parent(i).is_some() && self.layers[i].link_options.units.is_absolute();
+                if absolute || (keep_layer_size && on_page) {
+                    scale_frame(&mut self.layers[i].frame, kx, ky);
+                }
             }
         }
         self.page.width_pt = width_pt;
@@ -250,19 +260,42 @@ impl Graph {
         {
             return false;
         }
-        let on_page = match self.link_parent(index) {
-            Some(p) => self.layers[index].frame.within(self.layers[p].frame),
-            None => self.layers[index].frame,
-        };
+        let on_page = self.page_frame(index);
+        let old_parent = self.layers[index].link.as_ref().map(|k| k.parent);
         let layer = &mut self.layers[index];
         let (x, y) = layer.link.take().map_or((ScaleLink::None, ScaleLink::None), |k| (k.x, k.y));
         layer.link = parent.map(|parent| LayerLink { parent, x, y });
-        let frame = match parent {
+        // Origin's Layer Management picks "% of Linked Layer" when the Link To layer changes, "% of Page"
+        // on None (LabTalk's `layer.link = 0` keeps the unit).
+        if old_parent != parent {
+            layer.link_options.units = match parent {
+                Some(_) => LinkUnit::LinkedLayer,
+                None => LinkUnit::Page,
+            };
+        }
+        self.layers[index].frame = match self.frame_parent(index) {
             Some(p) => on_page.relative_to(self.layers[p].frame),
             None => on_page,
         };
-        self.layers[index].frame = frame;
         true
+    }
+
+    /// Changes the units of layer `index`'s link and the reposition-parent switch, keeping its place
+    /// on the page. An unlinked layer keeps both as they are.
+    pub fn set_link_options(&mut self, index: usize, units: LinkUnit, reposition_parent: bool) {
+        if self.link_parent(index).is_none() {
+            return;
+        }
+        let on_page = self.page_frame(index);
+        self.layers[index].link_options.units = units;
+        // Origin writes the switch only together with "% of Linked Layer".
+        if units == LinkUnit::LinkedLayer {
+            self.layers[index].link_options.reposition_parent = reposition_parent;
+        }
+        self.layers[index].frame = match self.frame_parent(index) {
+            Some(p) => on_page.relative_to(self.layers[p].frame),
+            None => on_page,
+        };
     }
 
     /// Whether another layer is linked to layer `index`.
@@ -324,6 +357,74 @@ impl Graph {
         self.same_frame(index)
             .into_iter()
             .find(|&i| self.link_parent(i).is_some() && self.layers[i].y_axis.side == AxisSide::Opposite)
+    }
+}
+
+fn scale_frame(f: &mut Frame, kx: f64, ky: f64) {
+    f.left *= kx;
+    f.width *= kx;
+    f.top *= ky;
+    f.height *= ky;
+}
+
+/// The unit a linked layer's size and position are kept in (Layer Management > Link > Units).
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum LinkUnit {
+    Page,
+    Inch,
+    Cm,
+    Mm,
+    /// A dot of the page (600 per inch).
+    Pixel,
+    Point,
+    /// Fractions of the parent's frame: the layer moves and grows with the parent.
+    #[default]
+    LinkedLayer,
+}
+
+impl LinkUnit {
+    pub const ALL: [LinkUnit; 7] = [
+        LinkUnit::Page,
+        LinkUnit::Inch,
+        LinkUnit::Cm,
+        LinkUnit::Mm,
+        LinkUnit::Pixel,
+        LinkUnit::Point,
+        LinkUnit::LinkedLayer,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            LinkUnit::Page => "% of Page",
+            LinkUnit::Inch => "inch",
+            LinkUnit::Cm => "cm",
+            LinkUnit::Mm => "mm",
+            LinkUnit::Pixel => "pixel",
+            LinkUnit::Point => "point",
+            LinkUnit::LinkedLayer => "% of Linked Layer",
+        }
+    }
+
+    /// Whether the unit is a length on paper, so that a change of page size leaves it alone.
+    pub fn is_absolute(self) -> bool {
+        !matches!(self, LinkUnit::Page | LinkUnit::LinkedLayer)
+    }
+}
+
+/// How a linked layer's place follows its parent.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct LinkOptions {
+    #[serde(default)]
+    pub units: LinkUnit,
+    /// "When dragged to reposition, also reposition parent layer".
+    #[serde(default)]
+    pub reposition_parent: bool,
+}
+
+impl LinkOptions {
+    pub fn is_default(&self) -> bool {
+        *self == LinkOptions::default()
     }
 }
 
@@ -391,6 +492,9 @@ impl Frame {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Layer {
     pub frame: Frame,
+    /// Units and drag behaviour of the layer's link; meaningless without one.
+    #[serde(default, skip_serializing_if = "LinkOptions::is_default")]
+    pub link_options: LinkOptions,
     pub x_axis: Axis,
     pub y_axis: Axis,
     pub plots: Vec<Plot>,
@@ -1245,6 +1349,9 @@ pub enum ScaleLink {
     Straight,
     /// The child's own scale with endpoints computed from the parent's visible limits.
     Custom { from: String, to: String },
+    /// Origin's "Align": both scales agree at the parent's value `at` (an expression of X1, X2,
+    /// Y1 and Y2); one end of the child's range is kept and the other follows. Empty does nothing.
+    Align { at: String },
 }
 
 /// Which edge of the frame an axis is drawn on.
@@ -3160,7 +3267,9 @@ pub enum LegendPosition {
     },
 }
 
+/// Read and written in `legend_title.rs`, which also reads a title stored in an earlier way.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(remote = "Self")]
 pub struct Legend {
     pub visible: bool,
     pub position: LegendPosition,
@@ -3194,10 +3303,11 @@ pub struct Legend {
     /// plots as they come and go.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
-    /// The first line of `text` is a title from Add Legend Title: with several columns it stands above
-    /// them all (T751). Without this a first line is an entry like the others.
-    #[serde(default, skip_serializing_if = "is_false")]
-    pub title_row: bool,
+    /// A title above all columns of entries, in the notation of `text` (Add Legend Title, T747). It is
+    /// no part of `text`, so that automatic entries go on following the plots. A first line of `text`
+    /// that names no plot is not a title: it is an entry like the others.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
     /// Drawn under the plots (the right-click Push to back of data; Bring to front of data undoes it,
     /// T152).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -3221,10 +3331,9 @@ impl Legend {
     /// right/down as its text, rows or columns change; it is not a centre or right-edge anchor.
     pub const AUTOMATIC_ANCHOR: (f64, f64) = (0.8223, -0.1044);
 
-    /// Reconstruct Legend: back to the automatic text, without a title.
+    /// Reconstruct Legend: back to the automatic entries. The title stays (T747).
     pub fn reconstruct(&mut self) {
         self.text = None;
-        self.title_row = false;
     }
 
     /// The automatic legend text for plots with these ids (see [`Legend::text`]): a symbol and a
@@ -3500,7 +3609,7 @@ mod tests {
         }
         assert_eq!(layer.legend.scope, LegendScope::Layer);
         assert_eq!((layer.legend.columns, layer.legend.text.as_deref()), (1, None));
-        assert!(!layer.legend.title_row);
+        assert_eq!(layer.legend.title, None);
         assert_eq!(layer.x_axis.max, Some(2.0));
         // Saving it again writes none of the new keys, so the file looks as before.
         let json = serde_json::to_string(&layer).unwrap();
@@ -3522,7 +3631,7 @@ mod tests {
         layer.legend.scope = LegendScope::Graph;
         layer.legend.columns = 2;
         layer.legend.text = Some("\\l(1) a\n%(2)".into());
-        layer.legend.title_row = true;
+        layer.legend.title = Some("Run %(1)".into());
         let json = serde_json::to_string(&layer).unwrap();
         assert!(json.contains(r#""link":{"parent":0,"x":"straight","y":"none"}"#), "{json}");
         assert!(json.contains(r#""side":"opposite""#) && json.contains(r#""side":"hidden""#), "{json}");
@@ -4271,6 +4380,28 @@ mod style_tests {
         // A page with no size to give is refused quietly: nothing is scaled.
         g.resize_page(0.0, 100.0, true);
         assert_eq!(g.layers[0].frame, parent);
+    }
+
+    #[test]
+    fn a_linked_layer_in_page_units_stands_on_the_page_when_it_is_resized() {
+        let mut g = Template::Line.new_graph(WindowId(1), "G");
+        let l = g.layers[0].clone();
+        g.layers.push(l);
+        assert!(g.set_link(1, Some(0)));
+        let (w, h) = (g.page.width_pt, g.page.height_pt);
+        for (units, keep, kept) in [
+            (LinkUnit::Page, false, false),
+            (LinkUnit::Page, true, true),
+            (LinkUnit::Inch, false, true),
+            (LinkUnit::Inch, true, true),
+        ] {
+            let mut g = g.clone();
+            g.set_link_options(1, units, false);
+            let before = g.layers[1].frame.width;
+            g.resize_page(w * 2.0, h, keep);
+            let want = if kept { before / 2.0 } else { before };
+            assert!((g.layers[1].frame.width - want).abs() < 1e-9, "{units:?} {keep}");
+        }
     }
 
     #[test]

@@ -67,6 +67,7 @@ pub(crate) struct GadgetPrefs {
     pub di: crate::gadget::DiffInterp,
     pub starting: bool,
 }
+use crate::dialogs::color_scale_control::ColorScaleControl;
 use crate::dialogs::error_bars::{ErrorBarsDialog, Outcome as ErrorBarsOutcome};
 use crate::dialogs::export::{ExportDialog, ExportOutcome};
 use crate::dialogs::export_excel::ExcelExportDialog;
@@ -79,6 +80,7 @@ use crate::dialogs::go_to::{GoToDialog, GoToOutcome};
 use crate::dialogs::graph_props::{GraphPropsDialog, PropsTab};
 use crate::dialogs::import::{ImportDialog, ImportOutcome, ImportRequest};
 use crate::dialogs::import_excel::{ExcelImportDialog, split_excel};
+use crate::dialogs::import_menu::{ImportMenuDialog, ImportMenuOutcome};
 use crate::dialogs::import_theme::Themed;
 use crate::dialogs::import_wizard::{ImportWizard, WizardPage};
 use crate::dialogs::label_panels::{LabelPanelsDialog, Outcome as LabelPanelsOutcome};
@@ -88,7 +90,7 @@ use crate::dialogs::multi_y::{MultiYDialog, Outcome as MultiYOutcome};
 use crate::dialogs::multipeak::{MultiPeakDialog, MultiPeakOutcome};
 use crate::dialogs::pivot::PivotDialog;
 use crate::dialogs::power::{PowerDialog, PowerOutcome};
-use crate::dialogs::printing::{PageSetupDialog, PageSetupOutcome, PreviewOutcome, PrintPreview};
+use crate::dialogs::printing::{PageSetupDialog, PageSetupOutcome, PreviewOutcome, PrintPreview, SetupKind};
 use crate::dialogs::range_pick::{RangePickDialog, RangePickOutcome};
 use crate::dialogs::recovery::{RecoveryChoice, RecoveryOffer};
 use crate::dialogs::reshape::{ReshapeDialog, ReshapeOutcome};
@@ -138,7 +140,10 @@ use argos_io::window_file::{self, WindowFileKind};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
+mod graph_paste_link;
+mod insert_variable;
 mod no_data;
+mod select_columns;
 
 pub const APP_NAME: &str = "Argos";
 
@@ -167,7 +172,8 @@ pub struct Startup {
     /// The folder of saved dialog settings (`import-themes`: importer files and separate graph-export
     /// files); `None` hides the theme rows and writes nothing (tests pass a temporary folder).
     pub themes_dir: Option<PathBuf>,
-    /// Where Filter Manager saves drag-and-drop preferences. None keeps them in memory.
+    /// Where Filter Manager saves drag-and-drop preferences; the File > Import menu is saved beside
+    /// it (`import-menu.json`). None keeps both in memory.
     pub import_filters_path: Option<PathBuf>,
     /// The folder of the user graph templates (File > Save Template As, Plot > User Templates);
     /// `None` greys both and writes nothing (tests pass a temporary folder).
@@ -268,6 +274,8 @@ pub struct ArgosApp {
     import_bin2d: Option<crate::dialogs::import_bin2d::ImportBin2dDialog>,
     /// The Matrix menu's Set Matrix Values, Set Dimensions, Expand and Shrink windows (T192).
     matrix_dialog: Option<crate::dialogs::matrix_ops::MatrixOpDialog>,
+    /// Worksheet > Convert to Matrix > Expand's window (T818).
+    expand_to_matrix: Option<crate::dialogs::expand_to_matrix::ExpandToMatrixDialog>,
     axis3d: Option<crate::dialogs::axis3d::Axis3dDialog>,
     plot_setup: Option<crate::dialogs::plot_setup::PlotSetupDialog>,
     error_bars: Option<ErrorBarsDialog>,
@@ -284,6 +292,7 @@ pub struct ArgosApp {
     apply_formats: Option<crate::format_clip_ui::ApplyFormats>,
     straight_line_dialog: Option<StraightLineDialog>,
     scale_title_dialog: Option<ScaleTitleDialog>,
+    color_scale_control: Option<ColorScaleControl>,
     comparison_plot: Option<ComparisonPlotDialog>,
     multi_y: Option<MultiYDialog>,
     set_values: Option<SetValuesDialog>,
@@ -327,6 +336,7 @@ pub struct ArgosApp {
     print_preview: Option<PrintPreview>,
     rename: Option<RenameDialog>,
     go_to: Option<GoToDialog>,
+    select_columns: Option<crate::dialogs::select_columns::SelectColumnsDialog>,
     /// File > Save Template As: the name prompt.
     template_prompt: Option<crate::dialogs::user_templates::SaveTemplatePrompt>,
     /// Plot > User Templates > Manage.
@@ -339,6 +349,8 @@ pub struct ArgosApp {
     send_ppt: Option<crate::dialogs::send_ppt::SendPptDialog>,
     /// A data cell's Define Name... (T396).
     name_cell: Option<crate::dialogs::name_cell::NameCellDialog>,
+    /// The cell menu's Insert Variables window (T820).
+    insert_variable: Option<crate::dialogs::insert_variable::InsertVariableDialog>,
     /// Worksheet > Name Manager... (T434).
     name_manager: Option<crate::dialogs::name_cell::NameManager>,
     /// A data cell's Insert Sparklines... (T200).
@@ -405,6 +417,9 @@ pub struct ArgosApp {
     fit_organizer: Option<crate::dialogs::fit_organizer::FitOrganizer>,
     /// Tools > Import Filters Manager.
     filter_manager: Option<FilterManager>,
+    /// File > Import's file types, and their customization window while it is open.
+    import_menu: argos_io::import_menu::ImportMenu,
+    import_menu_dialog: Option<ImportMenuDialog>,
     drop_import_settings: argos_io::import_filters::DropSettings,
     /// The Project Explorer's active folder when last checked, so that a change brings a window of the
     /// new folder forward (View Windows, T100).
@@ -427,8 +442,6 @@ pub struct ArgosApp {
     param_row: Option<(WindowId, usize, String, Option<String>)>,
     /// The text of the last Copy or Cut (the system clipboard has it too).
     copied: String,
-    /// The block last copied in Argos (columns and rows), for Paste Link (T211).
-    copied_cells: Option<(Vec<ColumnId>, std::ops::Range<usize>)>,
     /// Edit > Paste Transpose asked for the clipboard: the next pasted text is transposed.
     paste_transposed: bool,
     worksheet_clipboard: crate::wks_clipboard::WorksheetClipboard,
@@ -455,6 +468,8 @@ pub struct ArgosApp {
     /// A message the user has to dismiss (title, text).
     message: Option<(String, String)>,
     status: String,
+    /// The document's revision when `status` was set.
+    status_revision: u64,
     next_token: u64,
     pending: Option<Pending>,
     pending_path: Option<PathBuf>,
@@ -495,7 +510,7 @@ impl ArgosApp {
         let startup_dirs = startup.mcp_dirs.clone().unwrap_or_default();
         let recent_path = startup.recent_path.clone();
         let mut app = ArgosApp {
-            doc: Document::default(),
+            doc: Document::new(Project::made_now()),
             path: None,
             jump_after_open: None,
             jump_now: None,
@@ -522,6 +537,7 @@ impl ArgosApp {
             add_layer_dialog: None,
             fit_page: None,
             matrix_dialog: None,
+            expand_to_matrix: None,
             import_bin2d: None,
             axis3d: None,
             plot_setup: None,
@@ -539,6 +555,7 @@ impl ArgosApp {
             apply_formats: None,
             straight_line_dialog: None,
             scale_title_dialog: None,
+            color_scale_control: None,
             comparison_plot: None,
             multi_y: None,
             set_values: None,
@@ -575,12 +592,14 @@ impl ArgosApp {
             print_preview: None,
             rename: None,
             go_to: None,
+            select_columns: None,
             template_prompt: None,
             template_manager: None,
             batch: None,
             graph_sheet_picker: None,
             send_ppt: None,
             name_cell: None,
+            insert_variable: None,
             name_manager: None,
             cell_sparkline_picker: None,
             batch_peaks: None,
@@ -621,6 +640,10 @@ impl ArgosApp {
             system_templates: None,
             fit_organizer: None,
             filter_manager: None,
+            import_menu: import_menu_path(&startup)
+                .map(|path| argos_io::import_menu::ImportMenu::load(&path))
+                .unwrap_or_default(),
+            import_menu_dialog: None,
             drop_import_settings: startup
                 .import_filters_path
                 .as_deref()
@@ -642,7 +665,6 @@ impl ArgosApp {
             add_columns: None,
             param_row: None,
             copied: String::new(),
-            copied_cells: None,
             paste_transposed: false,
             worksheet_clipboard: crate::wks_clipboard::WorksheetClipboard::default(),
             copied_page: None,
@@ -658,6 +680,7 @@ impl ArgosApp {
             logged_message: None,
             message: None,
             status: "Ready".to_string(),
+            status_revision: 0,
             next_token: 1,
             pending: None,
             pending_path: None,
@@ -1170,6 +1193,7 @@ impl ArgosApp {
 
     fn reset_views(&mut self) {
         self.workspace = Workspace::default();
+        self.apply_formats = None;
         self.known.clear();
         self.books.clear();
         self.graphs.clear();
@@ -1183,6 +1207,7 @@ impl ArgosApp {
         self.add_layer_dialog = None;
         self.fit_page = None;
         self.matrix_dialog = None;
+        self.expand_to_matrix = None;
         self.layout_add_graph = None;
         self.layout_page_setup = None;
         self.layout_text = None;
@@ -1202,6 +1227,10 @@ impl ArgosApp {
         self.print_preview = None;
         self.rename = None;
         self.go_to = None;
+        self.select_columns = None;
+        self.insert_variable = None;
+        // Its columns are those of the project that was open.
+        crate::cell_link_clip::set(None);
         self.find = None;
         self.row_filter = None;
         self.mask_condition = None;
@@ -1545,9 +1574,7 @@ impl ArgosApp {
         } else if let Some(l) = project.layout(window) {
             (l.name.clone(), (l.width_pt, l.height_pt), "layout page")
         } else if let Some(b) = project.workbook(window) {
-            // A sheet's orientation follows the paper (Automatic means portrait, as in Print
-            // Preview), never the printed area, which can be wider than tall.
-            setup.orientation = setup.orientation_for(0.0, 1.0);
+            setup = setup.for_sheet();
             let area = argos_plot::sheet_pages(b.sheet(), &setup).map(|p| p.area).unwrap_or((0.0, 0.0));
             (b.name.clone(), area, "sheet")
         } else {
@@ -1561,8 +1588,13 @@ impl ArgosApp {
         let is_graph = what == "graph";
         #[cfg(windows)]
         {
+            // A graph page goes onto the whole paper, so the metafile is made that size.
+            let (mut page, mut setup) = (page, setup);
             let pages = if is_graph {
-                argos_plot::render_emf(project, window).map(|e| vec![e])
+                argos_plot::graph_on_paper(project, window).and_then(|(printed, paper)| {
+                    (page, setup) = (paper, setup.unmargined());
+                    argos_plot::render_emf(&printed, window).map(|e| vec![e])
+                })
             } else if what == "layout page" {
                 argos_plot::render_layout_emf(project, window, 300.0).map(|e| vec![e])
             } else {
@@ -1594,14 +1626,14 @@ impl ArgosApp {
         #[cfg(not(windows))]
         {
             let pdf = if is_graph {
-                argos_plot::render_pdf(project, window)
+                argos_plot::render_print_pdf(project, window)
             } else if what == "layout page" {
                 argos_plot::render_layout_image(project, window, "pdf", 300.0)
             } else {
                 project.workbook(window).map_or(Ok(Vec::new()), |b| argos_plot::render_sheet_pdf(b.sheet(), &setup))
             };
             match pdf {
-                Ok(pdf) => match crate::winprint::print_pdf(&pdf, &setup, page, &title) {
+                Ok(pdf) => match crate::winprint::print_pdf(&pdf, &setup, page, &title, is_graph) {
                     Ok(()) => self.say(format!("Sent {title} to the default printer")),
                     Err(e) => self.message = Some((format!("Could not print the {what}"), e)),
                 },
@@ -2236,6 +2268,7 @@ impl ArgosApp {
         let text = text.into();
         self.logs.info(text.clone());
         self.status = text;
+        self.status_revision = self.doc.revision();
     }
 
     /// Like [`ArgosApp::say`] for something that did not work or was left out.
@@ -2243,6 +2276,18 @@ impl ArgosApp {
         let text = text.into();
         self.logs.warn(text.clone());
         self.status = text;
+        self.status_revision = self.doc.revision();
+    }
+
+    /// Tells how many cell links ended because their source cell was deleted (T211), after what the edit itself
+    /// said.
+    fn tell_ended_links(&mut self) {
+        let ended = self.doc.take_ended_links();
+        if ended > 0 {
+            let links = format!("{ended} link(s) ended; the linked cells keep their values");
+            let said = self.status_revision == self.doc.revision() && !self.status.is_empty();
+            self.warn(if said { format!("{}; {links}", self.status) } else { links });
+        }
     }
 
     // ----- the AI link ---------------------------------------------------
@@ -2381,6 +2426,10 @@ impl ArgosApp {
             }
             Action::ImportPick(pick) => self.start_import(None, pick),
             Action::GoToCell(book) => self.open_go_to(book),
+            Action::SelectColumns(book) => {
+                self.select_columns = Some(crate::dialogs::select_columns::SelectColumnsDialog::new(book));
+            }
+            Action::PasteLinkInGraph { graph, at, transpose } => self.paste_link_in_graph(graph, at, transpose),
             Action::Power(kind) => self.power = Some(PowerDialog::new(kind)),
             Action::AcceptanceSampling => self.acceptance = Some(Default::default()),
             Action::FindInSheets(book) => self.open_find(book, false),
@@ -2472,10 +2521,10 @@ impl ArgosApp {
             Action::LayoutShape { layout, index } => {
                 self.layout_shape = crate::dialogs::layout_shape::LayoutShapeDialog::new(&self.doc, layout, index);
             }
-            Action::LayoutText { layout, index } => {
+            Action::LayoutText { layout, index, at } => {
                 use crate::dialogs::layout_text::LayoutText;
                 self.layout_text = match index {
-                    None => Some(LayoutText::new(layout)),
+                    None => Some(LayoutText { at, ..LayoutText::new(layout) }),
                     Some(k) => LayoutText::edit(&self.doc, layout, k),
                 };
             }
@@ -2507,6 +2556,26 @@ impl ArgosApp {
                 self.doc.apply(label, |p| {
                     if let Some(it) = p.layout_mut(layout).and_then(|l| l.items.get_mut(index)) {
                         (it.x, it.y, it.w, it.h) = rect;
+                    }
+                });
+            }
+            Action::LayoutPlace { layout, content, rect } => {
+                use argos_core::layout_page::LayoutContent;
+                let label = match content {
+                    LayoutContent::Sheet { .. } => "Add worksheet to layout",
+                    LayoutContent::Text { .. } => "Add text to layout",
+                    _ => "Add graph to layout",
+                };
+                self.doc.apply(label, |p| {
+                    if let Some(l) = p.layout_mut(layout) {
+                        l.add_at(content, rect);
+                    }
+                });
+            }
+            Action::LayoutRotate { layout } => {
+                self.doc.apply("Rotate layout page", |p| {
+                    if let Some(l) = p.layout_mut(layout) {
+                        l.rotate();
                     }
                 });
             }
@@ -2559,6 +2628,10 @@ impl ArgosApp {
                     Err(e) => self.warn(format!("Convert to Matrix: {e}")),
                 }
             }
+            Action::ExpandToMatrix { book, columns } => {
+                use crate::dialogs::expand_to_matrix::ExpandToMatrixDialog;
+                self.expand_to_matrix = ExpandToMatrixDialog::new(&self.doc, book, &columns);
+            }
             Action::PlotField { template, matrix, xyz } => {
                 let made = self.doc.edit("New graph", |p| match (matrix, xyz) {
                     (Some(id), _) => {
@@ -2594,6 +2667,7 @@ impl ArgosApp {
                 d.last_column = (to != from).then_some(to);
                 self.name_cell = Some(d);
             }
+            Action::InsertVariable { column, row } => self.open_insert_variable(column, row),
             Action::NameManager(book) => self.name_manager = Some(crate::dialogs::name_cell::NameManager { book }),
             Action::GroupDataSet(columns) => {
                 // The first column's long name, else the next free "Data set n".
@@ -2936,8 +3010,10 @@ impl ArgosApp {
             }
             Action::ExportWorksheetImage(book) => {
                 if let Some(workbook) = self.doc.project().workbook(book) {
-                    self.export_sheet_image =
-                        Some(WorksheetImageDialog::new(workbook, self.books.get(&book), self.folder()));
+                    self.export_sheet_image = Some(
+                        WorksheetImageDialog::new(workbook, self.books.get(&book), self.folder())
+                            .with_explorer_folder(self.doc.project(), &self.panels.explorer.folder),
+                    );
                 }
             }
             Action::Reimport { book, choose } => self.reimport(book, choose),
@@ -2982,6 +3058,9 @@ impl ArgosApp {
             Action::FilterManager => {
                 self.filter_manager =
                     Some(FilterManager::new(self.startup.themes_dir.clone(), self.drop_import_settings.clone()));
+            }
+            Action::CustomizeImportMenu => {
+                self.import_menu_dialog = Some(ImportMenuDialog::new(self.import_menu.clone()));
             }
             Action::SystemTemplates { book, columns } => {
                 self.system_templates =
@@ -3356,7 +3435,8 @@ impl ArgosApp {
                             LabelRow::Formula
                             | LabelRow::SamplingInterval
                             | LabelRow::Sparklines
-                            | LabelRow::Categories => {}
+                            | LabelRow::Categories
+                            | LabelRow::Filter => {}
                             LabelRow::Param(name) => {
                                 c.params.insert(name, text);
                             }
@@ -4082,6 +4162,13 @@ impl ArgosApp {
             Action::EditStraightLine { graph, layer, line } => {
                 self.straight_line_dialog = StraightLineDialog::edit(&self.doc, graph, layer, line);
             }
+            Action::ScaleProperties { graph, layer, scale } => {
+                self.color_scale_control = ColorScaleControl::edit(&self.doc, graph, layer, scale);
+                if self.color_scale_control.is_none() {
+                    let tab = crate::dialogs::graph_props::PropsTab::Plots;
+                    self.apply(Action::GraphProperties { graph, layer, tab, plot: None }, ctx);
+                }
+            }
             Action::EditScaleTitle { graph, layer, scale } => {
                 self.scale_title_dialog = ScaleTitleDialog::edit(&self.doc, graph, layer, scale);
             }
@@ -4174,12 +4261,7 @@ impl ArgosApp {
             }
             Action::EditCopyFormat { graph, part } => {
                 use argos_core::format_clip::{AxisPart, GraphPart};
-                use argos_plot::scene::ObjectKind;
-                let axis = match self.graphs.get(&graph).and_then(|s| s.selected) {
-                    Some((layer, ObjectKind::XAxis)) => Some((layer, false)),
-                    Some((layer, ObjectKind::YAxis)) => Some((layer, true)),
-                    _ => None,
-                };
+                let axis = crate::format_clip_ui::selected_axis(self.graphs.get(&graph).and_then(|s| s.selected));
                 if let Some((layer, y)) = axis {
                     // Origin copies an axis format here; only the parts an axis holds are measured.
                     let part = match part {
@@ -4223,11 +4305,20 @@ impl ArgosApp {
             Action::PasteLegendFormat { graph, layer, part } => {
                 crate::format_clip_ui::paste_legend(&mut self.doc, graph, layer, part);
             }
-            Action::PasteLegendStyles { graph, layer } => {
-                crate::format_clip_ui::paste_legend_styles(&mut self.doc, graph, layer);
+            Action::PasteLegendAxis { graph, layer, y, kind } => {
+                crate::format_clip_ui::paste_legend_onto_axis(&mut self.doc, graph, layer, y, kind);
             }
-            Action::PasteFormatDialog { graph, layer } => {
-                self.apply_formats = Some(crate::format_clip_ui::ApplyFormats::new(graph, layer));
+            Action::PasteLegendOntoPage { graph, kind } => {
+                crate::format_clip_ui::paste_legend_onto_page(&mut self.doc, graph, kind);
+            }
+            Action::PastePlotFormat { graph, layer, plot, kind } => {
+                crate::format_clip_ui::paste_onto_plot(&mut self.doc, graph, layer, plot, kind);
+            }
+            Action::PasteAllLegends { graph, part } => {
+                crate::format_clip_ui::paste_all_legends(&mut self.doc, graph, part);
+            }
+            Action::PasteFormatDialog { graph } => {
+                self.apply_formats = Some(crate::format_clip_ui::ApplyFormats::new(graph));
             }
             Action::StartIntegrate { graph } => self.start_gadget(graph, crate::gadget::GadgetKind::Integrate),
             Action::StartRiseTime { graph } => self.start_gadget(graph, crate::gadget::GadgetKind::RiseTime),
@@ -4321,7 +4412,9 @@ impl ArgosApp {
             }
             Action::Print(graph) => self.print_graph(graph),
             Action::PrintPreview(graph) => self.print_preview = Some(PrintPreview::new(graph)),
-            Action::PageSetup => self.page_setup = Some(PageSetupDialog::new(self.doc.project().page_setup)),
+            Action::PageSetup(kind) => {
+                self.page_setup = Some(PageSetupDialog::new(self.doc.project().page_setup, kind))
+            }
             Action::Focus(id) => self.focus(id),
             Action::OpenSwitcher => self.open_switcher(ctx, false, true),
             Action::HideWindow(id) => self.workspace.hide(id),
@@ -4407,7 +4500,11 @@ impl ArgosApp {
             }
             Action::PlotUserTemplate { book, columns, name } => self.plot_user_template(book, columns, &name),
             Action::FillPattern { kind, columns } => {
-                self.fill_pattern = Some(crate::dialogs::fill_pattern::FillPatternDialog::new(kind, columns));
+                let rows = columns
+                    .first()
+                    .and_then(|c| self.doc.project().locate(*c))
+                    .map_or(0, |(_, sheet, _)| sheet.row_count());
+                self.fill_pattern = Some(crate::dialogs::fill_pattern::FillPatternDialog::new(kind, columns, rows));
             }
             Action::CopyShape { graph, layer, shape, cut } => {
                 let copied = self.doc.project().graph(graph).is_some_and(|g| crate::shape_clip::copy(g, layer, shape));
@@ -4449,16 +4546,7 @@ impl ArgosApp {
                     }
                     GraphClip::Paste => {
                         let layer = state.active_layer;
-                        let clicked = state.last_click;
-                        let page = clicked.or_else(|| {
-                            let g = self.doc.project().graph(graph)?;
-                            let f = g.absolute_frame(layer)?;
-                            Some((
-                                (f.left + f.width / 2.0) * g.page.width_pt,
-                                (f.top + f.height / 2.0) * g.page.height_pt,
-                            ))
-                        });
-                        if let Some(page) = page {
+                        if let Some(page) = self.graph_paste_point(graph, layer) {
                             self.apply(Action::PasteShape { graph, layer, page }, ctx);
                         }
                     }
@@ -4476,7 +4564,10 @@ impl ArgosApp {
             Action::CopyLegend { graph, layer, cut } => {
                 let project = self.doc.project();
                 let copied = argos_plot::legend_text(project, graph, layer).ok().is_some_and(|text| {
-                    project.graph(graph).is_some_and(|g| crate::shape_clip::copy_legend(g, layer, text))
+                    project.graph(graph).is_some_and(|g| {
+                        let text = g.layers[layer].legend.titled(&text);
+                        crate::shape_clip::copy_legend(g, layer, text)
+                    })
                 });
                 if copied && cut {
                     self.edit_graph(graph, crate::actions::GraphOp::HideLegend { layer });
@@ -4835,7 +4926,7 @@ impl ArgosApp {
     fn do_pending(&mut self, pending: Pending, ctx: &egui::Context) {
         match pending {
             Pending::New => {
-                self.doc.replace(Project::new());
+                self.doc.replace(Project::made_now());
                 self.path = None;
                 self.recovered_from = None;
                 self.reset_views();
@@ -4853,7 +4944,8 @@ impl ArgosApp {
             Pending::Sample => {
                 let name = self.pending_sample.take().unwrap_or_default();
                 match argos_core::samples::sample_project(&name) {
-                    Some(project) => {
+                    Some(mut project) => {
+                        project.date_new_project(argos_core::folder_info::now_day());
                         self.doc.replace(project);
                         self.path = None;
                         self.recovered_from = None;
@@ -4887,12 +4979,18 @@ impl ArgosApp {
                 self.warn("The categories come from the column's values");
                 return;
             }
-            let Some(c) = self.doc.project().column(column) else { return };
-            let original = grid::label_text_full(c, &row);
+            if row == LabelRow::Filter && !matches!(op, CellOp::Copy(_)) {
+                self.warn("Change the condition in Column > Filter > Add or Remove Filter");
+                return;
+            }
+            let Some((_, sheet, c)) = self.doc.project().locate(column) else { return };
+            let original = grid::sheet_label_text(sheet, c, &row);
             let replacement = match op {
                 CellOp::Copy(_) | CellOp::Cut => {
                     self.worksheet_clipboard.write_plain(ctx, original.clone());
                     self.copied = original;
+                    // A label is no cell to link to, and the cells copied before are no longer the copy.
+                    crate::cell_link_clip::set(None);
                     if op == CellOp::Cut { Some(String::new()) } else { None }
                 }
                 CellOp::Clear => Some(String::new()),
@@ -4952,9 +5050,9 @@ impl ArgosApp {
                 self.worksheet_clipboard.write(ctx, &external, &text);
                 self.copied = text;
                 // Paste Link (T211) links to the copied cells; a Cut leaves nothing to link to.
-                self.copied_cells = (!matches!(op, CellOp::Cut)).then(|| {
+                crate::cell_link_clip::set((!matches!(op, CellOp::Cut)).then(|| {
                     (t.columns.iter().filter_map(|&i| sheet.columns.get(i).map(|c| c.id)).collect(), t.rows.clone())
-                });
+                }));
                 let what = format!("{} row(s) of {} column(s)", t.rows.len(), t.columns.len());
                 if matches!(op, CellOp::Cut) {
                     self.clear_cells(book, sheet_index, &t, "Cut cells");
@@ -4965,10 +5063,14 @@ impl ArgosApp {
             }
             CellOp::Clear => self.clear_cells(book, sheet_index, &t, "Clear cells"),
             CellOp::PasteLink(transpose) => {
-                let Some((sources, rows)) = self.copied_cells.clone() else {
+                let Some((sources, rows)) = crate::cell_link_clip::get() else {
                     self.warn("Copy cells first: Paste Link links to the cells last copied".to_string());
                     return;
                 };
+                if !crate::cell_link_clip::available(self.doc.project()) {
+                    self.warn(crate::cell_link_clip::GONE);
+                    return;
+                }
                 let (anchor_col, anchor_row) = (t.columns.first().copied().unwrap_or(0), t.rows.start);
                 let mut links = Vec::new();
                 let mut left_out = 0;
@@ -5023,6 +5125,9 @@ impl ArgosApp {
                                 not_understood += 1;
                             }
                         }
+                        // Also where the value is the one the link shows already.
+                        let id = column.id;
+                        ws.remove_cell_links(&[id], Some(t.rows.clone()));
                     }
                 });
                 if locked > 0 {
@@ -5813,23 +5918,47 @@ impl ArgosApp {
         }
     }
 
-    /// Folder Properties: OK renames the folder and keeps its comments, one undo step.
+    /// Folder Properties: OK and Apply give the folder its name, comments and User Tree, one undo step;
+    /// Previous and Next also make that folder the active one.
     fn show_folder_props(&mut self, ctx: &egui::Context) {
-        use crate::dialogs::folder_props::FolderOutcome;
+        use crate::dialogs::folder_props::{FolderOutcome, FolderPropsDialog};
+        let root_name = explorer::root_label(self.doc.project(), &project_name_of(self.path.as_deref()));
         let Some(d) = &mut self.folder_props else { return };
-        match d.show(ctx, self.doc.project()) {
+        match d.show(ctx, self.doc.project(), &root_name) {
             FolderOutcome::Open => {}
             FolderOutcome::Closed => self.folder_props = None,
-            FolderOutcome::Set { path, name, comments } => {
-                self.folder_props = None;
+            FolderOutcome::Set { path, name, comments, user_tree, close } => {
+                if close {
+                    self.folder_props = None;
+                }
                 self.doc.apply("Folder properties", |p| {
                     if let Some(f) = explorer::folder_at_mut(&mut p.root, &path) {
                         if !path.is_empty() && !name.trim().is_empty() {
                             f.name = name.trim().to_string();
                         }
                         f.comments = comments;
+                        f.user_tree = user_tree;
                     }
                 });
+                // the fields show what the folder now has (a trimmed name, say)
+                if let Some(d) = &mut self.folder_props
+                    && let Some(f) = explorer::folder_at(&self.doc.project().root, &d.path)
+                {
+                    d.name = f.name.clone();
+                }
+            }
+            FolderOutcome::Go(path) => {
+                if let Some(f) = explorer::folder_at(&self.doc.project().root, &path) {
+                    let tab = d.tab;
+                    let mut next = FolderPropsDialog::new(path.clone(), f);
+                    next.tab = tab;
+                    self.folder_props = Some(next);
+                    self.panels.explorer.folder = path;
+                }
+            }
+            FolderOutcome::Window(id) => {
+                self.folder_props = None;
+                self.apply(Action::RenameWindow(id), ctx);
             }
         }
     }
@@ -5972,7 +6101,9 @@ impl ArgosApp {
             let Some(b) = self.doc.project().workbook(book) else { continue };
             let Some((source, kind)) = b.source.clone().zip(reimport_kind(b)) else { continue };
             match reimport_book(&mut self.doc, book, Path::new(&source.path), kind) {
-                Ok(rep) => self.say(format!("Auto refresh: re-imported {} ({} row(s))", source.path, rep.rows)),
+                Ok(rep) => {
+                    self.say(format!("Auto refresh: {}", reimport_status(Path::new(&source.path), &rep)));
+                }
                 Err(e) => {
                     let paused = Some(argos_core::auto_refresh::AutoRefresh { paused: true, ..r });
                     let _ = self.doc.edit("Auto Refresh", |p| p.set_auto_refresh(book, paused));
@@ -6053,19 +6184,10 @@ impl ArgosApp {
                         reimport_into: Some(book),
                     });
                 }
-                Some(s) if matches!(s.importer.as_str(), "ascii" | "chi") => {
+                // Text, CH Instruments and Excel books (T98, T626): the import window from their saved settings.
+                Some(s) if matches!(s.importer.as_str(), "ascii" | "chi" | "excel") => {
                     self.reimport_with_options(book, PathBuf::from(&s.path));
                 }
-                // An Excel book (T626): the Excel import window from its saved settings and sheets.
-                Some(s) if s.importer == "excel" => match argos_io::saved_options(&s) {
-                    Ok((_, _, excel)) => {
-                        let mut d = self.excel_dialog(vec![PathBuf::from(&s.path)]);
-                        d.start_from_saved(excel, book);
-                        d.restore_columns(s.excluded_columns.clone());
-                        self.import_excel = Some(d);
-                    }
-                    Err(e) => self.message = Some(("Could not re-import".to_string(), e.to_string())),
-                },
                 _ => self.warn("Only text, CH Instruments, Excel and PDF sources reopen their settings"),
             },
             ConnectorOutcome::RefreshNow => self.apply(Action::Reimport { book, choose: false }, ctx),
@@ -8215,6 +8337,7 @@ impl ArgosApp {
             M::Dimensions => Some(Form::Dimensions { cols: 0, rows: 0, x: (0.0, 0.0), y: (0.0, 0.0) }),
             M::Expand => Some(Form::Expand { cols: 2, rows: 2 }),
             M::Shrink => Some(Form::Shrink { cols: 2, rows: 2 }),
+            M::SpecialFilter => Some(Form::special_filter()),
             _ => None,
         };
         if let Some(form) = form {
@@ -8366,8 +8489,15 @@ impl ArgosApp {
             self.warn("This workbook was not imported from a file");
             return;
         };
+        if let Err(e) = self.doc.project().check_reimport(book) {
+            self.message = Some(("Could not re-import".to_string(), e.to_string()));
+            return;
+        }
         let mut path = PathBuf::from(&source.path);
-        if choose {
+        // Origin's Re-Import... opens the reader's own window on the recorded file (T98); the file dialog comes
+        // first only for a reader without one, or when that file is gone.
+        let windowed = matches!(source.importer.as_str(), "ascii" | "chi" | "excel");
+        if choose && !(windowed && path.is_file()) {
             let mut chooser = crate::file_dialog::FileDialog::new().set_title("Re-Import");
             if let Some(dir) = path.parent().filter(|d| d.is_dir()) {
                 chooser = chooser.set_directory(dir);
@@ -8377,11 +8507,10 @@ impl ArgosApp {
             }
             let Some(picked) = chooser.pick_file() else { return };
             path = picked;
-            // T98: ASCII and CH Instruments books then show their reader settings to change.
-            if matches!(source.importer.as_str(), "ascii" | "chi") {
-                self.reimport_with_options(book, path);
-                return;
-            }
+        }
+        if choose && windowed {
+            self.reimport_with_options(book, path);
+            return;
         }
         match reimport_book(&mut self.doc, book, &path, kind) {
             Ok(r) => self.say(reimport_status(&path, &r)),
@@ -8389,17 +8518,37 @@ impl ArgosApp {
         }
     }
 
-    /// Re-Import... by changing options (T98, Origin's `reimport dialog:=options`): the import window on `path`,
-    /// started from the book's saved reader settings (not `<last used>`); its OK replaces the book's data.
+    /// Re-Import... by changing options (T98, Origin's `reimport dialog:=options`): the reader's window on `path`,
+    /// started from the book's saved settings (not `<last used>`); its OK replaces the book's data.
     fn reimport_with_options(&mut self, book: WindowId, path: PathBuf) {
         let Some(source) = self.doc.project().workbook(book).and_then(|b| b.source.clone()) else { return };
-        let (chi, ascii, _) = match argos_io::saved_options(&source) {
+        let (chi, ascii, mut excel) = match argos_io::saved_options(&source) {
             Ok(saved) => saved,
             Err(e) => {
                 self.message = Some(("Could not re-import".to_string(), e.to_string()));
                 return;
             }
         };
+        if source.importer == "excel" {
+            // The sheets of the last import stay ticked, by name: not sheets the file gained since, and not whatever
+            // now stands where one saved by number was.
+            let read: Vec<&str> = source.imported.iter().filter(|s| !s.skipped).map(|s| s.name.as_str()).collect();
+            if !read.is_empty() {
+                excel.sheets = read.iter().map(|&name| argos_io::excel::SheetRef::Name(name.to_string())).collect();
+            }
+            let mut d = self.excel_dialog(vec![path]);
+            d.start_from_saved(excel, book);
+            // The excluded columns are saved by the place of their sheet among those read. The window may read
+            // others (one lost, renamed or empty now), so each goes to the sheet of its name.
+            if source.imported.is_empty() {
+                d.restore_columns(source.excluded_columns.clone());
+            } else {
+                let named = |(&k, columns): (&usize, &Vec<usize>)| Some((*read.get(k)?, columns.clone()));
+                d.restore_columns_by_sheet(source.excluded_columns.iter().filter_map(named));
+            }
+            self.import_excel = Some(d);
+            return;
+        }
         let mut d = ImportDialog::new(vec![path]);
         let kind = if source.importer == "chi" { argos_io::ImportKind::Chi } else { argos_io::ImportKind::Ascii };
         d.start_from(kind, ascii, chi);
@@ -8411,18 +8560,23 @@ impl ArgosApp {
     /// The import window's OK for Re-Import... (T98): the first file read with the window's settings replaces the
     /// data of `book`, one undo step, and its source (with the settings) is kept for the next re-import.
     fn finish_reimport(&mut self, book: WindowId, request: crate::dialogs::import::ImportRequest) {
-        let Some(item) = request.items.into_iter().next() else {
+        let Some(mut item) = request.items.into_iter().next() else {
             self.message = Some(("Could not re-import".to_string(), request.errors.join("\n")));
             return;
         };
         let path = item.workbook.source.as_ref().map_or_else(PathBuf::new, |s| PathBuf::from(&s.path));
-        let r = self.doc.edit("Re-import", |p| {
-            let r = p.replace_book_data(book, &item.workbook)?;
-            if let Some(b) = p.workbook_mut(book) {
-                b.source = item.workbook.source.clone();
-            }
-            Ok::<_, argos_core::project::ProjectError>(r)
-        });
+        if let Err(e) = self.doc.project().check_reimport(book) {
+            self.message = Some(("Could not re-import".to_string(), e.to_string()));
+            return;
+        }
+        let source = self.doc.project().workbook(book).and_then(|b| b.source.as_ref());
+        if let Some(source) = source.filter(|s| s.importer == "excel")
+            && let Err(e) = argos_io::keep_empty_ticked_sheets(&mut item.workbook, &source.imported)
+        {
+            self.message = Some(("Could not re-import".to_string(), e.to_string()));
+            return;
+        }
+        let r = self.doc.edit("Re-import", |p| p.replace_book_sheets(book, &item.workbook));
         match r {
             Ok(r) => self.say(reimport_status(&path, &r)),
             Err(e) => self.message = Some(("Could not re-import".to_string(), e.to_string())),
@@ -8474,6 +8628,7 @@ impl ArgosApp {
                 .and_then(|b| self.books.get(&b))
                 .is_some_and(|s| matches!(s.sel, Sel::Columns | Sel::All)),
             imported: book.and_then(|b| project.workbook(b)).is_some_and(|b| reimport_kind(b).is_some()),
+            import_menu: Some(&self.import_menu),
             undo: self.doc.undo_label(),
             redo: self.doc.redo_label(),
             undo_ai: self.can_undo_ai_changes(),
@@ -8506,6 +8661,8 @@ impl ArgosApp {
             curve: graph.and_then(|g| self.graph_curve(g)),
             graph_pick: graph.and_then(|g| self.graphs.get(&g)).and_then(|s| s.selected).map(|(_, k)| k),
             graph_paste: crate::shape_clip::has(),
+            link_cells: graph.and_then(|g| project.graph(g)).is_some_and(|g| !g.layers.is_empty())
+                && crate::cell_link_clip::available(project),
             layer_curves: graph.map(|g| self.graph_layer_curves(g)).unwrap_or_default(),
             stack: graph.and_then(|g| {
                 let layer = self.graphs.get(&g).map_or(0, |s| s.active_layer);
@@ -8798,6 +8955,7 @@ impl ArgosApp {
             || self.add_layer_dialog.is_some()
             || self.fit_page.is_some()
             || self.matrix_dialog.is_some()
+            || self.expand_to_matrix.is_some()
             || self.layout_add_graph.is_some()
             || self.layout_page_setup.is_some()
             || self.layout_text.is_some()
@@ -8819,6 +8977,7 @@ impl ArgosApp {
             || self.apply_formats.is_some()
             || self.straight_line_dialog.is_some()
             || self.scale_title_dialog.is_some()
+            || self.color_scale_control.is_some()
             || self.comparison_plot.is_some()
             || self.multi_y.is_some()
             || self.set_values.is_some()
@@ -8848,6 +9007,8 @@ impl ArgosApp {
             || self.print_preview.is_some()
             || self.rename.is_some()
             || self.go_to.is_some()
+            || self.select_columns.is_some()
+            || self.insert_variable.is_some()
             || self.template_prompt.is_some()
             || self.template_manager.is_some()
             || self.fill_pattern.is_some()
@@ -8863,6 +9024,7 @@ impl ArgosApp {
             || self.system_templates.is_some()
             || self.fit_organizer.is_some()
             || self.filter_manager.is_some()
+            || self.import_menu_dialog.is_some()
             || self.show_x.is_some()
             || self.power.is_some()
             || self.find.is_some()
@@ -8876,6 +9038,22 @@ impl ArgosApp {
             || self.autosave_dialog.is_some()
             || self.recovery_offer.is_some()
             || self.switcher.is_some()
+    }
+
+    fn show_import_menu(&mut self, ctx: &egui::Context) {
+        let Some(dialog) = &mut self.import_menu_dialog else { return };
+        match dialog.show(ctx) {
+            ImportMenuOutcome::Open => return,
+            ImportMenuOutcome::Cancel => {}
+            ImportMenuOutcome::Ok(menu) => {
+                let saved = import_menu_path(&self.startup).map_or(Ok(()), |path| menu.save(&path));
+                if let Err(error) = saved {
+                    self.warn(format!("Could not save the Import menu: {error}"));
+                }
+                self.import_menu = menu;
+            }
+        }
+        self.import_menu_dialog = None;
     }
 
     fn menu_bar(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
@@ -9208,6 +9386,10 @@ impl ArgosApp {
             match d.show(ctx, &mut self.doc) {
                 Outcome::Open => {}
                 Outcome::Closed | Outcome::Done => self.layout_text = None,
+                Outcome::Place(content) => {
+                    self.layouts.entry(d.layout).or_default().placing = Some(content);
+                    self.layout_text = None;
+                }
             }
         }
         if let Some(d) = &mut self.layout_page_setup {
@@ -9221,7 +9403,11 @@ impl ArgosApp {
             use crate::dialogs::layout_add_graph::Outcome;
             match d.show(ctx, &mut self.doc) {
                 Outcome::Open => {}
-                Outcome::Closed | Outcome::Done => self.layout_add_graph = None,
+                Outcome::Closed => self.layout_add_graph = None,
+                Outcome::Place(content) => {
+                    self.layouts.entry(d.layout).or_default().placing = Some(content);
+                    self.layout_add_graph = None;
+                }
             }
         }
         if let Some(d) = &mut self.matrix_dialog {
@@ -9229,6 +9415,20 @@ impl ArgosApp {
             match d.show(ctx, &mut self.doc) {
                 Outcome::Open => {}
                 Outcome::Closed | Outcome::Done => self.matrix_dialog = None,
+            }
+        }
+        if let Some(d) = &mut self.expand_to_matrix {
+            use crate::dialogs::expand_to_matrix::Outcome;
+            match d.show(ctx, &mut self.doc) {
+                Outcome::Open => {}
+                Outcome::Closed => self.expand_to_matrix = None,
+                Outcome::Done(report) => {
+                    self.expand_to_matrix = None;
+                    match report.notes() {
+                        notes if notes.is_empty() => self.say("Converted to a matrix"),
+                        notes => self.warn(format!("Converted to a matrix: {}", notes.join("; "))),
+                    }
+                }
             }
         }
         if let Some(d) = &mut self.fit_page {
@@ -9368,15 +9568,22 @@ impl ArgosApp {
         {
             self.slope_dialog = None;
         }
-        if let Some(d) = &mut self.apply_formats
-            && !d.show(ctx, &mut self.doc)
-        {
-            self.apply_formats = None;
+        if let Some(d) = &mut self.apply_formats {
+            let graph = d.follow(self.active, self.doc.project());
+            let selected = graph.and_then(|id| self.graphs.get(&id)).and_then(|s| s.selected);
+            if !d.show(ctx, &mut self.doc, selected) {
+                self.apply_formats = None;
+            }
         }
         if let Some(d) = &mut self.straight_line_dialog
             && !d.show(ctx, &mut self.doc)
         {
             self.straight_line_dialog = None;
+        }
+        if let Some(d) = &mut self.color_scale_control
+            && !d.show(ctx, &mut self.doc)
+        {
+            self.color_scale_control = None;
         }
         if let Some(d) = &mut self.scale_title_dialog
             && !d.show(ctx, &mut self.doc)
@@ -9641,7 +9848,17 @@ impl ArgosApp {
                     self.print_preview = None;
                     self.print_graph(graph);
                 }
-                PreviewOutcome::Setup => self.page_setup = Some(PageSetupDialog::new(self.doc.project().page_setup)),
+                PreviewOutcome::Setup => {
+                    let project = self.doc.project();
+                    let kind = if project.workbook(graph).is_some() {
+                        SetupKind::Sheet
+                    } else if project.layout(graph).is_some() {
+                        SetupKind::Layout
+                    } else {
+                        SetupKind::Graph
+                    };
+                    self.page_setup = Some(PageSetupDialog::new(project.page_setup, kind));
+                }
             }
         }
         if let Some(d) = &mut self.export_sheet {
@@ -9751,11 +9968,13 @@ impl ArgosApp {
                 }
             }
         }
+        self.show_select_columns(ctx);
         self.show_template_windows(ctx);
         self.show_batch(ctx);
         self.show_graph_sheet_picker(ctx);
         self.show_send_ppt(ctx);
         self.show_name_cell(ctx);
+        self.show_insert_variable(ctx);
         self.show_name_manager(ctx);
         self.show_cell_sparkline_picker(ctx);
         self.show_batch_peaks(ctx);
@@ -9795,9 +10014,14 @@ impl ArgosApp {
         {
             self.fit_organizer = None;
         }
+        // The customization window is above Filter Manager and takes its keys first.
+        self.show_import_menu(ctx);
         if let Some(manager) = &mut self.filter_manager {
-            match manager.show(ctx, &self.drop_import_settings) {
+            match manager.show(ctx, &self.drop_import_settings, self.import_menu_dialog.is_some()) {
                 FilterManagerOutcome::Open => {}
+                FilterManagerOutcome::CustomizeMenu => {
+                    self.import_menu_dialog = Some(ImportMenuDialog::new(self.import_menu.clone()));
+                }
                 FilterManagerOutcome::Close => self.filter_manager = None,
                 FilterManagerOutcome::Apply(settings) => {
                     let saved = self.startup.import_filters_path.as_deref().map_or(Ok(()), |path| settings.save(path));
@@ -10359,6 +10583,17 @@ impl ArgosApp {
                         self.graphs.entry(graph).or_default().zoom = crate::graph_zoom::Zoom { factor, scroll };
                     }
                 }
+                "special-filter" => {
+                    let first_matrix = project.matrix_books().next().map(|m| m.id);
+                    if let Some(id) = first_matrix {
+                        self.matrix_cmd(id, crate::menus::MatrixCmd::SpecialFilter);
+                    }
+                }
+                "expand-to-matrix" => {
+                    use crate::dialogs::expand_to_matrix::ExpandToMatrixDialog;
+                    self.expand_to_matrix =
+                        project.workbooks().next().and_then(|b| ExpandToMatrixDialog::new(&self.doc, b.id, &[]));
+                }
                 "merge-graphs" if first_graph.is_some() => {
                     let active = self.active.filter(|&id| project.graph(id).is_some()).or(first_graph);
                     self.merge_graphs = Some(MergeGraphsDialog::new(project, &self.panels.explorer.folder, active));
@@ -10502,6 +10737,20 @@ impl ArgosApp {
                     if let Some(book) = book {
                         self.open_go_to(book);
                         self.focus(book);
+                    }
+                }
+                "select-columns" => {
+                    let book = project.workbooks().next().map(|b| b.id);
+                    if let Some(book) = book {
+                        self.focus(book);
+                        self.select_columns = Some(crate::dialogs::select_columns::SelectColumnsDialog::new(book));
+                    }
+                }
+                "insert-variables" => {
+                    let book = project.workbooks().next();
+                    if let Some((book, column)) = book.and_then(|b| Some((b.id, b.sheet().columns.get(1)?.id))) {
+                        self.focus(book);
+                        self.open_insert_variable(column, 1);
                     }
                 }
                 "stack-panels" => {
@@ -10994,6 +11243,7 @@ impl eframe::App for ArgosApp {
         for action in actions {
             self.apply(action, ctx);
         }
+        self.tell_ended_links();
         self.live_step();
         self.sync_windows();
         self.autosave_step(ctx);
@@ -11063,13 +11313,14 @@ fn panel_data<'a>(
     path: &Option<PathBuf>,
     props: &Option<GraphPropsDialog>,
 ) -> PanelData<'a> {
-    let project_name = path
-        .as_ref()
-        .and_then(|p| p.file_stem())
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "UNTITLED".to_string());
+    let project_name = project_name_of(path.as_deref());
     let props_plot = props.as_ref().filter(|d| Some(d.graph) == active).map(GraphPropsDialog::selected_plot);
     PanelData { project: doc.project(), active, project_name, props_plot, logs }
+}
+
+/// The project's name as the explorer's root shows it: the file's, or UNTITLED.
+fn project_name_of(path: Option<&Path>) -> String {
+    path.and_then(|p| p.file_stem()).map_or_else(|| "UNTITLED".to_string(), |s| s.to_string_lossy().into_owned())
 }
 
 /// Theme Organizer's Apply Now on a graph (T102): an axis theme goes to every axis of every layer, a
@@ -11121,6 +11372,11 @@ pub(crate) fn is_pdf(path: &Path) -> bool {
     path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("pdf"))
 }
 
+/// The File > Import menu's file, beside Filter Manager's.
+fn import_menu_path(startup: &Startup) -> Option<PathBuf> {
+    startup.import_filters_path.as_ref().map(|path| path.with_file_name("import-menu.json"))
+}
+
 /// The status line after a re-import (T98): the file, the size, and the columns not added or emptied.
 fn reimport_status(path: &Path, r: &argos_core::reimport::ReimportReport) -> String {
     let mut s = format!("Re-imported {}: {} column(s), {} row(s)", path.display(), r.columns, r.rows);
@@ -11129,6 +11385,18 @@ fn reimport_status(path: &Path, r: &argos_core::reimport::ReimportReport) -> Str
     }
     if r.emptied > 0 {
         s.push_str(&format!("; {} column(s) the file no longer has are empty", r.emptied));
+    }
+    if r.added > 0 {
+        s.push_str(&format!("; {} column(s) added", r.added));
+    }
+    if !r.missing_sheets.is_empty() {
+        s.push_str(&format!("; sheet(s) {} not read and now empty", r.missing_sheets.join(", ")));
+    }
+    if !r.kept_sheets.is_empty() {
+        s.push_str(&format!("; sheet(s) {} not ticked and left as they are", r.kept_sheets.join(", ")));
+    }
+    if !r.ignored_sheets.is_empty() {
+        s.push_str(&format!("; sheet(s) {} of the file have no sheet to go into", r.ignored_sheets.join(", ")));
     }
     s
 }
@@ -11154,15 +11422,9 @@ pub(crate) fn reimport_book(
     kind: argos_io::ImportKind,
 ) -> Result<argos_core::reimport::ReimportReport, String> {
     let source = doc.project().workbook(book).and_then(|b| b.source.as_ref()).ok_or("No original import source")?;
+    doc.project().check_reimport(book).map_err(|e| e.to_string())?;
     let fresh = argos_io::import_file_again(path, kind, source).map_err(|e| e.to_string())?;
-    doc.edit("Re-import", |p| {
-        let r = p.replace_book_data(book, &fresh.workbook)?;
-        if let Some(b) = p.workbook_mut(book) {
-            b.source = fresh.workbook.source.clone();
-        }
-        Ok::<_, argos_core::project::ProjectError>(r)
-    })
-    .map_err(|e| e.to_string())
+    doc.edit("Re-import", |p| p.replace_book_data(book, &fresh.workbook)).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]

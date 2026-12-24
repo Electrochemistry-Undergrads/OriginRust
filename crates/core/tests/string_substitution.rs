@@ -60,7 +60,7 @@ fn a_substituted_data_self_read_still_runs_once() {
     let a = col(&mut p, book, ColumnData::text(vec!["12.5".into(), "7".into()]));
     p.set_column_values_with(a, "%(col(A)[i]$)*2", None, RecalcMode::Auto).unwrap();
     assert_eq!(p.column(a).unwrap().recalc, RecalcMode::None);
-    assert_eq!(p.numeric(a).unwrap(), [25.0, 14.0]);
+    assert_eq!(p.numeric(a).unwrap(), [25.0, 25.0], "substituted once, with i = 1, as in Origin");
 }
 
 #[test]
@@ -71,7 +71,7 @@ fn substituted_cell_text_is_never_executed_or_resolved_as_a_new_reference() {
     let b = col(&mut p, book, ColumnData::default());
     p.set_column_values_with(b, r#""literal:%(col(A)$)""#, None, RecalcMode::Auto).unwrap();
     assert_eq!(p.column(b).unwrap().data.text_cell(0), Some("literal:%(col(Nope)$)"));
-    assert_eq!(p.column(b).unwrap().data.text_cell(1), Some("literal:2+3"));
+    assert_eq!(p.column(b).unwrap().data.text_cell(1), Some("literal:%(col(Nope)$)"), "substituted once, with i = 1");
     p.set_column_values(a, "%(col(A)$)", None).unwrap();
     assert!(p.numeric(a).unwrap().iter().all(|x| x.is_nan()));
 }

@@ -47,9 +47,9 @@ try {
     $origin = $null
     $started = @()
     try {
-      $before = @(Get-Process | Where-Object { $_.Name -like 'Origin*' -or $_.Name -like 'ORIGIN~*' } | ForEach-Object { $_.Id })
-      $origin = New-Object -ComObject Origin.Application
-      $started = @(Get-Process | Where-Object { ($_.Name -like 'Origin*' -or $_.Name -like 'ORIGIN~*') -and $before -notcontains $_.Id } | ForEach-Object { $_.Id })
+      . (Join-Path $PSScriptRoot 'origin-start.ps1')
+      $origin, $originPid = Start-OwnOrigin
+      $started = @($originPid)
       Add-Type -TypeDefinition 'using System; using System.Diagnostics; using System.Threading; public static class OpjWatchdog2 { static Timer t; public static void Start(int[] pids, int ms) { t = new Timer(delegate { foreach (int p in pids) { try { Process.GetProcessById(p).Kill(); } catch { } } }, null, ms, Timeout.Infinite); } public static void Stop() { if (t != null) t.Dispose(); } }' -ErrorAction SilentlyContinue
       [OpjWatchdog2]::Start([int[]]$started, $TimeoutSec * 1000)
       function Lt([string]$s) { return $origin.Execute($s) }

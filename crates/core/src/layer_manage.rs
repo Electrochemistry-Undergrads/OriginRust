@@ -213,13 +213,14 @@ impl SizeUnit {
         }
     }
 
-    /// Points per unit for the absolute units (pixels at 96 per inch).
+    /// Points per unit for the absolute units.
     fn points(self) -> Option<f64> {
         match self {
             SizeUnit::Inch => Some(72.0),
             SizeUnit::Cm => Some(72.0 / 2.54),
             SizeUnit::Mm => Some(72.0 / 25.4),
-            SizeUnit::Pixel => Some(0.75),
+            // Origin's pixel is a dot of the page, 600 per inch (measured).
+            SizeUnit::Pixel => Some(72.0 / 600.0),
             SizeUnit::Point => Some(1.0),
             SizeUnit::PagePercent | SizeUnit::ReferencePercent => None,
         }
@@ -303,7 +304,7 @@ impl Graph {
             }
         }
         for (i, f) in targets {
-            self.layers[i].frame = match self.link_parent(i) {
+            self.layers[i].frame = match self.frame_parent(i) {
                 Some(p) => f.relative_to(self.page_frame(p)),
                 None => f,
             };
@@ -459,7 +460,7 @@ impl Graph {
     /// Refuses a reference layer that follows (is validly linked to) a selected layer: it would move
     /// with that layer, so the result would not match the reference any more.
     fn reference_stays(&self, reference: usize, sel: &[usize]) -> Result<(), LayerError> {
-        match self.link_parent(reference) {
+        match self.frame_parent(reference) {
             Some(p) if sel.contains(&p) && !sel.contains(&reference) => Err(LayerError::ReferenceFollows(reference)),
             _ => Ok(()),
         }
@@ -514,8 +515,21 @@ impl Graph {
 
     /// Gives one layer a new frame, in fractions of the page (moving or resizing it with the mouse, T752).
     /// The layers linked to it follow.
+    /// With "also reposition parent layer" on, the parent moves and grows instead, so that the
+    /// layer keeps its place in the parent and lands on `frame` (measured in Origin by dragging).
     pub fn place_layer(&mut self, index: usize, frame: Frame) -> Result<(), LayerError> {
         self.checked_selection(&[index])?;
+        if let Some(parent) = self.frame_parent(index)
+            && self.layers[index].link_options.reposition_parent
+        {
+            let part = self.layers[index].frame;
+            if part.width > 0.0 && part.height > 0.0 {
+                let (width, height) = (frame.width / part.width, frame.height / part.height);
+                let outer =
+                    Frame { left: frame.left - part.left * width, top: frame.top - part.top * height, width, height };
+                return self.atomic(|g| g.write_page_frames(&[(parent, outer)]));
+            }
+        }
         self.atomic(|g| g.write_page_frames(&[(index, frame)]))
     }
 

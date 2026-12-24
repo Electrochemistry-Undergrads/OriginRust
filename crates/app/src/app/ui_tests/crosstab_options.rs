@@ -10,6 +10,12 @@ fn open(h: &mut Harness<'static, ArgosApp>, window: &str) {
     assert!(h.state().analysis.is_some(), "the window is open");
 }
 
+/// A tab of the window, not the menu of the same name.
+fn tab(h: &mut Harness<'static, ArgosApp>, name: &str) {
+    h.query_all_by_label(name).last().expect("the tab").click();
+    settle(h);
+}
+
 /// Opens the list that shows "(none)" for the `n`th time and ticks or chooses `wanted`.
 fn choose(h: &mut Harness<'static, ArgosApp>, n: usize, wanted: &str) {
     h.query_all(By::new().role(egui::accesskit::Role::ComboBox).value("(none)")).nth(n).expect("the list").click();
@@ -48,9 +54,9 @@ fn a_layer_gives_its_own_tables_and_the_ticked_measures() {
     open(&mut h, "Book1 - layers.csv");
     choose(&mut h, 0, "C");
     choose(&mut h, 0, "D");
+    tab(&mut h, "Statistics");
     click(&mut h, "Contribution to Chi-Square");
-    assert!(!has_label(&h, "Gamma"), "the branch is closed at first");
-    click(&mut h, "Measures of Association");
+    tab(&mut h, "Tests");
     click(&mut h, "Gamma");
     click(&mut h, "Cramer's V");
     click(&mut h, "OK");
@@ -76,7 +82,7 @@ fn a_layer_gives_its_own_tables_and_the_ticked_measures() {
 fn all_measures_switches_the_branch() {
     let mut h = start(vec![csv_file("crosstab-all", "all", "x,u\ny,v\nx,u\ny,v\nx,v\ny,u\n")]);
     open(&mut h, "Book1 - all.csv");
-    click(&mut h, "Measures of Association");
+    tab(&mut h, "Tests");
     click(&mut h, "All measures");
     click(&mut h, "Apply");
     let count = |h: &Harness<'static, ArgosApp>| {
@@ -107,11 +113,9 @@ fn a_contingency_table_is_read_from_columns_of_counts() {
         h.query_all_by_label(column).last().expect("the column is in the list").click();
         settle(&mut h);
     }
-    h.key_press(egui::Key::Escape);
+    // A click beside the list closes it.
+    h.query_all_by_label("Input").last().expect("the tab").click();
     settle(&mut h);
-    if h.state().analysis.is_none() {
-        panic!("closing the list closed the window");
-    }
     click(&mut h, "OK");
     assert!(h.state().analysis.is_none(), "OK closes the window");
     close(at(&h, "", "Statistic", "Pearson Chi-Square", "Value"), 10.12387218045113);

@@ -1,11 +1,20 @@
 //! The options of Statistics > Descriptive Statistics > Cross Tabulation... (T14, T772): the two input layouts of
-//! Origin's window, its layer variable, and the branch "Measures of Association".
+//! Origin's window, its layer variable, and the branch "Measures of Association", on Origin's tabs Input, Statistics and
+//! Tests.
 
 use argos_core::ColumnId;
 use argos_core::analysis::{CrosstabMeasures, CrosstabSpec};
 use eframe::egui::{self, DragValue, Ui};
 
 type SheetColumns = [(ColumnId, String)];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum Tab {
+    #[default]
+    Input,
+    Statistics,
+    Tests,
+}
 
 /// The state of the Cross Tabulation window. The columns are indexes into the sheet's columns.
 #[derive(Debug, Clone, Default)]
@@ -19,6 +28,7 @@ pub struct CrosstabState {
     /// The optional layer variable.
     layer: Option<usize>,
     spec: CrosstabSpec,
+    tab: Tab,
 }
 
 impl CrosstabState {
@@ -81,6 +91,27 @@ impl CrosstabState {
 
     pub fn ui(&mut self, ui: &mut Ui, sheet_columns: &SheetColumns, alpha: &mut f64) {
         ui.horizontal(|ui| {
+            for (tab, label) in [(Tab::Input, "Input"), (Tab::Statistics, "Statistics"), (Tab::Tests, "Tests")] {
+                ui.selectable_value(&mut self.tab, tab, label);
+            }
+        });
+        ui.separator();
+        match self.tab {
+            Tab::Input => self.input(ui, sheet_columns),
+            Tab::Statistics => self.statistics(ui, alpha),
+            Tab::Tests => {
+                ui.label("Measures of Association");
+                ui.indent("crosstab_measures", |ui| measures(ui, &mut self.spec.measures));
+                ui.weak(
+                    "The chi-square tests are always made; so are Fisher's exact test, the odds ratio and the relative \
+                     risks for a 2 x 2 table, and kappa and Bowker's test when both variables have the same levels.",
+                );
+            }
+        }
+    }
+
+    fn input(&mut self, ui: &mut Ui, sheet_columns: &SheetColumns) {
+        ui.horizontal(|ui| {
             ui.label("Input Data");
             ui.radio_value(&mut self.spec.contingency, false, "Cross-tab")
                 .on_hover_text("One row for each case, or for each group of cases with its number under Frequencies.");
@@ -107,6 +138,9 @@ impl CrosstabState {
             "Each column holds the levels (text or numbers) of one variable; one row of the sheet is one case, or as many \
              cases as its number in the frequency column (rounded; negative numbers are kept, as in Origin)."
         });
+    }
+
+    fn statistics(&mut self, ui: &mut Ui, alpha: &mut f64) {
         let spec = &mut self.spec;
         ui.checkbox(&mut spec.row_percent, "Row percent");
         ui.checkbox(&mut spec.column_percent, "Column percent");
@@ -118,7 +152,6 @@ impl CrosstabState {
             ui.label("Significance level");
             ui.add(DragValue::new(alpha).speed(0.001).range(0.0001..=0.5));
         });
-        egui::CollapsingHeader::new("Measures of Association").show(ui, |ui| measures(ui, &mut spec.measures));
     }
 
     /// The list Frequencies by Column: any number of columns.
@@ -132,21 +165,24 @@ impl CrosstabState {
                 .map(|(_, name)| name.split("  ").next().unwrap_or(""))
                 .collect();
             let text = if names.is_empty() { "(none)".to_string() } else { names.join(", ") };
-            egui::ComboBox::from_id_salt("crosstab_counts").selected_text(text).width(220.0).truncate().show_ui(
-                ui,
-                |ui| {
-                    for (j, (_, name)) in sheet_columns.iter().enumerate() {
-                        let mut on = self.counts.contains(&j);
-                        if ui.checkbox(&mut on, name).changed() {
-                            self.counts.retain(|k| *k != j);
-                            if on {
-                                self.counts.push(j);
-                                self.counts.sort_unstable();
-                            }
+            // The list stays open while columns are ticked.
+            let list = egui::ComboBox::from_id_salt("crosstab_counts")
+                .selected_text(text)
+                .width(220.0)
+                .truncate()
+                .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
+            list.show_ui(ui, |ui| {
+                for (j, (_, name)) in sheet_columns.iter().enumerate() {
+                    let mut on = self.counts.contains(&j);
+                    if ui.checkbox(&mut on, name).changed() {
+                        self.counts.retain(|k| *k != j);
+                        if on {
+                            self.counts.push(j);
+                            self.counts.sort_unstable();
                         }
                     }
-                },
-            );
+                }
+            });
         });
     }
 }

@@ -71,7 +71,7 @@ fn children_at<'a>(tree: &'a mut Vec<TreeNode>, path: &[usize]) -> Option<&'a mu
 }
 
 /// Origin's way of writing a size: three figures and the unit, then the whole count of bytes
-/// (`10.9KB ( 11,167 bytes )`; measured on 49 folder sizes in Origin 2016). The figures are written with
+/// (`10.9KB ( 11,167 bytes )`; measured on 46 distinct folder sizes in Origin 2016). The figures are written with
 /// as many decimals as the unrounded value asks for, so 99.967 reads `100.0` and 1002.47 `1.00E+03`.
 pub fn format_size(bytes: u64) -> String {
     let (mut value, mut unit) = (bytes as f64, "bytes");

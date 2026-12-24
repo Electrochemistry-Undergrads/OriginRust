@@ -1709,7 +1709,7 @@ selected or renamed. [OriginLab's GUI guide](https://docs.originlab.com/tutorial
   window's Properties.
 - **Size** is `<figures><unit> ( N bytes )`: two decimals below 10, one below 100, none below 1000, else
   `1.00E+03`; bytes (`0.00 bytes ( 0 bytes )`), KB = 1024, MB from 1048576; the figures' form follows the
-  unrounded value (99.967 reads `100.0KB`). Sizes between 1 and 10 239 bytes were not seen.
+  unrounded value (99.967 reads `100.0KB`). Sizes between 1 and 10,918 bytes were not seen.
 - **Created / Modified** read `M/D/YYYY HH:MM`. `.opj` keeps both in each folder's 32-byte times record
   (f64 day numbers, local time, at byte 16 and 24; a patched file showed them as written); `.opju` folder
   records have the same layout in the sample projects (19 files; not checked against a newer Origin).

@@ -168,9 +168,8 @@ pub(crate) fn resolve(project: &Project, field: &FieldPlot, plane: ContourPlane)
         }
         FieldSource::Xyz { x, y, z } | FieldSource::Ternary { a: x, b: y, z, .. } => {
             let data = if cells {
-                ContourData::Grid(
-                    xyz_to_matrix(project.numeric(*x)?, project.numeric(*y)?, project.numeric(*z)?, "").ok()?,
-                )
+                let grid = xyz_to_matrix(project.numeric(*x)?, project.numeric(*y)?, project.numeric(*z)?, "").ok()?;
+                ContourData::Grid(Box::new(grid))
             } else {
                 ContourData::read(project, field, plane).ok()?
             };

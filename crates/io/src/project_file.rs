@@ -807,17 +807,34 @@ mod tests {
         p.matrix_book_mut(m).unwrap().sheets[0].set_values("i+j").unwrap();
         let hm = p.plot_matrix(FieldTemplate::HeatMap, m, 0).unwrap();
         let book = p.workbooks().next().unwrap().id;
-        let cols: Vec<_> = p.workbooks().next().unwrap().sheets[0].columns.iter().map(|c| c.id).collect();
-        let _ = book;
-        let xyz = p.plot_xyz(FieldTemplate::ContourFill, cols[0], cols[1], cols[1]).unwrap();
-        p.graph_mut(xyz).unwrap().layers[0].field.as_mut().unwrap().levels.min = Some(-2.5);
+        // Four points that are no grid, and three corners of a boundary.
+        let mut add = |v: &[f64]| {
+            let data = argos_core::ColumnData::numeric(v.to_vec());
+            p.add_column(book, 0, argos_core::Designation::Y, data).unwrap()
+        };
+        let cols = [&[0.0, 1.0, 0.0, 1.5][..], &[0.0, 0.0, 1.0, 1.0], &[1.0, 2.0, 3.0, 5.0]].map(&mut add);
+        let ends = [&[0.0, 1.0, 1.0][..], &[0.0, 0.0, 1.0]].map(&mut add);
+        let xyz = p.plot_xyz(FieldTemplate::ContourFill, cols[0], cols[1], cols[2]).unwrap();
+        let plain = p.plot_xyz(FieldTemplate::ContourFill, cols[0], cols[1], cols[2]).unwrap();
+        let shown = argos_core::graph::XyzContour {
+            show_triangles: true,
+            show_points: true,
+            boundary: Some(argos_core::graph::ContourBoundary { x: Some(ends[0]), y: Some(ends[1]), z: None }),
+        };
+        let field = p.graph_mut(xyz).unwrap().layers[0].field.as_mut().unwrap();
+        field.levels.min = Some(-2.5);
+        field.xyz = shown;
         save(&p, &path).unwrap();
         let back = load(&path).unwrap();
         same_data(&p, &back);
         assert!(back.graph(hm).unwrap().layers[0].field.is_some());
         assert_eq!(back.graph(xyz).unwrap().layers[0].field.as_ref().unwrap().levels.min, Some(-2.5));
         // The XYZ graph's columns count as read by the graph.
-        assert_eq!(back.graph(xyz).unwrap().referenced_columns().len(), 3);
+        assert_eq!(back.graph(xyz).unwrap().referenced_columns().len(), 5);
+        assert_eq!(back.graph(xyz).unwrap().layers[0].field.as_ref().unwrap().xyz, shown);
+        // A graph without these settings writes nothing about them, as files from before T784.
+        let field = back.graph(plain).unwrap().layers[0].field.as_ref().unwrap();
+        assert!(field.xyz.is_default() && !serde_json::to_string(field).unwrap().contains("\"xyz\":{}"));
     }
 
     /// T744: what only imported graphs and tables have survives saving and opening.

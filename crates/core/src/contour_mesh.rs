@@ -80,7 +80,7 @@ pub fn complete_grid(x: &[f64], y: &[f64], z: &[f64]) -> Option<MatrixSheet> {
 /// What a contour plot of XYZ columns is drawn from.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ContourData {
-    Grid(MatrixSheet),
+    Grid(Box<MatrixSheet>),
     Mesh(Box<ContourMesh>),
 }
 
@@ -94,7 +94,7 @@ impl ContourData {
             && let (Some(x), Some(y), Some(z)) = (project.numeric(x), project.numeric(y), project.numeric(z))
             && let Some(grid) = complete_grid(x, y, z)
         {
-            return Ok(ContourData::Grid(grid));
+            return Ok(ContourData::Grid(Box::new(grid)));
         }
         Ok(ContourData::Mesh(Box::new(ContourMesh::read(project, field, plane)?)))
     }

@@ -158,15 +158,40 @@ fn columns_of_numbers_start_as_raw_data_and_can_be_read_as_indexed() {
     assert_eq!(project(&h).workbooks().next().unwrap().sheets.len(), 1);
 }
 
+/// The first column of the newest report sheet: the names of the groups.
+fn groups_of(h: &Harness<'static, ArgosApp>) -> Vec<String> {
+    project(h).workbooks().next().unwrap().sheets.last().unwrap().columns[0].text().unwrap().to_vec()
+}
+
 #[test]
-fn a_selected_text_and_number_column_are_factor_and_data() {
-    let text = "g,h,y\nu,p,4\nu,q,5\nv,p,8\nv,q,9.5\nw,p,1\nw,q,2\n";
-    let mut h = start(vec![csv_file("anova-selected", "pairs", text)]);
+fn a_selected_text_and_number_column_are_factor_and_data_in_either_order() {
+    // The selected factor is the second text column, not the first.
+    for (tag, text, chosen) in [
+        ("anova-selected", "g,h,y\nu,p,4\nu,q,5\nv,p,8\nv,q,9.5\nw,p,1\nw,q,2\n", ["B", "C"]),
+        ("anova-selected-after", "y,g,h\n4,u,p\n5,u,q\n8,v,p\n9.5,v,q\n1,w,p\n2,w,q\n", ["A", "C"]),
+    ] {
+        let mut h = start(vec![csv_file(tag, "pairs", text)]);
+        show_window(&mut h, "Book1 - pairs.csv");
+        open_analysis_on(&mut h, AnalysisKind::Anova, &chosen);
+        click(&mut h, "OK");
+        assert_eq!(groups_of(&h), ["p", "q"], "{chosen:?}");
+    }
+}
+
+/// The picker of the Input row gives its columns in the order of the sheet, here the data before the factor.
+#[test]
+fn the_input_picker_finds_the_factor_among_the_two_columns() {
+    let text = "y,g,h\n4,u,p\n5,u,q\n8,v,p\n9.5,v,q\n1,w,p\n2,w,q\n";
+    let mut h = start(vec![csv_file("anova-picker", "pairs", text)]);
     show_window(&mut h, "Book1 - pairs.csv");
-    open_analysis_on(&mut h, AnalysisKind::Anova, &["B", "C"]);
+    open_analysis_on(&mut h, AnalysisKind::Anova, &["A"]);
+    click(&mut h, "...");
+    h.query_all_by_label("C  h").last().expect("C in the picker").click();
+    settle(&mut h);
+    h.query_all_by_label("OK").last().expect("the picker's OK").click();
+    settle(&mut h);
     click(&mut h, "OK");
-    let sheet = project(&h).workbooks().next().unwrap().sheets.last().unwrap();
-    assert_eq!(sheet.columns[0].text().unwrap(), ["p", "q"], "the second text column, not the first");
+    assert_eq!(groups_of(&h), ["p", "q"]);
 }
 
 #[test]

@@ -49,11 +49,37 @@ pub struct WelchAnova {
     pub p: f64,
     /// The first group without variance.
     pub constant: Option<usize>,
-    /// Means and variances over a common unit, about the mean of all numbers: means near 1e12 have few digits left for
-    /// their differences.
+    /// The variances are over this common unit.
     unit: f64,
-    means: Vec<f64>,
+    centres: Vec<Centre>,
     variances: Vec<f64>,
+}
+
+/// A mean in two parts, so that a difference of two means carries the rounding of their own groups only and not that of
+/// the level or of a group far away.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Centre {
+    /// The rounded mean.
+    near: f64,
+    /// The mean of what the numbers of the group differ from it.
+    rest: f64,
+    /// How far the rounding of the numbers and of these sums can move the mean.
+    rounding: f64,
+}
+
+impl Centre {
+    fn of(group: &[f64]) -> Self {
+        let near = mean(group);
+        let about: Vec<f64> = group.iter().map(|v| v - near).collect();
+        let rounding = 2.0 * f64::EPSILON * largest(group) + mean_rounding(group.len(), largest(&about));
+        Centre { near, rest: mean(&about), rounding }
+    }
+
+    /// `self - other`; 0 when it is not more than rounding.
+    fn minus(&self, other: &Centre) -> f64 {
+        let diff = (self.near - other.near) + (self.rest - other.rest);
+        if diff.abs() <= self.rounding + other.rounding { 0.0 } else { diff }
+    }
 }
 
 /// A pair of [`WelchAnova::games_howell`].
@@ -92,6 +118,11 @@ pub fn welch_anova(groups: &[&[f64]]) -> Result<WelchAnova, WelchError> {
             if equal_means { 0.0 } else { mean(group) / unit }
         })
         .collect();
+    let centres = if equal_means {
+        vec![Centre { near: 0.0, rest: 0.0, rounding: 0.0 }; numbers.len()]
+    } else {
+        numbers.iter().map(|g| Centre::of(g)).collect()
+    };
     let variances: Vec<f64> = stats.iter().map(|s| (s.sd / unit).powi(2)).collect();
 
     let k = stats.len() as f64;
@@ -115,7 +146,7 @@ pub fn welch_anova(groups: &[&[f64]]) -> Result<WelchAnova, WelchError> {
         df2 = (k * k - 1.0) / (3.0 * l);
         p = f_probability(f, df1, df2);
     }
-    Ok(WelchAnova { groups: stats, f, df1, df2, p, constant, unit, means, variances })
+    Ok(WelchAnova { groups: stats, f, df1, df2, p, constant, unit, centres, variances })
 }
 
 /// The point of the studentized range with the share `alpha` above it: [`qtukey`], found in a few steps, because every pair
@@ -151,14 +182,13 @@ impl WelchAnova {
                 let (gi, gj) = (&self.groups[i], &self.groups[j]);
                 let (vi, vj) = (self.variances[i] / gi.n as f64, self.variances[j] / gj.n as f64);
                 let (fi, fj) = (gi.n as f64 - 1.0, gj.n as f64 - 1.0);
-                let diff = self.means[j] - self.means[i];
+                let diff = self.centres[j].minus(&self.centres[i]) / self.unit;
                 let se = (vi + vj).sqrt();
                 let (share_i, share_j) = (vi / (vi + vj), vj / (vi + vj));
                 // It lies between the smaller of the two and their sum; rounding must not take it below.
                 let df = (1.0 / (share_i * share_i / fi + share_j * share_j / fj)).max(fi.min(fj));
                 let df = if se > 0.0 { df } else { f64::NAN };
-                let noise = mean_rounding(gi.n, gi.mean.abs()).max(mean_rounding(gj.n, gj.mean.abs())) / self.unit;
-                let t = if se > 0.0 { diff.abs() / se } else { exact_t(diff.abs(), noise) };
+                let t = if se > 0.0 { diff.abs() / se } else { exact_t(diff.abs(), 0.0) };
                 let q = std::f64::consts::SQRT_2 * t;
                 let p = if se > 0.0 {
                     ptukey_upper(q, k as f64, df)

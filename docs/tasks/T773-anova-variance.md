@@ -40,7 +40,8 @@ From OriginLab's published help (the newest Origin). Nothing here was run in Ori
 - **Equal Variance Assumed** (one-way, on). Off: Welch's test in the place of the ANOVA table and the Games-Howell comparison. The
   Multiple Comparisons Plot works with it. The power is refused there, because it belongs to the other test.
 - **Indexed input** (one-way): a factor column (text or numbers) and a data column. The window starts on it when the chosen columns
-  are a text and a number column, or one number column in a sheet with a text column; before, such a window could only fail.
+  are a text and a number column (in either order: the text is the factor), or one number column in a sheet with a text column;
+  before, such a window could only fail.
 - Everything new is off by default. The columns of an old report are the same, and nothing about a project file changed.
 - Command line and MCP: `analyze anova --indexed --unequal`, and for `anova` and `anova2` `--levene`, `--levene-squared`,
   `--brown-forsythe`, `--variance-alpha`, `--effect-size`, `--power`, `--power-sizes`, `--power-alpha`.
@@ -52,6 +53,9 @@ From OriginLab's published help (the newest Origin). Nothing here was run in Ori
 - `crates/calc/tests/origin_doc_anova.rs`: the numbers of the table above.
 - `crates/calc/tests/anova_variance_reference.rs` (`tools/anova-variance-ref.py`): mpmath with 60 digits, scipy, statsmodels and
   pingouin; the data in eight units and levels, missing values, constant groups, two values per group, equal means.
+- Games-Howell prints 0 for two groups with equal means beside other groups, and keeps a real difference of 0.1 at a level of
+  1.7e12. Checked with exact fractions through the command line. The pooled comparisons (Tukey and the others) still can print
+  a difference near 1e-13 there, as before this task.
 - The three-way ANOVA now uses the same Levene and power code; its measured Origin numbers (`origin_t81.rs`) pass unchanged.
 - `crates/core/tests/anova_extras.rs`: the sheets, indexed against raw data, masked cells, the plot.
 - Command line, MCP and window tests (`crates/app/src/app/ui_tests/anova_extras.rs`) and a picture of the window.

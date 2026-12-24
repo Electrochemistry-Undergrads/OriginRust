@@ -1454,6 +1454,7 @@ fn anova_with_a_factor_column_equal_variance_tests_power_and_welchs_test() {
     for (more, why) in [
         (&["--unequal", "--comparison", "tukey"][..], "Games-Howell"),
         (&["--unequal", "--power"], "equal variances"),
+        (&["--comparison", "dunnett", "--control", "5"], "number 5, but there are only 4 groups"),
         (&["--x-range", "1:3"], "no X column to limit"),
         (&["--power-sizes", "0"], "must be positive"),
         (&["--levene", "--variance-alpha", "2"], "level"),

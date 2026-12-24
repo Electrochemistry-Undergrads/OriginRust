@@ -59,13 +59,15 @@ impl Default for AnovaState {
 }
 
 /// The factor and data column the one-way window starts with when its chosen columns can only be indexed data: a text
-/// column and one of numbers, or a single column of numbers next to a text column of the sheet.
+/// column and one of numbers, in either order, or a single column of numbers next to a text column of the sheet.
 pub fn indexed_start(sheet: &Worksheet, chosen: &[ColumnId]) -> Option<[usize; 2]> {
     let text = |i: &usize| sheet.columns[*i].text().is_some_and(|t| t.iter().any(|s| !s.trim().is_empty()));
+    let number = |i: &usize| sheet.columns[*i].data.is_numeric();
     let at: Vec<usize> = chosen.iter().filter_map(|id| sheet.column_index(*id)).collect();
     match at[..] {
-        [factor, data] if text(&factor) && !text(&data) => Some([factor, data]),
-        [data] if !text(&data) => Some([(0..sheet.columns.len()).find(text)?, data]),
+        [factor, data] if text(&factor) && number(&data) => Some([factor, data]),
+        [data, factor] if text(&factor) && number(&data) => Some([factor, data]),
+        [data] if number(&data) => Some([(0..sheet.columns.len()).find(text)?, data]),
         _ => None,
     }
 }
@@ -81,6 +83,15 @@ impl AnovaState {
             _ => [0, 1.min(sheet.columns.len().saturating_sub(1))],
         });
         AnovaState { indexed: start.is_some(), columns, ..Default::default() }
+    }
+
+    /// The two columns picked for the Input row. The picker lists them in the order of the sheet, so a text column is the
+    /// factor wherever it stands; of two other columns the first one is.
+    pub fn pick(&mut self, sheet: &Worksheet, chosen: &[ColumnId]) {
+        if let ([a, b, ..], true) = (chosen, self.indexed) {
+            let in_order = || Some([sheet.column_index(*a)?, sheet.column_index(*b)?]);
+            self.columns = indexed_start(sheet, chosen).or_else(in_order).unwrap_or(self.columns);
+        }
     }
 
     /// The added blocks. Welch's ANOVA has no power, so its boxes are left out there.
@@ -241,10 +252,16 @@ mod tests {
             (s.indexed, s.columns)
         };
         assert_eq!(state(&[level, z]), (true, [0, 2]));
+        assert_eq!(state(&[z, level]), (true, [0, 2]), "the data may stand before the factor");
         assert_eq!(state(&[y]), (true, [0, 1]));
         assert_eq!(state(&[y, z]), (false, [1, 2]));
         assert_eq!(state(&[level, y, z]), (false, [0, 1]));
         assert_eq!(state(&[level]), (false, [0, 1]));
+        let mut picked = AnovaState::new(sheet, &[y]);
+        picked.pick(sheet, &[z, level]);
+        assert_eq!(picked.columns, [0, 2]);
+        picked.pick(sheet, &[y, z]);
+        assert_eq!(picked.columns, [1, 2], "of two columns of numbers the first is the factor");
     }
 
     #[test]

@@ -245,6 +245,38 @@ fn welch_names_what_it_cannot_do() {
     assert!(r.f.is_finite() && r.p > 0.0 && r.p < 1.0 && r.df2 >= 2.0, "{r:?}");
 }
 
+/// Two groups with the same mean beside different ones: their difference is 0 and not the rounding of the two means, and
+/// a real difference that is small against the level stays.
+#[test]
+fn equal_means_beside_another_group_differ_by_zero() {
+    let a = [1000.0, 999.9, 1000.3, 1000.3, 999.9, 999.8, 999.8];
+    let b = [1000.1, 999.9, 999.9, 1000.3, 1000.0, 999.8];
+    for unit in [1.0, 1e-12, 1e90, -1.0] {
+        let at = |g: &[f64]| g.iter().map(|v| v * unit).collect::<Vec<f64>>();
+        // The third group is far away; its size must not decide what counts as rounding between the other two.
+        let far = at(&[3e12, 5e12, 4e12]);
+        let near = at(&[1000.4, 1000.1, 1000.2]);
+        let r = welch_anova(&[&at(&a), &at(&b), &near, &far]).unwrap();
+        let pairs = r.games_howell(0.05);
+        let same = pairs[0].pair;
+        assert_eq!((same.diff, same.stat, same.p), (0.0, 0.0, 1.0), "{unit}");
+        assert!(same.ucl > 0.0 && same.lcl == -same.ucl, "{same:?}");
+        // The exact mean of `near` is 1000 + 7/30.
+        for (g, i) in [(pairs[1], 0), (pairs[2], 1)] {
+            assert_eq!((g.pair.i, g.pair.j), (i, 2));
+            close(g.pair.diff, 7.0 / 30.0 * unit, 1e-11, "difference");
+        }
+    }
+    // Whole numbers near 1e12, as times in milliseconds are: the means differ by 0.1 with a standard error of 0.045.
+    let times = |ones: usize| (0..1000).map(|i| 1.7e12 + f64::from(u8::from(i % 10 < ones))).collect::<Vec<f64>>();
+    let r = welch_anova(&[&times(5), &times(6), &times(5)]).unwrap();
+    let pairs = r.games_howell(0.05);
+    close(pairs[0].pair.diff, 0.1, 1e-9, "difference");
+    close(pairs[0].pair.stat, 0.1 * (2.0 * 999.0 / 0.49_f64).sqrt(), 1e-9, "q");
+    assert!(pairs[0].pair.significant);
+    assert_eq!(pairs[1].pair.diff, 0.0);
+}
+
 /// scipy `ncf.sf(f.isf(0.05, 3, N - 4), 3, N - 4, SS model / MSE * N / 23)`.
 #[test]
 fn power_of_the_one_way_table_for_total_sample_sizes() {

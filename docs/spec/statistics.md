@@ -139,6 +139,9 @@ The report lists MeanDiff, SE, DF, q Value, Prob, Alpha, Sig, LCL and UCL in the
 Plot (section 23) reads it. The chosen method of the pooled comparison (Tukey, ...) is not used. Every group needs two numbers. A
 group without variance has an infinite weight: the test is left empty and a sentence names the group; the pairs are still compared.
 
+Two means that differ by no more than the rounding of their own numbers have the difference 0 and q 0; a third group far
+away does not widen that limit.
+
 The effect sizes stay those of the ordinary table. The power is that of the F test with equal variances, so it is refused here.
 
 `ptukey_upper` was made for whole degrees of freedom. With a fraction, below 10, its density has no Taylor series at 0; the integral
@@ -148,7 +151,9 @@ is split there, which brings it back to 1e-9 of scipy.
 
 **Indexed input** of the one-way ANOVA: two columns, the factor (text or numbers) and the data. The levels are numbered as they first
 appear, as in section 7. A row without a level or without a number is left out and counted in the notes; masked and filtered rows are
-left out. The means of at most 64 levels are compared pair by pair. Dunnett's control is a level.
+left out. The means of at most 64 levels are compared pair by pair. Dunnett's control is a level. The window starts on Indexed
+when a text column and a column of numbers are chosen, in either order (the text column is the factor), or one column of numbers in
+a sheet with a text column. On the command line the factor comes first.
 
 **Power** of the F test of a term (published formula, both algorithm pages): `1 - F'(Fcrit; df, dfe, nc)`, F' the noncentral F
 distribution and `nc = SS / MSE`. For a hypothetical size `n'`: `nc = (SS / MSE) n' / N` and `dfe = n'` minus the parameters of the

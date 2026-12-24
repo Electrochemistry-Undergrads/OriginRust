@@ -4611,11 +4611,8 @@ impl AnalysisDialog {
                 self.rm.columns[..need].copy_from_slice(&chosen[..need]);
             }
         }
-        if self.kind == AnalysisKind::Anova && self.anova.indexed && columns.len() >= 2 {
-            let at = |id: &ColumnId| self.sheet_columns.iter().position(|(c, _)| c == id);
-            if let (Some(factor), Some(data)) = (at(&columns[0]), at(&columns[1])) {
-                self.anova.columns = [factor, data];
-            }
+        if self.kind == AnalysisKind::Anova {
+            self.anova.pick(sheet, &columns);
         }
         self.columns = columns;
         self.preview_request = None;

@@ -822,7 +822,7 @@ fn pooled_anova(spec: &AnovaSpec, inputs: &[Input<'_>], r: &calc::Anova, units: 
     if let Some(method) = spec.comparison {
         if method == MeansComparison::Dunnett && spec.control >= inputs.len() {
             return Err(AnalysisError::BadOption(format!(
-                "Dunnett's control group is number {}, but only {} columns were chosen",
+                "Dunnett's control group is number {}, but there are only {} groups",
                 spec.control + 1,
                 inputs.len()
             )));

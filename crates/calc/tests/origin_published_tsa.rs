@@ -50,7 +50,7 @@ fn decomposition_of_the_passengers() {
     printed(slope.value, 2.64471, 1e-5);
     printed(slope.se, 0.03335, 1e-5);
     printed(slope.t, 79.29055, 1e-5);
-// Origin prints 1.83634E-119; the exact tail of that t with 142 degrees of freedom is 1.83715E-119 (mpmath).
+    // Origin prints 1.83634E-119; the exact tail of that t with 142 degrees of freedom is 1.83715E-119 (mpmath).
     assert!((slope.p / 1.83716086e-119 - 1.0).abs() < 1e-7, "{:e}", slope.p);
     printed(d.accuracy.mape, 5.43686, 1e-5);
     printed(d.accuracy.mad, 13.13896, 1e-5);

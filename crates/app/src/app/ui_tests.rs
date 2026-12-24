@@ -1440,6 +1440,64 @@ fn the_fit_window_steps_one_iteration_runs_to_convergence_and_reverts() {
     click(&mut h, "Cancel");
 }
 
+/// T15: 1 Iteration goes on with the damping of the press before it, as Origin's NLFit window does, and a
+/// change to the table restarts it, also a box ticked and unticked. Data and Origin's table values:
+/// `crates/fit/tests/data/nlfit_iterations.json`.
+#[test]
+fn the_fit_window_carries_the_damping_from_press_to_press_as_origin_does() {
+    let file: serde_json::Value =
+        serde_json::from_str(include_str!("../../../fit/tests/data/nlfit_iterations.json")).unwrap();
+    let numbers =
+        |v: &serde_json::Value| -> Vec<f64> { v.as_array().unwrap().iter().map(|x| x.as_f64().unwrap()).collect() };
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-fitlambda-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    for c in file["cases"].as_array().unwrap() {
+        let name = c["name"].as_str().unwrap();
+        let path = dir.join(format!("{name}.csv"));
+        let mut csv = String::from("x,y\n");
+        for (x, y) in numbers(&c["x"]).iter().zip(numbers(&c["y"])) {
+            csv += &format!("{x},{y}\n");
+        }
+        std::fs::write(&path, csv).unwrap();
+        let mut h = start(vec![path]);
+        let book = project(&h).workbooks().next().unwrap().id;
+        let ctx = h.ctx.clone();
+        let open = |h: &mut Harness<'static, ArgosApp>| {
+            h.state_mut().apply(Action::Fit { book, column: None, kind: FitKind::BuiltIn }, &ctx);
+            settle(h);
+            let d = h.state_mut().fit.as_mut().unwrap();
+            d.choose_for_test(c["function"].as_str().unwrap());
+            d.set_initial_for_test(&numbers(&c["start"]));
+            settle(h);
+        };
+        let check = |h: &mut Harness<'static, ArgosApp>, want: &serde_json::Value, what: &str| {
+            click(h, "1 Iteration");
+            let got = h.state().fit.as_ref().unwrap().rows_for_test();
+            for (row, w) in got.iter().zip(numbers(want)) {
+                assert!((row.2 - w).abs() <= 1e-9 * w.abs().max(1.0), "{name} {what}: {got:?} against {want}");
+            }
+        };
+
+        open(&mut h);
+        for (k, want) in c["presses"].as_array().unwrap().iter().enumerate() {
+            check(&mut h, want, &format!("press {}", k + 1));
+        }
+        click(&mut h, "Cancel");
+
+        open(&mut h);
+        check(&mut h, &c["presses"][0], "press 1");
+        check(&mut h, &c["presses"][1], "press 2");
+        for _ in 0..2 {
+            h.state_mut().fit.as_mut().unwrap().toggle_fixed_for_test();
+            settle(&mut h);
+        }
+        check(&mut h, &c["after_two_then_edit"][0], "press 3 after the box was ticked and unticked");
+        check(&mut h, &c["after_two_then_edit"][1], "press 4 after it");
+        click(&mut h, "Cancel");
+    }
+}
+
 #[test]
 fn sorting_and_filtering_a_sheet() {
     let mut h = start(vec![data_file("sort")]);

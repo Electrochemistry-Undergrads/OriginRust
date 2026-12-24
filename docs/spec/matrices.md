@@ -645,7 +645,15 @@ matrix chapter)
   that became missing, and of rows or columns that were left out, with a word when others moved because of it.
 - **Refused:** a number that is not whole or is below 1, a sheet without rows or numbers, and a result over
   200 000 000 cells, counted before the empty ones are left out and before any memory is taken. The window shows the
-  size, or the reason, while the number is typed.
+  size, or the reason, while the number is typed. This is the size before empty rows and columns are left out, and
+  the window says so. When the number is above the rows (columns) there are, it also gives the largest size that can
+  remain.
+- **Many columns:** above 2,000 matrix columns the window warns that the new matrix window will be slow to draw. The
+  matrix window lays out every column in each frame; the conversion itself is quick.
+- **Hidden columns, filtered rows and masked cells** are converted like the rest, as in Direct, although Argos's
+  analyses leave out filtered and masked ones. Not measured.
+- **While the window is open** it stays with the sheet it was opened for, also when the sheets change places, and
+  closes when that sheet is gone. A selected column that was removed meanwhile is left out.
 - The Z labels, the names of the new book and sheet and the place of the entry in the submenu are as for Direct.
   Origin's Recalculate (one search summary names it) is not there.
 

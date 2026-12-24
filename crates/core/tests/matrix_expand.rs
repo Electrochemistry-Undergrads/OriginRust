@@ -186,3 +186,21 @@ fn the_project_makes_a_book_of_all_or_of_the_named_columns() {
     assert!(p.worksheet_expand_to_matrix(book, 0, None, &ExpandOptions { factor: 0, ..opts }).is_err());
     assert_eq!(p, before, "a refusal changes nothing");
 }
+
+#[test]
+fn hidden_columns_filtered_rows_and_masked_cells_are_converted_like_the_rest() {
+    let mut p = Project::new();
+    let book = p.add_workbook("hidden");
+    for v in [[1.0, 3.0], [2.0, 4.0]] {
+        p.add_column(book, 0, Designation::Y, ColumnData::numeric(v.to_vec())).unwrap();
+    }
+    let ws = &mut p.workbook_mut(book).unwrap().sheets[0];
+    ws.columns[0].hidden = true;
+    ws.columns[1].mask.insert(0);
+    let keep = vec![false, true];
+    ws.filter = Some(argos_core::rowfilter::RowFilter { condition: "col(A) > 2".into(), enabled: true, keep });
+    let opts = ExpandOptions { factor: 2, ..Default::default() };
+    let (id, report) = p.worksheet_expand_to_matrix(book, 0, None, &opts).unwrap();
+    assert_eq!(p.matrix_book(id).unwrap().sheets[0].values(), [1.0, 2.0, 3.0, 4.0]);
+    assert!(report.notes().is_empty());
+}

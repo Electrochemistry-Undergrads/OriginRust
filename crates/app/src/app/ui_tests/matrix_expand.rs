@@ -102,3 +102,108 @@ fn a_factor_of_one_is_direct_and_the_misread_entry_is_gone() {
     assert_eq!(made[0].data, made[1].data);
     assert_eq!((made[0].rows, made[0].cols), (made[1].rows, made[1].cols));
 }
+
+/// Changes the document behind the open window.
+fn change(h: &mut Harness<'static, ArgosApp>, f: impl FnOnce(&mut argos_core::Workbook)) {
+    let book = project(h).workbooks().next().expect("a workbook").id;
+    assert!(h.state_mut().doc.apply("Test change", |p| p.workbook_mut(book).map(f).is_some()));
+    settle(h);
+}
+
+#[test]
+fn a_selected_column_that_disappears_is_left_out_of_the_conversion() {
+    let mut h = start(vec![data_file("expand-gone")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    click_text(&mut h, "B(Y1)");
+    click_text_with(&mut h, "C(Y1)", egui::Modifiers::COMMAND);
+    settle(&mut h);
+    menu_path(&mut h, &MENU);
+    assert!(shows(&h, "columns B, C"));
+    change(&mut h, |b| drop(b.sheets[0].columns.remove(2)));
+    assert!(shows(&h, "column B") && shows(&h, "4 rows x 1 columns"));
+    click(&mut h, "OK");
+    assert!(h.state().expand_to_matrix.is_none(), "OK does what the window shows");
+    assert_eq!(matrices(&h).pop().expect("a matrix book").values(), [2.5, 4.5, 6.5, 8.5]);
+
+    // With none left nothing is converted, and never the whole sheet instead.
+    show_window(&mut h, "Book1 - sample.csv");
+    click_text(&mut h, "B(Y1)");
+    settle(&mut h);
+    menu_path(&mut h, &MENU);
+    change(&mut h, |b| drop(b.sheets[0].columns.remove(1)));
+    assert!(shows(&h, "the selected columns no longer exist"));
+    click(&mut h, "OK");
+    assert!(h.state().expand_to_matrix.is_some() && shows(&h, "there are no columns to convert"));
+    assert_eq!(matrices(&h).len(), 1);
+}
+
+#[test]
+fn the_window_stays_with_its_sheet_when_the_sheets_change_places() {
+    let mut h = start(vec![data_file("expand-moved")]);
+    let book = project(&h).workbooks().next().expect("a workbook").id;
+    h.state_mut().doc.apply("Second sheet", |p| {
+        p.workbook_mut(book).unwrap().sheets.push(argos_core::Worksheet::new("Other"));
+        let data = argos_core::column::ColumnData::numeric(vec![7.0; 4]);
+        p.add_column(book, 1, argos_core::column::Designation::Y, data).is_ok()
+    });
+    show_window(&mut h, "Book1 - sample.csv");
+    menu_path(&mut h, &MENU);
+    let first = format!("{}: the whole sheet, 3 columns", project(&h).workbook(book).unwrap().sheets[0].name);
+    assert!(shows(&h, &first));
+
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::MoveSheet { book, from: 1, to: 0 }, &ctx);
+    settle(&mut h);
+    assert_eq!(project(&h).workbook(book).unwrap().sheets[0].name, "Other");
+    assert!(shows(&h, &first), "still the sheet it was opened for");
+    click(&mut h, "OK");
+    let m = matrices(&h).pop().expect("a matrix book");
+    assert_eq!((m.rows, m.cols, m.value(0, 1)), (4, 3, 2.5));
+
+    // The sheet itself is gone: there is nothing left to ask about.
+    change(&mut h, |b| b.active_sheet = 1);
+    show_window(&mut h, "Book1 - sample.csv");
+    menu_path(&mut h, &MENU);
+    assert!(shows(&h, &first));
+    change(&mut h, |b| {
+        b.sheets.remove(1);
+        b.active_sheet = 0;
+    });
+    assert!(h.state().expand_to_matrix.is_none(), "it does not go over to another sheet");
+}
+
+#[test]
+fn the_window_tells_the_size_without_empty_cells_and_warns_of_a_slow_matrix_window() {
+    let path = data_file("expand-size");
+    let tall: String = (0..701).map(|r| format!("{r},1,2\n")).collect();
+    let tall_path = path.with_file_name("tall.csv");
+    std::fs::write(&tall_path, format!("a,b,c\n{tall}")).unwrap();
+    let mut h = start(vec![path, tall_path]);
+    const SLOW: &str = "this many columns is slow to draw";
+
+    show_window(&mut h, "Book1 - sample.csv");
+    click_text(&mut h, "B(Y1)");
+    click_text_with(&mut h, "C(Y1)", egui::Modifiers::COMMAND);
+    settle(&mut h);
+    menu_path(&mut h, &MENU);
+    let left_out = "after empty rows and columns are left out";
+    assert!(!shows(&h, left_out) && shows(&h, "so the matrix can be smaller"));
+    // 4 rows: 6,000 columns are announced, but only 8 can hold a number, so the window is not slow.
+    set_factor(&mut h, "3000");
+    assert!(shows(&h, "1 rows x 6000 columns, at most 1 x 8 after empty rows") && !shows(&h, SLOW));
+    set_factor(&mut h, "5");
+    choose_columns(&mut h);
+    assert!(shows(&h, "20 rows x 1 columns, at most 8 x 1 after empty rows and columns are left out; the last column"));
+    click(&mut h, "OK");
+    let m = matrices(&h).pop().expect("a matrix book");
+    assert_eq!((m.rows, m.cols), (8, 1), "the size that was announced");
+
+    show_window(&mut h, "Book2 - tall.csv");
+    menu_path(&mut h, &MENU);
+    set_factor(&mut h, "600");
+    assert!(shows(&h, "2 rows x 1800 columns") && !shows(&h, SLOW));
+    set_factor(&mut h, "700");
+    assert!(shows(&h, "2 rows x 2100 columns") && shows(&h, SLOW) && !shows(&h, left_out));
+    choose_columns(&mut h);
+    assert!(!shows(&h, SLOW), "many rows are no trouble");
+}

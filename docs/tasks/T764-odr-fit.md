@@ -35,6 +35,8 @@ None of the references is Origin.
   errors to 1e-4, sums of squares to 1e-7 for those that end in the same minimum. In 36 of 1700 the sum here is lower, and
   scipy mostly goes there too when it starts from here. In about 4 of 100 another minimum or a curve that runs away (a Gauss of
   width 0, a Boltzmann of height 1e13) ends higher or later than scipy's; nearly all have 1 or 2 degrees of freedom.
+- The same sweep once more on the finished code with new random numbers: 568 of 600 agree. Of the other 32, all but a few
+  with 1 or 2 degrees of freedom, 4 end at a sum more than 1 % higher than scipy's (Gauss, sine, cubic with 5 or 6 points).
 - 600 fits with a fixed parameter, a bound, all X errors 0 (the ordinary fit), missing values, other units and the
   straight line (the fit of `xerr.rs`): the same to 1e-8 (line, bounds, units, missing values) or 5e-5 standard errors
   (against the ordinary fit and scipy, which stop at their own tolerance).

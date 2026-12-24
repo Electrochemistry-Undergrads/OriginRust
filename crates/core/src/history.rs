@@ -148,14 +148,24 @@ impl Document {
                 // Links stay with their source cells when rows move.
                 let moves = self.project.take_row_moves();
                 ended_links = self.project.follow_cell_links(&before, &moves);
+                if !moves.is_empty() && self.project.has_cell_links() {
+                    // A calculated column or a mirror still holds the values of the old rows. Links to it must not
+                    // copy one of them, not even for a moment.
+                    self.project.recalculate_since(&before);
+                }
                 self.project.refresh_cell_links();
                 // Cell formulas (T448) follow their cells in the same step.
                 self.project.refresh_cell_formulas();
                 self.project.recalculate_since(&before);
+                let calculated = self.project.clone();
                 self.project.update_analysis_links(&before);
                 if self.project.refresh_cell_links() | self.project.refresh_cell_formulas() {
-                    self.project.recalculate_since(&before);
+                    // Compared with the state in between, not with `before`: a linked cell can have the value again
+                    // that it had before the edit, while what was calculated from it has not.
+                    self.project.recalculate_since(&calculated);
+                    self.project.update_analysis_links(&calculated);
                 }
+                ended_links += self.project.end_links_without_source(&before);
                 self.project.apply_mask_switch();
                 self.project.follow_label_links(&before, &moves);
             }

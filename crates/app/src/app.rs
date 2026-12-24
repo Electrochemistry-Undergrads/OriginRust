@@ -5043,6 +5043,9 @@ impl ArgosApp {
                                 not_understood += 1;
                             }
                         }
+                        // Also where the value is the one the link shows already.
+                        let id = column.id;
+                        ws.remove_cell_links(&[id], Some(t.rows.clone()));
                     }
                 });
                 if locked > 0 {

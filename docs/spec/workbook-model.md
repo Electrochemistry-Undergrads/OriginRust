@@ -1369,11 +1369,13 @@ column; a sheet copied on its own (Duplicate) loses them.
 filtering rows in place moves a linked cell together with its link, as it moves notes and cell formulas; the
 link of a deleted or filtered-out row goes. The link also stays with its source cell when the source's rows
 move, whatever sheet they are on. A source in a calculated column or a mirror has no rows of its own: it
-follows the columns its formula reads when they all moved in the same way, else it keeps its row number. When
+follows the columns its formula reads when they all moved in the same way, else it keeps its row number. For a
+formula with the row number `i` or the order of the whole column (`cumsum`, `diff`) that can be another value after
+a sort, as such a value belongs to its row number and not to its inputs. When
 the source cell or column is deleted, the link ends, the linked cell keeps its last value, and the status line
 says "n link(s) ended". Whatever writes into a linked cell ends its link and stays: typing, Paste, Cut,
-Clear, Fill, Replace, Clear Worksheet. A new type or format of the column is no writing. All of it is one undo
-step with the edit. Links in older files open unchanged.
+Clear, Fill, Replace, Clear Worksheet. (Replace and Set Column Values leave the link where the new value is the one
+it shows already.) A new type or format of the column is no writing. All of it is one undo step with the edit. Links in older files open unchanged.
 
 They are saved in `.argos` (the sheet's
 `cell_links`); `.opj` and other exports write the values. A graph's Paste Link is a text or table

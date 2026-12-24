@@ -210,7 +210,9 @@ fn the_plots_share_one_graph_or_have_one_each() {
     let g = p.graph(r.graphs[0]).unwrap().clone();
     assert_eq!(g.layers.len(), 6);
     let res = "Regular Residual (mV)";
-    assert_eq!(check(&g, 0, "Dose (mg)", res).y_axis.additional_line, Some(0.0));
+    // The line at residual 0 is a line across the X axis, not one at X = 0.
+    let against_x = check(&g, 0, "Dose (mg)", res);
+    assert_eq!((against_x.x_axis.additional_line, against_x.y_axis.additional_line), (Some(0.0), None));
     assert_eq!(check(&g, 1, res, "Counts").plots[0].kind, PlotKind::Histogram);
     check(&g, 2, "Fitted Signal (mV)", res);
     check(&g, 3, "Order of the Data", res);

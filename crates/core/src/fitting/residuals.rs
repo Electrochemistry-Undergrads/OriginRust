@@ -539,7 +539,8 @@ impl Project {
                     l.x_axis.additional_line = Some(0.0);
                     l.y_axis.additional_line = Some(0.0);
                 }
-                _ => l.y_axis.additional_line = Some(0.0),
+                // The line Y = 0 belongs to the X axis (Origin's Additional Lines page).
+                _ => l.x_axis.additional_line = Some(0.0),
             }
             g.layers.push(l);
         }

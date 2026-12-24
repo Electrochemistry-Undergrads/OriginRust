@@ -537,8 +537,8 @@ fn the_residual_analysis_is_printed_drawn_and_saved() {
     let (ok, out, err) = argos(&args);
     assert!(ok, "{err}");
     // statsmodels: residuals_ref.json.
-    assert_eq!(row(&out, "Lack")[3..], REFERENCE_LACK, "{out}");
-    assert_eq!(row(&out, "Pure")[2..], REFERENCE_PURE, "{out}");
+    assert_eq!(row(&out, "Lack")[3..], ["5", "2.9877", "0.59754", "2.99819", "0.12671"], "{out}");
+    assert_eq!(row(&out, "Pure")[2..], ["5", "0.9965", "0.1993"], "{out}");
     let after = out.split("Outliers (studentized residual beyond 2):").nth(1).unwrap_or_else(|| panic!("{out}"));
     assert_eq!(row(after, "7")[..3], ["7", "3.5", "5.9"], "{out}");
     assert!(out.contains("Root-MSE (SD)") && out.contains("Studentized Deleted Residual of signal"), "{out}");

@@ -1621,8 +1621,21 @@ pub(crate) fn map_color(t: f64) -> argos_core::Color {
     )
 }
 
-/// Origin 2016's colours of colour-mapped symbols (measured T80, graphing 27a): eight equal levels from the smallest to
-/// the largest Z, red for the lowest, then orange, yellow, yellow-green, green, cyan, azure and blue; a level holds
+/// The levels of a colour-mapped plot's colour map: Origin 2016's rounded range of the smallest and largest Z (the
+/// same as a contour plot's, graphing 27c). Equal values are widened by 10 % of the value (Z 4: 3.6 to 4.4, T737); a
+/// zero gets -1 to 1 (Argos's choice, not measured).
+pub(crate) fn color_levels(lo: f64, hi: f64) -> (f64, f64) {
+    if hi > lo {
+        crate::field::auto_range(lo, hi)
+    } else if lo != 0.0 {
+        (lo - 0.1 * lo.abs(), lo + 0.1 * lo.abs())
+    } else {
+        (-1.0, 1.0)
+    }
+}
+
+/// Origin 2016's colours of colour-mapped symbols (measured T80, graphing 27a): eight equal levels between the
+/// bounds of [`color_levels`], red for the lowest, then orange, yellow, yellow-green, green, cyan, azure and blue; a level holds
 /// its lower bound and the last one also the largest Z.
 pub(crate) const SYMBOL_LEVELS: [argos_core::Color; 8] = [
     argos_core::Color::rgb(0xFF, 0x00, 0x00),
@@ -1675,7 +1688,10 @@ impl<'a, 'p> VariedSymbols<'a, 'p> {
         Self {
             base: &pd.plot.symbol,
             size: pd.size_z.map(|z| (z, z_range(z, pd))),
-            color: pd.color_z.map(|z| (z, z_range(z, pd))),
+            color: pd.color_z.map(|z| {
+                let (lo, hi) = z_range(z, pd);
+                (z, color_levels(lo, hi))
+            }),
             pd,
         }
     }

@@ -245,21 +245,44 @@ fn nice_floor(v: f64) -> f64 {
     }
 }
 
-/// The range of Z that the colour scale covers when the user did not set one: the lowest value
-/// rounded down and the highest rounded up to a multiple of a quantum, the largest of 1, 2, 5 times
-/// a power of ten that is at most 1/200 of the span of the data (measured in Origin 2016).
+/// The quantum the ends of an automatic colour scale are multiples of: a "nice" 1, 2 or 5 times a power of ten
+/// picked from the span of the data. Measured in Origin 2016 (graphing spec 27c): the quantum is 1 for spans from
+/// 192 up to 384, 2 up to 896, 5 up to 1920 and 10 from there, the same in every decade.
+fn range_quantum(span: f64) -> f64 {
+    let x = span / 128.0;
+    let mut e = x.log10().floor();
+    let mut m = x / 10f64.powf(e);
+    // Guard against 10^e being a hair too large or small for `x` (log10 rounding).
+    if m >= 10.0 - 1e-9 {
+        e += 1.0;
+        m /= 10.0;
+    }
+    let p = 10f64.powf(e);
+    if m < 1.5 - 1e-9 {
+        0.5 * p
+    } else if m < 3.0 - 1e-9 {
+        p
+    } else if m < 7.0 - 1e-9 {
+        2.0 * p
+    } else {
+        5.0 * p
+    }
+}
+
+/// The range of Z that the colour scale covers when the user did not set one: the lowest value rounded down and
+/// the highest rounded up to a multiple of [`range_quantum`] (measured in Origin 2016).
 pub(crate) fn auto_range(lo: f64, hi: f64) -> (f64, f64) {
     let span = hi - lo;
     if !(span > 0.0 && span.is_finite()) {
         let pad = if lo.is_finite() && lo != 0.0 { lo.abs() * 0.5 } else { 1.0 };
         return (lo - pad, hi + pad);
     }
-    let q = nice_floor(span / 200.0);
-    // The lowest value goes down to a multiple of the quantum. The highest goes up to one, unless
-    // it is one already: then it stays as it is (Origin's labels show the float noise that
-    // follows from this: z from -3.3 to 3.3 has a middle label of -4.441E-16).
+    let q = range_quantum(span);
+    // The lowest value goes down to a multiple of the quantum. The highest goes up to one, unless it is one
+    // already (Origin's labels show the float noise that follows from this: z from -3.3 to 3.3 has a middle label
+    // of -4.441E-16), or it is below zero and less than half a quantum under the next multiple.
     let top = hi / q;
-    let hi = if (top - top.round()).abs() < 1e-9 { hi } else { top.ceil() * q };
+    let hi = if (top - top.round()).abs() < 1e-9 || (hi < 0.0 && top.ceil() - top < 0.5) { hi } else { top.ceil() * q };
     ((lo / q + 1e-9).floor() * q, hi)
 }
 

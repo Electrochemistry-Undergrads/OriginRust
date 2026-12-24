@@ -78,14 +78,14 @@ Merged into `main` on the owner's word. It had no access to the board or to Orig
 
 ## Cloud session of 2026-12-22 (third session, branch `claude/admiring-cray-k6hgak`)
 
-Unfinished items of the greyed menus; T750 to T753 are merged into `main` on the owner's word, T747, the
-Apply Formats part of T72 and T757 (examined, not built) are done on the branch, T755 (Special Filter of a matrix) and T754 (cell text in
-print and export) and T818 (Convert to Matrix > Expand) too; Select... and the graph's Paste Link (T756) are done; T749, T819 and T820 are in work. It had no access to the board or to Origin, so everything below follows
-Origin's public documentation and is **not measured**. The numbers T750 to T757 were free on GitHub: renumber them if
+Unfinished items of the greyed menus. Merged into `main` on the owner's word (2026-12-22 and 2026-12-24): T750 to T756, T747,
+T818 and the Apply Formats part of T72; T757 was examined and not built. In work: T749, T819, T820 and T821. The session
+had no access to the board or to Origin, so everything below follows Origin's public documentation and is
+**not measured**. The numbers T750 to T757 were free on GitHub: renumber them if
 the board already used them.
 
 - **For other sessions (2026-12-23).** This session also takes T819 (row height with the
-  mouse) and T820 (Insert Variables). Draft plans for T813, T814 and T816 were written before those claims were seen; they
+  mouse), T820 (Insert Variables) and T821 (rows and cells of linked and calculated sheets). Draft plans for T813, T814 and T816 were written before those claims were seen; they
   are in [docs/tasks/drafts](docs/tasks/drafts) for whoever takes them (T815 to T817 were released on 2026-12-23).
 - **Snap Objects to Grid (T750)** and **Snap Layers to Grid (T752).** Layers could not be moved with the mouse at all;
   T752 adds that too: a click on the empty part of the active layer, or Alt+click, shows eight handles.

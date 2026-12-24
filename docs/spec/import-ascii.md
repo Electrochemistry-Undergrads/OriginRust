@@ -861,27 +861,76 @@ Measure on Windows with `tools/origin-ref` (screenshots of the theme drop-down a
 6. Whether OK records `<last used>` only when the import succeeds.
 7. Whether the theme name box accepts a typed new name directly (Save As without a prompt).
 
-## Import Filters Manager (T106, measured 2026-11-16, Origin 2016)
+## Import Filters Manager (T106, measured 2026-11-16 and 2026-12-24, Origin)
 
-Tools > Import Filters Manager... opens Origin's **Filter Manager** (screenshot `re-workspace/scratch/t106`,
-local only): a table of the import filters with the columns Filter, Folder (System), Supported (a tick),
-File Extensions and Drag&Drop Exclusion (ASCII `*.txt;*.dat;*.asc`, CDF, CSV `*.CSV`, DiademDAT, DSC, DT,
-EarthProbe, EDF, Excel `*.xls;*.xlsx;*.xlsm`, Famos, HDF5, HEKA, Igorpro, Image, ISF, JCAMP, JNB, ...) and
-the buttons Customize Menu..., Edit, Apply and Cancel.
+Pictures are local only (`re-workspace/scratch/t106`, `t106-filters`).
 
-Argos's Filter Manager (`dialogs/filter_manager.rs`) lists ASCII, CSV, CH Instruments, Excel and
-Origin project file types, with each import window's saved dialog themes and Delete below.
+### Filter Manager
 
-**Drag & Drop** starts enabled for all four import filters. **Drag & Drop Exclusion** accepts file
-names and `*` and `?` patterns, separated by semicolons and matched against the file name without
-regard to case. Apply saves the preferences to the Argos profile and takes effect for the next drop.
-Cancel discards edits made since the last Apply. A mixed drop continues with the accepted files and
-reports each skipped file in the Messages Log.
+Tools > Import Filters Manager... opens **Filter Manager**: a table of the import filters with the columns
+Filter, Folder (System), Supported (a tick), File Extensions and Drag&Drop Exclusion, and the buttons Customize
+Menu..., Edit, Apply and Cancel. Edit is greyed until a row is clicked, Apply until something changes. The
+filters are listed by name (ASCII, CDF, CSV, DiademDAT, DSC, DT, EarthProbe, EDF, Excel, Famos, HDF5, HEKA,
+Igorpro, Image, ISF, JCAMP, JNB, ..., pCLAMP, PFL, Prism, SAM, SAS, SCRAM, SFC, SIE, SPC, SPE, SPSS, WAV);
+DiademDAT, HEKA and SCRAM are unticked, and Famos and pCLAMP exclude `*.dat`.
 
-Argos uses the displayed extension groups. For `.txt`, a CH Instruments signature in the first
-256 KiB takes precedence over ASCII. Excel uses its usual extension and file signature check.
-Project and window files, other formats, explicit imports and Re-Import follow their usual routes.
-Customize Menu and editing the filters remain open.
+### Customize Menu... (Import Menu Customization)
 
-The drag-and-drop checkbox and exclusions follow the archived 2016 window and
+- Left: a combo (File Types, User Themes, All) and a list with Name and Extension. A type the menu already has
+  is grey but can be selected. The first row is selected when the window opens. User Themes lists saved themes
+  (seen: `impBin2d:<Last used>...`). The list has no separator entry.
+- Middle: the arrow buttons with the tooltips Add Menu and Remove Menu.
+- Right: "File:Import:menu", Reset, up and down arrows, a list with Name and Tooltips (separators are rows
+  `----- Separator -----`), then the box Show "Add/Remove File Types..." menu (ticked). OK and Cancel.
+- Nothing is selected on the right when the window opens; Remove, up and down are greyed.
+- Add puts the left type after the selected row, or at the end when none is selected, and selects it.
+  A type already in the menu is not added (seen once: the highlight then covered two menu rows; not explained).
+- Remove deletes the selected row (also a separator); the row that takes its place is selected.
+- Up and down move the selected row and are greyed at the two ends.
+- Reset gives the factory menu; the selected row number stays.
+- Unticking the box opens "Reminder Message": `You can open the dialog from "Tools:Import Filter Manager" menu
+  item.`, a box "Do not show this message in the future" and OK.
+- The factory File > Import menu ends with a separator and Add/Remove File Types....
+
+Argos (`dialogs/import_menu.rs`, `argos_io::import_menu`) has the same window for the file types its own menu
+has, opened by Customize Menu... and by File > Import > Add/Remove File Types.... The menu is saved on OK as
+`import-menu.json` beside the drop settings and applies to the File > Import menu; Cancel discards it. User
+Themes and All are greyed: Argos cannot put a saved theme in the menu.
+
+### Edit (Import and Export: iwFilter), measured on the ASCII filter only
+
+Top to bottom: "Make an X-Function import filter"; Filter Name (the path of `ASCII.oif`); Format Name (ASCII);
+the open group General Import Setting: File Name Filter (`*.txt;*.dat;*.asc`), Drag&Drop Exclusion (empty),
+Filter Description, Page Type (Worksheet), Show Filter in File:Open List (off), Open XF Dialog (off), Script
+after Each File Imported, Script after All Files Imported; the open group Special Import Setting: Add Sparklines
+(`Yes(if less than 50 columns)`), Import Mode (Replace Existing Data), Template Name with a `...` button, and
+the closed groups File Structure, Columns, Header Lines, (Re)Naming Worksheet and Workbook, Partial Import and
+Miscellaneous. Buttons: Load..., Save As..., Save (greyed until a change) and Close.
+
+The window showed only in a normally started Origin, not in the COM-started one the dialog helpers use.
+
+Argos's Edit window has these controls in this order. Its importers are built in, so only the Drag&Drop
+Exclusion can be changed (Save keeps it at once; Close discards); the rest is greyed or empty.
+
+### Argos's Filter Manager
+
+`dialogs/filter_manager.rs` lists ASCII, CH Instruments, CSV and Excel, with each import window's saved dialog
+themes and Delete below (Argos's own). Origin project and window files are not filters here.
+
+**Drag & Drop** (the Supported column) starts ticked for all four. **Drag&Drop Exclusion** accepts file names and
+`*` and `?` patterns, separated by semicolons and matched against the file name without regard to case. Apply
+saves the preferences to the Argos profile and takes effect for the next drop. Cancel discards edits made since
+the last Apply. A mixed drop continues with the accepted files and reports each skipped file in the Messages Log.
+
+Argos uses the displayed extension groups. For `.txt`, a CH Instruments signature in the first 256 KiB takes
+precedence over ASCII. Excel uses its usual extension and file signature check. Project and window files, other
+formats, explicit imports and Re-Import follow their usual routes.
+
+The drag-and-drop tick and exclusions follow the archived 2016 window and
 [OriginLab's Import Filter Manager documentation](https://docs.originlab.com/origin-help/intro-importfilter-manager/).
+
+Not measured: that File > Import > Add/Remove File Types... opens this same window (the clicks did not reach it in
+Origin's shortened menus; the reminder text above points to the manager for the same window), Load... and Save
+As... of the Edit window, the Edit window of the other filters, whether OK of the
+customization window changes the menu without a restart, and whether "Do not show this message" is kept when
+the window is cancelled.

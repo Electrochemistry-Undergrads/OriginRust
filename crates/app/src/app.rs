@@ -79,6 +79,7 @@ use crate::dialogs::go_to::{GoToDialog, GoToOutcome};
 use crate::dialogs::graph_props::{GraphPropsDialog, PropsTab};
 use crate::dialogs::import::{ImportDialog, ImportOutcome, ImportRequest};
 use crate::dialogs::import_excel::{ExcelImportDialog, split_excel};
+use crate::dialogs::import_menu::{ImportMenuDialog, ImportMenuOutcome};
 use crate::dialogs::import_theme::Themed;
 use crate::dialogs::import_wizard::{ImportWizard, WizardPage};
 use crate::dialogs::label_panels::{LabelPanelsDialog, Outcome as LabelPanelsOutcome};
@@ -167,7 +168,8 @@ pub struct Startup {
     /// The folder of saved dialog settings (`import-themes`: importer files and separate graph-export
     /// files); `None` hides the theme rows and writes nothing (tests pass a temporary folder).
     pub themes_dir: Option<PathBuf>,
-    /// Where Filter Manager saves drag-and-drop preferences. None keeps them in memory.
+    /// Where Filter Manager saves drag-and-drop preferences; the File > Import menu is saved beside
+    /// it (`import-menu.json`). None keeps both in memory.
     pub import_filters_path: Option<PathBuf>,
     /// The folder of the user graph templates (File > Save Template As, Plot > User Templates);
     /// `None` greys both and writes nothing (tests pass a temporary folder).
@@ -405,6 +407,9 @@ pub struct ArgosApp {
     fit_organizer: Option<crate::dialogs::fit_organizer::FitOrganizer>,
     /// Tools > Import Filters Manager.
     filter_manager: Option<FilterManager>,
+    /// File > Import's file types, and their customization window while it is open.
+    import_menu: argos_io::import_menu::ImportMenu,
+    import_menu_dialog: Option<ImportMenuDialog>,
     drop_import_settings: argos_io::import_filters::DropSettings,
     /// The Project Explorer's active folder when last checked, so that a change brings a window of the
     /// new folder forward (View Windows, T100).
@@ -621,6 +626,10 @@ impl ArgosApp {
             system_templates: None,
             fit_organizer: None,
             filter_manager: None,
+            import_menu: import_menu_path(&startup)
+                .map(|path| argos_io::import_menu::ImportMenu::load(&path))
+                .unwrap_or_default(),
+            import_menu_dialog: None,
             drop_import_settings: startup
                 .import_filters_path
                 .as_deref()
@@ -2984,6 +2993,9 @@ impl ArgosApp {
             Action::FilterManager => {
                 self.filter_manager =
                     Some(FilterManager::new(self.startup.themes_dir.clone(), self.drop_import_settings.clone()));
+            }
+            Action::CustomizeImportMenu => {
+                self.import_menu_dialog = Some(ImportMenuDialog::new(self.import_menu.clone()));
             }
             Action::SystemTemplates { book, columns } => {
                 self.system_templates =
@@ -8489,6 +8501,7 @@ impl ArgosApp {
                 .and_then(|b| self.books.get(&b))
                 .is_some_and(|s| matches!(s.sel, Sel::Columns | Sel::All)),
             imported: book.and_then(|b| project.workbook(b)).is_some_and(|b| reimport_kind(b).is_some()),
+            import_menu: Some(&self.import_menu),
             undo: self.doc.undo_label(),
             redo: self.doc.redo_label(),
             undo_ai: self.can_undo_ai_changes(),
@@ -8878,6 +8891,7 @@ impl ArgosApp {
             || self.system_templates.is_some()
             || self.fit_organizer.is_some()
             || self.filter_manager.is_some()
+            || self.import_menu_dialog.is_some()
             || self.show_x.is_some()
             || self.power.is_some()
             || self.find.is_some()
@@ -8891,6 +8905,22 @@ impl ArgosApp {
             || self.autosave_dialog.is_some()
             || self.recovery_offer.is_some()
             || self.switcher.is_some()
+    }
+
+    fn show_import_menu(&mut self, ctx: &egui::Context) {
+        let Some(dialog) = &mut self.import_menu_dialog else { return };
+        match dialog.show(ctx) {
+            ImportMenuOutcome::Open => return,
+            ImportMenuOutcome::Cancel => {}
+            ImportMenuOutcome::Ok(menu) => {
+                let saved = import_menu_path(&self.startup).map_or(Ok(()), |path| menu.save(&path));
+                if let Err(error) = saved {
+                    self.warn(format!("Could not save the Import menu: {error}"));
+                }
+                self.import_menu = menu;
+            }
+        }
+        self.import_menu_dialog = None;
     }
 
     fn menu_bar(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
@@ -9810,9 +9840,14 @@ impl ArgosApp {
         {
             self.fit_organizer = None;
         }
+        // The customization window is above Filter Manager and takes its keys first.
+        self.show_import_menu(ctx);
         if let Some(manager) = &mut self.filter_manager {
-            match manager.show(ctx, &self.drop_import_settings) {
+            match manager.show(ctx, &self.drop_import_settings, self.import_menu_dialog.is_some()) {
                 FilterManagerOutcome::Open => {}
+                FilterManagerOutcome::CustomizeMenu => {
+                    self.import_menu_dialog = Some(ImportMenuDialog::new(self.import_menu.clone()));
+                }
                 FilterManagerOutcome::Close => self.filter_manager = None,
                 FilterManagerOutcome::Apply(settings) => {
                     let saved = self.startup.import_filters_path.as_deref().map_or(Ok(()), |path| settings.save(path));
@@ -11134,6 +11169,11 @@ fn sampling_from_x(project: &argos_core::Project, column: ColumnId) -> Option<cr
 /// A PDF file, by its extension (T463).
 pub(crate) fn is_pdf(path: &Path) -> bool {
     path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("pdf"))
+}
+
+/// The File > Import menu's file, beside Filter Manager's.
+fn import_menu_path(startup: &Startup) -> Option<PathBuf> {
+    startup.import_filters_path.as_ref().map(|path| path.with_file_name("import-menu.json"))
 }
 
 /// The status line after a re-import (T98): the file, the size, and the columns not added or emptied.

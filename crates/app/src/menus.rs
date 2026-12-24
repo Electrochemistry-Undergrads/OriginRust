@@ -35,6 +35,7 @@ use argos_core::graph::{LockPosition, PageGrid, PlotKind, Stack};
 use argos_core::sheetops::{MaskOp, MoveTo};
 use argos_core::template::Template;
 use argos_core::{ColumnId, Designation, WindowId};
+use argos_io::import_menu::{ImportItem, ImportMenu};
 use eframe::egui::{
     self, Color32, Key, KeyboardShortcut, Modifiers, Stroke, TextStyle,
     text::{LayoutJob, TextFormat},
@@ -411,6 +412,8 @@ pub enum Cmd {
     FitOrganizer,
     /// Tools > Import Filters Manager... (T106).
     FilterManager,
+    /// File > Import > Add/Remove File Types... (T106): Import Menu Customization.
+    CustomizeImportMenu,
     /// Edit > Replace... (Ctrl+H) in a workbook.
     ReplaceInSheets,
     ExportGraph,
@@ -964,6 +967,8 @@ pub struct MenuContext<'a> {
     pub whole_columns: bool,
     /// True when the active workbook was imported from a data file (Re-Import, T98).
     pub imported: bool,
+    /// What File > Import shows; None gives the factory list.
+    pub import_menu: Option<&'a ImportMenu>,
     /// True when the active workbook has selected cells, columns or rows (Copy, Cut, Paste and
     /// Clear act on them).
     pub cells: bool,
@@ -1395,9 +1400,11 @@ fn file_menu(kind: WindowKind) -> Vec<Entry> {
                     keyed("Import Wi&zard...", ctrl(Key::Num3), Cmd::ImportWizard),
                     keyed("Single &ASCII...", ctrl(Key::K), Cmd::Import),
                     item("&Multiple ASCII...", Cmd::ImportMultiple),
+                    sep(),
                     item("Comma &Delimited (CSV)...", Cmd::ImportCsv),
                     item("&Excel (XLS, XLSX, XLSM)...", Cmd::ImportExcel),
                     item("&PDF Tables...", Cmd::ImportPdf),
+                    sep(),
                 ],
                 vec![item("Image...", Cmd::ImportImage), item("Binary 2D Array...", Cmd::ImportBinary2d)],
                 // Origin's graph File menu has no Re-Import items.
@@ -4005,6 +4012,7 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         Cmd::NewFromTemplateFile => Action::NewFromTemplate(None),
         Cmd::FitOrganizer => Action::FitOrganizer,
         Cmd::FilterManager => Action::FilterManager,
+        Cmd::CustomizeImportMenu => Action::CustomizeImportMenu,
         Cmd::SystemTemplates => Action::SystemTemplates { book: book?, columns: c.selected.to_vec() },
         Cmd::BatchPlot(columns) => Action::BatchPlot { graph: c.graph.ok_or(NEED_GRAPH)?, columns: *columns },
         Cmd::GraphMaker => Action::GraphMaker { book: book? },
@@ -4726,6 +4734,43 @@ pub fn show_bar(ui: &mut egui::Ui, c: &MenuContext, actions: &mut Vec<Action>) {
     });
 }
 
+fn import_item(entry: &Entry) -> Option<ImportItem> {
+    let Entry::Item(Item { cmd: Some(cmd), .. }) = entry else { return None };
+    Some(match cmd {
+        Cmd::ImportWizard => ImportItem::Wizard,
+        Cmd::Import => ImportItem::Ascii,
+        Cmd::ImportMultiple => ImportItem::Multiple,
+        Cmd::ImportCsv => ImportItem::Csv,
+        Cmd::ImportExcel => ImportItem::Excel,
+        Cmd::ImportPdf => ImportItem::Pdf,
+        Cmd::ImportImage => ImportItem::Image,
+        Cmd::ImportBinary2d => ImportItem::Binary2d,
+        _ => return None,
+    })
+}
+
+/// The Import submenu as `menu` arranges it: its file types and separators, then "Add/Remove File
+/// Types..." after a separator, then the fixed entries (Re-Import, Recent Imports). Separators left
+/// at the start or beside each other by removed types are dropped.
+fn import_entries(entries: &[Entry], menu: &ImportMenu) -> Vec<Entry> {
+    let end = entries.iter().rposition(|e| import_item(e).is_some()).map_or(0, |i| i + 1);
+    // The static menu's separator after the last type belongs to the types.
+    let rest = entries[end..].iter().skip_while(|e| matches!(e, Entry::Separator));
+    let types = menu.items.iter().filter_map(|slot| match slot {
+        None => Some(sep()),
+        Some(wanted) => entries.iter().find(|e| import_item(e) == Some(*wanted)).cloned(),
+    });
+    let add_remove = menu.add_remove.then(|| [sep(), item("Add/Remove File Types...", Cmd::CustomizeImportMenu)]);
+    let mut out: Vec<Entry> = Vec::new();
+    for entry in types.chain(add_remove.into_iter().flatten()).chain([sep()]).chain(rest.cloned()) {
+        let doubled = matches!(entry, Entry::Separator) && matches!(out.last(), None | Some(Entry::Separator));
+        if !doubled {
+            out.push(entry);
+        }
+    }
+    out
+}
+
 /// `used` is the menu the entries belong to when it keeps a Most Recently Used list: a command run
 /// from it is recorded there.
 fn show_entries(
@@ -4741,9 +4786,11 @@ fn show_entries(
                 ui.separator();
             }
             Entry::Submenu(s) => {
+                // File > Import shows the file types the user chose (Import Menu Customization).
+                let custom = c.import_menu.filter(|_| s.label == "&Import").map(|m| import_entries(&s.entries, m));
                 let response = ui.menu_button(label_job(ui, &s.label, true), |ui| {
                     ui.set_min_width(160.0);
-                    show_entries(ui, &s.entries, c, actions, used);
+                    show_entries(ui, custom.as_deref().unwrap_or(&s.entries), c, actions, used);
                 });
                 // `--show menu:File>Recent Projects` holds the submenu open for a picture.
                 if c.open.is_some_and(|o| o.split('>').skip(1).any(|sub| sub == plain(&s.label))) {
@@ -5281,6 +5328,7 @@ mod tests {
             cells: false,
             whole_columns: false,
             imported: false,
+            import_menu: None,
             undo: None,
             redo: None,
             undo_ai: false,

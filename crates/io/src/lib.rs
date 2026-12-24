@@ -25,6 +25,7 @@ pub mod heka;
 pub mod igor;
 pub mod image_import;
 pub mod import_filters;
+pub mod import_menu;
 pub mod isf;
 pub mod ivium;
 pub mod jcamp;

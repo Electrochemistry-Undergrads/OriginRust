@@ -19,6 +19,7 @@ mod conic;
 use self::conic::{End, Foot};
 use crate::dist::{t_critical, t_two_sided_p};
 use crate::report::{FitError, FitReport, FitStatus, Parameter, Statistics};
+use crate::rounding::{above, coefficient, rounding_ss};
 
 /// An implicit function of the Implicit category of Origin's fit window that Argos fits: Circle and Ellipse. PlaneMod
 /// (three variables) is not supported.
@@ -313,6 +314,9 @@ pub fn fit_implicit(
         _ => (vec![f64::NAN; np], [u; 4]),
     };
     let rss = found.as_ref().map_or(0.0, |s| s.rss) * u * u;
+    // Points on the curve but for rounding have no error, and a centre that is only rounding is 0.
+    let noise = rounding_ss(&vec![1.0; n], |i| xs[i].hypot(ys[i]), n as f64 * u * u);
+    let rss = above(rss, noise);
     let reduced = rss / dof as f64;
     let spread = found.as_ref().and_then(|s| s.spread.as_ref());
     let tcrit = t_critical(opts.confidence_level, dof);
@@ -332,7 +336,10 @@ pub fn fit_implicit(
             }
             _ => (f64::NAN, f64::NAN),
         };
-        let value = p[j];
+        let value = match spread {
+            Some(l) if rss == 0.0 => coefficient(p[j], noise, (scale[j] / u).powi(2) * l.row(j).norm_squared()),
+            _ => p[j],
+        };
         let t = value / se;
         params.push(Parameter {
             name: (*name).to_string(),

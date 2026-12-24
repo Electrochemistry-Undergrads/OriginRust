@@ -4,8 +4,8 @@
 //! Bonferroni, Sidak, Fisher's least significant difference, Scheffe) follow what Origin
 //! reports for "One-Way ANOVA" (see `docs/spec/statistics.md`).
 
-use crate::hypothesis::SampleStats;
-use crate::util::{centred, mean, rounding_ss};
+use crate::hypothesis::{SampleStats, mean_rounding};
+use crate::util::{centred, largest, mean, rounding_at};
 use statrs::distribution::{ContinuousCDF, FisherSnedecor, Normal, StudentsT};
 use statrs::function::gamma::ln_gamma;
 
@@ -153,6 +153,33 @@ impl std::fmt::Display for AnovaError {
     }
 }
 
+/// The sums of squares between and within groups of numbers rounded at `level`; one that is rounding is 0. They are
+/// those of the numbers about their mean: means near 1e12 have few digits left for them.
+pub(crate) fn sums_of_squares(groups: &[Vec<f64>], level: f64) -> (f64, f64) {
+    let about = centred(&groups.concat());
+    let (mut between, mut within, mut rest) = (0.0, 0.0, &about[..]);
+    for g in groups {
+        let (group, after) = rest.split_at(g.len());
+        between += g.len() as f64 * mean(group).powi(2);
+        within += centred(group).iter().map(|v| v * v).sum::<f64>();
+        rest = after;
+    }
+    let noise = rounding_at(about.len(), level, about.iter().map(|v| v * v).sum());
+    let above_noise = |ss: f64| if ss <= noise { 0.0 } else { ss };
+    (above_noise(between), above_noise(within))
+}
+
+/// The upper tail of F; 0 for an infinite F (no error) and NaN for one that does not exist (0/0, no degrees of freedom).
+pub(crate) fn f_probability(f: f64, df1: f64, df2: f64) -> f64 {
+    if f.is_nan() {
+        f64::NAN
+    } else if f.is_infinite() {
+        0.0
+    } else {
+        FisherSnedecor::new(df1, df2).map_or(f64::NAN, |d| d.sf(f))
+    }
+}
+
 /// One-way ANOVA of the groups; NaN entries are ignored.
 pub fn anova_one_way(groups: &[&[f64]]) -> Result<Anova, AnovaError> {
     if groups.len() < 2 {
@@ -172,29 +199,13 @@ pub fn anova_one_way(groups: &[&[f64]]) -> Result<Anova, AnovaError> {
     } else {
         stats.iter().map(|s| s.mean * s.n as f64).sum::<f64>() / n
     };
-    let all: Vec<f64> = groups.iter().flat_map(|g| g.iter().copied()).filter(|v| !v.is_nan()).collect();
-    // The sums of squares are those of the numbers about their mean: means near 1e12 have few digits left for them.
-    let about = centred(&all);
-    let (mut ss_model, mut ss_error, mut rest) = (0.0, 0.0, &about[..]);
-    for s in &stats {
-        let (group, after) = rest.split_at(s.n);
-        ss_model += s.n as f64 * mean(group).powi(2);
-        ss_error += centred(group).iter().map(|v| v * v).sum::<f64>();
-        rest = after;
-    }
-    let noise = rounding_ss(&all, &about);
-    let above_noise = |ss: f64| if ss <= noise { 0.0 } else { ss };
-    let (ss_model, ss_error) = (above_noise(ss_model), above_noise(ss_error));
+    let numbers: Vec<Vec<f64>> = groups.iter().map(|g| g.iter().copied().filter(|v| !v.is_nan()).collect()).collect();
+    let level = numbers.iter().fold(0.0_f64, |m, g| m.max(largest(g)));
+    let (ss_model, ss_error) = sums_of_squares(&numbers, level);
     let (df_model, df_error) = (k - 1.0, n - k);
     let (ms_model, ms_error) = (ss_model / df_model, ss_error / df_error);
     let f = ms_model / ms_error;
-    let p = if f.is_nan() {
-        f64::NAN
-    } else if f.is_infinite() {
-        0.0
-    } else {
-        FisherSnedecor::new(df_model, df_error).map(|d| d.sf(f)).unwrap_or(f64::NAN)
-    };
+    let p = f_probability(f, df_model, df_error);
     let ss_total = ss_model + ss_error;
     let root_mse = ms_error.sqrt();
     Ok(Anova {
@@ -237,13 +248,13 @@ impl Anova {
     }
 }
 
-/// The rounding of a difference of two of the means; a sum of `n` numbers is rounded up to `n` times.
+/// The rounding of a difference of two of the means.
 fn mean_noise(levels: &[(usize, f64)]) -> f64 {
-    levels.iter().fold(0.0, |m, l| f64::max(m, (8 + l.0) as f64 * f64::EPSILON * l.1.abs()))
+    levels.iter().fold(0.0, |m, l| f64::max(m, mean_rounding(l.0, l.1.abs())))
 }
 
 /// The t statistic of a difference without error: 0 for equal means (up to rounding), infinite otherwise.
-fn exact_t(diff: f64, noise: f64) -> f64 {
+pub(crate) fn exact_t(diff: f64, noise: f64) -> f64 {
     if diff.abs() <= noise { 0.0 } else { f64::INFINITY.copysign(diff) }
 }
 
@@ -426,10 +437,17 @@ fn integrate(f: impl Fn(f64) -> f64, a: f64, b: f64, panels: usize) -> f64 {
     sum
 }
 
+/// A range whose probability, about `exp(-w^2 / 4)`, is below the smallest number. Without this limit the panels of the
+/// integrals grow with `w`: means that differ by 1E10 of their errors took hours (T762).
+const WIDEST_RANGE: f64 = 60.0;
+
 /// Probability that the range of `k` independent standard normal numbers is at most `w`.
 fn range_cdf(w: f64, k: f64) -> f64 {
     if w <= 0.0 {
         return 0.0;
+    }
+    if w > WIDEST_RANGE {
+        return 1.0;
     }
     let norm = Normal::new(0.0, 1.0).expect("standard normal");
     let phi = |z: f64| (-0.5 * z * z).exp() / (2.0 * std::f64::consts::PI).sqrt();
@@ -445,6 +463,9 @@ fn range_cdf(w: f64, k: f64) -> f64 {
 fn range_sf(w: f64, k: f64) -> f64 {
     if w <= 0.0 {
         return 1.0;
+    }
+    if w > WIDEST_RANGE {
+        return 0.0;
     }
     let norm = Normal::new(0.0, 1.0).expect("standard normal");
     let phi = |z: f64| (-0.5 * z * z).exp() / (2.0 * std::f64::consts::PI).sqrt();
@@ -508,7 +529,11 @@ pub fn ptukey_upper(q: f64, k: f64, df: f64) -> f64 {
     if !(lo.is_finite() && hi.is_finite()) {
         return 0.0;
     }
-    let (lo, hi) = ((lo - 0.01).max(0.0), hi + 0.01);
+    // A large `q` leaves only small scales, narrower than the steps of the scan.
+    let (lo, hi) = ((lo - 0.01).max(0.0), (hi + 0.01).min(WIDEST_RANGE / q));
+    if lo >= hi {
+        return 0.0;
+    }
     let density = |s: f64| if s <= 0.0 { 0.0 } else { ln_density(s).exp() };
     let panels = ((hi - lo) * (2.0 * df).sqrt()).ceil().clamp(8.0, 400.0) as usize;
     integrate(|s| density(s) * range_sf(q * s, k), lo, hi, panels).clamp(0.0, 1.0)

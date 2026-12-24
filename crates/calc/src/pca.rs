@@ -102,7 +102,7 @@ pub struct Pca {
 fn mean_sd(v: &[f64]) -> (f64, f64) {
     let n = v.len() as f64;
     let m = crate::util::mean(v);
-    let ss = v.iter().map(|x| (x - m) * (x - m)).sum::<f64>();
+    let ss = crate::util::spread(v);
     (m, if v.len() > 1 { (ss / (n - 1.0)).sqrt() } else { f64::NAN })
 }
 
@@ -110,6 +110,9 @@ fn mean_sd(v: &[f64]) -> (f64, f64) {
 fn cov_corr(a: &[f64], b: &[f64]) -> (f64, f64) {
     let (ma, sa) = mean_sd(a);
     let (mb, sb) = mean_sd(b);
+    if sa == 0.0 || sb == 0.0 {
+        return (0.0, f64::NAN);
+    }
     let n = a.len() as f64;
     let c = a.iter().zip(b).map(|(x, y)| (x - ma) * (y - mb)).sum::<f64>() / (n - 1.0);
     (c, c / (sa * sb))

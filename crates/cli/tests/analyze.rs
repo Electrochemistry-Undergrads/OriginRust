@@ -3519,6 +3519,49 @@ fn stats_percentiles_add_one_column_each() {
 }
 
 #[test]
+fn stats_and_rowstats_take_every_quantity_weights_and_a_divisor() {
+    // T763.
+    let dir = scratch("stats-weights");
+    let path = dir.join("weights.csv");
+    std::fs::write(&path, "a,b,w,e\n1,10,1,1\n2,20,1,2\n4,40,2,0\n").unwrap();
+    let file = path.to_str().unwrap();
+    let export = dir.join("out.csv");
+    let table = |extra: &[&str]| -> Vec<(String, String)> {
+        let mut args = vec!["analyze", "stats", file, "--export", export.to_str().unwrap()];
+        args.extend_from_slice(extra);
+        let (ok, _, err) = argos(&args);
+        assert!(ok, "{args:?}: {err}");
+        let text = std::fs::read_to_string(&export).unwrap();
+        let (first, last) = (text.lines().next().unwrap(), text.lines().last().unwrap());
+        first.split(',').map(str::to_string).zip(last.split(',').map(str::to_string)).collect()
+    };
+    let value = |t: &[(String, String)], name: &str| -> f64 {
+        t.iter().find(|c| c.0 == name).unwrap_or_else(|| panic!("{name}: {t:?}")).1.parse().unwrap()
+    };
+    let t = table(&["--y", "a", "--add", "every", "--weights", "w", "--divisor", "ws"]);
+    assert_eq!((value(&t, "Mean"), value(&t, "Sum of Weights"), value(&t, "Index of Maximum")), (2.75, 4.0, 3.0));
+    assert!((value(&t, "Variance") - 6.75 / 4.0).abs() < 1e-14);
+    let t = table(&["--y", "a", "--add", "css,geomean", "--weight-method", "statistical"]);
+    assert!((value(&t, "Mean") - 3.0 / 1.75).abs() < 1e-14 && (value(&t, "Geometric Mean") - 2.0).abs() < 1e-14);
+    for (extra, part) in [
+        (&["--weights", "e", "--weight-method", "instrumental"][..], "row 3: an error of 0"),
+        (&["--weight-method", "instrumental"][..], "needs the columns with the errors"),
+        (&["--weights", "w", "--weight-method", "statistical"][..], "leave the weight columns out"),
+        (&["--weights", "w,e,w"][..], "3 weight column(s) for 2 data column(s)"),
+    ] {
+        let mut args = vec!["analyze", "stats", file, "--y", "a,b"];
+        args.extend_from_slice(extra);
+        let (ok, _, err) = argos(&args);
+        assert!(!ok && err.contains(part), "{part}: {err}");
+    }
+    let (ok, out, err) = argos(&["analyze", "rowstats", file, "--y", "a,b,w", "--add", "range,indexmax,missing"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("Range") && out.contains("Index of Maximum"), "{out}");
+    let (ok, _, err) = argos(&["analyze", "rowstats", file, "--y", "a,b", "--add", "sumweights"]);
+    assert!(!ok && err.contains("unknown quantity") && !err.contains("sumweights, "), "{err}");
+}
+
+#[test]
 fn acceptance_sampling_designs_and_evaluates_plans_without_a_data_file() {
     // scipy (tools/acceptance-ref.py): AQL 1 %, LTPD 5 %, risks 5 % and 10 % give n 132, c 3.
     let (ok, out, err) = argos(&["analyze", "acceptance", "--aql", "0.01", "--ltpd", "0.05"]);

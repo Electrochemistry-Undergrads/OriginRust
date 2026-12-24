@@ -8,11 +8,13 @@
 //!   candidate (so that model has Cp = p + 1),
 //! - AIC `n ln(RSS/n) + 2 (k + 1)` and BIC `n ln(RSS/n) + (k + 1) ln n`,
 //!
-//! with `n` the rows used, `k` the predictors of the subset and `p` the candidates.
+//! with `n` the rows used, `k` the predictors of the subset and `p` the candidates. Subsets that explain Y without error
+//! have an RSS of 0 (T762), an AIC and a BIC of minus infinity and no Cp; the smallest of them is the best.
 
 use nalgebra::{DMatrix, DVector};
 
 use crate::report::FitError;
+use crate::rounding::{above, mean_and_spread, rounding_ss};
 
 /// Most candidate predictors (2^15 - 1 = 32767 subsets).
 pub const MAX_CANDIDATES: usize = 15;
@@ -67,11 +69,14 @@ pub fn best_subsets(xs: &[Vec<f64>], y: &[f64]) -> Result<SubsetResult, FitError
         return Err(FitError::TooFewPoints { have: n, need: p + 2 });
     }
     let yv: Vec<f64> = used.iter().map(|&i| y[i]).collect();
-    let mean = yv.iter().sum::<f64>() / n as f64;
-    let tss: f64 = yv.iter().map(|v| (v - mean) * (v - mean)).sum();
+    let ones = vec![1.0; n];
+    let (mean, tss) = mean_and_spread(&yv, &ones);
+    if tss == 0.0 {
+        return Err(FitError::Failed("y does not vary, so there is nothing for the predictors to explain".into()));
+    }
     // Each predictor minus its mean and divided by its length: the intercept drops out and neither an offset nor the
     // unit of a predictor matters. One without spread becomes 0 and adds nothing.
-    let columns: Vec<Vec<f64>> = xs
+    let (columns, length): (Vec<Vec<f64>>, Vec<f64>) = xs
         .iter()
         .map(|x| {
             let v: Vec<f64> = used.iter().map(|&i| x[i]).collect();
@@ -82,18 +87,24 @@ pub fn best_subsets(xs: &[Vec<f64>], y: &[f64]) -> Result<SubsetResult, FitError
             let centred: Vec<f64> = v.iter().map(|a| a - mean - rest).collect();
             let peak = centred.iter().fold(0.0f64, |m, a| m.max(a.abs()));
             if peak <= 4.0 * f64::EPSILON * largest {
-                return vec![0.0; n];
+                return (vec![0.0; n], 1.0);
             }
             let length = peak * centred.iter().map(|a| (a / peak).powi(2)).sum::<f64>().sqrt();
-            centred.iter().map(|a| a / length).collect()
+            (centred.iter().map(|a| a / length).collect(), length)
         })
-        .collect();
+        .unzip();
     let rss_of = |vars: &[usize]| -> Result<f64, FitError> {
         let a = DMatrix::from_fn(n, vars.len(), |r, c| columns[vars[c]][r]);
         let b = DVector::from_iterator(n, yv.iter().map(|v| v - mean));
         let svd = a.clone().svd(true, true);
-        let coef = svd.solve(&b, 1e-10).map_err(|e| FitError::Failed(e.to_string()))?;
-        Ok((b - a * coef).norm_squared())
+        let mut coef = svd.solve(&b, 1e-10).map_err(|e| FitError::Failed(e.to_string()))?;
+        // Once more on what the first solution leaves: exact data then leave only the rounding of the data.
+        coef += svd.solve(&(&b - &a * &coef), 1e-10).map_err(|e| FitError::Failed(e.to_string()))?;
+        let level = |r: usize| {
+            yv[r].abs() + vars.iter().zip(&coef).map(|(&j, c)| (c * xs[j][used[r]] / length[j]).abs()).sum::<f64>()
+        };
+        let noise = rounding_ss(&ones, level, tss);
+        Ok(above((b - a * &coef).norm_squared(), noise))
     };
     let all: Vec<usize> = (0..p).collect();
     let full_rss = rss_of(&all)?;
@@ -104,12 +115,13 @@ pub fn best_subsets(xs: &[Vec<f64>], y: &[f64]) -> Result<SubsetResult, FitError
         let k = vars.len();
         let rss = if k == p { full_rss } else { rss_of(&vars)? };
         let nf = n as f64;
-        let ln = (rss / nf).max(f64::MIN_POSITIVE).ln();
+        // Minus infinity for predictors that explain y without error.
+        let ln = (rss / nf).ln();
         models.push(SubsetModel {
             rss,
             r_squared: 1.0 - rss / tss,
             adj_r_squared: 1.0 - (rss / (n - k - 1) as f64) / (tss / (n - 1) as f64),
-            cp: if s2 > 0.0 { rss / s2 - nf + 2.0 * (k + 1) as f64 } else { f64::NAN },
+            cp: rss / s2 - nf + 2.0 * (k + 1) as f64,
             aic: nf * ln + 2.0 * (k + 1) as f64,
             bic: nf * ln + (k + 1) as f64 * nf.ln(),
             vars,
@@ -126,9 +138,10 @@ pub fn best_subsets(xs: &[Vec<f64>], y: &[f64]) -> Result<SubsetResult, FitError
         i
     };
     let best_adj_r2 = best(&|a, b| a.adj_r_squared > b.adj_r_squared);
-    let best_cp = best(&|a, b| a.cp < b.cp);
     let best_aic = best(&|a, b| a.aic < b.aic);
     let best_bic = best(&|a, b| a.bic < b.bic);
+    // Without an error of the full model Cp is infinite or, for the subsets without error themselves, 0/0.
+    let best_cp = if s2 > 0.0 { best(&|a, b| a.cp < b.cp) } else { best_bic };
     Ok(SubsetResult { models, n, best_adj_r2, best_cp, best_aic, best_bic })
 }
 

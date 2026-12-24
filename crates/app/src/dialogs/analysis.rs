@@ -6,6 +6,7 @@
 //! tool will work on, the tool's own options, and the row range. OK runs the
 //! tool as one undoable step.
 
+use super::descriptive_options::DescriptiveState;
 use super::frame::{
     DialogButton, description_row, dialog_theme_row, ok_cancel_apply, preview_area, read_only_box, tree_node,
 };
@@ -18,8 +19,8 @@ use argos_core::analysis::{
     AnovaSpec, BinSize, CorrelationSpec, CrosstabSpec, DiscSort, DiscreteFreqSpec, FreqOptions, FriedmanSpec,
     GraphArrangement, GraphSummarySpec, HistogramSpec, KruskalWallisSpec, KsTwoSampleSpec, MannWhitneySpec,
     MeansComparison, MedianTestSpec, NormalitySpec, OutlierSpec, PoissonTestKind, PoissonTestSpec, PropPowerSpec,
-    PropTestKind, PropTestSpec, RowStatsSpec, SignTestSpec, SignedRankKind, SignedRankSpec, StatisticsSpec, TTestKind,
-    TTestSpec, Tail, TwoWayAnovaSpec, TwoWayLayout, VarTestKind, VarTestSpec,
+    PropTestKind, PropTestSpec, RowStatsSpec, SignTestSpec, SignedRankKind, SignedRankSpec, TTestKind, TTestSpec, Tail,
+    TwoWayAnovaSpec, TwoWayLayout, VarTestKind, VarTestSpec,
 };
 use argos_core::analysis::{
     AreaType, BaselineSpec, Boundary, ColumnMathSpec, ConvolutionSpec, CrossingIndex, CurveMathSpec, CurveOp,
@@ -778,10 +779,8 @@ struct StatsOptions {
     spearman: bool,
     kendall: bool,
     listwise: bool,
-    /// Statistics on Columns: which quantities to write.
-    desc: StatisticsSpec,
-    /// Statistics on Columns: the Percentiles (%) box, numbers separated by spaces or commas (T244).
-    percentiles: String,
+    /// Statistics on Columns.
+    desc: DescriptiveState,
     /// Statistics on Rows: which quantities to add.
     rows: RowStatsSpec,
     /// Stem-and-leaf options (T275); the leaf unit comes from `stem_auto_unit` and `stem_unit`.
@@ -848,8 +847,7 @@ impl Default for StatsOptions {
             spearman: false,
             kendall: false,
             listwise: false,
-            desc: StatisticsSpec::default(),
-            percentiles: String::new(),
+            desc: DescriptiveState::default(),
             rows: RowStatsSpec::default(),
             stem: StemLeafOptions::default(),
             stem_auto_unit: true,
@@ -2547,11 +2545,7 @@ impl AnalysisDialog {
                     peak_curves: false,
                 }),
             }),
-            AnalysisKind::Statistics => {
-                let mut spec = self.stats.desc.clone();
-                spec.percentiles = parse_percentiles(&self.stats.percentiles)?;
-                Tool::Statistics(spec)
-            }
+            AnalysisKind::Statistics => Tool::Statistics(self.stats.desc.spec(&self.sheet_columns, &self.columns)?),
             AnalysisKind::TTest => Tool::TTest(TTestSpec {
                 kind: match self.stats.ttest {
                     0 => TTestKind::OneSample { mean: self.stats.mean },
@@ -3273,43 +3267,7 @@ impl AnalysisDialog {
                     self.peaks.max_half_width = limited.then_some(w);
                 });
             }
-            AnalysisKind::Statistics => {
-                let d = &mut self.stats.desc;
-                ui.label("Quantities");
-                ui.horizontal_wrapped(|ui| {
-                    ui.checkbox(&mut d.n, "N");
-                    ui.checkbox(&mut d.missing, "Missing");
-                    ui.checkbox(&mut d.mean, "Mean");
-                    ui.checkbox(&mut d.sd, "SD");
-                    ui.checkbox(&mut d.sem, "SEM");
-                    ui.checkbox(&mut d.sum, "Sum");
-                });
-                ui.horizontal_wrapped(|ui| {
-                    ui.checkbox(&mut d.min, "Minimum");
-                    ui.checkbox(&mut d.q1, "Q1");
-                    ui.checkbox(&mut d.median, "Median");
-                    ui.checkbox(&mut d.q3, "Q3");
-                    ui.checkbox(&mut d.max, "Maximum");
-                    ui.checkbox(&mut d.iqr, "IQR");
-                });
-                ui.horizontal_wrapped(|ui| {
-                    ui.checkbox(&mut d.variance, "Variance");
-                    ui.checkbox(&mut d.skewness, "Skewness");
-                    ui.checkbox(&mut d.kurtosis, "Kurtosis");
-                    ui.checkbox(&mut d.cv, "Coefficient of variation");
-                });
-                ui.horizontal(|ui| {
-                    ui.checkbox(&mut d.confidence_limits, "Confidence limits of the mean, level");
-                    ui.add_enabled(d.confidence_limits, DragValue::new(&mut d.level).speed(0.001).range(0.5..=0.9999));
-                });
-                // T244: any percentiles, one result column each.
-                ui.horizontal(|ui| {
-                    let name = ui.label("Percentiles (%)");
-                    ui.add(egui::TextEdit::singleline(&mut self.stats.percentiles).desired_width(160.0))
-                        .labelled_by(name.id)
-                        .on_hover_text("For example 5 95 or 2.5, 97.5; empty for none");
-                });
-            }
+            AnalysisKind::Statistics => self.stats.desc.ui(ui, &self.sheet_columns, &self.columns),
             AnalysisKind::TTest => {
                 let st = &mut self.stats;
                 ui.horizontal(|ui| {
@@ -3767,22 +3725,7 @@ impl AnalysisDialog {
                     });
                 }
             }
-            AnalysisKind::RowStatistics => {
-                let r = &mut self.stats.rows;
-                ui.label("Statistics of each row across the chosen columns, added as new columns.");
-                ui.horizontal_wrapped(|ui| {
-                    ui.checkbox(&mut r.mean, "Mean");
-                    ui.checkbox(&mut r.sd, "Standard deviation");
-                    ui.checkbox(&mut r.sem, "SE of mean");
-                    ui.checkbox(&mut r.min, "Minimum");
-                    ui.checkbox(&mut r.q1, "Q1");
-                    ui.checkbox(&mut r.median, "Median");
-                    ui.checkbox(&mut r.q3, "Q3");
-                    ui.checkbox(&mut r.max, "Maximum");
-                    ui.checkbox(&mut r.n, "Number of points");
-                    ui.checkbox(&mut r.sum, "Sum");
-                });
-            }
+            AnalysisKind::RowStatistics => super::descriptive_options::row_quantities(ui, &mut self.stats.rows),
             AnalysisKind::Correlation => {
                 let st = &mut self.stats;
                 ui.horizontal(|ui| {
@@ -4297,7 +4240,7 @@ impl AnalysisDialog {
             AnalysisKind::Peaks => "Peak positions and heights in a new sheet",
             AnalysisKind::PeakChain => "Peaks, areas and fit results in a new sheet; the baseline beside the data",
             AnalysisKind::Statistics => {
-                "The chosen quantities (count, mean, SD, SEM, quartiles, variance, skewness, confidence limits, ...)                  in a new sheet"
+                "The chosen quantities (count, mean, SD, SEM, quartiles, variance, skewness, confidence limits, ...) in a new sheet"
             }
             AnalysisKind::TTest => "The statistic, p-value and confidence interval in a new sheet",
             AnalysisKind::VarTestOne | AnalysisKind::VarTestTwo => {

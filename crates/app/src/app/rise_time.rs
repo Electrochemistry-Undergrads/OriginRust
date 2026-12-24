@@ -4,7 +4,7 @@
 use super::ArgosApp;
 use crate::dialogs::frame::DialogButton;
 use crate::gadget::{GadgetKind, GadgetOp, Integrator, gadget_xy, plot_name};
-use crate::gadget_rise::{RisePrefs, prefs_window, report_book, write_results};
+use crate::gadget_rise::{Measured, RisePrefs, date_format, prefs_window, report_book, report_sheet, write_results};
 use argos_calc::risetime::RiseError;
 use argos_core::{Project, WindowId};
 use eframe::egui;
@@ -55,6 +55,7 @@ impl ArgosApp {
             graph,
             from: g.x0.min(g.x1),
             to: g.x0.max(g.x1),
+            seen: (g.x0, g.x1, g.rise.fixed),
             settings: g.rise,
             tab: Default::default(),
             starting,
@@ -75,7 +76,21 @@ impl ArgosApp {
                 }
             }
             GadgetOp::GoToReport => match report_book(self.doc.project(), graph) {
-                Some(book) => self.focus(book),
+                Some(book) => {
+                    self.focus(book);
+                    let project = self.doc.project();
+                    let shown = project.workbook(book).map(|b| b.active_sheet);
+                    if let Some(sheet) = report_sheet(project, book).filter(|s| Some(*s) != shown) {
+                        if let Some(state) = self.books.get_mut(&book) {
+                            state.clear_selection();
+                        }
+                        self.doc.adjust_view(|p| {
+                            if let Some(b) = p.workbook_mut(book) {
+                                b.active_sheet = sheet;
+                            }
+                        });
+                    }
+                }
                 None => self.warn("Rise Time: there is no report worksheet yet; use New Output first"),
             },
             GadgetOp::NewOutput => {
@@ -102,13 +117,16 @@ impl ArgosApp {
                 .ok_or(RiseError::TooFewPoints)
                 .and_then(|(x, y)| g.rise(&x, &y))
             {
-                Ok(r) => results.push((name, r)),
+                Ok(result) => {
+                    let dates = date_format(project, graph, g.layer, g.plot);
+                    results.push(Measured { name, dates, result });
+                }
                 Err(e) => failed.push(format!("{name}: {e}")),
             }
         }
         if settings.log {
-            for (name, r) in &results {
-                let mut lines = settings.log_lines(name, r);
+            for m in &results {
+                let mut lines = settings.log_lines(m);
                 let title = lines.remove(0);
                 self.logs.result(title, lines);
             }
@@ -134,6 +152,7 @@ impl ArgosApp {
             self.rise_prefs = None;
             return;
         };
+        p.follow(g.x0, g.x1, g.rise.fixed);
         (g.x0, g.x1, g.rise) = (p.from, p.to, p.settings);
         let found = gadget_xy(self.doc.project(), p.graph, g.layer, g.plot)
             .ok_or(RiseError::TooFewPoints)

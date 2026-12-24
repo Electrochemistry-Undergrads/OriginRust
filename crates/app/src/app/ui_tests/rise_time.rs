@@ -16,7 +16,12 @@ fn open_steps(tag: &str) -> (App, WindowId) {
         let w = 1.0 + (2.0 * (t - 3.0)).clamp(0.0, 4.0);
         text.push_str(&format!("{t},{v},{w}\n"));
     }
-    let mut h = start(vec![csv_file(&format!("rise-{tag}"), tag, &text)]);
+    open_text(tag, &text)
+}
+
+/// A graph of the CSV `text` with the gadget opened from the menu; the settings window is still there.
+fn open_text(tag: &str, text: &str) -> (App, WindowId) {
+    let mut h = start(vec![csv_file(&format!("rise-{tag}"), tag, text)]);
     show_window(&mut h, &format!("Graph1 - {tag}"));
     menu(&mut h, "Gadgets", "Rise Time...");
     let graph = graph(&h).id;
@@ -199,4 +204,85 @@ fn the_menu_changes_the_data_fixes_the_range_and_goes_to_the_report() {
     let book = crate::gadget_rise::report_book(project(&h), graph).unwrap();
     gadget_menu(&mut h, graph, "Go to Report Worksheet");
     assert_eq!(h.state().workspace.active(), Some(book));
+}
+
+#[test]
+fn times_on_a_date_axis_are_written_as_dates() {
+    // Every hour from 2024-01-01; from 0 at 05:00 to 10 at 15:00, so 10 % at 06:00 and 90 % at 14:00.
+    let mut text = String::from("t,v\n");
+    for i in 0..48 {
+        let v = (f64::from(i) - 5.0).clamp(0.0, 10.0);
+        text.push_str(&format!("2024-01-{:02} {:02}:00:00,{v}\n", 1 + i / 24, i % 24));
+    }
+    let (mut h, graph) = open_text("dates", &text);
+    click(&mut h, "OK");
+    gadget_menu(&mut h, graph, "Expand to Full Plot(s) Range");
+    gadget_menu(&mut h, graph, "New Output");
+    let lines = &h.state().logs.results[0].lines;
+    let shown = |start: &str| lines.iter().find(|l| l.contains(start)).unwrap().clone();
+    assert!(shown("(T1)").ends_with(" 2024-01-01 06:00:00.000"), "{lines:?}");
+    assert!(shown("(T2)").ends_with(" 2024-01-01 14:00:00.000"), "{lines:?}");
+    assert!(shown("(dT)").ends_with(" 0.33333"), "the distance stays a number of days: {lines:?}");
+    let book = crate::gadget_rise::report_book(project(&h), graph).unwrap();
+    let sheet = &project(&h).workbook(book).unwrap().sheets[0];
+    assert_eq!(sheet.columns[5].shown_text(0), "2024-01-01 06:00:00.000");
+    assert_eq!(sheet.columns[6].shown_text(0), "2024-01-01 14:00:00.000");
+    assert!(!sheet.columns[7].format.is_date_time());
+}
+
+#[test]
+fn the_window_follows_the_range_on_the_graph() {
+    let (mut h, graph) = open_steps("follow");
+    let before = gadget(&h, graph);
+    let range = h.state().graphs[&graph].gadget_rect.unwrap();
+    // The window lies over the right part of the range.
+    let grab = egui::pos2(range.left() + 20.0, range.bottom() - 20.0);
+    drag(&mut h, grab, grab + egui::vec2(40.0, 0.0));
+    let moved = gadget(&h, graph);
+    assert!(moved.x0 > before.x0 && moved.x1 > before.x1, "{before:?} {moved:?}");
+    let p = h.state().rise_prefs.unwrap();
+    assert_eq!((p.from, p.to), (moved.x0, moved.x1), "the window shows the new range");
+    // A number typed in the window stays until the range moves again.
+    h.state_mut().rise_prefs.as_mut().unwrap().to = 6.5;
+    settle(&mut h);
+    click(&mut h, "OK");
+    assert_eq!((gadget(&h, graph).x0, gadget(&h, graph).x1), (moved.x0, 6.5));
+    // Fix ROI Position chosen while the window is open.
+    gadget_menu(&mut h, graph, "Preferences...");
+    h.state_mut().graphs.get_mut(&graph).unwrap().gadget.as_mut().unwrap().rise.fixed = true;
+    settle(&mut h);
+    click(&mut h, "OK");
+    assert!(gadget(&h, graph).rise.fixed);
+}
+
+#[test]
+fn new_output_finds_the_sheet_result_by_its_name() {
+    let (mut h, graph) = open_steps("sheets");
+    click(&mut h, "OK");
+    set_range(&mut h, graph, 0.0, 6.0);
+    gadget_menu(&mut h, graph, "New Output");
+    let book = crate::gadget_rise::report_book(project(&h), graph).unwrap();
+    h.state_mut().doc.apply("test", |p| {
+        let b = p.workbook_mut(book).unwrap();
+        b.sheets.insert(0, argos_core::Worksheet::new("Mine"));
+        b.active_sheet = 0;
+    });
+    settle(&mut h);
+    gadget_menu(&mut h, graph, "New Output");
+    let sheets = |h: &App| -> Vec<(String, usize, usize)> {
+        let b = project(h).workbook(book).unwrap();
+        b.sheets
+            .iter()
+            .map(|s| (s.name.clone(), s.columns.len(), s.columns.first().map_or(0, |c| c.data.len())))
+            .collect()
+    };
+    assert_eq!(sheets(&h), [("Mine".to_string(), 0, 0), ("Result".to_string(), 8, 2)]);
+    gadget_menu(&mut h, graph, "Go to Report Worksheet");
+    let shown = project(&h).workbook(book).unwrap().active_sheet;
+    assert_eq!((h.state().workspace.active(), shown), (Some(book), 1), "the report itself, not the sheet before it");
+    // A renamed sheet is the user's: the next output makes a new one.
+    h.state_mut().doc.apply("test", |p| p.workbook_mut(book).unwrap().sheets[1].name = "Kept".to_string());
+    settle(&mut h);
+    gadget_menu(&mut h, graph, "New Output");
+    assert_eq!(sheets(&h), [("Mine".to_string(), 0, 0), ("Kept".to_string(), 8, 2), ("Result".to_string(), 8, 1)]);
 }

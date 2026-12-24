@@ -5,6 +5,8 @@
 use crate::dialogs::frame::{DialogButton, button_row};
 use crate::gadget::sigmoid_number;
 use argos_calc::risetime::{LevelMethod, LevelRule, RiseError, RiseOptions, RiseTime, StepDirection};
+use argos_core::datetime::{DatePattern, TimePattern};
+use argos_core::format::NumberFormat;
 use argos_core::{Project, WindowId};
 use eframe::egui::{self, Color32, Pos2, Rect, Stroke};
 
@@ -87,6 +89,58 @@ impl Quantity {
             Quantity::NoiseHigh => r.noise_high,
         })
     }
+
+    /// Whether the quantity is a place on the X axis.
+    fn is_place(self) -> bool {
+        matches!(self, Quantity::T1 | Quantity::T2)
+    }
+
+    /// The text in the Results Log. The two levels of a pair and the two times get enough digits to tell them apart.
+    fn text(self, m: &Measured) -> String {
+        let r = &m.result;
+        match self {
+            Quantity::Name => m.name.clone(),
+            Quantity::Low => apart(r.low, r.high),
+            Quantity::High => apart(r.high, r.low),
+            Quantity::RefLow => apart(r.level_lo, r.level_hi),
+            Quantity::RefHigh => apart(r.level_hi, r.level_lo),
+            // The dates and times below show thousandths of a second.
+            Quantity::T1 | Quantity::T2 if m.dates.is_some() && (r.time == 0.0 || r.time >= 0.1 / 86_400.0) => {
+                let v = if self == Quantity::T1 { r.x_low } else { r.x_high };
+                m.dates.unwrap_or_default().format(v)
+            }
+            Quantity::T1 => apart(r.x_low, r.x_high),
+            Quantity::T2 => apart(r.x_high, r.x_low),
+            _ => self.value(r).map(number).unwrap_or_default(),
+        }
+    }
+}
+
+/// The result for one curve, as New Output writes it.
+#[derive(Clone, Debug)]
+pub struct Measured {
+    pub name: String,
+    /// The format of T1 and T2 when X holds dates or times.
+    pub dates: Option<NumberFormat>,
+    pub result: RiseTime,
+}
+
+/// The format in which the places on the X axis of a plot are written when its X column holds dates or times. A crossing
+/// lies between the points, so it is written to the thousandth of a second even when the column shows days only.
+pub fn date_format(project: &Project, graph: WindowId, layer: usize, plot: usize) -> Option<NumberFormat> {
+    let x = project.graph(graph)?.layers.get(layer)?.plots.get(plot)?.x?;
+    match project.column(x)?.format {
+        NumberFormat::Date(d) | NumberFormat::DateTime(d, _) => {
+            use DatePattern::*;
+            // A pattern without the day, the month or the year does not tell the date.
+            let whole = matches!(d, Mdy | MdyDash | Dmy | DmyDash | DmyDot | Iso | DMonY | LongDate | Yymmdd);
+            Some(NumberFormat::DateTime(if whole { d } else { Iso }, TimePattern::HmsMs))
+        }
+        NumberFormat::Time(t) => {
+            Some(NumberFormat::Time(if t.is_elapsed() { TimePattern::ElapsedDhmsMicro } else { TimePattern::HmsMs }))
+        }
+        _ => None,
+    }
 }
 
 /// The settings of an open Rise Time gadget.
@@ -128,14 +182,10 @@ impl RiseSettings {
     }
 
     /// The lines of the Results Log, laid out as Origin prints them.
-    pub fn log_lines(&self, name: &str, r: &RiseTime) -> Vec<String> {
-        let labels: Vec<(String, String)> = self
-            .chosen()
-            .map(|q| {
-                let text = q.value(r).map_or_else(|| name.to_string(), number);
-                (q.label(r.rising, self.options.relative_noise), text)
-            })
-            .collect();
+    pub fn log_lines(&self, m: &Measured) -> Vec<String> {
+        let r = &m.result;
+        let labels: Vec<(String, String)> =
+            self.chosen().map(|q| (q.label(r.rising, self.options.relative_noise), q.text(m))).collect();
         let width = labels.iter().map(|(l, _)| l.chars().count()).max().unwrap_or(0) + 2;
         std::iter::once(format!("Results of {} Time", if r.rising { "Rise" } else { "Fall" }))
             .chain(labels.into_iter().map(|(l, v)| format!("  {l:<width$}{v}")))
@@ -147,6 +197,18 @@ impl RiseSettings {
 /// would lose them.
 pub fn number(v: f64) -> String {
     if v != 0.0 && v.abs() < 0.01 { argos_core::format::format_general(v, 6) } else { sigmoid_number(v) }
+}
+
+/// [`number`] for `v`, one of a pair with `other`: with more digits (up to 15) when those would not show the distance
+/// between the two to a thousandth, as for levels on a large offset or times in seconds since 1970.
+fn apart(v: f64, other: f64) -> String {
+    let step = (v - other).abs();
+    let shown = |v: f64| number(v).parse::<f64>().is_ok_and(|t| (t - v).abs() <= step / 1000.0);
+    if v == 0.0 || step == 0.0 || !step.is_finite() || (shown(v) && shown(other)) {
+        return number(v);
+    }
+    let digits = v.abs().log10().floor() - step.log10().floor() + 5.0;
+    argos_core::format::format_general(v, digits.clamp(6.0, 15.0) as usize)
 }
 
 /// The label over the range.
@@ -209,43 +271,70 @@ pub fn report_book(project: &Project, graph: WindowId) -> Option<WindowId> {
     project.workbooks().find(|b| b.long_name == name).map(|b| b.id)
 }
 
+/// The name of the sheet with the results.
+const RESULT_SHEET: &str = "Result";
+
+/// The place of the sheet Result in the workbook. Other sheets, before it too, are the user's.
+pub fn report_sheet(project: &Project, book: WindowId) -> Option<usize> {
+    let plain = |s: &argos_core::Worksheet| s.graph_sheet.is_none() && s.notes_text.is_none();
+    project.workbook(book)?.sheets.iter().position(|s| s.name.eq_ignore_ascii_case(RESULT_SHEET) && plain(s))
+}
+
 /// Appends a row for each result to the sheet Result of the graph's workbook, which is made the first time. A quantity
-/// goes to the column with its name; a new one gets a column at the end, empty in the rows above.
-pub fn write_results(p: &mut Project, graph: WindowId, s: &RiseSettings, results: &[(String, RiseTime)]) -> WindowId {
+/// goes to the column with its name; a new one gets a column at the end, empty in the rows above. T1 and T2 of dates do
+/// not share a column with plain numbers.
+pub fn write_results(p: &mut Project, graph: WindowId, s: &RiseSettings, results: &[Measured]) -> WindowId {
     use argos_core::{ColumnData, Designation};
     let book = report_book(p, graph).unwrap_or_else(|| {
         let name = book_name(p, graph);
         let book = p.add_workbook(&name);
-        if let Some(sheet) = p.workbook_mut(book).and_then(|b| b.sheets.first_mut()) {
-            sheet.name = "Result".to_string();
-            sheet.columns.clear();
+        if let Some(b) = p.workbook_mut(book) {
+            b.sheets.clear();
         }
         book
     });
-    let columns = |p: &Project| -> Vec<(argos_core::ColumnId, String, usize)> {
+    let index = report_sheet(p, book).unwrap_or_else(|| {
+        p.workbook_mut(book).map_or(0, |b| {
+            b.sheets.push(argos_core::Worksheet::new(RESULT_SHEET));
+            b.sheets.len() - 1
+        })
+    });
+    // Each column with its long name, its length and whether it shows dates.
+    let columns = |p: &Project| -> Vec<(argos_core::ColumnId, String, usize, bool)> {
         p.workbook(book)
-            .and_then(|b| b.sheets.first())
-            .map(|sheet| sheet.columns.iter().map(|c| (c.id, c.long_name.clone(), c.data.len())).collect())
+            .and_then(|b| b.sheets.get(index))
+            .map(|sheet| {
+                let column =
+                    |c: &argos_core::Column| (c.id, c.long_name.clone(), c.data.len(), c.format.is_date_time());
+                sheet.columns.iter().map(column).collect()
+            })
             .unwrap_or_default()
     };
-    for (name, r) in results {
+    for Measured { name, dates, result: r } in results {
         let row = columns(p).iter().map(|c| c.2).max().unwrap_or(0);
         let mut row_values: Vec<(argos_core::ColumnId, Option<f64>)> = Vec::new();
         for q in s.chosen() {
             let label = q.label(r.rising, s.options.relative_noise);
             let value = q.value(r);
-            let known = columns(p).iter().find(|c| c.1 == label).map(|c| c.0);
+            let format = dates.filter(|_| q.is_place());
+            let fits = |c: &(_, String, _, bool)| c.1 == label && (!q.is_place() || c.3 == format.is_some());
+            let known = columns(p).iter().find(|c| fits(c)).map(|c| c.0);
             let id = known.or_else(|| {
                 let designation = if value.is_none() { Designation::X } else { Designation::Y };
                 let empty =
                     if value.is_none() { ColumnData::text(Vec::new()) } else { ColumnData::numeric(Vec::new()) };
-                let id = p.add_column(book, 0, designation, empty).ok()?;
-                p.column_mut(id)?.long_name = label;
+                let id = p.add_column(book, index, designation, empty).ok()?;
+                let c = p.column_mut(id)?;
+                c.long_name = label;
+                if let Some(format) = format {
+                    // Wide enough for a date with a time to the thousandth of a second.
+                    (c.format, c.width) = (format, Some(24));
+                }
                 Some(id)
             });
             row_values.extend(id.map(|id| (id, value)));
         }
-        for (id, _, _) in columns(p) {
+        for (id, ..) in columns(p) {
             let value = row_values.iter().find(|v| v.0 == id);
             let Some(c) = p.column_mut(id) else { continue };
             if let Some(text) = c.text() {
@@ -287,6 +376,8 @@ pub struct RisePrefs {
     pub graph: WindowId,
     pub from: f64,
     pub to: f64,
+    /// The range and Fix ROI Position of the gadget as last read: a change on the graph goes into the window.
+    pub seen: (f64, f64, bool),
     pub settings: RiseSettings,
     pub tab: RiseTab,
     /// The window came before the gadget: Cancel leaves no gadget.
@@ -294,6 +385,17 @@ pub struct RisePrefs {
 }
 
 impl RisePrefs {
+    /// Takes over the range and Fix ROI Position when they changed on the graph while the window is open.
+    pub fn follow(&mut self, x0: f64, x1: f64, fixed: bool) {
+        if (x0, x1) != (self.seen.0, self.seen.1) {
+            (self.from, self.to) = (x0.min(x1), x0.max(x1));
+        }
+        if fixed != self.seen.2 {
+            self.settings.fixed = fixed;
+        }
+        self.seen = (x0, x1, fixed);
+    }
+
     /// What stops OK.
     pub fn problem(&self) -> Option<&'static str> {
         let (s, o) = (&self.settings, &self.settings.options);
@@ -365,8 +467,9 @@ fn field(ui: &mut egui::Ui, label: &str, enabled: bool, value: egui::DragValue<'
     ui.end_row();
 }
 
-/// A state level: what the method finds (blue) with Auto ticked, else a typed number.
-fn level(ui: &mut egui::Ui, label: &str, enabled: bool, found: Option<f64>, value: &mut Option<f64>) {
+/// A state level: what the method finds (blue) with Auto ticked, else a typed number. `found` holds this level and the
+/// other one.
+fn level(ui: &mut egui::Ui, label: &str, enabled: bool, found: Option<(f64, f64)>, value: &mut Option<f64>) {
     let l = ui.add_enabled(enabled, egui::Label::new(label));
     ui.horizontal(|ui| {
         match value.as_mut().filter(|_| enabled) {
@@ -375,12 +478,15 @@ fn level(ui: &mut egui::Ui, label: &str, enabled: bool, found: Option<f64>, valu
                 ui.add(egui::DragValue::new(v).speed(speed)).labelled_by(l.id);
             }
             None => {
-                ui.colored_label(Color32::from_rgb(0, 0, 200), found.map_or("--".to_string(), number));
+                ui.colored_label(
+                    Color32::from_rgb(0, 0, 200),
+                    found.map_or("--".to_string(), |(v, other)| apart(v, other)),
+                );
             }
         }
         let mut auto = value.is_none() || !enabled;
         if ui.add_enabled(enabled, egui::Checkbox::new(&mut auto, "Auto")).changed() {
-            *value = (!auto).then(|| found.unwrap_or(0.0));
+            *value = (!auto).then(|| found.map_or(0.0, |f| f.0));
         }
     });
     ui.end_row();
@@ -444,8 +550,8 @@ pub fn prefs_window(
                     }
                     RiseTab::Range => {
                         let got = found.as_ref().ok();
-                        level(ui, "High State Level", !triangle, got.map(|r| r.high), &mut o.high);
-                        level(ui, "Low State Level", !triangle, got.map(|r| r.low), &mut o.low);
+                        level(ui, "High State Level", !triangle, got.map(|r| (r.high, r.low)), &mut o.high);
+                        level(ui, "Low State Level", !triangle, got.map(|r| (r.low, r.high)), &mut o.low);
                         let percent = |v| egui::DragValue::new(v).speed(0.5).range(0.1..=99.9);
                         field(ui, "From (%) of Step Height", true, percent(&mut o.from));
                         field(ui, "To (%) of Step Height", true, percent(&mut o.to));
@@ -502,4 +608,70 @@ pub fn prefs_window(
             done = ui.horizontal(|ui| button_row(ui, false)).inner;
         });
     if open { done } else { Some(DialogButton::Cancel) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_pair_of_numbers_can_be_told_apart() {
+        for (a, b, want) in [
+            // As Origin prints them.
+            (759.13545, 759.84248, ["759.13545", "759.84248"]),
+            (-0.22525, 3.9647, ["-0.22525", "3.9647"]),
+            (0.0, 10.0, ["0", "10"]),
+            // Seconds since 1970, an hour apart; a day number, eight hours apart; a small step on an offset.
+            (1.7e9, 1.7e9 + 3600.0, ["1700000000", "1700003600"]),
+            (2_460_310.75, 2_460_311.083_333_333, ["2460310.75", "2460311.08333"]),
+            (5.0, 5.000_001_25, ["5", "5.00000125"]),
+            (1e6, 3e6, ["1E6", "3E6"]),
+            (1e12, 1e12, ["1E12", "1E12"]),
+        ] {
+            assert_eq!([apart(a, b), apart(b, a)], want);
+        }
+        // No more digits than the numbers have.
+        assert_eq!(apart(1e9 + 0.1, 1e9 + 0.100_001), "1000000000.1");
+    }
+
+    #[test]
+    fn times_of_dates_and_plain_numbers_have_columns_of_their_own() {
+        let mut p = Project::new();
+        let book = p.add_workbook("data");
+        let column = |p: &mut Project, v: Vec<f64>, format| {
+            let id = p.add_column(book, 0, argos_core::Designation::X, argos_core::ColumnData::numeric(v)).unwrap();
+            p.column_mut(id).unwrap().format = format;
+            id
+        };
+        let y = [0.0, 0.0, 5.0, 10.0, 10.0];
+        let days = [2_460_310.0, 2_460_311.0, 2_460_312.0, 2_460_313.0, 2_460_314.0];
+        let ids = [
+            column(&mut p, days.to_vec(), NumberFormat::Date(DatePattern::MonthDay)),
+            column(&mut p, vec![0.0, 1.0, 2.0, 3.0, 4.0], NumberFormat::General),
+        ];
+        let v = column(&mut p, y.to_vec(), NumberFormat::General);
+        let graph = p.add_graph(argos_core::template::Template::Line);
+        for x in ids {
+            p.add_plot_xy(graph, 0, Some(x), v, None).unwrap();
+        }
+        let found = |p: &Project, plot: usize, x: &[f64]| Measured {
+            name: "v".to_string(),
+            dates: date_format(p, graph, 0, plot),
+            result: argos_calc::risetime::rise_time(x, &y, (0, 4), &RiseOptions::default()).unwrap(),
+        };
+        let results = [found(&p, 0, &days), found(&p, 1, &[0.0, 1.0, 2.0, 3.0, 4.0])];
+        // A pattern without the year gives way to the whole date.
+        assert_eq!(results[0].dates, Some(NumberFormat::DateTime(DatePattern::Iso, TimePattern::HmsMs)));
+        assert_eq!(results[1].dates, None);
+        let s = RiseSettings::default();
+        let report = write_results(&mut p, graph, &s, &results);
+        assert_eq!(write_results(&mut p, graph, &s, &results), report);
+        let sheet = &p.workbook(report).unwrap().sheets[0];
+        let t1: Vec<_> = sheet.columns.iter().filter(|c| c.long_name.contains("(T1)")).collect();
+        assert_eq!(t1.len(), 2);
+        assert!(t1[0].format.is_date_time() && !t1[1].format.is_date_time());
+        assert_eq!((t1[0].numeric().unwrap()[2], t1[1].numeric().unwrap()[3]), (2_460_311.2, 1.2));
+        assert!(t1[0].numeric().unwrap()[3].is_nan() && t1[1].numeric().unwrap()[2].is_nan());
+        assert_eq!(sheet.columns.iter().filter(|c| c.long_name.contains("(dT)")).count(), 1);
+    }
 }

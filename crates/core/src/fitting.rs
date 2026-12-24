@@ -911,8 +911,7 @@ impl Project {
         if let Some(e) = request.x_error {
             return Ok(Some(self.column(e).ok_or(AnalysisError::NoSuchColumn(e))?));
         }
-        let of_x = || sheet.x_for(index).and_then(|x| sheet.column_index(x.id)).and_then(|x| sheet.x_error_for(x));
-        Ok(sheet.x_error_for(index).or_else(of_x))
+        Ok(own_x_error(sheet, index))
     }
 
     /// The X-error values of the chosen rows, for a fit with X errors. A straight line needs them; an orthogonal
@@ -1236,6 +1235,12 @@ fn weighting(d: &FitData) -> Result<argos_fit::Weighting, FitError> {
             d.y_error.clone().ok_or_else(|| FitError::BadFunction("direct weighting needs a weight column".into()))?,
         ),
     })
+}
+
+/// The X-error column of the Y column at `index`: the one after it, else the one after its X column.
+pub fn own_x_error(sheet: &Worksheet, index: usize) -> Option<&Column> {
+    let of_x = || sheet.x_error_for(sheet.column_index(sheet.x_for(index)?.id)?);
+    sheet.x_error_for(index).or_else(of_x)
 }
 
 /// Whether the request is a nonlinear fit by orthogonal distance regression.

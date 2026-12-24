@@ -149,12 +149,30 @@ fn text_items_repeat_as_numbers_do() {
     assert_eq!(generate(&empty, 0, 1).err(), Some(FillError::NoItems));
 }
 
+/// Each pair is a text given to Origin's `patternT` and the cells it filled (trailing empty cells are
+/// not part of the dump). Measured: every string of up to five of `a`, space and quote, random strings
+/// of letters, digits, quotes, blanks and punctuation, and texts that look like numbers.
 #[test]
-fn unmatched_quotes_are_rejected_in_repeat_and_random_modes() {
-    for mode in [FillMode::Repeat, FillMode::Random] {
-        let pattern = FillPattern::Text { text: r#"Boston "New York"#.into(), mode, each: 1, sequence: 1, size: 3 };
-        assert_eq!(generate(&pattern, 0, 1).err(), Some(FillError::UnclosedQuote));
+fn text_items_match_origin_cases() {
+    let cases: Vec<(String, Vec<String>)> = serde_json::from_str(include_str!("origin_text_items.json")).unwrap();
+    assert!(cases.len() > 1000);
+    let mut bad = Vec::new();
+    for (text, want) in &cases {
+        let mut got = text_items(text);
+        while got.last().is_some_and(String::is_empty) {
+            got.pop();
+        }
+        let same = |g: &String, w: &String| match item_number(g) {
+            Some(x) if x.is_nan() => w.is_empty(),
+            // Origin's dump gives 17 digits, so the number reads back exactly or one step away.
+            Some(x) => w.parse::<f64>().is_ok_and(|w| (w - x).abs() <= x.abs() * f64::EPSILON),
+            None => g == w,
+        };
+        if got.len() != want.len() || !got.iter().zip(want).all(|(g, w)| same(g, w)) {
+            bad.push(format!("{text:?}: {got:?}, Origin {want:?}"));
+        }
     }
+    assert!(bad.is_empty(), "{} differ:\n{}", bad.len(), bad.join("\n"));
 }
 
 #[test]

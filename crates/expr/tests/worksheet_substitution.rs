@@ -114,11 +114,12 @@ fn origin_default_precision_handles_large_small_and_boundary_values() {
 }
 
 #[test]
-fn rows_remain_numeric_when_a_parameter_has_the_same_name() {
+fn the_row_stays_numeric_and_is_substituted_once() {
     let expr = Expr::parse(r#""%([SubSrc]Sheet1,A,i)""#).unwrap();
+    // Origin substitutes before it computes the column, with i = 1 (measured).
     assert_eq!(
         expr.eval_values(&Cells, 2).unwrap(),
-        [Value::Text("3.14159265358979".into()), Value::Text("12.3456789012346".into())]
+        [Value::Text("3.14159265358979".into()), Value::Text("3.14159265358979".into())]
     );
     assert!(expr.label_columns().is_empty());
     assert_eq!(expr.data_columns().len(), 1);

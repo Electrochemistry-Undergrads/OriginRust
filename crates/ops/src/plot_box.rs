@@ -25,7 +25,7 @@ fn has_settings(s: &Style) -> bool {
 
 fn number(option: &str, text: &str, range: std::ops::RangeInclusive<f64>) -> Result<f64> {
     let v = text.trim().trim_end_matches('%').parse::<f64>().ok().filter(|v| range.contains(v));
-    v.ok_or_else(|| anyhow!("{option}: {text} is not a number from {} to {}", range.start(), range.end()))
+    v.ok_or_else(|| anyhow!("{option}: needs a number from {} to {}, not {text}", range.start(), range.end()))
 }
 
 /// A range such as `sd`, `se:2`, `10-90`, `outlier:3`, `constant:0.5`, `perc:20` or `ci:99`; `all` are the kinds that
@@ -281,8 +281,8 @@ mod tests {
             ("geosd", "choose one of"),
             ("min-max:3", "takes no number"),
             ("constant", "constant:VALUE"),
-            ("sd:x", "not a number"),
-            ("sd:nan", "not a number"),
+            ("sd:x", "needs a number"),
+            ("sd:nan", "needs a number"),
             ("perc:120", "from 0 to 100"),
         ] {
             let e = whisker(text).unwrap_err().to_string();

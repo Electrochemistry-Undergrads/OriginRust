@@ -13,6 +13,7 @@ use super::graph_props::{dash_ui, grid, group_box, symbol_name};
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum FormPart {
     Box,
+    Width,
     Percentiles,
     Outliers,
     Connect,
@@ -25,6 +26,7 @@ pub fn form_ui(ui: &mut egui::Ui, layer: &mut Layer, p: usize, part: FormPart) {
     let mut form = layer.plots[p].decor.boxes.form.clone();
     match part {
         FormPart::Box => box_part(ui, &mut form),
+        FormPart::Width => width_part(ui, &mut form),
         FormPart::Percentiles => percentile_part(ui, &mut form, color),
         FormPart::Outliers => outlier_part(ui, &mut form, color),
         FormPart::Connect => connect_part(ui, &mut form, color, grouped),
@@ -46,6 +48,7 @@ fn choice<T: Copy + PartialEq>(
     let label = ui.label(name);
     egui::ComboBox::from_id_salt(("box_form", name))
         .selected_text(text(*value))
+        .height(420.0)
         .show_ui(ui, |ui| {
             for &v in all {
                 ui.selectable_value(value, v, text(v));
@@ -136,6 +139,9 @@ fn box_part(ui: &mut egui::Ui, form: &mut BoxForm) {
             ui.add_enabled(at_data, egui::Checkbox::new(&mut form.end_marks, "Crosses at the Whisker Ends"));
         });
     }
+}
+
+fn width_part(ui: &mut egui::Ui, form: &mut BoxForm) {
     group_box(ui, "Width", |ui| {
         let mut by_size = form.width_by_size.is_some();
         if ui.checkbox(&mut by_size, "Width by Sample Size").changed() {
@@ -161,7 +167,7 @@ fn box_part(ui: &mut egui::Ui, form: &mut BoxForm) {
             form.caps_pct = own.then_some(50.0);
         }
         if let Some(caps) = &mut form.caps_pct {
-            grid(ui, "box_caps", |ui| number(ui, "Caps Length (% of the width)", caps, 0.0..=100.0, " %"));
+            grid(ui, "box_caps", |ui| number(ui, "Caps Length (%)", caps, 0.0..=100.0, " %"));
         }
     });
 }

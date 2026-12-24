@@ -24,7 +24,7 @@ fn a_box_chart_takes_its_ranges_and_a_wrong_one_makes_no_graph() {
 
     let wrong = json!({"template": "box", "y": ["B"], "style": {"whisker_range": "ci:200"}});
     let (ok, text) = call(&mut s, "plot", wrong);
-    assert!(!ok && text.contains("--whisker-range"), "{text}");
+    assert!(!ok && text.contains("whisker_range: needs a number"), "{text}");
     let style = json!({"box_style": "notched", "whisker_range": "min-max", "box_width": "60", "box_percentiles": "median",
         "box_outliers": "none", "box_connect": "median"});
     let (ok, text) = call(&mut s, "plot", json!({"template": "box", "y": ["A", "B"], "style": style}));

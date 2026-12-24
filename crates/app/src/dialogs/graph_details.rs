@@ -898,9 +898,13 @@ fn plot_tab_body(
         DetailTab::RidgeDisplay => ridge_display_tab(ui, &mut graph.layers[l].plots[p]),
         DetailTab::RidgeDistribution => ridge_distribution_tab(ui, &mut graph.layers[l].plots[p].ridge),
         DetailTab::Box => {
-            let plot = &mut graph.layers[l].plots[p];
-            look::box_tab(ui, &mut plot.decor.boxes, plot.symbol.color);
-            super::details_box::form_ui(ui, &mut graph.layers[l], p, FormPart::Box);
+            let layer = &mut graph.layers[l];
+            ui.columns(2, |cols| {
+                super::details_box::form_ui(&mut cols[0], layer, p, FormPart::Box);
+                let plot = &mut layer.plots[p];
+                look::box_tab(&mut cols[1], &mut plot.decor.boxes, plot.symbol.color);
+                super::details_box::form_ui(&mut cols[1], layer, p, FormPart::Width);
+            });
         }
         DetailTab::BoxPercentiles => super::details_box::form_ui(ui, &mut graph.layers[l], p, FormPart::Percentiles),
         DetailTab::BoxOutliers => super::details_box::form_ui(ui, &mut graph.layers[l], p, FormPart::Outliers),

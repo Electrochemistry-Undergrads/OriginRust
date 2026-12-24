@@ -10,7 +10,8 @@ use crate::ast::{ColumnLabel, ColumnRef, Expr, Kind, Node, UnOp};
 use crate::error::ExprError;
 use crate::funcs::{self, Agg, BinOp, F1, F2, FnN, Func, NA, VecFn, apply_bin, max2, min2, truthy};
 use crate::text::{self, StrFn, Value};
-use std::cell::{Cell, OnceCell};
+use std::cell::{Cell, OnceCell, RefCell};
+use std::ops::Range;
 
 /// Where an expression gets the values of variables and worksheet cells.
 ///
@@ -64,6 +65,24 @@ pub trait Host {
             n += 1;
         }
         n
+    }
+
+    /// The values of these rows of a column, missing where there is no cell.
+    fn cells(&self, col: &ColumnRef, rows: Range<usize>) -> Vec<f64> {
+        rows.map(|r| self.cell(col, r).unwrap_or(NA)).collect()
+    }
+
+    /// Whether the host works out its cells in the order in which formulas read them. A formula that reads a cell
+    /// whose value is not there yet is given up and evaluated again later; the functions of a column then stop at
+    /// that cell and go on from there the next time, instead of reading the whole column again for every row.
+    fn in_turn(&self) -> bool {
+        false
+    }
+
+    /// For a host that works [in turn](Host::in_turn): the end of the rows from `rows.start` on that have their
+    /// values, at most `rows.end`.
+    fn ready(&self, _col: &ColumnRef, rows: Range<usize>) -> usize {
+        rows.end
     }
 
     /// The current date and time as a date number (days since the Julian epoch, 2440587 is
@@ -311,7 +330,82 @@ impl Col<'_> {
         }
         match self {
             Col::Slice(s) => s[lo - 1..hi].to_vec(),
-            Col::Cell(r) => (lo - 1..hi).map(|k| host.cell(r, k).unwrap_or(NA)).collect(),
+            Col::Cell(r) => host.cells(r, lo - 1..hi),
+        }
+    }
+
+    /// Whether the 0-based `rows` have their values, for a host that works in turn. `done` is where the last call
+    /// stopped. The first row without a value is read, which tells the host what is needed.
+    fn all_ready(&self, host: &dyn Host, rows: Range<usize>, done: &Cell<usize>) -> bool {
+        let Col::Cell(r) = self else { return true };
+        let start = rows.start.max(done.get());
+        if start >= rows.end {
+            return true;
+        }
+        let end = host.ready(r, start..rows.end);
+        done.set(end);
+        if end < rows.end {
+            host.cell(r, end);
+        }
+        end >= rows.end
+    }
+}
+
+/// What a function of a column has worked out so far, on a host that works in turn.
+#[derive(Default)]
+struct SoFar {
+    done: Cell<usize>,
+    sum: RefCell<(funcs::RunningSum, Vec<f64>)>,
+    /// The whole column of a rank, or the one value of a statistic.
+    all: OnceCell<Vec<f64>>,
+}
+
+/// The value of a column-in, column-out function in one row, on a host that works in turn: it reads only the cells
+/// that the value depends on. `rows` are the 0-based rows it is given; with `so_far` they are the same for every row.
+fn vector_in_turn(
+    host: &dyn Host,
+    (kind, n): (VecFn, f64),
+    col: &Col<'_>,
+    rows: Range<usize>,
+    row: usize,
+    so_far: Option<&SoFar>,
+) -> f64 {
+    if row >= rows.len() {
+        return NA;
+    }
+    let new = SoFar::default();
+    let kept = so_far.unwrap_or(&new);
+    match kind {
+        VecFn::Cumsum => {
+            let mut sum = kept.sum.borrow_mut();
+            let (running, values) = &mut *sum;
+            if values.len() <= row {
+                let rows = rows.start + values.len()..rows.start + row + 1;
+                let done = Cell::new(rows.start);
+                let all = col.all_ready(host, rows.clone(), &done);
+                let end = if all { rows.end } else { done.get() };
+                values.extend(col.rows(host, rows.start + 1, end).into_iter().map(|v| running.add(v)));
+            }
+            values.get(row).copied().map_or(NA, funcs::finite)
+        }
+        VecFn::Diff if row + 1 == rows.len() => NA,
+        VecFn::Diff => {
+            let x = col.get(host, rows.start + row);
+            funcs::finite(col.get(host, rows.start + row + 1) - x)
+        }
+        VecFn::Shift => {
+            let from = (!n.is_nan()).then(|| row as i64 - n.round().clamp(-4.0e15, 4.0e15) as i64);
+            match from.and_then(|k| usize::try_from(k).ok()).filter(|k| *k < rows.len()) {
+                Some(k) => funcs::finite(col.get(host, rows.start + k)),
+                None => NA,
+            }
+        }
+        VecFn::Rank => {
+            if kept.all.get().is_none() && !col.all_ready(host, rows.clone(), &kept.done) {
+                return NA;
+            }
+            let ranks = kept.all.get_or_init(|| funcs::vec_fn(kind, &col.rows(host, rows.start + 1, rows.end), n));
+            ranks.get(row).copied().unwrap_or(NA)
         }
     }
 }
@@ -333,6 +427,7 @@ enum C<'h> {
         kind: Agg,
         col: Col<'h>,
         range: Option<(Box<C<'h>>, Box<C<'h>>)>,
+        so_far: SoFar,
     },
     /// A statistic over every cell of rows `first..=last` (1-based) of several columns: a named block (T432).
     AggBlock {
@@ -340,6 +435,9 @@ enum C<'h> {
         cols: Vec<Col<'h>>,
         first: usize,
         last: usize,
+        /// By column, how far its cells had their values, and the statistic once all have, on a host that works in
+        /// turn.
+        so_far: (Vec<Cell<usize>>, OnceCell<f64>),
     },
     /// Column-in, column-out; `cache` holds the whole result when nothing depends on the row.
     Vector {
@@ -348,6 +446,7 @@ enum C<'h> {
         range: Option<(Box<C<'h>>, Box<C<'h>>)>,
         arg: Option<Box<C<'h>>>,
         cache: OnceCell<Vec<f64>>,
+        so_far: SoFar,
     },
     N(FnN, Vec<C<'h>>),
     Rand {
@@ -469,11 +568,12 @@ impl Expr {
         Ok(CompiledValues { host, root: build_v(host, &seeds, &resolved.root, true)? })
     }
 
-    /// Whether the formula has a function that makes a column out of a column (`sum(col(A))` the running sum,
-    /// `diff`): its value in one row need not depend on every cell the function is given.
-    pub fn has_column_functions(&self) -> bool {
+    /// Whether the formula can give another value each time it runs: it reads the clock or random numbers.
+    pub fn is_volatile(&self) -> bool {
         let mut found = false;
-        self.root.walk(&mut |n| found |= matches!(n.kind, Kind::Call { func: Func::Vec(_), .. }));
+        self.root.walk(&mut |n| {
+            found |= matches!(n.kind, Kind::Call { func: Func::Rand { .. } | Func::Clock { .. }, .. });
+        });
         found
     }
 
@@ -502,7 +602,8 @@ fn build_block<'h>(host: &'h dyn Host, kind: Agg, n: &Node) -> Option<Result<C<'
             None => Col::Cell(r),
         });
     }
-    Some(Ok(C::AggBlock { kind, cols, first: first.max(1), last }))
+    let so_far = (vec![Cell::new(0); cols.len()], OnceCell::new());
+    Some(Ok(C::AggBlock { kind, cols, first: first.max(1), last, so_far }))
 }
 
 fn build_column_arg<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node) -> Result<ColumnArg<'h>, ExprError> {
@@ -628,7 +729,7 @@ fn build_inner<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node) -> Result<C<
                     && matches!(&args[0].kind, Kind::Var { name, .. } if host.named_range(name).is_some()) =>
             {
                 let (col, range) = build_column_arg(host, seeds, &args[0])?;
-                C::Agg { kind: if max { Agg::Max } else { Agg::Min }, col, range }
+                C::Agg { kind: if max { Agg::Max } else { Agg::Min }, col, range, so_far: SoFar::default() }
             }
             Func::MinMax { max } => {
                 let list = args.iter().map(|a| build(host, seeds, a)).collect::<Result<Vec<_>, _>>()?;
@@ -655,13 +756,13 @@ fn build_inner<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node) -> Result<C<
             Func::Vec(kind) => {
                 let arg = args.get(1).map(b).transpose()?;
                 let (col, range) = build_column_arg(host, seeds, &args[0])?;
-                C::Vector { kind, col, range, arg, cache: OnceCell::new() }
+                C::Vector { kind, col, range, arg, cache: OnceCell::new(), so_far: SoFar::default() }
             }
             Func::Agg(kind) => match build_block(host, kind, &args[0]) {
                 Some(block) => block?,
                 None => {
                     let (col, range) = build_column_arg(host, seeds, &args[0])?;
-                    C::Agg { kind, col, range }
+                    C::Agg { kind, col, range, so_far: SoFar::default() }
                 }
             },
         },
@@ -674,6 +775,8 @@ fn fold<'h>(host: &'h dyn Host, c: C<'h>) -> C<'h> {
     let constant = match &c {
         C::Unary(_, a) | C::U(_, a) => matches!(**a, C::Num(_)),
         C::Bin(_, a, b) | C::B(_, a, b) => matches!((&**a, &**b), (C::Num(_), C::Num(_))),
+        // On a host that works in turn the cells may not have their values yet.
+        C::Agg { .. } | C::AggBlock { .. } if host.in_turn() => false,
         C::Agg { range: None, .. } | C::AggBlock { .. } => true,
         C::Agg { range: Some((a, b)), .. } => matches!((&**a, &**b), (C::Num(_), C::Num(_))),
         C::N(_, a) => a.iter().all(|x| matches!(x, C::Num(_))),
@@ -691,6 +794,14 @@ fn ev(host: &dyn Host, c: &C<'_>, row: usize) -> f64 {
         C::Col(col) => col.get(host, row),
         _ => grow_stack(|| ev_inner(host, c, row)),
     }
+}
+
+/// The 1-based rows `[a:b]` of a column of `len` rows; `None` when a bound is missing.
+fn row_range(a: f64, b: f64, len: usize) -> Option<(usize, usize)> {
+    if a.is_nan() || b.is_nan() {
+        return None;
+    }
+    Some((a.round().clamp(1.0, 4.0e15) as usize, b.round().clamp(0.0, len as f64) as usize))
 }
 
 fn ev_inner(host: &dyn Host, c: &C<'_>, row: usize) -> f64 {
@@ -753,6 +864,17 @@ fn ev_inner(host: &dyn Host, c: &C<'_>, row: usize) -> f64 {
                 return NA;
             }
             // First exact match wins; no match gives missing.
+            if let (Col::Cell(r), true) = (vx, host.in_turn()) {
+                let len = vx.len(host);
+                let ready = host.ready(r, 0..len);
+                if let Some(k) = host.cells(r, 0..ready).iter().position(|v| *v == x) {
+                    return vy.get(host, k);
+                }
+                if ready < len {
+                    host.cell(r, ready);
+                }
+                return NA;
+            }
             (0..vx.len(host)).find(|&k| vx.get(host, k) == x).map_or(NA, |k| vy.get(host, k))
         }
         C::CellAt(r, c) => {
@@ -762,21 +884,29 @@ fn ev_inner(host: &dyn Host, c: &C<'_>, row: usize) -> f64 {
             }
             host.cell(&ColumnRef::Index(c as usize), r as usize - 1).unwrap_or(NA)
         }
-        C::Vector { kind, col, range, arg, cache } => {
+        C::Vector { kind, col, range, arg, cache, so_far } => {
             let nv = arg.as_ref().map_or(0.0, |a| ev(host, a, row));
             let fixed = range.as_ref().is_none_or(|(a, b)| matches!((&**a, &**b), (C::Num(_), C::Num(_))))
                 && arg.as_ref().is_none_or(|a| matches!(**a, C::Num(_)));
+            if host.in_turn() && matches!(col, Col::Cell(_)) {
+                let len = col.len(host);
+                let (lo, hi) = match range {
+                    None => (1, len),
+                    Some((a, b)) => match row_range(ev(host, a, row), ev(host, b, row), len) {
+                        Some(rows) => rows,
+                        None => return NA,
+                    },
+                };
+                return vector_in_turn(host, (*kind, nv), col, lo - 1..hi, row, fixed.then_some(so_far));
+            }
             let compute = || {
                 let len = col.len(host);
                 let (lo, hi) = match range {
                     None => (1, len),
-                    Some((a, b)) => {
-                        let (a, b) = (ev(host, a, row), ev(host, b, row));
-                        if a.is_nan() || b.is_nan() {
-                            return Vec::new();
-                        }
-                        (a.round().clamp(1.0, 4.0e15) as usize, b.round().clamp(0.0, len as f64) as usize)
-                    }
+                    Some((a, b)) => match row_range(ev(host, a, row), ev(host, b, row), len) {
+                        Some(rows) => rows,
+                        None => return Vec::new(),
+                    },
                 };
                 funcs::vec_fn(*kind, &col.rows(host, lo, hi), nv)
             };
@@ -786,38 +916,56 @@ fn ev_inner(host: &dyn Host, c: &C<'_>, row: usize) -> f64 {
                 compute().get(row).copied().unwrap_or(NA)
             }
         }
-        C::AggBlock { kind, cols, first, last } => {
+        C::AggBlock { kind, cols, first, last, so_far: (done, value) } => {
+            if let Some(v) = value.get() {
+                return *v;
+            }
             let mut all = Vec::new();
-            for col in cols {
+            for (col, done) in cols.iter().zip(done) {
+                let len = col.len(host);
+                let read = if *kind == Agg::Rows { 0..len } else { *first - 1..(*last).min(len) };
+                if host.in_turn() && !col.all_ready(host, read, done) {
+                    return NA;
+                }
                 let len = if *kind == Agg::Rows { col.used_len(host) } else { col.len(host) };
                 all.extend(col.rows(host, *first, (*last).min(len)));
             }
-            funcs::aggregate(*kind, &all)
+            let v = funcs::aggregate(*kind, &all);
+            if host.in_turn() {
+                let _ = value.set(v);
+            }
+            v
         }
-        C::Agg { kind, col, range } => {
+        C::Agg { kind, col, range, so_far } => {
+            let fixed = range.as_ref().is_none_or(|(a, b)| matches!((&**a, &**b), (C::Num(_), C::Num(_))));
+            if fixed && let Some(v) = so_far.all.get() {
+                return v[0];
+            }
+            let bounds = range.as_ref().map(|(a, b)| (ev(host, a, row), ev(host, b, row)));
+            let rows = |len| bounds.map_or(Some((1, len)), |(a, b)| row_range(a, b, len));
+            if host.in_turn() {
+                // `count` looks for the column's last value.
+                let read = if *kind == Agg::Rows { Some((1, col.len(host))) } else { rows(col.len(host)) };
+                let Some((lo, hi)) = read else { return NA };
+                let new = Cell::new(0);
+                if lo <= hi && !col.all_ready(host, lo - 1..hi, if fixed { &so_far.done } else { &new }) {
+                    return NA;
+                }
+            }
             let len = if *kind == Agg::Rows { col.used_len(host) } else { col.len(host) };
-            let (lo, hi) = match range {
-                None => (1, len),
-                Some((a, b)) => {
-                    let (a, b) = (ev(host, a, row), ev(host, b, row));
-                    if a.is_nan() || b.is_nan() {
-                        return NA;
-                    }
-                    let a = a.round().clamp(1.0, 4.0e15) as usize;
-                    let b = b.round().clamp(0.0, len as f64) as usize;
-                    (a, b)
+            let Some((lo, hi)) = rows(len) else { return NA };
+            let value = if lo > hi {
+                funcs::aggregate(*kind, &[])
+            } else {
+                match col {
+                    Col::Slice(s) => funcs::aggregate(*kind, &s[lo - 1..hi]),
+                    Col::Cell(r) => funcs::aggregate(*kind, &host.cells(r, lo - 1..hi)),
                 }
             };
-            if lo > hi {
-                return funcs::aggregate(*kind, &[]);
+            if fixed && host.in_turn() {
+                let _ = so_far.all.set(vec![value]);
             }
-            match col {
-                Col::Slice(s) => funcs::aggregate(*kind, &s[lo - 1..hi]),
-                Col::Cell(r) => {
-                    let v: Vec<f64> = (lo - 1..hi).map(|k| host.cell(r, k).unwrap_or(NA)).collect();
-                    funcs::aggregate(*kind, &v)
-                }
-            }
+            value
         }
     }
 }

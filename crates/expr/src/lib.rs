@@ -22,12 +22,16 @@ mod eval;
 mod funcs;
 mod lexer;
 mod parser;
+mod rows;
 mod text;
 
 pub use ast::{CellReads, ColumnLabel, ColumnRef, Expr, WorksheetRef};
 pub use error::ExprError;
 pub use eval::{Compiled, CompiledValues, Host, SimpleHost};
+pub use rows::RowReads;
 pub use text::{Value, token, tokens};
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_in_turn;

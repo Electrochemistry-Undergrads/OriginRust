@@ -11,7 +11,7 @@ use crate::column::{Column, DEFAULT_WIDTH, Designation};
 use crate::condformat::CellStyles;
 use crate::ids::ColumnId;
 use crate::page_setup::PageSetup;
-use crate::worksheet::Worksheet;
+use crate::worksheet::{NEW_SHEET_ROWS, Worksheet};
 use std::collections::{BTreeSet, HashSet};
 use std::ops::Range;
 
@@ -230,7 +230,14 @@ impl<'a> SheetTable<'a> {
             .filter(|(_, column)| !column.hidden && selection.is_none_or(|area| area.columns.contains(&column.id)))
             .map(|(i, _)| i)
             .collect();
-        let n = sheet.row_count();
+        // A layout page shows the sheet window's rows, the blank ones too: at least a new sheet's 32
+        // (`wks.nrows`) unless the sheet has its own count.
+        let used = sheet.row_count();
+        let n = if style.layout_head_h.is_some() {
+            sheet.view.allocated_rows.map_or(used.max(NEW_SHEET_ROWS), |r| r.max(used))
+        } else {
+            used
+        };
         let rows = match selection {
             Some(area) => (area.rows.start..area.rows.end.min(n))
                 .filter(|&row| sheet.row_shown(row) && area.only_rows.as_ref().is_none_or(|o| o.contains(&row)))
@@ -363,6 +370,21 @@ impl<'a> SheetTable<'a> {
     /// How many of the first rows fit whole in `height` points below the head.
     pub fn rows_that_fit(&self, height: f64) -> usize {
         (0..self.row_count()).take_while(|&r| self.row_heights.offset(r + 1) <= height + 1e-6).count()
+    }
+
+    /// Drops the label rows that do not fit whole under the column names in `height` points.
+    pub fn keep_labels_that_fit(&mut self, height: f64) {
+        let mut head = self.column_header_height;
+        let fit = self
+            .label_heights
+            .iter()
+            .take_while(|&&h| {
+                head += h;
+                head <= height + 1e-6
+            })
+            .count();
+        self.labels.truncate(fit);
+        self.label_heights.truncate(fit);
     }
 
     /// Height of the head: the grey name row and the label rows.

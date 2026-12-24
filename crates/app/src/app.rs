@@ -2472,9 +2472,8 @@ impl ArgosApp {
             Action::LayoutShape { layout, index } => {
                 self.layout_shape = crate::dialogs::layout_shape::LayoutShapeDialog::new(&self.doc, layout, index);
             }
-            Action::LayoutText { layout, index } => {
+            Action::LayoutText { layout, index, at } => {
                 use crate::dialogs::layout_text::LayoutText;
-                let at = self.layouts.get_mut(&layout).and_then(|l| l.menu_at.take());
                 self.layout_text = match index {
                     None => Some(LayoutText { at, ..LayoutText::new(layout) }),
                     Some(k) => LayoutText::edit(&self.doc, layout, k),

@@ -305,3 +305,83 @@ fn the_pages_right_click_menu_adds_text_there_and_rotates_the_page() {
     assert_eq!((page.width_pt, page.height_pt), (576.0, 768.0));
     assert_eq!(h.state().doc.undo_label(), Some("Rotate layout page"));
 }
+
+/// A right-click that did not end in the page menu's Add Text... does not place the text of the menu
+/// bar's Add Text..., which waits for a click.
+#[test]
+fn the_menu_bars_add_text_waits_for_a_click_after_a_right_click() {
+    let mut h = start(vec![]);
+    menu_path(&mut h, &["File", "New", "Layout"]);
+    let id = project(&h).layouts().next().unwrap().id;
+    let screen = h.state().layouts[&id].page_on_screen.expect("the page was drawn");
+    let add = |h: &mut Harness<'static, ArgosApp>| {
+        menu_path(h, &["Layout", "Add Text..."]);
+        h.state_mut().layout_text.as_mut().expect("the Add Text window is open").text = "Here".into();
+        settle(h);
+        click(h, "OK");
+        assert!(h.state().layouts[&id].placing.is_some(), "it waits for a click");
+    };
+    // The page menu is closed with Esc.
+    right_click_at(&mut h, screen.center());
+    h.key_press(egui::Key::Escape);
+    settle(&mut h);
+    add(&mut h);
+    assert!(project(&h).layout(id).unwrap().items.is_empty());
+    // A right-click on an object opens no menu.
+    h.key_press(egui::Key::Escape);
+    settle(&mut h);
+    menu_path(&mut h, &["Layout", "Add Rectangle"]);
+    right_click_at(&mut h, screen.center());
+    add(&mut h);
+    assert_eq!(project(&h).layout(id).unwrap().items.len(), 1);
+}
+
+/// Holding the button still, or a jitter of the hand, places at the click's size; another button's
+/// drag places nothing.
+#[test]
+fn a_slow_click_places_an_object_at_its_click_size() {
+    let mut h = start(vec![]);
+    let ctx = h.ctx.clone();
+    if project(&h).workbooks().next().is_none() {
+        h.state_mut().doc.apply("Book", |p| {
+            p.add_workbook("Book1");
+        });
+        settle(&mut h);
+    }
+    menu_path(&mut h, &["File", "New", "Layout"]);
+    let id = project(&h).layouts().next().unwrap().id;
+    settle(&mut h);
+    let screen = h.state().layouts[&id].page_on_screen.expect("the page was drawn");
+    let at = screen.min + egui::vec2(0.4 * screen.width(), 0.4 * screen.height());
+    let button =
+        |pos, button, pressed| egui::Event::PointerButton { pos, button, pressed, modifiers: egui::Modifiers::NONE };
+    let action = menus::resolve(&menus::Cmd::LayoutAddSheet, &h.state().menu_context()).unwrap();
+    h.state_mut().apply(action, &ctx);
+    settle(&mut h);
+    click(&mut h, "OK");
+    // A drag with the right button.
+    pause(&mut h);
+    h.event(egui::Event::PointerMoved(at));
+    h.event(button(at, egui::PointerButton::Secondary, true));
+    h.step();
+    let far = at + egui::vec2(80.0, 60.0);
+    h.event(egui::Event::PointerMoved(far));
+    h.step();
+    h.event(button(far, egui::PointerButton::Secondary, false));
+    settle(&mut h);
+    assert!(project(&h).layout(id).unwrap().items.is_empty());
+    assert!(h.state().layouts[&id].placing.is_some());
+    // Held for 1.2 s, moving 3 points: egui calls this a drag.
+    pause(&mut h);
+    h.event(egui::Event::PointerMoved(at));
+    h.event(button(at, egui::PointerButton::Primary, true));
+    h.run_steps(60);
+    let near = at + egui::vec2(3.0, 2.0);
+    h.event(egui::Event::PointerMoved(near));
+    h.step();
+    h.event(button(near, egui::PointerButton::Primary, false));
+    settle(&mut h);
+    let page = project(&h).layout(id).unwrap().clone();
+    let it = page.items[0].clone();
+    assert!((it.w * page.width_pt - 120.0).abs() < 1e-6 && (it.h * page.height_pt - 120.0).abs() < 1e-6, "{it:?}");
+}

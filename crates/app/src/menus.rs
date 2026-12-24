@@ -3855,7 +3855,7 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
             _ => return Err("Activate a layout page first"),
         },
         Cmd::LayoutAddText => match (c.kind, c.active) {
-            (WindowKind::Layout, Some(id)) => Action::LayoutText { layout: id, index: None },
+            (WindowKind::Layout, Some(id)) => Action::LayoutText { layout: id, index: None, at: None },
             _ => return Err("Activate a layout page first"),
         },
         Cmd::LayoutAddSheet => match (c.kind, c.active) {

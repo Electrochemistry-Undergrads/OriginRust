@@ -382,6 +382,9 @@ pub enum Action {
     LayoutText {
         layout: WindowId,
         index: Option<usize>,
+        /// Where new text goes (page fractions), from the page's right-click menu; `None` waits for
+        /// a click.
+        at: Option<(f64, f64)>,
     },
     /// Layout > Add Rectangle / Ellipse / Line (T237 slice 11): one undo step.
     LayoutAddShape {

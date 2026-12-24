@@ -27,14 +27,19 @@ pub struct LayoutUi {
     pub placing: Option<LayoutContent>,
     /// Where the pointer went down while placing, in page fractions.
     place_from: Option<(f64, f64)>,
-    /// Where the right-click menu was opened, in page fractions: its Add Text... puts the text there.
-    pub menu_at: Option<(f64, f64)>,
+    /// Where the right-click menu was opened, in page fractions: its own Add Text... puts the text
+    /// there (the menu bar's waits for a click).
+    menu_at: Option<(f64, f64)>,
     /// The right-click menu that is open: the page's (`true`) or the grey ground's.
     menu_on: Option<bool>,
 }
 
 /// The size of the corner handle that resizes, in screen points.
 const HANDLE: f32 = 7.0;
+
+/// A placing drag no longer than this, in screen points, is a click (egui's own click distance).
+/// egui starts a drag for a button held still for 0.8 s or for a jitter of the hand.
+const CLICK_SLOP: f32 = 6.0;
 
 /// An item's rectangle in fractions of the page after a drag of `delta` (page fractions): moved, or
 /// resized from its bottom right corner (at least 2 % of the page each way).
@@ -187,26 +192,45 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, id: WindowId, state: &mut LayoutU
     };
     let fraction =
         |p: Pos2| (f64::from((p.x - rect.left()) / rect.width()), f64::from((p.y - rect.top()) / rect.height()));
+    // Placing, moving and resizing are drags of the primary button only. A drag whose release was
+    // never seen (the window lost the pointer) is forgotten.
+    let released = response.drag_stopped_by(egui::PointerButton::Primary);
+    if !released && !ui.input(|i| i.pointer.primary_down()) {
+        (state.place_from, state.drag) = (None, None);
+    }
+    let started = response.drag_started_by(egui::PointerButton::Primary);
     if let Some(content) = state.placing.clone() {
         if response.hovered() {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
         }
-        if response.drag_started()
-            && let Some(p) = ui.input(|i| i.pointer.press_origin())
-        {
+        if started && let Some(p) = ui.input(|i| i.pointer.press_origin()) {
             state.place_from = Some(fraction(p));
         }
         let pointer = response.interact_pointer_pos().map(fraction);
         let mut done = None;
+        let mut click = None;
         if let (Some(from), Some(to)) = (state.place_from, pointer) {
-            let outline = screen(placed_rect(doc.project(), page, &content, from, Some(to)));
-            painter.rect_stroke(outline, 0.0, Stroke::new(1.0_f32, Color32::BLACK), egui::StrokeKind::Inside);
-            if response.drag_stopped() {
-                done = Some(placed_rect(doc.project(), page, &content, from, Some(to)));
+            // A graph takes only the drag's width, so only that must be more than a click.
+            let long = |d: f64, side: f32| d.abs() as f32 * side > CLICK_SLOP;
+            let dragged = long(to.0 - from.0, rect.width())
+                && (matches!(content, LayoutContent::Graph { .. }) || long(to.1 - from.1, rect.height()));
+            if dragged {
+                let outline = screen(placed_rect(doc.project(), page, &content, from, Some(to)));
+                painter.rect_stroke(outline, 0.0, Stroke::new(1.0_f32, Color32::BLACK), egui::StrokeKind::Inside);
             }
-        } else if response.clicked()
-            && let Some(at) = pointer
-            // As in Origin, a click off the page places nothing.
+            if released {
+                state.place_from = None;
+                if dragged {
+                    done = Some(placed_rect(doc.project(), page, &content, from, Some(to)));
+                } else {
+                    click = Some(from);
+                }
+            }
+        } else if response.clicked() {
+            click = pointer;
+        }
+        // As in Origin, a click off the page places nothing.
+        if let Some(at) = click
             && (0.0..=1.0).contains(&at.0)
             && (0.0..=1.0).contains(&at.1)
         {
@@ -229,8 +253,15 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, id: WindowId, state: &mut LayoutU
     }
     if let Some(on_page) = state.menu_on {
         let c = crate::graph_view::layout_context(id);
+        let menu_at = state.menu_at;
         response.context_menu(|ui| {
+            let before = actions.len();
             crate::menus::show_context(ui, &crate::menus::layout_context_menu(on_page), &c, actions);
+            for action in &mut actions[before..] {
+                if let Action::LayoutText { index: None, at, .. } = action {
+                    *at = menu_at;
+                }
+            }
         });
     }
     if response.clicked()
@@ -245,14 +276,12 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, id: WindowId, state: &mut LayoutU
         && let Some(k) = hit(p)
     {
         match page.items[k].content {
-            LayoutContent::Text { .. } => actions.push(Action::LayoutText { layout: id, index: Some(k) }),
+            LayoutContent::Text { .. } => actions.push(Action::LayoutText { layout: id, index: Some(k), at: None }),
             LayoutContent::Shape { .. } => actions.push(Action::LayoutShape { layout: id, index: k }),
             _ => {}
         }
     }
-    if response.drag_started()
-        && let Some(p) = ui.input(|i| i.pointer.press_origin())
-    {
+    if started && let Some(p) = ui.input(|i| i.pointer.press_origin()) {
         let on_handle = state.selected.and_then(|k| page.items.get(k).map(|it| (k, it))).and_then(|(k, it)| {
             let corner = screen((it.x, it.y, it.w, it.h)).right_bottom();
             (corner.distance(p) <= HANDLE).then_some(k)
@@ -269,7 +298,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, id: WindowId, state: &mut LayoutU
         let d = response.drag_delta();
         let delta = (delta.0 + f64::from(d.x / rect.width()), delta.1 + f64::from(d.y / rect.height()));
         state.drag = Some((k, resize, delta));
-        if response.drag_stopped() {
+        if released {
             state.drag = None;
             if (delta.0 != 0.0 || delta.1 != 0.0)
                 && let Some(it) = page.items.get(k)

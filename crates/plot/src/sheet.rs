@@ -302,7 +302,8 @@ fn sheet_image_scene(sheet: &Worksheet, selection: Option<&SheetImageSelection>)
 /// and rows that fit the box. Nothing is stretched.
 pub fn layout_sheet_svg(sheet: &Worksheet, size_pt: (f64, f64)) -> String {
     let fonts = SystemFonts::shared();
-    let table = SheetTable::with_metrics(sheet, PrintStyle::layout_page(), &worksheet_line_height);
+    let mut table = SheetTable::with_metrics(sheet, PrintStyle::layout_page(), &worksheet_line_height);
+    table.keep_labels_that_fit(size_pt.1);
     let (rownum_w, _) = table.heading_extent();
     let mut used = rownum_w;
     let cols = table
@@ -362,6 +363,34 @@ mod tests {
         assert!(!texts(&small, "B(Y)") && !texts(&small, "5"), "no partial cells: {small}");
         let big = layout_sheet_svg(&ws, (480.0, 360.0));
         assert!(texts(&big, "D(Y)") && texts(&big, "24") && !texts(&big, "25"), "{big}");
+    }
+
+    /// The sheet window's rows show, blank ones too (a new book has 32), and only the label rows
+    /// that fit whole under the column names.
+    #[test]
+    fn a_layout_page_shows_blank_rows_and_only_whole_label_rows() {
+        let texts = |svg: &str, t: &str| svg.contains(&format!(">{t}</text>"));
+        let empty = |values: Vec<f64>| {
+            let mut ws = Worksheet::new("Sheet1");
+            ws.columns.push(Column::new(ColumnId(1), "A", Designation::X, ColumnData::numeric(values.clone())));
+            ws.columns.push(Column::new(ColumnId(2), "B", Designation::Y, ColumnData::numeric(values)));
+            ws
+        };
+        // 3600 x 2400 units (432 x 288 pt) hold 18 rows.
+        for mut ws in [empty(Vec::new()), empty(vec![1.0, 2.0, 3.0])] {
+            let svg = layout_sheet_svg(&ws, (432.0, 288.0));
+            assert!(texts(&svg, "B(Y)") && texts(&svg, "18") && !texts(&svg, "19"), "{svg}");
+            // A box taller than the sheet stops at its last row.
+            let tall = layout_sheet_svg(&ws, (432.0, 900.0));
+            assert!(texts(&tall, "32") && !texts(&tall, "33"), "{tall}");
+            ws.view.allocated_rows = Some(5);
+            let five = layout_sheet_svg(&ws, (432.0, 288.0));
+            assert!(texts(&five, "5") && !texts(&five, "6"), "{five}");
+        }
+        // 600 x 400 units (72 x 48 pt): the names, Long Name and Units.
+        let head = layout_sheet_svg(&empty(Vec::new()), (72.0, 48.0));
+        assert!(texts(&head, "Long Name") && texts(&head, "Units"), "{head}");
+        assert!(!texts(&head, "Comments") && !texts(&head, "F(x)=") && !texts(&head, "1"), "{head}");
     }
 
     #[test]

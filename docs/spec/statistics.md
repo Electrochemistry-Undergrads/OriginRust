@@ -10,7 +10,7 @@ Origin numbers with a tolerance next to each group, and the inputs and Origin nu
 `crates/calc/tests/fixtures/stats2_origin.rs`, which `tools/origin-ref/stats2-make-fixture.py` writes from
 the raw output of the runs (`stats2-*.out.txt`, `stats2-*.cases.json`).
 
-The numerics are in `crates/calc` (`hypothesis`, `anova`, `anova2`, `nonparam`, `correlation`, `freq`,
+The numerics are in `crates/calc` (`hypothesis`, `anova`, `anova2`, `homogeneity`, `welch_anova`, `effectsize`, `nonparam`, `correlation`, `freq`,
 `normality`), the operations in `crates/core/src/analysis.rs` and its `statistics` submodule, the command line
 is `argos analyze ttest | vartest | proptest | anova | anova2 | mannwhitney | signrank | kruskal | corr | histogram | normality | stemleaf | crosstab | bin2d`, and
 the app has a Statistics menu with one window.
@@ -47,7 +47,7 @@ per test.
 
 ## 2 One-way ANOVA
 
-Each column is a group (missing values are ignored). The summary table has the rows Model (between
+Each column is a group (missing values are ignored), or a factor column names the group of each row (2.4). The summary table has the rows Model (between
 groups), Error (within) and Total with DF, sum of squares and mean square, and for Model the
 statistic F = MS(model) / MS(error) and `Prob>F` from the F distribution. Origin also reports the
 descriptive statistics of the groups (N, mean, SD, SEM) and R-squared (`SS model / SS total`), the root of
@@ -85,6 +85,95 @@ is 4.4e-6 below the exact 3.6733777, which moves its interval ends by that facto
 error of a fixed-grid algorithm such as AS 190, which NAG's routine is based on. Argos keeps the
 exact values; a fixture compared with Origin must allow 1e-7 absolute on Tukey p-values (evidence:
 `re-workspace/scratch/origin-diff/stats-fit/`, `anova::tukey_tail_tests`).
+
+### 2.1 Tests for equal variance (T773; published formulas, not measured)
+
+From OriginLab's published pages `onewayanova-algorithm` and `twowayanova-algorithm` (docs.originlab.com/origin-help). Each test
+is a one-way ANOVA of a transformed copy of the data over the groups, with `k - 1` and `N - k` degrees of freedom:
+
+| Origin's box | Transformed data | Title on the sheet |
+|---|---|---|
+| Levene \| \| | `\|y - group mean\|` | Levene's Test (Absolute Deviations) |
+| Levene ( )^2 | `(y - group mean)^2` | Levene's Test (Squared Deviations) |
+| Brown-Forsythe | `\|y - group median\|` | Brown-Forsythe Test |
+
+The groups of a two-way ANOVA are the cells of its design, with or without the interaction in the model. (The three-way ANOVA was
+measured to use its finest cells, section 25.) The page does not say it for two factors.
+
+Argos writes rows Model and Error with DF, Sum of Squares, Mean Square, F Value and Prob>F, and a sentence at the level chosen for
+these tests (0.05). All tests are off by default. Code: `crates/calc/src/homogeneity.rs`; the three-way ANOVA uses it too.
+
+The error sum of squares is added up within the groups, with the rounding rule of section 25 (T761). For squared deviations the
+rounding of a number counts `2 |deviation|` times. When no group's deviations vary (two numbers each, constant groups) F and p do
+not exist; the cells are empty and a note says why.
+
+### 2.2 Effect size (T773; not measured)
+
+Origin's one-way dialog has a box Effect Size: "Eta-squared, Cohen's f and Omega-squared". The app Effect Size for ANOVA gives
+eta-squared and omega-squared of two factors with their partial forms. Neither page has formulas. Argos uses, with `SS` and `df` of
+the term, `MSE` the error mean square and `N` the numbers:
+
+- `eta^2 = SS / SS total`, partial `SS / (SS + SS error)`
+- `omega^2 = (SS - df MSE) / (SS total + MSE)`, partial `(SS - df MSE) / (SS + (N - df) MSE)`
+- `f = sqrt(SS / SS error)`, which is `sqrt(eta^2 / (1 - eta^2))` in a one-way table
+
+The app's page shows eta-squared 0.20009 and 0.34406 for two factors in a table of 24 numbers. These formulas give its other six
+numbers from those two, to the printed digits. **Cohen's f is not confirmed:** some programs take `sqrt((k - 1) F / N)` or a form
+corrected for bias, and the page calls it a "mean difference metric".
+
+The one-way table has eta-squared, Cohen's f and omega-squared; the two-way table has a row for each term with eta-squared, partial
+eta-squared, omega-squared and partial omega-squared. Omega-squared is negative where F is below 1 (not cut off at 0).
+
+### 2.3 Welch's ANOVA and Games-Howell (T773; not measured)
+
+Origin's box "Equal Variance Assumed" is on. Off, the report has "Welch's Test" in the place of the ANOVA table, and Games-Howell
+is the only means comparison (page `onewayanova-dialog`). The page has no formulas; Argos uses the textbook ones (Welch 1951, Games
+and Howell 1976). With `w = n / s^2` of each of the `k` groups, `W` their sum, `m` the mean of the group means weighted by `w` and
+`L = sum (1 - w / W)^2 / (n - 1)`:
+
+- `F = (sum w (mean - m)^2 / (k - 1)) / (1 + 2 (k - 2) L / (k^2 - 1))`, with `k - 1` and `(k^2 - 1) / (3 L)` degrees of freedom.
+- A pair has `SE = sqrt(si^2 / ni + sj^2 / nj)`, Satterthwaite's degrees of freedom and `q = sqrt 2 |diff| / SE`. Its p-value is the
+  upper tail of the studentized range of `k` means; the limits are `diff +- q_crit SE / sqrt 2`.
+
+The report lists MeanDiff, SE, DF, q Value, Prob, Alpha, Sig, LCL and UCL in the pair order of section 2. The Multiple Comparisons
+Plot (section 23) reads it. The chosen method of the pooled comparison (Tukey, ...) is not used. Every group needs two numbers. A
+group without variance has an infinite weight: the test is left empty and a sentence names the group; the pairs are still compared.
+
+The effect sizes stay those of the ordinary table. The power is that of the F test with equal variances, so it is refused here.
+
+`ptukey_upper` was made for whole degrees of freedom. With a fraction, below 10, its density has no Taylor series at 0; the integral
+is split there, which brings it back to 1e-9 of scipy.
+
+### 2.4 Indexed input and power (T773)
+
+**Indexed input** of the one-way ANOVA: two columns, the factor (text or numbers) and the data. The levels are numbered as they first
+appear, as in section 7. A row without a level or without a number is left out and counted in the notes; masked and filtered rows are
+left out. The means of at most 64 levels are compared pair by pair. Dunnett's control is a level.
+
+**Power** of the F test of a term (published formula, both algorithm pages): `1 - F'(Fcrit; df, dfe, nc)`, F' the noncentral F
+distribution and `nc = SS / MSE`. For a hypothetical size `n'`: `nc = (SS / MSE) n' / N` and `dfe = n'` minus the parameters of the
+model. This is the rule measured for the three-way ANOVA (section 25).
+
+- **A sample size is the number of all observations.** The tutorial prints "Actual Power, Alpha 0.05, Sample Size 80, Power 0.99976"
+  for four groups of 20. The tool of section 12 counts per group.
+- In the two-way ANOVA every term has the size `N`. The measured three-way report used `N` times the number of factors of a term
+  as its "actual" size. The two-way page does not say that, so Argos does not do it; Origin's row for A*B may differ.
+- Without variation within the groups, or without error degrees of freedom, there is no power (empty cell and a note).
+
+**Checks.** The help's tutorial (docs.originlab.com/tutorials/1wayanova) prints Levene's table (SS 18.06843 and 1323.76846, F
+0.34578, p 0.79229), the ANOVA table, the Tukey table and the power; `crates/calc/tests/origin_doc_anova.rs` reproduces them from
+the printed means and sums of squares (the data are an Origin sample file and are not here). The rest is checked with mpmath, scipy
+(`levene`, `studentized_range`, `ncf`), statsmodels and pingouin on our own data, in eight units and levels
+(`crates/calc/tests/anova_variance_reference.rs`, `tools/anova-variance-ref.py`).
+
+**Command line:** `analyze anova --indexed --y FACTOR,DATA`, `--unequal`; `analyze anova` and `anova2` `--levene`,
+`--levene-squared`, `--brown-forsythe`, `--variance-alpha`, `--effect-size`, `--power`, `--power-sizes 50,100`, `--power-alpha`.
+**Window:** the tabs Input, Tests for Equal Variance and Power Analysis; Origin keeps the means comparison on a tab of its own.
+
+**Not measured:** the titles and column order of Origin's Welch and Games-Howell tables, whether it prints q or t there, Cohen's f,
+the effect size and power tables of the two-way report, its size for A*B, and what Origin prints when a test does not exist.
+**Not built:** grouping letters, the summary and diagnostic graphs, the residual plots, the difference or sample size for a wanted
+power, power curves.
 
 ## 3 Frequency counts and histogram
 
@@ -186,6 +275,9 @@ the t methods keeps the sign of the difference, the Tukey q and the Scheffe F do
 the methods 1 Tukey, 2 Bonferroni, 3 Sidak, 4 Fisher, 5 Scheffe, which differs from the order in its header comment.
 Holm methods (section 11) and Dunnett (section 15) are in the one-way ANOVA only. For constant data Origin's 0/0 turns into p = 0 and "significant" for
 equal means; Argos says p = 1.
+
+**Added tables (T773).** Tests for equal variance of the cells, effect sizes and the power of each term: sections 2.1, 2.2 and 2.4.
+They are off by default and come after the comparisons.
 
 **Sheet.** `ANOVA2Way1`: one table of N, mean, SD and SEM for each level of A, each level of B, each cell (with the
 interaction) and all the data; the ANOVA table; R-squared and root MSE; the comparison table. The descriptive
@@ -3311,7 +3403,7 @@ rank test", "Paired Wilcoxon signed rank test", "Kruskal-Wallis test", "Correlat
 sheet of the workbook of the input (`TTest1`, `ANOVA1`, `Histogram1`, `Normality1`, `ANOVA2Way1`, `MannWhitney1`,
 `SignedRank1`, `KruskalWallis1`, `Correlation1`); the histogram graph is a new graph window. The input
 columns must be in one sheet and are the Y columns chosen (for the two-sample and paired test exactly
-two, for ANOVA at least two; the two-way ANOVA takes three columns, factor A, factor B and data, which may be text
+two, for ANOVA at least two, or a factor and a data column; the two-way ANOVA takes three columns, factor A, factor B and data, which may be text
 columns, or any number of data columns with levels). The app's window for the two-way ANOVA lists every column of
 the sheet in its factor and data pickers, so text columns can be chosen even though the app passes only numeric
 columns on to analysis windows. The chosen row range applies to every column. Column names in the
@@ -3340,7 +3432,7 @@ Not verified or not done:
 - The automatic bin size is a rule fitted to 600 measured cases (593 agree).
 - Origin's own sheet layout and graph (report sheets with several tables, histogram without gaps,
   distribution curve on the histogram, normal probability plot) are not copied.
-- No test of equal variance (Levene, F test) next to the two-sample t-test, no t-test from summary data, no row-wise t-tests.
+- No test of equal variance next to the two-sample t-test (the one-way ANOVA has them, section 2.1), no t-test from summary data, no row-wise t-tests.
 - Power and sample size: only the t tests and the one-way ANOVA (section 12); no tests of proportions or variances, no power curve.
 - Means plots of the
   ANOVA (three-way and repeated measures ANOVA and partial correlation are sections 24 to 26), scatter matrices and confidence ellipses, outlier tests other than Grubbs and

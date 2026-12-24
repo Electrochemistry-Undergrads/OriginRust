@@ -24,6 +24,9 @@ fn start_wrap(tag: &str, height: Option<u16>) -> (Harness<'static, ArgosApp>, ar
     edit_sheet(&mut h, |s| {
         s.columns[1].data = ColumnData::text(vec![LONG.into(), "short".into(), String::new(), String::new()]);
         s.columns[1].width = Some(10);
+        // These tests look at where a plain line is cut, which Origin's default "###" would hide.
+        let cut = CellFormat { ellipsis: Some(argos_core::cellformat::Ellipsis::Dots), ..Default::default() };
+        s.apply_cell_format(FormatTarget::cells(vec![s.columns[1].id, s.columns[2].id], 0, Some(3)), cut);
         if let Some(px) = height {
             s.row_sizes.replace(0..4, vec![RowHeight { rows: 0..4, pixels: NonZeroU16::new(px).unwrap() }]);
         }

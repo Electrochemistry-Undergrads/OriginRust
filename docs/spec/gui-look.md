@@ -697,6 +697,49 @@ settings, native manual versus conditional precedence, broader sort behaviour an
 the bounded manual-colour ascending-sort cases below were measured on 2026-12-08.
 The documented fill-priority rule below is separate from these native measurements.
 
+**Format Cells measurements (Origin, 2026-12-23).** Where a later paragraph of this section says
+that HSL input, the field limits or the size limits are unmeasured or are Argos policy, this
+block replaces it.
+
+- *Window.* One tab, "Text". In order: the hint ""Format" Option will take effect only when
+  column format is numeric or text&numeric.", Rich Text, Allow Enter, Wrap Text, Float, Disable
+  Editing, Ellipsis (None, ..., ###), Dynamic Merge (None, Horizontal, Vertical, Both), Format
+  (Text & Numeric, Time, Date), Display (Decimal:1000, Scientific:1E3, Engineering:1K,
+  Decimal:1,000, Custom), Digits (Default Decimal Digits, Set Decimal Places=, Significant
+  Digits=) with its number, Font, Font Size, Color, Fill Color. There is no Bold, Italic,
+  Underline, alignment or Clear Formats. With whole columns selected the hint, Format, Display
+  and Digits are not shown. A data cell of a new book opens with Rich Text off, Allow Enter and
+  Wrap Text on, Float and Disable Editing off, Ellipsis ###, Merge None, Text & Numeric,
+  Decimal:1000, Default Decimal Digits. The window for a label cell was not measured.
+- *Font Size.* 1 to 255. 201 and 255 are accepted; 0, 256 and 300 go back to the previous value.
+- *Ellipsis* (column of width 6). None cuts the value with no mark (over an empty neighbour the
+  text of a cell without Float ran on), "..." ends it with three dots, "###" (the default, numbers
+  and text) fills the cell with # signs.
+- *Disable Editing.* Typing, double click and type, and F2 and type leave the value. Delete,
+  Ctrl+V, Delete of a block and a LabTalk assignment change it.
+- *Format/Display/Digits of one cell.* They change what the cell draws, not the column, and not
+  what `cell(i,j)$` returns.
+- *Category default against manual format.* A manual cell or label format (face, size, colour,
+  property by property) is over the Data, Column Labels and Long Name categories, whichever was
+  set first; a named label category is over Column Labels.
+- *Manual against conditional.* Origin's menu files on this machine list no conditional-format
+  command, so the native order (text colour included) could not be measured here.
+- *Colors dialog, Custom tab* (40 typed HSL triples and 22 typed RGB colours, 34 of them not
+  used to find the rule; all match). The six fields run 0..255, take digits only (a minus sign
+  is ignored) and turn a larger number into 255. HSL to RGB: each of H, S, L counts as
+  `min(v + 0.5, 255) / 255` (saturation 0 is a gray of L), standard HSL, and each channel is
+  `floor(v * 255)`. RGB to HSL is standard HSL of `x / 255` times 255, rounded; a gray has hue 0
+  and saturation 0. Raw captures are local in `re-workspace/scratch/t59-cells/`.
+
+Argos's Format Cells has Rich Text, Float, Disable Editing, Ellipsis and Display/Digits in that
+order, greys Allow Enter, Wrap Text, Dynamic Merge and Format, keeps Bold, Italic, Underline,
+Horizontal and Clear Formats as its own additions, and takes sizes 1..255 (0 is "Default").
+Known differences: Display has no Custom; Decimal:1,000 takes only a number of places; a date,
+time, month or weekday column keeps its own format (Origin showed 2.46E+06 for a numeric per-cell
+format on a date, which is not copied); Ellipsis "..." is the plain cut Argos had before; an
+unset Ellipsis draws # in the grid only, not in print, image or plot-sheet output. A cell with Wrap Text or Float keeps its earlier cut with "...". Ellipsis None cuts at the cell
+edge and does not run over an empty neighbour.
+
 Origin 2016 worksheet-toolbar measurements (Windows, 2026-11-15, synthetic two-column
 worksheet): selecting A1 shows Default: Arial and 9 pt. Bold and Italic change only A1; choosing
 Times New Roman changes that cell's glyph family. Opening the font-colour palette and choosing
@@ -714,8 +757,8 @@ undo step, leaving values and number formats untouched. Mixed family/size fields
 Bold/Italic/Underline use the first displayed selected cell's state (mixed Underline is Argos's
 existing toolbar policy; its mixed state was not separately measured). Selecting another cell, sheet or
 workbook, editing a cell, or changing the document makes an older toolbar request inert.
-Whole columns include future rows and keep compact format ranges. Size accepts 4..96 pt (0
-restores the default); these bounds remain Argos's existing policy, not a measured Origin limit.
+Whole columns include future rows and keep compact format ranges. Size accepts 1..255 pt (0
+restores the default).
 Worksheet size-step controls stay disabled as observed; graph controls keep their own behaviour.
 
 Further Origin 2016 measurements (Windows, 2026-11-16, synthetic cells): the U button and
@@ -770,9 +813,9 @@ not a fresh Native field-bound or HSL-edit measurement. The conversion follows t
 
 The worksheet Font Color and Fill Color **Custom...** dialogs retain their RGB and
 HTML fields and add Hue, Saturation and Luminance fields. Argos accepts whole numbers
-0..255, rounds the conversion to opaque RGB bytes, wraps hue 255 to hue 0 and seeds hue
-0 from gray RGB. These input bounds, rounding, achromatic choice and compact layout are
-explicit Argos policies; exact Native HSL mutation and edge behaviour remain unmeasured.
+0..255 and converts as measured on 2026-12-23 (top of this section). In the two worksheet
+choosers the fields take digits only and a larger number becomes 255. The compact layout is
+Argos's own.
 The last edited valid RGB, HTML or HSL form updates the other forms. An invalid active
 draft disables OK, Enter and Add to Custom; a valid edit in another form or a saved
 colour recovers the draft. A saved colour resets all three forms. Merely displaying

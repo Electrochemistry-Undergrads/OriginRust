@@ -8,7 +8,7 @@
 use crate::actions::{Action, CellOp, LabelRow, SheetOp};
 use crate::buttons::PushButton as _;
 use crate::menus::{self, MenuContext, WindowKind};
-use argos_core::cellformat::{HAlign, ResolvedStyle};
+use argos_core::cellformat::{Ellipsis, HAlign, ResolvedStyle};
 use argos_core::sheet_print::PageBreaks;
 use argos_core::sheet_view::{FittedCells, ViewSwitch};
 use argos_core::{Column, ColumnId, Document, FormulaState, RecalcMode, WindowId, Worksheet};
@@ -2671,7 +2671,11 @@ fn body_cell(
     }
     // A cell outside the column's data range (Set As Begin / Set As End) shows blank, as in Origin.
     let in_range = column.data_range.is_none_or(|d| d.contains(r));
-    let text = if r < column.len() && in_range { sheet.view.data_text(column, r, true) } else { String::new() };
+    let text = if r < column.len() && in_range {
+        look_of_cell.number_text(column, r).unwrap_or_else(|| sheet.view.data_text(column, r, true))
+    } else {
+        String::new()
+    };
     let numeric = column.data.is_numeric();
     let is_text_cell = column.data.text_cell(r).is_some();
     let response = ui.interact(rect, ui.id().with(("cell", column.id.0, r)), Sense::CLICK | Sense::DRAG);
@@ -2740,6 +2744,15 @@ fn body_cell(
             formatted_text(ui, &text, color, &look_of_cell);
         }
     };
+    // Format Cells > Ellipsis: what one line too wide for its cell shows. Float and Rich Text
+    // cells have their own ways.
+    let cut = !wrapped
+        && !wraps(&look_of_cell, column, r)
+        && float_room <= 0.0
+        && !look_of_cell.rich_text
+        && look_of_cell.ellipsis != Ellipsis::Dots
+        && !text.is_empty()
+        && text_width(ui, &text, &look_of_cell) > rect.width() - CELL_TEXT_PAD;
     if wrapped {
         wrapped_text(ui, rect, ("wrapped", column.id.0, r), &text, color, &look_of_cell);
     } else if float_room > 0.0 {
@@ -2751,6 +2764,8 @@ fn body_cell(
         beside.set_clip_rect(clip.union(Rect::from_min_max(clip.min, Pos2::new(reach.right(), clip.max.y))));
         one_line(&mut beside);
         ui.expand_to_include_rect(beside.min_rect().intersect(rect));
+    } else if cut {
+        overflowing_text(ui, rect, &text, color, &look_of_cell);
     } else {
         ui.with_layout(layout, one_line);
     }
@@ -2816,7 +2831,7 @@ fn body_cell(
         && let Some(g) = cell_graph
     {
         actions.push(Action::Focus(g));
-    } else if response.double_clicked() && !column.is_locked() {
+    } else if response.double_clicked() && !column.is_locked() && !look_of_cell.read_only {
         // The values of a recalculating column come from its formula.
         start_editing(state, column, r);
     }
@@ -3193,7 +3208,11 @@ fn header_text(ui: &mut egui::Ui, text: &str, color: Color32, style: &ResolvedSt
     }
 }
 
-fn formatted_text(ui: &mut egui::Ui, text: &str, color: Color32, f: &ResolvedStyle<'_>) {
+/// The room a cell's text leaves free beside it.
+const CELL_TEXT_PAD: f32 = 4.0;
+
+/// The text of a cell with its font, size, italic and underline.
+fn styled_text(ui: &egui::Ui, text: &str, color: Color32, f: &ResolvedStyle<'_>) -> (RichText, bool) {
     let face = crate::worksheet_fonts::cell_font(ui.ctx(), f);
     let mut rich = RichText::new(text).color(color).family(face.family);
     if let Some(pt) = f.size_pt {
@@ -3206,7 +3225,51 @@ fn formatted_text(ui: &mut egui::Ui, text: &str, color: Color32, f: &ResolvedSty
     if f.underline {
         rich = rich.underline();
     }
-    if !face.synthetic_bold {
+    (rich, face.synthetic_bold)
+}
+
+/// How wide the text is in one line.
+fn text_width(ui: &egui::Ui, text: &str, f: &ResolvedStyle<'_>) -> f32 {
+    let (rich, _) = styled_text(ui, text, Color32::BLACK, f);
+    let job = egui::WidgetText::from(rich).into_galley(
+        ui,
+        Some(egui::TextWrapMode::Extend),
+        f32::INFINITY,
+        egui::TextStyle::Body,
+    );
+    job.size().x
+}
+
+/// One line that does not fit its cell, as Format Cells > Ellipsis says: cut at the edge (None)
+/// or a cell full of "#" signs. It starts at the left, so what shows of a number is its start.
+/// The cell still carries the whole text for screen readers.
+fn overflowing_text(ui: &mut egui::Ui, rect: Rect, text: &str, color: Color32, f: &ResolvedStyle<'_>) {
+    let painted = if f.ellipsis == Ellipsis::Hashes {
+        let one = text_width(ui, "#", f).max(1.0);
+        "#".repeat((((rect.width() - CELL_TEXT_PAD) / one).floor() as usize).max(1))
+    } else {
+        text.to_owned()
+    };
+    let (rich, bold) = styled_text(ui, &painted, color, f);
+    let enabled = ui.is_enabled();
+    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+        ui.add_space(CELL_TEXT_PAD / 2.0);
+        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+        let clip = ui.clip_rect().intersect(rect);
+        ui.set_clip_rect(clip);
+        let (pos, galley, response) = egui::Label::new(rich).selectable(false).layout_in_ui(ui);
+        response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, enabled, text));
+        if ui.is_rect_visible(response.rect) {
+            for dx in [0.0, 0.6].iter().take(if bold { 2 } else { 1 }) {
+                ui.painter().add(egui::epaint::TextShape::new(pos + vec2(*dx, 0.0), galley.clone(), color));
+            }
+        }
+    });
+}
+
+fn formatted_text(ui: &mut egui::Ui, text: &str, color: Color32, f: &ResolvedStyle<'_>) {
+    let (rich, synthetic_bold) = styled_text(ui, text, color, f);
+    if !synthetic_bold {
         ui.label(rich);
         return;
     }
@@ -3770,7 +3833,8 @@ pub fn handle_keys(
         && (edit_start || clear_start || !typed.is_empty())
         && let Some(column) = sheet.columns.get(active.0)
     {
-        if !column.is_locked() {
+        // Format Cells > Disable Editing stops typing; Delete and Paste still change the cell.
+        if !column.is_locked() && !drawn_style(sheet, column.id, active.1, state).read_only {
             start_editing(state, column, active.1);
             if !edit_start && let Some(editing) = &mut state.editing {
                 editing.2 = typed.clone();

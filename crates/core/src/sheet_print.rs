@@ -570,7 +570,10 @@ impl<'a> SheetTable<'a> {
                 if self.picture && column.data_range.is_some_and(|d| !d.contains(self.rows[r])) {
                     continue;
                 }
-                let text = self.sheet.view.data_text(column, self.rows[r], false);
+                let st = self.cell_style(column, self.rows[r]);
+                let text = st
+                    .number_text(column, self.rows[r])
+                    .unwrap_or_else(|| self.sheet.view.data_text(column, self.rows[r], false));
                 if text.is_empty() {
                     continue;
                 }
@@ -578,7 +581,6 @@ impl<'a> SheetTable<'a> {
                     && column.data.text_cell(self.rows[r]).is_none();
                 let (cx, cw) = (xs[k], widths[c]);
                 let default = if numeric { Align::Right } else { Align::Left };
-                let st = self.cell_style(column, self.rows[r]);
                 let size = cell_size(&st);
                 if fits(size) {
                     ops.push(self.cell_text(cx, cw, base(top, height, size), text, default, &st));
@@ -1035,6 +1037,9 @@ mod tests {
             rich_text: None,
             float: None,
             wrap: None,
+            read_only: None,
+            ellipsis: None,
+            number: None,
         }
     }
 

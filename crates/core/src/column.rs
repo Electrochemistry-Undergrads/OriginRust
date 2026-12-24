@@ -570,12 +570,17 @@ impl Column {
     /// shown as 0.84147; numbers below 0.001 (T744) and very large ones use scientific notation, also
     /// with 5 decimal digits. Other formats show what `cell_text` gives. The cell keeps every digit.
     pub fn shown_text(&self, row: usize) -> String {
+        self.shown_text_as(row, self.format)
+    }
+
+    /// [`Column::shown_text`] with another number format (a cell's own format).
+    pub fn shown_text_as(&self, row: usize, format: NumberFormat) -> String {
         let numbers = match &self.data {
             ColumnData::Numeric(v) => Some(v),
             ColumnData::Mixed { numbers, .. } if self.data.text_cell(row).is_none() => Some(numbers),
             _ => None,
         };
-        match (numbers, self.format) {
+        match (numbers, format) {
             (Some(v), crate::format::NumberFormat::General) => match v.get(row) {
                 Some(x) if x.is_finite() && *x != 0.0 => {
                     if x.abs() >= 1e-3 && x.abs() < 1e15 {
@@ -585,8 +590,10 @@ impl Column {
                         crate::format::format_origin_digits(*x, 6)
                     }
                 }
-                _ => self.cell_text(row),
+                Some(x) => format.format(*x),
+                None => self.cell_text(row),
             },
+            (Some(v), _) if format != self.format => v.get(row).map_or_else(String::new, |x| format.format(*x)),
             _ => self.cell_text(row),
         }
     }

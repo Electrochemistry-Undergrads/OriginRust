@@ -14,6 +14,7 @@ mod axis_center;
 mod axis_scale_format;
 mod axis_style_format;
 mod cell_format;
+mod cell_format_controls;
 mod cell_format_hsl;
 mod cell_format_html;
 mod cell_format_lifetime;

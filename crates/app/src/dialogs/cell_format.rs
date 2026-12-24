@@ -1,19 +1,20 @@
-//! Format Cells: the window that sets the font, size, bold/italic/underline, text and fill colour
-//! and horizontal alignment of the selected data cells, or of a selected label cell (T59).
-//! Argos's manual-style layout is its own. Origin 2016's extra text-control and numeric fields
-//! were measured separately; they are not implemented here. See docs/spec/gui-look.md (T59).
+//! Format Cells: the window that sets the look of the selected data cells, or of a selected label
+//! cell (T59). The text controls and Display/Digits follow Origin's window; Bold, Italic,
+//! Underline, Horizontal and Clear Formats are Argos's own. See docs/spec/gui-look.md (T59).
 //!
 //! The window starts from the look of the first selected cell and applies only what the user
 //! changed, so a mixed selection keeps what it had. OK and Apply are one undo step each; Cancel
 //! and the close box change nothing. "Clear Formats" removes the formats of the selection.
 
 pub(super) mod custom;
+mod data_controls;
 
 use super::frame::{DialogButton, ok_cancel_apply};
 use super::graph_props::color_button;
 use crate::buttons::PushButton as _;
-use argos_core::cellformat::{CellFormat, FormatTarget, HAlign, ResolvedStyle};
+use argos_core::cellformat::{CellFormat, Ellipsis, FormatTarget, HAlign, MAX_CELL_PT, MIN_CELL_PT, ResolvedStyle};
 use argos_core::color::Color;
+use argos_core::format::NumberFormat;
 use argos_core::{Document, WindowId};
 use eframe::egui;
 
@@ -34,6 +35,12 @@ struct Edit {
     text: Option<Color>,
     fill: Option<Color>,
     align: HAlign,
+    rich_text: bool,
+    float: bool,
+    read_only: bool,
+    ellipsis: Ellipsis,
+    /// `None` is the column's number format.
+    number: Option<NumberFormat>,
 }
 
 impl Edit {
@@ -47,6 +54,11 @@ impl Edit {
             text: style.text_color,
             fill: style.fill,
             align: style.h_align.unwrap_or(HAlign::Auto),
+            rich_text: style.rich_text,
+            float: style.float,
+            read_only: style.read_only,
+            ellipsis: style.ellipsis,
+            number: style.number,
         }
     }
 
@@ -61,9 +73,12 @@ impl Edit {
             text_color: (self.text != from.text).then(|| self.text.unwrap_or(Color::TRANSPARENT)),
             fill: (self.fill != from.fill).then(|| self.fill.unwrap_or(Color::TRANSPARENT)),
             h_align: (self.align != from.align).then_some(self.align),
-            rich_text: None,
-            float: None,
+            rich_text: (self.rich_text != from.rich_text).then_some(self.rich_text),
+            float: (self.float != from.float).then_some(self.float),
             wrap: None,
+            read_only: (self.read_only != from.read_only).then_some(self.read_only),
+            ellipsis: (self.ellipsis != from.ellipsis).then_some(self.ellipsis),
+            number: self.number.filter(|_| self.number != from.number),
         }
     }
 }
@@ -160,6 +175,10 @@ impl CellFormatDialog {
         let mut open = true;
         let mut pressed = None;
         let mut clear = false;
+        // Label cells have no numeric format and none of the data-only controls; whole columns
+        // keep their numeric format in Column Properties, as in Origin.
+        let data = matches!(self.target, FormatTarget::Cells { .. });
+        let numbers = matches!(self.target, FormatTarget::Cells { rows: Some(_), .. });
         egui::Window::new("Format Cells")
             .id(egui::Id::new("cell_format"))
             .open(&mut open)
@@ -167,6 +186,24 @@ impl CellFormatDialog {
             .resizable(false)
             .show(ctx, |ui| {
                 egui::Grid::new("cell_format_grid").num_columns(2).spacing([8.0, 6.0]).show(ui, |ui| {
+                    if numbers {
+                        ui.label("");
+                        ui.label(
+                            "\"Format\" Option will take effect only when column format is numeric or text&numeric.",
+                        );
+                        ui.end_row();
+                    }
+                    data_controls::text_controls(
+                        ui,
+                        data,
+                        &mut self.shown.rich_text,
+                        &mut self.shown.float,
+                        &mut self.shown.read_only,
+                        &mut self.shown.ellipsis,
+                    );
+                    if numbers {
+                        data_controls::number_controls(ui, &mut self.shown.number);
+                    }
                     ui.label("Font");
                     let shown = if self.shown.font.is_empty() { "Default" } else { self.shown.font.as_str() };
                     egui::ComboBox::from_id_salt("cell_format_font").selected_text(shown).width(180.0).show_ui(
@@ -182,15 +219,20 @@ impl CellFormatDialog {
                     ui.label("Size");
                     ui.add(
                         egui::DragValue::new(&mut self.shown.size)
-                            .range(0.0..=96.0)
+                            .range(0.0..=f64::from(MAX_CELL_PT))
                             .speed(0.25)
                             .custom_formatter(|v, _| if v < 0.05 { "Default".into() } else { format!("{v:.1} pt") })
+                            // A size out of range is not taken: the field keeps what it had.
                             .custom_parser(|s| {
                                 let t = s.trim();
                                 if t.eq_ignore_ascii_case("default") {
                                     Some(0.0)
                                 } else {
-                                    t.trim_end_matches("pt").trim().parse::<f64>().ok()
+                                    t.trim_end_matches("pt")
+                                        .trim()
+                                        .parse::<f64>()
+                                        .ok()
+                                        .filter(|v| (f64::from(MIN_CELL_PT)..=f64::from(MAX_CELL_PT)).contains(v))
                                 }
                             }),
                     );

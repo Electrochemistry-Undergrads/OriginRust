@@ -1,6 +1,13 @@
 # T59: Worksheet cell formatting
 
-**Current status (2026-12-08):** range formatting, toolbar controls, Format Cells,
+**Measured and built 2026-12-23.** Format Cells now has Rich Text, Float, Disable Editing,
+Ellipsis and the cell's own Display/Digits; sizes are 1..255; HSL converts exactly as Origin's
+Colors dialog. The measurements and the known differences are at the top of the T59 section of
+[GUI 3](../spec/gui-look.md). Still open: the label-cell window, Allow Enter, Custom display,
+per-cell Time and Date lists, Dynamic Merge (T813), Ellipsis in print and image output, and the
+native order of conditional against manual text colour.
+
+**Earlier status (2026-12-08):** range formatting, toolbar controls, Format Cells,
 shared RGB wells, worksheet category fonts/colours and retained manual data-font
 row heights are implemented. The category defaults include Standard, Data,
 Column Labels, individual label rows and both headings; the follow-ups below

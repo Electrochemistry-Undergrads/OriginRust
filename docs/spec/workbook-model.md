@@ -590,6 +590,8 @@ selected and reading the clipboard (`tools/origin-ref/origin-dialog.ps1 -NoDialo
 
 ## 13b. Cell formats (T59)
 
+A cell format also holds, each optional and saved only when set, `read_only` (typing and the cell editor skip the cell; Delete, Paste and scripts do not), `ellipsis` (None, Dots, Hashes; unset is Hashes) and `number` (a `NumberFormat` over the column's for numeric cells outside date, time, month and weekday columns). They merge, clear and persist like the other properties (measured rules: GUI 3, T59).
+
 Manual formatting of data cells and label cells: bold, italic, underline, font, size, text colour,
 fill colour, horizontal alignment (`crates/core/src/cellformat.rs`, `Worksheet.cell_formats`).
 Basic worksheet toolbar/font/row-growth behaviour was measured in Origin 2016 on Windows

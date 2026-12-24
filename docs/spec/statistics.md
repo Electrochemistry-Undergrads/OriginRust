@@ -626,8 +626,8 @@ methods of section 11 (menu: Statistics > ANOVA > One-Way ANOVA; `argos analyze 
 tab = Tukey, Bonferroni, Dunn-Sidak, Fisher LSD, Scheffe', Holm-Bonferroni, Holm-Sidak; the word Dunnett appears nowhere).
 Dunnett exists only in Origin's One-Way Repeated Measures ANOVA (run r1: Tukey ... Scheffe', Dunnett, Holm-Bonferroni,
 Holm-Sidak, with a "Control Level" combo). So Dunnett in the independent one-way ANOVA is an Argos extension, and its control
-choice, labels, statistic and limits follow the repeated-measures Dunnett where that was measured. Argos builds no
-repeated-measures ANOVA. The library call of section 11 gave no Dunnett statistic, so it is no help either.
+choice, labels, statistic and limits follow the repeated-measures Dunnett where that was measured. Argos also has
+Dunnett in its one-way repeated measures ANOVA (15.4). The library call of section 11 gave no Dunnett statistic.
 
 Measured in the repeated-measures Dunnett (8 subjects x 3 levels A, B, C; error MS 0.17136904761904606 on 14 df; runs
 r6, r9, r10 in `m2/dunnett`) and followed by Argos:
@@ -840,9 +840,8 @@ Dunnett and the one-way means-comparison tables:
   Bonferroni, Dunn-Sidak, Fisher LSD, Scheffe; the Holm-Sidak title) and Origin's sub-table titles (section 15.1).
 - Dunnett: the differences and standard errors of Origin's library are measured for four and five levels, unbalanced
   groups, missing cells, every control and negative differences (17 cases, suite `dunnett`; alpha does not enter
-  them). Its statistic, p-value and limits exist only in the repeated-measures dialog and are NOT measured for those
-  designs, for an alpha other than 0.05, or for large samples. The independent-groups Dunnett table cannot be
-  measured: Origin has none.
+  them). Its statistic, p-value and limits exist only in the repeated-measures ANOVA, measured in 15.4. The
+  independent-groups Dunnett table cannot be measured: Origin has none.
 
 Cross tabulation:
 
@@ -859,6 +858,43 @@ Cross tabulation:
 - Not built: the mosaic plot, Origin's report-tree layout (the three notes about unavailable
   tests are not written), and option switches for the tests (Argos always writes every test that applies; Origin writes
   Fisher, odds ratio, relative risk and kappa only when asked, and Bowker's test by default).
+
+### 15.4 Dunnett in the one-way repeated measures ANOVA (measured 2026-12-24)
+
+**No window is needed.** The dialog's operation runs from Origin C: `op_create("ANOVAOneWayRM", ...)`, fill its tree
+(input data range, `MeansComp.Dunnett.Use`, `CtrlLevel1`, `SigLevel`), `Calculate()` (0 done, -1 refused) and read
+`trOp.Calculation`. `tools/origin-ref/rmanova-ref.c` does this; it reproduces the earlier dialog runs of 15.1. Suite
+`rmdunnett` (158 cases: 3 to 6 levels, 3 to 25 subjects, alpha 1e-5 to 0.999, negative differences, missing values,
+refusals, large statistics) runs it against Argos. Raw runs: `re-workspace/scratch/dunnett-rm/`.
+
+- Difference `level - control`, SE `sqrt(2 MSE / n)`, DF the error DF `(n - 1)(k - 1)`, statistic `|t|`, two-sided
+  multivariate-t p (correlation 0.5), simultaneous limits, Alpha `1 - (1 - alpha)`, Sig.
+- Levels are numbered by first appearance in the rows the data column has, **whether or not the row has a number or a
+  subject**; the control defaults to the first of them.
+- A subject that lacks a number in some cell (blank, `--`, no row, or a blank factor) is left out whole.
+- Refused: two rows of one subject and level, **even if one or both have no number**; one level; a control beyond the
+  levels; alpha 0 or 1. Argos does the same.
+- All levels equal: p 1, Sig 0, SEM, statistic and limits blank (as Argos).
+- Error variance zero with a real effect (exactly or nearly additive data): Origin refused the three tries; the rule
+  for "nearly" is unknown and Argos does not refuse. One subject: the script call reported success but left nothing
+  readable; Argos refuses.
+
+**Where Argos keeps its own number** (each listed as `known` in the suite):
+
+- Three or more comparisons (four or more levels): Origin's critical value differs from an independent
+  high-precision integration by up to 1.4e-3 (limits), and its p by more in the tail. Argos agrees with that
+  integration (28 sampled cases: critical value within 3e-11, p within 3e-7).
+- Large statistics: Origin's integral fails outright. With two levels it prints Prob 1 (3 DF, t of 33 and more; 7 DF,
+  t = 300), a blank Prob (29 DF, t of about 6 to 16) or 0 (29 DF, t of 19 and more), Sig 0 with the first two
+  although its own limits exclude zero. With more levels far-tail p becomes 0.
+- One or two comparisons otherwise: Origin is within 7.2e-7 in the critical value and 5e-6 relative or 1e-10 absolute
+  in p; the suite's tolerances are these.
+
+**Two-way window (measured, not built).** Origin offers Dunnett, like the other seven methods, for factor A, factor B
+and the interaction. A main-effect comparison's SE is `sqrt(2 MSE_pooled / (n * levels of the other factor))`, where
+`MSE_pooled` pools the three within-subject error terms (with Interactions off, also the A*B sum of squares and DF),
+while its DF is the factor's own error DF (two designs, each with Interactions on and off). The interaction
+comparisons were not examined.
 
 ## 16 Distribution fit (measured against Origin 2016), probability plot and Q-Q plot
 
@@ -2203,12 +2239,13 @@ blocks (to the printed digits; Tukey limits to 3e-4 relative) and the Holm order
 
 Argos's own, unmeasured: Interactions off in the two-way design simply leaves the A*B rows out (the error terms of A and B stay
 those of the full design); a subject without a number in every cell is left out with a note, a repeated number in one subject
-and cell is refused; the two-way multivariate tests and the two-way means comparisons are not offered (the Means Comparison tab of
-the two-way window only says so); Dunnett is not offered (it belongs to the Dunnett work); the confidence limits use the Input
-tab's significance level.
+and cell is refused (the last two as Origin's one-way operation does, 15.4); the two-way multivariate tests and the two-way means
+comparisons are not offered (the Means Comparison tab of the two-way window only says so; Origin's error term for them is in
+15.4); Dunnett is in the one-way ANOVA with a control level (15.4); the confidence limits use the Input tab's significance
+level.
 
-Unmeasured: the reports as drawn (no picture of either), the Raw layout, missing values or unequal numbers of observations per
-subject, the Dunnett and Holm blocks in the two-way run, the Plots and Output tabs' graphs, the rule of the means' standard
+Unmeasured: the reports as drawn (no picture of either), the Raw layout, missing values in the two-way design, the Holm blocks
+in the two-way run, the Plots and Output tabs' graphs, the rule of the means' standard
 errors, designs with a between-subjects factor (the dialog offers only the all-within design), and Interactions off.
 
 ## 27 Poisson rate tests (T267, Origin 2026b Pro; not measured)

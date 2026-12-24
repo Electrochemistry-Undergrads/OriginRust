@@ -89,6 +89,7 @@ pub use multivariate::{KmeansSpec, PcaSpec};
 pub use qpcr::{QpcrCurveSpec, QpcrSpec};
 pub use quantreg::QuantRegSpec;
 pub use rarechart::{GLimits, RareChartKind, RareChartSpec, TDistribution};
+pub use rmanova::level_names as rm_level_names;
 pub use roc::RocSpec;
 pub use simsurface::SimulateSurfaceSpec;
 pub use simulate::{SimulateCurveSpec, SimulateX};
@@ -817,8 +818,11 @@ pub struct RmAnovaSpec {
     pub interaction: bool,
     /// Descriptive statistics of the levels of A, of B (two-way) and of the A*B cells (two-way, with the interaction).
     pub descriptive: Vec<RmTerm>,
-    /// Means comparison methods of the one-way design (the seven of Origin's dialog without Dunnett).
+    /// Means comparison methods of the one-way design (the eight of Origin's dialog, Dunnett among them).
     pub comparisons: Vec<MeansComparison>,
+    /// Dunnett's control level, counted from 0 in the order the levels first appear in the data; ignored by the
+    /// other methods.
+    pub control: usize,
     pub comparison_alpha: f64,
     /// Significance level (Input tab): the confidence limits of the descriptive statistics and the verdicts.
     pub alpha: f64,
@@ -833,6 +837,7 @@ impl RmAnovaSpec {
             interaction: false,
             descriptive: if two_way { vec![RmTerm::A, RmTerm::B] } else { vec![RmTerm::A] },
             comparisons: if two_way { Vec::new() } else { vec![MeansComparison::Tukey] },
+            control: 0,
             comparison_alpha: 0.05,
             alpha: 0.05,
         }

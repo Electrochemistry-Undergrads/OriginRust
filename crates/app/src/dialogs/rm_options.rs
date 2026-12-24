@@ -1,21 +1,22 @@
 //! The options of Statistics > ANOVA > One-Way Repeated Measures ANOVA and Two-Way Repeated Measures ANOVA (T81),
 //! laid out as Origin's dialogs (`docs/spec/statistics.md` 26): Input, [Descriptive Statistics (two-way)] and Means
 //! Comparison tabs. The Raw data layout, the Plots and Output tabs are not built (the results go to a new sheet),
-//! and the means comparisons of the two-way design were not measured, so that tab only says so.
+//! and the means comparisons of the two-way design are not built, so that tab only says so.
 
 use argos_core::ColumnId;
 use argos_core::analysis::{MeansComparison, RmAnovaSpec, RmTerm};
 use eframe::egui::{self, DragValue, Ui};
 
-/// The seven means comparison methods of the one-way dialog without Dunnett, in Origin's order.
-const METHODS: [MeansComparison; 7] = [
-    MeansComparison::Tukey,
-    MeansComparison::Bonferroni,
-    MeansComparison::Sidak,
-    MeansComparison::FisherLsd,
-    MeansComparison::Scheffe,
-    MeansComparison::HolmBonferroni,
-    MeansComparison::HolmSidak,
+/// The eight means comparison methods of the one-way dialog, in Origin's order, with its labels.
+const METHODS: [(MeansComparison, &str); 8] = [
+    (MeansComparison::Tukey, "Tukey"),
+    (MeansComparison::Bonferroni, "Bonferroni"),
+    (MeansComparison::Sidak, "Dunn-Sidak"),
+    (MeansComparison::FisherLsd, "Fisher LSD"),
+    (MeansComparison::Scheffe, "Scheffe'"),
+    (MeansComparison::Dunnett, "Dunnett"),
+    (MeansComparison::HolmBonferroni, "Holm-Bonferroni"),
+    (MeansComparison::HolmSidak, "Holm-Sidak"),
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -37,8 +38,12 @@ pub struct RmState {
     pub interaction: bool,
     /// Descriptive statistics of the levels of A, of B and of the A*B cells.
     pub descriptive: [bool; 3],
-    pub methods: [bool; 7],
+    pub methods: [bool; 8],
     pub comparison_alpha: f64,
+    /// Dunnett's control level, counted from 0 in the order of `levels`.
+    pub control: usize,
+    /// The factor's levels in the order of the data, for the "Control Level" list (the window keeps them current).
+    pub levels: Vec<String>,
 }
 
 impl RmState {
@@ -57,8 +62,10 @@ impl RmState {
             alpha: 0.05,
             interaction: false,
             descriptive: [true, two_way, false],
-            methods: [true, false, false, false, false, false, false],
+            methods: [true, false, false, false, false, false, false, false],
             comparison_alpha: 0.05,
+            control: 0,
+            levels: Vec::new(),
         }
     }
 
@@ -78,9 +85,10 @@ impl RmState {
         spec.comparisons = if self.two_way {
             Vec::new()
         } else {
-            METHODS.into_iter().zip(self.methods).filter_map(|(m, on)| on.then_some(m)).collect()
+            METHODS.into_iter().zip(self.methods).filter_map(|((m, _), on)| on.then_some(m)).collect()
         };
         spec.comparison_alpha = self.comparison_alpha;
+        spec.control = self.control.min(self.levels.len().saturating_sub(1));
         spec.alpha = self.alpha;
         Ok(spec)
     }
@@ -157,7 +165,7 @@ impl RmState {
             Tab::Means => {
                 if self.two_way {
                     ui.weak(
-                        "Origin's two-way dialog has means comparisons; they were not measured against Origin and \
+                        "Origin's two-way dialog has means comparisons; they \
                          are not built.",
                     );
                 } else {
@@ -165,13 +173,25 @@ impl RmState {
                         ui.label("Significance level");
                         ui.add(DragValue::new(&mut self.comparison_alpha).speed(0.001).range(0.0001..=0.5));
                     });
-                    for (on, m) in self.methods.iter_mut().zip(METHODS) {
-                        ui.checkbox(on, m.label());
+                    for (on, (m, label)) in self.methods.iter_mut().zip(METHODS) {
+                        ui.checkbox(on, label);
+                        if m == MeansComparison::Dunnett && *on {
+                            ui.indent("rm_dunnett", |ui| {
+                                ui.horizontal(|ui| {
+                                    ui.label("Control Level");
+                                    self.control = self.control.min(self.levels.len().saturating_sub(1));
+                                    egui::ComboBox::from_id_salt("rm_control")
+                                        .selected_text(self.levels.get(self.control).map_or("", String::as_str))
+                                        .show_ui(ui, |ui| {
+                                            for (i, name) in self.levels.iter().enumerate() {
+                                                ui.selectable_value(&mut self.control, i, name);
+                                            }
+                                        });
+                                });
+                            });
+                        }
                     }
-                    ui.weak(
-                        "Pairs of the level means with the error mean square of the table. Origin also offers \
-                         Dunnett's test here; Argos's Dunnett test is not part of this tool.",
-                    );
+                    ui.weak("Pairs of the level means with the error mean square of the table.");
                 }
             }
         }
@@ -204,6 +224,16 @@ mod tests {
         assert_eq!(spec.comparisons, vec![MeansComparison::Tukey]);
         assert_eq!(spec.descriptive, vec![RmTerm::A]);
         assert_eq!(one.picked(&cols).unwrap().len(), 3);
+        // Dunnett with its control level, in Origin's place between Scheffe and the Holm methods.
+        let mut dun = RmState::new(false, &[], 4);
+        dun.levels = vec!["a".into(), "b".into(), "c".into()];
+        dun.methods = [false; 8];
+        dun.methods[5] = true;
+        dun.control = 2;
+        let spec = dun.spec().unwrap();
+        assert_eq!((spec.comparisons, spec.control), (vec![MeansComparison::Dunnett], 2));
+        dun.levels.truncate(2);
+        assert_eq!(dun.spec().unwrap().control, 1);
 
         let mut two = RmState::new(true, &[3, 2, 1, 0], 4);
         assert_eq!(two.columns, [3, 2, 1, 0]);

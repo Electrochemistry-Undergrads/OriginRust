@@ -4838,6 +4838,12 @@ impl AnalysisDialog {
             return AnalysisOutcome::Closed;
         }
         self.load_dataset_points(doc.project());
+        if self.kind == AnalysisKind::RmAnova1
+            && let Ok(ids) = self.rm.picked(&self.sheet_columns)
+            && let Some((_, sheet, _)) = doc.project().locate(ids[0])
+        {
+            self.rm.levels = argos_core::analysis::rm_level_names(sheet, ids[0], ids[1]);
+        }
         let mut open = true;
         let mut pressed: Option<DialogButton> = None;
         let mut preview_now = false;

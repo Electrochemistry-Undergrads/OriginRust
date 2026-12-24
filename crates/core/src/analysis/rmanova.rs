@@ -20,6 +20,26 @@ fn index_of(names: &mut Vec<String>, name: &str) -> usize {
     })
 }
 
+/// The factor's levels as the one-way repeated measures ANOVA numbers them, for the control level of Dunnett's
+/// test: in the order they first appear in the rows the data column has, whether or not the row has a number or a
+/// subject (measured in Origin). At most [`MAX_RM_LEVELS`] + 1 names.
+pub fn level_names(sheet: &Worksheet, factor: ColumnId, data: ColumnId) -> Vec<String> {
+    let (Some(cf), Some(cy)) = (sheet.column(factor), sheet.column(data)) else {
+        return Vec::new();
+    };
+    let Some(ys) = sheet.values_of(cy) else { return Vec::new() };
+    let mut names: Vec<String> = Vec::new();
+    for row in 0..ys.len() {
+        if let Some(level) = shown_level(sheet, cf, row) {
+            index_of(&mut names, &level);
+            if names.len() > MAX_RM_LEVELS {
+                break;
+            }
+        }
+    }
+    names
+}
+
 pub(super) fn rm_anova(
     spec: &RmAnovaSpec,
     sheet: &Worksheet,
@@ -44,11 +64,8 @@ pub(super) fn rm_anova(
     }
     if spec.two_way && !spec.comparisons.is_empty() {
         return Err(AnalysisError::BadOption(
-            "the means comparisons of the two-way repeated measures ANOVA were not measured against Origin and are not built".into(),
+            "the means comparisons of the two-way repeated measures ANOVA are not built".into(),
         ));
-    }
-    if spec.comparisons.contains(&MeansComparison::Dunnett) {
-        return Err(AnalysisError::BadOption("Dunnett's test is not part of this tool".into()));
     }
     if spec.interaction && !spec.two_way {
         return Err(AnalysisError::BadOption("the interaction belongs to the two-way design".into()));
@@ -73,21 +90,33 @@ pub(super) fn rm_anova(
     };
     let mut levels: Vec<Vec<String>> = vec![Vec::new(); factors];
     let mut subjects: Vec<String> = Vec::new();
-    // (subject, level of A, level of B, value) of every usable row.
+    // (subject, level of A, level of B, value) of every row that names a cell; the value may be missing.
     let mut entries: Vec<(usize, usize, usize, f64)> = Vec::new();
     let mut left_out = 0usize;
     for row in first..=last.min(len - 1) {
         let value = ys.get(row).copied().unwrap_or(f64::NAN);
         let texts: Vec<Option<String>> =
             level_cols.iter().map(|c| shown_level(sheet, c, row)).chain([shown_level(sheet, cs, row)]).collect();
-        if value.is_nan() || texts.iter().any(Option::is_none) {
-            left_out += usize::from(!(value.is_nan() && texts.iter().all(Option::is_none)));
-            continue;
+        // Origin numbers a factor's levels from every row the data column has, with or without a number or a subject,
+        // and counts a row without a number as one of its cell's rows (measured).
+        if row < ys.len() {
+            for (names, text) in levels.iter_mut().zip(&texts) {
+                if let Some(text) = text {
+                    index_of(names, text);
+                }
+            }
         }
         if levels.iter().any(|l| l.len() > MAX_RM_LEVELS) {
             return Err(AnalysisError::BadOption(format!(
                 "a factor has more than {MAX_RM_LEVELS} levels; is a column of IDs or continuous numbers used as a factor?"
             )));
+        }
+        let complete = texts.iter().all(Option::is_some);
+        if value.is_nan() || !complete {
+            left_out += usize::from(!(value.is_nan() && texts.iter().all(Option::is_none)));
+        }
+        if !complete || row >= ys.len() {
+            continue;
         }
         let idx: Vec<usize> =
             (0..factors).map(|k| index_of(&mut levels[k], texts[k].as_deref().unwrap_or_default())).collect();
@@ -105,22 +134,29 @@ pub(super) fn rm_anova(
             subjects.len()
         )));
     }
+    if spec.comparisons.contains(&MeansComparison::Dunnett) && spec.control >= level_counts[0] {
+        return Err(AnalysisError::BadOption(format!(
+            "Dunnett's control level is number {}, but the factor has {} levels",
+            spec.control + 1,
+            level_counts[0]
+        )));
+    }
     let cell_of = |a: usize, b: usize| if spec.two_way { a * level_counts[1] + b } else { a };
     let mut grid: Vec<Vec<Option<f64>>> = vec![vec![None; cells]; subjects.len()];
     for &(s, a, b, v) in &entries {
         let slot = &mut grid[s][cell_of(a, b)];
         if slot.is_some() {
             return Err(AnalysisError::BadOption(format!(
-                "subject {} has more than one number in the same cell; a repeated measures ANOVA needs exactly one",
+                "subject {} has more than one row in the same cell; a repeated measures ANOVA needs exactly one",
                 subjects[s]
             )));
         }
         *slot = Some(v);
     }
-    // Subjects without a number in every cell are left out (Argos's own rule: Origin's was not measured).
+    // Subjects without a number in every cell are left out, as Origin does (measured).
     let (mut data, mut kept) = (Vec::new(), Vec::new());
     for (s, row) in grid.iter().enumerate() {
-        if row.iter().all(Option::is_some) {
+        if row.iter().all(|v| v.is_some_and(|v| !v.is_nan())) {
             data.push(row.iter().map(|v| v.unwrap_or(f64::NAN)).collect::<Vec<f64>>());
             kept.push(s);
         }
@@ -304,14 +340,19 @@ pub(super) fn rm_anova(
     // Means comparisons of the one-way design: one block per method, pairs in Origin's order.
     if !spec.two_way {
         for &method in &spec.comparisons {
-            let list = r.compare(method, spec.comparison_alpha);
+            let list = r.compare_with_control(method, spec.control, spec.comparison_alpha);
             if list.is_empty() {
                 continue;
             }
             let holm = method.is_holm();
+            // Dunnett's rows are "level control", as Origin labels them.
+            let dunnett = method == MeansComparison::Dunnett;
             let label: Vec<String> = list
                 .iter()
-                .map(|c| format!("{} - {}", level_name(RmTerm::A, c.i), level_name(RmTerm::A, c.j)))
+                .map(|c| {
+                    let (a, b) = (level_name(RmTerm::A, c.i), level_name(RmTerm::A, c.j));
+                    if dunnett { format!("{b} {a}") } else { format!("{a} - {b}") }
+                })
                 .collect();
             let col = |f: &dyn Fn(&calc::Comparison) -> f64| list.iter().map(f).collect::<Vec<f64>>();
             let stat_name = if method == MeansComparison::Tukey { "q" } else { "t" };
@@ -354,6 +395,13 @@ pub(super) fn rm_anova(
             if !holm {
                 on_sheet.push(number_column("LCL", "", col(&|c| c.lcl)));
                 on_sheet.push(number_column("UCL", "", col(&|c| c.ucl)));
+            }
+            if dunnett {
+                notes.push(format!(
+                    "Dunnett: every other level against the control {}; the p-values are adjusted for all {} comparisons and the limits are simultaneous.",
+                    level_name(RmTerm::A, spec.control),
+                    list.len()
+                ));
             }
             notes.push(format!(
                 "{} means comparison at the {} level: {} of {} pairs significant.",
@@ -471,6 +519,7 @@ mod tests {
         assert!(run(&mut p, &ids[..2], RmAnovaSpec::new(false)).is_err());
         let mut dun = RmAnovaSpec::new(false);
         dun.comparisons = vec![MeansComparison::Dunnett];
+        dun.control = 4;
         assert!(run(&mut p, &ids, dun).is_err());
         let mut inter = RmAnovaSpec::new(false);
         inter.interaction = true;

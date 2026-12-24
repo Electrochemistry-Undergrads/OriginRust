@@ -223,8 +223,8 @@ and Bowker, residuals, zero cells; 80 cases of `origin_crosstab.rs`, 22 known: t
 two-sided p, empty cells, a negative kappa), `distfit` (Distribution Fit, statistics 16.1, read from the report sheet
 text with 5 decimals; 16 cases of `origin_distfit.rs`; the modified K-S p is compared where Argos has one and kept as
 Origin-only output elsewhere) and `dunnett` (the independent one-way Tukey and Holm-Bonferroni of the Dunnett data
-through `stats-ref.c` and `stats4-ref.c`; the Dunnett table of the repeated measures ANOVA exists only as a dialog and
-stays in `origin_dunnett.rs`).
+through `stats-ref.c` and `stats4-ref.c`; the Dunnett table of the repeated measures ANOVA is suite `rmdunnett`: see
+below).
 
 `colstats` (the `colstats` X-Function on the three books of `colstats-suite1..3`, and `stats`; Origin writes the
 columns in the order mean, sd, sem, n, min, ...; 5 cases), `normtests` (Shapiro-Wilk, Lilliefors, Kolmogorov-Smirnov,
@@ -367,6 +367,14 @@ with its options. Run them with `run-labtalk-lines.ps1`; the findings are in `do
 a second vertical one) and prints the objects it makes and their ends, attachment, colour, style, width and the
 label's text, place and size; `addline-labels.lines.txt` adds lines with each label location and a fixed format,
 then rescales Y to see whether the ends follow. Findings: `docs/tasks/T67-add-straight-line.md` and graphing.
+
+## Repeated measures ANOVA without a window
+
+An operation-based dialog can be run from Origin C: `op_create("<Class>", ...)`, `GetTree`,
+`OnInitOperationTreeFromOCLT`, fill the tree (the input data through a `DataRange`), `SetTree`, `OnNoEdit`,
+`Calculate()`, and read `trOp.Calculation`. `rmanova-ref.c` does it for `ANOVAOneWayRM` (suite `rmdunnett`, crate
+`core`; `argos_rm1`) and `ANOVATwoWayRM` (`argos_rm2`). Tick Dunnett through its `Use` node: setting its value kills the
+function without a message.
 
 ## Partial correlation, three-way and repeated measures ANOVA (T81)
 

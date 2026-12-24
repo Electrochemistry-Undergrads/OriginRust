@@ -1504,8 +1504,8 @@ pub enum ComparisonArg {
     HolmBonferroni,
     /// Sidak-Holm step-down (one-way ANOVA only).
     HolmSidak,
-    /// Dunnett: every group against the control group (see --control); one-way ANOVA only. Checked against
-    /// scipy, not Origin.
+    /// Dunnett: every group against the control group (see --control); one-way ANOVA and one-way repeated
+    /// measures ANOVA. Checked against Origin's repeated measures table (and scipy for unequal group sizes).
     Dunnett,
     /// No means comparison.
     None,
@@ -3114,9 +3114,12 @@ pub enum AnalyzeTool {
         #[arg(long)]
         interaction: bool,
         /// One-way means comparison methods (comma-separated; `none` for no comparison; Tukey when not given).
-        /// Not offered for the two-way design. Dunnett is not offered.
+        /// Not offered for the two-way design.
         #[arg(long, value_enum, value_delimiter = ',')]
         comparison: Vec<ComparisonArg>,
+        /// Dunnett's control level: its number among the factor's levels, in the order they first appear, from 1.
+        #[arg(long, default_value_t = 1)]
+        control: usize,
         /// Significance level of the means comparisons.
         #[arg(long, default_value_t = 0.05)]
         comparison_alpha: f64,

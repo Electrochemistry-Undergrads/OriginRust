@@ -11,6 +11,7 @@
 //! Checked against an independent numpy/scipy computation (the PACF from solving the Yule-Walker equations of each
 //! lag) in `crates/calc/tests/acf_reference.rs`, made by `tools/acf-ref.py`.
 
+use crate::util::{centred, spread};
 use statrs::distribution::{ChiSquared, ContinuousCDF};
 
 /// One lag of the result (lag 0 is not listed: its ACF is 1).
@@ -65,12 +66,12 @@ pub fn autocorrelation(x: &[f64], lags: usize) -> Result<Vec<Lag>, AcfError> {
     if n <= lags {
         return Err(AcfError::TooFewPoints(n));
     }
-    let m = x.iter().sum::<f64>() / n as f64;
-    let c0: f64 = x.iter().map(|v| (v - m) * (v - m)).sum();
+    let c0 = spread(x);
     if c0 <= 0.0 {
         return Err(AcfError::Constant);
     }
-    let r: Vec<f64> = (0..=lags).map(|k| (0..n - k).map(|t| (x[t] - m) * (x[t + k] - m)).sum::<f64>() / c0).collect();
+    let d = centred(x);
+    let r: Vec<f64> = (0..=lags).map(|k| (0..n - k).map(|t| d[t] * d[t + k]).sum::<f64>() / c0).collect();
     // Durbin-Levinson: phi[k][j] for j = 1..=k; the PACF at lag k is phi[k][k].
     let mut pacf = vec![0.0; lags + 1];
     let mut prev: Vec<f64> = Vec::new();

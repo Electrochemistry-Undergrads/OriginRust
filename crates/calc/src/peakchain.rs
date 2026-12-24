@@ -119,6 +119,18 @@ pub enum ChainBaseline {
     EndPointsWeighted {
         end_percent: f64,
     },
+    /// Origin's Baseline Mode "Straight Line" with typed A (Intercept) or B (Slope): `A + B x`; a
+    /// `None` is the ticked Auto box, the value of the line through the first and last point
+    /// ([`straight_line`], T781).
+    Line {
+        intercept: Option<f64>,
+        slope: Option<f64>,
+    },
+    /// Origin's Baseline Mode "Min&Max" of the goals Find Peaks and Integrate Peaks: the minimum of the data
+    /// for positive peaks and the maximum for negative ones (T781).
+    MinMax,
+    /// Origin's Baseline Mode "XPS": Shirley or Tougaard ([`crate::xps`], T781).
+    Xps(crate::xps::XpsOptions),
 }
 
 /// Which value of the data a constant baseline takes (Origin's Constant choices).
@@ -198,11 +210,35 @@ pub struct PeakInfo {
 #[derive(Debug, Clone, PartialEq)]
 pub struct ChainResult {
     pub baseline: Vec<f64>,
+    /// Min&Max in both directions: the level the negative peaks are measured from (`baseline` and
+    /// `corrected` are then those of the positive peaks).
+    pub negative_baseline: Option<Vec<f64>>,
+    /// The data less `negative_baseline`: the curve the negative peaks are integrated on.
+    pub negative_corrected: Option<Vec<f64>>,
+    /// How an XPS baseline was made (its curve is `baseline`).
+    pub xps: Option<crate::xps::XpsBaseline>,
     pub corrected: Vec<f64>,
     pub peaks: Vec<PeakInfo>,
     /// The area under the whole curve, from the baseline or from Y = 0 as the peaks' areas (Origin's
     /// Curve Area); positive for a positive curve whichever way X runs.
     pub curve_area: f64,
+    /// Min&Max in both directions: the same under `negative_corrected`.
+    pub negative_curve_area: Option<f64>,
+}
+
+impl ChainResult {
+    /// The area of the whole curve that the share of `peak` refers to.
+    pub fn curve_area_for(&self, peak: &PeakInfo) -> f64 {
+        self.negative_curve_area.filter(|_| peak.height < 0.0).unwrap_or(self.curve_area)
+    }
+
+    /// The baseline-corrected curve that `peak` was measured on.
+    pub fn corrected_for(&self, peak: &PeakInfo) -> &[f64] {
+        match &self.negative_corrected {
+            Some(c) if peak.height < 0.0 => c,
+            _ => &self.corrected,
+        }
+    }
 }
 
 /// The rows Origin's Peak Analyzer takes as baseline anchor points with its User Defined mode and
@@ -364,13 +400,35 @@ pub fn end_points_weighted_anchors(y: &[f64], end_fraction: f64) -> Vec<usize> {
     q.into_iter().filter(|e| e.1 <= tol).map(|e| e.0).collect()
 }
 
+/// Origin's Straight Line baseline as `(A, B)` of `A + B x`: the line through the first and last point,
+/// with the typed values in place of its own (T781).
+pub fn straight_line(x: &[f64], y: &[f64], intercept: Option<f64>, slope: Option<f64>) -> Option<(f64, f64)> {
+    let n = x.len().min(y.len());
+    let ok = |i: &usize| x[*i].is_finite() && y[*i].is_finite();
+    let (first, last) = ((0..n).find(ok)?, (0..n).rfind(ok)?);
+    let auto = if x[last] == x[first] { 0.0 } else { (y[last] - y[first]) / (x[last] - x[first]) };
+    Some((intercept.unwrap_or(y[first] - auto * x[first]), slope.unwrap_or(auto)))
+}
+
 fn baseline_method(x: &[f64], y: &[f64], b: &ChainBaseline) -> Option<BaselineMethod> {
     let n = x.len().min(y.len());
     Some(match b {
         ChainBaseline::None => BaselineMethod::Constant(0.0),
         ChainBaseline::Constant(c) => BaselineMethod::Constant(*c),
         ChainBaseline::ConstantStat(s) => BaselineMethod::Constant(s.of(&y[..n])?),
-        ChainBaseline::EndPoints => BaselineMethod::Line((x[0], y[0]), (x[n - 1], y[n - 1])),
+        ChainBaseline::EndPoints | ChainBaseline::Line { intercept: None, slope: None } => {
+            BaselineMethod::Line((x[0], y[0]), (x[n - 1], y[n - 1]))
+        }
+        ChainBaseline::Line { intercept, slope } => {
+            let (intercept, slope) = straight_line(&x[..n], &y[..n], *intercept, *slope)?;
+            if !(intercept.is_finite() && slope.is_finite()) {
+                return None;
+            }
+            BaselineMethod::Equation { intercept, slope }
+        }
+        // One direction only gets here (`chain` splits both); XPS has its own calculation there.
+        ChainBaseline::MinMax => BaselineMethod::Constant(BaselineStat::Minimum.of(&y[..n])?),
+        ChainBaseline::Xps(_) => return None,
         ChainBaseline::Anchors(points, method) => {
             if points.len() < 2 {
                 return None;
@@ -759,6 +817,8 @@ pub enum ChainError {
     Fsd(&'static str),
     /// The integration window cannot be made (a width that is not a positive number, no anchor points).
     Limits(&'static str),
+    /// The XPS baseline cannot be made (range, ends, data); the text says why.
+    Xps(&'static str),
 }
 
 /// Runs the chain on `y(x)`. Rows where X or Y is missing are left out of the calculation
@@ -807,6 +867,9 @@ fn chain(
     centers: Option<&[f64]>,
     from_zero: bool,
 ) -> Result<ChainResult, ChainError> {
+    if opts.baseline == ChainBaseline::MinMax && centers.is_none() {
+        return min_max_chain(x, y, opts, from_zero);
+    }
     let len = x.len().min(y.len());
     let rows: Vec<usize> = (0..len).filter(|&i| x[i].is_finite() && y[i].is_finite()).collect();
     if rows.len() < 2 {
@@ -819,21 +882,32 @@ fn chain(
     if !rising && !falling {
         return Err(ChainError::UnsortedX);
     }
-    let method = baseline_method(&xv, &yv, &opts.baseline).ok_or(ChainError::NoBaseline)?;
-    let anchors = match opts.limits {
-        LimitMode::Fixed { left, right }
-            if !(left.is_finite() && right.is_finite() && left >= 0.0 && right >= 0.0 && left + right > 0.0) =>
-        {
-            return Err(ChainError::Limits(
-                "the half widths of the integration window must be 0 or more, and not both 0",
-            ));
+    if let LimitMode::Fixed { left, right } = opts.limits
+        && !(left.is_finite() && right.is_finite() && left >= 0.0 && right >= 0.0 && left + right > 0.0)
+    {
+        return Err(ChainError::Limits("the half widths of the integration window must be 0 or more, and not both 0"));
+    }
+    let no_anchors =
+        ChainError::Limits("Width by Anchor Points needs a User Defined baseline (one made from anchor points)");
+    let by_anchors = opts.limits == LimitMode::AnchorPoints;
+    let mut anchors = Vec::new();
+    let mut xps = None;
+    let (corrected, baseline) = if let ChainBaseline::Xps(o) = &opts.baseline {
+        if by_anchors {
+            return Err(no_anchors);
         }
-        LimitMode::AnchorPoints => user_anchors(&opts.baseline, &method).ok_or(ChainError::Limits(
-            "Width by Anchor Points needs a User Defined baseline (one made from anchor points)",
-        ))?,
-        _ => Vec::new(),
+        // On all rows, so that Row 1 and Row 2 count the missing ones too.
+        let r = crate::xps::xps_baseline(x, y, o).map_err(ChainError::Xps)?;
+        let b: Vec<f64> = rows.iter().map(|&i| r.baseline[i]).collect();
+        xps = Some(r);
+        (yv.iter().zip(&b).map(|(y, b)| y - b).collect(), b)
+    } else {
+        let method = baseline_method(&xv, &yv, &opts.baseline).ok_or(ChainError::NoBaseline)?;
+        if by_anchors {
+            anchors = user_anchors(&opts.baseline, &method).ok_or(no_anchors)?;
+        }
+        subtract_baseline(&xv, &yv, &method)
     };
-    let (corrected, baseline) = subtract_baseline(&xv, &yv, &method);
     let integrand = from_zero.then_some(&yv[..]);
     if let Some(f) = &opts.find.fsd
         && centers.is_none()
@@ -878,7 +952,39 @@ fn chain(
         full_b[i] = baseline[k];
         full_c[i] = corrected[k];
     }
-    Ok(ChainResult { baseline: full_b, corrected: full_c, peaks, curve_area })
+    Ok(ChainResult {
+        baseline: full_b,
+        negative_baseline: None,
+        negative_corrected: None,
+        xps,
+        corrected: full_c,
+        peaks,
+        curve_area,
+        negative_curve_area: None,
+    })
+}
+
+/// The chain with Min&Max: each direction is searched and measured from its own level.
+fn min_max_chain(x: &[f64], y: &[f64], opts: &ChainOptions, from_zero: bool) -> Result<ChainResult, ChainError> {
+    let one = |direction, stat| {
+        let find = FindOptions { direction, ..opts.find };
+        let one = ChainOptions { baseline: ChainBaseline::ConstantStat(stat), find, limits: opts.limits };
+        chain(x, y, &one, None, from_zero)
+    };
+    match opts.find.direction {
+        PeakDirection::Positive => one(PeakDirection::Positive, BaselineStat::Minimum),
+        PeakDirection::Negative => one(PeakDirection::Negative, BaselineStat::Maximum),
+        PeakDirection::Both => {
+            let mut up = one(PeakDirection::Positive, BaselineStat::Minimum)?;
+            let down = one(PeakDirection::Negative, BaselineStat::Maximum)?;
+            up.peaks.extend(down.peaks);
+            up.peaks.sort_by_key(|p| p.index);
+            up.negative_baseline = Some(down.baseline);
+            up.negative_corrected = Some(down.corrected);
+            up.negative_curve_area = Some(down.curve_area);
+            Ok(up)
+        }
+    }
 }
 
 #[cfg(test)]
@@ -1142,5 +1248,28 @@ mod tests {
         let r = analyze_peaks_at(&x, &y, &ChainOptions::default(), &[5.0, 14.0]).unwrap();
         assert_eq!(r.peaks.iter().map(|p| p.center).collect::<Vec<_>>(), vec![5.0, 14.0]);
         assert!(analyze_peaks_at(&x, &y, &ChainOptions::default(), &[]).unwrap().peaks.is_empty());
+    }
+
+    /// Min&Max with the further quantities: Y = 0 as the lower edge, and each direction's own whole curve.
+    #[test]
+    fn min_and_max_levels_with_areas_from_zero() {
+        let x = grid();
+        let y: Vec<f64> = x.iter().map(|&x| 3.0 + gauss(x, 5.0, 0.4, 1.0) - gauss(x, 14.0, 0.6, 0.5)).collect();
+        let limits = LimitMode::Fixed { left: 1.0, right: 1.0 };
+        let find = FindOptions { direction: PeakDirection::Both, filter: PeakFilter::Number(1), ..Default::default() };
+        let o = ChainOptions { baseline: ChainBaseline::MinMax, find, limits };
+        let r = analyze_peaks(&x, &y, &o).unwrap();
+        let (up, down) = (&r.peaks[0], &r.peaks[1]);
+        assert!(up.height > 1.4 && down.height < -1.4, "{} {}", up.height, down.height);
+        for p in [up, down] {
+            assert!((100.0 * p.area / r.curve_area_for(p) - p.area_percent).abs() < 1e-9);
+        }
+        assert!(r.curve_area > 0.0 && r.curve_area_for(down) < 0.0);
+        let z = analyze_peaks_from_zero(&x, &y, &o, None).unwrap();
+        assert_eq!((z.peaks[1].height, z.peaks[1].left_x), (down.height, 13.0));
+        // The level of 3 over 2 units of X, less the part of the peak inside.
+        let inside = 0.5 * 0.6 * std::f64::consts::TAU.sqrt();
+        assert!((z.peaks[1].area - (6.0 - 0.9044 * inside)).abs() < 1e-3, "{}", z.peaks[1].area);
+        assert_eq!(z.curve_area_for(&z.peaks[0]), z.curve_area_for(&z.peaks[1]));
     }
 }

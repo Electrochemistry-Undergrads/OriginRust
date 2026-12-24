@@ -1370,7 +1370,7 @@ pub(crate) fn axis_range<'p, 'a: 'p>(
     };
     for pd in pds {
         if let Some(k) = &pd.kde2d {
-            let (a, b) = k.extent(dim == Dim::X);
+            let (a, b) = k.extent(dim == Dim::X, pd.plot.decor.kde2d.as_ref());
             add(a);
             add(b);
             continue;

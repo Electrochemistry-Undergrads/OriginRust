@@ -52,6 +52,7 @@ pub mod iir;
 pub mod integrate;
 pub mod interp;
 pub mod kde;
+pub mod kde2d;
 pub mod kmeans;
 pub mod levelcross;
 pub mod lifedata;
@@ -101,6 +102,7 @@ mod util;
 pub mod vartest;
 pub mod wavelet;
 pub mod western;
+pub mod xps;
 pub mod xyzarea;
 
 pub use anova::{
@@ -179,7 +181,7 @@ pub use pca::{EigenTest, Pca, PcaError, PcaOptions, pca};
 pub use peakchain::{
     BaselineStat, ChainBaseline, ChainError, ChainOptions, ChainResult, FindMethod, FindOptions, LimitMode, PeakInfo,
     analyze_peaks, analyze_peaks_at, analyze_peaks_from_zero, auto_minima_anchors, end_points_weighted_anchors,
-    find_peak_indices, integrate_peaks, second_derivative_anchors,
+    find_peak_indices, integrate_peaks, second_derivative_anchors, straight_line,
 };
 pub use peaks::{PeakDirection, PeakFilter, PeakOptions, PeakResult, find_peaks};
 pub use poisson::{
@@ -198,7 +200,10 @@ pub use rmanova::{
 pub use roc::{Roc, RocError, RocOptions, RocPoint, roc};
 pub use signal::{convolve, correlate, deconvolve, hilbert};
 pub use smooth::{Boundary, LocalSpan, SmoothMethod, SmoothOptions, smooth, smooth_xy};
-pub use stats::{RowStats, Stats, mean_confidence_limits, quantile_origin, row_stats, stats};
+pub use stats::{
+    MoreStats, RowStats, Stats, VarianceDivisor, mean_confidence_limits, more_stats, quantile_origin, quantiles_with,
+    row_stats, stats, stats_with,
+};
 pub use stemleaf::{StemLeaf, StemLeafError, StemLeafOptions, StemLine, auto_leaf_unit, stem_and_leaf};
 pub use stft::{StftOptions, StftOutput, StftResult, stft};
 pub use survival::{

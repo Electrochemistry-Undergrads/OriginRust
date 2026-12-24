@@ -6,6 +6,7 @@
 //! tool will work on, the tool's own options, and the row range. OK runs the
 //! tool as one undoable step.
 
+use super::descriptive_options::DescriptiveState;
 use super::frame::{
     DialogButton, description_row, dialog_theme_row, ok_cancel_apply, preview_area, read_only_box, tree_node,
 };
@@ -18,8 +19,8 @@ use argos_core::analysis::{
     AnovaSpec, BinSize, CorrelationSpec, CrosstabSpec, DiscSort, DiscreteFreqSpec, FreqOptions, FriedmanSpec,
     GraphArrangement, GraphSummarySpec, HistogramSpec, KruskalWallisSpec, KsTwoSampleSpec, MannWhitneySpec,
     MeansComparison, MedianTestSpec, NormalitySpec, OutlierSpec, PoissonTestKind, PoissonTestSpec, PropPowerSpec,
-    PropTestKind, PropTestSpec, RowStatsSpec, SignTestSpec, SignedRankKind, SignedRankSpec, StatisticsSpec, TTestKind,
-    TTestSpec, Tail, TwoWayAnovaSpec, TwoWayLayout, VarTestKind, VarTestSpec,
+    PropTestKind, PropTestSpec, RowStatsSpec, SignTestSpec, SignedRankKind, SignedRankSpec, TTestKind, TTestSpec, Tail,
+    TwoWayAnovaSpec, TwoWayLayout, VarTestKind, VarTestSpec,
 };
 use argos_core::analysis::{
     AreaType, BaselineSpec, Boundary, ColumnMathSpec, ConvolutionSpec, CrossingIndex, CurveMathSpec, CurveOp,
@@ -555,8 +556,12 @@ enum ChainBaselineKind {
     Constant,
     /// None (Y=0).
     None,
-    /// Straight Line: through the first and the last point (Argos's reading of the mode).
+    /// Straight Line: A and B typed, or those of the line through the first and the last point.
     EndPoints,
+    /// Min&Max, of the goals Find Peaks and Integrate Peaks (T781).
+    MinMax,
+    /// XPS: Shirley or Tougaard (T781).
+    Xps,
     /// User Defined, with Argos's anchors: the lowest points of n stretches.
     Minima,
     /// User Defined with Origin's 2nd Derivative anchor finding (Origin's default method).
@@ -592,6 +597,12 @@ impl ChainGoal {
             ChainGoal::Find => "Find Peaks",
             ChainGoal::Fit => "Fit Peaks",
         }
+    }
+
+    /// Whether Baseline Mode lists Min&Max: seen in Origin's Integrate goal (analysis-tools.md 11.6),
+    /// and OriginLab's help names Find Peaks.
+    fn has_min_max(self) -> bool {
+        matches!(self, ChainGoal::Integrate | ChainGoal::Find)
     }
 
     /// Origin's pages after Goal for this goal (measured, analysis-tools.md 11.1).
@@ -768,10 +779,8 @@ struct StatsOptions {
     spearman: bool,
     kendall: bool,
     listwise: bool,
-    /// Statistics on Columns: which quantities to write.
-    desc: StatisticsSpec,
-    /// Statistics on Columns: the Percentiles (%) box, numbers separated by spaces or commas (T244).
-    percentiles: String,
+    /// Statistics on Columns.
+    desc: DescriptiveState,
     /// Statistics on Rows: which quantities to add.
     rows: RowStatsSpec,
     /// Stem-and-leaf options (T275); the leaf unit comes from `stem_auto_unit` and `stem_unit`.
@@ -838,8 +847,7 @@ impl Default for StatsOptions {
             spearman: false,
             kendall: false,
             listwise: false,
-            desc: StatisticsSpec::default(),
-            percentiles: String::new(),
+            desc: DescriptiveState::default(),
             rows: RowStatsSpec::default(),
             stem: StemLeafOptions::default(),
             stem_auto_unit: true,
@@ -987,6 +995,8 @@ pub struct AnalysisDialog {
     chain_als: AlsOptions,
     /// End Points Weighted's End Points(%) (Origin's default 12, T328).
     chain_end_points: f64,
+    /// Straight Line's and XPS's settings (T781).
+    chain_more: super::peak_baseline::PeakBaselineOptions,
     /// Use Existing Dataset: the index of the column in `reference_choices`, and that column's
     /// points against its X, read in `show` when the choice changes.
     chain_dataset: usize,
@@ -1709,6 +1719,7 @@ impl AnalysisDialog {
             chain_custom_y: 0.0,
             chain_als: AlsOptions::default(),
             chain_end_points: 12.0,
+            chain_more: Default::default(),
             chain_dataset: 0,
             chain_dataset_points: None,
             find_method: 0,
@@ -1900,6 +1911,11 @@ impl AnalysisDialog {
                                 } else {
                                     ChainBaselineKind::Constant
                                 };
+                                // The baseline goals write an XPS baseline as Origin does, from 0.
+                                self.chain_more.snap = !baseline_goal(self.chain_goal);
+                            }
+                            if !self.chain_goal.has_min_max() && self.chain_baseline == ChainBaselineKind::MinMax {
+                                self.chain_baseline = ChainBaselineKind::Constant;
                             }
                         }
                     });
@@ -1922,16 +1938,17 @@ impl AnalysisDialog {
                 // Origin's list for the baseline goals (measured).
                 const BASELINE_GOAL_MODES: [(&str, Option<ChainBaselineKind>); 4] = [
                     ("User Defined", Some(ChainBaselineKind::SecondDerivative)),
-                    ("XPS", None),
+                    ("XPS", Some(ChainBaselineKind::Xps)),
                     ("End Points Weighted", Some(ChainBaselineKind::EndPointsWeighted)),
                     ("Asymmetric Least Squares Smoothing", Some(ChainBaselineKind::Als)),
                 ];
-                const MODES: [(&str, Option<ChainBaselineKind>); 8] = [
+                const MODES: [(&str, Option<ChainBaselineKind>); 9] = [
                     ("Constant", Some(ChainBaselineKind::Constant)),
                     ("User Defined", Some(ChainBaselineKind::SecondDerivative)),
                     ("Use Existing Dataset", Some(ChainBaselineKind::Dataset)),
-                    ("XPS", None),
+                    ("XPS", Some(ChainBaselineKind::Xps)),
                     ("None (Y=0)", Some(ChainBaselineKind::None)),
+                    ("Min&Max", Some(ChainBaselineKind::MinMax)),
                     ("End Points Weighted", Some(ChainBaselineKind::EndPointsWeighted)),
                     ("Straight Line", Some(ChainBaselineKind::EndPoints)),
                     ("Asymmetric Least Squares Smoothing", Some(ChainBaselineKind::Als)),
@@ -1950,6 +1967,9 @@ impl AnalysisDialog {
                     ui.label("Baseline Mode");
                     egui::ComboBox::from_id_salt("pa_basemode").selected_text(name).width(240.0).show_ui(ui, |ui| {
                         for &(label, kind) in modes {
+                            if kind == Some(ChainBaselineKind::MinMax) && !self.chain_goal.has_min_max() {
+                                continue;
+                            }
                             match kind {
                                 Some(k) => {
                                     ui.selectable_value(&mut self.chain_baseline, k, label);
@@ -1992,7 +2012,7 @@ impl AnalysisDialog {
                         ui.weak("Lines through the data points of both ends that lie on their smoothed curve.");
                     }
                     ChainBaselineKind::Als => {
-                        // Origin's ALS page (Origin Pro in 2016, so not measured).
+                        // Origin's ALS page (Origin Pro in 2016, so not measured; its defaults are the picture's).
                         let o = &mut self.chain_als;
                         grid_rows(ui, "pa_als", |ui| {
                             ui.label("Asymmetric Factor [0-1]");
@@ -2088,8 +2108,10 @@ impl AnalysisDialog {
                             });
                         }
                     }
-                    ChainBaselineKind::EndPoints => {
-                        ui.weak("The line through the first and the last point.");
+                    ChainBaselineKind::EndPoints => self.chain_more.line_controls(ui),
+                    ChainBaselineKind::Xps => self.chain_more.xps_controls(ui),
+                    ChainBaselineKind::MinMax => {
+                        ui.weak("Positive peaks: the minimum of the data; negative peaks: the maximum.");
                     }
                     ChainBaselineKind::None => {}
                 }
@@ -2199,7 +2221,9 @@ impl AnalysisDialog {
                 None => ChainBaseline::Constant(self.chain_custom_y),
             },
             ChainBaselineKind::None => ChainBaseline::None,
-            ChainBaselineKind::EndPoints => ChainBaseline::EndPoints,
+            ChainBaselineKind::EndPoints => self.chain_more.line(),
+            ChainBaselineKind::Xps => ChainBaseline::Xps(self.chain_more.xps()),
+            ChainBaselineKind::MinMax => ChainBaseline::MinMax,
             ChainBaselineKind::Minima => ChainBaseline::AutoMinima(self.chain_minima),
             ChainBaselineKind::Als => ChainBaseline::Als(self.chain_als),
             ChainBaselineKind::EndPointsWeighted => {
@@ -2542,11 +2566,7 @@ impl AnalysisDialog {
                     _ => Default::default(),
                 },
             }),
-            AnalysisKind::Statistics => {
-                let mut spec = self.stats.desc.clone();
-                spec.percentiles = parse_percentiles(&self.stats.percentiles)?;
-                Tool::Statistics(spec)
-            }
+            AnalysisKind::Statistics => Tool::Statistics(self.stats.desc.spec(&self.sheet_columns, &self.columns)?),
             AnalysisKind::TTest => Tool::TTest(TTestSpec {
                 kind: match self.stats.ttest {
                     0 => TTestKind::OneSample { mean: self.stats.mean },
@@ -2729,12 +2749,16 @@ impl AnalysisDialog {
         })
     }
 
-    fn request(&self) -> Result<Request, String> {
-        let rows = match self.row_mode {
+    fn row_range(&self) -> RowRange {
+        match self.row_mode {
             RowMode::All => RowRange::All,
             RowMode::Rows => RowRange::Rows(self.from, self.to),
             RowMode::XRange => RowRange::XBetween(self.x_from, self.x_to),
-        };
+        }
+    }
+
+    fn request(&self) -> Result<Request, String> {
+        let rows = self.row_range();
         let tool = self.tool()?;
         let columns = if self.kind == AnalysisKind::Anova2 && !self.stats.two_way_raw {
             let [a, b, y] = self.stats.two_way_columns;
@@ -3264,43 +3288,7 @@ impl AnalysisDialog {
                     self.peaks.max_half_width = limited.then_some(w);
                 });
             }
-            AnalysisKind::Statistics => {
-                let d = &mut self.stats.desc;
-                ui.label("Quantities");
-                ui.horizontal_wrapped(|ui| {
-                    ui.checkbox(&mut d.n, "N");
-                    ui.checkbox(&mut d.missing, "Missing");
-                    ui.checkbox(&mut d.mean, "Mean");
-                    ui.checkbox(&mut d.sd, "SD");
-                    ui.checkbox(&mut d.sem, "SEM");
-                    ui.checkbox(&mut d.sum, "Sum");
-                });
-                ui.horizontal_wrapped(|ui| {
-                    ui.checkbox(&mut d.min, "Minimum");
-                    ui.checkbox(&mut d.q1, "Q1");
-                    ui.checkbox(&mut d.median, "Median");
-                    ui.checkbox(&mut d.q3, "Q3");
-                    ui.checkbox(&mut d.max, "Maximum");
-                    ui.checkbox(&mut d.iqr, "IQR");
-                });
-                ui.horizontal_wrapped(|ui| {
-                    ui.checkbox(&mut d.variance, "Variance");
-                    ui.checkbox(&mut d.skewness, "Skewness");
-                    ui.checkbox(&mut d.kurtosis, "Kurtosis");
-                    ui.checkbox(&mut d.cv, "Coefficient of variation");
-                });
-                ui.horizontal(|ui| {
-                    ui.checkbox(&mut d.confidence_limits, "Confidence limits of the mean, level");
-                    ui.add_enabled(d.confidence_limits, DragValue::new(&mut d.level).speed(0.001).range(0.5..=0.9999));
-                });
-                // T244: any percentiles, one result column each.
-                ui.horizontal(|ui| {
-                    let name = ui.label("Percentiles (%)");
-                    ui.add(egui::TextEdit::singleline(&mut self.stats.percentiles).desired_width(160.0))
-                        .labelled_by(name.id)
-                        .on_hover_text("For example 5 95 or 2.5, 97.5; empty for none");
-                });
-            }
+            AnalysisKind::Statistics => self.stats.desc.ui(ui, &self.sheet_columns, &self.columns),
             AnalysisKind::TTest => {
                 let st = &mut self.stats;
                 ui.horizontal(|ui| {
@@ -3758,22 +3746,7 @@ impl AnalysisDialog {
                     });
                 }
             }
-            AnalysisKind::RowStatistics => {
-                let r = &mut self.stats.rows;
-                ui.label("Statistics of each row across the chosen columns, added as new columns.");
-                ui.horizontal_wrapped(|ui| {
-                    ui.checkbox(&mut r.mean, "Mean");
-                    ui.checkbox(&mut r.sd, "Standard deviation");
-                    ui.checkbox(&mut r.sem, "SE of mean");
-                    ui.checkbox(&mut r.min, "Minimum");
-                    ui.checkbox(&mut r.q1, "Q1");
-                    ui.checkbox(&mut r.median, "Median");
-                    ui.checkbox(&mut r.q3, "Q3");
-                    ui.checkbox(&mut r.max, "Maximum");
-                    ui.checkbox(&mut r.n, "Number of points");
-                    ui.checkbox(&mut r.sum, "Sum");
-                });
-            }
+            AnalysisKind::RowStatistics => super::descriptive_options::row_quantities(ui, &mut self.stats.rows),
             AnalysisKind::Correlation => {
                 let st = &mut self.stats;
                 ui.horizontal(|ui| {
@@ -4288,7 +4261,7 @@ impl AnalysisDialog {
             AnalysisKind::Peaks => "Peak positions and heights in a new sheet",
             AnalysisKind::PeakChain => "Peaks, areas and fit results in a new sheet; the baseline beside the data",
             AnalysisKind::Statistics => {
-                "The chosen quantities (count, mean, SD, SEM, quartiles, variance, skewness, confidence limits, ...)                  in a new sheet"
+                "The chosen quantities (count, mean, SD, SEM, quartiles, variance, skewness, confidence limits, ...) in a new sheet"
             }
             AnalysisKind::TTest => "The statistic, p-value and confidence interval in a new sheet",
             AnalysisKind::VarTestOne | AnalysisKind::VarTestTwo => {
@@ -4859,6 +4832,9 @@ impl AnalysisDialog {
             return AnalysisOutcome::Closed;
         }
         self.load_dataset_points(doc.project());
+        if self.kind == AnalysisKind::PeakChain {
+            self.chain_more.load(doc.project(), self.columns.first(), self.row_range());
+        }
         let mut open = true;
         let mut pressed: Option<DialogButton> = None;
         let mut preview_now = false;

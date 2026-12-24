@@ -3391,6 +3391,78 @@ fn als_baseline_goal_follows_the_background() {
     assert!(!ok && stderr.contains("asymmetric factor"), "{stderr}");
 }
 
+/// The XPS baselines, Straight Line and Min&Max of the Peak Analyzer (T781).
+#[test]
+fn xps_line_and_min_max_baselines_run_from_the_command_line() {
+    let dir = scratch("baseline-xps");
+    // A peak on its own Shirley background (0.3 of its running area) over 2, written from high to low X.
+    let (mut rows, mut below, mut last) = (Vec::new(), 0.0, 0.0);
+    for k in 0..401 {
+        let x = 280.0 + f64::from(k) * 0.05;
+        let peak = 10.0 * (-(x - 288.0) * (x - 288.0) / 0.5).exp();
+        below += 0.3 * 0.025 * (peak + last);
+        last = peak;
+        rows.push((x, peak, below));
+    }
+    let mut text = String::from("x,y\n");
+    for (x, peak, below) in rows.iter().rev() {
+        text.push_str(&format!("{x},{}\n", 2.0 + peak + below));
+    }
+    let data = dir.join("xps.csv");
+    std::fs::write(&data, text).unwrap();
+    let (path, out) = (data.to_str().unwrap(), dir.join("out.csv"));
+    let run = |more: &[&str]| {
+        let _ = std::fs::remove_file(&out);
+        let mut args = vec!["analyze", "peaks", path, "--export", out.to_str().unwrap()];
+        args.extend(more);
+        let (ok, stdout, stderr) = argos(&args);
+        let columns = std::fs::read_to_string(&out).map(|t| numeric_rows(&t)).unwrap_or_default();
+        (ok, stdout, stderr, columns)
+    };
+    // Create Baseline: from 0 at the low X end, as Origin writes it; snapped it lies under the data.
+    for (snap, add) in [("false", 0.0), ("true", 2.0)] {
+        let goal = ["--baseline-goal", "create", "--baseline", "shirley", "--xps-snap", snap];
+        let (ok, stdout, stderr, t) = run(&goal);
+        assert!(ok, "{stderr}");
+        assert!(stdout.contains("Shirley, k = 0.3, ") && stdout.contains("Final Height 2 at X = 280"), "{stdout}");
+        for (row, (_, _, below)) in t.iter().zip(rows.iter().rev()) {
+            assert!((row[2] - (below + add)).abs() < 1e-6, "{row:?} {below}");
+        }
+    }
+    // The peak goals subtract the snapped baseline: the peak has its own height and area.
+    let (ok, stdout, stderr, _) = run(&["--baseline", "shirley", "--integrate", "--direction", "positive"]);
+    assert!(ok && stdout.contains("12.53"), "10 sqrt(pi / 2) = 12.533: {stdout} {stderr}");
+    let (ok, stdout, stderr, _) = run(&["--baseline", "tougaard", "--baseline-goal", "subtract"]);
+    assert!(ok && stdout.contains("Tougaard, k = "), "{stdout} {stderr}");
+    let given = ["--baseline", "tougaard", "--baseline-goal", "create", "--tougaard-parameter", "2866"];
+    let (ok, stdout, stderr, _) = run(&[&given[..], &["--xps-energies", ":282"]].concat());
+    assert!(ok && stdout.contains("k = 2866") && stdout.contains("at X = 282"), "{stdout} {stderr}");
+    // A typed line, and Min&Max.
+    let line = ["--baseline", "straight-line", "--intercept", "-1", "--slope", "0.5", "--baseline-goal", "create"];
+    let (ok, stdout, stderr, t) = run(&line);
+    assert!(ok && stdout.contains("A (Intercept) = -1, B (Slope) = 0.5"), "{stdout} {stderr}");
+    assert!(t.iter().all(|r| (r[2] - (0.5 * r[0] - 1.0)).abs() < 1e-6), "{:?}", t[0]);
+    let (ok, stdout, stderr, _) = run(&["--baseline", "min-max", "--count", "1"]);
+    assert!(ok, "{stdout} {stderr}");
+    // Integrated from the minimum of the data, 2 at the low X end.
+    let (ok, stdout, stderr, _) =
+        run(&["--baseline", "min-max", "--integrate", "--count", "1", "--direction", "positive"]);
+    let (_, constant, _, _) = run(&["--baseline", "minimum", "--integrate", "--count", "1", "--direction", "positive"]);
+    assert!(ok && stdout.contains("Peak 1 of B") && stdout == constant, "{stdout} {stderr} {constant}");
+    // Refusals name the option.
+    for (args, why) in [
+        (&["--baseline", "als", "--final-height", "2"][..], "--baseline shirley"),
+        (&["--baseline", "shirley", "--tougaard-parameter", "2"], "needs --baseline tougaard"),
+        (&["--baseline", "shirley", "--xps-rows", "a:3"], "--xps-rows"),
+        (&["--baseline", "shirley", "--xps-rows", "400:"], "three points"),
+        (&["--baseline", "end-points", "--slope", "2"], "--baseline straight-line"),
+        (&["--baseline", "min-max", "--fit", "gauss"], "Min&Max"),
+    ] {
+        let (ok, _, stderr, _) = run(args);
+        assert!(!ok && stderr.contains(why), "{args:?}: {stderr}");
+    }
+}
+
 /// `analyze fsd` (T341): Fourier self-deconvolution writes the narrowed curve beside the input.
 #[test]
 fn fsd_narrows_the_bands() {
@@ -3497,6 +3569,49 @@ fn stats_percentiles_add_one_column_each() {
     assert!(out.contains("P5") && out.contains("P97.5"), "{out}");
     let (ok, _, err) = argos(&["analyze", "stats", file, "--y", "untreated", "--percentiles", "101"]);
     assert!(!ok && err.contains("between 0 and 100"), "{err}");
+}
+
+#[test]
+fn stats_and_rowstats_take_every_quantity_weights_and_a_divisor() {
+    // T763.
+    let dir = scratch("stats-weights");
+    let path = dir.join("weights.csv");
+    std::fs::write(&path, "a,b,w,e\n1,10,1,1\n2,20,1,2\n4,40,2,0\n").unwrap();
+    let file = path.to_str().unwrap();
+    let export = dir.join("out.csv");
+    let table = |extra: &[&str]| -> Vec<(String, String)> {
+        let mut args = vec!["analyze", "stats", file, "--export", export.to_str().unwrap()];
+        args.extend_from_slice(extra);
+        let (ok, _, err) = argos(&args);
+        assert!(ok, "{args:?}: {err}");
+        let text = std::fs::read_to_string(&export).unwrap();
+        let (first, last) = (text.lines().next().unwrap(), text.lines().last().unwrap());
+        first.split(',').map(str::to_string).zip(last.split(',').map(str::to_string)).collect()
+    };
+    let value = |t: &[(String, String)], name: &str| -> f64 {
+        t.iter().find(|c| c.0 == name).unwrap_or_else(|| panic!("{name}: {t:?}")).1.parse().unwrap()
+    };
+    let t = table(&["--y", "a", "--add", "every", "--weights", "w", "--divisor", "ws"]);
+    assert_eq!((value(&t, "Mean"), value(&t, "Sum of Weights"), value(&t, "Index of Maximum")), (2.75, 4.0, 3.0));
+    assert!((value(&t, "Variance") - 6.75 / 4.0).abs() < 1e-14);
+    let t = table(&["--y", "a", "--add", "css,geomean", "--weight-method", "statistical"]);
+    assert!((value(&t, "Mean") - 3.0 / 1.75).abs() < 1e-14 && (value(&t, "Geometric Mean") - 2.0).abs() < 1e-14);
+    for (extra, part) in [
+        (&["--weights", "e", "--weight-method", "instrumental"][..], "row 3: an error of 0"),
+        (&["--weight-method", "instrumental"][..], "needs the columns with the errors"),
+        (&["--weights", "w", "--weight-method", "statistical"][..], "leave the weight columns out"),
+        (&["--weights", "w,e,w"][..], "3 weight column(s) for 2 data column(s)"),
+    ] {
+        let mut args = vec!["analyze", "stats", file, "--y", "a,b"];
+        args.extend_from_slice(extra);
+        let (ok, _, err) = argos(&args);
+        assert!(!ok && err.contains(part), "{part}: {err}");
+    }
+    let (ok, out, err) = argos(&["analyze", "rowstats", file, "--y", "a,b,w", "--add", "range,indexmax,missing"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("Range") && out.contains("Index of Maximum"), "{out}");
+    let (ok, _, err) = argos(&["analyze", "rowstats", file, "--y", "a,b", "--add", "sumweights"]);
+    assert!(!ok && err.contains("unknown quantity") && !err.contains("sumweights, "), "{err}");
 }
 
 #[test]

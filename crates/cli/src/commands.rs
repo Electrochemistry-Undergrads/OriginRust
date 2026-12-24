@@ -552,6 +552,7 @@ fn export(a: ExportArgs) -> Result<()> {
     for &graph in &graphs {
         // A graph named twice is styled once, so --label and --draw are not added twice.
         if !styled.contains(&graph) {
+            argos_ops::plot_kde2d::restyle_for_export(&mut project, graph, &style)?;
             argos_ops::plot::apply_style(&mut project, graph, &style, false)?;
             styled.push(graph);
         }

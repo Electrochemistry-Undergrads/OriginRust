@@ -42,7 +42,7 @@ impl IntegralSpec {
     /// The numbers of [`IntegralSpec::columns`] for one peak.
     pub(super) fn values(&self, result: &calc::ChainResult, p: &calc::PeakInfo) -> Vec<f64> {
         [
-            (self.curve_area, result.curve_area),
+            (self.curve_area, result.curve_area_for(p)),
             (self.left_half, p.left_half),
             (self.right_half, p.right_half),
             (self.centroid, p.centroid),

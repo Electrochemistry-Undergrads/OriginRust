@@ -47,6 +47,10 @@ GitHub: renumber them if the board already used them.
   [brief](docs/tasks/T748-independent-maths-check.md). The problems it left open are fixed
   (T758 to T761), except the automatic starting values (T749). Stability studies now count dates in days from each
   batch's first date, and a circle or ellipse fit without a best curve gives no numbers but says why.
+- **No results made of rounding (T762):** a sum of squares that is only rounding counts as 0 in every test and fit. In new
+  code take `util::spread`, `flat` and `rounding_at` (calc) or `rounding.rs` (fit), not a comparison with 0.
+- **Statistics on Columns (T763):** every quantity Origin documents, weights and the variance divisor; the default output is
+  as before. A new quantity goes into `StatQuantity`, which feeds the window, the command line and the MCP server.
 
 ## Cloud session of 2026-12-22 (second session, branch `claude/sharp-tesla-vxnz7a`)
 

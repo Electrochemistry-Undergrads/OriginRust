@@ -75,6 +75,8 @@ pub struct GraphPropsDialog {
     add_from: usize,
     /// Set by Origin's Workbook button: the Y column whose workbook the app should bring forward.
     show_workbook: Option<ColumnId>,
+    /// Settings of the Density tab (graphing spec 38) that cannot be used; OK and Apply wait until they can.
+    kde2d_draft: Option<argos_core::kde2d::Kde2dStyle>,
 }
 
 /// A Y column that can be added to a graph, with the X and error columns its sheet gives it.
@@ -156,6 +158,7 @@ impl GraphPropsDialog {
             selected_plot: 0,
             add_from: 0,
             show_workbook: None,
+            kde2d_draft: None,
         }
     }
 
@@ -189,6 +192,7 @@ impl GraphPropsDialog {
     /// Chooses a plot of the dialog's layer (the Object Manager and the graph window do this
     /// when a plot is clicked) and, in Plot Details, shows its node.
     pub fn select_plot(&mut self, plot: usize) {
+        self.kde2d_draft = None;
         self.selected_plot = plot;
         if let View::Details { node, tab } = &mut self.view {
             *node = Node::Plot(self.layer, plot);
@@ -323,6 +327,7 @@ impl GraphPropsDialog {
                             &numeric,
                             &mut this.add_from,
                             &spans,
+                            &mut this.kde2d_draft,
                         );
                     }
                 });
@@ -340,14 +345,15 @@ impl GraphPropsDialog {
                     }
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         let dirty = this.baseline.as_ref().is_some_and(|b| *b != graph);
+                        let usable = this.kde2d_draft.is_none();
                         // Right to left: Apply is drawn first so that the order reads OK, Cancel, Apply.
-                        if ui.add_enabled(dirty, push(egui::Button::new("Apply"))).clicked() {
+                        if ui.add_enabled(dirty && usable, push(egui::Button::new("Apply"))).clicked() {
                             button = Some(Button::Apply);
                         }
                         if ui.push_button("Cancel").clicked() {
                             button = Some(Button::Cancel);
                         }
-                        if ui.push_button("OK").clicked() {
+                        if ui.add_enabled(usable, push(egui::Button::new("OK"))).clicked() {
                             button = Some(Button::Ok);
                         }
                         // Origin's Workbook button: the worksheet of the chosen plot.

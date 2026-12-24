@@ -152,6 +152,8 @@ pub fn quantile_regression_with(
         }
     }
     let ys: Vec<f64> = rows.iter().map(|&i| y[i]).collect();
+    // A y that is constant but for rounding has no scatter to take errors from.
+    let constant = intercept && crate::util::flat(&ys);
     // About one of the values, so that a coefficient on a value comes back as that value.
     let (y_middle, y_size) = frame(&ys, ys[0]);
     let ys: Vec<f64> = ys.iter().map(|v| (v - y_middle) / y_size).collect();
@@ -164,7 +166,7 @@ pub fn quantile_regression_with(
     let loss = total_loss(tau, &z, &yv, &g);
     let pseudo_r2 = if intercept {
         let l0 = constant_loss(tau, &ys);
-        if l0 > 0.0 { 1.0 - loss / l0 } else { f64::NAN }
+        if l0 > 0.0 && !constant { 1.0 - loss / l0 } else { f64::NAN }
     } else {
         f64::NAN
     };
@@ -173,7 +175,11 @@ pub fn quantile_regression_with(
     if intercept {
         b[0] += y_middle;
     }
-    let (se, p_values, bandwidth) = standard_errors(&z, &yv, &g, &b, &(back * y_size), tau, kind);
+    let (se, p_values, bandwidth) = if constant {
+        (vec![f64::NAN; p], vec![f64::NAN; p], f64::NAN)
+    } else {
+        standard_errors(&z, &yv, &g, &b, &(back * y_size), tau, kind)
+    };
     let bandwidth = bandwidth * y_size;
     Ok(QuantReg {
         tau,

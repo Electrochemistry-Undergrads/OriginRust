@@ -160,7 +160,8 @@ fn als_baseline_matches_scipy_sparse() {
     let run = |y: &[f64], asymmetric, threshold, smoothing, iterations| {
         als_baseline(y, &AlsOptions { asymmetric, threshold, smoothing, iterations })
     };
-    close("default", &run(fx::ALS_Y, 0.001, 0.05, 5.0, 10), fx::ALS_A, 1e-7);
+    close("default", &als_baseline(fx::ALS_Y, &AlsOptions::default()), fx::ALS_DEFAULT, 1e-7);
+    close("smoothing 5", &run(fx::ALS_Y, 0.001, 0.05, 5.0, 10), fx::ALS_A, 1e-7);
     close("rough", &run(fx::ALS_Y, 0.05, 0.0, 2.0, 4), fx::ALS_B, 1e-7);
     let neg: Vec<f64> = fx::ALS_Y.iter().map(|v| -v).collect();
     close("negative peaks", &run(&neg, 0.99, 0.2, 3.0, 6), fx::ALS_NEG, 1e-7);

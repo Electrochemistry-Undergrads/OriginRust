@@ -313,8 +313,15 @@ fn check_levels(intervals: bool, levels: &[f64]) -> Result<Vec<f64>, AnalysisErr
     Ok(levels.to_vec())
 }
 
-fn squared(unit: &str) -> String {
-    if unit.is_empty() { String::new() } else { format!("{unit}^2") }
+/// The unit of a square: `mA^2`, `(mA/cm2)^2`.
+pub(super) fn squared(unit: &str) -> String {
+    if unit.is_empty() {
+        String::new()
+    } else if unit.chars().all(|c| c.is_alphabetic() || matches!(c, '%' | '\u{b0}')) {
+        format!("{unit}^2")
+    } else {
+        format!("({unit})^2")
+    }
 }
 
 /// Origin's null and alternative hypothesis text, `name` the tested quantity and `value` the hypothesized one.

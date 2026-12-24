@@ -275,7 +275,8 @@ impl<'a> Problem<'a> {
 
     /// The derivatives of the model by the free parameters at the nearest points, times `sqrt(W)`.
     fn jacobian(&self, p: &[f64], feet: &[Foot]) -> DMatrix<f64> {
-        let values = |p: &[f64]| -> Vec<f64> { feet.iter().map(|f| self.func.eval(p, f.at)).collect() };
+        let values =
+            |p: &[f64]| -> Vec<f64> { self.func.with_curve(p, |curve| feet.iter().map(|f| curve(f.at)).collect()) };
         let f0 = values(p);
         let mut jac = DMatrix::<f64>::zeros(feet.len(), self.free.len());
         for (k, &j) in self.free.iter().enumerate() {
@@ -296,14 +297,22 @@ impl<'a> Problem<'a> {
     fn feet(&self, p: &[f64], from: Option<&[Foot]>, whole: bool) -> Vec<Foot> {
         // The curve at the samples, computed when first needed.
         let curve = vec![Cell::new(None); if whole { self.samples.len() } else { 0 }];
-        (0..self.xs.len()).map(|i| self.foot(p, i, &curve, from.map(|f| f[i]), whole)).collect()
+        self.func.with_curve(p, |model| {
+            (0..self.xs.len()).map(|i| self.foot(model, i, &curve, from.map(|f| f[i]), whole)).collect()
+        })
     }
 
-    fn foot(&self, p: &[f64], i: usize, curve: &[Cell<Option<f64>>], from: Option<Foot>, whole: bool) -> Foot {
-        let model = |x: f64| self.func.eval(p, x);
+    fn foot(
+        &self,
+        model: &dyn Fn(f64) -> f64,
+        i: usize,
+        curve: &[Cell<Option<f64>>],
+        from: Option<Foot>,
+        whole: bool,
+    ) -> Foot {
         let (x, y, sx, sy) = (self.xs[i], self.ys[i], self.sx[i], self.sy[i]);
         let step = self.step[i];
-        let point = Point { f: &model, x, y, sx, sy };
+        let point = Point { f: model, x, y, sx, sy };
         if sx == 0.0 {
             return Foot { d: 0.0, weight: 1.0 / sy, e: -point.offset(model(x)), at: x, slope: 0.0, step };
         }

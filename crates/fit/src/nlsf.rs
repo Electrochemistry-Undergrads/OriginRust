@@ -13,6 +13,7 @@
 //!   degrees of freedom and gets a standard error); a warning names it.
 //! - Points with a missing x, y or weight are dropped.
 
+use std::cell::Cell;
 use std::sync::Arc;
 
 use argos_expr::{Expr, Host};
@@ -250,13 +251,40 @@ impl FitFunction {
                     names: &self.params,
                     vals: params,
                     x_name: &self.x_name,
-                    x,
+                    x: Cell::new(x),
+                    live: false,
                     x2_name: self.x2_name.as_deref(),
                     x2: y,
                 };
                 e.eval(&host).unwrap_or(f64::NAN)
             }
         }
+    }
+
+    /// Gives `run` the curve for these parameters. Quicker than [`eval`](Self::eval) for many x, because a formula is
+    /// prepared only once.
+    pub(crate) fn with_curve<R>(&self, params: &[f64], run: impl FnOnce(&dyn Fn(f64) -> f64) -> R) -> R {
+        if let Model::Formula(e) = &self.model {
+            let (x_name, x2_name) = (self.x_name.as_str(), self.x2_name.as_deref());
+            let host = PointHost {
+                names: &self.params,
+                vals: params,
+                x_name,
+                x: Cell::new(f64::NAN),
+                live: true,
+                x2_name,
+                x2: f64::NAN,
+            };
+            if !e.involves_text(&host)
+                && let Ok(c) = e.compile(&host)
+            {
+                return run(&|x| {
+                    host.x.set(x);
+                    c.eval_row(0)
+                });
+            }
+        }
+        run(&|x| self.eval(params, x))
     }
 }
 
@@ -279,7 +307,9 @@ struct PointHost<'a> {
     names: &'a [ParamSpec],
     vals: &'a [f64],
     x_name: &'a str,
-    x: f64,
+    x: Cell<f64>,
+    /// Whether x changes while a compiled formula lives.
+    live: bool,
     x2_name: Option<&'a str>,
     x2: f64,
 }
@@ -287,13 +317,16 @@ struct PointHost<'a> {
 impl Host for PointHost<'_> {
     fn variable(&self, name: &str) -> Option<f64> {
         if name == self.x_name {
-            return Some(self.x);
+            return Some(self.x.get());
         }
         if self.x2_name == Some(name) {
             return Some(self.x2);
         }
         let name = name.strip_suffix("__").unwrap_or(name);
         self.names.iter().position(|p| p.name == name).map(|i| self.vals[i])
+    }
+    fn varies(&self, name: &str) -> bool {
+        self.live && name == self.x_name
     }
     fn cell(&self, _col: &argos_expr::ColumnRef, _row: usize) -> Option<f64> {
         None

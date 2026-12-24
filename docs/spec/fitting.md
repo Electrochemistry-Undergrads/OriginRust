@@ -560,6 +560,58 @@ Analysis > Fitting > Nonlinear Implicit Curve Fit... fits `f(x, y, params) = 0` 
   - Own starting values are followed to the minimum they lead to; a note says when the automatic ones reach a smaller sum of squares. If they lead to no finite curve, the automatic ones are used.
 - Not measured: Ellipse and PlaneMod runs, weights, the Levenberg Marquardt choice, iteration counts, fixed parameters, what the 3859 rows of `FitNLCurve1` are (the implicit curve f = 0 on a grid of the range is the natural reading) and the window's other pages.
 
+## 19. Orthogonal distance regression: errors in X and in Y (T764)
+
+**Origin, documented, not measured** ([theory](https://docs.originlab.com/origin-help/nlfit-theory/),
+[tutorial](https://docs.originlab.com/tutorials/nonlinear-fitting-using-orthogonal-regression/),
+[FAQ-258](https://docs.originlab.com/quick-help/nlfit-x-err/)): the fit window's Iteration Algorithm offers Levenberg
+Marquardt and Orthogonal Distance Regression (Pro). The second moves the X values as well as the parameters, with a
+weight for X and one for Y; the error columns of the sheet are taken for them by themselves. It is ODRPACK95. The pages
+give no formula of their own for its R-square, degrees of freedom, errors or bands.
+
+**What is minimised** (`argos_fit::odr::fit_odr`): `sum ((f(x_i + d_i; b) - y_i) / sy_i)^2 + (d_i / sx_i)^2` over the free
+parameters `b` and one shift `d_i` per point.
+
+- `sx` is the X error. Without an X-error column it is 1 for every point; 0 holds the point's X as it is; a negative one
+  counts as its size; a missing one leaves the point out. All X errors 0 is the ordinary fit.
+- `sy` comes from the weighting as in section 3 (`1/sqrt(w)`; 1 without weights; an instrumental error of 0 is refused).
+- A warning in the report says when the errors of X or Y were not given, since the result depends on their ratio.
+
+**How.** For given parameters each shift is a problem of its own: the point of the curve nearest to the data point in
+units of its errors. All parts of the curve that can hold it are searched (the data's X values, points between them and
+points beyond both ends), then Newton steps. What is left is Levenberg-Marquardt over `b` alone, with the residual
+`sqrt(W) (y - f + s d)` and the weight `W = 1 / (sy^2 + s^2 sx^2)`, `s` the slope of the curve at `x + d`. The work grows
+linearly with the points (5000 points of a Gauss curve: about 2 s in the development build). Two starts are tried, the
+starting values and the ordinary fit from them, and the lower sum of squares wins. Bounds hold: a parameter that presses
+against its bound is taken out of the step, so the others end at their best values (the ordinary fit copies Origin's
+clipping instead, section 3). Every column and every point is scaled, so units and offsets do not matter.
+
+**The report** is that of section 4 with
+
+- residual sum of squares: the minimum itself, X part included (ODRPACK's `sum_square`); degrees of freedom: points minus
+  free parameters; reduced chi-square: their ratio (`res_var`);
+- covariance `(J'WJ)^-1`, which is the parameters' part of the inverse over parameters and shifts, times the reduced
+  chi-square unless Scale Error is off (ignored without Y weights, as everywhere);
+- R-square `1 - RSS/TSS` and the ANOVA with the Y weights in the total. The straight line with X error (section 12) puts
+  `W` there: same line, errors and sum of squares, another R-square. Neither is measured;
+- fitted values at the observed X and residuals `y - f(x)`, so the residual column is not what the sum is made of;
+- points on the curve up to the rounding of X and Y: sum and errors are 0 (`rounding.rs`);
+- the confidence band is `g' C g` of this covariance; the prediction band is for a new Y at a known X (no X error in it);
+- the model is named "Gauss (ODR)"; the statistics sheet has rows Iteration algorithm and X errors (the column).
+
+**Where.** Fit window: Iteration Algorithm on Function Selection; choosing it turns the weighting to the error bars if the
+column has some; Data Selection then has X errors (the sheet's own, or any column). `argos fit --algorithm odr --xerr
+COLUMN --weight instrumental --yerr COLUMN`; MCP `fit` `algorithm`, `xerr`. `--algorithm simplex` came with it. The own
+X-error column is the one after the Y column, else the one after its X column (now also for section 12). Several Y columns
+are fitted one by one; Compare Models, Rank Models and Compare Datasets work when all fits use it.
+
+**Refused with a message:** Linear and Polynomial (use Fit Linear with X Error, or the function Line), ROUT, a global fit, a
+surface, a comparison of an ODR fit with another one, `--xerr` without the algorithm.
+
+**Checked** (none of it is Origin): `crates/fit/tests/odr_reference.rs` against scipy.odr (ODRPACK) and least_squares over
+parameters and shifts (`tools/odr-ref.py`): York's line, decay, peak, steep sigmoid, X errors of 0 at some points, X = 45000,
+X in 1e-9 and Y in 1e8. The brief T764 has the random sweeps.
+
 ## Fitting Function Organizer (T105, measured 2026-11-16, Origin 2016)
 
 Tools > Fitting Function Organizer... (F9) in Origin 2016 (screenshots `re-workspace/scratch/t105`, local

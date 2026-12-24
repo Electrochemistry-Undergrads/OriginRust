@@ -17,8 +17,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::analysis::{
     AnalysisError, AverageSpec, FftSpec, FsdOptions, IfftSpec, IntegrateSpec, IntersectSpec, MedianFilterSpec,
-    OutputTarget, ReduceDupSpec, Report, Request, RowRange, SimulateCurveSpec, SimulateX, SubtractLineSpec, Tool,
-    TranslateSpec,
+    OutputTarget, ReduceByGroupSpec, ReduceDupSpec, Report, Request, RowRange, SimulateCurveSpec, SimulateX,
+    SubtractLineSpec, Tool, TranslateSpec,
 };
 use crate::column::{AnalysisMark, FormulaState, RecalcMode};
 use crate::fitting::find_xy::FindTable;
@@ -35,6 +35,7 @@ pub enum LinkTool {
     PolygonArea,
     SubtractLine(SubtractLineSpec),
     ReduceX(ReduceOptions),
+    ReduceByGroup(ReduceByGroupSpec),
     ReduceDup(ReduceDupSpec),
     Translate(TranslateSpec),
     MedianFilter(MedianFilterSpec),
@@ -59,6 +60,7 @@ impl LinkTool {
             Tool::PolygonArea => Some(LinkTool::PolygonArea),
             Tool::SubtractLine(s) => Some(LinkTool::SubtractLine(*s)),
             Tool::ReduceX(o) => Some(LinkTool::ReduceX(*o)),
+            Tool::ReduceByGroup(s) => Some(LinkTool::ReduceByGroup(s.clone())),
             Tool::ReduceDup(s) => Some(LinkTool::ReduceDup(*s)),
             Tool::Translate(s) => Some(LinkTool::Translate(*s)),
             Tool::MedianFilter(s) => Some(LinkTool::MedianFilter(*s)),
@@ -84,6 +86,7 @@ impl LinkTool {
             LinkTool::PolygonArea => Tool::PolygonArea,
             LinkTool::SubtractLine(s) => Tool::SubtractLine(*s),
             LinkTool::ReduceX(o) => Tool::ReduceX(*o),
+            LinkTool::ReduceByGroup(s) => Tool::ReduceByGroup(s.clone()),
             LinkTool::ReduceDup(s) => Tool::ReduceDup(*s),
             LinkTool::Translate(s) => Tool::Translate(*s),
             LinkTool::MedianFilter(s) => Tool::MedianFilter(*s),
@@ -97,12 +100,15 @@ impl LinkTool {
         })
     }
 
-    /// The column that the options name, beside the input columns of the link.
-    pub(crate) fn column_mut(&mut self) -> Option<&mut ColumnId> {
+    /// The columns that the options name, beside the input columns of the link.
+    pub(crate) fn columns_mut(&mut self) -> Vec<&mut ColumnId> {
         match self {
-            LinkTool::Fft(FftSpec { imaginary, .. }) | LinkTool::Ifft(IfftSpec { imaginary, .. }) => imaginary.as_mut(),
-            LinkTool::SimulateCurve(SimulateCurveSpec { x: SimulateX::OfColumn(x), .. }) => Some(x),
-            _ => None,
+            LinkTool::Fft(FftSpec { imaginary, .. }) | LinkTool::Ifft(IfftSpec { imaginary, .. }) => {
+                imaginary.iter_mut().collect()
+            }
+            LinkTool::SimulateCurve(SimulateCurveSpec { x: SimulateX::OfColumn(x), .. }) => vec![x],
+            LinkTool::ReduceByGroup(s) => s.reference.iter_mut().collect(),
+            _ => Vec::new(),
         }
     }
 }
@@ -126,10 +132,10 @@ impl AnalysisLink {
         Some(Request { columns: self.columns.clone(), rows: self.rows, tool: self.tool.tool()? })
     }
 
-    /// Every column the run reads itself: the inputs and the one its options name.
+    /// Every column the run reads itself: the inputs and those its options name.
     pub fn sources(&self) -> Vec<ColumnId> {
         let mut out = self.columns.clone();
-        out.extend(self.tool.clone().column_mut().map(|c| *c).filter(|c| !self.columns.contains(c)));
+        out.extend(self.tool.clone().columns_mut().into_iter().map(|c| *c).filter(|c| !self.columns.contains(c)));
         out
     }
 }

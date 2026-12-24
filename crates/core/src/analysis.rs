@@ -1155,6 +1155,8 @@ pub enum Tool {
     ReduceDup(ReduceDupSpec),
     /// Data Manipulation: reduce to evenly spaced X.
     ReduceX(ReduceOptions),
+    /// Data Manipulation: reduce by group (Origin's `reducexy`, T801; analysis-tools.md 12.4).
+    ReduceByGroup(ReduceByGroupSpec),
     /// Data Manipulation: curve translate X or Y.
     Translate(TranslateSpec),
     /// Mathematics: running median.
@@ -1349,6 +1351,7 @@ impl Tool {
             Tool::SubtractLine(_) => "Subtract straight line",
             Tool::ReduceDup(_) => "Reduce duplicate X data",
             Tool::ReduceX(_) => "Reduce to evenly spaced X",
+            Tool::ReduceByGroup(_) => "Reduce by group",
             Tool::Translate(spec) => match spec.axis {
                 TranslateAxis::X => "Translate X",
                 TranslateAxis::Y => "Translate Y",
@@ -1486,6 +1489,7 @@ impl Tool {
             Tool::ContinuousWavelet(_) => "CWTResults",
             Tool::TraceInterp(_) => "TraceInterp",
             Tool::ReduceX(_) => "Reduced",
+            Tool::ReduceByGroup(_) => "ReducedXY",
             Tool::ReduceDup(_) => "ReduceDup",
             Tool::Translate(_) => "Translate",
             Tool::Interpolate(_) => "Interpolate",
@@ -2902,6 +2906,7 @@ mod power_curve;
 mod qpcr;
 mod quantreg;
 mod rarechart;
+mod reducegroup;
 mod rmanova;
 mod roc;
 mod simsurface;
@@ -2917,13 +2922,15 @@ mod western;
 mod xyzarea;
 pub use acceptance::{AcceptanceOutput, AcceptanceSpec, acceptance_sampling};
 pub use argos_calc::{
-    DUP_TOL, DupMethod, EvenGrid, LinePoint, MedianEdge, REDUCE_AUTO_FACTOR, ReduceGroup, ReduceMethod, ReduceOptions,
+    DUP_TOL, DupMethod, EvenGrid, GroupDivide, GroupMethod, GroupReduceOptions, LinePoint, MedianEdge, MergedX,
+    MergedY, REDUCE_AUTO_FACTOR, ReduceGroup, ReduceMethod, ReduceOptions,
 };
 pub use manip::{
     MedianFilterSpec, ReduceDupSpec, Shift, SubtractLineSpec, TranslateAxis, TranslateSpec, dup_method_name,
 };
 pub use power::{PowerGoal, PowerKind, PowerOutput, PowerSide, PowerSpec, power_analysis};
 pub use power_curve::PowerCurve;
+pub use reducegroup::{ReduceByGroupSpec, parse_x_length, parse_x_value};
 
 impl Project {
     /// A new graph with a column plot of each (bin centre, count) pair of columns.
@@ -3175,6 +3182,8 @@ impl Project {
         // its source, as Origin 2016's rnormalize and normalize do; empty for the other tools.
         // T302: Interpolate too, with the even grid kept as the column's sampling interval.
         let mut at_end: Vec<(Designation, Option<crate::sampling::SamplingInterval>)> = Vec::new();
+        // T801: columns of `beside` (by position) that hold text or show their numbers as dates.
+        let mut own_cells: std::collections::HashMap<usize, (ColumnData, NumberFormat)> = Default::default();
         let mut on_sheet: Vec<SheetColumn> = Vec::new();
         // Number formats of columns of the result sheet (by position) that are not General: dates.
         let mut sheet_formats: Vec<(usize, NumberFormat)> = Vec::new();
@@ -3578,6 +3587,28 @@ impl Project {
                         },
                     });
                     at_end.push((sc.designation, None));
+                }
+            }
+            Tool::ReduceByGroup(spec) => {
+                let first = inputs.first().map(|i| i.id).ok_or(AnalysisError::NoColumns)?;
+                let (columns, said) = reducegroup::run(spec, sheet, &inputs, next_label_index(sheet, "ReducedX"))?;
+                notes = said;
+                for (sc, format) in columns {
+                    // At the end of the input sheet, as the pictures of Origin's help show it.
+                    if *output == OutputTarget::NewSheet {
+                        sheet_formats.push((on_sheet.len(), format));
+                        on_sheet.push(sc);
+                        continue;
+                    }
+                    at_end.push((sc.designation, None));
+                    own_cells.insert(beside.len(), (sc.data, format));
+                    beside.push(NewColumn {
+                        after: first,
+                        long_name: sc.long_name,
+                        units: sc.units,
+                        comments: sc.comments,
+                        data: Vec::new(),
+                    });
                 }
             }
             Tool::SubtractLine(_) | Tool::ReduceX(_) | Tool::Translate(_) | Tool::MedianFilter(_) | Tool::Fsd(_) => {
@@ -4738,10 +4769,13 @@ impl Project {
         let mut new_columns = Vec::with_capacity(beside.len());
         let mut added_names: Vec<String> = Vec::new();
         for (k, nc) in beside.into_iter().enumerate() {
+            let own = own_cells.remove(&k);
+            let format = own.as_ref().map(|o| o.1).unwrap_or_default();
+            let data = own.map_or_else(|| ColumnData::numeric(nc.data), |o| o.0);
             if let Some(targets) = existing {
                 let ws = &mut self.workbook_mut(book_id).expect("workbook exists").sheets[sheet_index];
                 let c = ws.column_mut(targets[k]).expect("checked above");
-                c.data = ColumnData::numeric(nc.data);
+                c.data = data;
                 c.long_name = nc.long_name.clone();
                 c.units = nc.units;
                 c.comments = nc.comments;
@@ -4755,12 +4789,10 @@ impl Project {
                 // T300, T302: at the end of the sheet, with the source's designation.
                 let name = ws.next_short_name();
                 added_names.push(format!("{name} \"{}\"", nc.long_name));
-                let mut column = Column::new(id, name, designation, ColumnData::numeric(nc.data)).with_labels(
-                    &nc.long_name,
-                    &nc.units,
-                    &nc.comments,
-                );
+                let mut column =
+                    Column::new(id, name, designation, data).with_labels(&nc.long_name, &nc.units, &nc.comments);
                 column.sampling = sampling;
+                column.format = format;
                 ws.columns.push(column);
                 new_columns.push(id);
                 continue;
@@ -4779,11 +4811,8 @@ impl Project {
             }
             let name = ws.next_short_name();
             added_names.push(format!("{name} \"{}\"", nc.long_name));
-            let column = Column::new(id, name, Designation::Y, ColumnData::numeric(nc.data)).with_labels(
-                &nc.long_name,
-                &nc.units,
-                &nc.comments,
-            );
+            let column =
+                Column::new(id, name, Designation::Y, data).with_labels(&nc.long_name, &nc.units, &nc.comments);
             ws.columns.insert(at, column);
             new_columns.push(id);
         }

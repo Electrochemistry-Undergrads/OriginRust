@@ -108,7 +108,9 @@ fn a_double_click_inserts_and_the_values_are_those_of_now() {
     // Renamed while the window is open.
     h.state_mut().doc.apply("rename", |p| p.column_mut(c).unwrap().long_name = "007".into());
     settle(&mut h);
-    let at = h.get_by_value("007").rect().center();
+    // The sheet's Long Name row shows it too.
+    let window = h.get(By::new().role(egui::accesskit::Role::Window).label_contains("Insert Variables - "));
+    let at = window.get_by_value("007").rect().center();
     double_click_at(&mut h, at);
     settle(&mut h);
     assert!(h.state().insert_variable.is_none());
@@ -136,6 +138,16 @@ fn a_calculated_column_has_the_entry_grey_with_the_reason() {
     right_click_text(&mut h, "4.5");
     assert!(entry_enabled(&h, "Insert Variables..."));
     close_menus(&mut h);
+    // It becomes one while the window is open: nothing is written, and the status line says why.
+    let b = column_id(&h, "B");
+    open_on(&mut h, "4.5");
+    h.state_mut().doc.edit("formula", |p| p.set_column_values_with(b, "col(A)*1", None, RecalcMode::Auto)).unwrap();
+    settle(&mut h);
+    let before = project(&h).clone();
+    click(&mut h, "File Name");
+    press(&mut h, "Insert");
+    assert!(project(&h) == &before);
+    assert!(h.state().status.contains("Set Column Values"), "{}", h.state().status);
     let column = sheet(&h).column(c).unwrap();
     let menu = menus::cell_menu_for((c, 0), menus::CellState { calculated: column.calculated(), ..Default::default() });
     let cmd = menu.iter().find_map(|e| match e {

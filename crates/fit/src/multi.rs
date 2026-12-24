@@ -16,6 +16,7 @@ use nalgebra::{DMatrix, DVector};
 use crate::dist::{f_upper_p, t_critical, t_two_sided_p};
 use crate::report::{Anova, FitError, FitReport, FitStatus, Parameter, Statistics};
 use crate::residuals::{FitPoints, leverages};
+use crate::rounding::{above, coefficient, mean_and_spread, rounding_ss};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct MultiOptions {
@@ -78,18 +79,25 @@ pub fn fit_multiple(xs: &[Vec<f64>], names: &[String], y: &[f64], opts: &MultiOp
     }
     let c0 = fixed.unwrap_or(0.0);
 
+    let yv: Vec<f64> = used.iter().map(|&i| y[i]).collect();
+    let ones = vec![1.0; n];
+    let (mean_y, spread_y) = mean_and_spread(&yv, &ones);
+    // With an intercept the fit is about the means, or numbers far from 0 would lose the digits of their spread.
+    let off = usize::from(free_intercept);
+    let mean_of = |x: &Vec<f64>| mean_and_spread(&used.iter().map(|&i| x[i]).collect::<Vec<_>>(), &ones).0;
+    let (base, means) = if free_intercept { (mean_y, xs.iter().map(mean_of).collect()) } else { (c0, vec![0.0; p]) };
+
     // Design matrix, columns scaled to unit largest entry for the solve.
     let mut a = DMatrix::<f64>::zeros(n, ncoef);
-    let off = usize::from(free_intercept);
     for (r, &i) in used.iter().enumerate() {
         if free_intercept {
             a[(r, 0)] = 1.0;
         }
         for j in 0..p {
-            a[(r, off + j)] = xs[j][i];
+            a[(r, off + j)] = xs[j][i] - means[j];
         }
     }
-    let rhs = DVector::from_iterator(n, used.iter().map(|&i| y[i] - c0));
+    let rhs = DVector::from_iterator(n, yv.iter().map(|y| y - base));
     let scale: Vec<f64> =
         (0..ncoef).map(|j| a.column(j).iter().fold(0.0f64, |m, v| m.max(v.abs())).max(f64::MIN_POSITIVE)).collect();
     for j in 0..ncoef {
@@ -100,43 +108,56 @@ pub fn fit_multiple(xs: &[Vec<f64>], names: &[String], y: &[f64], opts: &MultiOp
     let qr = a.clone().qr();
     let rmat = qr.r();
     let diag_max = (0..ncoef).map(|j| rmat[(j, j)].abs()).fold(0.0, f64::max);
-    if (0..ncoef).any(|j| rmat[(j, j)].abs() <= 1e-12 * diag_max) {
+    // What is left of a column that depends on others is the rounding of its values.
+    let rounding = |j: usize| {
+        let largest = if j < off { 0.0 } else { used.iter().map(|&i| xs[j - off][i].abs()).fold(0.0, f64::max) };
+        8.0 * f64::EPSILON * (n as f64).sqrt() * largest / scale[j]
+    };
+    if (0..ncoef).any(|j| rmat[(j, j)].abs() <= (1e-12 * diag_max).max(rounding(j))) {
         return Err(FitError::Failed(
             "the independent variables are linearly dependent (or one is constant), so the coefficients are not determined"
                 .into(),
         ));
     }
     let qtb = qr.q().transpose() * &rhs;
-    let beta_scaled = rmat
-        .solve_upper_triangular(&qtb.rows(0, ncoef).into_owned())
-        .ok_or_else(|| FitError::Failed("the least-squares problem is singular".into()))?;
-    let rinv =
-        rmat.clone().try_inverse().ok_or_else(|| FitError::Failed("the least-squares problem is singular".into()))?;
-    let xtx_inv = &rinv * rinv.transpose();
-
+    let singular = || FitError::Failed("the least-squares problem is singular".into());
+    let mut beta_scaled = rmat.solve_upper_triangular(&qtb.rows(0, ncoef).into_owned()).ok_or_else(singular)?;
+    // Once more on what the first solution leaves: exact data then leave only the rounding of the data.
+    let rest = qr.q().transpose() * (&rhs - &a * &beta_scaled);
+    beta_scaled += rmat.solve_upper_triangular(&rest.rows(0, ncoef).into_owned()).ok_or_else(singular)?;
+    let rest = &rhs - &a * &beta_scaled;
+    // Back from the scaled columns about their means to the variables: the rows of `rinv` become those of the inverse of
+    // R for them, and the intercept is that at the means minus what the means contribute.
+    let mut rinv = rmat.clone().try_inverse().ok_or_else(singular)?;
     let mut beta = vec![0.0; ncoef];
     for j in 0..ncoef {
         beta[j] = beta_scaled[j] / scale[j];
+        rinv.row_mut(j).scale_mut(1.0 / scale[j]);
     }
-    let predict = |r: usize| -> f64 {
-        let mut s = c0;
-        if free_intercept {
-            s += beta[0];
-        }
+    if free_intercept {
+        beta[0] += base;
         for j in 0..p {
-            s += beta[off + j] * xs[j][used[r]];
+            beta[0] -= beta[off + j] * means[j];
+            let part = rinv.row(off + j) * means[j];
+            rinv.set_row(0, &(rinv.row(0) - part));
         }
-        s
-    };
-    let rss: f64 = (0..n).map(|r| (y[used[r]] - predict(r)).powi(2)).sum();
+    }
+    let xtx_inv = &rinv * rinv.transpose();
+    let rss = rest.norm_squared();
+    // Points on the plane but for the rounding of y and of the variables have no error, and coefficients that are only
+    // rounding are 0.
+    let level = |r: usize| yv[r].abs() + (0..p).map(|j| (beta[off + j] * xs[j][used[r]]).abs()).sum::<f64>();
+    let noise = rounding_ss(&ones, level, spread_y);
+    let rss = above(rss, noise);
+    if rss == 0.0 {
+        for j in 0..ncoef {
+            beta[j] = coefficient(beta[j], noise, xtx_inv[(j, j)]);
+        }
+    }
     let dof = n - ncoef;
     let mse = if dof > 0 { rss / dof as f64 } else { f64::NAN };
-    let ybar = used.iter().map(|&i| y[i]).sum::<f64>() / n as f64;
-    let (tss, total_df) = if free_intercept {
-        (used.iter().map(|&i| (y[i] - ybar).powi(2)).sum::<f64>(), n - 1)
-    } else {
-        (used.iter().map(|&i| y[i] * y[i]).sum::<f64>(), n)
-    };
+    let (tss, total_df) =
+        if free_intercept { (spread_y, n - 1) } else { (used.iter().map(|&i| y[i] * y[i]).sum::<f64>(), n) };
     let mut warnings = Vec::new();
     if n < n_all {
         warnings.push(format!("{} row(s) with a missing value were left out", n_all - n));
@@ -159,7 +180,7 @@ pub fn fit_multiple(xs: &[Vec<f64>], names: &[String], y: &[f64], opts: &MultiOp
     let mut push = |name: String, value: f64, k: Option<usize>| {
         let (se, t, prob, lcl, ucl, fixed_flag) = match k {
             Some(k) if dof > 0 => {
-                let se = (xtx_inv[(k, k)] / (scale[k] * scale[k]) * mse).sqrt();
+                let se = (xtx_inv[(k, k)] * mse).sqrt();
                 let t = value / se;
                 (se, t, t_two_sided_p(t, dof), value - tcrit * se, value + tcrit * se, false)
             }
@@ -192,7 +213,7 @@ pub fn fit_multiple(xs: &[Vec<f64>], names: &[String], y: &[f64], opts: &MultiOp
         for (ri, rk) in idx.iter().enumerate() {
             for (ci, ck) in idx.iter().enumerate() {
                 if let (Some(a), Some(b)) = (*rk, *ck) {
-                    cov_at(ri, ci, xtx_inv[(a, b)] / (scale[a] * scale[b]) * mse);
+                    cov_at(ri, ci, xtx_inv[(a, b)] * mse);
                 }
             }
         }
@@ -200,7 +221,7 @@ pub fn fit_multiple(xs: &[Vec<f64>], names: &[String], y: &[f64], opts: &MultiOp
 
     let model_df = total_df - dof;
     let anova = if dof > 0 && model_df > 0 {
-        let model_ss = tss - rss;
+        let model_ss = (tss - rss).max(0.0);
         let model_ms = model_ss / model_df as f64;
         let f = model_ms / mse;
         Some(Anova {
@@ -223,9 +244,8 @@ pub fn fit_multiple(xs: &[Vec<f64>], names: &[String], y: &[f64], opts: &MultiOp
     let mut fitted = vec![f64::NAN; n_all];
     let mut residuals = vec![f64::NAN; n_all];
     for (r, &i) in used.iter().enumerate() {
-        let f = predict(r);
-        fitted[i] = f;
-        residuals[i] = y[i] - f;
+        fitted[i] = y[i] - rest[r];
+        residuals[i] = rest[r];
     }
     let equation = (0..p).fold("y = Intercept".to_string(), |s, j| format!("{s} + b{}*{}", j + 1, var_name(j)));
     Ok(FitReport {

@@ -1492,6 +1492,45 @@ pub enum ComparisonFactorArg {
     Cells,
 }
 
+/// The weights of the descriptive statistics.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum WeightMethodArg {
+    /// The columns of --weights hold the weights.
+    Direct,
+    /// The columns of --weights hold errors; the weight is 1/error².
+    Instrumental,
+    /// The weight is 1/value, without a weight column.
+    Statistical,
+}
+
+/// The divisor of the variance of weighted or unweighted data, by Origin's names.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum DivisorArg {
+    /// N - 1.
+    Df,
+    /// N.
+    N,
+    /// Sum of weights - 1.
+    Wdf,
+    /// Sum of weights.
+    Ws,
+    /// Sum of weights - sum of squared weights / sum of weights.
+    Wvr,
+}
+
+impl DivisorArg {
+    pub fn of(self) -> argos_core::analysis::VarianceDivisor {
+        use argos_core::analysis::VarianceDivisor as D;
+        match self {
+            Self::Df => D::Df,
+            Self::N => D::N,
+            Self::Wdf => D::Wdf,
+            Self::Ws => D::Ws,
+            Self::Wvr => D::Wvr,
+        }
+    }
+}
+
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
 pub enum TTestKindArg {
     /// Each column against --mean.
@@ -2012,6 +2051,62 @@ pub enum PeakBaselineKind {
     /// Origin's End Points Weighted: lines through the data points of both end stretches that lie
     /// on their smoothed curve (--end-points, 12 % by default).
     EndPointsWeighted,
+    /// Origin's Straight Line, A + B x: --intercept and --slope, each by default the one of the line
+    /// through the first and last point.
+    StraightLine,
+    /// Origin's Min&Max, for finding and integrating peaks: the minimum of the data for positive
+    /// peaks, the maximum for negative ones.
+    MinMax,
+    /// Origin's XPS baseline by Shirley's method (--final-height, --xps-rows or --xps-energies,
+    /// --xps-start, --xps-snap).
+    Shirley,
+    /// Origin's XPS baseline by Tougaard's method (as shirley, and --tougaard-parameter).
+    Tougaard,
+}
+
+/// The options of `analyze peaks` for the straight-line, shirley and tougaard baselines.
+#[derive(Args, Clone, Debug)]
+pub struct PeakBaselineArgs {
+    /// Straight-line baseline: A (Intercept).
+    #[arg(long, allow_negative_numbers = true)]
+    pub intercept: Option<f64>,
+    /// Straight-line baseline: B (Slope).
+    #[arg(long, allow_negative_numbers = true)]
+    pub slope: Option<f64>,
+    /// Shirley and Tougaard: Final Height, the Y value of the end where the baseline starts
+    /// (default: that data point's).
+    #[arg(long, allow_negative_numbers = true)]
+    pub final_height: Option<f64>,
+    /// Tougaard: the Adjustable Parameter, the scattering factor k, instead of the Final Height.
+    #[arg(long, allow_negative_numbers = true, conflicts_with = "final_height")]
+    pub tougaard_parameter: Option<f64>,
+    /// Shirley and Tougaard: computation range by worksheet rows, written ROW1:ROW2 (either may be
+    /// left out).
+    #[arg(long, value_name = "ROW1:ROW2", conflicts_with = "xps_energies")]
+    pub xps_rows: Option<String>,
+    /// Shirley and Tougaard: computation range by X values, written X1:X2 (one left out is the
+    /// X of the first or the last row).
+    #[arg(long, value_name = "X1:X2", allow_hyphen_values = true)]
+    pub xps_energies: Option<String>,
+    /// Shirley and Tougaard: the end where the baseline starts, which is the high kinetic energy
+    /// (low binding energy) end.
+    #[arg(long, value_enum, default_value_t = XpsStartKind::Auto)]
+    pub xps_start: XpsStartKind,
+    /// Shirley and Tougaard: add the Final Height, so that the baseline lies under the data. By
+    /// default true for the peak goals and false with --baseline-goal, as Origin writes it.
+    #[arg(long)]
+    pub xps_snap: Option<bool>,
+}
+
+/// Which end of an XPS spectrum the baseline starts from (at 0).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
+pub enum XpsStartKind {
+    /// The end with the lower Y value.
+    Auto,
+    /// The low X end: X is a binding energy.
+    LowX,
+    /// The high X end: X is a kinetic energy.
+    HighX,
 }
 
 /// Origin's Peak Analyzer goals that only make the baseline (analysis-tools 11.5).
@@ -2821,7 +2916,8 @@ pub enum AnalyzeTool {
         min_width: f64,
         /// Baseline to subtract before the search: none, end-points (straight line through the
         /// first and last point), minima (the lowest point of each of --baseline-points stretches),
-        /// second-derivative (Origin's User Defined anchors), or anchors (--anchors).
+        /// second-derivative (Origin's User Defined anchors), anchors (--anchors), or one of
+        /// Origin's other modes below.
         #[arg(long, value_enum)]
         baseline: Option<PeakBaselineKind>,
         /// Number of anchor points of the minima (default 5) and second-derivative (default 8)
@@ -2855,7 +2951,7 @@ pub enum AnalyzeTool {
         #[arg(long, default_value_t = 0.05)]
         als_threshold: f64,
         /// ALS baseline: Smoothing Factor, the base-10 logarithm of the smoothness penalty.
-        #[arg(long, default_value_t = 5.0)]
+        #[arg(long, default_value_t = 4.0)]
         als_smoothing: f64,
         /// ALS baseline: Number of Iterations.
         #[arg(long, default_value_t = 10)]
@@ -2863,6 +2959,8 @@ pub enum AnalyzeTool {
         /// End Points Weighted baseline: End Points(%), the share of the rows at each end.
         #[arg(long, default_value_t = 12.0)]
         end_points: f64,
+        #[command(flatten)]
+        more: Box<PeakBaselineArgs>,
         /// Where a peak starts and ends: baseline (where the corrected curve reaches the baseline
         /// or the valley to the next peak) or half-height.
         #[arg(long, value_enum)]
@@ -2882,14 +2980,18 @@ pub enum AnalyzeTool {
         fit_shapes: Vec<PeakFitKind>,
     },
     /// Descriptive statistics of each column. By default N, missing, mean, SD, SEM, sum, minimum, quartiles
-    /// and maximum; --all adds IQR, variance, skewness, kurtosis, CV and the confidence limits of the mean.
+    /// and maximum; --all adds IQR, variance, skewness, kurtosis, CV and the confidence limits of the mean, --add
+    /// any other quantity (mode, geometric mean, sums of squares, ...).
     Stats {
         #[command(flatten)]
         target: TargetArgs,
         /// Also IQR, variance, skewness, kurtosis, coefficient of variation and confidence limits.
         #[arg(long)]
         all: bool,
-        /// Add these quantities (comma separated): iqr, variance, skewness, kurtosis, cv, limits.
+        /// Add these quantities (comma separated): iqr, variance, skewness, kurtosis, cv, limits (of the mean), uss and
+        /// css (uncorrected and corrected sum of squares), meanabsdev, sd2, sd3 (SD times 2 and 3), geomean, geosd,
+        /// mode, sumweights, harmonic, indexmin, indexmax, range, mad (median absolute deviation), robustcv; every for
+        /// all of them.
         #[arg(long, value_delimiter = ',')]
         add: Vec<String>,
         /// Confidence level of the limits of the mean.
@@ -2898,6 +3000,14 @@ pub enum AnalyzeTool {
         /// Percentiles in percent (comma separated, for example 5,95): one column each, P5, P95, ...
         #[arg(long, value_delimiter = ',')]
         percentiles: Vec<f64>,
+        /// Weight columns (comma separated): one for every data column, in the same order, or one for all of them.
+        #[arg(long, value_delimiter = ',', value_name = "COLUMNS")]
+        weights: Vec<String>,
+        #[arg(long, value_enum, default_value_t = WeightMethodArg::Direct)]
+        weight_method: WeightMethodArg,
+        /// The divisor of the variance.
+        #[arg(long, value_enum, default_value_t = DivisorArg::Df)]
+        divisor: DivisorArg,
     },
     /// t-test: each column against a hypothesized mean (one-sample), two columns against each other
     /// (two-sample, equal variances unless --unequal) or two columns as pairs. The result goes to a
@@ -3339,7 +3449,8 @@ pub enum AnalyzeTool {
         #[command(flatten)]
         target: TargetArgs,
         /// Add these quantities (comma separated): sem, min, max, n, sum, q1, median, q3 (the row's quartiles, as
-        /// Origin's rowquantiles).
+        /// Origin's rowquantiles), missing, and the quantities of the stats tool but for limits and sumweights
+        /// (variance, cv, geomean, mode, mad, range, indexmin, ...; an index counts the chosen columns).
         #[arg(long, value_delimiter = ',')]
         add: Vec<String>,
         /// Leave out the mean and the standard deviation.

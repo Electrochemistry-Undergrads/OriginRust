@@ -33,9 +33,11 @@ use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::cmp::Ordering;
 
+pub use argos_calc::VarianceDivisor;
 pub use argos_calc::{
     AlsOptions, Apodization, BaselineStat, ChainBaseline, ChainOptions, CrossingIndex, FindMethod, FindOptions,
     FsdOptions, LimitMode,
+    xps::{XpsMethod, XpsOptions, XpsRange, XpsStart},
 };
 pub use argos_calc::{
     AreaType, Boundary, CurveOp, DiffOptions, Extrapolation, InterpMethod, LocalSpan, NormalizeMethod, PeakDirection,
@@ -79,6 +81,7 @@ pub use capability::{CapModel, CapabilitySpec, WithinSigma};
 pub use changepoint::ChangePointSpec;
 pub use curves::{AverageSpec, IntersectSpec};
 pub use decompose::{DecomposeModel, DecomposeSpec, StlOptions};
+pub use descriptive::{StatQuantities, StatQuantity, StatWeights};
 pub use dist::{DistFitSpec, ProbPlotKind, ProbPlotSpec};
 pub use doe::{FactorialDesignSpec, FactorialEffectsSpec, SplitPlotDesignSpec, SplitPlotEffectsSpec};
 pub use estimation_size::{EstimationGoal, EstimationSpec};
@@ -897,8 +900,7 @@ impl Default for KruskalWallisSpec {
 }
 
 /// What [`Tool::Statistics`] (Origin's Statistics on Columns) writes: one flag per column of the result
-/// table. The default is the original eleven columns; the others are the quantities that `argos_calc::stats`
-/// computes as well and the confidence limits of the mean.
+/// table. The default is the original eleven columns.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StatisticsSpec {
     pub n: bool,
@@ -912,12 +914,8 @@ pub struct StatisticsSpec {
     pub median: bool,
     pub q3: bool,
     pub max: bool,
-    pub iqr: bool,
-    pub variance: bool,
-    pub skewness: bool,
-    pub kurtosis: bool,
-    /// Coefficient of variation (standard deviation divided by the mean).
-    pub cv: bool,
+    /// The quantities beyond these, one result column each after them (T763).
+    pub more: StatQuantities,
     /// Lower and upper confidence limit of the mean at `level` (the interval of the one-sample t-test).
     pub confidence_limits: bool,
     /// Confidence level of the limits, for example 0.95.
@@ -926,6 +924,9 @@ pub struct StatisticsSpec {
     /// after the other quantities (T244; Origin's quartile rule applied to any p, see
     /// [`argos_calc::quantile_origin`]).
     pub percentiles: Vec<f64>,
+    pub weights: StatWeights,
+    /// The divisor of the variance.
+    pub divisor: VarianceDivisor,
 }
 
 impl Default for StatisticsSpec {
@@ -942,27 +943,23 @@ impl Default for StatisticsSpec {
             median: true,
             q3: true,
             max: true,
-            iqr: false,
-            variance: false,
-            skewness: false,
-            kurtosis: false,
-            cv: false,
+            more: StatQuantities::default(),
             confidence_limits: false,
             level: 0.95,
             percentiles: Vec::new(),
+            weights: StatWeights::None,
+            divisor: VarianceDivisor::Df,
         }
     }
 }
 
 impl StatisticsSpec {
-    /// Every quantity on.
+    /// The quantities of Origin's `colstats` and the confidence limits; [`StatisticsSpec::add`] with `every` switches
+    /// on the others as well.
     pub fn all() -> Self {
+        use StatQuantity::{Cv, Iqr, Kurtosis, Skewness, Variance};
         StatisticsSpec {
-            iqr: true,
-            variance: true,
-            skewness: true,
-            kurtosis: true,
-            cv: true,
+            more: StatQuantities::of(&[Iqr, Variance, Skewness, Kurtosis, Cv]),
             confidence_limits: true,
             ..Self::default()
         }
@@ -986,6 +983,10 @@ pub struct RowStatsSpec {
     pub q1: bool,
     pub median: bool,
     pub q3: bool,
+    /// The number of missing cells among the chosen columns.
+    pub missing: bool,
+    /// The other quantities of Statistics on Columns, after these (T763). Without weights there is no sum of weights.
+    pub more: StatQuantities,
 }
 
 impl Default for RowStatsSpec {
@@ -1002,6 +1003,8 @@ impl Default for RowStatsSpec {
             q1: false,
             median: false,
             q3: false,
+            missing: false,
+            more: StatQuantities::default(),
         }
     }
 }
@@ -2099,6 +2102,7 @@ fn statistics_table(
     spec: &StatisticsSpec,
     inputs: &[Input<'_>],
     sheet: &Worksheet,
+    notes: &mut Vec<String>,
 ) -> Result<ResultTable, AnalysisError> {
     if spec.confidence_limits && !(spec.level > 0.0 && spec.level < 1.0) {
         return Err(AnalysisError::BadOption(format!(
@@ -2109,34 +2113,39 @@ fn statistics_table(
     if let Some(p) = spec.percentiles.iter().find(|p| !(0.0..=100.0).contains(*p)) {
         return Err(AnalysisError::BadOption(format!("a percentile must be between 0 and 100, not {p}")));
     }
+    spec.weights.check(inputs.len())?;
     let percent = format!("{}", (spec.level * 100.0 * 1e6).round() / 1e6);
-    // (header, is a count, value of one column)
+    // How a number carries the unit of the data: not at all (the counts), always, only when the weights have none, or as
+    // the SD does (see `StatQuantity::unit`).
+    #[derive(Clone, Copy, PartialEq)]
+    enum Carries {
+        Nothing,
+        Unit,
+        Weights,
+        Spread,
+    }
     type Pick = fn(&calc::Stats) -> f64;
-    let mut picks: Vec<(String, bool, Pick)> = Vec::new();
-    let mut add = |on: bool, header: &str, count: bool, f: Pick| {
+    let mut picks: Vec<(String, Carries, Pick)> = Vec::new();
+    let mut add = |on: bool, header: &str, carries: Carries, f: Pick| {
         if on {
-            picks.push((header.to_string(), count, f));
+            picks.push((header.to_string(), carries, f));
         }
     };
-    add(spec.n, "N", true, |s| s.n as f64);
-    add(spec.missing, "Missing", true, |s| s.missing as f64);
-    add(spec.mean, "Mean", false, |s| s.mean);
-    add(spec.sd, "SD", false, |s| s.sd);
-    add(spec.sem, "SEM", false, |s| s.sem);
-    add(spec.sum, "Sum", false, |s| s.sum);
-    add(spec.min, "Minimum", false, |s| s.min);
-    add(spec.q1, "Q1", false, |s| s.q1);
-    add(spec.median, "Median", false, |s| s.median);
-    add(spec.q3, "Q3", false, |s| s.q3);
-    add(spec.max, "Maximum", false, |s| s.max);
-    add(spec.iqr, "IQR", false, |s| s.iqr);
-    add(spec.variance, "Variance", false, |s| s.variance);
-    add(spec.skewness, "Skewness", true, |s| s.skewness);
-    add(spec.kurtosis, "Kurtosis", true, |s| s.kurtosis);
-    add(spec.cv, "CV", true, |s| s.cv);
+    add(spec.n, "N", Carries::Nothing, |s| s.n as f64);
+    add(spec.missing, "Missing", Carries::Nothing, |s| s.missing as f64);
+    add(spec.mean, "Mean", Carries::Unit, |s| s.mean);
+    add(spec.sd, "SD", Carries::Spread, |s| s.sd);
+    add(spec.sem, "SEM", Carries::Weights, |s| s.sem);
+    add(spec.sum, "Sum", Carries::Weights, |s| s.sum);
+    add(spec.min, "Minimum", Carries::Unit, |s| s.min);
+    add(spec.q1, "Q1", Carries::Unit, |s| s.q1);
+    add(spec.median, "Median", Carries::Unit, |s| s.median);
+    add(spec.q3, "Q3", Carries::Unit, |s| s.q3);
+    add(spec.max, "Maximum", Carries::Unit, |s| s.max);
     let headers: Vec<String> = picks
         .iter()
         .map(|p| p.0.clone())
+        .chain(spec.more.iter().map(|q| q.header().to_string()))
         .chain(spec.percentiles.iter().map(|p| format!("P{}", (p * 1e6).round() / 1e6)))
         .chain(
             spec.confidence_limits
@@ -2146,36 +2155,68 @@ fn statistics_table(
         )
         .collect();
     let mut t = ResultTable { headers, ..Default::default() };
-    for inp in inputs {
-        let values = match sheet.column(inp.id).and_then(|c| c.data_range) {
+    let mut weighted = Vec::new();
+    for (k, inp) in inputs.iter().enumerate() {
+        let (start, end) = match sheet.column(inp.id).and_then(|c| c.data_range) {
             Some(range) => {
                 let end = range.end.map_or(inp.last + 1, |r| r.saturating_add(1).min(inp.last + 1)).max(inp.first);
-                let start = inp.first.max(range.begin).min(end);
-                &inp.y[start..end]
+                (inp.first.max(range.begin).min(end), end)
             }
-            None => inp.ys(),
+            None => (inp.first, inp.last + 1),
         };
-        let data = values;
-        let s = calc::stats(data);
+        let data = &inp.y[start..end];
+        let weights = spec.weights.of(inp, k, start..end, sheet)?;
+        let w = weights.as_ref().map(|w| w.values.as_slice());
+        let s = calc::stats_with(data, w, spec.divisor);
         let mut values: Vec<f64> = picks.iter().map(|p| (p.2)(&s)).collect();
-        // The unit goes with the numbers that carry the data's unit: not the counts, skewness, kurtosis
-        // and the coefficient of variation, which have none, and not the variance (unit squared).
-        let mut units: Vec<String> =
-            picks.iter().map(|p| if p.1 || p.0 == "Variance" { String::new() } else { inp.units.clone() }).collect();
-        if !spec.percentiles.is_empty() {
-            let mut sorted: Vec<f64> = data.iter().copied().filter(|v| v.is_finite()).collect();
-            sorted.sort_by(f64::total_cmp);
-            for p in &spec.percentiles {
-                values.push(calc::quantile_origin(&sorted, p / 100.0));
-                units.push(inp.units.clone());
+        let plain = weights.as_ref().is_none_or(|w| w.plain);
+        let spread = plain || matches!(spec.divisor, VarianceDivisor::Ws | VarianceDivisor::Wvr);
+        let mut units: Vec<String> = picks
+            .iter()
+            .map(|p| match p.1 {
+                Carries::Unit => inp.units.clone(),
+                Carries::Weights if plain => inp.units.clone(),
+                Carries::Spread if spread => inp.units.clone(),
+                _ => String::new(),
+            })
+            .collect();
+        if !spec.more.is_empty() {
+            let m = calc::more_stats(data, w);
+            for q in spec.more.iter() {
+                values.push(q.value(&s, &m));
+                units.push(match (&weights, q) {
+                    (Some(w), StatQuantity::SumWeights) => w.unit.clone(),
+                    _ => q.unit(&inp.units, plain, spread),
+                });
             }
+            descriptive::notes(spec, inp, start, data, notes);
+        }
+        if !spec.percentiles.is_empty() {
+            let finite: Vec<f64> = data.iter().map(|v| if v.is_finite() { *v } else { f64::NAN }).collect();
+            let ps: Vec<f64> = spec.percentiles.iter().map(|p| p / 100.0).collect();
+            values.extend(calc::quantiles_with(&finite, w, &ps));
+            units.extend(ps.iter().map(|_| inp.units.clone()));
         }
         if spec.confidence_limits {
             let (lcl, ucl) = calc::mean_confidence_limits(&s, spec.level);
             values.extend([lcl, ucl]);
-            units.extend([inp.units.clone(), inp.units.clone()]);
+            let unit = if spread { inp.units.clone() } else { String::new() };
+            units.extend([unit.clone(), unit]);
         }
+        weighted.extend(weights.map(|w| w.name));
         t.push_row(inp.label.clone(), values, units);
+    }
+    if !weighted.is_empty() {
+        let limits = if spec.confidence_limits {
+            " As Origin documents, the confidence limits of the mean use SD / sqrt(N) and not the SEM, \
+             SD / sqrt(sum of weights)."
+        } else {
+            ""
+        };
+        notes.push(format!("Weights: {}.{limits}", weighted.join(", ")));
+    }
+    if spec.divisor != VarianceDivisor::Df {
+        notes.push(format!("Variance divisor {}: {}.", spec.divisor.name(), spec.divisor.text()));
     }
     Ok(t)
 }
@@ -2188,9 +2229,9 @@ fn row_statistics(
     beside: &mut Vec<NewColumn>,
     notes: &mut Vec<String>,
 ) -> Result<(), AnalysisError> {
-    // The row's statistics and its quartiles (Q1, median, Q3; T627).
-    type Pick = fn(&(calc::RowStats, [f64; 3])) -> f64;
-    let wanted: [(bool, &str, bool, Pick); 10] = [
+    // The row's statistics, its quartiles (Q1, median, Q3; T627) and the number of missing cells.
+    type Pick = fn(&(calc::RowStats, [f64; 3], f64)) -> f64;
+    let wanted: [(bool, &str, bool, Pick); 11] = [
         (spec.mean, "Mean", false, |r| r.0.mean),
         (spec.sd, "Standard Deviation", false, |r| r.0.sd),
         (spec.sem, "SE of Mean", false, |r| r.0.sem),
@@ -2201,8 +2242,10 @@ fn row_statistics(
         (spec.max, "Maximum", false, |r| r.0.max),
         (spec.n, "Number of Points", true, |r| r.0.n),
         (spec.sum, "Sum", false, |r| r.0.sum),
+        (spec.missing, "Number of Missing Values", true, |r| r.2),
     ];
-    if !wanted.iter().any(|w| w.0) {
+    let more: Vec<StatQuantity> = spec.more.iter().filter(|q| *q != StatQuantity::SumWeights).collect();
+    if !wanted.iter().any(|w| w.0) && more.is_empty() {
         return Err(AnalysisError::BadOption("choose at least one quantity for Statistics on Rows".to_string()));
     }
     if inputs.len() < 2 {
@@ -2210,20 +2253,30 @@ fn row_statistics(
     }
     let rows = inputs.iter().map(|i| i.y.len()).max().unwrap_or(0);
     let mut cells = vec![Vec::with_capacity(inputs.len()); rows];
+    let mut missing = vec![0.0; rows];
     for inp in inputs {
         let range = sheet.column(inp.id).and_then(|c| c.data_range);
         for (r, row) in cells.iter_mut().enumerate() {
             let inside = r >= inp.first && r <= inp.last && range.is_none_or(|range| range.contains(r));
-            row.push(if inside { inp.y.get(r).copied().unwrap_or(f64::NAN) } else { f64::NAN });
+            let value = if inside { inp.y.get(r).copied().unwrap_or(f64::NAN) } else { f64::NAN };
+            // The rows below a shorter column are missing cells of it.
+            let below = r >= inp.y.len() && inp.last + 1 == inp.y.len() && range.is_none_or(|range| range.contains(r));
+            if value.is_nan() && (inside || below) {
+                missing[r] += 1.0;
+            }
+            row.push(value);
         }
     }
-    let stats: Vec<(calc::RowStats, [f64; 3])> = cells
+    let stats: Vec<(calc::RowStats, [f64; 3], f64)> = cells
         .iter()
-        .map(|row| {
+        .zip(missing)
+        .map(|(row, missing)| {
             let mut sorted: Vec<f64> = row.iter().copied().filter(|v| v.is_finite()).collect();
             sorted.sort_by(f64::total_cmp);
             let q = |p: f64| calc::quantile_origin(&sorted, p);
-            (calc::row_stats(row), [q(0.25), q(0.5), q(0.75)])
+            // As the count, the number of missing cells is missing in a row without a number.
+            let missing = if sorted.is_empty() { f64::NAN } else { missing };
+            (calc::row_stats(row), [q(0.25), q(0.5), q(0.75)], missing)
         })
         .collect();
     let units = match inputs.first() {
@@ -2239,6 +2292,24 @@ fn row_statistics(
                 units: if count { String::new() } else { units.clone() },
                 comments: format!("across {} columns", inputs.len()),
                 data: stats.iter().map(pick).collect(),
+            });
+        }
+    }
+    if !more.is_empty() {
+        let mut columns = vec![Vec::with_capacity(rows); more.len()];
+        for row in &cells {
+            let (s, m) = (calc::stats(row), calc::more_stats(row, None));
+            for (column, q) in columns.iter_mut().zip(&more) {
+                column.push(if s.n == 0 { f64::NAN } else { q.value(&s, &m) });
+            }
+        }
+        for (q, data) in more.into_iter().zip(columns) {
+            beside.push(NewColumn {
+                after: last,
+                long_name: q.header().to_string(),
+                units: q.unit(&units, true, true),
+                comments: format!("across {} columns", inputs.len()),
+                data,
             });
         }
     }
@@ -2258,6 +2329,41 @@ fn next_numbered(sheet: &Worksheet, prefix: &str) -> usize {
         .map_or(1, |n| n + 1)
 }
 
+/// Min&Max is a mode of the goals Find Peaks and Integrate Peaks (analysis-tools 11.9, T781).
+const MIN_MAX_GOALS: &str =
+    "the Min&Max baseline is only for finding and integrating peaks, not for fitting them or for making a baseline";
+
+/// The chain's settings with the XPS baseline's Row 1 and Row 2 (rows of the sheet) counted from the
+/// input's first row.
+fn sheet_rows<'a>(chain: &'a ChainOptions, inp: &Input<'_>) -> Cow<'a, ChainOptions> {
+    match &chain.baseline {
+        ChainBaseline::Xps(o) if inp.first > 0 => {
+            let baseline = ChainBaseline::Xps(XpsOptions { range: o.range.cut_before(inp.first), ..*o });
+            Cow::Owned(ChainOptions { baseline, ..chain.clone() })
+        }
+        _ => Cow::Borrowed(chain),
+    }
+}
+
+/// What a Straight Line or XPS baseline came out as, for the notes (T781).
+fn baseline_note(baseline: &ChainBaseline, inp: &Input<'_>, r: &calc::ChainResult) -> Option<String> {
+    let g = |v: f64| crate::format::format_general(v, 6);
+    match (baseline, &r.xps) {
+        (ChainBaseline::Line { intercept, slope }, _) => {
+            let (a, b) = calc::straight_line(inp.xs(), inp.ys(), *intercept, *slope)?;
+            Some(format!("A (Intercept) = {}, B (Slope) = {}", g(a), g(b)))
+        }
+        (ChainBaseline::Xps(o), Some(x)) => {
+            let how = match o.method {
+                XpsMethod::Shirley { .. } => format!("Shirley, k = {}, {} passes", g(x.factor), x.passes),
+                _ => format!("Tougaard, k = {}", g(x.factor)),
+            };
+            Some(format!("{how}, Final Height {} at X = {}", g(x.final_height), g(x.start_x)))
+        }
+        _ => None,
+    }
+}
+
 /// The Create Baseline and Subtract Baseline goals: Origin's column names and comments (measured,
 /// analysis-tools.md 11.5). Origin also writes a copy of X before each Y column; Argos's columns use
 /// the input's X.
@@ -2268,10 +2374,13 @@ fn run_peak_baseline(
     beside: &mut Vec<NewColumn>,
     notes: &mut Vec<String>,
 ) -> Result<(), AnalysisError> {
+    if spec.baseline == ChainBaseline::MinMax {
+        return Err(AnalysisError::BadOption(MIN_MAX_GOALS.into()));
+    }
     let opts = ChainOptions { baseline: spec.baseline.clone(), ..ChainOptions::default() };
     let (first_b, first_s) = (next_numbered(sheet, "Baseline_Data Y"), next_numbered(sheet, "Subtracted_Data Y"));
     for (k, inp) in inputs.iter().enumerate() {
-        let r = calc::analyze_peaks(inp.xs(), inp.ys(), &opts).map_err(|e| match e {
+        let r = calc::analyze_peaks(inp.xs(), inp.ys(), &sheet_rows(&opts, inp)).map_err(|e| match e {
             calc::ChainError::NoBaseline => AnalysisError::BadOption(format!(
                 "column {}: the baseline could not be made (it needs at least two points)",
                 inp.short
@@ -2279,7 +2388,9 @@ fn run_peak_baseline(
             calc::ChainError::UnsortedX => {
                 AnalysisError::BadOption(format!("column {}: X is not sorted; sort the rows along X first", inp.short))
             }
-            calc::ChainError::Fsd(why) => AnalysisError::BadOption(format!("column {}: {why}", inp.short)),
+            calc::ChainError::Fsd(why) | calc::ChainError::Xps(why) => {
+                AnalysisError::BadOption(format!("column {}: {why}", inp.short))
+            }
         })?;
         if spec.subtract {
             beside.push(NewColumn {
@@ -2319,7 +2430,7 @@ fn run_peak_baseline(
                 let n = calc::end_points_weighted_anchors(&ys, end_percent / 100.0).len();
                 format!(" through {n} anchor points of the end stretches")
             }
-            _ => String::new(),
+            b => baseline_note(b, inp, &r).map_or(String::new(), |t| format!(": {t}")),
         };
         notes.push(format!("baseline of {}{anchors}", inp.short));
     }
@@ -2414,7 +2525,7 @@ fn integrate_goal_sheets(inp: &Input<'_>, result: &calc::ChainResult) -> Vec<(&'
     };
     let mut curves = Vec::with_capacity(2 * peaks.len());
     for (k, p) in peaks.iter().enumerate() {
-        let c = &result.corrected;
+        let c = result.corrected_for(p);
         let mut pts: Vec<(f64, f64)> = vec![(p.left_x, at(c, p.left_x, before(p)))];
         for i in p.left_index..=p.right_index {
             if pts.last().is_none_or(|&(x, _)| x != xs[i]) {
@@ -2438,13 +2549,14 @@ fn integrate_goal_sheets(inp: &Input<'_>, result: &calc::ChainResult) -> Vec<(&'
         curves.push(num(Designation::Y, "Y", &unit_product(&inp.units, xu), &name, running));
     }
     // The baseline: two points at the ends of the data when it is constant (as Origin), else every row.
-    let rows: Vec<usize> = (0..xs.len()).filter(|&i| xs[i].is_finite() && result.baseline[i].is_finite()).collect();
-    let (bx, by): (Vec<f64>, Vec<f64>) = match (rows.first(), rows.last()) {
-        (Some(&f), Some(&l)) if rows.iter().all(|&i| result.baseline[i] == result.baseline[f]) => {
-            (vec![xs[f], xs[l]], vec![result.baseline[f], result.baseline[l]])
+    let line = |b: &[f64]| -> (Vec<f64>, Vec<f64>) {
+        let rows: Vec<usize> = (0..xs.len()).filter(|&i| xs[i].is_finite() && b[i].is_finite()).collect();
+        match (rows.first(), rows.last()) {
+            (Some(&f), Some(&l)) if rows.iter().all(|&i| b[i] == b[f]) => (vec![xs[f], xs[l]], vec![b[f], b[l]]),
+            _ => rows.iter().map(|&i| (xs[i], b[i])).unzip(),
         }
-        _ => rows.iter().map(|&i| (xs[i], result.baseline[i])).unzip(),
     };
+    let (bx, by) = line(&result.baseline);
     let (mx, my): (Vec<f64>, Vec<f64>) = peaks
         .iter()
         .flat_map(|p| [(p.left_x, at(ys, p.left_x, before(p))), (p.right_x, at(ys, p.right_x, p.right_index))])
@@ -2452,7 +2564,7 @@ fn integrate_goal_sheets(inp: &Input<'_>, result: &calc::ChainResult) -> Vec<(&'
     let (baseline, centers, markers) =
         (format!("Baseline of {of}"), format!("Peak Centers of {of}"), format!("Base Markers of {of}"));
     let units = inp.units.as_str();
-    let plot = vec![
+    let mut plot = vec![
         num(Designation::X, "X", xu, &baseline, bx),
         num(Designation::Y, "Y", units, &baseline, by),
         num(Designation::X, "X", xu, &centers, peaks.iter().map(|p| p.center).collect()),
@@ -2460,6 +2572,13 @@ fn integrate_goal_sheets(inp: &Input<'_>, result: &calc::ChainResult) -> Vec<(&'
         num(Designation::X, "X", xu, &markers, mx),
         num(Designation::Y, "Y", units, &markers, my),
     ];
+    // Min&Max in both directions has a second level (T781).
+    if let Some(b) = &result.negative_baseline {
+        let (bx, by) = line(b);
+        let name = format!("Baseline of the negative peaks of {of}");
+        plot.insert(2, num(Designation::X, "X", xu, &name, bx));
+        plot.insert(3, num(Designation::Y, "Y", units, &name, by));
+    }
     vec![("Integration_Result", results), ("Integrated_Curve_Data", curves), ("Plot_Data", plot)]
 }
 
@@ -2473,6 +2592,9 @@ fn run_peak_chain(
     // Origin's Integrate goal (integrate, no fit) writes its own three sheets per input and no
     // baseline column beside the data (T333).
     let integrate_goal = spec.integrate && spec.fit.is_none();
+    if spec.chain.baseline == ChainBaseline::MinMax && spec.fit.is_some() {
+        return Err(AnalysisError::BadOption(MIN_MAX_GOALS.into()));
+    }
     let split;
     let inputs: &[Input<'_>] = if spec.regions.is_empty() {
         inputs
@@ -2492,9 +2614,9 @@ fn run_peak_chain(
     for inp in inputs {
         let (xs, ys) = (inp.xs(), inp.ys());
         let result = if spec.centers.is_empty() {
-            calc::analyze_peaks(xs, ys, &spec.chain)
+            calc::analyze_peaks(xs, ys, &sheet_rows(&spec.chain, inp))
         } else {
-            calc::analyze_peaks_at(xs, ys, &spec.chain, &spec.centers)
+            calc::analyze_peaks_at(xs, ys, &sheet_rows(&spec.chain, inp), &spec.centers)
         }
         .map_err(|e| match e {
             calc::ChainError::NoBaseline => AnalysisError::BadOption(format!(
@@ -2505,7 +2627,7 @@ fn run_peak_chain(
                 "column {}: X is not sorted; sort the rows along X before analysing peaks",
                 inp.short
             )),
-            calc::ChainError::Fsd(why) => AnalysisError::BadOption(format!("column {}: {why}", inp.short)),
+            calc::ChainError::Fsd(why) | calc::ChainError::Xps(why) => AnalysisError::BadOption(format!("column {}: {why}", inp.short)),
         })?;
         if result.peaks.is_empty() {
             return Err(AnalysisError::BadOption(format!(
@@ -2524,11 +2646,35 @@ fn run_peak_chain(
                 data: inp.aligned(&result.baseline),
             });
         }
+        if let Some(b) = result.negative_baseline.as_ref().filter(|_| !integrate_goal) {
+            beside.push(NewColumn {
+                after: inp.id,
+                long_name: format!("Baseline of {} (negative peaks)", inp.name),
+                units: inp.units.clone(),
+                comments: format!("Baseline of the negative peaks of {}{}", inp.short, inp.range_note()),
+                data: inp.aligned(b),
+            });
+        }
+        if let Some(note) = baseline_note(&spec.chain.baseline, inp, &result) {
+            notes.push(format!("baseline of {}: {note}", inp.short));
+        }
         // The multi-peak fit, started at the found peaks.
         let mut fitted_peaks: Vec<[f64; 5]> = Vec::new();
         if let Some(fs) = &spec.fit {
             let n = xs.len();
+            // An XPS baseline is no function of the fit: the peaks are fitted to the data less the
+            // baseline, and the curves written are put back on it (T781).
+            let under = result.xps.is_some().then_some(&result.baseline);
+            let ys: &[f64] = if under.is_some() { &result.corrected } else { ys };
+            let on_baseline = |curve: Vec<f64>| match under {
+                Some(b) => curve.iter().zip(b).map(|(v, b)| v + b).collect(),
+                None => curve,
+            };
             let (y0, m) = match (fs.baseline, &spec.chain.baseline) {
+                (_, ChainBaseline::Xps(o)) => match &result.xps {
+                    Some(x) if !o.snap => (x.final_height, 0.0),
+                    _ => (0.0, 0.0),
+                },
                 (_, ChainBaseline::None) => {
                     (ys.iter().copied().filter(|v| v.is_finite()).fold(f64::INFINITY, f64::min), 0.0)
                 }
@@ -2596,7 +2742,7 @@ fn run_peak_chain(
                     inp.short,
                     inp.range_note()
                 ),
-                data: inp.aligned(&report.fitted),
+                data: inp.aligned(&on_baseline(report.fitted.clone())),
             });
             if fs.peak_curves {
                 let (y0f, mf) =
@@ -2618,7 +2764,7 @@ fn run_peak_chain(
                             inp.short,
                             inp.range_note()
                         ),
-                        data: inp.aligned(&curve),
+                        data: inp.aligned(&on_baseline(curve)),
                     });
                 }
             }
@@ -2652,6 +2798,7 @@ mod categorical;
 mod changepoint;
 mod curves;
 mod decompose;
+mod descriptive;
 mod dist;
 mod doe;
 mod estimation_size;
@@ -4458,7 +4605,7 @@ impl Project {
                 table = Some(t);
             }
             Tool::Statistics(spec) => {
-                table = Some(statistics_table(spec, &inputs, sheet)?);
+                table = Some(statistics_table(spec, &inputs, sheet, &mut notes)?);
             }
             Tool::RowStatistics(spec) => {
                 row_statistics(spec, &inputs, sheet, &mut beside, &mut notes)?;
@@ -6702,6 +6849,141 @@ mod tests {
         let line = |v: f64| y[44] + (y[355] - y[44]) * (v - x[44]) / (x[355] - x[44]);
         assert!((base[200] - line(x[200])).abs() < 1e-12);
         assert!(r.notes.iter().any(|n| n.contains("79 anchor points of the end stretches")), "{:?}", r.notes);
+    }
+
+    /// Two Gaussian peaks on their own Shirley background (0.3 of the area below each X) over 2: X is a
+    /// binding energy, 401 rows from 280. T781.
+    fn xps_spectrum() -> (Project, ColumnId, Vec<f64>) {
+        let mut p = Project::new();
+        let book = p.add_workbook("Book1");
+        let x: Vec<f64> = (0..=400).map(|i| 280.0 + f64::from(i) * 0.05).collect();
+        let peaks: Vec<f64> = x
+            .iter()
+            .map(|&v| 10.0 * (-(v - 288.0).powi(2) / 0.5).exp() + 4.0 * (-(v - 293.0).powi(2) / 0.72).exp())
+            .collect();
+        let mut background = vec![2.0; 401];
+        for i in 1..401 {
+            background[i] = background[i - 1] + 0.3 * 0.025 * (peaks[i] + peaks[i - 1]);
+        }
+        let y = peaks.iter().zip(&background).map(|(a, b)| a + b).collect();
+        p.add_column(book, 0, Designation::X, ColumnData::numeric(x)).unwrap();
+        let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(y)).unwrap();
+        (p, y, background)
+    }
+
+    #[test]
+    fn xps_baselines_are_made_subtracted_and_fitted_over() {
+        let shirley = |snap, range| {
+            ChainBaseline::Xps(XpsOptions {
+                method: XpsMethod::Shirley { final_height: None },
+                range,
+                start: XpsStart::Auto,
+                snap,
+            })
+        };
+        let all = XpsRange::Rows(None, None);
+        // Create Baseline as Origin writes it: from 0, without the Final Height.
+        let (mut p, y, background) = xps_spectrum();
+        let goal = |baseline, subtract| Tool::PeakBaseline(PeakBaselineSpec { baseline, subtract });
+        let r = p.analyze(&request(&[y], goal(shirley(false, all), false))).unwrap();
+        let base = p.numeric(r.new_columns[0]).unwrap().to_vec();
+        assert!((0..401).all(|i| (base[i] - (background[i] - 2.0)).abs() < 1e-8), "{}", base[400]);
+        assert!(r.notes[0].contains("Shirley") && r.notes[0].contains("Final Height 2 at X = 280"), "{:?}", r.notes);
+        // Rows are the sheet's, also when the analysis starts further down.
+        let mut later = request(&[y], goal(shirley(true, XpsRange::Rows(Some(101), None)), false));
+        later.rows = RowRange::Rows(51, 401);
+        let r = p.analyze(&later).unwrap();
+        assert!(r.notes[0].contains("at X = 285"), "{:?}", r.notes);
+        // The fit: the peaks on the data less the baseline, the fitted curve back on the data.
+        let (mut p, y, _) = xps_spectrum();
+        let data = p.numeric(y).unwrap().to_vec();
+        for snap in [true, false] {
+            let r = p
+                .analyze(&request(
+                    &[y],
+                    Tool::PeakChain(PeakChainSpec {
+                        centers: Vec::new(),
+                        regions: Vec::new(),
+                        chain: ChainOptions {
+                            baseline: shirley(snap, all),
+                            find: FindOptions { filter: PeakFilter::Number(2), ..FindOptions::default() },
+                            ..ChainOptions::default()
+                        },
+                        integrate: false,
+                        fit: Some(PeakFitSpec::of(PeakShape::Gauss, FitBaseline::Constant)),
+                    }),
+                ))
+                .unwrap();
+            let t = r.table.unwrap();
+            let h = |n: &str| t.headers.iter().position(|h| h == n).unwrap();
+            assert!((t.rows[0].1[h("Fit height")] - 10.0).abs() < 1e-4, "{}", t.rows[0].1[h("Fit height")]);
+            assert!((t.rows[1].1[h("Fit height")] - 4.0).abs() < 1e-4, "{}", t.rows[1].1[h("Fit height")]);
+            let fit = r.new_columns.iter().find_map(|&c| {
+                let col = p.column(c).unwrap();
+                col.long_name.starts_with("Peak fit").then(|| col.numeric().unwrap().to_vec())
+            });
+            assert!(fit.unwrap().iter().zip(&data).all(|(a, b)| (a - b).abs() < 1e-4));
+        }
+        // A refusal gives the reason and changes nothing.
+        let before = p.clone();
+        let few = goal(shirley(false, XpsRange::Rows(Some(401), None)), true);
+        assert!(
+            matches!(p.analyze(&request(&[y], few)), Err(AnalysisError::BadOption(m)) if m.contains("three points"))
+        );
+        assert_eq!(p, before);
+    }
+
+    #[test]
+    fn min_max_is_for_finding_and_integrating_peaks() {
+        let (mut p, y, _) = xps_spectrum();
+        let find = |integrate, fit| {
+            Tool::PeakChain(PeakChainSpec {
+                centers: Vec::new(),
+                regions: Vec::new(),
+                chain: ChainOptions {
+                    baseline: ChainBaseline::MinMax,
+                    find: FindOptions {
+                        direction: PeakDirection::Both,
+                        filter: PeakFilter::Number(1),
+                        ..FindOptions::default()
+                    },
+                    ..ChainOptions::default()
+                },
+                integrate,
+                fit,
+            })
+        };
+        let fit = PeakFitSpec::of(PeakShape::Gauss, FitBaseline::Constant);
+        assert!(
+            matches!(p.analyze(&request(&[y], find(true, Some(fit)))), Err(AnalysisError::BadOption(m)) if m.contains("Min&Max"))
+        );
+        let goal = Tool::PeakBaseline(PeakBaselineSpec { baseline: ChainBaseline::MinMax, subtract: false });
+        assert!(p.analyze(&request(&[y], goal)).is_err());
+        let r = p.analyze(&request(&[y], find(false, None))).unwrap();
+        let names: Vec<String> = r.new_columns.iter().map(|&c| p.column(c).unwrap().long_name.clone()).collect();
+        assert_eq!(names[..2], ["Baseline of B", "Baseline of B (negative peaks)"][..], "{names:?}");
+        let t = r.table.unwrap();
+        assert!(t.rows[0].1[2] > 0.0 && t.rows[1].1[2] < 0.0, "{:?}", t.rows);
+        // Integrated, each peak's running area ends at its own area, and both levels are in Plot_Data.
+        let beside = |p: &Project| p.workbooks().next().unwrap().sheets[0].columns.len();
+        let before = beside(&p);
+        let r = p.analyze(&request(&[y], find(true, None))).unwrap();
+        assert_eq!(beside(&p), before, "no column beside the data");
+        let t = r.table.unwrap();
+        let sheets = &p.workbooks().next().unwrap().sheets;
+        let sheet = |name: &str| &sheets.iter().find(|s| s.name == name).unwrap().columns;
+        let curves = sheet("Integrated_Curve_Data1");
+        for (k, row) in t.rows.iter().enumerate() {
+            let (height, area) = (row.1[2], row.1[3]);
+            let end = *curves[2 * k + 1].numeric().unwrap().last().unwrap();
+            assert!(area * height > 0.0 && (end - area).abs() < 1e-9 * area.abs(), "{height} {area} {end}");
+        }
+        let plot = sheet("Plot_Data1");
+        let data = p.numeric(y).unwrap();
+        let (lo, hi) = data.iter().fold((f64::MAX, f64::MIN), |(a, b), &v| (a.min(v), b.max(v)));
+        assert_eq!(plot[1].numeric().unwrap(), [lo, lo]);
+        assert_eq!(plot[3].numeric().unwrap(), [hi, hi]);
+        assert_eq!(plot[3].comments, "Baseline of the negative peaks of B");
     }
 
     #[test]

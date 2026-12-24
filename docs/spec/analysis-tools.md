@@ -384,14 +384,13 @@ Median: the usual one. The `stats` X-function returns mean, sd, n, min, max, sum
 numbers (checked for two columns).
 
 Argos's Statistics on Columns (`Tool::Statistics(StatisticsSpec)`, window Statistics > Descriptive
-Statistics > Statistics on Columns, `argos analyze stats [--all] [--add iqr,variance,skewness,kurtosis,cv,limits]
-[--level 0.95]`) writes one row per column. The default is N, Missing, Mean, SD, SEM, Sum, Minimum, Q1, Median,
-Q3, Maximum; the other quantities `colstats` returns (IQR, Variance, Skewness, Kurtosis, CV) are options, as
+Statistics > Statistics on Columns, `argos analyze stats [--all] [--add QUANTITIES] [--level 0.95]`) writes one row per
+column. The default is N, Missing, Mean, SD, SEM, Sum, Minimum, Q1, Median, Q3, Maximum; the other quantities `colstats` returns (IQR, Variance, Skewness, Kurtosis, CV) are options, as
 are the lower and upper confidence limits of the mean at a chosen level (default 95 %), which are
 `mean -/+ t(1 - (1 - level)/2, n - 1) SEM`, the interval of the one-sample t-test (`ttest1` intervals were
 checked in `statistics.md` section 1). Which quantities Origin's dialog ticks by default was not measured
 (its `DescStats` window cannot be driven from a script); the default stays the eleven columns Argos always
-had. Not done: mode, geometric mean, trimmed mean and the other quantities of the Origin dialog.
+had. `--all` keeps its meaning (these seven); `--add every` switches on every quantity.
 
 **Percentiles (T244, 2026-11-20/22, not measured: Origin was not installed).** The window's Percentiles (%)
 box (numbers from 0 to 100 separated by spaces, commas or semicolons), `argos analyze stats --percentiles
@@ -403,6 +402,55 @@ names, were not compared. A value outside 0 to 100 is refused. Origin 2016 offer
 window: from LabTalk (2026-12-02, `re-workspace/scratch/t244/p1`, `p2`, local) there is no `percentile` X-Function,
 `quantiles` takes no custom percents, and `percentile()` / `prctile()` are not functions (they return a missing
 value), so the rule for other p stays Argos's until the window is measured by hand.
+
+**The other quantities, weights and the variance divisor (T763, documented, not measured:
+[The Statistics on Columns Dialog Box](https://docs.originlab.com/origin-help/descstats-dialog/)).** With `n` values
+`x`, weights `w` (1 without weights) and `W = sum w`:
+
+| Column (`--add` name) | Value | Unit |
+|---|---|---|
+| Uncorrected, Corrected Sum of Squares (`uss`, `css`) | `sum w x^2`, `sum w (x - mean)^2` | squared |
+| Mean Absolute Deviation (`meanabsdev`) | `sum w abs(x - mean) / W` | data |
+| SD times 2, SD times 3 (`sd2`, `sd3`) | `2 s`, `3 s` | data |
+| Geometric Mean (`geomean`) | `exp(mean(ln x))`, without weights | data |
+| Geometric SD (`geosd`) | `exp(sd(ln x))`, divisor n - 1, without weights | none |
+| Mode (`mode`) | the most frequent value, the smallest on a tie (so the minimum when no value repeats) | data |
+| Sum of Weights (`sumweights`) | `W` | of the weights |
+| Harmonic Mean (`harmonic`) | `W / sum(w / x)`; missing with a negative value, 0 with a value or a weight of 0 | data |
+| Index of Minimum, of Maximum (`indexmin`, `indexmax`) | position in the input data, from 1, missing values counted | none |
+| Range (`range`) | maximum - minimum | data |
+| Median Absolute Deviation (`mad`) | `median(abs(x - median))`, no factor 1.4826 | data |
+| Robust CV (`robustcv`) | `MAD / 0.67449 / median` (0.67449 = norminv(0.75)) | none |
+
+- Weight methods: Direct (`w` = the weight column), Instrumental (`1/error^2`), Statistical (`1/x`). One weight column for
+  every data column in the same order, or one for all.
+- Weighted moments: mean `sum w x / W`, sum `sum w x`, `s^2 = sum w (x - mean)^2 / d`, SE of mean `s / sqrt(W)`. The
+  confidence limits are documented with `s / sqrt(n)`, not with that standard error; Argos follows the page and a note under
+  the result says so.
+- Variance divisor `d`: DF `n - 1` (default), N `n`, WDF `W - 1`, WS `W`, WVR `W - sum w^2 / W`.
+- Skewness, kurtosis: with DF `n/((n-1)(n-2)) sum w^1.5 z^3` and `n(n+1)/((n-1)(n-2)(n-3)) sum w^2 z^4 -
+  3(n-1)^2/((n-2)(n-3))`, `z = (x - mean)/s`; with N and WVR `sum w^1.5 z^3 / d` and `sum w^2 z^4 / d - 3`; missing with
+  WDF and WS.
+- With weights the percentiles (quartiles and any p) are those of the empirical distribution function with averaging: the
+  value where the running sum of the weights passes `p W`, the mean of two neighbours where it equals `p W`.
+
+The page also gives the rule of the unweighted percentiles, "Empirical Distribution with Averaging". It is the rule
+measured above for the quartiles, and what Argos applies to any p. Until T763 a whole `n p` with a rounding error
+(100 values, P7: 7.000000000000001) lost its average.
+
+The page is silent on these; Argos's choices: the first row on a tie of the index; a geometric mean of 0 with a value of 0,
+missing with a negative one, and no geometric SD in either case; a row with a missing weight counts as missing; a weight of
+0 counts in N but not in the percentiles; a negative weight, an error of 0, and Statistical weighting of a value at or below
+0 are refused with the row; both medians of the MAD are weighted. The sums are taken about the mean of the differences, so
+a high level costs no digits. The unit of a square is `mA^2` or `(mA/cm2)^2`. With weights that carry a unit
+(Instrumental, Statistical, or a weight column with units) the columns whose size depends on the weights (SD, SEM, Sum,
+Variance, sums of squares, limits) show no unit; with the divisors WS and WVR the unit of the weights cancels, and SD, Variance
+and the limits keep theirs.
+
+In the window the boxes stand under Moments and Quantiles, and Computation Control has Weight Method, Weighting Range and
+Variance Divisor of Moment. Command line: `--weights COLUMNS`, `--weight-method direct|instrumental|statistical`,
+`--divisor df|n|wdf|ws|wvr`; MCP `statistics`: `add`, `weights`, `weight_method`, `divisor`. Not done: Extreme Values, the
+other interpolation rules of the quantiles, grouping columns, Combined as Single Dataset.
 
 ## 9. Curve math: subtract a reference curve and simple math (`subtract_ref`, `mathtool`)
 
@@ -612,7 +660,7 @@ interactive preview, separate widths or shapes per peak, constraints, and fittin
 other than the request's range.
 
 Command line: `argos analyze peaks FILE [--method local-max|window|first-derivative|second-derivative]
-[--smooth N] [--min-width W] [--baseline none|end-points|minima|anchors] [--baseline-points N]
+[--smooth N] [--min-width W] [--baseline none|end-points|minima|anchors|...] [--baseline-points N]
 [--anchors X1:Y1,X2:Y2] [--limits baseline|half-height] [--integrate] [--fit gauss|lorentz|voigt]
 [--fit-shapes F1,F2,...]
 [--fit-baseline constant|linear]`, together with the existing `--points`, `--min-height`, `--count`,
@@ -811,8 +859,8 @@ points a few rows away. Those anchors lie on flat baseline, so the baseline hard
 Create Baseline and Subtract Baseline goals are offered with User Defined (2nd Derivative, Number of Points to
 Find 8, or Argos's own lowest point of each stretch) and Line, Spline or BSpline; the columns are named as
 Origin's (`Baseline_Data Y<n>`, `Subtracted_Data Y<n>`), without Origin's copies of X. The other methods, Snap
-to Spectrum, anchor editing and XPS are greyed (Asymmetric Least Squares and Use
-Existing Dataset: 11.6; End Points Weighted: 11.7). User Defined in
+to Spectrum and anchor editing are greyed (Asymmetric Least Squares and Use
+Existing Dataset: 11.6; End Points Weighted: 11.7; XPS: 11.9). User Defined in
 the peak goals uses the same anchors with straight lines. Command line: `argos analyze peaks FILE --baseline-goal
 create|subtract [--baseline second-derivative] [--baseline-points N]`.
 
@@ -836,8 +884,8 @@ Local Baseline, XPS, None, Min&Max, End Points Weighted, Straight Line, Asymmetr
 (Pro)); ALS is marked Pro, and on this (non-Pro) installation picking it does not open its page, so its
 results were **not measured**. OriginLab's help (ALS Baseline and Algorithms pages) names its settings
 Asymmetric Factor [0-1], Threshold, Smoothing Factor and Number of Iterations, gives typical values
-(0.001 for positive peaks, smoothing 2 to 9, 10 iterations) but no defaults, and gives the method of Eilers
-and Boelens (2005).
+(0.001 for positive peaks, smoothing 2 to 9, 10 iterations), and gives the method of Eilers
+and Boelens (2005). The text names no defaults; the page's own picture shows 0.001, 0.05, 4 and 10.
 
 Argos (`argos_calc::als_baseline`, `ChainBaseline::Als(AlsOptions)`): the baseline `z` minimises
 `sum w_i (y_i - z_i)^2 + 10^s sum (z_i+1 - 2 z_i + z_i-1)^2` (a banded Cholesky solve). The first pass
@@ -845,9 +893,10 @@ weighs every point 1; after each pass the points on the peak side (above the bas
 below 0.5, below it otherwise) whose distance is more than Threshold times the largest such distance get
 the small weight (the factor, or 1 - factor for negative peaks) and the others the large one; Number of
 Iterations passes in all, no other stopping rule. Points that are not numbers get weight 0; the X spacing
-is not used. Defaults (Argos's choice): factor 0.001, threshold 0.05, smoothing 5, 10 iterations. On a
-Gaussian of height 1 on a sloping line (401 points) the baseline under the top is 0.017 high with
-smoothing 5 and 0.008 with 6.
+is not used. Defaults: factor 0.001, threshold 0.05, smoothing 4, 10 iterations, the values in the picture
+of OriginLab's ALS page (T781; the smoothing was 5 before). Checked against `scipy.sparse` with these
+defaults. On a Gaussian of height 1 on a sloping line (401 points) the baseline under the top is 0.046
+too high with smoothing 4, 0.017 with 5 and 0.008 with 6.
 
 Use Existing Dataset (Origin's help: "use an existing dataset as the XY coordinates of baseline anchor
 points"): a Y column of the project, against its X column, gives the anchors; the baseline goals join them
@@ -1011,6 +1060,76 @@ Next to Find Peaks, Finish.
   data (Origin's data had none), a baseline that is not constant listed row by row in Plot_Data1 (Origin's
   constant one is two points at the first and last X, as Argos), a limit between rows interpolated on the
   data, and all columns of Integration_Result1 designated Y. The Find and Fit goals keep `PeakAnalysis1`.
+
+### 11.9 XPS, Straight Line and Min&Max (T781, not measured)
+
+Sources: OriginLab's published pages Algorithms (Peak Analyzer), Peak Analyzer XPS Baseline and Baseline Mode
+Page, and the pictures of Peak Analyzer Quick Start. Nothing of this section was measured in Origin.
+
+**XPS** (`argos_calc::xps`, `ChainBaseline::Xps`), a mode of every goal. `t` is the distance along X from the
+start, the end of the computation range where the baseline is 0; `F` is the Final Height, `I` the data:
+
+- Shirley: `B(t) = k * integral 0..t of (I - F - B)`, `k = (I_end - F) / integral over the range of (I - F - B)`,
+  repeated from `B = 0` until no value changes by more than 1e-11 of the step `I_end - F`. A baseline that
+  still moves after 500 passes is refused: this happens when the peaks are small against the step.
+- Tougaard, Option Final Height: `B(t) = k * integral 0..t of (I - F) s / (1643 + s^2)^2`, `s` the distance to
+  the point integrated over, `k` such that `B = I_end - F` at the other end. Option Adjustable Parameter: `k`
+  is typed (Auto: the same `k`), and `F` is the data's. At most 50000 rows (the time grows with their square).
+- Integrals are trapezoid sums over the data points, on uneven X too. The scan's direction does not matter.
+- Computation Range: Row 1 and Row 2 (rows of the sheet) or Energy(X) 1 and 2, each with Auto (the first and
+  the last point). At least three points with different X.
+
+What the pictures add to the text (the XPS picture of the quick start page, digitised):
+
+- Origin's baseline is `B` alone: it starts at 0. A second curve, "Baseline Snapped into Spectrum", is `B + F`.
+  So the data less Origin's baseline stand on the Final Height, as the XPS page says of that value.
+- The page writes the integral up to the highest energy, but in both pictures the baseline starts at the
+  lowest X. Those X values are binding energies; the highest kinetic energy is the lowest binding energy.
+- Tougaard is one pass from `B = 0`. The page prints a recurrence; one pass follows Origin's curve with a
+  root mean square difference of 7 on a curve that rises to 707, the size of the reading error. A baseline
+  made without subtracting `F` is off by 121, and one with `I - F - B` in the integral by 389. Taken literally,
+  each further pass would add `I_end - F` once more at the far end.
+- Shirley, repeated until it settles, follows Origin's curve within 2 % of its height, the accuracy of reading
+  about 90 points off the picture. How many passes Origin makes cannot be told from it.
+
+Argos's choices, because Origin has no control for them or the pages do not say:
+
+- "Starts at": the lower end (default), low X (binding energy) or high X (kinetic energy). The lower end is
+  right for both kinds of axis when the background rises on the side of the losses. The Shirley curve under
+  the data is the same from either end; Tougaard's is not.
+- "Baseline under the data (add the Final Height)": off for the goals Create and Subtract Baseline, as Origin
+  writes it, and on for the peak goals, so that heights and areas are measured from the background.
+- Outside the computation range the baseline is 0, as the page says; with the Final Height added it goes on
+  flat from each end instead.
+- Fit Peaks fits the data less an XPS baseline, because the baseline is no function of the fit; the fitted
+  curves are written back on the baseline.
+
+**Straight Line** is `A + B x` with Origin's A (Intercept) and B (Slope), each with Auto: the value of the line
+through the first and last point. A typed value replaces one of them and leaves the other. This gives the
+3.04082 and -0.04082 in the picture of the quick start page for a curve from (1, 3) to (50, 1). In Fit Peaks
+the line gives the starting values of the fit's own baseline, as before.
+
+**Min&Max**, for the goals Find Peaks and Integrate Peaks: positive peaks are searched, measured and integrated
+from the minimum of the data, negative ones from the maximum. The sources differ on the goals: OriginLab's page
+says Find Peaks only, but Origin 2016 lists the mode in its Integrate goal (11.6), so Argos offers both. Its
+results there were not measured. Fit Peaks and the baseline goals refuse it. With Direction Both there are two
+levels: Find Peaks writes two baseline columns, Integrate Peaks writes "Baseline of the negative peaks of B" as
+a second X/Y pair of Plot_Data (Argos's name), and Area % is the share of the curve above, or below, the peak's
+own level. The height filter's 20 % is of the largest height above the level, so ripples of a flat stretch far
+above the minimum pass it; use a number of peaks or a height then.
+
+Command line: `argos analyze peaks FILE --baseline shirley|tougaard [--final-height F | --tougaard-parameter K]
+[--xps-rows R1:R2 | --xps-energies X1:X2] [--xps-start auto|low-x|high-x] [--xps-snap true|false]`,
+`--baseline straight-line [--intercept A] [--slope B]`, `--baseline min-max`. The notes print `k`, the Final
+Height, where the baseline starts, and Shirley's passes.
+
+Checked (`crates/calc/tests/xps_baseline.rs`, `tools/xps-baseline-ref.py`): Shirley against a root search for `k`
+with a linear solve, Tougaard against `scipy.integrate`, reversed, mirrored and shifted data, a background
+that is known exactly, missing rows, flat data and data without a solution.
+
+Not measured: Min&Max areas, which end Origin starts from on a kinetic energy scale, Origin's number of Shirley
+passes, its integration rule, the Adjustable Parameter that its Auto box gives, and what the peak goals do with
+the Final Height.
 
 ## 12. Data manipulation tools and Median Filter (Argos's own rules, not measured, except 12.1 to 12.3)
 

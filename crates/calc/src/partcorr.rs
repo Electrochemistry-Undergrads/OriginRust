@@ -10,6 +10,7 @@
 //! column are used.
 
 use crate::correlation::{CorrKind, correlation};
+use crate::util::flat;
 use nalgebra::DMatrix;
 use statrs::distribution::{ContinuousCDF, StudentsT};
 
@@ -123,8 +124,7 @@ fn same_numbers(a: &[f64], b: &[f64]) -> bool {
 }
 
 fn has_spread(col: &[f64]) -> bool {
-    let mut it = col.iter().filter(|v| !v.is_nan());
-    it.next().is_some_and(|first| it.any(|v| v != first))
+    !flat(&col.iter().copied().filter(|v| !v.is_nan()).collect::<Vec<_>>())
 }
 
 /// Partial correlation of every pair of `vars` controlling for `controls`. Missing values are NaN or absent
@@ -221,10 +221,39 @@ pub fn partial_correlation(
             if df < 0.0 || (df == 0.0 && k == 1) {
                 return Err(too_few);
             }
-            let Some(inv) = r.try_inverse() else {
+            // What each control leaves of the others and of the two columns, the least dependent control first.
+            let mut left: Vec<usize> = (2..size).collect();
+            while let Some(at) = (0..left.len()).max_by(|&a, &b| {
+                let pivot = |at: usize| r[(left[at], left[at])].abs();
+                pivot(a).total_cmp(&pivot(b))
+            }) {
+                let c = left.swap_remove(at);
+                let pivot = r[(c, c)];
+                if pivot.abs() <= 1e-12 {
+                    // The other controls give this one and those left but for rounding, so they have nothing to add.
+                    // Gaps left out by pairs can give correlations no data have, where they would.
+                    if r[(c, 0)].abs().max(r[(c, 1)].abs()) > 1e-5 {
+                        return Err(PartialCorrError::Singular(i, j));
+                    }
+                    break;
+                }
+                let column = r.column(c).into_owned();
+                r -= &column * column.transpose() / pivot;
+            }
+            let (vx, vy, cov) = (r[(0, 0)], r[(1, 1)], r[(0, 1)]);
+            if vx.abs() <= 1e-12 || vy.abs() <= 1e-12 {
+                // The controls give the column but for rounding (x = 2z + 1).
                 return Err(PartialCorrError::Singular(i, j));
-            };
-            let mut partial = (-inv[(0, 1)] / (inv[(0, 0)] * inv[(1, 1)]).sqrt()).clamp(-1.0, 1.0);
+            }
+            let mut partial = cov / (vx * vy).sqrt();
+            let det = vx * vy - cov * cov;
+            if det.abs() <= 1e-14 * (vx.abs() + vy.abs()) {
+                // Both leave the same (x = y + z).
+                partial = partial.signum();
+            } else if det < 0.0 {
+                // Gaps left out by pairs can give correlations no data have; the inverse of the whole matrix gives this.
+                partial = -partial.signum();
+            }
             if df == 0.0 && !partial.is_nan() {
                 // The residuals of two rows' worth of freedom are perfectly (anti)correlated.
                 partial = partial.signum();

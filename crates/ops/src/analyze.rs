@@ -3,6 +3,7 @@
 //! A [`Job`] is what was asked for with every column still given by name; [`run_job`] looks the
 //! names up in the project, runs the tool and returns what happened.
 
+use crate::args::WeightMethodArg;
 use crate::pick::{named_columns, pick_book, pick_sheet};
 use crate::read::{ReadSettings, read_data_file};
 use crate::session::{is_project, load_project};
@@ -17,6 +18,18 @@ use std::path::PathBuf;
 pub fn parse_pair<T: std::str::FromStr>(text: &str, what: &str, example: &str) -> Result<(T, T)> {
     let parsed = text.split_once(':').and_then(|(a, b)| Some((a.trim().parse().ok()?, b.trim().parse().ok()?)));
     parsed.ok_or_else(|| anyhow!("'{text}' is not a valid {what}; write it as FROM:TO, for example {example}"))
+}
+
+/// Reads "FROM:TO" where either number may be left out; `option` is the command-line option, for the message.
+pub fn open_pair<T: std::str::FromStr>(text: &str, option: &str, example: &str) -> Result<(Option<T>, Option<T>)> {
+    let one = |t: &str| match t.trim() {
+        "" => Some(None),
+        t => t.parse().ok().map(Some),
+    };
+    let parsed = text.split_once(':').and_then(|(a, b)| Some((one(a)?, one(b)?)));
+    parsed.ok_or_else(|| {
+        anyhow!("'{text}' is not a valid range for {option}; write it as FROM:TO, for example {example}")
+    })
 }
 
 /// The rows an analysis or fit works on, as "FROM:TO" text: worksheet rows counted from 1, or the
@@ -112,6 +125,13 @@ pub enum Job {
         level: f64,
         arrangement: analysis::GraphArrangement,
     },
+    /// Statistics on Columns with weight columns, which are looked up once the project is loaded; `instrumental` when
+    /// they hold errors.
+    Statistics {
+        spec: analysis::StatisticsSpec,
+        weights: Vec<String>,
+        instrumental: bool,
+    },
     /// Partial correlation; the controlling columns are looked up once the project is loaded.
     PartialCorr {
         controls: Vec<String>,
@@ -125,6 +145,29 @@ pub enum Job {
         condition: String,
         in_place: bool,
     },
+}
+
+impl Job {
+    /// Statistics on Columns with the weights `method` names.
+    pub fn statistics(
+        mut spec: analysis::StatisticsSpec,
+        weights: Vec<String>,
+        method: WeightMethodArg,
+    ) -> Result<Job> {
+        match (method, weights.is_empty()) {
+            (WeightMethodArg::Statistical, true) => spec.weights = analysis::StatWeights::Statistical,
+            (WeightMethodArg::Statistical, false) => {
+                bail!("statistical weighting takes 1/value of the data; leave the weight columns out")
+            }
+            (WeightMethodArg::Instrumental, true) => bail!("instrumental weighting needs the columns with the errors"),
+            (WeightMethodArg::Direct, true) => {}
+            (_, false) => {
+                let instrumental = method == WeightMethodArg::Instrumental;
+                return Ok(Job::Statistics { spec, weights, instrumental });
+            }
+        }
+        Ok(Job::Tool(Tool::Statistics(spec)))
+    }
 }
 
 /// Which data an analysis works on.
@@ -318,6 +361,15 @@ pub fn run_job_to(project: &mut Project, target: &Target, job: Job, output: &ana
         Job::GraphSummary { groups, level, arrangement } => {
             let groups = if groups.is_empty() { Vec::new() } else { named_columns(project, book, sheet, &groups)? };
             Tool::GraphSummary(analysis::GraphSummarySpec { groups, level, arrangement })
+        }
+        Job::Statistics { mut spec, weights, instrumental } => {
+            let columns = named_columns(project, book, sheet, &weights)?;
+            spec.weights = if instrumental {
+                analysis::StatWeights::Instrumental(columns)
+            } else {
+                analysis::StatWeights::Direct(columns)
+            };
+            Tool::Statistics(spec)
         }
         Job::PartialCorr { controls, mut spec } => {
             spec.controls = named_columns(project, book, sheet, &controls)?;

@@ -113,6 +113,18 @@ pub enum ChainBaseline {
     EndPointsWeighted {
         end_percent: f64,
     },
+    /// Origin's Baseline Mode "Straight Line" with typed A (Intercept) or B (Slope): `A + B x`; a
+    /// `None` is the ticked Auto box, the value of the line through the first and last point
+    /// ([`straight_line`], T781).
+    Line {
+        intercept: Option<f64>,
+        slope: Option<f64>,
+    },
+    /// Origin's Baseline Mode "Min&Max" of the goals Find Peaks and Integrate Peaks: the minimum of the data
+    /// for positive peaks and the maximum for negative ones (T781).
+    MinMax,
+    /// Origin's Baseline Mode "XPS": Shirley or Tougaard ([`crate::xps`], T781).
+    Xps(crate::xps::XpsOptions),
 }
 
 /// Which value of the data a constant baseline takes (Origin's Constant choices).
@@ -185,8 +197,25 @@ pub struct PeakInfo {
 #[derive(Debug, Clone, PartialEq)]
 pub struct ChainResult {
     pub baseline: Vec<f64>,
+    /// Min&Max in both directions: the level the negative peaks are measured from (`baseline` and
+    /// `corrected` are then those of the positive peaks).
+    pub negative_baseline: Option<Vec<f64>>,
+    /// The data less `negative_baseline`: the curve the negative peaks are integrated on.
+    pub negative_corrected: Option<Vec<f64>>,
+    /// How an XPS baseline was made (its curve is `baseline`).
+    pub xps: Option<crate::xps::XpsBaseline>,
     pub corrected: Vec<f64>,
     pub peaks: Vec<PeakInfo>,
+}
+
+impl ChainResult {
+    /// The baseline-corrected curve that `peak` was measured on.
+    pub fn corrected_for(&self, peak: &PeakInfo) -> &[f64] {
+        match &self.negative_corrected {
+            Some(c) if peak.height < 0.0 => c,
+            _ => &self.corrected,
+        }
+    }
 }
 
 /// The rows Origin's Peak Analyzer takes as baseline anchor points with its User Defined mode and
@@ -348,13 +377,35 @@ pub fn end_points_weighted_anchors(y: &[f64], end_fraction: f64) -> Vec<usize> {
     q.into_iter().filter(|e| e.1 <= tol).map(|e| e.0).collect()
 }
 
+/// Origin's Straight Line baseline as `(A, B)` of `A + B x`: the line through the first and last point,
+/// with the typed values in place of its own (T781).
+pub fn straight_line(x: &[f64], y: &[f64], intercept: Option<f64>, slope: Option<f64>) -> Option<(f64, f64)> {
+    let n = x.len().min(y.len());
+    let ok = |i: &usize| x[*i].is_finite() && y[*i].is_finite();
+    let (first, last) = ((0..n).find(ok)?, (0..n).rfind(ok)?);
+    let auto = if x[last] == x[first] { 0.0 } else { (y[last] - y[first]) / (x[last] - x[first]) };
+    Some((intercept.unwrap_or(y[first] - auto * x[first]), slope.unwrap_or(auto)))
+}
+
 fn baseline_method(x: &[f64], y: &[f64], b: &ChainBaseline) -> Option<BaselineMethod> {
     let n = x.len().min(y.len());
     Some(match b {
         ChainBaseline::None => BaselineMethod::Constant(0.0),
         ChainBaseline::Constant(c) => BaselineMethod::Constant(*c),
         ChainBaseline::ConstantStat(s) => BaselineMethod::Constant(s.of(&y[..n])?),
-        ChainBaseline::EndPoints => BaselineMethod::Line((x[0], y[0]), (x[n - 1], y[n - 1])),
+        ChainBaseline::EndPoints | ChainBaseline::Line { intercept: None, slope: None } => {
+            BaselineMethod::Line((x[0], y[0]), (x[n - 1], y[n - 1]))
+        }
+        ChainBaseline::Line { intercept, slope } => {
+            let (intercept, slope) = straight_line(&x[..n], &y[..n], *intercept, *slope)?;
+            if !(intercept.is_finite() && slope.is_finite()) {
+                return None;
+            }
+            BaselineMethod::Equation { intercept, slope }
+        }
+        // One direction only gets here (`chain` splits both); XPS has its own calculation there.
+        ChainBaseline::MinMax => BaselineMethod::Constant(BaselineStat::Minimum.of(&y[..n])?),
+        ChainBaseline::Xps(_) => return None,
         ChainBaseline::Anchors(points, method) => {
             if points.len() < 2 {
                 return None;
@@ -649,6 +700,8 @@ pub enum ChainError {
     UnsortedX,
     /// The Fourier self-deconvolution of the search cannot run (uneven X, missing values, settings).
     Fsd(&'static str),
+    /// The XPS baseline cannot be made (range, ends, data); the text says why.
+    Xps(&'static str),
 }
 
 /// Runs the chain on `y(x)`. Rows where X or Y is missing are left out of the calculation
@@ -668,6 +721,9 @@ pub fn analyze_peaks_at(x: &[f64], y: &[f64], opts: &ChainOptions, centers: &[f6
 }
 
 fn chain(x: &[f64], y: &[f64], opts: &ChainOptions, centers: Option<&[f64]>) -> Result<ChainResult, ChainError> {
+    if opts.baseline == ChainBaseline::MinMax && centers.is_none() {
+        return min_max_chain(x, y, opts);
+    }
     let len = x.len().min(y.len());
     let rows: Vec<usize> = (0..len).filter(|&i| x[i].is_finite() && y[i].is_finite()).collect();
     if rows.len() < 2 {
@@ -680,8 +736,17 @@ fn chain(x: &[f64], y: &[f64], opts: &ChainOptions, centers: Option<&[f64]>) -> 
     if !rising && !falling {
         return Err(ChainError::UnsortedX);
     }
-    let method = baseline_method(&xv, &yv, &opts.baseline).ok_or(ChainError::NoBaseline)?;
-    let (corrected, baseline) = subtract_baseline(&xv, &yv, &method);
+    let mut xps = None;
+    let (corrected, baseline) = if let ChainBaseline::Xps(o) = &opts.baseline {
+        // On all rows, so that Row 1 and Row 2 count the missing ones too.
+        let r = crate::xps::xps_baseline(x, y, o).map_err(ChainError::Xps)?;
+        let b: Vec<f64> = rows.iter().map(|&i| r.baseline[i]).collect();
+        xps = Some(r);
+        (yv.iter().zip(&b).map(|(y, b)| y - b).collect(), b)
+    } else {
+        let method = baseline_method(&xv, &yv, &opts.baseline).ok_or(ChainError::NoBaseline)?;
+        subtract_baseline(&xv, &yv, &method)
+    };
     if let Some(f) = &opts.find.fsd
         && centers.is_none()
         && let Err(e) = crate::fsd::fourier_self_deconvolution(&xv, &corrected, f)
@@ -724,7 +789,35 @@ fn chain(x: &[f64], y: &[f64], opts: &ChainOptions, centers: Option<&[f64]>) -> 
         full_b[i] = baseline[k];
         full_c[i] = corrected[k];
     }
-    Ok(ChainResult { baseline: full_b, corrected: full_c, peaks })
+    Ok(ChainResult {
+        baseline: full_b,
+        negative_baseline: None,
+        negative_corrected: None,
+        xps,
+        corrected: full_c,
+        peaks,
+    })
+}
+
+/// The chain with Min&Max: each direction is searched and measured from its own level.
+fn min_max_chain(x: &[f64], y: &[f64], opts: &ChainOptions) -> Result<ChainResult, ChainError> {
+    let one = |direction, stat| {
+        let find = FindOptions { direction, ..opts.find };
+        analyze_peaks(x, y, &ChainOptions { baseline: ChainBaseline::ConstantStat(stat), find, limits: opts.limits })
+    };
+    match opts.find.direction {
+        PeakDirection::Positive => one(PeakDirection::Positive, BaselineStat::Minimum),
+        PeakDirection::Negative => one(PeakDirection::Negative, BaselineStat::Maximum),
+        PeakDirection::Both => {
+            let mut up = one(PeakDirection::Positive, BaselineStat::Minimum)?;
+            let down = one(PeakDirection::Negative, BaselineStat::Maximum)?;
+            up.peaks.extend(down.peaks);
+            up.peaks.sort_by_key(|p| p.index);
+            up.negative_baseline = Some(down.baseline);
+            up.negative_corrected = Some(down.corrected);
+            Ok(up)
+        }
+    }
 }
 
 #[cfg(test)]

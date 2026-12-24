@@ -2481,6 +2481,31 @@ mod tests {
     }
 
     #[test]
+    fn statistics_take_weights_a_divisor_and_the_further_quantities() {
+        let mut s = sheet_with(3, &["A", "B"]);
+        let ids: Vec<_> = s.project.workbooks().next().unwrap().sheets[0].columns.iter().map(|c| c.id).collect();
+        *s.project.column_mut(ids[0]).unwrap().numeric_mut().unwrap() = [1.0, 2.0, 4.0].into();
+        *s.project.column_mut(ids[1]).unwrap().numeric_mut().unwrap() = [1.0, 1.0, 2.0].into();
+        let options = json!({"add": ["css", "mode", "sumweights"], "weights": ["B"], "divisor": "ws"});
+        let request = json!({"tool": "statistics", "columns": ["A"], "options": options});
+        let out = match analyze(&mut s.ctx(), &request) {
+            Ok(o) => o.value,
+            Err(e) => panic!("{}", e.message),
+        };
+        let at = |name: &str| {
+            let i = out["table"]["headers"].as_array().unwrap().iter().position(|h| h == name).unwrap();
+            out["table"]["rows"][0]["values"][i].as_f64().unwrap()
+        };
+        assert_eq!(
+            (at("Mean"), at("Sum of Weights"), at("Corrected Sum of Squares"), at("Mode")),
+            (2.75, 4.0, 6.75, 1.0)
+        );
+        assert!((at("SD") - (6.75f64 / 4.0).sqrt()).abs() < 1e-15);
+        let request = json!({"tool": "statistics", "columns": ["A"], "options": {"divisor": "xx"}});
+        assert!(analyze(&mut s.ctx(), &request).is_err());
+    }
+
+    #[test]
     fn analyze_matches_the_library_called_directly() {
         let mut s = sheet_with(50, &["A", "B"]);
         let id = s.project.workbooks().next().unwrap().sheets[0].columns[0].id;

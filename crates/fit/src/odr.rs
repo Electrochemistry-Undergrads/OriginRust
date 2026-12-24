@@ -15,6 +15,7 @@ use nalgebra::{DMatrix, DVector};
 
 use crate::nlsf::{Algorithm, FitFunction, FitOptions, Fitter};
 use crate::report::{FitError, FitReport};
+use crate::rounding::{mean_and_spread, rounding_ss};
 
 /// Points of the curve looked at (besides those of the data) when the nearest one is searched.
 const SAMPLES: usize = 2000;
@@ -63,12 +64,13 @@ pub fn fit_odr(
 
     let jac = problem.jacobian(&best.p, &best.feet);
     let inverse = inverse_of_normal(&jac);
+    let noise = problem.noise(&best.feet);
     let mut out = base;
     out.p = best.p;
     out.cost = best.cost;
     out.iterations = best.iterations;
     out.converged = best.converged;
-    let mut report = out.report(&jac, inverse);
+    let mut report = out.report(&jac, inverse, noise);
     report.model = format!("{} (ODR)", report.model);
     Ok(report)
 }
@@ -84,6 +86,7 @@ struct Foot {
     e: f64,
     /// `x + d`, where the model was evaluated.
     at: f64,
+    slope: f64,
     /// The step over which the slope of the curve was found there.
     step: f64,
 }
@@ -115,8 +118,6 @@ struct Problem<'a> {
     samples: Vec<f64>,
     /// The step tried first for the slope of the curve, per point.
     step: Vec<f64>,
-    /// Below this a sum of squares is rounding.
-    floor: f64,
 }
 
 impl<'a> Problem<'a> {
@@ -125,8 +126,18 @@ impl<'a> Problem<'a> {
         let samples = if sx.iter().any(|s| *s > 0.0) { samples(xs, &sx) } else { Vec::new() };
         let step = steps(xs, &sx);
         let sy: Vec<f64> = base.sw.iter().map(|w| 1.0 / w).collect();
-        let floor = base.ys.iter().zip(&sy).map(|(y, s)| (2.0 * f64::EPSILON * y / s).powi(2)).sum();
-        Problem { func: base.func, xs, ys: &base.ys, sx, sy, free: &base.free, samples, step, floor }
+        Problem { func: base.func, xs, ys: &base.ys, sx, sy, free: &base.free, samples, step }
+    }
+
+    /// The largest sum of squares that the rounding of y, and of x where it has an error, leaves at these places.
+    fn noise(&self, feet: &[Foot]) -> f64 {
+        let w: Vec<f64> = feet.iter().map(|f| f.weight * f.weight).collect();
+        let (_, spread) = mean_and_spread(self.ys, &w);
+        let level = |i: usize| {
+            let of_x = if self.sx[i] > 0.0 { (feet[i].slope * self.xs[i]).abs() } else { 0.0 };
+            self.ys[i].abs() + of_x
+        };
+        rounding_ss(&w, level, spread)
     }
 
     /// Levenberg-Marquardt over the parameters from `p`; bounds are kept by holding the parameters that press against
@@ -136,7 +147,7 @@ impl<'a> Problem<'a> {
         let mut cost = sum(&feet);
         let mut lambda = 1e-3;
         let mut iterations = 0;
-        let mut converged = self.free.is_empty() || cost <= self.floor;
+        let mut converged = self.free.is_empty() || cost <= self.noise(&feet);
         loop {
             let (mut last_gain, mut least_gain) = (f64::INFINITY, f64::INFINITY);
             // Iterations in a row at the end that brought the gain no nearer to 0: its own rounding.
@@ -195,7 +206,7 @@ impl<'a> Problem<'a> {
                     lambda *= 10.0;
                 }
                 still = if before - cost <= opts.tolerance * before { still + 1 } else { 0 };
-                converged = !accepted || cost <= self.floor || still >= 10;
+                converged = !accepted || cost <= self.noise(&feet) || still >= 10;
             }
             // On the way every nearest point was followed from the last parameters. Now look whether another part of the
             // curve lies nearer to a point, and go on if so.
@@ -294,19 +305,19 @@ impl<'a> Problem<'a> {
         let step = self.step[i];
         let point = Point { f: &model, x, y, sx, sy };
         if sx == 0.0 {
-            return Foot { d: 0.0, weight: 1.0 / sy, e: -point.offset(model(x)), at: x, step };
+            return Foot { d: 0.0, weight: 1.0 / sy, e: -point.offset(model(x)), at: x, slope: 0.0, step };
         }
         let near = from.filter(|f| point.square(f.d).is_finite());
         if !whole {
             // Without a value there the step was too long.
-            return near.map_or(Foot { d: 0.0, weight: 0.0, e: f64::INFINITY, at: x, step }, |f| {
+            return near.map_or(Foot { d: 0.0, weight: 0.0, e: f64::INFINITY, at: x, slope: 0.0, step }, |f| {
                 point.finish(point.settle(point.look(f.d, f.step, false), false))
             });
         }
         let f0 = model(x);
         let v0 = point.offset(f0);
         if !v0.is_finite() {
-            return Foot { d: 0.0, weight: 1.0 / sy, e: -v0, at: x, step };
+            return Foot { d: 0.0, weight: 1.0 / sy, e: -v0, at: x, slope: 0.0, step };
         }
         let mut best = match near {
             // The place known already, unless the way there leads over a hump.
@@ -535,7 +546,7 @@ impl Point<'_> {
         let away = (s * self.sx * weight * tangent * self.sx - d).abs();
         let holds = h - tangent * tangent <= 1e-6 * h || away <= 4.0 * f64::EPSILON * at.abs();
         let e = if holds { tangent } else { h.sqrt().copysign(r) };
-        Foot { d, weight, e, at, step }
+        Foot { d, weight, e, at, slope: s, step }
     }
 }
 

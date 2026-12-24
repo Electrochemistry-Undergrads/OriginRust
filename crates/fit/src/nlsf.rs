@@ -870,12 +870,14 @@ impl<'a> Fitter<'a> {
     pub fn finish(self) -> FitReport {
         let (jac, _) = jacobian(self.func, &self.p, &self.free, &self.xs, &self.x2s, &self.ys, &self.sw);
         let inverse = (jac.transpose() * &jac).try_inverse();
-        self.report(&jac, inverse)
+        let (_, tss) = mean_and_spread(&self.ys, &self.ws);
+        let noise = rounding_ss(&self.ws, |i| self.ys[i], tss);
+        self.report(&jac, inverse, noise)
     }
 
     /// The report for the weighted Jacobian `jac` of the model at the current parameters, the inverse of `J'J`
-    /// (`None`: singular), the sum of squares `cost` and the weights `ws`.
-    pub(crate) fn report(self, jac: &DMatrix<f64>, inverse: Option<DMatrix<f64>>) -> FitReport {
+    /// (`None`: singular), the sum of squares `cost` and the weights `ws`. A sum of squares up to `noise` is rounding.
+    pub(crate) fn report(self, jac: &DMatrix<f64>, inverse: Option<DMatrix<f64>>, noise: f64) -> FitReport {
         let Fitter {
             func, opts, n_all, used, xs, x2s, ys, ws, free, p, cost, iterations, converged, mut warnings, ..
         } = self;
@@ -888,7 +890,6 @@ impl<'a> Fitter<'a> {
         let dof = n.saturating_sub(nfree);
         // Points on the curve but for rounding have no error.
         let (_, tss) = mean_and_spread(&ys, &ws);
-        let noise = rounding_ss(&ws, |i| ys[i], tss);
         let rss = above(cost, noise);
         let reduced = if dof > 0 { rss / dof as f64 } else { f64::NAN };
 

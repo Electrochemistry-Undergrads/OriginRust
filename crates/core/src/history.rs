@@ -131,8 +131,11 @@ impl Document {
     ) -> Result<T, E> {
         // Rows moved outside an edit are not this edit's.
         self.project.take_row_moves();
-        self.project.skip_ids_to(self.next_id);
-        let before = self.project.clone();
+        // While the edit runs, both sides count ids from `next_id` on, so that only real changes tell them apart.
+        // The state kept for Undo gets its own counter back: Undo restores the project exactly.
+        let own_next_id = self.project.next_id();
+        self.project.set_next_id(own_next_id.max(self.next_id));
+        let mut before = self.project.clone();
         let mut ended_links = 0;
         // A panic in the change or in the recalculation that follows puts the project back and goes on
         // unwinding: no half-made change stays, and no undo step or dirty flag is left out of step with it.
@@ -171,6 +174,11 @@ impl Document {
             }
             result
         }));
+        let changed = self.project != before;
+        before.set_next_id(own_next_id);
+        if !changed {
+            self.project.set_next_id(own_next_id);
+        }
         let result = match done {
             Ok(result) => result,
             Err(panic) => {
@@ -180,7 +188,7 @@ impl Document {
         };
         match result {
             Ok(value) => {
-                if self.project != before {
+                if changed {
                     let merge = token != 0 && self.undo.last().is_some_and(|s| s.merge_token == token);
                     if !merge {
                         self.log(label.to_string());
@@ -375,9 +383,13 @@ mod tests {
         assert!(doc.project() == &with_first);
         assert!(doc.project().column(first).is_some(), "redo brings the same column back");
         doc.undo();
+        let without = doc.project().clone();
+        doc.apply("Nothing", |_| ());
+        assert!(doc.project() == &without && doc.redo_label().is_some(), "an edit without a change leaves no trace");
         let second = add(&mut doc);
         assert!(second != first && doc.project().column(first).is_none());
         doc.undo();
+        assert!(doc.project() == &without, "Undo restores the project exactly");
         doc.undo();
         let window = doc.apply("New workbook", |p| p.add_workbook(""));
         assert!(window.0 > second.0);

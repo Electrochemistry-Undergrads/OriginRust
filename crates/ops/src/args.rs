@@ -195,6 +195,16 @@ pub enum BandKind {
     Both,
 }
 
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum AlgorithmKind {
+    /// Levenberg Marquardt.
+    Lm,
+    /// Simplex (Nelder-Mead).
+    Simplex,
+    /// Orthogonal distance regression: errors in x and in y.
+    Odr,
+}
+
 #[derive(Args, Debug)]
 pub struct FitArgs {
     /// A data file, a .argos project or an Origin .opj or .opju project. Not needed with --list.
@@ -234,8 +244,8 @@ pub struct FitArgs {
     /// columns, or one per --y column in the same order.
     #[arg(long, value_delimiter = ',', value_name = "COLUMNS")]
     pub yerr: Vec<String>,
-    /// The X-error column for --model linearx (a straight line fitted with errors in x and y), by
-    /// short or long name; without it the sheet's own X-error column is used.
+    /// The X-error column for --algorithm odr or --model linearx (a straight line fitted with errors in x and y),
+    /// by short or long name; without it the sheet's own X-error column is used.
     #[arg(long, value_name = "COLUMN")]
     pub xerr: Option<String>,
     /// Multiple linear regression of the first Y column on these independent variables
@@ -282,6 +292,10 @@ pub struct FitArgs {
     /// Confidence level of the bands in percent (95 means 95 %).
     #[arg(long, default_value_t = 95.0, value_name = "PERCENT")]
     pub level: f64,
+    /// The iteration algorithm of a nonlinear fit. odr (orthogonal distance regression) fits one curve with
+    /// errors in x (--xerr) and y (--weight and --yerr); an error that is not given counts as 1.
+    #[arg(long, value_enum, default_value_t = AlgorithmKind::Lm)]
+    pub algorithm: AlgorithmKind,
     /// Most iterations of a nonlinear fit.
     #[arg(long, default_value_t = 400, value_name = "N")]
     pub max_iterations: usize,

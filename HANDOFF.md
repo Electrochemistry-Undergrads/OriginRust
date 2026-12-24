@@ -53,6 +53,8 @@ GitHub: renumber them if the board already used them.
   as before. A new quantity goes into `StatQuantity`, which feeds the window, the command line and the MCP server.
 - **FFT (T765):** complex signals, windows of the inverse FFT and result graphs; both tools can be recalculated. A link reads
   the column its options name too: ask `AnalysisLink::sources`, not `columns`, what a result depends on.
+- **Curve fits with errors in X and Y (T764):** the Iteration Algorithm Orthogonal Distance Regression in the fit window,
+  `argos fit --algorithm odr --xerr`, MCP `fit`; one curve at a time (`crates/fit/src/odr.rs`).
 
 ## Cloud session of 2026-12-22 (second session, branch `claude/sharp-tesla-vxnz7a`)
 

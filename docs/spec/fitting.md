@@ -128,7 +128,14 @@ Subtract a constant from X, or take another unit, for these.
 
 The ignored test `survey` tries each change alone, 2932 fits with shifts from half a range to 1.7e9 and units from 1e-12 to 1e12. The numbers hold for this one data set per function (60 even points, 0.5 % of regular "noise") and say nothing about other data:
 
-@@TABLE@@
+| | before T749 | after |
+| --- | --- | --- |
+| reach the smallest sum of squares | 1508 | 2830 |
+| refused ("not defined at the starting parameters") | 183 | 10 |
+| miss without saying that the minimum was not reached | not counted this way | 5 |
+| functions that reach it with every change (of 190) | 34 | 149 |
+
+A larger comparison with random data (29,516 fits: noise of 1 to 20 %, few or uneven points, parts of the curve, outliers, weights, a held, typed or bounded parameter, other units and places; 5655 of them with weights, typed values or bounds) gave 18,680 fits at the smallest sum of squares found before T749 and 28,420 after, 1150 and 16 refused. Five fits that were right before end more than 1 % above it now, a sixth one with bounds: ExpDec3 and ExpGrow (twice each), ExpAssoc and ExpGrow2. In all of them the parameters replace each other almost completely, and the last digits of the arithmetic decide where the fit ends, not the start. Without any warning 272 of the fits miss by more than 1 % (654 before).
 
 The functions that miss are named with the reason in the test (`HARD`, and `QUIET` for those that do not say so).
 

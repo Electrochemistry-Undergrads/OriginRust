@@ -47,7 +47,20 @@ values after one step without a warning, and Power1 at 1.7e9 ended as a flat lin
 
 ## Results
 
-@@RESULTS@@
+The numbers hold for the data of each comparison only.
+
+- `survey` (one even data set per function with 0.5 % of regular "noise", one change of place or unit at a time): of 2932 fits
+  2830 reach the smallest sum of squares found by scipy, before 1508. 10 are refused (183).
+- Random data (noise, few or uneven points, parts of the curve, outliers, weights, held, typed and bounded parameters, units
+  and places): of 29,516 fits 28,420 reach the smallest sum found, before 18,680. 16 are refused (1150). Six that were right
+  before are more than 1 % worse, all with parameters that replace each other, where the last digits decide (ExpDec3,
+  ExpGrow, ExpGrow2, ExpAssoc). 272 miss by more than 1 % without any warning (654).
+- Speed: 5 to 8 times faster at 100,000 points (Gauss, Boltzmann, ExpDec1 to 3, Lorentz, Logistic). With 60 points all functions
+  together take about a third of the time. Slower than before by more than half: GaussMod (7 times, 9 ms), Asymptotic4,
+  GammaCDF, YldFert, LognormalCDF, and the functions that failed at once before (Beta, SRichards1 and 2, SWeibull1,
+  Belehradek, Weibull, BoxLucas2, Log2P1, Logarithm).
+
+Tests: `crates/fit/tests/start_values.rs`, `start_choice.rs`, a unit test in `choose.rs`.
 
 ## Left
 

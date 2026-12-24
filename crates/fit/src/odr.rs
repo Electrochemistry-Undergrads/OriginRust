@@ -46,9 +46,10 @@ pub fn fit_odr(
     let sx: Vec<f64> = base.used.iter().map(|&i| error(i)).collect();
     let problem = Problem::new(&base, sx);
 
-    let mut best = problem.solve(base.p.clone(), opts);
+    let mut best = problem.solve(base.p.clone(), opts, true);
     if opts.max_iterations > 1 && !base.free.is_empty() {
-        // A second start: the fit without x errors. The lower minimum wins.
+        // There may be several minima, and the lowest one found wins. Other starts: the fit without x errors, and both
+        // with every point held to the part of the curve next to it, so that no point changes sides early on.
         plain.max_iterations = opts.max_iterations;
         let mut ordinary = Fitter::new(func, x, &y_used, &plain)?;
         for _ in 0..opts.max_iterations {
@@ -56,9 +57,11 @@ pub fn fit_odr(
                 break;
             }
         }
-        let other = problem.solve(ordinary.p, opts);
-        if other.better_than(&best) {
-            best = other;
+        for (p, whole) in [(&ordinary.p, true), (&base.p, false), (&ordinary.p, false)] {
+            let other = problem.solve(p.clone(), opts, whole);
+            if other.better_than(&best) {
+                best = other;
+            }
         }
     }
 
@@ -141,9 +144,10 @@ impl<'a> Problem<'a> {
     }
 
     /// Levenberg-Marquardt over the parameters from `p`; bounds are kept by holding the parameters that press against
-    /// them, so a fit that ends on a bound is at the lowest point the bounds allow.
-    fn solve(&self, mut p: Vec<f64>, opts: &FitOptions) -> Solution {
-        let mut feet = self.feet(&p, None, true);
+    /// them, so a fit that ends on a bound is at the lowest point the bounds allow. The `whole` curve is searched for the
+    /// nearest points from the start, or only at the end.
+    fn solve(&self, mut p: Vec<f64>, opts: &FitOptions, whole: bool) -> Solution {
+        let mut feet = self.feet(&p, None, whole);
         let mut cost = sum(&feet);
         // The lowest place where the whole curve was searched. A curve that runs away (an amplitude of 1e19) no longer
         // has numbers of x for its nearest points, and the sum followed on the way is not the real one.
@@ -200,7 +204,7 @@ impl<'a> Problem<'a> {
                     let slack = if end { 1e-10 } else { 0.0 };
                     if c.is_finite() && next != p && c <= cost * (1.0 + slack) {
                         // Far from the end another part of the curve may often lie nearer to a point.
-                        let search = gain > 1e-3 * cost;
+                        let search = whole && gain > 1e-3 * cost;
                         feet = if search { self.feet(&next, Some(&trial), true) } else { trial };
                         (p, cost) = (next, sum(&feet));
                         if search && cost < sure.2 {
@@ -304,7 +308,7 @@ impl<'a> Problem<'a> {
     }
 
     /// The nearest points for the parameters `p`, starting from those of nearby parameters. The `whole` curve is
-    /// searched, or only the surroundings of `from`.
+    /// searched, or only the surroundings of `from` (of the points' own x without it).
     fn feet(&self, p: &[f64], from: Option<&[Foot]>, whole: bool) -> Vec<Foot> {
         // The curve at the samples, computed when first needed.
         let curve = vec![Cell::new(None); if whole { self.samples.len() } else { 0 }];
@@ -328,7 +332,7 @@ impl<'a> Problem<'a> {
             return Foot { d: 0.0, weight: 1.0 / sy, e: -point.offset(model(x)), at: x, slope: 0.0, step };
         }
         let near = from.filter(|f| point.square(f.d).is_finite());
-        if !whole {
+        if !whole && from.is_some() {
             // Without a value there the step was too long.
             return near.map_or(Foot { d: 0.0, weight: 0.0, e: f64::INFINITY, at: x, slope: 0.0, step }, |f| {
                 point.finish(point.settle(point.look(f.d, f.step, false), false))
@@ -338,6 +342,9 @@ impl<'a> Problem<'a> {
         let v0 = point.offset(f0);
         if !v0.is_finite() {
             return Foot { d: 0.0, weight: 1.0 / sy, e: -v0, at: x, slope: 0.0, step };
+        }
+        if !whole {
+            return point.finish(point.settle(point.look(0.0, step, true), true));
         }
         let mut best = match near {
             // The place known already, unless the way there leads over a hump.

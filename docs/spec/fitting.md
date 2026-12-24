@@ -581,8 +581,9 @@ parameters `b` and one shift `d_i` per point.
 units of its errors. All parts of the curve that can hold it are searched (the data's X values, points between them and
 points beyond both ends), then Newton steps. What is left is Levenberg-Marquardt over `b` alone, with the residual
 `sqrt(W) (y - f + s d)` and the weight `W = 1 / (sy^2 + s^2 sx^2)`, `s` the slope of the curve at `x + d`. The work grows
-linearly with the points (5000 points of a Gauss curve: 0.6 s in the development build). Two starts are tried, the
-starting values and the ordinary fit from them, and the lower sum of squares wins. Bounds hold: a parameter that presses
+linearly with the points (5000 points of a Gauss curve: 0.8 s in the development build). There can be several minima. Four
+starts are tried and the lowest sum of squares wins: the starting values and the ordinary fit from them, each once with
+the whole curve searched on the way and once with every point held to the part of the curve next to it. Bounds hold: a parameter that presses
 against its bound is taken out of the step, so the others end at their best values (the ordinary fit copies Origin's
 clipping instead, section 3). Every column and every point is scaled, so units and offsets do not matter.
 

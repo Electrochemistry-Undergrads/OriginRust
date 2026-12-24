@@ -308,10 +308,7 @@ fn the_fit_tool_fits_with_errors_in_x_and_y() {
     std::fs::write(d.root.join("a.csv"), text).unwrap();
     let mut s = Server::new(d.roots());
     ok(&headless(&mut s, "import_files", json!({"files": ["a.csv"]})));
-    let fit = |algorithm: &str| {
-        let errors = json!({"weighting": "instrumental", "yerr": ["ey"], "xerr": "ex", "algorithm": algorithm});
-        json!({"model": "ExpDec1", "y": ["y"], "options": errors})
-    };
+    let fit = |algorithm: &str| json!({"model": "ExpDec1", "y": ["y"], "weighting": "instrumental", "yerr": ["ey"], "xerr": "ex", "algorithm": algorithm});
     let r = ok(&headless(&mut s, "fit", fit("odr"))).to_string();
     assert!(r.contains("ExpDec1 (ODR)"), "{r}");
     let e = refused(&headless(&mut s, "fit", fit("lm")));

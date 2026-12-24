@@ -7,6 +7,7 @@
 //! (default) or row by row over all columns (listwise).
 
 use crate::nonparam::midranks;
+use crate::util::{centred, largest, rounding_at, spread};
 use statrs::distribution::{ContinuousCDF, Normal, StudentsT};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -38,19 +39,22 @@ pub struct Corr {
     pub p: f64,
 }
 
-fn pearson_r(x: &[f64], y: &[f64]) -> f64 {
-    let (mx, my) = (crate::util::mean(x), crate::util::mean(y));
-    let (mut sxy, mut sxx, mut syy) = (0.0, 0.0, 0.0);
-    for (a, b) in x.iter().zip(y) {
-        let (da, db) = (a - mx, b - my);
-        sxy += da * db;
-        sxx += da * da;
-        syy += db * db;
-    }
+/// Pearson's r and `1 - r^2`, which is 0 only when the points lie on a line up to rounding. It comes from the distance
+/// of the two columns at unit length, so it keeps its digits for an r next to 1.
+fn pearson_r(x: &[f64], y: &[f64]) -> (f64, f64) {
+    let (sxx, syy) = (spread(x), spread(y));
     if sxx <= 0.0 || syy <= 0.0 {
-        return f64::NAN;
+        return (f64::NAN, f64::NAN);
     }
-    (sxy / (sxx * syy).sqrt()).clamp(-1.0, 1.0)
+    let (dx, dy) = (centred(x), centred(y));
+    let sxy: f64 = dx.iter().zip(&dy).map(|(a, b)| a * b).sum();
+    let (lx, ly) = (sxx.sqrt().copysign(sxy), syy.sqrt());
+    let apart: f64 = dx.iter().zip(&dy).map(|(a, b)| (a / lx - b / ly).powi(2)).sum();
+    if apart <= rounding_at(x.len(), (largest(x) / lx).hypot(largest(y) / ly), 1.0) {
+        return (1f64.copysign(sxy), 0.0);
+    }
+    let r = sxy / (sxx.sqrt() * syy.sqrt());
+    (r.clamp(-1.0, 1.0), 0.5 * apart * (2.0 - 0.5 * apart))
 }
 
 /// Strictly descending pairs (i < j with v[i] > v[j]) of `v`, counted by a merge sort; `v` is sorted by the call.
@@ -143,11 +147,12 @@ fn correlation_with_ties(x: &[f64], y: &[f64], kind: CorrKind, column_ties: Opti
     let nf = n as f64;
     let (r, p) = match kind {
         CorrKind::Pearson | CorrKind::Spearman => {
-            let r = if kind == CorrKind::Pearson { pearson_r(x, y) } else { pearson_r(&midranks(x).0, &midranks(y).0) };
-            let p = if r.is_nan() || n < 3 || r.abs() > 1.0 - 1e-14 {
+            let (r, rest) =
+                if kind == CorrKind::Pearson { pearson_r(x, y) } else { pearson_r(&midranks(x).0, &midranks(y).0) };
+            let p = if r.is_nan() || n < 3 || rest == 0.0 {
                 f64::NAN
             } else {
-                let t = r * ((nf - 2.0) / (1.0 - r * r)).sqrt();
+                let t = r * ((nf - 2.0) / rest).sqrt();
                 StudentsT::new(0.0, 1.0, nf - 2.0).map_or(f64::NAN, |d| 2.0 * d.cdf(-t.abs()))
             };
             (r, p)

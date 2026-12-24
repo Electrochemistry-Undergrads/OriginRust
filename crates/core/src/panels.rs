@@ -332,7 +332,7 @@ impl PanelLayout {
 }
 
 /// A tick direction that does not reach out of the frame: `Out` and `Both` become `In`.
-fn inward(d: TickDirection) -> TickDirection {
+pub(crate) fn inward(d: TickDirection) -> TickDirection {
     match d {
         TickDirection::Out | TickDirection::Both => TickDirection::In,
         other => other,

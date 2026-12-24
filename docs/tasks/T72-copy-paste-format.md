@@ -1,6 +1,6 @@
 # T72: Copy Format and Paste Format on graphs (B2, slice 1)
 
-**Status:** partly done (step 1 2026-11-16: Origin measured, spec graphing 26; step 2: core `format_clip.rs`, `format_clip_ui.rs`, menus and Apply Formats window built with the measured items enabled, see graphing 26.8). Legend Dimensions and All shipped in [T179](T179-legend-format-all.md). Live cross-instance profile refresh followed 2026-12-01 (26.19). Paste Format To of legend, axis and plot menus and the page menu was measured and matched 2026-12-23 (graphing 26.20). Open: a plot format to copy (Origin's plot Copy Format and its twelve entries), legend rotation and script, and boxes on text labels.
+**Status:** partly done (step 1 2026-11-16: Origin measured, spec graphing 26; step 2: core `format_clip.rs`, `format_clip_ui.rs`, menus and Apply Formats window built with the measured items enabled, see graphing 26.8). Legend Dimensions and All shipped in [T179](T179-legend-format-all.md). Live cross-instance profile refresh followed 2026-12-01 (26.19). Paste Format To of legend, axis and plot menus and the page menu was measured and matched 2026-12-23 (graphing 26.20). Apply Formats' axis groups, Apply Scope and Apply To, with graph/axis crossing, followed 2026-12-22 (26.21). Open: a plot format to copy (Origin's plot Copy Format and its twelve entries), legend rotation and script, and boxes on text labels. The native OPJ field for legend format modes also needs a measurement (see "Left").
 **Size:** M. **Priority:** wave 4 (B2). **Spec:** graphing 26. **Inventory:** the Edit menu's Copy
 Format (nine choices) and Paste Format... [Graph]; Graph axis, legend and page > Copy Format.
 Not in this slice (stay `B2`): object cut/copy/paste, align, same size, group, order across kinds,
@@ -124,6 +124,26 @@ Undo and SVG restoration.
 
 Scoped validation: fmt, strict all-target `argos-app` Clippy, all 35 format-clipboard App tests,
 the greyed-item inventory and whitespace checks pass. Full workspace validation precedes merge.
+
+## Apply Formats scopes and crossing (2026-12-22)
+
+The window of an axis format now has the twelve measured check boxes and the scopes Selection, Active Graph, All Graphs in
+this Folder and All Graphs in this Project, with Apply To Bottom Axes or Left Axes; a graph format has the last three
+scopes. That settles graph/axis crossing as far as the evidence goes (graphing 26.21): an axis format goes to a graph by
+its target axes, a graph format never to one axis. After review (2026-12-23) the window works only on the graph that is
+active, closes with the project, says what All leaves out, and leaves the joints of touching panels alone. Tests:
+`ui_tests/format_clip_apply_window.rs` and `crates/core/src/format_clip/joints.rs`.
+
+## Left
+
+- **Native OPJ field of the legend translation mode.** No file here differs only in it, so the place in the page record cannot
+  be found from what is recorded. In Origin: save one graph twice, once after `legendupdate mode:=comment` and once after
+  `mode:=lname`, then with a custom format `Curve @LL`, and compare the page records and the `LEGENDUPDATE` storage of the
+  three files; then change the found byte in one file and see whether Origin's Plot Details shows the other mode.
+  Until then the setting is kept in the `.opj.argos` companion and the save report says so.
+- A label's own Copy Format (tick label, title, text), which OriginLab documents, with All Axis Tick Labels, All Axis Titles
+  and All > Font as page targets: a new clipboard kind, not started.
+- Shift on a Paste Format To entry opens Apply Formats (documented, not built).
 
 ## Goal
 

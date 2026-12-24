@@ -598,6 +598,31 @@ fn the_legend_text_and_its_columns_are_handled() {
     assert_eq!(imp.graphs[0].layers[0].legend.text.as_deref(), Some("\\l(1.1) T = 5 K\n\\l(2.1) %(2.1)"));
     assert!(!out.warnings.iter().any(|w| w.contains("legend")), "{:?}", out.warnings);
 
+    // A title is the first line, also above automatic entries (T747).
+    let legend = |p: &mut Project, text: Option<&str>| {
+        let l = &mut p.graph_mut(id).unwrap().layers[0].legend;
+        l.set_title("Run 7");
+        l.text = text.map(str::to_string);
+        let (imp, _) = round_trip(p);
+        imp.graphs[0].layers[0].legend.text.clone()
+    };
+    assert_eq!(legend(&mut p, Some("\\l(2.1) own")).as_deref(), Some("Run 7\n\\l(2.1) own"));
+    let automatic = legend(&mut p, None).unwrap();
+    assert!(automatic.starts_with("Run 7\n\\l(1.1) Squares\n\\l(1.2) %(1.2)\n\\l(2.1) "), "{automatic}");
+    assert_eq!(legend(&mut p, Some("")).as_deref(), Some("Run 7"));
+    p.graph_mut(id).unwrap().layers[0].legend.title = None;
+
+    // A titled legend of stacked columns keeps the drawn order, last plot first.
+    let mut stacked = source();
+    let c = ids(&stacked);
+    let g = stacked.add_graph(Template::StackedColumn);
+    for y in [c[1], c[2]] {
+        stacked.add_plot_xy(g, 0, Some(c[0]), y, None).unwrap();
+    }
+    stacked.graph_mut(g).unwrap().layers[0].legend.set_title("Run 7");
+    let (imp, _) = round_trip(&stacked);
+    assert_eq!(imp.graphs[0].layers[0].legend.text.as_deref(), Some("Run 7\n\\l(2) %(2)\n\\l(1) %(1)"));
+
     // The number of columns has no place in the file: it is named, so the companion keeps it.
     p.graph_mut(id).unwrap().layers[0].legend.columns = 2;
     let (_, out) = round_trip(&p);

@@ -267,6 +267,20 @@ fn bridged_tools_give_the_numbers_of_the_command_line() {
         json!({"order": 30, "cutoff": 10.0, "window": "blackman"}),
         &["fir-filter", "--y", "B", "--order", "30", "--cutoff", "10", "--window", "blackman"],
     );
+    parity(
+        &dir,
+        "fft",
+        &["B"],
+        json!({"imaginary": "C", "window": "welch", "science": true, "graphs": ["amplitude_phase", "db"]}),
+        &["fft", "--y", "B", "--imaginary", "C", "--window", "welch", "--science", "--graphs", "amplitude-phase,db"],
+    );
+    parity(
+        &dir,
+        "ifft",
+        &["B"],
+        json!({"imaginary": "C", "window": "hamming", "undo_window": true, "graphs": ["real"]}),
+        &["ifft", "--y", "B", "--imaginary", "C", "--window", "hamming", "--undo-window", "--graphs", "real"],
+    );
     parity(&dir, "polygon_area", &["A"], json!({}), &["polygon-area", "--y", "A"]);
     parity(&dir, "xyz_area", &["A", "B", "C"], json!({}), &["xyz-area", "--y", "A,B,C"]);
     parity(&dir, "hilbert", &["A"], json!({}), &["hilbert", "--y", "A"]);
@@ -284,6 +298,15 @@ fn selection_keys_map_to_the_command_line_options_and_bad_options_are_named() {
     assert!(t.contains("unknown option 'nope'") && t.contains("alpha"), "{t}");
     let t = text(&call(&mut s, "analyze", json!({"tool": "normality", "options": {"export": "x.csv"}})));
     assert!(t.contains("unknown option 'export'"), "{t}");
+    for (options, want) in [
+        (json!({"imaginary": "C", "one_sided": true}), "needs a real signal"),
+        (json!({"two_sided": true, "one_sided": true}), "not both"),
+        (json!({"graphs": ["waterfall"]}), "unknown graph"),
+        (json!({"imaginary": "Nope"}), "Nope"),
+    ] {
+        let t = text(&call(&mut s, "analyze", json!({"tool": "fft", "columns": ["B"], "options": options})));
+        assert!(t.contains(want), "{t}");
+    }
     let t = text(&call(&mut s, "analyze", json!({"tool": "ttest", "columns": ["Nope"]})));
     assert!(t.contains("Nope"), "{t}");
 }

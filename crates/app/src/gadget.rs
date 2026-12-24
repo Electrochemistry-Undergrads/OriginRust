@@ -1209,36 +1209,19 @@ impl Integrator {
     pub fn stats(&self, x: &[f64], y: &[f64]) -> Option<RangeStats> {
         let (a, b) = rows_strictly_in(x, self.x0, self.x1)?;
         let ys: Vec<f64> = y[a - 1..b].iter().copied().filter(|v| v.is_finite()).collect();
-        let n = ys.len();
-        if n == 0 {
+        if ys.is_empty() {
             return None;
         }
-        let mean = ys.iter().sum::<f64>() / n as f64;
-        let sd =
-            if n > 1 { (ys.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / (n - 1) as f64).sqrt() } else { f64::NAN };
-        let (min, max) = ys.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| (a.min(*v), b.max(*v)));
+        let argos_calc::stats::Stats { n, mean, sd, min, max, .. } = argos_calc::stats::stats(&ys);
         Some(RangeStats { n, mean, sd, min, max })
     }
 
     /// Quick Fit gadget: the least-squares line through the points inside the range; `None` with fewer
     /// than two points or no spread in X.
     pub fn line_fit(&self, x: &[f64], y: &[f64]) -> Option<LineFit> {
-        let pts = points_in(x, y, self.x0, self.x1);
-        let n = pts.len() as f64;
-        if pts.len() < 2 {
-            return None;
-        }
-        let (mx, my) = (pts.iter().map(|p| p.0).sum::<f64>() / n, pts.iter().map(|p| p.1).sum::<f64>() / n);
-        let sxx: f64 = pts.iter().map(|p| (p.0 - mx).powi(2)).sum();
-        let sxy: f64 = pts.iter().map(|p| (p.0 - mx) * (p.1 - my)).sum();
-        let syy: f64 = pts.iter().map(|p| (p.1 - my).powi(2)).sum();
-        if sxx <= 0.0 {
-            return None;
-        }
-        let slope = sxy / sxx;
-        let intercept = my - slope * mx;
-        let r2 = if syy > 0.0 { sxy * sxy / (sxx * syy) } else { 1.0 };
-        Some(LineFit { intercept, slope, r2 })
+        let (xs, ys): (Vec<f64>, Vec<f64>) = points_in(x, y, self.x0, self.x1).into_iter().unzip();
+        let line = argos_calc::trend::fit(argos_calc::trend::TrendKind::Linear, &xs, &ys)?;
+        Some(LineFit { intercept: line.coeffs[0], slope: line.coeffs[1], r2: line.r2.unwrap_or(1.0) })
     }
 
     /// FFT gadget (measured): the frequencies and amplitudes of the rows strictly inside the range (at least two,

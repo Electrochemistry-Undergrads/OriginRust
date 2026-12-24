@@ -8,9 +8,12 @@ use argos_fit::compare::{Comparison, F_TEST_ALPHA, ModelSummary, Ranked, Verdict
 use argos_fit::multi::{MultiOptions, fit_multiple};
 use argos_fit::subset::{SubsetResult, best_subsets};
 
+use argos_fit::nlsf::Algorithm;
 use argos_fit::report::FitStatus;
 
-use super::{FitModel, FitReport, FitRequest, FitRequestError, Project, run_engine, sheet_column, stats_rows};
+use super::{
+    FitModel, FitReport, FitRequest, FitRequestError, Project, fits_x_errors, run_engine, sheet_column, stats_rows,
+};
 use crate::analysis::{AnalysisError, RowRange, column_label, free_sheet_name, resolve_rows};
 use crate::column::{Column, ColumnData, Designation};
 use crate::ids::{ColumnId, WindowId};
@@ -258,6 +261,12 @@ impl Project {
         if a.y != b.y {
             return Err(FitRequestError::BadOption("both models must be fitted to the same Y column".into()));
         }
+        // One sum of squares counts the errors of X, the other does not.
+        if fits_x_errors(a) != fits_x_errors(b) && a.algorithm != b.algorithm {
+            return Err(FitRequestError::BadOption(
+                "orthogonal distance regression can only be compared with another fit by it".into(),
+            ));
+        }
         let fits = self.fit_for_comparison(&[a.clone(), b.clone()]);
         let mut done = Vec::new();
         for f in fits {
@@ -283,6 +292,9 @@ impl Project {
         let mut rows: Vec<(String, f64, f64, String)> = Vec::new();
         let mut row = |q: &str, x: f64, y: f64, t: &str| rows.push((q.to_string(), x, y, t.to_string()));
         row("Function", nan, nan, &format!("{} | {}", names[0], names[1]));
+        if fits_x_errors(a) {
+            row("Iteration algorithm", nan, nan, a.algorithm.label());
+        }
         row("Number of points", c.models[0].n as f64, c.models[1].n as f64, "");
         row("Number of parameters", c.models[0].params as f64, c.models[1].params as f64, "");
         row("Degrees of freedom", c.models[0].dof() as f64, c.models[1].dof() as f64, "");
@@ -363,7 +375,8 @@ impl Project {
     /// Fits each of the named built-in functions to the request's column and ranks them by BIC
     /// (best first, as Origin's Rank Models), with the AIC, Akaike weights and adjusted R-square. A function that
     /// cannot be fitted, or that has not converged at the iteration limit, is skipped and listed. The limit is
-    /// `iterations`, or Origin's [`RANK_ITERATIONS`] when `None`; `request.max_iterations` is not used. The table
+    /// `iterations`, or when `None` Origin's [`RANK_ITERATIONS`]
+    /// (`request.max_iterations` for orthogonal distance regression, which Origin does not rank with). The table
     /// goes to a new sheet `FitRank<n>`.
     pub fn rank_models(
         &mut self,
@@ -374,7 +387,11 @@ impl Project {
         if functions.len() < 2 {
             return Err(FitRequestError::BadOption("choose at least two functions to rank".into()));
         }
-        let limit = iterations.unwrap_or(RANK_ITERATIONS);
+        // Orthogonal distance regression takes far more, smaller steps, and Origin does not rank with it.
+        let limit = iterations.unwrap_or(match request.algorithm {
+            Algorithm::OrthogonalDistance => request.max_iterations,
+            _ => RANK_ITERATIONS,
+        });
         let requests: Vec<FitRequest> = functions
             .iter()
             .map(|f| {

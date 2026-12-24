@@ -13,7 +13,7 @@ use argos_core::{ColumnId, Project, WindowId};
 use argos_ops::analyze::{Job, Outcome, Target};
 use argos_ops::args::AnalyzeTool;
 use argos_ops::cli_analyze::{job_from, power_spec};
-use argos_ops::fit::{BandKind, FitRun, FitSpec, WeightKind};
+use argos_ops::fit::{AlgorithmKind, BandKind, FitRun, FitSpec, WeightKind};
 use argos_ops::import::{ImportLayout, ImportRequest};
 use argos_ops::pick::{named_columns, pick_book, pick_graph, pick_sheet};
 use argos_ops::plot::{PanelsSpec, PlotSpec, Style};
@@ -1045,6 +1045,7 @@ fn session_options(raw: &Value, command: &str) -> Result<Map<String, Value>, Too
             "x_range",
             "yerr",
             "xerr",
+            "algorithm",
             "confidence",
             "bands",
             "max_iterations",
@@ -1768,6 +1769,7 @@ struct FitArgs {
     weighting: Option<String>,
     yerr: Vec<String>,
     xerr: Option<String>,
+    algorithm: Option<String>,
     confidence: Option<f64>,
     bands: Option<String>,
     band_level: Option<f64>,
@@ -1820,6 +1822,12 @@ fn fit_spec(a: &FitArgs, project: &Project, fdf: Option<PathBuf>) -> Result<FitS
     };
     spec.yerr = a.yerr.clone();
     spec.xerr = a.xerr.clone();
+    spec.algorithm =
+        match one_of("algorithm", a.algorithm.as_deref().unwrap_or("lm"), &["lm", "simplex", "odr"])?.as_str() {
+            "simplex" => AlgorithmKind::Simplex,
+            "odr" => AlgorithmKind::Odr,
+            _ => AlgorithmKind::Lm,
+        };
     spec.regress = a.regress.clone();
     spec.compare = a.compare_with.clone();
     spec.rank = a.rank.clone();
@@ -2430,6 +2438,31 @@ mod tests {
         assert_eq!(row[4], json!("2025-01-15"), "{out}");
         assert!(row[3].is_f64() && row[5].as_str().unwrap().starts_with("2026-"), "{out}");
         assert_eq!(out["table"]["rows"][0]["values"][6], Value::Null);
+    }
+
+    #[test]
+    fn statistics_take_weights_a_divisor_and_the_further_quantities() {
+        let mut s = sheet_with(3, &["A", "B"]);
+        let ids: Vec<_> = s.project.workbooks().next().unwrap().sheets[0].columns.iter().map(|c| c.id).collect();
+        *s.project.column_mut(ids[0]).unwrap().numeric_mut().unwrap() = [1.0, 2.0, 4.0].into();
+        *s.project.column_mut(ids[1]).unwrap().numeric_mut().unwrap() = [1.0, 1.0, 2.0].into();
+        let options = json!({"add": ["css", "mode", "sumweights"], "weights": ["B"], "divisor": "ws"});
+        let request = json!({"tool": "statistics", "columns": ["A"], "options": options});
+        let out = match analyze(&mut s.ctx(), &request) {
+            Ok(o) => o.value,
+            Err(e) => panic!("{}", e.message),
+        };
+        let at = |name: &str| {
+            let i = out["table"]["headers"].as_array().unwrap().iter().position(|h| h == name).unwrap();
+            out["table"]["rows"][0]["values"][i].as_f64().unwrap()
+        };
+        assert_eq!(
+            (at("Mean"), at("Sum of Weights"), at("Corrected Sum of Squares"), at("Mode")),
+            (2.75, 4.0, 6.75, 1.0)
+        );
+        assert!((at("SD") - (6.75f64 / 4.0).sqrt()).abs() < 1e-15);
+        let request = json!({"tool": "statistics", "columns": ["A"], "options": {"divisor": "xx"}});
+        assert!(analyze(&mut s.ctx(), &request).is_err());
     }
 
     #[test]

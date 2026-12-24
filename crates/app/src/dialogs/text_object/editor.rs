@@ -194,6 +194,17 @@ pub(super) fn safe_body(chars: &[char]) -> Option<String> {
     Some(out)
 }
 
+/// Puts `new` in place of the selection, or at the caret; the caret goes behind it.
+pub(super) fn replace(text: &mut String, cursor: CCursorRange, new: &str) -> CCursorRange {
+    let mut chars: Vec<_> = text.chars().collect();
+    let selected = cursor.as_sorted_char_range();
+    let range = selected.start.min(chars.len())..selected.end.min(chars.len());
+    let caret = range.start + new.chars().count();
+    chars.splice(range, new.chars());
+    *text = chars.into_iter().collect();
+    CCursorRange::one(CCursor::new(caret))
+}
+
 /// The selected characters are exactly one group: its opening code and its closing parenthesis.
 fn group_body(chars: &[char], start: usize, end: usize) -> Option<usize> {
     prefix_end(chars, start).filter(|&body| body < end && closing(chars, body) == Some(end - 1))

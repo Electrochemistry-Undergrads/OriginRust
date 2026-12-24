@@ -128,8 +128,8 @@ pub struct FitRequest {
     /// The Y-error column for instrumental weighting, or the weight column for direct weighting;
     /// `None` uses the error column that belongs to `y` in the sheet, if there is one.
     pub y_error: Option<ColumnId>,
-    /// The X-error column of [`FitModel::LinearXError`]; `None` uses the one that belongs to the
-    /// X column in the sheet.
+    /// The X-error column of [`FitModel::LinearXError`] and of a nonlinear fit by orthogonal distance
+    /// regression; `None` uses the one that belongs to the Y or the X column in the sheet.
     pub x_error: Option<ColumnId>,
     pub rows: RowRange,
     pub model: FitModel,
@@ -235,7 +235,7 @@ pub struct FitData {
     pub y: Vec<f64>,
     /// Present for instrumental weighting (errors) and direct weighting (weights).
     pub y_error: Option<Vec<f64>>,
-    /// The X errors of a [`FitModel::LinearXError`] fit.
+    /// The X errors of a [`FitModel::LinearXError`] fit or of an orthogonal distance regression.
     pub x_error: Option<Vec<f64>>,
     pub weighting: FitWeighting,
     pub confidence_level: f64,
@@ -328,6 +328,8 @@ pub enum FitRequestError {
     NoErrorColumn(String),
     #[error("column {0} holds text and cannot be used as Y errors")]
     ErrorColumnNotNumeric(String),
+    #[error("column {0} holds text and cannot be used as X errors")]
+    XErrorColumnNotNumeric(String),
     #[error("a linear fit with X error needs an X-error column for {0}; set one column's designation to X error")]
     NoXErrorColumn(String),
     #[error("the confidence level must be between 0 and 1 (exclusive), not {0}")]
@@ -577,6 +579,8 @@ impl Project {
             auto_init: request.auto_init,
             rout: request.rout,
         };
+        let x_error_label =
+            self.x_error_column(request, sheet, index)?.map_or_else(|| "none (1 for every point)".into(), column_label);
         let source_label = column_label(column);
         let source_name = column.display_name().to_string();
         let y_units = column.units.clone();
@@ -706,7 +710,11 @@ impl Project {
         }
         matrix_columns(self, &mut param_ws, &report, request);
 
-        let rows = stats_rows(&report, &fitted.derived, &source_label, &rows_note);
+        let mut rows = stats_rows(&report, &fitted.derived, &source_label, &rows_note);
+        if fits_x_errors(request) {
+            rows.insert(4, ("Iteration algorithm".into(), f64::NAN, request.algorithm.label().into()));
+            rows.insert(5, ("X errors".into(), f64::NAN, x_error_label));
+        }
         sheet_column(
             self,
             &mut stats_ws,
@@ -893,7 +901,21 @@ impl Project {
         self.fit_with(request, move |data| run_engine(&model, &settings, data))
     }
 
-    /// The X-error values of the chosen rows, for [`FitModel::LinearXError`] only.
+    /// The X-error column of a fit with X errors: the chosen one, else that of the Y column or of its X column.
+    fn x_error_column<'a>(
+        &'a self,
+        request: &FitRequest,
+        sheet: &'a Worksheet,
+        index: usize,
+    ) -> Result<Option<&'a Column>, FitRequestError> {
+        if let Some(e) = request.x_error {
+            return Ok(Some(self.column(e).ok_or(AnalysisError::NoSuchColumn(e))?));
+        }
+        Ok(own_x_error(sheet, index))
+    }
+
+    /// The X-error values of the chosen rows, for a fit with X errors. A straight line needs them; an orthogonal
+    /// distance regression takes 1 without them.
     fn gather_x_error(
         &self,
         request: &FitRequest,
@@ -903,15 +925,16 @@ impl Project {
         first: usize,
         last: usize,
     ) -> Result<Option<Vec<f64>>, FitRequestError> {
-        if request.model != FitModel::LinearXError {
+        if request.model != FitModel::LinearXError && !fits_x_errors(request) {
             return Ok(None);
         }
-        let err_col = match request.x_error {
-            Some(e) => Some(self.column(e).ok_or(AnalysisError::NoSuchColumn(e))?),
-            None => sheet.x_error_for(index),
-        }
-        .ok_or_else(|| FitRequestError::NoXErrorColumn(column.short_name.clone()))?;
-        let e = err_col.numeric().ok_or_else(|| FitRequestError::ErrorColumnNotNumeric(err_col.short_name.clone()))?;
+        let Some(err_col) = self.x_error_column(request, sheet, index)? else {
+            return match request.model {
+                FitModel::LinearXError => Err(FitRequestError::NoXErrorColumn(column.short_name.clone())),
+                _ => Ok(None),
+            };
+        };
+        let e = err_col.numeric().ok_or_else(|| FitRequestError::XErrorColumnNotNumeric(err_col.short_name.clone()))?;
         Ok(Some((first..=last).map(|i| e.get(i).copied().unwrap_or(f64::NAN)).collect()))
     }
 
@@ -1214,6 +1237,18 @@ fn weighting(d: &FitData) -> Result<argos_fit::Weighting, FitError> {
     })
 }
 
+/// The X-error column of the Y column at `index`: the one after it, else the one after its X column.
+pub fn own_x_error(sheet: &Worksheet, index: usize) -> Option<&Column> {
+    let of_x = || sheet.x_error_for(sheet.column_index(sheet.x_for(index)?.id)?);
+    sheet.x_error_for(index).or_else(of_x)
+}
+
+/// Whether the request is a nonlinear fit by orthogonal distance regression.
+fn fits_x_errors(request: &FitRequest) -> bool {
+    request.algorithm == Algorithm::OrthogonalDistance
+        && matches!(request.model, FitModel::BuiltIn(_) | FitModel::Formula { .. } | FitModel::Fdf(_))
+}
+
 /// Whether the covariance is scaled by the reduced chi-square: as asked, but always without
 /// weights (Origin ignores the switch there).
 fn scale_errors(d: &FitData) -> bool {
@@ -1353,6 +1388,18 @@ fn run_engine(model: &FitModel, settings: &[ParamSetting], d: &FitData) -> Resul
             "ROUT works with a nonlinear function (for a straight line fit the Line function instead)".into(),
         ));
     }
+    if d.algorithm == Algorithm::OrthogonalDistance {
+        if matches!(model, FitModel::Linear | FitModel::Polynomial { .. }) {
+            return Err(FitError::Failed(
+                "orthogonal distance regression needs a nonlinear function; for a straight line use Fit Linear with X \
+                 Error or the Line function"
+                    .into(),
+            ));
+        }
+        if d.rout.is_some() {
+            return Err(FitError::Failed("ROUT does not work with orthogonal distance regression".into()));
+        }
+    }
     match model {
         FitModel::Linear => {
             let fixed = closed_form_fixed(settings, &["Intercept", "Slope"])?;
@@ -1452,6 +1499,20 @@ fn run_engine(model: &FitModel, settings: &[ParamSetting], d: &FitData) -> Resul
             };
             let report = match d.rout {
                 Some(q) => argos_fit::rout::rout(&func, &d.x, &d.y, &opts, q)?.0,
+                None if d.algorithm == Algorithm::OrthogonalDistance => {
+                    let mut r = argos_fit::odr::fit_odr(&func, &d.x, &d.y, d.x_error.as_deref(), &opts)?;
+                    // The result depends on the errors of X against those of Y, so say where they are made up.
+                    let none = match (&d.x_error, d.weighting) {
+                        (None, FitWeighting::None) => "no X or Y errors were used: every X and every Y has the error 1",
+                        (None, _) => "no X errors were used: every X has the error 1",
+                        (Some(_), FitWeighting::None) => "no Y errors were used: every Y has the error 1",
+                        _ => "",
+                    };
+                    if !none.is_empty() {
+                        r.warnings.push(format!("{none} (in its own unit)"));
+                    }
+                    r
+                }
                 None => nlsf::fit(&func, &d.x, &d.y, &opts)?,
             };
             let values: Vec<f64> = report.params.iter().map(|p| p.value).collect();
@@ -2164,6 +2225,88 @@ mod tests {
         let mut line = FitRequest::new(y, FitModel::Linear);
         line.rout = Some(0.01);
         assert!(p.fit(&line).is_err());
+    }
+
+    /// X, Y, Y error, X error: Pearson's data with York's weights (York 1966).
+    fn york_sheet() -> (Project, [ColumnId; 4]) {
+        let mut p = Project::new();
+        let book = p.add_workbook("york");
+        let wx = [1000.0, 1000.0, 500.0, 800.0, 200.0, 80.0, 60.0, 20.0, 1.8, 1.0];
+        let wy = [1.0, 1.8, 4.0, 8.0, 20.0, 20.0, 70.0, 70.0, 100.0, 500.0];
+        let error = |w: &[f64]| w.iter().map(|w| 1.0 / w.sqrt()).collect::<Vec<f64>>();
+        let ids = [
+            (Designation::X, vec![0.0, 0.9, 1.8, 2.6, 3.3, 4.4, 5.2, 6.1, 6.5, 7.4]),
+            (Designation::Y, vec![5.9, 5.4, 4.4, 4.6, 3.5, 3.7, 2.8, 2.8, 2.4, 1.5]),
+            (Designation::YError, error(&wy)),
+            (Designation::XError, error(&wx)),
+        ]
+        .map(|(d, v)| p.add_column(book, 0, d, ColumnData::numeric(v)).unwrap());
+        (p, ids)
+    }
+
+    #[test]
+    fn orthogonal_distance_regression_takes_the_error_columns_of_the_sheet() {
+        let (mut p, [_, y, ey, ex]) = york_sheet();
+        let mut line = FitRequest::new(y, FitModel::LinearXError);
+        line.weighting = FitWeighting::Instrumental;
+        let york = p.fit(&line).unwrap();
+        let mut req =
+            FitRequest::new(y, FitModel::Formula { formula: "a + b*x".into(), params: vec!["a".into(), "b".into()] });
+        req.algorithm = Algorithm::OrthogonalDistance;
+        req.weighting = FitWeighting::Instrumental;
+        let odr = p.fit(&req).unwrap();
+        for (a, b) in odr.report.params.iter().zip(&york.report.params) {
+            assert!((a.value - b.value).abs() < 1e-8 && (a.std_error - b.std_error).abs() < 1e-8, "{a:?} {b:?}");
+        }
+        assert!((odr.report.stats.rss - 11.866).abs() < 1e-3 && odr.report.stats.dof == 8);
+        assert!(odr.report.warnings.is_empty(), "{:?}", odr.report.warnings);
+        // The statistics sheet says how the fit was made and where the X errors came from.
+        let ws = &p.workbook(odr.book).unwrap().sheets[odr.stats_sheet];
+        let texts: Vec<String> = ws.columns.iter().flat_map(|c| (0..12).map(|i| c.cell_text(i))).collect();
+        assert!(texts.iter().any(|t| t == "Orthogonal Distance Regression"), "{texts:?}");
+        assert!(texts.iter().any(|t| t.contains("D")) && texts.iter().any(|t| t == "X errors"), "{texts:?}");
+
+        // Chosen columns, without scaling: the errors of a and b of York's own formula.
+        (req.x_error, req.y_error, req.scale_errors) = (Some(ex), Some(ey), false);
+        let raw = p.fit(&req).unwrap();
+        let k = odr.report.stats.reduced_chi_sqr.sqrt();
+        assert!((raw.report.params[1].std_error * k - odr.report.params[1].std_error).abs() < 1e-12);
+
+        // A masked point counts neither here nor in the straight-line fit.
+        p.column_mut(y).unwrap().mask.insert(8);
+        (req.scale_errors, req.x_error) = (true, None);
+        let (a, b) = (p.fit(&req).unwrap(), p.fit(&line).unwrap());
+        assert_eq!((a.report.stats.n_points, b.report.stats.n_points), (9, 9));
+        assert!((a.report.params[1].value - b.report.params[1].value).abs() < 1e-8);
+
+        // Without weights every Y has the error 1, and the report says so.
+        req.weighting = FitWeighting::None;
+        let w = p.fit(&req).unwrap().report.warnings;
+        assert!(w.iter().any(|w| w.starts_with("no Y errors were used")), "{w:?}");
+    }
+
+    #[test]
+    fn what_orthogonal_distance_regression_cannot_do_is_refused() {
+        let (mut p, [_, y, ..]) = york_sheet();
+        let before = p.clone();
+        let formula = |f: &str| FitModel::Formula { formula: f.into(), params: vec!["a".into(), "b".into()] };
+        let mut req = FitRequest::new(y, formula("a + b*x"));
+        req.algorithm = Algorithm::OrthogonalDistance;
+        let refused = |p: &mut Project, r: &FitRequest, why: &str| {
+            let e = p.fit(r).map(|_| ()).unwrap_err().to_string();
+            assert!(e.contains(why), "{e}");
+        };
+        for model in [FitModel::Linear, FitModel::Polynomial { order: 2 }] {
+            refused(&mut p, &FitRequest { model, ..req.clone() }, "needs a nonlinear function");
+        }
+        refused(&mut p, &FitRequest { rout: Some(0.01), ..req.clone() }, "ROUT does not work");
+        let e = p.fit_multi(&[req.clone(), req.clone()], Some(&[])).map(|_| ()).unwrap_err().to_string();
+        assert!(e.contains("one curve y = f(x) at a time"), "{e}");
+        let other = FitRequest { algorithm: Algorithm::LevenbergMarquardt, ..req.clone() };
+        let e = p.compare_models(&req, &other).map(|_| ()).unwrap_err().to_string();
+        assert!(e.contains("another fit by it"), "{e}");
+        assert_eq!(p, before);
+        assert!(p.compare_models(&req, &FitRequest { model: formula("a*exp(-x/b)"), ..req.clone() }).is_ok());
     }
 
     #[test]

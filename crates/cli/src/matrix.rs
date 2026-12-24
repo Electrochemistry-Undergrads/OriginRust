@@ -6,6 +6,8 @@ use anyhow::{Context, Result, anyhow, bail};
 use argos_core::graph::{FieldPalette, FieldPlot};
 use argos_core::matrix::{FlipDirection, Rotation};
 use argos_core::matrix_convert::{ColumnParam, LabelSource, M2wMethod, W2mOptions, XyLayout, XyzOrder};
+use argos_core::matrix_expand::{ExpandOptions, ExpandOrder, parse_factor};
+use argos_core::matrix_filter::{FilterPadding, SpecialFilter};
 use argos_core::matrix_project::MatrixOp;
 use argos_core::template::FieldTemplate;
 use argos_core::{Designation, Project, Window, WindowId};
@@ -19,6 +21,7 @@ pub fn matrix(a: MatrixArgs) -> Result<()> {
         MatrixAction::Convert(a) => convert(*a),
         MatrixAction::Set(a) => set(a),
         MatrixAction::Transform(a) => transform(a),
+        MatrixAction::Filter(a) => filter(a),
         MatrixAction::ToSheet(a) => to_sheet(a),
         MatrixAction::Stats(a) => stats(a),
         MatrixAction::Plot(a) => plot(*a),
@@ -157,7 +160,20 @@ fn convert(a: ConvertArgs) -> Result<()> {
         project.xyz_to_matrix(cols[0], cols[1], cols[2])?
     } else {
         let ids = if a.columns.is_empty() { None } else { Some(named_columns(&project, book, sheet, &a.columns)?) };
-        project.worksheet_to_matrix(book, sheet, ids.as_deref(), &w2m_options(&a)?)?
+        if let Some(factor) = &a.expand {
+            let order = match a.order {
+                ExpandOrderArg::Rows => ExpandOrder::Rows,
+                ExpandOrderArg::Columns => ExpandOrder::Columns,
+            };
+            let opts = ExpandOptions { factor: parse_factor(factor).context("--expand")?, order };
+            let (id, report) = project.worksheet_expand_to_matrix(book, sheet, ids.as_deref(), &opts)?;
+            for note in report.notes() {
+                eprintln!("note: {note}");
+            }
+            id
+        } else {
+            project.worksheet_to_matrix(book, sheet, ids.as_deref(), &w2m_options(&a)?)?
+        }
     };
     describe_sheet(&project, id);
     save_project(&project, &a.output)
@@ -210,6 +226,34 @@ fn transform(a: TransformArgs) -> Result<()> {
     };
     project.apply_matrix_op(book, sheet, &op)?;
     describe_sheet(&project, book);
+    save_project(&project, a.output.as_deref().unwrap_or(&a.project))
+}
+
+fn filter(a: MatrixFilterArgs) -> Result<()> {
+    let mut project = load_project(&a.project)?;
+    let (book, sheet) = matrix_target(&project, &a.target)?;
+    let filter = match a.filter {
+        SpecialFilterArg::Average => SpecialFilter::Average,
+        SpecialFilterArg::HorizontalPrewitt => SpecialFilter::HorizontalPrewitt,
+        SpecialFilterArg::VerticalPrewitt => SpecialFilter::VerticalPrewitt,
+        SpecialFilterArg::HorizontalSobel => SpecialFilter::HorizontalSobel,
+        SpecialFilterArg::VerticalSobel => SpecialFilter::VerticalSobel,
+    };
+    let padding = match a.padding {
+        FilterPaddingArg::Zero => FilterPadding::Zero,
+        FilterPaddingArg::Map => FilterPadding::Map,
+        FilterPaddingArg::Repeat => FilterPadding::Repeat,
+    };
+    let written = if a.in_place {
+        project.apply_matrix_op(book, sheet, &MatrixOp::SpecialFilter { filter, padding })?;
+        if let (Some(b), Ok(s)) = (project.matrix_book(book), project.matrix_sheet(book, sheet)) {
+            println!("{} written over sheet {} of {}", filter.label(), s.name, b.name);
+        }
+        book
+    } else {
+        project.matrix_special_filter(book, sheet, filter, padding)?
+    };
+    describe_sheet(&project, written);
     save_project(&project, a.output.as_deref().unwrap_or(&a.project))
 }
 

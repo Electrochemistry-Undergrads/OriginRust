@@ -23,9 +23,46 @@ pub(crate) fn centred(v: &[f64]) -> Vec<f64> {
 /// computed from `about`, the same numbers about a mean. The numbers themselves are rounded to about `EPSILON` times their
 /// level; the arithmetic after the mean is taken off adds a few `EPSILON` times the spread.
 pub(crate) fn rounding_ss(y: &[f64], about: &[f64]) -> f64 {
-    let level = y.iter().fold(0.0_f64, |m, v| m.max(v.abs()));
     let spread: f64 = about.iter().map(|v| v * v).sum();
-    y.len() as f64 * (2.0 * f64::EPSILON * level).powi(2) + (64.0 * f64::EPSILON).powi(2) * spread
+    rounding_at(y.len(), largest(y), spread)
+}
+
+/// [`rounding_ss`] of `n` numbers rounded at `level`: that of the numbers they were computed from, when a difference or
+/// a quotient is smaller than those.
+pub(crate) fn rounding_at(n: usize, level: f64, spread: f64) -> f64 {
+    n as f64 * (2.0 * f64::EPSILON * level).powi(2) + (64.0 * f64::EPSILON).powi(2) * spread
+}
+
+/// The largest absolute value.
+pub(crate) fn largest(v: &[f64]) -> f64 {
+    v.iter().fold(0.0_f64, |m, x| m.max(x.abs()))
+}
+
+/// Whether numbers rounded at `level` are equal but for that rounding; false when one is missing or infinite.
+pub(crate) fn flat_at(v: &[f64], level: f64) -> bool {
+    let about = centred(v);
+    if about.iter().any(|x| !x.is_finite()) {
+        return false;
+    }
+    let size = largest(&about);
+    // Over their size, so that neither 1e200 nor 1e-200 leaves the range of the squares.
+    let ss: f64 = about.iter().map(|x| (x / size).powi(2)).sum();
+    size == 0.0 || ss <= rounding_at(v.len(), level / size, ss)
+}
+
+/// Whether the numbers are equal up to rounding.
+pub(crate) fn flat(v: &[f64]) -> bool {
+    flat_at(v, largest(v))
+}
+
+/// Sum of squares about the mean of numbers rounded at `level`; 0 where it is rounding.
+pub(crate) fn spread_at(v: &[f64], level: f64) -> f64 {
+    if flat_at(v, level) { 0.0 } else { centred(v).iter().map(|x| x * x).sum() }
+}
+
+/// Sum of squares about the mean; 0 for numbers that are equal up to rounding.
+pub(crate) fn spread(v: &[f64]) -> f64 {
+    spread_at(v, largest(v))
 }
 
 /// The columns of the rows `x` about their means and over their largest distance from it, with those means and sizes. A
@@ -38,7 +75,7 @@ pub(crate) fn standard_columns(x: &[Vec<f64>]) -> (Vec<Vec<f64>>, Vec<f64>, Vec<
         .map(|j| {
             let column: Vec<f64> = x.iter().map(|r| r[j]).collect();
             let m = mean(&column);
-            (m, column.iter().map(|v| (v - m).abs()).fold(0.0, f64::max))
+            (m, if flat(&column) { 0.0 } else { column.iter().map(|v| (v - m).abs()).fold(0.0, f64::max) })
         })
         .unzip();
     let z = x

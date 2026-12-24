@@ -1,7 +1,7 @@
 # Plan: closing the "Not available in Argos yet" list
 
 Written 2026-11-15 at the owner's request, against `main` at `dec7374` (documentation recovery baseline). This is the order in which
-agents work through the 50 greyed items of [greyed-items.md](greyed-items.md) and the other open
+agents work through the 46 greyed items of [greyed-items.md](greyed-items.md) and the other open
 work. Read [HANDOFF.md](../../HANDOFF.md) first, then this file, then **one** brief.
 
 ## The owner's priorities
@@ -106,7 +106,7 @@ Backlog packages: write the brief first (step 3 above).
 | [x] | [T70](T70-axis-center-fit-page-to-printer.md) | Axis Center and Fit Page To Printer (B3 slice 2) | S | 0 |
 | [x] | [T73](T73-change-xy-ungroup.md) | Change X, Change Y, Ungroup on a plot (B3 slice 3) | S | 0 |
 | [x] | [T80](T80-color-and-bubble-scale.md) | New Color Scale, legend Add Color Scale and Add Bubble Scale (B3 slice 4) | M | 0 |
-| [x] | B3 | Graph additions: function graph, straight line, table, colour scale, legend title (done, T751), Change X/Y, Data menu display range and markers | L | 0 |
+| [x] | B3 | Graph additions: function graph, straight line, table, colour scale, legend title (done, T751, T747), Change X/Y, Data menu display range and markers | L | 0 |
 | [x] | [T71](T71-point-segments.md) | 2 and 3 Point Segment plots (B4 slice 2) | S | 0 |
 | [x] | [T75](T75-scatter-central.md) | Scatter Central (B4 slice 3) | S | 0 |
 | [x] | [T79](T79-column-scatter.md) | Column Scatter (B4 slice) | S | 0 |
@@ -142,7 +142,7 @@ Backlog packages: write the brief first (step 3 above).
 |---|---|---|---|---|
 | [x] | [T126](T126-descriptive-statistics-data-range.md) | Statistics on Columns respects existing Begin/End ranges (T87 reader follow-up) | S | 0 |
 | [x] | [T127](T127-row-statistics-data-range.md) | Statistics on Rows respects existing Begin/End ranges (T87 reader follow-up) | S | 0 |
-| [ ] | B5 | Worksheet editing: copy variants, Paste Transpose/Link/Special, cell links, Set As Begin/End, fill with a set of numbers/dates/text, sampling interval, Copy Columns to, Swap Columns | L | 3 |
+| [ ] | B5 | Worksheet editing: copy variants, Paste Transpose/Link/Special, cell links, Set As Begin/End, fill with a set of numbers/dates/text, sampling interval, Copy Columns to, Swap Columns | L | 1 |
 | [ ] | B6 | Worksheet view and sheets: header and grid toggles, row label rows, sheet-tab items, Split, objects in cells (graphs, images, sparklines, variables), Merge cells | L | 7 |
 | [x] | B7 | Worksheet tools: done (Find in Project as T95, Conditional Formatting as T120-T123, Pivot Table as T124) | M | 0 |
 | [x] | [T120](T120-conditional-heatmap.md) | Conditional Heatmap (B7 slice; done 2026-11-17) | M | 0 |
@@ -153,12 +153,13 @@ Backlog packages: write the brief first (step 3 above).
 
 - **B5 worksheet text controls.** Origin 2016 Set Data Style has Rich Text, Wrap Text, Float
   and More... (GUI 3, measured 2026-11-16), with no Default item. More reuses Format Cells (T59);
-  the three text-control toggles are done as T208, T214 and T753 (print and image export left). They are
+  the three text-control toggles are done as T208, T214 and T753 (print and image export: T754). They are
   separate from T59's manual font/colour range model and from T89's column-copy scope.
 
 - **B5.** Paste Transpose, the Copy variants, Swap Columns, the fill windows and Copy Columns to
   need no new model. Paste Link, Remove Links and cell links need a link model (a cell that shows
-  another cell): write an ADR before building. Set As Begin/End is the worksheet's display range;
+  another cell): ADR 0014, done as T211 and, for graphs with Select..., T756. Paste Special is left: what its window
+  shows in Origin is not known. Set As Begin/End is the worksheet's display range;
   it decides which rows plots and analysis use, so every reader of a column must honour it.
 - **B6.** The toggles and sheet-tab items are small. Sparklines and graphs in cells need a cell
   that holds an object; do them together and last. Merge cells changes the grid's layout
@@ -203,7 +204,7 @@ Backlog packages: write the brief first (step 3 above).
 
 | ✓ | Package | What | Size | Greyed items |
 |---|---|---|---|---|
-| [ ] | B14 | Matrix windows, contour and heat-map plots, profiles, Convert to Matrix, 2D FFT; Notes, Layout, Image, Function Plot and Excel windows; the Image menu | L | 6 |
+| [ ] | B14 | Matrix windows, contour and heat-map plots, profiles, Convert to Matrix, 2D FFT; Notes, Layout, Image, Function Plot and Excel windows; the Image menu | L | 4 |
 
 - A `Window` is only a workbook or a graph today (`crates/core/src/project.rs`). Each new window
   kind is its own brief, with an ADR when it changes the project file.
@@ -211,8 +212,7 @@ Backlog packages: write the brief first (step 3 above).
   matrix branch (HANDOFF "In flight"). Check recent peer notes, branch/worktree and remote edits;
   apply HANDOFF's 48-hour inactivity rule before taking over. Recover/reuse its work when available.
 - Notes windows are the smallest and useful at once (also "Add Notes as Sheet" in B6).
-- Analysis > Mathematics > Special Filter and Inverse are tagged here because Origin offers them
-  for matrices as far as the documentation shows; check Origin's menu before starting.
+- Analysis > Mathematics > Inverse (T193) and Special Filter (T755) are done for matrices, and Convert to Matrix > Expand (T818).
 
 ## Wave 9: last
 

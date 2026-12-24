@@ -390,35 +390,54 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             };
             (target, Job::Tool(Tool::TraceInterp(analysis::TraceInterpSpec { method, points })))
         }
-        AnalyzeTool::Ifft { target, imaginary, interval, no_shift, no_unwrap, science } => {
+        AnalyzeTool::Ifft {
+            target,
+            imaginary,
+            interval,
+            no_shift,
+            no_unwrap,
+            science,
+            window,
+            correction,
+            undo_window,
+            graphs,
+        } => {
             let options = analysis::IfftOptions {
                 interval: interval.unwrap_or(1.0),
                 shift: !no_shift,
                 unwrap: !no_unwrap,
                 science,
+                window: fft_window(window),
+                correction: fft_correction(correction),
+                undo_window,
             };
-            (target, Job::Ifft { imaginary, options, auto_interval: interval.is_none() })
+            let spec = analysis::IfftSpec {
+                options,
+                auto_interval: interval.is_none(),
+                graphs: fft_graphs(&graphs),
+                ..Default::default()
+            };
+            (target, Job::Ifft { imaginary, spec })
         }
         AnalyzeTool::Fft {
             target,
+            imaginary,
             interval,
             window,
             correction,
             normalize,
             two_sided,
+            one_sided,
             no_shift,
             no_unwrap,
             science,
             power,
+            graphs,
         } => {
             let options = analysis::FftOptions {
                 interval: interval.unwrap_or(1.0),
                 window: fft_window(window),
-                correction: match correction {
-                    FftCorrectionArg::None => analysis::WindowCorrection::None,
-                    FftCorrectionArg::Amplitude => analysis::WindowCorrection::Amplitude,
-                    FftCorrectionArg::Power => analysis::WindowCorrection::Power,
-                },
+                correction: fft_correction(correction),
                 normalize,
                 two_sided,
                 shift: !no_shift,
@@ -430,7 +449,18 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                     FftPowerArg::Tisa => analysis::PowerNorm::Tisa,
                 },
             };
-            (target, Job::Tool(Tool::Fft(analysis::FftSpec { options, auto_interval: interval.is_none() })))
+            let spec = analysis::FftSpec {
+                options,
+                auto_interval: interval.is_none(),
+                one_sided,
+                graphs: fft_graphs(&graphs),
+                ..Default::default()
+            };
+            let job = match imaginary {
+                Some(imaginary) => Job::Fft { imaginary, spec },
+                None => Job::Tool(Tool::Fft(spec)),
+            };
+            (target, job)
         }
         AnalyzeTool::LevelCrossing { target, level, row, min_gap, details } => {
             let index = match row {
@@ -840,24 +870,15 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 )
             }
         }
-        AnalyzeTool::Stats { target, all, add, level, percentiles } => {
+        AnalyzeTool::Stats { target, all, add, level, percentiles, weights, weight_method, divisor } => {
             let mut spec = if all { analysis::StatisticsSpec::all() } else { analysis::StatisticsSpec::default() };
             for name in &add {
-                match name.trim().to_ascii_lowercase().as_str() {
-                    "iqr" => spec.iqr = true,
-                    "variance" | "var" => spec.variance = true,
-                    "skewness" | "skew" => spec.skewness = true,
-                    "kurtosis" | "kurt" => spec.kurtosis = true,
-                    "cv" => spec.cv = true,
-                    "limits" | "cl" | "ci" => spec.confidence_limits = true,
-                    other => {
-                        bail!("unknown quantity {other:?}; use iqr, variance, skewness, kurtosis, cv or limits")
-                    }
-                }
+                spec.add(name).map_err(|e| anyhow!(e))?;
             }
             spec.level = level;
             spec.percentiles = percentiles;
-            (target, Job::Tool(Tool::Statistics(spec)))
+            spec.divisor = divisor.of();
+            (target, Job::statistics(spec, weights, weight_method)?)
         }
         AnalyzeTool::Ttest { target, test, mean, difference, unequal, tail, alpha, .. } => {
             let kind = match test {
@@ -1162,7 +1183,14 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                     "q1" => spec.q1 = true,
                     "median" => spec.median = true,
                     "q3" => spec.q3 = true,
-                    other => bail!("unknown quantity {other:?}; use sem, min, max, n, sum, q1, median or q3"),
+                    "missing" => spec.missing = true,
+                    other => match analysis::StatQuantity::parse(other) {
+                        Some(q) if q != analysis::StatQuantity::SumWeights => spec.more.set(q, true),
+                        _ => bail!(
+                            "unknown quantity {other:?}; use sem, min, max, n, sum, q1, median, q3, missing, {}",
+                            analysis::StatQuantity::keys().replace("sumweights, ", "")
+                        ),
+                    },
                 }
             }
             (target, Job::Tool(Tool::RowStatistics(spec)))
@@ -2117,6 +2145,33 @@ fn wavelet_arg(text: &str) -> Result<Wavelet> {
     Wavelet::parse(text).ok_or_else(|| {
         anyhow!("{text:?} is not a wavelet: haar, db2..db10, b11, b13, b15, b22, b24, b26, b28, b31, b33, b35 or b37")
     })
+}
+
+fn fft_correction(c: FftCorrectionArg) -> analysis::WindowCorrection {
+    match c {
+        FftCorrectionArg::None => analysis::WindowCorrection::None,
+        FftCorrectionArg::Amplitude => analysis::WindowCorrection::Amplitude,
+        FftCorrectionArg::Power => analysis::WindowCorrection::Power,
+    }
+}
+
+fn fft_graphs(kinds: &[FftGraphArg]) -> Vec<analysis::FftGraphKind> {
+    use analysis::FftGraphKind as K;
+    kinds
+        .iter()
+        .map(|k| match k {
+            FftGraphArg::AmplitudePhase => K::AmplitudePhase,
+            FftGraphArg::PowerPhase => K::PowerPhase,
+            FftGraphArg::RealImaginary => K::RealImaginary,
+            FftGraphArg::Real => K::Real,
+            FftGraphArg::Imaginary => K::Imaginary,
+            FftGraphArg::Magnitude => K::Magnitude,
+            FftGraphArg::Amplitude => K::Amplitude,
+            FftGraphArg::Phase => K::Phase,
+            FftGraphArg::Power => K::Power,
+            FftGraphArg::Db => K::Db,
+        })
+        .collect()
 }
 
 fn fft_window(w: FftWindowArg) -> analysis::FftWindow {

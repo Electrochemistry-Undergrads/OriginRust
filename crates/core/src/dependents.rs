@@ -1,8 +1,9 @@
 //! Which windows depend on a window and which a window reads (Window Properties' Dependents, T220).
 //!
-//! A workbook's dependents are the graphs that plot any of its columns, the other workbooks whose
-//! column formulas name it (`[Book1]...`), and the other workbooks that hold the results of an analysis
-//! run reading it (T03 links) or cells linked to it (T211). A graph depends on the workbooks it plots.
+//! A workbook's dependents are the graphs that plot any of its columns or name its cells in a label
+//! (T756), the other workbooks whose column formulas name it (`[Book1]...`), and the other workbooks
+//! that hold the results of an analysis run reading it (T03 links) or cells linked to it (T211). A
+//! graph depends on the workbooks it plots.
 
 use crate::ids::{ColumnId, WindowId};
 use crate::project::{Project, Window};
@@ -18,7 +19,9 @@ impl Project {
         for w in &self.windows {
             match w {
                 Window::Graph(g) => {
-                    if g.referenced_columns().iter().any(|c| own.contains(c)) {
+                    if g.referenced_columns().iter().any(|c| own.contains(c))
+                        || self.label_linked_books(g.id).contains(&id)
+                    {
                         out.insert(g.id);
                     }
                 }
@@ -37,7 +40,7 @@ impl Project {
             }
         }
         for link in &self.analysis_links {
-            if link.columns.iter().any(|c| own.contains(c)) {
+            if link.sources().iter().any(|c| own.contains(c)) {
                 for o in &link.outputs {
                     if let Some((b, _, _)) = self.locate(*o)
                         && b.id != id

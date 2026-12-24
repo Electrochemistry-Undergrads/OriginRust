@@ -1,5 +1,7 @@
 //! Descriptive statistics (Origin `stats` / `colstats`).
 
+use crate::util::{flat, spread};
+
 /// Result of [`stats`]. Quantities that need more points than available are NaN
 /// (standard deviation, variance, standard error, coefficient of variation: 2 points; skewness:
 /// 3; kurtosis: 4).
@@ -34,7 +36,10 @@ pub struct Stats {
 /// `h = n p`, the mean of the points `h` and `h + 1` (1-based) where `h` is a whole number, else the point
 /// `ceil(h)`. `p` is a fraction (0.25, 0.5, 0.75 for the quartiles); for a percent use [`percentile_origin`].
 pub fn quantile_origin(sorted: &[f64], p: f64) -> f64 {
-    at_position(sorted, sorted.len() as f64 * p)
+    let h = sorted.len() as f64 * p;
+    // 100 * 0.07 is 7.000000000000001: a product that is a whole number but for the rounding of `p` is one.
+    let whole = (h - h.round()).abs() <= 4.0 * f64::EPSILON * sorted.len() as f64;
+    at_position(sorted, if whole { h.round() } else { h })
 }
 
 /// [`quantile_origin`] for a percent from 0 to 100. The position is `n * percent / 100`, in that order, as
@@ -54,18 +59,20 @@ fn at_position(sorted: &[f64], h: f64) -> f64 {
 }
 
 /// The confidence limits of the mean at `level` (for example 0.95): `mean -/+ t * sem` with the quantile
-/// of Student's t distribution with n - 1 degrees of freedom, the interval of the one-sample t-test.
+/// of Student's t distribution with n - 1 degrees of freedom, the interval of the one-sample t-test. For weighted
+/// data Origin documents the limits with `sd / sqrt(n)`, not with its standard error `sd / sqrt(sum of weights)`.
 /// NaN for fewer than two numbers or a level outside (0, 1).
 pub fn mean_confidence_limits(s: &Stats, level: f64) -> (f64, f64) {
     use statrs::distribution::{ContinuousCDF, StudentsT};
-    if s.n < 2 || !(level > 0.0 && level < 1.0) || !s.sem.is_finite() {
+    if s.n < 2 || !(level > 0.0 && level < 1.0) || !s.sd.is_finite() {
         return (f64::NAN, f64::NAN);
     }
     let Ok(t) = StudentsT::new(0.0, 1.0, (s.n - 1) as f64) else {
         return (f64::NAN, f64::NAN);
     };
     let crit = t.inverse_cdf(1.0 - (1.0 - level) / 2.0);
-    (s.mean - crit * s.sem, s.mean + crit * s.sem)
+    let half = crit * (s.sd / (s.n as f64).sqrt());
+    (s.mean - half, s.mean + half)
 }
 
 /// Statistics of one row across several columns (Origin `rowstats`). A row without a number gives NaN in
@@ -99,7 +106,7 @@ pub fn row_stats(values: &[f64]) -> RowStats {
     let nf = n as f64;
     let sum: f64 = v.iter().sum();
     let mean = crate::util::mean(&v);
-    let sd = if n > 1 { (v.iter().map(|a| (a - mean).powi(2)).sum::<f64>() / (nf - 1.0)).sqrt() } else { f64::NAN };
+    let sd = if n > 1 { (spread(&v) / (nf - 1.0)).sqrt() } else { f64::NAN };
     RowStats {
         n: nf,
         mean,
@@ -111,37 +118,173 @@ pub fn row_stats(values: &[f64]) -> RowStats {
     }
 }
 
+/// The divisor `d` of the variance `sum w (x - mean)^2 / d` (Origin's Variance Divisor of Moment). `w` is the sum of
+/// the weights, which is n without weights.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum VarianceDivisor {
+    /// `n - 1`.
+    #[default]
+    Df,
+    /// `n`.
+    N,
+    /// `w - 1`.
+    Wdf,
+    /// `w`.
+    Ws,
+    /// `w - (sum w_i^2) / w`.
+    Wvr,
+}
+
+impl VarianceDivisor {
+    pub const ALL: [VarianceDivisor; 5] = [Self::Df, Self::N, Self::Wdf, Self::Ws, Self::Wvr];
+
+    /// Origin's short name of the divisor.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Df => "DF",
+            Self::N => "N",
+            Self::Wdf => "WDF",
+            Self::Ws => "WS",
+            Self::Wvr => "WVR",
+        }
+    }
+
+    /// What the divisor is, in words.
+    pub fn text(self) -> &'static str {
+        match self {
+            Self::Df => "degrees of freedom, N - 1",
+            Self::N => "number of values, N",
+            Self::Wdf => "sum of weights - 1",
+            Self::Ws => "sum of weights",
+            Self::Wvr => "sum of weights - sum of squared weights / sum of weights",
+        }
+    }
+}
+
 /// Statistics of a column; NaN entries are counted as missing and ignored.
 pub fn stats(data: &[f64]) -> Stats {
-    let mut v: Vec<f64> = data.iter().copied().filter(|a| !a.is_nan()).collect();
+    stats_with(data, None, VarianceDivisor::Df)
+}
+
+/// The values with a number and their weights (1 without weights). A row whose weight is missing is left out.
+fn weighted_values(data: &[f64], weights: Option<&[f64]>) -> (Vec<f64>, Option<Vec<f64>>) {
+    match weights {
+        None => (data.iter().copied().filter(|a| !a.is_nan()).collect(), None),
+        Some(w) => {
+            let (v, w) = data.iter().zip(w).filter(|(a, w)| !a.is_nan() && !w.is_nan()).unzip();
+            (v, Some(w))
+        }
+    }
+}
+
+/// The values minus their mean, 0 for values that are equal up to rounding.
+fn centred(v: &[f64]) -> Vec<f64> {
+    if flat(v) { vec![0.0; v.len()] } else { crate::util::centred(v) }
+}
+
+/// The weighted mean and the values minus it, as [`centred`]. The mean of the differences is taken off as well, see
+/// [`crate::util::centred`].
+fn weighted_centred(v: &[f64], w: &[f64], total: f64) -> (f64, Vec<f64>) {
+    if total <= 0.0 {
+        return (f64::NAN, vec![f64::NAN; v.len()]);
+    }
+    let first = crate::util::mean(v);
+    if flat(v) {
+        return (first, vec![0.0; v.len()]);
+    }
+    let mean = |v: &[f64]| v.iter().zip(w).map(|(a, w)| w * a).sum::<f64>() / total;
+    // About the plain mean first, so that the rounding is that of the spread and not of the level.
+    let about: Vec<f64> = v.iter().map(|a| a - first).collect();
+    let rest = mean(&about);
+    let c: Vec<f64> = about.iter().map(|a| a - rest).collect();
+    let last = mean(&c);
+    (first + rest, c.iter().map(|a| a - last).collect())
+}
+
+/// Weighted percentile on ascending `(value, weight)` pairs: Origin's empirical distribution function with averaging.
+/// The value at which the running sum of the weights passes `p` times their total, or the mean of two neighbours when it
+/// meets it. Values without weight do not count. Weights of 1 give [`quantile_origin`].
+fn quantile_weighted(sorted: &[(f64, f64)], p: f64) -> f64 {
+    let v: Vec<(f64, f64)> = sorted.iter().copied().filter(|a| a.1 > 0.0).collect();
+    let total: f64 = v.iter().map(|a| a.1).sum();
+    let tolerance = 4.0 * f64::EPSILON * total * (v.len() as f64).sqrt();
+    let mut running = 0.0;
+    for (i, a) in v.iter().enumerate() {
+        running += a.1;
+        let over = running - p * total;
+        if over > tolerance || i + 1 == v.len() {
+            return a.0;
+        }
+        if over >= -tolerance {
+            return (a.0 + v[i + 1].0) / 2.0;
+        }
+    }
+    f64::NAN
+}
+
+/// The percentiles `ps` (as fractions) of `data`, with weights as in [`stats_with`].
+pub fn quantiles_with(data: &[f64], weights: Option<&[f64]>, ps: &[f64]) -> Vec<f64> {
+    let (mut v, w) = weighted_values(data, weights);
+    if let Some(w) = w {
+        let mut pairs: Vec<(f64, f64)> = v.into_iter().zip(w).collect();
+        pairs.sort_by(|a, b| a.0.total_cmp(&b.0));
+        return ps.iter().map(|&p| quantile_weighted(&pairs, p)).collect();
+    }
+    v.sort_by(f64::total_cmp);
+    ps.iter().map(|&p| quantile_origin(&v, p)).collect()
+}
+
+/// [`stats`] with optional weights (one per value, 0 or larger) and the divisor of the variance, by the formulas of
+/// Origin's Statistics on Columns. A row whose weight is NaN counts as missing. The minimum and the maximum do not depend
+/// on the weights. Skewness and kurtosis are NaN for the divisors `Wdf` and `Ws`, as Origin documents.
+pub fn stats_with(data: &[f64], weights: Option<&[f64]>, divisor: VarianceDivisor) -> Stats {
+    let (v, w) = weighted_values(data, weights);
     let missing = data.len() - v.len();
     let n = v.len();
     let nf = n as f64;
+    let at = |i: usize| w.as_ref().map_or(1.0, |w| w[i]);
+    let total = w.as_ref().map_or(nf, |w| w.iter().sum());
     // Adding +0.0 turns the -0.0 that an empty f64 sum gives into 0.
-    let sum: f64 = v.iter().sum::<f64>() + 0.0;
-    let mean = crate::util::mean(&v);
-    let m2: f64 = v.iter().map(|a| (a - mean).powi(2)).sum();
-    let variance = if n > 1 { m2 / (nf - 1.0) } else { f64::NAN };
+    let sum = v.iter().enumerate().map(|(i, a)| at(i) * a).sum::<f64>() + 0.0;
+    let (mean, about) = match &w {
+        None => (crate::util::mean(&v), centred(&v)),
+        Some(w) => weighted_centred(&v, w, total),
+    };
+    let m2: f64 = about.iter().enumerate().map(|(i, a)| at(i) * a * a).sum();
+    let d = match divisor {
+        VarianceDivisor::Df => nf - 1.0,
+        VarianceDivisor::N => nf,
+        VarianceDivisor::Wdf => total - 1.0,
+        VarianceDivisor::Ws => total,
+        VarianceDivisor::Wvr => match &w {
+            None => nf - 1.0,
+            // With one weight above 0 the exact difference is 0.
+            Some(w) if w.iter().filter(|w| **w > 0.0).count() < 2 => 0.0,
+            Some(w) => total - w.iter().map(|w| w * w).sum::<f64>() / total,
+        },
+    };
+    let variance = if n > 0 && d > 0.0 { m2 / d } else { f64::NAN };
     let sd = variance.sqrt();
-    let sem = sd / nf.sqrt();
-    let skewness = if n > 2 && sd > 0.0 {
-        let s3: f64 = v.iter().map(|a| ((a - mean) / sd).powi(3)).sum();
-        nf / ((nf - 1.0) * (nf - 2.0)) * s3
-    } else {
-        f64::NAN
+    let sem = sd / total.sqrt();
+    // The sum of (sqrt(w) (x - mean) / sd)^k.
+    let power = |k: i32| about.iter().enumerate().map(|(i, a)| (at(i).sqrt() * (a / sd)).powi(k)).sum::<f64>();
+    let skewness = match divisor {
+        _ if n == 0 || sd.is_nan() || sd <= 0.0 => f64::NAN,
+        VarianceDivisor::Df if n > 2 => nf / ((nf - 1.0) * (nf - 2.0)) * power(3),
+        VarianceDivisor::N | VarianceDivisor::Wvr => power(3) / d,
+        _ => f64::NAN,
     };
-    let kurtosis = if n > 3 && sd > 0.0 {
-        let s4: f64 = v.iter().map(|a| ((a - mean) / sd).powi(4)).sum();
-        nf * (nf + 1.0) / ((nf - 1.0) * (nf - 2.0) * (nf - 3.0)) * s4
-            - 3.0 * (nf - 1.0) * (nf - 1.0) / ((nf - 2.0) * (nf - 3.0))
-    } else {
-        f64::NAN
+    let kurtosis = match divisor {
+        _ if n == 0 || sd.is_nan() || sd <= 0.0 => f64::NAN,
+        VarianceDivisor::Df if n > 3 => {
+            nf * (nf + 1.0) / ((nf - 1.0) * (nf - 2.0) * (nf - 3.0)) * power(4)
+                - 3.0 * (nf - 1.0) * (nf - 1.0) / ((nf - 2.0) * (nf - 3.0))
+        }
+        VarianceDivisor::N | VarianceDivisor::Wvr => power(4) / d - 3.0,
+        _ => f64::NAN,
     };
-    v.sort_by(|a, b| a.total_cmp(b));
-    let (min, max) = if n > 0 { (v[0], v[n - 1]) } else { (f64::NAN, f64::NAN) };
-    let median = quantile_origin(&v, 0.5);
-    let q1 = quantile_origin(&v, 0.25);
-    let q3 = quantile_origin(&v, 0.75);
+    let (min, max) = v.iter().fold((f64::NAN, f64::NAN), |(lo, hi), a| (a.min(lo), a.max(hi)));
+    let q = quantiles_with(data, weights, &[0.25, 0.5, 0.75]);
     Stats {
         n,
         missing,
@@ -152,12 +295,117 @@ pub fn stats(data: &[f64]) -> Stats {
         sum,
         min,
         max,
-        median,
-        q1,
-        q3,
-        iqr: q3 - q1,
+        median: q[1],
+        q1: q[0],
+        q3: q[2],
+        iqr: q[2] - q[0],
         skewness,
         kurtosis,
         cv: sd / mean,
     }
 }
+
+/// The other quantities of Origin's Statistics on Columns, see [`more_stats`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct MoreStats {
+    /// `sum w x^2`.
+    pub uncorrected_ss: f64,
+    /// `sum w (x - mean)^2`.
+    pub corrected_ss: f64,
+    /// `sum w |x - mean| / sum w`.
+    pub mean_abs_dev: f64,
+    /// Without weights, as in Origin: 0 when a value is 0, NaN when one is negative.
+    pub geometric_mean: f64,
+    /// `exp(sd(ln x))` with the divisor n - 1 and without weights; NaN when a value is 0 or negative.
+    pub geometric_sd: f64,
+    /// The most frequent value, the smallest of them on a tie.
+    pub mode: f64,
+    /// n without weights.
+    pub sum_weights: f64,
+    /// `sum w / sum (w / x)`: NaN when a value is negative, 0 when a value or a weight is 0.
+    pub harmonic_mean: f64,
+    /// The 1-based position of the first minimum in the data, missing values counted; NaN without values.
+    pub index_min: f64,
+    pub index_max: f64,
+    /// `median(|x - median|)`, without the factor 1.4826; with weights both medians are weighted.
+    pub median_abs_dev: f64,
+    /// `median_abs_dev / 0.6745 / median`, 0.6745 the 0.75 quantile of the normal distribution.
+    pub robust_cv: f64,
+}
+
+/// [`MoreStats`] of `data`, with weights as in [`stats_with`].
+pub fn more_stats(data: &[f64], weights: Option<&[f64]>) -> MoreStats {
+    let (mut v, w) = weighted_values(data, weights);
+    let n = v.len();
+    let nf = n as f64;
+    let at = |i: usize| w.as_ref().map_or(1.0, |w| w[i]);
+    let total = w.as_ref().map_or(nf, |w| w.iter().sum());
+    let about = match &w {
+        None => centred(&v),
+        Some(w) => weighted_centred(&v, w, total).1,
+    };
+    let weighted = |f: &dyn Fn(usize) -> f64| (0..n).map(|i| at(i) * f(i)).sum::<f64>() + 0.0;
+    let uncorrected_ss = weighted(&|i| v[i] * v[i]);
+    let corrected_ss = weighted(&|i| about[i] * about[i]);
+    let mean_abs_dev = weighted(&|i| about[i].abs()) / total;
+
+    let (negative, zero) = (v.iter().any(|a| *a < 0.0), v.contains(&0.0));
+    let smallest = v.iter().copied().fold(f64::NAN, f64::min);
+    let logs: Vec<f64> = v.iter().map(|a| a.ln()).collect();
+    let geometric_mean = if n == 0 || negative {
+        f64::NAN
+    } else if zero {
+        0.0
+    } else if v.iter().all(|a| *a == smallest) {
+        smallest
+    } else {
+        crate::util::mean(&logs).exp()
+    };
+    let geometric_sd = if negative || zero { f64::NAN } else { stats(&logs).sd.exp() };
+    let harmonic_mean = if n == 0 || negative {
+        f64::NAN
+    } else if zero || (0..n).any(|i| at(i) == 0.0) {
+        0.0
+    } else {
+        // Over the smallest value, so that no reciprocal overflows.
+        smallest * (total / weighted(&|i| smallest / v[i]))
+    };
+
+    // The rows with a number and a weight, as in `v`.
+    let row = |wanted: f64| {
+        let used = |i: usize| weights.is_none_or(|w| w.get(i).is_some_and(|w| !w.is_nan()));
+        data.iter().enumerate().position(|(i, a)| *a == wanted && used(i)).map_or(f64::NAN, |i| (i + 1) as f64)
+    };
+    let index_min = row(smallest);
+    let index_max = row(v.iter().copied().fold(f64::NAN, f64::max));
+
+    let median = quantiles_with(data, weights, &[0.5])[0];
+    let distance: Vec<f64> = data.iter().map(|a| (a - median).abs()).collect();
+    let median_abs_dev = quantiles_with(&distance, weights, &[0.5])[0];
+
+    v.sort_by(f64::total_cmp);
+    let (mut mode, mut most) = (f64::NAN, 0);
+    for same in v.chunk_by(|a, b| a == b) {
+        if same.len() > most {
+            // +0.0, so that -0 is shown as 0.
+            (mode, most) = (same[0] + 0.0, same.len());
+        }
+    }
+    MoreStats {
+        uncorrected_ss,
+        corrected_ss,
+        mean_abs_dev,
+        geometric_mean,
+        geometric_sd,
+        mode,
+        sum_weights: total,
+        harmonic_mean,
+        index_min,
+        index_max,
+        median_abs_dev,
+        robust_cv: median_abs_dev / NORMAL_UPPER_QUARTILE / median,
+    }
+}
+
+/// The 0.75 quantile of the standard normal distribution.
+const NORMAL_UPPER_QUARTILE: f64 = 0.674_489_750_196_081_7;

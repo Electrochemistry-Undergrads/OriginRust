@@ -57,6 +57,6 @@ measured on Origin 2016 (`docs/spec/matrices.md`, fixtures in `crates/core/tests
 
 ## Left (next slices)
 
-- Matrix Statistics in the app, X/Y coordinate headers, selection and copy, the conversion options windows, Extract, Gray Scale Map, and polar and ternary contours.
+- Matrix Statistics in the app, X/Y coordinate headers, selection and copy, the conversion options windows, Gray Scale Map, and polar and ternary contours.
 - Convert to Matrix in the Worksheet menu, profiles, image windows and 2D FFT.
 - Writing matrices to `.opj`.

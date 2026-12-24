@@ -300,6 +300,26 @@ fn the_fit_tool_adds_the_covariance_and_correlation_matrices_on_request() {
 }
 
 #[test]
+fn the_fit_tool_fits_with_errors_in_x_and_y() {
+    let d = Dirs::new("odr");
+    let mut text = String::from("x,y,ey,ex\n");
+    for i in 0..=20 {
+        let x = 0.5 * f64::from(i);
+        text.push_str(&format!("{x},{},0.05,0.1\n", 1.0 + 8.0 * (-x / 1.5).exp() + 0.05 * (7.0 * x).cos()));
+    }
+    std::fs::write(d.root.join("a.csv"), text).unwrap();
+    let mut s = Server::new(d.roots());
+    ok(&headless(&mut s, "import_files", json!({"files": ["a.csv"]})));
+    let fit = |algorithm: &str| json!({"model": "ExpDec1", "y": ["y"], "weighting": "instrumental", "yerr": ["ey"], "xerr": "ex", "algorithm": algorithm});
+    let r = ok(&headless(&mut s, "fit", fit("odr"))).to_string();
+    assert!(r.contains("ExpDec1 (ODR)"), "{r}");
+    let e = refused(&headless(&mut s, "fit", fit("lm")));
+    assert!(e.contains("odr"), "{e}");
+    let e = refused(&headless(&mut s, "fit", fit("york")));
+    assert!(e.contains("algorithm"), "{e}");
+}
+
+#[test]
 fn results_name_the_book_and_the_sheet() {
     let d = Dirs::new("names");
     write_csv(&d, "a.csv");

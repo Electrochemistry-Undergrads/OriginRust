@@ -115,7 +115,10 @@ fn build_graph_scene(project: &Project, graph: &Graph, m: &dyn TextMeasurer) -> 
             let start = last.overlay.len();
             let mut ids = g
                 .legend_ids_by_slot(i, |j| legend::plot_slots(&g.layers[j], &pds[j].plots, layer.legend.stock_multi_y));
-            legend::add_layers(layer.legend.text.as_deref(), &mut entries, &mut ids, &pds);
+            let listed = ids.len();
+            for text in [&layer.legend.title, &layer.legend.text] {
+                legend::add_layers(text.as_deref(), &mut entries, &mut ids, &pds);
+            }
             draw_legend(
                 &mut last.overlay,
                 project,
@@ -126,7 +129,7 @@ fn build_graph_scene(project: &Project, graph: &Graph, m: &dyn TextMeasurer) -> 
                 &ids,
                 &edge_ticks(g, i),
                 m,
-                (i, &layer.plots),
+                (i, &layer.plots, listed),
             );
             hit::record(&mut last.objects, &last.overlay, start, ObjectKind::Legend, i, ItemList::Overlay, &[], m);
         }
@@ -1405,7 +1408,10 @@ fn draw_legend_and_labels(
             let mut entries: Vec<&PlotData> = pds.iter().collect();
             let start = out.len();
             let mut ids = g.legend_ids_by_slot(index, |_| legend::plot_slots(layer, pds, layer.legend.stock_multi_y));
-            legend::add_layers(layer.legend.text.as_deref(), &mut entries, &mut ids, all_data);
+            let listed = ids.len();
+            for text in [&layer.legend.title, &layer.legend.text] {
+                legend::add_layers(text.as_deref(), &mut entries, &mut ids, all_data);
+            }
             draw_legend(
                 out,
                 project,
@@ -1416,7 +1422,7 @@ fn draw_legend_and_labels(
                 &ids,
                 &edge_ticks(g, index),
                 m,
-                (index, &layer.plots),
+                (index, &layer.plots, listed),
             );
             rec(objects, out, start, ObjectKind::Legend, &[]);
         }
@@ -1426,6 +1432,15 @@ fn draw_legend_and_labels(
     }
     for (k, label) in layer.labels.iter().enumerate() {
         let start = out.len();
+        // `%([Book]Sheet,column,row)` is the cell's value, read as the graph is drawn (T756).
+        let linked;
+        let label = match project.resolve_label_links(&label.text, label.table) {
+            std::borrow::Cow::Owned(text) => {
+                linked = argos_core::graph::TextLabel { text, ..label.clone() };
+                &linked
+            }
+            std::borrow::Cow::Borrowed(_) => label,
+        };
         if label.table {
             // Graph > New Table (T136): the whole grid is the object, not only its lines and text.
             let r = crate::table::draw_table(out, m, label, f);
@@ -1463,6 +1478,7 @@ fn draw_legend_and_labels(
                 columns: 1,
                 stock_multi_y: false,
                 row_step: None,
+                title: None,
                 text: Some(label.text.clone()),
                 ..layer.legend.clone()
             };
@@ -1479,7 +1495,7 @@ fn draw_legend_and_labels(
                 &ids,
                 &edge_ticks(g, index),
                 m,
-                (index, &layer.plots),
+                (index, &layer.plots, entries.len()),
             );
             rec(objects, out, start, ObjectKind::Label(k), &[]);
             continue;
@@ -2537,7 +2553,8 @@ fn legend_line_sample_fill(plot: &Plot) -> Option<Color> {
 
 /// Draws legend `lg` inside frame `f`: one row per entry line (the automatic text has one
 /// line per plot), in `lg.columns` columns filled top to bottom. `ids` name the entries as
-/// `\l(n)` and `%(n)` refer to them. `owner` identifies the legend's layer and its plot colors.
+/// `\l(n)` and `%(n)` refer to them. `owner` identifies the legend's layer, its plot colors and how many of the
+/// entries the automatic text lists.
 #[allow(clippy::too_many_arguments)]
 fn draw_legend(
     out: &mut Vec<Item>,
@@ -2549,7 +2566,7 @@ fn draw_legend(
     ids: &[String],
     ticks: &EdgeTicks,
     m: &dyn TextMeasurer,
-    owner: (usize, &[Plot]),
+    owner: (usize, &[Plot], usize),
 ) {
     use legend::LineSampleStyle;
 
@@ -2579,17 +2596,22 @@ fn draw_legend(
     // Origin 2016 Arial exports place stops about 3.5 base font sizes apart (graphing 7.11).
     let tab_step = (3.5 * fs).max(0.0);
     let tab_advance = |offset| legend::tab_advance(offset, tab_step);
-    let (owner_layer, owner_plots) = owner;
+    let (owner_layer, owner_plots, listed) = owner;
     let plot_color = |slot| owner_plots.get(slot).map(crate::rug::plot_color);
     let segments = |t: &str| crate::markup::plot_segments(t, &|name| m.expand_inline_family(name), &plot_color);
     let text_width = |t: &str| text::segments_width(m, &segments(t), &lg.font, fs);
     let outer_space = |c: char| c != '\t' && c.is_whitespace();
 
     let text = (lg.text.clone())
-        .unwrap_or_else(|| legend::automatic_text(lg, owner_layer, ids, entries.first().map(|pd| pd.plot)));
+        .unwrap_or_else(|| lg.drawn_text(owner_layer, &ids[..listed], entries.first().map(|pd| pd.plot)));
+    let title_lines = lg.shown_title().map(legend::lines).unwrap_or_default();
+    // Below a title an empty text is no line.
+    let entry_lines = if text.is_empty() && !title_lines.is_empty() { Vec::new() } else { legend::lines(&text) };
     let mut rows = Vec::new();
+    // The rows of the title stand above all columns (T747).
+    let mut titles = 0;
     let mut separation_before = 0.0;
-    for line in legend::lines(&text).iter().map(|line| legend::hoist_symbols(line)) {
+    for (n, line) in title_lines.iter().chain(&entry_lines).map(|line| legend::hoist_symbols(line)).enumerate() {
         if let Some(percent) = legend::separation_percent(&line) {
             separation_before += f64::from(percent) / 100.0 * fs;
             continue;
@@ -2697,21 +2719,14 @@ fn draw_legend(
         let width =
             measure_legend_cells(&mut cells, sample, gap, |offset| if wraps { tab_step } else { tab_advance(offset) });
         rows.push(LegendRow { cells, width, line_count: 1, separation_before: std::mem::take(&mut separation_before) });
+        titles += usize::from(n < title_lines.len());
     }
     if rows.is_empty() {
         return;
     }
-    // With several columns, the title of Add Legend Title stands above all columns (T751). Any other first
-    // line keeps its entry's place: it may be the heading of the first column.
-    let titled = lg.title_row
-        && lg.columns > 1
-        && rows.len() > 1
-        && legend::legend_title(&text).is_some()
-        && legend::has_plot_refs(&text);
-    let titles = usize::from(titled);
     let entry_rows = rows.len() - titles;
-    let per_col = entry_rows.div_ceil((lg.columns.max(1) as usize).min(entry_rows));
-    let n_cols = entry_rows.div_ceil(per_col);
+    let per_col = entry_rows.div_ceil((lg.columns.max(1) as usize).min(entry_rows).max(1)).max(1);
+    let n_cols = entry_rows.div_ceil(per_col).max(1);
     let column_budget = (f.w - 2.0 * pad - col_gap * (n_cols - 1) as f64) / n_cols as f64;
     for (r, row) in rows.iter_mut().enumerate() {
         let budget = if r < titles { f.w - 2.0 * pad } else { column_budget };
@@ -2729,13 +2744,17 @@ fn draw_legend(
     }
     let mut col_w = Vec::with_capacity(n_cols);
     let mut row_centers = Vec::with_capacity(rows.len());
-    let mut content_height: f64 = 0.0;
-    let (mut title_width, mut title_height) = (0.0, 0.0);
-    if titles > 0 {
-        title_width = rows[0].width;
-        title_height = row_h * rows[0].line_count as f64 + rows[1].separation_before;
-        row_centers.push(row_h * 0.5);
+    let (mut title_width, mut title_height): (f64, f64) = (0.0, 0.0);
+    for row in &rows[..titles] {
+        title_height += row.separation_before;
+        row_centers.push(title_height + row_h * 0.5);
+        title_height += row_h * row.line_count as f64;
+        title_width = title_width.max(row.width);
     }
+    if titles > 0 {
+        title_height += rows.get(titles).map_or(0.0, |row| row.separation_before);
+    }
+    let mut content_height = title_height;
     for column in rows[titles..].chunks(per_col) {
         let mut extra = 0.0;
         let mut lines = 0;

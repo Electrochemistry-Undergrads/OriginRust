@@ -256,6 +256,7 @@ impl Worksheet {
     /// leave rows of "--" behind. Returns the number of columns left alone because of a formula.
     pub fn clear_cells(&mut self, columns: &[usize], rows: Range<usize>) -> usize {
         let mut locked = 0;
+        let mut cleared = Vec::new();
         for &i in columns {
             let Some(c) = self.columns.get_mut(i) else {
                 continue;
@@ -264,6 +265,7 @@ impl Worksheet {
                 locked += 1;
                 continue;
             }
+            cleared.push(c.id);
             let end = rows.end.min(c.len());
             if rows.start < end {
                 match &mut c.data {
@@ -278,6 +280,8 @@ impl Worksheet {
                 c.trim_missing_tail();
             }
         }
+        // An emptied cell is no longer linked (T211), or its source would fill it again.
+        self.remove_cell_links(&cleared, Some(rows));
         locked
     }
 }
@@ -554,6 +558,8 @@ impl Project {
             report.not_numbers += paste_column(column, &block, &cells);
         }
         ws.cell_formulas.retain(|f| !(pasted.contains(&f.column) && block.contains(&f.row)));
+        // A pasted cell is no longer linked (T211), or its source would overwrite it.
+        ws.remove_cell_links(&pasted, Some(block));
         if !formulas.is_empty() {
             report.formulas = self.paste_cell_formulas(formulas);
         }

@@ -65,7 +65,7 @@ How to read the table: Origin groups the folders as Data Exploration, Data Manip
 | m2w | Data Manipulation/Gridding | XYZ gridding or worksheet/matrix conversion | P2 |
 | r2m | Data Manipulation/Gridding | XYZ gridding or worksheet/matrix conversion | P2 |
 | w2m | Data Manipulation/Gridding | XYZ gridding or worksheet/matrix conversion | P2 |
-| wexpand2m | Data Manipulation/Gridding | XYZ gridding or worksheet/matrix conversion | P2 |
+| wexpand2m | Data Manipulation/Gridding | XYZ gridding or worksheet/matrix conversion (done, T818) | P2 |
 | xyz_regular | Data Manipulation/Gridding | XYZ gridding or worksheet/matrix conversion | P2 |
 | xyz_renka | Data Manipulation/Gridding | XYZ gridding or worksheet/matrix conversion | P2 |
 | xyz_renka_nag | Data Manipulation/Gridding | XYZ gridding or worksheet/matrix conversion | P2 |
@@ -366,7 +366,7 @@ How to read the table: Origin groups the folders as Data Exploration, Data Manip
 | polyarea | Mathematics | Area enclosed by a polygonal curve (Argos: Polygon Area, measured 2026-11-13 and T729, `analysis-curve-math.md` section 4) | P1 |
 | reflection | Mathematics | Reflect data across an interval | P2 |
 | rnormalize | Mathematics | Normalize worksheet columns in place | P1 |
-| specialflt2 | Mathematics | Matrix operation | P2 |
+| specialflt2 | Mathematics | Matrix operation (done, T755, not measured) | P2 |
 | sph2cart | Mathematics | System, scripting or housekeeping utility | P2 |
 | spline | Mathematics | Cubic spline interpolation at supplied X values | P1 |
 | vcmath1 | Mathematics | Complex-vector conversion helper | P2 |

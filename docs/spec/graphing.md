@@ -676,7 +676,7 @@ Documented default: the Y column's comments row supplies the text, switchable by
 Scope: whole page, active layer, specific page, specific layer. Mode: reconstruct (rebuild from scratch) or update (keep manual text edits). Legend: one per layer or one for whole page. Entry order ascending/descending; plot order within layer ascending/descending. Hide entries for hidden plots (default on); hide entries for fit curves (default off). Which listed item is the default of mode and order: U10. A renamed legend becomes static.
 
 ### 6.3a What Argos does (2026-11-12)
-`Legend::text` holds the text as above (`None` is the automatic `\l(n) %(n)` per plot). Supported: `\l(n)` / `\L(n)` and `%(n)`, `n` a plot number or `l.p`, any literal text with the markup of section 7, one entry per line, `Legend::columns`. `%(n,@...)` options are accepted and ignored. Reconstruct Legend sets the text back to automatic. The text is written to .opj as it is and a text that is not the automatic one is read back; the number of columns has no place in the file and is named in the save notes.
+`Legend::text` holds the text as above (`None` is the automatic `\l(n) %(n)` per plot). Supported: `\l(n)` / `\L(n)` and `%(n)`, `n` a plot number or `l.p`, any literal text with the markup of section 7, one entry per line, `Legend::columns`. `%(n,@...)` options are accepted and ignored. Reconstruct Legend sets the text back to automatic; a title is kept apart from it ("Legend title"). The text is written to .opj as it is and a text that is not the automatic one is read back; the number of columns has no place in the file and is named in the save notes.
 
 ### 6.4 Frame, position
 Frame tab (none, line, shadow...), position by anchor corner, size, arrange vertical or horizontal, multi-column, line spacing %, `\sep:nn` gaps. Default frame and position of the stock template: UNKNOWN U11 ([REC] frame none, top-right inside layer). Argos's templates keep frame none. Legends that Origin saved in the owner's projects all have a black frame on a white background, so the .opj reader sets `Legend::frame` from the file (opj-format.md 10.8: the frame colour slot is `none` or not) and the legend is drawn with its frame in SVG, PNG, PDF, EPS and EMF; Plot Details > Legend has "Draw a frame". The kind of frame (shadow, marble) and the background colour are not modelled.
@@ -5570,6 +5570,70 @@ page break before each graph but the first. The page menu keeps Origin's one ite
 Word" (later versions) was not compared. `argos export project -o graphs.docx` does the same (`--graph` repeated
 or `--all-graphs`). Checked by opening the file in Word (Microsoft 365, through COM: 2 pages, 2 inline pictures
 468 pt wide, the captions Graph1 and Graph2).
+
+### 17.11b Paste Link in a graph: text and tables linked to worksheet cells (T756, 2026-12-22, from Origin's documentation, not measured)
+
+**What Origin documents** ([Linking Text Labels to Data and Variables](https://docs.originlab.com/origin-help/linkvar-textlabel/),
+[Inserting Tables in Graphs](https://docs.originlab.com/origin-help/graph-inserttable/),
+[Copying and Pasting Graphs inside Origin](https://docs.originlab.com/origin-help/copypaste-graph/); read through a search
+engine's extracts, the pages themselves could not be opened):
+
+- Copy a worksheet cell, then Paste Link while a text label is being edited: the label gets the worksheet cell
+  substitution `%([Book]Sheet,column,row[,format])` and follows the cell. Origin resolves it only while the label's
+  Link to (%,$), Substitution Level is 1.
+- Copy a range of cells, then Paste Link or Paste Link Transpose on a graph: a table linked to the cells. The column
+  label rows are not copied along.
+- Copy a graph page, then Paste Link on another graph: a linked picture of that graph.
+
+**In Argos:**
+
+- **Paste Link** and **Paste Link Transpose** are in a graph's Edit menu and the page's right-click menu, grey until
+  worksheet cells were copied (Copy; a Cut leaves nothing to link to, nor does copying or cutting a column label)
+  and while a copied column is deleted. They link to the worksheet cells last copied in Argos, also when a graph
+  object, or something in another program, was copied since. One copied cell gives a text label, a block a table
+  (T136) with a link in every cell; one empty cell is refused, as its text could not be seen or clicked. Edit puts it where Paste does (the last clicked point, else the middle
+  of the active layer), the right-click menu at the clicked point. One undo step. More than 1000 cells are refused.
+- **Text window:** Paste Link puts the one copied cell's link at the caret or over the selected text. It is grey
+  unless exactly one cell was copied, and is offered for text labels only. The preview shows the value.
+- **The link** is the text `%([Book1]Sheet1,B,3,W)` in the label. The format `W` shows the value as the worksheet
+  does; delete `,W` for every digit, or write another format (`.2`, `*4`; expression-language.md, "Worksheet cell
+  substitution"). It can also be typed by hand, in a label or in a cell of a table. The value is read each time the
+  graph is drawn, on screen and in exports.
+- **`W` is what the worksheet shows**, also for General (1234567, not 1.23457E6), dates and masked cells.
+- **What is left as typed:** a link that cannot be read (no such book, sheet or column), and everything inside
+  `\v(...)`, `\h(...)` and `\ww(...)`. Escapes in the cell's own text are drawn as escapes, as in names. A cell
+  text such as `Zn 50 %(1)` or `\l(1)` would become a plot's name or symbol; it is drawn as the cell has it
+  (unless its parentheses do not match).
+- **Changes of the project (2026-12-23):** a link means one cell, not a name. After every edit each link that no
+  longer finds the cell it meant before is written again: the row it moved to, a new name of its book, sheet or
+  column, or the sheet's or column's number when a name cannot be spelled in the notation (`Zn.1`, `5" disk`) or
+  belongs to another one too (`B` and `b`). It follows inserted, deleted, sorted, reversed and in-place filtered
+  rows, moved columns, and sheets moved within a book or to another one, in whatever form it was typed (short,
+  long or quoted name, number, a row such as `1+1`). A link into a calculated column or a mirror follows the
+  columns that one reads, when they all moved in the same way.
+  - The cell, its column, sheet or book is deleted: `#REF!`, also when a new one gets the same name.
+  - An analysis that runs again, or a file read again, puts new columns in the place of old ones: the link then
+    reads the new column of that name.
+  - Left alone: a label whose text the edit itself changed, a link that could not be read before the edit, and a
+    row given by a formula that reads cells.
+  - Worksheet links (T211, workbook-model.md 13j0) follow rows by the same rules; they end where a label's link
+    becomes `#REF!`.
+- **Files:** saved in `.argos` as the label's text. File > Save Window As on the graph takes the named workbooks
+  along (also one named by its long name); File > Append gives the links the new names of its books, and a link
+  that could not be read in the appended project becomes `#REF!`, so that it cannot find a cell of this one. A
+  graph template, and a label or graph pasted into another project, keep the notation as text: there the link reads
+  the book of that name, if there is one. Window Properties lists the graph among the
+  workbook's dependents. In `.opj` the notation is written as text, without the label's substitution setting, which
+  has to be turned on in Origin.
+
+**Argos's choices, not documented:** the format `W`, one text instead of a table for one cell, the place, the limit
+of 1000 cells, resolving without a switch per label, following names and rows, `#REF!`, the cell's text taken as
+text.
+
+**Not done:** Paste Link of a copied graph page (a linked graph object on a graph); links in axis titles and legends;
+a plain Paste of cells as fixed text or as a table; a link per batch copy (Duplicate with New Sheets keeps the
+first book's cells). Paste Special stays grey, see the brief T756.
+
 ### 17.12 Extract Data in Region (T355, Origin 2024b feature, not measured)
 
 Origin 2024b copies the data inside rectangular, oval or freeform regions drawn on a graph to a worksheet; Origin 2016
@@ -6352,18 +6416,20 @@ Options... offers. Do not read Argos's layout below as Origin's.
   own, so a filtered sheet shows its gaps in the numbering. Cell texts are the column's display
   format as the grid shows it (`Column::shown_text`: General shows up to 5 decimals, date/time and
   other formats as set); numbers are right-aligned, text left-aligned. Text longer than its cell is
-  cut (not wrapped). Grid lines, a grey head and row-number column, the label rows pale yellow as on
-  screen.
+  cut (not wrapped, unless Set Data Style says so) and ends in "…" (`gui-look.md`, T754). Grid lines,
+  a grey head and row-number column, the label rows pale yellow as on screen.
 - Measures (points): font 8, row 12, column width = characters x 50/8 (the sheet's own column width
-  in characters, 8 by default), row-number column 30, footer line 16. On screen rows are 16 px and 8
+  in characters, 8 by default), row-number column 30 (more from row 100,000 on), footer line 16. On screen rows are 16 px and 8
   characters 67 px; the print values are Argos's choice, not measured.
 - Page breaking (`paginate`, pure and tested): rows go down first, each page takes
   `floor((area height - footer - head) / row height)` rows (at least one); then the next band of
   columns starts at the first row again, the row-number column repeated on every page. A band takes
   columns while they fit the area width (at least one, so a column wider than the page gets a page
-  of its own and its text is cut). Page order is down, then across. An empty sheet is one page.
+  of its own and its text is cut at the page's edge, with "…"). Page order is down, then across. An
+  empty sheet is one page.
 - Page numbers: "Page n of m" at the bottom left under each page's table (Argos's choice; Origin's
-  behaviour is unmeasured).
+  behaviour is unmeasured). It may be wider than the table, and stands at the bottom of the page when a row is
+  higher than the page (T754).
 - Output: Windows plays one enhanced metafile per page (`render_sheet_emf_pages`) with
   `StartPage`/`EndPage` per page inside one document; the Print dialog offers a page range (from/to)
   when there are several pages. Origin's column/row ranges and selection are not offered. Elsewhere
@@ -7933,7 +7999,7 @@ Pasted into an untouched graph of the same data and read back (changed propertie
 ### 26.7 What Argos takes from this (T72)
 
 - The format clipboard has a type: Page, Axis or Legend; the paste command offered follows the type (Paste Format for a page format, Paste Format To for an axis format; Edit > Paste Format... opens Apply Formats).
-- Build the measured lists as they are (26.2) and the property groups of 26.3 and 26.4; undo text "Apply Theme". Choices that were not measured (Symbol, Line and Fill, Text, Page Background, Legend Translation Mode, legend paste, mismatched plots and layers) are Argos's own: plot formats go to plots by index with surplus plots left alone; the target layer is the active one; say so in the item's status.
+- Build the measured lists as they are (26.2) and the property groups of 26.3 and 26.4; undo text "Apply Theme". Choices that were not measured (Symbol, Line and Fill, Text, Page Background, Legend Translation Mode, legend paste, mismatched plots and layers) are Argos's own: plot formats go to plots by index with surplus plots left alone, and layers to layers by index (26.8); an axis format goes to the chosen axis, or to the axes that the page menu (26.14) or Apply To (26.20) names, in every layer; say so in the item's status.
 
 ### 26.8 As built (T72 step 2)
 
@@ -8062,10 +8128,10 @@ paste is one undo step ("Apply Theme", as the other pastes). Title Dimensions fo
 ### 26.14 Page Paste Format To with an axis format (T174, 2026-11-19, not measured)
 
 With an axis format copied, the page's right-click menu shows Paste Format To ▸ Bottom Axes ▸, All X Axes
-▸, All Axes ▸, All ▸ (26.2; Origin's second level was not opened, and OriginLab's Copying and Pasting
-Formats page does not name these targets). Argos's meanings: **Bottom Axes** the X axis of every layer that
-is drawn at the bottom (not moved to the top, not hidden); **All X Axes** every layer's X axis; **All Axes**
-every layer's X and Y axes. Each opens the axis groups of 26.13 (Tick Direction ... Styles, Scales, Title
+▸, All Axes ▸, All ▸ (26.2; Origin's second level was not opened). Argos's meanings: **Bottom Axes** the X
+axis of every layer whose X axis is at the bottom (not moved to the top, not switched off); **All X Axes** every
+layer's X axis; **All Axes** every layer's X and Y axes. A layer that is hidden as a whole is changed too. Joints of
+touching panels are kept as in 26.21. Each opens the axis groups of 26.13 (Tick Direction ... Styles, Scales, Title
 Text, All, with Title Dimensions added in 26.17), pasted onto each of those axes as on one axis; the whole paste is one
 undo step ("Apply Theme"). The first-level **All** is another list and is told apart from All Axes (26.20).
 
@@ -8242,6 +8308,59 @@ position. Argos text
 labels have no box, so Border and Fill change no label. The plot menu has Copy Format greyed (Argos
 has no plot format) and, with an axis or legend format, the seven entries. Each paste is one
 "Apply Theme" undo step; an entry that changes nothing adds none.
+
+OriginLab's [FAQ-713](https://docs.originlab.com/quick-help/set-same-size-label/) also starts from a copied text label
+(Paste Format To > All > Font, for all labels of all layers); Argos's clipboard has no label format, and that case was
+not measured.
+
+### 26.21 Apply Formats: check boxes, Apply Scope, and graph and axis formats crossing (T72, 2026-12-22)
+
+**Measured before (26.2, 26.5):** for an axis format the window lists All (ticked, the others greyed meanwhile), Line,
+Colors, Scales, Tick Direction, Tick Labels, Thickness, Title Dimensions, Ticks, Title Styles, Styles and Title Text; the
+scope is "Selection" with an axis selected and "Active Graph" with the page active, "and then" Apply To, with "Bottom
+Axes". Argos reads this as Apply To belonging to Active Graph; whether Origin also shows it for Selection is not recorded.
+
+**Documented** (OriginLab's
+[Copying and Pasting Formats](https://docs.originlab.com/origin-help/copypaste-format/) and its blog on
+[consistent axes](https://blog.originlab.com/make-graphs-consistent-axis), read as search excerpts on 2026-12-22): one
+unticks All and ticks the wanted groups; Apply Scope also offers All Graphs in this Folder and All Graphs in this
+Project; Apply To also offers Left Axes; an axis format is pasted onto a graph by a right-click with no axis selected
+and a choice of the target axes.
+
+**In Argos** the window for an axis format has these twelve boxes in this order, a group greyed when the copy does not
+hold it (26.13), and nothing ticked at first once All is off (choice). Apply is grey while there is nothing to paste. The
+scope starts as measured and follows the selection until one is chosen. Selection pastes onto the selected axis. The other
+scopes paste onto the Bottom Axes (26.14) or the Left Axes (the Y axis of every layer whose Y axis is at the left, not
+moved to the right or switched off) of each graph they reach, in hidden layers too. Before this change Active Graph reached the active layer only. A graph format has the same scopes
+without Selection. However many graphs are reached, a paste is one Apply Theme undo step that holds the graphs that
+change, and none when nothing changes. The open window works on the
+graph that is active at the time. While the active window is not a graph, or that graph has been deleted, Apply is grey
+for every scope and the window says so; File > New and opening a project close it.
+
+**All** is Argos's choice here, not measured: it pastes what the axis menu's All pastes (styles, scale and title
+offsets), which is less than ticking all eleven groups. The title's text and whether it is shown (Title Text), and the tick
+labels' display (Tick Labels: shown or hidden, angle, number format, prefix, suffix, minor labels, end label), stay as they
+are. All is ticked at first, and with a folder or project scope it would otherwise give every graph the same title. The
+window says so under the box. The measurement of 26.4 lists the line colour, the tick label size and colour and the
+scale, and no title text; it does not say that the text was looked at.
+
+**Touching panels** (Argos's choice, not measured). The scopes other than Selection, and the page menu's targets, leave
+the joints of panels as the layout made them (15.4 steps 5 and 6, and merged graphs). Where another layer's frame
+touches the side an axis is drawn on, tick labels and a title that are hidden stay hidden; ticks that point in take the
+pasted direction turned in; ticks that are off stay off. A last tick label left out for the next panel stays out. Panels
+count as touching when they share the edge in full. The other parts paste there as well. An axis chosen itself, by
+Selection or its own menu, takes the format as it is.
+
+**Crossing.** An axis format reaches a graph through Paste Format To (26.14) and these scopes. A graph format never goes
+to a single axis: the axis menu shows Paste Format To only with an axis, legend or plot format on the clipboard (measured, 26.20), and
+the window offers no Selection for a graph format.
+
+**Not measured:** whether "this Folder" takes subfolders (Argos: no); the complete lists of Apply Scope and Apply To
+(Argos offers only the names seen or documented; a post on OriginLab's forum, seen by the reviewer as a search excerpt and not
+found again in a second search, also names a scope "Specify Graphs", which Argos does not have); the scope Origin starts with for a graph format while an axis is
+selected; whether Active Graph's Bottom Axes covers every layer (OriginLab says so of the page menu's All Line Plots,
+which it uses to reach all layers). Not built: holding Shift on a Paste Format To entry, which OriginLab says opens this
+window; the window's Theme File, Save and pencil parts.
 
 ## 27. Colour scales and bubble scales: Graph > New Color Scale, legend Add Color Scale / Add Bubble Scale (T80)
 
@@ -9524,6 +9643,22 @@ standard deviation, sum of Z and FWHM, updated as the region moves. Argos's firs
   statistics of Z. Too few boundary cells for a plane (or all on one line) leave the zero base.
 - **Not done:** free-hand regions. [Origin 2D Integration Gadget](https://www.originlab.com/doc/Origin-Help/surface-integ-gadget)
 
+## Go To in the Gadgets menu: Gadgets > Go To... (T757, 2026-12-22, **not measured**; stays grey)
+
+The entry came into Argos's menu from the list of functions in Origin's Data Exploration folder (ui-command-map A5), which
+fills the Gadgets menu; that list is not a transcript of the menu. The only "Go to" function in the folder is `dlgRowColGoto`
+(xfunction-index), the worksheet's row and column dialog.
+OriginLab [describes it](https://www.originlab.com/doc/X-Function/ref/dlgRowColGoto) as scrolling a worksheet to a row or
+column, opened by Edit > Go to or Ctrl+G; Argos has it there (gui-look, "Go To"). OriginLab's
+[list of gadgets](https://www.originlab.com/doc/User-Guide/Gadgets) has none named Go To, and no search of its site found one
+(search excerpts, 2026-12-22). The nearest documented thing on a graph is the
+[Vertical Cursor](https://docs.originlab.com/origin-help/gadget-verticalcursor/)'s Move Cursor to X, which is part of that
+gadget; Argos's X box does it.
+
+So there is no documented behaviour to build. **To measure:** open the Gadgets menu of a graph in full (last item: the
+chevron) and see whether Go To... is in it. If it is not, the entry should go from Argos's menu. If it is, note whether it is
+greyed, and what it opens with a line graph active: the worksheet dialog, for the plot's sheet, or something else.
+
 ## Step and spline line plots: Plot > Line > Horizontal Step, Vertical Step, Spline Connected (T63 groups A and B, 2026-11-19, **not measured**)
 
 Origin 2016's Plot > Line submenu has these three items under Line. Origin's COM class was
@@ -9610,32 +9745,49 @@ unregistered, so Origin's own templates for them were not checked.
   place among the axes (the default). One undo step each ("Bring axis title to front", "Push axis
   title to back"). Picking still tries labels before titles.
 
-## Legend title: Add Legend Title (T751, 2026-12-22, **not measured**, Argos's design)
+## Legend title: Add Legend Title (T751, T747, 2026-12-22, **not measured**, Argos's design)
 
 Origin's public pages do not describe this entry, and Origin 2016 does not have it. The OriginLab forum
 ([Legend title](https://my.originlab.com/forum/topic.asp?TOPIC_ID=47919)) advises a line above the entries.
+The [release notes of Origin 2024](https://www.originlab.com/ReleaseNotes/index.aspx?v=2024) list, as a
+corrected fault, that text before the legend entries is kept when a legend is reconstructed or updated; an
+older Origin removes such a line on Reconstruct. (Both read as search extracts, not as pages.)
 
+- **Stored apart:** `Legend::title`, in the notation of the legend text and saved only when set. It is no part
+  of `Legend::text`, so the entries of an automatic legend with a title go on following the plots.
 - **Entry:** Graph > Legend > Add Legend Title..., for the legend that lists the active layer's plots, and
-  the same entry in the legend's right-click Legend submenu. It opens the legend text editor with the line
-  `Legend Title` on top, selected. OK or Apply is one undo step ("Edit legend text") and shows a hidden
+  the same entry in the legend's right-click Legend submenu. It opens the legend editor with `Legend Title`
+  in the Title box, selected. OK or Apply is one undo step ("Edit legend text") and shows a hidden
   legend. The entry is grey when no legend lists a plot of the layer, when the layer with that legend is
   hidden, and for a parallel plot's legend.
 - **Which legend:** the active layer's own when it is shown. Otherwise the shown legend with "Layers in this
-  frame" of a layer in the same frame, or else the first such legend, or else the layer's own hidden one.
-- **What can be a title:** the first line of the legend text when it has text and no `\l(n)` or `%(n)`
-  (`argos_plot::legend_title`). A legend with such a line gets no second: that line is selected and becomes
-  the title on OK. An empty first line becomes the title.
-- **Stored flag:** `Legend::title_row`, set only by this entry's OK or Apply and saved only when set. Text typed
-  in another way sets no flag, so older files and headings over each column draw as before. Edit Legend
-  Text, Update Legend and Copy Format > All keep the flag. Automatic text, Reconstruct Legend and an edit that
-  deletes the title line clear it.
-- **Several columns:** with the flag, a title over lines that refer to plots stands above all columns, at
-  the left, and the entries fill the columns as without it. A wider title widens the frame, not the columns.
-  Without the flag the first line takes the first place of the first column, like any entry.
-- **Update Legend** keeps the title. **Reconstruct Legend** removes it with all other custom text.
-- **Automatic text in drawn order:** the automatic text that the editor and Update Legend use lists the last plot
-  first for stacked and floating columns and horizontal bars, as the legend is drawn. A line refers to
-  plots by number only: `50 %(v/v)` is text, and `\l(1,s:5)` refers to plot 1.
+  frame" of a layer in the same frame, or else the first such legend, or else the layer's own hidden one. Edit
+  Legend Text, Reconstruct Legend and Update Legend of the Graph menu mean the same legend; where Add
+  Legend Title is grey they work on the active layer's own.
+- **Edit and remove:** the Title box above the text in the legend editor (Edit Legend Text...), and Title in
+  Plot Details > Legend. An empty or blank box is no title. In the editor the format buttons and keys work on the
+  box that has the caret. "Automatic text" is about the entries only.
+- **No second title:** when the legend has a title, the entry selects it. Without one, a first line of the
+  legend's own text that has text and no `\l(n)` or `%(n)` is taken as the title on OK
+  (`argos_plot::legend_split_title`); an empty first line is dropped. Entries that are then the automatic ones
+  become automatic. Nothing else turns a line into a title: text typed or read from a file keeps
+  its first line as an entry and draws as before, also a heading over each column.
+- **Drawing:** the title stands in the legend's font above all columns, at the left; the entries fill the columns
+  as without it. In a legend with one column it looks the same as a first line of the text. A wider title
+  widens the frame, not the columns. It may name plots (`%(1)`) as the entries do.
+- **Reconstruct Legend and Update Legend keep the title.** So does Update Legend on Source Graph of a fit. A
+  heading in the legend's own text is no title and goes on Reconstruct.
+- **Elsewhere:** Copy Format > All and the legend's Copy take the title along, Find in Project finds it as
+  Legend, and an `.opj` file holds it as the first line of the text. Saving a titled legend as `.opj` always writes
+  the companion (`.opj.argos`), which keeps the title and the automatic entries; read without it, the title comes
+  back as that line and the entries as fixed text.
+- **Older files:** a project of 2026-12-22 that marked the first line of the text as the title (`title_row`, never
+  in a release) opens with that line as the title, when it names no plot and the lines below it do. An Argos from
+  before this change opens a new file without the title, and saving there removes it.
+- **Automatic text in drawn order:** the automatic text that the editor, Plot Details and Update Legend use lists
+  the last plot first for stacked and floating columns and horizontal bars, as the legend is drawn
+  (`Legend::drawn_text`). A line refers to plots by number only: `50 %(v/v)` is text, and `\l(1,s:5)` refers
+  to plot 1.
 
 ## Aligning drawn objects and text: Object Edit toolbar Align, Make Same Width/Height (T159, 2026-11-19, from Origin's documentation, **not measured**)
 

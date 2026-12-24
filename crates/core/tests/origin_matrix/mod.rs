@@ -11,6 +11,7 @@ use argos_core::ColumnId;
 use argos_core::column::{Column, ColumnData, Designation};
 use argos_core::matrix::{FlipDirection, MatrixSheet, Rotation};
 use argos_core::matrix_convert::{ColumnParam, LabelSource, W2mOptions, XyLayout, worksheet_to_matrix, xyz_to_matrix};
+use argos_core::matrix_expand::{ExpandOptions, ExpandOrder, expand_to_matrix, parse_factor};
 use serde_json::Value;
 
 /// The `key:=value` words of an Origin command line.
@@ -82,6 +83,18 @@ pub fn matrix_of(book: &Book, args: &Value) -> Result<MatrixSheet, String> {
         let (x, y, z) = (book.col(args, "xc")?, book.col(args, "yc")?, book.col(args, "zc")?);
         let _ = cmd;
         return xyz_to_matrix(&x, &y, &z, "MSheet1").map_err(|e| e.to_string());
+    }
+    if !args["expand"].is_null() {
+        let order = match args["order"].as_str() {
+            Some("col") => ExpandOrder::Columns,
+            _ => ExpandOrder::Rows,
+        };
+        let cols = columns(book, args);
+        let refs: Vec<&Column> = cols.iter().collect();
+        return parse_factor(&args["expand"].to_string())
+            .and_then(|factor| expand_to_matrix(&refs, None, &ExpandOptions { factor, order }, "ExpandMat1"))
+            .map(|(m, _)| m)
+            .map_err(|e| e.to_string());
     }
     let cmd = args["w2m"].as_str().ok_or("the case has no w2m or xyz argument")?;
     let cols = columns(book, args);

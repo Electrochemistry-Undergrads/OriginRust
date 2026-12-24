@@ -9,9 +9,10 @@ without a visible effect, runs on over its empty neighbours.
 **Size:** S. **Source:** greyed inventory package B5 (Set Data Style: Wrap Text).
 **Spec:** `docs/spec/gui-look.md` (Set Data Style).
 
+Print and worksheet image export show the lines since [T754](T754-sheet-text-print-export.md).
+
 ## Left
 
-- Wrapped lines in print and worksheet image export (they keep one line, as for Rich Text and Float).
 - Reading `wrapText` from `.xlsx`: the Excel import reads no cell formats at all. Export writes it.
 - Wrap Text for column label rows and as a worksheet default (Worksheet Properties > Format).
 - A direct way to set one row's height (dragging the row's border); a wrapped row grows only through

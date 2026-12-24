@@ -19,9 +19,7 @@ fn std_normal() -> Normal {
 }
 
 fn mean_sd(v: &[f64]) -> (f64, f64) {
-    let n = v.len() as f64;
-    let mean = crate::util::mean(v);
-    (mean, (v.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (n - 1.0)).sqrt())
+    (crate::util::mean(v), (crate::util::spread(v) / (v.len() as f64 - 1.0)).sqrt())
 }
 
 /// Result of one test.
@@ -41,7 +39,7 @@ fn poly(coef: &[f64], x: f64) -> f64 {
 pub fn shapiro_wilk(data: &[f64]) -> Option<TestResult> {
     let x = clean(data);
     let n = x.len();
-    if !(3..=5000).contains(&n) || x[n - 1] - x[0] < 1e-19 {
+    if !(3..=5000).contains(&n) || crate::util::flat(&x) {
         return None;
     }
     let nf = n as f64;
@@ -425,7 +423,7 @@ pub fn dagostino(data: &[f64]) -> DAgostino {
     let mean = crate::util::mean(&x);
     let m = |k: i32| x.iter().map(|v| (v - mean).powi(k)).sum::<f64>() / nf;
     let (m2, m3, m4) = (m(2), m(3), m(4));
-    if m2.is_nan() || m2 <= 0.0 {
+    if m2.is_nan() || crate::util::flat(&x) {
         return none;
     }
     let norm = std_normal();

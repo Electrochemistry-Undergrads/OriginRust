@@ -25,6 +25,7 @@
 
 use crate::distfit_p::{GofP, ad_p, ks_modified_p};
 use crate::normality::{kolmogorov_cdf, origin_kolmogorov_smirnov_p};
+use crate::util::flat;
 use statrs::distribution::{ContinuousCDF, Gamma, Normal};
 use statrs::function::gamma::{checked_gamma_lr, digamma, ln_gamma};
 
@@ -322,7 +323,6 @@ fn valid(family: Family, params: Vec<f64>) -> Result<Vec<f64>, FitError> {
 /// The maximum likelihood estimates of `family` for the numbers of `data` (missing values are ignored).
 pub fn estimate(family: Family, data: &[f64]) -> Result<Vec<f64>, FitError> {
     let x = prepared(family, data)?;
-    let flat = |v: &[f64]| v.iter().all(|a| *a == v[0]);
     match family {
         Family::Normal => {
             if flat(&x) {
@@ -333,7 +333,7 @@ pub fn estimate(family: Family, data: &[f64]) -> Result<Vec<f64>, FitError> {
         }
         Family::Lognormal => {
             let l: Vec<f64> = x.iter().map(|v| v.ln()).collect();
-            if flat(&l) {
+            if flat(&x) || flat(&l) {
                 return Err(FitError::NoSpread);
             }
             let m = mean(&l);

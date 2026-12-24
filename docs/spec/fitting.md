@@ -170,7 +170,7 @@ Argos's window (`crates/app/src/dialogs/fit.rs`):
 - Same tabs; Settings has the list Function Selection, Data Selection, Fitted Curves, Find X/Y, Advanced, Output. Category and Function drop-downs live on Function Selection, the weights, column and rows on Data Selection.
 - Buttons: 1 Iteration, Fit until converged and Revert (Revert is ours) keep the window open and work on the Parameters table on a copy of the project; Fit and Done write the results through one `Document::edit` ("Fit", one undo step) and close; Cancel closes without writing.
 - Fit writes with the table values as starting values and the dialog's iteration limit. Done writes with `max_iterations = 0` (the engine makes no step and reports the starting values) unless the table equals the values at which the last trial converged, in which case it runs normally and one pass confirms the convergence. A line or polynomial has no iterations; Fit and Done are the same.
-- Fitted Curves: Number of Points (default 1000), X range (the input data range, or a custom Min/Max), Plot on Source Graph, Update Legend on Source Graph (drops hand-written legend text of the layers that receive the curve so the legend lists it), and the bands. Not offered: plot type, stacking with the residual-vs-independents plot, preview on the source graph, plotting in the report table.
+- Fitted Curves: Number of Points (default 1000), X range (the input data range, or a custom Min/Max), Plot on Source Graph, Update Legend on Source Graph (drops hand-written legend text of the layers that receive the curve so the legend lists it; a legend title stays), and the bands. Not offered: plot type, stacking with the residual-vs-independents plot, preview on the source graph, plotting in the report table.
 - Find X/Y: a page with a note only. Output: a page describing where results go; Origin's choices of sheet names, tables and arrangement are not offered.
 - Lower panel (fold with the "Hide lower panel" button): Fit Curve (data as dots and the curve at the table values, drawn with the egui painter, made by a fit with no iterations on a copy), Residual, Formula, Messages. Not offered: Sample Curve, Function File, Hints.
 - Weights (Data Selection): None, error bars (1/err^2), 1/|y| and Direct with a weight column chosen from the sheet; the box "Scale Error with sqrt(Reduced Chi-Sqr)" is on the Advanced page (on by default, ignored without weights). "Also fit" lists the other Y columns of the sheet; with one ticked a choice appears: Independent Fit or Global Fit (the Parameters tab then has a Shared column). Quick fits open the same window with a title of their own, the category locked and the function list cut to their functions. Section 10.
@@ -184,6 +184,7 @@ Source: `fitcmpmodel result1:=[Book]FitNL1 result2:=[Book]FitNL2 aic:=1 bic:=1 f
 - AICc = `n ln(rss/n) + 2k' + 2k'(k'+1)/(n-k'-1)` (undefined, left empty, when `n - k' - 1` is not positive; the last term only while `n/k' < 40`, see Rank Models below). Akaike weight `exp(-d/2) / sum exp(-d_i/2)`, `d` = AICc minus the smaller one. The preferred model is the one with the smaller AICc. Matches to 1e-12 (AICc) and 1e-9 (weights).
 - BIC = `n ln(rss/n) + k' ln n`; Origin also gives the BIC minus the smaller BIC. A difference of 2 or less is "Inconclusive", otherwise the smaller BIC wins.
 - F-test: the model with more degrees of freedom is the null model; `F = |(rss0 - rss1)/df1| / (rss1/df2)` with `df1` the difference of the degrees of freedom and `df2` those of the other model. Prob>F from the upper tail of F(df1, df2); below 0.05 the model with fewer degrees of freedom is preferred, otherwise the null model. Equal degrees of freedom give "No conclusion". Origin's printed Prob>F is off the exact upper tail (scipy and our value agree) by up to 4e-6 relative, and 1.6e-4 for probabilities near 1e-13; the test tolerances are 1e-5 and 1e-3.
+- A model without residuals (T762, own rule, not measured) has an AIC and a BIC of minus infinity and is preferred to one with residuals, F is infinite and p 0. Two such models give "No conclusion", no F, and share the Akaike weight; Rank Models lists the one with fewer parameters first. Compare Datasets has no F if the pooled fit has no residuals either.
 - The conclusions list one row per comparison that was switched on, in the order AIC, BIC, F-test; the test compares our verdict with each.
 
 Argos: `Project::compare_models(a, b)` fits both requests' models to the same Y column without placing their own report sheets and writes one sheet `FitCompare<n>` (Quantity, Model 1, Model 2, Text columns: points, parameters, degrees of freedom, residual sum of squares, AICc and weights, BIC and difference, F, df1, df2, Prob>F, the three conclusions, warnings). Analysis > Fitting > Compare Models... chooses the Y column and two models (Linear, Polynomial of order 2 or 3, any built-in function; default settings, no weights). `argos fit --model M --compare M2`.
@@ -583,6 +584,60 @@ Analysis > Fitting > Nonlinear Implicit Curve Fit... fits `f(x, y, params) = 0` 
   - Points on one line up to the rounding of their numbers: status "degenerate data", no parameters. Points that several ellipses fit equally well (the corners of a square): "the points do not determine one ellipse".
   - Own starting values are followed to the minimum they lead to; a note says when the automatic ones reach a smaller sum of squares. If they lead to no finite curve, the automatic ones are used.
 - Not measured: Ellipse and PlaneMod runs, weights, the Levenberg Marquardt choice, iteration counts, fixed parameters, what the 3859 rows of `FitNLCurve1` are (the implicit curve f = 0 on a grid of the range is the natural reading) and the window's other pages.
+
+## 19. Orthogonal distance regression: errors in X and in Y (T764)
+
+**Origin, documented, not measured** ([theory](https://docs.originlab.com/origin-help/nlfit-theory/),
+[tutorial](https://docs.originlab.com/tutorials/nonlinear-fitting-using-orthogonal-regression/),
+[FAQ-258](https://docs.originlab.com/quick-help/nlfit-x-err/)): the fit window's Iteration Algorithm offers Levenberg
+Marquardt and Orthogonal Distance Regression (Pro). The second moves the X values as well as the parameters, with a
+weight for X and one for Y; the error columns of the sheet are taken for them by themselves. It is ODRPACK95. The pages
+give no formula of their own for its R-square, degrees of freedom, errors or bands.
+
+**What is minimised** (`argos_fit::odr::fit_odr`): `sum ((f(x_i + d_i; b) - y_i) / sy_i)^2 + (d_i / sx_i)^2` over the free
+parameters `b` and one shift `d_i` per point.
+
+- `sx` is the X error. Without an X-error column it is 1 for every point; 0 holds the point's X as it is; a negative one
+  counts as its size; a missing one leaves the point out. All X errors 0 is the ordinary fit.
+- `sy` comes from the weighting as in section 3 (`1/sqrt(w)`; 1 without weights; an instrumental error of 0 is refused).
+- A warning in the report says when the errors of X or Y were not given, since the result depends on their ratio.
+
+**How.** For given parameters each shift is a problem of its own: the point of the curve nearest to the data point in
+units of its errors. All parts of the curve that can hold it are searched (the data's X values, points between them and
+points beyond both ends), then Newton steps. What is left is Levenberg-Marquardt over `b` alone, with the residual
+`sqrt(W) (y - f + s d)` and the weight `W = 1 / (sy^2 + s^2 sx^2)`, `s` the slope of the curve at `x + d`. The work grows
+linearly with the points (5000 points of a Gauss curve: 0.8 s in the development build). There can be several minima. Four
+starts are tried and the lowest sum of squares wins: the starting values and the ordinary fit from them, each once with
+the whole curve searched on the way and once with every point held to the part of the curve next to it. Bounds hold: a parameter that presses
+against its bound is taken out of the step, so the others end at their best values (the ordinary fit copies Origin's
+clipping instead, section 3). Every column and every point is scaled, so units and offsets do not matter.
+
+**The report** is that of section 4 with
+
+- residual sum of squares: the minimum itself, X part included (ODRPACK's `sum_square`); degrees of freedom: points minus
+  free parameters; reduced chi-square: their ratio (`res_var`);
+- covariance `(J'WJ)^-1`, which is the parameters' part of the inverse over parameters and shifts, times the reduced
+  chi-square unless Scale Error is off (ignored without Y weights, as everywhere);
+- R-square `1 - RSS/TSS` and the ANOVA with the Y weights in the total. The straight line with X error (section 12) puts
+  `W` there: same line, errors and sum of squares, another R-square. Neither is measured;
+- fitted values at the observed X and residuals `y - f(x)`, so the residual column is not what the sum is made of;
+- points on the curve up to the rounding of X and Y: sum and errors are 0 (`rounding.rs`);
+- the confidence band is `g' C g` of this covariance; the prediction band is for a new Y at a known X (no X error in it);
+- the model is named "Gauss (ODR)"; the statistics sheet has rows Iteration algorithm and X errors (the column).
+
+**Where.** Fit window: Iteration Algorithm on Function Selection; choosing it turns the weighting to the error bars if the
+column has some; Data Selection then has X errors (the sheet's own, or any column). `argos fit --algorithm odr --xerr
+COLUMN --weight instrumental --yerr COLUMN`; MCP `fit` `algorithm`, `xerr`. `--algorithm simplex` came with it. The own
+X-error column is the one after the Y column, else the one after its X column (now also for section 12). Several Y columns
+are fitted one by one. `argos fit --compare` and `--rank` (MCP too) work with it; the windows Compare Models, Rank Models
+and Compare Datasets have no algorithm choice.
+
+**Refused with a message:** Linear and Polynomial (use Fit Linear with X Error, or the function Line), ROUT, a global fit, a
+surface, a comparison of an ODR fit with another one, `--xerr` without the algorithm.
+
+**Checked** (none of it is Origin): `crates/fit/tests/odr_reference.rs` against scipy.odr (ODRPACK) and least_squares over
+parameters and shifts (`tools/odr-ref.py`): York's line, decay, peak, steep sigmoid, X errors of 0 at some points, X = 45000,
+X in 1e-9 and Y in 1e8. The brief [T764](../tasks/T764-odr-fit.md) has the random sweeps.
 
 ## Fitting Function Organizer (T105, measured 2026-11-16, Origin 2016)
 

@@ -392,6 +392,14 @@ to each row's numbers: Q1 2 2 2 3 3 1, median 4 3.5 6 4 5.5 1, Q3 7 5 7 6 8 1. I
 Min, Q1, Median, Q3, Max with empty long names. Argos's Statistics on Rows has Q1, Median and Q3 boxes (off by
 default; `analyze rowstats --add q1,median,q3`), written between Minimum and Maximum and named Q1, Median, Q3.
 
+**The other row quantities** (T763, documented, not measured:
+[The Statistics on Rows Dialog Box](https://www.originlab.com/doc/Origin-Help/DescStatsRow-Dialog)): the number of missing
+values, IQR, variance, skewness, kurtosis, CV, sums of squares, mean absolute deviation, SD times 2 and 3, geometric mean and
+SD, mode, harmonic mean, index of minimum and maximum (the place among the chosen columns), range, median absolute deviation
+and robust CV are boxes in Statistics on Rows and names for `analyze rowstats --add`. They are the formulas of Statistics on
+Columns (`analysis-tools.md` section 8) without weights and with the divisor n - 1, in new columns after the others. A row
+without a number has missing values in all of them.
+
 Argos: `Tool::SignTest`, `Tool::KsTwoSample`, `Tool::MedianTest`, `Tool::Friedman`, `Tool::Grubbs`, `Tool::Dixon`
 and `Tool::RowStatistics`; result sheets `SignTest1`, `KolmogorovSmirnov1`, `MedianTest1`, `Friedman1`,
 `Grubbs1`, `Dixon1`; command line `analyze sign | ks2 | mediantest | friedman | grubbs | dixon | rowstats`; menu
@@ -1358,6 +1366,12 @@ whose first k cases repeat a value (1, 1, 5, 9, 9, 13 and 1, 1, 1, 5, 9 with k =
 the repeated starting cases out (initial centres 1, 13, 5; 1, 5, 9; 1, 3, 2; 0, 10, 5; 9, 1; 2, 8), and Argos gives the
 same initial and final centres, sizes and memberships (`repeated_cases_among_the_first_k_as_origin`). Argos's refusal
 of an empty cluster is reached only when there are fewer distinct cases than clusters, which Origin refuses too (18.3a).
+
+### 18.3c Variables without error (T762, own rule)
+
+The sums of squares of the ANOVA follow the rounding limit of section 25. A variable that is equal within every cluster has an
+error of 0: F is infinite and Prob>F 0, or neither exists if the variable is a constant. With as many clusters as rows there are no
+error degrees of freedom and no F. A note says so. What Origin prints there was not measured.
 
 ### 18.4 Not measured
 
@@ -3314,6 +3328,11 @@ intensities (densitometry volumes measured elsewhere), one lane per row:
   Y error column) and the lanes (group, index, ratio, fold change). A new graph draws the mean fold changes as columns
   with SEM error bars and each lane's fold change as a point over its group.
 
+- **Lanes with equal ratios** (T762): a ratio carries the rounding of both bands and of the background, which counts the more the
+  closer the bands are to it. Lanes that differ by no more have an SD of 0. If that holds in every group there is no error: F is
+  infinite and every probability of groups that differ is 0; F does not exist if none do, and equal groups have a Tukey and a
+  Dunnett probability of 1 and no Welch test. A note says so.
+
 Checked against numpy and scipy (`tools/western-ref.py`, the tests in `crates/calc/src/western.rs`: three groups, ten
 lanes) to 1e-12 (probabilities to 1e-10). Band detection on a blot image, several loading controls, total-protein
 normalization and a test on log fold changes are not built.
@@ -3338,6 +3357,34 @@ Quantile regression ends with a walk along the edges of the linear programme fro
 grouped data reach the exact smallest loss. Where several lines share it, any of them may be given.
 
 Tests: `crates/calc/tests/independent_offsets.rs`.
+
+### 55.1 Spread that is only rounding (T762, own rule)
+
+The rounding limit of section 25 holds for every statistic divided by a spread or an error. Values that differ by no more than two
+units in the last place (0.3 and 0.1 + 0.2) have a spread of 0, and a spread of 1 at 1e12 is a real one.
+
+| Case | Result |
+|---|---|
+| A column that is constant but for rounding: t-test, normality, Grubbs, Dixon, correlation, ACF, change points, capability, PCA, ADF, KPSS, distribution fit, trendline | as for a constant column (refused, or the cell is empty) |
+| The same in descriptive statistics, statistics on rows, binned scatter, the Statistics and Quick Fit gadgets | SD 0, no skewness or kurtosis; slope 0 |
+| The same as the Y of a quantile regression with an intercept | no standard errors, no pseudo R-square |
+| Paired t-test, differences equal | standard error 0 and p 0; no test if they equal the difference that is tested. The rounding is that of the two columns, not of their difference |
+| Correlation, points on a line | r exactly 1 or -1, no p; r^2 = 1 - 1e-14 has one |
+| Partial correlation | refused if the controls give a variable (x = 2z + 1); a control that the others give (z3 = z1 + z2) adds nothing, but counts in the degrees of freedom as before; 1 or -1 without p if they leave the same of both (x = y + z) |
+| Two-level factorial and split-plot effects without error | p 0 for a term with an effect; effect 0 and no p for one without, so Lenth's margin does not compare rounding with itself. The subplot error is added up within the plots |
+| Stability batches on exact lines | p 0 where the lines differ, else 1 (pooled) |
+| qPCR, equal dCt in both groups | p 0 where they differ, else none. A standard curve of equal Ct has slope 0 and no efficiency |
+| ARIMA whose errors are only rounding | sum of squares and sigma^2 0, no standard errors, as for a constant series |
+| ADF on an exact trend, KPSS without residuals, change of the mean on an exact ramp | refused with the reason |
+
+`P(Q > q)` of the studentized range (Tukey) for a q above 60 used a number of panels that grew with q: 1e15 took hours. It is now
+integrated over the small scales that count, and is right for a large q with few degrees of freedom.
+
+Linear, polynomial, multiple and circle fits: `fitting-linear.md`, "Exact data". Not covered: results of an iteration that ends
+before the last digits (nonlinear curves other than a line, some ARIMA models, exponential smoothing, Cox, life data), the
+coherence of a signal at frequencies it does not hold, and ranks: numbers that differ in the last place are not tied.
+
+Tests: `crates/calc/tests/rounding_limits.rs`, `crates/fit/tests/exact_data.rs` (`tools/rounding-ref.py`).
 
 ## 5 Where results go (ADR 0005)
 

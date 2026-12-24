@@ -17,6 +17,8 @@
 use crate::Color;
 use crate::graph::{Axis, BackgroundStyle, Font, Frame, Graph, Layer, LineStyle, SymbolStyle, TextLabel};
 
+mod joints;
+
 /// One group of properties that a format holds.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Group {
@@ -209,8 +211,8 @@ struct LegendDimensions {
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 struct LegendText {
     text: Option<String>,
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    title_row: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    title: Option<String>,
 }
 
 /// What a legend's Copy Format (Styles, Dimensions, All) or Paste Format To chooses. What each paste
@@ -324,7 +326,7 @@ pub fn copy_legend(graph: &Graph, layer: usize, part: LegendPart) -> Option<Form
             dimensions: (part != LegendPart::Styles)
                 .then_some(LegendDimensions { position: legend.position, columns: legend.columns }),
             text: (part == LegendPart::All)
-                .then(|| LegendText { text: legend.text.clone(), title_row: legend.title_row }),
+                .then(|| LegendText { text: legend.text.clone(), title: legend.title.clone() }),
         })
     })
 }
@@ -526,12 +528,15 @@ impl AllKind {
     }
 }
 
-/// Which axes of a graph the page's Paste Format To reaches with an axis format (T174; Argos's
-/// meanings, not measured).
+/// Which axes of a graph the page's Paste Format To and the Apply Formats window's Apply To reach
+/// with an axis format (T174; Argos's meanings, not measured).
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum AxisTargets {
-    /// The X axis of every layer that is drawn at the bottom (not moved to the top or hidden).
+    /// The X axis of every layer whose X axis is at the bottom (not moved to the top, not switched
+    /// off), a hidden layer's too.
     Bottom,
+    /// The Y axis of every layer whose Y axis is at the left, a hidden layer's too (Apply Formats only).
+    Left,
     /// The X axis of every layer.
     AllX,
     /// The X and Y axes of every layer.
@@ -539,7 +544,8 @@ pub enum AxisTargets {
 }
 
 /// Page Paste Format To: [`paste_axis`] onto every axis of `targets`. False when the clipboard holds
-/// no axis format.
+/// no axis format. Labels, titles and ticks that touching panels hide or turn inward at their joint
+/// stay so ([`joints`]).
 pub fn paste_axes(graph: &mut Graph, targets: AxisTargets, clip: &FormatClip, part: AxisPart) -> bool {
     if !matches!(clip, FormatClip::Axis(_)) {
         return false;
@@ -548,11 +554,15 @@ pub fn paste_axes(graph: &mut Graph, targets: AxisTargets, clip: &FormatClip, pa
         for y in [false, true] {
             let take = match targets {
                 AxisTargets::Bottom => !y && graph.layers[layer].x_axis.side == crate::graph::AxisSide::Normal,
+                AxisTargets::Left => y && graph.layers[layer].y_axis.side == crate::graph::AxisSide::Normal,
                 AxisTargets::AllX => !y,
                 AxisTargets::AllAxes => true,
             };
             if take {
+                let joint = joints::Joint::of(graph, layer, y);
                 paste_axis(graph, layer, y, clip, part);
+                let l = &mut graph.layers[layer];
+                joint.keep(if y { &mut l.y_axis } else { &mut l.x_axis });
             }
         }
     }
@@ -658,7 +668,7 @@ pub fn paste_legend(graph: &mut Graph, layer: usize, clip: &FormatClip, part: Le
         && let Some(t) = &f.text
     {
         legend.text.clone_from(&t.text);
-        legend.title_row = t.title_row;
+        legend.title.clone_from(&t.title);
     }
     true
 }
@@ -1198,6 +1208,10 @@ mod tests {
         let mut b = g.clone();
         assert!(paste_axes(&mut b, AxisTargets::Bottom, &clip, AxisPart::Thickness));
         assert_eq!(widths(&b), [(3.0, base), (3.0, base), (base, base)], "a top X axis is not a bottom axis");
+        let mut left = g.clone();
+        left.layers[1].y_axis.side = crate::graph::AxisSide::Opposite;
+        paste_axes(&mut left, AxisTargets::Left, &clip, AxisPart::Thickness);
+        assert_eq!(widths(&left), [(base, 3.0), (base, base), (base, 3.0)], "a right Y axis is not a left axis");
         let mut x = g.clone();
         paste_axes(&mut x, AxisTargets::AllX, &clip, AxisPart::Thickness);
         assert_eq!(widths(&x), [(3.0, base), (3.0, base), (3.0, base)]);
@@ -1267,7 +1281,7 @@ mod tests {
             l.position = crate::graph::LegendPosition::Manual { x: 0.3, y: 0.7 };
             l.columns = 2;
             l.text = Some("first entry".into());
-            l.title_row = true;
+            l.title = Some("Run".into());
             l.text_color_follows_plot = true;
         }
         let paste = |part: LegendPart, with: LegendPart| {
@@ -1280,13 +1294,13 @@ mod tests {
         let d = paste(LegendPart::Dimensions, LegendPart::All);
         assert!(!d.text_color_follows_plot);
         assert_eq!((d.position, d.columns), (src.layers[0].legend.position, 2));
-        assert!(!d.title_row, "the title goes with the text");
+        assert_eq!(d.title, None, "the title goes with the text");
         assert_eq!((&d.font, &d.text), (&base.font, &base.text), "a Dimensions copy holds no styles or text");
         let a = paste(LegendPart::All, LegendPart::All);
-        assert!(a.text_color_follows_plot && a.title_row);
+        assert!(a.text_color_follows_plot && a.title.as_deref() == Some("Run"));
         assert_eq!((&a.font, a.columns, &a.text), (&src.layers[0].legend.font, 2, &src.layers[0].legend.text));
         let s = paste(LegendPart::All, LegendPart::Styles);
-        assert!(s.text_color_follows_plot && !s.title_row);
+        assert!(s.text_color_follows_plot && s.title.is_none());
         assert_eq!((s.frame, s.background), (base.frame, base.background), "Styles is not the background");
         assert_eq!((&s.font, s.position, &s.text), (&src.layers[0].legend.font, base.position, &base.text));
         let only = paste(LegendPart::Styles, LegendPart::All);

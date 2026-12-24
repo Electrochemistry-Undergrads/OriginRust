@@ -12,7 +12,7 @@ Convert to Standard Font Size stays grey (`N`): Origin offers it only for graphs
 Listed at commit `23ac847` (2026-11-15, `main` after T55) in the paused cloud session;
 recounted against its package tags during recovery.
 Formatting and layer gaps were checked in source during recovery; other labels retain the
-original inventory baseline. This is not a new runtime audit. **50 greyed items: 42 in the menu bar, 0 on the toolbars, 8 in context menus.** (On 2026-12-01 the 11 items that depend on OriginLab's websites or help were taken out of the menus, and Help > Check for Updates... now updates Argos through the installer.)
+original inventory baseline. This is not a new runtime audit. **46 greyed items: 38 in the menu bar, 0 on the toolbars, 8 in context menus.** (On 2026-12-01 the 11 items that depend on OriginLab's websites or help were taken out of the menus, and Help > Check for Updates... now updates Argos through the installer.)
 
 ## How to read and keep this file
 
@@ -75,7 +75,7 @@ Generated from the tagged lines below by `python3 tools/greyed-count.py --write`
 | `B2` | 1 |
 | `B3` | 0 |
 | `B4` | 0 |
-| `B5` | 3 |
+| `B5` | 1 |
 | `B6` | 7 |
 | `B7` | 0 |
 | `B8` | 0 |
@@ -83,13 +83,13 @@ Generated from the tagged lines below by `python3 tools/greyed-count.py --write`
 | `B11` | 0 |
 | `B12` | 0 |
 | `B13` | 2 |
-| `B14` | 6 |
+| `B14` | 4 |
 | `B15` | 1 |
 | `B16` | 15 |
 | `N` | 11 |
 <!-- greyed-count:packages:end -->
 
-Briefs (`T`) hold 3 items, backlog packages (`B`) 36, not planned (`N`) 11.
+Briefs (`T`) hold 3 items, backlog packages (`B`) 32, not planned (`N`) 11.
 
 Counts are **locations**, not unique capabilities: the same command in a toolbar and a context
 menu counts twice; window qualifiers on one line do not multiply it. Retag items when ownership
@@ -104,8 +104,6 @@ changes. The baseline labels remain open until implementation or a documented re
 
 ### Edit
 - `B5` Paste Special [Workbook, Graph]
-- `B5` Paste Link [Graph]
-- `B5` Select... [Workbook]
 - `B16` Button Edit Mode [Workbook, Graph]
 - `N` Insert New Object · Links · Update Client [Graph]
 
@@ -120,11 +118,9 @@ changes. The baseline labels remain open until implementation or a documented re
 ### Column
 
 ### Worksheet
-- `B14` Convert to Matrix: Extract
 - `B16` Worksheet Script...
 
 ### Analysis
-- `B14` Mathematics: Special Filter...
 
 ### Image
 
@@ -135,7 +131,7 @@ changes. The baseline labels remain open until implementation or a documented re
 ### Data
 
 ### Gadgets
-- `B9` Go To...
+- `B9` Go To... (no documentation found, may not be in Origin's menu: T757)
 
 ### Tools
 - `B13` System Variables...

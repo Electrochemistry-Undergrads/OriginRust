@@ -9,8 +9,8 @@ use crate::pick::{named_columns, pick_book, pick_sheet};
 use anyhow::{Context, Result, anyhow, bail};
 use argos_core::analysis::RowRange;
 use argos_core::fitting::{
-    BandChoice, CompareOutcome, FitModel, FitOutcome, FitRequest, FitWeighting, MultiRegOutcome, MultiRegRequest,
-    ParamSetting, RankOutcome, SurfaceColumns, builtin_functions, surface_functions,
+    Algorithm, BandChoice, CompareOutcome, FitModel, FitOutcome, FitRequest, FitWeighting, MultiRegOutcome,
+    MultiRegRequest, ParamSetting, RankOutcome, SurfaceColumns, builtin_functions, surface_functions,
 };
 use argos_core::{ColumnId, Project, WindowId};
 use serde::{Deserialize, Serialize};
@@ -25,6 +25,18 @@ pub enum WeightKind {
     Instrumental,
     Statistical,
     Direct,
+}
+
+/// The iteration algorithm of a nonlinear fit.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AlgorithmKind {
+    /// Levenberg Marquardt.
+    #[default]
+    Lm,
+    Simplex,
+    /// Orthogonal distance regression.
+    Odr,
 }
 
 /// Bands around the fitted curve.
@@ -77,6 +89,7 @@ pub struct FitSpec {
     pub bands: BandKind,
     /// Confidence level of the bands in percent.
     pub level: f64,
+    pub algorithm: AlgorithmKind,
     /// `None`: 400, and Origin's 100 for `rank`.
     pub max_iterations: Option<usize>,
     pub tolerance: f64,
@@ -120,6 +133,7 @@ impl Default for FitSpec {
             confidence: 0.95,
             bands: BandKind::None,
             level: 95.0,
+            algorithm: AlgorithmKind::Lm,
             max_iterations: None,
             tolerance: 1e-9,
             no_auto_init: false,
@@ -241,6 +255,7 @@ pub struct Prepared {
     pub rows: RowRange,
     pub weighting: FitWeighting,
     pub bands: BandChoice,
+    pub algorithm: Algorithm,
 }
 
 /// Checks the numbers of the spec and reads the model, parameter settings and row range.
@@ -282,7 +297,24 @@ pub fn prepare(a: &FitSpec) -> Result<Prepared> {
         WeightKind::Statistical => FitWeighting::Statistical,
         WeightKind::Direct => FitWeighting::Direct,
     };
-    Ok(Prepared { model, params, rows, weighting, bands })
+    let algorithm = match a.algorithm {
+        AlgorithmKind::Lm => Algorithm::LevenbergMarquardt,
+        AlgorithmKind::Simplex => Algorithm::Simplex,
+        AlgorithmKind::Odr => Algorithm::OrthogonalDistance,
+    };
+    // --rank brings its own functions.
+    let closed_form =
+        a.rank.is_empty() && matches!(model, FitModel::Linear | FitModel::Polynomial { .. } | FitModel::LinearXError);
+    if algorithm != Algorithm::LevenbergMarquardt && (closed_form || !a.regress.is_empty()) {
+        bail!(
+            "--algorithm belongs to a nonlinear function; for a straight line with X errors use --model linearx \
+             (or the function Line)"
+        );
+    }
+    if a.xerr.is_some() && algorithm != Algorithm::OrthogonalDistance && model != FitModel::LinearXError {
+        bail!("--xerr needs --algorithm odr (or --model linearx for a straight line)");
+    }
+    Ok(Prepared { model, params, rows, weighting, bands, algorithm })
 }
 
 /// What a fit produced.
@@ -338,9 +370,17 @@ pub fn run(project: &mut Project, a: &FitSpec, prepared: &Prepared) -> Result<Fi
     if !errors.is_empty() && !matches!(weighting, FitWeighting::Instrumental | FitWeighting::Direct) {
         bail!("--yerr names the error or weight columns of --weight instrumental or direct; add one of them");
     }
+    let x_error = match &a.xerr {
+        Some(n) => named_columns(project, book, sheet, std::slice::from_ref(n))?.first().copied(),
+        None => None,
+    };
     let columns: Vec<ColumnId> = if a.y.is_empty() {
-        // Error columns given with --yerr are not fitted themselves.
-        project.default_fit_columns(book, sheet).into_iter().filter(|c| !errors.contains(c)).collect()
+        // Error columns given with --yerr or --xerr are not fitted themselves.
+        project
+            .default_fit_columns(book, sheet)
+            .into_iter()
+            .filter(|c| !errors.contains(c) && x_error != Some(*c))
+            .collect()
     } else {
         named_columns(project, book, sheet, &a.y)?
     };
@@ -354,10 +394,6 @@ pub fn run(project: &mut Project, a: &FitSpec, prepared: &Prepared) -> Result<Fi
             columns.len()
         );
     }
-    let x_error = match &a.xerr {
-        Some(n) => named_columns(project, book, sheet, std::slice::from_ref(n))?.first().copied(),
-        None => None,
-    };
     let mut requests = Vec::new();
     for (i, y) in columns.iter().enumerate() {
         let mut request = FitRequest::new(*y, prepared.model.clone());
@@ -368,6 +404,7 @@ pub fn run(project: &mut Project, a: &FitSpec, prepared: &Prepared) -> Result<Fi
         request.confidence_level = a.confidence;
         request.bands = prepared.bands;
         request.band_level = a.level / 100.0;
+        request.algorithm = prepared.algorithm;
         request.max_iterations = a.max_iterations.unwrap_or(400);
         request.tolerance = a.tolerance;
         request.auto_init = !a.no_auto_init;
@@ -449,6 +486,7 @@ fn run_surface(project: &mut Project, a: &FitSpec, prepared: &Prepared) -> Resul
     request.weighting = prepared.weighting;
     request.y_error = errors.first().copied();
     request.confidence_level = a.confidence;
+    request.algorithm = prepared.algorithm;
     request.max_iterations = a.max_iterations.unwrap_or(400);
     request.tolerance = a.tolerance;
     request.auto_init = !a.no_auto_init;

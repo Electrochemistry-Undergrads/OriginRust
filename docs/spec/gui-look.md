@@ -1310,7 +1310,8 @@ Argos saves the two bulk sizes and applies them to the grid, printed
 pages, and worksheet images. Column Properties can set a width for an
 individual column after the bulk edit. The grid keeps rows at least one
 pixel tall and columns at least eight pixels wide. Printed pages and
-images suppress text too tall for a fixed data row.
+images suppress text too tall for a fixed data row, except in cells with
+a Set Data Style switch on, which clip it as the grid does (T754).
 
 **Worksheet Properties Gap From Top (T59).** At the tested Origin 2016
 display scale, gaps of 1, 3, 20 and 40 points moved the grid by 2, 5,
@@ -1397,8 +1398,8 @@ through its existing Format Cells command. Rich Text works since T208 (2026-11-2
 switch that turns a cell-format property on or off for the selected cells (one undo step, "Set Data
 Style"; off by default, as measured); a cell with it on draws Origin's label markup (`\b()`, `\i()`,
 `\u()`, `\s()`, `\+()`, `\-()`, `\g()`, `\pN()`, `\f:Name()`, `\cN()`, ...) as styled text in its own font,
-size and colour on screen, while editing shows the typed text; print and image export still show the
-text as typed. Float works since T214 (2026-11-20, not measured): the same kind of ticked switch (off by
+size and colour on screen, while editing shows the typed text; print and image
+export draw it too (T754, below). Float works since T214 (2026-11-20, not measured): the same kind of ticked switch (off by
 default, as measured); left-aligned text (text cells, or any cell aligned left) that is wider than its
 cell runs on over the cells to its right while they are empty (no text or number, no graph, picture,
 sparkline or arrow) and visible, up to the first one that is not; hidden columns are skipped. Wrap Text
@@ -1440,7 +1441,40 @@ cell's height to see the effect
 - **Clear Formats** takes the switch off, as it does Rich Text and Float. The Format Cells window has none of
   the three.
 - **Excel.** Export writes the cell's `wrapText` alignment. Excel import reads no cell formats.
-- Print and worksheet image export show one line, as for Rich Text and Float.
+- Print and worksheet image export show the lines too (T754, next paragraph).
+
+**Print and worksheet images (T754, 2026-12-22, not measured).** Print, Print Preview, the PDF of a sheet, every
+format of Export > Worksheet as Image (whole sheet and selection) and a worksheet on a layout page draw the
+three switches by the rules above; line breaks, "…" and the room of floating text come from the same code
+(`argos_core::cell_text`). How Origin prints such cells is unknown; all of this is Argos's choice:
+
+- **Lines need not end at the same words as on screen.** The rules are the same, but the print has its own
+  fonts and proportions (8 pt type in columns of 50 pt), so a line can hold a word more or less.
+- **Row height.** A printed row is as high as before: 12 pt, more for larger type in Format Cells, or 0.75 pt for
+  each pixel of a height set for the row, which Resize Cells to Fit Content does. Neither the switches nor
+  `\pN()` markup make it higher. The text shows as many whole lines as that takes, centred in height, and at
+  least one; type larger than the row is clipped to the cell, as in the grid. A fraction (`\fr()`) is up to 1 pt
+  higher than a row of the usual height; it starts at the cell's top edge and is not clipped.
+- **What does not show is marked** with "…", in cells with and without a switch and in column heads, labels, the
+  names of the label rows and row numbers. A number of a column of the usual width is cut like that, too:
+  1.23456E-10 never prints as "1.23456E-1". Where not even the mark fits it is clipped to its cell. The grid
+  marks numbers in the same way. Origin documents another way for numbers in the worksheet: rounded for display, then
+  "###" (`workbook-model.md` 6, since 2020b); neither the grid nor the print of
+  Argos does that.
+- **Row numbers.** The column of row numbers is wider, on all pages, when the last printed row has six or more
+  digits; up to row 99,999 it is 30 pt as before. It is also wider when label rows with a longer name are
+  printed, so that "Long Name" and "Comments" are whole (they were cut to "Long" and "Comm"). A parameter's
+  name is cut at 75 pt. Argos's choice.
+- **Larger than the page.** In a column wider or a row higher than the printed area, text uses the part of the cell
+  that is on the page and is marked there, a number at the right included. The rest of such a cell is not
+  continued on another page. A picture has no page and shows the whole cell.
+- **Float** runs over the empty, unfilled cells to the right that stand on the same page or in the same picture
+  (in a picture of selected columns the next selected one is the neighbour). Selected blocks, the cell
+  editor and the window's edge play no part.
+- **Page edge.** The column after the last one of a page is on another page. Floating text ends in "…" before
+  it and is not continued there: the rest alone (" to 5") would read as a value of the empty cell.
+- **Pictures** reach down to the end of a last row that has one of the switches on.
+- **EPS** has no "…" in its Latin encoding; it is taken from the Symbol font (it was a full stop).
 
 Argos's **Format Cells** window (cell/column/row menus, Format > Cell..., Set Data Style > More...)
 retains its existing manual-style subset: Font, Size (0 = Default), Bold/Italic/Underline,

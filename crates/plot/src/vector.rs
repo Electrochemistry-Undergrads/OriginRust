@@ -256,6 +256,7 @@ pub(crate) fn symbol_byte(c: char) -> Option<u8> {
         '\u{2191}' => 0xAD,
         '\u{2193}' => 0xAF,
         '\u{2022}' => 0xB7,
+        '\u{2026}' => 0xBC,
         '\u{2206}' => 0x44,
         '\u{2207}' => 0xD1,
         '\u{221D}' => 0xB5,
@@ -271,7 +272,6 @@ pub(crate) fn latin1_stand_in(c: char) -> Option<char> {
         '\u{2018}' | '\u{2019}' | '\u{201A}' => '\'',
         '\u{201C}' | '\u{201D}' | '\u{201E}' => '"',
         '\u{2013}' | '\u{2014}' | '\u{2010}' | '\u{2011}' => '-',
-        '\u{2026}' => '.',
         '\u{2009}' | '\u{200A}' | '\u{202F}' | '\u{2002}' | '\u{2003}' => ' ',
         '\u{2122}' => 'T',
         '\u{20AC}' => 'E',
@@ -320,5 +320,7 @@ mod tests {
         assert_eq!(ps_font_name(Family::Times, true, true), "Times-BoldItalic");
         assert_eq!(symbol_byte('α'), Some(b'a'));
         assert_eq!(symbol_byte('Ω'), Some(b'W'));
+        // A text that is cut ends in the sign itself: "-5." would be another value than "-5…".
+        assert_eq!((symbol_byte('…'), latin1_stand_in('…')), (Some(0xBC), None));
     }
 }

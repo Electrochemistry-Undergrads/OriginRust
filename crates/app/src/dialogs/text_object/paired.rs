@@ -1,10 +1,7 @@
 //! Insert one shared script column without changing the renderer or the object's base font.
 use super::editor;
 use crate::buttons::{PushButton as _, push};
-use eframe::egui::{
-    self,
-    text::{CCursor, CCursorRange},
-};
+use eframe::egui::{self, text::CCursorRange};
 
 fn selection_error(text: &str, cursor: CCursorRange, legend: bool) -> Option<&'static str> {
     let chars: Vec<_> = text.chars().collect();
@@ -49,13 +46,7 @@ pub(super) fn insert(text: &mut String, cursor: CCursorRange, legend: bool, sub:
     }
     let (Some(sub), Some(sup)) = (branch(sub), branch(sup)) else { return cursor };
     let replacement = format!("\\=({sub},{sup})");
-    let mut chars: Vec<_> = text.chars().collect();
-    let selected = cursor.as_sorted_char_range();
-    let range = selected.start.min(chars.len())..selected.end.min(chars.len());
-    let caret = range.start + replacement.chars().count();
-    chars.splice(range, replacement.chars());
-    *text = chars.into_iter().collect();
-    CCursorRange::one(CCursor::new(caret))
+    super::editor::replace(text, cursor, &replacement)
 }
 
 #[derive(Default)]
@@ -100,6 +91,7 @@ impl Picker {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use eframe::egui::text::CCursor;
 
     fn range(start: usize, end: usize) -> CCursorRange {
         CCursorRange::two(CCursor::new(start), CCursor::new(end))

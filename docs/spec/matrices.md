@@ -323,8 +323,10 @@ that was meant to make one did not finish).
 |---|---|
 | `matrix new -o P --cols N --rows N --x-range=A:B --y-range=A:B --formula F` | adds a matrix to project P (made if needed) |
 | `matrix convert INPUT -o P [--xyz] [--columns A,B,C] [--layout none|x-across|y-across] [--labels none|row1|param:L] [--coords-in-first-column] [--tolerance 5] [--linear-fit] [--no-trim]` | worksheet or XYZ columns of a data file or project to a matrix |
+| `matrix convert INPUT -o P --expand N [--order rows|columns] [--columns A,B,C] [--no-trim]` | Convert to Matrix > Expand (section 7n): every N worksheet rows (columns) make one matrix row (column) |
 | `matrix set P [--formula F] [--cols N --rows N --x-range --y-range]` | Set Values and Set Dimensions |
 | `matrix transform P transpose|flip-horizontal|flip-vertical|rotate-cw|rotate-ccw|rotate-180|expand|shrink [--cols f --rows f] [--coordinates]` | structure operations |
+| `matrix filter P average|horizontal-prewitt|vertical-prewitt|horizontal-sobel|vertical-sobel [--padding zero|map|repeat] [--in-place]` | Special Filter (section 7m), into a new matrix window or over the values |
 | `matrix to-sheet P [--method direct|xyz] [--layout ...] [--y-const-first] [--skip-missing] [--export FILE]` | matrix to a new worksheet |
 | `matrix stats P` | n, missing, mean, sd, min, max, sum |
 | `matrix plot INPUT -o fig.png [-t contour|contour-lines|heatmap] [--xyz X,Y,Z] [--major N --minor N --z-min --z-max] [--lines|--no-lines] [--labels] [--no-scale] [--palette ...] [--save P]` | heat map or contour plot of a matrix or of XYZ columns |
@@ -379,7 +381,10 @@ when something is left out, such as those labels.
 - **XYZ Gridding** takes exactly three selected columns as X, Y and Z on a regular grid
   (`xyz_regular`, section 5). Scattered points are refused with the core's message. Origin's
   random/sparse gridding methods are not built.
-- Each conversion is one undo step ("Convert to Matrix"). Extract stays grey.
+- **Expand...** joins every few worksheet rows or columns into one matrix row or column (section 7n). It opens a
+  small window. Until 2026-12-23 Argos had a grey entry "Extract" here. That was a misreading: the owner looked
+  at Origin's menu on 2026-12-23, and the entry is called "Expand".
+- Each conversion is one undo step ("Convert to Matrix").
 
 ## 7d. Analysis > Mathematics > Inverse (T193, 2026-11-20; measured by T290, 2026-11-21)
 
@@ -628,6 +633,96 @@ to 0 is filled.
   graph of them. All of this is one undo step ("Profile"). A row or column past the edge is refused.
 - **Argos choice:** Origin's profiles are interactive (lines dragged on the graph, with live
   profile panels); Argos makes a static cut.
+
+## 7m. Analysis > Mathematics > Special Filter (T755, 2026-12-22, not measured)
+
+Origin's `specialflt2`, from the search extracts of OriginLab's pages on Special Filter, Custom Filter (`filter2`) and
+the Origin C matrix methods `ApplyFilter` and `Padding`.
+
+**Documented**
+
+- It works on a matrix. The window has an input matrix, the filter, the padding option and an output matrix.
+- The filters, 3 x 3, first row first:
+
+| Filter | Row 1 | Row 2 | Row 3 |
+|---|---|---|---|
+| Average | 1 1 1 | 1 1 1 | 1 1 1 |
+| Horizontal Prewitt | 1 1 1 | 0 0 0 | -1 -1 -1 |
+| Vertical Prewitt | 1 0 -1 | 1 0 -1 | 1 0 -1 |
+| Horizontal Sobel | 1 2 1 | 0 0 0 | -1 -2 -1 |
+| Vertical Sobel | 1 0 -1 | 2 0 -2 | 1 0 -1 |
+
+- Padding, for the cells outside the matrix: Zero, Map (reflection) or Repeat (the border cells).
+
+**Inferred** from the pages on Custom Filter, `ApplyFilter` and `Padding`; the text found on Special Filter itself
+does not say it:
+
+- The filter is centred on each cell, its elements are multiplied by the cells under them (it is not turned
+  round first), and the sum replaces the cell. The sign of the Prewitt and Sobel results depends on this.
+- Map repeats the immediate neighbours and reflects cells further in only for more than one line of padding. A
+  3 x 3 filter needs one line, so Map and Repeat give the same numbers here.
+
+**Argos's choices**
+
+- **Divisor:** the average is divided by the filter's weight, 9, at the border too. `filter2` and `ApplyFilter`
+  divide by the weight by default; the text found on `specialflt2` does not say. The Prewitt and Sobel filters
+  have weight 0 and are not divided. (Origin 2016's `imgEdge`, section 7i, does scale them, by 3 and 4.)
+- **Defaults:** Average and Zero Padding. Zero is the documented default of `filter2` and `medianflt2`; that of
+  `specialflt2` was not found.
+- **Missing cells:** a missing cell anywhere under the filter gives a missing cell, under an element of 0 too. A
+  result that is
+  not a finite number is stored as missing, as in Set Values.
+- **Output:** a new matrix book "Special Filter of MBookN" whose sheet is named after the filter, or the input
+  matrix itself. The size, ranges and labels are the input's. One undo step ("Special Filter").
+- The input is the sheet that was active when the window opened; the window names it. The item is in the matrix
+  window's Analysis > Mathematics, and in the workbook
+  and graph menus, where it is disabled because no matrix window is active.
+
+## 7n. Worksheet > Convert to Matrix > Expand (T818, measured 2026-12-24)
+
+Origin's `wexpand2m`: a matrix that was stored in a text file with fewer columns than it has is put together again.
+`argos_core::matrix_expand`; the window is `dialogs/expand_to_matrix.rs`. Measured in Origin with 25 cases (suite
+`matrix_wexpand2m`, read back with `m2w`) and a few runs outside the suite for text, filters and names.
+
+- `expand` ("Expand for Every Row/Col", default 1): how many worksheet rows (columns) make one matrix row (column).
+- `order` ("Orientation"): Row (default) or Column.
+- Inside a group the pieces are joined end to end:
+
+| Orientation | Size, for `n` rows and `w` columns and the number `f` | Worksheet cell (row `r`, column `c`, from 0) goes to matrix cell |
+|---|---|---|
+| Row | ceil(n / f) rows x (w * f) columns | row r / f, column (r mod f) * w + c |
+| Column | (n * f) rows x ceil(w / f) columns | row (c mod f) * n + r, column c / f |
+
+- **Nothing is left out.** An incomplete last group, short columns and empty rows and columns are missing cells, and
+  the matrix has the full size of the table above. Direct leaves empty rows and columns out; Expand has no such
+  option. A sheet without any number gives an all-missing matrix.
+- **X and Y run from 1 to 10**, whatever the size. (Direct counts them from 1.)
+- The new sheet is called `ExpandMat1`, and nothing is written as a label.
+- **Text cells** in a numeric column are missing. For a column of the format Text, Origin puts the row numbers 1, 2,
+  3, ... into the matrix instead of the text (seen in 3 sheets, also where the text looks like a number). Argos
+  does not copy that: such cells are missing and the user is told.
+- **Rows that a filter hides are skipped**, and the groups are made of the rows that are left. Hidden columns are used.
+- A number below 1 is refused.
+
+**Argos's choices**
+
+- **Input:** the selected columns, or the whole active sheet when none is selected. Origin always takes the whole
+  sheet, also with columns selected. The window lists the columns; they are joined in the order of the sheet. On the
+  command line `--columns` gives the order.
+- **An empty sheet** (no rows) is refused; Origin makes a matrix of one empty row.
+- **The user is told** (status bar and log; `note:` lines on the command line) of an incomplete last group and of
+  text that became missing.
+- **Refused** as well: a number that is not whole, and a result over 200 000 000 cells, counted before any memory is
+  taken. The window shows the size, or the reason, while the number is typed.
+- **Many columns:** above 2,000 matrix columns the window warns that the new matrix window will be slow to draw. The
+  matrix window lays out every column in each frame; the conversion itself is quick.
+- **Masked cells** are converted like the rest (not measured).
+- **While the window is open** it stays with the sheet it was opened for, also when the sheets change places, and
+  closes when that sheet is gone. A selected column that was removed meanwhile is left out.
+- The long name of the new book is the workbook's, as for Direct. Origin leaves it empty.
+
+**Direct and filters** (measured 2026-12-24, not built): Origin's `w2m` also skips the rows that a filter hides. Its Y
+range is still the one of all rows: rows 3 and 4 of 4 gave Y from 1 to 4. Argos's Direct converts them.
 
 ## 8. What was not verified, and what is left
 

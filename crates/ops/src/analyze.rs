@@ -3,6 +3,7 @@
 //! A [`Job`] is what was asked for with every column still given by name; [`run_job`] looks the
 //! names up in the project, runs the tool and returns what happened.
 
+use crate::args::WeightMethodArg;
 use crate::pick::{named_columns, pick_book, pick_sheet};
 use crate::read::{ReadSettings, read_data_file};
 use crate::session::{is_project, load_project};
@@ -100,17 +101,28 @@ pub enum Job {
         circular: bool,
         interval: Option<f64>,
     },
+    /// FFT of a complex signal; the imaginary column is looked up once the project is loaded.
+    Fft {
+        imaginary: String,
+        spec: analysis::FftSpec,
+    },
     /// Inverse FFT; the imaginary column is looked up once the project is loaded.
     Ifft {
         imaginary: Option<String>,
-        options: analysis::IfftOptions,
-        auto_interval: bool,
+        spec: analysis::IfftSpec,
     },
     /// Graphical summary; the group columns are looked up once the project is loaded.
     GraphSummary {
         groups: Vec<String>,
         level: f64,
         arrangement: analysis::GraphArrangement,
+    },
+    /// Statistics on Columns with weight columns, which are looked up once the project is loaded; `instrumental` when
+    /// they hold errors.
+    Statistics {
+        spec: analysis::StatisticsSpec,
+        weights: Vec<String>,
+        instrumental: bool,
     },
     /// Partial correlation; the controlling columns are looked up once the project is loaded.
     PartialCorr {
@@ -125,6 +137,29 @@ pub enum Job {
         condition: String,
         in_place: bool,
     },
+}
+
+impl Job {
+    /// Statistics on Columns with the weights `method` names.
+    pub fn statistics(
+        mut spec: analysis::StatisticsSpec,
+        weights: Vec<String>,
+        method: WeightMethodArg,
+    ) -> Result<Job> {
+        match (method, weights.is_empty()) {
+            (WeightMethodArg::Statistical, true) => spec.weights = analysis::StatWeights::Statistical,
+            (WeightMethodArg::Statistical, false) => {
+                bail!("statistical weighting takes 1/value of the data; leave the weight columns out")
+            }
+            (WeightMethodArg::Instrumental, true) => bail!("instrumental weighting needs the columns with the errors"),
+            (WeightMethodArg::Direct, true) => {}
+            (_, false) => {
+                let instrumental = method == WeightMethodArg::Instrumental;
+                return Ok(Job::Statistics { spec, weights, instrumental });
+            }
+        }
+        Ok(Job::Tool(Tool::Statistics(spec)))
+    }
 }
 
 /// Which data an analysis works on.
@@ -295,12 +330,15 @@ pub fn run_job_to(project: &mut Project, target: &Target, job: Job, output: &ana
             let scales = named_columns(project, book, sheet, std::slice::from_ref(&scales))?[0];
             Tool::ContinuousWavelet(analysis::CwtSpec { scales, wavelet, param })
         }
-        Job::Ifft { imaginary, options, auto_interval } => {
-            let imaginary = match imaginary {
-                Some(name) => Some(named_columns(project, book, sheet, std::slice::from_ref(&name))?[0]),
-                None => None,
-            };
-            Tool::Ifft(analysis::IfftSpec { imaginary, options, auto_interval })
+        Job::Fft { imaginary, mut spec } => {
+            spec.imaginary = Some(named_columns(project, book, sheet, std::slice::from_ref(&imaginary))?[0]);
+            Tool::Fft(spec)
+        }
+        Job::Ifft { imaginary, mut spec } => {
+            if let Some(name) = imaginary {
+                spec.imaginary = Some(named_columns(project, book, sheet, std::slice::from_ref(&name))?[0]);
+            }
+            Tool::Ifft(spec)
         }
         Job::Signal { conv, other, circular, normalize, interval } => {
             let other = named_columns(project, book, sheet, std::slice::from_ref(&other))?[0];
@@ -318,6 +356,15 @@ pub fn run_job_to(project: &mut Project, target: &Target, job: Job, output: &ana
         Job::GraphSummary { groups, level, arrangement } => {
             let groups = if groups.is_empty() { Vec::new() } else { named_columns(project, book, sheet, &groups)? };
             Tool::GraphSummary(analysis::GraphSummarySpec { groups, level, arrangement })
+        }
+        Job::Statistics { mut spec, weights, instrumental } => {
+            let columns = named_columns(project, book, sheet, &weights)?;
+            spec.weights = if instrumental {
+                analysis::StatWeights::Instrumental(columns)
+            } else {
+                analysis::StatWeights::Direct(columns)
+            };
+            Tool::Statistics(spec)
         }
         Job::PartialCorr { controls, mut spec } => {
             spec.controls = named_columns(project, book, sheet, &controls)?;
@@ -345,7 +392,12 @@ pub fn run_job_to(project: &mut Project, target: &Target, job: Job, output: &ana
             .map(|c| c.to_vec())
             .ok_or_else(|| anyhow!("the sheet has no X, Y and Z columns; name them with --y X,Y,Z"))?
     } else if target.y.is_empty() {
-        project.default_plot_columns(book, sheet, Template::Line)
+        let mut found = project.default_plot_columns(book, sheet, Template::Line);
+        // The imaginary part belongs to the input; it is not a signal of its own.
+        if let Tool::Fft(analysis::FftSpec { imaginary: Some(im), .. }) = &tool {
+            found.retain(|c| c != im);
+        }
+        found
     } else {
         named_columns(project, book, sheet, &target.y)?
     };

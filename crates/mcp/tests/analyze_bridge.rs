@@ -243,6 +243,14 @@ fn bridged_tools_give_the_numbers_of_the_command_line() {
         json!({"leaf_unit": 0.5, "split": true}),
         &["stemleaf", "--y", "C", "--leaf-unit", "0.5", "--split"],
     );
+    // T772: a list of measures, and one column of counts for each level.
+    parity(
+        &dir,
+        "crosstab",
+        &["A", "C", "D"],
+        json!({"contingency": true, "association": ["gamma", "lambda"], "contribution": true}),
+        &["crosstab", "--y", "A,C,D", "--contingency", "--association", "gamma,lambda", "--contribution"],
+    );
     parity(&dir, "graphsummary", &["B", "C"], json!({"level": 90.0}), &["graphsummary", "--y", "B,C", "--level", "90"]);
     parity(&dir, "corr", &["A", "B", "C"], json!({"spearman": true}), &["corr", "--y", "A,B,C", "--spearman"]);
     parity(&dir, "mannwhitney", &["C", "D"], json!({}), &["mannwhitney", "--y", "C,D"]);

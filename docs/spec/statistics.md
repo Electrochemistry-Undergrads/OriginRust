@@ -885,8 +885,8 @@ warning is not a cell, so labels and warnings come from (a) only.
   column. Rows: `CMH Chi-Square` `(|sum a - sum E(a)| - 1/2)^2 / sum Var(a)` with df 1 (layers of fewer than two cases
   left out), the same without the continuity correction, the Mantel-Haenszel common odds ratio `sum(ad/n) / sum(bc/n)`
   with Robins-Breslow-Greenland limits at `1 - alpha`, and Breslow-Day's homogeneity test over the layers with full
-  margins (df = those layers - 1). The pooled table and its tests are the ordinary cross tabulation of all rows. A
-  table larger than 2 x 2 gets a note instead. Checked against R's `mantelhaen.test` example (Rabbits: 3.9286, p
+  margins (df = those layers - 1), also with Tarone's correction. The tables and tests of each layer and of the total
+  are in 15.2a. A table larger than 2 x 2 gets a note instead of this analysis. Checked against R's `mantelhaen.test` example (Rabbits: 3.9286, p
   0.04747, odds ratio 7, limits 1.026713 to 47.725133) and numpy (`re-workspace/scratch/stats-origin/cmh/cmh_ref.py`,
   Breslow-Day 8.627331762365145 on 2 df), to 1e-12 (1e-6 for R's printed limits); calc `crosstab::cmh`.
 
@@ -937,6 +937,77 @@ where the exact value, which Origin's own kappa p gives, is 0.18883007821588; Bo
 on 9 tables, including zero cells) is kept (`scipy_stats_compare.rs`); `Fisher::odds_ratio` keeps scipy's convention
 (infinite for `b c = 0`) while the sheet's odds ratio follows Origin (`--`).
 
+### 15.2a Measures of association, layers, table input (T772; published formulas, not measured)
+
+Sources: OriginLab's published pages (they describe the newest Origin) `origin-help/crosstabs-algorithm`,
+`crosstab-dialog`, `crosstab-results`, `x-function/ref/details-of-treenodes-in-crosstab`, and the tutorial
+`tutorials/crosstab`, whose pictures print the tables, chi-square tests and three measures of an example with a layer.
+Argos gives those printed numbers. Everything else is checked against mpmath, scipy and statsmodels only.
+
+**Measures of association.** Off by default, as in Origin's `massocial` tree. The window has a box for each in the
+branch Measures of Association; the command line has `--association phi,cramer,ccoeff,gamma,kendall,somer,lambda,ucoeff`
+or `all`. `argos_calc::association`; `f` are the counts, `r`, `c` the row and column totals, `X` Pearson's chi-square,
+`P` and `Q` twice the numbers of concordant and discordant pairs, `D_r = N^2 - sum r^2`, `D_c = N^2 - sum c^2`,
+`q = min(R, C)`, `H` entropies, `I` the mutual information.
+
+| Row | Estimate |
+|---|---|
+| Phi | `sqrt(X / N)`; for 2 x 2 `(ad - bc) / sqrt(r1 r2 c1 c2)`, with its sign |
+| Cramer's V | `sqrt(X / (N (q - 1)))` |
+| Contingency Coefficient | `sqrt(X / (X + N))` |
+| Gamma | `(P - Q) / (P + Q)` |
+| Kendall's tau-b, tau-c | `(P - Q) / sqrt(D_r D_c)`, `(P - Q) q / (N^2 (q - 1))` |
+| Somers' D C\|R, R\|C, Symmetric | `(P - Q) / D_r`, `/ D_c`, `/ ((D_r + D_c) / 2)` |
+| Lambda C\|R, R\|C, Symmetric | `(sum of the row maxima - max c) / (N - max c)`, the same for the columns, and the two numerators over the two denominators |
+| Uncertainty Coefficient C\|R, R\|C, Symmetric | `I / H(columns)`, `I / H(rows)`, `2 I / (H(rows) + H(columns))` |
+
+`C|R` predicts the column variable from the row variable.
+
+Two columns of standard errors:
+
+- **SE** is the published formula. For gamma, tau-b, Somers' D and the uncertainty coefficient it is the error under
+  independence, so `estimate / SE` tests against 0 and it is not for confidence limits. Phi, V and the contingency
+  coefficient have none.
+- **Asymptotic SE** (Argos's addition) is the delta-method error at the table as it is,
+  `sqrt(sum f (d estimate / d f)^2)`. It is the same as SE for tau-c and lambda.
+
+Where the published page is not followed:
+
+- Cramer's V: the page divides by `N min(R, C)`. The tutorial's printed 0.35096, 0.11097 and 0.2235 need
+  `min(R, C) - 1` (0.28656 for the first with the page's formula).
+- Uncertainty, symmetric SE: the page has `P - (1/N) (...)^2`; its other two formulas and the delta method have
+  `P - N (...)^2`. Its symbols for `C|R` and `R|C` are exchanged; the row headings are right.
+- Tarone: the page subtracts `sum (a - A)^2 / sum (1/V)`. Tarone's statistic (and statsmodels) subtracts
+  `(sum (a - A))^2 / sum (1/V)`.
+- The page prints the variance of `ln(common odds ratio)` with two denominators not squared; Argos keeps the
+  Robins-Breslow-Greenland variance that agrees with R.
+
+Edge cases: a table with one row or column, or with a negative count, has empty measures. An independent table gives
+exactly 0 and a table with one filled cell in each row and column exactly 1 (whole-number numerators). Lambda is empty
+where one level of the predicted variable has every case; where the largest count of a row or column is tied, its SE
+takes the one in the largest level of the predicted variable, otherwise the first (Argos's choice). A note names the
+order of the levels when an ordinal measure is chosen for text, since text levels go by letters.
+
+**Layers.** With a layer variable every block of the sheet has the tables of all layers one after another and the total
+last (Origin's order), with a column Layer before it (`Sex = Female`, ..., `Sex = Total`). The tests, Fisher's test,
+odds ratio, kappa and measures are made for each. The Cochran-Mantel-Haenszel rows follow under `All levels of Sex`,
+for a 2 x 2 table only, now with `ln(Common Odds Ratio)`, its SE and limits, and Tarone's test after Breslow-Day's. A
+level without a case in a layer is shown with counts of 0 and left out of that layer's tests, as a table of that layer
+alone would have it. A layer whose weights cancel gets a note and no tests. The layers count towards the limit of
+250000 cells. The first note and the one-row-per-table summary name each layer; notes are written for 20 layers at most.
+
+**Contribution to Chi-Square** (`--contribution`, a box in the window): `(O - E)^2 / E` for each cell, off by default.
+
+**Contingency Table input** (Origin's second input layout; `--contingency` with
+`--y ROW_FACTOR,COUNTS,COUNTS[,...][,LAYER]`): one column of counts for each level of the column variable, at least two,
+named after the column and kept in the order of the sheet. Rows with one level of the row factor add up; the weights
+follow the rules of the frequency column. Kappa and Bowker's test match the levels by name.
+
+**Tests.** `crates/calc/tests/crosstab_association_reference.rs` (the tutorial's 15 printed numbers; ten tables
+with values and both errors against `tools/crosstab-assoc-ref.py`, 1e-11 relative, 1e-8 for a nearly independent table
+of 1.8 million cases; Tarone against statsmodels), `crates/core/src/analysis/crosstab_report.rs`,
+`crates/cli/tests/analyze.rs`, `crates/app/src/app/ui_tests/crosstab_options.rs`.
+
 ### 15.3 Not measured against Origin, or not built
 
 Dunnett and the one-way means-comparison tables:
@@ -958,6 +1029,12 @@ Cross tabulation:
 - The first column's extent: Argos ends it at the last filled cell (as for discrete frequency); Origin's rule for
   trailing blanks of an imported column was not measured separately.
 - Origin's X-Function name for the cross tabulation window (the title shows the tool name alone) is `crosstab`.
+- Measures of association: whether Origin prints the standard error of its page under the name SE, and its number for
+  a table with ties in lambda. Layers: whether a level without a case in a layer stays in that layer's tests. The
+  default of Contribution to Chi-Square, and the names Origin gives the columns of a contingency table without a long
+  name.
+- Not built: the mosaic plot, the graphical summary and the diagnostic report (difference from expected in percent) of
+  Origin's Output tab.
 - The frequency column's rounding of a negative half (-2.5) and its masked cells; Fisher's test with a negative cell.
 - Origin's Cochran-Mantel-Haenszel report (its statistics, names and the general R x C x K case; Argos's is the
   textbook 2 x 2 x K analysis above).

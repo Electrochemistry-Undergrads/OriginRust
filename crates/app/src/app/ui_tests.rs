@@ -11122,6 +11122,7 @@ mod cluster_gadget;
 mod copy_columns;
 mod copy_variants;
 mod corner_menu;
+mod crosstab_options;
 mod data_markers;
 mod data_range;
 mod diff_interp_gadgets;

@@ -224,6 +224,8 @@ struct Notes {
     sheet_views_dropped: usize,
     /// Sheets with frozen panes: the file written here holds none.
     frozen_dropped: usize,
+    /// Sheets with rows of a set height (T59, T819): the file written here holds none.
+    row_heights_dropped: usize,
     /// Sheets with conditional formatting rules: the file written here holds none.
     cond_formats_dropped: usize,
     /// Sheets with cell formats (bold, italic, underline, font, size, colours, alignment): the
@@ -530,6 +532,7 @@ impl Writer {
         self.notes.plot_exclusions_dropped += usize::from(sheet.exclude_from_plotting);
         self.notes.sheet_views_dropped += usize::from(!sheet.view.is_default());
         self.notes.frozen_dropped += usize::from(!sheet.frozen.is_none());
+        self.notes.row_heights_dropped += usize::from(!sheet.row_sizes.is_empty());
         self.notes.cond_formats_dropped += usize::from(!sheet.cond_formats.is_empty());
         self.notes.cell_formats_dropped += usize::from(
             !sheet.cell_formats.is_empty()
@@ -1090,6 +1093,12 @@ impl Writer {
             warnings.push(format!(
                 "{} sheet(s) have frozen panes; the project file written here does not hold them, so Origin shows none.",
                 n.frozen_dropped
+            ));
+        }
+        if n.row_heights_dropped > 0 {
+            warnings.push(format!(
+                "{} sheet(s) have rows with a height of their own; the project file written here does not hold it, so Origin shows its default row heights.",
+                n.row_heights_dropped
             ));
         }
         if n.cond_formats_dropped > 0 {

@@ -42,7 +42,8 @@ pub struct Worksheet {
     /// The corner menu's View switches: label rows, row labels and grid lines (T92).
     #[serde(default, skip_serializing_if = "crate::sheet_view::SheetView::is_default")]
     pub view: crate::sheet_view::SheetView,
-    /// Explicit heights from Resize Cells to Fit Content, stored in grid pixels.
+    /// Heights set for rows by dragging the border of a row number (T819) or by Resize Cells to Fit Content, in
+    /// grid pixels. A row without one is as high as its fonts need.
     #[serde(default, skip_serializing_if = "crate::worksheet_row_sizes::RowSizes::is_empty")]
     pub row_sizes: crate::worksheet_row_sizes::RowSizes,
     /// Minimum data-row heights retained after manual font edits, in grid pixels (T59).

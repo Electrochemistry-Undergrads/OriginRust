@@ -340,6 +340,8 @@ fn sheet_image_scene(sheet: &Worksheet, selection: Option<&SheetImageSelection>)
                 h = h.max(y - dy + size * 0.4);
                 ops.push(PrintOp::Text { x: x - dx, y: y - dy, max_w, pad, text, align, bold, size, fmt });
             }
+            // The number of a row lower than its type.
+            PrintOp::CellText { x, .. } if x < dx => {}
             // The picture holds the whole cell, so that none of its lines is lost at the lower edge.
             PrintOp::CellText { x, y, w, h: ch, pad, text, align, bold, size, fmt, rich, wrap } => {
                 h = h.max(y + ch - dy);

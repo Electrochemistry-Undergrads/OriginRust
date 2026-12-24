@@ -569,23 +569,37 @@ impl<'a> SheetTable<'a> {
                 &self.row_header,
             ));
         }
-        // Body: row numbers and the cells as the sheet shows them.
-        let fixed_height = self.sheet.view.cell_measurements.row_height.is_some()
-            || self.sheet.view.fitted_cells.row_height().is_some();
+        // Body: row numbers and the cells as the sheet shows them. All Rows Height and Fit Sheet to Window leave
+        // out text that is higher than the row; in a row with a height of its own it is clipped to its cell, as in
+        // the grid (T819), so that a value never disappears.
+        let fitted = self.sheet.view.fitted_cells.row_height().is_some();
+        let fixed_height = self.sheet.view.cell_measurements.row_height.is_some() || fitted;
+        let own_heights = !(self.sheet.view.fit_sheet_to_window && fitted);
         for &r in &rows {
             let top = row_top(r);
             let height = within(top, self.row_heights.height(r), area_h - s.footer_h);
-            let fixed = fixed_height || self.sheet.row_sizes.height(self.rows[r]).is_some();
-            let fits = |size: f64| !fixed || height >= size;
+            let own = own_heights && self.sheet.row_sizes.height(self.rows[r]).is_some();
+            let fits = |size: f64| !(fixed_height || own) || height >= size;
+            let clipped = |x: f64, w: f64, text: String, default: Align, st: &ResolvedStyle<'_>| PrintOp::CellText {
+                x,
+                y: top,
+                w,
+                h: height,
+                pad: s.pad,
+                text,
+                align: aligned(st, default),
+                bold: st.bold,
+                size: cell_size(st),
+                fmt: TextFmt::of(st),
+                rich: false,
+                wrap: false,
+            };
+            let number = (self.rows[r] + 1).to_string();
             if fits(row_header_size) {
-                ops.push(self.cell_text(
-                    0.0,
-                    s.rownum_w,
-                    base(top, height, row_header_size),
-                    (self.rows[r] + 1).to_string(),
-                    Align::Right,
-                    &self.row_header,
-                ));
+                let y = base(top, height, row_header_size);
+                ops.push(self.cell_text(0.0, s.rownum_w, y, number, Align::Right, &self.row_header));
+            } else if own {
+                ops.push(clipped(0.0, s.rownum_w, number, Align::Right, &self.row_header));
             }
             for (k, &c) in cols.iter().enumerate() {
                 let column = &self.sheet.columns[self.cols[c]];
@@ -617,6 +631,8 @@ impl<'a> SheetTable<'a> {
                     });
                 } else if fits(size) {
                     ops.push(self.cell_text(cx, cw, base(top, height, size), text, default, &st));
+                } else if own {
+                    ops.push(clipped(cx, cw, text, default, &st));
                 }
             }
         }
@@ -915,6 +931,43 @@ mod tests {
         assert_eq!(image.row_heights.offset(1), 15.0);
         assert_eq!(image.row_heights.offset(2), 45.0);
         assert_eq!(image.row_heights.offset(3), 60.0);
+    }
+
+    #[test]
+    fn a_row_with_a_low_height_of_its_own_keeps_its_text_clipped_to_the_cell() {
+        use crate::cellformat::{CellFormat, FormatTarget};
+        use std::num::NonZeroU16;
+
+        let mut sheet = sheet();
+        let a = sheet.columns[0].id;
+        sheet.row_sizes.set_runs(&[(0..1, NonZeroU16::new(24)), (1..2, NonZeroU16::new(9))]);
+        let ops_of = |sheet: &Worksheet| {
+            let table = SheetTable::new(sheet, PrintStyle::default());
+            let slot = table.pages(468.0, 648.0).remove(0);
+            table.draw_page(&slot, 1)
+        };
+        let clipped = |ops: &[PrintOp]| -> Vec<(String, f64, f64, bool)> {
+            let cells = ops.iter().filter_map(|op| match op {
+                PrintOp::CellText { text, x, h, rich, wrap, .. } => Some((text.clone(), *x, *h, *rich || *wrap)),
+                _ => None,
+            });
+            cells.collect()
+        };
+        assert_eq!(sheet.cell_format_at(a, 0).size_pt, None);
+        let shown = sheet.view.data_text(&sheet.columns[0], 1, false);
+        let low = clipped(&ops_of(&sheet));
+        assert!(low.contains(&("2".into(), 0.0, 6.75, false)), "the row's number: {low:?}");
+        assert!(low.iter().any(|(t, x, ..)| *t == shown && *x > 0.0), "its value: {low:?}");
+        // A larger font given to the higher row afterwards makes it low, too.
+        let big = CellFormat { size_pt: Some(26.0), ..Default::default() };
+        sheet.apply_cell_format(FormatTarget::cells(vec![a], 0, Some(0)), big);
+        let first = sheet.view.data_text(&sheet.columns[0], 0, false);
+        assert!(clipped(&ops_of(&sheet)).iter().any(|(t, ..)| *t == first));
+        // All Rows Height and a saved fit still leave the text of the other rows out.
+        sheet.view.cell_measurements.row_height = Some(10);
+        let ops = ops_of(&sheet);
+        assert_eq!(clipped(&ops).iter().filter(|(_, x, ..)| *x == 0.0).count(), 1, "only row 2 has a low height");
+        assert!(!ops.iter().any(|op| matches!(op, PrintOp::Text { text, .. } if text == "3")));
     }
 
     #[test]

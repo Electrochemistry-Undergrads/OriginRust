@@ -246,6 +246,29 @@ fn a_cell_with_a_switch_does_not_vanish_in_a_row_lower_than_its_type() {
 }
 
 #[test]
+fn a_value_does_not_vanish_in_a_row_of_its_own_low_height() {
+    // T819: 24 px are 18 pt, enough for the usual type; the font of the first cell was made larger afterwards.
+    let mut ws = sheet(vec![text(&["first", "second", "third"]), ColumnData::numeric(vec![1.5, 2.5, 3.5])]);
+    row_height(&mut ws, 0, 24);
+    row_height(&mut ws, 1, 9);
+    switch(&mut ws, 0, CellFormat { size_pt: Some(24.0), ..Default::default() });
+    let page = svg_texts(&pages(&ws)[0]);
+    let picture = image(&ws);
+    for shown in [&page, &picture] {
+        assert!(shown.iter().any(|t| t.starts_with('f')), "{shown:?}");
+        for want in ["second", "2.5", "third", "3.5"] {
+            assert!(shown.iter().any(|t| t == want), "{want}: {shown:?}");
+        }
+    }
+    assert!(page.iter().any(|t| t == "2"), "the number of the low row: {page:?}");
+    assert!(!picture.iter().any(|t| t == "2"), "a picture has no row numbers: {picture:?}");
+    // What is higher than its row is clipped to it, not drawn over the next one.
+    let scene = scene(&ws, 0);
+    let clips: Vec<f64> = scene.layers[1..].iter().map(|l| l.clip.h).collect();
+    assert!(clips.contains(&18.0) && clips.contains(&6.75), "{clips:?}");
+}
+
+#[test]
 fn ideographs_of_an_emf_picture_do_not_overlap() {
     for style in [CellFormat::default(), switches()[0].clone()] {
         let mut ws = sheet(vec![text(&["测量"])]);

@@ -69,7 +69,8 @@ fn only_noise(func: &FitFunction, (x, y, sw): Points, p: &[f64]) -> bool {
     if x.len() < 15 {
         return false;
     }
-    let mut r: Vec<(f64, f64)> = (0..x.len()).map(|i| (x[i], sw[i] * (y[i] - func.eval(p, x[i])))).collect();
+    let f = func.values(p, x, &[]);
+    let mut r: Vec<(f64, f64)> = (0..x.len()).map(|i| (x[i], sw[i] * (y[i] - f[i]))).collect();
     r.sort_by(|a, b| a.0.total_cmp(&b.0));
     let squares: f64 = r.iter().map(|r| r.1 * r.1).sum();
     let steps: f64 = r.windows(2).map(|w| (w[1].1 - w[0].1).powi(2)).sum();

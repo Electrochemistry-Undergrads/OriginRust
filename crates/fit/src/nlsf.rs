@@ -308,6 +308,14 @@ impl FitFunction {
         }
         run(&|x| self.eval(params, x))
     }
+
+    /// The model values at all points; `x2s` is empty for a one-variable fit.
+    pub(crate) fn values(&self, params: &[f64], xs: &[f64], x2s: &[f64]) -> Vec<f64> {
+        if x2s.is_empty() {
+            return self.with_curve(params, |curve| xs.iter().map(|&x| curve(x)).collect());
+        }
+        xs.iter().zip(x2s).map(|(&x, &y)| self.eval2(params, x, y)).collect()
+    }
 }
 
 /// Removes a leading `name =` from a formula typed as an equation.
@@ -630,16 +638,12 @@ impl<'a> Fitter<'a> {
         let p = func.start_vector(&guess);
 
         let cost_of = |p: &[f64]| -> f64 {
-            let mut c = 0.0;
-            for i in 0..n {
-                let r = sw[i] * (ys[i] - func.eval2(p, xs[i], x2s.get(i).copied().unwrap_or(f64::NAN)));
-                c += r * r;
-            }
-            c
+            let f = func.values(p, &xs, &x2s);
+            (0..n).map(|i| sw[i] * (ys[i] - f[i])).fold(0.0, |c, r| c + r * r)
         };
         let cost = cost_of(&p);
         if !cost.is_finite() {
-            if (0..n).all(|i| func.eval2(&p, xs[i], x2s.get(i).copied().unwrap_or(f64::NAN)).is_finite()) {
+            if func.values(&p, &xs, &x2s).iter().all(|f| f.is_finite()) {
                 return Err(FitError::Failed(
                     "the sum of squared residuals is too large to be computed (it overflows); scale the data".into(),
                 ));
@@ -713,13 +717,8 @@ impl<'a> Fitter<'a> {
     }
 
     fn cost_of(&self, p: &[f64]) -> f64 {
-        let mut c = 0.0;
-        for i in 0..self.xs.len() {
-            let r = self.sw[i]
-                * (self.ys[i] - self.func.eval2(p, self.xs[i], self.x2s.get(i).copied().unwrap_or(f64::NAN)));
-            c += r * r;
-        }
-        c
+        let f = self.func.values(p, &self.xs, &self.x2s);
+        (0..f.len()).map(|i| self.sw[i] * (self.ys[i] - f[i])).fold(0.0, |c, r| c + r * r)
     }
 
     fn outcome(&self) -> StepOutcome {
@@ -1359,10 +1358,8 @@ fn still_falls(
             if func.params.iter().zip(&q).any(outside) {
                 return false;
             }
-            let there = (0..xs.len())
-                .map(|i| sw[i] * (ys[i] - func.eval2(&q, xs[i], x2s.get(i).copied().unwrap_or(f64::NAN))))
-                .map(|v| v * v)
-                .sum::<f64>();
+            let f = func.values(&q, xs, x2s);
+            let there = (0..xs.len()).map(|i| (sw[i] * (ys[i] - f[i])).powi(2)).sum::<f64>();
             there < cost * (1.0 - 1e-5)
         })
 }
@@ -1423,10 +1420,9 @@ fn jacobian(
     sw: &[f64],
 ) -> (DMatrix<f64>, DVector<f64>) {
     let n = xs.len();
-    let x2 = |i: usize| x2s.get(i).copied().unwrap_or(f64::NAN);
     let mut jac = DMatrix::<f64>::zeros(n, free.len());
     let mut res = DVector::<f64>::zeros(n);
-    let f0: Vec<f64> = (0..n).map(|i| func.eval2(p, xs[i], x2(i))).collect();
+    let f0: Vec<f64> = func.values(p, xs, x2s);
     for i in 0..n {
         res[i] = sw[i] * (ys[i] - f0[i]);
     }
@@ -1436,7 +1432,7 @@ fn jacobian(
         let mut q = p.to_vec();
         let d = crate::derivative::central(p[j], 6e-6 * p[j].abs().max(1e-3), &f0, |v| {
             q[j] = v;
-            (0..n).map(|i| func.eval2(&q, xs[i], x2(i))).collect()
+            func.values(&q, xs, x2s)
         });
         for i in 0..n {
             jac[(i, k)] = sw[i] * d[i];

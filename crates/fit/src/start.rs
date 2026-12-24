@@ -243,7 +243,7 @@ fn solve_known(columns: &[Vec<f64>], b: &[f64], known: &[Option<f64>]) -> Vec<f6
 fn complete(func: &FitFunction, p: &mut [f64], x: &[f64], y: &[f64], sw: &[f64]) -> Option<f64> {
     // Already times the square roots of the weights.
     let values = |p: &[f64]| -> Option<Vec<f64>> {
-        x.iter().zip(sw).map(|(&x, w)| Some(w * func.eval(p, x)).filter(|v| v.is_finite())).collect()
+        func.values(p, x, &[]).iter().zip(sw).map(|(f, w)| Some(w * f).filter(|v| v.is_finite())).collect()
     };
     let y: Vec<f64> = y.iter().zip(sw).map(|(y, w)| y * w).collect();
     let mut open: Vec<usize> = (0..p.len()).filter(|&j| p[j].is_nan()).collect();

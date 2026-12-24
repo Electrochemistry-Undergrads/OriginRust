@@ -1708,6 +1708,20 @@ pub enum EstimationSideArg {
     UpperBound,
 }
 
+/// A measure of association of the cross tabulation (the names of Origin's `massocial` tree).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum AssociationArg {
+    Phi,
+    Cramer,
+    Ccoeff,
+    Gamma,
+    Kendall,
+    Somer,
+    Lambda,
+    Ucoeff,
+    All,
+}
+
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
 pub enum ComparisonArg {
     Tukey,
@@ -3755,10 +3769,23 @@ pub enum AnalyzeTool {
         /// Level for the sentence about the tests; the confidence limits of the odds ratio and relative risks are at 1 - alpha.
         #[arg(long, default_value_t = 0.05)]
         alpha: f64,
-        /// The last --y column is a layer variable: add the Cochran-Mantel-Haenszel test, the Mantel-Haenszel
-        /// common odds ratio and Breslow-Day's test over its levels (2 x 2 tables; textbook, not measured in Origin).
+        /// The last --y column is a layer variable: the tables, tests and measures for each of its levels and for the
+        /// total, and for a 2 x 2 table the Cochran-Mantel-Haenszel test, the Mantel-Haenszel common odds ratio and
+        /// the tests of Breslow-Day and Tarone over the levels (textbook, not measured in Origin).
         #[arg(long)]
         layer: bool,
+        /// Add measures of association with their standard errors: phi, cramer, ccoeff (contingency coefficient),
+        /// gamma, kendall (tau-b, tau-c), somer, lambda, ucoeff (uncertainty coefficient) or all; several with commas.
+        /// Gamma, Kendall's tau and Somers' D use the order of the levels in the table.
+        #[arg(long, value_enum, value_delimiter = ',', value_name = "MEASURE,...")]
+        association: Vec<AssociationArg>,
+        /// Add what each cell adds to Pearson's chi-square, (O - E)^2 / E.
+        #[arg(long)]
+        contribution: bool,
+        /// The input is a table of counts: --y ROW_FACTOR,COUNTS,COUNTS[,...][,LAYER], one column of counts for each
+        /// level of the column variable, named after it.
+        #[arg(long)]
+        contingency: bool,
     },
     /// Discrete frequency (Origin's discfreqs): how often each distinct value of each column occurs, text or
     /// numbers; empty and missing cells count as values of their own. Writes Data and Count, and with the

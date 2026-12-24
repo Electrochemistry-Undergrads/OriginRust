@@ -80,6 +80,7 @@ pub use calc::binscatter::BinRule;
 pub use calc::changepoint::{ChangeKind, Penalty as ChangePenalty};
 pub use capability::{BetweenSigma, CapModel, CapOptions, CapabilitySpec, NonnormalMethod, WithinSigma};
 pub use changepoint::ChangePointSpec;
+pub use crosstab_report::CrosstabMeasures;
 pub use curves::{AverageSpec, IntersectSpec};
 pub use decompose::{DecomposeModel, DecomposeSpec, StlOptions};
 pub use descriptive::{StatQuantities, StatQuantity, StatWeights};
@@ -678,9 +679,17 @@ pub struct CrosstabSpec {
     /// Level for the sentence about the tests; the confidence limits of the odds ratio and the relative risks
     /// are at `1 - alpha` (kappa's use the same; not measured in Origin).
     pub alpha: f64,
-    /// The last chosen column is a layer variable: a Cochran-Mantel-Haenszel analysis over its levels is added
-    /// for a 2 x 2 table (Origin's `lay`; textbook, not measured in Origin).
+    /// The last chosen column is a layer variable (Origin's `lay`): the tables, tests and measures are made for each
+    /// of its levels and for the total, and for a 2 x 2 table a Cochran-Mantel-Haenszel analysis over the levels is
+    /// added (textbook, not measured in Origin).
     pub layer: bool,
+    /// The measures of association (Origin's `massocial`).
+    pub measures: CrosstabMeasures,
+    /// Add what each cell adds to Pearson's chi-square.
+    pub contribution: bool,
+    /// Origin's input layout "Contingency Table": the first column is the row factor and every further one (at least
+    /// two, before the layer variable) holds the counts of one level of the column variable.
+    pub contingency: bool,
 }
 
 impl Default for CrosstabSpec {
@@ -692,6 +701,9 @@ impl Default for CrosstabSpec {
             expected: true,
             alpha: 0.05,
             layer: false,
+            measures: CrosstabMeasures::default(),
+            contribution: false,
+            contingency: false,
         }
     }
 }
@@ -2880,6 +2892,7 @@ mod binscatter;
 mod capability;
 mod categorical;
 mod changepoint;
+mod crosstab_report;
 mod curves;
 mod decompose;
 mod descriptive;

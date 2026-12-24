@@ -1088,6 +1088,9 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             no_expected,
             alpha,
             layer,
+            association,
+            contribution,
+            contingency,
         } => {
             no_x_range(&target, "the cross tabulation")?;
             (
@@ -1099,6 +1102,9 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                     expected: !no_expected,
                     alpha,
                     layer,
+                    measures: crosstab_measures(&association),
+                    contribution,
+                    contingency,
                 })),
             )
         }
@@ -2134,6 +2140,21 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             (target, Job::Filter { condition, in_place })
         }
     })
+}
+
+/// The switches of `--association`.
+fn crosstab_measures(chosen: &[AssociationArg]) -> analysis::CrosstabMeasures {
+    let on = |m: AssociationArg| chosen.contains(&m) || chosen.contains(&AssociationArg::All);
+    analysis::CrosstabMeasures {
+        phi: on(AssociationArg::Phi),
+        cramer_v: on(AssociationArg::Cramer),
+        contingency: on(AssociationArg::Ccoeff),
+        gamma: on(AssociationArg::Gamma),
+        kendall: on(AssociationArg::Kendall),
+        somers_d: on(AssociationArg::Somer),
+        lambda: on(AssociationArg::Lambda),
+        uncertainty: on(AssociationArg::Ucoeff),
+    }
 }
 
 /// The added tables of the one-way and two-way ANOVA.

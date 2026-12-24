@@ -22,6 +22,7 @@ pub mod comparison_plot;
 pub mod cond_format;
 pub mod cond_manager;
 pub mod copy_columns;
+pub mod crosstab_options;
 pub mod cv_pick;
 pub mod data_connector;
 pub mod data_set;

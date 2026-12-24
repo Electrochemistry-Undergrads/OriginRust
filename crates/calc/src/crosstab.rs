@@ -54,6 +54,9 @@ pub struct ChiSquareTest {
     pub p: f64,
 }
 
+/// The most tables with the same margins that Fisher's exact test adds up.
+pub const MAX_FISHER_TABLES: usize = 5_000_000;
+
 /// Fisher's exact test of a 2 x 2 table (the first row against the second, the first column against the
 /// second).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -221,6 +224,11 @@ impl Crosstab {
         self.residual(i, j) / self.expected[i][j].sqrt()
     }
 
+    /// What the cell adds to Pearson's chi-square, `(O - E)^2 / E`.
+    pub fn contribution(&self, i: usize, j: usize) -> f64 {
+        self.residual(i, j).powi(2) / self.expected[i][j]
+    }
+
     /// Adjusted residual `(O - E) / sqrt(E (1 - row total / N) (1 - column total / N))`; NaN where a margin
     /// holds every row (one level), which Origin shows as `--`.
     pub fn adj_residual(&self, i: usize, j: usize) -> f64 {
@@ -375,7 +383,8 @@ impl Crosstab {
         Some(ChiSquareTest { statistic: x, df: df as f64, p: chi_square_sf(x, df as f64) })
     }
 
-    /// Fisher's exact test; `None` unless the table is 2 x 2.
+    /// Fisher's exact test; `None` unless the table is 2 x 2, with a negative count, and where more than
+    /// [`MAX_FISHER_TABLES`] tables have its margins (the chi-square tests are as good there).
     pub fn fisher(&self) -> Option<Fisher> {
         if self.rows() != 2 || self.cols() != 2 {
             return None;
@@ -388,6 +397,9 @@ impl Crosstab {
         let (n, row1, col1) = (a + b + c + d, a + b, a + c);
         let lo = col1.saturating_sub(n - row1);
         let hi = row1.min(col1);
+        if hi - lo >= MAX_FISHER_TABLES {
+            return None;
+        }
         let ln_choose =
             |n: usize, k: usize| ln_gamma(n as f64 + 1.0) - ln_gamma(k as f64 + 1.0) - ln_gamma((n - k) as f64 + 1.0);
         let ln_total = ln_choose(n, col1);
@@ -404,8 +416,8 @@ impl Crosstab {
 
 /// The Cochran-Mantel-Haenszel analysis of a 2 x 2 table in each of K layers (strata): the test of no
 /// association given the layer, the Mantel-Haenszel common odds ratio with Robins-Breslow-Greenland limits, and
-/// Breslow-Day's test that the odds ratio is the same in every layer. Textbook definitions (Agresti, Categorical
-/// Data Analysis, 6.3; Robins, Breslow and Greenland 1986; Breslow and Day 1980); checked against R's
+/// Breslow-Day's test that the odds ratio is the same in every layer, also with Tarone's correction. Textbook
+/// definitions (Agresti, Categorical Data Analysis, 6.3; Robins, Breslow and Greenland 1986; Breslow and Day 1980); checked against R's
 /// `mantelhaen.test` example and numpy, not against Origin.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Cmh {
@@ -417,9 +429,14 @@ pub struct Cmh {
     pub odds_ratio: f64,
     /// Robins-Breslow-Greenland limits at `1 - alpha` (NaN where the estimate is 0 or infinite).
     pub odds_ratio_limits: (f64, f64),
+    /// Robins-Breslow-Greenland standard error of `ln(odds_ratio)` (NaN as the limits).
+    pub log_odds_ratio_se: f64,
     /// Breslow-Day's homogeneity test over the layers whose margins are all positive, df = those layers - 1;
     /// `None` with fewer than two such layers or no finite positive common odds ratio.
     pub breslow_day: Option<ChiSquareTest>,
+    /// Tarone's correction of it, `Breslow-Day - (sum (a - A))^2 / sum Var(A)`, with the same degrees of freedom
+    /// (Tarone 1985). The published page of Origin prints the sum of the squares instead of the square of the sum.
+    pub tarone: Option<ChiSquareTest>,
 }
 
 /// [`Cmh`] of `strata` (`[[a, b], [c, d]]` in each layer). `None` when a count is negative or not finite, or
@@ -454,28 +471,30 @@ pub fn cmh(strata: &[[[f64; 2]; 2]], alpha: f64) -> Option<Cmh> {
     let x_c = (diff - 0.5).max(0.0).powi(2) / sum_v;
     let x_u = diff * diff / sum_v;
     let odds_ratio = r / s;
-    let odds_ratio_limits = if odds_ratio > 0.0 && odds_ratio.is_finite() {
-        let var = pr / (2.0 * r * r) + ps_qr / (2.0 * r * s) + qs / (2.0 * s * s);
-        let half = z_two_sided(alpha) * var.sqrt();
-        (odds_ratio * (-half).exp(), odds_ratio * half.exp())
-    } else {
-        (f64::NAN, f64::NAN)
-    };
-    let breslow_day = (odds_ratio > 0.0 && odds_ratio.is_finite()).then(|| breslow_day(strata, odds_ratio)).flatten();
+    let usable = odds_ratio > 0.0 && odds_ratio.is_finite();
+    let log_odds_ratio_se =
+        if usable { (pr / (2.0 * r * r) + ps_qr / (2.0 * r * s) + qs / (2.0 * s * s)).sqrt() } else { f64::NAN };
+    let half = z_two_sided(alpha) * log_odds_ratio_se;
+    let odds_ratio_limits = (odds_ratio * (-half).exp(), odds_ratio * half.exp());
+    let (breslow_day, tarone) = usable.then(|| homogeneity(strata, odds_ratio)).flatten().unzip();
     Some(Cmh {
         corrected: ChiSquareTest { statistic: x_c, df: 1.0, p: chi_square_sf(x_c, 1.0) },
         uncorrected: ChiSquareTest { statistic: x_u, df: 1.0, p: chi_square_sf(x_u, 1.0) },
         odds_ratio,
         odds_ratio_limits,
+        log_odds_ratio_se,
         breslow_day,
+        tarone,
     })
 }
 
 /// Breslow-Day statistic `sum (a - A)^2 / Var(A)` with `A` the count of the first cell that gives the layer the
 /// common odds ratio `psi` (the root of `A (n2 - m1 + A) = psi (n1 - A)(m1 - A)` between its bounds) and
-/// `Var(A) = 1 / (1/A + 1/(n1 - A) + 1/(m1 - A) + 1/(n2 - m1 + A))`. Layers with an empty margin are left out.
-fn breslow_day(strata: &[[[f64; 2]; 2]], psi: f64) -> Option<ChiSquareTest> {
+/// `Var(A) = 1 / (1/A + 1/(n1 - A) + 1/(m1 - A) + 1/(n2 - m1 + A))`. Layers with an empty margin are left out. The
+/// second test is Tarone's.
+fn homogeneity(strata: &[[[f64; 2]; 2]], psi: f64) -> Option<(ChiSquareTest, ChiSquareTest)> {
     let (mut x, mut layers) = (0.0, 0usize);
+    let (mut sum_diff, mut sum_var) = (0.0, 0.0);
     for t in strata {
         let ([a, b], [c, d]) = (t[0], t[1]);
         let (n1, n2, m1, m2) = (a + b, c + d, a + c, b + d);
@@ -496,12 +515,15 @@ fn breslow_day(strata: &[[[f64; 2]; 2]], psi: f64) -> Option<ChiSquareTest> {
         let var = 1.0 / (1.0 / e + 1.0 / (n1 - e) + 1.0 / (m1 - e) + 1.0 / (n2 - m1 + e));
         if var > 0.0 && var.is_finite() {
             x += (a - e).powi(2) / var;
+            sum_diff += a - e;
+            sum_var += var;
             layers += 1;
         }
     }
     (layers >= 2).then(|| {
         let df = (layers - 1) as f64;
-        ChiSquareTest { statistic: x, df, p: chi_square_sf(x, df) }
+        let test = |x: f64| ChiSquareTest { statistic: x, df, p: chi_square_sf(x, df) };
+        (test(x), test((x - sum_diff * sum_diff / sum_var).max(0.0)))
     })
 }
 

@@ -5509,9 +5509,10 @@ fn the_descriptive_menu_runs_a_cross_tabulation_of_text_columns() {
     show_window(&mut h, "Book1 - survey.csv");
     menu_path(&mut h, &["Statistics", "Descriptive Statistics", "Cross Tabulation..."]);
     assert!(h.state().analysis.is_some(), "the cross tabulation window is open");
-    for label in
-        ["Row variable", "Column variable", "Row percent", "Column percent", "Total percent", "Expected counts"]
-    {
+    assert!(has_label(&h, "Row variable") && has_label(&h, "Column variable"));
+    h.query_all_by_label("Statistics").last().expect("the Statistics tab").click();
+    settle(&mut h);
+    for label in ["Row percent", "Column percent", "Total percent", "Expected counts"] {
         assert!(has_label(&h, label), "{label} is missing");
     }
     click(&mut h, "OK");
@@ -11187,6 +11188,7 @@ mod cluster_gadget;
 mod copy_columns;
 mod copy_variants;
 mod corner_menu;
+mod crosstab_options;
 mod data_markers;
 mod data_range;
 mod diff_interp_gadgets;

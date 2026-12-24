@@ -454,7 +454,7 @@ impl FitMoreDialog {
                             }
                         });
                         let n = self.functions.iter().filter(|f| f.2).count();
-                        ui.weak(format!("{n} function(s) chosen (in all categories). Ranked by AICc."));
+                        ui.weak(format!("{n} function(s) chosen (in all categories). Ranked by AIC."));
                     }
                 }
                 if let Some(p) = &self.problem {

@@ -10,6 +10,7 @@ pub mod cli_plot;
 pub mod cli_simulate;
 pub mod fit;
 pub mod fit_datasets;
+pub mod fit_residuals;
 pub mod import;
 pub mod info;
 pub mod pick;

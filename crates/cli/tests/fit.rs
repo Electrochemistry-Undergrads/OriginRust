@@ -311,7 +311,7 @@ fn regress_compare_and_rank_print_their_tables() {
     assert!(ok, "{err}");
     assert!(out.contains("Intercept") && out.contains("Prob>F"), "{out}");
     // An exact exponential can fit to a residual of exactly 0 (it does on macOS on arm64), which
-    // leaves AICc undefined; a little fixed noise keeps the comparison meaningful on every machine.
+    // leaves AIC undefined; a little fixed noise keeps the comparison meaningful on every machine.
     let mut text = String::from("x,decay\n");
     for i in 0..=20 {
         let x = f64::from(i);
@@ -322,7 +322,7 @@ fn regress_compare_and_rank_print_their_tables() {
     let q = noisy_decay.to_str().unwrap();
     let (ok, out, err) = argos(&["fit", q, "--y", "decay", "--model", "ExpDec1", "--compare", "linear"]);
     assert!(ok, "{err}");
-    assert!(out.contains("AICc:   ExpDec1 is preferred"), "{out}");
+    assert!(out.contains("AIC:    ExpDec1 is preferred"), "{out}");
     let (ok, out, err) = argos(&["fit", p, "--y", "decay", "--rank", "ExpDec1,Gauss,ExpDec2"]);
     assert!(ok, "{err}");
     assert!(out.contains("Rank") && out.contains("ExpDec1"), "{out}");
@@ -503,6 +503,62 @@ fn find_x_and_find_y_print_the_values_of_the_standard_curve_with_limits() {
         (vec!["--find-ci"], "--find-x"),
         (vec!["--find-x", "1", "--rank", "ExpDec1,Line"], "--rank"),
         (vec!["--find-x", "1", "--find-x-columns", "0"], "between 1 and 20"),
+    ] {
+        let mut all = vec!["fit", d];
+        all.extend(args);
+        let (ok, _, err) = argos(&all);
+        assert!(!ok && err.contains(why), "{all:?}: {err}");
+    }
+}
+
+/// The residual analysis (T799): printed, written to columns and sheets, and drawn.
+#[test]
+fn the_residual_analysis_is_printed_drawn_and_saved() {
+    let dir = scratch("fit-residuals");
+    let data = dir.join("runs.csv");
+    // The data of tools/fit-residuals-ref.py.
+    let x = [1.0, 1.0, 2.0, 2.0, 2.0, 3.5, 3.5, 5.0, 5.0, 6.25, 7.0, 8.0];
+    let y = [2.31, 2.02, 2.95, 3.3, 3.11, 4.6, 5.9, 5.52, 5.21, 6.6, 6.93, 9.4];
+    let z = [0.3, 1.9, -0.7, 2.2, 0.4, 1.1, -1.3, 0.8, 2.6, -0.2, 1.5, 0.1];
+    let mut text = String::from("dose,signal,age\n");
+    for ((x, y), z) in x.iter().zip(&y).zip(&z) {
+        text.push_str(&format!("{x},{y},{z}\n"));
+    }
+    std::fs::write(&data, text).unwrap();
+    let d = data.to_str().unwrap();
+    let (project, figure) = (dir.join("runs.argos"), dir.join("residuals.svg"));
+    let (save, draw) = (project.to_str().unwrap(), figure.to_str().unwrap());
+    let all = ["--residuals", "standardized,studentized,deleted,leverage,cook,atkinson", "--outliers", "--lack-of-fit"];
+    let plots = ["--more-statistics", "--residual-plots", "all", "--residual-type", "studentized"];
+    let mut args = vec!["fit", d, "--y", "signal"];
+    args.extend(all);
+    args.extend(plots);
+    args.extend(["--residual-figure", draw, "--save", save]);
+    let (ok, out, err) = argos(&args);
+    assert!(ok, "{err}");
+    // statsmodels: residuals_ref.json.
+    assert_eq!(row(&out, "Lack")[3..], REFERENCE_LACK, "{out}");
+    assert_eq!(row(&out, "Pure")[2..], REFERENCE_PURE, "{out}");
+    let after = out.split("Outliers (studentized residual beyond 2):").nth(1).unwrap_or_else(|| panic!("{out}"));
+    assert_eq!(row(after, "7")[..3], ["7", "3.5", "5.9"], "{out}");
+    assert!(out.contains("Root-MSE (SD)") && out.contains("Studentized Deleted Residual of signal"), "{out}");
+    assert!(std::fs::read_to_string(&figure).unwrap().contains("<svg"));
+    let p = argos_io::project_file::load(&project).unwrap();
+    let book = p.workbooks().next().unwrap();
+    let names: Vec<&str> = book.sheets.iter().map(|s| s.name.as_str()).collect();
+    assert!(names.contains(&"FitOutliers1") && names.contains(&"FitResidual1"), "{names:?}");
+    assert_eq!(p.graphs().next().unwrap().layers.len(), 6);
+
+    let mut args = vec!["fit", d, "--y", "signal", "--regress", "dose,age", "--lack-of-fit", "--outliers"];
+    args.extend(["--residual-plots", "independent,normal", "--separate-residual-plots"]);
+    let (ok, out, err) = argos(&args);
+    assert!(ok && err.contains("occurs more than once"), "{out}{err}");
+    assert!(out.contains("Outliers (") && out.contains("Graph3: Normal Probability Plot of Residuals"), "{out}");
+    for (args, why) in [
+        (vec!["--residual-type", "deleted"], "--residual-plots"),
+        (vec!["--outliers", "--rank", "Line,ExpDec1"], "--rank"),
+        (vec!["--residual-figure", "a.png"], "--residual-plots"),
+        (vec!["--residuals", "best"], "standardized"),
     ] {
         let mut all = vec!["fit", d];
         all.extend(args);

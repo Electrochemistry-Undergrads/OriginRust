@@ -90,6 +90,8 @@ pub struct FitSpec {
     pub find_x_columns: usize,
     /// Add the 95 % confidence limits to both.
     pub find_limits: bool,
+    /// Residual analysis and residual plots (T799).
+    pub residuals: crate::fit_residuals::ResidualSpec,
     pub y: Vec<String>,
     pub book: Option<String>,
     pub sheet: Option<String>,
@@ -134,6 +136,7 @@ impl Default for FitSpec {
             find_y: None,
             find_x_columns: 1,
             find_limits: false,
+            residuals: Default::default(),
             y: Vec::new(),
             book: None,
             sheet: None,
@@ -286,6 +289,13 @@ pub fn prepare(a: &FitSpec) -> Result<Prepared> {
     } else if a.find_limits || a.find_x_columns != 1 {
         bail!("--find-ci and --find-x-columns belong to --find-x and --find-y; add one of them");
     }
+    let no_single_fit = [
+        (a.best_subsets, "--best-subsets"),
+        (a.compare.is_some(), "--compare"),
+        (!a.rank.is_empty(), "--rank"),
+        (a.z.is_some(), "a surface fit (--z)"),
+    ];
+    a.residuals.check(no_single_fit.iter().find(|(on, _)| *on).map(|(_, name)| *name))?;
     let model = match (&a.formula, &a.fdf) {
         (Some(f), _) => {
             FitModel::Formula { formula: f.clone(), params: a.params.iter().map(|p| p.trim().to_string()).collect() }
@@ -404,6 +414,7 @@ pub fn run(project: &mut Project, a: &FitSpec, prepared: &Prepared) -> Result<Fi
         };
         request.find_x = find(&a.find_x, a.find_x_columns);
         request.find_y = find(&a.find_y, 1);
+        request.residuals = a.residuals.options();
         requests.push(request);
     }
     if !a.regress.is_empty() && a.best_subsets {
@@ -491,6 +502,7 @@ fn regress(project: &mut Project, a: &FitSpec, book: WindowId, sheet: usize, y: 
     let xs = named_columns(project, book, sheet, &a.regress)?;
     let mut request = MultiRegRequest::new(y, xs);
     request.confidence_level = a.confidence;
+    request.residuals = a.residuals.options();
     for text in &a.fix {
         let (n, v) = name_value(text, "--fix")?;
         if n != "Intercept" {

@@ -264,7 +264,7 @@ pub fn outliers(a: &Analysis) -> Vec<usize> {
 
 /// The lack-of-fit test: the residual sum of squares split into the scatter of repeated measurements about their mean
 /// (pure error) and the distance of those means from the curve (lack of fit).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct LackOfFit {
     /// Distinct X values.
     pub distinct: usize,

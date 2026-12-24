@@ -357,7 +357,7 @@ pub fn session_filter(command: &str) -> Filter {
     let excluded = if command == "plot" {
         vec!["inputs", "output", "dpi", "image_width", "image_height", "margin", "border_width", "save"]
     } else {
-        vec!["input", "list", "plot", "dpi", "save", "export"]
+        vec!["input", "list", "plot", "residual_figure", "dpi", "save", "export"]
     };
     Filter::excluding(excluded).and_excluding(ids_of::<argos_ops::args::ReadOptions>())
 }

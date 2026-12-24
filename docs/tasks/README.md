@@ -382,7 +382,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T762](T762-spread-that-is-rounding.md) | No F, t, p or R-square made of rounding: western blot, k-means, tests, effects, linear and nonlinear fits | M | done 2026-12-23, not measured (statistics 54, fitting-linear) |
 | [T763](T763-column-statistics.md) | Statistics on Columns: every documented quantity, weights and the variance divisor; the same quantities per row | M | done 2026-12-23, documented, not measured (analysis-tools 8) |
 | T764 | Nonlinear curve fit with errors in X and Y (orthogonal distance regression) | L | in progress 2026-12-23 (same session) |
-| T765 | FFT: complex input, windows in the inverse FFT, result graphs | M | in progress 2026-12-23 (same session) |
+| [T765](T765-fft-leftovers.md) | FFT of a complex signal, windows of the inverse FFT and undoing that of the FFT, result graphs, recalculation | M | done 2026-12-23, documented, not measured (analysis-tools 15, 15.1) |
 | [T749](T749-start-values-any-unit.md) | Automatic starting values that work for any unit and offset of X and Y | M | working 2026-12-22 (cloud session, `claude/admiring-cray-k6hgak`) |
 | T754 | Rich Text, Float and Wrap Text in print and worksheet image export | M | working 2026-12-22 (cloud session, `claude/admiring-cray-k6hgak`) |
 | T755 | Worksheet > Convert to Matrix > Extract and Analysis > Mathematics > Special Filter (B14) | M | working 2026-12-22 (cloud session, same branch) |

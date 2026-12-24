@@ -172,22 +172,18 @@ fn the_window_stays_with_its_sheet_when_the_sheets_change_places() {
     assert!(h.state().expand_to_matrix.is_none(), "it does not go over to another sheet");
 }
 
-#[test]
-fn the_window_tells_the_size_without_empty_cells_and_warns_of_a_slow_matrix_window() {
-    let path = data_file("expand-size");
-    let tall: String = (0..701).map(|r| format!("{r},1,2\n")).collect();
-    let tall_path = path.with_file_name("tall.csv");
-    std::fs::write(&tall_path, format!("a,b,c\n{tall}")).unwrap();
-    let mut h = start(vec![path, tall_path]);
-    const SLOW: &str = "this many columns is slow to draw";
+const SLOW: &str = "this many columns is slow to draw";
+const LEFT_OUT: &str = "after empty rows and columns are left out";
 
+#[test]
+fn the_window_tells_the_size_without_empty_cells() {
+    let mut h = start(vec![data_file("expand-size")]);
     show_window(&mut h, "Book1 - sample.csv");
     click_text(&mut h, "B(Y1)");
     click_text_with(&mut h, "C(Y1)", egui::Modifiers::COMMAND);
     settle(&mut h);
     menu_path(&mut h, &MENU);
-    let left_out = "after empty rows and columns are left out";
-    assert!(!shows(&h, left_out) && shows(&h, "so the matrix can be smaller"));
+    assert!(!shows(&h, LEFT_OUT) && shows(&h, "so the matrix can be smaller"));
     // 4 rows: 6,000 columns are announced, but only 8 can hold a number, so the window is not slow.
     set_factor(&mut h, "3000");
     assert!(shows(&h, "1 rows x 6000 columns, at most 1 x 8 after empty rows") && !shows(&h, SLOW));
@@ -197,13 +193,20 @@ fn the_window_tells_the_size_without_empty_cells_and_warns_of_a_slow_matrix_wind
     click(&mut h, "OK");
     let m = matrices(&h).pop().expect("a matrix book");
     assert_eq!((m.rows, m.cols), (8, 1), "the size that was announced");
+}
 
-    show_window(&mut h, "Book2 - tall.csv");
+#[test]
+fn the_window_warns_of_a_slow_matrix_window() {
+    let path = data_file("expand-tall").with_file_name("tall.csv");
+    let rows: String = (0..701).map(|r| format!("{r},1,2\n")).collect();
+    std::fs::write(&path, format!("a,b,c\n{rows}")).unwrap();
+    let mut h = start(vec![path]);
+    show_window(&mut h, "Book1 - tall.csv");
     menu_path(&mut h, &MENU);
     set_factor(&mut h, "600");
     assert!(shows(&h, "2 rows x 1800 columns") && !shows(&h, SLOW));
     set_factor(&mut h, "700");
-    assert!(shows(&h, "2 rows x 2100 columns") && shows(&h, SLOW) && !shows(&h, left_out));
+    assert!(shows(&h, "2 rows x 2100 columns") && shows(&h, SLOW) && !shows(&h, LEFT_OUT));
     choose_columns(&mut h);
     assert!(!shows(&h, SLOW), "many rows are no trouble");
 }

@@ -77,8 +77,8 @@ fn extra_grid_layers_are_included_in_preview_and_in_the_undoable_merge() {
     assert_eq!(merged.layers.len(), 9);
     let empty = &merged.layers[8];
     assert!(empty.plots.is_empty() && empty.link.is_none());
-    assert!(empty.frame.left > merged.layers[7].frame.left);
-    assert_eq!(empty.frame.top, merged.layers[7].frame.top);
+    // Origin leaves it where a new layer stands (graphing 15.7c), over the panels.
+    assert!((empty.frame.left - 0.1791).abs() < 1e-9 && (empty.frame.top - 0.1158).abs() < 1e-9);
     menu(&mut h, "Edit", "Undo Merge Graph Windows");
     assert_eq!(project(&h), &before);
 }

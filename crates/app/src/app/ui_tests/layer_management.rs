@@ -1,7 +1,7 @@
 use super::*;
 use argos_core::graph::{
-    AxisSide, Frame, LayerBorder, LayerDrawingOrder, LayerElementScale, OppositeAxisStyle, ScaleKind, ScaleLink,
-    TickDirection,
+    AxisSide, Frame, LayerBorder, LayerDrawingOrder, LayerElementScale, LinkUnit, OppositeAxisStyle, ScaleKind,
+    ScaleLink, TickDirection,
 };
 
 /// The sample project with Graph1 made of `layers` independent layers (copies of its first one).
@@ -342,9 +342,9 @@ fn link_text(h: &mut Harness<'static, ArgosApp>, label: &str, value: &str) {
 
 fn link_formula(h: &mut Harness<'static, ArgosApp>, axis: &str, from: &str, to: &str) {
     click(h, &format!("{axis} Axis Link"));
-    click(h, "Custom Formula");
-    link_text(h, &format!("{axis} From Formula"), from);
-    link_text(h, &format!("{axis} To Formula"), to);
+    click(h, "Custom");
+    link_text(h, &format!("{axis}1"), from);
+    link_text(h, &format!("{axis}2"), to);
 }
 
 fn open_link(h: &mut Harness<'static, ArgosApp>) {
@@ -377,7 +377,7 @@ fn custom_formula_links_apply_to_selected_layers_and_survive_undo_and_reopen() {
     click(&mut h, "Apply");
     assert_eq!(project(&h), &before);
     click(&mut h, "Undo");
-    assert!(h.query_by_label("X From Formula").is_none());
+    assert!(h.query_by_label("X1").is_none());
     click(&mut h, "Link To");
     h.get_all_by_label("1").last().unwrap().click();
     settle(&mut h);
@@ -414,7 +414,7 @@ fn custom_formula_links_apply_to_selected_layers_and_survive_undo_and_reopen() {
     }
     let revision = h.state().doc.revision();
     open_link(&mut h);
-    let _ = h.get(By::new().role(egui::accesskit::Role::TextInput).label("X From Formula").value("X1+10"));
+    let _ = h.get(By::new().role(egui::accesskit::Role::TextInput).label("X1").value("X1+10"));
     click(&mut h, "Apply");
     click(&mut h, "OK");
     assert_eq!(h.state().doc.revision(), revision);
@@ -436,14 +436,14 @@ fn custom_formula_link_errors_keep_the_draft_and_all_selected_layers_unchanged()
     assert!(h.query_by_label_contains("Layer 3: enter X formulas").is_some());
     assert!(h.get_by_label("Undo").accesskit_node().is_disabled());
     for from in ["1/0", "X1+", "X9", "10"] {
-        link_text(&mut h, "X From Formula", from);
+        link_text(&mut h, "X1", from);
         click(&mut h, "Apply");
         assert!(h.query_by_label_contains("enter X formulas").is_some(), "{from}");
         assert!(h.get_by_label("Undo").accesskit_node().is_disabled());
         assert_eq!(project(&h), &before);
-        let _ = h.get(By::new().role(egui::accesskit::Role::TextInput).label("X From Formula").value(from));
+        let _ = h.get(By::new().role(egui::accesskit::Role::TextInput).label("X1").value(from));
     }
-    link_text(&mut h, "X From Formula", "1");
+    link_text(&mut h, "X1", "1");
     click(&mut h, "Apply");
     assert!(h.query_by_label_contains("enter X formulas").is_none());
     assert!(!h.get_by_label("Undo").accesskit_node().is_disabled());
@@ -479,8 +479,8 @@ fn custom_formula_link_validation_uses_the_proposed_parent_range() {
     assert!(h.query_by_label_contains("enter X formulas").is_some());
     assert!(h.get_by_label("Undo").accesskit_node().is_disabled());
     assert_eq!(project(&h), &before);
-    link_text(&mut h, "X From Formula", "X1+10");
-    link_text(&mut h, "X To Formula", "X2+50");
+    link_text(&mut h, "X1", "X1+10");
+    link_text(&mut h, "X2", "X2+50");
     click(&mut h, "Apply");
     click(&mut h, "OK");
     let geometry = argos_plot::layout_geometry(project(&h), id).unwrap();
@@ -507,8 +507,8 @@ fn custom_formula_links_respect_the_childs_custom_scale_domain() {
     assert!(h.query_by_label_contains("enter X formulas").is_some());
     assert!(h.get_by_label("Undo").accesskit_node().is_disabled());
     assert_eq!(project(&h), &before);
-    link_text(&mut h, "X From Formula", "1");
-    link_text(&mut h, "X To Formula", "10");
+    link_text(&mut h, "X1", "1");
+    link_text(&mut h, "X2", "10");
     click(&mut h, "Apply");
     click(&mut h, "OK");
     let geometry = argos_plot::layout_geometry(project(&h), id).unwrap();
@@ -527,7 +527,7 @@ fn preview_undo_with_no_selected_layer_clears_old_formula_fields() {
     click(&mut h, "Layer2");
     click(&mut h, "Undo");
     click(&mut h, "Link");
-    assert!(h.query_by_label("X From Formula").is_none());
+    assert!(h.query_by_label("X1").is_none());
     assert!(h.get_by_label("X Axis Link").accesskit_node().is_disabled());
     click(&mut h, "OK");
     assert_eq!(project(&h), &before);
@@ -565,12 +565,12 @@ fn custom_formula_links_refuse_zoom_controlled_layers_and_preserve_the_region() 
     click(&mut h, "Layer3");
     for axis in ["X", "Y"] {
         assert!(
-            h.get_by_role_and_label(egui::accesskit::Role::TextInput, &format!("{axis} From Formula"))
+            h.get_by_role_and_label(egui::accesskit::Role::TextInput, &format!("{axis}1"))
                 .accesskit_node()
                 .is_disabled()
         );
         click(&mut h, &format!("{axis} Axis Link"));
-        assert!(h.get_by_label("Custom Formula").accesskit_node().is_disabled());
+        assert!(h.get_by_label("Custom").accesskit_node().is_disabled());
         click(&mut h, &format!("{axis} Axis Link"));
     }
     click(&mut h, "Apply");
@@ -580,8 +580,8 @@ fn custom_formula_links_refuse_zoom_controlled_layers_and_preserve_the_region() 
 
     click(&mut h, "Layer3");
     for axis in ["X", "Y"] {
-        link_text(&mut h, &format!("{axis} From Formula"), &format!("{axis}1+2"));
-        link_text(&mut h, &format!("{axis} To Formula"), &format!("{axis}2-2"));
+        link_text(&mut h, &format!("{axis}1"), &format!("{axis}1+2"));
+        link_text(&mut h, &format!("{axis}2"), &format!("{axis}2-2"));
     }
     click(&mut h, "Apply");
     click(&mut h, "OK");
@@ -1181,4 +1181,48 @@ fn discrete_scale_add_uses_the_inset_plots_and_undoes_the_layer() {
     assert_eq!(h.state().doc.undo_label(), Some("Layer Management"));
     menu(&mut h, "Edit", "Undo");
     assert_eq!(project(&h), &before);
+}
+
+#[test]
+fn align_units_and_reposition_parent_are_set_on_the_link_tab() {
+    let mut h = with_layers("lm-link-align", 2);
+    let id = graph(&h).id;
+    h.state_mut().doc.apply("Set limits", |p| {
+        let g = p.graph_mut(id).unwrap();
+        for (layer, from, to) in [(0, 0.0, 20.0), (1, -90.0, -30.0)] {
+            g.layers[layer].x_axis.min = Some(from);
+            g.layers[layer].x_axis.max = Some(to);
+        }
+    });
+    settle(&mut h);
+    let on_page = graph(&h).page_frame(1);
+    open_link(&mut h);
+    let reposition = "When dragged to reposition, also reposition parent layer";
+    // Choosing a parent picks "% of Linked Layer", which shows the switch.
+    assert!(h.query_by_label(reposition).is_some());
+    click(&mut h, "X Axis Link");
+    click(&mut h, "Align");
+    assert!(h.get_by_role_and_label(egui::accesskit::Role::TextInput, "X2").accesskit_node().is_disabled());
+    link_text(&mut h, "X1", "-60");
+    click(&mut h, reposition);
+    click(&mut h, "Apply");
+    click(&mut h, "OK");
+    let layer = &graph(&h).layers[1];
+    assert_eq!(layer.link.as_ref().unwrap().x, ScaleLink::Align { at: "-60".into() });
+    assert_eq!(layer.link_options.units, LinkUnit::LinkedLayer);
+    assert!(layer.link_options.reposition_parent);
+    // Origin's limits for this case: -90 is kept and To becomes -100.
+    let (from, to) = argos_plot::layout_geometry(project(&h), id).unwrap()[1].x.endpoints();
+    assert!((from + 90.0).abs() < 1e-9 && (to + 100.0).abs() < 1e-9, "{from} {to}");
+
+    open_link(&mut h);
+    h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Units").click();
+    settle(&mut h);
+    click(&mut h, "inch");
+    assert!(h.query_by_label(reposition).is_none());
+    click(&mut h, "Apply");
+    click(&mut h, "OK");
+    assert_eq!(graph(&h).layers[1].link_options.units, LinkUnit::Inch);
+    let now = graph(&h).page_frame(1);
+    assert!((now.left - on_page.left).abs() < 1e-9 && (now.width - on_page.width).abs() < 1e-9);
 }

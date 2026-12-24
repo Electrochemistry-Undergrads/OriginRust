@@ -4597,13 +4597,22 @@ layer follows the merged root is sized using the shared X span. The chosen
 frames also determine automatic text scaling. These controls apply only
 with Rearrange Layout on.
 
-**Add Extra Layer(s) for Grid** puts an independent empty Line layer in each
-unused cell when Rearrange Layout is on. The layers have automatic axes and
-use the selected text scale. With Common Scale they fill their row and column
-slots. With source grouping off, Origin 2016 also placed the blank layer
-in its grid position. With grouping on, the scripted merge appended blank
-layers at the default page position, overlapping the source panels in its
-PNG output. The [T60 brief](../tasks/T60-merge-graphs-layer-management.md) records the measurements.
+**Add Extra Layer(s) for Grid** appends an independent empty Line layer for
+each unused cell when Rearrange Layout is on. The layers have automatic axes (0
+to 10). With Treat Each Source Graph as a Unit off, a blank layer takes its grid
+cell. With it on (the default) every blank layer stands at the default layer
+position (left 17.92, top 11.58, width 68.19, height 71.82 percent of the page,
+`layer.factor` 1, unlinked, % of Page), over the source panels. The scripted
+merge and the dialog give the same: three graphs in 2 x 2, the box ticked and OK
+pressed, read back through LabTalk, with and without both Common Scale boxes
+(2026-12-22, two dialog runs). The dialog's preview shows the overlap too.
+The [T60 brief](../tasks/T60-merge-graphs-layer-management.md) records the measurements.
+
+**The dialog's Common Scale controls** are two check boxes in Arrange Settings,
+below Link Source Graphs and above Show Axes Frame. No further control or window
+appears when one is ticked; Keep Layer Aspect Ratio becomes unticked and greyed.
+Layer Management's Arrange tab has the same rule (read in its Origin C dialog
+code, `LayerManagement.c`; its window was not driven for this).
 
 **Panel labels** (T60, Origin 2016 measured 2026-11-22). Three source graphs
 arranged in a 2 × 2 grid received one editable text object per source on its
@@ -4766,9 +4775,9 @@ the OK button to apply the changes in preview graph to source graph."; Undo, OK 
   mm, pixel, point, % of Reference Layer (default)), a Reference Layer and Width/Height (100, 100)
   or Left/Top (0, 0); Swap takes two layers and a Reorder tick; Align a Reference Layer and a
   Direction (Left, Top, Right, Bottom).
-- Link: Link To (None or a layer), X and Y Axis Link (None, Straight(1 to 1) default for X of a
-  linked layer, Align, Custom with X1/X2 or Y1/Y2), Units (% of Linked Layer default) and "When
-  dragged to reposition, also reposition parent layer".
+- Link: a "Link" group with Link To (None or an earlier layer), X Axis Link and Y Axis Link
+  (None, Straight(1 to 1), Align, Custom; each opens to X1/X2 or Y1/Y2 boxes), Units and "When
+  dragged to reposition, also reposition parent layer" (see "The Link tab" below).
 - Axes (scales; per side Axis, Tick In & Out/In/Out/None, Title, Tick Label, Formula) and Display
   (Drawing Order; Color, Border Dimensions (% of Layer: 16.6, 10, 12.4, 15.2), Scale Elements:
   Scale with Layer Frame or Fixed Factor).
@@ -4783,8 +4792,7 @@ use the same parent endpoint names and existing scale-link model. Apply validate
 selected child against its own scale using the proposed preview's parent limits; an invalid
 formula leaves the preview unchanged and keeps the draft for correction. Preview Undo reloads
 the restored link. These validation and draft rules are Argos policy, with no fresh Origin
-dialog measurement. The existing 2016 endpoint fixture in 21.15 applies to the shared model;
-Align, the Units combo and the reposition-parent switch remain disabled.
+dialog measurement. The existing 2016 endpoint fixture in 21.15 applies to the shared model.
 Custom endpoint editing is also disabled for zoom detail layers and selections that include
 them: the zoom rectangle controls their displayed limits. Apply refuses a cached custom
 draft for such a selection without changing the preview. This is an Argos guard for the
@@ -4795,10 +4803,94 @@ shared mathematical relationship.
 Arrange with no selection takes every layer; "Treat Linked
 Layers as a group" places a layer with the layers linked to it as one unit; Link Layers links the
 later units to the first in position only. Argos choices (not measured): Move in "% of Reference
-Layer" counts from the reference layer's top left corner, a pixel is 1/96 in, the reference layer
+Layer" counts from the reference layer's top left corner, the reference layer
 starts at layer 1, and a reference layer that follows a selected layer is refused (it would move
 with it). The Link tab shows the first selected layer's link; Swap with Reorder refuses an order that
 puts a parent after its child.
+
+**The Link tab** (measured 2026-12-22: the window driven and read, `layer.*` read back, and the
+child dragged with the mouse; raw outputs in the ignored `re-workspace/scratch/t60-link/`).
+
+*Items and defaults.* Units lists % of Page, inch, cm, mm, pixel, point, % of Linked Layer
+(`layer.unit` 1 to 7). A linked layer shows % of Linked Layer, an unlinked one % of Page.
+Choosing a Link To layer selects % of Linked Layer; None greys the two axis links and Units and
+hides the switch. The switch is shown only for a linked layer in % of Linked Layer. Layer 1 offers
+only None. With Align, X1 is enabled and X2 greyed; with Straight both are greyed; with Custom
+both are enabled. On the Size/Position tab the note under the window reads "Resize, move and
+align will take effect on all selected layers in the layer selection list. All linked layer(s)
+with % of Linked Layer as Units will keep its spatial relationship."
+
+*Units.* Changing the unit keeps the layer's place on the page and converts the numbers
+(rounded to page dots). A pixel is a dot of the page (600 per inch: 965 pixels were 15 % of a
+6432-dot page width), a point 1/72 in. In % of Linked Layer the four numbers are relative to the
+parent's frame, and only then does the layer move and grow with its parent; in any other unit
+moving or resizing the parent leaves it where it is, while its scales still follow. In the Layer
+Management dialog, choosing None as Link To shows % of Page. From script, `layer.link=0` keeps the
+unit: after it `layer.unit` read back 1 to 7 as set before (2026-12-23, seven cases, `unlink-unit.out`);
+the four numbers then read on the page, also with unit 7. What the dialog shows for a layer unlinked
+that way was not measured. Argos has no script unlinking; its unlinking sets % of Page. When the page width changed from 6432 to 9000 dots, an inch-unit layer
+kept its size in inches.
+
+*Reposition parent.* New layers made linked (right Y, top X, `layadd`'s default, the double-Y
+template's second layer) have it on, and so has `layadd type:=normal`, which is unlinked and
+still has it on once `layer.link` is set; an inset and a first layer have it off. Setting
+`layer.left` by script never moves the parent. Dragging the child with the mouse with the switch
+on moves the parent by the same amount (the child's four relative numbers stay); resizing the
+child by a handle resizes the parent so that those numbers stay: parent width = new child width /
+relative width, parent left = new child left - relative left x parent width, and the same
+vertically. One move and one resize were measured with it on, one move with it off.
+
+*Align* (`layer.x.link` 3, the value in `layer.x.link.from$`, an expression of the parent's X1,
+X2, Y1, Y2; `to$` unused; empty or unreadable text leaves the axis alone). The child is rescaled
+so that where the parent axis shows the value v, the child axis shows the same scaled number.
+With P and C the scale transforms of parent and child: W = P(v),
+t = (W - P(parent From)) / (P(parent To) - P(parent From)), and C(child) at fraction t must be W.
+One child end stays and the other follows; Origin keeps the end that gives the longer child range
+in scaled units, |(W - C(cf)) / t| (keep From) against |(C(ct) - W) / (1 - t)| (keep To), From on
+a tie. P and C are: linear v; log10; ln; log2; reciprocal 1/v; offset reciprocal 1/(v + 273.14);
+probability and probit the normal quantile of v/100 (no + 5); logit log10(v/(100 - v)); weibull
+ln(-ln(1 - v/100)).
+
+*Computed Weibull ends* (2026-12-23). From the Weibull position u = ln(-ln(1 - v/100)) = 2.32
+on, a computed end is 99.996 (u = 2.319999 gives 99.99619, u = 2.32 gives 99.996). Where
+y = exp(u) is below 1e-14 the value is 100 y, so tiny ends such as 3.7e-22 are kept; above that
+it is 100 (1 - exp(-y)) as written, whose rounding shows (u = -30 gives 9.35918e-12, not
+9.35762e-12). Probability, probit and logit ends have no such limit.
+
+*Agreement* (relative 1e-8, the printed precision of the read-back). A first sweep of 320 cases:
+314 agree (the other six: overflow 2,
+coincident ends where Origin shows another decade 2, an end rounding to 100 2). Random sweeps over all ten scales for parent and child, with the value inside, at an
+end of and outside the parent's range: 1419 of 1606 cases made after the Weibull rule was fixed,
+and 1329 of 1600 made before. The 187 differences of the former:
+
+| Origin writes | Argos | cases |
+|---|---|---|
+| a percent end of 100 (probability, probit, logit) | keeps the child's limits | 60 |
+| a reciprocal end of 0 or below | keeps | 57 |
+| an offset reciprocal end of -273.14 or below | keeps | 36 |
+| a percent end of 0 | keeps | 22 |
+| a log end of 0 | keeps | 5 |
+| a missing value (overflow) | keeps | 3 |
+| the kept end moved by round-off | keeps it exactly | 4 |
+
+So these differences are common, not rare: the child is made to show the parent's scaled numbers,
+and many of those are numbers a reciprocal or percent child cannot hold (445 of 2606 cases of the
+two sweeps, 287 of them with the value strictly inside the parent's range). Argos cannot draw such
+an axis. The round-off cases are all next to an edge (a Weibull end below about 1e-5, an offset
+reciprocal end next to -273.14). One such case (reciprocal parent, Weibull child) is reproduced
+exactly by computing the link a second time from the limits just written; Argos does not. Below exp(u) about 1e-290 Origin writes 0 for a
+Weibull or logit end and Argos a number of that size. A custom or discrete scale on either side
+was not measured beyond Origin's default custom formula and keeps the child's limits.
+
+Origin also applies Align when the user types a child From or To (the typed end is then kept).
+Argos computes it from the layer's stored (or automatic) limits each time it draws, so a history
+of several parent changes can differ.
+
+*Argos.* `ScaleLink::Align`, `Layer::link_options` (units, reposition parent) and
+`Graph::frame_parent` (the parent only in % of Linked Layer). Older project files read as
+% of Linked Layer with the switch off. A formula that the parent's scale cannot take is refused
+on Apply (Origin accepts it silently; Argos policy). The .opj writer does not write Align or a
+unit other than % of Linked Layer and says so.
 
 **Add Extra Layer(s) for Grid** (T60, 2026-11-22). Apply creates an independent,
 empty Line layer in each cell left by the arranged layers or groups. The

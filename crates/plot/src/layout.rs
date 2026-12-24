@@ -520,6 +520,15 @@ fn group_geometry(
     let child_axis = |i: usize, dim: Dim, axis: &Axis| {
         let limits = g.valid_link(i).and_then(|link| {
             let scale_link = if dim == Dim::X { &link.x } else { &link.y };
+            if matches!(scale_link, ScaleLink::Align { .. }) {
+                let (parent_axis, parent) = if dim == Dim::X { (&rl.x_axis, &root_x) } else { (&rl.y_axis, &root_y) };
+                return scale_link.align_limits(
+                    root_x.endpoints(),
+                    root_y.endpoints(),
+                    (parent_axis.scale, parent.endpoints()),
+                    (axis.scale, own(i, dim, axis).endpoints()),
+                );
+            }
             scale_link.formula_limits(root_x.endpoints(), root_y.endpoints(), axis.scale)
         });
         match limits {
@@ -572,7 +581,14 @@ fn group_geometry(
         .collect();
 
     let frame_of = |root_frame: Rect, i: usize| {
-        if i == root { root_frame } else { data::linked_frame(&g.layers[i].frame, root_frame) }
+        if i == root {
+            root_frame
+        } else if g.frame_parent(i).is_some() {
+            data::linked_frame(&g.layers[i].frame, root_frame)
+        } else {
+            // The link's units are not "% of Linked Layer": the layer keeps its place on the page.
+            data::page_frame(&g.layers[i].frame, &g.page)
+        }
     };
     let mut nominal = data::page_frame(&rl.frame, &g.page);
     // Origin's "Link Axis Length to Scale with X:Y Ratio": the frame keeps its left, top and width and its

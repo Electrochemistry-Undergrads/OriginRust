@@ -1,5 +1,5 @@
 use super::*;
-use crate::graph::{AxisSide, LayerLink};
+use crate::graph::{AxisSide, LayerLink, LinkUnit};
 use crate::ids::WindowId;
 use crate::template::{Template, right_y_layer};
 
@@ -292,7 +292,8 @@ fn resize_in_each_unit() {
     assert!(close(g.layers[1].frame.width, 72.0 / pw));
     g.resize_layers(&[1], 0, SizeUnit::Mm, 25.4, 25.4).unwrap();
     assert!(close(g.layers[1].frame.height, 72.0 / ph));
-    g.resize_layers(&[1], 0, SizeUnit::Pixel, 96.0, 96.0).unwrap();
+    // A pixel is a dot of the page, 600 per inch.
+    g.resize_layers(&[1], 0, SizeUnit::Pixel, 600.0, 600.0).unwrap();
     assert!(close(g.layers[1].frame.width, 72.0 / pw));
     g.resize_layers(&[1], 0, SizeUnit::Point, 36.0, 36.0).unwrap();
     assert!(close(g.layers[1].frame.width, 36.0 / pw));
@@ -524,4 +525,133 @@ fn placing_one_layer_carries_the_layers_linked_to_it_and_refuses_a_bad_frame() {
     assert!(g.place_layer(0, Frame { width: 0.0, ..to }).is_err());
     assert!(g.place_layer(2, to).is_err());
     assert_eq!(g, before);
+}
+
+#[test]
+fn only_percent_of_linked_layer_makes_the_frame_follow_the_parent() {
+    let mut g = linked_graph();
+    let on_page = g.page_frame(2);
+    for units in LinkUnit::ALL {
+        g.set_link_options(2, units, false);
+        let f = g.page_frame(2);
+        assert_frame(f, on_page.left, on_page.top, on_page.width, on_page.height);
+        assert_eq!(g.frame_parent(2), (units == LinkUnit::LinkedLayer).then_some(0));
+    }
+    // In any other unit moving the parent leaves the layer where it is (measured in Origin).
+    g.set_link_options(2, LinkUnit::Inch, false);
+    g.move_layers(&[0], 0, SizeUnit::PagePercent, 30.0, 40.0).unwrap();
+    let f = g.page_frame(2);
+    assert_frame(f, on_page.left, on_page.top, on_page.width, on_page.height);
+    assert_eq!(g.link_parent(2), Some(0), "the scales still follow");
+}
+
+#[test]
+fn an_absolute_unit_keeps_its_length_when_the_page_changes() {
+    let mut g = linked_graph();
+    g.set_link_options(2, LinkUnit::Cm, false);
+    let (w, h) = (g.page.width_pt, g.page.height_pt);
+    let before = g.page_frame(2);
+    g.resize_page(w * 2.0, h, false);
+    assert!(close(g.page_frame(2).width * g.page.width_pt, before.width * w));
+    assert!(close(g.page_frame(2).left * g.page.width_pt, before.left * w));
+    // A layer in "% of Page" grows with the page.
+    g.set_link_options(2, LinkUnit::Page, false);
+    let part = g.layers[2].frame;
+    g.resize_page(w, h, false);
+    assert_eq!(g.layers[2].frame, part);
+}
+
+#[test]
+fn choosing_and_dropping_a_parent_sets_the_units() {
+    let mut g = graph(2);
+    assert!(g.set_link(1, Some(0)));
+    assert_eq!(g.layers[1].link_options.units, LinkUnit::LinkedLayer);
+    assert!(g.set_link(1, None));
+    assert_eq!(g.layers[1].link_options.units, LinkUnit::Page);
+}
+
+#[test]
+fn dragging_with_reposition_parent_moves_and_grows_the_parent() {
+    // Origin, dragged with the mouse: parent 15, 15, 40, 40 % of the page and the child 60, 60, 60,
+    // 60 % of it. Moving the child takes the parent along; resizing it resizes the parent.
+    let mut g = graph(2);
+    g.layers[0].frame = Frame { left: 0.15, top: 0.15, width: 0.4, height: 0.4 };
+    g.layers[1].link = Some(LayerLink { parent: 0, x: ScaleLink::None, y: ScaleLink::None });
+    g.layers[1].frame = Frame { left: 0.6, top: 0.6, width: 0.6, height: 0.6 };
+    g.layers[1].link_options.reposition_parent = true;
+    let part = g.layers[1].frame;
+    let at = g.page_frame(1);
+    let mut moved = g.clone();
+    moved.place_layer(1, Frame { left: at.left + 0.1, top: at.top + 0.2, ..at }).unwrap();
+    assert_frame(moved.layers[0].frame, 0.25, 0.35, 0.4, 0.4);
+    assert_eq!(moved.layers[1].frame, part);
+    let mut grown = g.clone();
+    let to = Frame { width: at.width * 1.5, height: at.height * 1.25, ..at };
+    grown.place_layer(1, to).unwrap();
+    assert_frame(grown.layers[0].frame, at.left - 0.36, at.top - 0.3, 0.6, 0.5);
+    assert_eq!(grown.layers[1].frame, part);
+    // With the switch off the layer moves alone.
+    g.layers[1].link_options.reposition_parent = false;
+    g.place_layer(1, Frame { left: at.left + 0.1, ..at }).unwrap();
+    assert_frame(g.layers[0].frame, 0.15, 0.15, 0.4, 0.4);
+    assert_frame(g.page_frame(1), at.left + 0.1, at.top, at.width, at.height);
+}
+
+/// Cases measured in Origin: parent type, child type, parent limits, child limits before, the
+/// Align value and the child limits after.
+#[test]
+fn align_links_give_origins_limits() {
+    use crate::graph::ScaleKind::{self, *};
+    type Case = (ScaleKind, ScaleKind, (f64, f64), (f64, f64), &'static str, (f64, f64));
+    let cases: &[Case] = &[
+        (Linear, Linear, (0.0, 20.0), (-90.0, -30.0), "-60", (-90.0, -100.0)),
+        (Linear, Linear, (0.0, 20.0), (-30.0, -90.0), "-60", (-30.0, -20.0)),
+        (Linear, Linear, (20.0, 0.0), (50.0, 110.0), "80", (50.0, 40.0)),
+        (Linear, Ln, (-10.0, -9.0), (0.01, 1.0), "-9.0", (0.010000000000000004, 0.00012340980408667956)),
+        (Ln, Log10, (100.0, 10.0), (0.01, 10.0), "1.61", (0.010000000000000016, 0.24039328059138282)),
+        (Log10, Linear, (2.0, 60.0), (-1000.0, 1000.0), "9", (-1000.0, 1263.4759062821875)),
+        (Probability, Linear, (2.0, 60.0), (-1000.0, 1000.0), "9", (-1000.0, 2231.44817604465)),
+        (Probit, Linear, (2.0, 60.0), (-1000.0, 1000.0), "9", (-1000.0, 2231.44817604465)),
+        (Reciprocal, Linear, (2.0, 60.0), (-1000.0, 1000.0), "9", (-4117.07843137255, 1000.0000000000003)),
+        (OffsetReciprocal, Linear, (2.0, 60.0), (-1000.0, 1000.0), "9", (-1000.0, 6017.28917057608)),
+        (Logit, Linear, (2.0, 60.0), (-1000.0, 1000.0), "9", (-1000.0, 1720.1921796764689)),
+        (Ln, Linear, (2.0, 60.0), (-1000.0, 1000.0), "9", (-1000.0, 1266.2866840811528)),
+        (Log2, Linear, (2.0, 60.0), (-1000.0, 1000.0), "9", (-1000.0, 1268.4862691176024)),
+        (Weibull, Linear, (2.0, 60.0), (-1000.0, 1000.0), "9", (-1000.0, 1469.8631871313016)),
+    ];
+    // Origin's printed limits carry about 15 digits; 1e-8 is well above the rounding of either side.
+    let near = |a: f64, b: f64| (a - b).abs() <= 1e-8 * a.abs().max(b.abs());
+    for &(parent, child, p, c, at, want) in cases {
+        let link = ScaleLink::Align { at: at.into() };
+        let got = link.align_limits(p, (0.0, 1.0), (parent, p), (child, c)).unwrap();
+        assert!(near(got.0, want.0) && near(got.1, want.1), "{parent:?} {child:?} {at}: {got:?} not {want:?}");
+    }
+    // A computed Weibull end stops at 99.996, and a tiny one is kept (parent type and limits, the
+    // child's limits before, the value and the child's limits in Origin).
+    let weibull: &[Case] = &[
+        (Linear, Weibull, (2.0, 62.0), (1.0, 50.0), "5", (1.0, 99.996)),
+        (Log10, Weibull, (300.0, 2400.0), (0.02, 2.02), "300", (99.996, 2.02)),
+        (Probit, Weibull, (45.0, 99.4), (0.5, 93.0), "99.4", (0.5, 99.996)),
+        (Linear, Weibull, (2.5, -37.5), (0.5, 60.0), "38.5", (0.5, 3.6848012805868965e-22)),
+        // Between exp(W) = 1e-14 and 1 the rounding of 1 - exp(-exp(W)) shows, as in Origin.
+        (Linear, Weibull, (0.0, -30.0), (1.0, 50.0), "-30", (1.0000000000000009, 9.35918009759007e-12)),
+    ];
+    for &(parent, child, p, c, at, want) in weibull {
+        let link = ScaleLink::Align { at: at.into() };
+        let got = link.align_limits(p, (0.0, 1.0), (parent, p), (child, c)).unwrap();
+        assert!(near(got.0, want.0) && near(got.1, want.1), "{parent:?} {child:?} {at}: {got:?} not {want:?}");
+    }
+    // Ends Argos cannot draw keep the child's limits: Origin writes (-0.65665, 0.05) and (30, -292.305).
+    for &(parent, child, p, c, at) in &[
+        (Log10, Reciprocal, (0.03, 3.0), (0.085, 0.05), "0.03"),
+        (Logit, OffsetReciprocal, (45.0, 47.0), (30.0, 25.0), "47"),
+    ] {
+        let link = ScaleLink::Align { at: at.into() };
+        assert_eq!(link.align_limits(p, (0.0, 1.0), (parent, p), (child, c)), None);
+    }
+    // Empty or unreadable text leaves the axis alone.
+    for at in ["", "abc"] {
+        let link = ScaleLink::Align { at: at.into() };
+        assert_eq!(link.align_limits((0.0, 1.0), (0.0, 1.0), (Linear, (0.0, 1.0)), (Linear, (0.0, 1.0))), None);
+    }
 }

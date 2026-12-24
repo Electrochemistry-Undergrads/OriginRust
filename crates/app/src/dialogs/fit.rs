@@ -251,16 +251,34 @@ pub struct FitDialog {
     message: Option<String>,
     /// Every message of the session, oldest first (the Messages tab).
     log: Vec<String>,
-    /// The table at the moment a trial converged; while the table still equals it, the fit is
-    /// converged and Done reports it as such.
-    converged_at: Option<Vec<ParamRow>>,
-    /// What the lower panel draws, with the request it was made for.
-    preview: Option<(FitRequest, Preview)>,
+    /// The table and the data ([`Self::stamps`]) at the moment a trial converged; while both are
+    /// still the same, the fit is converged and Done reports it as such.
+    converged_at: Option<(Vec<ParamRow>, Vec<Option<u64>>)>,
+    /// What the lower panel draws, with the request and data it was made for.
+    preview: Option<((FitRequest, Option<u64>), Preview)>,
+    /// What the fitted columns held when last read ([`Self::read_data`]).
+    data: Option<DataRead>,
     /// Iterations made by the Fit and 1 Iteration buttons since the function was chosen.
     iterations: usize,
     /// The parameter table and iteration count before each Fit / 1 Iteration press, newest
     /// last, for Revert.
     history: Vec<(Vec<ParamRow>, usize)>,
+    /// The damping (lambda) the last trial fit ended with and the fit it belongs to
+    /// ([`Self::session_key`]). Like Origin's NLFit window, the next trial and the fit that is written go
+    /// on with it; any change to what is fitted (the values of the points too) or to the table forgets it (T15,
+    /// `docs/spec/fitting.md` section 3).
+    damping: Option<(SessionKey, f64)>,
+}
+
+/// The requests of a fit without their output options, the shared parameters of a global fit and the
+/// stamps of the fitted values.
+type SessionKey = (Vec<FitRequest>, Option<Vec<String>>, Vec<Option<u64>>);
+
+/// [`Project::fit_data_stamp`] of each request, kept until the document or the requests change.
+struct DataRead {
+    revision: u64,
+    requests: Vec<FitRequest>,
+    stamps: Vec<Option<u64>>,
 }
 
 impl FitDialog {
@@ -397,9 +415,11 @@ impl FitDialog {
             log: Vec::new(),
             converged_at: None,
             preview: None,
+            data: None,
 
             iterations: 0,
             history: Vec::new(),
+            damping: None,
         };
         d.column_changed(project);
         d.refresh_params();
@@ -528,6 +548,7 @@ impl FitDialog {
         if let Some(n) = max_iterations {
             request.max_iterations = n;
         }
+        request.damping = self.carried_damping();
         self.problem = None;
         self.message = None;
         let mut copy = project.clone();
@@ -538,6 +559,9 @@ impl FitDialog {
                         r.max_iterations = n;
                     }
                 }
+                // Only the first dataset's values go back into the table (and a global fit takes its
+                // settings from the first request), so the damping is its own.
+                requests[0].damping = request.damping;
                 copy.fit_multi(&requests, shared.as_deref()).map(|m| (m.outcomes[0].report.clone(), m.message))
             }
             _ => copy.fit(&request).map(|o| (o.report, o.message)),
@@ -582,11 +606,60 @@ impl FitDialog {
             ),
         };
         self.say(text);
-        self.converged_at = converged.then(|| self.params.clone());
+        self.converged_at = converged.then(|| (self.params.clone(), self.stamps()));
+        // The key is taken after the values went back into the table.
+        self.damping = report.damping.and_then(|l| Some((self.session_key()?, l)));
+    }
+
+    /// What the damping of a trial fit belongs to: everything that decides the iterations. The output
+    /// options and the stopping limits do not (in an Origin script session the tolerance can be changed
+    /// without restarting the damping).
+    fn session_key(&self) -> Option<SessionKey> {
+        let (mut requests, shared) = self.requests()?;
+        for r in &mut requests {
+            let d = FitRequest::new(r.y, r.model.clone());
+            (r.confidence_level, r.curve_points, r.curve_range) = (d.confidence_level, d.curve_points, d.curve_range);
+            (r.add_to_graphs, r.update_legend) = (d.add_to_graphs, d.update_legend);
+            (r.bands, r.band_level, r.plot_bands) = (d.bands, d.band_level, d.plot_bands);
+            (r.max_iterations, r.tolerance, r.scale_errors) = (d.max_iterations, d.tolerance, d.scale_errors);
+            (r.covariance_matrix, r.correlation_matrix) = (d.covariance_matrix, d.correlation_matrix);
+        }
+        Some((requests, shared, self.stamps()))
+    }
+
+    /// Reads the fitted values again when the document or the requests changed. The window is not
+    /// modal: cells can be edited or masked while it is open, without the requests changing.
+    fn read_data(&mut self, doc: &Document) {
+        let Some((requests, _)) = self.requests() else {
+            self.data = None;
+            return;
+        };
+        let revision = doc.revision();
+        if self.data.as_ref().is_none_or(|d| d.revision != revision || d.requests != requests) {
+            let stamps = requests.iter().map(|r| doc.project().fit_data_stamp(r)).collect();
+            self.data = Some(DataRead { revision, requests, stamps });
+        }
+    }
+
+    fn stamps(&self) -> Vec<Option<u64>> {
+        self.data.as_ref().map(|d| d.stamps.clone()).unwrap_or_default()
+    }
+
+    fn carried_damping(&self) -> Option<f64> {
+        let (key, lambda) = self.damping.as_ref()?;
+        (self.session_key().as_ref() == Some(key)).then_some(*lambda)
+    }
+
+    /// Forgets the damping as soon as the fit differs from the one it came from, so that a change that is
+    /// taken back (a box ticked and unticked) restarts it too, as in Origin.
+    fn check_damping(&mut self) {
+        if self.damping.is_some() && self.carried_damping().is_none() {
+            self.damping = None;
+        }
     }
 
     fn converged(&self) -> bool {
-        self.converged_at.as_ref() == Some(&self.params)
+        self.converged_at.as_ref().is_some_and(|(rows, stamps)| *rows == self.params && *stamps == self.stamps())
     }
 
     /// Ticks Mark EC50 on the Graph (for tests).
@@ -605,6 +678,21 @@ impl FitDialog {
     #[cfg(test)]
     pub(crate) fn rows_for_test(&self) -> Vec<(String, bool, f64)> {
         self.params.iter().map(|p| (p.name.clone(), p.set_initial, p.initial)).collect()
+    }
+
+    /// Test hook: starting values typed into the table, in its order.
+    #[cfg(test)]
+    pub(crate) fn set_initial_for_test(&mut self, values: &[f64]) {
+        for (row, v) in self.params.iter_mut().zip(values) {
+            row.set_initial = true;
+            row.initial = *v;
+        }
+    }
+
+    /// Test hook: ticks or unticks Fixed of the first parameter.
+    #[cfg(test)]
+    pub(crate) fn toggle_fixed_for_test(&mut self) {
+        self.params[0].fixed = !self.params[0].fixed;
     }
 
     #[cfg(test)]
@@ -659,6 +747,7 @@ impl FitDialog {
     /// Puts the Parameters table back as it was before the last Fit or 1 Iteration.
     fn revert(&mut self) {
         if let Some((rows, iterations)) = self.history.pop() {
+            self.damping = None;
             self.params = rows;
             self.iterations = iterations;
             self.problem = None;
@@ -1339,7 +1428,8 @@ impl FitDialog {
     /// fit run with no iterations on a copy of the project, so the curve is the model at the
     /// values of the Parameters table.
     fn refresh_preview(&mut self, project: &Project) {
-        let key = self.request();
+        let stamp = self.data.as_ref().and_then(|d| d.stamps.first().copied().flatten());
+        let key = self.request().map(|r| (r, stamp));
         if self.preview.as_ref().map(|(k, _)| k) == key.as_ref() {
             return;
         }
@@ -1347,7 +1437,7 @@ impl FitDialog {
             self.preview = None;
             return;
         };
-        if key.surface.is_some() {
+        if key.0.surface.is_some() {
             let preview = Preview {
                 error: Some("A surface fit has no curve to preview; Fit writes the fitted surface to a sheet.".into()),
                 ..Preview::default()
@@ -1355,7 +1445,7 @@ impl FitDialog {
             self.preview = Some((key, preview));
             return;
         }
-        let mut r = key.clone();
+        let mut r = key.0.clone();
         r.max_iterations = 0;
         r.curve_points = r.curve_points.min(400);
         r.bands = BandChoice::None;
@@ -1467,6 +1557,7 @@ impl FitDialog {
         if doc.project().column(self.y).is_none() || doc.project().workbook(self.book).is_none() {
             return FitDialogOutcome::Closed;
         }
+        self.read_data(doc);
         if self.lower_open {
             self.refresh_preview(doc.project());
         }
@@ -1547,6 +1638,7 @@ impl FitDialog {
                     self.history.clear();
                     self.iterations = 0;
                     self.converged_at = None;
+                    self.damping = None;
                 }
                 ui.separator();
                 if let Some(p) = self.model_problem.as_ref().or(self.problem.as_ref()) {
@@ -1584,6 +1676,8 @@ impl FitDialog {
             self.column_changed(doc.project());
         }
         self.sync_surface_columns(doc.project(), false);
+        self.read_data(doc);
+        self.check_damping();
 
         if revert {
             self.revert();
@@ -1601,6 +1695,7 @@ impl FitDialog {
             if done && self.iterative() && !self.converged() {
                 request.max_iterations = 0;
             }
+            request.damping = self.carried_damping();
             let y = self.y;
             if self.multi()
                 && let Some((mut requests, shared)) = self.requests()
@@ -1608,6 +1703,7 @@ impl FitDialog {
                 for r in &mut requests {
                     r.max_iterations = request.max_iterations;
                 }
+                requests[0].damping = request.damping;
                 let result = doc.edit("Fit", |p| -> Result<(MultiFitOutcome, Option<WindowId>), FitRequestError> {
                     let outcome = p.fit_multi(&requests, shared.as_deref())?;
                     let graph = if outcome.outcomes[0].graphs.is_empty() {

@@ -654,5 +654,6 @@ fn build_report(
         residuals,
         status: FitStatus::Exact,
         warnings,
+        damping: None,
     }
 }

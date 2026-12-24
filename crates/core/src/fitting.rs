@@ -20,6 +20,8 @@
 //!
 //! Nothing changes in the project when the fit fails.
 
+use std::hash::{Hash, Hasher};
+
 use crate::analysis::{AnalysisError, RowRange, column_label, free_sheet_name, resolve_rows};
 use crate::color::Color;
 use crate::column::{Column, ColumnData, Designation};
@@ -183,6 +185,10 @@ pub struct FitRequest {
     /// Robust fit and outlier removal by ROUT at this false discovery rate Q, for example 0.01 (T535; nonlinear
     /// unweighted fits only, see [`argos_fit::rout`]). `None`: an ordinary fit.
     pub rout: Option<f64>,
+    /// The damping (lambda) a nonlinear fit starts from instead of Origin's 1e-3: the [`FitReport::damping`] of
+    /// the last iteration, which the NLFit window hands on as long as nothing about the fit changes
+    /// (`docs/spec/fitting.md` section 3). Not used with ROUT, the simplex algorithm or a closed-form fit.
+    pub damping: Option<f64>,
 }
 
 impl FitRequest {
@@ -214,6 +220,7 @@ impl FitRequest {
             auto_init: true,
             surface: None,
             rout: None,
+            damping: None,
         }
     }
 }
@@ -249,6 +256,8 @@ pub struct FitData {
     pub auto_init: bool,
     /// See [`FitRequest::rout`].
     pub rout: Option<f64>,
+    /// See [`FitRequest::damping`].
+    pub damping: Option<f64>,
 }
 
 /// Computes the bands of a fitted model at the given x values and confidence level.
@@ -578,6 +587,7 @@ impl Project {
             algorithm: request.algorithm,
             auto_init: request.auto_init,
             rout: request.rout,
+            damping: request.damping,
         };
         let x_error_label =
             self.x_error_column(request, sheet, index)?.map_or_else(|| "none (1 for every point)".into(), column_label);
@@ -983,7 +993,29 @@ impl Project {
             algorithm: request.algorithm,
             auto_init: request.auto_init,
             rout: request.rout,
+            damping: request.damping,
         })
+    }
+
+    /// A stamp of the numbers a fit of `request` reads: X, Y (and Z), weights and errors of the
+    /// chosen rows, with masked and filtered cells missing. It changes when a fitted point or
+    /// weight changes and not otherwise. `None` when they cannot be gathered.
+    pub fn fit_data_stamp(&self, request: &FitRequest) -> Option<u64> {
+        let (data, ys) = if request.surface.is_some() {
+            let input = self.surface_input(request).ok()?;
+            (input.data, input.ys)
+        } else {
+            (self.collect_fit_data(request).ok()?, Vec::new())
+        };
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        for values in [Some(&data.x), Some(&data.y), Some(&ys), data.y_error.as_ref(), data.x_error.as_ref()] {
+            values.map(Vec::len).hash(&mut hasher);
+            for v in values.into_iter().flatten() {
+                // Every NaN is the same missing value.
+                if v.is_nan() { f64::NAN } else { *v }.to_bits().hash(&mut hasher);
+            }
+        }
+        Some(hasher.finish())
     }
 
     /// Fits several columns with one model. With `shared` of `None` the fits are independent: each
@@ -1037,6 +1069,7 @@ impl Project {
         };
         go.max_iterations = first.max_iterations;
         go.algorithm = first.algorithm;
+        go.damping = requests[0].damping;
         go.tolerance = first.tolerance;
         go.confidence_level = first.confidence_level;
         let scaled = first.scale_errors || first.weighting == FitWeighting::None;
@@ -1496,6 +1529,8 @@ fn run_engine(model: &FitModel, settings: &[ParamSetting], d: &FitData) -> Resul
                 tolerance: d.tolerance,
                 scale_errors: Some(scale_errors(d)),
                 algorithm: d.algorithm,
+                // ROUT runs several fits of its own; each starts afresh.
+                damping: d.damping.filter(|_| d.rout.is_none()),
             };
             let report = match d.rout {
                 Some(q) => argos_fit::rout::rout(&func, &d.x, &d.y, &opts, q)?.0,
@@ -1605,6 +1640,7 @@ mod tests {
             residuals,
             status: FitStatus::Exact,
             warnings: vec!["a test warning".into()],
+            damping: None,
         };
         Ok(FittedModel {
             report,
@@ -1648,6 +1684,7 @@ mod tests {
             algorithm: Algorithm::LevenbergMarquardt,
             auto_init: true,
             rout: None,
+            damping: None,
         };
         let m = run_engine(&FitModel::Polynomial { order: 5 }, &[], &d).unwrap();
         let worst = x.iter().zip(&m.report.fitted).map(|(x, f)| ((m.curve)(*x) - f).abs()).fold(0.0, f64::max);
@@ -1655,6 +1692,31 @@ mod tests {
         let lin = run_engine(&FitModel::Linear, &[], &d).unwrap();
         let worst = x.iter().zip(&lin.report.fitted).map(|(x, f)| ((lin.curve)(*x) - f).abs()).fold(0.0, f64::max);
         assert!(worst < 1e-12, "linear: {worst}");
+    }
+
+    #[test]
+    fn the_data_stamp_follows_the_values_a_fit_reads_and_nothing_else() {
+        let (mut p, book, x, y, e) = sample();
+        let mut request = FitRequest::new(y, FitModel::Linear);
+        request.rows = RowRange::Rows(1, 6);
+        let mut weighted = request.clone();
+        weighted.weighting = FitWeighting::Instrumental;
+        let mut surface = request.clone();
+        let z = p.add_column(book, 0, Designation::Z, ColumnData::numeric(vec![1.0; 10])).unwrap();
+        (surface.y, surface.surface) = (z, Some(SurfaceColumns { x: Some(x), y: Some(y) }));
+        let stamps = |p: &Project| [&request, &weighted, &surface].map(|r| p.fit_data_stamp(r).expect("gathered"));
+        let before = stamps(&p);
+        p.column_mut(y).unwrap().set_cell_text(8, "99");
+        assert_eq!(stamps(&p), before, "a row outside the range");
+        p.column_mut(e).unwrap().set_cell_text(1, "7");
+        let after = stamps(&p);
+        assert_eq!((after[0], after[2]), (before[0], before[2]), "the unweighted fits do not read the errors");
+        assert_ne!(after[1], before[1], "a weight");
+        for (column, what) in [(x, "an X value"), (y, "a Y value, or the second variable of a surface")] {
+            let before = stamps(&p);
+            p.column_mut(column).unwrap().set_cell_text(2, "41");
+            assert!(stamps(&p).iter().zip(before).all(|(a, b)| *a != b), "{what}");
+        }
     }
 
     #[test]
@@ -2390,6 +2452,7 @@ mod tests {
             algorithm: Algorithm::LevenbergMarquardt,
             auto_init: true,
             rout: None,
+            damping: None,
         }
     }
 

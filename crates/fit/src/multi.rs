@@ -252,6 +252,7 @@ pub fn fit_multiple(xs: &[Vec<f64>], names: &[String], y: &[f64], opts: &MultiOp
         residuals,
         status: FitStatus::Exact,
         warnings,
+        damping: None,
     })
 }
 

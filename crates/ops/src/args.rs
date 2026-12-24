@@ -1453,6 +1453,35 @@ pub enum BracketLabelsArg {
     PValues,
 }
 
+/// The tables a one-way or two-way ANOVA can add (T773).
+#[derive(Args, Debug, Clone)]
+pub struct AnovaExtraArgs {
+    /// Levene's test of equal variances on the absolute deviations from the group means (two-way: the cell means).
+    #[arg(long)]
+    pub levene: bool,
+    /// Levene's test on the squared deviations.
+    #[arg(long)]
+    pub levene_squared: bool,
+    /// The Brown-Forsythe test of equal variances, on the absolute deviations from the medians.
+    #[arg(long)]
+    pub brown_forsythe: bool,
+    /// Significance level of the tests of equal variances.
+    #[arg(long, default_value_t = 0.05)]
+    pub variance_alpha: f64,
+    /// Effect sizes: eta-squared and omega-squared, with Cohen's f (one-way) or the partial measures (two-way).
+    #[arg(long)]
+    pub effect_size: bool,
+    /// Power of the F tests for the actual sample size.
+    #[arg(long)]
+    pub power: bool,
+    /// Power for these hypothetical sample sizes, all groups together (comma-separated, for example 50,100,200).
+    #[arg(long, value_delimiter = ',')]
+    pub power_sizes: Vec<f64>,
+    /// Significance level of the power analysis.
+    #[arg(long, default_value_t = 0.05)]
+    pub power_alpha: f64,
+}
+
 /// The multiple comparisons plot (T64) that a one-way ANOVA with a means comparison or a two-sample t-test can draw.
 #[derive(Args, Debug, Clone)]
 pub struct ComparisonPlotArgs {
@@ -3138,19 +3167,30 @@ pub enum AnalyzeTool {
         #[arg(long, value_delimiter = ',')]
         levels: Vec<f64>,
     },
-    /// One-way ANOVA: every chosen column is a group. The result (group statistics, ANOVA table,
-    /// means comparison of all pairs) goes to a new sheet.
+    /// One-way ANOVA: every chosen column is a group, or with --indexed --y FACTOR,DATA names a column of levels (text or
+    /// numbers) and one of data. The result (group statistics, ANOVA table, means comparison of all pairs) goes to a new
+    /// sheet. With --unequal it is Welch's test with the Games-Howell comparison.
     Anova {
         #[command(flatten)]
         target: TargetArgs,
-        #[arg(long, value_enum, default_value_t = ComparisonArg::Tukey)]
-        comparison: ComparisonArg,
-        /// Dunnett's control group: its number among the --y columns, counted from 1.
+        /// Read the groups from a factor column: --y FACTOR,DATA (Origin's "Indexed" input).
+        #[arg(long)]
+        indexed: bool,
+        /// Do not assume equal variances: Welch's test, and the Games-Howell comparison instead of --comparison.
+        #[arg(long)]
+        unequal: bool,
+        /// Means comparison method (default: tukey). With --unequal only none can be given.
+        #[arg(long, value_enum)]
+        comparison: Option<ComparisonArg>,
+        /// Dunnett's control group: its number among the --y columns, counted from 1 (with --indexed: among the levels
+        /// in the order they first appear).
         #[arg(long, default_value_t = 1)]
         control: usize,
         /// Significance level.
         #[arg(long, default_value_t = 0.05)]
         alpha: f64,
+        #[command(flatten)]
+        extras: AnovaExtraArgs,
         #[command(flatten)]
         plot: ComparisonPlotArgs,
     },
@@ -3311,6 +3351,8 @@ pub enum AnalyzeTool {
         /// Significance level.
         #[arg(long, default_value_t = 0.05)]
         alpha: f64,
+        #[command(flatten)]
+        extras: AnovaExtraArgs,
         #[command(flatten)]
         plot: ComparisonPlotArgs,
     },

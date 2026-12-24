@@ -64,7 +64,7 @@ pub fn comparison_plot_request(tool: &AnalyzeTool) -> Result<Option<crate::analy
     use argos_core::compplot::{BracketLabels, ComparisonErrorBar, ComparisonPlotOptions, ComparisonPlotType};
     let (plot, what) = match tool {
         AnalyzeTool::Anova { plot, comparison, .. } => {
-            if plot.comparison_plot.is_some() && comparison_of(*comparison).is_none() {
+            if plot.comparison_plot.is_some() && *comparison == Some(ComparisonArg::None) {
                 bail!("--comparison-plot needs a means comparison: choose --comparison other than none");
             }
             (plot, "anova")
@@ -1023,16 +1023,30 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             };
             (target, Job::Tool(Tool::PoissonTest(spec)))
         }
-        AnalyzeTool::Anova { target, comparison, control, alpha, .. } => {
+        AnalyzeTool::Anova { target, indexed, unequal, comparison, control, alpha, extras, .. } => {
             if control == 0 {
                 bail!("--control counts the groups from 1");
+            }
+            if indexed {
+                no_x_range(&target, "the one-way ANOVA with --indexed")?;
+                if target.y.len() != 2 {
+                    bail!("the one-way ANOVA with --indexed needs --y FACTOR,DATA (two columns)");
+                }
+            }
+            if unequal && comparison.is_some_and(|c| c != ComparisonArg::None) {
+                bail!(
+                    "--unequal compares the means with the Games-Howell method; leave --comparison out, or give none"
+                );
             }
             (
                 target,
                 Job::Tool(Tool::Anova(analysis::AnovaSpec {
+                    indexed,
+                    equal_variance: !unequal,
                     alpha,
-                    comparison: comparison_of(comparison),
+                    comparison: comparison_of(comparison.unwrap_or(ComparisonArg::Tukey)),
                     control: control - 1,
+                    extras: anova_extras(extras),
                 })),
             )
         }
@@ -1061,7 +1075,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
         AnalyzeTool::Power { .. } | AnalyzeTool::EstimationSize { .. } | AnalyzeTool::Acceptance { .. } => {
             unreachable!("handled before the data file is read")
         }
-        AnalyzeTool::Anova2 { target, raw, levels_a, levels_b, no_interaction, comparison, alpha, .. } => {
+        AnalyzeTool::Anova2 { target, raw, levels_a, levels_b, no_interaction, comparison, alpha, extras, .. } => {
             no_x_range(&target, "the two-way ANOVA")?;
             let layout = if raw {
                 if levels_a.len() != target.y.len() || levels_b.len() != target.y.len() {
@@ -1090,6 +1104,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                     interaction: !no_interaction,
                     comparison: comparison_of(comparison),
                     alpha,
+                    extras: anova_extras(extras),
                 })),
             )
         }
@@ -2065,6 +2080,23 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
 
 /// The tools that read factor columns have no X column to limit; say so before running instead of failing in
 /// the tool.
+/// The added tables of the one-way and two-way ANOVA.
+fn anova_extras(args: AnovaExtraArgs) -> analysis::AnovaExtras {
+    let on = [args.levene, args.levene_squared, args.brown_forsythe];
+    analysis::AnovaExtras {
+        variance_tests: analysis::EqualVarianceTest::ALL
+            .into_iter()
+            .zip(on)
+            .filter_map(|(t, on)| on.then_some(t))
+            .collect(),
+        variance_alpha: args.variance_alpha,
+        effect_size: args.effect_size,
+        power_actual: args.power,
+        power_sizes: args.power_sizes,
+        power_alpha: args.power_alpha,
+    }
+}
+
 fn no_x_range(target: &TargetArgs, tool: &str) -> Result<()> {
     if target.x_range.is_some() {
         bail!("{tool} has no X column to limit, so --x-range cannot be used with it; choose rows with --rows");

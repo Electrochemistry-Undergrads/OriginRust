@@ -2422,6 +2422,19 @@ mod tests {
             let r = read_columns(&mut s.ctx(), &json!({"columns": ["C"]})).unwrap().value;
             assert_eq!(r["rows"].as_array().unwrap()[..3], want.map(|v| json!([v])), "{formula}");
         }
+        // T786: a distribution with a tail code, and its inverse.
+        for (formula, want) in
+            [("expcdf(ln(i), 1, 1)", [1.0, 0.5, 1.0 / 3.0]), ("tinv(0.5 + 0.25*(i-1), 1)", [0.0, 1.0, f64::NAN])]
+        {
+            set_column_values(&mut s.ctx(), &json!({"column": "C", "formula": formula})).unwrap();
+            let r = read_columns(&mut s.ctx(), &json!({"columns": ["C"]})).unwrap().value;
+            for (row, want) in r["rows"].as_array().unwrap().iter().zip(want) {
+                match row[0].as_f64() {
+                    Some(got) => assert!((got - want).abs() < 1e-14, "{formula}: {r}"),
+                    None => assert!(want.is_nan(), "{formula}: {r}"),
+                }
+            }
+        }
         // A bad formula for a new column leaves no column behind.
         let before = contents(&s.project, None);
         assert!(

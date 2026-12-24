@@ -2312,10 +2312,7 @@ fn process_capability_runs_from_the_command_line() {
     let base = ["analyze", "capability", file, "--y", "v", "--lsl", "5", "--usl", "20", "--no-graph"];
     for (more, want) in [
         (&["--within", "median", "--moving-range", "3"][..], "median moving range of 3 over d4"),
-        (
-            &["--within", "mssd", "--raw-within"],
-            "within sigma 1.183 (root of the mean squared successive difference)",
-        ),
+        (&["--within", "mssd", "--raw-within"], "within sigma 1.183 (root of the mean squared successive difference)"),
         (&["--subgroup", "3", "--within", "ranges"], "R bar / d2 of subgroups of 3"),
         (&["--subgroup", "2"], "pooled deviation of subgroups of 2 over c4"),
         (&["--subgroup", "2", "--between", "mssd"], "both together"),

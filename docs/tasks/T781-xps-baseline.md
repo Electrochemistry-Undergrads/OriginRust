@@ -1,6 +1,6 @@
 # T781: XPS, Straight Line and Min&Max baselines in the Peak Analyzer
 
-**Status:** done 2026-12-23. Not measured in Origin.
+**Status:** done 2026-12-24. Not measured in Origin.
 **Size:** M.
 
 ## Goal

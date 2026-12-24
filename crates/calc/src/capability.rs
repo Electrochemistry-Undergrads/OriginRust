@@ -372,6 +372,8 @@ pub struct Capability {
     pub bench_overall: Bench,
     /// The method of the within deviation; `None` when it was given or for the lognormal and Weibull models.
     pub within: Option<WithinSigma>,
+    /// Single values: there was no subgroup of 2 or more.
+    pub single: bool,
 }
 
 /// Why the capability could not be computed.
@@ -731,6 +733,7 @@ fn normal_capability(s: &Scaled<'_>, observed: Ppm, o: &CapOptions) -> Result<Ca
         bench_within: bench_of(potential, within_df),
         bench_overall: bench_of(sd_overall, n - 1.0),
         within: if o.sigma.is_some() { None } else { Some(how) },
+        single: s.sizes.is_none(),
     })
 }
 
@@ -961,6 +964,7 @@ fn nonnormal_capability(
         bench_within: Bench::EMPTY,
         bench_overall: Bench { z_lsl: 3.0 * ppl, z_usl: 3.0 * ppu, z_bench, ..Bench::EMPTY },
         within: None,
+        single: true,
     })
 }
 

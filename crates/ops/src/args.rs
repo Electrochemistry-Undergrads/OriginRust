@@ -2213,6 +2213,41 @@ pub enum PeakFitBaselineKind {
     Linear,
 }
 
+/// The estimates and definitions of `argos analyze capability`.
+#[derive(Args, Debug)]
+pub struct CapabilityArgs {
+    /// How many neighbours a moving range spans (2 to 25).
+    #[arg(long, default_value_t = 2)]
+    pub moving_range: usize,
+    /// Between/within analysis: Cp and Cpk use the deviation between and within the subgroups together. The value is how
+    /// the deviation of the subgroup means is estimated: ranges (mean moving range), median (median moving range) or
+    /// mssd (mean squared successive difference).
+    #[arg(long, value_name = "METHOD")]
+    pub between: Option<String>,
+    /// Leave out the unbiasing constant of the pooled, sbar and mssd within deviations.
+    #[arg(long)]
+    pub raw_within: bool,
+    /// Divide the overall deviation by its unbiasing constant c4.
+    #[arg(long)]
+    pub unbias_overall: bool,
+    /// The number of sigmas of the tolerance: Cp = (USL - LSL) / (tolerance x sigma).
+    #[arg(long, default_value_t = 6.0)]
+    pub tolerance: f64,
+    /// A known process mean in place of the mean of the values (normal model).
+    #[arg(long, allow_negative_numbers = true)]
+    pub mean: Option<f64>,
+    /// A known within deviation in place of the estimate (normal model; the intervals of Cp and Cpk are then empty).
+    #[arg(long)]
+    pub sigma: Option<f64>,
+    /// Lognormal and Weibull: zscore (the normal points of the shares beyond the limits) or iso (the 0.135, 50 and
+    /// 99.865 percentiles).
+    #[arg(long, value_name = "METHOD", default_value = "zscore")]
+    pub nonnormal: String,
+    /// Box-Cox: use the estimated lambda as it is, not rounded to a multiple of 0.5.
+    #[arg(long)]
+    pub exact_lambda: bool,
+}
+
 #[derive(Subcommand, Debug)]
 pub enum AnalyzeTool {
     /// Charge of each sweep of a cyclic voltammogram (X potential, Y current): the sweeps between turns
@@ -4468,8 +4503,8 @@ pub enum AnalyzeTool {
         #[arg(long)]
         frequency: bool,
     },
-    /// Process capability: Cp, Cpk, Pp, Ppk and parts per million outside the limits of each --y column, normal
-    /// or nonnormal (lognormal or Weibull, percentile method), with a histogram and the fitted curve.
+    /// Process capability: Cp, Cpk, Pp, Ppk, Z.Bench and parts per million outside the limits of each --y column,
+    /// normal, transformed or nonnormal (lognormal or Weibull), with a histogram and the fitted curve.
     Capability {
         #[command(flatten)]
         target: TargetArgs,
@@ -4479,32 +4514,36 @@ pub enum AnalyzeTool {
         /// Upper specification limit.
         #[arg(long)]
         usl: Option<f64>,
-        /// Subgroup size for the within deviation (1: moving ranges of individual values).
+        /// Subgroup size for the within deviation (1: individual values).
         #[arg(long, default_value_t = 1)]
         subgroup: usize,
-        /// The within deviation: ranges (R bar / d2, or moving ranges for --subgroup 1), pooled (the pooled
-        /// standard deviation of the subgroups over c4) or sbar (the mean subgroup standard deviation over c4); the
-        /// last two need --subgroup 2 or more or --subgroup-column.
-        #[arg(long, default_value = "ranges")]
+        /// The within deviation. Subgroups: pooled (the pooled standard deviation), ranges (R bar / d2) or sbar (the
+        /// mean subgroup standard deviation over c4). Individual values: ranges (the mean moving range over d2), median
+        /// (the median moving range over d4) or mssd (the mean squared successive difference). auto: pooled for
+        /// subgroups, ranges for individual values.
+        #[arg(long, default_value = "auto")]
         within: String,
         /// normal, lognormal, weibull, boxcox or johnson (normal after a Box-Cox or Johnson transformation).
         #[arg(long, default_value = "normal")]
         model: String,
-        /// Box-Cox: this lambda instead of the maximum-likelihood one.
+        /// Box-Cox: this lambda instead of the one with the least deviation.
         #[arg(long, allow_negative_numbers = true)]
         lambda: Option<f64>,
-        /// The target for Cpm (with both limits).
+        /// The target for Cpm, CCpk and the t test of the mean.
         #[arg(long, allow_negative_numbers = true)]
         cpm_target: Option<f64>,
-        /// Confidence level of the Pp and Ppk intervals, in percent.
+        /// Confidence level of the intervals, in percent.
         #[arg(long, default_value_t = 95.0)]
         confidence: f64,
-        /// One-sided lower confidence bounds instead of two-sided intervals (a level above 50).
+        /// One-sided confidence bounds instead of two-sided intervals (a level above 50): lower ones of the indices,
+        /// upper ones of the parts per million.
         #[arg(long)]
         one_sided: bool,
         /// The last --y column holds subgroup IDs: consecutive rows with the same ID form a subgroup.
         #[arg(long)]
         subgroup_column: bool,
+        #[command(flatten)]
+        options: CapabilityArgs,
         /// Do not make the graphs.
         #[arg(long)]
         no_graph: bool,

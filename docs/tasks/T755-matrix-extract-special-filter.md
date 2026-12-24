@@ -1,7 +1,7 @@
-# T755: Special Filter of a matrix; Convert to Matrix > Extract stays grey (B14 slice)
+# T755: Special Filter of a matrix; Convert to Matrix > Extract was a misreading (B14 slice)
 
-**Status:** Special Filter done 2026-12-22, from Origin's documentation, **not measured**. Extract is **not
-built**: nothing in Origin's documentation was found to describe it (below), so the entry stays grey.
+**Status:** Special Filter done 2026-12-22, from Origin's documentation, **not measured**. "Extract"
+was a misreading: the owner looked at Origin's menu on 2026-12-23 and the entry is called "Expand". It is built in [T818](T818-matrix-expand.md).
 **Size:** S. **Source:** greyed inventory package B14 (Worksheet and Analysis menus).
 **Spec:** `docs/spec/matrices.md` 7m.
 
@@ -19,7 +19,9 @@ built**: nothing in Origin's documentation was found to describe it (below), so 
 filters are not divided; zero padding is the default; a missing cell under the filter gives a missing cell; the
 result keeps the ranges and labels; the names of the new book and sheet.
 
-## Not built: Worksheet > Convert to Matrix > Extract
+## Worksheet > Convert to Matrix > Extract: a misreading of Expand
+
+**Settled 2026-12-23** by the owner's look at Origin's menu. What was found before that:
 
 Searched on OriginLab's site 2026-12-22 (the search tool only; the pages themselves were not reachable): the menu
 path "Convert to Matrix: Extract", the X-Functions for Gridding and for Worksheet, the pages on converting a
@@ -30,14 +32,11 @@ worksheet to a matrix, the matrix chapter of the older manual, and the worksheet
   names Extract.
 - The gridding list has no function that extracts. `wextract` and `wxt` extract worksheet rows by a condition
   into a worksheet, and none of their descriptions found mentions a matrix or this submenu.
-- In Argos the word comes from the first menu table (2026-11-12), without a source. It may be a misreading of
-  Expand, the documented entry that Argos's submenu lacks. That is a guess; one look at Origin's menu settles it.
+- In Argos the word came from the first menu table (2026-11-12), without a source. It was a misreading of Expand,
+  the documented entry that Argos's submenu lacked.
 
 ## Left
 
-- Look at Origin's Worksheet > Convert to Matrix submenu. If Extract is Expand, build `wexpand2m`, which is
-  documented: `expand`, the number of worksheet rows or columns that hold one matrix row or column (default 1),
-  and `order`, rows (default) or columns.
 - Measure Special Filter in Origin: the average's divisor, the default padding, missing cells, the ranges and
   names of the output, Map Padding at the border, and the sign of the Prewitt and Sobel results (both inferred).
 - The matrix window lays out every column in each frame, so a 2000 x 2000 matrix draws slowly (older than this task;

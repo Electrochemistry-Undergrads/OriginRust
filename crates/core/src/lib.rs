@@ -64,6 +64,7 @@ pub mod localtime;
 pub mod marginal;
 pub mod matrix;
 pub mod matrix_convert;
+pub mod matrix_expand;
 pub mod matrix_filter;
 pub mod matrix_image;
 pub mod matrix_project;

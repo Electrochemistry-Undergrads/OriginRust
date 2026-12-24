@@ -27,6 +27,7 @@ mod descriptive_options;
 pub mod details_look;
 pub mod dist_options;
 pub mod error_bars;
+pub mod expand_to_matrix;
 pub mod export;
 pub mod export_excel;
 pub mod export_sheet;

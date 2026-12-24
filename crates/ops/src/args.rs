@@ -4398,7 +4398,8 @@ pub struct MatrixArgs {
 pub enum MatrixAction {
     /// Add a new matrix (optionally filled by a formula) to a project, which is made if needed.
     New(NewArgs),
-    /// Convert worksheet columns (or XYZ columns on a regular grid) to a matrix.
+    /// Convert worksheet columns (or XYZ columns on a regular grid) to a matrix; --expand N joins every N
+    /// worksheet rows or columns.
     Convert(Box<ConvertArgs>),
     /// Change the size or the ranges of a matrix, or set its values by a formula in i, j, x and y.
     Set(SetArgs),
@@ -4464,6 +4465,17 @@ pub enum LayoutArg {
     YAcross,
 }
 
+/// What `argos matrix convert --expand` joins.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum ExpandOrderArg {
+    /// Worksheet rows, into matrix rows.
+    #[value(alias = "row")]
+    Rows,
+    /// Worksheet columns, into matrix columns.
+    #[value(alias = "column", alias = "col")]
+    Columns,
+}
+
 #[derive(Args, Debug)]
 pub struct ConvertArgs {
     /// A data file, a .argos project or an Origin .opj project with the worksheet to convert.
@@ -4503,6 +4515,14 @@ pub struct ConvertArgs {
     /// Keep rows and columns that hold no number (Origin trims them).
     #[arg(long)]
     pub no_trim: bool,
+    /// Convert to Matrix > Expand: this many worksheet rows, end to end, make one matrix row (with
+    /// --order columns: this many worksheet columns, one under the other, make one matrix column).
+    #[arg(long, value_name = "N", allow_hyphen_values = true,
+          conflicts_with_all = ["xyz", "layout", "labels", "coords_in_first_column", "tolerance", "linear_fit"])]
+    pub expand: Option<String>,
+    /// What --expand joins.
+    #[arg(long, value_enum, default_value_t = ExpandOrderArg::Rows, requires = "expand")]
+    pub order: ExpandOrderArg,
     #[command(flatten)]
     pub read: ReadOptions,
 }

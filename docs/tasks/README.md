@@ -388,7 +388,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T755](T755-matrix-extract-special-filter.md) | Analysis > Mathematics > Special Filter of a matrix (B14) | M | done 2026-12-23, not measured (matrices 7m); Convert to Matrix is T818 |
 | T756 | Edit > Select..., Paste Special and the graph's Paste Link (B5) | M | working 2026-12-22 (cloud session, same branch); the owner saw Paste Special in the Edit menu of an Origin worksheet (2026-12-23), what its window shows is not known yet |
 | [T757](T757-goto-gadget.md) | Gadgets > Go To... (B9) | S | examined 2026-12-22, not built: no documentation found, it may not be in Origin's menu; stays grey |
-| T818 | Worksheet > Convert to Matrix > Expand (the owner saw it in Origin's menu; Argos's grey "Extract" was a misreading) | S | working 2026-12-23 (cloud session, `claude/admiring-cray-k6hgak`) |
+| [T818](T818-matrix-expand.md) | Worksheet > Convert to Matrix > Expand (the owner saw it in Origin's menu; Argos's grey "Extract" was a misreading) | S | done, not measured (matrices 7n) |
 | T819 | Row height with the mouse: drag the border of a row number, double click to fit ([draft](drafts/row-height-drag.md)) | M | claimed 2026-12-23 (same session) |
 | T820 | Worksheet cell menu > Insert Variables... as fixed text (B6) ([draft](drafts/insert-variables.md)) | S | claimed 2026-12-23 (same session) |
 | [T750](T750-snap-objects-to-grid.md) | Format > Snap Objects to Grid: graph objects moved or resized with the mouse go to the object grid (B2 slice) | S | done 2026-12-22, not measured (graphing 22.16) |

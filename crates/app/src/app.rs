@@ -268,6 +268,8 @@ pub struct ArgosApp {
     import_bin2d: Option<crate::dialogs::import_bin2d::ImportBin2dDialog>,
     /// The Matrix menu's Set Matrix Values, Set Dimensions, Expand and Shrink windows (T192).
     matrix_dialog: Option<crate::dialogs::matrix_ops::MatrixOpDialog>,
+    /// Worksheet > Convert to Matrix > Expand's window (T818).
+    expand_to_matrix: Option<crate::dialogs::expand_to_matrix::ExpandToMatrixDialog>,
     axis3d: Option<crate::dialogs::axis3d::Axis3dDialog>,
     plot_setup: Option<crate::dialogs::plot_setup::PlotSetupDialog>,
     error_bars: Option<ErrorBarsDialog>,
@@ -522,6 +524,7 @@ impl ArgosApp {
             add_layer_dialog: None,
             fit_page: None,
             matrix_dialog: None,
+            expand_to_matrix: None,
             import_bin2d: None,
             axis3d: None,
             plot_setup: None,
@@ -1184,6 +1187,7 @@ impl ArgosApp {
         self.add_layer_dialog = None;
         self.fit_page = None;
         self.matrix_dialog = None;
+        self.expand_to_matrix = None;
         self.layout_add_graph = None;
         self.layout_page_setup = None;
         self.layout_text = None;
@@ -2559,6 +2563,10 @@ impl ArgosApp {
                     Ok(_) => self.say("Converted to a matrix".to_string()),
                     Err(e) => self.warn(format!("Convert to Matrix: {e}")),
                 }
+            }
+            Action::ExpandToMatrix { book, columns } => {
+                use crate::dialogs::expand_to_matrix::ExpandToMatrixDialog;
+                self.expand_to_matrix = ExpandToMatrixDialog::new(&self.doc, book, &columns);
             }
             Action::PlotField { template, matrix, xyz } => {
                 let made = self.doc.edit("New graph", |p| match (matrix, xyz) {
@@ -8798,6 +8806,7 @@ impl ArgosApp {
             || self.add_layer_dialog.is_some()
             || self.fit_page.is_some()
             || self.matrix_dialog.is_some()
+            || self.expand_to_matrix.is_some()
             || self.layout_add_graph.is_some()
             || self.layout_page_setup.is_some()
             || self.layout_text.is_some()
@@ -9229,6 +9238,20 @@ impl ArgosApp {
             match d.show(ctx, &mut self.doc) {
                 Outcome::Open => {}
                 Outcome::Closed | Outcome::Done => self.matrix_dialog = None,
+            }
+        }
+        if let Some(d) = &mut self.expand_to_matrix {
+            use crate::dialogs::expand_to_matrix::Outcome;
+            match d.show(ctx, &mut self.doc) {
+                Outcome::Open => {}
+                Outcome::Closed => self.expand_to_matrix = None,
+                Outcome::Done(report) => {
+                    self.expand_to_matrix = None;
+                    match report.notes() {
+                        notes if notes.is_empty() => self.say("Converted to a matrix"),
+                        notes => self.warn(format!("Converted to a matrix: {}", notes.join("; "))),
+                    }
+                }
             }
         }
         if let Some(d) = &mut self.fit_page {
@@ -10366,6 +10389,11 @@ impl ArgosApp {
                     if let Some(id) = first_matrix {
                         self.matrix_cmd(id, crate::menus::MatrixCmd::SpecialFilter);
                     }
+                }
+                "expand-to-matrix" => {
+                    use crate::dialogs::expand_to_matrix::ExpandToMatrixDialog;
+                    self.expand_to_matrix =
+                        project.workbooks().next().and_then(|b| ExpandToMatrixDialog::new(&self.doc, b.id, &[]));
                 }
                 "merge-graphs" if first_graph.is_some() => {
                     let active = self.active.filter(|&id| project.graph(id).is_some()).or(first_graph);

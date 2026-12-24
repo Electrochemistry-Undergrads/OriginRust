@@ -253,8 +253,8 @@ fn page_break_preview_lines_follow_the_print_pages_and_the_view_menu_ticks() {
     let bottom = horizontal.iter().map(|line| line[0].y).max_by(f32::total_cmp).unwrap();
 
     h.state_mut().doc.apply("Narrow page", |p| {
-        p.page_setup.margins.left = 280.0;
-        p.page_setup.margins.right = 280.0;
+        p.page_setup.sheet.margins.left = 280.0;
+        p.page_setup.sheet.margins.right = 280.0;
     });
     settle(&mut h);
     let breaks = h.state().books[&book].page_breaks().unwrap();
@@ -265,7 +265,7 @@ fn page_break_preview_lines_follow_the_print_pages_and_the_view_menu_ticks() {
     assert!(lines.iter().all(|[a, b]| a.y <= bottom + 1.0 && b.y <= bottom + 1.0), "breaks stop at the print edge");
 
     h.state_mut().doc.apply("Landscape page", |p| {
-        p.page_setup.orientation = argos_core::page_setup::Orientation::Landscape;
+        p.page_setup.sheet.landscape = true;
     });
     settle(&mut h);
     let breaks = h.state().books[&book].page_breaks().unwrap();

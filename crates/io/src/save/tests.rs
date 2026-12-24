@@ -397,6 +397,12 @@ fn page_setup_survives_an_argos_project_and_the_opj_companion() {
         paper: Paper::Letter,
         orientation: Orientation::Landscape,
         margins: Margins { left: 10.0, top: 20.0, right: 30.0, bottom: 40.0 },
+        sheet: argos_core::page_setup::SheetPageSetup {
+            margins: Margins::all(9.0),
+            header: true,
+            page_number: true,
+            landscape: true,
+        },
     };
     // A .argos project.
     let out = save_project(&p, &dir.join("a.argos")).unwrap();

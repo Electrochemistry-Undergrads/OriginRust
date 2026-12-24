@@ -1604,7 +1604,8 @@ pub enum Action {
     /// File > Print...: the graph page through the system print dialog.
     Print(WindowId),
     PrintPreview(WindowId),
-    PageSetup,
+    /// File > Page Setup..., in the form of the active window's kind.
+    PageSetup(crate::dialogs::printing::SetupKind),
     /// Bring a window's tab to the front, reopening it if it was closed.
     Focus(WindowId),
     /// Window > Window Switcher: the switcher stays open until a window is chosen.

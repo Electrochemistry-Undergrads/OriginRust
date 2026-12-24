@@ -5951,7 +5951,7 @@ check menu/toolbar availability and click dispatch; the print backend is skipped
 
 ### 19.2 Page Setup (measured, window captured)
 
-A small modal window titled "Page Setup", about 360 x 415 px:
+A graph's window (a workbook's is in 19.8). A small modal window titled "Page Setup", about 360 x 415 px:
 
 - a picture of one sheet with a dashed rectangle for the margins and a drop shadow, at the top;
 - group **Paper**: **Size** (a drop-down, "Letter" on the measuring machine) and **Source** (a
@@ -5964,51 +5964,76 @@ A small modal window titled "Page Setup", about 360 x 415 px:
   applies 1 inch is unmeasured);
 - buttons **Help**, **OK**, **Cancel**.
 
-Argos follows this: Paper Size (Letter, Legal, Tabloid, A3, A4, A5), Orientation with a third choice
+The margins are not applied to a graph's print (19.4). Argos follows this: Paper Size (Letter, Legal, Tabloid, A3, A4, A5), Orientation with a third choice
 **Automatic** that is the default (landscape for a page wider than tall: Argos's own rule,
-inferred from the single landscape sample, not measured), Margins in inches (editable, default 1 inch: Origin's displayed value), OK and Cancel. There is
-no Source (the tray belongs to the printer's own dialog) and no Help button. Defaults: Letter,
-Automatic, 1 inch. The setting belongs to the project (`Project::page_setup`), saved in `.argos` and,
+inferred from the single landscape sample, not measured), Margins in inches (greyed for a graph; 1 inch by default, which a layout page still uses), OK and
+Cancel. Source is greyed (the tray belongs to the printer's own dialog) and there is no Help
+button. Defaults: Letter, Automatic, 1 inch. The setting belongs to the project (`Project::page_setup`), saved in `.argos` and,
 because an `.opj` has no place for it, in the `.opj.argos` companion (the save warns when it is not
 the default). Changing it is an undo step "Page Setup".
 
-### 19.3 Print and Print Preview dialogs (unmeasured)
+### 19.3 The Print windows (measured 2026-12-24)
 
-The system print dialog, Origin's own Print dialog (if it has one: copies, range, scaling, "Print
-to file") and the Print Preview window were not captured: the menu clicks that open them did not
-produce a dialog or a window in the screenshots after several tries (the first menu path of the
-captured Page Setup worked once; the same keystroke path and the toolbar buttons did not). The
-brief's statement that Origin prints a graph as vector output scaled to the paper and page-centred
-is therefore taken as given, not measured. Do not read the layout of Argos's Print Preview as
-Origin's; it is Argos's own (paper with drop shadow, dashed margin rectangle, the page drawn where it
-prints, a line naming paper, orientation and margins, buttons Print..., Page Setup..., Close).
+Opened by posting the menu command to the main window (`origin-dialog.ps1 -MenuClicks C:57607` for
+Print, `@CMD:57609` in an after file for Print Preview, `C:57606` for Page Setup); the scripted menu
+clicks of the earlier attempts never opened them. Pictures, control lists and PDFs are in
+`re-workspace/scratch/t27-print/` (local). The default printer was "Microsoft Print to PDF"; OK was
+pressed only with that printer chosen (the step `@P:file.pdf` of `origin-dialog-watch.ps1` refuses
+any other), and no physical printer was used.
 
-### 19.4 Placement (Argos's rule)
+- **Print, worksheet**: the system's print window with group **Printer** (Name, Properties...,
+  Status, Type, Where, Comment, Print to file), group **Print** (Columns From / To and Rows From /
+  To, empty; a Selection check box; an Options... button), group **Copies** (Number of copies 1,
+  Collate greyed), OK, Cancel.
+- **Print, graph**: the same Printer and Copies groups and a group **Print Graph**: an empty
+  drop-down with no items beside an Options... button, check box **Worksheet data, skip points**
+  with a box **Maximum points per curve**, check box **Matrix data, maximum points** with boxes X
+  and Y, check boxes **Enable color as gray scale** and **Use simplified colors**.
+- **Options...** opened no window, in either Print window, by a button message or by a real mouse
+  click (the button takes the focus; the process's window list shows only Print and the main
+  window). `ok9_64.dll` holds two templates that look like its targets, "Worksheet Printing"
+  (Printing Range: Columns and Rows From / To; Margins: Units, Left, Top, Right, Bottom) and
+  "Print Options" (Current / All Open / All, draft printing, maximum points per curve, colour on a
+  black and white printer, copies); neither was seen on screen.
+- **Print Preview** is not a dialog: the main window turns into the preview. Toolbar: **Print**,
+  next page, previous page, a one/two page switch, zoom in, zoom out, **Close**; the page lies on a
+  grey ground with a shadow; the status bar says "Page n". Zoom in magnifies the page in place.
 
-The graph page is scaled uniformly (up as well as down, aspect ratio kept) to the largest size that
-fits inside the paper minus the margins and inside what the printer can reach, and is centred in that
-area (`argos_core::page_setup::placement`; Print Preview and the printer path call the same
-function). The paper is Letter etc. turned landscape or not by the orientation. Under Windows the
-page's enhanced metafile (`argos_plot::render_emf`) is played into the printer device context
-rectangle computed from `GetDeviceCaps` (`PHYSICALOFFSETX/Y`, `HORZRES/VERTRES`), so the driver
-receives vector drawing, not a bitmap. Elsewhere the page's PDF goes to `lp` (paper and orientation as
-options, `fit-to-page`; not tested on this machine).
+Argos's Print Preview has the toolbar in that order (Print..., Next >, < Prev, Two Page greyed,
+Zoom In, Zoom Out, Close), then its own Page Setup... button and a line naming the paper. Argos uses
+the system's print window: the worksheet's column and row ranges and Selection, the graph's Print
+Graph group and Options... are not offered.
 
-### 19.5 Check with "Microsoft Print to PDF" (measured on Argos's side)
+### 19.4 A graph on paper (measured 2026-12-24)
 
-A synthetic 5-point line graph (`argos plot data.csv`, page 600.06 x 500.79 pt) printed with the
-headless function (`print_to_printer`, `DOCINFOW.lpszOutput` set, no dialog; the driver wrote the
-file without asking where to save it, in about one second): the PDF has one page of 792 x 612 pt
-(Letter landscape, from Automatic). The page background rectangle in the content stream is
-560.9 x 468.0 pt at x = 115.6 pt, y = 72 pt: the height limits (612 - 2 x 72 = 468), the width is
-468 x 600.06 / 500.79 = 560.8, the left edge is 72 + (648 - 560.8) / 2 = 115.6. That equals the
-placement function's result, so the printer got the page centred inside the 1 inch margins. The
-page of `argos plot ... -o x.pdf` is the page size itself (600.06 x 500.79 pt, drawn at scale 1);
-printing differs from it by the paper and the scale 0.935. The driver reported no unprintable edge.
-The check is the ignored test `winprint::tests::prints_a_page_to_a_named_printer_without_a_dialog`
-(environment variables `ARGOS_PRINT_EMF`, `ARGOS_PRINT_OUT`, `ARGOS_PRINTER`, `ARGOS_PRINT_PAGE`).
-Not checked: a physical printer (the HP on this machine was not used), copies, collation, several
-pages, other paper sizes through the driver.
+Origin 2016 printed two graphs to "Microsoft Print to PDF" (Letter, no unprintable edge):
+
+| graph page (pt) | paper in the PDF | layer's frame in the PDF |
+|---|---|---|
+| 771.84 x 590.76 (the default, 6432 x 4923 dots) | 792 x 612 | 17.91 / 11.58 / 68.16 / 71.83 % of 792 x 612 |
+| 360 x 360 | 612 x 792 | the same percentages of 612 x 792 |
+
+So a page's positions, fractions of the page, go to the same fractions of the whole paper, stretched
+in x and y separately; the paper lies landscape for a page wider than tall and portrait otherwise;
+the 1 inch margins that Page Setup shows greyed are not applied; text (18 and 22 pt), and symbols
+(8.52 pt squares) keep their size in points. What a driver with unprintable edges gets was not
+measured: the rule is taken to apply to the printable area.
+
+Argos (`argos_plot::graph_on_paper`): the printed copy of the project has the graph's page resized
+to the paper (`Graph::resize_page`, layers growing with the page), rendered at scale 1. Print
+Preview, the Windows print path, the macOS panel and `argos print` all use it. On Windows the
+paper-sized metafile is played into the driver's printable area (`argos_core::page_setup::placement`
+with no margins), so a printer with unprintable edges gets a uniform reduction by the edge, where
+Origin would stretch to the printable area. A **layout page** was not measured and is still scaled
+uniformly into the Page Setup margins (`placement`).
+
+### 19.5 Check with "Microsoft Print to PDF" (Argos's side)
+
+The ignored test `winprint::tests::prints_a_page_to_a_named_printer_without_a_dialog` (environment
+variables `ARGOS_PRINT_EMF`, `ARGOS_PRINT_OUT`, `ARGOS_PRINTER`, `ARGOS_PRINT_PAGE`) prints a page's
+metafile to a named printer with `DOCINFOW.lpszOutput` set. It was last run on 2026-11-14, with the
+margin placement that layouts still use; the graph rule of 19.4 has not been run through the driver.
+Not checked: a physical printer, copies, collation, other paper sizes through the driver.
 
 ### 19.6 CLI printing (`argos print`, Argos's interface)
 
@@ -6019,10 +6044,9 @@ argos print experiment.opj --graph Graph1 --printer LabPrinter
 
 The input is an existing project (`.argos`, `.opj` with its companion, or `.opju`); it must contain
 a graph. With one graph its name may be omitted; with several, `--graph` is required. The command
-uses the saved Page Setup: paper, orientation and margins. The graph is uniformly scaled and
-centred by `PageSetup::place` inside a paper-sized vector PDF. This differs from graph export,
-whose PDF has the graph's own page size. Non-finite dimensions/margins, negative margins and
-margins leaving no printable area are refused.
+uses the saved Page Setup's paper and orientation; the graph goes onto the whole paper as in 19.4,
+in a paper-sized vector PDF. This differs from graph export, whose PDF has the graph's own page
+size. A page without a finite positive size is refused.
 
 `--output FILE.pdf` requires a `.pdf` extension and writes the print-ready PDF without submitting a job. Without it, macOS/Linux
 submit to the default destination, or the `--printer NAME` destination. The two flags are mutually
@@ -6065,75 +6089,54 @@ mismatched paper. Opening and cancelling the actual panel was not manually verif
 session. Physical-printer output remains unverified. Changing paper in the system panel does not regenerate the graph layout; use Argos's
 Page Setup to change that layout.
 
-### 19.8 Printing a workbook (T27, measured dialog, Argos's own layout)
+### 19.8 Printing a workbook (measured 2026-12-24)
 
-**Measured in OriginPro 2016** (File > Print with a worksheet active, picture in the local scratch
-folder `re-workspace/scratch/t27/wb/dlg1.png`, not committed): the Print window is the system's
-common print dialog with Origin's extra controls for a worksheet. Group **Printer**: Name (a
-drop-down of the installed printers), a **Properties...** button, the status lines (Status, Type,
-Where, Comment), a **Print to file** check box. Group **Print**: **Columns From / To** and **Rows
-From / To** (two boxes each, empty by default), a **Selection** check box and an **Options...**
-button. Group **Copies**: **Number of copies** (1) and **Collate** (greyed at 1 copy). Buttons OK and
-Cancel. So Origin prints a worksheet by column and row range or by selection, and has a worksheet
-printing options window behind Options... that was not opened (the click on it by script did not
-show a window; **unmeasured**).
+**Page Setup of a worksheet** (`C:57606` with a book active): the picture of a sheet; **Paper**: Size
+(Letter; 54 papers), Source (greyed); **Orientation**: Portrait (on), Landscape; **Print**: check
+boxes **Header** and **Page number** (both off); **Margins (inches)**: Left, Right, Top, Bottom, each
+0.25 and editable; OK, Cancel. With both boxes ticked and OK pressed, the print showed **neither a
+header nor a page number**, and the margins it used became 7.08 pt, which is 0.25 cm and not the
+0.25 inch the fields said (not copied).
 
-**Unmeasured**: the printed layout of an Origin worksheet. Printing through the Origin automation
-interface (`doc -p;`) printed nothing while the machine had no default printer; with one, only the
-dialog above could be reached, and the run that was to answer the driver's Save dialog produced no
-file. Therefore the following are not Origin facts: whether the label rows, row numbers, grid lines
-and column heads print, the font, the row height, the page numbers, the page order, and what
-Options... offers. Do not read Argos's layout below as Origin's.
+**The printed page**, from Origin's own PDF of a new book with 12 columns and 120 rows (`Index`,
+`Signal`, `mA`, `first run` as labels):
 
-**Argos's rule** (`argos_core::sheet_print`, drawn by `argos_plot::sheet`):
+- No column heads (`A(X)`), no row numbers, no label titles, no grid lines, no page number.
+- The label rows the sheet shows (Long Name, Units, Comments, F(x)=, empty or not) in a band filled
+  (250, 250, 200) over the printed columns, texts centred; the band is on every page.
+- Margins 18 pt (0.25 in) on Letter portrait, 612 x 792 pt.
+- Rows 12 pt (16 pixels at 96 dpi); a column of the standard width 50.28 pt (67 pixels); 9 pt Arial
+  (11.98 units of 0.75 pt), baseline 8.04 pt below a data row's top; numbers right (5 pixels from
+  the edge), text left (4 pixels); a missing number `--`; what does not fit its column `########`,
+  text too.
+- 59 rows a page under the four label rows, 11 columns across; pages go down first, then across
+  (6 pages).
+- **The ranges were ignored**: with Columns 2 to 3 and Rows 5 to 80 typed into the Print window
+  (seen in its picture), and also set by window message, OK printed the whole sheet, the same 6
+  pages. Why is unknown, so no rule for ranges is recorded.
 
-- File > Print... and File > Print Preview act on the active window: a graph as in 19.4, a workbook
-  prints its **active sheet** as a table. The Page Setup of the project applies (paper, orientation,
-  margins); Automatic orientation is portrait for a sheet. Tables are not scaled: the printed area is
-  the paper inside the margins and every page is exactly that area, so a table page is placed 1:1
-  (the printer path plays the page's metafile into the margin rectangle, as for a graph; the
-  printer's unprintable edge can only shrink it when the margin is smaller than the edge).
-- Content: a grey row of column names as the sheet's head shows them (`A(X1)`, `B(Y1)`), then the
-  label rows that have text in a printed column (Long Name, Units, Comments, F(x)=, user parameters;
-  a row without any text in the printed columns is left out), then the data rows. Columns hidden in
-  the sheet and rows hidden by the sheet's filter are not printed; the row numbers are the sheet's
-  own, so a filtered sheet shows its gaps in the numbering. Cell texts are the column's display
-  format as the grid shows it (`Column::shown_text`: General shows up to 5 decimals, date/time and
-  other formats as set); numbers are right-aligned, text left-aligned. Text longer than its cell is
-  cut (not wrapped). Grid lines, a grey head and row-number column, the label rows pale yellow as on
-  screen.
-- Measures (points): font 8, row 12, column width = characters x 50/8 (the sheet's own column width
-  in characters, 8 by default), row-number column 30, footer line 16. On screen rows are 16 px and 8
-  characters 67 px; the print values are Argos's choice, not measured.
-- Page breaking (`paginate`, pure and tested): rows go down first, each page takes
-  `floor((area height - footer - head) / row height)` rows (at least one); then the next band of
-  columns starts at the first row again, the row-number column repeated on every page. A band takes
-  columns while they fit the area width (at least one, so a column wider than the page gets a page
-  of its own and its text is cut). Page order is down, then across. An empty sheet is one page.
-- Page numbers: "Page n of m" at the bottom left under each page's table (Argos's choice; Origin's
-  behaviour is unmeasured).
-- Output: Windows plays one enhanced metafile per page (`render_sheet_emf_pages`) with
-  `StartPage`/`EndPage` per page inside one document; the Print dialog offers a page range (from/to)
-  when there are several pages. Origin's column/row ranges and selection are not offered. Elsewhere
-  `render_sheet_pdf` writes one paper-sized vector page per table page (the multi-page writer of
-  9.7), text kept as text, and `lp` prints it.
-- Print Preview of a workbook is the same window as for a graph with **< Prev**, "Page n of m" and
-  **Next >** between the Page Setup and Close buttons; the page picture is the table page drawn
-  inside the margin rectangle of the paper.
+**Argos** (`argos_core::sheet_print::PrintStyle::printed`, `page_setup::SheetPageSetup`): the same
+margins (kept with the project, apart from the graph's), a Portrait / Landscape choice of the
+sheet's own, the same content, measures and page order, so the 120 x 12 sheet gives the same 6
+pages. The Page Setup window of a workbook has Origin's groups; **Header** is greyed (what it would
+print is unknown); **Page number** draws Argos's own "Page n of m" under the table. Columns hidden
+and rows hidden by the sheet's filter are not printed. Differences: text wider than its column is
+cut, not `########`; the cell padding is 3 pt each side; a column with its own width scales it by
+50.25 pt for 8 characters (only the standard width was measured); column and row ranges and
+Selection are not offered. Worksheet **pictures** (13k of workbook-model.md) are not changed by
+this.
 
-**Check** (Argos's side, headless, no dialog, no physical printer): the ignored test
-`winprint::tests::prints_a_three_page_sheet_to_a_named_printer_without_a_dialog` builds a synthetic
-130-row, 3-column sheet, prints it to "Microsoft Print to PDF" with `DOCINFOW.lpszOutput` set (no
-dialog, about 7 s including the build) and writes Argos's own PDF of the same sheet beside it
-(`re-workspace/scratch/t27/wb/sheaf-print3.pdf` and `sheaf-print3.sheaf.pdf`, local). Both files
-have 3 pages with a 612 x 792 pt media box (Letter portrait). Not checked: a physical printer,
-copies, collation, page ranges through the driver, other paper sizes.
+Output: Windows plays one enhanced metafile per page (`render_sheet_emf_pages`) with
+`StartPage`/`EndPage` per page inside one document; elsewhere `render_sheet_pdf` writes one
+paper-sized vector page per table page, and `lp` prints it. Print Preview shows the same pages.
 
 ### 19.9 Not done
 
-View > Print View, Origin's Source (tray), native CLI printer submission on Windows, Origin's workbook
-Options... window, the printed layout of an Origin worksheet (19.8), printing a selection or a row/column
-range of a sheet, CLI workbook printing, the PDFKit panel for a sheet on macOS (a sheet goes to `lp`).
+View > Print View, Origin's Source (tray), native CLI printer submission on Windows, the Options...
+window of either Print window (it did not open), printing a selection or a row/column range of a
+sheet, the graph's Print Graph options (skip points, gray scale, simplified colors), Two Page in
+the preview, `########` for cells that do not fit, CLI workbook printing, the PDFKit panel for a
+sheet on macOS (a sheet goes to `lp`).
 
 ### 18.10 Rug plot (T41)
 

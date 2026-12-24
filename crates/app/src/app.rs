@@ -88,7 +88,7 @@ use crate::dialogs::multi_y::{MultiYDialog, Outcome as MultiYOutcome};
 use crate::dialogs::multipeak::{MultiPeakDialog, MultiPeakOutcome};
 use crate::dialogs::pivot::PivotDialog;
 use crate::dialogs::power::{PowerDialog, PowerOutcome};
-use crate::dialogs::printing::{PageSetupDialog, PageSetupOutcome, PreviewOutcome, PrintPreview};
+use crate::dialogs::printing::{PageSetupDialog, PageSetupOutcome, PreviewOutcome, PrintPreview, SetupKind};
 use crate::dialogs::range_pick::{RangePickDialog, RangePickOutcome};
 use crate::dialogs::recovery::{RecoveryChoice, RecoveryOffer};
 use crate::dialogs::reshape::{ReshapeDialog, ReshapeOutcome};
@@ -1545,9 +1545,7 @@ impl ArgosApp {
         } else if let Some(l) = project.layout(window) {
             (l.name.clone(), (l.width_pt, l.height_pt), "layout page")
         } else if let Some(b) = project.workbook(window) {
-            // A sheet's orientation follows the paper (Automatic means portrait, as in Print
-            // Preview), never the printed area, which can be wider than tall.
-            setup.orientation = setup.orientation_for(0.0, 1.0);
+            setup = setup.for_sheet();
             let area = argos_plot::sheet_pages(b.sheet(), &setup).map(|p| p.area).unwrap_or((0.0, 0.0));
             (b.name.clone(), area, "sheet")
         } else {
@@ -1561,8 +1559,13 @@ impl ArgosApp {
         let is_graph = what == "graph";
         #[cfg(windows)]
         {
+            // A graph page goes onto the whole paper, so the metafile is made that size.
+            let (mut page, mut setup) = (page, setup);
             let pages = if is_graph {
-                argos_plot::render_emf(project, window).map(|e| vec![e])
+                argos_plot::graph_on_paper(project, window).and_then(|(printed, paper)| {
+                    (page, setup) = (paper, setup.unmargined());
+                    argos_plot::render_emf(&printed, window).map(|e| vec![e])
+                })
             } else if what == "layout page" {
                 argos_plot::render_layout_emf(project, window, 300.0).map(|e| vec![e])
             } else {
@@ -4332,7 +4335,9 @@ impl ArgosApp {
             }
             Action::Print(graph) => self.print_graph(graph),
             Action::PrintPreview(graph) => self.print_preview = Some(PrintPreview::new(graph)),
-            Action::PageSetup => self.page_setup = Some(PageSetupDialog::new(self.doc.project().page_setup)),
+            Action::PageSetup(kind) => {
+                self.page_setup = Some(PageSetupDialog::new(self.doc.project().page_setup, kind))
+            }
             Action::Focus(id) => self.focus(id),
             Action::OpenSwitcher => self.open_switcher(ctx, false, true),
             Action::HideWindow(id) => self.workspace.hide(id),
@@ -9656,7 +9661,17 @@ impl ArgosApp {
                     self.print_preview = None;
                     self.print_graph(graph);
                 }
-                PreviewOutcome::Setup => self.page_setup = Some(PageSetupDialog::new(self.doc.project().page_setup)),
+                PreviewOutcome::Setup => {
+                    let project = self.doc.project();
+                    let kind = if project.workbook(graph).is_some() {
+                        SetupKind::Sheet
+                    } else if project.layout(graph).is_some() {
+                        SetupKind::Layout
+                    } else {
+                        SetupKind::Graph
+                    };
+                    self.page_setup = Some(PageSetupDialog::new(project.page_setup, kind));
+                }
             }
         }
         if let Some(d) = &mut self.export_sheet {

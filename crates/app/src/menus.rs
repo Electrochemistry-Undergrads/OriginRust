@@ -22,6 +22,7 @@ use crate::dialogs::fill_pattern::FillKind;
 use crate::dialogs::fit::FitKind;
 use crate::dialogs::fit_more::FitMoreKind;
 use crate::dialogs::graph_props::PropsTab;
+use crate::dialogs::printing::SetupKind;
 use crate::dialogs::reshape::ReshapeKind;
 use crate::gadget::GadgetOp;
 use crate::mru::{self, MruMenu};
@@ -4033,7 +4034,11 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
             c.graph.or(c.book).or(c.active.filter(|_| c.kind == WindowKind::Layout)).ok_or(NEED_PRINTABLE)?,
         ),
         Cmd::PrintPreview => Action::PrintPreview(c.graph.or(c.book).ok_or(NEED_PRINTABLE)?),
-        Cmd::PageSetup => Action::PageSetup,
+        Cmd::PageSetup => Action::PageSetup(match (c.kind, c.graph, c.book) {
+            (WindowKind::Layout, ..) => SetupKind::Layout,
+            (_, None, Some(_)) => SetupKind::Sheet,
+            _ => SetupKind::Graph,
+        }),
         Cmd::Exit => Action::Quit,
         Cmd::Undo => {
             c.undo.ok_or(NO_UNDO)?;

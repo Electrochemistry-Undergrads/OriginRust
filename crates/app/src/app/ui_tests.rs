@@ -1520,6 +1520,25 @@ fn file_page_setup_changes_the_project_setup_as_an_undo_step() {
 }
 
 #[test]
+fn a_workbooks_page_setup_has_origins_print_boxes_and_its_own_margins() {
+    use argos_core::page_setup::{Orientation, PageSetup};
+    let mut h = start(vec![data_file("page-setup-sheet")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    menu_path(&mut h, &["File", "Page Setup..."]);
+    for label in ["Paper", "Source:", "Portrait", "Landscape", "Header", "Page number", "Margins (inches)"] {
+        assert!(h.query_by_label(label).is_some(), "{label}");
+    }
+    assert!(h.query_by_label("Automatic").is_none(), "Origin offers Portrait and Landscape");
+    click(&mut h, "Landscape");
+    click(&mut h, "Page number");
+    click(&mut h, "OK");
+    let setup = project(&h).page_setup;
+    assert!(setup.sheet.landscape && setup.sheet.page_number && !setup.sheet.header);
+    // The graph's own settings are as they were.
+    assert_eq!((setup.orientation, setup.margins), (Orientation::Auto, PageSetup::default().margins));
+}
+
+#[test]
 fn print_preview_of_a_workbook_pages_through_the_sheet() {
     let dir = std::env::temp_dir().join(format!("argos-app-ui-print-sheet-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -1541,7 +1560,7 @@ fn print_preview_of_a_workbook_pages_through_the_sheet() {
     show_window(&mut h, "Book1 - long.csv");
     menu_path(&mut h, &["File", "Print Preview"]);
     assert!(h.state().print_preview.is_some(), "Print Preview is open for the workbook");
-    // Letter portrait, 1 inch margins: 49 body rows per page, so 120 rows are 3 pages.
+    // Letter portrait, 0.25 inch margins: 59 rows under four label rows, so 120 rows are 3 pages.
     assert!(h.query_by_value("Page 1 of 3").is_some());
     assert!(h.query_by_label("Print...").is_some());
     click(&mut h, "Next >");

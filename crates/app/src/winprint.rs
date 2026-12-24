@@ -420,7 +420,12 @@ mod tests {
     #[test]
     fn a_wide_page_fills_the_width_between_the_margins() {
         let caps = a4_600dpi();
-        let setup = PageSetup { paper: Paper::A4, orientation: Orientation::Portrait, margins: Margins::all(36.0) };
+        let setup = PageSetup {
+            paper: Paper::A4,
+            orientation: Orientation::Portrait,
+            margins: Margins::all(36.0),
+            ..PageSetup::default()
+        };
         let r = device_rect(&caps, &setup, 6.4 * 72.0, 4.8 * 72.0).unwrap();
         // The margin is 0.5 in = 300 px from the sheet edge; the context starts at the offset.
         assert_eq!(r[0], 300 - caps.offset_x as i32);
@@ -459,6 +464,7 @@ mod tests {
             paper: Paper::Letter,
             orientation: Orientation::Landscape,
             margins: Margins { left: 72.0, top: 72.0, right: 72.0, bottom: 72.0 },
+            ..PageSetup::default()
         };
         // A 4:3 page: height limits, (8.5 - 2) in = 1950 px, width 2600 px, centred in 3300.
         let r = device_rect(&caps, &setup, 800.0, 600.0).unwrap();

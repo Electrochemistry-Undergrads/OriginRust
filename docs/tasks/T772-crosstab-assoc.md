@@ -44,6 +44,8 @@ For gamma of the table [[12, 5, 2], [3, 9, 8]] the page gives 0.1913, the error 
   `--contribution`, `--contingency`) and in MCP, which takes its options from the command line.
 - A report without a layer and without the new options has the same columns and numbers as before. With a layer the
   sheet has more rows, and the total is no longer the first table.
+- The layer variable may have more than 1000 levels, as before (matched pairs have a layer for every pair). New is that
+  the layers count towards the limit of 250000 cells: at most 62499 layers of a 2 x 2 table.
 - Fisher's exact test is left out, with a note, where more than 5 million tables have the same margins. Counts of
   billions made it ask for more memory than the computer has.
 - One message and two texts of the window had long runs of spaces inside a sentence; fixed.
@@ -57,6 +59,8 @@ For gamma of the table [[12, 5, 2], [3, 9, 8]] the page gives 0.1913, the error 
   the page's errors; the other errors by numeric differentiation, not by a formula. Argos agrees to 1e-11.
 - 60 random tables (2 x 2 to 6 x 6, zeros and ties) through the command line against the same reference: 5e-15 (not kept).
 - Breslow-Day, Tarone and the error of ln(odds ratio) against statsmodels.
+- 1200 matched pairs as 1200 layers: the Cochran-Mantel-Haenszel test is McNemar's test, the odds ratio and its error
+  are those of the pairs that differ. Agrees to 1e-12.
 - The numbers measured in Origin 2016 (`crates/calc/tests/origin_crosstab.rs`) pass unchanged.
 
 ## Not measured

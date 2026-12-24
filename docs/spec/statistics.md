@@ -860,7 +860,8 @@ warning is not a cell, so labels and warnings come from (a) only.
   (B.out.txt `mixed`: 10, 2, 5, apple, zeta, "10" x6 + 10 x4 = 10 rows). Case in the character order is not measured:
   Argos orders the case-merged keys.
 - Level limit: no refusal at 250 (a) and 260 levels (B.out.txt L260: Pearson 260, df 259, p 0.470835925). The limit
-  above 260 is not measured; Argos refuses more than 1000 levels per variable or 250000 cells.
+  above 260 is not measured; Argos refuses more than 1000 levels of the row or the column variable
+  and more than 250000 cells.
 - One level in a variable is not refused: 1 x 2 and 1 x 1 tables give chi-square 0, df 0, p 1 and an adjusted residual
   of `--` (c11, c12 of (a)). Argos does the same (adjusted residual NaN).
 - Frequency column (Origin's `freq`; Argos: an optional third column, `--y ROW,COLUMN,FREQUENCY` or the window's
@@ -995,8 +996,9 @@ last (Origin's order), with a column Layer before it (`Sex = Female`, ..., `Sex 
 odds ratio, kappa and measures are made for each. The Cochran-Mantel-Haenszel rows follow under `All levels of Sex`,
 for a 2 x 2 table only, now with `ln(Common Odds Ratio)`, its SE and limits, and Tarone's test after Breslow-Day's. A
 level without a case in a layer is shown with counts of 0 and left out of that layer's tests, as a table of that layer
-alone would have it. A layer whose weights cancel gets a note and no tests. The layers count towards the limit of
-250000 cells. The first note and the one-row-per-table summary name each layer; notes are written for 20 layers at most.
+alone would have it. A layer whose weights cancel gets a note and no tests. The layer variable has no limit of its own
+(matched pairs have a layer for every pair), but the layers count towards the limit of 250000 cells: 62499 layers of a
+2 x 2 table. The first note and the one-row-per-table summary name each layer; notes are written for 20 layers at most.
 
 **Fisher's exact test** is left out, with a note, where more than 5 million tables have the margins of the 2 x 2 table.
 

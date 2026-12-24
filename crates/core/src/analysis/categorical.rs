@@ -64,7 +64,7 @@ impl Levels {
     }
 }
 
-/// Most distinct levels one variable of a cross tabulation may have. Origin refused none up to 260 (the most
+/// Most distinct levels the row or the column variable of a cross tabulation may have. Origin refused none up to 260 (the most
 /// it was asked); a column of identifiers would otherwise make a table with millions of cells.
 const MAX_LEVELS: usize = 1000;
 /// Most cells (row levels times column levels, and with a layer variable times its levels) of the tables.
@@ -177,7 +177,8 @@ pub(super) fn crosstab(
     let levels_r = Levels::collect(&cells_r);
     let levels_c = if spec.contingency { Levels::of_columns(&count_columns) } else { Levels::collect(&cells_c) };
     let levels_l = Levels::collect(&cells_l);
-    for (levels, c) in [(&levels_r, Some(cr)), (&levels_c, cc), (&levels_l, cl)] {
+    // Not the layer variable: matched pairs have a layer for every pair. The limit of cells below bounds it.
+    for (levels, c) in [(&levels_r, Some(cr)), (&levels_c, cc)] {
         if let Some(c) = c
             && levels.keys.len() > MAX_LEVELS
         {
@@ -771,5 +772,40 @@ mod tests {
         let few: Vec<&str> = (0..MAX_LEVELS).map(|i| if i % 2 == 0 { "a" } else { "b" }).collect();
         let (mut p, cols) = project(vec![ColumnData::numeric(ids), text(&few)]);
         assert!(p.analyze(&request(&cols, Tool::Crosstab(CrosstabSpec::default()))).is_ok());
+    }
+
+    #[test]
+    fn crosstab_layer_variable_may_have_a_level_for_every_matched_pair() {
+        // 1200 pairs of a case and a control; exposed: both 200, the case only 300, the control only 180, neither 520.
+        // For pairs the Cochran-Mantel-Haenszel test is McNemar's test, (|300 - 180| - 1)^2 / 480 and 120^2 / 480, and
+        // the common odds ratio is 300 / 180.
+        let kinds = [("e", "e", 200), ("e", "n", 300), ("n", "e", 180), ("n", "n", 520)];
+        let (mut status, mut exposed, mut pair) = (Vec::new(), Vec::new(), Vec::new());
+        for (case, control, count) in kinds {
+            for _ in 0..count {
+                let id = (status.len() / 2 + 1) as f64;
+                status.extend(["case", "control"]);
+                exposed.extend([case, control]);
+                pair.extend([id, id]);
+            }
+        }
+        assert!(pair.len() / 2 > MAX_LEVELS);
+        let (mut p, ids) = project(vec![text(&status), text(&exposed), ColumnData::numeric(pair)]);
+        let spec = CrosstabSpec { layer: true, ..CrosstabSpec::default() };
+        let r = p.analyze(&request(&ids, Tool::Crosstab(spec))).unwrap();
+        assert!(close(value_of(&p, &r, "CMH Chi-Square"), 119.0 * 119.0 / 480.0, 1e-12));
+        assert!(close(value_of(&p, &r, "CMH (no continuity correction) Chi-Square"), 30.0, 1e-12));
+        assert!(close(value_of(&p, &r, "MH Common Odds Ratio"), 300.0 / 180.0, 1e-12));
+        // The error of ln(odds ratio) of pairs is sqrt(1/300 + 1/180).
+        let se = (1.0_f64 / 300.0 + 1.0 / 180.0).sqrt();
+        assert!(close(value_of(&p, &r, "MH ln(Common Odds Ratio) SE"), se, 1e-12));
+        assert_eq!(column(&p, &r, "Total").numeric().unwrap().len(), 3 * 1201);
+        // The number of layers is bounded by the number of cells: 2 x 2 x (62500 + 1) is above it.
+        let rows = 2 * (MAX_CELLS / 4);
+        let two = |a, b| (0..rows).map(|i| if i % 2 == 0 { a } else { b }).collect::<Vec<&str>>();
+        let layers = ColumnData::numeric((0..rows).map(|i| (i / 2) as f64).collect());
+        let (mut p, ids) = project(vec![text(&two("a", "b")), text(&two("x", "y")), layers]);
+        let err = p.analyze(&request(&ids, Tool::Crosstab(spec))).unwrap_err().to_string();
+        assert!(err.contains("2 x 2 cells in each of 62500 layers"), "{err}");
     }
 }

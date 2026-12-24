@@ -1890,6 +1890,10 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             phi,
             confidence,
             initial,
+            init_points,
+            arima_constants,
+            season_level,
+            plot_smoothed,
             no_graph,
         } => {
             let auto = model.eq_ignore_ascii_case("auto");
@@ -1931,13 +1935,45 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                     },
                     confidence: confidence / 100.0,
                     auto,
-                    init: if initial == "estimated" {
-                        analysis::SmoothInit::Estimated
-                    } else {
-                        analysis::SmoothInit::Heuristic
+                    init: match (init_points, initial.as_str()) {
+                        (Some(0), _) => bail!("--init-points takes at least 1"),
+                        (Some(k), "heuristic" | "regression") => analysis::SmoothInit::FirstPoints(k),
+                        (Some(_), other) => bail!("--init-points does not go with --initial {other}"),
+                        (None, "estimated") => analysis::SmoothInit::Estimated,
+                        (None, "regression") => analysis::SmoothInit::FirstPoints(0),
+                        (None, "detrended") => analysis::SmoothInit::Detrended,
+                        _ => analysis::SmoothInit::Heuristic,
                     },
+                    arima_constants,
+                    season: if season_level == "old" {
+                        analysis::SeasonUpdate::OldLevel
+                    } else {
+                        analysis::SeasonUpdate::NewLevel
+                    },
+                    plot_smoothed,
                 })),
             )
+        }
+        AnalyzeTool::TrendAnalysis { target, model, horizon, no_graph } => {
+            let model = match model.as_str() {
+                "quadratic" => analysis::TrendModel::Quadratic,
+                "exponential" => analysis::TrendModel::Exponential,
+                "logistic" => analysis::TrendModel::Logistic,
+                _ => analysis::TrendModel::Linear,
+            };
+            let spec = analysis::TrendAnalysisSpec { model, horizon, graph: !no_graph };
+            (target, Job::Tool(Tool::TrendAnalysis(spec)))
+        }
+        AnalyzeTool::MovingAverage { target, length, centre, horizon, confidence, plot_fits, no_graph } => {
+            let spec = analysis::MovingAverageSpec {
+                length,
+                centre,
+                horizon,
+                confidence: confidence / 100.0,
+                graph: !no_graph,
+                plot_fits,
+            };
+            (target, Job::Tool(Tool::MovingAverage(spec)))
         }
         AnalyzeTool::Stationarity { target, adf_terms, adf_lags, kpss_null, kpss_lags, kpss_auto } => {
             let adf_terms = match adf_terms.to_ascii_lowercase().as_str() {
@@ -1962,14 +1998,31 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 })),
             )
         }
-        AnalyzeTool::Decompose { target, period, model, stl, stl_seasonal, robust, no_graph } => {
+        AnalyzeTool::Decompose {
+            target,
+            period,
+            model,
+            method,
+            seasonal_only,
+            horizon,
+            stl,
+            stl_seasonal,
+            robust,
+            no_graph,
+        } => {
+            let trend_line = method == "line";
+            if (seasonal_only || horizon > 0) && (stl || !trend_line) {
+                bail!("--seasonal-only and --horizon belong to the method line");
+            }
             let model = match model.to_ascii_lowercase().as_str() {
                 "additive" => analysis::DecomposeModel::Additive,
                 "multiplicative" => analysis::DecomposeModel::Multiplicative,
                 other => bail!("--model takes additive or multiplicative, not {other:?}"),
             };
             let stl = stl.then_some(analysis::StlOptions { seasonal: stl_seasonal, robust });
-            (target, Job::Tool(Tool::Decompose(analysis::DecomposeSpec { period, model, graph: !no_graph, stl })))
+            let spec =
+                analysis::DecomposeSpec { period, model, graph: !no_graph, stl, trend_line, seasonal_only, horizon };
+            (target, Job::Tool(Tool::Decompose(spec)))
         }
         AnalyzeTool::Acf { target, lags, confidence, no_graph } => (
             target,

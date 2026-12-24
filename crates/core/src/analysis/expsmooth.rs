@@ -6,10 +6,12 @@
 
 use super::dist::{GraphPlot, Output, XyGraph};
 use super::statistics::num;
+use super::timeseries::accuracy_text;
 use super::*;
 use crate::graph::{PlotKind, ScaleKind};
-pub use calc::expsmooth::{Damping, Init as SmoothInit, SmoothModel};
-use calc::expsmooth::{smooth_auto_init, smooth_with_init};
+pub use calc::expsmooth::{Damping, Init as SmoothInit, SeasonUpdate, SmoothModel};
+use calc::expsmooth::{smooth_as, smooth_auto_as};
+use calc::timeseries::{accuracy, arima_weights};
 
 /// What [`Tool::ExpSmooth`] does.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -28,8 +30,15 @@ pub struct ExpSmoothSpec {
     pub confidence: f64,
     /// Choose the model by AIC instead of `model`, `constants` and `damping` (T513).
     pub auto: bool,
-    /// The initial states: heuristic or estimated by least squares (T528, T529).
+    /// The initial states: heuristic or estimated by least squares (T528, T529), or after Origin's page (T776).
     pub init: SmoothInit,
+    /// Take the constants that are not given from the ARIMA model of largest likelihood instead of the least squares of
+    /// the one-step errors (simple and Holt without damping; T776).
+    pub arima_constants: bool,
+    /// What a value is compared with when its season is updated; the level after it, as in Origin (T776).
+    pub season: SeasonUpdate,
+    /// Draw the smoothed values instead of the one-step forecasts (T776).
+    pub plot_smoothed: bool,
 }
 
 impl Default for ExpSmoothSpec {
@@ -44,6 +53,9 @@ impl Default for ExpSmoothSpec {
             confidence: 0.95,
             auto: false,
             init: SmoothInit::Heuristic,
+            arima_constants: false,
+            season: SeasonUpdate::NewLevel,
+            plot_smoothed: false,
         }
     }
 }
@@ -59,8 +71,26 @@ fn column_of(name: &str, comments: &str, designation: Designation, values: Vec<f
 }
 
 pub(super) fn run(spec: &ExpSmoothSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError> {
-    let mut table =
-        ResultTable::new(&["Alpha", "Beta", "Gamma", "SSE", "RMSE", "Final level", "Final trend", "Phi (damping)"]);
+    let mut table = ResultTable::new(&[
+        "Alpha",
+        "Beta",
+        "Gamma",
+        "SSE",
+        "RMSE",
+        "Final level",
+        "Final trend",
+        "Phi (damping)",
+        "MAPE",
+        "MAD",
+        "MSD",
+    ]);
+    // T776: the ARIMA models that these two forecast like have no season and no damping.
+    let by_arima = spec.arima_constants && spec.constants.is_none() && !spec.auto;
+    if by_arima && (!matches!(spec.model, SmoothModel::Simple | SmoothModel::Holt) || spec.damping != Damping::None) {
+        return Err(AnalysisError::BadOption(
+            "the optimal ARIMA constants are for simple smoothing and Holt's without a damped trend".into(),
+        ));
+    }
     let pct = num(100.0 * spec.confidence);
     let mut notes = Vec::new();
     let mut on_sheet = Vec::new();
@@ -68,8 +98,8 @@ pub(super) fn run(spec: &ExpSmoothSpec, inputs: &[Input<'_>]) -> Result<Output, 
     for input in inputs {
         let fail = |e: calc::expsmooth::SmoothError| AnalysisError::BadOption(format!("{}: {e}", input.label));
         let (model, damping, s) = if spec.auto {
-            let a =
-                smooth_auto_init(input.ys(), spec.period, spec.horizon, spec.confidence, spec.init).map_err(fail)?;
+            let a = smooth_auto_as(input.ys(), spec.period, spec.horizon, spec.confidence, spec.init, spec.season)
+                .map_err(fail)?;
             let tried: Vec<String> = a
                 .aics
                 .iter()
@@ -83,8 +113,14 @@ pub(super) fn run(spec: &ExpSmoothSpec, inputs: &[Input<'_>]) -> Result<Output, 
             ));
             (a.model, a.damping, a.smoothed)
         } else {
-            let fixed = spec.constants.map(|c| c[..spec.model.constants()].to_vec());
-            let s = smooth_with_init(
+            let fixed = if by_arima {
+                let w = arima_weights(input.ys(), spec.model == SmoothModel::Holt)
+                    .map_err(|e| AnalysisError::BadOption(format!("{}: {e}", input.label)))?;
+                Some(w)
+            } else {
+                spec.constants.map(|c| c[..spec.model.constants()].to_vec())
+            };
+            let s = smooth_as(
                 input.ys(),
                 spec.model,
                 spec.period,
@@ -93,6 +129,7 @@ pub(super) fn run(spec: &ExpSmoothSpec, inputs: &[Input<'_>]) -> Result<Output, 
                 spec.horizon,
                 spec.confidence,
                 spec.init,
+                spec.season,
             )
             .map_err(fail)?;
             (spec.model, spec.damping, s)
@@ -101,16 +138,23 @@ pub(super) fn run(spec: &ExpSmoothSpec, inputs: &[Input<'_>]) -> Result<Output, 
         let n = s.fitted.len();
         let rmse = (s.sse / n as f64).sqrt();
         let c = |i: usize| s.constants.get(i).copied().unwrap_or(f64::NAN);
-        let mut units = vec![String::new(); 8];
+        let measures = accuracy(input.ys(), &s.fitted);
+        let mut units = vec![String::new(); 11];
+        units[8] = "%".to_string();
+        units[9].clone_from(&input.units);
         units[5].clone_from(&input.units);
         units[6].clone_from(&input.units);
         let trend = if model == SmoothModel::Simple { f64::NAN } else { s.trend };
         let phi = if damping == Damping::None { f64::NAN } else { s.phi };
-        table.push_row(input.label.clone(), vec![c(0), c(1), c(2), s.sse, rmse, s.level, trend, phi], units);
+        table.push_row(
+            input.label.clone(),
+            vec![c(0), c(1), c(2), s.sse, rmse, s.level, trend, phi, measures.mape, measures.mad, measures.msd],
+            units,
+        );
         let names = ["alpha", "beta", "gamma"];
         let constants: Vec<String> = (0..k).map(|i| format!("{} = {}", names[i], num(c(i)))).collect();
         notes.push(format!(
-            "{}: {}{} smoothing, {} {}; RMSE of the one-step forecasts {}; {} forecast(s) from {} to {}.",
+            "{}: {}{} smoothing, {} {}; RMSE of the one-step forecasts {}, {}; {} forecast(s) from {} to {}.",
             input.label,
             match damping {
                 Damping::None => String::new(),
@@ -118,9 +162,14 @@ pub(super) fn run(spec: &ExpSmoothSpec, inputs: &[Input<'_>]) -> Result<Output, 
                 Damping::Given(_) => format!("damped (phi {}) ", num(s.phi)),
             },
             if spec.auto { format!("{} (chosen by AIC)", model.name()) } else { model.name().to_string() },
-            if spec.constants.is_some() && !spec.auto { "given" } else { "fitted" },
+            match (spec.constants.is_some() && !spec.auto, by_arima) {
+                (true, _) => "given",
+                (_, true) => "from the optimal ARIMA model",
+                _ => "fitted",
+            },
             constants.join(", "),
             num(rmse),
+            accuracy_text(&measures),
             spec.horizon,
             s.forecast.first().map_or("-".to_string(), |v| num(*v)),
             s.forecast.last().map_or("-".to_string(), |v| num(*v))
@@ -140,6 +189,7 @@ pub(super) fn run(spec: &ExpSmoothSpec, inputs: &[Input<'_>]) -> Result<Output, 
             Designation::Y,
             input.ys().iter().zip(&s.fitted).map(|(y, f)| y - f).collect(),
         ));
+        on_sheet.push(column_of("Smoothed", &comment, Designation::Y, s.smoothed.clone()));
         let fx = on_sheet.len();
         on_sheet.push(column_of(
             &format!("Forecast {}", input.x_name),
@@ -150,29 +200,22 @@ pub(super) fn run(spec: &ExpSmoothSpec, inputs: &[Input<'_>]) -> Result<Output, 
         on_sheet.push(column_of("Forecast", &comment, Designation::Y, s.forecast.clone()));
         on_sheet.push(column_of(&format!("Lower {pct}%"), &comment, Designation::Y, s.lower.clone()));
         on_sheet.push(column_of(&format!("Upper {pct}%"), &comment, Designation::Y, s.upper.clone()));
-        let with_bands = model != SmoothModel::WintersMultiplicative;
+        let (offset, shown) = if spec.plot_smoothed { (4, "Smoothed") } else { (2, "One-step forecast") };
         if spec.graph {
             graphs.push(XyGraph {
                 plots: vec![
                     GraphPlot { x, y: x + 1, kind: PlotKind::LineSymbol, label: input.label.clone(), line_of: None },
-                    GraphPlot { x, y: x + 2, kind: PlotKind::Line, label: "One-step forecast".into(), line_of: None },
+                    GraphPlot { x, y: x + offset, kind: PlotKind::Line, label: shown.into(), line_of: None },
                     GraphPlot { x: fx, y: fx + 1, kind: PlotKind::LineSymbol, label: "Forecast".into(), line_of: None },
                 ]
                 .into_iter()
-                .chain(
-                    with_bands
-                        .then(|| {
-                            [(2, "Lower"), (3, "Upper")].map(|(i, side)| GraphPlot {
-                                x: fx,
-                                y: fx + i,
-                                kind: PlotKind::Line,
-                                label: format!("{side} {pct}% prediction limit"),
-                                line_of: None,
-                            })
-                        })
-                        .into_iter()
-                        .flatten(),
-                )
+                .chain([(2, "Lower"), (3, "Upper")].map(|(i, side)| GraphPlot {
+                    x: fx,
+                    y: fx + i,
+                    kind: PlotKind::Line,
+                    label: format!("{side} {pct}% prediction limit"),
+                    line_of: None,
+                }))
                 .collect(),
                 x_scale: ScaleKind::Linear,
                 y_scale: ScaleKind::Linear,
@@ -188,13 +231,24 @@ pub(super) fn run(spec: &ExpSmoothSpec, inputs: &[Input<'_>]) -> Result<Output, 
                 .to_string(),
         );
     }
-    notes.push(if !spec.auto && spec.model == SmoothModel::WintersMultiplicative {
-        "The multiplicative season has no closed-form prediction intervals: the limit columns are empty.".to_string()
-    } else {
-        format!(
-            "{pct} % prediction intervals: forecast -+ z sigma_h with sigma_h^2 = sigma^2 (1 + sum c_j^2) of the additive-error state space model, sigma^2 = SSE / n."
-        )
-    });
+    match spec.init {
+        SmoothInit::FirstPoints(0) => {
+            notes.push("Initial states from the regression of all values on time.".to_string());
+        }
+        SmoothInit::FirstPoints(k) => notes.push(format!("Initial states from the first {k} values.")),
+        SmoothInit::Detrended => {
+            notes.push("Initial states from a line through the first period and the detrended data.".to_string());
+        }
+        SmoothInit::Heuristic | SmoothInit::Estimated => {}
+    }
+    notes.push(format!(
+        "{pct} % prediction intervals: forecast -+ z sigma_h with sigma_h^2 = sigma^2 (1 + sum c_j^2) of the additive-error state space model, sigma^2 = SSE / n{}.",
+        if matches!(spec.model, SmoothModel::WintersMultiplicative) || spec.auto {
+            "; with a multiplicative season c_j is scaled by the seasonals (approximate)"
+        } else {
+            ""
+        }
+    ));
     let mut sheet = vec![SheetColumn {
         designation: Designation::Label,
         long_name: "Data".into(),

@@ -55,6 +55,10 @@ pub(super) struct Look {
     pub dotted: Vec<usize>,
     /// Y error bars of a plot (index in `plots`) from a column of the result sheet (position) (T501).
     pub y_errors: Vec<(usize, usize)>,
+    /// The column that the floating columns of a plot (index in `plots`) start from (position) (T776).
+    pub bases: Vec<(usize, usize)>,
+    /// The graph is made of these instead, one panel each; only its title is used beside them (T776).
+    pub panels: Vec<XyGraph>,
     /// The long name of the graph window (Origin: "Scree Plot", "Loading Plot", "Biplot", "Scores Plot").
     pub title: Option<String>,
     /// Draw no legend (Origin's principal component graphs have none).
@@ -76,19 +80,24 @@ impl Output {
     /// Moves the column positions of the graph plots by `by`, for a tool that writes `by` columns (the row labels
     /// and the result table) in front of the columns its plots were counted in.
     pub(super) fn shift_graphs(mut self, by: usize) -> Self {
-        for g in self.graph.iter_mut().chain(self.more_graphs.iter_mut()) {
-            for p in &mut g.plots {
-                p.x += by;
-                p.y += by;
-            }
-            for (_, c) in &mut g.look.y_errors {
-                *c += by;
-            }
-            for (_, c, _) in &mut g.look.labels {
-                *c += by;
-            }
-        }
+        self.graph.iter_mut().chain(self.more_graphs.iter_mut()).for_each(|g| g.shift(by));
         self
+    }
+}
+
+impl XyGraph {
+    fn shift(&mut self, by: usize) {
+        for p in &mut self.plots {
+            p.x += by;
+            p.y += by;
+        }
+        for (_, c) in self.look.y_errors.iter_mut().chain(&mut self.look.bases) {
+            *c += by;
+        }
+        for (_, c, _) in &mut self.look.labels {
+            *c += by;
+        }
+        self.look.panels.iter_mut().for_each(|g| g.shift(by));
     }
 }
 

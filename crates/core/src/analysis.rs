@@ -86,7 +86,7 @@ pub use descriptive::{StatQuantities, StatQuantity, StatWeights};
 pub use dist::{DistFitSpec, ProbPlotKind, ProbPlotSpec};
 pub use doe::{FactorialDesignSpec, FactorialEffectsSpec, SplitPlotDesignSpec, SplitPlotEffectsSpec};
 pub use estimation_size::{EstimationGoal, EstimationSpec};
-pub use expsmooth::{Damping, ExpSmoothSpec, SmoothInit, SmoothModel};
+pub use expsmooth::{Damping, ExpSmoothSpec, SeasonUpdate, SmoothInit, SmoothModel};
 pub use fft::{FftGraphKind, FftSpec, IfftSpec};
 pub use forest::{ForestTask, RandomForestSpec};
 pub use lifedist::{CoxSpec, LifeDist, LifeDistArbitrarySpec, LifeDistSpec, LifeRegressionSpec, TurnbullSpec};
@@ -105,6 +105,7 @@ pub use stationarity::{AdfTerms, KpssNull, StationaritySpec};
 pub use summary::{GraphArrangement, GraphSummarySpec};
 pub use survival::KaplanMeierSpec;
 pub use timepivot::{PivotBy, PivotPeriod, PivotStat, TimePivotSpec};
+pub use timeseries::{MovingAverageSpec, TrendAnalysisSpec, TrendModel};
 pub use wavelet::{
     CwtSpec, WaveletDecomposeSpec, WaveletDenoiseSpec, WaveletReconstructSpec, WaveletSmoothSpec, WaveletThresholdKind,
 };
@@ -1276,6 +1277,11 @@ pub enum Tool {
     /// Statistics > Exponential Smoothing Forecast (T374, `docs/spec/statistics.md` section 42): simple, Holt or
     /// Holt-Winters smoothing and forecasts of every chosen column.
     ExpSmooth(ExpSmoothSpec),
+    /// Statistics > Time Series Analysis > Trend Analysis (T776, `docs/spec/statistics.md` section 66): a line, a
+    /// parabola, exponential growth or a logistic curve through every chosen column over its rows.
+    TrendAnalysis(TrendAnalysisSpec),
+    /// Statistics > Time Series Analysis > Moving Average Smoothing (T776, `docs/spec/statistics.md` section 67).
+    MovingAverage(MovingAverageSpec),
     /// Statistics > ARIMA Forecast (T376, `docs/spec/statistics.md` section 43): ARIMA(p, d, q) by conditional least
     /// squares and forecasts of every chosen column.
     Arima(ArimaSpec),
@@ -1441,6 +1447,8 @@ impl Tool {
             Tool::Decompose(_) => "Seasonal decomposition",
             Tool::Stationarity(_) => "Stationarity tests",
             Tool::ExpSmooth(_) => "Exponential smoothing forecast",
+            Tool::TrendAnalysis(_) => "Trend analysis",
+            Tool::MovingAverage(_) => "Moving average smoothing",
             Tool::Arima(_) => "ARIMA forecast",
             Tool::RandomForest(_) => "Random forest",
             Tool::FactorialDesign(_) => "Two-level factorial design",
@@ -1546,6 +1554,8 @@ impl Tool {
             Tool::Decompose(_) => "Decompose",
             Tool::Stationarity(_) => "Stationarity",
             Tool::ExpSmooth(_) => "Forecast",
+            Tool::TrendAnalysis(_) => "TrendAnalysis",
+            Tool::MovingAverage(_) => "MASmooth",
             Tool::Arima(_) => "ARIMA",
             Tool::RandomForest(_) => "RandomForest",
             Tool::FactorialDesign(_) => "Design",
@@ -1655,6 +1665,29 @@ impl ResultTable {
     }
 }
 
+/// Gives the plots of a layer the kinds, labels and colours of a planned graph, and its axes the titles and scales.
+fn style_layer(l: &mut crate::graph::Layer, plan: &dist::XyGraph, ids: &[ColumnId]) {
+    for (plot, spec) in l.plots.iter_mut().zip(&plan.plots) {
+        plot.kind = spec.kind;
+        plot.label = Some(spec.label.clone());
+    }
+    l.apply_palette();
+    // A reference line takes the colour of the points it belongs to.
+    for (i, spec) in plan.plots.iter().enumerate() {
+        if let Some(of) = spec.line_of {
+            let colour = l.plots[of].symbol.color;
+            l.plots[i].line.color = colour;
+            l.plots[i].symbol.color = colour;
+            l.plots[i].auto_color = false;
+        }
+    }
+    l.x_axis.scale = plan.x_scale;
+    l.y_axis.scale = plan.y_scale;
+    l.x_axis.title = Some(plan.x_title.clone());
+    l.y_axis.title = Some(plan.y_title.clone());
+    apply_look(l, &plan.look, ids);
+}
+
 /// Applies the looks of a planned graph (fixed limits, lines through zero, colours, labels) to its first layer.
 fn apply_look(l: &mut crate::graph::Layer, look: &dist::Look, ids: &[ColumnId]) {
     if let Some((a, b)) = look.x_range {
@@ -1707,6 +1740,11 @@ fn apply_look(l: &mut crate::graph::Layer, look: &dist::Look, ids: &[ColumnId]) 
     for &i in &look.dotted {
         if let Some(p) = l.plots.get_mut(i) {
             p.line.dash = crate::graph::Dash::Dot;
+        }
+    }
+    for &(i, col) in &look.bases {
+        if let Some(p) = l.plots.get_mut(i) {
+            p.y_base = Some(ids[col]);
         }
     }
     for &(i, col, color) in &look.labels {
@@ -2912,6 +2950,7 @@ mod statistics;
 mod summary;
 mod survival;
 mod timepivot;
+mod timeseries;
 mod wavelet;
 mod western;
 mod xyzarea;
@@ -2954,6 +2993,9 @@ impl Project {
     /// A new graph with the scatter and line plots of a probability plot; the plan names columns of the
     /// new result sheet by position.
     fn xy_graph(&mut self, ids: &[ColumnId], plan: &dist::XyGraph) -> WindowId {
+        if !plan.look.panels.is_empty() {
+            return self.panel_graph(ids, plan);
+        }
         let long_name = ids.first().and_then(|c| self.locate(*c)).map(|(b, _, _)| b.title_for_graph());
         let graph = self.add_graph(crate::template::Template::Scatter);
         for (k, p) in plan.plots.iter().enumerate() {
@@ -2963,25 +3005,7 @@ impl Project {
         }
         if let Some(g) = self.graph_mut(graph) {
             if let Some(l) = g.layers.first_mut() {
-                for (plot, spec) in l.plots.iter_mut().zip(&plan.plots) {
-                    plot.kind = spec.kind;
-                    plot.label = Some(spec.label.clone());
-                }
-                l.apply_palette();
-                // A reference line takes the colour of the points it belongs to.
-                for (i, spec) in plan.plots.iter().enumerate() {
-                    if let Some(of) = spec.line_of {
-                        let colour = l.plots[of].symbol.color;
-                        l.plots[i].line.color = colour;
-                        l.plots[i].symbol.color = colour;
-                        l.plots[i].auto_color = false;
-                    }
-                }
-                l.x_axis.scale = plan.x_scale;
-                l.y_axis.scale = plan.y_scale;
-                l.x_axis.title = Some(plan.x_title.clone());
-                l.y_axis.title = Some(plan.y_title.clone());
-                apply_look(l, &plan.look, ids);
+                style_layer(l, plan, ids);
             }
             if let Some(name) = long_name {
                 g.long_name = name;
@@ -2992,6 +3016,29 @@ impl Project {
         }
         if let Some(ov) = &plan.look.overlay {
             self.overlay_layer(graph, ids, ov);
+        }
+        graph
+    }
+
+    /// One graph with a panel for each graph of `plan.look.panels`, two in a row (T776).
+    fn panel_graph(&mut self, ids: &[ColumnId], plan: &dist::XyGraph) -> WindowId {
+        use crate::panels::PanelLayout;
+        let panels = &plan.look.panels;
+        let template = crate::template::Template::Scatter;
+        let frame = template.new_graph(WindowId(0), "").layers[0].frame;
+        let groups: Vec<Vec<ColumnId>> = panels.iter().map(|g| g.plots.iter().map(|p| ids[p.y]).collect()).collect();
+        let layout = PanelLayout::grid(panels.len().div_ceil(2), 2, &frame);
+        let graph = self.plot_panels(template, &groups, &layout).expect("a few panels of new columns");
+        if let Some(g) = self.graph_mut(graph) {
+            for (l, sub) in g.layers.iter_mut().zip(panels) {
+                for (plot, spec) in l.plots.iter_mut().zip(&sub.plots) {
+                    (plot.x, plot.y_error) = (Some(ids[spec.x]), None);
+                }
+                style_layer(l, sub, ids);
+            }
+            if let Some(title) = &plan.look.title {
+                g.long_name = title.clone();
+            }
         }
         graph
     }
@@ -3488,6 +3535,18 @@ impl Project {
             }
             Tool::ExpSmooth(spec) => {
                 let out = expsmooth::run(spec, &inputs)?;
+                table = out.table;
+                on_sheet = out.on_sheet;
+                notes = out.notes;
+                xy_graph = out.graph;
+                more_xy_graphs = out.more_graphs;
+            }
+            Tool::TrendAnalysis(_) | Tool::MovingAverage(_) => {
+                let out = match &request.tool {
+                    Tool::TrendAnalysis(spec) => timeseries::run_trend(spec, &inputs)?,
+                    Tool::MovingAverage(spec) => timeseries::run_moving(spec, &inputs)?,
+                    _ => unreachable!("only these two come here"),
+                };
                 table = out.table;
                 on_sheet = out.on_sheet;
                 notes = out.notes;

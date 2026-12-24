@@ -10592,6 +10592,26 @@ impl ArgosApp {
                         self.start_gadget(id, crate::gadget::GadgetKind::Integrate);
                     }
                 }
+                // rise-time opens the gadget with its settings window; rise-time:2 on
+                // its second tab; rise-time:lines the gadget with every line.
+                "rise-time" => {
+                    if let Some(id) = first_graph {
+                        self.start_gadget(id, crate::gadget::GadgetKind::RiseTime);
+                        if arg == "lines"
+                            && let Some(g) = self.graphs.get_mut(&id).and_then(|s| s.gadget.as_mut())
+                        {
+                            (g.rise.range_lines, g.rise.time_lines) = (true, true);
+                            self.rise_prefs = None;
+                        }
+                        let tab = arg
+                            .parse::<usize>()
+                            .ok()
+                            .and_then(|n| crate::gadget_rise::RiseTab::ALL.get(n.checked_sub(1)?));
+                        if let (Some(tab), Some(p)) = (tab, &mut self.rise_prefs) {
+                            p.tab = *tab;
+                        }
+                    }
+                }
                 "plot-setup" => {
                     if let Some(id) = first_graph {
                         self.plot_setup = Some(crate::dialogs::plot_setup::PlotSetupDialog::new(

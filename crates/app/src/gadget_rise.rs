@@ -276,6 +276,11 @@ pub enum RiseTab {
     Advanced,
 }
 
+impl RiseTab {
+    pub const ALL: [RiseTab; 6] =
+        [RiseTab::RoiBox, RiseTab::Range, RiseTab::Quantities, RiseTab::Output, RiseTab::Display, RiseTab::Advanced];
+}
+
 /// The Preferences window while it is open.
 #[derive(Clone, Copy, Debug)]
 pub struct RisePrefs {
@@ -366,8 +371,8 @@ fn level(ui: &mut egui::Ui, label: &str, enabled: bool, found: Option<f64>, valu
     ui.horizontal(|ui| {
         match value.as_mut().filter(|_| enabled) {
             Some(v) => {
-                let speed = (v.abs() * 0.01).max(1e-3);
-                ui.add(egui::DragValue::new(v).speed(speed).max_decimals(9)).labelled_by(l.id);
+                let speed = if *v == 0.0 { 0.01 } else { v.abs() * 0.01 };
+                ui.add(egui::DragValue::new(v).speed(speed)).labelled_by(l.id);
             }
             None => {
                 ui.colored_label(Color32::from_rgb(0, 0, 200), found.map_or("--".to_string(), number));
@@ -403,6 +408,7 @@ pub fn prefs_window(
         .collapsible(false)
         .resizable(false)
         .default_width(470.0)
+        .default_pos([640.0, 90.0])
         .show(ctx, |ui| {
             ui.horizontal(|ui| {
                 for (tab, name) in [
@@ -492,7 +498,8 @@ pub fn prefs_window(
             // What the settings give, so that a method can be judged before OK.
             ui.colored_label(Color32::from_rgb(0, 0, 200), label(found).replace('\n', ", "));
             ui.add_space(4.0);
-            done = button_row(ui, false);
+            // In a row of its own: the button row alone would take the rest of the window's height.
+            done = ui.horizontal(|ui| button_row(ui, false)).inner;
         });
     if open { done } else { Some(DialogButton::Cancel) }
 }

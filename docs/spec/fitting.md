@@ -581,7 +581,7 @@ parameters `b` and one shift `d_i` per point.
 units of its errors. All parts of the curve that can hold it are searched (the data's X values, points between them and
 points beyond both ends), then Newton steps. What is left is Levenberg-Marquardt over `b` alone, with the residual
 `sqrt(W) (y - f + s d)` and the weight `W = 1 / (sy^2 + s^2 sx^2)`, `s` the slope of the curve at `x + d`. The work grows
-linearly with the points (5000 points of a Gauss curve: about 2 s in the development build). Two starts are tried, the
+linearly with the points (5000 points of a Gauss curve: 0.6 s in the development build). Two starts are tried, the
 starting values and the ordinary fit from them, and the lower sum of squares wins. Bounds hold: a parameter that presses
 against its bound is taken out of the step, so the others end at their best values (the ordinary fit copies Origin's
 clipping instead, section 3). Every column and every point is scaled, so units and offsets do not matter.
@@ -603,14 +603,15 @@ clipping instead, section 3). Every column and every point is scaled, so units a
 column has some; Data Selection then has X errors (the sheet's own, or any column). `argos fit --algorithm odr --xerr
 COLUMN --weight instrumental --yerr COLUMN`; MCP `fit` `algorithm`, `xerr`. `--algorithm simplex` came with it. The own
 X-error column is the one after the Y column, else the one after its X column (now also for section 12). Several Y columns
-are fitted one by one; Compare Models, Rank Models and Compare Datasets work when all fits use it.
+are fitted one by one. `argos fit --compare` and `--rank` (MCP too) work with it; the windows Compare Models, Rank Models
+and Compare Datasets have no algorithm choice.
 
 **Refused with a message:** Linear and Polynomial (use Fit Linear with X Error, or the function Line), ROUT, a global fit, a
 surface, a comparison of an ODR fit with another one, `--xerr` without the algorithm.
 
 **Checked** (none of it is Origin): `crates/fit/tests/odr_reference.rs` against scipy.odr (ODRPACK) and least_squares over
 parameters and shifts (`tools/odr-ref.py`): York's line, decay, peak, steep sigmoid, X errors of 0 at some points, X = 45000,
-X in 1e-9 and Y in 1e8. The brief T764 has the random sweeps.
+X in 1e-9 and Y in 1e8. The brief [T764](../tasks/T764-odr-fit.md) has the random sweeps.
 
 ## Fitting Function Organizer (T105, measured 2026-11-16, Origin 2016)
 

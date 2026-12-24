@@ -145,6 +145,9 @@ impl<'a> Problem<'a> {
     fn solve(&self, mut p: Vec<f64>, opts: &FitOptions) -> Solution {
         let mut feet = self.feet(&p, None, true);
         let mut cost = sum(&feet);
+        // The lowest place where the whole curve was searched. A curve that runs away (an amplitude of 1e19) no longer
+        // has numbers of x for its nearest points, and the sum followed on the way is not the real one.
+        let mut sure = (p.clone(), feet.clone(), cost);
         let mut lambda = 1e-3;
         let mut iterations = 0;
         let mut converged = self.free.is_empty() || cost <= self.noise(&feet);
@@ -197,8 +200,12 @@ impl<'a> Problem<'a> {
                     let slack = if end { 1e-10 } else { 0.0 };
                     if c.is_finite() && next != p && c <= cost * (1.0 + slack) {
                         // Far from the end another part of the curve may often lie nearer to a point.
-                        feet = if gain > 1e-3 * cost { self.feet(&next, Some(&trial), true) } else { trial };
+                        let search = gain > 1e-3 * cost;
+                        feet = if search { self.feet(&next, Some(&trial), true) } else { trial };
                         (p, cost) = (next, sum(&feet));
+                        if search && cost < sure.2 {
+                            sure = (p.clone(), feet.clone(), cost);
+                        }
                         lambda = (lambda / 10.0).max(1e-15);
                         accepted = true;
                         break;
@@ -220,6 +227,10 @@ impl<'a> Problem<'a> {
             if iterations >= opts.max_iterations {
                 break;
             }
+        }
+        if cost > sure.2 * (1.0 + 1e-6) {
+            (p, feet, cost) = sure;
+            converged = false;
         }
         Solution { p, feet, cost, iterations, converged }
     }

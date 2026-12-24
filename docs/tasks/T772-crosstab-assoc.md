@@ -46,6 +46,7 @@ For gamma of the table [[12, 5, 2], [3, 9, 8]] the page gives 0.1913, the error 
   sheet has more rows, and the total is no longer the first table.
 - The layer variable may have more than 1000 levels, as before (matched pairs have a layer for every pair). New is that
   the layers count towards the limit of 250000 cells: at most 62499 layers of a 2 x 2 table.
+  The notes and the summary show the first 20 layers and the total; the sheet has all.
 - Fisher's exact test is left out, with a note, where more than 5 million tables have the same margins. Counts of
   billions made it ask for more memory than the computer has.
 - One message and two texts of the window had long runs of spaces inside a sentence; fixed.

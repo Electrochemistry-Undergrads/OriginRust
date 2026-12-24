@@ -307,8 +307,8 @@ pub(super) fn sheet(
     out
 }
 
-/// The most layers whose tests get a sentence of their own; the sheet has them all.
-const MAX_LAYER_NOTES: usize = 20;
+/// The most layers whose tests get a sentence and a row of the summary of their own; the sheet has them all.
+pub(super) const MAX_LAYER_NOTES: usize = 20;
 
 /// One sentence for each layer.
 pub(super) fn layer_notes(layers: &[Part], alpha: f64) -> Vec<String> {

@@ -416,8 +416,8 @@ impl Crosstab {
 
 /// The Cochran-Mantel-Haenszel analysis of a 2 x 2 table in each of K layers (strata): the test of no
 /// association given the layer, the Mantel-Haenszel common odds ratio with Robins-Breslow-Greenland limits, and
-/// Breslow-Day's test that the odds ratio is the same in every layer, also with Tarone's correction. Textbook definitions (Agresti, Categorical
-/// Data Analysis, 6.3; Robins, Breslow and Greenland 1986; Breslow and Day 1980); checked against R's
+/// Breslow-Day's test that the odds ratio is the same in every layer, also with Tarone's correction. Textbook
+/// definitions (Agresti, Categorical Data Analysis, 6.3; Robins, Breslow and Greenland 1986; Breslow and Day 1980); checked against R's
 /// `mantelhaen.test` example and numpy, not against Origin.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Cmh {
@@ -490,8 +490,8 @@ pub fn cmh(strata: &[[[f64; 2]; 2]], alpha: f64) -> Option<Cmh> {
 
 /// Breslow-Day statistic `sum (a - A)^2 / Var(A)` with `A` the count of the first cell that gives the layer the
 /// common odds ratio `psi` (the root of `A (n2 - m1 + A) = psi (n1 - A)(m1 - A)` between its bounds) and
-/// `Var(A) = 1 / (1/A + 1/(n1 - A) + 1/(m1 - A) + 1/(n2 - m1 + A))`. Layers with an empty margin are left out. The second test is
-/// Tarone's.
+/// `Var(A) = 1 / (1/A + 1/(n1 - A) + 1/(m1 - A) + 1/(n2 - m1 + A))`. Layers with an empty margin are left out. The
+/// second test is Tarone's.
 fn homogeneity(strata: &[[[f64; 2]; 2]], psi: f64) -> Option<(ChiSquareTest, ChiSquareTest)> {
     let (mut x, mut layers) = (0.0, 0usize);
     let (mut sum_diff, mut sum_var) = (0.0, 0.0);

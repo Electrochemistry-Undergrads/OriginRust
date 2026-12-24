@@ -306,7 +306,8 @@ pub(super) fn crosstab(
         "Prob>Likelihood ratio",
         "Fisher Prob (two-sided)",
     ]);
-    for p in &parts {
+    // The total and the layers that get a note of their own; the sheet has them all.
+    for p in layers.iter().take(report::MAX_LAYER_NOTES).chain(parts.last()) {
         let label = if p.title.is_empty() { String::new() } else { format!(", {}", p.title) };
         let row = p.table.as_ref().map_or(vec![f64::NAN; 9], |t| {
             let (x, g) = (t.pearson(), t.likelihood_ratio());
@@ -800,6 +801,11 @@ mod tests {
         let se = (1.0_f64 / 300.0 + 1.0 / 180.0).sqrt();
         assert!(close(value_of(&p, &r, "MH ln(Common Odds Ratio) SE"), se, 1e-12));
         assert_eq!(column(&p, &r, "Total").numeric().unwrap().len(), 3 * 1201);
+        // The summary stays short: 20 layers and the total of them all.
+        let summary = &r.table.as_ref().unwrap().rows;
+        assert_eq!((summary.len(), summary[20].1[0]), (21, 2400.0));
+        assert!(summary[20].0.ends_with("= Total"), "{}", summary[20].0);
+        assert!(r.notes.iter().any(|n| n == "The other 1180 layers are in the result sheet."), "{:?}", r.notes);
         // The number of layers is bounded by the number of cells: 2 x 2 x (62500 + 1) is above it.
         let rows = 2 * (MAX_CELLS / 4);
         let two = |a, b| (0..rows).map(|i| if i % 2 == 0 { a } else { b }).collect::<Vec<&str>>();

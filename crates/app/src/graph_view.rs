@@ -2151,6 +2151,7 @@ fn graph_context(graph_id: WindowId, layer: usize, tool: GraphTool) -> MenuConte
         cells: false,
         whole_columns: false,
         imported: false,
+        import_menu: None,
         undo: None,
         redo: None,
         undo_ai: false,

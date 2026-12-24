@@ -112,7 +112,8 @@ function Find-Dialog {
   foreach ($h in [DlgWin]::Tops([uint32]$OriginPid)) {
     $t = [DlgWin]::Text($h); $c = [DlgWin]::Cls($h)
     # Origin's tips ("Hint Message") open beside dialogs and are not the dialog wanted.
-    if ($t -ne '' -and $t -notlike 'Origin*' -and $t -ne 'Hint Message' -and $c -ne 'ORIGIN_MAINFRAME') { return $h }
+    # A button's tooltip is a top-level window with a title too; the steps must not go to it.
+    if ($t -ne '' -and $t -notlike 'Origin*' -and $t -ne 'Hint Message' -and $c -ne 'ORIGIN_MAINFRAME' -and $c -notlike '*tooltips_class*') { return $h }
   }
   return [IntPtr]::Zero
 }

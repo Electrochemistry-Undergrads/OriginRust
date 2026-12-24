@@ -552,6 +552,7 @@ fn book_ctx(book: WindowId, state: &BookUi) -> MenuContext<'_> {
         cells: state.sel != Sel::None,
         whole_columns: matches!(state.sel, Sel::Columns | Sel::All),
         imported: false,
+        import_menu: None,
         undo: None,
         redo: None,
         undo_ai: false,

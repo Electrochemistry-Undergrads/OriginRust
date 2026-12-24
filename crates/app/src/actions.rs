@@ -774,6 +774,8 @@ pub enum Action {
     FitOrganizer,
     /// Tools > Import Filters Manager...: the import file types and the saved import settings.
     FilterManager,
+    /// File > Import > Add/Remove File Types...: the Import Menu Customization window.
+    CustomizeImportMenu,
     /// Plot > System Templates...: the window of the built-in templates, for these columns.
     SystemTemplates {
         book: WindowId,

@@ -60,6 +60,7 @@ pub mod import;
 pub mod import_bin2d;
 mod import_columns;
 pub mod import_excel;
+pub mod import_menu;
 pub mod import_theme;
 pub mod import_wizard;
 pub mod label_panels;

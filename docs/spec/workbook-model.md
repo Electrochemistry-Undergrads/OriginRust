@@ -1708,11 +1708,12 @@ selected or renamed. [OriginLab's GUI guide](https://docs.originlab.com/tutorial
 - **Window...** is enabled when the folder itself holds a window; it closes this window and opens that
   window's Properties.
 - **Size** is `<figures><unit> ( N bytes )`; bytes (`0.00 bytes ( 0 bytes )`), KB = 1024 bytes. The
-  figures' form follows the unrounded value: two decimals below 10 (10,236 bytes read `10.00KB`), one
+  figures are rounded half up (10,496 bytes, 10.25KB, read `10.3KB`; 1,179,648 read `1.13MB`;
+  1,029,120 read `1.01E+03KB`, 1,029,119 `1.00E+03KB`), and their form follows the unrounded value: two decimals below 10 (10,236 bytes read `10.00KB`), one
   below 100 (99.967 reads `100.0KB`), none up to and including 1000 (1,023,488 and 1,024,000 bytes read
   `1000KB`), above it `1.00E+03` (from 1,024,001 bytes). MB starts at 1025 KB, not 1024: 1,048,576 to
   1,049,599 bytes read `1.02E+03KB`, 1,049,600 reads `1.00MB`. Exact byte counts were reached by
-  padding a column comment (`re-workspace/scratch/t95-t100/sz`). The smallest window seen is 8,304 bytes,
+  padding a column comment (`re-workspace/scratch/t95-t100/sz`, the ties in `sz2`). The smallest window seen is 8,304 bytes,
   so where bytes become KB is not measured, nor where MB become GB; Argos uses the same 1025 there.
 - **Created / Modified** read `M/D/YYYY HH:MM`. `.opj` keeps both in each folder's 32-byte times record
   (f64 day numbers, local time, at byte 16 and 24; a patched file showed them as written); `.opju` folder

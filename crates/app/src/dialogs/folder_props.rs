@@ -74,6 +74,8 @@ fn children_at<'a>(tree: &'a mut Vec<TreeNode>, path: &[usize]) -> Option<&'a mu
 /// (`10.9KB ( 11,167 bytes )`; measured in Origin 2016). The figures are written with as many decimals as
 /// the unrounded value asks for, so 99.967 reads `100.0`; above 1000 they are `1.00E+03`, and the next
 /// unit starts at 1025 of the smaller one (measured for KB to MB, assumed for the other units).
+/// Ties are rounded up (10,496 bytes, 10.25KB, read `10.3KB`), unlike `{:.1}`, which rounds them to even;
+/// the form is still chosen on the unrounded value.
 pub fn format_size(bytes: u64) -> String {
     let (mut value, mut unit) = (bytes as f64, "bytes");
     for bigger in ["KB", "MB", "GB"] {
@@ -83,18 +85,19 @@ pub fn format_size(bytes: u64) -> String {
         value /= 1024.0;
         unit = bigger;
     }
+    let half_up = |scale: f64| (value / scale).round() * scale;
     let figures = if value > 1000.0 {
-        let text = format!("{value:.2E}");
+        let text = format!("{:.2E}", half_up(10f64.powi(value.log10() as i32 - 2)));
         match text.split_once('E') {
             Some((m, e)) => format!("{m}E+{:0>2}", e),
             None => text,
         }
     } else if value >= 100.0 {
-        format!("{value:.0}")
+        format!("{:.0}", value.round())
     } else if value >= 10.0 {
-        format!("{value:.1}")
+        format!("{:.1}", (value * 10.0).round() / 10.0)
     } else {
-        format!("{value:.2}")
+        format!("{:.2}", (value * 100.0).round() / 100.0)
     };
     let gap = if unit == "bytes" { " " } else { "" };
     let digits = bytes.to_string();
@@ -544,6 +547,27 @@ mod tests {
             (20_010_527, "19.1MB"),
             (80_010_527, "76.3MB"),
             (166_136_041, "158MB"),
+            // ties and their neighbours: Origin rounds them up
+            (10_234, "9.99KB"),
+            (10_495, "10.2KB"),
+            (10_496, "10.3KB"),
+            (11_008, "10.8KB"),
+            (12_544, "12.3KB"),
+            (20_736, "20.3KB"),
+            (51_456, "50.3KB"),
+            (87_296, "85.3KB"),
+            (102_912, "101KB"),
+            (103_936, "102KB"),
+            (256_512, "251KB"),
+            (1_029_119, "1.00E+03KB"),
+            (1_029_120, "1.01E+03KB"),
+            (1_179_647, "1.12MB"),
+            (1_179_648, "1.13MB"),
+            (2_228_224, "2.13MB"),
+            (5_898_240, "5.63MB"),
+            (10_485_759, "10.00MB"),
+            (10_747_904, "10.3MB"),
+            (12_845_056, "12.3MB"),
         ] {
             let got = format_size(bytes);
             assert_eq!(got.split(" (").next(), Some(text), "{bytes}");

@@ -156,6 +156,8 @@ pub enum LabelKind {
     Sparklines,
     /// The Categories row (T187).
     Categories,
+    /// The Filter row (T92).
+    Filter,
 }
 
 impl LabelKind {

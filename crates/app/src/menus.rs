@@ -3616,7 +3616,7 @@ pub fn corner_menu(sheet: &argos_core::Worksheet) -> Vec<Entry> {
         item("Add User Parameter Row...", Cmd::Sheet(SheetOp::AddParamRow)),
         switch(V::SamplingInterval),
         switch(V::Sparklines),
-        grey("Filter"),
+        switch(V::Filter),
         switch(V::Formula),
         switch(V::Categories),
         sep(),

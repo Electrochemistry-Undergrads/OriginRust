@@ -20,6 +20,8 @@ pub enum ViewSwitch {
     SamplingInterval,
     /// The Sparklines row (T175): a small line of the values of each column marked for one.
     Sparklines,
+    /// The Filter row (T92): the worksheet filter's condition under the columns it reads.
+    Filter,
     /// The titles ("Long Name", "Units", ...) to the left of the label rows.
     RowLabels,
     ColumnHeader,
@@ -47,6 +49,7 @@ impl ViewSwitch {
             ViewSwitch::Formula => "F(x)=",
             ViewSwitch::SamplingInterval => "Sampling Interval",
             ViewSwitch::Sparklines => "Sparklines",
+            ViewSwitch::Filter => "Filter",
             ViewSwitch::RowLabels => "Row Labels for Column Label Rows",
             ViewSwitch::ColumnHeader => "Column Header",
             ViewSwitch::RowHeader => "Row Header",
@@ -174,6 +177,9 @@ pub struct SheetView {
     /// The Categories row (T187); off on a new sheet.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub categories: bool,
+    /// The Filter row (T92); off on a new sheet.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub filter_row: bool,
     /// None uses Argos's original grid and print defaults (T59).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub show_missing_as_blank: Option<bool>,
@@ -212,6 +218,7 @@ impl Default for SheetView {
             row_grid: true,
             page_breaks: false,
             categories: false,
+            filter_row: false,
             show_missing_as_blank: None,
             allocated_rows: None,
             auto_add_rows: None,
@@ -260,6 +267,7 @@ impl SheetView {
             ViewSwitch::Formula => &mut self.formula,
             ViewSwitch::SamplingInterval => return None,
             ViewSwitch::Sparklines => &mut self.sparklines,
+            ViewSwitch::Filter => &mut self.filter_row,
             ViewSwitch::RowLabels => &mut self.row_labels,
             ViewSwitch::ColumnHeader => &mut self.column_header,
             ViewSwitch::RowHeader => &mut self.row_header,

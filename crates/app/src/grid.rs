@@ -920,6 +920,7 @@ pub(crate) fn label_rows(sheet: &Worksheet) -> Vec<LabelRow> {
         (v.units, LabelRow::Units),
         (v.comments, LabelRow::Comments),
         (v.formula, LabelRow::Formula),
+        (v.filter_row, LabelRow::Filter),
         (sheet.shows_view_switch(ViewSwitch::SamplingInterval), LabelRow::SamplingInterval),
         (v.sparklines, LabelRow::Sparklines),
         (v.categories, LabelRow::Categories),
@@ -942,6 +943,7 @@ pub fn label_kind(row: &LabelRow) -> argos_core::cellformat::LabelKind {
         LabelRow::SamplingInterval => LabelKind::SamplingInterval,
         LabelRow::Sparklines => LabelKind::Sparklines,
         LabelRow::Categories => LabelKind::Categories,
+        LabelRow::Filter => LabelKind::Filter,
         LabelRow::Param(name) => LabelKind::Param(name.clone()),
     }
 }
@@ -955,6 +957,7 @@ pub fn row_title(row: &LabelRow) -> String {
         LabelRow::SamplingInterval => ViewSwitch::SamplingInterval.name().into(),
         LabelRow::Sparklines => ViewSwitch::Sparklines.name().into(),
         LabelRow::Categories => ViewSwitch::Categories.name().into(),
+        LabelRow::Filter => ViewSwitch::Filter.name().into(),
         LabelRow::Param(name) => name.clone(),
     }
 }
@@ -979,9 +982,25 @@ pub(crate) fn label_text(column: &Column, row: &LabelRow) -> String {
             text
         }),
         LabelRow::Sparklines => String::new(),
+        // The Filter row's text is the sheet's, not the column's: [`sheet_label_text`].
+        LabelRow::Filter => String::new(),
         LabelRow::Categories => column.categories_text(),
         LabelRow::Param(name) => column.params.get(name).cloned().unwrap_or_default(),
     }
+}
+
+/// What a label cell of `column` in `sheet` holds: [`label_text_full`], and for the Filter row
+/// (T92) the sheet's condition.
+pub(crate) fn sheet_label_text(sheet: &Worksheet, column: &Column, row: &LabelRow) -> String {
+    match row {
+        LabelRow::Filter => sheet.column_index(column.id).map_or_else(String::new, |c| sheet.filter_row_text(c)),
+        _ => label_text_full(column, row),
+    }
+}
+
+/// Label rows the grid shows but does not edit.
+fn read_only_label(row: &LabelRow) -> bool {
+    matches!(row, LabelRow::SamplingInterval | LabelRow::Sparklines | LabelRow::Categories | LabelRow::Filter)
 }
 
 /// The line a sparkline (T175) draws in `cell`: the column's finite values against their row,
@@ -2204,7 +2223,10 @@ fn label_cell(
         }
         return;
     }
-    let text = label_text(column, row);
+    let text = match row {
+        LabelRow::Filter => sheet_label_text(sheet, column, row),
+        _ => label_text(column, row),
+    };
     let color = if column_selected {
         Color32::WHITE
     } else {
@@ -2247,6 +2269,13 @@ fn label_cell(
         {
             ui.painter().with_clip_rect(cell).add(egui::Shape::line(points, egui::Stroke::new(1.0_f32, color)));
         }
+    } else if *row == LabelRow::Filter {
+        // Origin wraps the condition and centres it in the tall Filter row (T92).
+        if !text.is_empty() {
+            let mut look = manual;
+            look.h_align = Some(manual.h_align.filter(|a| *a != HAlign::Auto).unwrap_or(HAlign::Center));
+            wrapped_text(ui, inner, ("filter", column.id.0), &text, color, &look);
+        }
     } else {
         ui.scope_builder(UiBuilder::new().max_rect(inner).layout(aligned_layout(manual.h_align, false)), |ui| {
             // T485: LaTeX math in a label (Origin 2023b) shows as styled runs, like a Rich Text cell
@@ -2273,7 +2302,7 @@ fn label_cell(
             }
         }
     }
-    let read_only = matches!(row, LabelRow::SamplingInterval | LabelRow::Sparklines | LabelRow::Categories);
+    let read_only = read_only_label(row);
     let response = if read_only && !text.is_empty() { response.on_hover_text(text) } else { response };
     response.context_menu(|ui| {
         menus::show_context(ui, &menus::label_cell_menu(read_only), &book_ctx(book_id, state), actions)
@@ -2294,7 +2323,7 @@ pub fn label_text_full(column: &Column, row: &LabelRow) -> String {
 }
 
 fn start_editing_label(state: &mut BookUi, column: &Column, row: &LabelRow, replacement: Option<String>) {
-    if matches!(row, LabelRow::SamplingInterval | LabelRow::Sparklines | LabelRow::Categories) {
+    if read_only_label(row) {
         return;
     }
     let original = label_text_full(column, row);

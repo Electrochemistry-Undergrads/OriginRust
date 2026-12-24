@@ -1318,12 +1318,37 @@ sheet Long Name, Units, Comments, F(x)=, Row Labels, both headers and both grids
 inventory had listed Row Labels for Column Label Rows as a submenu of the label rows; in Origin 2016 it is
 one switch, the titles left of the label rows.)
 
-Argos's corner menu is that list (`argos_core::sheet_view`, saved per sheet in `.argos`; Argos's choice,
-the per-book or per-sheet scope was not checked): Long Name, Units, Comments and F(x)= hide or show their
+Argos's corner menu is that list (`argos_core::sheet_view`, saved per sheet in `.argos`, as Origin's scope
+is measured below): Long Name, Units, Comments and F(x)= hide or show their
 label row; Row Labels hides the row titles; Column Grid and Row Grid the vertical and horizontal lines
-between data cells. One undo step each ("Worksheet view"). Grey: Parameters (Origin's system rows),
-Filter, Categories and Page Break Preview Lines (Sparklines: T175, below). User parameter rows show whenever a column has one. The `.opj`
-written here does not hold the switches (the save warning names the sheets).
+between data cells. One undo step each ("Worksheet view"). Grey: Parameters (Origin's system rows).
+Sparklines (T175), Categories (T187), Page Break Preview Lines (T228) and Filter (below) work. User parameter
+rows show whenever a column has one. The `.opj` written here does not hold the switches (the save warning
+names the sheets).
+
+**The switches are per sheet (T92, measured 2026-12-24).** A book with two sheets; on Sheet1 the corner menu
+turned on Filter and Categories and off Comments, Column Header, Row Header, Column Grid and Row Grid (one
+run or several). Origin C's `Grid` (`IsHeadersShown`, `IsGridLinesShown`, `IsLabelsShown`) then read the
+new state on Sheet1 only: Sheet2 of the same book, a sheet added afterwards and a new book had the defaults
+(`re-workspace/scratch/t92-corner` dump.txt, dump2.txt, dump3.txt). Argos keeps every switch in the sheet.
+
+**Filter row (T92, measured 2026-12-24).** The switch only shows or hides a label row; it does not add,
+remove or apply a filter. Measured with `Column::SetFilter` (command type) and the screen
+(ph, pi, pj .lines.txt and .out.txt, r4-filter.png, r5-filtered.png, r5-removed.png):
+
+- The row is below F(x)= and three label rows high (48 pixels to 16). Without a filter its cells are empty.
+- A filtered column's cell shows its condition as typed, wrapped and centred; while the filter is disabled
+  it is `(OFF)` and the condition. After the filter is removed the cell is empty and the row stays.
+- Adding a filter to a column that had none shows the row, also when it had been switched off. Editing a
+  condition, running the filter again, disabling, enabling and removing leave a hidden row hidden. Hiding
+  the row leaves the filter, and its hidden rows, in force.
+- The column head of a filtered column has a funnel, green, or grey while disabled.
+
+Argos has one filter per sheet, a condition that may name several columns. The Filter row shows it under
+each column it reads with `col()` or `wcol()`, or under the first column when it reads none (Argos's choice);
+a sheet that had no filter shows the row when one is added. The cell can be selected and copied, not edited
+(change the condition in Column > Filter > Add or Remove Filter). Argos does not draw the funnel in the
+column head. The layout export and printing of a sheet do not include the row.
 
 **Column Header and Row Header (T92).** Origin's View-tab illustration distinguishes the
 top short-name band from the left gutter containing the label titles and data row numbers.

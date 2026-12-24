@@ -3394,7 +3394,8 @@ impl ArgosApp {
                             LabelRow::Formula
                             | LabelRow::SamplingInterval
                             | LabelRow::Sparklines
-                            | LabelRow::Categories => {}
+                            | LabelRow::Categories
+                            | LabelRow::Filter => {}
                             LabelRow::Param(name) => {
                                 c.params.insert(name, text);
                             }
@@ -4935,8 +4936,12 @@ impl ArgosApp {
                 self.warn("The categories come from the column's values");
                 return;
             }
-            let Some(c) = self.doc.project().column(column) else { return };
-            let original = grid::label_text_full(c, &row);
+            if row == LabelRow::Filter && !matches!(op, CellOp::Copy(_)) {
+                self.warn("Change the condition in Column > Filter > Add or Remove Filter");
+                return;
+            }
+            let Some((_, sheet, c)) = self.doc.project().locate(column) else { return };
+            let original = grid::sheet_label_text(sheet, c, &row);
             let replacement = match op {
                 CellOp::Copy(_) | CellOp::Cut => {
                     self.worksheet_clipboard.write_plain(ctx, original.clone());

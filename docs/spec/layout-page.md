@@ -67,9 +67,29 @@ Right-click on the page: Paste, Paste Link, Paste Link Transpose, Add Text..., I
 Files..., Insert OLE Object, Copy Format, Save Format as Theme..., Add Graph..., Add Worksheet...,
 New Table.... On the grey ground: the same up to Save Format as Theme..., then Print View, Rotate
 Page, Copy Page [Ctrl+J], Global Speed Control, Properties... [F2]. Argos runs Add Text... (the
-text goes where the menu was opened), Add Graph..., Add Worksheet..., Rotate Page (width and height
-change places, "Rotate layout page") and Properties...; the rest is grey. The menus of the objects
-were not measured.
+text goes where the menu was opened), Add Graph..., Add Worksheet..., Rotate Page ("Rotate layout
+page", below) and Properties...; the rest is grey. The menus of the objects were not measured.
+
+## When the page's size changes (measured 2026-12-24)
+
+Origin keeps object geometry in page units, and three ways of changing the page size treat it
+differently. In all measured cases except LabTalk, an object's top left corner keeps its place as
+fractions of the page.
+
+| object | Rotate Page | Layout Page... Width / Height, OK | LabTalk `page.width`, `page.height` |
+|---|---|---|---|
+| graph | keeps its shape, scaled by new width / old width | keeps its size | unchanged |
+| worksheet | stretched with the page (shows other cells) | keeps its size | unchanged |
+| rectangle | stretched with the page | stretched with the page | not measured |
+| text | keeps its size | keeps its size | unchanged |
+| corner | fractions of the page | fractions of the page | page units |
+
+Measured: Rotate Page from the ground's menu twice on a 6400 x 4800 page (graph, worksheet, text)
+and twice on 9000 x 3000 (two graphs, one of them resized out of its page's shape, a worksheet, a
+rectangle, a text); Width 15 to 20 in, Height 5 to 8 in, then both to 10 in; Origin's integers are
+up to 2 page units from the rule. Ellipses, lines and arrows were not measured: Argos treats them
+as the rectangle. Argos has no LabTalk `page.width` for layout pages. Code: `LayoutPage::rotate`,
+`resize`; raw dumps and pictures: `re-workspace/scratch/t237-layout/rotate/`.
 
 ## Editing items (T237 slice 2)
 
@@ -121,8 +141,8 @@ greyed control shows Origin's default.
   Color, Direction. Use Master Items (off).
 
 Argos sets Width, Height, Units and Color; OK and Apply are one undo step ("Layout page
-properties"). Width and height are kept per page (half an inch to 200 inches). Items keep their
-places as fractions of the page. The point unit's values were not read.
+properties"). Width and height are kept per page (half an inch to 200 inches). What happens to the
+objects is in "When the page's size changes". The point unit's values were not read.
 
 ## Worksheets (measured; code `layout_sheet_svg` in `crates/plot/src/sheet.rs`)
 

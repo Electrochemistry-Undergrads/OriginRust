@@ -139,6 +139,11 @@ fn layout_page_properties_turn_the_page_to_a4_portrait_in_one_undo_step() {
     assert!(matches!(action, Action::LayoutPageSetup { layout } if layout == id), "{action:?}");
     h.state_mut().apply(action, &ctx);
     settle(&mut h);
+    h.state_mut().doc.apply("Graph", |p| {
+        let graph = p.add_graph(argos_core::template::Template::Line);
+        let l = p.layout_mut(id).unwrap();
+        l.add_at(argos_core::layout_page::LayoutContent::Graph { graph }, (0.25, 0.25, 0.5, 0.5));
+    });
     let d = h.state_mut().layout_page_setup.as_mut().expect("the Page Setup window is open");
     (d.width_pt, d.height_pt) = (595.28, 841.89);
     settle(&mut h);
@@ -150,6 +155,10 @@ fn layout_page_properties_turn_the_page_to_a4_portrait_in_one_undo_step() {
     assert!(h.state().layout_page_setup.is_none(), "OK closes the window");
     let l = project(&h).layout(id).unwrap();
     assert_eq!((l.width_pt, l.height_pt), (595.28, 841.89));
+    // The graph keeps its size in points and its corner's fractions of the page.
+    let it = l.items[0].clone();
+    assert!((it.w * l.width_pt - 384.0).abs() < 1e-9 && (it.h * l.height_pt - 288.0).abs() < 1e-9, "{it:?}");
+    assert_eq!((it.x, it.y), (0.25, 0.25));
     assert_eq!(h.state().doc.undo_label(), Some("Layout page properties"));
 }
 
@@ -297,13 +306,26 @@ fn the_pages_right_click_menu_adds_text_there_and_rotates_the_page() {
     let page = project(&h).layout(id).unwrap().clone();
     let it = page.items[0].clone();
     assert!((it.y + it.h / 2.0 - 0.5).abs() < 0.01 && (it.x + 6.6 / page.width_pt - 0.5).abs() < 0.01, "{it:?}");
-    // Off the page: Rotate Page.
+    // Off the page: Rotate Page. A graph on the page keeps its shape, scaled by the ratio of the
+    // page widths (576 / 768), as in Origin.
+    h.state_mut().doc.apply("Graph", |p| {
+        let graph = p.add_graph(argos_core::template::Template::Line);
+        let l = p.layout_mut(id).unwrap();
+        let rect = l.click_rect((0.2, 0.2), Some(4.0 / 3.0));
+        l.add_at(argos_core::layout_page::LayoutContent::Graph { graph }, rect);
+    });
+    settle(&mut h);
+    h.state_mut().focus(id);
+    settle(&mut h);
     let outside = egui::pos2(screen.left() - 4.0, screen.center().y);
     right_click_at(&mut h, outside);
     click(&mut h, "Rotate Page");
     let page = project(&h).layout(id).unwrap();
     assert_eq!((page.width_pt, page.height_pt), (576.0, 768.0));
     assert_eq!(h.state().doc.undo_label(), Some("Rotate layout page"));
+    let g = page.items[1].clone();
+    let size = (g.w * page.width_pt, g.h * page.height_pt);
+    assert!((size.0 - 90.0).abs() < 1e-9 && (size.1 - 67.5).abs() < 1e-9, "{size:?}");
 }
 
 /// A right-click that did not end in the page menu's Add Text... does not place the text of the menu

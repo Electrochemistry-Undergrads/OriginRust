@@ -368,7 +368,7 @@ pub enum Action {
         content: argos_core::layout_page::LayoutContent,
         rect: (f64, f64, f64, f64),
     },
-    /// Rotate Page in a layout page's right-click menu (T237): width and height change places.
+    /// Rotate Page in a layout page's right-click menu (T237): width and height change places (`LayoutPage::rotate`).
     LayoutRotate {
         layout: WindowId,
     },

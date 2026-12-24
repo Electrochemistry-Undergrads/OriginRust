@@ -99,6 +99,8 @@
 - A worksheet on a page shows the sheet window's blank rows and only the label rows that fit; the
   sheet's last row needs 2 page units more (measured). The menu bar's Add Text... always waits for a
   click, and a slow or jittery click places at the click's size, with the primary button only.
+- Rotate Page and the Layout Page window's Width / Height move and size objects as measured in
+  Origin (`LayoutPage::rotate`, `resize`): a graph keeps its shape.
 - Known: Origin rounds column widths to pixels, so it shows a last column up to 2 pt earlier.
 
 ## Left (next slices)

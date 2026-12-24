@@ -192,6 +192,36 @@ impl LayoutPage {
         self.items.len() - 1
     }
 
+    /// Gives the page a new size, as OK in Format > Layout Page... does (measured): every object's
+    /// top left corner keeps its place as fractions of the page; a graph, a worksheet and a text
+    /// keep their size in points; a drawn object is stretched with the page.
+    pub fn resize(&mut self, width_pt: f64, height_pt: f64) {
+        let (fw, fh) = (self.width_pt / width_pt, self.height_pt / height_pt);
+        for it in &mut self.items {
+            if !matches!(it.content, LayoutContent::Shape { .. }) {
+                (it.w, it.h) = (it.w * fw, it.h * fh);
+            }
+        }
+        (self.width_pt, self.height_pt) = (width_pt, height_pt);
+    }
+
+    /// Rotate Page (measured): width and height change places and every object's top left corner
+    /// keeps its place as fractions of the page. A graph keeps its shape and is scaled by the
+    /// ratio of the new page width to the old; a worksheet and a drawn object are stretched with
+    /// the page (a worksheet then shows other cells); a text keeps its size in points.
+    pub fn rotate(&mut self) {
+        let (width, height) = (self.width_pt, self.height_pt);
+        for it in &mut self.items {
+            match it.content {
+                // The width stays the same fraction; the height follows it in points.
+                LayoutContent::Graph { .. } => it.h *= (height / width) * (height / width),
+                LayoutContent::Text { .. } => (it.w, it.h) = (it.w * width / height, it.h * height / width),
+                LayoutContent::Sheet { .. } | LayoutContent::Shape { .. } => {}
+            }
+        }
+        (self.width_pt, self.height_pt) = (height, width);
+    }
+
     /// The graphs the page shows.
     pub fn graphs(&self) -> impl Iterator<Item = WindowId> + '_ {
         self.items.iter().filter_map(|i| match i.content {
@@ -257,6 +287,111 @@ mod tests {
             let (_, _, w, h) = l.click_rect((0.5, 0.5), None);
             assert!((w * lw - 1000.0).abs() < 1e-9 && (h * lh - 1000.0).abs() < 1e-9, "a worksheet: {w} {h}");
         }
+    }
+
+    /// Origin's Rotate Page and Layout Page... OK on a page of 9000 x 3000 units with two graphs
+    /// (the second not in its page's shape), a worksheet, a rectangle and a text (measured
+    /// 2026-12-24), in page units: Rotate Page twice, then Width 20 in, Height 8 in, 10 x 10 in.
+    /// Origin keeps integers and was up to 2 units from the exact values, so the tolerance is 2.5.
+    #[test]
+    fn a_new_page_size_and_rotate_page_move_objects_as_origin_does() {
+        use super::{LayoutContent, LayoutShape};
+        let mut p = Project::new();
+        let g = p.add_graph(Template::Line);
+        let book = p.add_workbook("Book1");
+        let id = p.add_layout();
+        let l = p.layout_mut(id).unwrap();
+        (l.width_pt, l.height_pt) = (9000.0 * 0.12, 3000.0 * 0.12);
+        let graph = LayoutContent::Graph { graph: g };
+        let shape = LayoutContent::Shape {
+            shape: LayoutShape::Rectangle,
+            color: crate::Color::BLACK,
+            width: 10,
+            fill: None,
+            arrow: false,
+        };
+        let before = [
+            (graph.clone(), [1000.0, 1500.0, 1200.0, 1200.0]),
+            (graph, [2500.0, 100.0, 2000.0, 600.0]),
+            (LayoutContent::Sheet { book, sheet: 0 }, [5000.0, 600.0, 2000.0, 1500.0]),
+            (shape, [7200.0, 200.0, 1500.0, 1000.0]),
+            (LayoutContent::Text { text: "Hello".into(), size: 22 }, [7000.0, 2400.0, 421.0, 207.0]),
+        ];
+        for (content, _) in before.clone() {
+            l.add_at(content, (0.0, 0.0, 0.0, 0.0));
+        }
+        // Each step starts from Origin's integers of the step before, so its rounding does not
+        // add up.
+        let mut size = (9000.0, 3000.0);
+        let mut units: [[f64; 4]; 5] = before.map(|b| b.1);
+        let mut step = |to: Option<(f64, f64)>, want: [[f64; 4]; 5]| {
+            (l.width_pt, l.height_pt) = (size.0 * 0.12, size.1 * 0.12);
+            for (it, [x, y, w, h]) in l.items.iter_mut().zip(units) {
+                (it.x, it.y, it.w, it.h) = (x / size.0, y / size.1, w / size.0, h / size.1);
+            }
+            match to {
+                Some((w, h)) => l.resize(w * 0.12, h * 0.12),
+                None => l.rotate(),
+            }
+            size = to.unwrap_or((size.1, size.0));
+            let got_size = (l.width_pt / 0.12, l.height_pt / 0.12);
+            assert!((got_size.0 - size.0).abs() < 1e-6 && (got_size.1 - size.1).abs() < 1e-6, "{got_size:?}");
+            for (i, (it, o)) in l.items.iter().zip(want).enumerate() {
+                let got = [it.x * size.0, it.y * size.1, it.w * size.0, it.h * size.1];
+                assert!(got.iter().zip(o).all(|(a, b)| (a - b).abs() <= 2.5), "{size:?} item {i}: {got:?} {o:?}");
+            }
+            units = want;
+        };
+        step(
+            None,
+            [
+                [334.0, 4500.0, 400.0, 399.0],
+                [834.0, 300.0, 667.0, 198.0],
+                [1667.0, 1800.0, 667.0, 4500.0],
+                [2400.0, 600.0, 500.0, 3000.0],
+                [2333.0, 7202.0, 421.0, 207.0],
+            ],
+        );
+        step(
+            None,
+            [
+                [1002.0, 1500.0, 1200.0, 1197.0],
+                [2502.0, 100.0, 2001.0, 594.0],
+                [5001.0, 600.0, 2001.0, 1500.0],
+                [7201.0, 200.0, 1500.0, 1000.0],
+                [7001.0, 2400.0, 421.0, 207.0],
+            ],
+        );
+        step(
+            Some((12000.0, 3000.0)),
+            [
+                [1336.0, 1500.0, 1200.0, 1197.0],
+                [3336.0, 100.0, 2001.0, 594.0],
+                [6668.0, 600.0, 2001.0, 1500.0],
+                [9601.0, 200.0, 2000.0, 1000.0],
+                [9335.0, 2400.0, 421.0, 207.0],
+            ],
+        );
+        step(
+            Some((12000.0, 4800.0)),
+            [
+                [1336.0, 2400.0, 1200.0, 1197.0],
+                [3336.0, 160.0, 2001.0, 594.0],
+                [6668.0, 960.0, 2001.0, 1500.0],
+                [9601.0, 320.0, 2000.0, 1600.0],
+                [9335.0, 3840.0, 421.0, 207.0],
+            ],
+        );
+        step(
+            Some((6000.0, 6000.0)),
+            [
+                [668.0, 2999.0, 1200.0, 1197.0],
+                [1668.0, 200.0, 2001.0, 594.0],
+                [3334.0, 1200.0, 2001.0, 1500.0],
+                [4801.0, 400.0, 1000.0, 2000.0],
+                [4667.0, 4800.0, 421.0, 207.0],
+            ],
+        );
     }
 
     /// Origin's drags on a 6400 x 4800 page (measured 2026-12-23), in page units. A graph page of

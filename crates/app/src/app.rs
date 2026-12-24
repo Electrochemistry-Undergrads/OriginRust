@@ -2526,7 +2526,7 @@ impl ArgosApp {
             Action::LayoutRotate { layout } => {
                 self.doc.apply("Rotate layout page", |p| {
                     if let Some(l) = p.layout_mut(layout) {
-                        std::mem::swap(&mut l.width_pt, &mut l.height_pt);
+                        l.rotate();
                     }
                 });
             }

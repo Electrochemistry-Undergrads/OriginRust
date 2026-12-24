@@ -95,7 +95,8 @@ pub fn set_page(
     }
     doc.edit("Layout page properties", |p| {
         let l = p.layout_mut(layout).ok_or("the layout page is gone")?;
-        (l.width_pt, l.height_pt, l.background) = (width_pt, height_pt, background);
+        l.resize(width_pt, height_pt);
+        l.background = background;
         Ok::<_, String>(())
     })
 }

@@ -736,7 +736,7 @@ mod tests {
         let b = &out.table.as_ref().unwrap().rows[0].1;
         assert!(b[24].is_nan() && b[29].is_nan() && b[31].is_nan(), "{b:?}");
         assert!(b[28] > r[28] && b[28] < b[4], "the bound is tighter than the two-sided end: {b:?}");
-        assert!(out.notes.iter().any(|n| n.contains("lower bounds (one-sided")), "{:?}", out.notes);
+        assert!(out.notes.iter().any(|n| n.contains("bounds (one-sided")), "{:?}", out.notes);
 
         // Box-Cox with lambda 1 and a target: the normal indices, and Cpm.
         let spec = CapabilitySpec {

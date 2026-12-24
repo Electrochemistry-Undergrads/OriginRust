@@ -6299,7 +6299,9 @@ fn the_process_capability_window_has_the_published_choices() {
     open(&mut h);
     click(&mut h, "Lower specification limit");
     click(&mut h, "Target (Cpm, CCpk)");
-    combo(&mut h, "Within sigma", "Mean squared successive difference");
+    h.get(By::new().role(egui::accesskit::Role::ComboBox).value("Automatic (moving range)")).click();
+    settle(&mut h);
+    click(&mut h, "Mean squared successive difference");
     click(&mut h, "Unbiasing constant within");
     click(&mut h, "OK");
     assert!(h.state().analysis.is_none(), "{:?}", h.state().analysis.as_ref().and_then(|a| a.problem()));

@@ -2078,8 +2078,6 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
     })
 }
 
-/// The tools that read factor columns have no X column to limit; say so before running instead of failing in
-/// the tool.
 /// The added tables of the one-way and two-way ANOVA.
 fn anova_extras(args: AnovaExtraArgs) -> analysis::AnovaExtras {
     let on = [args.levene, args.levene_squared, args.brown_forsythe];
@@ -2097,6 +2095,8 @@ fn anova_extras(args: AnovaExtraArgs) -> analysis::AnovaExtras {
     }
 }
 
+/// The tools that read factor columns have no X column to limit; say so before running instead of failing in
+/// the tool.
 fn no_x_range(target: &TargetArgs, tool: &str) -> Result<()> {
     if target.x_range.is_some() {
         bail!("{tool} has no X column to limit, so --x-range cannot be used with it; choose rows with --rows");

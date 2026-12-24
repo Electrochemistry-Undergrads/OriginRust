@@ -7408,6 +7408,10 @@ impl ArgosApp {
                     | AnalysisKind::Qpcr
                     | AnalysisKind::Western
             );
+            // A text column and one of numbers are the factor and the data of an indexed one-way ANOVA (T773).
+            let numeric = |id: &ColumnId| project.column(*id).is_some_and(|c| c.data.is_numeric());
+            let any_type = any_type
+                || (kind == AnalysisKind::Anova && columns.len() == 2 && !numeric(&columns[0]) && numeric(&columns[1]));
             columns
                 .into_iter()
                 .filter(|id| project.column(*id).is_some_and(|c| any_type || c.data.is_numeric()))

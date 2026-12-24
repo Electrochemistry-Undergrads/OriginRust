@@ -247,11 +247,13 @@ pub struct FitDialog {
     message: Option<String>,
     /// Every message of the session, oldest first (the Messages tab).
     log: Vec<String>,
-    /// The table at the moment a trial converged; while the table still equals it, the fit is
-    /// converged and Done reports it as such.
-    converged_at: Option<Vec<ParamRow>>,
-    /// What the lower panel draws, with the request it was made for.
-    preview: Option<(FitRequest, Preview)>,
+    /// The table and the data ([`Self::stamps`]) at the moment a trial converged; while both are
+    /// still the same, the fit is converged and Done reports it as such.
+    converged_at: Option<(Vec<ParamRow>, Vec<Option<u64>>)>,
+    /// What the lower panel draws, with the request and data it was made for.
+    preview: Option<((FitRequest, Option<u64>), Preview)>,
+    /// What the fitted columns held when last read ([`Self::read_data`]).
+    data: Option<DataRead>,
     /// Iterations made by the Fit and 1 Iteration buttons since the function was chosen.
     iterations: usize,
     /// The parameter table and iteration count before each Fit / 1 Iteration press, newest
@@ -259,13 +261,21 @@ pub struct FitDialog {
     history: Vec<(Vec<ParamRow>, usize)>,
     /// The damping (lambda) the last trial fit ended with and the fit it belongs to
     /// ([`Self::session_key`]). Like Origin's NLFit window, the next trial and the fit that is written go
-    /// on with it; any change to what is fitted or to the table forgets it (T15,
+    /// on with it; any change to what is fitted (the values of the points too) or to the table forgets it (T15,
     /// `docs/spec/fitting.md` section 3).
     damping: Option<(SessionKey, f64)>,
 }
 
-/// The requests of a fit without their output options, and the shared parameters of a global fit.
-type SessionKey = (Vec<FitRequest>, Option<Vec<String>>);
+/// The requests of a fit without their output options, the shared parameters of a global fit and the
+/// stamps of the fitted values.
+type SessionKey = (Vec<FitRequest>, Option<Vec<String>>, Vec<Option<u64>>);
+
+/// [`Project::fit_data_stamp`] of each request, kept until the document or the requests change.
+struct DataRead {
+    revision: u64,
+    requests: Vec<FitRequest>,
+    stamps: Vec<Option<u64>>,
+}
 
 impl FitDialog {
     /// A Fit window for column `y` (or, when `None`, the first numeric Y column of the workbook's
@@ -399,6 +409,7 @@ impl FitDialog {
             log: Vec::new(),
             converged_at: None,
             preview: None,
+            data: None,
 
             iterations: 0,
             history: Vec::new(),
@@ -587,7 +598,7 @@ impl FitDialog {
             ),
         };
         self.say(text);
-        self.converged_at = converged.then(|| self.params.clone());
+        self.converged_at = converged.then(|| (self.params.clone(), self.stamps()));
         // The key is taken after the values went back into the table.
         self.damping = report.damping.and_then(|l| Some((self.session_key()?, l)));
     }
@@ -605,7 +616,25 @@ impl FitDialog {
             (r.max_iterations, r.tolerance, r.scale_errors) = (d.max_iterations, d.tolerance, d.scale_errors);
             (r.covariance_matrix, r.correlation_matrix) = (d.covariance_matrix, d.correlation_matrix);
         }
-        Some((requests, shared))
+        Some((requests, shared, self.stamps()))
+    }
+
+    /// Reads the fitted values again when the document or the requests changed. The window is not
+    /// modal: cells can be edited or masked while it is open, without the requests changing.
+    fn read_data(&mut self, doc: &Document) {
+        let Some((requests, _)) = self.requests() else {
+            self.data = None;
+            return;
+        };
+        let revision = doc.revision();
+        if self.data.as_ref().is_none_or(|d| d.revision != revision || d.requests != requests) {
+            let stamps = requests.iter().map(|r| doc.project().fit_data_stamp(r)).collect();
+            self.data = Some(DataRead { revision, requests, stamps });
+        }
+    }
+
+    fn stamps(&self) -> Vec<Option<u64>> {
+        self.data.as_ref().map(|d| d.stamps.clone()).unwrap_or_default()
     }
 
     fn carried_damping(&self) -> Option<f64> {
@@ -622,7 +651,7 @@ impl FitDialog {
     }
 
     fn converged(&self) -> bool {
-        self.converged_at.as_ref() == Some(&self.params)
+        self.converged_at.as_ref().is_some_and(|(rows, stamps)| *rows == self.params && *stamps == self.stamps())
     }
 
     /// Ticks Mark EC50 on the Graph (for tests).
@@ -1354,7 +1383,8 @@ impl FitDialog {
     /// fit run with no iterations on a copy of the project, so the curve is the model at the
     /// values of the Parameters table.
     fn refresh_preview(&mut self, project: &Project) {
-        let key = self.request();
+        let stamp = self.data.as_ref().and_then(|d| d.stamps.first().copied().flatten());
+        let key = self.request().map(|r| (r, stamp));
         if self.preview.as_ref().map(|(k, _)| k) == key.as_ref() {
             return;
         }
@@ -1362,7 +1392,7 @@ impl FitDialog {
             self.preview = None;
             return;
         };
-        if key.surface.is_some() {
+        if key.0.surface.is_some() {
             let preview = Preview {
                 error: Some("A surface fit has no curve to preview; Fit writes the fitted surface to a sheet.".into()),
                 ..Preview::default()
@@ -1370,7 +1400,7 @@ impl FitDialog {
             self.preview = Some((key, preview));
             return;
         }
-        let mut r = key.clone();
+        let mut r = key.0.clone();
         r.max_iterations = 0;
         r.curve_points = r.curve_points.min(400);
         r.bands = BandChoice::None;
@@ -1482,6 +1512,7 @@ impl FitDialog {
         if doc.project().column(self.y).is_none() || doc.project().workbook(self.book).is_none() {
             return FitDialogOutcome::Closed;
         }
+        self.read_data(doc);
         if self.lower_open {
             self.refresh_preview(doc.project());
         }
@@ -1597,6 +1628,7 @@ impl FitDialog {
             self.column_changed(doc.project());
         }
         self.sync_surface_columns(doc.project(), false);
+        self.read_data(doc);
         self.check_damping();
 
         if revert {

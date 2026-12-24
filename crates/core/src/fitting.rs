@@ -20,6 +20,8 @@
 //!
 //! Nothing changes in the project when the fit fails.
 
+use std::hash::{Hash, Hasher};
+
 use crate::analysis::{AnalysisError, RowRange, column_label, free_sheet_name, resolve_rows};
 use crate::color::Color;
 use crate::column::{Column, ColumnData, Designation};
@@ -972,6 +974,27 @@ impl Project {
         })
     }
 
+    /// A stamp of the numbers a fit of `request` reads: X, Y (and Z), weights and errors of the
+    /// chosen rows, with masked and filtered cells missing. It changes when a fitted point or
+    /// weight changes and not otherwise. `None` when they cannot be gathered.
+    pub fn fit_data_stamp(&self, request: &FitRequest) -> Option<u64> {
+        let (data, ys) = if request.surface.is_some() {
+            let input = self.surface_input(request).ok()?;
+            (input.data, input.ys)
+        } else {
+            (self.collect_fit_data(request).ok()?, Vec::new())
+        };
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        for values in [Some(&data.x), Some(&data.y), Some(&ys), data.y_error.as_ref(), data.x_error.as_ref()] {
+            values.map(Vec::len).hash(&mut hasher);
+            for v in values.into_iter().flatten() {
+                // Every NaN is the same missing value.
+                if v.is_nan() { f64::NAN } else { *v }.to_bits().hash(&mut hasher);
+            }
+        }
+        Some(hasher.finish())
+    }
+
     /// Fits several columns with one model. With `shared` of `None` the fits are independent: each
     /// request is fitted as by [`Project::fit`] and gets its own result sheets. With the names of
     /// the shared parameters (possibly none) it is a global fit: one fit of all the datasets
@@ -1608,6 +1631,31 @@ mod tests {
         let lin = run_engine(&FitModel::Linear, &[], &d).unwrap();
         let worst = x.iter().zip(&lin.report.fitted).map(|(x, f)| ((lin.curve)(*x) - f).abs()).fold(0.0, f64::max);
         assert!(worst < 1e-12, "linear: {worst}");
+    }
+
+    #[test]
+    fn the_data_stamp_follows_the_values_a_fit_reads_and_nothing_else() {
+        let (mut p, book, x, y, e) = sample();
+        let mut request = FitRequest::new(y, FitModel::Linear);
+        request.rows = RowRange::Rows(1, 6);
+        let mut weighted = request.clone();
+        weighted.weighting = FitWeighting::Instrumental;
+        let mut surface = request.clone();
+        let z = p.add_column(book, 0, Designation::Z, ColumnData::numeric(vec![1.0; 10])).unwrap();
+        (surface.y, surface.surface) = (z, Some(SurfaceColumns { x: Some(x), y: Some(y) }));
+        let stamps = |p: &Project| [&request, &weighted, &surface].map(|r| p.fit_data_stamp(r).expect("gathered"));
+        let before = stamps(&p);
+        p.column_mut(y).unwrap().set_cell_text(8, "99");
+        assert_eq!(stamps(&p), before, "a row outside the range");
+        p.column_mut(e).unwrap().set_cell_text(1, "7");
+        let after = stamps(&p);
+        assert_eq!((after[0], after[2]), (before[0], before[2]), "the unweighted fits do not read the errors");
+        assert_ne!(after[1], before[1], "a weight");
+        for (column, what) in [(x, "an X value"), (y, "a Y value, or the second variable of a surface")] {
+            let before = stamps(&p);
+            p.column_mut(column).unwrap().set_cell_text(2, "41");
+            assert!(stamps(&p).iter().zip(before).all(|(a, b)| *a != b), "{what}");
+        }
     }
 
     #[test]

@@ -1498,6 +1498,83 @@ fn the_fit_window_carries_the_damping_from_press_to_press_as_origin_does() {
     }
 }
 
+/// T15: the Fit window is not modal, so the sheet can change under it. A change of a fitted value restarts
+/// the damping (and ends "converged"): the next press does what a new window does from the same table. A
+/// script session of Origin keeps a copy of the data, so this has nothing to copy (`docs/spec/fitting.md`
+/// section 3).
+#[test]
+fn an_edit_of_the_fitted_data_restarts_the_damping_of_the_fit_window() {
+    let file: serde_json::Value =
+        serde_json::from_str(include_str!("../../../fit/tests/data/nlfit_iterations.json")).unwrap();
+    let case = &file["cases"][0];
+    let numbers =
+        |v: &serde_json::Value| -> Vec<f64> { v.as_array().unwrap().iter().map(|x| x.as_f64().unwrap()).collect() };
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-fitdata-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("gauss.csv");
+    let mut csv = String::from("x,y\n");
+    for (x, y) in numbers(&case["x"]).iter().zip(numbers(&case["y"])) {
+        csv += &format!("{x},{y}\n");
+    }
+    std::fs::write(&path, csv).unwrap();
+
+    let open = |h: &mut Harness<'static, ArgosApp>, start: &[f64]| {
+        let book = project(h).workbooks().next().unwrap().id;
+        let ctx = h.ctx.clone();
+        h.state_mut().apply(Action::Fit { book, column: None, kind: FitKind::BuiltIn }, &ctx);
+        settle(h);
+        let d = h.state_mut().fit.as_mut().unwrap();
+        d.choose_for_test("Gauss");
+        d.set_initial_for_test(start);
+        settle(h);
+    };
+    let press = |h: &mut Harness<'static, ArgosApp>| -> Vec<f64> {
+        click(h, "1 Iteration");
+        h.state().fit.as_ref().unwrap().rows_for_test().iter().map(|r| r.2).collect()
+    };
+    let y_column = |h: &Harness<'static, ArgosApp>| project(h).workbooks().next().unwrap().sheets[0].columns[1].id;
+    let set_cells = |h: &mut Harness<'static, ArgosApp>| {
+        let (column, ctx) = (y_column(h), h.ctx.clone());
+        for row in 40..50 {
+            h.state_mut().apply(Action::SetCell { column, row, text: "9".into() }, &ctx);
+        }
+        settle(h);
+    };
+    let mask = |h: &mut Harness<'static, ArgosApp>| {
+        let (column, ctx) = (y_column(h), h.ctx.clone());
+        let cells = (40..50).map(|row| argos_core::DataCell { column, row }).collect();
+        h.state_mut().apply(Action::DataEdit(crate::actions::DataEdit::Mask { cells, masked: true }), &ctx);
+        settle(h);
+    };
+    type Change<'a> = &'a dyn Fn(&mut Harness<'static, ArgosApp>);
+    for (what, change) in [("edited cells", &set_cells as Change), ("masked cells", &mask as Change)] {
+        let mut h = start(vec![path.clone()]);
+        open(&mut h, &numbers(&case["start"]));
+        press(&mut h);
+        let two = press(&mut h);
+        change(&mut h);
+        let kept = press(&mut h);
+        click(&mut h, "Cancel");
+        // A new window on the changed data from the same table: lambda starts at 1e-3.
+        open(&mut h, &two);
+        let fresh = press(&mut h);
+        click(&mut h, "Cancel");
+        assert_eq!(kept, fresh, "{what}");
+    }
+
+    // Done after a converged trial makes no iterations, also when the data changed since.
+    let mut h = start(vec![path.clone()]);
+    open(&mut h, &numbers(&case["start"]));
+    click(&mut h, "Fit until converged");
+    let table: Vec<f64> = h.state().fit.as_ref().unwrap().rows_for_test().iter().map(|r| r.2).collect();
+    set_cells(&mut h);
+    click(&mut h, "Done");
+    let book = project(&h).workbooks().next().unwrap();
+    let written = book.sheets.iter().find(|s| s.name == "FitNL1").unwrap().columns[1].numeric().unwrap().to_vec();
+    assert_eq!(written, table);
+}
+
 #[test]
 fn sorting_and_filtering_a_sheet() {
     let mut h = start(vec![data_file("sort")]);

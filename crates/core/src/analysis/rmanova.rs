@@ -22,14 +22,24 @@ fn index_of(names: &mut Vec<String>, name: &str) -> usize {
 
 /// The factor's levels as the one-way repeated measures ANOVA numbers them, for the control level of Dunnett's
 /// test: in the order they first appear in the rows the data column has, whether or not the row has a number or a
-/// subject (measured in Origin). At most [`MAX_RM_LEVELS`] + 1 names.
-pub fn level_names(sheet: &Worksheet, factor: ColumnId, data: ColumnId) -> Vec<String> {
+/// subject (measured in Origin). `rows` are the rows the analysis is limited to; a range it refuses has no levels.
+/// At most [`MAX_RM_LEVELS`] + 1 names.
+pub fn level_names(sheet: &Worksheet, factor: ColumnId, data: ColumnId, rows: RowRange) -> Vec<String> {
     let (Some(cf), Some(cy)) = (sheet.column(factor), sheet.column(data)) else {
         return Vec::new();
     };
     let Some(ys) = sheet.values_of(cy) else { return Vec::new() };
+    // The same rows as `rm_anova` numbers: the range, as far as the data column goes.
+    let (first, end) = match rows {
+        RowRange::All => (0, ys.len()),
+        RowRange::Rows(..) => match resolve_rows(rows, &cy.short_name, &[], ys.len()) {
+            Ok((first, last)) => (first, last + 1),
+            Err(_) => return Vec::new(),
+        },
+        RowRange::XBetween(..) => return Vec::new(),
+    };
     let mut names: Vec<String> = Vec::new();
-    for row in 0..ys.len() {
+    for row in first..end {
         if let Some(level) = shown_level(sheet, cf, row) {
             index_of(&mut names, &level);
             if names.len() > MAX_RM_LEVELS {
@@ -551,6 +561,23 @@ mod tests {
             p.add_column(book, 0, Designation::Y, ColumnData::text((0..n).map(|i| format!("s{i}")).collect())).unwrap();
         let e = run(&mut p, &[lv, y, s], RmAnovaSpec::new(false)).unwrap_err();
         assert!(e.to_string().contains("more than"), "{e}");
+    }
+
+    #[test]
+    fn the_control_levels_follow_the_row_range() {
+        let mut p = Project::new();
+        let book = p.add_workbook("rows");
+        let level = ["ctrl", "drugA", "placebo", "drugB", "ctrl"].map(String::from).to_vec();
+        let lv = p.add_column(book, 0, Designation::Y, ColumnData::text(level)).unwrap();
+        let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0, 2.0, 3.0, 4.0])).unwrap();
+        let sheet = &p.workbook(book).unwrap().sheets[0];
+        let names = |rows| level_names(sheet, lv, y, rows);
+        assert_eq!(names(RowRange::All), ["ctrl", "drugA", "placebo", "drugB"]);
+        assert_eq!(names(RowRange::Rows(3, 5)), ["placebo", "drugB"]);
+        // Ranges the analysis refuses have no levels.
+        assert!(names(RowRange::Rows(3, 2)).is_empty());
+        assert!(names(RowRange::Rows(9, 12)).is_empty());
+        assert!(names(RowRange::XBetween(0.0, 1.0)).is_empty());
     }
 
     #[test]

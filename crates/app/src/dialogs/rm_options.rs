@@ -44,6 +44,8 @@ pub struct RmState {
     pub control: usize,
     /// The factor's levels in the order of the data, for the "Control Level" list (the window keeps them current).
     pub levels: Vec<String>,
+    /// The name of the level picked in that list; until then the control is the first level.
+    chosen: Option<String>,
 }
 
 impl RmState {
@@ -66,11 +68,22 @@ impl RmState {
             comparison_alpha: 0.05,
             control: 0,
             levels: Vec::new(),
+            chosen: None,
         }
     }
 
     fn factors(&self) -> usize {
         if self.two_way { 2 } else { 1 }
+    }
+
+    /// Takes the factor's levels as the chosen columns and rows give them now. The control stays the level of the
+    /// same name, wherever it is in the new list, and is the first level when that name is gone.
+    pub fn set_levels(&mut self, levels: Vec<String>) {
+        if levels == self.levels {
+            return;
+        }
+        self.control = self.chosen.as_ref().and_then(|c| levels.iter().position(|l| l == c)).unwrap_or(0);
+        self.levels = levels;
     }
 
     pub fn spec(&self) -> Result<RmAnovaSpec, String> {
@@ -184,7 +197,9 @@ impl RmState {
                                         .selected_text(self.levels.get(self.control).map_or("", String::as_str))
                                         .show_ui(ui, |ui| {
                                             for (i, name) in self.levels.iter().enumerate() {
-                                                ui.selectable_value(&mut self.control, i, name);
+                                                if ui.selectable_value(&mut self.control, i, name).clicked() {
+                                                    self.chosen = Some(name.clone());
+                                                }
                                             }
                                         });
                                 });

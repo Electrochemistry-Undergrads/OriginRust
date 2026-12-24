@@ -80,6 +80,7 @@ pub mod qc;
 pub mod qpcr;
 pub mod quantreg;
 pub mod rarechart;
+pub mod reducegroup;
 pub mod risetime;
 pub mod rmanova;
 pub mod roc;
@@ -198,6 +199,9 @@ pub use power::{
     MAX_EXACT_POWER_SIZE, PowerError, PowerTest, RateOptions, RateTest, SampleSizes, anova_power, anova_powers,
     anova_sample_sizes, anova_term_powers, f_test_power, pnf, pnt, rate_power, rate_power_with, rate_powers,
     rate_powers_with, rate_sample_sizes, rate_sample_sizes_with, t_power, t_powers, t_sample_sizes,
+};
+pub use reducegroup::{
+    GROUP_AUTO_POINTS, GroupDivide, GroupMethod, GroupReduceOptions, GroupReduced, MergedX, MergedY, reduce_by_group,
 };
 pub use rmanova::{
     Correction as RmCorrection, Multivariate as RmMultivariate, RmAnova, RmBetween, RmEffect, RmError, RmLevel, RmRow,

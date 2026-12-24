@@ -376,3 +376,55 @@ fn re_import_of_an_excel_book_reads_the_sheets_of_the_import_and_opens_the_excel
     assert_eq!(h.state().doc.undo_label(), Some("Re-import"));
     assert_eq!(project(&h).workbooks().count(), 1);
 }
+
+#[test]
+fn re_import_keeps_an_unticked_sheet_and_refuses_a_book_that_lost_one() {
+    let path = excel_file("unticked");
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let opts = ExcelOptions {
+        sheets: ["Scan 1", "Scan 2"].map(|s| argos_io::excel::SheetRef::Name(s.into())).to_vec(),
+        ..Default::default()
+    };
+    let imported = argos_io::import_file_with_excel(
+        &path,
+        argos_io::ImportKind::Auto,
+        &Default::default(),
+        &Default::default(),
+        &opts,
+    )
+    .unwrap();
+    let mut book = argos_core::WindowId(0);
+    h.state_mut().doc.apply("data", |p| book = p.adopt_workbook(imported.workbook.clone()));
+    h.state_mut().apply(Action::Reimport { book, choose: true }, &ctx);
+    settle(&mut h);
+    let only = vec![argos_io::excel::SheetRef::Name("Scan 2".into())];
+    let d = h.state_mut().import_excel.as_mut().expect("the Excel window");
+    d.start_from_saved(ExcelOptions { sheets: only, ..Default::default() }, book);
+    settle(&mut h);
+    click(&mut h, "OK");
+    let b = project(&h).workbook(book).unwrap();
+    let names: Vec<&str> = b.sheets.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(names, ["Scan 1", "Scan 2"]);
+    assert_eq!(b.sheets[0].columns[1].numeric().unwrap().len(), 4, "the unticked sheet keeps its data");
+    assert_eq!(b.sheets[1].columns[1].numeric().unwrap(), [10.0, 20.0]);
+    assert!(h.state().status.contains("Scan 1 not ticked"), "{}", h.state().status);
+
+    // Re-Import Directly reads the ticked sheet only, and the window comes back with it ticked.
+    h.state_mut().apply(Action::Reimport { book, choose: false }, &ctx);
+    settle(&mut h);
+    assert!(!h.state().status.contains("now empty"), "{}", h.state().status);
+    assert_eq!(project(&h).workbook(book).unwrap().sheets[0].columns[1].numeric().unwrap().len(), 4);
+
+    // Origin: with a sheet of the import deleted, nothing is read.
+    h.state_mut().doc.apply("delete sheet", |p| {
+        p.workbook_mut(book).unwrap().sheets.remove(1);
+    });
+    h.state_mut().apply(Action::Reimport { book, choose: false }, &ctx);
+    settle(&mut h);
+    let (title, why) = h.state().message.clone().expect("refused");
+    assert_eq!(title, "Could not re-import");
+    assert!(why.contains("Scan 2"), "{why}");
+    let b = project(&h).workbook(book).unwrap();
+    assert_eq!((b.sheets.len(), b.sheets[0].name.as_str()), (1, "Scan 1"));
+}

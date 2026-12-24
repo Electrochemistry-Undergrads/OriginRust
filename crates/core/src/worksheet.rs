@@ -481,6 +481,9 @@ pub struct ImportedSheet {
     pub name: String,
     /// How many of its leading columns held data of the file.
     pub columns: usize,
+    /// The user left this sheet unticked in the Re-Import window: it is not read again until ticked.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub skipped: bool,
 }
 
 // JSON object keys are strings. Decode them explicitly because a Workbook inside the
@@ -525,11 +528,19 @@ impl ImportSource {
 }
 
 impl Workbook {
-    /// Notes in the source what an import filled, when the source does not say yet.
+    /// Notes in the source what an import filled, and marks the columns, when the source does not say yet.
     pub(crate) fn record_imported(&mut self) {
         let Some(source) = self.source.as_mut().filter(|s| s.imported.is_empty()) else { return };
-        source.imported =
-            self.sheets.iter().map(|s| ImportedSheet { name: s.name.clone(), columns: s.columns.len() }).collect();
+        for (k, sheet) in self.sheets.iter_mut().enumerate() {
+            source.imported.push(ImportedSheet {
+                name: sheet.name.clone(),
+                columns: sheet.columns.len(),
+                skipped: false,
+            });
+            for col in &mut sheet.columns {
+                col.imported_sheet = Some(k);
+            }
+        }
     }
 
     /// Add Graph as Sheet (T190): a new sheet after the last one that shows graph `graph`, named

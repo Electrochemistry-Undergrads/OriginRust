@@ -8415,8 +8415,8 @@ impl ArgosApp {
         if source.importer == "excel" {
             // The sheets of the last import stay ticked, not sheets the file gained since.
             if excel.sheets.is_empty() {
-                excel.sheets =
-                    source.imported.iter().map(|s| argos_io::excel::SheetRef::Name(s.name.clone())).collect();
+                let read = source.imported.iter().filter(|s| !s.skipped);
+                excel.sheets = read.map(|s| argos_io::excel::SheetRef::Name(s.name.clone())).collect();
             }
             let mut d = self.excel_dialog(vec![path]);
             d.start_from_saved(excel, book);
@@ -8435,7 +8435,7 @@ impl ArgosApp {
     /// The import window's OK for Re-Import... (T98): the first file read with the window's settings replaces the
     /// data of `book`, one undo step, and its source (with the settings) is kept for the next re-import.
     fn finish_reimport(&mut self, book: WindowId, request: crate::dialogs::import::ImportRequest) {
-        let Some(item) = request.items.into_iter().next() else {
+        let Some(mut item) = request.items.into_iter().next() else {
             self.message = Some(("Could not re-import".to_string(), request.errors.join("\n")));
             return;
         };
@@ -8444,7 +8444,14 @@ impl ArgosApp {
             self.message = Some(("Could not re-import".to_string(), e.to_string()));
             return;
         }
-        let r = self.doc.edit("Re-import", |p| p.replace_book_data(book, &item.workbook));
+        let source = self.doc.project().workbook(book).and_then(|b| b.source.as_ref());
+        if let Some(source) = source.filter(|s| s.importer == "excel")
+            && let Err(e) = argos_io::keep_empty_ticked_sheets(&mut item.workbook, &source.imported)
+        {
+            self.message = Some(("Could not re-import".to_string(), e.to_string()));
+            return;
+        }
+        let r = self.doc.edit("Re-import", |p| p.replace_book_sheets(book, &item.workbook));
         match r {
             Ok(r) => self.say(reimport_status(&path, &r)),
             Err(e) => self.message = Some(("Could not re-import".to_string(), e.to_string())),
@@ -11157,6 +11164,12 @@ fn reimport_status(path: &Path, r: &argos_core::reimport::ReimportReport) -> Str
     }
     if !r.missing_sheets.is_empty() {
         s.push_str(&format!("; sheet(s) {} not read and now empty", r.missing_sheets.join(", ")));
+    }
+    if !r.kept_sheets.is_empty() {
+        s.push_str(&format!("; sheet(s) {} not ticked and left as they are", r.kept_sheets.join(", ")));
+    }
+    if !r.ignored_sheets.is_empty() {
+        s.push_str(&format!("; sheet(s) {} of the file have no sheet to go into", r.ignored_sheets.join(", ")));
     }
     s
 }

@@ -1023,7 +1023,8 @@ pub(super) struct ModeControls<'a> {
 pub(super) fn mode_and_graph_controls(ui: &mut egui::Ui, c: ModeControls<'_>) {
     let ModeControls { mode, target, plot, template, suggested, replaces } = c;
     if replaces {
-        // Origin's Re-Import window shows Import Mode greyed at Replace Existing Data.
+        // Origin's impASC shows Import Mode greyed at Replace Existing Data at re-import. Its impExcel leaves
+        // "1st File Import Mode" enabled; Argos greys it there too, because the re-import always replaces.
         ui.add_enabled_ui(false, |ui| {
             ui.horizontal(|ui| {
                 ui.label("Import Mode");

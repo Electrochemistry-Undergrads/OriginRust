@@ -277,6 +277,7 @@ fn import_excel_sheets_again(path: &Path, source: &ImportSource) -> Result<Impor
     let wanted: Vec<&str> = source
         .imported
         .iter()
+        .filter(|s| !s.skipped)
         .map(|s| s.name.as_str())
         .take_while(|name| listed.iter().any(|l| l.name.eq_ignore_ascii_case(name)))
         .collect();
@@ -301,6 +302,28 @@ fn import_excel_sheets_again(path: &Path, source: &ImportSource) -> Result<Impor
         s.options.clone_from(&source.options);
     }
     Ok(imported)
+}
+
+/// An Excel file read with the sheets ticked in the Re-Import window (T98): the reader leaves out a sheet that
+/// is empty now, so a ticked sheet of the book (`recorded`) is given back empty, for the re-import to empty it.
+pub fn keep_empty_ticked_sheets(
+    fresh: &mut argos_core::Workbook,
+    recorded: &[argos_core::worksheet::ImportedSheet],
+) -> Result<(), IoError> {
+    let Some(source) = &fresh.source else { return Ok(()) };
+    let (_, _, options) = saved_options(source)?;
+    let listed = excel::list_sheets(Path::new(&source.path))?;
+    for entry in recorded {
+        let ticked = listed.iter().any(|l| {
+            l.name.eq_ignore_ascii_case(&entry.name)
+                && (options.sheets.contains(&excel::SheetRef::Index(l.index))
+                    || options.sheets.contains(&excel::SheetRef::Name(l.name.clone())))
+        });
+        if ticked && !fresh.sheets.iter().any(|s| s.name.eq_ignore_ascii_case(&entry.name)) {
+            fresh.sheets.push(argos_core::Worksheet::new(entry.name.clone()));
+        }
+    }
+    Ok(())
 }
 
 /// The reader settings saved with an imported book's source (T98): those of its importer, the defaults for the

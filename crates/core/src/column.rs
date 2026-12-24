@@ -311,6 +311,11 @@ pub struct Column {
     /// outside blank and plots leave them out (see [`crate::data_range`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub data_range: Option<crate::data_range::DataRange>,
+    /// Set on the columns an import or re-import of the book's file filled: the index of their sheet in
+    /// [`crate::worksheet::ImportSource::imported`]. Re-Import finds the sheets and the user's own columns by
+    /// it (T98).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub imported_sheet: Option<usize>,
     /// The values. Not part of the JSON description: the project file stores
     /// column data separately (see the `argos-io` crate).
     #[serde(skip)]
@@ -471,6 +476,7 @@ impl Column {
             sparkline: false,
             sampling: None,
             data_range: None,
+            imported_sheet: None,
             data,
         }
     }

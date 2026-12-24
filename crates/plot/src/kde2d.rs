@@ -85,6 +85,7 @@ impl Kde2dData {
             y_label: String::new(),
             z_label: String::new(),
             cells: style.kind == FieldKind::Cells,
+            mesh: None,
         };
         let font = Font::new("Arial", SCALE_FONT_PT);
         let step = table.colors.len() / SCALE_STEPS;
@@ -116,6 +117,7 @@ impl Kde2dData {
             },
             above_color: None,
             table: Some(table),
+            xyz: Default::default(),
         };
         Some((field, grid))
     }

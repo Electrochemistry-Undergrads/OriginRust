@@ -157,6 +157,11 @@ impl Graph {
                 for c in field.source.columns_mut() {
                     *c = f(*c);
                 }
+                if let Some(b) = &mut field.xyz.boundary {
+                    for id in [&mut b.x, &mut b.y, &mut b.z] {
+                        *id = id.map(f);
+                    }
+                }
             }
             for sl in &mut layer.slopes {
                 sl.plot = f(sl.plot);
@@ -494,8 +499,8 @@ pub struct Layer {
 pub enum FieldSource {
     /// One sheet of a matrix book.
     Matrix { window: WindowId, sheet: usize },
-    /// Three worksheet columns. XYZ values on a regular grid are used as the grid; scattered
-    /// points are triangulated (Delaunay) and the surface is read off a grid (a contour plot only).
+    /// Three worksheet columns. XYZ values that fill a regular grid are used as the grid; a contour plot
+    /// of other points is drawn on their Delaunay triangles ([`crate::contour_mesh`]).
     Xyz { x: ColumnId, y: ColumnId, z: ColumnId },
     /// Ternary Contour (T226): the compositions `a`, `b`, `c` (any common total; each point is
     /// normalized to fractions) and the value `z`, read like scattered XYZ points over the
@@ -596,6 +601,39 @@ pub enum ScaleLabels {
     Round,
 }
 
+/// What a contour plot of XYZ columns shows besides its bands and lines, and where it ends (Origin's Show Grid
+/// Lines, Show Data Points and Boundary). Nothing here applies to matrices and heat maps.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct XyzContour {
+    /// Show the triangles between neighbouring data points.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub show_triangles: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub show_points: bool,
+    /// Draw only what is inside this outline; `None` ends the plot at the hull of the data.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub boundary: Option<ContourBoundary>,
+}
+
+impl XyzContour {
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+/// The columns of a custom boundary, in the units of the plot's own columns: X and Y, angle and radius, or A, B
+/// and C. The rows in order are the corners of the outline. While a column is not chosen, the plot ends at the hull.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct ContourBoundary {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub x: Option<ColumnId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub y: Option<ColumnId>,
+    /// Only for a ternary contour.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub z: Option<ColumnId>,
+}
+
 /// How the cells of the field are drawn.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
@@ -673,17 +711,26 @@ pub struct FieldPlot {
     pub above_color: Option<Color>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub table: Option<LevelTable>,
+    #[serde(default, skip_serializing_if = "XyzContour::is_default")]
+    pub xyz: XyzContour,
 }
 
 impl FieldPlot {
     /// Every column this plot reads.
     pub fn referenced_columns(&self) -> Vec<ColumnId> {
-        match &self.source {
+        let mut out = match &self.source {
             FieldSource::Xyz { x, y, z } => vec![*x, *y, *z],
             FieldSource::Ternary { a, b, c, z } => vec![*a, *b, *c, *z],
             FieldSource::Cells { columns, .. } => columns.clone(),
             FieldSource::Matrix { .. } => Vec::new(),
-        }
+        };
+        out.extend(self.xyz.boundary.iter().flat_map(|b| [b.x, b.y, b.z]).flatten());
+        out
+    }
+
+    /// Whether this is a contour plot of XYZ or ternary worksheet columns, the kind [`XyzContour`] applies to.
+    pub fn is_xyz_contour(&self) -> bool {
+        self.kind == FieldKind::Contour && matches!(self.source, FieldSource::Xyz { .. } | FieldSource::Ternary { .. })
     }
 }
 

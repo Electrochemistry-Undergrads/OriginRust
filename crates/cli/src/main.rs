@@ -20,6 +20,7 @@ mod batch;
 mod commands;
 mod fit;
 mod fit_datasets;
+mod fit_residuals;
 mod matrix;
 mod merge;
 mod simulate;

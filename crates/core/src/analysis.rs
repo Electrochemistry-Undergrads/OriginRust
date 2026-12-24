@@ -55,7 +55,7 @@ pub use argos_calc::{
 };
 pub use argos_calc::{RmTerm, ThreeWayEffect, ThreeWayTerms};
 pub use argos_calc::{StftOptions, StftOutput};
-pub use argos_fit::multipeak::{FitBaseline, PeakShape};
+pub use argos_fit::multipeak::{FitBaseline, PeakBounds, PeakShape};
 
 pub use acf::AcfSpec;
 pub use argos_calc::Family as DistFamily;
@@ -86,11 +86,13 @@ pub use dist::{DistFitSpec, ProbPlotKind, ProbPlotSpec};
 pub use doe::{FactorialDesignSpec, FactorialEffectsSpec, SplitPlotDesignSpec, SplitPlotEffectsSpec};
 pub use estimation_size::{EstimationGoal, EstimationSpec};
 pub use expsmooth::{Damping, ExpSmoothSpec, SmoothInit, SmoothModel};
+pub use fft::{FftGraphKind, FftSpec, IfftSpec};
 pub use forest::{ForestTask, RandomForestSpec};
 pub use lifedist::{CoxSpec, LifeDist, LifeDistArbitrarySpec, LifeDistSpec, LifeRegressionSpec, TurnbullSpec};
 pub use manhattan::ManhattanSpec;
 pub use montecarlo::{MONTE_CARLO_MAX, MONTE_CARLO_MAX_CONTROLS, MONTE_CARLO_SEARCH_DRAWS, MonteCarloSpec};
 pub use multivariate::{KmeansSpec, PcaSpec};
+pub use peakresults::{IntegralSpec, PeakProperties};
 pub use qpcr::{QpcrCurveSpec, QpcrSpec};
 pub use quantreg::QuantRegSpec;
 pub use rarechart::{GLimits, RareChartKind, RareChartSpec, TDistribution};
@@ -119,12 +121,29 @@ pub struct PeakFitSpec {
     pub shapes: Vec<PeakShape>,
     /// Also add a column per fitted peak: the peak on the fitted baseline (Multiple Peak Fit).
     pub peak_curves: bool,
+    /// Preset bounds of every peak around its start (T800). Boxed to keep [`Tool`] small.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bounds: Option<Box<PeakBounds>>,
+    /// Further properties of the fitted peaks (T800). Boxed to keep [`Tool`] small.
+    #[serde(default, skip_serializing_if = "PeakProperties::is_default")]
+    pub properties: Box<PeakProperties>,
+    /// Also write the sheet of the fitted parameters; peaks other than Gauss, Lorentz and Voigt always do.
+    #[serde(default)]
+    pub parameters: bool,
 }
 
 impl PeakFitSpec {
     /// Every peak of one shape.
     pub fn of(shape: PeakShape, baseline: FitBaseline) -> PeakFitSpec {
-        PeakFitSpec { shape, baseline, shapes: Vec::new(), peak_curves: false }
+        PeakFitSpec {
+            shape,
+            baseline,
+            shapes: Vec::new(),
+            peak_curves: false,
+            bounds: None,
+            properties: Box::default(),
+            parameters: false,
+        }
     }
 
     /// The shape of each of `n` peaks.
@@ -158,6 +177,9 @@ pub struct PeakChainSpec {
     /// integration, fit) on the first unbroken run of rows inside it; empty: the whole range.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub regions: Vec<(f64, f64)>,
+    /// The settings of the Integrate Peaks page beside the limits (T800); used with `integrate`.
+    #[serde(default, skip_serializing_if = "IntegralSpec::is_default")]
+    pub integral: IntegralSpec,
 }
 
 /// Which rows of the chosen columns a tool works on.
@@ -376,27 +398,6 @@ fn next_crossing_number(sheet: &Worksheet) -> usize {
         .filter_map(|c| c.long_name.strip_prefix("CrossingX")?.parse::<usize>().ok())
         .max()
         .map_or(1, |n| n + 1)
-}
-
-/// What [`Tool::Fft`] does (Origin's Signal Processing > FFT > FFT, `fft1`, measured;
-/// analysis-tools.md 15).
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub struct FftSpec {
-    pub options: FftOptions,
-    /// Take the sampling interval from the input's X column (its mean step; 1 without X) instead of
-    /// `options.interval`.
-    pub auto_interval: bool,
-}
-
-/// What [`Tool::Ifft`] does (Origin's Signal Processing > FFT > IFFT, `ifft1`, measured;
-/// analysis-tools.md 15.1): the input columns are real parts of a spectrum.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub struct IfftSpec {
-    /// The imaginary part, row by row with the input; none: 0.
-    pub imaginary: Option<ColumnId>,
-    pub options: IfftOptions,
-    /// Take the sampling interval (the frequency step) from the input's X column.
-    pub auto_interval: bool,
 }
 
 /// What [`Tool::Decimate`] does (Origin's Signal Processing > Decimation, `decimate`, measured;
@@ -2388,7 +2389,7 @@ fn run_peak_baseline(
             calc::ChainError::UnsortedX => {
                 AnalysisError::BadOption(format!("column {}: X is not sorted; sort the rows along X first", inp.short))
             }
-            calc::ChainError::Fsd(why) | calc::ChainError::Xps(why) => {
+            calc::ChainError::Fsd(why) | calc::ChainError::Limits(why) | calc::ChainError::Xps(why) => {
                 AnalysisError::BadOption(format!("column {}: {why}", inp.short))
             }
         })?;
@@ -2486,7 +2487,11 @@ fn region_inputs<'b>(inputs: &'b [Input<'_>], regions: &[(f64, f64)]) -> Result<
 /// T333), for one input: `Integration_Result` (a row per peak), `Integrated_Curve_Data` (the running
 /// area over each peak's stretch, an X and a Y column per peak) and `Plot_Data` (the baseline, the
 /// peak centres and the limits on the data).
-fn integrate_goal_sheets(inp: &Input<'_>, result: &calc::ChainResult) -> Vec<(&'static str, Vec<SheetColumn>)> {
+fn integrate_goal_sheets(
+    inp: &Input<'_>,
+    result: &calc::ChainResult,
+    spec: &IntegralSpec,
+) -> Vec<(&'static str, Vec<SheetColumn>)> {
     let (xs, ys) = (inp.xs(), inp.ys());
     let of = format!("{}{}", inp.short, inp.range_note());
     let num = |designation: Designation, long_name: &str, units: &str, comments: &str, data: Vec<f64>| SheetColumn {
@@ -2500,7 +2505,7 @@ fn integrate_goal_sheets(inp: &Input<'_>, result: &calc::ChainResult) -> Vec<(&'
     let xu = inp.x_units.as_str();
     let comment = format!("Integral Result of {of}");
     let col = |f: &dyn Fn(usize, &calc::PeakInfo) -> f64| peaks.iter().enumerate().map(|(k, p)| f(k, p)).collect();
-    let results = vec![
+    let mut results = vec![
         num(Designation::Y, "Index", "", &comment, col(&|k, _| (k + 1) as f64)),
         num(Designation::Y, "Area", &unit_product(&inp.units, xu), &comment, col(&|_, p| p.area)),
         num(Designation::Y, "AreaIntgP(%)", "", &comment, col(&|_, p| p.area_percent)),
@@ -2512,7 +2517,10 @@ fn integrate_goal_sheets(inp: &Input<'_>, result: &calc::ChainResult) -> Vec<(&'
         num(Designation::Y, "", xu, &comment, col(&|_, p| p.center)),
         num(Designation::Y, "Height", &inp.units, &comment, col(&|_, p| p.height)),
     ];
-    // The running trapezoid area of the corrected curve from the left limit to the right one,
+    for (i, (name, unit)) in spec.columns(xu, &unit_product(&inp.units, xu)).into_iter().enumerate() {
+        results.push(num(Designation::Y, name, &unit, &comment, col(&|_, p| spec.values(result, p)[i])));
+    }
+    // The running trapezoid area of the corrected curve (or, from Y = 0, of the data) from the left limit to the right one,
     // through the rows between them; it ends at the peak's area.
     // `v` at `x`, which lies between rows `i` and `i + 1` (a limit can fall between rows).
     let at = |v: &[f64], x: f64, i: usize| match xs.get(i + 1) {
@@ -2525,7 +2533,7 @@ fn integrate_goal_sheets(inp: &Input<'_>, result: &calc::ChainResult) -> Vec<(&'
     };
     let mut curves = Vec::with_capacity(2 * peaks.len());
     for (k, p) in peaks.iter().enumerate() {
-        let c = result.corrected_for(p);
+        let c = if spec.from_zero { ys } else { result.corrected_for(p) };
         let mut pts: Vec<(f64, f64)> = vec![(p.left_x, at(c, p.left_x, before(p)))];
         for i in p.left_index..=p.right_index {
             if pts.last().is_none_or(|&(x, _)| x != xs[i]) {
@@ -2603,20 +2611,40 @@ fn run_peak_chain(
         notes.push(format!("{} regions, each with its own baseline and peaks", spec.regions.len()));
         &split
     };
+    if spec.integral.first == Some(0) {
+        return Err(AnalysisError::BadOption("the number of peaks to integrate must be 1 or more".into()));
+    }
+    if spec.integral.first.is_some() && spec.fit.is_some() {
+        return Err(AnalysisError::BadOption(
+            "a fit takes all found peaks; the first peaks only is for integration".into(),
+        ));
+    }
+    let from_zero = spec.integrate && spec.integral.from_zero;
+    let properties = spec.fit.as_ref().map(|f| *f.properties).unwrap_or_default();
+    properties.check().map_err(AnalysisError::BadOption)?;
+    let more_integral = if spec.integrate { spec.integral.columns("", "") } else { Vec::new() };
+    let more_fit = properties.columns("", "");
+    let mut parameters = peakresults::ParameterRows::default();
     let mut headers: Vec<&str> = vec!["Row", "Center", "Height"];
     if spec.integrate {
         headers.extend(["Area", "Area %", "FWHM", "Left limit", "Right limit"]);
+        headers.extend(more_integral.iter().map(|q| q.0));
     }
     if spec.fit.is_some() {
         headers.extend(["Fit center", "Fit height", "Fit FWHM", "Fit area", "Fit area %"]);
+        headers.extend(more_fit.iter().map(|q| q.0.as_str()));
     }
     let mut t = ResultTable::new(&headers);
     for inp in inputs {
         let (xs, ys) = (inp.xs(), inp.ys());
-        let result = if spec.centers.is_empty() {
-            calc::analyze_peaks(xs, ys, &sheet_rows(&spec.chain, inp))
+        let chain = sheet_rows(&spec.chain, inp);
+        let centers = (!spec.centers.is_empty()).then_some(&spec.centers[..]);
+        let mut result = if from_zero {
+            calc::analyze_peaks_from_zero(xs, ys, &chain, centers)
+        } else if centers.is_none() {
+            calc::analyze_peaks(xs, ys, &chain)
         } else {
-            calc::analyze_peaks_at(xs, ys, &sheet_rows(&spec.chain, inp), &spec.centers)
+            calc::analyze_peaks_at(xs, ys, &chain, &spec.centers)
         }
         .map_err(|e| match e {
             calc::ChainError::NoBaseline => AnalysisError::BadOption(format!(
@@ -2627,7 +2655,9 @@ fn run_peak_chain(
                 "column {}: X is not sorted; sort the rows along X before analysing peaks",
                 inp.short
             )),
-            calc::ChainError::Fsd(why) | calc::ChainError::Xps(why) => AnalysisError::BadOption(format!("column {}: {why}", inp.short)),
+            calc::ChainError::Fsd(why) | calc::ChainError::Limits(why) | calc::ChainError::Xps(why) => {
+                AnalysisError::BadOption(format!("column {}: {why}", inp.short))
+            }
         })?;
         if result.peaks.is_empty() {
             return Err(AnalysisError::BadOption(format!(
@@ -2636,7 +2666,10 @@ fn run_peak_chain(
             )));
         }
         if integrate_goal {
-            sheets.extend(integrate_goal_sheets(inp, &result));
+            if let Some(n) = spec.integral.first {
+                result.peaks.truncate(n);
+            }
+            sheets.extend(integrate_goal_sheets(inp, &result, &spec.integral));
         } else if !matches!(spec.chain.baseline, ChainBaseline::None) {
             beside.push(NewColumn {
                 after: inp.id,
@@ -2660,6 +2693,7 @@ fn run_peak_chain(
         }
         // The multi-peak fit, started at the found peaks.
         let mut fitted_peaks: Vec<[f64; 5]> = Vec::new();
+        let mut fitted_more: Vec<Vec<f64>> = Vec::new();
         if let Some(fs) = &spec.fit {
             let n = xs.len();
             // An XPS baseline is no function of the fit: the peaks are fitted to the data less the
@@ -2676,7 +2710,17 @@ fn run_peak_chain(
                     _ => (0.0, 0.0),
                 },
                 (_, ChainBaseline::None) => {
-                    (ys.iter().copied().filter(|v| v.is_finite()).fold(f64::INFINITY, f64::min), 0.0)
+                    // Below upward peaks, above downward ones; peaks of both kinds stand on Y = 0.
+                    let down = result.peaks.iter().filter(|p| p.height < 0.0).count();
+                    let values = ys.iter().copied().filter(|v| v.is_finite());
+                    let y0 = if down == 0 {
+                        values.fold(f64::INFINITY, f64::min)
+                    } else if down == result.peaks.len() {
+                        values.fold(f64::NEG_INFINITY, f64::max)
+                    } else {
+                        0.0
+                    };
+                    (y0, 0.0)
                 }
                 (FitBaseline::Constant, _) => {
                     let v: Vec<f64> = result.baseline.iter().copied().filter(|b| b.is_finite()).collect();
@@ -2703,8 +2747,11 @@ fn run_peak_chain(
                 })
                 .collect();
             let shapes = fs.shapes_for(starts.len());
-            let mut func =
-                argos_fit::multipeak::multi_peak_function_of(&shapes, fs.baseline, &starts).with_initial("y0", y0);
+            let halves: Vec<(f64, f64)> = result.peaks.iter().map(|p| (p.left_half, p.right_half)).collect();
+            let model =
+                argos_fit::multipeak::MultiPeak::new(&shapes, fs.baseline, &starts, &halves, fs.bounds.as_deref())
+                    .map_err(|e| AnalysisError::BadOption(format!("column {}: {e}", inp.short)))?;
+            let mut func = model.func.clone().with_initial("y0", y0);
             if fs.baseline == FitBaseline::Linear {
                 func = func.with_initial("m", m);
             }
@@ -2712,15 +2759,20 @@ fn run_peak_chain(
                 AnalysisError::BadOption(format!("column {}: the multi-peak fit failed: {e}", inp.short))
             })?;
             let get = |name: String| report.param(&name).map_or(f64::NAN, |p| p.value);
+            let values: Vec<f64> = report.params.iter().map(|p| p.value).collect();
             let mut total = 0.0;
             for (k, shape) in shapes.iter().enumerate() {
-                let p: Vec<f64> = shape.param_names(k + 1).into_iter().map(get).collect();
-                let peak = shape.summary(&p);
+                let peak = shape.summary(&model.params_of(k, &values));
                 total += peak.area;
                 fitted_peaks.push([peak.center, peak.height, peak.fwhm, peak.area, 0.0]);
             }
             for p in fitted_peaks.iter_mut() {
                 p[4] = if total != 0.0 { 100.0 * p[3] / total } else { f64::NAN };
+            }
+            fitted_more = properties.values(&model, &values, xs);
+            let old = |s: &PeakShape| matches!(s, PeakShape::Gauss | PeakShape::Lorentz | PeakShape::Voigt);
+            if fs.parameters || !shapes.iter().all(old) {
+                parameters.add(&inp.label, &model, &report);
             }
             notes.push(format!(
                 "{}: {} fit of {} peaks, R^2 = {:.6}, reduced chi-square = {:.6e}, {} iterations{}",
@@ -2748,7 +2800,7 @@ fn run_peak_chain(
                 let (y0f, mf) =
                     (get("y0".into()), if fs.baseline == FitBaseline::Linear { get("m".into()) } else { 0.0 });
                 for (k, shape) in shapes.iter().enumerate() {
-                    let p: Vec<f64> = shape.param_names(k + 1).into_iter().map(get).collect();
+                    let p = model.params_of(k, &values);
                     let curve: Vec<f64> = xs
                         .iter()
                         .map(|&x| if x.is_finite() { y0f + mf * x + shape.eval(&p, x) } else { f64::NAN })
@@ -2777,14 +2829,27 @@ fn run_peak_chain(
             if spec.integrate {
                 v.extend([p.area, p.area_percent, p.fwhm, p.left_x, p.right_x]);
                 u.extend([area_unit.clone(), "%".to_string(), xu.clone(), xu.clone(), xu.clone()]);
+                v.extend(spec.integral.values(&result, p));
+                u.extend(spec.integral.columns(xu, &area_unit).into_iter().map(|q| q.1));
             }
             if spec.fit.is_some() {
                 v.extend(fitted_peaks[i]);
                 u.extend([xu.clone(), inp.units.clone(), xu.clone(), area_unit.clone(), "%".to_string()]);
+                v.extend(&fitted_more[i]);
+                u.extend(properties.columns(xu, &area_unit).into_iter().map(|q| q.1));
             }
             t.push_row(format!("Peak {} of {}", i + 1, inp.label), v, u);
         }
     }
+    if more_fit.iter().any(|q| q.0 != "Resolution")
+        && t.rows.iter().any(|(_, v)| {
+            let from = headers.len() - more_fit.len();
+            v[from..].iter().zip(&more_fit).any(|(v, q)| v.is_nan() && q.0 != "Resolution")
+        })
+    {
+        notes.push("an empty property does not exist for that peak function (its integral has no finite value)".into());
+    }
+    sheets.extend(parameters.sheet());
     Ok(t)
 }
 
@@ -2803,6 +2868,7 @@ mod dist;
 mod doe;
 mod estimation_size;
 mod expsmooth;
+mod fft;
 mod filters;
 mod forest;
 mod lifedist;
@@ -2811,6 +2877,7 @@ mod manip;
 mod montecarlo;
 mod multivariate;
 mod partcorr;
+mod peakresults;
 mod power;
 mod power_curve;
 mod qpcr;
@@ -3098,6 +3165,8 @@ impl Project {
         let mut more_xy_graphs: Vec<dist::XyGraph> = Vec::new();
         // The graphs of a graphical summary (three layers each).
         let mut summary_graphs: Vec<summary::SummaryGraph> = Vec::new();
+        // The result graphs of an FFT or IFFT.
+        let mut fft_graphs: Vec<fft::FftGraph> = Vec::new();
 
         match &request.tool {
             Tool::TwoWayAnova(spec) => {
@@ -3872,35 +3941,10 @@ impl Project {
                 }
             }
             Tool::Fft(spec) => {
-                for inp in &inputs {
-                    let y = signal_values(inp.ys(), &inp.short)?;
-                    let mut o = spec.options;
-                    if spec.auto_interval {
-                        o.interval = auto_interval(inp.xs());
-                    }
-                    if !(o.interval.is_finite() && o.interval > 0.0) {
-                        return Err(AnalysisError::BadOption(format!("{} is not a usable interval", o.interval)));
-                    }
-                    let r = calc::fft_spectrum(&y, &o);
-                    let note = format!("FFT of {}{}", inp.short, inp.range_note());
-                    let mut col = |designation, name: &str, units: &str, data: Vec<f64>| {
-                        on_sheet.push(SheetColumn {
-                            designation,
-                            long_name: name.into(),
-                            units: units.into(),
-                            comments: note.clone(),
-                            data: ColumnData::numeric(data),
-                        })
-                    };
-                    col(Designation::X, "Frequency", "", r.frequency);
-                    col(Designation::Y, "Real", "", r.real);
-                    col(Designation::Y, "Imaginary", "", r.imaginary);
-                    col(Designation::Y, "Magnitude", "", r.magnitude);
-                    col(Designation::Y, "Amplitude", &inp.units, r.amplitude);
-                    col(Designation::Y, "Phase", "Degrees", r.phase);
-                    col(Designation::Y, "Power", "", r.power);
-                    col(Designation::Y, "dB", "dB", r.db);
-                }
+                let out = fft::run_fft(spec, self, request.rows, &inputs)?;
+                on_sheet = out.on_sheet;
+                notes = out.notes;
+                fft_graphs = out.graphs;
             }
             Tool::FftFilter(spec) => {
                 for inp in &inputs {
@@ -4137,54 +4181,10 @@ impl Project {
                 }
             }
             Tool::Ifft(spec) => {
-                let imaginary = match spec.imaginary {
-                    Some(id) => {
-                        let (_, _, c) = self.locate(id).ok_or(AnalysisError::NoSuchColumn(id))?;
-                        let v = c.numeric().ok_or_else(|| AnalysisError::NotNumeric(c.short_name.clone()))?;
-                        Some((c.short_name.clone(), v.to_vec()))
-                    }
-                    None => None,
-                };
-                for inp in &inputs {
-                    let re = signal_values(inp.ys(), &inp.short)?;
-                    let im: Option<Vec<f64>> = match &imaginary {
-                        Some((name, v)) => {
-                            let rows = v.get(inp.first..).unwrap_or(&[]);
-                            let part: Vec<f64> = (0..re.len()).map(|i| rows.get(i).copied().unwrap_or(0.0)).collect();
-                            if part.iter().any(|x| !x.is_finite()) {
-                                return Err(AnalysisError::BadOption(format!("column {name} has missing values")));
-                            }
-                            Some(part)
-                        }
-                        None => None,
-                    };
-                    let mut o = spec.options;
-                    if spec.auto_interval {
-                        o.interval = auto_interval(inp.xs());
-                    }
-                    if !(o.interval.is_finite() && o.interval > 0.0) {
-                        return Err(AnalysisError::BadOption(format!("{} is not a usable interval", o.interval)));
-                    }
-                    let r = calc::ifft_spectrum(&re, im.as_deref(), &o);
-                    let note = match &imaginary {
-                        Some((name, _)) => format!("IFFT of {} + i {name}{}", inp.short, inp.range_note()),
-                        None => format!("IFFT of {}{}", inp.short, inp.range_note()),
-                    };
-                    let mut col = |designation, name: &str, units: &str, data: Vec<f64>| {
-                        on_sheet.push(SheetColumn {
-                            designation,
-                            long_name: name.into(),
-                            units: units.into(),
-                            comments: note.clone(),
-                            data: ColumnData::numeric(data),
-                        })
-                    };
-                    col(Designation::X, "Time", "", r.time);
-                    col(Designation::Y, "Real", "", r.real);
-                    col(Designation::Y, "Imaginary", "", r.imaginary);
-                    col(Designation::Y, "Amplitude", "", r.amplitude);
-                    col(Designation::Y, "Phase", "Degrees", r.phase);
-                }
+                let out = fft::run_ifft(spec, self, request.rows, &inputs)?;
+                on_sheet = out.on_sheet;
+                notes = out.notes;
+                fft_graphs = out.graphs;
             }
             Tool::Hilbert => {
                 for inp in &inputs {
@@ -4613,7 +4613,8 @@ impl Project {
         }
 
         // A table becomes a sheet too: a text column that names the input, then one column per number.
-        if let Some(t) = table.as_ref().filter(|_| on_sheet.is_empty() && more_sheets.is_empty()) {
+        let fit_goal = matches!(&request.tool, Tool::PeakChain(s) if s.fit.is_some());
+        if let Some(t) = table.as_ref().filter(|_| on_sheet.is_empty() && (more_sheets.is_empty() || fit_goal)) {
             on_sheet.push(SheetColumn {
                 designation: Designation::Label,
                 long_name: "Data".to_string(),
@@ -4821,8 +4822,9 @@ impl Project {
         for plan in &more_xy_graphs {
             more_graphs.push(self.xy_graph(&sheet_column_ids, plan));
         }
-        for plan in &summary_graphs {
-            let id = self.summary_graph(&sheet_column_ids, plan);
+        let mut made: Vec<WindowId> = summary_graphs.iter().map(|g| self.summary_graph(&sheet_column_ids, g)).collect();
+        made.extend(fft_graphs.iter().map(|g| self.fft_graph(&sheet_column_ids, g)).collect::<Vec<_>>());
+        for id in made {
             if new_graph.is_none() {
                 new_graph = Some(id);
             } else {
@@ -6023,7 +6025,7 @@ mod tests {
         assert!((f[5] - 5.0 / 11.0).abs() < 1e-12);
         // The mean of 0..10 is 5.
         assert!((rs.columns[4].numeric().unwrap()[0] - 5.0).abs() < 1e-12);
-        let bad = FftSpec { options: FftOptions { interval: 0.0, ..Default::default() }, auto_interval: false };
+        let bad = FftSpec { options: FftOptions { interval: 0.0, ..Default::default() }, ..Default::default() };
         assert!(matches!(p.analyze(&request(&[ramp], Tool::Fft(bad))), Err(AnalysisError::BadOption(_))));
     }
 
@@ -6031,13 +6033,18 @@ mod tests {
     fn the_inverse_fft_of_an_fft_gives_the_signal_back() {
         let (mut p, book, _, ramp) = sample();
         let two_sided = FftOptions { two_sided: true, ..Default::default() };
-        let r = p.analyze(&request(&[ramp], Tool::Fft(FftSpec { options: two_sided, auto_interval: true }))).unwrap();
+        let r = p
+            .analyze(&request(
+                &[ramp],
+                Tool::Fft(FftSpec { options: two_sided, auto_interval: true, ..Default::default() }),
+            ))
+            .unwrap();
         let sheet = r.new_sheet.unwrap();
         let (real, imag) = {
             let rs = &p.workbook(book).unwrap().sheets[sheet];
             (rs.columns[1].id, rs.columns[2].id)
         };
-        let spec = IfftSpec { imaginary: Some(imag), options: IfftOptions::default(), auto_interval: true };
+        let spec = IfftSpec { imaginary: Some(imag), auto_interval: true, ..Default::default() };
         let r = p.analyze(&request(&[real], Tool::Ifft(spec))).unwrap();
         let rs = &p.workbook(book).unwrap().sheets[r.new_sheet.unwrap()];
         let names: Vec<&str> = rs.columns.iter().map(|c| c.long_name.as_str()).collect();
@@ -6570,6 +6577,7 @@ mod tests {
 
     fn chain(integrate: bool, fit: Option<PeakFitSpec>) -> Tool {
         Tool::PeakChain(PeakChainSpec {
+            integral: IntegralSpec::default(),
             centers: Vec::new(),
             regions: Vec::new(),
             chain: ChainOptions {
@@ -6637,6 +6645,7 @@ mod tests {
             fit: None,
             centers: Vec::new(),
             regions: Vec::new(),
+            integral: IntegralSpec::default(),
         });
         p.analyze(&request(&[yc], tool)).unwrap();
         let ws = &p.workbook(book).unwrap().sheets;
@@ -6715,6 +6724,7 @@ mod tests {
                 fit: None,
                 centers: Vec::new(),
                 regions,
+                integral: IntegralSpec::default(),
             })
         };
         let r = p.analyze(&request(&[yc], tool(vec![(0.0, 9.95), (10.0, 20.0)]))).unwrap();
@@ -6740,6 +6750,7 @@ mod tests {
             chain: ChainOptions { baseline: ChainBaseline::None, ..ChainOptions::default() },
             integrate: false,
             fit: Some(PeakFitSpec::of(PeakShape::Gauss, FitBaseline::Constant)),
+            integral: IntegralSpec::default(),
             centers: vec![12.8, 6.1],
             regions: Vec::new(),
         });
@@ -6764,6 +6775,7 @@ mod tests {
             chain: ChainOptions { baseline: ChainBaseline::None, ..ChainOptions::default() },
             integrate: false,
             fit: Some(fit),
+            integral: IntegralSpec::default(),
             centers: vec![6.0, 13.0],
             regions: Vec::new(),
         });
@@ -6809,12 +6821,8 @@ mod tests {
         // Peak 1 Gauss, peak 2 (beyond the list) the spec's Voigt: the note and the parameters
         // follow each peak's function, and both Gaussian peaks keep their centre and area.
         let (mut p, _, y) = two_peaks();
-        let fit = PeakFitSpec {
-            peak_curves: false,
-            shape: PeakShape::Voigt,
-            baseline: FitBaseline::Linear,
-            shapes: vec![PeakShape::Gauss],
-        };
+        let fit =
+            PeakFitSpec { shapes: vec![PeakShape::Gauss], ..PeakFitSpec::of(PeakShape::Voigt, FitBaseline::Linear) };
         assert_eq!(fit.shapes_for(3), [PeakShape::Gauss, PeakShape::Voigt, PeakShape::Voigt]);
         let r = p.analyze(&request(&[y], chain(true, Some(fit)))).unwrap();
         let t = r.table.unwrap();
@@ -6903,6 +6911,7 @@ mod tests {
                     &[y],
                     Tool::PeakChain(PeakChainSpec {
                         centers: Vec::new(),
+                        integral: IntegralSpec::default(),
                         regions: Vec::new(),
                         chain: ChainOptions {
                             baseline: shirley(snap, all),
@@ -6939,6 +6948,7 @@ mod tests {
         let find = |integrate, fit| {
             Tool::PeakChain(PeakChainSpec {
                 centers: Vec::new(),
+                integral: IntegralSpec::default(),
                 regions: Vec::new(),
                 chain: ChainOptions {
                     baseline: ChainBaseline::MinMax,
@@ -6991,6 +7001,7 @@ mod tests {
         let (mut p, _, y) = two_peaks();
         let before = p.clone();
         let none = Tool::PeakChain(PeakChainSpec {
+            integral: IntegralSpec::default(),
             centers: Vec::new(),
             regions: Vec::new(),
             chain: ChainOptions {
@@ -7002,6 +7013,7 @@ mod tests {
         });
         assert!(matches!(p.analyze(&request(&[y], none)), Err(AnalysisError::BadOption(m)) if m.contains("no peaks")));
         let bad = Tool::PeakChain(PeakChainSpec {
+            integral: IntegralSpec::default(),
             centers: Vec::new(),
             regions: Vec::new(),
             chain: ChainOptions {
@@ -7023,6 +7035,7 @@ mod tests {
         y0[0] = f64::NAN;
         y0[120] = f64::NAN; // inside the first peak
         let end = Tool::PeakChain(PeakChainSpec {
+            integral: IntegralSpec::default(),
             centers: Vec::new(),
             regions: Vec::new(),
             chain: ChainOptions {

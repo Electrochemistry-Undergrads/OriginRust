@@ -43,6 +43,31 @@ fn obj(props: Vec<(&str, Value)>, required: &[&str]) -> Value {
     json!({"type": "object", "properties": p, "required": required, "additionalProperties": false})
 }
 
+/// The residual analysis of the fit tool.
+fn residual_analysis() -> Value {
+    let list = |values: &[&str], d: &str| json!({"type": "array", "items": {"type": "string", "enum": values}, "description": d});
+    let kinds = ["standardized", "studentized", "deleted", "leverage", "cook", "atkinson"];
+    let plots = ["independent", "histogram", "predicted", "order", "lag", "normal", "all"];
+    let mut v = obj(
+        vec![
+            ("columns", list(&kinds, "Residuals and influence measures as columns beside the data.")),
+            (
+                "outliers",
+                json!({"type": "boolean", "description": "List the points with a studentized residual beyond 2."}),
+            ),
+            ("lack_of_fit", json!({"type": "boolean", "description": "Lack-of-fit test; needs repeated X values."})),
+            ("statistics", json!({"type": "boolean", "description": "R value, Root-MSE and norm of residuals."})),
+            ("plots", list(&plots, "Residual plots, as panels of a new graph.")),
+            ("plot_type", en(&["regular", "standardized", "studentized", "deleted"], "The residual that is plotted.")),
+            ("separate_graphs", json!({"type": "boolean", "description": "One graph per plot."})),
+        ],
+        &[],
+    );
+    v["description"] =
+        json!("Residual analysis of a fit or regression. The reply names the columns, sheets and graphs.");
+    v
+}
+
 const BOOK: &str = "Workbook: short name (Book1) or long name. Default: the first workbook.";
 const SHEET: &str = "Sheet name. Default: the active sheet.";
 const ROWS: &str = "Worksheet rows \"FROM:TO\", counted from 1; an end may be empty.";
@@ -685,6 +710,7 @@ pub fn defs() -> Vec<Def> {
                         t("integer", "X values given per Y value when the curve meets it more than once (default 1)."),
                     ),
                     ("find_limits", b("Add 95 % confidence limits to find_x and find_y (default false).")),
+                    ("residual_analysis", residual_analysis()),
                     ("compare_with", s("Compare model with this model (F-test, AIC, BIC).")),
                     ("rank", strs("Rank these built-in functions on the data.")),
                     ("global", obj(vec![("share", strs("Parameters shared by all columns."))], &[])),

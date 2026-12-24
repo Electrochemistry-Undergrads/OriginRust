@@ -90,7 +90,7 @@ impl BookTemplate {
             .iter()
             .filter(|l| {
                 !l.columns.is_empty()
-                    && l.columns.iter().all(inside)
+                    && l.sources().iter().all(inside)
                     && l.outputs.iter().all(inside)
                     && match &l.output {
                         OutputTarget::Existing(cols) => cols.iter().all(inside),
@@ -169,7 +169,7 @@ impl Project {
                     .workbook(b.book)
                     .map(|w| w.sheets.iter().flat_map(|s| s.columns.iter().map(|c| c.id)).collect())
                     .unwrap_or_default();
-                self.analysis_links.retain(|l| !l.columns.iter().chain(&l.outputs).any(|c| columns.contains(c)));
+                self.analysis_links.retain(|l| !l.sources().iter().chain(&l.outputs).any(|c| columns.contains(c)));
                 self.remove_window(b.book);
             }
             run.deleted = true;
@@ -313,7 +313,12 @@ impl Project {
                 },
                 other => other.clone(),
             };
-            self.analysis_links.push(AnalysisLink { columns, outputs, output, ..link.clone() });
+            let mut tool = link.tool.clone();
+            if let Some(c) = tool.column_mut() {
+                let Some(new) = map.get(c) else { continue };
+                *c = *new;
+            }
+            self.analysis_links.push(AnalysisLink { columns, outputs, output, tool, ..link.clone() });
         }
         id
     }

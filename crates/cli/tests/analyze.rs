@@ -491,6 +491,52 @@ fn ifft_of_two_columns() {
     assert!(row0.starts_with("0,5,2,"), "{row0}");
 }
 
+/// T765: a complex signal, the graphs, and an inverse that undoes the window.
+#[test]
+fn a_complex_signal_through_fft_and_back() {
+    let dir = scratch("fft-complex");
+    let path = dir.join("iq.csv");
+    let rows = [(1.0, 0.5), (3.0, -1.0), (-2.0, 2.0), (4.0, 0.0), (0.0, 3.0)];
+    let text: String = rows.iter().enumerate().map(|(i, (a, b))| format!("{},{a},{b}\n", i as f64 * 0.5)).collect();
+    std::fs::write(&path, format!("t,re,im\n{text}")).unwrap();
+    let (file, project) = (path.to_str().unwrap(), dir.join("fft.argos"));
+    let fft = ["analyze", "fft", file, "--y", "re", "--imaginary", "im", "--window", "hanning"];
+    let (ok, out, err) =
+        argos(&[&fft[..], &["--graphs", "amplitude-phase,db", "--save", project.to_str().unwrap()]].concat());
+    assert!(ok, "{err}");
+    assert!(out.contains("FFT of B + i C") || out.contains("FFT1"), "{out}");
+    let sheet = dir.join("back.csv");
+    let (ok, out, err) = argos(&[
+        "analyze",
+        "ifft",
+        project.to_str().unwrap(),
+        "--sheet",
+        "FFT1",
+        "--y",
+        "Real",
+        "--imaginary",
+        "Imaginary",
+        "--window",
+        "hanning",
+        "--undo-window",
+        "--export",
+        sheet.to_str().unwrap(),
+    ]);
+    assert!(ok, "{err}");
+    assert!(out.contains("rows 1 and 5 of the result are missing"), "{out}");
+    let text = std::fs::read_to_string(&sheet).unwrap();
+    for (i, line) in text.lines().filter(|l| l.starts_with(|c: char| c.is_ascii_digit())).enumerate() {
+        let v: Vec<Option<f64>> = line.split(',').map(|c| c.parse().ok()).collect();
+        assert!((v[0].unwrap() - i as f64 * 0.5).abs() < 1e-12, "{text}");
+        match (v[1], v[2]) {
+            (Some(a), Some(b)) => assert!((a - rows[i].0).abs() < 1e-12 && (b - rows[i].1).abs() < 1e-12, "{text}"),
+            _ => assert!(i == 0 || i == 4, "{text}"),
+        }
+    }
+    let (ok, _, err) = argos(&[&fft[..], &["--one-sided"]].concat());
+    assert!(!ok && err.contains("needs a real signal"), "{err}");
+}
+
 #[test]
 fn fft_filter_adds_a_column() {
     let dir = scratch("fft-filter");
@@ -863,6 +909,60 @@ fn peaks_chain_integrates_and_fits_every_peak() {
 
     let (ok, _, stderr) = argos(&["analyze", "peaks", data.to_str().unwrap(), "--baseline", "anchors"]);
     assert!(!ok && stderr.contains("--anchors"), "{stderr}");
+}
+
+/// T800: the quantities, fixed windows, fitted properties, bounds and functions of the Peak Analyzer.
+#[test]
+fn analyze_peaks_writes_the_chosen_results() {
+    let dir = scratch("peakresults");
+    let data = peak_file(&dir);
+    let run = |more: &str| {
+        let mut args = vec!["analyze", "peaks", data.to_str().unwrap(), "--min-height", "0.3"];
+        args.extend(more.split_whitespace());
+        argos(&args)
+    };
+    let (ok, stdout, stderr) =
+        run("--integrate --window-width 1:1.5 --from-zero --first-peaks 1 --quantities curve-area,centroid");
+    assert!(ok, "{stderr}");
+    assert!(stdout.contains("Curve Area (C)") && stdout.contains("Centroid (s)"), "{stdout}");
+    assert!(stdout.contains("Peak 1 of") && !stdout.contains("Peak 2 of"), "{stdout}");
+    let limits = |row: &str| -> Vec<f64> {
+        let line = stdout.lines().find(|l| l.starts_with(row)).unwrap();
+        line.split_whitespace().rev().take(5).map(|v| v.parse().unwrap()).collect()
+    };
+    // From the right: centroid, curve area, right limit, left limit, FWHM.
+    let v = limits("Peak 1 of");
+    assert!((v[2] - v[3] - 2.5).abs() < 1e-9, "{v:?}");
+
+    let (ok, stdout, stderr) = run(
+        "--fit GaussMod --properties skew,resolution --width-at 10 --area-to -0.5 --width-bounds 50 --bounds-percent",
+    );
+    assert!(ok, "{stderr}");
+    for name in ["WidthAtP (10%) (s)", "CumArea (-0.5) (C)", "Skew", "Resolution", "Standard Error", "Peak_Parameters1"]
+    {
+        assert!(stdout.contains(name), "no {name} in {stdout}");
+    }
+    assert!(stdout.contains("GaussMod  t0"), "{stdout}");
+    // Gauss alone prints its parameters only when asked.
+    assert!(!run("--fit gauss").1.contains("Standard Error"));
+    assert!(run("--fit gauss --parameters").1.contains("Gauss     xc"));
+
+    for (bad, why) in [
+        ("--fit nosuch", "possible values"),
+        ("--quantities centroid", "--integrate"),
+        ("--properties skew", "--fit"),
+        ("--fit gauss --window-width 1", "--integrate"),
+        ("--integrate --window-width 0", "not both 0"),
+        ("--integrate --window-width x", "--window-width takes"),
+        ("--integrate --window-width 1 --limits half-height", "cannot be used with"),
+        ("--integrate --limits anchor-points", "User Defined"),
+        ("--integrate --first-peaks 0", "1 or more"),
+        ("--fit gauss --bounds-percent", "--center-bounds"),
+        ("--fit gauss --width-at 100", "below 100"),
+    ] {
+        let (ok, _, stderr) = run(bad);
+        assert!(!ok && stderr.contains(why), "{bad}: {stderr}");
+    }
 }
 
 /// Two groups of five measurements (untreated and treated), one X-less sheet.

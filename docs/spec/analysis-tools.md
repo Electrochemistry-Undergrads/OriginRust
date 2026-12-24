@@ -613,7 +613,8 @@ Steps, in order:
    zero (the baseline), found by linear interpolation between two points, but never beyond the valley
    (the point nearest the baseline) between it and the neighbouring peak, so overlapping peaks share
    the valley as their common limit and their areas add up to the area under both. With the half
-   height option the limits are the points where the curve falls to half the peak height.
+   height option the limits are the points where the curve falls to half the peak height. Fixed windows and
+   windows between anchor points: 11.10.
 4. Result per peak: row of the peak point, centre (X of the peak point), height above the baseline,
    area (trapezoids between the two limits, including the interpolated end pieces), area percent (share
    of the sum of all areas), FWHM (interpolated half-height crossings inside the limits), left and right
@@ -625,7 +626,8 @@ Steps, in order:
    not sorted" and changes nothing. The area of a positive peak is positive whichever way X runs
    (Origin's `integ1` gives a negative area for falling X, section 1; the table here follows the
    fit columns instead, so the two sets of columns have one sign).
-5. Multi-peak fit (own model, Origin's functions): a sum of Gauss, Lorentz or Voigt peaks plus a
+5. Multi-peak fit (own model, Origin's functions): a sum of Gauss, Lorentz or Voigt peaks (or of the other
+   functions of Origin's Peak Analyzer, 11.10) plus a
    constant or sloped baseline, parameters `y0`, `m`, then `xc`, `w`, `A` per peak (Voigt: `xc`, `A`,
    `wG`, `wL`, Origin's order), in Origin's parameterisation (Gauss `A/(w sqrt(pi/2))
    exp(-2((x-xc)/w)^2)`, FWHM `w sqrt(ln 4)`; Lorentz `2A/pi * w/(4(x-xc)^2+w^2)`, FWHM `w`; Voigt
@@ -655,15 +657,13 @@ checked against Origin: the choice of limits itself, the automatic baseline, the
 and the multi-peak fit (it is tested against closed-form data in `multipeak.rs` and in the core and
 CLI tests, not against Origin's Peak Analyzer fit).
 
-Not done: anchor points chosen on a graph, a second-derivative-zero baseline, the wizard's
-interactive preview, separate widths or shapes per peak, constraints, and fitting inside a row range
-other than the request's range.
+Not done: the wizard's interactive preview, and parameters shared between peaks or held fixed.
 
 Command line: `argos analyze peaks FILE [--method local-max|window|first-derivative|second-derivative]
 [--smooth N] [--min-width W] [--baseline none|end-points|minima|anchors|...] [--baseline-points N]
-[--anchors X1:Y1,X2:Y2] [--limits baseline|half-height] [--integrate] [--fit gauss|lorentz|voigt]
+[--anchors X1:Y1,X2:Y2] [--limits baseline|half-height|anchor-points] [--integrate] [--fit FUNCTION]
 [--fit-shapes F1,F2,...]
-[--fit-baseline constant|linear]`, together with the existing `--points`, `--min-height`, `--count`,
+[--fit-baseline constant|linear]` and the options of 11.10, together with the existing `--points`, `--min-height`, `--count`,
 `--direction`. Without any chain option the plain peak finder of section 7 runs. Window: Analysis >
 Analyze Peaks... (command line `--show analysis:peak-chain`).
 
@@ -756,14 +756,14 @@ Measured in Origin 2016 (`re-workspace/scratch/t04v/v1` and `v2`, `tools/origin-
 
 **A function per peak** (Argos's own layout; Origin's Fit Control window, where the Pro version sets a
 function per peak, was not opened): the Fit Peaks page's "Function per peak" list (Add Peak Function,
-one entry per peak in the order found, "Same as above" or Gauss, Lorentz, Voigt) and
+one entry per peak in the order found, "Same as above" or one of the functions of 11.10) and
 `argos analyze peaks --fit F --fit-shapes F1,F2,...` give peak *k* its own function; peaks beyond the
 list take the Function (`--fit`). Each peak keeps its own parameters (`xc1 w1 A1 xc2 A2 wG2 wL2` for a
 Gauss and a Voigt), the note names them in order ("Gauss+Voigt fit of 2 peaks") and the fitted
 column's comment says the same. `--fit-shapes` needs `--fit`.
 
-Not done: constraints between peaks, and Origin's own Peak Analyzer Fit Peaks (Pro) page, which was
-not opened (11.1).
+Not done: parameters shared between peaks. Origin's own Fit Peaks (Pro) page was not opened (11.1);
+its published page is followed in 11.10.
 
 ### 11.3 Multiple Peak Fit (T128, 2026-11-17, not measured)
 
@@ -781,15 +781,16 @@ Argos (`crates/app/src/dialogs/multipeak.rs`, the chain of 11 with given centres
 
 - From a graph the active data plot is the input; from a worksheet with one Y column selected, a
   line graph of it is made first (its own undo step "Plot"). Peak Function: Gauss (default, as
-  Origin's tutorial picks), Lorentz or Voigt.
+  Origin's tutorial picks) or another function of 11.10.
 - Get Points uses the graph's Data Reader (turned on while picking): a click pins a point; a
   double-click outside the Get Points window, or Enter, picks the pinned point of the input plot.
   The window lists the centres (X, Y); Remove Last undoes a pick; a point already picked is not
   picked again. Cancel or closing turns the Data Reader off and changes nothing.
 - Fit runs the Peak Analyzer chain with no baseline and the picked X as the peaks
   (`analyze_peaks_at`: each centre snaps to the nearest data point, two centres on one point give one
-  peak, heights and FWHM are measured above the lowest point of the data), then the multi-peak fit
-  of 11 with a constant `y0` (start: the lowest Y) and per-peak starts from those heights and widths.
+  peak, heights and FWHM are measured above the lowest point of the data, or below the highest one when the
+  picked peaks point down: 11.10), then the multi-peak fit
+  of 11 with a constant `y0` (start: that lowest or highest Y) and per-peak starts from those heights and widths.
   Results go where the Peak Analyzer's go (the result sheet, one row per peak in X order, the fit
   curve column beside the data, then a column "Peak k of ..." per peak: that peak on the fitted
   baseline `y0`), and the curves are drawn on the graph as lines: each peak in blue, green, orange
@@ -1130,6 +1131,97 @@ that is known exactly, missing rows, flat data and data without a solution.
 Not measured: Min&Max areas, which end Origin starts from on a kinetic energy scale, Origin's number of Shirley
 passes, its integration rule, the Adjustable Parameter that its Auto box gives, and what the peak goals do with
 the Final Height.
+
+### 11.10 Further quantities, windows, functions, bounds and properties (T800, not measured)
+
+This follows OriginLab's published pages Peak Analyzer: Integrate Peaks, Fit Peaks and Find Peaks, the page
+of each Peak Analyzer function, and the FAQ on a missing gravity centre. Nothing here was compared with a
+running Origin. Everything is off by default: the default sheets and limits are those of 11.1 and 11.8.
+
+**Integrate Peaks** (`IntegralSpec` in `crates/core/src/analysis/peakresults.rs`):
+
+- More columns, after Height in `Integration_Result1` and after the limits in the command line's table: *Curve
+  Area* (the whole curve from the baseline or from Y = 0; the same for every peak of a column or region, but
+  with Min&Max in both directions the curve from the peak's own level), *Left
+  Half Width* and *Right Half Width* (from the centre to the crossing at half height below and above it in
+  X; their sum is FWHM) and *Centroid* (`int x F / int F` over the integrated stretch, exact for the straight
+  pieces between the points; empty when the area is only the rounding of parts that cancel).
+- **Fix Width For All Peaks** (`--window-width LEFT:RIGHT`): from the centre less the left half width to the
+  centre plus the right one, in X units, cut at the ends of the data. The curve is interpolated at the two
+  ends. Windows may overlap; a point in two windows counts in both areas (Argos's reading). FWHM and the half
+  widths then come from the curve up to the valleys, not from the window.
+- **Width by Anchor Points** (`--limits anchor-points`): from the nearest baseline anchor on the left of the
+  centre to the nearest one on the right, or to the end of the data. It needs a baseline made of anchor points.
+- **Integrate From Y=0** (`--from-zero`): areas, percentages, centroid and the running area use the data
+  instead of the corrected curve. Heights, widths and limits stay those above the baseline.
+- **Number of Ranges to Integrate** (`--first-peaks N`): the first N peaks in row order, of every region. The
+  limits are those found with all peaks.
+- For falling X the percentages are positive now, as the areas are; they were negative before.
+
+**Functions.** The fit takes each of the 28 functions of Origin's Peak Analyzer (`crates/fit/src/peak_shapes.rs`):
+Gauss, Lorentz, Voigt, Asym2Sig, Bigaussian, BWF, CCE, ConsGaussian, DoniachSunjic, ECS, FraserSuzuki, GaussAmp,
+Gaussian, Gaussian_LorenCross, GaussMod, GCAS, HVL, InvsPoly, LogNormal, PearsonVII, PsdVoigt1, PsdVoigt2, Pulse,
+SchulzFlory, Sine, SineDamp, SineSqr, Weibull3. The formulas, parameter names and their order are the published
+ones; `y0` (and the slope `m`) belong to all peaks together. FraserSuzuki is taken from its help page, because
+the function file is defective (fdf-format.md).
+
+- Starting values come from the found centre, height, FWHM and the two half widths, which tell to which side a
+  peak leans (Argos's own; Origin's starting values are not published).
+- With the baseline mode None, `y0` starts at the lowest value for upward peaks, at the highest for downward ones and
+  at 0 for a mixture of found peaks. With given centres (Multiple Peak Fit) the data tell the direction, one for all
+  peaks: downward when the curve rises more than it falls on the way from each centre to the middle between it and
+  its neighbours, taking the side where it does so less. Heights and widths are then measured below the highest point.
+- Widths stay above 1e-4 of their start. Amplitudes stay at 0 or above for ECS, PearsonVII, Sine, SineDamp and
+  Pulse, where Origin's functions have that bound. More bounds keep a function defined (PearsonVII: m from
+  0.501 to 170).
+- The peaks of ConsGaussian share `w1` and `w2`. With one peak `w2` is held at 0, since one centre cannot tell
+  the two apart.
+- LogNormal and SchulzFlory refuse a peak at X of 0 or below; the five functions above refuse a negative one.
+- *Fit center* and *Fit height* are the maximum of the curve, which is beside `xc` for a skewed function.
+- A name that ends in a digit gets two underscores before the peak number: `w1__2` is `w1` of peak 2.
+- The sheet **Peak_Parameters1** (and the command line) lists every parameter with its standard error when a peak
+  is not Gauss, Lorentz or Voigt, or on request (`--parameters`). The layout is Argos's own.
+
+**Preset Bounds** (Find Peaks page, goal Fit Peaks; `--center-bounds`, `--width-bounds`, `--amplitude-bounds`,
+`--bounds-percent`): how far the centre, every width parameter and the height or area may go below and above
+their starting values, as differences or as percentages of the size of the starting value. The page does not
+say what a percentage of a centre refers to; Argos takes the centre's own value. The centre is the parameter
+`xc`, whose starting value is the found centre for Gauss, Lorentz and Voigt; a skewed function has its maximum
+(*Fit center*) beside `xc`, so that one is not bounded itself. Shape parameters
+(asymmetry, mixing) have no preset bounds. A width bound with ConsGaussian is refused.
+
+**Properties** (Fit Peaks page; `--properties`, `--width-at`, `--area-above`, `--area-to`), columns after *Fit area %*
+with Origin's report names (`crates/fit/src/peak_properties.rs`), all without the baseline:
+
+| Column | Value |
+|---|---|
+| Area FitT, Area FitTP | the integral of the fitted function from the first to the last X, and its share of the sum over the peaks |
+| Area Intg, Area IntgP | the trapezoid area of the fitted peak at the X of the data, and its share |
+| Center Grvty | `m1' = int x F / int F` |
+| WidthAtP (p%), AreaAbove (p%) | the width at, and the area above, p % of the height |
+| CumArea (d) | the area from minus infinity to the maximum plus d |
+| Variance, Moment3, Moment4 | the central moments `m2`, `m3`, `m4` |
+| Skew, Excess | `m3 / m2^1.5`, `m4 / m2^2 - 3` |
+| Resolution | `(xc2 - xc1) / (0.5 (w1 + w2))` to the next peak in X; empty for the last one |
+
+Integrals run from minus to plus infinity, in closed form where there is one and by adaptive quadrature
+otherwise (Origin's Accurate Mode; there is no Speed Mode). A value that does not exist stays empty, and a
+note says so: moments of Lorentz, Voigt and the pseudo-Voigts, of PearsonVII with a small `m`, and the
+area of BWF, DoniachSunjic and the sines. Origin's FAQ says the same of the gravity centre of PearsonVII.
+The page does not define the *constructed base widths* of Resolution. Argos takes the distance between the feet of
+the tangents at the steepest points of both sides (4 standard deviations for a Gauss). It is compared with mpmath for a
+rise 1e-5 times as long as the decay, and at a corner of GCAS (`tools/peak-base-width-ref.py`).
+
+**Checked** against mpmath (all properties of 25 functions, `tools/peak-shapes-ref.py`; relative error below
+1e-9), scipy (`curve_fit` of two GaussMod peaks, `tools/peak-shapes-fit-ref.py`) and numpy (windows, half widths,
+centroid, `tools/peak-integration-ref.py`). Every function except the sines finds three noisy peaks again.
+
+**Not measured**, only Origin can tell: the exact long names of the new Integration_Result columns except
+*Centroid* (read in a published picture), what Origin does with overlapping fixed windows, its starting values, what a
+percentage bound of the centre refers to, and the base width of Resolution.
+
+**Not done:** Adjust on Preview Graph, Show Integrated Area and Peak Index Tag, the integral curve destinations,
+Y Maximum, Speed Mode, the choice and order of the default columns, and shared or fixed parameters between peaks.
 
 ## 12. Data manipulation tools and Median Filter (Argos's own rules, not measured, except 12.1 to 12.3)
 
@@ -1568,10 +1660,16 @@ Observed (Origin, `re-workspace/scratch/fft/f1..f4.out.txt`, 5, 7, 8 and 9 point
 - SSA is MSA times N, TISA is SSA times the interval. dB is `20 log10(amplitude)`.
 - Phase in degrees from atan2, unwrapped in row order (after the shift): a step of more than 180
   degrees is corrected by multiples of 360, so 0 can become 360 in a shifted two-sided result.
+  Argos (T765, not measured): a real or imaginary part below 16 double precision steps of the largest
+  `|X|` is rounding noise and counts as 0 here, so a frequency that is not in the signal has the phase 0
+  and a negative real value 180. The parts themselves are written as computed.
 - Windows, symmetric over N points (c = (N-1)/2): Welch `1 - ((n-c)/((N+1)/2))^2`, Triangular
-  `1 - |n-c|/(N/2)`, Bartlett `1 - |n-c|/c`, Hanning `0.5 - 0.5 cos(2 pi n/(N-1))`, Hamming
+  `1 - |n-c|/(N/2)` for an even N (measured) and `1 - |n-c|/((N+1)/2)` for an odd N (documented on
+  <https://docs.originlab.com/origin-help/fft1-algorithm/>, not measured; Argos used N/2 until T765, also for
+  segments of an odd length in Coherence and STFT), Bartlett `1 - |n-c|/c`, Hanning `0.5 - 0.5 cos(2 pi n/(N-1))`, Hamming
   `0.54 - 0.46 cos(...)`, Blackman `0.42 - 0.5 cos(...) + 0.08 cos(4 pi n/(N-1))`. Correction
-  Amplitude multiplies by `N / sum w`, Power by `sqrt(N / sum w^2)`.
+  Amplitude multiplies by `N / sum w`, Power by `sqrt(N / sum w^2)`. One point has the weight 1; two points
+  under Bartlett, Hanning or Blackman both have the weight 0, and Argos refuses them.
 - `<Auto>` interval: called from LabTalk with a column (`col(B)`, a range `[Book]Sheet!B`) Origin
   used 1 although the sheet has an X column with step 0.5; an XY range `(1,2)` is read as real and
   imaginary parts, not as X and Y. Argos's Auto takes the mean X step of the input's X column (1
@@ -1580,10 +1678,29 @@ Observed (Origin, `re-workspace/scratch/fft/f1..f4.out.txt`, 5, 7, 8 and 9 point
 Argos: `argos_calc::fft_spectrum`, `Tool::Fft(FftSpec)`; a new sheet `FFT<n>` with the eight columns
 per input (Amplitude in the input's unit, Phase in degrees). Trailing missing values are dropped, a
 missing value inside is refused, as Origin 2016's `fft1` refuses it (no output; T673, 2026-12-08). Command line:
-`argos analyze fft FILE --y B [--interval D]
-[--window ...] [--correction none|amplitude|power] [--normalize] [--two-sided] [--no-shift]
-[--no-unwrap] [--science] [--power msa|ssa|tisa]`. Not built: complex input, IFFT, 2D FFT, the
-graphs Origin makes with the result.
+`argos analyze fft FILE --y B [--imaginary C] [--interval D]
+[--window ...] [--correction none|amplitude|power] [--normalize] [--two-sided|--one-sided] [--no-shift]
+[--no-unwrap] [--science] [--power msa|ssa|tisa] [--graphs KINDS]`. The 2D FFT is in matrices.md 7e.
+
+**Complex signals** (T765; documented on <https://docs.originlab.com/origin-help/fft1-dialog/> and
+<https://docs.originlab.com/x-function/ref/fft1/>, not measured): the input may be two columns, the real and the
+imaginary part. The spectrum type `<auto>` is one-sided for a real and two-sided for a complex signal, and an imaginary
+part of zeros makes a real signal. Argos: `FftSpec::imaginary`, a second column for all inputs, read row by row.
+
+- One-sided for a complex signal is refused: its negative frequencies are not the mirror image of the positive ones. The
+  pages do not say what Origin gives.
+- Every row of the signal needs both parts. A row where one of them is missing or masked is refused with its number.
+- `X_k` is the DFT of `a + i b`; Science uses `e^(+2 pi i k n / N)`. For a complex signal that is not the conjugate.
+
+**Result graphs** (T765; documented on the same page, not measured): Origin's flags are Real, Imaginary, Amplitude and
+Phase, Real and Imaginary, Magnitude, Amplitude, Phase, Power, dB and Power and Phase, most of them on, all on one graph
+sheet of the result book. Argos makes a graph window for each kind that is asked for (`FftSpec::graphs`), none by default:
+black lines against the frequency, the two-part kinds in two stacked panels, Real and Imaginary in one panel with a legend.
+
+An FFT or IFFT can be recalculated (Recalculate Auto or Manual): the result follows both parts, the graphs are not made
+again and show the new values.
+
+Not built: the Gaussian and Kaiser windows of later versions of Origin, and the complex column of the result sheet.
 
 ### 15.1 IFFT (`ifft1`)
 
@@ -1600,7 +1717,18 @@ test `inverse_fft_matches_origin`):
 - Shift on (the default) treats the input as shifted the way FFT writes it and puts it back in FFT
   order first; on an unshifted spectrum this gives a rotated (complex) result, as Origin's does.
 - Only the real part given: the imaginary part is 0.
-- The default window gave the same numbers as Rectangle; windows are not offered in Argos's IFFT.
+- The default window gave the same numbers as Rectangle, which is also the default in Argos. (The reference page lists
+  Hamming.)
+- Window and correction (T765; documented on <https://docs.originlab.com/origin-help/ifft1-dialog/>, not measured): the
+  rows of the spectrum are multiplied by the window before the transform. The pages do not say whether Origin does so
+  before or after it undoes the shift; Argos takes the rows as they are given, so the window peaks at the zero frequency
+  of a shifted spectrum.
+- Undo the window of the FFT (`undo_window`) is Argos's own addition: window and correction are those of the FFT, and the
+  result is divided by them. Origin's pages say that the signal comes back only when both use Rectangle and the spectrum
+  is two-sided. Where the window is 0 (the ends of Bartlett, Hanning and Blackman) the FFT does not hold the value: the
+  row stays missing, and a note says which. Beside such an end the window is small, and the rounding error of a row is
+  that of the FFT divided by the window (about 1e-16 of the largest value over w).
+- A normalized FFT (`X/N`) is not multiplied by N again.
 - Unwrap: a step of exactly -180 degrees gains 360 (0, 180, 0 became 0, 180, 360) but +180 is kept;
   Argos's FFT uses the same rule. A portability regression (2026-11-14) showed Linux
   returning -179.99999999999997 for a half-turn. The shared unwrap routine reduces steps
@@ -1613,7 +1741,8 @@ Argos: `argos_calc::ifft_spectrum`, `Tool::Ifft(IfftSpec)`; the input columns ar
 imaginary part a chosen column read row by row (the window suggests the column right after the
 input, as in an FFT result sheet). Auto takes the X step of the input (the frequency step of an FFT
 result). Command line: `argos analyze ifft FILE --y Real [--imaginary Imag] [--interval D]
-[--no-shift] [--no-unwrap] [--science]`.
+[--no-shift] [--no-unwrap] [--science] [--window ...] [--correction ...] [--undo-window] [--graphs KINDS]`, with the kinds
+amplitude-phase (Origin's default), real, imaginary, amplitude and phase. Missing values are refused as in the FFT.
 
 ### 15.2 FFT Filters (`fft_filters`)
 

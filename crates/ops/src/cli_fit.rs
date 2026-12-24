@@ -45,6 +45,7 @@ pub fn fit_spec(a: &FitArgs) -> FitSpec {
         find_y: (!a.find_y.is_empty()).then(|| a.find_y.clone()),
         find_x_columns: a.find_x_columns,
         find_limits: a.find_ci,
+        residuals: a.residual.spec(),
         y: a.y.clone(),
         book: a.book.clone(),
         sheet: a.sheet.clone(),

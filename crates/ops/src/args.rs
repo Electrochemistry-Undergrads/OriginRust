@@ -247,11 +247,11 @@ pub struct FitArgs {
     /// Mallows Cp, AIC and BIC; the table goes to a new sheet BestSubsets<n>.
     #[arg(long, requires = "regress")]
     pub best_subsets: bool,
-    /// Compare --model with this model (a model as for --model) on the first Y column: AICc,
+    /// Compare --model with this model (a model as for --model) on the first Y column: AIC,
     /// Akaike weights, BIC and the F-test.
     #[arg(long, value_name = "MODEL", conflicts_with_all = ["rank", "global"])]
     pub compare: Option<String>,
-    /// Rank these built-in functions on the first Y column by AICc (comma-separated names).
+    /// Rank these built-in functions on the first Y column by AIC (comma-separated names).
     #[arg(long, value_delimiter = ',', value_name = "FUNCTIONS", conflicts_with = "global")]
     pub rank: Vec<String>,
     /// Do not scale the parameter errors by sqrt(reduced chi-square) (Origin's default is to scale;
@@ -312,6 +312,8 @@ pub struct FitArgs {
     /// With --find-x or --find-y: add the 95 % confidence limits.
     #[arg(long)]
     pub find_ci: bool,
+    #[command(flatten)]
+    pub residual: crate::fit_residuals::ResidualArgs,
     /// Y columns to fit, comma-separated short or long names; each is fitted on its own
     /// (default: the columns a plot of the sheet would show).
     #[arg(short, long, value_delimiter = ',')]
@@ -1930,6 +1932,24 @@ pub enum FftWindowArg {
     Blackman,
 }
 
+/// Graphs of an FFT result.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum FftGraphArg {
+    /// The amplitude above the phase.
+    AmplitudePhase,
+    /// The power above the phase.
+    PowerPhase,
+    /// Both parts in one panel.
+    RealImaginary,
+    Real,
+    Imaginary,
+    Magnitude,
+    Amplitude,
+    Phase,
+    Power,
+    Db,
+}
+
 /// FFT window correction.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
 pub enum FftCorrectionArg {
@@ -2118,14 +2138,8 @@ pub enum BaselineGoalKind {
 pub enum PeakLimitKind {
     Baseline,
     HalfHeight,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
-pub enum PeakFitKind {
-    Gauss,
-    Lorentz,
-    /// Origin's Voigt: a Gauss of FWHM wG convolved with a Lorentz of FWHM wL.
-    Voigt,
+    /// Origin's Width by Anchor Points: the baseline anchor points on both sides of the peak.
+    AnchorPoints,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
@@ -2285,6 +2299,10 @@ pub enum AnalyzeTool {
     Fft {
         #[command(flatten)]
         target: TargetArgs,
+        /// The column with the imaginary part of the signal (without it the signal is real). A complex signal gives a
+        /// two-sided spectrum.
+        #[arg(long)]
+        imaginary: Option<String>,
         /// Sampling interval; by default the X step of the column (1 without an X column).
         #[arg(long)]
         interval: Option<f64>,
@@ -2298,6 +2316,9 @@ pub enum AnalyzeTool {
         /// All frequencies instead of 0 to the Nyquist frequency.
         #[arg(long)]
         two_sided: bool,
+        /// Insist on 0 to the Nyquist frequency (the default for a real signal): refused for a complex one.
+        #[arg(long, conflicts_with = "two_sided")]
+        one_sided: bool,
         /// Two-sided: keep the FFT order instead of putting zero in the middle.
         #[arg(long)]
         no_shift: bool,
@@ -2308,6 +2329,9 @@ pub enum AnalyzeTool {
         science: bool,
         #[arg(long, value_enum, default_value_t = FftPowerArg::Msa)]
         power: FftPowerArg,
+        /// Make these graphs of each result, comma-separated.
+        #[arg(long, value_enum, value_delimiter = ',', value_name = "KINDS")]
+        graphs: Vec<FftGraphArg>,
     },
     /// The inverse FFT of each column as the real part of a spectrum (Origin's Signal Processing >
     /// FFT > IFFT): time, real, imaginary, amplitude and phase in a new sheet.
@@ -2328,6 +2352,19 @@ pub enum AnalyzeTool {
         /// The +1 sign convention of the forward transform.
         #[arg(long)]
         science: bool,
+        /// Multiply the rows of the spectrum by this window before the transform; with --undo-window the window that
+        /// the FFT used.
+        #[arg(long, value_enum, default_value_t = FftWindowArg::Rectangle)]
+        window: FftWindowArg,
+        #[arg(long, value_enum, default_value_t = FftCorrectionArg::Amplitude)]
+        correction: FftCorrectionArg,
+        /// Divide the result by the window and correction of the FFT, to get the original signal back. Rows where the
+        /// window is 0 (the ends of Bartlett, Hanning and Blackman) are lost and stay missing.
+        #[arg(long)]
+        undo_window: bool,
+        /// Make these graphs of each result, comma-separated: amplitude-phase, real, imaginary, amplitude or phase.
+        #[arg(long, value_enum, value_delimiter = ',', value_name = "KINDS")]
+        graphs: Vec<FftGraphArg>,
     },
     /// Filter each column in the frequency domain (Origin's Signal Processing > FFT Filters), the
     /// result beside it. Frequencies left out take Origin's automatic values.
@@ -2960,22 +2997,26 @@ pub enum AnalyzeTool {
         #[command(flatten)]
         more: Box<PeakBaselineArgs>,
         /// Where a peak starts and ends: baseline (where the corrected curve reaches the baseline
-        /// or the valley to the next peak) or half-height.
+        /// or the valley to the next peak), half-height, or anchor-points (the anchor points of the
+        /// anchors, second-derivative and minima baselines).
         #[arg(long, value_enum)]
         limits: Option<PeakLimitKind>,
         /// Add area, area percent, FWHM and limits of every peak.
         #[arg(long)]
         integrate: bool,
         /// Fit all peaks together (sum of peaks, started at the found peaks) and report each one.
-        #[arg(long, value_enum)]
-        fit: Option<PeakFitKind>,
+        #[arg(long, value_name = "FUNCTION", ignore_case = true, value_parser = crate::peak_options::shape_parser())]
+        fit: Option<argos_core::analysis::PeakShape>,
         /// Baseline of the multi-peak fit.
         #[arg(long, value_enum, default_value_t = PeakFitBaselineKind::Linear)]
         fit_baseline: PeakFitBaselineKind,
         /// A function per peak, in the order found, comma-separated (for example gauss,voigt);
         /// peaks beyond the list take the --fit function.
-        #[arg(long, value_enum, value_delimiter = ',', requires = "fit")]
-        fit_shapes: Vec<PeakFitKind>,
+        #[arg(long, value_name = "FUNCTIONS", ignore_case = true, value_delimiter = ',', requires = "fit",
+            value_parser = crate::peak_options::shape_parser())]
+        fit_shapes: Vec<argos_core::analysis::PeakShape>,
+        #[command(flatten)]
+        results: Box<crate::peak_options::PeakResultArgs>,
     },
     /// Descriptive statistics of each column. By default N, missing, mean, SD, SEM, sum, minimum, quartiles
     /// and maximum; --all adds IQR, variance, skewness, kurtosis, CV and the confidence limits of the mean, --add

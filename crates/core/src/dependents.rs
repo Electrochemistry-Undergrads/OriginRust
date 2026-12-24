@@ -37,7 +37,7 @@ impl Project {
             }
         }
         for link in &self.analysis_links {
-            if link.columns.iter().any(|c| own.contains(c)) {
+            if link.sources().iter().any(|c| own.contains(c)) {
                 for o in &link.outputs {
                     if let Some((b, _, _)) = self.locate(*o)
                         && b.id != id

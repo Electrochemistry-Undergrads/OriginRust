@@ -1781,6 +1781,7 @@ struct FitArgs {
     find_y: Option<Vec<f64>>,
     find_x_columns: Option<usize>,
     find_limits: Option<bool>,
+    residual_analysis: argos_ops::fit_residuals::ResidualSpec,
     compare_with: Option<String>,
     rank: Vec<String>,
     global: Option<GlobalArgs>,
@@ -1834,6 +1835,7 @@ fn fit_spec(a: &FitArgs, project: &Project, fdf: Option<PathBuf>) -> Result<FitS
     spec.find_y = a.find_y.clone();
     spec.find_x_columns = a.find_x_columns.unwrap_or(1);
     spec.find_limits = a.find_limits == Some(true);
+    spec.residuals = a.residual_analysis.clone();
     if let Some(g) = &a.global {
         spec.global = true;
         spec.share = g.share.clone();
@@ -1900,9 +1902,34 @@ fn fit_json(project: &Project, o: &argos_core::fitting::FitOutcome) -> Value {
             .iter()
             .map(|t| json!({"sheet": t.sheet, "columns": t.columns, "rows": t.rows}))
             .collect::<Vec<_>>(),
+        "residual_analysis": o.residuals.as_ref().map(|r| residual_json(project, o.book, r)),
         "derived": o.derived.iter().map(|(n, v)| json!({"name": n, "value": v})).collect::<Vec<_>>(),
         "warnings": r.warnings,
         "message": o.message,
+    })
+}
+
+/// The residual analysis of a fit: the values themselves are in the columns and sheets it names.
+fn residual_json(project: &Project, book: WindowId, r: &argos_core::fitting::ResidualOutcome) -> Value {
+    let outliers = r.outliers.as_ref().map(|list| {
+        list.iter()
+            .map(|o| {
+                json!({"row": o.row, "x": o.x, "y": o.y, "fitted": o.fitted, "residual": o.regular,
+                    "standardized": o.standardized, "studentized": o.studentized})
+            })
+            .collect::<Vec<_>>()
+    });
+    json!({
+        "columns": r.columns.iter().map(|(_, id)| qualified(project, *id)).collect::<Vec<_>>(),
+        "outliers": outliers,
+        "outlier_sheet": r.outlier_sheet.map(|i| sheet_name(project, book, i)),
+        "lack_of_fit": r.lack_of_fit.map(|l| json!({
+            "lack_df": l.lack_df, "lack_ss": l.lack_ss, "lack_ms": l.lack_ms, "pure_df": l.pure_df,
+            "pure_ss": l.pure_ss, "pure_ms": l.pure_ms, "f": l.f_value, "prob": l.prob_f,
+        })),
+        "statistics": r.statistics.iter().map(|(n, v)| json!({"name": n, "value": v})).collect::<Vec<_>>(),
+        "plot_sheet": r.plot_sheet.map(|i| sheet_name(project, book, i)),
+        "graphs": r.graphs.iter().filter_map(|g| project.graph(*g)).map(|g| g.name.clone()).collect::<Vec<_>>(),
     })
 }
 
@@ -1962,6 +1989,7 @@ fn fit(s: &mut Ctx, a_raw: &Value) -> Res {
                 "statistics": {"n": r.stats.n_points, "dof": r.stats.dof, "rss": r.stats.rss,
                     "reduced_chi2": r.stats.reduced_chi_sqr, "r2": r.stats.r_squared,
                     "adj_r2": r.stats.adj_r_squared, "pearson_r": r.stats.pearson_r, "iterations": r.stats.iterations},
+                "residual_analysis": o.residuals.as_ref().map(|r| residual_json(project, o.book, r)),
                 "anova": r.anova, "warnings": r.warnings, "message": o.message,
             }]})
         }

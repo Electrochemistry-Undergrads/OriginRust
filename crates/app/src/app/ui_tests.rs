@@ -41,6 +41,7 @@ mod fill_sidelines;
 mod fit_datasets;
 mod fit_find_xy;
 mod fit_library;
+mod fit_residuals;
 mod format_bar_rest;
 mod format_clip;
 mod format_clip_persistence;
@@ -78,6 +79,7 @@ mod object_rgb;
 mod offset_multipliers;
 mod parallel;
 mod peak_baselines;
+mod peak_results;
 mod power;
 mod recent;
 mod recent_lists;
@@ -1264,7 +1266,9 @@ fn the_fit_window_has_origins_tabs_pages_and_lower_panel() {
     for tab in ["Settings", "Code", "Parameters", "Bounds"] {
         h.get_by_label(tab);
     }
-    for page in ["Function Selection", "Data Selection", "Fitted Curves", "Find X/Y", "Advanced", "Output"] {
+    for page in
+        ["Function Selection", "Data Selection", "Fitted Curves", "Residual Plots", "Find X/Y", "Advanced", "Output"]
+    {
         h.get_by_label(page);
     }
     for tab in ["Fit Curve", "Residual", "Formula", "Messages"] {
@@ -1965,6 +1969,53 @@ fn ifft_opens_from_signal_processing_and_takes_the_next_column_as_the_imaginary_
     assert_eq!(sheet.columns[1].comments, "IFFT of B + i C");
 }
 
+/// T765: the imaginary part of the signal, a graph on request, and an inverse that undoes the window of the FFT.
+#[test]
+fn a_complex_signal_goes_through_fft_and_back() {
+    let window = |h: &mut Harness<'static, ArgosApp>, name: &str| {
+        h.get(By::new().role(egui::accesskit::Role::ComboBox).value("Rectangle")).click();
+        settle(h);
+        click(h, name);
+    };
+    let mut h = start(vec![data_file("fft-complex")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    menu_path(&mut h, &["Analysis", "Signal Processing", "FFT", "FFT..."]);
+    click(&mut h, "The input is the real part; imaginary part from");
+    window(&mut h, "Hamming");
+    h.get_by_label("Amplitude/Phase").scroll_to_me();
+    settle(&mut h);
+    click(&mut h, "Amplitude/Phase");
+    let graphs = project(&h).graphs().count();
+    click(&mut h, "OK");
+    assert_eq!(project(&h).graphs().count(), graphs + 1);
+    let b = project(&h).workbooks().next().unwrap().clone();
+    let at = b.sheets.iter().position(|s| s.name.starts_with("FFT")).expect("a result sheet");
+    let sheet = &b.sheets[at];
+    assert_eq!(sheet.columns.len(), 8, "the imaginary part is not a signal of its own");
+    assert_eq!(sheet.columns[1].comments, "FFT of B + i C");
+    let n = b.sheets[0].columns[1].numeric().unwrap().len();
+    assert_eq!(sheet.columns[1].numeric().unwrap().len(), n, "two-sided");
+
+    show_window(&mut h, "Book1 - sample.csv");
+    click(&mut h, &sheet.name);
+    menu_path(&mut h, &["Analysis", "Signal Processing", "FFT", "IFFT..."]);
+    let undo = "Undo the window of the FFT";
+    assert!(h.get_by_label(undo).accesskit_node().is_disabled(), "there is no window to undo yet");
+    window(&mut h, "Hamming");
+    h.get_by_label(undo).scroll_to_me();
+    settle(&mut h);
+    click(&mut h, undo);
+    click(&mut h, "OK");
+    let p = project(&h);
+    let back =
+        p.workbooks().next().unwrap().sheets.iter().find(|s| s.name.starts_with("IFFT")).expect("a result sheet");
+    assert_eq!(back.columns[1].comments, "IFFT of B + i C, Hamming window undone");
+    for i in [1, 2] {
+        let (got, want) = (back.columns[i].numeric().unwrap(), b.sheets[0].columns[i].numeric().unwrap());
+        assert!(got.iter().zip(want).all(|(a, b)| (a - b).abs() < 1e-12 * b.abs().max(1.0)), "{got:?} vs {want:?}");
+    }
+}
+
 #[test]
 fn decimation_opens_from_signal_processing_and_writes_the_kept_points_to_a_new_sheet() {
     let mut h = start(vec![data_file("decimate")]);
@@ -2469,7 +2520,8 @@ fn peak_analyzer_fits_the_found_peaks_with_voigt() {
     for _ in 0..4 {
         click(&mut h, "Next");
     }
-    assert!(has_label(&h, "Voigt"), "the Fit Peaks page offers Voigt");
+    h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Function").click();
+    settle(&mut h);
     click(&mut h, "Voigt");
     // The first peak gets its own function, Gauss; the second keeps Voigt.
     click(&mut h, "Add Peak Function");

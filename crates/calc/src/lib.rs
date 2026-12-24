@@ -138,7 +138,7 @@ pub use dunnett::{dunnett_cdf, dunnett_critical, dunnett_loadings, dunnett_p};
 pub use envelope::{Envelope, EnvelopeError, EnvelopeOptions, EnvelopeType, envelope, extreme_points, natural_spline};
 pub use fft::{
     FftFilterOptions, FftFilterType, FftOptions, FftResult, FftWindow, IfftOptions, IfftResult, PowerNorm,
-    WindowCorrection, fft_filter, fft_spectrum, fft_window, ifft_spectrum,
+    WindowCorrection, fft_filter, fft_spectrum, fft_spectrum_complex, fft_window, ifft_spectrum,
 };
 pub use fir::{
     FirFilter, FirMethod, FirSpec, FirWindow, MAX_FIR_ORDER, MagnitudeUnit, firls, firwin, kaiser_beta, kaiserord,
@@ -180,8 +180,8 @@ pub use partcorr::{PartialCorr, PartialCorrError, partial_correlation};
 pub use pca::{EigenTest, Pca, PcaError, PcaOptions, pca};
 pub use peakchain::{
     BaselineStat, ChainBaseline, ChainError, ChainOptions, ChainResult, FindMethod, FindOptions, LimitMode, PeakInfo,
-    analyze_peaks, analyze_peaks_at, auto_minima_anchors, end_points_weighted_anchors, find_peak_indices,
-    integrate_peaks, second_derivative_anchors, straight_line,
+    analyze_peaks, analyze_peaks_at, analyze_peaks_from_zero, auto_minima_anchors, end_points_weighted_anchors,
+    find_peak_indices, integrate_peaks, second_derivative_anchors, straight_line,
 };
 pub use peaks::{PeakDirection, PeakFilter, PeakOptions, PeakResult, find_peaks};
 pub use poisson::{

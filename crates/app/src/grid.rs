@@ -642,8 +642,7 @@ fn row_header_width(sheet: &Worksheet) -> f32 {
 }
 /// Empty rows shown below the data so that new values can be typed in.
 const SPARE_ROWS: usize = 30;
-/// The rows a new (empty) sheet shows: Origin 2016's `newbook` has 32 (`wks.nrows`, T295).
-const NEW_SHEET_ROWS: usize = 32;
+use argos_core::worksheet::NEW_SHEET_ROWS;
 
 /// How many rows the grid shows, including any explicitly allocated blank rows.
 pub(crate) fn shown_rows(sheet: &Worksheet) -> usize {

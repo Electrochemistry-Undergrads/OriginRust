@@ -5,6 +5,9 @@ use crate::column::{Column, Designation, default_short_name};
 use crate::ids::{ColumnId, WindowId};
 use serde::{Deserialize, Serialize};
 
+/// The rows a new (empty) sheet has: Origin 2016's `newbook` has 32 (`wks.nrows`, T295).
+pub const NEW_SHEET_ROWS: usize = 32;
+
 /// The most rows or columns that can be frozen (Origin: "an index between 1 and 10").
 pub const MAX_FROZEN: u8 = 10;
 

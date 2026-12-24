@@ -2139,6 +2139,14 @@ fn paint_scroll_bars(painter: &egui::Painter, rect: Rect, page: Vec2, zoom: Zoom
     }
 }
 
+/// The menu context of a layout page window's right-click menus (T237).
+pub(crate) fn layout_context(layout: WindowId) -> MenuContext<'static> {
+    let mut c = graph_context(layout, 0, GraphTool::default());
+    c.kind = WindowKind::Layout;
+    c.graph = None;
+    c
+}
+
 /// The menu context of a graph window's own menus.
 fn graph_context(graph_id: WindowId, layer: usize, tool: GraphTool) -> MenuContext<'static> {
     MenuContext {

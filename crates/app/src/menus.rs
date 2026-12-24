@@ -280,6 +280,8 @@ pub enum Cmd {
     LayoutAddShape(argos_core::layout_page::LayoutShape, bool),
     /// Layout > Export Page as Image... (T237 slice 3).
     LayoutExport,
+    /// Rotate Page in a layout page's right-click menu (T237).
+    LayoutRotate,
     /// Format > Layout Page... [F2] (T237 slices 4 and 6).
     LayoutPageSetup,
     /// File > Import > Binary 2D Array... (T199).
@@ -1173,6 +1175,15 @@ fn base(kind: WindowKind) -> Vec<Menu> {
                 vec![
                     item("Add &Graph...", Cmd::LayoutAddGraph),
                     item("Add &Worksheet...", Cmd::LayoutAddSheet),
+                    sep(),
+                    grey("Set Picture Holder"),
+                    grey("Clear Picture Holder"),
+                    sep(),
+                    grey("New Table..."),
+                    sep(),
+                    grey("Global Speed Control"),
+                    sep(),
+                    // Origin adds these with its Tools toolbar; Argos lists them here.
                     item("Add &Text...", Cmd::LayoutAddText),
                     item("Add &Rectangle", Cmd::LayoutAddShape(argos_core::layout_page::LayoutShape::Rectangle, false)),
                     item("Add &Ellipse", Cmd::LayoutAddShape(argos_core::layout_page::LayoutShape::Ellipse, false)),
@@ -3643,6 +3654,31 @@ fn sheet_view_entry(sheet: &argos_core::Worksheet, switch: argos_core::sheet_vie
     item(&format!("{tick}{}", switch.name()), Cmd::Sheet(SheetOp::ToggleView(switch)))
 }
 
+/// The right-click menu of a layout page (`on_page`) or of the grey ground round it: Origin's
+/// lists (measured 2026-12-23, layout-page spec).
+pub fn layout_context_menu(on_page: bool) -> Vec<Entry> {
+    // Argos does not paste onto a layout page yet.
+    let mut v = vec![grey_keyed("Paste", ctrl(Key::V))];
+    v.push(grey_keyed("Paste Link", ctrl_alt(Key::V)));
+    v.push(grey("Paste Link Transpose"));
+    v.push(item("Add Text...", Cmd::LayoutAddText));
+    v.extend(greys(&["Insert Images From Files...", "Insert OLE Object", "-", "Copy Format"]));
+    v.push(grey("Save Format as Theme..."));
+    v.push(sep());
+    if on_page {
+        v.push(item("Add Graph...", Cmd::LayoutAddGraph));
+        v.push(item("Add Worksheet...", Cmd::LayoutAddSheet));
+        v.push(grey("New Table..."));
+    } else {
+        v.push(grey("Print View"));
+        v.push(item("Rotate Page", Cmd::LayoutRotate));
+        v.push(grey_keyed("Copy Page", ctrl(Key::J)));
+        v.extend(greys(&["-", "Global Speed Control", "-"]));
+        v.push(keyed("Properties...", plain_key(Key::F2), Cmd::LayoutPageSetup));
+    }
+    v
+}
+
 /// Draws a list of entries into a context menu.
 pub fn show_context(ui: &mut egui::Ui, entries: &[Entry], c: &MenuContext, actions: &mut Vec<Action>) {
     // Origin shows a short form with a chevron; the long list scrolls when the screen is low.
@@ -3849,6 +3885,10 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
             (WindowKind::Layout, Some(id)) => Action::LayoutPageSetup { layout: id },
             _ => return Err("Activate a layout page first"),
         },
+        Cmd::LayoutRotate => match (c.kind, c.active) {
+            (WindowKind::Layout, Some(id)) => Action::LayoutRotate { layout: id },
+            _ => return Err("Activate a layout page first"),
+        },
         Cmd::LayoutExport => match (c.kind, c.active) {
             (WindowKind::Layout, Some(id)) => Action::LayoutExport { layout: id },
             _ => return Err("Activate a layout page first"),
@@ -3862,7 +3902,7 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
             _ => return Err("Activate a layout page first"),
         },
         Cmd::LayoutAddText => match (c.kind, c.active) {
-            (WindowKind::Layout, Some(id)) => Action::LayoutText { layout: id, index: None },
+            (WindowKind::Layout, Some(id)) => Action::LayoutText { layout: id, index: None, at: None },
             _ => return Err("Activate a layout page first"),
         },
         Cmd::LayoutAddSheet => match (c.kind, c.active) {

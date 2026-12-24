@@ -12,7 +12,7 @@ use crate::column::{Column, DEFAULT_WIDTH, Designation};
 use crate::condformat::CellStyles;
 use crate::ids::ColumnId;
 use crate::page_setup::PageSetup;
-use crate::worksheet::Worksheet;
+use crate::worksheet::{NEW_SHEET_ROWS, Worksheet};
 use std::collections::{BTreeSet, HashSet};
 use std::ops::Range;
 
@@ -34,6 +34,9 @@ pub struct PrintStyle {
     /// The line of "Page n of m" under the table; 0 for no page numbers.
     pub footer_h: f64,
     pub grid_pt: f64,
+    /// The look of a worksheet on a layout page (T237), with this height for the row of column
+    /// names; `None` for printing and pictures.
+    pub layout_head_h: Option<f64>,
 }
 
 impl Default for PrintStyle {
@@ -47,6 +50,23 @@ impl Default for PrintStyle {
             narrowest_col_w: 6.0,
             footer_h: 16.0,
             grid_pt: 0.5,
+            layout_head_h: None,
+        }
+    }
+}
+
+impl PrintStyle {
+    /// A worksheet on a layout page as Origin draws it (measured 2026-12-23): Arial 9 pt, rows of
+    /// 12 pt under an 18 pt row of column names, row headings 64.8 pt wide, columns 50.4 pt.
+    pub fn layout_page() -> Self {
+        PrintStyle {
+            font_pt: 9.0,
+            rownum_w: 64.8,
+            default_col_w: 50.4,
+            footer_h: 0.0,
+            grid_pt: 0.72,
+            layout_head_h: Some(18.0),
+            ..Self::default()
         }
     }
 }
@@ -121,6 +141,15 @@ pub fn head_name(sheet: &Worksheet, position: usize) -> String {
             format!("{}({tag}{group})", column.short_name)
         }
     }
+}
+
+/// The column name on a layout page: as [`head_name`], without the set number when the sheet has
+/// one X column, as Origin's "A(X)", "B(Y)".
+fn layout_head_name(sheet: &Worksheet, position: usize) -> String {
+    let column = &sheet.columns[position];
+    let tag = column.designation.tag();
+    let sets = sheet.columns.iter().filter(|c| c.designation == Designation::X).count();
+    if tag.is_empty() || sets > 1 { head_name(sheet, position) } else { format!("{}({tag})", column.short_name) }
 }
 
 /// Selected data cells for a worksheet picture, in original worksheet coordinates.
@@ -216,7 +245,14 @@ impl<'a> SheetTable<'a> {
             .filter(|(_, column)| !column.hidden && selection.is_none_or(|area| area.columns.contains(&column.id)))
             .map(|(i, _)| i)
             .collect();
-        let n = sheet.row_count();
+        // A layout page shows the sheet window's rows, the blank ones too: at least a new sheet's 32
+        // (`wks.nrows`) unless the sheet has its own count.
+        let used = sheet.row_count();
+        let n = if style.layout_head_h.is_some() {
+            sheet.view.allocated_rows.map_or(used.max(NEW_SHEET_ROWS), |r| r.max(used))
+        } else {
+            used
+        };
         let rows = match selection {
             Some(area) => (area.rows.start..area.rows.end.min(n))
                 .filter(|&row| sheet.row_shown(row) && area.only_rows.as_ref().is_none_or(|o| o.contains(&row)))
@@ -227,11 +263,14 @@ impl<'a> SheetTable<'a> {
         if selection.is_none_or(|area| area.label_rows) {
             labels.extend([LabelRow::LongName, LabelRow::Units, LabelRow::Comments, LabelRow::Formula]);
             labels.extend(sheet.parameter_names().into_iter().map(LabelRow::Param));
-            labels.retain(|l| cols.iter().any(|&c| !l.text(&sheet.columns[c]).is_empty()));
+            // A layout page shows the label rows the sheet shows, empty ones too.
+            if style.layout_head_h.is_none() {
+                labels.retain(|l| cols.iter().any(|&c| !l.text(&sheet.columns[c]).is_empty()));
+            }
         }
         // A picture leaves out the label rows the sheet hides, as Origin's `expWks` does (workbook-model 13k.5).
         // Printing was not measured and keeps them.
-        if !heading_formats {
+        if !heading_formats || style.layout_head_h.is_some() {
             let view = &sheet.view;
             labels.retain(|l| match l {
                 LabelRow::LongName => view.long_name,
@@ -263,7 +302,7 @@ impl<'a> SheetTable<'a> {
             (ResolvedStyle::default(), ResolvedStyle::default())
         };
         let column_header = ResolvedStyle { bold: true, ..column_header };
-        let column_header_height = height(column_header);
+        let column_header_height = style.layout_head_h.map_or_else(|| height(column_header), |h| h * scale);
         let row_header_height = height(row_header);
         let row_heights = uniform_height.map_or_else(
             || RowHeights::new(sheet, &formats, row_header_height, height).with_minimums(&sheet.font_row_sizes, 0.75),
@@ -358,6 +397,26 @@ impl<'a> SheetTable<'a> {
 
     pub fn row_count(&self) -> usize {
         self.rows.len()
+    }
+
+    /// How many of the first rows fit whole in `height` points below the head.
+    pub fn rows_that_fit(&self, height: f64) -> usize {
+        (0..self.row_count()).take_while(|&r| self.row_heights.offset(r + 1) <= height + 1e-6).count()
+    }
+
+    /// Drops the label rows that do not fit whole under the column names in `height` points.
+    pub fn keep_labels_that_fit(&mut self, height: f64) {
+        let mut head = self.column_header_height;
+        let fit = self
+            .label_heights
+            .iter()
+            .take_while(|&&h| {
+                head += h;
+                head <= height + 1e-6
+            })
+            .count();
+        self.labels.truncate(fit);
+        self.label_heights.truncate(fit);
     }
 
     /// Height of the head: the grey name row and the label rows.
@@ -472,9 +531,12 @@ impl<'a> SheetTable<'a> {
         let s = &self.style;
         let widths = self.column_widths();
         let head_h = self.head_height();
-        let line = Color::rgb(128, 128, 128);
-        let head_fill = Color::rgb(222, 222, 222);
-        let label_fill = Color::rgb(255, 255, 214);
+        let layout = s.layout_head_h.is_some();
+        let (line, head_fill, label_fill) = if layout {
+            (Color::rgb(198, 198, 198), Color::rgb(231, 222, 231), Color::rgb(255, 255, 206))
+        } else {
+            (Color::rgb(128, 128, 128), Color::rgb(222, 222, 222), Color::rgb(255, 255, 214))
+        };
         let mut ops = Vec::new();
         let cols: Vec<usize> = slot.cols.clone().collect();
         let rows: Vec<usize> = slot.rows.clone().collect();
@@ -548,6 +610,23 @@ impl<'a> SheetTable<'a> {
             x += widths[c];
             ops.push(PrintOp::Line { x1: x, y1: 0.0, x2: x, y2: height, width: s.grid_pt, color: line });
         }
+        if layout {
+            // The heads are ruled in black: under the column names, between them, around the row
+            // headings.
+            let mut black = |x1, y1, x2, y2| {
+                ops.push(PrintOp::Line { x1, y1, x2, y2, width: s.grid_pt, color: Color::BLACK });
+            };
+            black(0.0, column_header_height, width, column_header_height);
+            black(s.rownum_w, 0.0, s.rownum_w, height);
+            for y in (1..=self.labels.len()).map(label_top).chain(rows.iter().map(|r| row_top(r + 1))) {
+                black(0.0, y, s.rownum_w, y);
+            }
+            let mut x = s.rownum_w;
+            for &c in &cols {
+                x += widths[c];
+                black(x, 0.0, x, column_header_height);
+            }
+        }
         let base = |top: f64, height: f64, size: f64| top + (height + size * 0.7) / 2.0 - 0.5;
         let cell_size = |st: &ResolvedStyle<'_>| {
             st.size_pt.map_or(s.font_pt, |p| f64::from(crate::cellformat::clamp_cell_pt(p)) * s.font_pt / GRID_BODY_PT)
@@ -561,7 +640,7 @@ impl<'a> SheetTable<'a> {
                 cx,
                 cw,
                 base(0.0, column_header_height, cell_size(&self.column_header)),
-                head_name(self.sheet, pos),
+                if layout { layout_head_name(self.sheet, pos) } else { head_name(self.sheet, pos) },
                 Align::Center,
                 &self.column_header,
             ));
@@ -576,7 +655,7 @@ impl<'a> SheetTable<'a> {
                     cw,
                     base(label_top(i), self.label_heights[i], cell_size(&st)),
                     text,
-                    Align::Left,
+                    if layout { Align::Center } else { Align::Left },
                     &st,
                 ));
             }

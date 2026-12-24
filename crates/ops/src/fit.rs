@@ -301,7 +301,9 @@ pub fn prepare(a: &FitSpec) -> Result<Prepared> {
         AlgorithmKind::Simplex => Algorithm::Simplex,
         AlgorithmKind::Odr => Algorithm::OrthogonalDistance,
     };
-    let closed_form = matches!(model, FitModel::Linear | FitModel::Polynomial { .. } | FitModel::LinearXError);
+    // --rank brings its own functions.
+    let closed_form =
+        a.rank.is_empty() && matches!(model, FitModel::Linear | FitModel::Polynomial { .. } | FitModel::LinearXError);
     if algorithm != Algorithm::LevenbergMarquardt && (closed_form || !a.regress.is_empty()) {
         bail!(
             "--algorithm belongs to a nonlinear function; for a straight line with X errors use --model linearx \

@@ -213,6 +213,21 @@ fn bridged_tools_give_the_numbers_of_the_command_line() {
         &["ttest", "--y", "C", "--test", "one-sample", "--mean", "2"],
     );
     parity(&dir, "anova", &["B", "C", "D"], json!({}), &["anova", "--y", "B,C,D"]);
+    // T773: Welch's test, and the added tables of the pooled one.
+    parity(
+        &dir,
+        "anova",
+        &["B", "C", "D"],
+        json!({"unequal": true, "levene": true}),
+        &["anova", "--y", "B,C,D", "--unequal", "--levene"],
+    );
+    parity(
+        &dir,
+        "anova",
+        &["B", "C", "D"],
+        json!({"brown_forsythe": true, "effect_size": true, "power": true, "power_sizes": [50, 100]}),
+        &["anova", "--y", "B,C,D", "--brown-forsythe", "--effect-size", "--power", "--power-sizes", "50,100"],
+    );
     parity(
         &dir,
         "histogram",

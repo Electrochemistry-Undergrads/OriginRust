@@ -7427,6 +7427,13 @@ impl ArgosApp {
                     | AnalysisKind::Qpcr
                     | AnalysisKind::Western
             );
+            // A text column and one of numbers are the factor and the data of an indexed one-way ANOVA (T773).
+            let any_type = any_type
+                || (kind == AnalysisKind::Anova
+                    && columns.len() == 2
+                    && project.locate(columns[0]).is_some_and(|(_, sheet, _)| {
+                        crate::dialogs::anova_options::indexed_start(sheet, &columns).is_some()
+                    }));
             columns
                 .into_iter()
                 .filter(|id| project.column(*id).is_some_and(|c| any_type || c.data.is_numeric()))

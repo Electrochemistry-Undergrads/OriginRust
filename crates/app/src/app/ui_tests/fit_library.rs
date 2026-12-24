@@ -45,7 +45,7 @@ fn a_five_parameter_dose_response_is_chosen_and_fitted_in_the_fit_window() {
     }
     click(&mut h, "Done");
     assert!(h.state().fit.is_none());
-    menu(&mut h, "Edit", "Undo Fit DoseResp5P");
+    menu(&mut h, "Edit", "Undo Fit");
     assert_eq!(project(&h), &before);
 }
 
@@ -85,7 +85,12 @@ fn the_organizer_lists_the_new_categories_and_draws_their_sample_curve() {
     show_window(&mut h, "Book1 - sample.csv");
     h.key_press(egui::Key::F9);
     settle(&mut h);
+    // The new categories come after the first ones: the tree scrolls.
+    h.get_by_label("Binding").scroll_to_me();
+    pause(&mut h);
     click(&mut h, "Binding");
+    pause(&mut h);
+    h.get_by_label("OneSiteTotalDepletion").scroll_to_me();
     pause(&mut h);
     click(&mut h, "OneSiteTotalDepletion");
     assert!(h.query_by_label("V,SA,KdnM,NS,Bmax").is_some(), "the parameter names show");

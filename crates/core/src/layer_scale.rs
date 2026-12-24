@@ -108,7 +108,7 @@ pub struct ColorScaleSettings {
     /// Reverse Order, ticked for a new scale: the smallest level is at the bottom (or the left).
     pub reverse: bool,
     pub labels_opposite: bool,
-    /// Gap between Symbols of the Separated layout, in percent of the label font height.
+    /// Gap between Symbols of the Separated layout, in percent of a block's length.
     pub gap_percent: f64,
     /// Color Bar Thickness, in percent of the label font height; 200 is the default width.
     pub thickness_percent: f64,

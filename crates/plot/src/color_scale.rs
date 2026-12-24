@@ -1,4 +1,4 @@
-//! Origin 2016's colour scale of colour-mapped symbols (T80, graphing spec 27a and 27b): the blocks of the
+//! Origin's colour scale of colour-mapped symbols (T80, graphing spec 27a and 27b): the blocks of the
 //! colour map with the black block below the levels and the grey one above, a label at each level, and the
 //! settings of the Color Scale Control (orientation, levels, labels, background, layout, title, lines).
 
@@ -13,7 +13,7 @@ use argos_core::layer_scale::{
     ColorScaleSettings, ScaleArrangement, ScaleBackground, ScaleTickStyle, ScaleTitlePosition,
 };
 
-/// The default object of a new scale as fractions of the page (Origin 2016: 1000 x 2000 page units on the
+/// The default object of a new scale as fractions of the page (Origin: 1000 x 2000 page units on the
 /// 6432 x 4923 page). The vertical bar is as long as the object is tall, a horizontal one as long as it is wide.
 const LENGTH_DOWN: f64 = 2000.0 / 4923.0;
 const LENGTH_ACROSS: f64 = 1000.0 / 6432.0;
@@ -208,14 +208,15 @@ pub(crate) fn draw(
         ScaleTickStyle::None => (0.0, 0.0),
     };
     let opposite = settings.labels_opposite;
-    // "Right" is the side below a horizontal bar. The labels' side mirrors with Show Labels on Opposite Side.
+    // "Right" is the side below a horizontal bar. The labels' side mirrors with Show Labels on Opposite Side. The
+    // Separated layout draws the stored choices too, although the dialog greys them there (measured, graphing 27b).
     let sides = [
         (true, if opposite { settings.ticks_left } else { settings.ticks_right }),
         (false, if opposite { settings.ticks_right } else { settings.ticks_left }),
     ];
     let mut d = String::new();
     for (far, on) in sides {
-        if !on || tick <= 0.0 {
+        if !on {
             continue;
         }
         let edge = match (horizontal, far) {
@@ -225,6 +226,17 @@ pub(crate) fn draw(
             (true, false) => bar.y,
         };
         let way = if far { 1.0 } else { -1.0 };
+        // The line along this side of the bar, over its whole length.
+        if horizontal {
+            move_to(&mut d, bar.x, edge);
+            line_to(&mut d, bar.x + bar.w, edge);
+        } else {
+            move_to(&mut d, edge, bar.y);
+            line_to(&mut d, edge, bar.y + bar.h);
+        }
+        if tick <= 0.0 {
+            continue;
+        }
         for &(at, _) in &marks {
             let (a, b) = (edge - way * in_len, edge + way * out_len);
             if horizontal {

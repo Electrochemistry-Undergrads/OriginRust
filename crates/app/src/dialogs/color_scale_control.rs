@@ -165,7 +165,7 @@ impl ColorScaleControl {
         }
         ui.indent("color_scale_sides", |ui| {
             ui.selectable_value(&mut self.page, Page::Right, "Right");
-            let left = self.draft.settings.ticks_left;
+            let left = self.draft.settings.ticks_left && !self.draft.settings.separated;
             ui.add_enabled_ui(left, |ui| ui.selectable_value(&mut self.page, Page::Left, "Left"));
         });
     }
@@ -191,7 +191,8 @@ impl ColorScaleControl {
 
     fn labels(&mut self, ui: &mut egui::Ui) {
         let s = &mut self.draft.settings;
-        rows(ui, "cs_label_form", |ui| greyed(ui, "Label Form", "Range"));
+        let form = if s.separated { "Range" } else { "Value" };
+        rows(ui, "cs_label_form", |ui| greyed(ui, "Label Form", form));
         ui.strong("Display");
         rows(ui, "cs_display", |ui| {
             greyed_check(ui, "Auto", true);
@@ -358,12 +359,18 @@ impl ColorScaleControl {
         let s = &mut self.draft.settings;
         rows(ui, "cs_lines", |ui| {
             greyed_check(ui, "Use Same Options for Right and Left", false);
-            ui.label("");
-            ui.checkbox(&mut s.ticks_right, "Show Line and Ticks on Right");
-            ui.end_row();
-            ui.label("");
-            ui.checkbox(&mut s.ticks_left, "Show Line and Ticks on Left");
-            ui.end_row();
+            // Separated: Origin greys and unticks both boxes. The stored choices come back with Joined.
+            if s.separated {
+                greyed_check(ui, "Show Line and Ticks on Right", false);
+                greyed_check(ui, "Show Line and Ticks on Left", false);
+            } else {
+                ui.label("");
+                ui.checkbox(&mut s.ticks_right, "Show Line and Ticks on Right");
+                ui.end_row();
+                ui.label("");
+                ui.checkbox(&mut s.ticks_left, "Show Line and Ticks on Left");
+                ui.end_row();
+            }
             ui.label("");
             ui.checkbox(&mut s.show_border, "Show Border");
             ui.end_row();

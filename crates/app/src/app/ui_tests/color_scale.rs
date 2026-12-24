@@ -311,3 +311,50 @@ fn color_scale_control_changes_the_scale_in_one_undo_step_and_cancel_discards() 
     menu(&mut h, "Edit", "Undo Color scale properties");
     assert_eq!(scales(&h), original);
 }
+
+#[test]
+fn a_typed_title_shows_again_after_title_show_was_unticked() {
+    let mut h = start(vec![data_file("cscale-title-again")]);
+    map_colour(&mut h);
+    menu(&mut h, "Graph", "New Color Scale");
+    edit_title(&mut h, 0);
+    click(&mut h, "Use mapped column name");
+    type_into_text_window(&mut h, "FirstTitle", true);
+    click(&mut h, "OK");
+    properties(&mut h);
+    click(&mut h, "Title");
+    click(&mut h, "Show");
+    click(&mut h, "OK");
+    assert_eq!(scales(&h)[0].settings.show_title, Some(false));
+    edit_title(&mut h, 0);
+    type_into_text_window(&mut h, "TypedScaleTitle", true);
+    click(&mut h, "OK");
+    assert!(scales(&h)[0].shows_title());
+    let svg = argos_plot::render_svg(project(&h), graph(&h).id).unwrap();
+    assert!(svg.contains(">TypedScaleTitle<"));
+}
+
+#[test]
+fn separated_layout_greys_the_line_and_ticks_boxes_and_keeps_their_stored_choices() {
+    let mut h = start(vec![data_file("cscale-separated")]);
+    map_colour(&mut h);
+    menu(&mut h, "Graph", "New Color Scale");
+    let disabled = |h: &Harness<'static, ArgosApp>, label: &str| h.get_by_label(label).accesskit_node().is_disabled();
+    let boxes = ["Show Line and Ticks on Right", "Show Line and Ticks on Left"];
+    properties(&mut h);
+    click(&mut h, "Line and Ticks");
+    assert!(boxes.iter().all(|b| !disabled(&h, b)));
+    click(&mut h, "Cancel");
+    let id = graph(&h).id;
+    h.state_mut().doc.apply("Test: separated", |p| {
+        p.graph_mut(id).unwrap().layers[0].scales[0].settings.separated = true;
+    });
+    settle(&mut h);
+    properties(&mut h);
+    click(&mut h, "Line and Ticks");
+    assert!(boxes.iter().all(|b| disabled(&h, b)));
+    click(&mut h, "Show Border");
+    click(&mut h, "OK");
+    let settings = &scales(&h)[0].settings;
+    assert!(!settings.show_border && settings.ticks_right && !settings.ticks_left);
+}

@@ -1,11 +1,11 @@
 # T80: New Color Scale, Add Color Scale, Add Bubble Scale (B3, slice 4)
 
 **Status:** layer scales shipped 2026-11-16 (branch `color-scale`), dragging 2026-11-29, **Edit Title...** 2026-12-01,
-CLI `--color-scale` 2026-12-08. Branch `op-t80-scale` (measured in Origin 2016, graphing 27b and 27c): the menu's
+CLI `--color-scale` 2026-12-08. Branch `op-t80-scale` (measured in Origin, graphing 27b and 27c): the menu's
 placement at the page's top left corner, the **Color Scale Control** (Levels, Labels, Layout, Title, Line and Ticks),
 and the default colour map's range for contour and colour-mapped plots. Open: the bubble scale's placement from the
 menu and its properties, the pictures of the title's positions and of labels on the opposite side, the placement of the
-legend's Add Color Scale, the end rounding of spans tiny beside their values, a Map link and scales for other plot kinds.
+legend's Add Color Scale, some range ends that are multiples of the quantum only in decimal (9 known cases, 27c), a Map link and scales for other plot kinds.
 **Size:** M. **Spec:** [graphing](../spec/graphing.md) section 27 and 14.16. **Inventory:** Graph > New Color Scale (1); Graph legend: Add Color Scale, Add Bubble Scale (2).
 
 ## Goal

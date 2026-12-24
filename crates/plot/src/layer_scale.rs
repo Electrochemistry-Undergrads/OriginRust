@@ -39,9 +39,15 @@ pub(crate) fn reserve(layer: &Layer, pds: &[PlotData]) -> f64 {
     layer
         .scales
         .iter()
-        .filter(|s| !s.page_corner && drawable(layer, s.kind, pds).is_some())
+        .filter(|s| !at_page_corner(s) && drawable(layer, s.kind, pds).is_some())
         .map(|s| slot_width(s.kind, size))
         .sum()
+}
+
+/// A scale that stands at the page's top left corner and takes no room of the layer: one added from the menu,
+/// and a horizontal colour scale of any origin, which does not fit the narrow slot right of the frame.
+fn at_page_corner(s: &LayerScale) -> bool {
+    s.page_corner || (s.kind == LayerScaleKind::Color && s.settings.arrangement == ScaleArrangement::Horizontal)
 }
 
 /// The plot data a scale of `kind` describes and its Z range, when the scale can be drawn: the plot's Z
@@ -69,7 +75,7 @@ fn drawable<'a, 'b>(
 }
 
 /// The title: the scale's own, or the name of the Z column of the plot. A colour scale shows none unless Title >
-/// Show is on or a title text is set: Origin 2016's New Color Scale shows no title (measured T80).
+/// Show is on or a title text is set: Origin's New Color Scale shows no title (measured T80).
 fn title_of(project: &Project, layer: &Layer, s: &LayerScale) -> Option<String> {
     if s.kind == LayerScaleKind::Color && !s.shows_title() {
         return None;
@@ -114,13 +120,11 @@ pub(crate) fn draw(
         let draw_at = |items: &mut Vec<Item>, shift: (f64, f64)| match s.kind {
             LayerScaleKind::Color => {
                 let set = &s.settings;
-                let place = if s.page_corner {
+                let place = if at_page_corner(s) {
                     Place::page_corner(page, set)
                 } else {
                     let f = geom.frame;
-                    let horizontal = set.arrangement == ScaleArrangement::Horizontal;
-                    let (length, thickness) = (if horizontal { f.w } else { f.h }, BAR_W_PT);
-                    Place { x: f.x + f.w + BAR_GAP_PT, y: f.y, length, thickness }
+                    Place { x: f.x + f.w + BAR_GAP_PT, y: f.y, length: f.h, thickness: BAR_W_PT }
                 };
                 let from = items.len();
                 crate::color_scale::draw(items, layer, page, m, set, title.as_deref(), (lo, hi), &place, shift);
@@ -140,7 +144,7 @@ pub(crate) fn draw(
             let Some(b) = bounds_at_origin(&mut measured) else { continue };
             let f = geom.frame;
             (f.x + x * f.w - b.x, f.y + y * f.h - b.y)
-        } else if s.page_corner {
+        } else if at_page_corner(s) {
             let Some(b) = bounds_at_origin(&mut measured) else { continue };
             (-b.x, -b.y)
         } else {
@@ -148,7 +152,7 @@ pub(crate) fn draw(
         };
         let start = out.len();
         draw_at(out, shift);
-        if !s.page_corner {
+        if !at_page_corner(s) {
             offset += slot_width(s.kind, size);
         }
         hit::record(objects, out, start, ObjectKind::Scale(k), index, ItemList::Overlay, &[], m);

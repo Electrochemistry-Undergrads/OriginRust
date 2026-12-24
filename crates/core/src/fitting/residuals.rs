@@ -490,7 +490,12 @@ impl Project {
         ready.out.plot_sheet = Some(sheets.len() - 1);
         let title = format!("{} fit of {}", labels.model, labels.source);
         ready.out.graphs = if ready.options.separate_graphs {
-            panels.chunks(1).map(|p| self.residual_graph(p, &format!("{}, {title}", p[0].plot.label()))).collect()
+            let several = ready.independents.len() > 1;
+            let name = |p: &Panel| match p.plot {
+                ResidualPlot::Independent if several => format!("{} ({})", p.plot.label(), p.x_title),
+                _ => p.plot.label().to_string(),
+            };
+            panels.chunks(1).map(|p| self.residual_graph(p, &format!("{}, {title}", name(&p[0])))).collect()
         } else {
             vec![self.residual_graph(&panels, &format!("Residual plots, {title}"))]
         };

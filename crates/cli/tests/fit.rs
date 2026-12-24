@@ -552,8 +552,10 @@ fn the_residual_analysis_is_printed_drawn_and_saved() {
     let mut args = vec!["fit", d, "--y", "signal", "--regress", "dose,age", "--lack-of-fit", "--outliers"];
     args.extend(["--residual-plots", "independent,normal", "--separate-residual-plots"]);
     let (ok, out, err) = argos(&args);
-    assert!(ok && err.contains("occurs more than once"), "{out}{err}");
-    assert!(out.contains("Outliers (") && out.contains("Graph3: Normal Probability Plot of Residuals"), "{out}");
+    assert!(ok && err.contains("no combination of X values occurs more than once"), "{out}{err}");
+    // With the age in the model no studentized residual is beyond 2 (statsmodels: 1.83 at most).
+    assert!(out.contains("No outliers") && out.contains("Graph2: Residual vs. Independents Plot (age), "), "{out}");
+    assert!(out.contains("Graph3: Normal Probability Plot of Residuals"), "{out}");
     for (args, why) in [
         (vec!["--residual-type", "deleted"], "--residual-plots"),
         (vec!["--outliers", "--rank", "Line,ExpDec1"], "--rank"),

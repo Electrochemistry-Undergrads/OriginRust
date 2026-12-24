@@ -302,7 +302,8 @@ pub fn lack_of_fit(
     let groups: Vec<&[usize]> = rows.chunk_by(|&a, &b| order(a, b).is_eq()).collect();
     let (n, c) = (rows.len(), groups.len());
     if c == n {
-        return Err("the lack-of-fit test needs repeated measurements: no X value occurs more than once".into());
+        let what = if xs.len() == 1 { "X value" } else { "combination of X values" };
+        return Err(format!("the lack-of-fit test needs repeated measurements: no {what} occurs more than once"));
     }
     if c <= free {
         return Err(format!(

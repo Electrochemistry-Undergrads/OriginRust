@@ -13,9 +13,7 @@ serde.workspace = true
 statrs = { version = "0.19", default-features = false, features = ["std"] }
 
 [dev-dependencies]
-# float_roundtrip: the books of the Origin data files are read back to the last bit (by default
-# serde_json may be one ulp off, which flips a tie at exactly half a peak's height).
-serde_json = { workspace = true, features = ["float_roundtrip"] }
+serde_json.workspace = true
 
 [lints]
 workspace = true

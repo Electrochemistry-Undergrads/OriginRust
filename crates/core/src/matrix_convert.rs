@@ -238,6 +238,28 @@ pub fn worksheet_to_matrix(columns: &[&Column], opts: &W2mOptions, name: &str) -
             (sheet_cols, nrows, xs, ys, v)
         }
     };
+    matrix_from_grid(Grid { rows: mrows, cols: mcols, xs, ys, values }, headers.first().copied(), opts, name)
+}
+
+/// Worksheet cells laid out as a matrix, row by row, with a coordinate for every column and row.
+pub(crate) struct Grid {
+    pub rows: usize,
+    pub cols: usize,
+    pub xs: Vec<f64>,
+    pub ys: Vec<f64>,
+    pub values: Vec<f64>,
+}
+
+/// The last step of a conversion, shared by Direct and Expand: leaves out the rows and columns without a number
+/// (with [`W2mOptions::trim`]), sets the ranges from the even coordinates and takes the Z labels from `first`, the
+/// first data column.
+pub(crate) fn matrix_from_grid(
+    grid: Grid,
+    first: Option<&Column>,
+    opts: &W2mOptions,
+    name: &str,
+) -> Result<MatrixSheet, MatrixError> {
+    let Grid { rows: mrows, cols: mcols, xs, ys, values } = grid;
     if mrows.checked_mul(mcols).is_none_or(|n| n > MAX_CELLS) {
         return Err(MatrixError::TooLarge { rows: mrows, cols: mcols });
     }
@@ -273,7 +295,7 @@ pub fn worksheet_to_matrix(columns: &[&Column], opts: &W2mOptions, name: &str) -
     }
     let mut m = MatrixSheet::from_values(name, 0, rows_keep.len(), cols_keep.len(), out, (x1, x2), (y1, y2))?;
     // The labels of the first data column describe the cell values.
-    if let Some(first) = headers.first() {
+    if let Some(first) = first {
         m.z.long_name = first.long_name.clone();
         m.z.units = first.units.clone();
     }

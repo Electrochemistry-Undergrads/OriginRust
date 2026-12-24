@@ -258,3 +258,85 @@ fn a_matrix_survives_saving_as_opj() {
     let m = opened.project.matrix_books().next().expect("a matrix").sheets[0].clone();
     assert_eq!((m.rows, m.cols, m.value(1, 2)), (2, 3, 5.0));
 }
+
+#[test]
+fn filter_writes_a_new_matrix_or_replaces_the_values() {
+    let dir = scratch("filter");
+    // Rows 11..14, 21..24, 31..34.
+    let path = new_matrix(&dir);
+    let out = ok(&["matrix", "filter", s(&path), "horizontal-sobel"]);
+    assert!(out.contains("sheet Horizontal Sobel (4 columns x 3 rows, x from 10 to 40"), "{out}");
+    let p = load(&path);
+    let books: Vec<_> = p.matrix_books().collect();
+    assert_eq!(books.len(), 2);
+    assert_eq!(books[0].sheets[0].value(1, 1), 22.0, "the input stays");
+    let f = &books[1].sheets[0];
+    // Inside: 11 + 2*12 + 13 - (31 + 2*32 + 33) = -80. In the corner zeros pad: 0 - (2*21 + 22) = -64.
+    assert_eq!((f.value(1, 1), f.value(0, 0)), (-80.0, -64.0));
+    let copy = dir.join("copy.argos");
+    let out = ok(&["matrix", "filter", s(&path), "average", "--padding", "repeat", "--in-place", "-o", s(&copy)]);
+    assert!(out.contains("Average written over sheet MSheet1 of MBook1"), "{out}");
+    let p = load(&copy);
+    assert_eq!(p.matrix_books().count(), 2, "no new window");
+    let f = sheet0(&copy);
+    // The corner: (4*11 + 2*12 + 2*21 + 22) / 9 = 132 / 9.
+    assert!((f.value(0, 0) - 132.0 / 9.0).abs() < 1e-12 && (f.value(1, 1) - 22.0).abs() < 1e-12);
+    assert_eq!(f.name, "MSheet1");
+    assert_eq!(sheet0(&path).value(0, 0), 11.0, "-o leaves the project alone");
+}
+
+/// T818: Convert to Matrix > Expand.
+#[test]
+fn convert_expand_joins_rows_or_columns_and_says_what_did_not_fit() {
+    let dir = scratch("expand");
+    let csv = dir.join("wrapped.csv");
+    // A matrix of 6 columns written 3 to a line, and one line too many.
+    std::fs::write(&csv, "a,b,c\n1,2,3\n4,5,6\n7,8,9\n10,11,12\n13,14,15\n").unwrap();
+    let out = dir.join("m.argos");
+    let (good, text, err) = argos(&["matrix", "convert", s(&csv), "-o", s(&out), "--expand", "2"]);
+    assert!(good, "{err}");
+    assert!(text.contains("(6 columns x 3 rows, x from 1 to 6, y from 1 to 3)"), "{text}");
+    assert!(err.contains("note: the last matrix row got only 1 of 2 worksheet rows, the rest is empty"), "{err}");
+    let m = sheet0(&out);
+    let expected: Vec<f64> = (1..=15).map(f64::from).collect();
+    assert_eq!(&m.values()[..15], expected);
+    assert!(m.values()[15..].iter().all(|v| v.is_nan()));
+    assert_eq!(load(&out).workbooks().count(), 1, "the worksheet stays");
+
+    // Columns, of named columns only: b under a.
+    let (good, _, err) = argos(&[
+        "matrix",
+        "convert",
+        s(&csv),
+        "-o",
+        s(&out),
+        "--expand",
+        "2",
+        "--order",
+        "columns",
+        "--columns",
+        "A,B",
+    ]);
+    assert!(good && !err.contains("note:"), "{err}");
+    let m = sheet0(&out);
+    assert_eq!((m.rows, m.cols), (10, 1));
+    assert_eq!(m.values(), [1.0, 4.0, 7.0, 10.0, 13.0, 2.0, 5.0, 8.0, 11.0, 14.0]);
+
+    // Without the trim the empty end stays.
+    ok(&["matrix", "convert", s(&csv), "-o", s(&out), "--expand", "6", "--no-trim"]);
+    assert_eq!((sheet0(&out).rows, sheet0(&out).cols), (1, 18));
+
+    let saved = std::fs::read(&out).unwrap();
+    for bad in ["0", "-2", "1.5", "two"] {
+        let (good, _, err) = argos(&["matrix", "convert", s(&csv), "-o", s(&out), "--expand", bad]);
+        assert!(!good && err.contains("a whole number of at least 1") && err.contains(bad), "{bad}: {err}");
+    }
+    let (good, _, err) = argos(&["matrix", "convert", s(&csv), "-o", s(&out), "--expand", "1000000000"]);
+    assert!(!good && err.contains("too large"), "{err}");
+    for other in [&["--expand", "2", "--xyz"][..], &["--expand", "2", "--layout", "x-across"], &["--order", "columns"]]
+    {
+        let (good, _, err) = argos(&[&["matrix", "convert", s(&csv), "-o", s(&out)][..], other].concat());
+        assert!(!good && err.contains("--expand"), "{other:?}: {err}");
+    }
+    assert_eq!(std::fs::read(&out).unwrap(), saved, "a refusal writes nothing");
+}

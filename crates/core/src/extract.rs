@@ -48,6 +48,8 @@ impl Project {
                 }
             }
         }
+        // Cells that its labels and tables name (T756).
+        wanted.extend(self.label_linked_books(id));
         let mut out = Project::new();
         let mut primary = 0;
         for w in self.windows.iter().filter(|w| wanted.contains(&w.id())) {

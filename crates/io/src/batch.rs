@@ -181,6 +181,7 @@ pub fn place_workbook_with(
                     cell_links: Vec::new(),
                     cell_formulas: Vec::new(),
                     sticky: dest.sheets[t.sheet].sticky.clone(),
+                    row_moves: Default::default(),
                 };
             }
             // Further sheets of the file (several data blocks) follow as new sheets.

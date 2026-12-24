@@ -37,6 +37,7 @@ pub mod distfit;
 pub mod distfit_gof;
 pub mod doe;
 pub mod dunnett;
+pub mod effectsize;
 pub mod envelope;
 pub mod estimation_size;
 pub mod expsmooth;
@@ -48,6 +49,7 @@ pub mod freq;
 pub mod fsd;
 pub mod graph_summary;
 pub mod hexbin;
+pub mod homogeneity;
 pub mod hypothesis;
 pub mod iir;
 pub mod integrate;
@@ -103,6 +105,7 @@ pub mod upset;
 mod util;
 pub mod vartest;
 pub mod wavelet;
+pub mod welch_anova;
 pub mod western;
 pub mod xps;
 pub mod xyzarea;
@@ -137,6 +140,7 @@ pub use distfit::{
 };
 pub use distfit_gof::GofP;
 pub use dunnett::{dunnett_cdf, dunnett_critical, dunnett_loadings, dunnett_p};
+pub use effectsize::{EffectSize, effect_size};
 pub use envelope::{Envelope, EnvelopeError, EnvelopeOptions, EnvelopeType, envelope, extreme_points, natural_spline};
 pub use fft::{
     FftFilterOptions, FftFilterType, FftOptions, FftResult, FftWindow, IfftOptions, IfftResult, PowerNorm,
@@ -149,6 +153,7 @@ pub use fir::{
 pub use freq::{BinSize, Freq, FreqOptions, FreqRow, auto_bin_range, auto_bin_size, freq_counts};
 pub use fsd::{Apodization, FsdOptions, fourier_self_deconvolution};
 pub use graph_summary::{SampleSummary, graph_summary, median_confidence_limits, sd_confidence_limits};
+pub use homogeneity::{EqualVarianceTest, equal_variance_test};
 pub use hypothesis::{SampleStats, TTest, Tail, ttest_one, ttest_paired, ttest_two};
 pub use iir::{
     FilterError, FilterResponse, FreqUnit, IirFilter, IirMethod, IirSpec, MAX_ORDER as IIR_MAX_ORDER, iir_filter,
@@ -192,8 +197,8 @@ pub use poisson::{
 };
 pub use power::{
     MAX_EXACT_POWER_SIZE, PowerError, PowerTest, RateOptions, RateTest, SampleSizes, anova_power, anova_powers,
-    anova_sample_sizes, pnf, pnt, rate_power, rate_power_with, rate_powers, rate_powers_with, rate_sample_sizes,
-    rate_sample_sizes_with, t_power, t_powers, t_sample_sizes,
+    anova_sample_sizes, anova_term_powers, f_test_power, pnf, pnt, rate_power, rate_power_with, rate_powers,
+    rate_powers_with, rate_sample_sizes, rate_sample_sizes_with, t_power, t_powers, t_sample_sizes,
 };
 pub use rmanova::{
     Correction as RmCorrection, Multivariate as RmMultivariate, RmAnova, RmBetween, RmEffect, RmError, RmLevel, RmRow,
@@ -218,4 +223,5 @@ pub use vartest::{
     vartest_two, wald_difference_interval, wald_interval,
 };
 pub use wavelet::{Extension as WaveletExtension, Threshold as WaveletThreshold, Wavelet, WaveletError};
+pub use welch_anova::{GamesHowell, WelchAnova, WelchError, welch_anova};
 pub use xyzarea::{SurfaceArea, XyzAreaError, delaunay, xyz_surface_area};

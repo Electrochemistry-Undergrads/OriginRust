@@ -1049,6 +1049,8 @@ pub struct AnalysisDialog {
     /// Partial correlation and three-way ANOVA windows.
     partcorr: super::stats3_options::PartCorrState,
     anova3: super::stats3_options::Anova3State,
+    /// The added tables of the one-way and two-way ANOVA, and the input form of the one-way (T773).
+    anova: super::anova_options::AnovaState,
     xyz: super::xyz_options::XyzState,
     rm: super::rm_options::RmState,
     discfreq: DiscreteFreqSpec,
@@ -1672,6 +1674,7 @@ impl AnalysisDialog {
                 columns.iter().filter_map(|id| sheet_columns.iter().position(|(c, _)| c == id)).collect();
             super::rm_options::RmState::new(kind == AnalysisKind::RmAnova2, &chosen, sheet_columns.len())
         };
+        let anova = super::anova_options::AnovaState::new(sheet, &columns);
         let mut dialog = AnalysisDialog {
             peak_themes: None,
             theme_name: String::new(),
@@ -1768,6 +1771,7 @@ impl AnalysisDialog {
             bin2d: Default::default(),
             partcorr: Default::default(),
             anova3,
+            anova,
             xyz,
             rm,
             discfreq: Default::default(),
@@ -2683,6 +2687,9 @@ impl AnalysisDialog {
                 })
             }
             AnalysisKind::Anova => Tool::Anova(AnovaSpec {
+                indexed: self.anova.indexed,
+                equal_variance: self.anova.equal_variance,
+                extras: self.anova.extras(!self.anova.equal_variance)?,
                 alpha: self.stats.alpha,
                 comparison: self.stats.comparison,
                 control: self.stats.control,
@@ -2740,6 +2747,7 @@ impl AnalysisDialog {
                     interaction: self.stats.two_way_interaction,
                     comparison: self.stats.comparison,
                     alpha: self.stats.alpha,
+                    extras: self.anova.extras(false)?,
                 })
             }
             AnalysisKind::Anova3 => Tool::ThreeWayAnova(self.anova3.spec()?),
@@ -2798,6 +2806,8 @@ impl AnalysisDialog {
                 (Some(a), Some(b), Some(y)) => vec![a, b, y],
                 _ => return Err("the sheet needs three columns: factor A, factor B and the data".to_string()),
             }
+        } else if self.kind == AnalysisKind::Anova && self.anova.indexed {
+            self.anova.picked(&self.sheet_columns)?
         } else if self.kind == AnalysisKind::Anova3 {
             self.anova3.picked(&self.sheet_columns)?
         } else if self.kind == AnalysisKind::XyzArea {
@@ -3511,14 +3521,37 @@ impl AnalysisDialog {
                 ui.weak("Origin 2026b's test; its formulas are not published, so the textbook ones are used.");
             }
             AnalysisKind::Anova => {
+                if !self.anova.tabs(ui, false) {
+                    return;
+                }
                 let st = &mut self.stats;
-                ui.label("Every chosen column is a group.");
+                self.anova.input_form(ui, &self.sheet_columns);
+                if self.anova.indexed && self.row_mode == RowMode::XRange {
+                    self.row_mode = RowMode::All;
+                }
+                ui.checkbox(&mut self.anova.equal_variance, "Equal Variance Assumed");
                 ui.horizontal(|ui| {
                     ui.label("Means comparison");
-                    comparison_combo(ui, "anova_comparison", &mut st.comparison, &COMPARISONS_ONE_WAY);
+                    if self.anova.equal_variance {
+                        comparison_combo(ui, "anova_comparison", &mut st.comparison, &COMPARISONS_ONE_WAY);
+                    } else {
+                        // Any method stands for the one that fits unequal variances; the choice itself is kept.
+                        let shown = if st.comparison.is_some() { "Games-Howell" } else { "None" };
+                        egui::ComboBox::from_id_salt("anova_comparison_welch").selected_text(shown).show_ui(ui, |ui| {
+                            let method = st.comparison.or(Some(MeansComparison::Tukey));
+                            ui.selectable_value(&mut st.comparison, method, "Games-Howell");
+                            ui.selectable_value(&mut st.comparison, None, "None");
+                        });
+                    }
                 });
-                if st.comparison == Some(MeansComparison::Dunnett) {
-                    let names: Vec<&str> = self.column_names.split(", ").collect();
+                if !self.anova.equal_variance {
+                    ui.weak("Welch's test in the place of the ANOVA table, for groups with different variances.");
+                } else if st.comparison == Some(MeansComparison::Dunnett) {
+                    let names: Vec<&str> = if self.anova.indexed {
+                        self.anova.levels().iter().map(String::as_str).collect()
+                    } else {
+                        self.column_names.split(", ").collect()
+                    };
                     st.control = st.control.min(names.len().saturating_sub(1));
                     ui.horizontal(|ui| {
                         ui.label("Control group");
@@ -3538,8 +3571,12 @@ impl AnalysisDialog {
                     ui.label("Significance level");
                     ui.add(DragValue::new(&mut st.alpha).speed(0.001).range(0.0001..=0.5));
                 });
+                self.anova.effect_size_box(ui, false);
             }
             AnalysisKind::Anova2 => {
+                if !self.anova.tabs(ui, true) {
+                    return;
+                }
                 let st = &mut self.stats;
                 ui.horizontal(|ui| {
                     ui.label("Input data");
@@ -3592,6 +3629,7 @@ impl AnalysisDialog {
                     ui.label("Significance level");
                     ui.add(DragValue::new(&mut st.alpha).speed(0.001).range(0.0001..=0.5));
                 });
+                self.anova.effect_size_box(ui, true);
             }
             AnalysisKind::Anova3 => self.anova3.ui(ui, &self.sheet_columns),
             AnalysisKind::XyzArea => self.xyz.ui(ui, &self.sheet_columns),
@@ -4162,7 +4200,7 @@ impl AnalysisDialog {
             AnalysisKind::PropTestTwo => "Compare the proportions of two samples, from counts you type in",
             AnalysisKind::PoissonOne => "Test the rate of a Poisson count against a value, from counts you type in",
             AnalysisKind::PoissonTwo => "Compare the rates of two Poisson counts, from counts you type in",
-            AnalysisKind::Anova => "One-way analysis of variance; every column is a group",
+            AnalysisKind::Anova => "One-way analysis of variance of the means of several groups",
             AnalysisKind::Histogram => "Count the values of the input columns in bins",
             AnalysisKind::Binning2D => "Count the points of two variables in a grid of X and Y bins",
             AnalysisKind::DiscreteFreq => "Count how often each distinct value, text or number, occurs",
@@ -4330,7 +4368,9 @@ impl AnalysisDialog {
             AnalysisKind::PoissonOne | AnalysisKind::PoissonTwo => {
                 "The rates, the exact and normal-approximation p-values and the intervals, in a new sheet"
             }
-            AnalysisKind::Anova => "Group statistics, the ANOVA table and the comparisons in a new sheet",
+            AnalysisKind::Anova => {
+                "Group statistics, the ANOVA table, the comparisons and the ticked tests in a new sheet"
+            }
             AnalysisKind::Histogram => "Bin centres, counts, cumulative counts and percentages in a new sheet",
             AnalysisKind::Binning2D => "One row per X bin and one column per Y bin in a new sheet",
             AnalysisKind::DiscreteFreq => "The values and their counts and frequencies in a new sheet",
@@ -4570,6 +4610,9 @@ impl AnalysisDialog {
             if matches!(self.kind, AnalysisKind::RmAnova1 | AnalysisKind::RmAnova2) && chosen.len() >= need {
                 self.rm.columns[..need].copy_from_slice(&chosen[..need]);
             }
+        }
+        if self.kind == AnalysisKind::Anova {
+            self.anova.pick(sheet, &columns);
         }
         self.columns = columns;
         self.preview_request = None;
@@ -4834,7 +4877,8 @@ impl AnalysisDialog {
                 | AnalysisKind::RmAnova2
                 | AnalysisKind::PartialCorr
                 | AnalysisKind::GraphSummary
-        ) {
+        ) || (self.kind == AnalysisKind::Anova && self.anova.indexed)
+        {
             return;
         }
         ui.horizontal(|ui| {
@@ -4900,6 +4944,12 @@ impl AnalysisDialog {
             return AnalysisOutcome::Closed;
         }
         self.load_dataset_points(doc.project());
+        if self.kind == AnalysisKind::Anova
+            && self.anova.indexed
+            && self.stats.comparison == Some(MeansComparison::Dunnett)
+        {
+            self.anova.load_levels(doc.project(), &self.sheet_columns, self.row_range(), doc.revision());
+        }
         if self.kind == AnalysisKind::PeakChain {
             self.chain_more.load(doc.project(), self.columns.first(), self.row_range());
         }

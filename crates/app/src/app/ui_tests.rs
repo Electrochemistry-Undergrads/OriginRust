@@ -44,6 +44,7 @@ mod fit_library;
 mod fit_residuals;
 mod format_bar_rest;
 mod format_clip;
+mod format_clip_apply_window;
 mod format_clip_persistence;
 mod frozen_panes;
 mod graph_classic_colors;
@@ -67,6 +68,8 @@ mod legend_position;
 mod legend_title;
 mod live;
 mod lollipop;
+mod matrix_expand;
+mod matrix_special_filter;
 mod matrix_window;
 mod multi_y;
 mod multipeak;
@@ -1161,6 +1164,70 @@ fn linear_fit_with_x_error_asks_for_an_x_error_column_then_fits() {
     click(&mut h, "Done");
     assert!(h.state().fit.is_none(), "{:?}", h.state().fit.as_ref().map(|d| d.problem_for_test()));
     assert!(sheet_names(&h).contains(&"FitLinear1".to_string()), "{:?}", sheet_names(&h));
+}
+
+/// Orthogonal Distance Regression in the fit window (T764): the error columns of the sheet are taken, another X-error
+/// column can be chosen, and what does not go with it is refused with a message.
+#[test]
+fn the_fit_window_fits_with_errors_in_x_and_y() {
+    let combo = |h: &mut Harness<'static, ArgosApp>, value: &str| {
+        h.get(By::new().role(egui::accesskit::Role::ComboBox).value(value)).click();
+        settle(h);
+    };
+    let mut h = start(vec![decays_file("fitodr")]);
+    let book = project(&h).workbooks().next().unwrap().id;
+    let a = project(&h).workbooks().next().unwrap().sheets[0].column_by_name("B").unwrap().id;
+    h.state_mut().doc.apply("Add errors", |p| {
+        let ids = [p.new_column_id(), p.new_column_id()];
+        let ws = &mut p.workbook_mut(book).unwrap().sheets[0];
+        let at = ws.column_index(a).unwrap() + 1;
+        for (id, (d, v)) in ids.into_iter().zip([(Designation::XError, 0.1), (Designation::YError, 0.02)]) {
+            let name = ws.next_short_name();
+            ws.columns.insert(at, argos_core::Column::new(id, name, d, ColumnData::numeric(vec![v; 30])));
+        }
+    });
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::Fit { book, column: Some(a), kind: FitKind::BuiltIn }, &ctx);
+    settle(&mut h);
+    h.state_mut().fit.as_mut().unwrap().choose_for_test("ExpDec1");
+    settle(&mut h);
+    combo(&mut h, "Levenberg Marquardt");
+    click(&mut h, "Orthogonal Distance Regression");
+    click(&mut h, "Data Selection");
+    // The Y errors of the sheet became the weights, and its X errors are named.
+    let shown: Vec<String> = h
+        .query_all_by_role(egui::accesskit::Role::ComboBox)
+        .map(|n| n.accesskit_node().value().unwrap_or_default())
+        .collect();
+    assert!(shown.iter().any(|v| v.ends_with("(the sheet's X error)")), "{shown:?}");
+    let area = h.ctx.content_rect();
+    let list = h.get_by_label("X errors").rect();
+    assert!(area.contains_rect(list), "{list:?}");
+    let request = h.state().fit.as_ref().unwrap().request_for_test().unwrap();
+    assert_eq!((request.weighting, request.x_error), (argos_core::fitting::FitWeighting::Instrumental, None));
+
+    // What does not go with it says so and leaves the window open.
+    let rout = "Robust fit, leave out outliers (ROUT)";
+    click(&mut h, "Parameters");
+    click(&mut h, rout);
+    click(&mut h, "Fit");
+    let problem = h.state().fit.as_ref().map(|d| d.problem_for_test().unwrap_or_default());
+    assert!(problem.as_ref().is_some_and(|p| p.contains("ROUT does not work")), "{problem:?}");
+    click(&mut h, rout);
+    click(&mut h, "Fit");
+    assert!(h.state().fit.is_none());
+    let sheet = |h: &Harness<'static, ArgosApp>, name: &str| {
+        project(h).workbooks().next().unwrap().sheets.iter().find(|s| s.name == name).cloned().unwrap()
+    };
+    let ws = sheet(&h, "FitNL1");
+    let value = |name: &str| {
+        let row = (0..10).find(|r| ws.columns[0].cell_text(*r) == name).unwrap();
+        ws.columns[1].numeric().unwrap()[row]
+    };
+    assert!((value("t1") - 2.0).abs() < 0.02 && (value("A1") - 4.0).abs() < 0.02, "{} {}", value("t1"), value("A1"));
+    let stats = sheet(&h, "FitNL1Stats");
+    let has = |t: &str| stats.columns.iter().any(|c| (0..15).any(|r| c.cell_text(r) == t));
+    assert!(has("Orthogonal Distance Regression"));
 }
 
 #[test]
@@ -8054,12 +8121,14 @@ mod gadget_filters;
 mod go_to;
 mod go_to_browser;
 mod go_to_picker;
+mod graph_paste_link;
 mod graph_walkthrough;
 mod integrate_2d_gadget;
 mod label_panels;
 mod layer_management;
 #[path = "ui_tests/merge_graphs.rs"]
 mod merge_graphs;
+mod select_columns;
 mod show_elements;
 mod sparklines;
 mod table_walkthrough;
@@ -11044,6 +11113,7 @@ fn the_multivariate_menu_runs_a_k_means_cluster_analysis() {
     assert_eq!(h.state().doc.undo_label(), Some("K-means cluster analysis"));
 }
 
+mod anova_extras;
 mod audit_log;
 mod batch_peaks;
 mod batch_plot;

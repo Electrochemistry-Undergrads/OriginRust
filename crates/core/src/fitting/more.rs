@@ -9,7 +9,9 @@ use argos_fit::multi::{MultiOptions, fit_multiple};
 use argos_fit::subset::{SubsetResult, best_subsets};
 
 use super::residuals::{self, Independent, Labels};
-use super::{FitModel, FitReport, FitRequest, FitRequestError, Project, run_engine, sheet_column, stats_rows};
+use super::{
+    FitModel, FitReport, FitRequest, FitRequestError, Project, fits_x_errors, run_engine, sheet_column, stats_rows,
+};
 use super::{ResidualOptions, ResidualOutcome};
 use crate::analysis::{AnalysisError, RowRange, column_label, free_sheet_name, resolve_rows};
 use crate::column::{Column, ColumnData, Designation};
@@ -287,6 +289,12 @@ impl Project {
         if a.y != b.y {
             return Err(FitRequestError::BadOption("both models must be fitted to the same Y column".into()));
         }
+        // One sum of squares counts the errors of X, the other does not.
+        if fits_x_errors(a) != fits_x_errors(b) && a.algorithm != b.algorithm {
+            return Err(FitRequestError::BadOption(
+                "orthogonal distance regression can only be compared with another fit by it".into(),
+            ));
+        }
         let fits = self.fit_for_comparison(&[a.clone(), b.clone()]);
         let mut done = Vec::new();
         for f in fits {
@@ -312,6 +320,9 @@ impl Project {
         let mut rows: Vec<(String, f64, f64, String)> = Vec::new();
         let mut row = |q: &str, x: f64, y: f64, t: &str| rows.push((q.to_string(), x, y, t.to_string()));
         row("Function", nan, nan, &format!("{} | {}", names[0], names[1]));
+        if fits_x_errors(a) {
+            row("Iteration algorithm", nan, nan, a.algorithm.label());
+        }
         row("Number of points", c.models[0].n as f64, c.models[1].n as f64, "");
         row("Number of parameters", c.models[0].params as f64, c.models[1].params as f64, "");
         row("Degrees of freedom", c.models[0].dof() as f64, c.models[1].dof() as f64, "");

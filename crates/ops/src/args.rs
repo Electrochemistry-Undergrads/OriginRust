@@ -195,6 +195,16 @@ pub enum BandKind {
     Both,
 }
 
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum AlgorithmKind {
+    /// Levenberg Marquardt.
+    Lm,
+    /// Simplex (Nelder-Mead).
+    Simplex,
+    /// Orthogonal distance regression: errors in x and in y.
+    Odr,
+}
+
 #[derive(Args, Debug)]
 pub struct FitArgs {
     /// A data file, a .argos project or an Origin .opj or .opju project. Not needed with --list.
@@ -234,8 +244,8 @@ pub struct FitArgs {
     /// columns, or one per --y column in the same order.
     #[arg(long, value_delimiter = ',', value_name = "COLUMNS")]
     pub yerr: Vec<String>,
-    /// The X-error column for --model linearx (a straight line fitted with errors in x and y), by
-    /// short or long name; without it the sheet's own X-error column is used.
+    /// The X-error column for --algorithm odr or --model linearx (a straight line fitted with errors in x and y),
+    /// by short or long name; without it the sheet's own X-error column is used.
     #[arg(long, value_name = "COLUMN")]
     pub xerr: Option<String>,
     /// Multiple linear regression of the first Y column on these independent variables
@@ -282,6 +292,10 @@ pub struct FitArgs {
     /// Confidence level of the bands in percent (95 means 95 %).
     #[arg(long, default_value_t = 95.0, value_name = "PERCENT")]
     pub level: f64,
+    /// The iteration algorithm of a nonlinear fit. odr (orthogonal distance regression) fits one curve with
+    /// errors in x (--xerr) and y (--weight and --yerr); an error that is not given counts as 1.
+    #[arg(long, value_enum, default_value_t = AlgorithmKind::Lm)]
+    pub algorithm: AlgorithmKind,
     /// Most iterations of a nonlinear fit.
     #[arg(long, default_value_t = 400, value_name = "N")]
     pub max_iterations: usize,
@@ -1489,6 +1503,35 @@ pub enum BracketLabelsArg {
     Asterisks,
     /// `p = 0.0123`, `p < 0.0001`.
     PValues,
+}
+
+/// The tables a one-way or two-way ANOVA can add (T773).
+#[derive(Args, Debug, Clone)]
+pub struct AnovaExtraArgs {
+    /// Levene's test of equal variances on the absolute deviations from the group means (two-way: the cell means).
+    #[arg(long)]
+    pub levene: bool,
+    /// Levene's test on the squared deviations.
+    #[arg(long)]
+    pub levene_squared: bool,
+    /// The Brown-Forsythe test of equal variances, on the absolute deviations from the medians.
+    #[arg(long)]
+    pub brown_forsythe: bool,
+    /// Significance level of the tests of equal variances.
+    #[arg(long, default_value_t = 0.05)]
+    pub variance_alpha: f64,
+    /// Effect sizes: eta-squared and omega-squared, with Cohen's f (one-way) or the partial measures (two-way).
+    #[arg(long)]
+    pub effect_size: bool,
+    /// Power of the F tests for the actual sample size.
+    #[arg(long)]
+    pub power: bool,
+    /// Power for these hypothetical sample sizes, all groups together (comma-separated, for example 50,100,200).
+    #[arg(long, value_delimiter = ',')]
+    pub power_sizes: Vec<f64>,
+    /// Significance level of the power analysis.
+    #[arg(long, default_value_t = 0.05)]
+    pub power_alpha: f64,
 }
 
 /// The multiple comparisons plot (T64) that a one-way ANOVA with a means comparison or a two-sample t-test can draw.
@@ -3217,19 +3260,30 @@ pub enum AnalyzeTool {
         #[arg(long, value_delimiter = ',')]
         levels: Vec<f64>,
     },
-    /// One-way ANOVA: every chosen column is a group. The result (group statistics, ANOVA table,
-    /// means comparison of all pairs) goes to a new sheet.
+    /// One-way ANOVA: every chosen column is a group, or with --indexed --y FACTOR,DATA names a column of levels (text or
+    /// numbers) and one of data. The result (group statistics, ANOVA table, means comparison of all pairs) goes to a new
+    /// sheet. With --unequal it is Welch's test with the Games-Howell comparison.
     Anova {
         #[command(flatten)]
         target: TargetArgs,
-        #[arg(long, value_enum, default_value_t = ComparisonArg::Tukey)]
-        comparison: ComparisonArg,
-        /// Dunnett's control group: its number among the --y columns, counted from 1.
+        /// Read the groups from a factor column: --y FACTOR,DATA (Origin's "Indexed" input).
+        #[arg(long)]
+        indexed: bool,
+        /// Do not assume equal variances: Welch's test, and the Games-Howell comparison instead of --comparison.
+        #[arg(long)]
+        unequal: bool,
+        /// Means comparison method (default: tukey). With --unequal only none can be given.
+        #[arg(long, value_enum)]
+        comparison: Option<ComparisonArg>,
+        /// Dunnett's control group: its number among the --y columns, counted from 1 (with --indexed: among the levels
+        /// in the order they first appear).
         #[arg(long, default_value_t = 1)]
         control: usize,
         /// Significance level.
         #[arg(long, default_value_t = 0.05)]
         alpha: f64,
+        #[command(flatten)]
+        extras: AnovaExtraArgs,
         #[command(flatten)]
         plot: ComparisonPlotArgs,
     },
@@ -3390,6 +3444,8 @@ pub enum AnalyzeTool {
         /// Significance level.
         #[arg(long, default_value_t = 0.05)]
         alpha: f64,
+        #[command(flatten)]
+        extras: AnovaExtraArgs,
         #[command(flatten)]
         plot: ComparisonPlotArgs,
     },
@@ -4685,12 +4741,15 @@ pub struct MatrixArgs {
 pub enum MatrixAction {
     /// Add a new matrix (optionally filled by a formula) to a project, which is made if needed.
     New(NewArgs),
-    /// Convert worksheet columns (or XYZ columns on a regular grid) to a matrix.
+    /// Convert worksheet columns (or XYZ columns on a regular grid) to a matrix; --expand N joins every N
+    /// worksheet rows or columns.
     Convert(Box<ConvertArgs>),
     /// Change the size or the ranges of a matrix, or set its values by a formula in i, j, x and y.
     Set(SetArgs),
     /// Transpose, flip, rotate, expand or shrink a matrix.
     Transform(TransformArgs),
+    /// Apply one of Origin's special filters (3 x 3 average, Prewitt or Sobel) to a matrix.
+    Filter(MatrixFilterArgs),
     /// Write a matrix as worksheet columns (direct, or three XYZ columns).
     ToSheet(ToSheetArgs),
     /// Statistics of the numbers in a matrix: n, missing, mean, sd, min, max, sum.
@@ -4749,6 +4808,17 @@ pub enum LayoutArg {
     YAcross,
 }
 
+/// What `argos matrix convert --expand` joins.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum ExpandOrderArg {
+    /// Worksheet rows, into matrix rows.
+    #[value(alias = "row")]
+    Rows,
+    /// Worksheet columns, into matrix columns.
+    #[value(alias = "column", alias = "col")]
+    Columns,
+}
+
 #[derive(Args, Debug)]
 pub struct ConvertArgs {
     /// A data file, a .argos project or an Origin .opj project with the worksheet to convert.
@@ -4788,6 +4858,14 @@ pub struct ConvertArgs {
     /// Keep rows and columns that hold no number (Origin trims them).
     #[arg(long)]
     pub no_trim: bool,
+    /// Convert to Matrix > Expand: this many worksheet rows, end to end, make one matrix row (with
+    /// --order columns: this many worksheet columns, one under the other, make one matrix column).
+    #[arg(long, value_name = "N", allow_hyphen_values = true,
+          conflicts_with_all = ["xyz", "layout", "labels", "coords_in_first_column", "tolerance", "linear_fit"])]
+    pub expand: Option<String>,
+    /// What --expand joins.
+    #[arg(long, value_enum, default_value_t = ExpandOrderArg::Rows, requires = "expand")]
+    pub order: ExpandOrderArg,
     #[command(flatten)]
     pub read: ReadOptions,
 }
@@ -4854,6 +4932,51 @@ pub struct TransformArgs {
     /// coordinate.
     #[arg(long)]
     pub coordinates: bool,
+    /// Write the result here instead of back to the project.
+    #[arg(short, long)]
+    pub output: Option<PathBuf>,
+}
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum SpecialFilterArg {
+    /// The mean of the 3 x 3 cells around each cell.
+    Average,
+    /// The row above minus the row below, weights 1, 1, 1.
+    HorizontalPrewitt,
+    /// The column on the left minus the column on the right, weights 1, 1, 1.
+    VerticalPrewitt,
+    /// The row above minus the row below, weights 1, 2, 1.
+    HorizontalSobel,
+    /// The column on the left minus the column on the right, weights 1, 2, 1.
+    VerticalSobel,
+}
+
+/// What stands outside the matrix where a filter reaches over its border.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum FilterPaddingArg {
+    /// Zeros.
+    Zero,
+    /// Reflection; for these 3 x 3 filters the same numbers as repeat.
+    Map,
+    /// The border cells repeated.
+    Repeat,
+}
+
+#[derive(Args, Debug)]
+pub struct MatrixFilterArgs {
+    /// A .argos project (or .opj) that has a matrix.
+    pub project: PathBuf,
+    /// The filter.
+    #[arg(value_enum)]
+    pub filter: SpecialFilterArg,
+    #[command(flatten)]
+    pub target: MatrixTarget,
+    /// What stands outside the matrix where the filter reaches over its border.
+    #[arg(long, value_enum, default_value_t = FilterPaddingArg::Zero)]
+    pub padding: FilterPaddingArg,
+    /// Replace the values of the matrix instead of adding a new matrix window.
+    #[arg(long)]
+    pub in_place: bool,
     /// Write the result here instead of back to the project.
     #[arg(short, long)]
     pub output: Option<PathBuf>,

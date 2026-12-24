@@ -36,7 +36,8 @@ None of the references is Origin.
   scipy mostly goes there too when it starts from here. In about 4 of 100 another minimum or a curve that runs away (a Gauss of
   width 0, a Boltzmann of height 1e13) ends higher or later than scipy's; nearly all have 1 or 2 degrees of freedom.
 - 600 fits with a fixed parameter, a bound, all X errors 0 (the ordinary fit), missing values, other units and the
-  straight line (the fit of `xerr.rs`): the same to 1e-6.
+  straight line (the fit of `xerr.rs`): the same to 1e-8 (line, bounds, units, missing values) or 5e-5 standard errors
+  (against the ordinary fit and scipy, which stop at their own tolerance).
 - 800 hard cases (large X errors, waves, steep steps, cubics): the sum of squares at the end is that of a dense search of
   the nearest points to 1e-7, or the search was too coarse and a finer one or 40 digits confirm the sum here.
 - 168 exact and nearly exact data sets: errors exactly 0, or not.

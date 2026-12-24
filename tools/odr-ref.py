@@ -47,10 +47,15 @@ def sigmoid(b, x):
     return b[1] + (b[0] - b[1]) / (1 + np.exp((x - b[2]) / b[3]))
 
 
+def cubic(b, x):
+    return b[0] + x * (b[1] + x * (b[2] + x * b[3]))
+
+
 FORMULA = {
     line: ("a + b*x", ["a", "b"]),
     decay: ("y0 + A*exp(-x/t)", ["y0", "A", "t"]),
     peak: ("y0 + A*exp(-0.5*((x - xc)/w)^2)", ["y0", "A", "xc", "w"]),
+    cubic: ("a + b*x + c*x^2 + d*x^3", ["a", "b", "c", "d"]),
     sigmoid: ("A2 + (A1 - A2)/(1 + exp((x - x0)/dx))", ["A1", "A2", "x0", "dx"]),
 }
 
@@ -103,8 +108,11 @@ def reference(f, x, y, sx, sy, start, fixed):
         above = np.c_[(by_parameters(f)(b, at)[free] * size[:, None] / sy).T, np.diag(by_x(f)(b, at) * sx / sy)]
         return np.r_[above, np.c_[np.zeros((len(x), len(free))), np.eye(len(x))]]
 
-    s = optimize.least_squares(residuals, np.r_[p[free] / size, np.zeros(len(x))], jacobian,
-                               xtol=1e-15, ftol=1e-15, gtol=1e-15)
+    # Of several minima it may find another from shifts of 0: then it must stay at this one.
+    for shifts in (np.zeros(len(x)), r.delta / np.where(sx > 0, sx, 1.0)):
+        s = optimize.least_squares(residuals, np.r_[p[free] / size, shifts], jacobian, xtol=1e-15, ftol=1e-15, gtol=1e-15)
+        if abs(2 * s.cost / r.sum_square - 1) < 1e-9:
+            break
     assert abs(2 * s.cost / r.sum_square - 1) < 1e-9, (2 * s.cost, r.sum_square)
     dof = len(x) - len(free)
     # ODRPACK counts the fixed parameters out as well, but only the points with a shift: scale with our own degrees.
@@ -138,6 +146,8 @@ def cases():
     yield "peak at x = 45000", peak, x + 45000, y, sx, sy, [1, 9, 45005, 1.2], []
     x, y, sx, sy = noisy(sigmoid, [0, 10, 5, 0.6], g, 0.1, 0.05, 6)
     yield "tiny x, huge y", sigmoid, x * 1e-9, y * 1e8, sx * 1e-9, sy * 1e8, [0.1e8, 10e8, 5e-9, 0.6e-9], []
+    # Large x errors: points that look at the whole curve at once end in another minimum (10.483).
+    yield "cubic with several minima", cubic, *noisy(cubic, [1, -2, 0.3, 0.4], np.linspace(-4, 4, 25), 0.6, 0.1, 144), [1, -2, 0.3, 0.4], []
 
 
 def numbers(v):

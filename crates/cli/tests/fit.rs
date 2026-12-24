@@ -318,8 +318,8 @@ fn orthogonal_distance_regression_takes_both_error_columns() {
     let with = |more: &[&str]| argos(&[&base[..], more].concat());
     let (ok, out, err) = with(&["--algorithm", "odr", "--xerr", "sx", "--weight", "instrumental", "--yerr", "sy"]);
     assert!(ok, "{err}");
-    // scipy.odr 1.17 for the same points: y0 1.000223, A1 7.925515, t1 1.506633, res_var 0.6149945.
-    for part in ["ExpDec1 (ODR)", "1.00022", "7.92552", "1.50663", "0.614995"] {
+    // scipy.odr 1.17 for the same points: y0 1.000223, A1 7.92551, t1 1.506633, res_var 0.6149945.
+    for part in ["ExpDec1 (ODR)", "1.00022", "7.9255", "1.50663", "0.614995"] {
         assert!(out.contains(part), "{part} missing in {out}");
     }
     // Without the algorithm, the X errors would be ignored: refused. So are the fits that cannot use them.

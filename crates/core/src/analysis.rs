@@ -2583,7 +2583,17 @@ fn run_peak_chain(
             let n = xs.len();
             let (y0, m) = match (fs.baseline, &spec.chain.baseline) {
                 (_, ChainBaseline::None) => {
-                    (ys.iter().copied().filter(|v| v.is_finite()).fold(f64::INFINITY, f64::min), 0.0)
+                    // Below upward peaks, above downward ones; peaks of both kinds stand on Y = 0.
+                    let down = result.peaks.iter().filter(|p| p.height < 0.0).count();
+                    let values = ys.iter().copied().filter(|v| v.is_finite());
+                    let y0 = if down == 0 {
+                        values.fold(f64::INFINITY, f64::min)
+                    } else if down == result.peaks.len() {
+                        values.fold(f64::NEG_INFINITY, f64::max)
+                    } else {
+                        0.0
+                    };
+                    (y0, 0.0)
                 }
                 (FitBaseline::Constant, _) => {
                     let v: Vec<f64> = result.baseline.iter().copied().filter(|b| b.is_finite()).collect();

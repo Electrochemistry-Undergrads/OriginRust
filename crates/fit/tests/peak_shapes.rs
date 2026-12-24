@@ -130,6 +130,24 @@ fn the_properties_move_and_scale_with_the_peak() {
     assert_eq!(seen, 8);
 }
 
+/// The functions of X itself far from 0, such as on a scale of dates: nearly a Gauss of standard deviation 0.5.
+#[test]
+fn a_narrow_peak_far_from_zero_keeps_its_digits() {
+    let c = 2.46e6;
+    for (shape, p) in [
+        (PeakShape::SchulzFlory, vec![c, 0.25 / c, 3.0]),
+        (PeakShape::LogNormal, vec![c, 0.5 / c, 3.0 * 0.5 * (2.0 * std::f64::consts::PI).sqrt()]),
+    ] {
+        let peak = FittedPeak::new(shape, &p);
+        let (name, m) = (shape.name(), peak.moments());
+        assert!((peak.center() - c).abs() < 1e-6 && close(peak.height(), 3.0, 1e-6), "{name}");
+        assert!(close(peak.width_at(0.5), 0.5 * (8.0 * 2f64.ln()).sqrt(), 1e-6), "{name}: {}", peak.width_at(0.5));
+        assert!(close(peak.area(), 1.5 * (2.0 * std::f64::consts::PI).sqrt(), 1e-6), "{name}: {}", peak.area());
+        assert!(close(peak.area_between(c, c + 9.0), 0.5 * peak.area(), 1e-6), "{name}");
+        assert!(close(m.m2, 0.25, 1e-6) && m.skew().abs() < 1e-5, "{name}: {m:?}");
+    }
+}
+
 /// The Rust formulas are the library's (Origin's published ones).
 #[test]
 fn the_values_are_those_of_the_library_functions() {

@@ -164,8 +164,8 @@ impl PeakResultsForm {
         ui.horizontal_wrapped(|ui| {
             ui.label("Also");
             ui.checkbox(&mut self.integral.curve_area, "Curve Area");
-            ui.checkbox(&mut self.integral.left_half, "Peak Left Half Width");
-            ui.checkbox(&mut self.integral.right_half, "Peak Right Half Width");
+            ui.checkbox(&mut self.integral.left_half, "Left Half Width");
+            ui.checkbox(&mut self.integral.right_half, "Right Half Width");
             ui.checkbox(&mut self.integral.centroid, "Peak Centroid");
         });
     }

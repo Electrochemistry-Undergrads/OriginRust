@@ -220,6 +220,24 @@ fn preset_bounds_and_refusals_reach_the_fit() {
     assert_eq!(p, before);
 }
 
+/// Downward peaks without a baseline of the search start from the level above them.
+#[test]
+fn downward_peaks_are_fitted_without_a_baseline() {
+    let (mut p, _, y) = project(|x| -1.0 - gauss3(x));
+    let mut s = spec();
+    s.chain.baseline = ChainBaseline::None;
+    s.chain.find.direction = PeakDirection::Negative;
+    s.chain.find.filter = PeakFilter::Height(0.8);
+    let bounds = PeakBounds { percent: true, amplitude: Some((10.0, 10.0)), ..PeakBounds::default() };
+    let f = PeakFitSpec { bounds: Some(Box::new(bounds)), ..fit(PeakShape::Gauss) };
+    let t = run(&mut p, y, PeakChainSpec { fit: Some(f), ..s.clone() }).unwrap().table.unwrap();
+    for (k, h) in [1.0, 2.0, 1.5].into_iter().enumerate() {
+        assert!((at(&t, k, "Fit height") + h).abs() < 1e-5, "{}", at(&t, k, "Fit height"));
+    }
+    let e = run(&mut p, y, PeakChainSpec { fit: Some(fit(PeakShape::Pulse)), ..s }).unwrap_err().to_string();
+    assert!(e.contains("cannot be negative"), "{e}");
+}
+
 /// Settings written before T800 (peak themes) load, with nothing of the new kind on.
 #[test]
 fn settings_saved_before_load_and_give_the_same_result() {

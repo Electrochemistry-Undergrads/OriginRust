@@ -1046,6 +1046,8 @@ the function file is defective (fdf-format.md).
 
 - Starting values come from the found centre, height, FWHM and the two half widths, which tell to which side a
   peak leans (Argos's own; Origin's starting values are not published).
+- With the baseline mode None, `y0` starts at the lowest value for upward peaks, at the highest for downward ones and
+  at 0 for a mixture.
 - Widths stay above 1e-4 of their start. Amplitudes stay at 0 or above for ECS, PearsonVII, Sine, SineDamp and
   Pulse, where Origin's functions have that bound. More bounds keep a function defined (PearsonVII: m from
   0.501 to 170).

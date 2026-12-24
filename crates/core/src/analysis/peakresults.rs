@@ -139,7 +139,7 @@ impl PeakProperties {
         let up = if x.first() > x.last() { -1.0 } else { 1.0 };
         let percent = |areas: &[f64]| -> Vec<f64> {
             let total: f64 = areas.iter().sum();
-            areas.iter().map(|a| if total == 0.0 { f64::NAN } else { 100.0 * a / total }).collect()
+            areas.iter().map(|a| if total == 0.0 { f64::NAN } else { 100.0 * a / total + 0.0 }).collect()
         };
         let ranged: Vec<f64> = if self.area_in_range || self.area_in_range_percent {
             peaks.iter().map(|p| p.area_between(lo, hi)).collect()
@@ -149,7 +149,8 @@ impl PeakProperties {
         let by_data: Vec<f64> = if self.area_by_data || self.area_by_data_percent {
             let trapezoid = |k: usize| {
                 let y: Vec<f64> = x.iter().map(|&v| model.shape(k).eval(&own[k], v)).collect();
-                up * (1..x.len()).map(|i| (x[i] - x[i - 1]) * (y[i] + y[i - 1]) / 2.0).sum::<f64>()
+                // Adding 0 makes a -0 a 0.
+                up * (1..x.len()).map(|i| (x[i] - x[i - 1]) * (y[i] + y[i - 1]) / 2.0).sum::<f64>() + 0.0
             };
             (0..peaks.len()).map(trapezoid).collect()
         } else {

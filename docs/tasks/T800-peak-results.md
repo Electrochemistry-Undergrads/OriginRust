@@ -29,6 +29,8 @@ Section 11.9 of [analysis-tools.md](../spec/analysis-tools.md) has the rules. In
   empty and a note says so.
 - Everything is off by default. Peak themes and projects saved before open and give the same results.
 - One result changed: for falling X the area percentages were negative beside positive areas. They are positive now.
+- Downward peaks with the baseline mode None: the fit started at the lowest value of Y, so a peak's starting height was
+  near 0. It starts at the highest value now.
 
 Code: `crates/calc/src/peakchain.rs`, `crates/fit/src/{peak_shapes,peak_properties,multipeak}.rs`,
 `crates/core/src/analysis/peakresults.rs`, `crates/app/src/dialogs/peak_results.rs`, `crates/ops/src/peak_options.rs`.
@@ -41,7 +43,10 @@ Code: `crates/calc/src/peakchain.rs`, `crates/fit/src/{peak_shapes,peak_properti
 - `crates/fit/tests/peak_shapes.rs`: twelve properties of 25 functions against mpmath (`tools/peak-shapes-ref.py`) to
   2e-10; the values against the library functions of the same names; Area FitT plus the tails equals the
   area; 25 functions find three noisy peaks again; a fit with two GaussMod peaks against scipy's `curve_fit`
-  (`tools/peak-shapes-fit-ref.py`); bounds; refusals.
+  (`tools/peak-shapes-fit-ref.py`); bounds; refusals; a narrow peak at X = 2.46 million.
+- A run of all functions with all properties on two noisy Gauss peaks, near 0, at X = 2.46 million with Y of 1e-9, and
+  upside down (not kept). It found that SchulzFlory lost its digits far from 0 and that the integral of such
+  a noisy function did not end; both are fixed.
 - `crates/core/tests/peak_results.rs`: what reaches the sheets, and settings saved before this task.
 - `crates/calc/tests/origin_peakchain.rs` and `the_integrate_goal_writes_origins_three_sheets`: the numbers measured in
   Origin are unchanged.

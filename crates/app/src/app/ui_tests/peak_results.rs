@@ -65,7 +65,7 @@ fn the_integrate_page_sets_the_window_and_the_quantities() {
     pick(&mut h, Role::CheckBox, "Same");
     number(&mut h, "Right Half Width", 0, "1");
     pick(&mut h, Role::RadioButton, "Y=0");
-    for name in ["Curve Area", "Peak Left Half Width", "Peak Right Half Width", "Peak Centroid"] {
+    for name in ["Curve Area", "Left Half Width", "Right Half Width", "Peak Centroid"] {
         pick(&mut h, Role::CheckBox, name);
     }
     pick(&mut h, Role::CheckBox, "All Peaks");

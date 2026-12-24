@@ -5,6 +5,7 @@
 //! otherwise. A moment or an area that does not exist (a Lorentz has no variance, a Doniach-Sunjic line no
 //! area) is missing. Reference: `tools/peak-shapes-ref.py` (mpmath) in `tests/peak_shapes.rs`.
 
+use std::cell::Cell;
 use std::f64::consts::{LN_2, PI};
 
 use statrs::function::gamma::ln_gamma;
@@ -47,7 +48,12 @@ impl Moments {
 
     /// Fisher's kurtosis, `m4 / m2^2 - 3`.
     pub fn excess(&self) -> f64 {
-        if self.m2 > 0.0 { self.m4 / (self.m2 * self.m2) - 3.0 } else { f64::NAN }
+        if self.m2.is_nan() || self.m2 <= 0.0 {
+            return f64::NAN;
+        }
+        let v = self.m4 / (self.m2 * self.m2) - 3.0;
+        // The rounding of 3 - 3.
+        if v.abs() < 1e-14 { 0.0 } else { v }
     }
 }
 
@@ -387,7 +393,8 @@ impl FittedPeak {
         let h = |u: f64| g(u) * self.f(u);
         let rough: f64 = cuts.windows(2).map(|w| kronrod(&h, w[0], w[1]).2).sum();
         let tolerance = 1e-14 * rough;
-        cuts.windows(2).map(|w| adaptive(&h, w[0], w[1], tolerance, 40)).sum()
+        let left = Cell::new(MAX_PARTS);
+        cuts.windows(2).map(|w| adaptive(&h, w[0], w[1], tolerance, 40, &left)).sum()
     }
 
     /// The area from minus to plus infinity (Origin's Area Fit); missing when it does not exist.
@@ -413,7 +420,14 @@ impl FittedPeak {
             (Tail::Power(_), PeakShape::GaussianLorenCross) => PI * p[1] * p[2],
             (_, PeakShape::SchulzFlory) => {
                 let k = p[0] / p[1];
-                p[2] * p[1] * (k - k * k.ln() + ln_gamma(k + 1.0)).exp()
+                // For a large k the terms cancel: Stirling's series of their sum.
+                let log = if k > 30.0 {
+                    let i = 1.0 / (k * k);
+                    0.5 * (2.0 * PI * k).ln() + (1.0 / 12.0 - i * (1.0 / 360.0 - i / 1260.0)) / k
+                } else {
+                    k - k * k.ln() + ln_gamma(k + 1.0)
+                };
+                p[2] * p[1] * log.exp()
             }
             (Tail::Power(_), _) => self.over_all(&|_| 1.0),
             (Tail::Fast, _) => self.extent().map_or(f64::NAN, |(a, b)| self.integral(a, b, &|_| 1.0)),
@@ -429,7 +443,8 @@ impl FittedPeak {
         let n = 16;
         let at = |k: i32| PI * (f64::from(k) / f64::from(n) - 0.5);
         let rough: f64 = (0..n).map(|k| kronrod(&h, at(k), at(k + 1)).2).sum();
-        (0..n).map(|k| adaptive(&h, at(k), at(k + 1), 1e-14 * rough, 40)).sum()
+        let left = Cell::new(MAX_PARTS);
+        (0..n).map(|k| adaptive(&h, at(k), at(k + 1), 1e-14 * rough, 40, &left)).sum()
     }
 
     /// The area between two X (Origin's Area FitT with the ends of the data).
@@ -635,12 +650,18 @@ fn kronrod(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> (f64, f64, f64) {
     (k * h, ((k - g) * h).abs(), size * h)
 }
 
-/// [`kronrod`] on halves until the difference is below `tolerance` or below the rounding of the values.
-fn adaptive(f: &dyn Fn(f64) -> f64, a: f64, b: f64, tolerance: f64, depth: u32) -> f64 {
+/// The most intervals of one integral. A function that is mostly rounding noise never meets the tolerance.
+const MAX_PARTS: u32 = 20_000;
+
+/// [`kronrod`] on halves until the difference is below `tolerance` or below the rounding of the values, or until
+/// `left` runs out.
+fn adaptive(f: &dyn Fn(f64) -> f64, a: f64, b: f64, tolerance: f64, depth: u32, left: &Cell<u32>) -> f64 {
     let (v, error, size) = kronrod(f, a, b);
     let m = 0.5 * (a + b);
-    if depth == 0 || error <= tolerance || error <= 1e-13 * size || m <= a || m >= b || !v.is_finite() {
+    let done = depth == 0 || left.get() == 0 || error <= tolerance || error <= 1e-13 * size;
+    if done || m <= a || m >= b || !v.is_finite() {
         return v;
     }
-    adaptive(f, a, m, 0.7 * tolerance, depth - 1) + adaptive(f, m, b, 0.7 * tolerance, depth - 1)
+    left.set(left.get() - 1);
+    adaptive(f, a, m, 0.7 * tolerance, depth - 1, left) + adaptive(f, m, b, 0.7 * tolerance, depth - 1, left)
 }

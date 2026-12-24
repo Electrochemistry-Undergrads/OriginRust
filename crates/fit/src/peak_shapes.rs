@@ -38,6 +38,27 @@ fn normal_cdf(z: f64) -> f64 {
     if z < 0.0 { q } else { 1.0 - q }
 }
 
+/// `ln(x / c)`, with all digits for `x` near `c`.
+fn log_ratio(x: f64, c: f64) -> f64 {
+    let t = (x - c) / c;
+    if t.abs() < 0.5 { t.ln_1p() } else { (x / c).ln() }
+}
+
+/// `ln(x / c) - (x - c) / c`, with all digits for `x` near `c`: a narrow peak far from 0 multiplies it by a
+/// very large number.
+fn log_less_line(x: f64, c: f64) -> f64 {
+    let t = (x - c) / c;
+    if t.abs() > 0.05 {
+        return log_ratio(x, c) - t;
+    }
+    // -t^2/2 + t^3/3 - ...
+    let mut sum = 0.0;
+    for k in (2..=14).rev() {
+        sum = sum * t + if k % 2 == 0 { -1.0 } else { 1.0 } / f64::from(k);
+    }
+    sum * t * t
+}
+
 impl PeakShape {
     /// Every function, in alphabetical order after the three that stood here first.
     pub const ALL: [PeakShape; 28] = [
@@ -288,7 +309,7 @@ impl PeakShape {
                 if x <= 0.0 {
                     return 0.0;
                 }
-                p[2] / (TAU.sqrt() * p[1] * x) * gauss((x / p[0]).ln() / p[1])
+                p[2] / (TAU.sqrt() * p[1] * x) * gauss(log_ratio(x, p[0]) / p[1])
             }
             PeakShape::PearsonVII => {
                 let m = p[3];
@@ -306,7 +327,7 @@ impl PeakShape {
                 if x <= 0.0 {
                     return 0.0;
                 }
-                p[2] * ((p[0] - x) / p[1] + p[0] / p[1] * (x / p[0]).ln()).exp()
+                p[2] * (p[0] / p[1] * log_less_line(x, p[0])).exp()
             }
             PeakShape::Sine => p[2] * (PI * (x - p[0]) / p[1]).sin(),
             PeakShape::SineDamp => p[3] * (-x / p[2]).exp() * (PI * (x - p[0]) / p[1]).sin(),

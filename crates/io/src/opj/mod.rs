@@ -24,7 +24,9 @@ pub(crate) mod tree;
 pub(crate) mod window;
 mod write;
 
-pub use write::{OpjWrite, julian_day_now, write, write_file, write_named};
+pub use write::{
+    MAX_CELL_TEXT, OpjWrite, cell_holds, julian_day_now, text_drops_format, write, write_file, write_named,
+};
 
 use crate::error::IoError;
 use argos_core::column::{Column, Designation, RecalcMode};

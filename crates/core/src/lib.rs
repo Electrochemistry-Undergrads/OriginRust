@@ -54,6 +54,7 @@ pub mod ids;
 #[cfg(test)]
 mod imported_tests;
 pub mod indexed;
+pub mod insert_variable;
 pub mod kde2d;
 pub mod label_links;
 pub mod layer_manage;

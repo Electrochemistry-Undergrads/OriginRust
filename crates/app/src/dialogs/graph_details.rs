@@ -14,6 +14,7 @@ use argos_core::vector::{VectorAngleConvention, VectorPosition, VectorSpec};
 use argos_core::{Color, Column, ColumnId, Project};
 use eframe::egui::{self, DragValue};
 
+use super::details_box::FormPart;
 use super::details_look as look;
 use super::graph_props::{
     Source, color_button, connect_name, dash_ui, font_ui, grid, group_box, section, symbol_name, tab_row,
@@ -44,6 +45,10 @@ pub enum DetailTab {
     RidgeDistribution,
     /// What the boxes of a box chart draw, and the curve over a histogram (graphing spec, "Imported graphs").
     Box,
+    /// The symbols at percentiles, the outliers and the lines from box to box (graphing spec 14.36).
+    BoxPercentiles,
+    BoxOutliers,
+    BoxConnect,
     HistogramCurve,
     /// A hexbin plot's Bins tab (graphing spec 14.24).
     HexBins,
@@ -120,6 +125,9 @@ fn tabs_for(node: Node, graph: &Graph) -> Vec<(DetailTab, &'static str, bool)> {
             }
             if plot.kind == PlotKind::Box {
                 tabs.push((DetailTab::Box, "Box", true));
+                tabs.push((DetailTab::BoxPercentiles, "Percentile", true));
+                tabs.push((DetailTab::BoxOutliers, "Outliers", true));
+                tabs.push((DetailTab::BoxConnect, "Connect Lines", true));
             }
             if plot.kind == PlotKind::Histogram {
                 tabs.push((DetailTab::HistogramCurve, "Distribution", true));
@@ -890,9 +898,17 @@ fn plot_tab_body(
         DetailTab::RidgeDisplay => ridge_display_tab(ui, &mut graph.layers[l].plots[p]),
         DetailTab::RidgeDistribution => ridge_distribution_tab(ui, &mut graph.layers[l].plots[p].ridge),
         DetailTab::Box => {
-            let plot = &mut graph.layers[l].plots[p];
-            look::box_tab(ui, &mut plot.decor.boxes, plot.symbol.color);
+            let layer = &mut graph.layers[l];
+            ui.columns(2, |cols| {
+                super::details_box::form_ui(&mut cols[0], layer, p, FormPart::Box);
+                let plot = &mut layer.plots[p];
+                look::box_tab(&mut cols[1], &mut plot.decor.boxes, plot.symbol.color);
+                super::details_box::form_ui(&mut cols[1], layer, p, FormPart::Width);
+            });
         }
+        DetailTab::BoxPercentiles => super::details_box::form_ui(ui, &mut graph.layers[l], p, FormPart::Percentiles),
+        DetailTab::BoxOutliers => super::details_box::form_ui(ui, &mut graph.layers[l], p, FormPart::Outliers),
+        DetailTab::BoxConnect => super::details_box::form_ui(ui, &mut graph.layers[l], p, FormPart::Connect),
         DetailTab::HistogramCurve => look::histogram_curve_tab(ui, &mut graph.layers[l].plots[p]),
         DetailTab::HexBins => hexbin_tab(ui, &mut graph.layers[l].plots[p].hexbin),
         // Drawn by `dialog_body`, which has the project.

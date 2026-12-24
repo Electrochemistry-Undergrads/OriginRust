@@ -24,6 +24,7 @@ pub mod cv_pick;
 pub mod data_connector;
 pub mod data_set;
 mod descriptive_options;
+pub mod details_box;
 pub mod details_look;
 pub mod dist_options;
 pub mod error_bars;

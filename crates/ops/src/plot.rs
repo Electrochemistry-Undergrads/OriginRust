@@ -118,6 +118,24 @@ pub struct Style {
     pub treemap_gap: Option<f64>,
     /// Grouped columns: the error bars, none (default), sd or se.
     pub group_error: Option<String>,
+    /// Box charts: none, box, i, diamond or notched.
+    pub box_style: Option<String>,
+    /// Box charts: what the box reaches over, such as 25-75 (default), sd:2 or perc:20.
+    pub box_range: Option<String>,
+    /// Box charts: what the whiskers reach over, such as outlier:1.5 (default), 5-95 or ci:95.
+    pub whisker_range: Option<String>,
+    /// Box charts: the width in percent, or size, by the number of values.
+    pub box_width: Option<String>,
+    /// Box charts: bars in place of the boxes, their height mean, n, median, ...
+    pub box_bar: Option<String>,
+    /// Box charts with bars: the error bar, such as sd (default) or +se.
+    pub box_error: Option<String>,
+    /// Box charts: the percentiles with a symbol, such as max,99,1,min.
+    pub box_percentiles: Option<String>,
+    /// Box charts: none, all (default) or extreme.
+    pub box_outliers: Option<String>,
+    /// Box charts: lines from box to box at the mean, the median or percentiles.
+    pub box_connect: Option<String>,
     /// Interval plots: the error bar, ci (default), sd or se.
     pub interval_error: Option<String>,
     /// Interval plots: the confidence level in percent for ci, above 0 and below 100 (default 95).
@@ -270,6 +288,7 @@ impl PlotSpec {
             }
         }
         crate::plot_kde2d::validate(self)?;
+        crate::plot_box::validate(self)?;
         if self.template.as_deref().and_then(Template::from_name).is_some_and(|t| t.is_parallel()) {
             if !self.y2.is_empty() {
                 bail!("a parallel plot cannot have a right Y axis; leave out --y2 or choose another template");
@@ -1054,6 +1073,7 @@ pub fn apply_style(project: &mut Project, graph: WindowId, s: &Style, every_pane
         }
     }
     let x_labels = s.x_labels.as_deref().map(|text| x_label_source(project, graph, text)).transpose()?;
+    crate::plot_box::restyle(project, graph, s)?;
     let g = project.graph_mut(graph).ok_or_else(|| anyhow!("graph not found"))?;
     // The layers the options act on, in legend order, and the panels among them.
     let roots: Vec<usize> =

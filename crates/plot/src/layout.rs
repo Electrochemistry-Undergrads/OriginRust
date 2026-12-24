@@ -399,6 +399,15 @@ pub(crate) fn resolve_dim(
         if dim == Dim::Y
             && linear
             && let Some((lo, hi)) = range
+            && sources.iter().any(|pd| crate::box_plot::has_bars(pd))
+        {
+            // The bars in place of the boxes stand on 0, where the axis ends when they are all on one side of it.
+            free = (free.0 && lo < 0.0, free.1 && hi > 0.0);
+            range = Some((lo.min(0.0), hi.max(0.0)));
+        }
+        if dim == Dim::Y
+            && linear
+            && let Some((lo, hi)) = range
             && axis.min.is_none()
             && axis.max.is_none()
             && axis.major_step.is_none()
@@ -1096,6 +1105,9 @@ fn layer_scene(
                 hit::record(&mut scene.objects, &scene.plots, start, kind, index, ItemList::Plots, &[], m);
             }
         }
+    }
+    if waterfall.is_none() {
+        crate::box_plot::draw_connect_lines(&mut scene.plots, drawn, geom);
     }
     let trend_labels = if waterfall.is_none() {
         crate::trend::draw(

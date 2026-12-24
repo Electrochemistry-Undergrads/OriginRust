@@ -3165,7 +3165,9 @@ pub enum LegendPosition {
     },
 }
 
+/// Read and written in `legend_title.rs`, which also reads a title stored in an earlier way.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(remote = "Self")]
 pub struct Legend {
     pub visible: bool,
     pub position: LegendPosition,
@@ -3199,10 +3201,11 @@ pub struct Legend {
     /// plots as they come and go.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
-    /// The first line of `text` is a title from Add Legend Title: with several columns it stands above
-    /// them all (T751). Without this a first line is an entry like the others.
-    #[serde(default, skip_serializing_if = "is_false")]
-    pub title_row: bool,
+    /// A title above all columns of entries, in the notation of `text` (Add Legend Title, T747). It is
+    /// no part of `text`, so that automatic entries go on following the plots. A first line of `text`
+    /// that names no plot is not a title: it is an entry like the others.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
     /// Drawn under the plots (the right-click Push to back of data; Bring to front of data undoes it,
     /// T152).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -3226,10 +3229,9 @@ impl Legend {
     /// right/down as its text, rows or columns change; it is not a centre or right-edge anchor.
     pub const AUTOMATIC_ANCHOR: (f64, f64) = (0.8223, -0.1044);
 
-    /// Reconstruct Legend: back to the automatic text, without a title.
+    /// Reconstruct Legend: back to the automatic entries. The title stays (T747).
     pub fn reconstruct(&mut self) {
         self.text = None;
-        self.title_row = false;
     }
 
     /// The automatic legend text for plots with these ids (see [`Legend::text`]): a symbol and a
@@ -3505,7 +3507,7 @@ mod tests {
         }
         assert_eq!(layer.legend.scope, LegendScope::Layer);
         assert_eq!((layer.legend.columns, layer.legend.text.as_deref()), (1, None));
-        assert!(!layer.legend.title_row);
+        assert_eq!(layer.legend.title, None);
         assert_eq!(layer.x_axis.max, Some(2.0));
         // Saving it again writes none of the new keys, so the file looks as before.
         let json = serde_json::to_string(&layer).unwrap();
@@ -3527,7 +3529,7 @@ mod tests {
         layer.legend.scope = LegendScope::Graph;
         layer.legend.columns = 2;
         layer.legend.text = Some("\\l(1) a\n%(2)".into());
-        layer.legend.title_row = true;
+        layer.legend.title = Some("Run %(1)".into());
         let json = serde_json::to_string(&layer).unwrap();
         assert!(json.contains(r#""link":{"parent":0,"x":"straight","y":"none"}"#), "{json}");
         assert!(json.contains(r#""side":"opposite""#) && json.contains(r#""side":"hidden""#), "{json}");

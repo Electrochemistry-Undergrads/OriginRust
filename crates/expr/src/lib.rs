@@ -17,14 +17,19 @@
 //! The language itself is described in `docs/spec/expression-language.md`.
 
 mod ast;
+mod bessel;
 mod convert;
 mod decimal;
+mod dist;
+mod dist_integral;
 mod error;
 mod eval;
 mod funcs;
 mod lexer;
 mod math_ext;
+mod numeric;
 mod parser;
+mod special;
 mod text;
 
 pub use ast::{CellReads, ColumnLabel, ColumnRef, Expr, WorksheetRef};

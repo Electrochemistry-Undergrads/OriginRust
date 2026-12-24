@@ -10,7 +10,7 @@ pub(super) enum Allowed {
     Everything,
     /// A global fit: no lack-of-fit test.
     NoLackOfFit,
-    /// A straight line with X errors: the regular residuals only.
+    /// A straight line with X errors or an orthogonal distance regression: the regular residuals only.
     RegularOnly,
     /// A surface fit.
     Nothing,
@@ -25,7 +25,7 @@ impl Allowed {
         match self {
             Allowed::NoLackOfFit => "Not available for a global fit.",
             Allowed::Nothing => "Not available for a surface fit.",
-            _ => "Not available for a linear fit with X error.",
+            _ => "Not available for a fit with errors of X.",
         }
     }
 }

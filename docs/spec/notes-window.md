@@ -76,7 +76,10 @@ Origin 2016's Notes window has no links. In Argos a Notes window's text is the r
 - **Links:** `%([Book1]Sheet1,B,3)` (Origin's worksheet cell substitution, with its optional format, `,.2`) is that
   cell; `$(formula)` is the first value of a formula read against the project, such as
   `$(mean([Book1]Sheet1!col(B)))`. Parentheses inside quotes do not end a link. A link that cannot be read shows
-  `[link error: <the formula's message>]` in its place. `$` or `%` not followed by `(` is plain text.
+  `[link error: <the formula's message>]` in its place. `$` or `%` not followed by `(` is plain text. A text cell
+  gives its text as it is (`007`, `1e3`; nothing for an empty cell or a row past the end), and the link's format
+  counts, with `W` for the column's own (a date is a date). A number without a format has 5 digits as before
+  (2026-12-23).
 - **Figures:** a line that is only `![caption](Graph1)` is graph Graph1 (short name, ignoring case) as a figure.
 - **Preview:** the Notes window has Edit and Preview above its text. Preview shows the report resolved, so the
   values follow the project: `# ` lines as headings, `## ` and `### ` lines bold, a figure as a box with the graph

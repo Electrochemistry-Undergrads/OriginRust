@@ -195,6 +195,16 @@ pub enum BandKind {
     Both,
 }
 
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum AlgorithmKind {
+    /// Levenberg Marquardt.
+    Lm,
+    /// Simplex (Nelder-Mead).
+    Simplex,
+    /// Orthogonal distance regression: errors in x and in y.
+    Odr,
+}
+
 #[derive(Args, Debug)]
 pub struct FitArgs {
     /// A data file, a .argos project or an Origin .opj or .opju project. Not needed with --list.
@@ -234,8 +244,8 @@ pub struct FitArgs {
     /// columns, or one per --y column in the same order.
     #[arg(long, value_delimiter = ',', value_name = "COLUMNS")]
     pub yerr: Vec<String>,
-    /// The X-error column for --model linearx (a straight line fitted with errors in x and y), by
-    /// short or long name; without it the sheet's own X-error column is used.
+    /// The X-error column for --algorithm odr or --model linearx (a straight line fitted with errors in x and y),
+    /// by short or long name; without it the sheet's own X-error column is used.
     #[arg(long, value_name = "COLUMN")]
     pub xerr: Option<String>,
     /// Multiple linear regression of the first Y column on these independent variables
@@ -282,6 +292,10 @@ pub struct FitArgs {
     /// Confidence level of the bands in percent (95 means 95 %).
     #[arg(long, default_value_t = 95.0, value_name = "PERCENT")]
     pub level: f64,
+    /// The iteration algorithm of a nonlinear fit. odr (orthogonal distance regression) fits one curve with
+    /// errors in x (--xerr) and y (--weight and --yerr); an error that is not given counts as 1.
+    #[arg(long, value_enum, default_value_t = AlgorithmKind::Lm)]
+    pub algorithm: AlgorithmKind,
     /// Most iterations of a nonlinear fit.
     #[arg(long, default_value_t = 400, value_name = "N")]
     pub max_iterations: usize,
@@ -4766,12 +4780,15 @@ pub struct MatrixArgs {
 pub enum MatrixAction {
     /// Add a new matrix (optionally filled by a formula) to a project, which is made if needed.
     New(NewArgs),
-    /// Convert worksheet columns (or XYZ columns on a regular grid) to a matrix.
+    /// Convert worksheet columns (or XYZ columns on a regular grid) to a matrix; --expand N joins every N
+    /// worksheet rows or columns.
     Convert(Box<ConvertArgs>),
     /// Change the size or the ranges of a matrix, or set its values by a formula in i, j, x and y.
     Set(SetArgs),
     /// Transpose, flip, rotate, expand or shrink a matrix.
     Transform(TransformArgs),
+    /// Apply one of Origin's special filters (3 x 3 average, Prewitt or Sobel) to a matrix.
+    Filter(MatrixFilterArgs),
     /// Write a matrix as worksheet columns (direct, or three XYZ columns).
     ToSheet(ToSheetArgs),
     /// Statistics of the numbers in a matrix: n, missing, mean, sd, min, max, sum.
@@ -4830,6 +4847,17 @@ pub enum LayoutArg {
     YAcross,
 }
 
+/// What `argos matrix convert --expand` joins.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum ExpandOrderArg {
+    /// Worksheet rows, into matrix rows.
+    #[value(alias = "row")]
+    Rows,
+    /// Worksheet columns, into matrix columns.
+    #[value(alias = "column", alias = "col")]
+    Columns,
+}
+
 #[derive(Args, Debug)]
 pub struct ConvertArgs {
     /// A data file, a .argos project or an Origin .opj project with the worksheet to convert.
@@ -4869,6 +4897,14 @@ pub struct ConvertArgs {
     /// Keep rows and columns that hold no number (Origin trims them).
     #[arg(long)]
     pub no_trim: bool,
+    /// Convert to Matrix > Expand: this many worksheet rows, end to end, make one matrix row (with
+    /// --order columns: this many worksheet columns, one under the other, make one matrix column).
+    #[arg(long, value_name = "N", allow_hyphen_values = true,
+          conflicts_with_all = ["xyz", "layout", "labels", "coords_in_first_column", "tolerance", "linear_fit"])]
+    pub expand: Option<String>,
+    /// What --expand joins.
+    #[arg(long, value_enum, default_value_t = ExpandOrderArg::Rows, requires = "expand")]
+    pub order: ExpandOrderArg,
     #[command(flatten)]
     pub read: ReadOptions,
 }
@@ -4935,6 +4971,51 @@ pub struct TransformArgs {
     /// coordinate.
     #[arg(long)]
     pub coordinates: bool,
+    /// Write the result here instead of back to the project.
+    #[arg(short, long)]
+    pub output: Option<PathBuf>,
+}
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum SpecialFilterArg {
+    /// The mean of the 3 x 3 cells around each cell.
+    Average,
+    /// The row above minus the row below, weights 1, 1, 1.
+    HorizontalPrewitt,
+    /// The column on the left minus the column on the right, weights 1, 1, 1.
+    VerticalPrewitt,
+    /// The row above minus the row below, weights 1, 2, 1.
+    HorizontalSobel,
+    /// The column on the left minus the column on the right, weights 1, 2, 1.
+    VerticalSobel,
+}
+
+/// What stands outside the matrix where a filter reaches over its border.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum FilterPaddingArg {
+    /// Zeros.
+    Zero,
+    /// Reflection; for these 3 x 3 filters the same numbers as repeat.
+    Map,
+    /// The border cells repeated.
+    Repeat,
+}
+
+#[derive(Args, Debug)]
+pub struct MatrixFilterArgs {
+    /// A .argos project (or .opj) that has a matrix.
+    pub project: PathBuf,
+    /// The filter.
+    #[arg(value_enum)]
+    pub filter: SpecialFilterArg,
+    #[command(flatten)]
+    pub target: MatrixTarget,
+    /// What stands outside the matrix where the filter reaches over its border.
+    #[arg(long, value_enum, default_value_t = FilterPaddingArg::Zero)]
+    pub padding: FilterPaddingArg,
+    /// Replace the values of the matrix instead of adding a new matrix window.
+    #[arg(long)]
+    pub in_place: bool,
     /// Write the result here instead of back to the project.
     #[arg(short, long)]
     pub output: Option<PathBuf>,

@@ -55,7 +55,8 @@ Arguments are numbers. Names are case-insensitive.
 | Bits | `bitand`, `bitor`, `bitxor`, `bitlshift`, `bitrshift`; `xor(a,b)` of two truth values (T785) |
 | Number systems, units | `base`, `decimal`, `dec2bin`, `bin2dec`, `dec2hex`, `hex2dec` (`hex`), `convert(x, from, to)` (T785) |
 | Several values | `min(a,b,...)`, `max(a,b,...)`: two or more arguments, elementwise |
-| Special | `erf`, `erfc`, `gamma`, `lgamma` (log of the absolute value), `beta(a,b)`, `j0`, `j1` (Bessel, first kind), `heaviside` (1 for x >= 0 else 0) |
+| Special | `erf`, `erfc`, `gamma`, `lgamma` (log of the absolute value), `beta(a,b)`, `j0`, `j1` (Bessel, first kind), `heaviside` (1 for x >= 0 else 0); T786 (3.2): inverse error, incomplete gamma and beta, polygamma, `jn`, `y0`, `y1`, `yn`, the `bessel_...`, `airy_...`, `kelvin_...`, `elliptic_integral_...` functions, integrals, `jacobian_theta`, `lambertW` |
+| Distributions | T786 (3.2): cumulative `...cdf`, density `...pdf`, inverse `...inv`, and `prob`, `invprob`, `invt`, `invf`, `ttable`, `ftable` |
 | Missing, branching | `na()` (a missing value), `isna(x)` (1 or 0), `ifelse(c,a,b)` (also `if`) |
 | Statistics of a column | `total`, `mean`, `median`, `sd` (`stddev`; sample, n-1), `var`, `count`, `min`, `max`, `first`, `last`, `product` (T785) (`sum` and `count` as Origin, see below) |
 
@@ -181,6 +182,104 @@ same number, the others within 4e-16 of their size, `haversinedistance` 2e-15, l
 Not measured: a fraction given to `mod`; `round` of a number one unit in the last place from a half; the result for every
 wrong argument above; Origin's setting for degrees in trigonometric functions, which Argos does not have; `@RNA` other than 1; the
 constants of the units but `eV`; which units take a prefix; `hex2dec("FFFFFFFF")`, 4294967295 here.
+
+### 3.2 Distribution and special functions after OriginLab's function reference (T786)
+
+The names, the order of the arguments and the tail codes follow OriginLab's published pages
+(`https://docs.originlab.com/labtalk/ref/<name>-func/` and `labtalk/guide/lt-supported-functions/`, English text, December
+2026). Nothing in this section was measured in Origin. **[page]** is on a page, **[choice]** is Argos's.
+
+Cumulative probabilities. `tail` may be left out.
+
+| Function | Tail codes | Range |
+|---|---|---|
+| `normcdf(x[,tail])` | 1 to 4 | any `x` |
+| `tcdf(t,df[,tail])` | 1 to 4 | `df` from 1 |
+| `logncdf(x,mu,sigma[,tail])` | 1 to 4 | `x`, `sigma` above 0 |
+| `chi2cdf(x,df[,tail])` | 1, 2 | `x` from 0, `df` above 0 |
+| `gamcdf(g,a,b[,tail])` | 1, 2 | `a` (shape), `b` (scale) above 0 |
+| `betacdf(x,a,b[,tail])` | 1, 2 | `x` from 0 to 1, `a`, `b` above 0 |
+| `fcdf(f,ndf,ddf[,tail])` | 1, 2 | `f` from 0, `ndf`, `ddf` above 0 |
+| `landaucdf(x,mu,sigma[,tail])` | 1, 2 | `sigma` above 0 |
+| `expcdf(x,lambda[,tail])`, `raylcdf(x,b[,tail])` | 0, 1, 2 | `lambda` (the rate), `b` above 0 |
+| `logisticcdf`, `sevcdf`, `levcdf` `(x,mu,sigma[,tail])` | 0, 1, 2 | `sigma` above 0 |
+| `wblcdf(x,a,b)` | none | `x` from 0, `a` (scale), `b` (shape) above 0 |
+| `foldnormcdf(x,mu,sigma)` | none | `sigma` above 0 |
+| `binocdf(k,n,p)` | none | `k` from 0 to `n`, `p` between 0 and 1 |
+| `poisscdf(k,lambda)` | none | `k`, `lambda` from 0 |
+| `hygecdf(k,m,n,l)` | none | `m` marked of `n`, `l` drawn |
+| `bivarnormcdf(x,y,corre)` | none | `corre` from -1 to 1 |
+| `srangecdf(q,v,group)` | none | `q` above 0, `v` from 1, `group` 2 to 200 (200 **[choice]**) |
+| `nctcdf(t,df,delta[,maxiter])` | none | `df` from 0.01, `delta` to 1e5 either way **[choice]**; `maxiter` is accepted and has no effect |
+| `ncchi2cdf(x,f,lambda)`, `ncbetacdf(x,a,b,lambda)`, `ncfcdf(f,df1,df2,lambda)` | none | `lambda` from 0, to 1e10 **[choice]** |
+
+- Tail codes **[page]**: 1 the upper tail, 2 the lower tail (the default), 3 both tails together, 4 the middle between
+  them. 0, on the functions of Origin 2026b, is "both"; Argos takes twice the smaller tail **[choice]**. Another code is
+  missing **[choice]**.
+- Each tail is computed by itself, so an upper tail of 1e-50 keeps its digits.
+- `invt(t,n)` and `invf(f,m,n)` are cumulative probabilities (as `tcdf`, `fcdf`), and `ttable(p,n)` and `ftable(p,m,n)`
+  the points (as `tinv`, `finv`) **[page]**. `prob(x)` is the normal probability between -x and x, `invprob` its inverse.
+
+Densities: `normpdf`, `lognpdf`, `foldnormpdf`, `logisticpdf`, `loglogisticpdf`, `sevpdf`, `levpdf`, `landaupdf` `(x,mu,sigma)`;
+`gampdf`, `betapdf`, `wblpdf`, `cauchypdf` `(x,a,b)`; `lappdf(x,mu,b)`, `exppdf(x,lambda)`, `raylpdf(x,b)`, `binopdf(x,nt,p)`,
+`poisspdf(x,lambda)`.
+
+Inverses, the point with the probability `p` below it: `norminv(p)` (standard normal only **[page]**), `tinv(p,df)`,
+`chi2inv(p,df)`, `expinv(p,lambda)`, `raylinv(p,b)`, `finv(p,ndf,ddf)`, `srangeinv(p,v,group)`; `gaminv`, `betainv`, `wblinv`
+`(p,a,b)`; `logninv`, `foldnorminv`, `logisticinv`, `sevinv`, `levinv`, `landauinv` `(p,mu,sigma)`. `p` lies between 0 and 1;
+`chi2inv`, `gaminv`, `finv`, `expinv` and `raylinv` also take 0, and `betainv` 0 and 1.
+
+Special functions:
+
+- `erfinv(x)` (`inverf`), `erfcinv(x)`, `erfcx(x)`, `erfi(x)`; `cumul_normal(x)` and `cumul_normal_complem(x)`.
+- `gammaln(x)` (`log_gamma`) for `x` above 0; `real_polygamma(x,k)` with `k` from 0 to 6.
+- `incgamma(a,x)` (`incomplete_gamma`) and `incbeta(x,a,b)` are the regularized lower ones. `incf(x,m,n)` is the **upper** tail
+  of F: its page prints `incf(0.5,1,2)` = 0.55278640450326.
+- `jn(x,n)`, `y0`, `y1`, `yn(x,n)`, and `bessel_j0`, `bessel_j1`, `bessel_y0`, `bessel_y1`, `bessel_i0`, `bessel_i1`,
+  `bessel_k0`, `bessel_k1`. In `besselj`, `bessely`, `besseli`, `besselk` `(nu,x[,scale])` the order comes first **[page]** and may
+  be any real number; `scale` 1 multiplies `I` by `exp(-|x|)` and `K` by `exp(x)`. Only a real `x`: a negative one
+  with a broken order is missing.
+- `bessel_i_nu(x,nu)` and `bessel_k_nu(x,nu)`: the order is `nu/4` with `nu` 1, 2, 3 or negative **[page]**. The names
+  ending in `_scaled` have the factor `exp(-|x|)` for `I` and `exp(x)` for `K`. The page of `bessel_k_nu_scaled` writes
+  `exp(-x)`, unlike the pages of the orders 0 and 1; Argos takes `exp(x)` for all **[choice]**.
+- `airy_ai`, `airy_bi` and their derivatives `airy_ai_deriv`, `airy_bi_deriv`; `kelvin_ber`, `kelvin_bei`, `kelvin_ker`,
+  `kelvin_kei`.
+- `exp_integral(x)` is E1, for `x` above 0; `cos_integral`, `sin_integral`, `fresnel_c`, `fresnel_s` (with `pi t^2 / 2`).
+- Carlson's `elliptic_integral_rc(x,y)`, `_rd(x,y,z)`, `_rf(x,y,z)`, `_rj(x,y,z,r)`; a negative last argument of `rc` and `rj`
+  gives the principal value.
+- `jacobian_theta(k,x,q)`: `k` from 0 to 4, period 1 in `x`, `q` from 0 to 1.
+- `lambertW(x[,branch[,offset]])`: `branch` 0 or -1; with `offset` 1 the first argument counts from `-1/e` **[page]**.
+
+General rules:
+
+- Outside a range a page states, the result is missing. The exceptions are `normpdf` (its page has `x` above 0) and
+  `landaupdf` (`x` from 0): both take any `x`, as `normcdf` and `landaucdf` do on their pages **[choice]**. Where a
+  page states none, the probability outside the support is 0 or 1 and the density 0 (`gamcdf`, `expcdf`, `raylcdf`,
+  `foldnormcdf`, `raylpdf`, `loglogisticpdf`) **[choice]**. So is an infinite result, such as a density at a pole.
+- Whole-number arguments are cut toward zero **[choice]**, as in 3.1.
+- A shape, a number of degrees of freedom or a count above 1e15 is missing **[choice]**. Origin's own limits for the size of arguments
+  are not copied.
+- Landau: the formula on the page of `landaucdf` and `landaupdf` moves the curve by `2/pi sigma ln(sigma)` beside `(x - mu) /
+  sigma`; Argos follows the formula, which gives the printed numbers.
+- `wblinv(p,a,b)` is the inverse of `wblcdf`, `a (-ln(1-p))^(1/b)` **[choice]**. Its page prints a formula with `a` inside the
+  power, `(-a ln(1-p))^(1/b)`, which is not the inverse of the formula on the page of `wblcdf` unless `b` is 1, although it
+  also calls `a` the scale.
+- Far out a density is 0, also where a power in it is too large for a number.
+- `besseli` is missing for an order or argument above 1e12, and `besselj` and `bessely` above 1e7, unless the value is 0 or
+  the expansion for large arguments applies **[choice]**.
+- `loglogisticpdf`: `ln(x)` has the logistic distribution with `mu` and `sigma` **[choice]**, as the page gives no formula.
+
+Checked: `crates/expr/tests/dist_functions.rs` (the printed numbers, ranges, tail codes, inverses) and `dist_reference.rs`
+against `tools/expr-dist-ref.py` (mpmath with 40 digits, scipy for the studentized range), within 1e-12 of the value; the
+studentized range 1e-9, which is what scipy gives. Near a zero of a function with waves the error is small beside the height
+of the waves. Argos is more accurate than some printed numbers: `landauinv(0.2,1,2)` is 0.69287853 (printed 0.69287867),
+the tail `tcdf(38.9036068506926,30,3)` 3.11181E-27 (printed 3.11045E-27), and the last printed digits of `landaucdf`,
+`landaupdf`, `inverf`, `incf` and `normcdf(9.9,3)`.
+
+Not measured: every result for arguments outside the ranges; which of the two formulas `wblinv` follows; tail code 0;
+whole-number arguments with a fraction; the factor of `bessel_k_nu_scaled`; the parameters of `loglogisticpdf`. Not
+there: complex arguments (`erfi`, `besselj` and the like take them in Origin), the kernel densities `ksdensity`,
+`ks2density`, `ks2d`, and the estimates `gamfit`, `wblfit`.
 
 ### Text values and string functions
 

@@ -124,6 +124,8 @@ pub enum MatrixCmd {
     ToWorksheet,
     /// Analysis > Mathematics > Inverse (T193).
     Inverse,
+    /// Analysis > Mathematics > Special Filter (T755).
+    SpecialFilter,
     /// Analysis > Signal Processing > FFT > 2D FFT and 2D IFFT (T196).
     Fft2,
     Ifft2,
@@ -144,6 +146,8 @@ pub enum GraphClip {
 pub const NEED_GRAPH_OBJECT: &str = "select a drawn object, a text label or an axis title first";
 /// Why Format > Object Properties... cannot run.
 pub const NEED_SELECTED_OBJECT: &str = "select an object of the graph first";
+/// Why a graph's Paste Link cannot run.
+pub const NO_CELLS_COPIED: &str = "copy worksheet cells first";
 /// Why the graph Edit menu's Paste cannot run.
 pub const NOTHING_COPIED: &str = "copy a drawn object, a text label or an axis title first";
 
@@ -214,6 +218,12 @@ pub enum Cmd {
     },
     /// Edit > Paste Link (false) / Paste Link Transpose (true) (T211).
     PasteLink(bool),
+    /// A graph's Paste Link and Paste Link Transpose; `at` is the clicked layer and page point in the
+    /// page's right-click menu (T756).
+    PasteLinkInGraph {
+        at: Option<(usize, (f64, f64))>,
+        transpose: bool,
+    },
     /// Edit > Remove Links (T211).
     RemoveLinks,
     /// A data cell's Set Data Style > Rich Text: turn it on or off for the selected cells (T208).
@@ -299,6 +309,8 @@ pub enum Cmd {
     ConvertToMatrix {
         xyz: bool,
     },
+    /// Worksheet > Convert to Matrix > Expand...: its window, for the selected columns or the sheet (T818).
+    ExpandToMatrix,
     /// Plot > Contour/Heat Map > Color Fill, B/W Lines + Labels, Heat Map: of the active matrix, or of
     /// three selected worksheet columns X, Y and Z (T192).
     PlotField(argos_core::template::FieldTemplate),
@@ -356,6 +368,8 @@ pub enum Cmd {
     ImportExcel,
     /// Edit > Go to... (Ctrl+G, in a workbook; in a graph the same keys export).
     GoToCell,
+    /// Edit > Select... in a workbook (T756).
+    SelectColumns,
     /// Statistics > Power and Sample Size > one of the tests.
     Power(argos_core::analysis::PowerKind),
     /// Statistics > Power and Sample Size > Sample Size for Estimation... (T770).
@@ -623,9 +637,9 @@ pub enum Cmd {
     /// Auto gap already stored on the layer is kept; a layer that is not in that mode starts from
     /// the value Plot Details' Stack tab offers.
     SetStack(argos_core::graph::Stack),
-    /// Graph > Legend > Reconstruct Legend on the active layer (Ctrl+L).
+    /// Graph > Legend > Reconstruct Legend on the legend that lists the active layer's plots (Ctrl+L).
     ReconstructLegend,
-    /// Graph > Legend > Update Legend on the active layer.
+    /// Graph > Legend > Update Legend on the legend that lists the active layer's plots.
     UpdateLegend,
     /// Makes a plot the active one (the plot list of the layer icon's menu).
     SelectPlot {
@@ -1006,6 +1020,8 @@ pub struct MenuContext<'a> {
     pub graph_pick: Option<argos_plot::scene::ObjectKind>,
     /// A drawn object or a text label is on the graph clipboard (the Edit menu's Paste, T149).
     pub graph_paste: bool,
+    /// On a graph: Paste Link has a layer to put a link on and copied worksheet cells that still exist.
+    pub link_cells: bool,
     /// On a graph: the Y columns of the active layer's visible plots of numbers that sit in the same
     /// worksheet as `curve`, the active plot first, then the others in plot order. The tools that
     /// compare curves (Average Multiple Curves, Intersect) start from these.
@@ -1017,8 +1033,8 @@ pub struct MenuContext<'a> {
     pub can_cumulate: bool,
     /// The active layer has a plot whose symbols take their colour from a Z column (New Color Scale).
     pub can_color_scale: bool,
-    /// The layer whose legend lists the active layer's plots (Add Legend Title, T751); `None` when there
-    /// is nothing to list.
+    /// The layer whose legend lists the active layer's plots (Graph > Legend, T751); `None` when there is
+    /// nothing to list.
     pub legend_layer: Option<usize>,
     /// The active layer of the active graph is a 3D layer (T155): Format > Axes > Z Axis... works on it.
     pub space3d: bool,
@@ -1164,7 +1180,13 @@ fn base(kind: WindowKind) -> Vec<Menu> {
             m(
                 "&Analysis",
                 vec![
-                    sub("&Mathematics", vec![item("&Inverse...", Cmd::Matrix(MatrixCmd::Inverse))]),
+                    sub(
+                        "&Mathematics",
+                        vec![
+                            item("&Special Filter...", Cmd::Matrix(MatrixCmd::SpecialFilter)),
+                            item("&Inverse...", Cmd::Matrix(MatrixCmd::Inverse)),
+                        ],
+                    ),
                     sub("Fi&tting", vec![item("&Nonlinear Surface Fit...", Cmd::Matrix(MatrixCmd::SurfaceFit))]),
                     sub(
                         "Si&gnal Processing",
@@ -1483,20 +1505,25 @@ fn edit_menu(kind: WindowKind) -> Vec<Entry> {
         v.push(item("Paste Transpose", Cmd::PasteTranspose));
         v.push(keyed("Paste Link", ctrl_alt(Key::V), Cmd::PasteLink(false)));
         v.push(item("Paste Link Transpose", Cmd::PasteLink(true)));
-        v.extend(greys(&["Paste Special", "-", "Select..."]));
+        // Origin has Paste Special here; what its window offers is not known (T756).
+        v.extend(greys(&["Paste Special", "-"]));
+        v.push(item("S&elect...", Cmd::SelectColumns));
+        v.push(sep());
         v.push(keyed("C&lear", plain_key(Key::Delete), Cmd::Clear));
         v.push(item("I&nsert", Cmd::InsertCells));
         v.push(item("&Delete", Cmd::DeleteCells));
         v.push(item("Remove Links", Cmd::RemoveLinks));
         v.push(sep());
         v.push(item("Set As Begin", Cmd::SetRangeEnd(RangeEnd::Begin)));
-        // Every letter of its text is taken; it takes S from the greyed Paste Link.
+        // Every other letter of its text is taken.
         v.push(item("&Set As End", Cmd::SetRangeEnd(RangeEnd::End)));
         v.push(item("Reset to Full Range", Cmd::ResetFullRange));
         v.push(sep());
         v.push(keyed("Find in Project...", plain_key(Key::F3), Cmd::FindInProject));
         v.push(keyed("Find in Sheets...", ctrl(Key::F), Cmd::FindInSheets));
-        v.push(keyed("R&eplace...", ctrl(Key::H), Cmd::ReplaceInSheets));
+        // This menu has one entry more than its texts have letters to share: Replace..., which has Ctrl+H, is the
+        // one without.
+        v.push(keyed("Replace...", ctrl(Key::H), Cmd::ReplaceInSheets));
         v.push(keyed("Go to...", ctrl(Key::G), Cmd::GoToCell));
         v.extend(greys(&["-", "Button Edit Mode"]));
     } else {
@@ -1506,8 +1533,10 @@ fn edit_menu(kind: WindowKind) -> Vec<Entry> {
         v.push(item("Copy", Cmd::GraphClipboard(GraphClip::Copy)));
         v.push(keyed("Copy Page", ctrl(Key::J), Cmd::CopyPage));
         v.push(item("Paste", Cmd::GraphClipboard(GraphClip::Paste)));
-        v.extend(greys(&["Paste Link", "Paste Special"]));
-        v.push(item("Clear", Cmd::GraphClipboard(GraphClip::Clear)));
+        v.push(item("Paste Link", Cmd::PasteLinkInGraph { at: None, transpose: false }));
+        v.push(item("Paste Link Transpose", Cmd::PasteLinkInGraph { at: None, transpose: true }));
+        v.extend(greys(&["Paste Special"]));
+        v.push(item("Cl&ear", Cmd::GraphClipboard(GraphClip::Clear)));
         v.extend(greys(&["-", "Insert New Object", "Links", "Button Edit Mode", "Update Client"]));
         v.push(graph_copy_format_menu(
             true,
@@ -2036,7 +2065,7 @@ fn worksheet_menu() -> Vec<Entry> {
             vec![
                 item("Direct", Cmd::ConvertToMatrix { xyz: false }),
                 item("XYZ Gridding", Cmd::ConvertToMatrix { xyz: true }),
-                grey("Extract"),
+                item("Expand...", Cmd::ExpandToMatrix),
             ],
         ),
         sep(),
@@ -2073,11 +2102,12 @@ fn analysis_menu() -> Vec<Entry> {
                 // Argos's own: Origin has the levelcrossing X-Function but no menu item for it.
                 item("Level Crossing...", Cmd::Analyze(AnalysisKind::LevelCrossing)),
                 item("Normalize Columns...", Cmd::Analyze(AnalysisKind::Normalize)),
-                item("Average Multiple Curves...", Cmd::Analyze(AnalysisKind::AverageCurves)),
+                item("Average M&ultiple Curves...", Cmd::Analyze(AnalysisKind::AverageCurves)),
                 item("Polygon Area...", Cmd::Analyze(AnalysisKind::PolygonArea)),
                 item("XYZ Surface Area...", Cmd::Analyze(AnalysisKind::XyzArea)),
                 item("Median Filter...", Cmd::Analyze(AnalysisKind::MedianFilter)),
-                grey("Special Filter..."),
+                // Marked, with the "u" of Average Multiple Curves: the automatic letters run out here.
+                item("Speci&al Filter...", Cmd::Matrix(MatrixCmd::SpecialFilter)),
                 item("In&verse...", Cmd::Matrix(MatrixCmd::Inverse)),
             ],
         ),
@@ -2467,6 +2497,8 @@ fn gadgets_menu() -> Vec<Entry> {
     v.push(item("2D Integrate...", Cmd::Integrate2dGadget));
     v.push(sep());
     v.push(item("Vertical Cursor...", Cmd::VerticalCursorGadget));
+    // No documented gadget has this name; the one "Go to" function Origin ships in this menu's folder
+    // is the worksheet's (T757, graphing "Go To in the Gadgets menu").
     v.extend(greys(&["Go To..."]));
     v
 }
@@ -3438,6 +3470,8 @@ pub fn graph_page_menu(layer: usize, page: (f64, f64)) -> Vec<Entry> {
     let paste = crate::shape_clip::has().then(|| item("Paste", Cmd::PasteShape { layer, page }));
     let mut v: Vec<Entry> = paste.into_iter().collect();
     v.extend([
+        item("Paste Link", Cmd::PasteLinkInGraph { at: Some((layer, page)), transpose: false }),
+        item("Paste Link Transpose", Cmd::PasteLinkInGraph { at: Some((layer, page)), transpose: true }),
         item("Add Text...", Cmd::AddText),
         item("Insert Images From Files...", Cmd::InsertGraphImage { layer, page }),
         item("Layer Management...", Cmd::LayerManagement(None)),
@@ -3481,8 +3515,9 @@ pub fn graph_page_menu(layer: usize, page: (f64, f64)) -> Vec<Entry> {
 
 /// Paste Format of the page menu: it acts at once for a graph format; for an axis format Origin
 /// shows Paste Format To with Bottom Axes, All X Axes, All Axes and All; the first three paste the
-/// axis groups onto those axes of every layer (T174, Argos's meanings), All stays greyed (Origin's
-/// target is unmeasured and Argos cannot tell it from All Axes); with nothing copied it is greyed.
+/// axis groups onto those axes of every layer (T174, Argos's meanings). All stays greyed: OriginLab
+/// documents it as reaching every label of the page, not only the axes, but which objects take what of
+/// an axis format is unmeasured (graphing 26.21). With nothing copied the entry is greyed.
 fn page_paste_format_entry() -> Entry {
     use crate::format_clip_ui::{ClipKind, kind};
     match kind() {
@@ -3835,6 +3870,7 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
             }
             Action::ConvertToMatrix { book, columns: c.selected.to_vec(), xyz: *xyz }
         }
+        Cmd::ExpandToMatrix => Action::ExpandToMatrix { book: c.book.ok_or(NEED_BOOK)?, columns: c.selected.to_vec() },
         Cmd::Image(cmd) => match (c.kind, c.active) {
             (WindowKind::Matrix, Some(id)) => Action::ImageCmd { id, cmd: *cmd },
             _ => return Err("Activate a matrix window first"),
@@ -3905,6 +3941,13 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         Cmd::PasteShape { layer, page } => {
             Action::PasteShape { graph: c.graph.ok_or(NEED_GRAPH)?, layer: *layer, page: *page }
         }
+        Cmd::PasteLinkInGraph { at, transpose } => {
+            let graph = c.graph.ok_or(NEED_GRAPH)?;
+            if !c.link_cells {
+                return Err(NO_CELLS_COPIED);
+            }
+            Action::PasteLinkInGraph { graph, at: *at, transpose: *transpose }
+        }
         Cmd::SetSamplingInterval => Action::SetSamplingInterval { columns: some()? },
         Cmd::ShowXColumn => Action::ShowXColumn { columns: some()? },
         Cmd::SaveTemplateAs => {
@@ -3967,6 +4010,7 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         Cmd::ImportPdf => Action::ImportPick(ImportPick::Pdf),
         Cmd::ImportExcel => Action::ImportPick(ImportPick::Excel),
         Cmd::GoToCell => Action::GoToCell(book?),
+        Cmd::SelectColumns => Action::SelectColumns(book?),
         Cmd::Power(kind) => Action::Power(*kind),
         Cmd::EstimationSize => Action::EstimationSize,
         Cmd::AcceptanceSampling => Action::AcceptanceSampling,
@@ -4207,7 +4251,8 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         Cmd::AddErrorBars => Action::AddErrorBars { graph: c.graph.ok_or(NEED_GRAPH)?, layer: c.layer },
         Cmd::Refresh => Action::Refresh(c.active),
         Cmd::UpdateLegend => {
-            Action::GraphEdit { graph: c.graph.ok_or(NEED_GRAPH)?, op: GraphOp::UpdateLegend { layer: c.layer } }
+            let listing = c.legend_layer.unwrap_or(c.layer);
+            Action::GraphEdit { graph: c.graph.ok_or(NEED_GRAPH)?, op: GraphOp::UpdateLegend { layer: listing } }
         }
         Cmd::FilterRows => Action::FilterRows(book?),
         Cmd::RowFilterDialog => Action::RowFilterDialog { book: book?, column: c.selected.first().copied() },
@@ -4354,7 +4399,8 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
             op: GraphOp::SetStack { layer: c.layer, stack: *stack },
         },
         Cmd::ReconstructLegend => {
-            Action::GraphEdit { graph: c.graph.ok_or(NEED_GRAPH)?, op: GraphOp::ReconstructLegend { layer: c.layer } }
+            let listing = c.legend_layer.unwrap_or(c.layer);
+            Action::GraphEdit { graph: c.graph.ok_or(NEED_GRAPH)?, op: GraphOp::ReconstructLegend { layer: listing } }
         }
         Cmd::SelectPlot { layer, plot } => {
             Action::SelectPlot { graph: c.graph.ok_or(NEED_GRAPH)?, layer: *layer, plot: *plot }
@@ -4516,7 +4562,8 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
             vertical: *vertical,
         },
         Cmd::EditLegendText { layer } => {
-            Action::EditLegendText { graph: c.graph.ok_or(NEED_GRAPH)?, layer: layer.unwrap_or(c.layer) }
+            let layer = layer.or(c.legend_layer).unwrap_or(c.layer);
+            Action::EditLegendText { graph: c.graph.ok_or(NEED_GRAPH)?, layer }
         }
         Cmd::AddLegendTitle { layer } => {
             let graph = c.graph.ok_or(NEED_GRAPH)?;
@@ -4553,7 +4600,7 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         Cmd::PasteLegendFormat { layer, part } => {
             Action::PasteLegendFormat { graph: c.graph.ok_or(NEED_GRAPH)?, layer: *layer, part: *part }
         }
-        Cmd::PasteFormatDialog => Action::PasteFormatDialog { graph: c.graph.ok_or(NEED_GRAPH)?, layer: c.layer },
+        Cmd::PasteFormatDialog => Action::PasteFormatDialog { graph: c.graph.ok_or(NEED_GRAPH)? },
         Cmd::IntegrateGadget => Action::StartIntegrate { graph: c.graph.ok_or(NEED_GRAPH)? },
         Cmd::RiseTimeGadget => Action::StartRiseTime { graph: c.graph.ok_or(NEED_GRAPH)? },
         Cmd::IntersectGadget => Action::StartIntersect { graph: c.graph.ok_or(NEED_GRAPH)? },
@@ -5129,14 +5176,44 @@ mod tests {
                     _ => continue,
                 };
                 // Items that have a command must have a letter; a greyed one may lack it when all
-                // the letters of its text are taken by others in the same menu.
+                // the letters of its text are taken by others in the same menu. The workbook's
+                // Edit > Replace... is the one exception (see `edit_menu`).
                 let Some(letter) = mnemonic(label) else {
-                    let live = matches!(e, Entry::Item(i) if i.cmd.is_some());
+                    let live = matches!(e, Entry::Item(i) if i.cmd.is_some() && i.cmd != Some(Cmd::ReplaceInSheets));
                     assert!(!live, "{path} > {label} has no Alt letter");
                     continue;
                 };
                 assert!(!seen.contains(&letter), "{path}: the Alt letter {letter} is used twice");
                 seen.push(letter);
+            }
+        }
+        // The letters that a new entry of the Edit menu must not take from the others.
+        let letters: [(WindowKind, &[(&str, char)]); 2] = [
+            (
+                WindowKind::Workbook,
+                &[
+                    ("Copy", 'c'),
+                    ("Paste", 'p'),
+                    ("Paste Transpose", 'a'),
+                    ("Paste Link", 'i'),
+                    ("Paste Link Transpose", 'k'),
+                    ("Select...", 'e'),
+                    ("Clear", 'l'),
+                    ("Insert", 'n'),
+                    ("Set As End", 's'),
+                ],
+            ),
+            (WindowKind::Graph, &[("Copy", 'c'), ("Paste Link", 'l'), ("Clear", 'e')]),
+        ];
+        for (kind, letters) in letters {
+            let edit = bar(kind).iter().find(|m| m.name() == "Edit").expect("the Edit menu");
+            for (name, letter) in letters {
+                let label = edit.entries.iter().find_map(|e| match e {
+                    Entry::Item(i) if plain(&i.label) == *name => Some(&i.label),
+                    Entry::Submenu(s) if plain(&s.label) == *name => Some(&s.label),
+                    _ => None,
+                });
+                assert_eq!(label.and_then(|l| mnemonic(l)), Some(*letter), "Edit > {name} of {kind:?}");
             }
         }
         for kind in [WindowKind::None, WindowKind::Workbook, WindowKind::Graph] {
@@ -5281,6 +5358,7 @@ mod tests {
             curve: None,
             graph_pick: None,
             graph_paste: false,
+            link_cells: false,
             layer_curves: Vec::new(),
             stack: None,
             can_cumulate: false,

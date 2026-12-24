@@ -561,6 +561,7 @@ impl ImportDialog {
                 plot: &mut self.plot,
                 template: &mut self.template,
                 suggested,
+                replaces: self.reimport_into.is_some(),
             },
         );
     }
@@ -1014,11 +1015,27 @@ pub(super) struct ModeControls<'a> {
     pub template: &'a mut Option<Template>,
     /// The text of the "use what the importer suggests" entry of the template list.
     pub suggested: String,
+    /// Re-Import... (T98): OK replaces the book's data, so the mode and the graph are greyed.
+    pub replaces: bool,
 }
 
 /// The Import Mode page: where the data goes, and the graph made after the import.
 pub(super) fn mode_and_graph_controls(ui: &mut egui::Ui, c: ModeControls<'_>) {
-    let ModeControls { mode, target, plot, template, suggested } = c;
+    let ModeControls { mode, target, plot, template, suggested, replaces } = c;
+    if replaces {
+        // Origin's Re-Import window shows Import Mode greyed at Replace Existing Data.
+        ui.add_enabled_ui(false, |ui| {
+            ui.horizontal(|ui| {
+                ui.label("Import Mode");
+                egui::ComboBox::from_id_salt("import_mode")
+                    .selected_text(ImportMode::ReplaceSheet.label())
+                    .show_ui(ui, |_| {});
+            });
+            ui.add_space(6.0);
+            ui.checkbox(&mut false, "Make a graph of each file");
+        });
+        return;
+    }
     ui.horizontal(|ui| {
         ui.label("Import Mode");
         egui::ComboBox::from_id_salt("import_mode")

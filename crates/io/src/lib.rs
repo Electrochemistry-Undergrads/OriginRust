@@ -259,11 +259,47 @@ pub fn import_file_again(path: &Path, kind: ImportKind, source: &ImportSource) -
         let saved: pdf_tables::PdfOptions = serde_json::from_str(options)
             .map_err(|e| IoError::InvalidOption(format!("saved pdf settings for '{}': {e}", source.path)))?;
         import_pdf(path, &saved)?
+    } else if source.importer == "excel" && !source.imported.is_empty() && excel::is_excel_workbook(path) {
+        import_excel_sheets_again(path, source)?
     } else {
         let (chi, ascii, excel) = saved_options(source)?;
         import_file_with_excel(path, kind, &chi, &ascii, &excel)?
     };
     apply_import_column_selection(&mut imported, &source.excluded_columns)?;
+    Ok(imported)
+}
+
+/// An Excel book read again (T98, Origin): the sheets of the last import, found by name, and no others. The
+/// first one the file no longer has ends the list, so it and the ones after it are emptied by the re-import.
+fn import_excel_sheets_again(path: &Path, source: &ImportSource) -> Result<Imported, IoError> {
+    let (chi, ascii, mut options) = saved_options(source)?;
+    let listed = excel::list_sheets(path)?;
+    let wanted: Vec<&str> = source
+        .imported
+        .iter()
+        .map(|s| s.name.as_str())
+        .take_while(|name| listed.iter().any(|l| l.name.eq_ignore_ascii_case(name)))
+        .collect();
+    // None of them: read with the saved selection, which says what is missing.
+    if !wanted.is_empty() {
+        options.sheets = wanted.iter().map(|name| excel::SheetRef::Name((*name).to_string())).collect();
+    }
+    let mut imported = import_file_with_excel(path, ImportKind::Auto, &chi, &ascii, &options)?;
+    // A sheet that is now empty was skipped by the reader: keep its place.
+    let mut read = std::mem::take(&mut imported.workbook.sheets);
+    for name in &wanted {
+        let at = read.iter().position(|s| s.name.eq_ignore_ascii_case(name));
+        let sheet = match at {
+            Some(k) => read.remove(k),
+            None => argos_core::Worksheet::new(*name),
+        };
+        imported.workbook.sheets.push(sheet);
+    }
+    imported.workbook.sheets.append(&mut read);
+    // The saved settings stay as they were, not narrowed to this read's names.
+    if let Some(s) = imported.workbook.source.as_mut() {
+        s.options.clone_from(&source.options);
+    }
     Ok(imported)
 }
 

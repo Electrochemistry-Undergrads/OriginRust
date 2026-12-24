@@ -319,6 +319,8 @@ pub enum ProjectError {
     GraphMaker(&'static str),
     #[error("there is no window with id {0:?}")]
     NoSuchWindow(WindowId),
+    #[error("column '{0}' recalculates its formula, so the file cannot be read into it")]
+    ReimportFormula(String),
     #[error("there is no window named '{0}'")]
     NoSuchWindowName(String),
     #[error("window '{0}' is not a workbook")]
@@ -901,6 +903,7 @@ impl Project {
         let id = WindowId(self.fresh_id());
         book.id = id;
         book.name = self.unique_name("Book");
+        book.record_imported();
         let mut all = std::collections::HashMap::new();
         for sheet in &mut book.sheets {
             let mut renamed = std::collections::HashMap::new();

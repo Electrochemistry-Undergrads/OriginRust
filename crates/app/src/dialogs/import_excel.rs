@@ -588,6 +588,7 @@ impl ExcelImportDialog {
                         plot: &mut self.plot,
                         template: &mut self.template,
                         suggested: format!("Suggested ({})", Template::Line.label()),
+                        replaces: self.reimport_into.is_some(),
                     },
                 );
             }

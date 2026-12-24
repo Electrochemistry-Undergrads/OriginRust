@@ -6068,19 +6068,10 @@ impl ArgosApp {
                         reimport_into: Some(book),
                     });
                 }
-                Some(s) if matches!(s.importer.as_str(), "ascii" | "chi") => {
+                // Text, CH Instruments and Excel books (T98, T626): the import window from their saved settings.
+                Some(s) if matches!(s.importer.as_str(), "ascii" | "chi" | "excel") => {
                     self.reimport_with_options(book, PathBuf::from(&s.path));
                 }
-                // An Excel book (T626): the Excel import window from its saved settings and sheets.
-                Some(s) if s.importer == "excel" => match argos_io::saved_options(&s) {
-                    Ok((_, _, excel)) => {
-                        let mut d = self.excel_dialog(vec![PathBuf::from(&s.path)]);
-                        d.start_from_saved(excel, book);
-                        d.restore_columns(s.excluded_columns.clone());
-                        self.import_excel = Some(d);
-                    }
-                    Err(e) => self.message = Some(("Could not re-import".to_string(), e.to_string())),
-                },
                 _ => self.warn("Only text, CH Instruments, Excel and PDF sources reopen their settings"),
             },
             ConnectorOutcome::RefreshNow => self.apply(Action::Reimport { book, choose: false }, ctx),
@@ -8381,8 +8372,15 @@ impl ArgosApp {
             self.warn("This workbook was not imported from a file");
             return;
         };
+        if let Err(e) = self.doc.project().check_reimport(book) {
+            self.message = Some(("Could not re-import".to_string(), e.to_string()));
+            return;
+        }
         let mut path = PathBuf::from(&source.path);
-        if choose {
+        // Origin's Re-Import... opens the reader's own window on the recorded file (T98); the file dialog comes
+        // first only for a reader without one, or when that file is gone.
+        let windowed = matches!(source.importer.as_str(), "ascii" | "chi" | "excel");
+        if choose && !(windowed && path.is_file()) {
             let mut chooser = crate::file_dialog::FileDialog::new().set_title("Re-Import");
             if let Some(dir) = path.parent().filter(|d| d.is_dir()) {
                 chooser = chooser.set_directory(dir);
@@ -8392,11 +8390,10 @@ impl ArgosApp {
             }
             let Some(picked) = chooser.pick_file() else { return };
             path = picked;
-            // T98: ASCII and CH Instruments books then show their reader settings to change.
-            if matches!(source.importer.as_str(), "ascii" | "chi") {
-                self.reimport_with_options(book, path);
-                return;
-            }
+        }
+        if choose && windowed {
+            self.reimport_with_options(book, path);
+            return;
         }
         match reimport_book(&mut self.doc, book, &path, kind) {
             Ok(r) => self.say(reimport_status(&path, &r)),
@@ -8404,17 +8401,29 @@ impl ArgosApp {
         }
     }
 
-    /// Re-Import... by changing options (T98, Origin's `reimport dialog:=options`): the import window on `path`,
-    /// started from the book's saved reader settings (not `<last used>`); its OK replaces the book's data.
+    /// Re-Import... by changing options (T98, Origin's `reimport dialog:=options`): the reader's window on `path`,
+    /// started from the book's saved settings (not `<last used>`); its OK replaces the book's data.
     fn reimport_with_options(&mut self, book: WindowId, path: PathBuf) {
         let Some(source) = self.doc.project().workbook(book).and_then(|b| b.source.clone()) else { return };
-        let (chi, ascii, _) = match argos_io::saved_options(&source) {
+        let (chi, ascii, mut excel) = match argos_io::saved_options(&source) {
             Ok(saved) => saved,
             Err(e) => {
                 self.message = Some(("Could not re-import".to_string(), e.to_string()));
                 return;
             }
         };
+        if source.importer == "excel" {
+            // The sheets of the last import stay ticked, not sheets the file gained since.
+            if excel.sheets.is_empty() {
+                excel.sheets =
+                    source.imported.iter().map(|s| argos_io::excel::SheetRef::Name(s.name.clone())).collect();
+            }
+            let mut d = self.excel_dialog(vec![path]);
+            d.start_from_saved(excel, book);
+            d.restore_columns(source.excluded_columns.clone());
+            self.import_excel = Some(d);
+            return;
+        }
         let mut d = ImportDialog::new(vec![path]);
         let kind = if source.importer == "chi" { argos_io::ImportKind::Chi } else { argos_io::ImportKind::Ascii };
         d.start_from(kind, ascii, chi);
@@ -8431,13 +8440,11 @@ impl ArgosApp {
             return;
         };
         let path = item.workbook.source.as_ref().map_or_else(PathBuf::new, |s| PathBuf::from(&s.path));
-        let r = self.doc.edit("Re-import", |p| {
-            let r = p.replace_book_data(book, &item.workbook)?;
-            if let Some(b) = p.workbook_mut(book) {
-                b.source = item.workbook.source.clone();
-            }
-            Ok::<_, argos_core::project::ProjectError>(r)
-        });
+        if let Err(e) = self.doc.project().check_reimport(book) {
+            self.message = Some(("Could not re-import".to_string(), e.to_string()));
+            return;
+        }
+        let r = self.doc.edit("Re-import", |p| p.replace_book_data(book, &item.workbook));
         match r {
             Ok(r) => self.say(reimport_status(&path, &r)),
             Err(e) => self.message = Some(("Could not re-import".to_string(), e.to_string())),
@@ -11145,6 +11152,12 @@ fn reimport_status(path: &Path, r: &argos_core::reimport::ReimportReport) -> Str
     if r.emptied > 0 {
         s.push_str(&format!("; {} column(s) the file no longer has are empty", r.emptied));
     }
+    if r.added > 0 {
+        s.push_str(&format!("; {} column(s) added", r.added));
+    }
+    if !r.missing_sheets.is_empty() {
+        s.push_str(&format!("; sheet(s) {} not read and now empty", r.missing_sheets.join(", ")));
+    }
     s
 }
 
@@ -11169,15 +11182,9 @@ pub(crate) fn reimport_book(
     kind: argos_io::ImportKind,
 ) -> Result<argos_core::reimport::ReimportReport, String> {
     let source = doc.project().workbook(book).and_then(|b| b.source.as_ref()).ok_or("No original import source")?;
+    doc.project().check_reimport(book).map_err(|e| e.to_string())?;
     let fresh = argos_io::import_file_again(path, kind, source).map_err(|e| e.to_string())?;
-    doc.edit("Re-import", |p| {
-        let r = p.replace_book_data(book, &fresh.workbook)?;
-        if let Some(b) = p.workbook_mut(book) {
-            b.source = fresh.workbook.source.clone();
-        }
-        Ok::<_, argos_core::project::ProjectError>(r)
-    })
-    .map_err(|e| e.to_string())
+    doc.edit("Re-import", |p| p.replace_book_data(book, &fresh.workbook)).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]

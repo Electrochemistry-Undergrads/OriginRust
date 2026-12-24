@@ -1639,26 +1639,67 @@ a comment and units typed on B and B plotted, then the file replaced by x,y,z,w 
 - B kept the comment and units the user typed (the file has none) and its long name from the header.
 
 Argos replaces values and file-supplied labels in the existing columns, keeping their IDs so graphs
-continue to use them. The status line reports extra file columns and existing columns emptied when
-the file grows narrower. The whole operation is one undo step ("Re-import").
+continue to use them. The status line reports extra file columns, emptied and added columns and sheets not
+read. The whole operation is one undo step ("Re-import").
+
+**Which columns and sheets (T98, measured 2026-12-23** with the Origin pool, `impasc` / `impexcel` /
+`reimport`; scripts and outputs `re-workspace/scratch/t98-reimport/out*`, local only). "Before" is what was
+typed or added between the import and the re-import.
+
+| Case | Origin |
+|---|---|
+| Text file 3 → 4 columns | 3 columns, the fourth not added |
+| Text file 3 → 4 columns, user columns D (values) and E (Auto formula `col(B)*2`) added | D and E untouched, E recalculated; the file's fourth column goes nowhere |
+| Text file 4 → 3 columns, long name, units, comment typed on D | D emptied; **long name cleared**, units and comment stay |
+| Text column with Set Values, Recalculate Auto or Manual (or typed in the F(x)= row) | `reimport` returns False, nothing changes |
+| Text column with Set Values, Recalculate None | data replaced, the formula text stays |
+| Excel file 3 → 4 columns | the fourth column **is added** (designation Y), also over an empty column the user added there |
+| Excel file 3 → 2 columns, a user column E and labels typed on C | C emptied, its labels stay; E untouched |
+| Excel file gains a sheet (at the end or second) | not added; the sheets of the import are read by name |
+| Excel book sheet renamed by the user | filled by position (the k-th sheet read into the k-th sheet) and renamed to the file's name |
+| Excel book sheet names swapped | the first becomes `One1` (the name is still held), the second `Two` |
+| Excel file loses the third sheet | `reimport` returns False; sheets one and two are read, the third is emptied |
+| Excel file renames the second sheet | returns False; only the first sheet is read, the second and third are emptied |
+| Text file deleted | returns False, data kept |
+| Excel file deleted | returns False and the **book's data is emptied** (Argos keeps the data: a deliberate difference) |
+
+Argos records what each import filled (`ImportSource::imported`: each sheet's name and column count) and
+follows the table (`Project::replace_book_data`, `Project::check_reimport`,
+`argos_io::import_file_again`). A source saved before this takes every column of the book as the file's.
+Other importers follow the text-file rules (not measured); CH Instruments files are read by `impASC` in
+Origin and follow them too.
+
+**Selected Range Only (`sel`).** Origin's X-Function help: it is for imports with Import Structure Only
+(impHDF5, impNITDM, impMDF ...), re-reading the selected range. For a text or Excel book `reimport sel:=1`
+(no range, `orng:=col(2)`, `orng:=[a]1!(2)[1:2]`) did exactly what `reimport` does. No menu item sets it.
+Argos has no structure-only import, so it has nothing to match and no `sel`.
 
 Since 2026-11-29, ASCII, CH Instruments and Excel imports save their reader options with
 the workbook source in `.argos`. Re-Import Directly and Auto Refresh reuse them, and older sources
-use the reader defaults. Re-Import... starts its file picker at the recorded path and applies the
-same settings to the chosen file. Origin documents reuse of saved options and an option-editing
-dialog for its second command. [OriginLab's reimport reference](https://docs.originlab.com/x-function/ref/reimport/)
+use the reader defaults.
 
 Both commands require an imported source: a book read from one data file by any importer (ASCII, CH
 Instruments, Excel, PDF tables and, since 2026-12-08, every other one: JCAMP-DX, WAV, SPC, NetCDF, EDF, ISF, Igor,
 MATLAB, SPE, mzXML, TDMS, OPUS, SPSS, FAMOS, KaleidaGraph, MDF, ABF, HEKA, HDF5, SigmaPlot, SAS, CDF, SIE, Prism,
 RPC III), read again by the automatic dispatch; a book taken from an Origin project (`.opj`, `.opju`) is not one
-file's data and has none. Re-Import... by changing options (T98, 2026-12-01, Origin's
-`dialog:=options`, not measured): for an ASCII or CH Instruments book, after the file is picked the import window
-(Import ASCII: impASC) opens on it with the book's saved reader settings, not `<last used>`; OK reads the file with
-the settings shown and replaces the book's data in the existing columns as Re-Import Directly does (one undo step,
-"Re-import"), keeping the new settings for the next re-import and Auto Refresh. Only the first file of the window's
-list is used; its Import Mode and plot choices do not apply. Excel books keep their saved settings (the Excel
-window is not offered). Selected Range Only for structure-only imports remains open.
+file's data and has none.
+
+**Re-Import... (`reimport dialog:=options`, measured 2026-12-23,** `dlg_asc`, `dlg_xl`, `dlg_menu_re`). No file
+dialog comes first: the reader's own window opens on the recorded file with the book's settings.
+
+- A text book: "ASCII: impASC". **Import Mode is greyed** at Replace Existing Data; Template Name `<default>`.
+- An Excel book: "Excel (XLS, XLSX, XLSM)...: impExcel": Recalculate (Manual, greyed), File Name (read-only),
+  File Info And Data Selection, 1st File Import Mode "Replace Existing Data", Multi-File "Start New Books",
+  Template Name `<default>`, Use Excel COM Component, ..., Output `[h](One!A:B,Two!A:B)!`, OK, Cancel. For a
+  book imported by LabTalk `impexcel` it showed "Invalid page!" with OK disabled, from the menu too.
+
+Argos: for a text, CH Instruments or Excel book the import window (Import ASCII: impASC / Import Excel) opens
+on the recorded file with the saved settings (the file dialog only when that file is gone, and for readers
+without a window); an Excel book's sheets of the import are ticked. Import Mode shows Replace Existing Data
+greyed, and the graph choice is greyed. OK reads the file with the settings shown and replaces the book's data
+by the rules above (one undo step, "Re-import"), keeping the new settings. Only the first file of the window's
+list is used. Data Connector > Change Subset... opens the same windows. Deselecting a sheet in the window
+empties the sheet at the end of the book (Origin's behaviour there is not measured).
 
 ## 13m. Folders: View Windows, Window > Folders, folder Properties (T100, measured 2026-11-16, Origin 2016)
 

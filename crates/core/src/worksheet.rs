@@ -468,6 +468,19 @@ pub struct ImportSource {
     /// Both sheet and column indices are zero-based. An empty map imports every column.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty", with = "import_column_indices")]
     pub excluded_columns: std::collections::BTreeMap<usize, Vec<usize>>,
+    /// What the last import of the file filled, sheet by sheet, for Re-Import (T98): a column the user added
+    /// beyond these is not the file's. Empty for a source saved before this was recorded.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub imported: Vec<ImportedSheet>,
+}
+
+/// One sheet as the last import filled it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ImportedSheet {
+    /// The sheet's name then (an Excel workbook's sheets are read again by these names).
+    pub name: String,
+    /// How many of its leading columns held data of the file.
+    pub columns: usize,
 }
 
 // JSON object keys are strings. Decode them explicitly because a Workbook inside the
@@ -501,11 +514,24 @@ mod import_column_indices {
 
 impl ImportSource {
     pub fn new(path: impl Into<String>, importer: impl Into<String>) -> Self {
-        Self { path: path.into(), importer: importer.into(), options: None, excluded_columns: Default::default() }
+        Self {
+            path: path.into(),
+            importer: importer.into(),
+            options: None,
+            excluded_columns: Default::default(),
+            imported: Vec::new(),
+        }
     }
 }
 
 impl Workbook {
+    /// Notes in the source what an import filled, when the source does not say yet.
+    pub(crate) fn record_imported(&mut self) {
+        let Some(source) = self.source.as_mut().filter(|s| s.imported.is_empty()) else { return };
+        source.imported =
+            self.sheets.iter().map(|s| ImportedSheet { name: s.name.clone(), columns: s.columns.len() }).collect();
+    }
+
     /// Add Graph as Sheet (T190): a new sheet after the last one that shows graph `graph`, named
     /// `name` (or `name2`, `name3`, ... when a sheet has that name), made the active sheet. Returns its
     /// index.

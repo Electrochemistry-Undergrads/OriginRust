@@ -64,6 +64,7 @@ mod legend_position;
 mod legend_title;
 mod live;
 mod lollipop;
+mod matrix_expand;
 mod matrix_special_filter;
 mod matrix_window;
 mod multi_y;
@@ -1157,6 +1158,70 @@ fn linear_fit_with_x_error_asks_for_an_x_error_column_then_fits() {
     assert!(sheet_names(&h).contains(&"FitLinear1".to_string()), "{:?}", sheet_names(&h));
 }
 
+/// Orthogonal Distance Regression in the fit window (T764): the error columns of the sheet are taken, another X-error
+/// column can be chosen, and what does not go with it is refused with a message.
+#[test]
+fn the_fit_window_fits_with_errors_in_x_and_y() {
+    let combo = |h: &mut Harness<'static, ArgosApp>, value: &str| {
+        h.get(By::new().role(egui::accesskit::Role::ComboBox).value(value)).click();
+        settle(h);
+    };
+    let mut h = start(vec![decays_file("fitodr")]);
+    let book = project(&h).workbooks().next().unwrap().id;
+    let a = project(&h).workbooks().next().unwrap().sheets[0].column_by_name("B").unwrap().id;
+    h.state_mut().doc.apply("Add errors", |p| {
+        let ids = [p.new_column_id(), p.new_column_id()];
+        let ws = &mut p.workbook_mut(book).unwrap().sheets[0];
+        let at = ws.column_index(a).unwrap() + 1;
+        for (id, (d, v)) in ids.into_iter().zip([(Designation::XError, 0.1), (Designation::YError, 0.02)]) {
+            let name = ws.next_short_name();
+            ws.columns.insert(at, argos_core::Column::new(id, name, d, ColumnData::numeric(vec![v; 30])));
+        }
+    });
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::Fit { book, column: Some(a), kind: FitKind::BuiltIn }, &ctx);
+    settle(&mut h);
+    h.state_mut().fit.as_mut().unwrap().choose_for_test("ExpDec1");
+    settle(&mut h);
+    combo(&mut h, "Levenberg Marquardt");
+    click(&mut h, "Orthogonal Distance Regression");
+    click(&mut h, "Data Selection");
+    // The Y errors of the sheet became the weights, and its X errors are named.
+    let shown: Vec<String> = h
+        .query_all_by_role(egui::accesskit::Role::ComboBox)
+        .map(|n| n.accesskit_node().value().unwrap_or_default())
+        .collect();
+    assert!(shown.iter().any(|v| v.ends_with("(the sheet's X error)")), "{shown:?}");
+    let area = h.ctx.content_rect();
+    let list = h.get_by_label("X errors").rect();
+    assert!(area.contains_rect(list), "{list:?}");
+    let request = h.state().fit.as_ref().unwrap().request_for_test().unwrap();
+    assert_eq!((request.weighting, request.x_error), (argos_core::fitting::FitWeighting::Instrumental, None));
+
+    // What does not go with it says so and leaves the window open.
+    let rout = "Robust fit, leave out outliers (ROUT)";
+    click(&mut h, "Parameters");
+    click(&mut h, rout);
+    click(&mut h, "Fit");
+    let problem = h.state().fit.as_ref().map(|d| d.problem_for_test().unwrap_or_default());
+    assert!(problem.as_ref().is_some_and(|p| p.contains("ROUT does not work")), "{problem:?}");
+    click(&mut h, rout);
+    click(&mut h, "Fit");
+    assert!(h.state().fit.is_none());
+    let sheet = |h: &Harness<'static, ArgosApp>, name: &str| {
+        project(h).workbooks().next().unwrap().sheets.iter().find(|s| s.name == name).cloned().unwrap()
+    };
+    let ws = sheet(&h, "FitNL1");
+    let value = |name: &str| {
+        let row = (0..10).find(|r| ws.columns[0].cell_text(*r) == name).unwrap();
+        ws.columns[1].numeric().unwrap()[row]
+    };
+    assert!((value("t1") - 2.0).abs() < 0.02 && (value("A1") - 4.0).abs() < 0.02, "{} {}", value("t1"), value("A1"));
+    let stats = sheet(&h, "FitNL1Stats");
+    let has = |t: &str| stats.columns.iter().any(|c| (0..15).any(|r| c.cell_text(r) == t));
+    assert!(has("Orthogonal Distance Regression"));
+}
+
 #[test]
 fn multiple_regression_compare_models_and_rank_models_are_in_the_fitting_menu() {
     let mut h = start(vec![decays_file("fitmore")]);
@@ -1959,6 +2024,53 @@ fn ifft_opens_from_signal_processing_and_takes_the_next_column_as_the_imaginary_
     assert_eq!(sheet.columns.len(), 10, "five columns for each of the two inputs");
     // The column right after the first input is the imaginary part.
     assert_eq!(sheet.columns[1].comments, "IFFT of B + i C");
+}
+
+/// T765: the imaginary part of the signal, a graph on request, and an inverse that undoes the window of the FFT.
+#[test]
+fn a_complex_signal_goes_through_fft_and_back() {
+    let window = |h: &mut Harness<'static, ArgosApp>, name: &str| {
+        h.get(By::new().role(egui::accesskit::Role::ComboBox).value("Rectangle")).click();
+        settle(h);
+        click(h, name);
+    };
+    let mut h = start(vec![data_file("fft-complex")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    menu_path(&mut h, &["Analysis", "Signal Processing", "FFT", "FFT..."]);
+    click(&mut h, "The input is the real part; imaginary part from");
+    window(&mut h, "Hamming");
+    h.get_by_label("Amplitude/Phase").scroll_to_me();
+    settle(&mut h);
+    click(&mut h, "Amplitude/Phase");
+    let graphs = project(&h).graphs().count();
+    click(&mut h, "OK");
+    assert_eq!(project(&h).graphs().count(), graphs + 1);
+    let b = project(&h).workbooks().next().unwrap().clone();
+    let at = b.sheets.iter().position(|s| s.name.starts_with("FFT")).expect("a result sheet");
+    let sheet = &b.sheets[at];
+    assert_eq!(sheet.columns.len(), 8, "the imaginary part is not a signal of its own");
+    assert_eq!(sheet.columns[1].comments, "FFT of B + i C");
+    let n = b.sheets[0].columns[1].numeric().unwrap().len();
+    assert_eq!(sheet.columns[1].numeric().unwrap().len(), n, "two-sided");
+
+    show_window(&mut h, "Book1 - sample.csv");
+    click(&mut h, &sheet.name);
+    menu_path(&mut h, &["Analysis", "Signal Processing", "FFT", "IFFT..."]);
+    let undo = "Undo the window of the FFT";
+    assert!(h.get_by_label(undo).accesskit_node().is_disabled(), "there is no window to undo yet");
+    window(&mut h, "Hamming");
+    h.get_by_label(undo).scroll_to_me();
+    settle(&mut h);
+    click(&mut h, undo);
+    click(&mut h, "OK");
+    let p = project(&h);
+    let back =
+        p.workbooks().next().unwrap().sheets.iter().find(|s| s.name.starts_with("IFFT")).expect("a result sheet");
+    assert_eq!(back.columns[1].comments, "IFFT of B + i C, Hamming window undone");
+    for i in [1, 2] {
+        let (got, want) = (back.columns[i].numeric().unwrap(), b.sheets[0].columns[i].numeric().unwrap());
+        assert!(got.iter().zip(want).all(|(a, b)| (a - b).abs() < 1e-12 * b.abs().max(1.0)), "{got:?} vs {want:?}");
+    }
 }
 
 #[test]
@@ -7988,12 +8100,14 @@ mod gadget_filters;
 mod go_to;
 mod go_to_browser;
 mod go_to_picker;
+mod graph_paste_link;
 mod graph_walkthrough;
 mod integrate_2d_gadget;
 mod label_panels;
 mod layer_management;
 #[path = "ui_tests/merge_graphs.rs"]
 mod merge_graphs;
+mod select_columns;
 mod show_elements;
 mod sparklines;
 mod table_walkthrough;

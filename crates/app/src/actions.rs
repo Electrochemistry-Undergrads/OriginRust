@@ -438,6 +438,12 @@ pub enum Action {
         columns: Vec<argos_core::ColumnId>,
         xyz: bool,
     },
+    /// Worksheet > Convert to Matrix > Expand...: opens its window for `columns` (all of the active sheet when
+    /// empty), T818.
+    ExpandToMatrix {
+        book: WindowId,
+        columns: Vec<argos_core::ColumnId>,
+    },
     /// An Image menu command on the active sheet of matrix book `id` (T207).
     ImageCmd {
         id: WindowId,
@@ -633,6 +639,14 @@ pub enum Action {
         layer: usize,
         page: (f64, f64),
     },
+    /// A graph's Paste Link and Paste Link Transpose: a text or table linked to the copied worksheet
+    /// cells, at the layer and page point of the right-click menu or (`None`) where Paste puts things
+    /// (T756).
+    PasteLinkInGraph {
+        graph: WindowId,
+        at: Option<(usize, (f64, f64))>,
+        transpose: bool,
+    },
     /// Column > Fill Column With > Row Numbers / Uniform / Normal Random Numbers: fill these columns
     /// at once, one undo step.
     QuickFill {
@@ -661,6 +675,8 @@ pub enum Action {
     ImportWizard,
     /// Edit > Go to... (Ctrl+G) in a workbook.
     GoToCell(WindowId),
+    /// Edit > Select... in a workbook (T756).
+    SelectColumns(WindowId),
     /// Statistics > Power and Sample Size > a test.
     /// Statistics > Acceptance Sampling...: its window (T369).
     AcceptanceSampling,

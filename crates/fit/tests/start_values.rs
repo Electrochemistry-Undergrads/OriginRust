@@ -255,7 +255,9 @@ const HARD: &[(&str, &[&str])] = &[
 
 /// The misses in `survey` whose only warning is about dependent parameters, or that have none: a side minimum, or one that
 /// is above the smallest sum of squares by a few parts in a thousand. The fit cannot know that a smaller one exists.
-const QUIET: &[&str] = &["ExpDec2", "ExpDecay2", "SLogistic4"];
+/// In ExpAssoc and Asymptotic7 at X = 100 the two rates have used up the digits of `1 - exp(-k x)`: singular matrix or
+/// dependent parameters.
+const QUIET: &[&str] = &["Asymptotic7", "ExpAssoc", "ExpDec2", "ExpDecay2", "SLogistic4"];
 
 /// Every function with every change it can follow, one at a time; only those in `HARD` may miss, and only those in `QUIET`
 /// without a warning that the minimum was not reached. Prints what does not reach the smallest sum of squares and the

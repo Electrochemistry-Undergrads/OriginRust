@@ -1922,6 +1922,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
     if let Some(g) = doc.project().graph(graph_id) {
         c.activate_by_icon_only = g.page.style.activate_by_icon_only;
         c.icon_double_click_plot_setup = g.page.style.icon_double_click_plot_setup;
+        c.link_cells = !g.layers.is_empty() && crate::cell_link_clip::available(doc.project());
         let layer = state.active_layer;
         c.active_layer_only = (g.layers.len() >= 2 && layer < g.layers.len())
             .then(|| g.layers.iter().enumerate().all(|(i, l)| l.display.hidden == (i != layer)));
@@ -2164,6 +2165,7 @@ fn graph_context(graph_id: WindowId, layer: usize, tool: GraphTool) -> MenuConte
         curve: None,
         graph_pick: None,
         graph_paste: false,
+        link_cells: false,
         layer_curves: Vec::new(),
         stack: None,
         can_cumulate: false,

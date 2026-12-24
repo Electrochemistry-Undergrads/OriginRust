@@ -26,6 +26,11 @@ pub struct Document {
     /// Counts the times [`Document::replace`] ran, so a holder can tell that the whole project was
     /// swapped for another one.
     generation: u64,
+    /// The highest id counter that an undo took back. New windows and columns get ids from here on, so that an id
+    /// noted before the undo (the cells last copied, an open window) never means another one.
+    next_id: u64,
+    /// See [`Document::take_ended_links`].
+    ended_links: usize,
 }
 
 #[derive(Debug)]
@@ -58,6 +63,8 @@ impl Document {
             next_state: 1,
             saved_state: Some(0),
             generation: 0,
+            next_id: 0,
+            ended_links: 0,
         }
     }
 
@@ -122,7 +129,14 @@ impl Document {
         token: u64,
         change: impl FnOnce(&mut Project) -> Result<T, E>,
     ) -> Result<T, E> {
-        let before = self.project.clone();
+        // Rows moved outside an edit are not this edit's.
+        self.project.take_row_moves();
+        // While the edit runs, both sides count ids from `next_id` on, so that only real changes tell them apart.
+        // The state kept for Undo gets its own counter back: Undo restores the project exactly.
+        let own_next_id = self.project.next_id();
+        self.project.set_next_id(own_next_id.max(self.next_id));
+        let mut before = self.project.clone();
+        let mut ended_links = 0;
         // A panic in the change or in the recalculation that follows puts the project back and goes on
         // unwinding: no half-made change stays, and no undo step or dirty flag is left out of step with it.
         let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -134,18 +148,37 @@ impl Document {
                 // recalculation changed a source.
                 // Mirrors (T615) follow renames and new columns of their sources.
                 self.project.sync_mirrors();
+                // Links stay with their source cells when rows move.
+                let moves = self.project.take_row_moves();
+                ended_links = self.project.follow_cell_links(&before, &moves);
+                if !moves.is_empty() && self.project.has_cell_links() {
+                    // A calculated column or a mirror still holds the values of the old rows. Links to it must not
+                    // copy one of them, not even for a moment.
+                    self.project.recalculate_since(&before);
+                }
                 self.project.refresh_cell_links();
                 // Cell formulas (T448) follow their cells in the same step.
                 self.project.refresh_cell_formulas();
                 self.project.recalculate_since(&before);
+                let calculated = self.project.clone();
                 self.project.update_analysis_links(&before);
                 if self.project.refresh_cell_links() | self.project.refresh_cell_formulas() {
-                    self.project.recalculate_since(&before);
+                    // Compared with the state in between, not with `before`: a linked cell can have the value again
+                    // that it had before the edit, while what was calculated from it has not.
+                    self.project.recalculate_since(&calculated);
+                    self.project.update_analysis_links(&calculated);
                 }
+                ended_links += self.project.end_links_without_source(&before);
                 self.project.apply_mask_switch();
+                self.project.follow_label_links(&before, &moves);
             }
             result
         }));
+        let changed = self.project != before;
+        before.set_next_id(own_next_id);
+        if !changed {
+            self.project.set_next_id(own_next_id);
+        }
         let result = match done {
             Ok(result) => result,
             Err(panic) => {
@@ -155,7 +188,7 @@ impl Document {
         };
         match result {
             Ok(value) => {
-                if self.project != before {
+                if changed {
                     let merge = token != 0 && self.undo.last().is_some_and(|s| s.merge_token == token);
                     if !merge {
                         self.log(label.to_string());
@@ -170,6 +203,7 @@ impl Document {
                         }
                     }
                     self.redo.clear();
+                    self.ended_links += ended_links;
                     self.state = self.next_state;
                     self.next_state = self.next_state.checked_add(1).expect("document state counter exhausted");
                     self.dirty = self.saved_state != Some(self.state);
@@ -182,6 +216,12 @@ impl Document {
                 Err(e)
             }
         }
+    }
+
+    /// How many cell links (T211) ended since the last call because their source cell was deleted, for the
+    /// status line.
+    pub fn take_ended_links(&mut self) -> usize {
+        std::mem::take(&mut self.ended_links)
     }
 
     /// Like [`Document::edit`] for changes that cannot fail.
@@ -212,6 +252,7 @@ impl Document {
     /// Reverts the last step. Returns its label, or `None` if there was nothing to undo.
     pub fn undo(&mut self) -> Option<String> {
         let step = self.undo.pop()?;
+        self.next_id = self.next_id.max(self.project.next_id());
         let mut current = std::mem::replace(&mut self.project, step.project);
         self.keep_view_modes(&mut current);
         self.keep_audit(&mut current, format!("Undo {}", step.label));
@@ -274,6 +315,7 @@ impl Document {
         self.project = project;
         self.undo.clear();
         self.redo.clear();
+        self.next_id = 0;
         self.state = self.next_state;
         self.next_state = self.next_state.checked_add(1).expect("document state counter exhausted");
         self.saved_state = Some(self.state);
@@ -324,6 +366,33 @@ mod tests {
         assert_eq!(doc.project().view_mode(g), ViewMode::Window);
         doc.redo();
         assert_eq!(doc.project().view_mode(g), ViewMode::Window);
+    }
+
+    /// An id that was noted before an undo never comes to mean another column or window.
+    #[test]
+    fn an_undone_columns_id_is_not_given_again() {
+        let mut doc = Document::new(Project::new());
+        let book = doc.apply("New workbook", |p| p.add_workbook(""));
+        let add = |doc: &mut Document| {
+            doc.apply("Add column", |p| p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0])).unwrap())
+        };
+        let first = add(&mut doc);
+        let with_first = doc.project().clone();
+        doc.undo();
+        doc.redo();
+        assert!(doc.project() == &with_first);
+        assert!(doc.project().column(first).is_some(), "redo brings the same column back");
+        doc.undo();
+        let without = doc.project().clone();
+        doc.apply("Nothing", |_| ());
+        assert!(doc.project() == &without && doc.redo_label().is_some(), "an edit without a change leaves no trace");
+        let second = add(&mut doc);
+        assert!(second != first && doc.project().column(first).is_none());
+        doc.undo();
+        assert!(doc.project() == &without, "Undo restores the project exactly");
+        doc.undo();
+        let window = doc.apply("New workbook", |p| p.add_workbook(""));
+        assert!(window.0 > second.0);
     }
 
     #[test]

@@ -946,6 +946,33 @@ Name) and `colshowx` (Clear Sampling Interval, default off). Measured from LabTa
   Argos's rule, not measured in Origin (a menu-only command that a script cannot reach with the
   clipboard).
 
+## 13e-1. Edit > Select...: select or hide columns by a condition (T756, 2026-12-22, from Origin's documentation, not measured)
+
+**What Origin documents** ([Select or Hide Columns](https://docs.originlab.com/origin-help/select-or-hide-cols/),
+[FAQ-783](https://docs.originlab.com/quick-help/select_column_by_label_or_index/); read through a search engine's
+extracts, the pages themselves could not be opened): Edit > Select... opens the window Select, which picks whole
+columns, not a range of cells. Its Mode is one of
+
+- **By Column Label:** a label row (Long Name, Units, Comments, ...), an operator (`=`, `<`, `<=`, `>`, `>=`, `!=`) and
+  a String, in which `*` stands for any text and `?` for one character;
+- **By Select N columns and Skip M columns:** N, M and Start, the first column (1, 4 and 5 give every fifth column);
+- **By LabTalk Script.**
+
+Select selects the columns that fit, Hide hides them, and "Columns Found" shows how many there were.
+
+**In Argos** the window has the first two modes. Label lists Long Name, Units, Comments, F(x)=, Sampling Interval and
+the user parameter rows, whether the sheet shows them or not. Select makes the found columns the selection, as clicks
+on their heads would, and scrolls the first one into view; it is no edit. Hide is the undo step "Hide columns" of the
+column menu. The window works on the active sheet of its workbook, which its title names (`Select - [Book1]Sheet1`),
+and stays open until Close or Esc. Columns Found is empty after a change to another sheet.
+
+**Argos's choices, not documented:** letter case does not count. Two numbers compare as numbers (`9` is less than
+`10`), anything else as text. An empty label is never less or greater than anything; `=` with an empty String finds
+the columns without that label. A hidden column counts in N and M but is not found. When nothing fits, the selection
+stays as it was.
+
+**Not done:** By LabTalk Script (Argos has no LabTalk).
+
 ## 13f. Column data range: Set As Begin, Set As End, Reset to Full Range (T87, measured 2026-11-16)
 
 Edit > Set As Begin, Set As End and Reset to Full Range (workbook), and the data cell's Set as Begin and
@@ -1336,8 +1363,23 @@ value. Cells past the sheet's last column and cells of formula columns are left 
 how many). Remove Links (Edit menu, data cell, column header) drops the links of the selected cells and
 keeps their values; typing into a linked cell replaces its value and ends its link. A linked cell shows a
 small blue corner at its bottom left. Links follow their columns through re-ids and go with a deleted
-column; a sheet copied on its own (Duplicate) loses them. They are saved in `.argos` (the sheet's
-`cell_links`); `.opj` and other exports write the values. The graph window's Paste Link stays grey.
+column; a sheet copied on its own (Duplicate) loses them.
+
+**Rows that move** (2026-12-23, Argos's choice, not measured). Inserting, deleting, sorting, reversing and
+filtering rows in place moves a linked cell together with its link, as it moves notes and cell formulas; the
+link of a deleted or filtered-out row goes. The link also stays with its source cell when the source's rows
+move, whatever sheet they are on. A source in a calculated column or a mirror has no rows of its own: it
+follows the columns its formula reads when they all moved in the same way, else it keeps its row number. For a
+formula with the row number `i` or the order of the whole column (`cumsum`, `diff`) that can be another value after
+a sort, as such a value belongs to its row number and not to its inputs. When
+the source cell or column is deleted, the link ends, the linked cell keeps its last value, and the status line
+says "n link(s) ended". Whatever writes into a linked cell ends its link and stays: typing, Paste, Cut,
+Clear, Fill, Replace, Clear Worksheet. (Replace and Set Column Values leave the link where the new value is the one
+it shows already.) A new type or format of the column is no writing. All of it is one undo step with the edit. Links in older files open unchanged.
+
+They are saved in `.argos` (the sheet's
+`cell_links`); `.opj` and other exports write the values. A graph's Paste Link is a text or table
+linked to the cells (T756, graphing.md 17.11b).
 
 ## 13j. Find in Project (T95, measured 2026-11-16, Origin 2016)
 

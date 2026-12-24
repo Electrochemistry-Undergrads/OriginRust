@@ -357,11 +357,25 @@ impl TextDialog {
                         self.scripts.start(&text, selection, legend);
                     }
                 });
-                let formatting = command.is_some() || scripts.is_some();
+                // Paste Link while the text is edited (T756): the copied cell's notation at the caret.
+                let mut link = None;
+                if self.object.is_none() {
+                    let copied = crate::cell_link_clip::single(doc.project());
+                    let button = ui
+                        .add_enabled(copied.is_some(), crate::buttons::push(egui::Button::new("Paste Link")))
+                        .on_hover_text("Insert the copied worksheet cell; the text follows its value")
+                        .on_disabled_hover_text("Copy one worksheet cell first");
+                    if button.clicked() {
+                        link = copied;
+                    }
+                }
+                let formatting = command.is_some() || scripts.is_some() || link.is_some();
                 if formatting {
                     let (text, selection) = self.edited();
                     let before = text.clone();
-                    if let Some((sub, sup)) = scripts {
+                    if let Some(link) = link {
+                        *selection = editor::replace(text, *selection, &link);
+                    } else if let Some((sub, sup)) = scripts {
                         *selection = paired::insert(text, *selection, legend, &sub, &sup);
                     } else if let Some(format) = command {
                         *selection = if legend {
@@ -448,7 +462,8 @@ impl TextDialog {
                         preview::Context { doc, graph: self.graph, layer: self.layer, object, title: &self.title },
                     );
                 } else {
-                    self.preview.show(ui, &self.text, preview_font, self.rotation);
+                    let shown = doc.project().resolve_label_links(&self.text, false);
+                    self.preview.show(ui, &shown, preview_font, self.rotation);
                 }
                 if let Some(p) = &self.problem {
                     ui.colored_label(egui::Color32::from_rgb(170, 30, 30), p);

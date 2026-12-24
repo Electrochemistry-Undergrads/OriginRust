@@ -138,7 +138,9 @@ use argos_io::window_file::{self, WindowFileKind};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
+mod graph_paste_link;
 mod no_data;
+mod select_columns;
 
 pub const APP_NAME: &str = "Argos";
 
@@ -268,6 +270,8 @@ pub struct ArgosApp {
     import_bin2d: Option<crate::dialogs::import_bin2d::ImportBin2dDialog>,
     /// The Matrix menu's Set Matrix Values, Set Dimensions, Expand and Shrink windows (T192).
     matrix_dialog: Option<crate::dialogs::matrix_ops::MatrixOpDialog>,
+    /// Worksheet > Convert to Matrix > Expand's window (T818).
+    expand_to_matrix: Option<crate::dialogs::expand_to_matrix::ExpandToMatrixDialog>,
     axis3d: Option<crate::dialogs::axis3d::Axis3dDialog>,
     plot_setup: Option<crate::dialogs::plot_setup::PlotSetupDialog>,
     error_bars: Option<ErrorBarsDialog>,
@@ -327,6 +331,7 @@ pub struct ArgosApp {
     print_preview: Option<PrintPreview>,
     rename: Option<RenameDialog>,
     go_to: Option<GoToDialog>,
+    select_columns: Option<crate::dialogs::select_columns::SelectColumnsDialog>,
     /// File > Save Template As: the name prompt.
     template_prompt: Option<crate::dialogs::user_templates::SaveTemplatePrompt>,
     /// Plot > User Templates > Manage.
@@ -427,8 +432,6 @@ pub struct ArgosApp {
     param_row: Option<(WindowId, usize, String, Option<String>)>,
     /// The text of the last Copy or Cut (the system clipboard has it too).
     copied: String,
-    /// The block last copied in Argos (columns and rows), for Paste Link (T211).
-    copied_cells: Option<(Vec<ColumnId>, std::ops::Range<usize>)>,
     /// Edit > Paste Transpose asked for the clipboard: the next pasted text is transposed.
     paste_transposed: bool,
     worksheet_clipboard: crate::wks_clipboard::WorksheetClipboard,
@@ -455,6 +458,8 @@ pub struct ArgosApp {
     /// A message the user has to dismiss (title, text).
     message: Option<(String, String)>,
     status: String,
+    /// The document's revision when `status` was set.
+    status_revision: u64,
     next_token: u64,
     pending: Option<Pending>,
     pending_path: Option<PathBuf>,
@@ -522,6 +527,7 @@ impl ArgosApp {
             add_layer_dialog: None,
             fit_page: None,
             matrix_dialog: None,
+            expand_to_matrix: None,
             import_bin2d: None,
             axis3d: None,
             plot_setup: None,
@@ -575,6 +581,7 @@ impl ArgosApp {
             print_preview: None,
             rename: None,
             go_to: None,
+            select_columns: None,
             template_prompt: None,
             template_manager: None,
             batch: None,
@@ -642,7 +649,6 @@ impl ArgosApp {
             add_columns: None,
             param_row: None,
             copied: String::new(),
-            copied_cells: None,
             paste_transposed: false,
             worksheet_clipboard: crate::wks_clipboard::WorksheetClipboard::default(),
             copied_page: None,
@@ -658,6 +664,7 @@ impl ArgosApp {
             logged_message: None,
             message: None,
             status: "Ready".to_string(),
+            status_revision: 0,
             next_token: 1,
             pending: None,
             pending_path: None,
@@ -1184,6 +1191,7 @@ impl ArgosApp {
         self.add_layer_dialog = None;
         self.fit_page = None;
         self.matrix_dialog = None;
+        self.expand_to_matrix = None;
         self.layout_add_graph = None;
         self.layout_page_setup = None;
         self.layout_text = None;
@@ -1203,6 +1211,9 @@ impl ArgosApp {
         self.print_preview = None;
         self.rename = None;
         self.go_to = None;
+        self.select_columns = None;
+        // Its columns are those of the project that was open.
+        crate::cell_link_clip::set(None);
         self.find = None;
         self.row_filter = None;
         self.mask_condition = None;
@@ -2237,6 +2248,7 @@ impl ArgosApp {
         let text = text.into();
         self.logs.info(text.clone());
         self.status = text;
+        self.status_revision = self.doc.revision();
     }
 
     /// Like [`ArgosApp::say`] for something that did not work or was left out.
@@ -2244,6 +2256,18 @@ impl ArgosApp {
         let text = text.into();
         self.logs.warn(text.clone());
         self.status = text;
+        self.status_revision = self.doc.revision();
+    }
+
+    /// Tells how many cell links ended because their source cell was deleted (T211), after what the edit itself
+    /// said.
+    fn tell_ended_links(&mut self) {
+        let ended = self.doc.take_ended_links();
+        if ended > 0 {
+            let links = format!("{ended} link(s) ended; the linked cells keep their values");
+            let said = self.status_revision == self.doc.revision() && !self.status.is_empty();
+            self.warn(if said { format!("{}; {links}", self.status) } else { links });
+        }
     }
 
     // ----- the AI link ---------------------------------------------------
@@ -2382,6 +2406,10 @@ impl ArgosApp {
             }
             Action::ImportPick(pick) => self.start_import(None, pick),
             Action::GoToCell(book) => self.open_go_to(book),
+            Action::SelectColumns(book) => {
+                self.select_columns = Some(crate::dialogs::select_columns::SelectColumnsDialog::new(book));
+            }
+            Action::PasteLinkInGraph { graph, at, transpose } => self.paste_link_in_graph(graph, at, transpose),
             Action::Power(kind) => self.power = Some(PowerDialog::new(kind)),
             Action::AcceptanceSampling => self.acceptance = Some(Default::default()),
             Action::FindInSheets(book) => self.open_find(book, false),
@@ -2559,6 +2587,10 @@ impl ArgosApp {
                     Ok(_) => self.say("Converted to a matrix".to_string()),
                     Err(e) => self.warn(format!("Convert to Matrix: {e}")),
                 }
+            }
+            Action::ExpandToMatrix { book, columns } => {
+                use crate::dialogs::expand_to_matrix::ExpandToMatrixDialog;
+                self.expand_to_matrix = ExpandToMatrixDialog::new(&self.doc, book, &columns);
             }
             Action::PlotField { template, matrix, xyz } => {
                 let made = self.doc.edit("New graph", |p| match (matrix, xyz) {
@@ -4445,16 +4477,7 @@ impl ArgosApp {
                     }
                     GraphClip::Paste => {
                         let layer = state.active_layer;
-                        let clicked = state.last_click;
-                        let page = clicked.or_else(|| {
-                            let g = self.doc.project().graph(graph)?;
-                            let f = g.absolute_frame(layer)?;
-                            Some((
-                                (f.left + f.width / 2.0) * g.page.width_pt,
-                                (f.top + f.height / 2.0) * g.page.height_pt,
-                            ))
-                        });
-                        if let Some(page) = page {
+                        if let Some(page) = self.graph_paste_point(graph, layer) {
                             self.apply(Action::PasteShape { graph, layer, page }, ctx);
                         }
                     }
@@ -4892,6 +4915,8 @@ impl ArgosApp {
                 CellOp::Copy(_) | CellOp::Cut => {
                     self.worksheet_clipboard.write_plain(ctx, original.clone());
                     self.copied = original;
+                    // A label is no cell to link to, and the cells copied before are no longer the copy.
+                    crate::cell_link_clip::set(None);
                     if op == CellOp::Cut { Some(String::new()) } else { None }
                 }
                 CellOp::Clear => Some(String::new()),
@@ -4951,9 +4976,9 @@ impl ArgosApp {
                 self.worksheet_clipboard.write(ctx, &external, &text);
                 self.copied = text;
                 // Paste Link (T211) links to the copied cells; a Cut leaves nothing to link to.
-                self.copied_cells = (!matches!(op, CellOp::Cut)).then(|| {
+                crate::cell_link_clip::set((!matches!(op, CellOp::Cut)).then(|| {
                     (t.columns.iter().filter_map(|&i| sheet.columns.get(i).map(|c| c.id)).collect(), t.rows.clone())
-                });
+                }));
                 let what = format!("{} row(s) of {} column(s)", t.rows.len(), t.columns.len());
                 if matches!(op, CellOp::Cut) {
                     self.clear_cells(book, sheet_index, &t, "Cut cells");
@@ -4964,10 +4989,14 @@ impl ArgosApp {
             }
             CellOp::Clear => self.clear_cells(book, sheet_index, &t, "Clear cells"),
             CellOp::PasteLink(transpose) => {
-                let Some((sources, rows)) = self.copied_cells.clone() else {
+                let Some((sources, rows)) = crate::cell_link_clip::get() else {
                     self.warn("Copy cells first: Paste Link links to the cells last copied".to_string());
                     return;
                 };
+                if !crate::cell_link_clip::available(self.doc.project()) {
+                    self.warn(crate::cell_link_clip::GONE);
+                    return;
+                }
                 let (anchor_col, anchor_row) = (t.columns.first().copied().unwrap_or(0), t.rows.start);
                 let mut links = Vec::new();
                 let mut left_out = 0;
@@ -5022,6 +5051,9 @@ impl ArgosApp {
                                 not_understood += 1;
                             }
                         }
+                        // Also where the value is the one the link shows already.
+                        let id = column.id;
+                        ws.remove_cell_links(&[id], Some(t.rows.clone()));
                     }
                 });
                 if locked > 0 {
@@ -8506,6 +8538,8 @@ impl ArgosApp {
             curve: graph.and_then(|g| self.graph_curve(g)),
             graph_pick: graph.and_then(|g| self.graphs.get(&g)).and_then(|s| s.selected).map(|(_, k)| k),
             graph_paste: crate::shape_clip::has(),
+            link_cells: graph.and_then(|g| project.graph(g)).is_some_and(|g| !g.layers.is_empty())
+                && crate::cell_link_clip::available(project),
             layer_curves: graph.map(|g| self.graph_layer_curves(g)).unwrap_or_default(),
             stack: graph.and_then(|g| {
                 let layer = self.graphs.get(&g).map_or(0, |s| s.active_layer);
@@ -8798,6 +8832,7 @@ impl ArgosApp {
             || self.add_layer_dialog.is_some()
             || self.fit_page.is_some()
             || self.matrix_dialog.is_some()
+            || self.expand_to_matrix.is_some()
             || self.layout_add_graph.is_some()
             || self.layout_page_setup.is_some()
             || self.layout_text.is_some()
@@ -8848,6 +8883,7 @@ impl ArgosApp {
             || self.print_preview.is_some()
             || self.rename.is_some()
             || self.go_to.is_some()
+            || self.select_columns.is_some()
             || self.template_prompt.is_some()
             || self.template_manager.is_some()
             || self.fill_pattern.is_some()
@@ -9229,6 +9265,20 @@ impl ArgosApp {
             match d.show(ctx, &mut self.doc) {
                 Outcome::Open => {}
                 Outcome::Closed | Outcome::Done => self.matrix_dialog = None,
+            }
+        }
+        if let Some(d) = &mut self.expand_to_matrix {
+            use crate::dialogs::expand_to_matrix::Outcome;
+            match d.show(ctx, &mut self.doc) {
+                Outcome::Open => {}
+                Outcome::Closed => self.expand_to_matrix = None,
+                Outcome::Done(report) => {
+                    self.expand_to_matrix = None;
+                    match report.notes() {
+                        notes if notes.is_empty() => self.say("Converted to a matrix"),
+                        notes => self.warn(format!("Converted to a matrix: {}", notes.join("; "))),
+                    }
+                }
             }
         }
         if let Some(d) = &mut self.fit_page {
@@ -9753,6 +9803,7 @@ impl ArgosApp {
                 }
             }
         }
+        self.show_select_columns(ctx);
         self.show_template_windows(ctx);
         self.show_batch(ctx);
         self.show_graph_sheet_picker(ctx);
@@ -10367,6 +10418,11 @@ impl ArgosApp {
                         self.matrix_cmd(id, crate::menus::MatrixCmd::SpecialFilter);
                     }
                 }
+                "expand-to-matrix" => {
+                    use crate::dialogs::expand_to_matrix::ExpandToMatrixDialog;
+                    self.expand_to_matrix =
+                        project.workbooks().next().and_then(|b| ExpandToMatrixDialog::new(&self.doc, b.id, &[]));
+                }
                 "merge-graphs" if first_graph.is_some() => {
                     let active = self.active.filter(|&id| project.graph(id).is_some()).or(first_graph);
                     self.merge_graphs = Some(MergeGraphsDialog::new(project, &self.panels.explorer.folder, active));
@@ -10510,6 +10566,13 @@ impl ArgosApp {
                     if let Some(book) = book {
                         self.open_go_to(book);
                         self.focus(book);
+                    }
+                }
+                "select-columns" => {
+                    let book = project.workbooks().next().map(|b| b.id);
+                    if let Some(book) = book {
+                        self.focus(book);
+                        self.select_columns = Some(crate::dialogs::select_columns::SelectColumnsDialog::new(book));
                     }
                 }
                 "stack-panels" => {
@@ -11002,6 +11065,7 @@ impl eframe::App for ArgosApp {
         for action in actions {
             self.apply(action, ctx);
         }
+        self.tell_ended_links();
         self.live_step();
         self.sync_windows();
         self.autosave_step(ctx);

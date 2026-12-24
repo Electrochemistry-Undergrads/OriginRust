@@ -5318,6 +5318,70 @@ page break before each graph but the first. The page menu keeps Origin's one ite
 Word" (later versions) was not compared. `argos export project -o graphs.docx` does the same (`--graph` repeated
 or `--all-graphs`). Checked by opening the file in Word (Microsoft 365, through COM: 2 pages, 2 inline pictures
 468 pt wide, the captions Graph1 and Graph2).
+
+### 17.11b Paste Link in a graph: text and tables linked to worksheet cells (T756, 2026-12-22, from Origin's documentation, not measured)
+
+**What Origin documents** ([Linking Text Labels to Data and Variables](https://docs.originlab.com/origin-help/linkvar-textlabel/),
+[Inserting Tables in Graphs](https://docs.originlab.com/origin-help/graph-inserttable/),
+[Copying and Pasting Graphs inside Origin](https://docs.originlab.com/origin-help/copypaste-graph/); read through a search
+engine's extracts, the pages themselves could not be opened):
+
+- Copy a worksheet cell, then Paste Link while a text label is being edited: the label gets the worksheet cell
+  substitution `%([Book]Sheet,column,row[,format])` and follows the cell. Origin resolves it only while the label's
+  Link to (%,$), Substitution Level is 1.
+- Copy a range of cells, then Paste Link or Paste Link Transpose on a graph: a table linked to the cells. The column
+  label rows are not copied along.
+- Copy a graph page, then Paste Link on another graph: a linked picture of that graph.
+
+**In Argos:**
+
+- **Paste Link** and **Paste Link Transpose** are in a graph's Edit menu and the page's right-click menu, grey until
+  worksheet cells were copied (Copy; a Cut leaves nothing to link to, nor does copying or cutting a column label)
+  and while a copied column is deleted. They link to the worksheet cells last copied in Argos, also when a graph
+  object, or something in another program, was copied since. One copied cell gives a text label, a block a table
+  (T136) with a link in every cell; one empty cell is refused, as its text could not be seen or clicked. Edit puts it where Paste does (the last clicked point, else the middle
+  of the active layer), the right-click menu at the clicked point. One undo step. More than 1000 cells are refused.
+- **Text window:** Paste Link puts the one copied cell's link at the caret or over the selected text. It is grey
+  unless exactly one cell was copied, and is offered for text labels only. The preview shows the value.
+- **The link** is the text `%([Book1]Sheet1,B,3,W)` in the label. The format `W` shows the value as the worksheet
+  does; delete `,W` for every digit, or write another format (`.2`, `*4`; expression-language.md, "Worksheet cell
+  substitution"). It can also be typed by hand, in a label or in a cell of a table. The value is read each time the
+  graph is drawn, on screen and in exports.
+- **`W` is what the worksheet shows**, also for General (1234567, not 1.23457E6), dates and masked cells.
+- **What is left as typed:** a link that cannot be read (no such book, sheet or column), and everything inside
+  `\v(...)`, `\h(...)` and `\ww(...)`. Escapes in the cell's own text are drawn as escapes, as in names. A cell
+  text such as `Zn 50 %(1)` or `\l(1)` would become a plot's name or symbol; it is drawn as the cell has it
+  (unless its parentheses do not match).
+- **Changes of the project (2026-12-23):** a link means one cell, not a name. After every edit each link that no
+  longer finds the cell it meant before is written again: the row it moved to, a new name of its book, sheet or
+  column, or the sheet's or column's number when a name cannot be spelled in the notation (`Zn.1`, `5" disk`) or
+  belongs to another one too (`B` and `b`). It follows inserted, deleted, sorted, reversed and in-place filtered
+  rows, moved columns, and sheets moved within a book or to another one, in whatever form it was typed (short,
+  long or quoted name, number, a row such as `1+1`). A link into a calculated column or a mirror follows the
+  columns that one reads, when they all moved in the same way.
+  - The cell, its column, sheet or book is deleted: `#REF!`, also when a new one gets the same name.
+  - An analysis that runs again, or a file read again, puts new columns in the place of old ones: the link then
+    reads the new column of that name.
+  - Left alone: a label whose text the edit itself changed, a link that could not be read before the edit, and a
+    row given by a formula that reads cells.
+  - Worksheet links (T211, workbook-model.md 13j0) follow rows by the same rules; they end where a label's link
+    becomes `#REF!`.
+- **Files:** saved in `.argos` as the label's text. File > Save Window As on the graph takes the named workbooks
+  along (also one named by its long name); File > Append gives the links the new names of its books, and a link
+  that could not be read in the appended project becomes `#REF!`, so that it cannot find a cell of this one. A
+  graph template, and a label or graph pasted into another project, keep the notation as text: there the link reads
+  the book of that name, if there is one. Window Properties lists the graph among the
+  workbook's dependents. In `.opj` the notation is written as text, without the label's substitution setting, which
+  has to be turned on in Origin.
+
+**Argos's choices, not documented:** the format `W`, one text instead of a table for one cell, the place, the limit
+of 1000 cells, resolving without a switch per label, following names and rows, `#REF!`, the cell's text taken as
+text.
+
+**Not done:** Paste Link of a copied graph page (a linked graph object on a graph); links in axis titles and legends;
+a plain Paste of cells as fixed text or as a table; a link per batch copy (Duplicate with New Sheets keeps the
+first book's cells). Paste Special stays grey, see the brief T756.
+
 ### 17.12 Extract Data in Region (T355, Origin 2024b feature, not measured)
 
 Origin 2024b copies the data inside rectangular, oval or freeform regions drawn on a graph to a worksheet; Origin 2016

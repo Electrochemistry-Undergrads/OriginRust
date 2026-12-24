@@ -1,6 +1,6 @@
 //! CLI fit arguments converted to a shared operation specification.
 use crate as argos_ops;
-use crate::args::{BandKind, FitArgs, WeightKind};
+use crate::args::{AlgorithmKind, BandKind, FitArgs, WeightKind};
 use crate::fit::FitSpec;
 
 pub fn fit_spec(a: &FitArgs) -> FitSpec {
@@ -37,6 +37,11 @@ pub fn fit_spec(a: &FitArgs) -> FitSpec {
             BandKind::Both => argos_ops::fit::BandKind::Both,
         },
         level: a.level,
+        algorithm: match a.algorithm {
+            AlgorithmKind::Lm => argos_ops::fit::AlgorithmKind::Lm,
+            AlgorithmKind::Simplex => argos_ops::fit::AlgorithmKind::Simplex,
+            AlgorithmKind::Odr => argos_ops::fit::AlgorithmKind::Odr,
+        },
         max_iterations: a.max_iterations,
         tolerance: a.tolerance,
         no_auto_init: a.no_auto_init,

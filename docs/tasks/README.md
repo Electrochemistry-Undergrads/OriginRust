@@ -210,7 +210,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T202](T202-cell-image.md) | Data cell Insert Images from Files... (PNG) (B6 slice) | S | done 2026-11-20 (workbook-model 13i), not measured; left: other formats |
 | [T205](T205-cell-arrow.md) | Data cell Insert Arrow, row number Insert Graph... (B6 slice) | S | done 2026-11-20 (workbook-model 13i), not measured |
 | [T208](T208-cell-rich-text.md) | Set Data Style > Rich Text (B5 slice) | S | done 2026-11-20 (gui-look Set Data Style), not measured; print/export: T754 |
-| [T211](T211-cell-links.md) | Cell links: Paste Link, Paste Link Transpose, Remove Links (B5 slice, ADR 0014) | M | done 2026-11-20 (workbook-model 13j0), not measured; left: graph Paste Link, Paste Special |
+| [T211](T211-cell-links.md) | Cell links: Paste Link, Paste Link Transpose, Remove Links (B5 slice, ADR 0014) | M | done 2026-11-20 (workbook-model 13j0), not measured; graph Paste Link: T756; left: Paste Special |
 | [T214](T214-cell-float.md) | Set Data Style > Float (B5 slice) | S | done 2026-11-20 (gui-look Set Data Style), not measured; print/export: T754 |
 | [T216](T216-graph-picture.md) | Graph page Insert Images From Files... (PNG picture objects) | M | done 2026-11-20 (graphing 17.9), not measured; left: other formats, EMF/EPS |
 | [T220](T220-window-dependents.md) | Window Properties lists Dependents / plotted workbooks | S | done 2026-11-20 (ui-command-map Window Properties), not measured |
@@ -381,16 +381,17 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T761](T761-levene-pairs.md) | Levene's test with two values per cell; rounding in the one-way, two-way, three-way and repeated measures ANOVAs | S | done 2026-12-23, not measured (statistics 25) |
 | [T762](T762-spread-that-is-rounding.md) | No F, t, p or R-square made of rounding: western blot, k-means, tests, effects, linear and nonlinear fits | M | done 2026-12-23, not measured (statistics 54, fitting-linear) |
 | [T763](T763-column-statistics.md) | Statistics on Columns: every documented quantity, weights and the variance divisor; the same quantities per row | M | done 2026-12-23, documented, not measured (analysis-tools 8) |
-| T764 | Nonlinear curve fit with errors in X and Y (orthogonal distance regression) | L | in progress 2026-12-23 (same session) |
-| T765 | FFT: complex input, windows in the inverse FFT, result graphs | M | in progress 2026-12-23 (same session) |
+| [T764](T764-odr-fit.md) | Nonlinear curve fit with errors in X and Y (orthogonal distance regression) | L | done 2026-12-24, documented, not measured (fitting 19) |
+| [T765](T765-fft-leftovers.md) | FFT of a complex signal, windows of the inverse FFT and undoing that of the FFT, result graphs, recalculation | M | done 2026-12-23, documented, not measured (analysis-tools 15, 15.1) |
 | [T749](T749-start-values-any-unit.md) | Automatic starting values that work for any unit and offset of X and Y | M | working 2026-12-22 (cloud session, `claude/admiring-cray-k6hgak`) |
 | [T754](T754-sheet-text-print-export.md) | Rich Text, Float and Wrap Text in print and worksheet image export; text that is cut ends in "…" there too | M | done 2026-12-23, not measured (gui-look Set Data Style); a cut number used to print as another number |
 | [T755](T755-matrix-extract-special-filter.md) | Analysis > Mathematics > Special Filter of a matrix (B14) | M | done 2026-12-23, not measured (matrices 7m); Convert to Matrix is T818 |
-| T756 | Edit > Select..., Paste Special and the graph's Paste Link (B5) | M | working 2026-12-22 (cloud session, same branch); the owner saw Paste Special in the Edit menu of an Origin worksheet (2026-12-23), what its window shows is not known yet |
+| [T756](T756-paste-special-select.md) | Edit > Select..., a graph's Paste Link and Paste Link Transpose (B5); links keep to their cells when rows move (T211, T439) | M | done, not measured (workbook-model 13e-1, 13j0; graphing 17.11b); left: Paste Special (in Origin's worksheet Edit menu, its window has not been seen) |
 | [T757](T757-goto-gadget.md) | Gadgets > Go To... (B9) | S | examined 2026-12-22, not built: no documentation found, it may not be in Origin's menu; stays grey |
-| T818 | Worksheet > Convert to Matrix > Expand (the owner saw it in Origin's menu; Argos's grey "Extract" was a misreading) | S | working 2026-12-23 (cloud session, `claude/admiring-cray-k6hgak`) |
+| [T818](T818-matrix-expand.md) | Worksheet > Convert to Matrix > Expand (the owner saw it in Origin's menu; Argos's grey "Extract" was a misreading) | S | done, not measured (matrices 7n) |
 | T819 | Row height with the mouse: drag the border of a row number, double click to fit ([draft](drafts/row-height-drag.md)) | M | claimed 2026-12-23 (same session) |
 | T820 | Worksheet cell menu > Insert Variables... as fixed text (B6) ([draft](drafts/insert-variables.md)) | S | claimed 2026-12-23 (same session) |
+| T821 | Worksheet rows and cells, found with T756: graphs, sparklines, pictures and arrows in cells move with their rows; Paste, Fill, Clear and Replace end the formula of a cell they write to; a chain of linked cells is right at once; sorting or filtering a mirror sheet | M | working 2026-12-24 (cloud session, `claude/admiring-cray-k6hgak`) |
 | [T750](T750-snap-objects-to-grid.md) | Format > Snap Objects to Grid: graph objects moved or resized with the mouse go to the object grid (B2 slice) | S | done 2026-12-22, not measured (graphing 22.16) |
 | [T751](T751-legend-title.md) | Graph > Legend > Add Legend Title (B3 slice) | S | done 2026-12-22, not measured (graphing "Legend title") |
 | [T752](T752-layer-mouse.md) | Layers moved and resized with the mouse, Format > Snap Layers to Grid (B2 slice) | M | done 2026-12-22, not measured (graphing 21.18) |

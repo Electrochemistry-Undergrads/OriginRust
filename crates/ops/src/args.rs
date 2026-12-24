@@ -195,6 +195,16 @@ pub enum BandKind {
     Both,
 }
 
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum AlgorithmKind {
+    /// Levenberg Marquardt.
+    Lm,
+    /// Simplex (Nelder-Mead).
+    Simplex,
+    /// Orthogonal distance regression: errors in x and in y.
+    Odr,
+}
+
 #[derive(Args, Debug)]
 pub struct FitArgs {
     /// A data file, a .argos project or an Origin .opj or .opju project. Not needed with --list.
@@ -234,8 +244,8 @@ pub struct FitArgs {
     /// columns, or one per --y column in the same order.
     #[arg(long, value_delimiter = ',', value_name = "COLUMNS")]
     pub yerr: Vec<String>,
-    /// The X-error column for --model linearx (a straight line fitted with errors in x and y), by
-    /// short or long name; without it the sheet's own X-error column is used.
+    /// The X-error column for --algorithm odr or --model linearx (a straight line fitted with errors in x and y),
+    /// by short or long name; without it the sheet's own X-error column is used.
     #[arg(long, value_name = "COLUMN")]
     pub xerr: Option<String>,
     /// Multiple linear regression of the first Y column on these independent variables
@@ -282,6 +292,10 @@ pub struct FitArgs {
     /// Confidence level of the bands in percent (95 means 95 %).
     #[arg(long, default_value_t = 95.0, value_name = "PERCENT")]
     pub level: f64,
+    /// The iteration algorithm of a nonlinear fit. odr (orthogonal distance regression) fits one curve with
+    /// errors in x (--xerr) and y (--weight and --yerr); an error that is not given counts as 1.
+    #[arg(long, value_enum, default_value_t = AlgorithmKind::Lm)]
+    pub algorithm: AlgorithmKind,
     /// Most iterations of a nonlinear fit.
     #[arg(long, default_value_t = 400, value_name = "N")]
     pub max_iterations: usize,
@@ -1833,6 +1847,24 @@ pub enum FftWindowArg {
     Blackman,
 }
 
+/// Graphs of an FFT result.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum FftGraphArg {
+    /// The amplitude above the phase.
+    AmplitudePhase,
+    /// The power above the phase.
+    PowerPhase,
+    /// Both parts in one panel.
+    RealImaginary,
+    Real,
+    Imaginary,
+    Magnitude,
+    Amplitude,
+    Phase,
+    Power,
+    Db,
+}
+
 /// FFT window correction.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
 pub enum FftCorrectionArg {
@@ -2132,6 +2164,10 @@ pub enum AnalyzeTool {
     Fft {
         #[command(flatten)]
         target: TargetArgs,
+        /// The column with the imaginary part of the signal (without it the signal is real). A complex signal gives a
+        /// two-sided spectrum.
+        #[arg(long)]
+        imaginary: Option<String>,
         /// Sampling interval; by default the X step of the column (1 without an X column).
         #[arg(long)]
         interval: Option<f64>,
@@ -2145,6 +2181,9 @@ pub enum AnalyzeTool {
         /// All frequencies instead of 0 to the Nyquist frequency.
         #[arg(long)]
         two_sided: bool,
+        /// Insist on 0 to the Nyquist frequency (the default for a real signal): refused for a complex one.
+        #[arg(long, conflicts_with = "two_sided")]
+        one_sided: bool,
         /// Two-sided: keep the FFT order instead of putting zero in the middle.
         #[arg(long)]
         no_shift: bool,
@@ -2155,6 +2194,9 @@ pub enum AnalyzeTool {
         science: bool,
         #[arg(long, value_enum, default_value_t = FftPowerArg::Msa)]
         power: FftPowerArg,
+        /// Make these graphs of each result, comma-separated.
+        #[arg(long, value_enum, value_delimiter = ',', value_name = "KINDS")]
+        graphs: Vec<FftGraphArg>,
     },
     /// The inverse FFT of each column as the real part of a spectrum (Origin's Signal Processing >
     /// FFT > IFFT): time, real, imaginary, amplitude and phase in a new sheet.
@@ -2175,6 +2217,19 @@ pub enum AnalyzeTool {
         /// The +1 sign convention of the forward transform.
         #[arg(long)]
         science: bool,
+        /// Multiply the rows of the spectrum by this window before the transform; with --undo-window the window that
+        /// the FFT used.
+        #[arg(long, value_enum, default_value_t = FftWindowArg::Rectangle)]
+        window: FftWindowArg,
+        #[arg(long, value_enum, default_value_t = FftCorrectionArg::Amplitude)]
+        correction: FftCorrectionArg,
+        /// Divide the result by the window and correction of the FFT, to get the original signal back. Rows where the
+        /// window is 0 (the ends of Bartlett, Hanning and Blackman) are lost and stay missing.
+        #[arg(long)]
+        undo_window: bool,
+        /// Make these graphs of each result, comma-separated: amplitude-phase, real, imaginary, amplitude or phase.
+        #[arg(long, value_enum, value_delimiter = ',', value_name = "KINDS")]
+        graphs: Vec<FftGraphArg>,
     },
     /// Filter each column in the frequency domain (Origin's Signal Processing > FFT Filters), the
     /// result beside it. Frequencies left out take Origin's automatic values.
@@ -4398,7 +4453,8 @@ pub struct MatrixArgs {
 pub enum MatrixAction {
     /// Add a new matrix (optionally filled by a formula) to a project, which is made if needed.
     New(NewArgs),
-    /// Convert worksheet columns (or XYZ columns on a regular grid) to a matrix.
+    /// Convert worksheet columns (or XYZ columns on a regular grid) to a matrix; --expand N joins every N
+    /// worksheet rows or columns.
     Convert(Box<ConvertArgs>),
     /// Change the size or the ranges of a matrix, or set its values by a formula in i, j, x and y.
     Set(SetArgs),
@@ -4464,6 +4520,17 @@ pub enum LayoutArg {
     YAcross,
 }
 
+/// What `argos matrix convert --expand` joins.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum ExpandOrderArg {
+    /// Worksheet rows, into matrix rows.
+    #[value(alias = "row")]
+    Rows,
+    /// Worksheet columns, into matrix columns.
+    #[value(alias = "column", alias = "col")]
+    Columns,
+}
+
 #[derive(Args, Debug)]
 pub struct ConvertArgs {
     /// A data file, a .argos project or an Origin .opj project with the worksheet to convert.
@@ -4503,6 +4570,14 @@ pub struct ConvertArgs {
     /// Keep rows and columns that hold no number (Origin trims them).
     #[arg(long)]
     pub no_trim: bool,
+    /// Convert to Matrix > Expand: this many worksheet rows, end to end, make one matrix row (with
+    /// --order columns: this many worksheet columns, one under the other, make one matrix column).
+    #[arg(long, value_name = "N", allow_hyphen_values = true,
+          conflicts_with_all = ["xyz", "layout", "labels", "coords_in_first_column", "tolerance", "linear_fit"])]
+    pub expand: Option<String>,
+    /// What --expand joins.
+    #[arg(long, value_enum, default_value_t = ExpandOrderArg::Rows, requires = "expand")]
+    pub order: ExpandOrderArg,
     #[command(flatten)]
     pub read: ReadOptions,
 }

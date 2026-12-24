@@ -47,6 +47,8 @@ pub fn tool_name(tool: &LinkTool) -> &'static str {
         LinkTool::SimulateCurve(_) => "Simulate Curve",
         LinkTool::IirFilter(_) => "IIR Filter",
         LinkTool::FirFilter(_) => "FIR Filter",
+        LinkTool::Fft(_) => "FFT",
+        LinkTool::Ifft(_) => "IFFT",
     }
 }
 
@@ -71,7 +73,7 @@ impl Project {
                     name: tool_name(&link.tool),
                     mode: link.mode,
                     pending,
-                    inputs: link.columns.clone(),
+                    inputs: link.sources(),
                     outputs: link.outputs.clone(),
                     sheet,
                     parameters: format!("{:?}", link.tool),

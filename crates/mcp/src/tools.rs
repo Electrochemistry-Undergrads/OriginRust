@@ -13,7 +13,7 @@ use argos_core::{ColumnId, Project, WindowId};
 use argos_ops::analyze::{Job, Outcome, Target};
 use argos_ops::args::AnalyzeTool;
 use argos_ops::cli_analyze::{estimation_spec, job_from, power_spec};
-use argos_ops::fit::{BandKind, FitRun, FitSpec, WeightKind};
+use argos_ops::fit::{AlgorithmKind, BandKind, FitRun, FitSpec, WeightKind};
 use argos_ops::import::{ImportLayout, ImportRequest};
 use argos_ops::pick::{named_columns, pick_book, pick_graph, pick_sheet};
 use argos_ops::plot::{PanelsSpec, PlotSpec, Style};
@@ -1045,6 +1045,7 @@ fn session_options(raw: &Value, command: &str) -> Result<Map<String, Value>, Too
             "x_range",
             "yerr",
             "xerr",
+            "algorithm",
             "confidence",
             "bands",
             "max_iterations",
@@ -1768,6 +1769,7 @@ struct FitArgs {
     weighting: Option<String>,
     yerr: Vec<String>,
     xerr: Option<String>,
+    algorithm: Option<String>,
     confidence: Option<f64>,
     bands: Option<String>,
     band_level: Option<f64>,
@@ -1825,6 +1827,12 @@ fn fit_spec(a: &FitArgs, project: &Project, fdf: Option<PathBuf>) -> Result<FitS
     };
     spec.yerr = a.yerr.clone();
     spec.xerr = a.xerr.clone();
+    spec.algorithm =
+        match one_of("algorithm", a.algorithm.as_deref().unwrap_or("lm"), &["lm", "simplex", "odr"])?.as_str() {
+            "simplex" => AlgorithmKind::Simplex,
+            "odr" => AlgorithmKind::Odr,
+            _ => AlgorithmKind::Lm,
+        };
     spec.regress = a.regress.clone();
     spec.compare = a.compare_with.clone();
     spec.rank = a.rank.clone();

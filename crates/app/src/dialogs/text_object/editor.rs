@@ -203,6 +203,17 @@ pub(super) fn safe_body(chars: &[char]) -> Option<String> {
     Some(out)
 }
 
+/// Puts `new` in place of the selection, or at the caret; the caret goes behind it.
+pub(super) fn replace(text: &mut String, cursor: CCursorRange, new: &str) -> CCursorRange {
+    let mut chars: Vec<_> = text.chars().collect();
+    let selected = cursor.as_sorted_char_range();
+    let range = selected.start.min(chars.len())..selected.end.min(chars.len());
+    let caret = range.start + new.chars().count();
+    chars.splice(range, new.chars());
+    *text = chars.into_iter().collect();
+    CCursorRange::one(CCursor::new(caret))
+}
+
 /// Apply or remove one complete wrapper. Returned cursors select the body, not its markup.
 pub(super) fn apply(text: &mut String, cursor: CCursorRange, format: Format) -> CCursorRange {
     if let Format::Family(name) = format {

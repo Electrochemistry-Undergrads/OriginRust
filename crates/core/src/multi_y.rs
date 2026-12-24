@@ -117,6 +117,23 @@ impl Legend {
         if self.stock_multi_y { stock_legend_order(owner, ids) } else { (0..ids.len()).collect() }
     }
 
+    /// Whether the automatic text lists the last plot first: the legend of piled, floating and lying bars
+    /// does (measured, spec 14.12). `first` is the first plot it lists.
+    pub fn lists_last_first(&self, first: Option<&Plot>) -> bool {
+        let reversed = |p: &Plot| p.kind.is_stacked_column() || p.kind.is_floating() || p.kind == PlotKind::Bar;
+        !self.stock_multi_y && first.is_some_and(reversed)
+    }
+
+    /// The automatic text in the order it is drawn; `first` is the first plot it lists.
+    pub fn drawn_text(&self, owner: usize, ids: &[String], first: Option<&Plot>) -> String {
+        if self.lists_last_first(first) {
+            let reversed: Vec<&String> = ids.iter().rev().collect();
+            Self::automatic_text(&reversed)
+        } else {
+            self.default_text(owner, ids)
+        }
+    }
+
     /// The reconstructible legend text, including each selected plot's symbol and label.
     pub fn default_text(&self, owner: usize, ids: &[String]) -> String {
         if !self.stock_multi_y {

@@ -116,6 +116,9 @@ pub struct Worksheet {
     /// The sheet's sticky note (T421).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sticky: Option<crate::sticky::StickyNote>,
+    /// The rows moved since the document last looked, not saved.
+    #[serde(skip)]
+    pub row_moves: crate::row_moves::RowMoves,
 }
 
 /// An arrow drawn across a data cell (T205): left to right, with a head at the right end, or at both
@@ -258,6 +261,7 @@ impl Worksheet {
             cell_links: Vec::new(),
             cell_formulas: Vec::new(),
             sticky: None,
+            row_moves: Default::default(),
         }
     }
 

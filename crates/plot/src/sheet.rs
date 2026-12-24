@@ -297,6 +297,29 @@ fn sheet_image_scene(sheet: &Worksheet, selection: Option<&SheetImageSelection>)
     Ok(scene_of(&ops, (width, height), (0.0, 0.0), fonts))
 }
 
+/// A worksheet on a layout page (T237), as Origin draws it in a box `size_pt` points large: the
+/// sheet's own window look from its top left corner, at a fixed scale, with only the whole columns
+/// and rows that fit the box. Nothing is stretched.
+pub fn layout_sheet_svg(sheet: &Worksheet, size_pt: (f64, f64)) -> String {
+    let fonts = SystemFonts::shared();
+    let table = SheetTable::with_metrics(sheet, PrintStyle::layout_page(), &worksheet_line_height);
+    let (rownum_w, _) = table.heading_extent();
+    let mut used = rownum_w;
+    let cols = table
+        .column_widths()
+        .iter()
+        .take_while(|&&w| {
+            used += w;
+            used <= size_pt.0 + 1e-6
+        })
+        .count();
+    let rows = table.rows_that_fit(size_pt.1 - table.head_height());
+    let slot = argos_core::sheet_print::PageSlot { number: 1, rows: 0..rows, cols: 0..cols };
+    let mut scene = scene_of(&table.draw_page(&slot, 1), (size_pt.0.max(0.1), size_pt.1.max(0.1)), (0.0, 0.0), fonts);
+    scene.background = Color::TRANSPARENT;
+    svg::write_svg(&scene)
+}
+
 /// The worksheet image as PNG at `dpi` (the resolution is recorded in the file).
 pub fn sheet_image_png(sheet: &Worksheet, dpi: f64) -> Result<Vec<u8>, PlotError> {
     sheet_png_from_svg(&sheet_image_svg(sheet)?, dpi)
@@ -318,6 +341,28 @@ mod tests {
     use argos_core::column::{Column, ColumnData, Designation};
     use argos_core::ids::ColumnId;
     use argos_core::page_setup::{Margins, Orientation, Paper};
+
+    /// Origin's worksheet on a layout page (measured 2026-12-23): a 1000 x 1000 unit box (120 pt)
+    /// shows column A with the four label rows and rows 1 to 4; a 4000 x 3000 unit box (480 x 360
+    /// pt) shows all four columns and rows 1 to 24.
+    #[test]
+    fn a_layout_page_shows_the_whole_columns_and_rows_that_fit() {
+        let mut ws = Worksheet::new("Sheet1");
+        let numbers = |k: f64| ColumnData::numeric((1..=40).map(|i| f64::from(i) * k).collect());
+        ws.columns.push(Column::new(ColumnId(1), "A", Designation::X, numbers(1.0)));
+        for (id, name, k) in [(2, "B", 7.0), (3, "C", 3.0), (4, "D", 11.0)] {
+            ws.columns.push(Column::new(ColumnId(id), name, Designation::Y, numbers(k)));
+        }
+        ws.columns[0].long_name = "Time".into();
+        let texts = |svg: &str, t: &str| svg.contains(&format!(">{t}</text>"));
+        let small = layout_sheet_svg(&ws, (120.0, 120.0));
+        for t in ["A(X)", "Long Name", "Units", "Comments", "F(x)=", "Time", "4"] {
+            assert!(texts(&small, t), "{t}: {small}");
+        }
+        assert!(!texts(&small, "B(Y)") && !texts(&small, "5"), "no partial cells: {small}");
+        let big = layout_sheet_svg(&ws, (480.0, 360.0));
+        assert!(texts(&big, "D(Y)") && texts(&big, "24") && !texts(&big, "25"), "{big}");
+    }
 
     #[test]
     fn worksheet_image_preserves_a_data_fill_that_matches_the_heading_fill() {

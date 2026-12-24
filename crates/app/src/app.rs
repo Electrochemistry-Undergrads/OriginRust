@@ -2474,8 +2474,9 @@ impl ArgosApp {
             }
             Action::LayoutText { layout, index } => {
                 use crate::dialogs::layout_text::LayoutText;
+                let at = self.layouts.get_mut(&layout).and_then(|l| l.menu_at.take());
                 self.layout_text = match index {
-                    None => Some(LayoutText::new(layout)),
+                    None => Some(LayoutText { at, ..LayoutText::new(layout) }),
                     Some(k) => LayoutText::edit(&self.doc, layout, k),
                 };
             }
@@ -2507,6 +2508,26 @@ impl ArgosApp {
                 self.doc.apply(label, |p| {
                     if let Some(it) = p.layout_mut(layout).and_then(|l| l.items.get_mut(index)) {
                         (it.x, it.y, it.w, it.h) = rect;
+                    }
+                });
+            }
+            Action::LayoutPlace { layout, content, rect } => {
+                use argos_core::layout_page::LayoutContent;
+                let label = match content {
+                    LayoutContent::Sheet { .. } => "Add worksheet to layout",
+                    LayoutContent::Text { .. } => "Add text to layout",
+                    _ => "Add graph to layout",
+                };
+                self.doc.apply(label, |p| {
+                    if let Some(l) = p.layout_mut(layout) {
+                        l.add_at(content, rect);
+                    }
+                });
+            }
+            Action::LayoutRotate { layout } => {
+                self.doc.apply("Rotate layout page", |p| {
+                    if let Some(l) = p.layout_mut(layout) {
+                        std::mem::swap(&mut l.width_pt, &mut l.height_pt);
                     }
                 });
             }
@@ -9223,6 +9244,10 @@ impl ArgosApp {
             match d.show(ctx, &mut self.doc) {
                 Outcome::Open => {}
                 Outcome::Closed | Outcome::Done => self.layout_text = None,
+                Outcome::Place(content) => {
+                    self.layouts.entry(d.layout).or_default().placing = Some(content);
+                    self.layout_text = None;
+                }
             }
         }
         if let Some(d) = &mut self.layout_page_setup {
@@ -9236,7 +9261,11 @@ impl ArgosApp {
             use crate::dialogs::layout_add_graph::Outcome;
             match d.show(ctx, &mut self.doc) {
                 Outcome::Open => {}
-                Outcome::Closed | Outcome::Done => self.layout_add_graph = None,
+                Outcome::Closed => self.layout_add_graph = None,
+                Outcome::Place(content) => {
+                    self.layouts.entry(d.layout).or_default().placing = Some(content);
+                    self.layout_add_graph = None;
+                }
             }
         }
         if let Some(d) = &mut self.matrix_dialog {

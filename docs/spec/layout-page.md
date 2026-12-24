@@ -1,16 +1,17 @@
-# Layout pages (T237, 2026-11-20, not measured)
+# Layout pages (T237)
 
-A layout page is a window that arranges live pictures of the project's graphs on one page for
-print, as Origin's File > New > Layout does. Origin's layout page was not measured (its COM class was
-unregistered on the reference machine). Everything below is Argos's choice unless a source is named.
+A layout page is a window that arranges live pictures of the project's graphs, worksheets, text and
+drawn objects on one page for print, as Origin's File > New > Layout does. Placement, the look of a
+worksheet, the text defaults, the menus and the Layout Page window were measured from the running
+Origin on 2026-12-23 (screenshots and dumps: `re-workspace/scratch/t237-layout/`, local). Sections
+without "measured" are Argos's choice.
 
 ## Model (`crates/core/src/layout_page.rs`)
 
 - `Window::Layout(LayoutPage)`: an id, a short name (`Layout1`, `Layout2`, ...), a long name, the
   page size in points (768 x 576, 10.667 x 8 in, by default: Origin 2016's new layout page reports
   `page.width` 6400 and `page.height` 4800 at 600 dpi, measured 2026-11-21, T274; its graph page is a
-  different 6432 x 4923), and items. Where Origin puts an added graph was not measured: no LabTalk command
-  adds one (`layout`, `layout -g`, `-t`, `-a` all fail), so the placement stays Argos's.
+  different 6432 x 4923), and items. One page unit is 1/600 in = 0.12 pt.
 - An item (`LayoutItem`) is a rectangle in fractions of the page (0,0 at the top left) with its
   content. Slice 1 has one kind, `LayoutContent::Graph { graph }`: a live picture of a graph
   window that follows the graph's changes.
@@ -23,12 +24,49 @@ unregistered on the reference machine). Everything below is Argos's choice unles
 - File > New > Layout and the Standard toolbar's New Layout make an empty page as one undo step
   ("New layout"). The new page becomes the active window.
 - A layout window has its own menu bar: File, View, Layout, Tools, Window, Help.
-- Layout > Add Graph... lists the project's graphs. OK puts the chosen graph's picture in the next
-  cell of a two-column grid. The picture keeps the graph page's shape within the cell and is centred
-  there. This is one undo step ("Add graph to layout"); rows past the second wrap onto the same two
-  rows.
+- Layout > Add Graph... lists the project's graphs. OK closes the list; the next click or drag on
+  the page places the graph ("Add graph to layout", one undo step). Esc cancels; a click off the
+  page does nothing.
 - The window draws the page on a grey ground, scaled to fit, with each graph rendered by
   `argos-plot` at the size it takes on screen. A deleted graph leaves an outlined empty box.
+
+## Where an added object lands (measured)
+
+Origin asks for a click or a drag on the page after Graph Browser / Sheet Browser (Text tool: a
+click). In page units (600 dpi):
+
+| object | click | drag |
+|---|---|---|
+| graph | 1000 wide, height 1000 x graph page height / width, centred on the click | top left corner where the button went down, width = the drag's width, height from the graph page's shape; the drag's height is ignored |
+| worksheet | 1000 x 1000, centred on the click | the dragged rectangle |
+| text | left end at the click, first line centred on it | (not measured) |
+
+- The graph size does not depend on the layout page's size (6400 x 4800, 12800 x 4800, 4800 x 6400,
+  3200 x 2400, 20000 x 15000, 12800 x 9600 tried) or on the view's zoom; a tall graph runs off the
+  page. 16 graph page shapes were measured (table in the test
+  `layout_page::tests::a_click_places_graphs_as_origin_does`). The exact value 1000 x h / w is
+  within 1 page unit of every one of Origin's integers; how Origin rounds them was not found
+  (e.g. 714.29 became 715, 846.15 became 847, 777.78 became 777), so the test allows 1.01 units.
+- Drags measured: two graph drags and one worksheet drag, all rightwards and downwards. Drags to
+  the left or upwards were not measured (Argos takes the left edge of the two ends).
+- Origin C's `Layout::InsertGraph` (the script route) places the graph by the current view; it is
+  not the rule of the window and is not copied.
+
+Code: `LayoutPage::click_rect`, `drag_rect`, `layout_view::text_rect`.
+
+## Menus (measured)
+
+Origin's Layout menu: Add Graph..., Add Worksheet..., Set Picture Holder, Clear Picture Holder, New
+Table..., Global Speed Control (Argos greys the last four and lists its own drawing items below).
+Format: Layout Page... [F2] among others.
+
+Right-click on the page: Paste, Paste Link, Paste Link Transpose, Add Text..., Insert Images From
+Files..., Insert OLE Object, Copy Format, Save Format as Theme..., Add Graph..., Add Worksheet...,
+New Table.... On the grey ground: the same up to Save Format as Theme..., then Print View, Rotate
+Page, Copy Page [Ctrl+J], Global Speed Control, Properties... [F2]. Argos runs Add Text... (the
+text goes where the menu was opened), Add Graph..., Add Worksheet..., Rotate Page (width and height
+change places, "Rotate layout page") and Properties...; the rest is grey. The menus of the objects
+were not measured.
 
 ## Editing items (T237 slice 2)
 
@@ -61,39 +99,51 @@ unregistered on the reference machine). Everything below is Argos's choice unles
   run by the tests. Code: `argos_plot::render_layout_raster` /
   `render_layout_image` (`crates/plot/src/layout_render.rs`), `layout_view::write_layout_image`.
 
-## Page properties (T237 slices 4 and 6)
+## Page properties (measured; code `dialogs/layout_page_setup.rs`)
 
-- Format > Layout Page... [F2] (Origin's place for it; F2 is the graph's Page Properties key, and
-  on a layout page it opens this window) sets the page's width and height, typed in inches, centimetres or points
-  (half an inch to 200 inches a side), with Letter, Legal, A4 and A3 presets (either way round) and
-  Portrait/Landscape, which swaps the sides. A Color button sets the page colour (white by
-  default; drawn on screen and in the export, and saved only when it is not white). OK makes it
-  one undo step ("Layout page properties"). Items
-  keep their places as fractions of the page, so they stretch with it; the export follows the new
-  size. Code: `dialogs/layout_page_setup.rs`. Origin takes the size from the printer page; Argos
-  keeps it per page (not measured).
+Format > Layout Page... [F2] opens Origin's "Plot Details - Page Properties" with three tabs. A
+greyed control shows Origin's default.
 
-## Worksheets (T237 slice 5)
+- **Print/Dimensions**: group Dimensions: Width, Height, Units (inch, cm, mm, pixel, point,
+  Windows(inch)). A new page reads 10.67 x 8 inch, 27.09 x 20.32 cm, 270.93 x 203.2 mm, 6400 x 4800
+  pixel. Group "Use printer default dimensions when printing": Width, Height (both ticked); Print
+  Cropmarks (off); Keep Aspect Ratio in Full Screen View (on). There are no paper presets and no
+  orientation buttons (Rotate Page is in the ground's right-click menu).
+- **Miscellaneous**: Performance: View Mode (Print View, Page View [default], Window View, Draft
+  View), Percent of page uncovered to redraw page (30). Drawing order: Draw all layers as a single
+  composite (on) / Draw layer by layer. Auto Color of Label Follows Symbol (off). Match Modifiers by
+  (for template and copy format): <Offset> [default], Short Name, Long Name, Units, Comments,
+  Parameters, Parameters 2 to 10.
+- **Display**: Color (None by default). Group Gradient Fill: Mode (None, One Color, Two Colors),
+  Color, Direction. Use Master Items (off).
 
-- Layout > Add Worksheet... lists every sheet of every workbook as `[Book1]Sheet1`; OK puts the
-  sheet's picture in the next free cell, keeping its shape ("Add worksheet to layout"). The
-  picture is the one File > Export > Worksheet as Image draws (label rows and cells, no column
-  heads, row numbers or grid), live: it follows the sheet. It is moved, resized, deleted and
-  exported like a graph item; an item whose sheet or workbook is gone stays an empty frame.
-  Stored as `{"kind": "sheet", "book": <id>, "sheet": <index>}`. Origin's worksheet-on-layout look
-  was not measured.
+Argos sets Width, Height, Units and Color; OK and Apply are one undo step ("Layout page
+properties"). Width and height are kept per page (half an inch to 200 inches). Items keep their
+places as fractions of the page. The point unit's values were not read.
 
-## Text (T237 slice 8)
+## Worksheets (measured; code `argos_plot::layout_sheet_svg`)
 
-- Layout > Add Text... asks for the text (several lines) and its size (4 to 200 pt, 18 by
-  default); OK puts it centred at the top of the page in a box of its own size ("Add text to
-  layout"). Since slice 10 the text is laid out as a graph's free text label: Arial, black, lines
-  1.3 sizes apart, and Origin's markup (`\b()`, `\i()`, `\u()`, `\+()`, `\-()`, `\f:Font()`, `\c()`
-  and the rest the graph labels read); the box is the text's bounds with a margin of 0.3 size. A double-click on text opens
-  it again; OK changes it and gives the box the new text's size, keeping its top left corner
-  ("Edit layout text"). It moves, resizes (stretches), deletes and exports like the other items.
-  Stored as `{"kind": "text", "text": ..., "size": <pt>}`. Origin adds layout text with its Text
-  tool; font, colour and size come from markup only here (not measured).
+Add Worksheet... lists every sheet of every workbook; a click or drag then places it. Origin draws
+the sheet's own window look from the top left corner of the box at a fixed scale, showing only the
+whole columns and rows that fit; a larger box shows more cells, nothing is stretched. Sizes in
+points: column name row 18; Long Name, Units, Comments, F(x)= and data rows 12 each (the label rows
+the sheet shows, empty or not); row heading column 64.8; default column 50.4; Arial 9. Column names
+read "A(X)", "B(Y)"; head fill (231,222,231), label cells (255,255,206), data grid (198,198,198),
+head lines black; labels centred, numbers and row headings right-aligned. Measured with a 1000 x
+1000 unit box (1 column, 4 data rows) and a 4000 x 3000 box (4 columns, 24 data rows), sheets of 2
+to 4 numeric columns. Not measured: columns of other widths, text columns, sheets with other label
+rows, a sheet with several X columns (Argos then writes "A(X1)" as its grid does).
+
+## Text (measured defaults; code `dialogs/layout_text.rs`)
+
+- Layout > Add Text... asks for the text (several lines) and its size (4 to 200 pt, 22 by default,
+  Origin's `fsize` on a layout page of any size); after OK a click on the page places it, its left
+  end at the click and its first line centred on it ("Add text to layout"). Origin types the text in
+  place with its Text tool; Argos keeps its window.
+- The text is laid out as a graph's free text label: Arial, black, lines 1.3 sizes apart, with
+  Origin's markup; the box is the text's bounds with a margin of 0.3 size (Argos's own box; Origin's
+  was 952 x 207 units for "Hello World"). A double-click on text opens it again ("Edit layout
+  text"). It moves, resizes (stretches), deletes and exports like the other items.
 
 ## Drawn objects (T237 slice 11)
 
@@ -113,4 +163,5 @@ unregistered on the reference machine). Everything below is Argos's choice unles
 ## Not yet
 
 - A font/colour toolbar for layout text, arrowheads at the start, dashes on the page, picture holders,
-  the rest of the Layout Page properties (printer page, theme), and `.opj`.
+  the greyed controls of the Layout Page window, themes, typing text in place, the objects' own
+  right-click menus, and `.opj`.

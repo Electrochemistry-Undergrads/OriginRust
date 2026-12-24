@@ -1,10 +1,13 @@
 //! Layout page windows (T237): a page that shows pictures of the project's graphs, as Origin's
-//! File > New > Layout makes, for arranging graphs for print. Origin's layout page was not measured;
-//! the page size and the placement of added graphs are Argos's choices.
+//! File > New > Layout makes, for arranging graphs for print. The page size and where added objects
+//! land are measured from Origin (`docs/spec/layout-page.md`).
 
 use crate::color::Color;
 use crate::ids::WindowId;
 use serde::{Deserialize, Serialize};
+
+/// The smallest side of a dragged object, as a fraction of the page.
+const MIN_SIDE: f64 = 0.005;
 
 /// What an item of a layout page shows.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -147,23 +150,37 @@ impl LayoutPage {
         if self.long_name.is_empty() { self.name.clone() } else { format!("{} - {}", self.name, self.long_name) }
     }
 
-    /// Layout > Add Graph: the picture of `graph` in the next free cell of a two-column grid, each
-    /// cell keeping the graph's aspect ratio `aspect` (width / height) inside it.
-    pub fn add_graph(&mut self, graph: WindowId, aspect: f64) -> usize {
-        self.add(LayoutContent::Graph { graph }, aspect)
+    /// The width of a graph added by a click, in points: Origin's 1000 page units at 600 dpi (T237).
+    pub const CLICK_WIDTH_PT: f64 = 120.0;
+
+    /// Where Origin puts an object added by a click at `at` (fractions of the page), centred on it:
+    /// a graph ([`aspect`] = its page's width / height) is 120 pt wide with its page's shape,
+    /// whatever the sizes of the layout page and the graph page; a worksheet (`None`) is a 120 pt
+    /// square. Returns (x, y, w, h) in fractions of the page; it may reach outside the page.
+    pub fn click_rect(&self, at: (f64, f64), aspect: Option<f64>) -> (f64, f64, f64, f64) {
+        let side = Self::CLICK_WIDTH_PT;
+        let height = aspect.filter(|a| a.is_finite() && *a > 0.0).map_or(side, |a| side / a);
+        let (w, h) = (side / self.width_pt, height / self.height_pt);
+        (at.0 - w / 2.0, at.1 - h / 2.0, w, h)
     }
 
-    /// Layout > Add Worksheet: the picture of a sheet, placed as [`LayoutPage::add_graph`] places a
-    /// graph.
-    pub fn add_sheet(&mut self, book: WindowId, sheet: usize, aspect: f64) -> usize {
-        self.add(LayoutContent::Sheet { book, sheet }, aspect)
+    /// Where Origin puts an object added by dragging from `from` to `to` (fractions of the page): a
+    /// graph takes the drag's width from its left end and keeps its page's shape, whatever the
+    /// drag's height (its top is where the button went down); a worksheet takes the dragged
+    /// rectangle.
+    pub fn drag_rect(&self, from: (f64, f64), to: (f64, f64), aspect: Option<f64>) -> (f64, f64, f64, f64) {
+        let (x, w) = (from.0.min(to.0), (to.0 - from.0).abs().max(MIN_SIDE));
+        match aspect.filter(|a| a.is_finite() && *a > 0.0) {
+            Some(a) => (x, from.1, w, w * self.width_pt / a / self.height_pt),
+            None => (x, from.1.min(to.1), w, (to.1 - from.1).abs().max(MIN_SIDE)),
+        }
     }
 
-    /// Layout > Add Text: `text` at its own size (`size_pt` = its box in points), centred at the top
-    /// of the page.
-    pub fn add_text(&mut self, text: String, size: u16, size_pt: (f64, f64)) -> usize {
-        let (w, h) = ((size_pt.0 / self.width_pt).min(1.0), (size_pt.1 / self.height_pt).min(1.0));
-        self.items.push(LayoutItem { content: LayoutContent::Text { text, size }, x: (1.0 - w) / 2.0, y: 0.04, w, h });
+    /// Puts `content` on the page in the rectangle `rect` (x, y, w, h in fractions of the page),
+    /// above what is there.
+    pub fn add_at(&mut self, content: LayoutContent, rect: (f64, f64, f64, f64)) -> usize {
+        let (x, y, w, h) = rect;
+        self.items.push(LayoutItem { content, x, y, w, h });
         self.items.len() - 1
     }
 
@@ -173,26 +190,6 @@ impl LayoutPage {
         let content = LayoutContent::Shape { shape, color: Color::BLACK, width: 10, fill: None, arrow };
         self.items.push(LayoutItem { content, x: 0.35, y: 0.4, w: 0.3, h: 0.2 });
         self.items.len() - 1
-    }
-
-    /// Puts `content` in the next free cell of the two-column grid, keeping `aspect`.
-    pub fn add(&mut self, content: LayoutContent, aspect: f64) -> usize {
-        let k = self.items.len();
-        let (col, row) = (k % 2, k / 2);
-        let margin = 0.04;
-        let cell_w = (1.0 - 3.0 * margin) / 2.0;
-        let cell_h = (1.0 - 3.0 * margin) / 2.0;
-        let (cx, cy) = (margin + col as f64 * (cell_w + margin), margin + (row % 2) as f64 * (cell_h + margin));
-        // Fit the picture in the cell (the page's own aspect is taken into account).
-        let page_aspect = self.width_pt / self.height_pt;
-        let a = if aspect.is_finite() && aspect > 0.0 { aspect } else { 4.0 / 3.0 };
-        let (mut w, mut h) = (cell_w, cell_w * page_aspect / a);
-        if h > cell_h {
-            h = cell_h;
-            w = cell_h * a / page_aspect;
-        }
-        self.items.push(LayoutItem { content, x: cx + (cell_w - w) / 2.0, y: cy + (cell_h - h) / 2.0, w, h });
-        k
     }
 
     /// The graphs the page shows.
@@ -220,27 +217,81 @@ mod tests {
     use crate::Project;
     use crate::template::Template;
 
+    /// Objects of Origin's layout page measured 2026-12-23: a click on the page gives a graph 1000
+    /// page units (600 dpi) wide, a worksheet 1000 x 1000. Origin's integers differ from the exact
+    /// 1000 x 1000 * h / w by at most one unit (the rounding rule was not found), so the tolerance is
+    /// 1.01 units.
     #[test]
-    fn graphs_fill_a_two_column_grid_and_the_page_is_saved_renamed_and_duplicated() {
+    fn a_click_places_graphs_as_origin_does() {
+        let mut p = Project::new();
+        let id = p.add_layout();
+        // (graph page width, height, Origin's object width, height) in page units.
+        let cases = [
+            (6432.0, 4923.0, 999.0, 765.0),
+            (1200.0, 900.0, 1000.0, 750.0),
+            (3000.0, 8000.0, 1000.0, 2667.0),
+            (12000.0, 4000.0, 999.0, 333.0),
+            (7000.0, 5000.0, 1001.0, 715.0),
+            (5000.0, 7000.0, 1000.0, 1400.0),
+            (1000.0, 9000.0, 1000.0, 9000.0),
+            (6000.0, 4500.0, 1000.0, 750.0),
+            (8888.0, 3333.0, 1000.0, 375.0),
+            (7000.0, 3000.0, 1001.0, 429.0),
+            (7000.0, 4000.0, 999.0, 571.0),
+            (13000.0, 11000.0, 1001.0, 847.0),
+            (9000.0, 7000.0, 999.0, 777.0),
+            (11000.0, 3000.0, 1001.0, 273.0),
+            (3000.0, 7000.0, 1000.0, 2333.0),
+            (7000.0, 6000.0, 1000.0, 857.0),
+        ];
+        // Layout pages of 6400 x 4800 (the default), 12800 x 4800, 4800 x 6400 and 20000 x 15000.
+        for (lw, lh) in [(6400.0, 4800.0), (12800.0, 4800.0), (4800.0, 6400.0), (20000.0, 15000.0)] {
+            let l = p.layout_mut(id).unwrap();
+            (l.width_pt, l.height_pt) = (lw * 0.12, lh * 0.12);
+            for (gw, gh, ow, oh) in cases {
+                let (x, y, w, h) = l.click_rect((0.5, 0.25), Some(gw / gh));
+                let (wu, hu) = (w * lw, h * lh);
+                assert!((wu - ow).abs() <= 1.01 && (hu - oh).abs() <= 1.01, "{gw} x {gh}: {wu} x {hu}");
+                assert!((x + w / 2.0 - 0.5).abs() < 1e-12 && (y + h / 2.0 - 0.25).abs() < 1e-12, "centred");
+            }
+            let (_, _, w, h) = l.click_rect((0.5, 0.5), None);
+            assert!((w * lw - 1000.0).abs() < 1e-9 && (h * lh - 1000.0).abs() < 1e-9, "a worksheet: {w} {h}");
+        }
+    }
+
+    /// Origin's drags on a 6400 x 4800 page (measured 2026-12-23), in page units. A graph page of
+    /// 6432 x 4923: dragged (596, 545) 2553 x 681 it was (596, 545, 2535 x 1940), and dragged
+    /// (1900, 1900) 253 x 2532 it was 248 x 190: the width follows the drag (to a screen pixel,
+    /// 17 units in the first, 6 in the second), the height the graph page. A worksheet takes the rectangle.
+    #[test]
+    fn a_drag_places_graphs_by_width_and_worksheets_by_the_rectangle() {
+        let mut p = Project::new();
+        let id = p.add_layout();
+        let l = p.layout(id).unwrap();
+        let units = |r: (f64, f64, f64, f64)| (r.0 * 6400.0, r.1 * 4800.0, r.2 * 6400.0, r.3 * 4800.0);
+        let at = |x: f64, y: f64| (x / 6400.0, y / 4800.0);
+        let g = Some(6432.0 / 4923.0);
+        let (x, y, w, h) = units(l.drag_rect(at(596.0, 545.0), at(596.0 + 2535.0, 545.0 + 681.0), g));
+        assert!((x - 596.0).abs() < 1e-9 && (y - 545.0).abs() < 1e-9 && (w - 2535.0).abs() < 1e-9);
+        assert!((h - 1940.0).abs() <= 1.0, "{h}");
+        let (_, _, w, h) = units(l.drag_rect(at(1169.0, 968.0), at(1417.0, 3500.0), g));
+        assert!((w - 248.0).abs() < 1e-9 && (h - 190.0).abs() <= 1.0, "{w} x {h}");
+        let sheet = units(l.drag_rect(at(698.0, 477.0), at(698.0 + 5107.0, 477.0 + 1191.0), None));
+        assert!((sheet.2 - 5107.0).abs() < 1e-9 && (sheet.3 - 1191.0).abs() < 1e-9, "{sheet:?}");
+    }
+
+    #[test]
+    fn a_layout_page_keeps_its_objects_and_is_saved_renamed_and_duplicated() {
         let mut p = Project::new();
         let g = p.add_graph(Template::Line);
         let id = p.add_layout();
         assert_eq!(p.layout(id).unwrap().name, "Layout1");
         let l = p.layout(id).unwrap();
         assert_eq!((l.width_pt, l.height_pt), (768.0, 576.0), "Origin 2016's 6400 x 4800 at 600 dpi");
-        // The placements below are checked on an 11 x 8.5 in page.
         let l = p.layout_mut(id).unwrap();
-        (l.width_pt, l.height_pt) = (792.0, 612.0);
-        let l = p.layout_mut(id).unwrap();
-        assert_eq!(l.add_graph(g, 4.0 / 3.0), 0);
-        assert_eq!(l.add_graph(g, 4.0 / 3.0), 1);
-        let (a, b) = (l.items[0].clone(), l.items[1].clone());
-        assert!(a.x < b.x && (a.y - b.y).abs() < 1e-12, "side by side: {a:?} {b:?}");
-        for it in &l.items {
-            assert!(it.x >= 0.0 && it.y >= 0.0 && it.x + it.w <= 1.0 && it.y + it.h <= 1.0, "{it:?}");
-            // The picture keeps the graph's 4:3 shape on the page.
-            assert!((it.w * l.width_pt / (it.h * l.height_pt) - 4.0 / 3.0).abs() < 1e-9);
-        }
+        let graph = super::LayoutContent::Graph { graph: g };
+        assert_eq!(l.add_at(graph.clone(), l.click_rect((0.3, 0.3), Some(4.0 / 3.0))), 0);
+        assert_eq!(l.add_at(graph, l.click_rect((0.7, 0.3), Some(4.0 / 3.0))), 1);
         p.rename_window(id, "Figure").unwrap();
         assert_eq!(p.window(id).unwrap().title(), "Figure");
         let c = p.duplicate_window(id).unwrap();
@@ -251,17 +302,16 @@ mod tests {
         let back: Project = serde_json::from_str(&json).unwrap();
         assert_eq!(back.layout(id), p.layout(id));
         assert_eq!(back.layout(id).unwrap().graphs().collect::<Vec<_>>(), [g, g]);
-        // A worksheet item goes in the next cell, is saved, and is not one of the graphs.
+        // A worksheet item and a text are saved and are not among the graphs.
         let book = p.add_workbook("Book1");
         let l = p.layout_mut(id).unwrap();
-        assert_eq!(l.add_sheet(book, 0, 2.0), 2);
-        assert_eq!(l.items[2].content, super::LayoutContent::Sheet { book, sheet: 0 });
+        let sheet = super::LayoutContent::Sheet { book, sheet: 0 };
+        assert_eq!(l.add_at(sheet.clone(), (0.4, 0.5, 0.15625, 0.25)), 2);
+        assert_eq!(l.items[2].content, sheet);
         assert_eq!(l.items[2].content.window(), Some(book));
-        // Text sits at its own size, centred at the top.
-        assert_eq!(l.add_text("Figure 1".into(), 12, (79.2, 30.6)), 3);
-        let t = &l.items[3];
-        assert!((t.w - 0.1).abs() < 1e-12 && (t.h - 0.05).abs() < 1e-12 && (t.x - 0.45).abs() < 1e-12, "{t:?}");
-        assert_eq!(t.content.window(), None);
+        let text = super::LayoutContent::Text { text: "Figure 1".into(), size: 22 };
+        assert_eq!(l.add_at(text, (0.45, 0.04, 0.1, 0.05)), 3);
+        assert_eq!(l.items[3].content.window(), None);
         assert_eq!(l.add_shape(super::LayoutShape::Ellipse, false), 4);
         assert_eq!(
             l.items[4].content,

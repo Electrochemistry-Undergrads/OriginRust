@@ -361,6 +361,17 @@ pub enum Action {
         rect: (f64, f64, f64, f64),
         resize: bool,
     },
+    /// A graph, worksheet or text put on a layout page with a click or a drag (T237): its content
+    /// and rectangle in page fractions.
+    LayoutPlace {
+        layout: WindowId,
+        content: argos_core::layout_page::LayoutContent,
+        rect: (f64, f64, f64, f64),
+    },
+    /// Rotate Page in a layout page's right-click menu (T237): width and height change places.
+    LayoutRotate {
+        layout: WindowId,
+    },
     /// Delete on a selected layout item (T237 slice 2): one undo step.
     LayoutDeleteItem {
         layout: WindowId,

@@ -1,6 +1,7 @@
 //! Layout > Add Text... and a double-click on layout text (T237 slice 8): the text (several lines)
-//! and its size. OK adds it centred at the top of the page, or changes the clicked item (its box
-//! takes the new text's size, its top left corner stays), as one undo step.
+//! and its size. After OK a click on the page places the new text (at once when the window was
+//! opened from the page's right-click menu); for a clicked item OK changes it (its box takes the
+//! new text's size, its top left corner stays), as one undo step.
 
 use crate::buttons::PushButton as _;
 use argos_core::layout_page::LayoutContent;
@@ -11,21 +12,29 @@ pub enum Outcome {
     Open,
     Closed,
     Done,
+    /// OK on a new text: it waits for its place on the page.
+    Place(LayoutContent),
 }
 
 pub struct LayoutText {
     pub layout: WindowId,
     /// The item being edited; `None` adds a new one.
     pub index: Option<usize>,
+    /// Where the right-click menu was opened (page fractions): the new text goes there at once.
+    pub at: Option<(f64, f64)>,
     pub text: String,
     pub size: u16,
 }
 
-/// Adds `text` to `layout`, or puts it in item `index`, as one undo step.
+/// The default size of new text, as Origin's (22 pt, measured 2026-12-23).
+pub const DEFAULT_SIZE: u16 = 22;
+
+/// Puts `text` in item `index` of `layout`, or adds it at `at` (page fractions), as one undo step.
 pub fn set_text(
     doc: &mut Document,
     layout: WindowId,
     index: Option<usize>,
+    at: (f64, f64),
     text: &str,
     size: u16,
 ) -> Result<(), String> {
@@ -33,18 +42,20 @@ pub fn set_text(
         return Err("type some text".into());
     }
     let size = size.clamp(4, 200);
-    let (_, box_pt) = argos_plot::layout_text_svg(text, size);
+    let content = LayoutContent::Text { text: text.to_string(), size };
     let label = if index.is_some() { "Edit layout text" } else { "Add text to layout" };
     doc.edit(label, |p| {
         let l = p.layout_mut(layout).ok_or("the layout page is gone")?;
-        let (pw, ph) = (l.width_pt, l.height_pt);
         match index {
             None => {
-                l.add_text(text.to_string(), size, box_pt);
+                let rect = crate::layout_view::text_rect(l, text, size, at);
+                l.add_at(content, rect);
             }
             Some(k) => {
+                let (_, box_pt) = argos_plot::layout_text_svg(text, size);
+                let (pw, ph) = (l.width_pt, l.height_pt);
                 let it = l.items.get_mut(k).ok_or("the text is gone")?;
-                it.content = LayoutContent::Text { text: text.to_string(), size };
+                it.content = content;
                 (it.w, it.h) = ((box_pt.0 / pw).min(1.0), (box_pt.1 / ph).min(1.0));
             }
         }
@@ -55,14 +66,14 @@ pub fn set_text(
 impl LayoutText {
     /// A new text for `layout`.
     pub fn new(layout: WindowId) -> Self {
-        LayoutText { layout, index: None, text: String::new(), size: 18 }
+        LayoutText { layout, index: None, at: None, text: String::new(), size: DEFAULT_SIZE }
     }
 
     /// Editing item `index` of `layout`; `None` when it is not text.
     pub fn edit(doc: &Document, layout: WindowId, index: usize) -> Option<Self> {
         match &doc.project().layout(layout)?.items.get(index)?.content {
             LayoutContent::Text { text, size } => {
-                Some(LayoutText { layout, index: Some(index), text: text.clone(), size: *size })
+                Some(LayoutText { layout, index: Some(index), at: None, text: text.clone(), size: *size })
             }
             _ => None,
         }
@@ -95,7 +106,15 @@ impl LayoutText {
             return Outcome::Closed;
         }
         if ok {
-            return match set_text(doc, self.layout, self.index, &self.text, self.size) {
+            if self.index.is_none() && self.at.is_none() {
+                return if self.text.trim().is_empty() {
+                    Outcome::Open
+                } else {
+                    Outcome::Place(LayoutContent::Text { text: self.text.clone(), size: self.size })
+                };
+            }
+            let at = self.at.unwrap_or_default();
+            return match set_text(doc, self.layout, self.index, at, &self.text, self.size) {
                 Ok(()) => Outcome::Done,
                 Err(_) => Outcome::Open,
             };

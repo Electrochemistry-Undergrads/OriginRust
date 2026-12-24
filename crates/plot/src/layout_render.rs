@@ -128,7 +128,8 @@ pub fn render_layout_item(
         }
         LayoutContent::Sheet { book, sheet } => {
             let ws = project.workbook(*book)?.sheets.get(*sheet)?;
-            Some(crate::sheet_image_size(ws).and_then(|(w, _)| crate::sheet_image_raster(ws, px / w.max(1.0))))
+            let svg = crate::sheet::layout_sheet_svg(ws, size_pt);
+            Some(raster::rasterise(&svg, px / size_pt.0.max(0.1), SystemFonts::shared()))
         }
         LayoutContent::Text { text, size } => {
             let (svg, (w, _)) = layout_text_svg(text, *size);
@@ -137,22 +138,15 @@ pub fn render_layout_item(
     }
 }
 
-/// The width / height of what a layout item shows, for placing a new one; `None` when it is gone.
+/// The width / height a graph keeps when it is added to a layout page; `None` for what Origin
+/// gives a free rectangle (a worksheet, text, drawn objects) or when the graph is gone.
 pub fn layout_item_aspect(project: &Project, content: &LayoutContent) -> Option<f64> {
     match content {
         LayoutContent::Graph { graph } => {
             let g = project.graph(*graph)?;
             Some(g.page.width_pt / g.page.height_pt.max(1.0))
         }
-        LayoutContent::Sheet { book, sheet } => {
-            let ws = project.workbook(*book)?.sheets.get(*sheet)?;
-            crate::sheet_image_size(ws).ok().map(|(w, h)| w / h.max(1.0))
-        }
-        LayoutContent::Text { text, size } => {
-            let (_, (w, h)) = layout_text_svg(text, *size);
-            Some(w / h.max(1.0))
-        }
-        LayoutContent::Shape { .. } => Some(1.5),
+        LayoutContent::Sheet { .. } | LayoutContent::Text { .. } | LayoutContent::Shape { .. } => None,
     }
 }
 
@@ -253,7 +247,7 @@ fn item_svg(project: &Project, content: &LayoutContent, size_pt: (f64, f64)) -> 
         }
         LayoutContent::Sheet { book, sheet } => {
             let ws = project.workbook(*book)?.sheets.get(*sheet)?;
-            Some(crate::sheet_image_svg(ws))
+            Some(Ok(crate::sheet::layout_sheet_svg(ws, size_pt)))
         }
         LayoutContent::Text { text, size } => Some(Ok(layout_text_svg(text, *size).0)),
     }
@@ -331,7 +325,8 @@ mod tests {
             let l = p.layout_mut(id).unwrap();
             (l.width_pt, l.height_pt) = (792.0, 612.0);
         }
-        p.layout_mut(id).unwrap().add_graph(g, 4.0 / 3.0);
+        let grid = |x: f64, y: f64| (x, y, 0.44, 0.44);
+        p.layout_mut(id).unwrap().add_at(LayoutContent::Graph { graph: g }, grid(0.04, 0.04));
         let r = render_layout_raster(&p, id, 36.0).unwrap();
         assert_eq!((r.width, r.height), (396, 306), "11 x 8.5 in at 36 dpi");
         let px = |x: u32, y: u32| {
@@ -361,11 +356,10 @@ mod tests {
         let pdf = render_layout_image(&p, id, "pdf", 36.0).unwrap();
         assert!(pdf.starts_with(b"%PDF"));
         // A worksheet item is drawn in the second cell; a gone sheet stays blank.
-        p.layout_mut(id).unwrap().add_sheet(book, 0, 2.0);
-        p.layout_mut(id).unwrap().add_sheet(book, 7, 2.0);
-        let aspect = layout_item_aspect(&p, &LayoutContent::Sheet { book, sheet: 0 }).unwrap();
-        assert!(aspect > 0.0, "{aspect}");
-        assert!(layout_item_aspect(&p, &LayoutContent::Sheet { book, sheet: 7 }).is_none());
+        let sheet = |sheet| LayoutContent::Sheet { book, sheet };
+        p.layout_mut(id).unwrap().add_at(sheet(0), grid(0.52, 0.04));
+        p.layout_mut(id).unwrap().add_at(sheet(7), grid(0.04, 0.52));
+        assert!(layout_item_aspect(&p, &sheet(0)).is_none(), "a worksheet takes any shape");
         let r = render_layout_raster(&p, id, 36.0).unwrap();
         let px = |x: u32, y: u32| {
             let k = ((y * r.width + x) * 4) as usize;
@@ -384,7 +378,8 @@ mod tests {
         assert!(svg.contains("url(#i0-clip0)"));
         // Text: drawn in its box, written as SVG text (escaped).
         let (_, size) = layout_text_svg("A < B", 24);
-        p.layout_mut(id).unwrap().add_text("A < B".into(), 24, size);
+        let rect = (0.4, 0.04, size.0 / 792.0, size.1 / 612.0);
+        p.layout_mut(id).unwrap().add_at(LayoutContent::Text { text: "A < B".into(), size: 24 }, rect);
         let r = render_layout_raster(&p, id, 72.0).unwrap();
         let t = p.layout(id).unwrap().items[3].clone();
         let (x0, y0) = ((t.x * 792.0) as u32, (t.y * 612.0) as u32);

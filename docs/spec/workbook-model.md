@@ -914,7 +914,7 @@ Date/Time values..., Arbitrary set of Text&Numeric values... are Origin's X-Func
   with each value twice wrote 0, 0, 1/24, 1/24, 2/24, 2/24; raw output
   `re-workspace/scratch/t74-windows/patternD.out.txt`, script `patternD.lines.txt`).
   Argos's own choices, not Origin measurements: OK fills every selected column in one undo step ("Fill column"),
-  and a refused fill (no text item, unmatched quote) keeps the window open with the reason. Not measured: the Custom Display and Global Custom items (Argos
+  and a refused fill (no text item) keeps the window open with the reason. Not measured: the Custom Display and Global Custom items (Argos
   greys them, it has no user formats), and the date boxes' spin-button steps.
 - **Row Numbers, Uniform Random Numbers, Normal Random Numbers** (T63 group H, 2026-11-19, documented; row counts
   measured in Origin 2016 on 2026-12-02, `re-workspace/scratch/t63-fill`, local only). They have no window: they

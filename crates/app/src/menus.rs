@@ -2471,10 +2471,44 @@ fn gadgets_menu() -> Vec<Entry> {
     v
 }
 
-/// The right-click menu of the Integrate gadget.
-/// The right-click menu of the Rise Time gadget (T138).
-pub fn rise_time_gadget_menu() -> Vec<Entry> {
+/// The right-click menu of a gadget that only closes.
+pub fn plain_gadget_menu() -> Vec<Entry> {
     vec![keyed("Delete", plain_key(Key::Escape), Cmd::Gadget(GadgetOp::Close))]
+}
+
+/// The Rise Time gadget's menu (T788), Origin's published list; themes and the clipboard switch are not done yet.
+/// `plots` are the visible plots of the layer, `report` whether there is a report worksheet.
+pub fn rise_time_gadget_menu(plots: &[(usize, String)], current: usize, fixed: bool, report: bool) -> Vec<Entry> {
+    let tick = |on: bool, name: &str| if on { format!("\u{2713} {name}") } else { name.to_string() };
+    let data = plots
+        .iter()
+        .map(|(i, name)| {
+            let label = format!("Plot({}): {}", i + 1, name.replace('&', "&&"));
+            item(&tick(*i == current, &label), Cmd::Gadget(GadgetOp::ChangeData(*i)))
+        })
+        .collect();
+    vec![
+        item("New Output", Cmd::Gadget(GadgetOp::NewOutput)),
+        item("New Output for All Curves (N)", Cmd::Gadget(GadgetOp::NewOutputLayer)),
+        item("New Output for All Layers (L)", Cmd::Gadget(GadgetOp::NewOutputGraph)),
+        if report {
+            item("Go to Report Worksheet", Cmd::Gadget(GadgetOp::GoToReport))
+        } else {
+            grey("Go to Report Worksheet")
+        },
+        grey("Output to Clipboard"),
+        sep(),
+        sub("Change Data", data),
+        item("Expand to Full Plot(s) Range", Cmd::Gadget(GadgetOp::ExpandRange)),
+        item(&tick(fixed, "Fix ROI Position"), Cmd::Gadget(GadgetOp::ToggleFixed)),
+        sep(),
+        grey("Save Theme..."),
+        grey("Save as <default>"),
+        sub("Load Theme", vec![grey("Factory defaults")]),
+        item("Preferences...", Cmd::Gadget(GadgetOp::Preferences)),
+        sep(),
+        keyed("Delete", plain_key(Key::Escape), Cmd::Gadget(GadgetOp::Close)),
+    ]
 }
 
 /// The FFT gadget's menu (T142, measured): Origin's list; Expand and Preferences work, the rest is not done yet.
@@ -2560,6 +2594,7 @@ pub fn integrate_2d_gadget_menu(circle: bool, plane: bool) -> Vec<Entry> {
     ]
 }
 
+/// The right-click menu of the Integrate gadget.
 pub fn integrate_gadget_menu(end_point_baseline: bool) -> Vec<Entry> {
     let baseline = if end_point_baseline { "Baseline: Zero" } else { "Baseline: Line Through End Points" };
     vec![

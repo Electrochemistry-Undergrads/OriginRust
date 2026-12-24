@@ -178,7 +178,12 @@ fn histogram_levels(y: &[f64], bins: usize) -> (f64, f64) {
     let bins = bins.max(3);
     let (min, max) = extent(y.iter().copied());
     let width = (max - min) / bins as f64;
-    let bin = |v: f64| (((v - min) / width) as usize).min(bins - 1);
+    // A value on the edge of two bins belongs to the upper one, whatever its last bits say.
+    let bin = |v: f64| {
+        let t = (v - min) / width;
+        let edge = t.round();
+        (if (t - edge).abs() < 1e-9 { edge } else { t } as usize).min(bins - 1)
+    };
     let mut count = vec![0usize; bins];
     for &v in y {
         count[bin(v)] += 1;
@@ -219,12 +224,18 @@ fn triangle_levels(x: &[f64], y: &[f64]) -> Option<(f64, f64)> {
     Some((low, high))
 }
 
+/// `v`, or `level` when they differ by rounding only: a stretch of equal values on a level is then met at the same
+/// end whatever the last bit of the level.
+fn snapped(v: f64, level: f64, rounding: f64) -> f64 {
+    if (v - level).abs() <= rounding { level } else { v }
+}
+
 /// The segments that hold the step in `y` (rising): the last crossing of `lo` before the first
 /// crossing of `hi` that follows one.
-fn step(y: &[f64], lo: f64, hi: f64) -> Option<(usize, usize)> {
+fn step(y: &[f64], lo: f64, hi: f64, rounding: f64) -> Option<(usize, usize)> {
     let mut start = None;
     for i in 0..y.len() - 1 {
-        let up = |level: f64| y[i] < level && y[i + 1] >= level;
+        let up = |level: f64| snapped(y[i], level, rounding) < level && snapped(y[i + 1], level, rounding) >= level;
         if up(lo) {
             start = Some(i);
         }
@@ -308,8 +319,12 @@ pub fn rise_time(
     let up: Vec<f64> = curve.iter().map(|v| sign * v).collect();
     let (from, to) = if rising { (level_lo, level_hi) } else { (-level_hi, -level_lo) };
     let none = if rising { RiseError::NoRise } else { RiseError::NoFall };
-    let (a, b) = step(&up, from, to).ok_or(none)?;
-    let at = |i: usize, level: f64| xs[i] + (level - up[i]) / (up[i + 1] - up[i]) * (xs[i + 1] - xs[i]);
+    // Never a noticeable part of the step.
+    let rounding = rounding.min(1e-6 * height);
+    let (a, b) = step(&up, from, to, rounding).ok_or(none)?;
+    let at = |i: usize, level: f64| {
+        xs[i] + (level - up[i]) / (snapped(up[i + 1], level, rounding) - up[i]) * (xs[i + 1] - xs[i])
+    };
     let (start, stop) = (at(a, from), at(b, to));
     let time = (stop - start).abs();
     let slopes = (a..=b)
@@ -519,5 +534,45 @@ mod tests {
         let v = rise_time(&[0.0, 1.0, 1.0, 2.0], &[0.0, 0.0, 5.0, 5.0], (0, 3), &DEFAULTS).unwrap();
         assert!(v.time == 0.0 && v.velocity.is_nan() && v.max_velocity.is_nan(), "{v:?}");
         assert_eq!((v.noise_low, v.noise_high), (0.0, 0.0));
+    }
+
+    #[test]
+    fn a_flat_stretch_on_a_reference_level_gives_the_same_times_at_every_scale() {
+        // 0, 3, 6 ... 30: the reference levels 3 and 27 are values of the data themselves.
+        let mut steps = vec![0.0; 4];
+        steps.extend((1..=9).flat_map(|k| [f64::from(k) * 3.0; 5]));
+        steps.extend([30.0; 4]);
+        let x: Vec<f64> = (0..steps.len()).map(|i| i as f64).collect();
+        let last = x.len() - 1;
+        for method in [LevelMethod::LinearSearch, LevelMethod::Histogram] {
+            let o = RiseOptions { method, bins: 10, ..DEFAULTS };
+            for smooth_area in [1, 3] {
+                let o = RiseOptions { smooth_area, ..o };
+                let want = rise_time(&x, &steps, (0, last), &o).unwrap();
+                if smooth_area == 1 && method == LevelMethod::LinearSearch {
+                    assert_eq!((want.x_low, want.x_high, want.time), (4.0, 44.0, 40.0), "the start of each stretch");
+                }
+                for scale in [0.1, 0.3, 0.7, 1.1, 1e-9, 1e9 / 3.0] {
+                    for (sign, shift) in [(1.0, 0.0), (1.0, 0.1), (-1.0, 0.0), (-1.0, 7.3)] {
+                        if sign < 0.0 && method == LevelMethod::Histogram {
+                            continue; // A value on an edge belongs to the upper bin, so the mirror image has other bins.
+                        }
+                        // Divided too: other last bits.
+                        for v in [
+                            steps.iter().map(|v| sign * v * scale + shift * scale).collect::<Vec<f64>>(),
+                            steps.iter().map(|v| sign * v / (1.0 / scale) + shift * scale).collect(),
+                        ] {
+                            let r = rise_time(&x, &v, (0, last), &o).unwrap();
+                            let (a, b) = if r.rising { (r.x_low, r.x_high) } else { (r.x_high, r.x_low) };
+                            assert!(
+                                close(a, want.x_low) && close(b, want.x_high),
+                                "{o:?} {scale} {sign} {shift}: {r:?}"
+                            );
+                            assert!(close(r.max_velocity / scale, want.max_velocity), "{r:?}");
+                        }
+                    }
+                }
+            }
+        }
     }
 }

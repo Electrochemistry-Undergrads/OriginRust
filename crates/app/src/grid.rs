@@ -674,8 +674,9 @@ pub(crate) fn mask_color(ctx: &egui::Context) -> Color32 {
 /// How far a floating cell's text may run on (T214): the widths of the visible columns right of
 /// `position` whose cell in row `r` is empty and holds no graph, picture, sparkline or arrow, up to the
 /// first one that is not. It also stops at a cell with a fill or with the cell editor open, and at `limit`
-/// pixels, where the window ends. A selection does not stop it, as in Origin.
-fn float_room(sheet: &Worksheet, position: usize, r: usize, state: &BookUi, limit: f32) -> f32 {
+/// pixels, where the window ends. A selection does not stop it, as in Origin. It takes no further whole
+/// cell once it has `need` pixels: centred and right-aligned text is placed in that span.
+fn float_room(sheet: &Worksheet, position: usize, r: usize, state: &BookUi, limit: f32, need: f32) -> f32 {
     let mut room = 0.0;
     // Once the sheet is scrolled, what stands beside the last frozen column is not its neighbour.
     let frozen = |c: &Column| state.frozen_cols.contains(&c.id);
@@ -686,7 +687,7 @@ fn float_room(sheet: &Worksheet, position: usize, r: usize, state: &BookUi, limi
             && sheet.cell_image(c.id, r).is_none()
             && sheet.cell_sparkline(c.id, r).is_none()
             && sheet.cell_arrow(c.id, r).is_none();
-        if room >= limit || !empty || (stays && !frozen(c)) || covers_float(sheet, c, r, state) {
+        if room >= limit || room >= need || !empty || (stays && !frozen(c)) || covers_float(sheet, c, r, state) {
             break;
         }
         room += column_px(state, c);
@@ -2731,11 +2732,14 @@ fn body_cell(
     };
     let color = if look == Look::Dark { Color32::WHITE } else { own_color };
     let layout = aligned_layout(look_of_cell.h_align, numeric && !is_text_cell);
-    // Set Data Style > Float (T214): left-aligned text may run on over the empty cells to the right.
-    let left_aligned = match look_of_cell.h_align {
-        Some(HAlign::Left) => true,
-        None => !(numeric && !is_text_cell),
-        _ => false,
+    // Text that is too wide runs on over the empty cells to the right, and is then aligned in the
+    // whole cells it takes (Origin, measured 2026-12-24; it never runs to the left).
+    let align = match look_of_cell.h_align {
+        Some(HAlign::Center) => HAlign::Center,
+        Some(HAlign::Right) => HAlign::Right,
+        Some(HAlign::Left) => HAlign::Left,
+        _ if numeric && !is_text_cell => HAlign::Right,
+        _ => HAlign::Left,
     };
     // Set Data Style > Wrap Text (T753) keeps the text in its own cell, so there is nothing to float.
     let wrapped = wraps(&look_of_cell, column, r) && !text.is_empty();
@@ -2747,13 +2751,27 @@ fn body_cell(
         if hashes { text_data && (look_of_cell.float || !look_of_cell.rich_text) } else { look_of_cell.float };
     // Whether one line is too wide for `room` pixels.
     let too_wide = |ui: &egui::Ui, room: f32| text_width(ui, &text, &look_of_cell) > room - CELL_TEXT_PAD;
+    // A number never leaves its cell, however it is aligned.
+    let stays_in_cell = !text_data && (hashes || align != HAlign::Left);
     let float_room = if may_run_on
         && !wrapped
-        && left_aligned
+        && !stays_in_cell
         && !text.is_empty()
         && (look_of_cell.float || too_wide(ui, rect.width()))
     {
-        float_room(sheet, position, r, state, state.view_right - rect.right())
+        // Left-aligned text is cut where the window ends. The others keep their place while it scrolls.
+        let (limit, need) = if align == HAlign::Left {
+            (state.view_right - rect.right(), f32::INFINITY)
+        } else {
+            let width = if look_of_cell.rich_text {
+                let job = rich_cell_layout(ui.ctx(), &text, color, &look_of_cell);
+                ui.painter().layout_job(job).size().x
+            } else {
+                text_width(ui, &text, &look_of_cell)
+            };
+            (f32::INFINITY, width + CELL_TEXT_PAD - rect.width())
+        };
+        float_room(sheet, position, r, state, limit, need)
     } else {
         0.0
     };
@@ -2783,8 +2801,14 @@ fn body_cell(
         // It takes no room of theirs in the table. Each cell it reaches draws its part of it.
         let reach = Rect::from_min_max(rect.min, Pos2::new(rect.right() + float_room, rect.bottom()));
         let (galley, twice) = run_on_galley(ui, &text, own_color, &look_of_cell, reach.width(), cut);
-        let left = rect.left() + if cut { CELL_TEXT_PAD / 2.0 } else { CELL_TEXT_PAD };
-        let at = Pos2::new(left, rect.center().y - galley.size().y / 2.0);
+        let left = if cut { CELL_TEXT_PAD / 2.0 } else { CELL_TEXT_PAD };
+        let spare = reach.width() - galley.size().x;
+        let offset = match align {
+            HAlign::Center if !cut => (spare / 2.0).max(left),
+            HAlign::Right if !cut => (spare - CELL_TEXT_PAD / 2.0).max(left),
+            _ => left,
+        };
+        let at = Pos2::new(rect.left() + offset, rect.center().y - galley.size().y / 2.0);
         let written = Rect::from_min_size(at, galley.size()).intersect(reach);
         let elided = galley.elided;
         let run = RunOn {
@@ -2803,7 +2827,10 @@ fn body_cell(
         if elided && noted.is_none() {
             label.on_hover_text(&text);
         }
-        ui.expand_to_include_rect(written.intersect(rect));
+        // Centred and right-aligned text may begin beyond its own cell.
+        if written.intersects(rect) {
+            ui.expand_to_include_rect(written.intersect(rect));
+        }
         // The frozen columns are drawn over the finished table: a cell of the table that the text of
         // one reaches has been drawn already, so its part is drawn here.
         if overlay {
@@ -4435,11 +4462,14 @@ mod tests {
         sheet.columns.push(col(4, "D", ColumnData::text(vec!["stop".into()])));
         let state = BookUi::default();
         let w = column_px(&state, &sheet.columns[1]) + column_px(&state, &sheet.columns[2]);
-        assert_eq!(float_room(&sheet, 0, 0, &state, f32::INFINITY), w, "B and C are empty, D is not");
-        assert_eq!(float_room(&sheet, 0, 1, &state, f32::INFINITY), 0.0, "B holds text in row 2");
+        assert_eq!(float_room(&sheet, 0, 0, &state, f32::INFINITY, f32::INFINITY), w, "B and C are empty, D is not");
+        assert_eq!(float_room(&sheet, 0, 1, &state, f32::INFINITY, f32::INFINITY), 0.0, "B holds text in row 2");
+        let b = column_px(&state, &sheet.columns[1]);
+        assert_eq!(float_room(&sheet, 0, 0, &state, f32::INFINITY, 1.0), b, "whole cells, only as many as needed");
+        assert_eq!(float_room(&sheet, 0, 0, &state, f32::INFINITY, 0.0), 0.0);
         sheet.columns[1].hidden = true;
         assert_eq!(
-            float_room(&sheet, 0, 0, &state, f32::INFINITY),
+            float_room(&sheet, 0, 0, &state, f32::INFINITY, f32::INFINITY),
             column_px(&state, &sheet.columns[2]),
             "hidden columns are skipped"
         );

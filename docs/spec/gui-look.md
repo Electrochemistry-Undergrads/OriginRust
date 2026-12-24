@@ -720,7 +720,13 @@ block replaces it.
   three Ellipsis choices; beside a filled cell it follows Ellipsis, Float on or off. When the
   text is still too wide for its cell and the empty ones, "###" fills all of them with # signs.
   Text with spaces stayed on one line in rows of the standard height with Wrap Text on.
-  Centered and right-aligned running text were not settled.
+- *Running on when centred or right-aligned* (captures of 2026-12-24 in
+  `re-workspace/scratch/t59-cells/review4/`, "###", columns of width 6; set by the theme property
+  Alignment.Horizontal, where 0 is right, 1 left, 2 centre and the other values tried, 3, 4, 5, 6
+  and 8, draw text as left). The text takes whole empty cells to the right until it fits, never
+  cells to the left, and is centred or right-aligned in that span. Where a filled cell or the
+  sheet's last column ends the span before the text fits, the span is # signs, even with an empty
+  cell on the left.
 - *Running on under a selection and with a fill* (screen captures of 2026-12-24, columns of width 6,
   in `re-workspace/scratch/t59-cells/review3/`). With one cell of the text's column selected, its
   whole column or the neighbour column, the text runs on as without a selection, in the selection's
@@ -762,9 +768,10 @@ Known differences: Display has no Custom; Decimal:1,000 takes only a number of p
 time, month or weekday column keeps its own format (Origin showed 2.46E+06 for a numeric per-cell
 format on a date, which is not copied); Ellipsis "..." is the plain cut Argos had before; an
 unset Ellipsis draws # in the grid only, not in print, image or plot-sheet output. In the grid,
-an unset or "###" Ellipsis follows the running-on rule above for left-aligned cells (text runs on
-with Set Data Style > Float off as well; numbers never). "..." and None keep Argos's earlier
-behaviour: text runs on only with Float. Wrap Text in Argos puts text on several lines (T753).
+an unset or "###" Ellipsis follows the running-on rules above (text runs on with Set Data Style >
+Float off as well; numbers never). "..." and None keep Argos's earlier behaviour, however the text
+is aligned: it runs on only with Float. Left-aligned running text also stops at the window's edge
+in Argos. Wrap Text in Argos puts text on several lines (T753).
 
 Origin 2016 worksheet-toolbar measurements (Windows, 2026-11-15, synthetic two-column
 worksheet): selecting A1 shows Default: Arial and 9 pt. Bold and Italic change only A1; choosing
@@ -1469,8 +1476,8 @@ Style"; off by default, as measured); a cell with it on draws Origin's label mar
 `\u()`, `\s()`, `\+()`, `\-()`, `\g()`, `\pN()`, `\f:Name()`, `\cN()`, ...) as styled text in its own font,
 size and colour on screen, while editing shows the typed text; print and image export still show the
 text as typed. Float works since T214 (2026-11-20, not measured): the same kind of ticked switch (off by
-default, as measured); left-aligned text (text cells, or any cell aligned left) that is wider than its
-cell runs on over the cells to its right while they are empty (no text or number, no graph, picture,
+default, as measured); text that is wider than its cell (and a number only when aligned left, with
+Ellipsis "..." or None) runs on over the cells to its right while they are empty (no text or number, no graph, picture,
 sparkline or arrow) and visible, up to the first one that is not; hidden columns are skipped. Wrap Text
 works since T753 (2026-12-22, not measured), see below. The earlier Default entry
 was a placeholder, not an Origin measurement. The [Origin 2016 training manual](https://blog.originlab.com/ftp/dist/Origin_2016_Intermediate_Training_Manual.pdf)
@@ -1505,7 +1512,7 @@ cell's height to see the effect
 - **Float.** Wrap Text wins when both are on: OriginLab documents no order for the two. Float stays set.
   Until this task Float set its switch but the text was still cut at its own cell. It now runs on, and ends
   where the room is used up (in "…" with Ellipsis "..." or None, in # signs otherwise; T59): at a cell that is not empty, has a fill or is
-  being edited, at the edge of the window, and at the last frozen column once the sheet is scrolled. A
+  being edited, at the edge of the window (left-aligned text), and at the last frozen column once the sheet is scrolled. A
   selection does not stop it, and a cell's own fill goes with its text (T59, Running on under a
   selection and with a fill).
 - **Clear Formats** takes the switch off, as it does Rich Text and Float. The Format Cells window has Rich

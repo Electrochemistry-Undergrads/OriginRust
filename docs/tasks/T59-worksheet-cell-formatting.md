@@ -4,11 +4,11 @@
 Ellipsis and the cell's own Display/Digits; sizes are 1..255; HSL converts exactly as Origin's
 Colors dialog, RGB fields above 255 included. In the grid, "###" (the default) follows Origin:
 numbers never run on, text runs on over empty neighbours, under a selection too, and takes its
-cell's fill with it. The measurements and the known differences are at the top of the T59 section of
+cell's fill with it; centred and right-aligned text is aligned in the whole cells it takes. The
+measurements and the known differences are at the top of the T59 section of
 [GUI 3](../spec/gui-look.md). Still open: the label-cell window, Allow Enter, Custom display,
 per-cell Time and Date lists, Dynamic Merge (T813), Ellipsis in print and image output, and the
-native order of conditional against manual text colour, centered and right-aligned running text,
-and running on with "..." or None without Float (Argos does not).
+native order of conditional against manual text colour, and running on with "..." or None without Float (Argos does not).
 
 **Earlier status (2026-12-08):** range formatting, toolbar controls, Format Cells,
 shared RGB wells, worksheet category fonts/colours and retained manual data-font

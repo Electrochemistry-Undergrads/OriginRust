@@ -110,6 +110,43 @@ fn text_runs_on_over_an_empty_neighbour_and_is_hashes_beside_a_filled_one() {
 }
 
 #[test]
+fn centred_and_right_aligned_text_runs_on_over_an_empty_neighbour() {
+    // Origin (2026-12-24): it takes whole empty cells to the right and is aligned in them.
+    for float in [false, true] {
+        let mut starts = Vec::new();
+        for align in [HAlign::Left, HAlign::Center, HAlign::Right] {
+            let change = CellFormat { h_align: Some(align), float: Some(float), ..Default::default() };
+            let text = ColumnData::text(vec![TEXT.into()]);
+            let tag = format!("cfmt-align-{align:?}-{float}");
+            let h = narrow(&tag, text.clone(), "", change.clone());
+            assert!(!painted(&h).iter().any(|t| hashes(t)), "{tag}: {:?}", painted(&h));
+            let parts = painted_parts(&h, TEXT);
+            assert_eq!(parts.len(), 2, "{tag}: its own cell and C {parts:?}");
+            starts.push(text_start(&h, TEXT));
+            // Beside a filled cell it is # signs, as in Origin.
+            let h = narrow(&format!("{tag}-filled"), text, "x", change);
+            assert!(painted(&h).iter().any(|t| hashes(t)), "{tag}: {:?}", painted(&h));
+        }
+        assert!(starts[0] < starts[1] && starts[1] < starts[2], "float {float}: {starts:?}");
+    }
+    // A number stays in its cell.
+    for align in [HAlign::Center, HAlign::Right] {
+        let change = CellFormat { h_align: Some(align), float: Some(true), ..Default::default() };
+        let h = narrow(&format!("cfmt-number-{align:?}"), ColumnData::numeric(vec![NUMBER]), "", change);
+        assert!(painted(&h).iter().any(|t| hashes(t)), "{align:?}: {:?}", painted(&h));
+    }
+}
+
+/// Where the first painted copy of `text` begins.
+fn text_start(h: &Harness<'static, ArgosApp>, text: &str) -> f32 {
+    let at = |c: &egui::epaint::ClippedShape| match &c.shape {
+        egui::Shape::Text(t) if t.galley.text() == text => Some(t.pos.x),
+        _ => None,
+    };
+    h.output().shapes.iter().find_map(at).expect("the text is painted")
+}
+
+#[test]
 fn significant_digits_stays_picked_with_scientific_display() {
     let mut h = start_book("cfmt-significant");
     open_from_cell(&mut h, "4.5");

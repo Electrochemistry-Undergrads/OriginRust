@@ -43,7 +43,7 @@ NoncompetitivePartial and NoncompetitivePartial2, NormalCDF, PearsonIV, ThermDen
 - The same test file: names, order, categories and bounds; the area of PearsonIV and Giddings; limits (X = 0, a3 = 0, equal
   rates, no inhibitor, very large arguments); relations between functions (DoseResp5P with s = 1 is DoseResp, full and
   partial inhibition, the two forms of a pair); derived parameters; the shown formula against the code.
-- `crates/fit/tests/library_fits.rs`: 45 fits of the 43 functions with starting values, on noisy data at three sizes of y,
+- `crates/fit/tests/library_fits.rs`: 46 fits of the 43 functions with starting values, on noisy data at three sizes of y,
   give the true parameters back.
 - The curves of `argos simulate --plot` were compared by eye with the sample curves of the pages. Curves read off the
   pictures decided the doubtful enzyme formulas.

@@ -134,6 +134,11 @@ mod tests {
         assert!((m.x - 2.0).abs() < 0.01 && (m.y - 48.5).abs() < 0.1, "{m:?}");
         let m = fit("Boltzmann", &[3.0, 94.0, 2.0, 0.5], 0.0, 5.0, &[]).unwrap();
         assert!((m.x - 2.0).abs() < 0.01, "x0 is the natural logarithm of the EC50: {m:?}");
+        let m = fit("Logistic5", &[3.0, 94.0, 2.0, 2.5, 1.5], 0.0, 12.0, &[4]).unwrap();
+        let middle = 2.0 / (2f64.powf(1.0 / 1.5) - 1.0).powf(1.0 / 2.5);
+        assert!((m.y - 48.5).abs() < 0.1 && (m.x - middle).abs() < 0.01, "{m:?}");
+        let m = fit("OneSiteCompFitKi", &[94.0, 3.0, -7.0, 9.0, 1.0], -10.0, -2.0, &[3, 4]).unwrap();
+        assert!((m.x + 6.0).abs() < 0.01, "log10 of Ki (1 + H1/H2): {m:?}");
         let e = fit("DoseRespShift", &[-5.0, 5.0, 3.0, 94.0, 0.9], -9.0, 0.0, &[1]).unwrap_err();
         assert!(e.contains("not at the half response"), "{e}");
     }

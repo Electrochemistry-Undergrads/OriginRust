@@ -274,3 +274,24 @@ fn sample_curves_show_a_shape() {
         assert!(hi - lo > 0.05 * hi.abs().max(lo.abs()), "{name} is flat: {lo} to {hi}");
     }
 }
+
+/// Data without a shape must not stop the program: a fit from any guess ends with a result or a message.
+#[test]
+fn starting_values_survive_data_without_a_shape() {
+    let shapes: [(&str, fn(f64) -> f64); 4] =
+        [("constant", |_| 2.0), ("zero", |_| 0.0), ("negative", |x| -3.0 - x), ("alternating", |x| (4.0 * x).sin())];
+    for e in library::list() {
+        let f = library::get(&e.name).unwrap();
+        let Some(init) = f.init.clone() else { continue };
+        for n in [1usize, 2, 3, 14] {
+            for (what, shape) in &shapes {
+                for start in [-3.0, 0.0] {
+                    let x: Vec<f64> = (0..n).map(|i| start + 0.5 * i as f64).collect();
+                    let y: Vec<f64> = x.iter().map(|v| shape(*v)).collect();
+                    let p = init(&x, &y);
+                    assert_eq!(p.len(), f.params.len(), "{} on {what} data, {n} points", e.name);
+                }
+            }
+        }
+    }
+}

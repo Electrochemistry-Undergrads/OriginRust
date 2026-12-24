@@ -41,11 +41,11 @@ The list, the ranges and every choice of Argos's own are in `docs/spec/expressio
 - `crates/expr/tests/dist_reference.rs`: 935 formulas against `tools/expr-dist-ref.py` (mpmath with 40 digits, scipy for the
   studentized range).
 - Not kept: 23600 more formulas of that script, all within 5e-13 of their value except the Airy functions near -100 (1.1e-12
-  close to a zero); 280 with parameters to 1e12 against scipy, where the few differences were scipy's (three looked up
+  close to a zero) and the studentized range (4e-10 beside scipy); 280 with parameters to 1e12 against scipy, where the few differences were scipy's (five looked up
   with mpmath); 32900 with infinite, huge and tiny arguments, for hangs and for probabilities outside 0 to 1.
 - Some printed numbers are less accurate than Argos, by mpmath: `landauinv(0.2, 1, 2)` in the 7th digit,
   `tcdf(38.9036068506926, 30, 3)` in the 4th, five others from the 9th digit on.
-- A CLI filter, MCP, and the Function menu and search in the window.
+- A CLI filter, MCP, and the Function menu and search in the window, looked at in a running window.
 
 ## Not measured
 

@@ -139,6 +139,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 mod no_data;
+mod rise_time;
 mod safety_nets;
 
 pub const APP_NAME: &str = "Argos";
@@ -319,6 +320,8 @@ pub struct ArgosApp {
     pub(crate) column_across: Option<ColumnAcross>,
     /// The Integrate gadget's Preferences window (T357).
     pub(crate) gadget_prefs: Option<GadgetPrefs>,
+    /// The Preferences window of the Rise Time gadget (T788).
+    pub(crate) rise_prefs: Option<crate::gadget_rise::RisePrefs>,
     range_pick: Option<RangePickDialog>,
     /// The graph whose Data Reader the Peak Analyzer's anchor picking turned on (T351).
     anchor_graph: Option<WindowId>,
@@ -576,6 +579,7 @@ impl ArgosApp {
             last_analysis: None,
             column_across: None,
             gadget_prefs: None,
+            rise_prefs: None,
             range_pick: None,
             anchor_graph: None,
             export: None,
@@ -1666,6 +1670,7 @@ impl ArgosApp {
                 absolute: false,
                 snap: false,
                 di: Default::default(),
+                rise: Default::default(),
             });
             self.focus(graph);
             return;
@@ -1732,6 +1737,7 @@ impl ArgosApp {
             absolute: false,
             snap: kind == crate::gadget::GadgetKind::VerticalCursor,
             di: Default::default(),
+            rise: Default::default(),
         });
         if kind == crate::gadget::GadgetKind::VerticalCursor
             && let Some(g) = state.gadget.as_mut()
@@ -1759,6 +1765,10 @@ impl ArgosApp {
                 starting: true,
             });
         }
+        // Origin's Rise Time shows its settings window first too (measured 2026-12-07).
+        if kind == crate::gadget::GadgetKind::RiseTime {
+            self.open_rise_prefs(graph, true);
+        }
         self.focus(graph);
     }
 
@@ -1766,6 +1776,9 @@ impl ArgosApp {
     /// same rows, so the result lands in a sheet as from Analysis > Integrate.
     fn gadget(&mut self, graph: WindowId, op: crate::gadget::GadgetOp) {
         use crate::gadget::GadgetOp;
+        if self.rise_command(graph, op) {
+            return;
+        }
         let Some(state) = self.graphs.get_mut(&graph) else { return };
         let Some(g) = &mut state.gadget else { return };
         match op {
@@ -1804,6 +1817,12 @@ impl ArgosApp {
                 }
             }
             GadgetOp::DerivOrder(n) => g.di.order = n.clamp(1, 9),
+            // Rise Time only (`rise_command`).
+            GadgetOp::NewOutputLayer
+            | GadgetOp::NewOutputGraph
+            | GadgetOp::GoToReport
+            | GadgetOp::ChangeData(_)
+            | GadgetOp::ToggleFixed => {}
             GadgetOp::Close => state.gadget = None,
             // Interpolate (T145, measured): the curve goes to the Result sheet of the workbook Interpolate.
             GadgetOp::NewOutput if g.kind == crate::gadget::GadgetKind::Interpolate => {
@@ -9584,6 +9603,7 @@ impl ArgosApp {
         self.find_files_frame(ctx);
         self.column_across_frame(ctx);
         self.gadget_prefs_frame(ctx);
+        self.rise_prefs_frame(ctx);
         self.range_pick_frame(ctx);
         self.anchor_pick_frame(ctx);
         if let Some(d) = &mut self.pivot {
@@ -10570,6 +10590,26 @@ impl ArgosApp {
                 "integrate" => {
                     if let Some(id) = first_graph {
                         self.start_gadget(id, crate::gadget::GadgetKind::Integrate);
+                    }
+                }
+                // rise-time opens the gadget with its settings window; rise-time:2 on
+                // its second tab; rise-time:lines the gadget with every line.
+                "rise-time" => {
+                    if let Some(id) = first_graph {
+                        self.start_gadget(id, crate::gadget::GadgetKind::RiseTime);
+                        if arg == "lines"
+                            && let Some(g) = self.graphs.get_mut(&id).and_then(|s| s.gadget.as_mut())
+                        {
+                            (g.rise.range_lines, g.rise.time_lines) = (true, true);
+                            self.rise_prefs = None;
+                        }
+                        let tab = arg
+                            .parse::<usize>()
+                            .ok()
+                            .and_then(|n| crate::gadget_rise::RiseTab::ALL.get(n.checked_sub(1)?));
+                        if let (Some(tab), Some(p)) = (tab, &mut self.rise_prefs) {
+                            p.tab = *tab;
+                        }
                     }
                 }
                 "plot-setup" => {

@@ -1,5 +1,5 @@
 //! Insert one shared script column without changing the renderer or the object's base font.
-use super::editor::{self, Format};
+use super::editor;
 use crate::buttons::{PushButton as _, push};
 use eframe::egui::{
     self,
@@ -16,9 +16,8 @@ fn selection_error(text: &str, cursor: CCursorRange, legend: bool) -> Option<&'s
     if legend && selected.windows(3).any(|s| s[0] == '\\' && matches!(s[1], 'l' | 'L') && s[2] == '(') {
         return Some("Select text within one legend entry");
     }
-    let mut probe = text.to_string();
-    editor::apply(&mut probe, cursor, Format::Underline);
-    (probe == text).then_some("Select complete text or formatting groups")
+    let (start, end) = (range.start.min(chars.len()), range.end.min(chars.len()));
+    (!editor::wraps_cleanly(&chars, start, end)).then_some("Select complete text or formatting groups")
 }
 
 /// Literal top-level commas must not become the separator between the two branches.
@@ -131,6 +130,13 @@ mod tests {
         insert(&mut text, range(1, 1), false, "", "2");
         assert_eq!(text, r"P\=(,2)");
         assert_eq!(argos_plot::markup::plain(&text), "P2");
+    }
+
+    #[test]
+    fn a_selection_the_style_buttons_leave_alone_can_still_take_scripts() {
+        let mut text = r"\u(a)\u(b)".to_string();
+        insert(&mut text, range(0, 10), false, "1", "2");
+        assert_eq!(text, r"\=(1,2)");
     }
 
     #[test]

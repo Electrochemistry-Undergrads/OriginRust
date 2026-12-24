@@ -11,7 +11,7 @@
 //! selected). A button without a command is a feature Argos lacks; it is drawn greyed and does
 //! nothing. The Pointer of the Tools bar is always the tool in use. The Format bar uses
 //! its own selected-target dispatch for supported whole-object controls: `text_format` for fonts and
-//! `object_format` for Underline, Superscript, Subscript, Greek, Fill Color and Line Color (each
+//! `object_format` for Fill Color and Line Color (each
 //! greyed with a reason when the selection has no such target).
 //!
 //! The icons are our own: simple shapes drawn with egui's painter in a 16 by 16 pixel box and two

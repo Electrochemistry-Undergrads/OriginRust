@@ -58,9 +58,10 @@ fn inline_family_preserves_unicode_script_selection_and_typing_focus() {
     let name = installed().remove(0);
     family(&mut h, &name);
     assert_eq!(project(&h), &before);
-    type_into_text_window(&mut h, "-1", false);
+    // The whole superscript group is the selection, so typing replaces it (graphing 7.13).
+    type_into_text_window(&mut h, r"\+(-1)", false);
     click(&mut h, "OK");
-    assert_eq!(labels(&h)[0].text, format!("μA cm\\+(\\f:{name}(-1))"));
+    assert_eq!(labels(&h)[0].text, format!("μA cm\\f:{name}(\\+(-1))"));
     let runs = argos_plot::markup::parse(&labels(&h)[0].text);
     assert!(runs.iter().any(|r| r.text == "-1" && r.scale < 1.0 && r.family.as_deref() == Some(name.as_str())));
     ctrl(&mut h, egui::Key::Z);

@@ -83,11 +83,21 @@ fn run_font(font: &Font, run: &Run) -> Font {
     f
 }
 
+/// The characters a run draws: a whole font set to Symbol (Origin's Greek button on a selected object) shows Greek
+/// letters as an inline `\f:Symbol` does; runs that name their own family keep theirs.
+fn shown<'a>(font: &Font, run: &'a Run) -> std::borrow::Cow<'a, str> {
+    if run.family.is_none() && font.family.eq_ignore_ascii_case("symbol") {
+        run.text.chars().map(markup::greek).collect::<String>().into()
+    } else {
+        run.text.as_str().into()
+    }
+}
+
 pub(crate) fn segments_width(m: &dyn TextMeasurer, segments: &[Segment], font: &Font, size: f64) -> f64 {
     segments
         .iter()
         .map(|segment| match segment {
-            Segment::Text(r) => m.width(&r.text, &run_font(font, r), size * r.scale),
+            Segment::Text(r) => m.width(&shown(font, r), &run_font(font, r), size * r.scale),
             Segment::Pair { sub, sup } => segments_width(m, sub, font, size).max(segments_width(m, sup, font, size)),
             Segment::Accent { content, .. } => segments_width(m, content, font, size),
             Segment::Fraction { num, den, scale, .. } => {
@@ -259,7 +269,7 @@ fn visit_ink(
         match segment {
             Segment::Text(run) => {
                 visit(Ink::Glyphs(run), cursor);
-                cursor += m.width(&run.text, &run_font(font, run), size * run.scale);
+                cursor += m.width(&shown(font, run), &run_font(font, run), size * run.scale);
             }
             Segment::Pair { sub, sup } => {
                 visit_ink(sup, m, font, size, cursor, visit);
@@ -500,7 +510,7 @@ pub(crate) fn place_segments(
         Item::Text(TextItem {
             x,
             y,
-            text: run.text.clone(),
+            text: shown(font, run).into_owned(),
             family: run.family.as_ref().unwrap_or(&font.family).clone(),
             size: size * run.scale,
             bold: font.bold || run.bold,
@@ -577,7 +587,7 @@ pub(crate) fn place_segments(
         }
         let font = run_font(font, run);
         let run_size = size * run.scale;
-        let width = m.width(&run.text, &font, run_size);
+        let width = m.width(&shown(&font, run), &font, run_size);
         for metrics in [
             (run.underline || underline_all).then(|| m.underline_metrics(&font)),
             run.strikeout.then(|| m.strikeout_metrics(&font)),

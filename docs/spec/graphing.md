@@ -898,6 +898,8 @@ new SVG and font-independent stroke PNG goldens also check the channel values di
 
 ### 7.4 Whole-object Format toolbar (T58 slice 3)
 
+7.13 supersedes the Bold/Italic choice and the `round(size * 1.2)` rule recorded here.
+
 The shared Format bar now targets a selected free label, legend, X title or Y title in the
 active graph, including automatically generated titles. Font family lists installed families;
 size, Bold, Italic, Increase/Decrease Font Size and Font Color change the existing object's
@@ -1384,6 +1386,8 @@ worksheet, font or selected-text editor code changes are included.
 ---
 
 ### 7.5 Text label selection editor (T58)
+
+7.13 measures Origin's dialog; its button rules replace the toggle and Normal choices described here.
 
 Origin's [Text Object Properties, Text tab](https://docs.originlab.com/origin-help/textob-prop-text-tab/)
 documents selection/caret formatting buttons above a raw text box and a formatted preview below.
@@ -2096,6 +2100,95 @@ Argos policies. No system palette is read or changed. JASC decoding logic, ACT,
 export/preferences/math, document drafts/Apply/history and parent controls remain
 unchanged; only the unsupported JASC-header diagnostic changes. Other file formats
 and remaining palette/native measurements stay open.
+
+### 7.13 Format toolbar states, Fill and Line, size steps and the properties dialog (T58 step 4)
+
+Measured in Origin (2026-12-23; raw screenshots, control dumps and LabTalk reads in the local
+`re-workspace/scratch/t58-toolbar/`). Where this section and 7.4 or 7.5 disagree, this one holds.
+
+**A selected object (not being typed in).**
+
+| Selected | B, I, U, x2, subscript, both | Greek, size box, A+, A-, font colour | Fill | Line |
+|---|---|---|---|---|
+| Text label, axis title, whole legend | disabled | enabled | enabled | enabled |
+| One legend entry | disabled | disabled | disabled | disabled |
+| Rectangle | disabled | disabled | enabled | enabled |
+| Line object | disabled | disabled | disabled | enabled |
+| Data plot | B, I, U and font colour look enabled | - | disabled | enabled |
+| Layer frame | - | - | enabled | enabled |
+| Axis line | - | - | disabled | enabled |
+| Tick labels | B, I, U enabled | enabled | enabled | disabled |
+| Nothing | disabled | disabled | disabled | disabled |
+
+Clicking a disabled-looking B, I or U changes nothing. Greek on a whole label sets the object's font
+to Symbol (`label.font` 320, text unchanged, button pressed); a second press changes nothing.
+
+Effects: Fill on a label or axis title draws a box of that colour behind the text (`fillcolor` 2,
+`background` 0 to 2, no border); on a legend it fills it (`background` stays 1); Fill "None" on a
+rectangle gives `fillcolor` -4. Line on an unframed label changes nothing visible; on a framed legend
+it colours the frame; on a rectangle the border; on a line object the line; on the X axis line the
+axis, its ticks and its tick labels (only `layer.x.color`, not the title); on a data plot the line and
+symbols. With a layer selected, Line colours both axes and Fill the layer background (`layer.color`).
+Fill on tick labels has no visible effect. The Fill popup is "None", the 24 Classic colours, More
+colors, Custom and Recent; the Line popup has "None" first for a label only; a plot's has Single and
+By Points tabs; Font Color starts with "Auto".
+
+**Typing in an object (in-place editing).** B, I, U, x2, subscript, the combined button, Greek, A+ and
+A- are enabled, Fill and Line disabled. On the selected `abc` of `abc def`: B gives `\b(abc) def` and
+B again removes it; a new code goes innermost (B, I, U: `\b(\i(\u(abc)))`); a button removes its code
+even when it is not outermost; a partly bold selection inside `\b(abc)` unbolds only the selection;
+a mixed selection becomes one bold group; x2 `\+(abc)`, subscript `\-(abc)`, both `\=(abc,)`, Greek
+`\g(abc)`, x2 then subscript `\+(\-(abc))`; A+ `\p120(abc)`, twice `\p144`, A- `\p83`, A+ then A-
+removes it. With only a caret, B then typing gives a new group at the caret.
+
+**Increase and Decrease Font Size** (whole object). With `n` the size cut to a whole number:
+`up = max(round(1.2 n), n + 1)`, `down = round(n / 1.2)`, halves up. It reproduces the 59 sizes from 1 to
+1000 (with fractions) used to find it and 16 more held out; from 6, repeated A- gives 5, 4, 3, 3, and
+from 1, repeated A+ gives 2, 3, 4. Argos keeps its 1000 pt limit (Origin reaches 1200 from 1000).
+
+**Text "Object Properties" dialog** (442 x 392 client), top to bottom: Background (None, Black Line,
+Shadow, Dark Marble, White Out, Black Out) and Line Spacing (%) (auto, 0, 5, 10, 20, 40, 80); Rotate
+(deg.) in steps of 45, editable, Use System Font, Verbatim; Center Multi Line, White Out; Tab (8),
+Size (8 9 10 11 12 14 16 18 20 22 24 26 28 36 48 72, editable), Apply formatting to all labels in
+layer; OK, Cancel and Set Default in a right column; then the font box, the "A" colour box and
+N B I U x2 x-sub Greek; the raw text box; a large preview. There is no Apply button, whole-object
+Bold or Italic, or strikethrough.
+
+**The dialog's buttons act on the raw text**, and look only at the two ends of the selection (measured
+2026-12-23; `dlg_steps*/`, `rv2/` and `rv3/` in the scratch folder).
+
+- A style button (B I U x2 subscript Greek): when the selection starts with a backslash and the
+  button's code character (`b i u + - g`, case-sensitive), ends with `)` and contains `(`, everything
+  through the first `(` becomes the button's own prefix, and the result is selected: `\ib(abc)` + I
+  and `\i (abc)` + I give `\i(abc)`, `\b\i(abc)` + B and `\bold(abc)` + B give `\b(abc)`,
+  `\ib(a) \b(c)` + I gives `\i(a) \b(c)`, `\gq(m)\g(n)` + Greek gives `\g(m)\g(n)`. With the exact
+  prefix this changes nothing, even when the `)` closes a later group (`\i(a)\i(b)` + I,
+  `\b(a) x \b(c)` + B). Any other selection is wrapped as it is and the new group selected
+  (`\b(\B (abc))`, `\b(\i\b(abc))`, `\b(\bx abc))` from `\bx abc)`, which has no `(`; the inside of
+  `\b(abc)` plus B gives `\b(\b(abc))`; `a) b` gives `\b(a) b)`; `\b(abc def` gives
+  `\b(\b(abc def)`). With a caret it inserts an empty group with the caret inside.
+- N: when the selection starts with a backslash, ends with `)` and contains `(`, everything through
+  the first `(` goes, and the last `)`. What follows the backslash does not matter (b, i, u, s, +, -,
+  g, c, c4, p, p120, f:Name, =, ab, x, l, L, v, q, ad, foo, 123, nothing, `\b\i(`, `\b x(`), and the two
+  need not belong together: `\i(a)\i(b)` gives `a)\i(b`, `\b(a) \i(c)` gives `a) \i(c`, `\=(a,b)` gives
+  `a,b`, `\l(1)` gives `1`. Anything else is unchanged: a group's inside, a partly selected group, a
+  caret, `(abc)`, `f(abc)`, `%(1,@WS)`, `\b(abc def`, `\n a)`.
+
+The font box wraps a selection in `\f:Name(...)`; the size box always changes the object's size.
+
+**What Argos does.** The toolbar greys B, I, U, superscript and subscript on graph objects
+(worksheet cells keep theirs). Greek sets the Symbol font, whose Latin letters draw as Greek. A+ and
+A- follow the rule above. Fill acts on rectangles, circles and legends; Line on drawn shapes,
+straight lines, legend frames (kept at 0.75 pt when new, visible once the legend draws a frame),
+line, scatter and line + symbol plots outside a plot group, and the X and Y axes with their tick
+labels. Argos has no text background, layer selection or separate tick-label selection, so those
+stay grey. It has no in-place editing; its Text window follows the dialog's button rules and order,
+with the settings it lacks grey. Its style buttons differ from Origin in two cases, to keep the
+rendered text: an unmatched parenthesis in the selection is written as `\x(0028)` or `\x(0029)`
+(`a) b` + B gives `\b(a\x(0029) b)`), and a selection with an unclosed code (`\b(abc def`) or one
+that wrapping would render as other text is left unchanged. In a legend's text, N and the style
+buttons keep the `\l(n)` symbols and row ends outside what they act on. Argos extras kept: strikethrough, Paired scripts, whole-text Bold,
+Italic and Underline, Automatic text, Show on graph and Apply.
 
 ## 8. 2D plot types as Origin groups them [F:User:Template.ini; F:*.otp names]
 

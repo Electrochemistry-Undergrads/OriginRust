@@ -1,5 +1,11 @@
 # T58: Graph text formatting and the Format toolbar
 
+**Step 4, toolbar and dialog (branch `op-t58-toolbar`, 2026-12-23):** measured and recorded in
+graphing 7.13. Done: toolbar greying of B/I/U/x2/subscript on graph objects, Origin's size steps,
+Greek as the Symbol font, Line Color on legends, plots and axes, and the Text window's button rules
+and order. Left: a text background (Fill and Line on labels and titles), layer and tick-label
+selection, in-place editing with its toolbar rules, and the dialog settings shown grey.
+
 **Status:** open; recovered and refined 2026-11-15 from the paused cloud planning session.
 First renderer slice (`codex/text-decorations`): inline underline/strikethrough now use nested
 run styles and shared paths, with resolved-face OpenType metrics, script/rotation/anchor and

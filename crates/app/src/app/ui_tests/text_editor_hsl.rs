@@ -45,7 +45,8 @@ fn text_editor_hsl_preserves_unicode_script_selection_typing_focus_and_project_h
     assert_eq!(project(&h), &before);
     click(&mut h, "Apply color");
     assert_eq!(project(&h), &before);
-    type_into_text_window(&mut h, "-1", false);
+    // The whole superscript group is the selection, so typing replaces it (graphing 7.13).
+    type_into_text_window(&mut h, r"\+(-1)", false);
     assert!(h.query_by_label("Formatted text preview").is_some());
     click(&mut h, "OK");
     assert_eq!(argos_plot::markup::plain(&labels(&h)[0].text), "μA cm-1");

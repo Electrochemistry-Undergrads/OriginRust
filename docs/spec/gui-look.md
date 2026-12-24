@@ -128,14 +128,13 @@ Origin 2016 numeric measurement was made by this entry-point review.
 
 ### Format bar: selected graph text (Argos, T58 slice 3)
 
-For a selected title, label or legend, the bar shows its installed font family and point size,
-pressed Bold/Italic state, size increase/decrease and a Font Color menu with all 24 Classic
-colours (eight basic choices plus More Classic colors) and Custom RGB... with validated
-0 to 255 fields and a preview (graphing 7.4). Without a text target,
-or while a dialog/cell editor owns editing, these controls are disabled; the size reads 0.
-Enter commits a size draft; Escape or loss of focus cancels it. Text and worksheet numbers are
-unchanged. Graphing 7.4 records the Origin 2016 size/font/colour controls and the unresolved
-native whole-object Bold/Italic difference. Other Format controls remain disabled in this slice.
+For a selected title, label or legend, the bar shows its font family and point size, size
+increase/decrease, Greek (sets the Symbol font) and a Font Color menu with all 24 Classic colours
+(eight basic choices plus More Classic colors) and Custom RGB... with validated 0 to 255 fields and a
+preview. Bold, Italic, Underline, Superscript and Subscript are grey for a graph object, as in Origin
+(graphing 7.13); Fill and Line act on the object kinds listed there. Without a target, or while a
+dialog or cell editor owns editing, the controls are disabled and the size reads 0. Enter commits a
+size draft; Escape or loss of focus cancels it. Text and worksheet numbers are unchanged.
 
 ## 2. Child windows
 

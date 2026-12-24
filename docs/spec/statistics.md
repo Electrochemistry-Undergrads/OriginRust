@@ -881,7 +881,8 @@ refusals, large statistics) runs it against Argos. Raw runs: `re-workspace/scrat
   subject**; the control defaults to the first of them.
 - A subject that lacks a number in some cell (blank, `--`, no row, or a blank factor) is left out whole.
 - Refused: two rows of one subject and level, **even if one or both have no number**; one level; a control beyond the
-  levels; alpha 0 or 1. Argos does the same.
+  levels; alpha 0 or 1. Argos does the same, except that Origin takes levels that differ only in case (`ctrl`, `Ctrl`)
+  as one level and Argos as two.
 - All levels equal: p 1, Sig 0, SEM, statistic and limits blank (as Argos).
 - Error variance zero with a real effect (exactly or nearly additive data): Origin refused the three tries; the rule
   for "nearly" is unknown and Argos does not refuse. One subject: the script call reported success but left nothing

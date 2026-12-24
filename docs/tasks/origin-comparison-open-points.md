@@ -17,6 +17,9 @@ section of its area and delete the line here when it is done.
 - **Peak search** on noisy, flat or tied tops; how both baseline functions treat blank cells.
 - **Thin plate spline** with a missing X or Y (T789).
 - **`date()` and `time()`** over a column in arithmetic before a column (3 known cases).
+- **Names of factor levels:** the repeated measures ANOVA of Origin matches levels without regard to case (`ctrl` =
+  `Ctrl`) and keeps a trailing space as a difference; Argos does the opposite in both (statistics.md 15.4). Compare
+  the other tests that take a factor column before changing it.
 
 ## Not measured
 

@@ -222,9 +222,8 @@ pub use margin::{DEFAULT_BORDER_PT, ExportLayout, Margin, drawn_bounds};
 pub use raster::{ColorDepth, RasterOptions, TiffCompression};
 pub use sheet::{
     SheetImageSettings, SheetImageSize, SheetPages, render_sheet_emf_pages, render_sheet_pdf, render_sheet_raster,
-    sheet_image_bytes, sheet_image_bytes_with, sheet_image_pdf, sheet_image_png, sheet_image_raster, sheet_image_size,
-    sheet_image_svg, sheet_page_breaks, sheet_pages, sheet_picture_size, sheet_selection_image_bytes,
-    sheet_selection_image_size,
+    sheet_image_bytes, sheet_image_bytes_with, sheet_image_pdf, sheet_image_png, sheet_image_size, sheet_image_svg,
+    sheet_page_breaks, sheet_pages, sheet_picture_size, sheet_selection_image_bytes, sheet_selection_image_size,
 };
 
 use argos_core::graph::ScaleKind;

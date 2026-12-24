@@ -3184,8 +3184,9 @@ Argos (`Layer::waterfall_color` None/Y/Z, `Template::WaterfallY` = `waterfall-y`
 GUI Plot > Y-offset/Waterfall; CLI `argos plot -t waterfall-y|waterfall-z`): the 2D waterfall of 13.6 (placement
 unchanged), the legend hidden, and:
 
-- **Colours** use `plots::waterfall_color`, the eight levels above. This applies only to waterfalls. The generic `plots::map_color` used by colour
-  mapped symbols, parallel plots, sunbursts and their scales stays blue-low to red-high.
+- **Colours** use `plots::waterfall_color`, the eight levels above. This gives waterfalls the same eight levels as
+  colour-mapped symbols (27a). The generic `plots::map_color` used by hexbins, parallel plots, sunbursts, 2D kernel
+  density, 3D plots and their scales stays blue-low to red-high.
 - **Y mapping:** the line is built exactly as the plain line (the plot's connect mode, axis breaks, missing data
   with the page's "Connect line across Missing Data", symbol-line gaps: one code path, `draw_line`); only the
   colouring differs. The final polyline is split into its straight pieces and each is coloured by the Y of the
@@ -3499,7 +3500,7 @@ Measured through COM: `plotxy iy:=[Book]Sheet1!(1,2) plot:=201 ogl:=[<new templa
 
 - Bubbles are open circles in the first colour (black rings). Their width is linear in Z from the smallest to the largest value: measured on the 800 px export 2.5, 5, 7, 9, 12, 14, 19 and 22 px (about 2.4 to 21 pt) for Z = 1, 2, 3, 4, 5, 6, 8, 9. Argos uses 2 pt to 20 pt (the outline adds the rest).
 - Origin adds a size legend beside the frame (title = the Z column, four circles labelled 1.00, 3.66, 6.32, 8.98: the smallest value and three equal steps to the largest). Drawn only by Add Bubble Scale (section 27).
-- Colour mapped symbols (measured T80, section 27a): Origin 2016's plot 247 (`worksheet -p 247 scatter`, the colour linked to the column to the right) colours each symbol by one of eight equal levels from the smallest to the largest Z: red, orange, yellow, yellow-green, green, cyan, azure, blue (`plots::SYMBOL_LEVELS`); Argos does the same. Graph > New Color Scale and the legend's Add Color Scale draw the scale (section 27).
+- Colour mapped symbols (measured T80, section 27a): Origin 2016's plot 247 (`worksheet -p 247 scatter`, the colour linked to the column to the right) colours each symbol by one of eight equal levels between the ends of the rounded range of the smallest and largest Z (section 27c): red, orange, yellow, yellow-green, green, cyan, azure, blue (`plots::SYMBOL_LEVELS`); Argos does the same. Graph > New Color Scale and the legend's Add Color Scale draw the scale (section 27).
 - Model: `Plot::size_from` and `Plot::color_from` name the Z column (found from the Z designation after the Y column by `Project::z_column_for`); `Template::Bubble`, `ColorMapped`, `BubbleColorMapped`; CLI `-t bubble` needs a project file with a Z column. `.opj`: written as plain scatter, the save warns.
 
 ### 14.17 Pie; what was seen of polar (T12)
@@ -3830,7 +3831,7 @@ Origin's documented facts (Origin 2027 help, not measured; no Origin was at hand
   units (decades on log10); Number of Bins is unchanged.
 - Drawing (`crates/plot/src/hexbin.rs`): each non-empty bin is a filled hexagon in data coordinates through the layer
   transform, clipped to the layer; no outline, only a 0.25 pt stroke in the fill colour to hide seams. Colour =
-  `ramp(count / max count)`, linear from 0, with the colour mapped scatter's ramp (`plots::map_color`: blue, cyan, green,
+  `ramp(count / max count)`, linear from 0, with the generic ramp (`plots::map_color`: blue, cyan, green,
   yellow, red, unchanged); empty bins are not drawn. The axis range covers the hexagons.
 - Several hexbin plots in one layer (added through Layer Contents, Plot Setup or Plot Details) overlap: that is the
   user's choice, they are not placed side by side. All of them are coloured against one shared maximum (the largest
@@ -3902,8 +3903,8 @@ Origin's documented facts (Origin 2019 help, not measured; no Origin was at hand
   tab. A row with a missing cell (NaN, an empty cell, a masked point) breaks there: each run of two or more consecutive
   axes with values is drawn as its own piece of the path; a lone value draws nothing, and a row with no such run draws no
   line. Rows hidden by a worksheet filter are not drawn; the rows come from the first axis' plot.
-- Colour: a Parallel Plot with a numeric colour column colours each line with `plots::map_color` (the colour mapped
-  scatter's ramp, unchanged) at `(v - min) / (max - min)` of that column's smallest and largest value (0.5 when they are
+- Colour: a Parallel Plot with a numeric colour column colours each line with `plots::map_color` (the generic
+  ramp) at `(v - min) / (max - min)` of that column's smallest and largest value (0.5 when they are
   equal); a row whose colour cell is missing takes the plot colour. The colour scale is the hexbin plot's bar
   (`hexbin::draw_color_bar`, now shared; the hexbin output is unchanged): a 14 pt bar 14 pt right of the frame with the
   column's name as title and nice ticks inside the data range. A Parallel Index gives each distinct text of the group
@@ -6337,7 +6338,7 @@ measured: the rule is taken to apply to the printable area.
 
 Argos (`argos_plot::graph_on_paper`): the printed copy of the project has the graph's page resized
 to the paper (`Graph::resize_page`, layers growing with the page), rendered at scale 1. Print
-Preview, the Windows print path, the macOS panel and `argos print` all use it. On Windows the
+Preview, the Windows print path, the macOS panel, File > Print through `lp` and `argos print` all use it. On Windows the
 paper-sized metafile is played into the driver's printable area (`argos_core::page_setup::placement`
 with no margins), so a printer with unprintable edges gets a uniform reduction by the edge, where
 Origin would stretch to the printable area. A **layout page** was not measured and is still scaled
@@ -8000,7 +8001,7 @@ Pasted into an untouched graph of the same data and read back (changed propertie
 ### 26.7 What Argos takes from this (T72)
 
 - The format clipboard has a type: Page, Axis or Legend; the paste command offered follows the type (Paste Format for a page format, Paste Format To for an axis format; Edit > Paste Format... opens Apply Formats).
-- Build the measured lists as they are (26.2) and the property groups of 26.3 and 26.4; undo text "Apply Theme". Choices that were not measured (Symbol, Line and Fill, Text, Page Background, Legend Translation Mode, legend paste, mismatched plots and layers) are Argos's own: plot formats go to plots by index with surplus plots left alone, and layers to layers by index (26.8); an axis format goes to the chosen axis, or to the axes that the page menu (26.14) or Apply To (26.20) names, in every layer; say so in the item's status.
+- Build the measured lists as they are (26.2) and the property groups of 26.3 and 26.4; undo text "Apply Theme". Choices that were not measured (Symbol, Line and Fill, Text, Page Background, Legend Translation Mode, mismatched plots and layers) are Argos's own: plot formats go to plots by index with surplus plots left alone, and layers to layers by index (26.8); an axis format goes to the chosen axis, or to the axes that the page menu (26.14) or Apply To (26.21) names, in every layer; say so in the item's status. Legend paste was measured later (26.20).
 
 ### 26.8 As built (T72 step 2)
 
@@ -8129,7 +8130,7 @@ paste is one undo step ("Apply Theme", as the other pastes). Title Dimensions fo
 ### 26.14 Page Paste Format To with an axis format (T174, 2026-11-19, not measured)
 
 With an axis format copied, the page's right-click menu shows Paste Format To ▸ Bottom Axes ▸, All X Axes
-▸, All Axes ▸, All ▸ (26.2; Origin's second level was not opened). Argos's meanings: **Bottom Axes** the X
+▸, All Axes ▸, All ▸ (26.2; Origin's second level was not opened; All's list was measured later, 26.20). Argos's meanings: **Bottom Axes** the X
 axis of every layer whose X axis is at the bottom (not moved to the top, not switched off); **All X Axes** every
 layer's X axis; **All Axes** every layer's X and Y axes. A layer that is hidden as a whole is changed too. Joints of
 touching panels are kept as in 26.21. Each opens the axis groups of 26.13 (Tick Direction ... Styles, Scales, Title
@@ -8365,10 +8366,11 @@ window; the window's Theme File, Save and pencil parts.
 
 ## 27. Colour scales and bubble scales: Graph > New Color Scale, legend Add Color Scale / Add Bubble Scale (T80)
 
-Not measured: Origin 2016 is on Windows only and this slice was built on macOS from Origin's help, so everything
-below that is not a quoted fact is an unmeasured Argos choice. The one measured fact is in 14.16 (the bubble size
-legend: four circles at the smallest Z and three equal steps up to the largest, the step truncated to two decimals,
-labelled 1.00, 3.66, 6.32, 8.98 for Z 1..9, titled with the Z column).
+The first slice was built on macOS from Origin's help. The colour scale's default look, placement, Color Scale
+Control and colour map range were measured later (27a-27c). The bubble scale (beyond 27a and 14.16) and anything
+else not marked as measured or quoted is an Argos choice. In 14.16, the bubble size legend is four circles at the
+smallest Z and three equal steps up to the largest, the step truncated to two decimals, labelled 1.00, 3.66, 6.32,
+8.98 for Z 1..9, titled with the Z column.
 
 Origin's documentation [W] (https://www.originlab.com/doc/origin-help/colorscale,
 https://www.originlab.com/doc/origin-help/bubblescale):
@@ -8451,7 +8453,8 @@ added. With Z 1..9 the symbols were red (1), orange (2), yellow (3), #84FF00 (4)
 blue (8 and 9); the scale `SPECTRUM1` had, from the bottom, black, those eight colours and #C6C6C6, with the labels
 1.000 to 9.000 at the boundaries and no title. Z 0..100 gave the labels 0.000, 12.50, 25.00, ..., 100.0, Z 1..2
 1.000, 1.125, ..., 2.000, and three points with Z 3, 7, 4 the labels 3.000 to 7.000 in steps of 0.5 with the symbols
-red, blue and yellow: always eight equal levels between the smallest and largest Z. From a script on Origin's hidden
+red, blue and yellow: always eight equal levels over the range of 27c (in these examples its ends are the
+smallest and largest Z). From a script on Origin's hidden
 window the scale lands at the page's top left corner (`Spectrum1.x1` -2.62, `y1` 11.6 on axes 0..10); the menu puts it
 there too (27b). A bubble
 plot (plot 193) gets its bubble scale `BUBBLELEGEND1` when it is made (right of the frame near the top, title the Z

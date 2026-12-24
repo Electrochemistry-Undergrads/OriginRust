@@ -668,7 +668,8 @@ Basic worksheet toolbar/font/row-growth behaviour was measured in Origin 2016 on
   and retained manual-label precedence are Argos policy, not measured Native parity. Native
   category sizes/new columns and specific-over-bulk priority were measured (GUI3); family and
   manual-label precedence remain open. Print/image/grid use existing effective label resolution
-  and derived geometry; empty printed labels remain under T27's existing omission policy.
+  and derived geometry; the printout keeps the label
+  rows the sheet shows, empty ones too (graphing.md 19.8); worksheet pictures omit label rows with no text.
   Project and OPJ-companion saves preserve the fields; unsupported native OPJ formatting warns.
   Excel writes effective sizes only for exported label rows, reports omitted category styles,
   and leaves data blanks unstyled when only label defaults exist. Future Excel label inheritance

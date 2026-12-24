@@ -644,7 +644,13 @@ pub fn defs() -> Vec<Def> {
                     ("confidence", n("Confidence level of parameter limits, between 0 and 1 (default 0.95).")),
                     ("bands", en(&["none", "confidence", "prediction", "both"], "Bands around the curve.")),
                     ("band_level", n("Band level in percent (default 95).")),
-                    ("max_iterations", t("integer", "Iteration limit (default 400; with rank 100, as in Origin).")),
+                    (
+                        "max_iterations",
+                        t(
+                            "integer",
+                            "Iteration limit (default 400; with rank 100, as in Origin, but 400 with algorithm odr).",
+                        ),
+                    ),
                     ("tolerance", n("Convergence tolerance (default 1e-9).")),
                     (
                         "rout",

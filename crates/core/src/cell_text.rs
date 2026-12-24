@@ -1,7 +1,8 @@
 //! How the text of a data cell with a Set Data Style switch on fills its cell: which cells wrap
 //! (T753) or float (T214), where lines end, and how far floating text reaches. Free of fonts: the caller
 //! says how wide a character is, so the grid (egui, pixels) and the print and image export
-//! (`argos_plot`, points) follow the same rules. See `docs/spec/gui-look.md`, Set Data Style.
+//! (`argos_plot`, points) share this code; where the grid has gone further is listed in
+//! `docs/spec/gui-look.md`, Set Data Style.
 
 use crate::Worksheet;
 use crate::cellformat::{HAlign, ResolvedStyle};

@@ -290,11 +290,6 @@ pub fn sheet_image_svg(sheet: &Worksheet) -> Result<String, PlotError> {
     Ok(svg::write_svg(&sheet_image_scene(sheet, None)?))
 }
 
-/// The worksheet image as pixels, `pixels_per_point` 1 = 72 dpi (a layout page's worksheet item).
-pub fn sheet_image_raster(sheet: &Worksheet, pixels_per_point: f64) -> Result<Raster, PlotError> {
-    raster::rasterise(&sheet_image_svg(sheet)?, pixels_per_point, SystemFonts::shared())
-}
-
 /// The size in points of the picture of `selection` (the whole sheet with `None`).
 pub fn sheet_selection_image_size(
     sheet: &Worksheet,

@@ -326,7 +326,7 @@ that was meant to make one did not finish).
 |---|---|
 | `matrix new -o P --cols N --rows N --x-range=A:B --y-range=A:B --formula F` | adds a matrix to project P (made if needed) |
 | `matrix convert INPUT -o P [--xyz] [--columns A,B,C] [--layout none|x-across|y-across] [--labels none|row1|param:L] [--coords-in-first-column] [--tolerance 5] [--linear-fit] [--no-trim]` | worksheet or XYZ columns of a data file or project to a matrix |
-| `matrix convert INPUT -o P --expand N [--order rows|columns] [--columns A,B,C] [--no-trim]` | Convert to Matrix > Expand (section 7n): every N worksheet rows (columns) make one matrix row (column) |
+| `matrix convert INPUT -o P --expand N [--order rows|columns] [--columns A,B,C]` | Convert to Matrix > Expand (section 7n): every N worksheet rows (columns) make one matrix row (column) |
 | `matrix set P [--formula F] [--cols N --rows N --x-range --y-range]` | Set Values and Set Dimensions |
 | `matrix transform P transpose|flip-horizontal|flip-vertical|rotate-cw|rotate-ccw|rotate-180|expand|shrink [--cols f --rows f] [--coordinates]` | structure operations |
 | `matrix filter P average|horizontal-prewitt|vertical-prewitt|horizontal-sobel|vertical-sobel [--padding zero|map|repeat] [--in-place]` | Special Filter (section 7m), into a new matrix window or over the values |

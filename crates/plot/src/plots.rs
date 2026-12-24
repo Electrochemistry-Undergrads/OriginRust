@@ -1614,8 +1614,8 @@ pub fn color_map_range(z: &[f64]) -> Option<(f64, f64)> {
     lo.is_finite().then(|| color_levels(lo, hi))
 }
 
-/// The colour of a colour mapped symbol at `t` in 0..1: blue, cyan, green, yellow, red (a stand-in:
-/// Origin's default colour map was not measured).
+/// The generic ramp at `t` in 0..1 (hexbin, parallel, sunburst, KDE and 3D colours; not colour-mapped
+/// symbols, see `symbol_level_color`): blue, cyan, green, yellow, red (a stand-in: not measured).
 pub(crate) fn map_color(t: f64) -> argos_core::Color {
     const STOPS: [(f64, f64, f64); 5] =
         [(0.0, 0.0, 255.0), (0.0, 255.0, 255.0), (0.0, 255.0, 0.0), (255.0, 255.0, 0.0), (255.0, 0.0, 0.0)];

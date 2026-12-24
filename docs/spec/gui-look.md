@@ -1091,9 +1091,10 @@ insert/delete, and survive project saves and OPJ companions. Bare legacy OPJ sav
 omission. Explicit row heights and fitted sheet dimensions override these minimums. Label rows
 retain derived heights, and category-default edits do not create new minimums.
 Printed sheets and worksheet images use the same resolved styles,
-font metrics and enlarged rows; their existing 8 pt default scales explicit sizes by 8/9.
-Printing retains its existing omission of label rows with no text, including empty styled labels;
-native printed-layout and range rules remain T27 work.
+font metrics and enlarged rows. Worksheet images keep the 8 pt default, which scales explicit sizes
+by 8/9; printed sheets use 9 pt (graphing.md 19.8), so explicit sizes print as set. Printing keeps the
+label rows the sheet shows, empty ones too (graphing.md 19.8); worksheet pictures omit label rows with
+no text, including empty styled labels; native printed-layout and range rules remain T27 work.
 
 **Origin's dialogs (measured 2026-11-16).** F4 opens Worksheet Properties, with View, Size,
 Format, Miscellaneous, Print/Export and Script tabs (the printing/script tabs were not inspected).
@@ -1480,7 +1481,9 @@ default, as measured); text that is wider than its cell (and a number only when 
 Ellipsis "..." or None) runs on over the cells to its right while they are empty (no text or number, no graph, picture,
 sparkline or arrow) and visible, up to the first one that is not; hidden columns are skipped. Wrap Text
 works since T753 (2026-12-22, not measured), see below. The rules measured for the grid (Ellipsis, running on without
-Float, centred and right-aligned text) are not in print and image export yet: those follow T754 below. The earlier Default entry
+Float, centred and right-aligned text) are not in print and image export yet: those follow T754 below.
+Neither is the grid's running on of a cell with both a fill and a text colour (print and pictures cut it
+at its own cell), and in print a fill stays on its own cell instead of going with the text. The earlier Default entry
 was a placeholder, not an Origin measurement. The [Origin 2016 training manual](https://blog.originlab.com/ftp/dist/Origin_2016_Intermediate_Training_Manual.pdf)
 also uses Set Data Style > Rich Text for report cells. Raw captures and control lists stay local in
 `re-workspace/scratch/t59-worksheet-dialog/`; delayed initial dialog captures and the misleadingly
@@ -1503,7 +1506,7 @@ cell's height to see the effect
   line. Lines keep 4 px from both sides and follow the cell's alignment. While a cell is edited its text is
   one line.
 - **What does not show is marked.** The last line ends in "…" when more text follows, and so does a word
-  wider than the cell, as text cut in a one-line cell does: "-5 to 5" never reads as "-5".
+  wider than the cell, as a one-line cell with Ellipsis "..." does: "-5 to 5" never reads as "-5".
 - **Row height.** The switch never changes a row's height; the status bar then names Worksheet Properties >
   Miscellaneous > Resize Cells to Fit Content. That command gives a wrapped cell the height of its lines.
   A column with wrapped text keeps at least its present width: it grows only for its other cells, its
@@ -1524,25 +1527,26 @@ cell's height to see the effect
 **Print and worksheet images (T754, 2026-12-22, not measured).** Print, Print Preview, the PDF of a sheet, every
 format of Export > Worksheet as Image (whole sheet and selection) and a worksheet on a layout page draw the
 three switches by the rules above; line breaks, "…" and the room of floating text come from the same code
-(`argos_core::cell_text`). How Origin prints such cells is unknown; all of this is Argos's choice:
+(`argos_core::cell_text`). Origin prints a plain cell that does not fit as `########` (graphing.md 19.8);
+Argos knowingly differs. Wrapped, floating and rich cells were not measured; all of this is Argos's choice:
 
 - **Lines need not end at the same words as on screen.** The rules are the same, but the print has its own
-  fonts and proportions (8 pt type in columns of 50 pt), so a line can hold a word more or less.
+  fonts and proportions (printed sheets 9 pt in columns of 50.25 pt, graphing.md 19.8; pictures 8 pt in
+  50 pt; layout pages 9 pt in 50.4 pt), so a line can hold a word more or less.
 - **Row height.** A printed row is as high as before: 12 pt, more for larger type in Format Cells, or 0.75 pt for
   each pixel of a height set for the row, which Resize Cells to Fit Content does. Neither the switches nor
   `\pN()` markup make it higher. The text shows as many whole lines as that takes, centred in height, and at
   least one; type larger than the row is clipped to the cell, as in the grid. A fraction (`\fr()`) is up to 1 pt
   higher than a row of the usual height; it starts at the cell's top edge and is not clipped.
-- **What does not show is marked** with "…", in cells with and without a switch and in column heads, labels, the
-  names of the label rows and row numbers. A number of a column of the usual width is cut like that, too:
+- **What does not show is marked** with "…", in cells with and without a switch and in labels (on a layout
+  page also in column heads, label-row names and row numbers). A number of a column of the usual width is cut like that, too:
   1.23456E-10 never prints as "1.23456E-1". Where not even the mark fits it is clipped to its cell. The grid
-  marks numbers in the same way. Origin documents another way for numbers in the worksheet: rounded for display, then
-  "###" (`workbook-model.md` 6, since 2020b); neither the grid nor the print of
-  Argos does that.
-- **Row numbers.** The column of row numbers is wider, on all pages, when the last printed row has six or more
-  digits; up to row 99,999 it is 30 pt as before. It is also wider when label rows with a longer name are
-  printed, so that "Long Name" and "Comments" are whole (they were cut to "Long" and "Comm"). A parameter's
-  name is cut at 75 pt. Argos's choice.
+  draws # signs instead for an unset or "###" Ellipsis (T59); its ellipsis is for Ellipsis "..." and wrapped
+  cells. Origin documents another way for numbers in the worksheet: rounded for display, then
+  "###" (`workbook-model.md` 6, since 2020b); the print of Argos does not do
+  that, and the grid draws # signs without rounding first.
+- **Row numbers.** Printed sheets (graphing.md 19.8) and pictures have no column heads, row numbers or
+  label-row names; only a worksheet on a layout page draws them.
 - **Larger than the page.** In a column wider or a row higher than the printed area, text uses the part of the cell
   that is on the page and is marked there, a number at the right included. The rest of such a cell is not
   continued on another page. A picture has no page and shows the whole cell.

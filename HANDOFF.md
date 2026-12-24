@@ -94,7 +94,7 @@ the board already used them.
   legends draw as before.
 - **Wrap Text (T753).** Wrapped text that does not fit its cell ends in "…". Float (T214) had only stored its switch:
   the text was still cut at its own cell. It now runs on over empty cells.
-- **Print and worksheet images (T754).** Text that does not fit ends in "…", as on screen. Before, 1.23456E-10 printed as
+- **Print and worksheet images (T754).** Text that does not fit ends in "…"; the grid draws # signs by default (T59). Before, 1.23456E-10 printed as
   1.23456E-1 at the usual column width: `sheet::cut` must never return a part without the mark.
 - **Insert Variables... (T820).** A data cell's menu writes a name or number of the project, book, sheet, column or imported
   file into the cell as a fixed text or number; what the list shows is what the cell gets. Insert as Link waits for a look

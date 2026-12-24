@@ -5,8 +5,8 @@
 //! Origin documents the bin controls and that the colour stands for the number of points; the rest is
 //! Argos's own and unmeasured, and is named below and listed in the spec:
 //!
-//! - Colour: `ramp(count / max count)`, linear from 0 to the largest count, with the colour ramp of the
-//!   colour mapped scatter (`plots::map_color`: blue, cyan, green, yellow, red). Empty bins are not drawn.
+//! - Colour: `ramp(count / max count)`, linear from 0 to the largest count, with the generic colour ramp
+//!   (`plots::map_color`: blue, cyan, green, yellow, red). Empty bins are not drawn.
 //! - Outline: none, but a hairline stroke ([`HEX_SEAM_PT`]) in the fill's own colour keeps the anti-aliasing
 //!   from leaving seams between neighbours.
 //! - Regular hexagons: the binning is redone when the layer is drawn, with the real frame and axis spans, so

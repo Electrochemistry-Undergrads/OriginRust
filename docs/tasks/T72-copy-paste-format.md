@@ -63,7 +63,7 @@ Dimensions, Paste Format To > Title Dimensions and Apply Formats. The
 Origin 2016 format API measurement and clipboard behavior are in
 [graphing 26.17](../spec/graphing.md#2617-axis-dimensions-and-title-dimensions-t72-origin-2016-format-api).
 
-The first-level page Paste Format To > All remains open.
+The first-level page Paste Format To > All was enabled on 2026-12-23 (graphing 26.20).
 
 ### Legend Translation Mode
 

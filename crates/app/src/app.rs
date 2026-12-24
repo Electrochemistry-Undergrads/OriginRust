@@ -1626,14 +1626,14 @@ impl ArgosApp {
         #[cfg(not(windows))]
         {
             let pdf = if is_graph {
-                argos_plot::render_pdf(project, window)
+                argos_plot::render_print_pdf(project, window)
             } else if what == "layout page" {
                 argos_plot::render_layout_image(project, window, "pdf", 300.0)
             } else {
                 project.workbook(window).map_or(Ok(Vec::new()), |b| argos_plot::render_sheet_pdf(b.sheet(), &setup))
             };
             match pdf {
-                Ok(pdf) => match crate::winprint::print_pdf(&pdf, &setup, page, &title) {
+                Ok(pdf) => match crate::winprint::print_pdf(&pdf, &setup, page, &title, is_graph) {
                     Ok(()) => self.say(format!("Sent {title} to the default printer")),
                     Err(e) => self.message = Some((format!("Could not print the {what}"), e)),
                 },

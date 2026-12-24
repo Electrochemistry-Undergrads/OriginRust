@@ -511,6 +511,59 @@ fn find_x_and_find_y_print_the_values_of_the_standard_curve_with_limits() {
     }
 }
 
+/// The functions of the published reference (T780): listed with their parameters, fitted with the inhibitor
+/// concentration held, saved and read back.
+#[test]
+fn a_tight_binding_inhibition_is_fitted_with_the_known_concentrations_held() {
+    let (ok, list, _) = argos(&["fit", "--list"]);
+    assert!(ok);
+    for (name, params) in [
+        ("DoseResp5P", "A1, A2, LogEC50, p, s"),
+        ("OneSiteCompFitKi", "A1, A2, logKi, H1, H2"),
+        ("Nonessencial2", "Vmax, Km, Ka, alpha, beta, S"),
+        ("SquareWaveMod", "a, b, x0, duty, T"),
+        ("FraserSuzuki", "y0, xc, A, w, a3"),
+    ] {
+        let line = list.lines().find(|l| l.split_whitespace().next() == Some(name));
+        assert!(line.is_some_and(|l| l.ends_with(&format!("  {params}"))), "{name}: {line:?}");
+    }
+    let dir = scratch("tight-binding");
+    let data = dir.join("inhibition.csv");
+    let (vmax, km, ki, e, s) = (100.0, 5.0, 2.0, 1.0, 3.0);
+    let mut text = String::from("I,rate\n");
+    for i in 0..41 {
+        let x = 0.5 * f64::from(i);
+        let kap = ki * (s / km + 1.0);
+        let b: f64 = e - x - kap;
+        let y = vmax * s / (km + s) / (2.0 * e) * (b + (b * b + 4.0 * e * kap).sqrt());
+        text.push_str(&format!("{x},{}\n", y + 0.02 * (37.0 * f64::from(i)).sin()));
+    }
+    std::fs::write(&data, text).unwrap();
+    let project = dir.join("inhibition.argos");
+    let (ok, out, err) = argos(&[
+        "fit",
+        data.to_str().unwrap(),
+        "--model",
+        "competitiveinhibition",
+        "--init",
+        "Vmax=60",
+        "--fix",
+        "Km=5",
+        "--fix",
+        "E=1",
+        "--fix",
+        "S=3",
+        "--save",
+        project.to_str().unwrap(),
+    ]);
+    assert!(ok, "{err}");
+    let value = |name: &str| -> f64 { row(&out, name)[1].parse().unwrap() };
+    assert!((value("Vmax") - 100.0).abs() < 0.5 && (value("Ki") - 2.0).abs() < 0.03, "{out}");
+    assert!(out.contains("Kap = Ki*(S/Km + 1)"), "the equation is printed: {out}");
+    let p = argos_io::project_file::load(&project).unwrap();
+    assert!(p.workbooks().next().unwrap().sheets.len() > 1);
+}
+
 /// The residual analysis (T799): printed, written to columns and sheets, and drawn.
 #[test]
 fn the_residual_analysis_is_printed_drawn_and_saved() {

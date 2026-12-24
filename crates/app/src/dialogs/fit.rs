@@ -889,9 +889,10 @@ impl FitDialog {
                 match self.functions.iter().find(|f| f.name == self.function) {
                     Some(f) => {
                         let lhs = if f.category == SURFACE_CATEGORY { "z" } else { "y" };
-                        f.formula
-                            .as_deref()
-                            .map_or_else(|| "(computed in code)".to_string(), |s| format!("{lhs} = {s}"))
+                        f.formula.as_deref().map_or_else(
+                            || argos_fit::library::equation(&f.name).unwrap_or_else(|| "(computed in code)".into()),
+                            |s| format!("{lhs} = {s}"),
+                        )
                     }
                     None => String::new(),
                 }

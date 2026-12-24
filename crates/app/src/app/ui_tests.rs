@@ -40,6 +40,7 @@ mod fill_inclusive;
 mod fill_sidelines;
 mod fit_datasets;
 mod fit_find_xy;
+mod fit_library;
 mod fit_residuals;
 mod format_bar_rest;
 mod format_clip;

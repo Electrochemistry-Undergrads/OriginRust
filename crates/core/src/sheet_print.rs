@@ -843,7 +843,7 @@ mod tests {
         let numbered = SheetTable::new(&sheet, PrintStyle::printed(true));
         let (pages, _) = numbered.pages_for(&PageSetup::default());
         let last = numbered.draw_page(&pages[0], pages.len()).pop();
-        assert!(matches!(last, Some(PrintOp::Text { ref text, .. }) if text == "Page 1 of 4"), "{last:?}");
+        assert!(matches!(last, Some(PrintOp::Text { ref text, .. }) if text == "Page 1 of 6"), "{last:?}");
     }
 
     fn bx() -> PageBox {

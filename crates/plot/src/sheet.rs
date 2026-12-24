@@ -187,7 +187,7 @@ fn layer(clip: Rect, items: Vec<Item>) -> LayerScene {
 }
 
 fn check(setup: &PageSetup) -> Result<(f64, f64), PlotError> {
-    let m = setup.margins;
+    let m = setup.sheet.margins;
     if ![m.left, m.top, m.right, m.bottom].iter().all(|v| v.is_finite() && *v >= 0.0) {
         return Err(PlotError::Size("invalid print margins".into()));
     }
@@ -206,8 +206,8 @@ fn worksheet_line_height(style: argos_core::cellformat::ResolvedStyle<'_>, size:
     size * line_height_em(style.font.unwrap_or(FAMILY), style.bold, style.italic) + 2.0
 }
 
-fn sheet_table(sheet: &Worksheet) -> SheetTable<'_> {
-    SheetTable::with_metrics(sheet, PrintStyle::default(), &worksheet_line_height)
+fn sheet_table<'a>(sheet: &'a Worksheet, setup: &PageSetup) -> SheetTable<'a> {
+    SheetTable::with_metrics(sheet, PrintStyle::printed(setup.sheet.page_number), &worksheet_line_height)
 }
 
 /// Where the sheet's printed pages break on the paper of `setup` (Page Break Preview Lines, T185).
@@ -216,13 +216,13 @@ pub fn sheet_page_breaks(
     setup: &PageSetup,
 ) -> Result<argos_core::sheet_print::PageBreaks, PlotError> {
     let area = check(setup)?;
-    Ok(sheet_table(sheet).page_breaks(area.0, area.1))
+    Ok(sheet_table(sheet, setup).page_breaks(area.0, area.1))
 }
 
 /// How many pages the sheet prints on and the printed area.
 pub fn sheet_pages(sheet: &Worksheet, setup: &PageSetup) -> Result<SheetPages, PlotError> {
     let area = check(setup)?;
-    let table = sheet_table(sheet);
+    let table = sheet_table(sheet, setup);
     Ok(SheetPages { area, count: table.pages(area.0, area.1).len() })
 }
 
@@ -232,7 +232,7 @@ pub fn sheet_pages(sheet: &Worksheet, setup: &PageSetup) -> Result<SheetPages, P
 pub fn render_sheet_emf_pages(sheet: &Worksheet, setup: &PageSetup) -> Result<Vec<Vec<u8>>, PlotError> {
     let area = check(setup)?;
     let fonts = SystemFonts::shared();
-    let table = sheet_table(sheet);
+    let table = sheet_table(sheet, setup);
     let pages = table.pages(area.0, area.1);
     Ok(pages
         .iter()
@@ -250,10 +250,10 @@ fn paper_svgs<'a>(
     let fonts = SystemFonts::shared();
     let pages = table.pages(area.0, area.1);
     let n = pages.len();
-    let (pw, ph) = setup.paper_pt(0.0, 1.0);
+    let (pw, ph) = setup.for_sheet().paper_pt(0.0, 1.0);
     pages.into_iter().map(move |p| {
-        let scene =
-            scene_of(&table.draw_page_on(&p, n, area), (pw, ph), (setup.margins.left, setup.margins.top), fonts);
+        let m = setup.sheet.margins;
+        let scene = scene_of(&table.draw_page_on(&p, n, area), (pw, ph), (m.left, m.top), fonts);
         Ok(svg::write_svg(&scene))
     })
 }
@@ -261,7 +261,7 @@ fn paper_svgs<'a>(
 /// The sheet as a vector PDF, one paper-sized page per table page, the table inside the margins.
 pub fn render_sheet_pdf(sheet: &Worksheet, setup: &PageSetup) -> Result<Vec<u8>, PlotError> {
     let area = check(setup)?;
-    let table = sheet_table(sheet);
+    let table = sheet_table(sheet, setup);
     multipage::svgs_to_pdf(paper_svgs(&table, setup, area), SystemFonts::shared())
 }
 
@@ -275,7 +275,7 @@ pub fn render_sheet_raster(
 ) -> Result<Raster, PlotError> {
     let area = check(setup)?;
     let fonts = SystemFonts::shared();
-    let table = sheet_table(sheet);
+    let table = sheet_table(sheet, setup);
     let pages = table.pages(area.0, area.1);
     let slot = pages.get(page).ok_or_else(|| PlotError::Size(format!("the sheet has no page {}", page + 1)))?;
     let scene = scene_of(&table.draw_page_on(slot, pages.len(), area), area, (0.0, 0.0), fonts);
@@ -612,8 +612,17 @@ mod tests {
         ws
     }
 
+    fn sheet_margins(pt: f64) -> argos_core::page_setup::SheetPageSetup {
+        argos_core::page_setup::SheetPageSetup { margins: Margins::all(pt), ..Default::default() }
+    }
+
     fn setup() -> PageSetup {
-        PageSetup { paper: Paper::Letter, orientation: Orientation::Portrait, margins: Margins::all(72.0) }
+        PageSetup {
+            paper: Paper::Letter,
+            orientation: Orientation::Portrait,
+            margins: Margins::all(72.0),
+            sheet: argos_core::page_setup::SheetPageSetup { margins: Margins::all(72.0), ..Default::default() },
+        }
     }
 
     #[test]
@@ -625,7 +634,7 @@ mod tests {
 
     #[test]
     fn margins_that_leave_no_room_are_refused() {
-        let s = PageSetup { margins: Margins::all(400.0), ..setup() };
+        let s = PageSetup { sheet: sheet_margins(400.0), ..setup() };
         assert!(sheet_pages(&sheet(), &s).is_err());
         assert!(render_sheet_pdf(&sheet(), &s).is_err());
     }

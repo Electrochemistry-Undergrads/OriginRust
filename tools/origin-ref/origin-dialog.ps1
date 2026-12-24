@@ -48,6 +48,24 @@ public static class AfterInput {
   [DllImport("user32.dll")] public static extern bool GetCursorInfo(ref CURSORINFO ci);
   [DllImport("user32.dll")] public static extern IntPtr LoadCursor(IntPtr inst, IntPtr name);
   [DllImport("user32.dll")] public static extern bool DrawIconEx(IntPtr hdc, int x, int y, IntPtr hIcon, int w, int h, int step, IntPtr bg, int flags);
+  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  public delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr h, EnumProc p, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, StringBuilder l);
+  [DllImport("user32.dll")] public static extern bool IsWindowEnabled(IntPtr h);
+  public static string ChildList(IntPtr main) {
+    var sb = new StringBuilder();
+    EnumChildWindows(main, (c, l) => {
+      if (!IsWindowVisible(c)) return true;
+      var k = new StringBuilder(128); GetClassName(c, k, 128);
+      var t = new StringBuilder(256); SendMessage(c, 0x000D, (IntPtr)256, t);
+      sb.AppendLine(k + " enabled=" + IsWindowEnabled(c) + " text='" + t + "'");
+      return true;
+    }, IntPtr.Zero);
+    return sb.ToString();
+  }
   public static void Move(int x, int y) { SetCursorPos(x, y); }
   public static void AbsMove(int x, int y) { mouse_event(0x8001u, (uint)(x * 65536 / 1024), (uint)(y * 65536 / 768), 0, UIntPtr.Zero); }
   public static void RelMove(int dx, int dy) { mouse_event(1u, (uint)dx, (uint)dy, 0, UIntPtr.Zero); }
@@ -152,6 +170,9 @@ public static class DlgOpen {
       for ($k = 0; $k -lt [Math]::Abs([int]$xy[2]); $k++) { [Argos.AfterMouse]::mouse_event(0x800, 0, 0, [BitConverter]::ToUInt32([BitConverter]::GetBytes([int](-120 * [Math]::Sign([int]$xy[2]))), 0), [UIntPtr]::Zero); Start-Sleep -Milliseconds 150 }
       Start-Sleep -Milliseconds 600; continue
     }
+    # "@CMD:id" posts WM_COMMAND with this menu id to the main window (Print Preview is 57609); "@DUMP:path" lists its visible child windows.
+    if ($l.StartsWith('@CMD:')) { [void][Argos.AfterInput]::PostMessage($proc.MainWindowHandle, 0x111, [IntPtr][int]$l.Substring(5), [IntPtr]::Zero); Start-Sleep -Milliseconds 1500; continue }
+    if ($l.StartsWith('@DUMP:')) { [Argos.AfterInput]::ChildList($proc.MainWindowHandle) | Set-Content -LiteralPath $l.Substring(6) -Encoding UTF8; "saved " + $l.Substring(6); continue }
     if ($l.StartsWith('@MOVE:')) { $xy = $l.Substring(6) -split ','; [Argos.AfterInput]::Move([int]$xy[0], [int]$xy[1]); Start-Sleep -Milliseconds 500; continue }
     if ($l.StartsWith('@RCLICK:') -or $l.StartsWith('@DCLICK:')) {
       # "@RCLICK:x,y" right click, "@DCLICK:x,y" double click.

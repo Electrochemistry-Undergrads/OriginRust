@@ -5,7 +5,6 @@ use crate::fonts::FixedMetrics;
 use argos_core::cellformat::{CellFormat, FormatTarget, HAlign};
 use argos_core::column::{Column, ColumnData, Designation};
 use argos_core::ids::ColumnId;
-use argos_core::page_setup::{Margins, Orientation, Paper};
 use argos_core::worksheet_row_sizes::RowHeight;
 use std::num::NonZeroU16;
 
@@ -221,7 +220,7 @@ fn a_switch_that_is_off_changes_nothing() {
     let off = CellFormat { rich_text: Some(false), float: Some(false), wrap: Some(false), ..Default::default() };
     let off = sheet(LONG, off, None);
     assert_eq!(sheet_image_svg(&plain).unwrap(), sheet_image_svg(&off).unwrap());
-    let setup = PageSetup { paper: Paper::Letter, orientation: Orientation::Portrait, margins: Margins::all(72.0) };
+    let setup = PageSetup::default();
     assert_eq!(render_sheet_emf_pages(&plain, &setup).unwrap(), render_sheet_emf_pages(&off, &setup).unwrap());
 }
 

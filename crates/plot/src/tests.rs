@@ -4058,28 +4058,31 @@ fn the_display_tab_hides_data_unclips_it_and_puts_the_grid_on_top() {
 }
 
 #[test]
-fn print_svg_uses_saved_asymmetric_margins_and_rejects_invalid_setup() {
-    use argos_core::page_setup::{Margins, Orientation, Paper};
+fn a_graph_prints_stretched_onto_the_whole_paper_with_its_text_the_same_size() {
+    use argos_core::page_setup::{Margins, Paper};
+    // Origin 2016 to "Microsoft Print to PDF": a 360 x 360 pt page on Letter went onto 612 x 792,
+    // the layer at the same percentages (17.91, 11.58, 68.16 x 71.83), fonts 18 and 22 pt as before.
     let (mut p, g) = project(Template::Line, vec![0., 1.], vec![vec![0., 1.]]);
     let page = &mut p.graph_mut(g).unwrap().page;
-    page.width_pt = 400.;
-    page.height_pt = 200.;
+    page.width_pt = 360.;
+    page.height_pt = 360.;
     p.page_setup.paper = Paper::Letter;
-    p.page_setup.orientation = Orientation::Auto;
-    p.page_setup.margins = Margins { left: 36., right: 72., top: 100., bottom: 80. };
-    // 792x612 landscape; available 684x432; the 2:1 graph is 684x342 at (36,145).
+    let (printed, paper) = graph_on_paper(&p, g).unwrap();
+    assert_eq!(paper, (612., 792.), "a square page lies portrait");
+    let (before, after) = (p.graph(g).unwrap(), printed.graph(g).unwrap());
+    assert_eq!((after.page.width_pt, after.page.height_pt), paper);
+    assert_eq!(after.layers[0].frame, before.layers[0].frame);
     let svg = print_svg(&p, g).unwrap();
-    let d = doc(&svg);
-    let root = d.root_element();
-    assert_eq!(root.attribute("viewBox"), Some("0 0 792 612"));
-    let placement = root.descendants().find(|n| n.has_tag_name("g") && n.attribute("transform").is_some()).unwrap();
-    assert_eq!(placement.attribute("transform"), Some("translate(36 145) scale(1.71)"));
+    assert_eq!(doc(&svg).root_element().attribute("viewBox"), Some("0 0 612 792"));
+    let sizes = |svg: &str| -> Vec<String> {
+        let d = doc(svg);
+        d.descendants().filter_map(|n| n.attribute("font-size").map(str::to_string)).collect()
+    };
+    assert_eq!(sizes(&svg), sizes(&render_svg(&p, g).unwrap()));
+    // The margins of Page Setup play no part.
+    p.page_setup.margins = Margins::all(1000.);
+    assert_eq!(print_svg(&p, g).unwrap(), svg);
     assert!(render_print_pdf(&p, g).unwrap().starts_with(b"%PDF-"));
-    for m in [Margins::all(-1.), Margins::all(f64::NAN), Margins::all(f64::INFINITY), Margins::all(1000.)] {
-        p.page_setup.margins = m;
-        assert!(render_print_pdf(&p, g).is_err(), "{m:?}");
-    }
-    p.page_setup.margins = Margins::all(72.);
     for width in [0., -1., f64::NAN, f64::INFINITY] {
         p.graph_mut(g).unwrap().page.width_pt = width;
         assert!(render_print_pdf(&p, g).is_err(), "{width}");

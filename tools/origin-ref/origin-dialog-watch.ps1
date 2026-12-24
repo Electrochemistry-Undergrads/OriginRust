@@ -43,6 +43,8 @@ public static class DlgWin {
   [DllImport("user32.dll")] public static extern int GetDlgCtrlID(IntPtr h);
   [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string cls, string title);
+  public static IntPtr FindTop(string title) { return FindWindow(null, title); }
   public static List<IntPtr> Tops(uint pid) {
     var r = new List<IntPtr>();
     EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p); if (p == pid && IsWindowVisible(h)) r.Add(h); return true; }, IntPtr.Zero);
@@ -138,6 +140,38 @@ function Dump-Controls([IntPtr]$dlg, [string]$file) {
   }
   $lines | Set-Content -LiteralPath $file -Encoding UTF8
 }
+function Save-Screen([string]$file) {
+  $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+  Save-Rect ([pscustomobject]@{ Left = 0; Top = 0; Right = $b.Width; Bottom = $b.Height }) $file
+  [DlgWin]::Tops([uint32]$OriginPid) | ForEach-Object { [DlgWin]::Cls($_) + " title='" + [DlgWin]::Text($_) + "'" } |
+    Set-Content -LiteralPath "$file.windows.txt" -Encoding UTF8
+}
+# "@P:path.pdf" in the Print dialog: presses OK only when the chosen printer is "Microsoft Print to PDF"
+# (it asks for a file, so nothing reaches paper), then answers its Save dialog with the path.
+function Print-ToPdf([IntPtr]$dlg, [string]$path) {
+  $combo = [DlgWin]::Children($dlg) | Where-Object { [DlgWin]::Cls($_) -eq 'ComboBox' -and [DlgWin]::IsWindowVisible($_) } | Select-Object -First 1
+  $printer = if ($null -ne $combo) { [DlgWin]::Text($combo) } else { '' }
+  if ($printer -ne 'Microsoft Print to PDF') { return "refused: the chosen printer is '$printer'" }
+  if (Test-Path -LiteralPath $path) { return "refused: $path exists" }
+  $m = [DlgWin]::ClickButton($dlg, 'OK')
+  for ($k = 0; $k -lt 60; $k++) {
+    Start-Sleep -Milliseconds 250
+    $save = [DlgWin]::FindTop('Save Print Output As')
+    if ($save -ne [IntPtr]::Zero) {
+      Start-Sleep -Milliseconds 1000
+      # The file name goes into the dialog's edit box and Save is clicked by message, so another
+      # program's window in front does not matter.
+      $edit = [DlgWin]::Children($save) | Where-Object { [DlgWin]::Cls($_) -eq 'Edit' -and [DlgWin]::IsWindowVisible($_) } | Select-Object -First 1
+      if ($null -eq $edit) { [void][DlgWin]::PostMessage($save, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero); return 'no file name box in the Save dialog; cancelled' }
+      [void][DlgWin]::SendMessage($edit, 0x000C, [IntPtr]::Zero, ($path -replace '/', '\'))
+      [void][DlgWin]::ClickButton($save, '&Save')
+      for ($j = 0; $j -lt 80 -and -not (Test-Path -LiteralPath $path); $j++) { Start-Sleep -Milliseconds 250 }
+      Start-Sleep -Milliseconds 3000
+      return "printed to $path"
+    }
+  }
+  return "$m, but no Save dialog appeared"
+}
 function Click-At([IntPtr]$dlg, [string]$kind, [int]$x, [int]$y) {
   $d = New-Object DlgWin+RECT; [void][DlgWin]::GetWindowRect($dlg, [ref]$d)
   [void][DlgWin]::SetCursorPos($d.Left + $x, $d.Top + $y); Start-Sleep -Milliseconds 150
@@ -162,6 +196,11 @@ $nextClick = (Get-Date).AddSeconds(4)
 if ($MenuClicks -ne '') {
   Start-Sleep -Milliseconds 4000
   foreach ($p in ($MenuClicks -split ';')) {
+    # "C:id" posts WM_COMMAND with this menu id to Origin's main window (File > Print is 57607).
+    if ($p.StartsWith('C:')) {
+      $main = [DlgWin]::Tops([uint32]$OriginPid) | Where-Object { [DlgWin]::Text($_) -like 'Origin*' } | Select-Object -First 1
+      [void][DlgWin]::PostMessage($main, 0x111, [IntPtr][int]$p.Substring(2), [IntPtr]::Zero); Start-Sleep -Milliseconds 1500; continue
+    }
     # "K:keys" sends keys (SendKeys notation, for example K:^3 for Ctrl+3) instead of a click.
     if ($p.StartsWith('K:')) { [System.Windows.Forms.SendKeys]::SendWait($p.Substring(2)); Start-Sleep -Milliseconds 700; continue }
     # "G:x1,y1,x2,y2" drags with the left button held; "DC:x,y" double-clicks.
@@ -219,6 +258,16 @@ if ($StepsFile -ne '') {
       if ($a.StartsWith('@')) {
         $kind = $a.Substring(1, 1); $arg = $a.Substring(3)
         if ($kind -eq 'W') { Start-Sleep -Milliseconds ([int]$arg); continue }
+        if ($kind -eq 'F') { Save-Screen $arg; continue }  # the whole primary screen and a list of the process's windows
+        if ($kind -eq 'P') { $m = Print-ToPdf $dlg $arg; "$name $m" | Add-Content (Join-Path $out 'actions.txt'); continue }
+        if ($kind -eq 'M') {
+          # "@M:id" posts this menu command to the main window and goes on with the dialog it opens.
+          $main = [DlgWin]::Tops([uint32]$OriginPid) | Where-Object { [DlgWin]::Text($_) -like 'Origin*' } | Select-Object -First 1
+          [void][DlgWin]::PostMessage($main, 0x111, [IntPtr][int]$arg, [IntPtr]::Zero); Start-Sleep -Milliseconds 2000
+          $n = Find-Dialog
+          if ($n -ne [IntPtr]::Zero) { $dlg = $n; [void][DlgWin]::SetWindowPos($dlg, [IntPtr]::new(-1), 0, 0, 0, 0, 0x0003) }
+          continue
+        }
         if ($kind -eq 'T') { $ti = $arg -split ',', 2; $m = [DlgWin]::SetEdit($dlg, [int]$ti[0], $ti[1]); "$name $m" | Add-Content (Join-Path $out 'actions.txt'); Start-Sleep -Milliseconds 500; continue }
         if ($kind -eq 'B') { $m = [DlgWin]::ClickButton($dlg, $arg); "$name $m" | Add-Content (Join-Path $out 'actions.txt'); Start-Sleep -Milliseconds 800; continue }
         if ($kind -eq 'C') { $ci = $arg -split ','; $m = [DlgWin]::PickCombo($dlg, [int]$ci[0], [int]$ci[1]); "$name $m" | Add-Content (Join-Path $out 'actions.txt'); Start-Sleep -Milliseconds 500; continue }

@@ -724,8 +724,15 @@ Origin's `wexpand2m`: a matrix that was stored in a text file with fewer columns
   closes when that sheet is gone. A selected column that was removed meanwhile is left out.
 - The long name of the new book is the workbook's, as for Direct. Origin leaves it empty.
 
-**Direct and filters** (measured 2026-12-24, not built): Origin's `w2m` also skips the rows that a filter hides. Its Y
-range is still the one of all rows: rows 3 and 4 of 4 gave Y from 1 to 4. Argos's Direct converts them.
+**Direct and filters** (measured 2026-12-24 in ten sheets): Origin's `w2m` also skips the rows that a filter hides, and so
+does Argos (tests in `crates/core/tests/matrix_expand.rs`).
+
+- Coordinates that are counted run from 1 to the number of the last row shown: rows 2 and 4 of 5 give Y from 1 to 4.
+- Coordinates read from the first column are those of the rows shown, and must be evenly spaced among themselves.
+- With the coordinates across the columns in the first row, the first row *shown* is read. When a filter hides row 1,
+  that row stays among the data as well.
+- A filter that hides every row is refused.
+- Not measured: the conversion of XYZ columns with a filter (Argos uses all rows).
 
 ## 8. What was not verified, and what is left
 

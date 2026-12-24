@@ -117,7 +117,7 @@ impl Project {
 
     /// Converts columns of a worksheet to a new matrix book (Convert to Matrix > Direct) and
     /// returns its id. With no `columns` every column of the sheet is converted. The book's long
-    /// name is the workbook's.
+    /// name is the workbook's. Rows that the sheet's filter hides are skipped.
     pub fn worksheet_to_matrix(
         &mut self,
         book: WindowId,
@@ -126,7 +126,9 @@ impl Project {
         opts: &W2mOptions,
     ) -> Result<WindowId, ProjectError> {
         let (cols, long) = self.columns_to_convert(book, sheet, columns)?;
-        let m = matrix_convert::worksheet_to_matrix(&cols, opts, "MSheet1")?;
+        let longest = cols.iter().map(|c| c.len()).max().unwrap_or(0);
+        let shown = self.workbook(book).and_then(|b| b.sheets.get(sheet)?.shown_rows(longest));
+        let m = matrix_convert::shown_rows_to_matrix(&cols, shown.as_deref(), opts, "MSheet1")?;
         Ok(self.adopt_matrix_book(&long, vec![m]))
     }
 

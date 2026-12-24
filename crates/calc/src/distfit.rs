@@ -789,6 +789,11 @@ pub fn standard_quantile(family: Family, shape: f64, p: f64) -> f64 {
 /// for a small shape and a small `p` the answer is found here by bisection on `ln x`, with the lower-tail
 /// series `p ~ x^a / Gamma(a + 1)` as the starting bracket.
 fn gamma_quantile(shape: f64, p: f64) -> f64 {
+    if shape >= GAMMA_NORMAL_SHAPE && p > 0.0 && p < 1.0 {
+        // The inverse of what `gamma_cdf_sf` does there; the search below would take seconds.
+        let root = std_normal().inverse_cdf(p) / (3.0 * shape.sqrt()) - 1.0 / (9.0 * shape);
+        return shape + shape * (3.0 * root.ln_1p()).exp_m1();
+    }
     let dist = Gamma::new(shape, 1.0).expect("positive shape");
     let x0 = dist.inverse_cdf(p);
     let accurate = |x: f64| {
@@ -1067,6 +1072,13 @@ fn band_half_width(family: Family, params: &[f64], data: &[f64], level: f64) -> 
             Box::new(move |p| {
                 // d ln q / d a at a fixed p: -(dF/da) / (f(q) q), on the standard form (scale 1).
                 let q = gamma_quantile(a, p);
+                if a >= GAMMA_NORMAL_SHAPE {
+                    // q = a + z sqrt(a), so d ln q / d a = (1 + z / (2 sqrt(a))) / q: the density below would
+                    // be a difference of huge numbers.
+                    let ga = (1.0 + (q - a) / (2.0 * a)) / q;
+                    let gt = 1.0 / theta;
+                    return k * (ga * ga * v11 + 2.0 * ga * gt * v12 + gt * gt * v22).max(0.0).sqrt();
+                }
                 let h = 1e-5 * a.max(1e-3);
                 let dfda = (gamma_cdf_sf(a + h, 1.0, q).0 - gamma_cdf_sf(a - h, 1.0, q).0) / (2.0 * h);
                 let density_times_q = (a * q.ln() - q - ln_gamma(a)).exp();
@@ -1122,5 +1134,23 @@ mod score_tests {
         let blom = probplot_with(Family::Normal, &data, None, Scores::Blom).unwrap();
         assert_eq!(blom.positions, Scores::Blom.positions(5));
         assert_eq!(probplot(Family::Normal, &data, None).unwrap().positions, plotting_positions(5));
+    }
+
+    /// Nearly equal numbers give a huge gamma shape. The quantiles there used to take seconds each.
+    #[test]
+    fn gamma_quantiles_of_a_huge_shape_are_exact_and_quick() {
+        let start = std::time::Instant::now();
+        for shape in [1e4, 1e6, 1e8, 9e8, 1e9, 1e12, 1e15] {
+            for p in [1e-6, 0.01, 0.3, 0.5, 0.9, 0.999999] {
+                let q = gamma_quantile(shape, p);
+                let (back, _) = gamma_cdf_sf(shape, 1.0, q);
+                // A step of one unit in the last place of q moves p by about eps * sqrt(shape). Below the switch
+                // to the cube root the function itself loses digits: it subtracts terms of size shape * ln(shape).
+                let lost = if shape < GAMMA_NORMAL_SHAPE { f64::EPSILON * shape * shape.ln() } else { 0.0 };
+                let tolerance = (1e-8 + lost) * p + 4.0 * f64::EPSILON * shape.sqrt();
+                assert!((back - p).abs() < tolerance, "shape {shape}, p {p}: {back}");
+            }
+        }
+        assert!(start.elapsed().as_secs() < 20, "{:?}", start.elapsed());
     }
 }

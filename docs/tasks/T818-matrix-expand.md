@@ -28,7 +28,6 @@ replaces the grey "Extract", which was a misreading: the owner looked at Origin'
 
 ## Left
 
-- Direct (`w2m`) skips rows that a filter hides, as measured in Origin; Argos's Direct does not yet (matrices 7n).
 - Recalculate (None or Auto), which one search summary names for Origin's window.
 - The matrix window is slow with thousands of columns, because `matrix_view.rs` lays out every column in each frame.
   Older than this task (T755 met it with 2000 x 2000), but Expand reaches it easily: one number turns a tall sheet

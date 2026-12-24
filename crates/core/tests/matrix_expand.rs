@@ -124,3 +124,43 @@ fn hidden_columns_and_masked_cells_are_converted_and_filtered_rows_are_skipped()
     assert!(m.values()[6..].iter().all(|v| v.is_nan()));
     assert_eq!(report.notes(), ["the last matrix row got only 1 of 2 worksheet rows, the rest is empty"]);
 }
+
+/// Direct with a filter, against what Origin's `w2m` gave (2026-12-24): the rows shown, the ranges, the labels.
+#[test]
+fn direct_skips_filtered_rows_as_origin_does() {
+    use argos_core::matrix_convert::{LabelSource, W2mOptions, XyLayout, shown_rows_to_matrix};
+    let nan = f64::NAN;
+    let sheet = |v: [[f64; 5]; 3]| -> Vec<Column> {
+        (1..)
+            .zip(v)
+            .map(|(id, v)| Column::new(ColumnId(id), "C", Designation::Y, ColumnData::numeric(v.to_vec())))
+            .collect()
+    };
+    let run = |cols: &[Column], shown: &[usize], opts: &W2mOptions| {
+        shown_rows_to_matrix(&cols.iter().collect::<Vec<_>>(), Some(shown), opts, "M").map_err(|e| e.to_string())
+    };
+    let ranges = |m: &MatrixSheet| (m.x_from, m.x_to, m.y_from, m.y_to);
+    let plain = sheet([[1.0, 2.0, 3.0, 4.0, 5.0], [11.0, 12.0, nan, 14.0, 15.0], [21.0, 22.0, nan, 24.0, 25.0]]);
+    let m = run(&plain, &[1, 3], &W2mOptions::default()).unwrap();
+    assert_eq!((m.rows, m.cols, ranges(&m)), (2, 3, (1.0, 3.0, 1.0, 4.0)));
+    assert_eq!(m.values(), [2.0, 12.0, 22.0, 4.0, 14.0, 24.0]);
+    let m = run(&plain, &[1, 2, 3, 4], &W2mOptions { trim: false, ..Default::default() }).unwrap();
+    assert_eq!((m.rows, ranges(&m)), (4, (1.0, 3.0, 1.0, 5.0)));
+    assert!(run(&plain, &[], &W2mOptions::default()).unwrap_err().contains("hides every row"));
+
+    let labels = W2mOptions { layout: XyLayout::XAcrossColumns, labels: LabelSource::FirstRow, ..Default::default() };
+    let m = run(&plain, &[1, 2, 3, 4], &labels).unwrap();
+    assert_eq!((m.rows, ranges(&m), m.value(0, 0)), (4, (2.0, 22.0, 1.0, 4.0), 2.0), "row 2 is label and data");
+
+    let both = W2mOptions { coords_in_first_column: true, ..labels };
+    let coords = sheet([[0.0, 10.0, 20.0, 30.0, 40.0], [1.0, 11.0, 21.0, 31.0, 41.0], [2.0, 12.0, 22.0, 32.0, 42.0]]);
+    let m = run(&coords, &[1, 2, 3], &both).unwrap();
+    assert_eq!((m.rows, ranges(&m)), (3, (11.0, 12.0, 10.0, 30.0)));
+    assert!(run(&coords, &[0, 1, 3, 4], &both).unwrap_err().contains("not evenly spaced"), "10, 30, 40");
+    let column = W2mOptions { labels: LabelSource::None, ..both };
+    let m = run(&coords, &[0, 1, 2], &column).unwrap();
+    assert_eq!((m.rows, ranges(&m)), (3, (1.0, 2.0, 0.0, 20.0)));
+    let m = run(&coords, &[0, 1, 2], &W2mOptions { layout: XyLayout::YAcrossColumns, ..column }).unwrap();
+    assert_eq!(((m.rows, m.cols), ranges(&m)), ((2, 3), (0.0, 20.0, 1.0, 2.0)));
+    assert_eq!(m.values(), [1.0, 11.0, 21.0, 2.0, 12.0, 22.0]);
+}

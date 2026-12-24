@@ -202,7 +202,9 @@ impl FilterManager {
             .resizable(false)
             .open(&mut open)
             .show(ctx, |ui| {
-                edit_form(ui, edit);
+                // The buttons stay in reach in a low window.
+                let room = (ctx.content_rect().height() - 120.0).max(120.0);
+                egui::ScrollArea::vertical().max_height(room).show(ui, |ui| edit_form(ui, edit));
                 ui.separator();
                 ui.horizontal(|ui| {
                     ui.add_enabled(false, push(egui::Button::new("Load...")));

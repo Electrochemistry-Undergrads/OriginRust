@@ -51,8 +51,8 @@ struct Bound {
 }
 
 pub(super) struct PeakResultsForm {
-    /// Only the first `first` peaks are integrated.
-    some_peaks: bool,
+    /// Off: only the first `first` peaks are integrated.
+    all_peaks: bool,
     first: usize,
     window: Window,
     left: f64,
@@ -75,7 +75,7 @@ pub(super) struct PeakResultsForm {
 impl Default for PeakResultsForm {
     fn default() -> Self {
         PeakResultsForm {
-            some_peaks: false,
+            all_peaks: true,
             first: 1,
             window: Window::Auto,
             left: 1.0,
@@ -119,10 +119,9 @@ impl PeakResultsForm {
             });
         }
         ui.horizontal(|ui| {
-            ui.label("Peaks to Integrate");
-            ui.radio_value(&mut self.some_peaks, false, "All");
-            ui.radio_value(&mut self.some_peaks, true, "First");
-            ui.add_enabled(self.some_peaks, DragValue::new(&mut self.first).range(1..=10_000));
+            let name = ui.label("Number of Ranges to Integrate");
+            ui.add_enabled(!self.all_peaks, DragValue::new(&mut self.first).range(1..=10_000)).labelled_by(name.id);
+            ui.checkbox(&mut self.all_peaks, "All Peaks").on_hover_text("Off: only the first peaks, by row");
         });
         ui.horizontal_top(|ui| {
             ui.label("Integration Window Width");
@@ -132,16 +131,16 @@ impl PeakResultsForm {
                 if self.window == Window::Fixed {
                     ui.indent("pa_fixed_width", |ui| {
                         ui.horizontal(|ui| {
-                            ui.label("Left Half Width");
-                            ui.add(number(&mut self.left, 0.0..=f64::MAX));
+                            let name = ui.label("Left Half Width");
+                            ui.add(number(&mut self.left, 0.0..=f64::MAX)).labelled_by(name.id);
                             ui.checkbox(&mut self.same, "Same");
                         });
                         if self.same {
                             self.right = self.left;
                         }
                         ui.horizontal(|ui| {
-                            ui.label("Right Half Width");
-                            ui.add_enabled(!self.same, number(&mut self.right, 0.0..=f64::MAX));
+                            let name = ui.label("Right Half Width");
+                            ui.add_enabled(!self.same, number(&mut self.right, 0.0..=f64::MAX)).labelled_by(name.id);
                         });
                     });
                 }
@@ -176,12 +175,14 @@ impl PeakResultsForm {
         ui.separator();
         ui.label(egui::RichText::new("Peak Fitting Bounds").strong());
         ui.horizontal(|ui| {
-            ui.label("Preset Bounds by");
-            egui::ComboBox::from_id_salt("pa_bounds_by").selected_text(self.bounds_by.name()).show_ui(ui, |ui| {
+            let name = ui.label("Preset Bounds by");
+            let list = egui::ComboBox::from_id_salt("pa_bounds_by").selected_text(self.bounds_by.name());
+            let list = list.show_ui(ui, |ui| {
                 for by in [BoundsBy::None, BoundsBy::Difference, BoundsBy::Percentage] {
                     ui.selectable_value(&mut self.bounds_by, by, by.name());
                 }
             });
+            list.response.labelled_by(name.id);
         });
         if self.bounds_by == BoundsBy::None {
             return;
@@ -193,9 +194,9 @@ impl PeakResultsForm {
             ui.label("Upper");
             ui.end_row();
             for (b, name) in self.bounds.iter_mut().zip(["Center", "Width", "Height(Area)"]) {
-                ui.checkbox(&mut b.on, format!("{name}{unit}"));
-                ui.add_enabled(b.on, number(&mut b.lower, 0.0..=f64::MAX));
-                ui.add_enabled(b.on, number(&mut b.upper, 0.0..=f64::MAX));
+                let tick = ui.checkbox(&mut b.on, format!("{name}{unit}"));
+                ui.add_enabled(b.on, number(&mut b.lower, 0.0..=f64::MAX)).labelled_by(tick.id);
+                ui.add_enabled(b.on, number(&mut b.upper, 0.0..=f64::MAX)).labelled_by(tick.id);
                 ui.end_row();
             }
         });
@@ -215,8 +216,8 @@ impl PeakResultsForm {
         ui.checkbox(&mut p.gravity_center, "Peak Gravity Center");
         let mut with_number = |t: &mut Ticked, label: &str, range: std::ops::RangeInclusive<f64>| {
             ui.horizontal(|ui| {
-                ui.checkbox(&mut t.on, label);
-                ui.add_enabled(t.on, number(&mut t.value, range));
+                let tick = ui.checkbox(&mut t.on, label);
+                ui.add_enabled(t.on, number(&mut t.value, range)).labelled_by(tick.id);
             });
         };
         with_number(&mut self.width_at, "Width At(% of peak maximum)", 0.01..=99.99);
@@ -248,7 +249,7 @@ impl PeakResultsForm {
 
     pub(super) fn integral(&self, baseline: bool) -> IntegralSpec {
         IntegralSpec {
-            first: self.some_peaks.then_some(self.first),
+            first: (!self.all_peaks).then_some(self.first),
             from_zero: baseline && self.integral.from_zero,
             ..self.integral
         }

@@ -12,7 +12,7 @@ use super::frame::{
 use crate::buttons::{PushButton as _, push};
 use argos_core::analysis::{
     AlsOptions, Apodization, BaselineStat, ChainBaseline, ChainOptions, FindMethod, FindOptions, FitBaseline,
-    FsdOptions, PeakBaselineSpec, PeakChainSpec, PeakFitSpec, PeakShape,
+    FsdOptions, LimitMode, PeakBaselineSpec, PeakChainSpec, PeakFitSpec, PeakShape,
 };
 use argos_core::analysis::{
     AnovaSpec, BinSize, CorrelationSpec, CrosstabSpec, DiscSort, DiscreteFreqSpec, FreqOptions, FriedmanSpec,
@@ -2144,15 +2144,14 @@ impl AnalysisDialog {
             }
             "Fit Peaks" => {
                 ui.horizontal(|ui| {
-                    ui.label("Function");
-                    egui::ComboBox::from_id_salt("pa_fit_function").selected_text(self.chain_fit.name()).show_ui(
-                        ui,
-                        |ui| {
-                            super::peak_results::shape_items(ui, |ui, s| {
-                                ui.selectable_value(&mut self.chain_fit, s, s.name());
-                            });
-                        },
-                    );
+                    let name = ui.label("Function");
+                    let list = egui::ComboBox::from_id_salt("pa_fit_function").selected_text(self.chain_fit.name());
+                    let list = list.show_ui(ui, |ui| {
+                        super::peak_results::shape_items(ui, |ui, s| {
+                            ui.selectable_value(&mut self.chain_fit, s, s.name());
+                        });
+                    });
+                    list.response.labelled_by(name.id);
                 });
                 ui.checkbox(&mut self.chain_fit_linear, "Sloped baseline in the fit");
                 // A function per peak, in the order found; peaks beyond the list take the Function
@@ -2522,7 +2521,11 @@ impl AnalysisDialog {
                         fsd: self.chain_fsd.then_some(self.fsd),
                         ..FindOptions::default()
                     },
-                    limits: self.chain_results.limits(),
+                    // The other goals do not show the page of the window and quantities.
+                    limits: match self.chain_goal {
+                        ChainGoal::Integrate => self.chain_results.limits(),
+                        _ => LimitMode::Baseline,
+                    },
                 },
                 integrate: self.chain_goal == ChainGoal::Integrate,
                 fit: (self.chain_goal == ChainGoal::Fit).then(|| PeakFitSpec {
@@ -2534,7 +2537,10 @@ impl AnalysisDialog {
                     properties: self.chain_results.properties(),
                     parameters: self.chain_results.parameters(),
                 }),
-                integral: self.chain_results.integral(self.chain_baseline != ChainBaselineKind::None),
+                integral: match self.chain_goal {
+                    ChainGoal::Integrate => self.chain_results.integral(self.chain_baseline != ChainBaselineKind::None),
+                    _ => Default::default(),
+                },
             }),
             AnalysisKind::Statistics => {
                 let mut spec = self.stats.desc.clone();

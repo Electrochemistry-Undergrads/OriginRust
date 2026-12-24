@@ -74,6 +74,7 @@ mod object_hsl;
 mod object_rgb;
 mod offset_multipliers;
 mod parallel;
+mod peak_results;
 mod power;
 mod recent;
 mod recent_lists;
@@ -2465,7 +2466,8 @@ fn peak_analyzer_fits_the_found_peaks_with_voigt() {
     for _ in 0..4 {
         click(&mut h, "Next");
     }
-    assert!(has_label(&h, "Voigt"), "the Fit Peaks page offers Voigt");
+    h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Function").click();
+    settle(&mut h);
     click(&mut h, "Voigt");
     // The first peak gets its own function, Gauss; the second keeps Voigt.
     click(&mut h, "Add Peak Function");

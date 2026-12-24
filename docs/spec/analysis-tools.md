@@ -565,7 +565,8 @@ Steps, in order:
    zero (the baseline), found by linear interpolation between two points, but never beyond the valley
    (the point nearest the baseline) between it and the neighbouring peak, so overlapping peaks share
    the valley as their common limit and their areas add up to the area under both. With the half
-   height option the limits are the points where the curve falls to half the peak height.
+   height option the limits are the points where the curve falls to half the peak height. Fixed windows and
+   windows between anchor points: 11.9.
 4. Result per peak: row of the peak point, centre (X of the peak point), height above the baseline,
    area (trapezoids between the two limits, including the interpolated end pieces), area percent (share
    of the sum of all areas), FWHM (interpolated half-height crossings inside the limits), left and right
@@ -577,7 +578,8 @@ Steps, in order:
    not sorted" and changes nothing. The area of a positive peak is positive whichever way X runs
    (Origin's `integ1` gives a negative area for falling X, section 1; the table here follows the
    fit columns instead, so the two sets of columns have one sign).
-5. Multi-peak fit (own model, Origin's functions): a sum of Gauss, Lorentz or Voigt peaks plus a
+5. Multi-peak fit (own model, Origin's functions): a sum of Gauss, Lorentz or Voigt peaks (or of the other
+   functions of Origin's Peak Analyzer, 11.9) plus a
    constant or sloped baseline, parameters `y0`, `m`, then `xc`, `w`, `A` per peak (Voigt: `xc`, `A`,
    `wG`, `wL`, Origin's order), in Origin's parameterisation (Gauss `A/(w sqrt(pi/2))
    exp(-2((x-xc)/w)^2)`, FWHM `w sqrt(ln 4)`; Lorentz `2A/pi * w/(4(x-xc)^2+w^2)`, FWHM `w`; Voigt
@@ -607,15 +609,13 @@ checked against Origin: the choice of limits itself, the automatic baseline, the
 and the multi-peak fit (it is tested against closed-form data in `multipeak.rs` and in the core and
 CLI tests, not against Origin's Peak Analyzer fit).
 
-Not done: anchor points chosen on a graph, a second-derivative-zero baseline, the wizard's
-interactive preview, separate widths or shapes per peak, constraints, and fitting inside a row range
-other than the request's range.
+Not done: the wizard's interactive preview, and parameters shared between peaks or held fixed.
 
 Command line: `argos analyze peaks FILE [--method local-max|window|first-derivative|second-derivative]
 [--smooth N] [--min-width W] [--baseline none|end-points|minima|anchors] [--baseline-points N]
-[--anchors X1:Y1,X2:Y2] [--limits baseline|half-height] [--integrate] [--fit gauss|lorentz|voigt]
+[--anchors X1:Y1,X2:Y2] [--limits baseline|half-height|anchor-points] [--integrate] [--fit FUNCTION]
 [--fit-shapes F1,F2,...]
-[--fit-baseline constant|linear]`, together with the existing `--points`, `--min-height`, `--count`,
+[--fit-baseline constant|linear]` and the options of 11.9, together with the existing `--points`, `--min-height`, `--count`,
 `--direction`. Without any chain option the plain peak finder of section 7 runs. Window: Analysis >
 Analyze Peaks... (command line `--show analysis:peak-chain`).
 
@@ -708,14 +708,14 @@ Measured in Origin 2016 (`re-workspace/scratch/t04v/v1` and `v2`, `tools/origin-
 
 **A function per peak** (Argos's own layout; Origin's Fit Control window, where the Pro version sets a
 function per peak, was not opened): the Fit Peaks page's "Function per peak" list (Add Peak Function,
-one entry per peak in the order found, "Same as above" or Gauss, Lorentz, Voigt) and
+one entry per peak in the order found, "Same as above" or one of the functions of 11.9) and
 `argos analyze peaks --fit F --fit-shapes F1,F2,...` give peak *k* its own function; peaks beyond the
 list take the Function (`--fit`). Each peak keeps its own parameters (`xc1 w1 A1 xc2 A2 wG2 wL2` for a
 Gauss and a Voigt), the note names them in order ("Gauss+Voigt fit of 2 peaks") and the fitted
 column's comment says the same. `--fit-shapes` needs `--fit`.
 
-Not done: constraints between peaks, and Origin's own Peak Analyzer Fit Peaks (Pro) page, which was
-not opened (11.1).
+Not done: parameters shared between peaks. Origin's own Fit Peaks (Pro) page was not opened (11.1);
+its published page is followed in 11.9.
 
 ### 11.3 Multiple Peak Fit (T128, 2026-11-17, not measured)
 
@@ -733,7 +733,7 @@ Argos (`crates/app/src/dialogs/multipeak.rs`, the chain of 11 with given centres
 
 - From a graph the active data plot is the input; from a worksheet with one Y column selected, a
   line graph of it is made first (its own undo step "Plot"). Peak Function: Gauss (default, as
-  Origin's tutorial picks), Lorentz or Voigt.
+  Origin's tutorial picks) or another function of 11.9.
 - Get Points uses the graph's Data Reader (turned on while picking): a click pins a point; a
   double-click outside the Get Points window, or Enter, picks the pinned point of the input plot.
   The window lists the centres (X, Y); Remove Last undoes a pick; a point already picked is not
@@ -1011,6 +1011,89 @@ Next to Find Peaks, Finish.
   data (Origin's data had none), a baseline that is not constant listed row by row in Plot_Data1 (Origin's
   constant one is two points at the first and last X, as Argos), a limit between rows interpolated on the
   data, and all columns of Integration_Result1 designated Y. The Find and Fit goals keep `PeakAnalysis1`.
+
+### 11.9 Further quantities, windows, functions, bounds and properties (T800, not measured)
+
+This follows OriginLab's published pages Peak Analyzer: Integrate Peaks, Fit Peaks and Find Peaks, the page
+of each Peak Analyzer function, and the FAQ on a missing gravity centre. Nothing here was compared with a
+running Origin. Everything is off by default: the default sheets and limits are those of 11.1 and 11.8.
+
+**Integrate Peaks** (`IntegralSpec` in `crates/core/src/analysis/peakresults.rs`):
+
+- More columns, after Height in `Integration_Result1` and after the limits in the command line's table: *Curve
+  Area* (the whole curve from the baseline or from Y = 0; the same for every peak of a column or region), *Left
+  Half Width* and *Right Half Width* (from the centre to the crossing at half height below and above it in
+  X; their sum is FWHM) and *Centroid* (`int x F / int F` over the integrated stretch, exact for the straight
+  pieces between the points; empty when the area is only the rounding of parts that cancel).
+- **Fix Width For All Peaks** (`--window-width LEFT:RIGHT`): from the centre less the left half width to the
+  centre plus the right one, in X units, cut at the ends of the data. The curve is interpolated at the two
+  ends. Windows may overlap; a point in two windows counts in both areas (Argos's reading). FWHM and the half
+  widths then come from the curve up to the valleys, not from the window.
+- **Width by Anchor Points** (`--limits anchor-points`): from the nearest baseline anchor on the left of the
+  centre to the nearest one on the right, or to the end of the data. It needs a baseline made of anchor points.
+- **Integrate From Y=0** (`--from-zero`): areas, percentages, centroid and the running area use the data
+  instead of the corrected curve. Heights, widths and limits stay those above the baseline.
+- **Number of Ranges to Integrate** (`--first-peaks N`): the first N peaks in row order, of every region. The
+  limits are those found with all peaks.
+- For falling X the percentages are positive now, as the areas are; they were negative before.
+
+**Functions.** The fit takes each of the 28 functions of Origin's Peak Analyzer (`crates/fit/src/peak_shapes.rs`):
+Gauss, Lorentz, Voigt, Asym2Sig, Bigaussian, BWF, CCE, ConsGaussian, DoniachSunjic, ECS, FraserSuzuki, GaussAmp,
+Gaussian, Gaussian_LorenCross, GaussMod, GCAS, HVL, InvsPoly, LogNormal, PearsonVII, PsdVoigt1, PsdVoigt2, Pulse,
+SchulzFlory, Sine, SineDamp, SineSqr, Weibull3. The formulas, parameter names and their order are the published
+ones; `y0` (and the slope `m`) belong to all peaks together. FraserSuzuki is taken from its help page, because
+the function file is defective (fdf-format.md).
+
+- Starting values come from the found centre, height, FWHM and the two half widths, which tell to which side a
+  peak leans (Argos's own; Origin's starting values are not published).
+- Widths stay above 1e-4 of their start. Amplitudes stay at 0 or above for ECS, PearsonVII, Sine, SineDamp and
+  Pulse, where Origin's functions have that bound. More bounds keep a function defined (PearsonVII: m from
+  0.501 to 170).
+- The peaks of ConsGaussian share `w1` and `w2`. With one peak `w2` is held at 0, since one centre cannot tell
+  the two apart.
+- LogNormal and SchulzFlory refuse a peak at X of 0 or below; the five functions above refuse a negative one.
+- *Fit center* and *Fit height* are the maximum of the curve, which is beside `xc` for a skewed function.
+- A name that ends in a digit gets two underscores before the peak number: `w1__2` is `w1` of peak 2.
+- The sheet **Peak_Parameters1** (and the command line) lists every parameter with its standard error when a peak
+  is not Gauss, Lorentz or Voigt, or on request (`--parameters`). The layout is Argos's own.
+
+**Preset Bounds** (Find Peaks page, goal Fit Peaks; `--center-bounds`, `--width-bounds`, `--amplitude-bounds`,
+`--bounds-percent`): how far the centre, every width parameter and the height or area may go below and above
+their starting values, as differences or as percentages of the size of the starting value. The page does not
+say what a percentage of a centre refers to; Argos takes the centre's own value. Shape parameters
+(asymmetry, mixing) have no preset bounds. A width bound with ConsGaussian is refused.
+
+**Properties** (Fit Peaks page; `--properties`, `--width-at`, `--area-above`, `--area-to`), columns after *Fit area %*
+with Origin's report names (`crates/fit/src/peak_properties.rs`), all without the baseline:
+
+| Column | Value |
+|---|---|
+| Area FitT, Area FitTP | the integral of the fitted function from the first to the last X, and its share of the sum over the peaks |
+| Area Intg, Area IntgP | the trapezoid area of the fitted peak at the X of the data, and its share |
+| Center Grvty | `m1' = int x F / int F` |
+| WidthAtP (p%), AreaAbove (p%) | the width at, and the area above, p % of the height |
+| CumArea (d) | the area from minus infinity to the maximum plus d |
+| Variance, Moment3, Moment4 | the central moments `m2`, `m3`, `m4` |
+| Skew, Excess | `m3 / m2^1.5`, `m4 / m2^2 - 3` |
+| Resolution | `(xc2 - xc1) / (0.5 (w1 + w2))` to the next peak in X; empty for the last one |
+
+Integrals run from minus to plus infinity, in closed form where there is one and by adaptive quadrature
+otherwise (Origin's Accurate Mode; there is no Speed Mode). A value that does not exist stays empty, and a
+note says so: moments of Lorentz, Voigt and the pseudo-Voigts, of PearsonVII with a small `m`, and the
+area of BWF, DoniachSunjic and the sines. Origin's FAQ says the same of the gravity centre of PearsonVII.
+The page does not define the *constructed base widths* of Resolution. Argos takes the distance between the feet of
+the tangents at the steepest points of both sides (4 standard deviations for a Gauss).
+
+**Checked** against mpmath (all properties of 25 functions, `tools/peak-shapes-ref.py`; relative error below
+1e-9), scipy (`curve_fit` of two GaussMod peaks, `tools/peak-shapes-fit-ref.py`) and numpy (windows, half widths,
+centroid, `tools/peak-integration-ref.py`). Every function except the sines finds three noisy peaks again.
+
+**Not measured**, only Origin can tell: the exact long names of the new Integration_Result columns except
+*Centroid* (read in a published picture), what Origin does with overlapping fixed windows, its starting values, what a
+percentage bound of the centre refers to, and the base width of Resolution.
+
+**Not done:** Adjust on Preview Graph, Show Integrated Area and Peak Index Tag, the integral curve destinations,
+Y Maximum, Speed Mode, the choice and order of the default columns, and shared or fixed parameters between peaks.
 
 ## 12. Data manipulation tools and Median Filter (Argos's own rules, not measured, except 12.1 to 12.3)
 

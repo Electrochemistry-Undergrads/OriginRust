@@ -2267,14 +2267,14 @@ fn process_capability_runs_from_the_command_line() {
     );
     let (ok, out, err) =
         argos(&["analyze", "capability", file, "--y", "v", "--usl", "20", "--model", "weibull", "--no-graph"]);
-    assert!(ok && out.contains("Weibull fit") && out.contains("percentile method"), "{err} {out}");
+    assert!(ok && out.contains("Weibull fit") && out.contains("Z-score method"), "{err} {out}");
     let (ok, _, err) = argos(&["analyze", "capability", file, "--y", "v"]);
     assert!(!ok && err.contains("specification limit"), "{err}");
     // Box-Cox (T419, section 36): fitted lambda, Cpm with a target.
     let args = ["analyze", "capability", file, "--y", "v", "--lsl", "5", "--usl", "20", "--model", "boxcox"];
     let (ok, out, err) = argos(&[&args[..], &["--cpm-target", "12", "--no-graph"]].concat());
     assert!(
-        ok && out.contains("Box-Cox lambda") && out.contains("maximum likelihood") && out.contains("Cpm ="),
+        ok && out.contains("Box-Cox lambda") && out.contains("rounded to a multiple of 0.5") && out.contains("Cpm ="),
         "{err} {out}"
     );
     let (ok, out, err) = argos(&[&args[..], &["--lambda", "0.5"]].concat());
@@ -2337,9 +2337,38 @@ fn process_capability_runs_from_the_command_line() {
     // One-sided lower bounds (T525).
     let (ok, out, err) =
         argos(&["analyze", "capability", file, "--y", "v", "--lsl", "5", "--usl", "20", "--one-sided"]);
-    assert!(ok && out.contains("lower bounds (one-sided"), "{err} {out}");
+    assert!(ok && out.contains("bounds (one-sided"), "{err} {out}");
     let (ok, _, err) = argos(&["analyze", "capability", file, "--y", "v", "--usl", "20", "--lambda", "0.5"]);
     assert!(!ok && err.contains("--model boxcox"), "{err}");
+    // T775: the further estimates and definitions.
+    let base = ["analyze", "capability", file, "--y", "v", "--lsl", "5", "--usl", "20", "--no-graph"];
+    for (more, want) in [
+        (&["--within", "median", "--moving-range", "3"][..], "median moving range of 3 over d4"),
+        (&["--within", "mssd", "--raw-within"], "within sigma 1.183 (root of the mean squared successive difference)"),
+        (&["--subgroup", "3", "--within", "ranges"], "R bar / d2 of subgroups of 3"),
+        (&["--subgroup", "2"], "pooled deviation of subgroups of 2 over c4"),
+        (&["--subgroup", "2", "--between", "mssd"], "both together"),
+        (&["--mean", "12.5", "--sigma", "1.25"], "Cpk 2, Ppk"),
+        (&["--tolerance", "8", "--unbias-overall"], "/ 8 s"),
+        (&["--cpm-target", "12"], "P value (mean = target)"),
+        (&["--model", "weibull", "--nonnormal", "iso"], "percentile method (ISO)"),
+        (&["--model", "boxcox", "--exact-lambda"], "(least deviation)"),
+    ] {
+        let (ok, out, err) = argos(&[&base[..], more].concat());
+        assert!(ok && out.contains(want), "{more:?}: {err} {out}");
+    }
+    for (more, want) in [
+        (&["--between", "ranges"][..], "needs 2 or more subgroups"),
+        (&["--subgroup", "2", "--within", "mssd"], "for single values"),
+        (&["--moving-range", "30"], "2 to 25"),
+        (&["--tolerance", "0"], "above 0"),
+        (&["--exact-lambda"], "--model boxcox"),
+        (&["--within", "x"], "--within takes"),
+        (&["--model", "weibull", "--sigma", "1"], "normal model"),
+    ] {
+        let (ok, _, err) = argos(&[&base[..], more].concat());
+        assert!(!ok && err.contains(want), "{more:?}: {err}");
+    }
 }
 
 /// Rare event charts (spec `statistics.md` section 35, T364).

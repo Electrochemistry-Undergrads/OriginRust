@@ -127,10 +127,7 @@ give 52.5). Argos refuses points that do not fall on the grid with an error that
 measured for one set and is not copied).
 
 Other gridding methods of Origin (random: Renka-Cline, Shepard, thin plate spline; sparse) are not implemented.
-For scattered points Argos has its own method, `scatter_to_matrix`: Delaunay triangulation (Bowyer-Watson, up to
-20 000 points) read off a regular grid by linear interpolation, `4 * sqrt(n)` nodes on each side (at least 50, at
-most 250) over the bounding box; nodes outside the convex hull are missing. It is used by contour plots of XYZ
-columns and is not meant to reproduce any Origin method.
+Contour plots of scattered points need no matrix (section 6, "From XYZ columns").
 
 ### Matrix to worksheet (Origin's `m2w`)
 
@@ -243,12 +240,59 @@ titles default to the X and Y labels of the matrix (long name and units in paren
 
 ### From XYZ columns
 
-XYZ columns on a regular grid are first made into a matrix (section 5) and drawn as above, as a contour plot or a
-heat map. Scattered points are triangulated and read off a grid (section 5) and drawn as a contour plot only; a
-heat map of scattered points is refused. Origin draws such data with its own "triangular contour" template
-(`TRICONTOUR`), which paints the triangles themselves; Argos's grid gives jagged edges at the border of the hull
-where the grid cells with a missing corner are left out. Not compared with an Origin picture (the Origin run
-that was meant to make one did not finish).
+XYZ columns that fill a regular grid (at least two columns and two rows, a value in every cell) are first made into a
+matrix (section 5) and drawn as above, as a contour plot or a heat map. A heat map of other points is refused.
+
+A contour of other points, a grid with a gap among them, is drawn on triangles (`calc/tricontour.rs`,
+`core/contour_mesh.rs`, `plot/field/mesh.rs`; T784). This follows the algorithm OriginLab publishes for contours of
+worksheet data ([W:origin-help/create-contour-graph], "Algorithm for Creating a Contour from a Worksheet"):
+
+- **Triangles:** the Delaunay triangulation of the points in the plane of X and Y, with X and Y as they are (Origin
+  since 2016; [W:quick-help/contour_surface_from_xyz_look_different_in_2016]). The plot ends at the outermost points
+  (Data Boundary). The tests of the triangulation are exact, so ranges of X and Y that differ by many powers of ten
+  give the true triangles too.
+- **Lines:** a level crosses a side of a triangle when one end is above it and the other is not; an end exactly on the
+  level counts as below (the published rule lowers it by 1e-15). The crossing is at
+  `x_i + (x_j - x_i) / (z_j - z_i) * (z_c - z_i)`, and the same for Y. A line runs from triangle to triangle through
+  the sides they share, from border to border or round in a loop. The crossings are joined by straight lines.
+- **Fill:** each triangle is cut along the level lines, so the bands meet the lines exactly. A value that is on a level
+  but for rounding (0.2 on a level of 0.20000000000000018) leaves no hole.
+- **Range of the levels:** from the lowest and the highest data point. (Up to T784 Argos read the surface off a grid of
+  50 to 250 places, which cut off peaks between the places and left steps at the border.) A value that is beyond an end
+  of the scale by its rounding only is in the scale, in heat maps and contours of matrices too: 0.3 is not below an
+  automatic lower end of 0.30000000000000004.
+- **Values outside levels set by hand** have the colours of the ends of the colour scale.
+- **Show Grid Lines** draws the triangles, **Show Data Points** the points ([W:origin-help/pd-dialog-colormapcontour-tab]).
+- **Custom Boundary** ([W:origin-help/pd-dialog-contourinfo-tab]) takes an X and a Y column, whose rows in order are the
+  corners of an outline. Fill, lines and triangles are cut along it. The levels, the axes and the data points are not
+  changed by it. It does not reach beyond the data: the help describes filling the space between the data and a
+  boundary only together with smoothing (for the Layer Boundary), which Argos does not have.
+- **Angle and radius** (Polar Contour) are first turned into `x = r cos(angle)`, `y = r sin(angle)`, as published, so
+  points all round the circle leave no open wedge. A boundary is then an angle and a radius too. Nothing is drawn below
+  the lower limit of the radius axis: the hole in the middle stays empty, as in the other polar plots (Argos's choice).
+  A full grid of angles and radii is drawn as Origin does it (measured, 7k).
+- **A, B and C** (Ternary Contour) are first placed in an equilateral triangle. A boundary takes three columns.
+
+Argos's own choices, where the published pages say nothing: rows without X, Y or Z are left out; rows at the same place
+are averaged (measured in Origin for XYZ Surface Area, analysis-tools.md section 18, and for a regular grid, section 5);
+full grids keep the drawing of matrices until their triangles are shown or a boundary is set; the triangles are drawn in
+the colour and half the width of the level lines, the points as 3 pt dots in the same colour; rows of a boundary without
+two numbers are left out, and a boundary of fewer than three points does nothing. When the ranges of X and Y differ by
+more than about 1e13, the points are on one line as far as the numbers can tell; each is then first divided by its
+range. A triangle along the border with less than 1e-10 of the whole area is left out: it is there only because points
+of a straight border are off it by their rounding. The 2D Integrate gadget reads the triangles at 50 to 250 places on
+each side.
+
+Points on one line, or fewer than three, are refused with the reason.
+
+**In the app:** Plot Details lists the contour under its layer and opens on it: the tab Color Map/Contours has Color
+Fill, Show Grid Lines and Show Data Points; Contouring Info has Data Boundary and Custom Boundary with its columns.
+**Command line:** `argos matrix plot` with `--show-triangles`, `--show-points` and `--boundary X,Y`.
+
+**Checked** against scipy (the triangles, also of 1000 points with ranges in the ratio 1024 and 3000 points with 16384;
+the values between the points, the crossings and the length of the lines) and shapely (the areas inside a boundary),
+`tools/tricontour-ref.py`. Not measured in Origin: which diagonal it takes where four points are on one circle, points
+at the same place, the look of the triangles and points, whether a line is drawn along the boundary.
 
 ## 7. Command line (`argos matrix`)
 
@@ -262,7 +306,7 @@ that was meant to make one did not finish).
 | `matrix filter P average|horizontal-prewitt|vertical-prewitt|horizontal-sobel|vertical-sobel [--padding zero|map|repeat] [--in-place]` | Special Filter (section 7m), into a new matrix window or over the values |
 | `matrix to-sheet P [--method direct|xyz] [--layout ...] [--y-const-first] [--skip-missing] [--export FILE]` | matrix to a new worksheet |
 | `matrix stats P` | n, missing, mean, sd, min, max, sum |
-| `matrix plot INPUT -o fig.png [-t contour|contour-lines|heatmap] [--xyz X,Y,Z] [--major N --minor N --z-min --z-max] [--lines|--no-lines] [--labels] [--no-scale] [--palette ...] [--save P]` | heat map or contour plot of a matrix or of XYZ columns |
+| `matrix plot INPUT -o fig.png [-t contour|contour-lines|heatmap] [--xyz X,Y,Z] [--major N --minor N --z-min --z-max] [--lines|--no-lines] [--labels] [--show-triangles] [--show-points] [--boundary X,Y] [--no-scale] [--palette ...] [--save P]` | heat map or contour plot of a matrix or of XYZ columns |
 
 `--matrix` and `--sheet` choose a matrix window and sheet. Results are saved back to the project (or to `-o`);
 saving as `.opj` stores the matrix books in the Origin project too (T472: sheets, size, numbers, X/Y range; the
@@ -534,11 +578,12 @@ to 0 is filled.
 - Polar Contour theta(X) r(Y) and r(X) theta(Y) take three selected worksheet columns. The first
   item reads them as angle (degrees), radius and Z; the second as radius, angle and Z.
 - They make a colour-fill contour (the Contour - Color Fill template's levels, palette and colour
-  scale, section 6) in Origin's polar page and layer (graphing 14.18). The points are triangulated in
-  the angle-radius plane, and every vertex is drawn through the polar layer's mapping, so the bands
-  follow the circle. It is one undo step ("New graph").
+  scale, section 6) in Origin's polar page and layer (graphing 14.18). A full grid of angles and radii is
+  drawn cell by cell, and every vertex goes through the polar layer's mapping, so the bands follow the
+  circle; other points are drawn on triangles (section 6). It is one undo step ("New graph").
 - **Argos choices:**
   - Edges between vertices are straight on the page, so a coarse grid shows facets.
+  - The middle below the lower limit of the radius axis stays empty, on triangles too.
   - As Origin's: north up and clockwise, no level lines, the reversed rainbow (`FieldPalette::RainbowReversed`,
     gray above and black below), the radius axis from the smallest radius, and a grid whose angles stop one even
     step short of 360 closed round the circle (`FieldGrid::wrap_full_circle`).
@@ -551,9 +596,8 @@ to 0 is filled.
 - **Ternary Contour (T226):** takes four selected columns, the compositions A, B and C (any common
   total; each point is normalized to fractions) and a value Z. It makes the same colour-fill contour
   in Origin's ternary layer (graphing 14.20), whose frame is narrowed to the field templates' frame
-  so that the colour scale fits. The points are gridded over the fractions of A and B, and each
-  vertex is drawn through the ternary mapping (`FieldSource::Ternary`). Argos choice: grid cells
-  along the side opposite B show steps; Origin's layout and levels are not measured.
+  so that the colour scale fits. The points are joined by triangles where they stand in the layer
+  (`FieldSource::Ternary`, section 6), so the sides are smooth. Origin's layout and levels are not measured.
 
 ## 7l. Plot > Profile (T234, 2026-11-20, not measured)
 
@@ -675,7 +719,7 @@ short column and one text cell.
 ## 8. What was not verified, and what is left
 
 - Not run in Origin: XYZ gridding of scattered data
-  by any of Origin's methods; Origin's triangular contour picture; Origin's minor-tick, line-label and
+  by any of Origin's methods; Origin's minor-tick, line-label and
   colour-scale-title details; contour plots of data with missing values; reversed-axis matrices in plots.
 - Stage 2 (app): the matrix window (cells, column and row headers with coordinates, sheet tabs), menus for matrix
   windows (Matrix, Plot > Contour, Image), dialogs (Set Values, Dimensions, Convert, Plot Details levels tab),

@@ -10,6 +10,7 @@
 //! grid cell qualify); which one is taken changes the area of a curved surface, and Origin's choice was not
 //! measured. The areas of the cases measured, all of them symmetric under that choice, are reproduced to 1e-15.
 
+use crate::predicates::{in_circle, orient};
 use std::collections::HashMap;
 
 /// Why no area could be computed.
@@ -60,6 +61,32 @@ pub struct SurfaceArea {
 /// The area of the surface through the points `(x[i], y[i], z[i])`; rows with a missing (NaN or infinite)
 /// coordinate are skipped and counted, rows with equal X and Y are merged with the mean of their Z.
 pub fn xyz_surface_area(x: &[f64], y: &[f64], z: &[f64]) -> Result<SurfaceArea, XyzAreaError> {
+    let MergedPoints { xy, z: zs, merged, skipped } = merge_points(x, y, z)?;
+    let tris = delaunay(&xy)?;
+    let mut area = 0.0;
+    let mut flat = 0.0;
+    for t in &tris {
+        let [a, b, c] = t.map(|i| (xy[i].0, xy[i].1, zs[i]));
+        let u = (b.0 - a.0, b.1 - a.1, b.2 - a.2);
+        let v = (c.0 - a.0, c.1 - a.1, c.2 - a.2);
+        let cross = (u.1 * v.2 - u.2 * v.1, u.2 * v.0 - u.0 * v.2, u.0 * v.1 - u.1 * v.0);
+        area += 0.5 * (cross.0 * cross.0 + cross.1 * cross.1 + cross.2 * cross.2).sqrt();
+        flat += 0.5 * cross.2.abs();
+    }
+    Ok(SurfaceArea { area, projected_area: flat, points: xy.len(), triangles: tris.len(), merged, skipped })
+}
+
+/// The different (X, Y) positions of three columns.
+pub(crate) struct MergedPoints {
+    pub xy: Vec<(f64, f64)>,
+    /// The mean Z of each position.
+    pub z: Vec<f64>,
+    pub merged: usize,
+    pub skipped: usize,
+}
+
+/// Leaves out rows with a missing (NaN or infinite) coordinate and merges rows with equal X and Y.
+pub(crate) fn merge_points(x: &[f64], y: &[f64], z: &[f64]) -> Result<MergedPoints, XyzAreaError> {
     if x.len() != y.len() || x.len() != z.len() {
         return Err(XyzAreaError::LengthMismatch);
     }
@@ -91,44 +118,21 @@ pub fn xyz_surface_area(x: &[f64], y: &[f64], z: &[f64]) -> Result<SurfaceArea, 
         return Err(XyzAreaError::TooFewPoints(pts.len()));
     }
     let merged = used - pts.len();
-    let xy: Vec<(f64, f64)> = pts.iter().map(|p| (p.0, p.1)).collect();
-    let zs: Vec<f64> = pts.iter().map(|p| p.2 / p.3 as f64).collect();
-    let tris = delaunay(&xy)?;
-    let mut area = 0.0;
-    let mut flat = 0.0;
-    for t in &tris {
-        let [a, b, c] = t.map(|i| (xy[i].0, xy[i].1, zs[i]));
-        let u = (b.0 - a.0, b.1 - a.1, b.2 - a.2);
-        let v = (c.0 - a.0, c.1 - a.1, c.2 - a.2);
-        let cross = (u.1 * v.2 - u.2 * v.1, u.2 * v.0 - u.0 * v.2, u.0 * v.1 - u.1 * v.0);
-        area += 0.5 * (cross.0 * cross.0 + cross.1 * cross.1 + cross.2 * cross.2).sqrt();
-        flat += 0.5 * cross.2.abs();
-    }
-    Ok(SurfaceArea { area, projected_area: flat, points: pts.len(), triangles: tris.len(), merged, skipped })
+    let xy = pts.iter().map(|p| (p.0, p.1)).collect();
+    let z = pts.iter().map(|p| p.2 / p.3 as f64).collect();
+    Ok(MergedPoints { xy, z, merged, skipped })
 }
 
-/// Twice the signed area of the triangle `a, b, c` (positive when counterclockwise).
-fn orient(a: (f64, f64), b: (f64, f64), c: (f64, f64)) -> f64 {
-    (b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0)
-}
-
-/// Positive when `d` is inside the circle through the counterclockwise triangle `a, b, c`.
-fn in_circle(a: (f64, f64), b: (f64, f64), c: (f64, f64), d: (f64, f64)) -> f64 {
-    let (ax, ay) = (a.0 - d.0, a.1 - d.1);
-    let (bx, by) = (b.0 - d.0, b.1 - d.1);
-    let (cx, cy) = (c.0 - d.0, c.1 - d.1);
-    let (a2, b2, c2) = (ax * ax + ay * ay, bx * bx + by * by, cx * cx + cy * cy);
-    ax * (by * c2 - b2 * cy) - ay * (bx * c2 - b2 * cx) + a2 * (bx * cy - by * cx)
-}
+/// A triangle at the border thinner than this part of the whole area is rounding noise in the coordinates.
+const SLIVER: f64 = 1e-10;
 
 /// The Delaunay triangulation of distinct points: triangles as indices into `points`, each counterclockwise.
 /// Points that are not distinct are the caller's business (see [`xyz_surface_area`], which merges them). Where
 /// points are cocircular, one of the valid triangulations is returned.
 ///
-/// Bowyer-Watson insertion inside a far-away super triangle, on coordinates scaled to the unit square; the
-/// result is checked by the area of the triangles against the area of the convex hull, and a failed check (a
-/// hull triangle lost to the super triangle, or rounding in the circle test) is retried with a larger super
-/// triangle and the other insertion order.
+/// Bowyer-Watson insertion with exact tests, so that ranges of X and Y that differ by many powers of ten give the
+/// true triangles too. Points of a straight border that are off it by the rounding of their coordinates would
+/// give slivers there; those are left out.
 pub fn delaunay(points: &[(f64, f64)]) -> Result<Vec<[usize; 3]>, XyzAreaError> {
     if points.len() < 3 {
         return Err(XyzAreaError::TooFewPoints(points.len()));
@@ -146,42 +150,39 @@ pub fn delaunay(points: &[(f64, f64)]) -> Result<Vec<[usize; 3]>, XyzAreaError> 
     }
     let (cx, cy) = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
     let unit: Vec<(f64, f64)> = points.iter().map(|p| ((p.0 - cx) / scale, (p.1 - cy) / scale)).collect();
-    let hull = convex_hull_area(&unit);
     // Collinear: every point on the line through the two farthest apart (relative tolerance).
-    if hull <= 1e-13 {
+    if convex_hull_area(&unit) <= 1e-13 {
         return Err(XyzAreaError::Collinear);
     }
-    for (factor, reversed) in [(1e3, false), (1e5, true), (1e4, false), (1e6, true)] {
-        let mut order = serpentine_order(&unit);
-        if reversed {
-            order.reverse();
-        }
-        if let Some(tris) = bowyer_watson(&unit, &order, factor) {
-            let flat: f64 = tris.iter().map(|t| 0.5 * orient(unit[t[0]], unit[t[1]], unit[t[2]]).abs()).sum();
-            if (flat - hull).abs() <= 1e-9 * hull {
-                return Ok(tris);
-            }
-        }
-    }
-    Err(XyzAreaError::NoTriangulation)
+    // A power of two changes no digit of the coordinates.
+    let factor = 2f64.powi(-(scale.log2().floor().clamp(-1022.0, 1022.0) as i32));
+    let exact: Vec<(f64, f64)> = points.iter().map(|p| (p.0 * factor, p.1 * factor)).collect();
+    bowyer_watson(&exact, &insertion_order(&unit)).ok_or(XyzAreaError::NoTriangulation)
 }
 
-/// Insertion order that keeps consecutive points close: vertical strips of about sqrt(n/2) per side, walked up and
-/// down alternately. The point-location walk starts at the last triangle made, so near points keep it short.
-fn serpentine_order(unit: &[(f64, f64)]) -> Vec<usize> {
+/// Insertion order that is quick for large sets: rounds, the first of a few points and each later one about twice as
+/// large, so that a new point changes few triangles (a grid put in column by column changes long fans of them).
+/// Within a round consecutive points are close: vertical strips of about sqrt(n/2) points, walked up and down
+/// alternately. The point-location walk starts at the last triangle made, so near points keep it short.
+fn insertion_order(unit: &[(f64, f64)]) -> Vec<usize> {
     // Small sets keep the row order (cocircular ties then fall as the measured Origin results do).
     if unit.len() <= 2000 {
         return (0..unit.len()).collect();
     }
-    let strips = ((unit.len() as f64 / 2.0).sqrt().ceil() as usize).max(1);
-    let strip = |p: &(f64, f64)| (((p.0 + 0.5) * strips as f64).floor().max(0.0) as usize).min(strips - 1);
-    let mut order: Vec<usize> = (0..unit.len()).collect();
-    order.sort_by(|&a, &b| {
-        let (sa, sb) = (strip(&unit[a]), strip(&unit[b]));
-        let ord = unit[a].1.total_cmp(&unit[b].1);
-        sa.cmp(&sb).then(if sa % 2 == 0 { ord } else { ord.reverse() }).then(a.cmp(&b))
+    // A fixed scramble of the index: half of the points are in the last round, a quarter in the one before.
+    let last = unit.len().ilog2() - 4;
+    let round = |i: usize| last - ((i as u64 + 1).wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 20).trailing_zeros().min(last);
+    let mut order: Vec<(u32, usize, usize)> = Vec::with_capacity(unit.len());
+    for i in 0..unit.len() {
+        let round = round(i);
+        let strips = ((unit.len() >> (last - round + 1)) as f64 / 2.0).sqrt().ceil().max(1.0);
+        order.push((round, (((unit[i].0 + 0.5) * strips).floor().max(0.0)).min(strips - 1.0) as usize, i));
+    }
+    order.sort_by(|&(ra, sa, a), &(rb, sb, b)| {
+        let up = unit[a].1.total_cmp(&unit[b].1);
+        (ra, sa).cmp(&(rb, sb)).then(if sa % 2 == 0 { up } else { up.reverse() }).then(a.cmp(&b))
     });
-    order
+    order.into_iter().map(|(.., i)| i).collect()
 }
 
 /// Area of the convex hull (Andrew's monotone chain).
@@ -211,16 +212,17 @@ fn convex_hull_area(p: &[(f64, f64)]) -> f64 {
         .abs()
 }
 
-struct Mesh {
-    /// Vertex coordinates: the points, then the three super-triangle corners.
-    v: Vec<(f64, f64)>,
+/// The triangles made so far. Outside each side of the border is a triangle whose third corner is a point at infinity
+/// (the index after the last point).
+struct Mesh<'a> {
+    v: &'a [(f64, f64)],
     tris: Vec<[usize; 3]>,
     alive: Vec<bool>,
     /// Directed edge (a, b) of a live triangle -> that triangle.
     edge: HashMap<(usize, usize), usize>,
 }
 
-impl Mesh {
+impl Mesh<'_> {
     fn add(&mut self, t: [usize; 3]) -> usize {
         let id = self.tris.len();
         self.tris.push(t);
@@ -239,49 +241,89 @@ impl Mesh {
         }
     }
 
-    /// A live triangle that contains `p` (inside or on its boundary), walking from `start`.
-    fn locate(&self, p: (f64, f64), start: usize) -> Option<usize> {
+    fn orient(&self, a: usize, b: usize, q: (f64, f64)) -> f64 {
+        orient(self.v[a], self.v[b], q)
+    }
+
+    /// The side of triangle `t` that is a side of the border, when its third corner is at infinity. Outside is on
+    /// its left.
+    fn border(&self, t: usize) -> Option<(usize, usize)> {
+        let t = self.tris[t];
+        (0..3).find(|&k| t[k] == self.v.len()).map(|k| (t[(k + 1) % 3], t[(k + 2) % 3]))
+    }
+
+    /// Whether `q` is inside the circle through the corners of `t`. With a corner at infinity the circle is the
+    /// outer side of the border, and the side itself without its ends.
+    fn circle_holds(&self, t: usize, q: (f64, f64)) -> bool {
+        let Some((a, b)) = self.border(t) else {
+            let [a, b, c] = self.tris[t].map(|i| self.v[i]);
+            return in_circle(a, b, c, q) > 0.0;
+        };
+        let turn = self.orient(a, b, q);
+        let (a, b) = (self.v[a], self.v[b]);
+        let within = |a: f64, b: f64, q: f64| (a.min(b)..=a.max(b)).contains(&q);
+        turn > 0.0 || (turn == 0.0 && q != a && q != b && within(a.0, b.0, q.0) && within(a.1, b.1, q.1))
+    }
+
+    /// A live triangle whose circle holds `q`, walking from `start` (which has no corner at infinity).
+    fn locate(&self, q: (f64, f64), start: usize) -> Option<usize> {
         let mut t = start;
-        if !self.alive[t] {
-            t = (0..self.tris.len()).rev().find(|&i| self.alive[i])?;
-        }
         for _ in 0..self.tris.len() + 8 {
-            let tri = self.tris[t];
-            let mut moved = false;
-            for k in 0..3 {
-                let (a, b) = (tri[k], tri[(k + 1) % 3]);
-                if orient(self.v[a], self.v[b], p) < 0.0
-                    && let Some(&n) = self.edge.get(&(b, a))
-                {
-                    t = n;
-                    moved = true;
-                    break;
-                }
-            }
-            if !moved {
+            if self.border(t).is_some() {
                 return Some(t);
             }
-        }
-        // The walk cycled (rounding): scan.
-        (0..self.tris.len()).find(|&i| {
-            self.alive[i] && {
-                let t = self.tris[i];
-                (0..3).all(|k| orient(self.v[t[k]], self.v[t[(k + 1) % 3]], p) >= 0.0)
+            let tri = self.tris[t];
+            let next = (0..3).map(|k| (tri[k], tri[(k + 1) % 3])).find(|&(a, b)| self.orient(a, b, q) < 0.0);
+            match next {
+                Some((a, b)) => t = self.edge[&(b, a)],
+                None => return Some(t),
             }
-        })
+        }
+        (0..self.tris.len()).find(|&t| self.alive[t] && self.circle_holds(t, q))
+    }
+
+    /// Takes away triangles at the border that are only there because the points of a straight border are a rounding
+    /// error off it.
+    fn drop_slivers(&mut self) {
+        let twice = |m: &Self, t: usize| {
+            let t = m.tris[t];
+            m.orient(t[0], t[1], m.v[t[2]])
+        };
+        let inner = |m: &Self, t: usize| m.alive[t] && m.border(t).is_none();
+        let whole: f64 = (0..self.tris.len()).filter(|&t| inner(self, t)).map(|t| twice(self, t)).sum();
+        let mut todo: Vec<usize> = (0..self.tris.len()).filter(|&t| self.alive[t] && !inner(self, t)).collect();
+        while let Some(outer) = todo.pop() {
+            let Some((v, u)) = self.border(outer).filter(|_| self.alive[outer]) else { continue };
+            let t = self.edge[&(u, v)];
+            if self.border(t).is_some() || twice(self, t) > SLIVER * whole {
+                continue;
+            }
+            let w = self.tris[t].into_iter().find(|&w| w != u && w != v).expect("three corners");
+            let length = |a: usize, b: usize| (self.v[a].0 - self.v[b].0).hypot(self.v[a].1 - self.v[b].1);
+            let between = length(u, v) >= length(v, w).max(length(w, u));
+            if between && [(w, v), (u, w)].iter().all(|e| inner(self, self.edge[e])) {
+                self.remove(outer);
+                self.remove(t);
+                todo.extend([(v, w), (w, u)].map(|(a, b)| self.add([a, b, self.v.len()])));
+            }
+        }
     }
 }
 
-fn bowyer_watson(p: &[(f64, f64)], order: &[usize], factor: f64) -> Option<Vec<[usize; 3]>> {
+/// `None` when the points are all on one line, or one of them is there twice.
+fn bowyer_watson(p: &[(f64, f64)], order: &[usize]) -> Option<Vec<[usize; 3]>> {
     let n = p.len();
-    let m = factor;
-    let mut mesh = Mesh { v: p.to_vec(), tris: Vec::new(), alive: Vec::new(), edge: HashMap::with_capacity(n * 6) };
-    mesh.v.extend([(0.0, m), (-m, -m), (m, -m)]);
-    let mut last = mesh.add([n + 1, n + 2, n]);
-    // (n + 1, n + 2, n) is counterclockwise: (-m,-m) -> (m,-m) -> (0,m).
-    debug_assert!(orient(mesh.v[n + 1], mesh.v[n + 2], mesh.v[n]) > 0.0);
-    for &i in order {
-        let q = mesh.v[i];
+    let mut mesh = Mesh { v: p, tris: Vec::new(), alive: Vec::new(), edge: HashMap::with_capacity(n * 6) };
+    // The first triangle: the first two points and the next one that is not on their line.
+    let (a, b) = (order[0], order[1]);
+    let c = *order[2..].iter().find(|&&i| mesh.orient(a, b, p[i]) != 0.0)?;
+    let (a, b) = if mesh.orient(a, b, p[c]) > 0.0 { (a, b) } else { (b, a) };
+    let mut last = mesh.add([a, b, c]);
+    for (u, v) in [(a, b), (b, c), (c, a)] {
+        mesh.add([v, u, n]);
+    }
+    for &i in order.iter().filter(|i| ![a, b, c].contains(i)) {
+        let q = p[i];
         let first = mesh.locate(q, last)?;
         let mut bad = vec![first];
         let mut seen = std::collections::HashSet::from([first]);
@@ -292,20 +334,15 @@ fn bowyer_watson(p: &[(f64, f64)], order: &[usize], factor: f64) -> Option<Vec<[
             k += 1;
             for e in 0..3 {
                 let (a, b) = (t[e], t[(e + 1) % 3]);
-                match mesh.edge.get(&(b, a)) {
-                    Some(&nb) if seen.contains(&nb) => {}
-                    Some(&nb)
-                        if in_circle(
-                            mesh.v[mesh.tris[nb][0]],
-                            mesh.v[mesh.tris[nb][1]],
-                            mesh.v[mesh.tris[nb][2]],
-                            q,
-                        ) > 0.0 =>
-                    {
-                        seen.insert(nb);
-                        bad.push(nb);
-                    }
-                    _ => boundary.push((a, b)),
+                let nb = mesh.edge[&(b, a)];
+                if seen.contains(&nb) {
+                    continue;
+                }
+                if mesh.circle_holds(nb, q) {
+                    seen.insert(nb);
+                    bad.push(nb);
+                } else {
+                    boundary.push((a, b));
                 }
             }
         }
@@ -313,19 +350,18 @@ fn bowyer_watson(p: &[(f64, f64)], order: &[usize], factor: f64) -> Option<Vec<[
             mesh.remove(t);
         }
         for (a, b) in boundary {
-            if orient(mesh.v[a], mesh.v[b], q) <= 0.0 {
-                // A degenerate or inverted triangle: the cavity was not star-shaped (rounding).
+            let inner = a != n && b != n;
+            if inner && mesh.orient(a, b, q) <= 0.0 {
                 return None;
             }
-            last = mesh.add([a, b, i]);
+            let t = mesh.add([a, b, i]);
+            if inner {
+                last = t;
+            }
         }
     }
-    Some(
-        (0..mesh.tris.len())
-            .filter(|&t| mesh.alive[t] && mesh.tris[t].iter().all(|&v| v < n))
-            .map(|t| mesh.tris[t])
-            .collect(),
-    )
+    mesh.drop_slivers();
+    Some((0..mesh.tris.len()).filter(|&t| mesh.alive[t] && mesh.border(t).is_none()).map(|t| mesh.tris[t]).collect())
 }
 
 #[cfg(test)]

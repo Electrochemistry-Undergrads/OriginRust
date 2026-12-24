@@ -2608,30 +2608,63 @@ the limits. Checked against scipy (`tools/rarechart-ref.py`, `crates/calc/tests/
 fit solved independently with brentq) to 1e-9 (1e-7 for the Weibull). Tests for runs and trends, and the Minitab-style
 Benneyan G chart variants, are not built.
 
-## 36 Process capability, normal and nonnormal (T365, Origin 2027 Quality apps; not measured)
+## 36 Process capability, normal and nonnormal (T365, T775; documented by OriginLab, not measured in Origin 2016)
 
-Origin 2027's Quality improvement apps add nonnormal process capability; Argos has no Origin 2016 capability window
-to copy, so this is Argos's own. Statistics > Process Capability... (`Tool::Capability`, `argos analyze capability
---y COL[,COL..] [--lsl L] [--usl U] [--subgroup 1] [--model normal|lognormal|weibull|boxcox|johnson] [--lambda L]
-[--cpm-target T] [--confidence 95] [--no-graph]`): every chosen
+Origin 2016 has no capability window. The definitions follow the pages "Algorithm for Capability Analysis" and "Algorithm
+for Data Transformation" of OriginLab's Statistical Process Control app (docs.originlab.com/app/algorithm-ca and
+app/algorithm-dt; T775); the window, the sheet and the graph are Argos's own. Statistics > Process Capability...
+(`Tool::Capability`, `argos analyze capability --y COL[,COL..] [--lsl L] [--usl U] [--subgroup 1] [--subgroup-column]
+[--model normal|lognormal|weibull|boxcox|johnson] [--within auto|pooled|ranges|sbar|median|mssd] [--moving-range 2]
+[--between ranges|median|mssd] [--raw-within] [--unbias-overall] [--mean M] [--sigma S] [--tolerance 6] [--cpm-target T]
+[--lambda L] [--exact-lambda] [--nonnormal zscore|iso] [--confidence 95] [--one-sided] [--no-graph]`): every chosen
 column is a process of its own, in row order, missing values left out; at least one limit is needed, and LSL < USL.
 
-- **Normal**: the within standard deviation is `R bar / d2` of the complete subgroups of `n` (2 to 10; a short last
-  subgroup is left out of it) or, for `n = 1`, the mean moving range of two over `d2 = 1.128379`; the overall one is
-  the sample standard deviation. `Cp = (USL - LSL) / 6 s_w`, `CPL = (mean - LSL) / 3 s_w`, `CPU = (USL - mean) / 3
-  s_w`, `Cpk = min(CPL, CPU)`; `Pp`, `PPL`, `PPU`, `Ppk` the same with the overall deviation. Expected parts per
-  million outside are the normal tails with the overall and with the within deviation.
-- **Lognormal or Weibull** (maximum likelihood): the percentile method (ISO 22514) with the fitted quantiles at
-  0.00135, 0.5 and 0.99865: `Pp = (USL - LSL) / (x_hi - x_lo)`, `PPL = (x_med - LSL) / (x_med - x_lo)`, `PPU = (USL
-  - x_med) / (x_hi - x_med)`, `Ppk = min(PPL, PPU)`; expected parts per million from the fitted tails. The within
-  indices are left empty.
-- **Box-Cox** (T419): every value must be above 0. `lambda` is given (`--lambda`, the window's Lambda box) or the
-  maximum-likelihood one: the profile log-likelihood `(lambda - 1) sum ln x - n/2 ln(variance of y, divisor n)`
-  maximized over [-5, 5] (best of a 0.05 grid, then golden section to 1e-12). Values and limits are transformed by `y
-  = (x^lambda - 1) / lambda` (`ln x` for 0); a limit at or below 0 without a transform (0 with `lambda <= 0`, or a
-  negative limit) is left out. Then the normal indices, within and overall, of the transformed values against the
-  transformed limits; Mean and StdDev are on that scale, Fitted parameters 1 and 2 its mean and deviation. Observed
-  parts per million are counted on the original values.
+- **Within deviation of subgroups** (the values cut into runs of the subgroup size in row order, a short last one kept,
+  or the runs of equal IDs in the last chosen column, T587; rows without a number or an ID are left out):
+  - Pooled (the default): `s_p / c4(d + 1)`, `s_p = sqrt(sum of squares about the subgroup means / d)`, `d = sum (n_i -
+    1)`; `d` degrees of freedom.
+  - R bar: `sum f_i R_i / d2(n_i) / sum f_i`, `f_i = d2(n_i)^2 / d3(n_i)^2`; `0.9 d` degrees of freedom. Subgroups of up
+    to 25.
+  - S bar (T596): `sum h_i s_i / c4(n_i) / sum h_i`, `h_i = c4(n_i)^2 / (1 - c4(n_i)^2)`; without the unbiasing constant
+    the plain mean of `s_i`; `f d` degrees of freedom with the printed `f` for the mean subgroup size 2, 3, 4, 5, 6-7,
+    8-9, 10-17, 18-64 and more: 0.88, 0.92, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1. The size is rounded (the page does not
+    say how).
+  - Subgroups of one value are left out of R bar and S bar.
+- **Within deviation of single values** (subgroup size 1, or every ID once), with moving ranges of `w` neighbours (2 to
+  25): the mean moving range over `d2(w)` (the default) or the median one over `d4(w)`, `n - w + 1` degrees of freedom; or
+  the MSSD `sqrt(sum d_i^2 / 2 (n - 1)) / c4'(n)`, `n - 1` degrees of freedom. `c4'` is the exact mean of that root for
+  normal data (the page names the constant without a formula).
+- `d2`, `d4` (three decimals) and `d3` (four) are those of the usual tables: the printed Z.Bench 5.084 of the tutorial
+  comes out with `d2(2) = 1.128` and not with 1.128379 (5.0853).
+- **Overall deviation**: the sample deviation; over `c4(n)` with "Unbiasing constant overall" (`--unbias-overall`).
+- **Given mean and within deviation** (normal model; "Known mean", "Known within sigma"): they take the place of the
+  estimates. A given deviation has no degrees of freedom, so the intervals that need them are empty. Choosing another
+  model in the window drops both; the command line refuses them with another model.
+- **Between/within analysis** (subgroups only): Cp, Cpk and all that goes with them use `sqrt(s_w^2 + s_b^2)`, `s_b^2 =
+  max(0, s_x^2 - s_w^2 / m)`, `s_x` the deviation of the subgroup means from their moving ranges (mean or median) or their
+  MSSD, `m` the subgroup size (the harmonic mean of unequal ones: the page has one size only). The degrees of freedom are
+  Satterthwaite's from the mean squares of a one-way analysis of variance, as printed on the page.
+- **Indices**, with the tolerance `K` (6): `Cp = (USL - LSL) / K s`, `CPL = (mean - LSL) / (K/2) s`, `CPU = (USL - mean) /
+  (K/2) s`, `Cpk = min(CPL, CPU)`; `Pp`, `PPL`, `PPU`, `Ppk` the same with the overall deviation. `CCpk` is `Cpk` about the
+  target, or without one about the middle of the limits, or with one limit about the mean of the values.
+- **Cpm** with a target `T`: `min(T - LSL, USL - T) / (K/2) q`, `q = sqrt(sum (x - T)^2 / n)`; with one limit that side
+  alone; with `T` in the middle this is `(USL - LSL) / K q`. The P value beside it is that of the two-sided t test of the
+  mean against `T`.
+- **Benchmark Z**: `Z.LSL = (mean - LSL) / s`, `Z.USL = (USL - mean) / s`, `Z.Bench` the normal point with the whole share
+  outside both limits above it; with the within and with the overall deviation. The expected parts per million are the
+  normal tails beyond these.
+- **Lognormal or Weibull** (maximum likelihood): the Z-score method (default) takes the normal points of the fitted
+  distribution at the limits, `PPL = Z.LSL / 3`, `PPU = Z.USL / 3`, `Pp = (Z.LSL + Z.USL) / 6`; a limit that no value of the
+  distribution can pass (at or below 0) has none. The ISO method takes the fitted quantiles at 0.00135, 0.5 and 0.99865:
+  `Pp = (USL - LSL) / (x_hi - x_lo)`, `PPL = (x_med - LSL) / (x_med - x_lo)`, `PPU = (USL - x_med) / (x_hi - x_med)`.
+  `Ppk` is the smaller. `Z.Bench` comes from the fitted tails. Within indices, Cpm and intervals are empty.
+- **Box-Cox** (T419): every value must be above 0. The values and limits are transformed by `x^lambda` (`ln x` for 0); a
+  limit without a transform (0 with `lambda <= 0`, or a negative one) is left out. `lambda` is given, or the one in [-5, 5]
+  that leaves the least deviation of `(x^lambda - 1) / (lambda G^(lambda - 1))` with the geometric mean `G` (the pooled
+  deviation for subgroups, the mean moving range of two for single values), by golden section search over the whole range;
+  it is rounded to a multiple of 0.5 unless "Round to a multiple of 0.5" is off (`--exact-lambda`). Then the normal indices
+  on that scale. Mean and StdDev are on that scale. For `lambda` below 0 the scale runs the other way; CPL, PPL and Z.LSL
+  stay those of the lower limit of the data. Observed parts per million are counted on the original values.
 - **Johnson** (T461; the window's "Johnson"): for `z = 0.25, 0.26, ..., 1.25` the sample quantiles (Hyndman-Fan type
   5) at the normal probabilities of `-3z, -z, z, 3z` give `m = x(3z) - x(z)`, `n = x(-z) - x(-3z)`, `p = x(z) - x(-z)`,
   and Slifker and Shapiro's percentile fit picks the family by `mn/p^2`: above 1 the unbounded SU, `gamma + eta
@@ -2641,64 +2674,27 @@ column is a process of its own, in row order, missing values left out; at least 
   (a limit outside the family's range is left out) and the normal indices, intervals and Cpm are those of the
   transformed values. The note gives the family, z, parameters and the transformed values' p-value; at least 8 values
   are needed.
-- **Cpm** (T419) with a target and both limits: `(USL - LSL) / 6 sqrt(s^2 + (mean - T)^2)` with the overall deviation
-  (on the Box-Cox scale for that model, the target transformed too); empty without a target or a limit and for the
-  lognormal and Weibull models.
-- **Intervals** (T425) at the confidence level `1 - a` (95 % by default; the window's "Confidence level of the Pp and
-  Ppk intervals"), normal and Box-Cox models (on that scale): Pp from the chi-square distribution of the overall
-  deviation, `Pp sqrt(chi2(a/2, n - 1) / (n - 1))` to `Pp sqrt(chi2(1 - a/2, n - 1) / (n - 1))`; Ppk by Bissell's
-  approximation `Ppk -+ z(1 - a/2) sqrt(1 / 9n + Ppk^2 / 2(n - 1))`. The columns Pp lower, Pp upper, Ppk lower and Ppk
-  upper end the sheet; a note names the level.
-- **Within intervals** (T522; Argos's choices, unmeasured): Cp and Cpk the same way with the within deviation and its
-  degrees of freedom `nu` in place of `n - 1` (`Cp sqrt(chi2(a/2, nu) / nu)` to `Cp sqrt(chi2(1 - a/2, nu) / nu)`, a
-  chi-square with non-integer `nu`; `Cpk -+ z sqrt(1 / 9n + Cpk^2 / 2 nu)`). `nu` gives the estimate the relative
-  variance of a sample deviation, `Var(s_hat) / sigma^2 = 1 / (2 nu)`: for `k` complete subgroups (R bar / d2) the
-  ranges are independent and `nu = k d2^2 / (2 d3^2)` (Patnaik; Duncan's `0.9 k (m - 1)` is its approximation); for
-  the moving ranges of two of `n` values (`r = n - 1`), neighbouring ranges share a value, their correlation is
-  `rho = (sqrt(3)/2 + pi/12 - 1) / (pi/2 - 1) = 0.2239` and `nu = r^2 d2^2 / (2 d3^2 (r + 2 (r - 1) rho))` (about
-  `0.60 (n - 1)`). Cpm with a target by Boyles's chi-square: `Cpm sqrt(chi2(p, nu) / nu)` with
-  `nu = n (1 + d^2)^2 / (1 + 2 d^2)`, `d = (mean - target) / s` (overall s). Columns Within DF, Cp lower, Cp upper, Cpk
-  lower, Cpk upper, Cpm lower and Cpm upper follow (empty for the percentile models, Cpm's without a target). Checked
-  against numpy/scipy (`tools/capability-cp-ci-ref.py`, `crates/calc/tests/capability_cp_ci_reference.rs`: six cases,
-  moving ranges and subgroups of 3, 4 and 5, one limit, a short sample, Box-Cox; d2 and d3 integrated there, the
-  correlation by a double integral, and `nu` confirmed by simulating 200 000 samples to 3 %) to 1e-9.
-- **Pooled within deviation** (T523; Minitab's default for subgroups, Argos's choice of option, unmeasured): the
-  window's "Within sigma: R bar / d2 | Pooled SD" (Pooled SD only with subgroups of 2 or more) and `--within pooled`
-  (refused with `--subgroup 1`). The values are cut into subgroups of m in row order, a short last one kept;
-  `s_p = sqrt(sum of squares about each subgroup's mean / d)`, `d = sum (n_i - 1)`, and the within sigma is
-  `s_p / c4(d + 1)` (`c4(n) = sqrt(2 / (n - 1)) G(n / 2) / G((n - 1) / 2)`, unbiased for normal data). Cp, CPL, CPU,
-  Cpk, the expected within PPM and the within intervals use it, with `d` degrees of freedom (Within DF); the notes say
-  "pooled deviation of subgroups of m over c4". Checked against numpy/scipy (`tools/capability-pooled-ref.py`,
-  `crates/calc/tests/capability_pooled_reference.rs`: five cases, subgroups of 2 to 6 with short last groups, one
-  limit, Box-Cox; c4 against the textbook table and `s_p / c4` unbiased in simulation) to 1e-9.
-- **S bar** (T596; Minitab's option, Argos's weights, unmeasured): "Within sigma: S bar / c4" (`--within sbar`) takes
-  the mean subgroup standard deviation over c4 (complete subgroups of the size, or the ID column's subgroups), as
-  `sum h_i s_i / c4(n_i) / sum h_i` with `h_i = c4(n_i)^2 / (1 - c4(n_i)^2)`, the inverse relative variance of each
-  unbiased `s_i / c4(n_i)` (equal sizes give S bar / c4), with `sum h_i / 2` degrees of freedom for the intervals;
-  subgroups of one value are left out. Checked against numpy (the T587 reference, its unbiasedness and degrees of
-  freedom by simulating 100 000 samples) to 1e-9.
-- **Subgroups from an ID column** (T587; Minitab's subgroup ID column, Argos's estimates, unmeasured): with "Last
-  column: subgroup IDs" (`--subgroup-column`) the last chosen column holds subgroup IDs (text or numbers); consecutive
-  rows with the same ID form a subgroup (an ID that comes back later starts a new one), rows without a number or an
-  ID are left out, and the subgroup size is not used. Ranges: the within sigma is `sum f_i R_i / d2(n_i) / sum f_i`
-  with `f_i = d2(n_i)^2 / d3(n_i)^2` (the inverse relative variance of each `R_i / d2`, so equal sizes give R bar /
-  d2), subgroups of one value left out and more than 10 refused, with `sum f_i / 2` degrees of freedom (as above);
-  pooled: the pooled deviation of the subgroups over c4 with `sum (n_i - 1)`. The note names the method. Checked
-  against numpy (`tools/capability-groups-ref.py`, `crates/calc/tests/capability_groups_reference.rs`: 50 values in 13
-  subgroups of 1 to 6, both methods) to 1e-9, and equal sizes reproduce the subgroup size exactly.
-- **One-sided lower bounds** (T525): "Lower bounds only" beside the confidence level and `--one-sided` (a level above
-  50 %) give, at the level `1 - a`, each index's one-sided lower confidence bound in its "lower" column, the chi-square
-  ones `index sqrt(chi2(a, nu) / nu)` and the Bissell ones `index - z(1 - a) sqrt(1 / 9n + index^2 / 2 nu)` (the lower
-  ends of the two-sided intervals at `1 - 2a`), and leave the "upper" columns empty; the note reads "P % lower bounds
-  (one-sided; the upper columns are empty)". Checked against numpy/scipy with the one-sided quantiles directly
-  (`tools/capability-one-sided-ref.py`, `crates/calc/tests/capability_one_sided_reference.rs`: five cases, moving
-  ranges, subgroup ranges, pooled, one limit, Box-Cox; the Pp bound's coverage simulated) to 1e-9.
+- **Intervals** at the level `1 - a` (95 % by default), `nu` the degrees of freedom of the deviation (`n - 1` for the
+  overall one):
+  - Cp, Pp: `index sqrt(chi2(a/2, nu) / nu)` to `index sqrt(chi2(1 - a/2, nu) / nu)`; Cpm the same with `nu = n (1 + d^2)^2 /
+    (1 + 2 d^2)`, `d = (mean - T) / s` (overall `s`).
+  - Cpk, Ppk: `index -+ z sqrt(1 / (n (K/2)^2) + index^2 / 2 nu)`.
+  - Z of one limit: `Z -+ z sqrt(1 / n + Z^2 / 2 nu)`, and the parts per million beyond that limit from its ends.
+  - Z.Bench and the total with both limits: the delta method on `ln(p / (1 - p))` of the share `p` outside.
+- **One-sided bounds** (T525; "One-sided bounds", `--one-sided`, a level above 50 %): the lower ends of the indices and Z
+  values and the upper ends of the parts per million at the level itself; the other ends are empty. The bound of one
+  limit's Z is exact: `d / sqrt(n)` with the `d` for which a noncentral t variable with `nu` degrees of freedom lies below
+  `sqrt(n) Z` with the probability `1 - a`.
 
 With one limit, the indices that need the other are empty and `Cpk`/`Ppk` is the one side. Observed parts per million
-count the values strictly outside. The result sheet `CapabilityN` has one row per column (N, Mean, StdDev overall and
-within, Cp, CPL, CPU, Cpk, Pp, PPL, PPU, Ppk, observed and expected PPM, the two fitted parameters) and the graph data;
-a new graph per column draws a histogram (Sturges' bins over the data) with the fitted density scaled to counts and
-the limits as vertical lines.
+count the values strictly outside. The result sheet `CapabilityN` has one row per column of data. The first 34 columns are
+always there (N, Mean, StdDev overall and within, Cp to Ppk, observed and expected PPM, the two fitted parameters, Cpm,
+Box-Cox lambda and the interval ends); the further ones of T775 (StdDev between and between/within, CCpk, the P value, the Z
+values and the limits of the parts per million) only when some row has a value. With a between/within analysis "within" in
+a header means the between/within deviation, except in StdDev (within).
+A new graph per column draws a histogram (Sturges' bins over the data) with the fitted density scaled to counts, the
+limits and the target as vertical dotted lines and, for the normal model, a dotted curve of the within (or between/within)
+deviation.
 The curve (T760, own rule, not measured) is `n w f(x)` at 201 points, with `w` the bin width and `f` the analytic density
 of the model: for Box-Cox and Johnson the normal density of the transformed value (overall deviation) times the
 derivative of the transformation. Box-Cox is evaluated on `x` over the geometric mean `g` of the values, `f(x) =
@@ -2706,20 +2702,35 @@ phi((y - m) / s) / s (x / g)^(lambda - 1) / g` with `m` and `s` those of the val
 lambda` has no digits left for `lambda` of -3 and values near 50000. The curve is empty at X = 0 where the density is
 infinite there (a Weibull shape or a Box-Cox lambda between 0 and 1). Checked against mpmath
 (`tools/capability-density-ref.py`, `crates/calc/tests/capability_density_reference.rs`: lambda -20 to 20, values near
-1e-12 to 1e12) to 1e-9. The expected parts per million above the limit of the lognormal and Weibull models are the upper
-tail itself, not 1 minus the distribution function, so a very small one is not 0.
-The sheet ends with Cpm and Box-Cox lambda. Checked against numpy/scipy (`tools/capability-ref.py`,
-`crates/calc/tests/capability_reference.rs`; d2 integrated numerically there, so the within values agree to the six
-decimals of the d2 table) to 1e-9 (1e-6 for the within values, 1e-7 for the Weibull fit); Box-Cox and Cpm against
-scipy (`tools/capability-boxcox-ref.py`, `crates/calc/tests/capability_boxcox_reference.rs`: seven cases, fitted and
-given lambda, lambda above 1, a lower limit of 0, subgroups; scipy's bounded maximization of `boxcox_llf`, confirmed by
-`boxcox_normmax`): the fitted lambda to 1e-6 (the likelihood is flat at its top), and at the reference's lambda the
-indices to 1e-9 (within values and parts per million 1e-6); the intervals against scipy (`tools/capability-ci-ref.py`,
-`crates/calc/tests/capability_ci_reference.rs`: five cases, levels 90 to 99 %, one limit, eight values, Box-Cox; the
-script also simulates the Pp interval's coverage) to 1e-9. Johnson against numpy/scipy (`tools/capability-johnson-ref.py`, `crates/calc/tests/capability_johnson_reference.rs`:
-lognormal, bounded and heavy-tailed samples; the family and z exactly, parameters, p-value and indices to 1e-7; the
-script also asserts that each transformation makes its sample normal). Intervals of the within indices (Cp, Cpk) and
-of Cpm are not built.
+1e-12 to 1e12) to 1e-9. The tails are computed as logarithms, so a very small share still has its Z value.
+
+Checked:
+
+- Against numpy/scipy, coded a second time from the page (`tools/capability-definitions-ref.py`,
+  `crates/calc/tests/capability_definitions_reference.rs`): 26 normal cases with every option, to 1e-9; six Box-Cox cases
+  (lambda to 1e-6, the rest at that lambda to 1e-8); lognormal and Weibull by both methods to 1e-7; `d2`, `d3`, `d4` and
+  `c4'` by integration. Johnson as before (`tools/capability-johnson-ref.py`, 1e-7).
+- Against the numbers OriginLab prints in its tutorials, with the sample project of the tutorials read by Argos (the data
+  are not in this repository). Every printed digit agrees, except the parts per million of the Weibull fit:
+
+| Tutorial data | Printed there | Argos |
+|---|---|---|
+| Height of Pipe, n 150, 4.98/5/5.02 | Pp 1.655, Ppk 1.626, Z.Bench 4.81, PPM 0.754; Cp 1.745, Cpk 1.714, Z.Bench 5.084, PPM 0.185; P 0.2754 | 1.65540, 1.62560, 4.81028, 0.75360; 1.74530, 1.71388, 5.08353, 0.18524; 0.27536 |
+| Diameter, Machine 1, subgroups of 4 | Pp 0.309, PPL 0.328, PPU 0.291, Cpm 0.195; Cp 0.342, CPL 0.363, CPU 0.321, CCpk 0.228 | 0.30945, 0.32828, 0.29063, 0.19481; 0.34203, 0.36284, 0.32122, 0.22802 |
+| Diameter, Machine 2, subgroups of 4 | Pp 1.448, PPL 1.413, PPU 1.482, Cpm 1.449; Cp 1.576, CPL 1.538, CPU 1.614, CCpk 1.576 | 1.44754, 1.41280, 1.48228, 1.44873; 1.57589, 1.53806, 1.61371, 1.57589 |
+| Capsule Weight, subgroups of 8 | StDev 6.525, Pp 0.868, Ppk 0.789, Cpm 0.847, PPM 11174.615; StDev 6.153, Cp 0.921, Cpk 0.837, CCpk 0.921, PPM 7297.763 | 6.52539, 0.86840, 0.78946, 0.84731, 11174.6151; 6.15316, 0.92094, 0.83721, 0.92094, 7297.7627 |
+| Steel Sheet, between/within | deviations 0.032, 0.019, 0.021, 0.028; Pp 1.046, Ppk 0.962, Z.Bench 2.834, PPM 2298.399; Cp 1.188, Cpk 1.093, Z.Bench 3.248, PPM 580.9; P 0.0268 | 0.03186, 0.01877, 0.02085, 0.02805; 1.04614, 0.96206, 2.83401, 2298.399; 1.18827, 1.09277, 3.24810, 580.900; 0.02684 |
+| Weibull, upper limit 1 | shape 1.801, scale 0.352, Ppk 0.995, Z.Bench 2.986, PPM 1411.976 | 1.80064, 0.35173, 0.99547, 2.98640, 1411.44 |
+| API Response Time, Box-Cox | lambda -0.155, rounded 0; mean 3.008, sigma 0.794 | -0.15518, 0; 3.008, 0.7937 |
+
+  These rows settle the defaults that the page leaves open: pooled over c4 for subgroups, the mean moving range for single
+  values, and no c4 for the overall deviation.
+
+Not measured (only Origin can answer): whether the Z-score or the ISO method is the default (both round to the printed
+0.995), whether the capability window rounds lambda by default as the Data Transformation one does, `c4'`, the size taken
+for `f` and for the between deviation with unequal subgroups, and the one-sided bounds. OriginLab's Johnson choice (Chou,
+Polansky and Mason) is another search than Argos's. The "Boundary" boxes of the limits, given Weibull and lognormal
+parameters, and the binomial and Poisson capability analyses are not built.
 
 ## 37 Distribution Overview plot for right-censored data (T366, Origin 2026b; not measured)
 

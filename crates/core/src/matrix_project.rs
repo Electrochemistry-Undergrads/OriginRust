@@ -2,6 +2,7 @@
 //! [`crate::history::Document::edit`] makes it one undo step, as for workbooks.
 
 use crate::column::{ColumnData, Designation};
+use crate::contour_mesh::{ContourData, ContourPlane};
 use crate::graph::FieldSource;
 use crate::ids::{ColumnId, WindowId};
 use crate::matrix::{FlipDirection, MatrixError, MatrixSheet, MatrixStats, Rotation};
@@ -179,8 +180,8 @@ impl Project {
         Ok(self.add_field_graph(template, FieldSource::Matrix { window: book, sheet }, &long))
     }
 
-    /// Creates a contour graph of XYZ columns (a heat map needs the points on a regular grid) and
-    /// returns its id. The long name is the first column's workbook's.
+    /// Creates a contour graph of XYZ columns (a heat map needs the points on a regular grid, a contour
+    /// three that are not on one line) and returns its id. The long name is the first column's workbook's.
     pub fn plot_xyz(
         &mut self,
         template: FieldTemplate,
@@ -199,7 +200,18 @@ impl Project {
             }
         }
         let long = self.locate(z).map(|(b, _, _)| b.long_name.clone()).unwrap_or_default();
-        Ok(self.add_field_graph(template, FieldSource::Xyz { x, y, z }, &long))
+        let source = FieldSource::Xyz { x, y, z };
+        self.check_contour(&template.new_graph(WindowId(0), "", source.clone()))?;
+        Ok(self.add_field_graph(template, source, &long))
+    }
+
+    /// Refuses a contour graph of XYZ columns without a surface (too few points, all on one line).
+    fn check_contour(&self, g: &crate::graph::Graph) -> Result<(), ProjectError> {
+        let layer = &g.layers[0];
+        if let Some(field) = layer.field.as_ref().filter(|f| f.is_xyz_contour()) {
+            ContourData::read(self, field, ContourPlane::of(layer))?;
+        }
+        Ok(())
     }
 
     /// Plot > Contour/Heat Map > Polar Contour (T225): a colour-fill contour of `z` over the angle
@@ -229,6 +241,7 @@ impl Project {
         if r_min.is_finite() {
             layer.y_axis.min = Some(r_min);
         }
+        self.check_contour(&g)?;
         self.windows.push(Window::Graph(g));
         Ok(id)
     }
@@ -254,6 +267,7 @@ impl Project {
         if let Some(f) = g.layers[0].field.as_mut() {
             f.above_color = Some(crate::Color::rgb(192, 192, 192));
         }
+        self.check_contour(&g)?;
         self.windows.push(Window::Graph(g));
         Ok(id)
     }

@@ -1,8 +1,7 @@
 //! Johnson transformations and capability on their scale against numpy and scipy, made by
 //! `tools/capability-johnson-ref.py` (T461; none of these numbers come from Origin). The chosen family and `z` exactly,
 //! the parameters, the Anderson-Darling p-value and the overall indices to 1e-7 (statrs' and scipy's normal distribution
-//! functions differ in the last digits, which moves the quantile positions a little), the within deviation to 1e-6
-//! (Argos's six-decimal d2 table).
+//! functions differ in the last digits, which moves the quantile positions a little).
 
 #[path = "fixtures/capability_johnson_reference.rs"]
 mod fixtures;
@@ -37,6 +36,6 @@ fn johnson_capability_matches_numpy_and_scipy() {
         {
             close(got, want, 1e-7, &format!("{name} {what}"));
         }
-        close(c.sd_within, r[4], 1e-6, &format!("{name} sd within"));
+        close(c.sd_within, r[4], 1e-7, &format!("{name} sd within"));
     }
 }

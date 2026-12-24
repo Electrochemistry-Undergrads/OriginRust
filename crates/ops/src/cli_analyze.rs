@@ -1629,17 +1629,34 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             confidence,
             one_sided,
             subgroup_column,
+            options,
             no_graph,
         } => {
+            use analysis::{BetweenSigma, NonnormalMethod, WithinSigma};
             let within = match within.to_ascii_lowercase().as_str() {
-                "ranges" | "range" | "rbar" => analysis::WithinSigma::Ranges,
-                "pooled" => analysis::WithinSigma::Pooled,
-                "sbar" | "s-bar" => analysis::WithinSigma::Sbar,
-                other => bail!("--within takes ranges, pooled or sbar, not {other:?}"),
+                "auto" => WithinSigma::Auto,
+                "ranges" | "range" | "rbar" => WithinSigma::Ranges,
+                "pooled" => WithinSigma::Pooled,
+                "sbar" | "s-bar" => WithinSigma::Sbar,
+                "median" => WithinSigma::MedianRange,
+                "mssd" => WithinSigma::Mssd,
+                other => bail!("--within takes auto, ranges, pooled, sbar, median or mssd, not {other:?}"),
             };
-            if within != analysis::WithinSigma::Ranges && subgroup < 2 && !subgroup_column {
+            if matches!(within, WithinSigma::Pooled | WithinSigma::Sbar) && subgroup < 2 && !subgroup_column {
                 bail!("--within pooled or sbar needs --subgroup 2 or more");
             }
+            let between = match options.between.as_deref().map(str::to_ascii_lowercase).as_deref() {
+                None => None,
+                Some("ranges") => Some(BetweenSigma::Ranges),
+                Some("median") => Some(BetweenSigma::MedianRange),
+                Some("mssd") => Some(BetweenSigma::Mssd),
+                Some(other) => bail!("--between takes ranges, median or mssd, not {other:?}"),
+            };
+            let nonnormal = match options.nonnormal.to_ascii_lowercase().as_str() {
+                "zscore" | "z-score" => NonnormalMethod::ZScore,
+                "iso" => NonnormalMethod::Iso,
+                other => bail!("--nonnormal takes zscore or iso, not {other:?}"),
+            };
             let model = match model.to_ascii_lowercase().as_str() {
                 "normal" => analysis::CapModel::Normal,
                 "lognormal" => analysis::CapModel::Lognormal,
@@ -1648,8 +1665,8 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 "johnson" => analysis::CapModel::Johnson,
                 other => bail!("--model takes normal, lognormal, weibull, boxcox or johnson, not {other:?}"),
             };
-            if lambda.is_some() && model != analysis::CapModel::BoxCox {
-                bail!("--lambda goes with --model boxcox");
+            if (lambda.is_some() || options.exact_lambda) && model != analysis::CapModel::BoxCox {
+                bail!("--lambda and --exact-lambda go with --model boxcox");
             }
             (
                 target,
@@ -1659,12 +1676,23 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                     subgroup,
                     model,
                     graph: !no_graph,
-                    lambda,
-                    target: cpm_target,
-                    confidence: confidence / 100.0,
-                    within,
-                    one_sided,
                     subgroup_column,
+                    options: analysis::CapOptions {
+                        lambda,
+                        round_lambda: !options.exact_lambda,
+                        target: cpm_target,
+                        confidence: confidence / 100.0,
+                        within,
+                        moving_range: options.moving_range,
+                        between,
+                        unbias_within: !options.raw_within,
+                        unbias_overall: options.unbias_overall,
+                        tolerance: options.tolerance,
+                        mean: options.mean,
+                        sigma: options.sigma,
+                        nonnormal,
+                        one_sided,
+                    },
                 })),
             )
         }

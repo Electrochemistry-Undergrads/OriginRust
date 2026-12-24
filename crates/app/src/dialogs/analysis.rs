@@ -4170,7 +4170,7 @@ impl AnalysisDialog {
             }
             AnalysisKind::Stability => "Estimate a shelf life from batches measured over time (ICH Q1E)",
             AnalysisKind::Capability => {
-                "How well a process fits its specification limits: Cp, Cpk, Pp, Ppk and parts per million outside"
+                "How well a process fits its specification limits: Cp, Cpk, Pp, Ppk, Z.Bench and parts per million outside"
             }
             AnalysisKind::RareChart => "Chart the opportunities or the time between rare events against control limits",
             AnalysisKind::SplitPlotDesign => {
@@ -4358,7 +4358,7 @@ impl AnalysisDialog {
                 "One row per batch (line and shelf life) and one for all batches (poolability) in a new sheet, and a graph of the data, fits, bounds and limits"
             }
             AnalysisKind::Capability => {
-                "One row per column (indices, observed and expected PPM, fitted parameters) in a new sheet, and a histogram with the fitted curve and the limits"
+                "One row per column (indices, benchmark Z, observed and expected PPM, intervals) in a new sheet, and a histogram with the fitted curve and the limits"
             }
             AnalysisKind::RareChart => {
                 "One row per column (fitted distribution, center line, limits, points beyond) in a new sheet, and a chart per column"

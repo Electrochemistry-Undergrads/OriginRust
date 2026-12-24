@@ -78,7 +78,7 @@ pub use arima::{ArimaMethod, ArimaSeasonal};
 pub use binscatter::{BinError, BinScatterSpec};
 pub use calc::binscatter::BinRule;
 pub use calc::changepoint::{ChangeKind, Penalty as ChangePenalty};
-pub use capability::{CapModel, CapabilitySpec, WithinSigma};
+pub use capability::{BetweenSigma, CapModel, CapOptions, CapabilitySpec, NonnormalMethod, WithinSigma};
 pub use changepoint::ChangePointSpec;
 pub use crosstab_report::CrosstabMeasures;
 pub use curves::{AverageSpec, IntersectSpec};

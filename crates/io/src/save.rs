@@ -86,6 +86,11 @@ fn extension_is(path: &Path, wanted: &str) -> bool {
     path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case(wanted))
 }
 
+/// Whether a project of this file is saved as .opj, which a project without a file is unless the user says otherwise.
+pub fn saves_as_opj(path: Option<&Path>) -> bool {
+    path.is_none_or(|p| extension_is(p, "opj"))
+}
+
 /// The path a save goes to: a name without extension gets `.opj`; every other name is kept.
 pub fn default_extension(path: &Path) -> PathBuf {
     if path.extension().is_none() {

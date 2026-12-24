@@ -860,6 +860,114 @@
     0.08630974588345204,
     0.17261949176690408
    ]
+  },
+  "pair1": {
+   "A": [
+    -4.834,
+    -3.536
+   ],
+   "B": [
+    5.5088,
+    3.6642
+   ],
+   "C": [
+    0.00377,
+    0.00329
+   ],
+   "D": [
+    0.00781,
+    0.00489
+   ]
+  },
+  "pair2": {
+   "A": [
+    -6.762,
+    2.358
+   ],
+   "B": [
+    3.0187,
+    -8.5513
+   ],
+   "C": [
+    1.0722,
+    0.732
+   ],
+   "D": [
+    0.1169,
+    1.0154
+   ]
+  },
+  "pair3": {
+   "A": [
+    -9.625,
+    4.903
+   ],
+   "B": [
+    -8.6029,
+    -8.1857
+   ],
+   "C": [
+    0.8496,
+    1.6539
+   ],
+   "D": [
+    0.2485,
+    0.4473
+   ]
+  },
+  "pair4": {
+   "A": [
+    -3.726,
+    9.529
+   ],
+   "B": [
+    1.5421,
+    -2.0664
+   ],
+   "C": [
+    1.9525,
+    0.0941
+   ],
+   "D": [
+    1.7171,
+    0.5799
+   ]
+  },
+  "pair5": {
+   "A": [
+    -8.557,
+    2.06
+   ],
+   "B": [
+    -3.8304,
+    6.3225
+   ],
+   "C": [
+    0.3623,
+    1.1636
+   ],
+   "D": [
+    1.2782,
+    0.7454
+   ]
+  },
+  "pair6": {
+   "A": [
+    -4.523,
+    1.565
+   ],
+   "B": [
+    -8.808,
+    -5.8808
+   ],
+   "C": [
+    1.3611,
+    0.8558
+   ],
+   "D": [
+    0.629,
+    1.1715
+   ]
   }
  },
  "cases": [
@@ -2609,6 +2717,450 @@
       4.0,
       30.0,
       120.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "pair1",
+   "tool": "xerr",
+   "book": "pair1",
+   "args": {
+    "conf": 0.95
+   },
+   "tol": {
+    "params": [
+     {
+      "rel": 1e-07,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-12
+     },
+     {
+      "rel": 5e-05,
+      "abs": 1e-12
+     }
+    ],
+    "stats": {
+     "rel": 1e-07,
+     "abs": 1e-12
+    }
+   },
+   "known": {
+    "params": "Two points, no degrees of freedom: the library's standard errors and t values agree; it also returns Prob>|t| = 2 and confidence limits of no width, which mean nothing, and Argos leaves those blank.",
+    "stats": "Two points: the library returns an infinite reduced chi-square (rounding over 0), Argos leaves it blank."
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "params": [
+      -1.3608428351309714,
+      0.03606272235879432,
+      -37.73544386338082,
+      2.0,
+      -1.3608428351309714,
+      0.0,
+      -1.421109399075501,
+      0.008967050846626516,
+      -158.48124688733475,
+      2.0,
+      -1.421109399075501,
+      0.0
+     ],
+     "stats": [
+      2.0,
+      0.0,
+      null,
+      0.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "pair2",
+   "tool": "xerr",
+   "book": "pair2",
+   "args": {
+    "conf": 0.95
+   },
+   "tol": {
+    "params": [
+     {
+      "rel": 1e-07,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-12
+     },
+     {
+      "rel": 5e-05,
+      "abs": 1e-12
+     }
+    ],
+    "stats": {
+     "rel": 1e-07,
+     "abs": 1e-12
+    }
+   },
+   "known": {
+    "params": "Two points, no degrees of freedom: the library's standard errors and t values agree; it also returns Prob>|t| = 2 and confidence limits of no width, which mean nothing, and Argos leaves those blank.",
+    "stats": "Two points: the library returns an infinite reduced chi-square (rounding over 0), Argos leaves it blank."
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "params": [
+      -5.5598460526315785,
+      1.0795818325254938,
+      -5.149999643496488,
+      2.0,
+      -5.5598460526315785,
+      0.0,
+      -1.268640350877193,
+      0.2125419288479372,
+      -5.968894503563294,
+      2.0,
+      -1.268640350877193,
+      0.0
+     ],
+     "stats": [
+      2.0,
+      0.0,
+      "Infinity",
+      8.398627192520248e-31
+     ]
+    }
+   }
+  },
+  {
+   "id": "pair3",
+   "tool": "xerr",
+   "book": "pair3",
+   "args": {
+    "conf": 0.95
+   },
+   "tol": {
+    "params": [
+     {
+      "rel": 1e-07,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-12
+     },
+     {
+      "rel": 5e-05,
+      "abs": 1e-12
+     }
+    ],
+    "stats": {
+     "rel": 1e-07,
+     "abs": 1e-12
+    }
+   },
+   "known": {
+    "params": "Two points, no degrees of freedom: the library's standard errors and t values agree; it also returns Prob>|t| = 2 and confidence limits of no width, which mean nothing, and Argos leaves those blank.",
+    "stats": "Two points: the library returns an infinite reduced chi-square (rounding over 0), Argos leaves it blank."
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "params": [
+      -8.326499256607928,
+      0.309693603965328,
+      -26.886248698698108,
+      2.0,
+      -8.326499256607928,
+      0.0,
+      0.02871696035242286,
+      0.03541238695981528,
+      0.8109298134861638,
+      2.0,
+      0.02871696035242286,
+      0.0
+     ],
+     "stats": [
+      2.0,
+      0.0,
+      "Infinity",
+      3.1184497255805123e-29
+     ]
+    }
+   }
+  },
+  {
+   "id": "pair4",
+   "tool": "xerr",
+   "book": "pair4",
+   "args": {
+    "conf": 0.95
+   },
+   "tol": {
+    "params": [
+     {
+      "rel": 1e-07,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-12
+     },
+     {
+      "rel": 5e-05,
+      "abs": 1e-12
+     }
+    ],
+    "stats": {
+     "rel": 1e-07,
+     "abs": 1e-12
+    }
+   },
+   "known": {
+    "params": "Two points, no degrees of freedom: the library's standard errors and t values agree; it also returns Prob>|t| = 2 and confidence limits of no width, which mean nothing, and Argos leaves those blank.",
+    "stats": "Two points: the library returns an infinite reduced chi-square (rounding over 0), Argos leaves it blank."
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "params": [
+      0.527745341380611,
+      1.30247393804782,
+      0.4051868724310973,
+      2.0,
+      0.527745341380611,
+      0.0,
+      -0.2722368917389664,
+      0.14250405475272818,
+      -1.9103799692671872,
+      2.0,
+      -0.2722368917389664,
+      0.0
+     ],
+     "stats": [
+      2.0,
+      0.0,
+      "Infinity",
+      3.292380758049405e-31
+     ]
+    }
+   }
+  },
+  {
+   "id": "pair5",
+   "tool": "xerr",
+   "book": "pair5",
+   "args": {
+    "conf": 0.95
+   },
+   "tol": {
+    "params": [
+     {
+      "rel": 1e-07,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-12
+     },
+     {
+      "rel": 5e-05,
+      "abs": 1e-12
+     }
+    ],
+    "stats": {
+     "rel": 1e-07,
+     "abs": 1e-12
+    }
+   },
+   "known": {
+    "params": "Two points, no degrees of freedom: the library's standard errors and t values agree; it also returns Prob>|t| = 2 and confidence limits of no width, which mean nothing, and Argos leaves those blank.",
+    "stats": "Two points: the library returns an infinite reduced chi-square (rounding over 0), Argos leaves it blank."
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "params": [
+      4.352548601299802,
+      1.1096227024426872,
+      3.922548260519763,
+      2.0,
+      4.352548601299802,
+      0.0,
+      0.9562870867476687,
+      0.1774056949927539,
+      5.390396778337516,
+      2.0,
+      0.9562870867476687,
+      0.0
+     ],
+     "stats": [
+      2.0,
+      0.0,
+      "Infinity",
+      8.895631987220562e-31
+     ]
+    }
+   }
+  },
+  {
+   "id": "pair6",
+   "tool": "xerr",
+   "book": "pair6",
+   "args": {
+    "conf": 0.9
+   },
+   "tol": {
+    "params": [
+     {
+      "rel": 1e-07,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-12
+     },
+     {
+      "rel": 5e-05,
+      "abs": 1e-12
+     }
+    ],
+    "stats": {
+     "rel": 1e-07,
+     "abs": 1e-12
+    }
+   },
+   "known": {
+    "params": "Two points, no degrees of freedom: the library's standard errors and t values agree; it also returns Prob>|t| = 2 and confidence limits of no width, which mean nothing, and Argos leaves those blank.",
+    "stats": "Two points: the library returns an infinite reduced chi-square (rounding over 0), Argos leaves it blank."
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "params": [
+      -6.633275032851511,
+      0.9515313265422979,
+      -6.971157804079555,
+      2.0,
+      -6.633275032851511,
+      0.0,
+      0.48081471747700394,
+      0.25263953368801767,
+      1.9031649974099374,
+      2.0,
+      0.48081471747700394,
+      0.0
+     ],
+     "stats": [
+      2.0,
+      0.0,
+      "Infinity",
+      5.983989666557816e-32
      ]
     }
    }

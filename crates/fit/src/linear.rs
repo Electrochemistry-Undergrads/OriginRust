@@ -518,18 +518,31 @@ fn build_report(
     // value misses the constant; left blank here).
     let degenerate = solved.tss.is_nan() || solved.tss <= solved.tss_scale * 1e-24;
     let model_df = solved.total_df - dof;
-    let model_ss = solved.tss - rss;
+    let mut model_ss = solved.tss - rss;
     // A parameter held at a value can leave more in the residuals than the total holds. Origin then leaves R-square,
     // the model sum of squares, F and Prob>F blank; the straight line keeps its (negative) adjusted R-square and
     // model mean square, the polynomial blanks those too (measured with ocmath_linear_fit and
     // ocmath_polynomial_fit). A difference of rounding size is a fit as good as the total, not a worse one.
     let worse = model_ss < -(1e-12 * solved.tss + 1e-24 * solved.tss_scale);
+    // What is left of a difference of rounding size is no model sum of squares at all: it is 0, and with it R-square, r
+    // and F (measured with ocmath_linear_fit). A negative one is always such noise here; a positive one is taken for
+    // noise only with a held parameter, where a fit exactly as good as the total is met with (a slope held at 0).
+    let held = solved.fixed.iter().any(|f| *f);
+    let nil = !worse && (model_ss < 0.0 || (held && model_ss <= 4.0 * n as f64 * f64::EPSILON * solved.tss));
+    if nil {
+        model_ss = 0.0;
+    }
     let line = kind == Kind::Line;
     let (r2, adj) = if degenerate {
         (f64::NAN, f64::NAN)
     } else {
-        let r2 = if worse { f64::NAN } else { 1.0 - rss / solved.tss };
-        let adj = 1.0 - reduced / (solved.tss / solved.total_df as f64);
+        let r2 = match () {
+            () if worse => f64::NAN,
+            () if nil => 0.0,
+            () => 1.0 - rss / solved.tss,
+        };
+        let error_ms = if nil { solved.tss / dof as f64 } else { reduced };
+        let adj = 1.0 - error_ms / (solved.tss / solved.total_df as f64);
         (r2, if worse && !line { f64::NAN } else { adj })
     };
     // The model mean square stands without an error row (two points); F and Prob>F need both (measured with

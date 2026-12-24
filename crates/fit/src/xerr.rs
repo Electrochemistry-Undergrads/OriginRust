@@ -133,9 +133,9 @@ pub fn fit_linear_xerr(
         Parameter {
             name: name.into(),
             value,
-            std_error: if dof > 0 { se } else { f64::NAN },
+            std_error: se,
             fixed: false,
-            t_value: if dof > 0 { t } else { f64::NAN },
+            t_value: t,
             prob_t: if dof > 0 { t_two_sided_p(t, dof) } else { f64::NAN },
             lcl: value - tcrit * se,
             ucl: value + tcrit * se,
@@ -150,7 +150,11 @@ pub fn fit_linear_xerr(
         warnings.push("the iteration for the slope did not converge in 500 steps".into());
     }
     if dof == 0 {
-        warnings.push("there are no degrees of freedom left; standard errors and probabilities are not defined".into());
+        warnings.push(
+            "there are no degrees of freedom left: the standard errors are those of the given errors alone, and \
+             probabilities and confidence limits are not defined"
+                .into(),
+        );
     }
     let anova = (dof > 0).then(|| {
         let model_ss = tss - s;
@@ -207,6 +211,18 @@ mod tests {
 
     /// Pearson's data with York's weights (York 1966; York et al. 2004, Table 1): the slope is
     /// -0.4805 and the intercept 5.4799.
+    #[test]
+    fn two_points_keep_the_errors_of_the_given_errors_and_no_probabilities() {
+        // Origin's ocmath_linear_fit_xyerror_york2003 gives these standard errors.
+        let (x, y) = ([-4.834, -3.536], [5.5088, 3.6642]);
+        let (sx, sy) = ([0.00377, 0.00329], [0.00781, 0.00489]);
+        let r = fit_linear_xerr(&x, &y, &sx, &sy, &XErrOptions { confidence_level: 0.95, scale_errors: true }).unwrap();
+        let (a, b) = (r.param("Intercept").unwrap(), r.param("Slope").unwrap());
+        assert!((a.std_error - 0.036_062_722_358_8).abs() < 1e-8, "{}", a.std_error);
+        assert!((b.std_error - 0.008_967_050_846_6).abs() < 1e-8, "{}", b.std_error);
+        assert!(a.prob_t.is_nan() && a.lcl.is_nan() && a.ucl.is_nan());
+    }
+
     #[test]
     fn york_data_give_the_published_line() {
         let x = [0.0, 0.9, 1.8, 2.6, 3.3, 4.4, 5.2, 6.1, 6.5, 7.4];

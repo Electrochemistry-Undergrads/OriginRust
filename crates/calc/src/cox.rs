@@ -33,7 +33,6 @@
 //! transforms): `km`, one minus the left-continuous Kaplan-Meier estimate of all the cases (strata pooled, no
 //! covariates) just before the failure time; `identity`, the time itself; `log`, its logarithm.
 
-use crate::stability::invert;
 use statrs::distribution::{ChiSquared, ContinuousCDF, Normal};
 
 /// A fitted Cox model.
@@ -345,6 +344,160 @@ fn evaluate_all(
     (ll, grad, info)
 }
 
+/// The inverse of an information matrix, solved in units of its own diagonal, so that a covariate with one value far
+/// from the others (whose information is small in units of its whole range) is not taken for a redundant one. `None`
+/// when a pivot is not above `floor` (in those units).
+fn invert_information(info: &[Vec<f64>], floor: f64) -> Option<Vec<Vec<f64>>> {
+    let p = info.len();
+    let unit: Vec<f64> = (0..p).map(|i| info[i][i].sqrt()).collect();
+    if unit.iter().any(|u| !(*u > 0.0 && u.is_finite())) {
+        return None;
+    }
+    let scaled: Vec<Vec<f64>> =
+        info.iter().zip(&unit).map(|(r, u)| r.iter().zip(&unit).map(|(v, w)| v / u / w).collect()).collect();
+    let mut inv = vec![vec![0.0; p]; p];
+    for c in 0..p {
+        let e: Vec<f64> = (0..p).map(|r| f64::from(u8::from(r == c))).collect();
+        for (r, v) in solve(&scaled, &e, floor)?.into_iter().enumerate() {
+            inv[r][c] = v / unit[r] / unit[c];
+        }
+    }
+    Some(inv)
+}
+
+/// Whether the failures are separated: a direction `d` of the coefficients has `d'(x_i - x_j) >= 0` for every failure
+/// `i` and every case `j` of its risk set, and `> 0` for one of them. The partial likelihood then rises for ever along
+/// `d` and has no maximum; otherwise (and with covariates that are not redundant) it has one, however steep.
+///
+/// There is no such direction exactly when the differences `v = x_i - x_j` have a positive combination that is 0, that
+/// is, when `sum of l_v v = -sum of v` has a solution with `l >= 0`. That is the first phase of a linear program with
+/// one row per covariate, solved here by the simplex method with Bland's rule (the columns are the pairs, taken as
+/// needed, so that the cost stays that of a few passes over the cases). Where it has no solution the simplex multipliers are a separating direction, and it is checked pair by
+/// pair, each against the rounding of its own terms, so the answer does not depend on the covariates' units or on how
+/// far out some of their values lie.
+fn separated(x: &[Vec<f64>], failed: &[bool], groups: &[(Vec<usize>, Vec<usize>)]) -> bool {
+    let p = x[0].len();
+    let difference = |i: usize, j: usize| -> Vec<f64> { (0..p).map(|k| x[i][k] - x[j][k]).collect() };
+    // A direction and whether `d'v` is above the rounding of its own terms.
+    let above = |d: &[f64], v: &[f64]| {
+        let (sum, size) = d.iter().zip(v).fold((0.0, 0.0), |(s, m), (a, b)| (s + a * b, m + (a * b).abs()));
+        sum > 1e-9 * size
+    };
+    // The first pair `(i, j)` with `d'(x_i - x_j) > 0`. Only the risk sets whose least `d'x_j` lies below `d'x_i` are
+    // gone through.
+    let first = |d: &[f64]| -> Option<Vec<f64>> {
+        let at: Vec<f64> = x.iter().map(|r| r.iter().zip(d).map(|(a, b)| a * b).sum()).collect();
+        for (order, start) in groups {
+            let mut least = vec![f64::INFINITY; order.len() + 1];
+            for k in (0..order.len()).rev() {
+                least[k] = least[k + 1].min(at[order[k]]);
+            }
+            for k in 0..order.len() {
+                let i = order[k];
+                if failed[i] && at[i] > least[start[k]] {
+                    let found = order[start[k]..].iter().map(|&j| difference(i, j)).find(|v| above(d, v));
+                    if found.is_some() {
+                        return found;
+                    }
+                }
+            }
+        }
+        None
+    };
+    // Minus the sum of all the differences.
+    let mut target = vec![0.0; p];
+    for (order, start) in groups {
+        let mut sums = vec![vec![0.0; p]; order.len() + 1];
+        for k in (0..order.len()).rev() {
+            sums[k] = sums[k + 1].iter().zip(&x[order[k]]).map(|(s, v)| s + v).collect();
+        }
+        for k in (0..order.len()).filter(|&k| failed[order[k]]) {
+            let count = (order.len() - start[k]) as f64;
+            for c in 0..p {
+                target[c] += sums[start[k]][c] - count * x[order[k]][c];
+            }
+        }
+    }
+    // The basis: each column, its place in Bland's order (the artificial ones last) and its value.
+    let artificial = usize::MAX - p;
+    let mut basis: Vec<Vec<f64>> =
+        (0..p).map(|k| (0..p).map(|r| if r == k { 1f64.copysign(target[k]) } else { 0.0 }).collect()).collect();
+    let mut place: Vec<usize> = (0..p).map(|k| artificial + k).collect();
+    let mut value: Vec<f64> = target.iter().map(|v| v.abs()).collect();
+    let mut y = vec![0.0; p];
+    for turn in 0..2000 * p {
+        // y' B = the cost of the basis: 1 for an artificial column, 0 for a pair.
+        let cost: Vec<f64> = place.iter().map(|&r| f64::from(u8::from(r >= artificial))).collect();
+        let Some(multipliers) = solve(&basis, &cost, 0.0) else { break };
+        y = multipliers;
+        let Some(mut column) = first(&y) else { break };
+        // A column's length only rescales its weight in the combination.
+        let size = column.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+        column.iter_mut().for_each(|v| *v /= size);
+        let rows: Vec<Vec<f64>> = (0..p).map(|r| (0..p).map(|k| basis[k][r]).collect()).collect();
+        let Some(along) = solve(&rows, &column, 0.0) else { break };
+        let big = along.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+        let leaving = (0..p)
+            .filter(|&k| along[k] > 1e-13 * big)
+            .map(|k| (value[k].max(0.0) / along[k], place[k], k))
+            .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        let Some((step, _, out)) = leaving else { break };
+        for k in 0..p {
+            value[k] -= step * along[k];
+        }
+        value[out] = step;
+        basis[out] = column;
+        place[out] = turn;
+    }
+    // A separating direction is one some pair goes with and no pair goes against.
+    let against: Vec<f64> = y.iter().map(|v| -v).collect();
+    y.iter().any(|v| *v != 0.0) && first(&y).is_none() && first(&against).is_some()
+}
+
+/// [`eliminate`], then one step of refinement on what the solution leaves over: each component then has its own
+/// digits, which the separation test needs where the columns are of very different lengths.
+fn solve(a: &[Vec<f64>], b: &[f64], floor: f64) -> Option<Vec<f64>> {
+    let z = eliminate(a, b, floor)?;
+    let left: Vec<f64> = a.iter().zip(b).map(|(r, v)| v - r.iter().zip(&z).map(|(e, z)| e * z).sum::<f64>()).collect();
+    let more = eliminate(a, &left, floor)?;
+    Some(z.iter().zip(more).map(|(z, m)| z + m).collect())
+}
+
+/// Solves `sum over k of a[i][k] z[k] = b[i]` for `z` by elimination, each row first in units of its largest entry;
+/// `None` when a pivot is not above `floor`.
+fn eliminate(a: &[Vec<f64>], b: &[f64], floor: f64) -> Option<Vec<f64>> {
+    let n = b.len();
+    let mut m: Vec<Vec<f64>> = a
+        .iter()
+        .zip(b)
+        .map(|(r, v)| {
+            let size = r.iter().fold(0.0f64, |s, v| s.max(v.abs()));
+            r.iter().chain([v]).map(|e| e / size).collect()
+        })
+        .collect();
+    for c in 0..n {
+        let p = (c..n).max_by(|&i, &j| m[i][c].abs().total_cmp(&m[j][c].abs()))?;
+        if !(m[p][c].abs() > floor && m[p][c].is_finite()) {
+            return None;
+        }
+        m.swap(c, p);
+        let d = m[c][c];
+        for v in &mut m[c] {
+            *v /= d;
+        }
+        let pivot = m[c].clone();
+        for (r, row) in m.iter_mut().enumerate() {
+            let f = row[c];
+            if r != c && f != 0.0 {
+                for (v, p) in row.iter_mut().zip(&pivot) {
+                    *v -= f * p;
+                }
+            }
+        }
+    }
+    Some(m.iter().map(|r| r[n]).collect())
+}
+
 /// Origin's stopping rule (measured with `phm_Cox`, case file `cox`): Newton's method ends at the first iterate
 /// whose deviance `D = -2 ln L` differs from the last one's by less than this times `1 + D`, and every number is
 /// taken at that iterate. It can be some 1e-5 (relative) short of the maximum. The application fits with it
@@ -391,7 +544,7 @@ pub fn cox_to_tolerance(
         return Err(CoxError::Missing(r));
     }
     let events = failed.iter().filter(|f| **f).count();
-    if events <= p {
+    if events == 0 {
         return Err(CoxError::TooFewEvents(events));
     }
     // The likelihood does not change with a shift of a covariate, and its unit only divides the coefficient.
@@ -399,6 +552,7 @@ pub fn cox_to_tolerance(
     if let Some(j) = sizes.iter().position(|v| *v <= 0.0) {
         return Err(CoxError::Constant(j));
     }
+    let raw = x;
     let x = &scaled[..];
     // The cases of each stratum sorted by time, and the start of each case's tie group within its stratum.
     let count = strata.iter().copied().max().map_or(0, |m| m + 1);
@@ -414,14 +568,26 @@ pub fn cox_to_tolerance(
         })
         .filter(|(order, _)| !order.is_empty())
         .collect();
+    if separated(raw, failed, &groups) {
+        return Err(CoxError::NoConvergence);
+    }
     let zero = vec![0.0; p];
     let (ll0, g0, i0) = evaluate_all(x, failed, &groups, &zero, ties);
     let mut b = zero.clone();
     let (mut ll, mut g, mut info) = (ll0, g0.clone(), i0.clone());
     // The iterate the stopping tolerance names; Newton still goes on, to tell a maximum from separated data.
     let mut settled: Option<(Vec<f64>, f64, Vec<Vec<f64>>)> = None;
+    // Redundant covariates leave a pivot of rounding size at b = 0. Later an information matrix may come as close to
+    // singular as a steep fit makes it.
+    invert_information(&i0, 16.0 * f64::EPSILON * n as f64).ok_or(CoxError::NoConvergence)?;
     for _ in 0..100 {
-        let inv = invert(&info).ok_or(CoxError::NoConvergence)?;
+        // Past the iterate that is reported, a matrix too close to singular to step from only ends the iteration.
+        let Some(inv) = invert_information(&info, 0.0) else {
+            if settled.is_some() {
+                break;
+            }
+            return Err(CoxError::NoConvergence);
+        };
         let step: Vec<f64> = (0..p).map(|i| (0..p).map(|j| inv[i][j] * g[j]).sum()).collect();
         let mut scale = 1.0;
         let mut moved = false;
@@ -447,23 +613,13 @@ pub fn cox_to_tolerance(
             break;
         }
     }
-    // Separated failures (a covariate or a combination of them orders them completely or in part): the likelihood
-    // has no maximum, and Newton only stopped because it stopped gaining. Its next step then still moves the
-    // coefficients by about one over the gap that separates the cases, which is at least 1/2 on the scaled
-    // covariates (none spans more than 2); at a maximum the step is next to nothing. The size of a coefficient says
-    // nothing about this: a well-posed fit of a skewed covariate can move the hazard by e^30 across its range.
-    let inv = invert(&info).ok_or(CoxError::NoConvergence)?;
-    let next = |i: usize| (0..p).map(|j| inv[i][j] * g[j]).sum::<f64>();
-    // Where the rounding of a mean leaves no score to step on, the information is left as rounding too: an error of
-    // ten million on a scaled covariate, which no well-posed fit comes near.
-    let lost = |i: usize| !(inv[i][i] > 0.0 && inv[i][i] < 1e14);
-    if (0..p).any(|i| !b[i].is_finite() || next(i).is_nan() || next(i).abs() > 0.01 || lost(i)) {
+    if b.iter().any(|v| !v.is_finite()) {
         return Err(CoxError::NoConvergence);
     }
     if let Some(at) = settled {
         (b, ll, info) = at;
     }
-    let cov = invert(&info).ok_or(CoxError::NoConvergence)?;
+    let cov = invert_information(&info, 0.0).ok_or(CoxError::NoConvergence)?;
     let se: Vec<f64> = (0..p).map(|i| cov[i][i].max(0.0).sqrt()).collect();
     let nrm = Normal::new(0.0, 1.0).expect("the standard normal");
     let z: Vec<f64> = b.iter().zip(&se).map(|(c, s)| c / s).collect();
@@ -472,7 +628,7 @@ pub fn cox_to_tolerance(
     let chi = |s: f64| ChiSquared::new(p as f64).map_or(f64::NAN, |d| d.sf(s.max(0.0)));
     let lr = 2.0 * (ll - ll0);
     let wald: f64 = (0..p).map(|i| (0..p).map(|j| b[i] * info[i][j] * b[j]).sum::<f64>()).sum();
-    let inv0 = invert(&i0).ok_or(CoxError::NoConvergence)?;
+    let inv0 = invert_information(&i0, 0.0).ok_or(CoxError::NoConvergence)?;
     let score: f64 = (0..p).map(|i| (0..p).map(|j| g0[i] * inv0[i][j] * g0[j]).sum::<f64>()).sum();
     // The baseline at the covariate means (Breslow's or Efron's increments), where the scaled covariates are 0.
     let weight = |c: usize| x[c].iter().zip(&b).map(|(a, cc)| a * cc).sum::<f64>().exp();
@@ -559,10 +715,12 @@ pub fn cox_to_tolerance(
     let b: Vec<f64> = b.iter().zip(&sizes).map(|(v, s)| v / s).collect();
     let se: Vec<f64> = se.iter().zip(&sizes).map(|(v, s)| v / s).collect();
     let cov: Vec<Vec<f64>> = (0..p).map(|i| (0..p).map(|j| cov[i][j] / (sizes[i] * sizes[j])).collect()).collect();
+    // A ratio beyond the largest double is missing, as in Origin's table (not infinite).
+    let ratio = |v: f64| Some(v.exp()).filter(|r| r.is_finite()).unwrap_or(f64::NAN);
     Ok(Cox {
-        hazard_ratio: b.iter().map(|v| v.exp()).collect(),
-        hr_low: b.iter().zip(&se).map(|(c, s)| (c - zq * s).exp()).collect(),
-        hr_high: b.iter().zip(&se).map(|(c, s)| (c + zq * s).exp()).collect(),
+        hazard_ratio: b.iter().map(|v| ratio(*v)).collect(),
+        hr_low: b.iter().zip(&se).map(|(c, s)| ratio(c - zq * s)).collect(),
+        hr_high: b.iter().zip(&se).map(|(c, s)| ratio(c + zq * s)).collect(),
         coefficients: b,
         se,
         z,
@@ -722,10 +880,31 @@ mod tests {
     }
 
     #[test]
+    fn as_few_failures_as_covariates_and_a_far_covariate_value_are_fitted() {
+        // One failure whose covariate lies among those still at risk: -2 ln L = 2 ln 3 (Origin 2.1972).
+        let x: Vec<Vec<f64>> = [-3.14e-7, -1.22e-6, 1.75e-7, -8.08e-7].iter().map(|v| vec![*v]).collect();
+        let c = cox(&x, &[1.0, 0.171, 2.44, 2.0], &[true, false, false, false], 0.95).unwrap();
+        assert!((-2.0 * c.log_likelihood - 2.1972).abs() < 5.1e-5, "{}", c.log_likelihood);
+        // A value a million times further out than the rest changes nothing about whether there is a maximum.
+        let t = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0];
+        let failed = [true, true, false, true, true, false, true, true];
+        for far in [1e6, -1e6, 4e9] {
+            let x: Vec<Vec<f64>> = [0.3, -1.1, far, 0.8, -0.2, 1.4, -0.6, 0.1].iter().map(|v| vec![*v]).collect();
+            let c = cox(&x, &t, &failed, 0.95).unwrap();
+            assert!(c.se[0].is_finite() && c.se[0] > 0.0, "{far}: {:?}", c.se);
+        }
+    }
+
+    #[test]
     fn bad_input_is_refused() {
+        // Redundant covariates: the second is twice the first and three more.
+        let twice: Vec<Vec<f64>> = [0.3, -1.1, 2.0, 0.8, -0.2, 1.4].iter().map(|v| vec![*v, 2.0 * v + 3.0]).collect();
+        assert_eq!(cox(&twice, &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0], &[true; 6], 0.95), Err(CoxError::NoConvergence));
         assert_eq!(cox(&[vec![1.0]], &[1.0, 2.0], &[true, true], 0.95), Err(CoxError::Ragged));
         assert_eq!(cox(&[vec![], vec![]], &[1.0, 2.0], &[true, true], 0.95), Err(CoxError::NoCovariates));
-        assert_eq!(cox(&[vec![1.0], vec![0.0]], &[1.0, 2.0], &[true, false], 0.95), Err(CoxError::TooFewEvents(1)));
+        assert_eq!(cox(&[vec![1.0], vec![0.0]], &[1.0, 2.0], &[false, false], 0.95), Err(CoxError::TooFewEvents(0)));
+        // One failure, the largest covariate of its risk set: separated.
+        assert_eq!(cox(&[vec![1.0], vec![0.0]], &[1.0, 2.0], &[true, false], 0.95), Err(CoxError::NoConvergence));
         // Complete separation: every case with x = 1 fails before every case with x = 0.
         let x: Vec<Vec<f64>> = [1.0, 1.0, 1.0, 0.0, 0.0, 0.0].iter().map(|v| vec![*v]).collect();
         assert_eq!(cox(&x, &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0], &[true; 6], 0.95), Err(CoxError::NoConvergence));

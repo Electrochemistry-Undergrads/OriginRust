@@ -860,6 +860,114 @@
     0.08630974588345204,
     0.17261949176690408
    ]
+  },
+  "pair1": {
+   "A": [
+    -4.834,
+    -3.536
+   ],
+   "B": [
+    5.5088,
+    3.6642
+   ],
+   "C": [
+    0.00377,
+    0.00329
+   ],
+   "D": [
+    0.00781,
+    0.00489
+   ]
+  },
+  "pair2": {
+   "A": [
+    -6.762,
+    2.358
+   ],
+   "B": [
+    3.0187,
+    -8.5513
+   ],
+   "C": [
+    1.0722,
+    0.732
+   ],
+   "D": [
+    0.1169,
+    1.0154
+   ]
+  },
+  "pair3": {
+   "A": [
+    -9.625,
+    4.903
+   ],
+   "B": [
+    -8.6029,
+    -8.1857
+   ],
+   "C": [
+    0.8496,
+    1.6539
+   ],
+   "D": [
+    0.2485,
+    0.4473
+   ]
+  },
+  "pair4": {
+   "A": [
+    -3.726,
+    9.529
+   ],
+   "B": [
+    1.5421,
+    -2.0664
+   ],
+   "C": [
+    1.9525,
+    0.0941
+   ],
+   "D": [
+    1.7171,
+    0.5799
+   ]
+  },
+  "pair5": {
+   "A": [
+    -8.557,
+    2.06
+   ],
+   "B": [
+    -3.8304,
+    6.3225
+   ],
+   "C": [
+    0.3623,
+    1.1636
+   ],
+   "D": [
+    1.2782,
+    0.7454
+   ]
+  },
+  "pair6": {
+   "A": [
+    -4.523,
+    1.565
+   ],
+   "B": [
+    -8.808,
+    -5.8808
+   ],
+   "C": [
+    1.3611,
+    0.8558
+   ],
+   "D": [
+    0.629,
+    1.1715
+   ]
   }
  },
  "setup": [
@@ -1115,6 +1223,78 @@
    "book": "steep_red30",
    "args": {
     "conf": 0.95
+   }
+  },
+  {
+   "id": "pair1",
+   "tool": "xerr",
+   "book": "pair1",
+   "args": {
+    "conf": 0.95
+   },
+   "known": {
+    "params": "Two points, no degrees of freedom: the library's standard errors and t values agree; it also returns Prob>|t| = 2 and confidence limits of no width, which mean nothing, and Argos leaves those blank.",
+    "stats": "Two points: the library returns an infinite reduced chi-square (rounding over 0), Argos leaves it blank."
+   }
+  },
+  {
+   "id": "pair2",
+   "tool": "xerr",
+   "book": "pair2",
+   "args": {
+    "conf": 0.95
+   },
+   "known": {
+    "params": "Two points, no degrees of freedom: the library's standard errors and t values agree; it also returns Prob>|t| = 2 and confidence limits of no width, which mean nothing, and Argos leaves those blank.",
+    "stats": "Two points: the library returns an infinite reduced chi-square (rounding over 0), Argos leaves it blank."
+   }
+  },
+  {
+   "id": "pair3",
+   "tool": "xerr",
+   "book": "pair3",
+   "args": {
+    "conf": 0.95
+   },
+   "known": {
+    "params": "Two points, no degrees of freedom: the library's standard errors and t values agree; it also returns Prob>|t| = 2 and confidence limits of no width, which mean nothing, and Argos leaves those blank.",
+    "stats": "Two points: the library returns an infinite reduced chi-square (rounding over 0), Argos leaves it blank."
+   }
+  },
+  {
+   "id": "pair4",
+   "tool": "xerr",
+   "book": "pair4",
+   "args": {
+    "conf": 0.95
+   },
+   "known": {
+    "params": "Two points, no degrees of freedom: the library's standard errors and t values agree; it also returns Prob>|t| = 2 and confidence limits of no width, which mean nothing, and Argos leaves those blank.",
+    "stats": "Two points: the library returns an infinite reduced chi-square (rounding over 0), Argos leaves it blank."
+   }
+  },
+  {
+   "id": "pair5",
+   "tool": "xerr",
+   "book": "pair5",
+   "args": {
+    "conf": 0.95
+   },
+   "known": {
+    "params": "Two points, no degrees of freedom: the library's standard errors and t values agree; it also returns Prob>|t| = 2 and confidence limits of no width, which mean nothing, and Argos leaves those blank.",
+    "stats": "Two points: the library returns an infinite reduced chi-square (rounding over 0), Argos leaves it blank."
+   }
+  },
+  {
+   "id": "pair6",
+   "tool": "xerr",
+   "book": "pair6",
+   "args": {
+    "conf": 0.9
+   },
+   "known": {
+    "params": "Two points, no degrees of freedom: the library's standard errors and t values agree; it also returns Prob>|t| = 2 and confidence limits of no width, which mean nothing, and Argos leaves those blank.",
+    "stats": "Two points: the library returns an infinite reduced chi-square (rounding over 0), Argos leaves it blank."
    }
   }
  ]

@@ -115,36 +115,14 @@ fn goodness_of_fit_statistics_match_origin() {
                 "K-S modified test" => {
                     let (d, p) = r.ks_modified.expect("every family has the modified statistic");
                     text5(&format!("{what} D"), d, g.stat);
-                    if let Some(p) = p {
-                        // Dallal-Wilkinson p against Origin's table text: the bounds agree, between them only the
-                        // decision is compared.
-                        match g.p {
-                            ">0.15" => assert!(p > 0.15, "{what}: p {p}"),
-                            "<=0.01" => assert!(p <= 0.01, "{what}: p {p}"),
-                            t => assert_eq!(p < 0.05, t.parse::<f64>().unwrap() < 0.05, "{what}: p {p}, Origin {t}"),
-                        }
-                    }
+                    shown(&format!("{what} modified p"), p, g.p);
                 }
                 "A-D test" => {
                     if g.stat.is_nan() {
                         continue;
                     }
-                    if g.family == "Exponential" && c.name == "zero_exp" {
-                        // F(0) = 0 under the fitted exponential: Argos's A2 is infinite, Origin printed 3.29305
-                        // (not reproduced: skipping the zero term gives 3.392).
-                        assert_eq!(r.ad, f64::INFINITY);
-                        continue;
-                    }
                     text5(&format!("{what} A2"), r.ad, g.stat);
-                    match fam {
-                        Family::Normal | Family::Lognormal => {
-                            let origin_p: f64 = g.p.parse().unwrap();
-                            // the p of the rounded statistic: 1e-4 relative covers the 5 decimals of A2
-                            let tol = 2e-5 + 1e-4 * origin_p;
-                            assert!((r.ad_p - origin_p).abs() <= tol, "{what}: p {} Origin {origin_p}", r.ad_p);
-                        }
-                        _ => assert!(r.ad_p.is_nan(), "{what}: no p (table bounds in Origin)"),
-                    }
+                    shown(&format!("{what} A-D p"), r.ad_p.expect("a p with a statistic"), g.p);
                 }
                 other => panic!("{other}"),
             }
@@ -152,6 +130,17 @@ fn goodness_of_fit_statistics_match_origin() {
         }
     }
     assert!(checked > 40, "{checked}");
+}
+
+/// A p against Origin's cell: the same bound, or the number to what the five printed digits of the statistic give.
+fn shown(what: &str, p: GofP, origin: &str) {
+    match p {
+        GofP::Value(v) => {
+            let want: f64 = origin.parse().unwrap_or_else(|_| panic!("{what}: p {v}, Origin {origin}"));
+            assert!((v - want).abs() <= 2e-5 + 1e-4 * want, "{what}: p {v} Origin {want}");
+        }
+        bound => assert_eq!(format!("{}{}", bound.sign(), bound.value()), origin, "{what}"),
+    }
 }
 
 #[test]

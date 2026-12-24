@@ -73,6 +73,24 @@ fn chi_rows(names: &mut Vec<String>, values: &mut Vec<f64>, label: &str, c: &Chi
     values.extend([c.statistic, c.df, c.p]);
 }
 
+/// What the Cochran-Mantel-Haenszel note says about Breslow-Day's test.
+fn breslow_day_note(m: &argos_calc::Cmh) -> String {
+    let b = &m.breslow_day;
+    let test = match (b.statistic.is_nan(), b.p.is_nan()) {
+        (_, true) => "; no Breslow-Day test (an empty margin, or a common odds ratio of 1 or none)".to_string(),
+        (true, false) => format!("; Breslow-Day test has no statistic and shows p = {}", num(b.p)),
+        (false, false) => format!("; Breslow-Day test of equal odds ratios p = {}", num(b.p)),
+    };
+    if m.breslow_day_unreliable && !b.p.is_nan() {
+        format!(
+            "{test} (do not rely on it: a fitted count is 0, or the common odds ratio is 1, within rounding, so \
+             rounding error decides the number, as in Origin)"
+        )
+    } else {
+        test
+    }
+}
+
 pub(super) fn crosstab(
     spec: &CrosstabSpec,
     sheet: &Worksheet,
@@ -312,11 +330,7 @@ pub(super) fn crosstab(
                     num(m.corrected.statistic),
                     num(m.corrected.p),
                     num(m.odds_ratio),
-                    if m.breslow_day.p.is_nan() {
-                        "; no Breslow-Day test (a level has an empty margin)".to_string()
-                    } else {
-                        format!("; Breslow-Day test of equal odds ratios p = {}", num(m.breslow_day.p))
-                    }
+                    breslow_day_note(&m)
                 ));
             } else {
                 cmh_note = Some(format!(
@@ -382,13 +396,18 @@ pub(super) fn crosstab(
             if or.is_nan() { "not defined (the cell b or c is empty, as in Origin)".to_string() } else { num(or) }
         ));
     }
+    // Origin's footnote, with its own count; where that is not the number of such cells, both are said.
     let small = t.cells_expected_below_5();
-    if small > 0 {
-        notes.push(format!(
-            "{small} of {} cells have an expected count below 5: the chi-square approximation is rough{}.",
-            nr * nc,
-            if fisher.is_some() { "; the exact test is the safer one" } else { "" }
-        ));
+    let footnote = t.small_expected_footnote_count();
+    if footnote > 0 || small > 0 {
+        let warning = format!("Warning: {footnote} cell(s) with expected count(s) less than 5.");
+        let actual = format!("{small} of {} cells have an expected count below 5", nr * nc);
+        let rough = if small > 0 && fisher.is_some() { "; the exact test is the safer one" } else { "" };
+        notes.push(match (footnote, footnote == small) {
+            (0, _) => format!("{actual}: the chi-square approximation is rough{rough}."),
+            (_, true) => warning,
+            (_, false) => format!("{warning} That is Origin's count; {actual}{rough}."),
+        });
     }
     // (A text cell that is literally "--" merges with the blanks; Origin's handling of that is unmeasured.)
     if blank_seen {
@@ -746,6 +765,17 @@ mod tests {
         assert_eq!(column(&p, &r, "Total").numeric().unwrap(), [26.0, 28.0, 54.0]);
         // Without the switch, the fourth column is too many.
         assert!(p.analyze(&request(&ids, Tool::Crosstab(CrosstabSpec::default()))).is_err());
+        // A common odds ratio of 1 within rounding: Origin's number is shown, with a warning beside it.
+        let counts = [6.0, 2.0, 3.0, 4.0, 9.0, 8.0, 6.0, 2.0];
+        let (mut p, ids) = project(vec![
+            text(&["r", "r", "s", "s", "r", "r", "s", "s"]),
+            text(&["x", "y", "x", "y", "x", "y", "x", "y"]),
+            ColumnData::numeric(counts.to_vec()),
+            text(&["k", "k", "k", "k", "l", "l", "l", "l"]),
+        ]);
+        let r = p.analyze(&request(&ids, Tool::Crosstab(spec))).unwrap();
+        assert!(close(value_of(&p, &r, "Breslow-Day Chi-Square"), 6.178968253968254, 1e-12));
+        assert!(r.notes.iter().any(|n| n.contains("do not rely on it")), "{:?}", r.notes);
         // A larger table gets a note instead of the analysis.
         let (mut p, ids) =
             project(vec![text(&["a", "b", "c", "a"]), text(&["x", "y", "x", "y"]), text(&["k", "k", "l", "l"])]);

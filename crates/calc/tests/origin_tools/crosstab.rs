@@ -50,7 +50,7 @@ fn cmh_outputs(args: &Value) -> Result<Outputs, String> {
         ("bd".to_string(), chi(&m.breslow_day)),
         ("tarone".to_string(), chi(&m.tarone)),
         ("or".to_string(), vec![m.odds_ratio, m.odds_ratio_limits.0, m.odds_ratio_limits.1]),
-        ("lnor".to_string(), vec![m.odds_ratio.ln(), m.log_odds_ratio_se]),
+        ("lnor".to_string(), vec![m.log_odds_ratio(), m.log_odds_ratio_se]),
     ]))
 }
 

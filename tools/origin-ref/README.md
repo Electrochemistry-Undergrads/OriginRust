@@ -123,7 +123,7 @@ The pieces:
   row by row. Columns and rows count from 0; every number and `if` may be an expression in the arguments, such
   as `"na*(na-1)//2"`. `"rows": "<list expression>"` reads those rows instead of `row`/`n`; `"by_text": <col>`
   first orders the rows by the text of that column (for a table whose row order Origin does not fix);
-  `"text": true` keeps the cells as text (a missing cell is `""`). Text outputs are compared by equality: give the
+  `"text": "bound"` reads numbers but keeps a cell beginning with `>` or `<` as text (a bounded p-value). `"text": true` keeps the cells as text (a missing cell is `""`). Text outputs are compared by equality: give the
   output `"text": true` in its `tol` as well, and let the Argos side return `text_code(label)` for each label.
   Text input cells are written in `pre` (`col(1)[1]$="b";`), with a one-cell dummy book.
   An output may name its own sheet with `"in": "<name>"` (filled in from the arguments like the origin lines, so

@@ -60,6 +60,32 @@ pub struct SurfaceArea {
 /// The area of the surface through the points `(x[i], y[i], z[i])`; rows with a missing (NaN or infinite)
 /// coordinate are skipped and counted, rows with equal X and Y are merged with the mean of their Z.
 pub fn xyz_surface_area(x: &[f64], y: &[f64], z: &[f64]) -> Result<SurfaceArea, XyzAreaError> {
+    let MergedPoints { xy, z: zs, merged, skipped } = merge_points(x, y, z)?;
+    let tris = delaunay(&xy)?;
+    let mut area = 0.0;
+    let mut flat = 0.0;
+    for t in &tris {
+        let [a, b, c] = t.map(|i| (xy[i].0, xy[i].1, zs[i]));
+        let u = (b.0 - a.0, b.1 - a.1, b.2 - a.2);
+        let v = (c.0 - a.0, c.1 - a.1, c.2 - a.2);
+        let cross = (u.1 * v.2 - u.2 * v.1, u.2 * v.0 - u.0 * v.2, u.0 * v.1 - u.1 * v.0);
+        area += 0.5 * (cross.0 * cross.0 + cross.1 * cross.1 + cross.2 * cross.2).sqrt();
+        flat += 0.5 * cross.2.abs();
+    }
+    Ok(SurfaceArea { area, projected_area: flat, points: xy.len(), triangles: tris.len(), merged, skipped })
+}
+
+/// The different (X, Y) positions of three columns.
+pub(crate) struct MergedPoints {
+    pub xy: Vec<(f64, f64)>,
+    /// The mean Z of each position.
+    pub z: Vec<f64>,
+    pub merged: usize,
+    pub skipped: usize,
+}
+
+/// Leaves out rows with a missing (NaN or infinite) coordinate and merges rows with equal X and Y.
+pub(crate) fn merge_points(x: &[f64], y: &[f64], z: &[f64]) -> Result<MergedPoints, XyzAreaError> {
     if x.len() != y.len() || x.len() != z.len() {
         return Err(XyzAreaError::LengthMismatch);
     }
@@ -91,20 +117,9 @@ pub fn xyz_surface_area(x: &[f64], y: &[f64], z: &[f64]) -> Result<SurfaceArea, 
         return Err(XyzAreaError::TooFewPoints(pts.len()));
     }
     let merged = used - pts.len();
-    let xy: Vec<(f64, f64)> = pts.iter().map(|p| (p.0, p.1)).collect();
-    let zs: Vec<f64> = pts.iter().map(|p| p.2 / p.3 as f64).collect();
-    let tris = delaunay(&xy)?;
-    let mut area = 0.0;
-    let mut flat = 0.0;
-    for t in &tris {
-        let [a, b, c] = t.map(|i| (xy[i].0, xy[i].1, zs[i]));
-        let u = (b.0 - a.0, b.1 - a.1, b.2 - a.2);
-        let v = (c.0 - a.0, c.1 - a.1, c.2 - a.2);
-        let cross = (u.1 * v.2 - u.2 * v.1, u.2 * v.0 - u.0 * v.2, u.0 * v.1 - u.1 * v.0);
-        area += 0.5 * (cross.0 * cross.0 + cross.1 * cross.1 + cross.2 * cross.2).sqrt();
-        flat += 0.5 * cross.2.abs();
-    }
-    Ok(SurfaceArea { area, projected_area: flat, points: pts.len(), triangles: tris.len(), merged, skipped })
+    let xy = pts.iter().map(|p| (p.0, p.1)).collect();
+    let z = pts.iter().map(|p| p.2 / p.3 as f64).collect();
+    Ok(MergedPoints { xy, z, merged, skipped })
 }
 
 /// Twice the signed area of the triangle `a, b, c` (positive when counterclockwise).

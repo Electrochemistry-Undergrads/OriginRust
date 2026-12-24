@@ -8,7 +8,7 @@
 use crate::library::min_max;
 use crate::library::other_guess;
 use crate::nlsf::{Algorithm, FitFunction, FitOptions, Fitter, InitFn};
-use crate::start::{Data, Frame, carry, free_offset, has_trials, origin, trials};
+use crate::start::{Data, Frame, POINTS, carry, free_offset, has_trials, origin, trials};
 
 /// Iterations of the short fits that sort the trials.
 const SHORT: usize = 10;
@@ -16,8 +16,11 @@ const SHORT: usize = 10;
 /// Trials that are fitted to the end after the short fits.
 const LONG: usize = 2;
 
-/// More points than this are thinned out for the comparison.
-const MANY: usize = 2000;
+/// Iterations of the fits that are compared when only the starting values are asked for.
+const SHOWN: usize = 100;
+
+/// Iterations after which the usual start is given up if it is still far behind a fit that leaves only noise.
+const PATIENCE: usize = 50;
 
 /// How a library function finds its starting values.
 #[derive(Clone)]
@@ -38,12 +41,13 @@ struct Run {
 /// `x`, `y` and the square roots of the weights.
 type Points<'a> = (&'a [f64], &'a [f64], &'a [f64]);
 
-fn run(func: &FitFunction, at: Points, opts: &FitOptions, start: Vec<f64>, limit: usize) -> Option<Run> {
+/// A fit of at most `limit` iterations. It is given up when it is still above `hopeless` after [`PATIENCE`] of them.
+fn run(func: &FitFunction, at: Points, opts: &FitOptions, start: Vec<f64>, limit: usize, hopeless: f64) -> Option<Run> {
     let mut fit = Fitter::from_start(func, at, opts, start.clone())?;
     let mut last = None;
-    for _ in 0..limit {
+    for k in 1..=limit {
         let s = fit.step();
-        let done = s.converged;
+        let done = s.converged || k == PATIENCE && s.chi2 > hopeless;
         last = Some(s);
         if done {
             break;
@@ -51,6 +55,20 @@ fn run(func: &FitFunction, at: Points, opts: &FitOptions, start: Vec<f64>, limit
     }
     let (cost, steps) = last.map_or_else(|| (fit.cost(), 0), |s| (s.chi2, s.iteration));
     Some(Run { start, end: fit.params().to_vec(), cost, steps })
+}
+
+/// Whether the residuals look like noise only: neighbours differ as much as any two points do, and the sign changes
+/// often. A side minimum or a wrong shape leaves long runs of one sign. Never for few points.
+fn only_noise(func: &FitFunction, (x, y, sw): Points, p: &[f64]) -> bool {
+    if x.len() < 15 {
+        return false;
+    }
+    let mut r: Vec<(f64, f64)> = (0..x.len()).map(|i| (x[i], sw[i] * (y[i] - func.eval(p, x[i])))).collect();
+    r.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let squares: f64 = r.iter().map(|r| r.1 * r.1).sum();
+    let steps: f64 = r.windows(2).map(|w| (w[1].1 - w[0].1).powi(2)).sum();
+    let turns = r.windows(2).filter(|w| w[0].1 * w[1].1 < 0.0).count();
+    steps > 1.5 * squares && turns as f64 > 0.4 * (r.len() - 1) as f64
 }
 
 /// The same minimum, to the digits at which a fit stops.
@@ -98,7 +116,9 @@ impl Starts {
             return usual;
         }
         let Some(d) = Data::new(func, x, y, sw) else { return usual };
-        others.extend(frame.and_then(|f| f.start(self, func, &d)));
+        // Without iterations the values are only shown (the preview of the Fit window makes them at every change).
+        let limit = if opts.max_iterations == 0 { SHOWN } else { opts.max_iterations };
+        others.extend(frame.and_then(|f| f.start(self, func, &d, limit)));
         others.extend(trials(&self.name, func, &d));
         for p in &mut others {
             *p = func.start_vector(p);
@@ -109,26 +129,26 @@ impl Starts {
         }
         let thin = d.points();
         let thin: Points = (&thin.0, &thin.1, &thin.2);
-        let many = x.len() > MANY;
+        let many = x.len() > POINTS;
         let all = if many { thin } else { at };
-        // Without iterations the values are only shown: those of a full fit.
-        let limit = if opts.max_iterations == 0 { FitOptions::default().max_iterations } else { opts.max_iterations };
-        let full = |p: Vec<f64>| run(func, all, opts, p, limit);
-        let first = full(usual.clone());
+        let full = |p: Vec<f64>, hopeless: f64| run(func, all, opts, p, limit, hopeless);
         let mut others = others.into_iter();
-        let second = others.next().and_then(full);
-        let same = matches!((&first, &second), (Some(a), Some(b)) if agree(a, b));
-        let mut best = match (first, second) {
+        let first = others.next().and_then(|p| full(p, f64::INFINITY));
+        let good = first.as_ref().is_some_and(|r| only_noise(func, all, &r.end));
+        let hopeless = first.as_ref().filter(|_| good).map_or(f64::INFINITY, |r| 2.0 * r.cost);
+        let from_usual = full(usual.clone(), hopeless);
+        let same = matches!((&first, &from_usual), (Some(a), Some(b)) if agree(a, b));
+        let mut best = match (from_usual, first) {
             (Some(a), Some(b)) => Some(better(a, b)),
             (a, b) => a.or(b),
         };
-        if !same {
+        if !same && !good {
             let quick = FitOptions { algorithm: Algorithm::LevenbergMarquardt, ..opts.clone() };
-            let mut short: Vec<Run> = others.filter_map(|p| run(func, thin, &quick, p, SHORT)).collect();
+            let mut short: Vec<Run> = others.filter_map(|p| run(func, thin, &quick, p, SHORT, f64::INFINITY)).collect();
             short.sort_by(|a, b| a.cost.total_cmp(&b.cost));
             short.dedup_by(|b, a| agree(a, b));
             for s in short.into_iter().take(LONG) {
-                let Some(r) = full(s.start) else { continue };
+                let Some(r) = full(s.start, f64::INFINITY) else { continue };
                 let done = best.as_ref().is_some_and(|b| agree(b, &r));
                 best = Some(match best {
                     Some(b) => better(b, r),

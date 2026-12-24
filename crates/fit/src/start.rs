@@ -12,8 +12,11 @@ use crate::choose::Starts;
 use crate::library::{PeakGuess, min_max, peak_guess_way, sine_guess};
 use crate::nlsf::{FitFunction, FitOptions, Fitter};
 
-/// Points used to compare trials; more are thinned out.
-const POINTS: usize = 200;
+/// Points used to compare fits; more are thinned out.
+pub(crate) const POINTS: usize = 200;
+
+/// Points used to sort the trials.
+const FEW: usize = 80;
 
 /// Trials that are fitted for a while.
 const KEPT: usize = 8;
@@ -143,13 +146,17 @@ impl Data {
 
     /// The points on which trials are compared: all, or evenly thinned with extra points around the peak.
     pub(crate) fn points(&self) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
+        self.at_most(POINTS)
+    }
+
+    fn at_most(&self, most: usize) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
         let n = self.x.len();
-        if n <= POINTS {
+        if n <= most {
             return (self.x.clone(), self.y.clone(), self.sw.clone());
         }
         let near = |t: f64| self.x.partition_point(|v| *v < self.peak.xc + t * self.peak.fwhm).min(n - 1);
         let (a, b) = (near(-2.0), near(2.0));
-        let half = POINTS / 2;
+        let half = most / 2;
         let mut idx: Vec<usize> = (0..half)
             .map(|i| i * (n - 1) / (half - 1))
             .chain((0..half).map(|i| a + i * (b - a) / (half - 1)))
@@ -266,7 +273,10 @@ fn complete(func: &FitFunction, p: &mut [f64], x: &[f64], y: &[f64], sw: &[f64])
             }
         }
         if out.is_empty() {
-            break;
+            // The curve is `f0 + sum c_k columns[k]`: no need to compute it again.
+            let left = |i: usize| rest[i] - columns.iter().zip(&c).map(|(k, c)| c * k[i]).sum::<f64>();
+            let cost = (0..rest.len()).map(|i| left(i).powi(2)).sum::<f64>();
+            return cost.is_finite().then_some(cost);
         }
         open.retain(|j| !out.contains(j));
     }
@@ -276,7 +286,7 @@ fn complete(func: &FitFunction, p: &mut [f64], x: &[f64], y: &[f64], sw: &[f64])
 
 /// The best trials that differ from each other, by their sums of squares. NaN in a trial stands for a linear parameter.
 fn kept(func: &FitFunction, d: &Data, trials: Vec<Vec<f64>>) -> Vec<Vec<f64>> {
-    let (x, y, sw) = d.points();
+    let (x, y, sw) = d.at_most(FEW);
     // The shapes: the parameters that a trial sets.
     let mut all: Vec<(f64, Vec<f64>, Vec<f64>)> = Vec::new();
     for shape in trials {
@@ -1276,8 +1286,8 @@ impl Frame {
         }
     }
 
-    /// The fit to the moved data, turned back.
-    pub(crate) fn start(&self, starts: &Starts, func: &FitFunction, d: &Data) -> Option<Vec<f64>> {
+    /// The fit to the moved data of at most `limit` iterations, turned back.
+    pub(crate) fn start(&self, starts: &Starts, func: &FitFunction, d: &Data, limit: usize) -> Option<Vec<f64>> {
         let known = self.known(func, d)?;
         let x: Vec<f64> = d.x.iter().map(|x| (x - self.x0) / self.xu).collect();
         let y: Vec<f64> = d.y.iter().map(|y| (y - self.y0) / self.yu).collect();
@@ -1291,30 +1301,27 @@ impl Frame {
                         s.lower = s.lower.map(|v| v - self.x0);
                         s.upper = s.upper.map(|v| v - self.x0);
                     }
-                    Part::Solve => (s.lower, s.upper) = (None, None),
+                    // An amplitude changes its size but not its sign.
+                    Part::Solve => {
+                        s.lower = s.lower.filter(|v| *v == 0.0);
+                        s.upper = s.upper.filter(|v| *v == 0.0);
+                    }
                 }
             }
         }
-        let opts = FitOptions::default();
+        let opts = FitOptions { max_iterations: limit, ..FitOptions::default() };
         let mut p = inner.start_vector(&starts.pick(&inner, (&x, &y, &d.sw), &opts, false));
-        // Many points: the thinned ones to the end, all of them for a few steps.
+        // On the thinned points: the start needs no more, and a fit of all of them would take as long as the real one.
         let (tx, ty, tw) = d.points();
-        let moved = |v: &[f64], v0: f64, unit: f64| v.iter().map(|v| (v - v0) / unit).collect::<Vec<f64>>();
-        let (tx, ty) = (moved(&tx, self.x0, self.xu), moved(&ty, self.y0, self.yu));
-        let many = tx.len() < x.len();
-        let all: (&[f64], &[f64], &[f64]) = (&x, &y, &d.sw);
-        for (at, limit) in [
-            ((&tx[..], &ty[..], &tw[..]), if many { opts.max_iterations } else { 0 }),
-            (all, if many { 5 } else { opts.max_iterations }),
-        ] {
-            let mut fit = Fitter::from_start(&inner, at, &opts, p)?;
-            for _ in 0..limit {
-                if fit.step().converged {
-                    break;
-                }
+        let tx: Vec<f64> = tx.iter().map(|x| (x - self.x0) / self.xu).collect();
+        let ty: Vec<f64> = ty.iter().map(|y| (y - self.y0) / self.yu).collect();
+        let mut fit = Fitter::from_start(&inner, (&tx, &ty, &tw), &opts, p)?;
+        for _ in 0..limit {
+            if fit.step().converged {
+                break;
             }
-            p = fit.params().to_vec();
         }
+        p = fit.params().to_vec();
         match self.carry {
             Carry::Shift(parts) => {
                 // The lengths of the exponentials are the parameters that stay.

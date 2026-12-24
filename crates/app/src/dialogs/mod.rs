@@ -82,6 +82,7 @@ pub mod op_params;
 pub mod options;
 pub mod pdf_pages;
 pub mod peak_baseline;
+mod peak_results;
 pub mod pivot;
 pub mod plot_setup;
 pub mod power;

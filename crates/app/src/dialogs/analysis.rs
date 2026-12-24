@@ -1002,7 +1002,7 @@ pub struct AnalysisDialog {
     chain_dataset: usize,
     chain_dataset_points: Option<(ColumnId, Vec<(f64, f64)>)>,
     find_method: usize,
-    chain_half_height: bool,
+    chain_results: super::peak_results::PeakResultsForm,
     chain_goal: ChainGoal,
     /// The wizard page shown: 0 is Goal, then the pages of the goal.
     chain_page: usize,
@@ -1723,7 +1723,7 @@ impl AnalysisDialog {
             chain_dataset: 0,
             chain_dataset_points: None,
             find_method: 0,
-            chain_half_height: false,
+            chain_results: Default::default(),
             chain_goal: ChainGoal::Integrate,
             chain_page: 0,
             chain_fit: PeakShape::Gauss,
@@ -2147,24 +2147,33 @@ impl AnalysisDialog {
                     "The peaks are measured from the baseline; a column with the baseline is written beside the data.",
                 );
             }
-            "Find Peaks" => self.peak_search_controls(ui, true),
+            "Find Peaks" => {
+                self.peak_search_controls(ui, true);
+                if self.chain_goal == ChainGoal::Fit {
+                    self.chain_results.bounds_group(ui);
+                }
+            }
             "Integrate Peaks" => {
-                ui.horizontal(|ui| {
-                    ui.label("Integrate From");
-                    ui.add_enabled(false, egui::Button::selectable(true, "Baseline"));
-                });
-                ui.checkbox(&mut self.chain_half_height, "Integrate only the upper half of each peak (Argos's own)");
-                ui.weak(
-                    "Quantities: Peak Area, Percent Area (of the whole curve's area), Row Index, Beginning X, \
-                     Ending X, Peak Center, Peak Height, FWHM.",
+                let anchors = matches!(
+                    self.chain_baseline,
+                    ChainBaselineKind::SecondDerivative
+                        | ChainBaselineKind::Minima
+                        | ChainBaselineKind::Dataset
+                        | ChainBaselineKind::Picked
                 );
+                let baseline = self.chain_baseline != ChainBaselineKind::None;
+                self.chain_results.integrate_page(ui, baseline, anchors);
             }
             "Fit Peaks" => {
                 ui.horizontal(|ui| {
-                    ui.label("Function");
-                    ui.radio_value(&mut self.chain_fit, PeakShape::Gauss, "Gauss");
-                    ui.radio_value(&mut self.chain_fit, PeakShape::Lorentz, "Lorentz");
-                    ui.radio_value(&mut self.chain_fit, PeakShape::Voigt, "Voigt");
+                    let name = ui.label("Function");
+                    let list = egui::ComboBox::from_id_salt("pa_fit_function").selected_text(self.chain_fit.name());
+                    let list = list.show_ui(ui, |ui| {
+                        super::peak_results::shape_items(ui, |ui, s| {
+                            ui.selectable_value(&mut self.chain_fit, s, s.name());
+                        });
+                    });
+                    list.response.labelled_by(name.id);
                 });
                 ui.checkbox(&mut self.chain_fit_linear, "Sloped baseline in the fit");
                 // A function per peak, in the order found; peaks beyond the list take the Function
@@ -2178,9 +2187,9 @@ impl AnalysisDialog {
                             .selected_text(text)
                             .show_ui(ui, |ui| {
                                 ui.selectable_value(choice, None, "Same as above");
-                                for s in [PeakShape::Gauss, PeakShape::Lorentz, PeakShape::Voigt] {
+                                super::peak_results::shape_items(ui, |ui, s| {
                                     ui.selectable_value(choice, Some(s), s.name());
-                                }
+                                });
                             })
                             .response
                             .on_hover_text(format!("Peak {}", k + 1));
@@ -2196,6 +2205,7 @@ impl AnalysisDialog {
                 if ui.push_button("Add Peak Function").clicked() {
                     self.chain_fit_shapes.push(None);
                 }
+                self.chain_results.properties_group(ui);
             }
             _ => {
                 ui.label(format!("{}: press OK to run it.", self.chain_goal.name()));
@@ -2535,7 +2545,11 @@ impl AnalysisDialog {
                         fsd: self.chain_fsd.then_some(self.fsd),
                         ..FindOptions::default()
                     },
-                    limits: if self.chain_half_height { LimitMode::HalfHeight } else { LimitMode::Baseline },
+                    // The other goals do not show the page of the window and quantities.
+                    limits: match self.chain_goal {
+                        ChainGoal::Integrate => self.chain_results.limits(),
+                        _ => LimitMode::Baseline,
+                    },
                 },
                 integrate: self.chain_goal == ChainGoal::Integrate,
                 fit: (self.chain_goal == ChainGoal::Fit).then(|| PeakFitSpec {
@@ -2543,7 +2557,14 @@ impl AnalysisDialog {
                     baseline: if self.chain_fit_linear { FitBaseline::Linear } else { FitBaseline::Constant },
                     shapes: self.chain_fit_shapes.iter().map(|s| s.unwrap_or(self.chain_fit)).collect(),
                     peak_curves: false,
+                    bounds: self.chain_results.bounds(),
+                    properties: self.chain_results.properties(),
+                    parameters: self.chain_results.parameters(),
                 }),
+                integral: match self.chain_goal {
+                    ChainGoal::Integrate => self.chain_results.integral(self.chain_baseline != ChainBaselineKind::None),
+                    _ => Default::default(),
+                },
             }),
             AnalysisKind::Statistics => Tool::Statistics(self.stats.desc.spec(&self.sheet_columns, &self.columns)?),
             AnalysisKind::TTest => Tool::TTest(TTestSpec {

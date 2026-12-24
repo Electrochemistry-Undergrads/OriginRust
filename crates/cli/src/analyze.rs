@@ -69,6 +69,29 @@ fn print_table(t: &analysis::ResultTable) {
     }
 }
 
+/// The fitted parameters of a multi-peak fit: input, peak, function, parameter, value and standard error (T800).
+fn print_parameters(ws: &argos_core::Worksheet) {
+    let rows = ws.columns.iter().map(|c| c.data.len()).max().unwrap_or(0);
+    let cell = |c: &argos_core::Column, row: usize| match c.numeric() {
+        Some(v) => v.get(row).filter(|v| v.is_finite()).map_or(String::new(), |v| short_number(*v)),
+        None => c.shown_text(row),
+    };
+    println!();
+    for row in 0..=rows {
+        let line: Vec<String> = ws
+            .columns
+            .iter()
+            .map(|c| {
+                let width = (0..rows).map(|r| cell(c, r).len()).max().unwrap_or(0).max(c.long_name.len());
+                let text = if row == 0 { c.long_name.clone() } else { cell(c, row - 1) };
+                if c.numeric().is_some() { format!("{text:>width$}") } else { format!("{text:<width$}") }
+            })
+            .collect();
+        println!("{}", line.join("  ").trim_end());
+    }
+    println!();
+}
+
 /// `analyze power` and `analyze estimation-size`: no data file, the table goes to the terminal (and `--export`).
 fn planning(a: AnalyzeTool) -> Result<()> {
     let mut project = Project::new();
@@ -163,6 +186,11 @@ pub fn analyze(a: AnalyzeArgs) -> Result<()> {
         Outcome::Report(report) => {
             if let Some(t) = &report.table {
                 print_table(t);
+            }
+            let sheets = &project.workbook(report.book).expect("picked above").sheets;
+            let parameters = |i: &&usize| sheets[**i].name.starts_with("Peak_Parameters");
+            for i in report.more_sheets.iter().filter(parameters) {
+                print_parameters(&sheets[*i]);
             }
             for note in &report.notes {
                 println!("{note}");

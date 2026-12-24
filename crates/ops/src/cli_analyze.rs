@@ -685,6 +685,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             fit,
             fit_baseline,
             fit_shapes,
+            results,
         } => {
             let direction = match direction {
                 PeakKind::Both => analysis::PeakDirection::Both,
@@ -845,20 +846,21 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 let limits = match limits.unwrap_or(PeakLimitKind::Baseline) {
                     PeakLimitKind::Baseline => analysis::LimitMode::Baseline,
                     PeakLimitKind::HalfHeight => analysis::LimitMode::HalfHeight,
+                    PeakLimitKind::AnchorPoints => analysis::LimitMode::AnchorPoints,
                 };
-                let peak_shape = |k: &PeakFitKind| match k {
-                    PeakFitKind::Gauss => analysis::PeakShape::Gauss,
-                    PeakFitKind::Lorentz => analysis::PeakShape::Lorentz,
-                    PeakFitKind::Voigt => analysis::PeakShape::Voigt,
-                };
+                let limits = results.limits()?.unwrap_or(limits);
+                let bounds = results.bounds()?;
                 let fit = fit.map(|shape| analysis::PeakFitSpec {
-                    shape: peak_shape(&shape),
+                    shape,
                     baseline: match fit_baseline {
                         PeakFitBaselineKind::Constant => analysis::FitBaseline::Constant,
                         PeakFitBaselineKind::Linear => analysis::FitBaseline::Linear,
                     },
-                    shapes: fit_shapes.iter().map(peak_shape).collect(),
+                    shapes: fit_shapes,
                     peak_curves: false,
+                    bounds: bounds.map(Box::new),
+                    properties: Box::new(results.properties()),
+                    parameters: results.parameters,
                 });
                 let find = analysis::FindOptions {
                     method,
@@ -896,6 +898,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                         chain: analysis::ChainOptions { baseline, find, limits },
                         integrate,
                         fit,
+                        integral: results.integral(),
                     })),
                 )
             }

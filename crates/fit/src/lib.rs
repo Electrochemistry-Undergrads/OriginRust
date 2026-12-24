@@ -24,6 +24,8 @@ pub mod linear;
 pub mod multi;
 pub mod multipeak;
 pub mod nlsf;
+pub mod peak_properties;
+pub mod peak_shapes;
 pub mod report;
 mod rounding;
 pub mod rout;

@@ -3062,16 +3062,20 @@ separated; all agree except where listed below):
   covariates that are redundant.
 - **Few failures**: there need not be more failures than covariates. Argos fits from one failure on (Argos refused
   these before); only separation decides.
-- **How Argos tells separation** (its own test, not Origin's; exact, not read off the iterates): there is a maximum
-  unless some direction `d` has `d'(x_i - x_j) >= 0` for every failure `i` and case `j` of its risk set, `> 0` for one.
-  A small linear program (one row per covariate) looks for such a direction and each is checked pair by pair against
-  the rounding of its own terms, so neither units nor far-out values change the answer. Checked, not as part of the
-  test suite, against a linear-programming test on 20000 random data sets of 5 to 80 cases (13880 with a maximum, all
-  answered; 6120 separated, all refused) and against exact integer arithmetic on 6000 sets with values up to 1e12 (4310
-  with a maximum, 1690 separated, all of them refused). Of the 4310, 3 are not answered when Newton's method is run on
-  to the maximum (`argos_calc::cox::cox`; two or three covariates with values 1e9 to 1e12 away, where the information
-  matrix is singular in a double). With Origin's stopping rule, which the application uses, two of them give Origin's
-  numbers and the third both refuse (cases `far_refused638`, `far_refused4371`, `far_refused3870`).
+- **How Argos tells separation** (its own test, not Origin's; not read off the iterates): there is a maximum unless
+  some direction `d` has `d'(x_i - x_j) >= 0` for every failure `i` and case `j` of its risk set, `> 0` for one. A small
+  linear program (one row per covariate) decides this in whole numbers, without rounding, each value taken as the
+  shortest decimal that reads back to it (so `0.3` and `0.1` are in the ratio 3, as written; values computed with
+  rounding are taken as stored, so a tie that holds only before rounding does not count). Checked, not as part of the
+  test suite, against a floating-point linear program on 80000 random data sets of 5 to 80 cases, among them one
+  continuous covariate and up to five binary ones, counts near 5000 with binary covariates, and partly separated binary
+  designs (all answered when there is a maximum, all refused when separated; 10617 separated), and again on the earlier
+  20000 (6120 separated, all refused) and on 6000 sets with values up to 1e12 whose truth was found in exact arithmetic
+  (4310 with a maximum, 1690 separated, all of them refused). Of those 4310, 3 are not answered when Newton's method is
+  run on to the maximum (`argos_calc::cox::cox`; two or three covariates with values 1e9 to 1e12 away, where the
+  information matrix is singular in a double). With Origin's stopping rule, which the application uses, two of them give
+  Origin's numbers and the third both refuse (cases `far_refused638`, `far_refused4371`, `far_refused3870`). The test
+  takes 0.6 s on 100000 cases with three covariates.
 - **Far-out values and very steep fits**: 600 further data sets (values 1e4 to 4e9 away, two such values, few failures;
   `re-workspace/scratch/unmeasured/review/coxfar`) were all answered by Argos. They differ from Origin in estimates only
   where Origin breaks down: -2 ln L = 0 (19 sets; a 60-digit Newton fit confirms Argos), an error message (1), standard

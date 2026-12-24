@@ -33,6 +33,7 @@
 //! transforms): `km`, one minus the left-continuous Kaplan-Meier estimate of all the cases (strata pooled, no
 //! covariates) just before the failure time; `identity`, the time itself; `log`, its logarithm.
 
+use num_bigint::{BigInt, Sign};
 use statrs::distribution::{ChiSquared, ContinuousCDF, Normal};
 
 /// A fitted Cox model.
@@ -365,97 +366,130 @@ fn invert_information(info: &[Vec<f64>], floor: f64) -> Option<Vec<Vec<f64>>> {
     Some(inv)
 }
 
+/// The covariates as whole numbers, each column in units of the last decimal place any of its values needs. A value is
+/// taken as the shortest decimal that reads back to it, so that ties which hold in the numbers as written
+/// (`0.3 = 3 * 0.1`) hold here. A column's unit only divides its coefficient, so separation is the same.
+fn whole_numbers(x: &[Vec<f64>]) -> Vec<Vec<BigInt>> {
+    // Each value as `digits * 10^power`.
+    let decimal = |v: f64| -> (i64, i32) {
+        let text = format!("{v:e}");
+        let (mantissa, power) = text.split_once('e').expect("a finite number in e notation");
+        let places = mantissa.split_once('.').map_or(0, |(_, after)| after.len());
+        let digits = mantissa.replace('.', "").parse().expect("at most 17 digits");
+        (digits, power.parse::<i32>().expect("an exponent") - places as i32)
+    };
+    let parts: Vec<Vec<(i64, i32)>> = x.iter().map(|r| r.iter().map(|v| decimal(*v)).collect()).collect();
+    let least: Vec<i32> = (0..x[0].len())
+        .map(|k| parts.iter().map(|r| r[k]).filter(|v| v.0 != 0).map(|v| v.1).min().unwrap_or(0))
+        .collect();
+    parts
+        .iter()
+        .map(|r| {
+            r.iter()
+                .zip(&least)
+                .map(|(&(digits, power), &unit)| {
+                    let shift = if digits == 0 { 0 } else { (power - unit) as u32 };
+                    BigInt::from(digits) * BigInt::from(10).pow(shift)
+                })
+                .collect()
+        })
+        .collect()
+}
+
 /// Whether the failures are separated: a direction `d` of the coefficients has `d'(x_i - x_j) >= 0` for every failure
 /// `i` and every case `j` of its risk set, and `> 0` for one of them. The partial likelihood then rises for ever along
 /// `d` and has no maximum; otherwise (and with covariates that are not redundant) it has one, however steep.
 ///
 /// There is no such direction exactly when the differences `v = x_i - x_j` have a positive combination that is 0, that
 /// is, when `sum of l_v v = -sum of v` has a solution with `l >= 0`. That is the first phase of a linear program with
-/// one row per covariate, solved here by the simplex method with Bland's rule (the columns are the pairs, taken as
-/// needed, so that the cost stays that of a few passes over the cases). Where it has no solution the simplex multipliers are a separating direction, and it is checked pair by
-/// pair, each against the rounding of its own terms, so the answer does not depend on the covariates' units or on how
-/// far out some of their values lie.
+/// one row per covariate, solved here by the simplex method in whole numbers (Edmonds' integer pivoting), so that no
+/// rounding enters. The columns are the pairs, taken as needed: the one furthest along the multipliers, and after a
+/// step of length 0 the first one in a fixed order (Bland's rule), which cannot go round in a circle.
 fn separated(x: &[Vec<f64>], failed: &[bool], groups: &[(Vec<usize>, Vec<usize>)]) -> bool {
     let p = x[0].len();
-    let difference = |i: usize, j: usize| -> Vec<f64> { (0..p).map(|k| x[i][k] - x[j][k]).collect() };
-    // A direction and whether `d'v` is above the rounding of its own terms.
-    let above = |d: &[f64], v: &[f64]| {
-        let (sum, size) = d.iter().zip(v).fold((0.0, 0.0), |(s, m), (a, b)| (s + a * b, m + (a * b).abs()));
-        sum > 1e-9 * size
-    };
-    // The first pair `(i, j)` with `d'(x_i - x_j) > 0`. Only the risk sets whose least `d'x_j` lies below `d'x_i` are
-    // gone through.
-    let first = |d: &[f64]| -> Option<Vec<f64>> {
-        let at: Vec<f64> = x.iter().map(|r| r.iter().zip(d).map(|(a, b)| a * b).sum()).collect();
-        for (order, start) in groups {
-            let mut least = vec![f64::INFINITY; order.len() + 1];
-            for k in (0..order.len()).rev() {
-                least[k] = least[k + 1].min(at[order[k]]);
-            }
-            for k in 0..order.len() {
-                let i = order[k];
-                if failed[i] && at[i] > least[start[k]] {
-                    let found = order[start[k]..].iter().map(|&j| difference(i, j)).find(|v| above(d, v));
-                    if found.is_some() {
-                        return found;
-                    }
-                }
-            }
-        }
-        None
-    };
+    let x = whole_numbers(x);
+    let dot = |a: &[BigInt], b: &[BigInt]| a.iter().zip(b).map(|(a, b)| a * b).sum::<BigInt>();
     // Minus the sum of all the differences.
-    let mut target = vec![0.0; p];
+    let mut target = vec![BigInt::ZERO; p];
     for (order, start) in groups {
-        let mut sums = vec![vec![0.0; p]; order.len() + 1];
+        let mut sums = vec![vec![BigInt::ZERO; p]; order.len() + 1];
         for k in (0..order.len()).rev() {
             sums[k] = sums[k + 1].iter().zip(&x[order[k]]).map(|(s, v)| s + v).collect();
         }
         for k in (0..order.len()).filter(|&k| failed[order[k]]) {
-            let count = (order.len() - start[k]) as f64;
+            let count = BigInt::from(order.len() - start[k]);
             for c in 0..p {
-                target[c] += sums[start[k]][c] - count * x[order[k]][c];
+                target[c] += &sums[start[k]][c] - &count * &x[order[k]][c];
             }
         }
     }
-    // The basis: each column, its place in Bland's order (the artificial ones last) and its value.
-    let artificial = usize::MAX - p;
-    let mut basis: Vec<Vec<f64>> =
-        (0..p).map(|k| (0..p).map(|r| if r == k { 1f64.copysign(target[k]) } else { 0.0 }).collect()).collect();
-    let mut place: Vec<usize> = (0..p).map(|k| artificial + k).collect();
-    let mut value: Vec<f64> = target.iter().map(|v| v.abs()).collect();
-    let mut y = vec![0.0; p];
-    for turn in 0..2000 * p {
-        // y' B = the cost of the basis: 1 for an artificial column, 0 for a pair.
-        let cost: Vec<f64> = place.iter().map(|&r| f64::from(u8::from(r >= artificial))).collect();
-        let Some(multipliers) = solve(&basis, &cost, 0.0) else { break };
-        y = multipliers;
-        let Some(mut column) = first(&y) else { break };
-        // A column's length only rescales its weight in the combination.
-        let size = column.iter().fold(0.0f64, |m, v| m.max(v.abs()));
-        column.iter_mut().for_each(|v| *v /= size);
-        let rows: Vec<Vec<f64>> = (0..p).map(|r| (0..p).map(|k| basis[k][r]).collect()).collect();
-        let Some(along) = solve(&rows, &column, 0.0) else { break };
-        let big = along.iter().fold(0.0f64, |m, v| m.max(v.abs()));
-        let leaving = (0..p)
-            .filter(|&k| along[k] > 1e-13 * big)
-            .map(|k| (value[k].max(0.0) / along[k], place[k], k))
-            .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-        let Some((step, _, out)) = leaving else { break };
-        for k in 0..p {
-            value[k] -= step * along[k];
+    // The basis: `inverse` is `q` times its inverse and `value` is `q` times the basic variables, all whole numbers. A
+    // column is named by its place (stratum, failure, case) for Bland's rule, the artificial ones last.
+    let mut q = BigInt::from(1);
+    let mut inverse: Vec<Vec<BigInt>> = (0..p)
+        .map(|r| {
+            let sign = if target[r].sign() == Sign::Minus { -1 } else { 1 };
+            (0..p).map(|c| if r == c { BigInt::from(sign) } else { BigInt::ZERO }).collect()
+        })
+        .collect();
+    let mut value: Vec<BigInt> = target.iter().map(|v| BigInt::from(v.magnitude().clone())).collect();
+    let mut basis: Vec<(usize, usize, usize)> = (0..p).map(|k| (usize::MAX, k, 0)).collect();
+    let mut bland = false;
+    loop {
+        let artificial: Vec<usize> = (0..p).filter(|&r| basis[r].0 == usize::MAX).collect();
+        if artificial.iter().all(|&r| value[r] == BigInt::ZERO) {
+            return false;
         }
-        value[out] = step;
-        basis[out] = column;
-        place[out] = turn;
+        // The multipliers (times `q`), and `y'x` of each case.
+        let y: Vec<BigInt> = (0..p).map(|c| artificial.iter().map(|&r| &inverse[r][c]).sum()).collect();
+        let at: Vec<BigInt> = x.iter().map(|r| dot(r, &y)).collect();
+        // A pair with `y'(x_i - x_j) > 0`, as (gain, name, i, j).
+        let mut enter: Option<(BigInt, (usize, usize, usize), usize, usize)> = None;
+        'strata: for (g, (order, start)) in groups.iter().enumerate() {
+            // The position of the least `y'x` from each position on.
+            let mut least = vec![order.len() - 1; order.len()];
+            for k in (0..order.len() - 1).rev() {
+                least[k] = if at[order[k]] < at[order[least[k + 1]]] { k } else { least[k + 1] };
+            }
+            for k in (0..order.len()).filter(|&k| failed[order[k]]) {
+                let i = order[k];
+                let low = least[start[k]];
+                if at[i] <= at[order[low]] {
+                    continue;
+                }
+                let m =
+                    if bland { (start[k]..order.len()).find(|&m| at[order[m]] < at[i]).unwrap_or(low) } else { low };
+                let gain = &at[i] - &at[order[m]];
+                if enter.as_ref().is_none_or(|e| gain > e.0) {
+                    enter = Some((gain, (g, k, m), i, order[m]));
+                }
+                if bland {
+                    break 'strata;
+                }
+            }
+        }
+        // No pair goes along the multipliers while the artificial part is above 0: no solution, so `-y` separates.
+        let Some((_, name, i, j)) = enter else { return true };
+        let column: Vec<BigInt> = x[i].iter().zip(&x[j]).map(|(a, b)| a - b).collect();
+        let along: Vec<BigInt> = inverse.iter().map(|r| dot(r, &column)).collect();
+        let out = (0..p)
+            .filter(|&r| along[r].sign() == Sign::Plus)
+            .min_by(|&a, &b| (&value[a] * &along[b]).cmp(&(&value[b] * &along[a])).then(basis[a].cmp(&basis[b])))
+            .expect("the artificial part is bounded below, so some row limits the step");
+        bland = value[out] == BigInt::ZERO;
+        let (pivot_row, pivot_value) = (inverse[out].clone(), value[out].clone());
+        for r in (0..p).filter(|&r| r != out) {
+            inverse[r] =
+                inverse[r].iter().zip(&pivot_row).map(|(a, b)| (&along[out] * a - &along[r] * b) / &q).collect();
+            value[r] = (&along[out] * &value[r] - &along[r] * &pivot_value) / &q;
+        }
+        q.clone_from(&along[out]);
+        basis[out] = name;
     }
-    // A separating direction is one some pair goes with and no pair goes against.
-    let against: Vec<f64> = y.iter().map(|v| -v).collect();
-    y.iter().any(|v| *v != 0.0) && first(&y).is_none() && first(&against).is_some()
 }
 
 /// [`eliminate`], then one step of refinement on what the solution leaves over: each component then has its own
-/// digits, which the separation test needs where the columns are of very different lengths.
+/// digits, also where the columns are of very different lengths.
 fn solve(a: &[Vec<f64>], b: &[f64], floor: f64) -> Option<Vec<f64>> {
     let z = eliminate(a, b, floor)?;
     let left: Vec<f64> = a.iter().zip(b).map(|(r, v)| v - r.iter().zip(&z).map(|(e, z)| e * z).sum::<f64>()).collect();
@@ -910,7 +944,48 @@ mod tests {
         assert_eq!(cox(&x, &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0], &[true; 6], 0.95), Err(CoxError::NoConvergence));
     }
 
-    /// Separation is told from a large coefficient by Newton's next step (see [`cox_to_tolerance`]).
+    #[test]
+    fn partly_separated_failures_are_refused_at_both_stopping_rules() {
+        let refused = |x: &[Vec<f64>], t: &[f64], failed: &[bool]| {
+            for tolerance in [0.0, ORIGIN_TOLERANCE] {
+                let r = cox_to_tolerance(x, t, failed, &vec![0; t.len()], 0.95, Ties::Breslow, tolerance);
+                assert_eq!(r.map(|c| c.coefficients), Err(CoxError::NoConvergence), "{x:?}");
+            }
+        };
+        // No failure has covariate 2 = 1 while cases at risk do (the others are mixed): no maximum along -b2.
+        let x = [
+            [0.935, 0.0, 0.0, 0.0, 0.0],
+            [-0.486, 1.0, 1.0, 1.0, 0.0],
+            [-1.161, 0.0, 1.0, 0.0, 1.0],
+            [-0.018, 0.0, 1.0, 0.0, 0.0],
+            [-0.897, 0.0, 0.0, 1.0, 0.0],
+            [-0.477, 0.0, 1.0, 1.0, 1.0],
+            [0.683, 0.0, 0.0, 1.0, 0.0],
+            [-0.396, 0.0, 1.0, 1.0, 0.0],
+            [-1.121, 1.0, 0.0, 1.0, 1.0],
+            [1.687, 0.0, 1.0, 0.0, 0.0],
+            [-0.274, 0.0, 0.0, 0.0, 0.0],
+        ]
+        .map(|r| r.to_vec());
+        let t = [13.0, 15.0, 11.0, 16.0, 19.0, 15.0, 12.0, 18.0, 17.0, 19.0, 13.0];
+        let failed = [1, 0, 1, 1, 0, 1, 1, 1, 0, 1, 1].map(|f| f == 1);
+        refused(&x, &t, &failed);
+        // Columns of very different sizes.
+        let x = [
+            [0.0, 1.0, 0.0, 6.0],
+            [0.0, 2.0, 20000.0, 0.0],
+            [1e-6, 1.0, 10000.0, 6.0],
+            [2e-6, 2.0, 20000.0, 0.0],
+            [2e-6, 2.0, 10000.0, 3.0],
+        ]
+        .map(|r| r.to_vec());
+        refused(&x, &[3.0, 3.0, 2.0, 3.0, 3.0], &[true; 5]);
+        // The order is a tie in the numbers as written (0.3 - 3 * 0.1 = 0), not in their binary doubles.
+        let x = [[0.3, 0.1], [0.0, 0.0], [1.2, 0.4], [0.0, 1.0]].map(|r| r.to_vec());
+        refused(&x, &[1.0, 2.0, 3.0, 4.0], &[true, false, false, false]);
+    }
+
+    /// Complete separation, in the shapes that a size of coefficient would not tell apart.
     #[test]
     fn separated_failures_are_refused_however_they_separate() {
         let refused = |x: Vec<Vec<f64>>, t: Vec<f64>| {

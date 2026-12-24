@@ -176,7 +176,7 @@ pub struct PeakInfo {
     pub height: f64,
     /// Integral between the limits of the baseline-corrected curve.
     pub area: f64,
-    /// Share of the sum of all areas, in percent.
+    /// Share of the area of the whole curve, in percent.
     pub area_percent: f64,
     /// Full width at half height, interpolated, within the limits (with [`LimitMode::Fixed`] and
     /// [`LimitMode::AnchorPoints`] between the valleys to the neighbours instead).

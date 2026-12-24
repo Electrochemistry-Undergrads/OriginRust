@@ -34,7 +34,7 @@ pub mod latex;
 mod layer_scale;
 mod layout;
 mod legend;
-pub use legend::{legend_first_line, legend_plot_refs, legend_title, substitute_plot_names};
+pub use legend::{legend_plot_refs, legend_split_title, substitute_plot_names};
 mod legend_anchor;
 mod legend_translation;
 mod margin;
@@ -57,6 +57,7 @@ pub use worksheet_font::{WorksheetFont, worksheet_font};
 mod slope;
 mod straight_line;
 pub use slope::{NOT_USABLE as SLOPE_NOT_USABLE, check_point as slope_check_point};
+mod box_plot;
 mod kde2d;
 mod marginal_plot;
 mod piper_plot;
@@ -95,6 +96,8 @@ mod axis_title_literal_tests;
 mod axis_title_qualified_auto_tests;
 #[cfg(test)]
 mod axis_title_qualified_tests;
+#[cfg(test)]
+mod box_form_tests;
 #[cfg(test)]
 mod column_scatter_tests;
 #[cfg(test)]
@@ -593,8 +596,9 @@ pub fn axis_title(project: &Project, graph: WindowId, layer: usize, vertical: bo
     }))
 }
 
-/// The text of the legend of layer `layer`: its own text when it has one, otherwise the automatic
-/// text with one `\l(n) %(n)` line per plot the legend lists (see [`argos_core::graph::Legend::text`]).
+/// The text of the legend of layer `layer`, without its title: its own text when it has one, otherwise the
+/// automatic text with one `\l(n) %(n)` line per plot the legend lists (see
+/// [`argos_core::graph::Legend::text`]). `Legend::titled` puts the title on top.
 pub fn legend_text(project: &Project, graph: WindowId, layer: usize) -> Result<String, PlotError> {
     let g = project.graph(graph).ok_or(PlotError::NoSuchGraph(graph))?;
     let l = g.layers.get(layer).ok_or(PlotError::NoSuchLayer(layer))?;
@@ -612,7 +616,7 @@ pub fn legend_automatic_text(project: &Project, graph: WindowId, layer: usize) -
         first.set(first.get().or(data.plots.first().map(|p| p.plot)));
         legend::plot_slots(member, &data.plots, l.legend.stock_multi_y)
     });
-    Ok(legend::automatic_text(&l.legend, layer, &ids, first.get()))
+    Ok(l.legend.drawn_text(layer, &ids, first.get()))
 }
 
 /// The scene of a graph, with the pickable objects that [`hit::hit_test`] looks at, measured

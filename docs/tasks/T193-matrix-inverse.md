@@ -16,4 +16,4 @@ pseudoinverse with a warning for singular or non-square matrices, missing cells 
 
 ## Left
 
-- Special Filter.
+- Nothing; Special Filter is T755.

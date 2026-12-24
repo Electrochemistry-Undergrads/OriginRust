@@ -4,7 +4,9 @@
 //! Bonferroni, Sidak, Fisher's least significant difference, Scheffe) follow what Origin
 //! reports for "One-Way ANOVA" (see `docs/spec/statistics.md`).
 
+use crate::effectsize::{EffectSize, effect_size};
 use crate::hypothesis::{SampleStats, mean_rounding};
+use crate::power::anova_term_powers;
 use crate::util::{centred, largest, mean, rounding_at};
 use statrs::distribution::{ContinuousCDF, FisherSnedecor, Normal, StudentsT};
 use statrs::function::gamma::ln_gamma;
@@ -223,6 +225,19 @@ pub fn anova_one_way(groups: &[&[f64]]) -> Result<Anova, AnovaError> {
 }
 
 impl Anova {
+    /// Power of the F test at the level `alpha` for designs of `sizes` numbers in all groups together (see
+    /// [`crate::power::anova_term_powers`]).
+    pub fn powers(&self, alpha: f64, sizes: &[f64]) -> Vec<f64> {
+        let (n, groups) = (self.total.df + 1.0, self.groups.len() as f64);
+        anova_term_powers((self.model.sum_sq, self.model.df), self.error.mean_sq, n, groups, alpha, sizes)
+    }
+
+    /// The effect sizes of the factor.
+    pub fn effect_size(&self) -> EffectSize {
+        let part = |r: &AnovaRow| (r.sum_sq, r.df);
+        effect_size(part(&self.model), part(&self.error), self.total.sum_sq, self.total.df + 1.0)
+    }
+
     /// All pairwise comparisons of the group means with the given method, at significance level `alpha`
     /// (the confidence level of the intervals is `1 - alpha`). Pairs come in Origin's order: (1,2), (1,3), (2,3), (1,4), (2,4), (3,4), ...
     pub fn compare(&self, method: MeansComparison, alpha: f64) -> Vec<Comparison> {
@@ -536,7 +551,20 @@ pub fn ptukey_upper(q: f64, k: f64, df: f64) -> f64 {
     }
     let density = |s: f64| if s <= 0.0 { 0.0 } else { ln_density(s).exp() };
     let panels = ((hi - lo) * (2.0 * df).sqrt()).ceil().clamp(8.0, 400.0) as usize;
-    integrate(|s| density(s) * range_sf(q * s, k), lo, hi, panels).clamp(0.0, 1.0)
+    let f = |s: f64| density(s) * range_sf(q * s, k);
+    // With a fraction in `df` (Welch's degrees of freedom) the density has no Taylor series at 0, where the rule loses
+    // digits: the first panel is taken in ever smaller parts (T773).
+    if lo == 0.0 && df.fract() != 0.0 && df < 10.0 {
+        let first = (hi - lo) / panels as f64;
+        let mut sum = integrate(f, first, hi, panels - 1);
+        let mut end = first;
+        for _ in 0..16 {
+            sum += integrate(f, 0.25 * end, end, 1);
+            end *= 0.25;
+        }
+        return (sum + integrate(f, 0.0, end, 1)).clamp(0.0, 1.0);
+    }
+    integrate(f, lo, hi, panels).clamp(0.0, 1.0)
 }
 
 /// Distribution function of the studentized range with `k` means and `df` degrees of freedom.
@@ -616,6 +644,22 @@ mod tukey_tail_tests {
         assert_eq!(ptukey_upper(0.0, 3.0, 10.0), 1.0);
         assert_eq!(ptukey_upper(f64::INFINITY, 3.0, 10.0), 0.0);
         assert!(ptukey_upper(1.0, 1.0, 10.0).is_nan());
+    }
+
+    /// Degrees of freedom with a fraction, as Welch's have them: scipy's `studentized_range.sf` and a quadrature in numpy.
+    #[test]
+    fn tukey_tails_with_a_fraction_of_a_degree_of_freedom() {
+        for (q, k, df, want) in [
+            (3.0, 3.0, 1.2, 0.3755541954334381),
+            (8.0, 4.0, 1.5, 0.11779686472385356),
+            (20.0, 5.0, 2.5, 0.00668183632147166),
+            (6.0, 3.0, 3.4, 0.03853914513813347),
+            (4.5, 8.0, 5.7, 0.1712665938836698),
+            (3.3, 4.0, 9.6, 0.15712729147745028),
+        ] {
+            let got = ptukey_upper(q, k, df);
+            assert!(((got - want) / want).abs() < 1e-9, "P(Q > {q}; {k}, {df}) = {got:e}, want {want:e}");
+        }
     }
 
     #[test]

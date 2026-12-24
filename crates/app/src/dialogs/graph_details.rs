@@ -14,6 +14,7 @@ use argos_core::vector::{VectorAngleConvention, VectorPosition, VectorSpec};
 use argos_core::{Color, Column, ColumnId, Project};
 use eframe::egui::{self, DragValue};
 
+use super::details_box::FormPart;
 use super::details_look as look;
 use super::graph_props::{
     Source, color_button, connect_name, dash_ui, font_ui, grid, group_box, section, symbol_name, tab_row,
@@ -44,6 +45,10 @@ pub enum DetailTab {
     RidgeDistribution,
     /// What the boxes of a box chart draw, and the curve over a histogram (graphing spec, "Imported graphs").
     Box,
+    /// The symbols at percentiles, the outliers and the lines from box to box (graphing spec 14.36).
+    BoxPercentiles,
+    BoxOutliers,
+    BoxConnect,
     HistogramCurve,
     /// A hexbin plot's Bins tab (graphing spec 14.24).
     HexBins,
@@ -120,6 +125,9 @@ fn tabs_for(node: Node, graph: &Graph) -> Vec<(DetailTab, &'static str, bool)> {
             }
             if plot.kind == PlotKind::Box {
                 tabs.push((DetailTab::Box, "Box", true));
+                tabs.push((DetailTab::BoxPercentiles, "Percentile", true));
+                tabs.push((DetailTab::BoxOutliers, "Outliers", true));
+                tabs.push((DetailTab::BoxConnect, "Connect Lines", true));
             }
             if plot.kind == PlotKind::Histogram {
                 tabs.push((DetailTab::HistogramCurve, "Distribution", true));
@@ -890,9 +898,17 @@ fn plot_tab_body(
         DetailTab::RidgeDisplay => ridge_display_tab(ui, &mut graph.layers[l].plots[p]),
         DetailTab::RidgeDistribution => ridge_distribution_tab(ui, &mut graph.layers[l].plots[p].ridge),
         DetailTab::Box => {
-            let plot = &mut graph.layers[l].plots[p];
-            look::box_tab(ui, &mut plot.decor.boxes, plot.symbol.color);
+            let layer = &mut graph.layers[l];
+            ui.columns(2, |cols| {
+                super::details_box::form_ui(&mut cols[0], layer, p, FormPart::Box);
+                let plot = &mut layer.plots[p];
+                look::box_tab(&mut cols[1], &mut plot.decor.boxes, plot.symbol.color);
+                super::details_box::form_ui(&mut cols[1], layer, p, FormPart::Width);
+            });
         }
+        DetailTab::BoxPercentiles => super::details_box::form_ui(ui, &mut graph.layers[l], p, FormPart::Percentiles),
+        DetailTab::BoxOutliers => super::details_box::form_ui(ui, &mut graph.layers[l], p, FormPart::Outliers),
+        DetailTab::BoxConnect => super::details_box::form_ui(ui, &mut graph.layers[l], p, FormPart::Connect),
         DetailTab::HistogramCurve => look::histogram_curve_tab(ui, &mut graph.layers[l].plots[p]),
         DetailTab::HexBins => hexbin_tab(ui, &mut graph.layers[l].plots[p].hexbin),
         // Drawn by `dialog_body`, which has the project.
@@ -1451,6 +1467,7 @@ fn layer_tab(
         graph.legend_ids(l, &|j| graph.layers[j].plots.iter().filter(|p| p.visible).count())
     };
     let page = (graph.page.width_pt, graph.page.height_pt);
+    let automatic = automatic_legend(graph, l, &legend_ids);
     let layer = &mut graph.layers[l];
     match tab {
         DetailTab::Size => {
@@ -1558,7 +1575,7 @@ fn layer_tab(
             }
             group_box(ui, "Border", |ui| look::border_ui(ui, "bg_border", &mut layer.background_style.border));
         }
-        DetailTab::Legend => legend_ui(ui, &mut layer.legend, l, &legend_ids),
+        DetailTab::Legend => legend_ui(ui, &mut layer.legend, automatic),
         _ => {
             ui.label(format!(
                 "{} plot(s) in this layer. Select one in the tree to change its look.",
@@ -1808,7 +1825,17 @@ fn stack_tab(ui: &mut egui::Ui, layer: &mut Layer) {
     }
 }
 
-fn legend_ui(ui: &mut egui::Ui, legend: &mut Legend, layer: usize, ids: &[String]) {
+/// The automatic text of the legend of layer `l` in the order it is drawn, for the plots with these ids. `None`
+/// for a parallel plot: its legend lists the groups and has no text.
+fn automatic_legend(graph: &Graph, l: usize, ids: &[String]) -> Option<String> {
+    let legend = &graph.layers[l].legend;
+    let layers = if legend.scope == LegendScope::Graph { graph.same_frame(l) } else { vec![l] };
+    let mut listed = layers.iter().flat_map(|&i| &graph.layers[i].plots).filter(|p| p.visible).peekable();
+    let text = legend.drawn_text(l, ids, listed.peek().copied());
+    (!listed.any(|p| p.kind.is_parallel())).then_some(text)
+}
+
+fn legend_ui(ui: &mut egui::Ui, legend: &mut Legend, automatic: Option<String>) {
     grid(ui, "legend_props", |ui| {
         ui.label("Show legend");
         ui.checkbox(&mut legend.visible, "");
@@ -1862,9 +1889,20 @@ fn legend_ui(ui: &mut egui::Ui, legend: &mut Legend, layer: usize, ids: &[String
         ui.add(DragValue::new(&mut legend.columns).range(1..=12).speed(0.1))
             .on_hover_text("The entries stand in this many columns, filled top to bottom");
         ui.end_row();
+        let label = ui.label("Title");
+        let mut title = legend.title.clone().unwrap_or_default();
+        let shown = ui
+            .add_enabled(automatic.is_some(), egui::TextEdit::singleline(&mut title).desired_width(260.0))
+            .labelled_by(label.id)
+            .on_hover_text("Stands above all columns of entries; empty for no title")
+            .on_disabled_hover_text("The legend of a parallel plot lists its groups and has no title");
+        if shown.changed() {
+            legend.set_title(&title);
+        }
+        ui.end_row();
         ui.label("Text");
         ui.vertical(|ui| {
-            let automatic = legend.default_text(layer, ids);
+            let automatic = automatic.unwrap_or_default();
             let mut text = legend.text.clone().unwrap_or_else(|| automatic.clone());
             let shown = ui.add(egui::TextEdit::multiline(&mut text).desired_rows(3).desired_width(260.0));
             if shown.changed() {

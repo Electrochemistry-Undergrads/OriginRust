@@ -56,7 +56,7 @@ parameters:
   the other points lie on the curve. Where no studentized residual is defined there is no outlier list and no row
   Outliers (MCP: `null`); an empty list means that the test was made and found none. The lack-of-fit test needs a repeated X, more distinct X values than parameters and
   scatter between the repeats; means that lie on the curve but for rounding give a sum of squares of 0. The report gives the reason as a warning.
-- **Straight line with X errors**: regular residuals, their plots and the three statistics only. **Surface fits**,
+- **Straight line with X errors** and **orthogonal distance regression** (T764): regular residuals, their plots and the three statistics only. **Surface fits**,
   implicit fits, Compare Models, Rank Models and Best Subsets have none of it.
 
 Where the results go:

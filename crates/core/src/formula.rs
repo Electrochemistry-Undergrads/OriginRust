@@ -660,6 +660,15 @@ fn column_expr(c: &Column) -> Result<Expr, argos_expr::ExprError> {
 }
 
 impl Project {
+    /// The columns whose values a column's formula reads; empty without a formula that can be read.
+    pub(crate) fn formula_sources(&self, column: ColumnId) -> Vec<ColumnId> {
+        let deps = self.column(column).filter(|c| c.formula.is_some()).and_then(|c| {
+            let host = SheetHost::at(self, column)?;
+            resolve_deps(&column_expr(c).ok()?, &host, column).ok()
+        });
+        deps.map(|d| d.data).unwrap_or_default()
+    }
+
     /// The first value of formula `src` read in `column`'s sheet (cell formulas, T448).
     pub fn evaluate_in_sheet(&self, column: ColumnId, src: &str) -> Result<Value, FormulaError> {
         let expr = Expr::parse(src)?;
@@ -678,6 +687,19 @@ impl Project {
         let host = SheetHost { sheet: &empty, book: None, project: Some(self), j: None, query: false };
         let values = expr.eval_values(&host, 1)?;
         Ok(values.into_iter().next().map(Value::into_text).unwrap_or_default())
+    }
+
+    /// The column that one worksheet cell substitution, `%([Book1]Sheet1,B,3)`, reads.
+    pub(crate) fn cell_reference(&self, link: &str) -> Option<&Column> {
+        static NO_SHEET: std::sync::LazyLock<Worksheet> = std::sync::LazyLock::new(|| Worksheet::new(""));
+        let expr = Expr::parse(link).ok()?;
+        let host = SheetHost { sheet: &NO_SHEET, book: None, project: Some(self), j: None, query: false };
+        host.find(expr.data_columns().first()?)
+    }
+
+    /// The value of a formula that reads no cells; `None` for one that does, or that cannot be read.
+    pub(crate) fn constant(&self, src: &str) -> Option<f64> {
+        Expr::parse(src).ok()?.columns().is_empty().then(|| self.evaluate_link(src).ok()?.parse().ok())?
     }
 
     /// Fills a column from a formula and remembers the formula on the column. The formula runs

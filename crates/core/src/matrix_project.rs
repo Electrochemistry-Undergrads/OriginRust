@@ -6,6 +6,7 @@ use crate::graph::FieldSource;
 use crate::ids::{ColumnId, WindowId};
 use crate::matrix::{FlipDirection, MatrixError, MatrixSheet, MatrixStats, Rotation};
 use crate::matrix_convert::{self, M2wMethod, W2mOptions};
+use crate::matrix_filter::{FilterPadding, SpecialFilter, special_filter};
 use crate::project::{Project, ProjectError, Window};
 use crate::template::FieldTemplate;
 use crate::worksheet::Workbook;
@@ -35,6 +36,11 @@ pub enum MatrixOp {
         cols: usize,
         rows: usize,
     },
+    /// Analysis > Mathematics > Special Filter, over the sheet itself (T755).
+    SpecialFilter {
+        filter: SpecialFilter,
+        padding: FilterPadding,
+    },
 }
 
 impl MatrixOp {
@@ -48,6 +54,7 @@ impl MatrixOp {
             MatrixOp::Rotate(_) => "Rotate Matrix",
             MatrixOp::Expand { .. } => "Expand Matrix",
             MatrixOp::Shrink { .. } => "Shrink Matrix",
+            MatrixOp::SpecialFilter { .. } => "Special Filter",
         }
     }
 
@@ -70,6 +77,7 @@ impl MatrixOp {
             MatrixOp::Rotate(r) => sheet.rotate90(*r),
             MatrixOp::Expand { cols, rows } => sheet.expand(*cols, *rows)?,
             MatrixOp::Shrink { cols, rows } => sheet.shrink(*cols, *rows)?,
+            MatrixOp::SpecialFilter { filter, padding } => special_filter(sheet, *filter, *padding),
         };
         out.name = sheet.name.clone();
         out.data_id = sheet.data_id;
@@ -117,6 +125,19 @@ impl Project {
         columns: Option<&[ColumnId]>,
         opts: &W2mOptions,
     ) -> Result<WindowId, ProjectError> {
+        let (cols, long) = self.columns_to_convert(book, sheet, columns)?;
+        let m = matrix_convert::worksheet_to_matrix(&cols, opts, "MSheet1")?;
+        Ok(self.adopt_matrix_book(&long, vec![m]))
+    }
+
+    /// The columns a conversion to a matrix reads (every column of the sheet with no `columns`), and the long
+    /// name of their workbook.
+    pub(crate) fn columns_to_convert(
+        &self,
+        book: WindowId,
+        sheet: usize,
+        columns: Option<&[ColumnId]>,
+    ) -> Result<(Vec<&crate::column::Column>, String), ProjectError> {
         let wb = self.workbook(book).ok_or(ProjectError::NoSuchWindow(book))?;
         let ws = wb.sheets.get(sheet).ok_or(ProjectError::NoSuchLayer(sheet))?;
         let cols: Vec<&crate::column::Column> = match columns {
@@ -125,9 +146,7 @@ impl Project {
                 ids.iter().map(|id| ws.column(*id).ok_or(ProjectError::NoSuchColumn(*id))).collect::<Result<_, _>>()?
             }
         };
-        let m = matrix_convert::worksheet_to_matrix(&cols, opts, "MSheet1")?;
-        let long = wb.long_name.clone();
-        Ok(self.adopt_matrix_book(&long, vec![m]))
+        Ok((cols, wb.long_name.clone()))
     }
 
     /// Converts XYZ columns on a regular grid to a new matrix book and returns its id.

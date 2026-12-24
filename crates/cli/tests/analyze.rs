@@ -1404,6 +1404,84 @@ fn anova_with_dunnett_comparison() {
     assert!(!ok && err.contains("from 1"), "{err}");
 }
 
+/// T773: indexed input, the added tables and Welch's ANOVA; the numbers of `crates/calc/tests/anova_variance_reference.rs`.
+#[test]
+fn anova_with_a_factor_column_equal_variance_tests_power_and_welchs_test() {
+    let dir = scratch("anova-extras");
+    let groups: [(&str, &[f64]); 4] = [
+        ("oak", &[4.1, 5.3, 3.8, 4.9, 6.2]),
+        ("ash", &[7.4, 9.9, 4.2, 12.1, 8.8, 6.0, 10.7]),
+        ("elm", &[5.0, 5.4, 5.1]),
+        ("fir", &[2.2, 8.9, 14.3, 6.6, 0.7, 11.8, 3.9, 9.5]),
+    ];
+    let mut text = "tree,height\n".to_string();
+    for (name, values) in groups {
+        for v in values {
+            text += &format!("{name},{v}\n");
+        }
+    }
+    let path = dir.join("trees.csv");
+    std::fs::write(&path, text).unwrap();
+    let file = path.to_str().unwrap();
+    let run = |more: &[&str]| argos(&[&["analyze", "anova", file, "--y", "tree,height", "--indexed"], more].concat());
+    let export = dir.join("report.csv");
+    let all =
+        ["--levene", "--levene-squared", "--brown-forsythe", "--effect-size", "--power", "--power-sizes", "50,100"];
+    let (ok, out, err) = run(&[&all[..], &["--export", export.to_str().unwrap()]].concat());
+    assert!(ok, "{err}");
+    for part in [
+        "ash - oak: difference 3.583",
+        "Levene's Test (Absolute Deviations): F(3, 19) = 5.842",
+        "Levene's Test (Squared Deviations): F(3, 19) = 3.656",
+        "Brown-Forsythe Test: F(3, 19) = 5.391",
+        "omega-squared",
+        "Actual Power at the 0.05 level for 23 numbers in all: 0.3195",
+        "Hypothetical Power at the 0.05 level for 50 numbers in all: 0.6907",
+    ] {
+        assert!(out.contains(part), "{part} is not in {out}");
+    }
+    let sheet = std::fs::read_to_string(&export).unwrap();
+    assert!(sheet.contains("Brown-Forsythe Test") && sheet.contains("Cohen's f") && sheet.contains("Sample Size"));
+    let (ok, out, err) = run(&["--unequal", "--levene"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("equal variances not assumed): F(3, 9.548) = 3.457") && out.contains("Games-Howell"), "{out}");
+    let (ok, out, _) = run(&["--unequal", "--comparison", "none"]);
+    assert!(ok && !out.contains("Games-Howell"), "{out}");
+    // Dunnett's control is a level, and the plot shows the levels.
+    let plot = dir.join("plot.svg");
+    let (ok, out, err) =
+        run(&["--comparison", "dunnett", "--control", "3", "--comparison-plot", plot.to_str().unwrap()]);
+    assert!(ok && out.contains("against the control elm"), "{err} {out}");
+    assert!(std::fs::read_to_string(&plot).unwrap().contains(">ash<"));
+    // What is refused, and why.
+    for (more, why) in [
+        (&["--unequal", "--comparison", "tukey"][..], "Games-Howell"),
+        (&["--unequal", "--power"], "equal variances"),
+        (&["--comparison", "dunnett", "--control", "5"], "number 5, but there are only 4 groups"),
+        (&["--x-range", "1:3"], "no X column to limit"),
+        (&["--power-sizes", "0"], "must be positive"),
+        (&["--levene", "--variance-alpha", "2"], "level"),
+    ] {
+        let (ok, _, err) = run(more);
+        assert!(!ok && err.contains(why), "{more:?}: {err}");
+    }
+    let (ok, _, err) = argos(&["analyze", "anova", file, "--indexed", "--y", "height"]);
+    assert!(!ok && err.contains("FACTOR,DATA"), "{err}");
+}
+
+#[test]
+fn anova2_adds_the_equal_variance_test_of_its_cells_and_the_powers() {
+    let dir = scratch("anova2-extras");
+    let data = design_file(&dir);
+    let file = data.to_str().unwrap();
+    let args = ["analyze", "anova2", file, "--y", "dose,batch,response"];
+    let (ok, out, err) = argos(&[&args[..], &["--brown-forsythe", "--effect-size", "--power"]].concat());
+    assert!(ok, "{err}");
+    // Six cells of 15 numbers.
+    assert!(out.contains("Brown-Forsythe Test: F(5, 9)") && out.contains("dose*batch: Actual Power"), "{out}");
+    assert!(out.contains("Effect size of batch: eta-squared") && out.contains("for 15 numbers in all"), "{out}");
+}
+
 #[test]
 fn crosstab_counts_percents_and_tests() {
     let dir = scratch("crosstab");

@@ -171,7 +171,7 @@ pub enum GraphOp {
     LegendTextColorFollowsPlot { layer: usize, enabled: bool },
     /// Text Color Follows Plot in an X or Y axis title's context menu.
     TitleTextColorFollowsPlot { layer: usize, y: bool, enabled: bool },
-    /// Reconstruct Legend: the legend text is made again from the plots (the automatic text).
+    /// Reconstruct Legend: the entries are made again from the plots (the automatic text); a title stays.
     ReconstructLegend { layer: usize },
     /// Update Legend: custom legend text is kept; lines of plots that are gone are dropped and
     /// lines for plots that the text does not mention are added. Automatic text needs no update.
@@ -449,6 +449,12 @@ pub enum Action {
         columns: Vec<argos_core::ColumnId>,
         xyz: bool,
     },
+    /// Worksheet > Convert to Matrix > Expand...: opens its window for `columns` (all of the active sheet when
+    /// empty), T818.
+    ExpandToMatrix {
+        book: WindowId,
+        columns: Vec<argos_core::ColumnId>,
+    },
     /// An Image menu command on the active sheet of matrix book `id` (T207).
     ImageCmd {
         id: WindowId,
@@ -644,6 +650,14 @@ pub enum Action {
         layer: usize,
         page: (f64, f64),
     },
+    /// A graph's Paste Link and Paste Link Transpose: a text or table linked to the copied worksheet
+    /// cells, at the layer and page point of the right-click menu or (`None`) where Paste puts things
+    /// (T756).
+    PasteLinkInGraph {
+        graph: WindowId,
+        at: Option<(usize, (f64, f64))>,
+        transpose: bool,
+    },
     /// Column > Fill Column With > Row Numbers / Uniform / Normal Random Numbers: fill these columns
     /// at once, one undo step.
     QuickFill {
@@ -672,6 +686,8 @@ pub enum Action {
     ImportWizard,
     /// Edit > Go to... (Ctrl+G) in a workbook.
     GoToCell(WindowId),
+    /// Edit > Select... in a workbook (T756).
+    SelectColumns(WindowId),
     /// Statistics > Acceptance Sampling...: its window (T369).
     AcceptanceSampling,
     /// Statistics > Power and Sample Size > a test.
@@ -1305,7 +1321,7 @@ pub enum Action {
         graph: WindowId,
         layer: usize,
     },
-    /// Graph > Legend > Add Legend Title (T751): the legend editor with a title line to type over.
+    /// Graph > Legend > Add Legend Title (T751): the legend editor with a title to type over in its Title box.
     AddLegendTitle {
         graph: WindowId,
         layer: usize,
@@ -1517,7 +1533,6 @@ pub enum Action {
     /// Edit > Paste Format...: the Apply Formats window.
     PasteFormatDialog {
         graph: WindowId,
-        layer: usize,
     },
     /// Gadgets > Integrate on a graph.
     StartIntegrate {

@@ -9,5 +9,6 @@ at its own cell; [T753](T753-cell-wrap-text.md) repaired that and tests what is 
 
 ## Left
 
-- Float in print and image export; grid lines under the floating text are still drawn.
+- Grid lines under the floating text are still drawn, on screen and in print. (Float in print and image
+  export: [T754](T754-sheet-text-print-export.md).)
 - Measuring Origin's float rules (right-aligned text, numbers).

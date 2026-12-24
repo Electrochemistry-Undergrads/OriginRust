@@ -1,0 +1,213 @@
+//! The windows Statistics > ANOVA > One-Way ANOVA... and Two-Way ANOVA... (T773): indexed input, Welch's test, the tabs
+//! Tests for Equal Variance and Power Analysis, and Effect Size. The numbers are those of
+//! `crates/calc/tests/anova_variance_reference.rs`.
+
+use super::*;
+
+const NAMES: [&str; 4] = ["oak", "ash", "elm", "fir"];
+const GROUPS: [&[f64]; 4] = [
+    &[4.1, 5.3, 3.8, 4.9, 6.2],
+    &[7.4, 9.9, 4.2, 12.1, 8.8, 6.0, 10.7],
+    &[5.0, 5.4, 5.1],
+    &[2.2, 8.9, 14.3, 6.6, 0.7, 11.8, 3.9, 9.5],
+];
+
+/// A sheet of a text factor and the data, the groups row by row in turn.
+fn trees(tag: &str) -> PathBuf {
+    let mut text = "tree,height\n".to_string();
+    for row in 0..8 {
+        for (g, name) in GROUPS.iter().zip(NAMES) {
+            if let Some(v) = g.get(row) {
+                text += &format!("{name},{v}\n");
+            }
+        }
+    }
+    csv_file(tag, "trees", &text)
+}
+
+fn open(h: &mut Harness<'static, ArgosApp>, item: &str) {
+    menu_path(h, &["Statistics", "ANOVA", item]);
+    assert!(h.state().analysis.is_some(), "the window is open");
+}
+
+/// The tab, not the tree node of the same name above it.
+fn input_tab(h: &mut Harness<'static, ArgosApp>) {
+    h.query_all_by_label("Input").last().expect("the Input tab").click();
+    settle(h);
+}
+
+fn pick(h: &mut Harness<'static, ArgosApp>, shown: &str, wanted: &str) {
+    h.get(By::new().role(egui::accesskit::Role::ComboBox).value(shown)).click();
+    settle(h);
+    h.query_all_by_label(wanted).last().expect("the choice is in the list").click();
+    settle(h);
+}
+
+/// The column `name` of the block of the newest report sheet that starts with the label column `block`.
+fn of(h: &Harness<'static, ArgosApp>, block: &str, name: &str) -> argos_core::Column {
+    let sheet = project(h).workbooks().next().unwrap().sheets.last().unwrap();
+    let at = sheet.columns.iter().position(|c| c.long_name == block).unwrap_or_else(|| panic!("no block {block}"));
+    sheet.columns[at..].iter().find(|c| c.long_name == name).unwrap_or_else(|| panic!("no {name} in {block}")).clone()
+}
+
+fn close(c: &argos_core::Column, row: usize, want: f64) {
+    let got = c.numeric().unwrap()[row];
+    assert!((got - want).abs() <= 1e-8 * want.abs(), "{}: {got} is not {want}", c.long_name);
+}
+
+#[test]
+fn a_factor_column_gives_the_groups_and_the_ticked_tables_are_added() {
+    let mut h = start(vec![trees("anova-indexed")]);
+    show_window(&mut h, "Book1 - trees.csv");
+    open(&mut h, "One-Way ANOVA...");
+    // A text column next to one column of numbers can only be indexed data.
+    assert!(has_label(&h, "Factor") && has_label(&h, "Data") && !has_label(&h, "X from"));
+    click(&mut h, "Effect Size");
+    click(&mut h, "Tests for Equal Variance");
+    assert!(!has_label(&h, "Means comparison"));
+    click(&mut h, "Levene | |");
+    click(&mut h, "Levene ( )^2");
+    click(&mut h, "Brown-Forsythe");
+    click(&mut h, "Power Analysis");
+    click(&mut h, "Actual Power");
+    click(&mut h, "Hypothetical Power");
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "OK runs and closes");
+    let sheet = project(&h).workbooks().next().unwrap().sheets.last().unwrap();
+    assert_eq!(sheet.columns[0].text().unwrap(), NAMES);
+    close(&of(&h, "Levene's Test (Absolute Deviations)", "F Value"), 0, 5.841719290924015);
+    close(&of(&h, "Levene's Test (Squared Deviations)", "F Value"), 0, 3.656387465770453);
+    close(&of(&h, "Brown-Forsythe Test", "Prob>F"), 0, 0.007429678402240604);
+    let (ssm, sse) = (47.23848395445135_f64, 207.79455952380954);
+    close(&of(&h, "Effect Size", "Cohen's f"), 0, (ssm / sse).sqrt());
+    assert_eq!(of(&h, "Power Analysis", "Sample Size").numeric().unwrap(), [23.0, 50.0, 100.0, 200.0]);
+    close(&of(&h, "Power Analysis", "Power"), 1, 0.6907067638619799);
+    h.state_mut().doc.undo();
+    assert_eq!(project(&h).workbooks().next().unwrap().sheets.len(), 1);
+}
+
+#[test]
+fn without_equal_variances_the_window_gives_welchs_test_and_games_howell() {
+    let mut h = start(vec![trees("anova-welch")]);
+    show_window(&mut h, "Book1 - trees.csv");
+    open(&mut h, "One-Way ANOVA...");
+    click(&mut h, "Power Analysis");
+    click(&mut h, "Actual Power");
+    input_tab(&mut h);
+    click(&mut h, "Equal Variance Assumed");
+    h.get(By::new().role(egui::accesskit::Role::ComboBox).value("Games-Howell"));
+    click(&mut h, "Power Analysis");
+    assert!(is_disabled(&h, "Actual Power") && is_disabled(&h, "Hypothetical Power"), "Welch's test has no power here");
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "the ticked but grey box does not stop the run");
+    close(&of(&h, "Test", "F"), 0, 3.4566392031733812);
+    close(&of(&h, "Test", "Denominator DF"), 0, 9.548036417549572);
+    close(&of(&h, "Games-Howell comparison", "Prob"), 2, 0.07290980576626493);
+    let (_, f) = result_column(&h, "F");
+    assert_eq!(f.len(), 1, "no ANOVA table beside it");
+    // None leaves the comparison out.
+    let mut h = start(vec![trees("anova-welch-none")]);
+    show_window(&mut h, "Book1 - trees.csv");
+    open(&mut h, "One-Way ANOVA...");
+    click(&mut h, "Equal Variance Assumed");
+    pick(&mut h, "Games-Howell", "None");
+    click(&mut h, "OK");
+    let sheet = project(&h).workbooks().next().unwrap().sheets.last().unwrap();
+    assert!(sheet.columns.iter().any(|c| c.long_name == "Denominator DF"));
+    assert!(!sheet.columns.iter().any(|c| c.long_name == "Games-Howell comparison"));
+}
+
+#[test]
+fn dunnetts_control_is_a_level_of_the_factor() {
+    let mut h = start(vec![trees("anova-control")]);
+    show_window(&mut h, "Book1 - trees.csv");
+    open(&mut h, "One-Way ANOVA...");
+    pick(&mut h, "Tukey", "Dunnett");
+    pick(&mut h, "oak", "elm");
+    click(&mut h, "OK");
+    let block = of(&h, "Dunnett comparison", "Dunnett comparison");
+    assert_eq!(block.text().unwrap(), ["oak elm", "ash elm", "fir elm"]);
+}
+
+/// Three columns of numbers: a row number, the code of a group and the data.
+fn codes(tag: &str) -> Harness<'static, ArgosApp> {
+    let mut h = start(vec![csv_file(tag, "code", "code,g,y\n1,1,4\n2,1,5\n3,2,8\n4,2,9.5\n5,3,1\n6,3,2\n")]);
+    show_window(&mut h, "Book1 - code.csv");
+    h
+}
+
+#[test]
+fn columns_of_numbers_start_as_raw_data_and_can_be_read_as_indexed() {
+    let mut h = codes("anova-raw");
+    open_analysis_on(&mut h, AnalysisKind::Anova, &["B", "C"]);
+    assert!(has_label(&h, "Every chosen column is a group.") && has_label(&h, "X from"));
+    click(&mut h, "X from");
+    click(&mut h, "Indexed");
+    assert!(has_label(&h, "Factor") && !has_label(&h, "X from"), "the factor has no X column to limit");
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none());
+    let (_, df) = result_column(&h, "DF");
+    assert_eq!(df, [2.0, 3.0, 5.0], "three levels of two numbers");
+    // The same column twice is refused with a reason.
+    let mut h = codes("anova-twice");
+    open_analysis_on(&mut h, AnalysisKind::Anova, &["B", "C"]);
+    click(&mut h, "Indexed");
+    pick(&mut h, "B  g", "C  y");
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_some() && has_label_containing(&h, "two different columns"));
+    assert_eq!(project(&h).workbooks().next().unwrap().sheets.len(), 1);
+}
+
+/// The first column of the newest report sheet: the names of the groups.
+fn groups_of(h: &Harness<'static, ArgosApp>) -> Vec<String> {
+    project(h).workbooks().next().unwrap().sheets.last().unwrap().columns[0].text().unwrap().to_vec()
+}
+
+#[test]
+fn a_selected_text_and_number_column_are_factor_and_data_in_either_order() {
+    // The selected factor is the second text column, not the first.
+    for (tag, text, chosen) in [
+        ("anova-selected", "g,h,y\nu,p,4\nu,q,5\nv,p,8\nv,q,9.5\nw,p,1\nw,q,2\n", ["B", "C"]),
+        ("anova-selected-after", "y,g,h\n4,u,p\n5,u,q\n8,v,p\n9.5,v,q\n1,w,p\n2,w,q\n", ["A", "C"]),
+    ] {
+        let mut h = start(vec![csv_file(tag, "pairs", text)]);
+        show_window(&mut h, "Book1 - pairs.csv");
+        open_analysis_on(&mut h, AnalysisKind::Anova, &chosen);
+        click(&mut h, "OK");
+        assert_eq!(groups_of(&h), ["p", "q"], "{chosen:?}");
+    }
+}
+
+/// The picker of the Input row gives its columns in the order of the sheet, here the data before the factor.
+#[test]
+fn the_input_picker_finds_the_factor_among_the_two_columns() {
+    let text = "y,g,h\n4,u,p\n5,u,q\n8,v,p\n9.5,v,q\n1,w,p\n2,w,q\n";
+    let mut h = start(vec![csv_file("anova-picker", "pairs", text)]);
+    show_window(&mut h, "Book1 - pairs.csv");
+    open_analysis_on(&mut h, AnalysisKind::Anova, &["A"]);
+    click(&mut h, "...");
+    h.query_all_by_label("C  h").last().expect("C in the picker").click();
+    settle(&mut h);
+    h.query_all_by_label("OK").last().expect("the picker's OK").click();
+    settle(&mut h);
+    click(&mut h, "OK");
+    assert_eq!(groups_of(&h), ["p", "q"]);
+}
+
+#[test]
+fn the_two_way_window_tests_its_cells_and_adds_the_effect_sizes() {
+    let text = "dose,site,y\nlo,x,1\nlo,x,2\nlo,x,2.5\nlo,y,4\nlo,y,5.5\nlo,y,9\nhi,x,3\nhi,x,5\nhi,x,4.1\nhi,y,8\nhi,y,9\nhi,y,2\nhi,y,6.5\n";
+    let mut h = start(vec![csv_file("anova2-extras", "design", text)]);
+    show_window(&mut h, "Book1 - design.csv");
+    open(&mut h, "Two-Way ANOVA...");
+    click(&mut h, "Effect Size");
+    click(&mut h, "Tests for Equal Variance");
+    click(&mut h, "Brown-Forsythe");
+    click(&mut h, "Power Analysis");
+    click(&mut h, "Actual Power");
+    click(&mut h, "OK");
+    close(&of(&h, "Brown-Forsythe Test", "F Value"), 0, 0.8908959075302298);
+    close(&of(&h, "Power Analysis", "Power"), 0, 0.13882677502412696);
+    assert_eq!(of(&h, "Effect Size", "Effect Size").text().unwrap(), ["dose", "site", "dose*site"]);
+    assert_eq!(of(&h, "Effect Size", "Partial Eta-squared").numeric().unwrap().len(), 3);
+}

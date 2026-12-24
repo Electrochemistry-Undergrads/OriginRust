@@ -224,10 +224,15 @@ pub fn box_tab(ui: &mut egui::Ui, look: &mut BoxLook, color: Color) {
             symbol_rows(ui, "box_point", "Data Point", &mut look.point_shape, &mut look.point_size_pt);
         });
     });
-    group_box(ui, "Mean", |ui| {
-        grid(ui, "box_mean", |ui| symbol_rows(ui, "box_mean", "Mean", &mut look.mean_shape, &mut look.mean_size_pt));
-        ui.checkbox(&mut look.mean_filled, "Filled");
-        optional_color(ui, &mut look.mean_color, "Own Color", color);
+    // Bars, and boxes without the mean on the Percentile tab, have no mean symbol (T783).
+    ui.add_enabled_ui(look.form.bar.is_none() && look.form.mean_symbol, |ui| {
+        group_box(ui, "Mean", |ui| {
+            grid(ui, "box_mean", |ui| {
+                symbol_rows(ui, "box_mean", "Mean", &mut look.mean_shape, &mut look.mean_size_pt)
+            });
+            ui.checkbox(&mut look.mean_filled, "Filled");
+            optional_color(ui, &mut look.mean_color, "Own Color", color);
+        });
     });
 }
 
@@ -241,7 +246,7 @@ fn symbol_rows(ui: &mut egui::Ui, id: &str, name: &str, shape: &mut SymbolShape,
 }
 
 /// A colour that can be left out; it starts as `start`.
-fn optional_color(ui: &mut egui::Ui, color: &mut Option<Color>, label: &str, start: Color) {
+pub(super) fn optional_color(ui: &mut egui::Ui, color: &mut Option<Color>, label: &str, start: Color) {
     ui.horizontal(|ui| {
         let mut on = color.is_some();
         if ui.checkbox(&mut on, label).changed() {

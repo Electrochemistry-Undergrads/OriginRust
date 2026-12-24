@@ -262,8 +262,8 @@ impl Project {
             }
             // The sizes under a heading, without the marks, as in the published pictures.
             let entries: Vec<String> = (1..=mark).map(|i| format!("\\l({i}) %({i})")).collect();
-            l.legend.text = Some(format!("Sample Size:\n{}", entries.join("\n")));
-            l.legend.title_row = true;
+            l.legend.text = Some(entries.join("\n"));
+            l.legend.title = Some("Sample Size:".into());
             // Beside the frame, where it hides no curve; the title above it.
             l.legend.font.size_pt = 14.0;
             l.legend.position = LegendPosition::ManualTopLeft { x: 1.02, y: 0.0 };

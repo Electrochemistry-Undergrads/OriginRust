@@ -676,7 +676,7 @@ Documented default: the Y column's comments row supplies the text, switchable by
 Scope: whole page, active layer, specific page, specific layer. Mode: reconstruct (rebuild from scratch) or update (keep manual text edits). Legend: one per layer or one for whole page. Entry order ascending/descending; plot order within layer ascending/descending. Hide entries for hidden plots (default on); hide entries for fit curves (default off). Which listed item is the default of mode and order: U10. A renamed legend becomes static.
 
 ### 6.3a What Argos does (2026-11-12)
-`Legend::text` holds the text as above (`None` is the automatic `\l(n) %(n)` per plot). Supported: `\l(n)` / `\L(n)` and `%(n)`, `n` a plot number or `l.p`, any literal text with the markup of section 7, one entry per line, `Legend::columns`. `%(n,@...)` options are accepted and ignored. Reconstruct Legend sets the text back to automatic. The text is written to .opj as it is and a text that is not the automatic one is read back; the number of columns has no place in the file and is named in the save notes.
+`Legend::text` holds the text as above (`None` is the automatic `\l(n) %(n)` per plot). Supported: `\l(n)` / `\L(n)` and `%(n)`, `n` a plot number or `l.p`, any literal text with the markup of section 7, one entry per line, `Legend::columns`. `%(n,@...)` options are accepted and ignored. Reconstruct Legend sets the text back to automatic; a title is kept apart from it ("Legend title"). The text is written to .opj as it is and a text that is not the automatic one is read back; the number of columns has no place in the file and is named in the save notes.
 
 ### 6.4 Frame, position
 Frame tab (none, line, shadow...), position by anchor corner, size, arrange vertical or horizontal, multi-column, line spacing %, `\sep:nn` gaps. Default frame and position of the stock template: UNKNOWN U11 ([REC] frame none, top-right inside layer). Argos's templates keep frame none. Legends that Origin saved in the owner's projects all have a black frame on a white background, so the .opj reader sets `Legend::frame` from the file (opj-format.md 10.8: the frame colour slot is `none` or not) and the legend is drawn with its frame in SVG, PNG, PDF, EPS and EMF; Plot Details > Legend has "Draw a frame". The kind of frame (shadow, marble) and the background colour are not modelled.
@@ -3330,6 +3330,7 @@ Measured through COM (`plot:=219` with the HIST template, `plot:=206` with BOX; 
 
 - **Histogram.** The bins are those of the Frequency Counts tool (`argos_calc::freq`, size by the 1.75 ln n rule, edges at multiples of the size): data 40.7 to 69 (12 values) gave bins of 7 from 35 to 70, data 13.9 to 73.2 (100 values) bins of 10 from 10 to 80, data 38.7 to 63.7 (7 values) bins of 9 from 36 to 72, each time with the X axis exactly from the first to the last edge and the Y axis from 0 (to 4.5 for a highest bin of 4, to 50 for 43). The bars touch. The Y title is "Count", the X title the column's. The first colour is red; Origin hatches the bars and outlines them in that colour. Argos outlines the bars in the colour and leaves them unfilled, as it has no pattern fills. `Plot::hist` (bin size, first edge, end) overrides the automatic bins.
 - **Box chart.** One box per Y column, at 1, 2, 3, ... with the column names as tick labels and no X title; colours red, green, blue (the Box template, 14.14). Box from the 25th to the 75th percentile by the Hazen rule of the statistics tools (`quantile_origin`), median line across the full box, whiskers to the furthest values within 1.5 times the box height (caps 0.1 of the box spacing wide), a cross at each whisker end, the other values as crosses (outliers), the mean as a small open square; box width 0.8 of the spacing; 0.5 pt lines. Checked: 2..13 gave a box from 4.5 to 10.5, median 7.5, whiskers 2 and 13; a column with 30 among values 4 to 8 gave the outlier 30 and whiskers 4 and 8.
+- The ranges, shapes, percentile symbols, connect lines and bars that can be chosen for a box chart: 14.36 (T783).
 - **Not done:** grouped box charts and the data points beside the box need the Group and Subject designations and categorical columns of T10 (`worksheet-ops`); a worksheet with a grouping column is plotted today as one box per Y column only. The Y axis of the box chart follows the automatic rule of T20 (Origin: -5 to 40 for data 1 to 30; Argos -2 to 32); the Y limit of a histogram from 4 is 4.5 as in Origin.
 - `.opj`: both are written as plain columns of their data and the save warns.
 
@@ -4248,6 +4249,81 @@ columns (CLI), else every column of the sheet holding only 0 and 1 (`argos_core:
   first set column with a warning.
 - Not done: list-style input (a column of members per set), sorting and limiting choices, colouring by set or
   degree, axes with ticks for the two bar charts, Origin's Plot Details.
+
+### 14.36 The form of box charts (T783, 2026-12-24; from OriginLab's help, not measured)
+
+What the boxes and whiskers of a box chart stand for, their shape, the symbols at percentiles, the outliers, the lines
+from box to box, and bars in place of the boxes. The defaults are the box chart measured in Origin 2016 (14.15), and a
+chart with the defaults draws as before, on a logarithmic axis too. Sources: [W:origin-help/pd-dialog-box-tab],
+[W:origin-help/pd-dialog-percentile-tab], [W:origin-help/pd-dialog-boxchartconline-tab],
+[W:origin-help/pd-dialog-boxchartoutliers-tab], [W:origin-help/pd-dialog-spacing-tab], [W:origin-help/interval-plot],
+[W:origin-help/create-box-chart] and their pictures.
+
+- **Files:** `BoxLook::form` (`argos_core::box_form::BoxForm`; a file without it opens with the defaults, and the
+  defaults are not written), numbers `argos_calc::boxstats`, drawing `crates/plot/src/box_plot.rs`, controls
+  `crates/app/src/dialogs/details_box.rs`. Every box chart of a layer has the same form: one box is one plot, and the
+  controls and options change all of them (`box_form::set_form`). The Fill Box, Data Points and Mean settings of T746
+  stay per plot.
+- **Ranges.** Of the values without the missing ones, with their mean, SD (n - 1), SE = SD / sqrt(n) and the quartiles
+  by the rule of 14.15:
+
+  | Range | From, to | Box | Whisker | Error bar |
+  |---|---|---|---|---|
+  | None | no whiskers | | yes | yes |
+  | SD, SE | mean -/+ coef x SD or SE | yes | yes | yes |
+  | 25%~75% | the quartiles (default of the box) | yes | | |
+  | 10%, 25%, 75%, 90% | the 10th to the 90th percentile, lines at the quartiles | yes | | |
+  | 10%~90%, 5%~95%, 1%~99% | the percentiles | | yes | yes |
+  | Outlier | the outermost values within coef (1.5) interquartile ranges of the quartiles (default of the whisker) | | yes | yes |
+  | Min-Max | the lowest and highest value | | yes | yes |
+  | Constant | mean -/+ coef | yes | yes | yes |
+  | Custom percentile | P and 100 - P | yes | yes | yes |
+  | Confidence interval | mean -/+ t x SE at the probability (95 %) | | yes | yes |
+  | Geometric SD, SE, confidence interval | the same on the logarithms: geometric mean x/÷ the factor | | | yes |
+
+  The Outlier range uses the quartiles whatever the box reaches over (read off the published picture of a box of
+  mean -/+ 3 SE).
+- **Style.** Box; No Box (whiskers, lines and symbols only; the whisker can be drawn on one side); I-shaped (the
+  horizontal lines of the box, the whisker runs through); Diamond; Notched, always from the first to the third quartile,
+  with a notch at median -/+ 1.58 x IQR / sqrt(n) that takes 3/8 of the width on each side (read off the published
+  picture). A notch longer than the box folds back past its end.
+- **Lines and symbols.** Median line (not for a notched box) and mean line; symbols at the maximum, 99 %, the median,
+  1 %, the minimum and at P and 100 - P; the mean symbol; the crosses at the ends of Outlier and Min-Max whiskers, which
+  Origin 2016 draws, can be left out.
+- **Outliers** are the values outside the whiskers (or the error bar). Values more than 3 interquartile ranges below the
+  first or above the third quartile can have a shape and a colour of their own.
+- **Width** in percent of 0.8 of the box spacing (the measured box is 100 %; the published pictures of 20, 40, 50 and
+  80 % fit), or by the number of values: the largest sample 100 %, or a factor in percent for each value, never above
+  100 %. The caps are 0.1 of the spacing as measured, or a percent of the box width.
+- **Connect lines** join the means, the medians or percentiles of the boxes that follow each other; a column without
+  numbers is passed over. The automatic Y axis reaches them. In a grouped box chart they join the boxes of one subgroup, or without "Connect within
+  Subgroup" all boxes from left to right.
+- **Bars** (Type Bar) as high as the mean, N, median, minimum, maximum, sum, SD, SE or geometric mean, from 0. The error
+  bar stands on the top of the bar, as the page describes it: Plus above the top, Minus below it, Both on both sides. SD,
+  SE, Constant and the confidence interval are a distance (half the range of the table) from the top of the bar. The
+  other ranges stay at their places among the data, and a half that would end on the wrong side of the top is not drawn
+  (the 90th percentile lies below the bar of the maximum). N, sum, SD and SE are not on the scale of the data: such a bar
+  starts without an error bar, takes only the four ranges that are a distance, and has no outliers and no connect lines.
+- **Axis.** An automatic Y axis reaches everything that is drawn of a box. The brackets of a comparison plot
+  (`docs/spec/statistics.md`, section 23) stand above it.
+- **Logarithmic axis.** A quartile, percentile, whisker end or outlier at or below zero cannot be shown, and the part that
+  ends there is left out, as before. An end that is computed as a distance (the mean less an SD, the notch) is drawn to
+  the end of the axis.
+- **Window:** Plot Details > Box, Percentile, Outliers and Connect Lines. **CLI and MCP:** `--box-style`, `--box-range`,
+  `--whisker-range`, `--box-width`, `--box-bar`, `--box-error`, `--box-percentiles`, `--box-outliers` and
+  `--box-connect` with `-t box` or `-t grouped-box`, with `--graph` for a graph that is there, and with `argos export`;
+  the `plot` tool's style has the same names with `_`.
+- **Not measured** (Argos's choices): everything above except the defaults, and in particular: 10-25-75-90 draws the box
+  from 10 to 90 %; Constant is about the mean; the diamond is widest halfway up and its median line ends at its edge; a
+  whisker that ends inside the box starts at the middle; the crosses only for Outlier and Min-Max; bars stand on 0; which
+  error bars are a distance and which are places among the data; no error bar at first on bars of N, sum, SD and SE; bars
+  have no percentile symbols and no outliers until asked; what a logarithmic axis leaves out and what it cuts;
+  the scale of the width by sample size; connect lines lie in front of the boxes; choosing another range sets its factor
+  back.
+- **Not done:** the types that show data beside or in place of the box, binned data points, box width and X position from
+  column label rows, labels of the boxes, Connect Data Points, line styles of the whiskers, caps, median and mean of their
+  own, a legend of the parts of a box, the interval plot themes. An imported `.opj` box chart keeps the defaults: the
+  places of these settings in the file are not known.
 
 ## 15. Multi-panel graphs (P0, GP-PAN-01)
 
@@ -5318,6 +5394,70 @@ page break before each graph but the first. The page menu keeps Origin's one ite
 Word" (later versions) was not compared. `argos export project -o graphs.docx` does the same (`--graph` repeated
 or `--all-graphs`). Checked by opening the file in Word (Microsoft 365, through COM: 2 pages, 2 inline pictures
 468 pt wide, the captions Graph1 and Graph2).
+
+### 17.11b Paste Link in a graph: text and tables linked to worksheet cells (T756, 2026-12-22, from Origin's documentation, not measured)
+
+**What Origin documents** ([Linking Text Labels to Data and Variables](https://docs.originlab.com/origin-help/linkvar-textlabel/),
+[Inserting Tables in Graphs](https://docs.originlab.com/origin-help/graph-inserttable/),
+[Copying and Pasting Graphs inside Origin](https://docs.originlab.com/origin-help/copypaste-graph/); read through a search
+engine's extracts, the pages themselves could not be opened):
+
+- Copy a worksheet cell, then Paste Link while a text label is being edited: the label gets the worksheet cell
+  substitution `%([Book]Sheet,column,row[,format])` and follows the cell. Origin resolves it only while the label's
+  Link to (%,$), Substitution Level is 1.
+- Copy a range of cells, then Paste Link or Paste Link Transpose on a graph: a table linked to the cells. The column
+  label rows are not copied along.
+- Copy a graph page, then Paste Link on another graph: a linked picture of that graph.
+
+**In Argos:**
+
+- **Paste Link** and **Paste Link Transpose** are in a graph's Edit menu and the page's right-click menu, grey until
+  worksheet cells were copied (Copy; a Cut leaves nothing to link to, nor does copying or cutting a column label)
+  and while a copied column is deleted. They link to the worksheet cells last copied in Argos, also when a graph
+  object, or something in another program, was copied since. One copied cell gives a text label, a block a table
+  (T136) with a link in every cell; one empty cell is refused, as its text could not be seen or clicked. Edit puts it where Paste does (the last clicked point, else the middle
+  of the active layer), the right-click menu at the clicked point. One undo step. More than 1000 cells are refused.
+- **Text window:** Paste Link puts the one copied cell's link at the caret or over the selected text. It is grey
+  unless exactly one cell was copied, and is offered for text labels only. The preview shows the value.
+- **The link** is the text `%([Book1]Sheet1,B,3,W)` in the label. The format `W` shows the value as the worksheet
+  does; delete `,W` for every digit, or write another format (`.2`, `*4`; expression-language.md, "Worksheet cell
+  substitution"). It can also be typed by hand, in a label or in a cell of a table. The value is read each time the
+  graph is drawn, on screen and in exports.
+- **`W` is what the worksheet shows**, also for General (1234567, not 1.23457E6), dates and masked cells.
+- **What is left as typed:** a link that cannot be read (no such book, sheet or column), and everything inside
+  `\v(...)`, `\h(...)` and `\ww(...)`. Escapes in the cell's own text are drawn as escapes, as in names. A cell
+  text such as `Zn 50 %(1)` or `\l(1)` would become a plot's name or symbol; it is drawn as the cell has it
+  (unless its parentheses do not match).
+- **Changes of the project (2026-12-23):** a link means one cell, not a name. After every edit each link that no
+  longer finds the cell it meant before is written again: the row it moved to, a new name of its book, sheet or
+  column, or the sheet's or column's number when a name cannot be spelled in the notation (`Zn.1`, `5" disk`) or
+  belongs to another one too (`B` and `b`). It follows inserted, deleted, sorted, reversed and in-place filtered
+  rows, moved columns, and sheets moved within a book or to another one, in whatever form it was typed (short,
+  long or quoted name, number, a row such as `1+1`). A link into a calculated column or a mirror follows the
+  columns that one reads, when they all moved in the same way.
+  - The cell, its column, sheet or book is deleted: `#REF!`, also when a new one gets the same name.
+  - An analysis that runs again, or a file read again, puts new columns in the place of old ones: the link then
+    reads the new column of that name.
+  - Left alone: a label whose text the edit itself changed, a link that could not be read before the edit, and a
+    row given by a formula that reads cells.
+  - Worksheet links (T211, workbook-model.md 13j0) follow rows by the same rules; they end where a label's link
+    becomes `#REF!`.
+- **Files:** saved in `.argos` as the label's text. File > Save Window As on the graph takes the named workbooks
+  along (also one named by its long name); File > Append gives the links the new names of its books, and a link
+  that could not be read in the appended project becomes `#REF!`, so that it cannot find a cell of this one. A
+  graph template, and a label or graph pasted into another project, keep the notation as text: there the link reads
+  the book of that name, if there is one. Window Properties lists the graph among the
+  workbook's dependents. In `.opj` the notation is written as text, without the label's substitution setting, which
+  has to be turned on in Origin.
+
+**Argos's choices, not documented:** the format `W`, one text instead of a table for one cell, the place, the limit
+of 1000 cells, resolving without a switch per label, following names and rows, `#REF!`, the cell's text taken as
+text.
+
+**Not done:** Paste Link of a copied graph page (a linked graph object on a graph); links in axis titles and legends;
+a plain Paste of cells as fixed text or as a table; a link per batch copy (Duplicate with New Sheets keeps the
+first book's cells). Paste Special stays grey, see the brief T756.
+
 ### 17.12 Extract Data in Region (T355, Origin 2024b feature, not measured)
 
 Origin 2024b copies the data inside rectangular, oval or freeform regions drawn on a graph to a worksheet; Origin 2016
@@ -6100,18 +6240,20 @@ Options... offers. Do not read Argos's layout below as Origin's.
   own, so a filtered sheet shows its gaps in the numbering. Cell texts are the column's display
   format as the grid shows it (`Column::shown_text`: General shows up to 5 decimals, date/time and
   other formats as set); numbers are right-aligned, text left-aligned. Text longer than its cell is
-  cut (not wrapped). Grid lines, a grey head and row-number column, the label rows pale yellow as on
-  screen.
+  cut (not wrapped, unless Set Data Style says so) and ends in "…" (`gui-look.md`, T754). Grid lines,
+  a grey head and row-number column, the label rows pale yellow as on screen.
 - Measures (points): font 8, row 12, column width = characters x 50/8 (the sheet's own column width
-  in characters, 8 by default), row-number column 30, footer line 16. On screen rows are 16 px and 8
+  in characters, 8 by default), row-number column 30 (more from row 100,000 on), footer line 16. On screen rows are 16 px and 8
   characters 67 px; the print values are Argos's choice, not measured.
 - Page breaking (`paginate`, pure and tested): rows go down first, each page takes
   `floor((area height - footer - head) / row height)` rows (at least one); then the next band of
   columns starts at the first row again, the row-number column repeated on every page. A band takes
   columns while they fit the area width (at least one, so a column wider than the page gets a page
-  of its own and its text is cut). Page order is down, then across. An empty sheet is one page.
+  of its own and its text is cut at the page's edge, with "…"). Page order is down, then across. An
+  empty sheet is one page.
 - Page numbers: "Page n of m" at the bottom left under each page's table (Argos's choice; Origin's
-  behaviour is unmeasured).
+  behaviour is unmeasured). It may be wider than the table, and stands at the bottom of the page when a row is
+  higher than the page (T754).
 - Output: Windows plays one enhanced metafile per page (`render_sheet_emf_pages`) with
   `StartPage`/`EndPage` per page inside one document; the Print dialog offers a page range (from/to)
   when there are several pages. Origin's column/row ranges and selection are not offered. Elsewhere
@@ -7681,7 +7823,7 @@ Pasted into an untouched graph of the same data and read back (changed propertie
 ### 26.7 What Argos takes from this (T72)
 
 - The format clipboard has a type: Page, Axis or Legend; the paste command offered follows the type (Paste Format for a page format, Paste Format To for an axis format; Edit > Paste Format... opens Apply Formats).
-- Build the measured lists as they are (26.2) and the property groups of 26.3 and 26.4; undo text "Apply Theme". Choices that were not measured (Symbol, Line and Fill, Text, Page Background, Legend Translation Mode, legend paste, mismatched plots and layers) are Argos's own: plot formats go to plots by index with surplus plots left alone; the target layer is the active one; say so in the item's status.
+- Build the measured lists as they are (26.2) and the property groups of 26.3 and 26.4; undo text "Apply Theme". Choices that were not measured (Symbol, Line and Fill, Text, Page Background, Legend Translation Mode, legend paste, mismatched plots and layers) are Argos's own: plot formats go to plots by index with surplus plots left alone, and layers to layers by index (26.8); an axis format goes to the chosen axis, or to the axes that the page menu (26.14) or Apply To (26.20) names, in every layer; say so in the item's status.
 
 ### 26.8 As built (T72 step 2)
 
@@ -7810,12 +7952,13 @@ paste is one undo step ("Apply Theme", as the other pastes). Title Dimensions fo
 ### 26.14 Page Paste Format To with an axis format (T174, 2026-11-19, not measured)
 
 With an axis format copied, the page's right-click menu shows Paste Format To ▸ Bottom Axes ▸, All X Axes
-▸, All Axes ▸, All ▸ (26.2; Origin's second level was not opened, and OriginLab's Copying and Pasting
-Formats page does not name these targets). Argos's meanings: **Bottom Axes** the X axis of every layer that
-is drawn at the bottom (not moved to the top, not hidden); **All X Axes** every layer's X axis; **All Axes**
-every layer's X and Y axes. Each opens the axis groups of 26.13 (Tick Direction ... Styles, Scales, Title
+▸, All Axes ▸, All ▸ (26.2; Origin's second level was not opened). Argos's meanings: **Bottom Axes** the X
+axis of every layer whose X axis is at the bottom (not moved to the top, not switched off); **All X Axes** every
+layer's X axis; **All Axes** every layer's X and Y axes. A layer that is hidden as a whole is changed too. Joints of
+touching panels are kept as in 26.20. Each opens the axis groups of 26.13 (Tick Direction ... Styles, Scales, Title
 Text, All, with Title Dimensions added in 26.17), pasted onto each of those axes as on one axis; the whole paste is one
-undo step ("Apply Theme"). The first-level **All** stays grey: Argos cannot tell it apart from All Axes.
+undo step ("Apply Theme"). The first-level **All** stays grey: it reaches more than All Axes, but what it gives to
+which objects is not recorded (26.21).
 
 ### 26.15 Copy Format: Symbol, Line and Fill, Text and Page Background (T176, 2026-11-19, not measured)
 
@@ -7927,6 +8070,81 @@ possibly newer writer's bytes as their own. `initialize(None)` remains entirely 
 Tests use independent clipboard instances and a separate thread-local writer, including an
 already-open Apply Formats window. Partial-axis groups, target style preservation, one Undo,
 restored SVG, unchanged profile bytes, invalid-file recovery and equal-metadata updates are covered.
+
+### 26.20 Apply Formats: check boxes, Apply Scope, and graph and axis formats crossing (T72, 2026-12-22)
+
+**Measured before (26.2, 26.5):** for an axis format the window lists All (ticked, the others greyed meanwhile), Line,
+Colors, Scales, Tick Direction, Tick Labels, Thickness, Title Dimensions, Ticks, Title Styles, Styles and Title Text; the
+scope is "Selection" with an axis selected and "Active Graph" with the page active, "and then" Apply To, with "Bottom
+Axes". Argos reads this as Apply To belonging to Active Graph; whether Origin also shows it for Selection is not recorded.
+
+**Documented** (OriginLab's
+[Copying and Pasting Formats](https://docs.originlab.com/origin-help/copypaste-format/) and its blog on
+[consistent axes](https://blog.originlab.com/make-graphs-consistent-axis), read as search excerpts on 2026-12-22): one
+unticks All and ticks the wanted groups; Apply Scope also offers All Graphs in this Folder and All Graphs in this
+Project; Apply To also offers Left Axes; an axis format is pasted onto a graph by a right-click with no axis selected
+and a choice of the target axes.
+
+**In Argos** the window for an axis format has these twelve boxes in this order, a group greyed when the copy does not
+hold it (26.13), and nothing ticked at first once All is off (choice). Apply is grey while there is nothing to paste. The
+scope starts as measured and follows the selection until one is chosen. Selection pastes onto the selected axis. The other
+scopes paste onto the Bottom Axes (26.14) or the Left Axes (the Y axis of every layer whose Y axis is at the left, not
+moved to the right or switched off) of each graph they reach, in hidden layers too. Before this change Active Graph reached the active layer only. A graph format has the same scopes
+without Selection. However many graphs are reached, a paste is one Apply Theme undo step that holds the graphs that
+change, and none when nothing changes. The open window works on the
+graph that is active at the time. While the active window is not a graph, or that graph has been deleted, Apply is grey
+for every scope and the window says so; File > New and opening a project close it.
+
+**All** is Argos's choice here, not measured: it pastes what the axis menu's All pastes (styles, scale and title
+offsets), which is less than ticking all eleven groups. The title's text and whether it is shown (Title Text), and the tick
+labels' display (Tick Labels: shown or hidden, angle, number format, prefix, suffix, minor labels, end label), stay as they
+are. All is ticked at first, and with a folder or project scope it would otherwise give every graph the same title. The
+window says so under the box. The measurement of 26.4 lists the line colour, the tick label size and colour and the
+scale, and no title text; it does not say that the text was looked at.
+
+**Touching panels** (Argos's choice, not measured). The scopes other than Selection, and the page menu's targets, leave
+the joints of panels as the layout made them (15.4 steps 5 and 6, and merged graphs). Where another layer's frame
+touches the side an axis is drawn on, tick labels and a title that are hidden stay hidden; ticks that point in take the
+pasted direction turned in; ticks that are off stay off. A last tick label left out for the next panel stays out. Panels
+count as touching when they share the edge in full. The other parts paste there as well. An axis chosen itself, by
+Selection or its own menu, takes the format as it is.
+
+**Crossing.** An axis format reaches a graph through Paste Format To (26.14) and these scopes. A graph format never goes
+to a single axis: the axis menu shows Paste Format To only with an axis format on the clipboard (measured, 26.2), and
+the window offers no Selection for a graph format.
+
+**Not measured:** whether "this Folder" takes subfolders (Argos: no); the complete lists of Apply Scope and Apply To
+(Argos offers only the names seen or documented; a post on OriginLab's forum, seen by the reviewer as a search excerpt and not
+found again in a second search, also names a scope "Specify Graphs", which Argos does not have); the scope Origin starts with for a graph format while an axis is
+selected; whether Active Graph's Bottom Axes covers every layer (OriginLab says so of the page menu's All Line Plots,
+which it uses to reach all layers). Not built: holding Shift on a Paste Format To entry, which OriginLab says opens this
+window; the window's Theme File, Save and pencil parts.
+
+### 26.21 The page's Paste Format To > All stays grey (T72, 2026-12-22)
+
+What is known about the first-level **All** of 26.2:
+
+- It is not another name for All Axes. OriginLab's
+  [FAQ-713](https://docs.originlab.com/quick-help/set-same-size-label/) gives all labels of a graph, in every layer, one
+  font size: set it on any label, use that label's Copy Format (Style or Font), then right-click outside every layer and
+  choose Paste Format To > All > Font. With a tick label or an axis title copied, the
+  [linked-axis tutorial](https://docs.originlab.com/tutorials/multilayer-linkaxes/) uses other first-level entries, All Axis
+  Tick Labels and All Axis Titles, each with Font below it. So All is the widest target, every object of the page that can
+  take the group, and its second level depends on what was copied.
+- That recipe starts from a copied label. Argos's clipboard has no label format, and "Font" is not one of the twelve axis
+  groups of 26.2.
+
+For an **axis** format the second level and the objects reached are not known: text labels and legends may take the
+fonts and colours of the axis (and from its tick labels or from its title, which can differ), or nothing. A graph format
+does not show the submenu at all (26.2). Argos therefore leaves the entry grey.
+
+**To measure in Origin:** a graph with two layers, both with bottom and left axes, axis titles, a legend, a free text
+label, a line object and a plot, each with its own font size and colour. In a second graph, give the X axis a line colour, a
+tick label size and colour, a title size and colour and a thickness that all differ; Copy Format > All on that axis.
+On the first graph's page margin open Paste Format To > All and write down its second level. Then, from a fresh copy of
+the graph each time, choose each entry and read back every object's font size, colour and line width, both layers'
+scales and the title texts; do the same with All Axes and compare. Repeat Font (or its counterpart) after copying from
+a tick label and from the text label.
 
 ## 27. Colour scales and bubble scales: Graph > New Color Scale, legend Add Color Scale / Add Bubble Scale (T80)
 
@@ -9289,6 +9507,22 @@ standard deviation, sum of Z and FWHM, updated as the region moves. Argos's firs
   statistics of Z. Too few boundary cells for a plane (or all on one line) leave the zero base.
 - **Not done:** free-hand regions. [Origin 2D Integration Gadget](https://www.originlab.com/doc/Origin-Help/surface-integ-gadget)
 
+## Go To in the Gadgets menu: Gadgets > Go To... (T757, 2026-12-22, **not measured**; stays grey)
+
+The entry came into Argos's menu from the list of functions in Origin's Data Exploration folder (ui-command-map A5), which
+fills the Gadgets menu; that list is not a transcript of the menu. The only "Go to" function in the folder is `dlgRowColGoto`
+(xfunction-index), the worksheet's row and column dialog.
+OriginLab [describes it](https://www.originlab.com/doc/X-Function/ref/dlgRowColGoto) as scrolling a worksheet to a row or
+column, opened by Edit > Go to or Ctrl+G; Argos has it there (gui-look, "Go To"). OriginLab's
+[list of gadgets](https://www.originlab.com/doc/User-Guide/Gadgets) has none named Go To, and no search of its site found one
+(search excerpts, 2026-12-22). The nearest documented thing on a graph is the
+[Vertical Cursor](https://docs.originlab.com/origin-help/gadget-verticalcursor/)'s Move Cursor to X, which is part of that
+gadget; Argos's X box does it.
+
+So there is no documented behaviour to build. **To measure:** open the Gadgets menu of a graph in full (last item: the
+chevron) and see whether Go To... is in it. If it is not, the entry should go from Argos's menu. If it is, note whether it is
+greyed, and what it opens with a line graph active: the worksheet dialog, for the plot's sheet, or something else.
+
 ## Step and spline line plots: Plot > Line > Horizontal Step, Vertical Step, Spline Connected (T63 groups A and B, 2026-11-19, **not measured**)
 
 Origin 2016's Plot > Line submenu has these three items under Line. Origin's COM class was
@@ -9375,32 +9609,49 @@ unregistered, so Origin's own templates for them were not checked.
   place among the axes (the default). One undo step each ("Bring axis title to front", "Push axis
   title to back"). Picking still tries labels before titles.
 
-## Legend title: Add Legend Title (T751, 2026-12-22, **not measured**, Argos's design)
+## Legend title: Add Legend Title (T751, T747, 2026-12-22, **not measured**, Argos's design)
 
 Origin's public pages do not describe this entry, and Origin 2016 does not have it. The OriginLab forum
 ([Legend title](https://my.originlab.com/forum/topic.asp?TOPIC_ID=47919)) advises a line above the entries.
+The [release notes of Origin 2024](https://www.originlab.com/ReleaseNotes/index.aspx?v=2024) list, as a
+corrected fault, that text before the legend entries is kept when a legend is reconstructed or updated; an
+older Origin removes such a line on Reconstruct. (Both read as search extracts, not as pages.)
 
+- **Stored apart:** `Legend::title`, in the notation of the legend text and saved only when set. It is no part
+  of `Legend::text`, so the entries of an automatic legend with a title go on following the plots.
 - **Entry:** Graph > Legend > Add Legend Title..., for the legend that lists the active layer's plots, and
-  the same entry in the legend's right-click Legend submenu. It opens the legend text editor with the line
-  `Legend Title` on top, selected. OK or Apply is one undo step ("Edit legend text") and shows a hidden
+  the same entry in the legend's right-click Legend submenu. It opens the legend editor with `Legend Title`
+  in the Title box, selected. OK or Apply is one undo step ("Edit legend text") and shows a hidden
   legend. The entry is grey when no legend lists a plot of the layer, when the layer with that legend is
   hidden, and for a parallel plot's legend.
 - **Which legend:** the active layer's own when it is shown. Otherwise the shown legend with "Layers in this
-  frame" of a layer in the same frame, or else the first such legend, or else the layer's own hidden one.
-- **What can be a title:** the first line of the legend text when it has text and no `\l(n)` or `%(n)`
-  (`argos_plot::legend_title`). A legend with such a line gets no second: that line is selected and becomes
-  the title on OK. An empty first line becomes the title.
-- **Stored flag:** `Legend::title_row`, set only by this entry's OK or Apply and saved only when set. Text typed
-  in another way sets no flag, so older files and headings over each column draw as before. Edit Legend
-  Text, Update Legend and Copy Format > All keep the flag. Automatic text, Reconstruct Legend and an edit that
-  deletes the title line clear it.
-- **Several columns:** with the flag, a title over lines that refer to plots stands above all columns, at
-  the left, and the entries fill the columns as without it. A wider title widens the frame, not the columns.
-  Without the flag the first line takes the first place of the first column, like any entry.
-- **Update Legend** keeps the title. **Reconstruct Legend** removes it with all other custom text.
-- **Automatic text in drawn order:** the automatic text that the editor and Update Legend use lists the last plot
-  first for stacked and floating columns and horizontal bars, as the legend is drawn. A line refers to
-  plots by number only: `50 %(v/v)` is text, and `\l(1,s:5)` refers to plot 1.
+  frame" of a layer in the same frame, or else the first such legend, or else the layer's own hidden one. Edit
+  Legend Text, Reconstruct Legend and Update Legend of the Graph menu mean the same legend; where Add
+  Legend Title is grey they work on the active layer's own.
+- **Edit and remove:** the Title box above the text in the legend editor (Edit Legend Text...), and Title in
+  Plot Details > Legend. An empty or blank box is no title. In the editor the format buttons and keys work on the
+  box that has the caret. "Automatic text" is about the entries only.
+- **No second title:** when the legend has a title, the entry selects it. Without one, a first line of the
+  legend's own text that has text and no `\l(n)` or `%(n)` is taken as the title on OK
+  (`argos_plot::legend_split_title`); an empty first line is dropped. Entries that are then the automatic ones
+  become automatic. Nothing else turns a line into a title: text typed or read from a file keeps
+  its first line as an entry and draws as before, also a heading over each column.
+- **Drawing:** the title stands in the legend's font above all columns, at the left; the entries fill the columns
+  as without it. In a legend with one column it looks the same as a first line of the text. A wider title
+  widens the frame, not the columns. It may name plots (`%(1)`) as the entries do.
+- **Reconstruct Legend and Update Legend keep the title.** So does Update Legend on Source Graph of a fit. A
+  heading in the legend's own text is no title and goes on Reconstruct.
+- **Elsewhere:** Copy Format > All and the legend's Copy take the title along, Find in Project finds it as
+  Legend, and an `.opj` file holds it as the first line of the text. Saving a titled legend as `.opj` always writes
+  the companion (`.opj.argos`), which keeps the title and the automatic entries; read without it, the title comes
+  back as that line and the entries as fixed text.
+- **Older files:** a project of 2026-12-22 that marked the first line of the text as the title (`title_row`, never
+  in a release) opens with that line as the title, when it names no plot and the lines below it do. An Argos from
+  before this change opens a new file without the title, and saving there removes it.
+- **Automatic text in drawn order:** the automatic text that the editor, Plot Details and Update Legend use lists
+  the last plot first for stacked and floating columns and horizontal bars, as the legend is drawn
+  (`Legend::drawn_text`). A line refers to plots by number only: `50 %(v/v)` is text, and `\l(1,s:5)` refers
+  to plot 1.
 
 ## Aligning drawn objects and text: Object Edit toolbar Align, Make Same Width/Height (T159, 2026-11-19, from Origin's documentation, **not measured**)
 
@@ -9752,7 +10003,7 @@ usual values, so that new graphs and older `.argos` files draw as before.
 | `PlotDecor.colors` | a colour list taken row by row, by the number or the text in a column, or by levels |
 | `PlotDecor.size_per_value` | symbol size in points per unit of the size column |
 | `FillUnderMode::ToNextPlot` (T746) | Plot Details > Line, Fill to next data plot: the area between a plot and the next one of its layer; the last has none |
-| `PlotDecor.boxes` (T746) | Plot Details > Box: the box can be left out or filled, its data points drawn over it, the mean drawn with a symbol, size and colour of its own |
+| `PlotDecor.boxes` (T746) | Plot Details > Box: the box can be left out or filled, its data points drawn over it, the mean drawn with a symbol, size and colour of its own. `BoxLook.form` (T783): 14.36 |
 | `PlotDecor.distribution_curve` (T746) | Plot Details > Distribution of a histogram: a normal or lognormal curve fitted to the values, scaled to counts |
 | `BarSpacing.by_group` | only columns of one group stand side by side; another column takes the whole room |
 | `HistogramStyle.gap_pct`, `ErrorStyle` colour, width, `band`, `minus_column` | gap between bins; errors with their own look, as a band, or with another column for the lower half |

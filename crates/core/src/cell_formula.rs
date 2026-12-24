@@ -469,7 +469,7 @@ pub(crate) enum RowEdit {
 
 impl RowEdit {
     /// Where the row numbered `r` (from 1) goes; `None` when it was deleted.
-    fn row(&self, r: usize) -> Option<usize> {
+    pub(crate) fn row(&self, r: usize) -> Option<usize> {
         match self {
             RowEdit::Insert { at, count } => Some(if r > *at { r + count } else { r }),
             RowEdit::Delete(d) if r <= d.start => Some(r),

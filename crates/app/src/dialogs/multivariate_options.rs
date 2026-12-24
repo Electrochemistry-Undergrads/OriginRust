@@ -3,12 +3,12 @@
 
 use super::analysis::AnalysisKind;
 use argos_core::analysis::{
-    AcfSpec, AdfTerms, ArimaSpec, BinRule, BinScatterSpec, CapModel, CapabilitySpec, ChangeKind, ChangePenalty,
-    ChangePointSpec, CoxSpec, Damping, DecomposeModel, DecomposeSpec, ExpSmoothSpec, FactorialDesignSpec,
-    FactorialEffectsSpec, ForestTask, GLimits, KaplanMeierSpec, KmeansSpec, KpssNull, LifeDist, LifeDistArbitrarySpec,
-    LifeDistSpec, LifeRegressionSpec, ManhattanSpec, MixtureDesignSpec, MixtureKind, MonteCarloSpec, PcaSpec, PivotBy,
-    PivotPeriod, PivotStat, QpcrCurveSpec, QpcrSpec, QuantRegSpec, RandomForestSpec, RareChartKind, RareChartSpec,
-    RocSpec, SmoothModel, SplitPlotDesignSpec, SplitPlotEffectsSpec, StabilitySpec, StationaritySpec, TDistribution,
+    AcfSpec, AdfTerms, ArimaSpec, BinRule, BinScatterSpec, CapabilitySpec, ChangeKind, ChangePenalty, ChangePointSpec,
+    CoxSpec, Damping, DecomposeModel, DecomposeSpec, ExpSmoothSpec, FactorialDesignSpec, FactorialEffectsSpec,
+    ForestTask, GLimits, KaplanMeierSpec, KmeansSpec, KpssNull, LifeDist, LifeDistArbitrarySpec, LifeDistSpec,
+    LifeRegressionSpec, ManhattanSpec, MixtureDesignSpec, MixtureKind, MonteCarloSpec, PcaSpec, PivotBy, PivotPeriod,
+    PivotStat, QpcrCurveSpec, QpcrSpec, QuantRegSpec, RandomForestSpec, RareChartKind, RareChartSpec, RocSpec,
+    SmoothModel, SplitPlotDesignSpec, SplitPlotEffectsSpec, StabilitySpec, StationaritySpec, TDistribution,
     TimePivotSpec, Tool, TurnbullSpec, WesternSpec,
 };
 use eframe::egui;
@@ -714,73 +714,7 @@ impl MultiOptions {
                         }
                     });
                 }
-                ui.horizontal(|ui| {
-                    ui.label("Model");
-                    ui.radio_value(&mut s.model, CapModel::Normal, "Normal");
-                    ui.radio_value(&mut s.model, CapModel::Lognormal, "Lognormal");
-                    ui.radio_value(&mut s.model, CapModel::Weibull, "Weibull");
-                    ui.radio_value(&mut s.model, CapModel::BoxCox, "Box-Cox");
-                    ui.radio_value(&mut s.model, CapModel::Johnson, "Johnson");
-                });
-                if s.model == CapModel::BoxCox {
-                    ui.horizontal(|ui| {
-                        let mut given = s.lambda.is_some();
-                        if ui.checkbox(&mut given, "Lambda (else maximum likelihood)").changed() {
-                            s.lambda = given.then_some(0.5);
-                        }
-                        if let Some(l) = &mut s.lambda {
-                            ui.add(egui::DragValue::new(l).speed(0.01).range(-5.0..=5.0));
-                        }
-                    });
-                } else {
-                    s.lambda = None;
-                }
-                if matches!(s.model, CapModel::Normal | CapModel::BoxCox | CapModel::Johnson) {
-                    ui.horizontal(|ui| {
-                        ui.label("Confidence level of the Pp and Ppk intervals");
-                        let mut pct = s.confidence * 100.0;
-                        if ui.add(egui::DragValue::new(&mut pct).speed(0.1).range(50.0..=99.99).suffix(" %")).changed()
-                        {
-                            s.confidence = pct / 100.0;
-                        }
-                        // T525: one-sided lower bounds.
-                        ui.checkbox(&mut s.one_sided, "Lower bounds only");
-                    });
-                    ui.horizontal(|ui| {
-                        let mut on = s.target.is_some();
-                        if ui.checkbox(&mut on, "Target (Cpm)").changed() {
-                            s.target = on.then(|| match (s.lsl, s.usl) {
-                                (Some(l), Some(u)) => (l + u) / 2.0,
-                                _ => 0.0,
-                            });
-                        }
-                        if let Some(t) = &mut s.target {
-                            ui.add(egui::DragValue::new(t).speed(0.01));
-                        }
-                    });
-                }
-                if matches!(s.model, CapModel::Normal | CapModel::BoxCox | CapModel::Johnson) {
-                    ui.horizontal(|ui| {
-                        ui.add_enabled_ui(!s.subgroup_column, |ui| {
-                            ui.label("Subgroup size (1: moving ranges)");
-                            ui.add(egui::DragValue::new(&mut s.subgroup).range(1..=10));
-                        });
-                    });
-                    // T587: subgroups from an ID column.
-                    ui.checkbox(&mut s.subgroup_column, "Last column: subgroup IDs (consecutive equal IDs)");
-                    // T523: the within deviation from the subgroup ranges or pooled (subgroups of 2 or more).
-                    if s.subgroup < 2 && !s.subgroup_column {
-                        s.within = argos_core::analysis::WithinSigma::Ranges;
-                    }
-                    ui.horizontal(|ui| {
-                        ui.label("Within sigma");
-                        ui.radio_value(&mut s.within, argos_core::analysis::WithinSigma::Ranges, "R bar / d2");
-                        ui.add_enabled_ui(s.subgroup >= 2 || s.subgroup_column, |ui| {
-                            ui.radio_value(&mut s.within, argos_core::analysis::WithinSigma::Pooled, "Pooled SD");
-                            ui.radio_value(&mut s.within, argos_core::analysis::WithinSigma::Sbar, "S bar / c4");
-                        });
-                    });
-                }
+                super::capability_options::options(ui, s);
                 ui.checkbox(&mut s.graph, "Histogram with the fitted curve and the limits");
             }
             AnalysisKind::RareChart => {

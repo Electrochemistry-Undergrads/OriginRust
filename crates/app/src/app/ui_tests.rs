@@ -6334,7 +6334,7 @@ fn the_statistics_menu_computes_box_cox_capability() {
     show_window(&mut h, "Book1 - cap.csv");
     menu_path(&mut h, &["Statistics", "Process Capability..."]);
     click(&mut h, "Box-Cox");
-    assert!(has_label(&h, "Lambda (else maximum likelihood)") && has_label(&h, "Target (Cpm)"));
+    assert!(has_label(&h, "Lambda (else the best one)") && has_label(&h, "Target (Cpm, CCpk)"));
     click(&mut h, "Upper specification limit");
     click(&mut h, "OK");
     assert!(h.state().analysis.is_none(), "{:?}", h.state().analysis.as_ref().and_then(|a| a.problem()));
@@ -6348,6 +6348,71 @@ fn the_statistics_menu_computes_box_cox_capability() {
     let (_, cpk_low) = result_column(&h, "Cpk lower");
     assert!(cpk_low.iter().all(|v| v.is_finite()), "{cpk_low:?}");
     assert!(low[0] < ppk[0] && ppk[0] < high[0], "{low:?} {ppk:?} {high:?}");
+}
+
+/// Statistics > Process Capability... (T775): the within sigma list, the target, the rounding of lambda and the method
+/// of the Weibull model reach the sheet.
+#[test]
+fn the_process_capability_window_has_the_published_choices() {
+    let data = csv_file("capability_options", "cap", "i,v\n1,10\n2,12\n3,11\n4,13\n5,12\n6,14\n");
+    let open = || {
+        let mut h = start(vec![data.clone()]);
+        show_window(&mut h, "Book1 - cap.csv");
+        menu_path(&mut h, &["Statistics", "Process Capability..."]);
+        h
+    };
+    let ok = |h: &mut Harness<'static, ArgosApp>| {
+        click(h, "OK");
+        assert!(h.state().analysis.is_none(), "{:?}", h.state().analysis.as_ref().and_then(|a| a.problem()));
+    };
+    let mut h = open();
+    click(&mut h, "Lower specification limit");
+    click(&mut h, "Target (Cpm, CCpk)");
+    h.get(By::new().role(egui::accesskit::Role::ComboBox).value("Automatic (moving range)")).click();
+    settle(&mut h);
+    click(&mut h, "Mean squared successive difference");
+    click(&mut h, "Unbiasing constant within");
+    ok(&mut h);
+    // Differences 2, -1, 2, -1, 2: sum of squares 14 over 2 x 5.
+    let (_, within) = result_column(&h, "StdDev (within)");
+    assert!((within[0] - 1.4f64.sqrt()).abs() < 1e-12, "{within:?}");
+    // The lower limit and the target are 0.
+    assert_eq!(result_column(&h, "Cpm").1, [0.0]);
+    assert!((result_column(&h, "Z.Bench (within)").1[0] - 12.0 / within[0]).abs() < 1e-12);
+    // Subgroups have the between/within analysis in place of the moving range of the values.
+    let mut h = open();
+    assert!(!has_label(&h, "Between/within analysis") && has_label(&h, "Moving range length"));
+    click(&mut h, "Last column: subgroup IDs (consecutive equal IDs)");
+    assert!(!has_label(&h, "Moving range length"));
+    click(&mut h, "Between/within analysis");
+    assert!(has_label(&h, "Moving range of means") && has_label(&h, "Moving range length"));
+    // Both methods of the Weibull model.
+    let ppk = ["Z-score", "ISO (percentiles)"].map(|method| {
+        let mut h = open();
+        click(&mut h, "Weibull");
+        assert!(!has_label(&h, "Target (Cpm, CCpk)"));
+        click(&mut h, method);
+        click(&mut h, "Upper specification limit");
+        ok(&mut h);
+        result_column(&h, "Ppk").1[0]
+    });
+    assert!(ppk[0] < 0.0 && ppk[1] < 0.0 && ppk[0] != ppk[1], "USL 1 lies below every value: {ppk:?}");
+    // A known mean and deviation do not stay behind with another model, whose window has no boxes for them.
+    for model in ["Lognormal", "Weibull", "Box-Cox", "Johnson"] {
+        let mut h = open();
+        click(&mut h, "Upper specification limit");
+        click(&mut h, "Known mean");
+        click(&mut h, "Known within sigma");
+        click(&mut h, model);
+        assert!(!has_label(&h, "Known mean") && !has_label(&h, "Known within sigma"), "{model}");
+        if model == "Johnson" {
+            // Six values are too few for this model; only the boxes matter here.
+            click(&mut h, "Normal");
+            assert!(has_label(&h, "Known mean"));
+        }
+        ok(&mut h);
+        assert_ne!(result_column(&h, "Mean").1, [0.0], "{model}: the given mean was 0");
+    }
 }
 
 /// Statistics > Rare Event Chart (G/T)... (T364): a T chart with the exponential fit, one undo step and a graph.

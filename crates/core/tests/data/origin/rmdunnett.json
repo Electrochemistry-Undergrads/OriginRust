@@ -22251,6 +22251,1384 @@
     9.8,
     12.1
    ]
+  },
+  "small-k2-n7-a0.001": {
+   "A": [
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0
+   ],
+   "B": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0
+   ],
+   "C": [
+    13.539,
+    12.152,
+    11.91,
+    9.993,
+    11.166,
+    11.866,
+    11.431,
+    13.42,
+    12.28,
+    11.75,
+    10.299,
+    11.275,
+    11.796,
+    11.101
+   ]
+  },
+  "small-k2-n2-a1e-05": {
+   "A": [
+    1.0,
+    2.0,
+    1.0,
+    2.0
+   ],
+   "B": [
+    1.0,
+    1.0,
+    2.0,
+    2.0
+   ],
+   "C": [
+    10.442,
+    12.593,
+    10.465,
+    11.888
+   ]
+  },
+  "small-k2-n3-a0.001": {
+   "A": [
+    1.0,
+    2.0,
+    3.0,
+    1.0,
+    2.0,
+    3.0
+   ],
+   "B": [
+    1.0,
+    1.0,
+    1.0,
+    2.0,
+    2.0,
+    2.0
+   ],
+   "C": [
+    9.491,
+    13.066,
+    10.027,
+    12.34,
+    14.582,
+    5.199
+   ]
+  },
+  "small-k2-n40-a1e-05": {
+   "A": [
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0,
+    8.0,
+    9.0,
+    10.0,
+    11.0,
+    12.0,
+    13.0,
+    14.0,
+    15.0,
+    16.0,
+    17.0,
+    18.0,
+    19.0,
+    20.0,
+    21.0,
+    22.0,
+    23.0,
+    24.0,
+    25.0,
+    26.0,
+    27.0,
+    28.0,
+    29.0,
+    30.0,
+    31.0,
+    32.0,
+    33.0,
+    34.0,
+    35.0,
+    36.0,
+    37.0,
+    38.0,
+    39.0,
+    40.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0,
+    8.0,
+    9.0,
+    10.0,
+    11.0,
+    12.0,
+    13.0,
+    14.0,
+    15.0,
+    16.0,
+    17.0,
+    18.0,
+    19.0,
+    20.0,
+    21.0,
+    22.0,
+    23.0,
+    24.0,
+    25.0,
+    26.0,
+    27.0,
+    28.0,
+    29.0,
+    30.0,
+    31.0,
+    32.0,
+    33.0,
+    34.0,
+    35.0,
+    36.0,
+    37.0,
+    38.0,
+    39.0,
+    40.0
+   ],
+   "B": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0
+   ],
+   "C": [
+    9.024,
+    8.32,
+    12.042,
+    9.195,
+    7.189,
+    11.072,
+    9.644,
+    6.411,
+    7.246,
+    9.81,
+    9.622,
+    13.753,
+    11.319,
+    8.732,
+    3.458,
+    13.245,
+    11.063,
+    12.323,
+    6.764,
+    9.21,
+    7.018,
+    9.546,
+    12.06,
+    10.444,
+    8.295,
+    8.213,
+    7.862,
+    11.793,
+    6.278,
+    8.561,
+    14.17,
+    8.911,
+    9.686,
+    9.787,
+    7.191,
+    9.642,
+    10.706,
+    13.188,
+    6.896,
+    10.339,
+    8.235,
+    7.218,
+    11.051,
+    7.899,
+    6.381,
+    9.626,
+    8.482,
+    5.64,
+    6.192,
+    8.699,
+    8.735,
+    12.488,
+    9.933,
+    7.753,
+    2.897,
+    12.006,
+    9.479,
+    11.398,
+    5.471,
+    7.844,
+    5.898,
+    8.585,
+    11.228,
+    9.274,
+    7.032,
+    7.656,
+    6.88,
+    10.657,
+    5.382,
+    7.67,
+    13.399,
+    8.031,
+    8.629,
+    8.556,
+    6.572,
+    8.372,
+    9.752,
+    12.035,
+    6.154,
+    8.748
+   ]
+  },
+  "small-k3-n3-a0.0001": {
+   "A": [
+    1.0,
+    2.0,
+    3.0,
+    1.0,
+    2.0,
+    3.0,
+    1.0,
+    2.0,
+    3.0
+   ],
+   "B": [
+    1.0,
+    1.0,
+    1.0,
+    2.0,
+    2.0,
+    2.0,
+    3.0,
+    3.0,
+    3.0
+   ],
+   "C": [
+    11.403,
+    6.898,
+    10.962,
+    10.756,
+    6.214,
+    10.285,
+    11.613,
+    7.228,
+    11.227
+   ]
+  },
+  "small-k3-n5-a0.0001": {
+   "A": [
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0
+   ],
+   "B": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0
+   ],
+   "C": [
+    9.495,
+    8.655,
+    9.641,
+    7.816,
+    6.005,
+    12.1,
+    8.191,
+    10.221,
+    8.819,
+    7.939,
+    13.949,
+    12.329,
+    12.56,
+    11.626,
+    8.839
+   ]
+  },
+  "small-k3-n8-a0.001": {
+   "A": [
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0,
+    8.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0,
+    8.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0,
+    8.0
+   ],
+   "B": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0
+   ],
+   "C": [
+    5.803,
+    4.985,
+    11.561,
+    10.216,
+    4.437,
+    4.819,
+    10.309,
+    8.777,
+    7.605,
+    6.423,
+    12.422,
+    11.06,
+    6.475,
+    6.033,
+    10.76,
+    11.732,
+    7.294,
+    4.439,
+    10.12,
+    11.892,
+    5.179,
+    5.9,
+    9.87,
+    9.197
+   ]
+  },
+  "small-k4-n8-a0.001": {
+   "A": [
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0,
+    8.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0,
+    8.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0,
+    8.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0,
+    8.0
+   ],
+   "B": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    4.0,
+    4.0,
+    4.0,
+    4.0,
+    4.0,
+    4.0,
+    4.0,
+    4.0
+   ],
+   "C": [
+    9.278,
+    9.202,
+    8.666,
+    8.266,
+    6.946,
+    8.82,
+    8.428,
+    11.501,
+    8.075,
+    10.577,
+    6.728,
+    6.553,
+    9.161,
+    8.405,
+    7.863,
+    10.944,
+    6.725,
+    8.801,
+    4.904,
+    8.83,
+    11.468,
+    10.933,
+    11.775,
+    10.464,
+    12.669,
+    11.996,
+    9.587,
+    9.348,
+    11.191,
+    10.52,
+    10.83,
+    13.475
+   ]
+  },
+  "small-k4-n2-a1e-05": {
+   "A": [
+    1.0,
+    2.0,
+    1.0,
+    2.0,
+    1.0,
+    2.0,
+    1.0,
+    2.0
+   ],
+   "B": [
+    1.0,
+    1.0,
+    2.0,
+    2.0,
+    3.0,
+    3.0,
+    4.0,
+    4.0
+   ],
+   "C": [
+    11.699,
+    10.277,
+    10.116,
+    9.135,
+    11.507,
+    10.682,
+    11.047,
+    10.042
+   ]
+  },
+  "small-k4-n3-a1e-05": {
+   "A": [
+    1.0,
+    2.0,
+    3.0,
+    1.0,
+    2.0,
+    3.0,
+    1.0,
+    2.0,
+    3.0,
+    1.0,
+    2.0,
+    3.0
+   ],
+   "B": [
+    1.0,
+    1.0,
+    1.0,
+    2.0,
+    2.0,
+    2.0,
+    3.0,
+    3.0,
+    3.0,
+    4.0,
+    4.0,
+    4.0
+   ],
+   "C": [
+    12.328,
+    7.5,
+    10.463,
+    15.456,
+    10.449,
+    13.178,
+    15.04,
+    10.688,
+    13.218,
+    12.749,
+    7.585,
+    10.539
+   ]
+  },
+  "small-k6-n4-a0.001": {
+   "A": [
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0
+   ],
+   "B": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    4.0,
+    4.0,
+    4.0,
+    4.0,
+    5.0,
+    5.0,
+    5.0,
+    5.0,
+    6.0,
+    6.0,
+    6.0,
+    6.0
+   ],
+   "C": [
+    7.74,
+    9.408,
+    8.989,
+    12.147,
+    7.533,
+    9.615,
+    8.65,
+    11.709,
+    7.171,
+    9.332,
+    8.478,
+    11.334,
+    7.456,
+    9.726,
+    8.874,
+    11.67,
+    7.124,
+    8.758,
+    8.115,
+    11.036,
+    7.381,
+    9.478,
+    8.5,
+    11.831
+   ]
+  },
+  "small-k8-n8-a0.01": {
+   "A": [
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0,
+    8.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0,
+    8.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0,
+    8.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0,
+    8.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0,
+    8.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0,
+    8.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0,
+    8.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0,
+    8.0
+   ],
+   "B": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    4.0,
+    4.0,
+    4.0,
+    4.0,
+    4.0,
+    4.0,
+    4.0,
+    4.0,
+    5.0,
+    5.0,
+    5.0,
+    5.0,
+    5.0,
+    5.0,
+    5.0,
+    5.0,
+    6.0,
+    6.0,
+    6.0,
+    6.0,
+    6.0,
+    6.0,
+    6.0,
+    6.0,
+    7.0,
+    7.0,
+    7.0,
+    7.0,
+    7.0,
+    7.0,
+    7.0,
+    7.0,
+    8.0,
+    8.0,
+    8.0,
+    8.0,
+    8.0,
+    8.0,
+    8.0,
+    8.0
+   ],
+   "C": [
+    9.202,
+    4.321,
+    11.671,
+    5.688,
+    8.569,
+    8.242,
+    5.145,
+    8.948,
+    12.933,
+    7.249,
+    14.603,
+    8.694,
+    10.794,
+    11.397,
+    6.007,
+    10.054,
+    9.235,
+    9.071,
+    15.071,
+    7.86,
+    11.475,
+    11.441,
+    7.323,
+    9.195,
+    15.926,
+    13.695,
+    14.546,
+    10.969,
+    12.855,
+    14.132,
+    12.67,
+    12.675,
+    12.168,
+    13.054,
+    9.071,
+    9.835,
+    13.687,
+    10.361,
+    8.939,
+    11.824,
+    9.403,
+    8.527,
+    12.703,
+    9.04,
+    12.059,
+    11.952,
+    8.863,
+    10.283,
+    4.839,
+    10.387,
+    14.237,
+    9.693,
+    11.79,
+    10.469,
+    6.579,
+    14.218,
+    9.33,
+    6.331,
+    11.823,
+    11.856,
+    10.171,
+    9.02,
+    7.881,
+    8.97
+   ]
+  },
+  "small-k10-n4-a0.0001": {
+   "A": [
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0
+   ],
+   "B": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    4.0,
+    4.0,
+    4.0,
+    4.0,
+    5.0,
+    5.0,
+    5.0,
+    5.0,
+    6.0,
+    6.0,
+    6.0,
+    6.0,
+    7.0,
+    7.0,
+    7.0,
+    7.0,
+    8.0,
+    8.0,
+    8.0,
+    8.0,
+    9.0,
+    9.0,
+    9.0,
+    9.0,
+    10.0,
+    10.0,
+    10.0,
+    10.0
+   ],
+   "C": [
+    6.347,
+    7.313,
+    10.377,
+    10.74,
+    5.194,
+    6.453,
+    9.655,
+    9.515,
+    6.69,
+    7.994,
+    11.543,
+    11.44,
+    5.97,
+    7.398,
+    11.938,
+    12.813,
+    2.986,
+    5.01,
+    6.401,
+    7.216,
+    9.101,
+    10.479,
+    14.731,
+    15.585,
+    6.517,
+    6.677,
+    9.585,
+    10.767,
+    7.249,
+    8.342,
+    10.75,
+    11.766,
+    7.478,
+    8.555,
+    9.472,
+    11.501,
+    5.32,
+    6.411,
+    10.292,
+    12.259
+   ]
+  },
+  "small-k3-n30-a1e-05": {
+   "A": [
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0,
+    8.0,
+    9.0,
+    10.0,
+    11.0,
+    12.0,
+    13.0,
+    14.0,
+    15.0,
+    16.0,
+    17.0,
+    18.0,
+    19.0,
+    20.0,
+    21.0,
+    22.0,
+    23.0,
+    24.0,
+    25.0,
+    26.0,
+    27.0,
+    28.0,
+    29.0,
+    30.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0,
+    8.0,
+    9.0,
+    10.0,
+    11.0,
+    12.0,
+    13.0,
+    14.0,
+    15.0,
+    16.0,
+    17.0,
+    18.0,
+    19.0,
+    20.0,
+    21.0,
+    22.0,
+    23.0,
+    24.0,
+    25.0,
+    26.0,
+    27.0,
+    28.0,
+    29.0,
+    30.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0,
+    8.0,
+    9.0,
+    10.0,
+    11.0,
+    12.0,
+    13.0,
+    14.0,
+    15.0,
+    16.0,
+    17.0,
+    18.0,
+    19.0,
+    20.0,
+    21.0,
+    22.0,
+    23.0,
+    24.0,
+    25.0,
+    26.0,
+    27.0,
+    28.0,
+    29.0,
+    30.0
+   ],
+   "B": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0
+   ],
+   "C": [
+    8.467,
+    7.451,
+    15.899,
+    10.364,
+    9.686,
+    7.006,
+    9.872,
+    9.844,
+    5.321,
+    7.658,
+    11.285,
+    11.307,
+    9.74,
+    11.767,
+    10.255,
+    6.691,
+    7.454,
+    4.684,
+    6.693,
+    5.592,
+    12.542,
+    13.133,
+    9.355,
+    9.621,
+    10.818,
+    15.39,
+    6.95,
+    11.829,
+    13.447,
+    9.14,
+    13.103,
+    7.65,
+    16.359,
+    9.664,
+    9.85,
+    4.595,
+    10.663,
+    13.428,
+    11.169,
+    4.258,
+    11.983,
+    9.805,
+    9.11,
+    8.889,
+    9.785,
+    7.461,
+    9.864,
+    8.069,
+    4.752,
+    3.142,
+    10.019,
+    12.232,
+    4.95,
+    9.851,
+    10.729,
+    12.62,
+    7.904,
+    11.906,
+    8.246,
+    5.645,
+    14.055,
+    14.636,
+    20.619,
+    13.033,
+    13.693,
+    8.775,
+    12.224,
+    13.133,
+    10.33,
+    10.67,
+    15.716,
+    16.533,
+    12.937,
+    16.941,
+    14.819,
+    8.933,
+    13.395,
+    10.203,
+    8.523,
+    8.491,
+    11.085,
+    15.099,
+    12.764,
+    15.183,
+    14.645,
+    13.842,
+    7.762,
+    13.389,
+    17.073,
+    8.889
+   ]
   }
  },
  "cases": [
@@ -24245,9 +25623,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 4.50469322, the accurate one 4.50572765, a gap of -0.001; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 4.50469322, the accurate one 4.50572765, a gap of -0.001; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 3.2e-06 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -24345,9 +25723,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 3.10138646, the accurate one 3.09929345, a gap of 0.0021; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 3.10138646, the accurate one 3.09929345, a gap of 0.0021; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 3.3e-05 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -24445,9 +25823,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.55136527, the accurate one 2.55060459, a gap of 0.00076; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.55136527, the accurate one 2.55060459, a gap of 0.00076; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 3.3e-05 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -24545,9 +25923,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 3.57659166, the accurate one 3.57726505, a gap of -0.00067; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 3.57659166, the accurate one 3.57726505, a gap of -0.00067; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 1.3e-05 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -24645,9 +26023,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.68311846, the accurate one 2.68287006, a gap of 0.00025; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.68311846, the accurate one 2.68287006, a gap of 0.00025; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 8e-06 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -24745,9 +26123,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.28565936, the accurate one 2.2858523, a gap of -0.00019; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.28565936, the accurate one 2.2858523, a gap of -0.00019; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 1.1e-05 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -24845,9 +26223,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 3.26566739, the accurate one 3.26602914, a gap of -0.00036; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 3.26566739, the accurate one 3.26602914, a gap of -0.00036; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 4.5e-05 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -24945,9 +26323,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.53036375, the accurate one 2.53064503, a gap of -0.00028; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.53036375, the accurate one 2.53064503, a gap of -0.00028; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 3.4e-05 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -25045,9 +26423,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.18520824, the accurate one 2.1852487, a gap of -4e-05; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.18520824, the accurate one 2.1852487, a gap of -4e-05; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 9.3e-06 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -25145,9 +26523,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 3.13086938, the accurate one 3.13055607, a gap of 0.00031; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 3.13086938, the accurate one 3.13055607, a gap of 0.00031; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 2.7e-05 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -25245,9 +26623,8 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.46180053, the accurate one 2.46189075, a gap of -9e-05; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.46180053, the accurate one 2.46189075, a gap of -9e-05; Argos has the accurate one (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -25345,9 +26722,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.13898701, the accurate one 2.13903875, a gap of -5.2e-05; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.13898701, the accurate one 2.13903875, a gap of -5.2e-05; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 2.9e-05 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -25445,9 +26822,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 3.01254307, the accurate one 3.01056023, a gap of 0.002; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 3.01254307, the accurate one 3.01056023, a gap of 0.002; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 6.2e-06 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -25545,9 +26922,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.39959843, the accurate one 2.39959039, a gap of 8e-06; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.39959843, the accurate one 2.39959039, a gap of 8e-06; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 2.6e-05 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -25645,9 +27022,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.09661508, the accurate one 2.09672833, a gap of -0.00011; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.09661508, the accurate one 2.09672833, a gap of -0.00011; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 2.6e-05 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -25745,9 +27122,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 4.16026581, the accurate one 4.167751, a gap of -0.0075; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 4.16026581, the accurate one 4.167751, a gap of -0.0075; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 2e-05 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -25855,9 +27232,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 3.02261911, the accurate one 3.02270215, a gap of -8.3e-05; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 3.02261911, the accurate one 3.02270215, a gap of -8.3e-05; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 2e-05 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -25965,9 +27342,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.54837003, the accurate one 2.54841947, a gap of -4.9e-05; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.54837003, the accurate one 2.54841947, a gap of -4.9e-05; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 7.9e-06 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -26075,9 +27452,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 3.50610176, the accurate one 3.50816676, a gap of -0.0021; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 3.50610176, the accurate one 3.50816676, a gap of -0.0021; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 2e-05 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -26185,9 +27562,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.70790122, the accurate one 2.70792018, a gap of -1.9e-05; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.70790122, the accurate one 2.70792018, a gap of -1.9e-05; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 2.4e-05 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -26295,9 +27672,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.34204885, the accurate one 2.3420605, a gap of -1.2e-05; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.34204885, the accurate one 2.3420605, a gap of -1.2e-05; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 4.2e-06 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -26405,9 +27782,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 3.27195709, the accurate one 3.2733752, a gap of -0.0014; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 3.27195709, the accurate one 3.2733752, a gap of -0.0014; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 3.4e-05 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -26515,9 +27892,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.58846819, the accurate one 2.58831766, a gap of 0.00015; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.58846819, the accurate one 2.58831766, a gap of 0.00015; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 1.4e-05 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -26625,9 +28002,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.26136375, the accurate one 2.26127212, a gap of 9.2e-05; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.26136375, the accurate one 2.26127212, a gap of 9.2e-05; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 2.4e-05 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -26735,9 +28112,8 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 3.16746845, the accurate one 3.16847753, a gap of -0.001; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 3.16746845, the accurate one 3.16847753, a gap of -0.001; Argos has the accurate one (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -26845,9 +28221,8 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.53349095, the accurate one 2.53337455, a gap of 0.00012; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.53349095, the accurate one 2.53337455, a gap of 0.00012; Argos has the accurate one (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -26955,9 +28330,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.22382428, the accurate one 2.22367636, a gap of 0.00015; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.22382428, the accurate one 2.22367636, a gap of 0.00015; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 1.2e-05 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -27065,9 +28440,8 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 3.0739759, the accurate one 3.07404105, a gap of -6.5e-05; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 3.0739759, the accurate one 3.07404105, a gap of -6.5e-05; Argos has the accurate one (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -27175,9 +28549,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.48311303, the accurate one 2.48305303, a gap of 6e-05; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.48311303, the accurate one 2.48305303, a gap of 6e-05; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 1.1e-09 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -27285,9 +28659,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.18907138, the accurate one 2.18896769, a gap of 0.0001; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.18907138, the accurate one 2.18896769, a gap of 0.0001; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 3e-06 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -27395,9 +28769,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 4.00000367, the accurate one 3.99423591, a gap of 0.0058; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 4.00000367, the accurate one 3.99423591, a gap of 0.0058; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 5.8e-05 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -27515,9 +28889,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.98984732, the accurate one 2.99029018, a gap of -0.00044; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.98984732, the accurate one 2.99029018, a gap of -0.00044; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 5.5e-05 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -27635,9 +29009,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.55869451, the accurate one 2.55902933, a gap of -0.00033; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.55869451, the accurate one 2.55902933, a gap of -0.00033; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 3.7e-05 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -27755,9 +29129,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 3.48537888, the accurate one 3.47919, a gap of 0.0062; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 3.48537888, the accurate one 3.47919, a gap of 0.0062; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 3.8e-05 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -27875,9 +29249,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.73410702, the accurate one 2.73467716, a gap of -0.00057; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.73410702, the accurate one 2.73467716, a gap of -0.00057; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 3.8e-05 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -27995,9 +29369,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.38788905, the accurate one 2.3881115, a gap of -0.00022; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.38788905, the accurate one 2.3881115, a gap of -0.00022; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 3.4e-09 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -28115,9 +29489,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 3.29502023, the accurate one 3.28906901, a gap of 0.006; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 3.29502023, the accurate one 3.28906901, a gap of 0.006; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 7.5e-06 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -28235,9 +29609,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.63481778, the accurate one 2.63526157, a gap of -0.00044; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.63481778, the accurate one 2.63526157, a gap of -0.00044; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 5.5e-06 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -28355,9 +29729,8 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.31982409, the accurate one 2.31999163, a gap of -0.00017; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.31982409, the accurate one 2.31999163, a gap of -0.00017; Argos has the accurate one (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -28475,9 +29848,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 3.20795417, the accurate one 3.20276873, a gap of 0.0052; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 3.20795417, the accurate one 3.20276873, a gap of 0.0052; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 3.7e-05 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -28595,9 +29968,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.58878456, the accurate one 2.58911597, a gap of -0.00033; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.58878456, the accurate one 2.58911597, a gap of -0.00033; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 2.1e-05 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -28715,9 +30088,8 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.28789957, the accurate one 2.28803921, a gap of -0.00014; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.28789957, the accurate one 2.28803921, a gap of -0.00014; Argos has the accurate one (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -28835,9 +30207,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 3.12873842, the accurate one 3.12429779, a gap of 0.0044; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 3.12873842, the accurate one 3.12429779, a gap of 0.0044; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 2.3e-05 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -28955,9 +30327,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.54631149, the accurate one 2.54657242, a gap of -0.00026; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.54631149, the accurate one 2.54657242, a gap of -0.00026; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 2.8e-05 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -29075,9 +30447,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.25822341, the accurate one 2.25839089, a gap of -0.00017; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.25822341, the accurate one 2.25839089, a gap of -0.00017; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 1.6e-05 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -29280,9 +30652,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 3.23163408, the accurate one 3.23183421, a gap of -0.0002; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 3.23163408, the accurate one 3.23183421, a gap of -0.0002; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 8e-06 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -29380,9 +30752,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 3.61441763, the accurate one 3.61511723, a gap of -0.0007; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 3.61441763, the accurate one 3.61511723, a gap of -0.0007; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 6.2e-05 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -29585,9 +30957,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.24875196, the accurate one 2.24887534, a gap of -0.00012; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.24875196, the accurate one 2.24887534, a gap of -0.00012; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 2.3e-05 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -29705,9 +31077,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.39274917, the accurate one 2.39267318, a gap of 7.6e-05; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.39274917, the accurate one 2.39267318, a gap of 7.6e-05; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 2.5e-05 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -29845,9 +31217,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 3.57171073, the accurate one 3.57942064, a gap of -0.0077; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 3.57171073, the accurate one 3.57942064, a gap of -0.0077; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 0.00011 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -29985,9 +31357,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.79755166, the accurate one 2.79737139, a gap of 0.00018; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.79755166, the accurate one 2.79737139, a gap of 0.00018; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 9.5e-05 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -30145,9 +31517,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.56268342, the accurate one 2.56150517, a gap of 0.0012; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.56268342, the accurate one 2.56150517, a gap of 0.0012; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 0.00027 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -30325,9 +31697,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.60983714, the accurate one 2.61003209, a gap of -0.00019; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.60983714, the accurate one 2.61003209, a gap of -0.00019; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 1.5e-05 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -30425,9 +31797,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.60983714, the accurate one 2.61003209, a gap of -0.00019; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.60983714, the accurate one 2.61003209, a gap of -0.00019; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 1e-05 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -30525,9 +31897,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.60983714, the accurate one 2.61003209, a gap of -0.00019; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.60983714, the accurate one 2.61003209, a gap of -0.00019; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 4.4e-05 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -30625,9 +31997,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.60983714, the accurate one 2.61003209, a gap of -0.00019; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.60983714, the accurate one 2.61003209, a gap of -0.00019; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 8.7e-08 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -30725,9 +32097,8 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.60983714, the accurate one 2.61003209, a gap of -0.00019; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.60983714, the accurate one 2.61003209, a gap of -0.00019; Argos has the accurate one (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -30825,9 +32196,8 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.60983714, the accurate one 2.61003209, a gap of -0.00019; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.60983714, the accurate one 2.61003209, a gap of -0.00019; Argos has the accurate one (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -30925,9 +32295,8 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.60983714, the accurate one 2.61003209, a gap of -0.00019; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.60983714, the accurate one 2.61003209, a gap of -0.00019; Argos has the accurate one (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -34350,9 +35719,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.81301742, the accurate one 2.81164414, a gap of 0.0014; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.81301742, the accurate one 2.81164414, a gap of 0.0014; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 2.3e-05 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -34450,9 +35819,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.81301742, the accurate one 2.81164414, a gap of 0.0014; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.81301742, the accurate one 2.81164414, a gap of 0.0014; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 1.2e-05 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -34550,9 +35919,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.81301742, the accurate one 2.81164414, a gap of 0.0014; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.81301742, the accurate one 2.81164414, a gap of 0.0014; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 2.6e-05 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -34650,9 +36019,8 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.81301742, the accurate one 2.81164414, a gap of 0.0014; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.81301742, the accurate one 2.81164414, a gap of 0.0014; Argos has the accurate one (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -34750,9 +36118,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.53036375, the accurate one 2.53064503, a gap of -0.00028; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.53036375, the accurate one 2.53064503, a gap of -0.00028; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 5.3e-05 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -34850,9 +36218,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.53036375, the accurate one 2.53064503, a gap of -0.00028; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.53036375, the accurate one 2.53064503, a gap of -0.00028; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 4.5e-05 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -34950,9 +36318,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.53036375, the accurate one 2.53064503, a gap of -0.00028; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.53036375, the accurate one 2.53064503, a gap of -0.00028; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 1.5e-07 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -35050,9 +36418,8 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.53036375, the accurate one 2.53064503, a gap of -0.00028; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.53036375, the accurate one 2.53064503, a gap of -0.00028; Argos has the accurate one (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -35150,9 +36517,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.39074115, the accurate one 2.39072804, a gap of 1.3e-05; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.39074115, the accurate one 2.39072804, a gap of 1.3e-05; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 2.1e-05 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -35250,9 +36617,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.39074115, the accurate one 2.39072804, a gap of 1.3e-05; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.39074115, the accurate one 2.39072804, a gap of 1.3e-05; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 5.8e-07 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -35350,9 +36717,8 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.39074115, the accurate one 2.39072804, a gap of 1.3e-05; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.39074115, the accurate one 2.39072804, a gap of 1.3e-05; Argos has the accurate one (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -35450,9 +36816,8 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.39074115, the accurate one 2.39072804, a gap of 1.3e-05; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.39074115, the accurate one 2.39072804, a gap of 1.3e-05; Argos has the accurate one (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -35550,9 +36915,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.81552491, the accurate one 2.81609834, a gap of -0.00057; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.81552491, the accurate one 2.81609834, a gap of -0.00057; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 2.7e-06 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -35670,9 +37035,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.81552491, the accurate one 2.81609834, a gap of -0.00057; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.81552491, the accurate one 2.81609834, a gap of -0.00057; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 2.8e-06 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -35790,9 +37155,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.81552491, the accurate one 2.81609834, a gap of -0.00057; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.81552491, the accurate one 2.81609834, a gap of -0.00057; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 2.8e-08 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -35910,9 +37275,8 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.81552491, the accurate one 2.81609834, a gap of -0.00057; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.81552491, the accurate one 2.81609834, a gap of -0.00057; Argos has the accurate one (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -36030,9 +37394,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.63481778, the accurate one 2.63526157, a gap of -0.00044; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.63481778, the accurate one 2.63526157, a gap of -0.00044; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 6.5e-06 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -36150,9 +37514,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.63481778, the accurate one 2.63526157, a gap of -0.00044; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.63481778, the accurate one 2.63526157, a gap of -0.00044; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 9.5e-07 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -36270,9 +37634,8 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.63481778, the accurate one 2.63526157, a gap of -0.00044; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.63481778, the accurate one 2.63526157, a gap of -0.00044; Argos has the accurate one (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -36390,9 +37753,8 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.63481778, the accurate one 2.63526157, a gap of -0.00044; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.63481778, the accurate one 2.63526157, a gap of -0.00044; Argos has the accurate one (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -36510,9 +37872,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.54048668, the accurate one 2.54046152, a gap of 2.5e-05; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.54048668, the accurate one 2.54046152, a gap of 2.5e-05; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 1.2e-05 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -36630,9 +37992,9 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.54048668, the accurate one 2.54046152, a gap of 2.5e-05; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.54048668, the accurate one 2.54046152, a gap of 2.5e-05; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 1.5e-09 here; Argos keeps the integral (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -36750,9 +38112,8 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.54048668, the accurate one 2.54046152, a gap of 2.5e-05; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.54048668, the accurate one 2.54046152, a gap of 2.5e-05; Argos has the accurate one (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -36870,9 +38231,8 @@
     }
    },
    "known": {
-    "p": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "lcl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)",
-    "ucl": "Origin's integral is less exact with three or more comparisons (its critical value is off by up to 1.4e-3 and its p by more in the tail); Argos agrees with an independent high-precision integration (statistics.md 15.4)"
+    "lcl": "Origin's critical value here is 2.54048668, the accurate one 2.54046152, a gap of 2.5e-05; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 2.54048668, the accurate one 2.54046152, a gap of 2.5e-05; Argos has the accurate one (statistics.md 15.4)"
    },
    "origin": {
     "status": "ok",
@@ -37565,6 +38925,1382 @@
      "ucl": [
       null,
       null
+     ]
+    }
+   }
+  },
+  {
+   "id": "small-k2-n7-a0.001",
+   "tool": "rm_dunnett",
+   "book": "small-k2-n7-a0.001",
+   "args": {
+    "alpha": 0.001,
+    "ctrl": 0,
+    "rows": 1
+   },
+   "tol": {
+    "diff": {
+     "rel": 1e-11,
+     "abs": 1e-12
+    },
+    "se": {
+     "rel": 1e-11
+    },
+    "t": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    },
+    "p": {
+     "rel": 5e-06,
+     "abs": 1e-10
+    },
+    "alpha": {
+     "rel": 1e-10
+    },
+    "lcl": {
+     "abs": 8.159595202609842e-08
+    },
+    "ucl": {
+     "abs": 8.159595202609842e-08
+    }
+   },
+   "known": {
+    "lcl": "Origin's critical value here is 5.95881743, the accurate one 5.95881618, a gap of 1.2e-06; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 5.95881743, the accurate one 5.95881618, a gap of 1.2e-06; Argos has the accurate one (statistics.md 15.4)"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "code": [
+      0.0
+     ],
+     "pair": [
+      0.0
+     ],
+     "diff": [
+      -0.01942857142856802
+     ],
+     "se": [
+      0.08059595202612244
+     ],
+     "df": [
+      6.0
+     ],
+     "t": [
+      0.24106138013322195
+     ],
+     "p": [
+      0.8175338905313392
+     ],
+     "alpha": [
+      0.0010000000000000009
+     ],
+     "sig": [
+      0.0
+     ],
+     "lcl": [
+      -0.49968513487541866
+     ],
+     "ucl": [
+      0.4608279920182826
+     ]
+    }
+   }
+  },
+  {
+   "id": "small-k2-n2-a1e-05",
+   "tool": "rm_dunnett",
+   "book": "small-k2-n2-a1e-05",
+   "args": {
+    "alpha": 1e-05,
+    "ctrl": 0,
+    "rows": 1
+   },
+   "tol": {
+    "diff": {
+     "rel": 1e-11,
+     "abs": 1e-12
+    },
+    "se": {
+     "rel": 1e-11
+    },
+    "t": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    },
+    "p": {
+     "rel": 5e-06,
+     "abs": 1e-10
+    },
+    "alpha": {
+     "rel": 1e-10
+    },
+    "lcl": {
+     "abs": 3.649999999999999e-07
+    },
+    "ucl": {
+     "abs": 3.649999999999999e-07
+    }
+   },
+   "known": {
+    "lcl": "Origin's critical value here is 14.2495735, the accurate one 63661.9772, a gap of -6.4e+04 (Origin stops at this value: a ceiling of its search); Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 14.2495735, the accurate one 63661.9772, a gap of -6.4e+04 (Origin stops at this value: a ceiling of its search); Argos has the accurate one (statistics.md 15.4)"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "code": [
+      0.0
+     ],
+     "pair": [
+      0.0
+     ],
+     "diff": [
+      -0.3410000000000011
+     ],
+     "se": [
+      0.3639999999999711
+     ],
+     "df": [
+      1.0
+     ],
+     "t": [
+      0.9368131868132641
+     ],
+     "p": [
+      0.5207617919650671
+     ],
+     "alpha": [
+      9.99999999995449e-06
+     ],
+     "sig": [
+      0.0
+     ],
+     "lcl": [
+      -5.527844758521405
+     ],
+     "ucl": [
+      4.845844758521403
+     ]
+    }
+   }
+  },
+  {
+   "id": "small-k2-n3-a0.001",
+   "tool": "rm_dunnett",
+   "book": "small-k2-n3-a0.001",
+   "args": {
+    "alpha": 0.001,
+    "ctrl": 0,
+    "rows": 1
+   },
+   "tol": {
+    "diff": {
+     "rel": 1e-11,
+     "abs": 1e-12
+    },
+    "se": {
+     "rel": 1e-11
+    },
+    "t": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    },
+    "p": {
+     "rel": 5e-06,
+     "abs": 1e-10
+    },
+    "alpha": {
+     "rel": 1e-10
+    },
+    "lcl": {
+     "abs": 2.3693040579940555e-06
+    },
+    "ucl": {
+     "abs": 2.3693040579940555e-06
+    }
+   },
+   "known": {
+    "lcl": "Origin's critical value here is 20.0141421, the accurate one 31.5990546, a gap of -12 (Origin stops at this value: a ceiling of its search); Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 20.0141421, the accurate one 31.5990546, a gap of -12 (Origin stops at this value: a ceiling of its search); Argos has the accurate one (statistics.md 15.4)"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "code": [
+      0.0
+     ],
+     "pair": [
+      0.0
+     ],
+     "diff": [
+      -0.15433333333333366
+     ],
+     "se": [
+      2.368304057994052
+     ],
+     "df": [
+      2.0
+     ],
+     "t": [
+      0.06516618202480877
+     ],
+     "p": [
+      0.9539693936259905
+     ],
+     "alpha": [
+      0.0010000000000000009
+     ],
+     "sig": [
+      0.0
+     ],
+     "lcl": [
+      -47.5539073953549
+     ],
+     "ucl": [
+      47.24524072868823
+     ]
+    }
+   }
+  },
+  {
+   "id": "small-k2-n40-a1e-05",
+   "tool": "rm_dunnett",
+   "book": "small-k2-n40-a1e-05",
+   "args": {
+    "alpha": 1e-05,
+    "ctrl": 0,
+    "rows": 1
+   },
+   "tol": {
+    "diff": {
+     "rel": 1e-11,
+     "abs": 1e-12
+    },
+    "se": {
+     "rel": 1e-11
+    },
+    "t": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    },
+    "p": {
+     "rel": 5e-06,
+     "abs": 1e-10
+    },
+    "alpha": {
+     "rel": 1e-10
+    },
+    "lcl": {
+     "abs": 4.162522564039904e-08
+    },
+    "ucl": {
+     "abs": 4.162522564039904e-08
+    }
+   },
+   "known": {
+    "lcl": "Origin's critical value here is 5.76934921, the accurate one 5.07124714, a gap of 0.7; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 5.76934921, the accurate one 5.07124714, a gap of 0.7; Argos has the accurate one (statistics.md 15.4)"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "code": [
+      0.0
+     ],
+     "pair": [
+      0.0
+     ],
+     "diff": [
+      -1.0522749999999998
+     ],
+     "se": [
+      0.040625225640395494
+     ],
+     "df": [
+      39.0
+     ],
+     "t": [
+      25.902009980559352
+     ],
+     "p": [
+      0.0
+     ],
+     "alpha": [
+      9.99999999995449e-06
+     ],
+     "sig": [
+      1.0
+     ],
+     "lcl": [
+      -1.2866561136319108
+     ],
+     "ucl": [
+      -0.8178938863680889
+     ]
+    }
+   }
+  },
+  {
+   "id": "small-k3-n3-a0.0001",
+   "tool": "rm_dunnett",
+   "book": "small-k3-n3-a0.0001",
+   "args": {
+    "alpha": 0.0001,
+    "ctrl": 0,
+    "rows": 2
+   },
+   "tol": {
+    "diff": {
+     "rel": 1e-11,
+     "abs": 1e-12
+    },
+    "se": {
+     "rel": 1e-11
+    },
+    "t": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    },
+    "p": {
+     "rel": 5e-06,
+     "abs": 1e-10
+    },
+    "alpha": {
+     "rel": 1e-10
+    },
+    "lcl": {
+     "abs": 3.461712526542262e-08
+    },
+    "ucl": {
+     "abs": 3.461712526542262e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "code": [
+      0.0
+     ],
+     "pair": [
+      0.0,
+      1.0
+     ],
+     "diff": [
+      -0.6693333333333342,
+      0.26833333333333087
+     ],
+     "se": [
+      0.033617125265433256,
+      0.033617125265433256
+     ],
+     "df": [
+      4.0,
+      4.0
+     ],
+     "t": [
+      19.910486933324275,
+      7.982042819385395
+     ],
+     "p": [
+      6.508724309739478e-05,
+      0.0023043155491860867
+     ],
+     "alpha": [
+      9.999999999998899e-05,
+      9.999999999998899e-05
+     ],
+     "sig": [
+      1.0,
+      0.0
+     ],
+     "lcl": [
+      -1.2698925267054983,
+      -0.33222586003883336
+     ],
+     "ucl": [
+      -0.06877413996116999,
+      0.8688925267054951
+     ]
+    }
+   }
+  },
+  {
+   "id": "small-k3-n5-a0.0001",
+   "tool": "rm_dunnett",
+   "book": "small-k3-n5-a0.0001",
+   "args": {
+    "alpha": 0.0001,
+    "ctrl": 0,
+    "rows": 2
+   },
+   "tol": {
+    "diff": {
+     "rel": 1e-11,
+     "abs": 1e-12
+    },
+    "se": {
+     "rel": 1e-11
+    },
+    "t": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    },
+    "p": {
+     "rel": 5e-06,
+     "abs": 1e-10
+    },
+    "alpha": {
+     "rel": 1e-10
+    },
+    "lcl": {
+     "abs": 4.706666051573178e-07
+    },
+    "ucl": {
+     "abs": 4.706666051573178e-07
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "code": [
+      0.0
+     ],
+     "pair": [
+      0.0,
+      1.0
+     ],
+     "diff": [
+      1.1315999999999953,
+      3.5382000000000016
+     ],
+     "se": [
+      0.4696666051573134,
+      0.4696666051573134
+     ],
+     "df": [
+      8.0,
+      8.0
+     ],
+     "t": [
+      2.4093686618851033,
+      7.5334289497012294
+     ],
+     "p": [
+      0.07454219019114239,
+      0.00012515246874267305
+     ],
+     "alpha": [
+      9.999999999998899e-05,
+      9.999999999998899e-05
+     ],
+     "sig": [
+      0.0,
+      0.0
+     ],
+     "lcl": [
+      -2.519948917466958,
+      -0.11334891746695153
+     ],
+     "ucl": [
+      4.783148917466948,
+      7.189748917466955
+     ]
+    }
+   }
+  },
+  {
+   "id": "small-k3-n8-a0.001",
+   "tool": "rm_dunnett",
+   "book": "small-k3-n8-a0.001",
+   "args": {
+    "alpha": 0.001,
+    "ctrl": 0,
+    "rows": 2
+   },
+   "tol": {
+    "diff": {
+     "rel": 1e-11,
+     "abs": 1e-12
+    },
+    "se": {
+     "rel": 1e-11
+    },
+    "t": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    },
+    "p": {
+     "rel": 5e-06,
+     "abs": 1e-10
+    },
+    "alpha": {
+     "rel": 1e-10
+    },
+    "lcl": {
+     "abs": 3.672769391197764e-07
+    },
+    "ucl": {
+     "abs": 3.672769391197764e-07
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "code": [
+      0.0
+     ],
+     "pair": [
+      0.0,
+      1.0
+     ],
+     "diff": [
+      1.450375000000002,
+      0.3730000000000011
+     ],
+     "se": [
+      0.36627693911977793,
+      0.36627693911977793
+     ],
+     "df": [
+      14.0,
+      14.0
+     ],
+     "t": [
+      3.959777002301824,
+      1.0183551301274378
+     ],
+     "p": [
+      0.0026931652893066316,
+      0.5072580148252893
+     ],
+     "alpha": [
+      0.0010000000000000009,
+      0.0010000000000000009
+     ],
+     "sig": [
+      0.0,
+      0.0
+     ],
+     "lcl": [
+      -0.18825929624690585,
+      -1.2656342962469067
+     ],
+     "ucl": [
+      3.0890092962469096,
+      2.0116342962469087
+     ]
+    }
+   }
+  },
+  {
+   "id": "small-k4-n8-a0.001",
+   "tool": "rm_dunnett",
+   "book": "small-k4-n8-a0.001",
+   "args": {
+    "alpha": 0.001,
+    "ctrl": 0,
+    "rows": 3
+   },
+   "tol": {
+    "diff": {
+     "rel": 1e-11,
+     "abs": 1e-12
+    },
+    "se": {
+     "rel": 1e-11
+    },
+    "t": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    },
+    "p": {
+     "rel": 5e-06,
+     "abs": 1e-10
+    },
+    "alpha": {
+     "rel": 1e-10
+    },
+    "lcl": {
+     "abs": 7.148833742973807e-07
+    },
+    "ucl": {
+     "abs": 7.148833742973807e-07
+    }
+   },
+   "known": {
+    "lcl": "Origin's critical value here is 4.23371482, the accurate one 4.25212266, a gap of -0.018; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 4.23371482, the accurate one 4.25212266, a gap of -0.018; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 4.7e-05 here; Argos keeps the integral (statistics.md 15.4)"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "code": [
+      0.0
+     ],
+     "pair": [
+      0.0,
+      1.0,
+      2.0
+     ],
+     "diff": [
+      -0.35012499999999847,
+      0.34912499999999724,
+      2.313625000000002
+     ],
+     "se": [
+      0.7138833742973792,
+      0.7138833742973792,
+      0.7138833742973792
+     ],
+     "df": [
+      21.0,
+      21.0,
+      21.0
+     ],
+     "t": [
+      0.49045125941558687,
+      0.48905047038476596,
+      3.240900521429184
+     ],
+     "p": [
+      0.9278558109834717,
+      0.928396409598517,
+      0.010541350555104745
+     ],
+     "alpha": [
+      0.0010000000000000009,
+      0.0010000000000000009,
+      0.0010000000000000009
+     ],
+     "sig": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "lcl": [
+      -3.3725036248170746,
+      -2.673253624817079,
+      -0.7087536248170743
+     ],
+     "ucl": [
+      2.6722536248170776,
+      3.3715036248170733,
+      5.336003624817078
+     ]
+    }
+   }
+  },
+  {
+   "id": "small-k4-n2-a1e-05",
+   "tool": "rm_dunnett",
+   "book": "small-k4-n2-a1e-05",
+   "args": {
+    "alpha": 1e-05,
+    "ctrl": 0,
+    "rows": 3
+   },
+   "tol": {
+    "diff": {
+     "rel": 1e-11,
+     "abs": 1e-12
+    },
+    "se": {
+     "rel": 1e-11
+    },
+    "t": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    },
+    "p": {
+     "rel": 5e-06,
+     "abs": 1e-10
+    },
+    "alpha": {
+     "rel": 1e-10
+    },
+    "lcl": {
+     "abs": 1.815190433167651e-07
+    },
+    "ucl": {
+     "abs": 1.815190433167651e-07
+    }
+   },
+   "known": {
+    "lcl": "Origin's critical value here is 20.0141421, the accurate one 78.1275259, a gap of -58 (Origin stops at this value: a ceiling of its search); Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 20.0141421, the accurate one 78.1275259, a gap of -58 (Origin stops at this value: a ceiling of its search); Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 8.4e-06 here; Argos keeps the integral (statistics.md 15.4)"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "code": [
+      0.0
+     ],
+     "pair": [
+      0.0,
+      1.0,
+      2.0
+     ],
+     "diff": [
+      -1.3624999999999954,
+      0.10650000000000048,
+      -0.4434999999999967
+     ],
+     "se": [
+      0.1805190433167477,
+      0.1805190433167477,
+      0.1805190433167477
+     ],
+     "df": [
+      3.0,
+      3.0,
+      3.0
+     ],
+     "t": [
+      7.547680150338959,
+      0.5899654576228297,
+      2.456804511321332
+     ],
+     "p": [
+      0.010347404221345058,
+      0.8823612476409826,
+      0.18456429171644673
+     ],
+     "alpha": [
+      9.99999999995449e-06,
+      9.99999999995449e-06,
+      9.99999999995449e-06
+     ],
+     "sig": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "lcl": [
+      -4.9754337930302786,
+      -3.5064337930302827,
+      -4.05643379303028
+     ],
+     "ucl": [
+      2.250433793030288,
+      3.7194337930302837,
+      3.1694337930302865
+     ]
+    }
+   }
+  },
+  {
+   "id": "small-k4-n3-a1e-05",
+   "tool": "rm_dunnett",
+   "book": "small-k4-n3-a1e-05",
+   "args": {
+    "alpha": 1e-05,
+    "ctrl": 0,
+    "rows": 3
+   },
+   "tol": {
+    "diff": {
+     "rel": 1e-11,
+     "abs": 1e-12
+    },
+    "se": {
+     "rel": 1e-11
+    },
+    "t": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    },
+    "p": {
+     "rel": 5e-06,
+     "abs": 1e-10
+    },
+    "alpha": {
+     "rel": 1e-10
+    },
+    "lcl": {
+     "abs": 1.576845734447257e-07
+    },
+    "ucl": {
+     "abs": 1.576845734447257e-07
+    }
+   },
+   "known": {
+    "lcl": "Origin's critical value here is 11.8242512, the accurate one 15.8922403, a gap of -4.1; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 11.8242512, the accurate one 15.8922403, a gap of -4.1; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 4.2e-06 here; Argos keeps the integral (statistics.md 15.4)"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "code": [
+      0.0
+     ],
+     "pair": [
+      0.0,
+      1.0,
+      2.0
+     ],
+     "diff": [
+      2.9306666666666636,
+      2.884999999999998,
+      0.19399999999999906
+     ],
+     "se": [
+      0.15668457344469167,
+      0.15668457344469167,
+      0.15668457344469167
+     ],
+     "df": [
+      6.0,
+      6.0,
+      6.0
+     ],
+     "t": [
+      18.70424511000864,
+      18.41278906131993,
+      1.2381563528235882
+     ],
+     "p": [
+      3.413263560680946e-09,
+      5.021947302452645e-09,
+      0.5104717025122945
+     ],
+     "alpha": [
+      9.99999999995449e-06,
+      9.99999999995449e-06,
+      9.99999999995449e-06
+     ],
+     "sig": [
+      1.0,
+      1.0,
+      0.0
+     ],
+     "lcl": [
+      1.0779889183698808,
+      1.0323222517032151,
+      -1.6586777482967838
+     ],
+     "ucl": [
+      4.783344414963446,
+      4.737677748296781,
+      2.0466777482967817
+     ]
+    }
+   }
+  },
+  {
+   "id": "small-k6-n4-a0.001",
+   "tool": "rm_dunnett",
+   "book": "small-k6-n4-a0.001",
+   "args": {
+    "alpha": 0.001,
+    "ctrl": 0,
+    "rows": 5
+   },
+   "tol": {
+    "diff": {
+     "rel": 1e-11,
+     "abs": 1e-12
+    },
+    "se": {
+     "rel": 1e-11
+    },
+    "t": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    },
+    "p": {
+     "rel": 5e-06,
+     "abs": 1e-10
+    },
+    "alpha": {
+     "rel": 1e-10
+    },
+    "lcl": {
+     "abs": 1.1392029514465322e-07
+    },
+    "ucl": {
+     "abs": 1.1392029514465322e-07
+    }
+   },
+   "known": {
+    "lcl": "Origin's critical value here is 4.85622128, the accurate one 4.8093784, a gap of 0.047; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 4.85622128, the accurate one 4.8093784, a gap of 0.047; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 4.6e-05 here; Argos keeps the integral (statistics.md 15.4)"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "code": [
+      0.0
+     ],
+     "pair": [
+      0.0,
+      1.0,
+      2.0,
+      3.0,
+      4.0
+     ],
+     "diff": [
+      -0.19425000000000026,
+      -0.4922499999999985,
+      -0.13949999999999818,
+      -0.8127499999999976,
+      -0.2735000000000003
+     ],
+     "se": [
+      0.11292029514464356,
+      0.11292029514464356,
+      0.11292029514464356,
+      0.11292029514464356,
+      0.11292029514464356
+     ],
+     "df": [
+      15.0,
+      15.0,
+      15.0,
+      15.0,
+      15.0
+     ],
+     "t": [
+      1.7202399245519029,
+      4.359269512796245,
+      1.2353846562418893,
+      7.1975546907570305,
+      2.4220623905531293
+     ],
+     "p": [
+      0.33204583677879207,
+      0.00241044626912279,
+      0.6203906235072311,
+      1.083580413341334e-05,
+      0.10384062482122125
+     ],
+     "alpha": [
+      0.0010000000000000009,
+      0.0010000000000000009,
+      0.0010000000000000009,
+      0.0010000000000000009,
+      0.0010000000000000009
+     ],
+     "sig": [
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0
+     ],
+     "lcl": [
+      -0.7426159404094801,
+      -1.0406159404094784,
+      -0.687865940409478,
+      -1.3611159404094775,
+      -0.8218659404094801
+     ],
+     "ucl": [
+      0.3541159404094796,
+      0.05611594040948131,
+      0.40886594040948165,
+      -0.2643840595905178,
+      0.27486594040947954
+     ]
+    }
+   }
+  },
+  {
+   "id": "small-k8-n8-a0.01",
+   "tool": "rm_dunnett",
+   "book": "small-k8-n8-a0.01",
+   "args": {
+    "alpha": 0.01,
+    "ctrl": 0,
+    "rows": 7
+   },
+   "tol": {
+    "diff": {
+     "rel": 1e-11,
+     "abs": 1e-12
+    },
+    "se": {
+     "rel": 1e-11
+    },
+    "t": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    },
+    "p": {
+     "rel": 5e-06,
+     "abs": 1e-10
+    },
+    "alpha": {
+     "rel": 1e-10
+    },
+    "lcl": {
+     "abs": 9.188561433864068e-07
+    },
+    "ucl": {
+     "abs": 9.188561433864068e-07
+    }
+   },
+   "known": {
+    "lcl": "Origin's critical value here is 3.32004705, the accurate one 3.32498125, a gap of -0.0049; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 3.32004705, the accurate one 3.32498125, a gap of -0.0049; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 7.4e-05 here; Argos keeps the integral (statistics.md 15.4)"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "code": [
+      0.0
+     ],
+     "pair": [
+      0.0,
+      1.0,
+      2.0,
+      3.0,
+      4.0,
+      5.0,
+      6.0
+     ],
+     "diff": [
+      2.4931249999999983,
+      2.3606250000000033,
+      5.710249999999999,
+      3.394125,
+      2.6304999999999987,
+      2.5532499999999976,
+      1.6995000000000031
+     ],
+     "se": [
+      0.9178561433864068,
+      0.9178561433864068,
+      0.9178561433864068,
+      0.9178561433864068,
+      0.9178561433864068,
+      0.9178561433864068,
+      0.9178561433864068
+     ],
+     "df": [
+      49.0,
+      49.0,
+      49.0,
+      49.0,
+      49.0,
+      49.0,
+      49.0
+     ],
+     "t": [
+      2.7162480939569433,
+      2.571889960109149,
+      6.221290821165263,
+      3.697883404121982,
+      2.8659175176349927,
+      2.7817540018633498,
+      1.851597346976119
+     ],
+     "p": [
+      0.04906952029111611,
+      0.06908959194355113,
+      3.104763464101268e-07,
+      0.0033757115296702,
+      0.033890353521351724,
+      0.041809590177650735,
+      0.29844566832179287
+     ],
+     "alpha": [
+      0.010000000000000009,
+      0.010000000000000009,
+      0.010000000000000009,
+      0.010000000000000009,
+      0.010000000000000009,
+      0.010000000000000009,
+      0.010000000000000009
+     ],
+     "sig": [
+      0.0,
+      0.0,
+      1.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "lcl": [
+      -0.5542005854544305,
+      -0.6867005854544255,
+      2.6629244145455706,
+      0.34679941454557106,
+      -0.41682558545443005,
+      -0.4940755854544312,
+      -1.3478255854544257
+     ],
+     "ucl": [
+      5.540450585454427,
+      5.407950585454432,
+      8.757575585454429,
+      6.441450585454429,
+      5.6778255854544275,
+      5.600575585454426,
+      4.746825585454432
+     ]
+    }
+   }
+  },
+  {
+   "id": "small-k10-n4-a0.0001",
+   "tool": "rm_dunnett",
+   "book": "small-k10-n4-a0.0001",
+   "args": {
+    "alpha": 0.0001,
+    "ctrl": 0,
+    "rows": 9
+   },
+   "tol": {
+    "diff": {
+     "rel": 1e-11,
+     "abs": 1e-12
+    },
+    "se": {
+     "rel": 1e-11
+    },
+    "t": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    },
+    "p": {
+     "rel": 5e-06,
+     "abs": 1e-10
+    },
+    "alpha": {
+     "rel": 1e-10
+    },
+    "lcl": {
+     "abs": 5.191072961948812e-07
+    },
+    "ucl": {
+     "abs": 5.191072961948812e-07
+    }
+   },
+   "known": {
+    "lcl": "Origin's critical value here is 5.29894156, the accurate one 5.33792466, a gap of -0.039; Argos has the accurate one (statistics.md 15.4)",
+    "ucl": "Origin's critical value here is 5.29894156, the accurate one 5.33792466, a gap of -0.039; Argos has the accurate one (statistics.md 15.4)",
+    "p": "Origin's Prob is off the accurate integral by up to 9.1e-05 here; Argos keeps the integral (statistics.md 15.4)"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "code": [
+      0.0
+     ],
+     "pair": [
+      0.0,
+      1.0,
+      2.0,
+      3.0,
+      4.0,
+      5.0,
+      6.0,
+      7.0,
+      8.0
+     ],
+     "diff": [
+      -0.9899999999999984,
+      0.7225000000000001,
+      0.8355000000000015,
+      -3.2909999999999986,
+      3.7797500000000053,
+      -0.30774999999999864,
+      0.8325000000000031,
+      0.557249999999998,
+      -0.12374999999999936
+     ],
+     "se": [
+      0.5181072961948833,
+      0.5181072961948833,
+      0.5181072961948833,
+      0.5181072961948833,
+      0.5181072961948833,
+      0.5181072961948833,
+      0.5181072961948833,
+      0.5181072961948833,
+      0.5181072961948833
+     ],
+     "df": [
+      27.0,
+      27.0,
+      27.0,
+      27.0,
+      27.0,
+      27.0,
+      27.0,
+      27.0,
+      27.0
+     ],
+     "t": [
+      1.9108011164305536,
+      1.3944987945667449,
+      1.6126003361391241,
+      6.351966135528241,
+      7.295303555382229,
+      0.5939889329106073,
+      1.6068100297257013,
+      1.0755494162938626,
+      0.23885013955381834
+     ],
+     "p": [
+      0.3255653630848956,
+      0.6578580686903249,
+      0.5053938475343851,
+      5.343336950236477e-06,
+      4.210522401848493e-07,
+      0.9953306091888087,
+      0.5092920988866548,
+      0.864108577471433,
+      0.9999966927584006
+     ],
+     "alpha": [
+      9.999999999998899e-05,
+      9.999999999998899e-05,
+      9.999999999998899e-05,
+      9.999999999998899e-05,
+      9.999999999998899e-05,
+      9.999999999998899e-05,
+      9.999999999998899e-05,
+      9.999999999998899e-05,
+      9.999999999998899e-05
+     ],
+     "sig": [
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "lcl": [
+      -3.7354202867367055,
+      -2.022920286736707,
+      -1.9099202867367056,
+      -6.036420286736705,
+      1.0343297132632983,
+      -3.0531702867367057,
+      -1.912920286736704,
+      -2.188170286736709,
+      -2.8691702867367064
+     ],
+     "ucl": [
+      1.7554202867367086,
+      3.467920286736707,
+      3.5809202867367085,
+      -0.5455797132632916,
+      6.525170286736712,
+      2.4376702867367084,
+      3.57792028673671,
+      3.302670286736705,
+      2.6216702867367077
+     ]
+    }
+   }
+  },
+  {
+   "id": "small-k3-n30-a1e-05",
+   "tool": "rm_dunnett",
+   "book": "small-k3-n30-a1e-05",
+   "args": {
+    "alpha": 1e-05,
+    "ctrl": 0,
+    "rows": 2
+   },
+   "tol": {
+    "diff": {
+     "rel": 1e-11,
+     "abs": 1e-12
+    },
+    "se": {
+     "rel": 1e-11
+    },
+    "t": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    },
+    "p": {
+     "rel": 5e-06,
+     "abs": 1e-10
+    },
+    "alpha": {
+     "rel": 1e-10
+    },
+    "lcl": {
+     "abs": 4.44727469746248e-07
+    },
+    "ucl": {
+     "abs": 4.44727469746248e-07
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "code": [
+      0.0
+     ],
+     "pair": [
+      0.0,
+      1.0
+     ],
+     "diff": [
+      -0.3853333333333335,
+      3.27096666666667
+     ],
+     "se": [
+      0.44372746974624705,
+      0.44372746974624705
+     ],
+     "df": [
+      58.0,
+      58.0
+     ],
+     "t": [
+      0.868400898311959,
+      7.371566760419919
+     ],
+     "p": [
+      0.5933923689190632,
+      1.3899612572032538e-09
+     ],
+     "alpha": [
+      9.99999999995449e-06,
+      9.99999999995449e-06
+     ],
+     "sig": [
+      0.0,
+      1.0
+     ],
+     "lcl": [
+      -2.6173701053327845,
+      1.038929894667219
+     ],
+     "ucl": [
+      1.8467034386661174,
+      5.503003438666121
      ]
     }
    }

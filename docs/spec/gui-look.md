@@ -1452,10 +1452,11 @@ three switches by the rules above; line breaks, "…" and the room of floating t
 - **Lines need not end at the same words as on screen.** The rules are the same, but the print has its own
   fonts and proportions (8 pt type in columns of 50 pt), so a line can hold a word more or less.
 - **Row height.** A printed row is as high as before: 12 pt, more for larger type in Format Cells, or 0.75 pt for
-  each pixel of a height set for the row, which Resize Cells to Fit Content does. Neither the switches nor
+  each pixel of a height set for the row, by Resize Cells to Fit Content or the mouse (T819). Neither the switches nor
   `\pN()` markup make it higher. The text shows as many whole lines as that takes, centred in height, and at
   least one; type larger than the row is clipped to the cell, as in the grid. A fraction (`\fr()`) is up to 1 pt
-  higher than a row of the usual height; it starts at the cell's top edge and is not clipped.
+  higher than a row of the usual height; it starts at the cell's top edge and is not clipped. Since T819 text
+  without a switch and the row number are clipped too in a row with a low height of its own; they were left out.
 - **What does not show is marked** with "…", in cells with and without a switch and in column heads, labels, the
   names of the label rows and row numbers. A number of a column of the usual width is cut like that, too:
   1.23456E-10 never prints as "1.23456E-1". Where not even the mark fits it is clipped to its cell. The grid

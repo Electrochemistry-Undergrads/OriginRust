@@ -762,7 +762,8 @@ Basic worksheet toolbar/font/row-growth behaviour was measured in Origin 2016 on
 - **Resize Cells to Fit Content (T59).** The worksheet saves the measured
   widths in the existing per-column width fields and body row heights in
   sparse runs of equal logical pixels. The grid, worksheet image and PDF
-  use those runs. Whole-row insertions and deletions shift the runs, and
+  use those runs, and dragging the border of a row number sets them, too
+  (13b-1). Whole-row insertions and deletions shift the runs, and
   setting All Rows Height replaces them with the uniform measurement.
   Worksheets saved before this feature have no row sizes and use their
   existing automatic or uniform geometry.
@@ -827,6 +828,54 @@ Basic worksheet toolbar/font/row-growth behaviour was measured in Origin 2016 on
   that rules are not written. Transparent resets remain resets; partial alpha is written as
   opaque RGB with a warning. These are Argos export choices, not new Origin measurements.
   The Excel importer still reads data/column number formats rather than cell styles.
+
+## 13b-1. Row height with the mouse (T819, 2026-12-24, partly from Origin's documentation, not measured)
+
+The bottom border of a row number (its lowest 4 px, a third of a row lower than 12 px) takes hold of the row's height.
+
+*Documented by OriginLab:* dragging a row header's border changes the height of its row
+([Arranging the Worksheet](https://docs.originlab.com/origin-help/arrange-wks/)). The two pages differ on several
+rows: that one says one row at a time, [FAQ-475](https://www.originlab.com/doc/Quick-Help/Resize-MultiColRow-WH) that
+dragging the bottom edge of several selected whole rows sizes them all. Argos follows the FAQ. A double click that fits
+the row is only reported by a user ([forum](https://my.originlab.com/forum/topic.asp?TOPIC_ID=22077), Origin 9.1).
+
+*Everything else is Argos's choice; nothing was measured in Origin:*
+
+- **Drag.** A line shows where the row will end and a label the height in pixels; the sheet changes when the button is
+  let go, in one undo step ("Row height"). Escape, or an undo meanwhile, ends the drag without a change, and text being
+  typed in a cell stays. The wheel scrolls during a drag. A release at the old height is no step.
+- **Several rows.** When the row is one of several selected whole rows, or the whole sheet is selected, all of them get
+  the height, from the border of any of them, not only the last one's. Else only the dragged row does.
+- **Double click.** Fits the row, or all selected rows, to their text at the present column widths ("Fit row height"):
+  wrapped text gets all its lines, column widths stay, pictures and graphs in cells are not counted. A row that needs no
+  more than its fonts loses its set height and the height kept after a smaller font, and follows its fonts again. With
+  All Rows Height, or the sizes that Fit Sheet to Window left, it gets that height as its own instead.
+- **Limits.** A drag stops at one line of the row's largest font, so that it hides no text; a row that is lower already
+  keeps its height as its limit. The most is 4000 px. Each of several rows has its own limit.
+- **Clicks.** A click on the border selects the row like a click on its number, with Shift too, and a right click opens
+  the row's menu. Only when the row is already selected does the selection stay as it is, so that a double click fits
+  all selected rows.
+- **Filter.** Only rows that show change. A height belongs to the row number and not to the place on the screen; a sort
+  leaves it where it is, as before.
+- **Not there** while Fit Sheet to Window is on (all rows share the window's height), on the label rows (their height
+  comes from their fonts), and without row headers.
+
+**Model.** The heights are in the sheet's `row_sizes`, the field Resize Cells to Fit Content (T59) writes, in runs of
+equal grid pixels; no new field, so older files open unchanged and an older Argos that knows the field shows them.
+`RowSizes::set_runs` changes many runs in one pass (a filter over 100,000 rows can give 50,000).
+
+**Three corrections that came with it:**
+
+- **Rows inserted or deleted.** Heights now move with whole rows also when the sheet has a calculated column
+  (Recalculate Auto or Manual). Such a column keeps its own cells and was taken for a column that had not been
+  included, so the heights stayed while the data moved. Rows inserted in some columns only still leave the heights.
+- **Paper and pictures.** A row lower than its type because of its own height was printed without its text and row
+  number. This could happen without a drag, by a larger font given later or a sort that moves larger text into the row.
+  The text is now drawn and clipped to its cell, as in the grid. Under All Rows Height and the sizes of Fit
+  Sheet to Window such text is still left out.
+- **`.opj` files** hold no row heights. Saving a sheet whose only extra was a set height said nothing and wrote no
+  companion; it now warns ("N sheet(s) have rows with a height of their own ...") and the companion keeps them. Excel
+  export writes no row heights.
 
 ## 13c. Fill Column With patterns (T74, measured 2026-11-15, Origin 2016)
 

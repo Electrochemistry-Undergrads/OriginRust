@@ -80,12 +80,26 @@ fn move_to(h: &mut Harness<'static, ArgosApp>, to: egui::Pos2) {
     h.step();
 }
 
+/// The height beside the pointer during a drag.
+fn told(h: &Harness<'static, ArgosApp>) -> Option<String> {
+    fn walk(shape: &egui::Shape) -> Option<String> {
+        match shape {
+            egui::Shape::Text(t) if t.galley.text().ends_with(" px") => Some(t.galley.text().to_string()),
+            egui::Shape::Vec(v) => v.iter().find_map(walk),
+            _ => None,
+        }
+    }
+    h.output().shapes.iter().find_map(|s| walk(&s.shape))
+}
+
 /// Presses at `from` and moves to `to` without letting go.
 fn hold(h: &mut Harness<'static, ArgosApp>, from: egui::Pos2, to: egui::Pos2) {
     move_to(h, from);
     button(h, from, true);
     move_to(h, from.lerp(to, 0.5));
     move_to(h, to);
+    // egui takes a press for a drag after 6 pixels; the row follows from the next frame on.
+    h.step();
 }
 
 fn undo_label<'a>(h: &'a Harness<'static, ArgosApp>) -> Option<&'a str> {
@@ -110,12 +124,12 @@ fn dragging_the_border_of_a_row_number_sets_the_height_of_that_row_in_one_undo_s
     let (y3, y4, y9) = (middle(&h, 3), middle(&h, 4), middle(&h, 9));
     let from = border(&h, 3, 16.0);
     hold(&mut h, from, from + down(20.0));
-    assert!(shows(&h, "36 px"), "the height is beside the pointer");
+    assert_eq!(told(&h).as_deref(), Some("36 px"), "the height is beside the pointer");
     assert_eq!(project(&h), &before, "nothing changes before the button is let go");
     assert_eq!(middle(&h, 4), y4);
     button(&mut h, from + down(20.0), false);
     settle(&mut h);
-    assert!(!shows(&h, "36 px"));
+    assert_eq!(told(&h), None);
     assert_eq!(set(&h, 5), [0, 0, 36, 0, 0]);
     assert_eq!((middle(&h, 3), middle(&h, 4), middle(&h, 9)), (y3 + 10.0, y4 + 20.0, y9 + 20.0));
     assert_eq!(undo_label(&h), Some("Row height"));
@@ -156,11 +170,11 @@ fn a_press_a_drag_back_and_escape_change_nothing() {
     let from = border(&h, 3, 16.0);
     let undo = undo_label(&h).map(str::to_string);
     hold(&mut h, from, from + down(30.0));
-    assert!(shows(&h, "46 px"));
+    assert_eq!(told(&h).as_deref(), Some("46 px"));
     h.key_press(egui::Key::Escape);
     h.step();
     h.step();
-    assert!(!shows(&h, "46 px"));
+    assert_eq!(told(&h), None);
     assert_eq!(set(&h, 4), [0; 4]);
     move_to(&mut h, from + down(40.0));
     button(&mut h, from + down(40.0), false);
@@ -218,7 +232,7 @@ fn row_numbers_select_as_before_also_at_their_border() {
     assert_eq!(set(&h, 6), [0; 6]);
     pause(&mut h);
     let at = border(&h, 8, 16.0);
-    let mut click_at = |h: &mut Harness<'static, ArgosApp>, at, modifiers| {
+    let click_at = |h: &mut Harness<'static, ArgosApp>, at, modifiers| {
         pause(h);
         move_to(h, at);
         for pressed in [true, false] {
@@ -302,11 +316,12 @@ fn a_drag_stops_at_one_line_of_the_rows_largest_font() {
         s.row_sizes = Default::default();
         s.view.cell_measurements.row_height = Some(50);
     });
+    select(&mut h, Sel::None);
     let from = low_border(&h, 3, 8.0);
     hold(&mut h, from, from + down(10.0));
-    assert!(shows(&h, "18 px"));
+    assert_eq!(told(&h).as_deref(), Some("18 px"));
     move_to(&mut h, from - down(20.0));
-    assert!(shows(&h, "8 px"));
+    assert_eq!(told(&h).as_deref(), Some("8 px"));
     move_to(&mut h, from + down(3.0));
     button(&mut h, from + down(3.0), false);
     settle(&mut h);
@@ -412,7 +427,7 @@ fn the_wheel_scrolls_during_a_drag_and_the_row_may_leave_the_view() {
     let from = border(&h, 3, 16.0);
     let to = from + down(60.0);
     hold(&mut h, from, to);
-    assert!(shows(&h, "76 px"));
+    assert_eq!(told(&h).as_deref(), Some("76 px"));
     let wheel = |h: &mut Harness<'static, ArgosApp>, lines: f32| {
         h.event(egui::Event::MouseWheel {
             unit: egui::MouseWheelUnit::Line,
@@ -426,7 +441,7 @@ fn the_wheel_scrolls_during_a_drag_and_the_row_may_leave_the_view() {
     assert!(scrolled > 3.0 * 16.0, "row 3 is out of view: {scrolled}");
     assert!(h.query_all(By::new().role(egui::accesskit::Role::Label).value("301")).next().is_none());
     let expected = 76.0 + scrolled;
-    assert!(shows(&h, &format!("{expected} px")), "{expected}");
+    assert_eq!(told(&h), Some(format!("{expected} px")));
     button(&mut h, to, false);
     settle(&mut h);
     assert_eq!(set(&h, 4), [0, 0, expected as u32, 0]);
@@ -486,11 +501,11 @@ fn an_undo_during_a_drag_ends_it_and_another_edit_does_not() {
     });
     h.step();
     h.step();
-    assert!(shows(&h, "36 px"));
+    assert_eq!(told(&h).as_deref(), Some("36 px"));
     h.state_mut().doc.undo();
     h.step();
     h.step();
-    assert!(!shows(&h, "36 px"));
+    assert_eq!(told(&h), None);
     button(&mut h, from + down(20.0), false);
     settle(&mut h);
     assert_eq!(set(&h, 3), [0; 3]);

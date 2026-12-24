@@ -753,21 +753,21 @@ fn draw_line_or_mapped(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry)
     }
 }
 
-/// Origin's waterfall mapping runs red-low to blue-high (graphing 13.17).
+/// Origin's waterfall mapping: the eight levels of [`SYMBOL_LEVELS`], red for the lowest (graphing 13.17).
 /// Keep the generic colour ramp unchanged for other plot types and scales.
 pub(crate) fn waterfall_color(t: f64) -> argos_core::Color {
-    map_color(1.0 - t)
+    symbol_level_color(t)
 }
 
 /// Waterfall Y:Color Mapping (graphing spec 13.17): the line is built exactly as the plain line (connect mode,
 /// axis breaks, missing data, symbol gaps); every straight piece of the resulting path is then coloured by the
-/// mean drawn Y value of its ends through the waterfall ramp, and runs of one colour are one path.
+/// drawn Y value of the point it starts at (measured in Origin), and runs of one colour are one path.
 fn draw_line_y_mapped(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry, wf: &crate::data::WaterfallColors) {
     draw_line_with(out, pd, geom, Some(wf));
 }
 
-/// Pushes the path `d` as runs of segments coloured by the mean Y (data units, without the curve's stack offset)
-/// of their ends.
+/// Pushes the path `d` as runs of segments coloured by the Y (data units, without the curve's stack offset) of
+/// their first point.
 fn push_y_mapped(
     out: &mut Vec<Item>,
     d: &str,
@@ -776,7 +776,8 @@ fn push_y_mapped(
     offset: f64,
     base: &Stroke,
 ) {
-    let value = |p: (f64, f64)| geom.page_to_data(p.0, p.1).1 - offset;
+    // The page and back loses the last bits: a value on a level bound belongs to the level above.
+    let value = |p: (f64, f64)| geom.page_to_data(p.0, p.1).1 - offset + 1e-9 * (wf.hi - wf.lo);
     for sub in crate::hit::subpaths(d) {
         let mut run: Option<(argos_core::Color, String)> = None;
         let mut flush = |run: &mut Option<(argos_core::Color, String)>| {
@@ -796,7 +797,7 @@ fn push_y_mapped(
             continue;
         }
         for w in sub.windows(2) {
-            let color = waterfall_color(wf.fraction((value(w[0]) + value(w[1])) / 2.0));
+            let color = waterfall_color(wf.fraction(value(w[0])));
             match &mut run {
                 Some((c, d)) if *c == color => line_to(d, w[1].0, w[1].1),
                 _ => {

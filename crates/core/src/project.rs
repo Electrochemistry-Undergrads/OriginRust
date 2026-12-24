@@ -2504,8 +2504,12 @@ impl Project {
         let styles: Vec<Option<HistogramStyle>> = columns
             .iter()
             .map(|y| {
-                argos_calc::freq::freq_counts(&self.shown_values(*y), &opts).map(|freq| {
-                    let end = freq.rows.last().map_or(freq.bin_start + freq.bin_size, |r| r.end);
+                let values = self.shown_values(*y);
+                argos_calc::freq::freq_counts(&values, &opts).map(|freq| {
+                    // The end as Origin forms it, not start + size x bins: the X step depends on its last bit.
+                    let finite = values.iter().copied().filter(|v| !v.is_nan());
+                    let (min, max) = finite.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| (a.min(v), b.max(v)));
+                    let (_, end) = argos_calc::freq::auto_bin_range(min, max, freq.bin_size);
                     HistogramStyle {
                         bin_size: Some(freq.bin_size),
                         begin: Some(freq.bin_start),
@@ -2532,6 +2536,10 @@ impl Project {
         if let Some(g) = self.graph_mut(graph) {
             for (k, (layer, style)) in g.layers.iter_mut().zip(styles).enumerate() {
                 layer.x_axis.show_title = k == 0;
+                // Origin stores the step when it makes the panel (graphing 13.16).
+                if let Some(HistogramStyle { begin: Some(begin), end: Some(end), .. }) = style {
+                    layer.x_axis.major_step = Some(crate::autorange::stacked_histogram_step(end - begin));
+                }
                 for axis in [&mut layer.x_axis, &mut layer.y_axis] {
                     axis.show_opposite = true;
                     axis.opposite_ticks = false;

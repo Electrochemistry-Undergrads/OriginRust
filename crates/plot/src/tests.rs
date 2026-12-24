@@ -4343,8 +4343,21 @@ fn cumulative_lines_add_the_plots_before_them_row_by_row() {
     assert_offsets(&p, g, &[0.0, 0.0, 0.0]);
     let c = plot_column(&p, g, 2);
     assert_eq!(p.numeric(c).unwrap()[20], 60.0);
-    // The automatic range covers the top curve: 0 to 120.
-    assert_eq!(y_range(&p, g), Some((0.0, 120.0)));
+    // The automatic range covers the top curve. Origin leaves out the points at Y = 0 (x = 0 here):
+    // the lowest is the bottom curve at x = 1.
+    assert_eq!(y_range(&p, g), Some((1.0, 120.0)));
+}
+
+#[test]
+fn cumulative_piles_negative_rows_apart_from_the_rest() {
+    // Origin's picture of these data draws C at -50, 50, 150, 30 and 100 (graphing 13.15).
+    let fs: [Of; 2] = [&|x| x, &|x| x];
+    let (mut p, g) = stacked(Stack::Cumulative, &fs);
+    let (b, c) = (plot_column(&p, g, 0), plot_column(&p, g, 1));
+    set_values(&mut p, b, vec![100.0, -100.0, 100.0, 0.0, 100.0]);
+    set_values(&mut p, c, vec![-50.0, 50.0, 50.0, 30.0, 0.0]);
+    let ys = drawn_ys(&p, g);
+    assert_eq!(ys[1][..5], [-50.0, 50.0, 150.0, 30.0, 100.0]);
 }
 
 #[test]
@@ -4589,7 +4602,7 @@ fn z_mapping_colours_each_curve_as_a_whole_by_its_z_and_draws_a_colour_scale() {
 }
 
 #[test]
-fn y_mapping_colours_segments_by_the_mean_y_of_their_ends_over_one_scale() {
+fn y_mapping_colours_segments_by_the_y_of_their_first_point_over_one_scale() {
     use argos_core::graph::WaterfallColor;
     let (p, g) = mapped_waterfall(WaterfallColor::Y);
     let layer = &p.graph(g).unwrap().layers[0];
@@ -4600,7 +4613,7 @@ fn y_mapping_colours_segments_by_the_mean_y_of_their_ends_over_one_scale() {
     assert!(near(wf.fraction(40.0), 0.5));
     let colors = plot_stroke_colors(&p, g);
     let distinct: std::collections::BTreeSet<_> = colors.iter().map(|c| (c.r, c.g, c.b)).collect();
-    assert!(distinct.len() > 10, "a gradient of many colours, got {}", distinct.len());
+    assert!(distinct.len() > 5, "most of the eight levels, got {}", distinct.len());
     assert!(texts(&doc(&svg_of(&p, g))).iter().any(|t| t == "Y"));
 }
 
@@ -4610,7 +4623,25 @@ fn waterfall_native_y_ramp_runs_from_red_low_to_blue_high() {
     let layer = &mut p.graph_mut(g).unwrap().layers[0];
     layer.stack = Stack::Waterfall { dx_percent: 5.0, dy_percent: 10.0 };
     layer.waterfall_color = argos_core::graph::WaterfallColor::Y;
-    assert_eq!(plot_stroke_colors(&p, g), vec![Color::rgb(255, 0, 0), Color::rgb(0, 255, 0), Color::rgb(0, 0, 255)]);
+    // Each piece has the colour of its first point: 0 to 0 and 0 to 10 red, 10 to 10 blue.
+    assert_eq!(plot_stroke_colors(&p, g), vec![Color::rgb(255, 0, 0), Color::rgb(0, 0, 255)]);
+}
+
+#[test]
+fn waterfall_levels_are_those_origin_draws() {
+    // Origin's picture of Y = 0, 8, 8, 0, 3.9, 3.9, 1, 6: red, blue, blue, red, yellow-green, yellow-green, orange
+    // (graphing 13.17).
+    let y = vec![0.0, 8.0, 8.0, 0.0, 3.9, 3.9, 1.0, 6.0];
+    let (mut p, g) = project(Template::Line, (0..8).map(f64::from).collect(), vec![y]);
+    let layer = &mut p.graph_mut(g).unwrap().layers[0];
+    layer.stack = Stack::Waterfall { dx_percent: 5.0, dy_percent: 10.0 };
+    layer.waterfall_color = argos_core::graph::WaterfallColor::Y;
+    let levels = plots::SYMBOL_LEVELS;
+    let want = vec![levels[0], levels[7], levels[0], levels[3], levels[1]];
+    assert_eq!(plot_stroke_colors(&p, g), want);
+    // Eleven curves mapped by Z = 1..=11 take the levels 1, 1, 2, 3, 4, 5, 5, 6, 7, 8, 8 in Origin's picture.
+    let got: Vec<Color> = (1..=11).map(|z| plots::waterfall_color((f64::from(z) - 1.0) / 10.0)).collect();
+    assert_eq!(got, [0, 0, 1, 2, 3, 4, 4, 5, 6, 7, 7].map(|k: usize| levels[k]));
 }
 
 #[test]

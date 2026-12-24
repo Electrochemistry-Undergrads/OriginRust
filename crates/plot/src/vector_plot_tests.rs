@@ -26,6 +26,47 @@ fn xyxy_axes_take_in_the_end_points() {
     assert!(geom.x.max >= 2.5 && geom.y.max >= 3.0, "x to {}, y to {}", geom.x.max, geom.y.max);
 }
 
+/// A vector graph of the columns A(X), B(Y), C, D with no axis margin; the end of the X and Y ranges.
+fn margin_free_range(template: Template, columns: [[f64; 3]; 4]) -> [(f64, f64); 2] {
+    let mut p = Project::new();
+    let book = p.add_workbook("");
+    let [x, y, c, d] = columns.map(|c| c.to_vec());
+    let c_is = if template == Template::VectorXyxy { Designation::X } else { Designation::Y };
+    p.add_column(book, 0, Designation::X, ColumnData::numeric(x)).unwrap();
+    let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(y)).unwrap();
+    let c = p.add_column(book, 0, c_is, ColumnData::numeric(c)).unwrap();
+    let d = p.add_column(book, 0, Designation::Y, ColumnData::numeric(d)).unwrap();
+    let plotted = if template == Template::VectorXyxy { vec![y, d] } else { vec![y, c, d] };
+    let g = p.plot_columns(template, &plotted).unwrap();
+    let layer = &mut p.graph_mut(g).unwrap().layers[0];
+    layer.x_axis.rescale_margin_pct = 0.0;
+    layer.y_axis.rescale_margin_pct = 0.0;
+    let geom = geometry(&p, g);
+    [(geom.x.min, geom.x.max), (geom.y.min, geom.y.max)]
+}
+
+/// Origin at margin 0: an arrow with any of its four coordinates missing is left out of both ranges.
+#[test]
+fn an_xyxy_arrow_with_a_missing_coordinate_does_not_count_for_the_axes() {
+    for missing in 0..4 {
+        let mut columns = [[1.0, 2.0, 10.0], [1.0, 2.0, 10.0], [2.0, 3.0, 11.0], [2.0, 3.0, 11.0]];
+        columns[missing][2] = f64::NAN;
+        let ranges = margin_free_range(Template::VectorXyxy, columns);
+        assert_eq!(ranges, [(1.0, 3.0), (1.0, 3.0)], "column {missing} missing");
+    }
+}
+
+/// Origin leaves the point of a row without an angle or a magnitude out: its axes end just past 2.
+#[test]
+fn an_xyam_row_without_an_angle_or_magnitude_does_not_count_for_the_axes() {
+    for missing in [2, 3] {
+        let mut columns = [[1.0, 2.0, 10.0], [1.0, 2.0, 10.0], [0.0, 0.0, 0.0], [1.0, 1.0, 1.0]];
+        columns[missing][2] = f64::NAN;
+        let [x, y] = margin_free_range(Template::VectorXyam, columns);
+        assert!(x.1 < 2.1 && y.1 < 2.1, "column {missing} missing: x {x:?}, y {y:?}");
+    }
+}
+
 #[test]
 fn an_xyam_arrow_runs_magnitude_times_multiplier_points_at_its_angle() {
     let mut p = Project::new();

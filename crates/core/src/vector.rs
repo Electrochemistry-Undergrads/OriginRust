@@ -5,8 +5,7 @@
 //!   order). Each arrow starts at (X, Y) by default (Position Tail) and points at the angle, counterclockwise from +X
 //!   (Convention Polar). Origin's default angle unit ("System") is radians: an angle of 90 drew an arrow at
 //!   116.6 degrees (90 rad). The length is magnitude x multiplier in points (Magnitude in real world space
-//!   off); Origin chose the multiplier from the data (0.16 for magnitudes up to 100, 9.6 for magnitudes up to
-//!   2), Argos takes 16 points for the largest magnitude.
+//!   off); the initial multiplier is Origin's, see [`auto_multiplier`].
 //! - **XYXY** takes columns designated X, Y, X, Y and draws an arrow from (X1, Y1) to (X2, Y2); Origin
 //!   refuses other designations ("you need to select columns designated as 'XYXY'"). The axes take in both
 //!   ends.
@@ -103,10 +102,15 @@ fn one() -> f64 {
     1.0
 }
 
-/// The multiplier that makes the longest arrow 16 points (Argos's rule; Origin's measured 0.16 for 100).
+/// Origin's initial magnitude multiplier of an XYAM plot, in points per unit of magnitude: 24 over the sum of
+/// the largest magnitude and the smallest one (a negative smallest counts as 0). Every finite number of the
+/// magnitude column counts, whether or not its row has a point; a column with no positive number gets 1.
+/// Measured in Origin (graphing spec section 30); Origin keeps the number as a 32-bit float.
 pub fn auto_multiplier(magnitudes: &[f64]) -> f64 {
-    let max = magnitudes.iter().filter(|m| m.is_finite()).fold(0.0_f64, |a, m| a.max(m.abs()));
-    if max > 0.0 { 16.0 / max } else { 1.0 }
+    let finite = magnitudes.iter().copied().filter(|m| m.is_finite());
+    let (lo, hi) = finite.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), m| (a.min(m), b.max(m)));
+    let multiplier = 24.0 / (hi + lo.max(0.0));
+    if hi > 0.0 && multiplier.is_finite() && multiplier > 0.0 { multiplier } else { 1.0 }
 }
 
 impl Project {
@@ -282,7 +286,7 @@ mod tests {
         assert_eq!((plot.kind, plot.x, plot.y), (PlotKind::VectorXyam, Some(x), y));
         let v = plot.decor.vector.unwrap();
         assert_eq!((v.a, v.b, v.degrees), (a, m, false), "radians, as Origin's System unit");
-        assert!((v.multiplier - 0.16).abs() < 1e-12, "16 pt for the largest magnitude, as Origin's 0.16 for 100");
+        assert!((v.multiplier - 0.16).abs() < 1e-12, "Origin's 24 / (100 + 50)");
         assert_eq!((plot.line.width_pt, v.head_pt, v.head_angle_deg), (0.5, 4.5, 30.0));
         // XYXY with A(X) B(Y) C(Y) D(Y): no second X column.
         assert!(p.plot_vectors(Template::VectorXyxy, &[y, a]).is_err());

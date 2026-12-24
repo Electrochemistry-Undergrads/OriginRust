@@ -41,13 +41,21 @@ fn type_value(h: &mut Harness<'static, ArgosApp>, n: usize, value: &str) {
     settle(h);
 }
 
+/// Picks a goal; the last ones can lie below the visible part of the window.
+fn choose_goal(h: &mut Harness<'static, ArgosApp>, goal: &str) {
+    h.get_by_label(goal).scroll_to_me();
+    settle(h);
+    click(h, goal);
+    assert!(label_containing(h, &format!("Goal - {goal}")), "the goal is {goal}");
+}
+
 /// Opens the Peak Analyzer on the spectrum, with `goal`, at its Baseline Mode page.
 fn analyzer(tag: &str, goal: &str) -> (Harness<'static, ArgosApp>, Vec<f64>) {
     let (text, background) = spectrum();
     let mut h = start(vec![csv_file(tag, "xps", &text)]);
     show_window(&mut h, "Book1 - xps.csv");
     menu_path(&mut h, &["Analysis", "Peaks and Baseline", "Peak Analyzer..."]);
-    click(&mut h, goal);
+    choose_goal(&mut h, goal);
     click(&mut h, "Next");
     (h, background)
 }
@@ -72,7 +80,7 @@ fn an_xps_baseline_is_created_from_its_controls() {
 
     // Tougaard with a typed Adjustable Parameter, put under the data.
     menu_path(&mut h, &["Analysis", "Peaks and Baseline", "Peak Analyzer..."]);
-    click(&mut h, "Create Baseline");
+    choose_goal(&mut h, "Create Baseline");
     click(&mut h, "Next");
     combo(&mut h, "User Defined", "XPS");
     combo(&mut h, "Shirley", "Tougaard");
@@ -108,6 +116,7 @@ fn the_straight_line_takes_a_typed_intercept_and_slope() {
     type_value(&mut h, 1, "0.01");
     let tool = h.state().analysis.as_ref().unwrap().repeat_tool().unwrap().0;
     let argos_core::analysis::Tool::PeakChain(spec) = tool else { panic!("the peak chain") };
+    assert!(spec.fit.is_some(), "the goal is Fit Peaks");
     use argos_core::analysis::ChainBaseline;
     assert_eq!(spec.chain.baseline, ChainBaseline::Line { intercept: Some(-1.0), slope: Some(0.01) });
     // Auto again gives the line through the ends.
@@ -138,7 +147,7 @@ fn min_max_is_offered_by_find_and_integrate_peaks() {
     } else {
         click(&mut h, "Prev");
     }
-    click(&mut h, "Find Peaks");
+    choose_goal(&mut h, "Find Peaks");
     click(&mut h, "Next");
     combo(&mut h, "Constant", "Min&Max");
     click(&mut h, "OK");

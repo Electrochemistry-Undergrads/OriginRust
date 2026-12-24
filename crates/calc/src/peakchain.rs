@@ -120,8 +120,8 @@ pub enum ChainBaseline {
         intercept: Option<f64>,
         slope: Option<f64>,
     },
-    /// Origin's Baseline Mode "Min&Max" of the goals Find Peaks and Integrate Peaks: the minimum of the data for positive
-    /// peaks and the maximum for negative ones (T781).
+    /// Origin's Baseline Mode "Min&Max" of the goals Find Peaks and Integrate Peaks: the minimum of the data
+    /// for positive peaks and the maximum for negative ones (T781).
     MinMax,
     /// Origin's Baseline Mode "XPS": Shirley or Tougaard ([`crate::xps`], T781).
     Xps(crate::xps::XpsOptions),

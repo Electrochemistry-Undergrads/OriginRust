@@ -1115,9 +1115,8 @@ says Find Peaks only, but Origin 2016 lists the mode in its Integrate goal (11.6
 results there were not measured. Fit Peaks and the baseline goals refuse it. With Direction Both there are two
 levels: Find Peaks writes two baseline columns, Integrate Peaks writes "Baseline of the negative peaks of B" as
 a second X/Y pair of Plot_Data (Argos's name), and Area % is the share of the curve above, or below, the peak's
-own level. The height filter's 20 %
-is of the largest height above the level, so ripples of a flat stretch far above the minimum pass it; use a
-number of peaks or a height then.
+own level. The height filter's 20 % is of the largest height above the level, so ripples of a flat stretch far
+above the minimum pass it; use a number of peaks or a height then.
 
 Command line: `argos analyze peaks FILE --baseline shirley|tougaard [--final-height F | --tougaard-parameter K]
 [--xps-rows R1:R2 | --xps-energies X1:X2] [--xps-start auto|low-x|high-x] [--xps-snap true|false]`,
@@ -1128,9 +1127,9 @@ Checked (`crates/calc/tests/xps_baseline.rs`, `tools/xps-baseline-ref.py`): Shir
 with a linear solve, Tougaard against `scipy.integrate`, reversed, mirrored and shifted data, a background
 that is known exactly, missing rows, flat data and data without a solution.
 
-Not measured: Min&Max areas, which end Origin starts from on a kinetic energy scale, Origin's number of Shirley passes, its
-integration rule, the Adjustable Parameter that its Auto box gives, and what the peak goals do with the
-Final Height.
+Not measured: Min&Max areas, which end Origin starts from on a kinetic energy scale, Origin's number of Shirley
+passes, its integration rule, the Adjustable Parameter that its Auto box gives, and what the peak goals do with
+the Final Height.
 
 ## 12. Data manipulation tools and Median Filter (Argos's own rules, not measured, except 12.1 to 12.3)
 

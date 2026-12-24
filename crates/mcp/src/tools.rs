@@ -1845,9 +1845,7 @@ fn fit_spec(a: &FitArgs, project: &Project, fdf: Option<PathBuf>) -> Result<FitS
     if let Some(l) = a.band_level {
         spec.level = l;
     }
-    if let Some(n) = a.max_iterations {
-        spec.max_iterations = n;
-    }
+    spec.max_iterations = a.max_iterations;
     if let Some(t) = a.tolerance {
         spec.tolerance = t;
     }

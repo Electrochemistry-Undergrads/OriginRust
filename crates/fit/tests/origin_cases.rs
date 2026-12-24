@@ -10,13 +10,14 @@ mod origin_common;
 
 use std::collections::BTreeMap;
 
-use argos_fit::compare::{ModelSummary, Verdict, compare};
+use argos_fit::compare::{ModelSummary, Verdict, compare, rank};
 use argos_fit::global::{GlobalDataset, GlobalOptions, GlobalWeighting, ParamOverride, dataset_param_name, fit_global};
 use argos_fit::library;
 use argos_fit::linear::{LinearOptions, PolyOptions, fit_linear, fit_polynomial};
 use argos_fit::multi::{MultiOptions, fit_multiple};
 use argos_fit::nlsf::{FitFunction, FitOptions, fit, fit_xyz};
 use argos_fit::report::{FitReport, FitStatus, Weighting};
+use argos_fit::xerr::{XErrOptions, fit_linear_xerr};
 use origin_common::*;
 use serde_json::Value;
 
@@ -115,6 +116,32 @@ fn fitcmp(args: &Value) -> Result<Outputs, String> {
         concl.push(verdict_text(r.ftest.verdict, &names));
     }
     out.insert("concl".into(), concl);
+    Ok(out)
+}
+
+/// `funcRank`: the names, sums of squares and parameter counts of the models are inputs (as Origin printed them);
+/// the order (by BIC) and the two criteria are computed here.
+fn fitrank(args: &Value) -> Result<Outputs, String> {
+    let list = |key: &str| args[key].as_array().cloned().ok_or_else(|| format!("argument {key} is not a list"));
+    let n = arg_f64(args, "n")? as usize;
+    let models = list("names")?
+        .iter()
+        .zip(list("rss")?)
+        .zip(list("k")?)
+        .map(|((name, rss), k)| {
+            Ok(ModelSummary {
+                name: name.as_str().ok_or("a name")?.to_string(),
+                rss: rss.as_f64().ok_or("a sum of squares")?,
+                n,
+                params: k.as_u64().ok_or("a parameter count")? as usize,
+            })
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    let rows = rank(&models);
+    let mut out = BTreeMap::new();
+    out.insert("order".into(), rows.iter().map(|r| text_code(&r.summary.name)).collect());
+    out.insert("aic".into(), rows.iter().map(|r| r.aic).collect());
+    out.insert("bic".into(), rows.iter().map(|r| r.bic).collect());
     Ok(out)
 }
 
@@ -347,9 +374,57 @@ fn fitlin_nl(book: &Book, args: &Value) -> Result<Outputs, String> {
     Ok(out)
 }
 
+/// Linear fit with X error. `flags` says which error columns are used (1: C for x, 2: D for y); an error
+/// that is not given counts as 1, as in Origin's library.
+fn linxerr(book: &Book, args: &Value) -> Result<Outputs, String> {
+    let (x, y) = xy(book)?;
+    let flags = arg_f64(args, "flags")? as u32;
+    let errors = |bit: u32, letter: &str| match flags & bit {
+        0 => Ok(vec![1.0; x.len()]),
+        _ => book.0.get(letter).cloned().ok_or_else(|| format!("the book has no column {letter}")),
+    };
+    let opts = XErrOptions { confidence_level: arg_f64(args, "level")?, ..Default::default() };
+    let r = fit_linear_xerr(&x, &y, &errors(1, "C")?, &errors(2, "D")?, &opts).map_err(|e| e.to_string())?;
+    let mut out = BTreeMap::new();
+    for (p, k) in r.params.iter().zip(["a", "b"]) {
+        put(&mut out, k, p.value);
+        put(&mut out, &format!("{k}e"), p.std_error);
+        put(&mut out, &format!("{k}t"), p.t_value);
+        put(&mut out, &format!("{k}p"), p.prob_t);
+        put(&mut out, &format!("hw{k}"), (p.ucl - p.lcl) / 2.0);
+    }
+    put(&mut out, "n", r.stats.n_points as f64);
+    put(&mut out, "dof", r.stats.dof as f64);
+    put(&mut out, "rchi", r.stats.reduced_chi_sqr);
+    put(&mut out, "ssr", r.stats.rss);
+    put(&mut out, "rmse", r.stats.reduced_chi_sqr.sqrt());
+    put(&mut out, "r", r.stats.pearson_r.ok_or("no r")?);
+    put(&mut out, "c00", r.covariance[0]);
+    put(&mut out, "c01", r.covariance[1]);
+    put(&mut out, "c11", r.covariance[3]);
+    Ok(out)
+}
+
+/// What Origin's routine returns for the same data: 0 for a line, -112 when the iteration does not stop.
+fn linxerr_rc(book: &Book) -> Result<Outputs, String> {
+    let (x, y) = xy(book)?;
+    let col = |l: &str| book.0.get(l).cloned().ok_or_else(|| format!("the book has no column {l}"));
+    let rc = match fit_linear_xerr(&x, &y, &col("C")?, &col("D")?, &XErrOptions::default()) {
+        Ok(_) => 0.0,
+        Err(e) if e.to_string().contains("did not converge") => -112.0,
+        Err(e) => return Err(e.to_string()),
+    };
+    let mut out = BTreeMap::new();
+    put(&mut out, "rc", rc);
+    Ok(out)
+}
+
 fn run_tool(tool: &str, book: &Book, args: &Value) -> Result<Outputs, String> {
     match tool {
+        "linxerr" => linxerr(book, args),
+        "linxerr_rc" => linxerr_rc(book),
         "fitmr" => fitmr(book, args),
+        "fitrank" => fitrank(args),
         "fitcmp" => fitcmp(args),
         "nlsf" => nlsf(book, args),
         "nlsf_global" => nlsf_global(book, args),

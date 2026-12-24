@@ -680,7 +680,8 @@ impl FitDialog {
         if self.weighting == FitWeighting::Direct {
             r.y_error = self.weight_col;
         }
-        r.scale_errors = self.scale_errors;
+        // The X-error fit has no such switch (the box is hidden), so a state left from another fit must not reach it.
+        r.scale_errors = self.scale_errors || self.kind == FitKind::LinearXError;
         r.covariance_matrix = self.covariance_matrix;
         r.correlation_matrix = self.correlation_matrix;
         r.confidence_level = self.confidence / 100.0;
@@ -1165,9 +1166,12 @@ impl FitDialog {
             ui.add(DragValue::new(&mut self.tolerance_digits).range(3..=15))
                 .on_hover_text("Nonlinear fits only; a straight line or polynomial is solved directly.");
         });
-        ui.checkbox(&mut self.scale_errors, "Scale Error with sqrt(Reduced Chi-Sqr)").on_hover_text(
-            "Multiplies the parameter variances by the reduced chi-square. Without weights Origin always scales, so this only matters with weights.",
-        );
+        // Origin's linear fit with X error has no such option.
+        if self.kind != FitKind::LinearXError {
+            ui.checkbox(&mut self.scale_errors, "Scale Error with sqrt(Reduced Chi-Sqr)").on_hover_text(
+                "Multiplies the parameter variances by the reduced chi-square. Without weights Origin always scales, so this only matters with weights.",
+            );
+        }
         ui.add_space(4.0);
         ui.strong("Quantities");
         ui.horizontal(|ui| {

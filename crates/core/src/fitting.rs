@@ -1378,6 +1378,13 @@ fn run_engine(model: &FitModel, settings: &[ParamSetting], d: &FitData) -> Resul
             if !settings.is_empty() {
                 return Err(FitError::Failed("a linear fit with X error has no parameter settings".into()));
             }
+            // Refused rather than ignored: Origin's dialog has no such switch for this fit.
+            if !d.scale_errors {
+                return Err(FitError::Failed(
+                    "a linear fit with X error has no switch for scaling the errors: they are scaled when the reduced chi-square is above 1, as in Origin"
+                        .into(),
+                ));
+            }
             let sx = d.x_error.as_deref().ok_or_else(|| FitError::Failed("no X errors were given".into()))?;
             let sy: Vec<f64> = match (d.weighting, &d.y_error) {
                 (FitWeighting::None, _) => vec![1.0; d.x.len()],
@@ -1391,7 +1398,9 @@ fn run_engine(model: &FitModel, settings: &[ParamSetting], d: &FitData) -> Resul
             };
             let opts = argos_fit::xerr::XErrOptions {
                 confidence_level: d.confidence_level,
-                scale_errors: scale_errors(d) || d.weighting == FitWeighting::None,
+                // Origin's linear fit with X error has no "scale error" option: it scales the errors
+                // only when the reduced chi-square is above 1.
+                scale_errors: None,
             };
             let report = argos_fit::xerr::fit_linear_xerr(&d.x, &d.y, sx, &sy, &opts)?;
             let (a, b) = (report.params[0].value, report.params[1].value);
@@ -1400,6 +1409,8 @@ fn run_engine(model: &FitModel, settings: &[ParamSetting], d: &FitData) -> Resul
             Ok(FittedModel {
                 report,
                 curve: Box::new(move |x| a + b * x),
+                // Origin builds these bands from the covariance matrix, which it scales by the reduced
+                // chi-square also below 1, unlike the standard errors (fitting.md section 12).
                 bands: Some(Box::new(move |xs, level| {
                     let fit: Vec<f64> = xs.iter().map(|x| a + b * x).collect();
                     let var: Vec<f64> = xs.iter().map(|x| cov[0] + 2.0 * x * cov[1] + x * x * cov[3]).collect();
@@ -2249,6 +2260,80 @@ mod tests {
                 assert!((p.std_error - q.std_error).abs() < 1e-9 * p.std_error, "{model:?}");
             }
         }
+    }
+
+    /// Origin's FitLRXErrCurve sheet with Confidence Bands on (dialog runs, fitting.md section 12): three
+    /// rows each of four runs. The reduced chi-square is 0.00017, 0.70, 6.4 and 0.00017 (level 80 %).
+    #[test]
+    fn x_error_bands_are_the_ones_origin_draws_also_below_a_reduced_chi_square_of_one() {
+        type Run = (&'static [f64], &'static [f64], &'static [f64], &'static [f64], f64, [[f64; 3]; 3]);
+        let runs: [Run; 4] = [
+            (
+                &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0],
+                &[1.01, 2.01, 3.02, 3.98, 5.01, 5.99],
+                &[0.5, 0.5, 0.5, 0.5, 0.5, 0.5],
+                &[1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
+                0.95,
+                [
+                    [0.0, 0.9839591629776303, 1.0426588587755663],
+                    [2.5025025025025025, 3.489270296355245, 3.5223814039900136],
+                    [5.0, 5.964007807891101, 6.022707503689037],
+                ],
+            ),
+            (
+                &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0],
+                &[2.3, 3.9, 6.4, 7.7, 10.6, 11.5, 14.4, 15.8],
+                &[0.1, 0.2, 0.15, 0.3, 0.25, 0.2, 0.1, 0.35],
+                &[0.2, 0.3, 0.25, 0.4, 0.3, 0.2, 0.45, 0.3],
+                0.95,
+                [
+                    [1.0, 1.7777896421504944, 2.726124242468267],
+                    [4.503503503503504, 8.764039746519044, 9.473779207003426],
+                    [8.0, 15.260484623810168, 16.683771588478205],
+                ],
+            ),
+            (
+                &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0],
+                &[2.9, 4.1, 8.4, 7.9, 13.1, 11.2, 17.5],
+                &[0.2, 0.3, 0.1, 0.25, 0.2, 0.3, 0.15],
+                &[0.3, 0.4, 0.2, 0.5, 0.3, 0.6, 0.25],
+                0.95,
+                [
+                    [1.0, 0.5625895007842967, 5.212325056604196],
+                    [4.003003003003003, 8.846522073645856, 11.407656636182386],
+                    [7.0, 14.96129069954935, 19.74319363441376],
+                ],
+            ),
+            (
+                &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0],
+                &[1.01, 2.01, 3.02, 3.98, 5.01, 5.99],
+                &[0.5, 0.5, 0.5, 0.5, 0.5, 0.5],
+                &[1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
+                0.8,
+                [
+                    [0.0, 0.9971014615836781, 1.0295165601695184],
+                    [2.5025025025025025, 3.496683555620013, 3.5149681447252457],
+                    [5.0, 5.977150106497149, 6.009565205082989],
+                ],
+            ),
+        ];
+        for (x, y, sx, sy, level, rows) in runs {
+            let mut d = weighted_data(FitWeighting::Instrumental, true);
+            (d.x, d.y, d.x_error, d.y_error) = (x.to_vec(), y.to_vec(), Some(sx.to_vec()), Some(sy.to_vec()));
+            let fitted = run_engine(&FitModel::LinearXError, &[], &d).unwrap();
+            let at: Vec<f64> = rows.iter().map(|r| r[0]).collect();
+            let bands = fitted.bands.as_ref().expect("bands")(&at, level).unwrap();
+            for (i, [_, low, high]) in rows.into_iter().enumerate() {
+                // Origin's own values agree with the formula to 2e-9 of the half width (its t quantile).
+                let tolerance = 1e-8 * (high - low) / 2.0;
+                assert!((bands.conf_lower[i] - low).abs() < tolerance, "{level} {i}: {} {low}", bands.conf_lower[i]);
+                assert!((bands.conf_upper[i] - high).abs() < tolerance, "{level} {i}: {} {high}", bands.conf_upper[i]);
+            }
+        }
+        let mut unscaled = weighted_data(FitWeighting::Instrumental, false);
+        unscaled.x_error = Some(vec![0.1; unscaled.x.len()]);
+        let error = run_engine(&FitModel::LinearXError, &[], &unscaled).err().expect("refused").to_string();
+        assert!(error.contains("no switch"), "{error}");
     }
 
     #[test]

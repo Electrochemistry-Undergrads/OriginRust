@@ -632,13 +632,18 @@ pub fn defs() -> Vec<Def> {
                     ("confidence", n("Confidence level of parameter limits, between 0 and 1 (default 0.95).")),
                     ("bands", en(&["none", "confidence", "prediction", "both"], "Bands around the curve.")),
                     ("band_level", n("Band level in percent (default 95).")),
-                    ("max_iterations", t("integer", "Iteration limit (default 400).")),
+                    ("max_iterations", t("integer", "Iteration limit (default 400; with rank 100, as in Origin).")),
                     ("tolerance", n("Convergence tolerance (default 1e-9).")),
                     (
                         "rout",
                         n("Robust fit with ROUT outlier removal at this false discovery rate Q in percent (e.g. 1)."),
                     ),
-                    ("scale_errors", b("Scale parameter errors with the reduced chi-square (default true).")),
+                    (
+                        "scale_errors",
+                        b(
+                            "Scale parameter errors with the reduced chi-square (default true). false is refused for linearx.",
+                        ),
+                    ),
                     (
                         "covariance_matrix",
                         b("Add the parameters' covariance matrix to the parameter sheet (default false)."),

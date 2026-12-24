@@ -890,13 +890,13 @@ impl<'a> Fitter<'a> {
         let mut cov_free: Option<DMatrix<f64>> = None;
         let mut inv_free: Option<DMatrix<f64>> = None;
         if nfree > 0 {
-            match jtj.clone().try_inverse() {
-                Some(inv) if inv.iter().all(|v| v.is_finite()) => {
+            match inverse_normal(&jac) {
+                Some(inv) => {
                     let factor = if scale { reduced } else { 1.0 };
                     cov_free = Some(&inv * factor);
                     inv_free = Some(inv);
                 }
-                _ => warnings.push("the covariance matrix is singular; standard errors are not available".into()),
+                None => warnings.push("the covariance matrix is singular; standard errors are not available".into()),
             }
         }
         let level = opts.confidence_level;
@@ -1090,10 +1090,14 @@ fn jacobian(
         // Central differences, also across a bound: Origin differentiates the model itself, so a
         // parameter resting on its bound must not get a one-sided (less accurate) derivative.
         let mut q = p.to_vec();
-        let d = crate::derivative::central(p[j], 6e-6 * p[j].abs().max(1e-3), &f0, |v| {
+        let mut at = |v: f64| -> Vec<f64> {
             q[j] = v;
             (0..n).map(|i| func.eval2(&q, xs[i], x2(i))).collect()
-        });
+        };
+        let mut d = crate::derivative::central(p[j], 6e-6 * p[j].abs().max(1e-3), &f0, &mut at);
+        // Where the model is smooth, remove the rounding noise of the short step: a bounded fit
+        // stops after the same iteration as Origin only with a derivative this exact.
+        crate::derivative::refine(p[j], &mut d, &mut at);
         for i in 0..n {
             jac[(i, k)] = sw[i] * d[i];
         }
@@ -1101,9 +1105,72 @@ fn jacobian(
     (jac, res)
 }
 
+/// `(J^T J)^-1`, or `None` when `J` does not have full column rank. It is computed from the singular
+/// values of `J` with its columns scaled to length 1, not by inverting `J^T J`, which squares the
+/// condition number: on a nearly dependent set of parameters that gave negative variances. Here
+/// every variance is positive.
+fn inverse_normal(jac: &DMatrix<f64>) -> Option<DMatrix<f64>> {
+    let (n, p) = jac.shape();
+    if n < p || jac.iter().any(|v| !v.is_finite()) {
+        return None;
+    }
+    let norms: Vec<f64> = jac.column_iter().map(|c| c.norm()).collect();
+    if norms.iter().any(|&v| v == 0.0 || !v.is_finite()) {
+        return None;
+    }
+    let svd = DMatrix::from_fn(n, p, |i, k| jac[(i, k)] / norms[k]).svd(false, true);
+    let s = &svd.singular_values;
+    if s.min() <= s.max() * n as f64 * f64::EPSILON {
+        return None;
+    }
+    let vt = svd.v_t?;
+    let inv = DMatrix::from_fn(p, p, |a, b| {
+        (0..p).map(|k| vt[(k, a)] * vt[(k, b)] / (s[k] * s[k])).sum::<f64>() / (norms[a] * norms[b])
+    });
+    inv.iter().all(|v| v.is_finite()).then_some(inv)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// ExpDec2 with `t1 >= 1.5` and `t2 <= 5` on data whose slow term has no time constant of its
+    /// own: `t1` runs far out and `y0` and `A1` cancel. Origin, from the same starting values,
+    /// stops at t1 = 1.5e5 and reports standard errors of 9.4e5, 9.4e5 and 1.6e7 for y0, A1 and t1;
+    /// Argos stops at t1 = 1.0e5 of the same flat valley. The standard errors at Argos's point,
+    /// from 60-digit arithmetic, are 1.08e8, 1.08e8 and 1.86e9 (at Origin's point 2.4e8, so
+    /// Origin's numbers are limited by its derivative); Argos is held to the exact ones within 20 %.
+    #[test]
+    fn nearly_dependent_parameters_still_get_standard_errors() {
+        let x: Vec<f64> = (1..=33).map(|i| (f64::from(i) * 8.0 / 33.0 * 1e8).round() / 1e8).collect();
+        let y = [
+            4.89521976, 4.07731553, 3.33483141, 2.78017154, 2.32436265, 1.96379313, 1.69040385, 1.44264842, 1.23842624,
+            1.08446836, 0.95504017, 0.89859471, 0.82541172, 0.78870973, 0.69577078, 0.63896605, 0.60772027, 0.54984585,
+            0.45995738, 0.52036349, 0.44813759, 0.4454058, 0.40890774, 0.48669102, 0.41435294, 0.37503155, 0.31146935,
+            0.3590065, 0.28999369, 0.34011272, 0.2450571, 0.27726363, 0.29751078,
+        ];
+        let mut f = crate::library::get("ExpDec2")
+            .expect("in the library")
+            .with_bounds("t1", Some(1.5), None)
+            .with_bounds("t2", None, Some(5.0));
+        for (name, v) in [
+            ("y0", 0.294430162364549),
+            ("A1", 2.89065296845244),
+            ("t1", 0.955254959629954),
+            ("A2", 2.89065296845244),
+            ("t2", 1.16753383954772),
+        ] {
+            f = f.with_initial(name, v);
+        }
+        let r = fit(&f, &x, &y, &FitOptions::default()).unwrap();
+        for p in &r.params {
+            assert!(p.std_error.is_finite() && p.std_error > 0.0, "{}: {}", p.name, p.std_error);
+        }
+        for (name, exact) in [("y0", 1.078e8), ("A1", 1.078e8), ("t1", 1.86e9), ("A2", 0.181), ("t2", 0.04933)] {
+            let se = r.param(name).unwrap().std_error;
+            assert!((se - exact).abs() < 0.2 * exact, "{name}: {se}");
+        }
+    }
 
     #[test]
     fn unusable_parameter_names_are_refused() {

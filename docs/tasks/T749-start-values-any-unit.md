@@ -39,6 +39,8 @@ values after one step without a warning, and Power1 at 1.7e9 ended as a flat lin
 - `crates/fit/src/global.rs`: a global fit starts a free offset of X at the first X of each data set far from zero.
 - `crates/fit/src/nlsf.rs`: QR steps for nearly dependent parameters; warnings for a fit that stopped short, a level curve,
   a parameter without effect and one that needs more digits than a number has.
+- A formula is prepared once for each set of parameters instead of once for each point (the way that T764 brought in), in
+  every ordinary fit. This more than pays for the search.
 - GammaCDF no longer panics when `x/b` leaves the range of the numbers.
 - The fits of Origin's 25 reference data sets, from Origin's starting values and from Argos's own, give the same digits as
   before.

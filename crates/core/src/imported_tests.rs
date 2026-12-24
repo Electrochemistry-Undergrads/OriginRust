@@ -1,6 +1,7 @@
 //! Parts of the model that imported projects need (T744).
 
 use crate::column::ColumnData;
+use crate::format::NumberFormat;
 use crate::graph::{ColorScale, FieldPlot, FieldSource, LevelTable};
 use crate::template::{FieldTemplate, Template};
 use crate::{Color, ColumnId, Designation, Project};
@@ -65,6 +66,11 @@ fn an_empty_cell_shows_nothing_and_a_missing_number_two_dashes() {
     let c = p.add_column(book, 0, Designation::Y, data).unwrap();
     let c = p.column(c).unwrap();
     assert_eq!([0, 1, 2, 3].map(|r| c.cell_text(r)), ["1.5", "", "note", "--"]);
+    assert_eq!([0, 1, 2, 3].map(|r| c.shown_text(r)), ["1.5", "", "note", "--"]);
+    // A cell's own number format changes neither the empty cell nor the missing one.
+    for format in [NumberFormat::General, NumberFormat::Decimal(2), NumberFormat::Scientific(2)] {
+        assert_eq!([1, 3].map(|r| c.shown_text_as(r, format)), ["", "--"], "{format:?}");
+    }
     assert_eq!(c.data.text_cell(1), None, "an empty cell is no text");
 }
 

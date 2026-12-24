@@ -97,6 +97,18 @@ fn a_cells_own_number_format_comes_from_display_and_digits() {
 }
 
 #[test]
+fn a_missing_value_stays_blank_with_the_cells_own_number_format() {
+    let mut h = start_book("cfmt-number-missing");
+    click_text(&mut h, "4.5");
+    h.key_press(egui::Key::Delete);
+    settle(&mut h);
+    assert!(value_b(&h).is_nan());
+    assert!(h.query_by_label("--").is_none());
+    format_b(&mut h, CellFormat { number: Some(NumberFormat::Decimal(2)), ..Default::default() });
+    assert!(h.query_by_label("--").is_none(), "as blank as without the format");
+}
+
+#[test]
 fn a_size_outside_1_to_255_is_not_taken() {
     let mut h = start_book("cfmt-size");
     open_from_cell(&mut h, "4.5");

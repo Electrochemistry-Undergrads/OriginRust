@@ -590,10 +590,15 @@ impl Column {
                         crate::format::format_origin_digits(*x, 6)
                     }
                 }
-                Some(x) => format.format(*x),
-                None => self.cell_text(row),
+                // Zero and infinity have no digits to cut.
+                Some(x) if !x.is_nan() => format.format(*x),
+                // A missing or empty cell reads as the column shows it: "--" or nothing.
+                _ => self.cell_text(row),
             },
-            (Some(v), _) if format != self.format => v.get(row).map_or_else(String::new, |x| format.format(*x)),
+            (Some(v), _) if format != self.format => match v.get(row) {
+                Some(x) if !x.is_nan() => format.format(*x),
+                _ => self.cell_text(row),
+            },
             _ => self.cell_text(row),
         }
     }

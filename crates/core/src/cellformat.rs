@@ -15,6 +15,7 @@ use crate::column::{Column, ColumnData};
 use crate::condformat::CellStyle;
 use crate::format::NumberFormat;
 use crate::ids::ColumnId;
+use crate::sheet_view::SheetView;
 use crate::worksheet::Worksheet;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -368,8 +369,14 @@ pub struct ResolvedStyle<'a> {
 }
 
 impl ResolvedStyle<'_> {
-    /// The text of a number that has its own format; `None` leaves the column's text.
-    pub fn number_text(&self, column: &Column, row: usize) -> Option<String> {
+    /// The text of a data cell as the sheet shows it: in the cell's own number format when it has
+    /// one, and a missing value blank where the view (or `blank_by_default`) says so.
+    pub fn data_text(&self, view: &SheetView, column: &Column, row: usize, blank_by_default: bool) -> String {
+        view.data_text_as(column, row, self.own_number(column, row).unwrap_or(column.format), blank_by_default)
+    }
+
+    /// The number format of this cell's own, when its column and content take one.
+    pub fn own_number(&self, column: &Column, row: usize) -> Option<NumberFormat> {
         let format = self.number?;
         let column_takes_it = !column.format.is_date_time()
             && !matches!(column.format, NumberFormat::Month(_) | NumberFormat::Weekday(_));
@@ -380,7 +387,7 @@ impl ResolvedStyle<'_> {
                 column.data.text_cell(row).is_none() && !column.data.is_empty_cell(row) && row < numbers.len()
             }
         };
-        (column_takes_it && number).then(|| column.shown_text_as(row, format))
+        (column_takes_it && number).then_some(format)
     }
 
     /// True when nothing differs from an unformatted cell.
@@ -1601,7 +1608,11 @@ mod tests {
         column.format = NumberFormat::Decimal(2);
         s.columns.push(column);
         let cells = |rows: (usize, Option<usize>)| FormatTarget::Cells { columns: vec![ColumnId(1)], rows: Some(rows) };
-        let shown = |s: &Worksheet, row| s.cell_format_at(ColumnId(1), row).number_text(&s.columns[0], row);
+        // The text in the cell's own format; `None` when the cell reads as its column shows it.
+        let shown = |s: &Worksheet, row| {
+            let style = s.cell_format_at(ColumnId(1), row);
+            style.own_number(&s.columns[0], row).map(|_| style.data_text(&s.view, &s.columns[0], row, false))
+        };
         let plain = s.cell_format_at(ColumnId(1), 0);
         assert!(!plain.read_only && plain.ellipsis == Ellipsis::Hashes && plain.number.is_none());
         s.apply_cell_format(
@@ -1634,6 +1645,32 @@ mod tests {
             CellFormat { number: Some(NumberFormat::Scientific(2)), ..CellFormat::default() },
         );
         assert_eq!(shown(&s, 0), None);
+    }
+
+    #[test]
+    fn a_missing_or_empty_cell_reads_the_same_with_its_own_number_format() {
+        use crate::column::{Column, ColumnData, Designation};
+        let numbers = vec![1.5, f64::NAN, f64::NAN];
+        for data in [
+            ColumnData::numeric(numbers.clone()),
+            ColumnData::mixed_with_blanks(numbers.clone(), [(1, String::new())].into()),
+        ] {
+            let column = Column::new(ColumnId(1), "A", Designation::Y, data);
+            let mut view = SheetView::default();
+            for number in [None, Some(NumberFormat::General), Some(NumberFormat::Decimal(2))] {
+                let style = ResolvedStyle { number, ..ResolvedStyle::default() };
+                for row in 1..4 {
+                    // Blank in the grid, as an unformatted cell; "--" or nothing where it is not.
+                    assert_eq!(style.data_text(&view, &column, row, true), "", "{number:?} row {row}");
+                    assert_eq!(style.data_text(&view, &column, row, false), column.cell_text(row), "{number:?}");
+                }
+                view.show_missing_as_blank = Some(true);
+                assert_eq!(style.data_text(&view, &column, 2, false), "");
+                view.show_missing_as_blank = Some(false);
+                assert_eq!(style.data_text(&view, &column, 2, true), "--");
+                view.show_missing_as_blank = None;
+            }
+        }
     }
 
     #[test]

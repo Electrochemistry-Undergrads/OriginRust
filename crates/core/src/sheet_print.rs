@@ -571,9 +571,7 @@ impl<'a> SheetTable<'a> {
                     continue;
                 }
                 let st = self.cell_style(column, self.rows[r]);
-                let text = st
-                    .number_text(column, self.rows[r])
-                    .unwrap_or_else(|| self.sheet.view.data_text(column, self.rows[r], false));
+                let text = st.data_text(&self.sheet.view, column, self.rows[r], false);
                 if text.is_empty() {
                     continue;
                 }

@@ -718,7 +718,9 @@ block replaces it.
 - *Disable Editing.* Typing, double click and type, and F2 and type leave the value. Delete,
   Ctrl+V, Delete of a block and a LabTalk assignment change it.
 - *Format/Display/Digits of one cell.* They change what the cell draws, not the column, and not
-  what `cell(i,j)$` returns.
+  what `cell(i,j)$` returns. In Argos a missing or empty cell reads with its own format as it does
+  without one (the sheet's missing-as-blank rule in the grid, print and image); Origin was not
+  measured with a formatted missing cell.
 - *Category default against manual format.* A manual cell or label format (face, size, colour,
   property by property) is over the Data, Column Labels and Long Name categories, whichever was
   set first; a named label category is over Column Labels.

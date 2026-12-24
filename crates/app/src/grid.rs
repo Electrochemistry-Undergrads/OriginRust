@@ -2671,11 +2671,8 @@ fn body_cell(
     }
     // A cell outside the column's data range (Set As Begin / Set As End) shows blank, as in Origin.
     let in_range = column.data_range.is_none_or(|d| d.contains(r));
-    let text = if r < column.len() && in_range {
-        look_of_cell.number_text(column, r).unwrap_or_else(|| sheet.view.data_text(column, r, true))
-    } else {
-        String::new()
-    };
+    let text =
+        if r < column.len() && in_range { look_of_cell.data_text(&sheet.view, column, r, true) } else { String::new() };
     let numeric = column.data.is_numeric();
     let is_text_cell = column.data.text_cell(r).is_some();
     let response = ui.interact(rect, ui.id().with(("cell", column.id.0, r)), Sense::CLICK | Sense::DRAG);

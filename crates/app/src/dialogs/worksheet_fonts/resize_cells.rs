@@ -160,7 +160,7 @@ impl ResizeCells {
                     continue;
                 }
                 let style = formats.resolve(sheet, column.id, row);
-                let text = style.number_text(column, row).unwrap_or_else(|| sheet.view.data_text(column, row, true));
+                let text = style.data_text(&sheet.view, column, row, true);
                 if grid::wraps(&style, column, row) && !text.is_empty() {
                     wrapped.push((row, text));
                     continue;

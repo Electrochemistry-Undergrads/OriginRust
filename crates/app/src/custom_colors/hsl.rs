@@ -153,7 +153,7 @@ mod tests {
 
     #[test]
     fn a_typed_field_keeps_digits_only_and_stops_at_255() {
-        // Origin 2016: 256 and 300 become 255, "-5" becomes 5, "-7" becomes 7.
+        // Origin: 256 and 300 become 255, "-5" becomes 5, "-7" becomes 7.
         for (typed, kept) in [("256", "255"), ("300", "255"), ("-5", "5"), ("-7", "7"), ("999999", "255"), ("", "")] {
             let mut text = typed.to_string();
             limit_field(&mut text);

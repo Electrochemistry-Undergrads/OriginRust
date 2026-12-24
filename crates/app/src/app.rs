@@ -5987,7 +5987,9 @@ impl ArgosApp {
             let Some(b) = self.doc.project().workbook(book) else { continue };
             let Some((source, kind)) = b.source.clone().zip(reimport_kind(b)) else { continue };
             match reimport_book(&mut self.doc, book, Path::new(&source.path), kind) {
-                Ok(rep) => self.say(format!("Auto refresh: re-imported {} ({} row(s))", source.path, rep.rows)),
+                Ok(rep) => {
+                    self.say(format!("Auto refresh: {}", reimport_status(Path::new(&source.path), &rep)));
+                }
                 Err(e) => {
                     let paused = Some(argos_core::auto_refresh::AutoRefresh { paused: true, ..r });
                     let _ = self.doc.edit("Auto Refresh", |p| p.set_auto_refresh(book, paused));
@@ -8415,14 +8417,20 @@ impl ArgosApp {
         if source.importer == "excel" {
             // The sheets of the last import stay ticked, by name: not sheets the file gained since, and not whatever
             // now stands where one saved by number was.
-            let read = source.imported.iter().filter(|s| !s.skipped);
-            let names: Vec<_> = read.map(|s| argos_io::excel::SheetRef::Name(s.name.clone())).collect();
-            if !names.is_empty() {
-                excel.sheets = names;
+            let read: Vec<&str> = source.imported.iter().filter(|s| !s.skipped).map(|s| s.name.as_str()).collect();
+            if !read.is_empty() {
+                excel.sheets = read.iter().map(|&name| argos_io::excel::SheetRef::Name(name.to_string())).collect();
             }
             let mut d = self.excel_dialog(vec![path]);
             d.start_from_saved(excel, book);
-            d.restore_columns(source.excluded_columns.clone());
+            // The excluded columns are saved by the place of their sheet among those read. The window may read
+            // others (one lost, renamed or empty now), so each goes to the sheet of its name.
+            if source.imported.is_empty() {
+                d.restore_columns(source.excluded_columns.clone());
+            } else {
+                let named = |(&k, columns): (&usize, &Vec<usize>)| Some((*read.get(k)?, columns.clone()));
+                d.restore_columns_by_sheet(source.excluded_columns.iter().filter_map(named));
+            }
             self.import_excel = Some(d);
             return;
         }

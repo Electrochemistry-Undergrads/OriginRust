@@ -1706,8 +1706,8 @@ value by value with Argos):
 - A lost sheet (`reimport` returns False though it empties the sheets): Argos does the same to the data and
   says so in the status line, as one undo step.
 
-Also in Argos: a copy of a column or a sheet, and a sheet brought from another book, are the user's
-(not measured in Origin).
+Also in Argos: a copy of a column or a sheet (Duplicate, Duplicate Without Data, a filter to a new sheet), and
+a sheet brought from another book, are the user's (not measured in Origin).
 
 Argos records what each import filled (`ImportSource::imported`: each sheet's name, column count, whether it
 was left unticked and how many columns of the import's own it holds), marks every column it fills with its
@@ -1715,7 +1715,8 @@ sheet (`Column::imported_sheet`) and the ones a text re-import makes up (`Column
 moved sheets and the user's columns (`Project::replace_book_data`, `Project::replace_book_sheets`,
 `Project::check_reimport`, `argos_io::import_file_again`). A source saved before this takes every column of
 the book as the file's and keeps the long names of the columns it empties. A project that keeps a book's data
-out of the file reads it again on opening without refusing. Other importers follow the text-file rules (not
+out of the file reads it again on opening without refusing, and warns of the sheets and columns the file no
+longer has and of the sheets left unticked, which are then empty. Other importers follow the text-file rules (not
 measured); CH Instruments files are read by `impASC` in Origin and follow them too.
 
 **Selected Range Only (`sel`).** Origin's X-Function help: it is for imports with Import Structure Only
@@ -1755,6 +1756,8 @@ same windows.
 the sheets of the import by name, then the others into the entries left over, so another sheet ticked in place
 of one takes its place. A sheet of the book left unticked keeps its data and is not read by Re-Import Directly
 until ticked again; ticked sheets the book has no place for are not read. The status line names both.
+The unchecked columns the book saved stay with their sheet's name, also when an earlier sheet is gone from the
+file.
 
 ## 13m. Folders: View Windows, Window > Folders, folder Properties (T100, measured 2026-11-16, Origin 2016)
 

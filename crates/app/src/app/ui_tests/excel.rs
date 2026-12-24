@@ -454,3 +454,37 @@ fn re_import_keeps_an_unticked_sheet_and_refuses_a_book_that_lost_one() {
     let b = project(&h).workbook(book).unwrap();
     assert_eq!((b.sheets.len(), b.sheets[0].name.as_str()), (1, "Scan 1"));
 }
+
+#[test]
+fn re_import_keeps_the_excluded_columns_with_their_sheet_when_an_earlier_one_is_lost() {
+    let path = excel_file("lost-first");
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let opts = ExcelOptions {
+        sheets: ["Scan 1", "Scan 2"].map(|s| argos_io::excel::SheetRef::Name(s.into())).to_vec(),
+        ..Default::default()
+    };
+    let mut imported = argos_io::import_file_with_excel(
+        &path,
+        argos_io::ImportKind::Auto,
+        &Default::default(),
+        &Default::default(),
+        &opts,
+    )
+    .unwrap();
+    let written = imported.workbook.sheets.clone();
+    // Column B of Scan 1, the first sheet, is unchecked.
+    argos_io::apply_import_column_selection(&mut imported, &[(0, vec![1])].into()).unwrap();
+    let mut book = argos_core::WindowId(0);
+    h.state_mut().doc.apply("data", |p| book = p.adopt_workbook(imported.workbook.clone()));
+    let mut renamed = written;
+    renamed[0].name = "Renamed".into();
+    write_xlsx(&renamed.iter().collect::<Vec<_>>(), &path, &ExcelExportOptions::default()).unwrap();
+    h.state_mut().apply(Action::Reimport { book, choose: true }, &ctx);
+    settle(&mut h);
+    click(&mut h, "OK");
+    let b = project(&h).workbook(book).unwrap();
+    assert_eq!(b.sheets[1].columns.len(), 2, "Scan 2 keeps both of its columns");
+    assert_eq!(b.sheets[1].columns[1].numeric().unwrap(), [10.0, 20.0]);
+    assert!(b.source.as_ref().unwrap().excluded_columns.is_empty(), "and nothing is saved under it");
+}

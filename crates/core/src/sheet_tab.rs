@@ -141,14 +141,13 @@ impl Project {
         let name = b.copy_name(&src.name);
         let mut copy = self.sheet_copy(&src);
         copy.name = name;
-        copy.forget_import();
         let b = self.workbook_mut(book).ok_or(ProjectError::NoSuchWindow(book))?;
         b.sheets.push(copy);
         Ok(b.sheets.len() - 1)
     }
 
     /// A copy of `src` whose columns have new ids; its cell formats, notes and conditional formats
-    /// follow them.
+    /// follow them. The copy is the user's: Re-Import does not fill it (T98).
     pub fn sheet_copy(&mut self, src: &Worksheet) -> Worksheet {
         let mut copy = src.clone();
         let mut renamed = std::collections::HashMap::new();
@@ -160,6 +159,7 @@ impl Project {
         copy.remap_cond_format_columns(&|c| renamed.get(&c).copied());
         copy.remap_note_columns(&|c| renamed.get(&c).copied());
         copy.remap_format_columns(&|c| renamed.get(&c).copied());
+        copy.forget_import();
         copy
     }
 
@@ -264,6 +264,7 @@ impl Project {
         copy.filter = None;
         copy.notes.clear();
         copy.comparison_source = None;
+        copy.forget_import();
         let mut renamed = std::collections::HashMap::new();
         for c in &mut copy.columns {
             let new = self.new_column_id();

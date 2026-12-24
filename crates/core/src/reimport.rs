@@ -650,6 +650,44 @@ mod tests {
         assert_eq!(values(&p, book), [sheet("Rr", &[43.0]), sheet("Q", &[42.0])]);
     }
 
+    #[test]
+    fn a_copy_of_the_imported_sheet_is_never_taken_for_it() {
+        type Copy = fn(&mut Project, WindowId);
+        let copies: [(&str, Copy); 3] = [
+            ("filtered", |p, b| {
+                p.filter_sheet(b, 0, "col(A)>1", true).unwrap();
+            }),
+            ("duplicated", |p, b| {
+                p.duplicate_sheet(b, 0).unwrap();
+            }),
+            ("duplicated without data", |p, b| {
+                p.duplicate_sheet_without_data(b, 0).unwrap();
+            }),
+        ];
+        for importer in ["ascii", "excel"] {
+            for (how, copy) in copies {
+                // The imported sheet deleted: the copy does not stand in for it.
+                let mut p = Project::new();
+                let book = import(&mut p, excel(&[("P", &[1.0, 2.0])]), importer);
+                copy(&mut p, book);
+                p.workbook_mut(book).unwrap().sheets.remove(0);
+                let got = p.check_reimport(book);
+                assert!(matches!(got, Err(ProjectError::ReimportSheetDeleted(_))), "{importer} {how}: {got:?}");
+                // The copy moved before it: the data goes into the imported sheet all the same.
+                let mut p = Project::new();
+                let book = import(&mut p, excel(&[("P", &[1.0, 2.0])]), importer);
+                copy(&mut p, book);
+                p.workbook_mut(book).unwrap().sheets.swap(0, 1);
+                let before = p.workbook(book).unwrap().sheets[0].clone();
+                assert!(p.check_reimport(book).is_ok(), "{importer} {how}");
+                p.replace_book_data(book, &excel(&[("P", &[11.0, 12.0])])).unwrap();
+                let sheets = &p.workbook(book).unwrap().sheets;
+                assert_eq!(sheets[0], before, "{importer} {how}: the copy is untouched");
+                assert_eq!(values(&p, book)[1], sheet("P", &[11.0, 12.0]), "{importer} {how}");
+            }
+        }
+    }
+
     fn columns_of(p: &mut Project, book: WindowId, sheet: usize) -> &mut Vec<Column> {
         &mut p.workbook_mut(book).unwrap().sheets[sheet].columns
     }

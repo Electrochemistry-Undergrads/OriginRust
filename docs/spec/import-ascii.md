@@ -907,7 +907,8 @@ after Each File Imported, Script after All Files Imported; the open group Specia
 the closed groups File Structure, Columns, Header Lines, (Re)Naming Worksheet and Workbook, Partial Import and
 Miscellaneous. Buttons: Load..., Save As..., Save (greyed until a change) and Close.
 
-The window showed only in a normally started Origin, not in the COM-started one the dialog helpers use.
+The window is slow to open. Runs in the COM-started Origin of the dialog helpers that waited up to 35 s did
+not see it; a normally started Origin given 75 s showed it. Which of the two made the difference is not known.
 
 Argos's Edit window has these controls in this order. Its importers are built in, so only the Drag&Drop
 Exclusion can be changed (Save keeps it at once; Close discards); the rest is greyed or empty.

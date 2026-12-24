@@ -2,6 +2,7 @@
 //!
 //! The rules follow what Origin reports for `grubbs` and `qtest` (see `docs/spec/statistics.md`, section 10).
 
+use crate::util::{centred, flat, spread};
 use statrs::distribution::{ContinuousCDF, StudentsT};
 
 /// Which end of the data the suspect value is at.
@@ -84,18 +85,20 @@ pub fn grubbs(data: &[f64], alpha: f64) -> Result<Grubbs, OutlierError> {
         return Err(OutlierError::TooFew { needed: 3, have: n });
     }
     let nf = n as f64;
-    let mean = valid.iter().map(|(_, v)| v).sum::<f64>() / nf;
-    let sd = (valid.iter().map(|(_, v)| (v - mean).powi(2)).sum::<f64>() / (nf - 1.0)).sqrt();
+    let numbers: Vec<f64> = valid.iter().map(|(_, v)| *v).collect();
+    let sd = (spread(&numbers) / (nf - 1.0)).sqrt();
     if sd == 0.0 || !sd.is_finite() {
         return Err(OutlierError::AllEqual);
     }
-    let mut best = valid[0];
-    for &(i, v) in &valid {
-        if (v - mean).abs() > (best.1 - mean).abs() {
-            best = (i, v);
+    let about = centred(&numbers);
+    let mut farthest = 0;
+    for (i, d) in about.iter().enumerate() {
+        if d.abs() > about[farthest].abs() {
+            farthest = i;
         }
     }
-    let g = (best.1 - mean).abs() / sd;
+    let best = valid[farthest];
+    let g = about[farthest].abs() / sd;
     let t_crit = StudentsT::new(0.0, 1.0, nf - 2.0).expect("t").inverse_cdf(1.0 - alpha / (2.0 * nf));
     let critical = (nf - 1.0) / nf.sqrt() * (t_crit * t_crit / (nf - 2.0 + t_crit * t_crit)).sqrt();
     let denom = (nf - 1.0).powi(2) - nf * g * g;
@@ -109,7 +112,7 @@ pub fn grubbs(data: &[f64], alpha: f64) -> Result<Grubbs, OutlierError> {
         n,
         value: best.1,
         index: best.0 + 1,
-        side: if best.1 > mean { OutlierSide::Highest } else { OutlierSide::Lowest },
+        side: if about[farthest] > 0.0 { OutlierSide::Highest } else { OutlierSide::Lowest },
         g,
         critical,
         p,
@@ -159,7 +162,7 @@ pub fn dixon_q(data: &[f64], alpha: f64) -> Result<DixonQ, OutlierError> {
     valid.sort_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)));
     let (lo, hi) = (valid[0], valid[n - 1]);
     let range = hi.1 - lo.1;
-    if range == 0.0 {
+    if flat(&valid.iter().map(|(_, v)| *v).collect::<Vec<_>>()) {
         return Err(OutlierError::AllEqual);
     }
     let q_low = (valid[1].1 - lo.1) / range;

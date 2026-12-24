@@ -30,7 +30,8 @@
 //! Not measured: the meaning of the iteration-limit option (the run with the limit set to 1 gave the same centres as
 //! the default).
 
-use statrs::distribution::{ContinuousCDF, FisherSnedecor};
+use crate::anova::{f_probability, sums_of_squares};
+use crate::util::{largest, mean as mean_of, spread};
 
 /// How a k-means cluster analysis is done.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -106,7 +107,7 @@ pub struct VariableAnova {
     pub ms_between: f64,
     pub df_error: f64,
     pub ms_error: f64,
-    /// `NaN` when the error mean square is 0.
+    /// Infinite, with a probability of 0, when the variable is equal within every cluster; `NaN` when it is a constant.
     pub f: f64,
     pub p: f64,
 }
@@ -261,11 +262,18 @@ pub fn kmeans(columns: &[Vec<f64>], options: &KmeansOptions) -> Result<Kmeans, K
     }
 
     // Statistics of the result.
-    let nf = n as f64;
-    let mean: Vec<f64> = (0..p).map(|j| rows.iter().map(|r| r[j]).sum::<f64>() / nf).collect();
-    let sd: Vec<f64> = (0..p)
-        .map(|j| (rows.iter().map(|r| (r[j] - mean[j]).powi(2)).sum::<f64>() / (nf - 1.0).max(1.0)).sqrt())
-        .collect();
+    let column = |j: usize| -> Vec<f64> { rows.iter().map(|r| r[j]).collect() };
+    let in_clusters = |j: usize| -> Vec<Vec<f64>> {
+        (0..k).map(|q| rows.iter().zip(&label).filter(|(_, l)| **l == q).map(|(r, _)| r[j]).collect()).collect()
+    };
+    // Not from the sums above, which carry the rounding of every move.
+    for j in 0..p {
+        for (c, members) in centre.iter_mut().zip(in_clusters(j)) {
+            c[j] = mean_of(&members);
+        }
+    }
+    let mean: Vec<f64> = (0..p).map(|j| mean_of(&column(j))).collect();
+    let sd: Vec<f64> = (0..p).map(|j| (spread(&column(j)) / (n as f64 - 1.0).max(1.0)).sqrt()).collect();
     let count = vec![n; p];
     let missing: Vec<usize> = (0..p).map(|j| (0..len).filter(|&i| value(j, i).is_nan()).count()).collect();
     let mut clusters: Vec<Cluster> = (0..k)
@@ -294,13 +302,12 @@ pub fn kmeans(columns: &[Vec<f64>], options: &KmeansOptions) -> Result<Kmeans, K
         (0..k).map(|a| (0..k).map(|b| dist2(&centre[a], &centre[b]).sqrt()).collect()).collect();
     let anova = (0..p)
         .map(|j| {
-            let within: f64 = rows.iter().zip(&label).map(|(r, &l)| (r[j] - centre[l][j]).powi(2)).sum();
-            let between: f64 = (0..k).map(|q| size[q] as f64 * (centre[q][j] - mean[j]).powi(2)).sum();
+            let (between, within) = sums_of_squares(&in_clusters(j), largest(&column(j)));
             let (df_b, df_e) = ((k - 1) as f64, (n - k) as f64);
             let (ms_b, ms_e) = (between / df_b, if df_e > 0.0 { within / df_e } else { f64::NAN });
-            let f = if ms_e > 0.0 { ms_b / ms_e } else { f64::NAN };
-            let pv = if f.is_nan() { f64::NAN } else { FisherSnedecor::new(df_b, df_e).map_or(f64::NAN, |d| d.sf(f)) };
-            VariableAnova { df_between: df_b, ms_between: ms_b, df_error: df_e, ms_error: ms_e, f, p: pv }
+            let f = ms_b / ms_e;
+            let p = f_probability(f, df_b, df_e);
+            VariableAnova { df_between: df_b, ms_between: ms_b, df_error: df_e, ms_error: ms_e, f, p }
         })
         .collect();
     Ok(Kmeans { count, missing, mean, sd, clusters, centre_distances, anova, membership })

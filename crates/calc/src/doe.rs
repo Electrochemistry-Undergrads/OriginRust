@@ -23,7 +23,9 @@
 //! residual. Each effect's standard error is `sqrt(4 MS / N)` with its stratum's mean square (balanced, orthogonal
 //! designs), and each stratum without degrees of freedom falls back to Lenth's margin over its own effects.
 
+use crate::anova::exact_t;
 use crate::stability::invert;
+use crate::util::{centred, mean, rounding_ss};
 use statrs::distribution::{ContinuousCDF, StudentsT};
 
 /// The generators of `2^(k-p)` fractions: for each added factor, the base factors it multiplies (0 = A).
@@ -206,8 +208,56 @@ fn median(v: &mut [f64]) -> f64 {
     }
 }
 
+/// Least squares of `y` on the columns of `rows`, the first of which is 1.
+struct LeastSquares {
+    beta: Vec<f64>,
+    inverse: Vec<Vec<f64>>,
+    residuals: Vec<f64>,
+    /// 0 where it is no more than `noise`.
+    sse: f64,
+    /// The largest sum of squares that rounding of `y` leaves.
+    noise: f64,
+}
+
+fn least_squares(rows: &[Vec<f64>], y: &[f64]) -> Result<LeastSquares, DoeError> {
+    let m = rows[0].len();
+    let mut xtx = vec![vec![0.0; m]; m];
+    for x in rows {
+        for i in 0..m {
+            for j in 0..m {
+                xtx[i][j] += x[i] * x[j];
+            }
+        }
+    }
+    let inverse = invert(&xtx).ok_or(DoeError::TooFewRuns)?;
+    let mut beta = vec![0.0; m];
+    beta[0] = mean(y);
+    let residual = |beta: &[f64], x: &[f64], v: f64| v - x.iter().zip(beta).map(|(a, b)| a * b).sum::<f64>();
+    // Once more on what the first solution leaves, or its rounding would look like an error.
+    for _ in 0..2 {
+        let mut xty = vec![0.0; m];
+        for (x, v) in rows.iter().zip(y) {
+            let e = residual(&beta, x, *v);
+            for (sum, a) in xty.iter_mut().zip(x) {
+                *sum += a * e;
+            }
+        }
+        for (b, row) in beta.iter_mut().zip(&inverse) {
+            *b += row.iter().zip(&xty).map(|(a, c)| a * c).sum::<f64>();
+        }
+    }
+    let residuals: Vec<f64> = rows.iter().zip(y).map(|(x, v)| residual(&beta, x, *v)).collect();
+    let sse: f64 = residuals.iter().map(|e| e * e).sum();
+    let noise = rounding_ss(y, &centred(y));
+    Ok(LeastSquares { beta, inverse, residuals, sse: if sse <= noise { 0.0 } else { sse }, noise })
+}
+
 /// Estimates the effects of the factors `x` (rows of actual levels) on `y`.
 pub fn effects(x: &[Vec<f64>], y: &[f64]) -> Result<Effects, DoeError> {
+    effects_and_residuals(x, y).map(|(effects, _)| effects)
+}
+
+fn effects_and_residuals(x: &[Vec<f64>], y: &[f64]) -> Result<(Effects, Vec<f64>), DoeError> {
     if x.len() != y.len() || x.is_empty() || x.iter().any(|r| r.len() != x[0].len()) {
         return Err(DoeError::Ragged);
     }
@@ -259,20 +309,18 @@ pub fn effects(x: &[Vec<f64>], y: &[f64]) -> Result<Effects, DoeError> {
         return Err(DoeError::TooFewRuns);
     }
     let row = |r: usize| -> Vec<f64> { std::iter::once(1.0).chain(terms.iter().map(|t| t.1[r])).collect() };
-    let mut xtx = vec![vec![0.0; m]; m];
-    let mut xty = vec![0.0; m];
-    for (r, yr) in y.iter().enumerate() {
-        let xr = row(r);
-        for i in 0..m {
-            xty[i] += xr[i] * yr;
-            for j in 0..m {
-                xtx[i][j] += xr[i] * xr[j];
+    let rows: Vec<Vec<f64>> = (0..n).map(row).collect();
+    let mut fit = least_squares(&rows, y)?;
+    let inv = &fit.inverse;
+    if fit.sse == 0.0 {
+        // Without error a coefficient is rounding or it is not: Lenth's method must not compare rounding with itself.
+        for (i, b) in fit.beta.iter_mut().enumerate() {
+            if b.abs() <= (fit.noise * inv[i][i]).sqrt() {
+                *b = 0.0;
             }
         }
     }
-    let inv = invert(&xtx).ok_or(DoeError::TooFewRuns)?;
-    let beta: Vec<f64> = (0..m).map(|i| (0..m).map(|j| inv[i][j] * xty[j]).sum()).collect();
-    let sse: f64 = (0..n).map(|r| (y[r] - row(r).iter().zip(&beta).map(|(a, b)| a * b).sum::<f64>()).powi(2)).sum();
+    let (beta, sse) = (&fit.beta, fit.sse);
     let df = n - m;
     let mse = if df > 0 { sse / df as f64 } else { f64::NAN };
     let tdist = (df > 0).then(|| StudentsT::new(0.0, 1.0, df as f64).ok()).flatten();
@@ -298,7 +346,7 @@ pub fn effects(x: &[Vec<f64>], y: &[f64]) -> Result<Effects, DoeError> {
     let pse = 1.5 * median(&mut abs);
     let dfl = effects.len() as f64 / 3.0;
     let margin = StudentsT::new(0.0, 1.0, dfl).map_or(f64::NAN, |d| d.inverse_cdf(0.975)) * pse;
-    Ok(Effects { intercept: beta[0], effects, aliased, df, mse, pse, margin })
+    Ok((Effects { intercept: beta[0], effects, aliased, df, mse, pse, margin }, fit.residuals))
 }
 
 /// A split-plot design: rows in run order.
@@ -397,7 +445,7 @@ pub fn split_plot_effects(x: &[Vec<f64>], y: &[f64], plot: &[usize], wp: usize) 
     if plot.len() != y.len() {
         return Err(DoeError::Ragged);
     }
-    let mut fit = effects(x, y)?;
+    let (mut fit, residuals) = effects_and_residuals(x, y)?;
     let k = x[0].len();
     if wp == 0 || wp >= k {
         return Err(DoeError::BadSplit);
@@ -439,28 +487,24 @@ pub fn split_plot_effects(x: &[Vec<f64>], y: &[f64], plot: &[usize], wp: usize) 
         design.push(row);
     }
     let m = wp_terms.len() + 1;
-    let mut xtx = vec![vec![0.0; m]; m];
-    let mut xty = vec![0.0; m];
-    for (row, mean) in design.iter().zip(&means) {
-        for i in 0..m {
-            xty[i] += row[i] * mean;
-            for j in 0..m {
-                xtx[i][j] += row[i] * row[j];
-            }
-        }
-    }
-    let inv = invert(&xtx).ok_or(DoeError::TooFewRuns)?;
-    let beta: Vec<f64> = (0..m).map(|i| (0..m).map(|j| inv[i][j] * xty[j]).sum()).collect();
-    let sse_means: f64 = design
-        .iter()
-        .zip(&means)
-        .map(|(row, v)| (v - row.iter().zip(&beta).map(|(a, c)| a * c).sum::<f64>()).powi(2))
-        .sum();
+    let sse_means = least_squares(&design, &means)?.sse;
     let wp_df = wcount.saturating_sub(m);
     let wp_ss = b as f64 * sse_means;
-    let full_ss = if fit.df > 0 { fit.mse * fit.df as f64 } else { 0.0 };
     let sp_df = fit.df.saturating_sub(wp_df);
-    let sp_ss = (full_ss - wp_ss).max(0.0);
+    // The rest of the residual sum of squares. The part of the plot means is taken off each residual and not off the sum,
+    // where the subplot error would be the rounding of a much larger whole-plot error.
+    let (mut within, mut of_means) = (0.0, 0.0);
+    for &id in &ids {
+        let e: Vec<f64> = rows_of(id).map(|r| residuals[r]).collect();
+        let about = centred(&e);
+        within += about.iter().map(|v| v * v).sum::<f64>();
+        of_means += b as f64 * mean(&e).powi(2);
+    }
+    // Not 0 only when the subplot terms do not add up to 0 in every plot.
+    let rest = of_means - wp_ss;
+    let sp_ss = if rest.abs() > 1e-10 * of_means { (within + rest).max(0.0) } else { within };
+    let noise = rounding_ss(y, &centred(y));
+    let sp_ss = if sp_df == 0 || sp_ss <= noise { 0.0 } else { sp_ss };
     let ms = |ss: f64, df: usize| if df > 0 { ss / df as f64 } else { f64::NAN };
     let n = y.len() as f64;
     let wp_eff: Vec<f64> = fit.effects.iter().zip(&whole).filter(|(_, w)| **w).map(|(e, _)| e.effect).collect();
@@ -471,7 +515,11 @@ pub fn split_plot_effects(x: &[Vec<f64>], y: &[f64], plot: &[usize], wp: usize) 
         let st = if *w { whole_plot } else { subplot };
         if st.df > 0 {
             e.se = (4.0 * st.ms / n).sqrt();
-            e.t = e.effect / e.se;
+            // The coefficients have the variance MS / N, those of rounding alone `noise / N`.
+            e.t = if e.se == 0.0 { exact_t(e.effect, 2.0 * (noise / n).sqrt()) } else { e.effect / e.se };
+            if e.se == 0.0 && e.t == 0.0 {
+                e.t = f64::NAN;
+            }
             e.p = match StudentsT::new(0.0, 1.0, st.df as f64) {
                 Ok(d) if e.t.is_finite() => 2.0 * d.sf(e.t.abs()),
                 Ok(_) if e.t.is_infinite() => 0.0,

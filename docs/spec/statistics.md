@@ -943,6 +943,8 @@ Sources: OriginLab's published pages (they describe the newest Origin) `origin-h
 `crosstab-dialog`, `crosstab-results`, `x-function/ref/details-of-treenodes-in-crosstab`, and the tutorial
 `tutorials/crosstab`, whose pictures print the tables, chi-square tests and three measures of an example with a layer.
 Argos gives those printed numbers. Everything else is checked against mpmath, scipy and statsmodels only.
+The window has Origin's tabs Input, Statistics (the numbers of each cell, the significance level) and Tests (the
+measures). Origin's Tests tab also switches the tests on and off; Argos always makes those the table allows.
 
 **Measures of association.** Off by default, as in Origin's `massocial` tree. The window has a box for each in the
 branch Measures of Association; the command line has `--association phi,cramer,ccoeff,gamma,kendall,somer,lambda,ucoeff`
@@ -995,6 +997,8 @@ for a 2 x 2 table only, now with `ln(Common Odds Ratio)`, its SE and limits, and
 level without a case in a layer is shown with counts of 0 and left out of that layer's tests, as a table of that layer
 alone would have it. A layer whose weights cancel gets a note and no tests. The layers count towards the limit of
 250000 cells. The first note and the one-row-per-table summary name each layer; notes are written for 20 layers at most.
+
+**Fisher's exact test** is left out, with a note, where more than 5 million tables have the margins of the 2 x 2 table.
 
 **Contribution to Chi-Square** (`--contribution`, a box in the window): `(O - E)^2 / E` for each cell, off by default.
 

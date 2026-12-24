@@ -26,22 +26,26 @@ fn close(what: &str, got: f64, want: f64, tol: f64) {
     );
 }
 
-/// Pearson, likelihood ratio, phi, V and the contingency coefficient printed for the two layers and the total of the
+/// Pearson, likelihood ratio, phi, V, the contingency coefficient and the p-values printed for the two layers and the total of the
 /// tutorial's tables of counts (docs.originlab.com/tutorials/crosstab).
 #[test]
 fn the_printed_numbers_of_the_tutorial() {
     let printed = [
-        ("tutorial, first layer", [24.88134, 27.39901, 0.49634, 0.35096, 0.44459]),
-        ("tutorial, second layer", [2.61078, 2.68512, 0.15694, 0.11097, 0.15504]),
-        ("tutorial, total", [20.67931, 22.06371, 0.31607, 0.2235, 0.30137]),
+        ("tutorial, first layer", [24.88134, 27.39901, 0.49634, 0.35096, 0.44459], [0.0, 0.0]),
+        ("tutorial, second layer", [2.61078, 2.68512, 0.15694, 0.11097, 0.15504], [0.62491, 0.61182]),
+        ("tutorial, total", [20.67931, 22.06371, 0.31607, 0.2235, 0.30137], [3.66559e-4, 1.94652e-4]),
     ];
-    for (name, want) in printed {
+    for (name, want, p_values) in printed {
         let t = table(TABLES.iter().find(|r| r.name == name).unwrap().counts);
         let a = association(&t);
         let got =
             [t.pearson().statistic, t.likelihood_ratio().statistic, a.phi.value, a.cramer_v.value, a.contingency.value];
         for (g, w) in got.iter().zip(want) {
             assert!((g - w).abs() <= 0.500001e-5, "{name}: got {g}, printed {w}");
+        }
+        for (p, w) in [(t.pearson().p, p_values[0]), (t.likelihood_ratio().p, p_values[1])] {
+            // Printed as "<0.0001" for the first layer.
+            assert!(if w == 0.0 { p < 1e-4 } else { (p / w - 1.0).abs() < 1e-5 }, "{name}: p {p}, printed {w}");
         }
         let sum: f64 =
             (0..t.rows()).flat_map(|i| (0..t.cols()).map(move |j| (i, j))).map(|(i, j)| t.contribution(i, j)).sum();
@@ -132,6 +136,7 @@ fn undefined_measures_are_empty() {
 fn very_large_weights_do_not_overflow() {
     let big = 1_000_000_000_000_000i64;
     let t = Crosstab::weighted(vec![vec![3 * big, big], vec![big, 2 * big]]).unwrap();
+    assert!(t.fisher().is_none(), "not a list of 10^15 tables");
     let small = association(&table(&[&[3, 1], &[1, 2]]));
     let a = association(&t);
     for (x, y) in all(&a).iter().zip(all(&small)) {

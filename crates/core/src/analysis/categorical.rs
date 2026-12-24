@@ -338,6 +338,9 @@ pub(super) fn crosstab(
             if or.is_nan() { "not defined (the cell b or c is empty, as in Origin)".to_string() } else { num(or) }
         ));
     }
+    if nr == 2 && nc == 2 && fisher.is_none() && t.counts.iter().flatten().all(|c| *c >= 0) {
+        notes.push("Fisher's exact test is not made for counts this large; use the chi-square tests.".to_string());
+    }
     notes.extend(report::association_notes(&spec.measures, &frame, t));
     let small = t.cells_expected_below_5();
     if small > 0 {

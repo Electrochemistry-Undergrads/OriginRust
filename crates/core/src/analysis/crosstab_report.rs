@@ -370,11 +370,18 @@ pub(super) fn association_notes(m: &CrosstabMeasures, frame: &Frame<'_>, whole: 
         let mut text = "Gamma, Kendall's tau and Somers' D lie between -1 and 1; a positive value means that the two \
                         variables rise together. They take the levels in the order of the table"
             .to_string();
-        if scores(&pick(frame.keys_r, &(0..frame.keys_r.len()).collect::<Vec<_>>())).is_none() {
-            text.push_str(&format!(" ({}: {})", frame.name_r, short_list(frame.shown_r)));
-        }
-        if scores(&pick(frame.keys_c, &(0..frame.keys_c.len()).collect::<Vec<_>>())).is_none() {
-            text.push_str(&format!(" ({}: {})", frame.name_c, short_list(frame.shown_c)));
+        // Numbers go by size, which needs no word.
+        let named = |name: &str, keys: &[String], shown: &[String]| {
+            let keys: Vec<&str> = keys.iter().map(String::as_str).collect();
+            scores(&keys).is_none().then(|| format!("{name}: {}", short_list(shown)))
+        };
+        let orders: Vec<String> =
+            [named(frame.name_r, frame.keys_r, frame.shown_r), named(frame.name_c, frame.keys_c, frame.shown_c)]
+                .into_iter()
+                .flatten()
+                .collect();
+        if !orders.is_empty() {
+            text.push_str(&format!(" ({})", orders.join("; ")));
         }
         out.push(text + ".");
     }
@@ -525,11 +532,11 @@ mod tests {
         // (tools/crosstab-assoc-ref.py, table "2 x 3").
         let get = |row: &str, value: &str| at(&p, &r, "", "Measure of Association", row, value);
         for (got, want) in [
-            (get("Gamma", "Estimate"), -0.72438162544169611),
+            (get("Gamma", "Estimate"), -0.7243816254416961),
             (get("Gamma", "SE"), 0.19126185819400863),
             (get("Gamma", "Asymptotic SE"), 0.14894654495661904),
             (get("Lambda R|C", "Estimate"), 0.47368421052631579),
-            (get("Uncertainty Coefficient C|R", "SE"), 0.070856400716384106),
+            (get("Uncertainty Coefficient C|R", "SE"), 0.0708564007163841),
         ] {
             assert!((got - want).abs() < 1e-13, "{got} against {want}");
         }
@@ -620,6 +627,17 @@ mod tests {
         }
         assert_eq!(get("Tarone DF"), 2.0);
         assert!((get("MH ln(Common Odds Ratio) LCL").exp() - get("MH Common Odds Ratio LCL")).abs() < 1e-12);
+    }
+
+    #[test]
+    fn counts_of_billions_have_no_exact_test() {
+        let count = |a: f64, b: f64| ColumnData::numeric(vec![a, b]);
+        let data = vec![text(&["a", "b"]), count(3e12, 1e12), count(1e12, 2e12)];
+        let spec = CrosstabSpec { contingency: true, measures: CrosstabMeasures::ALL, ..Default::default() };
+        let (p, r) = run(data, spec).unwrap();
+        assert!(!named(&p, &r, "Statistic")[0].text().unwrap().iter().any(|n| n.starts_with("Fisher")));
+        assert!(r.notes.iter().any(|n| n.contains("not made for counts this large")), "{:?}", r.notes);
+        assert!((at(&p, &r, "", "Measure of Association", "Phi", "Estimate") - 5.0 / 12.0).abs() < 1e-14);
     }
 
     #[test]

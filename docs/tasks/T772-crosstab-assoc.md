@@ -39,16 +39,19 @@ For gamma of the table [[12, 5, 2], [3, 9, 8]] the page gives 0.1913, the error 
 - **Cochran-Mantel-Haenszel:** also ln(common odds ratio) with its error and limits, and Tarone's test.
 - **Contribution to Chi-Square** of each cell, as an option.
 - **Contingency Table input:** a row factor and one column of counts for each level.
+- The window has Origin's tabs Input, Statistics and Tests.
 - All in the window (Statistics > Descriptive Statistics > Cross Tabulation...), on the command line (`--association`,
   `--contribution`, `--contingency`) and in MCP, which takes its options from the command line.
 - A report without a layer and without the new options has the same columns and numbers as before. With a layer the
   sheet has more rows, and the total is no longer the first table.
+- Fisher's exact test is left out, with a note, where more than 5 million tables have the same margins. Counts of
+  billions made it ask for more memory than the computer has.
 - One message and two texts of the window had long runs of spaces inside a sentence; fixed.
 
 ## How it was checked
 
 - The tutorial's two layers and total: Pearson, likelihood ratio, phi, V and contingency coefficient, 15 numbers, all
-  printed digits. Row, column and total percentages of the first cells too.
+  printed digits, and the four printed p-values above 0.0001. Row, column and total percentages of the first cells too.
 - `tools/crosstab-assoc-ref.py`: ten tables (2 x 2 to 4 x 3, zero cells, a falling order, 2.8 million cases, a nearly
   independent one). Values from the definitions with 40 digits, compared with scipy (`somersd`, `contingency.association`);
   the page's errors; the other errors by numeric differentiation, not by a formula. Argos agrees to 1e-11.

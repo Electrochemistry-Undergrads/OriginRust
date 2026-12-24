@@ -54,6 +54,9 @@ pub struct ChiSquareTest {
     pub p: f64,
 }
 
+/// The most tables with the same margins that Fisher's exact test adds up.
+pub const MAX_FISHER_TABLES: usize = 5_000_000;
+
 /// Fisher's exact test of a 2 x 2 table (the first row against the second, the first column against the
 /// second).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -380,7 +383,8 @@ impl Crosstab {
         Some(ChiSquareTest { statistic: x, df: df as f64, p: chi_square_sf(x, df as f64) })
     }
 
-    /// Fisher's exact test; `None` unless the table is 2 x 2.
+    /// Fisher's exact test; `None` unless the table is 2 x 2, with a negative count, and where more than
+    /// [`MAX_FISHER_TABLES`] tables have its margins (the chi-square tests are as good there).
     pub fn fisher(&self) -> Option<Fisher> {
         if self.rows() != 2 || self.cols() != 2 {
             return None;
@@ -393,6 +397,9 @@ impl Crosstab {
         let (n, row1, col1) = (a + b + c + d, a + b, a + c);
         let lo = col1.saturating_sub(n - row1);
         let hi = row1.min(col1);
+        if hi - lo >= MAX_FISHER_TABLES {
+            return None;
+        }
         let ln_choose =
             |n: usize, k: usize| ln_gamma(n as f64 + 1.0) - ln_gamma(k as f64 + 1.0) - ln_gamma((n - k) as f64 + 1.0);
         let ln_total = ln_choose(n, col1);

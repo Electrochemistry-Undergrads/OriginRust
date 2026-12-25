@@ -31,6 +31,14 @@ pub enum HAlign {
     Right,
 }
 
+/// Vertical alignment of a cell's text where the cell says one (an imported Excel cell). A cell
+/// without it is drawn centred in height, so `Middle` looks the same and only keeps the choice.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum VAlign {
+    Top,
+    Middle,
+}
+
 /// Format Cells > Ellipsis: how one line of data text that does not fit its cell is shown.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Ellipsis {
@@ -86,6 +94,11 @@ pub struct CellFormat {
     /// format. It has no effect in a date, time, month or weekday column, nor on a text cell.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub number: Option<NumberFormat>,
+    /// A line through the text (an imported Excel font, T826).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub strikeout: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub v_align: Option<VAlign>,
 }
 
 impl CellFormat {
@@ -100,7 +113,7 @@ impl CellFormat {
         }
         take!(
             bold, italic, underline, font, size_pt, text_color, fill, h_align, rich_text, float, wrap, read_only,
-            ellipsis, number
+            ellipsis, number, strikeout, v_align
         );
     }
 
@@ -111,7 +124,7 @@ impl CellFormat {
         }
         take!(
             bold, italic, underline, size_pt, text_color, fill, h_align, rich_text, float, wrap, read_only, ellipsis,
-            number
+            number, strikeout, v_align
         );
     }
 
@@ -122,7 +135,7 @@ impl CellFormat {
         }
         drop!(
             bold, italic, underline, font, size_pt, text_color, fill, h_align, rich_text, float, wrap, read_only,
-            ellipsis, number
+            ellipsis, number, strikeout, v_align
         );
     }
 }
@@ -193,6 +206,24 @@ impl FormatTarget {
         FormatTarget::LabelRows { columns: canon(columns), rows }
     }
 
+    /// Puts data cells `rows` further down on the columns `into` names; false for label cells, which an
+    /// appended table does not bring.
+    pub fn shift_into(&mut self, rows: usize, into: &HashMap<ColumnId, ColumnId>) -> bool {
+        let FormatTarget::Cells { columns, rows: span } = self else { return false };
+        *columns = canon(columns.iter().filter_map(|c| into.get(c).copied()).collect());
+        let (first, last) = span.unwrap_or((0, None));
+        *span = Some((first + rows, last.map(|l| l + rows)));
+        !columns.is_empty()
+    }
+
+    pub(crate) fn retain_columns(&mut self, keep: impl Fn(ColumnId) -> bool) {
+        match self {
+            FormatTarget::Cells { columns, .. } | FormatTarget::LabelRows { columns, .. } => {
+                columns.retain(|c| keep(*c))
+            }
+        }
+    }
+
     pub fn columns(&self) -> &[ColumnId] {
         match self {
             FormatTarget::Cells { columns, .. } | FormatTarget::LabelRows { columns, .. } => columns,
@@ -210,6 +241,10 @@ fn canon(mut columns: Vec<ColumnId>) -> Vec<ColumnId> {
 pub struct FormatRange {
     pub target: FormatTarget,
     pub style: CellFormat,
+    /// Read from the imported file (Import Cell Formats, T826). Re-Import replaces these ranges with the
+    /// file's formats as they are then; the others are the user's and stay on top of them.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub imported: bool,
 }
 
 // ----- row spans ---------------------------------------------------------------------------
@@ -368,6 +403,8 @@ pub struct ResolvedStyle<'a> {
     pub ellipsis: Ellipsis,
     /// The cell's own number format, over its column's.
     pub number: Option<NumberFormat>,
+    pub strikeout: bool,
+    pub v_align: Option<VAlign>,
 }
 
 impl ResolvedStyle<'_> {
@@ -570,6 +607,8 @@ fn finish<'a>(f: &CellFormat, font: Option<&'a str>, colors: CategoryColors) -> 
         read_only: f.read_only.unwrap_or(false),
         ellipsis: f.ellipsis.unwrap_or_default(),
         number: f.number,
+        strikeout: f.strikeout.unwrap_or(false),
+        v_align: f.v_align,
     }
 }
 
@@ -650,15 +689,15 @@ impl Worksheet {
         }
         self.cell_formats.retain(|r| !r.style.is_empty());
         let joined = match self.cell_formats.last_mut() {
-            Some(last) if last.target == target => {
+            Some(last) if last.target == target && !last.imported => {
                 last.style.merge(&style);
                 true
             }
-            Some(last) => last.style == style && join(&mut last.target, &target),
+            Some(last) => !last.imported && last.style == style && join(&mut last.target, &target),
             None => false,
         };
         if !joined {
-            self.cell_formats.push(FormatRange { target, style });
+            self.cell_formats.push(FormatRange { target, style, imported: false });
         }
         self.cell_formats != before
     }
@@ -682,12 +721,14 @@ impl Worksheet {
                         out.push(FormatRange {
                             target: FormatTarget::Cells { columns: keep, rows: *rows },
                             style: r.style.clone(),
+                            imported: r.imported,
                         });
                     }
                     for piece in span_minus(*rows, *tr) {
                         out.push(FormatRange {
                             target: FormatTarget::Cells { columns: hit.clone(), rows: piece },
                             style: r.style.clone(),
+                            imported: r.imported,
                         });
                     }
                 }
@@ -703,12 +744,14 @@ impl Worksheet {
                         out.push(FormatRange {
                             target: FormatTarget::LabelRows { columns: keep, rows: rows.clone() },
                             style: r.style.clone(),
+                            imported: r.imported,
                         });
                     }
                     if !left.is_empty() {
                         out.push(FormatRange {
                             target: FormatTarget::LabelRows { columns: hit, rows: left },
                             style: r.style.clone(),
+                            imported: r.imported,
                         });
                     }
                 }
@@ -757,12 +800,14 @@ impl Worksheet {
                 self.cell_formats.push(FormatRange {
                     target: FormatTarget::Cells { columns: rest, rows: *rows },
                     style: r.style.clone(),
+                    imported: r.imported,
                 });
             }
             for piece in f(*rows) {
                 self.cell_formats.push(FormatRange {
                     target: FormatTarget::Cells { columns: hit.clone(), rows: piece },
                     style: r.style.clone(),
+                    imported: r.imported,
                 });
             }
         }
@@ -809,6 +854,7 @@ impl Worksheet {
             for r in old {
                 if let Some(last) = self.cell_formats.last_mut()
                     && last.style == r.style
+                    && last.imported == r.imported
                     && join_spans(&mut last.target, &r.target)
                 {
                     continue;
@@ -823,7 +869,7 @@ impl Worksheet {
         for r in old {
             match &r.target {
                 FormatTarget::Cells { columns, rows } => {
-                    let key = format!("{columns:?}{:?}", r.style);
+                    let key = format!("{columns:?}{:?}{}", r.style, r.imported);
                     let g = *groups.entry(key).or_insert_with(|| {
                         order.push((r.clone(), Vec::new()));
                         order.len() - 1
@@ -852,6 +898,7 @@ impl Worksheet {
                 self.cell_formats.push(FormatRange {
                     target: FormatTarget::Cells { columns: columns.clone(), rows },
                     style: r.style.clone(),
+                    imported: r.imported,
                 });
             }
         }
@@ -1504,13 +1551,19 @@ mod tests {
             s.cell_formats.push(FormatRange {
                 target: FormatTarget::Cells { columns: vec![A], rows: Some((r * 2, Some(r * 2))) },
                 style: CellFormat { size_pt: Some(r as f32 + 1.0), ..Default::default() },
+                imported: false,
             });
         }
         // A later whole-column range overrides bold only, size stays from the earlier ones.
-        s.cell_formats.push(FormatRange { target: FormatTarget::whole_columns(vec![A]), style: bold() });
+        s.cell_formats.push(FormatRange {
+            target: FormatTarget::whole_columns(vec![A]),
+            style: bold(),
+            imported: false,
+        });
         s.cell_formats.push(FormatRange {
             target: FormatTarget::Cells { columns: vec![A], rows: Some((10, Some(11))) },
             style: CellFormat { bold: Some(false), ..Default::default() },
+            imported: false,
         });
         let ix = s.format_index();
         let t = std::time::Instant::now();

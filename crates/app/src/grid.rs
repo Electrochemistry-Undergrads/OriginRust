@@ -9,7 +9,7 @@ use crate::actions::{Action, CellOp, LabelRow, SheetOp};
 use crate::buttons::PushButton as _;
 use crate::menus::{self, MenuContext, WindowKind};
 use argos_core::cell_text::{self, wraps};
-use argos_core::cellformat::{Ellipsis, HAlign, ResolvedStyle};
+use argos_core::cellformat::{Ellipsis, HAlign, ResolvedStyle, VAlign};
 use argos_core::sheet_print::PageBreaks;
 use argos_core::sheet_view::{FittedCells, ViewSwitch};
 use argos_core::{Column, ColumnId, Document, FormulaState, RecalcMode, WindowId, Worksheet};
@@ -2342,7 +2342,7 @@ fn label_cell(
             wrapped_text(ui, inner, ("filter", column.id.0), &text, color, &look);
         }
     } else {
-        ui.scope_builder(UiBuilder::new().max_rect(inner).layout(aligned_layout(manual.h_align, false)), |ui| {
+        ui.scope_builder(UiBuilder::new().max_rect(inner).layout(aligned_layout(manual.h_align, false, false)), |ui| {
             // T485: LaTeX math in a label (Origin 2023b) shows as styled runs, like a Rich Text cell
             if has_math(&text) {
                 rich_cell_text(ui, &text, color, &manual);
@@ -2839,7 +2839,8 @@ fn body_cell(
         None => TEXT,
     };
     let color = if look == Look::Dark { Color32::WHITE } else { own_color };
-    let layout = aligned_layout(look_of_cell.h_align, numeric && !is_text_cell);
+    let top = look_of_cell.v_align == Some(VAlign::Top);
+    let layout = aligned_layout(look_of_cell.h_align, numeric && !is_text_cell, top);
     // Text that is too wide runs on over the empty cells to the right, and is then aligned in the
     // whole cells it takes (Origin, measured 2026-12-24; it never runs to the left).
     let align = match look_of_cell.h_align {
@@ -2916,7 +2917,8 @@ fn body_cell(
             HAlign::Right if !cut => (spare - CELL_TEXT_PAD / 2.0).max(left),
             _ => left,
         };
-        let at = Pos2::new(rect.left() + offset, rect.center().y - galley.size().y / 2.0);
+        let y = if top { rect.top() } else { rect.center().y - galley.size().y / 2.0 };
+        let at = Pos2::new(rect.left() + offset, y);
         let written = Rect::from_min_size(at, galley.size()).intersect(reach);
         let elided = galley.elided;
         let run = RunOn {
@@ -3111,13 +3113,16 @@ fn paint_run_on(painter: &egui::Painter, rect: Rect, dark: bool, run: &RunOn) {
 }
 
 /// The layout of a cell's text: the manual alignment, or right for numbers and left otherwise.
-fn aligned_layout(h_align: Option<HAlign>, numeric: bool) -> Layout {
+/// `top` puts the text at the top of the cell (an imported vertical alignment) instead of centred in height.
+fn aligned_layout(h_align: Option<HAlign>, numeric: bool, top: bool) -> Layout {
+    let down = if top { Align::Min } else { Align::Center };
     match h_align {
-        Some(HAlign::Left) => Layout::left_to_right(Align::Center),
-        Some(HAlign::Right) => Layout::right_to_left(Align::Center),
+        Some(HAlign::Left) => Layout::left_to_right(down),
+        Some(HAlign::Right) => Layout::right_to_left(down),
+        Some(HAlign::Center) if top => Layout::top_down(Align::Center),
         Some(HAlign::Center) => Layout::centered_and_justified(egui::Direction::LeftToRight),
-        Some(HAlign::Auto) | None if numeric => Layout::right_to_left(Align::Center),
-        Some(HAlign::Auto) | None => Layout::left_to_right(Align::Center),
+        Some(HAlign::Auto) | None if numeric => Layout::right_to_left(down),
+        Some(HAlign::Auto) | None => Layout::left_to_right(down),
     }
 }
 
@@ -3177,6 +3182,7 @@ fn wrapped_cell_job(
         color,
         italics: face.synthetic_italic,
         underline: if f.underline { Stroke::new(1.0_f32, color) } else { Stroke::NONE },
+        strikethrough: if f.strikeout { Stroke::new(1.0_f32, color) } else { Stroke::NONE },
         ..Default::default()
     };
     (egui::text::LayoutJob::single_section(text.to_string(), format), face.synthetic_bold)
@@ -3244,7 +3250,8 @@ fn wrapped_text(
     };
     let width = rect.width() - 2.0 * WRAP_MARGIN;
     let (galley, twice) = wrapped_galley(ui.ctx(), text, color, f, width, rect.height(), side);
-    let y = (rect.center().y - galley.size().y / 2.0).max(rect.top());
+    let centred = (rect.center().y - galley.size().y / 2.0).max(rect.top());
+    let y = if f.v_align == Some(VAlign::Top) { rect.top() } else { centred };
     let at = Pos2::new(x, y);
     // What a screen reader (and a test) finds is the whole text, not only the lines in view.
     let seen = galley.rect.translate(at.to_vec2()).intersect(rect);
@@ -3293,7 +3300,7 @@ pub(crate) fn rich_cell_layout(
             color: run_color,
             italics: face.synthetic_italic,
             underline: if f.underline || run.underline { line } else { egui::Stroke::NONE },
-            strikethrough: if run.strikeout { line } else { egui::Stroke::NONE },
+            strikethrough: if f.strikeout || run.strikeout { line } else { egui::Stroke::NONE },
             valign: if run.rise > 0.0 {
                 egui::Align::TOP
             } else if run.rise < 0.0 {
@@ -3332,6 +3339,9 @@ fn styled_text(ui: &egui::Ui, text: &str, color: Color32, f: &ResolvedStyle<'_>)
     }
     if f.underline {
         rich = rich.underline();
+    }
+    if f.strikeout {
+        rich = rich.strikethrough();
     }
     (rich, face.synthetic_bold)
 }

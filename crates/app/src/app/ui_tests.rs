@@ -65,6 +65,7 @@ mod legend_position;
 mod legend_title;
 mod live;
 mod lollipop;
+mod matrix_columns;
 mod matrix_expand;
 mod matrix_special_filter;
 mod matrix_window;

@@ -4,6 +4,7 @@
 
 use super::statistics::{Output, check_alpha, label_column, num, number_column, shown_level};
 use super::*;
+use crate::indexed::factor_index;
 use calc::RmTerm;
 
 /// The number of `name` in `names`, which grows by the names in the order they first appear.
@@ -41,7 +42,7 @@ pub fn level_names(sheet: &Worksheet, factor: ColumnId, data: ColumnId, rows: Ro
     let mut names: Vec<String> = Vec::new();
     for row in first..end {
         if let Some(level) = shown_level(sheet, cf, row) {
-            index_of(&mut names, &level);
+            factor_index(&mut names, &level);
             if names.len() > MAX_RM_LEVELS {
                 break;
             }
@@ -105,14 +106,17 @@ pub(super) fn rm_anova(
     let mut left_out = 0usize;
     for row in first..=last.min(len - 1) {
         let value = ys.get(row).copied().unwrap_or(f64::NAN);
-        let texts: Vec<Option<String>> =
-            level_cols.iter().map(|c| shown_level(sheet, c, row)).chain([shown_level(sheet, cs, row)]).collect();
+        let texts: Vec<Option<String>> = level_cols
+            .iter()
+            .map(|c| shown_level(sheet, c, row))
+            .chain([shown_level(sheet, cs, row).map(|s| s.trim().to_string())])
+            .collect();
         // Origin numbers a factor's levels from every row the data column has, with or without a number or a subject,
         // and counts a row without a number as one of its cell's rows (measured).
         if row < ys.len() {
             for (names, text) in levels.iter_mut().zip(&texts) {
                 if let Some(text) = text {
-                    index_of(names, text);
+                    factor_index(names, text);
                 }
             }
         }
@@ -129,7 +133,7 @@ pub(super) fn rm_anova(
             continue;
         }
         let idx: Vec<usize> =
-            (0..factors).map(|k| index_of(&mut levels[k], texts[k].as_deref().unwrap_or_default())).collect();
+            (0..factors).map(|k| factor_index(&mut levels[k], texts[k].as_deref().unwrap_or_default())).collect();
         let subject = index_of(&mut subjects, texts[factors].as_deref().unwrap_or_default());
         entries.push((subject, idx[0], idx.get(1).copied().unwrap_or(0), value));
     }

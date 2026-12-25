@@ -2,8 +2,9 @@
 //! (`Crosstab`); this module reads the columns and writes the result sheet. What the tool reports is
 //! described in `docs/spec/statistics.md`, section 15.
 
-use super::statistics::{Output, check_alpha, label_column, level_text, num, number_column};
+use super::statistics::{Output, check_alpha, label_column, num, number_column};
 use super::*;
+use crate::indexed::factor_text;
 use argos_calc::{ChiSquareTest, Crosstab};
 use std::collections::{BTreeMap, HashMap};
 
@@ -138,7 +139,7 @@ pub(super) fn crosstab(
     // end, and data below the end of the first column is ignored (Origin).
     // It ends at the last filled cell (padding of blanks below, as an import adds, is not data); a masked cell
     // with a value is still filled.
-    let len = (0..cr.data.len()).rev().find(|&r| level_text(cr, r).is_some()).map_or(0, |r| r + 1);
+    let len = (0..cr.data.len()).rev().find(|&r| factor_text(cr, r).is_some()).map_or(0, |r| r + 1);
     if len == 0 {
         return Err(AnalysisError::Empty(cr.short_name.clone()));
     }
@@ -157,7 +158,7 @@ pub(super) fn crosstab(
     // A blank or masked cell is the level `--`, as in Origin; rows the analysis filter hides are left out.
     let mut blank_seen = false;
     let mut level = |c: &Column, row: usize| -> (String, String) {
-        let text = if c.active_mask().is_some_and(|m| m.contains(&row)) { None } else { level_text(c, row) };
+        let text = if c.active_mask().is_some_and(|m| m.contains(&row)) { None } else { factor_text(c, row) };
         match text {
             Some(t) => (t.to_lowercase(), t),
             None => {

@@ -881,8 +881,7 @@ refusals, large statistics) runs it against Argos. Raw runs: `re-workspace/scrat
   subject**; the control defaults to the first of them.
 - A subject that lacks a number in some cell (blank, `--`, no row, or a blank factor) is left out whole.
 - Refused: two rows of one subject and level, **even if one or both have no number**; one level; a control beyond the
-  levels; alpha 0 or 1. Argos does the same, except that Origin takes levels that differ only in case (`ctrl`, `Ctrl`)
-  as one level and Argos as two.
+  levels; alpha 0 or 1. Argos does the same. Level names are matched as in section 52.
 - All levels equal: p 1, Sig 0, SEM, statistic and limits blank (as Argos).
 - Error variance zero with a real effect (exactly or nearly additive data): Origin refused the three tries; the rule
   for "nearly" is unknown and Argos does not refuse. One subject: the script call reported success but left nothing
@@ -3520,3 +3519,27 @@ statsmodels or the definition.
 | ROC curve from a script | 19 | the dialog was measured |
 
 Cox proportional hazards is **not** in this table: Origin 2016 has it (section 52).
+
+## 52 Level names of a factor column (measured)
+
+Eight rows in a Text column as the factor, one kind of difference per run. Raw: `re-workspace/scratch/numstats/levels/`.
+"ANOVA" is the one-, two- and three-way ANOVA with indexed data (through `op_create`); "rank tests" are `kwanova` and
+`mediantest` with `type:=0` (`mwtest` and `kstest2` took only the sets that make two groups).
+
+| The factor cells | ANOVA | Repeated measures (15.4) | Rank tests | `crosstab` | `discfreqs` |
+|---|---|---|---|---|---|
+| `ctrl`, `Ctrl`, `CTRL` | one level | one level | one level | one level | one level |
+| `a`, `a `, ` a` | three | trailing blank: two | three | three | one (trimmed) |
+| a cell of one blank, a cell of three | two levels | not measured | not measured | two levels | not measured |
+| `1`, `1.0`, `01` as text | three | not measured | three | not measured | three |
+| empty cell | row left out | row left out | row left out | level `--` (15.2) | counted |
+| the text `--` | row left out | row left out | row left out | level `--` | counted |
+| order of the levels | first appearance | first appearance | first appearance | sorted (15.2) | the sort option |
+
+- Argos follows this in the two-way, three-way and repeated measures ANOVA and the cross tabulation
+  (`indexed::factor_text`, `factor_index`). The one-way ANOVA and the rank tests of Argos take one column per group,
+  so they match no names. Discrete Frequency and the plots keep their own trimmed names.
+- Subjects of the repeated measures ANOVA: how Origin matches them is not measured; Argos trims them and keeps case.
+- A number and the same text in a Text & Numeric column are one level in `crosstab` (15.2); not measured elsewhere.
+- Case of letters outside ASCII is not measured (the script reaches Origin in another code page); Argos ignores it too.
+- The spelling Origin prints for a merged level was read in `crosstab` only (the first met); Argos does that everywhere.

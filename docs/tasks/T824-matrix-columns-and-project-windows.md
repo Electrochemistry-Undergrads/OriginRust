@@ -65,3 +65,7 @@ Closed but not counted by `dialog_open`, as they are no window that holds the ke
 
 - The Project Explorer's search text and sort order stay when another project is opened.
 - At millions of rows or columns the scroll offset itself is rounded (spec section 7a).
+- From about 4 million rows on, the column numbers shift at the end of the matrix; from about 40 million they are gone.
+- In a column wider than the window, the view does not follow the text that is typed when the cell's right end is out of
+  view. The value lands in the right cell.
+- The scroll bar lies over the lower half of the last row and the right edge of the last column and takes a click there.

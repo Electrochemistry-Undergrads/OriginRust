@@ -260,6 +260,21 @@ fn bridged_tools_give_the_numbers_of_the_command_line() {
     parity(&dir, "graphsummary", &["B", "C"], json!({"level": 90.0}), &["graphsummary", "--y", "B,C", "--level", "90"]);
     parity(&dir, "corr", &["A", "B", "C"], json!({"spearman": true}), &["corr", "--y", "A,B,C", "--spearman"]);
     parity(&dir, "mannwhitney", &["C", "D"], json!({}), &["mannwhitney", "--y", "C,D"]);
+    // T791: the pairwise comparisons of the rank tests.
+    parity(
+        &dir,
+        "kruskal",
+        &["B", "C", "D"],
+        json!({"dunn": true, "adjust": "holm"}),
+        &["kruskal", "--y", "B,C,D", "--dunn", "--adjust", "holm"],
+    );
+    parity(
+        &dir,
+        "friedman",
+        &["B", "C", "D"],
+        json!({"dunn": true, "nemenyi": true, "comparison_alpha": 0.1}),
+        &["friedman", "--y", "B,C,D", "--dunn", "--nemenyi", "--comparison-alpha", "0.1"],
+    );
     parity(
         &dir,
         "fft_filter",

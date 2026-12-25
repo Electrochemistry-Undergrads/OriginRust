@@ -1263,6 +1263,76 @@ fn anova2_runs_on_indexed_and_raw_data_and_reports_origins_sums_of_squares() {
     assert!(!ok && err.contains("one level of factor A"), "{err}");
 }
 
+/// T791: indexed input and Dunn's and Nemenyi comparisons. The mileage table and its chi-square 12.59645, p 0.0056 are
+/// those of OriginLab's tutorial "Non-parametric Statistics Overview".
+#[test]
+fn the_rank_tests_take_indexed_data_and_compare_pairs() {
+    let dir = scratch("rank-comparisons");
+    let groups: [(&str, &[f64]); 4] = [
+        ("GMC", &[26.1, 28.4, 24.3, 26.2, 27.8, 30.6, 28.1]),
+        ("Infiniti", &[32.2, 34.3, 29.5, 35.6, 32.5, 30.2]),
+        ("Saab", &[24.5, 23.5, 26.4, 27.1, 29.9]),
+        ("Kia", &[28.4, 34.2, 29.5, 32.2]),
+    ];
+    let mut text = String::from("maker,mpg\n");
+    for (name, values) in groups {
+        for v in values {
+            text.push_str(&format!("{name},{v}\n"));
+        }
+    }
+    let path = dir.join("cars.csv");
+    std::fs::write(&path, text).unwrap();
+    let file = path.to_str().unwrap();
+
+    let (ok, out, err) =
+        argos(&["analyze", "kruskal", file, "--indexed", "--y", "maker,mpg", "--dunn", "--adjust", "holm"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("chi-square(3) = 12.6") && out.contains("p = 0.005596"), "{out}");
+    assert!(out.contains("Dunn's test of the 6 pairs (p-values adjusted by Holm)"), "{out}");
+    // Infiniti minus GMC: mean rank difference 10.05, Holm p 0.02688.
+    assert!(out.contains("Infiniti GMC: mean rank difference 10.05, p = 0.02688, significant"), "{out}");
+    let figure = dir.join("pairs.svg");
+    let plot = ["--comparison-plot", figure.to_str().unwrap()];
+    let args = ["analyze", "kruskal", file, "--indexed", "--y", "maker,mpg", "--dunn", plot[0], plot[1]];
+    let (ok, _, err) = argos(&args);
+    assert!(ok, "{err}");
+    assert!(std::fs::read_to_string(&figure).unwrap().contains("Infiniti"));
+    let (ok, _, err) = argos(&["analyze", "kruskal", file, "--indexed", "--y", "maker,mpg", plot[0], plot[1]]);
+    assert!(!ok && err.contains("--dunn"), "{err}");
+    let (ok, out, err) = argos(&["analyze", "mediantest", file, "--indexed", "--y", "maker,mpg", "--dunn"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("adjusted by Bonferroni") && out.contains("p = 0.03226"), "{out}");
+    let (ok, _, err) = argos(&["analyze", "mannwhitney", file, "--indexed", "--y", "maker,mpg"]);
+    assert!(!ok && err.contains("exactly two groups") && err.contains("has 4"), "{err}");
+    let (ok, _, err) = argos(&["analyze", "kruskal", file, "--indexed", "--y", "maker,mpg", "--adjust", "holm"]);
+    assert!(!ok && err.contains("--dunn"), "{err}");
+    let (ok, _, err) = argos(&["analyze", "kruskal", file, "--y", "mpg,mpg", "--comparison-alpha", "0.1"]);
+    assert!(!ok && err.contains("--dunn"), "{err}");
+
+    let mut text = String::from("drug,score,who\n");
+    let blocks = [[31, 27, 24], [31, 28, 18], [45, 29, 46], [21, 18, 48], [42, 36, 24], [32, 17, 40], [29, 29, 29]];
+    for (who, row) in blocks.iter().enumerate() {
+        for (drug, score) in ["a", "b", "c"].iter().zip(row) {
+            text.push_str(&format!("{drug},{score},s{who}\n"));
+        }
+    }
+    let path = dir.join("blocks.csv");
+    std::fs::write(&path, &text).unwrap();
+    let file = path.to_str().unwrap();
+    let args = ["analyze", "friedman", file, "--indexed", "--y", "drug,score,who", "--nemenyi", "--dunn"];
+    let (ok, out, err) = argos(&args);
+    assert!(ok, "{err}");
+    assert!(out.contains("in 7 blocks") && out.contains("Nemenyi test of the 3 pairs"), "{out}");
+    assert!(out.contains("Dunn's test of the 3 pairs"), "{out}");
+    std::fs::write(&path, format!("{text}a,1,extra\n")).unwrap();
+    let (ok, _, err) = argos(&args);
+    assert!(!ok && err.contains("balanced") && err.contains("subject extra has no number for b"), "{err}");
+    // One subject on two rows: what is missing is a second subject, not a second row.
+    std::fs::write(&path, "drug,score,who\na,1,p\nb,2,p\n").unwrap();
+    let (ok, _, err) = argos(&args);
+    assert!(!ok && err.contains("needs at least two subjects"), "{err}");
+}
+
 #[test]
 fn rank_tests_and_correlation_run_from_the_command_line() {
     let dir = scratch("ranks");

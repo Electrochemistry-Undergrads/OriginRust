@@ -183,10 +183,11 @@ pub(super) fn indexed_groups<'a>(
     sheet: &'a Worksheet,
     columns: &[ColumnId],
     rows: RowRange,
+    what: &str,
 ) -> Result<(Vec<Input<'a>>, usize), AnalysisError> {
     let &[factor, data] = columns else {
         return Err(AnalysisError::BadOption(format!(
-            "the one-way ANOVA with indexed data needs two columns (factor, data), {} were chosen",
+            "{what} with indexed data needs two columns (factor, data), {} were chosen",
             columns.len()
         )));
     };
@@ -204,9 +205,9 @@ pub(super) fn indexed_groups<'a>(
         RowRange::All => (0, len - 1),
         RowRange::Rows(..) => resolve_rows(rows, &cy.short_name, &[], len)?,
         RowRange::XBetween(..) => {
-            return Err(AnalysisError::BadOption(
-                "the one-way ANOVA with indexed data has no X column to limit; choose rows with a row range".into(),
-            ));
+            return Err(AnalysisError::BadOption(format!(
+                "{what} with indexed data has no X column to limit; choose rows with a row range"
+            )));
         }
     };
     let mut place: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
@@ -229,24 +230,26 @@ pub(super) fn indexed_groups<'a>(
     if groups.is_empty() {
         return Err(AnalysisError::Empty(cy.short_name.clone()));
     }
-    let inputs = groups
-        .into_iter()
-        .map(|(level, y)| Input {
-            id: cy.id,
-            short: level.clone(),
-            label: level.clone(),
-            name: level,
-            units: cy.units.clone(),
-            x_name: "Row".into(),
-            x_short: "Row".into(),
-            x_units: String::new(),
-            x: Vec::new(),
-            first: 0,
-            last: y.len() - 1,
-            y: Cow::Owned(y),
-        })
-        .collect();
+    let inputs = groups.into_iter().map(|(level, y)| level_input(cy, level, y)).collect();
     Ok((inputs, left_out))
+}
+
+/// The numbers of one level of indexed data as an input, named by the level.
+pub(super) fn level_input<'a>(data: &Column, level: String, y: Vec<f64>) -> Input<'a> {
+    Input {
+        id: data.id,
+        short: level.clone(),
+        label: level.clone(),
+        name: level,
+        units: data.units.clone(),
+        x_name: "Row".into(),
+        x_short: "Row".into(),
+        x_units: String::new(),
+        x: Vec::new(),
+        first: 0,
+        last: y.len().saturating_sub(1),
+        y: Cow::Owned(y),
+    }
 }
 
 impl Project {
@@ -258,7 +261,7 @@ impl Project {
         rows: RowRange,
     ) -> Result<Vec<String>, AnalysisError> {
         let (_, sheet, _) = self.locate(factor).ok_or(AnalysisError::NoSuchColumn(factor))?;
-        Ok(indexed_groups(sheet, &[factor, data], rows)?.0.into_iter().map(|i| i.name).collect())
+        Ok(indexed_groups(sheet, &[factor, data], rows, "the one-way ANOVA")?.0.into_iter().map(|i| i.name).collect())
     }
 }
 

@@ -333,7 +333,7 @@ reports have a table of descriptive statistics, a table of ranks and a table of 
 numbers in one table row per test and in the result sheet. Missing values are ignored. Ranks: tied numbers get the
 mean of the ranks they span (the "tie correction" of the variance below is then needed and was confirmed).
 
-**Mann-Whitney** (`mwtest`; only the raw form, one column per sample, is taken; Origin also has indexed data).
+**Mann-Whitney** (`mwtest`; raw form, one column per sample, or indexed, section 8.1).
 `R1` is the rank sum of the first sample in the pooled ranks, `U = R1 - n1 (n1 + 1) / 2` (Origin prints the U of the
 first sample, not the smaller one). Normal approximation: mean `n1 n2 / 2`, variance
 `n1 n2 / 12 ((N + 1) - sum(t^3 - t) / (N (N - 1)))`, continuity correction 0.5. The printed Z is
@@ -366,13 +366,55 @@ two-sided twice the smaller, at most 1; the runs agree to 1e-9, including ties a
 nothing to rank, Origin prints T = 0, no Z and p = 1; Argos says so in a sentence. Origin's normal tail gives 0 beyond
 about 8 standard deviations, ours is exact there (compared with an absolute 1e-12).
 
-**Kruskal-Wallis** (`kwanova`; raw form, one column per group). `H = 12 / (N (N + 1)) sum(R_i^2 / n_i) - 3 (N + 1)`
+**Kruskal-Wallis** (`kwanova`; raw form, one column per group, or indexed, section 8.1). `H = 12 / (N (N + 1)) sum(R_i^2 / n_i) - 3 (N + 1)`
 divided by `1 - sum(t^3 - t) / (N^3 - N)`; chi-squared with k - 1 degrees of freedom. A group of one number is
 allowed. If all numbers are equal H = 0 and p = 1. Origin has no exact option, and none is built.
 
 Argos's tools: `Tool::MannWhitney` (tail, exact, alpha), `Tool::SignedRank` (one-sample with the median, or paired;
 tail; whether to decide with the exact p; alpha) and `Tool::KruskalWallis`; sheets `MannWhitney1`, `SignedRank1`,
 `KruskalWallis1`. Each gives a sentence with the statistic, p-value and decision.
+
+### 8.1 Indexed input and pairwise comparisons (T791; published dialogs, textbook formulas, not measured)
+
+**Indexed input** (Mann-Whitney, two-sample Kolmogorov-Smirnov, Kruskal-Wallis, median test, Friedman). Origin's
+dialogs call it "Input Data Form". A factor column (text or numbers) and a data column; the groups are the levels in
+the order they first appear, as in the ANOVAs. Rows without a level or without a number are left out and counted in a
+note. The two-sample tests need exactly two levels. Friedman takes a factor, a data and a subject column: every
+subject needs exactly one number for every level (rows with all three cells empty are skipped), else the run is
+refused and names the row, or the subject and the level; one level or one subject is refused too. The numbers are turned into one group per level before the
+test runs, so raw and indexed runs give the same numbers. Raw stays Argos's default (Origin's is Indexed); the
+window starts Indexed when the chosen columns can only be indexed data, with a selected text column as the factor.
+The Friedman window starts Indexed when three columns (chosen, or the whole sheet) hold one pair that crosses like a
+factor and a subject (no pair of levels twice, more than half of the pairs filled), one of the two text and the third
+column numbers; the factor is the one of the pair with fewer levels. With as many levels in both, or two such pairs,
+it starts Raw, because a swapped balanced design would run without a refusal. Switched to Indexed by hand, unclear
+boxes show the columns in turn, the X column first.
+
+**Multiple comparisons** (Origin's group of the same name; off by default), all pairs in the order (1,2), (1,3),
+(2,3), (1,4), ..., named "later earlier", differences later minus earlier, with a level of their own (default 0.05).
+They are listed whether or not the test itself is significant.
+
+- **Dunn's test** after Kruskal-Wallis and the median test, on the ranks of all numbers together:
+  `z = (mean rank j - mean rank i) / sqrt((N (N + 1) / 12 - sum(t^3 - t) / (12 (N - 1))) (1 / n_i + 1 / n_j))`,
+  two-sided normal p. After Friedman: the mean ranks within blocks and the standard error `sqrt(k (k + 1) / (6 n))`
+  (on rank sums `sqrt(n k (k + 1) / 6)`).
+- **p adjustment** of Dunn's test: Bonferroni (default), Holm or none. Origin's help does not say what it uses. The
+  sheet shows the adjusted p ("Prob") and the plain one ("Unadjusted Prob"); "Sig" is judged on the adjusted one.
+- **Wilcoxon-Nemenyi-McDonald-Thompson** (Friedman only, large-sample form): `q = |R_i - R_j| / sqrt(n k (k + 1) / 12)`
+  from the rank sums, p from the studentized range of k means with infinite degrees of freedom.
+- **Ties.** Kruskal-Wallis's and the median test's Dunn correct for tied ranks (formula above). The Friedman
+  comparisons do not, as Origin's Friedman statistic does not (section 10).
+
+Sheet columns of a block: "Dunn comparison" or "Nemenyi comparison" (the pair), "MeanRankDiff", "SE", "Z Value" or
+"q Value", "Prob", "Unadjusted Prob" (Dunn), "Sig". A report with comparisons offers the Multiple Comparisons Plot
+(Origin's "Paired Comparison Plot"): the groups' own numbers (means, box, violin or points, section T64) with the
+brackets from the first block (Friedman with both tests: Dunn's). At most as many groups are compared as in the
+one-way ANOVA. Command line: `--indexed`, `--dunn`, `--adjust bonferroni|holm|none`, `--nemenyi`,
+`--comparison-alpha`, `--comparison-plot`; MCP the same options of `analyze`.
+
+Checked: Dunn and Nemenyi against numpy, statsmodels and scipy (`tests/reference_rank_comparisons.rs`); the mileage
+table of OriginLab's tutorial gives its printed chi-square 12.59645, p 0.0056. Not measured: Origin's p adjustment,
+its handling of ties in the comparisons, its sheet layout and its comparison plot.
 
 ## 9 Correlation coefficients
 
@@ -502,7 +544,8 @@ and `Tool::RowStatistics`; result sheets `SignTest1`, `KolmogorovSmirnov1`, `Med
 `Grubbs1`, `Dixon1`; command line `analyze sign | ks2 | mediantest | friedman | grubbs | dixon | rowstats`; menu
 entries Statistics > Nonparametric Tests > Two Sample Kolmogorov-Smirnov Test, Mood's Median Test, Friedman ANOVA,
 Paired Sample Sign Test and Statistics > Descriptive Statistics > Statistics on Rows, Grubbs Test, Dixon's Q-test
-(labels from the X-Function descriptions). Not done: the indexed input forms, the outlier box plot (`box`),
+(labels from the X-Function descriptions). Indexed input of the two-sample Kolmogorov-Smirnov,
+median and Friedman tests and the comparisons: section 8.1. Not done: the outlier box plot (`box`),
 Origin's report layout, outlier tests that remove several points in turn.
 
 ## 11 Holm comparisons of the one-way ANOVA
@@ -4065,8 +4108,7 @@ Not verified or not done:
   ANOVA (three-way and repeated measures ANOVA and partial correlation are sections 24 to 26), scatter matrices and confidence ellipses, outlier tests other than Grubbs and
   Dixon, Chen-Shapiro and Cramer-von Mises are not built (the Friedman, median, sign and two-sample
   Kolmogorov-Smirnov tests and the Grubbs and Dixon tests are in section 10).
-- Mann-Whitney and Kruskal-Wallis take one column per sample; Origin's indexed form (a group column and a
-  data column) is not offered. The correlation matrices of Origin's pwks/swks/kwks sheets are inside Argos's one
+- Indexed input and the pairwise comparisons of the rank tests (section 8.1) are not measured. The correlation matrices of Origin's pwks/swks/kwks sheets are inside Argos's one
   result sheet, not separate sheets.
 - Origin's empty-cell two-way table and its cell statistics for
   unsorted data differ from ours (see the sections) and were not copied.

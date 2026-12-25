@@ -69,6 +69,18 @@ pub fn comparison_plot_request(tool: &AnalyzeTool) -> Result<Option<crate::analy
             }
             (plot, "anova")
         }
+        AnalyzeTool::Kruskal { plot, comparisons, .. } | AnalyzeTool::Mediantest { plot, comparisons, .. } => {
+            if plot.comparison_plot.is_some() && !comparisons.dunn {
+                bail!("--comparison-plot needs the pairwise comparisons: add --dunn");
+            }
+            (plot, "rank test")
+        }
+        AnalyzeTool::Friedman { plot, comparisons, nemenyi, .. } => {
+            if plot.comparison_plot.is_some() && !comparisons.dunn && !nemenyi {
+                bail!("--comparison-plot needs the pairwise comparisons: add --dunn or --nemenyi");
+            }
+            (plot, "Friedman")
+        }
         // Two-sample and paired tests give a multiple comparisons plot, a one-sample test a significance plot (T519).
         AnalyzeTool::Ttest { plot, .. } => (plot, "t-test"),
         AnalyzeTool::Anova2 { plot, comparison, no_interaction, .. } => {
@@ -1347,9 +1359,10 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 },
             )
         }
-        AnalyzeTool::Mannwhitney { target, tail, exact, alpha } => {
-            (target, Job::Tool(Tool::MannWhitney(analysis::MannWhitneySpec { tail: tail_of(tail), exact, alpha })))
-        }
+        AnalyzeTool::Mannwhitney { target, tail, exact, indexed, alpha } => (
+            target,
+            Job::Tool(Tool::MannWhitney(analysis::MannWhitneySpec { tail: tail_of(tail), exact, alpha, indexed })),
+        ),
         AnalyzeTool::Signrank { target, test, median, tail, asymptotic, alpha } => {
             let kind = match test {
                 SignRankKindArg::OneSample => analysis::SignedRankKind::OneSample { median },
@@ -1426,17 +1439,20 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
         AnalyzeTool::Sign { target, tail, alpha } => {
             (target, Job::Tool(Tool::SignTest(analysis::SignTestSpec { tail: tail_of(tail), alpha })))
         }
-        AnalyzeTool::Ks2 { target, tail, alpha } => {
-            (target, Job::Tool(Tool::KsTwoSample(analysis::KsTwoSampleSpec { tail: tail_of(tail), alpha })))
+        AnalyzeTool::Ks2 { target, tail, indexed, alpha } => {
+            (target, Job::Tool(Tool::KsTwoSample(analysis::KsTwoSampleSpec { tail: tail_of(tail), alpha, indexed })))
         }
-        AnalyzeTool::Mediantest { target, alpha } => {
-            (target, Job::Tool(Tool::MedianTest(analysis::MedianTestSpec { alpha })))
+        AnalyzeTool::Mediantest { target, indexed, comparisons, alpha, .. } => {
+            let comparisons = rank_comparisons(&comparisons, false)?;
+            (target, Job::Tool(Tool::MedianTest(analysis::MedianTestSpec { alpha, indexed, comparisons })))
         }
-        AnalyzeTool::Friedman { target, alpha } => {
-            (target, Job::Tool(Tool::Friedman(analysis::FriedmanSpec { alpha })))
+        AnalyzeTool::Friedman { target, indexed, comparisons, nemenyi, alpha, .. } => {
+            let comparisons = rank_comparisons(&comparisons, nemenyi)?;
+            (target, Job::Tool(Tool::Friedman(analysis::FriedmanSpec { alpha, indexed, comparisons, nemenyi })))
         }
-        AnalyzeTool::Kruskal { target, alpha } => {
-            (target, Job::Tool(Tool::KruskalWallis(analysis::KruskalWallisSpec { alpha })))
+        AnalyzeTool::Kruskal { target, indexed, comparisons, alpha, .. } => {
+            let comparisons = rank_comparisons(&comparisons, false)?;
+            (target, Job::Tool(Tool::KruskalWallis(analysis::KruskalWallisSpec { alpha, indexed, comparisons })))
         }
         AnalyzeTool::Corr { target, spearman, kendall, no_pearson, listwise, alpha } => (
             target,
@@ -2577,6 +2593,24 @@ fn no_x_range(target: &TargetArgs, tool: &str) -> Result<()> {
         bail!("{tool} has no X column to limit, so --x-range cannot be used with it; choose rows with --rows");
     }
     Ok(())
+}
+
+/// The comparisons of a rank test as the command line gives them; `other` is a second kind of comparison (Nemenyi)
+/// that also uses `--comparison-alpha`.
+fn rank_comparisons(args: &DunnArgs, other: bool) -> Result<analysis::RankComparisons> {
+    if args.comparison_alpha.is_some() && !args.dunn && !other {
+        bail!("--comparison-alpha is the level of the pairwise comparisons; ask for them with --dunn");
+    }
+    let default = analysis::RankComparisons::default();
+    Ok(analysis::RankComparisons {
+        dunn: args.dunn,
+        adjust: match args.adjust {
+            None | Some(AdjustArg::Bonferroni) => analysis::PAdjust::Bonferroni,
+            Some(AdjustArg::Holm) => analysis::PAdjust::Holm,
+            Some(AdjustArg::None) => analysis::PAdjust::None,
+        },
+        alpha: args.comparison_alpha.unwrap_or(default.alpha),
+    })
 }
 
 /// Sorting and filtering work on all rows and columns of a sheet; refuse the options that choose

@@ -503,7 +503,10 @@ fn group_geometry(
         Some(p) if p.radar => {
             polar::radar_axis(pds[i].plots.first().and_then(|pd| pd.spokes.as_deref()).unwrap_or(&[]))
         }
-        Some(p) => polar::angle_axis(axis, p.angle_unit),
+        Some(p) => match crate::wind_rose::compass(&g.layers[i]) {
+            Some(names) => polar::radar_axis(&names),
+            None => polar::angle_axis(axis, p.angle_unit),
+        },
         None => polar::angle_axis(axis, argos_core::graph::AngleUnit::Degrees),
     };
     // The scale of the three axes of a ternary layer.
@@ -1230,6 +1233,7 @@ fn layer_scene(
         let start = out.len();
         polar::draw_radius_axis(out, ya, &yp, geom, m);
         rec(objects, out, start, ObjectKind::YAxis, &[]);
+        crate::wind_rose::draw_calms(out, project, layer, pds, geom, &xp.labels, m);
         if layer.display.data_on_top {
             scene.underlay_len = out.len();
             scene.data_on_top = true;

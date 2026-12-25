@@ -37,6 +37,8 @@ pub struct PolarMap {
     /// "Center at Zero", on by default for polar graphs, spec 14.18). A radar chart puts the lower
     /// limit at the centre.
     pub zero_centred: bool,
+    /// The part of the radius left empty in the middle, where radius 0 stands (a wind rose's calm circle).
+    pub hole: f64,
 }
 
 impl PolarMap {
@@ -57,6 +59,7 @@ impl PolarMap {
             radar: p.radar,
             circle: if p.radar { 360.0 } else { p.angle_unit.circle() },
             zero_centred: !p.radar,
+            hole: if p.hole.is_finite() && !p.radar { p.hole.clamp(0.0, 0.9) } else { 0.0 },
         }
     }
 

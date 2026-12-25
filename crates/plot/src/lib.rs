@@ -427,7 +427,7 @@ impl LayerGeometry {
     pub(crate) fn radius_unit(&self, r: f64) -> f64 {
         match &self.polar {
             Some(map) if map.zero_centred && self.y.scale == ScaleKind::Linear && self.y.max > 0.0 => {
-                r.abs() / self.y.max
+                map.hole + (1.0 - map.hole) * r.abs() / self.y.max
             }
             _ => self.y.to_unit(r),
         }
@@ -453,7 +453,7 @@ impl LayerGeometry {
         if let Some(map) = &self.polar {
             let (theta, u) = map.angle_and_unit(px, py);
             let r = if map.zero_centred && self.y.scale == ScaleKind::Linear {
-                u * self.y.max
+                (u - map.hole).max(0.0) / (1.0 - map.hole) * self.y.max
             } else {
                 self.y.from_unit(u)
             };

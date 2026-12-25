@@ -1,12 +1,16 @@
 //! Wind roses (T113, graphing spec "Wind rose"): each speed band is a plot of wedges, one per direction
 //! sector, piled on the bands plotted before it in the same layer. The layer is polar: X is the angle in
-//! degrees, Y the radius (frequency; a count for Raw Data).
+//! degrees, Y the radius (frequency; a count or a percent for Raw Data). Raw Data is binned here, from the
+//! columns, so the graph follows the data.
 
 use crate::data::PlotData;
-use crate::scene::{self, Item};
-use crate::{LayerGeometry, plots::line_stroke};
-use argos_core::Project;
-use argos_core::windrose::{WindRoseSpec, sector_of};
+use crate::fonts::TextMeasurer;
+use crate::scene::{self, Anchor, Item, Stroke};
+use crate::text::{self, ASCENT, DESCENT};
+use crate::{LayerGeometry, plots::line_stroke, polar};
+use argos_core::graph::{Font, Layer};
+use argos_core::windrose::{WindRoseSpec, bin_band, compass_names};
+use argos_core::{Column, Project};
 
 pub(crate) struct WindRoseData {
     /// The centre of each sector in degrees.
@@ -17,26 +21,35 @@ pub(crate) struct WindRoseData {
     pub base: Vec<f64>,
     /// The angular width of a sector in degrees.
     pub width: f64,
+    pub paddle: bool,
+    /// Raw Data with calms apart: all the calms (a count, or percent), and whether that is a percent.
+    pub calms: Option<(f64, bool)>,
 }
 
 impl WindRoseData {
     pub(crate) fn new(project: &Project, pd: &PlotData, spec: WindRoseSpec) -> WindRoseData {
         let rows = pd.start..pd.end;
-        let xcol = pd.plot.x.and_then(|id| project.numeric(id));
+        let numbers = |c: &Column| c.numeric_unmasked().map(std::borrow::Cow::into_owned);
+        let xcol = pd.plot.x.and_then(|id| project.column(id)).and_then(numbers).unwrap_or_default();
+        let mut calms = None;
         let (angles, values) = match spec.speed {
-            Some((lo, hi, closed)) => {
-                // Raw Data: the count of the rows in each sector and this band (Origin 2016's default
-                // Quantity to Compute, Count; measured by T324).
-                let n = spec.sectors.max(1);
-                let mut counts = vec![0usize; n];
-                for r in rows {
-                    let (Some(d), Some(&s)) = (xcol.and_then(|x| x.get(r)).copied(), pd.y.get(r)) else { continue };
-                    let Some(k) = sector_of(d, n).filter(|_| s.is_finite()) else { continue };
-                    if s >= lo && (s < hi || (closed && s <= hi)) {
-                        counts[k] += 1;
+            Some(_) => {
+                // Raw Data: the records of each sector and this band (Count is Origin 2016's default Quantity
+                // to Compute, measured by T324).
+                let (mut directions, mut speeds) = (Vec::new(), Vec::new());
+                // Filtered and masked rows are not records.
+                for r in pd.rows().filter(|r| !pd.mask.is_some_and(|m| m.contains(r))) {
+                    if let (Some(&d), Some(&v)) = (xcol.get(r), pd.y.get(r)) {
+                        directions.push(d);
+                        speeds.push(v);
                     }
                 }
-                ((0..n).map(|k| k as f64 * 360.0 / n as f64).collect(), counts.into_iter().map(|c| c as f64).collect())
+                let band = bin_band(&directions, &speeds, &spec);
+                if spec.calms {
+                    calms = Some((band.calms.iter().sum(), spec.percent));
+                }
+                let n = band.values.len();
+                ((0..n).map(|k| k as f64 * 360.0 / n as f64).collect(), band.values)
             }
             None => {
                 // Binned Data: one sector per row; numeric directions as given, others spread evenly.
@@ -45,7 +58,7 @@ impl WindRoseData {
                 let angles: Vec<f64> = rows
                     .iter()
                     .enumerate()
-                    .map(|(k, &r)| match xcol.and_then(|x| x.get(r)).copied().filter(|d| d.is_finite()) {
+                    .map(|(k, &r)| match xcol.get(r).copied().filter(|d| d.is_finite()) {
                         Some(d) => d.rem_euclid(360.0),
                         None => k as f64 * 360.0 / n as f64,
                     })
@@ -63,7 +76,7 @@ impl WindRoseData {
             (360.0 / angles.len().max(1) as f64).min(22.5)
         };
         let base = vec![0.0; values.len()];
-        WindRoseData { angles, values, base, width }
+        WindRoseData { angles, values, base, width, paddle: spec.paddle, calms }
     }
 
     /// The span on the angle axis (`x`) or the radius axis.
@@ -93,7 +106,7 @@ pub(crate) fn pile(plots: &mut [PlotData]) {
     }
 }
 
-/// The wedges of one band.
+/// The wedges, or paddles, of one band.
 pub(crate) fn draw(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
     let Some(w) = &pd.wind_rose else { return };
     let stroke = line_stroke(&pd.plot.line);
@@ -101,11 +114,34 @@ pub(crate) fn draw(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
         if v.is_nan() || v <= 0.0 {
             continue;
         }
+        let mut d = String::new();
+        if let (true, Some(map)) = (w.paddle, &geom.polar) {
+            // Origin's Paddle: every block is as wide as a sector's wedge at its start on the calm circle;
+            // without a calm circle that is no width, and the paddles show as lines.
+            let half = map.hole * map.radius * (w.width.min(180.0) / 2.0).to_radians().sin();
+            let (sin, cos) = map.direction(c).sin_cos();
+            let at = |r: f64, side: f64| {
+                let r = geom.radius_unit(r) * map.radius;
+                (map.cx + r * cos + side * half * sin, map.cy - r * sin + side * half * cos)
+            };
+            if half > 0.0 {
+                for (k, (x, y)) in [at(b, -1.0), at(b + v, -1.0), at(b + v, 1.0), at(b, 1.0)].into_iter().enumerate() {
+                    if k == 0 { scene::move_to(&mut d, x, y) } else { scene::line_to(&mut d, x, y) }
+                }
+                d.push('Z');
+                out.push(Item::Path { d, fill: Some(pd.plot.symbol.color), stroke: Some(stroke.clone()) });
+            } else {
+                let ((x0, y0), (x1, y1)) = (at(b, 0.0), at(b + v, 0.0));
+                scene::move_to(&mut d, x0, y0);
+                scene::line_to(&mut d, x1, y1);
+                out.push(Item::Path { d, fill: None, stroke: Some(Stroke::solid(pd.plot.symbol.color, 2.0)) });
+            }
+            continue;
+        }
         let (a0, a1) = (c - w.width / 2.0, c + w.width / 2.0);
         // The arcs, sampled every degree or so.
         let steps = (w.width.ceil() as usize).max(4);
         let at = |k: usize| a0 + (a1 - a0) * k as f64 / steps as f64;
-        let mut d = String::new();
         for k in 0..=steps {
             let (x, y) = geom.data_to_page(at(k), b + v);
             if k == 0 { scene::move_to(&mut d, x, y) } else { scene::line_to(&mut d, x, y) }
@@ -116,5 +152,56 @@ pub(crate) fn draw(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
         }
         d.push('Z');
         out.push(Item::Path { d, fill: Some(pd.plot.symbol.color), stroke: Some(stroke.clone()) });
+    }
+}
+
+/// The compass names round a wind rose layer, or `None` for the angles in degrees.
+pub(crate) fn compass(layer: &Layer) -> Option<Vec<String>> {
+    let labels = layer.plots.iter().find_map(|p| p.decor.wind_rose)?.labels;
+    (labels > 0).then(|| compass_names(labels))
+}
+
+/// A count as it is, a percent with up to two decimals.
+fn quantity(v: f64, percent: bool) -> String {
+    if percent {
+        let s = format!("{v:.2}");
+        format!("{}%", s.trim_end_matches('0').trim_end_matches('.'))
+    } else {
+        format!("{v}")
+    }
+}
+
+/// The calms of a Raw Data wind rose: the calm circle with its number, and below the graph at the left
+/// "Calms: n" and the direction column's name (Origin's page, measured).
+pub(crate) fn draw_calms(
+    out: &mut Vec<Item>,
+    project: &Project,
+    layer: &Layer,
+    pds: &[PlotData],
+    geom: &LayerGeometry,
+    font: &Font,
+    m: &dyn TextMeasurer,
+) {
+    let Some(map) = geom.polar else { return };
+    let calms = pds.iter().find_map(|pd| Some((pd.wind_rose.as_ref()?.calms?, pd.plot.x)));
+    let hole = map.hole * map.radius;
+    if hole > 0.0 && pds.iter().any(|pd| pd.wind_rose.is_some()) {
+        let mut d = String::new();
+        polar::circle(&mut d, map.cx, map.cy, hole);
+        out.push(Item::Path { d, fill: None, stroke: Some(Stroke::solid(font.color, layer.x_axis.line_width_pt)) });
+    }
+    let Some(((n, percent), x)) = calms else { return };
+    let line = (ASCENT + DESCENT) * font.size_pt;
+    if hole > 0.0 {
+        // Small enough to stand inside the circle.
+        let size = font.size_pt.min(hole * 0.42);
+        for (text, dy) in [("Calms:".to_string(), -0.15), (quantity(n, percent), 0.95)] {
+            text::place(out, m, &text, font, size, (map.cx, map.cy + dy * size), Anchor::Middle, 0.0);
+        }
+    }
+    let at = (map.cx - 1.55 * map.radius, map.cy + map.radius + 1.6 * line);
+    text::place_literal(out, m, &format!("Calms: {}", quantity(n, percent)), font, at);
+    if let Some(name) = x.and_then(|id| project.column(id)).map(Column::display_name) {
+        text::place_literal(out, m, name, font, (at.0, at.1 + line));
     }
 }

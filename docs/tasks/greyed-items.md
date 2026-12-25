@@ -12,7 +12,7 @@ Convert to Standard Font Size stays grey (`N`): Origin offers it only for graphs
 Listed at commit `23ac847` (2026-11-15, `main` after T55) in the paused cloud session;
 recounted against its package tags during recovery.
 Formatting and layer gaps were checked in source during recovery; other labels retain the
-original inventory baseline. This is not a new runtime audit. **65 greyed items: 41 in the menu bar, 0 on the toolbars, 24 in context menus.** (On 2026-12-01 the 11 items that depend on OriginLab's websites or help were taken out of the menus, and Help > Check for Updates... now updates Argos through the installer.)
+original inventory baseline. This is not a new runtime audit. **52 greyed items: 38 in the menu bar, 0 on the toolbars, 14 in context menus.** (On 2026-12-01 the 11 items that depend on OriginLab's websites or help were taken out of the menus, and Help > Check for Updates... now updates Argos through the installer.)
 
 ## How to read and keep this file
 
@@ -83,13 +83,13 @@ Generated from the tagged lines below by `python3 tools/greyed-count.py --write`
 | `B11` | 0 |
 | `B12` | 0 |
 | `B13` | 2 |
-| `B14` | 26 |
+| `B14` | 13 |
 | `B15` | 1 |
 | `B16` | 15 |
 | `N` | 11 |
 <!-- greyed-count:packages:end -->
 
-Briefs (`T`) hold 3 items, backlog packages (`B`) 51, not planned (`N`) 11.
+Briefs (`T`) hold 3 items, backlog packages (`B`) 38, not planned (`N`) 11.
 
 Counts are **locations**, not unique capabilities: the same command in a toolbar and a context
 menu counts twice; window qualifiers on one line do not multiply it. Retag items when ownership
@@ -147,7 +147,7 @@ changes. The baseline labels remain open until implementation or a documented re
 - `B6` Snap to Grid · Merge cells [Workbook]
 
 ### Layout
-- `B14` Set Picture Holder · Clear Picture Holder · New Table... · Global Speed Control [Layout]
+- `B14` Global Speed Control [Layout]
 
 ### Window
 - `B6` Split [Workbook]
@@ -167,5 +167,5 @@ changes. The baseline labels remain open until implementation or a documented re
 No greyed item was found in the label-cell menu or the Integrate gadget menu.
 
 ### Layout page
-- `B14` Paste · Paste Link · Paste Link Transpose · Insert Images From Files... · Insert OLE Object · Copy Format · Save Format as Theme... · New Table... [Page]
-- `B14` Paste · Paste Link · Paste Link Transpose · Insert Images From Files... · Insert OLE Object · Copy Format · Save Format as Theme... · Print View · Copy Page · Global Speed Control [Ground]
+- `B14` Insert OLE Object · Copy Format · Save Format as Theme... [Page]
+- `B14` Insert OLE Object · Copy Format · Save Format as Theme... · Print View · Global Speed Control [Ground]

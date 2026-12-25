@@ -697,6 +697,25 @@ mod tests {
         save(&p, &path).unwrap();
     }
 
+    /// T810: the format strings of a column and of an axis are saved as typed.
+    #[test]
+    fn round_trip_keeps_custom_formats() {
+        use argos_core::format::{FormatCode, NumberFormat};
+        let dir = TempDir::new("custom-formats");
+        let path = dir.file("demo.argos");
+        let mut p = sample();
+        let column = p.workbooks().next().unwrap().sheets[0].columns[1].id;
+        let format = NumberFormat::Custom(FormatCode::new("# ##/## \"km\"").unwrap());
+        p.column_mut(column).unwrap().format = format;
+        let graph = p.add_graph(argos_core::template::Template::Line);
+        let tick = argos_core::graph::TickFormat::Custom(FormatCode::new("#/4 \"pi\"").unwrap());
+        p.graph_mut(graph).unwrap().layers[0].x_axis.tick_format = tick;
+        save(&p, &path).unwrap();
+        let back = load(&path).unwrap();
+        assert_eq!(back.column(column).unwrap().format, format);
+        assert_eq!(back.graph(graph).unwrap().layers[0].x_axis.tick_format, tick);
+    }
+
     /// T426: a project big enough for the parallel save (several threads, merged in order) reads back
     /// equal, with every member in the order of a one-thread save.
     #[test]

@@ -1653,6 +1653,7 @@ pub(crate) fn date_axis<'p, 'a: 'p>(axis: &Axis, pds: impl IntoIterator<Item = &
     let pattern = pds.into_iter().find_map(|pd| match pd.x_format {
         Some(NumberFormat::Date(d) | NumberFormat::DateTime(d, _)) => Some(d),
         Some(NumberFormat::Time(_)) => Some(DatePattern::default()),
+        Some(NumberFormat::Custom(code)) if code.is_date_time() => Some(DatePattern::default()),
         _ => None,
     })?;
     let mut drawn = axis.clone();

@@ -1,13 +1,14 @@
 //! Turning numbers into text for worksheet cells and tick labels.
 
 use crate::datetime::{self, DatePattern, TimePattern};
+use argos_expr::numfmt;
 use serde::{Deserialize, Serialize};
 
+use argos_expr::digits::group_thousands;
 pub use argos_expr::digits::{
     EngineeringDigits, fixed_shortest_half_up, format_engineering, format_full_precision, format_general,
     format_origin_digits, format_scientific, format_scientific_auto, format_significant,
 };
-use argos_expr::digits::{group_thousands, trim_zeros};
 
 /// How a month or weekday name is written (Origin offers a short, a full and a one-letter form).
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -44,6 +45,64 @@ impl NameStyle {
             NameStyle::Full => name.to_string(),
             NameStyle::Letter => name[..1].to_string(),
         }
+    }
+}
+
+/// A custom format string (`argos_expr::numfmt`), interned so that the formats stay `Copy`.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub struct FormatCode(&'static str);
+
+/// The most different strings the process keeps.
+const MAX_CODES: usize = 10_000;
+
+fn intern(code: &str) -> Option<&'static str> {
+    static CODES: std::sync::Mutex<std::collections::BTreeSet<&'static str>> =
+        std::sync::Mutex::new(std::collections::BTreeSet::new());
+    let mut codes = CODES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(&c) = codes.get(code) {
+        return Some(c);
+    }
+    if codes.len() >= MAX_CODES || code.len() > 4 * numfmt::MAX_LEN {
+        return None;
+    }
+    let c: &'static str = Box::leak(code.into());
+    codes.insert(c);
+    Some(c)
+}
+
+impl FormatCode {
+    /// The code of a format string that can be read; the error says why it cannot.
+    pub fn new(code: &str) -> Result<FormatCode, String> {
+        let code = code.trim();
+        numfmt::parse(code)?;
+        intern(code).map(FormatCode).ok_or_else(|| "too many different custom formats".to_string())
+    }
+
+    pub fn as_str(self) -> &'static str {
+        self.0
+    }
+
+    pub fn is_date_time(self) -> bool {
+        numfmt::parse(self.0).is_ok_and(|f| f.is_date_time())
+    }
+
+    /// The value as this format shows it; a format of a newer build that cannot be read gives the
+    /// General text.
+    pub fn format(self, v: f64) -> String {
+        numfmt::parse(self.0).map_or_else(|_| format_general(v, 9), |f| f.format(v, numfmt::Rules::Display))
+    }
+}
+
+impl Serialize for FormatCode {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(self.0)
+    }
+}
+
+impl<'de> Deserialize<'de> for FormatCode {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let code = String::deserialize(d)?;
+        intern(&code).map(FormatCode).ok_or_else(|| serde::de::Error::custom("a custom format is too long"))
     }
 }
 
@@ -97,6 +156,8 @@ pub enum NumberFormat {
     Time(TimePattern),
     /// The number is a date with a time of day, shown as `2026-11-11 13:45:10`.
     DateTime(DatePattern, TimePattern),
+    /// Origin's Custom Display: the format string typed in Column Properties.
+    Custom(FormatCode),
 }
 
 impl NumberFormat {
@@ -138,12 +199,17 @@ impl NumberFormat {
             NumberFormat::Date(d) => datetime::format_date(v, d),
             NumberFormat::Time(t) => datetime::format_time(v, t),
             NumberFormat::DateTime(d, t) => datetime::format_date_time(v, d, t),
+            NumberFormat::Custom(code) => code.format(v),
         }
     }
 
     /// True for the date, time and date-time formats.
     pub fn is_date_time(&self) -> bool {
-        matches!(self, NumberFormat::Date(_) | NumberFormat::Time(_) | NumberFormat::DateTime(..))
+        match self {
+            NumberFormat::Date(_) | NumberFormat::Time(_) | NumberFormat::DateTime(..) => true,
+            NumberFormat::Custom(code) => code.is_date_time(),
+            _ => false,
+        }
     }
 }
 
@@ -1079,5 +1145,27 @@ mod tests {
         // Zero has no sign.
         assert_eq!(t(Hms, 0.0), "00:00:00");
         assert_eq!(t(ElapsedDhm, 0.0), "000:00:00");
+    }
+}
+
+#[cfg(test)]
+mod custom_tests {
+    use super::*;
+
+    #[test]
+    fn a_custom_format_shows_cells_and_is_saved_as_its_string() {
+        let code = FormatCode::new(" #.0% ").unwrap();
+        let format = NumberFormat::Custom(code);
+        assert_eq!(format.format(0.125), "12.5%");
+        assert_eq!(format.format(f64::NAN), "--");
+        let text = serde_json::to_string(&format).unwrap();
+        assert_eq!(text, r##"{"kind":"custom","digits":"#.0%"}"##);
+        assert_eq!(serde_json::from_str::<NumberFormat>(&text).unwrap(), format);
+        assert!(FormatCode::new("0.00").is_err());
+        // A string that this build cannot read (a newer file) shows as General.
+        let newer: NumberFormat = serde_json::from_str(r#"{"kind":"custom","digits":"Q9"}"#).unwrap();
+        assert_eq!(newer.format(0.125), "0.125");
+        assert!(NumberFormat::Custom(FormatCode::new("Dyyyy-MM-dd").unwrap()).is_date_time());
+        assert!(!format.is_date_time());
     }
 }

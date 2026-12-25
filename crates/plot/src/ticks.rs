@@ -3,6 +3,7 @@
 
 use argos_core::autorange::{self, LogTicks};
 use argos_core::datetime::{self, DatePattern, TimePattern};
+use argos_core::format::FormatCode;
 use argos_core::graph::{AutoRange, Axis, AxisBreak, ScaleKind, TickFormat};
 use argos_core::scales::FormulaTransform;
 use std::borrow::Cow;
@@ -681,7 +682,11 @@ fn resolve_linear(axis: &Axis, data: Option<(f64, f64)>, free: (bool, bool)) -> 
         }
     }
     let fixed_step = axis.major_step.filter(|s| s.is_finite() && *s > 0.0);
-    let date = matches!(axis.tick_format, TickFormat::DateTime(_));
+    let date = match axis.tick_format {
+        TickFormat::DateTime(_) => true,
+        TickFormat::Custom(code) => code.is_date_time(),
+        _ => false,
+    };
     // The major step of an axis that picks it: Origin's table for numbers (graphing spec section 4), a round
     // time for dates.
     let tidy_step = |span: f64| if date { date_step(span / 5.0) } else { nice_step(span / 5.0) };
@@ -924,6 +929,7 @@ fn resolve_log(axis: &Axis, data: Option<(f64, f64)>) -> ResolvedAxis {
 /// (graphing.md section 3.3). The scientific format gives `10` with a superscript exponent.
 fn log_label(e: i32, format: TickFormat) -> String {
     match format {
+        TickFormat::Custom(code) => custom_label(code, pow10(e)),
         TickFormat::Scientific(_) | TickFormat::ScientificAuto => format!("10\\+({})", signed(e)),
         _ if (-3..=6).contains(&e) => {
             if e >= 0 {
@@ -950,6 +956,7 @@ fn divided_log_label(e: i32, axis: &Axis) -> String {
     match axis.tick_format {
         TickFormat::Decimal(d) => decimal(value, usize::from(d.min(15))),
         TickFormat::Scientific(d) => scientific(value, Some(usize::from(d.min(15)))),
+        TickFormat::Custom(code) => custom_label(code, value),
         _ => scientific(value, None),
     }
 }
@@ -992,8 +999,35 @@ pub(crate) fn linear_labels(axis: &Axis, major: &[f64], step: f64) -> Vec<String
             let digits = vals.iter().map(|v| mantissa_digits(*v)).max().unwrap_or(0);
             vals.iter().map(|v| scientific(*v, Some(digits))).collect()
         }
+        TickFormat::Custom(code) => vals.iter().map(|v| custom_label(code, *v)).collect(),
         TickFormat::DateTime(_) => unreachable!("handled above"),
     }
+}
+
+/// A tick label in a custom format: the minus sign of the other labels, and raised exponents in
+/// the label's own markup, which every font can draw.
+fn custom_label(code: FormatCode, v: f64) -> String {
+    const RAISED: &str = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+    let mut text = code.format(v);
+    if let Some(rest) = text.strip_prefix('-') {
+        text = format!("{MINUS}{rest}");
+    }
+    let Some(at) = text.find(|c| c == '⁻' || RAISED.contains(c)) else {
+        return text;
+    };
+    let mut exponent = String::new();
+    let mut rest = "";
+    for (i, c) in text[at..].char_indices() {
+        match RAISED.chars().position(|r| r == c) {
+            Some(d) => exponent.push_str(&d.to_string()),
+            None if c == '⁻' => exponent.push(MINUS),
+            None => {
+                rest = &text[at + i..];
+                break;
+            }
+        }
+    }
+    format!("{}\\+({exponent}){rest}", &text[..at])
 }
 
 /// Tick steps for a date axis, in seconds: 1, 2, 5, 10, 15 and 30 seconds, the same in minutes,

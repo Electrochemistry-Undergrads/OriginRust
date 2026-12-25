@@ -360,6 +360,31 @@ fn log_axis_places_decades_evenly() {
     assert!(t.contains(&"3".to_string()));
 }
 
+/// T810: tick labels in a custom format (percent, multiples of pi, raised exponents).
+#[test]
+fn tick_labels_follow_a_custom_format() {
+    use argos_core::format::FormatCode;
+    use argos_core::graph::TickFormat;
+    let pi = std::f64::consts::PI;
+    let (mut p, g) = project(Template::Line, vec![-pi, 0.0, pi], vec![vec![0.0, 0.5, 1.0]]);
+    let layer = |p: &mut Project, code: &str, step: f64, x: bool| {
+        let l = &mut p.graph_mut(g).unwrap().layers[0];
+        let axis = if x { &mut l.x_axis } else { &mut l.y_axis };
+        axis.tick_format = TickFormat::Custom(FormatCode::new(code).unwrap());
+        (axis.min, axis.major_step) = (if x { Some(-pi) } else { Some(0.0) }, Some(step));
+    };
+    layer(&mut p, "#/4 \"pi\"", pi / 2.0, true);
+    layer(&mut p, "#%", 0.25, false);
+    let t = texts(&doc(&svg_of(&p, g)));
+    for label in ["\u{2212}4π/4", "\u{2212}2π/4", "0", "2π/4", "25%", "50%", "100%"] {
+        assert!(t.iter().any(|s| s == label), "{label} in {t:?}");
+    }
+    // A raised exponent is drawn by the label's own superscript, not by a Unicode character.
+    layer(&mut p, "P*2", 0.25, false);
+    let svg = svg_of(&p, g);
+    assert!(svg.contains("×10") && !svg.contains('⁻') && !svg.contains('¹'), "{svg}");
+}
+
 #[test]
 fn every_scale_type_draws_with_its_own_ticks() {
     use argos_core::graph::ScaleKind::*;

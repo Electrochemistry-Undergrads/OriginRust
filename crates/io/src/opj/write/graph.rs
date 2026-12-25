@@ -1589,6 +1589,9 @@ fn axis_spec(axis: &Axis, notes: &mut Vec<String>) -> AxisBlocks {
         TickFormat::Decimal(d) => decimals = Some(d.min(15)),
         TickFormat::ScientificAuto => scientific = true,
         TickFormat::Scientific(d) => (scientific, decimals) = (true, Some(d.min(15))),
+        TickFormat::Custom(code) => {
+            notes.push(format!("the custom format '{}' of tick labels was not written", code.as_str()));
+        }
         TickFormat::DateTime(pattern) => {
             // Origin offers a fixed list of date formats, the Date display list (T475)
             let index = crate::opj::tick_date_index(pattern);

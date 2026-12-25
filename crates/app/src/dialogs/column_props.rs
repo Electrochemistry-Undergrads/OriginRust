@@ -3,11 +3,12 @@
 //! Display, Column Width and "Apply to all columns to the right", and OK, Cancel, Apply at the
 //! bottom right. Nothing reaches the project before OK, Apply, Prev or Next.
 
+use super::custom_format;
 use super::frame::{DialogButton, button_row};
 use super::graph_props::group_box;
 use crate::buttons::{PushButton as _, push};
 use argos_core::column::{DEFAULT_WIDTH, Storage};
-use argos_core::format::{NameStyle, NumberFormat};
+use argos_core::format::{FormatCode, NameStyle, NumberFormat};
 use argos_core::{Column, ColumnId, Designation, Document, Project, Worksheet};
 use eframe::egui::{self, DragValue};
 
@@ -19,6 +20,8 @@ pub struct ColumnPropsDialog {
     comments: String,
     designation: Designation,
     format: NumberFormat,
+    /// The text of the Custom Format box; `format` keeps the last one that could be read.
+    custom: String,
     /// How the cells are kept (Numeric, Text, Text & Numeric); the data side of Format.
     storage: Storage,
     /// The width in characters the worksheet shows the column at (8 is Origin's default).
@@ -80,6 +83,10 @@ impl ColumnPropsDialog {
             comments: c.comments.clone(),
             designation: c.designation,
             format: c.format,
+            custom: match c.format {
+                NumberFormat::Custom(code) => code.as_str().to_string(),
+                _ => String::new(),
+            },
             storage: c.storage(),
             width: shown_width(sheet, c),
             apply_to_right: false,
@@ -113,6 +120,7 @@ impl ColumnPropsDialog {
             || self.comments != c.comments
             || self.designation != c.designation
             || self.format != c.format
+            || matches!(self.format, NumberFormat::Custom(code) if code.as_str() != self.custom.trim())
             || self.storage != c.storage()
             || self.width != shown_width(sheet, c)
     }
@@ -190,7 +198,11 @@ impl ColumnPropsDialog {
                                 }
                             });
                         ui.end_row();
-                        format_rows(ui, &mut self.storage, &mut self.format);
+                        format_rows(ui, &mut self.storage, &mut self.format, &mut self.custom);
+                        if matches!(self.format, NumberFormat::Custom(_)) {
+                            let sample = doc.project().column(self.column).and_then(first_value);
+                            custom_format::box_rows(ui, &mut self.custom, &mut self.format, sample);
+                        }
                         let label = ui.label("Column Width");
                         ui.add(DragValue::new(&mut self.width).range(1..=255)).labelled_by(label.id);
                         ui.end_row();
@@ -283,6 +295,15 @@ impl ColumnPropsDialog {
         if taken {
             self.problem = Some(format!("Another column of this sheet is already named '{name}'."));
             return false;
+        }
+        if matches!(self.format, NumberFormat::Custom(_)) {
+            match FormatCode::new(&self.custom) {
+                Ok(code) => self.format = NumberFormat::Custom(code),
+                Err(why) => {
+                    self.problem = Some(format!("Custom Format: {why}."));
+                    return false;
+                }
+            }
         }
         self.problem = None;
         let id = self.column;
@@ -383,12 +404,17 @@ fn choose_kind(storage: &mut Storage, format: &mut NumberFormat, kind: usize) {
     }
 }
 
+/// The first value of a numeric column, to show what a custom format does with it.
+fn first_value(c: &Column) -> Option<f64> {
+    c.numeric().and_then(|v| v.iter().copied().find(|x| x.is_finite()))
+}
+
 /// The two rows "Format" (what the cells hold: Numeric, Text, Text & Numeric, Time, Date, Month,
 /// Day of Week) and "Display" (how they are shown). Numbers have the display choices Automatic,
 /// Decimal places, Scientific, Significant digits, Engineering (default digits, decimal places or
 /// significant digits) and Decimal:1,000 (thousands separators); dates and times have their patterns, months and weekdays
 /// their name styles.
-fn format_rows(ui: &mut egui::Ui, storage: &mut Storage, format: &mut NumberFormat) {
+fn format_rows(ui: &mut egui::Ui, storage: &mut Storage, format: &mut NumberFormat, custom: &mut String) {
     use argos_core::datetime::{DatePattern, TimePattern};
     let mut kind = kind_of(*storage, *format);
     ui.label("Format");
@@ -453,13 +479,13 @@ fn format_rows(ui: &mut egui::Ui, storage: &mut Storage, format: &mut NumberForm
         _ if *storage == Storage::Text => {
             ui.label("Text");
         }
-        _ => number_display(ui, format),
+        _ => number_display(ui, format, custom),
     }
     ui.end_row();
 }
 
 /// The display choices of a number: the style, and the digits where the style has them.
-fn number_display(ui: &mut egui::Ui, format: &mut NumberFormat) {
+fn number_display(ui: &mut egui::Ui, format: &mut NumberFormat, custom: &mut String) {
     let (mut style, digits) = match *format {
         NumberFormat::Decimal(d) => (1, d),
         NumberFormat::Scientific(d) => (2, d),
@@ -469,8 +495,10 @@ fn number_display(ui: &mut egui::Ui, format: &mut NumberFormat) {
         NumberFormat::EngineeringSig(n) => (6, n),
         NumberFormat::DecimalGrouped(d) => (7, d),
         NumberFormat::ScientificAuto => (8, 3),
+        NumberFormat::Custom(_) => (9, 3),
         _ => (0, 3),
     };
+    let was_custom = style == 9;
     // Origin's Display list is Decimal:1000, Scientific:1E3, Engineering:1K, Decimal:1,000 and its
     // Digits list Default Decimal Digits, Set Decimal Places=, Significant Digits=; Argos folds the
     // two lists into one.
@@ -484,6 +512,7 @@ fn number_display(ui: &mut egui::Ui, format: &mut NumberFormat) {
         "Engineering:1K (significant digits)",
         "Decimal:1,000",
         "Scientific (default digits)",
+        "Custom Display",
     ];
     let mut d = digits;
     ui.horizontal(|ui| {
@@ -492,10 +521,24 @@ fn number_display(ui: &mut egui::Ui, format: &mut NumberFormat) {
                 ui.selectable_value(&mut style, i, *n);
             }
         });
-        if style != 0 && style != 4 && style != 8 {
+        if ![0, 4, 8, 9].contains(&style) {
             ui.add(DragValue::new(&mut d).range(0..=15));
         }
     });
+    if style == 9 {
+        if !was_custom {
+            // Start from the display the column had.
+            *custom = match *format {
+                NumberFormat::Significant(n) => format!("*{n}"),
+                NumberFormat::Decimal(n) => format!(".{n}"),
+                _ => ".2".to_string(),
+            };
+            if let Ok(code) = FormatCode::new(custom) {
+                *format = NumberFormat::Custom(code);
+            }
+        }
+        return;
+    }
     *format = match style {
         1 => NumberFormat::Decimal(d),
         2 => NumberFormat::Scientific(d),

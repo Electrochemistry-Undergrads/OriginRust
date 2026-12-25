@@ -895,7 +895,8 @@ pub fn export_raster(
     let scene = layout::build_scene(project, graph, fonts)?;
     let view = layout.view(&scene, fonts, Some(dpi));
     let scale = size.scale(view.w, view.h)?;
-    raster::rasterise(&svg::write_svg_view(&scene, view, scale), dpi / 72.0, fonts)
+    let svg = raster::hairlines(svg::write_svg_view(&scene, view, scale), 72.0 / (dpi * scale));
+    raster::rasterise(&svg, dpi / 72.0, fonts)
 }
 
 /// The area of the page an export with `layout` shows, in page points (the page itself with
@@ -966,6 +967,7 @@ pub fn export_bytes_opts(
         "svg" => Ok(svg.into_bytes()),
         e if raster::is_raster_ext(e) => {
             let max_side = (e == "psd").then_some(psd::MAX_DIMENSION);
+            let svg = raster::hairlines(svg, 72.0 / (dpi * scale));
             let image = raster::rasterise_with_limit(&svg, dpi / 72.0, fonts, max_side)?;
             raster::encode_raster(&image, e, dpi, opts)
         }

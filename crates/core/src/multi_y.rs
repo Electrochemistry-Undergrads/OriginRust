@@ -230,7 +230,7 @@ impl MultiYPlan {
             l.palette = Palette { colors, mode: PaletteMode::Cycle, list: None };
             if i > 0 {
                 // The symbol shape changes from layer to layer as in Origin's scatter multi-Y graph.
-                l.default_symbol.shape = SymbolShape::ALL[i % SymbolShape::ALL.len()];
+                l.default_symbol.shape = SymbolShape::INCREMENT[i % SymbolShape::INCREMENT.len()];
             }
             layers.push(l);
         }

@@ -1,5 +1,6 @@
 //! Column formulas that recalculate (Set Column Values: Recalculate None, Auto, Manual).
 
+use argos_core::copy_columns::{CopyDestination, CopyParts};
 use argos_core::formula::FormulaError;
 use argos_core::{ColumnData, ColumnId, Designation, Document, FormulaState, Project, RecalcMode, WindowId};
 
@@ -46,6 +47,40 @@ fn an_auto_chain_follows_the_source_in_dependency_order() {
     assert_eq!(values(&d, c[2]), [11.0, 201.0, 31.0, 41.0]);
     assert_eq!(values(&d, c[3]), [12.0, 221.0, 34.0, 45.0]);
     assert!(c.iter().all(|c| state(&d, *c) == FormulaState::Current));
+}
+
+#[test]
+fn masking_and_the_masking_switch_reach_calculated_columns_and_mirrors_at_once() {
+    let (mut d, b, c) = book();
+    set(&mut d, c[1], "col(A)*10", RecalcMode::Auto).unwrap();
+    set(&mut d, c[2], "col(A)", RecalcMode::Manual).unwrap();
+    let mirror = d
+        .edit("Mirror", |p| {
+            p.mirror_columns_to(&[c[0]], CopyDestination::Sheet { book: b, sheet: 0, at: None }, CopyParts::default())
+        })
+        .unwrap()
+        .1[0];
+    let missing = |d: &Document, id| values(d, id).iter().map(|v| v.is_nan()).collect::<Vec<_>>();
+    let (none, second) = (vec![false; 4], vec![false, true, false, false]);
+
+    d.apply("Mask", |p| {
+        p.column_mut(c[0]).unwrap().mask.insert(1);
+    });
+    assert_eq!(missing(&d, c[1]), second);
+    assert_eq!(missing(&d, mirror), second);
+    assert_eq!(state(&d, c[2]), FormulaState::Pending);
+
+    d.apply("Disable masking", |p| p.set_masking_disabled(true));
+    assert_eq!(missing(&d, c[1]), none);
+    assert_eq!(missing(&d, mirror), none);
+    d.apply("Enable masking", |p| p.set_masking_disabled(false));
+    assert_eq!(missing(&d, mirror), second);
+
+    d.apply("Unmask", |p| {
+        p.column_mut(c[0]).unwrap().mask.remove(&1);
+    });
+    assert_eq!(missing(&d, c[1]), none);
+    assert_eq!(missing(&d, mirror), none);
 }
 
 #[test]

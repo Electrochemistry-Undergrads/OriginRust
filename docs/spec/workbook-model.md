@@ -287,7 +287,7 @@ Argos's rules (the `RecalcMode` and `FormulaState` of a column; `Project::set_co
 
 1. A formula column stores its formula, its mode (None, Auto, Manual) and its row range (a column set on "all rows" has none and follows the length of its inputs). Projects without these keys load as mode None. The CH Instruments importer's `col*1000` formulas stay None: they are one-time values.
 2. Auto and Manual formulas read local columns or explicit cross-sheet/book references such as `[Book1]Sheet2!col(A)` and `2!wcol(1)` (expression-language.md, Cross-sheet and cross-book columns). Reads are matched by short name, quoted long name or column position within the selected sheet. Workbook short names (preferred), unique display titles and sheet names ignore ASCII case; sheet positions are 1-based. Ambiguous book titles are refused. This qualified formula syntax is Argos's extension of Origin's documented range notation; installed Origin 2016 requires range variables.
-3. Every change made through a `Document` edit (cell edit, import, analysis result, delete or rename of a column, set column values) is followed, inside the same undo step, by a project-wide pass over Auto and Manual columns. Data, names, label metadata, display formats and parameter edits invalidate readers. Structural edits re-resolve references and invalidate changed bindings; unrelated new books do not mark Manual formulas pending. Undo and redo restore whole snapshots, so remote sources and their dependents come back together.
+3. Every change made through a `Document` edit (cell edit, import, analysis result, delete or rename of a column, set column values) is followed, inside the same undo step, by a project-wide pass over Auto and Manual columns. Data, names, label metadata, display formats, parameter edits, masking or unmasking a cell and the Disable Masking switch invalidate readers (the two mask cases are T821; a mirror is such a reader). Structural edits re-resolve references and invalidate changed bindings; unrelated new books do not mark Manual formulas pending. Undo and redo restore whole snapshots, so remote sources and their dependents come back together.
 4. The pass runs formula columns in dependency order across books and sheets. An Auto column runs when one of its inputs changed or was itself just recalculated; a Manual column is marked Pending instead and keeps its values. The Recalculate command runs one column now, then local and remote columns that read it.
 5. Only the rows of the stored range are written (default: as many rows as the longest input). Rows outside it keep their values.
 6. A formula that cannot run is marked Broken and keeps its old values: an input column was deleted or renamed, the formula text does not parse, the row limit is exceeded, or text sits outside the rows. It runs again on the next pass once the problem is gone (renaming the column back repairs it).
@@ -1582,11 +1582,12 @@ was the one shown, so the link goes on opening.
 
 **Texts** (T821, Argos's choice, not measured). A linked text arrives as the same text in a Text column. In a Text &
 Numeric column a number in its ordinary spelling is that number: a sign, digits and a decimal point, whatever the
-trailing zeros and the count of digits (`5`, `2.50`, `-.5`, `12.3333333333`), also every finite number with an exponent,
-signed or not and in either letter case (`1e-05`, `1.5E7`, `1E15`, `1e5`), as when it is typed. A date column also reads a
-date or a time. Any other text stays the same text, also one that reads as a number or as nothing (`007`, ` 7`, `nan`,
-`inf`), and calculations read it as missing. How the column shows numbers has no part in this: General, decimals and Scientific give the same results. Only
-dates and times depend on the format, so a linked date written as text is a text again once its column shows no dates.
+trailing zeros and the count of digits (`5`, `2.50`, `-.5`, `12.3333333333`), also every finite number with an exponent
+and without needless leading zeros, signed or not and in either letter case (`1e-05`, `1.5E7`, `1E15`, `1e5`), as when
+it is typed. A date column also reads a date or a time. Any other text stays the same text, also one that reads as a
+number or as nothing (`007`, `007e2`, ` 7`, `nan`, `inf`), and calculations read it as missing. How the column shows
+numbers has no part in this: General, decimals and Scientific give the same results. Only dates and times depend on the
+format, so a linked date written as text is a text again once its column shows no dates.
 A number shows as the column writes numbers (`2.50` as `2.5` in General). In a Numeric column a text is read as a number,
 as if typed.
 

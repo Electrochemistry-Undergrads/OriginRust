@@ -954,7 +954,7 @@ impl Project {
     }
 
     /// Brings recalculating columns up to date after an edit that turned `before` into `self`:
-    /// columns whose data, names, label metadata or formats differ are the changes. Does nothing when no column in the
+    /// columns whose data, masks, names, label metadata or formats differ are the changes. Does nothing when no column in the
     /// project recalculates. Used by [`crate::Document`], which calls it inside the undo step of
     /// the edit.
     pub fn recalculate_since(&mut self, before: &Project) -> Vec<RecalcProblem> {
@@ -1006,6 +1006,9 @@ impl Project {
                         .filter(|c| {
                             old.get(&c.id).is_none_or(|o| {
                                 o.data != c.data
+                                    // A formula reads a masked cell as missing, so the mask is part of the value.
+                                    || o.mask != c.mask
+                                    || o.mask_disabled != c.mask_disabled
                                     || o.short_name != c.short_name
                                     || o.long_name != c.long_name
                                     || o.units != c.units

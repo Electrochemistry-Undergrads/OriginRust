@@ -87,8 +87,9 @@ Tests: `crates/fit/tests/start_values.rs`, `start_choice.rs`, `start_search.rs`,
   warning, as before. Their start follows Origin's file, so it was kept.
 - Sums of three or more terms on very long columns were not made faster: ExpGro3 with 100,000 rows took 226 s in the
   review (the former version was not timed to its end).
-- Allometric1 on X far from zero (seconds since 1970) cannot follow the data, before as now; some such fits are now
-  refused with the advice to subtract a constant from X where they returned a flat curve before.
+- Allometric1 on X far from zero (seconds since 1970) cannot follow the data, before as now: the fit ends at a
+  level line or a poor curve, with a warning. ExpAssoc, Exponential, Exp2P, ExpGro2, Asymptotic1, Asymptotic2 and
+  BoxLucas1 can be refused there, with the advice to subtract a constant from X.
 - One random fit is silently worse than on the working branch without T749 (from all parameters 1 both end here as the
   version before T749 did): Rational1 on 15 points with one far outlier ends at a curve with R-Square 0.05, while the
   other version reaches 0.99 with a pole next to the outlier.
@@ -96,3 +97,10 @@ Tests: `crates/fit/tests/start_values.rs`, `start_choice.rs`, `start_search.rs`,
   lower bound 0.
 - Older hand-written guesses that miss some data: LogNormal, Voigt, PsdVoigt1 and 2, RectHyperbola, Sine and SineSqr with
   uneven X.
+- The preview of a rarer function on 300 to 1000 rows that it does not describe (steps, one spike, noise) takes 1 to 5 s
+  while the Fit window is drawn, before 0.02 to 0.3 s: ECS, CCE, GCAS, HVL, InvsPoly, ExpGro3, ExpGrow, Pulse,
+  DoubleBoltzmann, Beta and Biphasic. The search in the preview needs a time limit, or its own thread.
+- RectHyperbola can end at a level line with a parameter near 1e126 and no warning (3 of 7900 random fits); R-Square shows
+  it.
+- `argos fit` with `--compare` or `--rank` prints only the warnings of the comparison; those of each fit are in the sheets
+  that `--save` writes.

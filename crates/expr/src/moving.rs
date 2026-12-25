@@ -5,7 +5,7 @@
 //! missing, 2 leaves them out but keeps a missing row missing.
 
 use crate::funcs::{Func, NA, finite};
-use crate::stats_fn::{ColumnFn, column_fn, correlation, line, mean_of, present, quantile, sorted};
+use crate::stats_fn::{ColumnFn, column_fn, line, mean_of, present, quantile, sorted};
 
 /// The rows `i - back ..= i + forward` that exist.
 fn window(n: usize, i: usize, back: usize, forward: usize) -> std::ops::Range<usize> {
@@ -28,8 +28,6 @@ fn moving(
 ) -> Vec<f64> {
     let n = columns.iter().map(|c| c.len()).min().unwrap_or(0);
     let gap = |k: usize| columns.iter().any(|c| c[k].is_nan());
-    // A window that reaches past a column's ends costs its width: windows are slid, not summed again, only where
-    // cheap; widths here are small against the columns of a worksheet.
     (0..n)
         .map(|i| {
             if missing == 2.0 && gap(i) {
@@ -66,22 +64,48 @@ fn movrms(c: &[Vec<f64>], s: &[f64]) -> Vec<f64> {
     let missing = s.get(2).copied().unwrap_or(0.0);
     let forward = s.get(1).copied().unwrap_or(s[0]);
     match (offset(s[0]), offset(forward)) {
-        (Some(b), Some(f)) if valid_missing(missing) => moving(&[&c[0]], b, f, missing, |w| {
-            mean_of(&w[0].iter().map(|x| x * x).collect::<Vec<_>>()).sqrt()
-        }),
+        (Some(b), Some(f)) if valid_missing(missing) => {
+            moving(&[&c[0]], b, f, missing, |w| mean_of(&w[0].iter().map(|x| x * x).collect::<Vec<_>>()).sqrt())
+        }
         _ => refused(c[0].len()),
     }
 }
 
+/// The correlation in each window as the page's example prints it: each column's mean and variance are those of its
+/// own values, the mean of the products that of the rows where both have one. With a missing value in a window the
+/// result can be past -1 or 1, as the example's -1.19763.
 fn movcoef(c: &[Vec<f64>], s: &[f64]) -> Vec<f64> {
     let missing = s.get(2).copied().unwrap_or(0.0);
     let n = c[0].len().min(c[1].len());
-    match (offset(s[0]), offset(s[1])) {
-        (Some(b), Some(f)) if valid_missing(missing) => moving(&[&c[0], &c[1]], b, f, missing, |w| {
-            correlation(&w[0].iter().copied().zip(w[1].iter().copied()).collect::<Vec<_>>())
-        }),
-        _ => refused(n),
-    }
+    let (Some(back), Some(forward), true) = (offset(s[0]), offset(s[1]), valid_missing(missing)) else {
+        return refused(n);
+    };
+    let gap = |k: usize| c[0][k].is_nan() || c[1][k].is_nan();
+    (0..n)
+        .map(|i| {
+            let w = window(n, i, back, forward);
+            if (missing == 2.0 && gap(i)) || (missing == 1.0 && w.clone().any(gap)) {
+                return NA;
+            }
+            let (a, b) = (present(&c[0][w.clone()]), present(&c[1][w.clone()]));
+            let p = crate::stats_fn::pairs(&c[0][w.clone()], &c[1][w]);
+            let (ma, mb) = (mean_of(&a), mean_of(&b));
+            let spread = |v: &[f64], m: f64| {
+                if v.windows(2).all(|x| x[0] == x[1]) { 0.0 } else { v.iter().map(|x| (x - m) * (x - m)).sum::<f64>() }
+            };
+            let (va, vb) = (spread(&a, ma) / a.len() as f64, spread(&b, mb) / b.len() as f64);
+            if p.len() < 2 || va <= 0.0 || vb <= 0.0 {
+                return NA;
+            }
+            let count = p.len() as f64;
+            let (x, y): (Vec<f64>, Vec<f64>) = p.iter().copied().unzip();
+            // mean(xy) - ma mb, written about the means so that shifted data keep their digits.
+            let cross = p.iter().map(|&(x, y)| (x - ma) * (y - mb)).sum::<f64>() / count
+                + ma * (mean_of(&y) - mb)
+                + mb * (mean_of(&x) - ma);
+            finite(cross / (va.sqrt() * vb.sqrt()))
+        })
+        .collect()
 }
 
 /// `movslope(vx, vy[, n])`: the slope in a centred window of `n` rows (an even `n` is one more); the ends and a
@@ -128,7 +152,7 @@ fn emovavg(c: &[Vec<f64>], s: &[f64]) -> Vec<f64> {
         }
         if method == 0.0 && i + 1 == n {
             let first = mean_of(&present(&v[..n]));
-            average = (!first.is_nan() && !x.is_nan()).then(|| (1.0 - alpha) * first + alpha * x);
+            average = (!first.is_nan() && !x.is_nan()).then_some((1.0 - alpha) * first + alpha * x);
         } else if !x.is_nan() {
             average = Some(average.map_or(x, |e| (1.0 - alpha) * e + alpha * x));
         }

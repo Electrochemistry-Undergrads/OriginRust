@@ -584,7 +584,11 @@ pub(crate) static TABLE: &[(&str, Func)] = &[
         "harmean",
         ColumnFn::new(1, 1, &[0], |c, _| {
             let v = present(&c[0]);
-            one(if v.iter().any(|&x| x <= 0.0) { NA } else { 1.0 / mean_of(&v.iter().map(|x| 1.0 / x).collect::<Vec<_>>()) })
+            one(if v.iter().any(|&x| x <= 0.0) {
+                NA
+            } else {
+                1.0 / mean_of(&v.iter().map(|x| 1.0 / x).collect::<Vec<_>>())
+            })
         })
     ),
     column_fn!(
@@ -603,8 +607,7 @@ pub(crate) static TABLE: &[(&str, Func)] = &[
     column_fn!("ss", ColumnFn::new(1, 2, &[0], ss).flex(&[1])),
     column_fn!(
         "sumsq",
-        ColumnFn::new(1, usize::MAX, &[], |c, _| one(c.iter().flat_map(|v| present(v)).map(|x| x * x).sum()))
-            .all()
+        ColumnFn::new(1, usize::MAX, &[], |c, _| one(c.iter().flat_map(|v| present(v)).map(|x| x * x).sum())).all()
     ),
     column_fn!("sumproduct", ColumnFn::new(1, usize::MAX, &[], sumproduct).all()),
     column_fn!(
@@ -635,10 +638,7 @@ pub(crate) static TABLE: &[(&str, Func)] = &[
     column_fn!("integrate", ColumnFn::new(1, 1, &[0], integrate).vector()),
     column_fn!("derivative", ColumnFn::new(1, 2, &[0], derivative).vector()),
     column_fn!("sort", ColumnFn::new(1, 1, &[0], |c, _| sorted(&c[0])).vector()),
-    column_fn!(
-        "reverse",
-        ColumnFn::new(1, 1, &[0], |c, _| c[0].iter().rev().copied().collect()).vector()
-    ),
+    column_fn!("reverse", ColumnFn::new(1, 1, &[0], |c, _| c[0].iter().rev().copied().collect()).vector()),
     column_fn!("dropna", ColumnFn::new(1, 1, &[0], |c, _| present(&c[0])).vector()),
     column_fn!("unique", ColumnFn::new(1, 4, &[0], unique).vector()),
     column_fn!("peaks", ColumnFn::new(3, 3, &[0], peaks).vector()),
@@ -649,12 +649,10 @@ pub(crate) static TABLE: &[(&str, Func)] = &[
     column_fn!("averageif", ColumnFn::new(2, 2, &[0], mean_if).condition()),
     column_fn!(
         "maxifs",
-        ColumnFn::new(2, 2, &[0], |c, _| one(present(&c[0]).into_iter().reduce(f64::max).unwrap_or(NA)))
-            .condition()
+        ColumnFn::new(2, 2, &[0], |c, _| one(present(&c[0]).into_iter().reduce(f64::max).unwrap_or(NA))).condition()
     ),
     column_fn!(
         "minifs",
-        ColumnFn::new(2, 2, &[0], |c, _| one(present(&c[0]).into_iter().reduce(f64::min).unwrap_or(NA)))
-            .condition()
+        ColumnFn::new(2, 2, &[0], |c, _| one(present(&c[0]).into_iter().reduce(f64::min).unwrap_or(NA))).condition()
     ),
 ];

@@ -77,6 +77,9 @@ pub(super) fn indexed_blocks<'a>(
     if k < 2 {
         return Err(bad("the Friedman ANOVA needs at least two levels of the factor".into()));
     }
+    if n < 2 {
+        return Err(bad("the Friedman ANOVA needs at least two subjects".into()));
+    }
     if cells.len() != k.saturating_mul(n) {
         // The search stops at the first gap, so it takes at most one step more than there are numbers.
         let (t, s) = (0..k)

@@ -1327,6 +1327,10 @@ fn the_rank_tests_take_indexed_data_and_compare_pairs() {
     std::fs::write(&path, format!("{text}a,1,extra\n")).unwrap();
     let (ok, _, err) = argos(&args);
     assert!(!ok && err.contains("balanced") && err.contains("subject extra has no number for b"), "{err}");
+    // One subject on two rows: what is missing is a second subject, not a second row.
+    std::fs::write(&path, "drug,score,who\na,1,p\nb,2,p\n").unwrap();
+    let (ok, _, err) = argos(&args);
+    assert!(!ok && err.contains("needs at least two subjects"), "{err}");
 }
 
 #[test]

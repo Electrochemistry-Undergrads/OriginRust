@@ -381,9 +381,14 @@ dialogs call it "Input Data Form". A factor column (text or numbers) and a data 
 the order they first appear, as in the ANOVAs. Rows without a level or without a number are left out and counted in a
 note. The two-sample tests need exactly two levels. Friedman takes a factor, a data and a subject column: every
 subject needs exactly one number for every level (rows with all three cells empty are skipped), else the run is
-refused and names the row, or the subject and the level. The numbers are turned into one group per level before the
+refused and names the row, or the subject and the level; one level or one subject is refused too. The numbers are turned into one group per level before the
 test runs, so raw and indexed runs give the same numbers. Raw stays Argos's default (Origin's is Indexed); the
-window starts Indexed when the chosen columns can only be indexed data.
+window starts Indexed when the chosen columns can only be indexed data, with a selected text column as the factor.
+The Friedman window starts Indexed when three columns (chosen, or the whole sheet) hold one pair that crosses like a
+factor and a subject (no pair of levels twice, more than half of the pairs filled), one of the two text and the third
+column numbers; the factor is the one of the pair with fewer levels. With as many levels in both, or two such pairs,
+it starts Raw, because a swapped balanced design would run without a refusal. Switched to Indexed by hand, unclear
+boxes show the columns in turn, the X column first.
 
 **Multiple comparisons** (Origin's group of the same name; off by default), all pairs in the order (1,2), (1,3),
 (2,3), (1,4), ..., named "later earlier", differences later minus earlier, with a level of their own (default 0.05).

@@ -7571,6 +7571,12 @@ impl ArgosApp {
                     && project.locate(columns[0]).is_some_and(|(_, sheet, _)| {
                         crate::dialogs::anova_options::indexed_start(sheet, &columns).is_some()
                     }));
+            // So are they for the nonparametric tests that take indexed data (T791).
+            let any_type = any_type
+                || columns
+                    .first()
+                    .and_then(|c| project.locate(*c))
+                    .is_some_and(|(_, sheet, _)| crate::dialogs::rank_options::keeps_text(kind, sheet, &columns));
             columns
                 .into_iter()
                 .filter(|id| project.column(*id).is_some_and(|c| any_type || c.data.is_numeric()))

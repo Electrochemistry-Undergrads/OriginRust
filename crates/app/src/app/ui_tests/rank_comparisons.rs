@@ -96,3 +96,120 @@ fn the_two_sample_tests_offer_indexed_input_and_start_raw_on_numbers() {
         assert!(has_label(&h, "Alternative (first group)"), "{item}");
     }
 }
+
+fn open(h: &mut Harness<'static, ArgosApp>, item: &str) {
+    menu_path(h, &["Statistics", "Nonparametric Tests", item]);
+    assert!(h.state().analysis.is_some(), "the window is open");
+}
+
+fn run(h: &mut Harness<'static, ArgosApp>) {
+    click(h, "OK");
+    assert!(h.state().analysis.is_none(), "OK runs and closes");
+}
+
+fn treatments(h: &Harness<'static, ArgosApp>) -> Vec<String> {
+    column(h, "Treatment").text().unwrap().to_vec()
+}
+
+/// A selected text column is the factor, also when another text column stands before it.
+#[test]
+fn the_selected_factor_is_taken_and_not_the_first_text_column() {
+    let text = "name,treatment,value\np,low,1\nq,low,2\nr,low,4\ns,high,3\nt,high,5\nu,high,6\n";
+    for (tag, kind) in
+        [("rank-selected-kw", AnalysisKind::KruskalWallis), ("rank-selected-mw", AnalysisKind::MannWhitney)]
+    {
+        let mut h = start(vec![csv_file(tag, "pick", text)]);
+        show_window(&mut h, "Book1 - pick.csv");
+        open_analysis_on(&mut h, kind, &["B", "C"]);
+        run(&mut h);
+        let sheet = project(&h).workbooks().next().unwrap().sheets.last().unwrap();
+        let said: Vec<&String> = sheet.columns.iter().filter_map(|c| c.text()).flatten().collect();
+        assert!(said.iter().any(|s| s.contains("low")) && said.iter().any(|s| s.contains("high")), "{said:?}");
+    }
+}
+
+/// Text subjects, the factor and the data of 3 treatments in 6 blocks, subjects first.
+const LONG: [(&str, [i32; 3]); 6] =
+    [("S1", [1, 2, 3]), ("S2", [2, 1, 3]), ("S3", [1, 3, 2]), ("S4", [1, 2, 3]), ("S5", [3, 1, 2]), ("S6", [2, 3, 1])];
+
+/// A long table of the data of `LONG`, its columns in the order `of` writes a row.
+fn long(tag: &str, head: &str, of: impl Fn(usize, &str, &str, i32) -> String) -> Harness<'static, ArgosApp> {
+    let mut text = format!("{head}\n");
+    for (at, (who, row)) in LONG.iter().enumerate() {
+        for (drug, score) in ["a", "b", "c"].iter().zip(row) {
+            text += &of(at + 1, who, drug, 10 * score + at as i32);
+            text += "\n";
+        }
+    }
+    let mut h = start(vec![csv_file(tag, "long", &text)]);
+    show_window(&mut h, "Book1 - long.csv");
+    h
+}
+
+#[test]
+fn friedman_takes_the_selected_columns_of_a_wider_sheet() {
+    let mut h = long("rank-selected-fr", "note,drug,score,who", |_, who, drug, score| {
+        format!("x{drug}{who},{drug},{score},{who}")
+    });
+    open_analysis_on(&mut h, AnalysisKind::Friedman, &["B", "C", "D"]);
+    run(&mut h);
+    assert_eq!(treatments(&h).len(), 3);
+    assert!(treatments(&h)[0].starts_with('a'), "{:?}", treatments(&h));
+}
+
+/// Both text columns of a long table repeat: the factor is the one with the fewer levels, wherever it stands.
+#[test]
+fn friedman_does_not_take_the_subjects_for_the_factor() {
+    let mut h = long("rank-subject-text", "who,drug,score", |_, who, drug, score| format!("{who},{drug},{score}"));
+    open(&mut h, "Friedman ANOVA...");
+    run(&mut h);
+    assert_eq!(treatments(&h).len(), 3, "{:?}", treatments(&h));
+    // Numbers for the subjects, before the data: they are not the data.
+    let mut h = long("rank-subject-number", "who,drug,score", |n, _, drug, score| format!("{n},{drug},{score}"));
+    open(&mut h, "Friedman ANOVA...");
+    run(&mut h);
+    assert_eq!(treatments(&h).len(), 3, "{:?}", treatments(&h));
+    assert_eq!(column(&h, "N").numeric().unwrap(), [6.0; 3]);
+}
+
+/// As many subjects as treatments: the roles are not clear, so nothing is guessed to be indexed.
+#[test]
+fn friedman_starts_raw_when_factor_and_subject_look_alike() {
+    let mut text = "who,drug,score\n".to_string();
+    for who in ["p", "q", "r"] {
+        for (i, drug) in ["a", "b", "c"].iter().enumerate() {
+            text += &format!("{who},{drug},{i}.5\n");
+        }
+    }
+    let mut h = start(vec![csv_file("rank-alike", "alike", &text)]);
+    show_window(&mut h, "Book1 - alike.csv");
+    open(&mut h, "Friedman ANOVA...");
+    assert!(!has_label(&h, "Factor"));
+}
+
+/// Group codes in the X column: Indexed starts with them as the factor, not with the data in both boxes.
+#[test]
+fn numeric_codes_in_the_first_column_become_the_factor() {
+    let text = "group,value\n1,1\n1,2\n1,4\n2,3\n2,5\n2,6\n";
+    let mut h = start(vec![csv_file("rank-codes", "codes", text)]);
+    show_window(&mut h, "Book1 - codes.csv");
+    open(&mut h, "Kruskal-Wallis ANOVA...");
+    click(&mut h, "Indexed");
+    run(&mut h);
+    let sheet = project(&h).workbooks().next().unwrap().sheets.last().unwrap();
+    assert_eq!(sheet.columns[0].text().unwrap().len(), 2);
+
+    let mut text = "drug,score,who\n".to_string();
+    for who in 1..=4 {
+        for drug in 1..=3 {
+            text += &format!("{drug},{},{who}\n", 10 * drug + who);
+        }
+    }
+    let mut h = start(vec![csv_file("rank-codes-fr", "codes", &text)]);
+    show_window(&mut h, "Book1 - codes.csv");
+    open(&mut h, "Friedman ANOVA...");
+    click(&mut h, "Indexed");
+    run(&mut h);
+    assert_eq!(treatments(&h).len(), 3, "{:?}", treatments(&h));
+    assert_eq!(column(&h, "N").numeric().unwrap(), [4.0; 3]);
+}

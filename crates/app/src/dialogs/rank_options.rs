@@ -1,30 +1,89 @@
 //! The options of the nonparametric test windows that take groups (T791): Raw or Indexed input, and the pairwise
 //! comparisons of Kruskal-Wallis, the median test and Friedman (Origin's "Multiple Comparisons" group).
 
+use std::collections::HashSet;
+
 use argos_core::analysis::{PAdjust, RankComparisons};
-use argos_core::{ColumnId, Worksheet};
+use argos_core::{Column, ColumnId, Worksheet};
 use eframe::egui::{self, DragValue, Ui};
 
 use super::analysis::AnalysisKind;
 use super::anova_options::indexed_start;
 
-/// The factor, data and subject columns a Friedman window starts with when its data look indexed: the sheet has three
-/// columns and the first text column among them repeats its levels (a factor, not the names of the blocks of a wide
-/// table). The data is the first column of numbers, the subject the one left.
+/// What a column holds row by row, to count its levels: `None` for an empty cell.
+fn cells(column: &Column) -> Vec<Option<String>> {
+    match (column.text(), column.numeric()) {
+        (Some(t), _) => t.iter().map(|s| Some(s.trim().to_string()).filter(|s| !s.is_empty())).collect(),
+        (None, Some(v)) => v.iter().map(|x| (!x.is_nan()).then(|| x.to_string())).collect(),
+        (None, None) => Vec::new(),
+    }
+}
+
+/// The number of levels of a column, when some level repeats (the names of the blocks of a wide table do not).
+fn repeated_levels(cells: &[Option<String>]) -> Option<usize> {
+    let levels: HashSet<&String> = cells.iter().flatten().collect();
+    (levels.len() < cells.iter().flatten().count()).then_some(levels.len())
+}
+
+/// The levels of two columns that cross like a factor and a subject: both repeat, no pair of levels comes twice and more
+/// than half of the pairs are there (all of them in a balanced design; a gap is left to the test's refusal).
+fn crossing(a: &[Option<String>], b: &[Option<String>]) -> Option<[usize; 2]> {
+    let levels = [repeated_levels(a)?, repeated_levels(b)?];
+    let mut pairs = HashSet::new();
+    for pair in a.iter().zip(b) {
+        if let (Some(x), Some(y)) = pair
+            && !pairs.insert((x, y))
+        {
+            return None;
+        }
+    }
+    (pairs.len().saturating_mul(2) > levels[0].saturating_mul(levels[1])).then_some(levels)
+}
+
+/// The factor, data and subject columns a Friedman window starts with when its data look indexed: three columns were
+/// chosen (or the sheet has three), and exactly one pair of them crosses like a factor and a subject, one of the two
+/// being text and the third column numbers. The factor is the one of the pair with fewer levels. With as many levels in
+/// both, or two such pairs, the roles are not clear and the window starts Raw: a swapped balanced design would run.
 fn friedman_start(sheet: &Worksheet, chosen: &[ColumnId]) -> Option<[usize; 3]> {
-    let count = sheet.columns.len();
-    if count != 3 || chosen.is_empty() {
+    let at: Vec<usize> = chosen.iter().filter_map(|id| sheet.column_index(*id)).collect();
+    let three: [usize; 3] = match at[..] {
+        [a, b, c] => [a, b, c],
+        [_, ..] if sheet.columns.len() == 3 => [0, 1, 2],
+        _ => return None,
+    };
+    let held = three.map(|i| cells(&sheet.columns[i]));
+    let text = |i: usize| sheet.columns[three[i]].text().is_some();
+    let mut found = [[0, 1, 2], [0, 2, 1], [1, 2, 0]].into_iter().filter_map(|[a, b, data]| {
+        let number = sheet.columns[three[data]].data.is_numeric();
+        let levels = crossing(&held[a], &held[b]).filter(|_| number && (text(a) || text(b)))?;
+        Some(([a, b, data], levels))
+    });
+    let ([a, b, data], [in_a, in_b]) = found.next()?;
+    if found.next().is_some() || in_a == in_b {
         return None;
     }
-    let factor = (0..count).find(|&i| {
-        sheet.columns[i].text().is_some_and(|t| {
-            let levels: std::collections::HashSet<&str> =
-                t.iter().map(|s| s.trim()).filter(|s| !s.is_empty()).collect();
-            !levels.is_empty() && levels.len() < t.iter().filter(|s| !s.trim().is_empty()).count()
-        })
-    })?;
-    let data = (0..count).find(|&i| i != factor && sheet.columns[i].data.is_numeric())?;
-    Some([factor, data, 3 - factor - data])
+    let (factor, subject) = if in_a < in_b { (a, b) } else { (b, a) };
+    Some([three[factor], three[data], three[subject]])
+}
+
+/// Whether the text columns of a selection stay when a window opens on it: they are then the factor of the indexed
+/// form (and, for Friedman, the subjects).
+pub fn keeps_text(kind: AnalysisKind, sheet: &Worksheet, chosen: &[ColumnId]) -> bool {
+    match kind {
+        AnalysisKind::Friedman => {
+            chosen.len() == 3
+                && chosen
+                    .iter()
+                    .filter_map(|id| sheet.column_index(*id))
+                    .map(|i| &sheet.columns[i])
+                    .any(|c| c.text().is_some() && repeated_levels(&cells(c)).is_some())
+        }
+        AnalysisKind::MannWhitney
+        | AnalysisKind::KsTwoSample
+        | AnalysisKind::KruskalWallis
+        | AnalysisKind::MedianTest => chosen.len() == 2 && indexed_start(sheet, chosen).is_some(),
+        _ => false,
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -45,12 +104,15 @@ fn wanted(kind: AnalysisKind) -> usize {
 impl RankState {
     /// The state of a window that opens on the columns `chosen`: indexed when they can only be indexed data.
     pub fn new(kind: AnalysisKind, sheet: &Worksheet, chosen: &[ColumnId]) -> Self {
-        let last = sheet.columns.len().saturating_sub(1);
-        let mut columns = [0, 1.min(last), 2.min(last)];
         let at: Vec<usize> = chosen.iter().filter_map(|id| sheet.column_index(*id)).collect();
-        for (slot, i) in columns.iter_mut().zip(&at) {
-            *slot = *i;
-        }
+        // The boxes: the chosen columns, then others of the sheet, each once. With too few chosen and the first column
+        // not among them (the X column, often the group codes), that one is the factor.
+        let count = sheet.columns.len();
+        let lead = (at.len() < wanted(kind) && !at.contains(&0)).then_some(0);
+        let free = (0..count).filter(|i| !at.contains(i) && Some(*i) != lead);
+        let order: Vec<usize> = lead.into_iter().chain(at.iter().copied()).chain(free).collect();
+        let last = count.saturating_sub(1);
+        let mut columns = [0, 1, 2].map(|k| order.get(k).copied().unwrap_or(last));
         let indexed = if kind == AnalysisKind::Friedman {
             match friedman_start(sheet, chosen) {
                 Some(start) => {
@@ -73,14 +135,18 @@ impl RankState {
         if !self.indexed || chosen.len() < wanted(kind) {
             return;
         }
-        let start = (kind != AnalysisKind::Friedman).then(|| indexed_start(sheet, chosen)).flatten();
-        if let Some(start) = start {
+        if kind == AnalysisKind::Friedman {
+            if let Some(start) = friedman_start(sheet, chosen) {
+                self.columns = start;
+                return;
+            }
+        } else if let Some(start) = indexed_start(sheet, chosen) {
             self.columns[..2].copy_from_slice(&start);
-        } else {
-            for (slot, id) in self.columns.iter_mut().zip(chosen.iter().take(wanted(kind))) {
-                if let Some(i) = sheet.column_index(*id) {
-                    *slot = i;
-                }
+            return;
+        }
+        for (slot, id) in self.columns.iter_mut().zip(chosen.iter().take(wanted(kind))) {
+            if let Some(i) = sheet.column_index(*id) {
+                *slot = i;
             }
         }
     }

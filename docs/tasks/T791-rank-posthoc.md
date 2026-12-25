@@ -30,6 +30,8 @@ columns only and listed no pairs.
 
 - Mann-Whitney, two-sample Kolmogorov-Smirnov, Kruskal-Wallis, median test and Friedman take indexed data (window
   radio buttons, `--indexed`).
+- Start of the window: a selected text column is the factor. For Friedman, one pair of columns must cross like a factor
+  and a subject; the factor is the one with fewer levels. With as many levels in both, or two such pairs, it starts Raw.
 - Kruskal-Wallis and the median test: Dunn's test (`--dunn`). Friedman: Dunn and Nemenyi (`--nemenyi`).
 - Adjustment of Dunn's p: Bonferroni (default), Holm or none (`--adjust`). This is Argos's choice.
 - Friedman's comparisons make no tie correction, like its statistic.

@@ -1,0 +1,38 @@
+# T806: the Data and Distribution tabs of a histogram
+
+**Status:** done 2026-12-25 (not compared with Origin)
+**Size:** M
+
+## Goal
+
+A histogram could only show counts, offered two of Origin's ten distribution curves, and had no control of its bins
+in the window or on the command line. Build Data Height, Binning Scale Type, bin size and number, and all ten curves.
+
+## Origin facts
+
+From OriginLab's help: `origin-help/pd-dialog-data-tab` (Data Height: Count, Relative Frequency = count / total,
+Density = relative frequency / bin width; Linear, Log10, Log2, Ln, the X axis takes the scale; bin size or number,
+begin, end), `origin-help/pd-dialog-distribution-tab` (the ten curves and their parameters; not fitted, the means
+coincide and two parameters use the SD; Auto box per parameter; Show Parameter Table; Fill to Base) and
+`quick-help/histogram-relative-frequency`. No measured Origin case covers these; the automatic bin rule
+(suite `autobin`) is unchanged.
+
+## How it was checked
+
+- Heights and log bins against `numpy.histogram` with `linspace` and `logspace` edges.
+- Estimates and densities of the nine parametric curves against `scipy.stats` (1e-10).
+- CLI test, UI tests that click the two tabs, and pictures of three plots.
+
+## What it does now
+
+Plot Details of a histogram has a Data tab and a Distribution tab; `argos plot` and MCP have `--hist-*`. The rules
+and Argos's choices are in graphing spec 14.37.
+
+## Left
+
+- Scale to Maximum, the curve's line style and fill colour, Bin Worksheet, Hide Bins.
+- Data height and curves in the Grouped Histogram window (they are set afterwards in Plot Details).
+- The Y range follows the bars, so a curve higher than the highest bar is cut at the frame (an exponential near
+  zero, for example).
+- Not measured: the estimators, the automatic bins on a log scale, the range with a number of bins, the look of
+  the table and fill, the default Extend.

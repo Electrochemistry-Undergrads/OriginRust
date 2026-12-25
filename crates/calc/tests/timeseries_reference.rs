@@ -204,6 +204,48 @@ fn a_logistic_curve_through_much_scatter_is_found() {
 }
 
 #[test]
+fn a_logistic_search_that_converges_slowly_is_not_given_up() {
+    // Without second derivatives the search needs 600 to 750 steps here. The optima are scipy's least_squares.
+    let s = [
+        0.018, 0.021, 0.039, 0.049, 0.071, 0.111, 0.225, 0.351, 0.422, 0.458, 0.503, 0.97, 1.494, 1.444, 0.861, 1.249,
+        0.832,
+    ];
+    let w = [0.556, 0.58, 0.68, 1.245, 0.427, 0.786, 1.486, 0.595, 0.871, 0.944, 0.639, 0.752];
+    for (y, ss) in [(&s[..], 0.638535), (&w[..], 0.90869)] {
+        let t = trend_analysis(y, TrendModel::Logistic, 1).unwrap();
+        assert!((y.len() as f64 * t.accuracy.msd / ss - 1.0).abs() < 1e-5, "{t:?}");
+    }
+}
+
+/// A logistic curve of 2000 values with its turn at `mid`, a lower level of 0.01 and a small ripple.
+fn turning(rate: f64, mid: f64) -> Vec<f64> {
+    (1..=2000)
+        .map(|t| 1.0 / (1.0 + 0.5 * (rate * (f64::from(t) - mid)).exp()) + 0.01 + 0.001 * f64::from(t % 7 - 3))
+        .collect()
+}
+
+#[test]
+fn a_logistic_curve_that_turns_fast_in_a_long_series_is_found() {
+    for (rate, mid) in [(0.6, 100.0), (0.6, 1000.3), (-0.6, 100.0), (0.6, 1900.0), (1.8, 1000.3)] {
+        let t = trend_analysis(&turning(rate, mid), TrendModel::Logistic, 0).unwrap();
+        let [b0, b1, b2] = [t.coefficients[0], t.coefficients[1], t.coefficients[2]];
+        assert!((b0.value - 0.99).abs() < 0.002 && (b2.value.ln() / rate - 1.0).abs() < 0.05, "{rate} {mid}: {t:?}");
+        assert!(t.accuracy.msd < 2e-4 && b2.se > 0.0, "{rate} {mid}: {t:?}");
+        // B1 is e^(-rate mid) or so: far outside the range for the last one only.
+        if rate * mid > 1000.0 {
+            assert!(b1.value.is_nan() && b1.se.is_nan() && b1.p.is_nan(), "{b1:?}");
+        } else {
+            // Its error stays a number although the square of that leaves the range.
+            assert!(b1.se > 0.0 && b1.t.is_finite(), "{rate} {mid}: {b1:?}");
+        }
+    }
+    // The error of ln B1 is the middle of the series times that of ln B2.
+    let t = trend_analysis(&turning(0.6, 1000.3), TrendModel::Logistic, 0).unwrap();
+    let [b1, b2] = [t.coefficients[1], t.coefficients[2]];
+    assert!(((b1.se / b1.value) / (1000.5 * b2.se / b2.value) - 1.0).abs() < 0.01, "{t:?}");
+}
+
+#[test]
 fn exact_series_leave_no_noise() {
     // A line far from 0, a pattern on a line, a constant.
     let line: Vec<f64> = (0..20).map(|i| 1e6 + 0.1 * f64::from(i)).collect();

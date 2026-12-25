@@ -70,7 +70,9 @@ pub(super) fn push_coefficients(table: &mut ResultTable, label: &str, names: &[&
 
 /// Why an exact fit shows a standard error of 0 beside an infinite t and a probability of 0; empty for any other fit.
 pub(super) fn exact_note(coefficients: &[Coefficient]) -> &'static str {
-    if coefficients.iter().any(|c| c.se == 0.0) {
+    // An exact fit has every error 0; a mean alone and a `B1` beyond the range of numbers have none.
+    let mut errors = coefficients.iter().map(|c| c.se).filter(|se| !se.is_nan()).peekable();
+    if errors.peek().is_some() && errors.all(|se| se == 0.0) {
         " The fit is exact, so each standard error is 0; a t-Value is then infinite and its probability 0, and a \
          coefficient of 0 has neither."
     } else {
@@ -170,6 +172,7 @@ fn equation(model: TrendModel, c: &[Coefficient]) -> String {
         TrendModel::Linear => format!("y = {} {} t", v(0), term(1)),
         TrendModel::Quadratic => format!("y = {} {} t {} t^2", v(0), term(1), term(2)),
         TrendModel::Exponential => format!("y = {} * {}^t", v(0), v(1)),
+        TrendModel::Logistic if c[1].value.is_nan() => format!("y = 1 / ({} + B1 * {}^t)", v(0), v(2)),
         TrendModel::Logistic => format!("y = 1 / ({} {} * {}^t)", v(0), term(1), v(2)),
     }
 }
@@ -183,8 +186,14 @@ pub(super) fn run_trend(spec: &TrendAnalysisSpec, inputs: &[Input<'_>]) -> Resul
             .map_err(|e| AnalysisError::BadOption(format!("{}: {e}", input.label)))?;
         push_coefficients(&mut table, &input.label, spec.model.coefficients(), &t.coefficients);
         push_accuracy(&mut table, &input.label, &input.units, &t.accuracy);
+        let beyond = if t.coefficients.iter().any(|c| c.value.is_nan()) {
+            " B1 is too large or too small to be written as a number, as the curve turns far from t = 0; the fit and \
+             the forecasts do not need it."
+        } else {
+            ""
+        };
         notes.push(format!(
-            "{}: {} trend {} (t = 1 for the first value); {}{}.{}",
+            "{}: {} trend {} (t = 1 for the first value); {}{}.{}{beyond}",
             input.label,
             spec.model.name(),
             equation(spec.model, &t.coefficients),
@@ -331,6 +340,20 @@ mod tests {
             let n = note(&y, tool.clone());
             assert!(!n.contains("exact"), "{tool:?}: {n}");
         }
+    }
+
+    #[test]
+    fn a_coefficient_beyond_the_range_of_numbers_is_left_empty() {
+        // The curve turns at t = 1000.3 with rate 1.8, so B1 is about e^-1800.
+        let y: Vec<f64> = (1..=2000)
+            .map(|t| 1.0 / (1.0 + 0.5 * (1.8 * (f64::from(t) - 1000.3)).exp()) + 0.01 + 0.001 * f64::from(t % 7 - 3))
+            .collect();
+        let (mut p, _, y) = project(y);
+        let tool = Tool::TrendAnalysis(TrendAnalysisSpec { model: TrendModel::Logistic, ..Default::default() });
+        let out = p.analyze(&Request { columns: vec![y], rows: RowRange::All, tool }).unwrap();
+        let note = out.notes.join(" ");
+        assert!(note.contains("B1 is too large or too small") && note.contains("+ B1 *"), "{note}");
+        assert!(!note.contains("exact") && !note.contains("NaN"), "{note}");
     }
 
     #[test]

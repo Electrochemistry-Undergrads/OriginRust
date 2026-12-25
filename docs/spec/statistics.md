@@ -3840,10 +3840,16 @@ Analysis)" page:
   measures are those of `y`, not of `ln y`.
 - Logistic `y = 1 / (B0 + B1 B2^t)`: nonlinear least squares of `y`, standard errors from the Jacobian. Levenberg-Marquardt
   goes on from the best slight, moderate and steep curve of a grid of rates, in both directions, and keeps the best
-  optimum. A slight bend is searched as `1 / (c + s (e^(r u) - 1) / r)`, `u` the time from the middle, the same curve with
-  parameters that stay finite when `r` goes to 0. The search ends when a full step would take less than 1e-18 of the sum
-  of squares off it, or the coefficients no longer move. Refused when the best curve lies at the edge of what the
-  model can be, as for a straight line.
+  optimum. The exponential counts from the middle of the series and also from the time of its sharpest step, so that a
+  curve that turns fast in a long series is found. A slight bend is searched as `1 / (c + s (e^(r u) - 1) / r)`, `u` the
+  time from the middle, the same curve with parameters that stay finite when `r` goes to 0. A search ends when a full
+  step would take less than 1e-18 of the sum of squares off it, or the coefficients no longer move; one that has not
+  after 100 steps and is still within twice the best goes on with the exact second derivatives, for up to 400 more. A
+  search that does not end so runs towards the edge of what the model can be and does not count; nor does a jump of more
+  than e^9 from one value to the next, unless the curve goes through all values. Refused when none is left, or when the
+  best lies at the edge, as for a straight line. Where `B1 = b e^(-r mid)` leaves the range of numbers (a fast curve that
+  turns far from `t = 0`), `B1`, its error, t and probability are empty and the series' note says why; the fit and the
+  forecasts stand.
 
 The result sheet `TrendAnalysisN` has the coefficients with Standard Error, t-Value and Prob>|t| (`n` minus the number of
 coefficients degrees of freedom) and the rows MAPE, MAD and MSD (section 40), then per series the X, the data, Fit and

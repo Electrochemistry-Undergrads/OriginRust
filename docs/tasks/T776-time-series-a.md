@@ -37,6 +37,10 @@ Exponential Smoothing, Double Exponential Smoothing and Winters' Method, and the
 - Command line: `argos analyze trend-analysis`, `moving-average`, and new options of `decompose` and `forecast`.
 - An exact fit of Trend Analysis or of the decomposition's line shows t "inf" and Prob 0, as the linear fits do, and its
   note says why (standard errors of 0).
+- The logistic trend leaves `B1` empty, and says why, where it is beyond the range of numbers. A long series of 100 000
+  values with a fast turn takes about a minute in a debug build.
+- A logistic curve that only fits as a step between two neighbouring values is not taken; the best curve with a rate the
+  data fix is shown instead, or the series is refused.
 - All tools of this menu refuse more than 100 000 forecasts. Before, an absurd number ended the program.
 
 Two defaults changed. `decompose` gives Origin's method; `--method classical` gives the old numbers. A Holt-Winters
@@ -52,6 +56,8 @@ at its limit of 1, and the RMSE is 12.44 instead of 12.03. The multiplicative on
 - `crates/calc/tests/timeseries_reference.rs`: every option against numpy, scipy and statsmodels
   (`tools/timeseries-ref.py`), other units and offsets, exact data, refusals.
 - The older reference tests of both tools pass unchanged, for the forms they were written for.
+- The logistic search was compared with a multi-start scipy `least_squares` on 955 noisy series of 7 to 24 values: no
+  refusal, and 2 where scipy's optimum is lower (by under 6 %).
 - Tests of the sheets and graphs in `crates/core/src/analysis/`, of the command line in `crates/cli/tests/analyze.rs`, and
   of the windows in `crates/app/src/app/ui_tests/time_series.rs`.
 

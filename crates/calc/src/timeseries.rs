@@ -216,7 +216,8 @@ impl std::fmt::Display for SeriesError {
             SeriesError::NotPositive(i) => write!(f, "value {} is not above 0, which this curve needs", i + 1),
             SeriesError::BadLength(m) => write!(f, "the moving average needs a length of at least 1 (got {m})"),
             SeriesError::NoLogistic => f.write_str(
-                "no logistic curve 1 / (B0 + B1 B2^t) fits: the values do not level off, or have no trend at all",
+                "no logistic curve 1 / (B0 + B1 B2^t) fits: the values do not level off, change in one step, or have no \
+                 trend at all",
             ),
             SeriesError::NoWeights(e) => write!(f, "the ARIMA model for the smoothing constants: {e}"),
         }
@@ -277,7 +278,8 @@ pub fn trend_analysis(y: &[f64], model: TrendModel, h: usize) -> Result<TrendAna
     Ok(TrendAnalysis { coefficients, fitted, residual, accuracy, forecast })
 }
 
-/// `y = size / (a + b e^(r u))` with `u = t - mid`; `b` and `r` are the coefficients that the search moves.
+/// `y = size / (a + b e^(r u))` with `u = t - mid`; `b` and `r` are the coefficients that the search moves. `mid` is the
+/// middle of the series, or for a curve that turns in a short stretch of a long one the time of its turn.
 struct Logistic {
     size: f64,
     mid: f64,
@@ -292,20 +294,23 @@ impl Logistic {
         if d > 0.0 { self.size / d } else { f64::NAN }
     }
 
-    /// `B0`, `B1` and `B2` with their standard errors (by the derivatives of the three in `p`).
+    /// `B0`, `B1` and `B2` with their standard errors (by the derivatives of the three in `p`). `B1` is `b e^(-r mid)`:
+    /// NaN where that leaves the range of numbers, as for a fast curve that turns far from `t = 0`.
     fn coefficients(&self) -> ([f64; 3], [f64; 3]) {
         let [a, b, r] = self.p;
-        let back = (-r * self.mid).exp();
-        let j = [
-            [1.0 / self.size, 0.0, 0.0],
-            [0.0, back / self.size, -self.mid * b * back / self.size],
-            [0.0, 0.0, r.exp()],
-        ];
-        let se = j.map(|g| {
+        let scale = (-r * self.mid).exp() / self.size;
+        let form = |g: [f64; 3]| {
             let v: f64 = (0..3).map(|i| (0..3).map(|k| g[i] * self.cov[i][k] * g[k]).sum::<f64>()).sum();
             v.max(0.0).sqrt()
-        });
-        ([a / self.size, b * back / self.size, r.exp()], se)
+        };
+        let mut b1 = (b * scale, 0.0);
+        // The scale stays outside the quadratic form: its square leaves the range long before it does.
+        b1.1 = scale.abs() * form([0.0, 1.0, -self.mid * b]);
+        if !(b1.0.is_normal() && b1.1.is_finite()) {
+            b1 = (f64::NAN, f64::NAN);
+        }
+        let se = [form([1.0 / self.size, 0.0, 0.0]), b1.1, form([0.0, 0.0, r.exp()])];
+        ([a / self.size, b1.0, r.exp()], se)
     }
 }
 
@@ -319,38 +324,89 @@ enum LogisticForm {
     Slight,
 }
 
-/// The residuals of the curve, their sum of squares and its derivatives in `p`; `None` where the curve has a pole among
-/// the data.
-type LogisticPoint = (Vec<f64>, f64, Vec<[f64; 3]>);
+/// The residuals of the curve at `p`, their sum of squares, its derivatives in `p`, and the sum of each residual times
+/// the second derivatives: what the exact second derivatives of the sum of squares have beside `J' J`.
+struct LogisticPoint {
+    rest: Vec<f64>,
+    ss: f64,
+    jac: Vec<[f64; 3]>,
+    bend: [[f64; 3]; 3],
+}
 
+/// Past this exponent the curve is 0 beside the data, and its powers would leave the range of numbers.
+const STEEPEST: f64 = 300.0;
+
+/// `None` where the curve has a pole among the data.
 fn logistic_at(z: &[f64], u: &[f64], p: [f64; 3], form: LogisticForm) -> Option<LogisticPoint> {
     let mut rest = Vec::with_capacity(z.len());
     let mut jac = Vec::with_capacity(z.len());
+    let mut bend = [[0.0; 3]; 3];
     for (v, u) in z.iter().zip(u) {
-        let x = p[2] * u;
-        // `d = p0 + p1 g`, with `g` and its derivative in the rate.
-        let (g, dg) = match form {
-            LogisticForm::Steep => (x.exp(), u * x.exp()),
+        let x = (p[2] * u).min(STEEPEST);
+        let e = x.exp();
+        // `d = p0 + p1 g`, with `g` and its two derivatives in the rate.
+        let (g, dg, ddg) = match form {
+            LogisticForm::Steep => (e, u * e, u * u * e),
             LogisticForm::Slight if x.abs() < 1e-3 => (
                 u * (1.0 + x * (0.5 + x * (1.0 / 6.0 + x / 24.0))),
                 u * u * (0.5 + x * (1.0 / 3.0 + x * (0.125 + x / 30.0))),
+                u * u * u * (1.0 / 3.0 + x * (0.25 + x * (0.1 + x / 36.0))),
             ),
-            LogisticForm::Slight => (x.exp_m1() / p[2], (u * x.exp() - x.exp_m1() / p[2]) / p[2]),
+            LogisticForm::Slight => {
+                let g = x.exp_m1() / p[2];
+                let dg = (u * e - g) / p[2];
+                (g, dg, (u * u * e - 2.0 * dg) / p[2])
+            }
         };
         let d = p[0] + p[1] * g;
         if !(d.is_finite() && d > 0.0) {
             return None;
         }
         let f = 1.0 / d;
-        rest.push(v - f);
+        let r = v - f;
+        rest.push(r);
         jac.push([-f * f, -f * f * g, -f * f * p[1] * dg]);
+        let slope = [1.0, g, p[1] * dg];
+        for i in 0..3 {
+            for k in 0..3 {
+                bend[i][k] += r * 2.0 * (f * slope[i]) * (f * slope[k]) * f;
+            }
+        }
+        bend[1][2] -= r * f * f * dg;
+        bend[2][1] -= r * f * f * dg;
+        bend[2][2] -= r * f * f * p[1] * ddg;
     }
     let ss = rest.iter().map(|e| e * e).sum::<f64>();
-    ss.is_finite().then_some((rest, ss, jac))
+    ss.is_finite().then_some(LogisticPoint { rest, ss, jac, bend })
+}
+
+/// The time, from the middle, where a step between two levels fits `z` best.
+fn step_time(z: &[f64], u: &[f64]) -> f64 {
+    let n = z.len();
+    let level = mean(z);
+    let mut before = 0.0;
+    let mut best = (0.0, 0.0);
+    for k in 1..n {
+        before += z[k - 1] - level;
+        let gain = before * before * (1.0 / k as f64 + 1.0 / (n - k) as f64);
+        if gain > best.0 {
+            best = (gain, u[k - 1] + 0.5);
+        }
+    }
+    best.1
+}
+
+/// A curve that the search starts from or ends at: its sum of squares, `p`, and the time `p` counts from.
+#[derive(Clone, Copy)]
+struct Candidate {
+    ss: f64,
+    p: [f64; 3],
+    origin: f64,
 }
 
 /// Nonlinear least squares of the logistic curve: for a grid of rates the other two coefficients come from a weighted
-/// straight line through `1 / y`; Levenberg-Marquardt goes on from the best of them of each kind.
+/// straight line through `1 / y`; Levenberg-Marquardt goes on from the best of them of each kind. The exponential counts
+/// from the middle of the series, and also from the time of its sharpest step, for the turn of a long series.
 fn logistic(y: &[f64]) -> Result<Logistic, SeriesError> {
     let n = y.len();
     let mid = (n as f64 + 1.0) / 2.0;
@@ -361,56 +417,83 @@ fn logistic(y: &[f64]) -> Result<Logistic, SeriesError> {
         return Err(SeriesError::NoLogistic);
     }
     let half = u[n - 1];
-    // The best start of each direction among slight, moderate and steep bends: they can lead to different optima.
-    let mut starts: [Option<(f64, [f64; 3])>; 6] = [None; 6];
-    for i in 0..25 {
-        // From a curve that hardly bends over the series to one that is a step.
-        let rate = 0.1 * 1.3f64.powi(i) / half;
-        for r in [rate, -rate] {
-            // 1/z = a + b e, weighted by z^4: an error of z is one of z^-2 as large in 1/z.
-            let e: Vec<f64> = u.iter().map(|u| (r * u).exp()).collect();
-            let w: Vec<f64> = z.iter().map(|z| z.powi(4)).collect();
-            let sw: f64 = w.iter().sum();
-            let of = |g: &dyn Fn(usize) -> f64| (0..n).map(|i| w[i] * g(i)).sum::<f64>() / sw;
-            let (me, mq) = (of(&|i| e[i]), of(&|i| 1.0 / z[i]));
-            let see = of(&|i| (e[i] - me).powi(2));
-            let b = of(&|i| (e[i] - me) * (1.0 / z[i] - mq)) / see;
-            let p = [mq - b * me, b, r];
-            if let Some((_, ss, _)) = logistic_at(&z, &u, p, LogisticForm::Steep) {
-                let group = [1.0, 5.0].iter().filter(|v| rate * half > **v).count();
-                let slot = &mut starts[2 * group + usize::from(r < 0.0)];
-                if slot.is_none_or(|s| ss < s.0) {
-                    *slot = Some((ss, p));
+    let step = step_time(&z, &u);
+    let from = |origin: f64| -> Vec<f64> { u.iter().map(|u| u - origin).collect() };
+    // The best start of each direction and origin among slight, moderate, steep and very steep bends: they can lead to
+    // different optima.
+    let mut starts: [Option<Candidate>; 16] = [None; 16];
+    for (which, origin) in [0.0, step].into_iter().enumerate() {
+        let v = from(origin);
+        // From a curve that hardly bends over the series to one that is a step between two of its values.
+        for i in 0.. {
+            let rate = 0.1 * 1.3f64.powi(i) / half;
+            if i >= 25 && rate > 3.0 {
+                break;
+            }
+            for r in [rate, -rate] {
+                // 1/z = a + b e, weighted by z^4: an error of z is one of z^-2 as large in 1/z.
+                let e: Vec<f64> = v.iter().map(|v| (r * v).min(STEEPEST).exp()).collect();
+                let w: Vec<f64> = z.iter().map(|z| z.powi(4)).collect();
+                let sw: f64 = w.iter().sum();
+                let of = |g: &dyn Fn(usize) -> f64| (0..n).map(|i| w[i] * g(i)).sum::<f64>() / sw;
+                let (me, mq) = (of(&|i| e[i]), of(&|i| 1.0 / z[i]));
+                let see = of(&|i| (e[i] - me).powi(2));
+                let b = of(&|i| (e[i] - me) * (1.0 / z[i] - mq)) / see;
+                let p = [mq - b * me, b, r];
+                if let Some(at) = logistic_at(&z, &v, p, LogisticForm::Steep) {
+                    let group = [1.0, 5.0, 55.0].iter().filter(|v| rate * half > **v).count();
+                    let slot = &mut starts[8 * which + 2 * group + usize::from(r < 0.0)];
+                    if slot.is_none_or(|s| at.ss < s.ss) {
+                        *slot = Some(Candidate { ss: at.ss, p, origin });
+                    }
                 }
             }
         }
     }
-    let mut best: Option<(f64, [f64; 3])> = None;
-    for (_, [a, b, r]) in starts.into_iter().flatten() {
-        let found = if r.abs() * half < 2.0 {
-            logistic_search(&z, &u, [a + b, b * r, r], LogisticForm::Slight)
-                .map(|(ss, [c, s, r])| (ss, [c - s / r, s / r, r]))
+    // A search from every start; those that have not settled and are still near the best go on, with second derivatives.
+    // The others creep along a curve that hardly bends, far above the best.
+    let search = |c: Candidate, newton: bool| {
+        let steps = if newton { 400 } else { 100 };
+        let v = from(c.origin);
+        let [a, b, r] = c.p;
+        let (ss, p, settled) = if r.abs() * half < 2.0 {
+            let (ss, [c, s, r], settled) =
+                logistic_search(&z, &v, [a + b, b * r, r], LogisticForm::Slight, steps, newton)?;
+            (ss, [c - s / r, s / r, r], settled)
         } else {
-            logistic_search(&z, &u, [a, b, r], LogisticForm::Steep)
+            logistic_search(&z, &v, [a, b, r], LogisticForm::Steep, steps, newton)?
         };
-        if let Some(f) = found
-            && best.is_none_or(|b| f.0 < b.0)
-        {
-            best = Some(f);
-        }
-    }
-    let (ss, p) = best.ok_or(SeriesError::NoLogistic)?;
+        Some((Candidate { ss, p, ..c }, settled))
+    };
+    // A rate that jumps by e^9 from one value to the next leaves at most one value on the way between the two levels:
+    // the data do not fix such a rate, unless the curve goes through all of them.
+    let is_step = |c: &Candidate| c.p[2].abs() > 9.0 && c.ss > rounding_at(n, 16.0, 0.0);
+    let first: Vec<(Candidate, bool)> = starts.into_iter().flatten().filter_map(|c| search(c, false)).collect();
+    let near = 2.0 * first.iter().filter(|(c, _)| !is_step(c)).map(|(c, _)| c.ss).fold(f64::INFINITY, f64::min);
+    // One that still has not settled runs on towards the edge of what the model can be, and does not count.
+    let best = first
+        .into_iter()
+        .filter_map(|(c, settled)| match settled {
+            true => Some(c),
+            false if c.ss <= near => search(c, true).filter(|f| f.1).map(|f| f.0),
+            false => None,
+        })
+        .filter(|c| !is_step(c))
+        .min_by(|a, b| a.ss.total_cmp(&b.ss));
+    let Candidate { ss, p, origin } = best.ok_or(SeriesError::NoLogistic)?;
+    let v = from(origin);
     // A rate that goes to 0, or a second term that is lost beside the first, is another curve than this one.
-    let turn = p[1].abs() * ((p[2] * half).exp() - (-p[2] * half).exp()).abs();
+    let end = |v: f64| (p[2] * v).min(STEEPEST).exp();
+    let turn = p[1].abs() * (end(v[n - 1]) - end(v[0])).abs();
     if p[2].abs() * half < 1e-3 || turn < 1e-9 * p[0].abs() {
         return Err(SeriesError::NoLogistic);
     }
-    let (_, _, jac) = logistic_at(&z, &u, p, LogisticForm::Steep).ok_or(SeriesError::NoLogistic)?;
-    let normal = normal_equations(&jac, None).0;
+    let at = logistic_at(&z, &v, p, LogisticForm::Steep).ok_or(SeriesError::NoLogistic)?;
+    let normal = normal_equations(&at.jac, None).0;
     let cov = invert3(&normal).ok_or(SeriesError::NoLogistic)?;
     let ss = if ss <= rounding_at(n, 16.0, 0.0) { 0.0 } else { ss };
     let s2 = if n > 3 { ss / (n - 3) as f64 } else { f64::NAN };
-    Ok(Logistic { size, mid, p, cov: cov.map(|r| r.map(|v| v * s2)) })
+    Ok(Logistic { size, mid: mid + origin, p, cov: cov.map(|r| r.map(|v| v * s2)) })
 }
 
 fn normal_equations(jac: &[[f64; 3]], rest: Option<&[f64]>) -> ([[f64; 3]; 3], [f64; 3]) {
@@ -438,46 +521,58 @@ fn invert3(a: &[[f64; 3]; 3]) -> Option<[[f64; 3]; 3]> {
     out.iter().flatten().all(|v| v.is_finite()).then_some(out)
 }
 
-/// Levenberg-Marquardt from `p`; `None` when it does not settle.
-fn logistic_search(z: &[f64], u: &[f64], mut p: [f64; 3], form: LogisticForm) -> Option<(f64, [f64; 3])> {
-    let (mut rest, mut ss, mut jac) = logistic_at(z, u, p, form)?;
+/// Levenberg-Marquardt from `p`. With `newton` it takes the exact second derivatives where they are positive definite:
+/// the step without them crawls when the scatter is large. The flag says whether the search settled within `steps`.
+fn logistic_search(
+    z: &[f64],
+    u: &[f64],
+    mut p: [f64; 3],
+    form: LogisticForm,
+    steps: usize,
+    newton: bool,
+) -> Option<(f64, [f64; 3], bool)> {
+    let mut at = logistic_at(z, u, p, form)?;
     let mut lambda = 1e-3;
-    for _ in 0..200 {
-        let (a, g) = normal_equations(&jac, Some(&rest));
+    let mut settled = false;
+    for _ in 0..steps {
+        let (a, g) = normal_equations(&at.jac, Some(&at.rest));
         // What a full step could still take off the sum of squares is far below what the scatter lets one see.
         if let Some(inv) = invert3(&a) {
             let gain: f64 = (0..3).map(|i| (0..3).map(|k| g[i] * inv[i][k] * g[k]).sum::<f64>()).sum();
-            if gain <= 1e-18 * ss {
-                return Some((ss, p));
+            if gain <= 1e-18 * at.ss {
+                settled = true;
+                break;
             }
         }
+        let exact: [[f64; 3]; 3] = std::array::from_fn(|i| std::array::from_fn(|k| a[i][k] - at.bend[i][k]));
+        let h = if newton && invert3(&exact).is_some() { exact } else { a };
         let mut moved = None;
         while lambda < 1e12 {
-            let mut m = a;
+            let mut m = h;
             for (i, row) in m.iter_mut().enumerate() {
                 row[i] *= 1.0 + lambda;
             }
             if let Some(inv) = invert3(&m) {
                 let step: [f64; 3] = std::array::from_fn(|i| (0..3).map(|k| inv[i][k] * g[k]).sum());
                 let q: [f64; 3] = std::array::from_fn(|i| p[i] + step[i]);
-                if let Some((r, s, j)) = logistic_at(z, u, q, form)
-                    && s <= ss
+                if let Some(next) = logistic_at(z, u, q, form)
+                    && next.ss <= at.ss
                 {
                     let small = step.iter().zip(&q).all(|(d, v)| d.abs() <= 1e-11 * v.abs().max(1e-6));
-                    (moved, p, rest, ss, jac) = (Some(small), q, r, s, j);
+                    (moved, p, at) = (Some(small), q, next);
                     lambda = (lambda / 10.0).max(1e-14);
                     break;
                 }
             }
             lambda *= 10.0;
         }
-        match moved {
-            // No shorter step helps either: the last digits are reached.
-            None | Some(true) => return Some((ss, p)),
-            Some(false) => {}
+        // No shorter step helps either: the last digits are reached.
+        if moved != Some(false) {
+            settled = true;
+            break;
         }
     }
-    None
+    Some((at.ss, p, settled))
 }
 
 /// A series split into a trend line, a seasonal pattern and what is left.

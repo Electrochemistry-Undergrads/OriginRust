@@ -87,6 +87,7 @@ mod peak_results;
 mod power;
 mod recent;
 mod recent_lists;
+mod reduce_by_group;
 mod rm_anova_dialog;
 mod rug;
 mod safety_nets;

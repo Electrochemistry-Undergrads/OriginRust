@@ -659,6 +659,84 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             let opts = analysis::ReduceOptions { group, method, range, tolerance_pct: tolerance };
             (target, Job::Tool(Tool::ReduceX(opts)))
         }
+        AnalyzeTool::ReduceGroup {
+            target,
+            by,
+            every,
+            groups,
+            step,
+            reference,
+            divide,
+            x_min,
+            x_max,
+            merge_x,
+            merge_y,
+            no_group_info,
+        } => {
+            use analysis::{GroupMethod as G, MergedX as X, MergedY as Y};
+            let given = match (every, groups, step, reference.is_empty()) {
+                (Some(_), ..) => Some(GroupByKind::Points),
+                (_, Some(_), ..) => Some(GroupByKind::Groups),
+                (_, _, Some(_), _) => Some(GroupByKind::Increment),
+                (_, _, _, false) => Some(GroupByKind::Reference),
+                _ => None,
+            };
+            if by.is_some() && given.is_some() && by != given {
+                bail!(
+                    "--by does not fit the other options: points goes with --every, groups with --groups, \
+                     increment with --step and reference with --reference"
+                );
+            }
+            let method = match by.or(given) {
+                None | Some(GroupByKind::Points) => G::EveryN,
+                Some(GroupByKind::Groups) => G::Groups,
+                Some(GroupByKind::Increment) => G::Increment,
+                Some(GroupByKind::Reference) => G::Reference,
+            };
+            let options = analysis::GroupReduceOptions {
+                method,
+                points: every,
+                groups,
+                increment: step.map(|v| v.0),
+                divide: match divide {
+                    GroupDivideKind::Source => analysis::GroupDivide::SourceX,
+                    GroupDivideKind::Binning => analysis::GroupDivide::BinningX,
+                },
+                start: x_min.map(|v| v.0),
+                end: x_max.map(|v| v.0),
+                merged_x: match merge_x {
+                    MergeXKind::Mean => X::Average,
+                    MergeXKind::Median => X::Median,
+                    MergeXKind::First => X::First,
+                    MergeXKind::Last => X::Last,
+                    MergeXKind::OfMinY => X::OfMinY,
+                    MergeXKind::OfMaxY => X::OfMaxY,
+                    MergeXKind::Begin => X::Begin,
+                    MergeXKind::Center => X::Center,
+                    MergeXKind::End => X::End,
+                },
+                merged_y: match merge_y {
+                    MergeYKind::Mean => Y::Average,
+                    MergeYKind::Min => Y::Min,
+                    MergeYKind::Max => Y::Max,
+                    MergeYKind::Median => Y::Median,
+                    MergeYKind::First => Y::First,
+                    MergeYKind::Last => Y::Last,
+                    MergeYKind::Sum => Y::Sum,
+                    MergeYKind::Sd => Y::Sd,
+                    MergeYKind::Se => Y::Se,
+                    MergeYKind::Rms => Y::Rms,
+                },
+            };
+            if (x_min.is_some() || x_max.is_some()) && !options.uses_span() {
+                bail!(
+                    "--x-min and --x-max change nothing here: they need X ranges (--groups or --step) with \
+                     --divide binning, or with --merge-x begin, center or end"
+                );
+            }
+            let spec = analysis::ReduceByGroupSpec { options, reference: Vec::new(), group_info: !no_group_info };
+            (target, Job::ReduceByGroup { spec, reference })
+        }
         AnalyzeTool::Translate { target, axis, by, at, to } => {
             let shift = match (by, at, to) {
                 (Some(d), _, _) => analysis::Shift::By(d),

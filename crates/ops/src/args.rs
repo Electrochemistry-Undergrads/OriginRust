@@ -1785,6 +1785,71 @@ pub enum DupKind {
     Rms,
 }
 
+/// How `reduce-group` makes its groups (Origin's SubGroup Method).
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum GroupByKind {
+    Points,
+    Groups,
+    Increment,
+    Reference,
+}
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum GroupDivideKind {
+    Source,
+    Binning,
+}
+
+/// The X of a group's point (Origin's `xstats`).
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum MergeXKind {
+    Mean,
+    Median,
+    First,
+    Last,
+    #[value(name = "x-of-min-y")]
+    OfMinY,
+    #[value(name = "x-of-max-y")]
+    OfMaxY,
+    Begin,
+    Center,
+    End,
+}
+
+/// The Y of a group's point (Origin's `ystats`).
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum MergeYKind {
+    Mean,
+    Min,
+    Max,
+    Median,
+    First,
+    Last,
+    Sum,
+    Sd,
+    Se,
+    Rms,
+}
+
+/// A number that can also be written as a date or a time. It has its own type so that MCP lists the option as a text,
+/// not as a number (the type of an option there comes from the type its parser returns).
+#[derive(Copy, Clone, Debug, PartialEq)]
+pub struct DateTimeNumber(pub f64);
+
+/// A length of X: a number, or a number with a unit for date-time X.
+fn x_length(text: &str) -> Result<DateTimeNumber, String> {
+    argos_core::analysis::parse_x_length(text)
+        .map(DateTimeNumber)
+        .ok_or_else(|| "give a number, or for date-time X a time such as 30min, 1hour or 2days".into())
+}
+
+/// A value of X: a number, or a date and time.
+fn x_value(text: &str) -> Result<DateTimeNumber, String> {
+    argos_core::analysis::parse_x_value(text)
+        .map(DateTimeNumber)
+        .ok_or_else(|| "give a number, or a date and time such as \"2026-02-28 13:45\"".into())
+}
+
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
 pub enum ReduceKind {
     Mean,
@@ -3006,6 +3071,46 @@ pub enum AnalyzeTool {
         /// interpolated onto even X first.
         #[arg(long, default_value_t = 5.0)]
         tolerance: f64,
+    },
+    /// Reduce by Group as Origin's reducexy: divide the points into groups and merge each group into one point. The
+    /// result goes to new columns at the end of the sheet.
+    ReduceGroup {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// How the groups are made (default: by the option below that is given, else every 5 points). Without its
+        /// value a method takes its automatic one, about 5 points in a group.
+        #[arg(long, value_enum)]
+        by: Option<GroupByKind>,
+        /// By points: this many points in a row make a group (5 by default).
+        #[arg(long, group = "group_size")]
+        every: Option<usize>,
+        /// By groups: this many X ranges of equal width.
+        #[arg(long, group = "group_size")]
+        groups: Option<usize>,
+        /// By increment: X ranges of this width; for date-time X also a time such as 30min, 1hour or 2days.
+        #[arg(long, group = "group_size", value_parser = x_length)]
+        step: Option<DateTimeNumber>,
+        /// By reference: rows with the same values in these columns make a group.
+        #[arg(long, group = "group_size", value_delimiter = ',')]
+        reference: Vec<String>,
+        /// Count the X ranges from the smallest X of the data (source, the default) or from --x-min (binning).
+        #[arg(long, value_enum, default_value_t = GroupDivideKind::Source)]
+        divide: GroupDivideKind,
+        /// X Start, a number or a date and time (default: the smallest X of the data).
+        #[arg(long, allow_hyphen_values = true, value_parser = x_value)]
+        x_min: Option<DateTimeNumber>,
+        /// X End, a number or a date and time (default: the largest X of the data).
+        #[arg(long, allow_hyphen_values = true, value_parser = x_value)]
+        x_max: Option<DateTimeNumber>,
+        /// The X of each new point; begin, center and end are those of the X range.
+        #[arg(long, value_enum, default_value_t = MergeXKind::Mean)]
+        merge_x: MergeXKind,
+        /// The Y of each new point.
+        #[arg(long, value_enum, default_value_t = MergeYKind::Mean)]
+        merge_y: MergeYKind,
+        /// By reference: do not write the values of the reference columns beside the result.
+        #[arg(long)]
+        no_group_info: bool,
     },
     /// Translate each curve in X (a new sheet) or in Y (a new column): by --by, or so that the
     /// point at X = --at lands on --to.

@@ -34,8 +34,7 @@ fn origin_tutorial_numbers_for_the_iris_data() {
     close(c.correlation[0], 0.98482, 5e-6);
     close(c.correlation[1], 0.4712, 5e-5);
     let constants = [-2.10511, -6.66147];
-    let coefficients =
-        [[-0.82938, 0.0241], [-1.53447, 2.16452], [2.20121, -0.93192], [2.81046, 2.83919]];
+    let coefficients = [[-0.82938, 0.0241], [-1.53447, 2.16452], [2.20121, -0.93192], [2.81046, 2.83919]];
     for k in 0..2 {
         close(c.constant[k], constants[k], 5e-6);
         for j in 0..4 {
@@ -54,9 +53,7 @@ fn origin_tutorial_numbers_for_the_iris_data() {
     close(r.posterior[2], 0.85661, 5e-6);
     assert_eq!(r.allocated, 2);
     // Classification count 50/0/0, 0/48/2, 0/1/49.
-    let count = |g: usize, to: usize| {
-        (0..150).filter(|&i| group[i] == g && a.training[i].allocated == to).count()
-    };
+    let count = |g: usize, to: usize| (0..150).filter(|&i| group[i] == g && a.training[i].allocated == to).count();
     assert_eq!([count(0, 0), count(1, 1), count(1, 2), count(2, 1), count(2, 2)], [50, 48, 2, 1, 49]);
 }
 

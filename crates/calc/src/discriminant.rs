@@ -48,23 +48,53 @@ impl Default for DiscrimOptions {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum DiscrimError {
-    #[error("discriminant analysis needs at least two groups (the group column has {0})")]
+    /// The number of groups that have rows.
     Groups(usize),
-    #[error("discriminant analysis needs at least one training variable")]
     NoVariables,
-    #[error("there are too few complete rows: {n} rows in {groups} groups cannot give a {p} by {p} covariance matrix")]
-    TooFewRows { n: usize, groups: usize, p: usize },
-    #[error("variable {0} has the same value in every row of every group, so it cannot tell the groups apart")]
+    TooFewRows {
+        n: usize,
+        groups: usize,
+        p: usize,
+    },
+    /// The position of a variable that is constant within every group.
     Constant(usize),
-    #[error("the pooled within-group covariance matrix is singular: the variables are linear combinations of each other")]
     Singular,
-    #[error(
-        "the covariance matrix of group {0} is singular (a group needs more rows than there are variables, and no variable that is constant or a combination of the others); use the linear function"
-    )]
+    /// The number (from 1) of a group whose covariance matrix is singular.
     GroupSingular(usize),
 }
+
+impl std::fmt::Display for DiscrimError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            DiscrimError::Groups(n) => {
+                write!(f, "discriminant analysis needs at least two groups (the group column has {n})")
+            }
+            DiscrimError::NoVariables => f.write_str("discriminant analysis needs at least one training variable"),
+            DiscrimError::TooFewRows { n, groups, p } => write!(
+                f,
+                "there are too few complete rows: {n} rows in {groups} groups cannot give a {p} by {p} covariance matrix"
+            ),
+            DiscrimError::Constant(j) => write!(
+                f,
+                "variable {} has the same value in every row of every group, so it cannot tell the groups apart",
+                j + 1
+            ),
+            DiscrimError::Singular => f.write_str(
+                "the pooled within-group covariance matrix is singular: the variables are linear combinations of each \
+                 other",
+            ),
+            DiscrimError::GroupSingular(g) => write!(
+                f,
+                "the covariance matrix of group {g} is singular (a group needs more rows than there are variables, and \
+                 no variable that is constant or a combination of the others); use the linear function"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for DiscrimError {}
 
 /// How one row was classified.
 #[derive(Debug, Clone, PartialEq)]
@@ -412,8 +442,10 @@ pub fn discriminant(
     };
 
     let functions = (!quadratic).then(|| {
-        let coef: Vec<DVector<f64>> =
-            means.iter().map(|m| pooled_factor.solve(m).unwrap_or_else(|| DVector::from_element(p, f64::NAN))).collect();
+        let coef: Vec<DVector<f64>> = means
+            .iter()
+            .map(|m| pooled_factor.solve(m).unwrap_or_else(|| DVector::from_element(p, f64::NAN)))
+            .collect();
         let constant: Vec<f64> = means.iter().zip(&coef).map(|(m, b)| -0.5 * m.dot(b)).collect();
         ((0..p).map(|j| coef.iter().map(|b| b[j]).collect()).collect(), constant)
     });
@@ -422,9 +454,9 @@ pub fn discriminant(
     let test_out: Vec<Option<Classified>> =
         test_rows.iter().map(|r| r.as_ref().map(|r| model.classify(r, &priors))).collect();
 
-    let cross = options.cross_validation.then(|| {
-        leave_one_out(&x, group, &members, &means, &group_scatter, &within, &counts, quadratic, &priors)
-    });
+    let cross = options
+        .cross_validation
+        .then(|| leave_one_out(&x, group, &members, &means, &group_scatter, &within, &counts, quadratic, &priors));
 
     Ok(Analysis {
         sds: (0..n_groups)
@@ -506,11 +538,8 @@ fn canonical(
     for k in 0..l {
         let mut v: DVector<f64> = u.column(order[k]).into_owned();
         let sum: f64 = v.iter().sum();
-        let negative = if sum.abs() > 1e-9 {
-            sum < 0.0
-        } else {
-            v.iter().find(|a| a.abs() > 1e-9).is_some_and(|a| *a < 0.0)
-        };
+        let negative =
+            if sum.abs() > 1e-9 { sum < 0.0 } else { v.iter().find(|a| a.abs() > 1e-9).is_some_and(|a| *a < 0.0) };
         if negative {
             v.neg_mut();
         }

@@ -5,7 +5,8 @@ use super::*;
 
 #[test]
 fn the_menu_runs_a_discriminant_analysis_with_cross_validation_and_test_data() {
-    let mut h = start(vec![csv_file("discriminant", "iris", include_str!("../../../../calc/tests/data/iris_fisher.csv"))]);
+    let mut h =
+        start(vec![csv_file("discriminant", "iris", include_str!("../../../../calc/tests/data/iris_fisher.csv"))]);
     show_window(&mut h, "Book1 - iris.csv");
     let graphs_before = project(&h).graphs().count();
     menu_path(&mut h, &["Statistics", "Multivariate Analysis", "Discriminant Analysis..."]);

@@ -144,8 +144,7 @@ fn summary(
     v.push(all as f64);
     sheet.push(numbers("Total", &count_title, v));
     for (k, name) in groups.iter().enumerate() {
-        let mut v: Vec<f64> =
-            count.iter().map(|r| percent(r[k] as f64, r.iter().sum::<usize>() as f64)).collect();
+        let mut v: Vec<f64> = count.iter().map(|r| percent(r[k] as f64, r.iter().sum::<usize>() as f64)).collect();
         v.push(percent(col_total(k) as f64, all as f64));
         sheet.push(numbers(&format!("Percent {name}"), &count_title, v));
     }
@@ -214,13 +213,7 @@ pub(super) fn run(
     if variables.is_empty() {
         return Err(bad("discriminant analysis takes the training variables and then the group column".into()));
     }
-    let find = |id: ColumnId| {
-        sheet.column(id).ok_or(if sheet.columns.is_empty() {
-            AnalysisError::NoSuchColumn(id)
-        } else {
-            AnalysisError::DifferentSheets
-        })
-    };
+    let find = |id: ColumnId| sheet.column(id).ok_or(AnalysisError::DifferentSheets);
     let read = |c: &Column| -> Result<Vec<f64>, AnalysisError> {
         sheet.values_of(c).map(|v| v.into_owned()).ok_or_else(|| AnalysisError::NotNumeric(c.short_name.clone()))
     };
@@ -538,8 +531,7 @@ pub(super) fn run(
     let test_done: Vec<usize> = r.test.iter().flatten().map(|c| c.allocated).collect();
     if !test.is_empty() {
         let title = "Classification Summary for Test Data";
-        let mut count: Vec<f64> =
-            (0..ng).map(|g| test_done.iter().filter(|&&a| a == g).count() as f64).collect();
+        let mut count: Vec<f64> = (0..ng).map(|g| test_done.iter().filter(|&&a| a == g).count() as f64).collect();
         count.push(test_done.len() as f64);
         let share = count.iter().map(|&c| percent(c, test_done.len() as f64)).collect::<Vec<_>>();
         let mut rows = group_names.clone();
@@ -692,9 +684,8 @@ fn summary_plot(on: &mut Vec<SheetColumn>, groups: &[String], group: &[usize], a
     let mut plots = Vec::new();
     let mut colors = Vec::new();
     for (k, name) in groups.iter().enumerate() {
-        let v = (0..ng)
-            .map(|g| group.iter().zip(allocated).filter(|(a, b)| **a == g && **b == k).count() as f64)
-            .collect();
+        let v =
+            (0..ng).map(|g| group.iter().zip(allocated).filter(|(a, b)| **a == g && **b == k).count() as f64).collect();
         let y = on.len();
         on.push(numbers(&format!("Predicted {name}"), title, v));
         colors.push((plots.len(), GROUP_COLORS[k % GROUP_COLORS.len()]));

@@ -845,9 +845,15 @@ fn pivot_table_combines_small_values_into_a_parameter_row() {
     // Combine Direction None shows none of the rest.
     assert!(h.query_by_label("Mode").is_none());
     let pick = |h: &mut Harness<'static, ArgosApp>, shown: &str, item: &str| {
-        h.get_by(|n| n.value().as_deref() == Some(shown)).click();
+        // Normalize also shows "None": Combine Direction is the lower of the two.
+        h.get_all_by(|n| n.role() == egui::accesskit::Role::ComboBox && n.value().as_deref() == Some(shown))
+            .last()
+            .expect("a box showing this")
+            .click();
         h.run_steps(3);
-        click(h, item);
+        // "Column" is also a menu of the menu bar; the list of the box comes after it.
+        h.get_all_by_label(item).last().expect("the item").click();
+        h.run_steps(3);
     };
     pick(&mut h, "Comments", "User Defined Parameters");
     pick(&mut h, "None", "Column");

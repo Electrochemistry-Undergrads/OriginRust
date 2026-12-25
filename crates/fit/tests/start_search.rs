@@ -167,3 +167,16 @@ fn two_phases_also_start_unequal() {
     let r = fit(&library::get("ExpAssoc").unwrap(), &x, &y, &FitOptions::default()).unwrap();
     assert!(r.stats.rss < 0.07004, "{} {:?}", r.stats.rss, r.warnings);
 }
+
+/// With every parameter held there is nothing to fit; the report is that of the curve as it is. The errors once came from
+/// the singular values of a matrix without columns, which panicked.
+#[test]
+fn a_fit_with_every_parameter_held_reports_the_curve() {
+    let x: Vec<f64> = (1..=12).map(f64::from).collect();
+    let y: Vec<f64> = x.iter().map(|x| 0.5_f64.powf(*x)).collect();
+    let mut f = library::get("Exp1p2").unwrap();
+    f.params.iter_mut().for_each(|p| (p.initial, p.fixed) = (0.5, true));
+    let r = fit(&f, &x, &y, &FitOptions::default()).unwrap();
+    assert_eq!((r.params[0].value, r.params[0].std_error), (0.5, 0.0));
+    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+}

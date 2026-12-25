@@ -1455,6 +1455,10 @@ fn jacobian(
 /// every variance is positive.
 fn inverse_normal(jac: &DMatrix<f64>) -> Option<DMatrix<f64>> {
     let (n, p) = jac.shape();
+    // With every parameter held there is nothing to invert, and no singular values to ask for.
+    if p == 0 {
+        return Some(DMatrix::zeros(0, 0));
+    }
     if n < p || jac.iter().any(|v| !v.is_finite()) {
         return None;
     }

@@ -2,8 +2,9 @@
 //!
 //! The usual start (the hand-written guess, else 1 for every parameter) is always one of the candidates. Where there are
 //! others ([`start`](crate::start)), each is fitted, and the fit goes on from the one that ends at the smallest sum of
-//! squares. So no fit ends above the one from the usual start. The report is that of a plain fit from the chosen values.
-//! See `docs/spec/fitting.md`, section 5.
+//! squares. So a fit does not end above the one from the usual start; the two exceptions, a usual start given up as
+//! hopeless and thinned points, are in `docs/spec/fitting.md`, section 5. The report is that of a plain fit from the
+//! chosen values.
 
 use crate::library::min_max;
 use crate::library::other_guess;

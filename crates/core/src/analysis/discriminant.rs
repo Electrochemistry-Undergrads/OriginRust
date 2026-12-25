@@ -337,9 +337,9 @@ pub(super) fn run(
         let title = "Descriptive Statistics";
         let (mut g_col, mut v_col, mut n, mut mean, mut sd) = (vec![], vec![], vec![], vec![], vec![]);
         for (g, name) in with_total.iter().enumerate() {
-            for j in 0..p {
+            for (j, variable) in names.iter().enumerate() {
                 g_col.push(name.clone());
-                v_col.push(names[j].clone());
+                v_col.push(variable.clone());
                 if g < ng {
                     n.push(r.counts[g] as f64);
                     mean.push(r.means[g][j]);

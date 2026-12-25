@@ -24,9 +24,12 @@ atypicality indices against numpy and scipy (`crates/calc/tests/discriminant_ref
 
 ## What it does now
 Menu, window, `argos analyze discriminant`, MCP `analyze` tool `discriminant`. Spec: statistics.md section 56.
+The chosen columns are the variables and, last, the group. With nothing selected the window takes every Y and Label
+column, so an X column such as the first column of an imported table has to be selected.
 
 ## Left
 - Classification Fit Plot.
+- The window has no separate Group for Training Data box as Origin's has: the last chosen column is the group.
 - Not measured: sheet layout; priors in the constants of the linear discriminant functions; priors in
   cross-validation; group distances with the quadratic function; behaviour for singular matrices.
 - Settings are not stored with the results (no Recalculate), as for the other table-making tools.

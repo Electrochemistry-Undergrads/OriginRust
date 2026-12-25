@@ -3746,7 +3746,8 @@ for the places where the algorithm page has slips. Code: `calc/src/discriminant.
 
 **Input.** The chosen columns are the training variables, then the group column (text or numbers); a row with a
 missing group or value is left out (listwise). Groups are in the order they first appear (tutorial tables). Test data:
-one column per variable, their own rows (`--test`, `--test-rows`); a row with a missing value gets empty results.
+one column per variable, their own rows (`--test`, `--test-rows`; the command line matches the columns in the order
+given, the window in sheet order); a row with a missing value gets empty results.
 
 **Options and defaults** are those of `discrim`: equal priors (or proportional to group size), linear function (or
 quadratic), canonical analysis on, cross-validation off; report tables off except descriptive statistics, posterior
@@ -3772,6 +3773,8 @@ factor -1/2, sample means without 1/n, and an atypicality index with an undefine
 Result" (Allocated to Group, `*` marking a misclassified row as Origin does, posterior probabilities, distances,
 atypicality, From Group, cross-validation columns), "Test Result", "Canonical Scores". Graphs: canonical score plot
 (groups in black, red, green, ...; group means as labelled crosses), classification summary plot.
+
+Group means that differ only by the rounding of the data give no canonical function.
 
 **Refusals:** fewer than two groups, more than 50 group values, a variable constant within every group, a singular
 pooled covariance matrix, and for the quadratic function a singular group covariance matrix (the group is named).

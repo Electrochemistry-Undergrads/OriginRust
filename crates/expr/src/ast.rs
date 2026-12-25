@@ -152,6 +152,9 @@ pub(crate) enum Kind {
         to: Box<Node>,
         pos: usize,
     },
+    /// The quoted condition of `countif` and the like (T808), parsed with the formula so that its columns are
+    /// dependencies. It is evaluated row by row over the rows of the function's column.
+    Condition(Box<Node>),
     /// A `%()` substitution. Origin substitutes once, before the column is computed, so the value
     /// is that of the first row in every row (measured, spec section 3).
     Once(Box<Node>),
@@ -172,7 +175,7 @@ impl Node {
             | Kind::Col { .. }
             | Kind::Label { .. }
             | Kind::Parameter { .. } => 0,
-            Kind::Unary(_, a) | Kind::Text(a) | Kind::Once(a) => a.depth,
+            Kind::Unary(_, a) | Kind::Text(a) | Kind::Once(a) | Kind::Condition(a) => a.depth,
             Kind::Binary(_, a, b) | Kind::Index { base: a, idx: b } => a.depth.max(b.depth),
             Kind::Cond(a, b, c) | Kind::Range { base: a, from: b, to: c, .. } => a.depth.max(b.depth).max(c.depth),
             Kind::Call { args, .. } => args.iter().map(|n| n.depth).max().unwrap_or(0),
@@ -185,7 +188,17 @@ impl Node {
 
     /// Visits this node and all descendants, parents first.
     pub(crate) fn walk(&self, f: &mut impl FnMut(&Node)) {
-        f(self);
+        self.walk_if(&mut |n| {
+            f(n);
+            true
+        });
+    }
+
+    /// [`walk`](Self::walk) that goes on into a node's descendants only when `f` says so.
+    pub(crate) fn walk_if(&self, f: &mut impl FnMut(&Node) -> bool) {
+        if !f(self) {
+            return;
+        }
         match &self.kind {
             Kind::Num(_)
             | Kind::Str(_)
@@ -193,17 +206,17 @@ impl Node {
             | Kind::Col { .. }
             | Kind::Label { .. }
             | Kind::Parameter { .. } => {}
-            Kind::Unary(_, a) | Kind::Text(a) | Kind::Once(a) => a.walk(f),
+            Kind::Unary(_, a) | Kind::Text(a) | Kind::Once(a) | Kind::Condition(a) => a.walk_if(f),
             Kind::Binary(_, a, b) | Kind::Index { base: a, idx: b } => {
-                a.walk(f);
-                b.walk(f);
+                a.walk_if(f);
+                b.walk_if(f);
             }
             Kind::Cond(a, b, c) | Kind::Range { base: a, from: b, to: c, .. } => {
-                a.walk(f);
-                b.walk(f);
-                c.walk(f);
+                a.walk_if(f);
+                b.walk_if(f);
+                c.walk_if(f);
             }
-            Kind::Call { args, .. } => args.iter().for_each(|n| n.walk(f)),
+            Kind::Call { args, .. } => args.iter().for_each(|n| n.walk_if(f)),
         }
     }
 
@@ -219,7 +232,7 @@ impl Node {
             return;
         }
         match &mut self.kind {
-            Kind::Unary(_, a) | Kind::Text(a) | Kind::Once(a) => a.substitute(vars),
+            Kind::Unary(_, a) | Kind::Text(a) | Kind::Once(a) | Kind::Condition(a) => a.substitute(vars),
             Kind::Binary(_, a, b) | Kind::Index { base: a, idx: b } => {
                 a.substitute(vars);
                 b.substitute(vars);
@@ -240,7 +253,7 @@ impl Node {
 
     fn resolve_parameters_inner(&mut self, host: &dyn crate::Host) {
         match &mut self.kind {
-            Kind::Unary(_, a) | Kind::Text(a) | Kind::Once(a) => a.resolve_parameters(host),
+            Kind::Unary(_, a) | Kind::Text(a) | Kind::Once(a) | Kind::Condition(a) => a.resolve_parameters(host),
             Kind::Binary(_, a, b) | Kind::Index { base: a, idx: b } => {
                 a.resolve_parameters(host);
                 b.resolve_parameters(host);

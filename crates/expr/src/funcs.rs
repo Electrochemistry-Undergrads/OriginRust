@@ -4,8 +4,9 @@
 //! compiled evaluator calls them directly, so both modes give identical results.
 
 use crate::decimal::{ceil_to, floor_to, round_digits};
+use crate::stats_fn::ColumnFn;
 use crate::text::StrFn;
-use crate::{convert, dist, math_ext, special};
+use crate::{convert, dist, math_ext, moving, special, stats_fn};
 use std::f64::consts::PI;
 
 /// The missing value.
@@ -72,8 +73,10 @@ pub(crate) enum Func {
     Clock { date_only: bool },
     /// `rnd()` (uniform) and `grnd()` (normal).
     Rand { gauss: bool },
-    /// `lookup(x, xcol, ycol)`.
+    /// `lookup(x, xcol, ycol[, option, case])`.
     Lookup,
+    /// A function of whole columns (T808): see [`ColumnFn`].
+    Column(&'static ColumnFn),
     /// `cell(row, col)`.
     Cell,
     /// A string function (`left`, `mid`, `text`, ...).
@@ -99,7 +102,15 @@ pub(crate) fn resolve(name: &str, argc: usize) -> Resolved {
             };
         }
     }
-    for (n, f) in TABLE.iter().chain(math_ext::TABLE).chain(convert::TABLE).chain(dist::TABLE).chain(special::TABLE) {
+    for (n, f) in TABLE
+        .iter()
+        .chain(math_ext::TABLE)
+        .chain(convert::TABLE)
+        .chain(dist::TABLE)
+        .chain(special::TABLE)
+        .chain(stats_fn::TABLE)
+        .chain(moving::TABLE)
+    {
         if name.eq_ignore_ascii_case(n) {
             let (lo, hi) = arity(*f);
             if argc < lo || argc > hi {
@@ -124,16 +135,20 @@ pub(crate) fn resolve(name: &str, argc: usize) -> Resolved {
 
 fn arity(f: Func) -> (usize, usize) {
     match f {
+        // `count(vd[, n])` and `median(vd[, method])`.
+        Func::Agg(Agg::Rows | Agg::Median) => (1, 2),
         Func::U(_) | Func::Agg(_) | Func::DateArg => (1, 1),
         Func::B(_) => (2, 2),
         Func::MinMax { .. } => (1, usize::MAX),
         Func::IfElse => (3, 3),
         Func::Na | Func::Clock { .. } | Func::Rand { .. } => (0, 0),
         Func::Vec(VecFn::Shift) => (2, 2),
-        Func::Vec(_) => (1, 1),
+        Func::Vec(VecFn::Diff | VecFn::Rank) => (1, 2),
+        Func::Vec(VecFn::Cumsum) => (1, 1),
+        Func::Column(f) => (f.lo, f.hi),
         Func::N(_, k) => (k, k),
         Func::Span(_, lo, hi) => (lo, hi),
-        Func::Lookup => (2, 3),
+        Func::Lookup => (2, 5),
         Func::Cell => (2, 2),
         Func::Str(f) => f.arity(),
     }
@@ -211,6 +226,11 @@ static TABLE: &[(&str, Func)] = &[
     ("sum", Func::Vec(VecFn::Cumsum)),
     ("total", Func::Agg(Agg::Sum)),
     ("mean", Func::Agg(Agg::Mean)),
+    ("average", Func::Agg(Agg::Mean)),
+    ("stdev.s", Func::Agg(Agg::Sd)),
+    ("stdev.p", Func::Agg(Agg::Sdp)),
+    ("firstpoint", Func::Agg(Agg::First)),
+    ("lastpoint", Func::Agg(Agg::Last)),
     ("median", Func::Agg(Agg::Median)),
     ("sd", Func::Agg(Agg::Sd)),
     ("stddev", Func::Agg(Agg::Sd)),
@@ -917,8 +937,27 @@ fn vec_fn_raw(kind: VecFn, x: &[f64], n: f64) -> Vec<f64> {
                 })
                 .collect()
         }
-        // Forward difference: row i holds x[i+1] - x[i]; the last row is missing.
-        VecFn::Diff => (0..x.len()).map(|i| x.get(i + 1).map_or(NA, |next| next - x[i])).collect(),
+        // Forward difference: row i holds x[i+1] - x[i]; the last row is missing. `n` pads it (OriginLab's page):
+        // 1 a 0 at the end, 2 a 0 at the start, 3 a 0 at the start and the total at the end, 4 missing at the start.
+        VecFn::Diff => {
+            let steps = || (1..x.len()).map(|i| x[i] - x[i - 1]);
+            if x.is_empty() {
+                Vec::new()
+            } else if n == 0.0 {
+                steps().chain([NA]).collect()
+            } else if n == 1.0 {
+                steps().chain([0.0]).collect()
+            } else if n == 2.0 {
+                std::iter::once(0.0).chain(steps()).collect()
+            } else if n == 3.0 {
+                let total = steps().filter(|d| !d.is_nan()).sum();
+                std::iter::once(0.0).chain(steps()).chain([total]).collect()
+            } else if n == 4.0 {
+                std::iter::once(NA).chain(steps()).collect()
+            } else {
+                vec![NA; x.len()]
+            }
+        }
         VecFn::Shift => {
             if n.is_nan() {
                 return vec![NA; x.len()];
@@ -932,9 +971,13 @@ fn vec_fn_raw(kind: VecFn, x: &[f64], n: f64) -> Vec<f64> {
                 .collect()
         }
         VecFn::Rank => {
+            // `n` 1 is descending.
+            if n != 0.0 && n != 1.0 {
+                return vec![NA; x.len()];
+            }
             // Ascending; tied values share the average of their ranks; missing stays missing.
             let mut idx: Vec<usize> = (0..x.len()).filter(|&i| !x[i].is_nan()).collect();
-            idx.sort_by(|&a, &b| x[a].total_cmp(&x[b]));
+            idx.sort_by(|&a, &b| if n == 1.0 { x[b].total_cmp(&x[a]) } else { x[a].total_cmp(&x[b]) });
             let mut out = vec![NA; x.len()];
             let mut s = 0;
             while s < idx.len() {
@@ -997,6 +1040,34 @@ fn squared_deviations(data: &[f64]) -> (f64, usize) {
         mean += d / k;
     }
     (ss, n)
+}
+
+/// `count(vd, n)` and `median(vd, method)` (T808). `count`: 0 or missing all rows, 1 and 3 the values, 2 the missing
+/// ones; Origin 2016 gave -1 for any other `n`, 4 (hidden rows in later help) among them (`count-arity2` of the
+/// measured cases). `median`: the quantile methods 0 to 5, a missing method 0, any other missing.
+pub(crate) fn aggregate_with(kind: Agg, data: &[f64], option: f64) -> f64 {
+    match kind {
+        Agg::Rows => {
+            let missing = || data.iter().filter(|x| x.is_nan()).count();
+            if option.is_nan() || option == 0.0 {
+                data.len() as f64
+            } else if option == 1.0 || option == 3.0 {
+                (data.len() - missing()) as f64
+            } else if option == 2.0 {
+                missing() as f64
+            } else {
+                -1.0
+            }
+        }
+        Agg::Median => {
+            let method = if option.is_nan() { 0.0 } else { option };
+            if !(0.0..=5.0).contains(&method) || method.fract() != 0.0 {
+                return NA;
+            }
+            finite(stats_fn::quantile(&stats_fn::sorted(data), 0.5, method as u8))
+        }
+        _ => aggregate(kind, data),
+    }
 }
 
 /// Reduces `data` to one number, ignoring missing values.

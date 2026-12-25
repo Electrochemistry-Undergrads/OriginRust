@@ -20,6 +20,7 @@ use crate::error::ExprError;
 use crate::eval::grow_stack;
 use crate::funcs::{Agg, BinOp, Func, Resolved, VecFn, resolve};
 use crate::lexer::{Tok, Token, lex};
+use crate::stats_fn::ColumnFn;
 use crate::text::StrFn;
 
 /// How deeply parentheses, signs and `?:` may nest before the parser gives up.
@@ -464,6 +465,26 @@ impl Parser {
                         format!("function '{canonical}' needs a column such as col(A) or col(A)[1:10] as its argument"),
                     ));
                 }
+                if let Func::Column(f) = func {
+                    for (k, a) in args.iter().enumerate() {
+                        if (f.all || f.cols.contains(&k)) && !is_col_or_name(a) {
+                            return Err(ExprError::at(
+                                pos,
+                                format!("function '{canonical}' needs a column such as col(A) as argument {}", k + 1),
+                            ));
+                        }
+                    }
+                    if let Some(k) = f.condition {
+                        let Kind::Str(text) = &args[k].kind else {
+                            return Err(ExprError::at(
+                                pos,
+                                format!("function '{canonical}' needs a condition in quotes, such as \"col(A)>5\""),
+                            ));
+                        };
+                        let (parsed, at) = (condition(text, &args[0], args[k].pos())?, args[k].pos());
+                        args[k] = Node::new(Kind::Condition(Box::new(parsed)), at)?;
+                    }
+                }
                 let needs_col = |what: &str| {
                     ExprError::at(
                         pos,
@@ -542,10 +563,77 @@ pub(crate) fn reads_whole_column(n: &Node) -> bool {
         Kind::Cond(a, b, c) => reads_whole_column(a) || reads_whole_column(b) || reads_whole_column(c),
         // `lookup` has a value for every row of its first argument only; `cell` is one cell.
         Kind::Call { func: Func::Lookup, args } => args.first().is_some_and(reads_whole_column),
-        Kind::Call { func: Func::Agg(_) | Func::Cell, .. } => false,
+        // `count` and `median` have a value for every row only through their option.
+        Kind::Call { func: Func::Agg(_), args } => args.get(1).is_some_and(reads_whole_column),
+        Kind::Call { func: Func::Cell, .. } => false,
+        Kind::Call { func: Func::Column(f), args } => {
+            column_result(f, args)
+                || args.iter().enumerate().any(|(k, a)| !f.takes_column(k, a) && reads_whole_column(a))
+        }
         Kind::Call { args, .. } => args.iter().any(reads_whole_column),
         _ => false,
     })
+}
+
+/// Whether a column function gives a column for these arguments: `percentile` gives one value for one percentage.
+pub(crate) fn column_result(f: &ColumnFn, args: &[Node]) -> bool {
+    f.vector && (f.flex.is_empty() || f.flex.iter().any(|&k| args.get(k).is_some_and(reads_whole_column)))
+}
+
+/// The condition text of `countif` and the like as an expression over the rows of `column`: a condition that compares
+/// (`col(A)>5 && col(A)<10`), a comparison of the column's value (`>5`, `!=2`, `<>146`, `=F` with column F), a
+/// number or a text to be equal to.
+fn condition(text: &str, column: &Node, pos: usize) -> Result<Node, ExprError> {
+    // The value of the function's own column in the row looked at.
+    let element = match &column.kind {
+        Kind::Range { base, .. } => (**base).clone(),
+        _ => column.clone(),
+    };
+    let text = text.trim();
+    let compare = |op: BinOp, rhs: Node| Node::new(Kind::Binary(op, Box::new(element.clone()), Box::new(rhs)), pos);
+    let literal = |s: &str| {
+        let s = s.strip_prefix('\'').and_then(|s| s.strip_suffix('\'')).unwrap_or(s);
+        Node::new(Kind::Str(s.to_string()), pos)
+    };
+    let operators = [
+        ("==", BinOp::Eq),
+        ("!=", BinOp::Ne),
+        ("<>", BinOp::Ne),
+        ("<=", BinOp::Le),
+        (">=", BinOp::Ge),
+        ("=", BinOp::Eq),
+        ("<", BinOp::Lt),
+        (">", BinOp::Gt),
+    ];
+    if let Some((rest, op)) = operators.iter().find_map(|(s, op)| text.strip_prefix(s).map(|r| (r.trim(), *op))) {
+        let rhs = match parse_root(rest) {
+            Ok(node) => match &node.kind {
+                // A bare name is a column, as in `=F`.
+                Kind::Var { name, .. } if !name.eq_ignore_ascii_case("i") => {
+                    Node::new(Kind::Col { r: ColumnRef::Short(name.clone()), pos }, pos)?
+                }
+                _ => node,
+            },
+            Err(_) => literal(rest)?,
+        };
+        return compare(op, rhs);
+    }
+    match parse_root(text) {
+        Ok(node) => match &node.kind {
+            Kind::Binary(
+                BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge | BinOp::Eq | BinOp::Ne | BinOp::And | BinOp::Or,
+                ..,
+            )
+            | Kind::Unary(UnOp::Not, _) => Ok(node),
+            Kind::Num(_) => compare(BinOp::Eq, node),
+            Kind::Unary(UnOp::Neg | UnOp::Plus, a) if matches!(a.kind, Kind::Num(_)) => compare(BinOp::Eq, node),
+            _ => compare(BinOp::Eq, literal(text)?),
+        },
+        Err(e) if text.contains(['<', '>', '=', '&', '|']) => {
+            Err(ExprError::at(pos, format!("in the condition \"{text}\": {}", e.message())))
+        }
+        Err(_) => compare(BinOp::Eq, literal(text)?),
+    }
 }
 
 /// An argument of `date` or `time`. A column, or a sum that starts with one, loses its signs and is marked, so

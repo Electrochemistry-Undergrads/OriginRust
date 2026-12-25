@@ -264,6 +264,10 @@ impl Host for SheetHost<'_> {
         self.find(col).map_or(0, Column::len)
     }
 
+    fn cell_masked(&self, col: &ColumnRef, row: usize) -> bool {
+        self.find(col).is_some_and(|c| c.active_mask().is_some_and(|m| m.contains(&row)))
+    }
+
     fn text_cell(&self, col: &ColumnRef, row: usize) -> Option<String> {
         let c = self.find(col)?;
         match &c.data {

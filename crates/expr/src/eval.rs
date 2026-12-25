@@ -9,7 +9,8 @@
 use crate::ast::{ColumnLabel, ColumnRef, Expr, Kind, Node, UnOp};
 use crate::error::ExprError;
 use crate::funcs::{self, Agg, BinOp, F1, F2, FnN, Func, NA, VecFn, apply_bin, max2, min2, truthy};
-use crate::parser::reads_whole_column;
+use crate::parser::{column_result, reads_whole_column};
+use crate::stats_fn::ColumnFn;
 use crate::text::{self, StrFn, Value};
 use std::cell::{Cell, OnceCell};
 
@@ -79,6 +80,11 @@ pub trait Host {
     /// ([`cell`](Host::cell)) see a text cell as missing. The default has no text.
     fn text_cell(&self, _col: &ColumnRef, _row: usize) -> Option<String> {
         None
+    }
+
+    /// Whether the cell is masked, for `ismasked` (a masked cell reads as missing through [`cell`](Host::cell)).
+    fn cell_masked(&self, _col: &ColumnRef, _row: usize) -> bool {
+        false
     }
 
     /// Whether the column holds any text cell. Formulas that read such a column bare, as in
@@ -347,7 +353,13 @@ enum C<'h> {
         kind: Agg,
         col: Col<'h>,
         range: Option<(Box<C<'h>>, Box<C<'h>>)>,
+        /// The second argument of `count` and `median`.
+        option: Option<Box<C<'h>>>,
     },
+    /// A function of whole columns (T808).
+    Columns(Box<ColumnCall<'h>>),
+    /// `lookup` with a match option.
+    LookupWith(Box<C<'h>>, Option<ColumnRef>, Box<LookupWith<'h>>),
     /// A statistic over every cell of rows `first..=last` (1-based) of several columns: a named block (T432).
     AggBlock {
         kind: Agg,
@@ -372,6 +384,30 @@ enum C<'h> {
     /// The column `x` reads bare when it holds text, whose cells are then compared as they are.
     Lookup(Box<C<'h>>, Option<ColumnRef>, Vec<(String, usize)>, Col<'h>),
     CellAt(Box<C<'h>>, Box<C<'h>>),
+}
+
+/// A call of a [`ColumnFn`]: its columns, its numbers and, for `countif` and the like, its condition.
+struct ColumnCall<'h> {
+    f: &'static ColumnFn,
+    /// One value per row, else one number for every row.
+    vector: bool,
+    cols: Vec<ColumnArg<'h>>,
+    numbers: Vec<C<'h>>,
+    condition: Option<V<'h>>,
+    /// The column of the first argument when it is a plain column, for its text cells.
+    texts: Option<ColumnRef>,
+    /// The result when nothing depends on the row.
+    cache: OnceCell<Vec<f64>>,
+}
+
+/// The reference column of a `lookup` with a match option.
+struct LookupWith<'h> {
+    keys: Col<'h>,
+    key_ref: ColumnRef,
+    result: Col<'h>,
+    /// 0 the value or the nearest smaller, 1 the value or the nearest larger, 2 the value (for numbers the closest).
+    option: u8,
+    case: bool,
 }
 
 /// An expression bound to a host: variables and columns are resolved, ready to run row by row.
@@ -577,7 +613,14 @@ fn whole_column_rows(host: &dyn Host, n: &Node) -> Option<usize> {
         Kind::Cond(a, b, c) => {
             whole_column_rows(host, a).max(whole_column_rows(host, b)).max(whole_column_rows(host, c))
         }
-        Kind::Call { func: Func::Agg(_) | Func::Cell, .. } => None,
+        Kind::Call { func: Func::Cell, .. } => None,
+        Kind::Call { func: Func::Agg(_), args } => args.get(1).and_then(|a| whole_column_rows(host, a)),
+        Kind::Call { func: Func::Column(f), args } => args
+            .iter()
+            .enumerate()
+            .filter(|(k, a)| column_result(f, args) || !f.takes_column(*k, a))
+            .filter_map(|(_, a)| whole_column_rows(host, a))
+            .max(),
         // `lookup` has a value for every row of its first argument.
         Kind::Call { func: Func::Lookup, args } => args.first().and_then(|a| whole_column_rows(host, a)),
         Kind::Call { args, .. } => args.iter().filter_map(|a| whole_column_rows(host, a)).max(),
@@ -649,6 +692,8 @@ fn build_inner<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node) -> Result<C<
             ));
         }
         Kind::Once(a) => C::Once(b(a)?),
+        // `column_call` takes the condition out; nothing else holds one.
+        Kind::Condition(a) => build(host, seeds, a)?,
         Kind::Var { name, pos } => match host.variable(name) {
             Some(_) if host.varies(name) => C::Live(name.clone()),
             Some(v) => C::Num(v),
@@ -706,7 +751,7 @@ fn build_inner<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node) -> Result<C<
                     && matches!(&args[0].kind, Kind::Var { name, .. } if host.named_range(name).is_some()) =>
             {
                 let (col, range) = build_column_arg(host, seeds, &args[0])?;
-                C::Agg { kind: if max { Agg::Max } else { Agg::Min }, col, range }
+                C::Agg { kind: if max { Agg::Max } else { Agg::Min }, col, range, option: None }
             }
             Func::MinMax { max } => {
                 let list = args.iter().map(|a| build(host, seeds, a)).collect::<Result<Vec<_>, _>>()?;
@@ -729,19 +774,30 @@ fn build_inner<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node) -> Result<C<
             }
             Func::Rand { gauss } => C::Rand { gauss, state: Cell::new(funcs::next_u64(seeds)) },
             Func::Lookup => {
-                let refs = lookup_keys(host, &args[1])?;
-                let result = build_col(host, args.get(2).unwrap_or(&args[1]))?;
                 let texts = match &args[0].kind {
                     Kind::Col { r, .. } if host.column_has_text(r) => Some(r.clone()),
                     _ => None,
                 };
-                C::Lookup(b(&args[0])?, texts, refs, result)
+                if args.len() > 3 {
+                    let with = lookup_with(host, seeds, args)?;
+                    C::LookupWith(b(&args[0])?, texts, Box::new(with))
+                } else {
+                    let refs = lookup_keys(host, &args[1])?;
+                    let result = build_col(host, args.get(2).unwrap_or(&args[1]))?;
+                    C::Lookup(b(&args[0])?, texts, refs, result)
+                }
             }
             Func::Cell => C::CellAt(b(&args[0])?, b(&args[1])?),
+            Func::Column(f) => C::Columns(Box::new(column_call(host, seeds, f, args)?)),
             Func::Str(_) => {
                 return Err(ExprError::at(n.pos(), "text functions are not available here (only in a column formula)"));
             }
             Func::Vec(kind) => {
+                // The order of `rank` and the padding of `diff` are one number, not a column (measured for `diff`:
+                // `diff(col(A), col(B))` is empty).
+                if kind != VecFn::Shift && args.get(1).is_some_and(reads_whole_column) {
+                    return Ok(C::Num(NA));
+                }
                 let arg = args.get(1).map(b).transpose()?;
                 let calculation = matches!(&args[0].kind, Kind::Binary(..) | Kind::Unary(..) | Kind::Call { .. });
                 let (col, range) = match diff_operand(&args[0]) {
@@ -752,10 +808,14 @@ fn build_inner<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node) -> Result<C<
                 C::Vector { kind, col, range, arg, cache: OnceCell::new() }
             }
             Func::Agg(kind) => match build_block(host, kind, &args[0]) {
+                Some(_) if args.len() > 1 => {
+                    return Err(ExprError::at(n.pos(), "a named block of several columns takes no option"));
+                }
                 Some(block) => block?,
                 None => {
                     let (col, range) = build_column_arg(host, seeds, &args[0])?;
-                    C::Agg { kind, col, range }
+                    let option = args.get(1).map(b).transpose()?;
+                    C::Agg { kind, col, range, option }
                 }
             },
         },
@@ -768,8 +828,11 @@ fn fold<'h>(host: &'h dyn Host, c: C<'h>) -> C<'h> {
     let constant = match &c {
         C::Unary(_, a) | C::U(_, a) => matches!(**a, C::Num(_)),
         C::Bin(_, a, b) | C::B(_, a, b) => matches!((&**a, &**b), (C::Num(_), C::Num(_))),
-        C::Agg { range: None, .. } | C::AggBlock { .. } => true,
-        C::Agg { range: Some((a, b)), .. } => matches!((&**a, &**b), (C::Num(_), C::Num(_))),
+        C::AggBlock { .. } => true,
+        C::Agg { range, option, .. } => {
+            range.as_ref().is_none_or(|(a, b)| matches!((&**a, &**b), (C::Num(_), C::Num(_))))
+                && option.as_ref().is_none_or(|o| matches!(**o, C::Num(_)))
+        }
         C::N(_, a) => a.iter().all(|x| matches!(x, C::Num(_))),
         _ => false,
     };
@@ -879,7 +942,20 @@ fn ev_inner(host: &dyn Host, c: &C<'_>, row: usize) -> f64 {
             }
             funcs::aggregate(*kind, &all)
         }
-        C::Agg { kind, col, range } => {
+        C::Columns(call) => column_value(host, call, row),
+        C::LookupWith(x, texts, with) => {
+            let x = match texts.as_ref().and_then(|r| host.text_cell(r, row)) {
+                Some(t) => Value::Text(t),
+                None => Value::Num(ev(host, x, row)),
+            };
+            lookup_matching(host, &x, with)
+        }
+        C::Agg { kind, col, range, option } => {
+            let option = option.as_ref().map(|o| ev(host, o, row));
+            let reduce = |data: &[f64]| match option {
+                Some(o) => funcs::aggregate_with(*kind, data, o),
+                None => funcs::aggregate(*kind, data),
+            };
             let len = if *kind == Agg::Rows { col.used_len(host) } else { col.len(host) };
             let (lo, hi) = match range {
                 None => (1, len),
@@ -894,14 +970,14 @@ fn ev_inner(host: &dyn Host, c: &C<'_>, row: usize) -> f64 {
                 }
             };
             if lo > hi {
-                return funcs::aggregate(*kind, &[]);
+                return reduce(&[]);
             }
             match col {
-                Col::Slice(s) => funcs::aggregate(*kind, &s[lo - 1..hi]),
-                Col::Owned(v) => funcs::aggregate(*kind, &v[lo - 1..hi]),
+                Col::Slice(s) => reduce(&s[lo - 1..hi]),
+                Col::Owned(v) => reduce(&v[lo - 1..hi]),
                 Col::Cell(r) => {
                     let v: Vec<f64> = (lo - 1..hi).map(|k| host.cell(r, k).unwrap_or(NA)).collect();
-                    funcs::aggregate(*kind, &v)
+                    reduce(&v)
                 }
             }
         }
@@ -1041,12 +1117,152 @@ fn vector_value(host: &dyn Host, c: &C<'_>, row: usize) -> Option<f64> {
         };
         funcs::vec_fn(*kind, &col.rows(host, lo, hi), nv)
     };
-    // `diff` has one value less than the rows it reads.
+    // `diff` has one value less than the rows it reads, unless it pads them.
     let value = |v: &[f64]| {
-        let end = if *kind == VecFn::Diff { v.len().saturating_sub(1) } else { v.len() };
+        let end = if *kind == VecFn::Diff && nv == 0.0 { v.len().saturating_sub(1) } else { v.len() };
         v.get(..end).and_then(|v| v.get(row)).copied()
     };
     if fixed { value(cache.get_or_init(compute)) } else { value(&compute()) }
+}
+
+/// Binds a call of a column function: the columns, the numbers and the condition.
+fn column_call<'h>(
+    host: &'h dyn Host,
+    seeds: &Cell<u64>,
+    f: &'static ColumnFn,
+    args: &[Node],
+) -> Result<ColumnCall<'h>, ExprError> {
+    let (mut cols, mut numbers, mut condition) = (Vec::new(), Vec::new(), None);
+    for (k, a) in args.iter().enumerate() {
+        if let Kind::Condition(c) = &a.kind {
+            condition = Some(build_v(host, seeds, c, false, true)?);
+        } else if f.takes_column(k, a) {
+            cols.push(build_column_arg(host, seeds, a)?);
+        } else {
+            numbers.push(build(host, seeds, a)?);
+        }
+    }
+    let texts = match args.first().map(|a| &a.kind) {
+        Some(Kind::Col { r, .. }) if condition.is_some() && host.column_has_text(r) => Some(r.clone()),
+        _ => None,
+    };
+    Ok(ColumnCall { f, vector: column_result(f, args), cols, numbers, condition, texts, cache: OnceCell::new() })
+}
+
+/// The values of one column argument in `row`, and the 0-based sheet row of the first: up to the last value that is
+/// not missing, or the rows of a range that the column has.
+fn column_values(host: &dyn Host, f: &ColumnFn, arg: &ColumnArg<'_>, row: usize) -> (Vec<f64>, usize) {
+    let (col, range) = arg;
+    let (lo, hi) = match range {
+        None => (1, if f.masks || f.condition.is_some() { col.len(host) } else { col.used_len(host) }),
+        Some((a, b)) => {
+            let (a, b) = (ev(host, a, row), ev(host, b, row));
+            if a.is_nan() || b.is_nan() {
+                return (Vec::new(), 0);
+            }
+            (a.round().clamp(1.0, 4.0e15) as usize, b.round().clamp(0.0, col.len(host) as f64) as usize)
+        }
+    };
+    if lo > hi {
+        return (Vec::new(), 0);
+    }
+    let values = if f.masks {
+        let masked = |k: usize| match col {
+            Col::Cell(r) => host.cell_masked(r, k),
+            _ => false,
+        };
+        (lo - 1..hi).map(|k| f64::from(masked(k))).collect()
+    } else {
+        col.rows(host, lo, hi)
+    };
+    (values, lo - 1)
+}
+
+fn column_value(host: &dyn Host, call: &ColumnCall<'_>, row: usize) -> f64 {
+    let compute = || {
+        let mut cols = Vec::with_capacity(call.cols.len());
+        let mut first = 0;
+        for (k, arg) in call.cols.iter().enumerate() {
+            let (values, start) = column_values(host, call.f, arg, row);
+            if k == 0 {
+                first = start;
+            }
+            cols.push(values);
+        }
+        if let Some(condition) = &call.condition
+            && let Some(values) = cols.first_mut()
+        {
+            // A row without a value or a text in the function's column is never counted.
+            let kept = values.iter().enumerate().filter_map(|(k, &x)| {
+                let at = first + k;
+                let text = call.texts.as_ref().and_then(|r| host.text_cell(r, at)).is_some_and(|t| !t.is_empty());
+                ((!x.is_nan() || text) && truthy(ev_v(host, condition, at).number())).then_some(x)
+            });
+            *values = kept.collect();
+        }
+        let numbers: Vec<f64> = call.numbers.iter().map(|c| ev(host, c, row)).collect();
+        (call.f.run)(&cols, &numbers)
+    };
+    let fixed = |c: &C<'_>| matches!(c, C::Num(_));
+    let cached = call.numbers.iter().all(fixed)
+        && call.cols.iter().all(|(_, r)| r.as_ref().is_none_or(|(a, b)| fixed(a) && fixed(b)));
+    let value = |v: &[f64]| v.get(if call.vector { row } else { 0 }).copied().unwrap_or(NA);
+    if cached { value(call.cache.get_or_init(compute)) } else { value(&compute()) }
+}
+
+/// `lookup(x, keys, result, option[, case])`.
+fn lookup_with<'h>(host: &'h dyn Host, seeds: &Cell<u64>, args: &[Node]) -> Result<LookupWith<'h>, ExprError> {
+    let number = |n: &Node, what: &str, most: f64| match build(host, seeds, n)? {
+        C::Num(v) if v.fract() == 0.0 && (0.0..=most).contains(&v) => Ok(v as u8),
+        _ => Err(ExprError::at(n.pos(), format!("the {what} of lookup is a whole number from 0 to {most}"))),
+    };
+    Ok(LookupWith {
+        keys: build_col(host, &args[1])?,
+        key_ref: cell_ref(host, &args[1])?.0,
+        result: build_col(host, &args[2])?,
+        option: number(&args[3], "option", 2.0)?,
+        case: args.get(4).map(|n| number(n, "case", 1.0)).transpose()? == Some(1),
+    })
+}
+
+/// The result of the matching row, the first of equal ones. Texts are compared when `x` or the reference column
+/// holds text, without case unless `case`; numbers else.
+fn lookup_matching(host: &dyn Host, x: &Value, with: &LookupWith<'_>) -> f64 {
+    let fold = |s: String| if with.case { s } else { s.to_lowercase() };
+    let texts = matches!(x, Value::Text(_)) || host.column_has_text(&with.key_ref);
+    let n = with.keys.len(host);
+    let found = if texts {
+        let x = fold(match x {
+            Value::Text(t) => t.clone(),
+            Value::Num(v) => text::format_precision(*v, 15),
+        });
+        let keys = (0..n).map(|k| {
+            let key = host.text_cell(&with.key_ref, k).unwrap_or_else(|| text::format_general(with.keys.get(host, k)));
+            (fold(key), k)
+        });
+        match with.option {
+            0 => first_best(keys.filter(|(key, _)| *key <= x), |a, b| a > b),
+            1 => first_best(keys.filter(|(key, _)| *key >= x), |a, b| a < b),
+            _ => first_best(keys.filter(|(key, _)| *key == x), |_, _| false),
+        }
+    } else {
+        let x = x.number();
+        if x.is_nan() {
+            return NA;
+        }
+        let keys = (0..n).map(|k| (with.keys.get(host, k), k)).filter(|(key, _)| !key.is_nan());
+        match with.option {
+            0 => first_best(keys.filter(|(key, _)| *key <= x), |a, b| a > b),
+            1 => first_best(keys.filter(|(key, _)| *key >= x), |a, b| a < b),
+            _ => first_best(keys, |a, b| (a - x).abs() < (b - x).abs()),
+        }
+    };
+    found.map_or(NA, |k| with.result.get(host, k))
+}
+
+/// The row of the best key, the first of those that none is better than.
+fn first_best<K>(keys: impl Iterator<Item = (K, usize)>, better: impl Fn(&K, &K) -> bool) -> Option<usize> {
+    keys.reduce(|best, next| if better(&next.0, &best.0) { next } else { best }).map(|(_, k)| k)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1056,7 +1272,7 @@ fn vector_value(host: &dyn Host, c: &C<'_>, row: usize) -> Option<f64> {
 /// Whether a subtree contains a text construct: a string, `col(A)$` or a string function.
 fn explicit_text(n: &Node) -> bool {
     let mut found = false;
-    n.walk(&mut |m| {
+    n.walk_if(&mut |m| {
         found |= matches!(
             m.kind,
             Kind::Str(_)
@@ -1065,6 +1281,8 @@ fn explicit_text(n: &Node) -> bool {
                 | Kind::Parameter { text: true, .. }
                 | Kind::Call { func: Func::Str(_), .. }
         );
+        // The texts of a condition stay within it.
+        !matches!(m.kind, Kind::Condition(_))
     });
     found
 }
@@ -1119,6 +1337,8 @@ enum V<'h> {
     NotFirst(Box<V<'h>>),
     /// `lookup` of a text.
     Lookup(Box<V<'h>>, Vec<(String, usize)>, Col<'h>),
+    /// `lookup` of a text with a match option.
+    LookupWith(Box<V<'h>>, Box<LookupWith<'h>>),
     Str(String),
     /// A cell read bare: its text if it is a text cell, else its number.
     Cell(ColumnRef, Option<Box<V<'h>>>),
@@ -1305,11 +1525,15 @@ fn build_v_inner<'h>(
                     V::Str1(f, list)
                 }
             }
+            Func::Lookup if args.len() > 3 => {
+                V::LookupWith(arg(&args[0], true)?, Box::new(lookup_with(host, seeds, args)?))
+            }
             Func::Lookup => {
                 let refs = lookup_keys(host, &args[1])?;
                 let result = build_col(host, args.get(2).unwrap_or(&args[1]))?;
                 V::Lookup(arg(&args[0], true)?, refs, result)
             }
+            Func::Column(_) => V::Num(build(host, seeds, n)?),
             Func::U(f) => V::U(f, arg(&args[0], false)?),
             Func::B(f) => V::B(funcs::power_for(f, host.fitting_power()), arg(&args[0], false)?, arg(&args[1], false)?),
             Func::DateArg => V::Num(build(host, seeds, n)?),
@@ -1321,6 +1545,7 @@ fn build_v_inner<'h>(
         Kind::Num(_)
         | Kind::Var { .. }
         | Kind::Range { .. }
+        | Kind::Condition(_)
         | Kind::Label { text: false, .. }
         | Kind::Parameter { text: false, .. } => build(host, seeds, n).map(V::Num)?,
     })
@@ -1567,6 +1792,7 @@ fn ev_v_inner(host: &dyn Host, v: &V<'_>, row: usize) -> Value {
             };
             Value::Num(lookup(host, &x, refs, result))
         }
+        V::LookupWith(x, with) => Value::Num(lookup_matching(host, &ev_v(host, x, row), with)),
         V::Cell(r, idx) => {
             let Some(k) = subscript(host, idx, row) else {
                 return Value::Num(NA);

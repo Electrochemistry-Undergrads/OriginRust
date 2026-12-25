@@ -9,6 +9,8 @@
 use super::details::{self, Tint, tint};
 use super::field;
 use super::objects::{self, Place};
+use super::space3d;
+use super::strings::field_text;
 use super::window::{WinAnnotation, WinColumn, WinLayer, Window};
 use argos_core::color::Color;
 use argos_core::column::Designation;
@@ -28,6 +30,9 @@ const CURVE_UNITS_PER_POINT: f64 = 500.0;
 // Window header.
 const PAGE_WIDTH_AT: usize = 0x23;
 const PAGE_HEIGHT_AT: usize = 0x25;
+/// The name of the template the graph was made from.
+const TEMPLATE_NAME_AT: usize = 0x45;
+const TEMPLATE_NAME_WIDTH: usize = 20;
 pub(super) const PAGE_GRID_AT: usize = 0x34;
 pub(super) const OBJECT_GRID_BIT: u8 = 0x02;
 pub(super) const LAYER_GRID_BIT: u8 = 0x04;
@@ -117,9 +122,9 @@ const AXIS_TICKS_AT: usize = 0x25;
 /// u16 in the axis line block: the major tick length in tenths of a point (opj-format.md 10.3).
 const AXIS_MAJOR_LEN_AT: usize = 0x4A;
 // Curve record.
-const CURVE_Y_AT: usize = 0x04;
+pub(super) const CURVE_Y_AT: usize = 0x04;
 /// Plot group bits of curve byte `0x06`: set on the first plot of a group and on the others.
-const CURVE_GROUP_AT: usize = 0x06;
+pub(super) const CURVE_GROUP_AT: usize = 0x06;
 const CURVE_GROUP_FIRST_BIT: u8 = 0x20;
 const CURVE_GROUP_MEMBER_BIT: u8 = 0x10;
 const CURVE_CONNECT_AT: usize = 0x11;
@@ -134,9 +139,9 @@ const CURVE_SIZE_AT: usize = 0x19;
 const CURVE_BAR_WIDTH_PER_PERCENT: f64 = 50.0;
 /// Origin's symbol interior number: 0 solid, 1 open, 2 to 11 the others (graphing 5.4, T323).
 const CURVE_SYMBOL_FILL_AT: usize = 0x18;
-const CURVE_X_AT: usize = 0x23;
-const CURVE_TYPE_AT: usize = 0x4C;
-const CURVE_FILL_AT: usize = 0xC2;
+pub(super) const CURVE_X_AT: usize = 0x23;
+pub(super) const CURVE_TYPE_AT: usize = 0x4C;
+pub(super) const CURVE_FILL_AT: usize = 0xC2;
 /// The colour of the symbols (and the outline of column bars): a list position, a free colour or
 /// "automatic" (spec 10.5).
 const CURVE_LINE_COLOR_AT: usize = 0x132;
@@ -303,14 +308,19 @@ pub(super) fn f64_at(b: &[u8], at: usize) -> f64 {
     }
 }
 
+/// The field plot of a matrix with Argos's usual settings.
+pub(super) fn field_plot(source: FieldSource) -> Option<FieldPlot> {
+    FieldTemplate::ContourFill.new_graph(WindowId(0), "", source).layers.remove(0).field
+}
+
 /// True for a window that holds a graph (spec section 10.0): its first layer header has the
-/// graph-layer bit set and the layer carries axis blocks. Origin 8.x and older projects write
+/// graph-layer bit set and the layer carries axis blocks (an OpenGL 3D layer has none). Origin 8.x and older projects write
 /// axis blocks for workbook and matrix layers too, so the blocks alone do not decide; the bit
 /// is clear in every workbook and matrix layer seen.
 pub(crate) fn is_graph(w: &Window) -> bool {
     w.layers.first().is_some_and(|l| {
         l.header.get(LAYER_KIND_AT).is_some_and(|b| b & LAYER_GRAPH_BIT != 0)
-            && l.axes.first().is_some_and(|g| g.len() >= 6)
+            && (l.axes.first().is_some_and(|g| g.len() >= 6) || space3d::is_3d(l))
     })
 }
 
@@ -322,6 +332,8 @@ pub(crate) struct Columns<'a> {
     pub named: &'a HashMap<String, ColumnId>,
     /// The blocks of cells that heat maps show, and what else is not a column.
     pub extras: &'a field::Extras,
+    /// The matrix book and sheet of each data set that holds a matrix, by the set's position.
+    pub matrices: &'a HashMap<usize, (usize, usize)>,
 }
 
 /// [`build_from`] without the names of the data sets.
@@ -329,7 +341,12 @@ pub(crate) struct Columns<'a> {
 pub(crate) fn build(w: &Window, column_of_set: &HashMap<usize, ColumnId>, warnings: &mut Vec<String>) -> Graph {
     build_from(
         w,
-        &Columns { of_set: column_of_set, named: &HashMap::new(), extras: &field::Extras::default() },
+        &Columns {
+            of_set: column_of_set,
+            named: &HashMap::new(),
+            extras: &field::Extras::default(),
+            matrices: &HashMap::new(),
+        },
         warnings,
     )
 }
@@ -366,8 +383,10 @@ pub(crate) fn build_from(w: &Window, columns: &Columns, warnings: &mut Vec<Strin
     // a file that marks no plot of the graph as shown is taken to not have the mark
     let marks = w.layers.iter().flat_map(|l| &l.columns).any(is_marked_shown);
     let mut numbers = Vec::new();
+    let template_name = field_text(&w.header, TEMPLATE_NAME_AT, TEMPLATE_NAME_WIDTH);
     for (k, layer) in w.layers.iter().enumerate() {
-        let (mut built, places) = build_layer(layer, k == 0, marks, &template, &graph.page, columns, &mut notes);
+        let (mut built, places) =
+            build_layer(layer, k == 0, marks, &template, &template_name, &graph.page, columns, &mut notes);
         numbers.push(places);
         let scale = f64_at(&layer.header, LAYER_SCALE_AT);
         if (scale - 1.0).abs() > 1e-6 && LayerElementScale::FIXED_RANGE.contains(&scale) {
@@ -395,6 +414,7 @@ fn build_layer(
     first: bool,
     marks_shown: bool,
     template: &Layer,
+    template_name: &str,
     page: &Page,
     columns: &Columns,
     notes: &mut Vec<String>,
@@ -529,6 +549,8 @@ fn build_layer(
             size_pt /= layer_scale(h); // the layer draws its texts by its scale factor, which this one does not follow
         }
         match name.as_str() {
+            // a 3D layer titles its axes itself
+            "ZF" | "ZB" | "XT" | "YR" if space3d::is_3d(layer) => {}
             "XB" | "YL" | "XT" | "YR" => {
                 if text.trim().is_empty() || hidden(a) {
                     continue;
@@ -646,6 +668,12 @@ fn build_layer(
         // the legend covers the reference lines
         out.legend.on_top |= !lines.is_empty() && text_frames.is_empty();
         out.shapes = lines.into_iter().chain(text_frames).chain(drawn).collect();
+    }
+
+    if space3d::is_3d(layer) {
+        space3d::build(&mut out, layer, template_name, page, columns, marks_shown, notes);
+        let numbers = (0..layer.columns.len()).map(Some).collect();
+        return (out, numbers);
     }
 
     // Curves.
@@ -985,7 +1013,7 @@ fn apply_cell_labels(axis: &mut Axis, blocks: &[Vec<u8>], side: AxisSide, texts:
 }
 
 /// True for a plot whose record says that it is shown.
-fn is_marked_shown(rec: &WinColumn) -> bool {
+pub(super) fn is_marked_shown(rec: &WinColumn) -> bool {
     u8_at(&rec.record, CURVE_SHOWN_AT) & CURVE_SHOWN_BIT != 0
 }
 
@@ -1031,7 +1059,7 @@ fn shown(blocks: &[Vec<u8>], k: usize) -> bool {
 
 /// True for an object that Origin keeps but does not draw. Every layer has all four axis titles; those that are
 /// not shown carry this flag (the pictures Origin stores with the windows of a `.opju` file show it).
-fn hidden(a: &WinAnnotation) -> bool {
+pub(super) fn hidden(a: &WinAnnotation) -> bool {
     u8_at(&a.header, ANN_FLAGS_AT) & ANN_HIDDEN_BIT != 0
 }
 
@@ -1584,7 +1612,7 @@ fn symbol_shape(code: u8, notes: &mut Vec<String>) -> SymbolShape {
 /// Where the curves of a layer are in a plot group while they are read: the group's number and
 /// how many members came before.
 #[derive(Default)]
-struct GroupRun {
+pub(super) struct GroupRun {
     last: u32,
     current: Option<u32>,
     members: usize,
@@ -1726,7 +1754,7 @@ fn data_labels(plot: &mut Plot, r: &[u8], barred: bool) {
     l.font.color = color_code(r, LABEL_COLOR_AT).unwrap_or(automatic);
 }
 
-fn is_error_plot(rec: &WinColumn) -> bool {
+pub(super) fn is_error_plot(rec: &WinColumn) -> bool {
     matches!(u8_at(&rec.record, CURVE_TYPE_AT), Y_ERROR_TYPE | X_ERROR_TYPE)
 }
 
@@ -1836,7 +1864,7 @@ fn attach_error(
     }
 }
 
-fn read_curve(
+pub(super) fn read_curve(
     layer: &mut Layer,
     run: &mut GroupRun,
     index: usize,

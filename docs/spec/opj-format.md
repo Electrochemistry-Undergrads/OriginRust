@@ -433,8 +433,8 @@ same files; 14 projects with Origin's list, the five owner projects and nine sam
   (`Graph1U` of the sample "2D and Contour Graphs") has no axis blocks in its first layer but has
   them in layers 2 to 4. None is in the owner's projects. A rule that needs only the bit would
   find all of them, and no workbook or matrix: over the 531 windows, the bit is set on exactly the
-  205 windows Origin lists as graphs. But the reader has nothing to draw for 3D or radar layers, so
-  the rule keeps the axis-block test.
+  205 windows Origin lists as graphs. But the reader has nothing to draw for radar layers, so
+  the rule keeps the axis-block test; 3D layers are told apart and read (10.10).
 
 The bit's meaning ("this layer is a graph layer") is inferred from the correlation above; no second
 source states it [inf].
@@ -686,7 +686,7 @@ Section 14 (T744) goes further than this list and the next one: what is named th
 
 Not read (the figure still draws, with the defaults of the template): the top axis title, and the
 right one except on a right-axis layer;
-the Z axis; other scale types (drawn linear, with a warning); tick label font, bold and colour;
+the Z axis of a 2D layer (3D layers: 10.10); other scale types (drawn linear, with a warning); tick label font, bold and colour;
 number formats; the colour and style of grids and of
 the frame; text colour; line and arrow objects; the legend's background colour and the kind of its frame
 (only whether it has one is read, 10.8); the increments of a plot group other than the colour and the symbol shape (10.9).
@@ -701,7 +701,7 @@ Known differences from Origin:
 - Column plots are drawn as bars from zero, 70 percent of the smallest X spacing wide, filled with the
   fill colour and outlined with the line colour. Origin's handling of bar border and fill colour was not
   decoded: a column plot whose `set -c` colour was changed is black in Origin and cyan outlined here.
-- Horizontal bars, stacked bars, area, 3D, contour, polar, pie and box plots are not read.
+- Horizontal bars, stacked bars, area, contour, polar, pie and box plots are not read; 3D: 10.10.
 - Layers that share one frame are linked only when the later one shows right-side tick labels
   (double Y). Other overlapping layers stay independent and draw over each other, as before. A
   right-axis layer that also shows its left axis has only the right side drawn (the import says so).
@@ -715,6 +715,89 @@ drawn by `argos export` look like Origin's PNG of the same graph except for the 
 The owner's figure project exports as a bar chart with error bars, a rotated axis title and the six
 station names under the axis; Origin's own PNG of it and ours were compared by eye and agree in bar
 colour, heights, error bars, axis range and tick marks inside.
+
+### 10.10 3D graphs that are not OpenGL [obs, measured in Origin]
+
+Graphs made in Origin from the 3D menu (scatter, matrix surfaces and bars, XYY walls, ribbons and bars), saved
+and compared with what Origin C's `GraphLayer.GetFormat` reports for them and with Origin's own PNG export
+(raw files: `re-workspace/scratch/three`). A layer is 3D when it has an annotation named `3D`; an OpenGL layer has
+one named `__O3DGL` and no axis blocks.
+
+**The annotation `3D`, block 2 (801 bytes).**
+
+| offset | type | meaning |
+|---|---|---|
+| 0, 8, 16 | f64 | Z axis from, to, increment (the increment is sometimes a code such as 20000: automatic) |
+| 78 | f32 | distance of the eye; half a side of the box is 1150 of these units (about 1e8 with perspective off) |
+| 90, 94, 98 | f32 | Plot Details' X, Y and Z rotation in degrees |
+
+X and Y ranges and increments are in the layer header as for a 2D layer (10.2). For XYY plots Origin's Y axis
+holds the values and its Z axis the plot number (0.5 to n + 0.5, the first plot at the low end).
+
+**The projection** (reproduces the matrices Origin stores behind the angles for both views seen, 12.1/-10.2/-38.9 of
+the matrix and XYZ templates and 67.5/21.3/138.7 of the XYY ones): a point of the box, (X, Y, Z) in -1..1, is placed
+at (x, z, -y) (x right, y up, z to the viewer), turned by the X angle about the horizontal, then by the Y angle about
+the line to the viewer, then by the Z angle about the vertical. With the eye at distance D (half sides) a point is
+drawn at (x, y) D / (D - z). The perspective fits six box corners of a surface graph to 0.5 px rms at D = 6.58
+(stored 6.50). **The place on the page:** the projected box fills the height of the layer's frame; across, it is
+centred (in eight pictures the box's centre was within 15 px of the frame's centre on an 800 px page, the reason for
+which was not found).
+
+**Plot types in a 3D layer:** 240 XYZ scatter (the Z data set at `0x04`, Y at `0x23`, X at `0x4D`), 242 matrix
+(surface, mesh, wire frame, wire surface, X constant, bars), 202/203/204 XYY ribbons, bars and walls. The kinds of a
+matrix plot are told apart by these fields of the curve record and, where no field was found, by the template name of
+the window header (`0x45`: `WIREFRM`, `XCONST`, `3DBARS`, `RIBBON`):
+
+| offset | meaning |
+|---|---|
+| `0x0B6` | colour of the surface (the front) |
+| `0x15A`, with bit `0x08` of `0x142` | colour of the back |
+| `0x17E` bit `0x01` | filled by the colour map |
+| `0x14C`, `0x14E` | width (u16, 1/500 pt) and colour of the mesh lines |
+| `0x15E`, `0x162` | colours of the side walls along X and along Y |
+| `0x11A`, `0x11C` | widths of 3D bars in hundredths of a percent of the spacing (5000 = 50 %) |
+
+**Which layers are 3D.** 2D layers keep an annotation `3D` as well (873 bytes of settings, camera distance 112960;
+801 bytes and 114120576 on a 2D waterfall), so its presence says nothing. A layer is read as 3D when it has
+`__O3DGL`, or `3D` and either a curve of type 240 or 242 or a camera distance below 100000. An XYY graph without
+perspective would be missed. Looked at in 87 graphs, 12 of them 3D.
+
+**The colour map** of a 3D plot is in the block behind the curve record, not laid out as a contour's (14.9): the
+lowest and highest value as f64 at 256 and 264, and from 528 records of 56 bytes, a colour code (10.5) and at 8 the
+level from which it holds. The levels rise; the colour of the last one is that of values above it. Values below the
+first level are black (Origin's `BelowColor` in the three colour maps looked at).
+
+**Scale types and direction.** X and Y have their scale type where a 2D layer has it (`0x38`, `0x63` of the
+header), Z at byte `0x29` of the `3D` block, all with the codes of 10.2 (1 log10, 3 ln, 8 log2 seen). An axis whose
+From is the larger number runs the other way (X, Y and Z measured). `layer.x.reverse=1` changes no 3D picture seen.
+A surface whose X or Y alone runs backwards still has its top colour on the side that faces up.
+
+**Bars and walls** (XYY 3D bars and walls, bars of a matrix) reach from zero to the value, upwards or downwards,
+also when zero lies outside the axis range: they are then drawn past the box. A plane's outline is drawn at zero.
+On a log value axis they stand on the lower limit.
+
+An area plot (204) is a wall also in the Ribbon template.
+
+**XYY colours.** A curve outside a group (flags `0x09` at `0x06`) has the fill colour of its record (`0x0C2`) and a
+black edge. A member of a group (`0x20` first, `0x10` following) has the fill colour of its record when bits `0x09`
+are clear (seen: black, red, blue, dark cyan, magenta in order, and red, green for an area plot made with the Ribbon
+template). When they are set the record is not what Origin draws (it holds black, red, red, or colours given to
+members by `set`): the curves take black, red, blue, ... (positions 0, 1, 3, 12, 5, 7, 14, 9 of the colour list) by
+their place in the group. A group whose colour list was edited and whose records are so marked was not made. Origin's
+legend lists all curves although the stored legend text can name fewer.
+
+**Ticks.** Z's increment at offset 16 is not the step Origin draws with when it is no round number (20000, 18000,
+0.83; bars store 1 and show 1.8), and X and Y store 0.666... where `layer.y.inc` reports 0. XYY graphs of X values
+10, 20, ... 80 store 1 and draw every 10. The reader takes a round step only, of at most 40 intervals, and Argos
+picks about eight steps otherwise, which is not Origin's count in every picture (wire frame 3.2, wire face 2.7,
+bars 1.8).
+
+**OpenGL.** A colormap surface of a matrix (curve type 103, `worksheet -p 103`) is drawn from the matrix with the
+colour map of its note; its view and Z range are not read, so Origin's usual view and an automatic range are used.
+
+Not read: axis lengths (XConst's Z axis of 50 % is taken from its template name), an OpenGL layer's view, lighting of
+bar faces, other 3D plot types (left out with a warning that names the type). Not matched: the colours of the colour
+map of matrix bars on a reversed Z axis, and Origin's minor ticks on a log 3D axis.
 
 ## 11. Unknowns
 

@@ -1063,7 +1063,12 @@ fn layer_scene(
         && layer.display.show_data
     {
         let env = crate::field::Env { page: &g.page, measurer: m };
-        crate::field::draw(&mut scene.plots, &mut scene.overlay, field, grid, geom, &env);
+        match layer.coords.space3d() {
+            Some(c) if c.grid.is_some() => {
+                crate::space3d::draw_grid3d(&mut scene.plots, &mut scene.overlay, layer, grid, geom, c, &env);
+            }
+            _ => crate::field::draw(&mut scene.plots, &mut scene.overlay, field, grid, geom, &env),
+        }
     }
     // Display tab: Show Elements Data off draws no plot.
     let drawn: &[PlotData] = if layer.display.show_data { pds } else { &[] };

@@ -17,6 +17,7 @@ pub(crate) mod frame;
 mod graph;
 mod grid_style;
 mod objects;
+mod space3d;
 pub(crate) mod strings;
 #[cfg(test)]
 pub(crate) mod testutil;
@@ -157,6 +158,35 @@ impl OpjImport {
         // Origin leaves masked points out of the pictures it keeps of its graphs.
         let masked = project.workbooks().flat_map(|b| &b.sheets).flat_map(|s| &s.columns).any(|c| !c.mask.is_empty());
         project.hide_masked = masked;
+<<<<<<< HEAD
+=======
+        // T471: matrix books keep their names, long names and sheets.
+        let mut matrix_ids = Vec::new();
+        for book in self.matrices {
+            let (name, active) = (book.name.clone(), book.active_sheet);
+            let id = project.adopt_matrix_book(&book.long_name, book.sheets);
+            if let Some(b) = project.matrix_book_mut(id) {
+                b.name = name.clone();
+                b.active_sheet = active.min(b.sheets.len().saturating_sub(1));
+            }
+            by_name.insert(name, id);
+            matrix_ids.push(id);
+        }
+        // A 3D surface names its matrix by position until the book has a window.
+        let graphs: Vec<WindowId> = project.graphs().map(|g| g.id).collect();
+        for id in graphs {
+            let Some(graph) = project.graph_mut(id) else { continue };
+            for layer in &mut graph.layers {
+                if layer.coords.space3d().is_some_and(|c| c.grid.is_some())
+                    && let Some(f) = &mut layer.field
+                    && let argos_core::graph::FieldSource::Matrix { window, .. } = &mut f.source
+                    && let Some(&book) = matrix_ids.get(window.0 as usize)
+                {
+                    *window = book;
+                }
+            }
+        }
+>>>>>>> op3-three
         // T470: Notes windows keep their names and text.
         for (name, text) in self.notes {
             let id = project.add_notes();
@@ -510,9 +540,15 @@ pub(crate) fn build<V: Values>(
     let named: HashMap<String, ColumnId> =
         b.column_of_set.iter().filter_map(|(set, id)| Some((b.sets.get(*set)?.name.clone(), *id))).collect();
     let cells: Vec<_> = b.sets.iter().enumerate().filter_map(|(i, s)| Some((i, b.f.cells_object(s)?))).collect();
+<<<<<<< HEAD
     let mut extras = field::Extras::new(&cells, &tail.ranges, &b.sheet_of_id, &workbooks);
     extras.matrices = matrix_data;
     let columns = graph::Columns { of_set: &b.column_of_set, named: &named, extras: &extras };
+=======
+    let extras = field::Extras::new(&cells, &tail.ranges, &b.sheet_of_id, &workbooks);
+    let matrix_sets = space3d::matrix_sets(b.sets.iter().map(|s| s.name.as_str()), &matrices);
+    let columns = graph::Columns { of_set: &b.column_of_set, named: &named, extras: &extras, matrices: &matrix_sets };
+>>>>>>> op3-three
     let mut graphs: Vec<argos_core::graph::Graph> = windows
         .iter()
         .filter(|w| graph::is_graph(w))

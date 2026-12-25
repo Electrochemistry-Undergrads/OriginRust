@@ -384,6 +384,8 @@ pub enum ProjectError {
     ZoomNeedsColumn,
     #[error("{0}")]
     WindRoseColumns(&'static str),
+    #[error("{0}")]
+    WindRose(String),
     #[error("a 2D kernel density needs one Y column with an X column")]
     Kde2dColumns,
     #[error("{0}")]

@@ -98,9 +98,12 @@ BMP and others can be read; a file over 800 KB is linked instead of stored by de
 - 96 pixels to the inch, made smaller with its shape kept to fit two thirds of the page, as on a graph page.
 - The project keeps the bytes of a PNG or JPEG file as they are, so it grows by about the size of the file. A
   GIF (its first frame) and a BMP are stored as PNG. A photo whose EXIF data says the camera was turned is
-  stored upright as a new JPEG (quality 95), since viewers differ in whether they turn it.
-- A file that cannot be read whole, or with more than 100 megapixels, is refused with a message. A picture that
-  is damaged inside a project shows a frame that says so, and an export of the page says what is wrong.
+  stored upright as a new JPEG (quality 95), since viewers differ in whether they turn it. A CMYK JPEG is
+  stored as a new RGB JPEG in the same way, since the PDF writer would show its four channels as stripes.
+- A file that cannot be read whole (a JPEG also when its end marker is missing), or with more than 100
+  megapixels of 8 bits (400 MB once decoded, so fewer of 16 bits), is refused with a message. A picture that
+  is damaged inside a project shows a frame that says so, and an export of the page in any format fails with a
+  message that says so.
 - It is moved, resized, copied and deleted as the other items. It is drawn into every export and print: SVG and
   PDF hold the picture itself, the others its pixels averaged to their size.
 - Layout Page... keeps its size and Rotate Page treats it as a graph.
@@ -112,15 +115,17 @@ BMP and others can be read; a file over 800 KB is linked instead of stored by de
 outside Origin or a graph copied as an image pastes as a picture, and copied worksheet cells paste as a table. Argos
 looks at the clipboard in this order:
 
-1. An object copied on a layout page, while the clipboard still holds what that copy put there: the object with
-   its size. Ctrl+C and Ctrl+X on a selected object copy and cut it (Argos's choice; Origin's keys for a
+1. An object copied on a layout page, while the clipboard still holds what that copy put there (or, when
+   nothing could be put there, what it held at the time): the object with its size. Ctrl+C and Ctrl+X on a selected object copy and cut it (Argos's choice; Origin's keys for a
    selected object were not measured). Other programs get its text, or its picture at 300 dpi.
-2. Text: with tabs in it, or one column of cells just copied in a worksheet, a table; else a text of 22 pt.
+2. Text (not one of blanks only): with tabs in it, or one column of cells just copied in a worksheet, a table; else a text of 22 pt.
 3. A picture, stored as PNG and sized as an inserted one. A graph's Copy Page is pasted this way; what Origin
    makes of that is not known.
 
 The page's menu puts it where the menu was opened, the key where the page was clicked last (else in the middle), a
-little further along when an object has its corner there. A table of more than 1000 cells and a text of more than
+little further along when an object has its corner there (back up and to the left at the page's right or lower
+edge). The keys do nothing while the Project Explorer has the keyboard or a window is open. Ctrl or Alt may be let
+go up to a second before V. A table of more than 1000 cells and a text of more than
 20000 characters are refused. The entry is grey when the clipboard holds none of these.
 
 **Paste Link** [Ctrl+Alt+V] and **Paste Link Transpose**. OriginLab: after Copy Page in a graph window, Paste
@@ -134,7 +139,9 @@ box. Such notation typed into a layout text shows the cell's value too.
 **New Table...** (the page's menu and the Layout menu). OriginLab, for graphs: a window asks for the numbers of
 columns and rows, and a double-click on the table edits its cells. Argos opens its own window for graph tables (8 rows
 of 5 cells at first), puts the table where the menu was opened, or at the next click for the menu bar, and opens the
-window again on a double-click. Tables are drawn as on graphs, in Arial 12 pt.
+window again on a double-click. A table too large for the screen scrolls in that window. While it is open,
+Delete, Ctrl+Z and Ctrl+Y leave the page alone, and OK is refused if the table was changed or removed meanwhile.
+Tables are drawn as on graphs, in Arial 12 pt.
 
 **Set Picture Holder** and **Clear Picture Holder** (Layout menu). OriginLab: with a picture selected, the first
 shows a placeholder in its place, which makes the window faster to draw, and gets a check mark; a placeholder is moved

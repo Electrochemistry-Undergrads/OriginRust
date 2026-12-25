@@ -22,8 +22,8 @@ pub struct Pixels {
     pub rgba: Vec<u8>,
 }
 
-/// What the system's clipboard holds. A picture is read only when there is no text: programs that copy a
-/// table or formatted text often put a picture of it beside the text.
+/// What the system's clipboard holds. A picture is read only when there is no text but blanks: programs that
+/// copy a table or formatted text often put a picture of it beside the text.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SystemClip {
     pub text: Option<String>,
@@ -33,8 +33,9 @@ pub struct SystemClip {
 impl SystemClip {
     #[cfg(not(test))]
     fn from(clipboard: &mut arboard::Clipboard) -> Self {
-        let text = clipboard.get_text().ok().map(|t| t.replace("\r\n", "\n")).filter(|t| !t.trim().is_empty());
-        let picture = if text.is_some() { None } else { clipboard.get_image().ok() };
+        let text = clipboard.get_text().ok().map(|t| t.replace("\r\n", "\n"));
+        let words = text.as_deref().is_some_and(|t| !t.trim().is_empty());
+        let picture = if words { None } else { clipboard.get_image().ok() };
         let picture = picture.map(|p| Pixels {
             width: u32::try_from(p.width).unwrap_or(0),
             height: u32::try_from(p.height).unwrap_or(0),
@@ -44,13 +45,30 @@ impl SystemClip {
     }
 }
 
+impl SystemClip {
+    /// The text Paste puts on a page as a text or a table: one of blanks only is none. An object copied on a
+    /// page is compared with the text as it is, since the cells of an empty table are blanks only.
+    fn plain_text(&self) -> Option<&str> {
+        self.text.as_deref().filter(|t| !t.trim().is_empty())
+    }
+
+    /// Whether the clipboard still holds what `then` did.
+    fn same(&self, then: &SystemClip) -> bool {
+        self.text == then.text
+            && match (&self.picture, &then.picture) {
+                (Some(a), Some(b)) => same_picture(a, b),
+                (a, b) => a.is_none() && b.is_none(),
+            }
+    }
+}
+
 /// What an object copied on a layout page left on the system's clipboard.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Mark {
     Text(String),
     Picture(Pixels),
-    /// The clipboard could not be reached.
-    Nothing,
+    /// The object could not be put on the clipboard: what that held then.
+    Nothing(SystemClip),
 }
 
 /// An object copied on a layout page, with its size in points.
@@ -133,8 +151,10 @@ fn item(system: &SystemClip, project: &Project) -> Option<ItemClip> {
     let item = ITEM.with(|c| c.borrow().clone())?;
     let current = match &item.mark {
         Mark::Text(text) => system.text.as_ref() == Some(text),
-        Mark::Picture(p) => system.text.is_none() && system.picture.as_ref().is_some_and(|q| same_picture(p, q)),
-        Mark::Nothing => true,
+        Mark::Picture(p) => {
+            system.plain_text().is_none() && system.picture.as_ref().is_some_and(|q| same_picture(p, q))
+        }
+        Mark::Nothing(then) => system.same(then),
     };
     let there = item.content.window().is_none_or(|id| project.window(id).is_some());
     (current && there).then_some(item)
@@ -142,7 +162,7 @@ fn item(system: &SystemClip, project: &Project) -> Option<ItemClip> {
 
 /// Whether Paste has something to put on a page.
 pub fn has(system: &SystemClip, project: &Project) -> bool {
-    system.text.is_some() || system.picture.is_some() || item(system, project).is_some()
+    system.plain_text().is_some() || system.picture.is_some() || item(system, project).is_some()
 }
 
 /// What Paste puts on a page; `None` when there is nothing.
@@ -150,7 +170,9 @@ pub fn pasted(system: SystemClip, project: &Project) -> Result<Option<Pasted>, S
     if let Some(item) = item(&system, project) {
         return Ok(Some(Pasted::Item(item)));
     }
-    let Some(text) = system.text else { return Ok(system.picture.map(Pasted::Picture)) };
+    let Some(text) = system.plain_text().map(str::to_string) else {
+        return Ok(system.picture.map(Pasted::Picture));
+    };
     // Several cells of one column have no tab between them; they are a table when they are the copied cells.
     let column = || {
         crate::cell_link_clip::get().is_some_and(|(columns, rows)| {
@@ -179,27 +201,76 @@ pub fn link(project: &Project) -> Option<Link> {
     graph.map(Link::Graph).or_else(|| crate::cell_link_clip::available(project).then_some(Link::Cells))
 }
 
-/// Finds Ctrl+V when the clipboard holds a picture and no text. The window library then takes the key
-/// press away and reports nothing, but it does report that the key came up again.
+/// Finds the paste key when the clipboard holds a picture and no text. The window library then takes the key
+/// press away and reports nothing, but it does report that the key came up again, with whatever is held by
+/// then: Ctrl or Alt may have been let go first.
 #[derive(Default)]
 pub struct PasteKey {
     /// The press was seen, as a paste or as a key.
     seen: bool,
+    ctrl: Held,
+    shift: Held,
+    /// Alt was down together with Ctrl.
+    alt: bool,
+}
+
+/// A modifier key: whether it is down, and until when it was.
+#[derive(Default)]
+struct Held {
+    down: bool,
+    at: Option<f64>,
+}
+
+/// How long before the paste key its modifier may have been let go.
+const LET_GO_SECONDS: f64 = 1.0;
+
+impl Held {
+    fn frame(&mut self, time: f64, down: bool) {
+        if down || self.down {
+            self.at = Some(time);
+        }
+        self.down = down;
+    }
+
+    /// Down now, or let go a moment ago.
+    fn lately(&self, time: f64) -> bool {
+        self.at.is_some_and(|at| time - at <= LET_GO_SECONDS)
+    }
 }
 
 impl PasteKey {
-    /// True when `event` ends a press of Ctrl+V that was never reported.
-    pub fn missed(&mut self, event: &eframe::egui::Event) -> bool {
+    /// The modifiers of a frame at `time` seconds; before its events.
+    pub fn frame(&mut self, time: f64, modifiers: eframe::egui::Modifiers) {
+        if modifiers.command {
+            self.alt = modifiers.alt || (self.alt && self.ctrl.down);
+        }
+        self.ctrl.frame(time, modifiers.command);
+        self.shift.frame(time, modifiers.shift);
+    }
+
+    /// `Some` when `event` ends a press of a paste key that was never reported; true when Alt was held with it
+    /// (Paste Link). The keys are those the window library takes: Ctrl+V, the Paste key and, on Windows,
+    /// Shift+Insert.
+    pub fn missed(&mut self, time: f64, event: &eframe::egui::Event) -> Option<bool> {
         use eframe::egui::{Event, Key};
         match event {
-            Event::Paste(_) | Event::Key { key: Key::V, pressed: true, .. } => self.seen = true,
-            Event::WindowFocused(_) => self.seen = false,
-            Event::Key { key: Key::V, pressed: false, modifiers, .. } => {
-                return !std::mem::take(&mut self.seen) && modifiers.command;
+            Event::Paste(_) | Event::Key { key: Key::V | Key::Insert | Key::Paste, pressed: true, .. } => {
+                self.seen = true;
+            }
+            Event::WindowFocused(_) => *self = PasteKey::default(),
+            Event::Key { key: key @ (Key::V | Key::Insert | Key::Paste), pressed: false, modifiers, .. } => {
+                let alt = modifiers.alt || self.alt;
+                self.alt = modifiers.alt;
+                let chord = match key {
+                    Key::V => modifiers.command || self.ctrl.lately(time),
+                    Key::Insert => cfg!(target_os = "windows") && (modifiers.shift || self.shift.lately(time)),
+                    _ => true,
+                };
+                return (!std::mem::take(&mut self.seen) && chord).then_some(alt && *key == Key::V);
             }
             _ => {}
         }
-        false
+        None
     }
 }
 
@@ -242,6 +313,20 @@ mod tests {
         assert_eq!(pasted(text("Figure"), &p), Ok(Some(Pasted::Item(clip))));
         assert_eq!(pasted(text("other"), &p), Ok(Some(Pasted::Text("other".into()))));
         assert!(!has(&SystemClip::default(), &p));
+        // An object that is all blanks, as an empty table: pasted as itself, and blanks alone are nothing.
+        assert_eq!(pasted(text("\t\n\t"), &p), Ok(None));
+        assert!(!has(&text("  "), &p));
+        let content = LayoutContent::Table { text: "\t\n\t".into(), size: 12 };
+        let empty = ItemClip { content, size_pt: (10.0, 5.0), mark: Mark::Text("\t\n\t".into()) };
+        set_item(empty.clone());
+        assert!(has(&text("\t\n\t"), &p));
+        assert_eq!(pasted(text("\t\n\t"), &p), Ok(Some(Pasted::Item(empty))));
+        // One that did not reach the clipboard is pasted until that holds something else.
+        let content = LayoutContent::Text { text: "kept".into(), size: 30 };
+        let unsent = ItemClip { content, size_pt: (10.0, 5.0), mark: Mark::Nothing(text("before")) };
+        set_item(unsent.clone());
+        assert_eq!(pasted(text("before"), &p), Ok(Some(Pasted::Item(unsent))));
+        assert_eq!(pasted(text("later"), &p), Ok(Some(Pasted::Text("later".into()))));
         // A graph that is gone: its picture is still on the clipboard.
         let pixels = Pixels { width: 2, height: 1, rgba: vec![10, 20, 30, 255, 200, 210, 220, 255] };
         let content = LayoutContent::Graph { graph: WindowId(99) };
@@ -258,14 +343,38 @@ mod tests {
 
     #[test]
     fn a_paste_key_that_was_not_reported_is_found_when_it_comes_up() {
-        let key =
-            |pressed, modifiers| Event::Key { key: Key::V, physical_key: None, pressed, repeat: false, modifiers };
+        let event = |key, pressed, modifiers| Event::Key { key, physical_key: None, pressed, repeat: false, modifiers };
+        let key = |pressed, modifiers| event(Key::V, pressed, modifiers);
+        let none = Modifiers::NONE;
         let mut k = PasteKey::default();
-        assert!(k.missed(&key(false, Modifiers::COMMAND)), "a picture: only the release arrives");
-        assert!(!k.missed(&Event::Paste("text".into())));
-        assert!(!k.missed(&key(false, Modifiers::COMMAND)), "a text: the paste arrived");
-        assert!(!k.missed(&key(true, Modifiers::NONE)) && !k.missed(&key(false, Modifiers::NONE)), "a typed v");
-        assert!(!k.missed(&key(false, Modifiers::NONE)));
-        assert!(k.missed(&key(false, Modifiers::COMMAND)));
+        assert_eq!(k.missed(0.0, &key(false, Modifiers::COMMAND)), Some(false), "a picture: only the release arrives");
+        assert_eq!(k.missed(0.0, &Event::Paste("text".into())), None);
+        assert_eq!(k.missed(0.0, &key(false, Modifiers::COMMAND)), None, "a text: the paste arrived");
+        assert_eq!(k.missed(0.0, &key(true, none)).or(k.missed(0.0, &key(false, none))), None, "a typed v");
+        assert_eq!(k.missed(0.0, &key(false, none)), None, "Ctrl was not held");
+        // Ctrl let go a moment before V.
+        k.frame(1.0, Modifiers::COMMAND);
+        k.frame(1.1, none);
+        assert_eq!(k.missed(1.2, &key(false, none)), Some(false));
+        // Long ago.
+        assert_eq!(k.missed(9.0, &key(false, none)), None);
+        // Alt let go before V, with Ctrl still down or not: still Paste Link.
+        let link = Modifiers::COMMAND.plus(Modifiers::ALT);
+        k.frame(10.0, link);
+        k.frame(10.1, Modifiers::COMMAND);
+        assert_eq!(k.missed(10.2, &key(false, Modifiers::COMMAND)), Some(true));
+        assert_eq!(k.missed(10.3, &key(false, Modifiers::COMMAND)), Some(false), "the next V without Alt");
+        k.frame(11.0, link);
+        k.frame(11.1, none);
+        assert_eq!(k.missed(11.2, &key(false, none)), Some(true));
+        // A window that just gained the keyboard knows nothing of what was held.
+        k.frame(12.0, Modifiers::COMMAND);
+        k.missed(12.1, &Event::WindowFocused(true));
+        assert_eq!(k.missed(12.2, &key(false, none)), None);
+        // The Paste key and Shift+Insert.
+        assert_eq!(k.missed(13.0, &event(Key::Paste, false, none)), Some(false));
+        let insert = k.missed(14.0, &event(Key::Insert, false, Modifiers::SHIFT));
+        assert_eq!(insert, cfg!(target_os = "windows").then_some(false));
+        assert_eq!(k.missed(20.0, &event(Key::Insert, false, none)), None);
     }
 }

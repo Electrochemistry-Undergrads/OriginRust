@@ -65,11 +65,42 @@ pub fn decode_picture(bytes: &[u8]) -> Result<Picture, String> {
 /// The most pixels a picture on a layout page can have: 100 megapixels are 400 MB while it is drawn.
 const MAX_PAGE_PIXELS: u64 = 100_000_000;
 
+/// The most bytes such a picture can take once decoded: 100 megapixels of 8-bit RGBA. The drawing decodes
+/// with the `image` crate's default limit of 512 MiB, so what is taken here can be drawn.
+const MAX_PAGE_BYTES: u64 = 400_000_000;
+
+/// The components of the JPEG file `bytes` (1 gray, 3 colour, 4 CMYK); `None` when it ends before its end
+/// marker. The decoder fills the rest of such a cut file with grey and says nothing. What follows the end
+/// marker (some cameras put more pictures there) is not looked at.
+fn whole_jpeg_components(bytes: &[u8]) -> Option<u8> {
+    let (mut at, mut components) = (2, 0);
+    loop {
+        // The next marker: 0xff and a code. In compressed data 0xff 0x00 stands for a byte of 0xff.
+        while *bytes.get(at)? != 0xff || matches!(bytes.get(at + 1)?, 0x00 | 0xff) {
+            at += 1;
+        }
+        let code = bytes[at + 1];
+        at += 2;
+        match code {
+            0xd9 => return Some(components),
+            0x01 | 0xd0..=0xd8 => {}
+            _ => {
+                let length = usize::from(u16::from_be_bytes([*bytes.get(at)?, *bytes.get(at + 1)?]));
+                if matches!(code, 0xc0..=0xcf) && !matches!(code, 0xc4 | 0xc8 | 0xcc) {
+                    components = *bytes.get(at + 7)?;
+                }
+                at += length;
+            }
+        }
+    }
+}
+
 /// A picture file for a layout page (T823): PNG and JPEG keep the bytes of the file; a GIF (its first
 /// frame) and a BMP, which SVG and PDF viewers may not show, are stored as PNG without loss. A photo whose
 /// EXIF data says that it was taken with the camera turned is stored upright, as a JPEG of high quality:
-/// viewers disagree on whether they turn it. The whole picture is read, so that a damaged file is refused
-/// here and not when the page is drawn.
+/// viewers disagree on whether they turn it. A CMYK JPEG is stored the same way, in RGB: the PDF writer
+/// takes its four channels for three. The whole picture is read, and a JPEG must have its end marker, so
+/// that a damaged or cut off file is refused here and not when the page is drawn.
 pub fn page_picture(bytes: Vec<u8>) -> Result<LayoutPicture, String> {
     use image::metadata::Orientation;
     use image::{DynamicImage, ImageDecoder as _, ImageFormat, ImageReader};
@@ -84,12 +115,23 @@ pub fn page_picture(bytes: Vec<u8>) -> Result<LayoutPicture, String> {
     if u64::from(w) * u64::from(h) > MAX_PAGE_PIXELS {
         return Err(format!("the picture has {w} x {h} pixels; Argos takes up to 100 megapixels"));
     }
+    if decoder.total_bytes() > MAX_PAGE_BYTES {
+        return Err(format!(
+            "the picture has {w} x {h} pixels of more than 8 bits; Argos takes up to 100 megapixels of 8 bits, \
+             fewer of 16"
+        ));
+    }
+    let components = match format {
+        ImageFormat::Jpeg => whole_jpeg_components(&bytes).ok_or("the JPEG file is cut off")?,
+        _ => 0,
+    };
     let turn = decoder.orientation().unwrap_or(Orientation::NoTransforms);
     let mut img = DynamicImage::from_decoder(decoder).map_err(unreadable)?;
     img.apply_orientation(turn);
     let (width_px, height_px) = (img.width(), img.height());
     let file = match (format, turn) {
-        (ImageFormat::Png | ImageFormat::Jpeg, Orientation::NoTransforms) => bytes,
+        (ImageFormat::Png, Orientation::NoTransforms) => bytes,
+        (ImageFormat::Jpeg, Orientation::NoTransforms) if matches!(components, 1 | 3) => bytes,
         (ImageFormat::Jpeg, _) => {
             let mut out = Vec::new();
             image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 95).encode_image(&img).map_err(unreadable)?;
@@ -208,6 +250,66 @@ mod tests {
         assert!(upright.get_pixel(10, 5)[0] > 200 && upright.get_pixel(10, 35)[2] > 200, "red above blue");
         let plain = turned_jpeg(&img, 1);
         assert_eq!(*page_picture(plain.clone()).unwrap().file, plain, "an upright photo is kept as it is");
+    }
+
+    /// A 16 x 16 CMYK JPEG of one colour: every block is "no difference, no other coefficient".
+    fn cmyk_jpeg() -> Vec<u8> {
+        let mut out = vec![0xff, 0xd8, 0xff, 0xdb, 0, 67, 0];
+        out.extend([1; 64]);
+        out.extend([0xff, 0xc0, 0, 20, 8, 0, 16, 0, 16, 4]);
+        out.extend([1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0, 4, 0x11, 0]);
+        // One Huffman table for the DC and one for the AC coefficients, each with the one symbol 0.
+        for class in [0x00, 0x10] {
+            out.extend([0xff, 0xc4, 0, 20, class, 1]);
+            out.extend([0; 16]);
+        }
+        out.extend([0xff, 0xda, 0, 14, 4, 1, 0, 2, 0, 3, 0, 4, 0, 0, 63, 0]);
+        // Four blocks of 8 x 8 for each of the four components, 2 bits each.
+        out.extend([0; 4]);
+        out.extend([0xff, 0xd9]);
+        out
+    }
+
+    #[test]
+    fn a_cmyk_jpeg_is_stored_in_rgb() {
+        let file = cmyk_jpeg();
+        assert_eq!(whole_jpeg_components(&file), Some(4));
+        let p = page_picture(file).unwrap();
+        assert_eq!((p.media_type(), p.width_px, p.height_px), ("image/jpeg", 16, 16));
+        assert_eq!(whole_jpeg_components(&p.file), Some(3));
+        let gray = image::DynamicImage::from(image::GrayImage::from_pixel(8, 8, image::Luma([7])));
+        let bytes = self::file(&gray, image::ImageFormat::Jpeg);
+        assert_eq!(*page_picture(bytes.clone()).unwrap().file, bytes, "a gray JPEG is kept");
+    }
+
+    #[test]
+    fn a_cut_off_jpeg_is_refused() {
+        let img = image::RgbImage::from_fn(80, 60, |x, y| image::Rgb([(x * y) as u8, (x + 3 * y) as u8, y as u8]));
+        let img = image::DynamicImage::from(img);
+        let whole = file(&img, image::ImageFormat::Jpeg);
+        for length in [whole.len() / 2, whole.len() * 9 / 10, whole.len() - 1] {
+            let e = page_picture(whole[..length].to_vec()).unwrap_err();
+            assert!(e.contains("cut off"), "{length}: {e}");
+        }
+        // What a camera or a program put after the end does not matter.
+        let mut longer = whole.clone();
+        longer.extend([0; 100]);
+        assert_eq!(*page_picture(longer.clone()).unwrap().file, longer);
+    }
+
+    #[test]
+    fn a_picture_too_large_to_draw_is_refused() {
+        // The header of a 16-bit RGBA PNG of 7100 x 7100 pixels, 403 MB once decoded; there is no more of it.
+        let img = image::DynamicImage::from(image::ImageBuffer::from_pixel(1, 1, image::Rgba([1u16; 4])));
+        let mut bytes = file(&img, image::ImageFormat::Png);
+        bytes[16..20].copy_from_slice(&7100u32.to_be_bytes());
+        bytes[20..24].copy_from_slice(&7100u32.to_be_bytes());
+        let crc = !bytes[12..29].iter().fold(!0u32, |c, &b| {
+            (0..8).fold(c ^ u32::from(b), |c, _| (c >> 1) ^ (0xedb8_8320 & (c & 1).wrapping_neg()))
+        });
+        bytes[29..33].copy_from_slice(&crc.to_be_bytes());
+        let e = page_picture(bytes).unwrap_err();
+        assert!(e.contains("100 megapixels"), "{e}");
     }
 
     #[test]

@@ -8873,8 +8873,10 @@ impl ArgosApp {
         self.switcher_keys(ctx, actions);
         let grids: HashSet<egui::Id> = self.books.keys().map(|b| grid::grid_id(*b)).collect();
         let typing = ctx.memory(|m| m.focused()).is_some_and(|id| !grids.contains(&id));
-        // Delete on a graph removes its selected object (a legend, a title, a text label).
+        // Delete on a graph removes its selected object (a legend, a title, a text label). Not while the
+        // table window is open: it names its table by its index.
         if !typing
+            && self.table_editor.is_none()
             && let Some(graph) = self.active.filter(|id| self.doc.project().graph(*id).is_some())
             && let Some(state) = self.graphs.get_mut(&graph)
             && state.selected.is_some()
@@ -8885,8 +8887,11 @@ impl ArgosApp {
             }
             ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Delete));
         }
-        // Delete on a layout page removes its selected item (T237 slice 2).
+        // Delete on a layout page removes its selected item (T237 slice 2), unless a window works on the page
+        // or the Project Explorer has the keyboard.
         if !typing
+            && !self.dialog_open()
+            && !self.panels.explorer.focus
             && let Some(layout) = self.active.filter(|id| self.doc.project().layout(*id).is_some())
             && let Some(state) = self.layouts.get_mut(&layout)
             && let Some(index) = state.selected
@@ -8972,6 +8977,10 @@ impl ArgosApp {
                         | menus::Cmd::CopyPage
                         | menus::Cmd::Copy(crate::actions::CopyKind::Part(argos_core::clipboard::CopyPart::Formula))
                 );
+                // Behind the table window Undo and Redo would change what it works on.
+                if self.table_editor.is_some() && matches!(cmd, menus::Cmd::Undo | menus::Cmd::Redo) {
+                    continue;
+                }
                 let action = menus::resolve(&cmd, &menu_ctx);
                 if shared && action.is_err() {
                     continue;
@@ -8987,7 +8996,8 @@ impl ArgosApp {
 
     /// True while a dialog or a message box is open.
     fn dialog_open(&self) -> bool {
-        self.import.is_some()
+        self.table_editor.is_some()
+            || self.import.is_some()
             || self.import_excel.is_some()
             || self.import_wizard.is_some()
             || self.graph_props.is_some()
@@ -10466,11 +10476,11 @@ impl ArgosApp {
             match d.show(ctx) {
                 TableOutcome::Open => {}
                 TableOutcome::Closed => self.table_editor = None,
-                TableOutcome::Apply { target: TableTarget::Layout { layout, index, at }, cells } => {
+                TableOutcome::Apply { target: TableTarget::Layout { layout, index, at }, cells, opened } => {
                     self.table_editor = None;
-                    self.set_layout_table(layout, index, at, &cells);
+                    self.set_layout_table(layout, index, at, &cells, &opened);
                 }
-                TableOutcome::Apply { target: TableTarget::Graph { graph, layer, label }, cells } => {
+                TableOutcome::Apply { target: TableTarget::Graph { graph, layer, label }, cells, .. } => {
                     self.table_editor = None;
                     let what = if label.is_some() { "Edit table" } else { "New table" };
                     let done = self.doc.edit(what, |p| {

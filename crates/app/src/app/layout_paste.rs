@@ -31,16 +31,19 @@ impl ArgosApp {
     /// of their own.
     pub(super) fn layout_clipboard_keys(&mut self, ctx: &egui::Context, typing: bool, actions: &mut Vec<Action>) {
         let events = ctx.input(|i| i.events.clone());
-        let mut missed = false;
+        let (time, modifiers) = ctx.input(|i| (i.time, i.modifiers));
+        self.paste_key.frame(time, modifiers);
+        let mut missed = None;
         for event in &events {
-            missed |= self.paste_key.missed(event);
+            missed = self.paste_key.missed(time, event).or(missed);
         }
         let Some(layout) = self.active.filter(|id| self.doc.project().layout(*id).is_some()) else { return };
-        if typing || self.dialog_open() || self.table_editor.is_some() || egui::Popup::is_any_open(ctx) {
+        // The keys belong to the Project Explorer while it has the keyboard, as they do for worksheets.
+        if typing || self.panels.explorer.focus || self.dialog_open() || egui::Popup::is_any_open(ctx) {
             return;
         }
         let selected = self.layouts.get(&layout).and_then(|s| s.selected);
-        let paste = || match ctx.input(|i| i.modifiers.alt) {
+        let paste = |link| match link {
             true => Action::LayoutPasteLink { layout, at: None, transpose: false },
             false => Action::LayoutPaste { layout, at: None },
         };
@@ -49,12 +52,12 @@ impl ArgosApp {
                 (egui::Event::Copy, Some(index)) => actions.push(Action::LayoutCopyItem { layout, index, cut: false }),
                 (egui::Event::Cut, Some(index)) => actions.push(Action::LayoutCopyItem { layout, index, cut: true }),
                 (egui::Event::Copy, None) => actions.push(Action::CopyPage(layout)),
-                (egui::Event::Paste(_), _) => actions.push(paste()),
+                (egui::Event::Paste(_), _) => actions.push(paste(modifiers.alt)),
                 _ => {}
             }
         }
-        if missed {
-            actions.push(paste());
+        if let Some(link) = missed {
+            actions.push(paste(link));
         }
     }
 
@@ -109,10 +112,10 @@ impl ArgosApp {
             });
             match copied {
                 Ok(r) => Mark::Picture(Pixels { width: r.width, height: r.height, rgba: r.rgba }),
-                Err(_) => Mark::Nothing,
+                Err(_) => Mark::Nothing(layout_clip::read()),
             }
         };
-        let reached = mark != Mark::Nothing;
+        let reached = !matches!(mark, Mark::Nothing(_));
         layout_clip::set_item(ItemClip { content, size_pt, mark });
         if cut {
             if let Some(state) = self.layouts.get_mut(&layout) {
@@ -237,9 +240,14 @@ impl ArgosApp {
         if clicked.is_none() {
             (x, y) = (0.5 - w / 2.0, 0.5 - h / 2.0);
         }
-        // Pasted twice at one place, the second copy would hide the first.
+        // Pasted twice at one place, the second copy would hide the first. At the right or lower edge the
+        // copies go back up and to the left, so that they stay on the page.
+        let mut step = 0.02;
         while page.items.iter().any(|i| (i.x - x).abs() < 1e-6 && (i.y - y).abs() < 1e-6) {
-            (x, y) = (x + 0.02, y + 0.02);
+            if x + step >= 1.0 || y + step >= 1.0 {
+                step = -0.02;
+            }
+            (x, y) = (x + step, y + step);
         }
         self.add_layout_item(layout, content, (x, y, w, h), label);
     }
@@ -261,10 +269,7 @@ impl ArgosApp {
                 .layout(layout)
                 .and_then(|l| l.items.get(k))
                 .and_then(|i| if let LayoutContent::Table { text, .. } = &i.content { Some(text) } else { None })
-                .map(|text| {
-                    let cells = text.split('\n').map(|r| r.split('\t').map(str::to_string).collect()).collect();
-                    TableEditor::edit(target, cells)
-                }),
+                .map(|text| TableEditor::edit(target, split_cells(text))),
         };
     }
 
@@ -276,8 +281,10 @@ impl ArgosApp {
         index: Option<usize>,
         at: Option<(f64, f64)>,
         cells: &[Vec<String>],
+        opened: &[Vec<String>],
     ) {
         let text = table_text(cells);
+        let target = TableTarget::Layout { layout, index, at };
         let Some(k) = index else {
             let content = LayoutContent::Table { text, size: TABLE_SIZE };
             if at.is_some() {
@@ -291,7 +298,11 @@ impl ArgosApp {
         let done = self.doc.edit("Edit table", |p| {
             let gone = "the table is gone";
             let old = p.layout(layout).and_then(|l| l.items.get(k)).ok_or(gone)?.content.clone();
-            let LayoutContent::Table { size, .. } = old else { return Err(gone) };
+            let LayoutContent::Table { text: ref now, size } = old else { return Err(gone) };
+            // Deleting an object or Undo can put another table at this index.
+            if TableEditor::edit(target, split_cells(now)).cells != opened {
+                return Err("the table was changed or removed; nothing was written");
+            }
             let new = LayoutContent::Table { text, size };
             let size_of = |c: &LayoutContent| crate::layout_view::natural_size(p, c).ok_or(gone);
             let (before, after) = (size_of(&old)?, size_of(&new)?);
@@ -304,4 +315,9 @@ impl ArgosApp {
             self.warn(e);
         }
     }
+}
+
+/// The cells of a table item's text.
+fn split_cells(text: &str) -> Vec<Vec<String>> {
+    text.split('\n').map(|r| r.split('\t').map(str::to_string).collect()).collect()
 }

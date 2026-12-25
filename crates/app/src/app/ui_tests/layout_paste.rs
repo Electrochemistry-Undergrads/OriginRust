@@ -398,3 +398,136 @@ fn a_picture_holder_replaces_a_picture_on_the_screen_only() {
     assert!(!layout(&h, id).items[0].holder);
     assert!(with == picture(&h), "prints and exports show the picture either way");
 }
+
+/// The page's keys wait while the table window is open, and OK never writes over another table.
+#[test]
+fn a_table_window_cannot_overwrite_another_table() {
+    let mut h = start(vec![]);
+    let id = page(&mut h);
+    let ctx = h.ctx.clone();
+    let table = |text: &str| LayoutContent::Table { text: text.into(), size: 12 };
+    h.state_mut().doc.apply("Tables", |p| {
+        let l = p.layout_mut(id).unwrap();
+        l.add_at(table("first\t1"), (0.1, 0.1, 0.2, 0.1));
+        l.add_at(table("second\t2"), (0.6, 0.6, 0.2, 0.1));
+    });
+    settle(&mut h);
+    let l = layout(&h, id);
+    let point = centre(&h, id, &l.items[0]);
+    double_click_at(&mut h, point);
+    settle(&mut h);
+    assert!(h.state().table_editor.is_some());
+    h.key_press(egui::Key::Delete);
+    settle(&mut h);
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Z);
+    settle(&mut h);
+    assert_eq!(layout(&h, id).items, l.items, "Delete and Ctrl+Z leave the page alone");
+    // Deleted by another way: OK says so.
+    h.state_mut().apply(Action::LayoutDeleteItem { layout: id, index: 0 }, &ctx);
+    settle(&mut h);
+    click(&mut h, "OK");
+    assert_eq!(layout(&h, id).items[0].content, table("second\t2"));
+    assert!(h.state().status.contains("changed or removed"), "{}", h.state().status);
+}
+
+#[test]
+fn a_tall_table_keeps_the_buttons_on_the_screen() {
+    let mut h = start(vec![]);
+    let id = page(&mut h);
+    let text = vec!["a\tb"; 50].join("\n");
+    h.state_mut().doc.apply("Table", |p| {
+        p.layout_mut(id).unwrap().add_at(LayoutContent::Table { text, size: 12 }, (0.1, 0.1, 0.2, 0.8));
+    });
+    settle(&mut h);
+    let l = layout(&h, id);
+    let point = centre(&h, id, &l.items[0]);
+    double_click_at(&mut h, point);
+    settle(&mut h);
+    let screen = h.ctx.content_rect();
+    for button in ["OK", "Cancel", "Add Row"] {
+        let r = h.get_by_label(button).rect();
+        assert!(screen.contains_rect(r), "{button}: {r:?} in {screen:?}");
+    }
+    click(&mut h, "OK");
+    assert!(h.state().table_editor.is_none());
+}
+
+/// Ctrl or Alt let go before V still pastes, or links.
+#[test]
+fn the_paste_keys_may_come_up_in_any_order() {
+    let mut h = start(vec![data_file("layout-paste-keys")]);
+    let graph = project(&h).graphs().next().unwrap().id;
+    let id = page(&mut h);
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::CopyPage(graph), &ctx);
+    h.state_mut().focus(id);
+    settle(&mut h);
+    // The page was made from a menu that lies over the Project Explorer: the keys are still the page's.
+    assert!(!h.state().panels.explorer.focus);
+    let release = |h: &mut Harness<'static, ArgosApp>, held: egui::Modifiers| {
+        h.input_mut().modifiers = held;
+        h.step();
+        h.input_mut().modifiers = egui::Modifiers::NONE;
+        h.step();
+        h.event(egui::Event::Key {
+            key: egui::Key::V,
+            physical_key: None,
+            pressed: false,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        });
+        settle(h);
+    };
+    release(&mut h, egui::Modifiers::COMMAND);
+    assert!(matches!(layout(&h, id).items[0].content, LayoutContent::Image { .. }));
+    release(&mut h, egui::Modifiers::COMMAND.plus(egui::Modifiers::ALT));
+    assert_eq!(layout(&h, id).items[1].content, LayoutContent::Graph { graph });
+}
+
+#[test]
+fn pasted_copies_stay_on_the_page_and_the_explorer_keeps_its_keys() {
+    let mut h = start(vec![]);
+    let id = page(&mut h);
+    let ctx = h.ctx.clone();
+    layout_clip::set_system(SystemClip { text: Some("corner".into()), picture: None });
+    for _ in 0..3 {
+        h.state_mut().apply(Action::LayoutPaste { layout: id, at: Some((0.985, 0.985)) }, &ctx);
+    }
+    let l = layout(&h, id);
+    assert!(l.items.iter().all(|i| i.x < 1.0 && i.y < 1.0), "{:?}", l.items);
+    let apart = |a: usize, b: usize| (l.items[a].x - l.items[b].x).abs() > 0.01;
+    assert!(apart(0, 1) && apart(0, 2) && apart(1, 2), "none hides another: {:?}", l.items);
+    h.state_mut().layouts.get_mut(&id).unwrap().selected = Some(0);
+    for event in [egui::Event::Cut, egui::Event::Paste("corner".into())] {
+        h.state_mut().panels.explorer.focus = true;
+        h.event(event);
+        settle(&mut h);
+    }
+    h.state_mut().panels.explorer.focus = true;
+    h.key_press(egui::Key::Delete);
+    settle(&mut h);
+    assert_eq!(layout(&h, id).items, l.items);
+}
+
+/// An object that could not be put on the clipboard does not come back after something else was copied.
+#[test]
+fn an_object_that_did_not_reach_the_clipboard_gives_way_to_a_later_copy() {
+    let mut h = start(vec![]);
+    let id = page(&mut h);
+    let ctx = h.ctx.clone();
+    let picture = argos_core::layout_page::LayoutPicture {
+        file: std::sync::Arc::new(vec![0xff, 0xd8, 1]),
+        width_px: 40,
+        height_px: 20,
+    };
+    h.state_mut().doc.apply("Damaged", |p| {
+        p.layout_mut(id).unwrap().add_at(LayoutContent::Image { picture }, (0.1, 0.1, 0.3, 0.3));
+    });
+    h.state_mut().apply(Action::LayoutCopyItem { layout: id, index: 0, cut: false }, &ctx);
+    h.state_mut().apply(Action::LayoutPaste { layout: id, at: None }, &ctx);
+    assert!(matches!(layout(&h, id).items[1].content, LayoutContent::Image { .. }));
+    layout_clip::set_system(SystemClip { text: Some("later text".into()), picture: None });
+    h.state_mut().apply(Action::LayoutPaste { layout: id, at: None }, &ctx);
+    assert_eq!(layout(&h, id).items[2].content, LayoutContent::Text { text: "later text".into(), size: 22 });
+    settle(&mut h);
+}

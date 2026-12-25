@@ -96,11 +96,15 @@ fn text_in_box(project: &Project, content: &LayoutContent, size_pt: (f64, f64)) 
     Some(items_svg(items, view))
 }
 
+fn decode_picture(picture: &LayoutPicture) -> Result<image::DynamicImage, PlotError> {
+    image::load_from_memory(&picture.file)
+        .map_err(|e| PlotError::Image(format!("a picture on the layout page cannot be read: {e}")))
+}
+
 /// A picture file drawn `width` x `height` pixels large, stretched to that shape. Each pixel is the mean of
 /// what it covers, so that a large photo stays smooth when it is drawn small.
 pub fn layout_picture_raster(picture: &LayoutPicture, width: u32, height: u32) -> Result<Raster, PlotError> {
-    let img = image::load_from_memory(&picture.file)
-        .map_err(|e| PlotError::Image(format!("a picture on the layout page cannot be read: {e}")))?;
+    let img = decode_picture(picture)?;
     let (width, height) = (width.max(1), height.max(1));
     let rgba = if (img.width(), img.height()) == (width, height) {
         img.into_rgba8()
@@ -344,7 +348,8 @@ fn item_svg(project: &Project, content: &LayoutContent, size_pt: (f64, f64)) -> 
         LayoutContent::Text { .. } | LayoutContent::Table { .. } => {
             text_in_box(project, content, size_pt).map(|(svg, _)| Ok(svg))
         }
-        LayoutContent::Image { picture } => Some(Ok(picture_svg(picture, size_pt))),
+        // The file goes into the SVG as it is, so it is read here to say when it cannot be.
+        LayoutContent::Image { picture } => Some(decode_picture(picture).map(|_| picture_svg(picture, size_pt))),
     }
 }
 
@@ -583,9 +588,19 @@ mod tests {
             assert!(has(&pdf) && !has(&empty), "the PDF has the picture");
             assert_eq!(&render_layout_image(&p, id, "emf", 36.0).unwrap()[40..44], b" EMF");
         }
-        // A damaged file gives an error and no panic.
-        let bad = LayoutPicture { file: std::sync::Arc::new(vec![1, 2, 3]), width_px: 5, height_px: 5 };
-        assert!(layout_picture_raster(&bad, 10, 10).is_err());
+        // A damaged file gives an error and no panic, in every export.
+        let cut = two_colours(80, 40, image::ImageFormat::Png).file[..60].to_vec();
+        for file in [vec![1, 2, 3], vec![0xff, 0xd8, 1], cut] {
+            let bad = LayoutPicture { file: std::sync::Arc::new(file), width_px: 5, height_px: 5 };
+            assert!(layout_picture_raster(&bad, 10, 10).is_err());
+            let mut p = Project::new();
+            let id = p.add_layout();
+            p.layout_mut(id).unwrap().add_at(LayoutContent::Image { picture: bad }, (0.1, 0.1, 0.5, 0.5));
+            for ext in ["png", "emf", "svg", "pdf"] {
+                let e = render_layout_image(&p, id, ext, 36.0).unwrap_err().to_string();
+                assert!(e.contains("a picture on the layout page cannot be read"), "{ext}: {e}");
+            }
+        }
     }
 
     /// Fine black and white stripes drawn small become grey, not a pattern of stripes.

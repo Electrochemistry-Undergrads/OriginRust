@@ -9,7 +9,12 @@ use eframe::egui;
 pub enum TableOutcome {
     Open,
     Closed,
-    Apply { target: TableTarget, cells: Vec<Vec<String>> },
+    /// `opened` are the cells the window was opened with, to tell that `target` still is that table.
+    Apply {
+        target: TableTarget,
+        cells: Vec<Vec<String>>,
+        opened: Vec<Vec<String>>,
+    },
 }
 
 /// The table that is made or changed.
@@ -31,6 +36,7 @@ impl TableTarget {
 pub struct TableEditor {
     pub target: TableTarget,
     pub cells: Vec<Vec<String>>,
+    opened: Vec<Vec<String>>,
 }
 
 /// The rows and columns of a new table: Origin 2016's New Table defaults, Number of Rows 8 and Number of Columns
@@ -42,7 +48,7 @@ pub const MAX_SIZE: usize = 9;
 
 impl TableEditor {
     pub fn new_table(target: TableTarget) -> Self {
-        TableEditor { target, cells: vec![vec![String::new(); NEW_COLS]; NEW_ROWS] }
+        TableEditor { target, cells: vec![vec![String::new(); NEW_COLS]; NEW_ROWS], opened: Vec::new() }
     }
 
     pub fn edit(target: TableTarget, mut cells: Vec<Vec<String>>) -> Self {
@@ -50,7 +56,8 @@ impl TableEditor {
         for row in &mut cells {
             row.resize(cols, String::new());
         }
-        TableEditor { target, cells }
+        let opened = cells.clone();
+        TableEditor { target, cells, opened }
     }
 
     fn cols(&self) -> usize {
@@ -67,18 +74,25 @@ impl TableEditor {
             .resizable(false)
             .open(&mut open)
             .show(ctx, |ui| {
-                egui::Grid::new("table_editor_grid").num_columns(self.cols()).show(ui, |ui| {
-                    for (r, row) in self.cells.iter_mut().enumerate() {
-                        for (c, cell) in row.iter_mut().enumerate() {
-                            ui.add(egui::TextEdit::singleline(cell).desired_width(70.0).id(egui::Id::new((
-                                "table_cell",
-                                r,
-                                c,
-                            ))));
-                        }
-                        ui.end_row();
-                    }
-                });
+                // A large table scrolls, so that the buttons below stay on the screen.
+                let screen = ui.ctx().content_rect().size();
+                egui::ScrollArea::both()
+                    .max_width((screen.x - 40.0).max(100.0))
+                    .max_height((screen.y - 200.0).max(60.0))
+                    .show(ui, |ui| {
+                        egui::Grid::new("table_editor_grid").num_columns(self.cols()).show(ui, |ui| {
+                            for (r, row) in self.cells.iter_mut().enumerate() {
+                                for (c, cell) in row.iter_mut().enumerate() {
+                                    ui.add(egui::TextEdit::singleline(cell).desired_width(70.0).id(egui::Id::new((
+                                        "table_cell",
+                                        r,
+                                        c,
+                                    ))));
+                                }
+                                ui.end_row();
+                            }
+                        });
+                    });
                 ui.horizontal(|ui| {
                     let cols = self.cols();
                     if ui.add_enabled(self.cells.len() < MAX_SIZE, push(egui::Button::new("Add Row"))).clicked() {
@@ -99,7 +113,8 @@ impl TableEditor {
                 ui.separator();
                 ui.horizontal(|ui| {
                     if ui.push_button("OK").clicked() {
-                        outcome = TableOutcome::Apply { target: self.target, cells: self.cells.clone() };
+                        let (cells, opened) = (self.cells.clone(), self.opened.clone());
+                        outcome = TableOutcome::Apply { target: self.target, cells, opened };
                     }
                     if ui.push_button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                         outcome = TableOutcome::Closed;

@@ -400,6 +400,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | T826 | Excel import and export with cell formats: fonts, colours, alignment, number formats, column widths and row heights (Origin's "Import Cell Formats") | M | claimed 2026-12-25 (cloud session, `claude/admiring-cray-k6hgak`) |
 | T827 | A graph is drawn again only when something it shows has changed, not after every edit (issue 8 of [docs/perf](../perf/README.md)) | M | claimed 2026-12-25 (cloud session, `claude/admiring-cray-k6hgak`) |
 | T828 | Worksheets with hundreds of columns draw only the columns in view (issue 7 of [docs/perf](../perf/README.md)) | S | claimed 2026-12-25 (cloud session, `claude/admiring-cray-k6hgak`), starts after T825 |
+| T829 | Quicker builds and tests: the huge generated function of `argos-ops`, crates compiled again for another `-p`, full debug info by default (issues 2, 3 and 6 of [docs/perf](../perf/README.md)) | M | claimed 2026-12-25 (cloud session, `claude/admiring-cray-k6hgak`) |
 | [T750](T750-snap-objects-to-grid.md) | Format > Snap Objects to Grid: graph objects moved or resized with the mouse go to the object grid (B2 slice) | S | done 2026-12-22, not measured (graphing 22.16) |
 | [T751](T751-legend-title.md) | Graph > Legend > Add Legend Title (B3 slice) | S | done 2026-12-22, not measured (graphing "Legend title") |
 | [T752](T752-layer-mouse.md) | Layers moved and resized with the mouse, Format > Snap Layers to Grid (B2 slice) | M | done 2026-12-22, not measured (graphing 21.18) |

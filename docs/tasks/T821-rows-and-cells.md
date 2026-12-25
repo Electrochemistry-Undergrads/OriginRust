@@ -11,9 +11,9 @@ older faults of worksheet rows and cells, found by the review of the linked cell
   circle of links or formulas keeps its values (where circles share cells, enough of them to open all).
 - A book that keeps its data out of the project file keeps its links and formulas on opening.
 - Each cell with `=rnd()` or `=grnd()` has random numbers of its own.
-- A linked text stays the same text in a Text & Numeric column (`007`), except one written just as the column writes a
-  number (`5`), which counts as that number; turning such a column into a Numeric one reads its
-  texts as numbers, as for a Text column.
+- In a Text & Numeric column a linked number written as text counts as that number (`5`, `2.50`), whatever the column's
+  format; a text that looks like a code (`007`, `1e5`, `nan`) stays the same text.
+  Turning such a column into a Numeric one reads its texts as numbers, as for a Text column.
 - Sorting or filtering a mirror away from its source is refused with a message that names the source sheet; so is sorting
   by a calculated column whose rows would stay.
 

@@ -78,15 +78,31 @@ pub(crate) fn write(c: &mut Column, row: usize, value: &Value) -> bool {
     !same(&before, &read(c, row))
 }
 
-/// `value` as a cell of `column` takes it. In a Text & Numeric column a text that is exactly how the column writes a
-/// number (`5`, `12.5`, not `007` or `1e5`) is that number, so calculations read it.
+/// `value` as a cell of `column` takes it. In a Text & Numeric column a text that is a number in its ordinary
+/// spelling ([`plain_number`]) is that number, so calculations read it, and in a date column so is a date or a time,
+/// as if typed. The column's display format changes nothing else.
 fn taken(column: &Column, value: Value) -> Value {
     let (ColumnData::Mixed { .. }, Value::Text(t)) = (&column.data, &value) else { return value };
-    let date = || column.format.is_date_time().then(|| crate::datetime::parse(t, Default::default())).flatten();
-    match t.parse::<f64>().ok().or_else(|| date().map(|d| d.value)) {
-        Some(x) if x.is_finite() && column.format.format(x) == *t => Value::Number(x),
-        _ => value,
+    let date = || {
+        let is_date = column.format.is_date_time() && t.parse::<f64>().is_err();
+        is_date.then(|| crate::datetime::parse(t, Default::default())).flatten().map(|d| d.value)
+    };
+    plain_number(t).or_else(date).map_or(value, Value::Number)
+}
+
+/// The number `t` spells, unless it looks like a code: a sign, digits and a decimal point, with no leading zero that
+/// says nothing (`007`) and no spaces. An exponent counts with a sign of its own or after a decimal point (`1e-05`,
+/// `1.5E7`, not `1e5`).
+fn plain_number(t: &str) -> Option<f64> {
+    let unsigned = t.strip_prefix(['-', '+']).unwrap_or(t);
+    let (mantissa, exponent) = unsigned.split_once(['e', 'E']).map_or((unsigned, None), |(m, e)| (m, Some(e)));
+    let zero_led = mantissa.len() > 1 && mantissa.starts_with('0') && !mantissa.starts_with("0.");
+    let digits = mantissa.starts_with(|c: char| c.is_ascii_digit() || c == '.');
+    let code = exponent.is_some_and(|e| !e.starts_with(['-', '+']) && !mantissa.contains('.'));
+    if zero_led || !digits || code {
+        return None;
     }
+    t.parse::<f64>().ok().filter(|x| x.is_finite())
 }
 
 fn write_value(c: &mut Column, row: usize, value: &Value) {
@@ -767,31 +783,64 @@ mod tests {
         assert_eq!(s.numbers(own), "99 5 7 6");
     }
 
-    /// A linked text that is how the column writes a number counts in calculations.
+    /// A linked number written as text counts, however it is spelled and however the column shows numbers.
     #[test]
-    fn a_linked_text_written_as_a_number_is_that_number() {
+    fn a_linked_number_written_as_text_counts_in_every_format() {
+        use crate::format::NumberFormat;
+        for (texts, mean) in [
+            (["5", "6", "7"], 6.0),
+            (["2.50", "2.55", "3.00"], 8.05 / 3.0),
+            (["12.5", "12.125", "12.3333333333"], 36.9583333333 / 3.0),
+            (["-.5", "+1.5E2", "1e-05"], 149.50001 / 3.0),
+        ] {
+            let mut p = Project::new();
+            let b = p.add_workbook("");
+            let mut add = |data| p.add_column(b, 0, Designation::Y, data).unwrap();
+            let source = add(ColumnData::text(texts.map(String::from).to_vec()));
+            let mixed = add(ColumnData::mixed_numbers(Vec::new()));
+            let average = add(ColumnData::numeric(Vec::new()));
+            p.set_column_values_with(average, "mean(col(B))", Some(0..1), crate::column::RecalcMode::Auto).unwrap();
+            let mut d = Document::new(p);
+            d.apply("Paste Link", |p| {
+                let s = &mut p.workbook_mut(b).unwrap().sheets[0];
+                (0..3).for_each(|r| s.set_cell_link(mixed, r, Some((source, r))));
+            });
+            for format in [None, Some(NumberFormat::Decimal(2)), Some(NumberFormat::Scientific(1))] {
+                if let Some(format) = format {
+                    d.apply("format", |p| p.column_mut(mixed).unwrap().format = format);
+                }
+                let c = d.project().column(mixed).unwrap();
+                assert!((0..3).all(|r| c.data.text_cell(r).is_none()), "{texts:?} {format:?}");
+                let got = d.project().column(average).unwrap().numeric().unwrap()[0];
+                assert!((got - mean).abs() < 1e-9, "{texts:?} {format:?}: {got}");
+            }
+        }
+    }
+
+    /// In a date column a linked date is its number, also when it is not written as the column writes it.
+    #[test]
+    fn a_linked_date_counts_in_a_date_column() {
         let mut p = Project::new();
         let b = p.add_workbook("");
         let mut add = |data| p.add_column(b, 0, Designation::Y, data).unwrap();
-        let source = add(ColumnData::text(["5", "-6", "12.3456789"].map(String::from).to_vec()));
-        let mixed = add(ColumnData::mixed_numbers(Vec::new()));
-        let double = add(ColumnData::numeric(Vec::new()));
-        p.set_column_values_with(double, "col(B)*2", None, crate::column::RecalcMode::Auto).unwrap();
+        let source = add(ColumnData::text(vec!["2024-01-05".into()]));
+        let typed = add(ColumnData::mixed_numbers(Vec::new()));
+        let linked = add(ColumnData::mixed_numbers(Vec::new()));
+        let format = crate::format::NumberFormat::Date(crate::datetime::DatePattern::Iso);
+        [typed, linked].iter().for_each(|&c| p.column_mut(c).unwrap().format = format);
+        p.column_mut(typed).unwrap().set_cell_text(0, "2024-01-05");
         let mut d = Document::new(p);
-        d.apply("Paste Link", |p| {
-            let s = &mut p.workbook_mut(b).unwrap().sheets[0];
-            (0..3).for_each(|r| s.set_cell_link(mixed, r, Some((source, r))));
-        });
-        let c = d.project().column(mixed).unwrap();
-        assert_eq!(c.numeric().unwrap(), [5.0, -6.0, 12.3456789]);
-        assert!((0..3).all(|r| c.data.text_cell(r).is_none()));
-        assert_eq!(d.project().column(double).unwrap().numeric().unwrap()[..3], [10.0, -12.0, 24.6913578]);
+        d.apply("Paste Link", |p| p.workbook_mut(b).unwrap().sheets[0].set_cell_link(linked, 0, Some((source, 0))));
+        let p = d.project();
+        let number = |c| p.column(c).unwrap().numeric().unwrap()[0];
+        assert!(number(linked).is_finite());
+        assert_eq!(number(linked), number(typed));
     }
 
-    /// A linked text arrives as it is, also one that reads as a number or as nothing.
+    /// A linked code arrives as it is, also one that reads as a number or as nothing.
     #[test]
     fn a_linked_text_is_the_same_text() {
-        for text in ["007", "1e5", "nan", "inf", " 7", "--", "word", "2.50"] {
+        for text in ["007", "-007", "00.5", "1e5", "nan", "inf", " 7", "--", "word", "5 mm", "."] {
             let mut p = Project::new();
             let b = p.add_workbook("");
             let mut add = |data| p.add_column(b, 0, Designation::Y, data).unwrap();

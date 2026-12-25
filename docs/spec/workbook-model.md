@@ -1519,10 +1519,15 @@ leaves calculated columns alone, with the links and formulas in them. All of it 
 older files open unchanged, except in a cell that has a formula too (Paste Link once left it there): the formula's value
 was the one shown, so the link goes on opening.
 
-**Texts** (T821, Argos's choice, not measured). A linked text arrives as the same text in a Text and in a Text & Numeric
-column. In a Text & Numeric column a text that is exactly how the column writes a number (`5`, `12.5`) is that number;
-any other text, also one that reads as a number or as nothing (`007`, `1e5`, `nan`), stays a text, and calculations
-read it as missing. In a Numeric column it is read as a number, as if typed.
+**Texts** (T821, Argos's choice, not measured). A linked text arrives as the same text in a Text column. In a Text &
+Numeric column a number in its ordinary spelling is that number: a sign, digits and a decimal point, whatever the
+trailing zeros and the count of digits (`5`, `2.50`, `-.5`, `12.3333333333`), also with an exponent that has a sign of its
+own or follows a decimal point (`1e-05`, `1.5E7`). A date column also reads a date or a time. Any other text stays the
+same text, also one that reads as a number or as nothing (`007`, `1e5`, `nan`, ` 7`), and calculations read it as
+missing. How the column shows numbers has no part in this: General, decimals and Scientific give the same results. Only
+dates and times depend on the format, so a linked date written as text is a text again once its column shows no dates.
+A number shows as the column writes numbers (`2.50` as `2.5` in General). In a Numeric column a text is read as a number,
+as if typed.
 
 **Links to linked cells** (T821, Argos's choice, not measured). A chain of links is right after the same edit, however
 long it is and in whatever order its links were made, also where calculated columns, mirrors, cell formulas or
@@ -2344,7 +2349,7 @@ Formula Bar. Origin 2016 has neither.
   sheet of the workbook. A reference needs the sheet to have that column, is not inside quotes and is not followed by
   `(` (so `LOG10(x)` stays a call). `sum(...)` is the total of its range, as in a spreadsheet (`total`; in column
   formulas `sum` is Origin's running sum). The value is the first row's result of the formula read in the cell's
-  sheet; a text result makes a text cell, with the same text (13j0, Texts).
+  sheet; a text result goes into the cell as a linked text does (13j0, Texts).
 - **Recalculation:** inside every edit's undo step, with the cell links, calculated columns and mirrors, every cell
   formula of the project is worked out again; formulas that read formula cells settle however many there are in a row,
   and one that reads itself, also through others, leaves its cell as it is (T821, 13j0). `now()` and `rnd()` have one

@@ -339,7 +339,7 @@ fn t_side(t: f64, df: f64, code: Option<f64>) -> f64 {
     }
 }
 
-fn t_point(p: f64, df: f64) -> f64 {
+pub(crate) fn t_point(p: f64, df: f64) -> f64 {
     if !inside(p) || !(1.0..=LARGEST).contains(&df) {
         return NA;
     }

@@ -2,7 +2,7 @@
 
 **Status:** done 2026-12-24.
 **Size:** L.
-**Spec:** `docs/spec/statistics.md`, sections 40, 42, 56 and 57.
+**Spec:** `docs/spec/statistics.md`, sections 40, 42, 57 and 58.
 
 ## Goal
 

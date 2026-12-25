@@ -1,6 +1,6 @@
 //! Trend Analysis and Moving Average Smoothing as tools of `Project::analyze` (T776), after Origin's Time Series
 //! Analysis app, and what they share with the decomposition and the exponential smoothing. The numerics are in
-//! `argos_calc::timeseries`; `docs/spec/statistics.md` sections 56 and 57 say what is computed and written.
+//! `argos_calc::timeseries`; `docs/spec/statistics.md` sections 57 and 58 say what is computed and written.
 //!
 //! Every chosen column is a series of its own, in row order; it must be complete in the chosen rows.
 
@@ -224,7 +224,12 @@ pub(super) fn run_trend(spec: &TrendAnalysisSpec, inputs: &[Input<'_>]) -> Resul
             plots.push(plot(fx, fx + 1, PlotKind::LineSymbol, "Forecast"));
         }
         if spec.graph {
-            graphs.push(graph_of(plots, &input.x_name, &input.name, Look { legend_left: true, ..Default::default() }));
+            graphs.push(graph_of(
+                plots,
+                &input.x_name,
+                &input.name,
+                Look { legend_top_left: true, ..Default::default() },
+            ));
         }
     }
     Ok(finish(table, on_sheet, notes, graphs))
@@ -286,7 +291,12 @@ pub(super) fn run_moving(spec: &MovingAverageSpec, inputs: &[Input<'_>]) -> Resu
             }
         }
         if spec.graph {
-            graphs.push(graph_of(plots, &input.x_name, &input.name, Look { legend_left: true, ..Default::default() }));
+            graphs.push(graph_of(
+                plots,
+                &input.x_name,
+                &input.name,
+                Look { legend_top_left: true, ..Default::default() },
+            ));
         }
     }
     Ok(finish(table, on_sheet, notes, graphs))

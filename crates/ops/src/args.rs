@@ -1631,6 +1631,17 @@ pub enum TailArg {
     Lower,
 }
 
+/// The two-sample tests of `analyze rowttest`.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum RowVarianceArg {
+    /// Equal variance assumed, and Welch's test.
+    Both,
+    /// Equal variance assumed.
+    Pooled,
+    /// Welch's test (equal variance not assumed).
+    Welch,
+}
+
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
 pub enum SignRankKindArg {
     /// Each column against --median.
@@ -3745,6 +3756,31 @@ pub enum AnalyzeTool {
         /// Leave out the mean and the standard deviation.
         #[arg(long)]
         no_mean_sd: bool,
+    },
+    /// t-tests on rows: every worksheet row is one test of its numbers in the columns of --y (first group)
+    /// against those in --second, as new columns at the end of the sheet. Two-sample with and without the
+    /// assumption of equal variance, or --paired (k-th column against k-th column). Significant is 1 for p < 0.05.
+    Rowttest {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// The columns of the second group, comma-separated; --y is the first group.
+        #[arg(long, value_delimiter = ',', required = true)]
+        second: Vec<String>,
+        /// Pair-sample test instead of the two-sample test.
+        #[arg(long)]
+        paired: bool,
+        /// Which two-sample tests to output.
+        #[arg(long, value_enum, default_value_t = RowVarianceArg::Both, conflicts_with = "paired")]
+        variance: RowVarianceArg,
+        /// The numbers to output (comma separated): t, df, p, sig.
+        #[arg(long, value_delimiter = ',', default_value = "t,p")]
+        show: Vec<String>,
+        /// The hypothetical difference of the means, first minus second.
+        #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
+        mean: f64,
+        /// The alternative about first minus second.
+        #[arg(long, value_enum, default_value_t = TailArg::Two)]
+        tail: TailArg,
     },
     /// Grubbs test for one outlier in each chosen column (the value farthest from the mean).
     Grubbs {

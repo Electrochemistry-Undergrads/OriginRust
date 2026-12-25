@@ -37,8 +37,8 @@ fn origin_tutorial_numbers_for_the_iris_data() {
     let coefficients = [[-0.82938, 0.0241], [-1.53447, 2.16452], [2.20121, -0.93192], [2.81046, 2.83919]];
     for k in 0..2 {
         close(c.constant[k], constants[k], 5e-6);
-        for j in 0..4 {
-            close(c.coefficients[j][k], coefficients[j][k], 5e-6);
+        for (got, want) in c.coefficients.iter().zip(&coefficients) {
+            close(got[k], want[k], 5e-6);
         }
     }
     close(c.wilks[0].lambda, 0.02344, 5e-6);

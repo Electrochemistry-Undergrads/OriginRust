@@ -13,7 +13,8 @@ fn the_menu_runs_a_discriminant_analysis_with_cross_validation_and_test_data() {
     assert!(h.state().analysis.is_some(), "the window is open");
     click(&mut h, "Cross Validation");
     click(&mut h, "Predict Membership for Test Data");
-    for name in ["Test: A  Sepal Length", "Test: B  Sepal Width", "Test: C  Petal Length", "Test: D  Petal Width"] {
+    // Ticked out of order: the columns are matched in sheet order.
+    for name in ["Test: D  Petal Width", "Test: B  Sepal Width", "Test: C  Petal Length", "Test: A  Sepal Length"] {
         click(&mut h, name);
     }
     click(&mut h, "Classification Summary Plot");
@@ -30,6 +31,8 @@ fn the_menu_runs_a_discriminant_analysis_with_cross_validation_and_test_data() {
     assert_eq!(allocated[0], "setosa");
     let p = training.columns[3].numeric().unwrap();
     assert!((p[83] - 0.856608092).abs() < 1e-8, "{}", p[83]);
+    let tested = sheets.iter().find(|s| s.name == "Test Result1").unwrap();
+    assert_eq!(tested.columns[0].text().unwrap()[0], "setosa", "row 1 of the test data");
     assert_eq!(project(&h).graphs().count(), graphs_before + 2);
     assert_eq!(h.state().doc.undo_label(), Some("Discriminant analysis"));
     let ctx = h.ctx.clone();

@@ -1757,7 +1757,7 @@ fn discfreq_counts_the_distinct_values() {
     assert!(!ok && err.contains("at least one"), "{err}");
 }
 
-/// Discriminant analysis (spec `statistics.md` section 55) on Fisher's iris data; the numbers printed by OriginLab's
+/// Discriminant analysis (spec `statistics.md` section 56) on Fisher's iris data; the numbers printed by OriginLab's
 /// tutorial are checked in `crates/calc/tests/discriminant_reference.rs`.
 #[test]
 fn discriminant_analysis_runs_from_the_command_line() {

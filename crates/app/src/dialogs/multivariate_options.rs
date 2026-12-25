@@ -380,7 +380,7 @@ impl MultiOptions {
         ui.checkbox(&mut s.cross_validation, "Cross Validation");
         ui.checkbox(&mut self.discrim_test, "Predict Membership for Test Data");
         if self.discrim_test {
-            ui.label("Test data: one column for each training variable, in the same order.");
+            ui.label("Test data: one column for each training variable, matched in sheet order.");
             egui::ScrollArea::vertical().id_salt("discrim_test").max_height(90.0).show(ui, |ui| {
                 for (id, name) in columns {
                     let mut on = s.test.contains(id);
@@ -393,6 +393,8 @@ impl MultiOptions {
                     }
                 }
             });
+            // In sheet order whatever order they were ticked in, and only columns of this sheet.
+            s.test = columns.iter().map(|(id, _)| *id).filter(|id| s.test.contains(id)).collect();
             let mut some = self.discrim_test_rows.is_some();
             ui.horizontal(|ui| {
                 if ui.checkbox(&mut some, "Test rows").changed() {

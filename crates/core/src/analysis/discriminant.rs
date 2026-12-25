@@ -658,6 +658,10 @@ fn score_plot(on: &mut Vec<SheetColumn>, groups: &[String], group: &[usize], c: 
     colors.push((at, Color::rgb(90, 90, 90)));
     symbols.push((at, SymbolShape::Cross, 12.0, None));
     plots.push(GraphPlot { x, y: x + 1, kind: PlotKind::Scatter, label: "Group Means".into(), line_of: None });
+    // Room above the points for the legend.
+    let ys = c.train_scores.iter().map(|s| s[1]);
+    let (lo, hi) = (ys.clone().fold(f64::INFINITY, f64::min), ys.fold(f64::NEG_INFINITY, f64::max));
+    let y_range = (hi > lo).then(|| (lo.floor(), (hi + 0.4 * (hi - lo)).ceil()));
     XyGraph {
         plots,
         x_scale: ScaleKind::Linear,
@@ -669,6 +673,8 @@ fn score_plot(on: &mut Vec<SheetColumn>, groups: &[String], group: &[usize], c: 
             symbols,
             labels: vec![(at, label, Color::BLACK)],
             box_frame: true,
+            y_range,
+            legend_columns: Some(2),
             title: Some("Canonical Score Plot".into()),
             ..Default::default()
         },

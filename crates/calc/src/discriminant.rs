@@ -206,7 +206,7 @@ fn factor(s: &DMatrix<f64>) -> Option<Factor> {
     let mut logdet = 0.0;
     for j in 0..p {
         let pivot = 1.0 - (0..j).map(|k| r[(k, j)] * r[(k, j)]).sum::<f64>();
-        if !(pivot > 1e-11) {
+        if pivot.is_nan() || pivot <= 1e-11 {
             return None;
         }
         r[(j, j)] = pivot.sqrt();
@@ -423,7 +423,13 @@ pub fn discriminant(
 
     let anova: Vec<Anova> = (0..p)
         .map(|j| {
-            let between: f64 = (0..n_groups).map(|g| counts[g] as f64 * (means[g][j] - total_mean[j]).powi(2)).sum();
+            // A difference of means within their rounding is none.
+            let rounding = 4.0 * f64::EPSILON * x.iter().map(|r| r[j].abs()).fold(0.0, f64::max);
+            let between: f64 = (0..n_groups)
+                .map(|g| (g, means[g][j] - total_mean[j]))
+                .filter(|(_, d)| d.abs() > rounding)
+                .map(|(g, d)| counts[g] as f64 * d * d)
+                .sum();
             let wj = within[(j, j)];
             let (d1, d2) = ((n_groups - 1) as f64, dfw);
             let f = (between / d1) / (wj / d2);
@@ -515,8 +521,18 @@ fn canonical(
     let all: Vec<f64> = order.iter().map(|&k| svd.singular_values[k].powi(2) / dfw).collect();
     let most = p.min(ng - 1);
     let largest = all.first().copied().unwrap_or(0.0);
+    // What the rounding of the means alone can give: it grows with the distance of the data from zero.
+    let noise: f64 = (0..p)
+        .map(|j| {
+            let size = x.iter().map(|r| r[j].abs()).fold(0.0, f64::max);
+            (16.0 * f64::EPSILON * size).powi(2) / pooled[(j, j)]
+        })
+        .sum::<f64>()
+        * n as f64
+        / dfw;
+    let floor = (1e-20 * largest.max(1.0)).max(noise);
     // Group means that lie on a line or a plane give fewer functions than groups less one.
-    let l = all.iter().take(most).filter(|&&v| v > 1e-20 * largest.max(1.0)).count();
+    let l = all.iter().take(most).filter(|&&v| v > floor).count();
     if l == 0 {
         return None;
     }
@@ -535,8 +551,8 @@ fn canonical(
 
     // B = R^-1 V with the columns of V = R B summing to a positive number.
     let mut b = DMatrix::<f64>::zeros(p, l);
-    for k in 0..l {
-        let mut v: DVector<f64> = u.column(order[k]).into_owned();
+    for (k, &at) in order.iter().take(l).enumerate() {
+        let mut v: DVector<f64> = u.column(at).into_owned();
         let sum: f64 = v.iter().sum();
         let negative =
             if sum.abs() > 1e-9 { sum < 0.0 } else { v.iter().find(|a| a.abs() > 1e-9).is_some_and(|a| *a < 0.0) };
@@ -642,8 +658,8 @@ fn leave_one_out(
             let mut s = without(within);
             if cancels(&s, within) {
                 s = DMatrix::zeros(p, p);
-                for h in 0..ng {
-                    s += direct(h, &left_means[h]);
+                for (h, m) in left_means.iter().enumerate() {
+                    s += direct(h, m);
                 }
             }
             let dfw = (n - 1 - ng) as f64;
@@ -700,6 +716,22 @@ mod tests {
         }
         let e = b.canonical.unwrap().eigenvalues[0];
         assert!((e / c.eigenvalues[0] - 1.0).abs() < 1e-6, "{e}");
+    }
+
+    #[test]
+    fn group_means_on_a_line_far_from_zero_give_one_function() {
+        // Three groups whose means differ only along (1, 0.3): a second function would be rounding noise.
+        let shape = [[-0.1, 0.0], [0.1, 0.1], [0.0, -0.3], [0.0, 0.2]];
+        let mut rows = Vec::new();
+        let mut group = Vec::new();
+        for g in 0..3 {
+            for s in shape {
+                rows.push(vec![1e9 + g as f64 + s[0], 0.3 * g as f64 + s[1]]);
+                group.push(g);
+            }
+        }
+        let a = discriminant(&rows, &group, 3, &[], &DiscrimOptions::default()).unwrap();
+        assert_eq!(a.canonical.unwrap().eigenvalues.len(), 1);
     }
 
     #[test]

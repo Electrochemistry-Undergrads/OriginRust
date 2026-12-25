@@ -329,6 +329,20 @@ fn resize_cells(h: &mut Harness<'static, ArgosApp>, bound: Option<(&str, u16)>) 
 }
 
 #[test]
+fn resize_cells_counts_the_lines_of_a_cell_only_when_it_wraps() {
+    let (mut h, b) = start_wrap("cell-wrap-breaks", None);
+    set_text(&mut h, "one\ntwo\nthree");
+    let height = |h: &Harness<'static, ArgosApp>| {
+        RowHeights::constant(16.0).with_sizes(&first_sheet(h).row_sizes, 1.0).height(0)
+    };
+    resize_cells(&mut h, None);
+    assert_eq!(height(&h), 16.0, "the grid draws one line of it");
+    set(&mut h, b, (0, 0), wrap_on());
+    resize_cells(&mut h, None);
+    assert!(height(&h) > 40.0, "{}", height(&h));
+}
+
+#[test]
 fn the_bounds_of_resize_cells_hold_for_wrapped_text() {
     let (mut h, b) = start_wrap("cell-wrap-bounds", None);
     set(&mut h, b, (0, 0), wrap_on());

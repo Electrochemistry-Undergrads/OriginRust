@@ -81,6 +81,7 @@ mod parallel;
 mod recent;
 mod recent_lists;
 mod rm_anova_dialog;
+mod row_height_drag;
 mod rug;
 mod save_window;
 mod set_multiple;

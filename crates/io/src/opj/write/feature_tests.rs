@@ -673,6 +673,20 @@ fn retained_font_row_heights_alone_have_a_legacy_opj_loss_warning() {
 }
 
 #[test]
+fn row_heights_alone_have_an_opj_loss_warning() {
+    use std::num::NonZeroU16;
+
+    let mut project = Project::new();
+    project.adopt_named_workbook(abcd("Book1"));
+    let told = |p: &Project| written(p).warnings.iter().filter(|w| w.contains("height of their own")).count();
+    assert_eq!(told(&project), 0);
+    let Window::Workbook(book) = &mut project.windows[0] else { unreachable!() };
+    book.sheets[0].row_sizes.set_runs(&[(1..2, NonZeroU16::new(40))]);
+    assert_eq!(told(&project), 1);
+    assert!(!written(&project).warnings.iter().any(|w| w.contains("retained font-grown")), "a sentence of its own");
+}
+
+#[test]
 fn masked_cells_are_written_in_origins_layout_and_read_back() {
     let mut p = Project::new();
     p.adopt_named_workbook(abcd("Book1"));

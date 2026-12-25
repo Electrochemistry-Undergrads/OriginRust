@@ -213,9 +213,7 @@ impl Worksheet {
         self.cond_formats_insert_rows(columns, at, count);
         self.notes_insert_rows(&done, at, count);
         self.formats_insert_rows(&done, at, count);
-        if (!self.row_sizes.is_empty() || !self.font_row_sizes.is_empty())
-            && self.columns.iter().all(|column| done.contains(&column.id))
-        {
+        if self.whole_rows_moved(columns, &done) {
             self.row_sizes.insert_rows(at, count);
             self.font_row_sizes.insert_rows(at, count);
         }
@@ -246,13 +244,20 @@ impl Worksheet {
         self.cond_formats_delete_rows(columns, rows.clone());
         self.notes_delete_rows(&done, rows.clone());
         self.formats_delete_rows(&done, rows.clone());
-        if (!self.row_sizes.is_empty() || !self.font_row_sizes.is_empty())
-            && self.columns.iter().all(|column| done.contains(&column.id))
-        {
+        if self.whole_rows_moved(columns, &done) {
             self.row_sizes.delete_rows(rows.clone());
             self.font_row_sizes.delete_rows(rows);
         }
         locked
+    }
+
+    /// Whether row heights go along with rows inserted into or deleted from the columns at these positions, of
+    /// which the `done` ones moved. They do when whole rows were meant and any moved: a calculated column keeps
+    /// its cells, but its values follow the columns it reads (T819).
+    fn whole_rows_moved(&self, columns: &[usize], done: &[ColumnId]) -> bool {
+        (!self.row_sizes.is_empty() || !self.font_row_sizes.is_empty())
+            && !done.is_empty()
+            && (0..self.columns.len()).all(|i| columns.contains(&i))
     }
 
     /// Column > Swap Columns (T86, Origin's `colswap`): the two columns exchange places, each

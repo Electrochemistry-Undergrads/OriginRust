@@ -1,4 +1,4 @@
-//! One-shot data-row sizing, stored as runs of equal heights.
+//! Heights set for data rows, stored as runs of equal heights.
 
 use serde::{Deserialize, Serialize};
 use std::{num::NonZeroU16, ops::Range};
@@ -38,6 +38,29 @@ impl RowSizes {
         }
         for run in old {
             self.push(run.rows.start.max(rows.end)..run.rows.end, run.pixels);
+        }
+    }
+
+    /// Sets many intervals in one pass; `None` removes the height of its rows. The intervals are in order and do
+    /// not overlap. Rows outside them keep their heights.
+    pub fn set_runs(&mut self, runs: &[(Range<usize>, Option<NonZeroU16>)]) {
+        let mut old = std::mem::take(&mut self.0).into_iter();
+        let mut next = old.next();
+        for (rows, pixels) in runs.iter().filter(|(rows, _)| !rows.is_empty()) {
+            while let Some(run) = next.as_mut().filter(|run| run.rows.start < rows.end) {
+                self.push(run.rows.start..run.rows.end.min(rows.start), run.pixels);
+                if run.rows.end > rows.end {
+                    run.rows.start = rows.end;
+                    break;
+                }
+                next = old.next();
+            }
+            if let Some(pixels) = pixels {
+                self.push(rows.clone(), *pixels);
+            }
+        }
+        for run in next.into_iter().chain(old) {
+            self.push(run.rows, run.pixels);
         }
     }
 
@@ -98,6 +121,85 @@ mod tests {
         assert_eq!(heights.height(0), 12.0);
         assert_eq!(heights.height(1), 15.0);
         assert_eq!(heights.offset(2), 27.0);
+    }
+
+    #[test]
+    fn setting_many_runs_equals_setting_them_one_by_one() {
+        let px = |v: u16| NonZeroU16::new(v);
+        let run = |rows: Range<usize>, v: u16| RowHeight { rows, pixels: px(v).unwrap() };
+        let starts = [
+            vec![],
+            vec![run(0..4, 20)],
+            vec![run(2..5, 20), run(5..9, 30), run(12..14, 20)],
+            vec![run(0..1, 9), run(3..40, 20)],
+            vec![run(6..7, 30), run(50..usize::MAX, 40)],
+        ];
+        let edits: [Vec<(Range<usize>, Option<NonZeroU16>)>; 6] = [
+            vec![],
+            vec![(0..100, None)],
+            vec![(3..3, px(9)), (3..4, px(50)), (4..5, None), (8..13, px(20))],
+            vec![(0..2, px(20)), (2..5, px(20)), (13..60, px(30))],
+            vec![(5..6, px(30)), (7..8, px(30))],
+            vec![(0..1, None), (6..7, None), (20..21, px(21)), (39..41, None)],
+        ];
+        for start in &starts {
+            for edit in &edits {
+                let mut one = RowSizes::default();
+                start.iter().for_each(|r| one.push(r.rows.clone(), r.pixels));
+                let mut single = one.clone();
+                one.set_runs(edit);
+                for (rows, pixels) in edit {
+                    let heights = pixels.map(|pixels| RowHeight { rows: rows.clone(), pixels });
+                    single.replace(rows.clone(), heights.into_iter().collect());
+                }
+                assert_eq!(one, single, "{start:?} {edit:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn many_runs_stay_compact_and_quick() {
+        let mut sizes = RowSizes::default();
+        let (a, b) = (NonZeroU16::new(24).unwrap(), NonZeroU16::new(40).unwrap());
+        sizes.set_runs(&[(0..1_000_000, Some(a))]);
+        sizes.set_runs(&[(0..10, Some(a)), (10..500_000, Some(a))]);
+        assert_eq!(sizes.runs().len(), 1);
+        // A filter that shows every other row of 100,000.
+        let odd: Vec<_> = (0..50_000).map(|i| (2 * i + 1..2 * i + 2, Some(b))).collect();
+        let start = std::time::Instant::now();
+        sizes.set_runs(&odd);
+        assert!(start.elapsed().as_secs_f64() < 0.5, "{:?}", start.elapsed());
+        assert_eq!((sizes.height(1), sizes.height(2), sizes.height(99_999)), (Some(b), Some(a), Some(b)));
+        assert_eq!(sizes.runs().len(), 100_001);
+        let even: Vec<_> = (0..50_000).map(|i| (2 * i + 1..2 * i + 2, Some(a))).collect();
+        sizes.set_runs(&even);
+        assert_eq!(sizes.runs().len(), 1);
+    }
+
+    #[test]
+    fn heights_follow_whole_rows_beside_a_calculated_column() {
+        use crate::{Column, ColumnId, Designation, RecalcMode, Worksheet, column::ColumnData};
+
+        let mut sheet = Worksheet::new("Sheet1");
+        for (id, name) in [(1, "A"), (2, "B"), (3, "C")] {
+            let data = ColumnData::numeric(vec![1.0, 2.0, 3.0]);
+            sheet.columns.push(Column::new(ColumnId(id), name, Designation::Y, data));
+        }
+        sheet.columns[2].formula = Some("col(A)".into());
+        sheet.columns[2].recalc = RecalcMode::Auto;
+        let (set, kept) = (NonZeroU16::new(30).unwrap(), NonZeroU16::new(40).unwrap());
+        sheet.row_sizes.set_runs(&[(1..2, Some(set))]);
+        sheet.font_row_sizes.set_runs(&[(1..2, Some(kept))]);
+        assert_eq!(sheet.insert_rows(&[0, 1, 2], 0, 2), 1);
+        assert_eq!((sheet.row_sizes.height(1), sheet.row_sizes.height(3)), (None, Some(set)));
+        assert_eq!(sheet.font_row_sizes.height(3), Some(kept));
+        assert_eq!(sheet.delete_rows(&[0, 1, 2], 1..2), 1);
+        assert_eq!((sheet.row_sizes.height(2), sheet.row_sizes.height(3)), (Some(set), None));
+        // Not all columns were meant, or none moved: the heights stay.
+        let before = sheet.clone();
+        sheet.insert_rows(&[0, 1], 0, 1);
+        sheet.delete_rows(&[2], 0..1);
+        assert_eq!((&sheet.row_sizes, &sheet.font_row_sizes), (&before.row_sizes, &before.font_row_sizes));
     }
 
     #[test]

@@ -2154,6 +2154,35 @@ beside `--exact`, `--pooled` and `--levels`. The dialogs have the Power Analysis
 1e-6 relative except the F quantiles (1e-5) and the exact p (5e-10 absolute; tiny exact p of the one-sample test
 likewise).
 
+### 21.6 t-tests on rows (T790)
+
+Statistics > Hypothesis Testing: Two-Sample t-test on Rows and Pair-Sample t-test on Rows (menu place of 21.1).
+Every worksheet row is one test: its numbers in the 1st Data Range against those in the 2nd. Built from
+OriginLab's published pages (the X-Functions `rowttest2` and `rowttestpair`, the two dialog pages and Row
+t-tests); checked against scipy. Nothing here was measured in Origin.
+
+- Test Mean (mean 1 - mean 2, 0), three alternatives. Two-sample: t, DF, P and Significant for the equal-variance
+  test and again for Welch's; paired: one set, the k-th column of one range with the k-th column of the other.
+- Outputs ticked at first: t and P (and Welch t and P), as the dialog picture; the CLI and MCP default is the same
+  (`show` t,p). The X-Function page lists `<new>` as the default of every output, but its own example with the default
+  settings writes only the p-value, so the script default is not measured.
+- Long names, as the dialog page: `t-statistic`, `DF`, `P-Value`, `Significant`; `Welch t`, `Welch DF`,
+  `Welch P`, `Welch Sig`. The new columns are at the end of the sheet, without units.
+- Significant is 1 for p < 0.05 and 0 otherwise, as the X-Function and dialog pages say. The picture on the Row
+  t-tests page shows the opposite (1 beside p 0.07, 0 beside p 0.03); which Origin writes is not measured.
+- Numbers come from `calc::ttest_two` and `ttest_paired` (section 1). Missing and masked cells, hidden rows and
+  saved row ranges are left out; a pair with one missing number is left out. A row with fewer than two numbers in
+  a range (two pairs when paired) or without spread gets empty cells, and a note counts such rows.
+- Refused with a sentence: paired ranges of unequal width, a range of fewer than two columns, a column chosen
+  twice, no output.
+- Not measured: Significant's direction, what Origin puts in a row without spread, the column names of the paired
+  tool, which outputs the script command creates by default, whether the results follow the data (Recalculate is not
+  offered here).
+
+Argos: `crates/core/src/analysis/row_ttest.rs`; window `crates/app/src/dialogs/row_ttest.rs`; CLI
+`argos analyze rowttest FILE --y a,b --second c,d [--paired] [--variance both|pooled|welch] [--show t,df,p,sig]
+[--mean 0] [--tail two|upper|lower]` (MCP: `analyze` with tool `rowttest`, `columns` the first range).
+
 ## 22 Graphical Summary (T40)
 
 Statistics > Descriptive Statistics > Graphical Summary. Numerics in `crates/calc/src/graph_summary.rs`, tool in
@@ -3773,7 +3802,7 @@ Not verified or not done:
 - The automatic bin size is a rule fitted to 600 measured cases (593 agree).
 - Origin's own sheet layout and graph (report sheets with several tables, histogram without gaps,
   distribution curve on the histogram, normal probability plot) are not copied.
-- No test of equal variance next to the two-sample t-test (the one-way ANOVA has them, section 2.1), no t-test from summary data, no row-wise t-tests.
+- No test of equal variance next to the two-sample t-test (the one-way ANOVA has them, section 2.1), no t-test from summary data (the t-tests on rows are section 21.6).
 - Power and sample size: only the t tests and the one-way ANOVA (section 12); no tests of proportions or variances, no power curve.
 - Means plots of the
   ANOVA (three-way and repeated measures ANOVA and partial correlation are sections 24 to 26), scatter matrices and confidence ellipses, outlier tests other than Grubbs and

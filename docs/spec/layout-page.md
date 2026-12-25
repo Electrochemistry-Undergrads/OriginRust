@@ -123,8 +123,9 @@ looks at the clipboard in this order:
    makes of that is not known.
 
 The page's menu puts it where the menu was opened, the key where the page was clicked last (else in the middle), a
-little further along when an object has its corner there (back up and to the left at the page's right or lower
-edge). The keys do nothing while the Project Explorer has the keyboard or a window is open. Ctrl or Alt may be let
+little further along when an object has its corner there: down and to the right, turning back at the edge of the
+page that would be crossed, across and down each by itself. The keys do nothing while the Project Explorer has the
+keyboard (which it gives up when its panel is no longer on screen) or a window is open. Ctrl or Alt may be let
 go up to a second before V. A table of more than 1000 cells and a text of more than
 20000 characters are refused. The entry is grey when the clipboard holds none of these.
 
@@ -135,6 +136,9 @@ graph page or worksheet cells. The graph is placed and sized as by a click after
 text, several a table; they name their cells with the notation a graph's links have (graphing 17.11b), follow
 renamed and moved cells in the same way, and are made smaller, not stretched, when a value gets longer than its
 box. Such notation typed into a layout text shows the cell's value too.
+
+A text or a table can be many pages high. On screen its picture is never larger than the graphics card's largest
+texture and is stretched over its box, so such an object can look soft (Argos's choice).
 
 **New Table...** (the page's menu and the Layout menu). OriginLab, for graphs: a window asks for the numbers of
 columns and rows, and a double-click on the table edits its cells. Argos opens its own window for graph tables (8 rows

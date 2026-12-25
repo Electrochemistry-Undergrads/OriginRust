@@ -11284,6 +11284,7 @@ impl eframe::App for ArgosApp {
             let data = panel_data(&self.doc, &self.logs, self.active, &self.path, &self.graph_props);
             self.panels.flyouts(ctx, &data, &mut actions);
         }
+        self.panels.release_hidden_focus(full);
         self.dialogs(ctx);
         if let Some(s) = &mut self.switcher {
             match s.show(ctx) {

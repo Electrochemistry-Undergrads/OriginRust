@@ -495,7 +495,8 @@ fn pasted_copies_stay_on_the_page_and_the_explorer_keeps_its_keys() {
     }
     let l = layout(&h, id);
     assert!(l.items.iter().all(|i| i.x < 1.0 && i.y < 1.0), "{:?}", l.items);
-    let apart = |a: usize, b: usize| (l.items[a].x - l.items[b].x).abs() > 0.01;
+    let apart =
+        |a: usize, b: usize| (l.items[a].x - l.items[b].x).abs() > 0.01 || (l.items[a].y - l.items[b].y).abs() > 0.01;
     assert!(apart(0, 1) && apart(0, 2) && apart(1, 2), "none hides another: {:?}", l.items);
     h.state_mut().layouts.get_mut(&id).unwrap().selected = Some(0);
     for event in [egui::Event::Cut, egui::Event::Paste("corner".into())] {
@@ -530,4 +531,92 @@ fn an_object_that_did_not_reach_the_clipboard_gives_way_to_a_later_copy() {
     h.state_mut().apply(Action::LayoutPaste { layout: id, at: None }, &ctx);
     assert_eq!(layout(&h, id).items[2].content, LayoutContent::Text { text: "later text".into(), size: 22 });
     settle(&mut h);
+}
+
+/// A panel that is not drawn has no keyboard: after the Project Explorer has slid away or was hidden, Delete
+/// and Ctrl+V work on the page again.
+#[test]
+fn the_keys_return_to_the_page_when_the_explorer_is_gone() {
+    let mut h = start_auto_hide(vec![]);
+    let id = page(&mut h);
+    let rect = (0.4, 0.4, 0.2, 0.2);
+    h.state_mut().doc.apply("Rectangle", |p| {
+        let l = p.layout_mut(id).unwrap();
+        l.add_at(LayoutContent::Text { text: "object".into(), size: 22 }, rect);
+    });
+    for alt_1 in [false, true] {
+        layout_clip::set_system(SystemClip { text: Some("pasted".into()), picture: None });
+        if h.state().panels.is_pinned(PanelId::Explorer) != alt_1 {
+            h.state_mut().panels.set_pinned(PanelId::Explorer, alt_1);
+        }
+        settle(&mut h);
+        if !alt_1 {
+            h.get_by_label("Project Explorer tab").hover();
+            settle(&mut h);
+        }
+        // The page's title bar shows the name too; the row of the explorer is the one that can be clicked.
+        let row = h.get_by_role_and_label(egui::accesskit::Role::Button, "Layout1").rect().center();
+        double_click_at(&mut h, row);
+        pause(&mut h);
+        assert!(
+            h.state().panels.explorer.focus,
+            "the double click was in the explorer: {alt_1} {:?}",
+            h.state().panels.flyout()
+        );
+        if alt_1 {
+            h.key_press_modifiers(egui::Modifiers::ALT, egui::Key::Num1);
+            settle(&mut h);
+            assert!(!h.state().panels.is_shown(PanelId::Explorer));
+        }
+        let l = layout(&h, id);
+        let point = centre(&h, id, &l.items[0]);
+        click_at(&mut h, point);
+        assert_eq!(h.state().panels.flyout(), None);
+        h.event(egui::Event::Paste("pasted".into()));
+        settle(&mut h);
+        assert_eq!(layout(&h, id).items.len(), 2, "Ctrl+V, {alt_1}");
+        h.key_press(egui::Key::Delete);
+        settle(&mut h);
+        assert_eq!(layout(&h, id).items, l.items, "Delete takes the object, not the window, {alt_1}");
+    }
+}
+
+/// A text of many lines or a long table is higher than the largest texture; the page still draws it.
+#[test]
+fn a_very_high_text_or_table_does_not_stop_the_program() {
+    let mut h = start(vec![]);
+    let id = page(&mut h);
+    let ctx = h.ctx.clone();
+    let lines: Vec<String> = (0..1000).map(|i| i.to_string()).collect();
+    layout_clip::set_system(SystemClip { text: Some(lines.join("\n")), picture: None });
+    h.state_mut().apply(Action::LayoutPaste { layout: id, at: None }, &ctx);
+    settle(&mut h);
+    let rows: Vec<String> = (0..500).map(|i| format!("{i}\t{i}")).collect();
+    h.state_mut().doc.apply("Table", |p| {
+        let content = LayoutContent::Table { text: rows.join("\n"), size: 12 };
+        p.layout_mut(id).unwrap().add_at(content, (0.1, 0.1, 0.5, 80.0));
+    });
+    settle(&mut h);
+    assert_eq!(layout(&h, id).items.len(), 2);
+}
+
+/// Copies pasted near any corner stay on the page and do not hide each other.
+#[test]
+fn pasted_copies_turn_back_at_the_edge_they_would_cross() {
+    let mut h = start(vec![]);
+    let ctx = h.ctx.clone();
+    let id = page(&mut h);
+    layout_clip::set_system(SystemClip { text: Some("x".into()), picture: None });
+    for at in [(0.985, 0.03), (0.005, 0.985), (0.985, 0.985)] {
+        h.state_mut().doc.apply("Clear", |p| p.layout_mut(id).unwrap().items.clear());
+        for _ in 0..8 {
+            h.state_mut().apply(Action::LayoutPaste { layout: id, at: Some(at) }, &ctx);
+        }
+        let items = layout(&h, id).items;
+        for (k, a) in items.iter().enumerate() {
+            assert!(a.x + a.w > 0.0 && a.x < 1.0 && a.y < 1.0 && a.y + a.h > 0.0, "{at:?}: {k} {items:?}");
+            let same = |b: &LayoutItem| (a.x - b.x).abs() < 0.01 && (a.y - b.y).abs() < 0.01;
+            assert!(!items[..k].iter().any(same), "{at:?}: {k} {items:?}");
+        }
+    }
 }

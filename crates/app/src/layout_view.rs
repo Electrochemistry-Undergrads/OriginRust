@@ -211,7 +211,8 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, id: WindowId, state: &mut LayoutU
         if !fresh {
             let (_, _, sw, sh) = shown(k, item);
             let size_pt = (sw * page.width_pt, sh * page.height_pt);
-            match argos_plot::render_layout_item(doc.project(), &content.1, size_pt, px) {
+            let most = ui.input(|i| i.max_texture_side).try_into().unwrap_or(u32::MAX);
+            match argos_plot::render_layout_item_on_screen(doc.project(), &content.1, size_pt, (px, py), most) {
                 None => {
                     // What the item showed is gone: an empty frame.
                     state.pictures.remove(&content);

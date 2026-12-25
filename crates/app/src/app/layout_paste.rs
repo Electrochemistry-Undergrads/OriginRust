@@ -240,14 +240,17 @@ impl ArgosApp {
         if clicked.is_none() {
             (x, y) = (0.5 - w / 2.0, 0.5 - h / 2.0);
         }
-        // Pasted twice at one place, the second copy would hide the first. At the right or lower edge the
-        // copies go back up and to the left, so that they stay on the page.
-        let mut step = 0.02;
-        while page.items.iter().any(|i| (i.x - x).abs() < 1e-6 && (i.y - y).abs() < 1e-6) {
-            if x + step >= 1.0 || y + step >= 1.0 {
-                step = -0.02;
+        // Pasted twice at one place, the second copy would hide the first: it goes down and to the right. The
+        // copies turn back at the edge they would cross, each direction by itself, so that they stay on the
+        // page. After as many steps as there are objects the place is taken as it is.
+        let (mut dx, mut dy) = (0.02, 0.02);
+        for _ in 0..page.items.len() {
+            if !page.items.iter().any(|i| (i.x - x).abs() < 1e-6 && (i.y - y).abs() < 1e-6) {
+                break;
             }
-            (x, y) = (x + step, y + step);
+            let turned = |at: f64, step: f64| if (0.0..1.0).contains(&(at + step)) { step } else { -step };
+            (dx, dy) = (turned(x, dx), turned(y, dy));
+            (x, y) = (x + dx, y + dy);
         }
         self.add_layout_item(layout, content, (x, y, w, h), label);
     }

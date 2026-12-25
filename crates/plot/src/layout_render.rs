@@ -223,6 +223,33 @@ pub fn render_layout_item(
     }
 }
 
+/// The picture of a layout item for the screen: as large as its box, `pixels` wide and high, and neither side
+/// over `max_side`, the largest texture of the graphics card (a long text or table has a box many pages high).
+/// The screen stretches it over the box. A graph keeps the shape of its page.
+pub fn render_layout_item_on_screen(
+    project: &Project,
+    content: &LayoutContent,
+    size_pt: (f64, f64),
+    pixels: (u32, u32),
+    max_side: u32,
+) -> Option<Result<Raster, PlotError>> {
+    let (w, h) = (pixels.0.clamp(1, max_side), pixels.1.clamp(1, max_side));
+    let svg = match content {
+        LayoutContent::Shape { .. } => layout_shape_svg(content, size_pt)?,
+        LayoutContent::Sheet { book, sheet } => {
+            crate::sheet::layout_sheet_svg(project.workbook(*book)?.sheets.get(*sheet)?, size_pt)
+        }
+        LayoutContent::Text { .. } | LayoutContent::Table { .. } => text_in_box(project, content, size_pt)?.0,
+        LayoutContent::Graph { graph } => {
+            let page = &project.graph(*graph)?.page;
+            let scale = (f64::from(w) / page.width_pt.max(1.0)).min(f64::from(max_side) / page.height_pt.max(1.0));
+            return Some(crate::render_raster(project, *graph, scale));
+        }
+        LayoutContent::Image { picture } => return Some(layout_picture_raster(picture, w, h)),
+    };
+    Some(raster::rasterise_exact(&svg, w, h, SystemFonts::shared(), None))
+}
+
 /// The width / height a graph (or a picture, T823) keeps when it is added to a layout page; `None` for what Origin
 /// gives a free rectangle (a worksheet, text, drawn objects) and a table or when the graph is gone.
 pub fn layout_item_aspect(project: &Project, content: &LayoutContent) -> Option<f64> {

@@ -215,6 +215,9 @@ fn f5_the_tick_and_changes_of_the_graph_or_its_window_draw_it_again() {
     wait(&mut h, "42");
     edit(&mut h, |p| p.graph_mut(graph).unwrap().layers[0].x_axis.title = Some("Time".into()));
     assert!(current(&h, graph), "the graph itself changed");
+    wait(&mut h, "45");
+    edit(&mut h, |p| p.graph_mut(graph).unwrap().layers[0].legend.text = Some("\\l(1) first".into()));
+    assert!(current(&h, graph), "the legend's text changed");
     wait(&mut h, "43");
     menu(&mut h, "Window", "Tile Horizontally");
     assert!(current(&h, graph), "a new window size");

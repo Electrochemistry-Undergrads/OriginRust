@@ -2504,6 +2504,8 @@ pictures and Full Screen are always current. (Whether Origin exports a graph as 
 - The tick is per project, one undo step, saved in the project (`plots_wait`; no key while on). Turning it
   off says in the status bar: "Graph windows wait until they are activated or F5 is pressed. Exports and
   prints always use the current data."
+- The status bar keeps "AU : ON" (recalculation is not touched); its tooltip says that graph windows that
+  are not active may wait.
 - The `.opj` writer does not store it and warns (where Origin stores it is not known); an `.opj` that is
   read has the tick on.
 - The item is in the workbook's View menu only; matrix windows do not have it (documented only for a

@@ -9137,7 +9137,13 @@ impl ArgosApp {
             if !reference.is_empty() {
                 boxed(ui, &reference, "The active sheet or graph layer");
             }
-            boxed(ui, "AU : ON", "Auto update: plots and automatic columns follow changes of their data");
+            let auto_update = if self.doc.project().plots_wait {
+                "Auto update: automatic columns follow changes of their data; graph windows that are not active \
+                 may wait (View > Actively Update Plots is off)"
+            } else {
+                "Auto update: plots and automatic columns follow changes of their data"
+            };
+            boxed(ui, "AU : ON", auto_update);
             if let Some(s) = stats {
                 let n = |v: f64| argos_core::format::format_general(v, 5);
                 let text = format!("Average={} Sum={} Count={}", n(s.average()), n(s.sum), s.count);

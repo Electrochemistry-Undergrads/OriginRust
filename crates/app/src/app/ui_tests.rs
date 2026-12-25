@@ -78,6 +78,7 @@ mod object_hsl;
 mod object_rgb;
 mod offset_multipliers;
 mod parallel;
+mod plot_hold;
 mod recent;
 mod recent_lists;
 mod rm_anova_dialog;

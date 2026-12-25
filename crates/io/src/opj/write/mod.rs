@@ -93,6 +93,14 @@ pub fn write_named(project: &Project, name: &str, time: f64) -> Result<OpjWrite,
     let mut w = Writer::new(time);
     w.project(project, name)?;
     let mut out = w.finish();
+    if project.plots_wait {
+        // Where Origin keeps this setting is not known, so it is not written. What Origin does with a file
+        // that lacks it was not measured.
+        out.warnings.push(
+            "View > Actively Update Plots is off; the project file written here does not hold this setting. Origin's documented default is to update plots at once."
+                .to_string(),
+        );
+    }
     if notes_sheets > 0 {
         out.warnings.push(format!(
             "{notes_sheets} Notes or graph sheet(s) were left out: this program does not write Notes sheets or graph sheets to an Origin project yet."

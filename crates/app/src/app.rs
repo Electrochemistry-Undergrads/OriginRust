@@ -4892,6 +4892,13 @@ impl ArgosApp {
             }
             Action::ToggleStatusBar => self.status_bar_hidden = !self.status_bar_hidden,
             Action::ToggleFormulaBar => self.show_formula_bar = !self.show_formula_bar,
+            Action::ToggleActivePlots => {
+                let wait = !self.doc.project().plots_wait;
+                self.doc.apply("Actively Update Plots", |p| p.plots_wait = wait);
+                if wait {
+                    self.say(crate::plot_hold::TURNED_OFF);
+                }
+            }
             Action::FillFormulaDown { column, row } => {
                 let last = self.doc.project().locate(column).map_or(0, |(_, s, _)| s.row_count()).saturating_sub(1);
                 if last <= row {
@@ -7360,6 +7367,10 @@ impl ArgosApp {
 
     /// Window > Refresh: recalculates the columns of the active workbook that wait for it.
     fn refresh(&mut self, active: Option<WindowId>) {
+        // Pictures that wait (Actively Update Plots off, T816) are drawn now.
+        for state in self.graphs.values_mut() {
+            state.wait.redraw = true;
+        }
         let Some(book) = active.filter(|id| self.doc.project().workbook(*id).is_some()) else {
             self.say("Refreshed");
             return;
@@ -8706,6 +8717,7 @@ impl ArgosApp {
                 .map(|l| l.display.show_frame),
             show_data_info: self.data_info.enabled,
             lock_position: graph.and_then(|g| project.graph(g)).map(|g| g.page.style.lock_position).unwrap_or_default(),
+            active_plots: !project.plots_wait,
             page_breaks: book
                 .and_then(|b| project.workbook(b))
                 .and_then(|b| b.sheets.get(b.active_sheet))
@@ -9129,7 +9141,13 @@ impl ArgosApp {
             if !reference.is_empty() {
                 boxed(ui, &reference, "The active sheet or graph layer");
             }
-            boxed(ui, "AU : ON", "Auto update: plots and automatic columns follow changes of their data");
+            let auto_update = if self.doc.project().plots_wait {
+                "Auto update: automatic columns follow changes of their data; graph windows that are not active \
+                 may wait (View > Actively Update Plots is off)"
+            } else {
+                "Auto update: plots and automatic columns follow changes of their data"
+            };
+            boxed(ui, "AU : ON", auto_update);
             if let Some(s) = stats {
                 let n = |v: f64| argos_core::format::format_general(v, 5);
                 let text = format!("Average={} Sum={} Count={}", n(s.average()), n(s.sum), s.count);
@@ -11158,6 +11176,7 @@ impl eframe::App for ArgosApp {
                     self.welcome(ui, &mut actions);
                 } else {
                     let doc = &self.doc;
+                    crate::plot_hold::mark(doc.project(), self.workspace.active(), &mut self.graphs);
                     let books = &mut self.books;
                     let formula_bars = &mut self.formula_bars;
                     let show_formula_bar = self.show_formula_bar;

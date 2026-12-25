@@ -1757,6 +1757,9 @@ pub enum Action {
     },
     /// View > Formula Bar: show or hide the Formula Bar above the workbooks' grids (T448).
     ToggleFormulaBar,
+    /// A workbook's View > Actively Update Plots: whether graph windows that are not active follow data at
+    /// once (T816).
+    ToggleActivePlots,
     /// Tools > AI Assistants (MCP): turn the endpoint of `argos-mcp --attach` on or off.
     ToggleAiLink,
     Quit,

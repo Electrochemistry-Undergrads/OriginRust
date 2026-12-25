@@ -1,7 +1,7 @@
 //! Workbooks and worksheets. A workbook is a window that holds one or more
 //! worksheets; a worksheet is an ordered list of columns.
 
-use crate::column::{Column, Designation, default_short_name};
+use crate::column::{Column, Designation, default_short_name, default_short_name_index};
 use crate::ids::{ColumnId, WindowId};
 use serde::{Deserialize, Serialize};
 
@@ -399,10 +399,14 @@ impl Worksheet {
     /// A short name that no column of this sheet uses yet: the first free
     /// one in the sequence `A`, `B`, ..., `Z`, `AA`, ...
     pub fn next_short_name(&self) -> String {
-        (0..)
-            .map(default_short_name)
-            .find(|n| !self.columns.iter().any(|c| c.short_name.eq_ignore_ascii_case(n)))
-            .expect("the name sequence is unbounded")
+        // One of the first `columns + 1` names is free. One pass over the columns, as a result sheet can have thousands.
+        let mut used = vec![false; self.columns.len() + 1];
+        for c in &self.columns {
+            if let Some(u) = default_short_name_index(&c.short_name).and_then(|i| used.get_mut(i)) {
+                *u = true;
+            }
+        }
+        default_short_name(used.iter().position(|u| !u).expect("more names than columns"))
     }
 
     /// The X column that the column at `index` is plotted against: the
@@ -677,6 +681,25 @@ mod tests {
         assert_eq!(ws.y_columns(), vec![1, 3]);
         assert_eq!(ws.row_count(), 5);
         assert_eq!(ws.next_short_name(), "F");
+    }
+
+    #[test]
+    fn the_next_short_name_is_the_first_free_one_in_any_case_and_among_other_names() {
+        let mut ws = Worksheet::new("S");
+        let c = |id, name: &str| Column::new(ColumnId(id), name, Designation::Y, ColumnData::numeric(vec![]));
+        for (name, next) in
+            [("c", "A"), ("Time", "A"), ("a", "B"), ("A1", "B"), ("", "B"), ("\u{e9}", "B"), ("B", "D"), ("d", "E")]
+        {
+            ws.columns.push(c(1, name));
+            assert_eq!(ws.next_short_name(), next, "after {name:?}");
+        }
+        ws.columns.push(c(1, &"Z".repeat(40)));
+        // On to three letters, always the next of the sequence.
+        for k in (0..800).filter(|k| ![0, 1, 2, 3].contains(k)) {
+            let name = ws.next_short_name();
+            assert_eq!(name, default_short_name(k));
+            ws.columns.push(c(1, &name));
+        }
     }
 
     #[test]

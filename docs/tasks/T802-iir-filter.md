@@ -71,6 +71,8 @@ IIR Filter Algorithm, the IIR Filter tutorial) and their pictures:
 ## What is left
 
 - `dfilterfcf` (filters in files) and the preview panels of the window.
+- With State-Space Form ticked, a new order changes the width of that sheet, so a recalculation makes all sheets of the
+  filter anew. An Apply IIR Filter result that reads the old SOS or coefficient columns then no longer follows.
 - The decimation FIR filter at factor times step below 0.5, and at 0.5 with another order: Argos refuses it. Only the
   centre weights are known (13/31 at 0.25, 33/31 at 0.1). This settles it in Origin: 121 rows with X = 0, s, 2s, ... and
   Y = 0 except 1 in row 61, `decimate d:=1 filter:=fir order:=N`, and all 121 values of the result with 17 digits, for s

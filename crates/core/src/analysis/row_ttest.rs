@@ -69,7 +69,8 @@ fn test_row(spec: &RowTTestSpec, a: &mut [f64], b: &mut [f64], equal_var: bool) 
     let largest = a.iter().chain(b.iter()).filter(|v| v.is_finite()).fold(0.0f64, |m, v| m.max(v.abs()));
     let mut difference = spec.difference;
     if largest > 0.0 && !(1e-50..=1e50).contains(&largest) {
-        let factor = (-largest.log2().floor()).exp2();
+        // The bound keeps the factor finite for subnormal numbers.
+        let factor = (-largest.log2().floor()).min(1000.0).exp2();
         a.iter_mut().chain(b.iter_mut()).for_each(|v| *v *= factor);
         difference *= factor;
     }
@@ -351,8 +352,40 @@ mod tests {
         }
     }
 
+    /// Numbers whose means or differences are not exact in binary still have no spread.
     #[test]
-    fn masks_and_row_ranges_are_left_out() {
+    fn rounding_noise_is_not_a_spread() {
+        let constant = [vec![0.1], vec![0.1], vec![0.1], vec![0.2], vec![0.2], vec![0.2]];
+        let (mut p, ids) = sheet_of(&constant);
+        let two = RowTTestSpec { first: 3, pooled: ALL, welch: ALL, ..Default::default() };
+        for id in run_on(&mut p, &ids, two).new_columns {
+            assert!(column(&p, id)[0].is_nan(), "{}", column(&p, id)[0]);
+        }
+        // Differences of 0.1 that are not all the same bits.
+        let pairs = [vec![1.1], vec![2.1], vec![3.1], vec![1.0], vec![2.0], vec![3.0]];
+        let (mut p, ids) = sheet_of(&pairs);
+        for id in run_on(&mut p, &ids, RowTTestSpec { paired: true, ..two }).new_columns {
+            assert!(column(&p, id)[0].is_nan(), "{}", column(&p, id)[0]);
+        }
+    }
+
+    /// Masked cells and rows hidden by the filter are missing numbers.
+    #[test]
+    fn masked_cells_are_left_out() {
+        let columns = data();
+        let (mut p, ids) = sheet_of(&columns);
+        p.column_mut(ids[2]).unwrap().mask.insert(0);
+        let out = run_on(&mut p, &ids, spec(false, Tail::Two)).new_columns;
+        let mut without = columns.clone();
+        without[2][0] = N;
+        let (mut q, other) = sheet_of(&without);
+        let want = run_on(&mut q, &other, spec(false, Tail::Two)).new_columns;
+        close(column(&p, out[0])[0], column(&q, want[0])[0]);
+        assert_eq!(column(&p, out[1])[0], 5.0, "one degree of freedom less");
+    }
+
+    #[test]
+    fn row_ranges_are_left_out() {
         let (mut p, ids) = sheet_of(&data());
         let request =
             Request { columns: ids.clone(), rows: RowRange::Rows(2, 3), tool: Tool::RowTTest(spec(false, Tail::Two)) };

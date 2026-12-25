@@ -4056,27 +4056,29 @@ the command line it is the last `--y` column, with `--subgroup-column`. I, MR an
 the other subgroup charts, the mean moving range for single values. The formulas are those of section 36 (the same app),
 with the unbiasing constant c4 by default, and the same range constants (d2 = 1.128, d2(4) = 2.059). "Overall" is the
 sample standard deviation of all values, without c4. A historical sigma and a historical mean (proportion, rate, count)
-replace the estimates.
+replace the estimates. A historical sigma is refused for attribute charts, and the window sends neither it to them nor
+the historical mean to CUSUM (which has its Target box).
 
 **Points and limits** as the algorithm page writes them, each point with its own limits for its subgroup size. K of test
 1 is the number of standard deviations of the limits, also when the test is off. Lower limits of ranges, deviations and
-counts stop at 0; proportions stop at 1 and NP at the subgroup size. A subgroup of one value has no point on an R or S
-chart. CUSUM: upper and lower sums with slack k (0.5) and limits h (4), in standard deviations of each subgroup mean;
+counts stop at 0; proportions stop at 1 and NP at the subgroup size. A subgroup of one value has no point, centre or
+limits on an R or S chart. A moving range takes 2 to 25 values. CUSUM: upper and lower sums with slack k (0.5) and limits h (4), in standard deviations of each subgroup mean;
 optional fast initial response and reset after a signal. Without a target the historical mean, else the mean of the data,
 is used (our own rule; the app's dialog has a Target box).
 
 **Tests for special causes** (`--tests`, default test 1). The eight tests of the page with a K each (3, 9, 6, 14, 2, 4,
 15, 8). A point fails when it completes the pattern: of a run the points from the K-th on, for tests 5 and 6 a point that
 is itself beyond and has K such points among the last K+1. The tutorial's picture (points 16-20 fail test 6) shows this.
-"Same side", "more than" and "rising" are strict; differences within rounding (1e-12 of the value) count as equal, and a
-point on the centre line ends a run. Means and individual values have all eight; R, S, moving ranges and counts tests 1
+"Same side", "more than" and "rising" are strict; differences within rounding count as equal (16 times the machine
+epsilon of the largest measurement, so tied ranges stay tied when the data lie far from 0; values of a range that are
+equal up to rounding give 0), and a point on the centre line ends a run. Means and individual values have all eight; R, S, moving ranges and counts tests 1
 to 4; moving average, EWMA and CUSUM test 1.
 
 **Output.** A sheet `ControlChartN`: per column the number of samples, mean, sigma within, sigma overall, Sigma Z and
 number of failed points; the failed points per chart and test, in Origin's wording with runs as "16-20"; then per plot
 the sample number, the point, centre line and limits, and the marked failed points. One graph per column, its plots above
-one another: blue points, green centre line, red limits (steps when the subgroup sizes differ) with their values right of
-the frame (those of the last sample), failed points red with the lowest number of the tests they fail above them.
+one another: blue points, green centre line, red limits (limits and centre line in steps when the subgroup sizes differ)
+with their values right of the frame (those of the last sample, with three decimals or more), failed points red with the lowest number of the tests they fail above them.
 One undo step "Control chart".
 
 **Checked.** `crates/calc/tests/controlchart_reference.rs` against `tools/controlchart-ref.py` (numpy, a separate reading
@@ -4089,7 +4091,8 @@ P': Sigma Z 0.31116, P bar 0.197, limits 0.223/0.170, no failures; CUSUM: limits
 **Not built:** I-MR-R/S, Zone, Z-MR, the P and U diagnostic charts, the multivariate charts, the V-mask CUSUM, stages,
 data transformation, limits of one's own, estimating from a choice of subgroups.
 
-**Not measured** (only Origin can say): the app's defaults for the standard deviation of EWMA, moving average and CUSUM;
+**Not measured** (only Origin can say): the app's defaults for the standard deviation of Xbar, Xbar-S, S, EWMA, moving
+average and CUSUM (ours: pooled for Xbar, EWMA, moving average and CUSUM, S bar for Xbar-S and S);
 how it flags runs of tests 2, 3, 4, 7 and 8 beyond the K-th point; which tests it offers on R, S and MR charts; the
 layout of its report sheet.
 

@@ -44,6 +44,13 @@ impl ControlChartState {
             spec.subgroup = 1;
         }
         spec.last_column = self.uses_column();
+        // What another chart was given in a box that this one does not show is not sent along.
+        if spec.options.chart == ChartType::Cusum {
+            spec.options.mean = None;
+        }
+        if spec.options.chart.is_attribute() {
+            spec.options.sigma = None;
+        }
         Ok(Tool::ControlChart(spec))
     }
 

@@ -69,3 +69,60 @@ fn the_control_chart_window_offers_the_options_of_the_chosen_chart() {
     assert!((sigma[0] - ranges / 7.0 / 1.128).abs() < 1e-12, "{sigma:?}");
     assert_eq!(project(&h).graphs().last().unwrap().layers.len(), 2);
 }
+
+/// Subgroups of 2, 3, 4, 5, 2 and 4 parts, the counts of an NP chart beside their sizes.
+fn unequal(tag: &str) -> PathBuf {
+    let mut text = String::from("Lot,Defects,Size\n");
+    for (lot, (d, n)) in [(4, 50), (9, 80), (7, 60), (12, 80), (3, 50), (8, 60)].into_iter().enumerate() {
+        text.push_str(&format!("{},{d},{n}\n", lot + 1));
+    }
+    csv_file(tag, "np", &text)
+}
+
+#[test]
+fn a_control_chart_graph_writes_three_decimals_and_steps_a_varying_centre() {
+    let mut h = start(vec![unequal("control-chart-np")]);
+    show_window(&mut h, "Book1 - np.csv");
+    menu_path(&mut h, &["Statistics", "Control Chart..."]);
+    combo(&mut h, "Xbar-R", "NP");
+    combo(&mut h, "A fixed size", "C  Size");
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "{:?}", h.state().status);
+    let layer = &project(&h).graphs().last().unwrap().layers[0];
+    // 43 defectives of 380 items; the last subgroup has 60: centre 6.789, limits 6.789 -+ 3 sqrt(6.789 (1 - p)).
+    let texts: Vec<&str> = layer.labels.iter().map(|l| l.text.as_str()).collect();
+    for want in ["UCL=14.151", "NP=6.789", "LCL=0"] {
+        assert!(texts.contains(&want), "{want}: {texts:?}");
+    }
+    let stepped = layer.plots.iter().filter(|p| p.line.connect == argos_core::graph::Connect::StepHorizontalCenter);
+    assert_eq!(stepped.count(), 3, "the limits and the centre line");
+}
+
+#[test]
+fn a_historical_value_that_the_window_no_longer_shows_is_not_used() {
+    let mut h = start(vec![diameters("control-chart-hidden")]);
+    show_window(&mut h, "Book1 - nuts.csv");
+    menu_path(&mut h, &["Statistics", "Control Chart..."]);
+    // A mean set on the Xbar-R chart, then CUSUM, which shows no such box.
+    click(&mut h, "Historical mean");
+    combo(&mut h, "Xbar-R", "CUSUM");
+    assert!(!has_label(&h, "Historical mean") && has_label(&h, "Target"));
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "{:?}", h.state().status);
+    // About the mean of the data, which lies above 10, not about the hidden 0: the first days are below it.
+    let (_, lower) = result_column(&h, "Lower sum");
+    assert!(lower[0] < 0.0, "{lower:?}");
+    // A sigma set while its box shows, then a C chart, which has no such box.
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::Undo, &ctx);
+    settle(&mut h);
+    show_window(&mut h, "Book1 - nuts.csv");
+    menu_path(&mut h, &["Statistics", "Control Chart..."]);
+    click(&mut h, "Historical sigma");
+    combo(&mut h, "Xbar-R", "C");
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "{:?}", h.state().status);
+    assert_eq!(h.state().doc.undo_label(), Some("Control chart"));
+    let (_, counts) = result_column(&h, "Samples");
+    assert_eq!(counts, [24.0], "the C chart was made");
+}

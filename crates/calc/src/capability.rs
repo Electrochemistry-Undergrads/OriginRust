@@ -41,6 +41,7 @@ mod sigma;
 
 pub use bench::Bench;
 use bench::Level;
+pub(crate) use sigma::range;
 pub use sigma::{MAX_RANGE, between_sd, c4, c4_successive, range_constants, subgroup_sd, successive_sd};
 
 /// The distribution the data are taken to follow.

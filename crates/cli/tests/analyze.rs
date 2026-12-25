@@ -2672,6 +2672,27 @@ fn control_charts_run_from_the_command_line() {
         let (ok, _, err) = argos(&[&["analyze", "controlchart", file, "--y", "diameter"][..], more].concat());
         assert!(!ok && err.contains(want), "{more:?}: {err}");
     }
+    // Negative numbers reach the check that says what is wrong with them.
+    for (more, want) in [
+        (&["--chart", "i", "--sigma", "-1"][..], "standard deviation must be above 0"),
+        (&["--chart", "cusum", "--slack", "-1"], "slack k must be 0 or more"),
+        (&["--chart", "cusum", "--h", "-1"], "h must be above 0"),
+        (&["--chart", "cusum", "--fir", "-1"], "fast initial response must be 0 or more"),
+        (&["--chart", "ewma", "--weight", "-1"], "weight must be above 0"),
+        (&["--chart", "c", "--sigma", "5"], "historical sigma is for measurements"),
+        (&["--chart", "i-mr", "--mr-length", "26"], "must be 2 to 25"),
+    ] {
+        let (ok, _, err) = argos(&[&["analyze", "controlchart", file, "--y", "diameter"][..], more].concat());
+        assert!(!ok && err.contains(want), "{more:?}: {err}");
+    }
+    let (ok, _, err) = argos(&[&base[..], &["--chart", "i-mr"]].concat());
+    assert!(!ok && err.contains("leave out the subgroup column"), "{err}");
+    // A CUSUM with a target makes no use of a historical mean.
+    let cusum = [&base[..], &["--chart", "cusum", "--mean", "21", "--no-graph"]].concat();
+    let (ok, out, err) = argos(&cusum);
+    assert!(ok && out.contains("at least one historical parameter"), "{err} {out}");
+    let (ok, out, err) = argos(&[&cusum[..], &["--target", "21"]].concat());
+    assert!(ok && !out.contains("historical parameter"), "{err} {out}");
 }
 
 /// Split-plot design and effects (spec `statistics.md` section 46, T382).

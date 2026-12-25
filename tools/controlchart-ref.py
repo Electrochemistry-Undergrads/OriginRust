@@ -96,7 +96,7 @@ def panel(points, center, sd, k, up_to, floor=None, ceil=None):
     lcl = [c - k[0] * s for c, s in zip(center, sd)]
     ucl = [c + k[0] * s for c, s in zip(center, sd)]
     if floor is not None:
-        lcl = [max(floor, v) for v in lcl]
+        lcl = [v if v != v else max(floor, v) for v in lcl]
     if ceil is not None:
         ucl = [min(m, v) for m, v in zip(ceil, ucl)]
     clean = lambda v: [None if math.isnan(x) else float(x) for x in v]

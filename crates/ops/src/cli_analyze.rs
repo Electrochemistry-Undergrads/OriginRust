@@ -2556,7 +2556,7 @@ fn crosstab_measures(chosen: &[AssociationArg]) -> analysis::CrosstabMeasures {
     }
 }
 
-/// The added tables of the one-way and two-way ANOVA.
+/// The options of `analyze controlchart`.
 fn control_chart_spec(a: &ControlChartArgs, graph: bool) -> Result<analysis::ControlChartSpec> {
     use analysis::{ChartType, ControlOptions, ControlSigma};
     let chart = ChartType::parse(&a.chart)
@@ -2594,6 +2594,7 @@ fn control_chart_spec(a: &ControlChartArgs, graph: bool) -> Result<analysis::Con
     })
 }
 
+/// The added tables of the one-way and two-way ANOVA.
 fn anova_extras(args: AnovaExtraArgs) -> analysis::AnovaExtras {
     let on = [args.levene, args.levene_squared, args.brown_forsythe];
     analysis::AnovaExtras {

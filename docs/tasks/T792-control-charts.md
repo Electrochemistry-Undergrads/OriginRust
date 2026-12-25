@@ -24,6 +24,9 @@ is newer than Origin 2016.
   (`statistics.md` section 59). The default of R bar for Xbar-R follows from these numbers.
 - UI tests of the window (`crates/app/src/app/ui_tests/control_chart.rs`), a command-line test
   (`crates/cli/tests/analyze.rs`), and pictures of the exported graphs, looked at.
+- After review: tied data give the same failed points when shifted by 1000; values equal up to rounding fail nothing;
+  a subgroup of one has no limits on R and S charts; graph texts have three decimals or more; a historical value that
+  the window hides is not used.
 
 ## What it does now
 

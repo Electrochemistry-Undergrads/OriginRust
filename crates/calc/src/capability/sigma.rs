@@ -81,7 +81,7 @@ pub fn c4_successive(n: usize) -> f64 {
 }
 
 /// The largest value minus the smallest; 0 for values that are equal up to rounding.
-fn range(g: &[f64]) -> f64 {
+pub(crate) fn range(g: &[f64]) -> f64 {
     if spread(g) <= 0.0 {
         return 0.0;
     }

@@ -103,3 +103,69 @@ fn flat_shifted_and_refused_data() {
     let zero = chart(Data::Counts { counts: &[0.0, 0.0], sizes: &[4.0, 9.0] }, &options(ChartType::P)).unwrap();
     assert!(zero.panels[0].failed.is_empty());
 }
+
+/// Tied ranges and values stay tied when the data lie far from 0: a range of 0.01 near 1000 is rounded at 1000.
+#[test]
+fn shifting_the_data_does_not_change_the_failed_points() {
+    let tests = argos_calc::controlchart::parse_tests("1,2=4,3=3,4=4").unwrap();
+    let mut seed = 12345_u64;
+    for set in 0..200 {
+        // Two-decimal values with many ties.
+        let hundredths: Vec<u64> = (0..24)
+            .map(|_| {
+                seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+                (seed >> 33) % 8
+            })
+            .collect();
+        let failed = |shift: u64, kind, size: usize| {
+            let values: Vec<f64> = hundredths.iter().map(|&h| (100 * shift + h) as f64 / 100.0).collect();
+            let sizes = vec![size; values.len() / size];
+            let options = Options { chart: kind, tests, ..Options::default() };
+            let c = chart(Data::Values { values: &values, sizes: &sizes }, &options).unwrap();
+            c.panels.into_iter().map(|p| p.failed).collect::<Vec<_>>()
+        };
+        for (kind, size) in
+            [(ChartType::R, 2), (ChartType::S, 3), (ChartType::XbarR, 4), (ChartType::Imr, 1), (ChartType::Ewma, 2)]
+        {
+            assert_eq!(failed(0, kind, size), failed(1000, kind, size), "set {set} {}", kind.key());
+        }
+    }
+}
+
+/// Values that are equal up to rounding have no range, and nothing fails on them.
+#[test]
+fn nearly_constant_data_fail_no_test() {
+    let values: Vec<f64> = (0..30).map(|i| if i % 2 == 0 { 0.1 + 0.2 } else { 0.3 }).collect();
+    for kind in [ChartType::Imr, ChartType::MovingAverage, ChartType::Ewma, ChartType::Cusum] {
+        let options = Options { chart: kind, tests: Tests { on: [true; 8], ..Tests::default() }, ..Options::default() };
+        let c = chart(Data::Values { values: &values, sizes: &[1; 30] }, &options).unwrap();
+        for p in &c.panels {
+            assert_eq!(p.failed, [], "{} {}", kind.key(), p.code);
+        }
+    }
+}
+
+#[test]
+fn a_subgroup_of_one_has_no_limits_and_no_spread_no_negative_zero() {
+    let values = [1.0, 2.0, 4.0, 2.0, 3.0, 5.0, 7.0];
+    for kind in [ChartType::R, ChartType::S] {
+        let options = Options { chart: kind, ..Options::default() };
+        let c = chart(Data::Values { values: &values, sizes: &[3, 3, 1] }, &options).unwrap();
+        let p = &c.panels[0];
+        assert!(p.points[2].is_nan() && p.center[2].is_nan() && p.lcl[2].is_nan() && p.ucl[2].is_nan(), "{p:?}");
+        assert_eq!(p.lcl[0], 0.0);
+    }
+    let options = Options { chart: ChartType::Cusum, ..Options::default() };
+    let c = chart(Data::Values { values: &[20.1; 30], sizes: &[1; 30] }, &options).unwrap();
+    assert!(c.panels[0].lcl.iter().all(|&l| l == 0.0 && l.is_sign_positive()));
+}
+
+#[test]
+fn a_moving_range_length_outside_2_to_25_says_so() {
+    let values = [1.0; 40];
+    for range_length in [1, 26] {
+        let options = Options { chart: ChartType::Imr, range_length, ..Options::default() };
+        let e = chart(Data::Values { values: &values, sizes: &[1; 40] }, &options).unwrap_err();
+        assert_eq!(e.to_string(), "the length of a moving range must be 2 to 25");
+    }
+}

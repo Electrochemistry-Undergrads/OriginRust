@@ -5,7 +5,7 @@
 //!
 //! The older X bar R plot of the Plot menu (`qc.rs`, measured in Origin 2016) is a separate thing.
 
-use crate::capability::{WithinSigma, c4, range_constants, subgroup_sd, successive_sd};
+use crate::capability::{WithinSigma, c4, range, range_constants, subgroup_sd, successive_sd};
 
 /// Which chart.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -294,6 +294,8 @@ pub enum ControlError {
     NeedsSubgroups,
     /// A range of more values than the constants are known for.
     TooLarge(usize),
+    /// A moving range of fewer than 2 values or more than the constants are known for.
+    RangeLength,
     /// Too few values for the moving range or the estimate.
     TooFew,
     Bad(&'static str),
@@ -311,9 +313,13 @@ impl std::fmt::Display for ControlError {
             }
             ControlError::TooLarge(n) => write!(
                 f,
-                "there are no range constants for {n} values (at most {}): use the pooled deviation or an Xbar-S chart",
+                "there are no range constants for {n} values (at most {}): use an Xbar-S or S chart, or for a chart \
+                 without ranges the pooled or S bar deviation",
                 crate::capability::MAX_RANGE
             ),
+            ControlError::RangeLength => {
+                write!(f, "the length of a moving range must be 2 to {}", crate::capability::MAX_RANGE)
+            }
             ControlError::TooFew => f.write_str("there are too few values to estimate the standard deviation"),
             ControlError::Bad(s) => f.write_str(s),
         }
@@ -371,22 +377,38 @@ pub fn chart(data: Data<'_>, o: &Options) -> Result<Chart, ControlError> {
     }
 }
 
-/// A difference that is more than rounding at this level.
-fn tiny(a: f64, b: f64) -> f64 {
-    1e-12 * a.abs().max(b.abs())
+/// The largest difference that is rounding in numbers computed from values as large as `level`. It goes by the level
+/// of the measurements, not of the two numbers compared: a range of 0.01 between values near 1000 has the noise of
+/// 1000.
+fn noise(level: f64) -> f64 {
+    16.0 * f64::EPSILON * level
 }
 
-/// -1, 0 or 1 as `a` is below, level with or above `b`.
-fn side(a: f64, b: f64) -> i8 {
+/// The largest absolute value; missing values are passed over.
+fn largest(v: &[f64]) -> f64 {
+    v.iter().fold(0.0, |a, x| a.max(x.abs()))
+}
+
+/// -1, 0 or 1 as `a` is below, level with (within `noise`) or above `b`.
+fn side(a: f64, b: f64, noise: f64) -> i8 {
     let d = a - b;
-    if d.abs() <= tiny(a, b) || d.is_nan() { 0 } else { d.signum() as i8 }
+    if d.abs() <= noise || d.is_nan() { 0 } else { d.signum() as i8 }
 }
 
 /// The failed points of the tests that are made. `sd[i]` is the standard deviation of point `i` about the centre;
 /// `up_to` is the last test that applies to the chart (4 for ranges, deviations and counts). A point fails when it
-/// completes the pattern, so of a run the points from the K-th on fail.
-pub fn run_tests(points: &[f64], center: &[f64], sd: &[f64], tests: &Tests, up_to: usize) -> Vec<(usize, Vec<usize>)> {
+/// completes the pattern, so of a run the points from the K-th on fail. `level` is the largest absolute value the
+/// points were computed from, which says what differences are rounding.
+pub fn run_tests(
+    points: &[f64],
+    center: &[f64],
+    sd: &[f64],
+    level: f64,
+    tests: &Tests,
+    up_to: usize,
+) -> Vec<(usize, Vec<usize>)> {
     let n = points.len();
+    let noise = noise(level);
     let mut out = Vec::new();
     for t in 0..up_to.min(TESTS) {
         if !tests.on[t] {
@@ -398,7 +420,7 @@ pub fn run_tests(points: &[f64], center: &[f64], sd: &[f64], tests: &Tests, up_t
         let beyond = |i: usize, z: f64| -> i8 {
             let d = points[i] - center[i];
             let limit = z * sd[i];
-            if d.abs() - limit > tiny(points[i], center[i]) { side(points[i], center[i]) } else { 0 }
+            if d.abs() - limit > noise { side(points[i], center[i], noise) } else { 0 }
         };
         let mut failed = Vec::new();
         let mut run = 0usize;
@@ -411,7 +433,7 @@ pub fn run_tests(points: &[f64], center: &[f64], sd: &[f64], tests: &Tests, up_t
             let fails = match t {
                 0 => beyond(i, k) != 0,
                 1 => {
-                    let s = side(points[i], center[i]);
+                    let s = side(points[i], center[i], noise);
                     run = if s == 0 {
                         0
                     } else if s == last {
@@ -423,7 +445,7 @@ pub fn run_tests(points: &[f64], center: &[f64], sd: &[f64], tests: &Tests, up_t
                     run >= count
                 }
                 2 => {
-                    let s = if i == 0 { 0 } else { side(points[i], points[i - 1]) };
+                    let s = if i == 0 { 0 } else { side(points[i], points[i - 1], noise) };
                     // `run` counts the steps of one direction: K points are K - 1 steps.
                     run = if s == 0 {
                         0
@@ -436,7 +458,7 @@ pub fn run_tests(points: &[f64], center: &[f64], sd: &[f64], tests: &Tests, up_t
                     run + 1 >= count
                 }
                 3 => {
-                    let s = if i == 0 { 0 } else { side(points[i], points[i - 1]) };
+                    let s = if i == 0 { 0 } else { side(points[i], points[i - 1], noise) };
                     run = if s == 0 {
                         0
                     } else if s == -last {
@@ -453,7 +475,7 @@ pub fn run_tests(points: &[f64], center: &[f64], sd: &[f64], tests: &Tests, up_t
                     s != 0 && (i.saturating_sub(count)..=i).filter(|&j| beyond(j, z) == s).count() >= count
                 }
                 6 => {
-                    let within = sd[i] > 0.0 && sd[i] - (points[i] - center[i]).abs() > tiny(points[i], center[i]);
+                    let within = sd[i] > 0.0 && sd[i] - (points[i] - center[i]).abs() > noise;
                     run = if within { run + 1 } else { 0 };
                     run >= count
                 }
@@ -481,20 +503,28 @@ fn panel(
     points: Vec<f64>,
     center: Vec<f64>,
     sd: &[f64],
+    level: f64,
     floor: Option<f64>,
     ceiling: &[f64],
     tests: &Tests,
     up_to: usize,
 ) -> Panel {
     let k = tests.k[0];
-    let lcl = center.iter().zip(sd).map(|(c, s)| floor.map_or(c - k * s, |f| (c - k * s).max(f))).collect();
+    // A point without a centre line has no limits either (`max` and `min` would pass the floor or ceiling on).
+    let lcl = center
+        .iter()
+        .zip(sd)
+        .map(|(c, s)| if c.is_nan() { f64::NAN } else { floor.map_or(c - k * s, |f| (c - k * s).max(f)) })
+        .collect();
     let ucl = center
         .iter()
         .zip(sd)
         .enumerate()
-        .map(|(i, (c, s))| ceiling.get(i).map_or(c + k * s, |m| (c + k * s).min(*m)))
+        .map(
+            |(i, (c, s))| if c.is_nan() { f64::NAN } else { ceiling.get(i).map_or(c + k * s, |m| (c + k * s).min(*m)) },
+        )
         .collect();
-    let failed = run_tests(&points, &center, sd, tests, up_to);
+    let failed = run_tests(&points, &center, sd, level, tests, up_to);
     Panel { code, axis, center_name, points, lower: Vec::new(), center, lcl, ucl, failed }
 }
 
@@ -562,8 +592,7 @@ fn estimate(g: &Groups<'_>, o: &Options) -> Result<f64, ControlError> {
     };
     found.map(|(s, _)| s).map_err(|e| match e {
         E::GroupTooLarge(n) => ControlError::TooLarge(n),
-        E::BadMovingRange(n) if n > crate::capability::MAX_RANGE => ControlError::TooLarge(n),
-        E::BadMovingRange(_) => ControlError::Bad("a moving range takes 2 values or more"),
+        E::BadMovingRange(_) => ControlError::RangeLength,
         _ => ControlError::TooFew,
     })
 }
@@ -598,6 +627,7 @@ fn measured(values: &[f64], sizes: &[usize], o: &Options) -> Result<Chart, Contr
     let mean_sd: Vec<f64> = sizes.iter().map(|&n| sigma / (n as f64).sqrt()).collect();
     let flat = vec![mu; m];
     let tests = &o.tests;
+    let level = largest(values).max(mu.abs());
     let mut panels = Vec::new();
     if matches!(chart, ChartType::XbarR | ChartType::XbarS | ChartType::Xbar) {
         panels.push(panel(
@@ -605,6 +635,7 @@ fn measured(values: &[f64], sizes: &[usize], o: &Options) -> Result<Chart, Contr
             g.means.clone(),
             flat.clone(),
             &mean_sd,
+            level,
             None,
             &[],
             tests,
@@ -623,12 +654,11 @@ fn measured(values: &[f64], sizes: &[usize], o: &Options) -> Result<Chart, Contr
                 continue;
             }
             let (d2, d3, _) = range_constants(n).ok_or(ControlError::TooLarge(n))?;
-            let (lo, hi) = group.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| (a.min(*v), b.max(*v)));
-            points.push(hi - lo);
+            points.push(range(group));
             center.push(d2 * sigma);
             sd.push(d3 * sigma);
         }
-        panels.push(panel(("R", "Sample Range", "R"), points, center, &sd, Some(0.0), &[], tests, 4));
+        panels.push(panel(("R", "Sample Range", "R"), points, center, &sd, level, Some(0.0), &[], tests, 4));
     }
     if matches!(chart, ChartType::XbarS | ChartType::S) {
         let (mut points, mut center, mut sd) = (Vec::new(), Vec::new(), Vec::new());
@@ -646,7 +676,7 @@ fn measured(values: &[f64], sizes: &[usize], o: &Options) -> Result<Chart, Contr
             center.push(if o.unbias { c * sigma } else { sigma });
             sd.push(if o.unbias { c5 * sigma } else { c5 / c * sigma });
         }
-        panels.push(panel(("S", "Sample StDev", "S"), points, center, &sd, Some(0.0), &[], tests, 4));
+        panels.push(panel(("S", "Sample StDev", "S"), points, center, &sd, level, Some(0.0), &[], tests, 4));
     }
     if matches!(chart, ChartType::Imr | ChartType::Individuals) {
         panels.push(panel(
@@ -654,6 +684,7 @@ fn measured(values: &[f64], sizes: &[usize], o: &Options) -> Result<Chart, Contr
             g.means.clone(),
             flat.clone(),
             &mean_sd,
+            level,
             None,
             &[],
             tests,
@@ -662,10 +693,7 @@ fn measured(values: &[f64], sizes: &[usize], o: &Options) -> Result<Chart, Contr
     }
     if matches!(chart, ChartType::Imr | ChartType::MovingRange) {
         let w = o.range_length;
-        if w < 2 {
-            return Err(ControlError::Bad("a moving range takes 2 values or more"));
-        }
-        let (d2, d3, _) = range_constants(w).ok_or(ControlError::TooLarge(w))?;
+        let (d2, d3, _) = range_constants(w).ok_or(ControlError::RangeLength)?;
         if m < w {
             return Err(ControlError::TooFew);
         }
@@ -674,14 +702,11 @@ fn measured(values: &[f64], sizes: &[usize], o: &Options) -> Result<Chart, Contr
                 if i + 1 < w {
                     return f64::NAN;
                 }
-                let (lo, hi) = values[i + 1 - w..=i]
-                    .iter()
-                    .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| (a.min(*v), b.max(*v)));
-                hi - lo
+                range(&values[i + 1 - w..=i])
             })
             .collect();
         let (center, sd) = (vec![d2 * sigma; m], vec![d3 * sigma; m]);
-        panels.push(panel(("MR", "Moving Range", "MR"), points, center, &sd, Some(0.0), &[], tests, 4));
+        panels.push(panel(("MR", "Moving Range", "MR"), points, center, &sd, level, Some(0.0), &[], tests, 4));
     }
     if chart == ChartType::MovingAverage {
         let v = o.average_length;
@@ -692,7 +717,7 @@ fn measured(values: &[f64], sizes: &[usize], o: &Options) -> Result<Chart, Contr
             points.push(mean_of(&g.means[from..=i]));
             sd.push(sigma * sizes[from..=i].iter().map(|&n| 1.0 / n as f64).sum::<f64>().sqrt() / count);
         }
-        panels.push(panel(("MA", "Moving Average", "X"), points, flat.clone(), &sd, None, &[], tests, 1));
+        panels.push(panel(("MA", "Moving Average", "X"), points, flat.clone(), &sd, level, None, &[], tests, 1));
     }
     if chart == ChartType::Ewma {
         let w = o.weight;
@@ -705,10 +730,11 @@ fn measured(values: &[f64], sizes: &[usize], o: &Options) -> Result<Chart, Contr
             points.push(mu + z);
             sd.push(w * sigma * s.sqrt());
         }
-        panels.push(panel(("EWMA", "EWMA", "X"), points, flat.clone(), &sd, None, &[], tests, 1));
+        panels.push(panel(("EWMA", "EWMA", "X"), points, flat.clone(), &sd, level, None, &[], tests, 1));
     }
     if chart == ChartType::Cusum {
-        panels.push(cusum(&g.means, &mean_sd, o.target.or(o.mean).unwrap_or_else(|| mean_of(values)), o));
+        let target = o.target.or(o.mean).unwrap_or_else(|| mean_of(values));
+        panels.push(cusum(&g.means, &mean_sd, target, level.max(target.abs()), o));
     }
     let shown = if chart == ChartType::Cusum { o.target.or(o.mean).unwrap_or_else(|| mean_of(values)) } else { mu };
     Ok(Chart {
@@ -723,19 +749,22 @@ fn measured(values: &[f64], sizes: &[usize], o: &Options) -> Result<Chart, Contr
 }
 
 /// The tabular CUSUM of subgroup means about `target`.
-fn cusum(means: &[f64], mean_sd: &[f64], target: f64, o: &Options) -> Panel {
+fn cusum(means: &[f64], mean_sd: &[f64], target: f64, level: f64, o: &Options) -> Panel {
     let m = means.len();
+    let noise = noise(level);
     let start = o.fir.map_or(0.0, |f| f * mean_sd[0]);
     let (mut upper, mut lower) = (Vec::with_capacity(m), Vec::with_capacity(m));
     let (mut cu, mut cl) = (start, -start);
     let mut failed = Vec::new();
     for (i, (&x, &s)) in means.iter().zip(mean_sd).enumerate() {
         let limit = o.h * s;
-        cu = (cu + (x - target) - o.slack * s).max(0.0);
-        cl = (cl + (x - target) + o.slack * s).min(0.0);
+        // A mean on the target but for rounding adds nothing, however many there are.
+        let d = if (x - target).abs() <= noise { 0.0 } else { x - target };
+        cu = (cu + d - o.slack * s).max(0.0);
+        cl = (cl + d + o.slack * s).min(0.0);
         upper.push(cu);
         lower.push(cl);
-        let (above, below) = (cu - limit > tiny(cu, limit), -cl - limit > tiny(cl, limit));
+        let (above, below) = (cu - limit > noise, -cl - limit > noise);
         if above || below {
             failed.push(i);
         }
@@ -755,7 +784,8 @@ fn cusum(means: &[f64], mean_sd: &[f64], target: f64, o: &Options) -> Panel {
         points: upper,
         lower,
         center: vec![0.0; m],
-        lcl: mean_sd.iter().map(|s| -o.h * s).collect(),
+        // Not `-o.h * s`: no spread would give a limit of -0.
+        lcl: mean_sd.iter().map(|s| 0.0 - o.h * s).collect(),
         ucl: mean_sd.iter().map(|s| o.h * s).collect(),
         failed: if failed.is_empty() || !o.tests.on[0] { Vec::new() } else { vec![(1, failed)] },
     }
@@ -826,7 +856,8 @@ fn counted(counts: &[f64], sizes: &[f64], o: &Options) -> Result<Chart, ControlE
         ChartType::LaneyU => ("Laney U'", "Sample Count Per Unit", "U"),
         _ => ("C", "Sample Count", "C"),
     };
-    let panel = panel(names, points, center, &sd, Some(0.0), &ceiling, &o.tests, 4);
+    let level = largest(&points).max(largest(&center));
+    let panel = panel(names, points, center, &sd, level, Some(0.0), &ceiling, &o.tests, 4);
     Ok(Chart {
         panels: vec![panel],
         points: m,

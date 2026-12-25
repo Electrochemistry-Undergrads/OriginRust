@@ -9,7 +9,7 @@ use super::statistics::{num, number_column};
 use super::*;
 use crate::color::Color;
 use crate::graph::{Connect, Font, LabelForm, LabelPosition, PlotKind, ScaleKind, SymbolShape, TextLabel};
-use calc::controlchart::{Chart, Data, Panel, chart, point_list, test_text};
+use calc::controlchart::{Chart, ControlError, Data, Panel, chart, point_list, test_text};
 pub use calc::controlchart::{
     ChartType, Options as ControlOptions, SigmaMethod as ControlSigma, Tests as ControlTests,
     parse_tests as parse_control_tests,
@@ -45,7 +45,7 @@ pub(super) struct ControlLook {
     y_range: (f64, f64),
     side: Vec<(f64, String, Color)>,
     title: Option<String>,
-    /// Plots drawn as steps (limits that differ between subgroups).
+    /// Plots drawn as steps (limits and centre lines that differ between subgroups).
     steps: Vec<usize>,
     /// The plot of failed points and the column with their test numbers.
     labels: Option<(usize, usize)>,
@@ -161,8 +161,7 @@ fn line_value(v: f64, spread: f64) -> String {
     if !(spread.is_finite() && spread > 0.0) || v.abs() >= 1e9 {
         return num(v);
     }
-    let decimals = ((-spread.log10()).ceil() as i32 + 1).clamp(0, 12) as usize;
-    let decimals = if spread < 1.0 { decimals.max(3) } else { decimals };
+    let decimals = ((-spread.log10()).ceil() as i32 + 1).clamp(3, 12) as usize;
     let text = format!("{v:.decimals$}");
     let text = if text.contains('.') { text.trim_end_matches('0').trim_end_matches('.') } else { &text };
     if text == "-0" { "0".into() } else { text.to_string() }
@@ -248,7 +247,7 @@ fn layer_of(panel: &Panel, c: &Chart, label: &str, name: &str, sheet: &mut Vec<S
     if let Some(l) = lower {
         plot(l, PlotKind::LineSymbol, "Lower sum", POINTS, Some(SymbolShape::Circle));
     }
-    plot(center, PlotKind::Line, "Center line", CENTER, None);
+    let center_plot = plot(center, PlotKind::Line, "Center line", CENTER, None);
     let step_lcl = plot(lcl, PlotKind::Line, "LCL", LIMIT, None);
     let step_ucl = plot(ucl, PlotKind::Line, "UCL", LIMIT, None);
     let labelled = failed_column.map(|f| plot(f, PlotKind::Scatter, "Failed points", FAILED, Some(upper_shape)));
@@ -281,7 +280,7 @@ fn layer_of(panel: &Panel, c: &Chart, label: &str, name: &str, sheet: &mut Vec<S
             y_range: range,
             side,
             title: None,
-            steps: if c.unequal { vec![step_lcl, step_ucl] } else { Vec::new() },
+            steps: if c.unequal { vec![center_plot, step_lcl, step_ucl] } else { Vec::new() },
             labels: labelled.zip(marks_column),
         })),
         ..Default::default()
@@ -314,6 +313,12 @@ pub(super) fn run(
             kind.name()
         )));
     }
+    if kind.is_attribute() && o.sigma.is_some() {
+        return Err(AnalysisError::BadOption(format!(
+            "a historical sigma is for measurements: a {} chart takes its limits from the counts",
+            kind.name()
+        )));
+    }
     if spec.subgroup == 0 {
         return Err(AnalysisError::BadOption("the subgroup size must be 1 or more".into()));
     }
@@ -327,7 +332,17 @@ pub(super) fn run(
             let (values, sizes) = measurements(input, ids, spec.subgroup);
             chart(Data::Values { values: &values, sizes: &sizes }, o)
         };
-        charts.push(made.map_err(|e| AnalysisError::BadOption(format!("{}: {e}", input.label)))?);
+        charts.push(made.map_err(|e| {
+            // With a subgroup column there is no subgroup size to change.
+            let why = if e == ControlError::NeedsSingles && spec.last_column {
+                "this chart plots single values: leave out the subgroup column (--subgroup-column), or choose an Xbar \
+                 chart"
+                    .to_string()
+            } else {
+                e.to_string()
+            };
+            AnalysisError::BadOption(format!("{}: {why}", input.label))
+        })?);
     }
 
     let headers = ["Samples", "Mean", "Sigma within", "Sigma overall", "Sigma Z", "Failed points"];
@@ -394,7 +409,9 @@ pub(super) fn run(
             notes.push(format!("{}: no point failed the tests.", input.label));
         }
     }
-    if o.mean.is_some() || o.sigma.is_some() {
+    // A CUSUM with a target of its own makes no use of the mean.
+    let mean_used = o.mean.is_some() && !(kind == ChartType::Cusum && o.target.is_some());
+    if mean_used || o.sigma.is_some() {
         notes.push("The calculation is using at least one historical parameter.".into());
     }
     if charts.iter().any(|c| c.unequal) {

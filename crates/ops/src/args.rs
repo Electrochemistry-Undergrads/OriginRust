@@ -2439,7 +2439,7 @@ pub struct ControlChartArgs {
     #[arg(long, allow_negative_numbers = true)]
     pub mean: Option<f64>,
     /// Historical standard deviation of the measurements.
-    #[arg(long)]
+    #[arg(long, allow_negative_numbers = true)]
     pub sigma: Option<f64>,
     /// The standard deviation: auto, rbar, sbar or pooled (subgroups); mr, median-mr or mssd (single values).
     #[arg(long, default_value = "auto")]
@@ -2454,19 +2454,19 @@ pub struct ControlChartArgs {
     #[arg(long, default_value_t = 3)]
     pub average_length: usize,
     /// Weight of the newest point (ewma).
-    #[arg(long, default_value_t = 0.2)]
+    #[arg(long, allow_negative_numbers = true, default_value_t = 0.2)]
     pub weight: f64,
     /// Target of a CUSUM chart (default: the mean of the data).
     #[arg(long, allow_negative_numbers = true)]
     pub target: Option<f64>,
     /// CUSUM decision interval in standard deviations of a subgroup mean.
-    #[arg(long, default_value_t = 4.0)]
+    #[arg(long, allow_negative_numbers = true, default_value_t = 4.0)]
     pub h: f64,
     /// CUSUM slack in the same unit.
-    #[arg(long, default_value_t = 0.5)]
+    #[arg(long, allow_negative_numbers = true, default_value_t = 0.5)]
     pub slack: f64,
     /// CUSUM fast initial response in the same unit.
-    #[arg(long)]
+    #[arg(long, allow_negative_numbers = true)]
     pub fir: Option<f64>,
     /// Restart a CUSUM after a point beyond its limit.
     #[arg(long)]

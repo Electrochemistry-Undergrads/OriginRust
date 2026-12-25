@@ -59,6 +59,7 @@ pub use argos_fit::multipeak::{FitBaseline, PeakBounds, PeakShape};
 
 pub use acf::AcfSpec;
 pub use anova_extras::{AnovaExtras, MAX_COMPARED_LEVELS};
+pub use argos_calc::CutRule;
 pub use argos_calc::Family as DistFamily;
 pub use argos_calc::PlotScores;
 pub use argos_calc::cox::PhTransform;
@@ -84,6 +85,7 @@ pub use crosstab_report::CrosstabMeasures;
 pub use curves::{AverageSpec, IntersectSpec};
 pub use decompose::{DecomposeModel, DecomposeSpec, StlOptions};
 pub use descriptive::{StatQuantities, StatQuantity, StatWeights};
+pub use discriminant::{DiscrimFunction, DiscrimPriors, DiscriminantSpec};
 pub use dist::{DistFitSpec, ProbPlotKind, ProbPlotSpec};
 pub use doe::{FactorialDesignSpec, FactorialEffectsSpec, SplitPlotDesignSpec, SplitPlotEffectsSpec};
 pub use estimation_size::{EstimationGoal, EstimationSpec};
@@ -112,6 +114,7 @@ pub use timepivot::{PivotBy, PivotPeriod, PivotStat, TimePivotSpec};
 pub use wavelet::{
     CwtSpec, WaveletDecomposeSpec, WaveletDenoiseSpec, WaveletReconstructSpec, WaveletSmoothSpec, WaveletThresholdKind,
 };
+pub use weibullfit::WeibullFitSpec;
 pub use western::WesternSpec;
 pub use xyzarea::default_columns as xyz_default_columns;
 
@@ -1250,6 +1253,9 @@ pub enum Tool {
     Pca(PcaSpec),
     /// Statistics > Multivariate Analysis > K-Means Cluster Analysis (T29, `docs/spec/statistics.md` section 18).
     Kmeans(KmeansSpec),
+    /// Statistics > Multivariate Analysis > Discriminant Analysis (T778, `docs/spec/statistics.md` section 56):
+    /// the training variables, then the group column.
+    Discriminant(DiscriminantSpec),
     /// Statistics > ROC Curve (T29, `docs/spec/statistics.md` section 19): test variables, then the state column.
     Roc(RocSpec),
     /// Statistics > Regression > Quantile Regression (T342, `docs/spec/statistics.md` section 29): the
@@ -1290,6 +1296,8 @@ pub enum Tool {
     /// Statistics > Survival Analysis > Cox Proportional Hazards (T408, `docs/spec/statistics.md` section 52):
     /// covariates, then the time and the censor column.
     Cox(CoxSpec),
+    /// Statistics > Survival Analysis > Weibull Fit (T797, `docs/spec/statistics.md` section 20.5): time and censor.
+    WeibullFit(WeibullFitSpec),
     /// Statistics > qPCR > Relative Quantification (T397, `docs/spec/statistics.md` section 50): group, target Ct and
     /// reference Ct columns.
     Qpcr(QpcrSpec),
@@ -1458,6 +1466,7 @@ impl Tool {
             },
             Tool::Pca(_) => "Principal component analysis",
             Tool::Kmeans(_) => "K-means cluster analysis",
+            Tool::Discriminant(_) => "Discriminant analysis",
             Tool::Roc(_) => "ROC curve",
             Tool::QuantReg(_) => "Quantile regression",
             Tool::ChangePoint(_) => "Change point analysis",
@@ -1472,6 +1481,7 @@ impl Tool {
             Tool::Turnbull(_) => "Nonparametric analysis (arbitrary censoring)",
             Tool::LifeRegression(_) => "Life data regression",
             Tool::Cox(_) => "Cox proportional hazards",
+            Tool::WeibullFit(_) => "Weibull fit",
             Tool::Qpcr(_) => "qPCR relative quantification",
             Tool::QpcrCurve(_) => "qPCR standard curve",
             Tool::Western(_) => "Western blot quantification",
@@ -1564,6 +1574,7 @@ impl Tool {
             },
             Tool::Pca(_) => "PCA",
             Tool::Kmeans(_) => "KMeans",
+            Tool::Discriminant(_) => "Discrim",
             Tool::Roc(_) => "ROC",
             Tool::QuantReg(_) => "QuantReg",
             Tool::ChangePoint(_) => "ChangePoint",
@@ -1578,6 +1589,7 @@ impl Tool {
             Tool::Turnbull(_) => "Turnbull",
             Tool::LifeRegression(_) => "LifeReg",
             Tool::Cox(_) => "Cox",
+            Tool::WeibullFit(_) => "WeibullFit",
             Tool::Qpcr(_) => "qPCR",
             Tool::QpcrCurve(_) => "qPCRCurve",
             Tool::Western(_) => "WesternBlot",
@@ -1715,6 +1727,13 @@ fn apply_look(l: &mut crate::graph::Layer, look: &dist::Look, ids: &[ColumnId]) 
     }
     if look.no_legend {
         l.legend.visible = false;
+    }
+    if let Some(columns) = look.legend_columns {
+        l.legend.position = crate::graph::LegendPosition::TopLeft;
+        l.legend.columns = columns;
+    }
+    if look.legend_top_left {
+        l.legend.position = crate::graph::LegendPosition::TopLeft;
     }
     if look.cross_lines {
         l.x_axis.additional_line = Some(0.0);
@@ -2952,6 +2971,7 @@ mod crosstab_report;
 mod curves;
 mod decompose;
 mod descriptive;
+mod discriminant;
 mod dist;
 mod doe;
 mod estimation_size;
@@ -2984,6 +3004,7 @@ mod summary;
 mod survival;
 mod timepivot;
 mod wavelet;
+mod weibullfit;
 mod western;
 mod xyzarea;
 pub use acceptance::{AcceptanceOutput, AcceptanceSpec, acceptance_sampling};
@@ -3164,6 +3185,8 @@ impl Project {
                 | Tool::Turnbull(_)
                 | Tool::LifeRegression(_)
                 | Tool::Cox(_)
+                | Tool::Discriminant(_)
+                | Tool::WeibullFit(_)
                 | Tool::Qpcr(_)
                 | Tool::QpcrCurve(_)
                 | Tool::Western(_)
@@ -3466,12 +3489,29 @@ impl Project {
                 notes = out.notes;
                 xy_graph = out.graph;
             }
+            Tool::Discriminant(spec) => {
+                let out = discriminant::run(spec, sheet, &request.columns, request.rows)?;
+                table = Some(out.table);
+                on_sheet = out.on_sheet;
+                more_sheets = out.more_sheets;
+                notes = out.notes;
+                xy_graph = out.graph;
+                more_xy_graphs = out.more_graphs;
+            }
             Tool::Cox(spec) => {
                 let out = lifedist::run_cox(spec, sheet, &request.columns, request.rows)?;
                 table = out.table;
                 on_sheet = out.on_sheet;
                 notes = out.notes;
                 xy_graph = out.graph;
+            }
+            Tool::WeibullFit(spec) => {
+                let out = weibullfit::run(spec, sheet, &request.columns, request.rows)?;
+                table = out.table;
+                on_sheet = out.on_sheet;
+                notes = out.notes;
+                xy_graph = out.graph;
+                more_xy_graphs = out.more_graphs;
             }
             Tool::LifeRegression(spec) => {
                 let out = lifedist::run_regression(spec, sheet, &request.columns, request.rows)?;
@@ -3509,6 +3549,7 @@ impl Project {
                 on_sheet = out.on_sheet;
                 notes = out.notes;
                 xy_graph = out.graph;
+                more_xy_graphs = out.more_graphs;
             }
             Tool::GraphSummary(spec) => {
                 let out = summary::run(spec, sheet, &request.columns, request.rows)?;

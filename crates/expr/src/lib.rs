@@ -27,9 +27,11 @@ mod eval;
 mod funcs;
 mod lexer;
 mod math_ext;
+mod moving;
 mod numeric;
 mod parser;
 mod special;
+mod stats_fn;
 mod text;
 
 pub use ast::{CellReads, ColumnLabel, ColumnRef, Expr, WorksheetRef};

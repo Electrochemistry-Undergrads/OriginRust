@@ -1672,6 +1672,9 @@ fn analyze_bridged(
             json!({"sheet": sheet_name(s.project, run.book, run.sheet), "sorted_by": by, "rows": rows})
         }
         Outcome::Filtered { kept, before, sheet_name } => json!({"sheet": sheet_name, "rows": kept, "before": before}),
+        Outcome::Pivoted { sheet_name, rows, columns } => {
+            json!({"sheet": sheet_name, "rows": rows, "columns": columns})
+        }
     };
     if !run.load_warnings.is_empty() {
         out["warnings"] = json!(run.load_warnings);
@@ -2548,6 +2551,19 @@ mod tests {
         assert!(e.message.contains("unknown analysis tool"));
         let e = analyze(&mut s.ctx(), &json!({"tool": "smooth", "options": {"pointz": 3}})).err().unwrap();
         assert!(e.message.contains("pointz"));
+    }
+
+    #[test]
+    fn analyze_makes_a_pivot_table_with_others() {
+        let mut s = sheet_with(4, &["A", "B"]);
+        for (i, values) in [[1.0, 1.0, 1.0, 2.0], [5.0, 5.0, 6.0, 7.0]].into_iter().enumerate() {
+            let id = s.project.workbooks().next().unwrap().sheets[0].columns[i].id;
+            *s.project.column_mut(id).unwrap().numeric_mut().unwrap() = values.to_vec();
+        }
+        let options = json!({"row": "A", "column": "B", "combine": "column", "mode": "top", "threshold": 1});
+        let out = analyze(&mut s.ctx(), &json!({"tool": "pivot", "options": options})).unwrap().value;
+        // One label column, the value 5 and Others.
+        assert_eq!(out, json!({"sheet": "Pivot1", "rows": 2, "columns": 3}));
     }
 
     #[test]

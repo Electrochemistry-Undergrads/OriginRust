@@ -59,6 +59,10 @@ pub(super) struct Look {
     pub title: Option<String>,
     /// Draw no legend (Origin's principal component graphs have none).
     pub no_legend: bool,
+    /// The legend in this many columns at the top left (the canonical score plot).
+    pub legend_columns: Option<u32>,
+    /// The legend in the upper left corner, for curves that rise to the right.
+    pub legend_top_left: bool,
     pub overlay: Option<Overlay>,
 }
 

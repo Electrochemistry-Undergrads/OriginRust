@@ -224,8 +224,12 @@ pub enum AnalysisKind {
     Western,
     /// Statistics > Survival Analysis > Kaplan-Meier Estimator (options in `multivariate_options.rs`).
     KaplanMeier,
+    /// Statistics > Survival Analysis > Weibull Fit (options in `multivariate_options.rs`).
+    WeibullFit,
     /// Statistics > Multivariate Analysis > K-Means Cluster Analysis (options in `multivariate_options.rs`).
     Kmeans,
+    /// Statistics > Multivariate Analysis > Discriminant Analysis (T778; options in `multivariate_options.rs`).
+    Discriminant,
     /// Statistics > Descriptive Statistics > Cross Tabulation.
     Crosstab,
     /// Statistics > Descriptive Statistics > Graphical Summary (T40).
@@ -392,7 +396,9 @@ impl AnalysisKind {
             AnalysisKind::QpcrCurve => "Standard Curve...",
             AnalysisKind::Western => "Western Blot Quantification...",
             AnalysisKind::KaplanMeier => "Kaplan-Meier Estimator...",
+            AnalysisKind::WeibullFit => "Weibull Fit...",
             AnalysisKind::Kmeans => "K-Means Cluster Analysis...",
+            AnalysisKind::Discriminant => "Discriminant Analysis...",
             AnalysisKind::Crosstab => "Cross Tabulation...",
             AnalysisKind::GraphSummary => "Graphical Summary...",
             AnalysisKind::AverageCurves => "Average Multiple Curves...",
@@ -518,7 +524,9 @@ impl AnalysisKind {
             "qpcrcurve" => AnalysisKind::QpcrCurve,
             "western" | "westernblot" => AnalysisKind::Western,
             "kaplanmeier" => AnalysisKind::KaplanMeier,
+            "weibullfit" => AnalysisKind::WeibullFit,
             "kmeans" => AnalysisKind::Kmeans,
+            "discrim" | "discriminant" => AnalysisKind::Discriminant,
             "crosstab" => AnalysisKind::Crosstab,
             "graphsummary" => AnalysisKind::GraphSummary,
             "average-curves" => AnalysisKind::AverageCurves,
@@ -1823,6 +1831,9 @@ impl AnalysisDialog {
         if kind == AnalysisKind::Deconvolution {
             dialog.signal_normalize = true;
         }
+        if kind == AnalysisKind::Discriminant {
+            dialog.multi.discriminant_input(project, &dialog.columns);
+        }
         Some(dialog)
     }
 
@@ -2522,7 +2533,9 @@ impl AnalysisDialog {
             | AnalysisKind::QpcrCurve
             | AnalysisKind::Western
             | AnalysisKind::KaplanMeier
-            | AnalysisKind::Kmeans => self.multi.tool(self.kind)?,
+            | AnalysisKind::WeibullFit
+            | AnalysisKind::Kmeans
+            | AnalysisKind::Discriminant => self.multi.tool(self.kind)?,
             AnalysisKind::AverageCurves => self.curves.average_tool(),
             AnalysisKind::Intersect => self.curves.intersect_tool(),
             AnalysisKind::PolygonArea => Tool::PolygonArea,
@@ -2842,6 +2855,9 @@ impl AnalysisDialog {
             self.row_ttest.picked(&self.sheet_columns)?
         } else {
             let mut columns = self.columns.clone();
+            if self.kind == AnalysisKind::Discriminant {
+                columns = self.multi.discriminant_columns(&columns);
+            }
             // The imaginary part belongs to the other input; it is not a signal of its own.
             if let Tool::Fft(FftSpec { imaginary: Some(im), .. }) = &tool
                 && columns.iter().any(|c| c != im)
@@ -3866,7 +3882,9 @@ impl AnalysisDialog {
             | AnalysisKind::QpcrCurve
             | AnalysisKind::Western
             | AnalysisKind::KaplanMeier
+            | AnalysisKind::WeibullFit
             | AnalysisKind::Kmeans => self.multi.options(ui, self.kind),
+            AnalysisKind::Discriminant => self.multi.discriminant_options(ui, &self.sheet_columns),
             AnalysisKind::DiscreteFreq => {
                 let d = &mut self.discfreq;
                 egui::CollapsingHeader::new("Quantities to Compute").default_open(true).show(ui, |ui| {
@@ -4047,7 +4065,9 @@ impl AnalysisDialog {
             AnalysisKind::MedianTest => "mediantest",
             AnalysisKind::Friedman => "friedman",
             AnalysisKind::KaplanMeier => "kaplanmeier",
+            AnalysisKind::WeibullFit => "weibullfit",
             AnalysisKind::Kmeans => "kmeans",
+            AnalysisKind::Discriminant => "discrim",
             AnalysisKind::AverageCurves => "avecurves",
             AnalysisKind::Intersect => "intersect",
             AnalysisKind::PolygonArea => "polyarea",
@@ -4192,7 +4212,11 @@ impl AnalysisDialog {
             AnalysisKind::KaplanMeier => {
                 "Estimate the survival function of censored times, with quartiles, the mean and tests of groups"
             }
+            AnalysisKind::WeibullFit => {
+                "Fit a Weibull distribution to censored times, with standard errors and limits of its parameters"
+            }
             AnalysisKind::Kmeans => "Group the rows into a chosen number of clusters of similar values",
+            AnalysisKind::Discriminant => "Tell known groups apart by several variables and classify further rows",
             AnalysisKind::Roc => "Judge how well a test variable separates the two states of a state column",
             AnalysisKind::QuantReg => {
                 "Fit straight lines to chosen quantiles of the dependent variable instead of its mean"
@@ -4377,6 +4401,13 @@ impl AnalysisDialog {
             AnalysisKind::KaplanMeier => {
                 "The survival table, quartile and mean survival times and tests of groups in a new sheet, and a graph of the curves"
             }
+            AnalysisKind::Discriminant => {
+                "The report tables in a new sheet, the classification of every row and the canonical scores in further \
+                 sheets, and a canonical score plot"
+            }
+            AnalysisKind::WeibullFit => {
+                "Intercept, scale, Weibull scale and shape with standard errors and limits in a new sheet, and graphs of the survival and hazard functions"
+            }
             AnalysisKind::Kmeans => {
                 "Cluster centres, sizes and distances, the analysis of variance and the cluster of every row in a new sheet, and a scatter graph"
             }
@@ -4544,6 +4575,9 @@ impl AnalysisDialog {
         }
         if self.kind == AnalysisKind::Anova2 {
             self.stats.two_way_levels.resize(columns.len(), (String::new(), String::new()));
+        }
+        if self.kind == AnalysisKind::Discriminant {
+            self.multi.keep_discriminant_group(project, sheet, &columns);
         }
         if self.kind == AnalysisKind::PartialCorr {
             self.partcorr.drop_variables(&self.sheet_columns, &columns);

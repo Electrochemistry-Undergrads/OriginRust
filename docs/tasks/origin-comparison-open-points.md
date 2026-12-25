@@ -40,7 +40,7 @@ section of its area and delete the line here when it is done.
 
 ## Reference numbers that wait for a build
 
-- **T808, T809, T810** worksheet functions (T785 is done and compared, 2026-12-25): known cases in `expr_math`, `expr_stats`, `expr_logic`, `expr_strings`
+- **T809, T810** worksheet functions (T785 is done and compared, 2026-12-25): known cases in `expr_math`, `expr_stats`, `expr_logic`, `expr_strings`
   and `expr_text`.
 - **T789** gridding: `xyz_sparse`, `xyz_shep` and `xyz_renka` in `cases/matrix_grid.json`.
 

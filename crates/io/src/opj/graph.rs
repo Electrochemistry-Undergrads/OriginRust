@@ -519,6 +519,7 @@ fn build_layer(
     let mut text_frames = Vec::new();
     let frame_pt = (out.frame.left * page.width_pt, out.frame.top * page.height_pt);
     let frame_size = (out.frame.width * page.width_pt, out.frame.height * page.height_pt);
+    let anchored = titles_by_their_corner(&layer.annotations, frame_pt, frame_size);
     for a in &layer.annotations {
         let name = title_side(annotation_name(a), reversed);
         let text = a.text();
@@ -561,7 +562,8 @@ fn build_layer(
                 if (angle - default).abs() > 0.05 && angle < 360.0 {
                     axis.title_rotation_deg = Some(angle);
                 }
-                if let Some((along, away)) = moved_title(a, &name, frame_pt, frame_size) {
+                let page_pt = (page.width_pt, page.height_pt);
+                if let Some((along, away)) = moved_title(a, &name, anchored, frame_pt, frame_size, page_pt) {
                     axis.title_offset_pt = if name.starts_with('X') { (along, 0.0) } else { (0.0, along) };
                     axis.title_distance_pt = Some(away);
                 }
@@ -715,6 +717,9 @@ fn build_layer(
             out.plots[plot].decor.points.push(style);
         }
     }
+    let records: Vec<(usize, &WinColumn)> =
+        curves.iter().filter_map(|c| c.plot.map(|p| (p, &layer.columns[c.record]))).collect();
+    increment_groups(&mut out.plots, &records);
     // A group of one plot is no group.
     let sizes: Vec<u32> = out.plots.iter().filter_map(|p| p.group).collect();
     for p in &mut out.plots {
@@ -729,10 +734,88 @@ fn build_layer(
     } else {
         out.plot_offsets.clear();
     }
+    // A layer without data has nothing to name an automatic title after: Origin writes these words
+    // (the right axis of a double-Y graph whose second layer is empty).
+    if out.plots.is_empty() && out.field.is_none() {
+        for (axis, words) in [(&mut out.x_axis, "X Axis Title"), (&mut out.y_axis, "Y Axis Title")] {
+            if axis.show_title && axis.title.is_none() {
+                axis.title = Some(words.to_string());
+            }
+        }
+    }
     // the numbers of a legend count the plots that are drawn
     let drawn = |p: usize| out.plots[..p].iter().filter(|q| q.visible).count();
     let numbers = (0..layer.columns.len()).map(|i| plot_of(i).filter(|&p| out.plots[p].visible).map(drawn)).collect();
     (out, numbers)
+}
+
+/// Which of a plot group's lists step on from member to member, bits of the byte at 0x1B of the
+/// first curve's record: line colour, symbol shape (the fill colour of columns and bars) and symbol
+/// colour. Read off the graphs of one batch against Origin's pictures (opj-format.md 10.9).
+const CURVE_INCREMENT_AT: usize = 0x1B;
+const INCREMENT_LINE: u8 = 0x01;
+const INCREMENT_SHAPE: u8 = 0x04;
+const INCREMENT_SYMBOL: u8 = 0x40;
+
+/// What Origin draws for the members of a plot group, which the records do not hold: a file keeps
+/// what the group started from (often the same values, or leftovers, in every record) and Origin
+/// steps on from the first member as it draws (opj-format.md 10.9). Colours of a group without
+/// symbols that differ from each other in every record are kept: they are what Origin drew, from a
+/// colour list of the group's own.
+fn increment_groups(plots: &mut [Plot], records: &[(usize, &WinColumn)]) {
+    let mut ids: Vec<u32> = plots.iter().filter_map(|p| p.group).collect();
+    ids.sort_unstable();
+    ids.dedup();
+    for id in ids {
+        let members: Vec<(usize, &WinColumn)> =
+            records.iter().copied().filter(|&(p, _)| plots[p].group == Some(id)).collect();
+        if members.len() < 2 {
+            continue;
+        }
+        let first = &members[0].1.record;
+        let flags = u8_at(first, CURVE_INCREMENT_AT);
+        let kind = plots[members[0].0].kind;
+        let barred = matches!(kind, PlotKind::Column | PlotKind::StackedColumn | PlotKind::Bar | PlotKind::StackedBar);
+        // columns and bars step their fill and keep their outline; areas are left as read
+        let slots: &[(usize, u8)] = if barred {
+            &[(CURVE_FILL_AT, INCREMENT_SHAPE)]
+        } else if has_fill(kind) {
+            &[]
+        } else {
+            &[(CURVE_LINE_COLOR_AT, INCREMENT_SYMBOL), (CURVE_PLOT_LINE_COLOR_AT, INCREMENT_LINE)]
+        };
+        for &(at, bit) in slots {
+            let codes: Vec<Option<[u8; 4]>> =
+                members.iter().map(|(_, r)| r.record.get(at..at + 4).and_then(|c| c.try_into().ok())).collect();
+            let listed = |c: &Option<[u8; 4]>| c.filter(|c| c[3] == 0).map(|c| c[0]);
+            let distinct = codes.iter().enumerate().all(|(k, c)| listed(c).is_some() && !codes[..k].contains(c));
+            // an RGB colour is not a place in the list
+            // Only a plot without symbols keeps them: the line and symbol groups of the multi-Y
+            // templates hold different leftovers that Origin does not draw.
+            let drawn = distinct && !kind.has_symbols();
+            if flags & bit == 0 || drawn || codes[0].is_some_and(|c| c[3] == 1) {
+                continue;
+            }
+            let start = usize::from(listed(&codes[0]).unwrap_or(0));
+            for (k, &(p, _)) in members.iter().enumerate() {
+                let color = palette_color(start + k);
+                let plot = &mut plots[p];
+                if at != CURVE_PLOT_LINE_COLOR_AT {
+                    plot.symbol.color = Color { a: plot.symbol.color.a, ..color };
+                } else if plot.kind != PlotKind::Scatter {
+                    plot.line.color = Color { a: plot.line.color.a, ..color };
+                }
+            }
+        }
+        let shape = u8_at(first, CURVE_SHAPE_AT);
+        if !barred && flags & INCREMENT_SHAPE != 0 && shape > 0 {
+            for (k, &(p, _)) in members.iter().enumerate() {
+                if let Some(next) = SymbolShape::from_origin_code(shape.saturating_add(k as u8)) {
+                    plots[p].symbol.shape = next;
+                }
+            }
+        }
+    }
 }
 
 /// A heat map or a contour: its cells or columns, its levels and colours, and the colour scale (T744).
@@ -1265,24 +1348,59 @@ fn layer_scale(header: &[u8]) -> f64 {
     Some(f64_at(header, LAYER_SCALE_AT)).filter(|f| LayerElementScale::FIXED_RANGE.contains(f)).unwrap_or(1.0)
 }
 
+/// Whether the layer's titles are stored by the place Origin draws their middle: a graph that was
+/// saved before Origin had measured its titles keeps, as the top left corner of each rectangle, the
+/// point the title is centred on, and a size that is not the text's. Seen by an X title whose left
+/// edge, or a Y title whose top, is exactly the middle of its axis, which no measured box has.
+fn titles_by_their_corner(annotations: &[WinAnnotation], frame_pt: (f64, f64), frame_size: (f64, f64)) -> bool {
+    // two page units of 1/600 inch
+    const SAME_PT: f64 = 0.25;
+    annotations.iter().any(|a| {
+        let (l, t, _, _) = annotation_rect_pt(a);
+        match annotation_name(a).as_str() {
+            "XB" | "XT" => (l - frame_pt.0 - frame_size.0 / 2.0).abs() <= SAME_PT,
+            "YL" | "YR" => (t - frame_pt.1 - frame_size.1 / 2.0).abs() <= SAME_PT,
+            _ => false,
+        }
+    })
+}
+
 /// How far the title `name` of an axis is moved along the axis from its middle, and the distance of its own middle from
 /// the frame, in points. `None` for a title that keeps its automatic place; one that stands clearly beside the middle of
 /// its axis was moved, whatever its mark says.
-fn moved_title(a: &WinAnnotation, name: &str, frame_pt: (f64, f64), frame_size: (f64, f64)) -> Option<(f64, f64)> {
+fn moved_title(
+    a: &WinAnnotation,
+    name: &str,
+    by_corner: bool,
+    frame_pt: (f64, f64),
+    frame_size: (f64, f64),
+    page_pt: (f64, f64),
+) -> Option<(f64, f64)> {
     const BESIDE_PT: f64 = 20.0;
     let (l, t, r, b) = annotation_rect_pt(a);
     if r <= l || b <= t {
         return None;
     }
     let automatic = u8_at(&a.header, ANN_FLAGS_AT) & ANN_AUTO_PLACE != 0;
-    let (x, y) = ((l + r) / 2.0 - frame_pt.0, (t + b) / 2.0 - frame_pt.1);
+    let (cx, cy) = if by_corner { (l, t) } else { ((l + r) / 2.0, (t + b) / 2.0) };
+    // Origin draws the titles of a graph whose rectangles lie off the page at their usual places;
+    // a turned Y title that is wider than tall was not measured either.
+    if cx <= 0.0
+        || cy <= 0.0
+        || cx >= page_pt.0
+        || cy >= page_pt.1
+        || (by_corner && name.starts_with('Y') && r - l > b - t)
+    {
+        return None;
+    }
+    let (x, y) = (cx - frame_pt.0, cy - frame_pt.1);
     let (along, away) = match name {
         "XB" => (x - frame_size.0 / 2.0, y - frame_size.1),
         "XT" => (x - frame_size.0 / 2.0, -y),
         "YL" => (y - frame_size.1 / 2.0, -x),
         _ => (y - frame_size.1 / 2.0, x - frame_size.0),
     };
-    let moved = !automatic || along.abs() > BESIDE_PT;
+    let moved = by_corner || !automatic || along.abs() > BESIDE_PT;
     (moved && along.is_finite() && away.is_finite()).then_some((along, away))
 }
 
@@ -2293,6 +2411,34 @@ mod tests {
             "a second group starts at black again"
         );
         assert_eq!(plots[1].symbol.color, r);
+    }
+
+    /// A saved group holds what it started from, not what Origin draws: the lists named by the
+    /// first curve's increment byte step on from the first member.
+    #[test]
+    fn a_group_steps_on_from_the_colours_and_shape_of_its_first_plot() {
+        let blue = [palette_color(3), palette_color(3), palette_color(3)];
+        let stepped = [palette_color(3), palette_color(4), palette_color(5)];
+        // line and symbol colours and the shape; no shape; the line colour only
+        for (flags, symbols, shapes) in
+            [(0x45, stepped, [1, 2, 3]), (0x41, stepped, [1, 1, 1]), (0x01, blue, [1, 1, 1])]
+        {
+            let mut w = window();
+            let rec = |group: u8, y: u16| {
+                let mut c = curve(y, 1, 202, [3, 0, 0, 0]);
+                c.record[CURVE_GROUP_AT] = group;
+                c.record[CURVE_INCREMENT_AT] = flags;
+                c.record[CURVE_SHAPE_AT] = 1;
+                c
+            };
+            w.layers[0].columns = vec![rec(0x29, 2), rec(0x19, 3), rec(0x19, 4)];
+            let g = build(&w, &ids(), &mut Vec::new());
+            let plots = &g.layers[0].plots;
+            assert_eq!([plots[0].line.color, plots[1].line.color, plots[2].line.color], stepped);
+            assert_eq!([plots[0].symbol.color, plots[1].symbol.color, plots[2].symbol.color], symbols);
+            let expected = shapes.map(|code| SymbolShape::from_origin_code(code).unwrap());
+            assert_eq!([plots[0].symbol.shape, plots[1].symbol.shape, plots[2].symbol.shape], expected);
+        }
     }
 
     #[test]

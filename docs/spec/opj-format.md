@@ -519,6 +519,19 @@ Only 0 and 90 degrees were seen; 180 and 270 are assumed to follow the same rule
 rectangle lies wholly outside the page is not drawn by Origin (the legends of that project sit right
 of the page), so the reader skips it.
 
+**Titles of a graph saved before Origin measured them [obs].** In projects saved by a script right after
+`plotxy` (87 graphs of one batch, drawn by Origin in the same session), the axis titles' rectangles are
+not the text's box: the size is that of another text, and the **top left corner is the point Origin centres the
+title on** (`XB` left edge = the middle of the X axis and top = 1 to 3 px from the drawn centre; the `YL` corner
+is the drawn centre of the Y title). Drawing the graph (`expGraph`, `doc -uw`) before saving left these bytes
+unchanged. The reader takes the corner as the centre when a layer has an X title whose left edge, or a Y title
+whose top, is exactly the middle of its axis (within 2 page units). A title whose place is off the page, and a
+Y title of such a layer that is wider than tall, are placed automatically (seen on `g23`, `g35`: Origin draws
+them at the usual place). What Origin itself does on opening such a file was not measured.
+
+**A layer without data** shows `Y Axis Title` (`X Axis Title`) for an automatic title (the right axis of a
+double-Y graph whose second layer is empty).
+
 ### 10.5 Curve records
 
 The column records of a graph layer are its curves (515 bytes, the same size as worksheet columns).
@@ -576,7 +589,10 @@ have `0x1A` and `0x2A` set to none, `0x32` = 0 and header byte `0x29` = 1: no fr
 legend without a frame (graph_tables `ANN_LEGEND_*` with the fields cleared as in `glayout.rs`) has the text object's
 colours. The reader takes `0x2A` = `FC FF FF FF` as "no frame" and anything else as a frame, which fits every case
 seen. The other frame kinds of the Frame tab (shadow, marble and so on) were not produced and their bytes are unknown,
-so they read as a plain frame and are written as one. **Background colour (T478, measured 2026-11-26):**
+so they read as a plain frame and are written as one.
+**Frame kinds (measured with `legend.background` 0 to 5 and a save after each):** header byte `0x29` is `00`
+(0, none), `80` (1, black line), `81` (2, shadow), `82` (3, dark marble), `83` (4, white out), `84` (5, black out);
+the shadow also has 9 at `0x3B` of the style block. Argos has no legend shadow yet, so 2 reads as a black line. **Background colour (T478, measured 2026-11-26):**
 `legend.fillcolor=color(yellow)` changed only `0x1A` of the style block (17 to 6), so `0x1A` is the legend's background colour
 (the code of 10.5, `FC FF FF FF` for none). The reader takes it (Origin's own white legends read as a white background); the
 writer writes Argos's background or none, framed or not. Origin read `legend.fillcolor` 7 (yellow), the RGB code of
@@ -605,7 +621,17 @@ for a record that says "automatic". (13.13: in a file Argos wrote, Origin ignore
 list; that is about what Origin draws from a file it did not write, not about what a saved file holds.) The model
 keeps the group as `Plot::group` (a number, equal for the members of one group in a layer), the reader sets
 the members' colours as just described, and the writer writes a run of neighbouring plots with the same group number as
-a group again. Increment settings other than the colour (line style, symbol shape, width), "independent" mode and
+a group again. **A file saved by a script keeps what the group started from** (batch of 87 graphs: every member
+of a line-and-symbol group holds black and the shape "square" while Origin draws black, red, green, blue and square,
+circle, up and down triangle; drawing before saving changed nothing). Which lists step on is in byte `0x1B` of the
+first member's record: `0x01` line colour, `0x40` symbol colour, `0x04` symbol shape (for columns and bars, whose byte
+`0x1A` is `0x0F`, the fill colour). This reproduces every grouped graph looked at: templates line (`0x01`: colours on
+lines, black squares on a scatter), linesymb and scatter (`0x45`), origin, 3Ys and 4Ys (`0x41`: squares only),
+doubley (`0x00`: nothing steps), PAN4 (`0x01`: coloured lines, black squares), column, bar and stacked (`0x04`).
+The reader gives member *k* the first member's list position plus *k* ("automatic" counting as black), unless the group has no
+symbols and its stored list colours all differ from each other (the XRD figure above; the line-and-symbol groups of
+the 3Ys template hold three different leftovers, which Origin does not draw). Areas are left as read (the area
+graph of the batch draws black, red, blue, a list that was not looked for). Increment settings other than these, "independent" mode and
 the Group Members list live in places that were not found (13.13); the line style, width and symbol of every member
 are read as stored.
 

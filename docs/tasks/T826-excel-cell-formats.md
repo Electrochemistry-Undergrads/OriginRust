@@ -14,6 +14,11 @@ machine): the `impExcel` / `impMSExcel` X-Functions and the Excel connector have
 **Argos's choice:** everything about which formats are read and how they map (spec 7b), the handling of
 Re-Import, the import modes and damaged files.
 
+**Import time** (measured on the build machine, shared and busy; dev profile: workspace crates
+opt-level 1, dependencies 3): 100 000 rows by 10 columns, every cell styled with one of three styles,
+read in 1.03 and 1.05 s without formats and 1.59, 1.68 and 1.76 s with them (3 records). A third run
+without formats took 2.0 s and is taken as load from other work.
+
 **Left:**
 - Measure in Origin which formats it takes over (fills, alignment, widths, header rows).
 - Borders, percent and currency formats, rich text inside a cell, conditional formats, table styles.

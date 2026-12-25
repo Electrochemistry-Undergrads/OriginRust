@@ -217,7 +217,7 @@ pub fn place_workbook_with(
                     ws.columns.push(col);
                 }
                 // Row heights stay the sheet's; the new columns bring their cell formats.
-                ws.cell_formats.extend(new.cell_formats);
+                std::sync::Arc::make_mut(&mut ws.cell_formats).extend(new.cell_formats.iter().cloned());
             }
         }
         ImportMode::NewRows => {
@@ -278,7 +278,7 @@ fn append_rows(ws: &mut Worksheet, new: Worksheet, warnings: &mut Vec<String>) {
     let old_rows = ws.row_count();
     let added = new.row_count();
     let new_ids: Vec<_> = new.columns.iter().map(|c| c.id).collect();
-    let mut formats = new.cell_formats;
+    let mut formats = std::sync::Arc::unwrap_or_clone(new.cell_formats);
     for (j, col) in new.columns.into_iter().enumerate() {
         if j >= ws.columns.len() {
             let mut fresh = col;
@@ -351,9 +351,14 @@ fn append_rows(ws: &mut Worksheet, new: Worksheet, warnings: &mut Vec<String>) {
     }
     // The appended cells bring their formats and row heights along, moved down to their rows.
     ws.row_sizes.overlay(&new.row_sizes, old_rows);
+    // A file's column style runs on down its column (T826). It stops at that file's rows here: the appended
+    // rows have their own file's formats, or none. The user's formats of whole columns stay as they are.
+    if added > 0 && ws.cell_formats.iter().any(|r| r.imported) {
+        std::sync::Arc::make_mut(&mut ws.cell_formats).retain_mut(|r| !r.imported || r.target.end_before(old_rows));
+    }
     let into: HashMap<_, _> = new_ids.iter().zip(&ws.columns).map(|(from, to)| (*from, to.id)).collect();
     formats.retain_mut(|r| r.target.shift_into(old_rows, &into));
-    ws.cell_formats.extend(formats);
+    std::sync::Arc::make_mut(&mut ws.cell_formats).extend(formats);
 }
 
 /// Fills a column up to `rows` rows with missing values.

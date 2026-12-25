@@ -78,17 +78,20 @@ fn start(columns: &[Column], steps_over: bool) -> usize {
 /// and the file's fill the other rows.
 fn refresh_formats(sheet: &mut Worksheet, fresh: &Worksheet, from: usize, width: usize) {
     let filled: HashSet<ColumnId> = sheet.columns.iter().skip(from).take(width).map(|c| c.id).collect();
-    for range in sheet.cell_formats.iter_mut().filter(|r| r.imported) {
-        range.target.retain_columns(|c| !filled.contains(&c));
+    if sheet.cell_formats.iter().any(|r| r.imported) {
+        let formats = std::sync::Arc::make_mut(&mut sheet.cell_formats);
+        for range in formats.iter_mut().filter(|r| r.imported) {
+            range.target.retain_columns(|c| !filled.contains(&c));
+        }
+        formats.retain(|r| !r.target.columns().is_empty());
     }
-    sheet.cell_formats.retain(|r| !r.target.columns().is_empty());
     let places: HashMap<ColumnId, ColumnId> =
         fresh.columns.iter().zip(sheet.columns.iter().skip(from)).map(|(f, mine)| (f.id, mine.id)).collect();
     let mut file = Worksheet::new("");
     file.cell_formats.clone_from(&fresh.cell_formats);
     file.remap_format_columns(&|c| places.get(&c).copied());
     if !file.cell_formats.is_empty() {
-        file.cell_formats.append(&mut sheet.cell_formats);
+        std::sync::Arc::make_mut(&mut file.cell_formats).extend(sheet.cell_formats.iter().cloned());
         sheet.cell_formats = file.cell_formats;
     }
     if !fresh.row_sizes.is_empty() {

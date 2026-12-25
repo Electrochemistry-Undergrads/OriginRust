@@ -343,24 +343,33 @@ Origin takes over and how each looks. Everything below is Argos's choice [S].
     in pixels (points x 4/3). Hidden columns and rows are read as shown and keep the standard size.
 - **Places.** A format follows its cell through header rows, skipped and removed rows, partial import and
   column checkboxes. The header rows' cells give the Long Name, Units and Comments cells their formats;
-  the heights of header rows are lost. Cells above the data that are no label row give nothing. Styled
+  the heights of header rows are lost. The label cells keep Wrap Text and the vertical alignment, but the
+  grid draws a label on one line in a row as high as its fonts (the Filter row apart), so a long wrapped
+  heading is cut off. Cells above the data that are no label row give nothing. Styled
   empty cells add no rows or columns.
 - **Records.** One record (`FormatRange`) per stretch of rows in one format, shared by the columns with
   the same stretch; a column that ends in its own column style stays open to the end, so rows added later
   look as they would in Excel. More than 200 000 records on a sheet, or 4 000 000 stretches of cells, are
-  refused (warning, values only).
+  refused (warning, values only). The
+  copies of a sheet that the undo steps hold share the records until the formats change. A font name longer
+  than 255 characters is not taken.
 - **Import modes.** New books and sheets and Replace Sheet take the file's formats and row heights; New
   Columns brings the formats of the new columns (row heights stay the sheet's); New Rows brings the
-  formats and row heights of the appended rows (not their label-row formats).
+  formats and row heights of the appended rows (not their label-row formats). A column style of the
+  sheet's file that runs on down its column ends at that file's rows when rows are appended; the user's
+  formats of whole columns stay open.
 - **Re-Import.** The records are marked as the file's (`FormatRange::imported`). Re-Import replaces the
   file's records of the columns it fills with the file's formats as they are then and keeps the user's
   own records on top. A column width the book has is kept; row heights the book has are kept and the
   file's fill the other rows. So a width or height that came from the file does not follow a later change
   of the file. Read again with the box off, the file's records go and the user's stay.
-- **Failures.** Formats never make an import fail: a part that cannot be read gives the values and a
-  warning. If `styles.xml` is so damaged that the value reader refuses the workbook, it is read without
-  that part (date cells then stay numbers, which the warning says); before this task such a file was an
-  error.
+- **Failures.** Formats never make an import fail. The workbook part is the one the package names, parts
+  are found whatever their letter case, and a workbook without a styles part simply has no formats. A styles
+  part that cannot be read loses the formats of the cells, and a theme part that cannot be read loses the
+  theme colours; column widths and row heights are read in both cases, with a warning. A sheet part that
+  cannot be read gives that sheet's values only, with a warning. If `styles.xml` is so damaged that the value
+  reader refuses the workbook, it is read without that part (date cells then stay numbers, which the warning
+  says); before this task such a file was an error.
 
 ## 8. What is not read
 

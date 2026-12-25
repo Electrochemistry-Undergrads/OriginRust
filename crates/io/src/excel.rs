@@ -549,7 +549,10 @@ fn read_workbook_unguarded(path: &Path, opts: &ExcelOptions) -> Result<ExcelImpo
     let mut styled = None;
     if opts.cell_formats && matches!(book, Sheets::Xlsx(_)) {
         match formats_step(|| styles::StyleBook::open(path)) {
-            Ok(s) => styled = Some(s),
+            Ok(s) => {
+                warnings.extend(s.notes.iter().cloned());
+                styled = Some(s);
+            }
             Err(e) => warnings.push(format!("the cell formats were not read ({e}); the values were imported")),
         }
     }

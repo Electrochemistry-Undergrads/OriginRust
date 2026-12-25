@@ -24,4 +24,6 @@ without formats took 2.0 s and is taken as load from other work.
 - Borders, percent and currency formats, rich text inside a cell, conditional formats, table styles.
 - The Format Cells window has no strikeout or vertical alignment; an imported one can only be cleared.
 - A width or height that came from the file does not follow a later change of it on Re-Import.
+- Long Name, Units and Comments cells are drawn on one line: an imported Wrap Text or vertical alignment is
+  kept there but not shown.
 - MCP's `import_files` has no switch for Import Cell Formats (it reads the formats).

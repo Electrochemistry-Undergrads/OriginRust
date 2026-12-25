@@ -65,9 +65,11 @@ pub struct Worksheet {
     /// Cell notes (see [`crate::notes`]), sorted by column and row.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub notes: Vec<crate::notes::CellNote>,
-    /// Cell formats (see [`crate::cellformat`]): ranges of columns and rows; later ranges win.
+    /// Cell formats (see [`crate::cellformat`]): ranges of columns and rows; later ranges win. Shared between
+    /// the copies of a sheet until one changes them: an imported sheet can hold many thousands of records, and
+    /// every undo step is a copy of the project.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub cell_formats: Vec<crate::cellformat::FormatRange>,
+    pub cell_formats: std::sync::Arc<Vec<crate::cellformat::FormatRange>>,
     /// Category fonts under per-range formatting (T59); absent in older project files.
     #[serde(default, skip_serializing_if = "crate::sheet_fonts::WorksheetFonts::is_empty")]
     pub font_defaults: crate::sheet_fonts::WorksheetFonts,
@@ -248,7 +250,7 @@ impl Worksheet {
             frozen: Frozen::default(),
             cond_formats: Vec::new(),
             notes: Vec::new(),
-            cell_formats: Vec::new(),
+            cell_formats: Default::default(),
             font_defaults: Default::default(),
             standard_colors: Default::default(),
             data_colors: Default::default(),

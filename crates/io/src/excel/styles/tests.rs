@@ -301,11 +301,12 @@ fn damaged_styles_give_the_values_and_a_warning() {
     let values = without_formats(&good).workbook.sheets[0].clone();
     let cut = &STYLES[..STYLES.len() / 2];
     let dangling = STYLES.replace(r#"fontId="1""#, r#"fontId="99""#);
-    for (tag, styles, theme, sheet) in [
-        ("cut", cut, THEME, SHEET.to_string()),
-        ("dangling", dangling.as_str(), THEME, SHEET.to_string()),
-        ("theme", STYLES, "<a:theme>", SHEET.to_string()),
-        ("order", STYLES, THEME, SHEET.replace(r#"r="B1""#, r#"r="A1""#)),
+    let whole = read(&good).workbook.sheets[0].clone();
+    for (tag, styles, theme, sheet, said) in [
+        ("cut", cut, THEME, SHEET.to_string(), "cell styles were not read"),
+        ("dangling", dangling.as_str(), THEME, SHEET.to_string(), "cell styles were not read"),
+        ("theme", STYLES, "<a:theme>", SHEET.to_string(), "theme colours were not read"),
+        ("order", STYLES, THEME, SHEET.replace(r#"r="B1""#, r#"r="A1""#), "cell formats were not read"),
     ] {
         let path = dir.join(format!("{tag}.xlsx"));
         hand_made(&path, styles, Some(theme), &sheet);
@@ -313,15 +314,148 @@ fn damaged_styles_give_the_values_and_a_warning() {
             Ok(got) => got,
             Err(e) => panic!("{tag}: {e}"),
         };
-        assert!(got.warnings.iter().any(|w| w.contains("cell formats were not read")), "{tag}: {:?}", got.warnings);
+        assert!(got.warnings.iter().any(|w| w.contains(said)), "{tag}: {:?}", got.warnings);
         let s = &got.workbook.sheets[0];
-        assert!(s.cell_formats.is_empty() && s.row_sizes.is_empty(), "{tag}");
-        assert_eq!(s.row_count(), values.row_count(), "{tag}");
-        assert_eq!(got.warnings.iter().any(|w| w.contains("date and time cells")), tag == "cut", "{tag}");
+        match tag {
+            // The sheet itself cannot be read: values only.
+            "order" => assert!(s.cell_formats.is_empty() && s.row_sizes.is_empty(), "{tag}"),
+            // Only the theme's colours are lost.
+            "theme" => {
+                let a = style(s, 0, 0);
+                assert!(a.strikeout && a.text_color.is_none() && a.fill.is_none(), "{a:?}");
+                assert_eq!(style(s, 1, 0).fill, style(&whole, 1, 0).fill);
+            }
+            _ => assert!(s.cell_formats.is_empty(), "{tag}"),
+        }
         if tag != "order" {
+            // Widths and heights do not depend on the styles or the theme.
+            assert_eq!((s.columns[0].width, height(&s.row_sizes, 1)), (Some(12), Some(34)), "{tag}");
             assert_eq!(s.columns[0].numeric(), values.columns[0].numeric(), "{tag}");
         }
+        assert_eq!(s.row_count(), values.row_count(), "{tag}");
+        assert_eq!(got.warnings.iter().any(|w| w.contains("date and time cells")), tag == "cut", "{tag}");
     }
+}
+
+/// `from` written again as `to`, each part renamed and changed by `change`; `None` leaves it out.
+fn rewritten(from: &Path, to: &Path, change: impl Fn(&str, String) -> Option<(String, String)>) {
+    let mut zip = zip::ZipArchive::new(std::fs::File::open(from).unwrap()).unwrap();
+    let mut out = zip::ZipWriter::new(std::fs::File::create(to).unwrap());
+    for i in 0..zip.len() {
+        let mut part = zip.by_index(i).unwrap();
+        let name = part.name().unwrap().to_string();
+        let mut text = String::new();
+        std::io::Read::read_to_string(&mut part, &mut text).unwrap();
+        if let Some((name, text)) = change(&name, text) {
+            out.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+            out.write_all(text.as_bytes()).unwrap();
+        }
+    }
+    out.finish().unwrap();
+}
+
+/// Workbooks that the value reader takes: the formats are read from them too, without a warning.
+#[test]
+fn a_workbook_laid_out_another_way_gives_its_formats() {
+    let dir = dir("layout");
+    let good = dir.join("good.xlsx");
+    hand_made(&good, STYLES, Some(THEME), SHEET);
+    let whole = read(&good).workbook.sheets[0].clone();
+    let same = |name: &str, text: String| Some((name.to_string(), text));
+    for tag in ["main", "prefix", "case", "nostyles"] {
+        let path = dir.join(format!("{tag}.xlsx"));
+        rewritten(&good, &path, |name, text| match (tag, name) {
+            ("main", "xl/workbook.xml") => Some(("xl/workbook2.xml".into(), text)),
+            ("main", "xl/_rels/workbook.xml.rels") => Some(("xl/_rels/workbook2.xml.rels".into(), text)),
+            ("main", "_rels/.rels") => same(name, text.replace("xl/workbook.xml", "xl/workbook2.xml")),
+            ("prefix", "xl/workbook.xml") => {
+                same(name, text.replace("xmlns:r=", "xmlns:d3p1=").replace("r:id=", "d3p1:id="))
+            }
+            ("case", "xl/styles.xml") => Some(("xl/Styles.xml".into(), text)),
+            ("nostyles", "xl/styles.xml") => None,
+            ("nostyles", "xl/_rels/workbook.xml.rels") => {
+                same(name, text.replace("relationships/styles", "relationships/none"))
+            }
+            _ => same(name, text),
+        });
+        let got = read(&path);
+        assert!(got.warnings.is_empty(), "{tag}: {:?}", got.warnings);
+        let s = &got.workbook.sheets[0];
+        assert_eq!((s.columns[0].width, height(&s.row_sizes, 1)), (Some(12), Some(34)), "{tag}");
+        if tag == "nostyles" {
+            assert!(s.cell_formats.is_empty(), "{tag}");
+        } else {
+            assert_eq!(style(s, 0, 0), style(&whole, 0, 0), "{tag}");
+        }
+    }
+    // A theme the relationships name and the file does not hold: only its colours are lost.
+    let path = dir.join("thememissing.xlsx");
+    rewritten(&good, &path, |name, text| (name != "xl/theme/theme1.xml").then(|| (name.to_string(), text)));
+    let got = read(&path);
+    assert_eq!(got.warnings.len(), 1, "{:?}", got.warnings);
+    assert!(got.warnings[0].contains("theme colours were not read"), "{:?}", got.warnings);
+    assert!(style(&got.workbook.sheets[0], 0, 0).strikeout);
+}
+
+#[test]
+fn an_overlong_font_name_is_not_taken() {
+    let dir = dir("longfont");
+    let path = dir.join("long.xlsx");
+    let long = format!(
+        r#"<x:name val="{}"/></x:font>
+<x:font><x:sz val="10"/><x:color indexed="12"/>"#,
+        "n".repeat(200_000)
+    );
+    // The second font, that of the cell A1.
+    let styles = STYLES.replacen(
+        r#"<x:name val="Arial"/></x:font>
+<x:font><x:sz val="10"/><x:color indexed="12"/>"#,
+        &long,
+        1,
+    );
+    assert_ne!(styles, STYLES);
+    hand_made(&path, &styles, Some(THEME), SHEET);
+    let s = &read(&path).workbook.sheets[0];
+    let a = style(s, 0, 0);
+    assert!(a.strikeout && a.font.is_none(), "the rest of the font is read");
+    assert!(s.cell_formats.iter().all(|r| r.style.font.is_none()));
+}
+
+/// New Rows: a column style of the first file runs to the end of its column in that file, not on over the
+/// rows of the next one.
+#[test]
+fn new_rows_do_not_take_the_column_style_of_the_file_above() {
+    let dir = dir("colstyle");
+    let red = dir.join("red.xlsx");
+    let plain = dir.join("plain.xlsx");
+    for (path, styled) in [(&red, true), (&plain, false)] {
+        let mut book = XlsxBook::new();
+        let s = book.add_worksheet();
+        let fill = Format::new().set_background_color(rust_xlsxwriter::Color::RGB(0xFF0000));
+        if styled {
+            s.set_column_format(1, &fill).unwrap();
+        }
+        for r in 0..5u32 {
+            s.write_number(r, 0, f64::from(r)).unwrap();
+            if styled {
+                s.write_number_with_format(r, 1, f64::from(r), &fill).unwrap();
+            } else {
+                s.write_number(r, 1, f64::from(r)).unwrap();
+            }
+        }
+        book.save(path).unwrap();
+    }
+    let mut p = Project::new();
+    let options = PlaceOptions::default();
+    let first = place_workbook_with(&mut p, read(&red).workbook, ImportMode::NewBook, None, options);
+    let target = Some(crate::batch::Target { book: first.book, sheet: 0 });
+    let id = p.workbook(first.book).unwrap().sheets[0].columns[1].id;
+    assert!(p.workbook(first.book).unwrap().sheets[0].cell_format_at(id, 100).fill.is_some(), "open before");
+    place_workbook_with(&mut p, read(&plain).workbook, ImportMode::NewRows, target, options);
+    let sheet = &p.workbook(first.book).unwrap().sheets[0];
+    assert_eq!(sheet.row_count(), 10);
+    assert!((0..5).all(|r| style(sheet, 1, r).fill.is_some()));
+    assert!((5..12).all(|r| style(sheet, 1, r).is_default()), "{:?}", sheet.cell_formats);
 }
 
 /// An Argos sheet with formats of every kind the file can carry.
@@ -461,7 +595,7 @@ fn re_import_replaces_the_files_formats_and_keeps_the_users() {
     sheet.columns[1].width = Some(22);
     sheet.row_sizes.replace(0..1, vec![RowHeight { rows: 0..1, pixels: NonZeroU16::new(50).unwrap() }]);
     // The file changes: the yellow column turns navy.
-    source.cell_formats.clear();
+    source.cell_formats = Default::default();
     source.apply_cell_format(
         FormatTarget::whole_columns(vec![ColumnId(2)]),
         CellFormat { fill: Some(NAVY), ..Default::default() },

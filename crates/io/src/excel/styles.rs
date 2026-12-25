@@ -23,6 +23,9 @@ const MAX_RANGES: usize = 200_000;
 const MAX_RUNS: usize = 4_000_000;
 /// The most fonts, fills and cell styles that are read.
 const MAX_STYLES: usize = 100_000;
+/// A longer font name is not taken (Excel's own limit is 31 characters). Every style and record that has the
+/// font copies its name.
+const MAX_FONT_NAME: usize = 255;
 
 /// Where the cells of an imported worksheet were in the Excel sheet. Rows and columns count from 0.
 pub(super) struct Places {
@@ -43,6 +46,8 @@ pub(super) struct StyleBook {
     formats: Vec<CellFormat>,
     /// The format of each cell style (`s="n"`), an index into `formats`.
     of_style: Vec<u32>,
+    /// What could not be read while the rest was, as warnings.
+    pub(super) notes: Vec<String>,
 }
 
 type Result_<T> = Result<T, String>;
@@ -319,7 +324,9 @@ fn style_sheet(input: impl BufRead) -> Result_<Parsed> {
             ("fonts", _) if open => {
                 let Some(font) = p.fonts.last_mut() else { return Ok(()) };
                 match name {
-                    "name" => font.name = attr(e, "val").filter(|n| !n.is_empty()),
+                    "name" => {
+                        font.name = attr(e, "val").filter(|n| !n.is_empty() && n.chars().nth(MAX_FONT_NAME).is_none());
+                    }
                     "sz" => font.size = number::<f32>(e, "val").filter(|s| s.is_finite() && *s > 0.0),
                     "b" => font.bold = flag(e, "val", true),
                     "i" => font.italic = flag(e, "val", true),
@@ -461,61 +468,110 @@ pub(super) fn without_damaged_styles(path: &Path) -> Option<std::fs::File> {
     written
 }
 
-/// The part a relationship target names, as the zip stores it.
-fn part_name(target: &str) -> String {
-    match target.strip_prefix('/') {
-        Some(absolute) => absolute.to_string(),
-        None => format!("xl/{target}"),
+type Zip = zip::ZipArchive<std::fs::File>;
+
+/// The part a relationship target names, seen from the folder of the part that has the relationship (`dir`,
+/// empty or ending in "/").
+fn part_name(dir: &str, target: &str) -> String {
+    let (dir, target) = target.strip_prefix('/').map_or((dir, target), |absolute| ("", absolute));
+    let mut parts: Vec<&str> = Vec::new();
+    for step in dir.split('/').chain(target.split('/')) {
+        match step {
+            "" | "." => {}
+            ".." => {
+                parts.pop();
+            }
+            _ => parts.push(step),
+        }
     }
+    parts.join("/")
+}
+
+/// The name the zip has the part `name` under, whatever its letter case.
+fn find_part(zip: &Zip, name: &str) -> Option<String> {
+    let names = || zip.file_names().filter_map(Result::ok);
+    if names().any(|n| n == name) {
+        return Some(name.to_string());
+    }
+    names().find(|n| n.eq_ignore_ascii_case(name)).map(|n| n.into_owned())
+}
+
+fn part<'a>(zip: &'a mut Zip, name: &str) -> Result_<impl BufRead + 'a> {
+    let stored = find_part(zip, name).unwrap_or_else(|| name.to_string());
+    Ok(BufReader::new(zip.by_name(&stored).map_err(|e| format!("{name}: {e}"))?))
+}
+
+/// Relationship id to target part and type.
+fn relations(zip: &mut Zip, name: &str, dir: &str) -> Result_<HashMap<String, (String, String)>> {
+    let mut out = HashMap::new();
+    walk(part(zip, name)?, |event| {
+        if let Event::Start(e) | Event::Empty(e) = event
+            && let (Some(id), Some(target)) = (attr(e, "Id"), attr(e, "Target"))
+        {
+            out.insert(id, (part_name(dir, &target), attr(e, "Type").unwrap_or_default()));
+        }
+        Ok(())
+    })?;
+    Ok(out)
 }
 
 impl StyleBook {
-    /// Reads the styles of an `.xlsx` or `.xlsm` file.
+    /// Reads the styles of an `.xlsx` or `.xlsm` file. A workbook without a styles part has no formats;
+    /// a styles or theme part that cannot be read is noted and the rest is read.
     pub(super) fn open(path: &Path) -> Result_<StyleBook> {
         let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
         let mut zip = zip::ZipArchive::new(file).map_err(|e| e.to_string())?;
-        // Relationship id to target and type.
-        let mut relations: HashMap<String, (String, String)> = HashMap::new();
-        {
-            let part = zip.by_name("xl/_rels/workbook.xml.rels").map_err(|e| e.to_string())?;
-            walk(BufReader::new(part), |event| {
-                if let Event::Start(e) | Event::Empty(e) = event
-                    && let (Some(id), Some(target)) = (attr(e, "Id"), attr(e, "Target"))
-                {
-                    relations.insert(id, (part_name(&target), attr(e, "Type").unwrap_or_default()));
-                }
-                Ok(())
-            })?;
-        }
+        // The workbook part is the one the package's own relationships name.
+        let main = relations(&mut zip, "_rels/.rels", "")
+            .ok()
+            .and_then(|r| r.into_values().find(|(_, t)| t.ends_with("/officeDocument")))
+            .map_or_else(|| "xl/workbook.xml".to_string(), |(target, _)| target);
+        let (dir, file_name) = main.split_at(main.rfind('/').map_or(0, |at| at + 1));
+        let relations = relations(&mut zip, &format!("{dir}_rels/{file_name}.rels"), dir)?;
         let mut sheets = HashMap::new();
-        {
-            let part = zip.by_name("xl/workbook.xml").map_err(|e| e.to_string())?;
-            walk(BufReader::new(part), |event| {
-                if let Event::Start(e) | Event::Empty(e) = event
-                    && AsRef::<str>::as_ref(&e.local_name()) == "sheet"
-                    && let Some(name) = attr(e, "name")
-                    && let Some((target, _)) = attr(e, "r:id").and_then(|id| relations.get(&id))
-                {
+        walk(part(&mut zip, &main)?, |event| {
+            if let Event::Start(e) | Event::Empty(e) = event
+                && AsRef::<str>::as_ref(&e.local_name()) == "sheet"
+                && let Some(name) = attr(e, "name")
+            {
+                // The relationship id is the attribute "id" under whatever prefix the file gives it.
+                let target = e.attributes().flatten().find_map(|a| {
+                    if a.key.prefix().is_none() || AsRef::<str>::as_ref(&a.key.local_name()) != "id" {
+                        return None;
+                    }
+                    relations.get(&*a.normalized_value(XmlVersion::Implicit1_0).ok()?)
+                });
+                if let Some((target, _)) = target {
                     sheets.insert(name.to_lowercase(), target.clone());
                 }
-                Ok(())
-            })?;
-        }
+            }
+            Ok(())
+        })?;
         let part_of =
             |kind: &str| relations.values().find(|(_, t)| t.ends_with(kind)).map(|(target, _)| target.clone());
+        let mut notes = Vec::new();
         let mut palette = Palette::default();
         if let Some(name) = part_of("/theme") {
-            let part = zip.by_name(&name).map_err(|e| format!("{name}: {e}"))?;
-            palette.theme = theme_colors(BufReader::new(part)).map_err(|e| format!("{name}: {e}"))?;
+            match part(&mut zip, &name).and_then(theme_colors) {
+                Ok(colors) => palette.theme = colors,
+                Err(e) => notes.push(format!("the theme colours were not read ({name}: {e})")),
+            }
         }
-        let name = part_of("/styles").unwrap_or_else(|| STYLES_PART.to_string());
-        let parsed = {
-            let part = zip.by_name(&name).map_err(|e| format!("{name}: {e}"))?;
-            style_sheet(BufReader::new(part)).map_err(|e| format!("{name}: {e}"))?
-        };
-        palette.indexed.clone_from(&parsed.indexed);
-        let (formats, of_style) = cell_formats(&parsed, &palette).map_err(|e| format!("{name}: {e}"))?;
-        Ok(StyleBook { zip, sheets, formats, of_style })
+        let name = part_of("/styles").unwrap_or_else(|| format!("{dir}styles.xml"));
+        let mut formats = vec![CellFormat::default()];
+        let mut of_style = Vec::new();
+        // The part is optional.
+        if find_part(&zip, &name).is_some() {
+            let read = part(&mut zip, &name).and_then(style_sheet).and_then(|parsed| {
+                palette.indexed.clone_from(&parsed.indexed);
+                cell_formats(&parsed, &palette)
+            });
+            match read {
+                Ok(done) => (formats, of_style) = done,
+                Err(e) => notes.push(format!("the cell styles were not read ({name}: {e})")),
+            }
+        }
+        Ok(StyleBook { zip, sheets, formats, of_style, notes })
     }
 
     /// Puts the formats, column widths and row heights of the Excel sheet `name` on `sheet`, whose cells
@@ -525,8 +581,9 @@ impl StyleBook {
         let wanted: Vec<usize> = places.rows.iter().copied().chain(places.labels.iter().map(|l| l.0)).collect();
         let last_row = wanted.iter().copied().max().unwrap_or(0);
         let last_column = places.columns.iter().copied().max().unwrap_or(0);
-        let part = self.zip.by_name(&part_name).map_err(|e| format!("{part_name}: {e}"))?;
-        let look = read_sheet(BufReader::new(part), last_row, last_column).map_err(|e| format!("{part_name}: {e}"))?;
+        let look = part(&mut self.zip, &part_name)
+            .and_then(|part| read_sheet(part, last_row, last_column))
+            .map_err(|e| format!("{part_name}: {e}"))?;
         let ids: Vec<ColumnId> = sheet.columns.iter().map(|c| c.id).collect();
         if ids.len() != places.columns.len() {
             return Err("the columns do not match".to_string());
@@ -538,7 +595,7 @@ impl StyleBook {
             }
         }
         sheet.row_sizes = look.row_sizes(&places.rows);
-        sheet.cell_formats = ranges;
+        sheet.cell_formats = std::sync::Arc::new(ranges);
         Ok(())
     }
 

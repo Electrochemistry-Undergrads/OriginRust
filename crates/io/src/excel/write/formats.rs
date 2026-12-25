@@ -18,7 +18,7 @@ pub(super) struct Formats<'a> {
 impl<'a> Formats<'a> {
     pub(super) fn new(sheet: &'a Worksheet) -> Self {
         let mut spans: HashMap<ColumnId, Vec<(usize, Option<usize>)>> = HashMap::new();
-        for range in &sheet.cell_formats {
+        for range in sheet.cell_formats.iter() {
             if let FormatTarget::Cells { columns, rows } = &range.target {
                 for column in columns {
                     spans.entry(*column).or_default().push(rows.unwrap_or((0, None)));
@@ -134,7 +134,7 @@ impl<'a> Formats<'a> {
             .flat_map(|colors| [colors.text_color, colors.fill])
             .flatten()
             .any(|c| c.a != 0 && c.a != 255);
-        for range in &self.sheet.cell_formats {
+        for range in self.sheet.cell_formats.iter() {
             match &range.target {
                 FormatTarget::Cells { rows: span, .. } => {
                     let (first, last) = span.unwrap_or((0, None));

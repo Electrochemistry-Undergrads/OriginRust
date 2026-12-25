@@ -153,6 +153,8 @@ The ignored test `survey` tries each change alone, 2932 fits with shifts from ha
 
 A larger comparison with random data (29,516 fits: noise of 1 to 20 %, few or uneven points, parts of the curve, outliers, weights, a held, typed or bounded parameter, other units and places; 5655 of them with weights, typed values or bounds) gave 18,680 fits at the smallest sum of squares found before T749 and 28,420 after, 1150 and 16 refused. Five fits that were right before end more than 1 % above it now, a sixth one with bounds: ExpDec3 and ExpGrow (twice each), ExpAssoc and ExpGrow2. In all of them the parameters replace each other almost completely, and the last digits of the arithmetic decide where the fit ends, not the start. Without any warning 272 of the fits miss by more than 1 % (654 before).
 
+These counts are from before the review of 2026-12-25. After its fixes, and with the iteration rules merged since, 22,684 random fits of up to 3000 rows gave 21,447 at the smallest sum found (13,189 before T749), 41 refused (1054) and 183 more than 1 % above it without a warning (485); 10 end more than 1 % above the version before T749, each with a warning. The data of this comparison are not in the repository.
+
 The functions that miss are named with the reason in the test (`HARD`, and `QUIET` for those that do not say so).
 
 ### Auto Parameter Initialization (T331)

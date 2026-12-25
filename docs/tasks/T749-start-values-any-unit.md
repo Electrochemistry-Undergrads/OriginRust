@@ -1,6 +1,6 @@
 # T749: Automatic starting values for any unit and offset
 
-**Status:** done 2026-12-22.
+**Status:** done 2026-12-22, review findings fixed 2026-12-25.
 **Size:** M.
 **Source:** found in [T748](T748-independent-maths-check.md). Argos's own choice; what Origin does with such data was
 not measured.
@@ -30,8 +30,9 @@ values after one step without a warning, and Power1 at 1.7e9 ended as a flat lin
 - `crates/fit/src/start.rs`: functions without a hand-written guess, which started every parameter at 1, now try shapes of
   the size of the data, with the linear parameters solved for each. Data far from zero or in an extreme unit are also
   fitted moved or rescaled where an amplitude has to take up the change, and the result is turned back.
-- `crates/fit/src/choose.rs`: the choice is made after fitting. The former start is always one of the candidates, so no fit
-  ends above the one it gives (it is given up only when it is hopelessly behind a fit that leaves nothing but noise). Held and typed values, bounds and weights count in every candidate; with a value typed for
+- `crates/fit/src/choose.rs`: the choice is made after fitting. The former start is always one of the candidates, so a fit
+  does not end above the one it gives, with two exceptions: it is given up when it is hopelessly behind a sure fit that
+  leaves nothing but noise, and more than 200 points are thinned for the search. Held and typed values, bounds and weights count in every candidate; with a value typed for
   every parameter nothing is searched. More than 200 points are thinned for the comparison.
 - The hand-written guesses, among them those that follow Origin, are the same to the last digit at ordinary places and
   units, and their functions start from them at once. DoseResp, Exponential, Hill and ExpAssoc get a second guess where the
@@ -55,22 +56,34 @@ The numbers hold for the data of each comparison only.
   and places): of 29,516 fits 28,420 reach the smallest sum found, before 18,680. 16 are refused (1150). Six that were right
   before are more than 1 % worse, all with parameters that replace each other, where the last digits decide (ExpDec3,
   ExpGrow, ExpGrow2, ExpAssoc). 272 miss by more than 1 % without any warning (654).
-- Speed: 5 to 8 times faster at 100,000 points (Gauss, Boltzmann, ExpDec1 to 3, Lorentz, Logistic). With 60 points all functions
-  together take about a third of the time. Slower than before by more than half: GaussMod (7 times, 9 ms), Asymptotic4,
-  GammaCDF, YldFert, LognormalCDF, and the functions that failed at once before (Beta, SRichards1 and 2, SWeibull1,
-  Belehradek, Weibull, BoxLucas2, Log2P1, Logarithm).
+- Speed: a long column is much faster (30,000 rows, a whole fit: Sine, SineSqr and SineDamp 0.4 to 0.6 s instead of 10
+  to 16 s, ECS 5 s instead of 350 s, Gauss 0.5 s instead of 2.8 s); the preview of these takes 0.1 to 1.2 s. With 60 points
+  all functions together take about half the time. Slower than before by more than half there: HVL (1.7 s instead of
+  0.05 s, since the usual start is followed to its end), VFT, Beta, SRichards1 and 2, BoxLucas2, GaussMod, SWeibull1,
+  Weibull and GCAS (all below 0.2 s). Timed on a loaded machine; 100,000 rows were not timed again after the review.
 
-Tests: `crates/fit/tests/start_values.rs`, `start_choice.rs`, a unit test in `choose.rs`.
+After the review two comparisons were run again, with the merged iteration rules. "Right" is within 0.1 % of the smallest
+sum of squares found, "silent" is more than 1 % above it without a warning.
+
+| | right | refused | silent | more than 1 % worse than before T749 |
+| --- | --- | --- | --- | --- |
+| 22,684 random fits up to 3000 rows, before T749 | 13,189 | 1054 | 485 | |
+| the same, now | 21,447 | 41 | 183 | 10, each with a warning |
+| 18,141 fits (options and global fits), before T749 | 14,031 | 466 | 508 | |
+| the same, now | 17,217 | 39 | 302 | 14 |
+
+Tests: `crates/fit/tests/start_values.rs`, `start_choice.rs`, `start_search.rs`, unit tests in `choose.rs` and
+`library.rs`, tests of the messages and sheets in `dialogs/fit.rs` and `fitting/more.rs`.
 
 ## Left
 
 - What the numbers cannot hold: exponentials without an offset of X far from zero, `b^x` in extreme units, polynomials at
   1e6 and above. The fit warns or refuses; fitting.md lists them.
 - A fit can end in a side minimum without a warning, mostly with sums of two peaks or terms. More trial shapes would help
-  CCE, ECS, Langevin, Carreau and similar functions.
+  CCE, ECS, GCAS, Pulse, Power1, SawtoothWave, Logistic5, Langevin, Carreau and similar functions.
 - ExpDec2, ExpDec3, ExpDecay2, ExpDecay3, ExpGro2 and ExpGrow2 can end with two equal terms, on ordinary data too, with a
   warning, as before. Their start follows Origin's file, so it was kept.
-- HVL can stop at the iteration limit, on ordinary data too; it needs better trials. VFT and SLogistic4 have a place with the
+- HVL can stop at the iteration limit, on ordinary data too; it needs better trials, which would also make it quicker. VFT and SLogistic4 have a place with the
   lower bound 0.
 - Older hand-written guesses that miss some data: LogNormal, Voigt, PsdVoigt1 and 2, RectHyperbola, Sine and SineSqr with
   uneven X.

@@ -4133,7 +4133,8 @@ chosen data column is a chart of its own.
 **Subgroups.** Measurements: a fixed size (the rows with a value are cut in order; a short last group stays), or a column
 of IDs (consecutive rows with the same ID are one subgroup, text or numbers). Attribute charts: one row is one subgroup,
 with a fixed size or a column of sizes; the C chart takes none. In the window the column is chosen in its own list; on
-the command line it is the last `--y` column, with `--subgroup-column`. I, MR and I-MR take single values only.
+the command line it is the last `--y` column, with `--subgroup-column`. I, MR and I-MR take single values only. A
+subgroup column that is also a data column is refused (Process Capability does the same).
 
 **Standard deviation** (`--method`). Automatic: R bar for Xbar-R and R, S bar for Xbar-S and S, the pooled deviation for
 the other subgroup charts, the mean moving range for single values. The formulas are those of section 36 (the same app),
@@ -4161,7 +4162,10 @@ to 4; moving average, EWMA and CUSUM test 1.
 number of failed points; the failed points per chart and test, in Origin's wording with runs as "16-20"; then per plot
 the sample number, the point, centre line and limits, and the marked failed points. One graph per column, its plots above
 one another: blue points, green centre line, red limits (limits and centre line in steps when the subgroup sizes differ)
-with their values right of the frame (those of the last sample, with three decimals or more), failed points red with the lowest number of the tests they fail above them.
+with their values right of the frame (those of the last sample; three decimals, more for a narrow range, fewer for
+values of five digits or more: seven digits in all while the range stays visible), failed points red with the lowest
+number of the tests they fail above them. The frames are narrowed, all alike, until the longest of these texts fits on the
+page (its width estimated as 0.6 of the font size per character).
 One undo step "Control chart".
 
 **Checked.** `crates/calc/tests/controlchart_reference.rs` against `tools/controlchart-ref.py` (numpy, a separate reading

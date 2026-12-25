@@ -27,6 +27,9 @@ is newer than Origin 2016.
 - After review: tied data give the same failed points when shifted by 1000; values equal up to rounding fail nothing;
   a subgroup of one has no limits on R and S charts; graph texts have three decimals or more; a historical value that
   the window hides is not used.
+- After the second review: the texts right of the frame stay on the page for long numbers (pictures of the whole page
+  looked at for values near 520, 2.5 million and 1000000 with a range of thousandths); a subgroup column that is also a
+  data column is refused (it gave an empty result, here and in Process Capability).
 
 ## What it does now
 
@@ -37,5 +40,5 @@ sigma, the choice of the standard deviation, the eight tests with their K, a res
 ## Left
 
 - I-MR-R/S, Zone, Z-MR, P and U diagnostics, multivariate charts, V-mask, stages, transformations, limits of one's own.
-- The title of a graph is centred by an estimate of its width. The names of the centre lines have no overbar.
+- The title of a graph is centred, and the room right of the frame sized, by an estimate of the text's width. The names of the centre lines have no overbar.
 - "Not measured" list of section 59.

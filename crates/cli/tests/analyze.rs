@@ -2757,6 +2757,10 @@ fn control_charts_run_from_the_command_line() {
     }
     let (ok, _, err) = argos(&[&base[..], &["--chart", "i-mr"]].concat());
     assert!(!ok && err.contains("leave out the subgroup column"), "{err}");
+    // Named twice, the column would be taken for the subgroups and leave no data.
+    let twice = ["analyze", "controlchart", file, "--y", "diameter,diameter", "--subgroup-column", "--no-graph"];
+    let (ok, out, err) = argos(&twice);
+    assert!(!ok && err.contains("also a data column"), "{out} {err}");
     // A CUSUM with a target makes no use of a historical mean.
     let cusum = [&base[..], &["--chart", "cusum", "--mean", "21", "--no-graph"]].concat();
     let (ok, out, err) = argos(&cusum);

@@ -37,6 +37,12 @@ const POINTS: Color = Color::rgb(31, 110, 220);
 const CENTER: Color = Color::rgb(0, 140, 70);
 const LIMIT: Color = Color::rgb(220, 50, 50);
 const FAILED: Color = Color::rgb(235, 45, 45);
+/// The size of the texts of the lines, and an upper estimate of the width of one of their characters (Arial's digits
+/// are 0.556 of the size).
+const SIDE_PT: f64 = 14.0;
+const CHAR_EM: f64 = 0.6;
+/// Where the texts start, as a part of the frame's width.
+const SIDE_X: f64 = 1.01;
 
 /// What a panel of a control chart draws beside its plots: the range of the vertical axis, the names and values of
 /// the lines right of the frame, the title above it and the numbers of the tests above failed points.
@@ -44,6 +50,8 @@ const FAILED: Color = Color::rgb(235, 45, 45);
 pub(super) struct ControlLook {
     y_range: (f64, f64),
     side: Vec<(f64, String, Color)>,
+    /// The characters of the longest such text of all plots of the graph: they share their width.
+    side_chars: usize,
     title: Option<String>,
     /// Plots drawn as steps (limits and centre lines that differ between subgroups).
     steps: Vec<usize>,
@@ -62,18 +70,19 @@ impl ControlLook {
         let (lo, hi) = self.y_range;
         l.y_axis.min = Some(lo);
         l.y_axis.max = Some(hi);
-        // Room for the texts of the lines.
-        l.frame.width *= 0.86;
+        // Room on the page for the texts of the lines: the frame is narrower for long ones.
+        let room = side_width(self.side_chars);
+        l.frame.width = (l.frame.width * 0.86).min((0.995 - l.frame.left - room) / SIDE_X);
         for &i in &self.steps {
             if let Some(p) = l.plots.get_mut(i) {
                 p.line.connect = Connect::StepHorizontalCenter;
             }
         }
         for (value, text, color) in &self.side {
-            let mut font = Font::new("Arial", 14.0);
+            let mut font = Font::new("Arial", SIDE_PT);
             font.color = *color;
             let y = (hi - value) / (hi - lo);
-            l.labels.push(TextLabel::new(text.clone(), 1.01, y, font));
+            l.labels.push(TextLabel::new(text.clone(), SIDE_X, y, font));
         }
         if let Some(title) = &self.title {
             let lines = title.lines().count() as f64;
@@ -98,6 +107,11 @@ impl ControlLook {
             };
         }
     }
+}
+
+/// The estimated width of a text right of the frame, as a part of the page's width.
+fn side_width(chars: usize) -> f64 {
+    chars as f64 * CHAR_EM * SIDE_PT / (crate::template::ORIGIN_PAGE_IN.0 * 72.0)
 }
 
 /// The subgroups of measurements: the finite values and the size of each subgroup.
@@ -156,12 +170,15 @@ fn counts(
     Ok((counts, sizes))
 }
 
-/// A limit or centre value as the graph writes it: three decimals, more for a chart with a narrower range.
+/// A limit or centre value as the graph writes it: three decimals, more for a chart with a narrower range, and fewer
+/// for a value of five digits or more (seven digits in all, as long as the range is still told apart).
 fn line_value(v: f64, spread: f64) -> String {
     if !(spread.is_finite() && spread > 0.0) || v.abs() >= 1e9 {
         return num(v);
     }
-    let decimals = ((-spread.log10()).ceil() as i32 + 1).clamp(3, 12) as usize;
+    let digits = if v == 0.0 { 1 } else { v.abs().log10().floor() as i32 + 1 };
+    let needed = (-spread.log10()).ceil() as i32 + 1;
+    let decimals = needed.max((7 - digits).min(3)).clamp(0, 12) as usize;
     let text = format!("{v:.decimals$}");
     let text = if text.contains('.') { text.trim_end_matches('0').trim_end_matches('.') } else { &text };
     if text == "-0" { "0".into() } else { text.to_string() }
@@ -279,6 +296,7 @@ fn layer_of(panel: &Panel, c: &Chart, label: &str, name: &str, sheet: &mut Vec<S
         control: Some(Box::new(ControlLook {
             y_range: range,
             side,
+            side_chars: 0,
             title: None,
             steps: if c.unequal { vec![center_plot, step_lcl, step_ucl] } else { Vec::new() },
             labels: labelled.zip(marks_column),
@@ -448,6 +466,12 @@ pub(super) fn run(
         let label = format!("{} chart of {}", kind.name(), input.name);
         let mut panels: Vec<XyGraph> =
             c.panels.iter().map(|p| layer_of(p, c, &label, &input.name, &mut sheet)).collect();
+        // Plots above one another keep their frames as wide as each other.
+        let texts = panels.iter().filter_map(|p| p.look.control.as_ref()).flat_map(|l| l.side.iter());
+        let longest = texts.map(|(_, t, _)| t.chars().count()).max().unwrap_or(0);
+        for look in panels.iter_mut().filter_map(|p| p.look.control.as_mut()) {
+            look.side_chars = longest;
+        }
         if let Some(first) = panels.first_mut()
             && let Some(look) = &mut first.look.control
         {
@@ -474,4 +498,71 @@ pub(super) fn run(
     }
     let mut graphs = if spec.graph { graphs } else { Vec::new() }.into_iter();
     Ok(Output { table: Some(table), on_sheet: sheet, notes, graph: graphs.next(), more_graphs: graphs.collect() })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn line_values_have_at_most_seven_digits_unless_the_range_needs_more() {
+        assert_eq!(line_value(520.344, 16.0), "520.344");
+        assert_eq!(line_value(5.011, 0.023), "5.011");
+        assert_eq!(line_value(25358.23456, 9.0), "25358.23");
+        assert_eq!(line_value(2_715_237.838, 450_000.0), "2715238");
+        assert_eq!(line_value(1_000_000.003_2, 0.01), "1000000.003");
+        assert_eq!(line_value(0.0, 3.0), "0");
+    }
+
+    #[test]
+    fn the_texts_of_the_lines_stay_on_the_page() {
+        // Values near 500, near 2.5 million, and near a million with a range of thousandths (long texts).
+        for (mean, sd) in [(520.0, 4.0), (2.5e6, 6e4), (1e6, 1e-3)] {
+            let mut p = Project::new();
+            let book = p.add_workbook("chart");
+            let y = (0..40).map(|i| mean + sd * (f64::from(i) * 1.7).sin()).collect();
+            let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(y)).unwrap();
+            let spec = ControlChartSpec {
+                options: ControlOptions { chart: ChartType::Imr, ..Default::default() },
+                ..Default::default()
+            };
+            let request = Request { columns: vec![y], rows: RowRange::All, tool: Tool::ControlChart(spec) };
+            let made = p.analyze(&request).unwrap().new_graph.unwrap();
+            let graph = p.graph(made).unwrap();
+            assert_eq!(graph.page.width_pt, crate::template::ORIGIN_PAGE_IN.0 * 72.0);
+            let mut widths = Vec::new();
+            for l in &graph.layers {
+                let side: Vec<&TextLabel> = l.labels.iter().filter(|t| t.x == SIDE_X).collect();
+                assert_eq!(side.len(), 3);
+                for t in side {
+                    let end = l.frame.left + l.frame.width * t.x + side_width(t.text.chars().count());
+                    assert!(end <= 1.0, "{mean}: {} ends at {end}", t.text);
+                }
+                widths.push(l.frame.width);
+                assert!(l.frame.width > 0.5, "{}", l.frame.width);
+            }
+            assert_eq!(widths[0], widths[1], "stacked plots are as wide as each other");
+        }
+    }
+
+    #[test]
+    fn a_data_column_cannot_be_its_own_subgroup_column() {
+        let mut p = Project::new();
+        let book = p.add_workbook("chart");
+        let values = vec![1.0, 2.0, 3.0, 4.0, 5.0, 7.0];
+        let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(values)).unwrap();
+        for tool in [
+            Tool::ControlChart(ControlChartSpec { last_column: true, ..Default::default() }),
+            Tool::ControlChart(ControlChartSpec {
+                options: ControlOptions { chart: ChartType::P, ..Default::default() },
+                last_column: true,
+                ..Default::default()
+            }),
+            Tool::Capability(crate::analysis::CapabilitySpec { subgroup_column: true, ..Default::default() }),
+        ] {
+            let request = Request { columns: vec![y, y], rows: RowRange::All, tool };
+            let err = p.analyze(&request).unwrap_err().to_string();
+            assert!(err.contains("also a data column"), "{err}");
+        }
+    }
 }

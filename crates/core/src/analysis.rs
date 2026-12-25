@@ -3357,6 +3357,14 @@ impl Project {
             Tool::ControlChart(s) if s.last_column && request.columns.len() >= 2 => request.columns.last().copied(),
             _ => None,
         };
+        // A column that is its own subgroup column would be left without any data.
+        if let Some(id) = id_column
+            && request.columns[..request.columns.len() - 1].contains(&id)
+        {
+            return Err(AnalysisError::BadOption(
+                "the subgroup column is also a data column: choose the data column(s), then another column".into(),
+            ));
+        }
         let capability_ids: Option<Vec<Option<String>>> = id_column.map(|id| {
             sheet.column(id).map_or_else(Vec::new, |c| (0..c.len()).map(|r| survival::group_cell(c, r)).collect())
         });

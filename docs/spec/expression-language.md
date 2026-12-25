@@ -57,7 +57,7 @@ Arguments are numbers. Names are case-insensitive.
 | Several values | `min(a,b,...)`, `max(a,b,...)`: two or more arguments, elementwise |
 | Special | `erf`, `erfc`, `gamma`, `lgamma` (log of the absolute value), `beta(a,b)`, `j0`, `j1` (Bessel, first kind), `heaviside` (1 for x >= 0 else 0); T786 (3.2): inverse error, incomplete gamma and beta, polygamma, `jn`, `y0`, `y1`, `yn`, the `bessel_...`, `airy_...`, `kelvin_...`, `elliptic_integral_...` functions, integrals, `jacobian_theta`, `lambertW` |
 | Distributions | T786 (3.2): cumulative `...cdf`, density `...pdf`, inverse `...inv`, and `prob`, `invprob`, `invt`, `invf`, `ttable`, `ftable` |
-| Missing, branching | `na()` (a missing value), `isna(x)` (1 or 0), `ifelse(c,a,b)` (also `if`) |
+| Missing, branching | `na()` (a missing value), `isna(x)` (1 or 0), `ifelse(c,a[,b])` (also `if`), `ifs`, `switch`, `ifna`, `iferror` (3.3) |
 | Statistics of a column | `total`, `mean`, `median`, `sd` (`stddev`; sample, n-1), `var`, `count`, `min`, `max`, `first`, `last`, `product` (T785) (`sum` and `count` as Origin, see below); more under Column functions (T808) |
 
 Statistics take one argument that is a column, a row range, or a calculation that reads a column (`total(col(A)*2)`): `mean(col(A))`, `sd(col(A)[1:10])`, `max(col(B))`. `min`/`max` with exactly one argument that has a value for every row are statistics; with one plain number they return it. A statistic whose bounds do not depend on the row is computed once, so `col(B) - mean(col(B)[1:10])` costs one pass. Moving windows such as `mean(col(A)[i-3:i+3])` are recomputed per row (cost proportional to the window). Missing values are skipped by statistics. `stddevp` is the population standard deviation (divisor n; Origin `stddevp` agrees to 1e-12) and `sem` is `sd/sqrt(n)` (**[choice]**: Origin has no `sem` formula function).
@@ -65,7 +65,7 @@ Statistics take one argument that is a column, a row range, or a calculation tha
 | Group | Functions |
 |---|---|
 | Whole column in, column out | `cumsum(col(A))` running sum; `diff(col(A))` forward difference (row i holds A[i+1]-A[i], the last row is missing); `shift(col(A), n)` row i holds A[i-n], rows that fall off the ends are missing; `rank(col(A))` ascending rank, ties share the average rank, missing stays missing |
-| Date and time | `date(y,m,d)` (impossible date: missing), `time(h,m,s)` (fraction of a day, not wrapped), `now()`, `today()`, `year`, `month`, `day`, `weekday` (0 = Sunday) of a date number; `hour`, `minute`, `second` of its time of day (T239); all seven give -1 for a missing input or a number without a date or time (T262, below) |
+| Date and time | `date(y,m,d)` (impossible date: missing), `time(h,m,s)` (fraction of a day, not wrapped), `now()`, `today()`, `year`, `month`, `day`, `weekday` (0 = Sunday) of a date number; `hour`, `minute`, `second` of its time of day (T239); all seven give -1 for a missing input or a number without a date or time (T262, below); texts of dates, weeks, differences and names in 3.3 |
 | Random | `rnd()` uniform in [0,1), `grnd()` standard normal; a new draw in every row; `Expr::eval_rows_seeded` / `compile_seeded` fix the seed for tests |
 | Lookup | `lookup(x, xcol[, ycol])` compares texts (see "Measured sweep" below); `cell(r, c)` the value at 1-based row `r` and column position `c` (both rounded; outside the sheet: missing) |
 | Other | `distance(x1,y1,x2,y2)` Euclidean, `distance3d`, `haversinedistance` (T785); `fact(n)` factorial of the whole part (negative, missing or above 170: missing) |
@@ -478,6 +478,80 @@ whole-number arguments with a fraction; the factor of `bessel_k_nu_scaled`; the 
 there: complex arguments (`erfi`, `besselj` and the like take them in Origin), the kernel densities `ksdensity`,
 `ks2density`, `ks2d`, and the estimates `gamfit`, `wblfit`.
 
+### 3.3 Text, date and logical functions after OriginLab's function reference (T809)
+
+The rules follow OriginLab's published pages (`https://docs.originlab.com/labtalk/ref/<name>-func/`, December 2026;
+many are newer than Origin 2016) and the examples printed there come out, except where noted
+(`crates/expr/tests/text_date_functions.rs`; weeks, days of the year and `datedif` also against Python's
+`datetime`, `tests/fixtures/calendar.tsv`). Where Origin 2016 was measured (`expr_strings`, `expr_date`), that wins.
+**[choice]** marks what is Argos's.
+
+**Changed functions.**
+
+- `trim(s[,n])`: n = 0 (default) takes the spaces at both ends away and leaves one between words; n = 1 removes every space.
+- `value(s[,decimal])`: a number that may be followed by `%` or a unit prefix `a f p n u µ m k M G T P E`, also
+  after a space (Origin 2016 gives -1 for `-1e3 m`). `decimal` 1 reads a comma as the decimal separator and periods
+  between groups of three digits (`value("12,3",1)` = 12.3). Without `decimal` a comma makes the text no number, as
+  Origin 2016 gives for a cell holding `1,234`; the current page prints `value("1,071")` = 1071, which Argos gives only
+  as `value("1,071",0)` **[choice]**. An empty text is 0.
+- `weekday(d[,n])`: n = 0 Sunday 0 to 6 (default), 1 Sunday 1 to 7 (Origin 2016 too), 2 Monday 0 to 6, 3 Monday 1 to 7.
+- `hour(d[,elapsed])`, `minute(d[,elapsed])`, `second(d[,n[,elapsed]])`: `elapsed` 1 counts all hours, minutes or
+  seconds of a duration (negative: -1 **[choice]**); n = 0 gives the seconds with all their digits. Origin 2016 has
+  no `elapsed` (the column is empty; `known` cases).
+- `if(c,a[,b])` / `ifelse`: without `b`, or with `if(c,a,)`, a missing value, or an empty text when `a` is a quoted text
+  or a `$` read. Origin 2016 column formulas have neither.
+
+**Logic.** `ifs(c1,v1,c2,v2,...)` gives the value of the first true condition (missing or empty when none is);
+`switch(x,v1,r1,...[,default])` compares as `==` does (texts without case); `ifna(v,other)` and `iferror(v,other)` give
+`other` when `v` is missing, `--` or empty (Argos has no formula errors of its own, so the two are one). In `ifs`
+and `switch` only the chosen value is computed and every column named is a dependency. `switch` computes `x` once a
+row; a number compared with a text is compared as the text it is written as **[choice]**. `ifna(v,other)$` and
+`iferror(v,other)$` give the text of the value: a text column's cells as they are, a number with 14 significant digits
+as `text(v,"")` writes it (OriginLab's picture of `IfNA(A/B,"missing")$` shows 1.9185723764268), so a date is its date
+number; a missing value is `--`.
+
+**Date and time texts.** `date(text[,format])` and `time(text[,format])`: the format is a string of Origin's
+specifiers (`d dd ddd dddd D M MM MMM MMMM q yy yyyy h hh H HH m mm s ss # t tt`, `'...'` literal) or, for `date`,
+1 (`MM/dd/yyyy`, the default), 2 (`dd/MM/yyyy`), 3 (`yyyy/MM/dd`). Two-digit years below 45 are 20xx. A time may follow
+a date, after white space; `/`, `-` and `.` stand for each other **[choice]**. Fields written together (`HHmmss`,
+`yyyyMMdd`) are read at their own widths, and such a run must be there whole **[choice]**. With `ss.##` the fraction
+may be left out. A text that does not fit is missing, as is a number. OriginLab's examples also write times and
+date-times without quotes (`time(20:50:25)`, `time(35:400:500)`, `date(28/1/1986 13:13, 2)`): Argos refuses those and
+says to write them in quotes.
+`date(3/5/2014)` without quotes is read as the date text, as OriginLab writes it. Not supported: the format numbers of
+Column Properties in `time` (`"12"`), and Windows regional settings (the default is fixed).
+`date2str(d,format)` and `time2str(d,format)` write a date number by the rules measured for the display of Date and
+Time columns ([workbook model](workbook-model.md); the two functions themselves were not measured): rounded to the last
+digit shown (whole seconds without `#`, at most six decimals), then cut into fields; the date is that of the whole part,
+so a time just before midnight is `24:00:00`; without date specifiers a number below 240 days counts all its hours
+(`25:30`) and a negative one has a minus sign; `DDD` is the whole days. A number below 1 has no date (with date
+specifiers the result is empty) **[choice]**.
+
+**Parts and differences.** `weeknum(d[,n1,n2])` (n1 2: weeks start on Monday; n2 2: week 1 has four days of the
+year), `quarter(d)`, `datepart(part,d[,n])` (`yyyy q m y d ww w h n s ms do to dyt`, the part also without quotes; `s`
+is whole seconds **[choice]**), `datedif(start,end,unit)` (`Y M D MD YM`; missing when `end` is before `start`; `MD`
+counts from the start day in the month before the end, or from that month's end when it is shorter **[choice]**),
+`monthname(d[,n])`, `weekdayname(d[,n1,n2])`, `yearname(d[,n])`, `unixtime(t[,offset,back])` (offset in hours east of
+UTC **[choice]**), `addday(col)` (a day added each time a value is below the one before **[choice]**). A number without
+a date gives -1 (`monthname`, `yearname`: the text `-1`; `weekdayname`: a weekday number in the numbering n2, else
+empty).
+
+**Search and test.** `between(s,from,to)`, `comparenocase(s,t)` (-1, 0, 1), `findoneof(s,set)` (0: none),
+`getat(s,n)` (a code), `gettoken(s,n,delimiter)`, `matchbegin` / `matchend(s,pattern[,start,case])` (`*` takes as
+little as it can, `?` one character; positions of the first and last character that is not a wildcard; -1: none; case
+ignored unless `case` is 1), `spanincluding`, `spanexcluding(s,set)`, `stripleading(s)` (a number, one letter or a
+bullet followed by white space, `)`, or `.` / `:` and white space; a number also by `-` and white space, as in the
+page's picture), `numbervalue(s[,decimal[,group]])` (a trailing `%`
+divides by 100 **[choice]**), `isempty(s)` and `istext(s)`. Argos keeps no difference between an empty numeric cell
+and a missing value, so `isempty` of either is 1 and `istext` too (Origin's page: `--` is not empty) **[choice]**;
+`col(A)$` of a missing number is the text `--`, which is not empty.
+
+**Not the same: `token`.** `token(s,n)` stays Argos's own (T430, word `n` of letters and digits, -1 the last), which
+Flash Fill's formulas use. Origin's `Token(s,n[,delimiter])` splits at white space (or a delimiter code), counts 0 as
+the last and -1 as the second to last. `gettoken` is Origin's.
+
+Not measured in Origin: everything in this section that the sweep did not cover, `trim` of spaces between words among it.
+
 ### Text values and string functions
 
 Origin measured with `tools/origin-ref/run-labtalk-lines.ps1` (probes `re-workspace/scratch/expr-funcs2/c1` to `c7`, local only): a Text & Numeric column A filled with `Hello`, `  World  `, `abcabc`, 12.5, an empty text, `Hello World`, 42, a missing value and `-1e3`, then `col(X)=<formula>` in other columns; the results were read back cell by cell. What came out, and what Argos does:
@@ -493,7 +567,7 @@ Origin measured with `tools/origin-ref/run-labtalk-lines.ps1` (probes `re-worksp
 | `col(A)$ < col(B)$` | missing | same |
 | `left(s,n)`, `right(s,n)` | first and last n characters; n = 0 or negative gives an empty text | same |
 | `mid(s,start,n)`, `mid(s,start)` | 1-based; start below 1 counts as 1 (`mid(s,0,3)` is `mid(s,1,3)`); without n, to the end | same |
-| `len(s)`, `upper(s)`, `lower(s)`, `trim(s)` | `len` of an empty text is 0; `trim` cuts both ends | same |
+| `len(s)`, `upper(s)`, `lower(s)`, `trim(s[,n])` | `len` of an empty text is 0; `trim` cuts both ends | same; spaces between words as in 3.3 |
 | `find(s,part[,start])` | 1-based position, -1 when absent, case matters, `start` 1-based and inclusive | same |
 | `search(s,part[,start])` | the same ignoring case | same |
 | `replace(s,pos,n,new)` | `replace("Hello",2,2,"ZZ")` is `HZZlo`; a `pos` past the end changes nothing | same |
@@ -502,7 +576,7 @@ Origin measured with `tools/origin-ref/run-labtalk-lines.ps1` (probes `re-worksp
 | `NumExtract(s[,count[,decimal]])` | Origin 2026 SR1 (T265, from OriginLab's reference page; not in Origin 2016, unmeasured): the `count`-th run of number characters as text (1 the first, the default; 0 the last; empty text when there is none). Digits, and the decimal separator between two digits: the period, or the comma when `decimal` is 1. A `-` is not a sign: `NumExtract("Jan-12")` is `12`, `NumExtract("1-413-586-2013",2)` is `413`, `NumExtract("abcd12,343",1,1)` is `12,343` | wrap in `value()` for the number |
 | `token(s, n)` | Argos's own (T430, for Flash Fill; not an Origin function): word `n` of `s`, a word being a run of letters and digits; a negative `n` counts from the end (-1 the last); empty text for 0, a fraction or no such word. `token("Smith, John A.", 2)` is `John`, `token("2024-03-17", -1)` is `17` | used by Flash Fill's formulas |
 | `NumBreak(s[,offset[,decimal]])` | Origin 2026 SR1 (T265, as above): from the 1-based `offset` (default 1), the 1-based position of the first character whose kind (number or not) differs from the one at `offset`; 0 when none, or when `offset` is past the end. `NumBreak("Club45North")` 5, with offset 5: 7, with offset 7: 0. OriginLab's page also shows -1 for one no-change case while its Return section says 0; Argos gives 0 | same |
-| `value(s)` | the number in a text, missing for `Hello` | same (missing when there is no number) |
+| `value(s[,decimal])` | the number in a text, missing for `Hello`, `12.5v`, `42y` and `1,234`; -1 for `-1e3 m` (`expr_strings`) | same (3.3) |
 | `text(x)`, `text(x,fmt)` | in measured General columns, `fmt` `*` or none: general; empty: `@SD` significant digits (default 14); `*n`: n significant digits; `.n`: n decimals; `E*n`: engineering with a unit prefix; a missing value is `--` | same for these forms at default settings; an omitted format on a direct numeric column/cell uses its column format; other format codes give the general form (Origin returned the code itself or an odd number) |
 
 How general-format `text(x)` writes numbers (General source column, literal/arithmetic default, or explicit `*`): up to five decimals with trailing zeros dropped (`3.14159`, `1234.5678`, `0.00123`), `E` form from the exponent -4 downward and for seven or more integer digits that do not round-trip (`1.23456E-4`, `1.23457E6`, `1E15`; 1000000 stays `1000000`). `*3`: `3.14`, `1.23E+03`, `-42.0`, `1.00E+10`, `0.00`. `.2`: `1234.57`, `1.23E-04`, `-42.00`. `E*3`: `1.23k`, `12.3k`, `1.23m`, `-500m`, `10.0G`. Halves round away from zero. Where the exponent thresholds between the measured points are unknown they were chosen to reproduce every measured value (`crates/expr/src/text.rs`, test `text_of_numbers_matches_origin_formats`).

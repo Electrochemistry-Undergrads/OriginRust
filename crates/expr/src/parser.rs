@@ -20,6 +20,7 @@ use crate::error::ExprError;
 use crate::eval::grow_stack;
 use crate::funcs::{Agg, BinOp, Func, Resolved, VecFn, resolve};
 use crate::lexer::{Tok, Token, lex};
+use crate::logic;
 use crate::stats_fn::ColumnFn;
 use crate::text::StrFn;
 
@@ -229,7 +230,19 @@ impl Parser {
             let pos = self.advance().pos;
             return Node::new(Kind::Text(Box::new(node)), pos);
         }
-        if matches!(&node.kind, Kind::Call { func: Func::Str(f), .. } if f.returns_text()) && self.eat(&Tok::Dollar) {
+        let text_call = match &node.kind {
+            Kind::Call { func: Func::Str(f), .. } => f.returns_text(),
+            Kind::Call { func: Func::IfElse | Func::Switch, .. } => true,
+            _ => false,
+        };
+        // `ifna(v, other)$` is the text of the value, a number too (OriginLab's page), with the 14 digits its
+        // picture shows: that of `text(v, "")`.
+        if matches!(node.kind, Kind::Call { func: Func::IfNa, .. }) && matches!(self.peek_tok(), Tok::Dollar) {
+            let pos = self.advance().pos;
+            let format = Node::new(Kind::Str(String::new()), pos)?;
+            return Node::new(Kind::Call { func: Func::Str(StrFn::Text), args: vec![node, format] }, pos);
+        }
+        if text_call && self.eat(&Tok::Dollar) {
             // The call already produces text; accept Origin's string-result suffix without
             // converting a numeric function or changing the existing unsuffixed syntax.
             return Ok(node);
@@ -440,20 +453,39 @@ impl Parser {
         let mut args = Vec::new();
         if !self.eat(&Tok::RParen) {
             loop {
+                // `if(c, a, )` leaves the last argument out (OriginLab's page).
+                let empty = args.len() == 2
+                    && (name.eq_ignore_ascii_case("if") || name.eq_ignore_ascii_case("ifelse"))
+                    && matches!(self.peek_tok(), Tok::RParen);
+                if empty {
+                    self.advance();
+                    break;
+                }
                 args.push(self.ternary()?);
                 if self.eat(&Tok::Comma) {
                     continue;
+                }
+                // `time(20:50:25)` of OriginLab's examples: a time is read as a text only.
+                if (name.eq_ignore_ascii_case("date") || name.eq_ignore_ascii_case("time"))
+                    && matches!(self.peek_tok(), Tok::Colon | Tok::Num(_))
+                {
+                    let what = "write a time, or a date with a time, in quotes, such as time(\"20:50:25\")";
+                    return Err(ExprError::at(self.peek().pos, what));
                 }
                 self.expect(Tok::RParen, "after argument list")?;
                 break;
             }
         }
+        logic::written_arguments(&name, &mut args)?;
         match resolve(&name, args.len()) {
             Resolved::Found(mut func, canonical) => {
                 // `date` and `time` ignore a minus sign in front of a column (measured: `time(29, -col(B), 0)`
                 // adds the minutes of B), which `-col(B)*1` or `0-col(B)` do not.
-                if matches!(canonical, "date" | "time") {
+                if matches!(canonical, "date" | "time") && args.len() == 3 {
                     args = args.into_iter().map(date_argument).collect::<Result<_, _>>()?;
+                }
+                if matches!(func, Func::IfElse | Func::Ifs | Func::Switch) {
+                    return logic::lower(func, canonical, args, pos);
                 }
                 // `min(col(A))`, and `min(abs(col(A)))`, are column statistics, not the identity.
                 if let Func::MinMax { max } = func

@@ -132,4 +132,5 @@ pub mod wavelet;
 pub mod worksheet_color;
 pub mod worksheet_fonts;
 pub mod worksheet_image;
+pub mod xyz_gridding;
 pub mod xyz_options;

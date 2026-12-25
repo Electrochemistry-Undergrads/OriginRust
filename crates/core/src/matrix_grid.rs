@@ -124,6 +124,17 @@ fn invalid(message: impl Into<String>) -> MatrixError {
     MatrixError::Invalid(message.into())
 }
 
+/// Whether Automatic takes a regular conversion as it is: at least half of its cells have a value.
+fn fills_its_grid(m: &MatrixSheet) -> bool {
+    2 * m.values().iter().filter(|v| v.is_finite()).count() >= m.rows * m.cols
+}
+
+/// The columns and rows of the regular grid Automatic would use for these columns; `None` when it would grid
+/// them as scattered points.
+pub fn regular_grid_of(x: &[f64], y: &[f64], z: &[f64]) -> Option<(usize, usize)> {
+    xyz_to_matrix(x, y, z, "M").ok().filter(fills_its_grid).map(|m| (m.cols, m.rows))
+}
+
 /// Grids XYZ columns; returns the matrix and the method used (for Automatic the one chosen).
 pub fn xyz_gridding(
     x: &[f64],
@@ -158,7 +169,7 @@ pub fn xyz_gridding(
     };
     let method = match opts.method {
         GridMethod::Auto => match regular() {
-            Ok(m) if 2 * m.values().iter().filter(|v| v.is_finite()).count() >= m.rows * m.cols => {
+            Ok(m) if fills_its_grid(&m) => {
                 return xyz_gridding(x, y, z, &GridOptions { method: GridMethod::Regular, ..*opts }, name);
             }
             _ => GridMethod::RenkaCline,
@@ -277,6 +288,65 @@ pub fn tps_to_matrix(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn grid(x: &[f64], y: &[f64], z: &[f64], opts: GridOptions) -> (MatrixSheet, GridMethod) {
+        xyz_gridding(x, y, z, &opts, "M").unwrap()
+    }
+
+    #[test]
+    fn automatic_takes_a_regular_grid_as_it_is_and_grids_scattered_points() {
+        let (x, y, z) = ([1.0, 2.0, 1.0, 2.0], [5.0, 5.0, 7.0, 7.0], [1.0, 2.0, 3.0, 4.0]);
+        let (m, method) = grid(&x, &y, &z, GridOptions::default());
+        assert_eq!((method, m.cols, m.rows, m.value(1, 1)), (GridMethod::Regular, 2, 2, 4.0));
+        assert_eq!(regular_grid_of(&x, &y, &z), Some((2, 2)));
+        // Points on a line across a grid fill too little of it.
+        let d = [0.0, 1.0, 2.0, 3.0, 4.0];
+        assert_eq!(regular_grid_of(&d, &d, &d), None);
+        let (x, y, z) = ([0.0, 1.0, 0.0, 1.0, 0.4], [0.0, 0.0, 1.0, 1.0, 0.7], [0.0, 1.0, 2.0, 3.0, 1.8]);
+        assert_eq!(grid(&x, &y, &z, GridOptions::default()).1, GridMethod::RenkaCline);
+    }
+
+    #[test]
+    fn duplicates_are_replaced_as_chosen() {
+        let (x, y, z) = ([0.0, 1.0, 0.0, 1.0, 1.0], [0.0, 0.0, 1.0, 1.0, 1.0], [0.0, 1.0, 2.0, 3.0, 9.0]);
+        for (duplicates, corner) in
+            [(Duplicates::Mean, 6.0), (Duplicates::Sum, 12.0), (Duplicates::Minimum, 3.0), (Duplicates::Maximum, 9.0)]
+        {
+            for method in [GridMethod::Regular, GridMethod::Nearest] {
+                let opts = GridOptions { method, duplicates, cols: 2, rows: 2, ..GridOptions::default() };
+                assert_eq!(grid(&x, &y, &z, opts).0.value(1, 1), corner, "{duplicates:?} {method:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn ranges_restrict_the_points_and_the_matrix_and_bad_ones_are_refused() {
+        let (x, y, z) = ([0.0, 1.0, 2.0, 10.0], [0.0, 1.0, 2.0, 0.0], [1.0, 2.0, 3.0, 99.0]);
+        let opts = GridOptions {
+            method: GridMethod::Nearest,
+            cols: 3,
+            rows: 2,
+            x_range: Some((-1.0, 3.0)),
+            ..GridOptions::default()
+        };
+        let m = grid(&x, &y, &z, opts).0;
+        assert_eq!((m.x_from, m.x_to, m.y_from, m.y_to), (-1.0, 3.0, 0.0, 2.0));
+        assert!(m.values().iter().all(|&v| v < 99.0));
+        let bad = GridOptions { x_range: Some((1.0, 1.0)), ..opts };
+        assert!(xyz_gridding(&x, &y, &z, &bad, "M").is_err());
+        let none = GridOptions { x_range: Some((20.0, 30.0)), ..opts };
+        assert!(xyz_gridding(&x, &y, &z, &none, "M").is_err());
+    }
+
+    #[test]
+    fn large_offsets_do_not_join_different_places() {
+        // The relative tolerance would join everything at 1E9.
+        let x: Vec<f64> = [0.0, 1.0, 0.0, 1.0, 0.5].iter().map(|v| v + 1e9).collect();
+        let (y, z) = ([0.0, 0.0, 1.0, 1.0, 0.4], [0.0, 1.0, 2.0, 3.0, 1.3]);
+        let opts = GridOptions { method: GridMethod::RenkaCline, cols: 3, rows: 3, ..GridOptions::default() };
+        let m = grid(&x, &y, &z, opts).0;
+        assert_eq!((m.value(0, 0), m.value(2, 2)), (0.0, 3.0));
+    }
 
     /// Origin's `xyz_tps` gives the same numbers for a missing Z as for a Z of 0 (measured).
     #[test]

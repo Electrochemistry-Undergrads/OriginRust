@@ -154,3 +154,23 @@ fn the_boundary_is_that_of_the_points() {
     assert!(b.holds(1.0, 0.1) && b.holds(5.0, 0.5) && b.holds(0.0, 0.0));
     assert!(!b.holds(6.0, 0.6) && !b.holds(-0.1, 0.0));
 }
+
+#[test]
+fn factors_beyond_64_neighbours_are_used() {
+    // A 10 x 10 lattice with a bump: the surface must depend on q above 64.
+    let points: Vec<(f64, f64, f64)> = (0..100)
+        .map(|i| {
+            let (x, y) = ((i % 10) as f64, (i / 10) as f64 + 0.01 * (i % 3) as f64);
+            (x, y, (-((x - 4.0) * (x - 4.0) + (y - 5.0) * (y - 5.0)) / 4.0).exp())
+        })
+        .collect();
+    let at = |q| Surface::new(&points, Method::Shepard { q, w: 9 }, 1).unwrap().at(4.3, 5.2);
+    assert!((at(64) - at(99)).abs() > 1e-9);
+}
+
+#[test]
+fn kriging_with_a_small_radius_and_many_points_is_refused_rather_than_endless() {
+    let points: Vec<(f64, f64, f64)> = (0..2500).map(|i| ((i % 50) as f64, (i / 50) as f64, 1.0)).collect();
+    let method = Method::Kriging { lambda: 1.0, radius: 1.0, min_points: 2 };
+    assert!(matches!(Surface::new(&points, method, 10_000), Err(GridError::TooMuchWork)));
+}

@@ -166,8 +166,7 @@ give 52.5). Argos refuses points that do not fall on the grid with an error that
 (Origin, given scattered points, makes a grid of its own with a guessed size that has no meaning; this was
 measured for one set and is not copied).
 
-Of Origin's other gridding methods Argos has the thin plate spline (below); Renka-Cline, Shepard and Sparse are
-not implemented (T789), and their cases in `cases/matrix_grid.json` are listed as known.
+Argos's other gridding methods are in section 5b.
 Contour plots of scattered points need no matrix (section 6, "From XYZ columns").
 
 ### Thin plate spline (Origin's `xyz_tps`), measured 2026-12-22
@@ -192,7 +191,37 @@ number is next to 0), so it is part of the bounding box and of the spline; Argos
 six sets with missing Z (`noz0` to `noz5`, made after the rule was found, 1 to 5 missing) is bit for bit its Z
 for the same sets with 0 written in; four of them are listed as known only for the residual above. A point with a missing X or Y is left out by Argos, but not by Origin,
 whose results for such data we did not reproduce (its bounding box is the minimum and maximum of each column on
-its own; T789).
+its own).
+
+## 5b. Gridding of scattered points (T789)
+
+Code: `crates/calc/src/gridding.rs` (the surfaces), `crates/core/src/matrix_grid.rs` (data, grid, options). Every
+method works with X and Y scaled to 0..1 by the ranges of the data. A grid of `cols` x `rows` nodes spans the data
+(or the X and Y ranges given, which also drop the points outside). Default 20 x 20, thin plate spline 35 x 35. A
+point without X, Y or Z is left out (the thin plate spline takes a missing Z as 0).
+
+| Method | What it is | Compared with |
+|---|---|---|
+| Sparse | A point fills a cell only when it lies exactly on a node; the nodes are made by adding the step again and again. Without a size Argos takes the grid of the data (the regular conversion) | Origin's `xyz_sparse` |
+| Renka-Cline | Delaunay triangles; the gradient at a point from a weighted quadratic fit (9 neighbours set the radius); a Clough-Tocher cubic on each triangle; outside, the tangent plane at the nearest point of the border | Origin's `xyz_renka` |
+| Shepard | Modified Shepard with quadratic nodal functions; q = 13 and w = 19 neighbours set the radii. OriginLab's dialog page says 18 and 9; Origin's numbers fit 13 and 19 | Origin's `xyz_shep` |
+| Thin plate spline | section 5 | Origin's `xyz_tps` |
+| Kriging | Ordinary Kriging, variogram h^lambda (lambda 1, between 0 and 2), search radius 2, minimum points 10 (all the points when there are fewer) | OriginLab's `interp2` page; numpy |
+| Weighted average | weights 1 / (3 d^2 + 1) within the radius (2); empty without a point | the same page |
+| Nearest | the value of the nearest point (not in Origin's gridding list) | - |
+
+- **Compared** with Origin's matrices: the `xyz_sparse`, `xyz_shep`, `xyz_renka` and `xyz_tps` cases of the suite
+  `matrix_grid` (`crates/core/tests/origin_cases.rs`; no case of the first three is listed as known).
+- **Duplicates**: points whose X and Y agree by `|a - b| < 1E-8 |a + b|` become one, with the mean (or median,
+  maximum, minimum, sum) of their Z. Argos never joins places further apart than a millionth of the range, so a
+  large offset does not merge the data. The thin plate spline takes the points as they are.
+- **Automatic** (Argos's own choice, the window's default): the regular conversion when at least half of its cells
+  get a value, else Renka-Cline.
+- **No extrapolation outside the boundary** leaves the nodes outside the triangulation of the points empty.
+- Not measured: Kriging and weighted average numbers; OriginLab's other weighted-average page gives weights 1/r with
+  a growing radius (not followed); the tolerances of the duplicate and even-step tests in Origin's window; data with a
+  missing X or Y; which method Origin's window starts with.
+- Limits: 20 000 points (thin plate spline and Kriging 3 000), and very large jobs are refused.
 
 ### Matrix to worksheet (Origin's `m2w`)
 
@@ -369,6 +398,7 @@ at the same place, the look of the triangles and points, whether a line is drawn
 | Command | What it does |
 |---|---|
 | `matrix new -o P --cols N --rows N --x-range=A:B --y-range=A:B --formula F` | adds a matrix to project P (made if needed) |
+| `matrix convert INPUT -o P --xyz --method auto\|regular\|sparse\|renka-cline\|shepard\|tps\|kriging\|weighted-average\|nearest [--cols N --rows N] [--quadratic-factor N --weight-factor N] [--smoothing L] [--radius R] [--min-points N] [--duplicates mean\|median\|max\|min\|sum] [--x-range=A:B --y-range=A:B] [--no-extrapolation]` | XYZ Gridding (section 5b); without `--method` the points must lie on a regular grid |
 | `matrix convert INPUT -o P [--xyz] [--columns A,B,C] [--layout none|x-across|y-across] [--labels none|row1|param:L] [--coords-in-first-column] [--tolerance 5] [--linear-fit] [--no-trim]` | worksheet or XYZ columns of a data file or project to a matrix |
 | `matrix convert INPUT -o P --expand N [--order rows|columns] [--columns A,B,C]` | Convert to Matrix > Expand (section 7n): every N worksheet rows (columns) make one matrix row (column) |
 | `matrix set P [--formula F] [--cols N --rows N --x-range --y-range]` | Set Values and Set Dimensions |
@@ -425,9 +455,11 @@ when something is left out, such as those labels.
   selected, to a new matrix book. It uses `w2m` with Origin's defaults (section 5): no coordinates,
   5 % tolerance, empty rows and columns trimmed. Argos opens no options window; the command line
   has the options (`argos matrix convert`).
-- **XYZ Gridding** takes exactly three selected columns as X, Y and Z on a regular grid
-  (`xyz_regular`, section 5). Scattered points are refused with the core's message. Origin's
-  random/sparse gridding methods are not built.
+- **XYZ Gridding...** opens a window: the X, Y and Z columns (three selected columns, or the sheet's XYZ columns,
+  with one selected column as Z), the method (section 5b, default Automatic), Columns and Rows, the method's
+  parameters, Replace Duplicates With, the X and Y ranges and No Extrapolation outside Boundary. Only the settings the
+  method uses are shown. A refusal is shown in the window. OK makes the matrix as one undo step. Argos has no
+  preview panel, no virtual-matrix output, one Z column at a time and no XYZ Log Gridding.
 - **Expand...** joins every few worksheet rows or columns into one matrix row or column (section 7n). It opens a
   small window. Until 2026-12-23 Argos had a grey entry "Extract" here. That was a misreading: the owner looked
   at Origin's menu on 2026-12-23, and the entry is called "Expand".
@@ -783,7 +815,7 @@ does Argos (tests in `crates/core/tests/matrix_expand.rs`).
 - Not run in Origin: Origin's minor-tick, line-label and
   colour-scale-title details; the picture of a contour plot with missing values (only its level range was
   measured, section 6); reversed-axis matrices in plots (their numbers were measured, not their graphs).
-- Gridding: only the thin plate spline is matched (section 5); Renka-Cline, Shepard and Sparse are T789.
+- Gridding: what was not compared is listed in section 5b. XYZ Log Gridding and Interpolate Z from XY are not built.
 - Stage 2 (app): the matrix window (cells, column and row headers with coordinates, sheet tabs), menus for matrix
   windows (Matrix, Plot > Contour, Image), dialogs (Set Values, Dimensions, Convert, Plot Details levels tab),
   New > Matrix, explorer type "Matrix", copy and paste of cells.

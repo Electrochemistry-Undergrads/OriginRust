@@ -173,7 +173,7 @@ impl Surface {
                 if q < 1 || w < 1 {
                     return Err(GridError::BadParameter("the locality factors must be at least 1"));
                 }
-                let near = neighbours(&s.p);
+                let near = neighbours(&s.p, q.max(w));
                 let quad = (0..s.p.len()).map(|k| quadratic(&s, &near[k], k, q)).collect();
                 let rw = near.iter().map(|n| radius_of(n, w)).collect();
                 Kind::Shepard { quad, rw }
@@ -185,6 +185,11 @@ impl Surface {
                 }
                 if radius.is_nan() || radius <= 0.0 {
                     return Err(GridError::BadParameter("the search radius must be above 0"));
+                }
+                // A radius that does not reach every point means a system of its own for nearly every query.
+                let near = points.len() as f64 * (std::f64::consts::PI * radius * radius).min(1.0);
+                if radius < std::f64::consts::SQRT_2 && queries as f64 * near.powi(3) / 3.0 > 100.0 * MAX_WORK {
+                    return Err(GridError::TooMuchWork);
                 }
                 Kind::Kriging(Kriging::new(&s, lambda, radius, min_points)?)
             }
@@ -255,15 +260,17 @@ impl Surface {
     }
 }
 
-/// Every point's distances to the others, nearest first, as (distance, index).
-fn neighbours(p: &[(f64, f64)]) -> Vec<Vec<(f64, usize)>> {
+/// Every point's distances to the others, nearest first, as (distance, index): the `count` nearest ones, and
+/// at least 64 for the fits that have to reach further.
+fn neighbours(p: &[(f64, f64)], count: usize) -> Vec<Vec<(f64, usize)>> {
     (0..p.len())
         .map(|k| {
             let mut v: Vec<(f64, usize)> =
                 (0..p.len()).filter(|&i| i != k).map(|i| (distance(p[i], p[k]), i)).collect();
             v.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
             // Only the first ones are ever used.
-            v.truncate(64);
+            v.truncate(count.max(64));
+            v.shrink_to_fit();
             v
         })
         .collect()
@@ -356,7 +363,7 @@ struct Triangulated {
 impl Triangulated {
     fn new(s: &Scaled, q: usize) -> Result<Triangulated, GridError> {
         let tris = delaunay(&s.p).map_err(|_| GridError::Collinear)?;
-        let near = neighbours(&s.p);
+        let near = neighbours(&s.p, q);
         let grad = (0..s.p.len())
             .map(|k| {
                 let c = quadratic(s, &near[k], k, q);

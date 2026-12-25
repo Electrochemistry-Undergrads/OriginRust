@@ -5213,7 +5213,7 @@ pub struct MatrixArgs {
 pub enum MatrixAction {
     /// Add a new matrix (optionally filled by a formula) to a project, which is made if needed.
     New(NewArgs),
-    /// Convert worksheet columns (or XYZ columns on a regular grid) to a matrix; --expand N joins every N
+    /// Convert worksheet columns (or XYZ points, on a grid or scattered with --method) to a matrix; --expand N joins every N
     /// worksheet rows or columns.
     Convert(Box<ConvertArgs>),
     /// Change the size or the ranges of a matrix, or set its values by a formula in i, j, x and y.
@@ -5291,6 +5291,73 @@ pub enum ExpandOrderArg {
     Columns,
 }
 
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum GridMethodArg {
+    /// Regular when the points fill at least half of their own grid, else Renka-Cline.
+    Auto,
+    Regular,
+    /// Points exactly on the nodes of --cols x --rows (without a size, the grid of the data).
+    Sparse,
+    RenkaCline,
+    Shepard,
+    #[value(name = "tps")]
+    ThinPlateSpline,
+    Kriging,
+    WeightedAverage,
+    Nearest,
+}
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum DuplicatesArg {
+    Mean,
+    Median,
+    Max,
+    Min,
+    Sum,
+}
+
+#[derive(Args, Debug)]
+pub struct GridArgs {
+    /// How XYZ points become a matrix (with --xyz; default: regular).
+    #[arg(long, value_enum, requires = "xyz")]
+    pub method: Option<GridMethodArg>,
+    /// Columns of the matrix (default 20; 35 for tps; sparse: the grid of the data).
+    #[arg(long, requires = "method")]
+    pub cols: Option<usize>,
+    /// Rows of the matrix (default 20; 35 for tps; sparse: the grid of the data).
+    #[arg(long, requires = "method")]
+    pub rows: Option<usize>,
+    /// Shepard: the number of neighbours that sets the radius of the local quadratic fits (default 13).
+    #[arg(long, value_name = "N", requires = "method")]
+    pub quadratic_factor: Option<usize>,
+    /// Shepard: the number of neighbours that sets the radius of the weights (default 19).
+    #[arg(long, value_name = "N", requires = "method")]
+    pub weight_factor: Option<usize>,
+    /// Kriging: the exponent of the variogram h^lambda, between 0 and 2 (default 1). Thin plate spline: the
+    /// smoothing factor, 0 or more (default 0.5; 0 goes through the points).
+    #[arg(long, requires = "method")]
+    pub smoothing: Option<f64>,
+    /// The search radius, with X and Y scaled to 0 to 1 (default 2). Weighted average: a distance there. Kriging:
+    /// it holds about (4 R)^2 evenly spread points (64 at 2).
+    #[arg(long, requires = "method")]
+    pub radius: Option<f64>,
+    /// Kriging: the fewest points in each quarter round a node; its radius grows until they are there (default 10).
+    #[arg(long, requires = "method")]
+    pub min_points: Option<usize>,
+    /// What several Z values at one place become (default mean).
+    #[arg(long, value_enum, requires = "method")]
+    pub duplicates: Option<DuplicatesArg>,
+    /// Keep only the points in this X range, FROM:TO. The matrix spans it, except for regular gridding, which
+    /// only drops the points outside.
+    #[arg(long, value_name = "FROM:TO", allow_hyphen_values = true, requires = "method")]
+    pub x_range: Option<String>,
+    #[arg(long, value_name = "FROM:TO", allow_hyphen_values = true, requires = "method")]
+    pub y_range: Option<String>,
+    /// Leave the cells outside the border of the points empty.
+    #[arg(long, requires = "method")]
+    pub no_extrapolation: bool,
+}
+
 #[derive(Args, Debug)]
 pub struct ConvertArgs {
     /// A data file, a .argos project or an Origin .opj project with the worksheet to convert.
@@ -5307,10 +5374,12 @@ pub struct ConvertArgs {
     /// and Z columns (default: the columns designated X, Y and Z, else the first three).
     #[arg(short, long, value_delimiter = ',')]
     pub columns: Vec<String>,
-    /// The columns are XYZ points on a regular grid (Origin's XYZ gridding for regular data), not
-    /// a table of Z values.
+    /// The columns are XYZ points (Origin's XYZ gridding), not a table of Z values. Without
+    /// --method they must lie on a regular grid.
     #[arg(long)]
     pub xyz: bool,
+    #[command(flatten)]
+    pub grid: GridArgs,
     /// Where the coordinates are (Direct conversion).
     #[arg(long, value_enum, default_value_t = LayoutArg::None)]
     pub layout: LayoutArg,

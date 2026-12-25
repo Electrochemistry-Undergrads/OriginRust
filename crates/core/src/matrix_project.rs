@@ -8,6 +8,7 @@ use crate::ids::{ColumnId, WindowId};
 use crate::matrix::{FlipDirection, MatrixError, MatrixSheet, MatrixStats, Rotation};
 use crate::matrix_convert::{self, M2wMethod, W2mOptions};
 use crate::matrix_filter::{FilterPadding, SpecialFilter, special_filter};
+use crate::matrix_grid::{self, GridMethod, GridOptions};
 use crate::project::{Project, ProjectError, Window};
 use crate::template::FieldTemplate;
 use crate::worksheet::Workbook;
@@ -154,11 +155,24 @@ impl Project {
 
     /// Converts XYZ columns on a regular grid to a new matrix book and returns its id.
     pub fn xyz_to_matrix(&mut self, x: ColumnId, y: ColumnId, z: ColumnId) -> Result<WindowId, ProjectError> {
+        let opts = GridOptions { method: GridMethod::Regular, ..GridOptions::default() };
+        self.xyz_gridding(x, y, z, &opts).map(|(id, _)| id)
+    }
+
+    /// Convert to Matrix > XYZ Gridding (T789): grids XYZ columns into a new matrix book; returns its id and the
+    /// method used (for Automatic the one chosen).
+    pub fn xyz_gridding(
+        &mut self,
+        x: ColumnId,
+        y: ColumnId,
+        z: ColumnId,
+        opts: &GridOptions,
+    ) -> Result<(WindowId, GridMethod), ProjectError> {
         let num = |p: &Project, id: ColumnId| -> Result<Vec<f64>, ProjectError> {
             Ok(p.numeric(id).ok_or(ProjectError::NoSuchColumn(id))?.to_vec())
         };
         let (xs, ys, zs) = (num(self, x)?, num(self, y)?, num(self, z)?);
-        let mut m = matrix_convert::xyz_to_matrix(&xs, &ys, &zs, "MSheet1")?;
+        let (mut m, method) = matrix_grid::xyz_gridding(&xs, &ys, &zs, opts, "MSheet1")?;
         let label = |p: &Project, id: ColumnId| {
             p.column(id).map(|c| (c.long_name.clone(), c.units.clone(), c.comments.clone())).unwrap_or_default()
         };
@@ -166,7 +180,7 @@ impl Project {
         (m.y.long_name, m.y.units, m.y.comments) = label(self, y);
         (m.z.long_name, m.z.units, m.z.comments) = label(self, z);
         let long = self.locate(z).map(|(b, _, _)| b.long_name.clone()).unwrap_or_default();
-        Ok(self.adopt_matrix_book(&long, vec![m]))
+        Ok((self.adopt_matrix_book(&long, vec![m]), method))
     }
 
     /// Creates a heat map or contour graph of a matrix sheet and returns its id. The graph's long

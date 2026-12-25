@@ -50,6 +50,7 @@ pub mod forest;
 pub mod freq;
 pub mod fsd;
 pub mod graph_summary;
+pub mod gridding;
 pub mod hexbin;
 pub mod homogeneity;
 pub mod hypothesis;

@@ -11419,6 +11419,7 @@ mod view_windows;
 mod wks_image;
 
 mod multi_y_legend_position;
+mod xyz_gridding;
 
 #[test]
 fn the_step_and_spline_line_items_and_the_2d_toolbar_types_make_graphs() {

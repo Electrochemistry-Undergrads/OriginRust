@@ -1215,7 +1215,7 @@ mod tests {
         let ws = &p.workbook(book).unwrap().sheets[s];
         let cells = |k: usize| (0..4).map(|r| ws.columns[k].cell_text(r)).collect::<Vec<_>>();
         assert_eq!(cells(0), ["1", "2", "3", "Others"]);
-        assert_eq!(cells(1), ["u", "u", "u", ""]);
+        assert_eq!(cells(1), ["u", "u", "u", "--"], "as the Column Total row's other label cells");
         assert_eq!(cells(2), ["50", "40", "0", "7"]);
         // pos 3: the key in a parameter row named by the column source's Long Name.
         assert_eq!(ws.columns[2].params["Kind"], "k");

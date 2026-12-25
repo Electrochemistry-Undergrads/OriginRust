@@ -51,11 +51,13 @@ fn combined_tables_agree_with_pandas() {
         };
         let what = format!("{} {} {}", name("method"), name("direction"), name("mode"));
         let t = build(&records, &o).unwrap();
-        let labels = |v: &Value| v.as_array().unwrap().iter().map(|s| s.as_str().unwrap().to_string()).collect();
+        let labels = |v: &Value| -> Vec<String> {
+            v.as_array().unwrap().iter().map(|s| s.as_str().unwrap().to_string()).collect()
+        };
         let rows: Vec<String> = t.rows.iter().map(|k| k[0].label()).collect();
         let columns: Vec<String> = t.columns.iter().map(Key::label).collect();
-        assert_eq!(rows, labels(&case["rows"]) as Vec<String>, "{what}");
-        assert_eq!(columns, labels(&case["columns"]) as Vec<String>, "{what}");
+        assert_eq!(rows, labels(&case["rows"]), "{what}");
+        assert_eq!(columns, labels(&case["columns"]), "{what}");
         for (r, row) in case["cells"].as_array().unwrap().iter().enumerate() {
             same(&t.cells[r], &numbers(row), &what);
         }

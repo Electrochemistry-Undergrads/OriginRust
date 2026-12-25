@@ -2060,7 +2060,7 @@ tutorials/pivot-table):
   means. The small categories are combined into one, computed from their records by the same method,
   placed last whatever the sort, and labelled *Others* by default. With none small there is no such
   column (the tutorial's one-category picture).
-- With the combine side as rows the label goes in the first row-label column; the others are empty.
+- With the combine side as rows the label goes in the first row-label column; the others are missing.
 - *Row/Column Source Extra Values* (`A|B|C`, the dialog's text; several row sources joined by `_`):
   categories the table has even without records. They take part in label and total sorts, one without
   a total last. An extra value is never combined, and the Others column stays (empty) when only extra

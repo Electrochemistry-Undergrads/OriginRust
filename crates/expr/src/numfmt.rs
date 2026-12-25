@@ -179,6 +179,9 @@ pub fn parse(code: &str) -> Result<CustomFormat, String> {
     if code.chars().count() > MAX_LEN {
         return Err(format!("a format has at most {MAX_LEN} characters"));
     }
+    if code.matches('"').count() % 2 == 1 {
+        return Err("a quote is not closed".into());
+    }
     let mut rest = code;
     let (mut prefix, mut suffix, mut pi) = (String::new(), String::new(), false);
     if let Some(after) = rest.strip_prefix('"') {

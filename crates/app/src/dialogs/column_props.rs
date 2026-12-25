@@ -516,7 +516,8 @@ fn number_display(ui: &mut egui::Ui, format: &mut NumberFormat, custom: &mut Str
     ];
     let mut d = digits;
     ui.horizontal(|ui| {
-        egui::ComboBox::from_id_salt("column_display").selected_text(styles[style]).show_ui(ui, |ui| {
+        let list = egui::ComboBox::from_id_salt("column_display").height(320.0);
+        list.selected_text(styles[style]).show_ui(ui, |ui| {
             for (i, n) in styles.iter().enumerate() {
                 ui.selectable_value(&mut style, i, *n);
             }

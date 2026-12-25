@@ -3136,6 +3136,10 @@ impl Project {
         let layout = if plan.look.stacked {
             let mut one = PanelLayout::grid(panels.len(), 1, &frame);
             one.order = crate::panels::PanelOrder::TopDown;
+            // The plots share the page as it is, with room for the title above them.
+            one.page = crate::panels::PanelPage::Keep;
+            (one.margin_top, one.margin_bottom, one.v_gap) = (12.0, 13.0, 6.0);
+            (one.margin_left, one.margin_right) = (14.0, 3.0);
             one
         } else {
             PanelLayout::grid(panels.len().div_ceil(2), 2, &frame)

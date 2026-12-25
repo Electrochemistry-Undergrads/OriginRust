@@ -70,11 +70,16 @@ impl ControlLook {
             let mut font = Font::new("Arial", 14.0);
             font.color = *color;
             let y = (hi - value) / (hi - lo);
-            l.labels.push(TextLabel::new(text.clone(), 1.01, y - 0.035, font));
+            l.labels.push(TextLabel::new(text.clone(), 1.01, y, font));
         }
         if let Some(title) = &self.title {
             let lines = title.lines().count() as f64;
-            l.labels.push(TextLabel::new(title.clone(), 0.2, -0.11 * lines - 0.02, Font::new("Arial", 18.0)));
+            // Roughly centred: a label is placed by its left end.
+            let chars = title.lines().map(|t| t.chars().count()).max().unwrap_or(0) as f64;
+            let x = (0.5 - 0.0095 * chars).max(0.0);
+            // A line of the title is the same part of the page above a tall and a short frame.
+            let y = -0.045 * lines / l.frame.height;
+            l.labels.push(TextLabel::new(title.clone(), x, y, Font::new("Arial", 18.0)));
         }
         if let Some((plot, column)) = self.labels
             && let Some(p) = l.plots.get_mut(plot)

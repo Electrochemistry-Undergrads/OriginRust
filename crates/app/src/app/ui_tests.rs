@@ -23,6 +23,7 @@ mod cell_wrap;
 mod color_scale;
 mod column_functions;
 mod comparison_plot;
+mod control_chart;
 mod cond_format;
 mod custom_color_palette;
 mod custom_color_palette_act;

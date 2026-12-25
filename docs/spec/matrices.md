@@ -207,7 +207,7 @@ without X, Y or Z is left out (the thin plate spline takes a missing Z as 0).
 | Renka-Cline | Delaunay triangles; the gradient at a point from a weighted quadratic fit (9 neighbours set the radius); a Clough-Tocher cubic on each triangle; outside, the tangent plane at the nearest point of the border | Origin's `xyz_renka` |
 | Shepard | Modified Shepard with quadratic nodal functions and a radius per node; q = 13 and w = 19 neighbours set the radii, the published defaults of `xyz_shep` | Origin's `xyz_shep` |
 | Thin plate spline | section 5; the smoothing factor s (default 0.5, 0 goes through the points) puts s d^2 on the diagonal, d the mean distance (OriginLab's `xyz_tps` page) | Origin's `xyz_tps` at s = 0.5; scipy at s = 0 |
-| Kriging | Ordinary Kriging, variogram h^lambda (lambda 1, between 0 and 2). Search radius 2, in units of twice the mean distance of two points; it grows until each quarter round the node has the minimum points (10) or all points are inside; at most 100 points of a quarter | OriginLab's `interp2` and `ocmath_2d_kriging_scat` pages; numpy (all points) |
+| Kriging | Ordinary Kriging, variogram h^lambda (lambda 1, between 0 and 2). Search radius 2, which holds about (2 x 2 x 2)^2 = 64 evenly spread points; in a quarter round the node with fewer than the minimum points (10) it grows until the quarter has them, or all it can give; at most 100 points of a quarter | OriginLab's `interp2` and `ocmath_2d_kriging_scat` pages; numpy (all points in reach) |
 | Weighted average | weights 1 / (3 d^2 + 1), d in the unit square, within the radius (2, a distance there); empty without a point | OriginLab's `interp2` page |
 | Nearest | the value of the nearest point (not in Origin's gridding list) | - |
 
@@ -225,8 +225,12 @@ without X, Y or Z is left out (the thin plate spline takes a missing Z as 0).
 - Points on one line (also a slanted one) are refused by Renka-Cline, Shepard and the thin plate spline.
 - The command line refuses an option the chosen method does not use.
 - Not measured:
-  - Kriging and Weighted Average numbers. For Kriging also the radius unit (which pairs the mean takes: Argos takes
-    each pair of different points), the quarters and their borders, and the maximum of 100 points.
+  - Kriging and Weighted Average numbers. For Kriging also the radius unit: `ocmath_2d_kriging_scat` calls it
+    "2 * Mean-distance-of-any-two-given-points" and says that a place is then evaluated from about
+    `(2 * radius * 2)^2` points. The two do not agree if the mean is over all pairs (the default radius would reach
+    every point). Argos follows the number of points: a radius r is `4 r / sqrt(pi n)` in the unit square.
+  - For Kriging also the quarters and their borders, whether a quarter with too few points enlarges the radius of
+    the other quarters too (Argos: its own only), and the maximum of 100 points.
   - Shepard in Origin's window: OriginLab documents that the window calls NAG's routine (`xyz_shep_nag`: q = 18,
     w = 9, fixed radii). Argos computes `xyz_shep`.
   - The window's default smoothing of the thin plate spline is documented as 0 (`XYZ2Mat`); Argos starts at 0.5.

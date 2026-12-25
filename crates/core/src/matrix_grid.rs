@@ -87,8 +87,8 @@ pub struct GridOptions {
     pub lambda: f64,
     /// The thin plate spline's smoothing factor; 0.5 is that of Origin's `xyz_tps`, 0 goes through the points.
     pub tps_smoothing: f64,
-    /// Search radius: of Weighted Average in the unit square of the data, of Kriging in units of twice the mean
-    /// distance of two points there.
+    /// Search radius: of Weighted Average in the unit square of the data, of Kriging so that it holds about
+    /// `(4 radius)^2` evenly spread points.
     pub radius: f64,
     /// The fewest points in each quarter round a node for Kriging.
     pub min_points: usize,

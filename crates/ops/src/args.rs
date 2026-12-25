@@ -5041,10 +5041,10 @@ pub struct GridArgs {
     #[arg(long, requires = "method")]
     pub smoothing: Option<f64>,
     /// The search radius, with X and Y scaled to 0 to 1 (default 2). Weighted average: a distance there. Kriging:
-    /// in units of twice the mean distance of two points.
+    /// it holds about (4 R)^2 evenly spread points (64 at 2).
     #[arg(long, requires = "method")]
     pub radius: Option<f64>,
-    /// Kriging: the fewest points in each quarter round a node; the radius grows until they are there (default 10).
+    /// Kriging: the fewest points in each quarter round a node; its radius grows until they are there (default 10).
     #[arg(long, requires = "method")]
     pub min_points: Option<usize>,
     /// What several Z values at one place become (default mean).

@@ -16,8 +16,10 @@ It now takes scattered points.
   `xyz_shep`, `xyz_renka`, `xyz_tps`.
 - Shepard: `xyz_shep` (q = 13, w = 19, a radius per node) is what the suite measured, and Argos computes it.
   `xyz_shep_nag` (18 and 9, fixed radii) is the routine the window is documented to call; Argos does not have it.
-- Kriging's radius and minimum points are those of `originc/ref/ocmath_2d_kriging_scat`: unit of twice the mean
-  distance, minimum per quarter with a growing radius; the maximum of 100 points is the default of `XYZ2Mat`.
+- Kriging's radius and minimum points are those of `originc/ref/ocmath_2d_kriging_scat`: a radius r evaluates a
+  place from about `(4 r)^2` points (the page also calls the unit twice the mean distance of two points, which over
+  all pairs does not give that number; Argos follows the number), the minimum is per quarter with a growing radius;
+  the maximum of 100 points is the default of `XYZ2Mat`.
 - Thin plate spline smoothing: `xyz_tps` publishes the factor (s d^2); its default is 0.5, `XYZ2Mat`'s is 0.
 - Weighted average: the `interp2` page gives weights 1 / (3 d^2 + 1) within a radius. The gridding page gives 1/r
   with a growing radius. Argos follows the first.

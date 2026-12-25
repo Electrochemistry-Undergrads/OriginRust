@@ -15,7 +15,7 @@ pub const MAX_POINTS: usize = 20_000;
 /// The most points x queries the methods that look at every point for every query take.
 const MAX_WORK: f64 = 4e9;
 /// The most arithmetic (points^3 / 3 summed over the systems) Kriging spends on the systems of its queries.
-const MAX_SOLVE_WORK: f64 = 4e10;
+const MAX_SOLVE_WORK: f64 = 1e10;
 
 /// How the points make a surface.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -31,9 +31,9 @@ pub enum Method {
     /// the scaled points (OriginLab's published formula); 0 makes the surface go through the points.
     ThinPlateSpline { smoothing: f64 },
     /// Ordinary Kriging with the variogram `gamma(h) = h^lambda`, over the points near each query as OriginLab's
-    /// `ocmath_2d_kriging_scat` page describes them: `radius` in units of twice the mean distance of two points,
-    /// enlarged until each quarter round the query has `min_points` points (or all points are inside), and at
-    /// most `max_points` of each quarter used.
+    /// `ocmath_2d_kriging_scat` page describes them: a `radius` of `r` holds about `(4 r)^2` evenly spread points
+    /// (see `kriging_unit`), it is enlarged in a quarter round the query that has fewer than `min_points` points
+    /// until it has them (or all the quarter can give), and at most `max_points` of each quarter are used.
     Kriging { lambda: f64, radius: f64, min_points: usize, max_points: usize },
     /// Weights `1 / (3 d^2 + 1)` over the points within `radius`.
     WeightedAverage { radius: f64 },
@@ -581,6 +581,16 @@ fn mean_distance(p: &[(f64, f64)]) -> f64 {
     sum / (p.len() as f64 * (p.len() - 1) as f64 / 2.0)
 }
 
+/// The length of one unit of Kriging's search radius in the unit square, for `n` points.
+///
+/// OriginLab's `ocmath_2d_kriging_scat` page calls the unit twice the mean distance of two points, and says that
+/// a radius then evaluates a place from about `(4 radius)^2` points. Over all pairs the mean distance would make
+/// the default radius 2 reach every point, against the second statement. Argos takes the second one: a circle of
+/// one unit times the radius holds `(4 radius)^2` of `n` evenly spread points.
+fn kriging_unit(n: usize) -> f64 {
+    4.0 / (std::f64::consts::PI * n as f64).sqrt()
+}
+
 /// Ordinary Kriging with `gamma(h) = h^lambda`, in the dual form: the estimate is `alpha . gamma(q) + mean`.
 struct Kriging {
     lambda: f64,
@@ -594,7 +604,7 @@ struct Kriging {
 
 impl Kriging {
     fn new(s: &Scaled, lambda: f64, radius: f64, min_points: usize, max_points: usize) -> Result<Kriging, GridError> {
-        let radius = radius * 2.0 * mean_distance(&s.p);
+        let radius = radius * kriging_unit(s.p.len());
         let mut k = Kriging { lambda, radius, min_points, max_points, last: None };
         // With a radius that reaches every point from anywhere the one system is checked now.
         let span = s.p.iter().fold((0.0f64, 0.0f64), |m, p| (m.0.max(p.0), m.1.max(p.1)));
@@ -623,21 +633,17 @@ impl Kriging {
             };
             quarters[k].push((dx.hypot(dy), i));
         }
-        // The radius grows until every quarter has enough points, which for a quarter that never has means all.
-        let mut radius = self.radius;
-        for v in &mut quarters {
-            if self.min_points == 0 {
-                break;
-            }
-            if v.len() < self.min_points {
-                radius = f64::INFINITY;
-            } else {
-                let (_, nth, _) = v.select_nth_unstable_by(self.min_points - 1, |a, b| a.0.total_cmp(&b.0));
-                radius = radius.max(nth.0);
-            }
-        }
+        // In a quarter with too few points within the radius it is enlarged until the quarter has the minimum, or
+        // all it can give (a quarter outside the data stays empty and does not pull in points from far away).
         let mut used = Vec::new();
         for v in &mut quarters {
+            let mut radius = self.radius;
+            if self.min_points > 0 && v.len() >= self.min_points {
+                let (_, nth, _) = v.select_nth_unstable_by(self.min_points - 1, |a, b| a.0.total_cmp(&b.0));
+                radius = radius.max(nth.0);
+            } else if self.min_points > 0 {
+                radius = f64::INFINITY;
+            }
             v.retain(|p| p.0 <= radius);
             nearest(v, self.max_points);
             used.extend(v.iter().map(|p| p.1));
@@ -827,7 +833,7 @@ mod tests {
 
     #[test]
     fn kriging_takes_the_points_of_each_quarter() {
-        // A 9 x 9 lattice; its mean distance is about 0.53 in the unit square.
+        // A 9 x 9 lattice in the unit square, spacing 1/8.
         let p: Vec<(f64, f64, f64)> = (0..81).map(|i| ((i % 9) as f64, (i / 9) as f64, 1.0)).collect();
         let used = |radius, min_points, max_points, q| {
             let method = Method::Kriging { lambda: 1.0, radius, min_points, max_points };
@@ -835,12 +841,44 @@ mod tests {
             let Kind::Kriging(k) = &surface.kind else { unreachable!() };
             k.used(&surface.s, q).len()
         };
-        // Without a minimum only the radius counts; a minimum of 3 enlarges it until every quarter has 3.
+        // Without a minimum only the radius counts; a minimum of 3 enlarges it in each quarter.
         assert_eq!(used(0.01, 0, 100, (0.5, 0.5)), 1);
-        assert_eq!(used(0.01, 3, 100, (0.5, 0.5)), 13);
-        // A quarter outside the data never has enough, so all points are reached, and at most 5 of each quarter.
-        assert_eq!(used(0.01, 3, 100, (0.0, 0.0)), 81);
-        assert!(used(0.01, 3, 5, (0.0, 0.0)) < 20);
-        assert_eq!(used(0.01, 3, 5, (0.5, 0.5)), 13);
+        assert_eq!(used(0.01, 3, 100, (0.5, 0.5)), 12);
+        // At a corner three quarters have few or no points; they do not pull in the whole data.
+        assert!(used(0.01, 3, 100, (0.0, 0.0)) < 20);
+        // A radius that reaches everything, and at most 5 of each quarter.
+        assert_eq!(used(10.0, 3, 100, (0.5, 0.5)), 81);
+        assert_eq!(used(10.0, 3, 5, (0.5, 0.5)), 20);
+    }
+
+    /// Evenly spread but scattered places in the unit square.
+    fn spread(n: u32) -> Vec<(f64, f64, f64)> {
+        (0..n)
+            .map(|i| {
+                let (x, y) = ((f64::from(i) * 0.618_033_988_7) % 1.0, (f64::from(i) * 0.754_877_666_2) % 1.0);
+                (x, y, (6.0 * x).sin() + y)
+            })
+            .collect()
+    }
+
+    /// The default radius 2 evaluates a place from about (2 * 2 * 2)^2 = 64 points (`ocmath_2d_kriging_scat`),
+    /// also for many points, so that the default job of a few hundred points on a large matrix is accepted.
+    #[test]
+    fn default_kriging_uses_about_sixty_four_points() {
+        let method = Method::Kriging { lambda: 1.0, radius: 2.0, min_points: 10, max_points: 100 };
+        let nodes = |g: u32| {
+            (0..g * g).map(move |k| (f64::from(k % g) / f64::from(g - 1), f64::from(k / g) / f64::from(g - 1)))
+        };
+        for n in [500, 3000] {
+            let surface = Surface::new(&spread(n), method, 10_000).unwrap();
+            let Kind::Kriging(k) = &surface.kind else { unreachable!() };
+            let centre = k.used(&surface.s, (0.5, 0.5)).len();
+            assert!((55..=75).contains(&centre), "{n}: {centre}");
+            for q in [(0.0, 0.0), (0.5, 0.0), (0.01, 0.5), (1.0, 1.0)] {
+                let used = k.used(&surface.s, q).len();
+                assert!((10..=75).contains(&used), "{n} at {q:?}: {used}");
+            }
+            assert_eq!(surface.check_work(nodes(100)), Ok(()), "{n}");
+        }
     }
 }

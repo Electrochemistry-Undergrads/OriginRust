@@ -1253,6 +1253,72 @@ impl ArgosApp {
         self.import = None;
         self.import_excel = None;
         self.import_wizard = None;
+        // T824: window ids and column ids start again in every project, so whatever holds one
+        // would act on the new project's data. What is left out is listed, with the reason, in
+        // the test `every_window_of_the_app_is_closed_with_the_project`.
+        self.notes.clear();
+        self.matrices.clear();
+        self.layouts.clear();
+        self.formula_bars.clear();
+        self.refresh_clock.clear();
+        self.layer_contents = None;
+        self.plot_setup = None;
+        self.text_dialog = None;
+        self.shape_dialog = None;
+        self.slope_dialog = None;
+        self.straight_line_dialog = None;
+        self.scale_title_dialog = None;
+        self.color_scale_control = None;
+        self.comparison_plot = None;
+        self.multi_y = None;
+        self.formula_pick = None;
+        self.cond_range_pick = None;
+        self.analysis = None;
+        self.fit = None;
+        self.fit_more = None;
+        self.filter = None;
+        self.column_across = None;
+        self.gadget_prefs = None;
+        self.anchor_graph = None;
+        self.template_prompt = None;
+        self.batch = None;
+        self.graph_sheet_picker = None;
+        self.send_ppt = None;
+        self.name_cell = None;
+        self.name_manager = None;
+        self.cell_sparkline_picker = None;
+        self.batch_peaks = None;
+        self.fill_pattern = None;
+        self.sampling = None;
+        self.copy_columns = None;
+        self.sheet_navigate = None;
+        self.find_project = None;
+        self.batch_plot = None;
+        self.graph_maker = None;
+        self.qc_chart = None;
+        self.grouped_hist = None;
+        self.run_chart = None;
+        self.function_graph = None;
+        self.graph_slicer = None;
+        self.browser_graph = None;
+        self.flash_fill = None;
+        self.flash_hint = None;
+        self.project_browser = None;
+        self.op_params = None;
+        self.data_set = None;
+        self.pdf_pages = None;
+        self.data_connector = None;
+        self.auto_refresh = None;
+        self.scatter_matrix = None;
+        self.folder_props = None;
+        self.save_theme = None;
+        self.theme_organizer = None;
+        self.system_templates = None;
+        self.show_x = None;
+        self.power = None;
+        self.acceptance = None;
+        self.table_editor = None;
+        self.switcher = None;
     }
 
     /// Saves to the current file, asking for a name when there is none or
@@ -9038,6 +9104,35 @@ impl ArgosApp {
             || self.autosave_dialog.is_some()
             || self.recovery_offer.is_some()
             || self.switcher.is_some()
+            || self.name_cell.is_some()
+            || self.name_manager.is_some()
+            || self.find_files.is_some()
+            || self.column_across.is_some()
+            || self.gadget_prefs.is_some()
+            || self.batch.is_some()
+            || self.graph_sheet_picker.is_some()
+            || self.send_ppt.is_some()
+            || self.cell_sparkline_picker.is_some()
+            || self.batch_peaks.is_some()
+            || self.qc_chart.is_some()
+            || self.grouped_hist.is_some()
+            || self.run_chart.is_some()
+            || self.function_graph.is_some()
+            || self.graph_slicer.is_some()
+            || self.browser_graph.is_some()
+            || self.flash_fill.is_some()
+            || self.project_browser.is_some()
+            || self.op_params.is_some()
+            || self.data_set.is_some()
+            || self.pdf_pages.is_some()
+            || self.data_connector.is_some()
+            || self.auto_refresh.is_some()
+            || self.fit_builder.is_some()
+            || self.sample_projects.is_some()
+            || self.scatter_matrix.is_some()
+            || self.acceptance.is_some()
+            || self.options.is_some()
+            || self.table_editor.is_some()
     }
 
     fn show_import_menu(&mut self, ctx: &egui::Context) {

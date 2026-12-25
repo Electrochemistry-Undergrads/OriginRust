@@ -77,6 +77,7 @@ mod object_classic_colors;
 mod object_hsl;
 mod object_rgb;
 mod offset_multipliers;
+mod open_project_windows;
 mod parallel;
 mod recent;
 mod recent_lists;

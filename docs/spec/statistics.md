@@ -727,6 +727,10 @@ warning is not a cell, so labels and warnings come from (a) only.
   LabTalk way found); Argos drops rows hidden by its sheet filter the same way, which is inferred.
 - The rows are the extent of the first (row) column; a shorter second column counts as blank below its end (N = 5
   for a,a,b,b,c against x,-,x,-,-) and data below the end of the first column is ignored (B.out.txt `short`).
+  Rows at the end of the first column that hold the text `--` or blanks only are inside the extent (measured: N = 11
+  with a `--` row level for two trailing `--`; N = 7 for two trailing blank-only cells; `re-workspace/scratch/numstats/wpct/ct.out`).
+  Cells set to the empty text there are counted by Origin too (N = 7 of 5 filled); Argos ignores them, as the padding
+  an import adds (its choice).
 - A row range given to Origin as `row:=col(1)[3:10]` is ignored: c30 of (a) tabulated all 15 rows (other notations unmeasured, see 15.3). Argos ignores every row range
   (`--rows` of the CLI and MCP is accepted and ignored, with a note); the "X from ... to" range stays refused (no X
   column).

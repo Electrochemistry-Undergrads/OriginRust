@@ -2,9 +2,9 @@
 //! Measures ANOVA): reads the level, data and subject columns itself (levels and subjects may be text), lays the
 //! report out and leaves the numbers to `argos_calc::rm_anova`. See `docs/spec/statistics.md`, section 26.
 
-use super::statistics::{Output, check_alpha, label_column, num, number_column, shown_level};
+use super::statistics::{Output, cell_left_out, check_alpha, label_column, num, number_column, shown_level};
 use super::*;
-use crate::indexed::factor_index;
+use crate::indexed::{factor_index, level_text};
 use calc::RmTerm;
 
 /// The number of `name` in `names`, which grows by the names in the order they first appear.
@@ -109,7 +109,8 @@ pub(super) fn rm_anova(
         let texts: Vec<Option<String>> = level_cols
             .iter()
             .map(|c| shown_level(sheet, c, row))
-            .chain([shown_level(sheet, cs, row).map(|s| s.trim().to_string())])
+            // Subjects are not factor levels: trimmed, a blank cell is none and `--` is a name.
+            .chain([level_text(cs, row).filter(|s| !s.is_empty() && !cell_left_out(sheet, cs, row))])
             .collect();
         // Origin numbers a factor's levels from every row the data column has, with or without a number or a subject,
         // and counts a row without a number as one of its cell's rows (measured).
@@ -592,6 +593,18 @@ mod tests {
             Request { columns: ids.clone(), rows: RowRange::Rows(1, 31), tool: Tool::RmAnova(RmAnovaSpec::new(false)) };
         let r = p.analyze(&req).unwrap();
         assert!(r.notes.iter().any(|n| n.contains("1 subjects without a number")), "{:?}", r.notes);
+    }
+
+    #[test]
+    fn a_subject_of_blanks_is_no_subject() {
+        let (mut p, ids) = project(false);
+        let subjects = ids[ids.len() - 1];
+        let mut table = |name: &str| {
+            let ColumnData::Text(v) = &mut p.column_mut(subjects).unwrap().data else { unreachable!() };
+            std::sync::Arc::make_mut(v)[0] = name.to_string();
+            run(&mut p, &ids, RmAnovaSpec::new(false)).map(|r| format!("{:?}", r.table.map(|t| t.rows))).unwrap()
+        };
+        assert_eq!(table("  "), table(""));
     }
 
     #[test]

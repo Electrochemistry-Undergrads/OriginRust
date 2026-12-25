@@ -4,7 +4,7 @@
 
 use super::statistics::{Output, check_alpha, label_column, num, number_column};
 use super::*;
-use crate::indexed::factor_text;
+use crate::indexed::{factor_text, level_text};
 use argos_calc::{ChiSquareTest, Crosstab};
 use std::collections::{BTreeMap, HashMap};
 
@@ -139,7 +139,9 @@ pub(super) fn crosstab(
     // end, and data below the end of the first column is ignored (Origin).
     // It ends at the last filled cell (padding of blanks below, as an import adds, is not data); a masked cell
     // with a value is still filled.
-    let len = (0..cr.data.len()).rev().find(|&r| factor_text(cr, r).is_some()).map_or(0, |r| r + 1);
+    // Filled is what `level_text` or `factor_text` reads: the text `--` is a level here, and so are blanks.
+    let filled = |r: usize| level_text(cr, r).is_some() || factor_text(cr, r).is_some();
+    let len = (0..cr.data.len()).rev().find(|&r| filled(r)).map_or(0, |r| r + 1);
     if len == 0 {
         return Err(AnalysisError::Empty(cr.short_name.clone()));
     }
@@ -469,6 +471,18 @@ mod tests {
 
     fn has_statistic(p: &Project, r: &Report, prefix: &str) -> bool {
         column(p, r, "Statistic").text().unwrap().iter().any(|n| n.starts_with(prefix))
+    }
+
+    #[test]
+    fn trailing_dash_and_blank_rows_count() {
+        // Origin's report covers all 11 rows, N = 11, with a `--` row level.
+        let a = ["x", "y", "X", "y", "x", "Y", "x", "y", "x", "--", "--"];
+        let b = ["p", "q", "p ", "Q", "p", "q", "", " ", "p", "p", "--"];
+        let (mut p, ids) = project(vec![text(&a), text(&b)]);
+        let r = p.analyze(&request(&ids, Tool::Crosstab(CrosstabSpec::default()))).unwrap();
+        let rows = p.workbook(r.book).unwrap().sheets[r.new_sheet.unwrap()].columns[0].text().unwrap().to_vec();
+        assert_eq!(rows, ["--", "x", "y", "Total"]);
+        assert_eq!(column(&p, &r, "Total").numeric().unwrap(), [2.0, 5.0, 4.0, 11.0]);
     }
 
     #[test]

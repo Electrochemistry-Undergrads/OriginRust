@@ -4916,7 +4916,7 @@ pub struct MatrixArgs {
 pub enum MatrixAction {
     /// Add a new matrix (optionally filled by a formula) to a project, which is made if needed.
     New(NewArgs),
-    /// Convert worksheet columns (or XYZ columns on a regular grid) to a matrix; --expand N joins every N
+    /// Convert worksheet columns (or XYZ points, on a grid or scattered with --method) to a matrix; --expand N joins every N
     /// worksheet rows or columns.
     Convert(Box<ConvertArgs>),
     /// Change the size or the ranges of a matrix, or set its values by a formula in i, j, x and y.
@@ -5024,10 +5024,10 @@ pub struct GridArgs {
     /// How XYZ points become a matrix (with --xyz; default: regular).
     #[arg(long, value_enum, requires = "xyz")]
     pub method: Option<GridMethodArg>,
-    /// Columns of the matrix (default 20; 35 for tps).
+    /// Columns of the matrix (default 20; 35 for tps; sparse: the grid of the data).
     #[arg(long, requires = "method")]
     pub cols: Option<usize>,
-    /// Rows of the matrix (default 20; 35 for tps).
+    /// Rows of the matrix (default 20; 35 for tps; sparse: the grid of the data).
     #[arg(long, requires = "method")]
     pub rows: Option<usize>,
     /// Shepard: the number of neighbours that sets the radius of the local quadratic fits (default 13).
@@ -5036,19 +5036,22 @@ pub struct GridArgs {
     /// Shepard: the number of neighbours that sets the radius of the weights (default 19).
     #[arg(long, value_name = "N", requires = "method")]
     pub weight_factor: Option<usize>,
-    /// Kriging: the exponent of the variogram h^lambda, between 0 and 2 (default 1).
+    /// Kriging: the exponent of the variogram h^lambda, between 0 and 2 (default 1). Thin plate spline: the
+    /// smoothing factor, 0 or more (default 0.5; 0 goes through the points).
     #[arg(long, requires = "method")]
     pub smoothing: Option<f64>,
-    /// Kriging and weighted average: the search radius, with X and Y scaled to 0 to 1 (default 2).
+    /// The search radius, with X and Y scaled to 0 to 1 (default 2). Weighted average: a distance there. Kriging:
+    /// in units of twice the mean distance of two points.
     #[arg(long, requires = "method")]
     pub radius: Option<f64>,
-    /// Kriging: the fewest points inside the radius (default 10).
+    /// Kriging: the fewest points in each quarter round a node; the radius grows until they are there (default 10).
     #[arg(long, requires = "method")]
     pub min_points: Option<usize>,
     /// What several Z values at one place become (default mean).
     #[arg(long, value_enum, requires = "method")]
     pub duplicates: Option<DuplicatesArg>,
-    /// Keep only the points in this X range, and make the matrix span it, FROM:TO.
+    /// Keep only the points in this X range, FROM:TO. The matrix spans it, except for regular gridding, which
+    /// only drops the points outside.
     #[arg(long, value_name = "FROM:TO", allow_hyphen_values = true, requires = "method")]
     pub x_range: Option<String>,
     #[arg(long, value_name = "FROM:TO", allow_hyphen_values = true, requires = "method")]

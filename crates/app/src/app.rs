@@ -9534,9 +9534,14 @@ impl ArgosApp {
             match d.show(ctx, &mut self.doc) {
                 Outcome::Open => {}
                 Outcome::Closed => self.xyz_gridding = None,
-                Outcome::Done(method) => {
+                Outcome::Done(method, empty) => {
                     self.xyz_gridding = None;
-                    self.say(format!("Converted to a matrix (gridding method: {})", method.label()));
+                    let done = format!("Converted to a matrix (gridding method: {})", method.label());
+                    if empty {
+                        self.warn(format!("{done}. Every cell of it is empty."));
+                    } else {
+                        self.say(done);
+                    }
                 }
             }
         }

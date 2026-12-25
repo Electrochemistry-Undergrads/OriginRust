@@ -3,8 +3,8 @@
 //! their bounding box. See `docs/spec/matrices.md`, section 5.
 
 use crate::matrix::{MAX_CELLS, MatrixError, MatrixSheet};
-use crate::matrix_convert::xyz_to_matrix;
-use argos_calc::gridding::{Boundary, Method, Smoothing, Surface, merge_duplicates};
+use crate::matrix_convert::{xyz_grid_fill, xyz_to_matrix_combining};
+use argos_calc::gridding::{Boundary, Method, Surface, merge_duplicates};
 pub use argos_calc::gridding::{Duplicates, MAX_DENSE_POINTS};
 
 /// The most points the thin plate spline takes (a dense system of `n + 3` equations is solved).
@@ -85,9 +85,12 @@ pub struct GridOptions {
     pub w: usize,
     /// Kriging's smoothing factor, the exponent of its variogram.
     pub lambda: f64,
-    /// Search radius of Kriging and Weighted Average, in the unit square of the data.
+    /// The thin plate spline's smoothing factor; 0.5 is that of Origin's `xyz_tps`, 0 goes through the points.
+    pub tps_smoothing: f64,
+    /// Search radius: of Weighted Average in the unit square of the data, of Kriging in units of twice the mean
+    /// distance of two points there.
     pub radius: f64,
-    /// The fewest points inside the radius for Kriging.
+    /// The fewest points in each quarter round a node for Kriging.
     pub min_points: usize,
     pub duplicates: Duplicates,
     pub tolerance_x: f64,
@@ -108,6 +111,7 @@ impl Default for GridOptions {
             q: 13,
             w: 19,
             lambda: 1.0,
+            tps_smoothing: 0.5,
             radius: 2.0,
             min_points: 10,
             duplicates: Duplicates::Mean,
@@ -120,19 +124,42 @@ impl Default for GridOptions {
     }
 }
 
+/// The most points Kriging takes from one quarter round a node (the default of Origin's `XYZ2Mat`).
+const KRIGING_MAX_POINTS: usize = 100;
+
 fn invalid(message: impl Into<String>) -> MatrixError {
     MatrixError::Invalid(message.into())
 }
 
-/// Whether Automatic takes a regular conversion as it is: at least half of its cells have a value.
-fn fills_its_grid(m: &MatrixSheet) -> bool {
-    2 * m.values().iter().filter(|v| v.is_finite()).count() >= m.rows * m.cols
+/// The columns and rows of the regular grid Automatic lays these columns (inside the ranges) out on: at least
+/// half of its cells have a value. `None` when it grids them as scattered points.
+pub fn regular_grid_of(
+    x: &[f64],
+    y: &[f64],
+    z: &[f64],
+    x_range: Option<(f64, f64)>,
+    y_range: Option<(f64, f64)>,
+) -> Option<(usize, usize)> {
+    let [x, y, z] = in_ranges(x, y, z, x_range, y_range);
+    let (cols, rows, filled) = xyz_grid_fill(&x, &y, &z)?;
+    (2 * filled >= rows * cols).then_some((cols, rows))
 }
 
-/// The columns and rows of the regular grid Automatic would use for these columns; `None` when it would grid
-/// them as scattered points.
-pub fn regular_grid_of(x: &[f64], y: &[f64], z: &[f64]) -> Option<(usize, usize)> {
-    xyz_to_matrix(x, y, z, "M").ok().filter(fills_its_grid).map(|m| (m.cols, m.rows))
+fn inside(v: f64, range: Option<(f64, f64)>) -> bool {
+    range.is_none_or(|(a, b)| v >= a && v <= b)
+}
+
+/// The rows whose X and Y are inside the ranges.
+fn in_ranges(
+    x: &[f64],
+    y: &[f64],
+    z: &[f64],
+    x_range: Option<(f64, f64)>,
+    y_range: Option<(f64, f64)>,
+) -> [Vec<f64>; 3] {
+    let n = x.len().min(y.len()).min(z.len());
+    let kept: Vec<usize> = (0..n).filter(|&i| inside(x[i], x_range) && inside(y[i], y_range)).collect();
+    [x, y, z].map(|v| kept.iter().map(|&i| v[i]).collect())
 }
 
 /// Grids XYZ columns; returns the matrix and the method used (for Automatic the one chosen).
@@ -145,7 +172,6 @@ pub fn xyz_gridding(
 ) -> Result<(MatrixSheet, GridMethod), MatrixError> {
     let n = x.len().min(y.len()).min(z.len());
     let tps = opts.method == GridMethod::ThinPlateSpline;
-    let inside = |v: f64, range: Option<(f64, f64)>| range.is_none_or(|(a, b)| v >= a && v <= b);
     for (range, axis) in [(opts.x_range, "X"), (opts.y_range, "Y")] {
         if range.is_some_and(|(a, b)| !(a.is_finite() && b.is_finite() && a < b)) {
             return Err(invalid(format!("the {axis} range must run from a smaller to a larger number")));
@@ -161,19 +187,9 @@ pub fn xyz_gridding(
         return Err(invalid("the XYZ columns hold no points"));
     }
     let column = |k: usize| -> Vec<f64> { points.iter().map(|p| [p.0, p.1, p.2][k]).collect() };
-    // The regular conversion reads the columns as they are (a missing Z keeps its place in the grid).
-    let regular = || {
-        let kept: Vec<usize> = (0..n).filter(|&i| inside(x[i], opts.x_range) && inside(y[i], opts.y_range)).collect();
-        let pick = |v: &[f64]| kept.iter().map(|&i| v[i]).collect::<Vec<f64>>();
-        xyz_to_matrix(&pick(x), &pick(y), &pick(z), name)
-    };
     let method = match opts.method {
-        GridMethod::Auto => match regular() {
-            Ok(m) if fills_its_grid(&m) => {
-                return xyz_gridding(x, y, z, &GridOptions { method: GridMethod::Regular, ..*opts }, name);
-            }
-            _ => GridMethod::RenkaCline,
-        },
+        GridMethod::Auto if regular_grid_of(x, y, z, opts.x_range, opts.y_range).is_some() => GridMethod::Regular,
+        GridMethod::Auto => GridMethod::RenkaCline,
         m => m,
     };
     let min = |v: &[f64]| v.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), &v| (a.min(v), b.max(v)));
@@ -194,14 +210,10 @@ pub fn xyz_gridding(
     let sized = |v: usize| if v == 0 { method.default_size() } else { v };
     let (cols, rows) = (sized(opts.cols), sized(opts.rows));
     if method == GridMethod::Regular || (method == GridMethod::Sparse && cols == 0 && rows == 0) {
-        // Points in the same place are averaged by the regular conversion itself.
-        let m = if opts.duplicates == Duplicates::Mean {
-            regular()?
-        } else {
-            let [a, b, c] = columns_of(&merged(false));
-            xyz_to_matrix(&a, &b, &c, name)?
-        };
-        return Ok((m, method));
+        // The regular conversion reads the columns as they are (a missing Z keeps its place in the grid), and
+        // points that fall in one cell are one point.
+        let [a, b, c] = in_ranges(x, y, z, opts.x_range, opts.y_range);
+        return Ok((xyz_to_matrix_combining(&a, &b, &c, opts.duplicates, name)?, method));
     }
     if method == GridMethod::Sparse && (cols == 0 || rows == 0) {
         return Err(invalid("give both the columns and the rows of the sparse matrix, or neither"));
@@ -209,7 +221,8 @@ pub fn xyz_gridding(
     if rows.checked_mul(cols).is_none_or(|c| c > MAX_CELLS) {
         return Err(MatrixError::TooLarge { rows, cols });
     }
-    let points_in = if tps { points.clone() } else { merged(true) };
+    // The smoothing spline takes the points as they are; through the points it needs them at distinct places.
+    let points_in = if tps && opts.tps_smoothing != 0.0 { points.clone() } else { merged(true) };
     let span = |range: Option<(f64, f64)>, k: usize| range.unwrap_or_else(|| min(&columns_of(&points_in)[k]));
     let (x1, x2) = span(opts.x_range, 0);
     let (y1, y2) = span(opts.y_range, 1);
@@ -237,15 +250,30 @@ pub fn xyz_gridding(
         }
     } else {
         if x1 == x2 || y1 == y2 {
-            return Err(invalid("the points lie on a line, so they enclose no area"));
+            let needed = match method {
+                GridMethod::Nearest | GridMethod::WeightedAverage => 1,
+                _ => 3,
+            };
+            return Err(invalid(if points_in.len() < needed {
+                format!("at least {needed} points at different places are needed")
+            } else if needed == 3 {
+                "the points lie on a line, so they enclose no area".into()
+            } else {
+                "all points have the same X or the same Y, so the matrix would have no extent; give the X and Y \
+                 ranges"
+                    .into()
+            }));
         }
         let surface_method = match method {
             GridMethod::RenkaCline => Method::RENKA_CLINE,
             GridMethod::Shepard => Method::Shepard { q: opts.q, w: opts.w },
-            GridMethod::ThinPlateSpline => Method::ThinPlateSpline { smoothing: Smoothing::Origin },
-            GridMethod::Kriging => {
-                Method::Kriging { lambda: opts.lambda, radius: opts.radius, min_points: opts.min_points }
-            }
+            GridMethod::ThinPlateSpline => Method::ThinPlateSpline { smoothing: opts.tps_smoothing },
+            GridMethod::Kriging => Method::Kriging {
+                lambda: opts.lambda,
+                radius: opts.radius,
+                min_points: opts.min_points,
+                max_points: KRIGING_MAX_POINTS.max(opts.min_points),
+            },
             GridMethod::WeightedAverage => Method::WeightedAverage { radius: opts.radius },
             _ => Method::Nearest,
         };
@@ -259,6 +287,8 @@ pub fn xyz_gridding(
         let at = |from: f64, to: f64, k: usize, count: usize| {
             if count > 1 { from + (to - from) * k as f64 / (count - 1) as f64 } else { from }
         };
+        let nodes = || (0..rows * cols).map(|k| (at(x1, x2, k % cols, cols), at(y1, y2, k / cols, rows)));
+        surface.check_work(nodes()).map_err(|e| invalid(e.to_string()))?;
         for r in 0..rows {
             for c in 0..cols {
                 let (px, py) = (at(x1, x2, c, cols), at(y1, y2, r, rows));
@@ -298,10 +328,10 @@ mod tests {
         let (x, y, z) = ([1.0, 2.0, 1.0, 2.0], [5.0, 5.0, 7.0, 7.0], [1.0, 2.0, 3.0, 4.0]);
         let (m, method) = grid(&x, &y, &z, GridOptions::default());
         assert_eq!((method, m.cols, m.rows, m.value(1, 1)), (GridMethod::Regular, 2, 2, 4.0));
-        assert_eq!(regular_grid_of(&x, &y, &z), Some((2, 2)));
+        assert_eq!(regular_grid_of(&x, &y, &z, None, None), Some((2, 2)));
         // Points on a line across a grid fill too little of it.
         let d = [0.0, 1.0, 2.0, 3.0, 4.0];
-        assert_eq!(regular_grid_of(&d, &d, &d), None);
+        assert_eq!(regular_grid_of(&d, &d, &d, None, None), None);
         let (x, y, z) = ([0.0, 1.0, 0.0, 1.0, 0.4], [0.0, 0.0, 1.0, 1.0, 0.7], [0.0, 1.0, 2.0, 3.0, 1.8]);
         assert_eq!(grid(&x, &y, &z, GridOptions::default()).1, GridMethod::RenkaCline);
     }
@@ -317,6 +347,59 @@ mod tests {
                 assert_eq!(grid(&x, &y, &z, opts).0.value(1, 1), corner, "{duplicates:?} {method:?}");
             }
         }
+    }
+
+    #[test]
+    fn scattered_points_of_three_decimals_are_not_laid_out_on_their_grid() {
+        // 200 points on a grid of step 0.001: about 10 000 x 10 000 cells, which must not be made to say no.
+        let at = |i: usize, f: f64| ((i as f64 * f) % 1.0 * 10_000.0).round() / 1000.0;
+        let x: Vec<f64> = (0..200).map(|i| at(i, 0.618_033_988_7)).collect();
+        let y: Vec<f64> = (0..200).map(|i| at(i, 0.754_877_666_2)).collect();
+        let start = std::time::Instant::now();
+        for _ in 0..50 {
+            assert_eq!(regular_grid_of(&x, &y, &x, None, None), None);
+        }
+        assert!(start.elapsed().as_secs_f64() < 5.0, "{:?}", start.elapsed());
+    }
+
+    #[test]
+    fn regular_takes_the_chosen_value_for_places_that_differ_by_rounding() {
+        let (x, y, z) = ([0.0, 0.3, 0.0, 0.3, 0.1 + 0.2], [0.0, 0.0, 1.0, 1.0, 1.0], [1.0, 2.0, 3.0, 4.0, 14.0]);
+        for (duplicates, corner) in [(Duplicates::Maximum, 14.0), (Duplicates::Sum, 18.0), (Duplicates::Median, 9.0)] {
+            let opts = GridOptions { method: GridMethod::Regular, duplicates, ..GridOptions::default() };
+            let m = grid(&x, &y, &z, opts).0;
+            assert_eq!((m.cols, m.rows, m.value(1, 1)), (2, 2, corner), "{duplicates:?}");
+        }
+    }
+
+    #[test]
+    fn the_duplicate_rule_does_not_change_the_size_of_a_regular_matrix() {
+        // The last row of the grid has no Z.
+        let (x, y) = ([0.0, 1.0, 0.0, 1.0, 0.0, 1.0], [0.0, 0.0, 1.0, 1.0, 2.0, 2.0]);
+        let z = [1.0, 2.0, 3.0, 4.0, f64::NAN, f64::NAN];
+        for duplicates in Duplicates::ALL {
+            let opts = GridOptions { method: GridMethod::Regular, duplicates, ..GridOptions::default() };
+            let m = grid(&x, &y, &z, opts).0;
+            assert_eq!((m.cols, m.rows, m.y_to), (2, 3, 2.0), "{duplicates:?}");
+        }
+    }
+
+    #[test]
+    fn the_thin_plate_spline_without_smoothing_goes_through_the_points() {
+        let (x, y, z) = ([0.0, 1.0, 0.0, 1.0, 0.5], [0.0, 0.0, 1.0, 1.0, 0.5], [0.0, 0.0, 0.0, 0.0, 1.0]);
+        let middle = |tps_smoothing| {
+            let method = GridMethod::ThinPlateSpline;
+            let opts = GridOptions { method, tps_smoothing, cols: 3, rows: 3, ..GridOptions::default() };
+            grid(&x, &y, &z, opts).0.value(1, 1)
+        };
+        assert!((middle(0.0) - 1.0).abs() < 1e-9 && middle(0.5) < 0.9, "{} {}", middle(0.0), middle(0.5));
+    }
+
+    #[test]
+    fn too_few_points_are_not_called_a_line() {
+        let opts = GridOptions { method: GridMethod::RenkaCline, ..GridOptions::default() };
+        let e = xyz_gridding(&[1.0], &[2.0], &[3.0], &opts, "M").unwrap_err().to_string();
+        assert!(e.contains("at least 3 points"), "{e}");
     }
 
     #[test]

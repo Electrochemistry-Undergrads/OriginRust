@@ -186,7 +186,7 @@ fn insertion_order(unit: &[(f64, f64)]) -> Vec<usize> {
 }
 
 /// Area of the convex hull (Andrew's monotone chain).
-fn convex_hull_area(p: &[(f64, f64)]) -> f64 {
+pub(crate) fn convex_hull_area(p: &[(f64, f64)]) -> f64 {
     let mut s: Vec<(f64, f64)> = p.to_vec();
     s.sort_by(|a, b| a.partial_cmp(b).expect("finite points"));
     s.dedup();

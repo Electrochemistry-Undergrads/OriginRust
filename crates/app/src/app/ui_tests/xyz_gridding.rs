@@ -108,3 +108,30 @@ fn each_method_shows_its_parameters_and_a_refusal_keeps_the_window() {
     click(&mut h, "Cancel");
     assert!(h.state().xyz_gridding.is_none() && matrices(&h).len() == 1);
 }
+
+#[test]
+fn the_thin_plate_spline_smoothing_box_and_an_empty_result() {
+    let mut h = scattered();
+    menu_path(&mut h, &MENU);
+    choose_method(&mut h, "Thin Plate Spline");
+    assert!(has_box(&h, "Smoothing"));
+    assert!(h.query_by_role_and_label(Role::ComboBox, "Replace Duplicates With").is_none());
+    type_into(&mut h, "Smoothing", "0");
+    assert!(h.query_by_role_and_label(Role::ComboBox, "Replace Duplicates With").is_some());
+    type_into(&mut h, "Columns", "3");
+    type_into(&mut h, "Rows", "3");
+    click(&mut h, "OK");
+    let m = matrices(&h).pop().expect("a matrix book");
+    // Without smoothing the spline through points of a plane is the plane.
+    assert!((m.value(1, 1) - 3.5).abs() < 1e-9, "{}", m.value(1, 1));
+
+    show_data(&mut h);
+    menu_path(&mut h, &MENU);
+    choose_method(&mut h, "Sparse");
+    type_into(&mut h, "Columns", "4");
+    type_into(&mut h, "Rows", "4");
+    type_into(&mut h, "X Minimum", "-0.17");
+    type_into(&mut h, "Y Minimum", "-0.17");
+    click(&mut h, "OK");
+    assert!(h.state().status.contains("Every cell of it is empty"), "{}", h.state().status);
+}

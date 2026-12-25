@@ -196,32 +196,47 @@ its own).
 ## 5b. Gridding of scattered points (T789)
 
 Code: `crates/calc/src/gridding.rs` (the surfaces), `crates/core/src/matrix_grid.rs` (data, grid, options). Every
-method works with X and Y scaled to 0..1 by the ranges of the data. A grid of `cols` x `rows` nodes spans the data
-(or the X and Y ranges given, which also drop the points outside). Default 20 x 20, thin plate spline 35 x 35. A
-point without X, Y or Z is left out (the thin plate spline takes a missing Z as 0).
+method works with X and Y scaled to 0..1 by the ranges of the data (for Kriging and Weighted Average Argos's own
+assumption). A grid of `cols` x `rows` nodes spans the data (or the X and Y ranges given, which also drop the points
+outside; Regular and Sparse without a size only drop the points). Default 20 x 20, thin plate spline 35 x 35. A point
+without X, Y or Z is left out (the thin plate spline takes a missing Z as 0).
 
 | Method | What it is | Compared with |
 |---|---|---|
 | Sparse | A point fills a cell only when it lies exactly on a node; the nodes are made by adding the step again and again. Without a size Argos takes the grid of the data (the regular conversion) | Origin's `xyz_sparse` |
 | Renka-Cline | Delaunay triangles; the gradient at a point from a weighted quadratic fit (9 neighbours set the radius); a Clough-Tocher cubic on each triangle; outside, the tangent plane at the nearest point of the border | Origin's `xyz_renka` |
-| Shepard | Modified Shepard with quadratic nodal functions; q = 13 and w = 19 neighbours set the radii. OriginLab's dialog page says 18 and 9; Origin's numbers fit 13 and 19 | Origin's `xyz_shep` |
-| Thin plate spline | section 5 | Origin's `xyz_tps` |
-| Kriging | Ordinary Kriging, variogram h^lambda (lambda 1, between 0 and 2), search radius 2, minimum points 10 (all the points when there are fewer) | OriginLab's `interp2` page; numpy |
-| Weighted average | weights 1 / (3 d^2 + 1) within the radius (2); empty without a point | the same page |
+| Shepard | Modified Shepard with quadratic nodal functions and a radius per node; q = 13 and w = 19 neighbours set the radii, the published defaults of `xyz_shep` | Origin's `xyz_shep` |
+| Thin plate spline | section 5; the smoothing factor s (default 0.5, 0 goes through the points) puts s d^2 on the diagonal, d the mean distance (OriginLab's `xyz_tps` page) | Origin's `xyz_tps` at s = 0.5; scipy at s = 0 |
+| Kriging | Ordinary Kriging, variogram h^lambda (lambda 1, between 0 and 2). Search radius 2, in units of twice the mean distance of two points; it grows until each quarter round the node has the minimum points (10) or all points are inside; at most 100 points of a quarter | OriginLab's `interp2` and `ocmath_2d_kriging_scat` pages; numpy (all points) |
+| Weighted average | weights 1 / (3 d^2 + 1), d in the unit square, within the radius (2, a distance there); empty without a point | OriginLab's `interp2` page |
 | Nearest | the value of the nearest point (not in Origin's gridding list) | - |
 
 - **Compared** with Origin's matrices: the `xyz_sparse`, `xyz_shep`, `xyz_renka` and `xyz_tps` cases of the suite
   `matrix_grid` (`crates/core/tests/origin_cases.rs`; no case of the first three is listed as known).
 - **Duplicates**: points whose X and Y agree by `|a - b| < 1E-8 |a + b|` become one, with the mean (or median,
   maximum, minimum, sum) of their Z. Argos never joins places further apart than a millionth of the range, so a
-  large offset does not merge the data. The thin plate spline takes the points as they are.
-- **Automatic** (Argos's own choice, the window's default): the regular conversion when at least half of its cells
-  get a value, else Renka-Cline.
+  large offset does not merge the data. In a regular conversion the points of one cell are one point. The smoothing
+  thin plate spline takes the points as they are.
+- **Automatic** (the window's default): the regular conversion when at least half of its cells get a value, else
+  Renka-Cline. OriginLab's page "Gridding of Regularly Spaced Data" says Origin itself selects Regular, Sparse or
+  Renka-Cline from the data. Argos differs: it never chooses Sparse, so evenly spaced data less than half full are
+  gridded by Renka-Cline.
 - **No extrapolation outside the boundary** leaves the nodes outside the triangulation of the points empty.
-- Not measured: Kriging and weighted average numbers; OriginLab's other weighted-average page gives weights 1/r with
-  a growing radius (not followed); the tolerances of the duplicate and even-step tests in Origin's window; data with a
-  missing X or Y; which method Origin's window starts with.
-- Limits: 20 000 points (thin plate spline and Kriging 3 000), and very large jobs are refused.
+- Points on one line (also a slanted one) are refused by Renka-Cline, Shepard and the thin plate spline.
+- The command line refuses an option the chosen method does not use.
+- Not measured:
+  - Kriging and Weighted Average numbers. For Kriging also the radius unit (which pairs the mean takes: Argos takes
+    each pair of different points), the quarters and their borders, and the maximum of 100 points.
+  - Shepard in Origin's window: OriginLab documents that the window calls NAG's routine (`xyz_shep_nag`: q = 18,
+    w = 9, fixed radii). Argos computes `xyz_shep`.
+  - The window's default smoothing of the thin plate spline is documented as 0 (`XYZ2Mat`); Argos starts at 0.5.
+  - Whether Origin scales X and Y for Kriging and Weighted Average. The published formula has a plain d.
+  - How equally distant neighbours count for the radii of Shepard and Renka-Cline, and which diagonal Renka-Cline
+    takes on a lattice (the Shepard and Renka-Cline cases use scattered sets only).
+  - OriginLab's other weighted-average page gives weights 1/r with a growing radius (not followed).
+  - The tolerances of the duplicate and even-step tests in Origin's window; data with a missing X or Y.
+- Limits: 20 000 points (thin plate spline and Kriging 3 000), and very large jobs are refused (for Kriging counted
+  from the points each node really uses).
 
 ### Matrix to worksheet (Origin's `m2w`)
 

@@ -394,3 +394,37 @@ fn convert_expand_joins_rows_or_columns_and_says_what_did_not_fit() {
     }
     assert_eq!(std::fs::read(&out).unwrap(), saved, "a refusal writes nothing");
 }
+
+#[test]
+fn gridding_options_a_method_does_not_use_are_refused() {
+    let dir = scratch("gridding-options");
+    let csv = dir.join("g.csv");
+    std::fs::write(&csv, "x,y,z\n0,0,1\n1,0,2\n0,1,3\n1,1,4\n").unwrap();
+    let out = dir.join("g.argos");
+    let run = |more: &[&str]| argos(&[&["matrix", "convert", s(&csv), "-o", s(&out), "--xyz"][..], more].concat());
+    for (method, option) in [
+        ("regular", &["--cols", "9"][..]),
+        ("renka-cline", &["--radius", "0.1"]),
+        ("renka-cline", &["--smoothing", "9"]),
+        ("tps", &["--duplicates", "max"]),
+        ("sparse", &["--no-extrapolation"]),
+        ("auto", &["--min-points", "3"]),
+    ] {
+        let (good, _, err) = run(&[&["--method", method][..], option].concat());
+        assert!(!good && err.contains("does not use") && err.contains(option[0]), "{method} {option:?}: {err}");
+    }
+    let (good, _, err) = run(&["--method", "nearest", "--cols", "0", "--rows", "3"]);
+    assert!(!good && err.contains("at least 1"), "{err}");
+    assert!(!out.exists(), "a refusal writes nothing");
+
+    let (good, _, err) = run(&["--method", "auto", "--cols", "9", "--rows", "9"]);
+    assert!(good && err.contains("laid out as it is"), "{err}");
+    // The spline through the points takes several values at one place as one.
+    let (good, _, err) =
+        run(&["--method", "tps", "--smoothing", "0", "--duplicates", "max", "--cols", "2", "--rows", "2"]);
+    assert!(good, "{err}");
+    assert!((sheet0(&out).value(1, 1) - 4.0).abs() < 1e-9);
+    // No point of the four lies on a node inside this range.
+    let (good, _, err) = run(&["--method", "sparse", "--cols", "3", "--rows", "3", "--x-range=-0.3:1.6"]);
+    assert!(good && err.contains("every cell of the matrix is empty"), "{err}");
+}

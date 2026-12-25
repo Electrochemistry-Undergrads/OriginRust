@@ -14,6 +14,8 @@ pub const MAX_DENSE_POINTS: usize = 3000;
 pub const MAX_POINTS: usize = 20_000;
 /// The most points x queries the methods that look at every point for every query take.
 const MAX_WORK: f64 = 4e9;
+/// The most arithmetic (points^3 / 3 summed over the systems) Kriging spends on the systems of its queries.
+const MAX_SOLVE_WORK: f64 = 4e10;
 
 /// How the points make a surface.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -25,26 +27,22 @@ pub enum Method {
     /// Franke and Nielson's modified Shepard method: local quadratics blended by inverse distance. `q` and
     /// `w` are the neighbour counts that set the radius of the quadratic fits and of the weights.
     Shepard { q: usize, w: usize },
-    /// Thin plate spline with a smoothing weight.
-    ThinPlateSpline { smoothing: Smoothing },
-    /// Ordinary Kriging with the variogram `gamma(h) = h^lambda`.
-    Kriging { lambda: f64, radius: f64, min_points: usize },
+    /// Thin plate spline. The smoothing factor `s >= 0` puts `s d^2` on the diagonal, `d` the mean distance of
+    /// the scaled points (OriginLab's published formula); 0 makes the surface go through the points.
+    ThinPlateSpline { smoothing: f64 },
+    /// Ordinary Kriging with the variogram `gamma(h) = h^lambda`, over the points near each query as OriginLab's
+    /// `ocmath_2d_kriging_scat` page describes them: `radius` in units of twice the mean distance of two points,
+    /// enlarged until each quarter round the query has `min_points` points (or all points are inside), and at
+    /// most `max_points` of each quarter used.
+    Kriging { lambda: f64, radius: f64, min_points: usize, max_points: usize },
     /// Weights `1 / (3 d^2 + 1)` over the points within `radius`.
     WeightedAverage { radius: f64 },
 }
 
-/// The smoothing weight added to the diagonal of the thin plate spline system.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Smoothing {
-    /// Zero: the surface goes through the points.
-    Exact,
-    /// Half the square of the mean distance between the scaled points, what Origin's `xyz_tps` uses.
-    Origin,
-}
-
 impl Method {
-    /// The neighbour counts Origin's matrices come from (the defaults of the NAG routines, not the 18 and 9
-    /// that the dialog help names for Shepard).
+    /// The neighbour counts Origin's matrices come from: the published defaults of `xyz_shep` (13 and 19). The
+    /// NAG routine `xyz_shep_nag`, which Origin's window is documented to call, takes 18 and 9 with fixed radii
+    /// and is not what Argos computes.
     pub const SHEPARD: Method = Method::Shepard { q: 13, w: 19 };
     pub const RENKA_CLINE: Method = Method::RenkaCline { q: 9 };
 }
@@ -155,6 +153,12 @@ impl Surface {
             p: points.iter().map(|p| ((p.0 - x0) / sx, (p.1 - y0) / sy)).collect(),
             z: points.iter().map(|p| p.2).collect(),
         };
+        // Points on a slanted line enclose no area either; a surface through them would be set by rounding noise.
+        if matches!(method, Method::Shepard { .. } | Method::ThinPlateSpline { .. })
+            && crate::xyzarea::convex_hull_area(&s.p) <= 1e-13
+        {
+            return Err(GridError::Collinear);
+        }
         let kind = match method {
             Method::Nearest => Kind::Nearest,
             Method::WeightedAverage { radius } => {
@@ -178,23 +182,44 @@ impl Surface {
                 let rw = near.iter().map(|n| radius_of(n, w)).collect();
                 Kind::Shepard { quad, rw }
             }
-            Method::ThinPlateSpline { smoothing } => Kind::Tps { w: thin_plate(&s, smoothing)? },
-            Method::Kriging { lambda, radius, min_points } => {
+            Method::ThinPlateSpline { smoothing } => {
+                if !(smoothing.is_finite() && smoothing >= 0.0) {
+                    return Err(GridError::BadParameter("the smoothing factor must be 0 or more"));
+                }
+                Kind::Tps { w: thin_plate(&s, smoothing)? }
+            }
+            Method::Kriging { lambda, radius, min_points, max_points } => {
                 if !(lambda > 0.0 && lambda < 2.0) {
                     return Err(GridError::BadParameter("the smoothing factor (lambda) must be between 0 and 2"));
                 }
                 if radius.is_nan() || radius <= 0.0 {
                     return Err(GridError::BadParameter("the search radius must be above 0"));
                 }
-                // A radius that does not reach every point means a system of its own for nearly every query.
-                let near = points.len() as f64 * (std::f64::consts::PI * radius * radius).min(1.0);
-                if radius < std::f64::consts::SQRT_2 && queries as f64 * near.powi(3) / 3.0 > 100.0 * MAX_WORK {
-                    return Err(GridError::TooMuchWork);
+                if max_points < 1 || max_points < min_points {
+                    return Err(GridError::BadParameter("the maximum points must be at least the minimum points"));
                 }
-                Kind::Kriging(Kriging::new(&s, lambda, radius, min_points)?)
+                Kind::Kriging(Kriging::new(&s, lambda, radius, min_points, max_points)?)
             }
         };
         Ok(Surface { s, kind })
+    }
+
+    /// Refuses a job that would take too long, from the points each query really uses (Kriging solves a system
+    /// for every new set of them). Call it with all the places before reading them.
+    pub fn check_work(&self, queries: impl Iterator<Item = (f64, f64)>) -> Result<(), GridError> {
+        let Kind::Kriging(k) = &self.kind else { return Ok(()) };
+        let (mut last, mut work) = (Vec::new(), 0.0);
+        for (x, y) in queries {
+            let used = k.used(&self.s, self.s.unit(x, y));
+            if used != last {
+                work += (used.len() as f64).powi(3) / 3.0;
+                if work > MAX_SOLVE_WORK {
+                    return Err(GridError::TooMuchWork);
+                }
+                last = used;
+            }
+        }
+        Ok(())
     }
 
     /// The surface at (x, y); NaN where the method has no value.
@@ -267,13 +292,22 @@ fn neighbours(p: &[(f64, f64)], count: usize) -> Vec<Vec<(f64, usize)>> {
         .map(|k| {
             let mut v: Vec<(f64, usize)> =
                 (0..p.len()).filter(|&i| i != k).map(|i| (distance(p[i], p[k]), i)).collect();
-            v.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-            // Only the first ones are ever used.
-            v.truncate(count.max(64));
+            // Only the first ones are ever used; sorting all of them would take most of the time.
+            nearest(&mut v, count.max(64));
             v.shrink_to_fit();
             v
         })
         .collect()
+}
+
+/// Keeps the `count` entries that are first by (distance, index), in that order.
+fn nearest(v: &mut Vec<(f64, usize)>, count: usize) {
+    let order = |a: &(f64, usize), b: &(f64, usize)| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1));
+    if v.len() > count {
+        v.select_nth_unstable_by(count, order);
+        v.truncate(count);
+    }
+    v.sort_unstable_by(order);
 }
 
 /// The radius of a node for the neighbour count `count`: the distance of its `count`-th nearest other node (the
@@ -514,17 +548,14 @@ fn tps_kernel(a: (f64, f64), b: (f64, f64)) -> f64 {
 }
 
 /// The weights and the plane `[w_1 .. w_n, a, b, c]` of the thin plate spline.
-fn thin_plate(s: &Scaled, smoothing: Smoothing) -> Result<Vec<f64>, GridError> {
+fn thin_plate(s: &Scaled, smoothing: f64) -> Result<Vec<f64>, GridError> {
     let u = &s.p;
     let m = u.len() + 3;
-    let smooth = match smoothing {
-        Smoothing::Exact => 0.0,
-        Smoothing::Origin => {
-            // The mean is over all ordered pairs, each point with itself included.
-            let sum: f64 = u.iter().map(|a| u.iter().map(|b| (a.0 - b.0).hypot(a.1 - b.1)).sum::<f64>()).sum();
-            let mean = sum / (u.len() * u.len()) as f64;
-            0.5 * mean * mean
-        }
+    let smooth = if smoothing > 0.0 {
+        let mean = mean_distance(u) * (u.len() - 1) as f64 / u.len() as f64;
+        smoothing * mean * mean
+    } else {
+        0.0
     };
     let mut a = vec![0.0; m * m];
     let mut rhs = vec![0.0; m];
@@ -541,25 +572,78 @@ fn thin_plate(s: &Scaled, smoothing: Smoothing) -> Result<Vec<f64>, GridError> {
     solve(&mut a, &mut rhs, m).ok_or(GridError::Singular)
 }
 
+/// The mean distance of two of the points (at least two of them).
+fn mean_distance(p: &[(f64, f64)]) -> f64 {
+    let mut sum = 0.0;
+    for (i, a) in p.iter().enumerate() {
+        sum += p[i + 1..].iter().map(|b| distance(*a, *b)).sum::<f64>();
+    }
+    sum / (p.len() as f64 * (p.len() - 1) as f64 / 2.0)
+}
+
 /// Ordinary Kriging with `gamma(h) = h^lambda`, in the dual form: the estimate is `alpha . gamma(q) + mean`.
 struct Kriging {
     lambda: f64,
+    /// The search radius as a distance in the unit square.
     radius: f64,
     min_points: usize,
-    /// The weights of the system over all points, made when first needed.
-    all: Option<Vec<f64>>,
+    max_points: usize,
+    /// The points of the last system and its weights (neighbouring queries often use the same ones).
+    last: Option<(Vec<usize>, Option<Vec<f64>>)>,
 }
 
 impl Kriging {
-    fn new(s: &Scaled, lambda: f64, radius: f64, min_points: usize) -> Result<Kriging, GridError> {
-        let mut k = Kriging { lambda, radius, min_points, all: None };
+    fn new(s: &Scaled, lambda: f64, radius: f64, min_points: usize, max_points: usize) -> Result<Kriging, GridError> {
+        let radius = radius * 2.0 * mean_distance(&s.p);
+        let mut k = Kriging { lambda, radius, min_points, max_points, last: None };
         // With a radius that reaches every point from anywhere the one system is checked now.
         let span = s.p.iter().fold((0.0f64, 0.0f64), |m, p| (m.0.max(p.0), m.1.max(p.1)));
-        if radius >= span.0.hypot(span.1) {
+        if radius >= span.0.hypot(span.1) && s.p.len() <= max_points {
             let every: Vec<usize> = (0..s.p.len()).collect();
-            k.all = Some(k.weights(s, &every).ok_or(GridError::Singular)?);
+            let weights = k.weights(s, &every).ok_or(GridError::Singular)?;
+            k.last = Some((every, Some(weights)));
         }
         Ok(k)
+    }
+
+    /// The points used at `q`, in the order of their index.
+    fn used(&self, s: &Scaled, q: (f64, f64)) -> Vec<usize> {
+        let mut quarters: [Vec<(f64, usize)>; 4] = Default::default();
+        for (i, p) in s.p.iter().enumerate() {
+            let (dx, dy) = (p.0 - q.0, p.1 - q.1);
+            // Each half axis belongs to one quarter; a point at the query itself to the first.
+            let k = if dx > 0.0 && dy >= 0.0 || dx == 0.0 && dy == 0.0 {
+                0
+            } else if dx <= 0.0 && dy > 0.0 {
+                1
+            } else if dx < 0.0 {
+                2
+            } else {
+                3
+            };
+            quarters[k].push((dx.hypot(dy), i));
+        }
+        // The radius grows until every quarter has enough points, which for a quarter that never has means all.
+        let mut radius = self.radius;
+        for v in &mut quarters {
+            if self.min_points == 0 {
+                break;
+            }
+            if v.len() < self.min_points {
+                radius = f64::INFINITY;
+            } else {
+                let (_, nth, _) = v.select_nth_unstable_by(self.min_points - 1, |a, b| a.0.total_cmp(&b.0));
+                radius = radius.max(nth.0);
+            }
+        }
+        let mut used = Vec::new();
+        for v in &mut quarters {
+            v.retain(|p| p.0 <= radius);
+            nearest(v, self.max_points);
+            used.extend(v.iter().map(|p| p.1));
+        }
+        used.sort_unstable();
+        used
     }
 
     /// Solves `[G 1; 1' 0] [alpha; m] = [z; 0]` for the points `used`.
@@ -580,21 +664,15 @@ impl Kriging {
     }
 
     fn at(&mut self, s: &Scaled, q: (f64, f64)) -> f64 {
-        let used: Vec<usize> = (0..s.p.len()).filter(|&i| distance(q, s.p[i]) <= self.radius).collect();
-        if used.is_empty() || used.len() < self.min_points.min(s.p.len()) {
+        let used = self.used(s, q);
+        if used.is_empty() {
             return f64::NAN;
         }
-        let owned;
-        let w = if used.len() == s.p.len() {
-            if self.all.is_none() {
-                self.all = self.weights(s, &used);
-            }
-            self.all.as_deref()
-        } else {
-            owned = self.weights(s, &used);
-            owned.as_deref()
-        };
-        let Some(w) = w else { return f64::NAN };
+        if self.last.as_ref().is_none_or(|l| l.0 != used) {
+            let weights = self.weights(s, &used);
+            self.last = Some((used, weights));
+        }
+        let Some((used, Some(w))) = &self.last else { return f64::NAN };
         let n = used.len();
         w[n] + used.iter().zip(w).map(|(&i, a)| a * distance(q, s.p[i]).powf(self.lambda)).sum::<f64>()
     }
@@ -677,7 +755,8 @@ impl Duplicates {
         }
     }
 
-    fn of(self, mut z: Vec<f64>) -> f64 {
+    /// The one value the Z values at one place become.
+    pub fn combine(self, mut z: Vec<f64>) -> f64 {
         z.sort_by(f64::total_cmp);
         let n = z.len();
         match self {
@@ -726,5 +805,42 @@ pub fn merge_duplicates(points: &[(f64, f64, f64)], tol_x: f64, tol_y: f64, how:
         });
         made[k].1.push(p.2);
     }
-    made.into_iter().map(|((x, y), z)| (x, y, how.of(z))).collect()
+    made.into_iter().map(|((x, y), z)| (x, y, how.combine(z))).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_first_neighbours_are_those_of_a_full_sort() {
+        // Many equal distances: the index decides.
+        let all: Vec<(f64, usize)> = (0..500).map(|i| (((i * 7) % 13) as f64, i)).collect();
+        let mut sorted = all.clone();
+        sorted.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        for count in [1, 64, 500, 900] {
+            let mut v = all.clone();
+            nearest(&mut v, count);
+            assert_eq!(v, sorted[..count.min(500)], "{count}");
+        }
+    }
+
+    #[test]
+    fn kriging_takes_the_points_of_each_quarter() {
+        // A 9 x 9 lattice; its mean distance is about 0.53 in the unit square.
+        let p: Vec<(f64, f64, f64)> = (0..81).map(|i| ((i % 9) as f64, (i / 9) as f64, 1.0)).collect();
+        let used = |radius, min_points, max_points, q| {
+            let method = Method::Kriging { lambda: 1.0, radius, min_points, max_points };
+            let surface = Surface::new(&p, method, 1).unwrap();
+            let Kind::Kriging(k) = &surface.kind else { unreachable!() };
+            k.used(&surface.s, q).len()
+        };
+        // Without a minimum only the radius counts; a minimum of 3 enlarges it until every quarter has 3.
+        assert_eq!(used(0.01, 0, 100, (0.5, 0.5)), 1);
+        assert_eq!(used(0.01, 3, 100, (0.5, 0.5)), 13);
+        // A quarter outside the data never has enough, so all points are reached, and at most 5 of each quarter.
+        assert_eq!(used(0.01, 3, 100, (0.0, 0.0)), 81);
+        assert!(used(0.01, 3, 5, (0.0, 0.0)) < 20);
+        assert_eq!(used(0.01, 3, 5, (0.5, 0.5)), 13);
+    }
 }

@@ -1,7 +1,7 @@
 //! Gridding methods (T789) against scipy and numpy solves of the same formulas, and their basic properties. The
 //! comparison with Origin's matrices is in `crates/core/tests/origin_cases.rs` (suite `matrix_grid`).
 
-use argos_calc::gridding::{Boundary, Duplicates, GridError, Method, Smoothing, Surface, merge_duplicates};
+use argos_calc::gridding::{Boundary, Duplicates, GridError, Method, Surface, merge_duplicates};
 
 const POINTS: [(f64, f64, f64); 9] = [
     (0.0, 0.0, 1.0),
@@ -30,14 +30,14 @@ fn close(got: &[f64], want: &[f64], tolerance: f64) {
 #[test]
 fn the_exact_thin_plate_spline_is_that_of_scipy() {
     // scipy.interpolate.RBFInterpolator(kernel="thin_plate_spline", degree=1) on the unit-square points.
-    let got = read(&POINTS, Method::ThinPlateSpline { smoothing: Smoothing::Exact });
+    let got = read(&POINTS, Method::ThinPlateSpline { smoothing: 0.0 });
     close(&got, &[3.635285, 1.78496792, 3.08248437, 2.18073053], 1e-7);
 }
 
 #[test]
 fn kriging_solves_the_published_system() {
     // numpy.linalg.solve of the system of the interp2 page with gamma = h^lambda on the unit-square points.
-    let kriging = |lambda| Method::Kriging { lambda, radius: 2.0, min_points: 2 };
+    let kriging = |lambda| Method::Kriging { lambda, radius: 2.0, min_points: 2, max_points: 100 };
     let got = read(&POINTS, kriging(1.0));
     close(&got, &[3.1872118230213746, 1.7078964282191809, 2.9036928673863276, 2.2373491794519103], 1e-9);
     let got = read(&POINTS, kriging(1.5));
@@ -54,8 +54,16 @@ fn the_weighted_average_uses_one_over_three_d_squared_plus_one() {
 fn a_radius_without_points_leaves_the_cell_missing() {
     let got = read(&POINTS[..3], Method::WeightedAverage { radius: 0.05 });
     assert!(got.iter().all(|v| v.is_nan()), "{got:?}");
-    let few = read(&POINTS, Method::Kriging { lambda: 1.0, radius: 0.05, min_points: 2 });
-    assert!(few.iter().all(|v| v.is_nan()), "{few:?}");
+    let none = read(&POINTS, Method::Kriging { lambda: 1.0, radius: 0.001, min_points: 0, max_points: 100 });
+    assert!(none.iter().all(|v| v.is_nan()), "{none:?}");
+}
+
+/// OriginLab's `ocmath_2d_kriging_scat`: with too few points the radius grows, the cell is not left empty.
+#[test]
+fn kriging_enlarges_a_radius_with_too_few_points() {
+    let small = read(&POINTS, Method::Kriging { lambda: 1.0, radius: 0.001, min_points: 10, max_points: 100 });
+    let all = read(&POINTS, Method::Kriging { lambda: 1.0, radius: 2.0, min_points: 2, max_points: 100 });
+    close(&small, &all, 1e-12);
 }
 
 #[test]
@@ -64,8 +72,8 @@ fn exact_methods_return_the_points() {
         Method::Nearest,
         Method::RENKA_CLINE,
         Method::SHEPARD,
-        Method::ThinPlateSpline { smoothing: Smoothing::Exact },
-        Method::Kriging { lambda: 1.0, radius: 2.0, min_points: 3 },
+        Method::ThinPlateSpline { smoothing: 0.0 },
+        Method::Kriging { lambda: 1.0, radius: 2.0, min_points: 3, max_points: 100 },
     ];
     for m in methods {
         let mut s = Surface::new(&POINTS, m, 9).unwrap();
@@ -95,7 +103,7 @@ fn planes_and_quadratics_are_reproduced() {
         1.0 + a * a - 2.0 * a * b + 0.5 * b * b + b
     };
     let q = [(1004.0, 5.003), (1011.0, 5.007), (1017.0, 5.002)];
-    for m in [Method::RENKA_CLINE, Method::SHEPARD, Method::ThinPlateSpline { smoothing: Smoothing::Exact }] {
+    for m in [Method::RENKA_CLINE, Method::SHEPARD, Method::ThinPlateSpline { smoothing: 0.0 }] {
         let points = lattice(plane);
         let mut s = Surface::new(&points, m, 3).unwrap();
         for &(x, y) in &q {
@@ -127,7 +135,7 @@ fn few_points_still_give_a_surface() {
 fn refusals_say_why() {
     let line = [(0.0, 0.0, 1.0), (1.0, 1.0, 2.0), (2.0, 2.0, 3.0)];
     assert_eq!(Surface::new(&line, Method::RENKA_CLINE, 1).err(), Some(GridError::Collinear));
-    let bad = Surface::new(&POINTS, Method::Kriging { lambda: 2.0, radius: 1.0, min_points: 3 }, 1);
+    let bad = Surface::new(&POINTS, Method::Kriging { lambda: 2.0, radius: 1.0, min_points: 3, max_points: 100 }, 1);
     assert!(bad.err().unwrap().to_string().contains("between 0 and 2"));
     assert_eq!(Surface::new(&POINTS[..2], Method::SHEPARD, 1).err(), Some(GridError::TooFewPoints(3)));
 }
@@ -168,9 +176,28 @@ fn factors_beyond_64_neighbours_are_used() {
     assert!((at(64) - at(99)).abs() > 1e-9);
 }
 
+/// The work of Kriging is counted from the points each place really uses: a cluster with one far point passes an
+/// estimate for evenly spread points but puts nearly all of them in reach of every place.
 #[test]
-fn kriging_with_a_small_radius_and_many_points_is_refused_rather_than_endless() {
-    let points: Vec<(f64, f64, f64)> = (0..2500).map(|i| ((i % 50) as f64, (i / 50) as f64, 1.0)).collect();
-    let method = Method::Kriging { lambda: 1.0, radius: 1.0, min_points: 2 };
-    assert!(matches!(Surface::new(&points, method, 10_000), Err(GridError::TooMuchWork)));
+fn kriging_on_clustered_points_is_refused_rather_than_endless() {
+    let mut points: Vec<(f64, f64, f64)> = (0..2000).map(|i| ((i % 50) as f64, (i / 50) as f64, 1.0)).collect();
+    points.push((1000.0, 800.0, 1.0));
+    let method = Method::Kriging { lambda: 1.0, radius: 50.0, min_points: 10, max_points: 100 };
+    let s = Surface::new(&points, method, 10_000).unwrap();
+    let places = |n: u32| {
+        (0..n * n).map(move |k| (f64::from(k % n) * 49.0 / f64::from(n), f64::from(k / n) * 39.0 / f64::from(n)))
+    };
+    assert_eq!(s.check_work(places(100)).err(), Some(GridError::TooMuchWork));
+    assert_eq!(s.check_work(places(3)).err(), None);
+}
+
+#[test]
+fn points_on_a_slanted_line_are_refused() {
+    let line: Vec<(f64, f64, f64)> =
+        (0..7).map(|i| (f64::from(i), 0.7 * f64::from(i) + 0.3, f64::from(i).sin())).collect();
+    for m in [Method::RENKA_CLINE, Method::SHEPARD, Method::ThinPlateSpline { smoothing: 0.0 }] {
+        assert_eq!(Surface::new(&line, m, 1).err(), Some(GridError::Collinear), "{m:?}");
+    }
+    let smooth = Method::ThinPlateSpline { smoothing: 0.5 };
+    assert_eq!(Surface::new(&line, smooth, 1).err(), Some(GridError::Collinear));
 }

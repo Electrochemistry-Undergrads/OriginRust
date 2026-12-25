@@ -154,6 +154,10 @@ fn grid_options(g: &GridArgs) -> Result<GridOptions> {
         GridMethodArg::Nearest => GridMethod::Nearest,
     };
     let d = GridOptions::default();
+    unused_options(g, method)?;
+    if g.cols == Some(0) || g.rows == Some(0) {
+        bail!("--cols and --rows must be at least 1");
+    }
     let range = |t: &Option<String>, what| t.as_deref().map(|t| range_pair(t, what)).transpose();
     Ok(GridOptions {
         method,
@@ -162,6 +166,7 @@ fn grid_options(g: &GridArgs) -> Result<GridOptions> {
         q: g.quadratic_factor.unwrap_or(d.q),
         w: g.weight_factor.unwrap_or(d.w),
         lambda: g.smoothing.unwrap_or(d.lambda),
+        tps_smoothing: g.smoothing.unwrap_or(d.tps_smoothing),
         radius: g.radius.unwrap_or(d.radius),
         min_points: g.min_points.unwrap_or(d.min_points),
         duplicates: match g.duplicates {
@@ -176,6 +181,30 @@ fn grid_options(g: &GridArgs) -> Result<GridOptions> {
         no_extrapolation: g.no_extrapolation,
         ..d
     })
+}
+
+/// Refuses the options the method would ignore.
+fn unused_options(g: &GridArgs, method: GridMethod) -> Result<()> {
+    use GridMethod as M;
+    let surface = !matches!(method, M::Regular | M::Sparse);
+    let smoothed_tps = method == M::ThinPlateSpline && g.smoothing != Some(0.0);
+    for (name, given, used) in [
+        ("--cols", g.cols.is_some(), method != M::Regular),
+        ("--rows", g.rows.is_some(), method != M::Regular),
+        ("--quadratic-factor", g.quadratic_factor.is_some(), method == M::Shepard),
+        ("--weight-factor", g.weight_factor.is_some(), method == M::Shepard),
+        ("--smoothing", g.smoothing.is_some(), matches!(method, M::Kriging | M::ThinPlateSpline)),
+        ("--radius", g.radius.is_some(), matches!(method, M::Kriging | M::WeightedAverage)),
+        ("--min-points", g.min_points.is_some(), method == M::Kriging),
+        ("--duplicates", g.duplicates.is_some(), !smoothed_tps),
+        ("--no-extrapolation", g.no_extrapolation, surface),
+    ] {
+        if given && !used {
+            let hint = if name == "--duplicates" { " with smoothing (it takes the points as they are)" } else { "" };
+            bail!("the {} method does not use {name}{hint}", method.label());
+        }
+    }
+    Ok(())
 }
 
 fn convert(a: ConvertArgs) -> Result<()> {
@@ -208,6 +237,23 @@ fn convert(a: ConvertArgs) -> Result<()> {
         })?;
         if !regular {
             println!("Gridding method: {}", used.label());
+        }
+        let g = &a.grid;
+        if opts.method == GridMethod::Auto
+            && used == GridMethod::Regular
+            && (g.cols.is_some() || g.rows.is_some() || g.no_extrapolation)
+        {
+            eprintln!(
+                "note: the points form a regular grid, which is laid out as it is: the size and --no-extrapolation \
+                 are not used"
+            );
+        }
+        if project.matrix_sheet(id, 0)?.values().iter().all(|v| v.is_nan()) {
+            let why = match used {
+                GridMethod::Sparse => ": no point lies exactly on a node of this size",
+                _ => "",
+            };
+            eprintln!("note: every cell of the matrix is empty{why}");
         }
         id
     } else {

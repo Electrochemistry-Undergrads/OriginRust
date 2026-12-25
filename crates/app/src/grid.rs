@@ -147,6 +147,8 @@ pub struct BookUi {
     editing_original: String,
     /// True right after editing started, to move keyboard focus into the cell once.
     focus_editor: bool,
+    /// Whether the cell editor was run with its cell in this frame.
+    editor_drawn: bool,
     /// The cell or label editor that has the keyboard, see `left_editor`.
     typing: Option<egui::Id>,
     /// A label cell being edited: column, which label, and the text typed so far.
@@ -1338,6 +1340,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
         }
     }
 
+    state.editor_drawn = false;
     // Where the table drew the rows of the body this frame (row number, top y), for the overlay.
     let mut drawn_rows: Vec<(usize, f32, f32)> = Vec::new();
     let output = ui
@@ -1535,6 +1538,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
     if nf_rows > 0 || frozen_w > 0.0 {
         frozen_dividers(ui, output.inner_rect, frozen_w, if nf_rows > 0 { Some(header_total) } else { None });
     }
+    unseen_editor(ui, body, state, sheet, book_id, actions);
     let scroll_end = (output.inner.content_size.y - output.inner.inner_rect.height()).max(0.0);
     row_resize::finish(ui, &edges, scroll_end, state, actions);
     // The wheel over the head and the frozen rows scrolls the body (only the sideways part of it
@@ -1607,6 +1611,30 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
     }
     state.h_content = output.content_size.x;
     state.h_view = output.inner_rect.width();
+}
+
+/// Runs the open editor of a cell whose row is not drawn (the wheel or a higher row above took it out of view),
+/// where nothing of it shows. Without that it would lose the keyboard unnoticed, and nothing would store its text.
+/// Typing brings the cell back into view.
+fn unseen_editor(
+    ui: &mut egui::Ui,
+    body: Rect,
+    state: &mut BookUi,
+    sheet: &Worksheet,
+    book_id: WindowId,
+    actions: &mut Vec<Action>,
+) {
+    // A new editor takes the keyboard when its cell is first drawn.
+    if state.editor_drawn || state.focus_editor {
+        return;
+    }
+    let Some((.., before)) = state.editing.clone() else { return };
+    let mut unseen = ui.new_child(UiBuilder::new().max_rect(body).id_salt("unseen_editor"));
+    unseen.set_clip_rect(Rect::NOTHING);
+    edit_cell(&mut unseen, state, sheet, book_id, actions);
+    if state.editing.as_ref().is_some_and(|(.., text)| *text != before) {
+        state.reveal = 4;
+    }
 }
 
 /// TableBody's heterogeneous iterator walks every data row each frame. Compact geometry lets
@@ -3499,6 +3527,7 @@ fn edit_cell(ui: &mut egui::Ui, state: &mut BookUi, sheet: &Worksheet, book_id: 
     let Some((column, row, text)) = &mut state.editing else {
         return;
     };
+    state.editor_drawn = true;
     // Not from `ui.id()`: that changes when the first row gets a height of its own (`worksheet_rows`), and egui
     // would then take the keyboard from the editor without telling it, so that nothing stored its text (T819).
     let editor = egui::Id::new(("cell_editor", book_id, column.0, *row));

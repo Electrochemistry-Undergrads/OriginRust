@@ -24,6 +24,8 @@ measurement of a drag or a double click; they agree with the usual height of a r
   number, too.
 - Resize Cells to Fit Content cut the last line of long wrapped text at some type sizes, and gave a cell without Wrap
   Text a line for each line break in its text, of which the grid shows one.
+- The text typed in a cell was lost when its row left the view and another cell was then double clicked. The wheel
+  did that before there was a drag.
 - An .opj lost the heights without a word and without a companion file.
 
 ## Differences from the plan

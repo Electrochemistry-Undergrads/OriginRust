@@ -268,6 +268,88 @@ fn text_typed_before_a_drag_is_stored_by_a_click_elsewhere() {
     }
 }
 
+/// A drag or the wheel can take the row of the edited cell out of view. Its editor keeps the text and the keyboard.
+#[test]
+fn an_editor_whose_row_leaves_the_view_keeps_its_text_and_the_keyboard() {
+    let wheel = |h: &mut Harness<'static, ArgosApp>| {
+        h.event(egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Line,
+            delta: egui::vec2(0.0, -12.0),
+            modifiers: egui::Modifiers::NONE,
+        });
+        h.run_steps(60);
+    };
+    for how in ["drag", "wheel", "wheel in a drag"] {
+        for then in ["type", "click", "double click", "enter"] {
+            let mut h = start_rows("rh-editing-unseen");
+            move_to(&mut h, egui::pos2(300.0, 300.0));
+            // The last row that shows in full, for the drag; a row near the top, for the wheel.
+            let bottom = h.ctx.content_rect().bottom();
+            let row = if how != "drag" {
+                5
+            } else {
+                (1..60)
+                    .take_while(|r| h.query_by_label(&(r * 100 + 2).to_string()).is_some())
+                    .filter(|r| middle(&h, *r) < bottom)
+                    .last()
+                    .unwrap()
+                    - 2
+            };
+            let value = (row * 100 + 2).to_string();
+            let at = text_pos(&h, &value);
+            double_click_at(&mut h, at);
+            h.event(egui::Event::Text("7".into()));
+            settle(&mut h);
+            let typed = book_ui(&h).editing.clone().expect("the editor is open").2;
+            let at = text_pos(&h, "103");
+            let from = border(&h, 3, 16.0);
+            match how {
+                "drag" => drag(&mut h, from, from + down(600.0)),
+                "wheel" => {
+                    move_to(&mut h, at);
+                    wheel(&mut h);
+                }
+                // A border below the edited row: what grows there leaves the rows above to scroll away.
+                _ => {
+                    let from = border(&h, 7, 16.0);
+                    hold(&mut h, from, from + down(20.0));
+                    wheel(&mut h);
+                    button(&mut h, from + down(20.0), false);
+                }
+            }
+            settle(&mut h);
+            let case = format!("{how}, then {then}");
+            assert!(!shows(&h, &typed), "the row is out of view, {case}");
+            assert_eq!(book_ui(&h).editing.as_ref().map(|e| e.2.clone()), Some(typed.clone()), "{case}");
+            assert!(h.ctx.memory(|m| m.focused()).is_some(), "{case}");
+            let mut expected = typed.clone();
+            match then {
+                "type" => {
+                    h.event(egui::Event::Text("8".into()));
+                    settle(&mut h);
+                    expected.push('8');
+                    assert!(shows(&h, &expected), "typing brings the cell into view, {case}");
+                    key(&mut h, egui::Key::Enter);
+                }
+                "enter" => key(&mut h, egui::Key::Enter),
+                _ => {
+                    // A cell of another column that shows now.
+                    let other = (1..60)
+                        .map(|r| (r * 100 + 3).to_string())
+                        .find(|v| h.query_by_label(v).is_some_and(|n| n.rect().top() > 250.0))
+                        .unwrap();
+                    pause(&mut h);
+                    let at = text_pos(&h, &other);
+                    if then == "click" { click_at(&mut h, at) } else { double_click_at(&mut h, at) }
+                }
+            }
+            settle(&mut h);
+            assert_eq!(column(&h, "B")[row - 1], expected.parse::<f64>().unwrap(), "{case}");
+            assert_eq!(undo_label(&h), Some("Edit cell"), "{case}");
+        }
+    }
+}
+
 #[test]
 fn text_typed_in_a_cell_or_label_is_stored_by_a_click_on_any_other_cell() {
     let mut h = start_rows("rh-editing-elsewhere");

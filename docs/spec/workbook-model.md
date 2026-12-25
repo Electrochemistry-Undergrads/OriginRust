@@ -849,7 +849,9 @@ did not try it either. They give only the usual height of a row: 16 px in the wi
 - **Drag.** A line shows where the row will end and a label the height in pixels; the sheet changes when the button is
   let go, in one undo step ("Row height"). Escape, an undo or redo meanwhile, or another sheet in its place ends the
   drag without a change; other edits, such as a data file that is read again, do not. The editor of a cell stays open
-  with its text and the keyboard. The wheel scrolls during a drag, as far as the sheet goes. A release at the old
+  with its text and the keyboard, also when the drag or the wheel takes its row out of view; typing then brings the
+  row back, and the text is stored by whatever would have stored it in view. The wheel scrolls during a drag, as far
+  as the sheet goes. A release at the old
   height is no step, and neither is a press that never moves.
 - **Several rows.** When the row is one of several selected whole rows, or the whole sheet is selected, all of them get
   the height beside the pointer, from the border of any of them, not only the last one's, and also when the dragged row

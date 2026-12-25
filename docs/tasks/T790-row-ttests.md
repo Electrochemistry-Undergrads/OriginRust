@@ -24,6 +24,9 @@ menu place was measured.
 - Rows of constant numbers that are not exact in binary give empty cells, not a huge t; masked cells and row ranges are
   left out.
 - A CLI test, a UI test that clicks both windows through the menu, and a picture of the two-sample window.
+- MCP tests call the tool without `show`, two-sample and paired, and compare with the call that names t and p.
+  A list option's default has to be written as separate values (`default_values`), or MCP receives it as one text;
+  a test now checks every option. `quantreg` had the same fault with `quantiles` and is mended too.
 
 ## What it does now
 

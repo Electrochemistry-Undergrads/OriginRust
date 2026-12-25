@@ -3772,8 +3772,8 @@ pub enum AnalyzeTool {
         /// Which two-sample tests to output.
         #[arg(long, value_enum, default_value_t = RowVarianceArg::Both, conflicts_with = "paired")]
         variance: RowVarianceArg,
-        /// The numbers to output (comma separated): t, df, p, sig.
-        #[arg(long, value_delimiter = ',', default_value = "t,p")]
+        /// The numbers to output (comma separated): t, df, p, sig (default t,p).
+        #[arg(long, value_delimiter = ',', default_values = ["t", "p"])]
         show: Vec<String>,
         /// The hypothetical difference of the means, first minus second.
         #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
@@ -4824,8 +4824,8 @@ pub enum AnalyzeTool {
     Quantreg {
         #[command(flatten)]
         target: TargetArgs,
-        /// The quantiles, each between 0 and 1.
-        #[arg(long, value_delimiter = ',', default_value = "0.1,0.25,0.5,0.75,0.9")]
+        /// The quantiles, each between 0 and 1 (default 0.1,0.25,0.5,0.75,0.9).
+        #[arg(long, value_delimiter = ',', default_values = ["0.1", "0.25", "0.5", "0.75", "0.9"])]
         quantiles: Vec<f64>,
         /// Fit without an intercept.
         #[arg(long)]

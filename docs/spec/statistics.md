@@ -2163,8 +2163,9 @@ t-tests); checked against scipy. Nothing here was measured in Origin.
 
 - Test Mean (mean 1 - mean 2, 0), three alternatives. Two-sample: t, DF, P and Significant for the equal-variance
   test and again for Welch's; paired: one set, the k-th column of one range with the k-th column of the other.
-- Outputs ticked at first: t and P (and Welch t and P), as the dialog picture. The X-Function creates all of
-  its outputs by default.
+- Outputs ticked at first: t and P (and Welch t and P), as the dialog picture; the CLI and MCP default is the same
+  (`show` t,p). The X-Function page lists `<new>` as the default of every output, but its own example with the default
+  settings writes only the p-value, so the script default is not measured.
 - Long names, as the dialog page: `t-statistic`, `DF`, `P-Value`, `Significant`; `Welch t`, `Welch DF`,
   `Welch P`, `Welch Sig`. The new columns are at the end of the sheet, without units.
 - Significant is 1 for p < 0.05 and 0 otherwise, as the X-Function and dialog pages say. The picture on the Row
@@ -2175,7 +2176,8 @@ t-tests); checked against scipy. Nothing here was measured in Origin.
 - Refused with a sentence: paired ranges of unequal width, a range of fewer than two columns, a column chosen
   twice, no output.
 - Not measured: Significant's direction, what Origin puts in a row without spread, the column names of the paired
-  tool, whether the results follow the data (Recalculate is not offered here).
+  tool, which outputs the script command creates by default, whether the results follow the data (Recalculate is not
+  offered here).
 
 Argos: `crates/core/src/analysis/row_ttest.rs`; window `crates/app/src/dialogs/row_ttest.rs`; CLI
 `argos analyze rowttest FILE --y a,b --second c,d [--paired] [--variance both|pooled|welch] [--show t,df,p,sig]

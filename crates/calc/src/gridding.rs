@@ -158,7 +158,7 @@ impl Surface {
         let kind = match method {
             Method::Nearest => Kind::Nearest,
             Method::WeightedAverage { radius } => {
-                if !(radius > 0.0) {
+                if radius.is_nan() || radius <= 0.0 {
                     return Err(GridError::BadParameter("the search radius must be above 0"));
                 }
                 Kind::WeightedAverage { radius }
@@ -183,7 +183,7 @@ impl Surface {
                 if !(lambda > 0.0 && lambda < 2.0) {
                     return Err(GridError::BadParameter("the smoothing factor (lambda) must be between 0 and 2"));
                 }
-                if !(radius > 0.0) {
+                if radius.is_nan() || radius <= 0.0 {
                     return Err(GridError::BadParameter("the search radius must be above 0"));
                 }
                 Kind::Kriging(Kriging::new(&s, lambda, radius, min_points)?)
@@ -317,7 +317,7 @@ fn least_squares(mut rows: Vec<[f64; 6]>, n: usize) -> Option<[f64; 5]> {
     let scale: Vec<f64> = (0..n).map(|j| rows.iter().map(|r| r[j] * r[j]).sum::<f64>().sqrt()).collect();
     for j in 0..n {
         let norm = rows[j..].iter().map(|r| r[j] * r[j]).sum::<f64>().sqrt();
-        if !(norm > 1e-10 * scale[j]) || norm == 0.0 {
+        if norm.is_nan() || norm <= 1e-10 * scale[j] || norm == 0.0 {
             return None;
         }
         let alpha = if rows[j][j] > 0.0 { -norm } else { norm };
@@ -464,7 +464,7 @@ fn clough_tocher(v: [(f64, f64); 3], f: [f64; 3], g: [(f64, f64); 3], q: (f64, f
     let inner: [f64; 3] = std::array::from_fn(|k| toward(k, centre));
     // The middle point of the cubic face on the side opposite corner k.
     let mut face = [0.0; 3];
-    for k in 0..3 {
+    for (k, middle) in face.iter_mut().enumerate() {
         let (a, b) = ((k + 1) % 3, (k + 2) % 3);
         let e = (v[b].0 - v[a].0, v[b].1 - v[a].1);
         let len2 = e.0 * e.0 + e.1 * e.1;
@@ -478,7 +478,7 @@ fn clough_tocher(v: [(f64, f64); 3], f: [f64; 3], g: [(f64, f64); 3], q: (f64, f
         let q0 = inner[a] - ((1.0 - t) * f[a] + t * edge[a][b]);
         let q2 = inner[b] - ((1.0 - t) * edge[b][a] + t * f[b]);
         let q1 = (toward_centre / 3.0 - 0.25 * q0 - 0.25 * q2) / 0.5;
-        face[k] = q1 + (1.0 - t) * b1 + t * b2;
+        *middle = q1 + (1.0 - t) * b1 + t * b2;
     }
     // With the centre at the barycentre each inner point is a mean of three, and the centre of those.
     let second: [f64; 3] = std::array::from_fn(|k| (inner[k] + face[(k + 1) % 3] + face[(k + 2) % 3]) / 3.0);

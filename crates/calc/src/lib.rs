@@ -109,6 +109,7 @@ pub mod upset;
 mod util;
 pub mod vartest;
 pub mod wavelet;
+pub mod weibullfit;
 pub mod welch_anova;
 pub mod western;
 pub mod xps;
@@ -214,7 +215,7 @@ pub use rmanova::{
     Correction as RmCorrection, Multivariate as RmMultivariate, RmAnova, RmBetween, RmEffect, RmError, RmLevel, RmRow,
     RmTerm, Sphericity as RmSphericity, rm_anova,
 };
-pub use roc::{Roc, RocError, RocOptions, RocPoint, roc};
+pub use roc::{CutRule, Roc, RocError, RocOptions, RocPoint, roc};
 pub use signal::{convolve, correlate, deconvolve, hilbert};
 pub use smooth::{Boundary, LocalSpan, SmoothMethod, SmoothOptions, smooth, smooth_xy};
 pub use stats::{

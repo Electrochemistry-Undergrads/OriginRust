@@ -11274,7 +11274,7 @@ fn the_survival_menu_runs_the_kaplan_meier_estimator() {
     let graphs_before = project(&h).graphs().count();
     menu_path(&mut h, &["Statistics", "Survival Analysis", "Kaplan-Meier Estimator..."]);
     assert!(h.state().analysis.is_some(), "the Kaplan-Meier window is open");
-    assert!(has_label(&h, "Censoring value"), "the censoring value box is missing");
+    assert!(has_label(&h, "Censoring value(s)"), "the censoring value box is missing");
     click(&mut h, "OK");
     assert!(h.state().analysis.is_none());
     let (sheet, events) = result_column(&h, "Events");
@@ -11401,6 +11401,7 @@ mod slide_show;
 mod stats3;
 mod stats_fit_gadgets;
 mod stock_plots;
+mod survival_roc;
 mod swap_transpose;
 mod system_templates;
 #[path = "ui_tests/trendline.rs"]

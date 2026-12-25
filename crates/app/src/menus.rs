@@ -2325,6 +2325,7 @@ fn statistics_menu() -> Vec<Entry> {
             "&Survival Analysis",
             vec![
                 item("Kaplan-Meier Estimator...", Cmd::Analyze(AnalysisKind::KaplanMeier)),
+                item("Weibull Fit...", Cmd::Analyze(AnalysisKind::WeibullFit)),
                 item("Distribution Overview Plot...", Cmd::Analyze(AnalysisKind::LifeDist)),
                 item("Distribution Analysis (Arbitrary Censoring)...", Cmd::Analyze(AnalysisKind::LifeDistArbitrary)),
                 item("Nonparametric Analysis (Arbitrary Censoring)...", Cmd::Analyze(AnalysisKind::Turnbull)),

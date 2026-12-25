@@ -1759,7 +1759,19 @@ are left out; "Positive v.s. High" (default) or "Positive v.s. Low" sets which e
   limited to [0, 1] (z from the confidence level, default 95 %), Z = (area - 0.5) / SE0 with SE0 the standard error of
   an area of 0.5, and its two-sided p-value. (Until 2026-11-15: DeLong's standard error, a clipped interval and Z from
   the observed SE.)
-- Best cut-off: the largest sensitivity + specificity - 1 (Youden), the highest cut-off among equal ones.
+- Best cut-off (T797): by default where sensitivity is closest to specificity (smallest `|sensitivity -
+  specificity|`), the "SpEqualSe" rule of OriginLab's published ROC algorithm page; `--cutpoint youden` (the
+  window's "Youden's index") takes the largest sensitivity + specificity - 1 instead (Argos's rule until then).
+  Among equal ones the larger sum of the two, then the higher cut-off. "Optimal cut-point on the curve"
+  (`--mark-cutpoint`) marks it on the graph with a red symbol and adds its columns to the sheet. Checked by eye
+  against the tutorial's ROC picture: its two red points are those of this rule, not Youden's. Origin 2016's
+  report has no cut-point (19.5). Where all test values are equal the curve is the diagonal and no cut-off
+  separates the cases: the best cut-off, sensitivity and specificity are missing, a note says why, and nothing is
+  marked.
+- Threshold method (T797): "Interpolation of data points" (default) or "Speed Mode" (`--speed`), whose cut-offs
+  are the 101 bounds of 100 equal intervals between the smallest and largest value (the published dialog page;
+  not measured), a case being positive at or above a bound (at or below it for "Low"), after the start (0, 0).
+  The area, standard error and p-value are those of all the data in either method.
 
 Result sheet `ROC1`: Data, Positive, Negative, Area, Standard error, Lower limit, Upper limit, Z, Prob>|Z|, Best
 cut-off, Best sensitivity, Best specificity (one row per test variable), then per test variable Cut-off, 1 -
@@ -1782,7 +1794,9 @@ separation, an overlap; `scipy_roc.rs`). The standard error, interval, p-value a
   and read the report sheet.
 - The positive state when the state column holds text, the report sheet and graph layout, the sheet and graph names,
   and the default confidence level.
-- Not built: Speed Mode, several state ranges, comparing curves, partial area.
+- Speed Mode's treatment of a value on a bound and its row order (built from the published sentence, 19.2); an
+  unconfirmed 2016 run (19.5) gave the interpolated result on a small data set.
+- Not built: several state ranges, comparing curves, partial area.
 
 ### 19.5 Measured in Origin 2016 (2026-11-15)
 
@@ -1797,7 +1811,7 @@ number matches (the p-value to 1e-9 relative, the normal tail of `statrs`).
 - **Report** "ROC Curve1": Notes, Input Data, Case Processing Summary (Positive and Negative counts, "Larger
   test measurement values indicates more positive test", "The positive actual state is 1"), Area Under the
   Curve (Area, Std. Error, Asymptotic Prob, 95% LCL, 95% UCL) and the ROC Curve graph; no best cut-off
-  (Argos's best cut-off is its own). A second sheet "ROCValues1" holds the curve.
+  (Argos's best cut-off follows the newer published rule, 19.2). A second sheet "ROCValues1" holds the curve.
 - **Area**: the trapezoid area (the Mann-Whitney statistic, ties one half), as Argos already had.
 - **Standard error**: neither DeLong's nor Hanley and McNeil's exponential approximation. It is
   `sqrt((A (1 - A) + (n_neg - 1) (Q1 - A^2) + (n_pos - 1) (Q2 - A^2)) / (n_pos n_neg))` with
@@ -1865,7 +1879,10 @@ Statistics > Survival Analysis > Kaplan-Meier Estimator... (`dialogs/multivariat
   `censor:=c` and `censor:="c"` both return false with nothing written.
 - **Mean** is the area under the curve up to the largest time, **censored or not**. Standard error `sqrt(f sum A^2 d /
   (n (n - d)))`, `A` the area to the right of each event time, with `f = D / (D - 1)` (`D` the number of events) **only when
-  the curve reaches 0** (the largest time is an event); with a censored largest time `f = 1` (six runs). Limits mean -/+ z se.
+  an event stands at the largest time** (measured with the curve reaching 0 there); with a censored largest time `f = 1`
+  (six runs). Limits mean -/+ z se. Where events and censored cases are tied at the largest time Argos applies the factor
+  (T797): the second group of OriginLab's published Kaplan-Meier tutorial prints it (standard error 5.26463 for 6 events);
+  no measured case has that tie (until T797 Argos asked for the curve to reach 0 and printed 4.80592 there).
   With a single event that ends the curve `f` is 1/0 and the standard error and both limits are empty (the mean is
   still the area, 5 for times 1..5 with the event at 5); with two tied events ending the curve the error is 0 (T728).
   Without any event Origin writes 0, 0, 0, 0 (twice) or once `-2.5463556813472676E-212` as the mean and 0 as its
@@ -1906,7 +1923,9 @@ Statistics > Survival Analysis > Kaplan-Meier Estimator... (`dialogs/multivariat
 ### 20.2 What Argos does
 
 The chosen columns are the time, the censor column and, optionally, a grouping column (numbers or text), in that order.
-A case is censored where its censor cell equals the censoring value (default 1; numbers compare by value, text as text);
+A case is censored where its censor cell equals the censoring value (default 1; numbers compare by value, text as text),
+or one of several values separated by commas (T797, Origin's "Censoring Value(s)", as in its tutorial with 0 and 2;
+a text cell equal to the whole entry, commas included, counts too);
 rows with a missing time, censor or group cell are left out. Options: censoring value, confidence level (default 95 %),
 quartiles, mean, the three tests, a graph and the confidence limits in it. Result sheet `KaplanMeier1` follows Origin's tables (20.1), the title of each in the comment row of its columns and the
 group in the units row: Group, Total, Events, Censored, Percent Censored ("Summary of Event and Censored Values"); per
@@ -1925,6 +1944,19 @@ censor column of text (compared as text), which Origin 2016's `kaplanmeier` refu
 confidence level outside 0 to 100, or other than two
 or three columns is refused.
 
+**Other curves and pairwise tests** (T797, following OriginLab's published dialog page and the Kaplan-Meier
+tutorial; not measured in Origin): "One minus survival" (`--one-minus`, `1 - S`), "Hazard" (`--hazard`, the
+cumulative hazard `-ln S`: the tutorial's hazard graph ends at -ln of the printed survival) and "Log survival"
+(`--log-survival`, `ln S`) add per group the columns of the step curve and of the censored cases and a graph of
+their own (titles as Origin's; `1 - S` from -0.02 to 1.02); where `S` is 0 the logarithms are missing. "Pairwise
+comparisons" (`--pairwise`, three or more groups and at least one test) runs each chosen test on every pair of
+groups, using the two groups' cases only, and writes "Group 1", "Group 2" and per test a chi-square and a
+probability; no correction for the number of comparisons is made (Origin's page names none), which a note says.
+A pair with no event while both groups are at risk, or whose only such events take every case at risk (all fail at
+the same largest time), has no variance and has missing values. Above 64 groups (as for the pairwise comparison of
+means) none is made and a note says so. How Origin computes pairs is not measured.
+The tutorial's report was recomputed from the 30 cases read off its picture (scratch only; numbers in the brief).
+
 ### 20.3 Fixtures and tolerances
 
 `crates/calc/tests/origin_survival.rs`: survival, standard errors, per-case events and at-risk columns, quartiles with
@@ -1936,10 +1968,33 @@ titles and the cut of the graph in `report_tables_and_unclamped_limits_follow_or
 ### 20.4 Not measured
 
 - Whether Origin offers other limit formulas (log, arcsine; its dialog showed one check box), why `sfci:=1` with
-  `plotinone:=1` returned false, the survival graph of several groups with limits in one window, the other plot
-  options (1 - S, hazard, ln S) beyond their first column group, stratified and trend tests, left-truncated data, the
+  `plotinone:=1` returned false, the survival graph of several groups with limits in one window, the columns and
+  graphs of the other plot options (1 - S, hazard, ln S; Argos's follow the tutorial pictures), Origin's pairwise
+  comparisons, stratified and trend tests, left-truncated data, the
   Input Data and Notes tables (not written by Argos), and the default confidence level (T728 measured one event, four
   groups, single-case groups, negative times and text censor values: 20.1).
+
+### 20.5 Weibull Fit (T797; follows OriginLab's published pages, not measured)
+
+Statistics > Survival Analysis > Weibull Fit... (`Tool::WeibullFit`, `argos analyze weibull-fit --y TIME,CENSOR
+[--censor 1] [--confidence 95] [--covariance] [--hazard] [--no-survival] [--frequency]`, numerics
+`argos_calc::weibullfit`). The distribution is `S(t) = exp(-(t / a)^b)` (no location), fitted by maximum likelihood
+to right-censored times; times must be above 0; rows with a missing time or censor cell are left out. It needs two
+events; events all at one time are enough when a case is censored later, and are refused otherwise (no maximum). Report: total,
+events, censored, percent censored (a fraction); "Analysis of parameter estimates" with DF, Estimate, Standard Error
+and limits for Intercept (`mu = ln a`), Scale (`s = 1 / b`), Weibull Scale (`a`) and Weibull Shape (`b`); the
+log-likelihood. Relations read off the tutorial's printed table and used here: limits of the intercept
+`mu -/+ z se`; of the scale `s exp(-/+ z se / s)`; Weibull scale `exp` of the intercept's limits, its error
+`a se(mu)`; shape limits the reciprocals of the scale limits, its error `se(s) / s^2`. Standard errors come from the
+observed information of `(mu, s)`, `[[r, S1], [S1, r + S2]] / s^2` (`r` events, `S1 = sum z e^z`, `S2 = sum z^2
+e^z`, `z = (ln t - mu) / s`). The log-likelihood is that of `ln t` (a failure adds `z - e^z - ln s`); that Origin's
+printed one is on this scale is inferred from its size, its data not being public. "Covariance matrix" writes that
+of (intercept, scale); Origin offers one only with its Least Squares method. Survival plot: `S(t)` over the range of
+the times with limits `exp(-exp(u -/+ z se_u))` at each `t`, `u = (ln t - mu) / s` and `se_u` by the delta method (the
+tutorial's picture shows a band of that shape; its formula is not published). Hazard plot: `(b / a) (t / a)^(b-1)`.
+The estimates, covariance and log-likelihood are checked against scipy (finite-difference Hessian).
+Not built: the Least Squares method (no published formula), the probability plot and percentile lines (the
+Distribution Overview plot has one), X minimum and maximum.
 
 ## 21 Variance and proportion tests
 
@@ -2969,7 +3024,8 @@ masked censor cells and missing times leave the case out). The distribution is f
 censoring (a failure adds `ln f(t)`, a censored case `ln S(t)`): the exponential mean is `sum t / r` (`r` failures);
 the Weibull shape solves the profile equation `sum t^k ln t / sum t^k - 1/k - mean ln t over the failures = 0` (scale
 `(sum t^k / r)^(1/k)`); the normal and lognormal (on `ln t`) parameters come from Newton's method on the score. The
-exponential needs one failure, the others two with different times; times must be above 0 except for the normal.
+exponential needs one failure, the others two with different times (for the Weibull, T797, two failures at one time are
+enough when a case is censored later); times must be above 0 except for the normal.
 
 The result sheet `LifeDistN` has one row (N, Failures, Censored, Parameter 1 and 2 (Weibull shape and scale, log mean
 and log SD, the exponential mean, or mean and SD), Log-likelihood, AIC, Mean, Median) and the graph data. Four new
@@ -3603,7 +3659,8 @@ step until the likelihood rises; separated failures (above) are refused as not c
 probabilities, hazard ratios `exp(b)` with the interval `exp(b +- z SE)`. The likelihood-ratio, Wald and score tests
 of all coefficients = 0 use chi-square with one degree of freedom per covariate. The result sheet `CoxN` has one row
 per covariate with Coefficient, Standard error, z, Prob>|z|, Hazard ratio, HR lower and HR upper (the level in the
-name), then Time and Survival at the means: Breslow's baseline survival at the covariate means as steps, which the
+name), then the covariance and correlation matrices of the coefficients (T797, "Covariance <name>" and "Correlation
+<name>" columns), then Time and Survival at the means: Breslow's baseline survival at the covariate means as steps, which the
 graph plots. The notes give the cases, events, log-likelihoods and the three tests. At the maximum, checked against numpy/scipy
 (`tools/cox-ref.py`, `crates/calc/tests/cox_reference.rs`: 70 rows with ties, three covariates and one) to 1e-8.
 **Efron's ties** (T445; `--ties efron`, the window's "Tied times"): at a time with `d` tied failures the `l`-th of them

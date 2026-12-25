@@ -222,6 +222,8 @@ pub enum AnalysisKind {
     Western,
     /// Statistics > Survival Analysis > Kaplan-Meier Estimator (options in `multivariate_options.rs`).
     KaplanMeier,
+    /// Statistics > Survival Analysis > Weibull Fit (options in `multivariate_options.rs`).
+    WeibullFit,
     /// Statistics > Multivariate Analysis > K-Means Cluster Analysis (options in `multivariate_options.rs`).
     Kmeans,
     /// Statistics > Multivariate Analysis > Discriminant Analysis (T778; options in `multivariate_options.rs`).
@@ -390,6 +392,7 @@ impl AnalysisKind {
             AnalysisKind::QpcrCurve => "Standard Curve...",
             AnalysisKind::Western => "Western Blot Quantification...",
             AnalysisKind::KaplanMeier => "Kaplan-Meier Estimator...",
+            AnalysisKind::WeibullFit => "Weibull Fit...",
             AnalysisKind::Kmeans => "K-Means Cluster Analysis...",
             AnalysisKind::Discriminant => "Discriminant Analysis...",
             AnalysisKind::Crosstab => "Cross Tabulation...",
@@ -516,6 +519,7 @@ impl AnalysisKind {
             "qpcrcurve" => AnalysisKind::QpcrCurve,
             "western" | "westernblot" => AnalysisKind::Western,
             "kaplanmeier" => AnalysisKind::KaplanMeier,
+            "weibullfit" => AnalysisKind::WeibullFit,
             "kmeans" => AnalysisKind::Kmeans,
             "discrim" | "discriminant" => AnalysisKind::Discriminant,
             "crosstab" => AnalysisKind::Crosstab,
@@ -2516,6 +2520,7 @@ impl AnalysisDialog {
             | AnalysisKind::QpcrCurve
             | AnalysisKind::Western
             | AnalysisKind::KaplanMeier
+            | AnalysisKind::WeibullFit
             | AnalysisKind::Kmeans
             | AnalysisKind::Discriminant => self.multi.tool(self.kind)?,
             AnalysisKind::AverageCurves => self.curves.average_tool(),
@@ -3863,6 +3868,7 @@ impl AnalysisDialog {
             | AnalysisKind::QpcrCurve
             | AnalysisKind::Western
             | AnalysisKind::KaplanMeier
+            | AnalysisKind::WeibullFit
             | AnalysisKind::Kmeans => self.multi.options(ui, self.kind),
             AnalysisKind::Discriminant => self.multi.discriminant_options(ui, &self.sheet_columns),
             AnalysisKind::DiscreteFreq => {
@@ -4044,6 +4050,7 @@ impl AnalysisDialog {
             AnalysisKind::MedianTest => "mediantest",
             AnalysisKind::Friedman => "friedman",
             AnalysisKind::KaplanMeier => "kaplanmeier",
+            AnalysisKind::WeibullFit => "weibullfit",
             AnalysisKind::Kmeans => "kmeans",
             AnalysisKind::Discriminant => "discrim",
             AnalysisKind::AverageCurves => "avecurves",
@@ -4188,6 +4195,9 @@ impl AnalysisDialog {
             AnalysisKind::QQPlot => "Plot the quantiles of a distribution against the ordered data",
             AnalysisKind::KaplanMeier => {
                 "Estimate the survival function of censored times, with quartiles, the mean and tests of groups"
+            }
+            AnalysisKind::WeibullFit => {
+                "Fit a Weibull distribution to censored times, with standard errors and limits of its parameters"
             }
             AnalysisKind::Kmeans => "Group the rows into a chosen number of clusters of similar values",
             AnalysisKind::Discriminant => "Tell known groups apart by several variables and classify further rows",
@@ -4377,6 +4387,9 @@ impl AnalysisDialog {
             AnalysisKind::Discriminant => {
                 "The report tables in a new sheet, the classification of every row and the canonical scores in further \
                  sheets, and a canonical score plot"
+            }
+            AnalysisKind::WeibullFit => {
+                "Intercept, scale, Weibull scale and shape with standard errors and limits in a new sheet, and graphs of the survival and hazard functions"
             }
             AnalysisKind::Kmeans => {
                 "Cluster centres, sizes and distances, the analysis of variance and the cluster of every row in a new sheet, and a scatter graph"

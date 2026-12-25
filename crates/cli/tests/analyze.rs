@@ -2982,6 +2982,58 @@ fn kaplan_meier_runs_from_the_command_line() {
     assert!(ok && out.contains("11 cases"), "{err} {out}");
 }
 
+/// Survival and ROC options (spec `statistics.md` sections 19 and 20, T797).
+#[test]
+fn survival_and_roc_options_run_from_the_command_line() {
+    let dir = scratch("survopt");
+    let path = dir.join("s.csv");
+    std::fs::write(
+        &path,
+        "time,censor,group\n3,0,1\n5,0,1\n8,0,1\n12,2,1\n15,0,2\n21,0,2\n30,0,2\n34,2,2\n40,0,3\n55,9,3\n60,0,3\n61,0,3\n",
+    )
+    .unwrap();
+    let file = path.to_str().unwrap();
+    let (ok, out, err) = argos(&[
+        "analyze",
+        "kaplan-meier",
+        file,
+        "--y",
+        "time,censor,group",
+        "--censor",
+        "2,9",
+        "--log-rank",
+        "--pairwise",
+        "--one-minus",
+        "--hazard",
+        "--log-survival",
+    ]);
+    assert!(ok, "{err}");
+    assert!(out.contains("1 and 2, Log-rank test") && out.contains("not corrected"), "{out}");
+    let (ok, out, err) =
+        argos(&["analyze", "weibull-fit", file, "--y", "time,censor", "--censor", "2,9", "--covariance", "--hazard"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("Weibull Shape") && out.contains("3 censored"), "{out}");
+    let (ok, _, err) = argos(&["analyze", "weibull-fit", file, "--y", "time"]);
+    assert!(!ok && err.contains("two columns"), "{err}");
+    // A refusal for too few failures says how many are needed.
+    let one = dir.join("one.csv");
+    std::fs::write(&one, "time,censor\n3,0\n5,2\n").unwrap();
+    let (ok, _, err) = argos(&["analyze", "weibull-fit", one.to_str().unwrap(), "--y", "time,censor", "--censor", "2"]);
+    assert!(!ok && err.contains("1 failure(s)") && err.contains("at least 2 are needed"), "{err}");
+
+    let marker = dir.join("m.csv");
+    std::fs::write(&marker, "score,state\n3,1\n4,1\n5,1\n1,0\n2,0\n4,0\n").unwrap();
+    let marker = marker.to_str().unwrap();
+    let roc = |extra: &[&str]| {
+        let (ok, out, err) = argos(&[&["analyze", "roc", marker, "--y", "score,state", "--no-graph"], extra].concat());
+        assert!(ok, "{err}");
+        out
+    };
+    assert!(roc(&[]).contains("best cut-off 3.5"), "{}", roc(&[]));
+    assert!(roc(&["--cutpoint", "youden"]).contains("best cut-off 2.5"));
+    assert!(roc(&["--speed", "--mark-cutpoint"]).contains("Speed Mode"));
+}
+
 /// Graphical summary (spec `statistics.md` section 22): grouped input gives a table block and a graph per group.
 #[test]
 fn graphsummary_runs_from_the_command_line() {

@@ -4,12 +4,12 @@
 use super::analysis::AnalysisKind;
 use argos_core::analysis::{
     AcfSpec, AdfTerms, ArimaSpec, BinRule, BinScatterSpec, CapabilitySpec, ChangeKind, ChangePenalty, ChangePointSpec,
-    CoxSpec, Damping, DecomposeModel, DecomposeSpec, DiscrimFunction, DiscrimPriors, DiscriminantSpec, ExpSmoothSpec,
-    FactorialDesignSpec, FactorialEffectsSpec, ForestTask, GLimits, KaplanMeierSpec, KmeansSpec, KpssNull, LifeDist,
-    LifeDistArbitrarySpec, LifeDistSpec, LifeRegressionSpec, ManhattanSpec, MixtureDesignSpec, MixtureKind,
-    MonteCarloSpec, PcaSpec, PivotBy, PivotPeriod, PivotStat, QpcrCurveSpec, QpcrSpec, QuantRegSpec, RandomForestSpec,
-    RareChartKind, RareChartSpec, RocSpec, SmoothModel, SplitPlotDesignSpec, SplitPlotEffectsSpec, StabilitySpec,
-    StationaritySpec, TDistribution, TimePivotSpec, Tool, TurnbullSpec, WesternSpec,
+    CoxSpec, CutRule, Damping, DecomposeModel, DecomposeSpec, DiscrimFunction, DiscrimPriors, DiscriminantSpec,
+    ExpSmoothSpec, FactorialDesignSpec, FactorialEffectsSpec, ForestTask, GLimits, KaplanMeierSpec, KmeansSpec,
+    KpssNull, LifeDist, LifeDistArbitrarySpec, LifeDistSpec, LifeRegressionSpec, ManhattanSpec, MixtureDesignSpec,
+    MixtureKind, MonteCarloSpec, PcaSpec, PivotBy, PivotPeriod, PivotStat, QpcrCurveSpec, QpcrSpec, QuantRegSpec,
+    RandomForestSpec, RareChartKind, RareChartSpec, RocSpec, SmoothModel, SplitPlotDesignSpec, SplitPlotEffectsSpec,
+    StabilitySpec, StationaritySpec, TDistribution, TimePivotSpec, Tool, TurnbullSpec, WeibullFitSpec, WesternSpec,
 };
 use eframe::egui;
 
@@ -88,6 +88,7 @@ pub struct MultiOptions {
     /// The quantiles as typed (comma separated), read when the tool runs.
     quantiles: Option<String>,
     km: KaplanMeierSpec,
+    weibull: WeibullFitSpec,
     kmeans: KmeansSpec,
     discrim: DiscriminantSpec,
     /// Discriminant Analysis: Group for Training Data; every other chosen column is a training variable.
@@ -354,6 +355,12 @@ impl MultiOptions {
                 }
                 Ok(Tool::Kmeans(self.kmeans))
             }
+            AnalysisKind::WeibullFit => {
+                if self.weibull.censor.trim().is_empty() {
+                    return Err("give the censoring value".to_string());
+                }
+                Ok(Tool::WeibullFit(self.weibull.clone()))
+            }
             AnalysisKind::KaplanMeier => {
                 if self.km.censor.trim().is_empty() {
                     return Err("give the censoring value".to_string());
@@ -522,9 +529,20 @@ impl MultiOptions {
                     ui.label("Confidence level (%)");
                     ui.add(egui::DragValue::new(&mut s.confidence).speed(0.1).range(1.0..=99.99));
                 });
+                ui.horizontal(|ui| {
+                    ui.label("Threshold method");
+                    ui.radio_value(&mut s.speed, false, "Interpolation of data points");
+                    ui.radio_value(&mut s.speed, true, "Speed Mode (100 intervals)");
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Optimal cut-point");
+                    ui.radio_value(&mut s.cut_rule, CutRule::EqualSensSpec, "Sensitivity = specificity");
+                    ui.radio_value(&mut s.cut_rule, CutRule::Youden, "Youden's index");
+                });
                 ui.checkbox(&mut s.curve, "ROC curve (new graph, with the diagonal)");
+                ui.add_enabled(s.curve, egui::Checkbox::new(&mut s.mark_cut_point, "Optimal cut-point on the curve"));
                 ui.weak(
-                    "The area under the curve with Origin's standard error and confidence interval, the                      curve points with their cut-offs, and the cut-off with the largest sensitivity + specificity - 1.",
+                    "The area under the curve with Origin's standard error and confidence interval, the                      curve points with their cut-offs, and the best cut-off by the rule above (Origin's is sensitivity = specificity).",
                 );
             }
             AnalysisKind::QuantReg => {
@@ -1433,12 +1451,31 @@ impl MultiOptions {
                      cluster numbers depend on the order of the rows. Distances are Euclidean on the values as they are.",
                 );
             }
+            AnalysisKind::WeibullFit => {
+                let s = &mut self.weibull;
+                ui.label("The chosen columns are the time and the censor column.");
+                ui.horizontal(|ui| {
+                    ui.label("Censoring value(s)");
+                    ui.add(egui::TextEdit::singleline(&mut s.censor).desired_width(80.0))
+                        .on_hover_text("Several are separated by commas, such as 0, 2");
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Confidence level (%)");
+                    ui.add(egui::DragValue::new(&mut s.confidence).speed(0.1).range(1.0..=99.99));
+                });
+                ui.checkbox(&mut s.covariance, "Covariance matrix");
+                ui.checkbox(&mut s.survival_plot, "Survival plot (new graph, with confidence limits)");
+                ui.checkbox(&mut s.hazard_plot, "Hazard plot (new graph)");
+                ui.checkbox(&mut s.frequency, "Last column: frequency (count) of each row");
+                ui.weak("Two-parameter Weibull distribution fitted by maximum likelihood to right-censored times.");
+            }
             AnalysisKind::KaplanMeier => {
                 let s = &mut self.km;
                 ui.label("The chosen columns are the time, the censor column and, optionally, a grouping column.");
                 ui.horizontal(|ui| {
-                    ui.label("Censoring value");
-                    ui.add(egui::TextEdit::singleline(&mut s.censor).desired_width(80.0));
+                    ui.label("Censoring value(s)");
+                    ui.add(egui::TextEdit::singleline(&mut s.censor).desired_width(80.0))
+                        .on_hover_text("Several are separated by commas, such as 0, 2");
                 });
                 ui.horizontal(|ui| {
                     ui.label("Confidence level (%)");
@@ -1450,10 +1487,17 @@ impl MultiOptions {
                 ui.checkbox(&mut s.log_rank, "Log-rank");
                 ui.checkbox(&mut s.breslow, "Breslow");
                 ui.checkbox(&mut s.tarone_ware, "Tarone-Ware");
+                ui.add_enabled(
+                    s.log_rank || s.breslow || s.tarone_ware,
+                    egui::Checkbox::new(&mut s.pairwise, "Pairwise comparisons (three or more groups)"),
+                );
                 ui.checkbox(&mut s.curve, "Survival curves (new graph, censored cases marked)");
                 ui.add_enabled(s.curve, egui::Checkbox::new(&mut s.band, "Add confidence limits to the graph"));
                 // T531: log-log limits of the curve.
                 ui.add_enabled(s.curve && s.band, egui::Checkbox::new(&mut s.loglog, "Log-log limits of the curve"));
+                ui.checkbox(&mut s.one_minus, "One minus survival (new graph)");
+                ui.checkbox(&mut s.hazard, "Hazard, -ln S (new graph)");
+                ui.checkbox(&mut s.log_survival, "Log survival, ln S (new graph)");
                 ui.checkbox(&mut s.frequency, "Last column: frequency (count) of each row");
                 ui.weak(
                     "Product-limit estimate with Greenwood standard errors. Quartile limits come from the linear                      limits of the curve; the mean is cut off at the largest time.",

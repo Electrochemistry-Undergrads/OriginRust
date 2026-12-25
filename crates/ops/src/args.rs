@@ -4212,6 +4212,16 @@ pub enum AnalyzeTool {
         /// Confidence level of the interval of the area, in percent.
         #[arg(long, default_value_t = 95.0)]
         confidence: f64,
+        /// The rule of the best cut-off: equal (sensitivity closest to specificity, as Origin) or youden (the largest
+        /// sensitivity + specificity - 1).
+        #[arg(long, default_value = "equal", value_parser = ["equal", "youden"])]
+        cutpoint: String,
+        /// Mark the best cut-off on the graph.
+        #[arg(long)]
+        mark_cutpoint: bool,
+        /// Speed Mode: cut-offs at the bounds of 100 equal intervals of the test variable.
+        #[arg(long)]
+        speed: bool,
         /// Do not make the graph.
         #[arg(long)]
         no_graph: bool,
@@ -4938,7 +4948,8 @@ pub enum AnalyzeTool {
     KaplanMeier {
         #[command(flatten)]
         target: TargetArgs,
-        /// The value of the censor column that marks a censored case (a number or a text).
+        /// The value of the censor column that marks a censored case (a number or a text); several separated by
+        /// commas, such as 0,2.
         #[arg(long, default_value = "1")]
         censor: String,
         /// Confidence level of the quartile and mean limits, in percent.
@@ -4968,9 +4979,46 @@ pub enum AnalyzeTool {
         /// The last --y column holds each row's frequency (count).
         #[arg(long)]
         frequency: bool,
-        /// Do not make the graph.
+        /// Columns and a graph of one minus the survival.
+        #[arg(long)]
+        one_minus: bool,
+        /// Columns and a graph of the cumulative hazard, -ln S.
+        #[arg(long)]
+        hazard: bool,
+        /// Columns and a graph of ln S.
+        #[arg(long)]
+        log_survival: bool,
+        /// The chosen tests for every pair of three or more groups (not corrected for multiplicity).
+        #[arg(long)]
+        pairwise: bool,
+        /// Do not make the survival graph.
         #[arg(long)]
         no_graph: bool,
+    },
+    /// Weibull fit: the --y columns are time and censor. Intercept, scale, Weibull scale and shape with standard
+    /// errors and confidence limits (maximum likelihood, right censoring); makes a graph of the survival function.
+    #[command(name = "weibull-fit", alias = "weibullfit")]
+    WeibullFit {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// The value of the censor column that marks a censored case; several separated by commas.
+        #[arg(long, default_value = "1")]
+        censor: String,
+        /// Confidence level of the limits, in percent.
+        #[arg(long, default_value_t = 95.0)]
+        confidence: f64,
+        /// Write the covariance matrix of the intercept and the scale.
+        #[arg(long)]
+        covariance: bool,
+        /// Also the hazard curve.
+        #[arg(long)]
+        hazard: bool,
+        /// Leave out the survival curve.
+        #[arg(long)]
+        no_survival: bool,
+        /// The last --y column holds each row's frequency (count).
+        #[arg(long)]
+        frequency: bool,
     },
     /// Graphical summary (Statistics > Descriptive Statistics > Graphical Summary): for each --y column (and each
     /// group of the --groups columns) a report of descriptive statistics, confidence intervals of the mean, median

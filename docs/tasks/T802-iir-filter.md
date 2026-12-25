@@ -46,7 +46,8 @@ IIR Filter Algorithm, the IIR Filter tutorial) and their pictures:
 - Forward-backward filtering whose ends are larger than the signal (many or sharp sections) is said in a note.
 - A recalculation or a second run of the window keeps the filtered column and the sheets in place, also when their
   columns were renamed. With several inputs each sheet names its inputs in its comment and is taken over only for
-  them; when the X steps change which inputs share a filter, the sheets are made anew, and what read them says so.
+  them, also after short names changed or were exchanged; when the X steps change which inputs share a filter, the
+  sheets are made anew, and what read them says so.
 - A filter column name that is the short name of one column and the long name of another (headers b, a) is refused.
 - An odd order for band pass or band stop is an error; before, order n made a filter with 2n poles.
 - Files saved before keep their results: a run without the new mark `origin_rules` is repeated with the old rules.

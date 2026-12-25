@@ -2065,8 +2065,10 @@ Argos (`argos_calc::iir`: `IirSpec`, `IirFilter`, `iir_filter`, `iir_order`, `so
   its values where it stood, so it may be renamed. Otherwise (a new order with State Space, a form ticked or unticked)
   the sheets are matched by kind and their columns by long name, the renamed ones in order. With several inputs the
   comment of a sheet ends with the inputs whose filter it holds ("of B, D"), and a sheet is taken over only for the
-  same inputs, so that nothing that reads it goes on with the filter of another input. When the X steps change which
-  inputs share a filter, or that comment is gone, the sheet goes and another is made; whatever read the old one
+  same inputs, so that nothing that reads it goes on with the filter of another input. An input is still the same after
+  its short name changed or went to another input: the comments of the filtered columns say what the inputs were called
+  at the earlier run (such a comment that the user changed counts as the input's name of today). When the X steps change
+  which inputs share a filter, or the comment of the sheet is gone, the sheet goes and another is made; whatever read the old one
   reports a missing column when it runs again. A deleted sheet or column is made
   again; an unticked one goes. A window that runs again with another number of inputs adds new filtered columns, and
   its old filter sheets go.

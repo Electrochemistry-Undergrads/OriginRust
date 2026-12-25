@@ -88,10 +88,10 @@ fn change(plot: &mut Plot, s: &Style) -> Result<()> {
     }
     h.begin = s.hist_begin.or(h.begin);
     h.end = s.hist_end.or(h.end);
-    if let Some(b) = h.scale.log_base() {
+    if h.scale.log_base().is_some() {
         for (name, v) in [("--hist-begin", s.hist_begin), ("--hist-end", s.hist_end)] {
             if v.is_some_and(|v| v <= 0.0) {
-                bail!("{name} must be above zero for bins on a logarithmic scale (base {b:.4})");
+                bail!("{name} must be above zero for bins on a logarithmic scale ({})", h.scale.label());
             }
         }
         h.begin = h.begin.filter(|v| *v > 0.0);
@@ -121,7 +121,14 @@ fn change(plot: &mut Plot, s: &Style) -> Result<()> {
         };
         let names = curve.param_names();
         if s.hist_params.len() > names.len() {
-            bail!("--hist-params: the {} curve has {}", c.curve.label(), names.join(" and "));
+            bail!(
+                "--hist-params: the {} curve takes at most {} value{} ({}), but {} were given",
+                c.curve.label(),
+                names.len(),
+                if names.len() == 1 { "" } else { "s" },
+                names.join(" and "),
+                s.hist_params.len()
+            );
         }
         for (i, &v) in s.hist_params.iter().enumerate() {
             if !curve.accepts(i, v) {
@@ -172,6 +179,19 @@ fn check(project: &Project, plot: &Plot, s: &Style) -> Result<()> {
             None => argos_calc::kde::bandwidth(&usable, c.bandwidth.to_calc()).is_some(),
         };
         if !drawn {
+            // A typed number of trials below the mean asks for a p above 1: the values are not at fault.
+            if c.curve == DistributionCurve::Binomial
+                && let (Some(n), None) = (c.p1, c.p2)
+                && usable.iter().all(|v| *v >= 0.0)
+            {
+                let least = (usable.iter().sum::<f64>() / usable.len() as f64).ceil();
+                if n < least {
+                    bail!(
+                        "--hist-params: {n} trials of the Binomial curve are fewer than the mean of the values, so p \
+                         cannot be estimated (give at least {least} trials, or give p too)"
+                    );
+                }
+            }
             bail!(
                 "the {} curve cannot be estimated from these values (they need spread, and Lognormal, Weibull and \
                  Gamma need numbers above zero, Poisson and Binomial none below)",

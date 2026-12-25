@@ -4529,7 +4529,9 @@ Sources: [W: origin-help/pd-dialog-data-tab], [W: origin-help/pd-dialog-distribu
   has the legend).
 - CLI and MCP: `--hist-height`, `--hist-bins`, `--hist-bin-size`, `--hist-begin`, `--hist-end`, `--hist-scale`,
   `--hist-curve`, `--hist-params`, `--hist-bandwidth`, `--hist-extend`, `--hist-fill`, `--hist-table`. Settings that
-  give no bins or no curve are refused with the reason.
+  give no bins or no curve are refused with the reason. `--hist-params` may give the first value of a curve with two;
+  the second is then estimated. More values than the curve has are refused with both counts, and a number of trials
+  below the mean (a Binomial p above 1) is named as the reason.
 - `.opj`: as 14.15 (plain columns, the save warns).
 - **Not built:** Scale to Maximum, the curve's line style and fill colour, Bin Worksheet, Hide Bins, and data height
   and curves in the Grouped Histogram window. **Not measured:** all of the above that is called Argos's choice, and

@@ -1018,7 +1018,7 @@ pub struct StyleArgs {
     #[arg(long, value_name = "CURVE")]
     pub hist_curve: Option<String>,
     /// The curve's parameters instead of the estimates, in the order of Origin's Distribution tab (for example
-    /// mean,SD of normal, shape,scale of weibull, trials,p of binomial).
+    /// mean,SD of normal, shape,scale of weibull, trials,p of binomial). A second value left out is estimated.
     #[arg(long, value_delimiter = ',', value_name = "P1[,P2]", allow_hyphen_values = true)]
     pub hist_params: Vec<f64>,
     /// --hist-curve kernel: the bandwidth: scott (default), silverman, sd:K (K standard deviations) or a number.

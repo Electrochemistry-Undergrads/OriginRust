@@ -97,15 +97,21 @@ fn every_curve_is_drawn_and_settings_that_cannot_work_say_why() {
         (&["--hist-begin", "nan"], "--hist-begin must be a finite number"),
         (&["--hist-begin", "inf"], "--hist-begin must be a finite number"),
         (&["--hist-end", "inf"], "--hist-end must be a finite number"),
-        (&["--hist-scale", "log10", "--hist-begin", "0"], "above zero for bins on a logarithmic scale"),
+        (&["--hist-scale", "log10", "--hist-begin", "0"], "above zero for bins on a logarithmic scale (Log10)"),
         (&["--hist-params", "1,2"], "need a --hist-curve"),
-        (&["--hist-curve", "poisson", "--hist-params", "1,2"], "has lambda"),
+        (&["--hist-curve", "poisson", "--hist-params", "1,2"], "at most 1 value (lambda), but 2 were given"),
+        (&["--hist-curve", "normal", "--hist-params", "1,2,3"], "at most 2 values (Mean and SD), but 3 were given"),
         (&["--hist-curve", "normal", "--hist-bandwidth", "1"], "for --hist-curve kernel"),
-        (&["--hist-curve", "binomial", "--hist-params", "3"], "cannot be estimated"),
+        (&["--hist-curve", "binomial", "--hist-params", "3"], "give at least 19 trials, or give p too"),
         (&["--hist-curve", "cauchy"], "lorentz"),
     ] {
         let (ok, e) = plot(args);
         assert!(!ok && e.contains(says), "{args:?}: {e}");
+    }
+    // One value of a curve with two is enough: the other one is estimated.
+    for args in [["normal", "3"], ["binomial", "19"]] {
+        let (ok, e) = plot(&["--hist-curve", args[0], "--hist-params", args[1]]);
+        assert!(ok, "{args:?}: {e}");
     }
     let (ok, e) = argos(&["plot", &data, "--y", "A", "--hist-height", "density", "-o", svg]);
     assert!(!ok && e.contains("need a graph with a histogram"), "{e}");

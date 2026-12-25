@@ -79,7 +79,7 @@ Merged into `main` on the owner's word. It had no access to the board or to Orig
 ## Cloud session of 2026-12-22 (third session, branch `claude/admiring-cray-k6hgak`)
 
 Unfinished items of the greyed menus. Merged into `main` on the owner's word (2026-12-22 and 2026-12-24): T750 to T756, T747,
-T818, T820 and the Apply Formats part of T72; T757 was examined and not built. T819 (row height with the mouse) and T816 (View > Actively Update Plots, project field `plots_wait`), both 2026-12-25, are done too. In work: T749 and T821 to T826. The session
+T818, T820 and the Apply Formats part of T72; T757 was examined and not built. T819 (row height with the mouse) and T816 (View > Actively Update Plots, project field `plots_wait`), both 2026-12-25, are done too. T824: the matrix window lays out only visible cells, and opening another project closes its windows; a new dialog field of the app must be added to `reset_views` and `dialog_open`, or to the lists in the test `every_window_of_the_app_is_closed_with_the_project`. In work: T749, T821 to T823, T825 and T826. The session
 had no access to the board or to Origin, so everything below follows Origin's public documentation and is
 **not measured**. The numbers T750 to T757 were free on GitHub: renumber them if
 the board already used them.

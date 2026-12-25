@@ -1,0 +1,129 @@
+{
+ "suite": "differentiate",
+ "about": "Differentiation (differentiate): differences of order 1 to 3 on even and uneven X, a missing value, and the local polynomial (smoothing) derivative. Port of diff-suite1.labtalk.txt and origin_differentiate.rs. Inputs: x = 0..10 step 0.1 with y = sin(x) + 0.1 x^2; x = t^2 for t = 0..3 step 0.05 with y = sin(x); y with row 20 missing. Tolerance as the old test: 1e-10 times max(|Origin|, 1) (rel 1e-10 plus abs 1e-10). The whole output column is compared; the old test compared samples.",
+ "books": {
+  "d1": {
+   "A": {
+    "expr": "(0.1*(i-1))",
+    "i": [1, 101]
+   },
+   "B": {
+    "expr": "sin((0.1*(i-1))) + 0.1*(0.1*(i-1))*(0.1*(i-1))",
+    "i": [1, 101]
+   },
+   "C": {
+    "expr": "None if i == 20 else sin((0.1*(i-1))) + 0.1*(0.1*(i-1))*(0.1*(i-1))",
+    "i": [1, 101]
+   }
+  },
+  "d2": {
+   "A": {
+    "expr": "((0.05*(i-1))**2)",
+    "i": [1, 61]
+   },
+   "B": {
+    "expr": "sin(((0.05*(i-1))**2))",
+    "i": [1, 61]
+   }
+  }
+ },
+ "profiles": {
+  "differentiate": {
+   "origin": "differentiate iy:=(col({x}),col({y})) {opts} oy:=col({o});",
+   "pre": ["wks.ncols = 3;"],
+   "args": {
+    "x": "A",
+    "y": "B",
+    "o": "D",
+    "ocol": 3,
+    "nrows": 101,
+    "opts": ""
+   },
+   "sheet": {
+    "d": {
+     "col": "ocol",
+     "row": 0,
+     "n": "nrows"
+    }
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  }
+ },
+ "cases": [
+  {
+   "id": "plain_o1",
+   "tool": "differentiate",
+   "book": "d1"
+  },
+  {
+   "id": "plain_o2",
+   "tool": "differentiate",
+   "book": "d1",
+   "args": {
+    "opts": "order:=2"
+   }
+  },
+  {
+   "id": "plain_o3",
+   "tool": "differentiate",
+   "book": "d1",
+   "args": {
+    "opts": "order:=3"
+   }
+  },
+  {
+   "id": "uneven_o1",
+   "tool": "differentiate",
+   "book": "d2",
+   "args": {
+    "nrows": 61
+   }
+  },
+  {
+   "id": "uneven_o2",
+   "tool": "differentiate",
+   "book": "d2",
+   "args": {
+    "nrows": 61,
+    "opts": "order:=2"
+   }
+  },
+  {
+   "id": "missing_y",
+   "tool": "differentiate",
+   "book": "d1",
+   "args": {
+    "y": "C"
+   }
+  },
+  {
+   "id": "smooth_p2_n7",
+   "tool": "differentiate",
+   "book": "d1",
+   "args": {
+    "opts": "smooth:=1 poly:=2 npts:=7"
+   }
+  },
+  {
+   "id": "smooth_p3_n9",
+   "tool": "differentiate",
+   "book": "d1",
+   "args": {
+    "opts": "smooth:=1 poly:=3 npts:=9"
+   }
+  },
+  {
+   "id": "smooth_o2_p3_n9",
+   "tool": "differentiate",
+   "book": "d1",
+   "args": {
+    "opts": "order:=2 smooth:=1 poly:=3 npts:=9"
+   }
+  }
+ ]
+}

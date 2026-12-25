@@ -31,11 +31,12 @@ fn text_editor_color_preserves_unicode_selection_script_and_typing_focus() {
     }
     click(&mut h, "Superscript");
     color(&mut h, "Blue");
-    type_into_text_window(&mut h, "-1", false);
+    // The whole superscript group is the selection, so typing replaces it (graphing 7.13).
+    type_into_text_window(&mut h, r"\+(-1)", false);
     assert_eq!(project(&h), &before);
     assert!(h.query_by_label("Formatted text preview").is_some());
     click(&mut h, "OK");
-    assert_eq!(labels(&h)[0].text, r"μA cm\+(\c4(-1))");
+    assert_eq!(labels(&h)[0].text, r"μA cm\c4(\+(-1))");
     let text = object_texts(&h, ObjectKind::Label(0));
     assert_eq!(text.iter().filter(|(_, c)| *c == Color::BLUE).map(|(s, _)| s.as_str()).collect::<String>(), "-1");
     assert!(text.iter().any(|(s, c)| s.contains("cm") && *c == Color::BLACK));

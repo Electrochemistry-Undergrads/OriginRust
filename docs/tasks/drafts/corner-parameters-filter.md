@@ -1,5 +1,7 @@
 # Brief: worksheet corner menu, Filter and Parameters (B6)
 
+> Filter is already built (T92, workbook-model 13i). Do not build it again; only Parameters remains.
+
 > Draft of 2026-12-23 for **T816**, claimed by `claude/relaxed-shannon-2v6slz`. Written from the code at f922e686 and Origin's public
 > documentation; nothing was measured in Origin and the draft had no full second review. Use or ignore it, and
 > delete this file when the task's own brief exists.

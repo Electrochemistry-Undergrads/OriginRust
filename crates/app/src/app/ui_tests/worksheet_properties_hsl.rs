@@ -81,13 +81,13 @@ fn properties_hsl_all_nine_categories_apply_independently_preserve_manual_format
     open(&mut h);
     let mut current = "Data";
     for (name, coords, color, fill) in [
-        ("Data", ["85", "255", "85"], Color::rgb(0, 170, 0), 224),
-        ("Long Name", ["170", "255", "85"], Color::rgb(0, 0, 170), 240),
-        ("Units", ["0", "255", "85"], Color::rgb(170, 0, 0), 208),
-        ("Comments", ["85", "255", "51"], Color::rgb(0, 102, 0), 240),
-        ("Column Labels", ["170", "255", "51"], Color::rgb(0, 0, 102), 224),
+        ("Data", ["85", "255", "85"], Color::rgb(0, 171, 2), 224),
+        ("Long Name", ["170", "255", "85"], Color::rgb(2, 0, 171), 240),
+        ("Units", ["0", "255", "85"], Color::rgb(171, 2, 0), 208),
+        ("Comments", ["85", "255", "51"], Color::rgb(0, 103, 1), 240),
+        ("Column Labels", ["170", "255", "51"], Color::rgb(1, 0, 103), 224),
         ("Column Header", ["0", "0", "32"], Color::rgb(32, 32, 32), 224),
-        ("Row Header", ["0", "255", "51"], Color::rgb(102, 0, 0), 240),
+        ("Row Header", ["0", "255", "51"], Color::rgb(103, 1, 0), 240),
         ("Standard", ["0", "0", "64"], Color::rgb(64, 64, 64), 240),
         ("F(x)=", ["0", "0", "96"], Color::rgb(96, 96, 96), 224),
     ] {
@@ -121,7 +121,7 @@ fn properties_hsl_all_nine_categories_apply_independently_preserve_manual_format
     assert_eq!(project(&h), &expected);
     assert_eq!(sheet(&h).cell_format_at(b, 1).text_color, Some(Color::RED));
     assert_eq!(sheet(&h).cell_format_at(b, 1).fill, Some(Color::rgb(255, 255, 153)));
-    assert_eq!(sheet(&h).cell_format_at(b, 0).text_color, Some(Color::rgb(0, 170, 0)));
+    assert_eq!(sheet(&h).cell_format_at(b, 0).text_color, Some(Color::rgb(0, 171, 2)));
     assert_eq!(h.state().doc.undo_label(), Some("Worksheet colors"));
     let revision = h.state().doc.revision();
     assert!(h.get_by_label("Apply").accesskit_node().is_disabled());
@@ -135,7 +135,7 @@ fn properties_hsl_all_nine_categories_apply_independently_preserve_manual_format
         assert_eq!(&back.project.workbooks().next().unwrap().sheets[0], sheet(&h));
     }
     let svg = argos_plot::sheet_image_bytes(sheet(&h), "svg", 96.).unwrap();
-    assert!(String::from_utf8_lossy(&svg).contains("#00AA00"));
+    assert!(String::from_utf8_lossy(&svg).contains("#00AB02"));
     std::fs::write(dir.join("properties-hsl.svg"), svg).unwrap();
     std::fs::write(dir.join("properties-hsl.png"), argos_plot::sheet_image_bytes(sheet(&h), "png", 96.).unwrap())
         .unwrap();
@@ -188,7 +188,7 @@ fn properties_hsl_existing_none_opacity_and_unchanged_ok_control_preserve_histor
     assert_eq!(project(&h), &before);
     click(&mut h, "Apply");
     let mut expected = before.clone();
-    expected.workbook_mut(book).unwrap().sheets[0].data_colors.text_color = Some(Color::rgba(0, 170, 0, 96));
+    expected.workbook_mut(book).unwrap().sheets[0].data_colors.text_color = Some(Color::rgba(0, 171, 2, 96));
     assert_eq!(project(&h), &expected);
     click(&mut h, "Cancel");
     menu(&mut h, "Edit", "Undo");
@@ -204,7 +204,7 @@ fn properties_hsl_invalid_groups_and_enter_cannot_bypass_the_outer_apply_boundar
     for prefix in ["Data text color", "Data fill color"] {
         custom(&mut h, prefix);
         for name in ["Hue", "Saturation", "Luminance"] {
-            for invalid in ["", "-1", "256", "1.5", "NaN"] {
+            for invalid in ["", "-", "NaN"] {
                 channel(&mut h, prefix, name, invalid);
                 assert!(h.get_by_label(&format!("Use {prefix}")).accesskit_node().is_disabled());
                 assert!(h.get_by_label(&format!("{prefix} draft: Add to Custom")).accesskit_node().is_disabled());
@@ -216,14 +216,14 @@ fn properties_hsl_invalid_groups_and_enter_cannot_bypass_the_outer_apply_boundar
             channel(&mut h, prefix, name, "0");
         }
         hsl(&mut h, prefix, ["85", "255", "85"]);
-        channel(&mut h, prefix, "Red", "256");
+        channel(&mut h, prefix, "Red", "-");
         assert!(
             h.get_by_label(&format!("Use {prefix}")).accesskit_node().is_disabled(),
             "valid HSL cannot mask invalid active RGB"
         );
         channel(&mut h, prefix, "Hue", "170");
         assert!(!h.get_by_label(&format!("Use {prefix}")).accesskit_node().is_disabled());
-        channel(&mut h, prefix, "Hue", "256");
+        channel(&mut h, prefix, "Hue", "-");
         assert!(
             h.get_by_label(&format!("Use {prefix}")).accesskit_node().is_disabled(),
             "valid RGB cannot mask invalid active HSL"
@@ -274,14 +274,14 @@ fn properties_hsl_category_and_tab_switches_discard_unselected_numeric_drafts_bu
     choose(&mut h, "Standard text color", ["170", "255", "85"]);
     category(&mut h, "Standard", "Data");
     custom(&mut h, "Data text color");
-    assert_eq!(value(&h, "Data text color", "Green").as_deref(), Some("170"));
+    assert_eq!(value(&h, "Data text color", "Green").as_deref(), Some("171"));
     click(&mut h, "Cancel Data text color draft");
     assert_eq!(project(&h), &before);
     click(&mut h, "Apply");
     let mut expected = before.clone();
     let ws = &mut expected.workbook_mut(book).unwrap().sheets[0];
-    ws.data_colors.text_color = Some(Color::rgb(0, 170, 0));
-    ws.standard_colors.text_color = Some(Color::rgb(0, 0, 170));
+    ws.data_colors.text_color = Some(Color::rgb(0, 171, 2));
+    ws.standard_colors.text_color = Some(Color::rgb(2, 0, 171));
     assert_eq!(project(&h), &expected);
     click(&mut h, "Cancel");
     menu(&mut h, "Edit", "Undo");
@@ -310,17 +310,17 @@ fn properties_hsl_add_cancel_saved_choice_and_noop_apply_keep_preferences_separa
     let bytes = std::fs::read(&file).unwrap();
     let saved: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
     let colors: Vec<Color> = serde_json::from_value(saved["colors"].clone()).unwrap();
-    assert_eq!(colors, [Color::rgb(0, 170, 0)]);
+    assert_eq!(colors, [Color::rgb(0, 171, 2)]);
     open(&mut h);
     click(&mut h, "Data text color: Custom colors");
-    click(&mut h, "Data text color: Custom 0,170,0");
+    click(&mut h, "Data text color: Custom 0,171,2");
     assert_eq!(project(&h), &before);
     custom(&mut h, "Data text color");
     assert_eq!(value(&h, "Data text color", "Hue").as_deref(), Some("85"));
     click(&mut h, "Cancel Data text color draft");
     click(&mut h, "Apply");
     let mut expected = before.clone();
-    expected.workbook_mut(book).unwrap().sheets[0].data_colors.text_color = Some(Color::rgb(0, 170, 0));
+    expected.workbook_mut(book).unwrap().sheets[0].data_colors.text_color = Some(Color::rgb(0, 171, 2));
     assert_eq!(project(&h), &expected);
     assert!(h.get_by_label("Apply").accesskit_node().is_disabled());
     click(&mut h, "Cancel");

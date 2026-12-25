@@ -1,4 +1,4 @@
-//! Panels that touch, for a paste onto several axes (T72, graphing 26.20). The panel layouts hide the
+//! Panels that touch, for a paste onto several axes (T72, graphing 26.21). The panel layouts hide the
 //! tick labels and the title of an axis on the joint and keep its ticks out of the neighbour
 //! (graphing 15.4 steps 5 and 6, merge's Show Axes Frame). A format meant for all axes of a graph
 //! leaves that alone; a paste onto one chosen axis does not come through here.

@@ -90,7 +90,8 @@ pub struct FitSpec {
     /// Confidence level of the bands in percent.
     pub level: f64,
     pub algorithm: AlgorithmKind,
-    pub max_iterations: usize,
+    /// `None`: 400, and Origin's 100 for `rank`.
+    pub max_iterations: Option<usize>,
     pub tolerance: f64,
     /// Auto Parameter Initialization off (T331).
     pub no_auto_init: bool,
@@ -142,7 +143,7 @@ impl Default for FitSpec {
             bands: BandKind::None,
             level: 95.0,
             algorithm: AlgorithmKind::Lm,
-            max_iterations: 400,
+            max_iterations: None,
             tolerance: 1e-9,
             no_auto_init: false,
             rout: None,
@@ -279,7 +280,7 @@ pub fn prepare(a: &FitSpec) -> Result<Prepared> {
     if !(a.level > 0.0 && a.level < 100.0) {
         bail!("--level is a percentage between 0 and 100, for example --level 95");
     }
-    if a.max_iterations == 0 {
+    if a.max_iterations == Some(0) {
         bail!("--max-iterations must be at least 1");
     }
     if !(a.tolerance > 0.0 && a.tolerance.is_finite()) {
@@ -438,7 +439,7 @@ pub fn run(project: &mut Project, a: &FitSpec, prepared: &Prepared) -> Result<Fi
         request.bands = prepared.bands;
         request.band_level = a.level / 100.0;
         request.algorithm = prepared.algorithm;
-        request.max_iterations = a.max_iterations;
+        request.max_iterations = a.max_iterations.unwrap_or(400);
         request.tolerance = a.tolerance;
         request.auto_init = !a.no_auto_init;
         request.rout = a.rout.map(|q| q / 100.0);
@@ -476,7 +477,7 @@ pub fn run(project: &mut Project, a: &FitSpec, prepared: &Prepared) -> Result<Fi
         return Ok(FitResult { book, run: FitRun::Comparison(out) });
     }
     if !a.rank.is_empty() {
-        let out = project.rank_models(&requests[0], &a.rank)?;
+        let out = project.rank_models(&requests[0], &a.rank, a.max_iterations)?;
         return Ok(FitResult { book, run: FitRun::Ranking(out) });
     }
     let (summary, outcomes) = if a.global {
@@ -532,7 +533,7 @@ fn run_surface(project: &mut Project, a: &FitSpec, prepared: &Prepared) -> Resul
     request.y_error = errors.first().copied();
     request.confidence_level = a.confidence;
     request.algorithm = prepared.algorithm;
-    request.max_iterations = a.max_iterations;
+    request.max_iterations = a.max_iterations.unwrap_or(400);
     request.tolerance = a.tolerance;
     request.auto_init = !a.no_auto_init;
     request.scale_errors = !a.no_scale_errors;
@@ -639,7 +640,7 @@ mod tests {
     #[test]
     fn the_defaults_are_those_of_the_command_line() {
         let a = FitSpec::default();
-        assert_eq!((a.model.as_str(), a.max_iterations, a.confidence, a.level), ("linear", 400, 0.95, 95.0));
+        assert_eq!((a.model.as_str(), a.max_iterations, a.confidence, a.level), ("linear", None, 0.95, 95.0));
         assert!(prepare(&a).is_ok());
     }
 }

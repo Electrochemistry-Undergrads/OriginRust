@@ -590,6 +590,8 @@ selected and reading the clipboard (`tools/origin-ref/origin-dialog.ps1 -NoDialo
 
 ## 13b. Cell formats (T59)
 
+A cell format also holds, each optional and saved only when set, `read_only` (typing and the cell editor skip the cell; Delete, Paste and scripts do not), `ellipsis` (None, Dots, Hashes; unset is Hashes) and `number` (a `NumberFormat` over the column's for numeric cells outside date, time, month and weekday columns). They merge, clear and persist like the other properties (measured rules: GUI 3, T59).
+
 Manual formatting of data cells and label cells: bold, italic, underline, font, size, text colour,
 fill colour, horizontal alignment (`crates/core/src/cellformat.rs`, `Worksheet.cell_formats`).
 Basic worksheet toolbar/font/row-growth behaviour was measured in Origin 2016 on Windows
@@ -666,7 +668,8 @@ Basic worksheet toolbar/font/row-growth behaviour was measured in Origin 2016 on
   and retained manual-label precedence are Argos policy, not measured Native parity. Native
   category sizes/new columns and specific-over-bulk priority were measured (GUI3); family and
   manual-label precedence remain open. Print/image/grid use existing effective label resolution
-  and derived geometry; empty printed labels remain under T27's existing omission policy.
+  and derived geometry; the printout keeps the label
+  rows the sheet shows, empty ones too (graphing.md 19.8); worksheet pictures omit label rows with no text.
   Project and OPJ-companion saves preserve the fields; unsupported native OPJ formatting warns.
   Excel writes effective sizes only for exported label rows, reports omitted category styles,
   and leaves data blanks unstyled when only label defaults exist. Future Excel label inheritance
@@ -833,7 +836,8 @@ Basic worksheet toolbar/font/row-growth behaviour was measured in Origin 2016 on
 Column > Fill Column With (and the column header's Fill Column with) > A set of Numbers..., A set of
 Date/Time values..., Arbitrary set of Text&Numeric values... are Origin's X-Functions `patternN`,
 `patternD`, `patternT`. Measured by running them from LabTalk (`tools/origin-ref/run-labtalk-lines.ps1`,
-`re-workspace/scratch/t74/f1` and `f2`, local only) and copied in `argos_core::fill_pattern`
+`re-workspace/scratch/t74/f1` and `f2`, local only; the patternD cases below were run again on 2026-12-14,
+`re-workspace/scratch/t74-windows/patternD.out.txt`) and copied in `argos_core::fill_pattern`
 (tests `crates/core/src/fill_pattern/tests.rs` hold the measured cases):
 
 - **Run**: from `from` toward `to` by `inc`, `to` included when a step lands on it (1 to 10 by 3 is 1, 4,
@@ -842,22 +846,82 @@ Date/Time values..., Arbitrary set of Text&Numeric values... are Origin's X-Func
 - **Repeat mode**: each value `onerepeat` times in a row, the run `seqrepeat` times (1 to 3, 2 and 3 gives
   1, 1, 2, 2, 3, 3 three times, 18 rows); the set size is not used.
 - **Random mode**: `size` values drawn from the run with replacement (1 to 4, size 7 gave 4 3 3 1 2 2 1).
-  Random dates have no size: they fill as many rows as the sheet has (9 there).
+  Random dates without a size fill as many rows as the sheet has (9 there); the window always gives a size (Auto).
 - **Dates and times**: the unit is a fixed length: a week is 7 days, a **month 31 days** (Jan 31 by one
   month: Jan 31, Mar 3, Apr 3, May 4, Jun 4) and a **year 365 days** (2024-01-01 plus a year is
   2024-12-31); seconds, minutes and hours as fractions of a day. The column becomes a Date column (Origin
   format 4) or, for times, a Time column (format 3); a text fill leaves Text & Numeric (format 7).
 - **Rows**: the fill writes from the first row; rows below it keep their values (1 to 3 into a column of 1
   to 8 leaves 4 to 8). Argos also drops the column's formula, since the values no longer follow it.
-- **Text items** are separated by whitespace. Paired double quotes group a value containing spaces,
-  as in `Boston "New York" Chicago`. A number item is stored as a number. Argos rejects an unmatched
-  quote and keeps the dialog open for correction. Origin documents paired quotes. Its handling of literal
-  quotes and malformed input remains unmeasured. [OriginLab's patternT reference](https://docs.originlab.com/x-function/ref/patternt/)
-- **Window** (Argos's layout, Origin's window not opened): From, To, Increment (with the unit list for dates;
-  Date or Time), Mode Repeat or Random, the repeat counts or the set size. Defaults as the X-Functions: 1 to
-  10 by 1, each once, the run once, a set of 10; dates from today for ten days by a day; times 00:00 to
-  12:00 by an hour. OK fills every selected column, one undo step ("Fill column"); a refused fill (no
-  value, no text item) keeps the window open with the reason.
+- **Text items** (measured 2026-12-23 by running `patternT text:=` from LabTalk; 4892 texts in
+  `crates/core/src/fill_pattern/origin_text_items.json`; raw outputs in `re-workspace/scratch/expr/pt/` and
+  `expr/br/`, local only): blanks at the end of the text are dropped and an ideographic space becomes a space; items
+  are split at blanks (space, tab; not a no-break space) that are neither inside quotes nor inside brackets. Every `"`
+  opens or closes, wherever it stands. A `(`, `[` or `{` outside quotes and brackets opens a group; inside it only
+  brackets of that same kind (outside quotes) are counted, so `([)` is closed and `(]` is not. An open quote or group
+  runs to the end (`(b c d`); a stray closer is an ordinary character. So `a (b c) d`, `[a b]`, `((a b) c)` and
+  `New York (NY state)`'s `(NY state)` are each one item. The quotes are removed only from an item that starts and
+  ends with one, holds no other, and leaves no group open (`"New York"`; `"(a"` keeps them); all other quotes stay
+  (`a"b c"`, `""b`, `"a""b"`, `""""`, a lone `"`). From such a quoted item a bracket pair around the whole value goes
+  too, again and again (`"((a))"` and `"{(a)}"` are `a`, `"( a )"` is ` a `), with the blanks around the pair; a pair
+  stays when what it holds leaves a group open or has a closer of the pair's own kind (`(a)(b)`, `()()`, `(x))`,
+  `([)]` stay; `(]a)` is `]a`). Unquoted brackets stay (`(5)` is text). A quoted run of blanks, `"()"` and `"[ ]"`
+  are the empty item. Nothing is refused. An empty item takes its row in the sequence. An item that reads as a number
+  is stored as one (`007` is 7, `"1.50"` is 1.5, `"(1e3)"` is 1000, `.5`, `1e3`; `-.` and `+.` are 0; `1e400` and
+  `1e-400` are missing); `inf`, `nan`, `.`, `1d3`, `$5` stay text. 2500 random texts with brackets, quotes and blanks
+  made after the rule was fixed all agree. Not measured: text typed into the window itself (LabTalk strips the quotes
+  around an argument that starts and ends with one, so every text was measured with `z ` before it), line breaks, a
+  tab inside a group (the dump splits its columns at tabs), and `%(...)` or `$(...)`, which LabTalk substitutes before
+  `patternT` sees them. Also not covered: a text that holds both a double quote and `+`. None of the 4892 measured
+  texts does, and through LabTalk `patternT` writes nothing for such a text (`z +"'a b`, `z + "1{"`, `z +"a" b`;
+  `z + 1{` and `z "1{"` are written), so "all agree" and "Nothing is refused" say nothing about them; Argos splits
+  them by the rule above.
+- **Windows** (measured 2026-12-12 and captured again 2026-12-14 by opening the three X-Function windows with
+  `tools/origin-ref/origin-dialog.ps1 -Command 'patternN irng:=col(3) -d;'` (also `patternD`, `patternT`) on a 5-row
+  and a 20-row sheet; control lists (`*.controls.txt`) and pictures (`*.png`), local only, in
+  `re-workspace/scratch/t74-windows/`: `n1` (Numbers: `first`, `n2` repeats 2 and 3, `n3` Random, `n4` Auto
+  unticked and 7 typed), `n5-20rows`, `d1` (Date), `d2-time` (Time, and `d4` Random on Time), `d5-daterandom`,
+  `d6-time-display` (Time with another Display), `t1` (Text: `first` empty, `t2` with `a b "c d"`);
+  the ComboBox lines of the lists hold every Display and unit item). What a list does not show, the greyed state, is
+  read from the picture (`n1/n3.png`). The Display lists, From/To and Totals that depend on the date and time of day
+  are given below as they were on 2026-12-14, 04:15.
+  All three are X-Function windows titled "<description>: <function>" (`A set of Numbers: patternN`, `A set of
+  Date/Time Values: patternD`, `Arbitrary set of Text&Numeric Values: patternT`), with the Dialog Theme row, the
+  Description row (`Set column value for the selected column with numeric patterned data`, `... with date/time
+  patterned data`, `... with arbitrary strings patterned data`), a bordered group of rows (bold label left,
+  box at x 214 of the group), and OK and Cancel at the bottom right. The rows, top to bottom:
+  - Numbers: From 1, To 10, Increment 1, Mode (Repeat ticked, Random), Repeat Times for Each Value 1, Repeat
+    Times for The Sequence 1, Total Number of Whole Set.
+  - Date/Time: Format (Date ticked, Time), Display (a list), From, To, Increment 1, Increment Unit (Second,
+    Minute, Hour selected, Day, Week, Month, Year), then Mode, the two repeat counts and the Total as above.
+    Date format: Display has 22 items (today's date as `12/14/2026`, the long date, `Dec 14`, `12/14`, `14`,
+    `Mon` (the weekday), `M`, `2026`, `26`, the date with `HH:mm` and `HH:mm:ss`, `yyMMdd`, `yyMMdd HH:mm`, `yyMMdd HH:mm:ss`,
+    `yyMMdd HHmm`, `yyMMdd HHmmss`, `Dec`, `D`, `Q4`, two Global Custom items (a date with dashes and a time of day)
+    and Custom Display); From is today and To ten days later (12/14/2026 and 12/24/2026, shown in the Display;
+    date boxes with a drop-down and a spin button), Total 241 (ten days by the Hour unit, both ends counted). Time format: Display has 18 items (`HH:mm` selected, `HH`, `HH:mm:ss`, `HH:mm:ss.##`,
+    `hh pm`, `hh:mm pm`, `mm:ss`, `mm:ss.##`, `HHmm`, `HHmmss`, `HH:mm:ss.###`, `DDD`, `DDD:HH`, `DDD:HH:mm`,
+    `DDD:HH:mm:ss`, `DDD:HH:mm:ss.##`, `DDD:HH:mm:ss.######`, Custom Display); From and To are plain boxes
+    reading `00:00` and the time of day of the moment the window opened (`04:15`; with `HH:mm:ss.##` picked
+    in a later run: `00:00:00.00` and `04:35:43.83`), Total 5 (hours 0 to 4 by the Hour unit). Choosing Time
+    shows its list with `HH:mm` selected. The Time window is 3 px taller than the Date one (406 px against
+    403 px, `d2-time` and `d1`); the Random state of both is in `d2-time/d4` and `d5-daterandom/d5`.
+  - Text: Text to Repeat (a multi-line box 93 px high, where an edit box is 18 px), the blue hint `Use whitespace as
+    separator, eg. Boston "New York" Chicago` under it, Mode, the two repeat counts and the Total (10 while the
+    box is empty). While the box is empty a red line at the bottom reads `Text to Repeat can not be empty.` and
+    OK is greyed; typing removes it (`a b "c d"` gave Total 3 = the three items).
+  - The Total Number of Whole Set is a blue read-only number in Repeat mode: items of the run times the two
+    repeat counts (10 values, 2 and 3: 60, `n1/n2`; a three-item text: 3, `t1/t2`). **Random** mode greys (does not hide) both
+    repeat counts and turns the Total into a box with an **Auto** check box to its right, ticked: Auto shows the
+    number of rows of the sheet (a 5-row sheet showed 5 in `n1/n3`, a 20-row sheet showed 20 in `n5-20rows/n5`, for an empty target column);
+    unticked, the box is typed in (7 was taken, `n1/n4`). The window is wider by the Auto box (406 px
+    against 371 px for Numbers, `n1/n3` and `n1/first`). Dates and text
+    take the same Mode, repeat counts and Total as numbers (patternD does repeat each value and the run: dates
+    1 to 3 with 2 and 2 wrote 12 rows; a random set of size 4 wrote 4 values; a time fill 0 to 0.1 by an hour
+  with each value twice wrote 0, 0, 1/24, 1/24, 2/24, 2/24; raw output
+  `re-workspace/scratch/t74-windows/patternD.out.txt`, script `patternD.lines.txt`).
+  Argos's own choices, not Origin measurements: OK fills every selected column in one undo step ("Fill column"),
+  and a refused fill (no text item) keeps the window open with the reason. Not measured: the Custom Display and Global Custom items (Argos
+  greys them, it has no user formats), and the date boxes' spin-button steps.
 - **Row Numbers, Uniform Random Numbers, Normal Random Numbers** (T63 group H, 2026-11-19, documented; row counts
   measured in Origin 2016 on 2026-12-02, `re-workspace/scratch/t63-fill`, local only). They have no window: they
   fill every selected column at once, one undo step ("Fill column"), from the Column menu or the column header's
@@ -1065,13 +1129,37 @@ and copied in `argos_core::copy_columns`:
   sheet grows to the copies' rows.
 - **`<new>` column**: added after the last column with the next letter (D). **`<new>!<new>`** in a book:
   a new sheet (Sheet2).
-- Argos's window (layout Argos's; Origin's not opened): New sheet in a workbook (the default, the source's
-  book) / New book / Columns of a
-  sheet (workbook, sheet, and the first column overwritten or `<new>` after the last), and the check boxes
-  Copy Data, Ignore Hidden Rows, Copy Format (display format and width), Long Name, Units, Comments and
-  User-Defined Parameters.
-  An unticked part leaves the destination's own (measured for the parameter rows; Argos's choice for the
-  others). One undo step ("Copy columns").
+- **Origin's window** (measured 2026-12-12 from the dialog, `re-workspace/scratch/t89-copycols/dlg2`, `dlg3`,
+  title "Copy Columns to: colcopy", description "Copy column data with format and column labels"): Recalculate
+  (None, Auto, Manual; default Manual), Source Column(s) (`[Book1]Sheet1!col(B)`), Destination Column(s)
+  (`<new>!<new>`), then Copy Data, Copy Format, Ignore Hidden Rows (all on), and the Copy Labels group
+  (starts collapsed) with Long Name, Units, Comments, Parameters, User-Defined Parameters. Clearing Copy Data
+  leaves Ignore Hidden Rows enabled (it then has no effect). Argos's window follows the order of the boxes and
+  the collapsed Copy Labels group; Parameters is shown greyed (Argos has no system Parameters row). Its
+  destination chooser is Argos's: New sheet in a workbook (the default, the source's book) / New book /
+  Columns of a sheet (workbook, sheet, and the first column overwritten or `<new>` after the last); the
+  Recalculate box is not copied (Argos's Mirror box takes the place of Recalculate Auto).
+- **What each box does** (measured 2026-12-12 from LabTalk `colcopy ... lname:=0` etc. into an existing
+  column and into `<new>!<new>`, `re-workspace/scratch/t89-copycols/b3`-`b6`; source B 10..40 with Long Name
+  Bee, Units mA, Comments note, width 15, 3 decimals; destination B 7..9 with DstLong, V, own, width 8, 5
+  decimals):
+  - Long Name, Units and Comments each copy their own label; unticked, an overwritten column keeps its own text
+    and a new column's is empty. The other two are unaffected.
+  - Copy Format carries the **designation** (an X source gives an X copy) and the display format (3 decimals)
+    but **not the column width** (stays 8). Unticked, an overwritten column keeps its own designation and
+    display format and a new column is Y with the default display (0 decimals); the labels and data still
+    copy.
+  - Copy Data unticked **empties** the destination column (an overwritten B ends with no cells, a new column
+    is empty); labels and format still copy as their boxes say. With Copy Data on, the data and the
+    source's rows replace the column's. Formula behaviour with Copy Data off was not measured
+    (`b7`, `b8`: LabTalk could not give the destination a readable formula); Argos keeps the destination's
+    formula in that case.
+  - Everything off leaves an overwritten column's labels, display format and designation as they were and
+    still copies the data (`b3` "all0").
+  - Setting a Y-error designation on a column right after A and copying it crashed Origin (LabTalk RPC
+    failure), so Copy Format with that designation was measured with an X source instead.
+  An unticked part leaves the destination's own for the parameter rows and, as measured above, for the
+  labels, format and designation. One undo step ("Copy columns").
 
 Ignore Hidden Rows starts checked. It copies only rows shown by each source sheet's active
 filter and compacts them in their original order. Clearing the option copies all stored rows.
@@ -1231,12 +1319,37 @@ sheet Long Name, Units, Comments, F(x)=, Row Labels, both headers and both grids
 inventory had listed Row Labels for Column Label Rows as a submenu of the label rows; in Origin 2016 it is
 one switch, the titles left of the label rows.)
 
-Argos's corner menu is that list (`argos_core::sheet_view`, saved per sheet in `.argos`; Argos's choice,
-the per-book or per-sheet scope was not checked): Long Name, Units, Comments and F(x)= hide or show their
+Argos's corner menu is that list (`argos_core::sheet_view`, saved per sheet in `.argos`, as Origin's scope
+is measured below): Long Name, Units, Comments and F(x)= hide or show their
 label row; Row Labels hides the row titles; Column Grid and Row Grid the vertical and horizontal lines
-between data cells. One undo step each ("Worksheet view"). Grey: Parameters (Origin's system rows),
-Filter, Categories and Page Break Preview Lines (Sparklines: T175, below). User parameter rows show whenever a column has one. The `.opj`
-written here does not hold the switches (the save warning names the sheets).
+between data cells. One undo step each ("Worksheet view"). Grey: Parameters (Origin's system rows).
+Sparklines (T175), Categories (T187), Page Break Preview Lines (T228) and Filter (below) work. User parameter
+rows show whenever a column has one. The `.opj` written here does not hold the switches (the save warning
+names the sheets).
+
+**The switches are per sheet (T92, measured 2026-12-24).** A book with two sheets; on Sheet1 the corner menu
+turned on Filter and Categories and off Comments, Column Header, Row Header, Column Grid and Row Grid (one
+run or several). Origin C's `Grid` (`IsHeadersShown`, `IsGridLinesShown`, `IsLabelsShown`) then read the
+new state on Sheet1 only: Sheet2 of the same book, a sheet added afterwards and a new book had the defaults
+(`re-workspace/scratch/t92-corner` dump.txt, dump2.txt, dump3.txt). Argos keeps every switch in the sheet.
+
+**Filter row (T92, measured 2026-12-24).** The switch only shows or hides a label row; it does not add,
+remove or apply a filter. Measured with `Column::SetFilter` (command type) and the screen
+(ph, pi, pj .lines.txt and .out.txt, r4-filter.png, r5-filtered.png, r5-removed.png):
+
+- The row is below F(x)= and three label rows high (48 pixels to 16). Without a filter its cells are empty.
+- A filtered column's cell shows its condition as typed, wrapped and centred; while the filter is disabled
+  it is `(OFF)` and the condition. After the filter is removed the cell is empty and the row stays.
+- Adding a filter to a column that had none shows the row, also when it had been switched off. Editing a
+  condition, running the filter again, disabling, enabling and removing leave a hidden row hidden. Hiding
+  the row leaves the filter, and its hidden rows, in force.
+- The column head of a filtered column has a funnel, green, or grey while disabled.
+
+Argos has one filter per sheet, a condition that may name several columns. The Filter row shows it under
+each column it reads with `col()` or `wcol()`, or under the first column when it reads none (Argos's choice);
+a sheet that had no filter shows the row when one is added. The cell can be selected and copied, not edited
+(change the condition in Column > Filter > Add or Remove Filter). Argos does not draw the funnel in the
+column head. The layout export and printing of a sheet do not include the row.
 
 **Column Header and Row Header (T92).** Origin's View-tab illustration distinguishes the
 top short-name band from the left gutter containing the label titles and data row numbers.
@@ -1381,6 +1494,68 @@ They are saved in `.argos` (the sheet's
 `cell_links`); `.opj` and other exports write the values. A graph's Paste Link is a text or table
 linked to the cells (T756, graphing.md 17.11b).
 
+## 13j0a. Insert Variables... of a data cell (T820, 2026-12-24, from Origin's documentation, not measured)
+
+**Documented** (OriginLab's Insert Variables page and a worksheet tutorial): right-clicking a cell offers Insert
+Variables; its window lists workbook information, variables of the imported file, the project's name and path, and a
+sheet's or column's name or index; with the tick Insert as Link the cell follows the variable, without it the cell
+gets a fixed text or value. **Missing in Argos:** Insert as Link, because the text that Origin puts into the cell is not
+known, and the variables from a file's header, which Argos does not keep as such. A cell that follows another one has
+Paste Link (13j0) and cell formulas (13u).
+
+Everything below is **Argos's choice**.
+
+**The window** is named after the clicked cell (`Insert Variables - [Book1]Sheet1!B3`; long book, sheet and column
+names are cut there) and lists names and values in groups. A fact without a value is not listed.
+
+| Group | Entries |
+|---|---|
+| Project | Project Name (the file's name without its extension), Project Path (the whole path); only for a saved project |
+| Workbook | Short Name, Long Name, Comments |
+| Sheet | Sheet Name, Sheet Index (from 1), Long Name, Comments |
+| Column | Short Name, Column Index (from 1), Long Name, Units, Comments |
+| Imported File | File Name (after the last `/` or `\`), File Path, Importer; only for an imported workbook |
+| Names | the workbook's named single cells that hold a value, without the cell itself; no ranges and blocks |
+
+The list follows the project while the window is open. It shows the first line of a longer text, the tooltip shows
+more of it: at most 20 lines and 1,500 characters. Below it stand the text or number that will be replaced, whether the
+cell's formula or link goes, whether the grid shows the cell at all (outside the column's data range it is blank, and a
+graph, picture or sparkline in the cell covers the value), and the remarks on the column's type and on .opj files
+(below). The room for the remarks is always kept, so the list does not move when an entry is chosen. Insert or a double
+click on an entry writes it, closes the window and is one undo step, "Insert Variable". Only the clicked cell changes,
+also inside a larger selection. The menu entry is grey, with the reason, in a column calculated from a formula or by an
+analysis that recalculates; in a column that becomes one while the window is open, Insert is grey and the window says
+why. Escape closes the window, but first an open menu or a cell being edited, and not under a question.
+
+**What the list shows is what the cell gets**, and no other value of the column changes:
+
+- A text goes in as that text: line breaks stay, a text that begins with `=` makes no formula, and `007`, `1e5`, `nan`
+  or `inf` do not become numbers. Only a text that the column would show with the same characters as a number goes in
+  as the number (`2024` in a General column, not in one with two decimals).
+- A Numeric column that gets a text becomes Text & Numeric. Its numbers keep every bit, its format, masks and notes
+  stay, and calculations and plots read the text as missing. The window says so before, because point colours taken
+  from a column mean something else then: numbers count as colour numbers only in a Numeric column. A linked cell or
+  formula cell of the same column that gives a text, which the Numeric column could not show, shows it from then on.
+- An index or a named number goes in with all its digits, and the column's format shows it. In a date, time, month or
+  weekday column it goes in as text; it would show as some date. In a Text column everything is text.
+- A named date goes as the day into another date column, which shows it in its own format, and the list shows it so.
+  Into any other column it goes as the text it shows; the day number would mean nothing. Times, months and weekdays
+  work in the same way.
+- A link or formula of the cell ends. A row past the column's end lengthens the column with missing values.
+
+The result is an ordinary cell value: `.argos` files, copy, sorting and older versions need nothing new. **An .opj file**
+has two older limits that this list makes easy to meet, so the window names them unless the project is an `.argos`
+file:
+
+- A cell holds at most 252 bytes of text in Windows-1252. With a longer one, for example a long comment, saving leaves
+  the .opj as it is and writes the project only to the companion `.opj.argos`. The save says so too.
+- Argos writes a number, date or time format to the .opj only for an X or Y column of numbers alone. When such a column
+  gets a text, Origin shows its other numbers without the format, a date as its day number. The companion keeps the
+  format, and the save warns. Writing the format for Text & Numeric columns is a task of its own.
+
+Project Path and File Path write a folder of this computer into the data, which goes along when the project is given to
+others.
+
 ## 13j. Find in Project (T95, measured 2026-11-16, Origin 2016)
 
 Edit > Find in Project... (F3; "Find in Project" on a graph's Edit menu) opens Origin's **Find** window
@@ -1399,12 +1574,34 @@ Measured hits (book with B "Current density", mA; a line graph of B): "density" 
 `[Book1]Sheet1!B"Current density"` Column / Long Name (text objects as drawn); "Graph" gave `[Graph1]`
 Graph / Short Name; "30" with Data in Cells gave column B once, attribute Data Cells.
 
+**Select Metadata and the rows (measured 2026-12-23, Origin 2016, `re-workspace/scratch/t95-t100`, local
+only).** The window has a group per type: Folder (Name, Comments, Info Variables), Graph (Long Name, Short
+Name, Comments), Book and Sheet (Long Name, Short Name, Comments, Info Variables), Notes (Short Name, Long
+Name, Comments) and Column (Long Name, Short Name, Comments, Units, F(x), Categories; Parameters, User
+Parameters, Sampling Intervals, Filters, Info Variables), then Select All, Clear All, OK, Cancel. A
+type's own box is mixed when some of its boxes are ticked. Info Variables boxes start clear.
+
+- A folder's **info variables** (its User Tree) match on the **value** only: the node's name, its label and
+  the section's name find nothing. The row is Range `/UNTITLED/SubF/`, Element Folder, Attribute
+  `Info Variables : <node name>`, Folder `SubF`. Books, sheets and columns write the attribute the same way.
+- A **sheet** row's Range ends with `!` (`[Book1]Sheet1!`), Element Sheet, Attribute Comments.
+- Rows come in the order folder, book, sheet, columns; Comments before Info Variables.
+- **Categories** matches the text of a categorical column's Categories label row (a nominal column hit; an
+  ordinal column whose row showed "Unsorted" did not).
+- **Sampling Intervals** matches the units, x0 and increment of the sampling, not its long name; one row
+  per column, attribute Sampling Interval. The sampling's long name is an info variable (XLONGNAME).
+- **Filters** gave attribute Filter for a column filtered on `x>zqf` (one case).
+- A double-click on a **folder** hit makes that folder active. On a **data cell** hit it brings the book
+  forward; the sheet is not scrolled and nothing is selected.
+
 Argos (`crate::project_find` in the app, window `dialogs/find_project.rs`) searches supported window
-types and their contents. Select... shows the sheet's
-Comments switch and the column's Units and F(x) switches; axis titles are searched as drawn
-(`argos_plot::axis_title`), legends with `%(n)`
-replaced by the plots' names, and text labels by their text. The window stays open and keeps its settings for
-the session.
+types and their contents, with the Select Metadata window as above. Greyed, because Argos has nothing to
+search there: Info Variables of books, sheets and columns, Parameters (it has no built-in parameter rows)
+and Filters (its row filter belongs to a sheet). Info Variables of a folder searches the User Tree's
+values; Sampling Intervals searches the Sampling Interval label row's text; Categories the Categories
+row's. Graph, book and Notes Comments are the window's (Window Properties). Axis titles are searched as
+drawn (`argos_plot::axis_title`), legends with `%(n)` replaced by the plots' names, text labels by their
+text. The window stays open and keeps its settings for the session.
 
 **Activating a hit (measured 2026-12-02, Origin 2016, `re-workspace/scratch/t95-find-rest`, local only):** a
 single click on a result only selects its row: with Book1 active, clicking the `[Graph1]Layer1!YL` hit left
@@ -1413,8 +1610,7 @@ with Graph1 active, double-clicking the `[Book1]Sheet1!B"Current density"` hit m
 whose Sheet2 was active it switched to Sheet1 (`wks.name$`). It selects nothing in the sheet (no column is
 highlighted; `wks.c1`, `wks.c2` unchanged), and the Find window stays open. Argos does the same: a click
 selects the row, a double-click brings the window forward (folders, sheets, cell notes and Notes windows as
-before), and a column hit shows its sheet without selecting the column. Double-clicking a data-cell hit and a
-folder hit were not measured separately.
+before), and a column or data-cell hit shows its sheet without selecting anything.
 
 The archived Origin 2016 Find capture shows Notes metadata and Notes Content checked separately.
 Argos's **Notes** switch searches window short names, long names and comments. **Notes Content**
@@ -1422,13 +1618,6 @@ searches Notes window bodies, cell notes and sticky notes. Each matching cell no
 with the cell address, such as `[Book1]Sheet1!B3`. Activating it opens the worksheet and selects the
 cell when visible. Both switches start checked and respect Within. The documented content scope
 includes Notes windows and cell notes. [OriginLab's Find guide](https://docs.originlab.com/origin-help/finding-project/)
-
-The archived Origin 2016 Select Metadata capture has Sheet > Comments checked by default, as also
-documented under Sheet metadata in [Finding in Origin Project](https://docs.originlab.com/origin-help/finding-project/).
-Argos searches the full saved worksheet comment by default. Select... can turn Comments off while
-retaining sheet name matches. Each matching comment gives one `[Book]Sheet` row with Element **Sheet**
-and Attribute **Comments**, using the existing sheet navigation. This result row and click behavior
-follow Argos's existing sheet hits. They were not measured separately in Origin 2016.
 
 Within defaults to **Entire Project**, as seen in the Origin 2016 capture. **Active Folder**
 restricts the search to books and graphs in the selected Project Explorer folder.
@@ -1439,11 +1628,6 @@ and each Find uses the folder and membership at the time of the search. Argos us
 own folder for its results and treats windows without explicit membership as root windows.
 Clicking a hit that View Windows hides first activates the window's folder so the result
 can be shown.
-
-The archived Select Metadata capture shows Folder Name and Comments checked. Argos includes
-folder names and full comments by default within the selected scope. Clear Folder to omit both,
-or clear Folder Comments under Select... to keep only name matches. A folder hit shows its path
-and activates that folder when double-clicked. Folder info variables remain open.
 
 The archived Origin 2016 results show Folder after Attribute, with the root's short name
 `UNTITLED` in graph, legend, column and data cell rows. Argos fills the column with the
@@ -1491,9 +1675,8 @@ App extensions are case-insensitive, aliases retain the requested path, and a
 missing extension still adds .png. Unknown vector formats stay unsupported.
 
 Original worksheet layout, labels/styles, file-name/folder default and overwrite
-behavior remain. The existing whole-sheet picture still includes retained source
-values outside a column's Begin/End display range; whether Origin expWks renders
-those values is unmeasured. This format slice does not change that rendering policy.
+behavior remain. (Values outside a column's Begin/End range were still drawn here until 13k.5 measured that
+Origin leaves them blank.)
 ### 13k.2 EPS and EMF worksheet export (2026-11-21)
 
 The worksheet image save dialog also offers Encapsulated PostScript and Enhanced
@@ -1512,8 +1695,7 @@ depth, quality, compression and overwrite controls are also open.
 dialog opened. The image shows the visible cells in worksheet order, including nonadjacent
 column selections, with their source formatting. Both areas support the same raster and
 vector formats. Origin documents Whole, Selection and Visible. Argos's selection layout uses
-the existing worksheet print metrics. Visible area and the effect of Origin's
-Begin/End settings remain open.
+the existing worksheet print metrics. Visible area and Begin/End were measured in 13k.5.
 [OriginLab's Export Area reference](https://docs.originlab.com/x-function/ref/details-of-treenodes-in-export-worksheet/)
 
 ### 13k.4 Sheets in Book and Overwrite Existing (T97, measured 2026-12-08, Origin 2016)
@@ -1525,12 +1707,85 @@ number to the stem (`pic.png`, `pic1.png`; a second run `pic2.png`, `pic3.png`; 
 Replace (`replace`) overwrites, so the file ends with the last sheet's picture, Skip (`skip`) keeps the first. The
 default Ask (`ask`) stops at a question. Specified (`export:=specified pages:="[Assay]Second"`) writes the named sheet.
 
-Argos: the window has Select Sheet(s) **Current Sheet** / **Sheets in Book** and, for Sheets in Book, Overwrite
-Existing **Auto Rename** (the default) / **Replace** / **Skip** (Origin's Ask is the save window's own question about
-the chosen file). Every sheet, the first too, goes by the rule
-(`dialogs::worksheet_image::write_book_images`), so a second Auto Rename run adds `pic2.png` and `pic3.png` as
-Origin's; Export Area applies to Current Sheet only (Sheets in Book writes
-whole sheets). Sheets in Folder, Project and Specified are not offered.
+Argos: these choices are part of the window of 13k.5, which replaced the first one (a save window with only
+**Current Sheet** and **Sheets in Book**). The numbering Auto Rename follows is stated there; `pic`, `pic1` above is
+the case of a name ending in no digit.
+
+### 13k.5 The window, Visible area, sheet choices, Auto Rename and Image Size (T97, measured 2026-12-22, Origin)
+
+Measured with `expWks` from LabTalk through the Origin pool, the window itself and a visible sheet window through
+`origin-dialog.ps1` (`re-workspace/scratch/t97-export`, local only). `expWks.OXF` and `OriginC/OriginLab/GraphicalExport.c`
+were read to find what to measure.
+
+**The window** (title "As Image File: expWks"), from the top: Image Type (Adobe Illustrator, Bitmap, Computer Graphics
+Metafile, AutoCAD Drawing Interchange, Enhanced MetaFile, Encapsulated Postscript, GIF, JPEG, Zsoft PC Paintbrush, PDF,
+PNG, Adobe Photoshop, Truevision Targa, Tag Image File, Windows MetaFile; factory default EPS), Select Sheet(s)
+(Current Sheet, Sheets in Book, Sheets in Folder, Sheets in Folder(Recursive), Sheets in Project, Specified),
+Worksheets (the list; editable with a browse button only for Specified), File Name(s) (`<long name>`, `<short name>`,
+`<sheet name>`, `Wks##`, `Wks<pound>#`; default `<long name>`), Path, Overwrite Existing (Auto Rename, Replace, Skip,
+Ask; default Ask), then the collapsed groups:
+
+- **Export Settings**: Clip Border Width (0, 5, 10, 15, 20; shows 5) and Export Area (Visible, Whole, Selection;
+  default **Whole**).
+- **Image Size**: Original Page Size, Clipped Page Size (both read only), Specify Size in: (inch, cm, pixel, page
+  ratio), Rescaling (Width, Height), Fit Width and Fit Height (each with Auto, ticked; the side that follows is read
+  only), Pixel Size.
+- **Image Settings**, per type: DPI Resolution (default 300), Color Depth (PNG, GIF, TIF, BMP, PCX, PSD, TGA default
+  **256 Colors**, JPG 24-bit Color; the lists are those of graph export), TIF Color Space (RGB, CMYK, YCbCr) and
+  Compression (None, PackBits, LZW; default LZW), JPG Compression (0 to 255, default 0).
+
+Keep Original Size and Use Tools Options are not in the window (`V:0` in the XF). From script, `keepsize:=0` and `1`
+gave files of the same size, and `tr.margin` 0 to 3 gave identical files.
+
+**Begin/End.** A column with data range rows 3 to 5 (`set col(B) -b 3; -e 5`) shows only those three values in the
+picture, for Whole and for Visible; the other cells are blank, as in the sheet.
+
+**Visible** is every row and column that is at least partly on screen in the sheet window, with the label rows the
+sheet shows, also when the sheet is scrolled: a window showing four columns and a sliver of a fifth, rows 1 to 11 (the
+last cut off), wrote columns 1 to 5 and rows 1 to 11; scrolled to column E and row 11 it wrote E to I and rows 11 to
+21. Three further cases, not used to find the rule, agree (2026-12-23): the window dragged larger (seven columns and a
+sliver of H, rows 1 to 22 on screen: A to H, 1 to 22), only Long Name shown (A to H, 1 to 25) and the window
+maximized (all 12 columns, rows 1 to 49). Visible with a hidden column was not measured; Selection was not measured
+again.
+
+**Hidden label rows** are not drawn, in Visible and in Whole, although they hold text: with Long Name, Units and
+Comments typed and `wks.labels(L)` the picture has the Long Name row only, with `wks.labels(LUC)` all three. A shown
+label row with no text is drawn blank by Origin (Units, Comments and F(x)= of a new book). Hidden user parameter rows
+were not measured.
+
+**Sheets in Folder** takes the books of the active Project Explorer folder, hidden windows included, without its
+subfolders; **Recursive** and **Project** add them, a folder's books before its subfolders' (order of the files
+written: root books, then Sub, then Sub/Deep). The order of sibling subfolders was not measured (Argos: by name, as
+for graphs).
+
+**File names.** `<long name>` is `[book long name, else short name]sheet`, `<short name>` `[Book1]sheet`, `<sheet name>`
+the sheet; a run of `#` is the running picture number with that many digits (`Wks##` gives `Wks01`, `#1` gives `11`),
+`<pound>` a `#`. A token inside other text was not measured.
+
+**Auto Rename** adds one to the number the name ends in, at most its last five digits, keeping their width
+(`Sheet1` to `Sheet2`, `a09` to `a10`, `v2.5` to `v2.6`, `Q199999` to `Q1100000`), and appends `1` to a name that
+ends in no digit; it goes on until a name is free (with `m.png` and `m2.png` present: `m1`, `m3`, `m4`). Trailing
+spaces are dropped first. Reproduces all 43 stems measured and the four folders with gaps.
+
+**Ask** shows "File Exists!": "Destination file already exists: <path> Would you like to replace the file? Yes: Replace
+to All  No: Auto Rename to All", once for the run.
+
+**Image Size** (default PNG of a sheet of 691 x 1863 pixels at 300 dpi; the window says 2.305 x 6.21 inch). The side
+that is not given follows the proportions and is **rounded to two decimals in the chosen unit**; page ratio scales both
+sides unrounded; the pixels are inches times DPI **cut off**. In pixels the given number is the width whatever the DPI.
+With that all 14 cases come out: 4 inch 1200 x 3234 (at 100 dpi 400 x 1078), 4 cm 472 x 1273 (600 dpi 944 x 2546),
+1000 px 1000 x 2694 (also at 100 dpi), 100 px 100 x 269, page ratio 50 % 345 x 931 (100 dpi 115 x 310), 100 % 691 x
+1863, 200 % 1383 x 3726, DPI 100 230 x 621, DPI 600 1383 x 3726. With Rescaling Width a given height is ignored.
+Rescaling **Height** was not measured (from LabTalk `tr1.height` with `tr1.rescaling:=1` closed Origin), and Argos
+takes it to mirror Width. JPG Compression 0 writes the same bytes as no setting; 100 and 255 are stronger.
+
+**Argos** (`dialogs::worksheet_image`, `argos_plot::sheet_image_bytes_with`) is that window in that order, with OK and
+Cancel. Differences and choices: AI, CGM, DXF and WMF are greyed, SVG is added; Path starts at the project's folder;
+Clip Border Width, the CMYK and YCbCr colour spaces and JPG Compression are greyed (Argos writes JPEG at quality 90);
+only Clipped Page Size is shown, and it is Argos's picture's own size (its layout is not Origin's: no border, no spare
+empty rows, a shown label row without text is left out, so sizes differ from Origin's for the same sheet); Export Area applies to Current Sheet only; the vector
+options of EPS and PDF are not offered; a given size scales vector pictures too. A typed extension of the chosen type
+is not doubled.
 
 ## 13l. Re-Import (T98, measured 2026-11-16, Origin 2016)
 
@@ -1544,26 +1799,125 @@ a comment and units typed on B and B plotted, then the file replaced by x,y,z,w 
 - B kept the comment and units the user typed (the file has none) and its long name from the header.
 
 Argos replaces values and file-supplied labels in the existing columns, keeping their IDs so graphs
-continue to use them. The status line reports extra file columns and existing columns emptied when
-the file grows narrower. The whole operation is one undo step ("Re-import").
+continue to use them. The status line reports extra file columns, emptied and added columns and sheets not
+read. The whole operation is one undo step ("Re-import").
+
+**Which columns and sheets (T98, measured 2026-12-23** with the Origin pool, `impasc` / `impexcel` /
+`reimport`; scripts and outputs `re-workspace/scratch/t98-reimport/out*`, local only). "Before" is what was
+typed or added between the import and the re-import.
+
+| Case | Origin |
+|---|---|
+| Text file 3 → 4 columns | 3 columns, the fourth not added |
+| Text file 3 → 4 columns, user columns D (values) and E (Auto formula `col(B)*2`) added | D and E untouched, E recalculated; the file's fourth column goes nowhere |
+| Text file 4 → 3 columns, long name, units, comment typed on D | D emptied; **long name cleared**, units and comment stay |
+| Text column with Set Values, Recalculate Auto or Manual (or typed in the F(x)= row) | `reimport` returns False, nothing changes |
+| Text column with Set Values, Recalculate None | data replaced, the formula text stays |
+| Excel file 3 → 4 columns | the fourth column **is added** (designation Y), also over an empty column the user added there |
+| Excel file 3 → 2 columns, a user column E and labels typed on C | C emptied, its labels stay; E untouched |
+| Excel file gains a sheet (at the end or second) | not added; the sheets of the import are read by name |
+| Excel book sheet renamed by the user | filled by position (the k-th sheet read into the k-th sheet) and renamed to the file's name |
+| Excel book sheet names swapped | the first becomes `One1` (the name is still held), the second `Two` |
+| Excel file loses the third sheet | `reimport` returns False; sheets one and two are read, the third is emptied |
+| Excel file renames the second sheet | returns False; only the first sheet is read, the second and third are emptied |
+| Excel file renames or loses the **first** sheet (P,Q,R → Z,Q,R; P,Q → Q; P,Q → X,Q; P → Z or New) | returns False; **every** sheet of the import is emptied and keeps its name and columns; nothing is read by position |
+| Text file deleted | returns False, data kept |
+| Excel file deleted | returns False and the **book's data is emptied** (Argos keeps the data: a deliberate difference) |
+
+**Narrower files, deleted sheets and columns, the user's columns** (same day, `r2/gen.py`, `held.py`, `v.py`,
+`i.py` and their `out_b`, `out_h`, `out_v`, `out_i`):
+
+| Case (p,q,r = the file's columns) | Origin |
+|---|---|
+| Text `delete col(2)`, `col(3)`, `col(1)`, or two of them | the file's columns are written **by position**, and columns are appended up to the count of the import, under the first free short names, designation Y |
+| The same, the file having only two columns | the third is appended, empty |
+| Excel `delete col`, file of the same width or wider | the same: by position, appended up to the file's width; a narrower file does not make a deleted column up |
+| Text 4 → 2 → `col(3)={7,8}` → 2 again | C emptied again: a text file keeps its count of 4 |
+| Excel 4 → 2 → `col(3)={7,8}` → 2 (also 5 → 3 → 3 with D) | **the typed values stay**: an Excel file keeps the latest count |
+| Excel 4 → 2 → 4 | C and D filled again |
+| Excel file loses sheet Q, values typed into Q's first column, re-imported again | emptied again (a lost sheet keeps its count); a column of the user's beyond it stays |
+| A sheet of the import deleted (first, middle, last; also with a new sheet in its place) | returns False, **nothing changes** |
+| Text book: the imported sheet deleted, another one there | returns False, nothing changes |
+| Sheets reordered (`page.reorder`), a new one added | each sheet still gets its own data |
+| All columns deleted | returns False (Origin adds one blank column) |
+| A user's column inserted between the file's, or swapped or moved among them, nothing deleted | returns True and **writes over it** |
+| A user's column first in the first sheet of the import (inserted or moved there) | returns False, nothing changes |
+| Excel: the user's columns first in a **later** sheet of the import (inserted or moved there, also empty) | returns True, **steps over them** and writes from the first column of the import |
+| A user's column added, then a column of the file's deleted, the user's now among the first N | returns False, nothing changes |
+| A column of the file's deleted, then a column added | returns True and writes over the new column |
+| A user's column moved first by `colswap` | returns True and writes over it |
+| Excel: 5 (or 4, 6, 3) → narrower, then a column of the file's deleted or a user's or emptied column moved first | returns False, nothing changes; deleting an emptied column is not refused |
+| Text `delete col(2)`, `reimport` (B made up at the end), then delete A, C or D | returns False, also after further plain re-imports: **a made-up column is not counted as the import's** |
+| The same, then delete the made-up B (alone or with A), add a column, or move columns of the import | returns True |
+| Excel, the same sequences | as after any import: the made-up column is one of the import's (deleting A is accepted; with a user's column among the first N it is refused) |
+| 4 columns, a user's column inserted second, `reimport` (D pushed to the fifth place), then delete the fifth | returns True: a column pushed past the end is the user's |
+| The same, then delete B or the inserted column, or move D first | returns False: a written-over column is the import's |
+| A column inserted second or fourth and deleted again, no `reimport` in between | returns False, nothing changes |
+
+N is the count of the import. **Known, not matched** (`r3/out*` and `r3/review`, 176 cases, 311 re-imports, compared
+value by value with Argos):
+
+- A column of the file's deleted, **then** a column added or inserted (and `colswap` to the front): Origin
+  writes over the user's column; Argos refuses, as it cannot tell this from the column added before the
+  deletion.
+- A column inserted **among** the file's and deleted again: Origin refuses; the book is as it was, and Argos
+  reads it.
+- Every column deleted: both refuse, but Origin also adds one blank column.
+- A lost sheet (`reimport` returns False though it empties the sheets): Argos does the same to the data and
+  says so in the status line, as one undo step.
+
+Also in Argos: a copy of a column or a sheet (Duplicate, Duplicate Without Data, a filter to a new sheet), and
+a sheet brought from another book, are the user's (not measured in Origin).
+
+Argos records what each import filled (`ImportSource::imported`: each sheet's name, column count, whether it
+was left unticked and how many columns of the import's own it holds), marks every column it fills with its
+sheet (`Column::imported_sheet`) and the ones a text re-import makes up (`Column::made_up`), which finds
+moved sheets and the user's columns (`Project::replace_book_data`, `Project::replace_book_sheets`,
+`Project::check_reimport`, `argos_io::import_file_again`). A source saved before this takes every column of
+the book as the file's and keeps the long names of the columns it empties. A project that keeps a book's data
+out of the file reads it again on opening without refusing, and warns of the sheets and columns the file no
+longer has and of the sheets left unticked, which are then empty. Other importers follow the text-file rules (not
+measured); CH Instruments files are read by `impASC` in Origin and follow them too.
+
+**Selected Range Only (`sel`).** Origin's X-Function help: it is for imports with Import Structure Only
+(impHDF5, impNITDM, impMDF ...), re-reading the selected range. For a text or Excel book `reimport sel:=1`
+(no range, `orng:=col(2)`, `orng:=[a]1!(2)[1:2]`) did exactly what `reimport` does. No menu item sets it.
+Argos has no structure-only import, so it has nothing to match and no `sel`.
 
 Since 2026-11-29, ASCII, CH Instruments and Excel imports save their reader options with
 the workbook source in `.argos`. Re-Import Directly and Auto Refresh reuse them, and older sources
-use the reader defaults. Re-Import... starts its file picker at the recorded path and applies the
-same settings to the chosen file. Origin documents reuse of saved options and an option-editing
-dialog for its second command. [OriginLab's reimport reference](https://docs.originlab.com/x-function/ref/reimport/)
+use the reader defaults.
 
 Both commands require an imported source: a book read from one data file by any importer (ASCII, CH
 Instruments, Excel, PDF tables and, since 2026-12-08, every other one: JCAMP-DX, WAV, SPC, NetCDF, EDF, ISF, Igor,
 MATLAB, SPE, mzXML, TDMS, OPUS, SPSS, FAMOS, KaleidaGraph, MDF, ABF, HEKA, HDF5, SigmaPlot, SAS, CDF, SIE, Prism,
 RPC III), read again by the automatic dispatch; a book taken from an Origin project (`.opj`, `.opju`) is not one
-file's data and has none. Re-Import... by changing options (T98, 2026-12-01, Origin's
-`dialog:=options`, not measured): for an ASCII or CH Instruments book, after the file is picked the import window
-(Import ASCII: impASC) opens on it with the book's saved reader settings, not `<last used>`; OK reads the file with
-the settings shown and replaces the book's data in the existing columns as Re-Import Directly does (one undo step,
-"Re-import"), keeping the new settings for the next re-import and Auto Refresh. Only the first file of the window's
-list is used; its Import Mode and plot choices do not apply. Excel books keep their saved settings (the Excel
-window is not offered). Selected Range Only for structure-only imports remains open.
+file's data and has none.
+
+**Re-Import... (`reimport dialog:=options`, measured 2026-12-23,** `dlg_asc`, `dlg_xl`, `dlg_menu_re`). No file
+dialog comes first: the reader's own window opens on the recorded file with the book's settings.
+
+- A text book: "ASCII: impASC". **Import Mode is greyed** at Replace Existing Data; Template Name `<default>`.
+- An Excel book: "Excel (XLS, XLSX, XLSM)...: impExcel": Recalculate (Manual, greyed), File Name (read-only),
+  File Info And Data Selection, 1st File Import Mode "Replace Existing Data", Multi-File "Start New Books",
+  Template Name `<default>`, Use Excel COM Component, ..., Output `[h](One!A:B,Two!A:B)!`, OK, Cancel. For a
+  book imported by LabTalk `impexcel` it showed "Invalid page!" with OK disabled, from the menu too.
+
+Argos: for a text, CH Instruments or Excel book the import window (Import ASCII: impASC / Import Excel) opens
+on the recorded file with the saved settings (the file dialog only when that file is gone, and for readers
+without a window); an Excel book's sheets of the import are ticked. Import Mode shows Replace Existing Data
+greyed, and the graph choice is greyed. For impASC that is Origin's; Origin's impExcel leaves 1st File Import
+Mode enabled, and Argos greys it there on purpose, since its re-import always replaces. OK reads the file with
+the settings shown and replaces the book's data by the rules above (one undo step, "Re-import"), keeping the
+new settings. Only the first file of the window's list is used. Data Connector > Change Subset... opens the
+same windows.
+
+**Sheets ticked differently in that window** (Argos's choice; Origin not measured). The ticked sheets go into
+the sheets of the import by name, then the others into the entries left over, so another sheet ticked in place
+of one takes its place. A sheet of the book left unticked keeps its data and is not read by Re-Import Directly
+until ticked again; ticked sheets the book has no place for are not read. The status line names both.
+The unchecked columns the book saved stay with their sheet's name, also when an earlier sheet is gone from the
+file.
 
 ## 13m. Folders: View Windows, Window > Folders, folder Properties (T100, measured 2026-11-16, Origin 2016)
 
@@ -1592,9 +1946,49 @@ after the project name and unsaved marker, such as ` - /Sub/`. Nested paths incl
 below the root. Selecting the root removes the folder suffix. The title updates when a folder is
 selected or renamed. [OriginLab's GUI guide](https://docs.originlab.com/tutorials/origin-gui/)
 
-A folder's Properties... edits its Name (not the root's) and Comments (`Folder::comments`) and
-shows Type, Contains and Location, one undo step. Size/Created/Modified, Previous/Next, User Tree
-and Restricted in Viewer remain open.
+**Folder Properties (measured 2026-12-23, Origin 2016, `re-workspace/scratch/t95-t100`).**
+
+- Title "Folder Properties - <name>"; the root's is the project's name, its Name field blank and not
+  editable, its Location `/`. A subfolder's Location is the parent's path (`/UNTITLED/`).
+- Contains counts everything below, `2 Windows, 4 Folders`; a part that is zero is left out, and the whole
+  line when both are.
+- **<< Previous / Next >>** walk the folders depth first, subfolders in the order they were **made** (not
+  the explorer's sorted order); for C, A, A/Z, A/M, B made in that order: root, C, A, Z, M, B. Previous is
+  disabled at the root and Next at the last folder. A held-out tree (B, A, A2, A1) agreed.
+- **Window...** is enabled when the folder itself holds a window; it closes this window and opens that
+  window's Properties.
+- **Size** is `<figures><unit> ( N bytes )`; bytes (`0.00 bytes ( 0 bytes )`), KB = 1024 bytes. The
+  figures are rounded half up (10,496 bytes, 10.25KB, read `10.3KB`; 1,179,648 read `1.13MB`;
+  1,029,120 read `1.01E+03KB`, 1,029,119 `1.00E+03KB`), and their form follows the unrounded value: two decimals below 10 (10,236 bytes read `10.00KB`), one
+  below 100 (99.967 reads `100.0KB`), none up to and including 1000 (1,023,488 and 1,024,000 bytes read
+  `1000KB`), above it `1.00E+03` (from 1,024,001 bytes). MB starts at 1025 KB, not 1024: 1,048,576 to
+  1,049,599 bytes read `1.02E+03KB`, 1,049,600 reads `1.00MB`. Exact byte counts were reached by
+  padding a column comment (`re-workspace/scratch/t95-t100/sz`, the ties in `sz2`). The smallest window seen is 8,304 bytes,
+  so where bytes become KB is not measured, nor where MB become GB; Argos uses the same 1025 there.
+- **Created / Modified** read `M/D/YYYY HH:MM`. `.opj` keeps both in each folder's 32-byte times record
+  (f64 day numbers, local time, at byte 16 and 24; a patched file showed them as written); `.opju` folder
+  records have the same layout in the sample projects (19 files; not checked against a newer Origin).
+- Modified changes when a window in the folder is deleted, added, moved in or moved out, when a folder is
+  made in it, and when the folder itself is renamed. It does not change for a window's rename, long name,
+  hiding or minimising, cell edits, new sheets or columns, the folder's comments or User Tree, moving,
+  renaming or deleting a subfolder, or activation; it never passes to the parent's parent. Origin also
+  updates it on loading a project for folders that receive windows.
+- A subfolder's menu has **Restricted in Viewer** (a tick; the folder icon gets a lock), for Origin Viewer.
+- **User Tree** tab: "Right-click on the node to edit"; root "User Tree", "No User Tree" when empty. Menu
+  Rename, Delete, Add Tree, Add Node: on the root only Add Tree is enabled, on a section all four. **Add
+  Tree Node**: "Name only supports letters and numbers. First character should be a letter.", Name, Label,
+  and for a node Type (Numeric, Text, Branch; Text first chosen).
+
+Argos (`dialogs/folder_props.rs`, `argos_core::folder_info`): all of the above, one undo step per OK or
+Apply (Apply greyed until something changes). `Folder::created`, `modified` and `user_tree` are saved in
+`.argos` (kept to the millionth of a day); `.opj` keeps the dates (read and written), not the User Tree. Modified is stamped by the history
+after an edit that changes the folders or the set of windows; loading does not change it. A renamed folder
+is recognised by its place among its siblings, so one edit that both renamed one and added another would
+not date the renamed one. **Size differs from Origin's**: it is the bytes of Argos's own description and cell values of
+every window below. Projects saved before this have no dates (blank; an
+edit that stamps a folder gives it Modified alone, its Created being unknown). A new project is dated by
+whoever makes it (window, MCP, command line: `Project::made_now`). Restricted in Viewer is greyed:
+there is no viewer.
 
 ## 13n. Pivot Table (T124, 2026-11-17; measured against Origin 2016 in T276, 2026-11-21)
 

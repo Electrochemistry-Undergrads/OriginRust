@@ -14,7 +14,7 @@ pub enum DropFilter {
 }
 
 impl DropFilter {
-    pub const ALL: [Self; 4] = [Self::Ascii, Self::Csv, Self::Chi, Self::Excel];
+    pub const ALL: [Self; 4] = [Self::Ascii, Self::Chi, Self::Csv, Self::Excel];
 
     pub fn label(self) -> &'static str {
         match self {

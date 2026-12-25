@@ -1,0 +1,1847 @@
+{
+ "suite": "freqcounts",
+ "about": "Frequency counts (freqcounts): the bin centres, upper edges, counts and cumulative counts of the sheet Origin writes (and with freq:=1 cumulfreq:=1 the relative columns, as percent with show:=percent). Port of stats-freq.lines.txt (f1_*: the five samples of stats-norm, default and given ranges), stats-freq2.lines.txt (f2_*: the values 0..10 once each) and stats-freq3.lines.txt (f3_*: the value v appears 2^v times, so a count shows which values a bin holds; the 2047 values are filled by a loop in `pre`, the book holds one dummy cell, because a list that long crashes Origin, and Argos builds the same data from args.data) and of the frequency count tests of origin_stats_tests.rs. Each result sheet is renamed to its case id. One row past the rows Origin wrote is read, so a bin Argos adds or drops shows. A bin holds its lower edge and not its upper edge. The old test compared the default bins of D, C and E and the given range 9 to 14.4 of A (Origin chose 0.9 from 9.0 to 14.4 for A; f1_A_default is that run and f1_A_given the range given). With cmin:=1 cmax:=1 (f1_D_closed, f3_2_8_closed) Origin adds a one-value row at each end; the old test used only the rows between (f1_D_closed reads rows 2 to 5 and Argos ignores the two options, as before), and Argos has no such option for f3_2_8_closed.",
+ "note": "Made by tools/origin-ref/origin_cases.py from cases/freqcounts.json. Do not edit by hand.",
+ "books": {
+  "samples": {
+   "A": [
+    10.532240016119735,
+    9.941169003602148,
+    11.574236970483513,
+    9.92685416399913,
+    12.550575680314234,
+    9.998025506456647,
+    13.423311277072113,
+    10.188843275986752
+   ],
+   "B": [
+    10.659632908632144,
+    10.26589094784097,
+    14.500425716625914,
+    11.936249915478466,
+    10.402321177308869,
+    14.80963489683123,
+    13.241843045519584,
+    10.705851299191538,
+    14.950791770610202,
+    14.52020515453348
+   ],
+   "C": [
+    6.813377929437952,
+    1.0055676266142228,
+    5.6683384331582545,
+    3.8335497214368255,
+    1.1452407724442677,
+    8.471245320384856,
+    1.970591457190581,
+    1.8600253271673144,
+    8.635488530497145,
+    1.1826643821071774,
+    3.6029043805061067,
+    5.962126052144027,
+    1.0002677907874664,
+    6.523419434247048,
+    3.1958353676680926,
+    1.2681514941527994,
+    8.87086771485441,
+    1.6735785751357337,
+    2.208234708326893,
+    8.089601496507441
+   ],
+   "D": [
+    9.839649122569474,
+    5.553287716556328,
+    2.5964137077966107,
+    5.736646048830824,
+    5.732571179892258,
+    0.9016119445290953,
+    1.591273363482772,
+    7.129580756144992,
+    7.069607630309168,
+    3.942734508364261,
+    6.46864827364361,
+    9.054494849384845,
+    4.315925060685783,
+    0.48466053657571817,
+    4.090249579073874,
+    6.367437451160989,
+    3.4219417314902087,
+    4.352000288825517,
+    9.309675913582412,
+    7.821353479343355,
+    1.9774095428016625,
+    2.469132738388593,
+    6.006862518635835,
+    4.142645325255058,
+    2.659900978472127,
+    7.496110886676223,
+    9.610780241152284,
+    4.112818573301018,
+    1.3688847141470075,
+    5.016439232402825,
+    5.560670964547015,
+    2.7226803618919653,
+    5.391097153609389,
+    9.737571535385982,
+    6.225187983589699,
+    0.9238683637256102,
+    3.2119623699154163,
+    6.5904724346592225,
+    4.3949470008955505,
+    4.093863874538929
+   ],
+   "E": [
+    1.0,
+    4.0,
+    9.0,
+    16.0,
+    25.0
+   ]
+  },
+  "ints": {
+   "A": [
+    0.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0,
+    8.0,
+    9.0,
+    10.0
+   ]
+  },
+  "pow2": {
+   "A": [
+    0.0
+   ]
+  }
+ },
+ "cases": [
+  {
+   "id": "f1_D_default",
+   "tool": "freqcounts",
+   "book": "samples",
+   "args": {
+    "x": "D",
+    "opts": "",
+    "rows": 5,
+    "out": "f1_D_default",
+    "pct": false
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    },
+    "count": {
+     "abs": 0
+    },
+    "cum": {
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "center": [
+      1.0,
+      3.0,
+      5.0,
+      7.0,
+      9.0,
+      null
+     ],
+     "end": [
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      10.0,
+      null
+     ],
+     "count": [
+      6.0,
+      7.0,
+      13.0,
+      9.0,
+      5.0,
+      null
+     ],
+     "cum": [
+      6.0,
+      13.0,
+      26.0,
+      35.0,
+      40.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "f1_C_default",
+   "tool": "freqcounts",
+   "book": "samples",
+   "args": {
+    "x": "C",
+    "opts": "",
+    "rows": 5,
+    "out": "f1_C_default",
+    "pct": false
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    },
+    "count": {
+     "abs": 0
+    },
+    "cum": {
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "center": [
+      1.0,
+      3.0,
+      5.0,
+      7.0,
+      9.0,
+      null
+     ],
+     "end": [
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      10.0,
+      null
+     ],
+     "count": [
+      8.0,
+      4.0,
+      2.0,
+      2.0,
+      4.0,
+      null
+     ],
+     "cum": [
+      8.0,
+      12.0,
+      14.0,
+      16.0,
+      20.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "f1_A_default",
+   "tool": "freqcounts",
+   "book": "samples",
+   "args": {
+    "x": "A",
+    "opts": "",
+    "rows": 6,
+    "out": "f1_A_default",
+    "pct": false
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    },
+    "count": {
+     "abs": 0
+    },
+    "cum": {
+     "abs": 0
+    }
+   },
+   "known": {
+    "center": "Origin chose bins of 0.9 from 9.0 to 14.4 (6 bins); Argos's size rule gives 1 and its end margin stops at 13.5 (5 bins). The old test gave the range 9 to 14.4 for this sample (case f1_A_given).",
+    "end": "Origin chose bins of 0.9 from 9.0 to 14.4 (6 bins); Argos's size rule gives 1 and its end margin stops at 13.5 (5 bins). The old test gave the range 9 to 14.4 for this sample (case f1_A_given).",
+    "count": "Origin chose bins of 0.9 from 9.0 to 14.4 (6 bins); Argos's size rule gives 1 and its end margin stops at 13.5 (5 bins). The old test gave the range 9 to 14.4 for this sample (case f1_A_given).",
+    "cum": "Origin chose bins of 0.9 from 9.0 to 14.4 (6 bins); Argos's size rule gives 1 and its end margin stops at 13.5 (5 bins). The old test gave the range 9 to 14.4 for this sample (case f1_A_given)."
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "center": [
+      9.45,
+      10.35,
+      11.25,
+      12.15,
+      13.05,
+      13.95,
+      null
+     ],
+     "end": [
+      9.9,
+      10.8,
+      11.7,
+      12.6,
+      13.5,
+      14.4,
+      null
+     ],
+     "count": [
+      0.0,
+      5.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      null
+     ],
+     "cum": [
+      0.0,
+      5.0,
+      6.0,
+      7.0,
+      8.0,
+      8.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "f1_E_default",
+   "tool": "freqcounts",
+   "book": "samples",
+   "args": {
+    "x": "E",
+    "opts": "",
+    "rows": 3,
+    "out": "f1_E_default",
+    "pct": false
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    },
+    "count": {
+     "abs": 0
+    },
+    "cum": {
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "center": [
+      4.5,
+      13.5,
+      22.5,
+      null
+     ],
+     "end": [
+      9.0,
+      18.0,
+      27.0,
+      null
+     ],
+     "count": [
+      2.0,
+      2.0,
+      1.0,
+      null
+     ],
+     "cum": [
+      2.0,
+      4.0,
+      5.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "f1_A_given",
+   "tool": "freqcounts",
+   "book": "samples",
+   "args": {
+    "x": "A",
+    "opts": "inc:=0.9 min:=9 max:=14.4",
+    "rows": 6,
+    "out": "f1_A_given",
+    "pct": false
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    },
+    "count": {
+     "abs": 0
+    },
+    "cum": {
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "center": [
+      9.45,
+      10.35,
+      11.25,
+      12.15,
+      13.05,
+      13.95,
+      null
+     ],
+     "end": [
+      9.9,
+      10.8,
+      11.7,
+      12.6,
+      13.5,
+      14.4,
+      null
+     ],
+     "count": [
+      0.0,
+      5.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      null
+     ],
+     "cum": [
+      0.0,
+      5.0,
+      6.0,
+      7.0,
+      8.0,
+      8.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "f1_D_inc1",
+   "tool": "freqcounts",
+   "book": "samples",
+   "args": {
+    "x": "D",
+    "opts": "inc:=1 min:=-2 max:=11",
+    "rows": 13,
+    "out": "f1_D_inc1",
+    "pct": false
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    },
+    "count": {
+     "abs": 0
+    },
+    "cum": {
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "center": [
+      -1.5,
+      -0.5,
+      0.5,
+      1.5,
+      2.5,
+      3.5,
+      4.5,
+      5.5,
+      6.5,
+      7.5,
+      8.5,
+      9.5,
+      10.5,
+      null
+     ],
+     "end": [
+      -1.0,
+      0.0,
+      1.0,
+      2.0,
+      3.0,
+      4.0,
+      5.0,
+      6.0,
+      7.0,
+      8.0,
+      9.0,
+      10.0,
+      11.0,
+      null
+     ],
+     "count": [
+      0.0,
+      0.0,
+      3.0,
+      3.0,
+      4.0,
+      3.0,
+      7.0,
+      6.0,
+      5.0,
+      4.0,
+      0.0,
+      5.0,
+      0.0,
+      null
+     ],
+     "cum": [
+      0.0,
+      0.0,
+      3.0,
+      6.0,
+      10.0,
+      13.0,
+      20.0,
+      26.0,
+      31.0,
+      35.0,
+      35.0,
+      40.0,
+      40.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "f1_D_percent",
+   "tool": "freqcounts",
+   "book": "samples",
+   "args": {
+    "x": "D",
+    "opts": "bin:=end inc:=2 min:=-2 max:=12 freq:=1 cumulfreq:=1 show:=percent",
+    "rows": 7,
+    "out": "f1_D_percent",
+    "pct": true
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    },
+    "count": {
+     "abs": 0
+    },
+    "cum": {
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "center": [
+      -1.0,
+      1.0,
+      3.0,
+      5.0,
+      7.0,
+      9.0,
+      11.0,
+      null
+     ],
+     "end": [
+      0.0,
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      10.0,
+      12.0,
+      null
+     ],
+     "count": [
+      0.0,
+      6.0,
+      7.0,
+      13.0,
+      9.0,
+      5.0,
+      0.0,
+      null
+     ],
+     "cum": [
+      0.0,
+      6.0,
+      13.0,
+      26.0,
+      35.0,
+      40.0,
+      40.0,
+      null
+     ],
+     "pct": [
+      0.0,
+      15.0,
+      17.5,
+      32.5,
+      22.5,
+      12.5,
+      0.0,
+      null
+     ],
+     "cum_pct": [
+      0.0,
+      15.0,
+      32.5,
+      65.0,
+      87.5,
+      100.0,
+      100.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "f1_D_outliers",
+   "tool": "freqcounts",
+   "book": "samples",
+   "args": {
+    "x": "D",
+    "opts": "inc:=2 min:=0 max:=8 outleft:=1 outright:=1",
+    "rows": 6,
+    "out": "f1_D_outliers",
+    "pct": false
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    },
+    "count": {
+     "abs": 0
+    },
+    "cum": {
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "center": [
+      -1.0,
+      1.0,
+      3.0,
+      5.0,
+      7.0,
+      9.0,
+      null
+     ],
+     "end": [
+      0.0,
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      null,
+      null
+     ],
+     "count": [
+      0.0,
+      6.0,
+      7.0,
+      13.0,
+      9.0,
+      5.0,
+      null
+     ],
+     "cum": [
+      0.0,
+      6.0,
+      13.0,
+      26.0,
+      35.0,
+      40.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "f1_D_0_8",
+   "tool": "freqcounts",
+   "book": "samples",
+   "args": {
+    "x": "D",
+    "opts": "inc:=2 min:=0 max:=8",
+    "rows": 4,
+    "out": "f1_D_0_8",
+    "pct": false
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    },
+    "count": {
+     "abs": 0
+    },
+    "cum": {
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "center": [
+      1.0,
+      3.0,
+      5.0,
+      7.0,
+      null
+     ],
+     "end": [
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      null
+     ],
+     "count": [
+      6.0,
+      7.0,
+      13.0,
+      9.0,
+      null
+     ],
+     "cum": [
+      6.0,
+      13.0,
+      26.0,
+      35.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "f1_D_closed",
+   "tool": "freqcounts",
+   "book": "samples",
+   "args": {
+    "x": "D",
+    "opts": "inc:=2 min:=1 max:=9 cmin:=1 cmax:=1",
+    "rows": 6,
+    "out": "f1_D_closed",
+    "exact_rows": true,
+    "ignore_closed": true,
+    "pct": false
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    },
+    "count": {
+     "abs": 0
+    },
+    "cum": {
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "center": [
+      2.0,
+      4.0,
+      6.0,
+      8.0
+     ],
+     "end": [
+      3.0,
+      5.0,
+      7.0,
+      9.0
+     ],
+     "count": [
+      7.0,
+      10.0,
+      11.0,
+      4.0
+     ],
+     "cum": [
+      7.0,
+      17.0,
+      28.0,
+      32.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "f1_D_inc25",
+   "tool": "freqcounts",
+   "book": "samples",
+   "args": {
+    "x": "D",
+    "opts": "inc:=2.5 min:=0",
+    "rows": 5,
+    "out": "f1_D_inc25",
+    "pct": false
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    },
+    "count": {
+     "abs": 0
+    },
+    "cum": {
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "center": [
+      1.25,
+      3.75,
+      6.25,
+      8.75,
+      11.25,
+      null
+     ],
+     "end": [
+      2.5,
+      5.0,
+      7.5,
+      10.0,
+      12.5,
+      null
+     ],
+     "count": [
+      7.0,
+      13.0,
+      14.0,
+      6.0,
+      0.0,
+      null
+     ],
+     "cum": [
+      7.0,
+      20.0,
+      34.0,
+      40.0,
+      40.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "f1_D_custom",
+   "tool": "freqcounts",
+   "book": "samples",
+   "args": {
+    "x": "D",
+    "opts": "bin:=custom bins:=[0 3 4 8 12]",
+    "rows": 0,
+    "out": "f1_D_custom",
+    "pct": false
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    },
+    "count": {
+     "abs": 0
+    },
+    "cum": {
+     "abs": 0
+    }
+   },
+   "expect": "error",
+   "origin_expect": "error",
+   "note": "Origin refuses the custom bin list given this way (the call returned False in the earlier run); Argos has no custom bins either",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] freqcounts irng:=col(4) bin:=custom bins:=[0 3 4 8 12];"
+    ],
+    "outputs": {
+     "center": [
+      10.532240016119735
+     ],
+     "end": [
+      10.659632908632144
+     ],
+     "count": [
+      6.813377929437952
+     ],
+     "cum": [
+      9.839649122569474
+     ]
+    }
+   }
+  },
+  {
+   "id": "f2_0_10",
+   "tool": "freqcounts",
+   "book": "ints",
+   "args": {
+    "x": "A",
+    "opts": "inc:=2 min:=0 max:=10",
+    "rows": 5,
+    "out": "f2_0_10",
+    "pct": false
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    },
+    "count": {
+     "abs": 0
+    },
+    "cum": {
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "center": [
+      1.0,
+      3.0,
+      5.0,
+      7.0,
+      9.0,
+      null
+     ],
+     "end": [
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      10.0,
+      null
+     ],
+     "count": [
+      2.0,
+      2.0,
+      2.0,
+      2.0,
+      2.0,
+      null
+     ],
+     "cum": [
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      10.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "f2_2_8_both",
+   "tool": "freqcounts",
+   "book": "ints",
+   "args": {
+    "x": "A",
+    "opts": "inc:=2 min:=2 max:=8 outleft:=1 outright:=1",
+    "rows": 5,
+    "out": "f2_2_8_both",
+    "pct": false
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    },
+    "count": {
+     "abs": 0
+    },
+    "cum": {
+     "abs": 0
+    }
+   },
+   "known": {
+    "count": "With the row below on (outleft:=1) Origin counts the value 10, the largest of the data and above the range, in that row below (count 3 in the first row, 2 in Argos); with outright:=1 as well, the row above does not hold it any more. Argos counts it in the row above, and nowhere when only outleft:=1 is given. Documented by the old test as 'Origin moves the largest values from the row above to the row below', not copied.",
+    "cum": "With the row below on (outleft:=1) Origin counts the value 10, the largest of the data and above the range, in that row below (count 3 in the first row, 2 in Argos); with outright:=1 as well, the row above does not hold it any more. Argos counts it in the row above, and nowhere when only outleft:=1 is given. Documented by the old test as 'Origin moves the largest values from the row above to the row below', not copied."
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "center": [
+      1.0,
+      3.0,
+      5.0,
+      7.0,
+      9.0,
+      null
+     ],
+     "end": [
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      null,
+      null
+     ],
+     "count": [
+      3.0,
+      2.0,
+      2.0,
+      2.0,
+      2.0,
+      null
+     ],
+     "cum": [
+      3.0,
+      5.0,
+      7.0,
+      9.0,
+      11.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "f2_2_8",
+   "tool": "freqcounts",
+   "book": "ints",
+   "args": {
+    "x": "A",
+    "opts": "inc:=2 min:=2 max:=8",
+    "rows": 3,
+    "out": "f2_2_8",
+    "pct": false
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    },
+    "count": {
+     "abs": 0
+    },
+    "cum": {
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "center": [
+      3.0,
+      5.0,
+      7.0,
+      null
+     ],
+     "end": [
+      4.0,
+      6.0,
+      8.0,
+      null
+     ],
+     "count": [
+      2.0,
+      2.0,
+      2.0,
+      null
+     ],
+     "cum": [
+      2.0,
+      4.0,
+      6.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "f2_2_8_left",
+   "tool": "freqcounts",
+   "book": "ints",
+   "args": {
+    "x": "A",
+    "opts": "inc:=2 min:=2 max:=8 outleft:=1",
+    "rows": 4,
+    "out": "f2_2_8_left",
+    "pct": false
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    },
+    "count": {
+     "abs": 0
+    },
+    "cum": {
+     "abs": 0
+    }
+   },
+   "known": {
+    "count": "With the row below on (outleft:=1) Origin counts the value 10, the largest of the data and above the range, in that row below (count 3 in the first row, 2 in Argos); with outright:=1 as well, the row above does not hold it any more. Argos counts it in the row above, and nowhere when only outleft:=1 is given. Documented by the old test as 'Origin moves the largest values from the row above to the row below', not copied.",
+    "cum": "With the row below on (outleft:=1) Origin counts the value 10, the largest of the data and above the range, in that row below (count 3 in the first row, 2 in Argos); with outright:=1 as well, the row above does not hold it any more. Argos counts it in the row above, and nowhere when only outleft:=1 is given. Documented by the old test as 'Origin moves the largest values from the row above to the row below', not copied."
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "center": [
+      1.0,
+      3.0,
+      5.0,
+      7.0,
+      null
+     ],
+     "end": [
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      null
+     ],
+     "count": [
+      3.0,
+      2.0,
+      2.0,
+      2.0,
+      null
+     ],
+     "cum": [
+      3.0,
+      5.0,
+      7.0,
+      9.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "f2_2_8_right",
+   "tool": "freqcounts",
+   "book": "ints",
+   "args": {
+    "x": "A",
+    "opts": "inc:=2 min:=2 max:=8 outright:=1",
+    "rows": 4,
+    "out": "f2_2_8_right",
+    "pct": false
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    },
+    "count": {
+     "abs": 0
+    },
+    "cum": {
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "center": [
+      3.0,
+      5.0,
+      7.0,
+      9.0,
+      null
+     ],
+     "end": [
+      4.0,
+      6.0,
+      8.0,
+      null,
+      null
+     ],
+     "count": [
+      2.0,
+      2.0,
+      2.0,
+      3.0,
+      null
+     ],
+     "cum": [
+      2.0,
+      4.0,
+      6.0,
+      9.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "f2_1_8",
+   "tool": "freqcounts",
+   "book": "ints",
+   "args": {
+    "x": "A",
+    "opts": "inc:=2 min:=1 max:=8",
+    "rows": 4,
+    "out": "f2_1_8",
+    "pct": false
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    },
+    "count": {
+     "abs": 0
+    },
+    "cum": {
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "center": [
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      null
+     ],
+     "end": [
+      3.0,
+      5.0,
+      7.0,
+      9.0,
+      null
+     ],
+     "count": [
+      2.0,
+      2.0,
+      2.0,
+      2.0,
+      null
+     ],
+     "cum": [
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "f2_inc3",
+   "tool": "freqcounts",
+   "book": "ints",
+   "args": {
+    "x": "A",
+    "opts": "inc:=3 min:=0 max:=10",
+    "rows": 3,
+    "out": "f2_inc3",
+    "pct": false
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    },
+    "count": {
+     "abs": 0
+    },
+    "cum": {
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "center": [
+      1.5,
+      4.5,
+      7.5,
+      null
+     ],
+     "end": [
+      3.0,
+      6.0,
+      9.0,
+      null
+     ],
+     "count": [
+      3.0,
+      3.0,
+      3.0,
+      null
+     ],
+     "cum": [
+      3.0,
+      6.0,
+      9.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "f2_intervals4",
+   "tool": "freqcounts",
+   "book": "ints",
+   "args": {
+    "x": "A",
+    "opts": "stepby:=1 min:=0 max:=10 intervals:=4",
+    "rows": 4,
+    "out": "f2_intervals4",
+    "pct": false
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    },
+    "count": {
+     "abs": 0
+    },
+    "cum": {
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "center": [
+      1.25,
+      3.75,
+      6.25,
+      8.75,
+      null
+     ],
+     "end": [
+      2.5,
+      5.0,
+      7.5,
+      10.0,
+      null
+     ],
+     "count": [
+      3.0,
+      2.0,
+      3.0,
+      2.0,
+      null
+     ],
+     "cum": [
+      3.0,
+      5.0,
+      8.0,
+      10.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "f2_fractions",
+   "tool": "freqcounts",
+   "book": "ints",
+   "args": {
+    "x": "A",
+    "opts": "inc:=2 min:=0 max:=10 freq:=1 cumulfreq:=1",
+    "rows": 5,
+    "out": "f2_fractions",
+    "pct": true
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    },
+    "count": {
+     "abs": 0
+    },
+    "cum": {
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "center": [
+      1.0,
+      3.0,
+      5.0,
+      7.0,
+      9.0,
+      null
+     ],
+     "end": [
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      10.0,
+      null
+     ],
+     "count": [
+      2.0,
+      2.0,
+      2.0,
+      2.0,
+      2.0,
+      null
+     ],
+     "cum": [
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      10.0,
+      null
+     ],
+     "pct": [
+      0.2,
+      0.2,
+      0.2,
+      0.2,
+      0.2,
+      null
+     ],
+     "cum_pct": [
+      0.2,
+      0.4,
+      0.6,
+      0.8,
+      1.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "f3_0_10",
+   "tool": "freqcounts",
+   "book": "pow2",
+   "args": {
+    "x": "A",
+    "opts": "inc:=2 min:=0 max:=10",
+    "rows": 5,
+    "out": "f3_0_10",
+    "data": "pow2",
+    "pct": false
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    },
+    "count": {
+     "abs": 0
+    },
+    "cum": {
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "center": [
+      1.0,
+      3.0,
+      5.0,
+      7.0,
+      9.0,
+      null
+     ],
+     "end": [
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      10.0,
+      null
+     ],
+     "count": [
+      3.0,
+      12.0,
+      48.0,
+      192.0,
+      768.0,
+      null
+     ],
+     "cum": [
+      3.0,
+      15.0,
+      63.0,
+      255.0,
+      1023.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "f3_2_8_both",
+   "tool": "freqcounts",
+   "book": "pow2",
+   "args": {
+    "x": "A",
+    "opts": "inc:=2 min:=2 max:=8 outleft:=1 outright:=1",
+    "rows": 5,
+    "out": "f3_2_8_both",
+    "data": "pow2",
+    "pct": false
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    },
+    "count": {
+     "abs": 0
+    },
+    "cum": {
+     "abs": 0
+    }
+   },
+   "known": {
+    "count": "With the row below on (outleft:=1) Origin counts the 1024 values of 10, the largest of the data and above the range, in that row below (count 1027 in the first row, 3 in Argos); with outright:=1 as well, the row above does not hold it any more. Argos counts it in the row above, and nowhere when only outleft:=1 is given. Documented by the old test as 'Origin moves the largest values from the row above to the row below', not copied.",
+    "cum": "With the row below on (outleft:=1) Origin counts the 1024 values of 10, the largest of the data and above the range, in that row below (count 1027 in the first row, 3 in Argos); with outright:=1 as well, the row above does not hold it any more. Argos counts it in the row above, and nowhere when only outleft:=1 is given. Documented by the old test as 'Origin moves the largest values from the row above to the row below', not copied."
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "center": [
+      1.0,
+      3.0,
+      5.0,
+      7.0,
+      9.0,
+      null
+     ],
+     "end": [
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      null,
+      null
+     ],
+     "count": [
+      1027.0,
+      12.0,
+      48.0,
+      192.0,
+      768.0,
+      null
+     ],
+     "cum": [
+      1027.0,
+      1039.0,
+      1087.0,
+      1279.0,
+      2047.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "f3_2_8_left",
+   "tool": "freqcounts",
+   "book": "pow2",
+   "args": {
+    "x": "A",
+    "opts": "inc:=2 min:=2 max:=8 outleft:=1",
+    "rows": 4,
+    "out": "f3_2_8_left",
+    "data": "pow2",
+    "pct": false
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    },
+    "count": {
+     "abs": 0
+    },
+    "cum": {
+     "abs": 0
+    }
+   },
+   "known": {
+    "count": "With the row below on (outleft:=1) Origin counts the 1024 values of 10, the largest of the data and above the range, in that row below (count 1027 in the first row, 3 in Argos); with outright:=1 as well, the row above does not hold it any more. Argos counts it in the row above, and nowhere when only outleft:=1 is given. Documented by the old test as 'Origin moves the largest values from the row above to the row below', not copied.",
+    "cum": "With the row below on (outleft:=1) Origin counts the 1024 values of 10, the largest of the data and above the range, in that row below (count 1027 in the first row, 3 in Argos); with outright:=1 as well, the row above does not hold it any more. Argos counts it in the row above, and nowhere when only outleft:=1 is given. Documented by the old test as 'Origin moves the largest values from the row above to the row below', not copied."
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "center": [
+      1.0,
+      3.0,
+      5.0,
+      7.0,
+      null
+     ],
+     "end": [
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      null
+     ],
+     "count": [
+      1027.0,
+      12.0,
+      48.0,
+      192.0,
+      null
+     ],
+     "cum": [
+      1027.0,
+      1039.0,
+      1087.0,
+      1279.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "f3_2_8_right",
+   "tool": "freqcounts",
+   "book": "pow2",
+   "args": {
+    "x": "A",
+    "opts": "inc:=2 min:=2 max:=8 outright:=1",
+    "rows": 4,
+    "out": "f3_2_8_right",
+    "data": "pow2",
+    "pct": false
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    },
+    "count": {
+     "abs": 0
+    },
+    "cum": {
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "center": [
+      3.0,
+      5.0,
+      7.0,
+      9.0,
+      null
+     ],
+     "end": [
+      4.0,
+      6.0,
+      8.0,
+      null,
+      null
+     ],
+     "count": [
+      12.0,
+      48.0,
+      192.0,
+      1792.0,
+      null
+     ],
+     "cum": [
+      12.0,
+      60.0,
+      252.0,
+      2044.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "f3_2_8_closed",
+   "tool": "freqcounts",
+   "book": "pow2",
+   "args": {
+    "x": "A",
+    "opts": "inc:=2 min:=2 max:=8 cmin:=1 cmax:=1",
+    "rows": 5,
+    "out": "f3_2_8_closed",
+    "data": "pow2",
+    "pct": false
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    },
+    "count": {
+     "abs": 0
+    },
+    "cum": {
+     "abs": 0
+    }
+   },
+   "expect": "error",
+   "note": "Origin adds a one-value row at each end (the 4 twos and the 256 eights are counted there) and Argos has no such option",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "center": [
+      2.0,
+      3.0,
+      5.0,
+      7.0,
+      8.0,
+      null
+     ],
+     "end": [
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      8.0,
+      null
+     ],
+     "count": [
+      4.0,
+      8.0,
+      48.0,
+      192.0,
+      256.0,
+      null
+     ],
+     "cum": [
+      4.0,
+      12.0,
+      60.0,
+      252.0,
+      508.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "f3_intervals3_both",
+   "tool": "freqcounts",
+   "book": "pow2",
+   "args": {
+    "x": "A",
+    "opts": "stepby:=1 min:=2 max:=8 intervals:=3 outleft:=1 outright:=1",
+    "rows": 5,
+    "out": "f3_intervals3_both",
+    "data": "pow2",
+    "pct": false
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    },
+    "count": {
+     "abs": 0
+    },
+    "cum": {
+     "abs": 0
+    }
+   },
+   "known": {
+    "count": "With the row below on (outleft:=1) Origin counts the 1024 values of 10, the largest of the data and above the range, in that row below (count 1027 in the first row, 3 in Argos); with outright:=1 as well, the row above does not hold it any more. Argos counts it in the row above, and nowhere when only outleft:=1 is given. Documented by the old test as 'Origin moves the largest values from the row above to the row below', not copied.",
+    "cum": "With the row below on (outleft:=1) Origin counts the 1024 values of 10, the largest of the data and above the range, in that row below (count 1027 in the first row, 3 in Argos); with outright:=1 as well, the row above does not hold it any more. Argos counts it in the row above, and nowhere when only outleft:=1 is given. Documented by the old test as 'Origin moves the largest values from the row above to the row below', not copied."
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "center": [
+      1.0,
+      3.0,
+      5.0,
+      7.0,
+      9.0,
+      null
+     ],
+     "end": [
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      null,
+      null
+     ],
+     "count": [
+      1027.0,
+      12.0,
+      48.0,
+      192.0,
+      768.0,
+      null
+     ],
+     "cum": [
+      1027.0,
+      1039.0,
+      1087.0,
+      1279.0,
+      2047.0,
+      null
+     ]
+    }
+   }
+  }
+ ]
+}

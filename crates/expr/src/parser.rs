@@ -8,7 +8,8 @@
 //! additive := multiplicative ( ('+'|'-') multiplicative )*
 //! multiplicative := unary ( ('*'|'/'|'%') unary )*
 //! unary    := ('-'|'+'|'!') unary | power
-//! power    := postfix ( '^' unary )?          -- right associative, exponent may be signed
+//! power    := postfix ( '^' signed )*          -- left associative as Origin, exponent may be signed
+//! signed   := ('-'|'+'|'!') signed | postfix
 //! postfix  := primary ( '[' ternary ( ':' ternary )? ']' )? '$'?
 //!             -- subscripts only on columns; '$' on a column/cell or text-returning function
 //! primary  := number | "text" | name | name '(' args ')' | col-reference | '(' ternary ')'
@@ -16,7 +17,8 @@
 
 use crate::ast::{ColumnLabel, ColumnRef, Kind, Node, UnOp, WorksheetRef};
 use crate::error::ExprError;
-use crate::funcs::{Agg, BinOp, Func, Resolved, resolve};
+use crate::eval::grow_stack;
+use crate::funcs::{Agg, BinOp, Func, Resolved, VecFn, resolve};
 use crate::lexer::{Tok, Token, lex};
 use crate::text::StrFn;
 
@@ -181,16 +183,32 @@ impl Parser {
         Node::new(Kind::Unary(op, Box::new(operand?)), pos)
     }
 
+    /// `2^3^2` is 64: Origin's `^` groups from the left (measured).
     fn power(&mut self) -> Result<Node, ExprError> {
-        let base = self.postfix()?;
-        if matches!(self.peek_tok(), Tok::Caret) {
+        let mut base = self.postfix()?;
+        while matches!(self.peek_tok(), Tok::Caret) {
             let pos = self.advance().pos;
-            self.enter()?;
-            let exp = self.unary();
-            self.leave();
-            return Node::new(Kind::Binary(BinOp::Pow, Box::new(base), Box::new(exp?)), pos);
+            let exp = self.exponent()?;
+            base = Node::new(Kind::Binary(BinOp::Pow, Box::new(base), Box::new(exp)), pos)?;
         }
         Ok(base)
+    }
+
+    fn exponent(&mut self) -> Result<Node, ExprError> {
+        let op = match self.peek_tok() {
+            Tok::Minus => Some(UnOp::Neg),
+            Tok::Plus => Some(UnOp::Plus),
+            Tok::Not => Some(UnOp::Not),
+            _ => None,
+        };
+        let Some(op) = op else {
+            return self.postfix();
+        };
+        let pos = self.advance().pos;
+        self.enter()?;
+        let operand = self.exponent();
+        self.leave();
+        Node::new(Kind::Unary(op, Box::new(operand?)), pos)
     }
 
     fn postfix(&mut self) -> Result<Node, ExprError> {
@@ -289,9 +307,15 @@ impl Parser {
                     Node::new(Kind::Var { name, pos: t.pos }, t.pos)
                 }
             }
-            Tok::LParen => {
+            Tok::LGroup => {
                 let inner = self.ternary()?;
                 self.expect(Tok::RParen, &format!("to close the '(' opened at offset {}", t.pos))?;
+                Ok(inner)
+            }
+            Tok::LParen => {
+                let mut inner = self.ternary()?;
+                self.expect(Tok::RParen, &format!("to close the '(' opened at offset {}", t.pos))?;
+                inner.parens = inner.parens.saturating_add(1);
                 Ok(inner)
             }
             Tok::Str(s) => Node::new(Kind::Str(s), t.pos),
@@ -316,6 +340,7 @@ impl Parser {
             matches!(self.peek_tok(), Tok::LBracket) && self.toks.get(self.at + 4).is_some_and(|t| t.tok == Tok::Comma);
         let value = if worksheet { self.worksheet_substitution(pos)? } else { self.ternary()? };
         self.expect(Tok::RParen, "after the substituted expression")?;
+        let value = Node::new(Kind::Once(Box::new(value)), pos)?;
         if quoted { Ok(value) } else { Node::new(Kind::Call { func: Func::Str(StrFn::Value), args: vec![value] }, pos) }
     }
 
@@ -413,16 +438,26 @@ impl Parser {
         }
         match resolve(&name, args.len()) {
             Resolved::Found(mut func, canonical) => {
-                let is_col = |n: &Node| matches!(n.kind, Kind::Col { .. } | Kind::Range { .. });
-                // `min(col(A))` and `max(col(A))` are column statistics, not the identity.
+                // `date` and `time` ignore a minus sign in front of a column (measured: `time(29, -col(B), 0)`
+                // adds the minutes of B), which `-col(B)*1` or `0-col(B)` do not.
+                if matches!(canonical, "date" | "time") {
+                    args = args.into_iter().map(date_argument).collect::<Result<_, _>>()?;
+                }
+                // `min(col(A))`, and `min(abs(col(A)))`, are column statistics, not the identity.
                 if let Func::MinMax { max } = func
                     && args.len() == 1
-                    && is_col(&args[0])
+                    && reads_whole_column(&args[0])
                 {
                     func = Func::Agg(if max { Agg::Max } else { Agg::Min });
                 }
                 // A bare name may be a named range (T400); the host says so when the formula is bound.
-                let is_col_or_name = |n: &Node| is_col(n) || matches!(n.kind, Kind::Var { .. });
+                // Or a calculation that reads a column, as in `total(col(A)*2)`.
+                let reads_col = |n: &Node| {
+                    let mut found = false;
+                    n.walk(&mut |m| found |= matches!(m.kind, Kind::Col { .. }));
+                    found
+                };
+                let is_col_or_name = |n: &Node| reads_col(n) || matches!(n.kind, Kind::Var { .. });
                 if matches!(func, Func::Agg(_)) && !args.first().is_some_and(is_col_or_name) {
                     return Err(ExprError::at(
                         pos,
@@ -443,7 +478,7 @@ impl Parser {
                     if !plain(&args[1]) {
                         return Err(needs_col("second"));
                     }
-                    if !plain(&args[2]) {
+                    if args.get(2).is_some_and(|n| !plain(n)) {
                         return Err(needs_col("third"));
                     }
                 }
@@ -495,4 +530,54 @@ impl Parser {
         self.expect(Tok::RParen, "after the column name")?;
         Node::new(Kind::Col { r, pos }, pos)
     }
+}
+
+/// Whether an expression reads a column as a whole, so that it has a value for every row: `col(A)*2`,
+/// `abs(col(A))`, `col(A)$`, but not the cell `col(A)[1]`, a statistic such as `mean(col(A))`, or a `%()`.
+pub(crate) fn reads_whole_column(n: &Node) -> bool {
+    grow_stack(|| match &n.kind {
+        Kind::Col { .. } | Kind::Range { .. } => true,
+        Kind::Unary(_, a) | Kind::Text(a) => reads_whole_column(a),
+        Kind::Binary(_, a, b) => reads_whole_column(a) || reads_whole_column(b),
+        Kind::Cond(a, b, c) => reads_whole_column(a) || reads_whole_column(b) || reads_whole_column(c),
+        // `lookup` has a value for every row of its first argument only; `cell` is one cell.
+        Kind::Call { func: Func::Lookup, args } => args.first().is_some_and(reads_whole_column),
+        Kind::Call { func: Func::Agg(_) | Func::Cell, .. } => false,
+        Kind::Call { args, .. } => args.iter().any(reads_whole_column),
+        _ => false,
+    })
+}
+
+/// An argument of `date` or `time`. A column, or a sum that starts with one, loses its signs and is marked, so
+/// that it is read as Origin reads it (see `date_argument` in `eval.rs`).
+fn date_argument(n: Node) -> Result<Node, ExprError> {
+    let mut inner = &n;
+    while let Kind::Unary(UnOp::Neg | UnOp::Plus, a) = &inner.kind {
+        inner = a;
+    }
+    let mut head = inner;
+    while let Kind::Binary(BinOp::Add, a, _) = &head.kind {
+        head = a;
+        while let Kind::Unary(UnOp::Neg | UnOp::Plus, a) = &head.kind {
+            head = a;
+        }
+    }
+    let column = matches!(
+        head.kind,
+        Kind::Col { .. } | Kind::Text(_) | Kind::Call { func: Func::Vec(VecFn::Cumsum | VecFn::Diff), .. }
+    );
+    if !column || matches!(inner.kind, Kind::Call { .. }) {
+        return Ok(unsigned_column(n));
+    }
+    let pos = inner.pos();
+    Node::new(Kind::Call { func: Func::DateArg, args: vec![inner.clone()] }, pos)
+}
+
+/// `-col(A)`, however many minus signs, as `col(A)`; anything else as it is.
+fn unsigned_column(n: Node) -> Node {
+    let mut inner = &n;
+    while let Kind::Unary(UnOp::Neg, a) = &inner.kind {
+        inner = a;
+    }
+    if matches!(inner.kind, Kind::Col { .. }) { inner.clone() } else { n }
 }

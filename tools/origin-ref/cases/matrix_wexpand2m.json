@@ -1,0 +1,620 @@
+{
+ "suite": "matrix_wexpand2m",
+ "crate": "core",
+ "about": "Worksheet > Convert to Matrix > Expand (wexpand2m, T818, docs/spec/matrices.md section 7n): both orientations, whole and incomplete groups, short and empty columns, empty rows and refused numbers. The matrix is read back with m2w, so X and Y show its ranges.",
+ "books": {
+  "factor_1_rows_equals_direct": {
+   "A": [
+    1,
+    4
+   ],
+   "B": [
+    2,
+    5
+   ],
+   "C": [
+    3,
+    6
+   ]
+  },
+  "factor_1_rows_trims_as_direct": {
+   "A": [
+    1,
+    2,
+    null,
+    4
+   ],
+   "B": [
+    10,
+    20,
+    null,
+    40
+   ]
+  },
+  "factor_1_columns_equals_direct": {
+   "A": [
+    1,
+    4
+   ],
+   "B": [
+    2,
+    5
+   ],
+   "C": [
+    3,
+    6
+   ]
+  },
+  "factor_1_columns_trims_as_direct": {
+   "A": [
+    1,
+    2,
+    null,
+    4
+   ],
+   "B": [
+    10,
+    20,
+    null,
+    40
+   ]
+  },
+  "documented_24_columns_in_lines_of_8": {
+   "A": [
+    101,
+    109,
+    117,
+    201,
+    209,
+    217
+   ],
+   "B": [
+    102,
+    110,
+    118,
+    202,
+    210,
+    218
+   ],
+   "C": [
+    103,
+    111,
+    119,
+    203,
+    211,
+    219
+   ],
+   "D": [
+    104,
+    112,
+    120,
+    204,
+    212,
+    220
+   ],
+   "E": [
+    105,
+    113,
+    121,
+    205,
+    213,
+    221
+   ],
+   "F": [
+    106,
+    114,
+    122,
+    206,
+    214,
+    222
+   ],
+   "G": [
+    107,
+    115,
+    123,
+    207,
+    215,
+    223
+   ],
+   "H": [
+    108,
+    116,
+    124,
+    208,
+    216,
+    224
+   ]
+  },
+  "rows_2": {
+   "A": [
+    1,
+    3,
+    5,
+    7
+   ],
+   "B": [
+    2,
+    4,
+    6,
+    8
+   ]
+  },
+  "columns_2": {
+   "A": [
+    1,
+    2
+   ],
+   "B": [
+    3,
+    4
+   ],
+   "C": [
+    5,
+    6
+   ],
+   "D": [
+    7,
+    8
+   ]
+  },
+  "rows_incomplete_last_group": {
+   "A": [
+    1,
+    3,
+    5,
+    7,
+    9
+   ],
+   "B": [
+    2,
+    4,
+    6,
+    8,
+    10
+   ]
+  },
+  "columns_incomplete_last_group": {
+   "A": [
+    1,
+    2
+   ],
+   "B": [
+    3,
+    4
+   ],
+   "C": [
+    5,
+    6
+   ],
+   "D": [
+    7,
+    8
+   ],
+   "E": [
+    9,
+    10
+   ]
+  },
+  "rows_factor_above_row_count": {
+   "A": [
+    1,
+    3
+   ],
+   "B": [
+    2,
+    4
+   ]
+  },
+  "columns_factor_above_column_count": {
+   "A": [
+    1,
+    2
+   ],
+   "B": [
+    3,
+    4
+   ]
+  },
+  "rows_unequal_columns": {
+   "A": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "B": [
+    10,
+    20
+   ],
+   "C": [
+    100,
+    200,
+    300
+   ]
+  },
+  "columns_unequal_columns": {
+   "A": [
+    1
+   ],
+   "B": [
+    4,
+    5,
+    6
+   ],
+   "C": [
+    7,
+    8,
+    9
+   ],
+   "D": [
+    10,
+    11,
+    12
+   ]
+  },
+  "columns_unequal_trailing_row_trimmed": {
+   "A": [
+    1,
+    2,
+    3
+   ],
+   "B": [
+    4
+   ],
+   "C": [
+    7,
+    8,
+    9
+   ],
+   "D": [
+    10,
+    11
+   ]
+  },
+  "rows_missing_cells_and_empty_row": {
+   "A": [
+    1,
+    null,
+    5,
+    null
+   ],
+   "B": [
+    2,
+    null,
+    null,
+    8
+   ]
+  },
+  "rows_empty_worksheet_row_counts": {
+   "A": [
+    1,
+    null,
+    5,
+    7
+   ],
+   "B": [
+    2,
+    null,
+    6,
+    8
+   ]
+  },
+  "rows_empty_worksheet_column": {
+   "A": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "B": [
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  "one_row_rows": {
+   "A": [
+    1
+   ],
+   "B": [
+    2
+   ],
+   "C": [
+    3
+   ]
+  },
+  "one_row_columns": {
+   "A": [
+    1
+   ],
+   "B": [
+    2
+   ],
+   "C": [
+    3
+   ],
+   "D": [
+    4
+   ]
+  },
+  "one_column_rows": {
+   "A": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  "one_column_columns": {
+   "A": [
+    1,
+    2,
+    3
+   ]
+  },
+  "factor_0": {
+   "A": [
+    1,
+    2
+   ]
+  },
+  "factor_negative": {
+   "A": [
+    1,
+    2
+   ]
+  }
+ },
+ "profiles": {
+  "matrix": {
+   "origin": [
+    "wexpand2m order:={order} expand:={expand};"
+   ],
+   "tail": [
+    "{@rows} = wks.nrows; {@cols} = wks.ncols;",
+    "m2w method:=xyz option:=xconst trim:=0;",
+    "if (page.name$ != \"{book_name}\") { win -r %H {result_book}; }"
+   ],
+   "result_book": true,
+   "sheet_name": "1",
+   "args": {},
+   "sheet": {
+    "x": {
+     "col": 0,
+     "row": 0,
+     "n": 100000,
+     "trim": true
+    },
+    "y": {
+     "col": 1,
+     "row": 0,
+     "len_of": "x"
+    },
+    "z": {
+     "col": 2,
+     "row": 0,
+     "len_of": "x"
+    }
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match"
+  }
+ },
+ "cases": [
+  {
+   "id": "factor_1_rows_equals_direct",
+   "tool": "matrix",
+   "book": "factor_1_rows_equals_direct",
+   "args": {
+    "order": "row",
+    "expand": 1
+   }
+  },
+  {
+   "id": "factor_1_rows_trims_as_direct",
+   "tool": "matrix",
+   "book": "factor_1_rows_trims_as_direct",
+   "args": {
+    "order": "row",
+    "expand": 1
+   }
+  },
+  {
+   "id": "factor_1_columns_equals_direct",
+   "tool": "matrix",
+   "book": "factor_1_columns_equals_direct",
+   "args": {
+    "order": "col",
+    "expand": 1
+   }
+  },
+  {
+   "id": "factor_1_columns_trims_as_direct",
+   "tool": "matrix",
+   "book": "factor_1_columns_trims_as_direct",
+   "args": {
+    "order": "col",
+    "expand": 1
+   }
+  },
+  {
+   "id": "documented_24_columns_in_lines_of_8",
+   "tool": "matrix",
+   "book": "documented_24_columns_in_lines_of_8",
+   "args": {
+    "order": "row",
+    "expand": 3
+   }
+  },
+  {
+   "id": "rows_2",
+   "tool": "matrix",
+   "book": "rows_2",
+   "args": {
+    "order": "row",
+    "expand": 2
+   }
+  },
+  {
+   "id": "columns_2",
+   "tool": "matrix",
+   "book": "columns_2",
+   "args": {
+    "order": "col",
+    "expand": 2
+   }
+  },
+  {
+   "id": "rows_incomplete_last_group",
+   "tool": "matrix",
+   "book": "rows_incomplete_last_group",
+   "args": {
+    "order": "row",
+    "expand": 2
+   }
+  },
+  {
+   "id": "columns_incomplete_last_group",
+   "tool": "matrix",
+   "book": "columns_incomplete_last_group",
+   "args": {
+    "order": "col",
+    "expand": 2
+   }
+  },
+  {
+   "id": "rows_factor_above_row_count",
+   "tool": "matrix",
+   "book": "rows_factor_above_row_count",
+   "args": {
+    "order": "row",
+    "expand": 3
+   }
+  },
+  {
+   "id": "columns_factor_above_column_count",
+   "tool": "matrix",
+   "book": "columns_factor_above_column_count",
+   "args": {
+    "order": "col",
+    "expand": 3
+   }
+  },
+  {
+   "id": "rows_unequal_columns",
+   "tool": "matrix",
+   "book": "rows_unequal_columns",
+   "args": {
+    "order": "row",
+    "expand": 2
+   }
+  },
+  {
+   "id": "columns_unequal_columns",
+   "tool": "matrix",
+   "book": "columns_unequal_columns",
+   "args": {
+    "order": "col",
+    "expand": 2
+   }
+  },
+  {
+   "id": "columns_unequal_trailing_row_trimmed",
+   "tool": "matrix",
+   "book": "columns_unequal_trailing_row_trimmed",
+   "args": {
+    "order": "col",
+    "expand": 2
+   }
+  },
+  {
+   "id": "rows_missing_cells_and_empty_row",
+   "tool": "matrix",
+   "book": "rows_missing_cells_and_empty_row",
+   "args": {
+    "order": "row",
+    "expand": 2
+   }
+  },
+  {
+   "id": "rows_empty_worksheet_row_counts",
+   "tool": "matrix",
+   "book": "rows_empty_worksheet_row_counts",
+   "args": {
+    "order": "row",
+    "expand": 2
+   }
+  },
+  {
+   "id": "rows_empty_worksheet_column",
+   "tool": "matrix",
+   "book": "rows_empty_worksheet_column",
+   "args": {
+    "order": "row",
+    "expand": 2
+   }
+  },
+  {
+   "id": "one_row_rows",
+   "tool": "matrix",
+   "book": "one_row_rows",
+   "args": {
+    "order": "row",
+    "expand": 2
+   }
+  },
+  {
+   "id": "one_row_columns",
+   "tool": "matrix",
+   "book": "one_row_columns",
+   "args": {
+    "order": "col",
+    "expand": 2
+   }
+  },
+  {
+   "id": "one_column_rows",
+   "tool": "matrix",
+   "book": "one_column_rows",
+   "args": {
+    "order": "row",
+    "expand": 2
+   }
+  },
+  {
+   "id": "one_column_columns",
+   "tool": "matrix",
+   "book": "one_column_columns",
+   "args": {
+    "order": "col",
+    "expand": 2
+   }
+  },
+  {
+   "id": "factor_0",
+   "tool": "matrix",
+   "book": "factor_0",
+   "args": {
+    "order": "row",
+    "expand": 0
+   }
+  },
+  {
+   "id": "factor_negative",
+   "tool": "matrix",
+   "book": "factor_negative",
+   "args": {
+    "order": "col",
+    "expand": -2
+   }
+  }
+ ]
+}

@@ -161,7 +161,7 @@ impl Graph {
     /// parent's frame. `None` for a missing layer.
     pub fn absolute_frame(&self, index: usize) -> Option<Frame> {
         let layer = self.layers.get(index)?;
-        Some(match self.link_parent(index) {
+        Some(match self.frame_parent(index) {
             Some(parent) => layer.frame.within(self.layers[parent].frame),
             None => layer.frame,
         })
@@ -224,6 +224,8 @@ impl Graph {
         }
         if kind == NewLayerKind::Normal {
             layer.link = None;
+            // Measured: on here too, and still on when the layer is linked later.
+            layer.link_options.reposition_parent = true;
             let base = self.absolute_frame(parent_index).unwrap_or(parent.frame);
             layer.frame = Frame {
                 left: (base.left + NORMAL_LAYER_SHIFT.0).max(0.0),
@@ -233,6 +235,8 @@ impl Graph {
             };
         } else {
             layer.link = Some(LayerLink { parent: parent_index, x: xl, y: yl });
+            // Origin's new linked layers move their parent when dragged, an inset does not (measured).
+            layer.link_options.reposition_parent = !kind.is_inset();
             layer.frame = if kind.is_inset() {
                 Frame { left: 1.0 - INSET_FRAME_SCALE, top: 0.0, width: INSET_FRAME_SCALE, height: INSET_FRAME_SCALE }
             } else {
@@ -360,7 +364,7 @@ impl Graph {
             let Some(&(x, y)) = ranges.get(i) else { continue };
             for (axis, link, (from, to, step)) in [(&mut layer.x_axis, &link.x, x), (&mut layer.y_axis, &link.y, y)] {
                 match link {
-                    ScaleLink::Custom { .. } => {
+                    ScaleLink::Custom { .. } | ScaleLink::Align { .. } => {
                         axis.min = Some(from);
                         axis.max = Some(to);
                         axis.reverse = false;
@@ -609,6 +613,8 @@ mod tests {
         g.add_layer(NewLayerKind::Normal, 0).unwrap();
         let (a, b) = (g.layers[0].frame, g.layers[1].frame);
         assert!(g.layers[1].link.is_none());
+        // Unlinked, yet "also reposition parent layer" is on for when it is linked (measured).
+        assert!(g.layers[1].link_options.reposition_parent);
         assert_eq!((a.width, a.height), (b.width, b.height));
         assert!(b.left < a.left && b.top < a.top && b.left >= 0.0 && b.top >= 0.0);
     }

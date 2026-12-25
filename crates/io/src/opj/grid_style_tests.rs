@@ -59,12 +59,38 @@ fn the_shown_label_rows_come_from_the_header_or_the_settings() {
     // the header says nothing of the formula row, which a sheet shows by itself
     assert_eq!(shown(&layer("Other", vec![], 0b101)), (true, false, true, true));
     assert_eq!(shown(&layer("_LGS2", packed(&[1, 2], &[]), 0b001)), (false, true, true, false));
-    let mut plain = PLAIN.1.to_vec();
-    plain.resize(PLAIN_ROWS_AT, 0);
-    plain.extend([2, 0, 0, 0, 145, 0]);
-    plain.extend([0xFF; 8]);
-    plain.extend([0; 20]);
-    assert_eq!(shown(&layer("__LayerGridStyle", plain, 0b111)), (true, false, false, true));
+}
+
+#[test]
+fn the_label_rows_of_an_opj_file_are_those_origin_was_told_to_show() {
+    // What Origin saved after `wks.labels(...)`: the letters and the bytes from offset 25 on.
+    let cases: [(&str, &[u8], [bool; 4]); 6] = [
+        ("0", &[0, 0], [false; 4]),
+        ("L", &[1, 0, 0, 0, 0, 0], [true, false, false, false]),
+        ("LC", &[2, 0, 0, 0, 0, 0, 2, 0, 0, 0], [true, false, true, false]),
+        ("LUC", &[3, 0, 0, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0], [true, true, true, false]),
+        ("UO", &[2, 0, 1, 0, 0, 0, 145, 0, 0, 0], [false, true, false, true]),
+        ("new book", &[4, 0, 0, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 145, 0, 0, 0], [true; 4]),
+    ];
+    for (letters, rows, want) in cases {
+        let mut settings = PLAIN.1.to_vec();
+        settings.resize(PLAIN_ROWS_AT, 0);
+        settings.extend(rows);
+        settings.extend([0xFF; 8]);
+        settings.extend([0; 20]);
+        let (mut s, columns) = sheet();
+        apply(&mut s, &layer("__LayerGridStyle", settings, 0b111), &columns);
+        let v = &s.view;
+        assert_eq!([v.long_name, v.units, v.comments, v.formula], want, "{letters}");
+        assert!(!v.filter_row, "{letters}");
+    }
+    // View > Filter on the corner menu adds a fifth row.
+    let mut settings = PLAIN.1.to_vec();
+    settings.resize(PLAIN_ROWS_AT, 0);
+    settings.extend([5, 0, 0, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 145, 0, 0, 0, 144, 0, 0, 0]);
+    let (mut s, columns) = sheet();
+    apply(&mut s, &layer("__LayerGridStyle", settings, 0b111), &columns);
+    assert!(s.view.filter_row && s.view.formula);
 }
 
 #[test]

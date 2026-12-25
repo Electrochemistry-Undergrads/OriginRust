@@ -8,6 +8,9 @@ use argos_fit::compare::{Comparison, F_TEST_ALPHA, ModelSummary, Ranked, Verdict
 use argos_fit::multi::{MultiOptions, fit_multiple};
 use argos_fit::subset::{SubsetResult, best_subsets};
 
+use argos_fit::nlsf::Algorithm;
+use argos_fit::report::FitStatus;
+
 use super::residuals::{self, Independent, Labels};
 use super::{
     FitModel, FitReport, FitRequest, FitRequestError, Project, fits_x_errors, run_engine, sheet_column, stats_rows,
@@ -82,6 +85,9 @@ pub struct RankOutcome {
     pub sheet: usize,
     pub message: String,
 }
+
+/// Iteration limit of the fits of Rank Models: Origin's `funcRank` reports a fit that is not done after 100 as failed.
+const RANK_ITERATIONS: usize = 100;
 
 fn verdict_text(v: Verdict, names: &[String; 2]) -> String {
     match v {
@@ -400,19 +406,33 @@ impl Project {
         })
     }
 
-    /// Fits each of the named built-in functions to the request's column and ranks them by AIC
-    /// (best first), with Akaike weights, BIC and adjusted R-square. A function that cannot be
-    /// fitted is skipped and listed. The table goes to a new sheet `FitRank<n>`.
-    pub fn rank_models(&mut self, request: &FitRequest, functions: &[String]) -> Result<RankOutcome, FitRequestError> {
+    /// Fits each of the named built-in functions to the request's column and ranks them by BIC
+    /// (best first, as Origin's Rank Models), with the AIC, Akaike weights and adjusted R-square. A function that
+    /// cannot be fitted, or that has not converged at the iteration limit, is skipped and listed. The limit is
+    /// `iterations`, or when `None` Origin's [`RANK_ITERATIONS`]
+    /// (`request.max_iterations` for orthogonal distance regression, which Origin does not rank with). The table
+    /// goes to a new sheet `FitRank<n>`.
+    pub fn rank_models(
+        &mut self,
+        request: &FitRequest,
+        functions: &[String],
+        iterations: Option<usize>,
+    ) -> Result<RankOutcome, FitRequestError> {
         if functions.len() < 2 {
             return Err(FitRequestError::BadOption("choose at least two functions to rank".into()));
         }
+        // Orthogonal distance regression takes far more, smaller steps, and Origin does not rank with it.
+        let limit = iterations.unwrap_or(match request.algorithm {
+            Algorithm::OrthogonalDistance => request.max_iterations,
+            _ => RANK_ITERATIONS,
+        });
         let requests: Vec<FitRequest> = functions
             .iter()
             .map(|f| {
                 let mut r = request.clone();
                 r.model = FitModel::BuiltIn(f.clone());
                 r.params = Vec::new();
+                r.max_iterations = limit;
                 r
             })
             .collect();
@@ -422,6 +442,9 @@ impl Project {
         let mut skipped = Vec::new();
         for (f, fit) in functions.iter().zip(fits) {
             match fit {
+                Ok((_, r)) if r.status == FitStatus::MaxIterations => {
+                    skipped.push((f.clone(), format!("the fit did not converge in {limit} iterations")));
+                }
                 Ok((label, r)) if r.stats.rss.is_finite() => {
                     let mut s = ModelSummary::from_report(&r);
                     s.name = label;
@@ -659,12 +682,16 @@ mod tests {
     fn rank_models_orders_the_functions_and_lists_the_ones_that_failed() {
         let (mut p, _, _, _, cd) = project();
         let req = FitRequest::new(cd, FitModel::Linear);
-        let names = ["ExpDec1".to_string(), "Gauss".to_string(), "NoSuchFunction".to_string()];
-        let out = p.rank_models(&req, &names).unwrap();
+        // A Gauss curve has no minimum on a decay: it is still moving at the iteration limit, Origin's "Failed".
+        let names = ["ExpDec1".to_string(), "Line".to_string(), "Gauss".to_string(), "NoSuchFunction".to_string()];
+        let out = p.rank_models(&req, &names, None).unwrap();
         assert_eq!(out.ranking[0].summary.name, "ExpDec1");
-        assert_eq!(out.skipped.len(), 1);
+        assert_eq!(out.skipped.iter().map(|s| s.0.as_str()).collect::<Vec<_>>(), ["Gauss", "NoSuchFunction"]);
         assert_eq!(p.workbook(out.book).unwrap().sheets[out.sheet].name, "FitRank1");
-        assert!(p.rank_models(&req, &names[..1]).is_err());
+        assert!(p.rank_models(&req, &names[..1], None).is_err());
+        // A given limit is used: no nonlinear fit of the decay converges in one iteration.
+        let short = p.rank_models(&req, &names[..2], Some(1)).map(|o| o.skipped);
+        assert!(format!("{short:?}").contains("in 1 iterations"), "{short:?}");
     }
 
     #[test]
@@ -711,7 +738,7 @@ mod tests {
         // Rank Models and Compare Models gather their data like the main fit.
         let rank = |mut q: Project| {
             let out = q
-                .rank_models(&FitRequest::new(cd, FitModel::Linear), &["ExpDec1".to_string(), "Gauss".to_string()])
+                .rank_models(&FitRequest::new(cd, FitModel::Linear), &["ExpDec1".to_string(), "Line".to_string()], None)
                 .unwrap();
             format!(
                 "{:?}",

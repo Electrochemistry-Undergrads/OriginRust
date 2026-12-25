@@ -18,7 +18,10 @@ mod cell_text_tests;
 #[cfg(test)]
 mod cut_tests;
 mod image_formats;
-pub use image_formats::{sheet_image_bytes, sheet_selection_image_bytes};
+pub use image_formats::{
+    SheetImageSettings, SheetImageSize, sheet_image_bytes, sheet_image_bytes_with, sheet_picture_size,
+    sheet_selection_image_bytes,
+};
 
 const FAMILY: &str = "Arial";
 
@@ -184,7 +187,7 @@ fn layer(clip: Rect, items: Vec<Item>) -> LayerScene {
 }
 
 fn check(setup: &PageSetup) -> Result<(f64, f64), PlotError> {
-    let m = setup.margins;
+    let m = setup.sheet.margins;
     if ![m.left, m.top, m.right, m.bottom].iter().all(|v| v.is_finite() && *v >= 0.0) {
         return Err(PlotError::Size("invalid print margins".into()));
     }
@@ -203,8 +206,8 @@ fn worksheet_line_height(style: argos_core::cellformat::ResolvedStyle<'_>, size:
     size * line_height_em(style.font.unwrap_or(FAMILY), style.bold, style.italic) + 2.0
 }
 
-fn sheet_table(sheet: &Worksheet) -> SheetTable<'_> {
-    SheetTable::with_metrics(sheet, PrintStyle::default(), &worksheet_line_height)
+fn sheet_table<'a>(sheet: &'a Worksheet, setup: &PageSetup) -> SheetTable<'a> {
+    SheetTable::with_metrics(sheet, PrintStyle::printed(setup.sheet.page_number), &worksheet_line_height)
 }
 
 /// Where the sheet's printed pages break on the paper of `setup` (Page Break Preview Lines, T185).
@@ -213,13 +216,13 @@ pub fn sheet_page_breaks(
     setup: &PageSetup,
 ) -> Result<argos_core::sheet_print::PageBreaks, PlotError> {
     let area = check(setup)?;
-    Ok(sheet_table(sheet).page_breaks(area.0, area.1))
+    Ok(sheet_table(sheet, setup).page_breaks(area.0, area.1))
 }
 
 /// How many pages the sheet prints on and the printed area.
 pub fn sheet_pages(sheet: &Worksheet, setup: &PageSetup) -> Result<SheetPages, PlotError> {
     let area = check(setup)?;
-    let table = sheet_table(sheet);
+    let table = sheet_table(sheet, setup);
     Ok(SheetPages { area, count: table.pages(area.0, area.1).len() })
 }
 
@@ -229,7 +232,7 @@ pub fn sheet_pages(sheet: &Worksheet, setup: &PageSetup) -> Result<SheetPages, P
 pub fn render_sheet_emf_pages(sheet: &Worksheet, setup: &PageSetup) -> Result<Vec<Vec<u8>>, PlotError> {
     let area = check(setup)?;
     let fonts = SystemFonts::shared();
-    let table = sheet_table(sheet);
+    let table = sheet_table(sheet, setup);
     let pages = table.pages(area.0, area.1);
     Ok(pages
         .iter()
@@ -247,10 +250,10 @@ fn paper_svgs<'a>(
     let fonts = SystemFonts::shared();
     let pages = table.pages(area.0, area.1);
     let n = pages.len();
-    let (pw, ph) = setup.paper_pt(0.0, 1.0);
+    let (pw, ph) = setup.for_sheet().paper_pt(0.0, 1.0);
     pages.into_iter().map(move |p| {
-        let scene =
-            scene_of(&table.draw_page_on(&p, n, area), (pw, ph), (setup.margins.left, setup.margins.top), fonts);
+        let m = setup.sheet.margins;
+        let scene = scene_of(&table.draw_page_on(&p, n, area), (pw, ph), (m.left, m.top), fonts);
         Ok(svg::write_svg(&scene))
     })
 }
@@ -258,7 +261,7 @@ fn paper_svgs<'a>(
 /// The sheet as a vector PDF, one paper-sized page per table page, the table inside the margins.
 pub fn render_sheet_pdf(sheet: &Worksheet, setup: &PageSetup) -> Result<Vec<u8>, PlotError> {
     let area = check(setup)?;
-    let table = sheet_table(sheet);
+    let table = sheet_table(sheet, setup);
     multipage::svgs_to_pdf(paper_svgs(&table, setup, area), SystemFonts::shared())
 }
 
@@ -272,7 +275,7 @@ pub fn render_sheet_raster(
 ) -> Result<Raster, PlotError> {
     let area = check(setup)?;
     let fonts = SystemFonts::shared();
-    let table = sheet_table(sheet);
+    let table = sheet_table(sheet, setup);
     let pages = table.pages(area.0, area.1);
     let slot = pages.get(page).ok_or_else(|| PlotError::Size(format!("the sheet has no page {}", page + 1)))?;
     let scene = scene_of(&table.draw_page_on(slot, pages.len(), area), area, (0.0, 0.0), fonts);
@@ -287,9 +290,13 @@ pub fn sheet_image_svg(sheet: &Worksheet) -> Result<String, PlotError> {
     Ok(svg::write_svg(&sheet_image_scene(sheet, None)?))
 }
 
-/// The worksheet image as pixels, `pixels_per_point` 1 = 72 dpi (a layout page's worksheet item).
-pub fn sheet_image_raster(sheet: &Worksheet, pixels_per_point: f64) -> Result<Raster, PlotError> {
-    raster::rasterise(&sheet_image_svg(sheet)?, pixels_per_point, SystemFonts::shared())
+/// The size in points of the picture of `selection` (the whole sheet with `None`).
+pub fn sheet_selection_image_size(
+    sheet: &Worksheet,
+    selection: Option<&SheetImageSelection>,
+) -> Result<(f64, f64), PlotError> {
+    let s = sheet_image_scene(sheet, selection)?;
+    Ok((s.width, s.height))
 }
 
 /// The worksheet image's size in points.
@@ -305,7 +312,8 @@ fn sheet_image_scene(sheet: &Worksheet, selection: Option<&SheetImageSelection>)
         Some(area) => SheetTable::with_selected_image_metrics(sheet, style, &worksheet_line_height, area),
         None => SheetTable::with_image_metrics(sheet, style, &worksheet_line_height),
     };
-    if selection.is_some() && (table.column_count() == 0 || table.row_count() == 0) {
+    let needs_cells = selection.is_some_and(|area| !area.label_rows);
+    if needs_cells && (table.column_count() == 0 || table.row_count() == 0) {
         return Err(PlotError::Size("the selection has no visible data cells".into()));
     }
     let slot = if selection.is_some() {
@@ -353,6 +361,38 @@ fn sheet_image_scene(sheet: &Worksheet, selection: Option<&SheetImageSelection>)
     Ok(scene_of(&ops, (width, height), (0.0, 0.0), fonts))
 }
 
+/// Two page units (1/600 in) in points.
+const LAST_ROW_LINE_PT: f64 = 0.24;
+
+/// A worksheet on a layout page (T237), as Origin draws it in a box `size_pt` points large: the
+/// sheet's own window look from its top left corner, at a fixed scale, with only the whole columns
+/// and rows that fit the box. Nothing is stretched.
+pub fn layout_sheet_svg(sheet: &Worksheet, size_pt: (f64, f64)) -> String {
+    let fonts = SystemFonts::shared();
+    let mut table = SheetTable::with_metrics(sheet, PrintStyle::layout_page(), &worksheet_line_height);
+    table.keep_labels_that_fit(size_pt.1);
+    let (rownum_w, _) = table.heading_extent();
+    let mut used = rownum_w;
+    let cols = table
+        .column_widths()
+        .iter()
+        .take_while(|&&w| {
+            used += w;
+            used <= size_pt.0 + 1e-6
+        })
+        .count();
+    let body = size_pt.1 - table.head_height();
+    let mut rows = table.rows_that_fit(body);
+    // The sheet's last row also needs its bottom line, 2 page units (measured).
+    if rows == table.row_count() && rows > 0 && table.rows_that_fit(body - LAST_ROW_LINE_PT) < rows {
+        rows -= 1;
+    }
+    let slot = argos_core::sheet_print::PageSlot { number: 1, rows: 0..rows, cols: 0..cols };
+    let mut scene = scene_of(&table.draw_page(&slot, 1), (size_pt.0.max(0.1), size_pt.1.max(0.1)), (0.0, 0.0), fonts);
+    scene.background = Color::TRANSPARENT;
+    svg::write_svg(&scene)
+}
+
 /// The worksheet image as PNG at `dpi` (the resolution is recorded in the file).
 pub fn sheet_image_png(sheet: &Worksheet, dpi: f64) -> Result<Vec<u8>, PlotError> {
     sheet_png_from_svg(&sheet_image_svg(sheet)?, dpi)
@@ -374,6 +414,61 @@ mod tests {
     use argos_core::column::{Column, ColumnData, Designation};
     use argos_core::ids::ColumnId;
     use argos_core::page_setup::{Margins, Orientation, Paper};
+
+    /// Origin's worksheet on a layout page (measured 2026-12-23): a 1000 x 1000 unit box (120 pt)
+    /// shows column A with the four label rows and rows 1 to 4; a 4000 x 3000 unit box (480 x 360
+    /// pt) shows all four columns and rows 1 to 24.
+    #[test]
+    fn a_layout_page_shows_the_whole_columns_and_rows_that_fit() {
+        let mut ws = Worksheet::new("Sheet1");
+        let numbers = |k: f64| ColumnData::numeric((1..=40).map(|i| f64::from(i) * k).collect());
+        ws.columns.push(Column::new(ColumnId(1), "A", Designation::X, numbers(1.0)));
+        for (id, name, k) in [(2, "B", 7.0), (3, "C", 3.0), (4, "D", 11.0)] {
+            ws.columns.push(Column::new(ColumnId(id), name, Designation::Y, numbers(k)));
+        }
+        ws.columns[0].long_name = "Time".into();
+        let texts = |svg: &str, t: &str| svg.contains(&format!(">{t}</text>"));
+        let small = layout_sheet_svg(&ws, (120.0, 120.0));
+        for t in ["A(X)", "Long Name", "Units", "Comments", "F(x)=", "Time", "4"] {
+            assert!(texts(&small, t), "{t}: {small}");
+        }
+        assert!(!texts(&small, "B(Y)") && !texts(&small, "5"), "no partial cells: {small}");
+        let big = layout_sheet_svg(&ws, (480.0, 360.0));
+        assert!(texts(&big, "D(Y)") && texts(&big, "24") && !texts(&big, "25"), "{big}");
+    }
+
+    /// The sheet window's rows show, blank ones too (a new book has 32), and only the label rows
+    /// that fit whole under the column names.
+    #[test]
+    fn a_layout_page_shows_blank_rows_and_only_whole_label_rows() {
+        let texts = |svg: &str, t: &str| svg.contains(&format!(">{t}</text>"));
+        let empty = |values: Vec<f64>| {
+            let mut ws = Worksheet::new("Sheet1");
+            ws.columns.push(Column::new(ColumnId(1), "A", Designation::X, ColumnData::numeric(values.clone())));
+            ws.columns.push(Column::new(ColumnId(2), "B", Designation::Y, ColumnData::numeric(values)));
+            ws
+        };
+        // 3600 x 2400 units (432 x 288 pt) hold 18 rows.
+        for mut ws in [empty(Vec::new()), empty(vec![1.0, 2.0, 3.0])] {
+            let svg = layout_sheet_svg(&ws, (432.0, 288.0));
+            assert!(texts(&svg, "B(Y)") && texts(&svg, "18") && !texts(&svg, "19"), "{svg}");
+            // A box taller than the sheet stops at its last row.
+            let tall = layout_sheet_svg(&ws, (432.0, 900.0));
+            assert!(texts(&tall, "32") && !texts(&tall, "33"), "{tall}");
+            ws.view.allocated_rows = Some(5);
+            let five = layout_sheet_svg(&ws, (432.0, 288.0));
+            assert!(texts(&five, "5") && !texts(&five, "6"), "{five}");
+        }
+        // All 32 rows need 3752 units, not the 3750 of their heights; the first 31 show at their exact
+        // height.
+        let tall = |units: f64| layout_sheet_svg(&empty(Vec::new()), (432.0, units * 0.12));
+        assert!(!texts(&tall(3751.0), "32") && texts(&tall(3752.0), "32"));
+        assert!(texts(&tall(3650.0), "31") && !texts(&tall(3649.0), "31"));
+        // 600 x 400 units (72 x 48 pt): the names, Long Name and Units.
+        let head = layout_sheet_svg(&empty(Vec::new()), (72.0, 48.0));
+        assert!(texts(&head, "Long Name") && texts(&head, "Units"), "{head}");
+        assert!(!texts(&head, "Comments") && !texts(&head, "F(x)=") && !texts(&head, "1"), "{head}");
+    }
 
     #[test]
     fn worksheet_image_preserves_a_data_fill_that_matches_the_heading_fill() {
@@ -512,8 +607,17 @@ mod tests {
         ws
     }
 
+    fn sheet_margins(pt: f64) -> argos_core::page_setup::SheetPageSetup {
+        argos_core::page_setup::SheetPageSetup { margins: Margins::all(pt), ..Default::default() }
+    }
+
     fn setup() -> PageSetup {
-        PageSetup { paper: Paper::Letter, orientation: Orientation::Portrait, margins: Margins::all(72.0) }
+        PageSetup {
+            paper: Paper::Letter,
+            orientation: Orientation::Portrait,
+            margins: Margins::all(72.0),
+            sheet: argos_core::page_setup::SheetPageSetup { margins: Margins::all(72.0), ..Default::default() },
+        }
     }
 
     #[test]
@@ -525,7 +629,7 @@ mod tests {
 
     #[test]
     fn margins_that_leave_no_room_are_refused() {
-        let s = PageSetup { margins: Margins::all(400.0), ..setup() };
+        let s = PageSetup { sheet: sheet_margins(400.0), ..setup() };
         assert!(sheet_pages(&sheet(), &s).is_err());
         assert!(render_sheet_pdf(&sheet(), &s).is_err());
     }
@@ -577,6 +681,9 @@ mod tests {
                 rich_text: None,
                 float: None,
                 wrap: None,
+                read_only: None,
+                ellipsis: None,
+                number: None,
             },
         );
         ws

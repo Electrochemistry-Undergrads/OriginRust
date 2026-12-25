@@ -144,7 +144,8 @@ fn frequency_section(
     }
 }
 
-/// What the cutoff frequency means for each IIR method (scipy's convention; unmeasured in Origin).
+/// What the cutoff frequency means for each IIR method (scipy's convention; Origin's too for low and high pass, case
+/// file `dfilter`).
 fn iir_cutoff_note(method: IirMethod) -> &'static str {
     match method {
         IirMethod::Butterworth => "Fc is the frequency where the gain is down by 3 dB.",

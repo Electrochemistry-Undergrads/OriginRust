@@ -89,13 +89,20 @@ pub(crate) enum UnOp {
 #[derive(Debug)]
 pub(crate) struct Node {
     pub kind: Kind,
+    /// Written in parentheses (kept for a binary operation, which `diff` then does not look into).
+    pub parens: u8,
     depth: u32,
     pos: usize,
 }
 
 impl Clone for Node {
     fn clone(&self) -> Self {
-        crate::eval::grow_stack(|| Self { kind: self.kind.clone(), depth: self.depth, pos: self.pos })
+        crate::eval::grow_stack(|| Self {
+            kind: self.kind.clone(),
+            parens: self.parens,
+            depth: self.depth,
+            pos: self.pos,
+        })
     }
 }
 
@@ -145,6 +152,9 @@ pub(crate) enum Kind {
         to: Box<Node>,
         pos: usize,
     },
+    /// A `%()` substitution. Origin substitutes once, before the column is computed, so the value
+    /// is that of the first row in every row (measured, spec section 3).
+    Once(Box<Node>),
 }
 
 impl Node {
@@ -162,7 +172,7 @@ impl Node {
             | Kind::Col { .. }
             | Kind::Label { .. }
             | Kind::Parameter { .. } => 0,
-            Kind::Unary(_, a) | Kind::Text(a) => a.depth,
+            Kind::Unary(_, a) | Kind::Text(a) | Kind::Once(a) => a.depth,
             Kind::Binary(_, a, b) | Kind::Index { base: a, idx: b } => a.depth.max(b.depth),
             Kind::Cond(a, b, c) | Kind::Range { base: a, from: b, to: c, .. } => a.depth.max(b.depth).max(c.depth),
             Kind::Call { args, .. } => args.iter().map(|n| n.depth).max().unwrap_or(0),
@@ -170,7 +180,7 @@ impl Node {
         if child_depth >= MAX_NODE_DEPTH {
             return Err(ExprError::at(pos, "expression is too long or too deeply nested"));
         }
-        Ok(Node { kind, depth: child_depth + 1, pos })
+        Ok(Node { kind, parens: 0, depth: child_depth + 1, pos })
     }
 
     /// Visits this node and all descendants, parents first.
@@ -183,7 +193,7 @@ impl Node {
             | Kind::Col { .. }
             | Kind::Label { .. }
             | Kind::Parameter { .. } => {}
-            Kind::Unary(_, a) | Kind::Text(a) => a.walk(f),
+            Kind::Unary(_, a) | Kind::Text(a) | Kind::Once(a) => a.walk(f),
             Kind::Binary(_, a, b) | Kind::Index { base: a, idx: b } => {
                 a.walk(f);
                 b.walk(f);
@@ -209,7 +219,7 @@ impl Node {
             return;
         }
         match &mut self.kind {
-            Kind::Unary(_, a) | Kind::Text(a) => a.substitute(vars),
+            Kind::Unary(_, a) | Kind::Text(a) | Kind::Once(a) => a.substitute(vars),
             Kind::Binary(_, a, b) | Kind::Index { base: a, idx: b } => {
                 a.substitute(vars);
                 b.substitute(vars);
@@ -230,7 +240,7 @@ impl Node {
 
     fn resolve_parameters_inner(&mut self, host: &dyn crate::Host) {
         match &mut self.kind {
-            Kind::Unary(_, a) | Kind::Text(a) => a.resolve_parameters(host),
+            Kind::Unary(_, a) | Kind::Text(a) | Kind::Once(a) => a.resolve_parameters(host),
             Kind::Binary(_, a, b) | Kind::Index { base: a, idx: b } => {
                 a.resolve_parameters(host);
                 b.resolve_parameters(host);

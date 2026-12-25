@@ -203,7 +203,7 @@ fn info(a: InfoArgs) -> Result<()> {
     for (k, v) in &imported.meta {
         println!("  {k} = {v}");
     }
-    let mut project = Project::new();
+    let mut project = Project::made_now();
     project.adopt_workbook(imported.workbook);
     describe(&project);
     Ok(())
@@ -214,7 +214,7 @@ fn import(mut a: ImportArgs) -> Result<()> {
     if a.files.iter().any(|f| f == &a.output) {
         bail!("the output '{}' is also one of the inputs", a.output.display());
     }
-    let mut project = if a.append && a.output.exists() { load_project(&a.output)? } else { Project::new() };
+    let mut project = if a.append && a.output.exists() { load_project(&a.output)? } else { Project::made_now() };
     let (read, theme_partial) = themed_read_settings(&a.read)?;
     let request = ImportRequest {
         files: a.files.clone(),
@@ -317,7 +317,7 @@ fn plot(a: PlotArgs) -> Result<()> {
     let (mut project, suggested) = if is_project(first) {
         (load_project(first)?, Template::Line)
     } else {
-        let mut p = Project::new();
+        let mut p = Project::made_now();
         let mut template = Template::Line;
         for (i, input) in a.inputs.iter().enumerate() {
             let imported = read_data_file(input, &read)?;
@@ -355,7 +355,7 @@ fn export_opj(a: &ExportArgs) -> Result<()> {
     let project = if is_project(&a.project) {
         load_project(&a.project)?
     } else {
-        let mut p = Project::new();
+        let mut p = Project::made_now();
         p.adopt_workbook(read_data_file(&a.project, &read_settings(&a.read)?)?.workbook);
         p
     };
@@ -401,7 +401,7 @@ fn export_xlsx(a: &ExportArgs) -> Result<()> {
     let project = if is_project(&a.project) {
         load_project(&a.project)?
     } else {
-        let mut p = Project::new();
+        let mut p = Project::made_now();
         p.adopt_workbook(read_data_file(&a.project, &read_settings(&a.read)?)?.workbook);
         p
     };

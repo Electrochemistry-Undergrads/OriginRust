@@ -5,14 +5,15 @@ use super::*;
 use argos_core::cellformat::{CellFormat, FormatTarget};
 use argos_core::column::{Column, ColumnData, Designation};
 use argos_core::ids::ColumnId;
-use argos_core::page_setup::{Margins, Orientation, Paper};
+use argos_core::page_setup::{Margins, SheetPageSetup};
 use argos_core::worksheet_row_sizes::RowHeight;
 use std::num::NonZeroU16;
 
 const PAGE: (f64, f64) = (468.0, 648.0);
 
 fn setup() -> PageSetup {
-    PageSetup { paper: Paper::Letter, orientation: Orientation::Portrait, margins: Margins::all(72.0) }
+    let sheet = SheetPageSetup { margins: Margins::all(72.0), ..Default::default() };
+    PageSetup { sheet, ..Default::default() }
 }
 
 fn sheet(columns: Vec<ColumnData>) -> Worksheet {
@@ -57,11 +58,16 @@ fn image(ws: &Worksheet) -> Vec<String> {
 /// The pages of the PDF as SVG.
 fn pages(ws: &Worksheet) -> Vec<String> {
     let area = check(&setup()).unwrap();
-    paper_svgs(&sheet_table(ws), &setup(), area).collect::<Result<_, _>>().unwrap()
+    paper_svgs(&sheet_table(ws, &setup()), &setup(), area).collect::<Result<_, _>>().unwrap()
+}
+
+/// The table with heads, row numbers and page numbers (the printout has none of them).
+fn table_with_heads(ws: &Worksheet) -> SheetTable<'_> {
+    SheetTable::with_metrics(ws, PrintStyle::default(), &worksheet_line_height)
 }
 
 fn scene(ws: &Worksheet, page: usize) -> Scene {
-    let table = sheet_table(ws);
+    let table = table_with_heads(ws);
     let slots = table.pages(PAGE.0, PAGE.1);
     let ops = table.draw_page_on(&slots[page], slots.len(), PAGE);
     scene_of(&ops, PAGE, (0.0, 0.0), SystemFonts::shared())
@@ -155,13 +161,20 @@ fn every_text_of_a_plain_sheet_is_whole_or_marked_and_stays_in_its_cell() {
 fn row_numbers_of_six_digits_are_whole() {
     let numbers = |n: usize| sheet(vec![ColumnData::numeric(vec![1.0; n])]);
     let (small, large) = (numbers(99_999), numbers(123_456));
-    assert_eq!(sheet_table(&small).heading_extent().0, 30.0, "up to five digits nothing changes");
-    let table = sheet_table(&large);
+    assert_eq!(table_with_heads(&small).heading_extent().0, 30.0, "up to five digits nothing changes");
+    let table = table_with_heads(&large);
     assert!((30.0..40.0).contains(&table.heading_extent().0));
     let slots = table.pages(PAGE.0, PAGE.1);
     let ops = table.draw_page_on(slots.last().unwrap(), slots.len(), PAGE);
     let last = scene_of(&ops, PAGE, (0.0, 0.0), SystemFonts::shared());
     assert!(placed(&last).iter().any(|(t, _)| t.text == "123456"));
+}
+
+#[test]
+fn a_printout_has_no_room_for_row_numbers_however_long_the_sheet_is() {
+    let mut ws = sheet(vec![ColumnData::numeric(vec![1.0; 123_456])]);
+    ws.columns[0].long_name = "Potential".into();
+    assert_eq!(sheet_table(&ws, &setup()).heading_extent().0, 0.0);
 }
 
 #[test]

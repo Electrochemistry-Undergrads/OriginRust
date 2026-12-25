@@ -193,14 +193,12 @@ pub fn apply(
             }
             patch.size_pt = Some(size as f32);
         }
-        Change::Scale(factor) => {
-            if !factor.is_finite() || factor <= 0.0 {
-                return false;
-            }
+        Change::StepSize(up) => {
             let index = ws.format_index();
             visit(ws, &target, &index, |band, style| {
                 let before = style.size_pt.unwrap_or(9.0);
-                let after = ((f64::from(before) * factor).round() as f32).clamp(MIN_CELL_PT, MAX_CELL_PT);
+                let after =
+                    (crate::text_format::step_size(f64::from(before), up) as f32).clamp(MIN_CELL_PT, MAX_CELL_PT);
                 if before != after {
                     plans.push((band, CellFormat { size_pt: Some(after), ..Default::default() }));
                 }

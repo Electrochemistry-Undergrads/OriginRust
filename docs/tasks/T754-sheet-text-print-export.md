@@ -30,7 +30,8 @@ cut without a mark.
 ## Left
 
 - Origin documents that it rounds a number too wide for its cell and then shows "###"
-  (`workbook-model.md`). Argos shows "…" on screen, in print and in pictures.
+  (`workbook-model.md`). Argos shows "…" in print and pictures; the grid shows # signs by default (T59). Origin prints
+  `########` (graphing 19.8).
 - A row higher than the page is not continued on the next page.
 - Measure Origin: the print of wrapped, floating and rich text cells, and floating text at the edge of a
   page.

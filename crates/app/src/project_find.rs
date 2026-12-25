@@ -12,10 +12,13 @@
 //!   however many of its cells match. The text is found anywhere in a field, letter case ignored
 //!   unless Case Sensitive.
 
-use std::collections::HashMap;
+use std::borrow::Cow;
+use std::collections::{BTreeSet, HashMap};
 
 use argos_core::{ColumnId, Project, WindowId};
 
+use crate::actions::LabelRow;
+use crate::grid::label_text;
 use crate::panels::explorer;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -46,6 +49,113 @@ impl FindScope {
     }
 }
 
+/// A type of thing Find looks in: the groups of Origin's Select Metadata window.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Kind {
+    Folder,
+    Graph,
+    Book,
+    Sheet,
+    Notes,
+    Column,
+}
+
+/// A piece of metadata of a type, a check box of Select Metadata.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Attr {
+    Name,
+    LongName,
+    ShortName,
+    Comments,
+    Units,
+    Formula,
+    Categories,
+    Parameters,
+    UserParameters,
+    SamplingIntervals,
+    Filters,
+    InfoVariables,
+}
+
+impl Attr {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Name => "Name",
+            Self::LongName => "Long Name",
+            Self::ShortName => "Short Name",
+            Self::Comments => "Comments",
+            Self::Units => "Units",
+            Self::Formula => "F(x)",
+            Self::Categories => "Categories",
+            Self::Parameters => "Parameters",
+            Self::UserParameters => "User Parameters",
+            Self::SamplingIntervals => "Sampling Intervals",
+            Self::Filters => "Filters",
+            Self::InfoVariables => "Info Variables",
+        }
+    }
+}
+
+impl Kind {
+    pub const ALL: [Kind; 6] = [Kind::Folder, Kind::Graph, Kind::Book, Kind::Sheet, Kind::Notes, Kind::Column];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Folder => "Folder",
+            Self::Graph => "Graph",
+            Self::Book => "Book",
+            Self::Sheet => "Sheet",
+            Self::Notes => "Notes",
+            Self::Column => "Column",
+        }
+    }
+
+    /// The type's check boxes in Select Metadata, in Origin's order (the column's run over two rows of
+    /// six and five).
+    pub fn attrs(self) -> &'static [Attr] {
+        use Attr::*;
+        match self {
+            Self::Folder => &[Name, Comments, InfoVariables],
+            Self::Graph => &[LongName, ShortName, Comments],
+            Self::Book | Self::Sheet => &[LongName, ShortName, Comments, InfoVariables],
+            Self::Notes => &[ShortName, LongName, Comments],
+            Self::Column => &[
+                LongName,
+                ShortName,
+                Comments,
+                Units,
+                Formula,
+                Categories,
+                Parameters,
+                UserParameters,
+                SamplingIntervals,
+                Filters,
+                InfoVariables,
+            ],
+        }
+    }
+
+    /// Whether Argos has something to search there. It has no info variables of books, sheets and
+    /// columns, no built-in parameter rows, and its row filter belongs to a sheet, not to a column.
+    pub fn offers(self, attr: Attr) -> bool {
+        self.attrs().contains(&attr)
+            && match attr {
+                Attr::InfoVariables => self == Self::Folder,
+                Attr::Parameters | Attr::Filters => false,
+                _ => true,
+            }
+    }
+
+    /// Ticked when Find first opens, as in Origin.
+    fn on_by_default(self, attr: Attr) -> bool {
+        self.offers(attr)
+            && !matches!(
+                attr,
+                Attr::Units | Attr::Formula | Attr::Categories | Attr::SamplingIntervals | Attr::InfoVariables
+            )
+    }
+}
+
 /// The search and the parts of the project it looks at (Origin's defaults by `Default`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct FindSpec {
@@ -55,20 +165,10 @@ pub struct FindSpec {
     pub whole_word: bool,
     /// `*` any run of characters, `?` one character.
     pub wildcards: bool,
-    pub folders: bool,
-    pub folder_comments: bool,
-    pub graphs: bool,
-    pub books: bool,
-    pub sheets: bool,
-    pub sheet_comments: bool,
-    pub columns: bool,
-    /// Column attributes off by default in Origin: Units and F(x).
-    pub column_units: bool,
-    pub column_formula: bool,
+    /// The metadata searched.
+    pub include: BTreeSet<(Kind, Attr)>,
     pub data_cells: bool,
     pub graph_text: bool,
-    /// Notes window names and comments.
-    pub notes_metadata: bool,
     /// Notes window text, cell notes and sticky notes.
     pub notes_content: bool,
 }
@@ -81,18 +181,12 @@ impl Default for FindSpec {
             case_sensitive: false,
             whole_word: false,
             wildcards: false,
-            folders: true,
-            folder_comments: true,
-            graphs: true,
-            books: true,
-            sheets: true,
-            sheet_comments: true,
-            columns: true,
-            column_units: false,
-            column_formula: false,
+            include: Kind::ALL
+                .iter()
+                .flat_map(|&k| k.attrs().iter().filter(move |&&a| k.on_by_default(a)).map(move |&a| (k, a)))
+                .collect(),
             data_cells: false,
             graph_text: true,
-            notes_metadata: true,
             notes_content: true,
         }
     }
@@ -123,12 +217,43 @@ impl FindTarget {
 pub struct FindHit {
     pub range: String,
     pub element: &'static str,
-    pub attribute: &'static str,
+    /// `Info Variables : name` names the variable.
+    pub attribute: Cow<'static, str>,
     pub folder: String,
     pub target: FindTarget,
 }
 
 impl FindSpec {
+    pub fn has(&self, kind: Kind, attr: Attr) -> bool {
+        self.include.contains(&(kind, attr))
+    }
+
+    pub fn set(&mut self, kind: Kind, attr: Attr, on: bool) {
+        if on && kind.offers(attr) {
+            self.include.insert((kind, attr));
+        } else {
+            self.include.remove(&(kind, attr));
+        }
+    }
+
+    /// The type's check box: ticked, clear, or mixed (`None`) as some of its boxes are.
+    pub fn group(&self, kind: Kind) -> Option<bool> {
+        let on = kind.attrs().iter().filter(|&&a| self.has(kind, a)).count();
+        match on {
+            0 => Some(false),
+            n if n == kind.attrs().len() => Some(true),
+            _ => None,
+        }
+    }
+
+    /// A click on the type's check box: clears it when everything Argos offers is ticked, else ticks all.
+    pub fn toggle_group(&mut self, kind: Kind) {
+        let on = !kind.attrs().iter().all(|&a| !kind.offers(a) || self.has(kind, a));
+        for &a in kind.attrs() {
+            self.set(kind, a, on);
+        }
+    }
+
     /// Whether `field` contains the text (as the options ask).
     pub fn matches(&self, field: &str) -> bool {
         if self.text.is_empty() || field.is_empty() {
@@ -192,18 +317,27 @@ pub fn find_in_project(project: &Project, spec: &FindSpec, active_folder: &[usiz
                 window_folders.entry(id).or_insert((path.as_slice(), folder.name.as_str()));
             }
         }
-        if spec.folders && spec.within.includes_path(path, active_folder) {
-            for (attribute, value, enabled) in
-                [("Name", folder.name.as_str(), true), ("Comments", folder.comments.as_str(), spec.folder_comments)]
-            {
-                if enabled && spec.matches(value) {
-                    hits.push(FindHit {
-                        range: range.clone(),
-                        element: "Folder",
-                        attribute,
-                        folder: folder.name.clone(),
-                        target: FindTarget::Folder(path.clone()),
-                    });
+        if spec.within.includes_path(path, active_folder) {
+            let mut push = |attribute: Cow<'static, str>| {
+                hits.push(FindHit {
+                    range: range.clone(),
+                    element: "Folder",
+                    attribute,
+                    folder: folder.name.clone(),
+                    target: FindTarget::Folder(path.clone()),
+                });
+            };
+            for (attr, value) in [(Attr::Name, &folder.name), (Attr::Comments, &folder.comments)] {
+                if spec.has(Kind::Folder, attr) && spec.matches(value) {
+                    push(attr.label().into());
+                }
+            }
+            // The User Tree's values (Origin searches the value, not the name or the label).
+            if spec.has(Kind::Folder, Attr::InfoVariables) {
+                for node in argos_core::folder_info::leaves(&folder.user_tree) {
+                    if spec.matches(&node.value) {
+                        push(format!("Info Variables : {}", node.name).into());
+                    }
                 }
             }
         }
@@ -213,17 +347,19 @@ pub fn find_in_project(project: &Project, spec: &FindSpec, active_folder: &[usiz
         spec.within.includes_path(path, active_folder).then_some(name)
     };
     for (g, folder) in project.graphs().filter_map(|g| folder_for(g.id).map(|folder| (g, folder))) {
-        if spec.graphs {
-            for (attr, text) in [("Short Name", g.name.as_str()), ("Long Name", g.long_name.as_str())] {
-                if spec.matches(text) {
-                    hits.push(FindHit {
-                        range: format!("[{}]", g.name),
-                        element: "Graph",
-                        attribute: attr,
-                        folder: folder.to_string(),
-                        target: FindTarget::Window(g.id),
-                    });
-                }
+        for (attr, text) in [
+            (Attr::ShortName, g.name.as_str()),
+            (Attr::LongName, g.long_name.as_str()),
+            (Attr::Comments, project.window_comments(g.id)),
+        ] {
+            if spec.has(Kind::Graph, attr) && spec.matches(text) {
+                hits.push(FindHit {
+                    range: format!("[{}]", g.name),
+                    element: "Graph",
+                    attribute: attr.label().into(),
+                    folder: folder.to_string(),
+                    target: FindTarget::Window(g.id),
+                });
             }
         }
         // Sticky notes (T421) are searched with the notes.
@@ -231,7 +367,7 @@ pub fn find_in_project(project: &Project, spec: &FindSpec, active_folder: &[usiz
             hits.push(FindHit {
                 range: format!("[{}]", g.name),
                 element: "Graph",
-                attribute: "Sticky Note",
+                attribute: "Sticky Note".into(),
                 folder: folder.to_string(),
                 target: FindTarget::Window(g.id),
             });
@@ -245,7 +381,7 @@ pub fn find_in_project(project: &Project, spec: &FindSpec, active_folder: &[usiz
                         hits.push(FindHit {
                             range: at(code),
                             element: "Graph",
-                            attribute: "Axis Title",
+                            attribute: "Axis Title".into(),
                             folder: folder.to_string(),
                             target: FindTarget::Window(g.id),
                         });
@@ -255,7 +391,7 @@ pub fn find_in_project(project: &Project, spec: &FindSpec, active_folder: &[usiz
                     hits.push(FindHit {
                         range: at("Legend"),
                         element: "Graph",
-                        attribute: "Legend",
+                        attribute: "Legend".into(),
                         folder: folder.to_string(),
                         target: FindTarget::Window(g.id),
                     });
@@ -265,7 +401,7 @@ pub fn find_in_project(project: &Project, spec: &FindSpec, active_folder: &[usiz
                         hits.push(FindHit {
                             range: at(&format!("Text{}", k + 1)),
                             element: "Graph",
-                            attribute: "Text",
+                            attribute: "Text".into(),
                             folder: folder.to_string(),
                             target: FindTarget::Window(g.id),
                         });
@@ -275,24 +411,26 @@ pub fn find_in_project(project: &Project, spec: &FindSpec, active_folder: &[usiz
         }
     }
     for (b, folder) in project.workbooks().filter_map(|b| folder_for(b.id).map(|folder| (b, folder))) {
-        if spec.books {
-            for (attr, text) in [("Short Name", b.name.as_str()), ("Long Name", b.long_name.as_str())] {
-                if spec.matches(text) {
-                    hits.push(FindHit {
-                        range: format!("[{}]", b.name),
-                        element: "Book",
-                        attribute: attr,
-                        folder: folder.to_string(),
-                        target: FindTarget::Window(b.id),
-                    });
-                }
+        for (attr, text) in [
+            (Attr::ShortName, b.name.as_str()),
+            (Attr::LongName, b.long_name.as_str()),
+            (Attr::Comments, project.window_comments(b.id)),
+        ] {
+            if spec.has(Kind::Book, attr) && spec.matches(text) {
+                hits.push(FindHit {
+                    range: format!("[{}]", b.name),
+                    element: "Book",
+                    attribute: attr.label().into(),
+                    folder: folder.to_string(),
+                    target: FindTarget::Window(b.id),
+                });
             }
         }
         if spec.notes_content && b.sticky.as_ref().is_some_and(|n| spec.matches(&n.text)) {
             hits.push(FindHit {
                 range: format!("[{}]", b.name),
                 element: "Book",
-                attribute: "Sticky Note",
+                attribute: "Sticky Note".into(),
                 folder: folder.to_string(),
                 target: FindTarget::Window(b.id),
             });
@@ -300,28 +438,26 @@ pub fn find_in_project(project: &Project, spec: &FindSpec, active_folder: &[usiz
         for (si, s) in b.sheets.iter().enumerate() {
             if spec.notes_content && s.sticky.as_ref().is_some_and(|n| spec.matches(&n.text)) {
                 hits.push(FindHit {
-                    range: format!("[{}]{}", b.name, s.name),
+                    range: format!("[{}]{}!", b.name, s.name),
                     element: "Sheet",
-                    attribute: "Sticky Note",
+                    attribute: "Sticky Note".into(),
                     folder: folder.to_string(),
                     target: FindTarget::Sheet { book: b.id, sheet: si },
                 });
             }
-            if spec.sheets {
-                for (attr, text, enabled) in [
-                    ("Short Name", s.name.as_str(), true),
-                    ("Long Name", s.long_name.as_str(), true),
-                    ("Comments", s.comments.as_str(), spec.sheet_comments),
-                ] {
-                    if enabled && spec.matches(text) {
-                        hits.push(FindHit {
-                            range: format!("[{}]{}", b.name, s.name),
-                            element: "Sheet",
-                            attribute: attr,
-                            folder: folder.to_string(),
-                            target: FindTarget::Sheet { book: b.id, sheet: si },
-                        });
-                    }
+            for (attr, text) in [
+                (Attr::ShortName, s.name.as_str()),
+                (Attr::LongName, s.long_name.as_str()),
+                (Attr::Comments, s.comments.as_str()),
+            ] {
+                if spec.has(Kind::Sheet, attr) && spec.matches(text) {
+                    hits.push(FindHit {
+                        range: format!("[{}]{}!", b.name, s.name),
+                        element: "Sheet",
+                        attribute: attr.label().into(),
+                        folder: folder.to_string(),
+                        target: FindTarget::Sheet { book: b.id, sheet: si },
+                    });
                 }
             }
             for c in &s.columns {
@@ -330,32 +466,37 @@ pub fn find_in_project(project: &Project, spec: &FindSpec, active_folder: &[usiz
                 } else {
                     format!("[{}]{}!{}\"{}\"", b.name, s.name, c.short_name, c.long_name)
                 };
-                let mut push = |attribute| {
+                let mut push = |attribute: &'static str| {
                     hits.push(FindHit {
                         range: range.clone(),
                         element: "Column",
-                        attribute,
+                        attribute: attribute.into(),
                         folder: folder.to_string(),
                         target: FindTarget::Column { book: b.id, sheet: si, column: c.id },
                     });
                 };
-                if spec.columns {
-                    let formula = c.formula.clone().unwrap_or_default();
-                    let mut fields: Vec<(&'static str, &str, bool)> = vec![
-                        ("Short Name", c.short_name.as_str(), true),
-                        ("Long Name", c.long_name.as_str(), true),
-                        ("Comments", c.comments.as_str(), true),
-                        ("Units", c.units.as_str(), spec.column_units),
-                        ("F(x)", formula.as_str(), spec.column_formula),
-                    ];
-                    fields.extend(c.params.values().map(|v| ("User Parameters", v.as_str(), true)));
-                    let mut seen = Vec::new();
-                    for (attr, text, on) in fields {
-                        if on && !seen.contains(&attr) && spec.matches(text) {
-                            seen.push(attr);
-                            push(attr);
-                        }
+                let on = |attr| spec.has(Kind::Column, attr);
+                let formula = c.formula.as_deref().unwrap_or_default();
+                for (attr, text) in [
+                    (Attr::ShortName, c.short_name.as_str()),
+                    (Attr::LongName, c.long_name.as_str()),
+                    (Attr::Comments, c.comments.as_str()),
+                    (Attr::Units, c.units.as_str()),
+                    (Attr::Formula, formula),
+                ] {
+                    if on(attr) && spec.matches(text) {
+                        push(attr.label());
                     }
+                }
+                if on(Attr::UserParameters) && c.params.values().any(|v| spec.matches(v)) {
+                    push("User Parameters");
+                }
+                // The text of the Sampling Interval and Categories label rows.
+                if on(Attr::SamplingIntervals) && spec.matches(&label_text(c, &LabelRow::SamplingInterval)) {
+                    push("Sampling Interval");
+                }
+                if on(Attr::Categories) && spec.matches(&c.categories_text()) {
+                    push("Categories");
                 }
                 if spec.data_cells && (0..c.len()).any(|r| spec.matches(&c.cell_text(r))) {
                     push("Data Cells");
@@ -375,7 +516,7 @@ pub fn find_in_project(project: &Project, spec: &FindSpec, active_folder: &[usiz
                                 note.row.saturating_add(1)
                             ),
                             element: "Cell",
-                            attribute: "Note",
+                            attribute: "Note".into(),
                             folder: folder.to_string(),
                             target: FindTarget::Cell { book: b.id, sheet: si, column: note.column, row: note.row },
                         });
@@ -384,23 +525,21 @@ pub fn find_in_project(project: &Project, spec: &FindSpec, active_folder: &[usiz
             }
         }
     }
-    if spec.notes_metadata || spec.notes_content {
-        for (n, folder) in project.notes().filter_map(|n| folder_for(n.id).map(|folder| (n, folder))) {
-            for (attr, text, enabled) in [
-                ("Short Name", n.name.as_str(), spec.notes_metadata),
-                ("Long Name", n.long_name.as_str(), spec.notes_metadata),
-                ("Comments", project.window_comments(n.id), spec.notes_metadata),
-                ("Text", n.text.as_str(), spec.notes_content),
-            ] {
-                if enabled && spec.matches(text) {
-                    hits.push(FindHit {
-                        range: format!("[{}]", n.name),
-                        element: "Notes",
-                        attribute: attr,
-                        folder: folder.to_string(),
-                        target: FindTarget::Window(n.id),
-                    });
-                }
+    for (n, folder) in project.notes().filter_map(|n| folder_for(n.id).map(|folder| (n, folder))) {
+        for (attribute, text, enabled) in [
+            ("Short Name", n.name.as_str(), spec.has(Kind::Notes, Attr::ShortName)),
+            ("Long Name", n.long_name.as_str(), spec.has(Kind::Notes, Attr::LongName)),
+            ("Comments", project.window_comments(n.id), spec.has(Kind::Notes, Attr::Comments)),
+            ("Text", n.text.as_str(), spec.notes_content),
+        ] {
+            if enabled && spec.matches(text) {
+                hits.push(FindHit {
+                    range: format!("[{}]", n.name),
+                    element: "Notes",
+                    attribute: attribute.into(),
+                    folder: folder.to_string(),
+                    target: FindTarget::Window(n.id),
+                });
             }
         }
     }
@@ -439,7 +578,23 @@ mod tests {
     }
 
     fn find(p: &Project, spec: FindSpec) -> Vec<(String, &'static str, &'static str)> {
-        find_in_project(p, &spec, &[]).into_iter().map(|h| (h.range, h.element, h.attribute)).collect()
+        let plain = |a: Cow<'static, str>| match a {
+            Cow::Borrowed(a) => a,
+            Cow::Owned(a) => &*a.leak(),
+        };
+        find_in_project(p, &spec, &[]).into_iter().map(|h| (h.range, h.element, plain(h.attribute))).collect()
+    }
+
+    /// The defaults for `t` with these boxes of Select Metadata set.
+    fn with(t: &str, boxes: &[(Kind, Attr)], on: bool) -> FindSpec {
+        let mut spec = text(t);
+        boxes.iter().for_each(|&(k, a)| spec.set(k, a, on));
+        spec
+    }
+
+    fn without_type(mut spec: FindSpec, kind: Kind) -> FindSpec {
+        spec.include.retain(|(k, _)| *k != kind);
+        spec
     }
 
     fn text(t: &str) -> FindSpec {
@@ -488,12 +643,9 @@ mod tests {
             find(&p, FindSpec { notes_content: false, ..text("reviewed") }),
             [(format!("[{name}]"), "Notes", "Comments")]
         );
-        assert!(find(&p, FindSpec { notes_metadata: false, ..text("lab") }).is_empty());
-        assert!(find(&p, FindSpec { notes_metadata: false, ..text("reviewed") }).is_empty());
-        assert_eq!(
-            find(&p, FindSpec { notes_metadata: false, ..text("drifted") }),
-            [(format!("[{name}]"), "Notes", "Text")]
-        );
+        assert!(find(&p, without_type(text("lab"), Kind::Notes)).is_empty());
+        assert!(find(&p, without_type(text("reviewed"), Kind::Notes)).is_empty());
+        assert_eq!(find(&p, without_type(text("drifted"), Kind::Notes)), [(format!("[{name}]"), "Notes", "Text")]);
     }
 
     #[test]
@@ -512,7 +664,7 @@ mod tests {
         let (gn, bn) = (p.graph(g).unwrap().name.clone(), p.workbook(b).unwrap().name.clone());
         assert_eq!(
             find(&p, text("fit")),
-            [(format!("[{gn}]"), "Graph", "Sticky Note"), (format!("[{bn}]Sheet1"), "Sheet", "Sticky Note")]
+            [(format!("[{gn}]"), "Graph", "Sticky Note"), (format!("[{bn}]Sheet1!"), "Sheet", "Sticky Note")]
         );
         assert_eq!(find(&p, text("raw data")), [(format!("[{bn}]"), "Book", "Sticky Note")]);
         assert!(find(&p, FindSpec { notes_content: false, ..text("fit") }).is_empty());
@@ -525,7 +677,7 @@ mod tests {
         assert_eq!(find(&p, text("Graph")), [(format!("[{g}]"), "Graph", "Short Name")]);
         // Units are off by default in Origin's Select Metadata, so "mA" finds nothing but the axis title.
         assert!(find(&p, text("mA")).iter().all(|h| h.2 == "Axis Title"));
-        let with_units = FindSpec { column_units: true, ..text("mA") };
+        let with_units = with("mA", &[(Kind::Column, Attr::Units)], true);
         assert!(find(&p, with_units).iter().any(|h| h.2 == "Units"));
         // Data in Cells: one hit for the column, not per cell.
         assert!(find(&p, text("30")).is_empty(), "off by default");
@@ -549,9 +701,10 @@ mod tests {
         assert_eq!(hits[1].attribute, "Comments");
         assert_eq!(hits[1].element, "Sheet");
         assert_eq!(hits[1].target, FindTarget::Sheet { book, sheet: 1 });
-        let names = FindSpec { sheet_comments: false, ..spec.clone() };
+        let mut names = spec.clone();
+        names.set(Kind::Sheet, Attr::Comments, false);
         assert_eq!(find_in_project(&p, &names, &[]), hits[..1]);
-        let no_sheets = FindSpec { sheets: false, ..spec };
+        let no_sheets = without_type(spec, Kind::Sheet);
         assert!(find_in_project(&p, &no_sheets, &[]).is_empty());
     }
 
@@ -624,17 +777,93 @@ mod tests {
             ["Survey", "QC", "QC", "Repeat", "Other"],
         );
         assert_eq!(all[0].target, FindTarget::Folder(vec![]));
-        assert_eq!((&*all[1].range, all[1].element, all[1].attribute), ("/Survey/QC/", "Folder", "Name"));
+        assert_eq!((&*all[1].range, all[1].element, &*all[1].attribute), ("/Survey/QC/", "Folder", "Name"));
         assert_eq!(all[2].attribute, "Comments");
         assert_eq!(all[2].target, FindTarget::Folder(vec![0]));
         let active = FindSpec { within: FindScope::ActiveFolder, ..spec.clone() };
         assert_eq!(find_in_project(&p, &active, &[0]), all[1..3]);
         let subtree = FindSpec { within: FindScope::ActiveFolderAndSubfolders, ..spec.clone() };
         assert_eq!(find_in_project(&p, &subtree, &[0]), all[1..4]);
-        let names = FindSpec { folder_comments: false, ..spec.clone() };
+        let mut names = spec.clone();
+        names.set(Kind::Folder, Attr::Comments, false);
         assert_eq!(find_in_project(&p, &names, &[]), all[1..2]);
-        let disabled = FindSpec { folders: false, ..spec };
+        let disabled = without_type(spec, Kind::Folder);
         assert!(find_in_project(&p, &disabled, &[]).is_empty());
+    }
+
+    #[test]
+    fn folder_info_variables_match_the_value_of_a_user_tree_node() {
+        use argos_core::folder_info::{NodeKind, TreeNode};
+        use argos_core::project::Folder;
+
+        let mut p = Project::new();
+        let node = TreeNode {
+            name: "zqfovar".into(),
+            label: "zqfolabel".into(),
+            value: "zqfoval".into(),
+            ..TreeNode::default()
+        };
+        let section =
+            TreeNode { name: "zqsec".into(), kind: NodeKind::Branch, children: vec![node], ..TreeNode::default() };
+        p.root.folders.push(Folder { name: "SubF".into(), user_tree: vec![section], ..Folder::default() });
+        // off by default
+        assert!(find(&p, text("zqfoval")).is_empty());
+        let info = |t| with(t, &[(Kind::Folder, Attr::InfoVariables)], true);
+        let range = format!("/{}/SubF/", p.root.name);
+        assert_eq!(find(&p, info("zqfoval")), [(range, "Folder", "Info Variables : zqfovar")]);
+        for name_only in ["zqfovar", "zqfolabel", "zqsec"] {
+            assert!(find(&p, info(name_only)).is_empty(), "{name_only}");
+        }
+    }
+
+    #[test]
+    fn sampling_categories_and_window_comments_are_searched_when_ticked() {
+        let mut p = project();
+        let book = p.workbooks().next().unwrap().id;
+        let graph = p.graphs().next().unwrap().id;
+        let y = p.workbooks().next().unwrap().sheets[0].columns[1].id;
+        let c = p.column_mut(y).unwrap();
+        c.sampling = Some(argos_core::sampling::SamplingInterval {
+            x0: 7777.0,
+            inc: 3333.0,
+            long_name: "zqln".into(),
+            units: "zqun".into(),
+        });
+        c.categorical = true;
+        p.set_window_comments(book, "zqbook");
+        p.set_window_comments(graph, "zqgraph");
+        // Without the graph's hits: its axis title is drawn from the sampling.
+        let attribute = |spec: FindSpec| {
+            let hits = find(&p, spec).into_iter().filter(|h| h.2 != "Axis Title");
+            hits.map(|h| (h.1, h.2)).collect::<Vec<_>>()
+        };
+        assert_eq!(attribute(text("zqbook")), [("Book", "Comments")]);
+        assert_eq!(attribute(text("zqgraph")), [("Graph", "Comments")]);
+        // Sampling Intervals and Categories are off by default, as in Origin.
+        for t in ["7777", "3333", "zqun", "40"] {
+            assert!(attribute(text(t)).is_empty(), "{t}");
+        }
+        let sampling = |t| with(t, &[(Kind::Column, Attr::SamplingIntervals)], true);
+        for t in ["7777", "3333", "zqun"] {
+            assert_eq!(attribute(sampling(t)), [("Column", "Sampling Interval")], "{t}");
+        }
+        assert!(attribute(sampling("zqln")).is_empty(), "not the sampling's long name");
+        let categories = with("40", &[(Kind::Column, Attr::Categories)], true);
+        assert_eq!(attribute(categories), [("Column", "Categories")]);
+    }
+
+    #[test]
+    fn a_types_box_is_mixed_by_default_where_origins_is() {
+        let mut spec = FindSpec::default();
+        let shown: Vec<_> = Kind::ALL.iter().map(|&k| spec.group(k)).collect();
+        // Folder, Graph, Book, Sheet, Notes, Column
+        assert_eq!(shown, [None, Some(true), None, None, Some(true), None]);
+        spec.toggle_group(Kind::Book);
+        assert_eq!(spec.group(Kind::Book), Some(false), "all that can be ticked was");
+        spec.toggle_group(Kind::Book);
+        assert_eq!(spec.group(Kind::Book), None, "Info Variables stays off");
+        spec.set(Kind::Book, Attr::InfoVariables, true);
+        assert!(!spec.has(Kind::Book, Attr::InfoVariables), "nothing to search there");
     }
 
     #[test]

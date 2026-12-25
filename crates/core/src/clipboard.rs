@@ -66,7 +66,7 @@ pub struct PasteReport {
 }
 
 /// The shortest text that reads back as exactly this number, without a useless ".0".
-fn full_text(x: f64) -> String {
+pub(crate) fn full_text(x: f64) -> String {
     let text = format!("{x:?}");
     text.strip_suffix(".0").map(str::to_string).unwrap_or(text)
 }

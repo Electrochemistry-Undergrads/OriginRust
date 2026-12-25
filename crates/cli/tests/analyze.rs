@@ -1521,11 +1521,44 @@ fn crosstab_counts_percents_and_tests() {
     let (ok, out, err) = argos(&["analyze", "crosstab", rabbits.to_str().unwrap(), "--y", "A,B,C,D", "--layer"]);
     assert!(ok, "{err}");
     assert!(out.contains("Cochran-Mantel-Haenszel over the 5 levels") && out.contains("3.929"), "{out}");
+    // A table for each layer and the total.
+    // Two layers have an empty margin, where Origin gives no Breslow-Day test.
+    assert!(
+        out.contains("D = p2: 12 rows, 2 x 2 table") && out.contains("no Breslow-Day test (an empty margin"),
+        "{out}"
+    );
     // There is no X column to limit: refused before anything runs.
     let (ok, _, err) = argos(&["analyze", "crosstab", path.to_str().unwrap(), "--y", "A,B", "--x-range", "1:3"]);
     assert!(!ok && err.contains("no X column to limit") && err.contains("--rows"), "{err}");
     let (ok, out, err) = argos(&["analyze", "crosstab", path.to_str().unwrap(), "--y", "A,B", "--rows", "1:6"]);
     assert!(ok && out.contains("Crosstab1"), "{err}");
+}
+
+#[test]
+fn crosstab_measures_of_association_and_the_contingency_table_input() {
+    let dir = scratch("crosstab-assoc");
+    let path = dir.join("counts.csv");
+    std::fs::write(&path, "p,12,5,2\nq,3,9,8\n").unwrap();
+    let export = dir.join("out.csv");
+    let file = path.to_str().unwrap();
+    // One column of counts for each level; the numbers of crates/calc/tests/crosstab_association_reference.rs.
+    let base = ["analyze", "crosstab", file, "--y", "A,B,C,D", "--contingency"];
+    let more = ["--association", "gamma,ucoeff", "--contribution", "--export", export.to_str().unwrap()];
+    let (ok, out, err) = argos(&[&base[..], &more[..]].concat());
+    assert!(ok, "{err}");
+    assert!(out.contains("Gamma = 0.7244") && out.contains("Uncertainty Coefficient R|C = 0.1993"), "{out}");
+    assert!(!out.contains("Phi ="), "only the chosen measures: {out}");
+    let exported = std::fs::read_to_string(&export).unwrap();
+    for part in ["Measure of Association", "Asymptotic SE", "Contribution to Chi-Square", "0.1489465449566"] {
+        assert!(exported.contains(part), "{part} in {exported}");
+    }
+    let (ok, out, _) = argos(&[&base[..], &["--association", "all"]].concat());
+    assert!(ok && out.contains("Phi =") && out.contains("Lambda Symmetric ="), "{out}");
+    // Without the measures the report is the plain one.
+    let (ok, out, _) = argos(&base);
+    assert!(ok && !out.contains("Measures of association"), "{out}");
+    let (ok, _, err) = argos(&["analyze", "crosstab", file, "--y", "A,B", "--contingency"]);
+    assert!(!ok && err.contains("at least two columns of counts"), "{err}");
 }
 
 #[test]
@@ -3246,11 +3279,17 @@ fn rmanova_reports_origins_one_way_tables_and_refuses_what_it_cannot_do() {
     let (ok, out, err) = argos(&["analyze", "rmanova", file, "--y", "level,y,subject", "--comparison", "none"]);
     assert!(ok && !out.contains("means comparison"), "{out}{err}");
 
-    // Two columns are too few, Dunnett and the interaction of a one-way design are refused.
+    // Dunnett against the second level; a control past the last level is refused.
+    let (ok, out, err) =
+        argos(&["analyze", "rmanova", file, "--y", "level,y,subject", "--comparison", "dunnett", "--control", "2"]);
+    assert!(ok && out.contains("Dunnett: every other level against the control"), "{out}{err}");
+    let (ok, _, err) =
+        argos(&["analyze", "rmanova", file, "--y", "level,y,subject", "--comparison", "dunnett", "--control", "5"]);
+    assert!(!ok && err.contains("control level"), "{err}");
+
+    // Two columns are too few, and the interaction of a one-way design is refused.
     let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "level,y"]);
     assert!(!ok && err.contains("FACTOR,DATA,SUBJECT"), "{err}");
-    let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "level,y,subject", "--comparison", "dunnett"]);
-    assert!(!ok && err.contains("Dunnett"), "{err}");
     let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "level,y,subject", "--interaction"]);
     assert!(!ok && err.contains("two-way"), "{err}");
     let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "level,y,subject", "--x-range", "1:3"]);
@@ -3588,7 +3627,8 @@ fn xps_line_and_min_max_baselines_run_from_the_command_line() {
     }
     // The peak goals subtract the snapped baseline: the peak has its own height and area.
     let (ok, stdout, stderr, _) = run(&["--baseline", "shirley", "--integrate", "--direction", "positive"]);
-    assert!(ok && stdout.contains("12.53"), "10 sqrt(pi / 2) = 12.533: {stdout} {stderr}");
+    // (Between Origin's markers, which leave out the last 0.05 % of the tails.)
+    assert!(ok && stdout.contains("12.527"), "10 sqrt(pi / 2) = 12.533: {stdout} {stderr}");
     let (ok, stdout, stderr, _) = run(&["--baseline", "tougaard", "--baseline-goal", "subtract"]);
     assert!(ok && stdout.contains("Tougaard, k = "), "{stdout} {stderr}");
     let given = ["--baseline", "tougaard", "--baseline-goal", "create", "--tougaard-parameter", "2866"];

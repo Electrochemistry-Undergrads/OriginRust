@@ -117,6 +117,8 @@ fn common_scale_reserves_average_space_for_an_unoccupied_row_or_column() {
     let options = MergeOptions {
         rows: Some(2),
         cols: Some(5),
+        // Blank layers stand in their cells only without "Treat Each Source Graph as a Unit".
+        group_sources: false,
         add_extra_layers: true,
         common_x_spans: Some(vec![50.0, 30.0, 20.0, 60.0]),
         common_y_spans: Some(vec![30.0, 80.0, 60.0, 20.0]),
@@ -207,13 +209,14 @@ fn extra_layers_fill_unused_cells_without_counting_linked_layers_as_sources() {
     assert_eq!(without.layers.len(), 4);
     assert_eq!(merged.layers[..4], without.layers);
     assert_eq!(merged.layers.len(), 7);
-    let frames = with.layout(sources.len()).frames().unwrap();
-    for (layer, frame) in merged.layers[4..].iter().zip(&frames[3..]) {
-        assert_eq!(&layer.frame, frame);
+    for layer in &merged.layers[4..] {
+        // Origin: 17.92, 11.58, 68.19 x 71.82 percent of the merged page, for every blank layer.
+        assert_pct(&layer.frame, 17.91, 11.58, 68.16, 71.83);
         assert!(layer.link.is_none() && layer.plots.is_empty() && layer.labels.is_empty());
         assert!(layer.x_axis.min.is_none() && layer.x_axis.max.is_none());
         assert!(layer.y_axis.min.is_none() && layer.y_axis.max.is_none());
-        assert!(close(layer.x_axis.tick_font.size_pt, 18.0 * 0.36, 1e-9));
+        // Origin: layer.factor 1, as a layer of that size takes.
+        assert!(close(layer.x_axis.tick_font.size_pt, 18.0, 1e-9));
     }
     let no_arrange = MergeOptions { rearrange: false, ..with.clone() };
     assert_eq!(merge_graphs(&source_graphs, &no_arrange).unwrap().layers.len(), 4);

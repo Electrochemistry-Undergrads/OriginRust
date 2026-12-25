@@ -5,7 +5,6 @@ use crate::fonts::FixedMetrics;
 use argos_core::cellformat::{CellFormat, FormatTarget, HAlign};
 use argos_core::column::{Column, ColumnData, Designation};
 use argos_core::ids::ColumnId;
-use argos_core::page_setup::{Margins, Orientation, Paper};
 use argos_core::worksheet_row_sizes::RowHeight;
 use std::num::NonZeroU16;
 
@@ -221,7 +220,7 @@ fn a_switch_that_is_off_changes_nothing() {
     let off = CellFormat { rich_text: Some(false), float: Some(false), wrap: Some(false), ..Default::default() };
     let off = sheet(LONG, off, None);
     assert_eq!(sheet_image_svg(&plain).unwrap(), sheet_image_svg(&off).unwrap());
-    let setup = PageSetup { paper: Paper::Letter, orientation: Orientation::Portrait, margins: Margins::all(72.0) };
+    let setup = PageSetup::default();
     assert_eq!(render_sheet_emf_pages(&plain, &setup).unwrap(), render_sheet_emf_pages(&off, &setup).unwrap());
 }
 
@@ -245,10 +244,11 @@ fn every_kind_of_worksheet_picture_shows_the_lines() {
     assert!(sheet_image_pdf(&ws).unwrap().starts_with(b"%PDF"));
     // A picture of the selected cells: what stands beside the cell in the picture counts.
     let float = sheet("several words that run on", float_on(), None);
-    let area = SheetImageSelection { columns: [ColumnId(1)].into(), rows: 0..1 };
+    let area = SheetImageSelection { columns: [ColumnId(1)].into(), rows: 0..1, only_rows: None, label_rows: false };
     let svg = String::from_utf8(sheet_selection_image_bytes(&float, &area, "svg", 96.0).unwrap()).unwrap();
     assert!(svg.contains("…</text>"), "{svg}");
-    let area = SheetImageSelection { columns: [1, 2, 3].map(ColumnId).into(), rows: 0..1 };
+    let area =
+        SheetImageSelection { columns: [1, 2, 3].map(ColumnId).into(), rows: 0..1, only_rows: None, label_rows: false };
     let svg = String::from_utf8(sheet_selection_image_bytes(&float, &area, "svg", 96.0).unwrap()).unwrap();
     assert!(svg.contains(">several words that run on</text>"), "{svg}");
 }

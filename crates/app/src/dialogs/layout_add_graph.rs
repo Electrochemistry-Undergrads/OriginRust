@@ -1,5 +1,5 @@
 //! Layout > Add Graph... and Add Worksheet... (T237): choose a graph, or a worksheet, of the
-//! project; OK puts its picture on the page in the next free cell, as one undo step.
+//! project; after OK a click or a drag on the page places its picture, as in Origin.
 
 use crate::buttons::PushButton as _;
 use argos_core::layout_page::LayoutContent;
@@ -9,7 +9,8 @@ use eframe::egui;
 pub enum Outcome {
     Open,
     Closed,
-    Done,
+    /// OK: this waits for its place on the page.
+    Place(LayoutContent),
 }
 
 pub struct LayoutAddGraph {
@@ -18,19 +19,6 @@ pub struct LayoutAddGraph {
     pub sheets: bool,
     pub choices: Vec<(LayoutContent, String)>,
     pub pick: usize,
-}
-
-/// Adds the picture of `content` (a graph or a sheet) to `layout` as one undo step.
-pub fn add_item(doc: &mut Document, layout: WindowId, content: LayoutContent) -> Result<(), String> {
-    let aspect = argos_plot::layout_item_aspect(doc.project(), &content).ok_or("the window is gone")?;
-    let label = match content {
-        LayoutContent::Sheet { .. } => "Add worksheet to layout",
-        _ => "Add graph to layout",
-    };
-    doc.edit(label, |p| {
-        p.layout_mut(layout).ok_or("the layout page is gone")?.add(content, aspect);
-        Ok::<_, String>(())
-    })
 }
 
 impl LayoutAddGraph {
@@ -84,10 +72,7 @@ impl LayoutAddGraph {
             return Outcome::Closed;
         }
         if ok && let Some((content, _)) = self.choices.get(self.pick) {
-            return match add_item(doc, self.layout, content.clone()) {
-                Ok(()) => Outcome::Done,
-                Err(_) => Outcome::Closed,
-            };
+            return Outcome::Place(content.clone());
         }
         Outcome::Open
     }

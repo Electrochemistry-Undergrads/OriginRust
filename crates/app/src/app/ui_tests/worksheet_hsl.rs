@@ -23,6 +23,37 @@ fn channel(h: &mut Harness<'static, ArgosApp>, label: &str, value: &str) {
 }
 
 #[test]
+fn a_typed_rgb_value_above_255_shows_255_and_takes_the_value_mod_256() {
+    // Origin (2026-12-23): 10, 20, 300 is the colour (10, 20, 44) until another field is edited.
+    let mut h = start_sheet("worksheet-rgb-over");
+    let b = sheet(&h).column_by_name("B").unwrap().id;
+    custom(&mut h, false);
+    for (label, value) in [("Red", "10"), ("Green", "20"), ("Blue", "300")] {
+        channel(&mut h, label, value);
+    }
+    let field = |h: &Harness<'static, ArgosApp>, label: &str| {
+        h.get_by_label(&format!("Worksheet color: {label}")).accesskit_node().value().unwrap()
+    };
+    assert_eq!(field(&h, "Blue"), "255");
+    assert_eq!(field(&h, "Luminance"), "27");
+    channel(&mut h, "Green", "30");
+    assert_eq!(field(&h, "Luminance"), "133", "blue is 255 again");
+    // Rewriting the field puts the caret at its start, as in Origin: "007" reads as 70.
+    click(&mut h, "Worksheet color: Blue");
+    ctrl(&mut h, egui::Key::A);
+    for digit in ["0", "0", "7"] {
+        h.event(egui::Event::Text(digit.into()));
+        settle(&mut h);
+    }
+    assert_eq!(field(&h, "Blue"), "70");
+    for (label, value) in [("Green", "20"), ("Blue", "300")] {
+        channel(&mut h, label, value);
+    }
+    click(&mut h, "OK");
+    assert_eq!(sheet(&h).cell_format_at(b, 1).text_color, Some(argos_core::Color::rgb(10, 20, 44)));
+}
+
+#[test]
 fn worksheet_hsl_text_draft_changes_only_the_captured_cell_and_undoes_once() {
     let mut h = start_sheet("worksheet-hsl-text");
     let b = sheet(&h).column_by_name("B").unwrap().id;
@@ -33,7 +64,7 @@ fn worksheet_hsl_text_draft_changes_only_the_captured_cell_and_undoes_once() {
     }
     assert_eq!(project(&h), &before, "HSL editing is only a draft");
     click(&mut h, "OK");
-    assert_eq!(sheet(&h).cell_format_at(b, 1).text_color, Some(Color::rgb(170, 0, 0)));
+    assert_eq!(sheet(&h).cell_format_at(b, 1).text_color, Some(Color::rgb(171, 2, 0)));
     assert_eq!(sheet(&h).cell_format_at(b, 0).text_color, None);
     assert_eq!(sheet(&h).columns, before.workbooks().next().unwrap().sheets[0].columns);
     assert_eq!(h.state().doc.undo_label(), Some("Format cells"));
@@ -69,7 +100,7 @@ fn worksheet_hsl_fill_rejects_invalid_fields_and_enter_cancel_keep_existing_styl
     let before = project(&h).clone();
     custom(&mut h, true);
     for label in ["Hue", "Saturation", "Luminance"] {
-        for invalid in ["-1", "256", "1.5", "", "NaN"] {
+        for invalid in ["-", "", "NaN"] {
             channel(&mut h, label, invalid);
             assert!(h.get_by_label("OK").accesskit_node().is_disabled());
             assert!(h.get_by_label("Worksheet color: Add to Custom").accesskit_node().is_disabled());
@@ -95,7 +126,7 @@ fn worksheet_hsl_fill_rejects_invalid_fields_and_enter_cancel_keep_existing_styl
     h.key_press(egui::Key::Enter);
     settle(&mut h);
     assert!(h.state().worksheet_color.is_none());
-    assert_eq!(sheet(&h).cell_format_at(b, 1).fill, Some(Color::rgb(0, 170, 0)));
+    assert_eq!(sheet(&h).cell_format_at(b, 1).fill, Some(Color::rgb(0, 171, 2)));
     assert!(sheet(&h).cell_format_at(b, 1).bold);
     assert_eq!(sheet(&h).cell_format_at(b, 0).fill, None);
     menu(&mut h, "Edit", "Undo");
@@ -116,7 +147,7 @@ fn worksheet_hsl_and_rgb_updates_share_one_draft_without_quantizing_an_unedited_
             Some(expected)
         );
     }
-    channel(&mut h, "Hue", "256");
+    channel(&mut h, "Hue", "-");
     assert!(h.get_by_label("OK").accesskit_node().is_disabled());
     // A new RGB edit selects a valid RGB draft and refreshes all HSL fields.
     channel(&mut h, "Red", "32");
@@ -186,8 +217,8 @@ fn worksheet_hsl_wells_store_rgb_and_keep_cancel_save_and_one_step_history() {
     let saved = std::fs::read(&file).unwrap();
     custom(&mut h, true);
     click(&mut h, "Worksheet color: Custom colors");
-    click(&mut h, "Worksheet color: Custom 0,0,170");
-    for (label, expected) in [("Hue", "170"), ("Saturation", "255"), ("Luminance", "85"), ("Blue", "170")] {
+    click(&mut h, "Worksheet color: Custom 2,0,171");
+    for (label, expected) in [("Hue", "170"), ("Saturation", "255"), ("Luminance", "86"), ("Blue", "171")] {
         assert_eq!(
             h.get_by_label(&format!("Worksheet color: {label}")).accesskit_node().value().as_deref(),
             Some(expected)
@@ -197,7 +228,7 @@ fn worksheet_hsl_wells_store_rgb_and_keep_cancel_save_and_one_step_history() {
     assert_eq!(std::fs::read(&file).unwrap(), saved);
     let expected = sheet(&h).clone();
     let b = expected.column_by_name("B").unwrap().id;
-    assert_eq!(expected.cell_format_at(b, 1).fill, Some(Color::rgb(0, 0, 170)));
+    assert_eq!(expected.cell_format_at(b, 1).fill, Some(Color::rgb(2, 0, 171)));
     assert_eq!(expected.columns, before.workbooks().next().unwrap().sheets[0].columns);
     for ext in ["argos", "opj"] {
         let path = data.parent().unwrap().join(format!("hsl-colors.{ext}"));
@@ -248,9 +279,9 @@ fn worksheet_hsl_html_invalid_forms_recover_in_both_directions_and_enter_uses_th
     for (label, value) in [("Hue", "85"), ("Saturation", "255"), ("Luminance", "85")] {
         channel(&mut h, label, value);
     }
-    assert_eq!(h.get_by_label("Worksheet color: HTML").accesskit_node().value().as_deref(), Some("#00AA00"));
+    assert_eq!(h.get_by_label("Worksheet color: HTML").accesskit_node().value().as_deref(), Some("#00AB02"));
     assert!(!h.get_by_label("OK").accesskit_node().is_disabled());
-    channel(&mut h, "Hue", "256");
+    channel(&mut h, "Hue", "-");
     assert!(h.get_by_label("OK").accesskit_node().is_disabled());
     assert!(h.get_by_label("Worksheet color: Add to Custom").accesskit_node().is_disabled());
     h.key_press(egui::Key::Enter);
@@ -282,7 +313,7 @@ fn worksheet_hsl_invalid_html_can_recover_through_exact_rgb_without_quantization
     for (label, value) in [("Hue", "170"), ("Saturation", "255"), ("Luminance", "85")] {
         channel(&mut h, label, value);
     }
-    assert_eq!(h.get_by_label("Worksheet color: HTML").accesskit_node().value().as_deref(), Some("#0000AA"));
+    assert_eq!(h.get_by_label("Worksheet color: HTML").accesskit_node().value().as_deref(), Some("#0200AB"));
     channel(&mut h, "HTML", "#12");
     assert!(h.get_by_label("OK").accesskit_node().is_disabled());
     for (label, value) in [("Red", "32"), ("Green", "128"), ("Blue", "224")] {

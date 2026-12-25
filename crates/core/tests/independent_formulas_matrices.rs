@@ -227,28 +227,17 @@ fn inverse_and_pseudoinverse_mpmath_and_numpy() {
     report(bad);
 }
 
+/// `mexpand` is not held against scipy here: Origin's is not bilinear (`tests/data/origin/matrix_expand.json`).
 #[test]
-fn expand_and_shrink_scipy_map_coordinates() {
+fn shrink_scipy_block_means() {
     let ops = &fixture()["ops"];
     let a = sheet(&ops["base"]);
     let mut bad = Vec::new();
-    same(&mut bad, "expand 3 x 2", &a.expand(3, 2).unwrap(), &ops["expand_3x2"], 1e-13, 1e-12);
     same(&mut bad, "shrink 2 x 3", &a.shrink(2, 3).unwrap(), &ops["shrink_2x3"], 1e-13, 1e-12);
     report(bad);
 }
 
-/// Bilinear interpolation gives a node that falls on an old cell that cell's value, whatever its
-/// neighbours hold: the spec says the first and last column and row stay where they are.
-#[test]
-fn expand_keeps_the_corner_cells_next_to_a_missing_one() {
-    let v = vec![1.0, f64::NAN, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0];
-    let a = MatrixSheet::from_values("m", 1, 3, 3, v, (1.0, 3.0), (1.0, 3.0)).unwrap();
-    let e = a.expand(2, 2).unwrap();
-    let got = [e.value(0, 0), e.value(0, 5), e.value(5, 0), e.value(5, 5)];
-    assert_eq!(got, [1.0, 3.0, 7.0, 9.0], "corners after expand: {:?}", e.values());
-}
-
-/// The same by Resize > Bilinear: new cell (0, 0) sits exactly on old cell (0, 0), so the missing
+/// Resize > Bilinear: new cell (0, 0) sits exactly on old cell (0, 0), so the missing
 /// cell beside it has no weight there; (1, 0) of 5 x 5 is halfway between 1 and 4.
 #[test]
 fn bilinear_resize_ignores_a_missing_cell_of_zero_weight() {

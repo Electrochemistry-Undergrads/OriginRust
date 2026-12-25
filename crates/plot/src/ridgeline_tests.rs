@@ -286,7 +286,7 @@ fn a_narrow_kernel_and_a_far_outlier_still_give_a_smooth_curve_with_the_true_pea
     let mut s = style.clone();
     s.quantile_lines = true;
     for q in 0..=100 {
-        let x = argos_calc::stats::quantile_origin(&col, q as f64 / 100.0);
+        let x = argos_calc::stats::percentile_origin(&col, q as f64);
         let drawn = r.density_at_x(&s, x);
         let i = r.grid.partition_point(|&g| g <= x).clamp(1, r.grid.len() - 1);
         let (x0, x1) = (r.grid[i - 1], r.grid[i]);

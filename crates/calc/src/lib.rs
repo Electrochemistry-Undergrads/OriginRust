@@ -14,6 +14,7 @@ pub mod anova;
 pub mod anova2;
 pub mod anova3;
 pub mod arima;
+pub mod association;
 pub mod baseline;
 pub mod bin2d;
 pub mod binscatter;
@@ -34,7 +35,7 @@ pub mod dierckx;
 pub mod differentiate;
 pub mod discfreq;
 pub mod distfit;
-pub mod distfit_gof;
+mod distfit_p;
 pub mod doe;
 pub mod dunnett;
 pub mod effectsize;
@@ -121,6 +122,7 @@ pub use anova3::{
     Effect as ThreeWayEffect, EffectPower, Levene, MAX_THREE_WAY_LEVELS, ThreeWayAnova, ThreeWayError, ThreeWayTerms,
     anova_three_way,
 };
+pub use association::{Association, Directional, Measure, association};
 pub use baseline::{AlsOptions, BaselineMethod, als_baseline, subtract_baseline, subtract_constant, subtract_line};
 pub use bin2d::{AxisBins, AxisLayout, Bin, Bin2d, Bin2dOptions, Bin2dStat, axis_layout, bin2d};
 pub use coherence::{CoherenceOptions, CoherenceResult, CoherenceWindow, coherence, coherence_window};
@@ -140,7 +142,7 @@ pub use distfit::{
     fit as dist_fit, log_likelihood as dist_log_likelihood, plotting_positions, probplot, probplot_with,
     standard_quantile,
 };
-pub use distfit_gof::GofP;
+pub use distfit_p::GofP;
 pub use dunnett::{dunnett_cdf, dunnett_critical, dunnett_loadings, dunnett_p};
 pub use effectsize::{EffectSize, effect_size};
 pub use envelope::{Envelope, EnvelopeError, EnvelopeOptions, EnvelopeType, envelope, extreme_points, natural_spline};
@@ -189,8 +191,9 @@ pub use partcorr::{PartialCorr, PartialCorrError, partial_correlation};
 pub use pca::{EigenTest, Pca, PcaError, PcaOptions, pca};
 pub use peakchain::{
     BaselineStat, ChainBaseline, ChainError, ChainOptions, ChainResult, FindMethod, FindOptions, LimitMode, PeakInfo,
-    analyze_peaks, analyze_peaks_at, analyze_peaks_from_zero, auto_minima_anchors, end_points_weighted_anchors,
-    find_peak_indices, integrate_peaks, second_derivative_anchors, straight_line,
+    analyze_peaks, analyze_peaks_at, analyze_peaks_from_zero, auto_minima_anchors, base_markers,
+    end_points_weighted_anchors, end_points_weighted_points, find_peak_indices, integrate_peaks, noise_level,
+    second_derivative_anchors, second_derivative_anchors_smoothed, straight_line,
 };
 pub use peaks::{PeakDirection, PeakFilter, PeakOptions, PeakResult, find_peaks};
 pub use poisson::{
@@ -213,8 +216,8 @@ pub use roc::{Roc, RocError, RocOptions, RocPoint, roc};
 pub use signal::{convolve, correlate, deconvolve, hilbert};
 pub use smooth::{Boundary, LocalSpan, SmoothMethod, SmoothOptions, smooth, smooth_xy};
 pub use stats::{
-    MoreStats, RowStats, Stats, VarianceDivisor, mean_confidence_limits, more_stats, quantile_origin, quantiles_with,
-    row_stats, stats, stats_with,
+    MoreStats, RowStats, Stats, VarianceDivisor, mean_confidence_limits, more_stats, percentile_origin,
+    quantile_origin, quantiles_with, row_stats, stats, stats_with,
 };
 pub use stemleaf::{StemLeaf, StemLeafError, StemLeafOptions, StemLine, auto_leaf_unit, stem_and_leaf};
 pub use stft::{StftOptions, StftOutput, StftResult, stft};

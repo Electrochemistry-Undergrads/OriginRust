@@ -40,7 +40,8 @@ try {
     $origin = $null
     $label = [IO.Path]::GetFileName($source)
     try {
-      $origin = New-Object -ComObject Origin.Application
+      . (Join-Path $PSScriptRoot 'origin-start.ps1')
+      $origin, $originPid = Start-OwnOrigin
       $ok = $origin.Load($opened, $true)
       $w.WriteLine("# $label loaded=$ok")
       foreach ($kind in 'W', 'P', 'M') {

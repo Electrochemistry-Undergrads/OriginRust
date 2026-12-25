@@ -32,7 +32,8 @@ if (-not $NoLock) {
 }
 $o = $null
 try {
-  $o = New-Object -ComObject Origin.Application
+  . (Join-Path $PSScriptRoot 'origin-start.ps1')
+  $o, $originPid = Start-OwnOrigin
   function Lt([string]$s) { [void]$o.Execute($s) }
   [void]$o.NewProject()
 

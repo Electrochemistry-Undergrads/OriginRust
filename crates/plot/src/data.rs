@@ -6,11 +6,12 @@ use argos_core::datetime::DatePattern;
 use argos_core::distribution_look::{DistributionCurve, HistogramCurve};
 use argos_core::format::NumberFormat;
 use argos_core::graph::{
-    Axis, BarSpacing, ErrorDirection, Frame, LabelForm, Layer, Page, Plot, PlotKind, ScaleKind, StatPlot, TickFormat,
-    TickLabelSource,
+    Axis, BarSpacing, Coords, ErrorDirection, Frame, LabelForm, Layer, Page, Plot, PlotKind, ScaleKind, StatPlot,
+    TickFormat, TickLabelSource,
 };
 use argos_core::{Column, Project};
 use std::borrow::Cow;
+use std::cell::Cell;
 
 /// Where the bars of one column plot stand at each X position (graphing spec 14.4), in X axis units.
 #[derive(Copy, Clone, Debug, PartialEq)]
@@ -40,6 +41,10 @@ pub(crate) struct PlotData<'a> {
     /// How the X column shows its values (a date format makes a date axis).
     pub x_format: Option<NumberFormat>,
     pub y: Cow<'a, [f64]>,
+    /// The Y values before stacking, set for the members of a cumulative layer that has two or more: the
+    /// automatic range then takes these in beside the drawn values (see [`axis_range`]). Row for row with `y`:
+    /// `None` in layers of other coordinates and for statistic plots, which replace the column's values.
+    pub stacked_raw: Option<Cow<'a, [f64]>>,
     /// Rows of the Y column that are masked (none while masking is disabled): drawn in
     /// `mask_color`, red unless Column > Mask > Change Color chose another, as Origin does.
     pub mask: Option<&'a std::collections::BTreeSet<usize>>,
@@ -737,6 +742,8 @@ fn column_jitter(g: usize, k: usize) -> f64 {
 pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'a> {
     let (places, members) = stack::places(project, layer);
     let mut cumulative = argos_core::stack::cumulative_add(project, layer);
+    let piled = argos_core::stack::cumulative_piles(project, layer);
+    let several_piled = piled.iter().flatten().count() > 1;
     let mut plots = Vec::new();
     let mut boxes = 0usize;
     let mut scatter_columns = 0usize;
@@ -789,6 +796,9 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
             _ => (Cow::Borrowed(y), active_mask),
         };
         // Cumulative stacking: each row is drawn at its Y plus the Y of the plots before it.
+        // Only where the plot keeps the column's rows and values: other coordinates and statistics replace them.
+        let keeps_values = plot.stat.is_none() && matches!(layer.coords, Coords::Cartesian);
+        let stacked_raw = (keeps_values && several_piled && piled[index].is_some()).then(|| y_plot.clone());
         let y_plot = match cumulative[index].take() {
             Some(add) => Cow::Owned(y_plot.iter().zip(&add).map(|(v, a)| v + a).collect()),
             None => y_plot,
@@ -798,6 +808,7 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
             x,
             x_format,
             y: y_plot,
+            stacked_raw,
             mask,
             mask_color: project.mask_color_rgb(),
             filters: project.plot_row_filters(plot),
@@ -1391,21 +1402,40 @@ pub(crate) enum Dim {
 /// both X and Y are finite. The ends of error bars and the lower ends of floating and stacked
 /// bars count too (Origin's automatic range reaches the ends of the error bars). On a log axis
 /// only positive values count.
+///
+/// A cumulative layer of two or more plots follows Origin (graphing spec 13.15): its range takes in
+/// each plot's own Y values as well as the drawn ones, leaves out those that are exactly 0, and while
+/// the plots so far have only one value, that value counts with the range of a constant axis. A plot
+/// with error values reaches the ends of its error bars about its own values, not the drawn ones, and
+/// keeps its zeros there. A layer of one plot is ranged like any other.
 pub(crate) fn axis_range<'p, 'a: 'p>(
     pds: impl IntoIterator<Item = &'p PlotData<'a>>,
     dim: Dim,
     scale: ScaleKind,
 ) -> Option<(f64, f64)> {
-    let mut r: Option<(f64, f64)> = None;
-    let mut add = |v: f64| {
+    let pds: Vec<&PlotData<'a>> = pds.into_iter().collect();
+    // A cumulative layer of zeros alone still has a range.
+    range_of(&pds, dim, scale, true).or_else(|| range_of(&pds, dim, scale, false))
+}
+
+/// [`axis_range`], with or without the zeros that a cumulative layer leaves out.
+fn range_of(pds: &[&PlotData<'_>], dim: Dim, scale: ScaleKind, skip_zeros: bool) -> Option<(f64, f64)> {
+    let r: Cell<Option<(f64, f64)>> = Cell::new(None);
+    // What the error bars of cumulative plots reach. It is kept apart from `r`: it does not count when asking
+    // whether the plots so far have only one value.
+    let ends: Cell<Option<(f64, f64)>> = Cell::new(None);
+    let widen = |cell: &Cell<Option<(f64, f64)>>, v: f64| {
         if scale.accepts(v) {
-            r = Some(match r {
+            cell.set(Some(match cell.get() {
                 None => (v, v),
                 Some((lo, hi)) => (lo.min(v), hi.max(v)),
-            });
+            }));
         }
     };
+    let add = |v: f64| widen(&r, v);
+    let add_end = |v: f64| widen(&ends, v);
     for pd in pds {
+        let before = r.get();
         if let Some(k) = &pd.kde2d {
             let (a, b) = k.extent(dim == Dim::X, pd.plot.decor.kde2d.as_ref());
             add(a);
@@ -1428,17 +1458,7 @@ pub(crate) fn axis_range<'p, 'a: 'p>(
         if let Some(s) = &pd.stock
             && dim == Dim::Y
         {
-            s.values(pd.start, pd.end).for_each(&mut add);
-        }
-        // Vector XYXY: the arrows' end points count for the axes too.
-        if let Some(v) = &pd.vector {
-            for &(ex, ey) in &v.ends()[pd.start.min(v.ends().len())..pd.end.min(v.ends().len())] {
-                if dim == Dim::X {
-                    add(pd.display_x(ex));
-                } else {
-                    add(pd.display_y(ey));
-                }
-            }
+            s.values(pd.start, pd.end).for_each(add);
         }
         if let Some(hex) = &pd.hex {
             if let Some((x0, x1, y0, y1)) = hex.extent() {
@@ -1516,13 +1536,47 @@ pub(crate) fn axis_range<'p, 'a: 'p>(
             if !(x.is_finite() && y.is_finite()) {
                 continue;
             }
-            add(if dim == Dim::X { x } else { y });
+            // Vector plots: a row that lacks a number for its arrow is left out whole, as Origin does.
+            if let Some(v) = &pd.vector {
+                if !v.complete(i) {
+                    continue;
+                }
+                // Vector XYXY: the arrow's end point counts for the axes too.
+                if let Some(&(ex, ey)) = v.ends().get(i) {
+                    add(if dim == Dim::X { pd.display_x(ex) } else { pd.display_y(ey) });
+                }
+            }
+            let raw = pd.stacked_raw.as_ref().and_then(|raw| raw.get(i).copied());
+            match raw {
+                Some(raw) if skip_zeros => {
+                    if dim == Dim::Y {
+                        [y, raw].into_iter().filter(|&v| v != 0.0).for_each(add);
+                    } else if y != 0.0 || raw != 0.0 {
+                        add(x);
+                    }
+                }
+                _ => add(if dim == Dim::X { x } else { y }),
+            }
             if let Some(ends) = pd.vector.as_ref().and_then(|v| v.world_endpoints(pd, i))
                 && ends.iter().all(|(x, y)| x.is_finite() && y.is_finite())
             {
                 for (x, y) in ends {
                     add(if dim == Dim::X { x } else { y });
                 }
+            }
+            // A plot of a cumulative layer with error values: the point counts even where it is 0, and its bars
+            // reach from its own value.
+            if let Some(raw) = raw
+                && (pd.err.is_some() || pd.err_minus.is_some() || pd.xerr.is_some())
+            {
+                let (v, reach) = match dim {
+                    Dim::X => (x, pd.reach(pd.xerr_at(i), dir)),
+                    Dim::Y => (raw, pd.err_reach(i)),
+                };
+                let (below, above) = reach.unwrap_or((0.0, 0.0));
+                add_end(v - below);
+                add_end(v + above);
+                continue;
             }
             if dim == value_dim {
                 let v = if transposed { x } else { y };
@@ -1542,8 +1596,32 @@ pub(crate) fn axis_range<'p, 'a: 'p>(
                 add(x + above);
             }
         }
+        // While a cumulative layer has one value only, it counts with the range of a constant axis.
+        if let Some((a, b)) = before
+            && a == b
+            && (r.get() != before || ends.get().is_some_and(|e| e != (a, a)))
+            && scale == ScaleKind::Linear
+            && pd.stacked_raw.is_some()
+            && let Some((from, to, _)) = argos_core::autorange::constant_range(a)
+        {
+            add(from);
+            add(to);
+        }
     }
-    r
+    if let Some((lo, hi)) = ends.get() {
+        // Error bars do not hide that the plots have only one value.
+        if let Some((a, b)) = r.get()
+            && a == b
+            && scale == ScaleKind::Linear
+            && let Some((from, to, _)) = argos_core::autorange::constant_range(a)
+        {
+            add(from);
+            add(to);
+        }
+        add(lo);
+        add(hi);
+    }
+    r.get()
 }
 
 /// A frame given as fractions of the page, in points.

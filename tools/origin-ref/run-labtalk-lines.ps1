@@ -1,4 +1,7 @@
-param([Parameter(Mandatory=$true)][string]$Script,[string]$WorkDir='.')
+param([Parameter(Mandatory=$true)][string]$Script,[string]$WorkDir='.',[switch]$NoPool,[switch]$Fresh)
+# With the Origin pool up (origin-pool.ps1 start) a warm Origin of the pool runs the script: no start, no waiting.
+if(-not $NoPool -and (& (Join-Path $PSScriptRoot 'origin-pool.ps1') status | Select-Object -First 1) -notmatch ' 0$'){
+ & (Join-Path $PSScriptRoot 'origin-pool.ps1') run -Script $Script -WorkDir $WorkDir -TimeoutSec 240 -Fresh:$Fresh; return }
 $inv=[Globalization.CultureInfo]::InvariantCulture
 $work=(Resolve-Path $WorkDir).Path.TrimEnd('\')+'\'
 $lines=Get-Content -LiteralPath $Script
@@ -6,7 +9,8 @@ $lock=New-Object System.Threading.Mutex($false,'Global\ArgosOriginReference')
 try{$held=$lock.WaitOne([TimeSpan]::FromMinutes(30))}catch [System.Threading.AbandonedMutexException]{$held=$true}
 $origin=$null
 try{
- $origin=New-Object -ComObject Origin.Application
+ . (Join-Path $PSScriptRoot 'origin-start.ps1')
+ $origin,$own=Start-OwnOrigin
  foreach($l in $lines){
   if($l.Trim() -eq ''){continue}
   if($l.StartsWith('?')){ $v=$l.Substring(1).Trim(); try{ $x=$origin.LTVar($v); "$v = "+([double]$x).ToString('R',$inv)}catch{"$v = ERR $_"}; continue}

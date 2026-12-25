@@ -5,7 +5,7 @@
   stop on a question (for example "Would you like your data to be normalized?"); this shows it and
   answers it so the run can go on.
 #>
-param([string]$Click = '')
+param([string]$Click = '', [int]$OriginPid = 0)   # -OriginPid: that Origin (several may run), not the newest
 Add-Type @"
 using System; using System.Text; using System.Runtime.InteropServices; using System.Collections.Generic;
 public static class OMsg {
@@ -21,7 +21,7 @@ public static class OMsg {
   public static List<IntPtr> Kids(IntPtr d) { var r = new List<IntPtr>(); EnumChildWindows(d, (h, l) => { r.Add(h); return true; }, IntPtr.Zero); return r; }
 }
 "@
-$p = Get-Process | Where-Object { $_.ProcessName -like 'ORIGIN*' } | Sort-Object StartTime | Select-Object -Last 1
+$p = Get-Process | Where-Object { $_.ProcessName -like 'ORIGIN*' -and ($OriginPid -eq 0 -or $_.Id -eq $OriginPid) } | Sort-Object StartTime | Select-Object -Last 1
 if ($null -eq $p) { 'no Origin running'; exit }
 "Origin $($p.Id) started $($p.StartTime)"
 foreach ($w in [OMsg]::Tops([uint32]$p.Id)) {

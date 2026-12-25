@@ -1,0 +1,3206 @@
+{
+ "suite": "distfit",
+ "about": "Distribution Fit (distfit, statistics 16.1): parameter estimates and limits, goodness-of-fit statistics and decisions of the Normal, Lognormal, Weibull, Exponential and Gamma fits, read from the report sheet (text with 5 decimals). Port of origin_distfit.rs. The p-values follow the old test: plain K-S p within a tolerance that depends on its size, modified K-S p as the table bound where Origin prints one and as the decision where it prints a number, A-D p of the Normal and Lognormal numerically. The modified K-S bounds and decisions Origin prints for rows where Argos has no p (every family but the Normal and Lognormal, and fewer than five numbers) are kept as Origin-only outputs, as the old test compared a p only where Argos has one. The sw_* cases are a sweep of generated samples (lognormal, gamma, Weibull, uniform and normal draws, 5 to 500 numbers) against the same report cells, with the default tolerance for every p.",
+ "note": "Made by tools/origin-ref/origin_cases.py from cases/distfit.json. Do not edit by hand.",
+ "books": {
+  "A_all": {
+   "A": [
+    9.1,
+    10.4,
+    11.2,
+    9.8,
+    10.1,
+    12.3,
+    8.7,
+    10.9,
+    11.6,
+    9.4,
+    10.0,
+    10.6
+   ]
+  },
+  "A_wb": {
+   "A": [
+    9.1,
+    10.4,
+    11.2,
+    9.8,
+    10.1,
+    12.3,
+    8.7,
+    10.9,
+    11.6,
+    9.4,
+    10.0,
+    10.6
+   ]
+  },
+  "B_all": {
+   "A": [
+    2.477,
+    5.371,
+    2.763,
+    1.562,
+    4.656,
+    1.649,
+    3.232,
+    3.832,
+    2.79,
+    1.915,
+    1.282,
+    1.967,
+    2.845,
+    2.717,
+    2.584,
+    7.38,
+    2.213,
+    2.238,
+    3.979,
+    4.413,
+    5.28,
+    5.386,
+    1.012,
+    3.77,
+    1.599,
+    1.76,
+    3.706,
+    2.98,
+    1.01,
+    1.118
+   ]
+  },
+  "B_wb": {
+   "A": [
+    2.477,
+    5.371,
+    2.763,
+    1.562,
+    4.656,
+    1.649,
+    3.232,
+    3.832,
+    2.79,
+    1.915,
+    1.282,
+    1.967,
+    2.845,
+    2.717,
+    2.584,
+    7.38,
+    2.213,
+    2.238,
+    3.979,
+    4.413,
+    5.28,
+    5.386,
+    1.012,
+    3.77,
+    1.599,
+    1.76,
+    3.706,
+    2.98,
+    1.01,
+    1.118
+   ]
+  },
+  "C_all": {
+   "A": [
+    4.039,
+    6.007,
+    0.445,
+    2.611,
+    6.349,
+    4.777,
+    1.752,
+    1.87,
+    1.063,
+    1.207,
+    3.03,
+    1.081,
+    4.327,
+    1.513,
+    1.679,
+    5.445,
+    1.932,
+    3.474,
+    5.162,
+    3.36,
+    6.924,
+    3.162,
+    6.342,
+    1.523,
+    3.211,
+    8.778,
+    0.723,
+    3.693,
+    2.271,
+    3.386,
+    1.437,
+    1.978,
+    0.831,
+    3.079,
+    0.996,
+    2.183,
+    4.053,
+    4.092,
+    1.907,
+    3.217,
+    7.332,
+    7.791,
+    0.868,
+    4.281,
+    2.932,
+    9.456,
+    2.32,
+    4.062,
+    2.537,
+    2.725,
+    2.639,
+    4.381,
+    6.565,
+    2.683,
+    6.243,
+    1.655,
+    3.619,
+    3.731,
+    4.794,
+    14.406,
+    7.572,
+    5.082,
+    8.224,
+    3.101,
+    7.093,
+    0.561,
+    13.027,
+    12.574,
+    4.558,
+    3.324,
+    3.14,
+    4.62,
+    1.604,
+    6.502,
+    2.426,
+    2.94,
+    1.728,
+    2.865,
+    7.555,
+    0.744,
+    3.796,
+    6.02,
+    2.377,
+    3.19,
+    2.134,
+    2.26,
+    4.259,
+    1.871,
+    5.277,
+    2.453,
+    10.313,
+    2.306,
+    7.59,
+    6.102,
+    6.207,
+    7.028,
+    4.249,
+    2.83,
+    2.294,
+    2.466,
+    8.597,
+    3.392,
+    1.613,
+    9.836,
+    8.105,
+    5.403,
+    3.52,
+    3.36,
+    2.159,
+    1.005,
+    11.17,
+    3.179,
+    2.819,
+    10.771,
+    2.199,
+    0.675,
+    1.877,
+    2.76,
+    2.019,
+    10.63,
+    1.435,
+    4.57,
+    4.491,
+    8.519,
+    5.612,
+    5.594,
+    3.579,
+    6.732,
+    10.341,
+    3.668,
+    5.289,
+    1.096,
+    1.518,
+    5.381,
+    2.309,
+    4.046,
+    7.497,
+    4.634,
+    2.4,
+    5.28,
+    2.77,
+    5.206,
+    0.479,
+    4.103,
+    9.254,
+    3.048,
+    10.638,
+    4.124,
+    5.48,
+    3.199,
+    3.365,
+    1.62,
+    2.468,
+    1.435,
+    5.568,
+    4.68,
+    4.966,
+    2.848,
+    4.271,
+    1.944,
+    2.158,
+    3.237,
+    2.999,
+    3.45,
+    5.761,
+    6.077,
+    2.455,
+    1.934,
+    2.668,
+    2.344,
+    5.643,
+    5.096,
+    3.965,
+    6.734,
+    2.383,
+    6.927,
+    5.953,
+    6.721,
+    2.826,
+    12.11,
+    3.4,
+    9.619,
+    2.877,
+    3.571,
+    0.979,
+    2.831,
+    1.583,
+    3.325,
+    5.219,
+    1.758,
+    10.549,
+    3.236,
+    4.714,
+    2.524,
+    5.398,
+    9.658,
+    5.717,
+    0.63,
+    3.182,
+    1.234
+   ]
+  },
+  "C_wb": {
+   "A": [
+    4.039,
+    6.007,
+    0.445,
+    2.611,
+    6.349,
+    4.777,
+    1.752,
+    1.87,
+    1.063,
+    1.207,
+    3.03,
+    1.081,
+    4.327,
+    1.513,
+    1.679,
+    5.445,
+    1.932,
+    3.474,
+    5.162,
+    3.36,
+    6.924,
+    3.162,
+    6.342,
+    1.523,
+    3.211,
+    8.778,
+    0.723,
+    3.693,
+    2.271,
+    3.386,
+    1.437,
+    1.978,
+    0.831,
+    3.079,
+    0.996,
+    2.183,
+    4.053,
+    4.092,
+    1.907,
+    3.217,
+    7.332,
+    7.791,
+    0.868,
+    4.281,
+    2.932,
+    9.456,
+    2.32,
+    4.062,
+    2.537,
+    2.725,
+    2.639,
+    4.381,
+    6.565,
+    2.683,
+    6.243,
+    1.655,
+    3.619,
+    3.731,
+    4.794,
+    14.406,
+    7.572,
+    5.082,
+    8.224,
+    3.101,
+    7.093,
+    0.561,
+    13.027,
+    12.574,
+    4.558,
+    3.324,
+    3.14,
+    4.62,
+    1.604,
+    6.502,
+    2.426,
+    2.94,
+    1.728,
+    2.865,
+    7.555,
+    0.744,
+    3.796,
+    6.02,
+    2.377,
+    3.19,
+    2.134,
+    2.26,
+    4.259,
+    1.871,
+    5.277,
+    2.453,
+    10.313,
+    2.306,
+    7.59,
+    6.102,
+    6.207,
+    7.028,
+    4.249,
+    2.83,
+    2.294,
+    2.466,
+    8.597,
+    3.392,
+    1.613,
+    9.836,
+    8.105,
+    5.403,
+    3.52,
+    3.36,
+    2.159,
+    1.005,
+    11.17,
+    3.179,
+    2.819,
+    10.771,
+    2.199,
+    0.675,
+    1.877,
+    2.76,
+    2.019,
+    10.63,
+    1.435,
+    4.57,
+    4.491,
+    8.519,
+    5.612,
+    5.594,
+    3.579,
+    6.732,
+    10.341,
+    3.668,
+    5.289,
+    1.096,
+    1.518,
+    5.381,
+    2.309,
+    4.046,
+    7.497,
+    4.634,
+    2.4,
+    5.28,
+    2.77,
+    5.206,
+    0.479,
+    4.103,
+    9.254,
+    3.048,
+    10.638,
+    4.124,
+    5.48,
+    3.199,
+    3.365,
+    1.62,
+    2.468,
+    1.435,
+    5.568,
+    4.68,
+    4.966,
+    2.848,
+    4.271,
+    1.944,
+    2.158,
+    3.237,
+    2.999,
+    3.45,
+    5.761,
+    6.077,
+    2.455,
+    1.934,
+    2.668,
+    2.344,
+    5.643,
+    5.096,
+    3.965,
+    6.734,
+    2.383,
+    6.927,
+    5.953,
+    6.721,
+    2.826,
+    12.11,
+    3.4,
+    9.619,
+    2.877,
+    3.571,
+    0.979,
+    2.831,
+    1.583,
+    3.325,
+    5.219,
+    1.758,
+    10.549,
+    3.236,
+    4.714,
+    2.524,
+    5.398,
+    9.658,
+    5.717,
+    0.63,
+    3.182,
+    1.234
+   ]
+  },
+  "D_all": {
+   "A": [
+    2.56,
+    5.419,
+    5.41,
+    7.127,
+    2.076,
+    2.376,
+    1.801,
+    2.341,
+    5.845,
+    1.674,
+    4.286,
+    2.266
+   ]
+  },
+  "D_wb": {
+   "A": [
+    2.56,
+    5.419,
+    5.41,
+    7.127,
+    2.076,
+    2.376,
+    1.801,
+    2.341,
+    5.845,
+    1.674,
+    4.286,
+    2.266
+   ]
+  },
+  "miss": {
+   "A": [
+    9.1,
+    10.4,
+    11.2,
+    9.8,
+    10.1,
+    12.3,
+    8.7,
+    10.9,
+    11.6,
+    9.4,
+    10.0,
+    10.6,
+    null
+   ]
+  },
+  "n3": {
+   "A": [
+    2.1,
+    3.4,
+    5.9
+   ]
+  },
+  "n2": {
+   "A": [
+    2.1,
+    3.4
+   ]
+  },
+  "zero_norm": {
+   "A": [
+    9.1,
+    10.4,
+    11.2,
+    9.8,
+    10.1,
+    12.3,
+    8.7,
+    10.9,
+    11.6,
+    9.4,
+    10.0,
+    10.6,
+    0.0
+   ]
+  },
+  "zero_exp": {
+   "A": [
+    9.1,
+    10.4,
+    11.2,
+    9.8,
+    10.1,
+    12.3,
+    8.7,
+    10.9,
+    11.6,
+    9.4,
+    10.0,
+    10.6,
+    0.0
+   ]
+  },
+  "neg_norm": {
+   "A": [
+    9.1,
+    10.4,
+    11.2,
+    9.8,
+    10.1,
+    12.3,
+    8.7,
+    10.9,
+    11.6,
+    9.4,
+    10.0,
+    10.6,
+    -1.5
+   ]
+  },
+  "const": {
+   "A": [
+    4.0,
+    4.0,
+    4.0,
+    4.0,
+    4.0,
+    4.0
+   ]
+  },
+  "const_norm": {
+   "A": [
+    4.0,
+    4.0,
+    4.0,
+    4.0,
+    4.0,
+    4.0
+   ]
+  }
+ },
+ "cases": [
+  {
+   "id": "A_all",
+   "tool": "distfit",
+   "book": "A_all",
+   "args": {
+    "id": "A_all",
+    "opts": "dist.norm:=1 dist.logn:=1 dist.exp:=1 dist.gamma:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Normal",
+     "Lognormal",
+     "Exponential",
+     "Gamma"
+    ],
+    "ks_fams": [
+     "Normal",
+     "Lognormal",
+     "Exponential",
+     "Gamma"
+    ],
+    "km_fams": [
+     "Normal",
+     "Lognormal",
+     "Exponential",
+     "Gamma"
+    ],
+    "ad_fams": [
+     "Normal",
+     "Lognormal",
+     "Exponential",
+     "Gamma"
+    ],
+    "kmp_fams": [
+     "Normal",
+     "Lognormal",
+     "Exponential",
+     "Gamma"
+    ],
+    "kmd_fams": [
+     "Normal",
+     "Lognormal",
+     "Exponential",
+     "Gamma"
+    ],
+    "adp_fams": [
+     "Normal",
+     "Lognormal",
+     "Exponential",
+     "Gamma"
+    ],
+    "nP": 7,
+    "nG": 12,
+    "r_ks": [
+     0,
+     3,
+     6,
+     9
+    ],
+    "r_km": [
+     1,
+     4,
+     7,
+     10
+    ],
+    "r_ad": [
+     2,
+     5,
+     8,
+     11
+    ],
+    "r_kmp": [
+     1,
+     4,
+     7,
+     10
+    ],
+    "r_kmd": [
+     1,
+     4,
+     7,
+     10
+    ],
+    "r_adp": [
+     2,
+     5,
+     8,
+     11
+    ]
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 6e-06,
+     "rel": 2e-07,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "ad_p": [
+     {
+      "abs": 0.000119531
+     },
+     {
+      "abs": 0.000119814
+     }
+    ],
+    "ad_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_p": [
+     {
+      "abs": 0.12
+     },
+     {
+      "abs": 0.12
+     },
+     {
+      "abs": 0.00011
+     },
+     {
+      "abs": 0.12
+     }
+    ]
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pname": [
+      "Location mu",
+      "Scale sigma",
+      "Location mu",
+      "Scale sigma",
+      "Mean theta",
+      "Shape alpha",
+      "Scale theta"
+     ],
+     "est": [
+      10.341666666667,
+      1.0500721475934,
+      2.3314792305224,
+      0.10121649972966,
+      10.341666666667,
+      106.50838756092,
+      0.0970972043
+     ],
+     "lo": [
+      9.7475433356829,
+      0.6846549215295,
+      2.2742116569488,
+      0.065993917502449,
+      5.8731327245111,
+      47.909841112871,
+      0.043594496210226
+     ],
+     "hi": [
+      10.93578999765,
+      1.6105215641892,
+      2.388746804096,
+      0.15523824323877,
+      18.210054916365,
+      236.77884036606,
+      0.21626278320575
+     ],
+     "ks_stat": [
+      0.091009641405893,
+      0.074232897277058,
+      0.56883181766831,
+      0.078493021916722
+     ],
+     "ks_p": [
+      1.0,
+      1.0,
+      0.00033698885024271,
+      1.0
+     ],
+     "ks_dec": [
+      "Can't reject Normal",
+      "Can't reject Lognormal",
+      "Reject Exponential",
+      "Can't reject Gamma"
+     ],
+     "km_stat": [
+      0.091009641405893,
+      0.074232897277058,
+      0.48549848433498,
+      0.083440218435115
+     ],
+     "km_p": [
+      ">0.15",
+      ">0.15",
+      "<=0.01",
+      ">0.25"
+     ],
+     "km_dec": [
+      "Can't reject Normal",
+      "Can't reject Lognormal",
+      "Reject Exponential",
+      "Can't reject Gamma"
+     ],
+     "ad_stat": [
+      0.096054606262717,
+      0.081317496595126,
+      4.5067294307556,
+      0.096046683614336
+     ],
+     "ad_p": [
+      0.99530583306983,
+      0.9981426881353,
+      3.9118340108836e-05,
+      ">=0.25"
+     ],
+     "ad_dec": [
+      "Can't reject Normal",
+      "Can't reject Lognormal",
+      "Reject Exponential",
+      "Can't reject Gamma"
+     ]
+    }
+   }
+  },
+  {
+   "id": "A_wb",
+   "tool": "distfit",
+   "book": "A_wb",
+   "args": {
+    "id": "A_wb",
+    "opts": "dist.norm:=0 dist.wb:=1 ks:=0 ksmod:=1 ad:=1",
+    "fams": [
+     "Weibull"
+    ],
+    "ks_fams": [],
+    "km_fams": [
+     "Weibull"
+    ],
+    "ad_fams": [
+     "Weibull"
+    ],
+    "kmp_fams": [
+     "Weibull"
+    ],
+    "kmd_fams": [
+     "Weibull"
+    ],
+    "adp_fams": [
+     "Weibull"
+    ],
+    "nP": 2,
+    "nG": 2,
+    "r_ks": [],
+    "r_km": [
+     0
+    ],
+    "r_ad": [
+     1
+    ],
+    "r_kmp": [
+     0
+    ],
+    "r_kmd": [
+     0
+    ],
+    "r_adp": [
+     1
+    ]
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 6e-06,
+     "rel": 2e-07,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "ad_p": {
+     "abs": 6e-06,
+     "rel": 2e-07,
+     "text": true
+    },
+    "ad_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_p": {
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pname": [
+      "Scale alpha",
+      "Shape beta"
+     ],
+     "est": [
+      10.806222078603,
+      10.840753150311
+     ],
+     "lo": [
+      10.224369844084,
+      7.1045965031075
+     ],
+     "hi": [
+      11.421186576076,
+      16.541675352649
+     ],
+     "ks_stat": [],
+     "ks_p": [],
+     "ks_dec": [],
+     "km_stat": [
+      0.11840342728711
+     ],
+     "km_p": [
+      ">0.1"
+     ],
+     "km_dec": [
+      "Can't reject Weibull"
+     ],
+     "ad_stat": [
+      0.20362952573678
+     ],
+     "ad_p": [
+      ">=0.25"
+     ],
+     "ad_dec": [
+      "Can't reject Weibull"
+     ]
+    }
+   }
+  },
+  {
+   "id": "B_all",
+   "tool": "distfit",
+   "book": "B_all",
+   "args": {
+    "id": "B_all",
+    "opts": "dist.norm:=1 dist.logn:=1 dist.exp:=1 dist.gamma:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Normal",
+     "Lognormal",
+     "Exponential",
+     "Gamma"
+    ],
+    "ks_fams": [
+     "Normal",
+     "Lognormal",
+     "Exponential",
+     "Gamma"
+    ],
+    "km_fams": [
+     "Normal",
+     "Lognormal",
+     "Exponential",
+     "Gamma"
+    ],
+    "ad_fams": [
+     "Normal",
+     "Lognormal",
+     "Exponential",
+     "Gamma"
+    ],
+    "kmp_fams": [
+     "Normal",
+     "Lognormal",
+     "Exponential",
+     "Gamma"
+    ],
+    "kmd_fams": [
+     "Normal",
+     "Lognormal",
+     "Exponential",
+     "Gamma"
+    ],
+    "adp_fams": [
+     "Normal",
+     "Lognormal",
+     "Exponential",
+     "Gamma"
+    ],
+    "nP": 7,
+    "nG": 12,
+    "r_ks": [
+     0,
+     3,
+     6,
+     9
+    ],
+    "r_km": [
+     1,
+     4,
+     7,
+     10
+    ],
+    "r_ad": [
+     2,
+     5,
+     8,
+     11
+    ],
+    "r_kmp": [
+     1,
+     4,
+     7,
+     10
+    ],
+    "r_kmd": [
+     1,
+     4,
+     7,
+     10
+    ],
+    "r_adp": [
+     2,
+     5,
+     8,
+     11
+    ]
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 6e-06,
+     "rel": 2e-07,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "ad_p": [
+     {
+      "abs": 3.0707e-05
+     },
+     {
+      "abs": 0.000110785
+     }
+    ],
+    "ad_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_p": [
+     {
+      "abs": 0.12
+     },
+     {
+      "abs": 0.12
+     },
+     {
+      "abs": 0.00011101000000000001
+     },
+     {
+      "abs": 0.12
+     }
+    ]
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pname": [
+      "Location mu",
+      "Scale sigma",
+      "Location mu",
+      "Scale sigma",
+      "Mean theta",
+      "Shape alpha",
+      "Scale theta"
+     ],
+     "est": [
+      2.9828666666667,
+      1.5438218749614,
+      0.96364546088273,
+      0.52583924580024,
+      2.9828666666667,
+      4.027913915516,
+      0.74054876276683
+     ],
+     "lo": [
+      2.430427255142,
+      1.190838293421,
+      0.77547976105824,
+      0.40560994777862,
+      2.0855778811227,
+      2.476117452083,
+      0.44106610493189
+     ],
+     "hi": [
+      3.5353060781913,
+      2.0014354549871,
+      1.1518111607072,
+      0.68170643727575,
+      4.2662005728223,
+      6.5522297810061,
+      1.2433793118611
+     ],
+     "ks_stat": [
+      0.13557912117988,
+      0.078250857443371,
+      0.2872328227161,
+      0.06675809059156
+     ],
+     "ks_p": [
+      0.60860370130811,
+      1.0,
+      0.011006060358711,
+      1.0
+     ],
+     "ks_dec": [
+      "Can't reject Normal",
+      "Can't reject Lognormal",
+      "Reject Exponential",
+      "Can't reject Gamma"
+     ],
+     "km_stat": [
+      0.13557912117988,
+      0.052082039890921,
+      0.25389948938277,
+      0.070760414556502
+     ],
+     "km_p": [
+      ">0.15",
+      ">0.15",
+      "<=0.01",
+      ">0.25"
+     ],
+     "km_dec": [
+      "Can't reject Normal",
+      "Can't reject Lognormal",
+      "Reject Exponential",
+      "Can't reject Gamma"
+     ],
+     "ad_stat": [
+      0.60264562518467,
+      0.17994011612907,
+      3.524286279579,
+      0.19181358985293
+     ],
+     "ad_p": [
+      0.10706855950806,
+      0.90784743176356,
+      0.00028951278540327,
+      ">=0.25"
+     ],
+     "ad_dec": [
+      "Can't reject Normal",
+      "Can't reject Lognormal",
+      "Reject Exponential",
+      "Can't reject Gamma"
+     ]
+    }
+   }
+  },
+  {
+   "id": "B_wb",
+   "tool": "distfit",
+   "book": "B_wb",
+   "args": {
+    "id": "B_wb",
+    "opts": "dist.norm:=0 dist.wb:=1 ks:=0 ksmod:=1 ad:=1",
+    "fams": [
+     "Weibull"
+    ],
+    "ks_fams": [],
+    "km_fams": [
+     "Weibull"
+    ],
+    "ad_fams": [
+     "Weibull"
+    ],
+    "kmp_fams": [
+     "Weibull"
+    ],
+    "kmd_fams": [
+     "Weibull"
+    ],
+    "adp_fams": [
+     "Weibull"
+    ],
+    "nP": 2,
+    "nG": 2,
+    "r_ks": [],
+    "r_km": [
+     0
+    ],
+    "r_ad": [
+     1
+    ],
+    "r_kmp": [
+     0
+    ],
+    "r_kmd": [
+     0
+    ],
+    "r_adp": [
+     1
+    ]
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 6e-06,
+     "rel": 2e-07,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "ad_p": {
+     "abs": 6e-06,
+     "rel": 2e-07,
+     "text": true
+    },
+    "ad_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_p": {
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pname": [
+      "Scale alpha",
+      "Shape beta"
+     ],
+     "est": [
+      3.3832569741941,
+      2.1022850254232
+     ],
+     "lo": [
+      2.825168567339,
+      1.6060094718746
+     ],
+     "hi": [
+      4.0515910752236,
+      2.7519154808968
+     ],
+     "ks_stat": [],
+     "ks_p": [],
+     "ks_dec": [],
+     "km_stat": [
+      0.099224156650386
+     ],
+     "km_p": [
+      ">0.1"
+     ],
+     "km_dec": [
+      "Can't reject Weibull"
+     ],
+     "ad_stat": [
+      0.28838456821316
+     ],
+     "ad_p": [
+      ">=0.25"
+     ],
+     "ad_dec": [
+      "Can't reject Weibull"
+     ]
+    }
+   }
+  },
+  {
+   "id": "C_all",
+   "tool": "distfit",
+   "book": "C_all",
+   "args": {
+    "id": "C_all",
+    "opts": "dist.norm:=1 dist.logn:=1 dist.exp:=1 dist.gamma:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Normal",
+     "Lognormal",
+     "Exponential",
+     "Gamma"
+    ],
+    "ks_fams": [
+     "Normal",
+     "Lognormal",
+     "Exponential",
+     "Gamma"
+    ],
+    "km_fams": [
+     "Normal",
+     "Lognormal",
+     "Exponential",
+     "Gamma"
+    ],
+    "ad_fams": [
+     "Normal",
+     "Lognormal",
+     "Exponential",
+     "Gamma"
+    ],
+    "kmp_fams": [
+     "Normal",
+     "Lognormal",
+     "Exponential",
+     "Gamma"
+    ],
+    "kmd_fams": [
+     "Normal",
+     "Lognormal",
+     "Exponential",
+     "Gamma"
+    ],
+    "adp_fams": [
+     "Normal",
+     "Lognormal",
+     "Exponential",
+     "Gamma"
+    ],
+    "nP": 7,
+    "nG": 12,
+    "r_ks": [
+     0,
+     3,
+     6,
+     9
+    ],
+    "r_km": [
+     1,
+     4,
+     7,
+     10
+    ],
+    "r_ad": [
+     2,
+     5,
+     8,
+     11
+    ],
+    "r_kmp": [
+     1,
+     4,
+     7,
+     10
+    ],
+    "r_kmd": [
+     1,
+     4,
+     7,
+     10
+    ],
+    "r_adp": [
+     2,
+     5,
+     8,
+     11
+    ]
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 6e-06,
+     "rel": 2e-07,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "ad_p": [
+     {
+      "abs": 2.0000000000010288e-05
+     },
+     {
+      "abs": 3.3701e-05
+     }
+    ],
+    "ad_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_p": [
+     {
+      "abs": 0.00011
+     },
+     {
+      "abs": 0.12
+     },
+     {
+      "abs": 0.00011
+     },
+     {
+      "abs": 0.12
+     }
+    ]
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pname": [
+      "Location mu",
+      "Scale sigma",
+      "Location mu",
+      "Scale sigma",
+      "Mean theta",
+      "Shape alpha",
+      "Scale theta"
+     ],
+     "est": [
+      4.24091,
+      2.7519055274592,
+      1.2309142667494,
+      0.68829160636694,
+      4.24091,
+      2.4919538091109,
+      1.7018413361013
+     ],
+     "lo": [
+      3.8595223605245,
+      2.4940947012486,
+      1.1355236697962,
+      0.62380936817212,
+      3.6920707755123,
+      2.0723398381126,
+      1.3874784745524
+     ],
+     "hi": [
+      4.6222976394755,
+      3.0363658718609,
+      1.3263048637026,
+      0.75943927675108,
+      4.8713360933891,
+      2.9965325534629,
+      2.0874298134228
+     ],
+     "ks_stat": [
+      0.13003947343689,
+      0.043008123106784,
+      0.20206909749526,
+      0.052552461587896
+     ],
+     "ks_p": [
+      0.0021579431879483,
+      0.94730792967365,
+      1.3704608715343e-07,
+      0.6553378650107
+     ],
+     "ks_dec": [
+      "Reject Normal",
+      "Can't reject Lognormal",
+      "Reject Exponential",
+      "Can't reject Gamma"
+     ],
+     "km_stat": [
+      0.13003947343689,
+      0.038008123106784,
+      0.19706909749526,
+      0.057828015919834
+     ],
+     "km_p": [
+      "<=0.01",
+      ">0.15",
+      "<=0.01",
+      0.13358761943488
+     ],
+     "km_dec": [
+      "Reject Normal",
+      "Can't reject Lognormal",
+      "Reject Exponential",
+      "Can't reject Gamma"
+     ],
+     "ad_stat": [
+      5.5447067313941,
+      0.57090107631635,
+      12.921847098579,
+      0.40464730949373
+     ],
+     "ad_p": [
+      1.028689030436e-13,
+      0.13701085746062,
+      0.0,
+      ">=0.25"
+     ],
+     "ad_dec": [
+      "Reject Normal",
+      "Can't reject Lognormal",
+      "Reject Exponential",
+      "Can't reject Gamma"
+     ]
+    }
+   }
+  },
+  {
+   "id": "C_wb",
+   "tool": "distfit",
+   "book": "C_wb",
+   "args": {
+    "id": "C_wb",
+    "opts": "dist.norm:=0 dist.wb:=1 ks:=0 ksmod:=1 ad:=1",
+    "fams": [
+     "Weibull"
+    ],
+    "ks_fams": [],
+    "km_fams": [
+     "Weibull"
+    ],
+    "ad_fams": [
+     "Weibull"
+    ],
+    "kmp_fams": [
+     "Weibull"
+    ],
+    "kmd_fams": [
+     "Weibull"
+    ],
+    "adp_fams": [
+     "Weibull"
+    ],
+    "nP": 2,
+    "nG": 2,
+    "r_ks": [],
+    "r_km": [
+     0
+    ],
+    "r_ad": [
+     1
+    ],
+    "r_kmp": [
+     0
+    ],
+    "r_kmd": [
+     0
+    ],
+    "r_adp": [
+     1
+    ]
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 6e-06,
+     "rel": 2e-07,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "ad_p": {
+     "abs": 6e-06,
+     "rel": 2e-07,
+     "text": true
+    },
+    "ad_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_p": {
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pname": [
+      "Scale alpha",
+      "Shape beta"
+     ],
+     "est": [
+      4.7647124293071,
+      1.6420713661022
+     ],
+     "lo": [
+      4.3577388275874,
+      1.4791092214293
+     ],
+     "hi": [
+      5.209693704054,
+      1.8229880067729
+     ],
+     "ks_stat": [],
+     "ks_p": [],
+     "ks_dec": [],
+     "km_stat": [
+      0.07294783416698
+     ],
+     "km_p": [
+      ">0.1"
+     ],
+     "km_dec": [
+      "Can't reject Weibull"
+     ],
+     "ad_stat": [
+      1.0749448660315
+     ],
+     "ad_p": [
+      "<0.01"
+     ],
+     "ad_dec": [
+      "Reject Weibull"
+     ]
+    }
+   }
+  },
+  {
+   "id": "D_all",
+   "tool": "distfit",
+   "book": "D_all",
+   "args": {
+    "id": "D_all",
+    "opts": "dist.norm:=1 dist.logn:=1 dist.exp:=1 dist.gamma:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Normal",
+     "Lognormal",
+     "Exponential",
+     "Gamma"
+    ],
+    "ks_fams": [
+     "Normal",
+     "Lognormal",
+     "Exponential",
+     "Gamma"
+    ],
+    "km_fams": [
+     "Normal",
+     "Lognormal",
+     "Exponential",
+     "Gamma"
+    ],
+    "ad_fams": [
+     "Normal",
+     "Lognormal",
+     "Exponential",
+     "Gamma"
+    ],
+    "kmp_fams": [
+     "Normal",
+     "Lognormal",
+     "Exponential",
+     "Gamma"
+    ],
+    "kmd_fams": [
+     "Normal",
+     "Lognormal",
+     "Exponential",
+     "Gamma"
+    ],
+    "adp_fams": [
+     "Normal",
+     "Lognormal",
+     "Exponential",
+     "Gamma"
+    ],
+    "nP": 7,
+    "nG": 12,
+    "r_ks": [
+     0,
+     3,
+     6,
+     9
+    ],
+    "r_km": [
+     1,
+     4,
+     7,
+     10
+    ],
+    "r_ad": [
+     2,
+     5,
+     8,
+     11
+    ],
+    "r_kmp": [
+     1,
+     4,
+     7,
+     10
+    ],
+    "r_kmd": [
+     1,
+     4,
+     7,
+     10
+    ],
+    "r_adp": [
+     2,
+     5,
+     8,
+     11
+    ]
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 6e-06,
+     "rel": 2e-07,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "ad_p": [
+     {
+      "abs": 2.1908e-05
+     },
+     {
+      "abs": 2.5629e-05
+     }
+    ],
+    "ad_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_p": [
+     {
+      "abs": 0.00031528000000000003
+     },
+     {
+      "abs": 0.12
+     },
+     {
+      "abs": 0.00015347
+     },
+     {
+      "abs": 0.12
+     }
+    ]
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pname": [
+      "Location mu",
+      "Scale sigma",
+      "Location mu",
+      "Scale sigma",
+      "Mean theta",
+      "Shape alpha",
+      "Scale theta"
+     ],
+     "est": [
+      3.5984166666667,
+      1.9009099953985,
+      1.1559176903841,
+      0.51652601074303,
+      3.5984166666667,
+      4.1730098202601,
+      0.86230726062426
+     ],
+     "lo": [
+      2.5228953503888,
+      1.2394075842474,
+      0.86367095786602,
+      0.33677883578161,
+      2.0435756984457,
+      1.9315693923326,
+      0.38032510918794
+     ],
+     "hi": [
+      4.6739379829446,
+      2.9154725665168,
+      1.4481644229021,
+      0.79220868839608,
+      6.3362480366119,
+      9.0154726147107,
+      1.9551005015498
+     ],
+     "ks_stat": [
+      0.29089434246148,
+      0.24536158612363,
+      0.37199340054114,
+      0.24913665897528
+     ],
+     "ks_p": [
+      0.2152806783281,
+      0.40279757870414,
+      0.053474472956398,
+      0.38406967515423
+     ],
+     "ks_dec": [
+      "Can't reject Normal",
+      "Can't reject Lognormal",
+      "Can't reject Exponential",
+      "Can't reject Gamma"
+     ],
+     "km_stat": [
+      0.29089434246148,
+      0.24536158612362,
+      0.28866006720781,
+      0.27127551680289
+     ],
+     "km_p": [
+      "<=0.01",
+      0.046822707128447,
+      0.071116197971144,
+      0.035798748063773
+     ],
+     "km_dec": [
+      "Reject Normal",
+      "Reject Lognormal",
+      "Can't reject Exponential",
+      "Reject Gamma"
+     ],
+     "ad_stat": [
+      0.85599804467414,
+      0.67927147875992,
+      1.6515470876481,
+      0.80341435343687
+     ],
+     "ad_p": [
+      0.01907951896857,
+      0.056289290137142,
+      0.01766972936213,
+      0.041045493258696
+     ],
+     "ad_dec": [
+      "Reject Normal",
+      "Can't reject Lognormal",
+      "Reject Exponential",
+      "Reject Gamma"
+     ]
+    }
+   }
+  },
+  {
+   "id": "D_wb",
+   "tool": "distfit",
+   "book": "D_wb",
+   "args": {
+    "id": "D_wb",
+    "opts": "dist.norm:=0 dist.wb:=1 ks:=0 ksmod:=1 ad:=1",
+    "fams": [
+     "Weibull"
+    ],
+    "ks_fams": [],
+    "km_fams": [
+     "Weibull"
+    ],
+    "ad_fams": [
+     "Weibull"
+    ],
+    "kmp_fams": [
+     "Weibull"
+    ],
+    "kmd_fams": [
+     "Weibull"
+    ],
+    "adp_fams": [
+     "Weibull"
+    ],
+    "nP": 2,
+    "nG": 2,
+    "r_ks": [],
+    "r_km": [
+     0
+    ],
+    "r_ad": [
+     1
+    ],
+    "r_kmp": [
+     0
+    ],
+    "r_kmd": [
+     0
+    ],
+    "r_adp": [
+     1
+    ]
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 6e-06,
+     "rel": 2e-07,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "ad_p": {
+     "abs": 6e-06,
+     "rel": 2e-07,
+     "text": true
+    },
+    "ad_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_p": {
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pname": [
+      "Scale alpha",
+      "Shape beta"
+     ],
+     "est": [
+      4.0921386254475,
+      2.1452364539945
+     ],
+     "lo": [
+      3.0934219974286,
+      1.3837555311252
+     ],
+     "hi": [
+      5.4132926396074,
+      3.3257604685451
+     ],
+     "ks_stat": [],
+     "ks_p": [],
+     "ks_dec": [],
+     "km_stat": [
+      0.27712124404653
+     ],
+     "km_p": [
+      ">0.1"
+     ],
+     "km_dec": [
+      "Can't reject Weibull"
+     ],
+     "ad_stat": [
+      0.7843968635746
+     ],
+     "ad_p": [
+      0.034857492164953
+     ],
+     "ad_dec": [
+      "Reject Weibull"
+     ]
+    }
+   }
+  },
+  {
+   "id": "miss",
+   "tool": "distfit",
+   "book": "miss",
+   "args": {
+    "id": "miss",
+    "opts": "dist.norm:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Normal"
+    ],
+    "ks_fams": [
+     "Normal"
+    ],
+    "km_fams": [
+     "Normal"
+    ],
+    "ad_fams": [
+     "Normal"
+    ],
+    "kmp_fams": [
+     "Normal"
+    ],
+    "kmd_fams": [
+     "Normal"
+    ],
+    "adp_fams": [
+     "Normal"
+    ],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 6e-06,
+     "rel": 2e-07,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "ad_p": [
+     {
+      "abs": 0.000119531
+     }
+    ],
+    "ad_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_p": [
+     {
+      "abs": 0.12
+     }
+    ]
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pname": [
+      "Location mu",
+      "Scale sigma"
+     ],
+     "est": [
+      10.341666666667,
+      1.0500721475934
+     ],
+     "lo": [
+      9.7475433356829,
+      0.6846549215295
+     ],
+     "hi": [
+      10.93578999765,
+      1.6105215641892
+     ],
+     "ks_stat": [
+      0.091009641405893
+     ],
+     "ks_p": [
+      1.0
+     ],
+     "ks_dec": [
+      "Can't reject Normal"
+     ],
+     "km_stat": [
+      0.091009641405893
+     ],
+     "km_p": [
+      ">0.15"
+     ],
+     "km_dec": [
+      "Can't reject Normal"
+     ],
+     "ad_stat": [
+      0.096054606262717
+     ],
+     "ad_p": [
+      0.99530583306983
+     ],
+     "ad_dec": [
+      "Can't reject Normal"
+     ]
+    }
+   }
+  },
+  {
+   "id": "n3",
+   "tool": "distfit",
+   "book": "n3",
+   "args": {
+    "id": "n3",
+    "opts": "dist.norm:=1 dist.logn:=1 dist.exp:=1 dist.gamma:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Normal",
+     "Lognormal",
+     "Exponential",
+     "Gamma"
+    ],
+    "ks_fams": [
+     "Normal",
+     "Lognormal",
+     "Exponential"
+    ],
+    "km_fams": [
+     "Normal",
+     "Lognormal",
+     "Exponential"
+    ],
+    "ad_fams": [
+     "Normal",
+     "Lognormal"
+    ],
+    "kmp_fams": [
+     "Normal",
+     "Lognormal",
+     "Exponential"
+    ],
+    "kmd_fams": [
+     "Normal",
+     "Lognormal",
+     "Exponential"
+    ],
+    "adp_fams": [
+     "Normal",
+     "Lognormal"
+    ],
+    "nP": 7,
+    "nG": 8,
+    "r_ks": [
+     0,
+     3,
+     6
+    ],
+    "r_km": [
+     1,
+     4,
+     7
+    ],
+    "r_ad": [
+     2,
+     5
+    ],
+    "r_kmp": [
+     1,
+     4,
+     7
+    ],
+    "r_kmd": [
+     1,
+     4,
+     7
+    ],
+    "r_adp": [
+     2,
+     5
+    ]
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 6e-06,
+     "rel": 2e-07,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "ad_p": [
+     {
+      "abs": 7.031700000000001e-05
+     },
+     {
+      "abs": 8.2272e-05
+     }
+    ],
+    "ad_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_p": [
+     {
+      "abs": 0.12
+     },
+     {
+      "abs": 0.12
+     },
+     {
+      "abs": 0.12
+     }
+    ]
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pname": [
+      "Location mu",
+      "Scale sigma",
+      "Location mu",
+      "Scale sigma",
+      "Mean theta",
+      "Shape alpha",
+      "Scale theta"
+     ],
+     "est": [
+      3.8,
+      1.9313207915828,
+      1.2468883757544,
+      0.51689520880861,
+      3.8,
+      5.836134375366,
+      0.65111591947567
+     ],
+     "lo": [
+      1.6145449443202,
+      0.62289231936254,
+      0.66197713145424,
+      0.16670977544767,
+      1.2255813865276,
+      1.2304191476529,
+      0.12812797398179
+     ],
+     "hi": [
+      5.9854550556798,
+      5.9881939206077,
+      1.8317996200545,
+      1.602669406589,
+      11.782163272659,
+      27.682001301997,
+      3.3088163920776
+     ],
+     "ks_stat": [
+      0.24870552961928,
+      0.18449940859782,
+      0.42456648259681
+     ],
+     "ks_p": [
+      1.0,
+      1.0,
+      0.53038880423784
+     ],
+     "ks_dec": [
+      "Can't reject Normal",
+      "Can't reject Lognormal",
+      "Can't reject Exponential"
+     ],
+     "km_stat": [
+      0.24870552961928,
+      0.18449940859782,
+      0.2116901608136
+     ],
+     "km_p": [
+      ">0.15",
+      ">0.15",
+      ">0.15"
+     ],
+     "km_dec": [
+      "Can't reject Normal",
+      "Can't reject Lognormal",
+      "Can't reject Exponential"
+     ],
+     "ad_stat": [
+      0.22562983640147,
+      0.19115993830975
+     ],
+     "ad_p": [
+      0.50317012548798,
+      0.62272003941029
+     ],
+     "ad_dec": [
+      "Can't reject Normal",
+      "Can't reject Lognormal"
+     ]
+    }
+   }
+  },
+  {
+   "id": "n2",
+   "tool": "distfit",
+   "book": "n2",
+   "args": {
+    "id": "n2",
+    "opts": "dist.norm:=1 dist.logn:=1 dist.exp:=1 dist.gamma:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Normal",
+     "Lognormal",
+     "Exponential",
+     "Gamma"
+    ],
+    "ks_fams": [
+     "Normal",
+     "Lognormal",
+     "Exponential"
+    ],
+    "km_fams": [
+     "Normal",
+     "Lognormal",
+     "Exponential"
+    ],
+    "ad_fams": [
+     "Normal",
+     "Lognormal"
+    ],
+    "kmp_fams": [
+     "Normal",
+     "Lognormal",
+     "Exponential"
+    ],
+    "kmd_fams": [
+     "Normal",
+     "Lognormal",
+     "Exponential"
+    ],
+    "adp_fams": [
+     "Normal",
+     "Lognormal"
+    ],
+    "nP": 7,
+    "nG": 8,
+    "r_ks": [
+     0,
+     3,
+     6
+    ],
+    "r_km": [
+     1,
+     4,
+     7
+    ],
+    "r_ad": [
+     2,
+     5
+    ],
+    "r_kmp": [
+     1,
+     4,
+     7
+    ],
+    "r_kmd": [
+     1,
+     4,
+     7
+    ],
+    "r_adp": [
+     2,
+     5
+    ]
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 6e-06,
+     "rel": 2e-07,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "ad_p": [
+     {
+      "abs": 4.2674000000000005e-05
+     },
+     {
+      "abs": 4.2674000000000005e-05
+     }
+    ],
+    "ad_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_p": [
+     {
+      "abs": 0
+     },
+     {
+      "abs": 0
+     },
+     {
+      "abs": 0
+     }
+    ]
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pname": [
+      "Location mu",
+      "Scale sigma",
+      "Location mu",
+      "Scale sigma",
+      "Mean theta",
+      "Shape alpha",
+      "Scale theta"
+     ],
+     "est": [
+      2.75,
+      0.91923881554251,
+      0.98285638817575,
+      0.34071097867581,
+      2.75,
+      17.559664466399,
+      0.15660891500872
+     ],
+     "lo": [
+      1.476023410049,
+      0.12948719146343,
+      0.51066373983102,
+      0.047993738932194,
+      0.68776854646474,
+      2.5192744901964,
+      0.021848926954301
+     ],
+     "hi": [
+      4.023976589951,
+      6.5257419706925,
+      1.4550490365205,
+      2.4187315590109,
+      10.995704934273,
+      122.39310062179,
+      1.1225426452983
+     ],
+     "ks_stat": [
+      null,
+      null,
+      null
+     ],
+     "ks_p": [
+      null,
+      null,
+      null
+     ],
+     "ks_dec": [
+      "--",
+      "--",
+      "--"
+     ],
+     "km_stat": [
+      0.26024993890652,
+      0.26024993890652,
+      0.29043843979143
+     ],
+     "km_p": [
+      ">0.15",
+      ">0.15",
+      ">0.15"
+     ],
+     "km_dec": [
+      "Can't reject Normal",
+      "Can't reject Lognormal",
+      "Can't reject Exponential"
+     ],
+     "ad_stat": [
+      0.25048240875019,
+      0.25048240875019
+     ],
+     "ad_p": [
+      0.22673684266331,
+      0.22673684266331
+     ],
+     "ad_dec": [
+      "Can't reject Normal",
+      "Can't reject Lognormal"
+     ]
+    }
+   }
+  },
+  {
+   "id": "zero_norm",
+   "tool": "distfit",
+   "book": "zero_norm",
+   "args": {
+    "id": "zero_norm",
+    "opts": "dist.norm:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Normal"
+    ],
+    "ks_fams": [
+     "Normal"
+    ],
+    "km_fams": [
+     "Normal"
+    ],
+    "ad_fams": [
+     "Normal"
+    ],
+    "kmp_fams": [
+     "Normal"
+    ],
+    "kmd_fams": [
+     "Normal"
+    ],
+    "adp_fams": [
+     "Normal"
+    ],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 6e-06,
+     "rel": 2e-07,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "ad_p": [
+     {
+      "abs": 2.0009197090000002e-05
+     }
+    ],
+    "ad_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_p": [
+     {
+      "abs": 0.00022402
+     }
+    ]
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pname": [
+      "Location mu",
+      "Scale sigma"
+     ],
+     "est": [
+      9.5461538461538,
+      3.0393572194943
+     ],
+     "lo": [
+      7.8939708008319,
+      2.0197329713949
+     ],
+     "hi": [
+      11.198336891476,
+      4.5737196146836
+     ],
+     "ks_stat": [
+      0.31342998736759
+     ],
+     "ks_p": [
+      0.12402200103526
+     ],
+     "ks_dec": [
+      "Can't reject Normal"
+     ],
+     "km_stat": [
+      0.23650691044451
+     ],
+     "km_p": [
+      0.047217835975377
+     ],
+     "km_dec": [
+      "Reject Normal"
+     ],
+     "ad_stat": [
+      1.7422059350553
+     ],
+     "ad_p": [
+      9.1970911060233e-05
+     ],
+     "ad_dec": [
+      "Reject Normal"
+     ]
+    }
+   }
+  },
+  {
+   "id": "zero_exp",
+   "tool": "distfit",
+   "book": "zero_exp",
+   "args": {
+    "id": "zero_exp",
+    "opts": "dist.norm:=0 dist.exp:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Exponential"
+    ],
+    "ks_fams": [
+     "Exponential"
+    ],
+    "km_fams": [
+     "Exponential"
+    ],
+    "ad_fams": [
+     "Exponential"
+    ],
+    "kmp_fams": [
+     "Exponential"
+    ],
+    "kmd_fams": [
+     "Exponential"
+    ],
+    "adp_fams": [
+     "Exponential"
+    ],
+    "nP": 1,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 6e-06,
+     "rel": 2e-07,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "ad_p": {
+     "abs": 6e-06,
+     "rel": 2e-07,
+     "text": true
+    },
+    "ad_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_p": [
+     {
+      "abs": 0.00011
+     }
+    ]
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pname": [
+      "Mean theta"
+     ],
+     "est": [
+      9.5461538461538
+     ],
+     "lo": [
+      5.5430347042883
+     ],
+     "hi": [
+      16.440281924256
+     ],
+     "ks_stat": [
+      0.52110048546877
+     ],
+     "ks_p": [
+      0.00082373115610254
+     ],
+     "ks_dec": [
+      "Reject Exponential"
+     ],
+     "km_stat": [
+      0.4441774085457
+     ],
+     "km_p": [
+      "<=0.01"
+     ],
+     "km_dec": [
+      "Reject Exponential"
+     ],
+     "ad_stat": [
+      3.2930537766236
+     ],
+     "ad_p": [
+      0.00038785383767012
+     ],
+     "ad_dec": [
+      "Reject Exponential"
+     ]
+    }
+   }
+  },
+  {
+   "id": "neg_norm",
+   "tool": "distfit",
+   "book": "neg_norm",
+   "args": {
+    "id": "neg_norm",
+    "opts": "dist.norm:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Normal"
+    ],
+    "ks_fams": [
+     "Normal"
+    ],
+    "km_fams": [
+     "Normal"
+    ],
+    "ad_fams": [
+     "Normal"
+    ],
+    "kmp_fams": [
+     "Normal"
+    ],
+    "kmd_fams": [
+     "Normal"
+    ],
+    "adp_fams": [
+     "Normal"
+    ],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 6e-06,
+     "rel": 2e-07,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "ad_p": [
+     {
+      "abs": 2.000216765e-05
+     }
+    ],
+    "ad_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_p": [
+     {
+      "abs": 0.00017800999999999998
+     }
+    ]
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pname": [
+      "Location mu",
+      "Scale sigma"
+     ],
+     "est": [
+      9.4307692307692,
+      3.4347209045726
+     ],
+     "lo": [
+      7.5636679872728,
+      2.2824625595207
+     ],
+     "hi": [
+      11.297870474266,
+      5.1686752289094
+     ],
+     "ks_stat": [
+      0.33883423129232
+     ],
+     "ks_p": [
+      0.078011788748936
+     ],
+     "ks_dec": [
+      "Can't reject Normal"
+     ],
+     "km_stat": [
+      0.26191115436925
+     ],
+     "km_p": [
+      0.021827534928429
+     ],
+     "km_dec": [
+      "Reject Normal"
+     ],
+     "ad_stat": [
+      1.981685947356
+     ],
+     "ad_p": [
+      2.1676504984211e-05
+     ],
+     "ad_dec": [
+      "Reject Normal"
+     ]
+    }
+   }
+  },
+  {
+   "id": "const",
+   "tool": "distfit",
+   "book": "const",
+   "args": {
+    "id": "const",
+    "opts": "dist.norm:=1 dist.logn:=1 dist.exp:=1 dist.gamma:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Normal"
+    ],
+    "ks_fams": [],
+    "km_fams": [],
+    "ad_fams": [],
+    "kmp_fams": [],
+    "kmd_fams": [],
+    "adp_fams": [],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [],
+    "r_km": [],
+    "r_ad": [],
+    "r_kmp": [],
+    "r_kmd": [],
+    "r_adp": []
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 6e-06,
+     "rel": 2e-07,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "ad_p": {
+     "abs": 6e-06,
+     "rel": 2e-07,
+     "text": true
+    },
+    "ad_dec": {
+     "abs": 0,
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pname": [
+      "Location mu",
+      "Scale sigma"
+     ],
+     "est": [
+      4.0,
+      0.0
+     ],
+     "lo": [
+      4.0,
+      null
+     ],
+     "hi": [
+      4.0,
+      null
+     ],
+     "ks_stat": [],
+     "ks_p": [],
+     "ks_dec": [],
+     "km_stat": [],
+     "km_p": [],
+     "km_dec": [],
+     "ad_stat": [],
+     "ad_p": [],
+     "ad_dec": []
+    }
+   }
+  },
+  {
+   "id": "const_norm",
+   "tool": "distfit",
+   "book": "const_norm",
+   "args": {
+    "id": "const_norm",
+    "opts": "dist.norm:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Normal"
+    ],
+    "ks_fams": [],
+    "km_fams": [],
+    "ad_fams": [],
+    "kmp_fams": [],
+    "kmd_fams": [],
+    "adp_fams": [],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [],
+    "r_km": [],
+    "r_ad": [],
+    "r_kmp": [],
+    "r_kmd": [],
+    "r_adp": []
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 6e-06,
+     "rel": 2e-07,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "ad_p": {
+     "abs": 6e-06,
+     "rel": 2e-07,
+     "text": true
+    },
+    "ad_dec": {
+     "abs": 0,
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pname": [
+      "Location mu",
+      "Scale sigma"
+     ],
+     "est": [
+      4.0,
+      0.0
+     ],
+     "lo": [
+      4.0,
+      null
+     ],
+     "hi": [
+      4.0,
+      null
+     ],
+     "ks_stat": [],
+     "ks_p": [],
+     "ks_dec": [],
+     "km_stat": [],
+     "km_p": [],
+     "km_dec": [],
+     "ad_stat": [],
+     "ad_p": [],
+     "ad_dec": []
+    }
+   }
+  }
+ ]
+}

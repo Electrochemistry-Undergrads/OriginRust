@@ -5,9 +5,9 @@
 //! Each model is summarised by its residual sum of squares, the number of points and the number of
 //! free parameters. With `k' = k + 1` (the error variance counts as a parameter):
 //!
-//! - AIC = `n ln(rss/n) + 2k'`, with the small-sample term `2k'(k'+1)/(n-k'-1)` added when `n/k' < 40`, as
-//!   OriginLab's page "Algorithm (Comparing Fitting Functions)" gives it; Akaike weight
-//!   `exp(-d/2) / sum exp(-d_i/2)` with `d` the AIC minus the smaller one;
+//! - AIC = `n ln(rss/n) + 2k'`, plus the small-sample term `2k'(k'+1)/(n-k'-1)` only when `n/k' < 40` (the AICc);
+//!   Akaike weight `exp(-d/2) / sum exp(-d_i/2)`
+//!   with `d` the AIC minus the smaller one;
 //! - BIC = `n ln(rss/n) + k' ln n`, and the BIC minus the smaller BIC;
 //! - F-test: the model with more degrees of freedom is the null model;
 //!   `F = |(rss0 - rss1) / df1| / (rss1 / df2)` with `df1` the difference of the degrees of freedom
@@ -85,15 +85,16 @@ pub const F_TEST_ALPHA: f64 = 0.05;
 /// BIC differences up to this size are called inconclusive.
 pub const BIC_THRESHOLD: f64 = 2.0;
 
-/// From this many points per parameter on, the AIC goes without its small-sample term.
-const LARGE_SAMPLE: f64 = 40.0;
+/// Points per parameter (the error variance counted as one) from which the small-sample term is left out.
+const SMALL_SAMPLE: f64 = 40.0;
 
-/// AIC of one model, with the small-sample term below 40 points per parameter (the error variance counts as one); NaN
-/// when `n - k' - 1` is not positive, minus infinity for a residual sum of squares of 0.
+/// Origin's "AIC" of one model: the corrected Akaike criterion while `n/(k+1) < 40`, the plain one from there on
+/// (measured for both sides of 40, `docs/spec/fitting.md` section 11). NaN when `n - k' - 1` is not positive, minus
+/// infinity for a residual sum of squares of 0.
 pub fn aic(m: &ModelSummary) -> f64 {
     let (n, k) = (m.n as f64, m.params as f64 + 1.0);
     if m.rss >= 0.0 && n - k - 1.0 > 0.0 {
-        let small = if n / k >= LARGE_SAMPLE { 0.0 } else { 2.0 * k * (k + 1.0) / (n - k - 1.0) };
+        let small = if n / k < SMALL_SAMPLE { 2.0 * k * (k + 1.0) / (n - k - 1.0) } else { 0.0 };
         n * (m.rss / n).ln() + 2.0 * k + small
     } else {
         f64::NAN
@@ -196,8 +197,8 @@ pub struct Ranked {
     pub bic_delta: f64,
 }
 
-/// Ranks models by AIC (smallest first; models whose AIC is undefined go last, in input order)
-/// and gives each the Akaike weight and the BIC difference to the best BIC.
+/// Ranks models by BIC (smallest first, as Origin's Rank Models; models whose BIC is undefined go last, in input
+/// order) and gives each the AIC, its difference to the best, the Akaike weight and the BIC difference.
 pub fn rank(models: &[ModelSummary]) -> Vec<Ranked> {
     let aic: Vec<f64> = models.iter().map(aic).collect();
     let bics: Vec<f64> = models.iter().map(bic).collect();
@@ -217,10 +218,10 @@ pub fn rank(models: &[ModelSummary]) -> Vec<Ranked> {
             bic_delta: above_best(bics[i], best_bic),
         })
         .collect();
-    rows.sort_by(|x, y| match (x.aic.is_nan(), y.aic.is_nan()) {
+    rows.sort_by(|x, y| match (x.bic.is_nan(), y.bic.is_nan()) {
         // Of the models without residuals the one with the fewest parameters comes first.
-        (false, false) if x.aic == y.aic => x.summary.params.cmp(&y.summary.params),
-        (false, false) => x.aic.total_cmp(&y.aic),
+        (false, false) if x.bic == y.bic => x.summary.params.cmp(&y.summary.params),
+        (false, false) => x.bic.total_cmp(&y.bic),
         (a, b) => a.cmp(&b),
     });
     rows
@@ -235,7 +236,7 @@ mod tests {
     }
 
     #[test]
-    fn ranking_orders_by_aic_and_weights_sum_to_one() {
+    fn ranking_orders_by_bic_and_weights_sum_to_one() {
         let r = rank(&[m("a", 0.5, 20, 5), m("b", 0.4, 20, 3), m("c", 0.45, 20, 4)]);
         assert_eq!(r[0].summary.name, "b");
         assert_eq!(r[0].aic_delta, 0.0);
@@ -244,19 +245,20 @@ mod tests {
     }
 
     #[test]
-    fn the_small_sample_term_ends_at_forty_points_per_parameter() {
-        // Five counted parameters: the term is there at 199 points and gone from 200 on.
-        let plain = |n: usize| n as f64 * (0.5 / n as f64).ln() + 10.0;
-        let extra = |n: usize| aic(&m("a", 0.5, n, 4)) - plain(n);
-        assert!((extra(199) - 60.0 / 193.0).abs() < 1e-9);
-        assert_eq!(extra(200), 0.0);
-        assert_eq!(extra(1000), 0.0);
+    fn too_few_points_leave_aic_undefined() {
+        let r = rank(&[m("ok", 0.2, 20, 2), m("tiny", 0.1, 4, 3)]);
+        let tiny = r.iter().find(|x| x.summary.name == "tiny").unwrap();
+        assert!(tiny.aic.is_nan() && tiny.aic_weight.is_nan() && tiny.bic.is_finite());
     }
 
     #[test]
-    fn too_few_points_leave_aic_undefined_and_rank_last() {
-        let r = rank(&[m("tiny", 0.1, 4, 3), m("ok", 0.2, 20, 2)]);
-        assert_eq!(r[0].summary.name, "ok");
-        assert!(r[1].aic.is_nan() && r[1].aic_weight.is_nan());
+    fn the_small_sample_term_stops_at_forty_points_per_parameter() {
+        // Two free parameters, so k' = 3: 119 points are below 40 per parameter, 120 are not.
+        for (n, corrected) in [(119, true), (120, false)] {
+            let plain = n as f64 * (2.0 / n as f64).ln() + 6.0;
+            let term = 24.0 / (n as f64 - 4.0);
+            let want = if corrected { plain + term } else { plain };
+            assert!((aic(&m("a", 2.0, n, 2)) - want).abs() < 1e-12, "{n}");
+        }
     }
 }

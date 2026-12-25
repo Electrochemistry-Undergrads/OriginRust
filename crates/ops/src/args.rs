@@ -261,11 +261,12 @@ pub struct FitArgs {
     /// Akaike weights, BIC and the F-test.
     #[arg(long, value_name = "MODEL", conflicts_with_all = ["rank", "global"])]
     pub compare: Option<String>,
-    /// Rank these built-in functions on the first Y column by AIC (comma-separated names).
+    /// Rank these built-in functions on the first Y column by BIC (comma-separated names).
     #[arg(long, value_delimiter = ',', value_name = "FUNCTIONS", conflicts_with = "global")]
     pub rank: Vec<String>,
     /// Do not scale the parameter errors by sqrt(reduced chi-square) (Origin's default is to scale;
-    /// without weights Origin always scales, so this only matters with --weight).
+    /// without weights Origin always scales, so this only matters with --weight). Not for
+    /// --model linearx, which scales only when the reduced chi-square is above 1, as Origin does.
     #[arg(long)]
     pub no_scale_errors: bool,
     /// Add the covariance matrix of the parameters to the parameter sheet (Origin's Covariance
@@ -296,9 +297,9 @@ pub struct FitArgs {
     /// errors in x (--xerr) and y (--weight and --yerr); an error that is not given counts as 1.
     #[arg(long, value_enum, default_value_t = AlgorithmKind::Lm)]
     pub algorithm: AlgorithmKind,
-    /// Most iterations of a nonlinear fit.
-    #[arg(long, default_value_t = 400, value_name = "N")]
-    pub max_iterations: usize,
+    /// Most iterations of a nonlinear fit (default 400; with --rank 100, Origin's limit there, but 400 with --algorithm odr).
+    #[arg(long, value_name = "N")]
+    pub max_iterations: Option<usize>,
     /// Convergence tolerance of a nonlinear fit.
     #[arg(long, default_value_t = 1e-9)]
     pub tolerance: f64,
@@ -1708,6 +1709,20 @@ pub enum EstimationSideArg {
     UpperBound,
 }
 
+/// A measure of association of the cross tabulation (the names of Origin's `massocial` tree).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum AssociationArg {
+    Phi,
+    Cramer,
+    Ccoeff,
+    Gamma,
+    Kendall,
+    Somer,
+    Lambda,
+    Ucoeff,
+    All,
+}
+
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
 pub enum ComparisonArg {
     Tukey,
@@ -1720,8 +1735,8 @@ pub enum ComparisonArg {
     HolmBonferroni,
     /// Sidak-Holm step-down (one-way ANOVA only).
     HolmSidak,
-    /// Dunnett: every group against the control group (see --control); one-way ANOVA only. Checked against
-    /// scipy, not Origin.
+    /// Dunnett: every group against the control group (see --control); one-way ANOVA and one-way repeated
+    /// measures ANOVA. Checked against Origin's repeated measures table (and scipy for unequal group sizes).
     Dunnett,
     /// No means comparison.
     None,
@@ -3208,9 +3223,9 @@ pub enum AnalyzeTool {
         end_points: f64,
         #[command(flatten)]
         more: Box<PeakBaselineArgs>,
-        /// Where a peak starts and ends: baseline (where the corrected curve reaches the baseline
-        /// or the valley to the next peak), half-height, or anchor-points (the anchor points of the
-        /// anchors, second-derivative and minima baselines).
+        /// Where a peak starts and ends: baseline (Origin's base markers: the first point below 0.8 x
+        /// the noise level, else the point nearest the baseline before the next peak), half-height, or
+        /// anchor-points (the anchor points of the anchors, second-derivative and minima baselines).
         #[arg(long, value_enum)]
         limits: Option<PeakLimitKind>,
         /// Add area, area percent, FWHM and limits of every peak.
@@ -3640,9 +3655,12 @@ pub enum AnalyzeTool {
         #[arg(long)]
         interaction: bool,
         /// One-way means comparison methods (comma-separated; `none` for no comparison; Tukey when not given).
-        /// Not offered for the two-way design. Dunnett is not offered.
+        /// Not offered for the two-way design.
         #[arg(long, value_enum, value_delimiter = ',')]
         comparison: Vec<ComparisonArg>,
+        /// Dunnett's control level: its number among the factor's levels, in the order they first appear, from 1.
+        #[arg(long, default_value_t = 1)]
+        control: usize,
         /// Significance level of the means comparisons.
         #[arg(long, default_value_t = 0.05)]
         comparison_alpha: f64,
@@ -3853,10 +3871,23 @@ pub enum AnalyzeTool {
         /// Level for the sentence about the tests; the confidence limits of the odds ratio and relative risks are at 1 - alpha.
         #[arg(long, default_value_t = 0.05)]
         alpha: f64,
-        /// The last --y column is a layer variable: add the Cochran-Mantel-Haenszel test, the Mantel-Haenszel
-        /// common odds ratio and Breslow-Day's test over its levels (2 x 2 tables; textbook, not measured in Origin).
+        /// The last --y column is a layer variable: the tables, tests and measures for each of its levels and for the
+        /// total, and for a 2 x 2 table the Cochran-Mantel-Haenszel test, the Mantel-Haenszel common odds ratio and
+        /// the tests of Breslow-Day and Tarone over the levels (checked against Origin).
         #[arg(long)]
         layer: bool,
+        /// Add measures of association with their standard errors: phi, cramer, ccoeff (contingency coefficient),
+        /// gamma, kendall (tau-b, tau-c), somer, lambda, ucoeff (uncertainty coefficient) or all; several with commas.
+        /// Gamma, Kendall's tau and Somers' D use the order of the levels in the table.
+        #[arg(long, value_enum, value_delimiter = ',', value_name = "MEASURE,...")]
+        association: Vec<AssociationArg>,
+        /// Add what each cell adds to Pearson's chi-square, (O - E)^2 / E.
+        #[arg(long)]
+        contribution: bool,
+        /// The input is a table of counts: --y ROW_FACTOR,COUNTS,COUNTS[,...][,LAYER], one column of counts for each
+        /// level of the column variable, named after it.
+        #[arg(long)]
+        contingency: bool,
     },
     /// Discrete frequency (Origin's discfreqs): how often each distinct value of each column occurs, text or
     /// numbers; empty and missing cells count as values of their own. Writes Data and Count, and with the
@@ -4998,7 +5029,8 @@ pub struct ConvertArgs {
     /// Convert to Matrix > Expand: this many worksheet rows, end to end, make one matrix row (with
     /// --order columns: this many worksheet columns, one under the other, make one matrix column).
     #[arg(long, value_name = "N", allow_hyphen_values = true,
-          conflicts_with_all = ["xyz", "layout", "labels", "coords_in_first_column", "tolerance", "linear_fit"])]
+          conflicts_with_all = ["xyz", "layout", "labels", "coords_in_first_column", "tolerance", "linear_fit",
+                                "no_trim"])]
     pub expand: Option<String>,
     /// What --expand joins.
     #[arg(long, value_enum, default_value_t = ExpandOrderArg::Rows, requires = "expand")]

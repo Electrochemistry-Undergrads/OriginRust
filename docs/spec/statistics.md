@@ -3849,6 +3849,9 @@ The result sheet `TrendAnalysisN` has the coefficients with Standard Error, t-Va
 coefficients degrees of freedom) and the rows MAPE, MAD and MSD (section 40), then per series the X, the data, Fit and
 Residual, and with forecasts the Forecast X and Forecast. One graph per series: the data, the trend and the forecasts.
 
+An exact fit (here and in the line of section 40) has standard errors of 0. As in the linear fits, `t` is then infinite and
+Prob 0, both empty for a coefficient of 0; the series' note says that the fit is exact and why these appear.
+
 The tutorial's exponential growth (the electricity sales of South Australia) is reproduced to all printed digits
 (`crates/calc/tests/origin_published_tsa.rs`); the other models are checked against numpy and scipy (coefficients and
 errors to 1e-8, logistic to 1e-5; `crates/calc/tests/timeseries_reference.rs`). Not measured: Origin's numbers for the

@@ -68,6 +68,16 @@ pub(super) fn push_coefficients(table: &mut ResultTable, label: &str, names: &[&
     }
 }
 
+/// Why an exact fit shows a standard error of 0 beside an infinite t and a probability of 0; empty for any other fit.
+pub(super) fn exact_note(coefficients: &[Coefficient]) -> &'static str {
+    if coefficients.iter().any(|c| c.se == 0.0) {
+        " The fit is exact, so each standard error is 0; a t-Value is then infinite and its probability 0, and a \
+         coefficient of 0 has neither."
+    } else {
+        ""
+    }
+}
+
 /// Adds the rows of the accuracy measures to a table with [`COEFFICIENT_HEADERS`].
 pub(super) fn push_accuracy(table: &mut ResultTable, label: &str, units: &str, a: &Accuracy) {
     for (name, v, unit) in
@@ -174,7 +184,7 @@ pub(super) fn run_trend(spec: &TrendAnalysisSpec, inputs: &[Input<'_>]) -> Resul
         push_coefficients(&mut table, &input.label, spec.model.coefficients(), &t.coefficients);
         push_accuracy(&mut table, &input.label, &input.units, &t.accuracy);
         notes.push(format!(
-            "{}: {} trend {} (t = 1 for the first value); {}{}.",
+            "{}: {} trend {} (t = 1 for the first value); {}{}.{}",
             input.label,
             spec.model.name(),
             equation(spec.model, &t.coefficients),
@@ -183,7 +193,8 @@ pub(super) fn run_trend(spec: &TrendAnalysisSpec, inputs: &[Input<'_>]) -> Resul
                 "; {} forecast(s), the last {}",
                 spec.horizon,
                 num(*v)
-            ))
+            )),
+            exact_note(&t.coefficients)
         ));
         let comment = format!("Trend of {}", input.name);
         let u = input.units.as_str();
@@ -288,6 +299,38 @@ mod tests {
     fn column(p: &Project, book: WindowId, name: &str) -> Vec<f64> {
         let sheet = p.workbook(book).unwrap().sheets.last().unwrap();
         sheet.columns.iter().find(|c| c.long_name == name).unwrap().numeric().unwrap().to_vec()
+    }
+
+    #[test]
+    fn an_exact_fit_says_why_t_is_infinite() {
+        let season = [1.0, -1.0, 2.0, -2.0];
+        let exact: Vec<f64> = (0..16).map(|i| 10.0 + 0.25 * (i + 1) as f64 + season[i % 4]).collect();
+        let logistic: Vec<f64> = (1..=16).map(|t| 1.0 / (0.02 + 0.2 * 0.7_f64.powi(t))).collect();
+        let trend = |model| Tool::TrendAnalysis(TrendAnalysisSpec { model, ..Default::default() });
+        let split = |seasonal_only| {
+            let spec =
+                DecomposeSpec { period: 4, model: DecomposeModel::Additive, seasonal_only, ..Default::default() };
+            Tool::Decompose(spec)
+        };
+        let note = |y: &[f64], tool: Tool| {
+            let (mut p, _, y) = project(y.to_vec());
+            p.analyze(&Request { columns: vec![y], rows: RowRange::All, tool }).unwrap().notes.join(" ")
+        };
+        for (y, tool) in [
+            (vec![7.0; 16], trend(TrendModel::Exponential)),
+            (vec![7.0; 16], trend(TrendModel::Linear)),
+            (vec![7.0; 16], split(false)),
+            (exact.clone(), split(false)),
+            (logistic, trend(TrendModel::Logistic)),
+        ] {
+            let n = note(&y, tool.clone());
+            assert!(n.contains("The fit is exact, so each standard error is 0"), "{tool:?}: {n}");
+        }
+        // Neither a fit with scatter nor a mean without a standard error says so.
+        for (y, tool) in [(exact, trend(TrendModel::Linear)), (vec![7.0; 16], split(true))] {
+            let n = note(&y, tool.clone());
+            assert!(!n.contains("exact"), "{tool:?}: {n}");
+        }
     }
 
     #[test]

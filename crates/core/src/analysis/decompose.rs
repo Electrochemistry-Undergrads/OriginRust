@@ -8,8 +8,8 @@
 use super::dist::{GraphPlot, Look, Output, XyGraph};
 use super::statistics::num;
 use super::timeseries::{
-    COEFFICIENT_HEADERS, accuracy_text, check_horizon, column_of as series_column, finish, graph_of, next_x, plot,
-    push_accuracy, push_coefficients,
+    COEFFICIENT_HEADERS, accuracy_text, check_horizon, column_of as series_column, exact_note, finish, graph_of,
+    next_x, plot, push_accuracy, push_coefficients,
 };
 use super::*;
 use crate::graph::{PlotKind, ScaleKind};
@@ -98,7 +98,7 @@ fn run_line(spec: &DecomposeSpec, inputs: &[Input<'_>]) -> Result<Output, Analys
         let (lo, hi) = d.indices.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| (a.min(*v), b.max(*v)));
         let c = |i: usize| d.coefficients[i].value;
         notes.push(format!(
-            "{}: {} decomposition with period {}; {}; seasonal indices from {} to {}; {}{}.",
+            "{}: {} decomposition with period {}; {}; seasonal indices from {} to {}; {}{}.{}",
             input.label,
             if additive { "additive" } else { "multiplicative" },
             spec.period,
@@ -114,7 +114,8 @@ fn run_line(spec: &DecomposeSpec, inputs: &[Input<'_>]) -> Result<Output, Analys
             match (d.forecast.first(), d.forecast.last()) {
                 (Some(a), Some(b)) => format!("; {} forecast(s) from {} to {}", spec.horizon, num(*a), num(*b)),
                 _ => String::new(),
-            }
+            },
+            exact_note(&d.coefficients)
         ));
         let comment = format!("Decomposition of {}", input.name);
         let x = on_sheet.len();

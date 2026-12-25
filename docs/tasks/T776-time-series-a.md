@@ -35,6 +35,8 @@ Exponential Smoothing, Double Exponential Smoothing and Winters' Method, and the
 - Trend Analysis: linear, quadratic, exponential growth and logistic, with forecasts and the three measures.
 - Moving Average Smoothing: length, centre, forecasts with limits and the three measures.
 - Command line: `argos analyze trend-analysis`, `moving-average`, and new options of `decompose` and `forecast`.
+- An exact fit of Trend Analysis or of the decomposition's line shows t "inf" and Prob 0, as the linear fits do, and its
+  note says why (standard errors of 0).
 - All tools of this menu refuse more than 100 000 forecasts. Before, an absurd number ended the program.
 
 Two defaults changed. `decompose` gives Origin's method; `--method classical` gives the old numbers. A Holt-Winters

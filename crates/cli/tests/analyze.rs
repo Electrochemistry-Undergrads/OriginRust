@@ -2684,6 +2684,7 @@ fn trend_analysis_and_moving_averages_run_from_the_command_line() {
     assert!(ok, "{err}");
     // An exact curve: B1 = 1.1, no error.
     assert!(out.contains("* 1.1^t") && out.contains("MSD 0;") && out.contains("TrendAnalysis1"), "{out}");
+    assert!(out.contains("The fit is exact, so each standard error is 0"), "{out}");
     let (ok, out, err) = argos(&["analyze", "trend-analysis", file, "--y", "v", "--model", "quadratic", "--no-graph"]);
     assert!(ok && out.contains("quadratic trend y ="), "{err} {out}");
     let (ok, out, err) = argos(&["analyze", "moving-average", file, "--y", "v", "--length", "4", "--horizon", "3"]);

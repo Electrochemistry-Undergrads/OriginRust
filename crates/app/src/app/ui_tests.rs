@@ -11655,3 +11655,36 @@ fn plot_statistics_grouped_histogram_makes_one_histogram_per_group() {
     let g = project(&h).graphs().last().unwrap();
     assert_eq!(g.layers[0].plots.len(), 2, "a histogram per group");
 }
+
+/// Statistics > Hypothesis Testing > t-test on Rows (T790): the two ranges start as the halves of the columns,
+/// the ticked outputs become columns at the end of the sheet.
+#[test]
+fn the_hypothesis_menu_tests_every_row() {
+    let file = data_file("rowttest");
+    std::fs::write(&file, "a,b,c,d,e\n1,5.1,4.8,4.0,4.4\n2,3.2,3.4,5.0,5.3\n").unwrap();
+    let mut h = start(vec![file]);
+    show_window(&mut h, "Book1 - sample.csv");
+    let added = |h: &Harness<'static, ArgosApp>| -> Vec<String> {
+        let sheet = &project(h).workbooks().next().unwrap().sheets[0];
+        sheet.columns.iter().skip(5).map(|c| c.long_name.clone()).collect()
+    };
+    menu_path(&mut h, &["Statistics", "Hypothesis Testing", "Two-Sample t-test on Rows..."]);
+    assert!(h.state().analysis.is_some(), "the window is open");
+    click(&mut h, "Significant");
+    click(&mut h, "Welch t-statistic");
+    click(&mut h, "Mean1 - Mean2 > Test Mean");
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none());
+    assert_eq!(h.state().doc.undo_label(), Some("Two-sample t-test on rows"));
+    assert_eq!(added(&h), ["t-statistic", "P-Value", "Significant", "Welch P"]);
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::Undo, &ctx);
+    settle(&mut h);
+    assert!(added(&h).is_empty(), "one undo step");
+    show_window(&mut h, "Book1 - sample.csv");
+    menu_path(&mut h, &["Statistics", "Hypothesis Testing", "Pair-Sample t-test on Rows..."]);
+    click(&mut h, "Degrees of Freedom");
+    click(&mut h, "OK");
+    assert_eq!(h.state().doc.undo_label(), Some("Pair-sample t-test on rows"));
+    assert_eq!(added(&h), ["t-statistic", "DF", "P-Value"]);
+}

@@ -467,6 +467,21 @@ mod tests {
     }
 
     #[test]
+    fn no_list_option_writes_its_defaults_as_one_joined_text() {
+        fn check(cmd: &Command) {
+            for a in cmd.get_arguments() {
+                let Some(d) = a.get_value_delimiter() else { continue };
+                for v in a.get_default_values() {
+                    let v = v.to_str().unwrap();
+                    assert!(!v.contains(d), "{} {}: use default_values, not \"{v}\"", cmd.get_name(), a.get_id());
+                }
+            }
+            cmd.get_subcommands().for_each(check);
+        }
+        check(&Cli::command());
+    }
+
+    #[test]
     fn negative_numbers_arrays_and_selection_reach_clap() {
         let cols = vec!["Current, mA".to_string(), "C".to_string()];
         let sel = Selection { columns: &cols, x_range: Some("-0.5:0.1"), ..Selection::default() };

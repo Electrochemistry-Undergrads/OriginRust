@@ -2196,6 +2196,107 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 label_hits,
             })),
         ),
+        AnalyzeTool::Pivot(args) => {
+            let PivotArgs {
+                target,
+                row,
+                column,
+                data,
+                method,
+                row_totals,
+                column_totals,
+                sort_rows,
+                sort_columns,
+                normalize,
+                no_zeros,
+                info,
+                param_from,
+                combine,
+                mode,
+                threshold,
+                reference,
+                label,
+                extra_rows,
+                extra_columns,
+            } = *args;
+            use argos_core::pivot::{Combine, CombineMode, InfoPosition, Method, Normalize, PivotOptions, Sort};
+            if !target.y.is_empty() || target.rows.is_some() || target.x_range.is_some() {
+                bail!("a pivot table takes its columns from --row, --column and --data and reads the whole sheet");
+            }
+            // An option the chosen settings do not use is refused, not dropped.
+            if combine == "none" {
+                let given = [
+                    ("--mode", mode.is_some()),
+                    ("--threshold", threshold.is_some()),
+                    ("--reference", reference.is_some()),
+                    ("--label", label.is_some()),
+                ];
+                if let Some((option, _)) = given.iter().find(|(_, given)| *given) {
+                    bail!("{option} is for combining smaller values: add --combine column or --combine row");
+                }
+            } else if reference.is_some() && !matches!(mode.as_deref(), Some("ref-percent" | "ref-top")) {
+                bail!("--reference is used by --mode ref-percent and ref-top only");
+            }
+            if param_from.is_some() && info != "param" {
+                bail!("--param-from names the parameter row: add --info param");
+            }
+            let sort = |s: &str| match s {
+                "label" => Sort::LabelsAscending,
+                "label-desc" => Sort::LabelsDescending,
+                "total" => Sort::TotalsAscending,
+                "total-desc" => Sort::TotalsDescending,
+                _ => Sort::None,
+            };
+            let method = match method.as_str() {
+                "sum" => Method::Sum,
+                "mean" => Method::Mean,
+                "min" => Method::Min,
+                "max" => Method::Max,
+                _ => Method::Count,
+            };
+            if method != Method::Count && data.is_none() {
+                bail!("choose a data column to summarize with --data");
+            }
+            let options = PivotOptions {
+                method,
+                row_totals,
+                column_totals,
+                sort_rows: sort(&sort_rows),
+                sort_columns: sort(&sort_columns),
+                normalize: match normalize.as_str() {
+                    "fraction" => Normalize::Fraction,
+                    "percent" => Normalize::Percent,
+                    _ => Normalize::None,
+                },
+                zeros: !no_zeros,
+                info: match info.as_str() {
+                    "long" => InfoPosition::LongName,
+                    "append" => InfoPosition::AppendToLongName,
+                    "param" => InfoPosition::Parameter,
+                    _ => InfoPosition::Comments,
+                },
+                combine: match combine.as_str() {
+                    "column" => Combine::Column,
+                    "row" => Combine::Row,
+                    _ => Combine::None,
+                },
+                mode: match mode.as_deref().unwrap_or("percent") {
+                    "ref-percent" => CombineMode::PercentOfReference,
+                    "top" => CombineMode::TopOfTotal,
+                    "ref-top" => CombineMode::TopOfReference,
+                    _ => CombineMode::PercentOfTotal,
+                },
+                threshold,
+                reference: reference.unwrap_or_default(),
+                others_label: label.unwrap_or_default(),
+                extra_rows: extra_rows.unwrap_or_default(),
+                extra_columns: extra_columns.unwrap_or_default(),
+                param_from: param_from.unwrap_or_default(),
+                // The columns are looked up once the project is loaded.
+                ..PivotOptions::new(Vec::new(), argos_core::ColumnId(0), None)
+            };
+            (target, Job::Pivot { row, column, data, options: Box::new(options) })
+        }
         AnalyzeTool::Timepivot { target, period, stat, every, fiscal_start, by } => {
             let by = match by.as_deref().map(|b| b.trim().to_ascii_lowercase()) {
                 None => None,

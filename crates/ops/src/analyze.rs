@@ -151,6 +151,13 @@ pub enum Job {
         controls: Vec<String>,
         spec: analysis::PartialCorrSpec,
     },
+    /// Pivot Table; the source columns are looked up once the project is loaded.
+    Pivot {
+        row: Vec<String>,
+        column: String,
+        data: Option<String>,
+        options: Box<argos_core::pivot::PivotOptions>,
+    },
     Sort {
         by: String,
         descending: bool,
@@ -206,6 +213,11 @@ pub enum Outcome {
     Report(Box<analysis::Report>),
     Sorted {
         by: String,
+    },
+    Pivoted {
+        sheet_name: String,
+        rows: usize,
+        columns: usize,
     },
     Filtered {
         kept: usize,
@@ -315,8 +327,10 @@ pub fn run_job(project: &mut Project, target: &Target, job: Job) -> Result<Run> 
 /// Runs a job with a choice of destination for per-row results. Table-producing tools retain
 /// their intrinsic destinations. Sorting and filtering have their own sheet-level semantics.
 pub fn run_job_to(project: &mut Project, target: &Target, job: Job, output: &analysis::OutputTarget) -> Result<Run> {
-    if !matches!(output, analysis::OutputTarget::NextToInput) && matches!(&job, Job::Sort { .. } | Job::Filter { .. }) {
-        bail!("sort and filter require next_to_input output");
+    if !matches!(output, analysis::OutputTarget::NextToInput)
+        && matches!(&job, Job::Sort { .. } | Job::Filter { .. } | Job::Pivot { .. })
+    {
+        bail!("sort, filter and pivot require next_to_input output");
     }
     let book = pick_book(project, target.book.as_deref())?;
     let sheet = pick_sheet(project, book, target.sheet.as_deref())?;
@@ -403,6 +417,20 @@ pub fn run_job_to(project: &mut Project, target: &Target, job: Job, output: &ana
         Job::PartialCorr { controls, mut spec } => {
             spec.controls = named_columns(project, book, sheet, &controls)?;
             Tool::PartialCorrelation(spec)
+        }
+        Job::Pivot { row, column, data, mut options } => {
+            options.rows = named_columns(project, book, sheet, &row)?;
+            options.column = named_columns(project, book, sheet, std::slice::from_ref(&column))?[0];
+            options.data = match &data {
+                Some(d) => Some(named_columns(project, book, sheet, std::slice::from_ref(d))?[0]),
+                None => None,
+            };
+            let at = project.pivot_table(book, sheet, &options).map_err(|e| anyhow!("{e}"))?;
+            let made = &project.workbook(book).expect("picked above").sheets[at];
+            run.result_sheet = at;
+            run.outcome =
+                Outcome::Pivoted { sheet_name: made.name.clone(), rows: made.row_count(), columns: made.columns.len() };
+            return Ok(run);
         }
         Job::Sort { by, descending } => {
             let key = named_columns(project, book, sheet, std::slice::from_ref(&by))?[0];

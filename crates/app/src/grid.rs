@@ -540,6 +540,19 @@ impl BookUi {
     }
 }
 
+#[cfg(test)]
+impl BookUi {
+    /// The document revision the picture of `graph` in a cell was drawn at.
+    pub fn cell_graph_revision(&self, graph: WindowId) -> Option<u64> {
+        self.cell_graph_pictures.get(&graph).map(|(revision, _)| *revision)
+    }
+
+    /// The revision the picture of the graph sheet at `sheet` was drawn at.
+    pub fn graph_sheet_revision(&self, sheet: usize) -> Option<u64> {
+        self.graph_sheets.get(&sheet).and_then(|s| s.picture()).map(|(_, revision)| revision)
+    }
+}
+
 /// What the menus of the worksheet need to know: the book and what is selected right now.
 fn book_ctx(book: WindowId, state: &BookUi) -> MenuContext<'_> {
     MenuContext {
@@ -599,6 +612,7 @@ fn book_ctx(book: WindowId, state: &BookUi) -> MenuContext<'_> {
         show_frame: None,
         show_data_info: false,
         lock_position: Default::default(),
+        active_plots: true,
         page_breaks: false,
         activate_by_icon_only: false,
         icon_double_click_plot_setup: false,

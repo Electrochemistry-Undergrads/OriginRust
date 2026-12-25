@@ -902,6 +902,8 @@ pub enum Cmd {
     ToggleStatusBar,
     /// View > Formula Bar (T448).
     ToggleFormulaBar,
+    /// A workbook's View > Actively Update Plots: a tick item (T816).
+    ToggleActivePlots,
     /// Tools > AI Assistants (MCP): a tick item for the endpoint of `argos-mcp --attach`.
     ToggleAiLink,
     /// File > Close: close (hide) the active window, as its title bar's close button does.
@@ -1091,6 +1093,8 @@ pub struct MenuContext<'a> {
     /// The active graph's Lock Position (the tick of Data > Lock Position, T186).
     pub lock_position: argos_core::graph::LockPosition,
     /// The active sheet shows Page Break Preview Lines (the tick of the View menu's item, T185).
+    /// Whether View > Actively Update Plots is ticked.
+    pub active_plots: bool,
     pub page_breaks: bool,
     /// The active graph's page switches of the layer icon menu (T183), for their ticks.
     pub activate_by_icon_only: bool,
@@ -1623,7 +1627,7 @@ fn view_menu(kind: WindowKind) -> Vec<Entry> {
             v.push(sep());
             v.push(keyed("&Freeze/Unfreeze Panes", ctrl_shift(Key::F), Cmd::FreezePanes));
             v.push(item("For&mula Bar", Cmd::ToggleFormulaBar));
-            v.push(grey("Actively Update Plots"));
+            v.push(item("Actively Update Plots", Cmd::ToggleActivePlots));
             v.push(item(
                 "Page Break Preview Lines",
                 Cmd::Sheet(SheetOp::ToggleView(argos_core::sheet_view::ViewSwitch::PageBreaks)),
@@ -4721,6 +4725,7 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         Cmd::Autosave => Action::Autosave,
         Cmd::ToggleStatusBar => Action::ToggleStatusBar,
         Cmd::ToggleFormulaBar => Action::ToggleFormulaBar,
+        Cmd::ToggleActivePlots => Action::ToggleActivePlots,
         Cmd::ToggleAiLink => Action::ToggleAiLink,
         Cmd::CloseWindow => Action::HideWindow(c.active.ok_or(NEED_WINDOW)?),
         Cmd::DuplicateWindow => Action::DuplicateWindow(c.active.ok_or(NEED_WINDOW)?),
@@ -5047,6 +5052,9 @@ fn show_entries(
                     Some(Cmd::Sheet(SheetOp::ToggleView(argos_core::sheet_view::ViewSwitch::PageBreaks)))
                 ) && c.page_breaks
                 {
+                    tick(ui, &response);
+                }
+                if matches!(it.cmd, Some(Cmd::ToggleActivePlots)) && c.active_plots {
                     tick(ui, &response);
                 }
                 if (matches!(it.cmd, Some(Cmd::ToggleActivateByIconOnly)) && c.activate_by_icon_only)
@@ -5521,6 +5529,7 @@ mod tests {
             show_frame: None,
             show_data_info: false,
             lock_position: Default::default(),
+            active_plots: true,
             page_breaks: false,
             activate_by_icon_only: false,
             icon_double_click_plot_setup: false,

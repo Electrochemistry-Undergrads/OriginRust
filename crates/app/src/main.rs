@@ -58,6 +58,7 @@ mod obj_align;
 mod object_format;
 mod page_snap;
 mod panels;
+mod plot_hold;
 mod project_find;
 mod reader;
 mod recent;

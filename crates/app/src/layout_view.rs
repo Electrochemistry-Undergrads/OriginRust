@@ -101,6 +101,14 @@ pub fn write_layout_image(
     Ok(path)
 }
 
+#[cfg(test)]
+impl LayoutUi {
+    /// The document revisions the pictures on the page were drawn at.
+    pub fn picture_revisions(&self) -> Vec<u64> {
+        self.pictures.values().map(|(key, _)| key.0).collect()
+    }
+}
+
 /// Where the page lies in `area`: the largest rectangle of the page's shape, centred.
 pub fn page_rect(area: Rect, width_pt: f64, height_pt: f64) -> Rect {
     let aspect = (width_pt / height_pt.max(1.0)) as f32;

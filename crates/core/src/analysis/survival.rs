@@ -88,7 +88,37 @@ pub(super) fn group_cell(c: &Column, row: usize) -> Option<String> {
         return (!t.is_empty()).then(|| t.to_string());
     }
     let v = c.numeric()?.get(row).copied().filter(|v| !v.is_nan())?;
-    Some(num(v))
+    Some(group_value(v))
+}
+
+/// The text of a numeric group value. Two values are two groups (dates, lot numbers, decimal levels), so it is not
+/// rounded as a printed result is: a whole number is written in full, another value with the digits that tell it apart
+/// up to 15 significant ones (0.1 + 0.2 is still 0.3).
+fn group_value(v: f64) -> String {
+    let whole = v.fract() == 0.0 && v.abs() < 9e15;
+    let v = if whole { v } else { format!("{v:.14e}").parse().unwrap_or(v) };
+    if v == 0.0 {
+        "0".into()
+    } else if v.is_finite() && !(1e-6..9e15).contains(&v.abs()) {
+        format!("{v:e}")
+    } else {
+        format!("{v}")
+    }
+}
+
+#[cfg(test)]
+mod group_tests {
+    use super::group_value;
+
+    #[test]
+    fn different_values_are_different_groups() {
+        let text = |v: &[f64]| v.iter().map(|&v| group_value(v)).collect::<Vec<_>>();
+        assert_eq!(text(&[20240112.0, 20240305.0]), ["20240112", "20240305"]);
+        assert_eq!(text(&[298.15, 298.18, 1.23451, 1.23452]), ["298.15", "298.18", "1.23451", "1.23452"]);
+        assert_eq!(text(&[1.0, -2.0, 0.0, -0.0, 0.1 + 0.2]), ["1", "-2", "0", "0", "0.3"]);
+        assert_eq!(text(&[1234567890123456.0, 1234567890123457.0]), ["1234567890123456", "1234567890123457"]);
+        assert_eq!(text(&[1.5e-9, 1e300]), ["1.5e-9", "1e300"]);
+    }
 }
 
 pub(super) fn run(

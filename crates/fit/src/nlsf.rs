@@ -1228,7 +1228,14 @@ mod tests {
         for p in &r.params {
             assert!(p.std_error.is_finite() && p.std_error > 0.0, "{}: {}", p.name, p.std_error);
         }
-        for (name, exact) in [("y0", 1.078e8), ("A1", 1.078e8), ("t1", 1.86e9), ("A2", 0.181), ("t2", 0.04933)] {
+        // Where in the valley the iteration stops depends on the last bits of the platform's `exp` (1.0e5 on Windows,
+        // 8.4e4 on Linux); the errors of the three that cancel grow with the square of t1.
+        let t1 = r.param("t1").unwrap().value;
+        let far = (t1 / 1.0e5).powi(2);
+        assert!((5e4..2e5).contains(&t1), "{t1}");
+        for (name, exact) in
+            [("y0", 1.078e8 * far), ("A1", 1.078e8 * far), ("t1", 1.86e9 * far), ("A2", 0.181), ("t2", 0.04933)]
+        {
             let se = r.param(name).unwrap().std_error;
             assert!((se - exact).abs() < 0.2 * exact, "{name}: {se}");
         }

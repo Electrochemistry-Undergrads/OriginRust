@@ -779,10 +779,15 @@ mod tests {
         let r = run(&mut p, &[zero], exponential());
         assert_eq!(texts(&p, &r, "P-value"), ["8.23731E-4", "<=0.01", "3.87854E-4"]);
         assert!(r.notes.iter().any(|n| n.contains("leaves out the number equal to 0")), "{:?}", r.notes);
-        // Mostly zeros: nothing is left of the A-D statistic, and the row says so.
+        // Mostly zeros: only the terms of the 1 and the 2 are left, with F = 1 - exp(-x / 0.6) and the upper tail 1.
         let r = run(&mut p, &[few], exponential());
-        assert!(cell(&p, &r, "Statistic")[2].is_nan());
-        assert_eq!((texts(&p, &r, "P-value")[2].as_str(), texts(&p, &r, "Decision")[2].as_str()), ("--", "--"));
+        let f = |x: f64| (1.0 - (-x / 0.6_f64).exp()).ln();
+        let a2 = -5.0 - (7.0 * f(1.0) + 9.0 * f(2.0)) / 5.0;
+        assert!((cell(&p, &r, "Statistic")[2] - a2).abs() < 1e-12);
+        assert_eq!(
+            (texts(&p, &r, "P-value")[2].as_str(), texts(&p, &r, "Decision")[2].as_str()),
+            ("1", "Can't reject Exponential")
+        );
         assert!(r.notes.iter().any(|n| n.contains("the 3 numbers equal to 0")), "{:?}", r.notes);
         let shown = |p: f64| p_text(calc::GofP::Value(p));
         assert_eq!(

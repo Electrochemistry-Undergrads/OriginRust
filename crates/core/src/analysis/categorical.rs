@@ -831,10 +831,10 @@ mod tests {
 
     #[test]
     fn crosstab_layer_variable_may_have_a_level_for_every_matched_pair() {
-        // 1200 pairs of a case and a control; exposed: both 200, the case only 300, the control only 180, neither 520.
-        // For pairs the Cochran-Mantel-Haenszel test is McNemar's test, (|300 - 180| - 1)^2 / 480 and 120^2 / 480, and
-        // the common odds ratio is 300 / 180.
-        let kinds = [("e", "e", 200), ("e", "n", 300), ("n", "e", 180), ("n", "n", 520)];
+        // 12000 pairs of a case and a control; exposed: both 2000, the case only 3000, the control only 1800, neither
+        // 5200. For pairs the Cochran-Mantel-Haenszel test is McNemar's test, (|3000 - 1800| - 1)^2 / 4800 and
+        // 1200^2 / 4800, and the common odds ratio is 3000 / 1800.
+        let kinds = [("e", "e", 2000), ("e", "n", 3000), ("n", "e", 1800), ("n", "n", 5200)];
         let (mut status, mut exposed, mut pair) = (Vec::new(), Vec::new(), Vec::new());
         for (case, control, count) in kinds {
             for _ in 0..count {
@@ -848,18 +848,18 @@ mod tests {
         let (mut p, ids) = project(vec![text(&status), text(&exposed), ColumnData::numeric(pair)]);
         let spec = CrosstabSpec { layer: true, ..CrosstabSpec::default() };
         let r = p.analyze(&request(&ids, Tool::Crosstab(spec))).unwrap();
-        assert!(close(value_of(&p, &r, "CMH Chi-Square"), 119.0 * 119.0 / 480.0, 1e-12));
-        assert!(close(value_of(&p, &r, "CMH (no continuity correction) Chi-Square"), 30.0, 1e-12));
-        assert!(close(value_of(&p, &r, "MH Common Odds Ratio"), 300.0 / 180.0, 1e-12));
-        // The error of ln(odds ratio) of pairs is sqrt(1/300 + 1/180).
-        let se = (1.0_f64 / 300.0 + 1.0 / 180.0).sqrt();
+        assert!(close(value_of(&p, &r, "CMH Chi-Square"), 1199.0 * 1199.0 / 4800.0, 1e-12));
+        assert!(close(value_of(&p, &r, "CMH (no continuity correction) Chi-Square"), 300.0, 1e-12));
+        assert!(close(value_of(&p, &r, "MH Common Odds Ratio"), 3000.0 / 1800.0, 1e-12));
+        // The error of ln(odds ratio) of pairs is sqrt(1/3000 + 1/1800).
+        let se = (1.0_f64 / 3000.0 + 1.0 / 1800.0).sqrt();
         assert!(close(value_of(&p, &r, "MH ln(Common Odds Ratio) SE"), se, 1e-12));
-        assert_eq!(column(&p, &r, "Total").numeric().unwrap().len(), 3 * 1201);
+        assert_eq!(column(&p, &r, "Total").numeric().unwrap().len(), 3 * 12001);
         // The summary stays short: 20 layers and the total of them all.
         let summary = &r.table.as_ref().unwrap().rows;
-        assert_eq!((summary.len(), summary[20].1[0]), (21, 2400.0));
+        assert_eq!((summary.len(), summary[20].1[0]), (21, 24000.0));
         assert!(summary[20].0.ends_with("= Total"), "{}", summary[20].0);
-        assert!(r.notes.iter().any(|n| n == "The other 1180 layers are in the result sheet."), "{:?}", r.notes);
+        assert!(r.notes.iter().any(|n| n == "The other 11980 layers are in the result sheet."), "{:?}", r.notes);
         // The number of layers is bounded by the number of cells: 2 x 2 x (62500 + 1) is above it.
         let rows = 2 * (MAX_CELLS / 4);
         let two = |a, b| (0..rows).map(|i| if i % 2 == 0 { a } else { b }).collect::<Vec<&str>>();

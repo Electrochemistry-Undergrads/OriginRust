@@ -65,7 +65,8 @@ pub fn round_decimals(x: f64, digits: i32) -> f64 {
 
 /// `round(x, n)`; a fractional `n` is cut.
 pub(crate) fn round_digits(x: f64, n: f64) -> f64 {
-    if n.is_nan() { NA } else { round_decimals(x, n.trunc().clamp(-400.0, 400.0) as i32) }
+    // Below the smallest power of ten Origin gives a missing value (measured at -1000).
+    if n.is_nan() || n <= -324.0 { NA } else { round_decimals(x, n.trunc().clamp(-400.0, 400.0) as i32) }
 }
 
 /// `prec(x, n)`: `x` with `n` significant digits, halves away from zero; missing for `n` below 1.

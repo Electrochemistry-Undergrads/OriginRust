@@ -260,14 +260,18 @@ session):
 ### 3.1 Maths functions after OriginLab's function reference (T785)
 
 The rules follow OriginLab's published pages (`https://docs.originlab.com/labtalk/ref/<name>-func/`, English text, December
-2026) and every number printed there comes out, except where noted. Nothing in this section was measured in Origin. **[page]** is on the page, **[choice]**
-is Argos's.
+2026) and every number printed there comes out, except where noted. **[page]** is on the page, **[choice]**
+is Argos's. The measured sweep above has `mod`, `rmod` and `round(x,digits)` (suite `expr_math`): 15 of its 17 cases that
+Argos missed before T785 come out as Origin gives them, a cut fraction in `mod` and `round(1.005,2)` = 1.01 among them. Of the
+other two, one is now copied (`round` with digits -1000 is missing) and one is kept: Origin cuts the arguments of `mod` to
+32-bit integers, where 1e15 becomes -2147483648 and gives a wrong remainder. Origin 2016 has no second argument of `ceil` and
+`floor`. Nothing else in this section was measured.
 
 What changed for functions that Argos had:
 
 | Function | Before | Now |
 |---|---|---|
-| `mod(n,m)` | remainder of real numbers | **[page]** both arguments are whole numbers: `mod(5,-3)` 2, `mod(-5,3)` -2. **[choice]** they are cut toward zero, as `fact(1.5)` does in Origin (measured) |
+| `mod(n,m)` | remainder of real numbers | **[page]** both arguments are whole numbers: `mod(5,-3)` 2, `mod(-5,3)` -2. they are cut toward zero (measured) |
 | `rmod(a,b)` | sign of `b` | **[page]** sign of `a`: `rmod(-4.5,2)` -0.5; `rmod2(-4.5,2)` 1.5 is the old one |
 | `ceil(x,sig)`, `floor(x,sig)` | one argument only | **[page]** the next multiple of `sig`; `sig` 0 gives 0; `x` above 0 with a negative `sig` is missing; both negative: away from zero for `ceil`, toward zero for `floor` (`ceil(-2.9714,-2)` -4, `floor(-2.9714,-2)` -2) |
 | `round(x,digits)` | `x * 10^digits` rounded, so `round(1.005,2)` was 1 | **[page]** Origin 9 and later round as Excel: halves away from zero in the decimal digits of `x`. `round(1.005,2)` is 1.01 |
@@ -323,7 +327,7 @@ Checked: `crates/expr/tests/maths_functions.rs` (the printed numbers, the edges)
 `tools/expr-maths-ref.py` (Python's decimal, fractions and mpmath): decimal, whole-number and number-system functions the
 same number, the others within 4e-16 of their size, `haversinedistance` 2e-15, large `combine` and `combina` 4e-15.
 
-Not measured: a fraction given to `mod`; `round` of a number one unit in the last place from a half; the result for every
+Not measured: `round` of a number one unit in the last place from a half; the result for every
 wrong argument above; Origin's setting for degrees in trigonometric functions, which Argos does not have; `@RNA` other than 1; the
 constants of the units but `eV`; which units take a prefix; `hex2dec("FFFFFFFF")`, 4294967295 here.
 

@@ -573,7 +573,9 @@ fn engineering(neg: bool, a: f64, digits: Option<usize>) -> String {
         18 => "E",
         _ => &format!("e{scale}"),
     };
-    let reduced = a / 10f64.powi(scale);
+    // (The power is read as text: `powi` of a large exponent is an ulp off on some systems, which turns 1e300 into
+    // 0.9999... e300.)
+    let reduced = a / format!("1e{scale}").parse::<f64>().unwrap_or(f64::NAN);
     let mantissa = match digits {
         Some(n) => format_number(reduced, &format!("*{n}")),
         None => format_general(reduced),

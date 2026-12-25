@@ -739,6 +739,9 @@ fn a_cancelled_call_that_waited_behind_another_never_runs() {
     }
     who.send(json!({"jsonrpc": "2.0", "id": 4, "method": "ping"}));
     who.reply(4);
+    // The ping shows that the proxy has read the cancels, not that the app has: its link thread takes the
+    // cancel of call 2 off the socket in its own time, and a job started before that rightly runs.
+    eventually("the app to cancel call 2", || a.exec.held_queued() == 0);
     a.exec.pause(false);
     // Another call goes through, which shows that the queue behind the cancelled ones is free.
     assert_eq!(who.call(5, "list_contents", json!({}))["isError"], false);

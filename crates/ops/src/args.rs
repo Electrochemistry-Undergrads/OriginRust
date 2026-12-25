@@ -1631,6 +1631,28 @@ pub enum TailArg {
     Lower,
 }
 
+/// The adjustment of Dunn's p-values for the number of pairs.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum AdjustArg {
+    Bonferroni,
+    Holm,
+    None,
+}
+
+/// The pairwise comparisons of the rank tests.
+#[derive(Args, Debug, Clone)]
+pub struct DunnArgs {
+    /// Dunn's test of all pairs of groups (or treatments) after the test.
+    #[arg(long)]
+    pub dunn: bool,
+    /// The adjustment of Dunn's p-values for the number of pairs (default: bonferroni).
+    #[arg(long, value_enum, requires = "dunn")]
+    pub adjust: Option<AdjustArg>,
+    /// Significance level of the pairwise comparisons (default 0.05).
+    #[arg(long)]
+    pub comparison_alpha: Option<f64>,
+}
+
 /// The two-sample tests of `analyze rowttest`.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
 pub enum RowVarianceArg {
@@ -3826,6 +3848,9 @@ pub enum AnalyzeTool {
         /// Exact p-value (permutation distribution of the rank sum) instead of the normal approximation.
         #[arg(long)]
         exact: bool,
+        /// Read the two groups from a factor column: --y FACTOR,DATA.
+        #[arg(long)]
+        indexed: bool,
         /// Significance level.
         #[arg(long, default_value_t = 0.05)]
         alpha: f64,
@@ -3921,30 +3946,54 @@ pub enum AnalyzeTool {
         target: TargetArgs,
         #[arg(long, value_enum, default_value_t = TailArg::Two)]
         tail: TailArg,
+        /// Read the two groups from a factor column: --y FACTOR,DATA.
+        #[arg(long)]
+        indexed: bool,
         /// Significance level.
         #[arg(long, default_value_t = 0.05)]
         alpha: f64,
     },
-    /// Median test (Mood's): every chosen column is a group.
+    /// Median test (Mood's): every chosen column is a group, or with --indexed --y FACTOR,DATA names a column of
+    /// groups (text or numbers) and the data.
     Mediantest {
         #[command(flatten)]
         target: TargetArgs,
+        /// Read the groups from a factor column: --y FACTOR,DATA.
+        #[arg(long)]
+        indexed: bool,
+        #[command(flatten)]
+        comparisons: DunnArgs,
         /// Significance level.
         #[arg(long, default_value_t = 0.05)]
         alpha: f64,
     },
-    /// Friedman ANOVA: every chosen column is a treatment, every row a block (no missing numbers).
+    /// Friedman ANOVA: every chosen column is a treatment, every row a block (no missing numbers), or with --indexed
+    /// --y FACTOR,DATA,SUBJECT names the treatment, data and subject (block) columns of a balanced design.
     Friedman {
         #[command(flatten)]
         target: TargetArgs,
+        /// Read the design from three columns: --y FACTOR,DATA,SUBJECT.
+        #[arg(long)]
+        indexed: bool,
+        #[command(flatten)]
+        comparisons: DunnArgs,
+        /// The Wilcoxon-Nemenyi-McDonald-Thompson test of all pairs of treatments.
+        #[arg(long)]
+        nemenyi: bool,
         /// Significance level.
         #[arg(long, default_value_t = 0.05)]
         alpha: f64,
     },
-    /// Kruskal-Wallis test: every chosen column is a group.
+    /// Kruskal-Wallis test: every chosen column is a group, or with --indexed --y FACTOR,DATA names a column of
+    /// groups (text or numbers) and the data.
     Kruskal {
         #[command(flatten)]
         target: TargetArgs,
+        /// Read the groups from a factor column: --y FACTOR,DATA.
+        #[arg(long)]
+        indexed: bool,
+        #[command(flatten)]
+        comparisons: DunnArgs,
         /// Significance level.
         #[arg(long, default_value_t = 0.05)]
         alpha: f64,

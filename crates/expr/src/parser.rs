@@ -232,9 +232,14 @@ impl Parser {
         }
         let text_call = match &node.kind {
             Kind::Call { func: Func::Str(f), .. } => f.returns_text(),
-            Kind::Call { func: Func::IfElse | Func::IfNa, .. } => true,
+            Kind::Call { func: Func::IfElse | Func::Switch, .. } => true,
             _ => false,
         };
+        // `ifna(v, other)$` is the text of the value, a number too (OriginLab's page).
+        if matches!(node.kind, Kind::Call { func: Func::IfNa, .. }) && matches!(self.peek_tok(), Tok::Dollar) {
+            let pos = self.advance().pos;
+            return Node::new(Kind::Call { func: Func::Str(StrFn::Text), args: vec![node] }, pos);
+        }
         if text_call && self.eat(&Tok::Dollar) {
             // The call already produces text; accept Origin's string-result suffix without
             // converting a numeric function or changing the existing unsuffixed syntax.
@@ -457,6 +462,13 @@ impl Parser {
                 args.push(self.ternary()?);
                 if self.eat(&Tok::Comma) {
                     continue;
+                }
+                // `time(20:50:25)` of OriginLab's examples: a time is read as a text only.
+                if (name.eq_ignore_ascii_case("date") || name.eq_ignore_ascii_case("time"))
+                    && !matches!(self.peek_tok(), Tok::RParen)
+                {
+                    let what = "write a time, or a date with a time, in quotes, such as time(\"20:50:25\")";
+                    return Err(ExprError::at(self.peek().pos, what));
                 }
                 self.expect(Tok::RParen, "after argument list")?;
                 break;

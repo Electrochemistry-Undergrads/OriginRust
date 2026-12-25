@@ -64,7 +64,7 @@ pub(crate) enum Func {
     IfNa,
     /// `ifs(c1, v1, ...)`: the parser turns it into `ifelse` calls.
     Ifs,
-    /// `switch(x, v1, r1, ...[, default])`: as `Ifs`.
+    /// `switch(x, v1, r1, ...[, default])`: `x` is computed once a row.
     Switch,
     /// `na()`.
     Na,

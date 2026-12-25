@@ -391,22 +391,42 @@ fn format_tokens(format: &str) -> Vec<Token> {
     out
 }
 
-/// `date2str(d, format)` and `time2str(d, format)`: the date number written with Origin's specifiers. A number
-/// below 1 is a time alone, which has no date specifiers. Empty when `v` has no date or time to write.
+/// `date2str(d, format)` and `time2str(d, format)`: the date number written with Origin's specifiers, by the rules
+/// measured for the display of Date and Time columns (`docs/spec/workbook-model.md`): rounded to the last digit
+/// shown (never finer than a second without `#`), then cut into fields; the date comes from the whole part alone, so
+/// the hour can be 24. Without date specifiers a number below 240 days counts all its hours, unless `DDD` counts the
+/// days, and a negative one is its magnitude behind a minus sign. Empty when `v` has no date to write.
 fn format_date(v: f64, format: &str) -> String {
     let tokens = format_tokens(format);
-    let needs_date = tokens.iter().any(|t| matches!(t, Token::Spec('d' | 'D' | 'M' | 'q' | 'y', _)));
-    let needs_time = tokens.iter().any(|t| matches!(t, Token::Spec('h' | 'H' | 'm' | 's' | '#' | 't', _)));
-    // Rounded to the millisecond first, so that midnight less a rounding error is the next day.
-    let ms = if v.abs() < 1.0e8 { (v * 86_400_000.0).round() } else { return String::new() };
-    let (day, ms) = ((ms / 86_400_000.0).floor(), ms.rem_euclid(86_400_000.0) as i64);
+    let needs_date = tokens
+        .iter()
+        .any(|t| matches!(t, Token::Spec('d' | 'M' | 'q' | 'y', _)) || matches!(t, Token::Spec('D', ..=2)));
+    let counts_days = tokens.iter().any(|t| matches!(t, Token::Spec('D', 3..)));
+    let needs_time =
+        counts_days || tokens.iter().any(|t| matches!(t, Token::Spec('h' | 'H' | 'm' | 's' | '#' | 't', _)));
+    if !v.is_finite() || v.abs() >= 1.0e8 || v < 0.0 && needs_date {
+        return String::new();
+    }
+    if v < 0.0 && needs_time {
+        return format!("-{}", format_date(-v, format));
+    }
+    let decimals = tokens.iter().filter_map(|t| if let Token::Spec('#', n) = t { Some(*n) } else { None });
+    let decimals = decimals.max().unwrap_or(0).min(6) as u32;
+    let day = v.floor();
+    // In millionths of a second, a whole number of the smallest unit of the format.
+    let units = ((v - day) * (86_400 * 10_i64.pow(decimals)) as f64).round() as i64;
+    let micros = units * 10_i64.pow(6 - decimals);
     let date = funcs::civil_of(day);
-    if needs_date && date.is_none() || needs_time && v < 0.0 {
+    if needs_date && date.is_none() {
         return String::new();
     }
     let (y, m, d) = date.unwrap_or((0, 1, 1));
     let weekday = day_number(day).map_or(0, sunday_index) as usize;
-    let (hour, minute, second) = (ms / 3_600_000, ms / 60_000 % 60, ms / 1000 % 60);
+    let mut hour = micros / 3_600_000_000;
+    if !needs_date && !counts_days && (1.0..240.0).contains(&day) {
+        hour += day as i64 * 24;
+    }
+    let (minute, second) = (micros / 60_000_000 % 60, micros / 1_000_000 % 60);
     let mut out = String::new();
     let pad = |x: i64, n: usize| if n >= 2 { format!("{x:02}") } else { x.to_string() };
     for t in tokens {
@@ -416,6 +436,7 @@ fn format_date(v: f64, format: &str) -> String {
                 'd' if n >= 4 => DAYS[weekday].to_string(),
                 'd' if n == 3 => DAYS[weekday][..3].to_string(),
                 'd' => pad(d, n),
+                'D' if n >= 3 => format!("{:03}", day as i64),
                 'D' => weekday_in(weekday as i64, 3).to_string(),
                 'M' if n >= 4 => MONTHS[m as usize - 1].to_string(),
                 'M' if n == 3 => MONTHS[m as usize - 1][..3].to_string(),
@@ -424,15 +445,15 @@ fn format_date(v: f64, format: &str) -> String {
                 'y' if n >= 3 => format!("{y:04}"),
                 'y' => format!("{:02}", y % 100),
                 'H' => pad(hour, n),
-                'h' => pad((hour + 11) % 12 + 1, n),
+                'h' => pad((hour % 24 + 11) % 12 + 1, n),
                 'm' => pad(minute, n),
                 's' => pad(second, n),
                 '#' => {
-                    let digits = format!("{:03}", ms % 1000);
+                    let digits = format!("{:06}", micros % 1_000_000);
                     (0..n).map(|k| digits.chars().nth(k).unwrap_or('0')).collect()
                 }
                 _ => {
-                    let half = if hour < 12 { "AM" } else { "PM" };
+                    let half = if hour % 24 < 12 { "AM" } else { "PM" };
                     half[..n.min(2)].to_string()
                 }
             }),
@@ -514,17 +535,50 @@ fn named(word: &str, names: &[&str]) -> Option<usize> {
     names.iter().position(|n| word.eq_ignore_ascii_case(n) || word.eq_ignore_ascii_case(&n[..3]))
 }
 
+/// Whether a specifier reads digits.
+fn reads_digits(t: Option<&Token>) -> bool {
+    matches!(
+        t,
+        Some(Token::Spec('y' | 'H' | 'h' | 'm' | 's', _) | Token::Spec('M' | 'd', ..=2) | Token::Spec('D', 3..))
+    )
+}
+
+/// Reads the digits of the numeric specifier `tokens[i]`, and how many there were. Directly beside another such
+/// specifier (`HHmmss`) a field has its own width, all of it when the letter is doubled; else it takes what digits
+/// stand there (`35:400:500`), a month or day two and a year four.
+fn digits(s: &mut Scanner<'_>, tokens: &[Token], i: usize) -> Option<(i64, usize)> {
+    let Token::Spec(c, n) = tokens[i] else { return None };
+    let before = i.checked_sub(1).and_then(|k| tokens.get(k));
+    if reads_digits(before) || reads_digits(tokens.get(i + 1)) {
+        let width = match c {
+            'y' if n >= 3 => 4,
+            'D' => n,
+            _ => 2,
+        };
+        let (value, read) = s.number(width)?;
+        return (n < 2 || read == width).then_some((value, read));
+    }
+    s.number(match c {
+        'y' => 4,
+        'M' | 'd' => 2,
+        _ => 9,
+    })
+}
+
 /// Reads `text` by the specifiers of `format`. `None` when it does not fit; what follows the format is left in the
 /// scanner.
 fn read_format<'a>(text: &'a str, format: &str) -> Option<(Fields, &'a str)> {
     let mut s = Scanner(text.trim());
     let mut f = Fields::default();
-    for t in format_tokens(format) {
-        // Time arguments are optional at the end.
-        if s.0.is_empty() && f.year.is_some() && f.month.is_some() && f.day.is_some() {
+    let tokens = format_tokens(format);
+    let mut i = 0;
+    while i < tokens.len() {
+        // Time arguments are optional at the end, but not the rest of a run such as `HHmmss`.
+        let in_run = i > 0 && reads_digits(tokens.get(i - 1)) && reads_digits(tokens.get(i));
+        if s.0.is_empty() && !in_run && f.year.is_some() && f.month.is_some() && f.day.is_some() {
             break;
         }
-        match t {
+        match tokens[i] {
             Token::Literal(c) if c.is_whitespace() => s.space(),
             Token::Literal(c) => {
                 let found = s.eat(c) || matches!(c, '/' | '-' | '.') && (s.eat('/') || s.eat('-') || s.eat('.'));
@@ -532,30 +586,35 @@ fn read_format<'a>(text: &'a str, format: &str) -> Option<(Fields, &'a str)> {
                     return None;
                 }
             }
-            Token::Spec('y', n) => {
-                let (y, digits) = s.number(if n >= 3 { 4 } else { 2 })?;
+            Token::Spec('y', _) => {
+                let (y, read) = digits(&mut s, &tokens, i)?;
                 // Two digits: below 45 is 20xx (OriginLab's page, and measured for `date(y,m,d)`).
-                f.year = Some(if digits <= 2 { y + if y < 45 { 2000 } else { 1900 } } else { y });
+                f.year = Some(if read <= 2 { y + if y < 45 { 2000 } else { 1900 } } else { y });
             }
             Token::Spec('M', n) if n >= 3 => f.month = Some(named(s.word(), &MONTHS)? as i64 + 1),
-            Token::Spec('M', _) => f.month = Some(s.number(2)?.0),
+            Token::Spec('M', _) => f.month = Some(digits(&mut s, &tokens, i)?.0),
             // A day name is checked to be one, not against the calendar.
             Token::Spec('d', n) if n >= 3 => {
                 named(s.word(), &DAYS)?;
             }
-            Token::Spec('d', _) => f.day = Some(s.number(2)?.0),
-            Token::Spec('D', n) if n >= 3 => f.days = s.number(9)?.0,
-            Token::Spec('H' | 'h', _) => f.hour = s.number(9)?.0,
-            Token::Spec('m', _) => f.minute = s.number(9)?.0,
+            Token::Spec('d', _) => f.day = Some(digits(&mut s, &tokens, i)?.0),
+            Token::Spec('D', n) if n >= 3 => f.days = digits(&mut s, &tokens, i)?.0,
+            Token::Spec('H' | 'h', _) => f.hour = digits(&mut s, &tokens, i)?.0,
+            Token::Spec('m', _) => f.minute = digits(&mut s, &tokens, i)?.0,
             Token::Spec('s', _) => {
-                f.second = s.number(9)?.0 as f64;
+                f.second = digits(&mut s, &tokens, i)?.0 as f64;
                 f.second += fraction(&mut s);
+                // `ss.##`: the fraction is read with the seconds, so its point and `#` are done.
+                if matches!(tokens.get(i + 1..i + 3), Some([Token::Literal('.'), Token::Spec('#', _)])) {
+                    i += 2;
+                }
             }
             // Already read with the seconds.
             Token::Spec('#', _) => {}
             Token::Spec('t', _) => f.pm = Some(am_pm(s.word())?),
             Token::Spec(..) => return None,
         }
+        i += 1;
     }
     Some((f, s.0))
 }
@@ -608,6 +667,11 @@ fn parse_date(text: &str, format: Option<&str>) -> f64 {
     };
     let Some((mut fields, rest)) = read_format(text, format) else { return NA };
     if !rest.trim().is_empty() {
+        // The time stands apart from the date: digits left over by a field are not an hour.
+        let read = &text.trim()[..text.trim().len() - rest.len()];
+        if !rest.starts_with(char::is_whitespace) && !read.ends_with(char::is_whitespace) {
+            return NA;
+        }
         let timed = format_tokens(format).iter().any(|t| matches!(t, Token::Spec('H' | 'h' | 'm' | 's', _)));
         if timed || read_clock(rest, &mut fields).is_none() {
             return NA;

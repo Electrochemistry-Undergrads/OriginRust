@@ -140,7 +140,7 @@ impl MatchFn {
             })),
             MatchFn::IsText => Value::Num(f64::from(match &args[0] {
                 Value::Num(x) => x.is_nan(),
-                Value::Text(s) => s.trim().parse::<f64>().is_err(),
+                Value::Text(s) => s.trim().parse::<f64>().ok().filter(|v| v.is_finite()).is_none(),
             })),
         }
     }
@@ -231,6 +231,10 @@ fn strip_leading(s: &str) -> &str {
     };
     match t[marker..].chars().next() {
         Some(c) if c.is_whitespace() => t[marker..].trim_start(),
+        // `1- abc` (in the page's picture).
+        Some('-') if first.is_ascii_digit() && t[marker + 1..].starts_with(char::is_whitespace) => {
+            t[marker + 1..].trim_start()
+        }
         // `1.5` and `e.g.` are no markers: a period or a colon must be followed by white space.
         Some(c @ ('.' | ':' | ')')) => {
             let rest = &t[marker + 1..];

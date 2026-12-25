@@ -331,3 +331,110 @@ fn addday_date_texts_of_a_column_and_long_chains() {
     let ifs = Expr::parse(&format!("ifs({})", pairs.join(", "))).unwrap();
     assert_eq!(ifs.eval(&SimpleHost::new().var("x", 39.0)).unwrap(), 39.0);
 }
+
+#[test]
+fn a_date_text_that_does_not_fit_its_format_is_missing() {
+    check(&[("date(\"3/5/2014\", \"MM/dd/yy\")", 2456721.0), ("date(\"3/5/2014 12:00\", \"MM/dd/yy\")", 2456721.5)]);
+    check(&[("date(\"12/31/1999\", \"MM/dd/yy\") - date(1999,12,31)", 0.0)]);
+    missing(&["date(\"3/5/20141\")", "date(\"3/5/201412:00\")", "date(\"3/5/2014x12\")"]);
+}
+
+#[test]
+fn compact_date_and_time_formats_read_each_field_at_its_width() {
+    let clock = (20.0 * 3600.0 + 50.0 * 60.0 + 25.0) / 86_400.0;
+    check(&[
+        ("date(\"20140305 205025\", \"yyyyMMdd HHmmss\")", 2456721.0 + clock),
+        ("date(\"140305\", \"yyMMdd\")", 2456721.0),
+        ("date(\"20140305\", \"yyyyMMdd HHmmss\")", 2456721.0),
+        ("date(\"120000 03/05/14\", \"HHmmss MM/dd/yy\")", 2456721.5),
+        ("time(\"205025\", \"HHmmss\")", clock),
+        ("time(\"2050\", \"HHmm\")", (20.0 * 60.0 + 50.0) / 1440.0),
+    ]);
+    missing(&[
+        "date(\"20140305 20\", \"yyyyMMdd HHmmss\")",
+        "date(\"20140305 2050\", \"yyyyMMdd HHmmss\")",
+        "date(\"201435\", \"yyyyMMdd\")",
+        "time(\"2050251\", \"HHmmss\")",
+        "time(\"915\", \"Hmm\")",
+    ]);
+}
+
+#[test]
+fn fractions_of_a_second_in_a_format() {
+    let t = (8.0 * 3600.0 + 7.0 * 60.0 + 6.54) / 86_400.0;
+    check(&[
+        ("time(\"08:07:06.54\", \"HH:mm:ss.##\")", t),
+        ("time(\"08:07:06.54\", \"HH:mm:ss.#\")", t),
+        ("time(\"08:07:06\", \"HH:mm:ss.##\")", t - 0.54 / 86_400.0),
+        ("time(\"10:20:30.5 AM\", \"hh:mm:ss.## tt\")", (10.0 * 3600.0 + 20.0 * 60.0 + 30.5) / 86_400.0),
+        ("date(\"3/5/14 08:07:06.54\", \"MM/dd/yy HH:mm:ss.##\") - date(2014,3,5) - time(\"08:07:06.54\")", 0.0),
+    ]);
+}
+
+/// The numbers measured for the display of Time and Date columns (docs/spec/workbook-model.md); `date2str` and
+/// `time2str` themselves were not measured.
+#[test]
+fn times_are_written_as_columns_display_them() {
+    texts(&[
+        ("time2str(0.0004, \"HH:mm:ss\")$", "00:00:35"),
+        ("time2str(0.0004, \"HH:mm\")$", "00:00"),
+        ("time2str(0.0004, \"HH:mm:ss.##\")$", "00:00:34.56"),
+        ("time2str(0.00068981, \"HH:mm\")$", "00:01"),
+        ("time2str(0.99999999, \"HH:mm:ss\")$", "24:00:00"),
+        ("time2str(0.99999999, \"HH:mm:ss.###\")$", "23:59:59.999"),
+        ("time2str(0.5997454, \"HH:mm:ss.####\")$", "14:23:38.0026"),
+        ("time2str(1.0625, \"HH:mm\")$", "25:30"),
+        ("time2str(time(25,30,21), \"HH:mm:ss\")$", "25:30:21"),
+        ("time2str(2.5, \"HH:mm:ss\")$", "60:00:00"),
+        ("time2str(1000.5, \"HH:mm:ss\")$", "12:00:00"),
+        ("time2str(1.0625, \"hh tt\")$", "01 AM"),
+        ("time2str(1.0625, \"DDD:HH\")$", "001:01"),
+        ("time2str(-1.0625, \"HH:mm\")$", "-25:30"),
+        ("date2str(2461355.9999999, \"MM/dd/yyyy HH:mm:ss\")$", "11/11/2026 24:00:00"),
+        ("date2str(2461355.5730440, \"MM/dd/yyyy HH:mm:ss\")$", "11/11/2026 13:45:11"),
+    ]);
+}
+
+#[test]
+fn switch_computes_its_value_once() {
+    let run = |formula: &str| {
+        let expr = Expr::parse(formula).unwrap();
+        expr.eval_values_seeded(&SimpleHost::new(), 200, 7).unwrap()
+    };
+    for v in run("switch(int(rnd()*3), 0, \"a\", 1, \"b\", 2, \"c\")$") {
+        assert!(["a", "b", "c"].map(|s| Value::Text(s.into())).contains(&v), "{v:?}");
+    }
+    for v in run("switch(int(rnd()*3), 0, 10, 1, 11, 2, 12)") {
+        assert!((10.0..=12.0).contains(&v.number()), "{v:?}");
+    }
+    // Nested in the compared value, this would take 39 to the power of the depth if the value were computed again
+    // for every comparison.
+    let pairs: Vec<String> = (1..40).map(|k| format!("{k}, {k}")).collect();
+    let mut formula = "39".to_string();
+    for _ in 0..8 {
+        formula = format!("switch({formula}, {})", pairs.join(", "));
+    }
+    check(&[(&formula, 39.0)]);
+    // Texts without case, a number beside a text as it is written, `$` and a choice inside a comparison.
+    check(&[("switch(\"BOY\", \"boy\", 1, 2)", 1.0), ("switch(2, \"2\", 1, 0)", 1.0)]);
+    check(&[("switch(1, 1, \"x\", \"y\")$ == \"X\"", 1.0)]);
+}
+
+#[test]
+fn stripleading_takes_a_number_and_a_dash() {
+    texts(&[("stripleading(\"1- abc\")$", "abc"), ("stripleading(\"3-4 days\")$", "3-4 days")]);
+    check(&[("istext(\"NaN\")", 1.0), ("istext(\"inf\")", 1.0), ("istext(\"infinity\")", 1.0)]);
+}
+
+#[test]
+fn ifna_with_a_dollar_gives_the_text_of_a_number() {
+    texts(&[("ifna(1, \"missing\")$", "1"), ("iferror(6/3, 0)$", "2"), ("ifna(1, \"missing\")$ + \"x\"", "1x")]);
+}
+
+#[test]
+fn an_unquoted_time_says_to_quote_it() {
+    for formula in ["time(20:50:25)", "date(28/1/1986 13:13, 2)"] {
+        let error = Expr::parse(formula).unwrap_err().to_string();
+        assert!(error.contains("in quotes"), "{formula}: {error}");
+    }
+}

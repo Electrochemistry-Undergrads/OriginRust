@@ -1,6 +1,7 @@
 //! The logical functions after OriginLab's function reference (T809): `if` without its last argument, `ifs`,
-//! `switch`, `ifna` and `iferror`. `ifs` and `switch` become nested `ifelse` calls, so that only the chosen
-//! value is computed, every column they name is a dependency of the formula, and texts work as in `?:`.
+//! `switch`, `ifna` and `iferror`. `ifs` becomes nested `ifelse` calls; `switch` keeps one node, so that the
+//! compared value is computed once a row. In both only the chosen value is computed, every column they name is a
+//! dependency of the formula, and texts work as in `?:`.
 //! Also the arguments that may be written without quotes.
 
 use crate::ast::{Kind, Node};
@@ -20,6 +21,11 @@ fn nothing<'a>(mut values: impl Iterator<Item = &'a Node>, pos: usize) -> Result
     Node::new(if text { Kind::Str(String::new()) } else { Kind::Num(NA) }, pos)
 }
 
+/// The values a `switch` can give, of its arguments `[x, v1, r1, ..., default]`.
+pub(crate) fn switch_results(args: &[Node]) -> impl Iterator<Item = &Node> {
+    args.iter().skip(2).step_by(2).chain(args.last())
+}
+
 /// The tree of an `if`, `ifs` or `switch` call.
 pub(crate) fn lower(func: Func, name: &str, mut args: Vec<Node>, pos: usize) -> Result<Node, ExprError> {
     match func {
@@ -34,17 +40,12 @@ pub(crate) fn lower(func: Func, name: &str, mut args: Vec<Node>, pos: usize) -> 
             Ok(out)
         }
         Func::Switch => {
-            let x = args.remove(0);
-            let default = if args.len() % 2 == 1 { args.pop() } else { None };
-            let mut out = match default {
-                Some(node) => node,
-                None => nothing(args.iter().skip(1).step_by(2), pos)?,
-            };
-            while let (Some(result), Some(value)) = (args.pop(), args.pop()) {
-                let equal = Node::new(Kind::Binary(BinOp::Eq, Box::new(x.clone()), Box::new(value)), pos)?;
-                out = call(vec![equal, result, out], pos)?;
+            // `[x, v1, r1, ..., default]`, with the default filled in.
+            if args.len() % 2 == 1 {
+                let other = nothing(args.iter().skip(2).step_by(2), pos)?;
+                args.push(other);
             }
-            Ok(out)
+            Node::new(Kind::Call { func: Func::Switch, args }, pos)
         }
         _ => {
             if args.len() == 2 {

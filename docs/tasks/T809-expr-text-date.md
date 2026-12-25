@@ -28,6 +28,7 @@ dates written as text, weeks, parts and differences of dates, names, and the sea
 
 - The rules are in [the specification](../spec/expression-language.md), section 3.3.
 - Set Column Values lists every new function (Function menu and Find).
+- Times written by `date2str` and `time2str` follow the rules measured for the display of Date and Time columns.
 - The functions are those of column formulas, so there is no new CLI or MCP command.
 - `ifs`, `switch`, `ifna` and `iferror` of numbers also work in fitting functions and function plots.
 
@@ -36,6 +37,7 @@ dates written as text, weeks, parts and differences of dates, names, and the sea
 - Differences from the current help: `value("1,071")` without the second argument is missing (Origin 2016);
   `token` stays Argos's own (Flash Fill uses it); `isempty` cannot tell an empty numeric cell from `--`.
 - `time` with the format numbers of Column Properties (`time("002:12","12")`).
+- Times and date-times without quotes (`time(20:50:25)`): refused, with a message to write them in quotes.
 - Windows regional settings for date texts: the order is MM/dd/yyyy.
 - Not measured: the new functions in Origin itself, how `trim` treats spaces between words in Origin 2016, and whether
   `iferror` also catches Origin's own formula errors.

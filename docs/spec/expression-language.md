@@ -503,18 +503,27 @@ many are newer than Origin 2016) and the examples printed there come out, except
 
 **Logic.** `ifs(c1,v1,c2,v2,...)` gives the value of the first true condition (missing or empty when none is);
 `switch(x,v1,r1,...[,default])` compares as `==` does (texts without case); `ifna(v,other)` and `iferror(v,other)` give
-`other` when `v` is missing, `--` or empty (Argos has no formula errors of its own, so the two are one). `ifs` and
-`switch` are nested `ifelse` calls: only the chosen value is computed and every column named is a dependency. In `switch`,
-`x` is computed once for every value compared.
+`other` when `v` is missing, `--` or empty (Argos has no formula errors of its own, so the two are one). In `ifs`
+and `switch` only the chosen value is computed and every column named is a dependency. `switch` computes `x` once a
+row; a number compared with a text is compared as the text it is written as **[choice]**. `ifna(v,other)$` and
+`iferror(v,other)$` give the text of the value, a number too.
 
 **Date and time texts.** `date(text[,format])` and `time(text[,format])`: the format is a string of Origin's
 specifiers (`d dd ddd dddd D M MM MMM MMMM q yy yyyy h hh H HH m mm s ss # t tt`, `'...'` literal) or, for `date`,
 1 (`MM/dd/yyyy`, the default), 2 (`dd/MM/yyyy`), 3 (`yyyy/MM/dd`). Two-digit years below 45 are 20xx. A time may follow
-a date; `/`, `-` and `.` stand for each other **[choice]**. A text that does not fit is missing, as is a number.
+a date, after white space; `/`, `-` and `.` stand for each other **[choice]**. Fields written together (`HHmmss`,
+`yyyyMMdd`) are read at their own widths, and such a run must be there whole **[choice]**. With `ss.##` the fraction
+may be left out. A text that does not fit is missing, as is a number. OriginLab's examples also write times and
+date-times without quotes (`time(20:50:25)`, `time(35:400:500)`, `date(28/1/1986 13:13, 2)`): Argos refuses those and
+says to write them in quotes.
 `date(3/5/2014)` without quotes is read as the date text, as OriginLab writes it. Not supported: the format numbers of
 Column Properties in `time` (`"12"`), and Windows regional settings (the default is fixed).
-`date2str(d,format)` and `time2str(d,format)` write a date number; a number below 1 has no date specifiers (the result
-is empty) **[choice]**.
+`date2str(d,format)` and `time2str(d,format)` write a date number by the rules measured for the display of Date and
+Time columns ([workbook model](workbook-model.md); the two functions themselves were not measured): rounded to the last
+digit shown (whole seconds without `#`, at most six decimals), then cut into fields; the date is that of the whole part,
+so a time just before midnight is `24:00:00`; without date specifiers a number below 240 days counts all its hours
+(`25:30`) and a negative one has a minus sign; `DDD` is the whole days. A number below 1 has no date (with date
+specifiers the result is empty) **[choice]**.
 
 **Parts and differences.** `weeknum(d[,n1,n2])` (n1 2: weeks start on Monday; n2 2: week 1 has four days of the
 year), `quarter(d)`, `datepart(part,d[,n])` (`yyyy q m y d ww w h n s ms do to dyt`, the part also without quotes; `s`
@@ -529,7 +538,8 @@ empty).
 `getat(s,n)` (a code), `gettoken(s,n,delimiter)`, `matchbegin` / `matchend(s,pattern[,start,case])` (`*` takes as
 little as it can, `?` one character; positions of the first and last character that is not a wildcard; -1: none; case
 ignored unless `case` is 1), `spanincluding`, `spanexcluding(s,set)`, `stripleading(s)` (a number, one letter or a
-bullet followed by white space, `)`, or `.` / `:` and white space), `numbervalue(s[,decimal[,group]])` (a trailing `%`
+bullet followed by white space, `)`, or `.` / `:` and white space; a number also by `-` and white space, as in the
+page's picture), `numbervalue(s[,decimal[,group]])` (a trailing `%`
 divides by 100 **[choice]**), `isempty(s)` and `istext(s)`. Argos keeps no difference between an empty numeric cell
 and a missing value, so `isempty` of either is 1 and `istext` too (Origin's page: `--` is not empty) **[choice]**;
 `col(A)$` of a missing number is the text `--`, which is not empty.

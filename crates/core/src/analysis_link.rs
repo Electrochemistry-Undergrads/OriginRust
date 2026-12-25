@@ -7,7 +7,7 @@
 //! results are replaced in place, so graphs and formulas that refer to the result columns keep working.
 //! Smooth, Integrate, Find Peaks, Average Multiple Curves, Intersect, Polygon Area, the data
 //! manipulation tools (T23), Simulate Curve (T47, which follows the column its X values come from),
-//! the IIR and FIR filters (T55), FFT and IFFT (T765) and the sheets of Find X from Y and Find Y from X (T779) can be
+//! the IIR and FIR filters (T55) and Apply IIR Filter (T802), FFT and IFFT (T765) and the sheets of Find X from Y and Find Y from X (T779) can be
 //! linked; the other tools run once.
 
 use std::collections::HashSet;
@@ -16,9 +16,9 @@ use argos_calc::{FirSpec, IirSpec, PeakOptions, ReduceOptions, SmoothOptions};
 use serde::{Deserialize, Serialize};
 
 use crate::analysis::{
-    AnalysisError, AverageSpec, FftSpec, FsdOptions, IfftSpec, IntegrateSpec, IntersectSpec, MedianFilterSpec,
-    OutputTarget, ReduceDupSpec, Report, Request, RowRange, SimulateCurveSpec, SimulateX, SubtractLineSpec, Tool,
-    TranslateSpec,
+    AnalysisError, AverageSpec, FftSpec, FsdOptions, IfftSpec, IirApplySpec, IntegrateSpec, IntersectSpec,
+    MedianFilterSpec, OutputTarget, ReduceDupSpec, Report, Request, RowRange, SimulateCurveSpec, SimulateX,
+    SubtractLineSpec, Tool, TranslateSpec,
 };
 use crate::column::{AnalysisMark, FormulaState, RecalcMode};
 use crate::fitting::find_xy::FindTable;
@@ -42,6 +42,7 @@ pub enum LinkTool {
     SimulateCurve(SimulateCurveSpec),
     IirFilter(IirSpec),
     FirFilter(FirSpec),
+    IirApply(IirApplySpec),
     /// A sheet of Find X from Y or Find Y from X after a fit (T779). Made by a fit, not by an analysis window.
     FindXY(Box<FindTable>),
     Fft(FftSpec),
@@ -67,6 +68,7 @@ impl LinkTool {
             Tool::SimulateCurve(s) => Some(LinkTool::SimulateCurve(SimulateCurveSpec { plot: false, ..s.clone() })),
             Tool::IirFilter(s) => Some(LinkTool::IirFilter(*s)),
             Tool::FirFilter(s) => Some(LinkTool::FirFilter(*s)),
+            Tool::IirApply(s) => Some(LinkTool::IirApply(s.clone())),
             Tool::Fft(s) => Some(LinkTool::Fft(FftSpec { graphs: Vec::new(), ..s.clone() })),
             Tool::Ifft(s) => Some(LinkTool::Ifft(IfftSpec { graphs: Vec::new(), ..s.clone() })),
             _ => None,
@@ -91,18 +93,22 @@ impl LinkTool {
             LinkTool::SimulateCurve(s) => Tool::SimulateCurve(s.clone()),
             LinkTool::IirFilter(s) => Tool::IirFilter(*s),
             LinkTool::FirFilter(s) => Tool::FirFilter(*s),
+            LinkTool::IirApply(s) => Tool::IirApply(s.clone()),
             LinkTool::Fft(s) => Tool::Fft(s.clone()),
             LinkTool::Ifft(s) => Tool::Ifft(s.clone()),
             LinkTool::FindXY(_) => return None,
         })
     }
 
-    /// The column that the options name, beside the input columns of the link.
-    pub(crate) fn column_mut(&mut self) -> Option<&mut ColumnId> {
+    /// The columns that the options name, beside the input columns of the link.
+    pub(crate) fn columns_mut(&mut self) -> Vec<&mut ColumnId> {
         match self {
-            LinkTool::Fft(FftSpec { imaginary, .. }) | LinkTool::Ifft(IfftSpec { imaginary, .. }) => imaginary.as_mut(),
-            LinkTool::SimulateCurve(SimulateCurveSpec { x: SimulateX::OfColumn(x), .. }) => Some(x),
-            _ => None,
+            LinkTool::Fft(FftSpec { imaginary, .. }) | LinkTool::Ifft(IfftSpec { imaginary, .. }) => {
+                imaginary.iter_mut().collect()
+            }
+            LinkTool::SimulateCurve(SimulateCurveSpec { x: SimulateX::OfColumn(x), .. }) => vec![x],
+            LinkTool::IirApply(s) => s.data.iter_mut().collect(),
+            _ => Vec::new(),
         }
     }
 }
@@ -126,10 +132,10 @@ impl AnalysisLink {
         Some(Request { columns: self.columns.clone(), rows: self.rows, tool: self.tool.tool()? })
     }
 
-    /// Every column the run reads itself: the inputs and the one its options name.
+    /// Every column the run reads itself: the inputs and those its options name.
     pub fn sources(&self) -> Vec<ColumnId> {
         let mut out = self.columns.clone();
-        out.extend(self.tool.clone().column_mut().map(|c| *c).filter(|c| !self.columns.contains(c)));
+        out.extend(self.tool.clone().columns_mut().into_iter().map(|c| *c).filter(|c| !self.columns.contains(c)));
         out
     }
 }
@@ -289,17 +295,36 @@ impl Project {
             for s in &mut b.sheets {
                 s.columns.retain(|c| !gone.contains(&c.id));
             }
-            // The sheet the run added is empty now when its columns were all copied into old ones.
-            if let Some(i) = added_sheet.filter(|&i| i < b.sheets.len() && b.sheets[i].columns.is_empty()) {
-                b.sheets.remove(i);
+            // The sheets the run added are empty now when their columns were all copied into old ones.
+            let mut added: Vec<usize> = added_sheet.iter().chain(&report.more_sheets).copied().collect();
+            added.sort_unstable();
+            for i in added.into_iter().rev() {
+                if b.sheets.get(i).is_some_and(|s| s.columns.is_empty()) {
+                    b.sheets.remove(i);
+                }
             }
         }
         report.new_columns = outputs.to_vec();
-        report.new_sheet = added_sheet.and_then(|_| {
-            let last = *outputs.last()?;
-            self.workbook(book)?.sheets.iter().position(|s| s.column(last).is_some())
-        });
+        self.find_report_sheets(&mut report);
         Ok((report, outputs.to_vec()))
+    }
+
+    /// The places of the result sheets of `report` after sheets were removed: those that hold its columns, without
+    /// the input's own sheet, in the order of the sheets.
+    fn find_report_sheets(&self, report: &mut Report) {
+        let Some(b) = self.workbook(report.book) else { return };
+        let input = report.sheet;
+        let mut at: Vec<usize> = report
+            .new_columns
+            .iter()
+            .filter_map(|c| b.sheets.iter().position(|s| s.column(*c).is_some()))
+            .filter(|i| *i != input)
+            .collect();
+        at.sort_unstable();
+        at.dedup();
+        let more = at.split_off(usize::from(report.new_sheet.is_some()).min(at.len()));
+        report.new_sheet = at.first().copied();
+        report.more_sheets = more;
     }
 
     /// The number of result columns changed, so the new columns stay and the old linked results
@@ -355,9 +380,8 @@ impl Project {
         if let Some(i) = request.columns.first().and_then(|c| position_of(b, *c)) {
             report.sheet = i;
         }
-        if report.new_sheet.is_some() {
-            report.new_sheet = new.last().and_then(|c| position_of(b, *c));
-        }
+        report.new_columns = new.to_vec();
+        self.find_report_sheets(report);
     }
 
     /// Runs the link `index` again now (Manual links wait for this) and marks its columns current.

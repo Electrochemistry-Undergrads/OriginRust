@@ -50,8 +50,8 @@ pub use argos_calc::{
 };
 pub use argos_calc::{EnvelopeOptions, EnvelopeType, EqualVarianceTest};
 pub use argos_calc::{
-    FilterError, FilterResponse, FirMethod, FirSpec, FirWindow, FreqUnit, IIR_MAX_ORDER, IirMethod, IirSpec,
-    MAX_FIR_ORDER as FIR_MAX_ORDER, MagnitudeUnit,
+    FilterError, FilterResponse, FirMethod, FirSpec, FirWindow, FreqUnit, IIR_MAX_ORDER, IirMethod, IirOutputs,
+    IirSpec, MAX_FIR_ORDER as FIR_MAX_ORDER, MagnitudeUnit,
 };
 pub use argos_calc::{RmTerm, ThreeWayEffect, ThreeWayTerms};
 pub use argos_calc::{StftOptions, StftOutput};
@@ -89,6 +89,7 @@ pub use doe::{FactorialDesignSpec, FactorialEffectsSpec, SplitPlotDesignSpec, Sp
 pub use estimation_size::{EstimationGoal, EstimationSpec};
 pub use expsmooth::{Damping, ExpSmoothSpec, SmoothInit, SmoothModel};
 pub use fft::{FftGraphKind, FftSpec, IfftSpec};
+pub use filters::{FilterStructure, IirApplySpec};
 pub use forest::{ForestTask, RandomForestSpec};
 pub use lifedist::{CoxSpec, LifeDist, LifeDistArbitrarySpec, LifeDistSpec, LifeRegressionSpec, TurnbullSpec};
 pub use manhattan::ManhattanSpec;
@@ -1148,6 +1149,9 @@ pub enum Tool {
     FftFilter(FftFilterSpec),
     /// Signal Processing > IIR Filter (Origin's `dfilter`, OriginPro; compared with Origin in part, analysis-tools.md 17).
     IirFilter(IirSpec),
+    /// Signal Processing > Apply IIR Filter (Origin's `dfilterapply`, OriginPro; documented, not measured;
+    /// analysis-tools.md 17.1).
+    IirApply(IirApplySpec),
     /// Signal Processing > FIR Filter (Origin 2027's FIR Filter app; documented, not measured; analysis-tools.md 17).
     FirFilter(FirSpec),
     Envelope(EnvelopeSpec),
@@ -1352,6 +1356,7 @@ impl Tool {
             Tool::Ifft(_) => "IFFT",
             Tool::FftFilter(_) => "FFT filter",
             Tool::IirFilter(_) => "IIR filter",
+            Tool::IirApply(_) => "Apply IIR filter",
             Tool::FirFilter(_) => "FIR filter",
             Tool::Envelope(_) => "Envelope",
             Tool::Coherence(_) => "Coherence",
@@ -1490,7 +1495,7 @@ impl Tool {
             Tool::Fft(_) => "FFT",
             Tool::Ifft(_) => "IFFT",
             Tool::FftFilter(_) => "FFTFilter",
-            Tool::IirFilter(_) => "IIRFilter",
+            Tool::IirFilter(_) | Tool::IirApply(_) => "IIRFilter",
             Tool::FirFilter(_) => "FIRFilter",
             Tool::Envelope(_) => "Envelope",
             Tool::Coherence(_) => "Coherence",
@@ -1748,10 +1753,10 @@ pub struct Report {
     pub sheet: usize,
     /// Columns that were added, in the order of the input columns.
     pub new_columns: Vec<ColumnId>,
-    /// Index of the sheet that was added for the results, if any.
+    /// Index of the sheet that was added for the results, if any (`None` with columns beside the input).
     pub new_sheet: Option<usize>,
     /// Indices of further result sheets after `new_sheet` (the Integrate goal of the Peak Analyzer
-    /// writes three per input, as Origin 2016).
+    /// writes three per input, as Origin 2016), and the sheets of an IIR filter whose result is beside the input.
     pub more_sheets: Vec<usize>,
     /// The graph that was added (a histogram's column plot), if any.
     pub new_graph: Option<WindowId>,
@@ -4046,7 +4051,8 @@ impl Project {
                     });
                 }
             }
-            Tool::IirFilter(spec) => filters::run_iir(spec, &inputs, &mut beside)?,
+            Tool::IirFilter(spec) => filters::run_iir(spec, &inputs, &mut beside, &mut more_sheets)?,
+            Tool::IirApply(spec) => filters::run_apply(spec, self, &inputs, &mut beside, &mut notes)?,
             Tool::FirFilter(spec) => filters::run_fir(spec, &inputs, &mut beside)?,
             Tool::Envelope(spec) => {
                 for inp in &inputs {
@@ -4869,7 +4875,8 @@ impl Project {
             }
             let b = self.workbook_mut(book_id).expect("workbook exists");
             b.sheets.push(ws);
-            if new_sheet.is_none() {
+            // Results beside the input are the main ones (an IIR filter, whose sheets hold the filter).
+            if new_sheet.is_none() && added_names.is_empty() {
                 new_sheet = Some(b.sheets.len() - 1);
             } else {
                 more_sheet_indices.push(b.sheets.len() - 1);
@@ -4901,8 +4908,9 @@ impl Project {
         if added_names.len() > SHOWN {
             added.push_str(&format!(" and {} more", added_names.len() - SHOWN));
         }
-        let sheets_word = if more_sheet_indices.is_empty() { "sheet" } else { "sheets" };
-        let message = match (new_sheet, added.is_empty()) {
+        let sheet_count = more_sheet_indices.len() + usize::from(new_sheet.is_some());
+        let sheets_word = if sheet_count < 2 { "sheet" } else { "sheets" };
+        let message = match ((sheet_count > 0).then_some(()), added.is_empty()) {
             (Some(_), true) => format!("{}: {columns}, results in {sheets_word} {sheet_name}", request.tool.name()),
             (Some(_), false) => format!(
                 "{}: {columns}, results in {sheets_word} {sheet_name} and in new columns {added}",
@@ -6267,11 +6275,11 @@ mod tests {
         assert_eq!(ws.columns[2].units, "A");
         assert!(ws.columns[2].long_name.ends_with("IIR filtered"), "{}", ws.columns[2].long_name);
         assert!(r.message.starts_with("IIR filter"), "{}", r.message);
-        // a ramp is a straight line for a zero-phase low pass with odd extension
+        // a ramp is a straight line, nearly, for a zero-phase low pass with Origin's short odd extension
         let ramp_out = p.numeric(r.new_columns[1]).unwrap();
         let ramp_in = p.numeric(ramp).unwrap();
         for (a, b) in ramp_out.iter().zip(ramp_in.iter()) {
-            assert!((a - b).abs() < 1e-3, "{a} vs {b}");
+            assert!((a - b).abs() < 1e-2, "{a} vs {b}");
         }
     }
 
@@ -6282,9 +6290,10 @@ mod tests {
         let bad = IirSpec { cutoff: Some(0.7), ..IirSpec::default() };
         let e = p.analyze(&request(&[flat], Tool::IirFilter(bad))).unwrap_err();
         assert!(e.to_string().contains("Nyquist"), "{e}");
-        // 11 points are too few for forward-backward filtering at order 10
+        // 6 rows are too few for forward-backward filtering
         let short = IirSpec { forward_backward: true, cutoff: Some(0.1), ..IirSpec::default() };
-        let e = p.analyze(&request(&[flat], Tool::IirFilter(short))).unwrap_err();
+        let e =
+            p.analyze(&Request { rows: RowRange::Rows(1, 6), ..request(&[flat], Tool::IirFilter(short)) }).unwrap_err();
         assert!(e.to_string().contains("more than"), "{e}");
         let odd =
             FirSpec { response: FilterResponse::HighPass, order: Some(5), cutoff: Some(0.2), ..FirSpec::default() };

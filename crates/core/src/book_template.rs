@@ -314,9 +314,15 @@ impl Project {
                 other => other.clone(),
             };
             let mut tool = link.tool.clone();
-            if let Some(c) = tool.column_mut() {
-                let Some(new) = map.get(c) else { continue };
-                *c = *new;
+            let mut known = true;
+            for c in tool.columns_mut() {
+                match map.get(c) {
+                    Some(new) => *c = *new,
+                    None => known = false,
+                }
+            }
+            if !known {
+                continue;
             }
             self.analysis_links.push(AnalysisLink { columns, outputs, output, tool, ..link.clone() });
         }

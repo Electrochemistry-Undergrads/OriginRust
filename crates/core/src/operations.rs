@@ -48,6 +48,7 @@ pub fn tool_name(tool: &LinkTool) -> &'static str {
         LinkTool::SimulateCurve(_) => "Simulate Curve",
         LinkTool::IirFilter(_) => "IIR Filter",
         LinkTool::FirFilter(_) => "FIR Filter",
+        LinkTool::IirApply(_) => "Apply IIR Filter",
         LinkTool::FindXY(t) => match t.kind {
             FindKind::XFromY => "Find X from Y",
             FindKind::YFromX => "Find Y from X",

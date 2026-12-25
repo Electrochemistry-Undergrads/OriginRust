@@ -90,16 +90,14 @@ fn taken(column: &Column, value: Value) -> Value {
     plain_number(t).or_else(date).map_or(value, Value::Number)
 }
 
-/// The number `t` spells, unless it looks like a code: a sign, digits and a decimal point, with no leading zero that
-/// says nothing (`007`) and no spaces. An exponent counts with a sign of its own or after a decimal point (`1e-05`,
-/// `1.5E7`, not `1e5`).
+/// The number `t` spells, unless it looks like a code: a sign, digits, a decimal point and an exponent (`1e-05`,
+/// `1E15`), with no leading zero that says nothing (`007`) and no spaces.
 fn plain_number(t: &str) -> Option<f64> {
     let unsigned = t.strip_prefix(['-', '+']).unwrap_or(t);
-    let (mantissa, exponent) = unsigned.split_once(['e', 'E']).map_or((unsigned, None), |(m, e)| (m, Some(e)));
+    let mantissa = unsigned.split_once(['e', 'E']).map_or(unsigned, |(m, _)| m);
     let zero_led = mantissa.len() > 1 && mantissa.starts_with('0') && !mantissa.starts_with("0.");
     let digits = mantissa.starts_with(|c: char| c.is_ascii_digit() || c == '.');
-    let code = exponent.is_some_and(|e| !e.starts_with(['-', '+']) && !mantissa.contains('.'));
-    if zero_led || !digits || code {
+    if zero_led || !digits {
         return None;
     }
     t.parse::<f64>().ok().filter(|x| x.is_finite())
@@ -128,7 +126,7 @@ fn write_value(c: &mut Column, row: usize, value: &Value) {
             let text = if x.is_finite() { format!("{x}") } else { String::new() };
             c.set_cell_text(row, &text);
         }
-        // The same text, also one that reads as a number (007, 1e5) or as nothing (nan): it was typed elsewhere.
+        // The same text, also one that reads as a number (007) or as nothing (nan): it was typed elsewhere.
         (ColumnData::Mixed { numbers, texts }, Value::Text(t)) if !t.is_empty() => {
             let numbers = Arc::make_mut(numbers);
             if row >= numbers.len() {
@@ -792,6 +790,7 @@ mod tests {
             (["2.50", "2.55", "3.00"], 8.05 / 3.0),
             (["12.5", "12.125", "12.3333333333"], 36.9583333333 / 3.0),
             (["-.5", "+1.5E2", "1e-05"], 149.50001 / 3.0),
+            (["1e5", "1.5e16", "-2E3"], (1.5e16 + 98_000.0) / 3.0),
         ] {
             let mut p = Project::new();
             let b = p.add_workbook("");
@@ -813,6 +812,40 @@ mod tests {
                 assert!((0..3).all(|r| c.data.text_cell(r).is_none()), "{texts:?} {format:?}");
                 let got = d.project().column(average).unwrap().numeric().unwrap()[0];
                 assert!((got - mean).abs() < 1e-9, "{texts:?} {format:?}: {got}");
+            }
+        }
+    }
+
+    /// Numbers of 1E10 and more stand as `1E15` in a Text column and as a formula writes them: all of them count.
+    #[test]
+    fn a_number_with_an_unsigned_exponent_counts_linked_and_by_formula() {
+        use crate::format::NumberFormat;
+        for format in [NumberFormat::General, NumberFormat::Decimal(2)] {
+            let mut p = Project::new();
+            let b = p.add_workbook("");
+            let mut add = |data| p.add_column(b, 0, Designation::Y, data).unwrap();
+            let source = add(ColumnData::text(["1E15", "5E15", "1.5E16"].map(String::from).to_vec()));
+            let linked = add(ColumnData::mixed_numbers(Vec::new()));
+            let formulas = add(ColumnData::mixed_numbers(Vec::new()));
+            let means = [linked, formulas].map(|c| {
+                p.column_mut(c).unwrap().format = format;
+                let mean = p.add_column(b, 0, Designation::Y, ColumnData::numeric(Vec::new())).unwrap();
+                let name = p.column(c).unwrap().short_name.clone();
+                let formula = format!("mean(col({name}))");
+                p.set_column_values_with(mean, &formula, Some(0..1), crate::column::RecalcMode::Auto).unwrap();
+                mean
+            });
+            let name = p.column(source).unwrap().short_name.clone();
+            let mut d = Document::new(p);
+            d.apply("fill", |p| {
+                for r in 0..3 {
+                    p.workbook_mut(b).unwrap().sheets[0].set_cell_link(linked, r, Some((source, r)));
+                    p.set_cell_formula(formulas, r, &format!("{name}{}$", r + 1)).unwrap();
+                }
+            });
+            for mean in means {
+                let got = d.project().column(mean).unwrap().numeric().unwrap()[0];
+                assert!((got - 7e15).abs() < 1.0, "{format:?}: {got:e}");
             }
         }
     }
@@ -840,7 +873,7 @@ mod tests {
     /// A linked code arrives as it is, also one that reads as a number or as nothing.
     #[test]
     fn a_linked_text_is_the_same_text() {
-        for text in ["007", "-007", "00.5", "1e5", "nan", "inf", " 7", "--", "word", "5 mm", "."] {
+        for text in ["007", "-007", "00.5", "007e2", "nan", "inf", " 7", "--", "word", "5 mm", "."] {
             let mut p = Project::new();
             let b = p.add_workbook("");
             let mut add = |data| p.add_column(b, 0, Designation::Y, data).unwrap();

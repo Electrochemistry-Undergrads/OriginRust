@@ -1267,9 +1267,11 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             target,
             two_way,
             interaction,
+            between,
             comparison,
             control,
             comparison_alpha,
+            cell_comparison,
             no_descriptive,
             alpha,
         } => {
@@ -1289,13 +1291,27 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 bail!("--control counts the levels from 1");
             }
             let mut spec = analysis::RmAnovaSpec::new(two_way);
-            if two_way {
-                if !comparisons.is_empty() {
-                    bail!("the two-way repeated measures ANOVA has no means comparisons (not measured in Origin)");
-                }
-            } else if given {
+            if two_way && comparisons.contains(&analysis::MeansComparison::Dunnett) {
+                bail!("Dunnett's test is not offered for the two-way repeated measures ANOVA");
+            }
+            if given {
                 spec.comparisons = comparisons;
             }
+            if between.is_some() && !two_way {
+                bail!("--between belongs to the two-way design (--two-way)");
+            }
+            if cell_comparison.is_some() && !(two_way && interaction) {
+                bail!("--cell-comparison needs --two-way and --interaction");
+            }
+            spec.between = between.map(|f| match f {
+                RmFactorArg::A => analysis::RmTerm::A,
+                RmFactorArg::B => analysis::RmTerm::B,
+            });
+            spec.cell_comparison = match cell_comparison {
+                Some(RmCellArg::BWithinA) => analysis::RmCellComparison::BWithinA,
+                Some(RmCellArg::AWithinB) => analysis::RmCellComparison::AWithinB,
+                Some(RmCellArg::Both) | None => analysis::RmCellComparison::Both,
+            };
             if interaction && !two_way {
                 bail!("--interaction belongs to the two-way design (--two-way)");
             }

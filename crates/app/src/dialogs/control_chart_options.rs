@@ -103,7 +103,8 @@ impl ControlChartState {
             if self.group.is_none() {
                 ui.horizontal(|ui| {
                     let label = ui.label("Subgroup size");
-                    ui.add(egui::DragValue::new(&mut self.spec.subgroup).range(1..=1_000_000_000)).labelled_by(label.id);
+                    ui.add(egui::DragValue::new(&mut self.spec.subgroup).range(1..=1_000_000_000))
+                        .labelled_by(label.id);
                 });
             }
         }

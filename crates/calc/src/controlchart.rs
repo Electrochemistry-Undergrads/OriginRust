@@ -412,20 +412,38 @@ pub fn run_tests(points: &[f64], center: &[f64], sd: &[f64], tests: &Tests, up_t
                 0 => beyond(i, k) != 0,
                 1 => {
                     let s = side(points[i], center[i]);
-                    run = if s == 0 { 0 } else if s == last { run + 1 } else { 1 };
+                    run = if s == 0 {
+                        0
+                    } else if s == last {
+                        run + 1
+                    } else {
+                        1
+                    };
                     last = s;
                     run >= count
                 }
                 2 => {
                     let s = if i == 0 { 0 } else { side(points[i], points[i - 1]) };
                     // `run` counts the steps of one direction: K points are K - 1 steps.
-                    run = if s == 0 { 0 } else if s == last { run + 1 } else { 1 };
+                    run = if s == 0 {
+                        0
+                    } else if s == last {
+                        run + 1
+                    } else {
+                        1
+                    };
                     last = s;
                     run + 1 >= count
                 }
                 3 => {
                     let s = if i == 0 { 0 } else { side(points[i], points[i - 1]) };
-                    run = if s == 0 { 0 } else if s == -last { run + 1 } else { 1 };
+                    run = if s == 0 {
+                        0
+                    } else if s == -last {
+                        run + 1
+                    } else {
+                        1
+                    };
                     last = s;
                     run + 1 >= count
                 }
@@ -470,7 +488,12 @@ fn panel(
 ) -> Panel {
     let k = tests.k[0];
     let lcl = center.iter().zip(sd).map(|(c, s)| floor.map_or(c - k * s, |f| (c - k * s).max(f))).collect();
-    let ucl = center.iter().zip(sd).enumerate().map(|(i, (c, s))| ceiling.get(i).map_or(c + k * s, |m| (c + k * s).min(*m))).collect();
+    let ucl = center
+        .iter()
+        .zip(sd)
+        .enumerate()
+        .map(|(i, (c, s))| ceiling.get(i).map_or(c + k * s, |m| (c + k * s).min(*m)))
+        .collect();
     let failed = run_tests(&points, &center, sd, tests, up_to);
     Panel { code, axis, center_name, points, lower: Vec::new(), center, lcl, ucl, failed }
 }
@@ -557,7 +580,8 @@ fn measured(values: &[f64], sizes: &[usize], o: &Options) -> Result<Chart, Contr
     if chart.is_individual() && !singles {
         return Err(ControlError::NeedsSingles);
     }
-    if matches!(chart, ChartType::XbarR | ChartType::XbarS | ChartType::R | ChartType::S) && sizes.iter().all(|&m| m < 2)
+    if matches!(chart, ChartType::XbarR | ChartType::XbarS | ChartType::R | ChartType::S)
+        && sizes.iter().all(|&m| m < 2)
     {
         return Err(ControlError::NeedsSubgroups);
     }
@@ -576,7 +600,16 @@ fn measured(values: &[f64], sizes: &[usize], o: &Options) -> Result<Chart, Contr
     let tests = &o.tests;
     let mut panels = Vec::new();
     if matches!(chart, ChartType::XbarR | ChartType::XbarS | ChartType::Xbar) {
-        panels.push(panel(("X Bar", "Sample Mean", "Xbar"), g.means.clone(), flat.clone(), &mean_sd, None, &[], tests, 8));
+        panels.push(panel(
+            ("X Bar", "Sample Mean", "Xbar"),
+            g.means.clone(),
+            flat.clone(),
+            &mean_sd,
+            None,
+            &[],
+            tests,
+            8,
+        ));
     }
     if matches!(chart, ChartType::XbarR | ChartType::R) {
         let (mut points, mut center, mut sd) = (Vec::new(), Vec::new(), Vec::new());
@@ -616,7 +649,16 @@ fn measured(values: &[f64], sizes: &[usize], o: &Options) -> Result<Chart, Contr
         panels.push(panel(("S", "Sample StDev", "S"), points, center, &sd, Some(0.0), &[], tests, 4));
     }
     if matches!(chart, ChartType::Imr | ChartType::Individuals) {
-        panels.push(panel(("I", "Individual Value", "X"), g.means.clone(), flat.clone(), &mean_sd, None, &[], tests, 8));
+        panels.push(panel(
+            ("I", "Individual Value", "X"),
+            g.means.clone(),
+            flat.clone(),
+            &mean_sd,
+            None,
+            &[],
+            tests,
+            8,
+        ));
     }
     if matches!(chart, ChartType::Imr | ChartType::MovingRange) {
         let w = o.range_length;
@@ -666,9 +708,9 @@ fn measured(values: &[f64], sizes: &[usize], o: &Options) -> Result<Chart, Contr
         panels.push(panel(("EWMA", "EWMA", "X"), points, flat.clone(), &sd, None, &[], tests, 1));
     }
     if chart == ChartType::Cusum {
-        panels.push(cusum(&g.means, &mean_sd, o.target.unwrap_or_else(|| mean_of(values)), o));
+        panels.push(cusum(&g.means, &mean_sd, o.target.or(o.mean).unwrap_or_else(|| mean_of(values)), o));
     }
-    let shown = if chart == ChartType::Cusum { o.target.unwrap_or_else(|| mean_of(values)) } else { mu };
+    let shown = if chart == ChartType::Cusum { o.target.or(o.mean).unwrap_or_else(|| mean_of(values)) } else { mu };
     Ok(Chart {
         panels,
         points: m,
@@ -811,7 +853,9 @@ pub fn test_text(test: usize, k: f64, chart: ChartType) -> String {
         2 => format!("TEST 2: {n} Points in a Row on Same Side of Center Line"),
         3 => format!("TEST 3: {n} Points in a Row, All Increasing or All Decreasing"),
         4 => format!("TEST 4: {n} Points in a Row, Alternating Up and Down"),
-        5 => format!("TEST 5: {n} Out of {} Points More Than 2 Standard Deviations From Center Line (Same Side)", n + 1),
+        5 => {
+            format!("TEST 5: {n} Out of {} Points More Than 2 Standard Deviations From Center Line (Same Side)", n + 1)
+        }
         6 => format!("TEST 6: {n} Out of {} Points More Than 1 Standard Deviation From Center Line (Same Side)", n + 1),
         7 => format!("TEST 7: {n} Points In a Row Within 1 Standard Deviation of Center Line (Either Side)"),
         _ => format!("TEST 8: {n} Points In a Row More Than 1 Standard Deviation From Center Line (Either Side)"),

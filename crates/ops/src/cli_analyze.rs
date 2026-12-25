@@ -2559,9 +2559,8 @@ fn crosstab_measures(chosen: &[AssociationArg]) -> analysis::CrosstabMeasures {
 /// The added tables of the one-way and two-way ANOVA.
 fn control_chart_spec(a: &ControlChartArgs, graph: bool) -> Result<analysis::ControlChartSpec> {
     use analysis::{ChartType, ControlOptions, ControlSigma};
-    let chart = ChartType::parse(&a.chart).ok_or_else(|| {
-        anyhow!("--chart takes {}, not {:?}", ChartType::ALL.map(ChartType::key).join(", "), a.chart)
-    })?;
+    let chart = ChartType::parse(&a.chart)
+        .ok_or_else(|| anyhow!("--chart takes {}, not {:?}", ChartType::ALL.map(ChartType::key).join(", "), a.chart))?;
     let method = match a.method.to_ascii_lowercase().as_str() {
         "auto" => ControlSigma::Auto,
         "rbar" => ControlSigma::Rbar,

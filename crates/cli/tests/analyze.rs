@@ -2621,6 +2621,59 @@ fn rare_event_charts_run_from_the_command_line() {
     assert!(!ok && err.contains("--chart"), "{err}");
 }
 
+/// Control charts (spec `statistics.md` section 59, T792): subgroups from a column, the failed points as Origin lists
+/// them, an attribute chart and the refusals.
+#[test]
+fn control_charts_run_from_the_command_line() {
+    let dir = scratch("controlchart");
+    let path = dir.join("nuts.csv");
+    // Twelve days of four parts; days 9 to 12 are high.
+    let mut text = String::from("day,size,defects,diameter\n");
+    for day in 1..=12 {
+        for k in 0..4 {
+            let high = if day > 8 { 0.08 } else { 0.0 };
+            let value = 21.0 + high + 0.01 * f64::from(k) - 0.015;
+            text.push_str(&format!("{day},{},{},{value}\n", 100, (day + k) % 4));
+        }
+    }
+    std::fs::write(&path, text).unwrap();
+    let file = path.to_str().unwrap();
+    let base = ["analyze", "controlchart", file, "--y", "diameter,day", "--subgroup-column"];
+    let (ok, out, err) = argos(&[&base[..], &["--mean", "21", "--tests", "1,6"]].concat());
+    assert!(ok, "{err}");
+    assert!(
+        out.contains("Xbar-R chart of 12 samples")
+            && out.contains("TEST 1: 1 Point More Than 3 Standard Deviations From Center Line: 9-12")
+            && out.contains("TEST 6: 4 Out of 5 Points")
+            && out.contains("at least one historical parameter")
+            && out.contains("ControlChart1"),
+        "{out}"
+    );
+    let (ok, out, err) = argos(&[
+        "analyze",
+        "controlchart",
+        file,
+        "--y",
+        "defects,size",
+        "--subgroup-column",
+        "--chart",
+        "p",
+        "--no-graph",
+    ]);
+    assert!(ok && out.contains("P chart of 48 samples"), "{err} {out}");
+    for (more, want) in [
+        (&["--chart", "x"][..], "--chart takes"),
+        (&["--chart", "p"], "subgroup size"),
+        (&["--chart", "i-mr", "--subgroup", "4"], "single values"),
+        (&["--tests", "9"], "not one of the tests"),
+        (&["--method", "mr", "--subgroup", "4"], "single values"),
+        (&[], "subgroups of 2 or more"),
+    ] {
+        let (ok, _, err) = argos(&[&["analyze", "controlchart", file, "--y", "diameter"][..], more].concat());
+        assert!(!ok && err.contains(want), "{more:?}: {err}");
+    }
+}
+
 /// Split-plot design and effects (spec `statistics.md` section 46, T382).
 #[test]
 fn split_plot_design_and_effects_run_from_the_command_line() {

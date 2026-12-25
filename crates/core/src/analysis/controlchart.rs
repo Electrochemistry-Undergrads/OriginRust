@@ -9,8 +9,11 @@ use super::statistics::{num, number_column};
 use super::*;
 use crate::color::Color;
 use crate::graph::{Connect, Font, LabelForm, LabelPosition, PlotKind, ScaleKind, SymbolShape, TextLabel};
-pub use calc::controlchart::{ChartType, Options as ControlOptions, SigmaMethod as ControlSigma, Tests as ControlTests, parse_tests as parse_control_tests};
 use calc::controlchart::{Chart, Data, Panel, chart, point_list, test_text};
+pub use calc::controlchart::{
+    ChartType, Options as ControlOptions, SigmaMethod as ControlSigma, Tests as ControlTests,
+    parse_tests as parse_control_tests,
+};
 
 /// What [`Tool::ControlChart`] does.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -260,7 +263,9 @@ fn layer_of(panel: &Panel, c: &Chart, label: &str, name: &str, sheet: &mut Vec<S
     };
     let value = |v: &[f64]| (last_finite(v), line_value(last_finite(v), spread));
     let mut side = Vec::new();
-    for (text, v, color) in [("UCL", &panel.ucl, LIMIT), (panel.center_name, &panel.center, CENTER), ("LCL", &panel.lcl, LIMIT)] {
+    for (text, v, color) in
+        [("UCL", &panel.ucl, LIMIT), (panel.center_name, &panel.center, CENTER), ("LCL", &panel.lcl, LIMIT)]
+    {
         let (at, shown) = value(v);
         if at.is_finite() {
             side.push((at, format!("{text}={shown}"), color));
@@ -395,7 +400,7 @@ pub(super) fn run(
     if charts.iter().any(|c| c.unequal) {
         notes.push("Tests are performed with unequal sample sizes.".into());
     }
-    if kind == ChartType::Cusum && o.target.is_none() {
+    if kind == ChartType::Cusum && o.target.is_none() && o.mean.is_none() {
         notes.push("No target was given: the sums are taken about the mean of the data.".into());
     }
 
@@ -440,12 +445,7 @@ pub(super) fn run(
         for p in panels.iter_mut().take(last) {
             p.x_title.clear();
         }
-        let plan = Look {
-            panels,
-            stacked: true,
-            title: Some(label),
-            ..Default::default()
-        };
+        let plan = Look { panels, stacked: true, title: Some(label), ..Default::default() };
         graphs.push(XyGraph {
             plots: Vec::new(),
             x_scale: ScaleKind::Linear,

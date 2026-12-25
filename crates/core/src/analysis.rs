@@ -1915,8 +1915,12 @@ fn signal_values(v: &[f64], name: &str) -> Result<Vec<f64>, AnalysisError> {
     if v.is_empty() {
         return Err(AnalysisError::TooFewPoints(name.to_string()));
     }
-    if v.iter().any(|x| !x.is_finite()) {
-        return Err(AnalysisError::BadOption(format!("column {name} has missing values")));
+    if let Some(at) = v.iter().position(|x| !x.is_finite()) {
+        let n = v.iter().filter(|x| !x.is_finite()).count();
+        return Err(AnalysisError::BadOption(format!(
+            "column {name} has missing values ({n}, the first in row {}); remove or fill them",
+            at + 1
+        )));
     }
     Ok(v.to_vec())
 }
@@ -4051,7 +4055,7 @@ impl Project {
                     });
                 }
             }
-            Tool::IirFilter(spec) => filters::run_iir(spec, &inputs, &mut beside, &mut more_sheets)?,
+            Tool::IirFilter(spec) => filters::run_iir(spec, &inputs, &mut beside, &mut more_sheets, &mut notes)?,
             Tool::IirApply(spec) => filters::run_apply(spec, self, &inputs, &mut beside, &mut notes)?,
             Tool::FirFilter(spec) => filters::run_fir(spec, &inputs, &mut beside)?,
             Tool::Envelope(spec) => {

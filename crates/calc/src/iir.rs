@@ -23,7 +23,7 @@
 //!   depends on the sections: they are paired as scipy's `zpk2sos` does, the pole closest to the unit
 //!   circle last.
 //!
-//! Not measured: the minimum order (scipy's `buttord`, `cheb1ord`, `cheb2ord`, `ellipord`; it gives the
+//! Not measured: orders other than 4 forward-backward and the pairing of more than two sections; the minimum order (scipy's `buttord`, `cheb1ord`, `cheb2ord`, `ellipord`; it gives the
 //! orders 13 and 5 of OriginLab's pictures) and an odd order (one section of order 1).
 //! Bessel is not offered: Origin's documentation lists four methods and no Bessel.
 
@@ -638,29 +638,29 @@ fn cplx_real(v: &[C]) -> (Vec<C>, Vec<f64>) {
     (cplx, real)
 }
 
-fn nearest(list: &[C], to: C) -> usize {
-    let mut best = 0;
-    for (i, c) in list.iter().enumerate() {
-        if (c - to).norm() < (list[best] - to).norm() {
-            best = i;
-        }
-    }
-    best
+/// A root of [`zpk2sos`]'s lists: a real one, or the one with positive imaginary part of a conjugate pair.
+fn is_real(c: &C) -> bool {
+    c.im == 0.0
 }
 
-fn nearest_real(list: &[f64], to: f64) -> usize {
-    let mut best = 0;
-    for (i, c) in list.iter().enumerate() {
-        if (c - to).abs() < (list[best] - to).abs() {
-            best = i;
-        }
-    }
-    best
+/// The roots as scipy's `_cplxreal` lists them: one of each conjugate pair, then the real ones, each sorted.
+fn root_list(v: &[C]) -> Vec<C> {
+    let (mut cplx, mut real) = cplx_real(v);
+    cplx.sort_by(|a, b| a.re.total_cmp(&b.re).then(a.im.total_cmp(&b.im)));
+    real.sort_by(f64::total_cmp);
+    cplx.extend(real.into_iter().map(|r| C::new(r, 0.0)));
+    cplx
 }
 
-/// Pairs the zeros and poles into second-order sections `[b0 b1 b2 1 a1 a2]`: the pole closest
-/// to the unit circle goes last, each with the nearest zeros; the gain goes into the first. An odd
-/// order leaves one section with a single pole and zero (`b2 = a2 = 0`).
+/// The first of the roots accepted by `which` with the smallest `cost`.
+fn best(list: &[C], which: impl Fn(&C) -> bool, cost: impl Fn(&C) -> f64) -> Option<usize> {
+    list.iter().enumerate().filter(|(_, c)| which(c)).min_by(|a, b| cost(a.1).total_cmp(&cost(b.1))).map(|(i, _)| i)
+}
+
+/// Pairs the zeros and poles into second-order sections `[b0 b1 b2 1 a1 a2]` as `scipy.signal.zpk2sos`
+/// (pairing "nearest" for an even number of roots, "keep_odd" for an odd one): the pole closest to the unit
+/// circle goes last, each with the nearest zeros; the gain goes into the first. An odd order leaves one section
+/// with a single pole and zero (`b2 = a2 = 0`).
 fn zpk2sos(z: &[C], p: &[C], k: f64) -> Vec<[f64; 6]> {
     let mut z = z.to_vec();
     let mut p = p.to_vec();
@@ -673,58 +673,36 @@ fn zpk2sos(z: &[C], p: &[C], k: f64) -> Vec<[f64; 6]> {
     if p.is_empty() {
         return vec![[k, 0.0, 0.0, 1.0, 0.0, 0.0]];
     }
-    let (mut pc, mut pr) = cplx_real(&p);
-    let (mut zc, mut zr) = cplx_real(&z);
+    let mut p = root_list(&p);
+    let mut z = root_list(&z);
+    let worst = |c: &C| (1.0 - c.norm()).abs();
     let mut sections: Vec<[f64; 6]> = Vec::new();
-    while !pc.is_empty() || !pr.is_empty() {
-        let dc = pc.iter().enumerate().map(|(i, c)| (i, (1.0 - c.norm()).abs())).min_by(|a, b| a.1.total_cmp(&b.1));
-        let dr = pr.iter().enumerate().map(|(i, c)| (i, (1.0 - c.abs()).abs())).min_by(|a, b| a.1.total_cmp(&b.1));
-        let use_complex = match (dc, dr) {
-            (Some(c), Some(r)) => c.1 <= r.1,
-            (Some(_), None) => true,
-            _ => false,
-        };
-        let (a1, a2, p_for_zero) = if use_complex {
-            let c = pc.remove(dc.unwrap().0);
-            (-2.0 * c.re, c.norm_sqr(), (c, c))
+    while let Some(i) = best(&p, |_| true, worst) {
+        let p1 = p.remove(i);
+        let near = |c: &C| (c - p1).norm();
+        let reals = |list: &[C]| list.iter().filter(|c| is_real(c)).count();
+        if is_real(&p1) && reals(&p) == 0 {
+            // The last real pole: a section of order 1.
+            let z1 = best(&z, is_real, near).map_or(0.0, |i| z.remove(i).re);
+            sections.push([1.0, -z1, 0.0, 1.0, -p1.re, 0.0]);
+            continue;
+        }
+        // With one real pole and one real zero left beside as many pairs, this pair must take complex zeros.
+        let must_be_complex = !is_real(&p1) && p.len() + 1 == z.len() && reals(&p) == 1 && reals(&z) == 1;
+        let (a1, a2) = if is_real(&p1) {
+            let p2 = best(&p, is_real, worst).map_or(0.0, |i| p.remove(i).re);
+            (-(p1.re + p2), p1.re * p2)
         } else {
-            let r1 = pr.remove(dr.unwrap().0);
-            if pr.is_empty() && !zr.is_empty() && zr.len() % 2 == 1 {
-                // An odd order: a section of order 1.
-                let z1 = zr.remove(nearest_real(&zr, r1));
-                sections.push([1.0, -z1, 0.0, 1.0, -r1, 0.0]);
-                continue;
-            }
-            // the other real pole: the next closest to the unit circle
-            let j = pr
-                .iter()
-                .enumerate()
-                .min_by(|a, b| (1.0 - a.1.abs()).abs().total_cmp(&(1.0 - b.1.abs()).abs()))
-                .map(|x| x.0)
-                .unwrap_or(0);
-            let r2 = if pr.is_empty() { 0.0 } else { pr.remove(j) };
-            (-(r1 + r2), r1 * r2, (C::new(r1, 0.0), C::new(r2, 0.0)))
+            (-2.0 * p1.re, p1.norm_sqr())
         };
-        let (b1, b2) = if use_complex {
-            if !zc.is_empty() {
-                let c = zc.remove(nearest(&zc, p_for_zero.0));
-                (-2.0 * c.re, c.norm_sqr())
-            } else {
-                let i = nearest_real(&zr, p_for_zero.0.re);
-                let z1 = zr.remove(i);
-                let j = nearest_real(&zr, p_for_zero.0.re);
-                let z2 = zr.remove(j);
-                (-(z1 + z2), z1 * z2)
+        let z1 = best(&z, |c| !(must_be_complex && is_real(c)), near).map(|i| z.remove(i));
+        let (b1, b2) = match z1 {
+            Some(c) if !is_real(&c) => (-2.0 * c.re, c.norm_sqr()),
+            Some(c) => {
+                let z2 = best(&z, is_real, near).map_or(0.0, |i| z.remove(i).re);
+                (-(c.re + z2), c.re * z2)
             }
-        } else if zr.len() >= 2 {
-            let i = nearest_real(&zr, p_for_zero.0.re);
-            let z1 = zr.remove(i);
-            let j = nearest_real(&zr, p_for_zero.1.re);
-            let z2 = zr.remove(j);
-            (-(z1 + z2), z1 * z2)
-        } else {
-            let c = zc.remove(nearest(&zc, p_for_zero.0));
-            (-2.0 * c.re, c.norm_sqr())
+            None => (0.0, 0.0),
         };
         sections.push([1.0, b1, b2, 1.0, a1, a2]);
     }
@@ -1118,6 +1096,13 @@ impl IirSpec {
         match self.order {
             Some(n) => {
                 let n = if self.origin_rules && self.response.is_band() {
+                    // The limit and the message are about the number that was given, not its half.
+                    if n == 0 || n > MAX_ORDER {
+                        return Err(FilterError::BadOrder(format!(
+                            "the order of a {} filter (its number of poles) must be even, from 2 to {MAX_ORDER}, not {n}",
+                            self.response.label()
+                        )));
+                    }
                     if !n.is_multiple_of(2) {
                         return Err(FilterError::BadOrder(format!(
                             "a {} filter has an even order (its number of poles), not {n}",
@@ -1243,6 +1228,21 @@ pub fn sosfiltfilt(sos: &[[f64; 6]], x: &[f64]) -> Result<Vec<f64>, FilterError>
     rev = sosfilt(sos, &rev, Some(&scaled(y0)));
     rev.reverse();
     Ok(rev[edge..rev.len() - edge].to_vec())
+}
+
+/// Whether the forward-backward output `out` of `x` is mostly the start of the single sections at the ends: each
+/// section of [`sosfiltfilt_sections`] starts anew after 6 points, which many sections cannot bear. It is compared
+/// with the whole cascade run forward and backward ([`sosfiltfilt`]), where the signal is long enough for that,
+/// against the range of the input.
+pub fn ends_dominate(sos: &[[f64; 6]], x: &[f64], out: &[f64]) -> bool {
+    let largest = |v: &[f64]| v.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+    let (low, high) = x.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), v| (l.min(*v), h.max(*v)));
+    // A constant input has no range; its rounding is not a difference.
+    let range = (high - low).max(1e-6 * largest(x));
+    match sosfiltfilt(sos, x) {
+        Ok(cascade) => out.iter().zip(&cascade).any(|(a, b)| (a - b).abs() > range),
+        Err(_) => largest(out) > 2.0 * largest(x),
+    }
 }
 
 /// The points of the odd extension of [`sosfiltfilt_sections`]: `3 * (3 - 1)` for the three coefficients of a section.
@@ -1427,6 +1427,101 @@ mod tests {
                 assert!(single.len() == 1 && single[0][2] == 0.0 && single[0][5] == 0.0, "{method:?} {:?}", f.sos);
             }
         }
+    }
+
+    #[test]
+    fn a_band_with_an_odd_prototype_is_paired_as_scipy_does() {
+        // scipy 1.18.1: ellip(N, 1, 80, [9, 22], 'bandpass', fs=100, output='sos') and cheby2(N, 80, ...), then
+        // sosfiltfilt(section, y, padlen=6) section by section, y = sin(0.3 i), i < 60: rows 0 to 4, 30 and 59.
+        let y: Vec<f64> = (0..60).map(|i| (0.3 * i as f64).sin()).collect();
+        let cases: [(IirMethod, usize, [f64; 7]); 4] = [
+            (
+                IirMethod::Elliptic,
+                3,
+                [
+                    -0.0075301057513807255,
+                    0.026314984468702212,
+                    0.04331646823435704,
+                    0.02948519587868872,
+                    0.006793057905301658,
+                    0.005831608863698317,
+                    -0.02685436112789475,
+                ],
+            ),
+            (
+                IirMethod::Elliptic,
+                5,
+                [
+                    -0.020799366654114103,
+                    -0.009515526311301335,
+                    -0.008094215147155017,
+                    -0.014741548445071494,
+                    -0.009524535836120323,
+                    -0.0035792896726838377,
+                    -0.018016447133506128,
+                ],
+            ),
+            (
+                IirMethod::Chebyshev2,
+                3,
+                [
+                    0.0003448403386565293,
+                    -0.00044772571910644534,
+                    -0.0009428181817006526,
+                    -0.0007573763627358181,
+                    -2.768012599543487e-07,
+                    -0.0009867400046960995,
+                    -0.00013572990745033294,
+                ],
+            ),
+            (
+                IirMethod::Chebyshev2,
+                9,
+                [
+                    0.004427684130061126,
+                    0.007012749055563274,
+                    0.005431162330665011,
+                    0.00034700446867800395,
+                    -0.0049471143637196124,
+                    0.0035993814121311543,
+                    -0.008090537842389311,
+                ],
+            ),
+        ];
+        for (method, order, want) in cases {
+            let f = iir_filter(order, &[0.18, 0.44], FilterResponse::BandPass, method, 1.0, 80.0).unwrap();
+            let got = f.apply(&y, true).unwrap();
+            for (i, w) in [0, 1, 2, 3, 4, 30, 59].into_iter().zip(want) {
+                assert!((got[i] - w).abs() < 1e-11, "{method:?} {order} row {i}: {} vs {w}", got[i]);
+            }
+        }
+        // The middle section of the elliptic filter of order 6 takes the pair of real zeros.
+        let f = iir_filter(3, &[0.18, 0.44], FilterResponse::BandPass, IirMethod::Elliptic, 1.0, 80.0).unwrap();
+        close(f.sos[1][1], 0.0);
+        close(f.sos[1][2], -1.0);
+    }
+
+    #[test]
+    fn the_order_of_a_band_is_refused_as_it_was_typed() {
+        let spec = |order| IirSpec { response: FilterResponse::BandPass, order: Some(order), ..IirSpec::default() };
+        for order in [0, 202, 400, 500, 501] {
+            let e = spec(order).design(Some(100.0)).unwrap_err().to_string();
+            assert!(e.contains(&format!("from 2 to 200, not {order}")), "{e}");
+        }
+        assert!(spec(200).design(Some(100.0)).is_ok());
+    }
+
+    #[test]
+    fn ends_that_dominate_are_found() {
+        let x: Vec<f64> = (0..500).map(|i| (0.3 * i as f64).sin()).collect();
+        let dominate = |order, wn: &[f64], response| {
+            let f = iir_filter(order, wn, response, IirMethod::Butterworth, 1.0, 80.0).unwrap();
+            ends_dominate(&f.sos, &x, &f.apply(&x, true).unwrap())
+        };
+        assert!(dominate(20, &[0.18, 0.44], FilterResponse::BandPass));
+        assert!(dominate(40, &[0.24], FilterResponse::LowPass));
+        assert!(!dominate(2, &[0.18, 0.44], FilterResponse::BandPass));
+        assert!(!dominate(4, &[0.24], FilterResponse::LowPass));
     }
 
     #[test]

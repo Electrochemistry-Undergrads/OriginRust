@@ -264,6 +264,12 @@ impl Project {
     ) -> Result<(Report, Vec<ColumnId>), AnalysisError> {
         let mut report = self.analyze_to(request, output)?;
         let new_ids = report.new_columns.clone();
+        // An IIR filter has two kinds of results, the filtered columns and the sheets of the filter.
+        if matches!(request.tool, Tool::IirFilter(_))
+            && let Some(ids) = self.replace_iir_run(outputs, &mut report)
+        {
+            return Ok((report, ids));
+        }
         let usable = outputs.len() == new_ids.len() && outputs.iter().all(|c| self.column(*c).is_some());
         if !usable {
             self.retire_outputs(outputs, &new_ids, request, output, &mut report);
@@ -273,20 +279,7 @@ impl Project {
         let transplant: Vec<(ColumnId, ColumnId)> =
             outputs.iter().copied().zip(new_ids.iter().copied()).filter(|(old, new)| old != new).collect();
         for (old, new) in &transplant {
-            let (data, long_name, units, comments, designation) = {
-                let c = self.column(*new).expect("the run just wrote it");
-                (c.data.clone(), c.long_name.clone(), c.units.clone(), c.comments.clone(), c.designation)
-            };
-            let c = self.column_mut(*old).expect("checked above");
-            c.data = data;
-            // A numbered label (Normalized1, Intersection X1, ...) keeps its number: the run counted the
-            // old column itself and gave the next one (T322).
-            if !same_numbered_label(&c.long_name, &long_name) {
-                c.long_name = long_name;
-            }
-            c.units = units;
-            c.comments = comments;
-            c.designation = designation;
+            self.take_over(*old, *new);
         }
         let gone: HashSet<ColumnId> = transplant.iter().map(|(_, new)| *new).collect();
         let book = report.book;
@@ -309,9 +302,30 @@ impl Project {
         Ok((report, outputs.to_vec()))
     }
 
+    /// Gives the column `old` the values and labels that a run wrote into `new`.
+    pub(crate) fn take_over(&mut self, old: ColumnId, new: ColumnId) {
+        if old == new {
+            return;
+        }
+        let (data, long_name, units, comments, designation) = {
+            let c = self.column(new).expect("the run just wrote it");
+            (c.data.clone(), c.long_name.clone(), c.units.clone(), c.comments.clone(), c.designation)
+        };
+        let c = self.column_mut(old).expect("the caller looked it up");
+        c.data = data;
+        // A numbered label (Normalized1, Intersection X1, ...) keeps its number: the run counted the
+        // old column itself and gave the next one (T322).
+        if !same_numbered_label(&c.long_name, &long_name) {
+            c.long_name = long_name;
+        }
+        c.units = units;
+        c.comments = comments;
+        c.designation = designation;
+    }
+
     /// The places of the result sheets of `report` after sheets were removed: those that hold its columns, without
     /// the input's own sheet, in the order of the sheets.
-    fn find_report_sheets(&self, report: &mut Report) {
+    pub(crate) fn find_report_sheets(&self, report: &mut Report) {
         let Some(b) = self.workbook(report.book) else { return };
         let input = report.sheet;
         let mut at: Vec<usize> = report
@@ -343,10 +357,20 @@ impl Project {
         report: &mut Report,
     ) {
         let own_sheet = matches!(request.tool, Tool::Crosstab(_) | Tool::Binning2D(_));
+        // The sheets of an IIR filter's forms are such sheets too: those away from the first result.
+        let main = old.first().and_then(|c| self.locate(*c)).map(|(_, s, _)| s.name.clone());
+        let filter_sheet = |id: ColumnId| {
+            matches!(request.tool, Tool::IirFilter(_))
+                && main.is_some()
+                && self.locate(id).is_some_and(|(_, s, _)| Some(&s.name) != main.as_ref())
+        };
         let stale: Vec<ColumnId> = old
             .iter()
             .copied()
-            .filter(|id| !new.contains(id) && self.column(*id).is_some_and(|c| own_sheet || c.analysis.is_some()))
+            .filter(|&id| {
+                !new.contains(&id)
+                    && self.column(id).is_some_and(|c| own_sheet || filter_sheet(id) || c.analysis.is_some())
+            })
             .collect();
         if stale.is_empty() {
             return;

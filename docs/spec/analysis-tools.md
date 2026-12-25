@@ -1942,8 +1942,9 @@ Argos (`argos_calc::iir`: `IirSpec`, `IirFilter`, `iir_filter`, `iir_order`, `so
 
 - Methods, responses and options as above with Origin's defaults (Butterworth, low pass, order 10, ripple
   1 dB, attenuation 80 dB, Hz, no forward-backward filtering). Bessel is not built, as Origin lists no
-  Bessel filter. The order is limited to 200. For band pass and band stop it is the number of poles, as in Origin; an
-  odd one is an error (what Origin does with it is not measured).
+  Bessel filter. A given order is limited to 200. For band pass and band stop it is the number of poles, as in Origin,
+  from 2 to 200; an odd one is an error (what Origin does with it is not measured). The minimum order of a band can
+  give up to 400 poles.
 - The window opens with Minimum and SOS Matrix ticked, as Origin's; the command line and `IirSpec::default` have the
   X-Function's order 10 and no sheets.
 - The frequency pre-warping `tan(pi f / Fs)` (scipy's design chain: analog
@@ -1984,21 +1985,29 @@ Argos (`argos_calc::iir`: `IirSpec`, `IirFilter`, `iir_filter`, `iir_order`, `so
   order, a stopband attenuation not above the ripple, and an order outside 1 to 200 are errors.
 - One-way filtering is `sosfilt` with zero initial state (a signal that starts away from zero shows the start-up
   transient of the filter); forward-backward filtering is Origin's rule above (`sosfiltfilt_sections`) and needs more
-  than 6 points (an error otherwise; Origin with so few is not measured). Its short extension leaves more of the
-  filter's start at the ends of the column than scipy's `sosfiltfilt`.
-- The sections are paired and ordered as scipy's `zpk2sos`, the gain in the first; an odd order leaves one section of
-  order 1 (`b2 = a2 = 0`). Origin was measured for an even number of poles only.
+  than 6 points (an error otherwise; Origin with so few is not measured). Every section starts anew after its 6
+  points. With many or sharp sections (measured in Origin at order 4 only, where the band stop Chebyshev II case
+  already reaches 3.2e4) the start at the ends can be far larger than the signal and fill the whole column: a low
+  pass Butterworth of order 40 does. The report then says so (Argos's addition: the column differs from scipy's
+  `sosfiltfilt` by more than the range of the input, or, for a signal too short for that, exceeds twice its largest
+  value). Apply IIR Filter says the same for an SOS matrix.
+- The sections are paired and ordered as scipy's `zpk2sos` (pairing "nearest"; "keep_odd" for an odd number of
+  poles, which leaves one section of order 1 with `b2 = a2 = 0`), the gain in the first. Forward-backward output
+  depends on the pairing. Origin was measured with two sections only, so its pairing of more is not known.
 - Runs saved before T802 (no `origin_rules` in the file) keep what they gave: the order of a band filter counts the poles
   of one side, the ends are scipy's `sosfiltfilt`, and the automatic pass and stop frequencies are those of the FIR filter
   (low pass 0.2/0.3, high pass 0.3/0.2, band pass 0.3, 0.5 against 0.2, 0.6, band stop 0.2, 0.6 against 0.3, 0.5).
 - Output Results: each ticked form goes to a new sheet at the end of the input's book, one set for each different filter
-  (inputs with another X step have another filter). Long names and layout (Argos's choice, following the documented
+  (inputs with another X step have another filter; steps that agree to 1e-6 share one). Long names and layout (Argos's choice, following the documented
   shapes; the sheets of Origin are not measured): `SOS Matrix<n>` has the columns b0, b1, b2, a0, a1, a2, one row for each
   section with b0 = 1, and Gain with one value; `ZPK<n>` has Zeros Re, Zeros Im, Poles Re, Poles Im and
   Gain; `State Space<n>` is the block matrix `[A B; C D]` with one row and one column more than the filter has poles;
   `Coefficients<n>` has Numerator and Denominator, from `z^0` down. The comment of the first column names the filter.
-  The state-space form is not unique: Argos chains the sections, each in controller form. A run that follows its
-  input keeps its sheets and columns; when the order changes the width of a sheet, the sheets are made anew.
+  The state-space form is not unique: Argos chains the sections, each in controller form. A recalculation and a
+  second run of the window put the new results where the old ones are: the filtered column keeps its identity
+  whatever happens to the filter's sheets, and each sheet keeps the columns it can (a new order adds or removes
+  columns of the state-space sheet). A deleted sheet or column is made again; an unticked one goes. A window that
+  runs again with another number of inputs adds new filtered columns, and its old filter sheets go.
 - Apply IIR Filter (`dfilterapply`; `argos_calc::iir_model`, `Tool::IirApply`): a filter in columns of any sheet, an SOS
   matrix (6 columns, `a0` need not be 1, and the gain as a seventh with one value) or numerator and denominator (their
   lengths may differ), one way or forward-backward. An SOS matrix gives what IIR Filter gives. Coefficients run as one
@@ -2008,7 +2017,7 @@ Argos (`argos_calc::iir`: `IirSpec`, `IirFilter`, `iir_filter`, `iir_order`, `so
   Argos's: Origin has the X-Function only.
 - Not built: `dfilterfcf` (files of filters), the preview panels.
 - Missing values: as the other signal tools, trailing blanks are dropped and a blank inside the signal is
-  an error.
+  an error (IIR Filter and the other signal tools name the number of them and the first row).
 
 Argos: `Tool::IirFilter(IirSpec)`; a new column beside each input (or a new sheet or the existing
 columns, the Output node) named "<name> IIR filtered", the unit of the input, the comment "Butterworth

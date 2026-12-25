@@ -128,7 +128,8 @@ fn triangle(y: &[f64], h: usize, kept: impl Iterator<Item = usize>) -> Vec<f64> 
 }
 
 /// The smoothed value at the `kept` rows for Origin's FIR kernel of order 30 at `d` times the X step = 0.5: the kernel
-/// over the rows up to each row, then over the first pass from each row on, with the ends of [`triangle`].
+/// over the rows up to each row, then over the first pass from each row on. The start (rows before it count as 0) is in
+/// the three recorded values; the end is taken from [`triangle`] and is not measured for this kernel.
 fn half_step_fir(y: &[f64], kept: impl Iterator<Item = usize>) -> Vec<f64> {
     let b = (DEFAULT_ORDER + 1) as f64;
     let h: Vec<f64> = (0..=DEFAULT_ORDER)

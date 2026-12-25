@@ -9,6 +9,12 @@ fn last_sheet_columns(h: &Harness<'static, ArgosApp>) -> Vec<String> {
     sheet.columns.iter().map(|c| c.long_name.clone()).collect()
 }
 
+/// The centre of the "Censoring value(s)" box, which holds 1 (cells behind the window show the same text).
+fn censor_box(h: &Harness<'static, ArgosApp>) -> egui::Pos2 {
+    let role = egui::accesskit::Role::TextInput;
+    h.get_by(|n| n.role() == role && n.value().as_deref() == Some("1")).rect().center()
+}
+
 /// Id (the X column), time, censor and group of three groups.
 const SURVIVAL: &str = "id,time,censor,group
 1,3,0,1
@@ -37,7 +43,7 @@ fn the_weibull_fit_window_makes_the_report_and_two_graphs() {
     click(&mut h, "Covariance matrix");
     click(&mut h, "Hazard plot (new graph)");
     // The data's censoring value is 2, the default is 1.
-    let at = h.get_by_value("1").rect().center();
+    let at = censor_box(&h);
     double_click_at(&mut h, at);
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
     h.event(egui::Event::Text("2".into()));
@@ -60,7 +66,7 @@ fn the_kaplan_meier_window_takes_two_censoring_values_and_the_other_curves() {
     show_window(&mut h, "Book1 - km.csv");
     let graphs = project(&h).graphs().count();
     menu_path(&mut h, &["Statistics", "Survival Analysis", "Kaplan-Meier Estimator..."]);
-    let at = h.get_by_value("1").rect().center();
+    let at = censor_box(&h);
     double_click_at(&mut h, at);
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
     h.event(egui::Event::Text("2, 9".into()));

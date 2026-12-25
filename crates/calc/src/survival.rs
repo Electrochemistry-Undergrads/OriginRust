@@ -25,10 +25,12 @@
 //!   and a curve that has reached 0 has the limits 0 and 0.
 //! - The mean is the area under the curve up to the **largest time, censored or not**; its standard error is
 //!   `sqrt(D / (D - 1) sum A_i^2 d_i / (n_i (n_i - d_i)))` with `A_i` the area after the i-th event time and `D` the
-//!   number of events; the factor `D / (D - 1)` is applied only when the curve reaches 0 (the largest time is an
-//!   event), not when the largest time is censored (measured in six runs), and its limits are `mean -/+ z se`. With
-//!   a single event that ends the curve the factor is 1/0 and Origin leaves the standard error and limits empty;
-//!   without any event Origin prints 0 (or an uninitialised number) as the mean, so Argos gives none (T728).
+//!   number of events; the factor `D / (D - 1)` is applied only when an event stands at the largest time (measured:
+//!   with the curve reaching 0 there; a censored largest time has no factor, six runs), and its limits are
+//!   `mean -/+ z se`. With events and censored cases tied at the largest time the factor applies too: the second
+//!   group of OriginLab's published Kaplan-Meier tutorial prints it (not measured). With a single event that ends the
+//!   curve the factor is 1/0 and Origin leaves the standard error and limits empty; without any event Origin prints 0
+//!   (or an uninitialised number) as the mean, so Argos gives none (T728).
 //! - Rank tests of groups use weights 1 (log-rank), `n_i` (Breslow, generalized Wilcoxon) and `sqrt(n_i)`
 //!   (Tarone-Ware); the statistic is chi-square with `groups - 1` degrees of freedom (the quadratic form; measured
 //!   with two, three and four groups, T728).
@@ -254,13 +256,14 @@ pub fn kaplan_meier(time: &[f64], censored: &[bool], confidence: f64) -> Result<
         .map(|(st, a)| a * a * st.events as f64 / (st.at_risk as f64 * (st.at_risk - st.events) as f64))
         .sum::<f64>()
         + 0.0; // an empty sum is -0.0
-    // Origin multiplies the variance by D / (D - 1), D the number of events, when the curve reaches 0 (the largest
-    // time is an event); with a censored largest time (restricted mean) it leaves the factor out. Measured: 10/9,
-    // 5/4 and 10/9 with the curve at 0, 1 in the two runs ending on a censored case.
+    // Origin multiplies the variance by D / (D - 1), D the number of events, when an event stands at the largest
+    // time; with a censored largest time (restricted mean) it leaves the factor out. Measured with the curve at 0 (10/9,
+    // 5/4 and 10/9; 1 in the two runs ending on a censored case). Where censored cases are tied with the last event
+    // the curve stays above 0 and Origin's published tutorial still has the factor (T797).
     // With a single event that ends the curve the factor is 1/0: Origin leaves the standard error and the limits of
     // the mean empty (T728).
-    let reaches_zero = steps.last().is_some_and(|st| st.survival <= 0.0);
-    let correction = match (reaches_zero, events) {
+    let ends_in_event = steps.last().is_some_and(|st| st.time == last_time);
+    let correction = match (ends_in_event, events) {
         (false, _) => 1.0,
         (true, 1) => f64::NAN,
         (true, d) => d as f64 / (d - 1) as f64,
@@ -387,6 +390,14 @@ mod tests {
 
     /// Hand worked: times 2, 3 (censored), 4, 4, 6 (censored): at 2: 1 - 1/5 = 0.8; at 4: n = 3, two events,
     /// S = 0.8 * (1 - 2/3) = 4/15.
+    /// T797: an event and a censored case tied at the largest time. The areas after the three events are 1.25, 0.5
+    /// and 0, so the sum is 1.25^2 / 12 + 0.5^2 / 6, and the factor 3 / 2 applies.
+    #[test]
+    fn a_tie_of_an_event_and_a_censored_case_at_the_end_keeps_the_factor() {
+        let km = kaplan_meier(&[1.0, 2.0, 3.0, 3.0], &[false, false, false, true], 95.0).unwrap();
+        assert!((km.mean_se - ((1.25f64 * 1.25 / 12.0 + 0.25 / 6.0) * 1.5).sqrt()).abs() < 1e-15, "{}", km.mean_se);
+    }
+
     #[test]
     fn product_limit_with_a_censored_case_and_a_tie() {
         let km = kaplan_meier(&[2.0, 3.0, 4.0, 4.0, 6.0], &[false, true, false, false, true], 95.0).unwrap();

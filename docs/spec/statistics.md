@@ -1877,7 +1877,10 @@ Statistics > Survival Analysis > Kaplan-Meier Estimator... (`dialogs/multivariat
   `censor:=c` and `censor:="c"` both return false with nothing written.
 - **Mean** is the area under the curve up to the largest time, **censored or not**. Standard error `sqrt(f sum A^2 d /
   (n (n - d)))`, `A` the area to the right of each event time, with `f = D / (D - 1)` (`D` the number of events) **only when
-  the curve reaches 0** (the largest time is an event); with a censored largest time `f = 1` (six runs). Limits mean -/+ z se.
+  an event stands at the largest time** (measured with the curve reaching 0 there); with a censored largest time `f = 1`
+  (six runs). Limits mean -/+ z se. Where events and censored cases are tied at the largest time Argos applies the factor
+  (T797): the second group of OriginLab's published Kaplan-Meier tutorial prints it (standard error 5.26463 for 6 events);
+  no measured case has that tie (until T797 Argos asked for the curve to reach 0 and printed 4.80592 there).
   With a single event that ends the curve `f` is 1/0 and the standard error and both limits are empty (the mean is
   still the area, 5 for times 1..5 with the event at 5); with two tied events ending the curve the error is 0 (T728).
   Without any event Origin writes 0, 0, 0, 0 (twice) or once `-2.5463556813472676E-212` as the mean and 0 as its

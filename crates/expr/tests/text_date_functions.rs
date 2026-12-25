@@ -296,6 +296,12 @@ fn choices_over_columns_give_text_and_numbers_and_name_every_column() {
     );
     assert_eq!(run("ifna(col(B), col(A))"), [Value::Num(1.0), Value::Num(2.0), text("Cat")]);
     assert_eq!(run("ifna(col(A), 0)"), [text("Apple"), text("boy"), text("Cat")]);
+    let words = [text("Apple"), text("boy"), text("Cat")];
+    assert_eq!(run("ifna(col(A), \"u\")$"), words);
+    assert_eq!(run("iferror(col(A), \"u\")$"), words);
+    assert_eq!(run("ifna(ifna(col(A), \"u\"), \"v\")$"), words);
+    assert_eq!(run("ifna(col(B), col(A))$"), [text("1"), text("2"), text("Cat")]);
+    assert_eq!(run("ifna(col(A), \"u\")$ + \"v\""), [text("Applev"), text("boyv"), text("Catv")]);
     assert_eq!(run("isempty(col(B))"), [Value::Num(0.0), Value::Num(0.0), Value::Num(1.0)]);
     let refs = |formula: &str| Expr::parse(formula).unwrap().columns().len();
     assert_eq!(refs("ifs(col(A) > 0, col(B), 1, col(C))"), 3);
@@ -437,4 +443,25 @@ fn an_unquoted_time_says_to_quote_it() {
         let error = Expr::parse(formula).unwrap_err().to_string();
         assert!(error.contains("in quotes"), "{formula}: {error}");
     }
+}
+
+/// The digits are those of OriginLab's picture of `IfNA(A/B,"missing")$`: 14 significant ones.
+#[test]
+fn ifna_with_a_dollar_keeps_fourteen_digits() {
+    texts(&[
+        ("ifna(1/0.52122, \"missing\")$", "1.9185756494379"),
+        ("ifna(date(2014,3,5), \"n\")$", "2456721"),
+        ("iferror(1234567, \"u\")$", "1234567"),
+        ("ifna(na(), na())$", "--"),
+    ]);
+}
+
+#[test]
+fn a_call_that_lacks_its_parenthesis_is_not_told_to_quote_a_time() {
+    for formula in ["date(2014,3,5", "date(col(A)", "time(1,2,3"] {
+        let error = Expr::parse(formula).unwrap_err().to_string();
+        assert!(error.contains("expected ')'"), "{formula}: {error}");
+    }
+    let error = Expr::parse("time(35:400:500)").unwrap_err().to_string();
+    assert!(error.contains("in quotes"), "{error}");
 }

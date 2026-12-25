@@ -235,10 +235,12 @@ impl Parser {
             Kind::Call { func: Func::IfElse | Func::Switch, .. } => true,
             _ => false,
         };
-        // `ifna(v, other)$` is the text of the value, a number too (OriginLab's page).
+        // `ifna(v, other)$` is the text of the value, a number too (OriginLab's page), with the 14 digits its
+        // picture shows: that of `text(v, "")`.
         if matches!(node.kind, Kind::Call { func: Func::IfNa, .. }) && matches!(self.peek_tok(), Tok::Dollar) {
             let pos = self.advance().pos;
-            return Node::new(Kind::Call { func: Func::Str(StrFn::Text), args: vec![node] }, pos);
+            let format = Node::new(Kind::Str(String::new()), pos)?;
+            return Node::new(Kind::Call { func: Func::Str(StrFn::Text), args: vec![node, format] }, pos);
         }
         if text_call && self.eat(&Tok::Dollar) {
             // The call already produces text; accept Origin's string-result suffix without
@@ -465,7 +467,7 @@ impl Parser {
                 }
                 // `time(20:50:25)` of OriginLab's examples: a time is read as a text only.
                 if (name.eq_ignore_ascii_case("date") || name.eq_ignore_ascii_case("time"))
-                    && !matches!(self.peek_tok(), Tok::RParen)
+                    && matches!(self.peek_tok(), Tok::Colon | Tok::Num(_))
                 {
                     let what = "write a time, or a date with a time, in quotes, such as time(\"20:50:25\")";
                     return Err(ExprError::at(self.peek().pos, what));

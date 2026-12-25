@@ -1671,6 +1671,13 @@ fn build_v_inner<'h>(
                 {
                     let (r, idx) = cell_ref(host, &args[0])?;
                     V::Displayed(r, idx.map(|i| b(&i, false)).transpose()?)
+                } else if f == StrFn::Text && matches!(args[0].kind, Kind::Call { func: Func::IfNa, .. }) {
+                    // `ifna(v, other)$`: the value as it is without the `$`, texts of a column kept, then written.
+                    let mut list = vec![*b(&args[0], true)?];
+                    for a in &args[1..] {
+                        list.push(*arg(a, true)?);
+                    }
+                    V::Str1(f, list)
                 } else {
                     let list = args
                         .iter()

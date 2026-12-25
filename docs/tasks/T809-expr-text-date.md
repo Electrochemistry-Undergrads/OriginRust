@@ -31,6 +31,8 @@ dates written as text, weeks, parts and differences of dates, names, and the sea
 - Times written by `date2str` and `time2str` follow the rules measured for the display of Date and Time columns.
 - The functions are those of column formulas, so there is no new CLI or MCP command.
 - `ifs`, `switch`, `ifna` and `iferror` of numbers also work in fitting functions and function plots.
+- `ifna(v,other)$` and `iferror(v,other)$` keep the texts of a text column and write a number with 14 significant
+  digits, as OriginLab's picture of `IfNA(A/B,"missing")$` on the `ifna` page shows.
 
 ## Left
 

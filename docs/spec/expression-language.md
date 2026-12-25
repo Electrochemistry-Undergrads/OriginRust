@@ -506,7 +506,9 @@ many are newer than Origin 2016) and the examples printed there come out, except
 `other` when `v` is missing, `--` or empty (Argos has no formula errors of its own, so the two are one). In `ifs`
 and `switch` only the chosen value is computed and every column named is a dependency. `switch` computes `x` once a
 row; a number compared with a text is compared as the text it is written as **[choice]**. `ifna(v,other)$` and
-`iferror(v,other)$` give the text of the value, a number too.
+`iferror(v,other)$` give the text of the value: a text column's cells as they are, a number with 14 significant digits
+as `text(v,"")` writes it (OriginLab's picture of `IfNA(A/B,"missing")$` shows 1.9185723764268), so a date is its date
+number; a missing value is `--`.
 
 **Date and time texts.** `date(text[,format])` and `time(text[,format])`: the format is a string of Origin's
 specifiers (`d dd ddd dddd D M MM MMM MMMM q yy yyyy h hh H HH m mm s ss # t tt`, `'...'` literal) or, for `date`,

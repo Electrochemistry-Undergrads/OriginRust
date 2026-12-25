@@ -58,7 +58,7 @@ fn custom_fill_validates_bytes_and_preserves_styles_through_cancel_none_and_noop
     click(&mut h, "Format toolbar: Underline");
     let before = project(&h).clone();
     custom(&mut h, true);
-    for invalid in ["-1", "256", "1.5", "", "NaN"] {
+    for invalid in ["-", "", "NaN"] {
         channel(&mut h, "Red", invalid);
         assert!(h.get_by_label("OK").accesskit_node().is_disabled());
         assert_eq!(project(&h), &before);
@@ -233,7 +233,7 @@ fn enter_accepts_valid_rgb_and_unchanged_default_color_has_no_undo() {
     assert_eq!(sheet(&h).cell_format_at(b, 1).fill, Some(argos_core::Color::rgb(11, 22, 33)));
     let before = project(&h).clone();
     custom(&mut h, true);
-    channel(&mut h, "Red", "256");
+    channel(&mut h, "Red", "-");
     h.key_press(egui::Key::Enter);
     settle(&mut h);
     assert!(h.state().worksheet_color.is_some());

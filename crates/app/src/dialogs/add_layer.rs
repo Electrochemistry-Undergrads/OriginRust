@@ -209,6 +209,7 @@ fn scale_link(ui: &mut egui::Ui, axis: &str, value: &mut ScaleLink, can_use_form
                 ScaleLink::None => "Independent",
                 ScaleLink::Straight => "Straight (1 to 1)",
                 ScaleLink::Custom { .. } => "Custom Formula",
+                ScaleLink::Align { .. } => "Align",
             })
             .show_ui(ui, |ui| {
                 ui.selectable_value(value, ScaleLink::None, "Independent");

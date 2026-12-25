@@ -141,7 +141,7 @@ const MAX_DATASET_NAME: usize = 24;
 const MAX_SHEET_NAME: usize = layout::SHEET_NAME_WIDTH - 1;
 /// Longest text of one cell in bytes: the cell size is stored in one byte and holds the text, two
 /// header bytes and a terminator.
-const MAX_CELL_TEXT: usize = 252;
+pub const MAX_CELL_TEXT: usize = 252;
 /// The column record points to its data set with 16 bits.
 const MAX_COLUMNS: usize = u16::MAX as usize;
 /// The first number given to a column or a formula that takes part in a recalculation (the first
@@ -565,9 +565,7 @@ impl Writer {
             let parent = if sampling.is_some() { 0 } else { parent_of(&roles, i, first_dataset) };
             // T337: an X or Y column of numbers with a numeric display is written as Origin's Numeric
             // format (8-byte cells, type word ..01) with the display in its column record.
-            let display = numeric_display(column.format)
-                .filter(|_| matches!(roles[i], Designation::X | Designation::Y))
-                .filter(|_| matches!(column.data, ColumnData::Numeric(_)));
+            let display = stored_display(column, roles[i]);
             self.numeric_cells = display.is_some();
             let (block, used) = self.dataset(
                 &dataset_name,
@@ -679,7 +677,7 @@ impl Writer {
             if bytes.contains(&0) {
                 return fail(format!("a cell of column '{}' contains a NUL character", column.short_name));
             }
-            if bytes.len() > MAX_CELL_TEXT {
+            if !cell_holds(text) {
                 return fail(format!(
                     "a cell of column '{}' holds {} bytes of text; Origin cells hold at most {MAX_CELL_TEXT}",
                     column.short_name,
@@ -815,7 +813,8 @@ impl Writer {
             .filter_map(|w| position.get(&w.id()).copied())
             .collect();
         let (notes, windows) = split_entries(rest);
-        Ok(FolderOut { name: root_name.to_string(), windows, notes, folders })
+        let (created, modified) = (project.root.created, project.root.modified);
+        Ok(FolderOut { name: root_name.to_string(), created, modified, windows, notes, folders })
     }
 
     fn folder_out(
@@ -851,7 +850,8 @@ impl Writer {
         for child in &folder.folders {
             folders.push(self.folder_out(child, depth + 1, position, claimed, &mut names, &path)?);
         }
-        Ok(FolderOut { name: folder.name.clone(), windows, notes, folders })
+        let (created, modified) = (folder.created, folder.modified);
+        Ok(FolderOut { name: folder.name.clone(), created, modified, windows, notes, folders })
     }
 
     /// A folder name that Origin can store: not empty, no control characters, nothing outside
@@ -1123,6 +1123,23 @@ impl Writer {
 }
 
 /// The role code of a column (spec section 4.3).
+/// The display that is written for `column` in the role `role`: only an X or Y column of numbers has one.
+fn stored_display(column: &Column, role: Designation) -> Option<(u8, u8)> {
+    numeric_display(column.format)
+        .filter(|_| matches!(role, Designation::X | Designation::Y))
+        .filter(|_| matches!(column.data, ColumnData::Numeric(_)))
+}
+
+/// Whether the file loses the display format of `column` when a cell of it gets a text (T820).
+pub fn text_drops_format(column: &Column) -> bool {
+    stored_display(column, column.designation).is_some()
+}
+
+/// Whether a cell can hold `text`. With a longer one the project is not written as .opj at all.
+pub fn cell_holds(text: &str) -> bool {
+    encode_cp1252(text).0.len() <= MAX_CELL_TEXT
+}
+
 /// The value-type byte (`0x1E`: display in the high nibble, 0 = Numeric format in the low one) and the
 /// digits byte (`0x1F`: decimal places + 3, `0x80 | n` significant digits, 0 default) of a numeric
 /// display, as Origin 2016 writes them (T337, measured); `None` for the default display.

@@ -56,6 +56,12 @@ impl VectorData {
         }
     }
 
+    /// Whether the row has both numbers of its arrow: XYAM's angle and magnitude, XYXY's end X and Y.
+    pub(crate) fn complete(&self, row: usize) -> bool {
+        let (VectorRows::Am(values) | VectorRows::Xy(values)) = &self.rows;
+        values.get(row).is_some_and(|(a, b)| a.is_finite() && b.is_finite())
+    }
+
     /// Data-space XYAM endpoints with the same placement offsets used for the row's X and Y.
     pub(crate) fn world_endpoints(&self, pd: &PlotData, row: usize) -> Option<[Point; 2]> {
         let VectorRows::Am(deltas) = &self.rows else { return None };
@@ -82,12 +88,9 @@ pub(crate) fn draw_vectors(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeome
     let Some(v) = &pd.vector else { return };
     let stroke = line_stroke(&pd.plot.line);
     let spread = (v.spec.head_angle_deg / 2.0).to_radians().tan();
-    for i in pd.start..pd.end {
+    for i in pd.rows() {
         let [start, end] = match &v.rows {
             VectorRows::Am(_) if v.spec.real_world_space => {
-                if !pd.row_shown(i) {
-                    continue;
-                }
                 let Some(ends) = v.world_endpoints(pd, i) else { continue };
                 ends.map(|(x, y)| geom.data_to_page(x, y))
             }

@@ -79,23 +79,18 @@ impl ExpandToMatrixDialog {
             1 => format!("column {}", cols[0].short_name),
             _ => format!("columns {}", cols.iter().map(|c| c.short_name.as_str()).collect::<Vec<_>>().join(", ")),
         };
-        (text, cols.iter().map(|c| c.len()).max().unwrap_or(0), cols.len())
+        let longest = cols.iter().map(|c| c.len()).max().unwrap_or(0);
+        // Rows that a filter hides are skipped.
+        (text, ws.shown_rows(longest).map_or(longest, |r| r.len()), cols.len())
     }
 
     /// The size the present settings give, or why they give none.
     fn preview(&self, rows: usize, cols: usize) -> Result<String, String> {
         let factor = parse_factor(&self.factor).map_err(|e| e.to_string())?;
         let shape = expand_shape(rows, cols, factor, self.order).map_err(|e| e.to_string())?;
-        let (unit, lines) = match self.order {
-            ExpandOrder::Rows => ("row", rows),
-            ExpandOrder::Columns => ("column", cols),
-        };
-        // What a number above the rows (columns) there are adds is empty and is always left out again.
-        let most = expand_shape(rows, cols, factor.min(lines), self.order).map_err(|e| e.to_string())?;
-        let kept = if factor > lines {
-            format!(", at most {} x {} after empty rows and columns are left out", most.rows, most.cols)
-        } else {
-            String::new()
+        let unit = match self.order {
+            ExpandOrder::Rows => "row",
+            ExpandOrder::Columns => "column",
         };
         let last = if shape.last_group < factor {
             format!("; the last {unit} gets {} of {factor} worksheet {unit}s", shape.last_group)
@@ -103,8 +98,8 @@ impl ExpandToMatrixDialog {
             String::new()
         };
         let slow =
-            if most.cols > SLOW_COLUMNS { ". A matrix window with this many columns is slow to draw" } else { "" };
-        Ok(format!("{} rows x {} columns{kept}{last}{slow}", shape.rows, shape.cols))
+            if shape.cols > SLOW_COLUMNS { ". A matrix window with this many columns is slow to draw" } else { "" };
+        Ok(format!("{} rows x {} columns{last}{slow}", shape.rows, shape.cols))
     }
 
     pub fn show(&mut self, ctx: &egui::Context, doc: &mut Document) -> Outcome {
@@ -158,7 +153,6 @@ impl ExpandToMatrixDialog {
                         "Every matrix column is made of this many worksheet columns, one under the other."
                     }
                 });
-                ui.weak("Matrix rows and columns without a number are left out, so the matrix can be smaller.");
                 ui.separator();
                 ui.horizontal(|ui| {
                     ok = ui.push_button("OK").clicked();
@@ -179,7 +173,7 @@ impl ExpandToMatrixDialog {
 
     fn run(&self, doc: &mut Document) -> Result<ExpandReport, String> {
         let factor = parse_factor(&self.factor).map_err(|e| e.to_string())?;
-        let opts = ExpandOptions { factor, order: self.order, ..Default::default() };
+        let opts = ExpandOptions { factor, order: self.order };
         let book = doc.project().workbook(self.book).ok_or("the workbook no longer exists")?;
         let sheet = self.sheet(book).ok_or("the worksheet no longer exists")?;
         // The same columns as the window shows, so never one that was removed meanwhile.

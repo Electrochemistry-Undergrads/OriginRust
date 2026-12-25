@@ -7,7 +7,8 @@ use crate::opj::field::{RangeObject, range_objects};
 use crate::opj::frame::{FrameError, FrameResult};
 use crate::opj::strings::{TextCode, c_bytes};
 use crate::opj::tree::{
-    Listing, MAX_DEPTH, RANGE_RECORD, RECALC_RECORD, Recalc, TREE_MARKER, Tail, TreeFolder, TreeNote, parse_table,
+    Listing, MAX_DEPTH, RANGE_RECORD, RECALC_RECORD, Recalc, TREE_MARKER, Tail, TreeFolder, TreeNote, folder_dates,
+    parse_table,
 };
 
 /// The note that is Origin's results log.
@@ -88,11 +89,16 @@ fn note_text(c: &mut Cursor<'_>) -> FrameResult<String> {
 
 /// One folder and everything inside it.
 fn folder(c: &mut Cursor<'_>, depth: usize, listing: &mut Listing) -> FrameResult<TreeFolder> {
-    if depth > MAX_DEPTH || c.record()?.len() != FOLDER_TIMES {
+    if depth > MAX_DEPTH {
         return Err(c.damaged());
     }
+    let times = c.record()?;
+    if times.len() != FOLDER_TIMES {
+        return Err(c.damaged());
+    }
+    let (created, modified) = folder_dates(&times);
     c.plain()?;
-    let mut out = TreeFolder { name: text(c.classic()?), ..TreeFolder::default() };
+    let mut out = TreeFolder { name: text(c.classic()?), created, modified, ..TreeFolder::default() };
     // properties of the folder: a name and a value each
     for _ in 0..c.count()? {
         c.plain()?;

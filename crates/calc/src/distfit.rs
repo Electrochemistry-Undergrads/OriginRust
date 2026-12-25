@@ -23,8 +23,8 @@
 //! quantile pairs of [`probplot`] are those of `scipy.stats.probplot` (Filliben's estimate of the
 //! uniform order statistic medians). The rules are written down in `docs/spec/statistics.md`, section 16.
 
-use crate::distfit_gof::{self, GofP};
-use crate::normality::kolmogorov_cdf;
+use crate::distfit_p::{GofP, ad_p, ks_modified_p};
+use crate::normality::{kolmogorov_cdf, origin_kolmogorov_smirnov_p};
 use crate::util::flat;
 use statrs::distribution::{ContinuousCDF, Gamma, Normal};
 use statrs::function::gamma::{checked_gamma_lr, digamma, ln_gamma};
@@ -90,7 +90,7 @@ pub enum FitError {
     /// The family needs positive numbers and the data contain a number that is not.
     NotPositive(Family),
     /// All numbers are equal, or so close together that the estimate would not be a finite number (no spread
-    /// to fit).
+    /// to fit). [`fit`] reports exactly equal numbers instead, as Origin does.
     NoSpread,
     /// An estimate is not a finite number, or not above zero where it must be (numbers too large or too
     /// small for double precision).
@@ -134,21 +134,24 @@ pub struct DistFit {
     pub ml_params: Vec<f64>,
     /// The 95 % limits of each parameter, `(lower, upper)`, in the order of `params` (Origin's formulas, measured):
     /// the normal and lognormal location `mu +- z s / sqrt(n)` (z the normal quantile, not t); the scale
-    /// `sigma exp(+-z / sqrt(2n - 3))`; the exponential mean `theta exp(+-z / sqrt(n))`; gamma and Weibull:
-    /// `p exp(+-z se(p) / p)` with `se` from the inverse information matrix of the log-likelihood.
+    /// `sigma exp(+-z / sqrt(2n - 3))` (both from the observed information, which differs only for a residue sigma); the exponential mean `theta exp(+-z / sqrt(n))`; gamma and Weibull:
+    /// `p exp(+-z se(p) / p)` with `se` from the inverse information matrix of the log-likelihood (for the gamma the
+    /// pseudo-inverse, see `gamma_log_errors`).
     /// NaN where the formula has no value (`2n - 3 <= 0`, a singular information matrix).
     pub limits: Vec<(f64, f64)>,
     /// The standard error of each parameter (Origin's `SD of Estimate`), in the order of `params`: the ones in the
     /// formulas of `limits`. NaN where the limits are.
     pub se: Vec<f64>,
-    /// Origin's plain `K-S test` row: the distance and its p-value ([`distfit_gof::ks_p`]). Normal,
+    /// Origin's plain `K-S test` row: the distance and its p-value (the known-parameter p, as Origin prints it:
+    /// `normality::origin_kolmogorov_smirnov_p`, not the exact `ks_p`). Normal,
     /// lognormal and exponential against the fitted distribution; the gamma against the method-of-moments gamma
     /// (shape `mean^2 / var`, scale `var / mean`, divisor `n - 1`), as measured. None for the Weibull (no such row
     /// in Origin) and for fewer than three numbers (Origin prints `--`).
     pub ks_plain: Option<(f64, f64)>,
     /// Origin's `K-S modified test` row: the statistic `max |i / n - F(x_i)|` against the fitted distribution and its
-    /// p-value from a table of critical values ([`distfit_gof::ks_modified_p`]).
-    pub ks_modified: (f64, GofP),
+    /// p from the table of the family ([`GofP`]). None for the Weibull of equal numbers, where Origin shows none or
+    /// one that hangs on the last bit of its scale.
+    pub ks_modified: Option<(f64, GofP)>,
     /// Log-likelihood at [`DistFit::ml_params`].
     pub log_likelihood: f64,
     /// Akaike information criterion `2k - 2 ln L`, `k` the number of fitted parameters.
@@ -163,12 +166,10 @@ pub struct DistFit {
     /// (the matrix method); above that, and for a p-value below 1e-7 from 141 numbers on, the asymptotic
     /// series is used (see `normality::kolmogorov_cdf`).
     pub ks_p: f64,
-    /// Anderson-Darling statistic `A2` against the fitted distribution. The fitted exponential has F(0) = 0, so the
-    /// terms of the numbers equal to 0 would be infinite: they are left out, as Origin does for one 0. That makes A2
-    /// smaller; NaN if nothing above 0 is left.
+    /// Anderson-Darling statistic `A2` against the fitted distribution; a number whose `F (1 - F)` is 0 adds
+    /// nothing to it (measured: the 0 of an exponential fit). NaN where Origin shows `--`.
     pub ad: f64,
-    /// Origin's p-value of `A2` ([`distfit_gof::ad_p`]); None if there is no `A2`. That of the normal and the
-    /// lognormal family is the one of the Normality Test (A2 is computed with the sample standard deviation).
+    /// P-value of `A2` by the family's approximation or table; None without `A2`.
     pub ad_p: Option<GofP>,
 }
 
@@ -198,6 +199,26 @@ fn trigamma(mut x: f64) -> f64 {
         + i * i2 * (1.0 / 6.0 - i2 * (1.0 / 30.0 - i2 * (1.0 / 42.0 - i2 * (1.0 / 30.0 - i2 * 5.0 / 66.0))))
 }
 
+/// `ln k - digamma(k)`; by its asymptotic series for a large `k`, where the difference of the two loses all digits.
+fn ln_minus_digamma(k: f64) -> f64 {
+    if k < 100.0 {
+        return k.ln() - digamma(k);
+    }
+    let i = 1.0 / k;
+    let i2 = i * i;
+    i * 0.5 + i2 * (1.0 / 12.0 - i2 * (1.0 / 120.0 - i2 / 252.0))
+}
+
+/// `k trigamma(k) - 1`, by its asymptotic series for a large `k` for the same reason.
+fn k_trigamma_minus_1(k: f64) -> f64 {
+    if k < 100.0 {
+        return k * trigamma(k) - 1.0;
+    }
+    let i = 1.0 / k;
+    let i2 = i * i;
+    i * (0.5 + i * (1.0 / 6.0 - i2 * (1.0 / 30.0 - i2 / 42.0)))
+}
+
 /// Maximum likelihood shape of the gamma distribution: solves `ln k - digamma(k) = ln(mean) - mean(ln x)`.
 fn gamma_shape(s: f64) -> f64 {
     // Minka's starting value, then Newton on a function that is convex and decreasing in k.
@@ -206,8 +227,8 @@ fn gamma_shape(s: f64) -> f64 {
         if !(k.is_finite() && k > 0.0) {
             return f64::NAN;
         }
-        let f = k.ln() - digamma(k) - s;
-        let df = 1.0 / k - trigamma(k);
+        let f = ln_minus_digamma(k) - s;
+        let df = -k_trigamma_minus_1(k) / k;
         let next = (k - f / df).max(k / 4.0);
         let done = (next - k).abs() <= 1e-15 * k;
         k = next;
@@ -272,8 +293,15 @@ fn prepared(family: Family, data: &[f64]) -> Result<Vec<f64>, FitError> {
     Ok(x)
 }
 
-/// Largest gamma shape that [`estimate`] returns; above it the data are taken to have no spread.
-const GAMMA_SHAPE_LIMIT: f64 = 1e10;
+/// From this shape on the gamma distribution is taken as normal by Wilson and Hilferty's cube root, which is then
+/// good to about 1 / shape and, unlike the series of the incomplete gamma function, ends at once.
+const GAMMA_NORMAL_SHAPE: f64 = 1e9;
+
+/// `ln(mean) - mean(ln x)`, the statistic of the gamma likelihood. Zero or below for numbers that differ by rounding
+/// only, which leaves no shape to fit.
+fn gamma_statistic(x: &[f64]) -> f64 {
+    mean(x).ln() - x.iter().map(|v| v.ln()).sum::<f64>() / x.len() as f64
+}
 
 /// Standard deviation about `m` with divisor `n`, scaled by the largest deviation so that squares neither
 /// underflow nor overflow.
@@ -299,7 +327,6 @@ fn valid(family: Family, params: Vec<f64>) -> Result<Vec<f64>, FitError> {
 /// The maximum likelihood estimates of `family` for the numbers of `data` (missing values are ignored).
 pub fn estimate(family: Family, data: &[f64]) -> Result<Vec<f64>, FitError> {
     let x = prepared(family, data)?;
-    let n = x.len() as f64;
     match family {
         Family::Normal => {
             if flat(&x) {
@@ -325,20 +352,17 @@ pub fn estimate(family: Family, data: &[f64]) -> Result<Vec<f64>, FitError> {
                 return Err(FitError::NoSpread);
             }
             let m = mean(&x);
-            let s = m.ln() - x.iter().map(|v| v.ln()).sum::<f64>() / n;
+            let s = gamma_statistic(&x);
             if s.is_nan() {
                 return Err(FitError::Degenerate(family));
             }
-            // `s` is zero for numbers that differ by rounding only (it can come out slightly negative), and
-            // a shape above `GAMMA_SHAPE_LIMIT` (a coefficient of variation below about 1e-5) is no
-            // estimate worth the name: both are data without spread.
-            // (the shape is about 1 / (2 s) for a small `s`).
-            if s <= 0.5 / GAMMA_SHAPE_LIMIT {
+            // As Origin: any positive statistic is fitted, however small (numbers 1e6 +- 8 give a shape of 4e10).
+            if s <= 0.0 {
                 return Err(FitError::NoSpread);
             }
             let k = gamma_shape(s);
-            if k.is_nan() || k > GAMMA_SHAPE_LIMIT {
-                return Err(if k.is_nan() { FitError::Degenerate(family) } else { FitError::NoSpread });
+            if k.is_nan() {
+                return Err(FitError::Degenerate(family));
             }
             valid(family, vec![k, m / k])
         }
@@ -364,6 +388,12 @@ fn gamma_cdf_sf(shape: f64, scale: f64, x: f64) -> (f64, f64) {
     if z == f64::INFINITY {
         return (1.0, 0.0);
     }
+    if shape >= GAMMA_NORMAL_SHAPE {
+        let root = ((z - shape) / shape).ln_1p() / 3.0;
+        let t = 3.0 * shape.sqrt() * (root.exp_m1() + 1.0 / (9.0 * shape));
+        let n = Normal::new(0.0, 1.0).expect("standard normal");
+        return (n.cdf(t), n.cdf(-t));
+    }
     match checked_gamma_lr(shape, z) {
         Ok(p) => (p, 1.0 - p),
         Err(_) => (f64::NAN, f64::NAN),
@@ -372,31 +402,6 @@ fn gamma_cdf_sf(shape: f64, scale: f64, x: f64) -> (f64, f64) {
 
 fn std_normal() -> Normal {
     Normal::new(0.0, 1.0).expect("standard normal")
-}
-
-/// `(ln F(x), ln (1 - F(x)))` of the distribution, kept away from `ln 0`.
-fn ln_cdf_sf(family: Family, p: &[f64], x: f64) -> (f64, f64) {
-    const FLOOR: f64 = 1e-300;
-    let ln = |v: f64| v.max(FLOOR).ln();
-    match family {
-        Family::Normal | Family::Lognormal => {
-            let z = if family == Family::Normal { (x - p[0]) / p[1] } else { (x.ln() - p[0]) / p[1] };
-            let n = std_normal();
-            (ln(n.cdf(z)), ln(n.cdf(-z)))
-        }
-        Family::Exponential => {
-            let u = x / p[0];
-            (ln(-(-u).exp_m1()), -u)
-        }
-        Family::Weibull => {
-            let u = (x / p[1]).powf(p[0]);
-            (ln(-(-u).exp_m1()), -u)
-        }
-        Family::Gamma => {
-            let (c, sf) = gamma_cdf_sf(p[0], p[1], x);
-            (ln(c), ln(sf))
-        }
-    }
 }
 
 /// Distribution function of the fitted distribution.
@@ -472,9 +477,27 @@ pub fn log_likelihood(family: Family, params: &[f64], data: &[f64]) -> f64 {
 /// Fits `family` to `data` as Origin's Distribution Fit does: the maximum likelihood estimates, with the sigma of the
 /// normal and the lognormal divided by `n - 1`, and tests the fit (see [`DistFit`]).
 pub fn fit(family: Family, data: &[f64]) -> Result<DistFit, FitError> {
-    let ml_params = estimate(family, data)?;
     let mut x = clean(data);
     x.sort_by(|a, b| a.total_cmp(b));
+    if let Some(flat) = fit_without_spread(family, &x) {
+        return Ok(flat);
+    }
+    let ml_params = match family {
+        // The mean and the spread are summed in the order of the data, as Origin sums them (measured), and equal
+        // numbers whose mean does not round back to them keep that residue as their spread.
+        Family::Normal | Family::Lognormal => {
+            let v = location_values(family, &prepared(family, data)?);
+            let m = mean(&v);
+            valid(family, vec![m, spread(&v, m)])?
+        }
+        _ => estimate(family, data)?,
+    };
+    // Numbers that are all equal (their logarithms, for the lognormal) although their sigma is not 0.
+    let all_equal = match family {
+        Family::Normal => x.iter().all(|v| *v == x[0]),
+        Family::Lognormal => x.iter().all(|v| v.ln() == x[0].ln()),
+        _ => false,
+    };
     let n = x.len();
     let nf = n as f64;
     let mut params = ml_params.clone();
@@ -490,24 +513,10 @@ pub fn fit(family: Family, data: &[f64]) -> Result<DistFit, FitError> {
     let ll = log_likelihood(family, &ml_params, &x);
     let k = params.len() as f64;
     let ks_d = ks_distance_to(family, &params, &x);
-    // A2 of the sorted numbers against the fitted distribution. F(0) = 0 under the fitted exponential: the whole
-    // summand of a number equal to 0 is left out (this gives the A2 that Origin printed for data with one 0).
-    let zeros = if family == Family::Exponential { x.iter().take_while(|v| **v == 0.0).count() } else { 0 };
-    let mut a_sum = 0.0;
-    for i in zeros..n {
-        let (ln_f, _) = ln_cdf_sf(family, &params, x[i]);
-        let (_, ln_s) = ln_cdf_sf(family, &params, x[n - 1 - i]);
-        a_sum += (2.0 * i as f64 + 1.0) * (ln_f + ln_s);
-    }
-    let mut ad = -nf - a_sum / nf;
+    let ad = a_squared(family, &params, &x);
     if !(ll.is_finite() && ad.is_finite() && ks_d.is_finite()) {
         return Err(FitError::Degenerate(family));
     }
-    if zeros > 0 && ad <= 0.0 {
-        // A2 is a distance: without the terms that are left out nothing sensible remains.
-        ad = f64::NAN;
-    }
-    let ad_p = distfit_gof::ad_p(family, &params, n, ad);
     let ks_p = (1.0 - kolmogorov_cdf(n, ks_d)).clamp(0.0, 1.0);
     // Origin's plain K-S row: needs three numbers; the gamma is tested against the method-of-moments gamma; no
     // row for the Weibull.
@@ -521,28 +530,24 @@ pub fn fit(family: Family, data: &[f64]) -> Result<DistFit, FitError> {
                 let var = x.iter().map(|v| (v - m).powi(2)).sum::<f64>() / (nf - 1.0);
                 let mom = [m * m / var, var / m];
                 let d = ks_distance_to(family, &mom, &x);
-                d.is_finite().then(|| (d, distfit_gof::ks_p(n, d)))
+                d.is_finite().then(|| (d, origin_kolmogorov_smirnov_p(n, d)))
             }
-            _ => Some((ks_d, distfit_gof::ks_p(n, ks_d))),
+            // Origin's row is a distance 0 with p 0 for equal numbers, whatever the sigma (measured).
+            _ if all_equal => Some((0.0, 0.0)),
+            _ => Some((ks_d, origin_kolmogorov_smirnov_p(n, ks_d))),
         }
     };
-    // Origin's K-S modified statistic is `max |i / n - F(x_i)|`, the distance read at the top of each step only
-    // (measured: it equals the plain D when that is the larger side, and is smaller when the distance is at the
-    // bottom of a step).
-    let d_mod = x
-        .iter()
-        .enumerate()
-        .map(|(i, v)| ((i as f64 + 1.0) / nf - cdf(family, &params, *v)).abs())
-        .fold(0.0_f64, f64::max);
-    let ks_modified = (d_mod, distfit_gof::ks_modified_p(family, n, d_mod));
+    let d_mod = ks_modified_distance(family, &params, &x);
+    let ks_modified = Some((d_mod, ks_modified_p(family, n, d_mod)));
+    let ad_p = Some(ad_p(family, n, ad, params[0]));
     let (se, limits) = confidence_limits(family, &params, &x).into_iter().unzip();
     Ok(DistFit {
         family,
         n,
+        se,
         params,
         ml_params,
         limits,
-        se,
         ks_plain,
         ks_modified,
         log_likelihood: ll,
@@ -552,6 +557,135 @@ pub fn fit(family: Family, data: &[f64]) -> Result<DistFit, FitError> {
         ks_p,
         ad,
         ad_p,
+    })
+}
+
+/// Anderson-Darling's `A2` of the sorted numbers `x` against the distribution with `params`. The upper tail is
+/// `1 - F` as rounded, and a term whose `F(x_i) (1 - F(x_(n+1-i)))` is 0 (or is no number) is left out, as
+/// Origin does both (measured: a far value, where `F` rounds to 1, drops its whole term).
+fn a_squared(family: Family, params: &[f64], x: &[f64]) -> f64 {
+    let n = x.len();
+    let mut sum = 0.0;
+    for i in 0..n {
+        let (low, high) = (x[i], x[n - 1 - i]);
+        let (f, s) = (cdf(family, params, low), 1.0 - cdf(family, params, high));
+        if f * s > 0.0 {
+            sum += (2.0 * i as f64 + 1.0) * (f * s).ln();
+        }
+    }
+    -(n as f64) - sum / n as f64
+}
+
+/// The statistic of the modified K-S test, `max |i / n - F(x_i)|`: the distance read at the top of each step
+/// only (measured: it equals the plain D when that is the larger side). A `F` that is no number counts as 0.
+fn ks_modified_distance(family: Family, params: &[f64], x: &[f64]) -> f64 {
+    let nf = x.len() as f64;
+    x.iter()
+        .enumerate()
+        .map(|(i, v)| {
+            let f = cdf(family, params, *v);
+            ((i as f64 + 1.0) / nf - if f.is_nan() { 0.0 } else { f }).abs()
+        })
+        .fold(0.0_f64, f64::max)
+}
+
+/// The values whose mean and sigma the normal and the lognormal fit: the numbers, or their logarithms.
+fn location_values(family: Family, x: &[f64]) -> Vec<f64> {
+    if family == Family::Lognormal { x.iter().map(|v| v.ln()).collect() } else { x.to_vec() }
+}
+
+/// What Origin reports where its sums leave no spread to fit (one number too). None for data the family does not
+/// take and for numbers that have a spread: those that differ, and, for the normal and the lognormal, equal
+/// numbers whose mean `sum / n` rounds away from them (0.1 seven times), which Origin fits with that residue as
+/// sigma and tests like any other data.
+fn fit_without_spread(family: Family, x: &[f64]) -> Option<DistFit> {
+    let &first = x.first()?;
+    let n = x.len();
+    let taken = first.is_finite()
+        && match family {
+            Family::Normal => true,
+            Family::Exponential => first >= 0.0,
+            _ => first > 0.0,
+        };
+    if !taken || !x.iter().all(|v| v.is_finite() && (!family.positive_only() || *v >= 0.0)) {
+        return None;
+    }
+    let equal = x.iter().all(|v| *v == first);
+    match family {
+        Family::Normal | Family::Lognormal => {
+            if family == Family::Lognormal && x.iter().any(|v| *v <= 0.0) {
+                return None;
+            }
+            let v = location_values(family, x);
+            if v.iter().any(|a| *a != v[0]) {
+                return None;
+            }
+            // A sum that overflows leaves no usable mean, and no residue either.
+            let m = mean(&v);
+            if m.is_finite() && m != v[0] {
+                return None;
+            }
+        }
+        Family::Gamma if !equal => {
+            if x.iter().any(|v| *v <= 0.0) || gamma_statistic(x) > 0.0 {
+                return None;
+            }
+        }
+        _ if !equal => return None,
+        _ => {}
+    }
+    // The Weibull of equal numbers: where the logarithms have a residue spread `s` (divisor n), Origin reports the
+    // start of its iteration, shape `1.2 / s` and the number itself as scale (measured). Its test numbers there
+    // depend on the last bit of that scale, which is not reproduced, so there are none.
+    let weibull = || {
+        let l: Vec<f64> = x.iter().map(|v| v.ln()).collect();
+        let m = mean(&l);
+        let s = (l.iter().map(|a| (a - m).powi(2)).sum::<f64>() / n as f64).sqrt();
+        if s > 0.0 { vec![1.2 / s, first] } else { vec![f64::NAN; 2] }
+    };
+    let nan = f64::NAN;
+    // The plain K-S row needs three numbers, and is a distance 0 with p 0 where no distribution is left.
+    let zero_row = (n >= 3).then_some((0.0, 0.0));
+    let (params, limits, ks_plain, stat, ad) = match family {
+        Family::Normal | Family::Lognormal => {
+            let mu = if family == Family::Normal { first } else { first.ln() };
+            (vec![mu, 0.0], vec![(mu, mu), (nan, nan)], zero_row, 0.0, nan)
+        }
+        Family::Exponential if first == 0.0 => (vec![0.0], vec![(nan, nan)], zero_row, 1.0, nan),
+        Family::Exponential => {
+            let p = vec![first];
+            let d = ks_distance_to(family, &p, x);
+            let (_, limits) = confidence_limits(family, &p, x).into_iter().unzip::<_, _, Vec<_>, _>();
+            let plain = (n >= 3).then(|| (d, origin_kolmogorov_smirnov_p(n, d)));
+            let stat = ks_modified_distance(family, &p, x);
+            let ad = a_squared(family, &p, x);
+            (p, limits, plain, stat, ad)
+        }
+        // Every term of A2 is left out.
+        Family::Gamma => (vec![nan; 2], vec![(nan, nan); 2], zero_row, 1.0, -(n as f64)),
+        Family::Weibull => (weibull(), vec![(nan, nan); 2], None, nan, nan),
+    };
+    // The standard errors belong to the limits: 0 for limits that are the estimate itself.
+    let se = match family {
+        Family::Exponential => confidence_limits(family, &params, x).into_iter().map(|(se, _)| se).collect(),
+        _ => limits.iter().map(|(lo, hi)| if lo == hi { 0.0 } else { nan }).collect(),
+    };
+    Some(DistFit {
+        family,
+        n,
+        se,
+        ml_params: params.clone(),
+        limits,
+        ks_plain,
+        ks_modified: (!stat.is_nan()).then(|| (stat, ks_modified_p(family, n, stat))),
+        log_likelihood: nan,
+        aic: nan,
+        bic: nan,
+        ks_d: stat,
+        ks_p: nan,
+        ad,
+        ad_p: (!ad.is_nan()).then(|| ad_p(family, n, ad, params[0])),
+        params,
     })
 }
 
@@ -566,6 +700,29 @@ fn ks_distance_to(family: Family, params: &[f64], x: &[f64]) -> f64 {
     d
 }
 
+/// The standard errors of `ln k` and `ln theta` of a gamma fit: the pseudo-inverse of the information matrix
+/// `n [[trigamma(k), 1/theta], [1/theta, k/theta^2]]` (observed = expected here). As Origin does (measured), the
+/// smaller eigenvalue is dropped when it is at most `2 eps` times the larger one. That happens for a large shape
+/// (from about 1000 to 300000, by the size of the numbers) and for very small or very large numbers: the errors of
+/// the parameter the larger eigenvalue belongs to then are those of a one-parameter fit, the other's nearly 0.
+fn gamma_log_errors(k: f64, th: f64, n: f64) -> (f64, f64) {
+    let t1 = trigamma(k);
+    let det = k_trigamma_minus_1(k);
+    // The eigenvalues of the matrix times theta^2, which has the same ratio and does not overflow for a small theta.
+    let (a, b, c) = (t1 * th * th, th, k);
+    let big = 0.5 * (a + c + (a - c).hypot(2.0 * b));
+    if !big.is_finite() {
+        return (1.0 / (k * (n * t1).sqrt()), 0.0);
+    }
+    if (th / big).powi(2) * det > 2.0 * f64::EPSILON {
+        return ((1.0 / (n * k * det)).sqrt(), (t1 / (n * det)).sqrt());
+    }
+    // The eigenvector of the larger eigenvalue.
+    let (u, v) = if a >= c { (big - c, b) } else { (b, big - a) };
+    let len = u.hypot(v);
+    ((u / len).abs() * th / (k * (n * big).sqrt()), (v / len).abs() / (n * big).sqrt())
+}
+
 /// The standard error and the 95 % limits of every parameter, in the order of `p` (the limits measured against Origin,
 /// see [`DistFit::limits`]).
 fn confidence_limits(family: Family, p: &[f64], x: &[f64]) -> Vec<(f64, (f64, f64))> {
@@ -576,24 +733,27 @@ fn confidence_limits(family: Family, p: &[f64], x: &[f64]) -> Vec<(f64, (f64, f6
     let on_log = |est: f64, se_log: f64| (est * se_log, (est * (-z * se_log).exp(), est * (z * se_log).exp()));
     match family {
         Family::Normal | Family::Lognormal => {
-            let se = p[1] / n.sqrt();
-            let half = z * se;
-            let sigma = if 2.0 * n - 3.0 > 0.0 { on_log(p[1], 1.0 / (2.0 * n - 3.0).sqrt()) } else { nan };
-            vec![(se, (p[0] - half, p[0] + half)), sigma]
+            // Wald limits from the observed information of (mu, sigma) at the reported estimates. For numbers with
+            // a spread, `sum (v - mu)` is 0 and these are `mu +- z s / sqrt(n)` and `s exp(+-z / sqrt(2n - 3))`; for a
+            // residue sigma it is not, the matrix is no longer positive and Origin's sigma limits are sigma itself.
+            let (m, s) = (p[0], p[1]);
+            let (mut first, mut second) = (0.0, 0.0);
+            for v in location_values(family, x) {
+                first += (v - m) / s;
+                second += ((v - m) / s).powi(2);
+            }
+            let (imm, ims, iss) = (n, 2.0 * first, 3.0 * second - n);
+            let det = imm * iss - ims * ims;
+            let (se_m, se_log_s) =
+                if det > 0.0 { (s * (iss / det).sqrt(), (imm / det).sqrt()) } else { (s / n.sqrt(), 0.0) };
+            let sigma = if 2.0 * n - 3.0 > 0.0 { on_log(s, se_log_s) } else { nan };
+            vec![(se_m, (m - z * se_m, m + z * se_m)), sigma]
         }
         Family::Exponential => vec![on_log(p[0], 1.0 / n.sqrt())],
         Family::Gamma => {
-            // Inverse of the information matrix of (shape k, scale theta) (observed = expected here).
             let (k, th) = (p[0], p[1]);
-            let t1 = trigamma(k);
-            let det = k * t1 - 1.0;
-            if det > 0.0 {
-                let var_k = k / (n * det);
-                let var_th = th * th * t1 / (n * det);
-                vec![on_log(k, var_k.sqrt() / k), on_log(th, var_th.sqrt() / th)]
-            } else {
-                vec![nan; 2]
-            }
+            let (se_log_k, se_log_th) = gamma_log_errors(k, th, n);
+            vec![on_log(k, se_log_k), on_log(th, se_log_th)]
         }
         Family::Weibull => {
             // Observed information of (scale a, shape b); Wald limits on the logarithm of each parameter. `p` is
@@ -641,6 +801,11 @@ pub fn standard_quantile(family: Family, shape: f64, p: f64) -> f64 {
 /// for a small shape and a small `p` the answer is found here by bisection on `ln x`, with the lower-tail
 /// series `p ~ x^a / Gamma(a + 1)` as the starting bracket.
 pub(crate) fn gamma_quantile(shape: f64, p: f64) -> f64 {
+    if shape >= GAMMA_NORMAL_SHAPE && p > 0.0 && p < 1.0 {
+        // The inverse of what `gamma_cdf_sf` does there; the search below would take seconds.
+        let root = std_normal().inverse_cdf(p) / (3.0 * shape.sqrt()) - 1.0 / (9.0 * shape);
+        return shape + shape * (3.0 * root.ln_1p()).exp_m1();
+    }
     let dist = Gamma::new(shape, 1.0).expect("positive shape");
     let x0 = dist.inverse_cdf(p);
     let accurate = |x: f64| {
@@ -919,6 +1084,13 @@ fn band_half_width(family: Family, params: &[f64], data: &[f64], level: f64) -> 
             Box::new(move |p| {
                 // d ln q / d a at a fixed p: -(dF/da) / (f(q) q), on the standard form (scale 1).
                 let q = gamma_quantile(a, p);
+                if a >= GAMMA_NORMAL_SHAPE {
+                    // q = a + z sqrt(a), so d ln q / d a = (1 + z / (2 sqrt(a))) / q: the density below would
+                    // be a difference of huge numbers.
+                    let ga = (1.0 + (q - a) / (2.0 * a)) / q;
+                    let gt = 1.0 / theta;
+                    return k * (ga * ga * v11 + 2.0 * ga * gt * v12 + gt * gt * v22).max(0.0).sqrt();
+                }
                 let h = 1e-5 * a.max(1e-3);
                 let dfda = (gamma_cdf_sf(a + h, 1.0, q).0 - gamma_cdf_sf(a - h, 1.0, q).0) / (2.0 * h);
                 let density_times_q = (a * q.ln() - q - ln_gamma(a)).exp();
@@ -974,5 +1146,23 @@ mod score_tests {
         let blom = probplot_with(Family::Normal, &data, None, Scores::Blom).unwrap();
         assert_eq!(blom.positions, Scores::Blom.positions(5));
         assert_eq!(probplot(Family::Normal, &data, None).unwrap().positions, plotting_positions(5));
+    }
+
+    /// Nearly equal numbers give a huge gamma shape. The quantiles there used to take seconds each.
+    #[test]
+    fn gamma_quantiles_of_a_huge_shape_are_exact_and_quick() {
+        let start = std::time::Instant::now();
+        for shape in [1e4, 1e6, 1e8, 9e8, 1e9, 1e12, 1e15] {
+            for p in [1e-6, 0.01, 0.3, 0.5, 0.9, 0.999999] {
+                let q = gamma_quantile(shape, p);
+                let (back, _) = gamma_cdf_sf(shape, 1.0, q);
+                // A step of one unit in the last place of q moves p by about eps * sqrt(shape). Below the switch
+                // to the cube root the function itself loses digits: it subtracts terms of size shape * ln(shape).
+                let lost = if shape < GAMMA_NORMAL_SHAPE { f64::EPSILON * shape * shape.ln() } else { 0.0 };
+                let tolerance = (1e-8 + lost) * p + 4.0 * f64::EPSILON * shape.sqrt();
+                assert!((back - p).abs() < tolerance, "shape {shape}, p {p}: {back}");
+            }
+        }
+        assert!(start.elapsed().as_secs() < 20, "{:?}", start.elapsed());
     }
 }

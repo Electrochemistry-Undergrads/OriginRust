@@ -20,6 +20,8 @@
 //!
 //! Nothing changes in the project when the fit fails.
 
+use std::hash::{Hash, Hasher};
+
 use crate::analysis::{AnalysisError, RowRange, column_label, free_sheet_name, resolve_rows};
 use crate::color::Color;
 use crate::column::{Column, ColumnData, Designation};
@@ -197,6 +199,10 @@ pub struct FitRequest {
     /// Residual analysis: further residuals, outliers, the lack-of-fit test and residual plots ([`residuals`]). Empty by
     /// default. Not for surface fits.
     pub residuals: ResidualOptions,
+    /// The damping (lambda) a nonlinear fit starts from instead of Origin's 1e-3: the [`FitReport::damping`] of
+    /// the last iteration, which the NLFit window hands on as long as nothing about the fit changes
+    /// (`docs/spec/fitting.md` section 3). Not used with ROUT, the simplex algorithm or a closed-form fit.
+    pub damping: Option<f64>,
 }
 
 impl FitRequest {
@@ -231,6 +237,7 @@ impl FitRequest {
             find_x: None,
             find_y: None,
             residuals: ResidualOptions::default(),
+            damping: None,
         }
     }
 }
@@ -266,6 +273,8 @@ pub struct FitData {
     pub auto_init: bool,
     /// See [`FitRequest::rout`].
     pub rout: Option<f64>,
+    /// See [`FitRequest::damping`].
+    pub damping: Option<f64>,
 }
 
 /// Computes the bands of a fitted model at the given x values and confidence level.
@@ -610,6 +619,7 @@ impl Project {
             algorithm: request.algorithm,
             auto_init: request.auto_init,
             rout: request.rout,
+            damping: request.damping,
         };
         let x_error_label =
             self.x_error_column(request, sheet, index)?.map_or_else(|| "none (1 for every point)".into(), column_label);
@@ -1035,7 +1045,29 @@ impl Project {
             algorithm: request.algorithm,
             auto_init: request.auto_init,
             rout: request.rout,
+            damping: request.damping,
         })
+    }
+
+    /// A stamp of the numbers a fit of `request` reads: X, Y (and Z), weights and errors of the
+    /// chosen rows, with masked and filtered cells missing. It changes when a fitted point or
+    /// weight changes and not otherwise. `None` when they cannot be gathered.
+    pub fn fit_data_stamp(&self, request: &FitRequest) -> Option<u64> {
+        let (data, ys) = if request.surface.is_some() {
+            let input = self.surface_input(request).ok()?;
+            (input.data, input.ys)
+        } else {
+            (self.collect_fit_data(request).ok()?, Vec::new())
+        };
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        for values in [Some(&data.x), Some(&data.y), Some(&ys), data.y_error.as_ref(), data.x_error.as_ref()] {
+            values.map(Vec::len).hash(&mut hasher);
+            for v in values.into_iter().flatten() {
+                // Every NaN is the same missing value.
+                if v.is_nan() { f64::NAN } else { *v }.to_bits().hash(&mut hasher);
+            }
+        }
+        Some(hasher.finish())
     }
 
     /// Fits several columns with one model. With `shared` of `None` the fits are independent: each
@@ -1103,6 +1135,7 @@ impl Project {
         };
         go.max_iterations = first.max_iterations;
         go.algorithm = first.algorithm;
+        go.damping = requests[0].damping;
         go.tolerance = first.tolerance;
         go.confidence_level = first.confidence_level;
         let scaled = first.scale_errors || first.weighting == FitWeighting::None;
@@ -1522,6 +1555,13 @@ fn run_engine(model: &FitModel, settings: &[ParamSetting], d: &FitData) -> Resul
             if !settings.is_empty() {
                 return Err(FitError::Failed("a linear fit with X error has no parameter settings".into()));
             }
+            // Refused rather than ignored: Origin's dialog has no such switch for this fit.
+            if !d.scale_errors {
+                return Err(FitError::Failed(
+                    "a linear fit with X error has no switch for scaling the errors: they are scaled when the reduced chi-square is above 1, as in Origin"
+                        .into(),
+                ));
+            }
             let sx = d.x_error.as_deref().ok_or_else(|| FitError::Failed("no X errors were given".into()))?;
             let sy: Vec<f64> = match (d.weighting, &d.y_error) {
                 (FitWeighting::None, _) => vec![1.0; d.x.len()],
@@ -1535,7 +1575,9 @@ fn run_engine(model: &FitModel, settings: &[ParamSetting], d: &FitData) -> Resul
             };
             let opts = argos_fit::xerr::XErrOptions {
                 confidence_level: d.confidence_level,
-                scale_errors: scale_errors(d) || d.weighting == FitWeighting::None,
+                // Origin's linear fit with X error has no "scale error" option: it scales the errors
+                // only when the reduced chi-square is above 1.
+                scale_errors: None,
             };
             let report = argos_fit::xerr::fit_linear_xerr(&d.x, &d.y, sx, &sy, &opts)?;
             let (a, b) = (report.params[0].value, report.params[1].value);
@@ -1546,6 +1588,8 @@ fn run_engine(model: &FitModel, settings: &[ParamSetting], d: &FitData) -> Resul
                 saved: Some(find_xy::SavedCurve::XErrorLine { intercept: a, slope: b }),
                 report,
                 curve: Box::new(move |x| a + b * x),
+                // Origin builds these bands from the covariance matrix, which it scales by the reduced
+                // chi-square also below 1, unlike the standard errors (fitting.md section 12).
                 bands: Some(Box::new(move |xs, level| {
                     let fit: Vec<f64> = xs.iter().map(|x| a + b * x).collect();
                     let var: Vec<f64> = xs.iter().map(|x| cov[0] + 2.0 * x * cov[1] + x * x * cov[3]).collect();
@@ -1587,6 +1631,8 @@ fn run_engine(model: &FitModel, settings: &[ParamSetting], d: &FitData) -> Resul
                 tolerance: d.tolerance,
                 scale_errors: Some(scale_errors(d)),
                 algorithm: d.algorithm,
+                // ROUT runs several fits of its own; each starts afresh.
+                damping: d.damping.filter(|_| d.rout.is_none()),
             };
             let (report, left_out) = match d.rout {
                 Some(q) => {
@@ -1710,6 +1756,7 @@ mod tests {
             residuals,
             status: FitStatus::Exact,
             warnings: vec!["a test warning".into()],
+            damping: None,
         };
         Ok(FittedModel {
             report,
@@ -1755,6 +1802,7 @@ mod tests {
             algorithm: Algorithm::LevenbergMarquardt,
             auto_init: true,
             rout: None,
+            damping: None,
         };
         let m = run_engine(&FitModel::Polynomial { order: 5 }, &[], &d).unwrap();
         let worst = x.iter().zip(&m.report.fitted).map(|(x, f)| ((m.curve)(*x) - f).abs()).fold(0.0, f64::max);
@@ -1762,6 +1810,31 @@ mod tests {
         let lin = run_engine(&FitModel::Linear, &[], &d).unwrap();
         let worst = x.iter().zip(&lin.report.fitted).map(|(x, f)| ((lin.curve)(*x) - f).abs()).fold(0.0, f64::max);
         assert!(worst < 1e-12, "linear: {worst}");
+    }
+
+    #[test]
+    fn the_data_stamp_follows_the_values_a_fit_reads_and_nothing_else() {
+        let (mut p, book, x, y, e) = sample();
+        let mut request = FitRequest::new(y, FitModel::Linear);
+        request.rows = RowRange::Rows(1, 6);
+        let mut weighted = request.clone();
+        weighted.weighting = FitWeighting::Instrumental;
+        let mut surface = request.clone();
+        let z = p.add_column(book, 0, Designation::Z, ColumnData::numeric(vec![1.0; 10])).unwrap();
+        (surface.y, surface.surface) = (z, Some(SurfaceColumns { x: Some(x), y: Some(y) }));
+        let stamps = |p: &Project| [&request, &weighted, &surface].map(|r| p.fit_data_stamp(r).expect("gathered"));
+        let before = stamps(&p);
+        p.column_mut(y).unwrap().set_cell_text(8, "99");
+        assert_eq!(stamps(&p), before, "a row outside the range");
+        p.column_mut(e).unwrap().set_cell_text(1, "7");
+        let after = stamps(&p);
+        assert_eq!((after[0], after[2]), (before[0], before[2]), "the unweighted fits do not read the errors");
+        assert_ne!(after[1], before[1], "a weight");
+        for (column, what) in [(x, "an X value"), (y, "a Y value, or the second variable of a surface")] {
+            let before = stamps(&p);
+            p.column_mut(column).unwrap().set_cell_text(2, "41");
+            assert!(stamps(&p).iter().zip(before).all(|(a, b)| *a != b), "{what}");
+        }
     }
 
     #[test]
@@ -2505,6 +2578,7 @@ mod tests {
             algorithm: Algorithm::LevenbergMarquardt,
             auto_init: true,
             rout: None,
+            damping: None,
         }
     }
 
@@ -2518,6 +2592,80 @@ mod tests {
                 assert!((p.std_error - q.std_error).abs() < 1e-9 * p.std_error, "{model:?}");
             }
         }
+    }
+
+    /// Origin's FitLRXErrCurve sheet with Confidence Bands on (dialog runs, fitting.md section 12): three
+    /// rows each of four runs. The reduced chi-square is 0.00017, 0.70, 6.4 and 0.00017 (level 80 %).
+    #[test]
+    fn x_error_bands_are_the_ones_origin_draws_also_below_a_reduced_chi_square_of_one() {
+        type Run = (&'static [f64], &'static [f64], &'static [f64], &'static [f64], f64, [[f64; 3]; 3]);
+        let runs: [Run; 4] = [
+            (
+                &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0],
+                &[1.01, 2.01, 3.02, 3.98, 5.01, 5.99],
+                &[0.5, 0.5, 0.5, 0.5, 0.5, 0.5],
+                &[1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
+                0.95,
+                [
+                    [0.0, 0.9839591629776303, 1.0426588587755663],
+                    [2.5025025025025025, 3.489270296355245, 3.5223814039900136],
+                    [5.0, 5.964007807891101, 6.022707503689037],
+                ],
+            ),
+            (
+                &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0],
+                &[2.3, 3.9, 6.4, 7.7, 10.6, 11.5, 14.4, 15.8],
+                &[0.1, 0.2, 0.15, 0.3, 0.25, 0.2, 0.1, 0.35],
+                &[0.2, 0.3, 0.25, 0.4, 0.3, 0.2, 0.45, 0.3],
+                0.95,
+                [
+                    [1.0, 1.7777896421504944, 2.726124242468267],
+                    [4.503503503503504, 8.764039746519044, 9.473779207003426],
+                    [8.0, 15.260484623810168, 16.683771588478205],
+                ],
+            ),
+            (
+                &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0],
+                &[2.9, 4.1, 8.4, 7.9, 13.1, 11.2, 17.5],
+                &[0.2, 0.3, 0.1, 0.25, 0.2, 0.3, 0.15],
+                &[0.3, 0.4, 0.2, 0.5, 0.3, 0.6, 0.25],
+                0.95,
+                [
+                    [1.0, 0.5625895007842967, 5.212325056604196],
+                    [4.003003003003003, 8.846522073645856, 11.407656636182386],
+                    [7.0, 14.96129069954935, 19.74319363441376],
+                ],
+            ),
+            (
+                &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0],
+                &[1.01, 2.01, 3.02, 3.98, 5.01, 5.99],
+                &[0.5, 0.5, 0.5, 0.5, 0.5, 0.5],
+                &[1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
+                0.8,
+                [
+                    [0.0, 0.9971014615836781, 1.0295165601695184],
+                    [2.5025025025025025, 3.496683555620013, 3.5149681447252457],
+                    [5.0, 5.977150106497149, 6.009565205082989],
+                ],
+            ),
+        ];
+        for (x, y, sx, sy, level, rows) in runs {
+            let mut d = weighted_data(FitWeighting::Instrumental, true);
+            (d.x, d.y, d.x_error, d.y_error) = (x.to_vec(), y.to_vec(), Some(sx.to_vec()), Some(sy.to_vec()));
+            let fitted = run_engine(&FitModel::LinearXError, &[], &d).unwrap();
+            let at: Vec<f64> = rows.iter().map(|r| r[0]).collect();
+            let bands = fitted.bands.as_ref().expect("bands")(&at, level).unwrap();
+            for (i, [_, low, high]) in rows.into_iter().enumerate() {
+                // Origin's own values agree with the formula to 2e-9 of the half width (its t quantile).
+                let tolerance = 1e-8 * (high - low) / 2.0;
+                assert!((bands.conf_lower[i] - low).abs() < tolerance, "{level} {i}: {} {low}", bands.conf_lower[i]);
+                assert!((bands.conf_upper[i] - high).abs() < tolerance, "{level} {i}: {} {high}", bands.conf_upper[i]);
+            }
+        }
+        let mut unscaled = weighted_data(FitWeighting::Instrumental, false);
+        unscaled.x_error = Some(vec![0.1; unscaled.x.len()]);
+        let error = run_engine(&FitModel::LinearXError, &[], &unscaled).err().expect("refused").to_string();
+        assert!(error.contains("no switch"), "{error}");
     }
 
     #[test]

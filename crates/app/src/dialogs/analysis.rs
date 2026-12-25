@@ -2775,6 +2775,7 @@ impl AnalysisDialog {
         })
     }
 
+    /// The rows the "From row" / "X from" choices limit the input to.
     fn row_range(&self) -> RowRange {
         match self.row_mode {
             RowMode::All => RowRange::All,
@@ -4861,6 +4862,13 @@ impl AnalysisDialog {
         }
         if self.kind == AnalysisKind::PeakChain {
             self.chain_more.load(doc.project(), self.columns.first(), self.row_range());
+        }
+        if self.kind == AnalysisKind::RmAnova1
+            && let Ok(ids) = self.rm.picked(&self.sheet_columns)
+            && let Some((_, sheet, _)) = doc.project().locate(ids[0])
+        {
+            let levels = argos_core::analysis::rm_level_names(sheet, ids[0], ids[1], self.row_range());
+            self.rm.set_levels(levels);
         }
         let mut open = true;
         let mut pressed: Option<DialogButton> = None;

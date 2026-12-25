@@ -78,6 +78,10 @@ impl ScaleTitleDialog {
                     .and_then(|g| g.layers.get_mut(self.layer))
                     .and_then(|l| l.scales.get_mut(self.scale))
                 {
+                    // A typed title is shown even when Title > Show was unticked in Color Scale Control.
+                    if scale.settings.show_title == Some(false) && title.as_deref().is_some_and(|t| !t.is_empty()) {
+                        scale.settings.show_title = None;
+                    }
                     scale.title = title;
                 }
             });

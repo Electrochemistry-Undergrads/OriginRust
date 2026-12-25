@@ -1,6 +1,6 @@
 # T72: Copy Format and Paste Format on graphs (B2, slice 1)
 
-**Status:** partly done (step 1 2026-11-16: Origin measured, spec graphing 26; step 2: core `format_clip.rs`, `format_clip_ui.rs`, menus and Apply Formats window built with the measured items enabled, see graphing 26.8). Legend Dimensions and All shipped in [T179](T179-legend-format-all.md). Live cross-instance profile refresh followed 2026-12-01 (26.19). Apply Formats' axis groups, Apply Scope and Apply To, with graph/axis crossing, followed 2026-12-22 (26.20). Open, both only with Origin: the page's Paste Format To > All (grey; 26.21 says what to measure) and the native OPJ field for legend format modes (see "Left").
+**Status:** partly done (step 1 2026-11-16: Origin measured, spec graphing 26; step 2: core `format_clip.rs`, `format_clip_ui.rs`, menus and Apply Formats window built with the measured items enabled, see graphing 26.8). Legend Dimensions and All shipped in [T179](T179-legend-format-all.md). Live cross-instance profile refresh followed 2026-12-01 (26.19). Paste Format To of legend, axis and plot menus and the page menu was measured and matched 2026-12-23 (graphing 26.20). Apply Formats' axis groups, Apply Scope and Apply To, with graph/axis crossing, followed 2026-12-22 (26.21). Open: a plot format to copy (Origin's plot Copy Format and its twelve entries), legend rotation and script, and boxes on text labels. The native OPJ field for legend format modes also needs a measurement (see "Left").
 **Size:** M. **Priority:** wave 4 (B2). **Spec:** graphing 26. **Inventory:** the Edit menu's Copy
 Format (nine choices) and Paste Format... [Graph]; Graph axis, legend and page > Copy Format.
 Not in this slice (stay `B2`): object cut/copy/paste, align, same size, group, order across kinds,
@@ -63,7 +63,7 @@ Dimensions, Paste Format To > Title Dimensions and Apply Formats. The
 Origin 2016 format API measurement and clipboard behavior are in
 [graphing 26.17](../spec/graphing.md#2617-axis-dimensions-and-title-dimensions-t72-origin-2016-format-api).
 
-The first-level page Paste Format To > All remains open.
+The first-level page Paste Format To > All was enabled on 2026-12-23 (graphing 26.20).
 
 ### Legend Translation Mode
 
@@ -93,17 +93,18 @@ companion.
 
 ### Legend All and translation settings
 
-[Origin's Legends/Titles documentation](https://docs.originlab.com/origin-help/pd-dialog-legendtitles-tab/)
-specifies that copying all legend formatting also transfers the page's
-translation mode and custom format. Legend Copy Format > All now captures
-those settings, and legend Paste Format To > All applies them alongside the
-existing legend styles, dimensions and text. Styles and Dimensions leave the
-receiving page's translation settings alone. Older legend clipboard records
-that omit these settings also preserve the receiving page's values.
+The 2026-12-01 follow-up read the documentation as legend Copy Format > All
+carrying the page's translation mode and custom format. Measured 2026-12-23,
+Origin's legend All paste leaves the receiving page's mode as it was (two
+cases), so Argos no longer carries it (graphing 26.20).
 
-This follow-up uses the documented contract; it has no fresh Origin 2016
-All-command measurement. The first-level page Paste Format To > All and
-the native OPJ field mapping remain open.
+## Paste Format To (2026-12-23, measured)
+
+The lists and fields are in graphing 26.20: the legend's list follows which Copy
+Format made the clipboard; a legend format also pastes from the axis, plot and
+page menus; a graph format offers no Paste Format To. There is no graph-to-axis
+paste; an axis format reaches axes (and a plot's line width) only. Graph page >
+Paste Format To > All is enabled and is its own list, not All Axes.
 
 ## Live profile refresh (2026-12-01)
 
@@ -128,16 +129,13 @@ the greyed-item inventory and whitespace checks pass. Full workspace validation 
 
 The window of an axis format now has the twelve measured check boxes and the scopes Selection, Active Graph, All Graphs in
 this Folder and All Graphs in this Project, with Apply To Bottom Axes or Left Axes; a graph format has the last three
-scopes. That settles graph/axis crossing as far as the evidence goes (graphing 26.20): an axis format goes to a graph by
+scopes. That settles graph/axis crossing as far as the evidence goes (graphing 26.21): an axis format goes to a graph by
 its target axes, a graph format never to one axis. After review (2026-12-23) the window works only on the graph that is
 active, closes with the project, says what All leaves out, and leaves the joints of touching panels alone. Tests:
 `ui_tests/format_clip_apply_window.rs` and `crates/core/src/format_clip/joints.rs`.
 
 ## Left
 
-- **Page > Paste Format To > All** with an axis format. OriginLab documents All as reaching every label of the page in every
-  layer when a label's format was copied, so it is more than All Axes; what an axis format gives to which objects is not
-  recorded. Graphing 26.21 has the measurement to make.
 - **Native OPJ field of the legend translation mode.** No file here differs only in it, so the place in the page record cannot
   be found from what is recorded. In Origin: save one graph twice, once after `legendupdate mode:=comment` and once after
   `mode:=lname`, then with a custom format `Curve @LL`, and compare the page records and the `LEGENDUPDATE` storage of the

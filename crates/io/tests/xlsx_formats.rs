@@ -354,6 +354,9 @@ fn xlsx_formats_combine_number_codes_fonts_and_rgb_without_mutating_the_sheet() 
             rich_text: None,
             float: None,
             wrap: None,
+            read_only: None,
+            ellipsis: None,
+            number: None,
         },
     );
     let before = serde_json::to_vec(&sheet).unwrap();
@@ -478,7 +481,7 @@ fn xlsx_formats_keep_mixed_text_numeric_types_and_early_date_fallback_styles() {
     assert_eq!(attr(style(&xml, &styles, "B1"), "numFmtId"), Some("0"));
     for address in ["A1", "A2", "A4", "B1", "C1", "C2", "C3"] {
         let xf = style(&xml, &styles, address);
-        assert!(font(xf, &styles).contains("val=\"96\""));
+        assert!(font(xf, &styles).contains("val=\"120\""));
         assert!(font(xf, &styles).contains("<i/>"));
         assert!(xf.contains("horizontal=\"left\""));
     }
@@ -608,7 +611,7 @@ fn xlsx_formats_report_omitted_labels_alpha_and_restore_default_font_and_alignme
     assert!(warnings.iter().any(|w| w.contains("transparent") && w.contains("opaque RGB")));
     let first = style(&xml, &styles, "A1");
     let second = style(&xml, &styles, "A2");
-    assert!(font(first, &styles).contains("val=\"4\""));
+    assert!(font(first, &styles).contains("val=\"1\""));
     assert!(font(first, &styles).contains("FF112233"));
     assert!(first.contains("horizontal=\"right\""));
     let reset = font(second, &styles);

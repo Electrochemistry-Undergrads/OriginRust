@@ -151,7 +151,7 @@ fn very_large_weights_do_not_overflow() {
 #[test]
 fn tarone_beside_breslow_day() {
     let m = cmh(&STRATA, 0.05).unwrap();
-    let (bd, t) = (m.breslow_day.unwrap(), m.tarone.unwrap());
+    let (bd, t) = (m.breslow_day, m.tarone);
     close("Breslow-Day", bd.statistic, BRESLOW_DAY, 1e-10);
     close("Breslow-Day p", bd.p, BRESLOW_DAY_P, 1e-10);
     close("Tarone", t.statistic, TARONE, 1e-10);

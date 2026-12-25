@@ -129,7 +129,7 @@ impl CrosstabState {
         optional_column(ui, "Layer", "crosstab_layer", sheet_columns, &mut self.layer).on_hover_text(
             "The tables, tests and measures are made for each level of this column and for the total. A 2 x 2 table also \
              gets the Cochran-Mantel-Haenszel test, the common odds ratio and the tests of Breslow-Day and Tarone over \
-             the levels (textbook formulas, not measured in Origin).",
+             the levels (checked against Origin).",
         );
         ui.weak(if self.spec.contingency {
             "One row of the sheet is one level of the row factor (rows with the same level add up); each chosen column \

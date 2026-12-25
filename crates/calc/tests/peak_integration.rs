@@ -70,8 +70,8 @@ fn falling_x_gives_the_same_numbers() {
     let (mut x, mut y) = data();
     x.reverse();
     y.reverse();
-    let mut r = analyze_peaks(&x, &y, &options(FIXED)).unwrap();
-    r.peaks.reverse();
+    // The peaks are listed by rising X all the same.
+    let r = analyze_peaks(&x, &y, &options(FIXED)).unwrap();
     for (p, (row, v)) in r.peaks.iter().zip(&FROM_BASELINE) {
         assert_eq!(p.index, 300 - row);
         for (got, want) in [p.area, p.centroid, p.left_half, p.right_half, r.curve_area].iter().zip(v) {

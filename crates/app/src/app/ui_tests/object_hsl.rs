@@ -102,8 +102,8 @@ fn object_hsl_reaches_supported_fills_and_lines_with_one_scoped_undo() {
         let before = project(&h).clone();
         open(&mut h, fill);
         hsl(&mut h, fill, if fill { "85" } else { "170" });
-        let color = if fill { Color::rgb(0, 170, 0) } else { Color::rgb(0, 0, 170) };
-        assert_eq!(value(&h, fill, "HTML").as_deref(), Some(if fill { "#00AA00" } else { "#0000AA" }));
+        let color = if fill { Color::rgb(0, 171, 2) } else { Color::rgb(2, 0, 171) };
+        assert_eq!(value(&h, fill, "HTML").as_deref(), Some(if fill { "#00AB02" } else { "#0200AB" }));
         assert_eq!(project(&h), &before, "HSL editing remains a draft");
         h.key_press(egui::Key::Enter);
         settle(&mut h);
@@ -174,7 +174,7 @@ fn object_hsl_invalid_forms_block_enter_and_add_and_recover_through_rgb_or_html(
         channel(&mut h, fill, "HTML", "#12");
         assert!(h.get_by_label(&format!("Apply {}", prefix(fill))).accesskit_node().is_disabled());
         channel(&mut h, fill, "Hue", "170");
-        assert_eq!(value(&h, fill, "HTML").as_deref(), Some("#0000AA"));
+        assert_eq!(value(&h, fill, "HTML").as_deref(), Some("#0200AB"));
         channel(&mut h, fill, "Red", "256");
         assert!(h.get_by_label(&format!("Apply {}", prefix(fill))).accesskit_node().is_disabled());
         channel(&mut h, fill, "HTML", "#2080E0");
@@ -244,14 +244,14 @@ fn object_hsl_wells_none_and_saved_exports_keep_preferences_and_history_independ
     let bytes = std::fs::read(&file).unwrap();
     let saved: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
     let colors: Vec<Color> = serde_json::from_value(saved["colors"].clone()).unwrap();
-    assert_eq!(colors, [Color::rgb(0, 170, 0)]);
+    assert_eq!(colors, [Color::rgb(0, 171, 2)]);
     click(&mut h, "Cancel Object fill color");
     assert_eq!(project(&h), &before);
     click(&mut h, "Format toolbar: Fill Color");
     click(&mut h, "Fill Color: Custom colors");
-    click(&mut h, "Fill Color: Custom 0,170,0");
+    click(&mut h, "Fill Color: Custom 0,171,2");
     open(&mut h, true);
-    for (name, expected) in [("Hue", "85"), ("Saturation", "255"), ("Luminance", "85")] {
+    for (name, expected) in [("Hue", "85"), ("Saturation", "255"), ("Luminance", "86")] {
         assert_eq!(value(&h, true, name).as_deref(), Some(expected));
     }
     click(&mut h, "Cancel Object fill color");
@@ -261,8 +261,8 @@ fn object_hsl_wells_none_and_saved_exports_keep_preferences_and_history_independ
     click(&mut h, "Apply Object line color");
     let mut expected = before.clone();
     let layer = &mut expected.graph_mut(id).unwrap().layers[0];
-    layer.shapes[0].fill = Some(Color::rgb(0, 170, 0));
-    layer.shapes[3].color = Color::rgb(0, 0, 170);
+    layer.shapes[0].fill = Some(Color::rgb(0, 171, 2));
+    layer.shapes[3].color = Color::rgb(2, 0, 171);
     assert_eq!(project(&h), &expected);
     for extension in ["argos", "opj"] {
         let path = dir.join(format!("object-hsl.{extension}"));
@@ -275,7 +275,7 @@ fn object_hsl_wells_none_and_saved_exports_keep_preferences_and_history_independ
         assert_eq!(actual.straight_lines, expected.straight_lines);
     }
     let svg = argos_plot::render_svg(project(&h), id).unwrap();
-    assert!(svg.contains("#00AA00") && svg.contains("#0000AA"));
+    assert!(svg.contains("#00AB02") && svg.contains("#0200AB"));
     std::fs::write(dir.join("object-hsl.svg"), svg).unwrap();
     std::fs::write(dir.join("object-hsl.png"), argos_plot::render_png(project(&h), id, 96.0).unwrap()).unwrap();
     println!("OBJECT_HSL_ARTIFACTS={}", dir.display());

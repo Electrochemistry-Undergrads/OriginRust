@@ -334,8 +334,10 @@ fn orthogonal_distance_regression_takes_both_error_columns() {
     let (ok, _, err) = argos(&["fit", p, "--y", "y", "--algorithm", "odr"]);
     assert!(!ok && err.contains("--model linearx"), "{err}");
     let (ok, out, err) =
-        argos(&["fit", p, "--y", "y", "--algorithm", "odr", "--xerr", "sx", "--rank", "ExpDec1,Gauss"]);
-    assert!(ok && out.contains("Rank"), "{out}{err}");
+        argos(&["fit", p, "--y", "y", "--algorithm", "odr", "--xerr", "sx", "--rank", "ExpDec1,ExpDec2,Gauss"]);
+    assert!(ok && out.contains("Rank") && out.contains("ExpDec2"), "{out}{err}");
+    // A bell on a decay has no best fit: it is listed as failed, not ranked.
+    assert!(err.contains("Gauss was skipped"), "{err}");
 }
 
 #[test]

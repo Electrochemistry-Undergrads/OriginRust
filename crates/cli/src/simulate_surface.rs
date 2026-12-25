@@ -37,11 +37,11 @@ pub fn simulate_surface(a: SimulateSurfaceArgs) -> Result<()> {
     let mut project = match &a.input {
         Some(input) if is_project(input) => load_project(input)?,
         Some(input) => {
-            let mut p = Project::new();
+            let mut p = Project::made_now();
             p.adopt_workbook(read_data_file(input, &read_settings(&a.read)?)?.workbook);
             p
         }
-        None => Project::new(),
+        None => Project::made_now(),
     };
     let result = run(&mut project, &spec)?;
     let book = project.workbook(result.book).expect("the run made or found it");

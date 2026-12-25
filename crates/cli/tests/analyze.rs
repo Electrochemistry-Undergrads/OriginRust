@@ -3275,11 +3275,17 @@ fn rmanova_reports_origins_one_way_tables_and_refuses_what_it_cannot_do() {
     let (ok, out, err) = argos(&["analyze", "rmanova", file, "--y", "level,y,subject", "--comparison", "none"]);
     assert!(ok && !out.contains("means comparison"), "{out}{err}");
 
-    // Two columns are too few, Dunnett and the interaction of a one-way design are refused.
+    // Dunnett against the second level; a control past the last level is refused.
+    let (ok, out, err) =
+        argos(&["analyze", "rmanova", file, "--y", "level,y,subject", "--comparison", "dunnett", "--control", "2"]);
+    assert!(ok && out.contains("Dunnett: every other level against the control"), "{out}{err}");
+    let (ok, _, err) =
+        argos(&["analyze", "rmanova", file, "--y", "level,y,subject", "--comparison", "dunnett", "--control", "5"]);
+    assert!(!ok && err.contains("control level"), "{err}");
+
+    // Two columns are too few, and the interaction of a one-way design is refused.
     let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "level,y"]);
     assert!(!ok && err.contains("FACTOR,DATA,SUBJECT"), "{err}");
-    let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "level,y,subject", "--comparison", "dunnett"]);
-    assert!(!ok && err.contains("Dunnett"), "{err}");
     let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "level,y,subject", "--interaction"]);
     assert!(!ok && err.contains("two-way"), "{err}");
     let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "level,y,subject", "--x-range", "1:3"]);

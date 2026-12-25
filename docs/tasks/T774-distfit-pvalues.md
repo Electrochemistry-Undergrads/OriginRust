@@ -1,6 +1,9 @@
 # T774: Distribution Fit shows Origin's p-values and decisions for every test
 
-**Status:** done 2026-12-23.
+**Status:** done 2026-12-23. **Superseded in part on 2026-12-24:** the goodness-of-fit rules were then measured in Origin on
+`main` (suites `distfit`, `distfit_sweep`, `distfit_edge`; `crates/calc/src/distfit_p.rs`, statistics.md 16.1) and replaced the
+ones below, which came from OriginLab's page. What stays from this task: the column `SD of Estimate`, the number format of
+the p-values and the check against the tutorial's table.
 **Size:** S.
 
 ## Goal
@@ -32,7 +35,7 @@ its plain K-S p was up to 0.11 away from Origin's. The formulas were unknown. Th
 - A result sheet of an older file stays as it was (Distribution Fit has no recalculation). A new run writes a new sheet,
   with the extra column, beside it.
 
-The rules are in `crates/calc/src/distfit_gof.rs` and in `docs/spec/statistics.md`, 16.1.
+The rules are now in `crates/calc/src/distfit_p.rs` and in `docs/spec/statistics.md`, 16.1.
 
 ## Where the page is not followed
 
@@ -54,9 +57,8 @@ rejects, in Origin and in Argos.
   tables.
 - The sheet, the notes and the command line: tests in `crates/core/src/analysis/dist.rs` and `crates/cli/tests/analyze.rs`.
 
-## Left, only Origin can answer
+## Left
 
-- The exponential's A-D p between z = 0.51 and 0.95.
-- Its A-D row with several zeros, or when the shortened sum is not above 0. Argos drops the summand of every 0.
-- The words for the lowest bound of the gamma A-D (`<0.005` here, after the pattern of the Weibull's `<0.01`).
 - The rest of the report (descriptive statistics, quantiles, means and variance tests, discrete families) is not built.
+- The open questions of this task (the exponential's A-D p between z = 0.51 and 0.95, several zeros, the lowest bound of the
+  gamma) were answered by the measurements; statistics.md 16.1 lists what is still open.

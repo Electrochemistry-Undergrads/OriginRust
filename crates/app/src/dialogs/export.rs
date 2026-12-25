@@ -95,7 +95,7 @@ impl ExportFormat {
     }
 
     /// The colour depths the format can store.
-    fn depths(self) -> &'static [ColorDepth] {
+    pub(crate) fn depths(self) -> &'static [ColorDepth] {
         match self {
             // Origin 2016's Color Depth lists, in its order (graphing.md 9.4).
             ExportFormat::Bmp => &[
@@ -118,7 +118,7 @@ impl ExportFormat {
     }
 }
 
-fn depth_label(d: ColorDepth) -> &'static str {
+pub(crate) fn depth_label(d: ColorDepth) -> &'static str {
     match d {
         ColorDepth::Mono => "Monochrome",
         ColorDepth::Colors16 => "16 Colors",

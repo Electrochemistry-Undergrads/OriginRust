@@ -171,6 +171,12 @@ impl Document {
                 ended_links += self.project.end_links_without_source(&before);
                 self.project.apply_mask_switch();
                 self.project.follow_label_links(&before, &moves);
+                // Folder Properties' Created and Modified (T100).
+                if self.project.root != before.root
+                    || !self.project.windows.iter().map(|w| w.id()).eq(before.windows.iter().map(|w| w.id()))
+                {
+                    self.project.stamp_folders(&before, crate::folder_info::now_day());
+                }
             }
             result
         }));

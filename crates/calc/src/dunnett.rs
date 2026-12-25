@@ -109,8 +109,15 @@ pub fn dunnett_cdf(c: f64, loadings: &[f64], df: f64) -> f64 {
     let density = |s: f64| if s <= 0.0 { 0.0 } else { (ln_c + (df - 1.0) * s.ln() - df * s * s / 2.0).exp() };
     let spread = 12.0 / (2.0 * df).sqrt();
     let (lo, hi) = ((1.0 - spread).max(0.0), 1.0 + spread + if df < 4.0 { 6.0 } else { 0.0 });
-    let panels = ((hi - lo) * (2.0 * df).sqrt() / 2.0).ceil().clamp(8.0, 400.0) as usize;
-    integrate(|s| density(s) * given_s(s), lo, hi, panels).clamp(0.0, 1.0)
+    let part = |a: f64, b: f64| {
+        let panels = ((b - a) * (2.0 * df).sqrt() / 2.0).ceil().clamp(8.0, 400.0) as usize;
+        integrate(|s| density(s) * given_s(s), a, b, panels)
+    };
+    // given_s rises from 0 to 1 (to double precision) over 0 < s < 12 / c. With a large c (small alpha or few
+    // degrees of freedom) that is a sliver of [lo, hi] which needs panels of its own.
+    let rise = 12.0 / c;
+    let sum = if rise > lo && rise < hi { part(lo, rise) + part(rise, hi) } else { part(lo, hi) };
+    sum.clamp(0.0, 1.0)
 }
 
 /// The two-sided adjusted p-value of the statistic `t`: `1 - P(max |T_j| <= |t|)`.
@@ -194,6 +201,20 @@ mod tests {
         // The published two-sided 5 % point for 3 treatments against a control with 16 degrees of freedom.
         assert!((d - 2.59).abs() < 0.01, "{d}");
         assert!((dunnett_p(d, &l, 16.0) - 0.05).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_large_critical_value_is_resolved() {
+        // Few degrees of freedom and a small alpha put the whole integral near s = 0. The values are those of an
+        // independent quadrature (scipy, the s axis split the same way, 60 and 160 panels of 24 points agreeing).
+        let l = vec![0.5f64.sqrt(); 2];
+        for (alpha, df, want) in [(1e-4, 2.0, 124.545_619_22), (1e-5, 2.0, 393.866_997_66), (1e-3, 2.0, 39.365_610_41)]
+        {
+            let d = dunnett_critical(alpha, &l, df);
+            assert!((d / want - 1.0).abs() < 1e-8, "{alpha} {df}: {d}");
+        }
+        let d = dunnett_critical(1e-5, &[0.5f64.sqrt(); 3], 3.0);
+        assert!((d / 78.127_525_95 - 1.0).abs() < 1e-8, "{d}");
     }
 
     #[test]

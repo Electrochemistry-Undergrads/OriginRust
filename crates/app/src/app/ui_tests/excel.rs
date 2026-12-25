@@ -328,3 +328,163 @@ fn the_data_connector_changes_the_sheets_of_an_excel_book() {
     let b = project(&h).workbook(book).unwrap();
     assert_eq!(b.sheets[0].columns[1].numeric().unwrap(), [10.0, 20.0], "Scan 2's data");
 }
+
+#[test]
+fn re_import_of_an_excel_book_reads_the_sheets_of_the_import_and_opens_the_excel_window() {
+    // T98, measured in Origin: a wider file adds its columns, a lost sheet is emptied, a new sheet is not added,
+    // and Re-Import... opens the Excel window on the recorded file.
+    let path = excel_file("reimport");
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let imported =
+        argos_io::import_file(&path, argos_io::ImportKind::Auto, &Default::default(), &Default::default()).unwrap();
+    let mut book = argos_core::WindowId(0);
+    h.state_mut().doc.apply("data", |p| book = p.adopt_workbook(imported.workbook.clone()));
+    let numbers = |v: &[f64]| ColumnData::numeric(v.to_vec());
+    let sheet = |name: &str, columns: &[&[f64]]| {
+        let columns = columns
+            .iter()
+            .enumerate()
+            .map(|(k, v)| {
+                let d = if k == 0 { Designation::X } else { Designation::Y };
+                column_with(k as u64 + 1, &argos_core::column::default_short_name(k), d, numbers(v), ["", "", ""])
+            })
+            .collect();
+        sheet_of(name, columns)
+    };
+    // Scan 2 is gone, a new sheet appears and Scan 1 is a column wider.
+    let one = sheet("Scan 1", &[&[1.0], &[2.0], &[3.0]]);
+    let other = sheet("New", &[&[9.0]]);
+    write_xlsx(&[&one, &other], &path, &ExcelExportOptions::default()).unwrap();
+    h.state_mut().apply(Action::Reimport { book, choose: false }, &ctx);
+    settle(&mut h);
+    let b = project(&h).workbook(book).unwrap();
+    assert_eq!(b.sheets.len(), 3, "the new sheet is not added");
+    assert_eq!(b.sheets[0].columns.len(), 3, "the third column is added");
+    assert_eq!(b.sheets[0].columns[2].numeric().unwrap(), [3.0]);
+    assert!(b.sheets[1].columns.iter().all(|c| c.data.is_empty()), "the lost sheet is emptied");
+    assert!(b.sheets[2].columns.iter().all(|c| c.data.is_empty()), "and those after it");
+    assert!(h.state().status.contains("now empty"), "{}", h.state().status);
+
+    h.state_mut().apply(Action::Reimport { book, choose: true }, &ctx);
+    settle(&mut h);
+    let d = h.state_mut().import_excel.as_mut().expect("the Excel window, without a file dialog first");
+    assert_eq!(d.reimport_into, Some(book));
+    assert!(d.is_ticked("Scan 1") && !d.is_ticked("New"), "the sheets of the import stay ticked");
+    click(&mut h, "OK");
+    assert!(h.state().import_excel.is_none());
+    assert_eq!(h.state().doc.undo_label(), Some("Re-import"));
+    assert_eq!(project(&h).workbooks().count(), 1);
+}
+
+#[test]
+fn re_import_ticks_sheets_saved_by_number_by_their_names() {
+    let path = excel_file("renamed-first");
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let opts = ExcelOptions { sheets: [1, 2].map(argos_io::excel::SheetRef::Index).to_vec(), ..Default::default() };
+    let imported = argos_io::import_file_with_excel(
+        &path,
+        argos_io::ImportKind::Auto,
+        &Default::default(),
+        &Default::default(),
+        &opts,
+    )
+    .unwrap();
+    let mut book = argos_core::WindowId(0);
+    h.state_mut().doc.apply("data", |p| book = p.adopt_workbook(imported.workbook.clone()));
+    // The first sheet is renamed in the file: what now has its number is not ticked.
+    let mut sheets = imported.workbook.sheets.clone();
+    sheets[0].name = "Renamed".into();
+    write_xlsx(&sheets.iter().collect::<Vec<_>>(), &path, &ExcelExportOptions::default()).unwrap();
+    h.state_mut().apply(Action::Reimport { book, choose: true }, &ctx);
+    settle(&mut h);
+    let d = h.state_mut().import_excel.as_mut().expect("the Excel window");
+    assert!(!d.is_ticked("Renamed") && d.is_ticked("Scan 2"));
+}
+
+#[test]
+fn re_import_keeps_an_unticked_sheet_and_refuses_a_book_that_lost_one() {
+    let path = excel_file("unticked");
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let opts = ExcelOptions {
+        sheets: ["Scan 1", "Scan 2"].map(|s| argos_io::excel::SheetRef::Name(s.into())).to_vec(),
+        ..Default::default()
+    };
+    let imported = argos_io::import_file_with_excel(
+        &path,
+        argos_io::ImportKind::Auto,
+        &Default::default(),
+        &Default::default(),
+        &opts,
+    )
+    .unwrap();
+    let mut book = argos_core::WindowId(0);
+    h.state_mut().doc.apply("data", |p| book = p.adopt_workbook(imported.workbook.clone()));
+    h.state_mut().apply(Action::Reimport { book, choose: true }, &ctx);
+    settle(&mut h);
+    let only = vec![argos_io::excel::SheetRef::Name("Scan 2".into())];
+    let d = h.state_mut().import_excel.as_mut().expect("the Excel window");
+    d.start_from_saved(ExcelOptions { sheets: only, ..Default::default() }, book);
+    settle(&mut h);
+    click(&mut h, "OK");
+    let b = project(&h).workbook(book).unwrap();
+    let names: Vec<&str> = b.sheets.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(names, ["Scan 1", "Scan 2"]);
+    assert_eq!(b.sheets[0].columns[1].numeric().unwrap().len(), 4, "the unticked sheet keeps its data");
+    assert_eq!(b.sheets[1].columns[1].numeric().unwrap(), [10.0, 20.0]);
+    assert!(h.state().status.contains("Scan 1 not ticked"), "{}", h.state().status);
+
+    // Re-Import Directly reads the ticked sheet only, and the window comes back with it ticked.
+    h.state_mut().apply(Action::Reimport { book, choose: false }, &ctx);
+    settle(&mut h);
+    assert!(!h.state().status.contains("now empty"), "{}", h.state().status);
+    assert_eq!(project(&h).workbook(book).unwrap().sheets[0].columns[1].numeric().unwrap().len(), 4);
+
+    // Origin: with a sheet of the import deleted, nothing is read.
+    h.state_mut().doc.apply("delete sheet", |p| {
+        p.workbook_mut(book).unwrap().sheets.remove(1);
+    });
+    h.state_mut().apply(Action::Reimport { book, choose: false }, &ctx);
+    settle(&mut h);
+    let (title, why) = h.state().message.clone().expect("refused");
+    assert_eq!(title, "Could not re-import");
+    assert!(why.contains("Scan 2"), "{why}");
+    let b = project(&h).workbook(book).unwrap();
+    assert_eq!((b.sheets.len(), b.sheets[0].name.as_str()), (1, "Scan 1"));
+}
+
+#[test]
+fn re_import_keeps_the_excluded_columns_with_their_sheet_when_an_earlier_one_is_lost() {
+    let path = excel_file("lost-first");
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let opts = ExcelOptions {
+        sheets: ["Scan 1", "Scan 2"].map(|s| argos_io::excel::SheetRef::Name(s.into())).to_vec(),
+        ..Default::default()
+    };
+    let mut imported = argos_io::import_file_with_excel(
+        &path,
+        argos_io::ImportKind::Auto,
+        &Default::default(),
+        &Default::default(),
+        &opts,
+    )
+    .unwrap();
+    let written = imported.workbook.sheets.clone();
+    // Column B of Scan 1, the first sheet, is unchecked.
+    argos_io::apply_import_column_selection(&mut imported, &[(0, vec![1])].into()).unwrap();
+    let mut book = argos_core::WindowId(0);
+    h.state_mut().doc.apply("data", |p| book = p.adopt_workbook(imported.workbook.clone()));
+    let mut renamed = written;
+    renamed[0].name = "Renamed".into();
+    write_xlsx(&renamed.iter().collect::<Vec<_>>(), &path, &ExcelExportOptions::default()).unwrap();
+    h.state_mut().apply(Action::Reimport { book, choose: true }, &ctx);
+    settle(&mut h);
+    click(&mut h, "OK");
+    let b = project(&h).workbook(book).unwrap();
+    assert_eq!(b.sheets[1].columns.len(), 2, "Scan 2 keeps both of its columns");
+    assert_eq!(b.sheets[1].columns[1].numeric().unwrap(), [10.0, 20.0]);
+    assert!(b.source.as_ref().unwrap().excluded_columns.is_empty(), "and nothing is saved under it");
+}

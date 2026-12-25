@@ -439,24 +439,36 @@ impl MatrixSheet {
     }
 
     /// Makes the matrix finer (Origin's `mexpand`): `cols_factor` times as many columns and
-    /// `rows_factor` times as many rows, with the new values found by bilinear interpolation. The
-    /// first and last columns and rows stay where they are, so the X and Y ranges do not change.
+    /// `rows_factor` times as many rows. Each new value comes from a parabola through the three old
+    /// values around the nearest old column (and then row), so it is not bilinear interpolation
+    /// (measured, matrices spec section 4). A missing value among those nine makes the new value
+    /// missing. The first and last columns and rows stay where they are, so the X and Y ranges do not
+    /// change.
     pub fn expand(&self, cols_factor: usize, rows_factor: usize) -> Result<MatrixSheet, MatrixError> {
         if cols_factor == 0 || rows_factor == 0 {
             return Err(MatrixError::Invalid("the expand factors must be at least 1".into()));
         }
         let (nr, nc) = (self.rows * rows_factor, self.cols * cols_factor);
         check_size(nr, nc)?;
+        // Where each new column and row lies, as a fraction of the old range. Origin multiplies for
+        // the columns and adds up step by step for the rows; the difference decides which three
+        // values are taken when a new row lies exactly halfway between two old ones.
+        let col_step = 1.0 / (nc.max(2) - 1) as f64;
+        let row_step = 1.0 / (nr.max(2) - 1) as f64;
+        let across: Vec<_> = (0..nc).map(|c| expand_weights(self.cols, c as f64 * col_step)).collect();
         let mut out = Vec::with_capacity(nr * nc);
-        for r in 0..nr {
-            let (r0, tr) = interp_position(r, nr, self.rows);
-            for c in 0..nc {
-                let (c0, tc) = interp_position(c, nc, self.cols);
-                let r1 = (r0 + 1).min(self.rows - 1);
-                let c1 = (c0 + 1).min(self.cols - 1);
-                let top = lerp(self.value(r0, c0), self.value(r0, c1), tc);
-                let bottom = lerp(self.value(r1, c0), self.value(r1, c1), tc);
-                out.push(lerp(top, bottom, tr));
+        let mut at = 0.0;
+        for _ in 0..nr {
+            let (rows, row_weights) = expand_weights(self.rows, at);
+            at += row_step;
+            for (cols, col_weights) in &across {
+                let mut v = 0.0;
+                for (r, wr) in rows.clone().zip(row_weights) {
+                    for (c, wc) in cols.clone().zip(col_weights) {
+                        v += wr * wc * self.value(r, c);
+                    }
+                }
+                out.push(v);
             }
         }
         Ok(self.like(nr, nc, out))
@@ -495,15 +507,21 @@ impl MatrixSheet {
     }
 }
 
-/// For output position `k` of `n` that spans the same range as `old` input positions: the input
-/// index below it and the fraction of the way to the next one.
-fn interp_position(k: usize, n: usize, old: usize) -> (usize, f64) {
-    if n <= 1 || old <= 1 {
-        return (0, 0.0);
+/// The old columns (or rows) a new one of `mexpand` is made of, and their weights, for the position
+/// `at` (0 the first old one, 1 the last) among `n`. With three or more it is the parabola through the
+/// nearest one, never the first or last, and its two neighbours, halfway going up.
+fn expand_weights(n: usize, at: f64) -> (std::ops::Range<usize>, [f64; 3]) {
+    if n <= 1 {
+        return (0..n, [1.0, 0.0, 0.0]);
     }
-    let pos = k as f64 * (old - 1) as f64 / (n - 1) as f64;
-    let i = (pos.floor() as usize).min(old - 1);
-    (i, pos - i as f64)
+    let pos = at * (n - 1) as f64;
+    if n == 2 {
+        return (0..2, [1.0 - pos, pos, 0.0]);
+    }
+    let below = pos.floor();
+    let nearest = (below as usize + usize::from(pos - below >= 0.5)).clamp(1, n - 2);
+    let u = pos - nearest as f64;
+    (nearest - 1..nearest + 2, [u * (u - 1.0) / 2.0, 1.0 - u * u, u * (u + 1.0) / 2.0])
 }
 
 pub(crate) fn lerp(a: f64, b: f64, t: f64) -> f64 {

@@ -385,7 +385,7 @@ fn poisson_rates_with_large_counts_and_a_non_zero_difference() {
 fn cochran_mantel_haenszel_of_four_unequal_layers() {
     let strata: Vec<[[f64; 2]; 2]> = CMH_STRATA.chunks(4).map(|c| [[c[0], c[1]], [c[2], c[3]]]).collect();
     let c = cmh(&strata, 0.05).unwrap();
-    let bd = c.breslow_day.unwrap();
+    let bd = c.breslow_day;
     for (got, want, what) in [
         (c.corrected.statistic, CMH_REF[0], "corrected"),
         (c.corrected.p, CMH_REF[1], "corrected p"),

@@ -1,12 +1,10 @@
-//! Worksheet > Convert to Matrix > Expand (Origin's documented `wexpand2m`, T818): several worksheet rows make one
-//! matrix row, or several worksheet columns make one matrix column. It puts together again a matrix whose rows were
-//! too long for the file they came in. Not measured in Origin; which parts are documented and which are Argos's
-//! choice is in `docs/spec/matrices.md`, section 7n.
+//! Worksheet > Convert to Matrix > Expand (Origin's `wexpand2m`, T818): several worksheet rows make one matrix row, or
+//! several worksheet columns make one matrix column. It puts together again a matrix whose rows were too long for the
+//! file they came in. Measured in Origin (`docs/spec/matrices.md`, section 7n).
 
 use crate::column::{Column, ColumnData};
 use crate::ids::{ColumnId, WindowId};
-use crate::matrix::{MAX_CELLS, MatrixError, MatrixSheet};
-use crate::matrix_convert::{Grid, W2mOptions, matrix_from_grid};
+use crate::matrix::{DEFAULT_RANGE, MAX_CELLS, MatrixError, MatrixSheet};
 use crate::project::{Project, ProjectError};
 
 /// What is joined ("Orientation" in the window, `order` in Origin).
@@ -38,19 +36,17 @@ impl ExpandOrder {
     }
 }
 
-/// Options of [`expand_to_matrix`]; the defaults give what Convert to Matrix > Direct gives.
+/// Options of [`expand_to_matrix`].
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct ExpandOptions {
     /// How many worksheet rows (columns) make one matrix row (column).
     pub factor: usize,
     pub order: ExpandOrder,
-    /// Leave out matrix rows and columns that hold no number at all, as Direct does.
-    pub trim: bool,
 }
 
 impl Default for ExpandOptions {
     fn default() -> Self {
-        ExpandOptions { factor: 1, order: ExpandOrder::Rows, trim: true }
+        ExpandOptions { factor: 1, order: ExpandOrder::Rows }
     }
 }
 
@@ -68,7 +64,7 @@ fn bad_factor(text: &str) -> MatrixError {
     ))
 }
 
-/// The size a conversion gives before empty rows and columns are left out.
+/// The size a conversion gives.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct ExpandShape {
     pub rows: usize,
@@ -106,13 +102,6 @@ pub struct ExpandReport {
     pub shape: ExpandShape,
     /// Text cells of the worksheet: they are missing values in the matrix.
     pub text_cells: usize,
-    /// Matrix rows and columns without a number that were left out.
-    pub rows_left_out: usize,
-    pub cols_left_out: usize,
-    /// Some of them lay between others, so rows (columns) after them moved up (left). The ranges still run from
-    /// the first to the last one kept, as in Direct.
-    pub rows_moved: bool,
-    pub cols_moved: bool,
 }
 
 impl ExpandReport {
@@ -131,92 +120,65 @@ impl ExpandReport {
             1 => out.push("1 text cell became a missing value".into()),
             n => out.push(format!("{n} text cells became missing values")),
         }
-        for (n, moved, what, way) in [
-            (self.rows_left_out, self.rows_moved, "row", "up"),
-            (self.cols_left_out, self.cols_moved, "column", "left"),
-        ] {
-            if n > 0 {
-                let (s, was) = if n == 1 { ("", "was") } else { ("s", "were") };
-                let then = if moved { format!(", so {what}s after a gap moved {way}") } else { String::new() };
-                out.push(format!("{n} matrix {what}{s} without a number {was} left out{then}"));
-            }
-        }
         out
     }
 }
 
-/// The cells that hold text (blank cells do not count).
-fn text_cells(c: &Column) -> usize {
+/// The cells of the rows `rows` that hold text (blank cells do not count).
+fn text_cells(c: &Column, rows: &[usize]) -> usize {
     match &c.data {
         ColumnData::Numeric(_) => 0,
-        ColumnData::Text(v) => v.iter().filter(|t| !t.is_empty()).count(),
-        ColumnData::Mixed { texts, .. } => texts.keys().filter(|&&r| c.data.text_cell(r).is_some()).count(),
+        ColumnData::Text(v) => rows.iter().filter(|&&r| v.get(r).is_some_and(|t| !t.is_empty())).count(),
+        ColumnData::Mixed { .. } => rows.iter().filter(|&&r| c.data.text_cell(r).is_some()).count(),
     }
 }
 
 /// Converts worksheet columns to a matrix sheet in which each matrix row holds [`ExpandOptions::factor`] worksheet
 /// rows end to end, or each matrix column that many worksheet columns one under the other. `columns` go left to
-/// right. Short columns are filled with missing values first, so every cell keeps its place. As in Direct, text is
-/// missing, X and Y count from 1 and the Z labels are those of the first column; with a factor of 1 the result is
-/// Direct's.
+/// right. `shown` are the rows a filter lets through (`None`: all); the others are skipped, as Origin does. Short
+/// columns are filled with missing values first, so every cell keeps its place, and nothing is left out, not even
+/// empty rows and columns. Text is missing, X and Y run from 1 to 10 whatever the size, and there are no labels.
 pub fn expand_to_matrix(
     columns: &[&Column],
+    shown: Option<&[usize]>,
     opts: &ExpandOptions,
     name: &str,
 ) -> Result<(MatrixSheet, ExpandReport), MatrixError> {
-    let (w, n) = (columns.len(), columns.iter().map(|c| c.len()).max().unwrap_or(0));
-    let shape = expand_shape(n, w, opts.factor, opts.order)?;
-    let cols: Vec<&[f64]> = columns.iter().map(|c| c.numeric().unwrap_or(&[])).collect();
-    let cell = |c: usize, r: usize| cols.get(c).and_then(|v| v.get(r)).copied().unwrap_or(f64::NAN);
-    let lines = match opts.order {
-        ExpandOrder::Rows => n,
-        ExpandOrder::Columns => w,
+    let (w, factor) = (columns.len(), opts.factor);
+    let longest = columns.iter().map(|c| c.len()).max().unwrap_or(0);
+    let from: Vec<usize> = match shown {
+        Some(rows) => rows.iter().copied().filter(|&r| r < longest).collect(),
+        None => (0..longest).collect(),
     };
-    // A factor above the number of rows (columns) only adds empty cells at the end, which the trim leaves out.
-    let factor = if opts.trim { opts.factor.min(lines) } else { opts.factor };
-    let (rows, mcols, values) = match opts.order {
+    let n = from.len();
+    let shape = expand_shape(n, w, factor, opts.order)?;
+    let cols: Vec<&[f64]> = columns.iter().map(|c| c.numeric().unwrap_or(&[])).collect();
+    let cell = |c: usize, r: usize| cols.get(c).and_then(|v| v.get(from[r])).copied().unwrap_or(f64::NAN);
+    let mut values = Vec::with_capacity(shape.rows * shape.cols);
+    match opts.order {
         ExpandOrder::Rows => {
-            let (rows, mcols) = (n.div_ceil(factor), w * factor);
             // Joining rows end to end is reading the worksheet row by row.
-            let mut v = Vec::with_capacity(rows * mcols);
             for r in 0..n {
-                v.extend((0..w).map(|c| cell(c, r)));
+                values.extend((0..w).map(|c| cell(c, r)));
             }
-            v.resize(rows * mcols, f64::NAN);
-            (rows, mcols, v)
+            values.resize(shape.rows * shape.cols, f64::NAN);
         }
         ExpandOrder::Columns => {
-            let (rows, mcols) = (n * factor, w.div_ceil(factor));
-            let mut v = Vec::with_capacity(rows * mcols);
             for k in 0..factor {
                 for r in 0..n {
-                    v.extend((0..mcols).map(|g| cell(g * factor + k, r)));
+                    values.extend((0..shape.cols).map(|g| cell(g * factor + k, r)));
                 }
             }
-            (rows, mcols, v)
         }
-    };
-    let one_to = |n: usize| (1..=n).map(|k| k as f64).collect::<Vec<f64>>();
-    let grid = Grid { rows, cols: mcols, xs: one_to(mcols), ys: one_to(rows), values };
-    let direct = W2mOptions { trim: opts.trim, ..W2mOptions::default() };
-    let m = matrix_from_grid(grid, columns.first().copied(), &direct, name)?;
-    // The coordinates count from 1, so a range is as long as the rows (columns) from the first to the last kept.
-    let gaps = |from: f64, to: f64, kept: usize| (to - from) as usize + 1 > kept;
-    let report = ExpandReport {
-        options: *opts,
-        shape,
-        text_cells: columns.iter().map(|c| text_cells(c)).sum(),
-        rows_left_out: shape.rows - m.rows,
-        cols_left_out: shape.cols - m.cols,
-        rows_moved: gaps(m.y_from, m.y_to, m.rows),
-        cols_moved: gaps(m.x_from, m.x_to, m.cols),
-    };
-    Ok((m, report))
+    }
+    let m = MatrixSheet::from_values(name, 0, shape.rows, shape.cols, values, DEFAULT_RANGE, DEFAULT_RANGE)?;
+    let text_cells = columns.iter().map(|c| text_cells(c, &from)).sum();
+    Ok((m, ExpandReport { options: *opts, shape, text_cells }))
 }
 
 impl Project {
     /// Convert to Matrix > Expand: makes a new matrix book from columns of a worksheet (every column with no
-    /// `columns`) and returns its id. The book's long name is the workbook's.
+    /// `columns`) and returns its id. Rows that the sheet's filter hides are skipped. The book's long name is the workbook's.
     pub fn worksheet_expand_to_matrix(
         &mut self,
         book: WindowId,
@@ -225,7 +187,9 @@ impl Project {
         opts: &ExpandOptions,
     ) -> Result<(WindowId, ExpandReport), ProjectError> {
         let (cols, long) = self.columns_to_convert(book, sheet, columns)?;
-        let (m, report) = expand_to_matrix(&cols, opts, "MSheet1")?;
+        let longest = cols.iter().map(|c| c.len()).max().unwrap_or(0);
+        let shown = self.workbook(book).and_then(|b| b.sheets.get(sheet)?.shown_rows(longest));
+        let (m, report) = expand_to_matrix(&cols, shown.as_deref(), opts, "ExpandMat1")?;
         Ok((self.adopt_matrix_book(&long, vec![m]), report))
     }
 }

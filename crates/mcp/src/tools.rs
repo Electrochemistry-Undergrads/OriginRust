@@ -423,7 +423,7 @@ impl Ctx<'_> {
 
 fn new_project(s: &mut Ctx, a: &Value) -> Res {
     let _: Empty = args(a)?;
-    *s.project = Project::new();
+    *s.project = Project::made_now();
     s.session.path = None;
     s.session.foreign.clear();
     s.session.suggested.clear();
@@ -1863,9 +1863,7 @@ fn fit_spec(a: &FitArgs, project: &Project, fdf: Option<PathBuf>) -> Result<FitS
     if let Some(l) = a.band_level {
         spec.level = l;
     }
-    if let Some(n) = a.max_iterations {
-        spec.max_iterations = n;
-    }
+    spec.max_iterations = a.max_iterations;
     if let Some(t) = a.tolerance {
         spec.tolerance = t;
     }

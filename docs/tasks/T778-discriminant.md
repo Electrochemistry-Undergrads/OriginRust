@@ -26,7 +26,8 @@ atypicality indices against numpy and scipy (`crates/calc/tests/discriminant_ref
 Menu, window, `argos analyze discriminant`, MCP `analyze` tool `discriminant`. Spec: statistics.md section 56.
 The chosen columns are the variables and, last, the group; `--y` (MCP `columns`) is required. The window has a Group
 for Training Data list, at first the last chosen text column, else the last chosen column. With nothing selected the
-window takes every Y and Label column, so an X column such as the first column of an imported table has to be selected.
+window takes every Y, Label and text column, so a numeric X column such as the first column of an imported table has
+to be selected.
 Numeric group values are compared exactly, not rounded as printed numbers are; the same function serves Kaplan-Meier,
 life distributions, random forest, qPCR, stability, western blot and capability, so their group names changed for
 values with more than four significant digits.

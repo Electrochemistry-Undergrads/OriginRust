@@ -3746,7 +3746,8 @@ for the places where the algorithm page has slips. Code: `calc/src/discriminant.
 
 **Input.** The chosen columns are the training variables, then the group column (text or numbers); the command line
 and MCP have no default columns. The window has Group for Training Data (at first the last chosen column that holds
-text, else the last chosen one); every other chosen column is a variable. Numeric groups are told apart by their exact
+text, else the last chosen one); every other chosen column is a variable. With nothing selected the window
+takes every Y, Label and text column. Numeric groups are told apart by their exact
 values (15 significant digits, whole numbers in full), so dates and lot numbers stay separate groups. A row with a
 missing group or value is left out (listwise). Groups are in the order they first appear (tutorial tables). Test data:
 one column per variable, their own rows (`--test`, `--test-rows`; the command line matches the columns in the order

@@ -7535,7 +7535,10 @@ impl ArgosApp {
                 // The response (last) may be a text column of classes, which an import makes a Label column: every
                 // Y and Label column of the sheet, in order (T377).
                 let all = project.workbook(book).and_then(|b| b.sheets.get(sheet)).map(|s| &s.columns);
-                let wanted = |c: &&argos_core::Column| matches!(c.designation, Designation::Y | Designation::Label);
+                // Discriminant Analysis chooses its group in the window, so a text group may be the X column (T778).
+                let text = |c: &argos_core::Column| kind == AnalysisKind::Discriminant && !c.data.is_numeric();
+                let wanted =
+                    |c: &&argos_core::Column| matches!(c.designation, Designation::Y | Designation::Label) || text(c);
                 all.map(|c| c.iter().filter(wanted).map(|c| c.id).collect()).unwrap_or_default()
             } else {
                 project.default_plot_columns(book, sheet, Template::Line)

@@ -66,7 +66,7 @@ fn the_window_takes_the_group_column_from_its_own_list() {
     let combo = |h: &Harness<'static, ArgosApp>, shown: &str| {
         h.query(By::new().role(egui::accesskit::Role::ComboBox).value(shown)).is_some()
     };
-    // Nothing selected: the Y and Label columns, among them the text column.
+    // Nothing selected: the Y and Label columns, and the text column although it is the X column.
     assert!(combo(&h, "A  Species"));
     h.get(By::new().role(egui::accesskit::Role::ComboBox).value("A  Species")).click();
     settle(&mut h);

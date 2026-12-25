@@ -4,7 +4,9 @@
 //! `docs/spec/expression-language.md`, section 3.
 
 use crate::convert::{self, Conv};
+use crate::date_fn::DateFn;
 use crate::funcs::NA;
+use crate::match_fn::{MatchFn, value_of};
 
 /// The result of a formula in one row: a number (NaN is a missing value) or a text.
 #[derive(Debug, Clone, PartialEq)]
@@ -74,6 +76,10 @@ pub(crate) enum StrFn {
     Token,
     /// Number systems and units (`base`, `hex2dec`, `convert`, ..., T785).
     Conv(Conv),
+    /// Date functions that take or give text (T809).
+    Date(DateFn),
+    /// Search and test functions (T809).
+    Match(MatchFn),
     /// Internal lowering of %([Book]Sheet,column,row[,format]); evaluated against the host.
     WorksheetCell,
 }
@@ -84,7 +90,8 @@ impl StrFn {
         match self {
             StrFn::Left | StrFn::Right | StrFn::Exact => (2, 2),
             StrFn::Mid | StrFn::Find | StrFn::Search | StrFn::Compare => (2, 3),
-            StrFn::Len | StrFn::Upper | StrFn::Lower | StrFn::Trim | StrFn::Value | StrFn::Char | StrFn::Code => (1, 1),
+            StrFn::Len | StrFn::Upper | StrFn::Lower | StrFn::Char | StrFn::Code => (1, 1),
+            StrFn::Trim | StrFn::Value => (1, 2),
             StrFn::Replace => (4, 4),
             StrFn::Substitute => (3, 4),
             StrFn::Text | StrFn::Format => (1, 2),
@@ -92,6 +99,8 @@ impl StrFn {
             StrFn::NumExtract | StrFn::NumBreak => (1, 3),
             StrFn::Token => (2, 2),
             StrFn::Conv(c) => c.arity(),
+            StrFn::Date(d) => d.arity(),
+            StrFn::Match(m) => m.arity(),
         }
     }
 }
@@ -101,6 +110,8 @@ impl StrFn {
     pub(crate) fn returns_text(self) -> bool {
         match self {
             StrFn::Conv(c) => c.returns_text(),
+            StrFn::Date(d) => d.returns_text(),
+            StrFn::Match(m) => m.returns_text(),
             StrFn::Len
             | StrFn::Find
             | StrFn::Search
@@ -120,6 +131,9 @@ impl StrFn {
             StrFn::Text | StrFn::Format => i > 0,
             StrFn::Char => false,
             StrFn::Conv(c) => c.text_arg(i),
+            StrFn::Date(d) => d.text_arg(i),
+            StrFn::Match(m) => m.text_arg(i),
+            StrFn::Trim | StrFn::Value => i == 0,
             StrFn::Left | StrFn::Right | StrFn::Mid => i == 0,
             StrFn::Replace => i == 0 || i == 3,
             StrFn::Substitute => i < 3,
@@ -214,6 +228,8 @@ pub(crate) fn apply(f: StrFn, args: Vec<Value>) -> Value {
     let flag = |v: Option<&Value>, default: bool| v.map_or(default, |v| v.number() != 0.0 && !v.number().is_nan());
     match f {
         StrFn::Conv(c) => convert::apply(c, &args),
+        StrFn::Date(d) => d.apply(&args),
+        StrFn::Match(m) => m.apply(&args),
         StrFn::Char => {
             // Origin drops the fraction (measured: `char(66.5)` is B). The documented range is
             // 1..65535; other numbers and lone surrogate code points give empty text.
@@ -233,13 +249,10 @@ pub(crate) fn apply(f: StrFn, args: Vec<Value>) -> Value {
                 Value::Num(x) => Value::Text(format_number(*x, fmt.as_deref().unwrap_or("*"))),
             }
         }
+        // The second argument, `decimal`, is the current help's; see `value_of`.
         StrFn::Value => match &args[0] {
             Value::Num(x) => Value::Num(*x),
-            Value::Text(s) => Value::Num(if s.is_empty() {
-                0.0
-            } else {
-                s.trim().parse::<f64>().ok().filter(|v| v.is_finite()).unwrap_or(NA)
-            }),
+            Value::Text(s) => Value::Num(value_of(s, args.get(1).map(|_| flag(args.get(1), false)))),
         },
         _ => {
             let mut it = args.into_iter();
@@ -269,7 +282,17 @@ pub(crate) fn apply(f: StrFn, args: Vec<Value>) -> Value {
                 // One character for one, as Origin: the sharp s and the micro sign stay (measured).
                 StrFn::Upper => Value::Text(s.chars().map(upper_char).collect()),
                 StrFn::Lower => Value::Text(s.to_lowercase()),
-                StrFn::Trim => Value::Text(s.trim().to_string()),
+                // OriginLab's page: n = 0 leaves one space between words, n = 1 takes all of them out.
+                StrFn::Trim => {
+                    let all = flag(rest.first(), false);
+                    let mut out = String::with_capacity(s.len());
+                    for c in s.trim().chars() {
+                        if c != ' ' || !all && !out.ends_with(' ') {
+                            out.push(c);
+                        }
+                    }
+                    Value::Text(out)
+                }
                 StrFn::Find | StrFn::Search => {
                     let (hay, needle) = if f == StrFn::Search {
                         (s.to_lowercase(), text_arg(0).to_lowercase())
@@ -342,7 +365,14 @@ pub(crate) fn apply(f: StrFn, args: Vec<Value>) -> Value {
                 StrFn::NumBreak => {
                     Value::Num(num_break(&s, rest.first().map_or(1.0, Value::number), flag(rest.get(1), false)))
                 }
-                StrFn::Text | StrFn::Format | StrFn::Value | StrFn::Char | StrFn::Conv(_) | StrFn::WorksheetCell => {
+                StrFn::Text
+                | StrFn::Format
+                | StrFn::Value
+                | StrFn::Char
+                | StrFn::Conv(_)
+                | StrFn::Date(_)
+                | StrFn::Match(_)
+                | StrFn::WorksheetCell => {
                     unreachable!("handled above or by the worksheet evaluator")
                 }
             }

@@ -1142,6 +1142,28 @@ mod tests {
         assert_eq!(p.numeric(d).unwrap(), [108.0; 4]);
     }
 
+    /// T808: conditions and `lookup` options on a text column; texts compare without case unless asked.
+    #[test]
+    fn conditions_and_lookup_options_on_text_columns() {
+        let mut p = Project::new();
+        let book = p.add_workbook("");
+        let col = |p: &mut Project, d: ColumnData| p.add_column(book, 0, Designation::Y, d).unwrap();
+        let towns = ["Boston", "Austin", "boston", ""].map(String::from).to_vec();
+        col(&mut p, ColumnData::text(towns));
+        col(&mut p, ColumnData::numeric(vec![1.0, 2.0, 4.0, 8.0]));
+        let c = col(&mut p, ColumnData::numeric(vec![]));
+        for (formula, want) in [
+            ("countif(col(A), \"boston\")", 2.0),
+            ("countif(col(A), \"!='boston'\")", 1.0),
+            ("countif(col(B), \"col(A)=='Austin'\")", 1.0),
+            ("lookup(\"BOSTON\", col(A), col(B), 2)", 1.0),
+            ("lookup(\"boston\", col(A), col(B), 2, 1)", 4.0),
+        ] {
+            p.set_column_values(c, formula, None).unwrap();
+            assert_eq!(p.numeric(c).unwrap()[0], want, "{formula}");
+        }
+    }
+
     #[test]
     fn an_absurd_end_row_is_refused_without_allocating() {
         let (mut p, _, _, c) = sample();

@@ -580,6 +580,11 @@ pub(crate) fn column_result(f: &ColumnFn, args: &[Node]) -> bool {
     f.vector && (f.flex.is_empty() || f.flex.iter().any(|&k| args.get(k).is_some_and(reads_whole_column)))
 }
 
+/// Parses the text of a condition, in which a text may also stand in single quotes (`col(A)=='x'`).
+fn parse_condition(text: &str) -> Result<Node, ExprError> {
+    parse_root(text).or_else(|e| parse_root(&text.replace('\'', "\"")).map_err(|_| e))
+}
+
 /// The condition text of `countif` and the like as an expression over the rows of `column`: a condition that compares
 /// (`col(A)>5 && col(A)<10`), a comparison of the column's value (`>5`, `!=2`, `<>146`, `=F` with column F), a
 /// number or a text to be equal to.
@@ -606,7 +611,7 @@ fn condition(text: &str, column: &Node, pos: usize) -> Result<Node, ExprError> {
         (">", BinOp::Gt),
     ];
     if let Some((rest, op)) = operators.iter().find_map(|(s, op)| text.strip_prefix(s).map(|r| (r.trim(), *op))) {
-        let rhs = match parse_root(rest) {
+        let rhs = match parse_condition(rest) {
             Ok(node) => match &node.kind {
                 // A bare name is a column, as in `=F`.
                 Kind::Var { name, .. } if !name.eq_ignore_ascii_case("i") => {
@@ -618,7 +623,7 @@ fn condition(text: &str, column: &Node, pos: usize) -> Result<Node, ExprError> {
         };
         return compare(op, rhs);
     }
-    match parse_root(text) {
+    match parse_condition(text) {
         Ok(node) => match &node.kind {
             Kind::Binary(
                 BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge | BinOp::Eq | BinOp::Ne | BinOp::And | BinOp::Or,

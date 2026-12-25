@@ -138,7 +138,8 @@ method is 0, others give missing; `median-arity2`), `diff(vd, n)` (1 to 4 pad; a
 
 **Conditions.** The text in quotes is parsed with the formula, so its columns are dependencies. It is a full condition
 (`"col(A)>5 && col(A)<10"`), a comparison with the row's value (`">5"`, `"!=2"`, `"<>146"`, `"=F"` for column F), a
-number, or a text (`"boston"`, `"'F'"`; texts compare without case). It is tried row by row; a row with neither a number
+number, or a text (`"boston"`, `"'F'"`; texts compare without case). After a comparison sign a bare word is a column
+(as the page's `=F`), so a text there is quoted: `"!='boston'"`. Inside a full condition a text may stand in single quotes (`"col(B)=='Austin'"`). It is tried row by row; a row with neither a number
 nor a text in the function's column is never counted. Elsewhere in the condition a missing value compares as in any
 formula.
 

@@ -113,7 +113,7 @@ Display options for Numeric and Text & Numeric:
 | Display mode: Decimal | normal notation; switches to scientific automatically for values below 1e-3 or above 1e6 (thresholds adjustable) | default |
 | Scientific | exponent form such as 1E3 | |
 | Engineering | metric suffix (1k, 1.0M), case sensitive | |
-| Custom | user-defined formats saved in the project | |
+| Custom | user-defined formats saved in the project. Argos (T810): Display > Custom Display with a Custom Format box; the strings are those of expression-language.md "Custom numeric formats"; the cell keeps its number and editing shows it | |
 | Digits mode | default digits from the global setting; or set decimal places (n digits after the point); or significant digits | default digits; if blank, 5 decimal places for double |
 | digits value | LabTalk `digits`, `digitMode`; -3 = "free format" in the old worksheet command | |
 

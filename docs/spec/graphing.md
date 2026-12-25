@@ -295,7 +295,7 @@ Observed themes: "Ticks All In" sets major=minor=1; "Ticks All Out" 2; "Ticks YL
 |---|---|---|
 | show | per axis | bottom/left on |
 | type | numeric; text from dataset; time; date; month; day of week; column name or label; tick-indexed dataset; categorical; tick-indexed string | numeric |
-| numeric display | decimal (1000 or 1,000); scientific (10^3 or 1E3); engineering (k, M, G, T, m, u, n, p, f); custom format | decimal |
+| numeric display | decimal (1000 or 1,000); scientific (10^3 or 1E3); engineering (k, M, G, T, m, u, n, p, f); custom format (Argos: Display > Custom, T810, expression-language.md "Custom numeric formats"; also on log axes; a raised exponent is drawn as superscript text; a date format makes round time ticks) | decimal |
 | decimal places | integer, or auto | auto |
 | display units | one shared power-of-ten (10^2..10^6, 10^-2..10^-6, custom) | off |
 | divide by factor | all labels divided; expressions allowed | 1 |

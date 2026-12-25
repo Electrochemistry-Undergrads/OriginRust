@@ -1,0 +1,47 @@
+# T810: Custom numeric formats
+
+**Status:** done 2026-12-25.
+**Size:** L.
+
+## Goal
+
+Origin's format strings in Column Properties, in the tick labels of an axis, in `text()` and in the import of projects.
+Before, only digit codes (`.2`, `*3`, `S.2`, `E*3`) were kept on import and `text()` gave the general form for the rest.
+
+## Origin facts
+
+- OriginLab's published page "Custom Numeric Formats" (labtalk/ref/origin-formats) with one worked result per code.
+- Date and time letters: labtalk/ref/date-and-time-format-specifiers.
+- Origin's measured numbers (suite `expr_text`): `##`, `#.##`, `S*3`, `S.2`, `E.2`, `*0`, `*16`, `.15`, `%`, `0.00`,
+  `abc`.
+
+## How it was checked
+
+- `crates/expr/src/numfmt/tests.rs`: every example of the page. One differs: the page prints 26 seconds for a time that
+  is 18:04:36.58 (Argos writes 37, and `:36:58` with `##`). The page's raised exponents are plain characters in its text
+  copy. The fractions are compared with Python's `Fraction.limit_denominator` on 40 random values.
+- `expr_text`: the cases that waited for custom formats now pass. Left as known: `.15` (some 17th digits) and `D*3`
+  (Origin writes a control character).
+- Save and load of `.argos`, a made column record of the import, an SVG with tick labels in pi and percent, two UI tests,
+  an MCP formula. Pictures of a sheet and a graph in the app.
+
+## What it does now
+
+- Column Properties: Display > Custom Display, a Custom Format box with a sample. A string that cannot be read shows why
+  and OK does not close the window.
+- Axis dialog, Tick Labels: Display > Custom. An unreadable string shows why and the last good format stays.
+- `text()` and `format()` take every form. Formulas are how the CLI and MCP use them; neither sets column or axis
+  formats.
+- The project stores the string. An `.opju` column keeps its custom format; an unreadable one gives General and a
+  warning. An older Argos build cannot open a project that uses a custom format.
+- The number writers (rounding, scientific, engineering) moved from `argos-core` to `crates/expr/src/digits.rs`, so
+  that both share them. Engineering of a subnormal number no longer panics.
+- The app adds egui's fixed-width font as a last fallback, for the raised minus sign where Segoe UI is not installed.
+
+## What is left
+
+- Export to `.opj` does not write a custom format (a tick label one is named in the export notes).
+- Column alignment `.n?,` is refused. A `pi` column takes typed values as they are, not as multiples of pi.
+- Custom Display of the Time and Date formats of Column Properties (use `D<format>` under Numeric).
+- Not measured: see the list in `docs/spec/expression-language.md`, "Custom numeric formats". Also how Origin draws
+  the tick labels of each form (only the worksheet results are published).

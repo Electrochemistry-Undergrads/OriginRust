@@ -143,6 +143,9 @@ pub enum AnalysisKind {
     Correlation,
     /// Statistics > Descriptive Statistics > Statistics on Rows.
     RowStatistics,
+    /// Two-Sample and Pair-Sample t-test on Rows (T790).
+    RowTTest,
+    RowTTestPaired,
     /// Statistics > Descriptive Statistics > Grubbs Test and Dixon's Q-test.
     Grubbs,
     Dixon,
@@ -345,6 +348,8 @@ impl AnalysisKind {
             AnalysisKind::KruskalWallis => "Kruskal-Wallis ANOVA...",
             AnalysisKind::Correlation => "Correlation Coefficient...",
             AnalysisKind::RowStatistics => "Statistics on Rows...",
+            AnalysisKind::RowTTest => "Two-Sample t-test on Rows...",
+            AnalysisKind::RowTTestPaired => "Pair-Sample t-test on Rows...",
             AnalysisKind::Grubbs => "Grubbs Test...",
             AnalysisKind::Dixon => "Dixon's Q-test...",
             AnalysisKind::SignTest => "Paired Sample Sign Test...",
@@ -469,6 +474,8 @@ impl AnalysisKind {
             "kruskal" => AnalysisKind::KruskalWallis,
             "corr" => AnalysisKind::Correlation,
             "rowstats" => AnalysisKind::RowStatistics,
+            "rowttest2" => AnalysisKind::RowTTest,
+            "rowttestpair" => AnalysisKind::RowTTestPaired,
             "grubbs" => AnalysisKind::Grubbs,
             "dixon" => AnalysisKind::Dixon,
             "sign" => AnalysisKind::SignTest,
@@ -1048,6 +1055,7 @@ pub struct AnalysisDialog {
     bin2d: super::bin2d_options::Bin2dState,
     /// Partial correlation and three-way ANOVA windows.
     partcorr: super::stats3_options::PartCorrState,
+    row_ttest: super::row_ttest::RowTTestState,
     anova3: super::stats3_options::Anova3State,
     /// The added tables of the one-way and two-way ANOVA, and the input form of the one-way (T773).
     anova: super::anova_options::AnovaState,
@@ -1674,6 +1682,9 @@ impl AnalysisDialog {
             super::rm_options::RmState::new(kind == AnalysisKind::RmAnova2, &chosen, sheet_columns.len())
         };
         let anova = super::anova_options::AnovaState::new(sheet, &columns);
+        let row_ttest = super::row_ttest::RowTTestState::new(
+            &columns.iter().filter_map(|id| sheet_columns.iter().position(|(c, _)| c == id)).collect::<Vec<_>>(),
+        );
         let mut manip = super::manip_options::ManipOptions::new(x_lo, x_hi);
         manip.group.set_input(project, &columns, &sheet_columns);
         let mut dialog = AnalysisDialog {
@@ -1771,6 +1782,7 @@ impl AnalysisDialog {
             curves: Default::default(),
             bin2d: Default::default(),
             partcorr: Default::default(),
+            row_ttest,
             anova3,
             anova,
             xyz,
@@ -2772,6 +2784,8 @@ impl AnalysisDialog {
             }),
             AnalysisKind::KruskalWallis => Tool::KruskalWallis(KruskalWallisSpec { alpha: self.stats.alpha }),
             AnalysisKind::RowStatistics => Tool::RowStatistics(self.stats.rows),
+            AnalysisKind::RowTTest => Tool::RowTTest(self.row_ttest.spec(false)),
+            AnalysisKind::RowTTestPaired => Tool::RowTTest(self.row_ttest.spec(true)),
             AnalysisKind::Grubbs => Tool::Grubbs(OutlierSpec { alpha: self.stats.alpha }),
             AnalysisKind::Dixon => Tool::Dixon(OutlierSpec { alpha: self.stats.alpha }),
             AnalysisKind::SignTest => Tool::SignTest(SignTestSpec { tail: self.stats.tail, alpha: self.stats.alpha }),
@@ -2819,6 +2833,8 @@ impl AnalysisDialog {
             self.rm.picked(&self.sheet_columns)?
         } else if self.kind == AnalysisKind::Crosstab {
             self.stats.cross.picked(&self.sheet_columns)?
+        } else if matches!(self.kind, AnalysisKind::RowTTest | AnalysisKind::RowTTestPaired) {
+            self.row_ttest.picked(&self.sheet_columns)?
         } else {
             let mut columns = self.columns.clone();
             if self.kind == AnalysisKind::Discriminant {
@@ -3774,6 +3790,8 @@ impl AnalysisDialog {
                 }
             }
             AnalysisKind::RowStatistics => super::descriptive_options::row_quantities(ui, &mut self.stats.rows),
+            AnalysisKind::RowTTest => self.row_ttest.ui(ui, &self.sheet_columns, false),
+            AnalysisKind::RowTTestPaired => self.row_ttest.ui(ui, &self.sheet_columns, true),
             AnalysisKind::Correlation => {
                 let st = &mut self.stats;
                 ui.horizontal(|ui| {
@@ -4017,6 +4035,8 @@ impl AnalysisDialog {
             AnalysisKind::KruskalWallis => "kwanova",
             AnalysisKind::Correlation => "corrcoef",
             AnalysisKind::RowStatistics => "rowstats",
+            AnalysisKind::RowTTest => "rowttest2",
+            AnalysisKind::RowTTestPaired => "rowttestpair",
             AnalysisKind::Grubbs => "grubbs",
             AnalysisKind::Dixon => "qtest",
             AnalysisKind::SignTest => "sign2",
@@ -4155,6 +4175,8 @@ impl AnalysisDialog {
             AnalysisKind::SignedRankPaired => "Test the difference of two paired samples by signed ranks",
             AnalysisKind::KruskalWallis => "Compare several samples by their ranks",
             AnalysisKind::RowStatistics => "Descriptive statistics of each row across the chosen columns",
+            AnalysisKind::RowTTest => "A two-sample t-test of every row: one range of columns against another",
+            AnalysisKind::RowTTestPaired => "A pair-sample t-test of every row: the columns of two ranges as pairs",
             AnalysisKind::Grubbs => "Test the value farthest from the mean for being an outlier",
             AnalysisKind::Dixon => "Test the lowest or highest value for being an outlier (3 to 10 numbers)",
             AnalysisKind::SignTest => "Test two paired samples by the signs of their differences",
@@ -4332,6 +4354,7 @@ impl AnalysisDialog {
             AnalysisKind::SignedRank | AnalysisKind::SignedRankPaired => "Both p-values in a new sheet",
             AnalysisKind::KruskalWallis => "Mean ranks, the chi-square statistic and its p-value in a new sheet",
             AnalysisKind::RowStatistics => "New columns behind the last chosen column",
+            AnalysisKind::RowTTest | AnalysisKind::RowTTestPaired => "New columns at the end of the sheet",
             AnalysisKind::Grubbs | AnalysisKind::Dixon => {
                 "The suspect value, its row, the statistic and the verdict in a new sheet"
             }
@@ -4557,6 +4580,11 @@ impl AnalysisDialog {
         }
         if self.kind == AnalysisKind::Anova {
             self.anova.pick(sheet, &columns);
+        }
+        if matches!(self.kind, AnalysisKind::RowTTest | AnalysisKind::RowTTestPaired) {
+            let chosen: Vec<usize> =
+                columns.iter().filter_map(|id| self.sheet_columns.iter().position(|(c, _)| c == id)).collect();
+            self.row_ttest.choose(&chosen);
         }
         self.manip.group.set_input(project, &columns, &self.sheet_columns);
         self.columns = columns;
@@ -4828,6 +4856,8 @@ impl AnalysisDialog {
                 | AnalysisKind::RmAnova2
                 | AnalysisKind::PartialCorr
                 | AnalysisKind::GraphSummary
+                | AnalysisKind::RowTTest
+                | AnalysisKind::RowTTestPaired
         ) || (self.kind == AnalysisKind::Anova && self.anova.indexed)
         {
             return;

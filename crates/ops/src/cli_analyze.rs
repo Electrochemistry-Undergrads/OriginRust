@@ -1367,6 +1367,38 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             }
             (target, Job::Tool(Tool::RowStatistics(spec)))
         }
+        AnalyzeTool::Rowttest { mut target, second, paired, variance, show, mean, tail } => {
+            if target.y.is_empty() {
+                bail!("name the columns of the first group with --y and those of the second with --second");
+            }
+            let mut outputs = analysis::RowTTestOutputs::NONE;
+            for name in &show {
+                match name.trim().to_ascii_lowercase().as_str() {
+                    "t" => outputs.t = true,
+                    "df" => outputs.df = true,
+                    "p" => outputs.p = true,
+                    "sig" => outputs.significant = true,
+                    other => bail!("unknown output {other:?}; use t, df, p, sig"),
+                }
+            }
+            let only = |which: RowVarianceArg| {
+                if paired || variance == RowVarianceArg::Both || variance == which {
+                    outputs
+                } else {
+                    analysis::RowTTestOutputs::NONE
+                }
+            };
+            let spec = analysis::RowTTestSpec {
+                first: target.y.len(),
+                paired,
+                difference: mean,
+                tail: tail_of(tail),
+                pooled: only(RowVarianceArg::Pooled),
+                welch: only(RowVarianceArg::Welch),
+            };
+            target.y.extend(second);
+            (target, Job::Tool(Tool::RowTTest(spec)))
+        }
         AnalyzeTool::Grubbs { target, alpha } => (target, Job::Tool(Tool::Grubbs(analysis::OutlierSpec { alpha }))),
         AnalyzeTool::Dixon { target, alpha } => (target, Job::Tool(Tool::Dixon(analysis::OutlierSpec { alpha }))),
         AnalyzeTool::Sign { target, tail, alpha } => {

@@ -1291,6 +1291,14 @@ fn the_rank_tests_take_indexed_data_and_compare_pairs() {
     assert!(out.contains("Dunn's test of the 6 pairs (p-values adjusted by Holm)"), "{out}");
     // Infiniti minus GMC: mean rank difference 10.05, Holm p 0.02688.
     assert!(out.contains("Infiniti GMC: mean rank difference 10.05, p = 0.02688, significant"), "{out}");
+    let figure = dir.join("pairs.svg");
+    let plot = ["--comparison-plot", figure.to_str().unwrap()];
+    let args = ["analyze", "kruskal", file, "--indexed", "--y", "maker,mpg", "--dunn", plot[0], plot[1]];
+    let (ok, _, err) = argos(&args);
+    assert!(ok, "{err}");
+    assert!(std::fs::read_to_string(&figure).unwrap().contains("Infiniti"));
+    let (ok, _, err) = argos(&["analyze", "kruskal", file, "--indexed", "--y", "maker,mpg", plot[0], plot[1]]);
+    assert!(!ok && err.contains("--dunn"), "{err}");
     let (ok, out, err) = argos(&["analyze", "mediantest", file, "--indexed", "--y", "maker,mpg", "--dunn"]);
     assert!(ok, "{err}");
     assert!(out.contains("adjusted by Bonferroni") && out.contains("p = 0.03226"), "{out}");

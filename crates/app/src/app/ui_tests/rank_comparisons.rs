@@ -41,6 +41,9 @@ fn kruskal_wallis_reads_a_factor_column_and_runs_dunns_test() {
     assert_eq!(column(&h, "Dunn comparison").text().unwrap()[0], "Infiniti GMC");
     let p = column(&h, "Prob").numeric().unwrap()[0];
     assert!((p - 0.032260150971206575).abs() < 1e-9, "Bonferroni is the default: {p}");
+    // The report offers the Multiple Comparisons Plot of its pairs.
+    let book = project(&h).workbooks().next().unwrap();
+    assert!(project(&h).can_comparison_plot(book.id, book.sheets.len() - 1));
 }
 
 #[test]

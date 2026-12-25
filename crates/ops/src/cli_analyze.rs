@@ -69,6 +69,18 @@ pub fn comparison_plot_request(tool: &AnalyzeTool) -> Result<Option<crate::analy
             }
             (plot, "anova")
         }
+        AnalyzeTool::Kruskal { plot, comparisons, .. } | AnalyzeTool::Mediantest { plot, comparisons, .. } => {
+            if plot.comparison_plot.is_some() && !comparisons.dunn {
+                bail!("--comparison-plot needs the pairwise comparisons: add --dunn");
+            }
+            (plot, "rank test")
+        }
+        AnalyzeTool::Friedman { plot, comparisons, nemenyi, .. } => {
+            if plot.comparison_plot.is_some() && !comparisons.dunn && !nemenyi {
+                bail!("--comparison-plot needs the pairwise comparisons: add --dunn or --nemenyi");
+            }
+            (plot, "Friedman")
+        }
         // Two-sample and paired tests give a multiple comparisons plot, a one-sample test a significance plot (T519).
         AnalyzeTool::Ttest { plot, .. } => (plot, "t-test"),
         AnalyzeTool::Anova2 { plot, comparison, no_interaction, .. } => {
@@ -1430,15 +1442,15 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
         AnalyzeTool::Ks2 { target, tail, indexed, alpha } => {
             (target, Job::Tool(Tool::KsTwoSample(analysis::KsTwoSampleSpec { tail: tail_of(tail), alpha, indexed })))
         }
-        AnalyzeTool::Mediantest { target, indexed, comparisons, alpha } => {
+        AnalyzeTool::Mediantest { target, indexed, comparisons, alpha, .. } => {
             let comparisons = rank_comparisons(&comparisons, false)?;
             (target, Job::Tool(Tool::MedianTest(analysis::MedianTestSpec { alpha, indexed, comparisons })))
         }
-        AnalyzeTool::Friedman { target, indexed, comparisons, nemenyi, alpha } => {
+        AnalyzeTool::Friedman { target, indexed, comparisons, nemenyi, alpha, .. } => {
             let comparisons = rank_comparisons(&comparisons, nemenyi)?;
             (target, Job::Tool(Tool::Friedman(analysis::FriedmanSpec { alpha, indexed, comparisons, nemenyi })))
         }
-        AnalyzeTool::Kruskal { target, indexed, comparisons, alpha } => {
+        AnalyzeTool::Kruskal { target, indexed, comparisons, alpha, .. } => {
             let comparisons = rank_comparisons(&comparisons, false)?;
             (target, Job::Tool(Tool::KruskalWallis(analysis::KruskalWallisSpec { alpha, indexed, comparisons })))
         }

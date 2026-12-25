@@ -1535,12 +1535,14 @@ pub struct AnovaExtraArgs {
     pub power_alpha: f64,
 }
 
-/// The multiple comparisons plot (T64) that a one-way ANOVA with a means comparison or a two-sample t-test can draw.
+/// The multiple comparisons plot (T64) that a one-way ANOVA with a means comparison, a two-sample t-test or a rank test
+/// with its pairwise comparisons can draw.
 #[derive(Args, Debug, Clone)]
 pub struct ComparisonPlotArgs {
     /// Also draw the multiple comparisons plot of the report to this figure file (.png, .svg or .pdf): the groups
     /// with significance brackets between the compared pairs (one-way and two-way ANOVA, two-sample and paired
-    /// t-test), or for a one-sample t-test the significance plot, each column's mark over it and a dashed line at the
+    /// t-test, and Kruskal-Wallis, the median test and Friedman with --dunn or --nemenyi, whose groups are drawn as
+    /// for the ANOVA), or for a one-sample t-test the significance plot, each column's mark over it and a dashed line at the
     /// hypothesized mean. The graph stays in the project (--save).
     #[arg(long, value_name = "OUT")]
     pub comparison_plot: Option<PathBuf>,
@@ -3963,6 +3965,8 @@ pub enum AnalyzeTool {
         indexed: bool,
         #[command(flatten)]
         comparisons: DunnArgs,
+        #[command(flatten)]
+        plot: ComparisonPlotArgs,
         /// Significance level.
         #[arg(long, default_value_t = 0.05)]
         alpha: f64,
@@ -3980,6 +3984,8 @@ pub enum AnalyzeTool {
         /// The Wilcoxon-Nemenyi-McDonald-Thompson test of all pairs of treatments.
         #[arg(long)]
         nemenyi: bool,
+        #[command(flatten)]
+        plot: ComparisonPlotArgs,
         /// Significance level.
         #[arg(long, default_value_t = 0.05)]
         alpha: f64,
@@ -3994,6 +4000,8 @@ pub enum AnalyzeTool {
         indexed: bool,
         #[command(flatten)]
         comparisons: DunnArgs,
+        #[command(flatten)]
+        plot: ComparisonPlotArgs,
         /// Significance level.
         #[arg(long, default_value_t = 0.05)]
         alpha: f64,

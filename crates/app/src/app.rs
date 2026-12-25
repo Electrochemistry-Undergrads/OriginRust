@@ -3582,7 +3582,7 @@ impl ArgosApp {
                         self.comparison_plot = Some(ComparisonPlotDialog::new(book, sheet));
                     }
                     _ => self.warn(
-                        "Open the report sheet of a one-way ANOVA with a means comparison or of a two-sample t-test first.",
+                        "Open the report sheet of a one-way ANOVA or rank test with its comparisons, or of a two-sample t-test, first.",
                     ),
                 }
             }

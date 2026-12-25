@@ -63,6 +63,14 @@ pub struct OperandSpec {
     pub common: bool,
 }
 
+/// A sheet that a tool reads beside its input: of another file, of another book, or of the same book.
+#[derive(Clone, Debug, Default)]
+pub struct SheetSpec {
+    pub file: Option<PathBuf>,
+    pub book: Option<String>,
+    pub sheet: Option<String>,
+}
+
 /// What was asked for. Sorting and filtering change the sheet as a whole; every other tool
 /// works on Y columns.
 pub enum Job {
@@ -112,6 +120,14 @@ pub enum Job {
         normalize: bool,
         circular: bool,
         interval: Option<f64>,
+    },
+    /// Apply IIR Filter; the columns of the filter are looked up once the project is loaded.
+    IirApply {
+        from: SheetSpec,
+        /// Empty: the first columns of the filter's sheet.
+        columns: Vec<String>,
+        structure: analysis::FilterStructure,
+        forward_backward: bool,
     },
     /// FFT of a complex signal; the imaginary column is looked up once the project is loaded.
     Fft {
@@ -257,6 +273,77 @@ pub struct Run {
     pub foreign_inputs: Vec<PathBuf>,
 }
 
+/// The book and sheet that `from` names, next to the input's own; its file is loaded into the project if it has one.
+fn other_sheet(
+    project: &mut Project,
+    book: WindowId,
+    sheet: usize,
+    from: &SheetSpec,
+    read: &ReadSettings,
+    run: &mut Run,
+) -> Result<(WindowId, usize)> {
+    Ok(match &from.file {
+        Some(file) => {
+            let loaded = if is_project(file) {
+                let l = load_project(file)?;
+                run.load_warnings.extend(l.warnings);
+                if l.foreign {
+                    run.foreign_inputs.push(file.clone());
+                }
+                l.project
+            } else {
+                let mut p = Project::new();
+                p.adopt_workbook(read_data_file(file, read)?.workbook);
+                p
+            };
+            let source = pick_book(&loaded, from.book.as_deref())?;
+            let book = loaded.workbook(source).expect("picked above").clone();
+            let id = project.adopt_workbook(book);
+            (id, pick_sheet(project, id, from.sheet.as_deref())?)
+        }
+        None => {
+            let rb = match &from.book {
+                Some(n) => pick_book(project, Some(n))?,
+                None => book,
+            };
+            let rs = match (&from.sheet, rb == book) {
+                (Some(n), _) => pick_sheet(project, rb, Some(n))?,
+                (None, true) => sheet,
+                (None, false) => pick_sheet(project, rb, None)?,
+            };
+            (rb, rs)
+        }
+    })
+}
+
+/// The columns of a filter for Apply IIR Filter.
+fn filter_columns(
+    project: &Project,
+    (book, sheet): (WindowId, usize),
+    names: &[String],
+    structure: analysis::FilterStructure,
+) -> Result<Vec<argos_core::ColumnId>> {
+    let ws = &project.workbook(book).expect("picked by the caller").sheets[sheet];
+    if !names.is_empty() {
+        // Short names come first, so a file with the columns "b" and "a" would give them the other way round.
+        for name in names.iter().map(|n| n.trim()) {
+            let Some(by_short) = ws.column_by_name(name) else { continue };
+            if let Some(by_long) = ws.columns.iter().find(|c| c.long_name == name && c.id != by_short.id) {
+                bail!(
+                    "'{name}' is the short name of column {} of sheet '{}' and the long name of column {}; name the \
+                     filter's columns by other names, or leave the names out to take the first columns",
+                    by_short.short_name,
+                    ws.name,
+                    by_long.short_name
+                );
+            }
+        }
+        return named_columns(project, book, sheet, names);
+    }
+    let (_, most) = structure.columns();
+    Ok(ws.columns.iter().take(most).map(|c| c.id).collect())
+}
+
 /// Finds the reference column (loading its file if one was named) and builds the tool.
 fn math_tool(
     project: &mut Project,
@@ -272,38 +359,12 @@ fn math_tool(
         (None, Some(v)) => analysis::CurveOperand::Constant(v),
         (None, None) => bail!("give the second operand: --value NUMBER or --ref COLUMN"),
         (Some(name), _) => {
-            let (rb, rs) = match &operand.ref_file {
-                Some(file) => {
-                    let loaded = if is_project(file) {
-                        let l = load_project(file)?;
-                        run.load_warnings.extend(l.warnings);
-                        if l.foreign {
-                            run.foreign_inputs.push(file.clone());
-                        }
-                        l.project
-                    } else {
-                        let mut p = Project::new();
-                        p.adopt_workbook(read_data_file(file, read)?.workbook);
-                        p
-                    };
-                    let from = pick_book(&loaded, operand.ref_book.as_deref())?;
-                    let book = loaded.workbook(from).expect("picked above").clone();
-                    let id = project.adopt_workbook(book);
-                    (id, pick_sheet(project, id, operand.ref_sheet.as_deref())?)
-                }
-                None => {
-                    let rb = match &operand.ref_book {
-                        Some(n) => pick_book(project, Some(n))?,
-                        None => book,
-                    };
-                    let rs = match (&operand.ref_sheet, rb == book) {
-                        (Some(n), _) => pick_sheet(project, rb, Some(n))?,
-                        (None, true) => sheet,
-                        (None, false) => pick_sheet(project, rb, None)?,
-                    };
-                    (rb, rs)
-                }
+            let from = SheetSpec {
+                file: operand.ref_file.clone(),
+                book: operand.ref_book.clone(),
+                sheet: operand.ref_sheet.clone(),
             };
+            let (rb, rs) = other_sheet(project, book, sheet, &from, read, run)?;
             analysis::CurveOperand::Reference(named_columns(project, rb, rs, std::slice::from_ref(name))?[0])
         }
     };
@@ -389,6 +450,15 @@ pub fn run_job_to(project: &mut Project, target: &Target, job: Job, output: &ana
             let response = named_columns(project, book, sheet, std::slice::from_ref(&response))?[0];
             Tool::Deconvolution(analysis::DeconvolutionSpec { response, normalize, circular, interval })
         }
+        Job::IirApply { from, columns, structure, forward_backward } => {
+            let named = !columns.is_empty();
+            let at = other_sheet(project, book, sheet, &from, &target.read, &mut run)?;
+            if !named && at == (book, sheet) {
+                bail!("name the filter: --filter-sheet or --filter-file, or its columns with --filter");
+            }
+            let data = filter_columns(project, at, &columns, structure)?;
+            Tool::IirApply(analysis::IirApplySpec { structure, data, forward_backward })
+        }
         Job::ReduceByGroup { mut spec, reference } => {
             if !reference.is_empty() {
                 spec.reference = named_columns(project, book, sheet, &reference)?;
@@ -461,6 +531,9 @@ pub fn run_job_to(project: &mut Project, target: &Target, job: Job, output: &ana
         // The imaginary part belongs to the input; it is not a signal of its own.
         if let Tool::Fft(analysis::FftSpec { imaginary: Some(im), .. }) = &tool {
             found.retain(|c| c != im);
+        }
+        if let Tool::IirApply(spec) = &tool {
+            found.retain(|c| !spec.data.contains(c));
         }
         found
     } else {

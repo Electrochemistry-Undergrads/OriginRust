@@ -412,30 +412,76 @@ fn invert_information(info: &[Vec<f64>], floor: f64) -> Option<Vec<Vec<f64>>> {
     Some(inv)
 }
 
-/// Whether a covariate is, up to `floor`, a linear combination of the others: a Cholesky factorization of the
-/// information matrix in units of its own diagonal, the largest remaining diagonal first. Such a pivot is the share of
-/// a covariate's information that the earlier ones do not explain, the square of what is left of it. A row exchange
-/// as in [`eliminate`] would instead go on with what is left itself, which rounding of the stored values keeps well
-/// above `floor`.
-fn redundant(info: &[Vec<f64>], floor: f64) -> bool {
-    let unit: Vec<f64> = (0..info.len()).map(|i| info[i][i].sqrt()).collect();
-    if unit.iter().any(|u| !(*u > 0.0 && u.is_finite())) {
-        return true;
-    }
-    let mut m: Vec<Vec<f64>> =
-        info.iter().zip(&unit).map(|(r, u)| r.iter().zip(&unit).map(|(v, w)| v / u / w).collect()).collect();
-    let mut left: Vec<usize> = (0..info.len()).collect();
-    while let Some(at) = (0..left.len()).max_by(|&a, &b| m[left[a]][left[a]].total_cmp(&m[left[b]][left[b]])) {
-        let c = left.swap_remove(at);
-        let pivot = m[c][c];
-        if !(pivot > floor && pivot.is_finite()) {
+/// Whether a covariate is a linear combination of the others within the strata as far as the stored values can tell:
+/// what is left of it, case by case, is no more than their rounding. [`invert_information`] alone lets such a remainder
+/// pass beside a third covariate, and a bound on the information matrix that would not also refuses covariates that are
+/// only close to each other (a start and an end time), the more so the more cases there are.
+///
+/// The combination is found by Gram-Schmidt on the columns `scaled` (values over `sizes`) about their stratum means,
+/// the column with the largest share left first; what is left is then worked out from the columns themselves.
+fn redundant_as_stored(
+    x: &[Vec<f64>],
+    scaled: &[Vec<f64>],
+    sizes: &[f64],
+    groups: &[(Vec<usize>, Vec<usize>)],
+) -> bool {
+    let p = sizes.len();
+    let cases: Vec<usize> = groups.iter().flat_map(|(order, _)| order).copied().collect();
+    let dot = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(a, b)| a * b).sum::<f64>();
+    let take = |v: &mut [f64], f: f64, from: &[f64]| v.iter_mut().zip(from).for_each(|(v, q)| *v -= f * q);
+    // The combination of the columns with the weights `w`, about its stratum means (twice, for the digits).
+    let combine = |w: &[f64]| {
+        let mut v: Vec<f64> = cases.iter().map(|&c| dot(&scaled[c], w)).collect();
+        let mut rest = v.as_mut_slice();
+        for (order, _) in groups {
+            let (part, after) = rest.split_at_mut(order.len());
+            for _ in 0..2 {
+                let mean = part.iter().sum::<f64>() / part.len() as f64;
+                part.iter_mut().for_each(|v| *v -= mean);
+            }
+            rest = after;
+        }
+        v
+    };
+    // Each column as what is left of it and the weights that give that.
+    let mut left: Vec<(Vec<f64>, Vec<f64>, f64)> = (0..p)
+        .map(|j| {
+            let w: Vec<f64> = (0..p).map(|k| f64::from(u8::from(k == j))).collect();
+            let v = combine(&w);
+            let length = dot(&v, &v).sqrt();
+            (v, w, length)
+        })
+        .collect();
+    let mut basis: Vec<(Vec<f64>, Vec<f64>)> = Vec::with_capacity(p);
+    let share = |c: &(Vec<f64>, Vec<f64>, f64)| dot(&c.0, &c.0).sqrt() / c.2;
+    while let Some(at) = (0..left.len()).max_by(|&a, &b| share(&left[a]).total_cmp(&share(&left[b]))) {
+        let (mut v, mut w, _) = left.swap_remove(at);
+        for (q, of) in &basis {
+            let along = dot(&v, q);
+            take(&mut w, along, of);
+            take(&mut v, along, q);
+        }
+        let mut v = combine(&w);
+        // What rounding the stored values, and working with them, can leave.
+        let noise: f64 = cases
+            .iter()
+            .map(|&c| {
+                let size = (0..p).map(|k| w[k].abs() * (x[c][k].abs() / sizes[k] + scaled[c][k].abs())).sum::<f64>();
+                (f64::EPSILON * size).powi(2)
+            })
+            .sum::<f64>()
+            .sqrt();
+        let length = dot(&v, &v).sqrt();
+        if !(length > 4.0 * noise && length.is_finite()) {
             return true;
         }
-        for &i in &left {
-            for &j in &left {
-                m[i][j] -= m[i][c] * m[c][j] / pivot;
-            }
+        v.iter_mut().chain(&mut w).for_each(|a| *a /= length);
+        for (other, weights, _) in &mut left {
+            let along = dot(other, &v);
+            take(other, along, &v);
+            take(weights, along, &w);
         }
+        basis.push((v, w));
     }
     false
 }
@@ -701,7 +747,8 @@ pub fn cox_to_tolerance(
     let mut settled: Option<(Vec<f64>, f64, Vec<Vec<f64>>)> = None;
     // Redundant covariates leave a pivot of rounding size at b = 0. Later an information matrix may come as close to
     // singular as a steep fit makes it.
-    if redundant(&i0, 16.0 * f64::EPSILON * n as f64) {
+    invert_information(&i0, 16.0 * f64::EPSILON * n as f64).ok_or(CoxError::NoConvergence)?;
+    if redundant_as_stored(x, &scaled, &sizes, &groups) {
         return Err(CoxError::NoConvergence);
     }
     for _ in 0..100 {
@@ -1047,6 +1094,12 @@ mod tests {
                 let r = cox_to_tolerance(&x, &t, &[true; 60], &[0; 60], 0.95, Ties::Breslow, tolerance);
                 assert_eq!(r.map(|c| (c.coefficients, c.se)), Err(CoxError::NoConvergence), "offset {offset}");
             }
+            // Nor where the strata shift the copy.
+            let strata: Vec<usize> = (0..60).map(|i| i % 3).collect();
+            let shifted: Vec<Vec<f64>> =
+                x.iter().zip(&strata).map(|(r, s)| vec![r[0], r[1] + 1000.0 * *s as f64, r[2]]).collect();
+            let r = cox_stratified(&shifted, &t, &[true; 60], &strata, 0.95, Ties::Breslow);
+            assert_eq!(r.map(|c| c.coefficients), Err(CoxError::NoConvergence), "offset {offset}");
             // Without the copy the other two are fitted.
             let own: Vec<Vec<f64>> = x.iter().map(|r| vec![r[1], r[2]]).collect();
             assert!(cox(&own, &t, &[true; 60], 0.95).is_ok(), "offset {offset}");

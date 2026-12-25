@@ -34,9 +34,17 @@ redundant but for the rounding of their stored values were fitted with meaningle
 - The log-rank test of hundreds of groups costs the square of the groups at every event time (the Kaplan-Meier report
   with 500 groups takes about a second).
 
+- Older than this task: with covariates that are nearly but not exactly redundant (a year, its square and its cube,
+  2000 to 2024), Newton's method can stop because no step raises the likelihood, far from the maximum, and the iterate
+  is reported without a warning (likelihood-ratio statistic near 0 or negative). A task of its own: refuse when the
+  iteration stalls with a large gradient, or fit on orthogonalized covariates.
+
 ## Tests
 
 - `crates/calc/tests/cox_large.rs`: 100,000 rows in one stratum and in 50,000 within two minutes each; survival,
   residuals and the Kaplan-Meier estimate of 300 rows against every risk set summed anew.
-- `crates/calc/src/cox.rs`: a covariate typed again with an offset is refused beside a third one.
+- `crates/calc/src/cox.rs`: a covariate typed again with an offset is refused beside a third one, also when the strata
+  shift it.
+- `crates/calc/tests/cox_large.rs`: start and end times in Unix seconds beside age are fitted and agree with start and
+  duration (1,000 and 100,000 rows); a shared placeholder value in two covariates of one row is fitted.
 - `crates/core/src/worksheet.rs`: the next free short name among other names and up to three letters.

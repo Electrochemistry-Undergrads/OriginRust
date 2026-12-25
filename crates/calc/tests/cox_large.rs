@@ -110,3 +110,48 @@ fn the_sums_carried_through_the_times_are_those_of_the_definitions() {
         }
     }
 }
+
+/// A start and an end time in Unix seconds within one year are close but not redundant: the model of start, end and
+/// age is that of start, duration and age, however many cases there are. With `end = start + duration` the duration has
+/// the end's coefficient, and the start the sum of both.
+#[test]
+fn a_start_and_an_end_time_beside_age_are_fitted() {
+    for (n, longest) in [(1_000, 60.0), (100_000, 600.0)] {
+        let mut r = Numbers(52);
+        let (mut ends, mut durations, mut t, mut failed) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        for _ in 0..n {
+            let start = 1.7e9 + (r.next() * 3.15e7).floor();
+            let duration = 1.0 + (r.next() * longest).floor();
+            let age = 20.0 + (r.next() * 60.0).floor();
+            ends.push(vec![start, start + duration, age]);
+            durations.push(vec![start, duration, age]);
+            let hazard = (duration / longest + 0.02 * (age - 50.0)).exp();
+            t.push(-(1.0 - r.next()).ln() / hazard);
+            failed.push(r.next() < 2.0 / 3.0);
+        }
+        let of = vec![0; n];
+        let fit = |x: &[Vec<f64>]| cox_stratified(x, &t, &failed, &of, 0.95, Ties::Breslow).expect("a maximum");
+        let (a, b) = (fit(&ends), fit(&durations));
+        let near = |got: f64, want: f64, to: f64, what: &str| {
+            assert!((got - want).abs() <= to * want.abs(), "{n} {what}: {got} vs {want}");
+        };
+        near(a.coefficients[1], b.coefficients[1], 1e-3, "duration");
+        near(a.coefficients[2], b.coefficients[2], 1e-3, "age");
+        near(a.se[1], b.se[1], 1e-2, "its error");
+        near(a.lr.0, b.lr.0, 1e-4, "likelihood ratio");
+    }
+}
+
+/// The same large value in two covariates of one row (typed for a missing value) makes them look alike to the
+/// information matrix, but what is left of one is far above the rounding of the stored values.
+#[test]
+fn a_shared_placeholder_value_beside_a_third_covariate_is_fitted() {
+    let (mut x, t, failed) = cases(200, 0.0);
+    let mut r = Numbers(9);
+    for row in &mut x {
+        row.push(r.next());
+    }
+    (x[7][0], x[7][1]) = (1e9, 1e9);
+    let of = vec![0; 200];
+    assert!(cox_stratified(&x, &t, &failed, &of, 0.95, Ties::Breslow).is_ok());
+}

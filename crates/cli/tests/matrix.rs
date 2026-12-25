@@ -169,6 +169,56 @@ fn convert_a_worksheet_and_xyz_columns_and_back() {
 }
 
 #[test]
+fn scattered_points_are_gridded_by_the_chosen_method() {
+    let dir = scratch("gridding");
+    let csv = dir.join("scatter.csv");
+    // A plane z = 1 + 2x + 3y at scattered places.
+    let mut text = String::from("x,y,z\n");
+    for (x, y) in [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0), (0.3, 0.6), (0.7, 0.2), (0.5, 0.45), (0.8, 0.9)] {
+        text.push_str(&format!("{x},{y},{}\n", 1.0 + 2.0 * x + 3.0 * y));
+    }
+    std::fs::write(&csv, text).unwrap();
+    let base = ["matrix", "convert", s(&csv), "--xyz", "--cols", "5", "--rows", "3", "--method"];
+    for method in ["renka-cline", "shepard", "kriging", "auto"] {
+        let out = dir.join(format!("{method}.argos"));
+        let printed = ok(&[&base[..], &[method, "-o", s(&out)]].concat());
+        assert!(printed.contains("Gridding method:"), "{printed}");
+        let m = sheet0(&out);
+        assert_eq!((m.rows, m.cols, m.x_to, m.y_to), (3, 5, 1.0, 1.0), "{method}");
+        if method != "kriging" {
+            assert!((m.value(1, 2) - 3.5).abs() < 1e-9, "{method}: {}", m.value(1, 2));
+        }
+    }
+    // The thin plate spline smooths, and takes 35 x 35 without a size.
+    let out = dir.join("tps.argos");
+    ok(&["matrix", "convert", s(&csv), "--xyz", "--method", "tps", "-o", s(&out)]);
+    assert_eq!((sheet0(&out).rows, sheet0(&out).cols), (35, 35));
+    // A restricted range and no extrapolation.
+    let out = dir.join("in.argos");
+    ok(&[
+        "matrix",
+        "convert",
+        s(&csv),
+        "--xyz",
+        "--method",
+        "nearest",
+        "--x-range",
+        "-1:2",
+        "--no-extrapolation",
+        "-o",
+        s(&out),
+    ]);
+    let m = sheet0(&out);
+    assert_eq!((m.x_from, m.x_to), (-1.0, 2.0));
+    assert!(m.value(0, 0).is_nan() && m.value(10, 10).is_finite());
+    // A parameter needs a method, and a bad one is named.
+    let (good, _, err) = argos(&["matrix", "convert", s(&csv), "--xyz", "--cols", "4", "-o", s(&out)]);
+    assert!(!good && err.contains("--method"), "{err}");
+    let (good, _, err) = argos(&[&base[..], &["kriging", "--smoothing", "3", "-o", s(&out)]].concat());
+    assert!(!good && err.contains("between 0 and 2"), "{err}");
+}
+
+#[test]
 fn plot_a_matrix_in_each_template_and_save_the_graph() {
     let dir = scratch("plot");
     let path = new_matrix(&dir);

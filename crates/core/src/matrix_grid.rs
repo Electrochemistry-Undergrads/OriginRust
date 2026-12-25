@@ -150,7 +150,12 @@ pub fn xyz_gridding(
         return Err(invalid("the XYZ columns hold no points"));
     }
     let column = |k: usize| -> Vec<f64> { points.iter().map(|p| [p.0, p.1, p.2][k]).collect() };
-    let regular = || xyz_to_matrix(&column(0), &column(1), &column(2), name);
+    // The regular conversion reads the columns as they are (a missing Z keeps its place in the grid).
+    let regular = || {
+        let kept: Vec<usize> = (0..n).filter(|&i| inside(x[i], opts.x_range) && inside(y[i], opts.y_range)).collect();
+        let pick = |v: &[f64]| kept.iter().map(|&i| v[i]).collect::<Vec<f64>>();
+        xyz_to_matrix(&pick(x), &pick(y), &pick(z), name)
+    };
     let method = match opts.method {
         GridMethod::Auto => match regular() {
             Ok(m) if 2 * m.values().iter().filter(|v| v.is_finite()).count() >= m.rows * m.cols => {

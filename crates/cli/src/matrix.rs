@@ -9,6 +9,7 @@ use argos_core::matrix::{FlipDirection, Rotation};
 use argos_core::matrix_convert::{ColumnParam, LabelSource, M2wMethod, W2mOptions, XyLayout, XyzOrder};
 use argos_core::matrix_expand::{ExpandOptions, ExpandOrder, parse_factor};
 use argos_core::matrix_filter::{FilterPadding, SpecialFilter};
+use argos_core::matrix_grid::{Duplicates, GridMethod, GridOptions};
 use argos_core::matrix_project::MatrixOp;
 use argos_core::template::FieldTemplate;
 use argos_core::{Designation, Project, Window, WindowId};
@@ -140,6 +141,43 @@ fn w2m_options(a: &ConvertArgs) -> Result<W2mOptions> {
     })
 }
 
+fn grid_options(g: &GridArgs) -> Result<GridOptions> {
+    let method = match g.method.unwrap_or(GridMethodArg::Regular) {
+        GridMethodArg::Auto => GridMethod::Auto,
+        GridMethodArg::Regular => GridMethod::Regular,
+        GridMethodArg::Sparse => GridMethod::Sparse,
+        GridMethodArg::RenkaCline => GridMethod::RenkaCline,
+        GridMethodArg::Shepard => GridMethod::Shepard,
+        GridMethodArg::ThinPlateSpline => GridMethod::ThinPlateSpline,
+        GridMethodArg::Kriging => GridMethod::Kriging,
+        GridMethodArg::WeightedAverage => GridMethod::WeightedAverage,
+        GridMethodArg::Nearest => GridMethod::Nearest,
+    };
+    let d = GridOptions::default();
+    let range = |t: &Option<String>, what| t.as_deref().map(|t| range_pair(t, what)).transpose();
+    Ok(GridOptions {
+        method,
+        cols: g.cols.unwrap_or(0),
+        rows: g.rows.unwrap_or(0),
+        q: g.quadratic_factor.unwrap_or(d.q),
+        w: g.weight_factor.unwrap_or(d.w),
+        lambda: g.smoothing.unwrap_or(d.lambda),
+        radius: g.radius.unwrap_or(d.radius),
+        min_points: g.min_points.unwrap_or(d.min_points),
+        duplicates: match g.duplicates {
+            None | Some(DuplicatesArg::Mean) => Duplicates::Mean,
+            Some(DuplicatesArg::Median) => Duplicates::Median,
+            Some(DuplicatesArg::Max) => Duplicates::Maximum,
+            Some(DuplicatesArg::Min) => Duplicates::Minimum,
+            Some(DuplicatesArg::Sum) => Duplicates::Sum,
+        },
+        x_range: range(&g.x_range, "X range")?,
+        y_range: range(&g.y_range, "Y range")?,
+        no_extrapolation: g.no_extrapolation,
+        ..d
+    })
+}
+
 fn convert(a: ConvertArgs) -> Result<()> {
     let mut project = load_any(&a.input, &a.read)?;
     let book = pick_book(&project, a.book.as_deref())?;
@@ -158,7 +196,20 @@ fn convert(a: ConvertArgs) -> Result<()> {
         } else {
             bail!("--xyz needs exactly three columns: --columns X,Y,Z");
         };
-        project.xyz_to_matrix(cols[0], cols[1], cols[2])?
+        let opts = grid_options(&a.grid)?;
+        let regular = opts.method == GridMethod::Regular;
+        let (id, used) = project.xyz_gridding(cols[0], cols[1], cols[2], &opts).map_err(|e| {
+            let e = anyhow::Error::from(e);
+            if a.grid.method.is_none() && e.to_string().contains("regular grid") {
+                anyhow!("{e}. Choose a gridding method with --method (auto, renka-cline, shepard, tps, ...)")
+            } else {
+                e
+            }
+        })?;
+        if !regular {
+            println!("Gridding method: {}", used.label());
+        }
+        id
     } else {
         let ids = if a.columns.is_empty() { None } else { Some(named_columns(&project, book, sheet, &a.columns)?) };
         if let Some(factor) = &a.expand {

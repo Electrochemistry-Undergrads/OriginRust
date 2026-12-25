@@ -107,7 +107,10 @@ impl ArgosApp {
         self.path = None;
         self.recovered_from = None;
         self.foreign_source = None;
+        // The same project without its data: its reports stay in the Results Log.
+        let results = std::mem::take(&mut self.logs.results);
         self.reset_views();
+        self.logs.results = results;
         self.say("Duplicate of the project without data".to_string());
     }
 }

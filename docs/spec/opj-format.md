@@ -820,6 +820,13 @@ parts are left out and a column with no labels gets an empty block. A line break
 written as CR LF and read back as CR LF. Long names and units cannot hold line breaks (they are
 replaced by spaces). Text that contains `@${` would be read as the start of stored data and is refused.
 
+**Number format of a Text & Numeric column (T825).** A numeric display (decimals, significant digits, scientific,
+engineering with a prefix, thousands separator) is written as for a numeric column (section 4, T337): the display in the
+high nibble of `0x1E`, here over the low nibble 9, and places + 3 or `0x80 | n` in `0x1F`. The type word and the cells
+do not change. The reader takes these bytes since T744. **Not measured:** Origin has not been shown such a file written
+by Argos, so the save says that. A date, time, month or weekday display is a column format of its own (another low
+nibble), and engineering without a prefix would read back with one: these are not written, and the save says so.
+
 There are no annotations in a written sheet. Origin writes four per sheet (internal storage objects
 named `__LayerInfoStorage`, `__LayerGridStyle`, `__WIPR`, `__WIOTN`); a file without them opened in
 Origin with all names, labels and cells intact [orig]. Whether anything is lost without them (for

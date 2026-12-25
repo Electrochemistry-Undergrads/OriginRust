@@ -1642,11 +1642,13 @@ fn unseen_editor(
     if state.editor_drawn || state.focus_editor {
         return;
     }
-    let Some((.., before)) = state.editing.clone() else { return };
+    let Some((column, row, before)) = state.editing.clone() else { return };
     let mut unseen = ui.new_child(UiBuilder::new().max_rect(body).id_salt("unseen_editor"));
     unseen.set_clip_rect(Rect::NOTHING);
     edit_cell(&mut unseen, state, sheet, book_id, actions);
     if state.editing.as_ref().is_some_and(|(.., text)| *text != before) {
+        // The edited cell, not the selection: rows or columns selected since have no cell to go to.
+        state.navigation_target = sheet.column_index(column).map(|c| (c, row));
         state.reveal = 4;
     }
 }

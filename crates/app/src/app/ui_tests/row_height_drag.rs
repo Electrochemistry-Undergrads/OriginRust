@@ -350,6 +350,49 @@ fn an_editor_whose_row_leaves_the_view_keeps_its_text_and_the_keyboard() {
     }
 }
 
+/// T825: rows or columns selected by dragging have no cell for the view to follow; typing still shows the edited one.
+#[test]
+fn typing_shows_an_unseen_editor_again_while_rows_or_columns_are_selected() {
+    for what in ["rows", "columns"] {
+        let mut h = start_rows("rh-unseen-selection");
+        let at = text_pos(&h, "502");
+        double_click_at(&mut h, at);
+        h.event(egui::Event::Text("7".into()));
+        settle(&mut h);
+        let mut typed = book_ui(&h).editing.clone().expect("the editor is open").2;
+        let at = text_pos(&h, "103");
+        move_to(&mut h, at);
+        h.event(egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Line,
+            delta: egui::vec2(0.0, -12.0),
+            modifiers: egui::Modifiers::NONE,
+        });
+        h.run_steps(60);
+        assert!(!shows(&h, &typed), "the row is out of view, {what}");
+        let row = (6..60).find(|r| h.query_by_label(&(r * 100 + 1).to_string()).is_some()).unwrap() + 2;
+        let (from, to) = if what == "rows" {
+            let from = egui::pos2(text_pos(&h, "Long Name").x, middle(&h, row));
+            (from, from + down(40.0))
+        } else {
+            (text_pos(&h, "C(Y1)"), text_pos(&h, "D(Y1)"))
+        };
+        drag(&mut h, from, to);
+        settle(&mut h);
+        match &book_ui(&h).sel {
+            Sel::Rows { .. } => assert_eq!(what, "rows"),
+            Sel::Columns => assert_eq!(what, "columns"),
+            other => panic!("{what}: {other:?}"),
+        }
+        assert!(!shows(&h, &typed), "the drag leaves the view where it is, {what}");
+        h.event(egui::Event::Text("8".into()));
+        settle(&mut h);
+        typed.push('8');
+        assert!(shows(&h, &typed), "typing brings the cell into view, {what}");
+        key(&mut h, egui::Key::Enter);
+        assert_eq!(column(&h, "B")[4], typed.parse::<f64>().unwrap(), "{what}");
+    }
+}
+
 #[test]
 fn text_typed_in_a_cell_or_label_is_stored_by_a_click_on_any_other_cell() {
     let mut h = start_rows("rh-editing-elsewhere");

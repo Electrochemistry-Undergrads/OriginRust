@@ -39,7 +39,7 @@ now closes or clears every `Option` field and per-window map that holds somethin
 `dialog_open` counts the windows that were missing from it, so the sheet's keys rest while they are open.
 
 Also forgotten: the tool of Repeat Last Analysis (it can hold column ids), and the Project Explorer's folder,
-highlighted rows and Favorites view and the Object Manager's selection (Delete would have acted on the new
+highlighted rows and Favorites view (the search box since T825) and the Object Manager's selection (Delete would have acted on the new
 project's window of the same id). Full Screen ends.
 
 `every_window_of_the_app_is_closed_with_the_project` reads the app struct and fails for a new `Option` field
@@ -63,7 +63,7 @@ Closed but not counted by `dialog_open`, as they are no window that holds the ke
 
 ## Left
 
-- The Project Explorer's search text and sort order stay when another project is opened.
+- The Project Explorer's sort order stays when another project is opened.
 - At millions of rows or columns the scroll offset itself is rounded (spec section 7a).
 - From about 4 million rows on, the column numbers shift at the end of the matrix; from about 40 million they are gone.
 - In a column wider than the window, the view does not follow the text that is typed when the cell's right end is out of

@@ -105,12 +105,33 @@ fn the_explorer_of_the_next_project_starts_at_its_root_with_nothing_highlighted(
     let explorer = &mut h.state_mut().panels.explorer;
     assert!(explorer.focus && explorer.picked == [id], "the row is highlighted and the explorer has the keys");
     explorer.folder = vec![0];
+    explorer.search = "Book".to_string();
     open(&mut h, other);
     let explorer = &h.state().panels.explorer;
     assert!(explorer.folder.is_empty() && explorer.picked.is_empty() && explorer.selected.is_none());
+    assert_eq!(explorer.search, "", "the search box is empty, so the list shows every window");
     h.key_press(egui::Key::Delete);
     settle(&mut h);
     assert!(project(&h).workbook(id).is_some(), "Delete deletes nothing of the new project");
+}
+
+/// T825: Origin saves the Results Log with its project; Argos does not, and drops it with the project.
+#[test]
+fn the_results_log_of_the_project_that_was_open_is_not_shown_in_the_next_one() {
+    let mut h = start(vec![data_file("results-open")]);
+    let other = other_project(&h, "results-other");
+    h.state_mut().logs.result("Fit of the first project", vec!["slope 2".to_string()]);
+    h.state_mut().logs.info("a message of the program");
+    // A copy of this project without its data is still this project: its reports stay.
+    h.state_mut().doc.dirty = false;
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::DuplicateProjectWithoutData, &ctx);
+    settle(&mut h);
+    assert_eq!(h.state().logs.results.len(), 1);
+    h.state_mut().doc.dirty = false;
+    open(&mut h, other);
+    assert!(h.state().logs.results.is_empty());
+    assert!(h.state().logs.messages.iter().any(|m| m.text == "a message of the program"), "the Messages Log stays");
 }
 
 #[test]

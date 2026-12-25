@@ -1332,7 +1332,11 @@ impl ArgosApp {
         self.panels.explorer.clear_selection();
         self.panels.explorer.favorites = false;
         self.panels.explorer.focus = false;
+        // T825: a search of the other project's names would hide windows of this one.
+        self.panels.explorer.search.clear();
         self.panels.objects.selected = None;
+        // Origin saves the Results Log with the project; its reports are of the project that was open.
+        self.logs.results.clear();
         self.last_folder.clear();
         // Full Screen shows a graph by its id.
         if let Some(fs) = self.full_screen.take() {

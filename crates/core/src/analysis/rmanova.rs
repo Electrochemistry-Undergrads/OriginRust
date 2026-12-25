@@ -183,6 +183,10 @@ pub(super) fn rm_anova(
         }
     }
     let dropped_subjects = subjects.len() - kept.len();
+    if kept.len() < 2 && subjects.len() >= 2 {
+        let names: Vec<&str> = level_cols.iter().map(|c| c.display_name()).collect();
+        return Err(AnalysisError::BadOption(too_few_complete(&names, &entries, subjects.len(), kept.len())));
+    }
     let r =
         calc::rm_anova(&data, &level_counts, spec.interaction).map_err(|e| AnalysisError::BadOption(e.to_string()))?;
 
@@ -261,6 +265,12 @@ pub(super) fn rm_anova(
     for e in &r.effects {
         notes.push(verdict(&term_name(e.term), e, spec.alpha));
     }
+    if r.subjects.ss == 0.0 {
+        notes.push(
+            "The subjects' means are all equal: there is no variation between subjects to test the intercept against, so it has no F."
+                .to_string(),
+        );
+    }
     notes.insert(
         0,
         format!(
@@ -307,12 +317,12 @@ pub(super) fn rm_anova(
             }));
         }
         rmmixed::write_comparisons(spec, blocks, &mut on_sheet, &mut notes);
-        notes.push(
+        notes.push(format!(
             "The two-way comparisons take one error mean square, that of all the within-subjects error terms \
-             together, with the degrees of freedom of the compared factor's own error (of the interaction's error \
-             for the cells)."
-                .to_string(),
-        );
+                 together{}, with the degrees of freedom of the compared factor's own error{}.",
+            if spec.interaction { "" } else { " and of the interaction, which is not in the model" },
+            if spec.interaction { " (of the interaction's error for the cells)" } else { "" }
+        ));
     }
 
     // Means comparisons of the one-way design: one block per method, pairs in Origin's order.
@@ -364,6 +374,33 @@ pub(super) fn rm_anova(
         }
     }
     Ok(Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new() })
+}
+
+/// Why `kept` complete subjects of `count` are not enough. A factor of which every subject has one level only is
+/// named: it is a between-subjects factor, or the data are not of repeated measures.
+fn too_few_complete(names: &[&str], entries: &[(usize, usize, usize, f64)], count: usize, kept: usize) -> String {
+    let mut levels = vec![[None::<usize>; 2]; count];
+    let mut several = [false; 2];
+    for &(s, a, b, _) in entries {
+        for (k, at) in [a, b].into_iter().enumerate() {
+            several[k] |= *levels[s][k].get_or_insert(at) != at;
+        }
+    }
+    let single: Vec<usize> = (0..names.len()).filter(|&k| !several[k]).collect();
+    match single[..] {
+        [] => format!(
+            "only {kept} of {count} subjects have a number in every cell of the design; a repeated measures ANOVA needs at least two"
+        ),
+        [k] if names.len() == 2 => format!(
+            "every subject has rows in only one level of {}, so no subject has a number in every cell; if it is a between-subjects factor, untick its Repeat box (--between {})",
+            names[k],
+            ["a", "b"][k]
+        ),
+        _ => format!(
+            "every subject has rows in only one level of {}; a repeated measures ANOVA needs each subject in every level",
+            single.iter().map(|&k| names[k]).collect::<Vec<_>>().join(" and of ")
+        ),
+    }
 }
 
 /// Origin marks 1 where significant and 0 where not; for the Holm methods 0 marks the first failure of the
@@ -461,6 +498,9 @@ pub(super) fn descriptive_block(listed: &[(String, usize, calc::RmLevel)], alpha
 /// The line of the report about one within effect.
 pub(super) fn verdict(name: &str, e: &calc::RmEffect, alpha: f64) -> String {
     let a = &e.rows[0];
+    if a.f.is_nan() {
+        return format!("{name}: no F, the effect and its error are both zero.");
+    }
     let mut line = format!(
         "{name}: F({}, {}) = {}, p = {} ({}",
         num(a.df),
@@ -484,6 +524,9 @@ pub(super) fn verdict(name: &str, e: &calc::RmEffect, alpha: f64) -> String {
         None => {}
     }
     line.push(')');
+    if a.f.is_infinite() {
+        line.push_str(". F is infinite because its error is zero: every subject shows the same differences");
+    }
     line
 }
 

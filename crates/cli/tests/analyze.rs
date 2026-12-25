@@ -3648,6 +3648,16 @@ fn rmanova_reports_origins_one_way_tables_and_refuses_what_it_cannot_do() {
     assert!(!ok && err.contains("two-way"), "{err}");
     let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "level,y,subject", "--x-range", "1:3"]);
     assert!(!ok, "{err}");
+    // An option of the two-way design is named even when the columns are counted against the one-way one.
+    let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "a,level,y,subject", "--between", "a"]);
+    assert!(!ok && err.contains("--between belongs to the two-way design"), "{err}");
+
+    // Constant data: no infinite F for the intercept, and the reasons are given.
+    let flat = dir.join("flat.csv");
+    std::fs::write(&flat, "level,y,s\nL1,5,a\nL2,5,a\nL1,5,b\nL2,5,b\nL1,5,c\nL2,5,c\n").unwrap();
+    let (ok, out, err) = argos(&["analyze", "rmanova", flat.to_str().unwrap(), "--y", "level,y,s"]);
+    assert!(ok && !out.contains("inf"), "{out}{err}");
+    assert!(out.contains("no variation between subjects") && out.contains("level: no F"), "{out}");
 }
 
 #[test]
@@ -3710,6 +3720,12 @@ fn rmanova_two_way_has_an_error_term_per_effect() {
     }
     std::fs::write(&mixed, text).unwrap();
     let mixed = mixed.to_str().unwrap();
+    // A mixed design with both factors repeated: the refusal points to --between.
+    for interaction in [&["--interaction"][..], &[]] {
+        let (ok, _, err) =
+            argos(&[&["analyze", "rmanova", mixed, "--y", "a,b,y,s", "--two-way"], interaction].concat());
+        assert!(!ok && err.contains("only one level of a") && err.contains("--between a"), "{err}");
+    }
     let run = ["analyze", "rmanova", mixed, "--y", "a,b,y,s", "--two-way", "--between", "a", "--interaction"];
     let (ok, out, err) = argos(&[&run[..], &["--comparison", "tukey", "--cell-comparison", "a-within-b"]].concat());
     assert!(ok, "{err}");

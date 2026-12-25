@@ -1298,6 +1298,16 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             alpha,
         } => {
             no_x_range(&target, "the repeated measures ANOVA")?;
+            // Before the columns are counted: an option of the other design is the likelier mistake.
+            if between.is_some() && !two_way {
+                bail!("--between belongs to the two-way design (--two-way)");
+            }
+            if interaction && !two_way {
+                bail!("--interaction belongs to the two-way design (--two-way)");
+            }
+            if cell_comparison.is_some() && !(two_way && interaction) {
+                bail!("--cell-comparison needs --two-way and --interaction");
+            }
             let wanted = if two_way { 4 } else { 3 };
             if target.y.len() != wanted {
                 bail!(
@@ -1319,12 +1329,6 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             if given {
                 spec.comparisons = comparisons;
             }
-            if between.is_some() && !two_way {
-                bail!("--between belongs to the two-way design (--two-way)");
-            }
-            if cell_comparison.is_some() && !(two_way && interaction) {
-                bail!("--cell-comparison needs --two-way and --interaction");
-            }
             spec.between = between.map(|f| match f {
                 RmFactorArg::A => analysis::RmTerm::A,
                 RmFactorArg::B => analysis::RmTerm::B,
@@ -1334,9 +1338,6 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 Some(RmCellArg::AWithinB) => analysis::RmCellComparison::AWithinB,
                 Some(RmCellArg::Both) | None => analysis::RmCellComparison::Both,
             };
-            if interaction && !two_way {
-                bail!("--interaction belongs to the two-way design (--two-way)");
-            }
             spec.interaction = interaction;
             if no_descriptive {
                 spec.descriptive = Vec::new();

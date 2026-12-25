@@ -261,15 +261,22 @@ pub(super) fn mixed(spec: &RmAnovaSpec, design: Design) -> Result<Output, Analys
         num(spec.alpha)
     )];
     let f = &r.factor;
-    notes.push(format!(
-        "{}: F({}, {}) = {}, p = {} ({}, between subjects)",
-        names[g],
-        num(f.df),
-        num(r.error.df),
-        num(f.f),
-        num(f.p),
-        if f.p < spec.alpha { "significant" } else { "not significant" }
-    ));
+    if r.error.ss == 0.0 {
+        notes.push(format!(
+            "The subjects' means do not differ within the levels of {0}: there is no between-subjects error, so neither the intercept nor {0} has an F.",
+            names[g]
+        ));
+    } else {
+        notes.push(format!(
+            "{}: F({}, {}) = {}, p = {} ({}, between subjects)",
+            names[g],
+            num(f.df),
+            num(r.error.df),
+            num(f.f),
+            num(f.p),
+            if f.p < spec.alpha { "significant" } else { "not significant" }
+        ));
+    }
     for (name, e) in &effects {
         notes.push(verdict(name, e, spec.alpha));
     }

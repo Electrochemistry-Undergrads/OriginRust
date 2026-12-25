@@ -178,8 +178,8 @@ pub struct RmAnova {
     pub effects: Vec<RmEffect>,
     pub intercept: RmBetween,
     pub subjects: RmBetween,
-    /// The within-subjects error mean square of all the effects together (factors and interaction, in or out of
-    /// the model), with which the two-way means comparisons are made.
+    /// The mean square with which the two-way means comparisons are made (measured in Origin): the error terms of A,
+    /// B and A*B together, and with the interaction off the A*B sum of squares and degrees of freedom too.
     pooled_ms_error: f64,
     data: Vec<Vec<f64>>,
 }
@@ -261,7 +261,7 @@ pub fn rm_anova(data: &[Vec<f64>], levels: &[usize], interaction: bool) -> Resul
         let mut errors: Vec<(f64, f64)> = effects.iter().map(|e| (e.ss_error, e.rows[0].df_error)).collect();
         if !interaction {
             let e = effect(RmTerm::Ab, &y, levels, noise);
-            errors.push((e.ss_error, e.rows[0].df_error));
+            errors.push((e.ss + e.ss_error, e.rows[0].df + e.rows[0].df_error));
         }
         errors.iter().map(|e| e.0).sum::<f64>() / errors.iter().map(|e| e.1).sum::<f64>()
     } else {
@@ -278,7 +278,8 @@ pub fn rm_anova(data: &[Vec<f64>], levels: &[usize], interaction: bool) -> Resul
     let df_subjects = nf - 1.0;
     let ms_subjects = ss_subjects / df_subjects;
     let ss_int = above_noise(nf * cells as f64 * grand * grand);
-    let f_int = ss_int / ms_subjects;
+    // Subjects with equal means leave nothing to test the intercept against.
+    let f_int = if ms_subjects == 0.0 { f64::NAN } else { ss_int / ms_subjects };
     Ok(RmAnova {
         n,
         levels: levels.to_vec(),

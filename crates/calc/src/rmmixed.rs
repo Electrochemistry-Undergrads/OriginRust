@@ -258,7 +258,8 @@ pub fn rm_anova_mixed(data: &[Vec<f64>], group: &[usize], interaction: bool) -> 
     let ms_error = ss_err / df_error;
     let row = |ss: f64, df: f64| {
         let ms = ss / df;
-        let f = if ms_error == 0.0 { if ms == 0.0 { f64::NAN } else { f64::INFINITY } } else { ms / ms_error };
+        // Without a between-subjects error there is nothing to test against.
+        let f = if ms_error == 0.0 { f64::NAN } else { ms / ms_error };
         RmBetween { ss, df, mean_sq: ms, f, p: f_upper(f, df, df_error) }
     };
     let cells: Vec<f64> = (0..k)

@@ -5,7 +5,7 @@
 //! sums of squares (the tutorials' sample files are not used), and `scipy`, `statsmodels` and `pingouin` on a
 //! small unbalanced set made with numpy.
 
-use argos_calc::{MeansComparison, RmTerm, RmVaries, rm_anova, rm_anova_mixed};
+use argos_calc::{MeansComparison, RmAnova, RmTerm, RmVaries, rm_anova, rm_anova_mixed};
 
 fn close(got: f64, want: f64, tol: f64) {
     assert!((got - want).abs() <= tol, "{got} against {want}");
@@ -101,8 +101,76 @@ fn two_way_comparisons_give_the_numbers_of_the_printed_tables() {
     let off = rm_anova(&drug_dose(), &[3, 2], false).unwrap();
     assert!(off.compare_cells(RmTerm::A, 0, MeansComparison::Tukey, 0.05).1.is_empty());
     assert!(r.compare_factor(RmTerm::Ab, MeansComparison::Tukey, 0.05).1.is_empty());
-    let (_, again) = off.compare_factor(RmTerm::A, MeansComparison::Bonferroni, 0.05);
-    close(again[0].se, drug[0].se, 1e-12);
+    // With the interaction off, its sum of squares and DF join the pooled mean square (measured in Origin,
+    // statistics.md 15.4); the t keeps the DF of the factor's own error.
+    let pooled = (0.56546 + 0.15942 + 0.75256 + off_ab_ss(&r)) / (54.0 + 27.0 + 54.0 + 2.0);
+    for (term, own_df, other_levels) in [(RmTerm::A, 54.0, 2.0), (RmTerm::B, 27.0, 3.0)] {
+        let (df, list) = off.compare_factor(term, MeansComparison::Bonferroni, 0.05);
+        assert_eq!(df, own_df);
+        close(list[0].se, (2.0 * pooled / (28.0 * other_levels)).sqrt(), 1e-9);
+    }
+}
+
+fn off_ab_ss(full: &RmAnova) -> f64 {
+    full.effect(RmTerm::Ab).unwrap().ss
+}
+
+#[test]
+fn two_way_multivariate_tests_give_the_printed_statistics() {
+    // Hotelling's one eigenvalue of an effect is fixed by the means and by the error covariance of its two contrast
+    // scores, which the sums of squares leave open: one axis of the covariance is laid along the mean scores and the
+    // share of the error on it is chosen to give the printed Pillai trace. F, DF and Wilks then follow.
+    let base = drug_dose();
+    let full = rm_anova(&base, &[3, 2], true).unwrap();
+    let c3 = c3();
+    let mut data = base.clone();
+    for (term, sse, pillai, waves) in [(RmTerm::A, 0.56546, 0.13300, [1, 2]), (RmTerm::Ab, 0.75256, 0.27164, [4, 5])] {
+        // The score of contrast k is the k-th row of c3 over the levels of A (times that of B for A*B).
+        let score = |row: &[f64], k: usize| -> f64 {
+            (0..6)
+                .map(|c| {
+                    let b = if term == RmTerm::A { std::f64::consts::FRAC_1_SQRT_2 } else { C2[c % 2] };
+                    c3[k][c / 2] * b * row[c]
+                })
+                .sum()
+        };
+        let mean = [0, 1].map(|k| base.iter().map(|r| score(r, k)).sum::<f64>() / 28.0);
+        let norm = mean[0].hypot(mean[1]);
+        let u = [mean[0] / norm, mean[1] / norm];
+        let axes = [u, [-u[1], u[0]]];
+        let lambda = pillai / (1.0 - pillai);
+        let share = full.effect(term).unwrap().ss / (lambda * sse);
+        assert!(share > 0.0 && share < 1.0, "{share}");
+        for (s, row) in data.iter_mut().enumerate() {
+            for k in 0..2 {
+                let old = (sse / 2.0).sqrt() * wave(28, waves[k], s);
+                let new: f64 = [share, 1.0 - share]
+                    .iter()
+                    .enumerate()
+                    .map(|(m, part)| (sse * part).sqrt() * wave(28, waves[m], s) * axes[m][k])
+                    .sum();
+                for (c, v) in row.iter_mut().enumerate() {
+                    let b = if term == RmTerm::A { std::f64::consts::FRAC_1_SQRT_2 } else { C2[c % 2] };
+                    *v += c3[k][c / 2] * b * (new - old);
+                }
+            }
+        }
+    }
+    let r = rm_anova(&data, &[3, 2], true).unwrap();
+    for (term, pillai, f, df, df_error) in [
+        (RmTerm::A, 0.13300, 1.99423, 2.0, 26.0),
+        (RmTerm::B, 0.19986, 6.74428, 1.0, 27.0),
+        (RmTerm::Ab, 0.27164, 4.8482, 2.0, 26.0),
+    ] {
+        let e = r.effect(term).unwrap();
+        close(e.ss_error, full.effect(term).unwrap().ss_error, 1e-9);
+        let m = e.multivariate.unwrap();
+        close(m.pillai, pillai, 2e-5);
+        close(m.wilks, 1.0 - pillai, 2e-5);
+        // The dose F repeats the printed sums of squares, which carry four or five digits.
+        close(m.f, f, 1e-3);
+        assert_eq!((m.df, m.df_error), (df, df_error));
+    }
 }
 
 /// 48 subjects in two groups of 24 with three weights, with the printed means, sums of squares, standard errors
@@ -367,6 +435,12 @@ fn shifted_flat_and_impossible_designs() {
     let f = rm_anova_mixed(&flat, &[0, 0, 0, 1, 1, 1], true).unwrap();
     assert!(f.effects.iter().all(|e| e.ss == 0.0 && e.rows[0].f.is_nan() && e.multivariate.is_none()));
     assert!(f.factor.f.is_nan() && f.error.ss == 0.0);
+    // Equal subject means and no equal numbers: the intercept has nothing to be tested against.
+    let level = [[1.0, 5.0], [5.0, 1.0], [2.0, 4.0], [4.0, 2.0]].map(|r| r.to_vec());
+    let one = rm_anova(&level, &[2], false).unwrap();
+    assert!(one.intercept.ss > 0.0 && one.intercept.f.is_nan() && one.intercept.p.is_nan());
+    let mixed = rm_anova_mixed(&level, &[0, 0, 1, 1], true).unwrap();
+    assert!(mixed.error.ss == 0.0 && mixed.intercept.f.is_nan() && mixed.intercept.p.is_nan());
     // One subject per group leaves no error; a group without subjects is a mistake.
     assert!(rm_anova_mixed(&data[..2], &[0, 1], true).is_err());
     assert!(rm_anova_mixed(&data[..4], &[0, 0, 2, 2], true).is_err());

@@ -1,0 +1,491 @@
+<?xml version="1.0" standalone="no"?><!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd"><svg version="1.1" width="1200" height="262" onload="init(evt)" viewBox="0 0 1200 262" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:fg="http://github.com/jonhoo/inferno"><!--Flame graph stack visualization. See https://github.com/brendangregg/FlameGraph for latest version, and http://www.brendangregg.com/flamegraphs.html for examples.--><!--NOTES: --><defs><linearGradient id="background" y1="0" y2="1" x1="0" x2="0"><stop stop-color="#eeeeee" offset="5%"/><stop stop-color="#eeeeb0" offset="95%"/></linearGradient></defs><style type="text/css">
+text { font-family:monospace; font-size:12px }
+#title { text-anchor:middle; font-size:17px; }
+#matched { text-anchor:end; }
+#search { text-anchor:end; opacity:0.1; cursor:pointer; }
+#search:hover, #search.show { opacity:1; }
+#subtitle { text-anchor:middle; font-color:rgb(160,160,160); }
+#unzoom { cursor:pointer; }
+#frames > *:hover { stroke:black; stroke-width:0.5; cursor:pointer; }
+.hide { display:none; }
+.parent { opacity:0.5; }
+</style><script type="text/ecmascript"><![CDATA[
+        var nametype = 'Function:';
+        var fontsize = 12;
+        var fontwidth = 0.59;
+        var xpad = 10;
+        var inverted = false;
+        var searchcolor = 'rgb(230,0,230)';
+        var fluiddrawing = true;
+        var truncate_text_right = false;
+    ]]><![CDATA["use strict";
+var details, searchbtn, unzoombtn, matchedtxt, svg, searching, frames, known_font_width;
+function init(evt) {
+    details = document.getElementById("details").firstChild;
+    searchbtn = document.getElementById("search");
+    unzoombtn = document.getElementById("unzoom");
+    matchedtxt = document.getElementById("matched");
+    svg = document.getElementsByTagName("svg")[0];
+    frames = document.getElementById("frames");
+    known_font_width = get_monospace_width(frames);
+    total_samples = parseInt(frames.attributes.total_samples.value);
+    searching = 0;
+
+    // Use GET parameters to restore a flamegraph's state.
+    var restore_state = function() {
+        var params = get_params();
+        if (params.x && params.y)
+            zoom(find_group(document.querySelector('[*|x="' + params.x + '"][y="' + params.y + '"]')));
+        if (params.s)
+            search(params.s);
+    };
+
+    if (fluiddrawing) {
+        // Make width dynamic so the SVG fits its parent's width.
+        svg.removeAttribute("width");
+        // Edge requires us to have a viewBox that gets updated with size changes.
+        var isEdge = /Edge\/\d./i.test(navigator.userAgent);
+        if (!isEdge) {
+            svg.removeAttribute("viewBox");
+        }
+        var update_for_width_change = function() {
+            if (isEdge) {
+                svg.attributes.viewBox.value = "0 0 " + svg.width.baseVal.value + " " + svg.height.baseVal.value;
+            }
+
+            // Keep consistent padding on left and right of frames container.
+            frames.attributes.width.value = svg.width.baseVal.value - xpad * 2;
+
+            // Text truncation needs to be adjusted for the current width.
+            update_text_for_elements(frames.children);
+
+            // Keep search elements at a fixed distance from right edge.
+            var svgWidth = svg.width.baseVal.value;
+            searchbtn.attributes.x.value = svgWidth - xpad;
+            matchedtxt.attributes.x.value = svgWidth - xpad;
+        };
+        window.addEventListener('resize', function() {
+            update_for_width_change();
+        });
+        // This needs to be done asynchronously for Safari to work.
+        setTimeout(function() {
+            unzoom();
+            update_for_width_change();
+            restore_state();
+        }, 0);
+    } else {
+        restore_state();
+    }
+}
+// event listeners
+window.addEventListener("click", function(e) {
+    var target = find_group(e.target);
+    if (target) {
+        if (target.nodeName == "a") {
+            if (e.ctrlKey === false) return;
+            e.preventDefault();
+        }
+        if (target.classList.contains("parent")) unzoom();
+        zoom(target);
+
+        // set parameters for zoom state
+        var el = target.querySelector("rect");
+        if (el && el.attributes && el.attributes.y && el.attributes["fg:x"]) {
+            var params = get_params()
+            params.x = el.attributes["fg:x"].value;
+            params.y = el.attributes.y.value;
+            history.replaceState(null, null, parse_params(params));
+        }
+    }
+    else if (e.target.id == "unzoom") {
+        unzoom();
+
+        // remove zoom state
+        var params = get_params();
+        if (params.x) delete params.x;
+        if (params.y) delete params.y;
+        history.replaceState(null, null, parse_params(params));
+    }
+    else if (e.target.id == "search") search_prompt();
+}, false)
+// mouse-over for info
+// show
+window.addEventListener("mouseover", function(e) {
+    var target = find_group(e.target);
+    if (target) details.nodeValue = nametype + " " + g_to_text(target);
+}, false)
+// clear
+window.addEventListener("mouseout", function(e) {
+    var target = find_group(e.target);
+    if (target) details.nodeValue = ' ';
+}, false)
+// ctrl-F for search
+window.addEventListener("keydown",function (e) {
+    if (e.keyCode === 114 || (e.ctrlKey && e.keyCode === 70)) {
+        e.preventDefault();
+        search_prompt();
+    }
+}, false)
+// functions
+function get_params() {
+    var params = {};
+    var paramsarr = window.location.search.substr(1).split('&');
+    for (var i = 0; i < paramsarr.length; ++i) {
+        var tmp = paramsarr[i].split("=");
+        if (!tmp[0] || !tmp[1]) continue;
+        params[tmp[0]]  = decodeURIComponent(tmp[1]);
+    }
+    return params;
+}
+function parse_params(params) {
+    var uri = "?";
+    for (var key in params) {
+        uri += key + '=' + encodeURIComponent(params[key]) + '&';
+    }
+    if (uri.slice(-1) == "&")
+        uri = uri.substring(0, uri.length - 1);
+    if (uri == '?')
+        uri = window.location.href.split('?')[0];
+    return uri;
+}
+function find_child(node, selector) {
+    var children = node.querySelectorAll(selector);
+    if (children.length) return children[0];
+    return;
+}
+function find_group(node) {
+    var parent = node.parentElement;
+    if (!parent) return;
+    if (parent.id == "frames") return node;
+    return find_group(parent);
+}
+function orig_save(e, attr, val) {
+    if (e.attributes["fg:orig_" + attr] != undefined) return;
+    if (e.attributes[attr] == undefined) return;
+    if (val == undefined) val = e.attributes[attr].value;
+    e.setAttribute("fg:orig_" + attr, val);
+}
+function orig_load(e, attr) {
+    if (e.attributes["fg:orig_"+attr] == undefined) return;
+    e.attributes[attr].value = e.attributes["fg:orig_" + attr].value;
+    e.removeAttribute("fg:orig_" + attr);
+}
+function g_to_text(e) {
+    var text = find_child(e, "title").firstChild.nodeValue;
+    return (text)
+}
+function g_to_func(e) {
+    var func = g_to_text(e);
+    // if there's any manipulation we want to do to the function
+    // name before it's searched, do it here before returning.
+    return (func);
+}
+function get_monospace_width(frames) {
+    // Given the id="frames" element, return the width of text characters if
+    // this is a monospace font, otherwise return 0.
+    text = find_child(frames.children[0], "text");
+    originalContent = text.textContent;
+    text.textContent = "!";
+    bangWidth = text.getComputedTextLength();
+    text.textContent = "W";
+    wWidth = text.getComputedTextLength();
+    text.textContent = originalContent;
+    if (bangWidth === wWidth) {
+        return bangWidth;
+    } else {
+        return 0;
+    }
+}
+function update_text_for_elements(elements) {
+    // In order to render quickly in the browser, you want to do one pass of
+    // reading attributes, and one pass of mutating attributes. See
+    // https://web.dev/avoid-large-complex-layouts-and-layout-thrashing/ for details.
+
+    // Fall back to inefficient calculation, if we're variable-width font.
+    // TODO This should be optimized somehow too.
+    if (known_font_width === 0) {
+        for (var i = 0; i < elements.length; i++) {
+            update_text(elements[i]);
+        }
+        return;
+    }
+
+    var textElemNewAttributes = [];
+    for (var i = 0; i < elements.length; i++) {
+        var e = elements[i];
+        var r = find_child(e, "rect");
+        var t = find_child(e, "text");
+        var w = parseFloat(r.attributes.width.value) * frames.attributes.width.value / 100 - 3;
+        var txt = find_child(e, "title").textContent.replace(/\([^(]*\)$/,"");
+        var newX = format_percent((parseFloat(r.attributes.x.value) + (100 * 3 / frames.attributes.width.value)));
+
+        // Smaller than this size won't fit anything
+        if (w < 2 * known_font_width) {
+            textElemNewAttributes.push([newX, ""]);
+            continue;
+        }
+
+        // Fit in full text width
+        if (txt.length * known_font_width < w) {
+            textElemNewAttributes.push([newX, txt]);
+            continue;
+        }
+
+        var substringLength = Math.floor(w / known_font_width) - 2;
+        if (truncate_text_right) {
+            // Truncate the right side of the text.
+            textElemNewAttributes.push([newX, txt.substring(0, substringLength) + ".."]);
+            continue;
+        } else {
+            // Truncate the left side of the text.
+            textElemNewAttributes.push([newX, ".." + txt.substring(txt.length - substringLength, txt.length)]);
+            continue;
+        }
+    }
+
+    console.assert(textElemNewAttributes.length === elements.length, "Resize failed, please file a bug at https://github.com/jonhoo/inferno/");
+
+    // Now that we know new textContent, set it all in one go so we don't refresh a bazillion times.
+    for (var i = 0; i < elements.length; i++) {
+        var e = elements[i];
+        var values = textElemNewAttributes[i];
+        var t = find_child(e, "text");
+        t.attributes.x.value = values[0];
+        t.textContent = values[1];
+    }
+}
+
+function update_text(e) {
+    var r = find_child(e, "rect");
+    var t = find_child(e, "text");
+    var w = parseFloat(r.attributes.width.value) * frames.attributes.width.value / 100 - 3;
+    var txt = find_child(e, "title").textContent.replace(/\([^(]*\)$/,"");
+    t.attributes.x.value = format_percent((parseFloat(r.attributes.x.value) + (100 * 3 / frames.attributes.width.value)));
+
+    // Smaller than this size won't fit anything
+    if (w < 2 * fontsize * fontwidth) {
+        t.textContent = "";
+        return;
+    }
+    t.textContent = txt;
+    // Fit in full text width
+    if (t.getComputedTextLength() < w)
+        return;
+    if (truncate_text_right) {
+        // Truncate the right side of the text.
+        for (var x = txt.length - 2; x > 0; x--) {
+            if (t.getSubStringLength(0, x + 2) <= w) {
+                t.textContent = txt.substring(0, x) + "..";
+                return;
+            }
+        }
+    } else {
+        // Truncate the left side of the text.
+        for (var x = 2; x < txt.length; x++) {
+            if (t.getSubStringLength(x - 2, txt.length) <= w) {
+                t.textContent = ".." + txt.substring(x, txt.length);
+                return;
+            }
+        }
+    }
+    t.textContent = "";
+}
+// zoom
+function zoom_reset(e) {
+    if (e.tagName == "rect") {
+        e.attributes.x.value = format_percent(100 * parseInt(e.attributes["fg:x"].value) / total_samples);
+        e.attributes.width.value = format_percent(100 * parseInt(e.attributes["fg:w"].value) / total_samples);
+    }
+    if (e.childNodes == undefined) return;
+    for(var i = 0, c = e.childNodes; i < c.length; i++) {
+        zoom_reset(c[i]);
+    }
+}
+function zoom_child(e, x, zoomed_width_samples) {
+    if (e.tagName == "text") {
+        var parent_x = parseFloat(find_child(e.parentNode, "rect[x]").attributes.x.value);
+        e.attributes.x.value = format_percent(parent_x + (100 * 3 / frames.attributes.width.value));
+    } else if (e.tagName == "rect") {
+        e.attributes.x.value = format_percent(100 * (parseInt(e.attributes["fg:x"].value) - x) / zoomed_width_samples);
+        e.attributes.width.value = format_percent(100 * parseInt(e.attributes["fg:w"].value) / zoomed_width_samples);
+    }
+    if (e.childNodes == undefined) return;
+    for(var i = 0, c = e.childNodes; i < c.length; i++) {
+        zoom_child(c[i], x, zoomed_width_samples);
+    }
+}
+function zoom_parent(e) {
+    if (e.attributes) {
+        if (e.attributes.x != undefined) {
+            e.attributes.x.value = "0.0%";
+        }
+        if (e.attributes.width != undefined) {
+            e.attributes.width.value = "100.0%";
+        }
+    }
+    if (e.childNodes == undefined) return;
+    for(var i = 0, c = e.childNodes; i < c.length; i++) {
+        zoom_parent(c[i]);
+    }
+}
+function zoom(node) {
+    var attr = find_child(node, "rect").attributes;
+    var width = parseInt(attr["fg:w"].value);
+    var xmin = parseInt(attr["fg:x"].value);
+    var xmax = xmin + width;
+    var ymin = parseFloat(attr.y.value);
+    unzoombtn.classList.remove("hide");
+    var el = frames.children;
+    var to_update_text = [];
+    for (var i = 0; i < el.length; i++) {
+        var e = el[i];
+        var a = find_child(e, "rect").attributes;
+        var ex = parseInt(a["fg:x"].value);
+        var ew = parseInt(a["fg:w"].value);
+        // Is it an ancestor
+        if (!inverted) {
+            var upstack = parseFloat(a.y.value) > ymin;
+        } else {
+            var upstack = parseFloat(a.y.value) < ymin;
+        }
+        if (upstack) {
+            // Direct ancestor
+            if (ex <= xmin && (ex+ew) >= xmax) {
+                e.classList.add("parent");
+                zoom_parent(e);
+                to_update_text.push(e);
+            }
+            // not in current path
+            else
+                e.classList.add("hide");
+        }
+        // Children maybe
+        else {
+            // no common path
+            if (ex < xmin || ex >= xmax) {
+                e.classList.add("hide");
+            }
+            else {
+                zoom_child(e, xmin, width);
+                to_update_text.push(e);
+            }
+        }
+    }
+    update_text_for_elements(to_update_text);
+}
+function unzoom() {
+    unzoombtn.classList.add("hide");
+    var el = frames.children;
+    for(var i = 0; i < el.length; i++) {
+        el[i].classList.remove("parent");
+        el[i].classList.remove("hide");
+        zoom_reset(el[i]);
+    }
+    update_text_for_elements(el);
+}
+// search
+function reset_search() {
+    var el = document.querySelectorAll("#frames rect");
+    for (var i = 0; i < el.length; i++) {
+        orig_load(el[i], "fill")
+    }
+    var params = get_params();
+    delete params.s;
+    history.replaceState(null, null, parse_params(params));
+}
+function search_prompt() {
+    if (!searching) {
+        var term = prompt("Enter a search term (regexp " +
+            "allowed, eg: ^ext4_)", "");
+        if (term != null) {
+            search(term)
+        }
+    } else {
+        reset_search();
+        searching = 0;
+        searchbtn.classList.remove("show");
+        searchbtn.firstChild.nodeValue = "Search"
+        matchedtxt.classList.add("hide");
+        matchedtxt.firstChild.nodeValue = ""
+    }
+}
+function search(term) {
+    var re = new RegExp(term);
+    var el = frames.children;
+    var matches = new Object();
+    var maxwidth = 0;
+    for (var i = 0; i < el.length; i++) {
+        var e = el[i];
+        // Skip over frames which are either not visible, or below the zoomed-to frame
+        if (e.classList.contains("hide") || e.classList.contains("parent")) {
+            continue;
+        }
+        var func = g_to_func(e);
+        var rect = find_child(e, "rect");
+        if (func == null || rect == null)
+            continue;
+        // Save max width. Only works as we have a root frame
+        var w = parseInt(rect.attributes["fg:w"].value);
+        if (w > maxwidth)
+            maxwidth = w;
+        if (func.match(re)) {
+            // highlight
+            var x = parseInt(rect.attributes["fg:x"].value);
+            orig_save(rect, "fill");
+            rect.attributes.fill.value = searchcolor;
+            // remember matches
+            if (matches[x] == undefined) {
+                matches[x] = w;
+            } else {
+                if (w > matches[x]) {
+                    // overwrite with parent
+                    matches[x] = w;
+                }
+            }
+            searching = 1;
+        }
+    }
+    if (!searching)
+        return;
+    var params = get_params();
+    params.s = term;
+    history.replaceState(null, null, parse_params(params));
+
+    searchbtn.classList.add("show");
+    searchbtn.firstChild.nodeValue = "Reset Search";
+    // calculate percent matched, excluding vertical overlap
+    var count = 0;
+    var lastx = -1;
+    var lastw = 0;
+    var keys = Array();
+    for (k in matches) {
+        if (matches.hasOwnProperty(k))
+            keys.push(k);
+    }
+    // sort the matched frames by their x location
+    // ascending, then width descending
+    keys.sort(function(a, b){
+        return a - b;
+    });
+    // Step through frames saving only the biggest bottom-up frames
+    // thanks to the sort order. This relies on the tree property
+    // where children are always smaller than their parents.
+    for (var k in keys) {
+        var x = parseInt(keys[k]);
+        var w = matches[keys[k]];
+        if (x >= lastx + lastw) {
+            count += w;
+            lastx = x;
+            lastw = w;
+        }
+    }
+    // display matched percent
+    matchedtxt.classList.remove("hide");
+    var pct = 100 * count / maxwidth;
+    if (pct != 100) pct = pct.toFixed(1);
+    matchedtxt.firstChild.nodeValue = "Matched: " + pct + "%";
+}
+function format_percent(n) {
+    return n.toFixed(4) + "%";
+}
+]]></script><rect x="0" y="0" width="100%" height="262" fill="url(#background)"/><text id="title" fill="rgb(0,0,0)" x="50.0000%" y="24.00">Compiling argos-ops (nested compiler steps, summed over threads)</text><text id="details" fill="rgb(0,0,0)" x="10" y="245.00"> </text><text id="unzoom" class="hide" fill="rgb(0,0,0)" x="10" y="24.00">Reset Zoom</text><text id="search" fill="rgb(0,0,0)" x="1190" y="24.00">Search</text><text id="matched" fill="rgb(0,0,0)" x="1190" y="245.00"> </text><svg id="frames" x="10" width="1180" total_samples="357138386558"><g><title>LLVM_passes (10,107,094,475 ns, 2.83%)</title><rect x="0.0193%" y="181" width="2.8300%" height="15" fill="rgb(227,0,7)" fg:x="69073094" fg:w="10107094475"/><text x="0.2693%" y="191.50">LL..</text></g><g><title>LLVM_thinlto (103,774,848,693 ns, 29.06%)</title><rect x="2.8494%" y="181" width="29.0573%" height="15" fill="rgb(217,0,24)" fg:x="10176167569" fg:w="103774848693"/><text x="3.0994%" y="191.50">LLVM_thinlto</text></g><g><title>check_match (51,351,780 ns, 0.01%)</title><rect x="32.0005%" y="117" width="0.0144%" height="15" fill="rgb(221,193,54)" fg:x="114286003074" fg:w="51351780"/><text x="32.2505%" y="127.50"></text></g><g><title>mir_built (73,711,270 ns, 0.02%)</title><rect x="32.0170%" y="117" width="0.0206%" height="15" fill="rgb(248,212,6)" fg:x="114345088572" fg:w="73711270"/><text x="32.2670%" y="127.50"></text></g><g><title>needs_drop_raw (40,177,779 ns, 0.01%)</title><rect x="32.0558%" y="117" width="0.0112%" height="15" fill="rgb(208,68,35)" fg:x="114483425087" fg:w="40177779"/><text x="32.3058%" y="127.50"></text></g><g><title>region_scope_tree (240,891,576 ns, 0.07%)</title><rect x="32.0670%" y="117" width="0.0675%" height="15" fill="rgb(232,128,0)" fg:x="114523602866" fg:w="240891576"/><text x="32.3170%" y="127.50"></text></g><g><title>region_scope_tree (220,371,365 ns, 0.06%)</title><rect x="32.0728%" y="101" width="0.0617%" height="15" fill="rgb(207,160,47)" fg:x="114544123077" fg:w="220371365"/><text x="32.3228%" y="111.50"></text></g><g><title>mir_built (751,358,419 ns, 0.21%)</title><rect x="31.9253%" y="133" width="0.2104%" height="15" fill="rgb(228,23,34)" fg:x="114017590657" fg:w="751358419"/><text x="32.1753%" y="143.50"></text></g><g><title>check_unsafety (881,168,477 ns, 0.25%)</title><rect x="31.9120%" y="149" width="0.2467%" height="15" fill="rgb(218,30,26)" fg:x="113969982866" fg:w="881168477"/><text x="32.1620%" y="159.50"></text></g><g><title>thir_body (82,202,267 ns, 0.02%)</title><rect x="32.1357%" y="133" width="0.0230%" height="15" fill="rgb(220,122,19)" fg:x="114768949076" fg:w="82202267"/><text x="32.3857%" y="143.50"></text></g><g><title>borrowck_dataflow_ever_inits (99,787,445 ns, 0.03%)</title><rect x="32.3759%" y="133" width="0.0279%" height="15" fill="rgb(250,228,42)" fg:x="115626923200" fg:w="99787445"/><text x="32.6259%" y="143.50"></text></g><g><title>borrowck_liveness (77,722,342 ns, 0.02%)</title><rect x="32.4126%" y="133" width="0.0218%" height="15" fill="rgb(240,193,28)" fg:x="115757968224" fg:w="77722342"/><text x="32.6626%" y="143.50"></text></g><g><title>borrowck_liveness_trace (59,290,815 ns, 0.02%)</title><rect x="32.4178%" y="117" width="0.0166%" height="15" fill="rgb(216,20,37)" fg:x="115776399751" fg:w="59290815"/><text x="32.6678%" y="127.50"></text></g><g><title>mir_promoted (58,310,253 ns, 0.02%)</title><rect x="32.4375%" y="133" width="0.0163%" height="15" fill="rgb(206,188,39)" fg:x="115846649684" fg:w="58310253"/><text x="32.6875%" y="143.50"></text></g><g><title>type_op_prove_predicate (78,308,847 ns, 0.02%)</title><rect x="32.4635%" y="133" width="0.0219%" height="15" fill="rgb(217,207,13)" fg:x="115939612566" fg:w="78308847"/><text x="32.7135%" y="143.50"></text></g><g><title>mir_borrowck (1,166,772,295 ns, 0.33%)</title><rect x="32.1587%" y="149" width="0.3267%" height="15" fill="rgb(231,73,38)" fg:x="114851151343" fg:w="1166772295"/><text x="32.4087%" y="159.50"></text></g><g><title>needs_drop_raw (37,305,785 ns, 0.01%)</title><rect x="32.5374%" y="117" width="0.0104%" height="15" fill="rgb(225,20,46)" fg:x="116203708460" fg:w="37305785"/><text x="32.7874%" y="127.50"></text></g><g><title>mir_pass_elaborate_drops (153,732,621 ns, 0.04%)</title><rect x="32.5048%" y="133" width="0.0430%" height="15" fill="rgb(210,31,41)" fg:x="116087284296" fg:w="153732621"/><text x="32.7548%" y="143.50"></text></g><g><title>mir_pass_known_panics_lint (107,767,986 ns, 0.03%)</title><rect x="32.5494%" y="133" width="0.0302%" height="15" fill="rgb(221,200,47)" fg:x="116246551188" fg:w="107767986"/><text x="32.7994%" y="143.50"></text></g><g><title>mir_drops_elaborated_and_const_checked (401,615,580 ns, 0.11%)</title><rect x="32.4854%" y="149" width="0.1125%" height="15" fill="rgb(226,26,5)" fg:x="116017923638" fg:w="401615580"/><text x="32.7354%" y="159.50"></text></g><g><title>MIR_borrow_checking (2,469,449,358 ns, 0.69%)</title><rect x="31.9067%" y="165" width="0.6915%" height="15" fill="rgb(249,33,26)" fg:x="113951029115" fg:w="2469449358"/><text x="32.1567%" y="175.50"></text></g><g><title>index_ast (37,726,697 ns, 0.01%)</title><rect x="32.6539%" y="101" width="0.0106%" height="15" fill="rgb(235,183,28)" fg:x="116619676986" fg:w="37726697"/><text x="32.9039%" y="111.50"></text></g><g><title>hir_crate_items (237,948,111 ns, 0.07%)</title><rect x="32.5982%" y="165" width="0.0666%" height="15" fill="rgb(221,5,38)" fg:x="116420824722" fg:w="237948111"/><text x="32.8482%" y="175.50"></text></g><g><title>hir_owner (229,988,468 ns, 0.06%)</title><rect x="32.6005%" y="149" width="0.0644%" height="15" fill="rgb(247,18,42)" fg:x="116428784365" fg:w="229988468"/><text x="32.8505%" y="159.50"></text></g><g><title>lower_to_hir (224,817,391 ns, 0.06%)</title><rect x="32.6019%" y="133" width="0.0629%" height="15" fill="rgb(241,131,45)" fg:x="116433955442" fg:w="224817391"/><text x="32.8519%" y="143.50"></text></g><g><title>resolve_type_relative_delegations (39,102,876 ns, 0.01%)</title><rect x="32.6539%" y="117" width="0.0109%" height="15" fill="rgb(249,31,29)" fg:x="116619669957" fg:w="39102876"/><text x="32.9039%" y="127.50"></text></g><g><title>check_mod_attrs (37,676,954 ns, 0.01%)</title><rect x="32.6650%" y="149" width="0.0105%" height="15" fill="rgb(225,111,53)" fg:x="116659138405" fg:w="37676954"/><text x="32.9150%" y="159.50"></text></g><g><title>misc_checking_1 (68,356,418 ns, 0.02%)</title><rect x="32.6649%" y="165" width="0.0191%" height="15" fill="rgb(238,160,17)" fg:x="116658773205" fg:w="68356418"/><text x="32.9149%" y="175.50"></text></g><g><title>lint_checking (73,890,103 ns, 0.02%)</title><rect x="32.6927%" y="149" width="0.0207%" height="15" fill="rgb(214,148,48)" fg:x="116758051097" fg:w="73890103"/><text x="32.9427%" y="159.50"></text></g><g><title>module_lints (73,882,005 ns, 0.02%)</title><rect x="32.6927%" y="133" width="0.0207%" height="15" fill="rgb(232,36,49)" fg:x="116758059195" fg:w="73882005"/><text x="32.9427%" y="143.50"></text></g><g><title>lint_mod (73,868,153 ns, 0.02%)</title><rect x="32.6927%" y="117" width="0.0207%" height="15" fill="rgb(209,103,24)" fg:x="116758073047" fg:w="73868153"/><text x="32.9427%" y="127.50"></text></g><g><title>misc_checking_3 (189,276,419 ns, 0.05%)</title><rect x="32.6840%" y="165" width="0.0530%" height="15" fill="rgb(229,88,8)" fg:x="116727129623" fg:w="189276419"/><text x="32.9340%" y="175.50"></text></g><g><title>privacy_checking_modules (84,464,842 ns, 0.02%)</title><rect x="32.7134%" y="149" width="0.0237%" height="15" fill="rgb(213,181,19)" fg:x="116831941200" fg:w="84464842"/><text x="32.9634%" y="159.50"></text></g><g><title>check_mod_privacy (84,446,972 ns, 0.02%)</title><rect x="32.7134%" y="133" width="0.0236%" height="15" fill="rgb(254,191,54)" fg:x="116831959070" fg:w="84446972"/><text x="32.9634%" y="143.50"></text></g><g><title>check_type_wf (171,608,972 ns, 0.05%)</title><rect x="32.7409%" y="133" width="0.0481%" height="15" fill="rgb(241,83,37)" fg:x="116930257934" fg:w="171608972"/><text x="32.9909%" y="143.50"></text></g><g><title>check_well_formed (170,230,842 ns, 0.05%)</title><rect x="32.7413%" y="117" width="0.0477%" height="15" fill="rgb(233,36,39)" fg:x="116931636064" fg:w="170230842"/><text x="32.9913%" y="127.50"></text></g><g><title>coherence_checking (172,208,183 ns, 0.05%)</title><rect x="32.7409%" y="149" width="0.0482%" height="15" fill="rgb(226,3,54)" fg:x="116930223682" fg:w="172208183"/><text x="32.9909%" y="159.50"></text></g><g><title>mir_borrowck (42,558,332 ns, 0.01%)</title><rect x="32.7948%" y="101" width="0.0119%" height="15" fill="rgb(245,192,40)" fg:x="117122947513" fg:w="42558332"/><text x="33.0448%" y="111.50"></text></g><g><title>mir_drops_elaborated_and_const_checked (51,932,097 ns, 0.01%)</title><rect x="32.7931%" y="117" width="0.0145%" height="15" fill="rgb(238,167,29)" fg:x="117116880605" fg:w="51932097"/><text x="33.0431%" y="127.50"></text></g><g><title>mir_for_ctfe (53,520,410 ns, 0.01%)</title><rect x="32.7928%" y="133" width="0.0150%" height="15" fill="rgb(232,182,51)" fg:x="117115852069" fg:w="53520410"/><text x="33.0428%" y="143.50"></text></g><g><title>eval_static_initializer (66,294,340 ns, 0.02%)</title><rect x="32.7894%" y="149" width="0.0186%" height="15" fill="rgb(231,60,39)" fg:x="117103390010" fg:w="66294340"/><text x="33.0394%" y="159.50"></text></g><g><title>mir_borrowck (36,721,754 ns, 0.01%)</title><rect x="32.8089%" y="69" width="0.0103%" height="15" fill="rgb(208,69,12)" fg:x="117173286653" fg:w="36721754"/><text x="33.0589%" y="79.50"></text></g><g><title>mir_drops_elaborated_and_const_checked (38,482,280 ns, 0.01%)</title><rect x="32.8086%" y="85" width="0.0108%" height="15" fill="rgb(235,93,37)" fg:x="117172098261" fg:w="38482280"/><text x="33.0586%" y="95.50"></text></g><g><title>mir_for_ctfe (38,732,051 ns, 0.01%)</title><rect x="32.8086%" y="101" width="0.0108%" height="15" fill="rgb(213,116,39)" fg:x="117171961656" fg:w="38732051"/><text x="33.0586%" y="111.50"></text></g><g><title>eval_to_allocation_raw (40,745,837 ns, 0.01%)</title><rect x="32.8080%" y="117" width="0.0114%" height="15" fill="rgb(222,207,29)" fg:x="117170009146" fg:w="40745837"/><text x="33.0580%" y="127.50"></text></g><g><title>eval_to_const_value_raw (40,886,115 ns, 0.01%)</title><rect x="32.8080%" y="133" width="0.0114%" height="15" fill="rgb(206,96,30)" fg:x="117169926076" fg:w="40886115"/><text x="33.0580%" y="143.50"></text></g><g><title>eval_to_const_value_raw (46,420,239 ns, 0.01%)</title><rect x="32.8079%" y="149" width="0.0130%" height="15" fill="rgb(218,138,4)" fg:x="117169684350" fg:w="46420239"/><text x="33.0579%" y="159.50"></text></g><g><title>evaluate_obligation (46,178,134 ns, 0.01%)</title><rect x="33.2440%" y="133" width="0.0129%" height="15" fill="rgb(250,191,14)" fg:x="118726925340" fg:w="46178134"/><text x="33.4940%" y="143.50"></text></g><g><title>analysis (4,902,482,897 ns, 1.37%)</title><rect x="31.9067%" y="181" width="1.3727%" height="15" fill="rgb(239,60,40)" fg:x="113951016262" fg:w="4902482897"/><text x="32.1567%" y="191.50"></text></g><g><title>type_check_crate (1,937,093,117 ns, 0.54%)</title><rect x="32.7370%" y="165" width="0.5424%" height="15" fill="rgb(206,27,48)" fg:x="116916406042" fg:w="1937093117"/><text x="32.9870%" y="175.50"></text></g><g><title>typeck_root (1,637,394,570 ns, 0.46%)</title><rect x="32.8209%" y="149" width="0.4585%" height="15" fill="rgb(225,35,8)" fg:x="117216104589" fg:w="1637394570"/><text x="33.0709%" y="159.50"></text></g><g><title>layout_of (41,751,662 ns, 0.01%)</title><rect x="36.1632%" y="149" width="0.0117%" height="15" fill="rgb(250,213,24)" fg:x="129152495836" fg:w="41751662"/><text x="36.4132%" y="159.50"></text></g><g><title>codegen_module (840,866,054 ns, 0.24%)</title><rect x="35.9456%" y="165" width="0.2354%" height="15" fill="rgb(247,123,22)" fg:x="128375599449" fg:w="840866054"/><text x="36.1956%" y="175.50"></text></g><g><title>codegen_crate (10,366,139,299 ns, 2.90%)</title><rect x="33.2794%" y="181" width="2.9026%" height="15" fill="rgb(231,138,38)" fg:x="118853499159" fg:w="10366139299"/><text x="33.5294%" y="191.50">co..</text></g><g><title>codegen_module_optimize (9,455,510,305 ns, 2.65%)</title><rect x="36.1820%" y="181" width="2.6476%" height="15" fill="rgb(231,145,46)" fg:x="129219638458" fg:w="9455510305"/><text x="36.4320%" y="191.50">co..</text></g><g><title>LLVM_module_optimize (8,556,691,218 ns, 2.40%)</title><rect x="36.4336%" y="165" width="2.3959%" height="15" fill="rgb(251,118,11)" fg:x="130118457545" fg:w="8556691218"/><text x="36.6836%" y="175.50">LL..</text></g><g><title>LLVM_lto_optimize (85,915,150,895 ns, 24.06%)</title><rect x="39.0049%" y="165" width="24.0565%" height="15" fill="rgb(217,147,25)" fg:x="139301417582" fg:w="85915150895"/><text x="39.2549%" y="175.50">LLVM_lto_optimize</text></g><g><title>LLVM_module_codegen (24,604,869,092 ns, 6.89%)</title><rect x="63.0614%" y="165" width="6.8894%" height="15" fill="rgb(247,81,37)" fg:x="225216568477" fg:w="24604869092"/><text x="63.3114%" y="175.50">LLVM_modu..</text></g><g><title>LLVM_module_codegen_emit_obj (24,271,007,310 ns, 6.80%)</title><rect x="63.1549%" y="149" width="6.7960%" height="15" fill="rgb(209,12,38)" fg:x="225550430259" fg:w="24271007310"/><text x="63.4049%" y="159.50">LLVM_modu..</text></g><g><title>LLVM_thin_lto_import (648,792,059 ns, 0.18%)</title><rect x="69.9509%" y="165" width="0.1817%" height="15" fill="rgb(227,1,9)" fg:x="249821437569" fg:w="648792059"/><text x="70.2009%" y="175.50"></text></g><g><title>codegen_module_perform_lto (111,814,112,125 ns, 31.31%)</title><rect x="38.8295%" y="181" width="31.3083%" height="15" fill="rgb(248,47,43)" fg:x="138675148763" fg:w="111814112125"/><text x="39.0795%" y="191.50">codegen_module_perform_lto</text></g><g><title>finish_ongoing_codegen (103,486,741,601 ns, 28.98%)</title><rect x="70.1379%" y="181" width="28.9767%" height="15" fill="rgb(221,10,30)" fg:x="250489328217" fg:w="103486741601"/><text x="70.3879%" y="191.50">finish_ongoing_codegen</text></g><g><title>evaluate_obligation (40,283,956 ns, 0.01%)</title><rect x="99.2736%" y="37" width="0.0113%" height="15" fill="rgb(210,229,1)" fg:x="354544096733" fg:w="40283956"/><text x="99.5236%" y="47.50"></text></g><g><title>is_unpin_raw (45,729,041 ns, 0.01%)</title><rect x="99.2723%" y="53" width="0.0128%" height="15" fill="rgb(222,148,37)" fg:x="354539619127" fg:w="45729041"/><text x="99.5223%" y="63.50"></text></g><g><title>is_unsafe_unpin_raw (36,619,710 ns, 0.01%)</title><rect x="99.2851%" y="53" width="0.0103%" height="15" fill="rgb(234,67,33)" fg:x="354585348168" fg:w="36619710"/><text x="99.5351%" y="63.50"></text></g><g><title>layout_of (51,924,525 ns, 0.01%)</title><rect x="99.2954%" y="53" width="0.0145%" height="15" fill="rgb(247,98,35)" fg:x="354621967878" fg:w="51924525"/><text x="99.5454%" y="63.50"></text></g><g><title>layout_of (43,043,795 ns, 0.01%)</title><rect x="99.2979%" y="37" width="0.0121%" height="15" fill="rgb(247,138,52)" fg:x="354630848608" fg:w="43043795"/><text x="99.5479%" y="47.50"></text></g><g><title>fn_abi_of_instance_no_deduced_attrs (236,977,097 ns, 0.07%)</title><rect x="99.2465%" y="69" width="0.0664%" height="15" fill="rgb(213,79,30)" fg:x="354447398147" fg:w="236977097"/><text x="99.4965%" y="79.50"></text></g><g><title>check_mono_item (358,893,528 ns, 0.10%)</title><rect x="99.2141%" y="85" width="0.1005%" height="15" fill="rgb(246,177,23)" fg:x="354331718266" fg:w="358893528"/><text x="99.4641%" y="95.50"></text></g><g><title>eval_to_allocation_raw (54,926,447 ns, 0.02%)</title><rect x="99.3201%" y="53" width="0.0154%" height="15" fill="rgb(230,62,27)" fg:x="354710259590" fg:w="54926447"/><text x="99.5701%" y="63.50"></text></g><g><title>eval_to_const_value_raw (58,018,429 ns, 0.02%)</title><rect x="99.3194%" y="69" width="0.0162%" height="15" fill="rgb(216,154,8)" fg:x="354707675754" fg:w="58018429"/><text x="99.5694%" y="79.50"></text></g><g><title>eval_to_const_value_raw (59,949,239 ns, 0.02%)</title><rect x="99.3189%" y="85" width="0.0168%" height="15" fill="rgb(244,35,45)" fg:x="354705881127" fg:w="59949239"/><text x="99.5689%" y="95.50"></text></g><g><title>mir_pass_copy_prop (36,952,775 ns, 0.01%)</title><rect x="99.3835%" y="69" width="0.0103%" height="15" fill="rgb(251,115,12)" fg:x="354936564436" fg:w="36952775"/><text x="99.6335%" y="79.50"></text></g><g><title>mir_pass_dead_store_elimination_initial (57,406,974 ns, 0.02%)</title><rect x="99.4012%" y="69" width="0.0161%" height="15" fill="rgb(240,54,50)" fg:x="354999751434" fg:w="57406974"/><text x="99.6512%" y="79.50"></text></g><g><title>mir_pass_g_v_n (78,242,979 ns, 0.02%)</title><rect x="99.4195%" y="69" width="0.0219%" height="15" fill="rgb(233,84,52)" fg:x="355065039714" fg:w="78242979"/><text x="99.6695%" y="79.50"></text></g><g><title>mir_pass_reference_propagation (267,205,090 ns, 0.07%)</title><rect x="99.4576%" y="69" width="0.0748%" height="15" fill="rgb(207,117,47)" fg:x="355201277005" fg:w="267205090"/><text x="99.7076%" y="79.50"></text></g><g><title>optimized_mir (790,296,804 ns, 0.22%)</title><rect x="99.3544%" y="85" width="0.2213%" height="15" fill="rgb(249,43,39)" fg:x="354832668289" fg:w="790296804"/><text x="99.6044%" y="95.50"></text></g><g><title>optimized_mir (63,460,672 ns, 0.02%)</title><rect x="99.5579%" y="69" width="0.0178%" height="15" fill="rgb(209,38,44)" fg:x="355559504421" fg:w="63460672"/><text x="99.8079%" y="79.50"></text></g><g><title>codegen_select_candidate (155,544,335 ns, 0.04%)</title><rect x="99.5856%" y="69" width="0.0436%" height="15" fill="rgb(236,212,23)" fg:x="355658572839" fg:w="155544335"/><text x="99.8356%" y="79.50"></text></g><g><title>needs_drop_raw (45,772,613 ns, 0.01%)</title><rect x="99.6309%" y="69" width="0.0128%" height="15" fill="rgb(242,79,21)" fg:x="355820074576" fg:w="45772613"/><text x="99.8809%" y="79.50"></text></g><g><title>resolve_instance_raw (254,750,877 ns, 0.07%)</title><rect x="99.5757%" y="85" width="0.0713%" height="15" fill="rgb(211,96,35)" fg:x="355622965093" fg:w="254750877"/><text x="99.8257%" y="95.50"></text></g><g><title>normalize_canonicalized_projection (42,612,584 ns, 0.01%)</title><rect x="99.6490%" y="69" width="0.0119%" height="15" fill="rgb(253,215,40)" fg:x="355884972523" fg:w="42612584"/><text x="99.8990%" y="79.50"></text></g><g><title>try_normalize_generic_arg_after_erasing_regions (52,103,430 ns, 0.01%)</title><rect x="99.6470%" y="85" width="0.0146%" height="15" fill="rgb(211,81,21)" fg:x="355877715970" fg:w="52103430"/><text x="99.8970%" y="95.50"></text></g><g><title>instantiate_and_check_impossible_clauses (38,413,943 ns, 0.01%)</title><rect x="99.6762%" y="69" width="0.0108%" height="15" fill="rgb(208,190,38)" fg:x="355981931434" fg:w="38413943"/><text x="99.9262%" y="79.50"></text></g><g><title>items_of_instance (1,932,556,701 ns, 0.54%)</title><rect x="99.1492%" y="101" width="0.5411%" height="15" fill="rgb(235,213,38)" fg:x="354099821810" fg:w="1932556701"/><text x="99.3992%" y="111.50"></text></g><g><title>vtable_entries (67,318,614 ns, 0.02%)</title><rect x="99.6715%" y="85" width="0.0188%" height="15" fill="rgb(237,122,38)" fg:x="355965059897" fg:w="67318614"/><text x="99.9215%" y="95.50"></text></g><g><title>monomorphization_collector_graph_walk (1,964,940,713 ns, 0.55%)</title><rect x="99.1401%" y="117" width="0.5502%" height="15" fill="rgb(244,218,35)" fg:x="354067455667" fg:w="1964940713"/><text x="99.3901%" y="127.50"></text></g><g><title>monomorphization_collector (1,971,723,290 ns, 0.55%)</title><rect x="99.1390%" y="133" width="0.5521%" height="15" fill="rgb(240,68,47)" fg:x="354063307021" fg:w="1971723290"/><text x="99.3890%" y="143.50"></text></g><g><title>assert_symbols_are_distinct (104,833,720 ns, 0.03%)</title><rect x="99.6911%" y="117" width="0.0294%" height="15" fill="rgb(210,16,53)" fg:x="356035036905" fg:w="104833720"/><text x="99.9411%" y="127.50"></text></g><g><title>symbol_name (91,775,495 ns, 0.03%)</title><rect x="99.6947%" y="101" width="0.0257%" height="15" fill="rgb(235,124,12)" fg:x="356048095130" fg:w="91775495"/><text x="99.9447%" y="111.50"></text></g><g><title>collect_and_partition_mono_items (2,129,081,280 ns, 0.60%)</title><rect x="99.1382%" y="149" width="0.5962%" height="15" fill="rgb(224,169,11)" fg:x="354060408540" fg:w="2129081280"/><text x="99.3882%" y="159.50"></text></g><g><title>partition_and_assert_distinct_symbols (154,459,509 ns, 0.04%)</title><rect x="99.6911%" y="133" width="0.0432%" height="15" fill="rgb(250,166,2)" fg:x="356035030311" fg:w="154459509"/><text x="99.9411%" y="143.50"></text></g><g><title>cgu_partitioning (49,619,195 ns, 0.01%)</title><rect x="99.7204%" y="117" width="0.0139%" height="15" fill="rgb(242,216,29)" fg:x="356139870625" fg:w="49619195"/><text x="99.9704%" y="127.50"></text></g><g><title>cgu_partitioning_place_items (48,277,331 ns, 0.01%)</title><rect x="99.7208%" y="101" width="0.0135%" height="15" fill="rgb(230,116,27)" fg:x="356141212489" fg:w="48277331"/><text x="99.9708%" y="111.50"></text></g><g><title>exported_generic_symbols (2,131,860,432 ns, 0.60%)</title><rect x="99.1374%" y="165" width="0.5969%" height="15" fill="rgb(228,99,48)" fg:x="354057760726" fg:w="2131860432"/><text x="99.3874%" y="175.50"></text></g><g><title>optimized_mir (171,406,415 ns, 0.05%)</title><rect x="99.7387%" y="165" width="0.0480%" height="15" fill="rgb(253,11,6)" fg:x="356205181357" fg:w="171406415"/><text x="99.9887%" y="175.50"></text></g><g><title>generate_crate_metadata (2,414,444,466 ns, 0.68%)</title><rect x="99.1145%" y="181" width="0.6761%" height="15" fill="rgb(247,143,39)" fg:x="353976069818" fg:w="2414444466"/><text x="99.3645%" y="191.50"></text></g><g><title>expand_derive_proc_macro_outer (243,822,376 ns, 0.07%)</title><rect x="99.8247%" y="133" width="0.0683%" height="15" fill="rgb(236,97,10)" fg:x="356512478958" fg:w="243822376"/><text x="100.0747%" y="143.50"></text></g><g><title>expand_proc_macro (202,181,585 ns, 0.06%)</title><rect x="99.8364%" y="117" width="0.0566%" height="15" fill="rgb(233,208,19)" fg:x="356554119749" fg:w="202181585"/><text x="100.0864%" y="127.50"></text></g><g><title>macro_expand_crate (349,890,267 ns, 0.10%)</title><rect x="99.7984%" y="165" width="0.0980%" height="15" fill="rgb(216,164,2)" fg:x="356418271105" fg:w="349890267"/><text x="100.0484%" y="175.50"></text></g><g><title>expand_crate (349,880,454 ns, 0.10%)</title><rect x="99.7984%" y="149" width="0.0980%" height="15" fill="rgb(220,129,5)" fg:x="356418280918" fg:w="349880454"/><text x="100.0484%" y="159.50"></text></g><g><title>late_resolve_crate (104,186,461 ns, 0.03%)</title><rect x="99.8977%" y="149" width="0.0292%" height="15" fill="rgb(242,17,10)" fg:x="356773083559" fg:w="104186461"/><text x="100.1477%" y="159.50"></text></g><g><title>resolve_crate (123,355,332 ns, 0.03%)</title><rect x="99.8964%" y="165" width="0.0345%" height="15" fill="rgb(242,107,0)" fg:x="356768229888" fg:w="123355332"/><text x="100.1464%" y="175.50"></text></g><g><title>resolver_for_lowering_raw (482,063,575 ns, 0.13%)</title><rect x="99.7959%" y="181" width="0.1350%" height="15" fill="rgb(251,28,31)" fg:x="356409524355" fg:w="482063575"/><text x="100.0459%" y="191.50"></text></g><g><title>self_profile_alloc_query_strings (69,195,570 ns, 0.02%)</title><rect x="99.9309%" y="181" width="0.0194%" height="15" fill="rgb(233,223,10)" fg:x="356891587930" fg:w="69195570"/><text x="100.1809%" y="191.50"></text></g><g><title>serialize_dep_graph (171,703,460 ns, 0.05%)</title><rect x="99.9503%" y="181" width="0.0481%" height="15" fill="rgb(215,21,27)" fg:x="356960783500" fg:w="171703460"/><text x="100.2003%" y="191.50"></text></g><g><title>incr_comp_persist_result_cache (171,627,694 ns, 0.05%)</title><rect x="99.9503%" y="165" width="0.0481%" height="15" fill="rgb(232,23,21)" fg:x="356960859266" fg:w="171627694"/><text x="100.2003%" y="175.50"></text></g><g><title>incr_comp_serialize_result_cache (171,475,205 ns, 0.05%)</title><rect x="99.9503%" y="149" width="0.0480%" height="15" fill="rgb(244,5,23)" fg:x="356961011755" fg:w="171475205"/><text x="100.2003%" y="159.50"></text></g><g><title>encode_query_values (161,006,563 ns, 0.05%)</title><rect x="99.9533%" y="133" width="0.0451%" height="15" fill="rgb(226,81,46)" fg:x="356971480397" fg:w="161006563"/><text x="100.2033%" y="143.50"></text></g><g><title>encode_query_results_for (160,927,546 ns, 0.05%)</title><rect x="99.9533%" y="117" width="0.0451%" height="15" fill="rgb(247,70,30)" fg:x="356971559414" fg:w="160927546"/><text x="100.2033%" y="127.50"></text></g><g><title>all (357,138,386,558 ns, 100%)</title><rect x="0.0000%" y="213" width="100.0000%" height="15" fill="rgb(212,68,19)" fg:x="0" fg:w="357138386558"/><text x="0.2500%" y="223.50"></text></g><g><title>rustc (357,138,386,558 ns, 100.00%)</title><rect x="0.0000%" y="197" width="100.0000%" height="15" fill="rgb(240,187,13)" fg:x="0" fg:w="357138386558"/><text x="0.2500%" y="207.50">Compiling argos-ops</text></g></svg></svg>

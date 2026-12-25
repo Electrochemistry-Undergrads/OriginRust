@@ -255,6 +255,13 @@ fn smooth_sort_and_filter_write_what_they_say() {
         text.lines().skip(2).map(|l| l.split(',').next().unwrap().to_string()).collect::<Vec<_>>()
     };
     assert_eq!(filter("mod(col(t), 5) == 0"), ["0", "5", "10"]);
+    // T808: an option written wrong is refused with the reason.
+    for (condition, why) in
+        [("col(ramp) > median(col(ramp), 9)", "method of median"), ("col(ramp) > diff(col(ramp), 9)", "n of diff")]
+    {
+        let (ok, _, stderr) = argos(&["analyze", "filter", data.to_str().unwrap(), "--where", condition]);
+        assert!(!ok && stderr.contains(why), "{condition}: {stderr}");
+    }
     assert_eq!(filter("ceil(col(t), 4) == 8 && bitand(col(t), 1)"), ["5", "7"]);
     assert_eq!(filter("convert(col(t), \"m\", \"cm\") > 850"), ["9", "10"]);
     // T786: the rows beyond a critical value, by its probability and by its point.

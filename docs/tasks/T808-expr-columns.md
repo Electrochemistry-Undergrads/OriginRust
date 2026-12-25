@@ -31,6 +31,10 @@ statistics", "Moving and grouped" and "Lookup and order". The CLI has no column-
 
 ## Choices not measured in Origin
 
+An option written as a number the function cannot do (`median(vd, 9)`, `diff(vd, 9)`, `ave(vd, 0)`) is refused with the
+reason, also where Origin would give an empty column. `count(vd, 4)` stays -1 without a message: that is the measured
+value, and Origin showed no message (`count-arity2`). Options that come from data are not refused.
+
 Missing values in sorts (last), `mode` ties (smallest), the rows before an `emovavg` or `mmovavg` starts, `peaks`
 (the largest of its window and `minht` above one end), conditions with missing values in other columns, `mbe`'s sign,
 `sumproduct` of columns whose lengths differ only by missing cells at the end, the row of `diff(vd, 3)`'s total,

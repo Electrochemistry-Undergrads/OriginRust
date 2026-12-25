@@ -76,7 +76,6 @@ fn statistics_match_scipy() {
     for (method, want) in [(0, 8.5), (1, 8.0), (2, 8.0), (3, 8.5), (4, 8.0), (5, 8.5)] {
         one(&format!("median(col(X), {method})"), want, 1e-12);
     }
-    one("median(col(X), 6)", NA, 0.0);
 }
 
 #[test]
@@ -500,10 +499,40 @@ fn invalid_constant_options_say_why() {
     for (f, part) in [
         ("interp(col(A), col(A), col(A), 1)", "only linear interpolation"),
         ("percentile(col(A), 150)", "from 0 to 100"),
+        ("median(col(A), 9)", "method of median"),
+        ("median(col(A), 2.5)", "method of median"),
+        ("diff(col(A), 9)", "n of diff"),
+        ("diff(col(A), -1)", "n of diff"),
+        ("rank(col(A), 9)", "order of rank"),
+        ("lcl(col(A), 95)", "between 0 and 1"),
+        ("index(1, col(A), 3)", "ctrl of index"),
+        ("table(col(A), col(A), 1, 3)", "option of table"),
+        ("interp(1, col(A), col(A), 0, 0, 0, 3)", "extrap of interp"),
+        ("derivative(col(A), -1)", "order of derivative"),
+        ("unique(col(A), 3)", "sort of unique"),
+        ("unique(col(A), 1, 2)", "occurrence of unique"),
+        ("unique(col(A), 1, 0, 3)", "sort2 of unique"),
+        ("peaks(col(A), 0, 1)", "width of peaks"),
+        ("treplace(col(A), 1, 2, 64)", "cnd of treplace"),
+        ("ave(col(A), 0)", "group size of ave"),
+        ("ave(col(A), 2, 9)", "statistic of ave"),
+        ("movavg(col(A), -1, 0)", "rows before of movavg"),
+        ("movavg(col(A), 1, -1)", "rows after of movavg"),
+        ("movavg(col(A), 1, 0, 3)", "missing option"),
+        ("movrms(col(A), -1)", "rows before of movrms"),
+        ("movslope(col(A), col(A), 1)", "window of movslope"),
+        ("movcoef(col(A), col(A), 1, 0, 3)", "missing option"),
+        ("emovavg(col(A), 0)", "period of emovavg"),
+        ("emovavg(col(A), 2, 2)", "method of emovavg"),
+        ("mmovavg(col(A), 0)", "period of mmovavg"),
+        ("tmovavg(col(A), 2, 3)", "missing option"),
     ] {
         let e = Expr::parse(f).unwrap().eval_rows(&host, 2).expect_err(f);
         assert!(e.message().contains(part), "{f}: {}", e.message());
     }
+    // An option that comes from data is not refused (a recalculation would fail), and `count` gives -1 as Origin.
+    column("median(col(A), count(col(A)) + 7)", &[1.0, 2.0], &[NA], 0.0);
+    column("count(col(A), 9)", &[1.0, 2.0], &[-1.0], 0.0);
 }
 
 #[test]

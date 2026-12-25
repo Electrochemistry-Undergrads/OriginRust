@@ -10,7 +10,7 @@ use crate::ast::{ColumnLabel, ColumnRef, Expr, Kind, Node, UnOp};
 use crate::error::ExprError;
 use crate::funcs::{self, Agg, BinOp, F1, F2, FnN, Func, NA, VecFn, apply_bin, max2, min2, truthy};
 use crate::parser::{column_result, reads_whole_column};
-use crate::stats_fn::ColumnFn;
+use crate::stats_fn::{Check, ColumnFn, whole_in};
 use crate::text::{self, StrFn, Value};
 use std::cell::{Cell, OnceCell, RefCell};
 
@@ -809,6 +809,14 @@ fn build_inner<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node) -> Result<C<
                     return Ok(C::Num(NA));
                 }
                 let arg = args.get(1).map(b).transpose()?;
+                if let (Some(node), Some(value)) = (args.get(1), &arg) {
+                    let checks = match kind {
+                        VecFn::Diff => DIFF_OPTION,
+                        VecFn::Rank => RANK_OPTION,
+                        VecFn::Shift | VecFn::Cumsum => &[],
+                    };
+                    check_option(checks, 1, node, value)?;
+                }
                 let calculation = matches!(&args[0].kind, Kind::Binary(..) | Kind::Unary(..) | Kind::Call { .. });
                 let (col, range) = match diff_operand(&args[0]) {
                     Some(operand) if kind == VecFn::Diff => build_column_arg(host, seeds, operand)?,
@@ -825,6 +833,9 @@ fn build_inner<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node) -> Result<C<
                 None => {
                     let (col, range) = build_column_arg(host, seeds, &args[0])?;
                     let option = args.get(1).map(b).transpose()?;
+                    if let (Agg::Median, Some(node), Some(value)) = (kind, args.get(1), &option) {
+                        check_option(MEDIAN_OPTION, 1, node, value)?;
+                    }
                     C::Agg { kind, col, range, option }
                 }
             },
@@ -832,6 +843,11 @@ fn build_inner<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node) -> Result<C<
     };
     Ok(fold(host, c))
 }
+
+const DIFF_OPTION: &[Check] = &[(1, |v| whole_in(v, 0.0, 4.0), "the n of diff is a whole number from 0 to 4")];
+const RANK_OPTION: &[Check] = &[(1, |v| whole_in(v, 0.0, 1.0), "the order of rank is 0 or 1")];
+/// `count` has none: Origin gives -1 for an `n` it does not know (`count-arity2` of the measured cases).
+const MEDIAN_OPTION: &[Check] = &[(1, |v| whole_in(v, 0.0, 5.0), "the method of median is a whole number from 0 to 5")];
 
 /// Replaces nodes whose inputs are all constants by their value.
 fn fold<'h>(host: &'h dyn Host, c: C<'h>) -> C<'h> {
@@ -1158,12 +1174,7 @@ fn column_call<'h>(
             cols.push(arg);
         } else {
             let number = build(host, seeds, a)?;
-            if let (Some((at, ok, why)), C::Num(v)) = (f.check, &number)
-                && at == k
-                && !ok(*v)
-            {
-                return Err(ExprError::at(a.pos(), why));
-            }
+            check_option(f.checks, k, a, &number)?;
             // The reference of `ss` is per element; a looked-up value may be, unless it draws numbers or reads
             // names that could change between rows.
             if f.flex.contains(&k) && reads_row(a) && (f.per_element == Some(k) || only_the_row_varies(a)) {
@@ -1188,6 +1199,27 @@ fn column_call<'h>(
         texts,
         cache: OnceCell::new(),
     })
+}
+
+/// Refuses an option that is written as a number the function cannot do. One that comes from data is left to the
+/// function, so that a recalculation does not fail when the data change.
+fn check_option(checks: &[Check], k: usize, node: &Node, value: &C<'_>) -> Result<(), ExprError> {
+    if let C::Num(v) = value
+        && written_number(node)
+        && let Some((_, _, why)) = checks.iter().find(|(at, ok, _)| *at == k && !ok(*v))
+    {
+        return Err(ExprError::at(node.pos(), *why));
+    }
+    Ok(())
+}
+
+fn written_number(n: &Node) -> bool {
+    match &n.kind {
+        Kind::Num(_) => true,
+        Kind::Unary(_, a) => written_number(a),
+        Kind::Binary(_, a, b) => written_number(a) && written_number(b),
+        _ => false,
+    }
 }
 
 /// Whether an expression reads the row number `i`.

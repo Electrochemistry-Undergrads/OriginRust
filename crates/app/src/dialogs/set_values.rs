@@ -490,7 +490,12 @@ pub const FUNCTIONS: &[(&str, &[FuncInfo])] = &[
             f("stddevp", "col(A)", "Population standard deviation (n).", "stddevp(col(A))"),
             f("var", "col(A)", "Sample variance.", "var(col(A))"),
             f("sem", "col(A)", "Standard error of the mean.", "sem(col(A))"),
-            f("count", "col(A), n", "Rows of the column (n 0), values (1, 3) or missing cells (2).", "count(col(A))"),
+            f(
+                "count",
+                "col(A), n",
+                "Rows of the column (n 0), values (1, 3) or missing cells (2); -1 for another n.",
+                "count(col(A))",
+            ),
             f("first", "col(A)", "First value of the column.", "first(col(A))"),
             f("last", "col(A)", "Last value of the column.", "last(col(A))"),
         ],

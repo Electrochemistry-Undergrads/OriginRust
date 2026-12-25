@@ -133,15 +133,17 @@ column the result is a column.
 
 Options of older functions: `count(vd, n)` (0 rows, 1 and 3 values, 2 missing, any other -1: Origin 2016 gave -1 for 4,
 which later help calls hidden rows; suite `expr_stats`, `count-arity2`), `median(vd, method)` (0 to 5; a missing
-method is 0, others give missing; `median-arity2`), `diff(vd, n)` (1 to 4 pad; a column as `n` gives nothing,
+method is 0, another from data gives missing; `median-arity2`), `diff(vd, n)` (1 to 4 pad; a column as `n` gives nothing,
 `diff-arity2`; a formula that is `diff(vd, 3)` fills one row more than its columns, for the total, unless the rows
 are given), `rank(vd, 1)` descending, and `lookup(x, keys, result, option[, case])`: 0 the value or nearest below,
 1 nearest above, 2 the exact text or the closest number. A number is looked up among the numbers and skips text cells
 (a key column without any number is compared as texts); an empty cell is never the nearest text. Without `option`,
 `lookup` stays as measured.
 
-A constant option that cannot be done is refused with the reason: a `method` other than 0 of `interp`, a percentage of
-`percentile` outside 0 to 100.
+An option written as a number the function cannot do is refused with the reason (a `method` of `median` outside 0 to 5,
+an `n` of `diff` outside 0 to 4, a percentage of `percentile` outside 0 to 100, a `method` other than 0 of `interp`,
+a window or a choice out of range in the others). An option that comes from data is not refused. `count(vd, n)` is the
+exception: it gives -1 for another `n` without a message, as Origin 2016 did.
 
 **Conditions.** The text in quotes is parsed with the formula, so its columns are dependencies. It is a full condition
 (`"col(A)>5 && col(A)<10"`), a comparison with the row's value (`">5"`, `"!=2"`, `"<>146"`, `"=F"` for column F; it may

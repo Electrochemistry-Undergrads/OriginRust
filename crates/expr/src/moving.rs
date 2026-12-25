@@ -5,7 +5,7 @@
 //! missing, 2 leaves them out but keeps a missing row missing.
 
 use crate::funcs::{Func, NA, finite};
-use crate::stats_fn::{ColumnFn, column_fn, line, mean_of, present, quantile, sorted};
+use crate::stats_fn::{Check, ColumnFn, column_fn, line, mean_of, present, quantile, sorted, whole_in};
 
 /// The rows `i - back ..= i + forward` that exist.
 fn window(n: usize, i: usize, back: usize, forward: usize) -> std::ops::Range<usize> {
@@ -253,14 +253,44 @@ fn ave(c: &[Vec<f64>], s: &[f64]) -> Vec<f64> {
         .collect()
 }
 
+const AVE: &[Check] = &[
+    (1, |v| v >= 1.0, "the group size of ave is at least 1"),
+    (2, |v| whole_in(v, 1.0, 8.0), "the statistic of ave is a whole number from 1 to 8"),
+];
+const MOVAVG: &[Check] = &[
+    (1, |v| v >= 0.0, "the rows before of movavg is at least 0"),
+    (2, |v| v >= 0.0, "the rows after of movavg is at least 0"),
+    (3, |v| whole_in(v, 0.0, 2.0), "the missing option is 0, 1 or 2"),
+];
+const MOVRMS: &[Check] = &[
+    (1, |v| v >= 0.0, "the rows before of movrms is at least 0"),
+    (2, |v| v >= 0.0, "the rows after of movrms is at least 0"),
+    (3, |v| whole_in(v, 0.0, 2.0), "the missing option is 0, 1 or 2"),
+];
+const MOVSLOPE: &[Check] = &[(2, |v| v >= 2.0, "the window of movslope is at least 2")];
+const MOVCOEF: &[Check] = &[
+    (2, |v| v >= 0.0, "the rows before of movcoef is at least 0"),
+    (3, |v| v >= 0.0, "the rows after of movcoef is at least 0"),
+    (4, |v| whole_in(v, 0.0, 2.0), "the missing option is 0, 1 or 2"),
+];
+const EMOVAVG: &[Check] = &[
+    (1, |v| v >= 1.0, "the period of emovavg is at least 1"),
+    (2, |v| whole_in(v, 0.0, 1.0), "the method of emovavg is 0 or 1"),
+];
+const MMOVAVG: &[Check] = &[(1, |v| v >= 1.0, "the period of mmovavg is at least 1")];
+const TMOVAVG: &[Check] = &[
+    (1, |v| v >= 1.0, "the period of tmovavg is at least 1"),
+    (2, |v| whole_in(v, 0.0, 2.0), "the missing option is 0, 1 or 2"),
+];
+
 pub(crate) static TABLE: &[(&str, Func)] = &[
-    column_fn!("ave", ColumnFn::new(2, 3, &[0], ave).vector()),
-    column_fn!("movavg", ColumnFn::new(3, 5, &[0], movavg).vector()),
-    column_fn!("movrms", ColumnFn::new(2, 5, &[0], movrms).vector()),
-    column_fn!("movslope", ColumnFn::new(2, 3, &[0, 1], movslope).vector()),
-    column_fn!("movcoef", ColumnFn::new(4, 5, &[0, 1], movcoef).vector()),
-    column_fn!("emovavg", ColumnFn::new(2, 3, &[0], emovavg).vector()),
-    column_fn!("mmovavg", ColumnFn::new(2, 2, &[0], mmovavg).vector()),
-    column_fn!("tmovavg", ColumnFn::new(2, 4, &[0], tmovavg).vector()),
+    column_fn!("ave", ColumnFn::new(2, 3, &[0], ave).vector().checks(AVE)),
+    column_fn!("movavg", ColumnFn::new(3, 5, &[0], movavg).vector().checks(MOVAVG)),
+    column_fn!("movrms", ColumnFn::new(2, 5, &[0], movrms).vector().checks(MOVRMS)),
+    column_fn!("movslope", ColumnFn::new(2, 3, &[0, 1], movslope).vector().checks(MOVSLOPE)),
+    column_fn!("movcoef", ColumnFn::new(4, 5, &[0, 1], movcoef).vector().checks(MOVCOEF)),
+    column_fn!("emovavg", ColumnFn::new(2, 3, &[0], emovavg).vector().checks(EMOVAVG)),
+    column_fn!("mmovavg", ColumnFn::new(2, 2, &[0], mmovavg).vector().checks(MMOVAVG)),
+    column_fn!("tmovavg", ColumnFn::new(2, 4, &[0], tmovavg).vector().checks(TMOVAVG)),
     column_fn!("wmovavg", ColumnFn::new(2, 3, &[0, 1], wmovavg).vector()),
 ];

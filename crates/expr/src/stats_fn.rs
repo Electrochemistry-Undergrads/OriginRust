@@ -7,6 +7,14 @@
 use crate::dist;
 use crate::funcs::{Func, NA};
 
+/// The position of an option, the test of its value and the reason it is refused.
+pub(crate) type Check = (usize, fn(f64) -> bool, &'static str);
+
+/// Whether `v` is a whole number from `lo` to `hi`.
+pub(crate) fn whole_in(v: f64, lo: f64, hi: f64) -> bool {
+    v.fract() == 0.0 && (lo..=hi).contains(&v)
+}
+
 /// A function of whole columns and numbers.
 #[derive(Debug)]
 pub(crate) struct ColumnFn {
@@ -25,9 +33,8 @@ pub(crate) struct ColumnFn {
     pub per_element: Option<usize>,
     /// The columns keep their missing cells at the end (`sumproduct` compares their lengths itself).
     pub whole: bool,
-    /// A number argument that is refused when it is a constant outside what the function can do: its position, the
-    /// test and the reason.
-    pub check: Option<(usize, fn(f64) -> bool, &'static str)>,
+    /// Number arguments that are refused when written as a number the function cannot do: position, test and reason.
+    pub checks: &'static [Check],
     /// Position of the quoted condition of `countif` and the like.
     pub condition: Option<usize>,
     /// `cols` are the column arguments' values, `s` the number arguments, both in argument order.
@@ -51,7 +58,7 @@ impl ColumnFn {
             masks: false,
             per_element: None,
             whole: false,
-            check: None,
+            checks: &[],
             condition: None,
             run,
         }
@@ -77,8 +84,8 @@ impl ColumnFn {
         self
     }
 
-    const fn check(mut self, k: usize, ok: fn(f64) -> bool, why: &'static str) -> Self {
-        self.check = Some((k, ok, why));
+    pub(crate) const fn checks(mut self, checks: &'static [Check]) -> Self {
+        self.checks = checks;
         self
     }
 
@@ -657,6 +664,8 @@ fn mean_if(c: &[Vec<f64>], _: &[f64]) -> Vec<f64> {
     one(mean_of(&present(&c[0])))
 }
 
+const LEVEL: &[Check] = &[(1, |v| v > 0.0 && v < 1.0, "the confidence level is between 0 and 1")];
+
 pub(crate) static TABLE: &[(&str, Func)] = &[
     column_fn!("skew", ColumnFn::new(1, 1, &[0], |c, _| one(skew(&present(&c[0]))))),
     column_fn!("kurt", ColumnFn::new(1, 1, &[0], |c, _| one(kurt(&present(&c[0]))))),
@@ -689,14 +698,14 @@ pub(crate) static TABLE: &[(&str, Func)] = &[
     column_fn!("mode", ColumnFn::new(1, 1, &[0], |c, _| one(mode(&c[0])))),
     column_fn!(
         "percentile",
-        ColumnFn::new(2, 2, &[0], percentile).flex(&[1]).vector().check(
+        ColumnFn::new(2, 2, &[0], percentile).flex(&[1]).vector().checks(&[(
             1,
-            |p| p.is_nan() || (0.0..=100.0).contains(&p),
+            |p| (0.0..=100.0).contains(&p),
             "the percentage of percentile is from 0 to 100"
-        )
+        )])
     ),
-    column_fn!("lcl", ColumnFn::new(1, 2, &[0], |c, s| one(limit(&c[0], s, false)))),
-    column_fn!("ucl", ColumnFn::new(1, 2, &[0], |c, s| one(limit(&c[0], s, true)))),
+    column_fn!("lcl", ColumnFn::new(1, 2, &[0], |c, s| one(limit(&c[0], s, false))).checks(LEVEL)),
+    column_fn!("ucl", ColumnFn::new(1, 2, &[0], |c, s| one(limit(&c[0], s, true))).checks(LEVEL)),
     ("confidence", Func::Span(confidence, 3, 4)),
     column_fn!("ss", ColumnFn::new(1, 2, &[0], ss).flex(&[1]).per_element(1)),
     column_fn!(
@@ -728,25 +737,62 @@ pub(crate) static TABLE: &[(&str, Func)] = &[
     column_fn!("mae", ColumnFn::new(2, 2, &[0, 1], |c, _| one(pair_mean(c, |o, p| (p - o).abs())))),
     column_fn!("mbe", ColumnFn::new(2, 2, &[0, 1], |c, _| one(pair_mean(c, |o, p| p - o)))),
     column_fn!("rmse", ColumnFn::new(2, 2, &[0, 1], |c, _| one(pair_mean(c, |o, p| (p - o) * (p - o)).sqrt()))),
-    column_fn!("index", ColumnFn::new(2, 3, &[1], index).flex(&[0]).vector()),
+    column_fn!(
+        "index",
+        ColumnFn::new(2, 3, &[1], index).flex(&[0]).vector().checks(&[(
+            2,
+            |v| whole_in(v, 0.0, 2.0),
+            "the ctrl of index is 0, 1 or 2"
+        )])
+    ),
     column_fn!("list", ColumnFn::new(2, 2, &[1], list).flex(&[0]).vector()),
-    column_fn!("table", ColumnFn::new(3, 4, &[0, 1], table).flex(&[2]).vector()),
+    column_fn!(
+        "table",
+        ColumnFn::new(3, 4, &[0, 1], table).flex(&[2]).vector().checks(&[(
+            3,
+            |v| whole_in(v, -1.0, 2.0),
+            "the option of table is -1, 0, 1 or 2"
+        )])
+    ),
     column_fn!(
         "interp",
-        ColumnFn::new(3, 7, &[1, 2], interp).flex(&[0]).vector().check(
-            3,
-            |method| method == 0.0,
-            "only linear interpolation (method 0) is available in interp"
-        )
+        ColumnFn::new(3, 7, &[1, 2], interp).flex(&[0]).vector().checks(&[
+            (3, |v| v == 0.0, "only linear interpolation (method 0) is available in interp"),
+            (6, |v| whole_in(v, 0.0, 2.0), "the extrap of interp is 0, 1 or 2"),
+        ])
     ),
     column_fn!("integrate", ColumnFn::new(1, 1, &[0], integrate).vector()),
-    column_fn!("derivative", ColumnFn::new(1, 2, &[0], derivative).vector()),
+    column_fn!(
+        "derivative",
+        ColumnFn::new(1, 2, &[0], derivative).vector().checks(&[(
+            1,
+            |v| whole_in(v, 0.0, 100.0),
+            "the order of derivative is a whole number from 0 to 100"
+        )])
+    ),
     column_fn!("sort", ColumnFn::new(1, 1, &[0], |c, _| sorted(&c[0])).vector()),
     column_fn!("reverse", ColumnFn::new(1, 1, &[0], |c, _| c[0].iter().rev().copied().collect()).vector()),
     column_fn!("dropna", ColumnFn::new(1, 1, &[0], |c, _| present(&c[0])).vector()),
-    column_fn!("unique", ColumnFn::new(1, 4, &[0], unique).vector()),
-    column_fn!("peaks", ColumnFn::new(3, 3, &[0], peaks).vector()),
-    column_fn!("treplace", ColumnFn::new(3, 4, &[0], treplace).vector()),
+    column_fn!(
+        "unique",
+        ColumnFn::new(1, 4, &[0], unique).vector().checks(&[
+            (1, |v| whole_in(v, 0.0, 2.0), "the sort of unique is 0, 1 or 2"),
+            (2, |v| whole_in(v, 0.0, 1.0), "the occurrence of unique is 0 or 1"),
+            (3, |v| whole_in(v, 0.0, 2.0), "the sort2 of unique is 0, 1 or 2"),
+        ])
+    ),
+    column_fn!(
+        "peaks",
+        ColumnFn::new(3, 3, &[0], peaks).vector().checks(&[(1, |v| v >= 1.0, "the width of peaks is at least 1")])
+    ),
+    column_fn!(
+        "treplace",
+        ColumnFn::new(3, 4, &[0], treplace).vector().checks(&[(
+            3,
+            |v| whole_in(v, 0.0, 63.0),
+            "the cnd of treplace is a whole number from 0 to 63"
+        )])
+    ),
     column_fn!("ismasked", ColumnFn::new(2, 2, &[1], ismasked).masks()),
     column_fn!("countif", ColumnFn::new(2, 2, &[0], |c, _| one(c[0].len() as f64)).condition()),
     column_fn!("sumif", ColumnFn::new(2, 2, &[0], sum_of).condition()),

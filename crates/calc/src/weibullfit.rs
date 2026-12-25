@@ -117,8 +117,8 @@ mod tests {
         assert!((a - b).abs() <= tol * b.abs().max(1.0), "{a} vs {b}");
     }
 
-    /// Times 3, 5, 8, 12, 15+, 21, 30+, 34, 40+, 55 (+ censored), against scipy 1.17 (`scipy_weibull.py` in the
-    /// brief): the maximum by Nelder-Mead, the covariance from a finite-difference Hessian of the log-likelihood.
+    /// Times 3, 5, 8, 12, 15+, 21, 30+, 34, 40+, 55 (+ censored), against scipy (`docs/tasks/T797-survival-roc.md`):
+    /// the maximum by Nelder-Mead, the covariance from a finite-difference Hessian of the log-likelihood.
     #[test]
     fn matches_a_scipy_fit() {
         let t = [3.0, 5.0, 8.0, 12.0, 15.0, 21.0, 30.0, 34.0, 40.0, 55.0];

@@ -15,6 +15,9 @@ use crate::nlsf::{FitFunction, FitOptions, Fitter};
 /// Points used to compare fits; more are thinned out.
 pub(crate) const POINTS: usize = 200;
 
+/// Points on which the chosen start is compared once more with the usual one, where more than noise is left.
+pub(crate) const WIDE: usize = 1000;
+
 /// Points used to sort the trials.
 const FEW: usize = 80;
 
@@ -166,6 +169,13 @@ impl Data {
         (take(&self.x), take(&self.y), take(&self.sw))
     }
 
+    /// At most `most` points, evenly thinned.
+    pub(crate) fn even_points(&self, most: usize) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
+        let idx = evenly(self.x.len(), most);
+        let take = |v: &[f64]| idx.iter().map(|&i| v[i]).collect::<Vec<f64>>();
+        (take(&self.x), take(&self.y), take(&self.sw))
+    }
+
     /// Where the points of [`Data::points`] stand in the data that were given.
     pub(crate) fn places(&self) -> Vec<usize> {
         if self.x.len() <= POINTS {
@@ -187,6 +197,11 @@ impl Data {
         idx.dedup();
         idx
     }
+}
+
+/// At most `most` of `0..n`, evenly spread, with the first and the last.
+pub(crate) fn evenly(n: usize, most: usize) -> Vec<usize> {
+    if n <= most { (0..n).collect() } else { (0..most).map(|i| i * (n - 1) / (most - 1)).collect() }
 }
 
 /// Parts of the length of a column that is left beside the earlier ones for it to count as independent.

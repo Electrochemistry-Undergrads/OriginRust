@@ -128,3 +128,24 @@ fn equal_x_values_are_named_as_the_reason() {
         assert!(e.contains("all X values are equal") && !e.contains("far from zero"), "{e}");
     }
 }
+
+/// More than 200 points are thinned for the search, with half of them around the peak. Where the function does not
+/// describe the data, their smallest sum of squares lies elsewhere than that of all points: the fits ended 2 % and 3 %
+/// above the one from the usual start, without a warning.
+#[test]
+fn thinned_points_do_not_mislead_a_function_that_does_not_fit() {
+    let f = library::get("BentHyperblSmp").unwrap();
+    let mut ones = f.clone();
+    ones.params.iter_mut().for_each(|p| p.initial = 1.0);
+    for n in [300, 1000] {
+        let x: Vec<f64> = (0..n).map(|i| 10.0 * f64::from(i) / f64::from(n - 1)).collect();
+        let y: Vec<f64> = x
+            .iter()
+            .enumerate()
+            .map(|(i, x)| 1.0 + 3.0 * (-(x - 4.0).powi(2)).exp() + 0.02 * (37.0 * i as f64).sin())
+            .collect();
+        let now = fit(&f, &x, &y, &FitOptions::default()).unwrap().stats.rss;
+        let usual = fit(&ones, &x, &y, &FitOptions::default()).unwrap().stats.rss;
+        assert!(now <= usual * (1.0 + 1e-6), "{n} points: {now} above {usual}");
+    }
+}

@@ -1873,6 +1873,25 @@ mod tests {
         assert!(d.model_problem.is_some(), "no file chosen yet");
     }
 
+    /// Fit until converged writes no report, so its message is the only place for the warnings.
+    #[test]
+    fn the_message_of_a_trial_fit_shows_its_warnings() {
+        let (p, book, y) = project();
+        let mut d = FitDialog::new(&p, book, Some(y), FitKind::BuiltIn).unwrap();
+        d.function = "ExpDec1".into();
+        d.refresh_params();
+        let t = d.params.iter_mut().find(|r| r.name == "t1").unwrap();
+        (t.has_upper, t.upper) = (true, 5.0);
+        d.trial(&p, None);
+        let text = d.message_for_test();
+        assert!(text.contains("Warning: ") && text.contains("parameter t1 reached its"), "{text}");
+        // A plain line gives none.
+        d.function = "Line".into();
+        d.refresh_params();
+        d.trial(&p, None);
+        assert!(!d.message_for_test().contains("Warning"), "{}", d.message_for_test());
+    }
+
     #[test]
     fn the_request_carries_only_the_settings_that_were_made() {
         let (p, book, y) = project();

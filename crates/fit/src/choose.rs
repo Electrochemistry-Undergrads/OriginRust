@@ -8,7 +8,7 @@
 use crate::library::min_max;
 use crate::library::other_guess;
 use crate::nlsf::{Algorithm, FitFunction, FitOptions, Fitter, InitFn, ParamSpec, SMALL_PIVOT};
-use crate::start::{Data, Frame, POINTS, carry, free_offset, has_trials, origin, trials};
+use crate::start::{Data, Frame, POINTS, WIDE, carry, free_offset, has_trials, origin, trials};
 
 /// Iterations of the short fits that sort the trials.
 const SHORT: usize = 10;
@@ -48,7 +48,7 @@ pub(crate) struct Starts {
 
 /// A fit from one candidate.
 pub(crate) struct Run {
-    start: Vec<f64>,
+    pub(crate) start: Vec<f64>,
     pub(crate) end: Vec<f64>,
     cost: f64,
     steps: usize,
@@ -57,16 +57,6 @@ pub(crate) struct Run {
     dependent: bool,
     /// They nearly do (the report then warns of dependent parameters), or a parameter ended on a bound.
     unsure: bool,
-}
-
-impl Run {
-    /// The starting values for all points. Where thinned ones were compared, those at which the fit of them ends: all points
-    /// then need only a few iterations. Not from the usual start, and not with typed values, which would replace a part
-    /// of them.
-    pub(crate) fn values_for_all(self, func: &FitFunction, thinned: bool, usual: &[f64]) -> Vec<f64> {
-        let typed = func.params.iter().any(|p| !p.fixed && p.initial.is_finite());
-        if thinned && !typed && self.start != usual { self.end } else { self.start }
-    }
 }
 
 /// `x`, `y` and the square roots of the weights.
@@ -88,6 +78,39 @@ fn run(func: &FitFunction, at: Points, opts: &FitOptions, start: Vec<f64>, limit
     let end = fit.params().to_vec();
     let unsure = fit.is_dependent(LOOSE) || on_bound(func, &end).contains(&true);
     Some(Run { start, end, cost, steps, converged, dependent: fit.is_dependent(SMALL_PIVOT), unsure })
+}
+
+/// The starting values for all points, after thinned ones were compared (`compared`) and `best` came out. They are the
+/// values at which its fit ends: all points then need only a few iterations. Not with typed values, which would replace a
+/// part of them.
+///
+/// Where the function does not describe the data, the smallest sum of squares of the thinned points can lie elsewhere than
+/// that of all. So if more than noise is left, the usual start is compared once more on the `wide` points.
+pub(crate) fn for_all_points(
+    func: &FitFunction,
+    opts: &FitOptions,
+    compared: Points,
+    best: Run,
+    usual: Vec<f64>,
+    wide: impl FnOnce() -> (Vec<f64>, Vec<f64>, Vec<f64>),
+) -> Vec<f64> {
+    if best.start == usual {
+        return usual;
+    }
+    let noise = only_noise(func, compared, &best.end);
+    let typed = func.params.iter().any(|p| !p.fixed && p.initial.is_finite());
+    let chosen = if typed { best.start } else { best.end };
+    if noise {
+        return chosen;
+    }
+    let (x, y, sw) = wide();
+    let follow =
+        |p: &[f64]| run(func, (&x, &y, &sw), opts, p.to_vec(), search_limit(opts.max_iterations), f64::INFINITY);
+    match (follow(&chosen), follow(&usual)) {
+        (Some(a), Some(b)) if b.cost < a.cost * (1.0 - 1e-6) => usual,
+        (None, Some(_)) => usual,
+        _ => chosen,
+    }
 }
 
 /// Which free parameters lie on a bound.
@@ -262,7 +285,8 @@ impl Starts {
         }
         match best.map(|b| past_bound(func, all, opts, b, limit)) {
             None => usual,
-            Some(b) => b.values_for_all(func, many, &usual),
+            Some(b) if many => for_all_points(func, opts, all, b, usual, || d.even_points(WIDE)),
+            Some(b) => b.start,
         }
     }
 }

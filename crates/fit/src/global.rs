@@ -15,12 +15,12 @@
 
 use std::sync::Arc;
 
-use crate::choose::best_of;
+use crate::choose::{best_of, for_all_points};
 use crate::dist::f_upper_p;
 use crate::nlsf::{Algorithm, FitFunction, FitOptions, Fitter, Model, ParamSpec};
 use crate::report::{FitError, FitReport, Parameter, Statistics, Weighting};
 use crate::rounding::{above, mean_and_spread, rounding_ss};
-use crate::start::{Data, POINTS};
+use crate::start::{Data, POINTS, WIDE, evenly};
 
 /// One dataset of a global fit.
 #[derive(Debug, Clone, PartialEq)]
@@ -461,9 +461,22 @@ impl Stack<'_> {
             Some(self.vector(&led, leader))
         };
         let more = || (0..nd.min(LEADERS)).filter_map(led).collect();
-        match best_of(self.composite, (&position, &y, &sw), fit_opts, vec![usual.clone(), first], more) {
+        let compared = (&position[..], &y[..], &sw[..]);
+        let wide = || {
+            let most = (WIDE / nd).max(POINTS);
+            let some = |d: usize| {
+                let mut places = self.places(d);
+                places.sort_by(|&a, &b| self.x[a].total_cmp(&self.x[b]));
+                evenly(places.len(), most).into_iter().map(|i| places[i]).collect::<Vec<usize>>()
+            };
+            let all = (0..nd).map(some).collect::<Vec<_>>().concat();
+            let (_, y, sw) = self.columns(&all);
+            (all.iter().map(|&k| k as f64).collect(), y, sw)
+        };
+        match best_of(self.composite, compared, fit_opts, vec![usual.clone(), first], more) {
             None => usual,
-            Some(b) => b.values_for_all(self.composite, many, &usual),
+            Some(b) if many => for_all_points(self.composite, fit_opts, compared, b, usual, wide),
+            Some(b) => b.start,
         }
     }
 }

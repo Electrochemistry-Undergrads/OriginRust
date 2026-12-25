@@ -1450,7 +1450,7 @@ impl Layer {
     pub fn apply_group_increments(&mut self) {
         let Some(first) = self.plots.first() else { return };
         let dash0 = Dash::ALL.iter().position(|d| *d == first.line.dash).unwrap_or(0);
-        let shape0 = SymbolShape::ALL.iter().position(|s| *s == first.symbol.shape).unwrap_or(0);
+        let shape0 = SymbolShape::INCREMENT.iter().position(|s| *s == first.symbol.shape).unwrap_or(0);
         let filled0 = first.symbol.filled;
         let first_shape = first.symbol.shape;
         let g = self.group_style;
@@ -1460,10 +1460,10 @@ impl Layer {
             if g.line_style == Increment::ByOne {
                 p.line.dash = Dash::ALL[(dash0 + line_step) % Dash::ALL.len()];
             }
-            // A shape outside the increment list (Origin's shapes 9-20) stays on the first plot
+            // A shape outside the increment list (the numbers and letters) stays on the first plot
             // and the others step from the start of the list.
-            if g.symbol_type == Increment::ByOne && (shape_step > 0 || SymbolShape::ALL.contains(&first_shape)) {
-                p.symbol.shape = SymbolShape::ALL[(shape0 + shape_step) % SymbolShape::ALL.len()];
+            if g.symbol_type == Increment::ByOne && (shape_step > 0 || SymbolShape::INCREMENT.contains(&first_shape)) {
+                p.symbol.shape = SymbolShape::INCREMENT[(shape0 + shape_step) % SymbolShape::INCREMENT.len()];
             }
             if g.symbol_interior == Increment::ByOne {
                 p.symbol.filled = if shape_step % 2 == 0 { filled0 } else { !filled0 };
@@ -2086,8 +2086,7 @@ pub enum SymbolShape {
 }
 
 impl SymbolShape {
-    /// The shapes the Symbol Type increment steps through, in Origin's order (the first 8 of the
-    /// default list; the rest are chosen one by one).
+    /// The first eight shapes of Origin's numbering, offered for one plot in Plot Details.
     pub const ALL: [SymbolShape; 8] = [
         SymbolShape::Square,
         SymbolShape::Circle,
@@ -2097,6 +2096,27 @@ impl SymbolShape {
         SymbolShape::Plus,
         SymbolShape::Cross,
         SymbolShape::Star,
+    ];
+
+    /// The list the Symbol Type increment steps through, in Origin's order (opj-format.md 10.9);
+    /// after its last shape it starts again.
+    pub const INCREMENT: [SymbolShape; 16] = [
+        SymbolShape::Square,
+        SymbolShape::Circle,
+        SymbolShape::TriangleUp,
+        SymbolShape::TriangleDown,
+        SymbolShape::Diamond,
+        SymbolShape::TriangleLeft,
+        SymbolShape::TriangleRight,
+        SymbolShape::Hexagon,
+        SymbolShape::FivePointStar,
+        SymbolShape::Pentagon,
+        SymbolShape::Sphere,
+        SymbolShape::Plus,
+        SymbolShape::Cross,
+        SymbolShape::Star,
+        SymbolShape::HBar,
+        SymbolShape::VBar,
     ];
 
     /// Every shape with Origin's number (`set -k`, the Plot Details list and the .opj curve byte
@@ -3891,12 +3911,17 @@ mod tests {
         layer.palette.mode = PaletteMode::Same;
         layer.apply_group_increments();
         assert!(layer.plots.iter().all(|q| q.line.color == Color::BLACK));
-        // A first shape outside the increment list (Origin's 9-20, T323) is kept; the others
-        // step from the start of the list.
-        layer.plots[0].symbol.shape = SymbolShape::Hexagon;
+        // The sixth shape of the list is the left triangle, not the plus sign.
+        layer.plots[0].symbol.shape = SymbolShape::Diamond;
         layer.apply_group_increments();
         let shapes: Vec<SymbolShape> = layer.plots.iter().map(|q| q.symbol.shape).collect();
-        assert_eq!(shapes, [SymbolShape::Hexagon, SymbolShape::ALL[1], SymbolShape::ALL[2]]);
+        assert_eq!(shapes, [SymbolShape::Diamond, SymbolShape::TriangleLeft, SymbolShape::TriangleRight]);
+        // A first shape outside the increment list (a number or letter) is kept; the others
+        // step from the start of the list.
+        layer.plots[0].symbol.shape = SymbolShape::Number;
+        layer.apply_group_increments();
+        let shapes: Vec<SymbolShape> = layer.plots.iter().map(|q| q.symbol.shape).collect();
+        assert_eq!(shapes, [SymbolShape::Number, SymbolShape::ALL[1], SymbolShape::ALL[2]]);
     }
 
     #[test]

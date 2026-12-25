@@ -735,8 +735,9 @@ fn build_layer(
         out.plot_offsets.clear();
     }
     // A layer without data has nothing to name an automatic title after: Origin writes these words
-    // (the right axis of a double-Y graph whose second layer is empty).
-    if out.plots.is_empty() && out.field.is_none() {
+    // (the right axis of a double-Y graph whose second layer is empty). A layer whose curves could
+    // not be imported (3D) has data all the same.
+    if layer.columns.is_empty() {
         for (axis, words) in [(&mut out.x_axis, "X Axis Title"), (&mut out.y_axis, "Y Axis Title")] {
             if axis.show_title && axis.title.is_none() {
                 axis.title = Some(words.to_string());
@@ -759,9 +760,9 @@ const INCREMENT_SYMBOL: u8 = 0x40;
 
 /// What Origin draws for the members of a plot group, which the records do not hold: a file keeps
 /// what the group started from (often the same values, or leftovers, in every record) and Origin
-/// steps on from the first member as it draws (opj-format.md 10.9). Colours of a group without
-/// symbols that differ from each other in every record are kept: they are what Origin drew, from a
-/// colour list of the group's own.
+/// steps through its lists as it draws (opj-format.md 10.9). A list does not always start at the
+/// first member's value. Colours of a group without symbols that start at black and differ from each
+/// other in every record are kept: they are what Origin drew, from a colour list of the group's own.
 fn increment_groups(plots: &mut [Plot], records: &[(usize, &WinColumn)]) {
     let mut ids: Vec<u32> = plots.iter().filter_map(|p| p.group).collect();
     ids.sort_unstable();
@@ -774,6 +775,11 @@ fn increment_groups(plots: &mut [Plot], records: &[(usize, &WinColumn)]) {
         }
         let first = &members[0].1.record;
         let flags = u8_at(first, CURVE_INCREMENT_AT);
+        // a high-low-close chart is one mark of three columns, not three plots that are coloured apart
+        if u8_at(first, CURVE_TYPE_AT) == 205 {
+            continue;
+        }
+        let shapes_step = flags & INCREMENT_SHAPE != 0;
         let kind = plots[members[0].0].kind;
         let barred = matches!(kind, PlotKind::Column | PlotKind::StackedColumn | PlotKind::Bar | PlotKind::StackedBar);
         // columns and bars step their fill and keep their outline; areas are left as read
@@ -789,16 +795,26 @@ fn increment_groups(plots: &mut [Plot], records: &[(usize, &WinColumn)]) {
                 members.iter().map(|(_, r)| r.record.get(at..at + 4).and_then(|c| c.try_into().ok())).collect();
             let listed = |c: &Option<[u8; 4]>| c.filter(|c| c[3] == 0).map(|c| c[0]);
             let distinct = codes.iter().enumerate().all(|(k, c)| listed(c).is_some() && !codes[..k].contains(c));
-            // an RGB colour is not a place in the list
             // Only a plot without symbols keeps them: the line and symbol groups of the multi-Y
             // templates hold different leftovers that Origin does not draw.
-            let drawn = distinct && !kind.has_symbols();
-            if flags & bit == 0 || drawn || codes[0].is_some_and(|c| c[3] == 1) {
+            let drawn = distinct && !kind.has_symbols() && listed(&codes[0]) == Some(0);
+            if flags & bit == 0 || drawn {
                 continue;
             }
-            let start = usize::from(listed(&codes[0]).unwrap_or(0));
+            // Where the list starts, or the one colour that every member takes. An RGB colour has no
+            // place in the list, so a list that would start at it starts at black.
+            let from_first = usize::from(listed(&codes[0]).unwrap_or(0));
+            let (start, same) = match at {
+                CURVE_FILL_AT => (from_first, None),
+                // with the symbol colours and no shapes, both lists start at the first member's colour
+                _ if !shapes_step && flags & INCREMENT_SYMBOL != 0 => (from_first, None),
+                // with the shapes stepping, a colour chosen for the first symbol is that of all of
+                // them where lines join the symbols; a scatter plot does not take it
+                CURVE_LINE_COLOR_AT if shapes_step && kind != PlotKind::Scatter => (0, color_code(first, at)),
+                _ => (0, None),
+            };
             for (k, &(p, _)) in members.iter().enumerate() {
-                let color = palette_color(start + k);
+                let color = same.unwrap_or_else(|| palette_color(start + k));
                 let plot = &mut plots[p];
                 if at != CURVE_PLOT_LINE_COLOR_AT {
                     plot.symbol.color = Color { a: plot.symbol.color.a, ..color };
@@ -807,12 +823,10 @@ fn increment_groups(plots: &mut [Plot], records: &[(usize, &WinColumn)]) {
                 }
             }
         }
-        let shape = u8_at(first, CURVE_SHAPE_AT);
-        if !barred && flags & INCREMENT_SHAPE != 0 && shape > 0 {
+        // The shapes step through the increment list from its start, whatever the first record holds.
+        if !barred && shapes_step && u8_at(first, CURVE_SHAPE_AT) > 0 {
             for (k, &(p, _)) in members.iter().enumerate() {
-                if let Some(next) = SymbolShape::from_origin_code(shape.saturating_add(k as u8)) {
-                    plots[p].symbol.shape = next;
-                }
+                plots[p].symbol.shape = SymbolShape::INCREMENT[k % SymbolShape::INCREMENT.len()];
             }
         }
     }
@@ -2414,31 +2428,68 @@ mod tests {
     }
 
     /// A saved group holds what it started from, not what Origin draws: the lists named by the
-    /// first curve's increment byte step on from the first member.
+    /// first curve's increment byte step on as Origin's pictures of these records show.
     #[test]
-    fn a_group_steps_on_from_the_colours_and_shape_of_its_first_plot() {
-        let blue = [palette_color(3), palette_color(3), palette_color(3)];
-        let stepped = [palette_color(3), palette_color(4), palette_color(5)];
-        // line and symbol colours and the shape; no shape; the line colour only
-        for (flags, symbols, shapes) in
-            [(0x45, stepped, [1, 2, 3]), (0x41, stepped, [1, 1, 1]), (0x01, blue, [1, 1, 1])]
-        {
+    fn a_group_steps_on_as_origin_draws_it() {
+        let list = |from: usize| [0, 1, 2].map(|k| palette_color(from + k));
+        let blue = [palette_color(3); 3];
+        let auto = [0xF7, 0xFF, 0xFF, 0xFF];
+        // (increment byte, plot type, symbol colour of the first record) -> line and symbol colours
+        for (flags, plot_type, first, lines, symbols) in [
+            (0x45, 202, auto, list(0), list(0)),
+            // a chosen symbol colour goes to all symbols, the lines still start at black
+            (0x45, 202, [3, 0, 0, 0], list(0), blue),
+            (0x45, 202, [200, 120, 40, 1], list(0), [Color::rgb(200, 120, 40); 3]),
+            // a scatter plot does not take it
+            (0x45, 201, [3, 0, 0, 0], list(0), list(0)),
+            // no shapes: both lists start at the first colour, at black for an RGB colour
+            (0x41, 202, [3, 0, 0, 0], list(3), list(3)),
+            (0x41, 202, [200, 120, 40, 1], list(0), list(0)),
+        ] {
             let mut w = window();
             let rec = |group: u8, y: u16| {
-                let mut c = curve(y, 1, 202, [3, 0, 0, 0]);
+                let mut c = curve(y, 1, plot_type, [3, 0, 0, 0]);
+                let chosen = if group == 0x29 { first } else { auto };
                 c.record[CURVE_GROUP_AT] = group;
                 c.record[CURVE_INCREMENT_AT] = flags;
-                c.record[CURVE_SHAPE_AT] = 1;
+                c.record[CURVE_SHAPE_AT] = 3;
+                c.record[CURVE_LINE_COLOR_AT..CURVE_LINE_COLOR_AT + 4].copy_from_slice(&chosen);
+                // the line of a plot nobody coloured holds black, the first list position
+                let line = if chosen == auto { [0; 4] } else { chosen };
+                c.record[CURVE_PLOT_LINE_COLOR_AT..CURVE_PLOT_LINE_COLOR_AT + 4].copy_from_slice(&line);
                 c
             };
             w.layers[0].columns = vec![rec(0x29, 2), rec(0x19, 3), rec(0x19, 4)];
             let g = build(&w, &ids(), &mut Vec::new());
             let plots = &g.layers[0].plots;
-            assert_eq!([plots[0].line.color, plots[1].line.color, plots[2].line.color], stepped);
-            assert_eq!([plots[0].symbol.color, plots[1].symbol.color, plots[2].symbol.color], symbols);
-            let expected = shapes.map(|code| SymbolShape::from_origin_code(code).unwrap());
-            assert_eq!([plots[0].symbol.shape, plots[1].symbol.shape, plots[2].symbol.shape], expected);
+            if plot_type == 202 {
+                assert_eq!([0, 1, 2].map(|k| plots[k].line.color), lines, "{flags:02x} {first:?}");
+            }
+            assert_eq!([0, 1, 2].map(|k| plots[k].symbol.color), symbols, "{flags:02x} {first:?}");
+            let shapes = [0, 1, 2].map(|k| plots[k].symbol.shape);
+            if flags & INCREMENT_SHAPE != 0 {
+                assert_eq!(shapes, SymbolShape::INCREMENT[..3]);
+            } else {
+                assert_eq!(shapes, [SymbolShape::TriangleUp; 3]);
+            }
         }
+    }
+
+    /// The 17th member of a group is a square again: Origin's increment list has 16 shapes.
+    #[test]
+    fn the_shapes_of_a_long_group_follow_the_increment_list() {
+        let mut w = window();
+        let rec = |k: u16| {
+            let mut c = curve(2 + k % 3, 1, 202, [0, 0, 0, 0]);
+            c.record[CURVE_GROUP_AT] = if k == 0 { 0x29 } else { 0x19 };
+            c.record[CURVE_INCREMENT_AT] = 0x45;
+            c.record[CURVE_SHAPE_AT] = 1;
+            c
+        };
+        w.layers[0].columns = (0..17).map(rec).collect();
+        let g = build(&w, &ids(), &mut Vec::new());
+        let codes: Vec<u8> = g.layers[0].plots.iter().map(|p| p.symbol.shape.origin_code()).collect();
+        assert_eq!(codes, [1, 2, 3, 4, 5, 15, 16, 17, 18, 19, 20, 6, 7, 8, 9, 10, 1]);
     }
 
     #[test]

@@ -628,12 +628,28 @@ first member's record: `0x01` line colour, `0x40` symbol colour, `0x04` symbol s
 `0x1A` is `0x0F`, the fill colour). This reproduces every grouped graph looked at: templates line (`0x01`: colours on
 lines, black squares on a scatter), linesymb and scatter (`0x45`), origin, 3Ys and 4Ys (`0x41`: squares only),
 doubley (`0x00`: nothing steps), PAN4 (`0x01`: coloured lines, black squares), column, bar and stacked (`0x04`).
-The reader gives member *k* the first member's list position plus *k* ("automatic" counting as black), unless the group has no
-symbols and its stored list colours all differ from each other (the XRD figure above; the line-and-symbol groups of
-the 3Ys template hold three different leftovers, which Origin does not draw). Areas are left as read (the area
-graph of the batch draws black, red, blue, a list that was not looked for). Increment settings other than these, "independent" mode and
-the Group Members list live in places that were not found (13.13); the line style, width and symbol of every member
-are read as stored.
+**Where a list starts** is not the first member's value in every group (measured 2026-12-25 on graphs made with
+`plotxy` and `set <plot> -c`, `-cl`, `-cf`, `-pfb`, `-k`, `re-workspace/scratch/batch/looks/g`, `n01` to `n33`):
+
+| Byte `0x1B`, plots | line colours | symbol (column: fill) colours |
+| --- | --- | --- |
+| `0x45`, lines with symbols | from black | from black; a colour chosen for the first symbol (list or RGB) is that of all symbols |
+| `0x45`, scatter | | from black, whatever the first record holds |
+| `0x41` (3Ys, 4Ys, origin) | from the first record's colour | from the first record's colour |
+| `0x01`, lines only | from black | |
+| `0x04`, columns | | from the first record's fill |
+
+A list that would start at an RGB colour starts at black (3Ys and columns). A change of the second member, and `-c`,
+`-cf`, `-cl` on columns or scatter where the table starts from black or from the fill, changed nothing in Origin's
+picture. The shapes always start at the start of the increment list, also after `set -k` on the first member. The
+list has 16 shapes, after which it starts again (24 columns): Origin's numbers 1, 2, 3, 4, 5, 15, 16, 17, 18, 19,
+20, 6, 7, 8, 9, 10. The reader keeps the stored colours of a group without symbols whose list colours start at black
+and all differ (the XRD figure above; the line-and-symbol groups of the 3Ys template hold three different
+leftovers, which Origin does not draw). Areas are left as read (the area graph of the batch draws black, red, blue, a
+list that was not looked for), and so is a high-low-close chart (type 205), whose three columns are one mark. Why `0x45` and `0x41` differ, and where a list start or a list of the group's own is
+stored, was not found; a group edited in Plot Details was not measured. Increment settings other than these,
+"independent" mode and the Group Members list live in places that were not found (13.13); the line style and width of
+every member are read as stored.
 
 ### 10.7 What the reader does with it, and what it leaves out
 
@@ -658,7 +674,7 @@ right one except on a right-axis layer;
 the Z axis; other scale types (drawn linear, with a warning); tick label font, bold and colour;
 number formats; the colour and style of grids and of
 the frame; text colour; line and arrow objects; the legend's background colour and the kind of its frame
-(only whether it has one is read, 10.8); the increments of a plot group other than the colour (10.9).
+(only whether it has one is read, 10.8); the increments of a plot group other than the colour and the symbol shape (10.9).
 
 Known differences from Origin:
 

@@ -94,7 +94,7 @@ impl DateFn {
     }
 }
 
-const MONTHS: [&str; 12] = [
+pub(crate) const MONTHS: [&str; 12] = [
     "January",
     "February",
     "March",
@@ -109,7 +109,7 @@ const MONTHS: [&str; 12] = [
     "December",
 ];
 /// Sunday first.
-const DAYS: [&str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+pub(crate) const DAYS: [&str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 /// An option argument: the nearest whole number, or `None` outside `lo..=hi`.
 fn option(v: f64, lo: i64, hi: i64) -> Option<i64> {
@@ -396,7 +396,7 @@ fn format_tokens(format: &str) -> Vec<Token> {
 /// shown (never finer than a second without `#`), then cut into fields; the date comes from the whole part alone, so
 /// the hour can be 24. Without date specifiers a number below 240 days counts all its hours, unless `DDD` counts the
 /// days, and a negative one is its magnitude behind a minus sign. Empty when `v` has no date to write.
-fn format_date(v: f64, format: &str) -> String {
+pub(crate) fn format_date(v: f64, format: &str) -> String {
     let tokens = format_tokens(format);
     let needs_date = tokens
         .iter()

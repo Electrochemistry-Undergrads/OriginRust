@@ -409,10 +409,10 @@ fn single_exp10(a: f64) -> i32 {
     (a.log10() as f32).floor() as i32
 }
 
-/// `a` rounded to `decimals` places as `.n` writes it (measured): first to 15 significant digits, then
-/// half up on those decimal digits, so that 1.015 (stored a little below) gives 1.02.
-fn fifteen_digits_half_up(a: f64, decimals: usize) -> String {
-    let (e, digits) = sci_parts(a, 15);
+/// `a` rounded to `decimals` places as `.n` writes it (measured): first to `kept` significant digits
+/// (15), then half up on those decimal digits, so that 1.015 (stored a little below) gives 1.02.
+fn digits_half_up(a: f64, decimals: usize, kept: usize) -> String {
+    let (e, digits) = sci_parts(a, kept);
     // The digits as one whole number of units of 10^-decimals.
     let keep = e + 1 + decimals as i32;
     let mut units: Vec<u8> = digits.bytes().map(|b| b - b'0').collect();
@@ -501,8 +501,9 @@ pub(crate) fn format_general(x: f64) -> String {
 }
 
 /// A number written by one of Origin's format codes: `*` (general), `*n` (n significant digits),
-/// `.n` (n decimals), `E*n` (engineering notation with a unit prefix), or empty (the default
-/// @SD precision of 14 significant digits). Other codes fall back to the general form.
+/// `.n` (n decimals), `E*n` (engineering notation with a unit prefix), empty (the default @SD
+/// precision of 14 significant digits), or a custom format (`crate::numfmt`). A string that is none
+/// of these is written itself, and `%` alone reads as the empty code (both measured).
 pub(crate) fn format_number(x: f64, fmt: &str) -> String {
     if x.is_nan() {
         return "--".into();
@@ -510,8 +511,12 @@ pub(crate) fn format_number(x: f64, fmt: &str) -> String {
     if x.is_infinite() {
         return format_general(x);
     }
-    if fmt.is_empty() {
+    if fmt.is_empty() || fmt.trim() == "%" {
         return format_precision(x, 14);
+    }
+    // Quoted prefixes and suffixes and the sign flags belong to the custom formats.
+    if fmt.contains('"') || fmt.trim_start().starts_with(['-', '+']) {
+        return custom(x, fmt);
     }
     let fmt = fmt.trim();
     let (neg, a) = (x < 0.0, x.abs());
@@ -551,14 +556,41 @@ pub(crate) fn format_number(x: f64, fmt: &str) -> String {
         if a == 0.0 {
             return format!("{:.*}", n, 0.0);
         }
+        // Fifteen decimals show 17 significant digits, fewer round the value at 15 first (measured).
+        let kept = if n == 15 { 17 } else { 15 };
         let (e, _) = sci_parts(a, 15);
         return if is_fixed(a, e, 6) {
-            format!("{sign}{}", fifteen_digits_half_up(a, n))
+            format!("{sign}{}", digits_half_up(a, n, kept))
         } else {
-            sci_text(neg, round_sig(a, 15), n, false)
+            sci_text(neg, round_sig(a, kept), n, false)
         };
     }
-    format_general(x)
+    // `*0`, `*16` and the like: up to five decimals, or six digits in scientific form (measured).
+    if let Some((digits, _)) = star
+        && let Ok(n) = digits.parse::<usize>()
+    {
+        if a == 0.0 {
+            return "0".into();
+        }
+        let (e, _) = sci_parts(a, 15);
+        return if is_fixed(a, e, n.min(300)) {
+            let text = format!("{:.5}", half_up_17(a, usize::try_from(e + 6).unwrap_or(1)));
+            format!("{sign}{}", text.trim_end_matches('0').trim_end_matches('.'))
+        } else {
+            sci_text(neg, a, 5, false)
+        };
+    }
+    custom(x, fmt)
+}
+
+/// A custom format, or the string itself when it is none.
+fn custom(x: f64, fmt: &str) -> String {
+    match crate::numfmt::parse(fmt) {
+        Ok(f) => f.format(x, crate::numfmt::Rules::Text),
+        // A digit code beyond what is read (`.20`) keeps the general form.
+        Err(_) if fmt.trim_start().starts_with(['*', '.']) => format_general(x),
+        Err(_) => fmt.to_string(),
+    }
 }
 
 /// Default precision without fractional trailing zeros: Text/Format use 14, worksheet

@@ -1,0 +1,14149 @@
+{
+ "suite": "crosstab_cmh",
+ "about": "Cross tabulation with a layer variable and many levels. The cmh_* cases are the Cochran-Mantel-Haenszel block of the report (2 x 2 tables in K layers, statistics.md 15.2): CMH statistic with continuity correction, Breslow-Day, Tarone's corrected Breslow-Day, the common odds ratio with its limits, its logarithm and the standard error of that. The levels_* cases are tables of 600, 1000 and 1001 levels against two (Origin has no limit up to 1001; a table of 1500 levels made the session fail).",
+ "note": "Made by tools/origin-ref/origin_cases.py from cases/crosstab_cmh.json. Do not edit by hand.",
+ "books": {
+  "t2": {
+   "A": [
+    0.0
+   ],
+   "B": [
+    0.0
+   ],
+   "C": [
+    0.0
+   ]
+  },
+  "t4": {
+   "A": [
+    0.0
+   ],
+   "B": [
+    0.0
+   ],
+   "C": [
+    0.0
+   ],
+   "D": [
+    0.0
+   ]
+  }
+ },
+ "cases": [
+  {
+   "id": "cmh_k2",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      12,
+      5,
+      7,
+      9
+     ],
+     [
+      4,
+      11,
+      9,
+      6
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "cmh_k2",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.011301434550497645,
+      1.0,
+      0.9153378214622523
+     ],
+     "bd": [
+      5.805506365871755,
+      1.0,
+      0.015976050821031484
+     ],
+     "tarone": [
+      5.80534879545789,
+      1.0,
+      0.01597748246095798
+     ],
+     "or": [
+      0.933981931897151,
+      0.35949158339162995,
+      2.426544290356937
+     ],
+     "lnor": [
+      -0.0682981858042728,
+      0.4871346289045321
+     ]
+    }
+   }
+  },
+  {
+   "id": "cmh_k3",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      12,
+      5,
+      7,
+      9
+     ],
+     [
+      4,
+      11,
+      9,
+      6
+     ],
+     [
+      8,
+      3,
+      2,
+      10
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 3,
+    "id": "cmh_k3",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      1.0818681253803502,
+      1.0,
+      0.2982800191793249
+     ],
+     "bd": [
+      11.72367600852191,
+      2.0,
+      0.0028460078978133074
+     ],
+     "tarone": [
+      11.699255455886036,
+      2.0,
+      0.0028809714636540695
+     ],
+     "or": [
+      1.63389115374747,
+      0.7278492320307149,
+      3.667792978012764
+     ],
+     "lnor": [
+      0.4909643808454005,
+      0.4125717300501573
+     ]
+    }
+   }
+  },
+  {
+   "id": "cmh_k4",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      12,
+      5,
+      7,
+      9
+     ],
+     [
+      4,
+      11,
+      9,
+      6
+     ],
+     [
+      8,
+      3,
+      2,
+      10
+     ],
+     [
+      6,
+      6,
+      3,
+      7
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 4,
+    "id": "cmh_k4",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      1.812633934019571,
+      1.0,
+      0.17819258713025476
+     ],
+     "bd": [
+      11.854729321997274,
+      3.0,
+      0.007897731348301074
+     ],
+     "tarone": [
+      11.829593978570134,
+      3.0,
+      0.007990290650416676
+     ],
+     "or": [
+      1.7390946302710295,
+      0.8340785032226453,
+      3.6260976890687173
+     ],
+     "lnor": [
+      0.5533646503787012,
+      0.374900971989043
+     ]
+    }
+   }
+  },
+  {
+   "id": "cmh_zero_cell",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      12,
+      5,
+      7,
+      9
+     ],
+     [
+      0,
+      11,
+      9,
+      6
+     ],
+     [
+      8,
+      3,
+      2,
+      10
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 3,
+    "id": "cmh_zero_cell",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.24947658060267258,
+      1.0,
+      0.6174439078134765
+     ],
+     "bd": [
+      19.294163774354182,
+      2.0,
+      6.461384267886228e-05
+     ],
+     "tarone": [
+      19.277356050483792,
+      2.0,
+      6.515913656979233e-05
+     ],
+     "or": [
+      1.3161955759294204,
+      0.5862486496187681,
+      2.955010293367367
+     ],
+     "lnor": [
+      0.2747454357893006,
+      0.41263855091987156
+     ]
+    }
+   }
+  },
+  {
+   "id": "cmh_rabbits",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      0,
+      6,
+      0,
+      5
+     ],
+     [
+      3,
+      3,
+      0,
+      6
+     ],
+     [
+      6,
+      0,
+      2,
+      4
+     ],
+     [
+      5,
+      1,
+      6,
+      0
+     ],
+     [
+      2,
+      0,
+      5,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 5,
+    "id": "cmh_rabbits",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      3.928571428571429,
+      1.0,
+      0.04747218755155258
+     ],
+     "bd": [
+      null,
+      4.0,
+      null
+     ],
+     "tarone": [
+      null,
+      4.0,
+      null
+     ],
+     "or": [
+      7.0,
+      1.0267126884616677,
+      47.72513338022257
+     ],
+     "lnor": [
+      1.9459101490553132,
+      0.9793792286287206
+     ]
+    }
+   }
+  },
+  {
+   "id": "cmh_empty_col",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      12,
+      5,
+      7,
+      9
+     ],
+     [
+      4,
+      11,
+      9,
+      6
+     ],
+     [
+      8,
+      3,
+      2,
+      10
+     ],
+     [
+      0,
+      5,
+      0,
+      4
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 4,
+    "id": "cmh_empty_col",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      1.0818681253803502,
+      1.0,
+      0.2982800191793249
+     ],
+     "bd": [
+      null,
+      3.0,
+      null
+     ],
+     "tarone": [
+      null,
+      3.0,
+      null
+     ],
+     "or": [
+      1.63389115374747,
+      0.7278492320307149,
+      3.667792978012764
+     ],
+     "lnor": [
+      0.4909643808454005,
+      0.4125717300501573
+     ]
+    }
+   }
+  },
+  {
+   "id": "cmh_empty_row2",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      12,
+      5,
+      7,
+      9
+     ],
+     [
+      4,
+      11,
+      9,
+      6
+     ],
+     [
+      8,
+      3,
+      2,
+      10
+     ],
+     [
+      5,
+      0,
+      0,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 4,
+    "id": "cmh_empty_row2",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      1.0818681253803502,
+      1.0,
+      0.2982800191793249
+     ],
+     "bd": [
+      null,
+      3.0,
+      null
+     ],
+     "tarone": [
+      null,
+      3.0,
+      null
+     ],
+     "or": [
+      1.63389115374747,
+      0.7278492320307149,
+      3.667792978012764
+     ],
+     "lnor": [
+      0.4909643808454005,
+      0.4125717300501573
+     ]
+    }
+   }
+  },
+  {
+   "id": "cmh_empty_row1",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      12,
+      5,
+      7,
+      9
+     ],
+     [
+      4,
+      11,
+      9,
+      6
+     ],
+     [
+      8,
+      3,
+      2,
+      10
+     ],
+     [
+      0,
+      0,
+      3,
+      4
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 4,
+    "id": "cmh_empty_row1",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      1.0818681253803502,
+      1.0,
+      0.2982800191793249
+     ],
+     "bd": [
+      null,
+      3.0,
+      null
+     ],
+     "tarone": [
+      null,
+      3.0,
+      null
+     ],
+     "or": [
+      1.63389115374747,
+      0.7278492320307149,
+      3.667792978012764
+     ],
+     "lnor": [
+      0.4909643808454005,
+      0.4125717300501573
+     ]
+    }
+   }
+  },
+  {
+   "id": "cmh_full_extreme",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      12,
+      5,
+      7,
+      9
+     ],
+     [
+      4,
+      11,
+      9,
+      6
+     ],
+     [
+      8,
+      3,
+      2,
+      10
+     ],
+     [
+      2,
+      0,
+      0,
+      6
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 4,
+    "id": "cmh_full_extreme",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      2.672714653214106,
+      1.0,
+      0.10208177011499897
+     ],
+     "bd": [
+      17.277758122519298,
+      3.0,
+      0.0006196029883321907
+     ],
+     "tarone": [
+      17.182535023028073,
+      3.0,
+      0.0006482022122696884
+     ],
+     "or": [
+      1.958462810388574,
+      0.9047143932869858,
+      4.239544112634032
+     ],
+     "lnor": [
+      0.672159885119652,
+      0.3940357393452381
+     ]
+    }
+   }
+  },
+  {
+   "id": "cmh_alpha10",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      12,
+      5,
+      7,
+      9
+     ],
+     [
+      4,
+      11,
+      9,
+      6
+     ]
+    ],
+    "alpha": 0.1,
+    "k": 2,
+    "id": "cmh_alpha10",
+    "origin_opts": "sig:=0.1"
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.011301434550497645,
+      1.0,
+      0.9153378214622523
+     ],
+     "bd": [
+      5.805506365871755,
+      1.0,
+      0.015976050821031484
+     ],
+     "tarone": [
+      5.80534879545789,
+      1.0,
+      0.01597748246095798
+     ],
+     "or": [
+      0.933981931897151,
+      0.41913452565608506,
+      2.0812464631608663
+     ],
+     "lnor": [
+      -0.0682981858042728,
+      0.4871346289045321
+     ]
+    }
+   }
+  },
+  {
+   "id": "cmh_alpha01",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      12,
+      5,
+      7,
+      9
+     ],
+     [
+      4,
+      11,
+      9,
+      6
+     ],
+     [
+      8,
+      3,
+      2,
+      10
+     ]
+    ],
+    "alpha": 0.01,
+    "k": 3,
+    "id": "cmh_alpha01",
+    "origin_opts": "sig:=0.01"
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      1.0818681253803502,
+      1.0,
+      0.2982800191793249
+     ],
+     "bd": [
+      11.72367600852191,
+      2.0,
+      0.0028460078978133074
+     ],
+     "tarone": [
+      11.699255455886036,
+      2.0,
+      0.0028809714636540695
+     ],
+     "or": [
+      1.63389115374747,
+      0.5645366508773705,
+      4.728834342544986
+     ],
+     "lnor": [
+      0.4909643808454005,
+      0.4125717300501573
+     ]
+    }
+   }
+  },
+  {
+   "id": "cmh_one_case_layer",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      12,
+      5,
+      7,
+      9
+     ],
+     [
+      4,
+      11,
+      9,
+      6
+     ],
+     [
+      8,
+      3,
+      2,
+      10
+     ],
+     [
+      1,
+      0,
+      0,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 4,
+    "id": "cmh_one_case_layer",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "known": {
+    "cmh": "A layer of one case: Origin shows 0 for every number of the Cochran-Mantel-Haenszel block (statistics, degrees of freedom, odds ratio, limits); Argos leaves that layer out of the sums and reports the other layers (statistics.md 15.2).",
+    "bd": "A layer of one case: Origin shows 0 for every number of the Cochran-Mantel-Haenszel block (statistics, degrees of freedom, odds ratio, limits); Argos leaves that layer out of the sums and reports the other layers (statistics.md 15.2).",
+    "tarone": "A layer of one case: Origin shows 0 for every number of the Cochran-Mantel-Haenszel block (statistics, degrees of freedom, odds ratio, limits); Argos leaves that layer out of the sums and reports the other layers (statistics.md 15.2).",
+    "or": "A layer of one case: Origin shows 0 for every number of the Cochran-Mantel-Haenszel block (statistics, degrees of freedom, odds ratio, limits); Argos leaves that layer out of the sums and reports the other layers (statistics.md 15.2).",
+    "lnor": "A layer of one case: Origin shows 0 for every number of the Cochran-Mantel-Haenszel block (statistics, degrees of freedom, odds ratio, limits); Argos leaves that layer out of the sums and reports the other layers (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "bd": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "tarone": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "or": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "lnor": [
+      0.0,
+      0.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "levels_600",
+   "tool": "ct_levels",
+   "book": "t2",
+   "args": {
+    "levels": 600,
+    "id": "levels_600"
+   },
+   "tol": {
+    "pearson": [
+     {
+      "rel": 1e-09
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ]
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pearson": [
+      600.0,
+      599.0,
+      0.4808041378440784
+     ]
+    }
+   }
+  },
+  {
+   "id": "levels_1000",
+   "tool": "ct_levels",
+   "book": "t2",
+   "args": {
+    "levels": 1000,
+    "id": "levels_1000"
+   },
+   "tol": {
+    "pearson": [
+     {
+      "rel": 1e-09
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ]
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pearson": [
+      1000.0,
+      999.0,
+      0.4851314892748808
+     ]
+    }
+   }
+  },
+  {
+   "id": "levels_1001",
+   "tool": "ct_levels",
+   "book": "t2",
+   "args": {
+    "levels": 1001,
+    "id": "levels_1001"
+   },
+   "tol": {
+    "pearson": [
+     {
+      "rel": 1e-09
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ]
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pearson": [
+      1001.0000000000025,
+      1000.0,
+      0.48513891876800863
+     ]
+    }
+   }
+  },
+  {
+   "id": "cmh_small_zero",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      5,
+      5,
+      5,
+      5
+     ],
+     [
+      3,
+      7,
+      3,
+      7
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "cmh_small_zero",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.10326086956521738,
+      1.0,
+      0.7479510092470779
+     ],
+     "bd": [
+      null,
+      1.0,
+      null
+     ],
+     "tarone": [
+      null,
+      1.0,
+      null
+     ],
+     "or": [
+      1.0,
+      0.2746213662719014,
+      3.641377266362823
+     ],
+     "lnor": [
+      0.0,
+      0.6593804733957871
+     ]
+    }
+   }
+  },
+  {
+   "id": "cmh_small_quarter",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      6,
+      4,
+      5,
+      5
+     ],
+     [
+      5,
+      5,
+      5,
+      5
+     ],
+     [
+      4,
+      6,
+      4,
+      6
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 3,
+    "id": "cmh_small_quarter",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.0,
+      1.0,
+      1.0
+     ],
+     "bd": [
+      0.13438277190361436,
+      2.0,
+      0.9350162353600447
+     ],
+     "tarone": [
+      0.1343824261311579,
+      2.0,
+      0.9350163970114872
+     ],
+     "or": [
+      1.144927536231884,
+      0.41280765512481904,
+      3.175471789217797
+     ],
+     "lnor": [
+      0.1353413478697621,
+      0.5204763334997523
+     ]
+    }
+   }
+  },
+  {
+   "id": "cmh_small_two",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      3,
+      1,
+      2,
+      2
+     ],
+     [
+      1,
+      3,
+      2,
+      2
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "cmh_small_two",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.23333333333333334,
+      1.0,
+      0.6290631750511855
+     ],
+     "bd": [
+      null,
+      1.0,
+      null
+     ],
+     "tarone": [
+      null,
+      1.0,
+      null
+     ],
+     "or": [
+      1.0,
+      0.14086349409321752,
+      7.099071384231333
+     ],
+     "lnor": [
+      0.0,
+      1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "cmh_or_zero",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      1,
+      1,
+      1,
+      0
+     ],
+     [
+      0,
+      1,
+      1,
+      1
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "cmh_or_zero",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.06249999999999989,
+      1.0,
+      0.8025873517737148
+     ],
+     "bd": [
+      null,
+      1.0,
+      null
+     ],
+     "tarone": [
+      null,
+      1.0,
+      null
+     ],
+     "or": [
+      0.0,
+      null,
+      null
+     ],
+     "lnor": [
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "cmh_bc_zero",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      2,
+      0,
+      3,
+      9
+     ],
+     [
+      3,
+      5,
+      0,
+      8
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "cmh_bc_zero",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      4.865141437029457,
+      1.0,
+      0.02740452571835561
+     ],
+     "bd": [
+      null,
+      1.0,
+      null
+     ],
+     "tarone": [
+      null,
+      1.0,
+      null
+     ],
+     "or": [
+      null,
+      null,
+      null
+     ],
+     "lnor": [
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "cmh_half_diff",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      0,
+      0,
+      5,
+      3
+     ],
+     [
+      3,
+      1,
+      2,
+      2
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "cmh_half_diff",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.0,
+      1.0,
+      1.0
+     ],
+     "bd": [
+      null,
+      1.0,
+      null
+     ],
+     "tarone": [
+      null,
+      1.0,
+      null
+     ],
+     "or": [
+      3.0,
+      0.1502759285838024,
+      59.88983122457359
+     ],
+     "lnor": [
+      1.0986122886681098,
+      1.5275252316519468
+     ]
+    }
+   }
+  },
+  {
+   "id": "cmh_no_variance",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      0,
+      3,
+      0,
+      5
+     ],
+     [
+      0,
+      0,
+      2,
+      5
+     ],
+     [
+      5,
+      0,
+      0,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 3,
+    "id": "cmh_no_variance",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "expect": "error",
+   "note": "No layer has a variance: Origin shows -- for every number with df 1 (2 for Breslow-Day) and a CMH p of 0; Argos shows no block and says why.",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      null,
+      1.0,
+      0.0
+     ],
+     "bd": [
+      null,
+      2.0,
+      null
+     ],
+     "tarone": [
+      null,
+      2.0,
+      null
+     ],
+     "or": [
+      null,
+      null,
+      null
+     ],
+     "lnor": [
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "cmh_bd_p_zero",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      2,
+      0,
+      9,
+      0
+     ],
+     [
+      5,
+      5,
+      9,
+      2
+     ],
+     [
+      1,
+      0,
+      9,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 3,
+    "id": "cmh_bd_p_zero",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      1.1136363636363642,
+      1.0,
+      0.29129284760034513
+     ],
+     "bd": [
+      null,
+      2.0,
+      0.0
+     ],
+     "tarone": [
+      null,
+      2.0,
+      0.0
+     ],
+     "or": [
+      0.2222222222222222,
+      0.030964930451237715,
+      1.5947949932310865
+     ],
+     "lnor": [
+      -1.5040773967762742,
+      1.0055402085998906
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_rev_a",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      8,
+      3,
+      4,
+      28
+     ],
+     [
+      1,
+      0,
+      6,
+      0
+     ],
+     [
+      4,
+      7,
+      1,
+      1
+     ],
+     [
+      6,
+      5,
+      6,
+      2
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 4,
+    "id": "bd_rev_a",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      3.2465310999291104,
+      1.0,
+      0.07157464039422867
+     ],
+     "bd": [
+      null,
+      3.0,
+      0.0
+     ],
+     "tarone": [
+      null,
+      3.0,
+      0.0
+     ],
+     "or": [
+      2.565670058539269,
+      0.9439333212235197,
+      6.973652377005289
+     ],
+     "lnor": [
+      0.9422196759070771,
+      0.5101723467486081
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_rev_b",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      22,
+      9,
+      14,
+      21
+     ],
+     [
+      2,
+      3,
+      1,
+      3
+     ],
+     [
+      1,
+      0,
+      11,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 3,
+    "id": "bd_rev_b",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      5.165619592205249,
+      1.0,
+      0.023038191387797058
+     ],
+     "bd": [
+      null,
+      2.0,
+      0.0
+     ],
+     "tarone": [
+      null,
+      2.0,
+      0.0
+     ],
+     "or": [
+      3.418918918918919,
+      1.298576025217141,
+      9.001403342701584
+     ],
+     "lnor": [
+      1.2293243955233504,
+      0.4939152475557045
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_rev_c",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      2,
+      0,
+      2,
+      0
+     ],
+     [
+      1,
+      7,
+      8,
+      3
+     ],
+     [
+      3,
+      3,
+      1,
+      3
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 3,
+    "id": "bd_rev_c",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      1.5355418454935619,
+      1.0,
+      0.21528261422496908
+     ],
+     "bd": [
+      null,
+      2.0,
+      0.0
+     ],
+     "tarone": [
+      null,
+      2.0,
+      0.0
+     ],
+     "or": [
+      0.32576985413290116,
+      0.07523188949397586,
+      1.410651767164105
+     ],
+     "lnor": [
+      -1.1215641158463119,
+      0.7477769852965604
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_rev_tarone_a",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      13,
+      16,
+      0,
+      0
+     ],
+     [
+      1,
+      3,
+      3,
+      2
+     ],
+     [
+      8,
+      0,
+      27,
+      0
+     ],
+     [
+      6,
+      4,
+      17,
+      22
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 4,
+    "id": "bd_rev_tarone_a",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.0003042198950076249,
+      1.0,
+      0.9860840824220027
+     ],
+     "bd": [
+      1.8518145292512036,
+      3.0,
+      0.6037251242328773
+     ],
+     "tarone": [
+      1.8517702010211743,
+      3.0,
+      0.6037346581913438
+     ],
+     "or": [
+      1.221272554605888,
+      0.36488438929463407,
+      4.087614313993689
+     ],
+     "lnor": [
+      0.19989339266358927,
+      0.6163726065499636
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_rev_tarone_b",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      29,
+      14,
+      23,
+      30
+     ],
+     [
+      4,
+      5,
+      8,
+      9
+     ],
+     [
+      4,
+      26,
+      14,
+      27
+     ],
+     [
+      3,
+      0,
+      7,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 4,
+    "id": "bd_rev_tarone_b",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.19433167788383038,
+      1.0,
+      0.659335598215683
+     ],
+     "bd": [
+      9.123829558045983,
+      3.0,
+      0.02768902462800482
+     ],
+     "tarone": [
+      9.123528512799256,
+      3.0,
+      0.02769281293798065
+     ],
+     "or": [
+      1.194508210200969,
+      0.6613391057289443,
+      2.1575162452624257
+     ],
+     "lnor": [
+      0.177734561097041,
+      0.3016499880524703
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_rev_or_ulp",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      3,
+      9,
+      7,
+      8
+     ],
+     [
+      1,
+      3,
+      3,
+      1
+     ],
+     [
+      8,
+      2,
+      2,
+      6
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 3,
+    "id": "bd_rev_or_ulp",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.07467568843205309,
+      1.0,
+      0.7846468128547337
+     ],
+     "bd": [
+      null,
+      2.0,
+      0.0
+     ],
+     "tarone": [
+      null,
+      2.0,
+      0.0
+     ],
+     "or": [
+      0.9999999999999999,
+      0.3600095421037856,
+      2.7777041523852555
+     ],
+     "lnor": [
+      -1.1102230246251565e-16,
+      0.5212466913156832
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_rev_or_one",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      6,
+      2,
+      3,
+      4
+     ],
+     [
+      9,
+      8,
+      6,
+      2
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_rev_or_one",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.10775862068965478,
+      1.0,
+      0.7427104873867527
+     ],
+     "bd": [
+      6.178968253968254,
+      1.0,
+      0.01292775524042089
+     ],
+     "tarone": [
+      0.4042336794183239,
+      1.0,
+      0.5249108821378207
+     ],
+     "or": [
+      1.0000000000000002,
+      0.2761587502047533,
+      3.6211056113868096
+     ],
+     "lnor": [
+      2.2204460492503128e-16,
+      0.6565321642986127
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_rev_p_zero",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      2,
+      0,
+      9,
+      0
+     ],
+     [
+      5,
+      5,
+      9,
+      2
+     ],
+     [
+      1,
+      0,
+      9,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 3,
+    "id": "bd_rev_p_zero",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      1.1136363636363642,
+      1.0,
+      0.29129284760034513
+     ],
+     "bd": [
+      null,
+      2.0,
+      0.0
+     ],
+     "tarone": [
+      null,
+      2.0,
+      0.0
+     ],
+     "or": [
+      0.2222222222222222,
+      0.030964930451237715,
+      1.5947949932310865
+     ],
+     "lnor": [
+      -1.5040773967762742,
+      1.0055402085998906
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_degen_r1_0",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      8,
+      7,
+      7,
+      2
+     ],
+     [
+      17,
+      20,
+      0,
+      21
+     ],
+     [
+      5,
+      0,
+      0,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 3,
+    "id": "bd_degen_r1_0",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      4.361814749171977,
+      1.0,
+      0.03675306209140916
+     ],
+     "bd": [
+      11.839865131906427,
+      2.0,
+      0.0026853812569735958
+     ],
+     "tarone": [
+      11.825869418413278,
+      2.0,
+      0.0027042390755206425
+     ],
+     "or": [
+      3.341308937368051,
+      1.1222555067741224,
+      9.948131550743796
+     ],
+     "lnor": [
+      1.2063626276324582,
+      0.5566541684773028
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_degen_r1_1",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      13,
+      43,
+      50,
+      20
+     ],
+     [
+      33,
+      43,
+      49,
+      21
+     ],
+     [
+      14,
+      0,
+      0,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 3,
+    "id": "bd_degen_r1_1",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      34.66550722039449,
+      1.0,
+      3.915073820692783e-09
+     ],
+     "bd": [
+      3.4530221472603406,
+      2.0,
+      0.17790402248547887
+     ],
+     "tarone": [
+      3.4454418708930152,
+      2.0,
+      0.17857958273877395
+     ],
+     "or": [
+      0.21622694526236574,
+      0.129182375478092,
+      0.3619231469034499
+     ],
+     "lnor": [
+      -1.5314267503570695,
+      0.26281266561679784
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_degen_r1_2",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      14,
+      5,
+      2,
+      7
+     ],
+     [
+      35,
+      39,
+      1,
+      1
+     ],
+     [
+      8,
+      28,
+      0,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 3,
+    "id": "bd_degen_r1_2",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      3.284048269984278,
+      1.0,
+      0.06995604207455175
+     ],
+     "bd": [
+      2.2276464616447127,
+      2.0,
+      0.3283013872318006
+     ],
+     "tarone": [
+      2.216842753306472,
+      2.0,
+      0.3300796219674902
+     ],
+     "or": [
+      4.550755939524838,
+      1.044230315226316,
+      19.83219536834865
+     ],
+     "lnor": [
+      1.515293359717955,
+      0.7510409873572691
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_degen_r1_3",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      48,
+      32,
+      0,
+      42
+     ],
+     [
+      6,
+      8,
+      2,
+      2
+     ],
+     [
+      8,
+      1,
+      5,
+      0
+     ],
+     [
+      17,
+      0,
+      4,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 4,
+    "id": "bd_degen_r1_3",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      31.103133986715566,
+      1.0,
+      2.446760272167836e-08
+     ],
+     "bd": [
+      21.399667803616154,
+      3.0,
+      8.695545824732864e-05
+     ],
+     "tarone": [
+      21.255500432008535,
+      3.0,
+      9.316567619488403e-05
+     ],
+     "or": [
+      13.796804844941006,
+      4.3039559022600535,
+      44.227178031594576
+     ],
+     "lnor": [
+      2.6244370323799724,
+      0.5943489087141406
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_degen_r1_4",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      28,
+      0,
+      1,
+      0
+     ],
+     [
+      14,
+      25,
+      24,
+      9
+     ],
+     [
+      40,
+      25,
+      32,
+      6
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 3,
+    "id": "bd_degen_r1_4",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      13.806740356112325,
+      1.0,
+      0.00020260803355720558
+     ],
+     "bd": [
+      0.24225400162321487,
+      2.0,
+      0.885921443660432
+     ],
+     "tarone": [
+      0.24099495956249925,
+      2.0,
+      0.8864793252990443
+     ],
+     "or": [
+      0.2534170854271357,
+      0.12405688816270383,
+      0.5176675002693741
+     ],
+     "lnor": [
+      -1.3727185886358584,
+      0.3644436632893011
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_degen_r1_5",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      7,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      54,
+      19,
+      53
+     ],
+     [
+      23,
+      26,
+      5,
+      17
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 3,
+    "id": "bd_degen_r1_5",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      2.053927677564141,
+      1.0,
+      0.1518141024576739
+     ],
+     "bd": [
+      19.201821716469862,
+      2.0,
+      6.766707330096988e-05
+     ],
+     "tarone": [
+      19.20152697923667,
+      2.0,
+      6.76770460387166e-05
+     ],
+     "or": [
+      0.5521484769013517,
+      0.2642684835378794,
+      1.1536295833051302
+     ],
+     "lnor": [
+      -0.5939382889798946,
+      0.37595151051093784
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_finite_or1_r1_0",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      2,
+      0,
+      5,
+      1
+     ],
+     [
+      6,
+      3,
+      4,
+      5
+     ],
+     [
+      1,
+      2,
+      5,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 3,
+    "id": "bd_finite_or1_r1_0",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.14158239143367043,
+      1.0,
+      0.7067129428950096
+     ],
+     "bd": [
+      9.488095238095239,
+      2.0,
+      0.008703346961820513
+     ],
+     "tarone": [
+      6.213932171140597,
+      2.0,
+      0.04473647629780242
+     ],
+     "or": [
+      1.0000000000000002,
+      0.24275280475778097,
+      4.119416873464353
+     ],
+     "lnor": [
+      2.2204460492503128e-16,
+      0.7223151185146153
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_finite_or1_r1_1",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      5,
+      5,
+      5,
+      3
+     ],
+     [
+      6,
+      8,
+      1,
+      3
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_finite_or1_r1_1",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.12854742345033607,
+      1.0,
+      0.7199429005305569
+     ],
+     "bd": [
+      9.591666666666667,
+      1.0,
+      0.0019546241144819954
+     ],
+     "tarone": [
+      30.546897163120562,
+      1.0,
+      3.258926584148725e-08
+     ],
+     "or": [
+      1.0000000000000002,
+      0.2351505492767345,
+      4.252594786938646
+     ],
+     "lnor": [
+      2.2204460492503128e-16,
+      0.7385489458759964
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_finite_or1_r1_2",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      6,
+      1,
+      8,
+      2
+     ],
+     [
+      3,
+      2,
+      8,
+      4
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_finite_or1_r1_2",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.16753623188405795,
+      1.0,
+      0.6823107871402949
+     ],
+     "bd": [
+      4.069444444444445,
+      1.0,
+      0.04366558388902053
+     ],
+     "tarone": [
+      -19.79253472222222,
+      1.0,
+      1.0
+     ],
+     "or": [
+      1.0000000000000002,
+      0.19213529472726318,
+      5.204665813324431
+     ],
+     "lnor": [
+      2.2204460492503128e-16,
+      0.8416254115301732
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_finite_or1_r1_3",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      5,
+      4,
+      7,
+      3
+     ],
+     [
+      3,
+      8,
+      1,
+      7
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_finite_or1_r1_3",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.12651869158878504,
+      1.0,
+      0.7220692449307944
+     ],
+     "bd": [
+      21.166666666666668,
+      1.0,
+      4.21023780194929e-06
+     ],
+     "tarone": [
+      5.469696969696971,
+      1.0,
+      0.019348952420593313
+     ],
+     "or": [
+      1.0000000000000002,
+      0.24077778528613497,
+      4.153207069379855
+     ],
+     "lnor": [
+      2.2204460492503128e-16,
+      0.7264831572567789
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_finite_or1_r1_4",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      5,
+      3,
+      3,
+      5
+     ],
+     [
+      7,
+      7,
+      5,
+      2
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_finite_or1_r1_4",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.11029411764705882,
+      1.0,
+      0.7398095356361687
+     ],
+     "bd": [
+      1.875,
+      1.0,
+      0.17090351968685624
+     ],
+     "tarone": [
+      1.875,
+      1.0,
+      0.17090351968685624
+     ],
+     "or": [
+      0.9999999999999998,
+      0.26908330493802335,
+      3.716321234534876
+     ],
+     "lnor": [
+      -2.2204460492503136e-16,
+      0.6697746866231371
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_finite_or1_r1_5",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      2,
+      3,
+      8,
+      1
+     ],
+     [
+      5,
+      1,
+      3,
+      5
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_finite_or1_r1_5",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.15521442495126705,
+      1.0,
+      0.6936012567976866
+     ],
+     "bd": [
+      8.25,
+      1.0,
+      0.004075198350913634
+     ],
+     "tarone": [
+      7.520833333333333,
+      1.0,
+      0.006098941255101242
+     ],
+     "or": [
+      1.0000000000000002,
+      0.24381747825278088,
+      4.101428688238822
+     ],
+     "lnor": [
+      2.2204460492503128e-16,
+      0.7200822998230956
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_negative_r1_0",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      27,
+      0,
+      0,
+      0
+     ],
+     [
+      26,
+      25,
+      0,
+      0
+     ],
+     [
+      13,
+      10,
+      21,
+      7
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 3,
+    "id": "bd_negative_r1_0",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      1.1743012422360257,
+      1.0,
+      0.2785192104691345
+     ],
+     "bd": [
+      -3.552713678800499e-15,
+      2.0,
+      1.0
+     ],
+     "tarone": [
+      -3.552713678800499e-15,
+      2.0,
+      1.0
+     ],
+     "or": [
+      0.4333333333333334,
+      0.13209285002008156,
+      1.4215589848294645
+     ],
+     "lnor": [
+      -0.8362480242006185,
+      0.6061346941062419
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_negative_r1_1",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      5,
+      0,
+      0,
+      0
+     ],
+     [
+      28,
+      22,
+      18,
+      28
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_negative_r1_1",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      2.0759924385633286,
+      1.0,
+      0.14963258361696818
+     ],
+     "bd": [
+      -1.7763568394002475e-15,
+      1.0,
+      1.0
+     ],
+     "tarone": [
+      -1.7763568394002524e-15,
+      1.0,
+      1.0
+     ],
+     "or": [
+      1.9797979797979797,
+      0.8773101900335705,
+      4.467747081180235
+     ],
+     "lnor": [
+      0.6829948090959272,
+      0.41525735687483306
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_negative_r1_2",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      5,
+      11,
+      5,
+      29
+     ],
+     [
+      14,
+      0,
+      0,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_negative_r1_2",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.9514016544117644,
+      1.0,
+      0.32936277416667925
+     ],
+     "bd": [
+      -3.5527136788004997e-15,
+      1.0,
+      1.0
+     ],
+     "tarone": [
+      -3.552713678800503e-15,
+      1.0,
+      1.0
+     ],
+     "or": [
+      2.6363636363636362,
+      0.6368264259214078,
+      10.914140714377737
+     ],
+     "lnor": [
+      0.9694005571881035,
+      0.7248391887375989
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_negative_r1_3",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      12,
+      0,
+      0,
+      0
+     ],
+     [
+      8,
+      8,
+      7,
+      5
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_negative_r1_3",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.0028846153846153644,
+      1.0,
+      0.9571673185026066
+     ],
+     "bd": [
+      -1.776356839400243e-15,
+      1.0,
+      1.0
+     ],
+     "tarone": [
+      -1.7763568394002447e-15,
+      1.0,
+      1.0
+     ],
+     "or": [
+      0.7142857142857143,
+      0.1579321198803616,
+      3.2305276597258885
+     ],
+     "lnor": [
+      -0.3364722366212129,
+      0.7699721701835351
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_negative_r1_4",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      7,
+      0,
+      0,
+      0
+     ],
+     [
+      39,
+      51,
+      53,
+      44
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_negative_r1_4",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      1.9461503180856692,
+      1.0,
+      0.1630022944747307
+     ],
+     "bd": [
+      -8.881784197001077e-16,
+      1.0,
+      1.0
+     ],
+     "tarone": [
+      -8.881784197001274e-16,
+      1.0,
+      1.0
+     ],
+     "or": [
+      0.6348501664816869,
+      0.356309953439052,
+      1.131135209644841
+     ],
+     "lnor": [
+      -0.4543662662285402,
+      0.29469317269637446
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_negative_r1_5",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      6,
+      5,
+      3,
+      6
+     ],
+     [
+      6,
+      1,
+      0,
+      1
+     ],
+     [
+      6,
+      6,
+      7,
+      1
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 3,
+    "id": "bd_negative_r1_5",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.0951808436028454,
+      1.0,
+      0.7576913041482007
+     ],
+     "bd": [
+      -64.44480519480518,
+      2.0,
+      1.0
+     ],
+     "tarone": [
+      -128.17609674546134,
+      2.0,
+      1.0
+     ],
+     "or": [
+      0.9999999999999999,
+      0.313178342397234,
+      3.193068819336186
+     ],
+     "lnor": [
+      -1.1102230246251565e-16,
+      0.5923488777590924
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p-_r1_0",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      0,
+      0,
+      18,
+      23
+     ],
+     [
+      13,
+      2,
+      5,
+      24
+     ],
+     [
+      0,
+      0,
+      2,
+      4
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 3,
+    "id": "bd_none_p-_r1_0",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      16.55958345613518,
+      1.0,
+      4.7145124542846695e-05
+     ],
+     "bd": [
+      null,
+      2.0,
+      null
+     ],
+     "tarone": [
+      null,
+      2.0,
+      null
+     ],
+     "or": [
+      31.2,
+      5.296901728860342,
+      183.77535582662983
+     ],
+     "lnor": [
+      3.4404180948154366,
+      0.9047594948878644
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p-_r1_1",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      19,
+      13,
+      23,
+      24
+     ],
+     [
+      51,
+      8,
+      43,
+      2
+     ],
+     [
+      0,
+      0,
+      3,
+      6
+     ],
+     [
+      4,
+      0,
+      2,
+      5
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 4,
+    "id": "bd_none_p-_r1_1",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.12379850066899603,
+      1.0,
+      0.7249506759846438
+     ],
+     "bd": [
+      null,
+      3.0,
+      null
+     ],
+     "tarone": [
+      null,
+      3.0,
+      null
+     ],
+     "or": [
+      1.2084737407019122,
+      0.6005426081388706,
+      2.4318154318675167
+     ],
+     "lnor": [
+      0.1893581920895066,
+      0.35678200372481095
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p-_r1_2",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      14,
+      0,
+      19,
+      0
+     ],
+     [
+      49,
+      4,
+      32,
+      9
+     ],
+     [
+      23,
+      0,
+      0,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 3,
+    "id": "bd_none_p-_r1_2",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      2.8757963244847784,
+      1.0,
+      0.08992048383979179
+     ],
+     "bd": [
+      null,
+      2.0,
+      null
+     ],
+     "tarone": [
+      null,
+      2.0,
+      null
+     ],
+     "or": [
+      3.4453125,
+      0.9780388853202052,
+      12.136713990436087
+     ],
+     "lnor": [
+      1.237014611527229,
+      0.6424712245512769
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p-_r1_3",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      6,
+      7,
+      2,
+      0
+     ],
+     [
+      0,
+      8,
+      0,
+      25
+     ],
+     [
+      51,
+      38,
+      47,
+      59
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 3,
+    "id": "bd_none_p-_r1_3",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      1.855177850209029,
+      1.0,
+      0.17318237820300697
+     ],
+     "bd": [
+      null,
+      2.0,
+      null
+     ],
+     "tarone": [
+      null,
+      2.0,
+      null
+     ],
+     "or": [
+      1.5289634146341464,
+      0.878271210100314,
+      2.6617394449519742
+     ],
+     "lnor": [
+      0.42458999901784655,
+      0.28285715508321063
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p-_r1_4",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      28,
+      4,
+      9,
+      8
+     ],
+     [
+      0,
+      0,
+      25,
+      29
+     ],
+     [
+      1,
+      4,
+      3,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 3,
+    "id": "bd_none_p-_r1_4",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      1.282000553950859,
+      1.0,
+      0.2575273975776431
+     ],
+     "bd": [
+      null,
+      2.0,
+      null
+     ],
+     "tarone": [
+      null,
+      2.0,
+      null
+     ],
+     "or": [
+      2.045662100456621,
+      0.6678036334081353,
+      6.266413088961213
+     ],
+     "lnor": [
+      0.7157215025984843,
+      0.5711750940596197
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p-_r1_5",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      6,
+      4,
+      4,
+      0
+     ],
+     [
+      1,
+      0,
+      26,
+      0
+     ],
+     [
+      0,
+      25,
+      0,
+      19
+     ],
+     [
+      27,
+      0,
+      27,
+      25
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 4,
+    "id": "bd_none_p-_r1_5",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      10.533990111540712,
+      1.0,
+      0.0011719884387292323
+     ],
+     "bd": [
+      null,
+      3.0,
+      null
+     ],
+     "tarone": [
+      null,
+      3.0,
+      null
+     ],
+     "or": [
+      7.47626582278481,
+      1.9697686587463588,
+      28.376200628815873
+     ],
+     "lnor": [
+      2.0117334457809855,
+      0.6805315569858461
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p-_or1_r1_0",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      3,
+      6,
+      6,
+      5
+     ],
+     [
+      6,
+      3,
+      5,
+      6
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_none_p-_or1_r1_0",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.09692888480767269,
+      1.0,
+      0.7555466918395618
+     ],
+     "bd": [
+      null,
+      1.0,
+      null
+     ],
+     "tarone": [
+      null,
+      1.0,
+      null
+     ],
+     "or": [
+      1.0,
+      0.2930602508598301,
+      3.412267603900664
+     ],
+     "lnor": [
+      0.0,
+      0.6262242910851495
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p-_or1_r1_1",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      2,
+      3,
+      1,
+      5
+     ],
+     [
+      3,
+      7,
+      1,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_none_p-_or1_r1_1",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.3024999999999997,
+      1.0,
+      0.5823193757595558
+     ],
+     "bd": [
+      null,
+      1.0,
+      null
+     ],
+     "tarone": [
+      null,
+      1.0,
+      null
+     ],
+     "or": [
+      1.0,
+      0.1280124736934527,
+      7.811738740356408
+     ],
+     "lnor": [
+      0.0,
+      1.0488088481701516
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p-_or1_r1_2",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      3,
+      4,
+      8,
+      4
+     ],
+     [
+      8,
+      3,
+      4,
+      4
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_none_p-_or1_r1_2",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.1098823051948052,
+      1.0,
+      0.7402781698349332
+     ],
+     "bd": [
+      null,
+      1.0,
+      null
+     ],
+     "tarone": [
+      null,
+      1.0,
+      null
+     ],
+     "or": [
+      1.0,
+      0.27583603526487704,
+      3.6253421313851546
+     ],
+     "lnor": [
+      0.0,
+      0.6571287406727709
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p-_or1_r1_3",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      3,
+      7,
+      8,
+      0
+     ],
+     [
+      8,
+      3,
+      0,
+      7
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_none_p-_or1_r1_3",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.11176948051948053,
+      1.0,
+      0.7381385313858426
+     ],
+     "bd": [
+      null,
+      1.0,
+      null
+     ],
+     "tarone": [
+      null,
+      1.0,
+      null
+     ],
+     "or": [
+      1.0,
+      0.329165329948021,
+      3.0379870205586705
+     ],
+     "lnor": [
+      0.0,
+      0.5669467095138409
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p-_or1_r1_4",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      0,
+      4,
+      3,
+      6
+     ],
+     [
+      4,
+      4,
+      1,
+      4
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_none_p-_or1_r1_4",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.18917910447761177,
+      1.0,
+      0.6636007290844862
+     ],
+     "bd": [
+      null,
+      1.0,
+      null
+     ],
+     "tarone": [
+      null,
+      1.0,
+      null
+     ],
+     "or": [
+      1.0,
+      0.17089812485791037,
+      5.851439276068294
+     ],
+     "lnor": [
+      0.0,
+      0.9013878188659973
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p-_or1_r1_5",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      5,
+      0,
+      4,
+      5
+     ],
+     [
+      4,
+      5,
+      5,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_none_p-_or1_r1_5",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.15728395061728395,
+      1.0,
+      0.6916695308034995
+     ],
+     "bd": [
+      null,
+      1.0,
+      null
+     ],
+     "tarone": [
+      null,
+      1.0,
+      null
+     ],
+     "or": [
+      1.0,
+      0.23068485958418355,
+      4.334918216143575
+     ],
+     "lnor": [
+      0.0,
+      0.7483314773547882
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p0_r1_0",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      1,
+      22,
+      1,
+      5
+     ],
+     [
+      5,
+      0,
+      29,
+      0
+     ],
+     [
+      23,
+      3,
+      2,
+      29
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 3,
+    "id": "bd_none_p0_r1_0",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      28.61513306580978,
+      1.0,
+      8.828948494521427e-08
+     ],
+     "bd": [
+      null,
+      2.0,
+      0.0
+     ],
+     "tarone": [
+      null,
+      2.0,
+      0.0
+     ],
+     "or": [
+      13.745098039215687,
+      3.3614394995543226,
+      56.204408894671445
+     ],
+     "lnor": [
+      2.6206822543102644,
+      0.7185402184448536
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p0_r1_1",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      13,
+      0,
+      12,
+      0
+     ],
+     [
+      18,
+      29,
+      17,
+      14
+     ],
+     [
+      8,
+      0,
+      28,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 3,
+    "id": "bd_none_p0_r1_1",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      1.4328390608290387,
+      1.0,
+      0.23130166099711225
+     ],
+     "bd": [
+      null,
+      2.0,
+      0.0
+     ],
+     "tarone": [
+      null,
+      2.0,
+      0.0
+     ],
+     "or": [
+      0.5111561866125761,
+      0.2037235696054341,
+      1.2825253730746595
+     ],
+     "lnor": [
+      -0.6710800865312667,
+      0.46935105732977883
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p0_r1_2",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      54,
+      14,
+      18,
+      13
+     ],
+     [
+      6,
+      3,
+      4,
+      5
+     ],
+     [
+      1,
+      0,
+      11,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 3,
+    "id": "bd_none_p0_r1_2",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      4.676981637295577,
+      1.0,
+      0.03056937742872745
+     ],
+     "bd": [
+      null,
+      2.0,
+      0.0
+     ],
+     "tarone": [
+      null,
+      2.0,
+      0.0
+     ],
+     "or": [
+      2.726415094339623,
+      1.1857001728139716,
+      6.269155927507128
+     ],
+     "lnor": [
+      1.0029875940003652,
+      0.4248313424827592
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p0_r1_3",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      3,
+      0,
+      10,
+      0
+     ],
+     [
+      19,
+      11,
+      15,
+      3
+     ],
+     [
+      7,
+      7,
+      7,
+      7
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 3,
+    "id": "bd_none_p0_r1_3",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.731171289818092,
+      1.0,
+      0.3925037914615146
+     ],
+     "bd": [
+      null,
+      2.0,
+      0.0
+     ],
+     "tarone": [
+      null,
+      2.0,
+      0.0
+     ],
+     "or": [
+      0.5662650602409639,
+      0.2071243386538348,
+      1.5481334570999519
+     ],
+     "lnor": [
+      -0.5686930060865393,
+      0.5131436077744402
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p0_r1_4",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      31,
+      23,
+      39,
+      44
+     ],
+     [
+      18,
+      7,
+      18,
+      5
+     ],
+     [
+      1,
+      0,
+      11,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 3,
+    "id": "bd_none_p0_r1_4",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.44261410859475164,
+      1.0,
+      0.5058634520229177
+     ],
+     "bd": [
+      null,
+      2.0,
+      0.0
+     ],
+     "tarone": [
+      null,
+      2.0,
+      0.0
+     ],
+     "or": [
+      1.2898637222719584,
+      0.7028032691903919,
+      2.367303191332419
+     ],
+     "lnor": [
+      0.25453657114346406,
+      0.3098091837134683
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p0_r1_5",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      28,
+      13,
+      2,
+      42
+     ],
+     [
+      10,
+      0,
+      17,
+      0
+     ],
+     [
+      22,
+      22,
+      0,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 3,
+    "id": "bd_none_p0_r1_5",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      34.613560774037495,
+      1.0,
+      4.020953681127537e-09
+     ],
+     "bd": [
+      null,
+      2.0,
+      0.0
+     ],
+     "tarone": [
+      null,
+      2.0,
+      0.0
+     ],
+     "or": [
+      45.230769230769226,
+      9.47034128148803,
+      216.02415630006203
+     ],
+     "lnor": [
+      3.81177759043709,
+      0.7977762132621443
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p0_or1_r1_0",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      1,
+      7,
+      2,
+      1
+     ],
+     [
+      3,
+      1,
+      2,
+      5
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_none_p0_or1_r1_0",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.2136299435028247,
+      1.0,
+      0.6439370616989113
+     ],
+     "bd": [
+      null,
+      1.0,
+      0.0
+     ],
+     "tarone": [
+      null,
+      1.0,
+      null
+     ],
+     "or": [
+      0.9999999999999999,
+      0.19688877869434473,
+      5.079009614623216
+     ],
+     "lnor": [
+      -1.1102230246251565e-16,
+      0.82915619758885
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p0_or1_r1_1",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      2,
+      2,
+      8,
+      0
+     ],
+     [
+      6,
+      4,
+      1,
+      4
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_none_p0_or1_r1_1",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.19335937499999967,
+      1.0,
+      0.6601352317356619
+     ],
+     "bd": [
+      null,
+      1.0,
+      0.0
+     ],
+     "tarone": [
+      null,
+      1.0,
+      0.0
+     ],
+     "or": [
+      1.0000000000000002,
+      0.2123567616419893,
+      4.7090565530750235
+     ],
+     "lnor": [
+      2.2204460492503128e-16,
+      0.7905694150420949
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p0_or1_r1_2",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      4,
+      1,
+      2,
+      1
+     ],
+     [
+      5,
+      2,
+      4,
+      1
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_none_p0_or1_r1_2",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.25040650406504067,
+      1.0,
+      0.6167890248284293
+     ],
+     "bd": [
+      null,
+      1.0,
+      0.0
+     ],
+     "tarone": [
+      null,
+      1.0,
+      0.0
+     ],
+     "or": [
+      1.0000000000000002,
+      0.12910676037089705,
+      7.745527787446661
+     ],
+     "lnor": [
+      2.2204460492503128e-16,
+      1.044465935734187
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p0_or1_r1_3",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      1,
+      3,
+      0,
+      6
+     ],
+     [
+      3,
+      3,
+      3,
+      1
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_none_p0_or1_r1_3",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.28409090909090895,
+      1.0,
+      0.5940323420620292
+     ],
+     "bd": [
+      null,
+      1.0,
+      0.0
+     ],
+     "tarone": [
+      null,
+      1.0,
+      0.0
+     ],
+     "or": [
+      0.9999999999999999,
+      0.1266936335660235,
+      7.893056437432371
+     ],
+     "lnor": [
+      -1.1102230246251565e-16,
+      1.0540925533894598
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p0_or1_r1_4",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      4,
+      0,
+      2,
+      3
+     ],
+     [
+      1,
+      6,
+      5,
+      6
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_none_p0_or1_r1_4",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.1600418410041841,
+      1.0,
+      0.6891180007322979
+     ],
+     "bd": [
+      null,
+      1.0,
+      0.0
+     ],
+     "tarone": [
+      null,
+      1.0,
+      0.0
+     ],
+     "or": [
+      0.9999999999999999,
+      0.21910996010107087,
+      4.563918497993978
+     ],
+     "lnor": [
+      -1.1102230246251565e-16,
+      0.7745966692414834
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p0_or1_r1_5",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      3,
+      6,
+      7,
+      2
+     ],
+     [
+      6,
+      3,
+      8,
+      5
+     ],
+     [
+      4,
+      1,
+      1,
+      5
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 3,
+    "id": "bd_none_p0_or1_r1_5",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.07789306270827008,
+      1.0,
+      0.7801732433246111
+     ],
+     "bd": [
+      null,
+      2.0,
+      0.0
+     ],
+     "tarone": [
+      null,
+      2.0,
+      0.0
+     ],
+     "or": [
+      0.9999999999999999,
+      0.3515566115274307,
+      2.8444920880743365
+     ],
+     "lnor": [
+      -1.1102230246251565e-16,
+      0.5333692516640697
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p1_or1_r1_0",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      2,
+      7,
+      4,
+      7
+     ],
+     [
+      4,
+      7,
+      4,
+      5
+     ],
+     [
+      5,
+      8,
+      1,
+      6
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 3,
+    "id": "bd_none_p1_or1_r1_0",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.0746151429469053,
+      1.0,
+      0.7847319817656486
+     ],
+     "bd": [
+      null,
+      2.0,
+      1.0
+     ],
+     "tarone": [
+      null,
+      2.0,
+      1.0
+     ],
+     "or": [
+      1.0000000000000002,
+      0.3343211651479339,
+      2.99113578273607
+     ],
+     "lnor": [
+      2.2204460492503128e-16,
+      0.5590169943749475
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p1_or1_r1_1",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      4,
+      1,
+      4,
+      5
+     ],
+     [
+      4,
+      5,
+      8,
+      4
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_none_p1_or1_r1_1",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.11519820601851831,
+      1.0,
+      0.7343019321693431
+     ],
+     "bd": [
+      null,
+      1.0,
+      1.0
+     ],
+     "tarone": [
+      null,
+      1.0,
+      1.0
+     ],
+     "or": [
+      1.0000000000000002,
+      0.26599521527514364,
+      3.759466120342079
+     ],
+     "lnor": [
+      2.2204460492503128e-16,
+      0.6756639246921762
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p1_or1_r1_2",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      1,
+      7,
+      4,
+      2
+     ],
+     [
+      5,
+      7,
+      5,
+      7
+     ],
+     [
+      4,
+      1,
+      2,
+      7
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 3,
+    "id": "bd_none_p1_or1_r1_2",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.07770764824440436,
+      1.0,
+      0.7804283187866644
+     ],
+     "bd": [
+      null,
+      2.0,
+      1.0
+     ],
+     "tarone": [
+      null,
+      2.0,
+      1.0
+     ],
+     "or": [
+      1.0000000000000002,
+      0.3560012759664235,
+      2.8089786961727516
+     ],
+     "lnor": [
+      2.2204460492503128e-16,
+      0.5269591544068887
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p1_or1_r1_3",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      5,
+      2,
+      7,
+      7
+     ],
+     [
+      4,
+      6,
+      8,
+      6
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_none_p1_or1_r1_3",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.09185303514376997,
+      1.0,
+      0.7618344918187943
+     ],
+     "bd": [
+      null,
+      1.0,
+      1.0
+     ],
+     "tarone": [
+      null,
+      1.0,
+      1.0
+     ],
+     "or": [
+      1.0000000000000002,
+      0.3011255718243534,
+      3.3208737270021715
+     ],
+     "lnor": [
+      2.2204460492503128e-16,
+      0.6123724356957945
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p1_or1_r1_4",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      1,
+      2,
+      0,
+      2
+     ],
+     [
+      8,
+      4,
+      6,
+      2
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_none_p1_or1_r1_4",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.19215210355987028,
+      1.0,
+      0.6611314521611548
+     ],
+     "bd": [
+      null,
+      1.0,
+      1.0
+     ],
+     "tarone": [
+      null,
+      1.0,
+      1.0
+     ],
+     "or": [
+      1.0000000000000002,
+      0.16709476979564697,
+      5.984627772748226
+     ],
+     "lnor": [
+      2.2204460492503128e-16,
+      0.9128709291752768
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p1_or1_r1_5",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      3,
+      3,
+      1,
+      8
+     ],
+     [
+      5,
+      3,
+      7,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_none_p1_or1_r1_5",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.17930327868852428,
+      1.0,
+      0.6719726822903218
+     ],
+     "bd": [
+      null,
+      1.0,
+      1.0
+     ],
+     "tarone": [
+      null,
+      1.0,
+      1.0
+     ],
+     "or": [
+      1.0000000000000002,
+      0.2123567616419893,
+      4.7090565530750235
+     ],
+     "lnor": [
+      2.2204460492503128e-16,
+      0.7905694150420949
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_plain_r1_0",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      6,
+      8,
+      1,
+      2
+     ],
+     [
+      31,
+      27,
+      41,
+      27
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_plain_r1_0",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.2369093748483769,
+      1.0,
+      0.6264473181254315
+     ],
+     "bd": [
+      0.2486796244379779,
+      1.0,
+      0.6180063654627606
+     ],
+     "tarone": [
+      0.24867942600576234,
+      1.0,
+      0.6180065056478177
+     ],
+     "or": [
+      0.7939173853835678,
+      0.40153914146651537,
+      1.5697219765730912
+     ],
+     "lnor": [
+      -0.2307758717837411,
+      0.3477994472624135
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_plain_r1_1",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      8,
+      7,
+      1,
+      2
+     ],
+     [
+      24,
+      25,
+      25,
+      29
+     ],
+     [
+      7,
+      25,
+      28,
+      19
+     ],
+     [
+      9,
+      3,
+      15,
+      16
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 4,
+    "id": "bd_plain_r1_1",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.7210316465884721,
+      1.0,
+      0.3958057190980784
+     ],
+     "bd": [
+      13.026003241751276,
+      3.0,
+      0.004580708213151818
+     ],
+     "tarone": [
+      13.024286018019813,
+      3.0,
+      0.004584378956736579
+     ],
+     "or": [
+      0.7747774426381625,
+      0.462368891052331,
+      1.298270920119043
+     ],
+     "lnor": [
+      -0.2551794616596847,
+      0.2633787066677122
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_plain_r1_2",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      6,
+      4,
+      3,
+      5
+     ],
+     [
+      20,
+      18,
+      25,
+      57
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_plain_r1_2",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      5.341113105924595,
+      1.0,
+      0.02082813494035063
+     ],
+     "bd": [
+      0.00015762682490992155,
+      1.0,
+      0.989982860635076
+     ],
+     "tarone": [
+      0.00015760992757614045,
+      1.0,
+      0.989983397531607
+     ],
+     "or": [
+      2.5283018867924527,
+      1.2168138060379454,
+      5.253318460917378
+     ],
+     "lnor": [
+      0.9275478863987895,
+      0.3731252635679414
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_plain_r1_3",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      12,
+      45,
+      4,
+      4
+     ],
+     [
+      6,
+      1,
+      19,
+      16
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_plain_r1_3",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.03314648888487356,
+      1.0,
+      0.8555342488672908
+     ],
+     "bd": [
+      5.455884694996888,
+      1.0,
+      0.019502498037540672
+     ],
+     "tarone": [
+      5.45565922253972,
+      1.0,
+      0.0195050149478726
+     ],
+     "or": [
+      0.9387151790790221,
+      0.31088088402635344,
+      2.834481734678361
+     ],
+     "lnor": [
+      -0.06324316945031462,
+      0.5638380546775119
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_plain_r1_4",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      2,
+      5,
+      2,
+      7
+     ],
+     [
+      5,
+      3,
+      3,
+      8
+     ],
+     [
+      6,
+      24,
+      24,
+      20
+     ],
+     [
+      9,
+      1,
+      34,
+      1
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 4,
+    "id": "bd_plain_r1_4",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      2.8164479368885718,
+      1.0,
+      0.09330267159630479
+     ],
+     "bd": [
+      9.008393212420883,
+      3.0,
+      0.029179513551474856
+     ],
+     "tarone": [
+      8.98503969811187,
+      3.0,
+      0.029490466368860768
+     ],
+     "or": [
+      0.49822297638848295,
+      0.23270454792806308,
+      1.0667008290621547
+     ],
+     "lnor": [
+      -0.6967075584128337,
+      0.38841433428786365
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_plain_r1_5",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      28,
+      51,
+      7,
+      17
+     ],
+     [
+      11,
+      0,
+      27,
+      22
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_plain_r1_5",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      3.4941657441918514,
+      1.0,
+      0.061585247671020804
+     ],
+     "bd": [
+      4.979099185689986,
+      1.0,
+      0.025655317196291105
+     ],
+     "tarone": [
+      4.976939408429413,
+      1.0,
+      0.02568736707854946
+     ],
+     "or": [
+      2.497012138188609,
+      1.0205922853817575,
+      6.10926587195296
+     ],
+     "lnor": [
+      0.9150948723945951,
+      0.4564939706737498
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_degen_h1_0",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      3,
+      3,
+      2,
+      0
+     ],
+     [
+      29,
+      0,
+      28,
+      0
+     ],
+     [
+      3,
+      1,
+      2,
+      2
+     ],
+     [
+      1,
+      2,
+      1,
+      2
+     ],
+     [
+      3,
+      1,
+      1,
+      0
+     ],
+     [
+      1,
+      0,
+      3,
+      3
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 6,
+    "id": "bd_degen_h1_0",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.13144563848789192,
+      1.0,
+      0.7169378363394103
+     ],
+     "bd": [
+      3.3237130508425445,
+      5.0,
+      0.6502133005318145
+     ],
+     "tarone": [
+      3.323713038312614,
+      5.0,
+      0.6502133024479975
+     ],
+     "or": [
+      0.9860248447204969,
+      0.2013338726140252,
+      4.829018494418769
+     ],
+     "lnor": [
+      -0.014073727211661965,
+      0.8105847742573188
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_degen_h1_1",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      14,
+      56,
+      4,
+      12
+     ],
+     [
+      27,
+      74,
+      1,
+      96
+     ],
+     [
+      57,
+      3,
+      27,
+      26
+     ],
+     [
+      50,
+      64,
+      88,
+      15
+     ],
+     [
+      7,
+      0,
+      25,
+      0
+     ],
+     [
+      47,
+      59,
+      83,
+      55
+     ],
+     [
+      34,
+      82,
+      47,
+      49
+     ],
+     [
+      89,
+      53,
+      35,
+      77
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 8,
+    "id": "bd_degen_h1_1",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.02617562075306736,
+      1.0,
+      0.8714721611693154
+     ],
+     "bd": [
+      135.44858802962668,
+      7.0,
+      0.0
+     ],
+     "tarone": [
+      135.4481570164084,
+      7.0,
+      0.0
+     ],
+     "or": [
+      1.0245680160533102,
+      0.8183845656786382,
+      1.2826972349471533
+     ],
+     "lnor": [
+      0.024271076003439012,
+      0.11464190232055377
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_degen_h1_2",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      2,
+      2,
+      2,
+      3
+     ],
+     [
+      3,
+      2,
+      2,
+      0
+     ],
+     [
+      25,
+      0,
+      0,
+      0
+     ],
+     [
+      15,
+      1,
+      0,
+      0
+     ],
+     [
+      3,
+      3,
+      3,
+      2
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 5,
+    "id": "bd_degen_h1_2",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.0087394891127404,
+      1.0,
+      0.9255180793007508
+     ],
+     "bd": [
+      1.1573621206755709,
+      4.0,
+      0.8850675401126133
+     ],
+     "tarone": [
+      1.1573602574143214,
+      4.0,
+      0.8850678423614601
+     ],
+     "or": [
+      0.6608969315499605,
+      0.13090101766945225,
+      3.336755984854987
+     ],
+     "lnor": [
+      -0.41415737935209496,
+      0.8261154108505807
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_degen_h1_3",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      961,
+      3222,
+      4549,
+      15
+     ],
+     [
+      19,
+      17,
+      0,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_degen_h1_3",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      5503.645733001323,
+      1.0,
+      0.0
+     ],
+     "bd": [
+      1.5777218104420236e-30,
+      1.0,
+      0.999999999999999
+     ],
+     "tarone": [
+      1.020584944929675e-30,
+      1.0,
+      0.9999999999999992
+     ],
+     "or": [
+      0.0009834973041325718,
+      0.0005894130835864072,
+      0.0016410679948780545
+     ],
+     "lnor": [
+      -6.9243956612344215,
+      0.2612229778539611
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_degen_h1_4",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      1141,
+      4561,
+      3412,
+      1667
+     ],
+     [
+      1231,
+      4965,
+      3876,
+      2123
+     ],
+     [
+      2621,
+      4370,
+      939,
+      3466
+     ],
+     [
+      24,
+      0,
+      2,
+      0
+     ],
+     [
+      908,
+      2747,
+      564,
+      2869
+     ],
+     [
+      3994,
+      1069,
+      3340,
+      771
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 6,
+    "id": "bd_degen_h1_4",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      1671.3850178181638,
+      1.0,
+      0.0
+     ],
+     "bd": [
+      3809.9848546366165,
+      5.0,
+      0.0
+     ],
+     "tarone": [
+      3800.7290460839718,
+      5.0,
+      0.0
+     ],
+     "or": [
+      0.474027599969141,
+      0.4566536524531565,
+      0.49206256059794445
+     ],
+     "lnor": [
+      -0.7464897311992342,
+      0.019051531868555113
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_degen_h1_5",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      0,
+      1,
+      3,
+      1
+     ],
+     [
+      3,
+      2,
+      1,
+      1
+     ],
+     [
+      0,
+      2,
+      1,
+      3
+     ],
+     [
+      28,
+      0,
+      0,
+      0
+     ],
+     [
+      14,
+      0,
+      0,
+      0
+     ],
+     [
+      2,
+      0,
+      3,
+      3
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 6,
+    "id": "bd_degen_h1_5",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.16598562459059488,
+      1.0,
+      0.6837044390565881
+     ],
+     "bd": [
+      4.122640397462744,
+      5.0,
+      0.5318974942312202
+     ],
+     "tarone": [
+      4.122625159081248,
+      5.0,
+      0.5318996533191733
+     ],
+     "or": [
+      0.9667968750000001,
+      0.16142405753772485,
+      5.790315345600374
+     ],
+     "lnor": [
+      -0.033766862470817366,
+      0.9132584223617413
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_finite_or1_h1_0",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      3,
+      3,
+      3,
+      5
+     ],
+     [
+      7,
+      6,
+      5,
+      3
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_finite_or1_h1_0",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.11479959630911168,
+      1.0,
+      0.7347446627964871
+     ],
+     "bd": [
+      2.2416666666666667,
+      1.0,
+      0.13433611556660663
+     ],
+     "tarone": [
+      0.15616480793060727,
+      1.0,
+      0.6927123180419364
+     ],
+     "or": [
+      0.9999999999999998,
+      0.25619937977977547,
+      3.9032100735746598
+     ],
+     "lnor": [
+      -2.2204460492503136e-16,
+      0.6948083337796512
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_negative_h1_0",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      1805,
+      3892,
+      1184,
+      1692
+     ],
+     [
+      23,
+      0,
+      0,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_negative_h1_0",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      75.2864260773495,
+      1.0,
+      0.0
+     ],
+     "bd": [
+      -3.5527136787994557e-15,
+      1.0,
+      1.0
+     ],
+     "tarone": [
+      -3.5527136788004903e-15,
+      1.0,
+      1.0
+     ],
+     "or": [
+      0.6627550276381211,
+      0.6039595155735407,
+      0.7272742879835006
+     ],
+     "lnor": [
+      -0.41134984781669687,
+      0.04739794374077409
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p-_h1_0",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      1,
+      2,
+      2,
+      2
+     ],
+     [
+      1,
+      3,
+      1,
+      1
+     ],
+     [
+      0,
+      2,
+      1,
+      0
+     ],
+     [
+      1,
+      2,
+      2,
+      2
+     ],
+     [
+      0,
+      3,
+      0,
+      1
+     ],
+     [
+      1,
+      2,
+      3,
+      2
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 6,
+    "id": "bd_none_p-_h1_0",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      1.179784410378636,
+      1.0,
+      0.2773998897184625
+     ],
+     "bd": [
+      null,
+      5.0,
+      null
+     ],
+     "tarone": [
+      null,
+      5.0,
+      null
+     ],
+     "or": [
+      0.3229571984435798,
+      0.07367658249192366,
+      1.4156649032677264
+     ],
+     "lnor": [
+      -1.1302354770986218,
+      0.7540111990762997
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p-_h1_1",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      16,
+      0,
+      5,
+      0
+     ],
+     [
+      68,
+      80,
+      9,
+      98
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_none_p-_h1_1",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      39.59140927239873,
+      1.0,
+      3.1305735781472777e-10
+     ],
+     "bd": [
+      null,
+      1.0,
+      null
+     ],
+     "tarone": [
+      null,
+      1.0,
+      null
+     ],
+     "or": [
+      9.255555555555555,
+      4.348733189575585,
+      19.698911132861614
+     ],
+     "lnor": [
+      2.2252239718365776,
+      0.38538432129071537
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p-_h1_2",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      0,
+      20,
+      0,
+      17
+     ],
+     [
+      99,
+      54,
+      47,
+      77
+     ],
+     [
+      74,
+      94,
+      46,
+      85
+     ],
+     [
+      40,
+      21,
+      75,
+      17
+     ],
+     [
+      0,
+      5,
+      0,
+      14
+     ],
+     [
+      89,
+      1,
+      40,
+      80
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 6,
+    "id": "bd_none_p-_h1_2",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      50.63439575388446,
+      1.0,
+      1.1127765375817944e-12
+     ],
+     "bd": [
+      null,
+      5.0,
+      null
+     ],
+     "tarone": [
+      null,
+      5.0,
+      null
+     ],
+     "or": [
+      2.5479170627167185,
+      1.9468619855563876,
+      3.3345359900423017
+     ],
+     "lnor": [
+      0.9352761872259635,
+      0.13727668016522865
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p-_h1_3",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      2,
+      6,
+      1,
+      0
+     ],
+     [
+      5,
+      6,
+      4,
+      5
+     ],
+     [
+      0,
+      6,
+      0,
+      6
+     ],
+     [
+      7,
+      3,
+      0,
+      1
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 4,
+    "id": "bd_none_p-_h1_3",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.13233519242062936,
+      1.0,
+      0.7160230140262656
+     ],
+     "bd": [
+      null,
+      3.0,
+      null
+     ],
+     "tarone": [
+      null,
+      3.0,
+      null
+     ],
+     "or": [
+      1.010551948051948,
+      0.241620976823631,
+      4.226517304650306
+     ],
+     "lnor": [
+      0.010496664805342885,
+      0.7300550766143399
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p-_h1_4",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      1,
+      2,
+      3,
+      2
+     ],
+     [
+      1,
+      3,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      3,
+      3
+     ],
+     [
+      3,
+      2,
+      3,
+      2
+     ],
+     [
+      0,
+      29,
+      0,
+      24
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 5,
+    "id": "bd_none_p-_h1_4",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.0,
+      1.0,
+      1.0
+     ],
+     "bd": [
+      null,
+      4.0,
+      null
+     ],
+     "tarone": [
+      null,
+      4.0,
+      null
+     ],
+     "or": [
+      0.6296296296296295,
+      0.09458171214864304,
+      4.191438931497839
+     ],
+     "lnor": [
+      -0.4626235219481131,
+      0.9671951282191235
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p-_h1_5",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      2,
+      2,
+      0,
+      0
+     ],
+     [
+      1,
+      2,
+      2,
+      2
+     ],
+     [
+      2,
+      2,
+      0,
+      3
+     ],
+     [
+      1,
+      0,
+      2,
+      2
+     ],
+     [
+      2,
+      1,
+      0,
+      2
+     ],
+     [
+      1,
+      1,
+      3,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 6,
+    "id": "bd_none_p-_h1_5",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.259394081728511,
+      1.0,
+      0.6105367757402327
+     ],
+     "bd": [
+      null,
+      5.0,
+      null
+     ],
+     "tarone": [
+      null,
+      5.0,
+      null
+     ],
+     "or": [
+      2.0,
+      0.4168867829107096,
+      9.59493119947805
+     ],
+     "lnor": [
+      0.6931471805599453,
+      0.800059486188133
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p-_or1_h1_0",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      1,
+      3,
+      1,
+      3
+     ],
+     [
+      0,
+      8,
+      0,
+      6
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_none_p-_or1_h1_0",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.5833333333333334,
+      1.0,
+      0.4450087186615389
+     ],
+     "bd": [
+      null,
+      1.0,
+      null
+     ],
+     "tarone": [
+      null,
+      1.0,
+      null
+     ],
+     "or": [
+      1.0,
+      0.040737436880616186,
+      24.547445214350812
+     ],
+     "lnor": [
+      0.0,
+      1.632993161855452
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p-_or1_h1_1",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      8,
+      4,
+      7,
+      7
+     ],
+     [
+      1,
+      8,
+      2,
+      2
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_none_p-_or1_h1_1",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.1150599128540303,
+      1.0,
+      0.7344554356955166
+     ],
+     "bd": [
+      null,
+      1.0,
+      null
+     ],
+     "tarone": [
+      null,
+      1.0,
+      null
+     ],
+     "or": [
+      1.0,
+      0.27521401561494013,
+      3.633535878489302
+     ],
+     "lnor": [
+      0.0,
+      0.6582805886043834
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p-_or1_h1_2",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      3,
+      3,
+      8,
+      4
+     ],
+     [
+      2,
+      6,
+      0,
+      4
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_none_p-_or1_h1_2",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.17723251895534947,
+      1.0,
+      0.673762442331032
+     ],
+     "bd": [
+      null,
+      1.0,
+      null
+     ],
+     "tarone": [
+      null,
+      1.0,
+      null
+     ],
+     "or": [
+      1.0,
+      0.18316303866407266,
+      5.459616783460524
+     ],
+     "lnor": [
+      0.0,
+      0.8660254037844386
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p-_or1_h1_3",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      1,
+      4,
+      1,
+      4
+     ],
+     [
+      4,
+      2,
+      2,
+      1
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_none_p-_or1_h1_3",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.2647058823529412,
+      1.0,
+      0.6069054731107739
+     ],
+     "bd": [
+      null,
+      1.0,
+      null
+     ],
+     "tarone": [
+      null,
+      1.0,
+      null
+     ],
+     "or": [
+      1.0,
+      0.11849778829217399,
+      8.438976072147023
+     ],
+     "lnor": [
+      0.0,
+      1.0882143751650175
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p-_or1_h1_4",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      4,
+      5,
+      0,
+      2
+     ],
+     [
+      0,
+      2,
+      4,
+      5
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_none_p-_or1_h1_4",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.30009920634920606,
+      1.0,
+      0.5838202360660828
+     ],
+     "bd": [
+      null,
+      1.0,
+      null
+     ],
+     "tarone": [
+      null,
+      1.0,
+      null
+     ],
+     "or": [
+      1.0,
+      0.1004332962805451,
+      9.95685730762687
+     ],
+     "lnor": [
+      0.0,
+      1.1726039399558574
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p-_or1_h1_5",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      2,
+      7,
+      2,
+      8
+     ],
+     [
+      7,
+      2,
+      8,
+      2
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_none_p-_or1_h1_5",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.15041666666666653,
+      1.0,
+      0.698137496494234
+     ],
+     "bd": [
+      null,
+      1.0,
+      null
+     ],
+     "tarone": [
+      null,
+      1.0,
+      null
+     ],
+     "or": [
+      1.0,
+      0.21018161418378775,
+      4.7577900849385255
+     ],
+     "lnor": [
+      0.0,
+      0.7958224257542215
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p0_h1_0",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      3346,
+      3025,
+      2337,
+      648
+     ],
+     [
+      2649,
+      4576,
+      2651,
+      363
+     ],
+     [
+      7,
+      0,
+      15,
+      0
+     ],
+     [
+      8,
+      0,
+      27,
+      0
+     ],
+     [
+      3419,
+      4658,
+      786,
+      3545
+     ],
+     [
+      2620,
+      3426,
+      4433,
+      1819
+     ],
+     [
+      3009,
+      3063,
+      2178,
+      2784
+     ],
+     [
+      802,
+      2440,
+      2365,
+      2873
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 8,
+    "id": "bd_none_p0_h1_0",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      1166.051640402336,
+      1.0,
+      0.0
+     ],
+     "bd": [
+      null,
+      7.0,
+      0.0
+     ],
+     "tarone": [
+      null,
+      7.0,
+      0.0
+     ],
+     "or": [
+      0.5721623539832933,
+      0.553699638417351,
+      0.5912406954995127
+     ],
+     "lnor": [
+      -0.5583324922409243,
+      0.0167352136065345
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p0_h1_1",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      72,
+      16,
+      49,
+      51
+     ],
+     [
+      13,
+      0,
+      0,
+      0
+     ],
+     [
+      3,
+      0,
+      19,
+      0
+     ],
+     [
+      7,
+      40,
+      92,
+      64
+     ],
+     [
+      26,
+      71,
+      3,
+      44
+     ],
+     [
+      65,
+      0,
+      99,
+      99
+     ],
+     [
+      92,
+      80,
+      37,
+      20
+     ],
+     [
+      89,
+      33,
+      63,
+      75
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 8,
+    "id": "bd_none_p0_h1_1",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      28.939674535997984,
+      1.0,
+      7.466776874576198e-08
+     ],
+     "bd": [
+      null,
+      7.0,
+      0.0
+     ],
+     "tarone": [
+      null,
+      7.0,
+      0.0
+     ],
+     "or": [
+      1.965551987832766,
+      1.528434780802324,
+      2.5276803861040897
+     ],
+     "lnor": [
+      0.675773115712001,
+      0.12833344133683902
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p0_h1_2",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      3,
+      0,
+      2,
+      2
+     ],
+     [
+      3,
+      3,
+      3,
+      3
+     ],
+     [
+      2,
+      2,
+      2,
+      0
+     ],
+     [
+      3,
+      3,
+      0,
+      3
+     ],
+     [
+      1,
+      0,
+      3,
+      0
+     ],
+     [
+      3,
+      0,
+      4,
+      0
+     ],
+     [
+      3,
+      3,
+      0,
+      3
+     ],
+     [
+      17,
+      0,
+      0,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 8,
+    "id": "bd_none_p0_h1_2",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      1.1068240610628515,
+      1.0,
+      0.29277337055093855
+     ],
+     "bd": [
+      null,
+      7.0,
+      0.0
+     ],
+     "tarone": [
+      null,
+      7.0,
+      0.0
+     ],
+     "or": [
+      2.5462184873949583,
+      0.6570734434070166,
+      9.866824858931192
+     ],
+     "lnor": [
+      0.9346093123978398,
+      0.6911192265878287
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p0_h1_3",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      32,
+      69,
+      58,
+      34
+     ],
+     [
+      3,
+      0,
+      19,
+      0
+     ],
+     [
+      3,
+      24,
+      0,
+      0
+     ],
+     [
+      92,
+      77,
+      83,
+      6
+     ],
+     [
+      5,
+      12,
+      89,
+      2
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 5,
+    "id": "bd_none_p0_h1_3",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      83.62250419244351,
+      1.0,
+      0.0
+     ],
+     "bd": [
+      null,
+      4.0,
+      0.0
+     ],
+     "tarone": [
+      null,
+      4.0,
+      0.0
+     ],
+     "or": [
+      0.14205789479895994,
+      0.09010871593145041,
+      0.22395664244138722
+     ],
+     "lnor": [
+      -1.9515205946201235,
+      0.23225824138552942
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p0_h1_4",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      4,
+      0,
+      0,
+      0
+     ],
+     [
+      7,
+      0,
+      15,
+      0
+     ],
+     [
+      3,
+      46,
+      73,
+      60
+     ],
+     [
+      96,
+      33,
+      77,
+      78
+     ],
+     [
+      84,
+      36,
+      99,
+      68
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 5,
+    "id": "bd_none_p0_h1_4",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      1.1537019951976288,
+      1.0,
+      0.28277553120218424
+     ],
+     "bd": [
+      null,
+      4.0,
+      0.0
+     ],
+     "tarone": [
+      null,
+      4.0,
+      0.0
+     ],
+     "or": [
+      1.186905365339596,
+      0.8813205672017361,
+      1.5984471470407149
+     ],
+     "lnor": [
+      0.1713493865348419,
+      0.15188199410154019
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p0_h1_5",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      20,
+      53,
+      1,
+      60
+     ],
+     [
+      17,
+      0,
+      14,
+      0
+     ],
+     [
+      46,
+      94,
+      58,
+      72
+     ],
+     [
+      14,
+      0,
+      28,
+      0
+     ],
+     [
+      17,
+      26,
+      54,
+      32
+     ],
+     [
+      86,
+      1,
+      67,
+      77
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 6,
+    "id": "bd_none_p0_h1_5",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      11.995112682388774,
+      1.0,
+      0.0005334023837492152
+     ],
+     "bd": [
+      null,
+      5.0,
+      0.0
+     ],
+     "tarone": [
+      null,
+      5.0,
+      0.0
+     ],
+     "or": [
+      1.7034763949330545,
+      1.2508401351763934,
+      2.3199062346083896
+     ],
+     "lnor": [
+      0.5326711012180961,
+      0.1575823178193629
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p0_or1_h1_0",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      1,
+      7,
+      2,
+      2
+     ],
+     [
+      4,
+      1,
+      8,
+      7
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_none_p0_or1_h1_0",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.16746794871794873,
+      1.0,
+      0.682371999754239
+     ],
+     "bd": [
+      null,
+      1.0,
+      0.0
+     ],
+     "tarone": [
+      null,
+      1.0,
+      null
+     ],
+     "or": [
+      0.9999999999999999,
+      0.2089031082569409,
+      4.786908190806081
+     ],
+     "lnor": [
+      -1.1102230246251565e-16,
+      0.7989354619369611
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_none_p0_or1_h1_1",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      4,
+      0,
+      8,
+      6
+     ],
+     [
+      1,
+      4,
+      6,
+      4
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_none_p0_or1_h1_1",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.15423387096774194,
+      1.0,
+      0.694521717321265
+     ],
+     "bd": [
+      null,
+      1.0,
+      0.0
+     ],
+     "tarone": [
+      null,
+      1.0,
+      null
+     ],
+     "or": [
+      0.9999999999999999,
+      0.21235676164198922,
+      4.709056553075022
+     ],
+     "lnor": [
+      -1.1102230246251565e-16,
+      0.7905694150420949
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_or0_h1_0",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      7,
+      26,
+      25,
+      0
+     ],
+     [
+      29,
+      27,
+      6,
+      0
+     ],
+     [
+      28,
+      22,
+      13,
+      0
+     ],
+     [
+      18,
+      6,
+      9,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 4,
+    "id": "bd_or0_h1_0",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      45.68074113112231,
+      1.0,
+      1.3918421970515737e-11
+     ],
+     "bd": [
+      null,
+      3.0,
+      null
+     ],
+     "tarone": [
+      null,
+      3.0,
+      null
+     ],
+     "or": [
+      0.0,
+      null,
+      null
+     ],
+     "lnor": [
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_or0_h1_1",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      18,
+      12,
+      24,
+      0
+     ],
+     [
+      15,
+      10,
+      18,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_or0_h1_1",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      19.094988339249884,
+      1.0,
+      1.243710321874314e-05
+     ],
+     "bd": [
+      null,
+      1.0,
+      null
+     ],
+     "tarone": [
+      null,
+      1.0,
+      null
+     ],
+     "or": [
+      0.0,
+      null,
+      null
+     ],
+     "lnor": [
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_or0_h1_2",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      1,
+      3,
+      2,
+      0
+     ],
+     [
+      2,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      2,
+      1
+     ],
+     [
+      3,
+      3,
+      1,
+      0
+     ],
+     [
+      14,
+      13,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      3
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 6,
+    "id": "bd_or0_h1_2",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      2.2805017103762824,
+      1.0,
+      0.13100948821018155
+     ],
+     "bd": [
+      null,
+      5.0,
+      null
+     ],
+     "tarone": [
+      null,
+      5.0,
+      null
+     ],
+     "or": [
+      0.0,
+      null,
+      null
+     ],
+     "lnor": [
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_or0_h1_3",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      0,
+      0,
+      0,
+      18
+     ],
+     [
+      0,
+      3,
+      2,
+      1
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_or0_h1_3",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.625,
+      1.0,
+      0.4291953018285454
+     ],
+     "bd": [
+      null,
+      1.0,
+      null
+     ],
+     "tarone": [
+      null,
+      1.0,
+      null
+     ],
+     "or": [
+      0.0,
+      null,
+      null
+     ],
+     "lnor": [
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_or0_h1_4",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      0,
+      22,
+      15,
+      21
+     ],
+     [
+      0,
+      5,
+      1,
+      2
+     ],
+     [
+      0,
+      15,
+      5,
+      2
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 3,
+    "id": "bd_or0_h1_4",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      22.527560674466777,
+      1.0,
+      2.071501192801861e-06
+     ],
+     "bd": [
+      null,
+      2.0,
+      null
+     ],
+     "tarone": [
+      null,
+      2.0,
+      null
+     ],
+     "or": [
+      0.0,
+      null,
+      null
+     ],
+     "lnor": [
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_or0_h1_5",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      13,
+      26,
+      21,
+      0
+     ],
+     [
+      15,
+      5,
+      12,
+      0
+     ],
+     [
+      15,
+      5,
+      9,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 3,
+    "id": "bd_or0_h1_5",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      27.05317514762216,
+      1.0,
+      1.9793483574392923e-07
+     ],
+     "bd": [
+      null,
+      2.0,
+      null
+     ],
+     "tarone": [
+      null,
+      2.0,
+      null
+     ],
+     "or": [
+      0.0,
+      null,
+      null
+     ],
+     "lnor": [
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_ornone_h1_0",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      25,
+      0,
+      14,
+      16
+     ],
+     [
+      5,
+      0,
+      3,
+      17
+     ],
+     [
+      28,
+      0,
+      10,
+      20
+     ],
+     [
+      18,
+      0,
+      17,
+      6
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 4,
+    "id": "bd_ornone_h1_0",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      60.10741863568067,
+      1.0,
+      8.992806499463768e-15
+     ],
+     "bd": [
+      null,
+      3.0,
+      null
+     ],
+     "tarone": [
+      null,
+      3.0,
+      null
+     ],
+     "or": [
+      null,
+      null,
+      null
+     ],
+     "lnor": [
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_ornone_h1_1",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      22,
+      10,
+      0,
+      3
+     ],
+     [
+      25,
+      8,
+      0,
+      22
+     ],
+     [
+      6,
+      19,
+      0,
+      29
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 3,
+    "id": "bd_ornone_h1_1",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      39.93425856046896,
+      1.0,
+      2.626557860097023e-10
+     ],
+     "bd": [
+      null,
+      2.0,
+      null
+     ],
+     "tarone": [
+      null,
+      2.0,
+      null
+     ],
+     "or": [
+      null,
+      null,
+      null
+     ],
+     "lnor": [
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_ornone_h1_2",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      4,
+      11,
+      0,
+      22
+     ],
+     [
+      21,
+      27,
+      0,
+      8
+     ],
+     [
+      19,
+      9,
+      0,
+      9
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 3,
+    "id": "bd_ornone_h1_2",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      21.141068817471922,
+      1.0,
+      4.2668510201737675e-06
+     ],
+     "bd": [
+      null,
+      2.0,
+      null
+     ],
+     "tarone": [
+      null,
+      2.0,
+      null
+     ],
+     "or": [
+      null,
+      null,
+      null
+     ],
+     "lnor": [
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_ornone_h1_3",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      23,
+      24,
+      0,
+      25
+     ],
+     [
+      2,
+      16,
+      0,
+      1
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_ornone_h1_3",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      15.609167736650914,
+      1.0,
+      7.787609563947306e-05
+     ],
+     "bd": [
+      null,
+      1.0,
+      null
+     ],
+     "tarone": [
+      null,
+      1.0,
+      null
+     ],
+     "or": [
+      null,
+      null,
+      null
+     ],
+     "lnor": [
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_ornone_h1_4",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      13,
+      0,
+      20,
+      13
+     ],
+     [
+      22,
+      0,
+      20,
+      4
+     ],
+     [
+      12,
+      0,
+      21,
+      15
+     ],
+     [
+      22,
+      0,
+      12,
+      9
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 4,
+    "id": "bd_ornone_h1_4",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      27.130507767682797,
+      1.0,
+      1.901730070086316e-07
+     ],
+     "bd": [
+      null,
+      3.0,
+      null
+     ],
+     "tarone": [
+      null,
+      3.0,
+      null
+     ],
+     "or": [
+      null,
+      null,
+      null
+     ],
+     "lnor": [
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_ornone_h1_5",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      10,
+      17,
+      0,
+      28
+     ],
+     [
+      10,
+      28,
+      0,
+      3
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_ornone_h1_5",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      10.861888578184805,
+      1.0,
+      0.0009816349325685314
+     ],
+     "bd": [
+      null,
+      1.0,
+      null
+     ],
+     "tarone": [
+      null,
+      1.0,
+      null
+     ],
+     "or": [
+      null,
+      null,
+      null
+     ],
+     "lnor": [
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_plain_h1_0",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      3,
+      2,
+      4,
+      4
+     ],
+     [
+      2,
+      8,
+      3,
+      8
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "bd_plain_h1_0",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.09972263041880962,
+      1.0,
+      0.7521627428087163
+     ],
+     "bd": [
+      0.2734948868085362,
+      1.0,
+      0.6009969505303141
+     ],
+     "tarone": [
+      0.2734948384348563,
+      1.0,
+      0.6009969827154934
+     ],
+     "or": [
+      0.9583333333333334,
+      0.21507071018281496,
+      4.270236412001963
+     ],
+     "lnor": [
+      -0.04255961441879589,
+      0.7623756445125563
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_plain_h1_1",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      6,
+      8,
+      5,
+      4
+     ],
+     [
+      8,
+      0,
+      6,
+      5
+     ],
+     [
+      6,
+      8,
+      8,
+      3
+     ],
+     [
+      2,
+      4,
+      1,
+      4
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 4,
+    "id": "bd_plain_h1_1",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.041224439801456354,
+      1.0,
+      0.8391053115925278
+     ],
+     "bd": [
+      7.75812289716688,
+      3.0,
+      0.05128424195697057
+     ],
+     "tarone": [
+      7.758118427374295,
+      3.0,
+      0.051284344621740585
+     ],
+     "or": [
+      0.9856838964357862,
+      0.3964381965277598,
+      2.4507546250649974
+     ],
+     "lnor": [
+      -0.014419567630170212,
+      0.4647103529332177
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_plain_h1_2",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      5,
+      6,
+      8,
+      7
+     ],
+     [
+      5,
+      2,
+      8,
+      7
+     ],
+     [
+      0,
+      3,
+      5,
+      3
+     ],
+     [
+      5,
+      3,
+      5,
+      6
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 4,
+    "id": "bd_plain_h1_2",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.017933444029673416,
+      1.0,
+      0.8934691487434869
+     ],
+     "bd": [
+      4.776378393811046,
+      3.0,
+      0.18892372655572187
+     ],
+     "tarone": [
+      4.776362667682216,
+      3.0,
+      0.18892498521247814
+     ],
+     "or": [
+      0.9554586513004205,
+      0.38395153439879476,
+      2.3776470532257994
+     ],
+     "lnor": [
+      -0.04556379064903654,
+      0.46514893304425897
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_plain_h1_3",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      1,
+      3,
+      0,
+      1
+     ],
+     [
+      1,
+      3,
+      0,
+      1
+     ],
+     [
+      1,
+      2,
+      3,
+      0
+     ],
+     [
+      2,
+      1,
+      2,
+      1
+     ],
+     [
+      2,
+      1,
+      1,
+      2
+     ],
+     [
+      1,
+      1,
+      1,
+      3
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 6,
+    "id": "bd_plain_h1_3",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.036930178880553964,
+      1.0,
+      0.8476072717295473
+     ],
+     "bd": [
+      4.662894697668424,
+      5.0,
+      0.45838850355305594
+     ],
+     "tarone": [
+      4.662497572616866,
+      5.0,
+      0.4584401664305011
+     ],
+     "or": [
+      1.14,
+      0.2608248578131046,
+      4.982653919172209
+     ],
+     "lnor": [
+      0.131028262406404,
+      0.7525313800721062
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_plain_h1_4",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      63,
+      13,
+      7,
+      70
+     ],
+     [
+      10,
+      34,
+      99,
+      19
+     ],
+     [
+      8,
+      52,
+      77,
+      46
+     ],
+     [
+      13,
+      58,
+      73,
+      9
+     ],
+     [
+      16,
+      99,
+      13,
+      65
+     ],
+     [
+      43,
+      46,
+      40,
+      16
+     ],
+     [
+      28,
+      48,
+      46,
+      64
+     ],
+     [
+      62,
+      18,
+      94,
+      66
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 8,
+    "id": "bd_plain_h1_4",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      20.78335511403527,
+      1.0,
+      5.142799198942782e-06
+     ],
+     "bd": [
+      251.082629225614,
+      7.0,
+      0.0
+     ],
+     "tarone": [
+      250.48695739608468,
+      7.0,
+      0.0
+     ],
+     "or": [
+      0.6372430557612357,
+      0.5160872031557594,
+      0.7868412733988279
+     ],
+     "lnor": [
+      -0.45060413298224944,
+      0.10759146499447085
+     ]
+    }
+   }
+  },
+  {
+   "id": "bd_plain_h1_5",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      2,
+      5,
+      4,
+      6
+     ],
+     [
+      2,
+      0,
+      4,
+      3
+     ],
+     [
+      3,
+      8,
+      7,
+      2
+     ],
+     [
+      6,
+      6,
+      0,
+      7
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 4,
+    "id": "bd_plain_h1_5",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.04469558124539606,
+      1.0,
+      0.8325647840913754
+     ],
+     "bd": [
+      11.667859829947918,
+      3.0,
+      0.008612019416635142
+     ],
+     "tarone": [
+      11.667827032718042,
+      3.0,
+      0.008612150215082326
+     ],
+     "or": [
+      0.9765130281324613,
+      0.36349912993443223,
+      2.6233286838525167
+     ],
+     "lnor": [
+      -0.02376718709289587,
+      0.5041986466543869
+     ]
+    }
+   }
+  }
+ ]
+}

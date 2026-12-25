@@ -1,6 +1,7 @@
 //! A layout page window (T237): the page on a grey ground, scaled to fit the window, with a live
 //! picture of each graph item. A graph that no longer exists leaves an outlined empty box. The
 //! pictures are rendered by `argos-plot` and kept until the project or the size changes.
+//! A graph, worksheet or text being added waits for a click or a drag on the page, as in Origin.
 
 use crate::actions::Action;
 use argos_core::layout_page::LayoutContent;
@@ -22,16 +23,61 @@ pub struct LayoutUi {
     drag: Option<(usize, bool, (f64, f64))>,
     /// Where the page was drawn in the last frame (tests aim at it).
     pub page_on_screen: Option<Rect>,
+    /// What waits for its place on the page (Add Graph..., Add Worksheet..., Add Text...).
+    pub placing: Option<LayoutContent>,
+    /// Where the pointer went down while placing, in page fractions.
+    place_from: Option<(f64, f64)>,
+    /// Where the right-click menu was opened, in page fractions: its own Add Text... puts the text
+    /// there (the menu bar's waits for a click).
+    menu_at: Option<(f64, f64)>,
+    /// The right-click menu that is open: the page's (`true`) or the grey ground's.
+    menu_on: Option<bool>,
 }
 
 /// The size of the corner handle that resizes, in screen points.
 const HANDLE: f32 = 7.0;
+
+/// A placing drag no longer than this, in screen points, is a click (egui's own click distance).
+/// egui starts a drag for a button held still for 0.8 s or for a jitter of the hand.
+const CLICK_SLOP: f32 = 6.0;
 
 /// An item's rectangle in fractions of the page after a drag of `delta` (page fractions): moved, or
 /// resized from its bottom right corner (at least 2 % of the page each way).
 pub fn dragged(rect: (f64, f64, f64, f64), resize: bool, delta: (f64, f64)) -> (f64, f64, f64, f64) {
     let (x, y, w, h) = rect;
     if resize { (x, y, (w + delta.0).max(0.02), (h + delta.1).max(0.02)) } else { (x + delta.0, y + delta.1, w, h) }
+}
+
+/// The rectangle (x, y, w, h in page fractions) text of `size` points takes when it is put at `at`:
+/// as Origin, its left end at the point and its first line centred on it (measured 2026-12-23).
+pub fn text_rect(
+    page: &argos_core::layout_page::LayoutPage,
+    text: &str,
+    size: u16,
+    at: (f64, f64),
+) -> (f64, f64, f64, f64) {
+    let (_, (w, h)) = argos_plot::layout_text_svg(text, size);
+    let first = text.lines().next().unwrap_or_default();
+    let (_, (_, first_h)) = argos_plot::layout_text_svg(first, size);
+    // The box has a margin of 0.3 size round the letters.
+    let pad = 0.3 * f64::from(size);
+    (at.0 - pad / page.width_pt, at.1 - first_h / 2.0 / page.height_pt, w / page.width_pt, h / page.height_pt)
+}
+
+/// Where `content` goes for a click at `from`, or for a drag from `from` to `to`.
+fn placed_rect(
+    project: &argos_core::Project,
+    page: &argos_core::layout_page::LayoutPage,
+    content: &LayoutContent,
+    from: (f64, f64),
+    to: Option<(f64, f64)>,
+) -> (f64, f64, f64, f64) {
+    let aspect = argos_plot::layout_item_aspect(project, content);
+    match (content, to) {
+        (LayoutContent::Text { text, size }, _) => text_rect(page, text, *size, from),
+        (_, Some(to)) => page.drag_rect(from, to, aspect),
+        (_, None) => page.click_rect(from, aspect),
+    }
 }
 
 /// Layout > Export Page as Image (T237 slices 3 and 7): writes `layout` to `path` in the format of
@@ -71,6 +117,9 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, id: WindowId, state: &mut LayoutU
     }
     if state.drag.is_some_and(|d| d.0 >= page.items.len()) {
         state.drag = None;
+    }
+    if state.placing.is_some() && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+        (state.placing, state.place_from) = (None, None);
     }
     let area = ui.available_rect_before_wrap();
     // The page takes the clicks and drags of its whole area (T237 slice 2).
@@ -141,6 +190,80 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, id: WindowId, state: &mut LayoutU
     let hit = |p: Pos2| {
         page.items.iter().enumerate().rev().find(|(_, it)| screen((it.x, it.y, it.w, it.h)).contains(p)).map(|(k, _)| k)
     };
+    let fraction =
+        |p: Pos2| (f64::from((p.x - rect.left()) / rect.width()), f64::from((p.y - rect.top()) / rect.height()));
+    // Placing, moving and resizing are drags of the primary button only. A drag whose release was
+    // never seen (the window lost the pointer) is forgotten.
+    let released = response.drag_stopped_by(egui::PointerButton::Primary);
+    if !released && !ui.input(|i| i.pointer.primary_down()) {
+        (state.place_from, state.drag) = (None, None);
+    }
+    let started = response.drag_started_by(egui::PointerButton::Primary);
+    if let Some(content) = state.placing.clone() {
+        if response.hovered() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
+        }
+        if started && let Some(p) = ui.input(|i| i.pointer.press_origin()) {
+            state.place_from = Some(fraction(p));
+        }
+        let pointer = response.interact_pointer_pos().map(fraction);
+        let mut done = None;
+        let mut click = None;
+        if let (Some(from), Some(to)) = (state.place_from, pointer) {
+            // A graph takes only the drag's width, so only that must be more than a click.
+            let long = |d: f64, side: f32| d.abs() as f32 * side > CLICK_SLOP;
+            let dragged = long(to.0 - from.0, rect.width())
+                && (matches!(content, LayoutContent::Graph { .. }) || long(to.1 - from.1, rect.height()));
+            if dragged {
+                let outline = screen(placed_rect(doc.project(), page, &content, from, Some(to)));
+                painter.rect_stroke(outline, 0.0, Stroke::new(1.0_f32, Color32::BLACK), egui::StrokeKind::Inside);
+            }
+            if released {
+                state.place_from = None;
+                if dragged {
+                    done = Some(placed_rect(doc.project(), page, &content, from, Some(to)));
+                } else {
+                    click = Some(from);
+                }
+            }
+        } else if response.clicked() {
+            click = pointer;
+        }
+        // As in Origin, a click off the page places nothing.
+        if let Some(at) = click
+            && (0.0..=1.0).contains(&at.0)
+            && (0.0..=1.0).contains(&at.1)
+        {
+            done = Some(placed_rect(doc.project(), page, &content, at, None));
+        }
+        if let Some(r) = done {
+            (state.placing, state.place_from) = (None, None);
+            state.selected = Some(page.items.len());
+            actions.push(Action::LayoutPlace { layout: id, content, rect: r });
+        }
+        return;
+    }
+    // The right-click menus of the page and of the grey ground (Origin's lists). Those of the
+    // objects were not measured, so a right-click on one opens nothing.
+    if response.secondary_clicked()
+        && let Some(p) = response.interact_pointer_pos()
+    {
+        state.menu_on = hit(p).is_none().then(|| rect.contains(p));
+        state.menu_at = rect.contains(p).then(|| fraction(p));
+    }
+    if let Some(on_page) = state.menu_on {
+        let c = crate::graph_view::layout_context(id);
+        let menu_at = state.menu_at;
+        response.context_menu(|ui| {
+            let before = actions.len();
+            crate::menus::show_context(ui, &crate::menus::layout_context_menu(on_page), &c, actions);
+            for action in &mut actions[before..] {
+                if let Action::LayoutText { index: None, at, .. } = action {
+                    *at = menu_at;
+                }
+            }
+        });
+    }
     if response.clicked()
         && let Some(p) = response.interact_pointer_pos()
     {
@@ -153,14 +276,12 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, id: WindowId, state: &mut LayoutU
         && let Some(k) = hit(p)
     {
         match page.items[k].content {
-            LayoutContent::Text { .. } => actions.push(Action::LayoutText { layout: id, index: Some(k) }),
+            LayoutContent::Text { .. } => actions.push(Action::LayoutText { layout: id, index: Some(k), at: None }),
             LayoutContent::Shape { .. } => actions.push(Action::LayoutShape { layout: id, index: k }),
             _ => {}
         }
     }
-    if response.drag_started()
-        && let Some(p) = ui.input(|i| i.pointer.press_origin())
-    {
+    if started && let Some(p) = ui.input(|i| i.pointer.press_origin()) {
         let on_handle = state.selected.and_then(|k| page.items.get(k).map(|it| (k, it))).and_then(|(k, it)| {
             let corner = screen((it.x, it.y, it.w, it.h)).right_bottom();
             (corner.distance(p) <= HANDLE).then_some(k)
@@ -177,7 +298,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, id: WindowId, state: &mut LayoutU
         let d = response.drag_delta();
         let delta = (delta.0 + f64::from(d.x / rect.width()), delta.1 + f64::from(d.y / rect.height()));
         state.drag = Some((k, resize, delta));
-        if response.drag_stopped() {
+        if released {
             state.drag = None;
             if (delta.0 != 0.0 || delta.1 != 0.0)
                 && let Some(it) = page.items.get(k)

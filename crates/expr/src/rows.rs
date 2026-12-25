@@ -1,8 +1,8 @@
 //! Which columns a formula reads row by row, so that its values belong to the rows of those columns (T821).
 
 use crate::ast::{ColumnRef, Expr, Kind, Node};
-use crate::eval::grow_stack;
-use crate::funcs::Func;
+use crate::eval::{diff_operand, grow_stack};
+use crate::funcs::{Func, VecFn};
 use crate::text::StrFn;
 
 /// The reads of a formula that change from row to row. A read that is the same in every row is not among them: a
@@ -53,6 +53,8 @@ impl RowReads {
             Kind::Unary(_, a) | Kind::Text(a) => self.node(a),
             Kind::Binary(_, a, b) => self.node(a) | self.node(b),
             Kind::Cond(a, b, c) => self.node(a) | self.node(b) | self.node(c),
+            // The value of the first row in every row.
+            Kind::Once(_) => false,
             Kind::Index { base, idx } => {
                 let varies = self.node(idx);
                 self.at(base, varies)
@@ -62,10 +64,19 @@ impl RowReads {
                 self.at(base, varies)
             }
             Kind::Call { func, args } => match func {
-                Func::Agg(_) => match args.split_first() {
-                    Some((Node { kind: Kind::Col { .. }, .. }, rest)) => self.all(rest),
-                    _ => self.all(args),
-                },
+                // Of a column, a named range or a calculation over whole columns: the same in every row.
+                Func::Agg(_) if !matches!(args[0].kind, Kind::Range { .. }) => false,
+                Func::Vec(VecFn::Diff)
+                    if matches!(args[0].kind, Kind::Binary(..) | Kind::Unary(..) | Kind::Call { .. }) =>
+                {
+                    match diff_operand(&args[0]) {
+                        Some(read) => {
+                            self.node(read);
+                            self.at(read, true)
+                        }
+                        None => false,
+                    }
+                }
                 Func::Vec(_) => {
                     let base = match args.first().map(|a| &a.kind) {
                         Some(Kind::Range { base, .. }) => Some(&**base),
@@ -134,6 +145,16 @@ mod tests {
             ("total(col(B)[1:i])", "col(B)"),
             ("sum(col(B))", "col(B)"),
             ("diff(col(B)[2:9])", "col(B)"),
+            ("sum(col(A)*col(B))", "col(A) col(B)"),
+            ("diff(col(A)*2+col(B))", "col(A)"),
+            ("diff(2*col(A))", ""),
+            ("col(A)/total(col(B)*col(C))", "col(A)"),
+            ("total(col(B)*i)", ""),
+            ("col(A)/max(abs(col(B)))", "col(A)"),
+            ("max(col(A), col(B)[1])", "col(A)"),
+            ("col(A)+%(col(B)[2])", "col(A)"),
+            ("lookup(col(A), col(B))", "col(A)"),
+            ("date(col(A)+col(B), 1, 2)", "col(A) col(B)"),
             ("sum(Part) + mean(Part)", "Part"),
             ("lookup(col(A), col(B), col(C))", "col(A)"),
             ("cell(1, 2)", ""),

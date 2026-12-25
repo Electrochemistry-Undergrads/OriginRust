@@ -4058,28 +4058,31 @@ fn the_display_tab_hides_data_unclips_it_and_puts_the_grid_on_top() {
 }
 
 #[test]
-fn print_svg_uses_saved_asymmetric_margins_and_rejects_invalid_setup() {
-    use argos_core::page_setup::{Margins, Orientation, Paper};
+fn a_graph_prints_stretched_onto_the_whole_paper_with_its_text_the_same_size() {
+    use argos_core::page_setup::{Margins, Paper};
+    // Origin 2016 to "Microsoft Print to PDF": a 360 x 360 pt page on Letter went onto 612 x 792,
+    // the layer at the same percentages (17.91, 11.58, 68.16 x 71.83), fonts 18 and 22 pt as before.
     let (mut p, g) = project(Template::Line, vec![0., 1.], vec![vec![0., 1.]]);
     let page = &mut p.graph_mut(g).unwrap().page;
-    page.width_pt = 400.;
-    page.height_pt = 200.;
+    page.width_pt = 360.;
+    page.height_pt = 360.;
     p.page_setup.paper = Paper::Letter;
-    p.page_setup.orientation = Orientation::Auto;
-    p.page_setup.margins = Margins { left: 36., right: 72., top: 100., bottom: 80. };
-    // 792x612 landscape; available 684x432; the 2:1 graph is 684x342 at (36,145).
+    let (printed, paper) = graph_on_paper(&p, g).unwrap();
+    assert_eq!(paper, (612., 792.), "a square page lies portrait");
+    let (before, after) = (p.graph(g).unwrap(), printed.graph(g).unwrap());
+    assert_eq!((after.page.width_pt, after.page.height_pt), paper);
+    assert_eq!(after.layers[0].frame, before.layers[0].frame);
     let svg = print_svg(&p, g).unwrap();
-    let d = doc(&svg);
-    let root = d.root_element();
-    assert_eq!(root.attribute("viewBox"), Some("0 0 792 612"));
-    let placement = root.descendants().find(|n| n.has_tag_name("g") && n.attribute("transform").is_some()).unwrap();
-    assert_eq!(placement.attribute("transform"), Some("translate(36 145) scale(1.71)"));
+    assert_eq!(doc(&svg).root_element().attribute("viewBox"), Some("0 0 612 792"));
+    let sizes = |svg: &str| -> Vec<String> {
+        let d = doc(svg);
+        d.descendants().filter_map(|n| n.attribute("font-size").map(str::to_string)).collect()
+    };
+    assert_eq!(sizes(&svg), sizes(&render_svg(&p, g).unwrap()));
+    // The margins of Page Setup play no part.
+    p.page_setup.margins = Margins::all(1000.);
+    assert_eq!(print_svg(&p, g).unwrap(), svg);
     assert!(render_print_pdf(&p, g).unwrap().starts_with(b"%PDF-"));
-    for m in [Margins::all(-1.), Margins::all(f64::NAN), Margins::all(f64::INFINITY), Margins::all(1000.)] {
-        p.page_setup.margins = m;
-        assert!(render_print_pdf(&p, g).is_err(), "{m:?}");
-    }
-    p.page_setup.margins = Margins::all(72.);
     for width in [0., -1., f64::NAN, f64::INFINITY] {
         p.graph_mut(g).unwrap().page.width_pt = width;
         assert!(render_print_pdf(&p, g).is_err(), "{width}");
@@ -4343,8 +4346,21 @@ fn cumulative_lines_add_the_plots_before_them_row_by_row() {
     assert_offsets(&p, g, &[0.0, 0.0, 0.0]);
     let c = plot_column(&p, g, 2);
     assert_eq!(p.numeric(c).unwrap()[20], 60.0);
-    // The automatic range covers the top curve: 0 to 120.
-    assert_eq!(y_range(&p, g), Some((0.0, 120.0)));
+    // The automatic range covers the top curve. Origin leaves out the points at Y = 0 (x = 0 here):
+    // the lowest is the bottom curve at x = 1.
+    assert_eq!(y_range(&p, g), Some((1.0, 120.0)));
+}
+
+#[test]
+fn cumulative_piles_negative_rows_apart_from_the_rest() {
+    // Origin's picture of these data draws C at -50, 50, 150, 30 and 100 (graphing 13.15).
+    let fs: [Of; 2] = [&|x| x, &|x| x];
+    let (mut p, g) = stacked(Stack::Cumulative, &fs);
+    let (b, c) = (plot_column(&p, g, 0), plot_column(&p, g, 1));
+    set_values(&mut p, b, vec![100.0, -100.0, 100.0, 0.0, 100.0]);
+    set_values(&mut p, c, vec![-50.0, 50.0, 50.0, 30.0, 0.0]);
+    let ys = drawn_ys(&p, g);
+    assert_eq!(ys[1][..5], [-50.0, 50.0, 150.0, 30.0, 100.0]);
 }
 
 #[test]
@@ -4589,7 +4605,7 @@ fn z_mapping_colours_each_curve_as_a_whole_by_its_z_and_draws_a_colour_scale() {
 }
 
 #[test]
-fn y_mapping_colours_segments_by_the_mean_y_of_their_ends_over_one_scale() {
+fn y_mapping_colours_segments_by_the_y_of_their_first_point_over_one_scale() {
     use argos_core::graph::WaterfallColor;
     let (p, g) = mapped_waterfall(WaterfallColor::Y);
     let layer = &p.graph(g).unwrap().layers[0];
@@ -4600,7 +4616,7 @@ fn y_mapping_colours_segments_by_the_mean_y_of_their_ends_over_one_scale() {
     assert!(near(wf.fraction(40.0), 0.5));
     let colors = plot_stroke_colors(&p, g);
     let distinct: std::collections::BTreeSet<_> = colors.iter().map(|c| (c.r, c.g, c.b)).collect();
-    assert!(distinct.len() > 10, "a gradient of many colours, got {}", distinct.len());
+    assert!(distinct.len() > 5, "most of the eight levels, got {}", distinct.len());
     assert!(texts(&doc(&svg_of(&p, g))).iter().any(|t| t == "Y"));
 }
 
@@ -4610,7 +4626,25 @@ fn waterfall_native_y_ramp_runs_from_red_low_to_blue_high() {
     let layer = &mut p.graph_mut(g).unwrap().layers[0];
     layer.stack = Stack::Waterfall { dx_percent: 5.0, dy_percent: 10.0 };
     layer.waterfall_color = argos_core::graph::WaterfallColor::Y;
-    assert_eq!(plot_stroke_colors(&p, g), vec![Color::rgb(255, 0, 0), Color::rgb(0, 255, 0), Color::rgb(0, 0, 255)]);
+    // Each piece has the colour of its first point: 0 to 0 and 0 to 10 red, 10 to 10 blue.
+    assert_eq!(plot_stroke_colors(&p, g), vec![Color::rgb(255, 0, 0), Color::rgb(0, 0, 255)]);
+}
+
+#[test]
+fn waterfall_levels_are_those_origin_draws() {
+    // Origin's picture of Y = 0, 8, 8, 0, 3.9, 3.9, 1, 6: red, blue, blue, red, yellow-green, yellow-green, orange
+    // (graphing 13.17).
+    let y = vec![0.0, 8.0, 8.0, 0.0, 3.9, 3.9, 1.0, 6.0];
+    let (mut p, g) = project(Template::Line, (0..8).map(f64::from).collect(), vec![y]);
+    let layer = &mut p.graph_mut(g).unwrap().layers[0];
+    layer.stack = Stack::Waterfall { dx_percent: 5.0, dy_percent: 10.0 };
+    layer.waterfall_color = argos_core::graph::WaterfallColor::Y;
+    let levels = plots::SYMBOL_LEVELS;
+    let want = vec![levels[0], levels[7], levels[0], levels[3], levels[1]];
+    assert_eq!(plot_stroke_colors(&p, g), want);
+    // Eleven curves mapped by Z = 1..=11 take the levels 1, 1, 2, 3, 4, 5, 5, 6, 7, 8, 8 in Origin's picture.
+    let got: Vec<Color> = (1..=11).map(|z| plots::waterfall_color((f64::from(z) - 1.0) / 10.0)).collect();
+    assert_eq!(got, [0, 0, 1, 2, 3, 4, 4, 5, 6, 7, 7].map(|k: usize| levels[k]));
 }
 
 #[test]

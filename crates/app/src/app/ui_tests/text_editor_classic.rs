@@ -20,11 +20,12 @@ fn classic_royal_keeps_unicode_script_selection_and_restores_typing_focus() {
     click(&mut h, "Superscript");
     extra(&mut h, "Royal");
     assert_eq!(project(&h), &before);
-    type_into_text_window(&mut h, "-1", false);
+    // The whole superscript group is the selection, so typing replaces it (graphing 7.13).
+    type_into_text_window(&mut h, r"\+(-1)", false);
     assert_eq!(project(&h), &before);
     assert!(h.query_by_label("Formatted text preview").is_some());
     click(&mut h, "OK");
-    assert_eq!(labels(&h)[0].text, r"μA cm\+(\c14(-1))");
+    assert_eq!(labels(&h)[0].text, r"μA cm\c14(\+(-1))");
     let runs = argos_plot::markup::parse(&labels(&h)[0].text);
     assert!(runs.iter().any(|run| run.text == "-1" && run.scale < 1.0 && run.color == Some(Color::rgb(0, 0, 160))));
     assert_eq!(labels(&h)[0].font.color, Color::BLACK);

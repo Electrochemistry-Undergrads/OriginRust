@@ -3,6 +3,7 @@
 //! a plot whose symbols take their colour (colour scale) or size (bubble scale) from a Z column.
 //! Argos links a scale to the first visible plot of the layer that is mapped that way.
 
+use crate::color::Color;
 use crate::graph::{Layer, Plot};
 use serde::{Deserialize, Serialize};
 
@@ -25,6 +26,182 @@ impl LayerScaleKind {
     }
 }
 
+/// The Background list of Origin's Color Scale Control (Layout page), in its order.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ScaleBackground {
+    #[default]
+    None,
+    BlackLine,
+    Shadow,
+    DarkMarble,
+    WhiteOut,
+    BlackOut,
+}
+
+impl ScaleBackground {
+    pub const ALL: [ScaleBackground; 6] = [
+        ScaleBackground::None,
+        ScaleBackground::BlackLine,
+        ScaleBackground::Shadow,
+        ScaleBackground::DarkMarble,
+        ScaleBackground::WhiteOut,
+        ScaleBackground::BlackOut,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            ScaleBackground::None => "None",
+            ScaleBackground::BlackLine => "Black Line",
+            ScaleBackground::Shadow => "Shadow",
+            ScaleBackground::DarkMarble => "Dark Marble",
+            ScaleBackground::WhiteOut => "White Out",
+            ScaleBackground::BlackOut => "Black Out",
+        }
+    }
+}
+
+/// The Arrangement radios of the Layout page. Auto is vertical for a scale taller than it is wide.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ScaleArrangement {
+    #[default]
+    Auto,
+    Vertical,
+    Horizontal,
+}
+
+/// The Position list of the Title page.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ScaleTitlePosition {
+    #[default]
+    Top,
+    Bottom,
+    Left,
+    Right,
+}
+
+/// The Style list of the Major Ticks group of the Line and Ticks pages.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ScaleTickStyle {
+    InOut,
+    In,
+    #[default]
+    Out,
+    None,
+}
+
+/// The settings of Origin's Color Scale Control dialog that Argos draws. The defaults are the ones the
+/// dialog shows for a new colour scale (measured, graphing spec 27b).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ColorScaleSettings {
+    /// Levels: Hide Head and Tail Levels (the blocks below and above the levels).
+    pub hide_head_tail: bool,
+    /// Layout.
+    pub background: ScaleBackground,
+    /// Layout: Separated rather than Joined.
+    pub separated: bool,
+    pub arrangement: ScaleArrangement,
+    /// Reverse Order, ticked for a new scale: the smallest level is at the bottom (or the left).
+    pub reverse: bool,
+    pub labels_opposite: bool,
+    /// Gap between Symbols of the Separated layout, in percent of a block's length.
+    pub gap_percent: f64,
+    /// Color Bar Thickness, in percent of the label font height; 200 is the default width.
+    pub thickness_percent: f64,
+    /// Label Offset from Bar Edge, in percent of the label font height.
+    pub label_offset_percent: f64,
+    /// Label Side Offset from Center, in percent of the label font height.
+    pub label_side_percent: f64,
+    /// Labels: the Custom Format, `*N` significant digits or `.N` decimal places; `None` is `*4`.
+    pub label_format: Option<String>,
+    pub label_prefix: String,
+    pub label_suffix: String,
+    pub label_color: Option<Color>,
+    /// Rotate (deg.) of the labels; `None` is 0.
+    pub label_rotation: Option<f64>,
+    /// Font size of the labels; `None` is the layer's Y tick font size.
+    pub label_size: Option<f64>,
+    pub label_bold: bool,
+    pub label_italic: bool,
+    pub label_underline: bool,
+    /// Title: Show. `None` shows a title only when one is set (`LayerScale::title`).
+    pub show_title: Option<bool>,
+    pub title_position: ScaleTitlePosition,
+    /// Rotate (deg.) of the title; `None` is `<auto>` (upright, or 90 degrees at the left or right).
+    pub title_rotation: Option<f64>,
+    pub title_color: Option<Color>,
+    /// Font size of the title; `None` is the layer's Y title font size.
+    pub title_size: Option<f64>,
+    pub title_bold: bool,
+    pub title_italic: bool,
+    pub title_underline: bool,
+    /// Line and Ticks.
+    pub show_border: bool,
+    pub border_color: Color,
+    pub border_width_pt: f64,
+    /// Show Line and Ticks on Right (bottom for a horizontal bar).
+    pub ticks_right: bool,
+    /// Show Line and Ticks on Left (top for a horizontal bar).
+    pub ticks_left: bool,
+    pub line_color: Color,
+    pub line_width_pt: f64,
+    pub tick_style: ScaleTickStyle,
+    pub tick_length: f64,
+}
+
+impl Default for ColorScaleSettings {
+    fn default() -> Self {
+        ColorScaleSettings {
+            hide_head_tail: false,
+            background: ScaleBackground::None,
+            separated: false,
+            arrangement: ScaleArrangement::Auto,
+            reverse: true,
+            labels_opposite: false,
+            gap_percent: 80.0,
+            thickness_percent: 200.0,
+            label_offset_percent: 30.0,
+            label_side_percent: 0.0,
+            label_format: None,
+            label_prefix: String::new(),
+            label_suffix: String::new(),
+            label_color: None,
+            label_rotation: None,
+            label_size: None,
+            label_bold: false,
+            label_italic: false,
+            label_underline: false,
+            show_title: None,
+            title_position: ScaleTitlePosition::Top,
+            title_rotation: None,
+            title_color: None,
+            title_size: None,
+            title_bold: false,
+            title_italic: false,
+            title_underline: false,
+            show_border: true,
+            border_color: Color::BLACK,
+            border_width_pt: 1.0,
+            ticks_right: true,
+            ticks_left: false,
+            line_color: Color::BLACK,
+            line_width_pt: 1.0,
+            tick_style: ScaleTickStyle::Out,
+            tick_length: 8.0,
+        }
+    }
+}
+
+impl ColorScaleSettings {
+    pub fn is_default(&self) -> bool {
+        *self == ColorScaleSettings::default()
+    }
+}
+
 /// A colour scale or bubble scale of a layer.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct LayerScale {
@@ -35,11 +212,30 @@ pub struct LayerScale {
     /// Top-left of the visible scale in fractions of the layer frame. `None` uses the side slot.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub position: Option<(f64, f64)>,
+    /// Stands at the page's top left corner until it is moved, leaving the layer frame alone, as Origin's
+    /// New Color Scale places it. Off, the scale takes a slot right of the frame.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub page_corner: bool,
+    /// The Color Scale Control settings; a bubble scale does not use them.
+    #[serde(default, skip_serializing_if = "ColorScaleSettings::is_default")]
+    pub settings: ColorScaleSettings,
 }
 
 impl LayerScale {
     pub fn new(kind: LayerScaleKind) -> Self {
-        LayerScale { kind, title: None, position: None }
+        LayerScale { kind, title: None, position: None, page_corner: false, settings: ColorScaleSettings::default() }
+    }
+
+    /// The scale Graph > New Color Scale and the legend's Add items make: a colour scale stands at the
+    /// page's top left corner, a bubble scale in the slot right of the frame.
+    pub fn added_from_menu(kind: LayerScaleKind) -> Self {
+        LayerScale { page_corner: kind == LayerScaleKind::Color, ..LayerScale::new(kind) }
+    }
+
+    /// Whether a colour scale draws its title: Title > Show, or, when that was never set, whether a title
+    /// text is set. An empty text shows nothing.
+    pub fn shows_title(&self) -> bool {
+        self.settings.show_title.unwrap_or(self.title.is_some()) && self.title.as_deref() != Some("")
     }
 
     /// The plot of `layer` this kind of scale describes: the first visible plot with a colour (or size)
@@ -79,6 +275,14 @@ mod tests {
         s.position = Some((0.65, 0.15));
         layer.scales.push(s);
         layer.scales.push(LayerScale::new(LayerScaleKind::Color));
+        let plain = serde_json::to_string(&layer.scales[1]).unwrap();
+        assert!(!plain.contains("settings") && !plain.contains("page_corner"));
+        let mut menu = LayerScale::added_from_menu(LayerScaleKind::Color);
+        menu.settings.separated = true;
+        menu.settings.label_color = Some(Color::rgb(1, 2, 3));
+        assert!(menu.page_corner);
+        let back: LayerScale = serde_json::from_str(&serde_json::to_string(&menu).unwrap()).unwrap();
+        assert_eq!(back, menu);
         let automatic = serde_json::to_string(&layer.scales[1]).unwrap();
         assert!(!automatic.contains("position"));
         assert_eq!(serde_json::from_str::<LayerScale>(&automatic).unwrap().position, None);

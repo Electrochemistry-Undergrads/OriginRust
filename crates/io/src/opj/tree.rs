@@ -29,9 +29,13 @@ pub(crate) const NOTES_ENTRY: u32 = 0x0010_0000;
 
 /// A folder of the tree with the positions (in the window list) of the windows it lists, and the
 /// positions (in the notes list) of the Notes windows it lists.
-#[derive(Clone, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Debug, PartialEq, Default)]
 pub(crate) struct TreeFolder {
     pub name: String,
+    /// When the folder was made and last modified, as Origin's day numbers in local time (T100: a file
+    /// with patched times showed the first as Created and the second as Modified).
+    pub created: Option<f64>,
+    pub modified: Option<f64>,
     pub windows: Vec<usize>,
     pub notes: Vec<usize>,
     pub folders: Vec<TreeFolder>,
@@ -157,6 +161,19 @@ impl Listing {
     }
 }
 
+/// Created and Modified of a folder from its 32-byte times record (both formats).
+pub(crate) fn folder_dates(times: &[u8]) -> (Option<f64>, Option<f64>) {
+    let day = |at: usize| {
+        times
+            .get(at..at + 8)
+            .and_then(|b| b.try_into().ok())
+            .map(f64::from_le_bytes)
+            .filter(|d| d.is_finite() && *d > 0.0)
+            .map(argos_core::folder_info::round_day)
+    };
+    (day(16), day(24))
+}
+
 /// One folder and everything inside it.
 fn folder<R: Read + Seek>(f: &mut Frames<R>, depth: usize, listing: &mut Listing) -> FrameResult<TreeFolder> {
     if depth > MAX_DEPTH {
@@ -175,7 +192,8 @@ fn folder<R: Read + Seek>(f: &mut Frames<R>, depth: usize, listing: &mut Listing
     if listed as u64 * 19 > f.remaining() {
         return Err(FrameError::Truncated { at: f.pos() });
     }
-    let mut out = TreeFolder { name: decode_cp1252(c_bytes(&name)), ..TreeFolder::default() };
+    let (created, modified) = folder_dates(&times);
+    let mut out = TreeFolder { name: decode_cp1252(c_bytes(&name)), created, modified, ..TreeFolder::default() };
     for _ in 0..listed {
         let (before, entry, after) = (f.block()?, f.block()?, f.block()?);
         if !before.is_empty() || !after.is_empty() || entry.len() != 8 {

@@ -533,7 +533,16 @@ mod tests {
     #[test]
     fn many_links_through_functions_of_a_column_are_fast() {
         const ROWS: usize = 10_000;
-        for formula in ["sum(col(A))", "diff(col(A))", "total(col(A))+i*0", "col(A)*0+mean(col(A))", "rank(col(A))"] {
+        for formula in [
+            "sum(col(A))",
+            "sum(col(A)*2+1)",
+            "diff(col(A))",
+            "total(col(A))+i*0",
+            "total(col(A)*2)+i*0",
+            "col(A)*0+mean(col(A))",
+            "rank(col(A))",
+            "lookup(i, col(A))",
+        ] {
             let mut p = Project::new();
             let b = p.add_workbook("");
             let a = column(&mut p, b, &(0..ROWS).map(|i| i as f64).collect::<Vec<_>>());
@@ -562,11 +571,12 @@ mod tests {
             assert!(took < 5.0, "{formula}: {took} s");
         }
         // No circle: each cell of A takes the running sum of the rows above it, for more rows than there are rounds.
-        for order in orders(500) {
+        for (order, formula) in orders(500).into_iter().flat_map(|o| [(o.clone(), "sum(col(A))"), (o, "sum(col(A)*1)")])
+        {
             let mut p = Project::new();
             let b = p.add_workbook("");
             let a = column(&mut p, b, &[0.0; 100_000]);
-            let c = calculated(&mut p, b, "sum(col(A))");
+            let c = calculated(&mut p, b, formula);
             let mut d = Document::new(p);
             let t = std::time::Instant::now();
             d.apply("Paste Link", |p| order.iter().for_each(|k| link(p, (a, k + 1), (c, *k))));

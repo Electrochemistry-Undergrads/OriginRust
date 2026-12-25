@@ -175,3 +175,78 @@ fn equal_values_widen_the_colour_scale() {
         assert!(t.iter().any(|s| s == label), "{label} in {t:?}");
     }
 }
+
+/// The bounds of the colour scale's blocks (all of them) and of its stroked line paths.
+fn blocks_and_lines(p: &Project, g: WindowId) -> (Rect, Vec<Rect>) {
+    let scene = layout::build_scene(p, g, &FixedMetrics).unwrap();
+    let o = scene.layers[0].objects.iter().find(|o| o.kind == scene::ObjectKind::Scale(0)).unwrap();
+    let items: Vec<&scene::Item> = scene.layers[0]
+        .overlay
+        .iter()
+        .filter(|it| {
+            hit::item_bounds(it, &FixedMetrics).is_some_and(|b| b.y >= o.bounds.y - 1.0 && b.x >= o.bounds.x - 1.0)
+        })
+        .collect();
+    let blocks = items
+        .iter()
+        .filter(|it| matches!(it, scene::Item::Rect { fill: Some(_), .. }))
+        .filter_map(|it| hit::item_bounds(it, &FixedMetrics))
+        .reduce(hit::union)
+        .unwrap();
+    let lines = items
+        .iter()
+        .filter(|it| matches!(it, scene::Item::Path { fill: None, stroke: Some(_), .. }))
+        .filter_map(|it| hit::item_bounds(it, &FixedMetrics))
+        .collect();
+    (blocks, lines)
+}
+
+#[test]
+fn the_line_runs_along_each_ticked_side_over_the_whole_bar() {
+    use argos_core::layer_scale::ScaleTickStyle;
+    let (mut p, g) = graph(true, false);
+    add(&mut p, g, LayerScaleKind::Color);
+    let set = |p: &mut Project, f: &dyn Fn(&mut argos_core::layer_scale::ColorScaleSettings)| {
+        let s = &mut p.graph_mut(g).unwrap().layers[0].scales[0].settings;
+        *s = Default::default();
+        s.show_border = false;
+        s.tick_style = ScaleTickStyle::None;
+        f(s);
+    };
+    // No border and no ticks: the path left is the line itself, on the right side, as long as the bar.
+    let right_only: &dyn Fn(&mut argos_core::layer_scale::ColorScaleSettings) = &|_| {};
+    // Separated has it too, although the dialog greys the two boxes there.
+    let separated: &dyn Fn(&mut argos_core::layer_scale::ColorScaleSettings) = &|s| s.separated = true;
+    for (name, f) in [("joined", right_only), ("separated", separated)] {
+        set(&mut p, f);
+        let (bar, lines) = blocks_and_lines(&p, g);
+        assert_eq!(lines.len(), 1, "{name}");
+        let line = lines[0];
+        assert!((line.h - bar.h).abs() < 0.5 && line.w < 0.5, "{name}: {line:?} {bar:?}");
+        assert!((line.x - (bar.x + bar.w)).abs() < 0.5, "{name}: {line:?} {bar:?}");
+    }
+    set(&mut p, &|s| s.ticks_left = true);
+    let (bar, lines) = blocks_and_lines(&p, g);
+    assert!((lines[0].w - bar.w).abs() < 0.5, "both sides: {lines:?} {bar:?}");
+    for separated in [false, true] {
+        set(&mut p, &|s| {
+            s.ticks_right = false;
+            s.separated = separated;
+        });
+        assert!(blocks_and_lines(&p, g).1.is_empty(), "no line when the side is off");
+    }
+}
+
+#[test]
+fn a_horizontal_colour_scale_of_the_side_slot_stays_on_the_page_and_takes_no_room() {
+    use argos_core::layer_scale::ScaleArrangement;
+    let (mut p, g) = graph(true, false);
+    let bare = frame(&p, g);
+    add(&mut p, g, LayerScaleKind::Color);
+    p.graph_mut(g).unwrap().layers[0].scales[0].settings.arrangement = ScaleArrangement::Horizontal;
+    assert_eq!(frame(&p, g), bare);
+    let scene = layout::build_scene(&p, g, &FixedMetrics).unwrap();
+    let o = scene.layers[0].objects.iter().find(|o| o.kind == scene::ObjectKind::Scale(0)).unwrap().bounds;
+    assert!(o.x >= -0.01 && o.y >= -0.01 && o.x + o.w <= scene.width && o.y + o.h <= scene.height, "{o:?}");
+    assert!(o.w > o.h, "{o:?}");
+}

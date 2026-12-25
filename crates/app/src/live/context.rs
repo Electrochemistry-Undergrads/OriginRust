@@ -194,6 +194,7 @@ fn worksheet_selection(sheet: &Worksheet, state: &BookUi) -> Value {
                 LabelRow::SamplingInterval => json!({"kind": "sampling_interval"}),
                 LabelRow::Sparklines => json!({"kind": "sparklines"}),
                 LabelRow::Categories => json!({"kind": "categories"}),
+                LabelRow::Filter => json!({"kind": "filter"}),
                 LabelRow::Param(name) => json!({"kind": "parameter", "name": name}),
             };
             out

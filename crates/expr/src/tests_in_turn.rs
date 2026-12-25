@@ -47,6 +47,10 @@ impl Host for InTurn {
         rows.clone().find(|r| !ready[*r]).unwrap_or(rows.end)
     }
 
+    fn waits(&self) -> bool {
+        self.needed.get().is_some()
+    }
+
     fn named_block(&self, name: &str) -> Option<(Vec<ColumnRef>, usize, usize)> {
         (name == "Blk").then(|| (vec![ColumnRef::Short("A".into()), ColumnRef::Short("B".into())], 2, 5))
     }
@@ -78,6 +82,16 @@ fn formulas_of_a_host_that_works_in_turn() {
         ("total(col(A)[1:i])", false),
         ("total(Blk) + count(Blk)", true),
         ("lookup(i, col(B), col(A))", true),
+        ("lookup(col(A)+30, col(B)) + lookup(7, col(B), col(A))", true),
+        ("sum(col(A)*2+col(B))", false),
+        ("diff(sum(col(A))*2)", true),
+        ("shift(col(A)*2, 1)", false),
+        ("shift(col(A)*2, -1)", true),
+        ("rank(col(A)*col(B))", true),
+        ("total(col(A)*2) + count(col(A)+col(B)) + mean(sum(col(B)))", true),
+        ("sum(col(A)*2+shift(sum(col(B)), 3))", false),
+        ("date(col(A)+sum(col(B)), 1, 2)", false),
+        ("%(col(A)) + col(B)", false),
         ("ifelse(col(A) > 3, col(B), col(A)[1])", false),
     ] {
         let expr = Expr::parse(src).unwrap();
@@ -89,12 +103,12 @@ fn formulas_of_a_host_that_works_in_turn() {
                 needed: Cell::new(None),
                 reads: Cell::new(0),
             };
-            let c = expr.compile(&turn).unwrap();
+            let c = expr.compile_values(&turn, 1).unwrap();
             assert_eq!(turn.needed.get(), None, "{src}: nothing is read before a row is evaluated");
             for k in 0..N {
                 let row = if up { k } else { N - 1 - k };
                 let v = loop {
-                    let v = c.eval_row(row);
+                    let v = c.eval_row(row).number();
                     let Some((col, r)) = turn.needed.take() else { break v };
                     assert!(below || r <= row, "{src}: row {row} asks for row {r}");
                     turn.ready.borrow_mut()[col][r] = true;

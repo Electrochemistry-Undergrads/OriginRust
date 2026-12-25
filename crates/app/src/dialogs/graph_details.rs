@@ -1422,6 +1422,10 @@ fn layer_tab(
         return;
     }
     let link = graph.layers[l].link.as_ref().map(|k| k.parent);
+    // Only a link in "% of Linked Layer" keeps the frame in fractions of the parent; in any other unit
+    // the linked layer's numbers are on the page.
+    let frame_parent = graph.frame_parent(l);
+    let link_units = graph.link_parent(l).map(|p| (p, graph.layers[l].link_options.units));
     // The ids that `\l(n)` and `%(n)` in the legend text refer to.
     let stock_multi_y = graph.layers[l].legend.stock_multi_y;
     let legend_ids = if stock_multi_y {
@@ -1436,10 +1440,16 @@ fn layer_tab(
     let layer = &mut graph.layers[l];
     match tab {
         DetailTab::Size => {
-            if let Some(parent) = link {
+            if let Some(parent) = frame_parent {
                 ui.weak(format!(
                     "This layer follows layer {}: the values are fractions of that layer's plot area.",
                     parent + 1
+                ));
+            } else if let Some((parent, units)) = link_units {
+                ui.weak(format!(
+                    "This layer is linked to layer {} in {}: the values are on the page.",
+                    parent + 1,
+                    units.name()
                 ));
             }
             // Origin's Layer Area units (% of Page by default; pixel is not offered). The choice is
@@ -1448,13 +1458,13 @@ fn layer_tab(
                 [("% of Page", 0.0), ("inch", 72.0), ("cm", 72.0 / 2.54), ("mm", 72.0 / 25.4), ("point", 1.0)];
             let unit_id = ui.id().with("layer_area_unit");
             let mut unit: usize = ui.data(|d| d.get_temp(unit_id)).unwrap_or(0);
-            if link.is_some() {
+            if frame_parent.is_some() {
                 unit = 0;
             }
             section(ui, "Layer Area");
             grid(ui, "frame_props", |ui| {
                 ui.label("Units");
-                ui.add_enabled_ui(link.is_none(), |ui| {
+                ui.add_enabled_ui(frame_parent.is_none(), |ui| {
                     egui::ComboBox::from_id_salt("layer_area_units").selected_text(UNITS[unit].0).show_ui(ui, |ui| {
                         for (k, (name, _)) in UNITS.iter().enumerate() {
                             ui.selectable_value(&mut unit, k, *name);
@@ -1656,8 +1666,9 @@ fn link_tab(ui: &mut egui::Ui, graph: &mut Graph, l: usize) {
                         layer.link.as_mut().map_or(&mut none, |k| if axis == "X" { &mut k.x } else { &mut k.y });
                     ui.radio_value(value, ScaleLink::None, "None");
                     ui.radio_value(value, ScaleLink::Straight, "Straight (1 to 1)");
-                    let not_yet = "Not in Argos yet: the scale is a formula of the parent's";
-                    ui.add_enabled(false, egui::RadioButton::new(false, "Align")).on_disabled_hover_text(not_yet);
+                    let align = matches!(value, ScaleLink::Align { .. });
+                    ui.add_enabled(false, egui::RadioButton::new(align, "Align"))
+                        .on_disabled_hover_text("Set it in Layer Management > Link.");
                     let boxes = |ui: &mut egui::Ui, labels: &[String]| {
                         for label in labels {
                             ui.horizontal(|ui| {
@@ -1670,7 +1681,11 @@ fn link_tab(ui: &mut egui::Ui, graph: &mut Graph, l: usize) {
                             });
                         }
                     };
-                    boxes(ui, &[axis.to_string()]);
+                    if let ScaleLink::Align { at } = value {
+                        ui.label(format!("{axis} = {at}"));
+                    } else {
+                        boxes(ui, &[axis.to_string()]);
+                    }
                     let custom = matches!(value, ScaleLink::Custom { .. });
                     ui.add_enabled(false, egui::RadioButton::new(custom, "Custom"))
                         .on_disabled_hover_text("Set endpoint formulas in New Layer (Axes).");

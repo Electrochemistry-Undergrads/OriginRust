@@ -192,8 +192,13 @@ fn graph_font_extras_keep_shape_fill_and_line_palettes_separate() {
 #[test]
 fn extra_graph_font_color_preserves_styles_svg_and_project_roundtrips() {
     let mut h = start_graph("graph-classic-save");
-    click(&mut h, "Format toolbar: Bold");
-    click(&mut h, "Format toolbar: Italic");
+    let id = graph(&h).id;
+    h.state_mut().doc.apply("Seed bold italic", |p| {
+        let font = &mut p.graph_mut(id).unwrap().layers[0].legend.font;
+        font.bold = true;
+        font.italic = true;
+    });
+    settle(&mut h);
     let before = graph(&h).layers[0].legend.clone();
     extra(&mut h, "Royal");
     let expected = graph(&h).layers[0].legend.clone();

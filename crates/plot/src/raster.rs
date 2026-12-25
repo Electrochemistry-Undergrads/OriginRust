@@ -39,6 +39,23 @@ pub(crate) fn rasterise_with_limit(
     let size = tree.size();
     let (w, h) =
         (pixels(f64::from(size.width()), pixels_per_point), pixels(f64::from(size.height()), pixels_per_point));
+    render_tree(&tree, w, h, max_side)
+}
+
+/// Rasterises the whole picture into exactly `w` x `h` pixels (Export Worksheet as Image's Image Size).
+pub(crate) fn rasterise_exact(
+    svg: &str,
+    w: u32,
+    h: u32,
+    fonts: &SystemFonts,
+    max_side: Option<u32>,
+) -> Result<Raster, PlotError> {
+    let tree = parse_tree(svg, fonts).map_err(PlotError::Png)?;
+    render_tree(&tree, w, h, max_side)
+}
+
+fn render_tree(tree: &resvg::usvg::Tree, w: u32, h: u32, max_side: Option<u32>) -> Result<Raster, PlotError> {
+    let size = tree.size();
     if let Some(max) = max_side
         && (w > max || h > max)
     {
@@ -53,7 +70,7 @@ pub(crate) fn rasterise_with_limit(
         .ok_or_else(|| PlotError::Png(format!("cannot allocate an image of {w} x {h} pixels")))?;
     let sx = w as f32 / size.width();
     let sy = h as f32 / size.height();
-    resvg::render(&tree, tiny_skia::Transform::from_scale(sx, sy), &mut pixmap.as_mut());
+    resvg::render(tree, tiny_skia::Transform::from_scale(sx, sy), &mut pixmap.as_mut());
     let mut rgba = Vec::with_capacity(pixmap.data().len());
     for p in pixmap.pixels() {
         let c = p.demultiply();

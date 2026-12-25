@@ -209,6 +209,14 @@ impl Host for Live<'_, '_> {
         true
     }
 
+    fn waits(&self) -> bool {
+        self.cells.missing()
+    }
+
+    fn query_comparisons(&self) -> bool {
+        self.sheet.query_comparisons()
+    }
+
     fn ready(&self, col: &ColumnRef, rows: Range<usize>) -> usize {
         let Some(c) = self.sheet.find(col) else { return rows.end };
         if self.cells.analyses.get(&c.id).is_some_and(|i| !self.cells.is_done(Node::Analysis(*i))) {

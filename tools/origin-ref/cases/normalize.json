@@ -1,0 +1,301 @@
+{
+ "suite": "normalize",
+ "about": "Normalisation (normalize): the twelve methods on a smooth column and on a column of repeated values (for the mode), and four methods on a column with a missing value. Port of normalize-suite1.labtalk.txt and origin_normalize.rs. Inputs: x = 0..10 step 0.1; B = sin(x) + 0.3 cos(7x) + 0.05 x^2 + 0.2; C = round(2 sin(x)); D = B with row 20 missing. Tolerance as the old test: 1e-12 times max(|Origin|, 1) (rel 1e-12 plus abs 1e-12). The whole output column is compared; the old test compared samples.",
+ "books": {
+  "n1": {
+   "A": {
+    "expr": "(0.1*(i-1))",
+    "i": [1, 101]
+   },
+   "B": {
+    "expr": "sin((0.1*(i-1))) + 0.3*cos(7*(0.1*(i-1))) + 0.05*(0.1*(i-1))*(0.1*(i-1)) + 0.2",
+    "i": [1, 101]
+   },
+   "C": {
+    "expr": "2*sin((0.1*(i-1)))",
+    "i": [1, 101],
+    "round": 0
+   },
+   "D": {
+    "expr": "None if i == 20 else sin((0.1*(i-1))) + 0.3*cos(7*(0.1*(i-1))) + 0.05*(0.1*(i-1))*(0.1*(i-1)) + 0.2",
+    "i": [1, 101]
+   }
+  }
+ },
+ "profiles": {
+  "normalize": {
+   "origin": "normalize iy:=col({y}) {opts} oy:=col(E);",
+   "pre": ["wks.ncols = 4;"],
+   "args": {
+    "y": "B"
+   },
+   "sheet": {
+    "y": {
+     "col": 4,
+     "row": 0,
+     "n": 101
+    }
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   }
+  }
+ },
+ "cases": [
+  {
+   "id": "smooth_specify",
+   "tool": "normalize",
+   "book": "n1",
+   "args": {
+    "y": "B",
+    "opts": "method:=specify val:=4"
+   }
+  },
+  {
+   "id": "smooth_range",
+   "tool": "normalize",
+   "book": "n1",
+   "args": {
+    "y": "B",
+    "opts": "method:=range"
+   }
+  },
+  {
+   "id": "smooth_snd",
+   "tool": "normalize",
+   "book": "n1",
+   "args": {
+    "y": "B",
+    "opts": "method:=snd"
+   }
+  },
+  {
+   "id": "smooth_max",
+   "tool": "normalize",
+   "book": "n1",
+   "args": {
+    "y": "B",
+    "opts": "method:=max"
+   }
+  },
+  {
+   "id": "smooth_min",
+   "tool": "normalize",
+   "book": "n1",
+   "args": {
+    "y": "B",
+    "opts": "method:=min"
+   }
+  },
+  {
+   "id": "smooth_mean",
+   "tool": "normalize",
+   "book": "n1",
+   "args": {
+    "y": "B",
+    "opts": "method:=mean"
+   }
+  },
+  {
+   "id": "smooth_median",
+   "tool": "normalize",
+   "book": "n1",
+   "args": {
+    "y": "B",
+    "opts": "method:=median"
+   }
+  },
+  {
+   "id": "smooth_sd",
+   "tool": "normalize",
+   "book": "n1",
+   "args": {
+    "y": "B",
+    "opts": "method:=sd"
+   }
+  },
+  {
+   "id": "smooth_norm",
+   "tool": "normalize",
+   "book": "n1",
+   "args": {
+    "y": "B",
+    "opts": "method:=norm"
+   }
+  },
+  {
+   "id": "smooth_mode",
+   "tool": "normalize",
+   "book": "n1",
+   "args": {
+    "y": "B",
+    "opts": "method:=mode"
+   }
+  },
+  {
+   "id": "smooth_sum",
+   "tool": "normalize",
+   "book": "n1",
+   "args": {
+    "y": "B",
+    "opts": "method:=sum"
+   }
+  },
+  {
+   "id": "smooth_range100",
+   "tool": "normalize",
+   "book": "n1",
+   "args": {
+    "y": "B",
+    "opts": "method:=range100"
+   }
+  },
+  {
+   "id": "repeated_specify",
+   "tool": "normalize",
+   "book": "n1",
+   "args": {
+    "y": "C",
+    "opts": "method:=specify val:=4"
+   }
+  },
+  {
+   "id": "repeated_range",
+   "tool": "normalize",
+   "book": "n1",
+   "args": {
+    "y": "C",
+    "opts": "method:=range"
+   }
+  },
+  {
+   "id": "repeated_snd",
+   "tool": "normalize",
+   "book": "n1",
+   "args": {
+    "y": "C",
+    "opts": "method:=snd"
+   }
+  },
+  {
+   "id": "repeated_max",
+   "tool": "normalize",
+   "book": "n1",
+   "args": {
+    "y": "C",
+    "opts": "method:=max"
+   }
+  },
+  {
+   "id": "repeated_min",
+   "tool": "normalize",
+   "book": "n1",
+   "args": {
+    "y": "C",
+    "opts": "method:=min"
+   }
+  },
+  {
+   "id": "repeated_mean",
+   "tool": "normalize",
+   "book": "n1",
+   "args": {
+    "y": "C",
+    "opts": "method:=mean"
+   }
+  },
+  {
+   "id": "repeated_median",
+   "tool": "normalize",
+   "book": "n1",
+   "args": {
+    "y": "C",
+    "opts": "method:=median"
+   }
+  },
+  {
+   "id": "repeated_sd",
+   "tool": "normalize",
+   "book": "n1",
+   "args": {
+    "y": "C",
+    "opts": "method:=sd"
+   }
+  },
+  {
+   "id": "repeated_norm",
+   "tool": "normalize",
+   "book": "n1",
+   "args": {
+    "y": "C",
+    "opts": "method:=norm"
+   }
+  },
+  {
+   "id": "repeated_mode",
+   "tool": "normalize",
+   "book": "n1",
+   "args": {
+    "y": "C",
+    "opts": "method:=mode"
+   }
+  },
+  {
+   "id": "repeated_sum",
+   "tool": "normalize",
+   "book": "n1",
+   "args": {
+    "y": "C",
+    "opts": "method:=sum"
+   }
+  },
+  {
+   "id": "repeated_range100",
+   "tool": "normalize",
+   "book": "n1",
+   "args": {
+    "y": "C",
+    "opts": "method:=range100"
+   }
+  },
+  {
+   "id": "missing_range",
+   "tool": "normalize",
+   "book": "n1",
+   "args": {
+    "y": "D",
+    "opts": "method:=range"
+   }
+  },
+  {
+   "id": "missing_snd",
+   "tool": "normalize",
+   "book": "n1",
+   "args": {
+    "y": "D",
+    "opts": "method:=snd"
+   }
+  },
+  {
+   "id": "missing_max",
+   "tool": "normalize",
+   "book": "n1",
+   "args": {
+    "y": "D",
+    "opts": "method:=max"
+   }
+  },
+  {
+   "id": "missing_mean",
+   "tool": "normalize",
+   "book": "n1",
+   "args": {
+    "y": "D",
+    "opts": "method:=mean"
+   }
+  }
+ ]
+}

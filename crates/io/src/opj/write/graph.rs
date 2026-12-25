@@ -329,7 +329,7 @@ impl Writer {
             unwritten_layer_features(graph, index, &roles, &mut notes);
             // A linked layer's frame is a part of its parent's frame; Origin gets the place on the page.
             let placed;
-            let layer = match graph.link_parent(index) {
+            let layer = match graph.frame_parent(index) {
                 Some(parent) => {
                     placed = Layer { frame: within(graph.layers[parent].frame, layer.frame), ..layer.clone() };
                     &placed
@@ -372,9 +372,12 @@ impl Writer {
             );
         }
         if layer.link.as_ref().is_some_and(|link| {
-            matches!(link.x, ScaleLink::Custom { .. }) || matches!(link.y, ScaleLink::Custom { .. })
+            [&link.x, &link.y].iter().any(|axis| matches!(axis, ScaleLink::Custom { .. } | ScaleLink::Align { .. }))
         }) {
             notes.push("axis link formulas were not written (the .opj.argos companion keeps them)".into());
+        }
+        if layer.link.is_some() && layer.link_options.units != LinkUnit::LinkedLayer {
+            notes.push("the units of a layer link were not written (the .opj.argos companion keeps them)".into());
         }
         if !layer.element_scale.is_default() {
             notes.push("layer management element scaling was not written (the companion file keeps it)".into());

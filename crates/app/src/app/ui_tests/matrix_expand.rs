@@ -53,7 +53,7 @@ fn the_menu_opens_the_window_and_ok_joins_the_rows_of_the_whole_sheet() {
     click(&mut h, "OK");
     assert!(h.state().expand_to_matrix.is_none(), "OK closes the window");
     let m = matrices(&h).pop().expect("a matrix book");
-    assert_eq!((m.rows, m.cols, m.x_from, m.x_to, m.y_from, m.y_to), (2, 9, 1.0, 9.0, 1.0, 2.0));
+    assert_eq!((m.rows, m.cols, m.x_from, m.x_to, m.y_from, m.y_to), (2, 9, 1.0, 10.0, 1.0, 10.0));
     assert_eq!(&m.values()[..12], [1.0, 2.5, 30.5, 2.0, 4.5, 20.5, 3.0, 6.5, 10.5, 4.0, 8.5, 0.5]);
     assert!(m.values()[12..].iter().all(|v| v.is_nan()));
     assert!(h.state().status.contains("the last matrix row got only 1 of 3 worksheet rows"), "{}", h.state().status);
@@ -173,26 +173,24 @@ fn the_window_stays_with_its_sheet_when_the_sheets_change_places() {
 }
 
 const SLOW: &str = "this many columns is slow to draw";
-const LEFT_OUT: &str = "after empty rows and columns are left out";
 
 #[test]
-fn the_window_tells_the_size_without_empty_cells() {
+fn the_window_tells_the_size_with_the_empty_cells() {
     let mut h = start(vec![data_file("expand-size")]);
     show_window(&mut h, "Book1 - sample.csv");
     click_text(&mut h, "B(Y1)");
     click_text_with(&mut h, "C(Y1)", egui::Modifiers::COMMAND);
     settle(&mut h);
     menu_path(&mut h, &MENU);
-    assert!(!shows(&h, LEFT_OUT) && shows(&h, "so the matrix can be smaller"));
-    // 4 rows: 6,000 columns are announced, but only 8 can hold a number, so the window is not slow.
+    // 4 rows: only 8 of the 6,000 columns can hold a number, but Origin makes them all.
     set_factor(&mut h, "3000");
-    assert!(shows(&h, "1 rows x 6000 columns, at most 1 x 8 after empty rows") && !shows(&h, SLOW));
+    assert!(shows(&h, "1 rows x 6000 columns") && shows(&h, SLOW));
     set_factor(&mut h, "5");
     choose_columns(&mut h);
-    assert!(shows(&h, "20 rows x 1 columns, at most 8 x 1 after empty rows and columns are left out; the last column"));
+    assert!(shows(&h, "20 rows x 1 columns; the last column gets 2 of 5 worksheet columns"));
     click(&mut h, "OK");
     let m = matrices(&h).pop().expect("a matrix book");
-    assert_eq!((m.rows, m.cols), (8, 1), "the size that was announced");
+    assert_eq!((m.rows, m.cols), (20, 1), "the size that was announced");
 }
 
 #[test]
@@ -206,7 +204,7 @@ fn the_window_warns_of_a_slow_matrix_window() {
     set_factor(&mut h, "600");
     assert!(shows(&h, "2 rows x 1800 columns") && !shows(&h, SLOW));
     set_factor(&mut h, "700");
-    assert!(shows(&h, "2 rows x 2100 columns") && shows(&h, SLOW) && !shows(&h, LEFT_OUT));
+    assert!(shows(&h, "2 rows x 2100 columns") && shows(&h, SLOW));
     choose_columns(&mut h);
     assert!(!shows(&h, SLOW), "many rows are no trouble");
 }

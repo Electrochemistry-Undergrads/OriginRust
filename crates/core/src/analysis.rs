@@ -92,6 +92,7 @@ pub use multivariate::{KmeansSpec, PcaSpec};
 pub use qpcr::{QpcrCurveSpec, QpcrSpec};
 pub use quantreg::QuantRegSpec;
 pub use rarechart::{GLimits, RareChartKind, RareChartSpec, TDistribution};
+pub use rmanova::level_names as rm_level_names;
 pub use roc::RocSpec;
 pub use simsurface::SimulateSurfaceSpec;
 pub use simulate::{SimulateCurveSpec, SimulateX};
@@ -799,8 +800,11 @@ pub struct RmAnovaSpec {
     pub interaction: bool,
     /// Descriptive statistics of the levels of A, of B (two-way) and of the A*B cells (two-way, with the interaction).
     pub descriptive: Vec<RmTerm>,
-    /// Means comparison methods of the one-way design (the seven of Origin's dialog without Dunnett).
+    /// Means comparison methods of the one-way design (the eight of Origin's dialog, Dunnett among them).
     pub comparisons: Vec<MeansComparison>,
+    /// Dunnett's control level, counted from 0 in the order the levels first appear in the data; ignored by the
+    /// other methods.
+    pub control: usize,
     pub comparison_alpha: f64,
     /// Significance level (Input tab): the confidence limits of the descriptive statistics and the verdicts.
     pub alpha: f64,
@@ -815,6 +819,7 @@ impl RmAnovaSpec {
             interaction: false,
             descriptive: if two_way { vec![RmTerm::A, RmTerm::B] } else { vec![RmTerm::A] },
             comparisons: if two_way { Vec::new() } else { vec![MeansComparison::Tukey] },
+            control: 0,
             comparison_alpha: 0.05,
             alpha: 0.05,
         }
@@ -898,8 +903,7 @@ pub struct StatisticsSpec {
     /// Confidence level of the limits, for example 0.95.
     pub level: f64,
     /// Percentiles in percent (0 to 100), one result column each, `P5`, `P97.5`, ... in the order given,
-    /// after the other quantities (T244; Origin's quartile rule applied to any p, see
-    /// [`argos_calc::quantile_origin`]).
+    /// after the other quantities (T244; Origin's quantile rule, see [`argos_calc::percentile_origin`]).
     pub percentiles: Vec<f64>,
     pub weights: StatWeights,
     /// The divisor of the variance.
@@ -1088,7 +1092,7 @@ pub enum Tool {
     Stft(StftSpec),
     Ifft(IfftSpec),
     FftFilter(FftFilterSpec),
-    /// Signal Processing > IIR Filter (Origin's `dfilter`, OriginPro; documented, not measured; analysis-tools.md 17).
+    /// Signal Processing > IIR Filter (Origin's `dfilter`, OriginPro; compared with Origin in part, analysis-tools.md 17).
     IirFilter(IirSpec),
     /// Signal Processing > FIR Filter (Origin 2027's FIR Filter app; documented, not measured; analysis-tools.md 17).
     FirFilter(FirSpec),
@@ -2178,9 +2182,15 @@ fn statistics_table(
         }
         if !spec.percentiles.is_empty() {
             let finite: Vec<f64> = data.iter().map(|v| if v.is_finite() { *v } else { f64::NAN }).collect();
-            let ps: Vec<f64> = spec.percentiles.iter().map(|p| p / 100.0).collect();
-            values.extend(calc::quantiles_with(&finite, w, &ps));
-            units.extend(ps.iter().map(|_| inp.units.clone()));
+            if w.is_some() {
+                let ps: Vec<f64> = spec.percentiles.iter().map(|p| p / 100.0).collect();
+                values.extend(calc::quantiles_with(&finite, w, &ps));
+            } else {
+                let mut sorted: Vec<f64> = finite.into_iter().filter(|v| !v.is_nan()).collect();
+                sorted.sort_by(f64::total_cmp);
+                values.extend(spec.percentiles.iter().map(|p| calc::percentile_origin(&sorted, *p)));
+            }
+            units.extend(spec.percentiles.iter().map(|_| inp.units.clone()));
         }
         if spec.confidence_limits {
             let (lcl, ucl) = calc::mean_confidence_limits(&s, spec.level);
@@ -2464,21 +2474,26 @@ fn integrate_goal_sheets(inp: &Input<'_>, result: &calc::ChainResult) -> Vec<(&'
         Some(&x1) if xs[i] != x && x1 != xs[i] => v[i] + (x - xs[i]) * (v[i + 1] - v[i]) / (x1 - xs[i]),
         _ => v[i],
     };
-    // The row before a left limit that falls between rows.
+    // The limits in row order (Beginning X is the smaller one, which is the last row of falling data).
+    let ends = |p: &calc::PeakInfo| {
+        if xs[p.right_index] < xs[p.left_index] { (p.right_x, p.left_x) } else { (p.left_x, p.right_x) }
+    };
+    // The row before a first limit that falls between rows.
     let before = |p: &calc::PeakInfo| {
-        if p.left_index > 0 && xs[p.left_index] != p.left_x { p.left_index - 1 } else { p.left_index }
+        if p.left_index > 0 && xs[p.left_index] != ends(p).0 { p.left_index - 1 } else { p.left_index }
     };
     let mut curves = Vec::with_capacity(2 * peaks.len());
     for (k, p) in peaks.iter().enumerate() {
         let c = &result.corrected;
-        let mut pts: Vec<(f64, f64)> = vec![(p.left_x, at(c, p.left_x, before(p)))];
+        let (first, last) = ends(p);
+        let mut pts: Vec<(f64, f64)> = vec![(first, at(c, first, before(p)))];
         for i in p.left_index..=p.right_index {
             if pts.last().is_none_or(|&(x, _)| x != xs[i]) {
                 pts.push((xs[i], c[i]));
             }
         }
-        if pts.last().is_none_or(|&(x, _)| x != p.right_x) {
-            pts.push((p.right_x, at(c, p.right_x, p.right_index)));
+        if pts.last().is_none_or(|&(x, _)| x != last) {
+            pts.push((last, at(c, last, p.right_index)));
         }
         let mut area = 0.0;
         let mut running = Vec::with_capacity(pts.len());
@@ -2503,7 +2518,10 @@ fn integrate_goal_sheets(inp: &Input<'_>, result: &calc::ChainResult) -> Vec<(&'
     };
     let (mx, my): (Vec<f64>, Vec<f64>) = peaks
         .iter()
-        .flat_map(|p| [(p.left_x, at(ys, p.left_x, before(p))), (p.right_x, at(ys, p.right_x, p.right_index))])
+        .flat_map(|p| {
+            let (first, last) = ends(p);
+            [(first, at(ys, first, before(p))), (last, at(ys, last, p.right_index))]
+        })
         .unzip();
     let (baseline, centers, markers) =
         (format!("Baseline of {of}"), format!("Peak Centers of {of}"), format!("Base Markers of {of}"));
@@ -2608,7 +2626,8 @@ fn run_peak_chain(
                 .iter()
                 .map(|p| argos_fit::multipeak::PeakStart {
                     center: p.center,
-                    fwhm: if p.fwhm > 0.0 { p.fwhm } else { span / 20.0 },
+                    // (Not Origin's FWHM, which on flat data can be no width: analysis-tools 11.8.)
+                    fwhm: if p.width > 0.0 { p.width } else { span / 20.0 },
                     height: ys[p.index] - (y0 + m * p.center),
                 })
                 .collect();
@@ -4865,6 +4884,8 @@ impl Project {
                 c.formula_rows = None;
                 copy.columns.push(c);
             }
+            // The new sheet is the user's: Re-Import does not fill it (T98).
+            copy.forget_import();
             let b = self.workbook_mut(book).expect("checked above");
             b.sheets.push(copy);
             Ok((kept, b.sheets.len() - 1))
@@ -5277,8 +5298,8 @@ mod tests {
         assert_eq!((row[at("P25")], row[at("P50")]), (row[at("Q1")], row[at("Median")]));
         let mut sorted: Vec<f64> = data.iter().copied().filter(|v| v.is_finite()).collect();
         sorted.sort_by(f64::total_cmp);
-        assert_eq!(row[at("P5")], calc::quantile_origin(&sorted, 0.05));
-        assert_eq!(row[at("P97.5")], calc::quantile_origin(&sorted, 0.975));
+        assert_eq!(row[at("P5")], calc::percentile_origin(&sorted, 5.0));
+        assert_eq!(row[at("P97.5")], calc::percentile_origin(&sorted, 97.5));
         assert!(p.analyze(&request(&[col], Tool::Statistics(bad))).is_err());
     }
 
@@ -6471,7 +6492,8 @@ mod tests {
 
     /// T333: the Integrate goal on the data Origin 2016 was measured on (analysis-tools 11.8,
     /// `re-workspace/scratch/baseline-als/i4.out`): the sheets' names, columns, comments and the
-    /// numbers that do not depend on the outer limits (Argos's limits still walk to the baseline).
+    /// numbers that hold for any placing of the outer limits (the limits themselves are checked against
+    /// Origin by suite `peakrules_int`, analysis-tools 11.8).
     #[test]
     fn the_integrate_goal_writes_origins_three_sheets() {
         let mut p = Project::new();
@@ -6756,7 +6778,9 @@ mod tests {
         for r in &t.rows {
             assert!(r.1.iter().all(|v| v.is_finite()), "{:?}", r.1);
         }
-        assert!((t.rows[0].1[4] + t.rows[1].1[4] - 100.0).abs() < 1e-9);
+        // Area % is of the whole corrected curve; Origin's limits leave the far tails out.
+        let held = t.rows[0].1[4] + t.rows[1].1[4];
+        assert!(held > 99.0 && held < 100.01, "{held}");
         // Unsorted X: refused, nothing changes.
         let mut q = p.clone();
         q.column_mut(xcol).unwrap().numeric_mut().unwrap().swap(10, 300);

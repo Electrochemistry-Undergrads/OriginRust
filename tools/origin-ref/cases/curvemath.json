@@ -1,0 +1,330 @@
+{
+ "suite": "curvemath",
+ "about": "Curve arithmetic (subtract_ref and mathtool): a data curve combined with a reference curve (interpolated onto the data X, its end segments continued as straight lines, optionally only over the common range) or a constant. Port of curvemath-suite1..3.lines.txt and origin_curvemath.rs. Suite 1: data x = 0..10 step 0.5, y = 2x+1, reference x = 1.5..8.5 step 1, y = x^2 + 3 sin(x) (outside the data on both sides); suite 2: unsorted data X with a repeated reference X, a reference that crosses zero (division), a missing data value and a shorter reference; suite 3: an unsorted reference, the same sorted, and sorted with a repeated X. Both output columns (X and Y) are compared; tolerance as the old test, 1e-10 times max(|Origin|, 1). The number of rows read (`n`) is the number Origin wrote.",
+ "books": {
+  "c1": {
+   "A": {
+    "expr": "0.5*(i-1)",
+    "i": [1, 21]
+   },
+   "B": {
+    "expr": "2*(0.5*(i-1)) + 1",
+    "i": [1, 21]
+   },
+   "C": {
+    "expr": "1.5 + (i-1)",
+    "i": [1, 8]
+   },
+   "D": {
+    "expr": "(1.5+(i-1))**2 + 3*sin(1.5+(i-1))",
+    "i": [1, 8]
+   }
+  },
+  "c2a": {
+   "A": [5.0, 1.0, 9.0, 3.0, 7.0, 4.0, 6.0],
+   "B": [50.0, 10.0, 90.0, 30.0, 70.0, 40.0, 60.0],
+   "C": [8.5, 1.5, 5.5, 3.5, 5.5],
+   "D": [72.25, 2.25, 30.25, 12.25, 99.0]
+  },
+  "c2b": {
+   "A": {
+    "expr": "i-1",
+    "i": [1, 11]
+   },
+   "B": {
+    "expr": "i",
+    "i": [1, 11]
+   },
+   "C": [2.0, 4.0, 6.0, 8.0, 10.0],
+   "D": [0.0, 2.0, 0.0, 4.0, 5.0]
+  },
+  "c2c": {
+   "A": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0],
+   "B": [1.0, 2.0, null, 4.0, 5.0, 6.0],
+   "C": [1.0, 2.0, 3.0],
+   "D": [1.0, 1.0, 1.0]
+  },
+  "c3a": {
+   "A": [0.0, 1.0, 9.0, 10.0, 5.0, 4.0],
+   "B": [100.0, 100.0, 100.0, 100.0, 100.0, 100.0],
+   "C": [8.5, 1.5, 5.5, 3.5],
+   "D": [72.25, 2.25, 30.25, 12.25]
+  },
+  "c3b": {
+   "A": [0.0, 1.0, 9.0, 10.0, 5.0, 4.0],
+   "B": [100.0, 100.0, 100.0, 100.0, 100.0, 100.0],
+   "C": [1.5, 3.5, 5.5, 8.5],
+   "D": [2.25, 12.25, 30.25, 72.25]
+  },
+  "c3c": {
+   "A": [0.0, 1.0, 9.0, 10.0, 5.0, 4.0],
+   "B": [100.0, 100.0, 100.0, 100.0, 100.0, 100.0],
+   "C": [1.5, 3.5, 5.5, 5.5, 8.5],
+   "D": [2.25, 12.25, 30.25, 99.0, 72.25]
+  }
+ },
+ "profiles": {
+  "subtract_ref": {
+   "origin": "subtract_ref iy1:=(col(A),col(B)) iy2:=(col(C),col(D)) common:={common} rescale:=0 oy:=(col(E),col(F));",
+   "pre": ["wks.ncols = 4;"],
+   "args": {
+    "x": "A",
+    "y": "B",
+    "rx": "C",
+    "ry": "D",
+    "op": "sub",
+    "common": false,
+    "n": 21
+   },
+   "sheet": {
+    "x": {
+     "col": 4,
+     "row": 0,
+     "n": "n"
+    },
+    "y": {
+     "col": 5,
+     "row": 0,
+     "n": "n"
+    }
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  "mathtool_ref": {
+   "extends": "subtract_ref",
+   "origin": "mathtool iy1:=(col(A),col(B)) operator:={op} operand:=1 iy2:=(col(C),col(D)) common:={common} rescale:=0 oy:=(col(E),col(F));"
+  },
+  "mathtool_const": {
+   "extends": "subtract_ref",
+   "origin": "mathtool iy1:=(col(A),col(B)) operator:={op} operand:=0 const:={c} rescale:=0 oy:=(col(E),col(F));"
+  }
+ },
+ "cases": [
+  {
+   "id": "sub",
+   "tool": "subtract_ref",
+   "book": "c1",
+   "args": {
+    "op": "sub",
+    "common": false,
+    "n": 21
+   }
+  },
+  {
+   "id": "sub_common",
+   "tool": "subtract_ref",
+   "book": "c1",
+   "args": {
+    "op": "sub",
+    "common": true,
+    "n": 15
+   }
+  },
+  {
+   "id": "add",
+   "tool": "mathtool_ref",
+   "book": "c1",
+   "args": {
+    "op": "add",
+    "common": false,
+    "n": 21
+   }
+  },
+  {
+   "id": "mathtool_sub",
+   "tool": "mathtool_ref",
+   "book": "c1",
+   "args": {
+    "op": "sub",
+    "common": false,
+    "n": 21
+   }
+  },
+  {
+   "id": "mul",
+   "tool": "mathtool_ref",
+   "book": "c1",
+   "args": {
+    "op": "mul",
+    "common": false,
+    "n": 21
+   }
+  },
+  {
+   "id": "div",
+   "tool": "mathtool_ref",
+   "book": "c1",
+   "args": {
+    "op": "div",
+    "common": false,
+    "n": 21
+   }
+  },
+  {
+   "id": "pow",
+   "tool": "mathtool_ref",
+   "book": "c1",
+   "args": {
+    "op": "pow",
+    "common": false,
+    "n": 21
+   }
+  },
+  {
+   "id": "div_common",
+   "tool": "mathtool_ref",
+   "book": "c1",
+   "args": {
+    "op": "div",
+    "common": true,
+    "n": 15
+   }
+  },
+  {
+   "id": "add_const",
+   "tool": "mathtool_const",
+   "book": "c1",
+   "args": {
+    "op": "add",
+    "c": 3.5,
+    "n": 21
+   }
+  },
+  {
+   "id": "sub_const",
+   "tool": "mathtool_const",
+   "book": "c1",
+   "args": {
+    "op": "sub",
+    "c": 3.5,
+    "n": 21
+   }
+  },
+  {
+   "id": "mul_const",
+   "tool": "mathtool_const",
+   "book": "c1",
+   "args": {
+    "op": "mul",
+    "c": 3.5,
+    "n": 21
+   }
+  },
+  {
+   "id": "div_const",
+   "tool": "mathtool_const",
+   "book": "c1",
+   "args": {
+    "op": "div",
+    "c": 4.0,
+    "n": 21
+   }
+  },
+  {
+   "id": "pow_const",
+   "tool": "mathtool_const",
+   "book": "c1",
+   "args": {
+    "op": "pow",
+    "c": 2.0,
+    "n": 21
+   }
+  },
+  {
+   "id": "div_const_zero",
+   "tool": "mathtool_const",
+   "book": "c1",
+   "args": {
+    "op": "div",
+    "c": 0,
+    "n": 21
+   },
+   "origin_expect": "error",
+   "note": "Origin refuses to divide by the constant 0 (the command returns False); the library returns missing values."
+  },
+  {
+   "id": "s2_unsorted_dup_ref",
+   "tool": "subtract_ref",
+   "book": "c2a",
+   "args": {
+    "op": "sub",
+    "common": false,
+    "n": 7
+   },
+   "known": {
+    "y": "An unsorted reference (rows in the order 8.5, 1.5, 5.5, 3.5 and, in the first case, a repeated 5.5): inside its X range Origin's values equal Argos's, outside they differ. Measured: below the smallest reference X (1.5) Origin keeps the value of that point (2.25 at X = 0 and X = 1, no slope), above the largest (8.5) it continues with slope 10 (77.25 at 9, 87.25 at 10), the slope of the line through the first two reference rows (8.5, 72.25) and (1.5, 2.25), not through the two largest X. Argos sorts the reference and continues its end segments (as it does for a sorted reference, which matches). The old tests did not cover an unsorted reference."
+   }
+  },
+  {
+   "id": "s2_unsorted_dup_ref_common",
+   "tool": "subtract_ref",
+   "book": "c2a",
+   "args": {
+    "op": "sub",
+    "common": true,
+    "n": 9
+   },
+   "known": {
+    "y": "Common range with a repeated reference X (5.5 twice, y 30.25 in the first row and 99 in the last): at X = 5.5 Origin subtracts the first row (data 55 - 30.25 = 24.75), Argos the last (55 - 99 = -44). The merged X values and every other value agree. The old tests only had the repeated X between data points, where both agree."
+   }
+  },
+  {
+   "id": "s2_div_ref_crosses_zero",
+   "tool": "mathtool_ref",
+   "book": "c2b",
+   "args": {
+    "op": "div",
+    "common": false,
+    "n": 11
+   }
+  },
+  {
+   "id": "s2_add_ref_shorter_missing_data",
+   "tool": "mathtool_ref",
+   "book": "c2c",
+   "args": {
+    "op": "add",
+    "common": false,
+    "n": 6
+   }
+  },
+  {
+   "id": "s3_unsorted_ref",
+   "tool": "subtract_ref",
+   "book": "c3a",
+   "args": {
+    "op": "sub",
+    "common": false,
+    "n": 6
+   },
+   "known": {
+    "y": "An unsorted reference (rows in the order 8.5, 1.5, 5.5, 3.5 and, in the first case, a repeated 5.5): inside its X range Origin's values equal Argos's, outside they differ. Measured: below the smallest reference X (1.5) Origin keeps the value of that point (2.25 at X = 0 and X = 1, no slope), above the largest (8.5) it continues with slope 10 (77.25 at 9, 87.25 at 10), the slope of the line through the first two reference rows (8.5, 72.25) and (1.5, 2.25), not through the two largest X. Argos sorts the reference and continues its end segments (as it does for a sorted reference, which matches). The old tests did not cover an unsorted reference."
+   }
+  },
+  {
+   "id": "s3_sorted_ref",
+   "tool": "subtract_ref",
+   "book": "c3b",
+   "args": {
+    "op": "sub",
+    "common": false,
+    "n": 6
+   }
+  },
+  {
+   "id": "s3_sorted_ref_repeated_x",
+   "tool": "subtract_ref",
+   "book": "c3c",
+   "args": {
+    "op": "sub",
+    "common": false,
+    "n": 6
+   }
+  }
+ ]
+}

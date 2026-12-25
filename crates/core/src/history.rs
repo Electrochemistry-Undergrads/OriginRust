@@ -147,6 +147,12 @@ impl Document {
                 // Everything calculated follows its inputs inside the same undo step, so Undo restores the source
                 // and what was computed from it together.
                 ended_links = self.project.follow_edit(&before);
+                // Folder Properties' Created and Modified (T100).
+                if self.project.root != before.root
+                    || !self.project.windows.iter().map(|w| w.id()).eq(before.windows.iter().map(|w| w.id()))
+                {
+                    self.project.stamp_folders(&before, crate::folder_info::now_day());
+                }
             }
             result
         }));

@@ -75,7 +75,8 @@ fn text_editor_html_updates_rgb_and_formats_the_original_unicode_selection() {
     click(&mut h, "Apply color");
     assert_eq!(project(&h), &before);
     assert!(h.query_by_label("Apply color").is_none());
-    type_into_text_window(&mut h, "-1", false);
+    // The whole superscript group is the selection, so typing replaces it (graphing 7.13).
+    type_into_text_window(&mut h, r"\+(-1)", false);
     assert!(h.query_by_label("Formatted text preview").is_some());
     click(&mut h, "OK");
     assert_eq!(argos_plot::markup::plain(&labels(&h)[0].text), "μA cm-1");
@@ -250,7 +251,8 @@ fn text_editor_rgb_keeps_unicode_script_selection_and_typing_focus_in_a_draft() 
     click(&mut h, "Superscript");
     rgb(&mut h, ["32", "128", "224"]);
     assert_eq!(project(&h), &before);
-    type_into_text_window(&mut h, "-1", false);
+    // The whole superscript group is the selection, so typing replaces it (graphing 7.13).
+    type_into_text_window(&mut h, r"\+(-1)", false);
     assert_eq!(project(&h), &before);
     assert!(h.query_by_label("Formatted text preview").is_some());
     click(&mut h, "OK");

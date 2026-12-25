@@ -112,19 +112,45 @@ impl Margins {
     }
 }
 
+/// What a worksheet's Page Setup holds beside the paper and the orientation, as Origin 2016's window
+/// for a workbook shows it: its own margins (0.25 inch) and the two Print check boxes.
+#[derive(Copy, Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SheetPageSetup {
+    pub margins: Margins,
+    pub header: bool,
+    pub page_number: bool,
+    /// A sheet is printed portrait unless this is set (a graph follows the project's orientation).
+    pub landscape: bool,
+}
+
+impl Default for SheetPageSetup {
+    fn default() -> Self {
+        SheetPageSetup { margins: Margins::all(18.0), header: false, page_number: false, landscape: false }
+    }
+}
+
 /// Paper, orientation and margins of the project's printing.
 #[derive(Copy, Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PageSetup {
     pub paper: Paper,
     pub orientation: Orientation,
     pub margins: Margins,
+    /// What applies to a worksheet instead of `margins`.
+    #[serde(default)]
+    pub sheet: SheetPageSetup,
 }
 
 impl Default for PageSetup {
     /// Letter, orientation following the page, 1 inch margins: what Origin's Page Setup showed on
-    /// a new graph (the printer's unprintable edge is respected on top of the margins).
+    /// a new graph (the printer's unprintable edge is respected on top of the margins). A worksheet
+    /// has its own margins, [`SheetPageSetup`].
     fn default() -> Self {
-        PageSetup { paper: Paper::Letter, orientation: Orientation::Auto, margins: Margins::all(72.0) }
+        PageSetup {
+            paper: Paper::Letter,
+            orientation: Orientation::Auto,
+            margins: Margins::all(72.0),
+            sheet: SheetPageSetup::default(),
+        }
     }
 }
 
@@ -141,6 +167,19 @@ impl PageSetup {
     /// The orientation a page of `page_w` x `page_h` points is printed in.
     pub fn orientation_for(&self, page_w: f64, page_h: f64) -> Orientation {
         self.orientation.resolve(page_w, page_h)
+    }
+
+    /// The setup a worksheet prints with: its own margins and orientation (the paper, never the
+    /// printed area, which can be wider than tall, decides which way the sheet lies).
+    pub fn for_sheet(&self) -> PageSetup {
+        let orientation = if self.sheet.landscape { Orientation::Landscape } else { Orientation::Portrait };
+        PageSetup { margins: self.sheet.margins, orientation, ..*self }
+    }
+
+    /// This setup with no margins: a graph page goes onto the whole paper (Origin 2016 greys the
+    /// margins of a graph's Page Setup and does not apply them).
+    pub fn unmargined(&self) -> PageSetup {
+        PageSetup { margins: Margins::all(0.0), ..*self }
     }
 
     /// The paper's width and height in points as it lies on the printer (landscape swaps them),
@@ -197,7 +236,7 @@ mod tests {
     }
 
     fn a4(orientation: Orientation, m: f64) -> PageSetup {
-        PageSetup { paper: Paper::A4, orientation, margins: Margins::all(m) }
+        PageSetup { paper: Paper::A4, orientation, margins: Margins::all(m), ..PageSetup::default() }
     }
 
     #[test]
@@ -261,6 +300,7 @@ mod tests {
             paper: Paper::Letter,
             orientation: Orientation::Portrait,
             margins: Margins { left: 72.0, top: 18.0, right: 36.0, bottom: 90.0 },
+            ..PageSetup::default()
         };
         // A square page: the area is 504 wide (612-72-36) and 684 high (792-18-90); the width limits.
         let r = s.place(100.0, 100.0).unwrap();
@@ -308,11 +348,25 @@ mod tests {
     }
 
     #[test]
+    fn a_worksheet_has_its_own_margins_and_lies_portrait_whatever_the_graph_does() {
+        // Origin 2016's Page Setup of a workbook: 0.25 inch margins, both Print boxes off.
+        let graph = PageSetup { orientation: Orientation::Landscape, ..PageSetup::default() };
+        let s = graph.for_sheet();
+        assert_eq!(s.margins, Margins::all(18.0));
+        assert_eq!(s.orientation, Orientation::Portrait);
+        assert!(!s.sheet.header && !s.sheet.page_number);
+        // A file saved before the field existed loads with these defaults.
+        let old = r#"{"paper":"letter","orientation":"auto","margins":{"left":1,"top":2,"right":3,"bottom":4}}"#;
+        assert_eq!(serde_json::from_str::<PageSetup>(old).unwrap().sheet, SheetPageSetup::default());
+    }
+
+    #[test]
     fn setup_round_trips_through_json() {
         let s = PageSetup {
             paper: Paper::Legal,
             orientation: Orientation::Landscape,
             margins: Margins { left: 1.0, top: 2.0, right: 3.0, bottom: 4.0 },
+            sheet: SheetPageSetup { header: true, ..SheetPageSetup::default() },
         };
         let back: PageSetup = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
         assert_eq!(back, s);

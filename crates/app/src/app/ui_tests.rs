@@ -14,6 +14,7 @@ mod axis_center;
 mod axis_scale_format;
 mod axis_style_format;
 mod cell_format;
+mod cell_format_controls;
 mod cell_format_hsl;
 mod cell_format_html;
 mod cell_format_lifetime;
@@ -79,6 +80,7 @@ mod offset_multipliers;
 mod parallel;
 mod recent;
 mod recent_lists;
+mod rm_anova_dialog;
 mod rows_and_cells;
 mod rug;
 mod save_window;
@@ -1509,6 +1511,141 @@ fn the_fit_window_steps_one_iteration_runs_to_convergence_and_reverts() {
     click(&mut h, "Cancel");
 }
 
+/// T15: 1 Iteration goes on with the damping of the press before it, as Origin's NLFit window does, and a
+/// change to the table restarts it, also a box ticked and unticked. Data and Origin's table values:
+/// `crates/fit/tests/data/nlfit_iterations.json`.
+#[test]
+fn the_fit_window_carries_the_damping_from_press_to_press_as_origin_does() {
+    let file: serde_json::Value =
+        serde_json::from_str(include_str!("../../../fit/tests/data/nlfit_iterations.json")).unwrap();
+    let numbers =
+        |v: &serde_json::Value| -> Vec<f64> { v.as_array().unwrap().iter().map(|x| x.as_f64().unwrap()).collect() };
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-fitlambda-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    for c in file["cases"].as_array().unwrap() {
+        let name = c["name"].as_str().unwrap();
+        let path = dir.join(format!("{name}.csv"));
+        let mut csv = String::from("x,y\n");
+        for (x, y) in numbers(&c["x"]).iter().zip(numbers(&c["y"])) {
+            csv += &format!("{x},{y}\n");
+        }
+        std::fs::write(&path, csv).unwrap();
+        let mut h = start(vec![path]);
+        let book = project(&h).workbooks().next().unwrap().id;
+        let ctx = h.ctx.clone();
+        let open = |h: &mut Harness<'static, ArgosApp>| {
+            h.state_mut().apply(Action::Fit { book, column: None, kind: FitKind::BuiltIn }, &ctx);
+            settle(h);
+            let d = h.state_mut().fit.as_mut().unwrap();
+            d.choose_for_test(c["function"].as_str().unwrap());
+            d.set_initial_for_test(&numbers(&c["start"]));
+            settle(h);
+        };
+        let check = |h: &mut Harness<'static, ArgosApp>, want: &serde_json::Value, what: &str| {
+            click(h, "1 Iteration");
+            let got = h.state().fit.as_ref().unwrap().rows_for_test();
+            for (row, w) in got.iter().zip(numbers(want)) {
+                assert!((row.2 - w).abs() <= 1e-9 * w.abs().max(1.0), "{name} {what}: {got:?} against {want}");
+            }
+        };
+
+        open(&mut h);
+        for (k, want) in c["presses"].as_array().unwrap().iter().enumerate() {
+            check(&mut h, want, &format!("press {}", k + 1));
+        }
+        click(&mut h, "Cancel");
+
+        open(&mut h);
+        check(&mut h, &c["presses"][0], "press 1");
+        check(&mut h, &c["presses"][1], "press 2");
+        for _ in 0..2 {
+            h.state_mut().fit.as_mut().unwrap().toggle_fixed_for_test();
+            settle(&mut h);
+        }
+        check(&mut h, &c["after_two_then_edit"][0], "press 3 after the box was ticked and unticked");
+        check(&mut h, &c["after_two_then_edit"][1], "press 4 after it");
+        click(&mut h, "Cancel");
+    }
+}
+
+/// T15: the Fit window is not modal, so the sheet can change under it. A change of a fitted value restarts
+/// the damping (and ends "converged"): the next press does what a new window does from the same table. A
+/// script session of Origin keeps a copy of the data, so this has nothing to copy (`docs/spec/fitting.md`
+/// section 3).
+#[test]
+fn an_edit_of_the_fitted_data_restarts_the_damping_of_the_fit_window() {
+    let file: serde_json::Value =
+        serde_json::from_str(include_str!("../../../fit/tests/data/nlfit_iterations.json")).unwrap();
+    let case = &file["cases"][0];
+    let numbers =
+        |v: &serde_json::Value| -> Vec<f64> { v.as_array().unwrap().iter().map(|x| x.as_f64().unwrap()).collect() };
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-fitdata-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("gauss.csv");
+    let mut csv = String::from("x,y\n");
+    for (x, y) in numbers(&case["x"]).iter().zip(numbers(&case["y"])) {
+        csv += &format!("{x},{y}\n");
+    }
+    std::fs::write(&path, csv).unwrap();
+
+    let open = |h: &mut Harness<'static, ArgosApp>, start: &[f64]| {
+        let book = project(h).workbooks().next().unwrap().id;
+        let ctx = h.ctx.clone();
+        h.state_mut().apply(Action::Fit { book, column: None, kind: FitKind::BuiltIn }, &ctx);
+        settle(h);
+        let d = h.state_mut().fit.as_mut().unwrap();
+        d.choose_for_test("Gauss");
+        d.set_initial_for_test(start);
+        settle(h);
+    };
+    let press = |h: &mut Harness<'static, ArgosApp>| -> Vec<f64> {
+        click(h, "1 Iteration");
+        h.state().fit.as_ref().unwrap().rows_for_test().iter().map(|r| r.2).collect()
+    };
+    let y_column = |h: &Harness<'static, ArgosApp>| project(h).workbooks().next().unwrap().sheets[0].columns[1].id;
+    let set_cells = |h: &mut Harness<'static, ArgosApp>| {
+        let (column, ctx) = (y_column(h), h.ctx.clone());
+        for row in 40..50 {
+            h.state_mut().apply(Action::SetCell { column, row, text: "9".into() }, &ctx);
+        }
+        settle(h);
+    };
+    let mask = |h: &mut Harness<'static, ArgosApp>| {
+        let (column, ctx) = (y_column(h), h.ctx.clone());
+        let cells = (40..50).map(|row| argos_core::DataCell { column, row }).collect();
+        h.state_mut().apply(Action::DataEdit(crate::actions::DataEdit::Mask { cells, masked: true }), &ctx);
+        settle(h);
+    };
+    type Change<'a> = &'a dyn Fn(&mut Harness<'static, ArgosApp>);
+    for (what, change) in [("edited cells", &set_cells as Change), ("masked cells", &mask as Change)] {
+        let mut h = start(vec![path.clone()]);
+        open(&mut h, &numbers(&case["start"]));
+        press(&mut h);
+        let two = press(&mut h);
+        change(&mut h);
+        let kept = press(&mut h);
+        click(&mut h, "Cancel");
+        // A new window on the changed data from the same table: lambda starts at 1e-3.
+        open(&mut h, &two);
+        let fresh = press(&mut h);
+        click(&mut h, "Cancel");
+        assert_eq!(kept, fresh, "{what}");
+    }
+
+    // Done after a converged trial makes no iterations, also when the data changed since.
+    let mut h = start(vec![path.clone()]);
+    open(&mut h, &numbers(&case["start"]));
+    click(&mut h, "Fit until converged");
+    let table: Vec<f64> = h.state().fit.as_ref().unwrap().rows_for_test().iter().map(|r| r.2).collect();
+    set_cells(&mut h);
+    click(&mut h, "Done");
+    let book = project(&h).workbooks().next().unwrap();
+    let written = book.sheets.iter().find(|s| s.name == "FitNL1").unwrap().columns[1].numeric().unwrap().to_vec();
+    assert_eq!(written, table);
+}
+
 #[test]
 fn sorting_and_filtering_a_sheet() {
     let mut h = start(vec![data_file("sort")]);
@@ -1589,6 +1726,25 @@ fn file_page_setup_changes_the_project_setup_as_an_undo_step() {
 }
 
 #[test]
+fn a_workbooks_page_setup_has_origins_print_boxes_and_its_own_margins() {
+    use argos_core::page_setup::{Orientation, PageSetup};
+    let mut h = start(vec![data_file("page-setup-sheet")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    menu_path(&mut h, &["File", "Page Setup..."]);
+    for label in ["Paper", "Source:", "Portrait", "Landscape", "Header", "Page number", "Margins (inches)"] {
+        assert!(h.query_by_label(label).is_some(), "{label}");
+    }
+    assert!(h.query_by_label("Automatic").is_none(), "Origin offers Portrait and Landscape");
+    click(&mut h, "Landscape");
+    click(&mut h, "Page number");
+    click(&mut h, "OK");
+    let setup = project(&h).page_setup;
+    assert!(setup.sheet.landscape && setup.sheet.page_number && !setup.sheet.header);
+    // The graph's own settings are as they were.
+    assert_eq!((setup.orientation, setup.margins), (Orientation::Auto, PageSetup::default().margins));
+}
+
+#[test]
 fn print_preview_of_a_workbook_pages_through_the_sheet() {
     let dir = std::env::temp_dir().join(format!("argos-app-ui-print-sheet-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -1610,7 +1766,7 @@ fn print_preview_of_a_workbook_pages_through_the_sheet() {
     show_window(&mut h, "Book1 - long.csv");
     menu_path(&mut h, &["File", "Print Preview"]);
     assert!(h.state().print_preview.is_some(), "Print Preview is open for the workbook");
-    // Letter portrait, 1 inch margins: 49 body rows per page, so 120 rows are 3 pages.
+    // Letter portrait, 0.25 inch margins: 59 rows under four label rows, so 120 rows are 3 pages.
     assert!(h.query_by_value("Page 1 of 3").is_some());
     assert!(h.query_by_label("Print...").is_some());
     click(&mut h, "Next >");
@@ -10956,6 +11112,26 @@ fn the_size_tab_edits_the_layer_area_and_a_linked_layer_shows_fractions_of_its_p
     let child = graph(&h).layers[1].frame;
     assert!((child.left - 0.10).abs() < 1e-9, "a fraction of the parent's area: {child:?}");
     assert_eq!(graph(&h).layers[0].frame, parent, "the parent did not move");
+}
+
+#[test]
+fn the_size_tab_shows_a_layer_linked_in_page_units_on_the_page() {
+    let mut h = start(vec![data_file("pd-size-units")]);
+    let (_, g) = window_ids(&h);
+    h.state_mut().doc.apply("Double Y in inches", |p| {
+        p.add_right_y_layer(g, 0).unwrap();
+        p.graph_mut(g).unwrap().set_link_options(1, argos_core::graph::LinkUnit::Inch, false);
+    });
+    open_props(&mut h, 0, PropsTab::Plots, None);
+    click(&mut h, "Layer 2");
+    click(&mut h, "Size/Speed");
+    assert!(has_label_containing(&h, "This layer is linked to layer 1 in inch: the values are on the page"));
+    assert!(!has_label_containing(&h, "fractions of that layer's plot area"));
+    let parent = graph(&h).layers[0].frame;
+    // Left is a share of the page now, not of the parent's area.
+    type_into_number(&mut h, 0, "10");
+    assert!((graph(&h).page_frame(1).left - 0.10).abs() < 1e-9, "{:?}", graph(&h).layers[1].frame);
+    assert_eq!(graph(&h).layers[0].frame, parent);
 }
 
 #[test]

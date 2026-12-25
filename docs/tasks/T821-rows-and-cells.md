@@ -41,6 +41,19 @@ older faults of worksheet rows and cells, found by the review of the linked cell
 `copy_columns` and `reimport` (core); `rows` and `tests_in_turn` (expr); two in `project_file::tests` (io);
 `ui_tests::rows_and_cells` (app); `analyze_manip` (command line); `executor` (MCP server).
 
+## With the comparisons with Origin
+
+The branch was merged on 2026-12-25 with the comparison runs of `origin-pool`. Nothing they measured concerns links, cell
+formulas or what stands in cells, so those rules stay Argos's choice. Where they measured something that this task had
+decided or built on, the measurement holds:
+
+- Re-Import keeps the formula of a column that does not recalculate (this task had left it to go, as before), and masks
+  and links end only in the columns that the file fills, a wider Excel file's new columns among them.
+- Copy Columns to with Copy Data off empties the destination column, so its links and cell formulas end.
+- `lookup` compares texts and takes the largest key not above the one looked up, so a cell needs the whole key column;
+  a link from the key column to the result is a circle. `sum` adds plainly, `diff` has one value less than its rows, and
+  the functions of a column take calculations (`sum(col(A)*2)`), which `solve.rs` works out row by row too.
+
 ## Left
 
 - A comparison with Origin itself.

@@ -51,7 +51,7 @@ fn text_editor_caret_greek_normal_and_empty_groups_are_drafts() {
 }
 
 #[test]
-fn text_editor_unicode_selection_nested_styles_toggle_and_normal() {
+fn text_editor_unicode_selection_nests_styles_and_normal_removes_one_level() {
     let mut h = start(vec![data_file("text-editor-nested")]);
     menu(&mut h, "Graph", "Add Text...");
     type_into_text_window(&mut h, "μA", false);
@@ -60,7 +60,12 @@ fn text_editor_unicode_selection_nested_styles_toggle_and_normal() {
     click(&mut h, "Bold selection");
     click(&mut h, "Italic selection");
     click(&mut h, "Underline selection");
+    // The group already is that code: nothing changes (graphing 7.13).
     click(&mut h, "Underline selection");
+    click(&mut h, "Normal");
+    click(&mut h, "Apply");
+    assert_eq!(labels(&h)[0].text, r"μ\i(\b(A))");
+    click(&mut h, "Normal");
     click(&mut h, "Normal");
     click(&mut h, "OK");
     assert_eq!(labels(&h)[0].text, "μA");
@@ -101,5 +106,36 @@ fn text_editor_keyboard_formats_the_selection_and_returns_focus_for_typing() {
     h.key_press_modifiers(egui::Modifiers { shift: true, ..control }, egui::Key::Equals);
     settle(&mut h);
     click(&mut h, "OK");
-    assert_eq!(labels(&h)[0].text, r"\u(\+(2))");
+    assert_eq!(labels(&h)[0].text, r"\+(\u(\b(2)))", "each button wraps the group the last one selected");
+}
+
+/// Origin's dialog order, row by row (graphing 7.13); the settings Argos lacks are grey.
+#[test]
+fn text_window_keeps_origins_order_and_greys_the_missing_settings() {
+    let mut h = start(vec![data_file("text-editor-layout")]);
+    menu(&mut h, "Graph", "Add Text...");
+    type_into_text_window(&mut h, "x", false);
+    let top = |h: &Harness<'static, ArgosApp>, name: &str| h.get_by_label(name).rect().min;
+    let rows = ["Background", "Rotate (deg.)", "Center Multi Line", "Tab", "Text font", "Formatted text preview"];
+    for pair in rows.windows(2) {
+        assert!(top(&h, pair[0]).y < top(&h, pair[1]).y, "{pair:?}");
+    }
+    let buttons = [
+        "Text font",
+        "Text color",
+        "Normal",
+        "Bold selection",
+        "Italic selection",
+        "Underline selection",
+        "Superscript",
+        "Subscript",
+        "Greek",
+    ];
+    for pair in buttons.windows(2) {
+        assert!(top(&h, pair[0]).x < top(&h, pair[1]).x, "{pair:?}");
+    }
+    assert!(top(&h, "OK").y < top(&h, "Cancel").y && top(&h, "Cancel").y < top(&h, "Set Default").y);
+    for name in ["Set Default", "Use System Font", "Verbatim", "Center Multi Line", "White Out"] {
+        assert!(h.get_by_label(name).accesskit_node().is_disabled(), "{name}");
+    }
 }

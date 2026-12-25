@@ -359,7 +359,10 @@ fn window(w: &window::Window) -> Vec<u8> {
 }
 
 fn folder(f: &TreeFolder) -> Vec<u8> {
-    let mut out = [record(&[1; 32]), vec![0], classic(&[f.name.as_bytes(), &[0]].concat())].concat();
+    let mut times = [0; 32];
+    times[16..24].copy_from_slice(&f.created.unwrap_or(0.0).to_le_bytes());
+    times[24..32].copy_from_slice(&f.modified.unwrap_or(0.0).to_le_bytes());
+    let mut out = [record(&times), vec![0], classic(&[f.name.as_bytes(), &[0]].concat())].concat();
     out.extend(number(2));
     out.extend([plain(b"property\0"), plain(&[1, 2, 3])].concat());
     let entries = f.windows.iter().map(|&w| (0u32, w)).chain(f.notes.iter().map(|&n| (0x0010_0000, n)));

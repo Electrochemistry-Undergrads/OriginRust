@@ -6,7 +6,7 @@
 #[path = "fixtures/cox_reference.rs"]
 mod fixtures;
 
-use argos_calc::cox::{Ties, cox_stratified};
+use argos_calc::cox::{Ties, cox_to_tolerance};
 
 fn close(a: f64, b: f64, what: &str) {
     assert!((a - b).abs() <= 1e-8 * b.abs().max(1.0), "{what}: {a} vs {b}");
@@ -29,7 +29,8 @@ fn cox_matches_numpy_and_scipy() {
             .collect();
         let ties = if c.efron { Ties::Efron } else { Ties::Breslow };
         let strata: Vec<usize> = if c.stratified { fixtures::BAND.to_vec() } else { vec![0; n] };
-        let f = cox_stratified(&x, fixtures::T, fixtures::FAILED, &strata, 0.95, ties).unwrap();
+        // Tolerance 0, to the maximum as the reference: the app stops where Origin stops (`ORIGIN_TOLERANCE`).
+        let f = cox_to_tolerance(&x, fixtures::T, fixtures::FAILED, &strata, 0.95, ties, 0.0).unwrap();
         assert_eq!(f.curves.len(), c.curves.len(), "{}", c.name);
         // Residuals (T457): at the fit's own coefficients, so to 1e-6.
         let near = |a: f64, b: f64, what: &str| assert!((a - b).abs() <= 1e-6 * b.abs().max(1.0), "{what}: {a} vs {b}");

@@ -33,6 +33,7 @@ pub mod dierckx;
 pub mod differentiate;
 pub mod discfreq;
 pub mod distfit;
+mod distfit_p;
 pub mod doe;
 pub mod dunnett;
 pub mod envelope;
@@ -128,6 +129,7 @@ pub use distfit::{
     fit as dist_fit, log_likelihood as dist_log_likelihood, plotting_positions, probplot, probplot_with,
     standard_quantile,
 };
+pub use distfit_p::GofP;
 pub use dunnett::{dunnett_cdf, dunnett_critical, dunnett_loadings, dunnett_p};
 pub use envelope::{Envelope, EnvelopeError, EnvelopeOptions, EnvelopeType, envelope, extreme_points, natural_spline};
 pub use fft::{
@@ -174,8 +176,9 @@ pub use partcorr::{PartialCorr, PartialCorrError, partial_correlation};
 pub use pca::{EigenTest, Pca, PcaError, PcaOptions, pca};
 pub use peakchain::{
     BaselineStat, ChainBaseline, ChainError, ChainOptions, ChainResult, FindMethod, FindOptions, LimitMode, PeakInfo,
-    analyze_peaks, analyze_peaks_at, auto_minima_anchors, end_points_weighted_anchors, find_peak_indices,
-    integrate_peaks, second_derivative_anchors,
+    analyze_peaks, analyze_peaks_at, auto_minima_anchors, base_markers, end_points_weighted_anchors,
+    end_points_weighted_points, find_peak_indices, integrate_peaks, noise_level, second_derivative_anchors,
+    second_derivative_anchors_smoothed,
 };
 pub use peaks::{PeakDirection, PeakFilter, PeakOptions, PeakResult, find_peaks};
 pub use poisson::{
@@ -195,8 +198,8 @@ pub use roc::{Roc, RocError, RocOptions, RocPoint, roc};
 pub use signal::{convolve, correlate, deconvolve, hilbert};
 pub use smooth::{Boundary, LocalSpan, SmoothMethod, SmoothOptions, smooth, smooth_xy};
 pub use stats::{
-    MoreStats, RowStats, Stats, VarianceDivisor, mean_confidence_limits, more_stats, quantile_origin, quantiles_with,
-    row_stats, stats, stats_with,
+    MoreStats, RowStats, Stats, VarianceDivisor, mean_confidence_limits, more_stats, percentile_origin,
+    quantile_origin, quantiles_with, row_stats, stats, stats_with,
 };
 pub use stemleaf::{StemLeaf, StemLeafError, StemLeafOptions, StemLine, auto_leaf_unit, stem_and_leaf};
 pub use stft::{StftOptions, StftOutput, StftResult, stft};

@@ -1,0 +1,8658 @@
+{
+ "suite": "expr_math",
+ "crate": "expr",
+ "about": "scalar maths functions and operators over ordinary, edge and missing arguments",
+ "books": {
+  "v": {
+   "A": [
+    0,
+    1,
+    -1,
+    0.5,
+    -0.5,
+    1.5,
+    -1.5,
+    2.5,
+    -2.5,
+    null,
+    3,
+    -3,
+    100,
+    -100,
+    1e-10,
+    -1e-10,
+    1.5707963267948966,
+    3.141592653589793,
+    -3.141592653589793,
+    0.9999999999999999,
+    1.0000000000000002,
+    10,
+    709,
+    710,
+    -746,
+    1000000000000000.0,
+    -1000000000000000.0,
+    123456.789,
+    2
+   ],
+   "B": [
+    2,
+    -2,
+    0,
+    3,
+    -3,
+    0.5,
+    -0.5,
+    null,
+    1,
+    2,
+    -1,
+    2,
+    0.3,
+    7,
+    -7,
+    1e-10,
+    2,
+    -0.0,
+    4,
+    1,
+    1,
+    null,
+    2,
+    2,
+    0,
+    3,
+    7,
+    -1000,
+    10
+   ],
+   "C": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29
+   ]
+  },
+  "j": {
+   "A": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128
+   ],
+   "B": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "C": [
+    -5,
+    2,
+    -9,
+    4,
+    3,
+    -2,
+    8,
+    1
+   ],
+   "D": [
+    7,
+    8,
+    null,
+    5,
+    null,
+    null,
+    null,
+    null
+   ],
+   "E": [
+    10,
+    20,
+    30,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  }
+ },
+ "profiles": {
+  "formula": {
+   "tool": "formula",
+   "origin": "csetvalue col:=col({t}) formula:=\"{f}\";"
+  },
+  "quoted": {
+   "tool": "formula",
+   "origin": "csetvalue col:=col({t}) formula:=\"{fq}\";"
+  }
+ },
+ "cases": [
+  {
+   "id": "abs",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "abs(col(A))",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "abs-na",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "abs(1/0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "abs-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "abs(0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "abs--1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "abs(-1)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "abs-1e300",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "abs(1e300)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "abs--2.5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "abs(-2.5)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "abs-2.5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "abs(2.5)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "fabs",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "fabs(col(A))",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
+   }
+  },
+  {
+   "id": "fabs-na",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "fabs(1/0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "fabs-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "fabs(0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
+   }
+  },
+  {
+   "id": "fabs--1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "fabs(-1)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
+   }
+  },
+  {
+   "id": "fabs-1e300",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "fabs(1e300)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
+   }
+  },
+  {
+   "id": "fabs--2.5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "fabs(-2.5)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
+   }
+  },
+  {
+   "id": "fabs-2.5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "fabs(2.5)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
+   }
+  },
+  {
+   "id": "sqrt",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sqrt(col(A))",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sqrt-na",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sqrt(1/0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sqrt-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sqrt(0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sqrt--1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sqrt(-1)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sqrt-1e300",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sqrt(1e300)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sqrt--2.5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sqrt(-2.5)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sqrt-2.5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sqrt(2.5)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "exp",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "exp(col(A))",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin reads values above about 1.65e307 as missing (T685)"
+   }
+  },
+  {
+   "id": "exp-na",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "exp(1/0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "exp-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "exp(0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "exp--1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "exp(-1)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "exp-1e300",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "exp(1e300)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "exp--2.5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "exp(-2.5)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "exp-2.5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "exp(2.5)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "ln",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "ln(col(A))",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "ln-na",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "ln(1/0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "ln-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "ln(0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "ln--1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "ln(-1)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "ln-1e300",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "ln(1e300)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "ln--2.5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "ln(-2.5)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "ln-2.5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "ln(2.5)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "log",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "log(col(A))",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "log-na",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "log(1/0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "log-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "log(0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "log--1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "log(-1)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "log-1e300",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "log(1e300)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "log--2.5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "log(-2.5)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "log-2.5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "log(2.5)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "log10",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "log10(col(A))",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
+   }
+  },
+  {
+   "id": "log10-na",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "log10(1/0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "log10-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "log10(0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "log10--1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "log10(-1)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "log10-1e300",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "log10(1e300)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
+   }
+  },
+  {
+   "id": "log10--2.5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "log10(-2.5)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "log10-2.5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "log10(2.5)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
+   }
+  },
+  {
+   "id": "log2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "log2(col(A))",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
+   }
+  },
+  {
+   "id": "log2-na",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "log2(1/0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "log2-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "log2(0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "log2--1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "log2(-1)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "log2-1e300",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "log2(1e300)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
+   }
+  },
+  {
+   "id": "log2--2.5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "log2(-2.5)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "log2-2.5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "log2(2.5)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
+   }
+  },
+  {
+   "id": "sqr",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sqr(col(A))",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
+   }
+  },
+  {
+   "id": "sqr-na",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sqr(1/0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sqr-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sqr(0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
+   }
+  },
+  {
+   "id": "sqr--1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sqr(-1)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
+   }
+  },
+  {
+   "id": "sqr-1e300",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sqr(1e300)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sqr--2.5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sqr(-2.5)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
+   }
+  },
+  {
+   "id": "sqr-2.5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sqr(2.5)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
+   }
+  },
+  {
+   "id": "sign",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sign(col(A))",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sign-na",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sign(1/0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sign-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sign(0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sign--1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sign(-1)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sign-1e300",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sign(1e300)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sign--2.5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sign(-2.5)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sign-2.5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sign(2.5)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "int",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "int(col(A))",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "int-na",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "int(1/0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "int-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "int(0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "int--1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "int(-1)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "int-1e300",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "int(1e300)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "int--2.5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "int(-2.5)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "int-2.5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "int(2.5)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "nint",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "nint(col(A))",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "nint-na",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "nint(1/0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "nint-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "nint(0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "nint--1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "nint(-1)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "nint-1e300",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "nint(1e300)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "nint--2.5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "nint(-2.5)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "nint-2.5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "nint(2.5)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "floor",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "floor(col(A))",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
+   }
+  },
+  {
+   "id": "floor-na",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "floor(1/0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "ceil",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "ceil(col(A))",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
+   }
+  },
+  {
+   "id": "ceil-na",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "ceil(1/0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "round",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "round(col(A))",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "round-na",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "round(1/0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "round-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "round(col(A), 0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "round-1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "round(col(A), 1)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "round-2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "round(col(A), 2)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "round--1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "round(col(A), -1)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "round--2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "round(col(A), -2)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "round-0.5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "round(col(A), 0.5)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "round-1.5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "round(col(A), 1.5)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "round--1.5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "round(col(A), -1.5)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "round-20",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "round(col(A), 20)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "round-400",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "round(col(A), 400)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "round-1/0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "round(col(A), 1/0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "round-col(B)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "round(col(A), col(B))",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
+   }
+  },
+  {
+   "id": "round-1.005-1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "round(1.005, 1)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "nint-1.005-1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "nint(1.005*10)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "round-1.005-2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "round(1.005, 2)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
+   }
+  },
+  {
+   "id": "nint-1.005-2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "nint(1.005*10)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "round-2.675-1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "round(2.675, 1)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "nint-2.675-1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "nint(2.675*10)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "round-2.675-2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "round(2.675, 2)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "nint-2.675-2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "nint(2.675*10)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "round--1.005-1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "round(-1.005, 1)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "nint--1.005-1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "nint(-1.005*10)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "round--1.005-2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "round(-1.005, 2)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
+   }
+  },
+  {
+   "id": "nint--1.005-2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "nint(-1.005*10)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "round-0.125-1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "round(0.125, 1)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "nint-0.125-1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "nint(0.125*10)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "round-0.125-2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "round(0.125, 2)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "nint-0.125-2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "nint(0.125*10)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "round-123456.785-1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "round(123456.785, 1)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "nint-123456.785-1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "nint(123456.785*10)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "round-123456.785-2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "round(123456.785, 2)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "nint-123456.785-2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "nint(123456.785*10)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "round-1.45-1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "round(1.45, 1)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "nint-1.45-1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "nint(1.45*10)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "round-1.45-2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "round(1.45, 2)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "nint-1.45-2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "nint(1.45*10)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "pow-ab",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "pow(col(A), col(B))",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
+   }
+  },
+  {
+   "id": "pow-ba",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "pow(col(B), col(A))",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
+   }
+  },
+  {
+   "id": "pow-7-3",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "pow(7, 3)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
+   }
+  },
+  {
+   "id": "pow-7--3",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "pow(7, -3)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
+   }
+  },
+  {
+   "id": "pow-7-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "pow(7, 0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
+   }
+  },
+  {
+   "id": "pow-7-1/0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "pow(7, 1/0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "pow-7-0.1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "pow(7, 0.1)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
+   }
+  },
+  {
+   "id": "pow--7-3",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "pow(-7, 3)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
+   }
+  },
+  {
+   "id": "pow--7--3",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "pow(-7, -3)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
+   }
+  },
+  {
+   "id": "pow--7-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "pow(-7, 0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
+   }
+  },
+  {
+   "id": "pow--7-1/0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "pow(-7, 1/0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "pow--7-0.1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "pow(-7, 0.1)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "pow-0-3",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "pow(0, 3)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
+   }
+  },
+  {
+   "id": "pow-0--3",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "pow(0, -3)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "pow-0-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "pow(0, 0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "pow-0-1/0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "pow(0, 1/0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "pow-0-0.1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "pow(0, 0.1)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
+   }
+  },
+  {
+   "id": "pow-1/0-3",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "pow(1/0, 3)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "pow-1/0--3",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "pow(1/0, -3)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "pow-1/0-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "pow(1/0, 0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "pow-1/0-1/0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "pow(1/0, 1/0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "pow-1/0-0.1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "pow(1/0, 0.1)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "pow-5.5-3",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "pow(5.5, 3)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
+   }
+  },
+  {
+   "id": "pow-5.5--3",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "pow(5.5, -3)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
+   }
+  },
+  {
+   "id": "pow-5.5-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "pow(5.5, 0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
+   }
+  },
+  {
+   "id": "pow-5.5-1/0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "pow(5.5, 1/0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "pow-5.5-0.1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "pow(5.5, 0.1)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
+   }
+  },
+  {
+   "id": "mod-ab",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "mod(col(A), col(B))",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
+   }
+  },
+  {
+   "id": "mod-ba",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "mod(col(B), col(A))",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
+   }
+  },
+  {
+   "id": "mod-7-3",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "mod(7, 3)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "mod-7--3",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "mod(7, -3)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "mod-7-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "mod(7, 0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "mod-7-1/0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "mod(7, 1/0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "mod-7-0.1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "mod(7, 0.1)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
+   }
+  },
+  {
+   "id": "mod--7-3",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "mod(-7, 3)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "mod--7--3",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "mod(-7, -3)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "mod--7-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "mod(-7, 0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "mod--7-1/0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "mod(-7, 1/0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "mod--7-0.1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "mod(-7, 0.1)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
+   }
+  },
+  {
+   "id": "mod-0-3",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "mod(0, 3)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "mod-0--3",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "mod(0, -3)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "mod-0-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "mod(0, 0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "mod-0-1/0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "mod(0, 1/0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "mod-0-0.1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "mod(0, 0.1)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
+   }
+  },
+  {
+   "id": "mod-1/0-3",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "mod(1/0, 3)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "mod-1/0--3",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "mod(1/0, -3)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "mod-1/0-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "mod(1/0, 0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "mod-1/0-1/0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "mod(1/0, 1/0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "mod-1/0-0.1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "mod(1/0, 0.1)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "mod-5.5-3",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "mod(5.5, 3)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
+   }
+  },
+  {
+   "id": "mod-5.5--3",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "mod(5.5, -3)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
+   }
+  },
+  {
+   "id": "mod-5.5-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "mod(5.5, 0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "mod-5.5-1/0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "mod(5.5, 1/0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "mod-5.5-0.1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "mod(5.5, 0.1)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
+   }
+  },
+  {
+   "id": "rmod-ab",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "rmod(col(A), col(B))",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
+   }
+  },
+  {
+   "id": "rmod-ba",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "rmod(col(B), col(A))",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
+   }
+  },
+  {
+   "id": "rmod-7-3",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "rmod(7, 3)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "rmod-7--3",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "rmod(7, -3)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
+   }
+  },
+  {
+   "id": "rmod-7-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "rmod(7, 0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "rmod-7-1/0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "rmod(7, 1/0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "rmod-7-0.1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "rmod(7, 0.1)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "rmod--7-3",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "rmod(-7, 3)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
+   }
+  },
+  {
+   "id": "rmod--7--3",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "rmod(-7, -3)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "rmod--7-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "rmod(-7, 0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "rmod--7-1/0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "rmod(-7, 1/0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "rmod--7-0.1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "rmod(-7, 0.1)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
+   }
+  },
+  {
+   "id": "rmod-0-3",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "rmod(0, 3)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "rmod-0--3",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "rmod(0, -3)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "rmod-0-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "rmod(0, 0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "rmod-0-1/0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "rmod(0, 1/0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "rmod-0-0.1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "rmod(0, 0.1)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "rmod-1/0-3",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "rmod(1/0, 3)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "rmod-1/0--3",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "rmod(1/0, -3)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "rmod-1/0-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "rmod(1/0, 0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "rmod-1/0-1/0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "rmod(1/0, 1/0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "rmod-1/0-0.1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "rmod(1/0, 0.1)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "rmod-5.5-3",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "rmod(5.5, 3)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "rmod-5.5--3",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "rmod(5.5, -3)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
+   }
+  },
+  {
+   "id": "rmod-5.5-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "rmod(5.5, 0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "rmod-5.5-1/0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "rmod(5.5, 1/0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "rmod-5.5-0.1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "rmod(5.5, 0.1)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "op+ab",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "col(A) + col(B)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "op+ba",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "col(B) + col(A)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "op-ab",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "col(A) - col(B)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "op-ba",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "col(B) - col(A)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "op*ab",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "col(A) * col(B)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "op*ba",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "col(B) * col(A)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "op/ab",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "col(A) / col(B)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "op/ba",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "col(B) / col(A)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "op^ab",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "col(A) ^ col(B)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "op^ba",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "col(B) ^ col(A)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "min-ab",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "min(col(A), col(B))",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "min-abc",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "min(col(A), col(B), col(C))",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "min-a0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "min(col(A), 0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "min-ana",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "min(col(A), 1/0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "min-12",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "min(1, 2)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "min-312",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "min(3, 1, 2)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "min-5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "min(5)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin gives missing for min/max of one number; Argos gives the number"
+   }
+  },
+  {
+   "id": "min-col",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "min(col(A))",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "min-nacol",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "min(1/0, col(A))",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "max-ab",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "max(col(A), col(B))",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "max-abc",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "max(col(A), col(B), col(C))",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "max-a0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "max(col(A), 0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "max-ana",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "max(col(A), 1/0)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "max-12",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "max(1, 2)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "max-312",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "max(3, 1, 2)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "max-5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "max(5)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin gives missing for min/max of one number; Argos gives the number"
+   }
+  },
+  {
+   "id": "max-col",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "max(col(A))",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "max-nacol",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "max(1/0, col(A))",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "expr-2^3^2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "2^3^2",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "expr--2^2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "-2^2",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "expr-2^-1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "2^-1",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "expr-(-8)^(1/3)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "(-8)^(1/3)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "expr-0^0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "0^0",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "expr-0^-1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "0^-1",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "expr-1/0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "1/0",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "expr-0/0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "0/0",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "expr-7/2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "7/2",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "expr--7/2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "-7/2",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "expr-1e308*10",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "1e308*10",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin reads the literal 1e308 as 0 (T685)"
+   }
+  },
+  {
+   "id": "expr-2^1023",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "2^1023",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin reads values above about 1.65e307 as missing (T685)"
+   }
+  },
+  {
+   "id": "expr-2^1024",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "2^1024",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "expr-round(pi,12)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "round(pi,12)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "expr-e",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "e",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin has no constant e (it reads 0); Argos keeps it"
+   }
+  },
+  {
+   "id": "expr-round(PI*2,12)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "round(PI*2,12)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "expr--col(A)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "-col(A)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "expr---col(A)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "--col(A)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "expr-+col(A)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "+col(A)",
+    "t": 4,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "arity-abs()",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "abs()",
+    "t": 4,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "arity-abs(1,2)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "abs(1,2)",
+    "t": 4,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "arity-sqrt()",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sqrt()",
+    "t": 4,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "arity-exp(1,2)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "exp(1,2)",
+    "t": 4,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "arity-ln()",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "ln()",
+    "t": 4,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "arity-log(2,8)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "log(2,8)",
+    "t": 4,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "arity-pow(2)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "pow(2)",
+    "t": 4,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "arity-pow(2,3,4)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "pow(2,3,4)",
+    "t": 4,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "arity-mod(7)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "mod(7)",
+    "t": 4,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "arity-mod(7,3,2)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "mod(7,3,2)",
+    "t": 4,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "arity-int()",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "int()",
+    "t": 4,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "arity-int(1.5,1)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "int(1.5,1)",
+    "t": 4,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "arity-nint(1.5,1)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "nint(1.5,1)",
+    "t": 4,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "arity-round()",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "round()",
+    "t": 4,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "arity-round(1.55,1,2)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "round(1.55,1,2)",
+    "t": 4,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "arity-floor(1.5,1)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "floor(1.5,1)",
+    "t": 4,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "arity-ceil(1.5,1)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "ceil(1.5,1)",
+    "t": 4,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "arity-sign()",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sign()",
+    "t": 4,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "arity-min()",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "min()",
+    "t": 4,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "arity-max()",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "max()",
+    "t": 4,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "arity-sqr(2,3)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sqr(2,3)",
+    "t": 4,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "arity-log2(8,2)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "log2(8,2)",
+    "t": 4,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "arity-abs(,)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "abs(,)",
+    "t": 4,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin reads an omitted argument as 0; Argos refuses the formula"
+   }
+  },
+  {
+   "id": "arity-max(1,)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "max(1,)",
+    "t": 4,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "arity-max(,1)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "max(,1)",
+    "t": 4,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin reads an omitted argument as 0; Argos refuses the formula"
+   }
+  },
+  {
+   "id": "arity-pow(,2)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "pow(,2)",
+    "t": 4,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "arity-pow(2,)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "pow(2,)",
+    "t": 4,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 3;",
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 3,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "nint-review0.49999999999999994",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "nint(0.49999999999999994)",
+    "t": 6,
+    "n": 8
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "nint-review-0.49999999999999994",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "nint(-0.49999999999999994)",
+    "t": 6,
+    "n": 8
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "nint-review0.4999999999999999",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "nint(0.4999999999999999)",
+    "t": 6,
+    "n": 8
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "nint-review1.4999999999999998",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "nint(1.4999999999999998)",
+    "t": 6,
+    "n": 8
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "nint-review2.4999999999999996",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "nint(2.4999999999999996)",
+    "t": 6,
+    "n": 8
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "nint-review0.5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "nint(0.5)",
+    "t": 6,
+    "n": 8
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "nint-review-0.5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "nint(-0.5)",
+    "t": 6,
+    "n": 8
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "nint-review-2.5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "nint(-2.5)",
+    "t": 6,
+    "n": 8
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "nint-review4503599627370497",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "nint(4503599627370497)",
+    "t": 6,
+    "n": 8
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "nint-review3e9",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "nint(3e9)",
+    "t": 6,
+    "n": 8
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "nint-review-3e9",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "nint(-3e9)",
+    "t": 6,
+    "n": 8
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "nint-review2147483647.6",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "nint(2147483647.6)",
+    "t": 6,
+    "n": 8
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "nint-review-2147483648.6",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "nint(-2147483648.6)",
+    "t": 6,
+    "n": 8
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "round-review0.49999999999999994",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "round(0.49999999999999994)",
+    "t": 6,
+    "n": 8
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "int-review3e9",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "int(3e9)",
+    "t": 6,
+    "n": 8
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  }
+ ]
+}

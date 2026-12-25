@@ -94,7 +94,7 @@ fn acceptance(a: AnalyzeTool) -> Result<()> {
         unreachable!("called for the acceptance tool only");
     };
     let spec = argos_core::analysis::AcceptanceSpec { aql, ltpd, alpha, beta, plan: n.zip(c), lot };
-    let mut project = Project::new();
+    let mut project = Project::made_now();
     let report = project.acceptance_sampling(&spec)?;
     let book = project.workbook(report.book).expect("just added");
     let plan = &book.sheets[0];
@@ -123,7 +123,7 @@ pub fn analyze(a: AnalyzeArgs) -> Result<()> {
     let mut project = if is_project(&target.input) {
         load_project(&target.input)?
     } else {
-        let mut p = Project::new();
+        let mut p = Project::made_now();
         p.adopt_workbook(read_data_file(&target.input, &crate::commands::read_settings(&target.read)?)?.workbook);
         p
     };

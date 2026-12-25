@@ -54,6 +54,8 @@ pub struct OpjImport {
     /// The folders directly under the root folder of the project, with the windows each lists by
     /// name. Windows that no folder lists are in the root.
     pub folders: Vec<OpjFolder>,
+    /// The root folder's dates, Created and Modified.
+    pub root_dates: (Option<f64>, Option<f64>),
     /// Plain-English notes about what was skipped or could not be read.
     pub warnings: Vec<String>,
     /// The Comments (Window Properties) of the windows, by window name (T283).
@@ -66,9 +68,12 @@ pub struct OpjImport {
 }
 
 /// A folder of the project explorer as the file lists it.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct OpjFolder {
     pub name: String,
+    /// The folder's dates as the file keeps them (Folder Properties, T100).
+    pub created: Option<f64>,
+    pub modified: Option<f64>,
     /// Names of the windows in this folder (workbooks, graphs and Notes windows that were imported).
     pub windows: Vec<String>,
     pub folders: Vec<OpjFolder>,
@@ -153,6 +158,7 @@ impl OpjImport {
             by_name.insert(name, id);
         }
         project.root.folders = self.folders.iter().map(|f| f.to_core(&by_name)).collect();
+        (project.root.created, project.root.modified) = self.root_dates;
         for (name, text) in &self.comments {
             if let Some(id) = by_name.get(name) {
                 project.set_window_comments(*id, text);
@@ -168,6 +174,8 @@ impl OpjFolder {
         argos_core::project::Folder {
             name: self.name.clone(),
             folders: self.folders.iter().map(|f| f.to_core(by_name)).collect(),
+            created: self.created,
+            modified: self.modified,
             windows: self.windows.iter().filter_map(|n| by_name.get(n).copied()).collect(),
             ..Default::default()
         }
@@ -540,7 +548,19 @@ pub(crate) fn build<V: Values>(
     }
     let comments =
         windows.iter().filter(|w| !w.comments.is_empty()).map(|w| (w.name.clone(), w.comments.clone())).collect();
-    Ok(OpjImport { workbooks, graphs, version, signature, folders, warnings: b.warnings, comments, notes, matrices })
+    let root_dates = tail.root.as_ref().map_or((None, None), |root| (root.created, root.modified));
+    Ok(OpjImport {
+        workbooks,
+        graphs,
+        version,
+        signature,
+        folders,
+        root_dates,
+        warnings: b.warnings,
+        comments,
+        notes,
+        matrices,
+    })
 }
 
 /// The version number stored in the header block, as `9.3`.
@@ -985,7 +1005,13 @@ fn folder_list(
             let mut names: Vec<String> =
                 f.windows.iter().filter_map(|&i| windows.get(i)).map(|w| w.name.clone()).collect();
             names.extend(f.notes.iter().filter_map(|&i| notes.get(i)?.as_ref()).map(|n| n.name.clone()));
-            OpjFolder { name: f.name.clone(), windows: names, folders: folder_list(&f.folders, windows, notes) }
+            OpjFolder {
+                name: f.name.clone(),
+                created: f.created,
+                modified: f.modified,
+                windows: names,
+                folders: folder_list(&f.folders, windows, notes),
+            }
         })
         .collect()
 }

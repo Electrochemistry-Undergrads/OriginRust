@@ -252,6 +252,8 @@ fn new_project_replaces_the_document_and_clears_the_history() {
     ok(&c.call("new_project", json!({})));
     assert!(c.doc.undo_label().is_none());
     assert_eq!(c.doc.project().workbooks().count(), 0);
+    let root = &c.doc.project().root;
+    assert!(root.created.is_some() && root.modified >= root.created, "{root:?}");
     assert_eq!(c.doc.generation(), 1);
     assert!(c.session.suggested.is_empty());
 }
@@ -637,7 +639,9 @@ fn the_headless_server_and_the_executor_give_the_same_results() {
         assert_eq!(a["isError"], false, "step {i} {tool}: {a}");
         assert_eq!(a, b, "step {i} {tool}");
     }
-    assert_eq!(s.project(), c.doc.project());
+    // The two were made at different moments, so their folders carry different dates.
+    assert!(s.project().root.created.is_some() && c.doc.project().root.modified.is_some());
+    assert_eq!(s.project().without_folder_dates(), c.doc.project().without_folder_dates());
     assert!(d.root.join("out.xlsx").exists(), "an extension-less xlsx export is written as .xlsx");
 
     clean(&d);
@@ -647,7 +651,7 @@ fn the_headless_server_and_the_executor_give_the_same_results() {
     for (i, ((tool, _), (x, y))) in script.iter().zip(first.iter().zip(&third)).enumerate() {
         assert_eq!(x, y, "attached, step {i} {tool}");
     }
-    assert_eq!(s.project(), a.doc.project());
+    assert_eq!(s.project().without_folder_dates(), a.doc.project().without_folder_dates());
     assert_eq!(d.names().iter().filter(|n| n.contains("tmp")).count(), 0, "{:?}", d.names());
 }
 

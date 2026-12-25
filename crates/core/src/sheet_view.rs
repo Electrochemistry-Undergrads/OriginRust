@@ -5,6 +5,7 @@
 //! corner menu"): a new sheet has Long Name, Units, Comments, F(x)=, Row Labels, both headers and both
 //! grids ticked. The switches belong to the sheet.
 
+use crate::format::NumberFormat;
 use crate::{Column, Worksheet};
 use serde::{Deserialize, Serialize};
 use std::num::NonZeroU32;
@@ -19,6 +20,8 @@ pub enum ViewSwitch {
     SamplingInterval,
     /// The Sparklines row (T175): a small line of the values of each column marked for one.
     Sparklines,
+    /// The Filter row (T92): the worksheet filter's condition under the columns it reads.
+    Filter,
     /// The titles ("Long Name", "Units", ...) to the left of the label rows.
     RowLabels,
     ColumnHeader,
@@ -46,6 +49,7 @@ impl ViewSwitch {
             ViewSwitch::Formula => "F(x)=",
             ViewSwitch::SamplingInterval => "Sampling Interval",
             ViewSwitch::Sparklines => "Sparklines",
+            ViewSwitch::Filter => "Filter",
             ViewSwitch::RowLabels => "Row Labels for Column Label Rows",
             ViewSwitch::ColumnHeader => "Column Header",
             ViewSwitch::RowHeader => "Row Header",
@@ -173,6 +177,9 @@ pub struct SheetView {
     /// The Categories row (T187); off on a new sheet.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub categories: bool,
+    /// The Filter row (T92); off on a new sheet.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub filter_row: bool,
     /// None uses Argos's original grid and print defaults (T59).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub show_missing_as_blank: Option<bool>,
@@ -211,6 +218,7 @@ impl Default for SheetView {
             row_grid: true,
             page_breaks: false,
             categories: false,
+            filter_row: false,
             show_missing_as_blank: None,
             allocated_rows: None,
             auto_add_rows: None,
@@ -234,7 +242,12 @@ impl SheetView {
 
     /// The presented value of a data cell. Literal text survives a missing-value display change.
     pub fn data_text(&self, column: &Column, row: usize, blank_by_default: bool) -> String {
-        let text = column.shown_text(row);
+        self.data_text_as(column, row, column.format, blank_by_default)
+    }
+
+    /// [`SheetView::data_text`] with another number format (a cell's own format).
+    pub fn data_text_as(&self, column: &Column, row: usize, format: NumberFormat, blank_by_default: bool) -> String {
+        let text = column.shown_text_as(row, format);
         if self.show_missing_as_blank.unwrap_or(blank_by_default)
             && text == "--"
             && column.data.is_numeric()
@@ -254,6 +267,7 @@ impl SheetView {
             ViewSwitch::Formula => &mut self.formula,
             ViewSwitch::SamplingInterval => return None,
             ViewSwitch::Sparklines => &mut self.sparklines,
+            ViewSwitch::Filter => &mut self.filter_row,
             ViewSwitch::RowLabels => &mut self.row_labels,
             ViewSwitch::ColumnHeader => &mut self.column_header,
             ViewSwitch::RowHeader => &mut self.row_header,

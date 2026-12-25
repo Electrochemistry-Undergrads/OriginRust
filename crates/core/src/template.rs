@@ -1359,6 +1359,7 @@ fn general(id: WindowId, name: &str, kind: PlotKind) -> Graph {
             background_style: BackgroundStyle::default(),
             border: Default::default(),
             element_scale: LayerElementScale::default(),
+            link_options: Default::default(),
             group_style: GroupStyle::default(),
             display: LayerDisplay::default(),
             xy_ratio: None,
@@ -1568,6 +1569,7 @@ fn marginal(id: WindowId, name: &str, kind: PlotKind) -> Graph {
     }
     let base = right_y_layer(scatter, 0);
     let margin = |mut l: Layer, frame: Frame, x_shared: bool| {
+        l.link_options = Default::default();
         l.frame = frame;
         l.default_kind = kind;
         l.link = Some(LayerLink {
@@ -1897,6 +1899,8 @@ pub fn right_y_layer(parent: &Layer, parent_index: usize) -> Layer {
         l.y_axis.show_tick_labels = true;
     }
     l.link = Some(LayerLink { parent: parent_index, x: ScaleLink::Straight, y: ScaleLink::None });
+    // As Origin's double-Y template: dragging the right Y layer takes its parent along.
+    l.link_options = crate::graph::LinkOptions { reposition_parent: true, ..Default::default() };
     // The parent's background and border already cover the frame; copying them would hide its plots.
     l.background = None;
     l.background_style = BackgroundStyle::default();

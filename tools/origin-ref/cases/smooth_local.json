@@ -1,0 +1,533 @@
+{
+ "suite": "smooth_local",
+ "about": "smooth methods lw (Lowess), le (Loess) and bm (binomial). Port of tools/origin-ref/smooth-local-suite1.labtalk.txt and -suite2 and origin_smooth_local.rs. Book s1: x = 0.1 i, y = sin x + 0.3 cos 7x + 0.05 x^2 (101 points); s2: x = i^1.3/10, y = sin x + 0.3 cos 3x + 0.02 x^2 (i = 1..100), s2nan the same with row 20 missing. Origin gets the Y column with the first column as its X (iy:=col(B)); Argos gets the same x. The old test compared 8 to 12 sample rows of each column, now the whole column; tolerance 1e-10 relative to max(1, |y|). The old test also checked that polynomial order, weighting and boundary do not change Lowess (s1_lw_0.2 against s1_lw_0.2_poly1, both compared with Origin here).",
+ "profiles": {
+  "smooth": {
+   "origin": [
+    "smooth iy:=col({y}) {opts} oy:=col(3);"
+   ],
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "y": {
+     "col": 2,
+     "row": 0,
+     "n": "n"
+    }
+   }
+  },
+  "smooth_xy": {
+   "origin": [
+    "smooth iy:=(col({x}),col({y})) {opts} oy:=col(3);"
+   ],
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "y": {
+     "col": 2,
+     "row": 0,
+     "n": "n"
+    }
+   }
+  }
+ },
+ "books": {
+  "s1": {
+   "A": {
+    "expr": "i*0.1",
+    "i": [
+     0,
+     100
+    ]
+   },
+   "B": {
+    "expr": "(lambda x: sin(x)+0.3*cos(7.0*x)+0.05*x*x)(i*0.1)",
+    "i": [
+     0,
+     100
+    ]
+   }
+  },
+  "s2": {
+   "A": {
+    "expr": "i**1.3/10",
+    "i": [
+     1,
+     100
+    ]
+   },
+   "B": {
+    "expr": "(lambda x: sin(x)+0.3*cos(3.0*x)+0.02*x*x)(i**1.3/10)",
+    "i": [
+     1,
+     100
+    ]
+   }
+  },
+  "s2nan": {
+   "A": {
+    "expr": "i**1.3/10",
+    "i": [
+     1,
+     100
+    ]
+   },
+   "B": {
+    "expr": "None if i==20 else (lambda x: sin(x)+0.3*cos(3.0*x)+0.02*x*x)(i**1.3/10)",
+    "i": [
+     1,
+     100
+    ]
+   }
+  }
+ },
+ "cases": [
+  {
+   "id": "s1_lw_def",
+   "tool": "smooth",
+   "book": "s1",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 101,
+    "opts": "method:=lw"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "s1_lw_0.2",
+   "tool": "smooth",
+   "book": "s1",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 101,
+    "opts": "method:=lw span:=0.2"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "s1_le_def",
+   "tool": "smooth",
+   "book": "s1",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 101,
+    "opts": "method:=le"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "s1_le_0.2",
+   "tool": "smooth",
+   "book": "s1",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 101,
+    "opts": "method:=le span:=0.2"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "s1_bm_5",
+   "tool": "smooth",
+   "book": "s1",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 101,
+    "opts": "method:=bm npts:=5"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "s1_bm_9",
+   "tool": "smooth",
+   "book": "s1",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 101,
+    "opts": "method:=bm npts:=9"
+   },
+   "note": "not in the old test: npts has no effect on the binomial filter (the old test used order 1 only for npts 5)",
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "s1_lw_0.2_poly1",
+   "tool": "smooth",
+   "book": "s1",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 101,
+    "opts": "method:=lw span:=0.2 poly:=1"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "s1_bm_5_reflect",
+   "tool": "smooth",
+   "book": "s1",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 101,
+    "opts": "method:=bm npts:=5 boundary:=reflect"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "s2_lw_0.2",
+   "tool": "smooth",
+   "book": "s2",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 100,
+    "opts": "method:=lw span:=0.2"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "s2_le_0.2",
+   "tool": "smooth",
+   "book": "s2",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 100,
+    "opts": "method:=le span:=0.2"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "s2_lw_0.255",
+   "tool": "smooth",
+   "book": "s2",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 100,
+    "opts": "method:=lw span:=0.255"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "s2_le_1",
+   "tool": "smooth",
+   "book": "s2",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 100,
+    "opts": "method:=le span:=1"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "s2_lw_0.05",
+   "tool": "smooth",
+   "book": "s2",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 100,
+    "opts": "method:=lw span:=0.05"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "s2_lw_7pts",
+   "tool": "smooth",
+   "book": "s2",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 100,
+    "opts": "method:=lw span:=0.2 prop:=0 npts:=7"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "s2_le_7pts",
+   "tool": "smooth",
+   "book": "s2",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 100,
+    "opts": "method:=le span:=0.2 prop:=0 npts:=7"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "s2_lw_20pts",
+   "tool": "smooth",
+   "book": "s2",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 100,
+    "opts": "method:=lw span:=0.2 prop:=0 npts:=20"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "s2_lw_0.01",
+   "tool": "smooth",
+   "book": "s2",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 100,
+    "opts": "method:=lw span:=0.01"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "s2_lw_missing",
+   "tool": "smooth",
+   "book": "s2nan",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 100,
+    "opts": "method:=lw span:=0.2"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "s2_bm2_missing",
+   "tool": "smooth",
+   "book": "s2nan",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 100,
+    "opts": "method:=bm order:=2"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "s2_bm2_reflect",
+   "tool": "smooth",
+   "book": "s2",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 100,
+    "opts": "method:=bm order:=2 boundary:=reflect"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "s2_bm3_periodic",
+   "tool": "smooth",
+   "book": "s2",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 100,
+    "opts": "method:=bm order:=3 boundary:=periodic"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "s2_bm3_repeat",
+   "tool": "smooth",
+   "book": "s2",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 100,
+    "opts": "method:=bm order:=3 boundary:=repeat"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "s2_bm3_extrap",
+   "tool": "smooth",
+   "book": "s2",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 100,
+    "opts": "method:=bm order:=3 boundary:=extrap"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "s2_bm5",
+   "tool": "smooth",
+   "book": "s2",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 100,
+    "opts": "method:=bm order:=5"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "s2_bm50",
+   "tool": "smooth",
+   "book": "s2",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 100,
+    "opts": "method:=bm order:=50"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "s2_bm3_reflect",
+   "tool": "smooth",
+   "book": "s2",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 100,
+    "opts": "method:=bm order:=3 boundary:=reflect"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  }
+ ]
+}

@@ -143,7 +143,7 @@ pub fn fit(a: FitArgs) -> Result<()> {
     let mut project = if is_project(input) {
         load_project(input)?
     } else {
-        let mut p = Project::new();
+        let mut p = Project::made_now();
         p.adopt_workbook(read_data_file(input, &read_settings(&a.read)?)?.workbook);
         p
     };
@@ -304,7 +304,7 @@ fn print_best_subsets(o: &argos_core::fitting::BestSubsetOutcome) {
 
 fn print_ranking(o: &argos_core::fitting::RankOutcome) {
     let head =
-        ["Rank", "Function", "Parameters", "RSS", "AICc", "AICc delta", "Weight", "BIC"].map(String::from).to_vec();
+        ["Rank", "Function", "Parameters", "RSS", "AIC", "AIC delta", "Weight", "BIC"].map(String::from).to_vec();
     let mut table = vec![head];
     for (i, r) in o.ranking.iter().enumerate() {
         table.push(vec![

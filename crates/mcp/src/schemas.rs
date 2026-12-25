@@ -144,6 +144,20 @@ fn style_schema() -> Value {
             ("kde_y_min", n("2D kernel density: lowest Y of the grid.")),
             ("kde_y_max", n("2D kernel density: highest Y of the grid.")),
             ("kde_matrix", t("boolean", "2D kernel density: also put the density into a new matrix book.")),
+            ("wind_sectors", t("integer", "Wind Rose - Raw Data: number of direction sectors, 2 to 360 (default 16).")),
+            ("wind_labels", t("integer", "Wind roses: 4, 8 or 16 compass names (default 16).")),
+            ("wind_spoke", t("string", "Wind roses: sector (default) or paddle.")),
+            ("wind_min", n("Wind roses: minimum speed, where the first band starts (default 0).")),
+            ("wind_max", n("Wind roses: maximum speed, where the open band starts (default automatic).")),
+            ("wind_increment", n("Wind roses: width of the speed bands (default automatic).")),
+            (
+                "wind_ends",
+                t("string", "Wind roses: upper ends of the speed bands instead of a width, e.g. \"2 5 10\"."),
+            ),
+            ("wind_calm_circle", t("boolean", "Wind roses: an empty circle in the middle with the number of calms.")),
+            ("wind_to", t("boolean", "Wind roses: directions are where the wind blows to (default: from).")),
+            ("wind_percent", t("boolean", "Wind roses: percent of all records instead of counts.")),
+            ("wind_subtotal", t("boolean", "Wind roses: list each speed band's total in the WindRose sheet.")),
             (
                 "treemap_layout",
                 t(

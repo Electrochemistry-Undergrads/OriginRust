@@ -441,7 +441,7 @@ The page also gives the rule of the unweighted percentiles, "Empirical Distribut
 measured above for the quartiles, and what Argos applies to any p. Until T763 a whole `n p` with a rounding error
 (100 values, P7: 7.000000000000001) lost its average.
 
-**Measured** (suites `colstats_all`, 126 cases, and `rowstats_all`, 5 cases, `tools/origin-ref/colstats-ref.c`): Origin's
+**Measured** (suites `colstats_all`, 135 cases, and `rowstats_all`, 5 cases, `tools/origin-ref/colstats-ref.c`): Origin's
 public statistics functions (`ocmath_basic_summary_stats`, `ocmath_opt_summary_stats`, `ocmath_percentiles`,
 `ocmath_row_desc_stats_ex`), **not the dialog itself**. They have no harmonic mean, median absolute deviation or robust
 CV. Where Argos keeps its own number (`known` in the suites): Origin's t quantile of the confidence limits is up to 5e-4

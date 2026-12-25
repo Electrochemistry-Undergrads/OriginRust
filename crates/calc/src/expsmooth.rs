@@ -189,7 +189,11 @@ impl std::fmt::Display for SmoothError {
                  one more than a period, and not more than the series has"
             ),
             SmoothError::NoSeason => f.write_str("these initial states need a model with a season"),
-            SmoothError::BadConfidence(v) => write!(f, "the confidence level must lie between 0 and 1 (got {v})"),
+            // The level is a fraction here and a percentage wherever it is typed.
+            SmoothError::BadConfidence(v) => {
+                let percent = (v * 1e11).round() / 1e9;
+                write!(f, "the confidence level must lie between 0 and 100 % (got {percent})")
+            }
         }
     }
 }

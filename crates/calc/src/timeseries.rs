@@ -7,7 +7,7 @@
 //! and scipy (`tools/timeseries-ref.py`). Time is the position `1..=n` of the value in the series, never its X.
 
 use crate::arima::{ArimaOrder, Method, fit_with};
-use crate::decompose::{DecomposeError, DecomposeModel, detrended_by_moving_average};
+use crate::decompose::{DecomposeError, DecomposeModel, detrended_by_moving_average, snap};
 use crate::tails::beta_cdf;
 use crate::util::{centred, flat, largest, mean, rounding_at};
 
@@ -333,16 +333,33 @@ struct LogisticPoint {
     bend: [[f64; 3]; 3],
 }
 
-/// Past this exponent the curve is 0 beside the data, and its powers would leave the range of numbers.
+/// Past `b e^x = e^300` the curve is 0 beside the data.
 const STEEPEST: f64 = 300.0;
+/// The largest `x` whose `e^x` is still squared in the normal equations.
+const LARGEST_EXPONENT: f64 = 345.0;
 
-/// `None` where the curve has a pole among the data.
+/// The curve of [`Logistic::at`] and its derivatives at every value. The exponent is never cut: that would be another
+/// curve, with a second level. `None` where the curve has a pole among the data, or where `p` would have to count from
+/// another time to be worked with ([`from_its_turn`]).
 fn logistic_at(z: &[f64], u: &[f64], p: [f64; 3], form: LogisticForm) -> Option<LogisticPoint> {
     let mut rest = Vec::with_capacity(z.len());
     let mut jac = Vec::with_capacity(z.len());
     let mut bend = [[0.0; 3]; 3];
     for (v, u) in z.iter().zip(u) {
-        let x = (p[2] * u).min(STEEPEST);
+        let x = p[2] * u;
+        if x > STEEPEST && x + p[1].abs().ln() > STEEPEST {
+            // The second term (with its sign in the slight form) is beyond the data.
+            let sign = if form == LogisticForm::Steep { p[1] } else { p[1] * p[2] };
+            if sign <= 0.0 {
+                return None;
+            }
+            rest.push(*v);
+            jac.push([0.0; 3]);
+            continue;
+        }
+        if x > LARGEST_EXPONENT {
+            return None;
+        }
         let e = x.exp();
         // `d = p0 + p1 g`, with `g` and its two derivatives in the rate.
         let (g, dg, ddg) = match form {
@@ -404,6 +421,17 @@ struct Candidate {
     origin: f64,
 }
 
+/// `p` of the steep form, counted from a time near its turn where `b` there is far from 1: `b` then never has to
+/// balance a huge power. The curve is the same.
+fn from_its_turn(c: Candidate) -> Candidate {
+    let [a, b, r] = c.p;
+    let shift = b.abs().ln() / r;
+    if b == 0.0 || !shift.is_finite() || (r * shift).abs() <= 200.0 {
+        return c;
+    }
+    Candidate { p: [a, b.signum(), r], origin: c.origin - shift, ..c }
+}
+
 /// Nonlinear least squares of the logistic curve: for a grid of rates the other two coefficients come from a weighted
 /// straight line through `1 / y`; Levenberg-Marquardt goes on from the best of them of each kind. The exponential counts
 /// from the middle of the series, and also from the time of its sharpest step, for the turn of a long series.
@@ -419,9 +447,14 @@ fn logistic(y: &[f64]) -> Result<Logistic, SeriesError> {
     let half = u[n - 1];
     let step = step_time(&z, &u);
     let from = |origin: f64| -> Vec<f64> { u.iter().map(|u| u - origin).collect() };
-    // The best start of each direction and origin among slight, moderate, steep and very steep bends: they can lead to
-    // different optima.
-    let mut starts: [Option<Candidate>; 16] = [None; 16];
+    // The level on each side of the step.
+    let sides = {
+        let before = u.iter().take_while(|u| **u < step).count().clamp(1, n - 1);
+        [mean(&z[..before]), mean(&z[before..])]
+    };
+    // The best start of each direction and kind among slight, moderate, steep and very steep bends: they can lead to
+    // different optima. The kinds are the straight line from the middle and from the step, and a turn at the step.
+    let mut starts: [Option<Candidate>; 24] = [None; 24];
     for (which, origin) in [0.0, step].into_iter().enumerate() {
         let v = from(origin);
         // From a curve that hardly bends over the series to one that is a step between two of its values.
@@ -431,21 +464,31 @@ fn logistic(y: &[f64]) -> Result<Logistic, SeriesError> {
                 break;
             }
             for r in [rate, -rate] {
-                // 1/z = a + b e, weighted by z^4: an error of z is one of z^-2 as large in 1/z.
+                // 1/z = a + b e, weighted by z^4: an error of z is one of z^-2 as large in 1/z. Values where the power
+                // is out of range have no say.
                 let e: Vec<f64> = v.iter().map(|v| (r * v).min(STEEPEST).exp()).collect();
-                let w: Vec<f64> = z.iter().map(|z| z.powi(4)).collect();
+                let w: Vec<f64> =
+                    z.iter().zip(&v).map(|(z, v)| if r * v > STEEPEST { 0.0 } else { z.powi(4) }).collect();
                 let sw: f64 = w.iter().sum();
                 let of = |g: &dyn Fn(usize) -> f64| (0..n).map(|i| w[i] * g(i)).sum::<f64>() / sw;
                 let (me, mq) = (of(&|i| e[i]), of(&|i| 1.0 / z[i]));
                 let see = of(&|i| (e[i] - me).powi(2));
                 let b = of(&|i| (e[i] - me) * (1.0 / z[i] - mq)) / see;
-                let p = [mq - b * me, b, r];
-                if let Some(at) = logistic_at(&z, &v, p, LogisticForm::Steep) {
-                    let group = [1.0, 5.0, 55.0].iter().filter(|v| rate * half > **v).count();
-                    let slot = &mut starts[8 * which + 2 * group + usize::from(r < 0.0)];
-                    if slot.is_none_or(|s| at.ss < s.ss) {
-                        *slot = Some(Candidate { ss: at.ss, p, origin });
+                let group = [1.0, 5.0, 55.0].iter().filter(|v| rate * half > **v).count();
+                let mut keep = |kind: usize, p: [f64; 3]| {
+                    if let Some(at) = logistic_at(&z, &v, p, LogisticForm::Steep) {
+                        let slot = &mut starts[8 * kind + 2 * group + usize::from(r < 0.0)];
+                        if slot.is_none_or(|s| at.ss < s.ss) {
+                            *slot = Some(Candidate { ss: at.ss, p, origin });
+                        }
                     }
+                };
+                keep(which, [mq - b * me, b, r]);
+                // A rising curve (r < 0) has its upper level after the step, a falling one before it.
+                let upper = sides[usize::from(r < 0.0)];
+                if which == 1 && upper > 0.0 {
+                    keep(2, [0.5 / upper, 0.5 / upper, r]);
+                    keep(2, [1.0 / upper, 1.0 / upper, r]);
                 }
             }
         }
@@ -454,6 +497,7 @@ fn logistic(y: &[f64]) -> Result<Logistic, SeriesError> {
     // The others creep along a curve that hardly bends, far above the best.
     let search = |c: Candidate, newton: bool| {
         let steps = if newton { 400 } else { 100 };
+        let c = if c.p[2].abs() * half < 2.0 { c } else { from_its_turn(c) };
         let v = from(c.origin);
         let [a, b, r] = c.p;
         let (ss, p, settled) = if r.abs() * half < 2.0 {
@@ -480,10 +524,10 @@ fn logistic(y: &[f64]) -> Result<Logistic, SeriesError> {
         })
         .filter(|c| !is_step(c))
         .min_by(|a, b| a.ss.total_cmp(&b.ss));
-    let Candidate { ss, p, origin } = best.ok_or(SeriesError::NoLogistic)?;
+    let Candidate { ss, p, origin } = from_its_turn(best.ok_or(SeriesError::NoLogistic)?);
     let v = from(origin);
     // A rate that goes to 0, or a second term that is lost beside the first, is another curve than this one.
-    let end = |v: f64| (p[2] * v).min(STEEPEST).exp();
+    let end = |v: f64| (p[2] * v).exp();
     let turn = p[1].abs() * (end(v[n - 1]) - end(v[0])).abs();
     if p[2].abs() * half < 1e-3 || turn < 1e-9 * p[0].abs() {
         return Err(SeriesError::NoLogistic);
@@ -624,6 +668,10 @@ pub fn decompose_line(
     }
     let level = mean(&indices);
     indices.iter_mut().for_each(|v| if additive { *v -= level } else { *v /= level });
+    let size = largest(y);
+    if additive {
+        snap(&mut indices, 0.0, size);
+    }
     let join = |t: f64, i: usize| if additive { t + indices[i % m] } else { t * indices[i % m] };
     let adjusted: Vec<f64> =
         y.iter().enumerate().map(|(i, v)| if additive { v - indices[i % m] } else { v / indices[i % m] }).collect();
@@ -638,13 +686,17 @@ pub fn decompose_line(
     let fitted: Vec<f64> = (0..n).map(|i| join(trend[i], i)).collect();
     let accuracy = accuracy(y, &fitted);
     let exact = accuracy.msd == 0.0;
-    let residual = y.iter().zip(&fitted).map(|(v, f)| if exact { 0.0 } else { v - f }).collect();
-    let detrended: Vec<f64> = y
+    let mut residual: Vec<f64> = y.iter().zip(&fitted).map(|(v, f)| if exact { 0.0 } else { v - f }).collect();
+    snap(&mut residual, 0.0, size);
+    let mut detrended: Vec<f64> = y
         .iter()
         .zip(&trend)
         .map(|(v, t)| if additive { v - t } else { v / t })
         .map(|v| if v.is_finite() { v } else { f64::NAN })
         .collect();
+    if additive {
+        snap(&mut detrended, 0.0, size);
+    }
     let spreads: Vec<f64> = (0..m)
         .map(|k| {
             let v: Vec<f64> = detrended.iter().skip(k).step_by(m).copied().collect();

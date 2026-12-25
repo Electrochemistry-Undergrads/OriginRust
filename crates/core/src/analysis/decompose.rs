@@ -14,7 +14,7 @@ use super::timeseries::{
 use super::*;
 use crate::graph::{PlotKind, ScaleKind};
 pub use calc::decompose::DecomposeModel;
-use calc::decompose::{Decomposition, decompose};
+use calc::decompose::{Decomposition, decompose, snap};
 use calc::stl::{StlSpec, stl};
 use calc::timeseries::decompose_line;
 
@@ -209,12 +209,18 @@ pub(super) fn run(spec: &DecomposeSpec, inputs: &[Input<'_>]) -> Result<Output, 
             Some(o) => {
                 let s = stl(input.ys(), StlSpec { period: spec.period, seasonal: o.seasonal, robust: o.robust })
                     .map_err(|e| bad(e.to_string()))?;
-                let indices = (0..spec.period)
+                let mut indices: Vec<f64> = (0..spec.period)
                     .map(|k| {
                         let v: Vec<f64> = s.seasonal.iter().skip(k).step_by(spec.period).copied().collect();
                         v.iter().sum::<f64>() / v.len() as f64
                     })
                     .collect();
+                // Values that are the rounding of the data are 0.
+                let level = input.ys().iter().fold(0.0_f64, |m, v| m.max(v.abs()));
+                let (mut seasonal, mut residual) = (s.seasonal, s.residual);
+                snap(&mut indices, 0.0, level);
+                snap(&mut seasonal, 0.0, level);
+                snap(&mut residual, 0.0, level);
                 let method = format!(
                     "STL (seasonal smoother {}, trend {}, low-pass {}{})",
                     o.seasonal,
@@ -223,7 +229,7 @@ pub(super) fn run(spec: &DecomposeSpec, inputs: &[Input<'_>]) -> Result<Output, 
                     if o.robust { ", robust" } else { "" }
                 );
                 let weights = o.robust.then_some(s.weights);
-                (Decomposition { trend: s.trend, seasonal: s.seasonal, residual: s.residual, indices }, weights, method)
+                (Decomposition { trend: s.trend, seasonal, residual, indices }, weights, method)
             }
             None => (
                 decompose(input.ys(), spec.period, spec.model).map_err(|e| bad(e.to_string()))?,

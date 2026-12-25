@@ -2842,6 +2842,8 @@ fn exponential_smoothing_forecast_runs_from_the_command_line() {
     assert!(ok && out.contains("damped (phi 0.9)"), "{err} {out}");
     let (ok, _, err) = argos(&["analyze", "forecast", file, "--y", "v", "--model", "simple", "--damped"]);
     assert!(!ok && err.contains("damping factor"), "{err}");
+    let (ok, _, err) = argos(&["analyze", "forecast", file, "--y", "v", "--confidence", "150"]);
+    assert!(!ok && err.contains("between 0 and 100 % (got 150)"), "{err}");
     // The automatic model (T513).
     let (ok, out, err) =
         argos(&["analyze", "forecast", file, "--y", "v", "--model", "auto", "--period", "4", "--no-graph"]);
@@ -4458,4 +4460,25 @@ fn rowttest_writes_one_test_per_row() {
     assert!(!ok && err.contains("first group with --y"), "{err}");
     let (ok, _, err) = argos(&["analyze", "rowttest", file, "--y", "c1,c2", "--second", "t1,t2", "--show", "q"]);
     assert!(!ok && err.contains("unknown output"), "{err}");
+}
+
+/// An exact season prints no rounding noise where the index is 0 (T776).
+#[test]
+fn an_exact_season_prints_no_rounding_noise() {
+    let dir = scratch("decompose-exact");
+    let path = dir.join("season.csv");
+    let mut text = String::from("t,v\n");
+    for i in 0..24 {
+        let v = 100.0 + 3.0 * f64::from(i) + 10.0 * (std::f64::consts::TAU * f64::from(i) / 12.0).sin();
+        text.push_str(&format!("{i},{v}\n"));
+    }
+    std::fs::write(&path, text).unwrap();
+    let file = path.to_str().unwrap();
+    for method in [&[][..], &["--method", "classical"], &["--stl"]] {
+        let mut args = vec!["analyze", "decompose", file, "--y", "v", "--period", "12", "--no-graph"];
+        args.extend(method);
+        let (ok, out, err) = argos(&args);
+        assert!(ok, "{err}");
+        assert!(!out.contains("e-1"), "{method:?} {out}");
+    }
 }

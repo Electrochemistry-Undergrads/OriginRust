@@ -56,8 +56,12 @@ at its limit of 1, and the RMSE is 12.44 instead of 12.03. The multiplicative on
 - `crates/calc/tests/timeseries_reference.rs`: every option against numpy, scipy and statsmodels
   (`tools/timeseries-ref.py`), other units and offsets, exact data, refusals.
 - The older reference tests of both tools pass unchanged, for the forms they were written for.
-- The logistic search was compared with a multi-start scipy `least_squares` on 955 noisy series of 7 to 24 values: no
-  refusal, and 2 where scipy's optimum is lower (by under 6 %).
+- The logistic search was compared with a multi-start scipy `least_squares` on 246 noisy series of 300 to 5000 values
+  with lower levels of 0.05 to 0.2 and turns away from the middle: none worse. Of 287 noisy series of 7 to 59 values, 9
+  were worse or refused. Most have a best curve that is a step or hardly bends.
+- A step from 0.2 to 1.2, its mirror image and a noisy one match scipy (`timeseries_reference.rs`). The search once cut
+  the exponent at 300 and so fitted a curve with a second level.
+- Exact seasonal data give indices and residuals of exactly 0 where they are 0.
 - Tests of the sheets and graphs in `crates/core/src/analysis/`, of the command line in `crates/cli/tests/analyze.rs`, and
   of the windows in `crates/app/src/app/ui_tests/time_series.rs`.
 

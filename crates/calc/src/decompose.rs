@@ -9,6 +9,8 @@
 //! `seasonal_decompose` without trend extrapolation). Checked against numpy in
 //! `crates/calc/tests/decompose_reference.rs` (made by `tools/decompose-ref.py`).
 
+use crate::util::largest;
+
 /// Additive or multiplicative.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum DecomposeModel {
@@ -54,6 +56,16 @@ impl std::fmt::Display for DecomposeError {
 }
 
 impl std::error::Error for DecomposeError {}
+
+/// Sets the values that are `about` but for the rounding of data as large as `level` to `about`: a season or a
+/// residual of exact data would else be shown as noise like 1e-14.
+pub fn snap(values: &mut [f64], about: f64, level: f64) {
+    for v in values {
+        if (*v - about).abs() <= 16.0 * f64::EPSILON * level {
+            *v = about;
+        }
+    }
+}
 
 /// The centred moving average of `y` over a period of `m` points and `y` against it (the difference or the quotient);
 /// both are NaN for the first and last `floor(m / 2)` points.
@@ -118,13 +130,21 @@ pub fn decompose(y: &[f64], m: usize, model: DecomposeModel) -> Result<Decomposi
             DecomposeModel::Multiplicative => *v /= mean,
         }
     }
+    let level = largest(y);
+    if model == DecomposeModel::Additive {
+        snap(&mut indices, 0.0, level);
+    }
     let seasonal: Vec<f64> = (0..n).map(|i| indices[i % m]).collect();
-    let residual: Vec<f64> = (0..n)
+    let mut residual: Vec<f64> = (0..n)
         .map(|i| match model {
             DecomposeModel::Additive => y[i] - trend[i] - seasonal[i],
             DecomposeModel::Multiplicative => y[i] / (trend[i] * seasonal[i]),
         })
         .collect();
+    match model {
+        DecomposeModel::Additive => snap(&mut residual, 0.0, level),
+        DecomposeModel::Multiplicative => snap(&mut residual, 1.0, 1.0),
+    }
     Ok(Decomposition { trend, seasonal, residual, indices })
 }
 

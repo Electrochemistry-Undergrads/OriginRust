@@ -5,6 +5,7 @@
 mod fixtures;
 
 use argos_calc::decompose::DecomposeModel::{Additive, Multiplicative};
+use argos_calc::decompose::{DecomposeModel, decompose};
 use argos_calc::expsmooth::{
     Damping, Init, SeasonUpdate, SmoothError, SmoothModel, Smoothed, smooth_as, smooth_auto_as,
 };
@@ -245,6 +246,29 @@ fn a_logistic_curve_that_turns_fast_in_a_long_series_is_found() {
     assert!(((b1.se / b1.value) / (1000.5 * b2.se / b2.value) - 1.0).abs() < 0.01, "{t:?}");
 }
 
+/// A step from 0.2 to 1.2 away from the middle: no logistic curve has that lower level, so the best one is a slow turn
+/// through it. The sums of squares and `B2` are scipy's `least_squares`.
+#[test]
+fn a_logistic_curve_is_not_searched_with_a_second_level() {
+    let step: Vec<f64> =
+        (1..=600).map(|t| ((1.0 / (1.0 + (-(f64::from(t) - 186.3)).exp()) + 0.2) * 1e6).round() / 1e6).collect();
+    let mirrored: Vec<f64> = step.iter().rev().copied().collect();
+    let noisy: Vec<f64> = (1..=600)
+        .map(|t| {
+            let noise = 0.1 * (f64::from(t * 7919 % 1000) / 1000.0 - 0.5);
+            ((1.0 / (1.0 + (-0.525 * (f64::from(t) - 180.5)).exp()) + 0.2 + noise) * 1e6).round() / 1e6
+        })
+        .collect();
+    for (y, ss, b2) in
+        [(step, 7.209_112_70, 0.609_712), (mirrored, 7.209_112_70, 1.0 / 0.609_712), (noisy, 7.231_791_98, 0.781_281)]
+    {
+        let t = trend_analysis(&y, TrendModel::Logistic, 0).unwrap();
+        let got = t.accuracy.msd * y.len() as f64;
+        assert!((got - ss).abs() < 1e-6, "{got} against {ss}");
+        assert!((t.coefficients[2].value / b2 - 1.0).abs() < 1e-5, "{} against {b2}", t.coefficients[2].value);
+    }
+}
+
 #[test]
 fn exact_series_leave_no_noise() {
     // A line far from 0, a pattern on a line, a constant.
@@ -303,4 +327,20 @@ fn unusable_series_are_refused() {
     // The automatic choice passes over the models that cannot start this way.
     let a = smooth_auto_as(y, 4, 2, 0.95, Init::Detrended, SeasonUpdate::NewLevel).unwrap();
     assert_eq!(a.aics.len(), 4, "{:?}", a.aics);
+}
+
+/// An exact season has indices that are exactly 0 where the pattern is, in both additive methods.
+#[test]
+fn a_zero_seasonal_index_is_not_rounding_noise() {
+    let y: Vec<f64> = (0..24)
+        .map(|i| 100.0 + 3.0 * f64::from(i) + 10.0 * (std::f64::consts::TAU * f64::from(i) / 12.0).sin())
+        .collect();
+    let line = decompose_line(&y, 12, DecomposeModel::Additive, true, 0).unwrap();
+    let classical = decompose(&y, 12, DecomposeModel::Additive).unwrap();
+    for indices in [&line.indices, &classical.indices] {
+        assert_eq!((indices[0], indices[6]), (0.0, 0.0), "{indices:?}");
+    }
+    assert_eq!((line.accuracy.mad, line.accuracy.msd), (0.0, 0.0));
+    assert!(line.residual.iter().all(|v| *v == 0.0));
+    assert!(classical.residual.iter().all(|v| v.is_nan() || *v == 0.0));
 }

@@ -3173,6 +3173,9 @@ one with two outliers robustly, seasonal and trend at five points each to 1e-9: 
 `re-workspace/scratch/t480/stl_ref.py`, local only). Not built: smoother degrees other than 1, jumps (every point is
 fitted), trend extrapolation of the classical method.
 
+With exact data, seasonal indices, additive residuals and detrended values that are only the rounding of the data
+(within 16 machine epsilons of the largest value) are shown as 0, for all three methods.
+
 ## 41 Stationarity tests, ADF and KPSS (T372, Origin 2024b Time Series Analysis app; not measured)
 
 Origin's Time Series Analysis app (2024b Pro) is not part of Origin 2016, so this is Argos's own, with the conventions
@@ -3987,8 +3990,9 @@ Analysis)" page:
   measures are those of `y`, not of `ln y`.
 - Logistic `y = 1 / (B0 + B1 B2^t)`: nonlinear least squares of `y`, standard errors from the Jacobian. Levenberg-Marquardt
   goes on from the best slight, moderate and steep curve of a grid of rates, in both directions, and keeps the best
-  optimum. The exponential counts from the middle of the series and also from the time of its sharpest step, so that a
-  curve that turns fast in a long series is found. A slight bend is searched as `1 / (c + s (e^(r u) - 1) / r)`, `u` the
+  optimum. The exponential counts from the middle of the series, from the time of its sharpest step, or from a time near
+  the curve's own turn, so that a curve that turns fast in a long series is found. The exponent is never cut: the search
+  fits the curve that is reported, which has no lower level but 0. A slight bend is searched as `1 / (c + s (e^(r u) - 1) / r)`, `u` the
   time from the middle, the same curve with parameters that stay finite when `r` goes to 0. A search ends when a full
   step would take less than 1e-18 of the sum of squares off it, or the coefficients no longer move; one that has not
   after 100 steps and is still within twice the best goes on with the exact second derivatives, for up to 400 more. A

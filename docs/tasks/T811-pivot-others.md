@@ -35,7 +35,7 @@ tutorial (tutorials/pivot-table), texts and pictures:
 - A Mean, Minimum or Maximum over no data is missing, not infinite.
 
 Argos's own choices (the pages say nothing): the threshold itself stays; ties of Top N by label; a category without a
-value is small and sorts last; percent of a zero total is refused; the `udlabel` reading (it names the row, the row holds
+value is small in the percent modes, ranks last in Top N and sorts last; percent of a zero total is refused; the `udlabel` reading (it names the row, the row holds
 the column keys) and its default, the column source's Long Name.
 
 ## How it was checked
@@ -44,7 +44,8 @@ the column keys) and its default, the column source's Long Name.
   merge done by relabelling the records (`tools/pivot-combine-ref.py`).
 - `crates/core/src/pivot.rs`: the tutorial's structure with our numbers, extra values, ties and threshold, refusals,
   several row sources and the parameter row.
-- `crates/cli/tests/analyze.rs` and `crates/app/src/app/ui_tests/cond_format.rs` (typing into the window).
+- `crates/cli/tests/analyze.rs`, `crates/app/src/app/ui_tests/cond_format.rs` (typing into the window) and a test of the
+  MCP call in `crates/mcp/src/tools.rs`. Looked at screenshots of the window and of a result sheet.
 
 ## Left
 

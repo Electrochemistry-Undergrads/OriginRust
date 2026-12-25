@@ -2071,7 +2071,7 @@ tutorials/pivot-table):
   column source's Long Name (default), Short Name, Comments or Units, or a typed name.
 - Argos's own choices where the pages say nothing: a total exactly at the percent stays (rounding
   within 1e-12 of it too); ties at the Top N edge go by label, ascending; a category without a value
-  (Mean of nothing) is small; percent modes refuse when the total is zero (or a sum that cancels to
+  (Mean of nothing) is small in the percent modes and ranks last in Top N; percent modes refuse when the total is zero (or a sum that cancels to
   rounding noise) or missing; N must be a whole number of at least 1; a reference that is not a
   category is refused. The command line reads the whole sheet and refuses `--rows`, `--x-range` and `--y`.
 - CLI: `argos analyze pivot FILE --row A,B --column C --data D --method sum --combine column --mode

@@ -57,8 +57,8 @@ at its limit of 1, and the RMSE is 12.44 instead of 12.03. The multiplicative on
   (`tools/timeseries-ref.py`), other units and offsets, exact data, refusals.
 - The older reference tests of both tools pass unchanged, for the forms they were written for.
 - The logistic search was compared with a multi-start scipy `least_squares` on 246 noisy series of 300 to 5000 values
-  with lower levels of 0.05 to 0.2 and turns away from the middle: none worse. Of 287 noisy series of 7 to 59 values, 9
-  were worse or refused. Most have a best curve that is a step or hardly bends.
+  with lower levels of 0.05 to 0.2 and turns away from the middle: none worse. Of 273 noisy series of 7 to 59 values, 9
+  were worse (by up to 15 %) or refused where scipy gave a curve; 4 of those curves are steps or nearly straight.
 - A step from 0.2 to 1.2, its mirror image and a noisy one match scipy (`timeseries_reference.rs`). The search once cut
   the exponent at 300 and so fitted a curve with a second level.
 - Exact seasonal data give indices and residuals of exactly 0 where they are 0.

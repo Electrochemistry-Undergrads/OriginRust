@@ -21,6 +21,9 @@ menu place was measured.
 - Three rows of the picture on the Row t-tests page come out as printed there, within the rounding of its inputs.
 - A row gives the same numbers as the column t-test of the transposed data.
 - 20 000 rows of 8 columns run within the test's limit of 5 s.
+- Rows of constant numbers that are not exact in binary give empty cells, not a huge t; masked cells and row ranges are
+  left out.
+- A CLI test, a UI test that clicks both windows through the menu, and a picture of the two-sample window.
 
 ## What it does now
 

@@ -67,6 +67,7 @@ impl ControlChartState {
         ui.horizontal(|ui| {
             let label = ui.label("Chart");
             egui::ComboBox::from_id_salt("control_chart_type")
+                .height(460.0)
                 .width(180.0)
                 .selected_text(o.chart.name())
                 .show_ui(ui, |ui| {

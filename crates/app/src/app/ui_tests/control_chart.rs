@@ -51,7 +51,7 @@ fn the_control_chart_window_makes_an_xbar_r_chart_from_a_subgroup_column() {
 
 #[test]
 fn the_control_chart_window_offers_the_options_of_the_chosen_chart() {
-    let mut h = start(vec![csv_file("control-chart-imr", "one", "y\n1\n2\n1.5\n9\n1\n2\n1.4\n1.8\n")]);
+    let mut h = start(vec![csv_file("control-chart-imr", "one", "t,y\n1,1\n2,2\n3,1.5\n4,9\n5,1\n6,2\n7,1.4\n8,1.8\n")]);
     show_window(&mut h, "Book1 - one.csv");
     menu_path(&mut h, &["Statistics", "Control Chart..."]);
     assert!(has_label(&h, "Subgroup size") && !has_label(&h, "Length of moving range"));

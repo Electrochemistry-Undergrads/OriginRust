@@ -2402,7 +2402,7 @@ fn statistics_menu() -> Vec<Entry> {
                 item("Split-Plot Effects...", Cmd::Analyze(AnalysisKind::SplitPlotEffects)),
             ],
         ),
-        item("Co&ntrol Chart...", Cmd::Analyze(AnalysisKind::ControlChart)),
+        item("Control Char&t...", Cmd::Analyze(AnalysisKind::ControlChart)),
         item("Rar&e Event Chart (G/T)...", Cmd::Analyze(AnalysisKind::RareChart)),
         item("Process Capabilit&y...", Cmd::Analyze(AnalysisKind::Capability)),
         item("Sta&bility Study...", Cmd::Analyze(AnalysisKind::Stability)),

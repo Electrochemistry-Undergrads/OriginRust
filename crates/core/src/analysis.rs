@@ -72,7 +72,7 @@ pub use argos_calc::montecarlo::{
     parse_correlations as parse_monte_carlo_correlations, parse_input as parse_monte_carlo_input,
 };
 pub use argos_calc::quantreg::SeKind as QuantRegSe;
-pub use argos_calc::{AverageMethod, AverageOptions, CommonX, XRange};
+pub use argos_calc::{AVERAGE_TOLERANCE, AverageMethod, AverageOptions, CommonX, MergeSort, XRange};
 pub use argos_calc::{CwtWavelet, Wavelet, WaveletExtension};
 pub use argos_fit::simulate::Spacing as SimulateSpacing;
 pub use arima::ArimaSpec;
@@ -402,6 +402,9 @@ pub struct LevelCrossingSpec {
     pub index: CrossingIndex,
     /// Drop both crossings of a pair whose rows are closer than this (Origin's `pts`, 1: keep all).
     pub min_gap: usize,
+    /// Origin's Deadtime Points: every crossing within this many rows of the last kept one is ignored
+    /// (0 or 1: off). Above 1 it replaces the pairs of `min_gap`, which must not be larger.
+    pub deadtime: usize,
     /// Also write the direction, the row and the Y of each crossing (Origin's optional outputs);
     /// Origin's default writes only the X values.
     pub details: bool,
@@ -1395,6 +1398,8 @@ pub enum Tool {
     /// Analysis > Mathematics > XYZ Surface Area (T91, `docs/spec/analysis-tools.md` section 18): the columns are X, Y
     /// and Z, in this order; one row of results (area, points, triangles).
     XyzArea,
+    /// XYZ Trace Interpolation of three columns (X, Y, Z), Origin's `interpxyz`.
+    XyzTraceInterp(TraceInterpSpec),
     /// Analysis > Fitting > Simulate Surface (T91, `docs/spec/fitting.md` section 16): XYZ data of a surface fit function
     /// on a grid, with noise, as X, Y and Z columns on a new sheet. Reads no data.
     SimulateSurface(SimulateSurfaceSpec),
@@ -1557,11 +1562,12 @@ impl Tool {
             Tool::SplitPlotEffects(_) => "Split-plot effects",
             Tool::KaplanMeier(_) => "Kaplan-Meier estimator",
             Tool::GraphSummary(_) => "Graphical summary",
-            Tool::AverageCurves(_) => "Average multiple curves",
+            Tool::AverageCurves(_) => "Average/merge multiple curves",
             Tool::Intersect(_) => "Intersect",
             Tool::PolygonArea => "Polygon area",
             Tool::SimulateCurve(_) => "Simulate curve",
             Tool::XyzArea => "XYZ surface area",
+            Tool::XyzTraceInterp(_) => "XYZ trace interpolation",
             Tool::SimulateSurface(_) => "Simulate surface",
         }
     }
@@ -1667,11 +1673,13 @@ impl Tool {
             Tool::SplitPlotEffects(_) => "SplitEffects",
             Tool::KaplanMeier(_) => "KaplanMeier",
             Tool::GraphSummary(_) => "GraphSummary",
+            Tool::AverageCurves(s) if s.merge.is_some() => "MergeResult",
             Tool::AverageCurves(_) => "AverageResult",
             Tool::Intersect(_) => "Intersect",
             Tool::PolygonArea => "PolygonArea",
             Tool::SimulateCurve(_) => "Simulate",
             Tool::XyzArea => "XYZArea",
+            Tool::XyzTraceInterp(_) => "XYZTraceInterp",
             Tool::SimulateSurface(_) => "SimulateSurface",
             _ => "Result",
         }
@@ -3106,6 +3114,7 @@ mod timeseries;
 mod wavelet;
 mod weibullfit;
 mod western;
+mod xyz_trace;
 mod xyzarea;
 pub use acceptance::{AcceptanceOutput, AcceptanceSpec, acceptance_sampling};
 pub use argos_calc::{
@@ -3309,6 +3318,7 @@ impl Project {
                 | Tool::GraphSummary(_)
                 | Tool::SimulateCurve(_)
                 | Tool::XyzArea
+                | Tool::XyzTraceInterp(_)
                 | Tool::SimulateSurface(_)
         );
         // T587: Process Capability's subgroup ID column (the last chosen) is read on its own, as text or numbers.
@@ -3483,6 +3493,27 @@ impl Project {
                 let out = xyzarea::xyz_area(sheet, &request.columns, request.rows)?;
                 table = out.table;
                 notes = out.notes;
+            }
+            Tool::XyzTraceInterp(spec) => {
+                let made = xyz_trace::run(spec, sheet, &request.columns, request.rows)?;
+                // At the end of the input sheet, as the trace interpolation of a curve; "New sheet" makes one.
+                if *output == OutputTarget::NextToInput {
+                    for (designation, sc) in made {
+                        beside.push(NewColumn {
+                            after: request.columns[2],
+                            long_name: sc.long_name,
+                            units: sc.units,
+                            comments: sc.comments,
+                            data: match sc.data {
+                                ColumnData::Numeric(v) => std::sync::Arc::unwrap_or_clone(v),
+                                _ => Vec::new(),
+                            },
+                        });
+                        at_end.push((designation, None));
+                    }
+                } else {
+                    on_sheet.extend(made.into_iter().map(|(_, sc)| sc));
+                }
             }
             Tool::TTest(_)
             | Tool::VarTest(_)
@@ -4419,24 +4450,9 @@ impl Project {
                 wavelet::run_cwt(spec, &inputs, scales, &sshort, &mut on_sheet)?
             }
             Tool::TraceInterp(spec) => {
-                if spec.points < 2 {
-                    return Err(AnalysisError::BadOption(format!(
-                        "{} points are too few, a trace needs at least 2",
-                        spec.points
-                    )));
-                }
-                if spec.points > MAX_TRACE_POINTS {
-                    return Err(AnalysisError::BadOption(format!(
-                        "{} points are too many, the most is {MAX_TRACE_POINTS}",
-                        spec.points
-                    )));
-                }
+                xyz_trace::check_points(spec.points)?;
                 // Origin 2016's words in the comment (T326, measured with interp1trace method 0 to 2).
-                let word = match spec.method {
-                    TraceMethod::Linear => "Linear",
-                    TraceMethod::CubicSpline => "Spline",
-                    TraceMethod::CubicBSpline => "B-Spline",
-                };
+                let word = xyz_trace::method_word(spec.method);
                 // T326: as Origin, InterpolatedX1 (X) and InterpolatedY1 (Y) at the end of the input sheet,
                 // numbered on across inputs and runs; "New sheet" in the window still makes a sheet.
                 let in_sheet = *output == OutputTarget::NextToInput;
@@ -4514,9 +4530,18 @@ impl Project {
                 // the crossing X values, without units, written even when there is no crossing.
                 let level = spec.level;
                 let first_number = next_crossing_number(sheet);
+                if spec.deadtime > 1 && spec.min_gap > spec.deadtime {
+                    return Err(AnalysisError::BadOption(format!(
+                        "the duration ({}) must not be larger than the deadtime ({})",
+                        spec.min_gap, spec.deadtime
+                    )));
+                }
+                // With a deadtime every crossing is read and the deadtime rule replaces the pairs.
+                let gap = if spec.deadtime > 1 { 1 } else { spec.min_gap };
                 for (k, inp) in inputs.iter().enumerate() {
                     let n = first_number + k;
-                    let found = calc::level_crossings(inp.xs(), inp.ys(), level, spec.index, spec.min_gap);
+                    let found = calc::level_crossings(inp.xs(), inp.ys(), level, spec.index, gap);
+                    let found = calc::after_deadtime(found, spec.deadtime);
                     let column = |long_name: String, units: &str, comments: String, data: Vec<f64>| NewColumn {
                         after: inp.id,
                         long_name,
@@ -6720,7 +6745,8 @@ mod tests {
     #[test]
     fn level_crossing_writes_origins_crossing_column_beside_the_input() {
         let (mut p, book, _, ramp) = sample();
-        let spec = LevelCrossingSpec { level: 4.5, index: CrossingIndex::Nearest, min_gap: 1, details: false };
+        let spec =
+            LevelCrossingSpec { level: 4.5, index: CrossingIndex::Nearest, min_gap: 1, deadtime: 1, details: false };
         let r = p.analyze(&request(&[ramp], Tool::LevelCrossing(spec))).unwrap();
         assert!(r.new_sheet.is_none());
         let col = p.column(r.new_columns[0]).unwrap();

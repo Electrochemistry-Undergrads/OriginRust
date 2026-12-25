@@ -300,6 +300,11 @@ pub fn registry() -> Vec<ToolDesc> {
             needed("level", "number", "The Y level."),
             choice("row", "any", &["any", "left", "right"], "The row given for a crossing between two rows."),
             int("min_gap", 1, "Drop a pair of crossings closer than this many rows (1 keeps all)."),
+            int(
+                "deadtime",
+                1,
+                "Ignore every crossing within this many rows of the last kept one (1: off; replaces the pairs of min_gap, which must not be larger).",
+            ),
             flag("details", false, "Also write direction, row and Y of each crossing."),
         ],
         None,
@@ -962,6 +967,7 @@ pub fn build(name: &str, options: &Map<String, Value>) -> Result<Job> {
                 level: o.required_num("level")?,
                 index,
                 min_gap: o.usize_up_to("min_gap", 1, ROW_CAP)?,
+                deadtime: o.usize_up_to("deadtime", 1, ROW_CAP)?,
                 details: o.flag("details", false)?,
             }))
         }

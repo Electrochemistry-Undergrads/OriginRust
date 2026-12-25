@@ -2219,6 +2219,11 @@ pub enum AverageX {
     Full,
     /// Evenly spaced X from the smallest to the largest X, each curve counted only where it has data.
     Any,
+    /// Origin's Custom: evenly spaced X from --x-min to --x-max, each curve continued past its ends.
+    Custom,
+    /// Origin's Follow Curve Trace, for cyclic data: each curve is resampled along its own path and X
+    /// and Y are averaged point by point.
+    Trace,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
@@ -2226,6 +2231,17 @@ pub enum AverageInterp {
     Linear,
     Spline,
     Akima,
+    /// Origin's B-Spline.
+    #[value(name = "bspline")]
+    BSpline,
+}
+
+/// Origin's Sort X of the Merge method.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum MergeSortArg {
+    None,
+    Ascending,
+    Descending,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
@@ -2991,9 +3007,13 @@ pub enum AnalyzeTool {
         /// The row given for a crossing between two rows.
         #[arg(long, value_enum, default_value_t = CrossingRow::Any)]
         row: CrossingRow,
-        /// Drop both crossings of a pair whose rows are closer than this.
+        /// Drop both crossings of a pair whose rows are closer than this (Origin's Duration Points).
         #[arg(long, default_value_t = 1)]
         min_gap: usize,
+        /// Origin's Deadtime Points: ignore every crossing within this many rows of the last kept one
+        /// (1: off). Above 1 it replaces the pairs of --min-gap, which must not be larger.
+        #[arg(long, default_value_t = 1)]
+        deadtime: usize,
         /// Also write the direction of each crossing (1 up, -1 down, 0 on the level without
         /// passing through), its row and its Y.
         #[arg(long)]
@@ -3094,8 +3114,8 @@ pub enum AnalyzeTool {
         #[arg(long, default_value_t = 0.0)]
         smoothing: f64,
     },
-    /// Average the chosen curves on a common X: mean, standard deviation and count go to a new sheet.
-    /// Curves with the same X values are averaged row by row; otherwise each curve's X must rise or
+    /// Average or merge the chosen curves (Origin's Average/Merge Multiple Curves): the mean curve, or
+    /// with --merge all points joined into one curve, goes to a new sheet. When averaging on X, curves with the same X values are averaged row by row; otherwise each curve's X must rise or
     /// fall all the way (use --rows for one sweep of a cyclic voltammogram).
     Average {
         #[command(flatten)]
@@ -3112,6 +3132,27 @@ pub enum AnalyzeTool {
         reference_curve: Option<usize>,
         #[arg(long, value_enum, default_value_t = AverageInterp::Linear)]
         method: AverageInterp,
+        /// --x custom: the first X (default: the smallest X of the curves).
+        #[arg(long, allow_negative_numbers = true)]
+        x_min: Option<f64>,
+        /// --x custom: the last X (default: the largest X of the curves).
+        #[arg(long, allow_negative_numbers = true)]
+        x_max: Option<f64>,
+        /// --x same: X values closer than this are one X (default 1e-8).
+        #[arg(long)]
+        tolerance: Option<f64>,
+        /// Join all points into one curve instead of averaging (Origin's Method Merge).
+        #[arg(long, conflicts_with_all = ["x", "points", "reference_curve", "method", "sd", "se", "count", "min", "max", "sd2", "sd3", "x_min", "x_max", "tolerance"])]
+        merge: bool,
+        /// With --merge: Origin's Sort X (default ascending).
+        #[arg(long, value_enum, requires = "merge")]
+        sort: Option<MergeSortArg>,
+        /// Add two standard deviations (Origin's SD times 2).
+        #[arg(long)]
+        sd2: bool,
+        /// Add three standard deviations (Origin's SD times 3).
+        #[arg(long)]
+        sd3: bool,
         /// Add the standard deviation column (Origin's Std Dev).
         #[arg(long)]
         sd: bool,
@@ -3141,6 +3182,18 @@ pub enum AnalyzeTool {
     PolygonArea {
         #[command(flatten)]
         target: TargetArgs,
+    },
+    /// XYZ Trace Interpolation (Origin's interpxyz): three columns, named with --y X,Y,Z (or the sheet's
+    /// own), resampled at evenly spaced points along the path through them in space. The three result
+    /// columns go to the end of the sheet.
+    XyzTraceInterp {
+        #[command(flatten)]
+        target: TargetArgs,
+        #[arg(long, value_enum, default_value_t = TraceMethodArg::Linear)]
+        method: TraceMethodArg,
+        /// Number of points of the result.
+        #[arg(long, default_value_t = 100)]
+        points: usize,
     },
     /// The area of the surface through scattered X, Y, Z points (Delaunay triangulation of X and Y, sum of the 3D
     /// triangle areas; rows with the same X and Y are merged with the mean Z). Name the three columns with --y X,Y,Z

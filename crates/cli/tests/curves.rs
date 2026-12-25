@@ -130,3 +130,86 @@ fn average_takes_evenly_spaced_points_and_refuses_a_zero_reference() {
     let (ok, _, stderr) = argos(&["analyze", "average", data.to_str().unwrap(), "--reference-curve", "0"]);
     assert!(!ok && stderr.contains("counts from 1"), "{stderr}");
 }
+
+#[test]
+fn merge_custom_trace_and_b_spline_averages() {
+    let dir = scratch("methods");
+    let data = file(&dir, "x,low,high\n,,\n0,,1\n1,10,11\n2,20,21\n3,30,31\n4,,41\n");
+    let export = dir.join("out.csv");
+    let run = |extra: &[&str]| {
+        let mut args = vec!["analyze", "average", data.to_str().unwrap(), "-y", "low,high"];
+        args.extend_from_slice(extra);
+        args.extend_from_slice(&["--export", export.to_str().unwrap()]);
+        let (ok, stdout, stderr) = argos(&args);
+        let text = if ok { std::fs::read_to_string(&export).unwrap() } else { String::new() };
+        let rows: Vec<String> = text.lines().skip(2).map(str::to_string).collect();
+        (ok, stdout + &stderr, rows)
+    };
+    let (ok, log, rows) = run(&["--merge"]);
+    assert!(ok && log.contains("merged into 8 points"), "{log}");
+    assert_eq!(
+        rows,
+        ["0,1", "1,10", "1,11", "2,20", "2,21", "3,30", "3,31", "4,41"].map(str::to_string).to_vec().as_slice(),
+        "{log}"
+    );
+    let (ok, log, rows) = run(&["--merge", "--sort", "none"]);
+    assert!(ok && rows[0] == "1,10" && rows[3] == "0,1", "{log} {rows:?}");
+    // y = 10x on 1..3 and 10x + 1 on 0..4, both continued: the mean is 10x + 0.5 from -1 to 5.
+    let (ok, log, rows) = run(&["--x", "custom", "--x-min=-1", "--x-max", "5", "--points", "7", "--sd", "--sd2"]);
+    assert!(ok, "{log}");
+    assert!(rows[0].starts_with("-1,-9.5,") && rows[6].starts_with("5,50.5,"), "{rows:?}");
+    let cells: Vec<f64> = rows[0].split(',').map(|c| c.parse().unwrap()).collect();
+    assert!((cells[3] - 2.0 * cells[2]).abs() < 1e-12, "{cells:?}");
+    for (extra, message) in [
+        (&["--x", "custom", "--x-min", "4", "--x-max", "1"][..], "X Minimum must be below"),
+        (&["--x-min", "1"][..], "need --x custom"),
+        (&["--x", "trace", "--method", "akima"][..], "not the Akima"),
+        (&["--x", "trace", "--method", "bspline"][..], "at least 4 points"),
+        (&["--method", "bspline"][..], "four different X"),
+        (&["--sort", "none"][..], "--merge"),
+        (&["--merge", "--sd"][..], "cannot be used with"),
+        (&["--x", "same", "--tolerance=-1"][..], "tolerance"),
+    ] {
+        let (ok, log, _) = run(extra);
+        assert!(!ok && log.contains(message), "{extra:?}: {log}");
+    }
+    let (ok, log, rows) = run(&["--x", "trace", "--points", "5"]);
+    assert!(ok && rows.len() == 5, "{log} {rows:?}");
+}
+
+#[test]
+fn xyz_trace_interpolation_and_crossing_deadtime() {
+    let dir = scratch("xyztrace");
+    let data = file(&dir, "x,y,z\n,,\n0,0,0\n1,2,2\n3,6,6\n");
+    let project = dir.join("p.argos");
+    let export = dir.join("t.csv");
+    let (ok, _, stderr) = argos(&[
+        "analyze",
+        "xyz-trace-interp",
+        data.to_str().unwrap(),
+        "--points",
+        "4",
+        "--save",
+        project.to_str().unwrap(),
+        "--export",
+        export.to_str().unwrap(),
+    ]);
+    assert!(ok, "{stderr}");
+    let text = std::fs::read_to_string(&export).unwrap();
+    assert!(text.contains("InterpolatedZ1") && text.lines().any(|l| l.ends_with(",3,6,6")), "{text}");
+    let (ok, _, stderr) = argos(&["analyze", "xyz-trace-interp", data.to_str().unwrap(), "-y", "x,y"]);
+    assert!(!ok && stderr.contains("three columns"), "{stderr}");
+    // Crossings of 1 after the rows 1, 2, 3, ...: a deadtime of 2 rows keeps the first of each three.
+    let zig = file(&dir, "x,y\n,\n0,0\n1,2\n2,0\n3,2\n4,0\n5,2\n6,0\n");
+    let out = dir.join("c.csv");
+    let run = |extra: &[&str]| {
+        let mut args = vec!["analyze", "level-crossing", zig.to_str().unwrap(), "--level", "1", "--row", "left"];
+        args.extend_from_slice(extra);
+        args.extend_from_slice(&["--export", out.to_str().unwrap()]);
+        argos(&args)
+    };
+    let (ok, stdout, stderr) = run(&["--deadtime", "2"]);
+    assert!(ok && stdout.contains("reaches Y = 1 2 times"), "{stdout} {stderr}");
+    let (ok, _, stderr) = run(&["--deadtime", "2", "--min-gap", "3"]);
+    assert!(!ok && stderr.contains("must not be larger than the deadtime"), "{stderr}");
+}

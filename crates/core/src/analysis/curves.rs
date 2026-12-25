@@ -4,10 +4,11 @@
 //! Polygon Area were measured in Origin (section 4).
 
 use super::*;
-use argos_calc::{AverageOptions, MeetKind};
+use argos_calc::{AverageOptions, MeetKind, MergeSort};
 
-/// What [`Tool::AverageCurves`] does: the mean of all chosen curves on a common X. The extra
-/// columns are Origin's (Std Dev, Std Err, N, Minimum, Maximum), all off by default as in Origin.
+/// What [`Tool::AverageCurves`] does: the mean of all chosen curves on a common X, or all their points
+/// joined into one curve. The extra columns are Origin's (Std Dev, Std Err, N, Minimum, Maximum, SD times 2
+/// and 3), all off by default as in Origin.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 pub struct AverageSpec {
     pub options: AverageOptions,
@@ -23,6 +24,15 @@ pub struct AverageSpec {
     pub min: bool,
     #[serde(default)]
     pub max: bool,
+    /// Add two and three standard deviations (Origin's SD times 2 and SD times 3).
+    #[serde(default)]
+    pub sd2: bool,
+    #[serde(default)]
+    pub sd3: bool,
+    /// Origin's Method Merge with its Sort X: join the points instead of averaging; the options and the
+    /// extra columns of the average are then not used.
+    #[serde(default)]
+    pub merge: Option<MergeSort>,
 }
 
 /// What [`Tool::Intersect`] does: the points where the two chosen curves meet.
@@ -65,16 +75,28 @@ fn names(inputs: &[Input<'_>]) -> String {
 fn average(spec: &AverageSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError> {
     if inputs.len() < 2 {
         return Err(AnalysisError::BadOption(
-            "Average Multiple Curves needs at least two curves; choose two or more columns".into(),
+            "Average/Merge Multiple Curves needs at least two curves; choose two or more columns".into(),
         ));
     }
     let curves: Vec<(&[f64], &[f64])> = inputs.iter().map(|i| (i.xs(), i.ys())).collect();
-    let r = calc::average_curves(&curves, &spec.options).map_err(|e| AnalysisError::BadOption(e.to_string()))?;
     let first = &inputs[0];
+    if let Some(sort) = spec.merge {
+        let (x, y) = calc::merge_curves(&curves, sort).map_err(|e| AnalysisError::BadOption(e.to_string()))?;
+        let points = x.len();
+        let on_sheet = vec![
+            numeric(Designation::X, "Merged X", &first.x_units, String::new(), x),
+            numeric(Designation::Y, "Merged Y", &first.units, format!("Merge of {}", names(inputs)), y),
+        ];
+        let notes = vec![format!("{} curves merged into {points} points", inputs.len())];
+        return Ok(Output { table: None, on_sheet, notes });
+    }
+    let r = calc::average_curves(&curves, &spec.options).map_err(|e| AnalysisError::BadOption(e.to_string()))?;
     // Origin's names and comment (measured).
     let comment = format!("Average of {}", names(inputs));
     let points = r.x.len();
     let se: Vec<f64> = r.sd.iter().zip(&r.n).map(|(s, &n)| s / (n as f64).sqrt()).collect();
+    let times = |k: f64| r.sd.iter().map(|s| k * s).collect::<Vec<_>>();
+    let (sd2, sd3) = (times(2.0), times(3.0));
     let mut on_sheet = vec![
         numeric(Designation::X, "Averaged X", &first.x_units, String::new(), r.x),
         numeric(Designation::Y, "Averaged Y", &first.units, comment, r.mean),
@@ -93,6 +115,11 @@ fn average(spec: &AverageSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisE
     }
     if spec.max {
         on_sheet.push(numeric(Designation::Y, "Maximum", &first.units, String::new(), r.max));
+    }
+    for (wanted, name, data) in [(spec.sd2, "SD times 2", sd2), (spec.sd3, "SD times 3", sd3)] {
+        if wanted {
+            on_sheet.push(numeric(Designation::Y, name, &first.units, String::new(), data));
+        }
     }
     let notes = vec![format!("{} curves averaged at {points} X values", inputs.len())];
     Ok(Output { table: None, on_sheet, notes })
@@ -186,8 +213,29 @@ mod tests {
             x: argos_calc::CommonX::Points,
             range: argos_calc::XRange::Intersection,
             method: argos_calc::AverageMethod::Linear,
+            ..argos_calc::AverageOptions::default()
         };
         AverageSpec { options, sd: true, count: true, ..AverageSpec::default() }
+    }
+
+    #[test]
+    fn merge_and_sd_multiples_write_their_columns() {
+        let (mut p, book, ys) = scans();
+        let merge = AverageSpec { merge: Some(MergeSort::Descending), ..AverageSpec::default() };
+        let r = p.analyze(&req(&ys, Tool::AverageCurves(merge))).unwrap();
+        let ws = &p.workbook(book).unwrap().sheets[r.new_sheet.unwrap()];
+        assert!(ws.name.starts_with("MergeResult"), "{}", ws.name);
+        let x = ws.columns[0].numeric().unwrap().to_vec();
+        assert_eq!(ws.columns[1].long_name, "Merged Y");
+        assert!(x.windows(2).all(|w| w[0] >= w[1]), "{x:?}");
+        let spec = AverageSpec { sd: true, sd2: true, sd3: true, ..rows() };
+        let r = p.analyze(&req(&ys, Tool::AverageCurves(spec))).unwrap();
+        let ws = &p.workbook(book).unwrap().sheets[r.new_sheet.unwrap()];
+        let column = |name: &str| ws.columns.iter().find(|c| c.long_name == name).unwrap().numeric().unwrap().to_vec();
+        let sd = column("Standard Deviation");
+        for (k, name) in [(2.0, "SD times 2"), (3.0, "SD times 3")] {
+            assert!(column(name).iter().zip(&sd).all(|(a, b)| *a == k * b || (a.is_nan() && b.is_nan())));
+        }
     }
 
     #[test]

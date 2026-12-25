@@ -416,6 +416,14 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             };
             (target, Job::Tool(Tool::FftFilter(analysis::FftFilterSpec { options, interval })))
         }
+        AnalyzeTool::XyzTraceInterp { target, method, points } => {
+            let method = match method {
+                TraceMethodArg::Linear => analysis::TraceMethod::Linear,
+                TraceMethodArg::Spline => analysis::TraceMethod::CubicSpline,
+                TraceMethodArg::Bspline => analysis::TraceMethod::CubicBSpline,
+            };
+            (target, Job::Tool(Tool::XyzTraceInterp(analysis::TraceInterpSpec { method, points })))
+        }
         AnalyzeTool::TraceInterp { target, method, points } => {
             let method = match method {
                 TraceMethodArg::Linear => analysis::TraceMethod::Linear,
@@ -496,13 +504,14 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             };
             (target, job)
         }
-        AnalyzeTool::LevelCrossing { target, level, row, min_gap, details } => {
+        AnalyzeTool::LevelCrossing { target, level, row, min_gap, deadtime, details } => {
             let index = match row {
                 CrossingRow::Any => analysis::CrossingIndex::Nearest,
                 CrossingRow::Left => analysis::CrossingIndex::Left,
                 CrossingRow::Right => analysis::CrossingIndex::Right,
             };
-            (target, Job::Tool(Tool::LevelCrossing(analysis::LevelCrossingSpec { level, index, min_gap, details })))
+            let spec = analysis::LevelCrossingSpec { level, index, min_gap, deadtime, details };
+            (target, Job::Tool(Tool::LevelCrossing(spec)))
         }
         AnalyzeTool::Convolution { target, response, circular, normalize, interval } => {
             (target, Job::Signal { conv: true, other: response, circular, normalize, interval })
@@ -627,7 +636,42 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 })),
             )
         }
-        AnalyzeTool::Average { target, x: which, points, reference_curve, method, sd, se, count, min, max } => {
+        AnalyzeTool::Average {
+            target,
+            x: which,
+            points,
+            reference_curve,
+            method,
+            sd,
+            se,
+            count,
+            min,
+            max,
+            x_min,
+            x_max,
+            tolerance,
+            merge,
+            sort,
+            sd2,
+            sd3,
+        } => {
+            if which != AverageX::Custom && (x_min.is_some() || x_max.is_some()) {
+                bail!("--x-min and --x-max need --x custom");
+            }
+            if which != AverageX::Same && tolerance.is_some() {
+                bail!("--tolerance needs --x same");
+            }
+            if which == AverageX::Trace && reference_curve.is_some() {
+                bail!("--reference-curve does not go with --x trace");
+            }
+            if which == AverageX::Custom && reference_curve.is_some() {
+                bail!("--reference-curve does not go with --x custom");
+            }
+            let merge = merge.then(|| match sort {
+                Some(MergeSortArg::None) => analysis::MergeSort::None,
+                Some(MergeSortArg::Descending) => analysis::MergeSort::Descending,
+                Some(MergeSortArg::Ascending) | None => analysis::MergeSort::Ascending,
+            });
             let evenly = points.map_or(analysis::CommonX::Auto, analysis::CommonX::Evenly);
             let (x, range) = match (which, reference_curve) {
                 (_, Some(0)) => bail!("--reference-curve counts from 1"),
@@ -636,6 +680,8 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 (AverageX::Common, None) => (evenly, analysis::XRange::Intersection),
                 (AverageX::Full, None) => (evenly, analysis::XRange::Full),
                 (AverageX::Any, None) => (evenly, analysis::XRange::Union),
+                (AverageX::Custom, None) => (evenly, analysis::XRange::Custom),
+                (AverageX::Trace, None) => (analysis::CommonX::Trace(points), analysis::XRange::Full),
             };
             let options = analysis::AverageOptions {
                 x,
@@ -644,9 +690,14 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                     AverageInterp::Linear => analysis::AverageMethod::Linear,
                     AverageInterp::Spline => analysis::AverageMethod::CubicSpline,
                     AverageInterp::Akima => analysis::AverageMethod::Akima,
+                    AverageInterp::BSpline => analysis::AverageMethod::BSpline,
                 },
+                x_min,
+                x_max,
+                tolerance: tolerance.unwrap_or(analysis::AVERAGE_TOLERANCE),
             };
-            (target, Job::Tool(Tool::AverageCurves(analysis::AverageSpec { options, sd, count, se, min, max })))
+            let spec = analysis::AverageSpec { options, sd, count, se, min, max, sd2, sd3, merge };
+            (target, Job::Tool(Tool::AverageCurves(spec)))
         }
         AnalyzeTool::Intersect { target, touching } => {
             (target, Job::Tool(Tool::Intersect(analysis::IntersectSpec { include_touching: touching })))

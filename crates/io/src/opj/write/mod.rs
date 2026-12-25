@@ -813,7 +813,8 @@ impl Writer {
             .filter_map(|w| position.get(&w.id()).copied())
             .collect();
         let (notes, windows) = split_entries(rest);
-        Ok(FolderOut { name: root_name.to_string(), windows, notes, folders })
+        let (created, modified) = (project.root.created, project.root.modified);
+        Ok(FolderOut { name: root_name.to_string(), created, modified, windows, notes, folders })
     }
 
     fn folder_out(
@@ -849,7 +850,8 @@ impl Writer {
         for child in &folder.folders {
             folders.push(self.folder_out(child, depth + 1, position, claimed, &mut names, &path)?);
         }
-        Ok(FolderOut { name: folder.name.clone(), windows, notes, folders })
+        let (created, modified) = (folder.created, folder.modified);
+        Ok(FolderOut { name: folder.name.clone(), created, modified, windows, notes, folders })
     }
 
     /// A folder name that Origin can store: not empty, no control characters, nothing outside

@@ -372,6 +372,8 @@ fn the_file_ends_with_the_project_tree_and_the_attribute_records() {
 fn the_size_in_front_of_the_tree_matches_what_follows() {
     for n in [0usize, 1, 2, 5] {
         let root = tail::FolderOut {
+            created: None,
+            modified: None,
             name: "p".into(),
             windows: (0..n as u32).collect(),
             notes: Vec::new(),

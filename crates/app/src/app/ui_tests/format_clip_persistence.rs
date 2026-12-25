@@ -90,13 +90,14 @@ fn legend_style_clipboard_restores_and_paste_keeps_target_content() {
     assert_eq!(crate::format_clip_ui::kind(), Some(crate::format_clip_ui::ClipKind::Legend));
     let id = edit(&mut target, |l| l.legend.text = Some("Target legend".into()));
     let before = project(&target).graph(id).unwrap().clone();
+    // The axis menu offers a legend format too (Origin, graphing 26.20).
     axis_menu(&mut target);
-    assert!(not_toolbar(&target, "Paste Format To").is_empty());
+    assert!(!not_toolbar(&target, "Paste Format To").is_empty());
     key(&mut target, egui::Key::Escape);
     let at = on(&target, 0, ObjectKind::Legend);
     right_click_at(&mut target, at);
     pick(&mut target, "Paste Format To");
-    pick(&mut target, "Styles");
+    pick(&mut target, "All");
     let mut expected = before.clone();
     let legend = &mut expected.layers[0].legend;
     legend.font.color = Color::RED;

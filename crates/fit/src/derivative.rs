@@ -73,6 +73,26 @@ fn trial(p: f64, h: f64, f0: &[f64], values: &mut dyn FnMut(f64) -> Vec<f64>) ->
     Trial { up, down, h: (hi - p, p - lo), bend, change: if size > 0.0 { first / size } else { 0.0 }, noise }
 }
 
+/// Step of the five-point stencil of [`refine`], as a part of the parameter.
+const WIDE: f64 = 1e-3;
+/// Largest difference, as a part of the derivative, between the two results for the five-point one to be believed.
+const AGREE: f64 = 1e-7;
+
+/// Replaces `d`, the derivatives that [`central`] gave at `p`, by those of a five-point stencil with a much longer step,
+/// whose rounding noise is about a hundred times smaller (about 1e-13 of the derivative). Only where the two agree: a
+/// model that bends, repeats or ends within the long step keeps the short one's result.
+pub(crate) fn refine(p: f64, d: &mut [f64], mut values: impl FnMut(f64) -> Vec<f64>) {
+    let h = WIDE * p.abs().max(1e-3);
+    // The steps as the numbers hold them.
+    let h = (p + h) - p;
+    let (a2, a1, b1, b2) = (values(p + 2.0 * h), values(p + h), values(p - h), values(p - 2.0 * h));
+    let wide: Vec<f64> = (0..d.len()).map(|i| (8.0 * (a1[i] - b1[i]) - (a2[i] - b2[i])) / (12.0 * h)).collect();
+    let size = d.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+    if wide.iter().zip(d.iter()).all(|(w, v)| (w - v).abs() <= AGREE * size) {
+        d.copy_from_slice(&wide);
+    }
+}
+
 /// The derivatives at `p` of the values that `values` gives for a parameter value, by central differences with a step
 /// near `step`; `f0` are the values at `p`. Where the model is not defined on one side, the other side is used.
 pub(crate) fn central(p: f64, step: f64, f0: &[f64], mut values: impl FnMut(f64) -> Vec<f64>) -> Vec<f64> {
@@ -157,6 +177,25 @@ mod tests {
             let e = error(centre, &xs, gauss, |c, x| gauss(c, x) * (x - c) / (width * width));
             assert!(e < 1e-6, "centre {centre}, width {width}: {e:e}");
         }
+    }
+
+    #[test]
+    fn the_five_point_stencil_removes_the_rounding_noise_of_a_smooth_model() {
+        let xs: Vec<f64> = (1..=40).map(|i| f64::from(i) / 5.0).collect();
+        let at = |t: f64| xs.iter().map(|x| 0.5 + 2.2 * (-x / t).exp()).collect::<Vec<f64>>();
+        let want: Vec<f64> = xs.iter().map(|x| 2.2 * (-x / 1.8f64).exp() * x / (1.8 * 1.8)).collect();
+        let size = want.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+        let worst = |d: &[f64]| d.iter().zip(&want).fold(0.0f64, |m, (a, b)| m.max((a - b).abs())) / size;
+        let mut d = central(1.8, 6e-6 * 1.8, &at(1.8), at);
+        let short = worst(&d);
+        refine(1.8, &mut d, at);
+        assert!(worst(&d) < 2e-12 && short > 5.0 * worst(&d), "{short:e} then {:e}", worst(&d));
+        // A kink inside the long step: the short step's result is kept.
+        let at = |v: f64| vec![(v - 1.0005).max(0.0), v];
+        let mut d = central(1.0, 6e-6, &at(1.0), at);
+        let short = d.clone();
+        refine(1.0, &mut d, at);
+        assert_eq!(d, short);
     }
 
     #[test]

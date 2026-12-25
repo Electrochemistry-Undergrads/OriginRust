@@ -122,13 +122,15 @@ impl WorksheetColorDialog {
                             response.request_focus();
                         }
                         if response.changed() {
+                            let over = hsl::limit_typed(ui.ctx(), ids[index], &mut self.draft.channels[index]);
                             self.hsl_active = false;
-                            self.draft.rgb_edited();
+                            self.draft.rgb_edited(index, over);
                             self.sync_hsl();
                         }
                         let label = ["Hue", "Saturation", "Luminance"][index];
                         let response = channel(ui, ids[index + 4], label, &mut self.hsl_channels[index]);
                         if response.changed() {
+                            hsl::limit_typed(ui.ctx(), ids[index + 4], &mut self.hsl_channels[index]);
                             self.hsl_active = true;
                             if let Some(color) = self.color() {
                                 self.draft = html::Draft::new(color);

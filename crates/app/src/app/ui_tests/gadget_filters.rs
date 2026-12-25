@@ -165,10 +165,11 @@ fn cumulative_integrate_shading_keeps_the_lift_at_its_original_masked_row_index(
 fn cumulative_integrate_shading_splits_a_crossing_at_the_interpolated_lift() {
     let (fills, _) = cumulative_shading(ShadeCase::Crossing);
     assert_eq!(fills.len(), 4);
-    near_points(&fills[0], &[(0.0, 2.0), (0.0, 3.0), (0.5, 3.5)]);
-    near_points(&fills[1], &[(0.5, 3.5), (1.0, 4.0), (1.0, 5.0)]);
-    near_points(&fills[2], &[(1.0, 5.0), (1.0, 4.0), (1.5, 3.0)]);
-    near_points(&fills[3], &[(1.5, 3.0), (2.0, 2.0), (2.0, 1.0)]);
+    // The negative row stands on the negative pile, which is empty: it is drawn at -1 (graphing 13.15).
+    near_points(&fills[0], &[(0.0, 2.0), (0.0, 3.0), (0.5, 1.0)]);
+    near_points(&fills[1], &[(0.5, 1.0), (1.0, -1.0), (1.0, 0.0)]);
+    near_points(&fills[2], &[(1.0, 0.0), (1.0, -1.0), (1.5, 0.5)]);
+    near_points(&fills[3], &[(1.5, 0.5), (2.0, 2.0), (2.0, 1.0)]);
 }
 
 #[test]

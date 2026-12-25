@@ -1,4 +1,4 @@
-//! The Apply Formats window (T72, graphing 26.5 and 26.20): the check boxes of an axis format, and
+//! The Apply Formats window (T72, graphing 26.5 and 26.21): the check boxes of an axis format, and
 //! what Apply Scope and Apply To reach.
 use super::*;
 use argos_core::format_clip::{AxisPart, GraphPart};

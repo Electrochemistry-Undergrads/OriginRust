@@ -261,11 +261,12 @@ pub struct FitArgs {
     /// Akaike weights, BIC and the F-test.
     #[arg(long, value_name = "MODEL", conflicts_with_all = ["rank", "global"])]
     pub compare: Option<String>,
-    /// Rank these built-in functions on the first Y column by AICc (comma-separated names).
+    /// Rank these built-in functions on the first Y column by BIC (comma-separated names).
     #[arg(long, value_delimiter = ',', value_name = "FUNCTIONS", conflicts_with = "global")]
     pub rank: Vec<String>,
     /// Do not scale the parameter errors by sqrt(reduced chi-square) (Origin's default is to scale;
-    /// without weights Origin always scales, so this only matters with --weight).
+    /// without weights Origin always scales, so this only matters with --weight). Not for
+    /// --model linearx, which scales only when the reduced chi-square is above 1, as Origin does.
     #[arg(long)]
     pub no_scale_errors: bool,
     /// Add the covariance matrix of the parameters to the parameter sheet (Origin's Covariance
@@ -296,9 +297,9 @@ pub struct FitArgs {
     /// errors in x (--xerr) and y (--weight and --yerr); an error that is not given counts as 1.
     #[arg(long, value_enum, default_value_t = AlgorithmKind::Lm)]
     pub algorithm: AlgorithmKind,
-    /// Most iterations of a nonlinear fit.
-    #[arg(long, default_value_t = 400, value_name = "N")]
-    pub max_iterations: usize,
+    /// Most iterations of a nonlinear fit (default 400; with --rank 100, Origin's limit there, but 400 with --algorithm odr).
+    #[arg(long, value_name = "N")]
+    pub max_iterations: Option<usize>,
     /// Convergence tolerance of a nonlinear fit.
     #[arg(long, default_value_t = 1e-9)]
     pub tolerance: f64,
@@ -1556,8 +1557,8 @@ pub enum ComparisonArg {
     HolmBonferroni,
     /// Sidak-Holm step-down (one-way ANOVA only).
     HolmSidak,
-    /// Dunnett: every group against the control group (see --control); one-way ANOVA only. Checked against
-    /// scipy, not Origin.
+    /// Dunnett: every group against the control group (see --control); one-way ANOVA and one-way repeated
+    /// measures ANOVA. Checked against Origin's repeated measures table (and scipy for unequal group sizes).
     Dunnett,
     /// No means comparison.
     None,
@@ -2858,8 +2859,8 @@ pub enum AnalyzeTool {
         /// End Points Weighted baseline: End Points(%), the share of the rows at each end.
         #[arg(long, default_value_t = 12.0)]
         end_points: f64,
-        /// Where a peak starts and ends: baseline (where the corrected curve reaches the baseline
-        /// or the valley to the next peak) or half-height.
+        /// Where a peak starts and ends: baseline (Origin's base markers: the first point below 0.8 x
+        /// the noise level, else the point nearest the baseline before the next peak) or half-height.
         #[arg(long, value_enum)]
         limits: Option<PeakLimitKind>,
         /// Add area, area percent, FWHM and limits of every peak.
@@ -3219,9 +3220,12 @@ pub enum AnalyzeTool {
         #[arg(long)]
         interaction: bool,
         /// One-way means comparison methods (comma-separated; `none` for no comparison; Tukey when not given).
-        /// Not offered for the two-way design. Dunnett is not offered.
+        /// Not offered for the two-way design.
         #[arg(long, value_enum, value_delimiter = ',')]
         comparison: Vec<ComparisonArg>,
+        /// Dunnett's control level: its number among the factor's levels, in the order they first appear, from 1.
+        #[arg(long, default_value_t = 1)]
+        control: usize,
         /// Significance level of the means comparisons.
         #[arg(long, default_value_t = 0.05)]
         comparison_alpha: f64,
@@ -4573,7 +4577,8 @@ pub struct ConvertArgs {
     /// Convert to Matrix > Expand: this many worksheet rows, end to end, make one matrix row (with
     /// --order columns: this many worksheet columns, one under the other, make one matrix column).
     #[arg(long, value_name = "N", allow_hyphen_values = true,
-          conflicts_with_all = ["xyz", "layout", "labels", "coords_in_first_column", "tolerance", "linear_fit"])]
+          conflicts_with_all = ["xyz", "layout", "labels", "coords_in_first_column", "tolerance", "linear_fit",
+                                "no_trim"])]
     pub expand: Option<String>,
     /// What --expand joins.
     #[arg(long, value_enum, default_value_t = ExpandOrderArg::Rows, requires = "expand")]

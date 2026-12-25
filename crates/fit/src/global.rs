@@ -68,6 +68,8 @@ pub struct GlobalOptions {
     /// Settings that differ between the datasets' copies of a parameter.
     pub overrides: Vec<ParamOverride>,
     pub algorithm: Algorithm,
+    /// See [`FitOptions::damping`].
+    pub damping: Option<f64>,
 }
 
 impl GlobalOptions {
@@ -82,6 +84,7 @@ impl GlobalOptions {
             scale_errors: None,
             overrides: Vec::new(),
             algorithm: Algorithm::LevenbergMarquardt,
+            damping: None,
         }
     }
 }
@@ -275,6 +278,7 @@ pub fn fit_global(func: &FitFunction, datasets: &[GlobalDataset], opts: &GlobalO
         confidence_level: opts.confidence_level,
         scale_errors: opts.scale_errors,
         algorithm: opts.algorithm,
+        damping: opts.damping,
     };
     let stack =
         Stack { func, opts, composite: &composite, map: &map, start: &start, x: &stack_x, y: &stack_y, w: &stack_w };
@@ -346,6 +350,7 @@ pub fn fit_global(func: &FitFunction, datasets: &[GlobalDataset], opts: &GlobalO
             residuals: combined.residuals[range].to_vec(),
             status: combined.status.clone(),
             warnings,
+            damping: combined.damping,
         });
     }
     if let Some(a) = combined.anova.as_mut() {

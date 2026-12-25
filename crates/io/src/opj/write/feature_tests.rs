@@ -981,3 +981,16 @@ fn notes_sheets_are_left_out_with_a_warning() {
     assert_eq!(imp.workbooks.len(), 1);
     assert_eq!(imp.workbooks[0].sheets.len(), 1, "only the data sheet");
 }
+
+#[test]
+fn folder_dates_read_back() {
+    // T100: the first of a folder's two times is Created, the second Modified (measured in Origin 2016
+    // by patching a saved file).
+    let mut p = six_in_folders();
+    (p.root.created, p.root.modified) = (Some(2_461_000.25), Some(2_461_100.5));
+    (p.root.folders[2].created, p.root.folders[2].modified) = (Some(2_461_002.0), Some(2_461_102.625));
+    let q = read_back(&written(&p).bytes).into_project();
+    assert_eq!((q.root.created, q.root.modified), (p.root.created, p.root.modified));
+    let dates = |p: &Project| (p.root.folders[2].created, p.root.folders[2].modified);
+    assert_eq!(dates(&q), dates(&p));
+}

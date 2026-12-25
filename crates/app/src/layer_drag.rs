@@ -241,14 +241,14 @@ fn drawn(v: &View, layer: usize) -> Rect {
 
 /// The layers linked to `layer`: they move and grow with it.
 fn followers<'a>(v: &'a View, layer: usize) -> impl Iterator<Item = usize> + 'a {
-    (0..v.graph.layers.len()).filter(move |&i| v.graph.link_parent(i) == Some(layer))
+    (0..v.graph.layers.len()).filter(move |&i| v.graph.frame_parent(i) == Some(layer))
 }
 
 /// The frame a drag begins with. The page keeps room for the tick labels, so a layer near its edge can
 /// be drawn smaller than it is; a move keeps the real size, a resize goes on from what is seen.
 fn start(v: &View, layer: usize, grip: Grip) -> Rect {
     let seen = drawn(v, layer);
-    if v.graph.link_parent(layer).is_some() {
+    if v.graph.frame_parent(layer).is_some() {
         return seen;
     }
     let f = v.graph.layers[layer].frame;
@@ -266,7 +266,7 @@ fn start(v: &View, layer: usize, grip: Grip) -> Rect {
 fn stored(v: &View, layer: usize, frame: Rect) -> Frame {
     let share =
         |r: Rect| Frame { left: r.x / v.page.0, top: r.y / v.page.1, width: r.w / v.page.0, height: r.h / v.page.1 };
-    match v.graph.link_parent(layer) {
+    match v.graph.frame_parent(layer) {
         Some(p) => share(frame).relative_to(share(drawn(v, p))).within(v.graph.page_frame(p)),
         None => share(frame),
     }

@@ -148,16 +148,23 @@ impl CopyColumnsDialog {
                 ui.checkbox(&mut self.mirror, "Mirror (live): the copies follow their source columns").on_hover_text(
                     "Each copy gets a reference to its source with Recalculate Auto (Argos's mirror columns).",
                 );
+                // Origin's order (measured 2026-12-12, `t89-copycols/dlg2`): Copy Data, Copy Format, Ignore
+                // Hidden Rows, then the Copy Labels group (collapsed) with its five boxes.
                 ui.add_enabled(!self.mirror, egui::Checkbox::new(&mut self.parts.data, "Copy Data"));
+                ui.checkbox(&mut self.parts.format, "Copy Format");
+                // Origin leaves Ignore Hidden Rows enabled with Copy Data cleared (it then has no effect).
                 ui.add_enabled(
-                    self.parts.data && !self.mirror,
+                    !self.mirror,
                     egui::Checkbox::new(&mut self.parts.ignore_hidden_rows, "Ignore Hidden Rows"),
                 );
-                ui.checkbox(&mut self.parts.format, "Copy Format");
-                ui.checkbox(&mut self.parts.long_name, "Long Name");
-                ui.checkbox(&mut self.parts.units, "Units");
-                ui.checkbox(&mut self.parts.comments, "Comments");
-                ui.checkbox(&mut self.parts.params, "User-Defined Parameters");
+                egui::CollapsingHeader::new("Copy Labels").default_open(false).show(ui, |ui| {
+                    ui.checkbox(&mut self.parts.long_name, "Long Name");
+                    ui.checkbox(&mut self.parts.units, "Units");
+                    ui.checkbox(&mut self.parts.comments, "Comments");
+                    // Argos has no system Parameters row (measured Origin copies it): shown, not selectable.
+                    ui.add_enabled(false, egui::Checkbox::new(&mut true, "Parameters"));
+                    ui.checkbox(&mut self.parts.params, "User-Defined Parameters");
+                });
                 if let Some(p) = &self.problem {
                     ui.label(RichText::new(p).color(egui::Color32::from_rgb(190, 30, 30)));
                 }

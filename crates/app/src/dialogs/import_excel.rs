@@ -209,6 +209,22 @@ impl ExcelImportDialog {
         self.columns.restore(&path, restored);
     }
 
+    /// Restore saved exclusions onto the sheets of the first file that have these names (Re-Import..., T98).
+    pub fn restore_columns_by_sheet<'a>(&mut self, exclusions: impl IntoIterator<Item = (&'a str, Vec<usize>)>) {
+        self.sync_columns();
+        let Some(file) = self.files.first_mut() else { return };
+        let path = file.path.clone();
+        let Ok(list) = file.load() else { return };
+        let restored = exclusions
+            .into_iter()
+            .filter_map(|(name, columns)| {
+                let sheet = list.iter().find(|c| c.info.name.eq_ignore_ascii_case(name))?;
+                Some((sheet.info.index, columns))
+            })
+            .collect();
+        self.columns.restore(&path, restored);
+    }
+
     /// Reader options change which parsed positions a checkbox refers to. File and sheet
     /// navigation keep their choices; changing the reader starts every column checked again.
     fn sync_columns(&mut self) {
@@ -588,6 +604,7 @@ impl ExcelImportDialog {
                         plot: &mut self.plot,
                         template: &mut self.template,
                         suggested: format!("Suggested ({})", Template::Line.label()),
+                        replaces: self.reimport_into.is_some(),
                     },
                 );
             }

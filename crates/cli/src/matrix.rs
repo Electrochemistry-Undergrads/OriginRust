@@ -33,7 +33,7 @@ fn load_any(path: &Path, read: &ReadOptions) -> Result<Project> {
     if is_project(path) {
         return load_project(path);
     }
-    let mut p = Project::new();
+    let mut p = Project::made_now();
     p.adopt_workbook(read_data_file(path, &read_settings(read)?)?.workbook);
     Ok(p)
 }
@@ -84,7 +84,7 @@ fn describe_sheet(project: &Project, id: WindowId) {
 
 fn new(a: NewArgs) -> Result<()> {
     let mut project =
-        if a.output.exists() && is_project(&a.output) { load_project(&a.output)? } else { Project::new() };
+        if a.output.exists() && is_project(&a.output) { load_project(&a.output)? } else { Project::made_now() };
     let id = project.add_matrix_book(a.long_name.as_deref().unwrap_or(""));
     let mut ops = vec![MatrixOp::SetDimensions {
         rows: a.rows,
@@ -165,7 +165,7 @@ fn convert(a: ConvertArgs) -> Result<()> {
                 ExpandOrderArg::Rows => ExpandOrder::Rows,
                 ExpandOrderArg::Columns => ExpandOrder::Columns,
             };
-            let opts = ExpandOptions { factor: parse_factor(factor).context("--expand")?, order, trim: !a.no_trim };
+            let opts = ExpandOptions { factor: parse_factor(factor).context("--expand")?, order };
             let (id, report) = project.worksheet_expand_to_matrix(book, sheet, ids.as_deref(), &opts)?;
             for note in report.notes() {
                 eprintln!("note: {note}");

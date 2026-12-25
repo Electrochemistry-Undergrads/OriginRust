@@ -1101,7 +1101,16 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 })),
             )
         }
-        AnalyzeTool::Rmanova { target, two_way, interaction, comparison, comparison_alpha, no_descriptive, alpha } => {
+        AnalyzeTool::Rmanova {
+            target,
+            two_way,
+            interaction,
+            comparison,
+            control,
+            comparison_alpha,
+            no_descriptive,
+            alpha,
+        } => {
             no_x_range(&target, "the repeated measures ANOVA")?;
             let wanted = if two_way { 4 } else { 3 };
             if target.y.len() != wanted {
@@ -1114,8 +1123,8 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             let given = !comparison.is_empty();
             let comparisons: Vec<analysis::MeansComparison> =
                 comparison.into_iter().filter_map(comparison_of).collect();
-            if comparisons.contains(&analysis::MeansComparison::Dunnett) {
-                bail!("Dunnett's test is not part of the repeated measures ANOVA");
+            if control == 0 {
+                bail!("--control counts the levels from 1");
             }
             let mut spec = analysis::RmAnovaSpec::new(two_way);
             if two_way {
@@ -1133,6 +1142,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 spec.descriptive = Vec::new();
             }
             // As in the window, the A*B cells are not listed unless asked for: the CLI has no flag for them yet.
+            spec.control = control - 1;
             spec.comparison_alpha = comparison_alpha;
             spec.alpha = alpha;
             (target, Job::Tool(Tool::RmAnova(spec)))

@@ -50,8 +50,8 @@ fn quick_peaks_matches_origin_on_three_peaks_and_a_sloping_baseline() {
     assert_eq!(found.peaks.len(), 3, "{found:?}");
     let rows: Vec<usize> = found.peaks.iter().map(|p| p.row).collect();
     assert_eq!(rows, [41, 91, 141]);
-    // Origin's Result sheet: Peak X, Peak Y, Height, Area, FWHM. Argos's baseline anchors differ a little
-    // from Origin's (peak 2's height is the same to 1e-5), so the figures agree within 3 %.
+    // Origin's Result sheet: Peak X, Peak Y, Height, Area, FWHM. The baseline is Origin's (the three
+    // heights agree to 1e-9); the area and width are taken within 3 %.
     let origin = [
         (4.0, 10.7, 9.9647590209, 9.9020819665, 0.9409166037),
         (9.0, 6.95, 5.9791851793, 7.3938970755, 1.1749852931),
@@ -63,7 +63,9 @@ fn quick_peaks_matches_origin_on_three_peaks_and_a_sloping_baseline() {
         assert!((p.area - a).abs() < 0.03 * a, "area {} against {a}", p.area);
         assert!((p.fwhm - w).abs() < 0.03 * w, "fwhm {} against {w}", p.fwhm);
     }
-    assert!((found.peaks[1].height - 5.9791851793).abs() < 1e-4);
+    for (p, (_, _, h, _, _)) in found.peaks.iter().zip(origin) {
+        assert!((p.height - h).abs() < 1e-9, "height {} against {h}", p.height);
+    }
 }
 
 #[test]

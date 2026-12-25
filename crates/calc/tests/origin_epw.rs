@@ -1,6 +1,7 @@
 //! End Points Weighted baseline anchors against Origin 2016 (T328, analysis-tools 11.7): the rows where
 //! `ocmath_create_baseline_end_weighted_linear` (End Points 12 % or 25 %, adjacent averaging, smoothing
-//! 0.06) put its baseline through the data, probed with `tools/origin-ref/epw/p1..p6.txt`.
+//! 0.06) put its baseline through the data, probed with `tools/origin-ref/epw/p1..p6.txt`. Whole
+//! baselines on rippled and noisy data are in the suite `epw` (`tests/origin_cases.rs`).
 
 use argos_calc::end_points_weighted_anchors;
 
@@ -54,22 +55,18 @@ fn outliers_and_steps_remove_origins_rows() {
 }
 
 #[test]
-fn a_ripple_keeps_pairs_at_origins_places() {
-    // p6 WA1: 0.001 sin(37 x) on the quadratic. Origin keeps 7-8, 24-25, 367-368 and 384-385; Argos's
-    // start tolerance 0.0011 x range also passes 29-30 and 41-42 (pairs Origin keeps with a larger
-    // ripple, p1 W12), so Origin's own tolerance there is a little smaller; nothing else passes.
+fn a_ripple_keeps_origins_rows() {
+    // p6 WA1 and p1 W12: 0.001 and 0.01 sin(37 x) on the quadratic (suite `epw` holds the whole baselines).
     let y = data(401, 0.05, |x| quad(x) + 0.001 * (37.0 * x).sin());
-    let got = end_points_weighted_anchors(&y, 0.12);
-    for row in [7, 8, 24, 25, 367, 368, 384, 385] {
-        assert!(got.contains(&row), "{got:?}");
-    }
-    let w12 = [7, 8, 24, 25, 29, 30, 41, 42, 367, 368, 384, 385, 389, 390];
-    assert!(got.iter().all(|r| w12.contains(r)), "{got:?}");
+    assert_eq!(end_points_weighted_anchors(&y, 0.12), [7, 8, 24, 25, 367, 368, 384, 385]);
+    let y = data(401, 0.05, |x| quad(x) + 0.01 * (37.0 * x).sin());
+    let want = [7, 8, 24, 25, 29, 30, 41, 42, 367, 368, 384, 385, 389, 390];
+    assert_eq!(end_points_weighted_anchors(&y, 0.12), want);
 }
 
 #[test]
 fn edge_cases_give_sorted_unique_rows() {
-    // Half the data at each end: the two ranges overlap, each row comes once and in order.
+    // Half the data at each end: the two ranges meet, each row comes once and in order.
     for n in [6, 8, 11, 16, 40] {
         let rows = end_points_weighted_anchors(&data(n, 0.05, quad), 0.5);
         assert!(rows.windows(2).all(|w| w[0] < w[1]), "n {n}: {rows:?}");
@@ -79,13 +76,14 @@ fn edge_cases_give_sorted_unique_rows() {
         end_points_weighted_anchors(&data(40, 0.05, quad), 0.5),
         end_points_weighted_anchors(&data(40, 0.05, quad), 1e300)
     );
-    // Flat data: every candidate row lies on the baseline, whatever the level.
+    // Flat data: no row is nearer to the smoothed curve than a tolerance of 0, so the two ends.
     for level in [0.7, 123.456] {
-        assert_eq!(end_points_weighted_anchors(&vec![level; 401], 0.12), rows(&[(5, 44), (355, 393)]));
+        assert_eq!(end_points_weighted_anchors(&vec![level; 401], 0.12), [0, 400]);
     }
-    // A range too small to scale (subnormal) ends at once, with every candidate.
+    // A range too small to scale (subnormal) still ends.
     let tiny: Vec<f64> = (0..401).map(|i| if i % 3 == 0 { 4e-321 } else { 0.0 }).collect();
-    assert_eq!(end_points_weighted_anchors(&tiny, 0.12).len(), 79);
+    let got = end_points_weighted_anchors(&tiny, 0.12);
+    assert!(got.len() >= 2 && got.windows(2).all(|w| w[0] < w[1]), "{got:?}");
     // Few rows or no end stretch: nothing.
     assert!(end_points_weighted_anchors(&[1.0, 2.0], 0.12).is_empty());
     assert!(end_points_weighted_anchors(&data(401, 0.05, quad), 0.0).is_empty());

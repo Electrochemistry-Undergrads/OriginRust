@@ -8,7 +8,7 @@
 //! test of sphericity, the Greenhouse-Geisser, Huynh-Feldt and lower-bound epsilons and the multivariate tests.
 //! The between-subjects part is the intercept and the subjects.
 
-use crate::anova::{Comparison, MeansComparison, compare_means};
+use crate::anova::{Comparison, MeansComparison, compare_means, compare_to_control};
 use crate::util::{centred, rounding_ss};
 use nalgebra::{DMatrix, DVector};
 use statrs::distribution::{ChiSquared, ContinuousCDF, FisherSnedecor, StudentsT};
@@ -412,14 +412,36 @@ impl RmAnova {
     /// Pairwise comparisons of the level means of a one-way design: the error mean square of the table
     /// (sphericity assumed) with its degrees of freedom, `n` subjects per level. Pairs come in Origin's order
     /// `(1,2), (1,3), ..., (2,3), ...` and `diff` is `mean(i) - mean(j)` (Origin's sign; the statistic is
-    /// unsigned); the Holm methods list the pairs by increasing p, as the table of Origin does.
+    /// unsigned); the Holm methods list the pairs by increasing p, as the table of Origin does. Dunnett's test
+    /// takes the first level as the control; see [`RmAnova::compare_with_control`].
     pub fn compare(&self, method: MeansComparison, alpha: f64) -> Vec<Comparison> {
-        if self.levels.len() != 1 || method == MeansComparison::Dunnett {
+        self.compare_with_control(method, 0, alpha)
+    }
+
+    /// Like [`RmAnova::compare`]; `control` (a level, counted from 0) is the control of Dunnett's test and ignored
+    /// by the other methods. Dunnett's rows are the other levels in order, with `i` the control, `j` the level,
+    /// `diff = mean(j) - mean(i)` (the level minus the control, as Origin's table) and the statistic `|t|`.
+    pub fn compare_with_control(&self, method: MeansComparison, control: usize, alpha: f64) -> Vec<Comparison> {
+        if self.levels.len() != 1 {
             return Vec::new();
         }
         let Some(e) = self.effect(RmTerm::A) else { return Vec::new() };
         let row = e.rows[0];
         let levels: Vec<(usize, f64)> = self.level_stats(RmTerm::A, alpha).iter().map(|l| (self.n, l.mean)).collect();
+        if method == MeansComparison::Dunnett {
+            if control >= levels.len() {
+                return Vec::new();
+            }
+            let mut list = compare_to_control(&levels, control, row.mean_sq_error, row.df_error, alpha);
+            for c in &mut list {
+                c.stat = c.stat.abs();
+                // With no error at all (every level the same) Origin prints no statistic and no limits.
+                if c.se == 0.0 {
+                    (c.se, c.stat, c.lcl, c.ucl) = (f64::NAN, f64::NAN, f64::NAN, f64::NAN);
+                }
+            }
+            return list;
+        }
         let mut list = compare_means(&levels, row.mean_sq_error, row.df_error, method, alpha);
         for c in &mut list {
             c.diff = -c.diff;

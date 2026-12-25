@@ -8,7 +8,7 @@
 //! ends the search after the file in hand, and the window and the rest of the program stay responsive.
 
 use crate::buttons::{PushButton as _, push};
-use crate::project_find::{FindHit, FindScope, FindSpec, find_in_project};
+use crate::project_find::{Attr, FindHit, FindScope, FindSpec, Kind, find_in_project};
 use eframe::egui;
 use std::path::{Path, PathBuf};
 
@@ -118,7 +118,11 @@ impl FindFilesDialog {
         FindFilesDialog {
             folder: folder.map(|f| f.display().to_string()).unwrap_or_default(),
             subfolders: true,
-            spec: FindSpec { data_cells: true, column_units: true, ..FindSpec::default() },
+            spec: {
+                let mut spec = FindSpec { data_cells: true, ..FindSpec::default() };
+                spec.set(Kind::Column, Attr::Units, true);
+                spec
+            },
             results: None,
             chosen: None,
             running: None,

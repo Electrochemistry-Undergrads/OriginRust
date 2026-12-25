@@ -78,6 +78,7 @@ pub fn fit_odr(
     out.converged = best.converged;
     let mut report = out.report(&jac, inverse, noise, None);
     report.model = format!("{} (ODR)", report.model);
+    report.damping = None; // ODR's iteration starts afresh every time
     Ok(report)
 }
 

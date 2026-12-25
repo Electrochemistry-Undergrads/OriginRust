@@ -122,9 +122,12 @@ pub(super) fn dependency_record(deps: &[Dependency], time: f64) -> Vec<u8> {
 // ----- the part after the windows ---------------------------------------------------------------
 
 /// A folder of the project tree as it is written.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct FolderOut {
     pub name: String,
+    /// The folder's own dates; `None` writes the time of writing.
+    pub created: Option<f64>,
+    pub modified: Option<f64>,
     /// Positions of the windows in the window list of the file, ascending.
     pub windows: Vec<u32>,
     /// Positions of the Notes windows in the notes list of the file, ascending (T470).
@@ -165,8 +168,8 @@ fn folder(f: &FolderOut, is_root: bool, time: f64, out: &mut Vec<u8>) {
     }
     let mut times = vec![0u8; 32];
     times[2] = u8::from(is_root);
-    times[16..24].copy_from_slice(&time.to_le_bytes());
-    times[24..32].copy_from_slice(&time.to_le_bytes());
+    times[16..24].copy_from_slice(&f.created.unwrap_or(time).to_le_bytes());
+    times[24..32].copy_from_slice(&f.modified.unwrap_or(time).to_le_bytes());
     out.extend(framed(&times));
     out.extend(framed(&[]));
     let (mut name, _) = encode_cp1252(&f.name);

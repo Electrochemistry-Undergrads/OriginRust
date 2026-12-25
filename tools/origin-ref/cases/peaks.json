@@ -1,0 +1,2090 @@
+{
+ "suite": "peaks",
+ "about": "Peak finding with pkfind, method max: the 1-based row of every peak and of both feet (and their X and Y where the call gave them). Port of pkfind-suite1/2, pkfind-feet-suite1/2 and peaks-probe1 and of origin_peaks.rs / origin_peaks_options.rs: the data are those of the old tests (x = 0..20 step 0.1: three positive gaussians and a negative one with an offset of 0.2 and a ripple 0.12 sin(9x); eleven triangles of half width 0.5 with shifted and negated copies), and every call of the scripts is a case, so the options of the old test files (npts, dir, filter, smooth, fheight, hwidth) are all there. Each output list is read to 40 rows; rows Origin leaves empty are missing and match only a missing value on Argos's side, so a surplus peak on either side fails. The calls that find no peak make pkfind return an error (origin_expect), and nothing is compared for them.",
+ "books": {
+  "g201": {
+   "A": {
+    "expr": "i*0.1",
+    "i": [
+     0,
+     200
+    ]
+   },
+   "B": {
+    "expr": "(exp(-(((i*0.1)-4.0)*((i*0.1)-4.0))) + 0.7*exp(-(((i*0.1)-9.0)*((i*0.1)-9.0))/2.0) - 0.6*exp(-(((i*0.1)-13.0)*((i*0.1)-13.0))/0.5) + 0.8*exp(-(((i*0.1)-17.0)*((i*0.1)-17.0))) + 0.12*sin(9.0*(i*0.1)) + 0.2)",
+    "i": [
+     0,
+     200
+    ]
+   },
+   "C": {
+    "expr": "(exp(-(((i*0.1)-4.0)*((i*0.1)-4.0))) + 0.7*exp(-(((i*0.1)-9.0)*((i*0.1)-9.0))/2.0) - 0.6*exp(-(((i*0.1)-13.0)*((i*0.1)-13.0))/0.5) + 0.8*exp(-(((i*0.1)-17.0)*((i*0.1)-17.0))) + 0.2)",
+    "i": [
+     0,
+     200
+    ]
+   },
+   "D": {
+    "expr": "((exp(-(((i*0.1)-4.0)*((i*0.1)-4.0))) + 0.7*exp(-(((i*0.1)-9.0)*((i*0.1)-9.0))/2.0) - 0.6*exp(-(((i*0.1)-13.0)*((i*0.1)-13.0))/0.5) + 0.8*exp(-(((i*0.1)-17.0)*((i*0.1)-17.0))) + 0.2) + 0.12*sin(9.0*(i*0.1)))",
+    "i": [
+     0,
+     200
+    ]
+   }
+  },
+  "tri": {
+   "A": {
+    "expr": "i*0.1",
+    "i": [
+     0,
+     240
+    ]
+   },
+   "B": {
+    "expr": "(((1.0*(1.0-fabs((i*0.1)-2.0)/0.5) if fabs((i*0.1)-2.0)<0.5 else 0.0) + (0.6*(1.0-fabs((i*0.1)-4.0)/0.5) if fabs((i*0.1)-4.0)<0.5 else 0.0) + (0.3*(1.0-fabs((i*0.1)-6.0)/0.5) if fabs((i*0.1)-6.0)<0.5 else 0.0) + (0.24*(1.0-fabs((i*0.1)-8.0)/0.5) if fabs((i*0.1)-8.0)<0.5 else 0.0) + (0.22*(1.0-fabs((i*0.1)-10.0)/0.5) if fabs((i*0.1)-10.0)<0.5 else 0.0) + (0.2*(1.0-fabs((i*0.1)-12.0)/0.5) if fabs((i*0.1)-12.0)<0.5 else 0.0) + (0.19*(1.0-fabs((i*0.1)-14.0)/0.5) if fabs((i*0.1)-14.0)<0.5 else 0.0) + (0.15*(1.0-fabs((i*0.1)-16.0)/0.5) if fabs((i*0.1)-16.0)<0.5 else 0.0) + (0.12*(1.0-fabs((i*0.1)-18.0)/0.5) if fabs((i*0.1)-18.0)<0.5 else 0.0) + (0.1*(1.0-fabs((i*0.1)-20.0)/0.5) if fabs((i*0.1)-20.0)<0.5 else 0.0) + (0.05*(1.0-fabs((i*0.1)-22.0)/0.5) if fabs((i*0.1)-22.0)<0.5 else 0.0)))",
+    "i": [
+     0,
+     240
+    ]
+   },
+   "C": {
+    "expr": "(((((1.0*(1.0-fabs((i*0.1)-2.0)/0.5) if fabs((i*0.1)-2.0)<0.5 else 0.0) + (0.6*(1.0-fabs((i*0.1)-4.0)/0.5) if fabs((i*0.1)-4.0)<0.5 else 0.0) + (0.3*(1.0-fabs((i*0.1)-6.0)/0.5) if fabs((i*0.1)-6.0)<0.5 else 0.0) + (0.24*(1.0-fabs((i*0.1)-8.0)/0.5) if fabs((i*0.1)-8.0)<0.5 else 0.0) + (0.22*(1.0-fabs((i*0.1)-10.0)/0.5) if fabs((i*0.1)-10.0)<0.5 else 0.0) + (0.2*(1.0-fabs((i*0.1)-12.0)/0.5) if fabs((i*0.1)-12.0)<0.5 else 0.0) + (0.19*(1.0-fabs((i*0.1)-14.0)/0.5) if fabs((i*0.1)-14.0)<0.5 else 0.0) + (0.15*(1.0-fabs((i*0.1)-16.0)/0.5) if fabs((i*0.1)-16.0)<0.5 else 0.0) + (0.12*(1.0-fabs((i*0.1)-18.0)/0.5) if fabs((i*0.1)-18.0)<0.5 else 0.0) + (0.1*(1.0-fabs((i*0.1)-20.0)/0.5) if fabs((i*0.1)-20.0)<0.5 else 0.0) + (0.05*(1.0-fabs((i*0.1)-22.0)/0.5) if fabs((i*0.1)-22.0)<0.5 else 0.0)))) + 0.5)",
+    "i": [
+     0,
+     240
+    ]
+   },
+   "D": {
+    "expr": "(((((1.0*(1.0-fabs((i*0.1)-2.0)/0.5) if fabs((i*0.1)-2.0)<0.5 else 0.0) + (0.6*(1.0-fabs((i*0.1)-4.0)/0.5) if fabs((i*0.1)-4.0)<0.5 else 0.0) + (0.3*(1.0-fabs((i*0.1)-6.0)/0.5) if fabs((i*0.1)-6.0)<0.5 else 0.0) + (0.24*(1.0-fabs((i*0.1)-8.0)/0.5) if fabs((i*0.1)-8.0)<0.5 else 0.0) + (0.22*(1.0-fabs((i*0.1)-10.0)/0.5) if fabs((i*0.1)-10.0)<0.5 else 0.0) + (0.2*(1.0-fabs((i*0.1)-12.0)/0.5) if fabs((i*0.1)-12.0)<0.5 else 0.0) + (0.19*(1.0-fabs((i*0.1)-14.0)/0.5) if fabs((i*0.1)-14.0)<0.5 else 0.0) + (0.15*(1.0-fabs((i*0.1)-16.0)/0.5) if fabs((i*0.1)-16.0)<0.5 else 0.0) + (0.12*(1.0-fabs((i*0.1)-18.0)/0.5) if fabs((i*0.1)-18.0)<0.5 else 0.0) + (0.1*(1.0-fabs((i*0.1)-20.0)/0.5) if fabs((i*0.1)-20.0)<0.5 else 0.0) + (0.05*(1.0-fabs((i*0.1)-22.0)/0.5) if fabs((i*0.1)-22.0)<0.5 else 0.0)))) - 2.0)",
+    "i": [
+     0,
+     240
+    ]
+   },
+   "E": {
+    "expr": "(((((1.0*(1.0-fabs((i*0.1)-2.0)/0.5) if fabs((i*0.1)-2.0)<0.5 else 0.0) + (0.6*(1.0-fabs((i*0.1)-4.0)/0.5) if fabs((i*0.1)-4.0)<0.5 else 0.0) + (0.3*(1.0-fabs((i*0.1)-6.0)/0.5) if fabs((i*0.1)-6.0)<0.5 else 0.0) + (0.24*(1.0-fabs((i*0.1)-8.0)/0.5) if fabs((i*0.1)-8.0)<0.5 else 0.0) + (0.22*(1.0-fabs((i*0.1)-10.0)/0.5) if fabs((i*0.1)-10.0)<0.5 else 0.0) + (0.2*(1.0-fabs((i*0.1)-12.0)/0.5) if fabs((i*0.1)-12.0)<0.5 else 0.0) + (0.19*(1.0-fabs((i*0.1)-14.0)/0.5) if fabs((i*0.1)-14.0)<0.5 else 0.0) + (0.15*(1.0-fabs((i*0.1)-16.0)/0.5) if fabs((i*0.1)-16.0)<0.5 else 0.0) + (0.12*(1.0-fabs((i*0.1)-18.0)/0.5) if fabs((i*0.1)-18.0)<0.5 else 0.0) + (0.1*(1.0-fabs((i*0.1)-20.0)/0.5) if fabs((i*0.1)-20.0)<0.5 else 0.0) + (0.05*(1.0-fabs((i*0.1)-22.0)/0.5) if fabs((i*0.1)-22.0)<0.5 else 0.0)))) - 0.5)",
+    "i": [
+     0,
+     240
+    ]
+   },
+   "F": {
+    "expr": "(-((((1.0*(1.0-fabs((i*0.1)-2.0)/0.5) if fabs((i*0.1)-2.0)<0.5 else 0.0) + (0.6*(1.0-fabs((i*0.1)-4.0)/0.5) if fabs((i*0.1)-4.0)<0.5 else 0.0) + (0.3*(1.0-fabs((i*0.1)-6.0)/0.5) if fabs((i*0.1)-6.0)<0.5 else 0.0) + (0.24*(1.0-fabs((i*0.1)-8.0)/0.5) if fabs((i*0.1)-8.0)<0.5 else 0.0) + (0.22*(1.0-fabs((i*0.1)-10.0)/0.5) if fabs((i*0.1)-10.0)<0.5 else 0.0) + (0.2*(1.0-fabs((i*0.1)-12.0)/0.5) if fabs((i*0.1)-12.0)<0.5 else 0.0) + (0.19*(1.0-fabs((i*0.1)-14.0)/0.5) if fabs((i*0.1)-14.0)<0.5 else 0.0) + (0.15*(1.0-fabs((i*0.1)-16.0)/0.5) if fabs((i*0.1)-16.0)<0.5 else 0.0) + (0.12*(1.0-fabs((i*0.1)-18.0)/0.5) if fabs((i*0.1)-18.0)<0.5 else 0.0) + (0.1*(1.0-fabs((i*0.1)-20.0)/0.5) if fabs((i*0.1)-20.0)<0.5 else 0.0) + (0.05*(1.0-fabs((i*0.1)-22.0)/0.5) if fabs((i*0.1)-22.0)<0.5 else 0.0)))))",
+    "i": [
+     0,
+     240
+    ]
+   }
+  },
+  "probe": {
+   "A": {
+    "expr": "i*0.1",
+    "i": [
+     0,
+     200
+    ]
+   },
+   "B": {
+    "expr": "(0.05 + 0.01*(i*0.1) + exp(-(((i*0.1)-4.0)*((i*0.1)-4.0))/(2.0*0.4*0.4)) + 0.7*exp(-(((i*0.1)-9.0)*((i*0.1)-9.0))/(2.0*0.5*0.5)) + 0.005*sin(37.0*(i*0.1)) + 0.003*cos(91.0*(i*0.1)))",
+    "i": [
+     0,
+     200
+    ]
+   }
+  }
+ },
+ "profiles": {
+  "pkfind": {
+   "origin": [
+    "pkfind iy:=(col({x|index}),col({y|index})) method:=max {opts} ocenter:=col({o1}) ocenter_x:=col({o2}) ocenter_y:=col({o3});"
+   ],
+   "pre": [
+    "wks.ncols = {nin};"
+   ],
+   "sheet": {
+    "center": {
+     "col": "nin+0",
+     "row": 0,
+     "n": "nmax"
+    },
+    "center_x": {
+     "col": "nin+1",
+     "row": 0,
+     "n": "nmax"
+    },
+    "center_y": {
+     "col": "nin+2",
+     "row": 0,
+     "n": "nmax"
+    }
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   }
+  },
+  "pkfind_feet": {
+   "origin": [
+    "pkfind iy:=(col({x|index}),col({y|index})) method:=max {opts} ocenter:=col({o1}) oleft:=col({o2}) oright:=col({o3});"
+   ],
+   "pre": [
+    "wks.ncols = {nin};"
+   ],
+   "sheet": {
+    "center": {
+     "col": "nin+0",
+     "row": 0,
+     "n": "nmax"
+    },
+    "left": {
+     "col": "nin+1",
+     "row": 0,
+     "n": "nmax"
+    },
+    "right": {
+     "col": "nin+2",
+     "row": 0,
+     "n": "nmax"
+    }
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   }
+  },
+  "pkfind_probe": {
+   "origin": [
+    "pkfind iy:=(col({x|index}),col({y|index})) method:=max {opts} ocenter:=col(3) oleft:=col(4) oright:=col(5) ocenter_x:=col(6) oleft_x:=col(7) oright_x:=col(8);"
+   ],
+   "pre": [
+    "wks.ncols = {nin};"
+   ],
+   "sheet": {
+    "center": {
+     "col": 2,
+     "row": 0,
+     "n": "nmax"
+    },
+    "left": {
+     "col": 3,
+     "row": 0,
+     "n": "nmax"
+    },
+    "right": {
+     "col": 4,
+     "row": 0,
+     "n": "nmax"
+    },
+    "center_x": {
+     "col": 5,
+     "row": 0,
+     "n": "nmax"
+    },
+    "left_x": {
+     "col": 6,
+     "row": 0,
+     "n": "nmax"
+    },
+    "right_x": {
+     "col": 7,
+     "row": 0,
+     "n": "nmax"
+    }
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   }
+  }
+ },
+ "cases": [
+  {
+   "id": "pk1-L7-filternone",
+   "tool": "pkfind",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "opts": "filter:=none",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "pk1-L8-default",
+   "tool": "pkfind",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "opts": "",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "h",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "pk1-L9-npts5-filternone",
+   "tool": "pkfind",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "opts": "npts:=5 filter:=none",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 5,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "pk1-L10-npts3-filternone",
+   "tool": "pkfind",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "opts": "npts:=3 filter:=none",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 3,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "pk1-L11-npts2-dirn-filternone",
+   "tool": "pkfind",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "opts": "npts:=2 dir:=n filter:=none",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "n",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "pk1-L12-npts2-dirb-filternone",
+   "tool": "pkfind",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "opts": "npts:=2 dir:=b filter:=none",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "pk1-L13-npts2-filterh-value0.5",
+   "tool": "pkfind",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "opts": "npts:=2 filter:=h value:=0.5",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "h",
+    "value": 0.5,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "pk1-L14-npts2-dirb-filterh-value0.5",
+   "tool": "pkfind",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "opts": "npts:=2 dir:=b filter:=h value:=0.5",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "h",
+    "value": 0.5,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "pk1-L15-npts2-dirn-filterh-value0.5",
+   "tool": "pkfind",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "opts": "npts:=2 dir:=n filter:=h value:=0.5",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "n",
+    "filter": "h",
+    "value": 0.5,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "pk1-L16-npts2-filternone-smooth5",
+   "tool": "pkfind",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "opts": "npts:=2 filter:=none smooth:=5",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 5,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "pk1-L17-npts4-filternum-value2",
+   "tool": "pkfind",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "opts": "npts:=4 filter:=num value:=2",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 4,
+    "dir": "b",
+    "filter": "num",
+    "value": 2.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "pk1-L18-npts2-dirp-filterh-value0.35",
+   "tool": "pkfind",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "opts": "npts:=2 dir:=p filter:=h value:=0.35",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "p",
+    "filter": "h",
+    "value": 0.35,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "pk2-L11-npts2-dirp",
+   "tool": "pkfind",
+   "book": "tri",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "opts": "npts:=2 dir:=p",
+    "nin": 6,
+    "o1": 7,
+    "o2": 8,
+    "o3": 9,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "p",
+    "filter": "h",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "pk2-L12-npts2-dirb",
+   "tool": "pkfind",
+   "book": "tri",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "opts": "npts:=2 dir:=b",
+    "nin": 6,
+    "o1": 7,
+    "o2": 8,
+    "o3": 9,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "h",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "pk2-L13-npts2-dirp",
+   "tool": "pkfind",
+   "book": "tri",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "opts": "npts:=2 dir:=p",
+    "nin": 6,
+    "o1": 7,
+    "o2": 8,
+    "o3": 9,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "p",
+    "filter": "h",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "pk2-L14-npts2-dirb",
+   "tool": "pkfind",
+   "book": "tri",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "opts": "npts:=2 dir:=b",
+    "nin": 6,
+    "o1": 7,
+    "o2": 8,
+    "o3": 9,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "h",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "pk2-L15-npts2-dirp-filternone",
+   "tool": "pkfind",
+   "book": "tri",
+   "args": {
+    "x": "A",
+    "y": "D",
+    "opts": "npts:=2 dir:=p filter:=none",
+    "nin": 6,
+    "o1": 7,
+    "o2": 8,
+    "o3": 9,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "p",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": null
+   },
+   "origin_expect": "error",
+   "note": "Series D (the triangles lowered by 2) has no positive peak: Origin's pkfind stops with an error (the old test: Argos returns no peaks); nothing is compared."
+  },
+  {
+   "id": "pk2-L16-npts2-dirp",
+   "tool": "pkfind",
+   "book": "tri",
+   "args": {
+    "x": "A",
+    "y": "D",
+    "opts": "npts:=2 dir:=p",
+    "nin": 6,
+    "o1": 7,
+    "o2": 8,
+    "o3": 9,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "p",
+    "filter": "h",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": null
+   },
+   "origin_expect": "error",
+   "note": "Series D (the triangles lowered by 2) has no positive peak: Origin's pkfind stops with an error (the old test: Argos returns no peaks); nothing is compared."
+  },
+  {
+   "id": "pk2-L17-npts2-dirn-filternone",
+   "tool": "pkfind",
+   "book": "tri",
+   "args": {
+    "x": "A",
+    "y": "D",
+    "opts": "npts:=2 dir:=n filter:=none",
+    "nin": 6,
+    "o1": 7,
+    "o2": 8,
+    "o3": 9,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "n",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "pk2-L18-npts2-dirp-filternone",
+   "tool": "pkfind",
+   "book": "tri",
+   "args": {
+    "x": "A",
+    "y": "E",
+    "opts": "npts:=2 dir:=p filter:=none",
+    "nin": 6,
+    "o1": 7,
+    "o2": 8,
+    "o3": 9,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "p",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "pk2-L19-npts2-dirn-filternone",
+   "tool": "pkfind",
+   "book": "tri",
+   "args": {
+    "x": "A",
+    "y": "E",
+    "opts": "npts:=2 dir:=n filter:=none",
+    "nin": 6,
+    "o1": 7,
+    "o2": 8,
+    "o3": 9,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "n",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "pk2-L20-npts2-dirb",
+   "tool": "pkfind",
+   "book": "tri",
+   "args": {
+    "x": "A",
+    "y": "E",
+    "opts": "npts:=2 dir:=b",
+    "nin": 6,
+    "o1": 7,
+    "o2": 8,
+    "o3": 9,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "h",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "pk2-L21-npts2-dirn",
+   "tool": "pkfind",
+   "book": "tri",
+   "args": {
+    "x": "A",
+    "y": "F",
+    "opts": "npts:=2 dir:=n",
+    "nin": 6,
+    "o1": 7,
+    "o2": 8,
+    "o3": 9,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "n",
+    "filter": "h",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "pk2-L22-npts2-dirn-filternone",
+   "tool": "pkfind",
+   "book": "tri",
+   "args": {
+    "x": "A",
+    "y": "F",
+    "opts": "npts:=2 dir:=n filter:=none",
+    "nin": 6,
+    "o1": 7,
+    "o2": 8,
+    "o3": 9,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "n",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "pk2-L23-npts2-dirp-filterh-value0.2",
+   "tool": "pkfind",
+   "book": "tri",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "opts": "npts:=2 dir:=p filter:=h value:=0.2",
+    "nin": 6,
+    "o1": 7,
+    "o2": 8,
+    "o3": 9,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "p",
+    "filter": "h",
+    "value": 0.2,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "pk2-L24-npts2-dirp-filterh-value0.19",
+   "tool": "pkfind",
+   "book": "tri",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "opts": "npts:=2 dir:=p filter:=h value:=0.19",
+    "nin": 6,
+    "o1": 7,
+    "o2": 8,
+    "o3": 9,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "p",
+    "filter": "h",
+    "value": 0.19,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "f1-L4-npts2-dirb-filternone",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "opts": "npts:=2 dir:=b filter:=none value:=0 option:=r height:=20 width:=50",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "f1-L5-npts2-dirb-filternone-hwidth1",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "opts": "npts:=2 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 hwidth:=1",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": 1.0
+   }
+  },
+  {
+   "id": "f1-L6-npts2-dirb-filternone",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "opts": "npts:=2 dir:=b filter:=none value:=0 option:=r height:=20 width:=50",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "f1-L7-npts2-dirb-filternone-hwidth0",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "opts": "npts:=2 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 hwidth:=0",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": 0.0
+   }
+  },
+  {
+   "id": "f1-L8-npts2-dirb-filternone-hwidth5",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "opts": "npts:=2 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 hwidth:=5",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": 5.0
+   }
+  },
+  {
+   "id": "f1-L9-npts2-dirb-filternone-hwidth0",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "opts": "npts:=2 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 hwidth:=0",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": 0.0
+   }
+  },
+  {
+   "id": "f1-L10-npts2-dirb-filternone-fheight0.1",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "opts": "npts:=2 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 fheight:=0.1",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.1,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "f1-L11-npts2-dirb-filternone-fheight0.1-hwidth5",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "opts": "npts:=2 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 fheight:=0.1 hwidth:=5",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.1,
+    "hwidth": 5.0
+   }
+  },
+  {
+   "id": "f1-L12-npts2-dirb-filternone-fheight0.0",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "opts": "npts:=2 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 fheight:=0.0",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "f1-L13-npts2-dirb-filternone-fheight0.5-hwidth5",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "opts": "npts:=2 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 fheight:=0.5 hwidth:=5",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.5,
+    "hwidth": 5.0
+   }
+  },
+  {
+   "id": "f1-L14-npts2-dirb-filternone-fheight0.05-hwidth5",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "opts": "npts:=2 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 fheight:=0.05 hwidth:=5",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.05,
+    "hwidth": 5.0
+   }
+  },
+  {
+   "id": "f1-L15-npts2-dirb-filternone-fheight0.5-hwidth0",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "opts": "npts:=2 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 fheight:=0.5 hwidth:=0",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.5,
+    "hwidth": 0.0
+   }
+  },
+  {
+   "id": "f2r-L5-npts2-dirp-filternone",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "D",
+    "opts": "npts:=2 dir:=p filter:=none value:=0 option:=r height:=20 width:=50",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "p",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "f2r-L6-npts2-dirn-filternone",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "D",
+    "opts": "npts:=2 dir:=n filter:=none value:=0 option:=r height:=20 width:=50",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "n",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "f2r-L7-npts2-dirb-filterh-value0.5",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "D",
+    "opts": "npts:=2 dir:=b filter:=h value:=0.5 option:=r height:=20 width:=50",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "h",
+    "value": 0.5,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "f2r-L8-npts2-dirb-filternum-value3",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "D",
+    "opts": "npts:=2 dir:=b filter:=num value:=3 option:=r height:=20 width:=50",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "num",
+    "value": 3.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "f2r-L9-npts2-dirp-filterh-value0.5",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "D",
+    "opts": "npts:=2 dir:=p filter:=h value:=0.5 option:=r height:=20 width:=50",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "p",
+    "filter": "h",
+    "value": 0.5,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "f2r-L10-npts2-dirb-filternone-hwidth0.05",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "D",
+    "opts": "npts:=2 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 hwidth:=0.05",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": 0.05
+   }
+  },
+  {
+   "id": "f2r-L11-npts2-dirb-filternone-hwidth0.1",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "D",
+    "opts": "npts:=2 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 hwidth:=0.1",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": 0.1
+   }
+  },
+  {
+   "id": "f2r-L12-npts2-dirb-filternone-hwidth0.15",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "D",
+    "opts": "npts:=2 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 hwidth:=0.15",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": 0.15
+   }
+  },
+  {
+   "id": "f2r-L13-npts2-dirb-filternone-hwidth0.2",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "D",
+    "opts": "npts:=2 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 hwidth:=0.2",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": 0.2
+   },
+   "known": {
+    "left": "hwidth 0.2: the limit lies exactly on a grid distance (two points of step 0.1) and Origin's rounding decides per peak whether the third point is searched; Argos decides the same way for every peak. The old test left this case out. The centres agree; the feet differ by one row in some peaks.",
+    "right": "hwidth 0.2: the limit lies exactly on a grid distance (two points of step 0.1) and Origin's rounding decides per peak whether the third point is searched; Argos decides the same way for every peak. The old test left this case out. The centres agree; the feet differ by one row in some peaks."
+   }
+  },
+  {
+   "id": "f2r-L14-npts2-dirb-filternone-hwidth0.25",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "D",
+    "opts": "npts:=2 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 hwidth:=0.25",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": 0.25
+   }
+  },
+  {
+   "id": "f2r-L15-npts3-dirb-filternone-hwidth0",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "D",
+    "opts": "npts:=3 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 hwidth:=0",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 3,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": 0.0
+   }
+  },
+  {
+   "id": "f2r-L16-npts3-dirb-filternone-hwidth0.1",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "D",
+    "opts": "npts:=3 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 hwidth:=0.1",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 3,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": 0.1
+   }
+  },
+  {
+   "id": "f2r-L17-npts3-dirb-filternone-hwidth0.35",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "D",
+    "opts": "npts:=3 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 hwidth:=0.35",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 3,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": 0.35
+   }
+  },
+  {
+   "id": "f2r-L18-npts2-dirb-filternone-smooth2",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "D",
+    "opts": "npts:=2 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 smooth:=2",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 2,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "f2r-L19-npts2-dirb-filternone-smooth3",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "D",
+    "opts": "npts:=2 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 smooth:=3",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 3,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "f2r-L20-npts2-dirb-filternone-smooth4",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "D",
+    "opts": "npts:=2 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 smooth:=4",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 4,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "f2r-L21-npts2-dirb-filternone-smooth5",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "D",
+    "opts": "npts:=2 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 smooth:=5",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 5,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "f2r-L22-npts2-dirb-filternone-smooth7",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "D",
+    "opts": "npts:=2 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 smooth:=7",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 7,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "f2r-L23-npts2-dirb-filternone-smooth9",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "D",
+    "opts": "npts:=2 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 smooth:=9",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 9,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "f2r-L24-npts2-dirb-filternone-smooth11",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "D",
+    "opts": "npts:=2 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 smooth:=11",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 11,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "f2r-L25-npts2-dirb-filternone-smooth15",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "D",
+    "opts": "npts:=2 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 smooth:=15",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 15,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "f2r-L26-npts2-dirb-filternone-smooth25",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "D",
+    "opts": "npts:=2 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 smooth:=25",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 25,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "f2r-L27-npts2-dirb-filternone-smooth5-fheight0.3",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "D",
+    "opts": "npts:=2 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 smooth:=5 fheight:=0.3",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 5,
+    "fheight": 0.3,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "f2c-L28-npts2-dirp-filternone",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "opts": "npts:=2 dir:=p filter:=none value:=0 option:=r height:=20 width:=50",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "p",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "f2c-L29-npts2-dirn-filternone",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "opts": "npts:=2 dir:=n filter:=none value:=0 option:=r height:=20 width:=50",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "n",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "f2c-L30-npts2-dirb-filterh-value0.5",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "opts": "npts:=2 dir:=b filter:=h value:=0.5 option:=r height:=20 width:=50",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "h",
+    "value": 0.5,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "f2c-L31-npts2-dirb-filternum-value3",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "opts": "npts:=2 dir:=b filter:=num value:=3 option:=r height:=20 width:=50",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "num",
+    "value": 3.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "f2c-L32-npts2-dirp-filterh-value0.5",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "opts": "npts:=2 dir:=p filter:=h value:=0.5 option:=r height:=20 width:=50",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "p",
+    "filter": "h",
+    "value": 0.5,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "f2c-L33-npts2-dirb-filternone-hwidth0.05",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "opts": "npts:=2 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 hwidth:=0.05",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": 0.05
+   }
+  },
+  {
+   "id": "f2c-L34-npts2-dirb-filternone-hwidth0.1",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "opts": "npts:=2 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 hwidth:=0.1",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": 0.1
+   }
+  },
+  {
+   "id": "f2c-L35-npts2-dirb-filternone-hwidth0.15",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "opts": "npts:=2 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 hwidth:=0.15",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": 0.15
+   }
+  },
+  {
+   "id": "f2c-L36-npts2-dirb-filternone-hwidth0.2",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "opts": "npts:=2 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 hwidth:=0.2",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": 0.2
+   },
+   "known": {
+    "left": "hwidth 0.2: the limit lies exactly on a grid distance (two points of step 0.1) and Origin's rounding decides per peak whether the third point is searched; Argos decides the same way for every peak. The old test left this case out. The centres agree; the feet differ by one row in some peaks.",
+    "right": "hwidth 0.2: the limit lies exactly on a grid distance (two points of step 0.1) and Origin's rounding decides per peak whether the third point is searched; Argos decides the same way for every peak. The old test left this case out. The centres agree; the feet differ by one row in some peaks."
+   }
+  },
+  {
+   "id": "f2c-L37-npts2-dirb-filternone-hwidth0.25",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "opts": "npts:=2 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 hwidth:=0.25",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": 0.25
+   }
+  },
+  {
+   "id": "f2c-L38-npts3-dirb-filternone-hwidth0",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "opts": "npts:=3 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 hwidth:=0",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 3,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": 0.0
+   }
+  },
+  {
+   "id": "f2c-L39-npts3-dirb-filternone-hwidth0.1",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "opts": "npts:=3 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 hwidth:=0.1",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 3,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": 0.1
+   }
+  },
+  {
+   "id": "f2c-L40-npts3-dirb-filternone-hwidth0.35",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "opts": "npts:=3 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 hwidth:=0.35",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 3,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": 0.35
+   }
+  },
+  {
+   "id": "f2c-L41-npts2-dirb-filternone-smooth2",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "opts": "npts:=2 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 smooth:=2",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 2,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "f2c-L42-npts2-dirb-filternone-smooth3",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "opts": "npts:=2 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 smooth:=3",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 3,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "f2c-L43-npts2-dirb-filternone-smooth4",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "opts": "npts:=2 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 smooth:=4",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 4,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "f2c-L44-npts2-dirb-filternone-smooth5",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "opts": "npts:=2 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 smooth:=5",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 5,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "f2c-L45-npts2-dirb-filternone-smooth7",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "opts": "npts:=2 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 smooth:=7",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 7,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "f2c-L46-npts2-dirb-filternone-smooth9",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "opts": "npts:=2 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 smooth:=9",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 9,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "f2c-L47-npts2-dirb-filternone-smooth11",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "opts": "npts:=2 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 smooth:=11",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 11,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "f2c-L48-npts2-dirb-filternone-smooth15",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "opts": "npts:=2 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 smooth:=15",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 15,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "f2c-L49-npts2-dirb-filternone-smooth25",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "opts": "npts:=2 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 smooth:=25",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 25,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "f2c-L50-npts2-dirb-filternone-smooth5-fheight0.3",
+   "tool": "pkfind_feet",
+   "book": "g201",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "opts": "npts:=2 dir:=b filter:=none value:=0 option:=r height:=20 width:=50 smooth:=5 fheight:=0.3",
+    "nin": 4,
+    "o1": 5,
+    "o2": 6,
+    "o3": 7,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "none",
+    "value": 0.0,
+    "smooth": 5,
+    "fheight": 0.3,
+    "hwidth": null
+   }
+  },
+  {
+   "id": "probe1-L4-filterh-value0.3",
+   "tool": "pkfind_probe",
+   "book": "probe",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "opts": "filter:=h value:=0.3",
+    "nin": 2,
+    "o1": 3,
+    "o2": 4,
+    "o3": 5,
+    "nmax": 40,
+    "npts": 2,
+    "dir": "b",
+    "filter": "h",
+    "value": 0.3,
+    "smooth": 0,
+    "fheight": 0.0,
+    "hwidth": null
+   }
+  }
+ ]
+}

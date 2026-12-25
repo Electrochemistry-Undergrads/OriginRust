@@ -48,6 +48,24 @@ public static class AfterInput {
   [DllImport("user32.dll")] public static extern bool GetCursorInfo(ref CURSORINFO ci);
   [DllImport("user32.dll")] public static extern IntPtr LoadCursor(IntPtr inst, IntPtr name);
   [DllImport("user32.dll")] public static extern bool DrawIconEx(IntPtr hdc, int x, int y, IntPtr hIcon, int w, int h, int step, IntPtr bg, int flags);
+  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  public delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr h, EnumProc p, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, StringBuilder l);
+  [DllImport("user32.dll")] public static extern bool IsWindowEnabled(IntPtr h);
+  public static string ChildList(IntPtr main) {
+    var sb = new StringBuilder();
+    EnumChildWindows(main, (c, l) => {
+      if (!IsWindowVisible(c)) return true;
+      var k = new StringBuilder(128); GetClassName(c, k, 128);
+      var t = new StringBuilder(256); SendMessage(c, 0x000D, (IntPtr)256, t);
+      sb.AppendLine(k + " enabled=" + IsWindowEnabled(c) + " text='" + t + "'");
+      return true;
+    }, IntPtr.Zero);
+    return sb.ToString();
+  }
   public static void Move(int x, int y) { SetCursorPos(x, y); }
   public static void AbsMove(int x, int y) { mouse_event(0x8001u, (uint)(x * 65536 / 1024), (uint)(y * 65536 / 768), 0, UIntPtr.Zero); }
   public static void RelMove(int dx, int dy) { mouse_event(1u, (uint)dx, (uint)dy, 0, UIntPtr.Zero); }
@@ -74,12 +92,12 @@ public static class AfterInput {
 }
 "@
 try {
-  $before = @(Get-Process | ForEach-Object { $_.Id })
-  $origin = New-Object -ComObject Origin.Application
+  . (Join-Path $PSScriptRoot 'origin-start.ps1')
+  $origin, $originPid = Start-OwnOrigin
   $origin.Visible = 1
   for ($i = 0; $i -lt 40 -and $null -eq $proc; $i++) {
     Start-Sleep -Milliseconds 500
-    $proc = Get-Process | Where-Object { $before -notcontains $_.Id -and $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -like 'Origin*' } | Select-Object -First 1
+    $proc = Get-Process | Where-Object { $_.Id -eq $originPid -and $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -like 'Origin*' } | Select-Object -First 1
   }
   if ($null -eq $proc) { throw 'The Origin window was not found.' }
   if ($Setup -ne '') { "setup=" + $origin.Execute((Get-Content -Raw -LiteralPath $Setup).Replace('%WORK%', $work)) }
@@ -95,6 +113,9 @@ try {
 using System;
 using System.Runtime.InteropServices;
 public static class DlgOpen {
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr e);
   [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int hgt, bool repaint);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
@@ -108,8 +129,16 @@ public static class DlgOpen {
     [void][DlgOpen]::ShowWindow($proc.MainWindowHandle, 1)
     [void][DlgOpen]::MoveWindow($proc.MainWindowHandle, 0, 0, $WinW, $WinH, $true)
     [void][DlgOpen]::SetWindowPos($proc.MainWindowHandle, [IntPtr]::new(-1), 0, 0, $WinW, $WinH, 0x0040)  # topmost
-    [void][DlgOpen]::SetForegroundWindow($proc.MainWindowHandle)
-    Start-Sleep -Milliseconds 1500
+    # Windows refuses the foreground to a background process: a tap of Alt lifts that. Without the
+    # foreground the clicks and keys below would go to whatever window the user has in front, so stop.
+    for ($k = 0; $k -lt 5; $k++) {
+      [DlgOpen]::keybd_event(0x12, 0, 0, [UIntPtr]::Zero); [DlgOpen]::keybd_event(0x12, 0, 2, [UIntPtr]::Zero)
+      [void][DlgOpen]::SetForegroundWindow($proc.MainWindowHandle)
+      Start-Sleep -Milliseconds 1500
+      $fgPid = [uint32]0; [void][DlgOpen]::GetWindowThreadProcessId([DlgOpen]::GetForegroundWindow(), [ref]$fgPid)
+      if ($fgPid -eq $proc.Id) { break }
+    }
+    if ($fgPid -ne $proc.Id) { throw 'Origin could not be brought to the front; nothing was clicked.' }
   }
   if ($null -ne $helper) { [void]$helper.WaitForExit(60000) }
   Add-Type -AssemblyName System.Windows.Forms
@@ -141,6 +170,9 @@ public static class DlgOpen {
       for ($k = 0; $k -lt [Math]::Abs([int]$xy[2]); $k++) { [Argos.AfterMouse]::mouse_event(0x800, 0, 0, [BitConverter]::ToUInt32([BitConverter]::GetBytes([int](-120 * [Math]::Sign([int]$xy[2]))), 0), [UIntPtr]::Zero); Start-Sleep -Milliseconds 150 }
       Start-Sleep -Milliseconds 600; continue
     }
+    # "@CMD:id" posts WM_COMMAND with this menu id to the main window (Print Preview is 57609); "@DUMP:path" lists its visible child windows.
+    if ($l.StartsWith('@CMD:')) { [void][Argos.AfterInput]::PostMessage($proc.MainWindowHandle, 0x111, [IntPtr][int]$l.Substring(5), [IntPtr]::Zero); Start-Sleep -Milliseconds 1500; continue }
+    if ($l.StartsWith('@DUMP:')) { [Argos.AfterInput]::ChildList($proc.MainWindowHandle) | Set-Content -LiteralPath $l.Substring(6) -Encoding UTF8; "saved " + $l.Substring(6); continue }
     if ($l.StartsWith('@MOVE:')) { $xy = $l.Substring(6) -split ','; [Argos.AfterInput]::Move([int]$xy[0], [int]$xy[1]); Start-Sleep -Milliseconds 500; continue }
     if ($l.StartsWith('@RCLICK:') -or $l.StartsWith('@DCLICK:')) {
       # "@RCLICK:x,y" right click, "@DCLICK:x,y" double click.
@@ -217,6 +249,59 @@ public static class DlgOpen {
       Start-Sleep -Milliseconds 300; [Argos.AfterInput]::Up(0); Start-Sleep -Milliseconds 800; continue
     }
     if ($l.StartsWith('@WAIT:')) { Start-Sleep -Milliseconds ([int]$l.Substring(6)); continue }
+    if ($l.StartsWith('@PUMP:')) {
+      # "@PUMP:ms" waits like "@WAIT" but handles this process's window messages meanwhile: an Origin that
+      # calls back into its automation client (or broadcasts a message) is not left waiting for us.
+      Add-Type -AssemblyName System.Windows.Forms
+      $until = (Get-Date).AddMilliseconds([int]$l.Substring(6))
+      while ((Get-Date) -lt $until) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 50 }
+      continue
+    }
+    if ($l -eq '@CPU') {
+      # "@CPU" prints the started Origin's processor seconds so far: a busy window and a waiting one differ here.
+      "cpu seconds = " + (Get-Process -Id $originPid).CPU; continue
+    }
+    if ($l -eq '@WINDOWS') {
+      # "@WINDOWS" lists every visible top-level window of the Origin started here (title, class, screen
+      # rectangle, child controls), for windows without a title or ones a screenshot does not show.
+      if (-not ('Argos.TopWindows' -as [type])) {
+        Add-Type -TypeDefinition @"
+using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
+namespace Argos {
+public static class TopWindows {
+  public delegate bool EnumProc(IntPtr h, IntPtr l);
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+  [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc p, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr h, EnumProc p, IntPtr l);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr h);
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageTimeout(IntPtr h, uint m, IntPtr w, StringBuilder l, uint flags, uint ms, out IntPtr result);
+  static string Describe(IntPtr h) {
+    var c = new StringBuilder(128); GetClassName(h, c, 128);
+    var t = new StringBuilder(256); IntPtr res; SendMessageTimeout(h, 0x000D, (IntPtr)256, t, 2, 500, out res);
+    RECT r; GetWindowRect(h, out r);
+    return c + " [" + r.Left + "," + r.Top + "," + r.Right + "," + r.Bottom + "] enabled=" + IsWindowEnabled(h) + " text='" + t + "'";
+  }
+  public static List<string> List(uint pid) {
+    var lines = new List<string>();
+    EnumWindows((h, l) => {
+      uint p; GetWindowThreadProcessId(h, out p);
+      if (p != pid || !IsWindowVisible(h)) return true;
+      var d = Describe(h); lines.Add(d);
+      if (!d.StartsWith("ORIGIN") && !d.StartsWith("Afx:")) EnumChildWindows(h, (c, l2) => { if (IsWindowVisible(c)) lines.Add("    " + Describe(c)); return true; }, IntPtr.Zero);
+      return true;
+    }, IntPtr.Zero);
+    return lines;
+  }
+}
+}
+"@
+      }
+      [Argos.TopWindows]::List([uint32]$originPid); continue
+    }
     if ($l.StartsWith('@SHOT:')) {
       # "@SHOT:path.png" saves a picture of the whole primary screen (the report sheet that is on top).
       Add-Type -AssemblyName System.Drawing; Add-Type -AssemblyName System.Windows.Forms
@@ -237,8 +322,8 @@ finally {
     try { [void]$origin.Exit() } catch { "warning: Origin did not exit cleanly: $_" }
     [void][Runtime.InteropServices.Marshal]::ReleaseComObject($origin)
     Start-Sleep -Seconds 2
-    # Only the instance this script started (a process that was not there before) is stopped.
-    Get-Process | Where-Object { $before -notcontains $_.Id -and $_.ProcessName -like 'ORIGIN*' } | Stop-Process -Force -ErrorAction SilentlyContinue
+    # Only the instance this script started is stopped: other scripts and the Origin pool have their own.
+    Get-Process -Id $originPid -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
   }
   $lock.ReleaseMutex(); $lock.Dispose()
 }

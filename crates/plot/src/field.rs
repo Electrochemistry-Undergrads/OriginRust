@@ -245,22 +245,69 @@ fn nice_floor(v: f64) -> f64 {
     }
 }
 
-/// The range of Z that the colour scale covers when the user did not set one: the lowest value
-/// rounded down and the highest rounded up to a multiple of a quantum, the largest of 1, 2, 5 times
-/// a power of ten that is at most 1/200 of the span of the data (measured in Origin 2016).
-pub(crate) fn auto_range(lo: f64, hi: f64) -> (f64, f64) {
+/// The quantum the ends of an automatic colour scale are multiples of: a "nice" 1, 2 or 5 times a power of ten
+/// picked from the span of the data. Measured in Origin (graphing spec 27c): the quantum is 1 for spans from
+/// 192 up to 384, 2 up to 896, 5 up to 1920 and 10 from there, the same in every decade.
+fn range_quantum(span: f64) -> f64 {
+    let x = span / 128.0;
+    let mut e = x.log10().floor();
+    let mut m = x / 10f64.powf(e);
+    // Guard against 10^e being a hair too large or small for `x` (log10 rounding).
+    if m >= 10.0 - 1e-9 {
+        e += 1.0;
+        m /= 10.0;
+    }
+    let p = 10f64.powf(e);
+    if m < 1.5 - 1e-9 {
+        // 5 x 10^(e - 1), not 0.5 x 10^e: the two differ in the last bit, which decides ends on a multiple.
+        5.0 * 10f64.powf(e - 1.0)
+    } else if m < 3.0 - 1e-9 {
+        p
+    } else if m < 7.0 - 1e-9 {
+        2.0 * p
+    } else {
+        5.0 * p
+    }
+}
+
+/// The range of Z that the colour scale covers when the user did not set one: the lowest value rounded down and
+/// the highest rounded up to a multiple of [`range_quantum`] (measured in Origin). Equal values are first widened by
+/// 10 % of the value on both sides, and the widened pair is rounded the same way; all zeros give -1 to 1.
+pub(crate) fn auto_range(mut lo: f64, mut hi: f64) -> (f64, f64) {
+    if hi <= lo {
+        if lo == 0.0 {
+            return (-1.0, 1.0);
+        }
+        let pad = 0.1 * lo.abs();
+        (lo, hi) = (lo - pad, hi + pad);
+    }
     let span = hi - lo;
     if !(span > 0.0 && span.is_finite()) {
-        let pad = if lo.is_finite() && lo != 0.0 { lo.abs() * 0.5 } else { 1.0 };
-        return (lo - pad, hi + pad);
+        return (lo, hi);
     }
-    let q = nice_floor(span / 200.0);
-    // The lowest value goes down to a multiple of the quantum. The highest goes up to one, unless
-    // it is one already: then it stays as it is (Origin's labels show the float noise that
-    // follows from this: z from -3.3 to 3.3 has a middle label of -4.441E-16).
+    let q = range_quantum(span);
+    // The quotients are rounded as they come, without a tolerance: of all the variants tried this follows Origin best,
+    // but not on every end that is a multiple of the quantum in decimal and not in binary (graphing 27c). The highest
+    // value stays as it is when it is a multiple already (Origin's labels show the float noise that follows from this:
+    // z from -3.3 to 3.3 has a middle label of -4.441E-16), or when it is below zero, less than half a quantum under
+    // the next multiple and that multiple is not zero (a maximum just under zero always goes up to zero).
     let top = hi / q;
-    let hi = if (top - top.round()).abs() < 1e-9 { hi } else { top.ceil() * q };
-    ((lo / q + 1e-9).floor() * q, hi)
+    let near = hi < 0.0 && top.ceil() != 0.0 && top.ceil() - top < 0.5;
+    // Adding 0.0 turns the -0.0 of a maximum just under zero into 0.
+    let hi = if top == top.ceil() || near { hi } else { top.ceil() * q + 0.0 };
+    ((lo / q).floor() * q, hi)
+}
+
+/// The range of Z that the colour scale of a contour plot or heat map covers when the user did not set
+/// one, for the cells of a matrix (cells without a number are not part of the data: Origin's scale of a
+/// matrix with missing cells starts at the lowest and ends at the highest number that is there). `None`
+/// when there is no number.
+pub fn contour_scale_range(z: &[f64]) -> Option<(f64, f64)> {
+    let (lo, hi) = z
+        .iter()
+        .filter(|v| v.is_finite())
+        .fold(None, |r: Option<(f64, f64)>, &v| Some(r.map_or((v, v), |(lo, hi)| (lo.min(v), hi.max(v)))))?;
+    Some(auto_range(lo, hi))
 }
 
 /// The levels of a field: `n = major * minor` bands between `lo` and `hi`, or the levels of a table.
@@ -902,6 +949,26 @@ mod tests {
             let (a, b) = auto_range(lo, hi);
             assert!((a - want_lo).abs() < 1e-9 * want_lo.abs().max(1e-3), "{lo} -> {a}, Origin {want_lo}");
             assert!((b - want_hi).abs() < 1e-9 * want_hi.abs().max(1e-3), "{hi} -> {b}, Origin {want_hi}");
+        }
+    }
+
+    #[test]
+    #[allow(clippy::approx_constant)] // 3.14159 is a measured input, not pi.
+    fn a_constant_matrix_is_widened_by_ten_percent_and_rounded() {
+        // Origin, contour plot of a 3 x 3 matrix of one value (graphing 27c): value -> range of the scale.
+        let cases: [(f64, (f64, f64)); 7] = [
+            (4.0, (3.6, 4.4)),
+            (123.45, (111.1, 135.8)),
+            (1234.5, (1111.0, 1358.0)),
+            (-1234.5, (-1358.0, -1111.05)),
+            (3.14159, (2.826, 3.456)),
+            (0.0, (-1.0, 1.0)),
+            (5e-7, (4.495e-7, 5.5e-7)),
+        ];
+        for (v, (want_lo, want_hi)) in cases {
+            let (a, b) = contour_scale_range(&[v; 9]).unwrap();
+            let tol = 1e-9 * want_hi.abs().max(want_lo.abs());
+            assert!((a - want_lo).abs() <= tol && (b - want_hi).abs() <= tol, "{v}: {a}..{b}");
         }
     }
 

@@ -55,3 +55,4 @@ Thumbs.db
 
 # Working files of tools/origin-ref/origin-cases.ps1
 tools/origin-ref/cases/.run/
+__pycache__/

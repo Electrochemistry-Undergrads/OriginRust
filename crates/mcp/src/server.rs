@@ -3,7 +3,7 @@
 use crate::exec::{self, Policy, Session};
 use crate::roots::Roots;
 use crate::{prompts, resources, tools};
-use argos_core::Document;
+use argos_core::{Document, Project};
 use serde_json::{Map, Value, json};
 
 pub const NEWEST_PROTOCOL: &str = "2025-06-18";
@@ -134,7 +134,7 @@ pub(crate) fn initialize_result(protocol: &str, instructions: String) -> Value {
 
 impl Server {
     pub fn new(roots: Roots) -> Server {
-        let mut doc = Document::default();
+        let mut doc = Document::new(Project::made_now());
         doc.set_limit(0);
         Server {
             doc,

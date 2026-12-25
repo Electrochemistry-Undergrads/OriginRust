@@ -2,13 +2,12 @@
 //!
 //! The data are generated: a sloped baseline `0.05 + 0.01 x`, one separate peak and two
 //! overlapping peaks, and a small deterministic ripple. Argos finds the peaks and their limits
-//! (the limit rules are Argos's own, see `docs/spec/analysis-tools.md`); Origin then integrated the
-//! baseline-corrected curve over exactly the rows Argos chose. Compared: peak position and height
-//! (exact), width at half height (where the half height is reached inside the limits) and area.
-//! Argos's area also includes the sliver from the last data point to the interpolated baseline
-//! crossing, which `integ1` over whole rows cannot contain, hence the absolute tolerance of 2e-4
-//! (the sliver is below 1.1e-4 here). For the second peak the half height is not reached on the
-//! valley side; Origin then extends the width beyond the rows (2.47), Argos stops at its limit.
+//! (Origin's base markers, `docs/spec/analysis-tools.md` 11.8); Origin then integrated the
+//! baseline-corrected curve over exactly those rows. Compared: peak position and height (exact),
+//! width at half height (where the half height is reached inside the limits) and area. The limits
+//! are data rows, so the area is the same trapezoid sum: tolerance 1e-9 (rounding). For the second
+//! peak the half height is not reached on the valley side; `integ1` then extends the width beyond
+//! the rows, the Peak Analyzer's own FWHM stops at the limit.
 
 use argos_calc::*;
 
@@ -42,12 +41,12 @@ fn integration_figures_match_integ1_over_the_same_rows() {
     // rows (1-based) given to integ1, then Origin's area, x0, y0, dx
     let origin: [((usize, usize), f64, f64, f64, Option<f64>); 3] = [
         ((55, 108), 1.00185707337143, 4.0, 1.00138009447625, Some(0.939286498296096)),
-        ((144, 197), 0.975270740928194, 9.05, 0.742114131064976, None),
-        ((197, 237), 0.590948974587407, 10.05, 0.603790298626747, Some(0.953319203542334)),
+        ((150, 197), 0.974485924893745, 9.05, 0.742114131064976, None),
+        ((197, 235), 0.590297196495714, 10.05, 0.603790298626747, Some(0.953319203542334)),
     ];
     for (p, (rows, area, x0, y0, dx)) in r.peaks.iter().zip(origin) {
         assert_eq!((p.left_index + 1, p.right_index + 1), rows);
-        assert!((p.area - area).abs() < 2e-4, "area {} vs {}", p.area, area);
+        assert!((p.area - area).abs() < 1e-9, "area {} vs {}", p.area, area);
         assert_eq!(p.center, x0);
         assert!((p.height - y0).abs() < 1e-12);
         if let Some(dx) = dx {

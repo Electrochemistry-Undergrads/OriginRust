@@ -45,7 +45,7 @@ pub(crate) fn batch(mut a: BatchArgs) -> Result<()> {
     }
     let mut project = match &a.output {
         Some(out) if a.append && out.exists() => load_project(out)?,
-        _ => Project::new(),
+        _ => Project::made_now(),
     };
     let identifier =
         if a.identifier.trim().is_empty() { "Dataset".to_string() } else { a.identifier.trim().to_string() };

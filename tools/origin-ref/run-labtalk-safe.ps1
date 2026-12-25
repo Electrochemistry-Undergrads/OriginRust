@@ -1,19 +1,22 @@
-param([Parameter(Mandatory=$true)][string]$Script,[string]$WorkDir='.',[int]$TimeoutSec=240)
+param([Parameter(Mandatory=$true)][string]$Script,[string]$WorkDir='.',[int]$TimeoutSec=240,[switch]$NoPool,[switch]$Fresh)
 # Like run-labtalk-lines.ps1 (same line syntax: "?x" prints a number, "$x" a string, "#[Book]Sheet" dumps a
 # worksheet), but with a watchdog: if a command has not returned after $TimeoutSec seconds (a dialog opened
 # and is waiting for a click), the Origin process that this script started is closed, and the script ends.
 # It takes the same system-wide lock as the other reference scripts and never touches an Origin it did not start.
+# With the Origin pool up (origin-pool.ps1 start) a warm Origin of the pool runs the script: no start, no waiting.
+if(-not $NoPool -and (& (Join-Path $PSScriptRoot 'origin-pool.ps1') status | Select-Object -First 1) -notmatch ' 0$'){
+ & (Join-Path $PSScriptRoot 'origin-pool.ps1') run -Script $Script -WorkDir $WorkDir -TimeoutSec $TimeoutSec -Fresh:$Fresh; return }
 $inv=[Globalization.CultureInfo]::InvariantCulture
 $work=(Resolve-Path $WorkDir).Path.TrimEnd('\')+'\'
 $lines=Get-Content -LiteralPath $Script
 $lock=New-Object System.Threading.Mutex($false,'Global\ArgosOriginReference')
 try{$held=$lock.WaitOne([TimeSpan]::FromMinutes(30))}catch [System.Threading.AbandonedMutexException]{$held=$true}
 $origin=$null
-$before=@(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -like 'Origin*' } | ForEach-Object { $_.Id })
+. (Join-Path $PSScriptRoot 'origin-start.ps1')
 $ps=$null
 try{
- $origin=New-Object -ComObject Origin.Application
- $mine=@(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -like 'Origin*' -and ($before -notcontains $_.Id) } | ForEach-Object { $_.Id })
+ $origin,$own=Start-OwnOrigin
+ $mine=@($own)
  # Watchdog thread: closes only the processes that appeared when this script started Origin.
  $state=[hashtable]::Synchronized(@{deadline=[DateTime]::UtcNow.AddSeconds($TimeoutSec);stop=$false;killed=$false})
  $ps=[powershell]::Create()

@@ -5,8 +5,8 @@
 //! Origin documents the bin controls and that the colour stands for the number of points; the rest is
 //! Argos's own and unmeasured, and is named below and listed in the spec:
 //!
-//! - Colour: `ramp(count / max count)`, linear from 0 to the largest count, with the colour ramp of the
-//!   colour mapped scatter (`plots::map_color`: blue, cyan, green, yellow, red). Empty bins are not drawn.
+//! - Colour: `ramp(count / max count)`, linear from 0 to the largest count, with the generic colour ramp
+//!   (`plots::map_color`: blue, cyan, green, yellow, red). Empty bins are not drawn.
 //! - Outline: none, but a hairline stroke ([`HEX_SEAM_PT`]) in the fill's own colour keeps the anti-aliasing
 //!   from leaving seams between neighbours.
 //! - Regular hexagons: the binning is redone when the layer is drawn, with the real frame and axis spans, so
@@ -314,51 +314,6 @@ pub(crate) fn draw_color_bar_with_ramp(
         }
     };
     draw_bar(out, layer, geom, m, (title, ticks), shift, &paint);
-}
-
-/// Origin 2016's colour scale of colour-mapped symbols (measured T80, graphing 27a): ten equal blocks, black at the
-/// bottom, the eight levels of [`crate::plots::SYMBOL_LEVELS`] from red up to blue, light grey at the top, and a
-/// label at each of the nine boundaries between them (the level bounds, 4 significant digits).
-pub(crate) fn draw_level_bar(
-    out: &mut Vec<Item>,
-    layer: &Layer,
-    geom: &LayerGeometry,
-    m: &dyn TextMeasurer,
-    title: &str,
-    (lo, hi): (f64, f64),
-    shift: (f64, f64),
-) {
-    // All values equal: Origin 2016 widens the levels to 10 % of the value on each side (Z 4: 3.6 to 4.4, T737); a
-    // zero gets -1 to 1 (Argos's choice, not measured).
-    let (lo, hi) = if hi > lo {
-        (lo, hi)
-    } else if lo != 0.0 {
-        (lo - 0.1 * lo.abs(), lo + 0.1 * lo.abs())
-    } else {
-        (-1.0, 1.0)
-    };
-    let levels = crate::plots::SYMBOL_LEVELS.len();
-    let blocks = levels + 2;
-    let ticks: Vec<(f64, String)> = (0..=levels)
-        .map(|k| {
-            let v = lo + (hi - lo) * k as f64 / levels as f64;
-            ((k + 1) as f64 / blocks as f64, argos_core::format::format_significant(v, 4))
-        })
-        .collect();
-    let paint = |out: &mut Vec<Item>, bar: Rect| {
-        let h = bar.h / blocks as f64;
-        for b in 0..blocks {
-            // Block 0 is the bottom one.
-            let fill = match b {
-                0 => crate::plots::BELOW_LEVELS,
-                b if b == blocks - 1 => crate::plots::ABOVE_LEVELS,
-                b => crate::plots::SYMBOL_LEVELS[b - 1],
-            };
-            let rect = Rect { x: bar.x, y: bar.y + bar.h - (b + 1) as f64 * h, w: bar.w, h: h + 0.3 };
-            out.push(Item::Rect { rect, fill: Some(fill), stroke: None });
-        }
-    };
-    draw_bar(out, layer, geom, m, (title, &ticks), shift, &paint);
 }
 
 /// The frame of a colour bar right of the layer frame: title, `paint` for the fill, outline, ticks and labels.

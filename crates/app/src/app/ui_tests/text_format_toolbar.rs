@@ -31,39 +31,19 @@ fn format_toolbar_controls_follow_graph_text_selection() {
     let id = graph(&h).id;
     let title = project(&h).windows.iter().find(|w| w.id() == id).unwrap().title();
     show_window(&mut h, &title);
-    assert!(h.get_by_label("Format toolbar: Bold").accesskit_node().is_disabled());
+    assert!(h.get_by_label("Format toolbar: Increase Font Size").accesskit_node().is_disabled());
     assert_eq!(h.get_by_label("Format toolbar: Font Size").accesskit_node().role(), egui::accesskit::Role::ComboBox);
 
     let at = on(&h, 0, ObjectKind::Legend);
     click_at(&mut h, at);
     assert_eq!(graph_ui(&h).selected, Some((0, ObjectKind::Legend)));
-    assert!(!h.get_by_label("Format toolbar: Bold").accesskit_node().is_disabled());
+    assert!(!h.get_by_label("Format toolbar: Increase Font Size").accesskit_node().is_disabled());
+    // Origin greys Bold on a whole object.
+    assert!(h.get_by_label("Format toolbar: Bold").accesskit_node().is_disabled());
 
     let at = on(&h, 0, ObjectKind::Plot(0));
     click_at(&mut h, at);
-    assert!(h.get_by_label("Format toolbar: Bold").accesskit_node().is_disabled());
-}
-
-#[test]
-fn whole_legend_styles_toggle_and_undo_without_rewriting_text_or_data() {
-    let mut h = start_graph("format-toolbar-toggle");
-    select(&mut h, ObjectKind::Legend);
-    let before = project(&h).clone();
-    let old_history = h.state().doc.undo_label().map(str::to_owned);
-    click(&mut h, "Format toolbar: Bold");
-    assert!(graph(&h).layers[0].legend.font.bold);
-    assert_eq!(h.state().doc.undo_label(), Some("Format graph text"));
-    menu(&mut h, "Edit", "Undo");
-    assert_eq!(project(&h), &before);
-    assert_eq!(h.state().doc.undo_label(), old_history.as_deref());
-    menu(&mut h, "Edit", "Redo");
-    assert!(graph(&h).layers[0].legend.font.bold);
-    click(&mut h, "Format toolbar: Bold");
-    assert!(!graph(&h).layers[0].legend.font.bold, "pressed Bold can toggle off");
-    click(&mut h, "Format toolbar: Italic");
-    assert!(graph(&h).layers[0].legend.font.italic);
-    assert_eq!(graph(&h).layers[0].legend.text, before.graph(graph(&h).id).unwrap().layers[0].legend.text);
-    assert_eq!(project(&h).workbooks().collect::<Vec<_>>(), before.workbooks().collect::<Vec<_>>());
+    assert!(h.get_by_label("Format toolbar: Increase Font Size").accesskit_node().is_disabled());
 }
 
 #[test]
@@ -178,7 +158,7 @@ fn fixed_title_font_color_disables_follow_even_when_the_stored_rgb_is_unchanged(
         assert!(!followed.is_empty());
         assert!(followed.iter().all(|color| *color == argos_core::Color::rgb(17, 131, 67)));
 
-        click(&mut h, "Format toolbar: Bold");
+        click(&mut h, "Format toolbar: Increase Font Size");
         let layer = &graph(&h).layers[0];
         let prior = &before.graph(id).unwrap().layers[0];
         assert_eq!(layer.x_axis.title_color_follows_plot, prior.x_axis.title_color_follows_plot);
@@ -364,10 +344,10 @@ fn labels_and_both_titles_use_only_the_selected_objects_font() {
     for object in [ObjectKind::XTitle, ObjectKind::YTitle, ObjectKind::Label(0)] {
         select(&mut h, object);
         let before = project(&h).clone();
-        click(&mut h, "Format toolbar: Italic");
+        click(&mut h, "Format toolbar: Increase Font Size");
         let actual = Snapshot::graph(&h.state().doc, id, 0, object).unwrap();
         let prior = Snapshot::graph(&Document::new(before.clone()), id, 0, object).unwrap();
-        assert_eq!(actual.font.italic, !prior.font.italic);
+        assert_eq!(actual.font.size_pt, crate::text_format::step_size(prior.font.size_pt, true));
         assert_eq!(graph(&h).layers[0].legend, before.graph(id).unwrap().layers[0].legend);
         menu(&mut h, "Edit", "Undo");
         assert_eq!(project(&h), &before);
@@ -394,7 +374,7 @@ fn stale_selection_revision_and_dialog_requests_are_ignored() {
     h.state_mut().apply(Action::FormatText(request), &egui::Context::default());
     assert_eq!(project(&h), &changed);
     settle(&mut h);
-    assert!(h.get_by_label("Format toolbar: Bold").accesskit_node().is_disabled());
+    assert!(h.get_by_label("Format toolbar: Increase Font Size").accesskit_node().is_disabled());
 }
 
 fn graph_id(project: &Project) -> WindowId {
@@ -432,8 +412,13 @@ fn an_open_color_palette_cannot_follow_a_changed_selection_or_project() {
 fn toolbar_fonts_survive_native_and_origin_companion_round_trips_and_export() {
     let mut h = start_graph("format-toolbar-save");
     select(&mut h, ObjectKind::Legend);
-    click(&mut h, "Format toolbar: Bold");
-    click(&mut h, "Format toolbar: Italic");
+    let seeded = graph(&h).id;
+    h.state_mut().doc.apply("Seed bold italic", |p| {
+        let font = &mut p.graph_mut(seeded).unwrap().layers[0].legend.font;
+        font.bold = true;
+        font.italic = true;
+    });
+    settle(&mut h);
     enter_size(&mut h, "30");
     assert_eq!(graph(&h).layers[0].legend.font.size_pt, 30.0);
     click(&mut h, "Format toolbar: Font Color");

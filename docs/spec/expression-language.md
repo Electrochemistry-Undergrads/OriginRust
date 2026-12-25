@@ -117,29 +117,37 @@ A time less than half a millisecond before midnight counts as 0:00 for `hour`, `
 
 These follow OriginLab's published function pages (docs.originlab.com/labtalk/ref/<name>-func/) and are not measured in
 Origin unless said. A column argument is a column, a row range, a named range or a calculation over columns. A function
-that gives one number gives it in every row; one that gives a column fills from row 1. A column ends at its last value.
+that gives one number gives it in every row; one that gives a column fills from row 1. A column ends at its last value,
+and so does a calculation over columns (at the last value of the columns it reads).
 The value looked up (`x` of `index`, `list`, `interp`, `forecast`, `d` of `table`) is a number or a column; with a
 column the result is a column.
 
 | Group | Functions |
 |---|---|
 | Names | `average` (= `mean`), `stdev.s` (= `sd`), `stdev.p` (= `stddevp`), `firstpoint`, `lastpoint` |
-| Statistics | `skew`, `kurt` (sample values with the usual corrections), `geomean`, `geosd`, `harmean` (missing for a value of 0 or below), `mad` (mean absolute deviation from the mean), `mode` (the smallest of several), `percentile(vd, p)` (quantile method 0), `lcl(vd[,level])`, `ucl`, `confidence(alpha, sd, n[, dist])`, `ss(vd[, ref])`, `sumsq(vd, ...)`, `sumproduct(vd, ...)` (missing counts as 0; unequal lengths: missing), `rms` |
+| Statistics | `skew`, `kurt` (sample values with the usual corrections), `geomean` and `harmean` (missing with a negative value, else 0 with a value of 0, as the column statistics), `geosd` (missing for a value of 0 or below), `mad` (mean absolute deviation from the mean), `mode` (the smallest of several), `percentile(vd, p)` (quantile method 0), `lcl(vd[,level])`, `ucl`, `confidence(alpha, sd, n[, dist])`, `ss(vd[, ref])` (`ref` a number, a column, or an expression in `i`, taken with each element's own row), `sumsq(vd, ...)`, `sumproduct(vd, ...)` (missing counts as 0; unequal lengths: missing; missing cells at the end of a column make up the length of a longer one), `rms` |
 | Two columns | `correl`, `cov(x, y[, mx, my])`, `slope`, `intercept`, `forecast(x, vx, vy)`, `mae`, `mbe` (predicted minus observed), `rmse`; rows where either is missing are left out |
 | Conditional | `countif`, `sumif`, `averageif`, `maxifs`, `minifs` `(vd, "condition")` |
 | Grouped, moving | `ave(vd, size[, stats])`, `movavg(vx, back, forward[, missing])`, `movrms(vx, back[, forward, missing])`, `movslope(vx, vy[, width])`, `movcoef(v1, v2, back, forward[, missing])`, `emovavg(vd, n[, method])`, `mmovavg(vd, n)`, `tmovavg(vd, n[, missing])`, `wmovavg(vd, weights)`; the pages' further fast/robust `method` argument is taken and ignored |
-| Lookup, order | `index(x, vd[, ctrl])`, `list(x, vd)`, `table(vd, vref, x[, option])`, `interp(x, vx, vy[, 0, bound, smooth, extrap])` (linear only), `integrate`, `derivative(vd[, n])`, `sort`, `reverse`, `dropNA`, `unique(vd[, sort, occurrence, sort2])` (numbers), `peaks(vd, width, minht)`, `treplace(vd, val1, val2[, cnd])`, `ismasked(n, vd)` |
+| Lookup, order | `index(x, vd[, ctrl])`, `list(x, vd)`, `table(vd, vref, x[, option])`, `interp(x, vx, vy[, 0, bound, smooth, extrap])` (linear only), `integrate`, `derivative(vd[, n])`, `sort`, `reverse`, `dropNA`, `unique(vd[, sort, occurrence, sort2])` (numbers), `peaks(vd, width, minht)`, `treplace(vd, val1, val2[, cnd])`, `ismasked(n, vd)` (`n` is the row of the column also when `vd` is a range of it; `n = 0` counts within the range) |
 
 Options of older functions: `count(vd, n)` (0 rows, 1 and 3 values, 2 missing, any other -1: Origin 2016 gave -1 for 4,
 which later help calls hidden rows; suite `expr_stats`, `count-arity2`), `median(vd, method)` (0 to 5; a missing
 method is 0, others give missing; `median-arity2`), `diff(vd, n)` (1 to 4 pad; a column as `n` gives nothing,
-`diff-arity2`), `rank(vd, 1)` descending, and `lookup(x, keys, result, option[, case])`: 0 the value or nearest below,
-1 nearest above, 2 the exact text or the closest number. Without `option`, `lookup` stays as measured.
+`diff-arity2`; a formula that is `diff(vd, 3)` fills one row more than its columns, for the total, unless the rows
+are given), `rank(vd, 1)` descending, and `lookup(x, keys, result, option[, case])`: 0 the value or nearest below,
+1 nearest above, 2 the exact text or the closest number. A number is looked up among the numbers and skips text cells
+(a key column without any number is compared as texts); an empty cell is never the nearest text. Without `option`,
+`lookup` stays as measured.
+
+A constant option that cannot be done is refused with the reason: a `method` other than 0 of `interp`, a percentage of
+`percentile` outside 0 to 100.
 
 **Conditions.** The text in quotes is parsed with the formula, so its columns are dependencies. It is a full condition
-(`"col(A)>5 && col(A)<10"`), a comparison with the row's value (`">5"`, `"!=2"`, `"<>146"`, `"=F"` for column F), a
-number, or a text (`"boston"`, `"'F'"`; texts compare without case). After a comparison sign a bare word is a column
-(as the page's `=F`), so a text there is quoted: `"!='boston'"`. Inside a full condition a text may stand in single quotes (`"col(B)=='Austin'"`). It is tried row by row; a row with neither a number
+(`"col(A)>5 && col(A)<10"`), a comparison with the row's value (`">5"`, `"!=2"`, `"<>146"`, `"=F"` for column F; it may
+go on with `&&` and `||`, as `">5 && col(A)<10"`), a number, or a text (`"boston"`, `"'F'"`; texts compare without case). After a comparison sign a bare word is a column
+(as the page's `=F`), so a text there is quoted: `"!='boston'"`. A sign with nothing after it is refused, and so is an
+unfinished comparison; a text with `<`, `>`, `=`, `&` or `|` in it has to be quoted. Inside a full condition a text may stand in single quotes (`"col(B)=='Austin'"`). It is tried row by row; a row with neither a number
 nor a text in the function's column is never counted. Elsewhere in the condition a missing value compares as in any
 formula.
 

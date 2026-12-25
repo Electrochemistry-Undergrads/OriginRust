@@ -15,7 +15,9 @@ is -1, `lookup` with two or three arguments is unchanged, `diff(vd, col)` is emp
 
 ## How it was checked
 
-`crates/expr/tests/column_functions.rs`: numbers printed on the pages, numpy and scipy for the rest. The measured
+`crates/expr/tests/column_functions.rs`: numbers printed on the pages, numpy and scipy for the rest; the zero cases of
+`geomean` and `harmean` follow the column statistics. A core test sets `diff(vd, 3)`, `ismasked` over a masked range
+(the page's example) and `lookup` over keys with a text or an empty cell. The measured
 cases `median-arity2` and `count-arity2` now pass. A test looks up 100 000 values in one pass. Core tests: the
 columns of a `countif` condition recalculate; masked cells count as missing; conditions and `lookup` options on a
 text column. MCP test: `set_column_values` with `sumif` and `movavg`. UI test: Set Column Values, Function menu,
@@ -31,12 +33,15 @@ statistics", "Moving and grouped" and "Lookup and order". The CLI has no column-
 
 Missing values in sorts (last), `mode` ties (smallest), the rows before an `emovavg` or `mmovavg` starts, `peaks`
 (the largest of its window and `minht` above one end), conditions with missing values in other columns, `mbe`'s sign,
+`sumproduct` of columns whose lengths differ only by missing cells at the end, the row of `diff(vd, 3)`'s total,
 a bare word after a comparison sign in a condition being a column (from the page's `=F`), so a text there is quoted.
 
 ## Left
 
 - `QCD2`, `QCD3`, `QCD4`, `modes`, `derivativexy`, `integratexy`, `join`.
-- `ss` with a text such as `"i*2"` as the reference.
+- `ss` with a text such as `"i*2"` as the reference, or with `x` (the X value of each element) in it.
+- A quoted text inside the condition's quotes, as the page's `"=="F""` (write `"=='F'"`); text comparisons as columns of
+  `sumproduct` (`col(D)=="n/a"`); the further arguments of `dropNA`.
 - `interp` methods other than linear; the fast/robust `method` argument of the moving functions is ignored.
 - `unique`, `sort` and `dropNA` of text columns (numbers only); `lookup` returning texts; an empty `vref` argument.
 - Named blocks of several columns are not taken by the new functions.

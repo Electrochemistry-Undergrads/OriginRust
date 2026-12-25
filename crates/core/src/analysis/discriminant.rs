@@ -228,7 +228,7 @@ pub(super) fn run(
             // Most likely the group column, chosen too early.
             AnalysisError::NotNumeric(column) => bad(format!(
                 "column {column} holds text, so it cannot be a training variable; the group column has to be the last \
-                 one chosen"
+                 one chosen (in the window, Group for Training Data)"
             )),
             e => e,
         })?);

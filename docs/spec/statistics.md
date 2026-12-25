@@ -3746,12 +3746,13 @@ for the places where the algorithm page has slips. Code: `calc/src/discriminant.
 
 **Input.** The chosen columns are the training variables, then the group column (text or numbers); the command line
 and MCP have no default columns. The window has Group for Training Data (at first the last chosen column that holds
-text, else the last chosen one); every other chosen column is a variable. With nothing selected the window
-takes every Y, Label and text column. Numeric groups are told apart by their exact
-values (15 significant digits, whole numbers in full), so dates and lot numbers stay separate groups. A row with a
-missing group or value is left out (listwise). Groups are in the order they first appear (tutorial tables). Test data:
-one column per variable, their own rows (`--test`, `--test-rows`; the command line matches the columns in the order
-given, the window in sheet order); a row with a missing value gets empty results.
+text, else the last chosen one; a choice made with "..." afterwards leaves the group as it is, ticked or not); every
+other chosen column is a variable. With nothing selected the window takes every Y, Label and text column. Numeric
+groups are told apart by their exact values (15 significant digits, whole numbers in full), so dates and lot numbers
+stay separate groups. A row with a missing group or value is left out (listwise). Groups are in the order they first
+appear (tutorial tables). Test data: one column per variable, their own rows (`--test`, `--test-rows`; the command
+line matches the columns in the order given, the window in sheet order); a row with a missing value gets empty
+results.
 
 **Options and defaults** are those of `discrim`: equal priors (or proportional to group size), linear function (or
 quadratic), canonical analysis on, cross-validation off; report tables off except descriptive statistics, posterior

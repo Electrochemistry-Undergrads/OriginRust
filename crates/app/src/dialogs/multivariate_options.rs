@@ -371,6 +371,18 @@ impl MultiOptions {
         self.discrim_group = chosen.iter().rev().find(text).or(chosen.last()).copied();
     }
 
+    /// The input columns changed: the group of the window stays, ticked or not, while its sheet is still the input.
+    pub fn keep_discriminant_group(
+        &mut self,
+        project: &argos_core::Project,
+        sheet: &argos_core::Worksheet,
+        chosen: &[argos_core::ColumnId],
+    ) {
+        if self.discrim_group.and_then(|id| sheet.column(id)).is_none() {
+            self.discriminant_input(project, chosen);
+        }
+    }
+
     /// The columns Discriminant Analysis runs on: the training variables, then the group column.
     pub fn discriminant_columns(&self, chosen: &[argos_core::ColumnId]) -> Vec<argos_core::ColumnId> {
         let group = self.discrim_group.or(chosen.last().copied());

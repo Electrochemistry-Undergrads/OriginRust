@@ -4521,7 +4521,7 @@ impl AnalysisDialog {
             self.stats.two_way_levels.resize(columns.len(), (String::new(), String::new()));
         }
         if self.kind == AnalysisKind::Discriminant {
-            self.multi.discriminant_input(project, &columns);
+            self.multi.keep_discriminant_group(project, sheet, &columns);
         }
         if self.kind == AnalysisKind::PartialCorr {
             self.partcorr.drop_variables(&self.sheet_columns, &columns);

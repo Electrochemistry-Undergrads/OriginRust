@@ -83,3 +83,34 @@ fn the_window_takes_the_group_column_from_its_own_list() {
     assert_eq!(allocated[0], "setosa", "the groups are the species");
     assert_eq!(allocated[150 - 1], "virginica");
 }
+
+/// Choosing the variables with "..." after the group keeps the group of the list, ticked or not.
+#[test]
+fn the_column_picker_keeps_the_group_of_the_window() {
+    let mut h = start(vec![csv_file(
+        "discriminant-picker",
+        "iris",
+        include_str!("../../../../calc/tests/data/iris_fisher.csv"),
+    )]);
+    show_window(&mut h, "Book1 - iris.csv");
+    menu_path(&mut h, &["Statistics", "Multivariate Analysis", "Discriminant Analysis..."]);
+    let combo = |h: &Harness<'static, ArgosApp>, shown: &str| {
+        h.query(By::new().role(egui::accesskit::Role::ComboBox).value(shown)).is_some()
+    };
+    assert!(combo(&h, "E  Species"));
+    // Untick the group itself: only the four measurements stay ticked.
+    click(&mut h, "...");
+    h.query_all_by_label("E  Species").last().expect("E in the picker").click();
+    settle(&mut h);
+    h.query_all_by_label("OK").last().expect("the picker's OK").click();
+    settle(&mut h);
+    assert!(combo(&h, "E  Species"), "the group is still the species");
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "OK closes the window");
+    let sheets = &project(&h).workbooks().next().unwrap().sheets;
+    let training = sheets.iter().find(|s| s.name == "Training Result1").unwrap();
+    let allocated = training.columns[0].text().unwrap();
+    assert_eq!(allocated[0], "setosa", "the groups are the species");
+    assert_eq!(allocated[83], "virginica*");
+    assert_eq!(allocated[150 - 1], "virginica");
+}

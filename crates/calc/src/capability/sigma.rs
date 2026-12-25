@@ -38,6 +38,11 @@ const CONSTANTS: [(f64, f64, f64); 24] = [
 /// The largest subgroup or moving range the constants are known for.
 pub const MAX_RANGE: usize = 25;
 
+/// d2, d3 and d4 for `n` = 2 to [`MAX_RANGE`].
+pub fn range_constants(n: usize) -> Option<(f64, f64, f64)> {
+    constants(n)
+}
+
 fn constants(n: usize) -> Option<(f64, f64, f64)> {
     n.checked_sub(2).and_then(|i| CONSTANTS.get(i)).copied()
 }

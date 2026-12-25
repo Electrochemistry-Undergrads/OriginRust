@@ -20,6 +20,7 @@ pub mod bin2d;
 pub mod binscatter;
 pub mod boxstats;
 pub mod capability;
+pub mod controlchart;
 pub mod changepoint;
 pub mod chord;
 pub mod coherence;

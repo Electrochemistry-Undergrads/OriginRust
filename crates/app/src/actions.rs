@@ -458,12 +458,16 @@ pub enum Action {
         col: usize,
         value: Option<f64>,
     },
-    /// Worksheet > Convert to Matrix (T192 slice 4): Direct converts `columns` (all of the active
-    /// sheet when empty); XYZ Gridding takes the three columns as X, Y and Z. One undo step.
+    /// Worksheet > Convert to Matrix > Direct (T192 slice 4): converts `columns` (all of the active
+    /// sheet when empty). One undo step.
     ConvertToMatrix {
         book: WindowId,
         columns: Vec<argos_core::ColumnId>,
-        xyz: bool,
+    },
+    /// Worksheet > Convert to Matrix > XYZ Gridding...: opens its window, which starts with `columns` (T789).
+    XyzGridding {
+        book: WindowId,
+        columns: Vec<argos_core::ColumnId>,
     },
     /// Worksheet > Convert to Matrix > Expand...: opens its window for `columns` (all of the active sheet when
     /// empty), T818.

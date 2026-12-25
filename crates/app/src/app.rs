@@ -280,6 +280,7 @@ pub struct ArgosApp {
     matrix_dialog: Option<crate::dialogs::matrix_ops::MatrixOpDialog>,
     /// Worksheet > Convert to Matrix > Expand's window (T818).
     expand_to_matrix: Option<crate::dialogs::expand_to_matrix::ExpandToMatrixDialog>,
+    xyz_gridding: Option<crate::dialogs::xyz_gridding::XyzGriddingDialog>,
     axis3d: Option<crate::dialogs::axis3d::Axis3dDialog>,
     plot_setup: Option<crate::dialogs::plot_setup::PlotSetupDialog>,
     error_bars: Option<ErrorBarsDialog>,
@@ -552,6 +553,7 @@ impl ArgosApp {
             fit_page: None,
             matrix_dialog: None,
             expand_to_matrix: None,
+            xyz_gridding: None,
             import_bin2d: None,
             axis3d: None,
             plot_setup: None,
@@ -1229,6 +1231,7 @@ impl ArgosApp {
         self.fit_page = None;
         self.matrix_dialog = None;
         self.expand_to_matrix = None;
+        self.xyz_gridding = None;
         self.layout_add_graph = None;
         self.layout_page_setup = None;
         self.layout_text = None;
@@ -2658,17 +2661,22 @@ impl ArgosApp {
             }
             Action::MatrixCmd { id, cmd } => self.matrix_cmd(id, cmd),
             Action::ImageCmd { id, cmd } => self.image_cmd(id, cmd),
-            Action::ConvertToMatrix { book, columns, xyz } => {
+            Action::ConvertToMatrix { book, columns } => {
                 let sheet = self.doc.project().workbook(book).map_or(0, |b| b.active_sheet);
-                let made = self.doc.edit("Convert to Matrix", |p| match (xyz, columns.as_slice()) {
-                    (true, [x, y, z]) => p.xyz_to_matrix(*x, *y, *z),
-                    (true, _) => Err(argos_core::project::ProjectError::NoSuchWindow(book)),
-                    (false, []) => p.worksheet_to_matrix(book, sheet, None, &Default::default()),
-                    (false, cols) => p.worksheet_to_matrix(book, sheet, Some(cols), &Default::default()),
-                });
-                match made {
+                let columns = (!columns.is_empty()).then_some(columns.as_slice());
+                match self
+                    .doc
+                    .edit("Convert to Matrix", |p| p.worksheet_to_matrix(book, sheet, columns, &Default::default()))
+                {
                     Ok(_) => self.say("Converted to a matrix".to_string()),
                     Err(e) => self.warn(format!("Convert to Matrix: {e}")),
+                }
+            }
+            Action::XyzGridding { book, columns } => {
+                use crate::dialogs::xyz_gridding::XyzGriddingDialog;
+                self.xyz_gridding = XyzGriddingDialog::new(&self.doc, book, &columns);
+                if self.xyz_gridding.is_none() {
+                    self.warn("XYZ Gridding: the sheet needs X, Y and Z columns".to_string());
                 }
             }
             Action::ExpandToMatrix { book, columns } => {
@@ -9051,6 +9059,7 @@ impl ArgosApp {
             || self.fit_page.is_some()
             || self.matrix_dialog.is_some()
             || self.expand_to_matrix.is_some()
+            || self.xyz_gridding.is_some()
             || self.layout_add_graph.is_some()
             || self.layout_page_setup.is_some()
             || self.layout_text.is_some()
@@ -9523,6 +9532,22 @@ impl ArgosApp {
                     match report.notes() {
                         notes if notes.is_empty() => self.say("Converted to a matrix"),
                         notes => self.warn(format!("Converted to a matrix: {}", notes.join("; "))),
+                    }
+                }
+            }
+        }
+        if let Some(d) = &mut self.xyz_gridding {
+            use crate::dialogs::xyz_gridding::Outcome;
+            match d.show(ctx, &mut self.doc) {
+                Outcome::Open => {}
+                Outcome::Closed => self.xyz_gridding = None,
+                Outcome::Done(method, empty) => {
+                    self.xyz_gridding = None;
+                    let done = format!("Converted to a matrix (gridding method: {})", method.label());
+                    if empty {
+                        self.warn(format!("{done}. Every cell of it is empty."));
+                    } else {
+                        self.say(done);
                     }
                 }
             }
@@ -10720,6 +10745,11 @@ impl ArgosApp {
                     use crate::dialogs::expand_to_matrix::ExpandToMatrixDialog;
                     self.expand_to_matrix =
                         project.workbooks().next().and_then(|b| ExpandToMatrixDialog::new(&self.doc, b.id, &[]));
+                }
+                "xyz-gridding" => {
+                    use crate::dialogs::xyz_gridding::XyzGriddingDialog;
+                    self.xyz_gridding =
+                        project.workbooks().next().and_then(|b| XyzGriddingDialog::new(&self.doc, b.id, &[]));
                 }
                 "merge-graphs" if first_graph.is_some() => {
                     let active = self.active.filter(|&id| project.graph(id).is_some()).or(first_graph);

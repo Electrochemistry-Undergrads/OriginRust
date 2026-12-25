@@ -314,8 +314,8 @@ pub enum Cmd {
     Matrix(MatrixCmd),
     /// The Image menu on the active matrix (T207).
     Image(ImageCmd),
-    /// Worksheet > Convert to Matrix > Direct (the selected columns, or the sheet) and XYZ Gridding
-    /// (three selected columns X, Y, Z on a regular grid), T192 slice 4.
+    /// Worksheet > Convert to Matrix > Direct (the selected columns, or the sheet; T192 slice 4) and XYZ
+    /// Gridding... (its window, T789).
     ConvertToMatrix {
         xyz: bool,
     },
@@ -2109,7 +2109,7 @@ fn worksheet_menu() -> Vec<Entry> {
             "Convert to Matrix",
             vec![
                 item("Direct", Cmd::ConvertToMatrix { xyz: false }),
-                item("XYZ Gridding", Cmd::ConvertToMatrix { xyz: true }),
+                item("XYZ Gridding...", Cmd::ConvertToMatrix { xyz: true }),
                 item("Expand...", Cmd::ExpandToMatrix),
             ],
         ),
@@ -4009,10 +4009,8 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         }
         Cmd::ConvertToMatrix { xyz } => {
             let book = c.book.ok_or(NEED_BOOK)?;
-            if *xyz && c.selected.len() != 3 {
-                return Err("Select the X, Y and Z columns (three columns) first");
-            }
-            Action::ConvertToMatrix { book, columns: c.selected.to_vec(), xyz: *xyz }
+            let columns = c.selected.to_vec();
+            if *xyz { Action::XyzGridding { book, columns } } else { Action::ConvertToMatrix { book, columns } }
         }
         Cmd::ExpandToMatrix => Action::ExpandToMatrix { book: c.book.ok_or(NEED_BOOK)?, columns: c.selected.to_vec() },
         Cmd::Image(cmd) => match (c.kind, c.active) {

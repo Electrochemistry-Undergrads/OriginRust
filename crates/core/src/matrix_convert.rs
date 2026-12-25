@@ -5,6 +5,7 @@ use crate::column::{Column, ColumnData, Designation};
 use crate::ids::ColumnId;
 use crate::matrix::{MAX_CELLS, MatrixError, MatrixSheet};
 use crate::worksheet::Worksheet;
+use argos_calc::gridding::Duplicates;
 
 /// Where the coordinates of a worksheet that is converted to a matrix (or that a matrix is
 /// written to) are kept.
@@ -374,62 +375,120 @@ pub(crate) fn matrix_from_grid(
 /// are ignored; a missing Z leaves its cell missing. Points that do not sit on the grid make the
 /// conversion fail, because the points are scattered, not regular.
 pub fn xyz_to_matrix(x: &[f64], y: &[f64], z: &[f64], name: &str) -> Result<MatrixSheet, MatrixError> {
-    let n = x.len().min(y.len()).min(z.len());
-    let pts: Vec<usize> = (0..n).filter(|&i| x[i].is_finite() && y[i].is_finite()).collect();
-    if pts.is_empty() {
-        return Err(MatrixError::Invalid("the XYZ columns hold no points".into()));
-    }
-    let axis = |v: &dyn Fn(usize) -> f64, what: &str| -> Result<(f64, f64, usize), MatrixError> {
-        let mut vals: Vec<f64> = pts.iter().map(|&i| v(i)).collect();
-        vals.sort_by(f64::total_cmp);
-        let (lo, hi) = (vals[0], vals[vals.len() - 1]);
-        let eps = (hi - lo).abs() * 1e-9;
-        let mut step = f64::INFINITY;
-        for w in vals.windows(2) {
-            let d = w[1] - w[0];
-            if d > eps && d < step {
-                step = d;
-            }
+    xyz_to_matrix_combining(x, y, z, Duplicates::Mean, name)
+}
+
+/// [`xyz_to_matrix`] with what the Z values that fall in one cell become.
+pub fn xyz_to_matrix_combining(
+    x: &[f64],
+    y: &[f64],
+    z: &[f64],
+    how: Duplicates,
+    name: &str,
+) -> Result<MatrixSheet, MatrixError> {
+    let grid = XyzGrid::new(x, y, z)?;
+    let (rows, cols) = (grid.rows, grid.cols);
+    let values = if how == Duplicates::Mean {
+        let mut sum = vec![0.0; rows * cols];
+        let mut cnt = vec![0u32; rows * cols];
+        for (cell, v) in grid.cells(x, y, z) {
+            sum[cell] += v;
+            cnt[cell] += 1;
         }
-        if !step.is_finite() {
-            return Ok((lo, hi, 1));
+        sum.iter().zip(&cnt).map(|(s, &c)| if c > 0 { s / f64::from(c) } else { f64::NAN }).collect()
+    } else {
+        let mut found: Vec<(usize, f64)> = grid.cells(x, y, z).collect();
+        found.sort_by_key(|f| f.0);
+        let mut values = vec![f64::NAN; rows * cols];
+        for same in found.chunk_by(|a, b| a.0 == b.0) {
+            values[same[0].0] = how.combine(same.iter().map(|f| f.1).collect());
         }
-        let count = ((hi - lo) / step).round() + 1.0;
-        if !(count.is_finite() && count >= 1.0 && count <= MAX_CELLS as f64) {
-            return Err(MatrixError::Invalid(format!("the {what} values do not form a regular grid")));
-        }
-        let count = count as usize;
-        // Every value must sit on the grid.
-        let spacing = (hi - lo) / (count - 1).max(1) as f64;
-        for &val in &vals {
-            let k = ((val - lo) / spacing).round();
-            if (lo + k * spacing - val).abs() > spacing * 1e-6 {
-                return Err(MatrixError::Invalid(format!(
-                    "the points are not on a regular grid: the {what} value {val} does not fall on the grid of spacing {spacing}; \
-                     the points are scattered and need gridding by interpolation"
-                )));
-            }
-        }
-        Ok((lo, hi, count))
+        values
     };
-    let (x1, x2, cols) = axis(&|i| x[i], "X")?;
-    let (y1, y2, rows) = axis(&|i| y[i], "Y")?;
-    if rows.checked_mul(cols).is_none_or(|c| c > MAX_CELLS) {
-        return Err(MatrixError::TooLarge { rows, cols });
-    }
-    let mut sum = vec![0.0; rows * cols];
-    let mut cnt = vec![0u32; rows * cols];
-    for &i in &pts {
-        if !z[i].is_finite() {
-            continue;
+    MatrixSheet::from_values(name, 0, rows, cols, values, (grid.x1, grid.x2), (grid.y1, grid.y2))
+}
+
+/// The columns and rows of the regular grid these XYZ columns lie on and the number of its cells that get a
+/// value, found without making the grid (which can be far larger than the data).
+pub(crate) fn xyz_grid_fill(x: &[f64], y: &[f64], z: &[f64]) -> Option<(usize, usize, usize)> {
+    let grid = XyzGrid::new(x, y, z).ok()?;
+    let mut cells: Vec<usize> = grid.cells(x, y, z).map(|c| c.0).collect();
+    cells.sort_unstable();
+    cells.dedup();
+    Some((grid.cols, grid.rows, cells.len()))
+}
+
+/// The regular grid of XYZ columns.
+struct XyzGrid {
+    /// The points with a finite X and Y.
+    points: Vec<usize>,
+    x1: f64,
+    x2: f64,
+    y1: f64,
+    y2: f64,
+    cols: usize,
+    rows: usize,
+}
+
+impl XyzGrid {
+    fn new(x: &[f64], y: &[f64], z: &[f64]) -> Result<XyzGrid, MatrixError> {
+        let n = x.len().min(y.len()).min(z.len());
+        let pts: Vec<usize> = (0..n).filter(|&i| x[i].is_finite() && y[i].is_finite()).collect();
+        if pts.is_empty() {
+            return Err(MatrixError::Invalid("the XYZ columns hold no points".into()));
         }
-        let c = if cols > 1 { ((x[i] - x1) / (x2 - x1) * (cols - 1) as f64).round() as usize } else { 0 };
-        let r = if rows > 1 { ((y[i] - y1) / (y2 - y1) * (rows - 1) as f64).round() as usize } else { 0 };
-        sum[r * cols + c] += z[i];
-        cnt[r * cols + c] += 1;
+        let axis = |v: &dyn Fn(usize) -> f64, what: &str| -> Result<(f64, f64, usize), MatrixError> {
+            let mut vals: Vec<f64> = pts.iter().map(|&i| v(i)).collect();
+            vals.sort_by(f64::total_cmp);
+            let (lo, hi) = (vals[0], vals[vals.len() - 1]);
+            let eps = (hi - lo).abs() * 1e-9;
+            let mut step = f64::INFINITY;
+            for w in vals.windows(2) {
+                let d = w[1] - w[0];
+                if d > eps && d < step {
+                    step = d;
+                }
+            }
+            if !step.is_finite() {
+                return Ok((lo, hi, 1));
+            }
+            let count = ((hi - lo) / step).round() + 1.0;
+            if !(count.is_finite() && count >= 1.0 && count <= MAX_CELLS as f64) {
+                return Err(MatrixError::Invalid(format!("the {what} values do not form a regular grid")));
+            }
+            let count = count as usize;
+            // Every value must sit on the grid.
+            let spacing = (hi - lo) / (count - 1).max(1) as f64;
+            for &val in &vals {
+                let k = ((val - lo) / spacing).round();
+                if (lo + k * spacing - val).abs() > spacing * 1e-6 {
+                    return Err(MatrixError::Invalid(format!(
+                        "the points are not on a regular grid: the {what} value {val} does not fall on the grid of spacing {spacing}; \
+                         the points are scattered and need gridding by interpolation"
+                    )));
+                }
+            }
+            Ok((lo, hi, count))
+        };
+        let (x1, x2, cols) = axis(&|i| x[i], "X")?;
+        let (y1, y2, rows) = axis(&|i| y[i], "Y")?;
+        if rows.checked_mul(cols).is_none_or(|c| c > MAX_CELLS) {
+            return Err(MatrixError::TooLarge { rows, cols });
+        }
+        Ok(XyzGrid { points: pts, x1, x2, y1, y2, cols, rows })
     }
-    let values = sum.iter().zip(&cnt).map(|(s, &c)| if c > 0 { s / f64::from(c) } else { f64::NAN }).collect();
-    MatrixSheet::from_values(name, 0, rows, cols, values, (x1, x2), (y1, y2))
+
+    /// (cell, z) of every point with a Z.
+    fn cells<'a>(&'a self, x: &'a [f64], y: &'a [f64], z: &'a [f64]) -> impl Iterator<Item = (usize, f64)> + 'a {
+        let at = |v: f64, from: f64, to: f64, count: usize| {
+            if count > 1 { ((v - from) / (to - from) * (count - 1) as f64).round() as usize } else { 0 }
+        };
+        self.points.iter().filter(|&&i| z[i].is_finite()).map(move |&i| {
+            let c = at(x[i], self.x1, self.x2, self.cols);
+            let r = at(y[i], self.y1, self.y2, self.rows);
+            (r * self.cols + c, z[i])
+        })
+    }
 }
 
 /// Order of the points when a matrix is written as XYZ columns.

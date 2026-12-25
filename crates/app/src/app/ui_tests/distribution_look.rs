@@ -124,3 +124,55 @@ fn bars_take_the_place_of_the_boxes() {
     let bar = graph(&h).layers[0].plots[0].decor.boxes.form.bar.expect("bars");
     assert_eq!((bar.value, bar.error.kind), (BarValue::Count, RangeKind::Se));
 }
+
+#[test]
+fn a_histogram_is_binned_and_scaled_on_its_data_tab() {
+    use argos_core::distribution_look::{HistHeight, HistScale};
+    use argos_core::graph::ScaleKind;
+    let mut h = details("histogram-data", PlotKind::Histogram);
+    // the tab, after the menu of the same name
+    h.get_all_by_label("Data").last().expect("tab").click();
+    settle(&mut h);
+    click(&mut h, "Data Height");
+    click(&mut h, "Density");
+    click(&mut h, "Binning Scale Type");
+    click(&mut h, "Log10");
+    click(&mut h, "Binning");
+    click(&mut h, "Number of Bins");
+    assert!(has_label(&h, "Bins"));
+    click(&mut h, "Auto Begin");
+    click(&mut h, "OK");
+    let layer = graph(&h).layers[0].clone();
+    let hist = layer.plots[0].hist;
+    assert_eq!((hist.height, hist.scale), (HistHeight::Density, HistScale::Log10));
+    assert!(hist.bins.is_some() && hist.bin_size.is_none());
+    assert!(hist.begin.is_some_and(|b| b > 0.0) && hist.end.is_none());
+    assert_eq!(layer.x_axis.scale, ScaleKind::Log10);
+    menu(&mut h, "Edit", "Undo Change graph settings");
+    assert!(graph(&h).layers[0].plots[0].hist.is_default(), "one step");
+    assert_eq!(graph(&h).layers[0].x_axis.scale, ScaleKind::Linear);
+}
+
+#[test]
+fn a_curve_takes_typed_parameters_and_a_table() {
+    let mut h = details("histogram-params", PlotKind::Histogram);
+    click(&mut h, "Distribution");
+    click(&mut h, "Curve Type");
+    click(&mut h, "Laplace");
+    click(&mut h, "Auto Location mu");
+    click(&mut h, "Show Parameter Table");
+    click(&mut h, "Fill to Base");
+    click(&mut h, "OK");
+    let curve = graph(&h).layers[0].plots[0].decor.distribution_curve.clone().expect("curve");
+    assert_eq!(curve.curve, DistributionCurve::Laplace);
+    assert!(curve.p1.is_some() && curve.p2.is_none() && curve.show_table && curve.fill_to_base);
+    // another distribution starts from its own estimates
+    open_props(&mut h, 0, PropsTab::Plots, Some(0));
+    click(&mut h, "Distribution");
+    click(&mut h, "Curve Type");
+    click(&mut h, "Kernel Smooth");
+    assert!(has_label(&h, "Extend (% bandwidth)"));
+    click(&mut h, "OK");
+    let curve = graph(&h).layers[0].plots[0].decor.distribution_curve.clone().expect("curve");
+    assert!(curve.p1.is_none() && curve.show_table);
+}

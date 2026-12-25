@@ -607,14 +607,14 @@ fn pasted_copies_turn_back_at_the_edge_they_would_cross() {
     let ctx = h.ctx.clone();
     let id = page(&mut h);
     layout_clip::set_system(SystemClip { text: Some("x".into()), picture: None });
-    for at in [(0.985, 0.03), (0.005, 0.985), (0.985, 0.985)] {
+    for at in [(0.985, 0.03), (0.005, 0.985), (0.985, 0.985), (0.5, 0.0)] {
         h.state_mut().doc.apply("Clear", |p| p.layout_mut(id).unwrap().items.clear());
         for _ in 0..8 {
             h.state_mut().apply(Action::LayoutPaste { layout: id, at: Some(at) }, &ctx);
         }
         let items = layout(&h, id).items;
         for (k, a) in items.iter().enumerate() {
-            assert!(a.x + a.w > 0.0 && a.x < 1.0 && a.y < 1.0 && a.y + a.h > 0.0, "{at:?}: {k} {items:?}");
+            assert!(a.x + a.w > 0.0 && a.x < 1.0 && a.y < 1.0 && a.y + a.h / 2.0 > -0.001, "{at:?}: {k} {items:?}");
             let same = |b: &LayoutItem| (a.x - b.x).abs() < 0.01 && (a.y - b.y).abs() < 0.01;
             assert!(!items[..k].iter().any(same), "{at:?}: {k} {items:?}");
         }

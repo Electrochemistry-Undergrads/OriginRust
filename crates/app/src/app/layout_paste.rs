@@ -248,7 +248,10 @@ impl ArgosApp {
             if !page.items.iter().any(|i| (i.x - x).abs() < 1e-6 && (i.y - y).abs() < 1e-6) {
                 break;
             }
-            let turned = |at: f64, step: f64| if (0.0..1.0).contains(&(at + step)) { step } else { -step };
+            // Only at the edge the step points to: a text clicked near the top starts above the page and goes down.
+            let turned = |at: f64, step: f64| {
+                if (step > 0.0 && at + step >= 1.0) || (step < 0.0 && at + step < 0.0) { -step } else { step }
+            };
             (dx, dy) = (turned(x, dx), turned(y, dy));
             (x, y) = (x + dx, y + dy);
         }

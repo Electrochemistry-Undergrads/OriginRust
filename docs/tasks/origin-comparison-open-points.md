@@ -40,7 +40,6 @@ section of its area and delete the line here when it is done.
 
 ## Reference numbers that wait for a build
 
-- **T802** IIR filters: `cases/dfilter.json`. The order of a band filter is the total number of poles in Origin.
 - **T810** worksheet functions (T785 and T809 are done and compared, 2026-12-25): known cases in `expr_math`, `expr_stats`, `expr_logic`, `expr_strings`
   and `expr_text`.
 

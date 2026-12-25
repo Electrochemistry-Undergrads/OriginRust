@@ -2671,9 +2671,10 @@ pub enum AnalyzeTool {
         interval: Option<f64>,
     },
     /// Design an IIR filter and apply it (Origin's Signal Processing > IIR Filter, OriginPro), the
-    /// result beside each column. Frequencies left out take Argos's defaults (a quarter of the Nyquist
-    /// frequency; documented, not measured). `--minimum` takes the order from the pass and stop
-    /// frequencies and the ripple and attenuation.
+    /// result beside each column. Frequencies left out take Argos's defaults (cutoffs at a quarter of the Nyquist
+    /// frequency, not measured). `--minimum` takes the order from the pass and stop frequencies and the ripple and
+    /// attenuation; left out, a low pass has them at 0.2 and 0.4 of the Nyquist frequency. `--sos`, `--zpk`,
+    /// `--state-space` and `--coefficients` write the designed filter to sheets of its own (kept with `--save`).
     #[command(alias = "iir")]
     IirFilter {
         #[command(flatten)]
@@ -2682,7 +2683,7 @@ pub enum AnalyzeTool {
         kind: FilterTypeArg,
         #[arg(long, value_enum, default_value_t = IirMethodArg::Butterworth)]
         method: IirMethodArg,
-        /// Filter order.
+        /// Filter order: the number of poles, so an even number for band pass and band stop.
         #[arg(long, default_value_t = 10)]
         order: usize,
         /// The smallest order that meets the pass and stop frequencies (`--order` is ignored).
@@ -2716,6 +2717,42 @@ pub enum AnalyzeTool {
         /// Stopband attenuation in dB (Chebyshev II, elliptic, minimum order).
         #[arg(long, default_value_t = 80.0)]
         attenuation: f64,
+        /// Filter forward and backward: zero phase.
+        #[arg(long)]
+        forward_backward: bool,
+        /// Write the second-order sections (b0, b1, b2, a0, a1, a2) and the gain to a sheet SOS Matrix.
+        #[arg(long)]
+        sos: bool,
+        /// Write the zeros, the poles and the gain to a sheet ZPK.
+        #[arg(long)]
+        zpk: bool,
+        /// Write the state-space form, one block matrix [A B; C D], to a sheet State Space.
+        #[arg(long)]
+        state_space: bool,
+        /// Write the numerator and the denominator to a sheet Coefficients.
+        #[arg(long)]
+        coefficients: bool,
+    },
+    /// Apply an IIR filter that stands in columns (Origin's dfilterapply, OriginPro), the result beside each column:
+    /// an SOS matrix as `iir-filter --sos` writes it, or with `--coefficients` a numerator and a denominator.
+    #[command(alias = "dfilterapply")]
+    IirApply {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// The filter's columns: b0,b1,b2,a0,a1,a2 and, if it has one, the gain; with --coefficients the numerator
+        /// and the denominator. By default the first 7 (or 6) columns of the filter's sheet, or the first 2.
+        #[arg(long, value_delimiter = ',')]
+        filter: Vec<String>,
+        /// Take the filter from this data file or project.
+        #[arg(long)]
+        filter_file: Option<PathBuf>,
+        #[arg(long)]
+        filter_book: Option<String>,
+        #[arg(long)]
+        filter_sheet: Option<String>,
+        /// The columns are the numerator and the denominator, not an SOS matrix.
+        #[arg(long)]
+        coefficients: bool,
         /// Filter forward and backward: zero phase.
         #[arg(long)]
         forward_backward: bool,

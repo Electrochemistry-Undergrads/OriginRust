@@ -1,22 +1,262 @@
-//! XYZ gridding of scattered points by methods of Origin (`xyz_tps`, thin plate spline), written to a matrix
-//! over the bounding box of the points. Origin's other random methods (`xyz_shep`, `xyz_renka`) and `xyz_sparse`
-//! are not implemented; see `docs/spec/matrices.md`, section 5.
+//! XYZ gridding (Convert to Matrix > XYZ Gridding, T192 and T789): XYZ columns become a matrix. Regular data
+//! is laid out on its own grid; scattered points are read off a surface (`argos_calc::gridding`) over a grid of
+//! their bounding box. See `docs/spec/matrices.md`, section 5.
 
 use crate::matrix::{MAX_CELLS, MatrixError, MatrixSheet};
+use crate::matrix_convert::xyz_to_matrix;
+use argos_calc::gridding::{Boundary, Method, Smoothing, Surface, merge_duplicates};
+pub use argos_calc::gridding::{Duplicates, MAX_DENSE_POINTS};
 
 /// The most points the thin plate spline takes (a dense system of `n + 3` equations is solved).
-pub const MAX_TPS_POINTS: usize = 3000;
+pub const MAX_TPS_POINTS: usize = MAX_DENSE_POINTS;
 
 /// The size of the matrix Origin's thin plate spline makes when no size is given (35 x 35).
 pub const TPS_DEFAULT_SIZE: usize = 35;
 
+/// The size Origin's other gridding methods make when no size is given (20 x 20).
+pub const DEFAULT_SIZE: usize = 20;
+
+/// The gridding method.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum GridMethod {
+    /// Regular when the points fill at least half of their grid, otherwise Renka-Cline.
+    #[default]
+    Auto,
+    Regular,
+    Sparse,
+    RenkaCline,
+    Shepard,
+    ThinPlateSpline,
+    Kriging,
+    WeightedAverage,
+    Nearest,
+}
+
+impl GridMethod {
+    pub const ALL: [GridMethod; 9] = [
+        GridMethod::Auto,
+        GridMethod::Regular,
+        GridMethod::Sparse,
+        GridMethod::RenkaCline,
+        GridMethod::Shepard,
+        GridMethod::ThinPlateSpline,
+        GridMethod::Kriging,
+        GridMethod::WeightedAverage,
+        GridMethod::Nearest,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            GridMethod::Auto => "Automatic",
+            GridMethod::Regular => "Regular",
+            GridMethod::Sparse => "Sparse",
+            GridMethod::RenkaCline => "Renka-Cline",
+            GridMethod::Shepard => "Shepard",
+            GridMethod::ThinPlateSpline => "Thin Plate Spline",
+            GridMethod::Kriging => "Kriging Correlation",
+            GridMethod::WeightedAverage => "Weighted Average",
+            GridMethod::Nearest => "Nearest",
+        }
+    }
+
+    /// Whether the method reads a surface at the cells of a grid of its own (so it has a size of its own).
+    pub fn is_random(self) -> bool {
+        !matches!(self, GridMethod::Auto | GridMethod::Regular | GridMethod::Sparse)
+    }
+
+    /// The columns and rows used when none are given; 0 for Sparse means the grid of the data.
+    pub fn default_size(self) -> usize {
+        match self {
+            GridMethod::ThinPlateSpline => TPS_DEFAULT_SIZE,
+            GridMethod::Sparse => 0,
+            _ => DEFAULT_SIZE,
+        }
+    }
+}
+
+/// The options of XYZ gridding. A size of 0 means the method's default.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GridOptions {
+    pub method: GridMethod,
+    pub cols: usize,
+    pub rows: usize,
+    /// Shepard's quadratic locality factor and weight function locality factor.
+    pub q: usize,
+    pub w: usize,
+    /// Kriging's smoothing factor, the exponent of its variogram.
+    pub lambda: f64,
+    /// Search radius of Kriging and Weighted Average, in the unit square of the data.
+    pub radius: f64,
+    /// The fewest points inside the radius for Kriging.
+    pub min_points: usize,
+    pub duplicates: Duplicates,
+    pub tolerance_x: f64,
+    pub tolerance_y: f64,
+    /// The X and Y range: only the points inside are used, and the matrix spans it.
+    pub x_range: Option<(f64, f64)>,
+    pub y_range: Option<(f64, f64)>,
+    /// Cells outside the border of the points are missing.
+    pub no_extrapolation: bool,
+}
+
+impl Default for GridOptions {
+    fn default() -> Self {
+        GridOptions {
+            method: GridMethod::Auto,
+            cols: 0,
+            rows: 0,
+            q: 13,
+            w: 19,
+            lambda: 1.0,
+            radius: 2.0,
+            min_points: 10,
+            duplicates: Duplicates::Mean,
+            tolerance_x: 1e-8,
+            tolerance_y: 1e-8,
+            x_range: None,
+            y_range: None,
+            no_extrapolation: false,
+        }
+    }
+}
+
+fn invalid(message: impl Into<String>) -> MatrixError {
+    MatrixError::Invalid(message.into())
+}
+
+/// Grids XYZ columns; returns the matrix and the method used (for Automatic the one chosen).
+pub fn xyz_gridding(
+    x: &[f64],
+    y: &[f64],
+    z: &[f64],
+    opts: &GridOptions,
+    name: &str,
+) -> Result<(MatrixSheet, GridMethod), MatrixError> {
+    let n = x.len().min(y.len()).min(z.len());
+    let tps = opts.method == GridMethod::ThinPlateSpline;
+    let inside = |v: f64, range: Option<(f64, f64)>| range.is_none_or(|(a, b)| v >= a && v <= b);
+    for (range, axis) in [(opts.x_range, "X"), (opts.y_range, "Y")] {
+        if range.is_some_and(|(a, b)| !(a.is_finite() && b.is_finite() && a < b)) {
+            return Err(invalid(format!("the {axis} range must run from a smaller to a larger number")));
+        }
+    }
+    // A missing Z counts as 0 for the thin plate spline (measured); the other methods leave the row out.
+    let points: Vec<(f64, f64, f64)> = (0..n)
+        .filter(|&i| x[i].is_finite() && y[i].is_finite() && (tps || z[i].is_finite()))
+        .filter(|&i| inside(x[i], opts.x_range) && inside(y[i], opts.y_range))
+        .map(|i| (x[i], y[i], if z[i].is_finite() { z[i] } else { 0.0 }))
+        .collect();
+    if points.is_empty() {
+        return Err(invalid("the XYZ columns hold no points"));
+    }
+    let column = |k: usize| -> Vec<f64> { points.iter().map(|p| [p.0, p.1, p.2][k]).collect() };
+    let regular = || xyz_to_matrix(&column(0), &column(1), &column(2), name);
+    let method = match opts.method {
+        GridMethod::Auto => match regular() {
+            Ok(m) if 2 * m.values().iter().filter(|v| v.is_finite()).count() >= m.rows * m.cols => {
+                return xyz_gridding(x, y, z, &GridOptions { method: GridMethod::Regular, ..*opts }, name);
+            }
+            _ => GridMethod::RenkaCline,
+        },
+        m => m,
+    };
+    let min = |v: &[f64]| v.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), &v| (a.min(v), b.max(v)));
+    let merged = |tolerance: bool| {
+        // The tolerance of Origin's rule is relative to the size of the values, which for large offsets would
+        // join different places, so it never joins values further apart than a millionth of their range.
+        let cap = |k: usize, tol: f64| {
+            let (a, b) = min(&column(k));
+            let largest = a.abs().max(b.abs()) * 2.0;
+            if largest > 0.0 { tol.min((b - a) * 1e-6 / largest) } else { tol }
+        };
+        let (tx, ty) = if tolerance { (cap(0, opts.tolerance_x), cap(1, opts.tolerance_y)) } else { (0.0, 0.0) };
+        merge_duplicates(&points, tx, ty, opts.duplicates)
+    };
+    let columns_of = |p: &[(f64, f64, f64)]| -> [Vec<f64>; 3] {
+        [p.iter().map(|p| p.0).collect(), p.iter().map(|p| p.1).collect(), p.iter().map(|p| p.2).collect()]
+    };
+    let sized = |v: usize| if v == 0 { method.default_size() } else { v };
+    let (cols, rows) = (sized(opts.cols), sized(opts.rows));
+    if method == GridMethod::Regular || (method == GridMethod::Sparse && cols == 0 && rows == 0) {
+        // Points in the same place are averaged by the regular conversion itself.
+        let m = if opts.duplicates == Duplicates::Mean {
+            regular()?
+        } else {
+            let [a, b, c] = columns_of(&merged(false));
+            xyz_to_matrix(&a, &b, &c, name)?
+        };
+        return Ok((m, method));
+    }
+    if method == GridMethod::Sparse && (cols == 0 || rows == 0) {
+        return Err(invalid("give both the columns and the rows of the sparse matrix, or neither"));
+    }
+    if rows.checked_mul(cols).is_none_or(|c| c > MAX_CELLS) {
+        return Err(MatrixError::TooLarge { rows, cols });
+    }
+    let points_in = if tps { points.clone() } else { merged(true) };
+    let span = |range: Option<(f64, f64)>, k: usize| range.unwrap_or_else(|| min(&columns_of(&points_in)[k]));
+    let (x1, x2) = span(opts.x_range, 0);
+    let (y1, y2) = span(opts.y_range, 1);
+    let mut values = vec![f64::NAN; rows * cols];
+    if method == GridMethod::Sparse {
+        // Origin's `xyz_sparse` (measured): a point fills a cell only when it is exactly on a node, and the
+        // nodes are made by adding the step again and again, with the rounding that brings.
+        let nodes = |from: f64, to: f64, count: usize| {
+            let step = if count > 1 { (to - from) / (count - 1) as f64 } else { 0.0 };
+            let mut v = from;
+            (0..count)
+                .map(|k| {
+                    if k > 0 {
+                        v += step;
+                    }
+                    v
+                })
+                .collect::<Vec<f64>>()
+        };
+        let (xs, ys) = (nodes(x1, x2, cols), nodes(y1, y2, rows));
+        for &(px, py, pz) in &points_in {
+            if let (Some(c), Some(r)) = (xs.iter().position(|&v| v == px), ys.iter().position(|&v| v == py)) {
+                values[r * cols + c] = pz;
+            }
+        }
+    } else {
+        if x1 == x2 || y1 == y2 {
+            return Err(invalid("the points lie on a line, so they enclose no area"));
+        }
+        let surface_method = match method {
+            GridMethod::RenkaCline => Method::RENKA_CLINE,
+            GridMethod::Shepard => Method::Shepard { q: opts.q, w: opts.w },
+            GridMethod::ThinPlateSpline => Method::ThinPlateSpline { smoothing: Smoothing::Origin },
+            GridMethod::Kriging => {
+                Method::Kriging { lambda: opts.lambda, radius: opts.radius, min_points: opts.min_points }
+            }
+            GridMethod::WeightedAverage => Method::WeightedAverage { radius: opts.radius },
+            _ => Method::Nearest,
+        };
+        let mut surface = Surface::new(&points_in, surface_method, rows * cols).map_err(|e| invalid(e.to_string()))?;
+        let boundary = if opts.no_extrapolation {
+            Some(Boundary::new(&points_in).map_err(|e| invalid(e.to_string()))?)
+        } else {
+            None
+        };
+        // The coordinates of the cells are those of the matrix (`MatrixSheet::x_at`).
+        let at = |from: f64, to: f64, k: usize, count: usize| {
+            if count > 1 { from + (to - from) * k as f64 / (count - 1) as f64 } else { from }
+        };
+        for r in 0..rows {
+            for c in 0..cols {
+                let (px, py) = (at(x1, x2, c, cols), at(y1, y2, r, rows));
+                if boundary.as_ref().is_none_or(|b| b.holds(px, py)) {
+                    values[r * cols + c] = surface.at(px, py);
+                }
+            }
+        }
+    }
+    Ok((MatrixSheet::from_values(name, 0, rows, cols, values, (x1, x2), (y1, y2))?, method))
+}
+
 /// Origin's `xyz_tps`: a smoothing thin plate spline through the points, read off a `cols` x `rows` grid over the
-/// bounding box of the points (0 means 35). The coordinates are first scaled to the unit square, each by its own
-/// range; the spline is `f(p) = a + b.p + sum w_i U(|p - p_i|)` with `U(r) = r^2 ln r`, and its weights solve
-/// `(K + lambda I) w + P c = z`, `P^T w = 0` (`K` the kernel matrix of the points, `P` the rows `1, x, y`).
-/// `lambda` is half the square of the mean distance between the scaled points (measured, matrices spec 5a).
-/// A point with a missing Z counts with Z = 0 (Origin's missing number is next to 0; measured). Points with a
-/// missing X or Y are left out, which is not what Origin does (matrices spec).
+/// bounding box of the points (0 means 35); see [`xyz_gridding`].
 pub fn tps_to_matrix(
     x: &[f64],
     y: &[f64],
@@ -25,103 +265,8 @@ pub fn tps_to_matrix(
     rows: usize,
     name: &str,
 ) -> Result<MatrixSheet, MatrixError> {
-    let n = x.len().min(y.len()).min(z.len());
-    let pts: Vec<(f64, f64, f64)> = (0..n)
-        .filter(|&i| x[i].is_finite() && y[i].is_finite())
-        .map(|i| (x[i], y[i], if z[i].is_finite() { z[i] } else { 0.0 }))
-        .collect();
-    if pts.len() < 3 {
-        return Err(MatrixError::Invalid("at least three points are needed for a thin plate spline".into()));
-    }
-    if pts.len() > MAX_TPS_POINTS {
-        return Err(MatrixError::Invalid(format!(
-            "more than {MAX_TPS_POINTS} points are too many for a thin plate spline"
-        )));
-    }
-    let (mut x1, mut x2, mut y1, mut y2) = (f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY);
-    for p in &pts {
-        x1 = x1.min(p.0);
-        x2 = x2.max(p.0);
-        y1 = y1.min(p.1);
-        y2 = y2.max(p.1);
-    }
-    if x1 == x2 || y1 == y2 {
-        return Err(MatrixError::Invalid("the points lie on a line, so they enclose no area".into()));
-    }
-    let (cols, rows) =
-        (if cols == 0 { TPS_DEFAULT_SIZE } else { cols }, if rows == 0 { TPS_DEFAULT_SIZE } else { rows });
-    if rows.checked_mul(cols).is_none_or(|c| c > MAX_CELLS) {
-        return Err(MatrixError::TooLarge { rows, cols });
-    }
-    let unit = |p: &(f64, f64, f64)| ((p.0 - x1) / (x2 - x1), (p.1 - y1) / (y2 - y1));
-    let u: Vec<(f64, f64)> = pts.iter().map(unit).collect();
-    let m = u.len() + 3;
-    let kernel = |a: (f64, f64), b: (f64, f64)| {
-        let r2 = (a.0 - b.0).powi(2) + (a.1 - b.1).powi(2);
-        if r2 > 0.0 { 0.5 * r2 * r2.ln() } else { 0.0 }
-    };
-    // The mean is over all ordered pairs, each point with itself included.
-    let sum: f64 = u.iter().map(|a| u.iter().map(|b| (a.0 - b.0).hypot(a.1 - b.1)).sum::<f64>()).sum();
-    let mean = sum / (u.len() * u.len()) as f64;
-    let smoothing = 0.5 * mean * mean;
-    let mut a = vec![0.0; m * m];
-    let mut rhs = vec![0.0; m];
-    for i in 0..u.len() {
-        for j in 0..u.len() {
-            a[i * m + j] = kernel(u[i], u[j]) + if i == j { smoothing } else { 0.0 };
-        }
-        for (k, v) in [1.0, u[i].0, u[i].1].into_iter().enumerate() {
-            a[i * m + u.len() + k] = v;
-            a[(u.len() + k) * m + i] = v;
-        }
-        rhs[i] = pts[i].2;
-    }
-    let w = solve(&mut a, &mut rhs, m)
-        .ok_or_else(|| MatrixError::Invalid("the thin plate spline system is singular".into()))?;
-    let (dx, dy) = (1.0 / (cols - 1).max(1) as f64, 1.0 / (rows - 1).max(1) as f64);
-    let mut out = Vec::with_capacity(rows * cols);
-    for r in 0..rows {
-        for c in 0..cols {
-            let p = (c as f64 * dx, r as f64 * dy);
-            let mut v = w[u.len()] + w[u.len() + 1] * p.0 + w[u.len() + 2] * p.1;
-            for (i, q) in u.iter().enumerate() {
-                v += w[i] * kernel(p, *q);
-            }
-            out.push(v);
-        }
-    }
-    MatrixSheet::from_values(name, 0, rows, cols, out, (x1, x2), (y1, y2))
-}
-
-/// Solves `a x = b` (`a` is `m` x `m`, row-major) by elimination with partial pivoting; `None` when singular.
-fn solve(a: &mut [f64], b: &mut [f64], m: usize) -> Option<Vec<f64>> {
-    for col in 0..m {
-        let piv = (col..m).max_by(|&i, &j| a[i * m + col].abs().total_cmp(&a[j * m + col].abs()))?;
-        if a[piv * m + col].abs() < 1e-300 {
-            return None;
-        }
-        if piv != col {
-            for k in 0..m {
-                a.swap(piv * m + k, col * m + k);
-            }
-            b.swap(piv, col);
-        }
-        for i in col + 1..m {
-            let f = a[i * m + col] / a[col * m + col];
-            if f != 0.0 {
-                for k in col..m {
-                    a[i * m + k] -= f * a[col * m + k];
-                }
-                b[i] -= f * b[col];
-            }
-        }
-    }
-    let mut x = vec![0.0; m];
-    for i in (0..m).rev() {
-        let s: f64 = (i + 1..m).map(|k| a[i * m + k] * x[k]).sum();
-        x[i] = (b[i] - s) / a[i * m + i];
-    }
-    Some(x)
+    let opts = GridOptions { method: GridMethod::ThinPlateSpline, cols, rows, ..GridOptions::default() };
+    xyz_gridding(x, y, z, &opts, name).map(|(m, _)| m)
 }
 
 #[cfg(test)]

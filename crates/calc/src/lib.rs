@@ -53,6 +53,7 @@ pub mod hexbin;
 pub mod homogeneity;
 pub mod hypothesis;
 pub mod iir;
+pub mod iir_model;
 pub mod integrate;
 pub mod interp;
 pub mod kde;
@@ -159,9 +160,10 @@ pub use graph_summary::{SampleSummary, graph_summary, median_confidence_limits, 
 pub use homogeneity::{EqualVarianceTest, equal_variance_test};
 pub use hypothesis::{SampleStats, TTest, Tail, ttest_one, ttest_paired, ttest_two};
 pub use iir::{
-    FilterError, FilterResponse, FreqUnit, IirFilter, IirMethod, IirSpec, MAX_ORDER as IIR_MAX_ORDER, iir_filter,
-    iir_order, sosfilt, sosfiltfilt,
+    FilterError, FilterResponse, FreqUnit, IirFilter, IirMethod, IirOutputs, IirSpec, MAX_ORDER as IIR_MAX_ORDER,
+    default_pass_stop, iir_filter, iir_order, old_pass_stop, sosfilt, sosfiltfilt, sosfiltfilt_sections,
 };
+pub use iir_model::FilterModel;
 pub use integrate::{AreaType, CvSegment, IntegrateOptions, IntegrateResult, charge, cv_charge, integrate};
 pub use interp::{Extrapolation, InterpMethod, InterpOptions, SplineBoundary, automatic_smoothing, interp1, interp1xy};
 pub use kde::{Bandwidth, Density, GRID_POINTS, bandwidth, density_at, kernel_density};

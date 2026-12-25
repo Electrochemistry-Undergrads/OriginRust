@@ -1,6 +1,6 @@
 {
  "suite": "dfilter",
- "about": "Reference numbers for IIR Filter (dfilter): Fs 100 Hz, order 4, 64 samples. Compared output: the filtered signal. Single-pass low and high pass agree for all four methods.",
+ "about": "Reference numbers for IIR Filter (dfilter): Fs 100 Hz, order 4, 64 samples. Compared output: the filtered signal. All cases agree, one way and forward-backward.",
  "books": {
   "s": {
    "A": {
@@ -60,9 +60,6 @@
     "wn1": 8,
     "wn2": 22,
     "filtfilt": 1
-   },
-   "known": {
-    "y": "Forward-backward filtering: Origin treats the two ends differently from scipy's sosfiltfilt, which Argos follows (no scipy padding of 0 to 47 points reproduces it). Left for T802."
    }
   },
   {
@@ -91,9 +88,6 @@
     "wn1": 8,
     "wn2": 22,
     "filtfilt": 1
-   },
-   "known": {
-    "y": "Forward-backward filtering: Origin treats the two ends differently from scipy's sosfiltfilt, which Argos follows (no scipy padding of 0 to 47 points reproduces it). Left for T802."
    }
   },
   {
@@ -108,9 +102,6 @@
     "wn1": 8,
     "wn2": 22,
     "filtfilt": 0
-   },
-   "known": {
-    "y": "Band pass and band stop: Origin's order is the total number of poles (order 4 is a prototype of order 2; scipy at that order gives Origin's single-pass output to 1e-14), Argos's is the prototype order. Left for T802."
    }
   },
   {
@@ -125,9 +116,6 @@
     "wn1": 8,
     "wn2": 22,
     "filtfilt": 1
-   },
-   "known": {
-    "y": "Band pass and band stop: Origin's order is the total number of poles (order 4 is a prototype of order 2; scipy at that order gives Origin's single-pass output to 1e-14), Argos's is the prototype order. Left for T802. Forward-backward filtering: Origin treats the two ends differently from scipy's sosfiltfilt, which Argos follows (no scipy padding of 0 to 47 points reproduces it). Left for T802."
    }
   },
   {
@@ -142,9 +130,6 @@
     "wn1": 8,
     "wn2": 22,
     "filtfilt": 0
-   },
-   "known": {
-    "y": "Band pass and band stop: Origin's order is the total number of poles (order 4 is a prototype of order 2; scipy at that order gives Origin's single-pass output to 1e-14), Argos's is the prototype order. Left for T802."
    }
   },
   {
@@ -159,9 +144,6 @@
     "wn1": 8,
     "wn2": 22,
     "filtfilt": 1
-   },
-   "known": {
-    "y": "Band pass and band stop: Origin's order is the total number of poles (order 4 is a prototype of order 2; scipy at that order gives Origin's single-pass output to 1e-14), Argos's is the prototype order. Left for T802. Forward-backward filtering: Origin treats the two ends differently from scipy's sosfiltfilt, which Argos follows (no scipy padding of 0 to 47 points reproduces it). Left for T802."
    }
   },
   {
@@ -190,9 +172,6 @@
     "wn1": 8,
     "wn2": 22,
     "filtfilt": 1
-   },
-   "known": {
-    "y": "Forward-backward filtering: Origin treats the two ends differently from scipy's sosfiltfilt, which Argos follows (no scipy padding of 0 to 47 points reproduces it). Left for T802."
    }
   },
   {
@@ -221,9 +200,6 @@
     "wn1": 8,
     "wn2": 22,
     "filtfilt": 1
-   },
-   "known": {
-    "y": "Forward-backward filtering: Origin treats the two ends differently from scipy's sosfiltfilt, which Argos follows (no scipy padding of 0 to 47 points reproduces it). Left for T802."
    }
   },
   {
@@ -238,9 +214,6 @@
     "wn1": 8,
     "wn2": 22,
     "filtfilt": 0
-   },
-   "known": {
-    "y": "Band pass and band stop: Origin's order is the total number of poles (order 4 is a prototype of order 2; scipy at that order gives Origin's single-pass output to 1e-14), Argos's is the prototype order. Left for T802."
    }
   },
   {
@@ -255,9 +228,6 @@
     "wn1": 8,
     "wn2": 22,
     "filtfilt": 1
-   },
-   "known": {
-    "y": "Band pass and band stop: Origin's order is the total number of poles (order 4 is a prototype of order 2; scipy at that order gives Origin's single-pass output to 1e-14), Argos's is the prototype order. Left for T802. Forward-backward filtering: Origin treats the two ends differently from scipy's sosfiltfilt, which Argos follows (no scipy padding of 0 to 47 points reproduces it). Left for T802."
    }
   },
   {
@@ -272,9 +242,6 @@
     "wn1": 8,
     "wn2": 22,
     "filtfilt": 0
-   },
-   "known": {
-    "y": "Band pass and band stop: Origin's order is the total number of poles (order 4 is a prototype of order 2; scipy at that order gives Origin's single-pass output to 1e-14), Argos's is the prototype order. Left for T802."
    }
   },
   {
@@ -289,9 +256,6 @@
     "wn1": 8,
     "wn2": 22,
     "filtfilt": 1
-   },
-   "known": {
-    "y": "Band pass and band stop: Origin's order is the total number of poles (order 4 is a prototype of order 2; scipy at that order gives Origin's single-pass output to 1e-14), Argos's is the prototype order. Left for T802. Forward-backward filtering: Origin treats the two ends differently from scipy's sosfiltfilt, which Argos follows (no scipy padding of 0 to 47 points reproduces it). Left for T802."
    }
   },
   {
@@ -320,9 +284,6 @@
     "wn1": 8,
     "wn2": 22,
     "filtfilt": 1
-   },
-   "known": {
-    "y": "Forward-backward filtering: Origin treats the two ends differently from scipy's sosfiltfilt, which Argos follows (no scipy padding of 0 to 47 points reproduces it). Left for T802."
    }
   },
   {
@@ -351,9 +312,6 @@
     "wn1": 8,
     "wn2": 22,
     "filtfilt": 1
-   },
-   "known": {
-    "y": "Forward-backward filtering: Origin treats the two ends differently from scipy's sosfiltfilt, which Argos follows (no scipy padding of 0 to 47 points reproduces it). Left for T802."
    }
   },
   {
@@ -368,9 +326,6 @@
     "wn1": 8,
     "wn2": 22,
     "filtfilt": 0
-   },
-   "known": {
-    "y": "Band pass and band stop: Origin's order is the total number of poles (order 4 is a prototype of order 2; scipy at that order gives Origin's single-pass output to 1e-14), Argos's is the prototype order. Left for T802."
    }
   },
   {
@@ -385,9 +340,6 @@
     "wn1": 8,
     "wn2": 22,
     "filtfilt": 1
-   },
-   "known": {
-    "y": "Band pass and band stop: Origin's order is the total number of poles (order 4 is a prototype of order 2; scipy at that order gives Origin's single-pass output to 1e-14), Argos's is the prototype order. Left for T802. Forward-backward filtering: Origin treats the two ends differently from scipy's sosfiltfilt, which Argos follows (no scipy padding of 0 to 47 points reproduces it). Left for T802."
    }
   },
   {
@@ -402,9 +354,6 @@
     "wn1": 8,
     "wn2": 22,
     "filtfilt": 0
-   },
-   "known": {
-    "y": "Band pass and band stop: Origin's order is the total number of poles (order 4 is a prototype of order 2; scipy at that order gives Origin's single-pass output to 1e-14), Argos's is the prototype order. Left for T802."
    }
   },
   {
@@ -419,9 +368,6 @@
     "wn1": 8,
     "wn2": 22,
     "filtfilt": 1
-   },
-   "known": {
-    "y": "Band pass and band stop: Origin's order is the total number of poles (order 4 is a prototype of order 2; scipy at that order gives Origin's single-pass output to 1e-14), Argos's is the prototype order. Left for T802. Forward-backward filtering: Origin treats the two ends differently from scipy's sosfiltfilt, which Argos follows (no scipy padding of 0 to 47 points reproduces it). Left for T802."
    }
   },
   {
@@ -450,9 +396,6 @@
     "wn1": 8,
     "wn2": 22,
     "filtfilt": 1
-   },
-   "known": {
-    "y": "Forward-backward filtering: Origin treats the two ends differently from scipy's sosfiltfilt, which Argos follows (no scipy padding of 0 to 47 points reproduces it). Left for T802."
    }
   },
   {
@@ -481,9 +424,6 @@
     "wn1": 8,
     "wn2": 22,
     "filtfilt": 1
-   },
-   "known": {
-    "y": "Forward-backward filtering: Origin treats the two ends differently from scipy's sosfiltfilt, which Argos follows (no scipy padding of 0 to 47 points reproduces it). Left for T802."
    }
   },
   {
@@ -498,9 +438,6 @@
     "wn1": 8,
     "wn2": 22,
     "filtfilt": 0
-   },
-   "known": {
-    "y": "Band pass and band stop: Origin's order is the total number of poles (order 4 is a prototype of order 2; scipy at that order gives Origin's single-pass output to 1e-14), Argos's is the prototype order. Left for T802."
    }
   },
   {
@@ -515,9 +452,6 @@
     "wn1": 8,
     "wn2": 22,
     "filtfilt": 1
-   },
-   "known": {
-    "y": "Band pass and band stop: Origin's order is the total number of poles (order 4 is a prototype of order 2; scipy at that order gives Origin's single-pass output to 1e-14), Argos's is the prototype order. Left for T802. Forward-backward filtering: Origin treats the two ends differently from scipy's sosfiltfilt, which Argos follows (no scipy padding of 0 to 47 points reproduces it). Left for T802."
    }
   },
   {
@@ -532,9 +466,6 @@
     "wn1": 8,
     "wn2": 22,
     "filtfilt": 0
-   },
-   "known": {
-    "y": "Band pass and band stop: Origin's order is the total number of poles (order 4 is a prototype of order 2; scipy at that order gives Origin's single-pass output to 1e-14), Argos's is the prototype order. Left for T802."
    }
   },
   {
@@ -549,9 +480,6 @@
     "wn1": 8,
     "wn2": 22,
     "filtfilt": 1
-   },
-   "known": {
-    "y": "Band pass and band stop: Origin's order is the total number of poles (order 4 is a prototype of order 2; scipy at that order gives Origin's single-pass output to 1e-14), Argos's is the prototype order. Left for T802. Forward-backward filtering: Origin treats the two ends differently from scipy's sosfiltfilt, which Argos follows (no scipy padding of 0 to 47 points reproduces it). Left for T802."
    }
   }
  ]

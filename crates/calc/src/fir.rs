@@ -30,7 +30,7 @@ use nalgebra::{DMatrix, DVector};
 use rustfft::{FftPlanner, num_complex::Complex};
 use serde::{Deserialize, Serialize};
 
-use crate::iir::{FilterError, FilterResponse, FreqUnit, cutoffs, odd_ext, pass_stop};
+use crate::iir::{FilterError, FilterResponse, FreqUnit, cutoffs, odd_ext, old_pass_stop, pass_stop};
 
 /// The largest filter order Argos designs.
 pub const MAX_FIR_ORDER: usize = 1000;
@@ -640,6 +640,7 @@ impl FirSpec {
                     auto_fs,
                     [self.pass, self.pass2],
                     [self.stop, self.stop2],
+                    old_pass_stop(r),
                 )?;
                 let ok = match r {
                     FilterResponse::LowPass => ps.wp[0] < ps.ws[0],
@@ -702,6 +703,7 @@ impl FirSpec {
                     auto_fs,
                     [self.pass, self.pass2],
                     [self.stop, self.stop2],
+                    old_pass_stop(r),
                 )?;
                 let ok = match r {
                     FilterResponse::LowPass => ps.wp[0] < ps.ws[0],

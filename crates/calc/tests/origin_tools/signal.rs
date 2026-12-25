@@ -173,14 +173,14 @@ pub fn run(tool: &str, book: &Book, args: &Value) -> Option<Result<Outputs, Stri
 
 /// IIR Filter at Fs 100 Hz with the dialog's ripple (1 dB) and attenuation (80 dB): the filtered signal of column A.
 fn dfilter_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
-    use argos_calc::{FilterResponse, IirMethod, iir_filter, sosfilt, sosfiltfilt};
+    use argos_calc::{FilterResponse, IirMethod, IirSpec};
     let y = book.0.get("A").ok_or("no column A")?;
     let text = |k: &str| args[k].as_str().ok_or(format!("no {k}"));
-    let (response, wn) = match text("type")? {
-        "low" => (FilterResponse::LowPass, vec![arg_f64(args, "wn")?]),
-        "high" => (FilterResponse::HighPass, vec![arg_f64(args, "wn")?]),
-        "bandpass" => (FilterResponse::BandPass, vec![arg_f64(args, "wn1")?, arg_f64(args, "wn2")?]),
-        _ => (FilterResponse::BandStop, vec![arg_f64(args, "wn1")?, arg_f64(args, "wn2")?]),
+    let (response, cutoff, cutoff2) = match text("type")? {
+        "low" => (FilterResponse::LowPass, "wn", None),
+        "high" => (FilterResponse::HighPass, "wn", None),
+        "bandpass" => (FilterResponse::BandPass, "wn1", Some("wn2")),
+        _ => (FilterResponse::BandStop, "wn1", Some("wn2")),
     };
     let method = match text("method")? {
         "butter" => IirMethod::Butterworth,
@@ -188,12 +188,17 @@ fn dfilter_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
         "cheby2" => IirMethod::Chebyshev2,
         _ => IirMethod::Elliptic,
     };
-    let order = args["order"].as_u64().ok_or("no order")? as usize;
-    let wn: Vec<f64> = wn.iter().map(|f| f / 50.0).collect();
-    let f = iir_filter(order, &wn, response, method, 1.0, 80.0).map_err(|e| e.to_string())?;
-    let out = match args["filtfilt"].as_u64() {
-        Some(1) => sosfiltfilt(&f.sos, y).map_err(|e| e.to_string())?,
-        _ => sosfilt(&f.sos, y, None),
+    let spec = IirSpec {
+        response,
+        method,
+        order: Some(args["order"].as_u64().ok_or("no order")? as usize),
+        sample_frequency: Some(100.0),
+        cutoff: Some(arg_f64(args, cutoff)?),
+        cutoff2: cutoff2.map(|k| arg_f64(args, k)).transpose()?,
+        forward_backward: args["filtfilt"].as_u64() == Some(1),
+        ..IirSpec::default()
     };
+    let filter = spec.design(None).map_err(|e| e.to_string())?;
+    let out = spec.apply(&filter, y).map_err(|e| e.to_string())?;
     Ok(Outputs::from([("y".to_string(), out)]))
 }

@@ -16,8 +16,12 @@
 //! * The triangle is what Origin computes for the FIR filter only while `d` times the X step
 //!   is above 0.5 (checked from 0.501 up to steps of 2, and `d` from 1 to 3). At 0.5 or below
 //!   (60 points, `d = 1` at step 0.5, 0.25 and 0.1; `d = 2` at step 0.25) Origin's FIR result
-//!   is another, oscillating filter that depends on that product and is not reproduced here:
-//!   Argos refuses it instead of returning the triangle. The moving average is not affected.
+//!   is another, oscillating filter that depends on that product. At exactly 0.5 and order 30 it is the
+//!   kernel `(1 + 2 cos(4 pi n / 31) - 2 sin(4 pi n / 31)) / 31`, `n = 0..=30`, in place of the 31-point
+//!   average in both passes: it gives the three recorded values to 1e-15, and the recorded sum of 1 and
+//!   centre weight of 5/31. For smaller products only the centre weights are recorded (13/31 at 0.25,
+//!   33/31 at 0.1), which do not settle the kernel: Argos refuses those instead of returning the
+//!   triangle. The moving average is not affected.
 //! * At the end the second pass reads the first pass only up to the last row, so the kept row
 //!   whose window reaches past the end (the last one, when `n` is a multiple of `d`) loses the
 //!   weight of the rows past the end: the filtered value of row `i` is the mean of
@@ -59,7 +63,8 @@ pub const ORDER_RANGE: (usize, usize) = (8, 60);
 /// From this factor on Origin wants `MIN_POINTS_PER_FACTOR * d` points.
 pub const BIG_FACTOR: usize = 3;
 pub const MIN_POINTS_PER_FACTOR: usize = 10;
-/// Origin's FIR is the plain triangle only above this `d` times the X step.
+/// Origin's FIR is the plain triangle only above this `d` times the X step; at this product and the default order it
+/// is [`half_step_fir`].
 pub const FIR_MIN_SPAN: f64 = 0.5;
 
 /// What Origin's `decimate` refuses.
@@ -72,7 +77,8 @@ pub enum DecimateError {
     FactorTooBig(usize, usize),
     /// The FIR order is outside 8 to 60.
     BadOrder(usize),
-    /// FIR with `d` times the X step at 0.5 or below, which Origin filters differently.
+    /// FIR with `d` times the X step below 0.5 (or at 0.5 with an order other than 30), which Origin filters
+    /// differently.
     FirStepTooSmall,
 }
 
@@ -85,7 +91,11 @@ impl std::fmt::Display for DecimateError {
                 write!(f, "a factor of {d} needs at least {need} points")
             }
             DecimateError::FirStepTooSmall => {
-                write!(f, "the FIR filter is not reproduced when the factor times the X step is {FIR_MIN_SPAN} or less")
+                write!(
+                    f,
+                    "the FIR filter is not reproduced when the factor times the X step is below {FIR_MIN_SPAN} (or \
+                     {FIR_MIN_SPAN} with an order other than {DEFAULT_ORDER})"
+                )
             }
             DecimateError::BadOrder(o) => {
                 write!(f, "the FIR order {o} is outside {} to {}", ORDER_RANGE.0, ORDER_RANGE.1)
@@ -117,6 +127,20 @@ fn triangle(y: &[f64], h: usize, kept: impl Iterator<Item = usize>) -> Vec<f64> 
     .collect()
 }
 
+/// The smoothed value at the `kept` rows for Origin's FIR kernel of order 30 at `d` times the X step = 0.5: the kernel
+/// over the rows up to each row, then over the first pass from each row on, with the ends of [`triangle`].
+fn half_step_fir(y: &[f64], kept: impl Iterator<Item = usize>) -> Vec<f64> {
+    let b = (DEFAULT_ORDER + 1) as f64;
+    let h: Vec<f64> = (0..=DEFAULT_ORDER)
+        .map(|n| {
+            let (sin, cos) = (4.0 * std::f64::consts::PI * n as f64 / b).sin_cos();
+            (1.0 + 2.0 * cos - 2.0 * sin) / b
+        })
+        .collect();
+    let a: Vec<f64> = (0..y.len()).map(|t| h.iter().zip(y[..=t].iter().rev()).map(|(h, v)| h * v).sum()).collect();
+    kept.map(|i| h.iter().zip(&a[i..]).map(|(h, v)| h * v).sum()).collect()
+}
+
 /// Every `factor`-th point of `(x, y)`, smoothed first as `options.filter` says. Only the rows
 /// both slices have are used.
 pub fn decimate(x: &[f64], y: &[f64], options: &DecimateOptions) -> Result<(Vec<f64>, Vec<f64>), DecimateError> {
@@ -141,10 +165,14 @@ pub fn decimate(x: &[f64], y: &[f64], options: &DecimateOptions) -> Result<(Vec<
                 return Err(DecimateError::BadOrder(options.order));
             }
             let step = (x[n - 1] - x[0]).abs() / (n - 1) as f64;
-            if step * (d as f64) <= FIR_MIN_SPAN * (1.0 + 1e-9) {
+            let span = step * d as f64;
+            if span > FIR_MIN_SPAN * (1.0 + 1e-9) {
+                triangle(&y[..n], options.order, rows())
+            } else if span >= FIR_MIN_SPAN * (1.0 - 1e-9) && options.order == DEFAULT_ORDER {
+                half_step_fir(&y[..n], rows())
+            } else {
                 return Err(DecimateError::FirStepTooSmall);
             }
-            triangle(&y[..n], options.order, rows())
         }
     };
     Ok((rows().map(|i| x[i]).collect(), ys))
@@ -376,18 +404,36 @@ mod tests {
         close(&y[57..], &[1.0145681581685744, 0.66389177939646193, 0.327783558792924]);
     }
 
+    /// The input at `step` between the X values, FIR of `order`.
+    fn stepped(step: f64, factor: usize, order: usize) -> Result<(Vec<f64>, Vec<f64>), DecimateError> {
+        let x: Vec<f64> = (0..60).map(|i| 1.0 + step * i as f64).collect();
+        decimate(&x, &P4, &DecimateOptions { factor, filter: DecimateFilter::Fir, order })
+    }
+
+    #[test]
+    fn fir_at_half_a_step_is_origins_oscillating_kernel() {
+        // Probes p12 to p18: Origin's first three values at step 0.5, factor 1.
+        let (_, y) = stepped(0.5, 1, 30).unwrap();
+        assert_eq!(y.len(), 60);
+        close(&y[..3], &[3.8274402148869662, 5.6599095268221635, 7.2131135270130722]);
+        // Factor 2 at step 0.25 gives the same values at every other row (recorded too).
+        let (_, half) = stepped(0.25, 2, 30).unwrap();
+        close(&half, &y.iter().copied().step_by(2).collect::<Vec<_>>());
+        // The recorded properties of the kernel: a sum of 1 and the centre weight 5/31.
+        let ones = half_step_fir(&[1.0; 100], 50..51);
+        close(&ones, &[1.0]);
+        let mut impulse = vec![0.0; 100];
+        impulse[50] = 1.0;
+        close(&half_step_fir(&impulse, 50..51), &[5.0 / 31.0]);
+    }
+
     #[test]
     fn fir_is_refused_where_origin_filters_differently() {
-        let fir = |factor| DecimateOptions { factor, filter: DecimateFilter::Fir, order: 30 };
-        let at = |step: f64, factor| {
-            let x: Vec<f64> = (0..60).map(|i| 1.0 + step * i as f64).collect();
-            decimate(&x, &P4, &fir(factor))
-        };
-        // Origin's own result at step 0.5 starts 3.8274402148869662, 5.6599095268221635, not the triangle.
-        assert_eq!(at(0.5, 1), Err(DecimateError::FirStepTooSmall));
-        assert_eq!(at(0.25, 2), Err(DecimateError::FirStepTooSmall));
-        assert!(at(0.501, 1).is_ok());
-        assert!(at(0.2, 3).is_ok());
-        assert!(at(2.0, 1).is_ok());
+        assert_eq!(stepped(0.25, 1, 30), Err(DecimateError::FirStepTooSmall));
+        assert_eq!(stepped(0.1, 2, 30), Err(DecimateError::FirStepTooSmall));
+        assert_eq!(stepped(0.5, 1, 10), Err(DecimateError::FirStepTooSmall));
+        assert!(stepped(0.501, 1, 30).is_ok());
+        assert!(stepped(0.2, 3, 30).is_ok());
+        assert!(stepped(2.0, 1, 30).is_ok());
     }
 }

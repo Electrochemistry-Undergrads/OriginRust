@@ -4036,6 +4036,63 @@ The tutorial's measures for the Nile flow are reproduced to all printed digits
 limits agree by eye with the tutorial's picture. Not measured: whether "Centre" also changes the app's fits and measures;
 its page does not say.
 
+## 59 Control charts (T792, OriginLab's Statistical Process Control app; not measured)
+
+Statistics > Control Chart..., `argos analyze controlchart`, MCP `analyze` with tool `controlchart`. It follows
+OriginLab's published pages "Control Charts", "Tutorial for Control Charts" and "Algorithm for Control Charts"
+(docs.originlab.com/app/). The app is newer than Origin 2016. The X bar R plot of the Plot menu is a separate, measured
+thing (`graphing.md` section 33) and is unchanged.
+
+**Charts** (`--chart`): Xbar-R (`xbar-r`), Xbar-S (`xbar-s`), Xbar, R, S, I-MR (`i-mr`), Individuals (`i`), Moving
+Range (`mr`), P, Laney P' (`laney-p`), NP, U, Laney U' (`laney-u`), C, Moving Average (`ma`), EWMA, tabular CUSUM. Every
+chosen data column is a chart of its own.
+
+**Subgroups.** Measurements: a fixed size (the rows with a value are cut in order; a short last group stays), or a column
+of IDs (consecutive rows with the same ID are one subgroup, text or numbers). Attribute charts: one row is one subgroup,
+with a fixed size or a column of sizes; the C chart takes none. In the window the column is chosen in its own list; on
+the command line it is the last `--y` column, with `--subgroup-column`. I, MR and I-MR take single values only.
+
+**Standard deviation** (`--method`). Automatic: R bar for Xbar-R and R, S bar for Xbar-S and S, the pooled deviation for
+the other subgroup charts, the mean moving range for single values. The formulas are those of section 36 (the same app),
+with the unbiasing constant c4 by default, and the same range constants (d2 = 1.128, d2(4) = 2.059). "Overall" is the
+sample standard deviation of all values, without c4. A historical sigma and a historical mean (proportion, rate, count)
+replace the estimates.
+
+**Points and limits** as the algorithm page writes them, each point with its own limits for its subgroup size. K of test
+1 is the number of standard deviations of the limits, also when the test is off. Lower limits of ranges, deviations and
+counts stop at 0; proportions stop at 1 and NP at the subgroup size. A subgroup of one value has no point on an R or S
+chart. CUSUM: upper and lower sums with slack k (0.5) and limits h (4), in standard deviations of each subgroup mean;
+optional fast initial response and reset after a signal. Without a target the historical mean, else the mean of the data,
+is used (our own rule; the app's dialog has a Target box).
+
+**Tests for special causes** (`--tests`, default test 1). The eight tests of the page with a K each (3, 9, 6, 14, 2, 4,
+15, 8). A point fails when it completes the pattern: of a run the points from the K-th on, for tests 5 and 6 a point that
+is itself beyond and has K such points among the last K+1. The tutorial's picture (points 16-20 fail test 6) shows this.
+"Same side", "more than" and "rising" are strict; differences within rounding (1e-12 of the value) count as equal, and a
+point on the centre line ends a run. Means and individual values have all eight; R, S, moving ranges and counts tests 1
+to 4; moving average, EWMA and CUSUM test 1.
+
+**Output.** A sheet `ControlChartN`: per column the number of samples, mean, sigma within, sigma overall, Sigma Z and
+number of failed points; the failed points per chart and test, in Origin's wording with runs as "16-20"; then per plot
+the sample number, the point, centre line and limits, and the marked failed points. One graph per column, its plots above
+one another: blue points, green centre line, red limits (steps when the subgroup sizes differ) with their values right of
+the frame (those of the last sample), failed points red with the lowest number of the tests they fail above them.
+One undo step "Control chart".
+
+**Checked.** `crates/calc/tests/controlchart_reference.rs` against `tools/controlchart-ref.py` (numpy, a separate reading
+of the page, tests by brute force; 24 cases; 1e-9). With the tutorial's sample project (kept outside the repository)
+Argos gives the printed results: Xbar-R with historical mean 21: limits 21.022/20.978 and 21.016/20.984, R bar 0.03 and
+0.021, R UCL 0.068 and 0.049, overall 0.016 and 0.012, within 0.015 and 0.01, test 1 point 18, test 6 points 16-20;
+I-MR: 5.011/4.988, MR bar 0.004, UCL 0.014, I test 1 point 76, MR test 1 points 82 and 133, MR test 2 point 105; Laney
+P': Sigma Z 0.31116, P bar 0.197, limits 0.223/0.170, no failures; CUSUM: limits 0.029 and 0.021, points 17-20.
+
+**Not built:** I-MR-R/S, Zone, Z-MR, the P and U diagnostic charts, the multivariate charts, the V-mask CUSUM, stages,
+data transformation, limits of one's own, estimating from a choice of subgroups.
+
+**Not measured** (only Origin can say): the app's defaults for the standard deviation of EWMA, moving average and CUSUM;
+how it flags runs of tests 2, 3, 4, 7 and 8 beyond the K-th point; which tests it offers on R, S and MR charts; the
+layout of its report sheet.
+
 ## 6 What was verified, and what was not
 
 Verified against Origin runs: the t statistics, degrees of freedom, standard errors and p-values for

@@ -160,6 +160,32 @@ impl Default for Tests {
     }
 }
 
+/// Reads a choice of tests: `all`, `none` or numbers with an optional K, "1,2,6=4" or "1=2.5". Test 1 keeps its K when
+/// it is not named (it sets the limits).
+pub fn parse_tests(text: &str) -> Result<Tests, String> {
+    let mut tests = Tests { on: [false; TESTS], k: DEFAULT_K };
+    for part in text.split(',').map(str::trim).filter(|p| !p.is_empty()) {
+        if part.eq_ignore_ascii_case("all") {
+            tests.on = [true; TESTS];
+            continue;
+        }
+        if part.eq_ignore_ascii_case("none") {
+            continue;
+        }
+        let (number, k) = part.split_once('=').map_or((part, None), |(n, k)| (n.trim(), Some(k.trim())));
+        let number: usize = number
+            .parse()
+            .ok()
+            .filter(|n| (1..=TESTS).contains(n))
+            .ok_or_else(|| format!("{number:?} is not one of the tests 1 to {TESTS}"))?;
+        tests.on[number - 1] = true;
+        if let Some(k) = k {
+            tests.k[number - 1] = k.parse().map_err(|_| format!("the K {k:?} of test {number} is not a number"))?;
+        }
+    }
+    Ok(tests)
+}
+
 /// The options of a control chart.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Options {

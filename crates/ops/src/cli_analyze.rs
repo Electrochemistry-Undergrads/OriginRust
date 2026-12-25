@@ -1919,6 +1919,9 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 })),
             )
         }
+        AnalyzeTool::Controlchart { target, chart, no_graph } => {
+            (target, Job::Tool(Tool::ControlChart(control_chart_spec(&chart, !no_graph)?)))
+        }
         AnalyzeTool::Rarechart { target, chart, limits, distribution, sigma, no_graph } => {
             use analysis::{GLimits, RareChartKind, TDistribution};
             let kind = match chart.to_ascii_lowercase().as_str() {
@@ -2554,6 +2557,44 @@ fn crosstab_measures(chosen: &[AssociationArg]) -> analysis::CrosstabMeasures {
 }
 
 /// The added tables of the one-way and two-way ANOVA.
+fn control_chart_spec(a: &ControlChartArgs, graph: bool) -> Result<analysis::ControlChartSpec> {
+    use analysis::{ChartType, ControlOptions, ControlSigma};
+    let chart = ChartType::parse(&a.chart).ok_or_else(|| {
+        anyhow!("--chart takes {}, not {:?}", ChartType::ALL.map(ChartType::key).join(", "), a.chart)
+    })?;
+    let method = match a.method.to_ascii_lowercase().as_str() {
+        "auto" => ControlSigma::Auto,
+        "rbar" => ControlSigma::Rbar,
+        "sbar" => ControlSigma::Sbar,
+        "pooled" => ControlSigma::Pooled,
+        "mr" => ControlSigma::MovingRange,
+        "median-mr" => ControlSigma::MedianRange,
+        "mssd" => ControlSigma::Mssd,
+        other => bail!("--method takes auto, rbar, sbar, pooled, mr, median-mr or mssd, not {other:?}"),
+    };
+    Ok(analysis::ControlChartSpec {
+        options: ControlOptions {
+            chart,
+            mean: a.mean,
+            sigma: a.sigma,
+            method,
+            unbias: !a.raw,
+            range_length: a.mr_length,
+            average_length: a.average_length,
+            weight: a.weight,
+            target: a.target,
+            h: a.h,
+            slack: a.slack,
+            fir: a.fir,
+            reset: a.reset,
+            tests: analysis::parse_control_tests(&a.tests).map_err(anyhow::Error::msg)?,
+        },
+        subgroup: a.subgroup,
+        last_column: a.subgroup_column,
+        graph,
+    })
+}
+
 fn anova_extras(args: AnovaExtraArgs) -> analysis::AnovaExtras {
     let on = [args.levene, args.levene_squared, args.brown_forsythe];
     analysis::AnovaExtras {

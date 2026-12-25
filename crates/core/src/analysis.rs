@@ -100,6 +100,9 @@ pub use multivariate::{KmeansSpec, PcaSpec};
 pub use peakresults::{IntegralSpec, PeakProperties};
 pub use qpcr::{QpcrCurveSpec, QpcrSpec};
 pub use quantreg::QuantRegSpec;
+pub use controlchart::{
+    ChartType, ControlChartSpec, ControlOptions, ControlSigma, ControlTests, parse_control_tests,
+};
 pub use rarechart::{GLimits, RareChartKind, RareChartSpec, TDistribution};
 pub use rmanova::level_names as rm_level_names;
 pub use roc::RocSpec;
@@ -1276,6 +1279,9 @@ pub enum Tool {
     /// Statistics > Time Series Analysis > Autocorrelation (T363, `docs/spec/statistics.md` section 34): ACF, PACF and
     /// Ljung-Box of every chosen column.
     Acf(AcfSpec),
+    /// Statistics > Quality > Control Chart (T792, `docs/spec/statistics.md` section 59): variables, attribute and
+    /// time-weighted control charts with the tests for special causes.
+    ControlChart(ControlChartSpec),
     /// Statistics > Quality > Rare Event Chart (T364, `docs/spec/statistics.md` section 35): a G or T chart of
     /// every chosen column.
     RareChart(RareChartSpec),
@@ -1480,6 +1486,7 @@ impl Tool {
             Tool::TimePivot(_) => "Time series pivot",
             Tool::Manhattan(_) => "Manhattan plot",
             Tool::Acf(_) => "Autocorrelation",
+            Tool::ControlChart(_) => "Control chart",
             Tool::RareChart(_) => "Rare event chart",
             Tool::Capability(_) => "Process capability",
             Tool::LifeDist(_) => "Distribution overview",
@@ -1590,6 +1597,7 @@ impl Tool {
             Tool::TimePivot(_) => "TimePivot",
             Tool::Manhattan(_) => "Manhattan",
             Tool::Acf(_) => "ACF",
+            Tool::ControlChart(_) => "ControlChart",
             Tool::RareChart(_) => "RareChart",
             Tool::Capability(_) => "Capability",
             Tool::LifeDist(_) => "LifeDist",
@@ -1799,6 +1807,9 @@ fn apply_look(l: &mut crate::graph::Layer, look: &dist::Look, ids: &[ColumnId]) 
         if let Some(p) = l.plots.get_mut(i) {
             p.line.dash = crate::graph::Dash::Dot;
         }
+    }
+    if let Some(c) = &look.control {
+        c.apply(l, ids);
     }
     for &(i, col) in &look.bases {
         if let Some(p) = l.plots.get_mut(i) {
@@ -3028,6 +3039,7 @@ mod power;
 mod power_curve;
 mod qpcr;
 mod quantreg;
+mod controlchart;
 mod rarechart;
 mod reducegroup;
 mod rmanova;
@@ -3121,7 +3133,13 @@ impl Project {
         let template = crate::template::Template::Scatter;
         let frame = template.new_graph(WindowId(0), "").layers[0].frame;
         let groups: Vec<Vec<ColumnId>> = panels.iter().map(|g| g.plots.iter().map(|p| ids[p.y]).collect()).collect();
-        let layout = PanelLayout::grid(panels.len().div_ceil(2), 2, &frame);
+        let layout = if plan.look.stacked {
+            let mut one = PanelLayout::grid(panels.len(), 1, &frame);
+            one.order = crate::panels::PanelOrder::TopDown;
+            one
+        } else {
+            PanelLayout::grid(panels.len().div_ceil(2), 2, &frame)
+        };
         let graph = self.plot_panels(template, &groups, &layout).expect("a few panels of new columns");
         if let Some(g) = self.graph_mut(graph) {
             for (l, sub) in g.layers.iter_mut().zip(panels) {
@@ -3253,6 +3271,7 @@ impl Project {
         // T587: Process Capability's subgroup ID column (the last chosen) is read on its own, as text or numbers.
         let id_column = match &request.tool {
             Tool::Capability(s) if s.subgroup_column && request.columns.len() >= 2 => request.columns.last().copied(),
+            Tool::ControlChart(s) if s.last_column && request.columns.len() >= 2 => request.columns.last().copied(),
             _ => None,
         };
         let capability_ids: Option<Vec<Option<String>>> = id_column.map(|id| {
@@ -3627,6 +3646,14 @@ impl Project {
             }
             Tool::Capability(spec) => {
                 let out = capability::run(spec, &inputs, capability_ids.as_deref())?;
+                table = out.table;
+                on_sheet = out.on_sheet;
+                notes = out.notes;
+                xy_graph = out.graph;
+                more_xy_graphs = out.more_graphs;
+            }
+            Tool::ControlChart(spec) => {
+                let out = controlchart::run(spec, &inputs, capability_ids.as_deref())?;
                 table = out.table;
                 on_sheet = out.on_sheet;
                 notes = out.notes;

@@ -58,9 +58,11 @@ The numbers hold for the data of each comparison only.
   ExpGrow, ExpGrow2, ExpAssoc). 272 miss by more than 1 % without any warning (654).
 - Speed: a long column is much faster (30,000 rows, a whole fit: Sine, SineSqr and SineDamp 0.4 to 0.6 s instead of 10
   to 16 s, ECS 5 s instead of 350 s, Gauss 0.5 s instead of 2.8 s); the preview of these takes 0.1 to 1.2 s. With 60 points
-  all functions together take about half the time. Slower than before by more than half there: HVL (1.7 s instead of
-  0.05 s, since the usual start is followed to its end), VFT, Beta, SRichards1 and 2, BoxLucas2, GaussMod, SWeibull1,
-  Weibull and GCAS (all below 0.2 s). Timed on a loaded machine; 100,000 rows were not timed again after the review.
+  all functions together take about half the time. Slower than before by more than half in the random fits with up to 120
+  points (median per fit, before and now): HVL 90 and 470 ms, ExpGro3 35 and 420 ms, ExpGrow 55 and 145 ms, Carreau 45
+  and 105 ms, Dhyperbl 40 and 75 ms, Lanczos3 30 and 65 ms, Biphasic 30 and 45 ms; Beta, VFT, SRichards1 and 2, Weibull,
+  Weibull3, SWeibull1, Belehradek, GaussMod and GammaCDF (all below 60 ms). Debug build with optimisation level 1, on a
+  loaded machine; 100,000 rows were not timed again after the review.
 
 After the review two comparisons were run again, with the merged iteration rules. "Right" is within 0.1 % of the smallest
 sum of squares found, "silent" is more than 1 % above it without a warning.
@@ -83,6 +85,10 @@ Tests: `crates/fit/tests/start_values.rs`, `start_choice.rs`, `start_search.rs`,
   CCE, ECS, GCAS, Pulse, Power1, SawtoothWave, Logistic5, Langevin, Carreau and similar functions.
 - ExpDec2, ExpDec3, ExpDecay2, ExpDecay3, ExpGro2 and ExpGrow2 can end with two equal terms, on ordinary data too, with a
   warning, as before. Their start follows Origin's file, so it was kept.
+- Sums of three or more terms on very long columns were not made faster: ExpGro3 with 100,000 rows took 226 s in the
+  review (the former version was not timed to its end).
+- Allometric1 on X far from zero (seconds since 1970) cannot follow the data, before as now; some such fits are now
+  refused with the advice to subtract a constant from X where they returned a flat curve before.
 - HVL can stop at the iteration limit, on ordinary data too; it needs better trials, which would also make it quicker. VFT and SLogistic4 have a place with the
   lower bound 0.
 - Older hand-written guesses that miss some data: LogNormal, Voigt, PsdVoigt1 and 2, RectHyperbola, Sine and SineSqr with

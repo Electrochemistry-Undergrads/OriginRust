@@ -80,7 +80,7 @@ pub fn weibull_fit(times: &[f64], censored: &[bool], confidence: f64) -> Result<
     }
     let r = fit.failures as f64;
     let det = r * (r + s2) - s1 * s1;
-    if !(det > 0.0) || !det.is_finite() {
+    if det <= 0.0 || !det.is_finite() {
         return Err(LifeError::NoConvergence);
     }
     let f = s * s / det;

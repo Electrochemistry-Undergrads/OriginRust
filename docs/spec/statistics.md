@@ -3212,8 +3212,8 @@ season forms, the smoothed values and the limits to 1e-10, the ARIMA constants t
 Of the numbers printed in the app's tutorials (`crates/calc/tests/origin_published_tsa.rs`) simple smoothing of the Nile
 flow is reproduced (RMSD, MAD, MSD and MAPE to 14 digits) and the ARIMA constants of the double smoothing nearly (0.68122
 against 0.68127, and 0 against 3.3e-4). For simple smoothing of the Nile flow the app's window shows the constant
-0.245910047465792; Argos gives 0.245728, the true least squares. Gauss-Newton steps from `ma_1 = 0.1` give 0.245910039
-at the 16th step, so the app's search probably ends before it has settled (a conclusion from one number). The exact
+0.245910047465792; Argos gives 0.245728, the true least squares. Gauss-Newton steps from `ma_1 = 0.1` on the residuals `e_0 ... e_n`, `e_0`
+estimated, give 0.245910039 at the 16th step, so the app's search probably ends before it has settled (a conclusion from one number). The exact
 likelihood gives 0.267057 there, so the two smoothings do not follow one criterion. **Not
 reproduced:** the accuracy measures printed for the double smoothing (its MSD of 12654.2 is below the smallest one that any
 initial states give these recursions, 12717.0, so the app's first fits must be formed in another way) and those of the

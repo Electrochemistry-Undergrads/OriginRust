@@ -105,7 +105,7 @@ fn single_smoothing_of_the_nile() {
 #[test]
 fn optimal_arima_constant_of_the_nile() {
     // Origin's window shows 0.245910047465792. The least sum of squares is at 0.245728117 (numpy); Gauss-Newton steps
-    // from ma = 0.1 pass 0.245910039 on their way there, so the printed constant looks like a search that ended early.
+    // on the backcast residuals from ma = 0.1 pass 0.245910039 on their way there, so the printed constant looks like a search that ended early.
     let w = arima_weights(&NILE, false).unwrap();
     assert!((w[0] - 0.245728117).abs() < 1e-7, "{w:?}");
     assert!((w[0] / 0.245910047465792 - 1.0).abs() < 1e-3, "{w:?}");

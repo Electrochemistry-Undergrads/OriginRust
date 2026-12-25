@@ -56,8 +56,8 @@ at its limit of 1, and the RMSE is 12.44 instead of 12.03. The multiplicative on
 ## Left
 
 - Not reproduced to the last digits: the ARIMA constant that the window of simple smoothing shows for the Nile, 0.245910.
-  Argos gives 0.245728, the true least squares (checked with numpy). A Gauss-Newton search from 0.1 passes 0.245910039 at
-  its 16th step, so Origin's search probably ends early. The exact likelihood gives 0.267057.
+  Argos gives 0.245728, the true least squares (checked with numpy). A Gauss-Newton search from 0.1 on the backcast residuals passes 0.245910039
+  at its 16th step, so Origin's search probably ends early. The exact likelihood gives 0.267057.
 - Not reproduced: MAPE, MAD and MSD printed for double exponential smoothing. The printed MSD is below the smallest that
   these recursions can reach from any first states, so the first fits must be formed in another way.
 - Not reproduced: the measures printed for the multiplicative Winters example. The closest variants differ by 1e-3 or

@@ -4,7 +4,7 @@
 use argos_core::project::ViewMode;
 
 use super::*;
-use crate::plot_hold::{NOTE, TURNED_OFF};
+use crate::plot_hold::{NOTE, TURNED_OFF, WASH};
 
 const BOOK_TITLE: &str = "Title Book1 - sample.csv";
 
@@ -181,6 +181,29 @@ fn a_press_on_a_waiting_graph_updates_it_and_the_drag_that_began_there_moves_its
     settle(&mut h);
     assert_ne!(legend(&h), before, "the drag moved the legend of the new picture");
     assert!(current(&h, graph));
+}
+
+/// Whether the last frame painted the wash of a waiting picture over `at`.
+fn washed(h: &Harness<'static, ArgosApp>, at: egui::Pos2) -> bool {
+    h.output().shapes.iter().any(
+        |s| matches!(&s.shape, egui::Shape::Rect(r) if r.fill == WASH && r.rect.intersect(s.clip_rect).contains(at)),
+    )
+}
+
+#[test]
+fn a_waiting_picture_is_marked_all_over_not_only_under_the_note() {
+    // Another window can lie over the strip; what shows of the old picture still carries a sign.
+    let (mut h, _, graph) = setup("hold-wash");
+    tick_off(&mut h);
+    let low = h.state().graphs[&graph].point_on(0, ObjectKind::Legend).expect("a legend");
+    assert!(!washed(&h, low));
+    edit_cell(&mut h, "up", "40");
+    assert!(held(&h, graph));
+    assert!(!h.get_by_label(NOTE).rect().contains(low), "a place away from the note");
+    assert!(washed(&h, low));
+    key(&mut h, egui::Key::F5);
+    assert!(current(&h, graph));
+    assert!(!washed(&h, low));
 }
 
 #[test]

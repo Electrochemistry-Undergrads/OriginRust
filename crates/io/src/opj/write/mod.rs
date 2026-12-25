@@ -94,9 +94,10 @@ pub fn write_named(project: &Project, name: &str, time: f64) -> Result<OpjWrite,
     w.project(project, name)?;
     let mut out = w.finish();
     if project.plots_wait {
-        // Where Origin keeps this setting is not known, so it is not written; Origin then updates at once.
+        // Where Origin keeps this setting is not known, so it is not written. What Origin does with a file
+        // that lacks it was not measured.
         out.warnings.push(
-            "View > Actively Update Plots is off; the project file written here does not hold this setting, so Origin updates its plots at once."
+            "View > Actively Update Plots is off; the project file written here does not hold this setting. Origin's documented default is to update plots at once."
                 .to_string(),
         );
     }

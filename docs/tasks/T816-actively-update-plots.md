@@ -1,7 +1,8 @@
 # T816: View > Actively Update Plots
 
 **Status:** done 2026-12-23, **not measured**. A tick in a workbook window's View menu, on by default. With
-it off, the picture in a graph window that is not active may keep older data and says so in a yellow strip;
+it off, the picture in a graph window that is not active may keep older data and says so in a yellow strip, over
+a pale yellow wash that still shows when another window covers the strip;
 activating the window, F5 or ticking it again draws it. Data, results, exports, prints, copies, saved files,
 layout pages, graphs in cells and graph sheets are always current.
 **Size:** M. **Source:** greyed inventory package B6 (workbook View menu); OriginLab's documentation, links

@@ -970,7 +970,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
     }
     // A waiting picture is old: nothing is read from it, selected on it or dragged on it.
     if held {
-        crate::plot_hold::strip(ui, rect);
+        crate::plot_hold::mark_waiting(ui, rect);
         return;
     }
     let Some(t) = &state.texture else {

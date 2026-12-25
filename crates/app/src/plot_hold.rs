@@ -157,13 +157,18 @@ pub fn mark(project: &Project, active: Option<WindowId>, graphs: &mut HashMap<Wi
     }
 }
 
-/// The yellow strip over the top of a waiting picture. It is painted over the window, so that the picture
-/// keeps its size (a change of size draws it again).
-pub fn strip(ui: &mut egui::Ui, rect: Rect) {
+/// The pale yellow over the whole of a waiting picture: another window may lie over the strip, and the part
+/// of the old picture that still shows has to say that it waits.
+pub const WASH: Color32 = Color32::from_rgba_premultiplied(48, 40, 0, 48);
+
+/// Marks a waiting picture: the wash, and the yellow strip with the note over its top. Both are painted over
+/// the window, so that the picture keeps its size (a change of size draws it again).
+pub fn mark_waiting(ui: &mut egui::Ui, rect: Rect) {
     let font = egui::FontId::proportional(12.5);
     let text = ui.painter().layout(NOTE.to_string(), font, Color32::BLACK, (rect.width() - 16.0).max(40.0));
     let bar = Rect::from_min_size(rect.min, egui::vec2(rect.width(), text.size().y + 8.0));
     let painter = ui.painter_at(rect);
+    painter.rect_filled(rect, 0.0, WASH);
     painter.rect_filled(bar, 0.0, Color32::from_rgb(255, 236, 130));
     painter.galley(bar.min + egui::vec2(8.0, 4.0), text, Color32::BLACK);
     let response = ui.interact(bar, ui.id().with("plot-hold"), egui::Sense::hover());

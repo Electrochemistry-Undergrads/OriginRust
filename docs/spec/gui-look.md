@@ -2494,7 +2494,8 @@ axes, results, exports, prints, copies, saved files, layout pages, graphs in cel
 pictures and Full Screen are always current. (Whether Origin exports a graph as last drawn is not known.)
 
 - A waiting picture carries a yellow strip over its top: "The data has changed since this was drawn. Click
-  to update." Nothing on it can be read, selected or dragged.
+  to update." Nothing on it can be read, selected or dragged. The whole picture is also washed pale yellow:
+  another window can lie over the strip and hide its words, and what still shows is then marked by the colour.
 - It is drawn again when the window is activated in any way (the press that activates it already starts on
   the new picture), on F5 (every graph window), when the tick is set again, when its size, zoom or view
   mode changes, and when anything else about the graph changes (axes, labels, a long name, the mask

@@ -1093,9 +1093,9 @@ pub struct MenuContext<'a> {
     /// The active graph's Lock Position (the tick of Data > Lock Position, T186).
     pub lock_position: argos_core::graph::LockPosition,
     /// The active sheet shows Page Break Preview Lines (the tick of the View menu's item, T185).
+    pub page_breaks: bool,
     /// Whether View > Actively Update Plots is ticked.
     pub active_plots: bool,
-    pub page_breaks: bool,
     /// The active graph's page switches of the layer icon menu (T183), for their ticks.
     pub activate_by_icon_only: bool,
     pub icon_double_click_plot_setup: bool,

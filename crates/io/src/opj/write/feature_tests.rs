@@ -965,6 +965,8 @@ fn actively_update_plots_off_is_named_in_the_warnings() {
     p.plots_wait = true;
     let all = written(&p).warnings.join(" | ");
     assert!(all.contains("Actively Update Plots is off"), "{all}");
+    // What Origin does with such a file is not measured: only its documented default is named.
+    assert!(all.contains("Origin's documented default") && !all.contains("so Origin updates"), "{all}");
 }
 
 #[test]

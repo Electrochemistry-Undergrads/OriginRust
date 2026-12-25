@@ -23,6 +23,8 @@ const ROW_HEIGHT: f32 = 20.0;
 const ROW_HEADER: f32 = 44.0;
 const CELL_WIDTH: f32 = 72.0;
 const MIN_CELL_WIDTH: f32 = 30.0;
+/// From this content size (points) on, `f32` positions are half a point or more apart.
+const FAR: f64 = 4_194_304.0;
 
 /// The column widths of one sheet: only the columns the user has sized are kept.
 #[derive(Default)]
@@ -34,12 +36,12 @@ impl Widths {
     }
 
     /// The left edge of column `col`, counted from the left edge of column 0.
-    fn left(&self, col: usize) -> f32 {
-        col as f32 * CELL_WIDTH + self.0.range(..col).map(|(_, w)| w - CELL_WIDTH).sum::<f32>()
+    fn left(&self, col: usize) -> f64 {
+        col as f64 * f64::from(CELL_WIDTH) + self.0.range(..col).map(|(_, w)| f64::from(w - CELL_WIDTH)).sum::<f64>()
     }
 
     /// The column at `x`; the first or the last of the `cols` columns for an `x` outside them.
-    fn at(&self, x: f32, cols: usize) -> usize {
+    fn at(&self, x: f64, cols: usize) -> usize {
         let (mut low, mut high) = (0, cols.saturating_sub(1));
         while low < high {
             let mid = (low + high).div_ceil(2);
@@ -62,6 +64,10 @@ pub struct MatrixUi {
     focus_pending: bool,
     /// The column widths, per sheet.
     widths: HashMap<usize, Widths>,
+    /// The column whose line is being dragged, and its width less the pointer's x when the drag
+    /// started. The width follows the pointer from there, not from the column's left edge, which moves
+    /// when the scroll area gives up room at the right end.
+    sizing: Option<(usize, f32)>,
 }
 
 impl MatrixUi {
@@ -128,12 +134,15 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, id: WindowId, state: &mut MatrixU
     ui.allocate_ui(vec2(ui.available_width(), table_height), |ui| {
         ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
         ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
+        // The top left corner of what is in sight, on the screen.
+        let corner = ui.available_rect_before_wrap().min;
         egui::ScrollArea::both()
-            .id_salt(("matrix_window", id.0, active))
+            // Another project's matrix window of the same id starts at its first cell.
+            .id_salt(("matrix_window", doc.generation(), id.0, active))
             .auto_shrink([false, false])
             .min_scrolled_height(0.0)
             .show_viewport(ui, |ui, view| {
-                (commit, cancel) = grid(ui, view, sheet, (id, active), state);
+                (commit, cancel) = grid(ui, (view, corner), sheet, (id, active), state);
             });
     });
     if cancel {
@@ -165,36 +174,50 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, id: WindowId, state: &mut MatrixU
     }
 }
 
-/// What is inside the scroll area: the cells in `view` (the part of the content in sight), the headers
-/// along its top and left edges, and the lines between the columns. Returns the text to write (row,
-/// column, text) and whether the editing was given up.
+/// Where the view begins in the content along one axis, from the scroll area's `min..max` of it. In a
+/// content of millions of points those are rounded, so at its far end it is taken from the content's
+/// own size, and the last row or column can be reached.
+fn scrolled(min: f32, max: f32, content: f64) -> f64 {
+    let slack = content * f64::from(f32::EPSILON) * 2.0;
+    if content > FAR && f64::from(max) >= content - slack { content - f64::from(max - min) } else { f64::from(min) }
+}
+
+/// What is inside the scroll area: the cells in `view` (the part of the content in sight, shown from
+/// `corner` of the screen), the headers along its top and left edges, and the lines between the columns.
+/// Returns the text to write (row, column, text) and whether the editing was given up.
+///
+/// Everything is placed by its distance from the start of the view, worked out in `f64`: two large
+/// `f32` positions would not tell neighbouring rows apart in a matrix of millions of them.
 fn grid(
     ui: &mut egui::Ui,
-    view: Rect,
+    (view, corner): (Rect, egui::Pos2),
     sheet: &MatrixSheet,
     (id, active): (WindowId, usize),
     state: &mut MatrixUi,
 ) -> (Option<(usize, usize, String)>, bool) {
-    let MatrixUi { editing, focus_pending, widths } = state;
+    let MatrixUi { editing, focus_pending, widths, sizing } = state;
     let widths = widths.entry(active).or_default();
     let (rows, cols) = (sheet.rows, sheet.cols);
     let format = NumberFormat::default();
-    // Where the content begins on the screen (it moves as the area is scrolled).
+    let (row_height, row_header) = (f64::from(ROW_HEIGHT), f64::from(ROW_HEADER));
+    let (width, height) = (row_header + widths.left(cols), row_height * (rows + 1) as f64);
     let origin = ui.max_rect().min;
-    let size = vec2(ROW_HEADER + widths.left(cols), ROW_HEIGHT * (rows + 1) as f32);
-    ui.allocate_rect(Rect::from_min_size(origin, size), egui::Sense::hover());
-    let seen = view.translate(origin.to_vec2());
+    ui.allocate_rect(Rect::from_min_size(origin, vec2(width as f32, height as f32)), egui::Sense::hover());
+    let left = scrolled(view.left(), view.right(), width);
+    let top = scrolled(view.top(), view.bottom(), height);
+    let seen = Rect::from_min_size(corner, view.size());
     let clip = ui.clip_rect();
     let body = Rect::from_min_max(seen.min + vec2(ROW_HEADER, ROW_HEIGHT), seen.max).intersect(clip);
     let head = Rect::from_min_max(pos2(body.left(), seen.top()), pos2(seen.right(), seen.top() + ROW_HEIGHT));
     let side = Rect::from_min_max(pos2(seen.left(), body.top()), pos2(seen.left() + ROW_HEADER, seen.bottom()));
     let shown_cols: Range<usize> =
-        widths.at(view.left(), cols)..(widths.at(view.right() - ROW_HEADER, cols) + 1).min(cols);
-    let shown_rows: Range<usize> = ((view.top() / ROW_HEIGHT).max(0.0) as usize)
-        ..(((view.bottom() / ROW_HEIGHT).max(0.0).ceil() as usize).min(rows));
+        widths.at(left, cols)..(widths.at(left + f64::from(view.width()) - row_header, cols) + 1).min(cols);
+    let shown_rows: Range<usize> = ((top / row_height).max(0.0) as usize)
+        ..((((top + f64::from(view.height())) / row_height).max(0.0).ceil() as usize).min(rows));
     let cell_rect = |widths: &Widths, r: usize, c: usize| {
-        let at = origin + vec2(ROW_HEADER + widths.left(c), ROW_HEIGHT * (r + 1) as f32);
-        Rect::from_min_size(at, vec2(widths.width(c), ROW_HEIGHT))
+        let x = (row_header + widths.left(c) - left) as f32;
+        let y = (row_height * (r + 1) as f64 - top) as f32;
+        Rect::from_min_size(corner + vec2(x, y), vec2(widths.width(c), ROW_HEIGHT))
     };
     let font = egui::TextStyle::Body.resolve(ui.style());
     let color = ui.visuals().text_color();
@@ -238,8 +261,20 @@ fn grid(
             .id(ui.id().with(("matrix_editor", id.0, active, r, c)))
             .horizontal_align(Align::RIGHT);
         let resp = child.add_sized(rect.size(), edit);
-        if std::mem::take(focus_pending) {
+        let started = std::mem::take(focus_pending);
+        if started {
             resp.request_focus();
+        }
+        let typed = |i: &egui::InputState| {
+            use egui::Event::{Cut, Ime, Key, Paste, Text};
+            i.events.iter().any(|e| matches!(e, Text(_) | Paste(_) | Cut | Ime(_) | Key { pressed: true, .. }))
+        };
+        if started || (resp.has_focus() && ui.input(typed)) {
+            // Into sight and clear of the row and column numbers, which lie over the cells.
+            // The scroll area measures from its clip rectangle, which is a margin wider than what shows.
+            let margin = egui::Vec2::splat(ui.visuals().clip_rect_margin);
+            let clear = Rect::from_min_max(rect.min - vec2(ROW_HEADER, ROW_HEIGHT) - margin, rect.max);
+            ui.scroll_to_rect(clear, None);
         }
         if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
             cancel = true;
@@ -261,14 +296,17 @@ fn grid(
 
     // The lines between the columns: one after the row numbers, and one after each column in view,
     // which is dragged to size the column.
-    let bottom = seen.bottom().min(origin.y + size.y);
+    let bottom = seen.bottom().min(corner.y + (height - top) as f32);
     let vertical = seen.top()..=bottom;
     ui.painter().vline(seen.left() + ROW_HEADER, vertical.clone(), ui.visuals().widgets.noninteractive.bg_stroke);
     let grab = ui.style().interaction.resize_grab_radius_side;
-    for c in shown_cols {
+    // The line being dragged is kept also when the scrolling takes it out of view, or the drag ends.
+    let held = sizing.map(|s| s.0).filter(|c| *c < cols && !shown_cols.contains(c));
+    for c in shown_cols.clone().chain(held) {
         let cell = cell_rect(widths, 0, c);
         let x = cell.right();
-        if x <= body.left() || x > seen.right() + grab {
+        let dragging = sizing.is_some_and(|s| s.0 == c);
+        if !dragging && (x <= body.left() || x > seen.right() + grab) {
             continue;
         }
         let handle = Rect::from_min_max(pos2(x - grab, seen.top()), pos2(x + grab, bottom)).intersect(clip);
@@ -283,7 +321,15 @@ fn grid(
         } else if resp.dragged()
             && let Some(p) = resp.interact_pointer_pos()
         {
-            widths.0.insert(c, (p.x - cell.left()).max(MIN_CELL_WIDTH));
+            if resp.drag_started() {
+                let from = ui.input(|i| i.pointer.press_origin()).unwrap_or(p);
+                *sizing = Some((c, widths.width(c) - from.x));
+            }
+            if let Some((_, less)) = sizing.filter(|s| s.0 == c) {
+                widths.0.insert(c, (p.x + less).max(MIN_CELL_WIDTH));
+            }
+        } else if dragging {
+            *sizing = None;
         }
         let style = &ui.visuals().widgets;
         let stroke = if resp.dragged() {

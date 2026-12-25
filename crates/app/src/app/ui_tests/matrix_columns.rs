@@ -95,6 +95,94 @@ fn a_dragged_column_keeps_its_width_and_a_double_click_fits_it() {
     assert!(project(&h).matrix_sheet(id, 0).unwrap().values().iter().all(|v| v.is_nan()));
 }
 
+#[test]
+fn a_column_narrowed_at_the_right_end_stops_where_the_pointer_does() {
+    let (mut h, _) = wide(5, 30);
+    wheel(&mut h, -1e7, 0.0);
+    let centre = |h: &Harness<'static, ArgosApp>, n: usize| number(h, n).expect("a column number").center();
+    // The header is centred in its column, so this is half of the two widths together.
+    let width = |h: &Harness<'static, ArgosApp>| 2.0 * (centre(h, 29).x - centre(h, 28).x) - 72.0;
+    let line = egui::pos2(centre(&h, 28).x + 36.0, centre(&h, 28).y);
+    let button = |pos, pressed| egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    h.event(egui::Event::PointerMoved(line));
+    h.step();
+    h.event(button(line, true));
+    h.step();
+    let to = line - egui::vec2(20.0, 0.0);
+    h.event(egui::Event::PointerMoved(to));
+    h.run_steps(20);
+    assert!((width(&h) - 52.0).abs() < 2.0, "{}", width(&h));
+    // Wider again, past where the line was: the drag is still held.
+    let to = line + egui::vec2(20.0, 0.0);
+    h.event(egui::Event::PointerMoved(to));
+    h.run_steps(20);
+    assert!((width(&h) - 92.0).abs() < 2.0, "{}", width(&h));
+    h.event(button(to, false));
+    settle(&mut h);
+}
+
+/// Where the editor holding `text` is.
+fn editor(h: &Harness<'static, ArgosApp>, text: &str) -> egui::Rect {
+    h.get(By::new().role(Role::TextInput).predicate(|node| node.value().as_deref() == Some(text))).rect()
+}
+
+#[test]
+fn typing_brings_the_cell_clear_of_the_row_and_column_numbers() {
+    let (mut h, id) = wide(100, 3);
+    let first = h.get_all_by_label("--").next().expect("a cell").rect();
+    // Half of the first row is under the column numbers.
+    wheel(&mut h, 0.0, -10.0);
+    let header = number(&h, 1).expect("the column numbers").center().y + 10.0;
+    double_click_at(&mut h, egui::pos2(first.center().x, header + 4.0));
+    assert_eq!(h.state().matrices[&id].editing_cell(), Some((0, 0, 0)));
+    h.event(egui::Event::Text("7".into()));
+    h.run_steps(60);
+    assert!(editor(&h, "7").top() >= header - 1.0, "{:?} below {header}", editor(&h, "7"));
+    // Scrolled out of sight, typing brings it back.
+    let over = egui::pos2(first.center().x, header + 100.0);
+    h.event(egui::Event::PointerMoved(over));
+    h.event(egui::Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta: egui::vec2(0.0, -600.0),
+        modifiers: egui::Modifiers::NONE,
+    });
+    h.run_steps(60);
+    h.event(egui::Event::Text("5".into()));
+    h.run_steps(60);
+    let at = editor(&h, "75");
+    assert!(at.top() >= header - 1.0 && at.bottom() < header + 100.0, "{at:?}");
+}
+
+#[test]
+fn the_rows_at_the_end_of_millions_stay_apart_and_the_last_one_is_edited() {
+    let rows = 4_000_000;
+    let (mut h, id) = wide(rows, 1);
+    wheel(&mut h, 0.0, -1e9);
+    let ys: Vec<f32> =
+        (rows - 9..=rows).map(|n| number(&h, n).unwrap_or_else(|| panic!("row {n}")).center().y).collect();
+    assert!(ys.windows(2).all(|y| (y[1] - y[0] - 20.0).abs() < 0.5), "{ys:?}");
+    let x = h.get_all_by_label("--").next().expect("a cell").rect().center().x;
+    double_click_at(&mut h, egui::pos2(x, ys[9]));
+    assert_eq!(h.state().matrices[&id].editing_cell(), Some((0, rows - 1, 0)));
+}
+
+#[test]
+fn the_matrix_of_the_next_project_starts_at_its_first_cell() {
+    let (mut h, _) = wide(300, 300);
+    let other = data_file("matrix-scroll").with_file_name("other.argos");
+    argos_io::save::save_project(project(&h), &other).unwrap();
+    wheel(&mut h, -1e7, -1e7);
+    assert!(number(&h, 300).is_some() && number(&h, 1).is_none());
+    assert!(h.state_mut().load_project(other), "the other project opens");
+    settle(&mut h);
+    assert!(number(&h, 1).is_some() && number(&h, 300).is_none());
+}
+
 /// Prints the frame time (`--ignored --nocapture`); the brief has the numbers.
 #[test]
 #[ignore = "a measurement, not a check"]

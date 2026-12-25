@@ -35,6 +35,8 @@ Missing values in sorts (last), `mode` ties (smallest), the rows before an `emov
 (the largest of its window and `minht` above one end), conditions with missing values in other columns, `mbe`'s sign,
 `sumproduct` of columns whose lengths differ only by missing cells at the end, the row of `diff(vd, 3)`'s total,
 a bare word after a comparison sign in a condition being a column (from the page's `=F`), so a text there is quoted.
+Also ours: what follows the sign and is no expression is a text only if it is plain words, else it is refused unless it
+is in single quotes.
 
 ## Left
 

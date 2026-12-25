@@ -147,7 +147,9 @@ A constant option that cannot be done is refused with the reason: a `method` oth
 (`"col(A)>5 && col(A)<10"`), a comparison with the row's value (`">5"`, `"!=2"`, `"<>146"`, `"=F"` for column F; it may
 go on with `&&` and `||`, as `">5 && col(A)<10"`), a number, or a text (`"boston"`, `"'F'"`; texts compare without case). After a comparison sign a bare word is a column
 (as the page's `=F`), so a text there is quoted: `"!='boston'"`. A sign with nothing after it is refused, and so is an
-unfinished comparison; a text with `<`, `>`, `=`, `&` or `|` in it has to be quoted. Inside a full condition a text may stand in single quotes (`"col(B)=='Austin'"`). It is tried row by row; a row with neither a number
+unfinished comparison. What follows the sign and is no expression is a text only if it is plain words (it starts with a
+letter and holds only letters, digits, spaces, `_` and `.`, as `"=New York"`); any other text goes in single quotes
+(`"='St. John's'"`), so a mistyped `">men(col(A))"` or `">2,5"` is refused. Inside a full condition a text may stand in single quotes (`"col(B)=='Austin'"`). It is tried row by row; a row with neither a number
 nor a text in the function's column is never counted. Elsewhere in the condition a missing value compares as in any
 formula.
 

@@ -447,10 +447,20 @@ fn a_short_condition_goes_on_with_and_and_or() {
     }
     same(&run("sumif(col(A), \">5 && col(A)<10\")", &cols, 1), &[14.0], 0.0);
     // An empty or an unfinished comparison is refused, not taken as a text.
-    for cond in [">", "=", ">5 && <10", ">5 &&", "=a&b"] {
+    // So is a mistyped one without any such sign: every number would compare as smaller than a text.
+    let typos =
+        [">men(col(A))", ">2,5", ">=2,5", "<2,5", ">mean(col(A)", ">(2+1", ">2*", ">2 + ", "> 5 6", "=St. John's"];
+    for cond in [">", "=", ">5 && <10", ">5 &&", "=a&b"].into_iter().chain(typos) {
+        for f in ["countif", "sumif", "averageif", "maxifs", "minifs"] {
+            let formula = format!("{f}(col(A), \"{cond}\")");
+            let e = Expr::parse(&formula).expect_err(&formula);
+            assert!(e.message().contains("in the condition"), "{formula}: {}", e.message());
+        }
+    }
+    // Plain words stay a text without quotes, and anything else is one in single quotes.
+    for cond in ["=New York", "=caf\u{e9} no. 2_b", "='St. John's'", "='2,5'", "='men(x)'"] {
         let formula = format!("countif(col(A), \"{cond}\")");
-        let e = Expr::parse(&formula).expect_err(&formula);
-        assert!(e.message().contains("in the condition"), "{formula}: {}", e.message());
+        same(&run(&formula, &cols, 1), &[0.0], 0.0);
     }
 }
 

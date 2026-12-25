@@ -651,11 +651,15 @@ fn condition(text: &str, column: &Node, pos: usize) -> Result<Node, ExprError> {
         let parse = |rest: &str| parse_short_condition(element.clone(), op, rest, pos);
         return parse(rest).or_else(|e| {
             parse(&rest.replace('\'', "\"")).or_else(|_| {
-                // Words that are no expression are a text; one with an operator in it has to be quoted.
-                if rest.contains(['<', '>', '=', '&', '|']) {
-                    Err(refuse(e.message()))
-                } else {
+                // Only plain words, or a text in single quotes, are a text: every number compares as smaller than
+                // one, so a mistyped number or function taken as a text would count all rows or none.
+                let quoted = rest.len() > 1 && rest.starts_with('\'') && rest.ends_with('\'');
+                let words = rest.starts_with(char::is_alphabetic)
+                    && rest.chars().all(|c| c.is_alphanumeric() || matches!(c, ' ' | '_' | '.'));
+                if words || (quoted && !rest.contains(['<', '>', '=', '&', '|'])) {
                     compare(op, literal(rest)?)
+                } else {
+                    Err(refuse(&format!("{} (a text goes in single quotes)", e.message())))
                 }
             })
         });

@@ -2287,6 +2287,9 @@ fn statistics_menu() -> Vec<Entry> {
                 item("One-Sample Test for Variance...", Cmd::Analyze(AnalysisKind::VarTestOne)),
                 item("Two-Sample Test for Variance...", Cmd::Analyze(AnalysisKind::VarTestTwo)),
                 sep(),
+                item("Two-Sample t-test on Rows...", Cmd::Analyze(AnalysisKind::RowTTest)),
+                item("Pair-Sample t-test on Rows...", Cmd::Analyze(AnalysisKind::RowTTestPaired)),
+                sep(),
                 item("One-Sample Proportion Test...", Cmd::Analyze(AnalysisKind::PropTestOne)),
                 item("Two-Sample Proportion Test...", Cmd::Analyze(AnalysisKind::PropTestTwo)),
                 sep(),
@@ -2322,6 +2325,7 @@ fn statistics_menu() -> Vec<Entry> {
             "&Survival Analysis",
             vec![
                 item("Kaplan-Meier Estimator...", Cmd::Analyze(AnalysisKind::KaplanMeier)),
+                item("Weibull Fit...", Cmd::Analyze(AnalysisKind::WeibullFit)),
                 item("Distribution Overview Plot...", Cmd::Analyze(AnalysisKind::LifeDist)),
                 item("Distribution Analysis (Arbitrary Censoring)...", Cmd::Analyze(AnalysisKind::LifeDistArbitrary)),
                 item("Nonparametric Analysis (Arbitrary Censoring)...", Cmd::Analyze(AnalysisKind::Turnbull)),
@@ -2334,6 +2338,7 @@ fn statistics_menu() -> Vec<Entry> {
             vec![
                 item("Principal Component Analysis...", Cmd::Analyze(AnalysisKind::Pca)),
                 item("K-Means Cluster Analysis...", Cmd::Analyze(AnalysisKind::Kmeans)),
+                item("Discriminant Analysis...", Cmd::Analyze(AnalysisKind::Discriminant)),
             ],
         ),
         sub(

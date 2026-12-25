@@ -105,6 +105,7 @@ pub mod reduce_group_options;
 pub mod reshape;
 pub mod rm_options;
 pub mod row_filter;
+pub mod row_ttest;
 pub mod run_chart;
 pub mod sample_projects;
 pub mod sampling;

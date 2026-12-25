@@ -1631,6 +1631,17 @@ pub enum TailArg {
     Lower,
 }
 
+/// The two-sample tests of `analyze rowttest`.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum RowVarianceArg {
+    /// Equal variance assumed, and Welch's test.
+    Both,
+    /// Equal variance assumed.
+    Pooled,
+    /// Welch's test (equal variance not assumed).
+    Welch,
+}
+
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
 pub enum SignRankKindArg {
     /// Each column against --median.
@@ -2340,6 +2351,75 @@ pub struct CapabilityArgs {
     /// Box-Cox: use the estimated lambda as it is, not rounded to a multiple of 0.5.
     #[arg(long)]
     pub exact_lambda: bool,
+}
+
+// The options of `analyze pivot`, boxed so that they do not make every command larger.
+#[derive(clap::Args, Debug)]
+pub struct PivotArgs {
+    #[command(flatten)]
+    pub target: TargetArgs,
+    /// The row source columns, comma-separated short or long names.
+    #[arg(long, value_delimiter = ',', required = true)]
+    pub row: Vec<String>,
+    /// The column source column.
+    #[arg(long)]
+    pub column: String,
+    /// The data column to summarize (not used by count).
+    #[arg(long)]
+    pub data: Option<String>,
+    /// count, sum, mean, min or max.
+    #[arg(long, default_value = "count", value_parser = ["count", "sum", "mean", "min", "max"])]
+    pub method: String,
+    /// Add a Row Total column.
+    #[arg(long)]
+    pub row_totals: bool,
+    /// Add a Column Total row.
+    #[arg(long)]
+    pub column_totals: bool,
+    /// Order of the rows: label, label-desc, total, total-desc or none.
+    #[arg(long, default_value = "total-desc", value_parser = ["label", "label-desc", "total", "total-desc", "none"])]
+    pub sort_rows: String,
+    /// Order of the columns: label, label-desc, total, total-desc or none.
+    #[arg(long, default_value = "label", value_parser = ["label", "label-desc", "total", "total-desc", "none"])]
+    pub sort_columns: String,
+    /// Normalize each column by its total: none, fraction or percent.
+    #[arg(long, default_value = "none", value_parser = ["none", "fraction", "percent"])]
+    pub normalize: String,
+    /// Leave empty combinations missing instead of 0.
+    #[arg(long)]
+    pub no_zeros: bool,
+    /// Where the column labels go: comments, long (Long Name), append (after the data column's Long Name) or
+    /// param (a user parameter row).
+    #[arg(long, default_value = "comments", value_parser = ["comments", "long", "append", "param"])]
+    pub info: String,
+    /// With --info param, the name of the parameter row: L, G, C or U (the column source's Long Name, Short
+    /// Name, Comments or Units) or a name of your own (default: the column source's name).
+    #[arg(long)]
+    pub param_from: Option<String>,
+    /// Combine the smaller categories into one: none, column or row.
+    #[arg(long, default_value = "none", value_parser = ["none", "column", "row"])]
+    pub combine: String,
+    /// What is small: percent (of the grand total), ref-percent (of the reference row or column), top (not
+    /// among the top N totals) or ref-top (not among the top N in the reference). Default: percent.
+    #[arg(long, value_parser = ["percent", "ref-percent", "top", "ref-top"])]
+    pub mode: Option<String>,
+    /// The percent, or N, of --combine.
+    #[arg(long, allow_hyphen_values = true)]
+    pub threshold: Option<f64>,
+    /// With --mode ref-percent or ref-top, the label of the reference row (combining columns) or column
+    /// (combining rows).
+    #[arg(long, allow_hyphen_values = true)]
+    pub reference: Option<String>,
+    /// The label of the combined column or row. Default: Others.
+    #[arg(long)]
+    pub label: Option<String>,
+    /// Row categories the table must have, separated by |, for example "2001|2002" (several row sources
+    /// joined by _).
+    #[arg(long, allow_hyphen_values = true)]
+    pub extra_rows: Option<String>,
+    /// Column categories the table must have, separated by |, for example "Bikes|Hats".
+    #[arg(long, allow_hyphen_values = true)]
+    pub extra_columns: Option<String>,
 }
 
 #[derive(Subcommand, Debug)]
@@ -3746,6 +3826,31 @@ pub enum AnalyzeTool {
         #[arg(long)]
         no_mean_sd: bool,
     },
+    /// t-tests on rows: every worksheet row is one test of its numbers in the columns of --y (first group)
+    /// against those in --second, as new columns at the end of the sheet. Two-sample with and without the
+    /// assumption of equal variance, or --paired (k-th column against k-th column). Significant is 1 for p < 0.05.
+    Rowttest {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// The columns of the second group, comma-separated; --y is the first group.
+        #[arg(long, value_delimiter = ',', required = true)]
+        second: Vec<String>,
+        /// Pair-sample test instead of the two-sample test.
+        #[arg(long)]
+        paired: bool,
+        /// Which two-sample tests to output.
+        #[arg(long, value_enum, default_value_t = RowVarianceArg::Both, conflicts_with = "paired")]
+        variance: RowVarianceArg,
+        /// The numbers to output (comma separated): t, df, p, sig (default t,p).
+        #[arg(long, value_delimiter = ',', default_values = ["t", "p"])]
+        show: Vec<String>,
+        /// The hypothetical difference of the means, first minus second.
+        #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
+        mean: f64,
+        /// The alternative about first minus second.
+        #[arg(long, value_enum, default_value_t = TailArg::Two)]
+        tail: TailArg,
+    },
     /// Grubbs test for one outlier in each chosen column (the value farthest from the mean).
     Grubbs {
         #[command(flatten)]
@@ -4048,6 +4153,81 @@ pub enum AnalyzeTool {
         #[arg(long)]
         data_on_x: bool,
     },
+    /// Discriminant analysis: --y VARIABLE[,VARIABLE..],GROUP (the group column last); canonical analysis,
+    /// classification of every row with its posterior probabilities, the error rate and a canonical score plot.
+    Discriminant {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// Prior probabilities of the groups: equal or proportional to the group sizes.
+        #[arg(long, default_value = "equal")]
+        priors: String,
+        /// The quadratic function (one covariance matrix per group) instead of the linear one.
+        #[arg(long)]
+        quadratic: bool,
+        /// Skip the canonical discriminant analysis.
+        #[arg(long)]
+        no_canonical: bool,
+        /// Also classify every row from the other rows (leave-one-out).
+        #[arg(long)]
+        cross_validation: bool,
+        /// Columns of further rows to classify, one per variable, comma-separated.
+        #[arg(long, value_delimiter = ',')]
+        test: Vec<String>,
+        /// The rows of the test data, counted from 1, for example 121:150 (default: all).
+        #[arg(long, value_name = "FROM:TO")]
+        test_rows: Option<String>,
+        /// Write every table of the report (matrices, ANOVA, covariance test, coefficients, structure).
+        #[arg(long)]
+        all: bool,
+        /// Total covariance and correlation and the group distance matrix.
+        #[arg(long)]
+        matrices: bool,
+        /// Univariate analysis of variance of every variable.
+        #[arg(long)]
+        anova: bool,
+        /// Test that the covariance matrices of the groups are equal.
+        #[arg(long)]
+        equality: bool,
+        /// Pooled within-group covariance and correlation matrices.
+        #[arg(long)]
+        pooled: bool,
+        /// The covariance matrix of every group.
+        #[arg(long)]
+        within: bool,
+        /// Coefficients of the linear discriminant functions.
+        #[arg(long)]
+        functions: bool,
+        /// Canonical structure matrix.
+        #[arg(long)]
+        structure: bool,
+        /// Standardized and unstandardized canonical coefficients.
+        #[arg(long)]
+        coefficients: bool,
+        /// Write the squared Mahalanobis distance of every row from every group.
+        #[arg(long)]
+        distance: bool,
+        /// Write the atypicality index of every row for every group.
+        #[arg(long)]
+        atypicality: bool,
+        /// Do not write the descriptive statistics.
+        #[arg(long)]
+        no_statistics: bool,
+        /// Do not write the canonical group means (nor, with --no-graph, the canonical scores).
+        #[arg(long)]
+        no_scores: bool,
+        /// Do not write the posterior probabilities.
+        #[arg(long)]
+        no_posterior: bool,
+        /// Do not write the classification summary and error rate tables.
+        #[arg(long)]
+        no_summary: bool,
+        /// Graph of the number of rows of each group allocated to each group.
+        #[arg(long)]
+        summary_plot: bool,
+        /// Do not make the canonical score plot.
+        #[arg(long)]
+        no_graph: bool,
+    },
     /// Principal component analysis of the --y columns (the variables): eigenvalues, percent of variance,
     /// loadings and scores; makes a scree plot, a loading plot and a biplot as graphs.
     Pca {
@@ -4101,6 +4281,16 @@ pub enum AnalyzeTool {
         /// Confidence level of the interval of the area, in percent.
         #[arg(long, default_value_t = 95.0)]
         confidence: f64,
+        /// The rule of the best cut-off: equal (sensitivity closest to specificity, as Origin) or youden (the largest
+        /// sensitivity + specificity - 1).
+        #[arg(long, default_value = "equal", value_parser = ["equal", "youden"])]
+        cutpoint: String,
+        /// Mark the best cut-off on the graph.
+        #[arg(long)]
+        mark_cutpoint: bool,
+        /// Speed Mode: cut-offs at the bounds of 100 equal intervals of the test variable.
+        #[arg(long)]
+        speed: bool,
         /// Do not make the graph.
         #[arg(long)]
         no_graph: bool,
@@ -4719,6 +4909,9 @@ pub enum AnalyzeTool {
         #[arg(long)]
         no_graph: bool,
     },
+    /// Pivot table (Worksheet > Pivot Table): one row per distinct value of the --row columns, one column per
+    /// distinct value of the --column column, with the count, sum, mean, min or max of --data, in a new sheet.
+    Pivot(Box<PivotArgs>),
     /// Time series pivot: each --y column summarized per calendar period of its date-time X column.
     Timepivot {
         #[command(flatten)]
@@ -4788,8 +4981,8 @@ pub enum AnalyzeTool {
     Quantreg {
         #[command(flatten)]
         target: TargetArgs,
-        /// The quantiles, each between 0 and 1.
-        #[arg(long, value_delimiter = ',', default_value = "0.1,0.25,0.5,0.75,0.9")]
+        /// The quantiles, each between 0 and 1 (default 0.1,0.25,0.5,0.75,0.9).
+        #[arg(long, value_delimiter = ',', default_values = ["0.1", "0.25", "0.5", "0.75", "0.9"])]
         quantiles: Vec<f64>,
         /// Fit without an intercept.
         #[arg(long)]
@@ -4827,7 +5020,8 @@ pub enum AnalyzeTool {
     KaplanMeier {
         #[command(flatten)]
         target: TargetArgs,
-        /// The value of the censor column that marks a censored case (a number or a text).
+        /// The value of the censor column that marks a censored case (a number or a text); several separated by
+        /// commas, such as 0,2.
         #[arg(long, default_value = "1")]
         censor: String,
         /// Confidence level of the quartile and mean limits, in percent.
@@ -4857,9 +5051,46 @@ pub enum AnalyzeTool {
         /// The last --y column holds each row's frequency (count).
         #[arg(long)]
         frequency: bool,
-        /// Do not make the graph.
+        /// Columns and a graph of one minus the survival.
+        #[arg(long)]
+        one_minus: bool,
+        /// Columns and a graph of the cumulative hazard, -ln S.
+        #[arg(long)]
+        hazard: bool,
+        /// Columns and a graph of ln S.
+        #[arg(long)]
+        log_survival: bool,
+        /// The chosen tests for every pair of three or more groups (not corrected for multiplicity).
+        #[arg(long)]
+        pairwise: bool,
+        /// Do not make the survival graph.
         #[arg(long)]
         no_graph: bool,
+    },
+    /// Weibull fit: the --y columns are time and censor. Intercept, scale, Weibull scale and shape with standard
+    /// errors and confidence limits (maximum likelihood, right censoring); makes a graph of the survival function.
+    #[command(name = "weibull-fit", alias = "weibullfit")]
+    WeibullFit {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// The value of the censor column that marks a censored case; several separated by commas.
+        #[arg(long, default_value = "1")]
+        censor: String,
+        /// Confidence level of the limits, in percent.
+        #[arg(long, default_value_t = 95.0)]
+        confidence: f64,
+        /// Write the covariance matrix of the intercept and the scale.
+        #[arg(long)]
+        covariance: bool,
+        /// Also the hazard curve.
+        #[arg(long)]
+        hazard: bool,
+        /// Leave out the survival curve.
+        #[arg(long)]
+        no_survival: bool,
+        /// The last --y column holds each row's frequency (count).
+        #[arg(long)]
+        frequency: bool,
     },
     /// Graphical summary (Statistics > Descriptive Statistics > Graphical Summary): for each --y column (and each
     /// group of the --groups columns) a report of descriptive statistics, confidence intervals of the mean, median

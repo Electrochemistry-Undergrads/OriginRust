@@ -143,6 +143,9 @@ pub enum AnalysisKind {
     Correlation,
     /// Statistics > Descriptive Statistics > Statistics on Rows.
     RowStatistics,
+    /// Two-Sample and Pair-Sample t-test on Rows (T790).
+    RowTTest,
+    RowTTestPaired,
     /// Statistics > Descriptive Statistics > Grubbs Test and Dixon's Q-test.
     Grubbs,
     Dixon,
@@ -219,8 +222,12 @@ pub enum AnalysisKind {
     Western,
     /// Statistics > Survival Analysis > Kaplan-Meier Estimator (options in `multivariate_options.rs`).
     KaplanMeier,
+    /// Statistics > Survival Analysis > Weibull Fit (options in `multivariate_options.rs`).
+    WeibullFit,
     /// Statistics > Multivariate Analysis > K-Means Cluster Analysis (options in `multivariate_options.rs`).
     Kmeans,
+    /// Statistics > Multivariate Analysis > Discriminant Analysis (T778; options in `multivariate_options.rs`).
+    Discriminant,
     /// Statistics > Descriptive Statistics > Cross Tabulation.
     Crosstab,
     /// Statistics > Descriptive Statistics > Graphical Summary (T40).
@@ -343,6 +350,8 @@ impl AnalysisKind {
             AnalysisKind::KruskalWallis => "Kruskal-Wallis ANOVA...",
             AnalysisKind::Correlation => "Correlation Coefficient...",
             AnalysisKind::RowStatistics => "Statistics on Rows...",
+            AnalysisKind::RowTTest => "Two-Sample t-test on Rows...",
+            AnalysisKind::RowTTestPaired => "Pair-Sample t-test on Rows...",
             AnalysisKind::Grubbs => "Grubbs Test...",
             AnalysisKind::Dixon => "Dixon's Q-test...",
             AnalysisKind::SignTest => "Paired Sample Sign Test...",
@@ -383,7 +392,9 @@ impl AnalysisKind {
             AnalysisKind::QpcrCurve => "Standard Curve...",
             AnalysisKind::Western => "Western Blot Quantification...",
             AnalysisKind::KaplanMeier => "Kaplan-Meier Estimator...",
+            AnalysisKind::WeibullFit => "Weibull Fit...",
             AnalysisKind::Kmeans => "K-Means Cluster Analysis...",
+            AnalysisKind::Discriminant => "Discriminant Analysis...",
             AnalysisKind::Crosstab => "Cross Tabulation...",
             AnalysisKind::GraphSummary => "Graphical Summary...",
             AnalysisKind::AverageCurves => "Average Multiple Curves...",
@@ -466,6 +477,8 @@ impl AnalysisKind {
             "kruskal" => AnalysisKind::KruskalWallis,
             "corr" => AnalysisKind::Correlation,
             "rowstats" => AnalysisKind::RowStatistics,
+            "rowttest2" => AnalysisKind::RowTTest,
+            "rowttestpair" => AnalysisKind::RowTTestPaired,
             "grubbs" => AnalysisKind::Grubbs,
             "dixon" => AnalysisKind::Dixon,
             "sign" => AnalysisKind::SignTest,
@@ -506,7 +519,9 @@ impl AnalysisKind {
             "qpcrcurve" => AnalysisKind::QpcrCurve,
             "western" | "westernblot" => AnalysisKind::Western,
             "kaplanmeier" => AnalysisKind::KaplanMeier,
+            "weibullfit" => AnalysisKind::WeibullFit,
             "kmeans" => AnalysisKind::Kmeans,
+            "discrim" | "discriminant" => AnalysisKind::Discriminant,
             "crosstab" => AnalysisKind::Crosstab,
             "graphsummary" => AnalysisKind::GraphSummary,
             "average-curves" => AnalysisKind::AverageCurves,
@@ -1044,6 +1059,7 @@ pub struct AnalysisDialog {
     bin2d: super::bin2d_options::Bin2dState,
     /// Partial correlation and three-way ANOVA windows.
     partcorr: super::stats3_options::PartCorrState,
+    row_ttest: super::row_ttest::RowTTestState,
     anova3: super::stats3_options::Anova3State,
     /// The added tables of the one-way and two-way ANOVA, and the input form of the one-way (T773).
     anova: super::anova_options::AnovaState,
@@ -1670,6 +1686,9 @@ impl AnalysisDialog {
             super::rm_options::RmState::new(kind == AnalysisKind::RmAnova2, &chosen, sheet_columns.len())
         };
         let anova = super::anova_options::AnovaState::new(sheet, &columns);
+        let row_ttest = super::row_ttest::RowTTestState::new(
+            &columns.iter().filter_map(|id| sheet_columns.iter().position(|(c, _)| c == id)).collect::<Vec<_>>(),
+        );
         let mut manip = super::manip_options::ManipOptions::new(x_lo, x_hi);
         manip.group.set_input(project, &columns, &sheet_columns);
         let mut dialog = AnalysisDialog {
@@ -1767,6 +1786,7 @@ impl AnalysisDialog {
             curves: Default::default(),
             bin2d: Default::default(),
             partcorr: Default::default(),
+            row_ttest,
             anova3,
             anova,
             xyz,
@@ -1798,6 +1818,9 @@ impl AnalysisDialog {
         // Origin 2016's deconv normalizes the response by default (T292, measured).
         if kind == AnalysisKind::Deconvolution {
             dialog.signal_normalize = true;
+        }
+        if kind == AnalysisKind::Discriminant {
+            dialog.multi.discriminant_input(project, &dialog.columns);
         }
         Some(dialog)
     }
@@ -2497,7 +2520,9 @@ impl AnalysisDialog {
             | AnalysisKind::QpcrCurve
             | AnalysisKind::Western
             | AnalysisKind::KaplanMeier
-            | AnalysisKind::Kmeans => self.multi.tool(self.kind)?,
+            | AnalysisKind::WeibullFit
+            | AnalysisKind::Kmeans
+            | AnalysisKind::Discriminant => self.multi.tool(self.kind)?,
             AnalysisKind::AverageCurves => self.curves.average_tool(),
             AnalysisKind::Intersect => self.curves.intersect_tool(),
             AnalysisKind::PolygonArea => Tool::PolygonArea,
@@ -2764,6 +2789,8 @@ impl AnalysisDialog {
             }),
             AnalysisKind::KruskalWallis => Tool::KruskalWallis(KruskalWallisSpec { alpha: self.stats.alpha }),
             AnalysisKind::RowStatistics => Tool::RowStatistics(self.stats.rows),
+            AnalysisKind::RowTTest => Tool::RowTTest(self.row_ttest.spec(false)),
+            AnalysisKind::RowTTestPaired => Tool::RowTTest(self.row_ttest.spec(true)),
             AnalysisKind::Grubbs => Tool::Grubbs(OutlierSpec { alpha: self.stats.alpha }),
             AnalysisKind::Dixon => Tool::Dixon(OutlierSpec { alpha: self.stats.alpha }),
             AnalysisKind::SignTest => Tool::SignTest(SignTestSpec { tail: self.stats.tail, alpha: self.stats.alpha }),
@@ -2811,8 +2838,13 @@ impl AnalysisDialog {
             self.rm.picked(&self.sheet_columns)?
         } else if self.kind == AnalysisKind::Crosstab {
             self.stats.cross.picked(&self.sheet_columns)?
+        } else if matches!(self.kind, AnalysisKind::RowTTest | AnalysisKind::RowTTestPaired) {
+            self.row_ttest.picked(&self.sheet_columns)?
         } else {
             let mut columns = self.columns.clone();
+            if self.kind == AnalysisKind::Discriminant {
+                columns = self.multi.discriminant_columns(&columns);
+            }
             // The imaginary part belongs to the other input; it is not a signal of its own.
             if let Tool::Fft(FftSpec { imaginary: Some(im), .. }) = &tool
                 && columns.iter().any(|c| c != im)
@@ -3763,6 +3795,8 @@ impl AnalysisDialog {
                 }
             }
             AnalysisKind::RowStatistics => super::descriptive_options::row_quantities(ui, &mut self.stats.rows),
+            AnalysisKind::RowTTest => self.row_ttest.ui(ui, &self.sheet_columns, false),
+            AnalysisKind::RowTTestPaired => self.row_ttest.ui(ui, &self.sheet_columns, true),
             AnalysisKind::Correlation => {
                 let st = &mut self.stats;
                 ui.horizontal(|ui| {
@@ -3834,7 +3868,9 @@ impl AnalysisDialog {
             | AnalysisKind::QpcrCurve
             | AnalysisKind::Western
             | AnalysisKind::KaplanMeier
+            | AnalysisKind::WeibullFit
             | AnalysisKind::Kmeans => self.multi.options(ui, self.kind),
+            AnalysisKind::Discriminant => self.multi.discriminant_options(ui, &self.sheet_columns),
             AnalysisKind::DiscreteFreq => {
                 let d = &mut self.discfreq;
                 egui::CollapsingHeader::new("Quantities to Compute").default_open(true).show(ui, |ui| {
@@ -4005,6 +4041,8 @@ impl AnalysisDialog {
             AnalysisKind::KruskalWallis => "kwanova",
             AnalysisKind::Correlation => "corrcoef",
             AnalysisKind::RowStatistics => "rowstats",
+            AnalysisKind::RowTTest => "rowttest2",
+            AnalysisKind::RowTTestPaired => "rowttestpair",
             AnalysisKind::Grubbs => "grubbs",
             AnalysisKind::Dixon => "qtest",
             AnalysisKind::SignTest => "sign2",
@@ -4012,7 +4050,9 @@ impl AnalysisDialog {
             AnalysisKind::MedianTest => "mediantest",
             AnalysisKind::Friedman => "friedman",
             AnalysisKind::KaplanMeier => "kaplanmeier",
+            AnalysisKind::WeibullFit => "weibullfit",
             AnalysisKind::Kmeans => "kmeans",
+            AnalysisKind::Discriminant => "discrim",
             AnalysisKind::AverageCurves => "avecurves",
             AnalysisKind::Intersect => "intersect",
             AnalysisKind::PolygonArea => "polyarea",
@@ -4142,6 +4182,8 @@ impl AnalysisDialog {
             AnalysisKind::SignedRankPaired => "Test the difference of two paired samples by signed ranks",
             AnalysisKind::KruskalWallis => "Compare several samples by their ranks",
             AnalysisKind::RowStatistics => "Descriptive statistics of each row across the chosen columns",
+            AnalysisKind::RowTTest => "A two-sample t-test of every row: one range of columns against another",
+            AnalysisKind::RowTTestPaired => "A pair-sample t-test of every row: the columns of two ranges as pairs",
             AnalysisKind::Grubbs => "Test the value farthest from the mean for being an outlier",
             AnalysisKind::Dixon => "Test the lowest or highest value for being an outlier (3 to 10 numbers)",
             AnalysisKind::SignTest => "Test two paired samples by the signs of their differences",
@@ -4154,7 +4196,11 @@ impl AnalysisDialog {
             AnalysisKind::KaplanMeier => {
                 "Estimate the survival function of censored times, with quartiles, the mean and tests of groups"
             }
+            AnalysisKind::WeibullFit => {
+                "Fit a Weibull distribution to censored times, with standard errors and limits of its parameters"
+            }
             AnalysisKind::Kmeans => "Group the rows into a chosen number of clusters of similar values",
+            AnalysisKind::Discriminant => "Tell known groups apart by several variables and classify further rows",
             AnalysisKind::Roc => "Judge how well a test variable separates the two states of a state column",
             AnalysisKind::QuantReg => {
                 "Fit straight lines to chosen quantiles of the dependent variable instead of its mean"
@@ -4318,6 +4364,7 @@ impl AnalysisDialog {
             AnalysisKind::SignedRank | AnalysisKind::SignedRankPaired => "Both p-values in a new sheet",
             AnalysisKind::KruskalWallis => "Mean ranks, the chi-square statistic and its p-value in a new sheet",
             AnalysisKind::RowStatistics => "New columns behind the last chosen column",
+            AnalysisKind::RowTTest | AnalysisKind::RowTTestPaired => "New columns at the end of the sheet",
             AnalysisKind::Grubbs | AnalysisKind::Dixon => {
                 "The suspect value, its row, the statistic and the verdict in a new sheet"
             }
@@ -4336,6 +4383,13 @@ impl AnalysisDialog {
             }
             AnalysisKind::KaplanMeier => {
                 "The survival table, quartile and mean survival times and tests of groups in a new sheet, and a graph of the curves"
+            }
+            AnalysisKind::Discriminant => {
+                "The report tables in a new sheet, the classification of every row and the canonical scores in further \
+                 sheets, and a canonical score plot"
+            }
+            AnalysisKind::WeibullFit => {
+                "Intercept, scale, Weibull scale and shape with standard errors and limits in a new sheet, and graphs of the survival and hazard functions"
             }
             AnalysisKind::Kmeans => {
                 "Cluster centres, sizes and distances, the analysis of variance and the cluster of every row in a new sheet, and a scatter graph"
@@ -4502,6 +4556,9 @@ impl AnalysisDialog {
         if self.kind == AnalysisKind::Anova2 {
             self.stats.two_way_levels.resize(columns.len(), (String::new(), String::new()));
         }
+        if self.kind == AnalysisKind::Discriminant {
+            self.multi.keep_discriminant_group(project, sheet, &columns);
+        }
         if self.kind == AnalysisKind::PartialCorr {
             self.partcorr.drop_variables(&self.sheet_columns, &columns);
         }
@@ -4536,6 +4593,11 @@ impl AnalysisDialog {
         }
         if self.kind == AnalysisKind::Anova {
             self.anova.pick(sheet, &columns);
+        }
+        if matches!(self.kind, AnalysisKind::RowTTest | AnalysisKind::RowTTestPaired) {
+            let chosen: Vec<usize> =
+                columns.iter().filter_map(|id| self.sheet_columns.iter().position(|(c, _)| c == id)).collect();
+            self.row_ttest.choose(&chosen);
         }
         self.manip.group.set_input(project, &columns, &self.sheet_columns);
         self.columns = columns;
@@ -4807,6 +4869,8 @@ impl AnalysisDialog {
                 | AnalysisKind::RmAnova2
                 | AnalysisKind::PartialCorr
                 | AnalysisKind::GraphSummary
+                | AnalysisKind::RowTTest
+                | AnalysisKind::RowTTestPaired
         ) || (self.kind == AnalysisKind::Anova && self.anova.indexed)
         {
             return;

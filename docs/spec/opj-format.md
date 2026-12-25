@@ -718,6 +718,8 @@ A surface whose X or Y alone runs backwards still has its top colour on the side
 also when zero lies outside the axis range: they are then drawn past the box. A plane's outline is drawn at zero.
 On a log value axis they stand on the lower limit.
 
+An area plot (204) is a wall also in the Ribbon template.
+
 **XYY colours.** A curve outside a group (flags `0x09` at `0x06`) has the fill colour of its record (`0x0C2`) and a
 black edge. A member of a group (`0x20` first, `0x10` following) has the fill colour of its record when bits `0x09`
 are clear (seen: black, red, blue, dark cyan, magenta in order, and red, green for an area plot made with the Ribbon

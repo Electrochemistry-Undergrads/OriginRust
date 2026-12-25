@@ -152,7 +152,15 @@ fn colormap(note: &[u8]) -> Option<LevelTable> {
     }
     // the colour of the last record is that of the values above it
     let above = colors.pop();
-    let table = LevelTable { values, colors, below: Some(Color::BLACK), above, lines: Vec::new(), labels: Vec::new() };
+    let table = LevelTable {
+        values,
+        colors,
+        below: Some(Color::BLACK),
+        above,
+        lines: Vec::new(),
+        labels: Vec::new(),
+        missing: None,
+    };
     table.is_valid().then_some(table)
 }
 

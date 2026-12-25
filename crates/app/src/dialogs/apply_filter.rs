@@ -56,13 +56,17 @@ impl ApplyFilterOptions {
                     if six.iter().zip(SOS_NAMES).all(|(c, n)| c.long_name == n) {
                         best = Some(self.blocks.len());
                     }
+                    let names = match (c.long_name.as_str(), six[5].long_name.as_str()) {
+                        ("", _) | (_, "") => String::new(),
+                        (first, last) => format!(" ({first} to {last})"),
+                    };
                     let one_value = |c: &&argos_core::Column| {
                         c.numeric().is_some_and(|v| v.iter().filter(|x| !x.is_nan()).count() == 1)
                     };
                     self.blocks.push(Block {
                         columns: six.iter().map(|c| c.id).collect(),
                         gain: usable(i + 6).filter(one_value).map(|c| c.id),
-                        label: format!("{place}: {} to {}{name}", c.short_name, six[5].short_name),
+                        label: format!("{place}: {} to {}{names}", c.short_name, six[5].short_name),
                     });
                 }
             }

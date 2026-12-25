@@ -3345,9 +3345,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "optional second argument is T808's"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -6628,9 +6625,6 @@
      "rel": 1e-12,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "optional second argument is T808's"
    },
    "origin": {
     "status": "ok",

@@ -123,15 +123,16 @@ fn worksheet_convert_to_matrix_direct_and_xyz_gridding_make_matrix_books() {
     let book = project(&h).workbooks().next().unwrap().id;
     let cols: Vec<argos_core::ColumnId> =
         project(&h).workbook(book).unwrap().sheet().columns.iter().map(|c| c.id).collect();
-    h.state_mut().apply(Action::ConvertToMatrix { book, columns: cols.clone(), xyz: true }, &ctx);
+    h.state_mut().apply(Action::XyzGridding { book, columns: cols.clone() }, &ctx);
     settle(&mut h);
+    click(&mut h, "OK");
     assert_eq!(h.state().doc.undo_label(), Some("Convert to Matrix"));
     let m = project(&h).matrix_books().next().expect("a matrix book").sheets[0].clone();
     assert_eq!((m.cols, m.rows), (3, 2), "X across the columns, Y down the rows");
     assert_eq!((m.x_from, m.x_to, m.y_from, m.y_to), (1.0, 3.0, 10.0, 20.0));
     assert_eq!(m.value(1, 2), 6.0);
     // Direct: the two first columns become two matrix columns of six rows.
-    h.state_mut().apply(Action::ConvertToMatrix { book, columns: cols[..2].to_vec(), xyz: false }, &ctx);
+    h.state_mut().apply(Action::ConvertToMatrix { book, columns: cols[..2].to_vec() }, &ctx);
     settle(&mut h);
     let m = project(&h).matrix_books().nth(1).expect("a second matrix book").sheets[0].clone();
     assert_eq!((m.cols, m.rows), (2, 6));

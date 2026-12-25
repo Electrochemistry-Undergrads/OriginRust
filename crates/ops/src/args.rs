@@ -4588,9 +4588,65 @@ pub enum AnalyzeTool {
         /// Level of the prediction intervals, in percent.
         #[arg(long, default_value_t = 95.0)]
         confidence: f64,
-        /// Initial states: heuristic (from the first values) or estimated (least squares).
-        #[arg(long, default_value = "heuristic", value_parser = ["heuristic", "estimated"])]
+        /// Initial states: heuristic (from the first values; Origin's "Averaging First Period" for a season), estimated
+        /// (least squares), regression (all values over time; for a season Origin's "Intercept Difference between
+        /// Groups") or detrended (a season's "Fitting Detrended Data").
+        #[arg(long, default_value = "heuristic", value_parser = ["heuristic", "estimated", "regression", "detrended"])]
         initial: String,
+        /// Take the initial states from the first K values only: their mean (simple) or their regression over time
+        /// (Origin's "Number of Points to Initialize"; implies --initial regression).
+        #[arg(long, value_name = "K")]
+        init_points: Option<usize>,
+        /// Take the smoothing constants from the best ARIMA model instead of least squares of the one-step forecasts,
+        /// after Origin's "Optimal ARIMA": ARIMA(0,1,1) by unconditional least squares (simple) or ARIMA(0,2,2) by its
+        /// exact likelihood (holt without a damped trend). Origin's own search can stop a little earlier.
+        #[arg(long, conflicts_with = "constants")]
+        arima_constants: bool,
+        /// Update the season against the level after the value (new, as Origin) or before it (old, as statsmodels).
+        #[arg(long, default_value = "new", value_parser = ["new", "old"])]
+        season_level: String,
+        /// Draw the smoothed values instead of the one-step forecasts.
+        #[arg(long)]
+        plot_smoothed: bool,
+        /// Do not make the graph.
+        #[arg(long)]
+        no_graph: bool,
+    },
+    /// Trend analysis: a line, a parabola, exponential growth or a logistic curve through each --y column over its rows
+    /// (t = 1, 2, ...), with MAPE, MAD and MSD, forecasts and a graph.
+    TrendAnalysis {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// linear, quadratic, exponential (y = B0 B1^t) or logistic (y = 1 / (B0 + B1 B2^t)).
+        #[arg(long, default_value = "linear", value_parser = ["linear", "quadratic", "exponential", "logistic"])]
+        model: String,
+        /// Steps to forecast.
+        #[arg(long, default_value_t = 0)]
+        horizon: usize,
+        /// Do not make the graph.
+        #[arg(long)]
+        no_graph: bool,
+    },
+    /// Moving average smoothing of each --y column, with MAPE, MAD and MSD of the values against the mean of those
+    /// before them, forecasts with limits and a graph.
+    MovingAverage {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// Values per average.
+        #[arg(long, default_value_t = 3)]
+        length: usize,
+        /// Put each average at the centre of its values instead of at the last of them.
+        #[arg(long)]
+        centre: bool,
+        /// Steps to forecast.
+        #[arg(long, default_value_t = 0)]
+        horizon: usize,
+        /// Level of the limits around the forecasts, in percent.
+        #[arg(long, default_value_t = 95.0)]
+        confidence: f64,
+        /// Draw the one-step forecasts instead of the averages.
+        #[arg(long)]
+        plot_fits: bool,
         /// Do not make the graph.
         #[arg(long)]
         no_graph: bool,
@@ -4616,8 +4672,8 @@ pub enum AnalyzeTool {
         #[arg(long, conflicts_with = "kpss_lags")]
         kpss_auto: bool,
     },
-    /// Seasonal decomposition: trend (centred moving average), seasonal indices and residual of each --y column,
-    /// additive or multiplicative, with graphs.
+    /// Seasonal decomposition of each --y column, additive or multiplicative: a straight trend line, the median index
+    /// of each season and the residual, with MAPE, MAD and MSD, forecasts and graphs (as Origin's app).
     Decompose {
         #[command(flatten)]
         target: TargetArgs,
@@ -4627,7 +4683,17 @@ pub enum AnalyzeTool {
         /// additive or multiplicative.
         #[arg(long, default_value = "additive")]
         model: String,
-        /// Decompose by STL (loess) instead of moving averages (additive).
+        /// line (a trend line and medians per season, as Origin) or classical (the centred moving average as the trend
+        /// and means per season).
+        #[arg(long, default_value = "line", value_parser = ["line", "classical"])]
+        method: String,
+        /// No trend, only a season about the mean (method line).
+        #[arg(long)]
+        seasonal_only: bool,
+        /// Steps to forecast (method line).
+        #[arg(long, default_value_t = 0)]
+        horizon: usize,
+        /// Decompose by STL (loess) instead (additive).
         #[arg(long)]
         stl: bool,
         /// The STL seasonal smoother's length (odd, at least 3).
@@ -5184,7 +5250,7 @@ pub struct MatrixArgs {
 pub enum MatrixAction {
     /// Add a new matrix (optionally filled by a formula) to a project, which is made if needed.
     New(NewArgs),
-    /// Convert worksheet columns (or XYZ columns on a regular grid) to a matrix; --expand N joins every N
+    /// Convert worksheet columns (or XYZ points, on a grid or scattered with --method) to a matrix; --expand N joins every N
     /// worksheet rows or columns.
     Convert(Box<ConvertArgs>),
     /// Change the size or the ranges of a matrix, or set its values by a formula in i, j, x and y.
@@ -5262,6 +5328,73 @@ pub enum ExpandOrderArg {
     Columns,
 }
 
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum GridMethodArg {
+    /// Regular when the points fill at least half of their own grid, else Renka-Cline.
+    Auto,
+    Regular,
+    /// Points exactly on the nodes of --cols x --rows (without a size, the grid of the data).
+    Sparse,
+    RenkaCline,
+    Shepard,
+    #[value(name = "tps")]
+    ThinPlateSpline,
+    Kriging,
+    WeightedAverage,
+    Nearest,
+}
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum DuplicatesArg {
+    Mean,
+    Median,
+    Max,
+    Min,
+    Sum,
+}
+
+#[derive(Args, Debug)]
+pub struct GridArgs {
+    /// How XYZ points become a matrix (with --xyz; default: regular).
+    #[arg(long, value_enum, requires = "xyz")]
+    pub method: Option<GridMethodArg>,
+    /// Columns of the matrix (default 20; 35 for tps; sparse: the grid of the data).
+    #[arg(long, requires = "method")]
+    pub cols: Option<usize>,
+    /// Rows of the matrix (default 20; 35 for tps; sparse: the grid of the data).
+    #[arg(long, requires = "method")]
+    pub rows: Option<usize>,
+    /// Shepard: the number of neighbours that sets the radius of the local quadratic fits (default 13).
+    #[arg(long, value_name = "N", requires = "method")]
+    pub quadratic_factor: Option<usize>,
+    /// Shepard: the number of neighbours that sets the radius of the weights (default 19).
+    #[arg(long, value_name = "N", requires = "method")]
+    pub weight_factor: Option<usize>,
+    /// Kriging: the exponent of the variogram h^lambda, between 0 and 2 (default 1). Thin plate spline: the
+    /// smoothing factor, 0 or more (default 0.5; 0 goes through the points).
+    #[arg(long, requires = "method")]
+    pub smoothing: Option<f64>,
+    /// The search radius, with X and Y scaled to 0 to 1 (default 2). Weighted average: a distance there. Kriging:
+    /// it holds about (4 R)^2 evenly spread points (64 at 2).
+    #[arg(long, requires = "method")]
+    pub radius: Option<f64>,
+    /// Kriging: the fewest points in each quarter round a node; its radius grows until they are there (default 10).
+    #[arg(long, requires = "method")]
+    pub min_points: Option<usize>,
+    /// What several Z values at one place become (default mean).
+    #[arg(long, value_enum, requires = "method")]
+    pub duplicates: Option<DuplicatesArg>,
+    /// Keep only the points in this X range, FROM:TO. The matrix spans it, except for regular gridding, which
+    /// only drops the points outside.
+    #[arg(long, value_name = "FROM:TO", allow_hyphen_values = true, requires = "method")]
+    pub x_range: Option<String>,
+    #[arg(long, value_name = "FROM:TO", allow_hyphen_values = true, requires = "method")]
+    pub y_range: Option<String>,
+    /// Leave the cells outside the border of the points empty.
+    #[arg(long, requires = "method")]
+    pub no_extrapolation: bool,
+}
+
 #[derive(Args, Debug)]
 pub struct ConvertArgs {
     /// A data file, a .argos project or an Origin .opj project with the worksheet to convert.
@@ -5278,10 +5411,12 @@ pub struct ConvertArgs {
     /// and Z columns (default: the columns designated X, Y and Z, else the first three).
     #[arg(short, long, value_delimiter = ',')]
     pub columns: Vec<String>,
-    /// The columns are XYZ points on a regular grid (Origin's XYZ gridding for regular data), not
-    /// a table of Z values.
+    /// The columns are XYZ points (Origin's XYZ gridding), not a table of Z values. Without
+    /// --method they must lie on a regular grid.
     #[arg(long)]
     pub xyz: bool,
+    #[command(flatten)]
+    pub grid: GridArgs,
     /// Where the coordinates are (Direct conversion).
     #[arg(long, value_enum, default_value_t = LayoutArg::None)]
     pub layout: LayoutArg,

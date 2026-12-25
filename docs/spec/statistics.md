@@ -2855,7 +2855,7 @@ describes Argos's placement. [OriginLab Manhattan Plot app](https://www.originla
 ## 34 Autocorrelation (T363, Origin 2024b Time Series Analysis app; not measured)
 
 Origin's Time Series Analysis app (2024b Pro) is not part of Origin 2016, so this is Argos's own, with the textbook
-formulas (Box, Jenkins and Reinsel). Statistics > Autocorrelation... (`Tool::Acf`, `argos analyze acf --y COL[,COL..]
+formulas (Box, Jenkins and Reinsel). Statistics > Time Series Analysis > Autocorrelation... (`Tool::Acf`, `argos analyze acf --y COL[,COL..]
 [--lags N] [--confidence 95] [--no-graph]`): every chosen column is a series of its own, in row order, missing values
 left out. With `n` values and mean `m`, the ACF at lag `k` is `r_k = sum_{t<n-k} (x_t - m)(x_{t+k} - m) / sum (x_t -
 m)^2`; its bounds are `+-z * sqrt((1 + 2 sum_{j<k} r_j^2) / n)` (Bartlett), `z` the normal quantile of the confidence
@@ -3105,19 +3105,51 @@ no Origin numbers). Statistics > Acceptance Sampling... (a window that needs no 
 - Not done: double, multiple and sequential plans, variables plans, hypergeometric (type A) curves, MIL-STD-105E /
   ISO 2859 tables, and Origin's own layout.
 
-## 40 Seasonal decomposition (T370, Origin 2024b Time Series Analysis app; not measured)
+## 40 Seasonal decomposition (T370, T776, Origin 2024b Time Series Analysis app; not measured)
 
-Origin's Time Series Analysis app (2024b Pro) is not part of Origin 2016, so this is Argos's own, with the classical
-method (statsmodels' `seasonal_decompose` without trend extrapolation). Statistics > Seasonal Decomposition...
-(`Tool::Decompose`, `argos analyze decompose --y COL[,COL..] [--period 12] [--model additive|multiplicative]
-[--stl [--stl-seasonal 7] [--robust]] [--no-graph]`): every chosen column is a series of its own, in row order, complete in the chosen rows (a missing value
-is refused), with at least two full periods; the multiplicative model needs values above 0. With period `m` the trend
+Origin's Time Series Analysis app (2024b Pro) is not part of Origin 2016. Statistics > Time Series Analysis > Seasonal
+Decomposition... (`Tool::Decompose`, `argos analyze decompose --y COL[,COL..] [--period 12] [--model
+additive|multiplicative] [--method line|classical] [--seasonal-only] [--horizon N] [--stl [--stl-seasonal 7]
+[--robust]] [--no-graph]`): every chosen column is a series of its own, in row order, complete in the chosen rows (a
+missing value is refused), with at least two full periods; the multiplicative model needs values above 0. Position 1 of
+the season is the first chosen row.
+
+**Trend line, medians per season** (T776, the default, `--method line`; `argos_calc::timeseries::decompose_line`).
+Follows OriginLab's published "Algorithm (Decomposition)" page of the app and reproduces the numbers printed in its
+tutorial (the airline passengers, period 12, multiplicative):
+
+- The centred moving average of one period (as below) is taken from the data (or divided out); the median of each season's
+  detrended values is its raw index, and the indices are adjusted to a mean of 0 (or divided by their mean).
+- The data without the season (`y - S`, or `y / S`) are the seasonally adjusted data. The trend `T` is the ordinary
+  least-squares line through them over `t = 1..n`, or with "Seasonal only" their mean.
+- The fit is `T + S` (or `T S`), the residual the data minus the fit, and "Detrended" the data without the line. The page
+  prints the residual with the other sign, but its tutorial and pictures show data minus fit, which Argos uses.
+- `h` forecasts continue the line, each with the index of its season.
+- **Accuracy measures**, here and in sections 42, 57 and 58, over the `n` values with a fit: MAPE `100 / n sum |e / y|` (in
+  percent, empty when a value is 0), MAD `sum |e| / n`, MSD `sum e^2 / n`.
+- Percent variation of a season: the standard deviation of its Detrended values as a percentage of the sum over all
+  seasons (read from the page's picture, where it agrees by eye; no page gives the formula).
+
+The result sheet `DecomposeN` has a table with Value, Standard Error, t-Value and Prob>|t|: the rows Intercept and Slope (or
+Mean), MAPE, MAD, MSD and the seasonal indices. Then per series the X, the data, Trend, Seasonal, Detrended, Seasonally
+adjusted, Fit and Residual, with forecasts the Forecast X (the last X step continued) and Forecast, and by season the
+Seasonal index and the Percent variation. Three graphs per series: the data with the fit, the trend and the forecasts;
+four panels with the data, the detrended data, the seasonally adjusted data and the residuals; two panels with bars of the
+seasonal indices (from 1 for the multiplicative model) and of the percent variation. The printed numbers are in
+`crates/calc/tests/origin_published_tsa.rs`; every variant is checked against numpy to 1e-10
+(`tools/timeseries-ref.py`, `crates/calc/tests/timeseries_reference.rs`).
+
+Not measured: the standard error of the mean with "Seasonal only" (Argos: standard deviation over `sqrt(n)`, `n - 1`
+degrees of freedom), and what the app does with missing values. Not built: its two box charts by season.
+
+**Moving average, means per season** (T370, `--method classical`): statsmodels' `seasonal_decompose` without trend
+extrapolation. With period `m` the trend
 is the centred moving average of `m` points (odd `m`) or of `m + 1` points with half weights at the ends (even `m`),
 empty for the first and last `floor(m / 2)` rows. The detrended values `y - trend` (or `y / trend`) are averaged per
-position in the period, and the indices adjusted to sum to 0 (or to average 1); position 1 is the first chosen row.
+position in the period, and the indices adjusted to sum to 0 (or to average 1).
 The residual is `y - trend - seasonal` (or `y / (trend seasonal)`).
 
-The result sheet `DecomposeN` has one row per series and position (Position, Seasonal index) and, per series, the X,
+Its result sheet has one row per series and position (Position, Seasonal index) and, per series, the X,
 the data, Trend, Seasonal and Residual columns; three new graphs per series draw the data with the trend, the seasonal
 part and the residuals. Checked against numpy (`tools/decompose-ref.py`, `crates/calc/tests/decompose_reference.rs`)
 to 1e-10.
@@ -3141,10 +3173,13 @@ one with two outliers robustly, seasonal and trend at five points each to 1e-9: 
 `re-workspace/scratch/t480/stl_ref.py`, local only). Not built: smoother degrees other than 1, jumps (every point is
 fitted), trend extrapolation of the classical method.
 
+With exact data, seasonal indices, additive residuals and detrended values that are only the rounding of the data
+(within 16 machine epsilons of the largest value) are shown as 0, for all three methods.
+
 ## 41 Stationarity tests, ADF and KPSS (T372, Origin 2024b Time Series Analysis app; not measured)
 
 Origin's Time Series Analysis app (2024b Pro) is not part of Origin 2016, so this is Argos's own, with the conventions
-of statsmodels' `adfuller` and `kpss` (nlags "legacy"). Statistics > Stationarity Tests (ADF, KPSS)...
+of statsmodels' `adfuller` and `kpss` (nlags "legacy"). Statistics > Time Series Analysis > Stationarity Tests (ADF, KPSS)...
 (`Tool::Stationarity`, `argos analyze stationarity --y COL[,COL..] [--adf-terms constant|trend|none] [--adf-lags P]
 [--kpss-null level|trend] [--kpss-lags L | --kpss-auto]`): every chosen column is a series of its own, in row order,
 complete in the chosen rows.
@@ -3174,12 +3209,14 @@ three term choices, to 1e-10), finite-sample critical values (to 1e-12), and the
 against statsmodels 0.15 on three series (`adf_p_values_critical_values_and_kpss_auto_lags_match_statsmodels`,
 `re-workspace/scratch/t480/stat_ref.py`, local only). The Phillips-Perron test is not built.
 
-## 42 Exponential smoothing forecast (T374, Origin 2024b Time Series Analysis app; not measured)
+## 42 Exponential smoothing forecast (T374, T776, Origin 2024b Time Series Analysis app; not measured)
 
-Origin's Time Series Analysis app (2024b Pro) is not part of Origin 2016, so this is Argos's own, with the classical
-recursions and statsmodels' "legacy-heuristic" initial states. Statistics > Exponential Smoothing Forecast...
-(`Tool::ExpSmooth`, `argos analyze forecast --y COL[,COL..] [--model simple|holt|additive|multiplicative|auto] [--period
-12] [--constants a[,b[,g]]] [--horizon 10] [--damped] [--phi P] [--confidence 95] [--no-graph]`): every chosen column is a series of its own, in row order,
+Origin's Time Series Analysis app (2024b Pro) is not part of Origin 2016. The recursions are the classical ones, with
+the options of the app's published pages (T776, below). Statistics > Time Series Analysis > Exponential Smoothing
+Forecast... (`Tool::ExpSmooth`, `argos analyze forecast --y COL[,COL..] [--model
+simple|holt|additive|multiplicative|auto] [--period 12] [--constants a[,b[,g]]] [--arima-constants] [--horizon 10]
+[--damped] [--phi P] [--confidence 95] [--initial heuristic|estimated|regression|detrended] [--init-points K]
+[--season-level new|old] [--plot-smoothed] [--no-graph]`): every chosen column is a series of its own, in row order,
 complete in the chosen rows (simple needs 2 values, Holt 3, Holt-Winters two periods; multiplicative needs values
 above 0).
 
@@ -3187,7 +3224,11 @@ above 0).
   period; trend `y_1 - y_0` (Holt) or the mean of `(y_{m+j} - y_j) / m`; seasonals `y_j - l_0` or `y_j / l_0`.
 - The one-step forecast of `y_t` is `l + b + s` (or `(l + b) s`) from the states before it; then `l' = a (y - s) + (1 -
   a)(l + b)` (or `a y / s + ...`; simple `a y + (1 - a) l`, Holt `a y + (1 - a)(l + b)`), `b' = beta (l' - l) + (1 -
-  beta) b`, `s' = gamma (y - l - b) + (1 - gamma) s` (or `gamma y / (l + b) + ...`).
+  beta) b`. The season takes the new level, `s' = gamma (y - l') + (1 - gamma) s` (or `gamma y / l' + ...`), as in the
+  app's page (T776, the default); with "Season updated against the level: before it" (`--season-level old`) `s' = gamma
+  (y - l - b) + (1 - gamma) s` (or `gamma y / (l + b) + ...`), as statsmodels, the only form before T776. For the
+  additive season the new form is the old one with `gamma (1 - a)` for `gamma`, so with `gamma` at most 1 it reaches fewer
+  models and its fitted SSE can be larger.
 - The forecast `h` steps on is `l + h b (+ s)` (or `(l + h b) s`) with the season of that step.
 - Without `--constants` the constants are fitted on `[0, 1]` by least squares of the one-step errors (Nelder-Mead
   kept inside the box, from a grid of starts and once more from the best).
@@ -3196,6 +3237,23 @@ above 0).
   b`, `s' = gamma (y - l - phi b) + (1 - gamma) s`, and `h` steps on `l + (phi + ... + phi^h) b (+ s)`. `phi` is given
   (`--phi`, in (0, 1]) or fitted with the free constants in [0.8, 0.98] (`--damped`); the sheet's Phi (damping)
   column shows it.
+- **Initial states of the app's pages** (T776; the window's "Regression on time" with "Number of points to initialize",
+  `--initial regression`, `--init-points K`; and "Detrended data", `--initial detrended`). From the first `K` values, or
+  all: their mean (simple), their least-squares line over `t = 1..K` (Holt), or that line with an intercept per season
+  (Holt-Winters: the level is the mean intercept, the seasonals the intercepts minus it, or over it). Detrended
+  (Holt-Winters): level and trend from a line through the first period (at least 4 values), the seasonals from the means
+  by season of the whole series without its own line. The heuristic above is the app's "Averaging First Period".
+- **Constants of the optimal ARIMA model** (T776; the window's box, `--arima-constants`; simple and Holt without damping):
+  simple smoothing forecasts like ARIMA(0,1,1) and Holt's like ARIMA(0,2,2), so `a = 1 - ma_1`, or `a = 1 + ma_2` and
+  `beta = (2 - a - ma_1) / a`, kept in `[0, 1]`. ARIMA(0,1,1) is fitted by unconditional least squares (the smallest `w'
+  V^-1 w` of the differences `w`, `V` their covariance over the error variance), ARIMA(0,2,2) by its exact likelihood
+  (section 43). The app's page names no criterion; these two are the ones that come close to the constants its tutorials
+  print (below). Without the option the constants are Argos's least-squares ones. Refused with a season, a damped trend
+  or the automatic model.
+- At most 100 000 steps can be forecast; more are refused, as in the other tools of this menu (T776).
+- **Smoothed values** (T776): the Smoothed column has the data after smoothing, `l'` (simple, Holt) or `l + s` (or `l s`)
+  with the level before the value for a season; "Draw the smoothed values" (`--plot-smoothed`) puts it in the graph
+  instead of the one-step forecasts.
 - **Automatic model** (T513; `--model auto`, the window's "Choose the model by AIC"): simple, Holt and damped Holt, and
   with a period of 2 or more additive, damped additive and (values above 0) multiplicative and (T529) damped
   multiplicative Holt-Winters are fitted
@@ -3222,19 +3280,41 @@ above 0).
 - **Prediction intervals** (T427; `--confidence`, 95 % by default): written as `l' = l + phi b + a e`, `b' = phi b + a
   beta e`, `s' = s + gamma e` (`e` the one-step error) the recursions are the additive-error state space models,
   whose `h`-step forecast variance is `sigma^2 (1 + sum_{j<h} c_j^2)`, `c_j = a (1 + beta (phi + ... + phi^j)) +
-  gamma [m divides j]`, with `sigma^2 = SSE / n`; the limits are the forecast `-+ z(1 - a/2) sigma_h`. The
-  multiplicative season has no closed form: its limit columns stay empty.
+  gamma [m divides j]`, with `sigma^2 = SSE / n`; the limits are the forecast `-+ z(1 - a/2) sigma_h`. With the season
+  updated from the new level `gamma` is `gamma (1 - a)` there. The multiplicative season has no closed form: its `c_j` are
+  taken times the seasonal of step `h` over that of step `h - j` (T776, the form of the app's page), which is approximate.
 
-The result sheet `ForecastN` has one row per column (Alpha, Beta, Gamma, SSE, RMSE, Final level, Final trend) and,
-per column, the X, the data, the one-step forecasts, the residuals, the forecast X (the last X step continued), the
+The result sheet `ForecastN` has one row per column (Alpha, Beta, Gamma, SSE, RMSE, Final level, Final trend, Phi
+(damping), and the MAPE, MAD and MSD of section 40) and,
+per column, the X, the data, the one-step forecasts, the residuals, the smoothed values, the forecast X (the last X step continued), the
 forecasts and the Lower and Upper limits (`Lower 95%`); a new graph per column draws the data, the one-step forecasts,
 the forecasts and the two limits. At fixed constants the
 fitted values, SSE, final states and forecasts are checked against numpy, and the fitted SSE against scipy's best
 (L-BFGS-B from many starts and Powell), in `tools/expsmooth-ref.py` and `crates/calc/tests/expsmooth_reference.rs`.
 Damping and intervals against numpy/scipy (`tools/expsmooth-pi-ref.py`, `crates/calc/tests/expsmooth_pi_reference.rs`:
 five cases at fixed constants to 1e-9, where the script confirms each interval variance by simulating the model
-forward 200 000 times; fitted damping no worse than scipy's L-BFGS-B best). The ETS likelihood,
-multiplicative-error models and intervals for the multiplicative season are not built (the automatic choice uses the
+forward 200 000 times; fitted damping no worse than scipy's L-BFGS-B best). The options of T776 against numpy and
+scipy (`tools/timeseries-ref.py`, `crates/calc/tests/timeseries_reference.rs`: every initial state, both
+season forms, the smoothed values and the limits to 1e-10, the ARIMA constants to 1e-5).
+
+Of the numbers printed in the app's tutorials (`crates/calc/tests/origin_published_tsa.rs`) simple smoothing of the Nile
+flow is reproduced (RMSD, MAD, MSD and MAPE to 14 digits) and the ARIMA constants of the double smoothing nearly (0.68122
+against 0.68127, and 0 against 3.3e-4). For simple smoothing of the Nile flow the app's window shows the constant
+0.245910047465792; Argos gives 0.245728, the true least squares. Gauss-Newton steps from `ma_1 = 0.1` on the residuals `e_0 ... e_n`, `e_0`
+estimated, give 0.245910039 at the 16th step, so the app's search probably ends before it has settled (a conclusion from one number). The exact
+likelihood gives 0.267057 there, so the two smoothings do not follow one criterion. **Not
+reproduced:** the accuracy measures printed for the double smoothing (its MSD of 12654.2 is below the smallest one that any
+initial states give these recursions, 12717.0, so the app's first fits must be formed in another way) and those of the
+multiplicative Winters example (the closest variants differ by 1e-3 relative or more).
+
+The limits in the picture of simple smoothing are much narrower than Argos's: about 25 to 29 units beside the forecasts,
+where Argos gives 285, 319 and 350. They agree with `1.96 sqrt(RMSD (1 + (f - 1) a^2))` (23.6, 26.4 and 29.0), so the app
+takes the root of the mean squared deviation where its formula needs the mean squared deviation itself. Argos uses
+the mean squared deviation, as the formula means it; the picture of double smoothing agrees with that. The window
+of simple smoothing opens with 6 as the number of points to initialize, and so does Argos's when the box is ticked. Not
+measured: that number for the double smoothing.
+
+The ETS likelihood and multiplicative-error models are not built (the automatic choice uses the
 SSE-based AIC above, not an ETS likelihood).
 
 ## 43 ARIMA forecast (T376, Origin 2024b Time Series Analysis app; not measured)
@@ -3896,6 +3976,65 @@ columns, or any number of data columns with levels). The app's window for the tw
 the sheet in its factor and data pickers, so text columns can be chosen even though the app passes only numeric
 columns on to analysis windows. The chosen row range applies to every column. Column names in the
 sentences and tables are the long name when set, otherwise the short name.
+
+## 57 Trend analysis of a series (T776, Origin 2024b Time Series Analysis app; not measured)
+
+Statistics > Time Series Analysis > Trend Analysis... (`Tool::TrendAnalysis`, `argos analyze trend-analysis --y COL[,COL..]
+[--model linear|quadratic|exponential|logistic] [--horizon N] [--no-graph]`). Every chosen column is a series of its own,
+complete in the chosen rows; time is the position `t = 1..n`, never the X. Follows OriginLab's published "Algorithm (Trend
+Analysis)" page:
+
+- Linear `y = Intercept + Slope t` and quadratic `y = Intercept + B1 t + B2 t^2`: ordinary least squares.
+- Exponential growth `y = B0 B1^t`: the line through `ln y`, taken back with `exp`; the standard errors are those of the
+  line times the coefficient, and `t` is the coefficient over its error. The values must be above 0. The accuracy
+  measures are those of `y`, not of `ln y`.
+- Logistic `y = 1 / (B0 + B1 B2^t)`: nonlinear least squares of `y`, standard errors from the Jacobian. Levenberg-Marquardt
+  goes on from the best slight, moderate and steep curve of a grid of rates, in both directions, and keeps the best
+  optimum. The exponential counts from the middle of the series, from the time of its sharpest step, or from a time near
+  the curve's own turn, so that a curve that turns fast in a long series is found. The exponent is never cut: the search
+  fits the curve that is reported, which has no lower level but 0. A slight bend is searched as `1 / (c + s (e^(r u) - 1) / r)`, `u` the
+  time from the middle, the same curve with parameters that stay finite when `r` goes to 0. A search ends when a full
+  step would take less than 1e-18 of the sum of squares off it, or the coefficients no longer move; one that has not
+  after 100 steps and is still within twice the best goes on with the exact second derivatives, for up to 400 more. A
+  search that does not end so runs towards the edge of what the model can be and does not count; nor does a jump of more
+  than e^9 from one value to the next, unless the curve goes through all values. Refused when none is left, or when the
+  best lies at the edge, as for a straight line. Where `B1 = b e^(-r mid)` leaves the range of numbers (a fast curve that
+  turns far from `t = 0`), `B1`, its error, t and probability are empty and the series' note says why; the fit and the
+  forecasts stand.
+
+The result sheet `TrendAnalysisN` has the coefficients with Standard Error, t-Value and Prob>|t| (`n` minus the number of
+coefficients degrees of freedom) and the rows MAPE, MAD and MSD (section 40), then per series the X, the data, Fit and
+Residual, and with forecasts the Forecast X and Forecast. One graph per series: the data, the trend and the forecasts.
+
+An exact fit (here and in the line of section 40) has standard errors of 0. As in the linear fits, `t` is then infinite and
+Prob 0, both empty for a coefficient of 0; the series' note says that the fit is exact and why these appear.
+
+The tutorial's exponential growth (the electricity sales of South Australia) is reproduced to all printed digits
+(`crates/calc/tests/origin_published_tsa.rs`); the other models are checked against numpy and scipy (coefficients and
+errors to 1e-8, logistic to 1e-5; `crates/calc/tests/timeseries_reference.rs`). Not measured: Origin's numbers for the
+linear, quadratic and logistic models, which its pages do not print.
+
+## 58 Moving average smoothing (T776, Origin 2024b Time Series Analysis app; not measured)
+
+Statistics > Time Series Analysis > Moving Average Smoothing... (`Tool::MovingAverage`, `argos analyze moving-average --y
+COL[,COL..] [--length 3] [--centre] [--horizon N] [--confidence 95] [--plot-fits] [--no-graph]`). Every chosen column is a
+series of its own, complete in the chosen rows, with more values than the length `m`. Follows OriginLab's published
+"Algorithm (Moving Average)" page:
+
+- Smoothed: the mean of the `m` values that end at each value. With "Centre" the mean of the `m` values around it; for an even
+  `m` the mean of the two averages next to it. Empty where the window leaves the series.
+- Fit: the mean of the `m` values before each value (its one-step forecast), with or without "Centre". The residuals and MAPE,
+  MAD and MSD (section 40) are those of the fit.
+- Every forecast is the mean of the last `m` values, with the limits `-+ z sqrt(MSD)`, the same for every step.
+
+The result sheet `MASmoothN` has one row per series (Length, MAPE, MAD, MSD), then per series the X, the data, Smoothed, Fit
+and Residual, and with forecasts the Forecast X, Forecast and the Lower and Upper limits. The graph draws the data with the
+averages, or with the fits, and the forecasts with their limits.
+
+The tutorial's measures for the Nile flow are reproduced to all printed digits
+(`crates/calc/tests/origin_published_tsa.rs`); the averages, forecasts and limits are checked against numpy to 1e-12. The
+limits agree by eye with the tutorial's picture. Not measured: whether "Centre" also changes the app's fits and measures;
+its page does not say.
 
 ## 6 What was verified, and what was not
 

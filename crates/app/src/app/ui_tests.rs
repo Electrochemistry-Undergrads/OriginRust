@@ -6689,7 +6689,8 @@ fn the_statistics_menu_grows_a_random_forest() {
     assert_eq!(h.state().doc.undo_label(), Some("Random forest"));
 }
 
-/// Statistics > ARIMA Forecast... (T376): an AR(1) with mean, forecasts with bands, a graph, one undo step.
+/// Statistics > Time Series Analysis > ARIMA Forecast... (T376): an AR(1) with mean, forecasts with bands, a graph, one
+/// undo step.
 #[test]
 fn the_statistics_menu_makes_an_arima_forecast() {
     let mut text = String::from("t,v\n");
@@ -6702,7 +6703,7 @@ fn the_statistics_menu_makes_an_arima_forecast() {
     let mut h = start(vec![data]);
     show_window(&mut h, "Book1 - ts.csv");
     let graphs_before = project(&h).graphs().count();
-    menu_path(&mut h, &["Statistics", "ARIMA Forecast..."]);
+    menu_path(&mut h, &["Statistics", "Time Series Analysis", "ARIMA Forecast..."]);
     assert!(h.state().analysis.is_some() && has_label(&h, "AR order p") && has_label(&h, "Seasonal P"));
     click(&mut h, "OK");
     assert!(h.state().analysis.is_none(), "{:?}", h.state().status);
@@ -6718,8 +6719,8 @@ fn the_statistics_menu_makes_an_arima_forecast() {
     assert_eq!(h.state().doc.undo_label(), Some("ARIMA forecast"));
 }
 
-/// Statistics > Exponential Smoothing Forecast... (T374): fitted Holt smoothing, the forecasts and a graph, one undo
-/// step.
+/// Statistics > Time Series Analysis > Exponential Smoothing Forecast... (T374): fitted Holt smoothing, the forecasts
+/// and a graph, one undo step.
 #[test]
 fn the_statistics_menu_makes_an_exponential_smoothing_forecast() {
     let mut text = String::from("t,v\n");
@@ -6730,7 +6731,7 @@ fn the_statistics_menu_makes_an_exponential_smoothing_forecast() {
     let mut h = start(vec![data]);
     show_window(&mut h, "Book1 - ts.csv");
     let graphs_before = project(&h).graphs().count();
-    menu_path(&mut h, &["Statistics", "Exponential Smoothing Forecast..."]);
+    menu_path(&mut h, &["Statistics", "Time Series Analysis", "Exponential Smoothing Forecast..."]);
     assert!(h.state().analysis.is_some() && has_label(&h, "Steps to forecast"));
     click(&mut h, "OK");
     assert!(h.state().analysis.is_none(), "{:?}", h.state().status);
@@ -6745,7 +6746,8 @@ fn the_statistics_menu_makes_an_exponential_smoothing_forecast() {
     assert_eq!(h.state().doc.undo_label(), Some("Exponential smoothing forecast"));
 }
 
-/// Statistics > Stationarity Tests (ADF, KPSS)... (T372): an ADF and a KPSS row in a new sheet, one undo step.
+/// Statistics > Time Series Analysis > Stationarity Tests (ADF, KPSS)... (T372): an ADF and a KPSS row in a new sheet,
+/// one undo step.
 #[test]
 fn the_statistics_menu_runs_stationarity_tests() {
     let mut text = String::from("t,walk\n");
@@ -6758,7 +6760,7 @@ fn the_statistics_menu_runs_stationarity_tests() {
     let data = csv_file("stationarity", "ts", &text);
     let mut h = start(vec![data]);
     show_window(&mut h, "Book1 - ts.csv");
-    menu_path(&mut h, &["Statistics", "Stationarity Tests (ADF, KPSS)..."]);
+    menu_path(&mut h, &["Statistics", "Time Series Analysis", "Stationarity Tests (ADF, KPSS)..."]);
     assert!(h.state().analysis.is_some() && has_label(&h, "KPSS null hypothesis"));
     click(&mut h, "OK");
     assert!(h.state().analysis.is_none(), "{:?}", h.state().status);
@@ -6769,7 +6771,8 @@ fn the_statistics_menu_runs_stationarity_tests() {
     assert_eq!(h.state().doc.undo_label(), Some("Stationarity tests"));
 }
 
-/// Statistics > Seasonal Decomposition... (T370): the seasonal indices, three graphs, one undo step.
+/// Statistics > Time Series Analysis > Seasonal Decomposition... (T370): the seasonal indices, three graphs, one undo
+/// step.
 #[test]
 fn the_statistics_menu_decomposes_a_series() {
     let pattern = [1.0, -2.0, 0.5, 0.5];
@@ -6781,7 +6784,7 @@ fn the_statistics_menu_decomposes_a_series() {
     let mut h = start(vec![data]);
     show_window(&mut h, "Book1 - ts.csv");
     let graphs_before = project(&h).graphs().count();
-    menu_path(&mut h, &["Statistics", "Seasonal Decomposition..."]);
+    menu_path(&mut h, &["Statistics", "Time Series Analysis", "Seasonal Decomposition..."]);
     assert!(h.state().analysis.is_some() && has_label(&h, "Period (points per season)"));
     click(&mut h, "OK");
     assert!(h.state().analysis.is_some(), "16 points are too few for the default period 12");
@@ -6795,7 +6798,8 @@ fn the_statistics_menu_decomposes_a_series() {
     assert_eq!(h.state().doc.undo_label(), Some("Seasonal decomposition"));
 }
 
-/// Statistics > Autocorrelation... (T363): one row per lag in a new sheet, the ACF and PACF graphs, one undo step.
+/// Statistics > Time Series Analysis > Autocorrelation... (T363): one row per lag in a new sheet, the ACF and PACF
+/// graphs, one undo step.
 #[test]
 fn the_statistics_menu_computes_the_autocorrelation() {
     let mut text = String::from("t,v\n");
@@ -6806,7 +6810,7 @@ fn the_statistics_menu_computes_the_autocorrelation() {
     let mut h = start(vec![data]);
     show_window(&mut h, "Book1 - ts.csv");
     let graphs_before = project(&h).graphs().count();
-    menu_path(&mut h, &["Statistics", "Autocorrelation..."]);
+    menu_path(&mut h, &["Statistics", "Time Series Analysis", "Autocorrelation..."]);
     assert!(h.state().analysis.is_some() && has_label(&h, "ACF and PACF graphs"));
     click(&mut h, "OK");
     assert!(h.state().analysis.is_none(), "{:?}", h.state().status);
@@ -11406,6 +11410,7 @@ mod stock_plots;
 mod survival_roc;
 mod swap_transpose;
 mod system_templates;
+mod time_series;
 #[path = "ui_tests/trendline.rs"]
 mod trendline;
 mod user_templates;
@@ -11415,6 +11420,7 @@ mod view_windows;
 mod wks_image;
 
 mod multi_y_legend_position;
+mod xyz_gridding;
 
 #[test]
 fn the_step_and_spline_line_items_and_the_2d_toolbar_types_make_graphs() {

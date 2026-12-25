@@ -314,8 +314,8 @@ pub enum Cmd {
     Matrix(MatrixCmd),
     /// The Image menu on the active matrix (T207).
     Image(ImageCmd),
-    /// Worksheet > Convert to Matrix > Direct (the selected columns, or the sheet) and XYZ Gridding
-    /// (three selected columns X, Y, Z on a regular grid), T192 slice 4.
+    /// Worksheet > Convert to Matrix > Direct (the selected columns, or the sheet; T192 slice 4) and XYZ
+    /// Gridding... (its window, T789).
     ConvertToMatrix {
         xyz: bool,
     },
@@ -2109,7 +2109,7 @@ fn worksheet_menu() -> Vec<Entry> {
             "Convert to Matrix",
             vec![
                 item("Direct", Cmd::ConvertToMatrix { xyz: false }),
-                item("XYZ Gridding", Cmd::ConvertToMatrix { xyz: true }),
+                item("XYZ Gridding...", Cmd::ConvertToMatrix { xyz: true }),
                 item("Expand...", Cmd::ExpandToMatrix),
             ],
         ),
@@ -2363,11 +2363,23 @@ fn statistics_menu() -> Vec<Entry> {
         item("&Quantile Regression...", Cmd::Analyze(AnalysisKind::QuantReg)),
         item("&Change Point Analysis...", Cmd::Analyze(AnalysisKind::ChangePoint)),
         item("M&anhattan Plot...", Cmd::Analyze(AnalysisKind::Manhattan)),
-        item("Au&tocorrelation...", Cmd::Analyze(AnalysisKind::Acf)),
-        item("Seasonal Decomposit&ion...", Cmd::Analyze(AnalysisKind::Decompose)),
-        item("Stationarity Tests (ADF, &KPSS)...", Cmd::Analyze(AnalysisKind::Stationarity)),
-        item("E&xponential Smoothing Forecast...", Cmd::Analyze(AnalysisKind::ExpSmooth)),
-        item("ARIMA &Forecast...", Cmd::Analyze(AnalysisKind::Arima)),
+        // T776: the tools of Origin's Time Series Analysis app, in its order: tests, transform and decompose, smooth,
+        // ARIMA.
+        sub(
+            "T&ime Series Analysis",
+            vec![
+                item("Autocorrelation...", Cmd::Analyze(AnalysisKind::Acf)),
+                item("Stationarity Tests (ADF, KPSS)...", Cmd::Analyze(AnalysisKind::Stationarity)),
+                sep(),
+                item("Trend Analysis...", Cmd::Analyze(AnalysisKind::TrendAnalysis)),
+                item("Seasonal Decomposition...", Cmd::Analyze(AnalysisKind::Decompose)),
+                sep(),
+                item("Moving Average Smoothing...", Cmd::Analyze(AnalysisKind::MovingAverage)),
+                item("Exponential Smoothing Forecast...", Cmd::Analyze(AnalysisKind::ExpSmooth)),
+                sep(),
+                item("ARIMA Forecast...", Cmd::Analyze(AnalysisKind::Arima)),
+            ],
+        ),
         item("Random Forest (Machine Learnin&g)...", Cmd::Analyze(AnalysisKind::RandomForest)),
         item("Monte Carlo Simulation (Randomi&ze Inputs)...", Cmd::Analyze(AnalysisKind::MonteCarlo)),
         // T584: the assay tools (Origin 2027's assay apps) share one submenu, as the Statistics menu has no free
@@ -4010,10 +4022,8 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         }
         Cmd::ConvertToMatrix { xyz } => {
             let book = c.book.ok_or(NEED_BOOK)?;
-            if *xyz && c.selected.len() != 3 {
-                return Err("Select the X, Y and Z columns (three columns) first");
-            }
-            Action::ConvertToMatrix { book, columns: c.selected.to_vec(), xyz: *xyz }
+            let columns = c.selected.to_vec();
+            if *xyz { Action::XyzGridding { book, columns } } else { Action::ConvertToMatrix { book, columns } }
         }
         Cmd::ExpandToMatrix => Action::ExpandToMatrix { book: c.book.ok_or(NEED_BOOK)?, columns: c.selected.to_vec() },
         Cmd::Image(cmd) => match (c.kind, c.active) {

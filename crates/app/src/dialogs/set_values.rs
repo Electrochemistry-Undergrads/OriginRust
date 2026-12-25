@@ -755,6 +755,12 @@ pub const FUNCTIONS: &[(&str, &[FuncInfo])] = &[
                 "Week of the year; start 1 Sunday, 2 Monday; first 2 wants four days in week 1.",
                 "weeknum(date(2020, 1, 11))",
             ),
+            f(
+                "addday",
+                "times",
+                "Adds a day each time a column of times of day starts again after 24 hours.",
+                "addday(col(A))",
+            ),
             f("quarter", "d", "Quarter of the year, 1 to 4.", "quarter(date(2020, 5, 1))"),
             f(
                 "datepart",

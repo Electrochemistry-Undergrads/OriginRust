@@ -6,6 +6,7 @@
 //! that is not a date gives a missing value, an empty text for the functions that return text.
 
 use crate::funcs::{self, Func, NA};
+use crate::stats_fn::{ColumnFn, column_fn};
 use crate::text::{StrFn, Value};
 
 /// What a part of a date returns for a number without one.
@@ -19,6 +20,7 @@ pub(crate) static TABLE: &[(&str, Func)] = &[
     ("weeknum", Func::Span(weeknum, 1, 3)),
     ("quarter", Func::U(quarter)),
     ("unixtime", Func::Span(unixtime, 1, 3)),
+    column_fn!("addday", ColumnFn::new(1, 1, &[0], |c, _| add_day(&c[0])).vector()),
     ("datepart", Func::Str(StrFn::Date(DateFn::Part))),
     ("datedif", Func::Str(StrFn::Date(DateFn::Dif))),
     ("monthname", Func::Str(StrFn::Date(DateFn::MonthName))),
@@ -220,6 +222,25 @@ fn unixtime(a: &[f64]) -> f64 {
     } else {
         (a[0] - funcs::UNIX_EPOCH_VALUE) * 86_400.0 - offset * 3600.0
     }
+}
+
+/// `addday(times)`: a column of times of day that starts again after 24 hours, with the days added: each time that
+/// is smaller than the one before it starts the next day. Missing values stay and are passed over.
+fn add_day(times: &[f64]) -> Vec<f64> {
+    let mut days = 0.0;
+    let mut last = NA;
+    times
+        .iter()
+        .map(|&t| {
+            if t < last {
+                days += 1.0;
+            }
+            if !t.is_nan() {
+                last = t;
+            }
+            t + days
+        })
+        .collect()
 }
 
 /// `datepart(part, d[, n])`. `n` (only `w` and `ww`) is the start of the week as in `weekday`; 4 (only `ww`)

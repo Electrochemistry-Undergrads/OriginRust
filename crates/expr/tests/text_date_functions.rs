@@ -315,3 +315,19 @@ fn weeks_parts_and_differences_agree_with_python() {
     }
     assert!(rows > 2000, "{rows}");
 }
+
+#[test]
+fn addday_date_texts_of_a_column_and_long_chains() {
+    let times = [0.9, 0.1, f64::NAN, 0.5, 0.2];
+    let host = SimpleHost::new().short("A", &times);
+    let got = Expr::parse("addday(col(A))").unwrap().eval_rows(&host, 5).unwrap();
+    assert_eq!([got[0], got[1], got[3], got[4]], [0.9, 1.1, 1.5, 2.2]);
+    assert!(got[2].is_nan());
+    let run = |formula: &str| Expr::parse(formula).unwrap().eval_values(&Sheet, 3).unwrap();
+    // A column of date texts is read as texts, a number column is not a date.
+    assert!(run("date(col(B))").iter().all(|v| v.number().is_nan()));
+    assert_eq!(run("matchbegin(col(A), \"a\")"), [Value::Num(1.0), Value::Num(-1.0), Value::Num(2.0)]);
+    let pairs: Vec<String> = (0..40).map(|k| format!("x == {k}, {k}")).collect();
+    let ifs = Expr::parse(&format!("ifs({})", pairs.join(", "))).unwrap();
+    assert_eq!(ifs.eval(&SimpleHost::new().var("x", 39.0)).unwrap(), 39.0);
+}

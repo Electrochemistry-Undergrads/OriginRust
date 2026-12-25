@@ -1,0 +1,983 @@
+{
+ "suite": "matrix_reversed",
+ "crate": "core",
+ "about": "Matrices whose X or Y range runs downwards (descending coordinates in the worksheet), with every structure operation: transpose, flips with and without the coordinates, rotations, expand and shrink (T192, docs/spec/matrices.md section 4). Read back as XYZ columns, so cell values and coordinates are compared.",
+ "books": {
+  "w-asc": {
+   "A": [
+    null,
+    1,
+    2,
+    3,
+    4
+   ],
+   "B": [
+    10,
+    1.0,
+    11.0,
+    21.0,
+    31.0
+   ],
+   "C": [
+    20,
+    2.0,
+    12.142857,
+    22.285714,
+    32.428571
+   ],
+   "D": [
+    30,
+    3.0,
+    13.285714,
+    23.571429,
+    33.857143
+   ],
+   "E": [
+    40,
+    4.0,
+    14.428571,
+    24.857143,
+    35.285714
+   ],
+   "F": [
+    50,
+    5.0,
+    15.571429,
+    26.142857,
+    36.714286
+   ],
+   "G": [
+    60,
+    6.0,
+    16.714286,
+    27.428571,
+    38.142857
+   ]
+  },
+  "y-asc": {
+   "A": [
+    null,
+    10,
+    20,
+    30,
+    40,
+    50,
+    60
+   ],
+   "B": [
+    1,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0
+   ],
+   "C": [
+    2,
+    11.0,
+    12.142857,
+    13.285714,
+    14.428571,
+    15.571429,
+    16.714286
+   ],
+   "D": [
+    3,
+    21.0,
+    22.285714,
+    23.571429,
+    24.857143,
+    26.142857,
+    27.428571
+   ],
+   "E": [
+    4,
+    31.0,
+    32.428571,
+    33.857143,
+    35.285714,
+    36.714286,
+    38.142857
+   ]
+  },
+  "w-xdesc": {
+   "A": [
+    null,
+    1,
+    2,
+    3,
+    4
+   ],
+   "B": [
+    60,
+    1.0,
+    11.0,
+    21.0,
+    31.0
+   ],
+   "C": [
+    50,
+    2.0,
+    12.142857,
+    22.285714,
+    32.428571
+   ],
+   "D": [
+    40,
+    3.0,
+    13.285714,
+    23.571429,
+    33.857143
+   ],
+   "E": [
+    30,
+    4.0,
+    14.428571,
+    24.857143,
+    35.285714
+   ],
+   "F": [
+    20,
+    5.0,
+    15.571429,
+    26.142857,
+    36.714286
+   ],
+   "G": [
+    10,
+    6.0,
+    16.714286,
+    27.428571,
+    38.142857
+   ]
+  },
+  "y-xdesc": {
+   "A": [
+    null,
+    60,
+    50,
+    40,
+    30,
+    20,
+    10
+   ],
+   "B": [
+    1,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0
+   ],
+   "C": [
+    2,
+    11.0,
+    12.142857,
+    13.285714,
+    14.428571,
+    15.571429,
+    16.714286
+   ],
+   "D": [
+    3,
+    21.0,
+    22.285714,
+    23.571429,
+    24.857143,
+    26.142857,
+    27.428571
+   ],
+   "E": [
+    4,
+    31.0,
+    32.428571,
+    33.857143,
+    35.285714,
+    36.714286,
+    38.142857
+   ]
+  },
+  "w-ydesc": {
+   "A": [
+    null,
+    4,
+    3,
+    2,
+    1
+   ],
+   "B": [
+    10,
+    1.0,
+    11.0,
+    21.0,
+    31.0
+   ],
+   "C": [
+    20,
+    2.0,
+    12.142857,
+    22.285714,
+    32.428571
+   ],
+   "D": [
+    30,
+    3.0,
+    13.285714,
+    23.571429,
+    33.857143
+   ],
+   "E": [
+    40,
+    4.0,
+    14.428571,
+    24.857143,
+    35.285714
+   ],
+   "F": [
+    50,
+    5.0,
+    15.571429,
+    26.142857,
+    36.714286
+   ],
+   "G": [
+    60,
+    6.0,
+    16.714286,
+    27.428571,
+    38.142857
+   ]
+  },
+  "y-ydesc": {
+   "A": [
+    null,
+    10,
+    20,
+    30,
+    40,
+    50,
+    60
+   ],
+   "B": [
+    4,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0
+   ],
+   "C": [
+    3,
+    11.0,
+    12.142857,
+    13.285714,
+    14.428571,
+    15.571429,
+    16.714286
+   ],
+   "D": [
+    2,
+    21.0,
+    22.285714,
+    23.571429,
+    24.857143,
+    26.142857,
+    27.428571
+   ],
+   "E": [
+    1,
+    31.0,
+    32.428571,
+    33.857143,
+    35.285714,
+    36.714286,
+    38.142857
+   ]
+  },
+  "w-both": {
+   "A": [
+    null,
+    4,
+    3,
+    2,
+    1
+   ],
+   "B": [
+    60,
+    1.0,
+    11.0,
+    21.0,
+    31.0
+   ],
+   "C": [
+    50,
+    2.0,
+    12.142857,
+    22.285714,
+    32.428571
+   ],
+   "D": [
+    40,
+    3.0,
+    13.285714,
+    23.571429,
+    33.857143
+   ],
+   "E": [
+    30,
+    4.0,
+    14.428571,
+    24.857143,
+    35.285714
+   ],
+   "F": [
+    20,
+    5.0,
+    15.571429,
+    26.142857,
+    36.714286
+   ],
+   "G": [
+    10,
+    6.0,
+    16.714286,
+    27.428571,
+    38.142857
+   ]
+  },
+  "y-both": {
+   "A": [
+    null,
+    60,
+    50,
+    40,
+    30,
+    20,
+    10
+   ],
+   "B": [
+    4,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0
+   ],
+   "C": [
+    3,
+    11.0,
+    12.142857,
+    13.285714,
+    14.428571,
+    15.571429,
+    16.714286
+   ],
+   "D": [
+    2,
+    21.0,
+    22.285714,
+    23.571429,
+    24.857143,
+    26.142857,
+    27.428571
+   ],
+   "E": [
+    1,
+    31.0,
+    32.428571,
+    33.857143,
+    35.285714,
+    36.714286,
+    38.142857
+   ]
+  }
+ },
+ "profiles": {
+  "matrix": {
+   "origin": [
+    "w2m {w2m};",
+    "{op}"
+   ],
+   "tail": [
+    "{@rows} = wks.nrows; {@cols} = wks.ncols;",
+    "m2w method:=xyz option:=xconst trim:=0;",
+    "if (page.name$ != \"{book_name}\") { win -r %H {result_book}; }"
+   ],
+   "result_book": true,
+   "sheet_name": "1",
+   "args": {
+    "op": ""
+   },
+   "sheet": {
+    "x": {
+     "col": 0,
+     "row": 0,
+     "n": 100000,
+     "trim": true
+    },
+    "y": {
+     "col": 1,
+     "row": 0,
+     "len_of": "x"
+    },
+    "z": {
+     "col": 2,
+     "row": 0,
+     "len_of": "x"
+    }
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   }
+  }
+ },
+ "cases": [
+  {
+   "id": "asc-none",
+   "tool": "matrix",
+   "book": "w-asc",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": ""
+   }
+  },
+  {
+   "id": "asc-mtranspose",
+   "tool": "matrix",
+   "book": "w-asc",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mtranspose;"
+   }
+  },
+  {
+   "id": "asc-mflip_flip-horizontal",
+   "tool": "matrix",
+   "book": "w-asc",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mflip flip:=horizontal;"
+   }
+  },
+  {
+   "id": "asc-mflip_flip-vertical",
+   "tool": "matrix",
+   "book": "w-asc",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mflip flip:=vertical;"
+   }
+  },
+  {
+   "id": "asc-mflip_flip-horizontal_coord-1",
+   "tool": "matrix",
+   "book": "w-asc",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mflip flip:=horizontal coord:=1;"
+   }
+  },
+  {
+   "id": "asc-mflip_flip-vertical_coord-1",
+   "tool": "matrix",
+   "book": "w-asc",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mflip flip:=vertical coord:=1;"
+   }
+  },
+  {
+   "id": "asc-mrotate90_degree-cw90",
+   "tool": "matrix",
+   "book": "w-asc",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mrotate90 degree:=cw90;"
+   }
+  },
+  {
+   "id": "asc-mrotate90_degree-ccw90",
+   "tool": "matrix",
+   "book": "w-asc",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mrotate90 degree:=ccw90;"
+   }
+  },
+  {
+   "id": "asc-mrotate90_degree-ccw180",
+   "tool": "matrix",
+   "book": "w-asc",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mrotate90 degree:=ccw180;"
+   }
+  },
+  {
+   "id": "asc-mexpand",
+   "tool": "matrix",
+   "book": "w-asc",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mexpand;"
+   }
+  },
+  {
+   "id": "asc-mexpand_cols-3_rows-2",
+   "tool": "matrix",
+   "book": "w-asc",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mexpand cols:=3 rows:=2;"
+   }
+  },
+  {
+   "id": "asc-mshrink",
+   "tool": "matrix",
+   "book": "w-asc",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mshrink;"
+   }
+  },
+  {
+   "id": "asc-mshrink_cols-3_rows-3",
+   "tool": "matrix",
+   "book": "w-asc",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mshrink cols:=3 rows:=3;"
+   }
+  },
+  {
+   "id": "ycol-asc",
+   "tool": "matrix",
+   "book": "y-asc",
+   "args": {
+    "w2m": "xy:=ycol ylabel:=row1 xcol:=1 trim:=0",
+    "op": ""
+   }
+  },
+  {
+   "id": "ycol-asc-transpose",
+   "tool": "matrix",
+   "book": "y-asc",
+   "args": {
+    "w2m": "xy:=ycol ylabel:=row1 xcol:=1 trim:=0",
+    "op": "mtranspose;"
+   }
+  },
+  {
+   "id": "xdesc-none",
+   "tool": "matrix",
+   "book": "w-xdesc",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": ""
+   }
+  },
+  {
+   "id": "xdesc-mtranspose",
+   "tool": "matrix",
+   "book": "w-xdesc",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mtranspose;"
+   }
+  },
+  {
+   "id": "xdesc-mflip_flip-horizontal",
+   "tool": "matrix",
+   "book": "w-xdesc",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mflip flip:=horizontal;"
+   }
+  },
+  {
+   "id": "xdesc-mflip_flip-vertical",
+   "tool": "matrix",
+   "book": "w-xdesc",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mflip flip:=vertical;"
+   }
+  },
+  {
+   "id": "xdesc-mflip_flip-horizontal_coord-1",
+   "tool": "matrix",
+   "book": "w-xdesc",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mflip flip:=horizontal coord:=1;"
+   }
+  },
+  {
+   "id": "xdesc-mflip_flip-vertical_coord-1",
+   "tool": "matrix",
+   "book": "w-xdesc",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mflip flip:=vertical coord:=1;"
+   }
+  },
+  {
+   "id": "xdesc-mrotate90_degree-cw90",
+   "tool": "matrix",
+   "book": "w-xdesc",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mrotate90 degree:=cw90;"
+   }
+  },
+  {
+   "id": "xdesc-mrotate90_degree-ccw90",
+   "tool": "matrix",
+   "book": "w-xdesc",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mrotate90 degree:=ccw90;"
+   }
+  },
+  {
+   "id": "xdesc-mrotate90_degree-ccw180",
+   "tool": "matrix",
+   "book": "w-xdesc",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mrotate90 degree:=ccw180;"
+   }
+  },
+  {
+   "id": "xdesc-mexpand",
+   "tool": "matrix",
+   "book": "w-xdesc",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mexpand;"
+   }
+  },
+  {
+   "id": "xdesc-mexpand_cols-3_rows-2",
+   "tool": "matrix",
+   "book": "w-xdesc",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mexpand cols:=3 rows:=2;"
+   }
+  },
+  {
+   "id": "xdesc-mshrink",
+   "tool": "matrix",
+   "book": "w-xdesc",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mshrink;"
+   }
+  },
+  {
+   "id": "xdesc-mshrink_cols-3_rows-3",
+   "tool": "matrix",
+   "book": "w-xdesc",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mshrink cols:=3 rows:=3;"
+   }
+  },
+  {
+   "id": "ycol-xdesc",
+   "tool": "matrix",
+   "book": "y-xdesc",
+   "args": {
+    "w2m": "xy:=ycol ylabel:=row1 xcol:=1 trim:=0",
+    "op": ""
+   }
+  },
+  {
+   "id": "ycol-xdesc-transpose",
+   "tool": "matrix",
+   "book": "y-xdesc",
+   "args": {
+    "w2m": "xy:=ycol ylabel:=row1 xcol:=1 trim:=0",
+    "op": "mtranspose;"
+   }
+  },
+  {
+   "id": "ydesc-none",
+   "tool": "matrix",
+   "book": "w-ydesc",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": ""
+   }
+  },
+  {
+   "id": "ydesc-mtranspose",
+   "tool": "matrix",
+   "book": "w-ydesc",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mtranspose;"
+   }
+  },
+  {
+   "id": "ydesc-mflip_flip-horizontal",
+   "tool": "matrix",
+   "book": "w-ydesc",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mflip flip:=horizontal;"
+   }
+  },
+  {
+   "id": "ydesc-mflip_flip-vertical",
+   "tool": "matrix",
+   "book": "w-ydesc",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mflip flip:=vertical;"
+   }
+  },
+  {
+   "id": "ydesc-mflip_flip-horizontal_coord-1",
+   "tool": "matrix",
+   "book": "w-ydesc",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mflip flip:=horizontal coord:=1;"
+   }
+  },
+  {
+   "id": "ydesc-mflip_flip-vertical_coord-1",
+   "tool": "matrix",
+   "book": "w-ydesc",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mflip flip:=vertical coord:=1;"
+   }
+  },
+  {
+   "id": "ydesc-mrotate90_degree-cw90",
+   "tool": "matrix",
+   "book": "w-ydesc",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mrotate90 degree:=cw90;"
+   }
+  },
+  {
+   "id": "ydesc-mrotate90_degree-ccw90",
+   "tool": "matrix",
+   "book": "w-ydesc",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mrotate90 degree:=ccw90;"
+   }
+  },
+  {
+   "id": "ydesc-mrotate90_degree-ccw180",
+   "tool": "matrix",
+   "book": "w-ydesc",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mrotate90 degree:=ccw180;"
+   }
+  },
+  {
+   "id": "ydesc-mexpand",
+   "tool": "matrix",
+   "book": "w-ydesc",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mexpand;"
+   }
+  },
+  {
+   "id": "ydesc-mexpand_cols-3_rows-2",
+   "tool": "matrix",
+   "book": "w-ydesc",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mexpand cols:=3 rows:=2;"
+   }
+  },
+  {
+   "id": "ydesc-mshrink",
+   "tool": "matrix",
+   "book": "w-ydesc",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mshrink;"
+   }
+  },
+  {
+   "id": "ydesc-mshrink_cols-3_rows-3",
+   "tool": "matrix",
+   "book": "w-ydesc",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mshrink cols:=3 rows:=3;"
+   }
+  },
+  {
+   "id": "ycol-ydesc",
+   "tool": "matrix",
+   "book": "y-ydesc",
+   "args": {
+    "w2m": "xy:=ycol ylabel:=row1 xcol:=1 trim:=0",
+    "op": ""
+   }
+  },
+  {
+   "id": "ycol-ydesc-transpose",
+   "tool": "matrix",
+   "book": "y-ydesc",
+   "args": {
+    "w2m": "xy:=ycol ylabel:=row1 xcol:=1 trim:=0",
+    "op": "mtranspose;"
+   }
+  },
+  {
+   "id": "both-none",
+   "tool": "matrix",
+   "book": "w-both",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": ""
+   }
+  },
+  {
+   "id": "both-mtranspose",
+   "tool": "matrix",
+   "book": "w-both",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mtranspose;"
+   }
+  },
+  {
+   "id": "both-mflip_flip-horizontal",
+   "tool": "matrix",
+   "book": "w-both",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mflip flip:=horizontal;"
+   }
+  },
+  {
+   "id": "both-mflip_flip-vertical",
+   "tool": "matrix",
+   "book": "w-both",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mflip flip:=vertical;"
+   }
+  },
+  {
+   "id": "both-mflip_flip-horizontal_coord-1",
+   "tool": "matrix",
+   "book": "w-both",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mflip flip:=horizontal coord:=1;"
+   }
+  },
+  {
+   "id": "both-mflip_flip-vertical_coord-1",
+   "tool": "matrix",
+   "book": "w-both",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mflip flip:=vertical coord:=1;"
+   }
+  },
+  {
+   "id": "both-mrotate90_degree-cw90",
+   "tool": "matrix",
+   "book": "w-both",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mrotate90 degree:=cw90;"
+   }
+  },
+  {
+   "id": "both-mrotate90_degree-ccw90",
+   "tool": "matrix",
+   "book": "w-both",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mrotate90 degree:=ccw90;"
+   }
+  },
+  {
+   "id": "both-mrotate90_degree-ccw180",
+   "tool": "matrix",
+   "book": "w-both",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mrotate90 degree:=ccw180;"
+   }
+  },
+  {
+   "id": "both-mexpand",
+   "tool": "matrix",
+   "book": "w-both",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mexpand;"
+   }
+  },
+  {
+   "id": "both-mexpand_cols-3_rows-2",
+   "tool": "matrix",
+   "book": "w-both",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mexpand cols:=3 rows:=2;"
+   }
+  },
+  {
+   "id": "both-mshrink",
+   "tool": "matrix",
+   "book": "w-both",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mshrink;"
+   }
+  },
+  {
+   "id": "both-mshrink_cols-3_rows-3",
+   "tool": "matrix",
+   "book": "w-both",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "op": "mshrink cols:=3 rows:=3;"
+   }
+  },
+  {
+   "id": "ycol-both",
+   "tool": "matrix",
+   "book": "y-both",
+   "args": {
+    "w2m": "xy:=ycol ylabel:=row1 xcol:=1 trim:=0",
+    "op": ""
+   }
+  },
+  {
+   "id": "ycol-both-transpose",
+   "tool": "matrix",
+   "book": "y-both",
+   "args": {
+    "w2m": "xy:=ycol ylabel:=row1 xcol:=1 trim:=0",
+    "op": "mtranspose;"
+   }
+  }
+ ]
+}

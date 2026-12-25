@@ -149,6 +149,9 @@ pub fn place_workbook_with(
                 let mut columns = new.columns;
                 for (old, col) in dest.sheets[t.sheet].columns.iter().zip(columns.iter_mut()) {
                     col.id = old.id;
+                    // The book keeps its source, so Re-Import still finds the columns it fills (T98).
+                    col.imported_sheet = old.imported_sheet;
+                    col.made_up = old.made_up;
                 }
                 dest.sheets[t.sheet] = Worksheet {
                     name,

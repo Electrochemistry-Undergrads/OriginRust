@@ -128,14 +128,13 @@ Origin 2016 numeric measurement was made by this entry-point review.
 
 ### Format bar: selected graph text (Argos, T58 slice 3)
 
-For a selected title, label or legend, the bar shows its installed font family and point size,
-pressed Bold/Italic state, size increase/decrease and a Font Color menu with all 24 Classic
-colours (eight basic choices plus More Classic colors) and Custom RGB... with validated
-0 to 255 fields and a preview (graphing 7.4). Without a text target,
-or while a dialog/cell editor owns editing, these controls are disabled; the size reads 0.
-Enter commits a size draft; Escape or loss of focus cancels it. Text and worksheet numbers are
-unchanged. Graphing 7.4 records the Origin 2016 size/font/colour controls and the unresolved
-native whole-object Bold/Italic difference. Other Format controls remain disabled in this slice.
+For a selected title, label or legend, the bar shows its font family and point size, size
+increase/decrease, Greek (sets the Symbol font) and a Font Color menu with all 24 Classic colours
+(eight basic choices plus More Classic colors) and Custom RGB... with validated 0 to 255 fields and a
+preview. Bold, Italic, Underline, Superscript and Subscript are grey for a graph object, as in Origin
+(graphing 7.13); Fill and Line act on the object kinds listed there. Without a target, or while a
+dialog or cell editor owns editing, the controls are disabled and the size reads 0. Enter commits a
+size draft; Escape or loss of focus cancels it. Text and worksheet numbers are unchanged.
 
 ## 2. Child windows
 
@@ -697,6 +696,82 @@ settings, native manual versus conditional precedence, broader sort behaviour an
 the bounded manual-colour ascending-sort cases below were measured on 2026-12-08.
 The documented fill-priority rule below is separate from these native measurements.
 
+**Format Cells measurements (Origin, 2026-12-23).** Where a later paragraph of this section says
+that HSL input, the field limits or the size limits are unmeasured or are Argos policy, this
+block replaces it.
+
+- *Window.* One tab, "Text". In order: the hint ""Format" Option will take effect only when
+  column format is numeric or text&numeric.", Rich Text, Allow Enter, Wrap Text, Float, Disable
+  Editing, Ellipsis (None, ..., ###), Dynamic Merge (None, Horizontal, Vertical, Both), Format
+  (Text & Numeric, Time, Date), Display (Decimal:1000, Scientific:1E3, Engineering:1K,
+  Decimal:1,000, Custom), Digits (Default Decimal Digits, Set Decimal Places=, Significant
+  Digits=) with its number, Font, Font Size, Color, Fill Color. There is no Bold, Italic,
+  Underline, alignment or Clear Formats. With whole columns selected the hint, Format, Display
+  and Digits are not shown. A data cell of a new book opens with Rich Text off, Allow Enter and
+  Wrap Text on, Float and Disable Editing off, Ellipsis ###, Merge None, Text & Numeric,
+  Decimal:1000, Default Decimal Digits. The window for a label cell was not measured.
+- *Font Size.* 1 to 255. 201 and 255 are accepted; 0, 256 and 300 go back to the previous value.
+- *Ellipsis* (column of width 6). Beside a filled cell, None cuts the value with no mark, "..."
+  ends it with three dots and "###" (the default, numbers and text) fills the cell with # signs.
+- *Running on* (new sheet, so Wrap Text on and left-aligned text; both cell Float settings). A
+  number never leaves its cell: with "###" it is # signs with Float on or off, Wrap Text on or
+  off, neighbour empty or not. Text runs on over empty neighbours with Float off too, under all
+  three Ellipsis choices; beside a filled cell it follows Ellipsis, Float on or off. When the
+  text is still too wide for its cell and the empty ones, "###" fills all of them with # signs.
+  Text with spaces stayed on one line in rows of the standard height with Wrap Text on.
+- *Running on when centred or right-aligned* (captures of 2026-12-24 in
+  `re-workspace/scratch/t59-cells/review4/`, "###", columns of width 6; set by the theme property
+  Alignment.Horizontal, where 0 is right, 1 left, 2 centre and the other values tried, 3, 4, 5, 6
+  and 8, draw text as left). The text takes whole empty cells to the right until it fits, never
+  cells to the left, and is centred or right-aligned in that span. Where a filled cell or the
+  sheet's last column ends the span before the text fits, the span is # signs, even with an empty
+  cell on the left.
+- *Running on under a selection and with a fill* (screen captures of 2026-12-24, columns of width 6,
+  in `re-workspace/scratch/t59-cells/review3/`). With one cell of the text's column selected, its
+  whole column or the neighbour column, the text runs on as without a selection, in the selection's
+  inverted colours over the selected cells; a dragged block was not captured. A cell with a fill and
+  a text colour (one case) and one with a fill alone (one case) run on too, and the fill goes with
+  the text over the cells it reaches. In Argos the selected cells keep the selection's black with
+  the text in white, where Origin also inverts the fill (cyan shows red). A fill set by script on an
+  empty neighbour did not show in two captures and the text ran on over it (the fill was not read
+  back); in Argos a filled empty cell still stops the text.
+- *Disable Editing.* Typing, double click and type, and F2 and type leave the value. Delete,
+  Ctrl+V, Delete of a block and a LabTalk assignment change it.
+- *Format/Display/Digits of one cell.* They change what the cell draws, not the column, and not
+  what `cell(i,j)$` returns. In Argos a missing or empty cell reads with its own format as it does
+  without one (the sheet's missing-as-blank rule in the grid, print and image); Origin was not
+  measured with a formatted missing cell.
+- *Category default against manual format.* A manual cell or label format (face, size, colour,
+  property by property) is over the Data, Column Labels and Long Name categories, whichever was
+  set first; a named label category is over Column Labels.
+- *Manual against conditional.* Origin's menu files on this machine list no conditional-format
+  command, so the native order (text colour included) could not be measured here.
+- *Colors dialog, Custom tab* (40 typed HSL triples and 22 typed RGB colours, 34 of them not
+  used to find the rule; all match). The six fields run 0..255, take digits only (a minus sign
+  is ignored) and show a larger number as 255. HSL to RGB: each of H, S, L counts as
+  `min(v + 0.5, 255) / 255` (saturation 0 is a gray of L), standard HSL, and each channel is
+  `floor(v * 255)`. RGB to HSL is standard HSL of `x / 255` times 255, rounded; a gray has hue 0
+  and saturation 0. Raw captures are local in `re-workspace/scratch/t59-cells/`.
+- *RGB values above 255* (8 sequences used to find the rule, 14 held out; all match, a leading
+  zero in one of the first held-out ones having refined it). After each key, a field whose text is
+  not the plain number from 0 to 255 is rewritten (no leading zeros, 255 for more) and the caret
+  goes to the start. A number above 255 still gives the colour n mod 256 while the field shows
+  255 (10, 20, 300 is (10,20,44), and the HSL fields follow that colour), until another field is
+  changed, when the shown 255 counts. An HSL field takes the 255 it shows (Luminance 500 and
+  3001 give white, Hue 300 and Saturation 300 act as 255). So "007" typed into a field reads 70.
+
+Argos's Format Cells has Rich Text, Float, Disable Editing, Ellipsis and Display/Digits in that
+order, greys Allow Enter, Wrap Text, Dynamic Merge and Format, keeps Bold, Italic, Underline,
+Horizontal and Clear Formats as its own additions, and takes sizes 1..255 (0 is "Default").
+Known differences: Display has no Custom; Decimal:1,000 takes only a number of places; a date,
+time, month or weekday column keeps its own format (Origin showed 2.46E+06 for a numeric per-cell
+format on a date, which is not copied); Ellipsis "..." is the plain cut Argos had before; an
+unset Ellipsis draws # in the grid only, not in print, image or plot-sheet output. In the grid,
+an unset or "###" Ellipsis follows the running-on rules above (text runs on with Set Data Style >
+Float off as well; numbers never). "..." and None keep Argos's earlier behaviour, however the text
+is aligned: it runs on only with Float. Left-aligned running text also stops at the window's edge
+in Argos. Wrap Text in Argos puts text on several lines (T753).
+
 Origin 2016 worksheet-toolbar measurements (Windows, 2026-11-15, synthetic two-column
 worksheet): selecting A1 shows Default: Arial and 9 pt. Bold and Italic change only A1; choosing
 Times New Roman changes that cell's glyph family. Opening the font-colour palette and choosing
@@ -714,8 +789,8 @@ undo step, leaving values and number formats untouched. Mixed family/size fields
 Bold/Italic/Underline use the first displayed selected cell's state (mixed Underline is Argos's
 existing toolbar policy; its mixed state was not separately measured). Selecting another cell, sheet or
 workbook, editing a cell, or changing the document makes an older toolbar request inert.
-Whole columns include future rows and keep compact format ranges. Size accepts 4..96 pt (0
-restores the default); these bounds remain Argos's existing policy, not a measured Origin limit.
+Whole columns include future rows and keep compact format ranges. Size accepts 1..255 pt (0
+restores the default).
 Worksheet size-step controls stay disabled as observed; graph controls keep their own behaviour.
 
 Further Origin 2016 measurements (Windows, 2026-11-16, synthetic cells): the U button and
@@ -770,9 +845,9 @@ not a fresh Native field-bound or HSL-edit measurement. The conversion follows t
 
 The worksheet Font Color and Fill Color **Custom...** dialogs retain their RGB and
 HTML fields and add Hue, Saturation and Luminance fields. Argos accepts whole numbers
-0..255, rounds the conversion to opaque RGB bytes, wraps hue 255 to hue 0 and seeds hue
-0 from gray RGB. These input bounds, rounding, achromatic choice and compact layout are
-explicit Argos policies; exact Native HSL mutation and edge behaviour remain unmeasured.
+0..255 and converts as measured on 2026-12-23 (top of this section). In the two worksheet
+choosers and Format Cells the fields behave as Origin's do above 255 (top of this section). The compact layout is
+Argos's own.
 The last edited valid RGB, HTML or HSL form updates the other forms. An invalid active
 draft disables OK, Enter and Add to Custom; a valid edit in another form or a saved
 colour recovers the draft. A saved colour resets all three forms. Merely displaying
@@ -1016,9 +1091,10 @@ insert/delete, and survive project saves and OPJ companions. Bare legacy OPJ sav
 omission. Explicit row heights and fitted sheet dimensions override these minimums. Label rows
 retain derived heights, and category-default edits do not create new minimums.
 Printed sheets and worksheet images use the same resolved styles,
-font metrics and enlarged rows; their existing 8 pt default scales explicit sizes by 8/9.
-Printing retains its existing omission of label rows with no text, including empty styled labels;
-native printed-layout and range rules remain T27 work.
+font metrics and enlarged rows. Worksheet images keep the 8 pt default, which scales explicit sizes
+by 8/9; printed sheets use 9 pt (graphing.md 19.8), so explicit sizes print as set. Printing keeps the
+label rows the sheet shows, empty ones too (graphing.md 19.8); worksheet pictures omit label rows with
+no text, including empty styled labels; native printed-layout and range rules remain T27 work.
 
 **Origin's dialogs (measured 2026-11-16).** F4 opens Worksheet Properties, with View, Size,
 Format, Miscellaneous, Print/Export and Script tabs (the printing/script tabs were not inspected).
@@ -1401,10 +1477,13 @@ Style"; off by default, as measured); a cell with it on draws Origin's label mar
 `\u()`, `\s()`, `\+()`, `\-()`, `\g()`, `\pN()`, `\f:Name()`, `\cN()`, ...) as styled text in its own font,
 size and colour on screen, while editing shows the typed text; print and image
 export draw it too (T754, below). Float works since T214 (2026-11-20, not measured): the same kind of ticked switch (off by
-default, as measured); left-aligned text (text cells, or any cell aligned left) that is wider than its
-cell runs on over the cells to its right while they are empty (no text or number, no graph, picture,
+default, as measured); text that is wider than its cell (and a number only when aligned left, with
+Ellipsis "..." or None) runs on over the cells to its right while they are empty (no text or number, no graph, picture,
 sparkline or arrow) and visible, up to the first one that is not; hidden columns are skipped. Wrap Text
-works since T753 (2026-12-22, not measured), see below. The earlier Default entry
+works since T753 (2026-12-22, not measured), see below. The rules measured for the grid (Ellipsis, running on without
+Float, centred and right-aligned text) are not in print and image export yet: those follow T754 below.
+Neither is the grid's running on of a cell with both a fill and a text colour (print and pictures cut it
+at its own cell), and in print a fill stays on its own cell instead of going with the text. The earlier Default entry
 was a placeholder, not an Origin measurement. The [Origin 2016 training manual](https://blog.originlab.com/ftp/dist/Origin_2016_Intermediate_Training_Manual.pdf)
 also uses Set Data Style > Rich Text for report cells. Raw captures and control lists stay local in
 `re-workspace/scratch/t59-worksheet-dialog/`; delayed initial dialog captures and the misleadingly
@@ -1427,7 +1506,7 @@ cell's height to see the effect
   line. Lines keep 4 px from both sides and follow the cell's alignment. While a cell is edited its text is
   one line.
 - **What does not show is marked.** The last line ends in "…" when more text follows, and so does a word
-  wider than the cell, as text cut in a one-line cell does: "-5 to 5" never reads as "-5".
+  wider than the cell, as a one-line cell with Ellipsis "..." does: "-5 to 5" never reads as "-5".
 - **Row height.** The switch never changes a row's height; the status bar then names Worksheet Properties >
   Miscellaneous > Resize Cells to Fit Content. That command gives a wrapped cell the height of its lines.
   A column with wrapped text keeps at least its present width: it grows only for its other cells, its
@@ -1436,37 +1515,40 @@ cell's height to see the effect
   of its own would read as another number.
 - **Float.** Wrap Text wins when both are on: OriginLab documents no order for the two. Float stays set.
   Until this task Float set its switch but the text was still cut at its own cell. It now runs on, and ends
-  in "…" where the room is used up: at a cell that is not empty, has a fill, is in the selected block or is
-  being edited, at the edge of the window, and at the last frozen column once the sheet is scrolled. A cell
-  that is selected in a block, or has both a fill and a text colour, does not float.
-- **Clear Formats** takes the switch off, as it does Rich Text and Float. The Format Cells window has none of
-  the three.
+  where the room is used up (in "…" with Ellipsis "..." or None, in # signs otherwise; T59): at a cell that is not empty, has a fill or is
+  being edited, at the edge of the window (left-aligned text), and at the last frozen column once the sheet is scrolled. A
+  selection does not stop it, and a cell's own fill goes with its text (T59, Running on under a
+  selection and with a fill).
+- **Clear Formats** takes the switch off, as it does Rich Text and Float. The Format Cells window has Rich
+  Text and Float (T59) and greys Wrap Text.
 - **Excel.** Export writes the cell's `wrapText` alignment. Excel import reads no cell formats.
 - Print and worksheet image export show the lines too (T754, next paragraph).
 
 **Print and worksheet images (T754, 2026-12-22, not measured).** Print, Print Preview, the PDF of a sheet, every
 format of Export > Worksheet as Image (whole sheet and selection) and a worksheet on a layout page draw the
 three switches by the rules above; line breaks, "…" and the room of floating text come from the same code
-(`argos_core::cell_text`). How Origin prints such cells is unknown; all of this is Argos's choice:
+(`argos_core::cell_text`). Origin prints a plain cell that does not fit as `########` (graphing.md 19.8);
+Argos knowingly differs. Wrapped, floating and rich cells were not measured; all of this is Argos's choice:
 
 - **Lines need not end at the same words as on screen.** The rules are the same, but the print has its own
-  fonts and proportions (8 pt type in columns of 50 pt), so a line can hold a word more or less.
+  fonts and proportions (printed sheets 9 pt in columns of 50.25 pt, graphing.md 19.8; pictures 8 pt in
+  50 pt; layout pages 9 pt in 50.4 pt), so a line can hold a word more or less.
 - **Row height.** A printed row is as high as before: 12 pt, more for larger type in Format Cells, or 0.75 pt for
   each pixel of a height set for the row, by Resize Cells to Fit Content or the mouse (T819). Neither the switches nor
   `\pN()` markup make it higher. The text shows as many whole lines as that takes, centred in height, and at
   least one; type larger than the row is clipped to the cell, as in the grid. A fraction (`\fr()`) is up to 1 pt
   higher than a row of the usual height; it starts at the cell's top edge and is not clipped. Since T819 text
-  without a switch and the row number are clipped too in a row with a low height of its own; they were left out.
-- **What does not show is marked** with "…", in cells with and without a switch and in column heads, labels, the
-  names of the label rows and row numbers. A number of a column of the usual width is cut like that, too:
+  without a switch (and on a layout page the row number) is clipped too in a row with a low height of its own; it was
+  left out.
+- **What does not show is marked** with "…", in cells with and without a switch and in labels (on a layout
+  page also in column heads, label-row names and row numbers). A number of a column of the usual width is cut like that, too:
   1.23456E-10 never prints as "1.23456E-1". Where not even the mark fits it is clipped to its cell. The grid
-  marks numbers in the same way. Origin documents another way for numbers in the worksheet: rounded for display, then
-  "###" (`workbook-model.md` 6, since 2020b); neither the grid nor the print of
-  Argos does that.
-- **Row numbers.** The column of row numbers is wider, on all pages, when the last printed row has six or more
-  digits; up to row 99,999 it is 30 pt as before. It is also wider when label rows with a longer name are
-  printed, so that "Long Name" and "Comments" are whole (they were cut to "Long" and "Comm"). A parameter's
-  name is cut at 75 pt. Argos's choice.
+  draws # signs instead for an unset or "###" Ellipsis (T59); its ellipsis is for Ellipsis "..." and wrapped
+  cells. Origin documents another way for numbers in the worksheet: rounded for display, then
+  "###" (`workbook-model.md` 6, since 2020b); the print of Argos does not do
+  that, and the grid draws # signs without rounding first.
+- **Row numbers.** Printed sheets (graphing.md 19.8) and pictures have no column heads, row numbers or
+  label-row names; only a worksheet on a layout page draws them.
 - **Larger than the page.** In a column wider or a row higher than the printed area, text uses the part of the cell
   that is on the page and is marked there, a number at the right included. The rest of such a cell is not
   continued on another page. A picture has no page and shows the whole cell.
@@ -1623,16 +1705,50 @@ Origin 2016 (scripted clicks and pictures, scratch `re-workspace/scratch/t60/zoo
   changes nothing.
 - View > Zoom All: corrected in graphing 23.1 (a zoom of the active graph so that all objects, also those outside the page, fit; the "Hit ESC" reminder belongs to Full Screen).
 
+Scroll range and the wheel (T65, measured 2026-12-13, Origin, evidence kept local only (not committed) in the main checkout at
+`<repo root>/re-workspace/scratch/t65-scroll/` (absent from other worktrees), runs `f` to `j`, `s1`
+to `s10` and the bar screenshots; a graph window of about 472 x 307 px with the page fitted by height
+at the page's own shape, 400 x 307 px, aspect 1.30 (not 4:3), and again maximised):
+- **No margin round the page at 100 %.** The fitted page sits flush at the top left of the window
+  (400 x 307 px of 472 x 307; the rest of the window is grey, on the right here and below for a
+  window taller than the page). No scroll bars at 25 to 100 %. Below 100 % the page is centred in
+  that same fitted box (50 %: 200 x 153 px, 100 px from the left and 77 px from the top, as the
+  centring of a 400 x 307 box gives), not in the window.
+- **Bars appear above 100 %** (125, 150, 200, 300, 400, 800 % all show both) and take 17 px of the
+  window, so the page grows from the 100 % fit (400 px wide) to `zoom x` the fit of the window
+  without the bars (377 x 290 px): the page at 200 % is 754 px wide, not 800.
+- **Thumb length is 1/zoom of the track, exactly, on both axes** (track 259 px vertical, 440 px
+  horizontal: thumbs 207/352 at 125 %, 173/293 at 150 %, 130/220 at 200 %, 86/147 at 300 %,
+  65/110 at 400 %, 32/55 at 800 %). So the scrollable extent is `zoom x` the fitted page and the
+  view is one fitted page.
+- **Scroll range per axis: `(zoom - 1) x fitted page`.** At the top left the page starts flush; at the
+  bottom right the page's far edge rests where the fitted page's far edge was (the bottom at the
+  window's bottom; the right edge 377 px from the left at both 200 and 400 %, leaving 95 px of grey
+  on the right). So the only "extra margin" is the grey of the fit box (window shape against page
+  shape); nothing is added round the page.
+- **Mouse wheel without the Zoom-Panning tool** scrolls a zoomed page vertically: one wheel message
+  moves it a tenth of the fitted page's height whatever the delta (a delta of 120, 360 and 720 all
+  gave one step; 29 px in the 290 px high window at 200 % and at 400 %, 58 px with the window
+  maximised, 587 px of client height). Down is page down. A sideways (tilt) wheel did nothing.
+  Shift+wheel and Ctrl+wheel could not be sent by the script and were not measured.
+- **Zoom-Panning tool drags are not held to that range**: the page followed drags until the whole
+  window was grey (bars stuck at their ends). Argos does not copy this: its pan stops where the
+  scroll range ends, so the page cannot be lost.
+
 Argos (`crates/app/src/graph_zoom.rs`, `graph_view.rs`): the same Zoom In mode (one click, x2,
 re-centred, up to 3200 %), Zoom Out by halves to 25 %, Whole Page, the Zoom-Panning tool (drag, +/-
 x1.25/x0.85 about the middle, arrows 2 pt, wheel x1.25/x0.85 a notch about the pointer: the wheel's
 factor and anchor are Argos's choice) on the Tools bar, manual scroll bars, and, without the tool,
-the wheel scrolling a zoomed page (Shift+wheel sideways) and Ctrl+wheel zooming about the pointer
-(Argos's choices: Origin's wheel without the tool was not measured). Zoom is per window, screen-only
-and not saved; every click, drag and hit-test goes through the zoomed transform. The page raster is
-capped at 4096 px a side (the texture is stretched beyond that). Origin's additional scroll
-margin remains open. Zoom All and the Tools-bar
-Scale In/Scale Out are T69 (graphing 23, built).
+the wheel scrolling a zoomed page by a tenth of the fitted page's height per wheel event (Shift+wheel
+sideways and Ctrl+wheel zooming about the pointer are Argos's choices, not measured). The page is
+laid out as Origin: the fitted page flush at the top left of the content area (inside Argos's
+12 pt border; Origin has none), pages below 100 % centred in the fitted box, and above 100 % a
+scroll range of `(zoom - 1) x fitted page` per axis with a thumb `1/zoom` of the track and the bars
+shown only above 100 %. Argos's bars are drawn over the window edge and do not shrink the fit
+(Origin's take 17 px and make the page jump from 400 to 377 px at the first zoom step). Zoom is per
+window, screen-only and not saved; every click, drag and hit-test goes through the zoomed
+transform. The page raster is capped at 4096 px a side (the texture is stretched beyond that).
+Zoom All and the Tools-bar Scale In/Scale Out are T69 (graphing 23, built).
 
 The Standard toolbar shows the active graph's actual zoom rounded to a whole percent and
 offers the five measured presets. Type a whole number with an optional `%` and press Enter.

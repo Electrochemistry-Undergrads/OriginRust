@@ -1,0 +1,517 @@
+{
+ "suite": "smooth",
+ "about": "smooth (Origin): adjacent averaging, Savitzky-Golay and percentile filter, every boundary condition, missing values. Port of tools/origin-ref/smooth-suite1.labtalk.txt and origin_smooth.rs: the input is x = 0.1 i (i = 0..100), y = sin x + 0.3 cos 7x + 0.05 x^2; the old test compared 18 sample rows of each column, now the whole column is compared. Tolerance as before, 1e-10 relative to max(1, |y|) (here abs 1e-10 plus rel 1e-10). The three `nan` cases use y with row 20 missing. The four fft cases are the fft columns of the same script (the old test did not check them).",
+ "profiles": {
+  "smooth": {
+   "origin": [
+    "smooth iy:=col({y}) {opts} oy:=col(3);"
+   ],
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "y": {
+     "col": 2,
+     "row": 0,
+     "n": "n"
+    }
+   }
+  },
+  "smooth_xy": {
+   "origin": [
+    "smooth iy:=(col({x}),col({y})) {opts} oy:=col(3);"
+   ],
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "y": {
+     "col": 2,
+     "row": 0,
+     "n": "n"
+    }
+   }
+  }
+ },
+ "books": {
+  "s1": {
+   "A": {
+    "expr": "i*0.1",
+    "i": [
+     0,
+     100
+    ]
+   },
+   "B": {
+    "expr": "(lambda x: sin(x)+0.3*cos(7.0*x)+0.05*x*x)(i*0.1)",
+    "i": [
+     0,
+     100
+    ]
+   }
+  },
+  "s1nan": {
+   "A": {
+    "expr": "i*0.1",
+    "i": [
+     0,
+     100
+    ]
+   },
+   "B": {
+    "expr": "None if i==19 else (lambda x: sin(x)+0.3*cos(7.0*x)+0.05*x*x)(i*0.1)",
+    "i": [
+     0,
+     100
+    ]
+   }
+  }
+ },
+ "cases": [
+  {
+   "id": "aav5",
+   "tool": "smooth",
+   "book": "s1",
+   "args": {
+    "y": "B",
+    "n": 101,
+    "opts": "method:=aav npts:=5"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "aav6",
+   "tool": "smooth",
+   "book": "s1",
+   "args": {
+    "y": "B",
+    "n": 101,
+    "opts": "method:=aav npts:=6"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "aav5w",
+   "tool": "smooth",
+   "book": "s1",
+   "args": {
+    "y": "B",
+    "n": 101,
+    "opts": "method:=aav npts:=5 weight:=1"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "aav5r",
+   "tool": "smooth",
+   "book": "s1",
+   "args": {
+    "y": "B",
+    "n": 101,
+    "opts": "method:=aav npts:=5 boundary:=reflect"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "aav5rp",
+   "tool": "smooth",
+   "book": "s1",
+   "args": {
+    "y": "B",
+    "n": 101,
+    "opts": "method:=aav npts:=5 boundary:=repeat"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "aav5p",
+   "tool": "smooth",
+   "book": "s1",
+   "args": {
+    "y": "B",
+    "n": 101,
+    "opts": "method:=aav npts:=5 boundary:=periodic"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "aav5e",
+   "tool": "smooth",
+   "book": "s1",
+   "args": {
+    "y": "B",
+    "n": 101,
+    "opts": "method:=aav npts:=5 boundary:=extrap"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "aav7wr",
+   "tool": "smooth",
+   "book": "s1",
+   "args": {
+    "y": "B",
+    "n": 101,
+    "opts": "method:=aav npts:=7 weight:=1 boundary:=reflect"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "sg_def",
+   "tool": "smooth",
+   "book": "s1",
+   "args": {
+    "y": "B",
+    "n": 101,
+    "opts": "method:=sg"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "sg93",
+   "tool": "smooth",
+   "book": "s1",
+   "args": {
+    "y": "B",
+    "n": 101,
+    "opts": "method:=sg npts:=9 polyorder:=3"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "sg93r",
+   "tool": "smooth",
+   "book": "s1",
+   "args": {
+    "y": "B",
+    "n": 101,
+    "opts": "method:=sg npts:=9 polyorder:=3 boundary:=reflect"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "sg93rp",
+   "tool": "smooth",
+   "book": "s1",
+   "args": {
+    "y": "B",
+    "n": 101,
+    "opts": "method:=sg npts:=9 polyorder:=3 boundary:=repeat"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "sg93p",
+   "tool": "smooth",
+   "book": "s1",
+   "args": {
+    "y": "B",
+    "n": 101,
+    "opts": "method:=sg npts:=9 polyorder:=3 boundary:=periodic"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "sg93e",
+   "tool": "smooth",
+   "book": "s1",
+   "args": {
+    "y": "B",
+    "n": 101,
+    "opts": "method:=sg npts:=9 polyorder:=3 boundary:=extrap"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "sg72",
+   "tool": "smooth",
+   "book": "s1",
+   "args": {
+    "y": "B",
+    "n": 101,
+    "opts": "method:=sg npts:=7 polyorder:=2"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "sg62",
+   "tool": "smooth",
+   "book": "s1",
+   "args": {
+    "y": "B",
+    "n": 101,
+    "opts": "method:=sg npts:=6 polyorder:=2"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "pf5",
+   "tool": "smooth",
+   "book": "s1",
+   "args": {
+    "y": "B",
+    "n": 101,
+    "opts": "method:=pf npts:=5 percent:=50"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "pf7",
+   "tool": "smooth",
+   "book": "s1",
+   "args": {
+    "y": "B",
+    "n": 101,
+    "opts": "method:=pf npts:=7 percent:=70"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "pf5r",
+   "tool": "smooth",
+   "book": "s1",
+   "args": {
+    "y": "B",
+    "n": 101,
+    "opts": "method:=pf npts:=5 percent:=50 boundary:=reflect"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "pf6",
+   "tool": "smooth",
+   "book": "s1",
+   "args": {
+    "y": "B",
+    "n": 101,
+    "opts": "method:=pf npts:=6 percent:=25"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "aav5nan",
+   "tool": "smooth",
+   "book": "s1nan",
+   "args": {
+    "y": "B",
+    "n": 101,
+    "opts": "method:=aav npts:=5"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "sgnan",
+   "tool": "smooth",
+   "book": "s1nan",
+   "args": {
+    "y": "B",
+    "n": 101,
+    "opts": "method:=sg npts:=5 polyorder:=2"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "pfnan",
+   "tool": "smooth",
+   "book": "s1nan",
+   "args": {
+    "y": "B",
+    "n": 101,
+    "opts": "method:=pf npts:=5 percent:=50"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "fft10",
+   "tool": "smooth",
+   "book": "s1",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 101,
+    "opts": "method:=fft npts:=10"
+   },
+   "note": "not in the old test; the column of smooth-suite1 (npts 0 is the script's own extra)",
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "fft25",
+   "tool": "smooth",
+   "book": "s1",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 101,
+    "opts": "method:=fft npts:=25"
+   },
+   "note": "not in the old test; the column of smooth-suite1 (npts 0 is the script's own extra)",
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "fft5",
+   "tool": "smooth",
+   "book": "s1",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 101,
+    "opts": "method:=fft npts:=5"
+   },
+   "note": "not in the old test; the column of smooth-suite1 (npts 0 is the script's own extra)",
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   }
+  },
+  {
+   "id": "fft0",
+   "tool": "smooth",
+   "book": "s1",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 101,
+    "opts": "method:=fft npts:=0"
+   },
+   "note": "npts 0 is the script's own extra; Origin's column differs from Argos's (see known)",
+   "tol": {
+    "y": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    }
+   },
+   "known": {
+    "y": "npts:=0 (an extra of smooth-suite1; the old test never checked it): Origin returns a strongly smoothed curve (y[0] -0.1411, y[100] 3.8896), Argos takes it as an unlimited cutoff and keeps every bin but the Nyquist one (y[0] 0.3556). What cutoff Origin uses for npts 0 was not measured."
+   }
+  }
+ ]
+}

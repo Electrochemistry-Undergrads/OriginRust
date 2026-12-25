@@ -65,7 +65,7 @@ How to read the table: Origin groups the folders as Data Exploration, Data Manip
 | m2w | Data Manipulation/Gridding | XYZ gridding or worksheet/matrix conversion | P2 |
 | r2m | Data Manipulation/Gridding | XYZ gridding or worksheet/matrix conversion | P2 |
 | w2m | Data Manipulation/Gridding | XYZ gridding or worksheet/matrix conversion | P2 |
-| wexpand2m | Data Manipulation/Gridding | XYZ gridding or worksheet/matrix conversion (done, T818, not measured) | P2 |
+| wexpand2m | Data Manipulation/Gridding | XYZ gridding or worksheet/matrix conversion (done, T818) | P2 |
 | xyz_regular | Data Manipulation/Gridding | XYZ gridding or worksheet/matrix conversion | P2 |
 | xyz_renka | Data Manipulation/Gridding | XYZ gridding or worksheet/matrix conversion | P2 |
 | xyz_renka_nag | Data Manipulation/Gridding | XYZ gridding or worksheet/matrix conversion | P2 |

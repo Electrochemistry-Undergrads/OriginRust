@@ -11,8 +11,11 @@
 //! and sorts move the spans with the cells (like cell notes), column deletes drop ids.
 
 use crate::color::Color;
+use crate::column::{Column, ColumnData};
 use crate::condformat::CellStyle;
+use crate::format::NumberFormat;
 use crate::ids::ColumnId;
+use crate::sheet_view::SheetView;
 use crate::worksheet::Worksheet;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -26,6 +29,18 @@ pub enum HAlign {
     Left,
     Center,
     Right,
+}
+
+/// Format Cells > Ellipsis: how one line of data text that does not fit its cell is shown.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Ellipsis {
+    /// Cut off at the edge of the cell.
+    None,
+    /// Cut off and ended with "...".
+    Dots,
+    /// The cell is filled with "#" signs: Origin's default for data cells, numbers and text.
+    #[default]
+    Hashes,
 }
 
 /// The look of a cell; `None` leaves that property to earlier ranges or to the default.
@@ -60,6 +75,17 @@ pub struct CellFormat {
     /// cell. Unset is one line, so sheets made before this switch look as they did. Numbers never wrap.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wrap: Option<bool>,
+    /// Format Cells > Disable Editing: typing and the cell editor leave the cell alone. Paste,
+    /// Delete and scripts still change it, as in Origin.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub read_only: Option<bool>,
+    /// Format Cells > Ellipsis.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ellipsis: Option<Ellipsis>,
+    /// Format Cells > Format/Display/Digits: how this cell shows its number, over the column's
+    /// format. It has no effect in a date, time, month or weekday column, nor on a text cell.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub number: Option<NumberFormat>,
 }
 
 impl CellFormat {
@@ -72,7 +98,10 @@ impl CellFormat {
         macro_rules! take {
             ($($f:ident),*) => {$(if over.$f.is_some() { self.$f = over.$f.clone(); })*};
         }
-        take!(bold, italic, underline, font, size_pt, text_color, fill, h_align, rich_text, float, wrap);
+        take!(
+            bold, italic, underline, font, size_pt, text_color, fill, h_align, rich_text, float, wrap, read_only,
+            ellipsis, number
+        );
     }
 
     /// [`CellFormat::merge`] without cloning the font name (the caller borrows it instead).
@@ -80,7 +109,10 @@ impl CellFormat {
         macro_rules! take {
             ($($f:ident),*) => {$(if over.$f.is_some() { self.$f = over.$f.clone(); })*};
         }
-        take!(bold, italic, underline, size_pt, text_color, fill, h_align, rich_text, float, wrap);
+        take!(
+            bold, italic, underline, size_pt, text_color, fill, h_align, rich_text, float, wrap, read_only, ellipsis,
+            number
+        );
     }
 
     /// Unsets every property that `by` sets (the earlier range no longer matters for them).
@@ -88,14 +120,19 @@ impl CellFormat {
         macro_rules! drop {
             ($($f:ident),*) => {$(if by.$f.is_some() { self.$f = None; })*};
         }
-        drop!(bold, italic, underline, font, size_pt, text_color, fill, h_align, rich_text, float, wrap);
+        drop!(
+            bold, italic, underline, font, size_pt, text_color, fill, h_align, rich_text, float, wrap, read_only,
+            ellipsis, number
+        );
     }
 }
 
 /// The smallest and largest cell font size drawn, in points. The grid, the print and the image
 /// export all clamp to it, so a size outside it looks the same everywhere.
-pub const MIN_CELL_PT: f32 = 4.0;
-pub const MAX_CELL_PT: f32 = 96.0;
+/// Origin's Format Cells takes a size of 1 to 255 points; another entry goes back to what was
+/// there (measured 2026-12-23).
+pub const MIN_CELL_PT: f32 = 1.0;
+pub const MAX_CELL_PT: f32 = 255.0;
 
 /// A cell font size as drawn: within [`MIN_CELL_PT`], [`MAX_CELL_PT`].
 pub fn clamp_cell_pt(pt: f32) -> f32 {
@@ -119,6 +156,8 @@ pub enum LabelKind {
     Sparklines,
     /// The Categories row (T187).
     Categories,
+    /// The Filter row (T92).
+    Filter,
 }
 
 impl LabelKind {
@@ -323,9 +362,36 @@ pub struct ResolvedStyle<'a> {
     pub float: bool,
     /// Set Data Style > Wrap Text (T753).
     pub wrap: bool,
+    /// Format Cells > Disable Editing.
+    pub read_only: bool,
+    /// Format Cells > Ellipsis.
+    pub ellipsis: Ellipsis,
+    /// The cell's own number format, over its column's.
+    pub number: Option<NumberFormat>,
 }
 
 impl ResolvedStyle<'_> {
+    /// The text of a data cell as the sheet shows it: in the cell's own number format when it has
+    /// one, and a missing value blank where the view (or `blank_by_default`) says so.
+    pub fn data_text(&self, view: &SheetView, column: &Column, row: usize, blank_by_default: bool) -> String {
+        view.data_text_as(column, row, self.own_number(column, row).unwrap_or(column.format), blank_by_default)
+    }
+
+    /// The number format of this cell's own, when its column and content take one.
+    pub fn own_number(&self, column: &Column, row: usize) -> Option<NumberFormat> {
+        let format = self.number?;
+        let column_takes_it = !column.format.is_date_time()
+            && !matches!(column.format, NumberFormat::Month(_) | NumberFormat::Weekday(_));
+        let number = match &column.data {
+            ColumnData::Numeric(v) => row < v.len(),
+            ColumnData::Text(_) => false,
+            ColumnData::Mixed { numbers, .. } => {
+                column.data.text_cell(row).is_none() && !column.data.is_empty_cell(row) && row < numbers.len()
+            }
+        };
+        (column_takes_it && number).then_some(format)
+    }
+
     /// True when nothing differs from an unformatted cell.
     pub fn is_default(&self) -> bool {
         *self == ResolvedStyle::default()
@@ -501,6 +567,9 @@ fn finish<'a>(f: &CellFormat, font: Option<&'a str>, colors: CategoryColors) -> 
         rich_text: f.rich_text.unwrap_or(false),
         float: f.float.unwrap_or(false),
         wrap: f.wrap.unwrap_or(false),
+        read_only: f.read_only.unwrap_or(false),
+        ellipsis: f.ellipsis.unwrap_or_default(),
+        number: f.number,
     }
 }
 
@@ -1529,6 +1598,83 @@ mod tests {
         let on: Vec<bool> = (0..3).map(|r| index.resolve(&s, ColumnId(1), r).rich_text).collect();
         assert_eq!(on, [true, false, true]);
     }
+    #[test]
+    fn format_cells_text_controls_and_number_format_merge_save_and_clear() {
+        let mut s = Worksheet::new("S");
+        let mut column = crate::column::Column::new(
+            ColumnId(1),
+            "A",
+            crate::column::Designation::Y,
+            crate::column::ColumnData::numeric(vec![1234.5678; 3]),
+        );
+        column.format = NumberFormat::Decimal(2);
+        s.columns.push(column);
+        let cells = |rows: (usize, Option<usize>)| FormatTarget::Cells { columns: vec![ColumnId(1)], rows: Some(rows) };
+        // The text in the cell's own format; `None` when the cell reads as its column shows it.
+        let shown = |s: &Worksheet, row| {
+            let style = s.cell_format_at(ColumnId(1), row);
+            style.own_number(&s.columns[0], row).map(|_| style.data_text(&s.view, &s.columns[0], row, false))
+        };
+        let plain = s.cell_format_at(ColumnId(1), 0);
+        assert!(!plain.read_only && plain.ellipsis == Ellipsis::Hashes && plain.number.is_none());
+        s.apply_cell_format(
+            cells((0, Some(1))),
+            CellFormat {
+                read_only: Some(true),
+                ellipsis: Some(Ellipsis::Dots),
+                number: Some(NumberFormat::Scientific(2)),
+                ..CellFormat::default()
+            },
+        );
+        s.apply_cell_format(
+            cells((1, Some(1))),
+            CellFormat { number: Some(NumberFormat::General), ..CellFormat::default() },
+        );
+        assert_eq!(shown(&s, 0).as_deref(), Some("1.23E+03"));
+        assert_eq!(shown(&s, 1).as_deref(), Some("1234.5678"), "General over a Decimal(2) column");
+        assert_eq!(shown(&s, 2), None, "the column's own format");
+        assert!(s.cell_format_at(ColumnId(1), 1).read_only, "the other switches stay");
+        let saved: Worksheet = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+        assert_eq!(saved.cell_formats, s.cell_formats);
+        assert_eq!(s.columns[0].numeric().unwrap(), &[1234.5678; 3], "values are not touched");
+        s.clear_cell_formats(&cells((0, None)));
+        assert!(s.cell_formats.is_empty());
+
+        // A date column keeps its own format.
+        s.columns[0].format = NumberFormat::Date(Default::default());
+        s.apply_cell_format(
+            cells((0, Some(0))),
+            CellFormat { number: Some(NumberFormat::Scientific(2)), ..CellFormat::default() },
+        );
+        assert_eq!(shown(&s, 0), None);
+    }
+
+    #[test]
+    fn a_missing_or_empty_cell_reads_the_same_with_its_own_number_format() {
+        use crate::column::{Column, ColumnData, Designation};
+        let numbers = vec![1.5, f64::NAN, f64::NAN];
+        for data in [
+            ColumnData::numeric(numbers.clone()),
+            ColumnData::mixed_with_blanks(numbers.clone(), [(1, String::new())].into()),
+        ] {
+            let column = Column::new(ColumnId(1), "A", Designation::Y, data);
+            let mut view = SheetView::default();
+            for number in [None, Some(NumberFormat::General), Some(NumberFormat::Decimal(2))] {
+                let style = ResolvedStyle { number, ..ResolvedStyle::default() };
+                for row in 1..4 {
+                    // Blank in the grid, as an unformatted cell; "--" or nothing where it is not.
+                    assert_eq!(style.data_text(&view, &column, row, true), "", "{number:?} row {row}");
+                    assert_eq!(style.data_text(&view, &column, row, false), column.cell_text(row), "{number:?}");
+                }
+                view.show_missing_as_blank = Some(true);
+                assert_eq!(style.data_text(&view, &column, 2, false), "");
+                view.show_missing_as_blank = Some(false);
+                assert_eq!(style.data_text(&view, &column, 2, true), "--");
+                view.show_missing_as_blank = None;
+            }
+        }
+    }
+
     #[test]
     fn wrap_is_a_cell_format_switch_that_is_unset_in_old_sheets() {
         let mut s = Worksheet::new("S");

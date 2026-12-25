@@ -10,7 +10,7 @@ use crate::graph::Plot;
 use crate::ids::{ColumnId, WindowId};
 use crate::project::Project;
 use crate::worksheet::Worksheet;
-use argos_expr::Expr;
+use argos_expr::{ColumnRef, Expr};
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 
@@ -74,6 +74,35 @@ impl Worksheet {
         let f = self.filter.as_ref().filter(|f| f.hides_rows())?;
         Some((0..rows).filter(|r| f.passes(*r)).collect())
     }
+
+    /// The text of the Filter row (T92) under the column at `position`: the condition under the
+    /// columns it reads with `col()` or `wcol()` (under the first column when it reads none),
+    /// with "(OFF)" before it while the filter is disabled, as Origin writes it.
+    pub fn filter_row_text(&self, position: usize) -> String {
+        let Some(f) = &self.filter else { return String::new() };
+        let reads: Vec<usize> = Expr::parse(&f.condition)
+            .map(|e| e.columns().iter().filter_map(|r| self.position_read(r)).collect())
+            .unwrap_or_default();
+        if !(reads.contains(&position) || reads.is_empty() && position == 0) {
+            return String::new();
+        }
+        let off = if f.enabled { "" } else { "(OFF)" };
+        format!("{off}{}", f.condition)
+    }
+
+    /// The position of the column of this sheet that `col(...)` names, as a condition reads it.
+    fn position_read(&self, r: &ColumnRef) -> Option<usize> {
+        let cols = &self.columns;
+        match r {
+            ColumnRef::Short(name) => cols
+                .iter()
+                .position(|c| c.short_name.eq_ignore_ascii_case(name))
+                .or_else(|| cols.iter().position(|c| c.long_name == *name)),
+            ColumnRef::Long(name) => cols.iter().position(|c| c.long_name == *name),
+            ColumnRef::Index(n) => n.checked_sub(1).filter(|i| *i < cols.len()),
+            ColumnRef::Relative(_) | ColumnRef::Scoped { .. } => None,
+        }
+    }
 }
 
 impl Project {
@@ -120,7 +149,9 @@ impl Project {
     }
 
     /// Sets the filter of a sheet to a condition and applies it. Returns the number of rows that
-    /// pass. An existing filter keeps its enabled state turned on.
+    /// pass. An existing filter keeps its enabled state turned on. A sheet that had no filter
+    /// shows its Filter row from now on, as Origin does when a filter is added; changing a
+    /// filter leaves the row as it is.
     pub fn set_row_filter(&mut self, book: WindowId, sheet: usize, condition: &str) -> Result<usize, AnalysisError> {
         let expr = Expr::parse(condition).map_err(|e| AnalysisError::Condition(e.to_string()))?;
         let ws = self.workbook(book).and_then(|b| b.sheets.get(sheet)).ok_or(AnalysisError::NoSuchSheet)?;
@@ -130,6 +161,7 @@ impl Project {
         let keep: Vec<bool> = values.iter().map(|v| *v != 0.0 && !v.is_nan()).collect();
         let kept = keep.iter().filter(|k| **k).count();
         let ws = &mut self.workbook_mut(book).expect("checked above").sheets[sheet];
+        ws.view.filter_row |= ws.filter.is_none();
         ws.filter = Some(RowFilter { condition: condition.trim().to_string(), enabled: true, keep });
         Ok(kept)
     }
@@ -181,6 +213,36 @@ mod tests {
         p.remove_row_filter(book, 0);
         assert!(p.workbook(book).unwrap().sheets[0].filter.is_none());
         assert!(p.set_row_filter(book, 0, "col(A) >").is_err());
+    }
+
+    #[test]
+    fn the_filter_row_shows_with_a_new_filter_and_names_the_condition_under_the_columns_it_reads() {
+        // T92, Origin 2016 (re-workspace/scratch/t92-corner ph, pj, r5-filtered.png).
+        let mut p = Project::new();
+        let book = p.add_workbook("");
+        for _ in 0..3 {
+            p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0, 2.0])).unwrap();
+        }
+        let sheet = |p: &Project| p.workbook(book).unwrap().sheets[0].clone();
+        assert!(!sheet(&p).view.filter_row);
+        assert_eq!(sheet(&p).filter_row_text(0), "");
+        p.set_row_filter(book, 0, "col(B) > 1").unwrap();
+        let s = sheet(&p);
+        assert!(s.view.filter_row, "a new filter shows the row");
+        assert_eq!([0, 1, 2].map(|c| s.filter_row_text(c)), ["", "col(B) > 1", ""]);
+        // Changing and reapplying a filter leave a hidden row hidden; so does removing it.
+        p.workbook_mut(book).unwrap().sheets[0].view.filter_row = false;
+        p.set_row_filter(book, 0, "col(C) > col(1)").unwrap();
+        p.reapply_row_filter(book, 0).unwrap();
+        assert!(!sheet(&p).view.filter_row);
+        assert_eq!([0, 1, 2].map(|c| sheet(&p).filter_row_text(c)), ["col(C) > col(1)", "", "col(C) > col(1)"]);
+        p.workbook_mut(book).unwrap().sheets[0].filter.as_mut().unwrap().enabled = false;
+        assert_eq!(sheet(&p).filter_row_text(2), "(OFF)col(C) > col(1)");
+        p.remove_row_filter(book, 0);
+        assert!(!sheet(&p).view.filter_row && sheet(&p).filter_row_text(2).is_empty());
+        // A condition that reads no column is shown under the first one.
+        p.set_row_filter(book, 0, "i > 1").unwrap();
+        assert_eq!([0, 1].map(|c| sheet(&p).filter_row_text(c)), ["i > 1", ""]);
     }
 
     #[test]

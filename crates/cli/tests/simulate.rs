@@ -150,6 +150,9 @@ fn the_x_of_a_column_is_used_and_the_sheet_goes_into_the_saved_project() {
     let (ok, info, stderr) = argos(&["info", project.to_str().unwrap()]);
     assert!(ok, "{stderr}");
     assert!(info.contains("Simulate1"), "{info}");
+    // A project the command line made says when (Folder Properties' Created and Modified).
+    let root = argos_io::project_file::load(&project).unwrap().root;
+    assert!(root.created.is_some() && root.modified.is_some(), "{root:?}");
 }
 
 #[test]

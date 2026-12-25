@@ -441,7 +441,7 @@ mod tests {
         assert!(s.set_data_font(font.clone()));
         assert!(!s.set_data_font(font));
         let f = s.cell_format_at(ColumnId(1), 0);
-        assert_eq!((f.font, f.size_pt), (Some("Arial"), Some(96.0)));
+        assert_eq!((f.font, f.size_pt), (Some("Arial"), Some(200.0)));
     }
 
     #[test]
@@ -583,6 +583,15 @@ mod tests {
         assert_eq!((manual.size_pt, manual.font, manual.bold), (Some(12.0), Some("Courier New"), true));
         assert_eq!(index.resolve_label(&s, ColumnId(1), &LabelKind::Units).size_pt, Some(24.0));
         assert!(index.resolve_label(&s, ColumnId(1), &LabelKind::Comments).is_default());
+
+        // The other order, category first and manual afterwards, ends the same (T59).
+        let mut t = sheet();
+        t.set_label_font_size(&LabelKind::LongName, 20.0);
+        t.apply_cell_format(
+            FormatTarget::label_rows(vec![ColumnId(1)], vec![LabelKind::LongName]),
+            CellFormat { size_pt: Some(12.0), ..Default::default() },
+        );
+        assert_eq!(t.format_index().resolve_label(&t, ColumnId(1), &LabelKind::LongName).size_pt, Some(12.0));
     }
 
     #[test]
@@ -594,7 +603,7 @@ mod tests {
         assert!(!s.set_label_font_size(&LabelKind::Param("Sample".into()), 18.0));
         assert!(s.font_defaults.is_empty());
         assert!(s.set_label_font_size(&LabelKind::Units, 200.0));
-        assert_eq!(s.font_defaults.label_size(&LabelKind::Units), Some(96.0));
+        assert_eq!(s.font_defaults.label_size(&LabelKind::Units), Some(200.0));
         s.font_defaults.comments_size_pt = Some(-1.0);
         assert_eq!(s.format_index().resolve_label(&s, ColumnId(1), &LabelKind::Comments).size_pt, Some(9.0));
     }

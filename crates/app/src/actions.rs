@@ -75,6 +75,8 @@ pub enum LabelRow {
     Sparklines,
     /// The Categories row (T187): the categories of a categorical column, read-only.
     Categories,
+    /// The Filter row (T92): the worksheet filter's condition, read-only.
+    Filter,
     /// A user parameter row, by name.
     Param(String),
 }
@@ -361,6 +363,17 @@ pub enum Action {
         rect: (f64, f64, f64, f64),
         resize: bool,
     },
+    /// A graph, worksheet or text put on a layout page with a click or a drag (T237): its content
+    /// and rectangle in page fractions.
+    LayoutPlace {
+        layout: WindowId,
+        content: argos_core::layout_page::LayoutContent,
+        rect: (f64, f64, f64, f64),
+    },
+    /// Rotate Page in a layout page's right-click menu (T237): width and height change places (`LayoutPage::rotate`).
+    LayoutRotate {
+        layout: WindowId,
+    },
     /// Delete on a selected layout item (T237 slice 2): one undo step.
     LayoutDeleteItem {
         layout: WindowId,
@@ -371,6 +384,9 @@ pub enum Action {
     LayoutText {
         layout: WindowId,
         index: Option<usize>,
+        /// Where new text goes (page fractions), from the page's right-click menu; `None` waits for
+        /// a click.
+        at: Option<(f64, f64)>,
     },
     /// Layout > Add Rectangle / Ellipse / Line (T237 slice 11): one undo step.
     LayoutAddShape {
@@ -786,6 +802,8 @@ pub enum Action {
     FitOrganizer,
     /// Tools > Import Filters Manager...: the import file types and the saved import settings.
     FilterManager,
+    /// File > Import > Add/Remove File Types...: the Import Menu Customization window.
+    CustomizeImportMenu,
     /// Plot > System Templates...: the window of the built-in templates, for these columns.
     SystemTemplates {
         book: WindowId,
@@ -1389,6 +1407,12 @@ pub enum Action {
         line: usize,
     },
     /// Edits the title of an existing colour or bubble scale.
+    /// Properties of a colour or bubble scale: the Color Scale Control, or Plot Details for a bubble scale.
+    ScaleProperties {
+        graph: WindowId,
+        layer: usize,
+        scale: usize,
+    },
     EditScaleTitle {
         graph: WindowId,
         layer: usize,
@@ -1513,9 +1537,30 @@ pub enum Action {
         graph: WindowId,
         layer: usize,
     },
-    PasteLegendStyles {
+    /// Paste Format To of a legend format onto one axis.
+    PasteLegendAxis {
         graph: WindowId,
         layer: usize,
+        y: bool,
+        kind: argos_core::format_clip::AllKind,
+    },
+    /// The page's Paste Format To > All with a legend format; with an axis format, the kinds that
+    /// change nothing.
+    PasteLegendOntoPage {
+        graph: WindowId,
+        kind: argos_core::format_clip::AllKind,
+    },
+    /// A plot's Paste Format To.
+    PastePlotFormat {
+        graph: WindowId,
+        layer: usize,
+        plot: usize,
+        kind: argos_core::format_clip::AllKind,
+    },
+    /// The page's Paste Format To > All Legends.
+    PasteAllLegends {
+        graph: WindowId,
+        part: argos_core::format_clip::LegendPart,
     },
     /// A legend's Copy Format > Dimensions or All (T179).
     CopyLegendFormat {
@@ -1612,7 +1657,8 @@ pub enum Action {
     /// File > Print...: the graph page through the system print dialog.
     Print(WindowId),
     PrintPreview(WindowId),
-    PageSetup,
+    /// File > Page Setup..., in the form of the active window's kind.
+    PageSetup(crate::dialogs::printing::SetupKind),
     /// Bring a window's tab to the front, reopening it if it was closed.
     Focus(WindowId),
     /// Window > Window Switcher: the switcher stays open until a window is chosen.

@@ -34,7 +34,8 @@ try { $held = $lock.WaitOne([TimeSpan]::FromMinutes(60)) } catch [System.Threadi
 if (-not $held) { throw 'Another Origin reference run held the lock for more than 60 minutes.' }
 $o = $null
 try {
-  $o = New-Object -ComObject Origin.Application
+  . (Join-Path $PSScriptRoot 'origin-start.ps1')
+  $o, $originPid = Start-OwnOrigin
   function Lt([string]$s) { [void]$o.Execute($s) }
   function Var([string]$name) { return $o.LTVar($name) }
   function Str([string]$name) { return $o.LTStr($name) }

@@ -71,7 +71,7 @@ pub(super) fn fitted_sizes(
             {
                 continue;
             }
-            let text = sheet.view.data_text(column, row, true);
+            let text = style.data_text(&sheet.view, column, row, true);
             height = height.max(if text.is_empty() {
                 0.0
             } else if argos_core::cell_text::wraps(&style, column, row) {

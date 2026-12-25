@@ -3,7 +3,10 @@
 **Status:** Find shipped 2026-11-16 (Claude Windows "t30-origin", workbook-model.md 13j). It searches
 graph, book, sheet and column names and labels, data cells and graph text. Origin's double-click
 navigation measured and matched 2026-12-02 (a click selects the row, a double-click goes to the hit's window
-and sheet without selecting a column; workbook-model 13j). Folder info variables remain open.
+and sheet without selecting a column; workbook-model 13j). Folder info variables, the Select Metadata window, window Comments, Categories and Sampling
+Intervals were added 2026-12-23 (workbook-model 13j), and the data-cell and folder double-click measured.
+Open: what Argos has no data for (Info Variables of books, sheets and columns, Parameters, column Filters)
+is greyed.
 
 T407 added Notes windows. On 2026-11-29, this brief added independent Notes metadata and Notes Content
 switches, Notes window comments and cell note hits. The switches follow the checked defaults in the

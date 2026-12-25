@@ -11,13 +11,16 @@
 //! attenuation (default 80 dB), forward-backward filtering (off by default), and the outputs
 //! (SOS matrix, zeros, poles and gain, transfer function coefficients).
 //!
-//! Argos's choices, unmeasured (Origin does not say): the bilinear transform pre-warps the
-//! frequencies (`tan(pi f / fs)`, as scipy does); the minimum order follows scipy's `buttord`,
-//! `cheb1ord`, `cheb2ord` and `ellipord`; the zeros and poles are paired into second-order
-//! sections by the closest pole to the unit circle last; one-way filtering is `sosfilt` with
-//! zero initial state; forward-backward filtering is `sosfiltfilt` (odd extension of `3 *
-//! ntaps` points at both ends, initial state of the step response), which needs more than that
-//! many points. Bessel is not offered: Origin's documentation lists four methods and no Bessel.
+//! Argos's choices (Origin's documentation does not say): the bilinear transform pre-warps the
+//! frequencies (`tan(pi f / fs)`, as scipy does) and one-way filtering is `sosfilt` with zero
+//! initial state; both give Origin's `dfilter` output for low and high pass of the four methods
+//! (case file `dfilter`, order 4). Forward-backward filtering is `sosfiltfilt` (odd extension of
+//! `3 * ntaps` points at both ends, initial state of the step response), which needs more than
+//! that many points; Origin treats the ends differently, and for band pass and band stop its
+//! order is the total number of poles (both kept differences). Not measured: the minimum order
+//! (scipy's `buttord`, `cheb1ord`, `cheb2ord`, `ellipord`). The pairing into second-order
+//! sections puts the closest pole to the unit circle last. Bessel is not offered: Origin's
+//! documentation lists four methods and no Bessel.
 
 use std::f64::consts::PI;
 

@@ -16,6 +16,8 @@ pub(crate) enum Tok {
     QuotedSubstitution,
     Caret,
     LParen,
+    /// The bracket that the lowering of a quoted text puts around its pieces; no parentheses were written.
+    LGroup,
     RParen,
     LBracket,
     RBracket,
@@ -49,7 +51,7 @@ impl Tok {
             Tok::Percent => "'%'".into(),
             Tok::QuotedSubstitution => "a string substitution".into(),
             Tok::Caret => "'^'".into(),
-            Tok::LParen => "'('".into(),
+            Tok::LParen | Tok::LGroup => "'('".into(),
             Tok::RParen => "')'".into(),
             Tok::LBracket => "'['".into(),
             Tok::RBracket => "']'".into(),
@@ -252,7 +254,7 @@ fn quoted_tokens(src: &str, start: usize, base: usize, depth: usize) -> Result<(
         if src[at..].starts_with("%(") {
             let close = substitution_end(src, at, base, depth + 1)?;
             if !interpolated {
-                out.push(Token { tok: Tok::LParen, pos: base + start });
+                out.push(Token { tok: Tok::LGroup, pos: base + start });
                 interpolated = true;
             }
             out.push(Token { tok: Tok::Str(std::mem::take(&mut literal)), pos: base + start });

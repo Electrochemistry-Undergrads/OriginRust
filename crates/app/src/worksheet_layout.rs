@@ -74,10 +74,16 @@ impl Layout {
                     LabelRow::SamplingInterval => LabelKind::SamplingInterval,
                     LabelRow::Sparklines => LabelKind::Sparklines,
                     LabelRow::Categories => LabelKind::Categories,
+                    LabelRow::Filter => LabelKind::Filter,
                     LabelRow::Param(n) => LabelKind::Param(n.clone()),
                 };
-                // The Sparklines row (T175) is twice as tall as a text row, Argos's choice.
-                let least = if matches!(l, LabelRow::Sparklines) { 2.0 * base } else { base };
+                // The Sparklines row (T175) is twice as tall as a text row, Argos's choice; the Filter
+                // row (T92) three times, as Origin 2016 draws it (48 pixels to 16).
+                let least = match l {
+                    LabelRow::Sparklines => 2.0 * base,
+                    LabelRow::Filter => 3.0 * base,
+                    _ => base,
+                };
                 let least =
                     if row_header_shown && sheet.view.row_labels { least.max(row_header_height) } else { least };
                 sheet

@@ -20,21 +20,38 @@ pub enum PageSetupOutcome {
 /// The Page Setup window; it edits a copy until OK.
 pub struct PageSetupDialog {
     setup: PageSetup,
+    kind: SetupKind,
+}
+
+/// Which window's Page Setup is open.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum SetupKind {
+    /// The margins are shown greyed, as Origin does: a graph page goes onto the whole paper.
+    Graph,
+    /// Its own orientation and margins, and the Print check boxes.
+    Sheet,
+    Layout,
 }
 
 impl PageSetupDialog {
-    pub fn new(setup: PageSetup) -> Self {
-        PageSetupDialog { setup }
+    pub fn new(setup: PageSetup, kind: SetupKind) -> Self {
+        PageSetupDialog { setup, kind }
     }
 
     pub fn show(&mut self, ctx: &egui::Context) -> PageSetupOutcome {
         let mut open = true;
         let mut outcome = PageSetupOutcome::Open;
+        let sheet = self.kind == SetupKind::Sheet;
         egui::Window::new("Page Setup").open(&mut open).collapsible(false).resizable(false).show(ctx, |ui| {
             // The picture of a sheet with its margins (a wide page decides "Automatic").
             let (rect, _) = ui.allocate_exact_size(Vec2::new(120.0_f32, 90.0_f32), Sense::hover());
-            let (pw, ph) = self.setup.paper_pt(2.0, 1.0);
-            draw_sheet(ui, rect, (pw, ph), &self.setup.margins, None);
+            let shown = match self.kind {
+                SetupKind::Sheet => self.setup.for_sheet(),
+                SetupKind::Graph => self.setup.unmargined(),
+                SetupKind::Layout => self.setup,
+            };
+            let (pw, ph) = shown.paper_pt(2.0, 1.0);
+            draw_sheet(ui, rect, (pw, ph), &shown.margins, None);
             ui.group(|ui| {
                 ui.label("Paper");
                 ui.horizontal(|ui| {
@@ -48,24 +65,46 @@ impl PageSetupDialog {
                         },
                     );
                 });
+                // The tray is the printer driver's own setting.
+                ui.add_enabled_ui(false, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label("Source:");
+                        egui::ComboBox::from_id_salt("page_setup_source").selected_text("").show_ui(ui, |_| {});
+                    });
+                });
             });
             ui.group(|ui| {
                 ui.label("Orientation");
-                for o in Orientation::ALL {
-                    ui.radio_value(&mut self.setup.orientation, o, o.label());
+                if sheet {
+                    ui.radio_value(&mut self.setup.sheet.landscape, false, Orientation::Portrait.label());
+                    ui.radio_value(&mut self.setup.sheet.landscape, true, Orientation::Landscape.label());
+                } else {
+                    for o in Orientation::ALL {
+                        ui.radio_value(&mut self.setup.orientation, o, o.label());
+                    }
                 }
             });
-            ui.group(|ui| {
-                ui.label("Margins (inches)");
-                egui::Grid::new("page_setup_margins").num_columns(4).show(ui, |ui| {
-                    let m = &mut self.setup.margins;
-                    inch_field(ui, "Left:", &mut m.left);
-                    inch_field(ui, "Right:", &mut m.right);
-                    ui.end_row();
-                    inch_field(ui, "Top:", &mut m.top);
-                    inch_field(ui, "Bottom:", &mut m.bottom);
-                    ui.end_row();
+            if sheet {
+                ui.group(|ui| {
+                    ui.label("Print");
+                    // Origin 2016 printed no header with this box ticked, so it cannot be chosen.
+                    ui.add_enabled(false, egui::Checkbox::new(&mut self.setup.sheet.header, "Header"));
+                    ui.checkbox(&mut self.setup.sheet.page_number, "Page number");
                 });
+            }
+            ui.add_enabled_ui(self.kind != SetupKind::Graph, |ui| {
+                ui.group(|ui| {
+                    ui.label("Margins (inches)");
+                    egui::Grid::new("page_setup_margins").num_columns(4).show(ui, |ui| {
+                        let m = if sheet { &mut self.setup.sheet.margins } else { &mut self.setup.margins };
+                        inch_field(ui, "Left:", &mut m.left);
+                        inch_field(ui, "Right:", &mut m.right);
+                        ui.end_row();
+                        inch_field(ui, "Top:", &mut m.top);
+                        inch_field(ui, "Bottom:", &mut m.bottom);
+                        ui.end_row();
+                    });
+                })
             });
             ui.horizontal(|ui| {
                 if ui.push_button("OK").clicked() {
@@ -143,13 +182,15 @@ pub struct PrintPreview {
     drawn_for: Option<(u64, usize)>,
     /// The sheet page shown, counting from 0 (workbooks only).
     page: usize,
+    /// How many times Zoom In was pressed (0 fits the window).
+    zoom: u8,
     /// The revision, printed area and page count of the sheet, so a frame does not paginate again.
     sheet_info: Option<(u64, (f64, f64), usize)>,
 }
 
 impl PrintPreview {
     pub fn new(graph: WindowId) -> Self {
-        PrintPreview { graph, texture: None, drawn_for: None, page: 0, sheet_info: None }
+        PrintPreview { graph, texture: None, drawn_for: None, page: 0, zoom: 0, sheet_info: None }
     }
 
     /// The page being shown, counting from 0 (a workbook's table pages).
@@ -190,7 +231,10 @@ impl PrintPreview {
                     .map(|b| b.sheet())
                     .map(|s| argos_plot::render_sheet_raster(s, &setup, self.page, 150.0 / 72.0))
             } else {
-                Some(argos_plot::render_raster(project, self.graph, 150.0 / 72.0))
+                Some(
+                    argos_plot::graph_on_paper(project, self.graph)
+                        .and_then(|(printed, _)| argos_plot::render_raster(&printed, self.graph, 150.0 / 72.0)),
+                )
             };
             self.texture = raster.and_then(Result::ok).map(|r| {
                 let img = egui::ColorImage::from_rgba_unmultiplied([r.width as usize, r.height as usize], &r.rgba);
@@ -204,49 +248,73 @@ impl PrintPreview {
         egui::Window::new("Print Preview").open(&mut open).collapsible(false).default_size([420.0, 520.0]).show(
             ctx,
             |ui| {
+                // The toolbar in the order of Origin's preview: Print, next, previous, two pages, zoom in,
+                // zoom out, Close; then Argos's own Page Setup.
                 ui.horizontal(|ui| {
                     if ui.push_button("Print...").clicked() {
                         outcome = PreviewOutcome::Print;
                     }
-                    if ui.push_button("Page Setup...").clicked() {
-                        outcome = PreviewOutcome::Setup;
+                    if ui.add_enabled(self.page + 1 < pages, push(egui::Button::new("Next >"))).clicked() {
+                        turn = 1;
                     }
-                    if is_sheet {
-                        ui.separator();
-                        if ui.add_enabled(self.page > 0, push(egui::Button::new("< Prev"))).clicked() {
-                            turn = -1;
-                        }
-                        ui.label(format!("Page {} of {pages}", self.page + 1));
-                        if ui.add_enabled(self.page + 1 < pages, push(egui::Button::new("Next >"))).clicked() {
-                            turn = 1;
-                        }
-                        ui.separator();
+                    if ui.add_enabled(self.page > 0, push(egui::Button::new("< Prev"))).clicked() {
+                        turn = -1;
+                    }
+                    ui.add_enabled(false, push(egui::Button::new("Two Page")));
+                    if ui.add_enabled(self.zoom < 2, push(egui::Button::new("Zoom In"))).clicked() {
+                        self.zoom += 1;
+                    }
+                    if ui.add_enabled(self.zoom > 0, push(egui::Button::new("Zoom Out"))).clicked() {
+                        self.zoom -= 1;
                     }
                     if ui.push_button("Close").clicked() {
                         outcome = PreviewOutcome::Closed;
                     }
+                    ui.separator();
+                    if ui.push_button("Page Setup...").clicked() {
+                        outcome = PreviewOutcome::Setup;
+                    }
                 });
+                if is_sheet {
+                    ui.label(format!("Page {} of {pages}", self.page + 1));
+                }
                 let paper_for = if is_sheet { (0.0, 1.0) } else { page };
-                ui.weak(format!(
-                    "{}, {}, margins {:.2} / {:.2} / {:.2} / {:.2} in (left, top, right, bottom)",
-                    setup.paper.label(),
-                    setup.orientation_for(paper_for.0, paper_for.1).label().to_lowercase(),
-                    setup.margins.left / PT_PER_IN,
-                    setup.margins.top / PT_PER_IN,
-                    setup.margins.right / PT_PER_IN,
-                    setup.margins.bottom / PT_PER_IN,
-                ));
+                let shown = if is_sheet { setup.for_sheet() } else { setup };
+                ui.weak(if project.graph(self.graph).is_some() {
+                    format!(
+                        "{}, {}, the whole paper",
+                        setup.paper.label(),
+                        setup.orientation_for(page.0, page.1).label().to_lowercase()
+                    )
+                } else {
+                    format!(
+                        "{}, {}, margins {:.2} / {:.2} / {:.2} / {:.2} in (left, top, right, bottom)",
+                        setup.paper.label(),
+                        shown.orientation_for(paper_for.0, paper_for.1).label().to_lowercase(),
+                        shown.margins.left / PT_PER_IN,
+                        shown.margins.top / PT_PER_IN,
+                        shown.margins.right / PT_PER_IN,
+                        shown.margins.bottom / PT_PER_IN,
+                    )
+                });
                 let avail = ui.available_size().max(Vec2::splat(120.0));
-                let (rect, _) = ui.allocate_exact_size(avail, Sense::hover());
                 let (paper, placed) = if is_sheet {
                     // The table page is the printed area: exactly the rectangle inside the margins.
-                    let m = setup.margins;
-                    (setup.paper_pt(0.0, 1.0), Some(PtRect { x: m.left, y: m.top, w: page.0, h: page.1 }))
+                    let m = shown.margins;
+                    (shown.paper_pt(0.0, 1.0), Some(PtRect { x: m.left, y: m.top, w: page.0, h: page.1 }))
+                } else if project.graph(self.graph).is_some() {
+                    let paper = setup.paper_pt(page.0, page.1);
+                    (paper, Some(PtRect { x: 0.0, y: 0.0, w: paper.0, h: paper.1 }))
                 } else {
                     (setup.paper_pt(page.0, page.1), setup.place(page.0, page.1))
                 };
                 let page_tex = placed.zip(self.texture.as_ref());
-                draw_sheet(ui, rect.shrink(6.0), paper, &setup.margins, page_tex);
+                let size = avail * f32::from(1 + self.zoom);
+                egui::ScrollArea::both().max_width(avail.x).max_height(avail.y).show(ui, |ui| {
+                    let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+                    let shown = if project.graph(self.graph).is_some() { shown.unmargined() } else { shown };
+                    draw_sheet(ui, rect.shrink(6.0), paper, &shown.margins, page_tex);
+                });
             },
         );
         if turn != 0 {

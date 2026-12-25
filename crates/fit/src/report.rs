@@ -120,6 +120,11 @@ pub struct FitReport {
     pub status: FitStatus,
     /// Plain-English notes, for example "parameter w reached its lower bound".
     pub warnings: Vec<String>,
+    /// The Levenberg-Marquardt damping (lambda) the next iteration would start from, so that a fit can be
+    /// continued as Origin's NLFit window continues it ([`crate::nlsf::FitOptions::damping`]). `None` for a
+    /// fit that has none (closed form, simplex, implicit). State of a session, not part of the result.
+    #[serde(skip)]
+    pub damping: Option<f64>,
 }
 
 impl FitReport {
@@ -209,6 +214,7 @@ mod tests {
             residuals: Vec::new(),
             status: FitStatus::Exact,
             warnings: Vec::new(),
+            damping: None,
         }
     }
 

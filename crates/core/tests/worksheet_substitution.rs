@@ -81,8 +81,10 @@ fn unknown_references_and_cycles_are_refused_without_changing_the_project() {
     assert_eq!(p, before);
     p.set_column_values_with(a, "%([Src]Sheet1,A,i)*2", None, RecalcMode::Auto).unwrap();
     assert_eq!(p.column(a).unwrap().recalc, RecalcMode::None);
-    assert_eq!(p.numeric(a).unwrap()[1], 25.0);
-    assert_eq!(p.numeric(b).unwrap()[1], 50.0);
+    // Row 1 of the source in every row: the substitution runs once, with i = 1.
+    let first = p.numeric(a).unwrap()[0];
+    assert_eq!(p.numeric(a).unwrap()[1], first);
+    assert_eq!(p.numeric(b).unwrap()[1], 2.0 * p.numeric(a).unwrap()[1]);
 }
 
 #[test]

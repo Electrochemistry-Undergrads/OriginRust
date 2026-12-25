@@ -392,7 +392,8 @@ fn unsupported_targets_and_escape_leave_the_document_untouched() {
         assert!(h.get_by_label(&format!("Format toolbar: {prefix}")).accesskit_node().is_disabled());
     }
     select(&mut h, ObjectKind::Legend);
-    assert!(h.get_by_label("Format toolbar: Line Color").accesskit_node().is_disabled());
+    // A legend has a frame colour (graphing 7.13).
+    assert!(!h.get_by_label("Format toolbar: Line Color").accesskit_node().is_disabled());
     select(&mut h, ObjectKind::Shape(0));
     let before = project(&h).clone();
     let revision = h.state().doc.revision();

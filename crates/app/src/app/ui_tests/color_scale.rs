@@ -35,7 +35,7 @@ fn the_menu_adds_a_scale_in_one_undo_step_that_a_click_selects_and_delete_remove
     let mut h = start(vec![data_file("cscale-add")]);
     map_colour(&mut h);
     menu(&mut h, "Graph", "New Color Scale");
-    assert_eq!(scales(&h), vec![LayerScale::new(argos_core::layer_scale::LayerScaleKind::Color)]);
+    assert_eq!(scales(&h), vec![LayerScale::added_from_menu(LayerScaleKind::Color)]);
     assert_eq!(h.state().doc.undo_label(), Some("Add color scale"));
     menu(&mut h, "Edit", "Undo Add color scale");
     assert!(scales(&h).is_empty());
@@ -247,4 +247,114 @@ fn stale_scale_title_dialog_closes_after_deletion_undo_or_project_replacement() 
         assert!(h.state().scale_title_dialog.is_none());
         assert!(scales(&h).iter().all(|s| s.title.is_none()));
     }
+}
+
+/// Right-clicks the scale and picks Properties..., which opens the Color Scale Control of a colour scale.
+fn properties(h: &mut Harness<'static, ArgosApp>) {
+    let at = on(h, 0, ObjectKind::Scale(0));
+    pause(h);
+    h.event(egui::Event::PointerMoved(at));
+    for pressed in [true, false] {
+        h.event(egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Secondary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        });
+        h.step();
+    }
+    settle(h);
+    menu_path(h, &["Properties..."]);
+    assert!(h.state().color_scale_control.is_some());
+}
+
+#[test]
+fn a_new_color_scale_stands_at_the_page_corner_and_leaves_the_frame() {
+    let mut h = start(vec![data_file("cscale-corner")]);
+    map_colour(&mut h);
+    let id = graph(&h).id;
+    let frame = |h: &Harness<'static, ArgosApp>| argos_plot::layout_geometry(project(h), id).unwrap().remove(0).frame;
+    let before = frame(&h);
+    menu(&mut h, "Graph", "New Color Scale");
+    assert_eq!(frame(&h), before, "the layer frame is not resized");
+    // The bar starts at the corner, so a click a few points inside it picks the scale.
+    let at = on(&h, 0, ObjectKind::Scale(0));
+    click_at(&mut h, at);
+    assert_eq!(graph_ui(&h).selected, Some((0, ObjectKind::Scale(0))));
+}
+
+#[test]
+fn color_scale_control_changes_the_scale_in_one_undo_step_and_cancel_discards() {
+    let mut h = start(vec![data_file("cscale-props")]);
+    map_colour(&mut h);
+    menu(&mut h, "Graph", "New Color Scale");
+    let original = scales(&h);
+    properties(&mut h);
+    click(&mut h, "Reverse Order");
+    click(&mut h, "Cancel");
+    assert!(h.state().color_scale_control.is_none());
+    assert_eq!(scales(&h), original);
+
+    properties(&mut h);
+    click(&mut h, "Show Labels on Opposite Side");
+    click(&mut h, "Title");
+    click(&mut h, "Show");
+    click(&mut h, "OK");
+    assert!(h.state().color_scale_control.is_none());
+    let changed = scales(&h);
+    assert!(changed[0].settings.labels_opposite);
+    assert!(changed[0].shows_title());
+    assert_eq!(h.state().doc.undo_label(), Some("Color scale properties"));
+    let svg = argos_plot::render_svg(project(&h), graph(&h).id).unwrap();
+    let name = project(&h).column(graph(&h).layers[0].plots[0].y).unwrap().display_name().to_string();
+    assert!(svg.contains(&format!(">{name}<")), "the title is the mapped column's name");
+    menu(&mut h, "Edit", "Undo Color scale properties");
+    assert_eq!(scales(&h), original);
+}
+
+#[test]
+fn a_typed_title_shows_again_after_title_show_was_unticked() {
+    let mut h = start(vec![data_file("cscale-title-again")]);
+    map_colour(&mut h);
+    menu(&mut h, "Graph", "New Color Scale");
+    edit_title(&mut h, 0);
+    click(&mut h, "Use mapped column name");
+    type_into_text_window(&mut h, "FirstTitle", true);
+    click(&mut h, "OK");
+    properties(&mut h);
+    click(&mut h, "Title");
+    click(&mut h, "Show");
+    click(&mut h, "OK");
+    assert_eq!(scales(&h)[0].settings.show_title, Some(false));
+    edit_title(&mut h, 0);
+    type_into_text_window(&mut h, "TypedScaleTitle", true);
+    click(&mut h, "OK");
+    assert!(scales(&h)[0].shows_title());
+    let svg = argos_plot::render_svg(project(&h), graph(&h).id).unwrap();
+    assert!(svg.contains(">TypedScaleTitle<"));
+}
+
+#[test]
+fn separated_layout_greys_the_line_and_ticks_boxes_and_keeps_their_stored_choices() {
+    let mut h = start(vec![data_file("cscale-separated")]);
+    map_colour(&mut h);
+    menu(&mut h, "Graph", "New Color Scale");
+    let disabled = |h: &Harness<'static, ArgosApp>, label: &str| h.get_by_label(label).accesskit_node().is_disabled();
+    let boxes = ["Show Line and Ticks on Right", "Show Line and Ticks on Left"];
+    properties(&mut h);
+    click(&mut h, "Line and Ticks");
+    assert!(boxes.iter().all(|b| !disabled(&h, b)));
+    click(&mut h, "Cancel");
+    let id = graph(&h).id;
+    h.state_mut().doc.apply("Test: separated", |p| {
+        p.graph_mut(id).unwrap().layers[0].scales[0].settings.separated = true;
+    });
+    settle(&mut h);
+    properties(&mut h);
+    click(&mut h, "Line and Ticks");
+    assert!(boxes.iter().all(|b| disabled(&h, b)));
+    click(&mut h, "Show Border");
+    click(&mut h, "OK");
+    let settings = &scales(&h)[0].settings;
+    assert!(!settings.show_border && settings.ticks_right && !settings.ticks_left);
 }

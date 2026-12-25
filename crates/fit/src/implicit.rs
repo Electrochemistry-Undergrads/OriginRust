@@ -444,6 +444,7 @@ pub fn fit_implicit(
         residuals: res,
         status,
         warnings,
+        damping: None,
     };
     Ok(ImplicitFit { report, feet, distances })
 }

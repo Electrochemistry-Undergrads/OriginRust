@@ -142,7 +142,11 @@ pub fn fit_multiple(xs: &[Vec<f64>], names: &[String], y: &[f64], opts: &MultiOp
     if n < n_all {
         warnings.push(format!("{} row(s) with a missing value were left out", n_all - n));
     }
-    let r2 = if tss > 0.0 && tss.is_finite() { 1.0 - rss / tss } else { f64::NAN };
+    // A model sum of squares that comes out negative by rounding alone (a y unrelated to every x) is 0, and with it
+    // R-square and F (as in the straight line, `linear.rs`).
+    let level = rss > tss && rss - tss <= 1e-12 * tss;
+    let model_ss = if level { 0.0 } else { tss - rss };
+    let r2 = if tss > 0.0 && tss.is_finite() { if level { 0.0 } else { 1.0 - rss / tss } } else { f64::NAN };
     let adj = if dof > 0 && total_df > 0 && tss > 0.0 { 1.0 - mse / (tss / total_df as f64) } else { f64::NAN };
     if !r2.is_finite() {
         warnings.push("y does not vary, so R-square is undefined".into());
@@ -201,7 +205,6 @@ pub fn fit_multiple(xs: &[Vec<f64>], names: &[String], y: &[f64], opts: &MultiOp
 
     let model_df = total_df - dof;
     let anova = if dof > 0 && model_df > 0 {
-        let model_ss = (tss - rss).max(0.0);
         let model_ms = model_ss / model_df as f64;
         let f = model_ms / mse;
         Some(Anova {
@@ -249,6 +252,7 @@ pub fn fit_multiple(xs: &[Vec<f64>], names: &[String], y: &[f64], opts: &MultiOp
         residuals,
         status: FitStatus::Exact,
         warnings,
+        damping: None,
     })
 }
 

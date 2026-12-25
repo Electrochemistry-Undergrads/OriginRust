@@ -1,0 +1,791 @@
+{
+ "suite": "fitcmp",
+ "crate": "fit",
+ "about": "Model comparison (fitcmpmodel): AIC, BIC and F-test of two fitted models, the 24 pairs of fitcmp-suite1..3 (same data formulas, same tolerances). Origin fits both models (nlfit) and compares them; Argos takes the residual sum of squares, points and parameters that the old fixture holds for that pair (the inputs of the old test) and computes everything else, so a fit that ends elsewhere shows as a difference in rss.",
+ "books": {
+  "s1c01_ExpDec1_ExpDec2": {
+   "A": [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0],
+   "B": [3.3320431302255615, 2.8103132479997197, 2.4035101804912835, 2.0893378774014457, 1.8509672975087084, 1.6730306477928931, 1.5391699122629565, 1.432622668946492, 1.339584409285694, 1.2532074420041035, 1.1753433328443974, 1.1141608690147837, 1.0781462656526501, 1.0693812491831436, 1.0799080335355702, 1.0936919522076551, 1.0937196119447383, 1.070722391892453, 1.028688885426483, 0.9836707705257944]
+  },
+  "s1c02_ExpDec2_ExpDec1": {
+   "A": [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0],
+   "B": [3.3320431302255615, 2.8103132479997197, 2.4035101804912835, 2.0893378774014457, 1.8509672975087084, 1.6730306477928931, 1.5391699122629565, 1.432622668946492, 1.339584409285694, 1.2532074420041035, 1.1753433328443974, 1.1141608690147837, 1.0781462656526501, 1.0693812491831436, 1.0799080335355702, 1.0936919522076551, 1.0937196119447383, 1.070722391892453, 1.028688885426483, 0.9836707705257944]
+  },
+  "s1c03_Gauss_Lorentz": {
+   "A": [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0],
+   "B": [0.995640826701286, 0.9907232663702601, 0.9864665156755803, 0.9867059417708262, 1.0030506673465565, 1.0893366697012548, 1.4238539316214591, 2.2599536907582163, 3.425598944350525, 4.0069524461324075, 3.3857719579746988, 2.198136535432754, 1.3678294918673222, 1.0644856012698392, 1.0209525563859612, 1.0397514234251601, 1.050982903625081, 1.0373973997861667, 1.0027338455070602, 0.9634569301986277]
+  },
+  "s1c04_Line_Parabola": {
+   "A": [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0],
+   "B": [2.5170715893133666, 2.493078689394548, 2.4135133922699405, 2.8992586808241083, 3.5487310520371356, 3.6670830874833444, 3.535270931205833, 3.870866187128097, 4.490694269659793, 4.662573105069097, 4.487133263372237, 4.731699586749556, 5.415160996850115, 5.768740791246593, 5.647511776804836, 5.777424669879397, 6.389214247132805, 6.786030696230687, 6.650026250657315, 6.6541893966383],
+   "C": [0.060000000000000005, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12000000000000001, 0.13, 0.14, 0.15000000000000002, 0.16, 0.16999999999999998, 0.18, 0.19, 0.2, 0.21000000000000002, 0.22000000000000003, 0.22999999999999998, 0.24, 0.25]
+  },
+  "s1c05_ExpDec1_ExpDec2": {
+   "A": [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0],
+   "B": [3.3320431302255615, 2.8103132479997197, 2.4035101804912835, 2.0893378774014457, 1.8509672975087084, 1.6730306477928931, 1.5391699122629565, 1.432622668946492, 1.339584409285694, 1.2532074420041035, 1.1753433328443974, 1.1141608690147837, 1.0781462656526501, 1.0693812491831436, 1.0799080335355702, 1.0936919522076551, 1.0937196119447383, 1.070722391892453, 1.028688885426483, 0.9836707705257944]
+  },
+  "s1c06_Line_Parabola": {
+   "A": [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0],
+   "B": [2.5170715893133666, 2.493078689394548, 2.4135133922699405, 2.8992586808241083, 3.5487310520371356, 3.6670830874833444, 3.535270931205833, 3.870866187128097, 4.490694269659793, 4.662573105069097, 4.487133263372237, 4.731699586749556, 5.415160996850115, 5.768740791246593, 5.647511776804836, 5.777424669879397, 6.389214247132805, 6.786030696230687, 6.650026250657315, 6.6541893966383]
+  },
+  "s1c07_Line_Cubic": {
+   "A": [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0],
+   "B": [2.5170715893133666, 2.493078689394548, 2.4135133922699405, 2.8992586808241083, 3.5487310520371356, 3.6670830874833444, 3.535270931205833, 3.870866187128097, 4.490694269659793, 4.662573105069097, 4.487133263372237, 4.731699586749556, 5.415160996850115, 5.768740791246593, 5.647511776804836, 5.777424669879397, 6.389214247132805, 6.786030696230687, 6.650026250657315, 6.6541893966383]
+  },
+  "s2c01_Line_Parabola": {
+   "A": [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0],
+   "B": [1.2210269983888842, 1.5043490312856842, 1.8638250389106685, 2.3115810997193798, 2.8495955936454043, 3.4616483786488352, 4.113420068755439, 4.764922158711497, 5.391492619694811, 6.002248983683997, 6.643467612204346, 7.380994080337019, 8.267617246721656, 9.311689594266717, 10.465438110380703, 11.642823356188646, 12.76113129201486, 13.786094929097965, 14.75582194179896, 15.767883531508849]
+  },
+  "s2c02_Parabola_Line": {
+   "A": [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0],
+   "B": [1.2210269983888842, 1.5043490312856842, 1.8638250389106685, 2.3115810997193798, 2.8495955936454043, 3.4616483786488352, 4.113420068755439, 4.764922158711497, 5.391492619694811, 6.002248983683997, 6.643467612204346, 7.380994080337019, 8.267617246721656, 9.311689594266717, 10.465438110380703, 11.642823356188646, 12.76113129201486, 13.786094929097965, 14.75582194179896, 15.767883531508849]
+  },
+  "s2c03_ExpDec1_ExpDec2": {
+   "A": [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0],
+   "B": [4.272902514581666, 3.3468495186098592, 2.822476443537255, 2.5040960598460686, 2.2948678580367234, 2.1450794702520875, 2.027226455455619, 1.9250456613734102, 1.829632849396141, 1.7383552516806444, 1.6537498624505251, 1.581056157333805, 1.5246035297367326, 1.4844990870991719, 1.455370806805809, 1.4281080120288414, 1.3939961561526566, 1.3492150916636123, 1.2972232619720996, 1.2474607942489633]
+  },
+  "s2c04_ExpDec1_ExpDec2": {
+   "A": [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0],
+   "B": [3.3320431302255615, 2.8103132479997197, 2.4035101804912835, 2.0893378774014457, 1.8509672975087084, 1.6730306477928931, 1.5391699122629565, 1.432622668946492, 1.339584409285694, 1.2532074420041035, 1.1753433328443974, 1.1141608690147837, 1.0781462656526501, 1.0693812491831436, 1.0799080335355702, 1.0936919522076551, 1.0937196119447383, 1.070722391892453, 1.028688885426483, 0.9836707705257944]
+  },
+  "s2c05_Line_Cubic": {
+   "A": [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0],
+   "B": [1.2210269983888842, 1.5043490312856842, 1.8638250389106685, 2.3115810997193798, 2.8495955936454043, 3.4616483786488352, 4.113420068755439, 4.764922158711497, 5.391492619694811, 6.002248983683997, 6.643467612204346, 7.380994080337019, 8.267617246721656, 9.311689594266717, 10.465438110380703, 11.642823356188646, 12.76113129201486, 13.786094929097965, 14.75582194179896, 15.767883531508849]
+  },
+  "s3c01_Line_Parabola": {
+   "A": [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0],
+   "B": [1.1378635909154762, 1.311266233905114, 1.549009985935472, 1.8664549798628562, 2.2542244494728205, 2.671920109884071, 3.055809762330493, 3.343221300595474, 3.505297871236522, 3.570860228547957, 3.6243702843894927, 3.7724868812865884, 4.091424906016716, 4.5812784910858495, 5.154321296114045, 5.669333212764355, 5.999693678948439, 6.102260311356286, 6.049385855411793, 6.002424181129432]
+  },
+  "s3c02_Line_Parabola": {
+   "A": [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0],
+   "B": [1.1383635909154763, 1.313266233905114, 1.5535099859354722, 1.8744549798628563, 2.2667244494728207, 2.6899201098840706, 3.080309762330493, 3.375221300595474, 3.5457978712365223, 3.620860228547957, 3.6848702843894925, 3.8444868812865884, 4.175924906016716, 4.67927849108585, 5.2668212961140455, 5.7973332127643555, 6.14419367894844, 6.264260311356286, 6.229885855411793, 6.202424181129431]
+  },
+  "s3c03_Line_Parabola": {
+   "A": [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0],
+   "B": [1.1388635909154763, 1.315266233905114, 1.5580099859354721, 1.8824549798628563, 2.2792244494728204, 2.7079201098840704, 3.104809762330493, 3.407221300595474, 3.586297871236522, 3.6708602285479577, 3.7453702843894927, 3.9164868812865885, 4.260424906016716, 4.777278491085851, 5.379321296114045, 5.925333212764356, 6.28869367894844, 6.426260311356286, 6.410385855411793, 6.402424181129431]
+  },
+  "s3c04_Line_Parabola": {
+   "A": [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0],
+   "B": [1.1393635909154762, 1.317266233905114, 1.562509985935472, 1.8904549798628563, 2.2917244494728206, 2.72592010988407, 3.129309762330493, 3.439221300595474, 3.6267978712365223, 3.7208602285479575, 3.805870284389493, 3.9884868812865886, 4.3449249060167165, 4.87527849108585, 5.491821296114045, 6.053333212764355, 6.43319367894844, 6.5882603113562865, 6.590885855411793, 6.6024241811294315]
+  },
+  "s3c05_Line_Parabola": {
+   "A": [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0],
+   "B": [1.1398635909154762, 1.319266233905114, 1.567009985935472, 1.8984549798628563, 2.304224449472821, 2.743920109884071, 3.153809762330493, 3.471221300595474, 3.667297871236522, 3.7708602285479573, 3.8663702843894923, 4.060486881286589, 4.429424906016716, 4.973278491085851, 5.604321296114045, 6.181333212764355, 6.57769367894844, 6.750260311356286, 6.771385855411793, 6.802424181129432]
+  },
+  "s3c06_Line_Parabola": {
+   "A": [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0],
+   "B": [1.1403635909154763, 1.321266233905114, 1.5715099859354722, 1.9064549798628563, 2.3167244494728205, 2.7619201098840707, 3.178309762330493, 3.503221300595474, 3.7077978712365223, 3.820860228547957, 3.9268702843894925, 4.132486881286588, 4.513924906016716, 5.07127849108585, 5.716821296114045, 6.309333212764355, 6.7221936789484396, 6.912260311356286, 6.951885855411794, 7.002424181129432]
+  },
+  "s3c07_Line_Parabola": {
+   "A": [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0],
+   "B": [1.1408635909154763, 1.323266233905114, 1.5760099859354721, 1.9144549798628563, 2.3292244494728207, 2.7799201098840705, 3.202809762330493, 3.5352213005954742, 3.748297871236522, 3.870860228547957, 3.9873702843894927, 4.204486881286589, 4.598424906016716, 5.1692784910858505, 5.8293212961140455, 6.437333212764355, 6.866693678948439, 7.074260311356286, 7.132385855411793, 7.202424181129431]
+  },
+  "s3c08_Line_Parabola": {
+   "A": [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0],
+   "B": [1.1413635909154762, 1.325266233905114, 1.580509985935472, 1.9224549798628563, 2.3417244494728204, 2.7979201098840702, 3.227309762330493, 3.567221300595474, 3.7887978712365222, 3.9208602285479577, 4.047870284389493, 4.276486881286588, 4.682924906016717, 5.2672784910858494, 5.941821296114045, 6.565333212764355, 7.011193678948439, 7.236260311356286, 7.312885855411793, 7.402424181129431]
+  },
+  "s3c09_Line_Parabola": {
+   "A": [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0],
+   "B": [1.1418635909154762, 1.327266233905114, 1.585009985935472, 1.9304549798628563, 2.3542244494728206, 2.815920109884071, 3.251809762330493, 3.599221300595474, 3.8292978712365224, 3.9708602285479575, 4.108370284389493, 4.348486881286588, 4.767424906016716, 5.36527849108585, 6.054321296114045, 6.6933332127643554, 7.15569367894844, 7.398260311356286, 7.493385855411793, 7.6024241811294315]
+  },
+  "s3c10_Line_Parabola": {
+   "A": [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0],
+   "B": [1.1428635909154763, 1.331266233905114, 1.5940099859354722, 1.9464549798628563, 2.3792244494728205, 2.8519201098840705, 3.300809762330493, 3.663221300595474, 3.910297871236522, 4.070860228547957, 4.229370284389493, 4.492486881286588, 4.9364249060167165, 5.56127849108585, 6.279321296114045, 6.949333212764355, 7.44469367894844, 7.722260311356286, 7.854385855411794, 8.002424181129431]
+  },
+  "s3c11_Line_Parabola": {
+   "A": [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0],
+   "B": [1.1438635909154762, 1.335266233905114, 1.603009985935472, 1.9624549798628563, 2.4042244494728204, 2.88792010988407, 3.349809762330493, 3.727221300595474, 3.9912978712365224, 4.170860228547958, 4.350370284389492, 4.636486881286588, 5.105424906016716, 5.75727849108585, 6.504321296114045, 7.205333212764355, 7.733693678948439, 8.046260311356287, 8.215385855411794, 8.402424181129431]
+  },
+  "s3c12_Line_Parabola": {
+   "A": [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0],
+   "B": [1.0569385599929002, 1.2044561218595258, 1.4906345654168176, 1.898499981702717, 2.3539863540282826, 2.760685251464905, 3.0450779551840044, 3.1910283751693655, 3.2473536501658344, 3.304920518131767, 3.4540131964978413, 3.741974564686358, 4.150994215605407, 4.606464598114657, 5.011984783257938, 5.294589070888304, 5.438980445556924, 5.494707506256019, 5.552917656280124, 5.703593303196951]
+  }
+ },
+ "profiles": {
+  "fitcmp": {
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 0
+    },
+    "rss": {
+     "rel": 1e-08,
+     "abs": 0
+    },
+    "n": {
+     "rel": 0,
+     "abs": 0
+    },
+    "k": {
+     "rel": 0,
+     "abs": 0
+    },
+    "aic": {
+     "rel": 1e-12,
+     "abs": 0
+    },
+    "bic": {
+     "rel": 1e-12,
+     "abs": 0
+    },
+    "weight": {
+     "rel": 1e-09,
+     "abs": 1e-10
+    },
+    "dbic": {
+     "rel": 1e-09,
+     "abs": 0
+    },
+    "f": {
+     "rel": 1e-09,
+     "abs": 0
+    },
+    "df1": {
+     "rel": 0,
+     "abs": 0
+    },
+    "df2": {
+     "rel": 0,
+     "abs": 0
+    },
+    "p": {
+     "rel": 1e-05,
+     "abs": 0
+    },
+    "concl": {
+     "rel": 0,
+     "abs": 0,
+     "text": true
+    }
+   },
+   "sheet_name": "cmpA",
+   "sheet": {
+    "n": {
+     "col": 3,
+     "row": 4,
+     "n": 1,
+     "ncols": 2
+    },
+    "k": {
+     "col": 3,
+     "row": 5,
+     "n": 1,
+     "ncols": 2
+    },
+    "concl": {
+     "col": 5,
+     "row": 0,
+     "n": "aic + bic + ftest",
+     "text": true
+    },
+    "rss": {
+     "col": 6,
+     "row": 0,
+     "n": 2
+    },
+    "aic": {
+     "col": 9,
+     "row": 0,
+     "n": 2,
+     "if": "aic"
+    },
+    "weight": {
+     "col": 10,
+     "row": 0,
+     "n": 2,
+     "if": "aic"
+    },
+    "bic": {
+     "col": "9 + 5*aic",
+     "row": 0,
+     "n": 2,
+     "if": "bic"
+    },
+    "dbic": {
+     "col": "10 + 5*aic",
+     "row": 0,
+     "n": 2,
+     "if": "bic"
+    },
+    "f": {
+     "col": "6 + 5*aic + 5*bic",
+     "row": 0,
+     "n": 1,
+     "if": "ftest"
+    },
+    "df1": {
+     "col": "7 + 5*aic + 5*bic",
+     "row": 0,
+     "n": 1,
+     "if": "ftest"
+    },
+    "df2": {
+     "col": "8 + 5*aic + 5*bic",
+     "row": 0,
+     "n": 1,
+     "if": "ftest"
+    },
+    "p": {
+     "col": "9 + 5*aic + 5*bic",
+     "row": 0,
+     "n": 1,
+     "if": "ftest"
+    }
+   }
+  }
+ },
+ "cases": [
+  {
+   "id": "s1c01_ExpDec1_ExpDec2",
+   "tool": "fitcmp",
+   "book": "s1c01_ExpDec1_ExpDec2",
+   "args": {
+    "aic": 1,
+    "bic": 0,
+    "ftest": 0,
+    "name1": "Model1",
+    "name2": "Model2",
+    "func1": "ExpDec1",
+    "func2": "ExpDec2",
+    "rss1": 0.012120122717908894,
+    "rss2": 0.011979653953859692,
+    "n1": 20,
+    "n2": 20,
+    "k1": 3,
+    "k2": 5
+   },
+   "origin": ["nlbegin iy:=(1,2) func:=ExpDec1 nltree:=tt;", "nlfit;", "nlend output:=1;", "nlbegin iy:=(1,2) func:=ExpDec2 nltree:=tt;", "nlfit;", "nlend output:=1;", "fitcmpmodel result1:=[{book}]FitNL1 result2:=[{book}]FitNL2 aic:=1 bic:=0 ftest:=0 param:=1 statics:=1 rt:=<new name:=cmpA>;"],
+   "note": "fitcmp-suite1.lines.txt case 1"
+  },
+  {
+   "id": "s1c02_ExpDec2_ExpDec1",
+   "tool": "fitcmp",
+   "book": "s1c02_ExpDec2_ExpDec1",
+   "args": {
+    "aic": 1,
+    "bic": 1,
+    "ftest": 1,
+    "name1": "Model1",
+    "name2": "Model2",
+    "func1": "ExpDec2",
+    "func2": "ExpDec1",
+    "rss1": 0.011979653953859692,
+    "rss2": 0.012120122717908894,
+    "n1": 20,
+    "n2": 20,
+    "k1": 5,
+    "k2": 3
+   },
+   "origin": ["nlbegin iy:=(1,2) func:=ExpDec2 nltree:=tt;", "nlfit;", "nlend output:=1;", "nlbegin iy:=(1,2) func:=ExpDec1 nltree:=tt;", "nlfit;", "nlend output:=1;", "fitcmpmodel result1:=[{book}]FitNL1 result2:=[{book}]FitNL2 aic:=1 bic:=1 ftest:=1 param:=1 statics:=1 rt:=<new name:=cmpA>;"],
+   "note": "fitcmp-suite1.lines.txt case 2"
+  },
+  {
+   "id": "s1c03_Gauss_Lorentz",
+   "tool": "fitcmp",
+   "book": "s1c03_Gauss_Lorentz",
+   "args": {
+    "aic": 1,
+    "bic": 1,
+    "ftest": 1,
+    "name1": "Model1",
+    "name2": "Model2",
+    "func1": "Gauss",
+    "func2": "Lorentz",
+    "rss1": 0.008192539181271892,
+    "rss2": 0.301247095842655,
+    "n1": 20,
+    "n2": 20,
+    "k1": 4,
+    "k2": 4
+   },
+   "origin": ["nlbegin iy:=(1,2) func:=Gauss nltree:=tt;", "nlfit;", "nlend output:=1;", "nlbegin iy:=(1,2) func:=Lorentz nltree:=tt;", "nlfit;", "nlend output:=1;", "fitcmpmodel result1:=[{book}]FitNL1 result2:=[{book}]FitNL2 aic:=1 bic:=1 ftest:=1 param:=1 statics:=1 rt:=<new name:=cmpA>;"],
+   "note": "fitcmp-suite1.lines.txt case 3"
+  },
+  {
+   "id": "s1c04_Line_Parabola",
+   "tool": "fitcmp",
+   "book": "s1c04_Line_Parabola",
+   "args": {
+    "aic": 1,
+    "bic": 1,
+    "ftest": 1,
+    "name1": "Model1",
+    "name2": "Model2",
+    "func1": "Line",
+    "func2": "Parabola",
+    "rss1": 68.99520069708242,
+    "rss2": 67.51191536507103,
+    "n1": 20,
+    "n2": 20,
+    "k1": 2,
+    "k2": 3
+   },
+   "origin": ["nlbegin iy:=(1,2,3) func:=Line nltree:=tt weight:=ins;", "nlfit;", "nlend output:=1;", "nlbegin iy:=(1,2,3) func:=Parabola nltree:=tt weight:=ins;", "nlfit;", "nlend output:=1;", "fitcmpmodel result1:=[{book}]FitNL1 result2:=[{book}]FitNL2 aic:=1 bic:=1 ftest:=1 param:=1 statics:=1 rt:=<new name:=cmpA>;"],
+   "note": "fitcmp-suite1.lines.txt case 4"
+  },
+  {
+   "id": "s1c05_ExpDec1_ExpDec2",
+   "tool": "fitcmp",
+   "book": "s1c05_ExpDec1_ExpDec2",
+   "args": {
+    "aic": 1,
+    "bic": 1,
+    "ftest": 1,
+    "name1": "Alpha",
+    "name2": "Beta",
+    "func1": "ExpDec1",
+    "func2": "ExpDec2",
+    "rss1": 0.012120122717908894,
+    "rss2": 0.011979653953859692,
+    "n1": 20,
+    "n2": 20,
+    "k1": 3,
+    "k2": 5
+   },
+   "origin": ["nlbegin iy:=(1,2) func:=ExpDec1 nltree:=tt;", "nlfit;", "nlend output:=1;", "nlbegin iy:=(1,2) func:=ExpDec2 nltree:=tt;", "nlfit;", "nlend output:=1;", "fitcmpmodel result1:=[{book}]FitNL1 result2:=[{book}]FitNL2 aic:=1 bic:=1 ftest:=1 param:=0 statics:=0 name1:=Alpha name2:=Beta rt:=<new name:=cmpA>;"],
+   "note": "fitcmp-suite1.lines.txt case 5"
+  },
+  {
+   "id": "s1c06_Line_Parabola",
+   "tool": "fitcmp",
+   "book": "s1c06_Line_Parabola",
+   "args": {
+    "aic": 0,
+    "bic": 1,
+    "ftest": 1,
+    "name1": "Model1",
+    "name2": "Model2",
+    "func1": "Line",
+    "func2": "Parabola",
+    "rss1": 0.9763503895103738,
+    "rss2": 0.9722534027553552,
+    "n1": 20,
+    "n2": 20,
+    "k1": 2,
+    "k2": 3
+   },
+   "origin": ["nlbegin iy:=(1,2) func:=Line nltree:=tt;", "nlfit;", "nlend output:=1;", "nlbegin iy:=(1,2) func:=Parabola nltree:=tt;", "nlfit;", "nlend output:=1;", "fitcmpmodel result1:=[{book}]FitNL1 result2:=[{book}]FitNL2 aic:=0 bic:=1 ftest:=1 param:=1 statics:=1 rt:=<new name:=cmpA>;"],
+   "note": "fitcmp-suite1.lines.txt case 6"
+  },
+  {
+   "id": "s1c07_Line_Cubic",
+   "tool": "fitcmp",
+   "book": "s1c07_Line_Cubic",
+   "args": {
+    "aic": 1,
+    "bic": 1,
+    "ftest": 1,
+    "name1": "Model1",
+    "name2": "Model2",
+    "func1": "Line",
+    "func2": "Cubic",
+    "rss1": 0.9763503895103738,
+    "rss2": 0.9127154302609939,
+    "n1": 20,
+    "n2": 20,
+    "k1": 2,
+    "k2": 4
+   },
+   "origin": ["nlbegin iy:=(1,2) func:=Line nltree:=tt;", "nlfit;", "nlend output:=1;", "nlbegin iy:=(1,2) func:=Cubic nltree:=tt;", "nlfit;", "nlend output:=1;", "fitcmpmodel result1:=[{book}]FitNL1 result2:=[{book}]FitNL2 aic:=1 bic:=1 ftest:=1 param:=1 statics:=1 rt:=<new name:=cmpA>;"],
+   "note": "fitcmp-suite1.lines.txt case 7"
+  },
+  {
+   "id": "s2c01_Line_Parabola",
+   "tool": "fitcmp",
+   "book": "s2c01_Line_Parabola",
+   "args": {
+    "aic": 1,
+    "bic": 1,
+    "ftest": 1,
+    "name1": "Model1",
+    "name2": "Model2",
+    "func1": "Line",
+    "func2": "Parabola",
+    "rss1": 10.791447128861298,
+    "rss2": 0.4289180033625176,
+    "n1": 20,
+    "n2": 20,
+    "k1": 2,
+    "k2": 3
+   },
+   "origin": ["nlbegin iy:=(1,2) func:=Line nltree:=tt;", "nlfit;", "nlend output:=1;", "nlbegin iy:=(1,2) func:=Parabola nltree:=tt;", "nlfit;", "nlend output:=1;", "fitcmpmodel result1:=[{book}]FitNL1 result2:=[{book}]FitNL2 aic:=1 bic:=1 ftest:=1 param:=0 statics:=0 rt:=<new name:=cmpA>;"],
+   "tol": {
+    "p": {
+     "rel": 0.001,
+     "abs": 0
+    }
+   },
+   "note": "fitcmp-suite2.lines.txt case 1"
+  },
+  {
+   "id": "s2c02_Parabola_Line",
+   "tool": "fitcmp",
+   "book": "s2c02_Parabola_Line",
+   "args": {
+    "aic": 1,
+    "bic": 1,
+    "ftest": 1,
+    "name1": "Model1",
+    "name2": "Model2",
+    "func1": "Parabola",
+    "func2": "Line",
+    "rss1": 0.4289180033625176,
+    "rss2": 10.791447128861298,
+    "n1": 20,
+    "n2": 20,
+    "k1": 3,
+    "k2": 2
+   },
+   "origin": ["nlbegin iy:=(1,2) func:=Parabola nltree:=tt;", "nlfit;", "nlend output:=1;", "nlbegin iy:=(1,2) func:=Line nltree:=tt;", "nlfit;", "nlend output:=1;", "fitcmpmodel result1:=[{book}]FitNL1 result2:=[{book}]FitNL2 aic:=1 bic:=1 ftest:=1 param:=0 statics:=0 rt:=<new name:=cmpA>;"],
+   "tol": {
+    "p": {
+     "rel": 0.001,
+     "abs": 0
+    }
+   },
+   "note": "fitcmp-suite2.lines.txt case 2"
+  },
+  {
+   "id": "s2c03_ExpDec1_ExpDec2",
+   "tool": "fitcmp",
+   "book": "s2c03_ExpDec1_ExpDec2",
+   "args": {
+    "aic": 1,
+    "bic": 1,
+    "ftest": 1,
+    "name1": "Model1",
+    "name2": "Model2",
+    "func1": "ExpDec1",
+    "func2": "ExpDec2",
+    "rss1": 0.18015004423109104,
+    "rss2": 0.004046324282364115,
+    "n1": 20,
+    "n2": 20,
+    "k1": 3,
+    "k2": 5
+   },
+   "origin": ["nlbegin iy:=(1,2) func:=ExpDec1 nltree:=tt;", "nlfit;", "nlend output:=1;", "nlbegin iy:=(1,2) func:=ExpDec2 nltree:=tt;", "nlfit;", "nlend output:=1;", "fitcmpmodel result1:=[{book}]FitNL1 result2:=[{book}]FitNL2 aic:=1 bic:=1 ftest:=1 param:=0 statics:=0 rt:=<new name:=cmpA>;"],
+   "tol": {
+    "p": {
+     "rel": 0.001,
+     "abs": 0
+    }
+   },
+   "note": "fitcmp-suite2.lines.txt case 3"
+  },
+  {
+   "id": "s2c04_ExpDec1_ExpDec2",
+   "tool": "fitcmp",
+   "book": "s2c04_ExpDec1_ExpDec2",
+   "args": {
+    "aic": 1,
+    "bic": 1,
+    "ftest": 1,
+    "name1": "Model1",
+    "name2": "Model2",
+    "func1": "ExpDec1",
+    "func2": "ExpDec2",
+    "rss1": 0.012120122717908894,
+    "rss2": 0.012162553012459502,
+    "n1": 20,
+    "n2": 20,
+    "k1": 3,
+    "k2": 5
+   },
+   "origin": ["nlbegin iy:=(1,2) func:=ExpDec1 nltree:=tt;", "nlfit;", "nlend output:=1;", "nlbegin iy:=(1,2) func:=ExpDec2 nltree:=tt;", "nlfit n:=1;", "nlend output:=1;", "fitcmpmodel result1:=[{book}]FitNL1 result2:=[{book}]FitNL2 aic:=1 bic:=1 ftest:=1 param:=0 statics:=0 rt:=<new name:=cmpA>;"],
+   "note": "fitcmp-suite2.lines.txt case 4"
+  },
+  {
+   "id": "s2c05_Line_Cubic",
+   "tool": "fitcmp",
+   "book": "s2c05_Line_Cubic",
+   "args": {
+    "aic": 1,
+    "bic": 1,
+    "ftest": 1,
+    "name1": "Model1",
+    "name2": "Model2",
+    "func1": "Line",
+    "func2": "Cubic",
+    "rss1": 10.791447128861298,
+    "rss2": 0.42783730464906866,
+    "n1": 20,
+    "n2": 20,
+    "k1": 2,
+    "k2": 4
+   },
+   "origin": ["nlbegin iy:=(1,2) func:=Line nltree:=tt;", "nlfit;", "nlend output:=1;", "nlbegin iy:=(1,2) func:=Cubic nltree:=tt;", "nlfit;", "nlend output:=1;", "fitcmpmodel result1:=[{book}]FitNL1 result2:=[{book}]FitNL2 aic:=1 bic:=1 ftest:=1 param:=0 statics:=0 rt:=<new name:=cmpA>;"],
+   "tol": {
+    "p": {
+     "rel": 0.001,
+     "abs": 0
+    }
+   },
+   "note": "fitcmp-suite2.lines.txt case 5"
+  },
+  {
+   "id": "s3c01_Line_Parabola",
+   "tool": "fitcmp",
+   "book": "s3c01_Line_Parabola",
+   "args": {
+    "aic": 1,
+    "bic": 1,
+    "ftest": 1,
+    "name1": "Model1",
+    "name2": "Model2",
+    "func1": "Line",
+    "func2": "Parabola",
+    "rss1": 1.2131009534955963,
+    "rss2": 1.208646050783141,
+    "n1": 20,
+    "n2": 20,
+    "k1": 2,
+    "k2": 3
+   },
+   "origin": ["nlbegin iy:=(1,2) func:=Line nltree:=tt;", "nlfit;", "nlend output:=1;", "nlbegin iy:=(1,2) func:=Parabola nltree:=tt;", "nlfit;", "nlend output:=1;", "fitcmpmodel result1:=[{book}]FitNL1 result2:=[{book}]FitNL2 aic:=1 bic:=1 ftest:=1 param:=0 statics:=0 rt:=<new name:=cmpA>;"],
+   "note": "fitcmp-suite3.lines.txt case 1"
+  },
+  {
+   "id": "s3c02_Line_Parabola",
+   "tool": "fitcmp",
+   "book": "s3c02_Line_Parabola",
+   "args": {
+    "aic": 1,
+    "bic": 1,
+    "ftest": 1,
+    "name1": "Model1",
+    "name2": "Model2",
+    "func1": "Line",
+    "func2": "Parabola",
+    "rss1": 1.208646296332417,
+    "rss2": 1.208646050783142,
+    "n1": 20,
+    "n2": 20,
+    "k1": 2,
+    "k2": 3
+   },
+   "origin": ["nlbegin iy:=(1,2) func:=Line nltree:=tt;", "nlfit;", "nlend output:=1;", "nlbegin iy:=(1,2) func:=Parabola nltree:=tt;", "nlfit;", "nlend output:=1;", "fitcmpmodel result1:=[{book}]FitNL1 result2:=[{book}]FitNL2 aic:=1 bic:=1 ftest:=1 param:=0 statics:=0 rt:=<new name:=cmpA>;"],
+   "note": "fitcmp-suite3.lines.txt case 2"
+  },
+  {
+   "id": "s3c03_Line_Parabola",
+   "tool": "fitcmp",
+   "book": "s3c03_Line_Parabola",
+   "args": {
+    "aic": 1,
+    "bic": 1,
+    "ftest": 1,
+    "name1": "Model1",
+    "name2": "Model2",
+    "func1": "Line",
+    "func2": "Parabola",
+    "rss1": 1.2129696391692348,
+    "rss2": 1.2086460507831407,
+    "n1": 20,
+    "n2": 20,
+    "k1": 2,
+    "k2": 3
+   },
+   "origin": ["nlbegin iy:=(1,2) func:=Line nltree:=tt;", "nlfit;", "nlend output:=1;", "nlbegin iy:=(1,2) func:=Parabola nltree:=tt;", "nlfit;", "nlend output:=1;", "fitcmpmodel result1:=[{book}]FitNL1 result2:=[{book}]FitNL2 aic:=1 bic:=1 ftest:=1 param:=0 statics:=0 rt:=<new name:=cmpA>;"],
+   "note": "fitcmp-suite3.lines.txt case 3"
+  },
+  {
+   "id": "s3c04_Line_Parabola",
+   "tool": "fitcmp",
+   "book": "s3c04_Line_Parabola",
+   "args": {
+    "aic": 1,
+    "bic": 1,
+    "ftest": 1,
+    "name1": "Model1",
+    "name2": "Model2",
+    "func1": "Line",
+    "func2": "Parabola",
+    "rss1": 1.226070982006054,
+    "rss2": 1.20864605078314,
+    "n1": 20,
+    "n2": 20,
+    "k1": 2,
+    "k2": 3
+   },
+   "origin": ["nlbegin iy:=(1,2) func:=Line nltree:=tt;", "nlfit;", "nlend output:=1;", "nlbegin iy:=(1,2) func:=Parabola nltree:=tt;", "nlfit;", "nlend output:=1;", "fitcmpmodel result1:=[{book}]FitNL1 result2:=[{book}]FitNL2 aic:=1 bic:=1 ftest:=1 param:=0 statics:=0 rt:=<new name:=cmpA>;"],
+   "note": "fitcmp-suite3.lines.txt case 4"
+  },
+  {
+   "id": "s3c05_Line_Parabola",
+   "tool": "fitcmp",
+   "book": "s3c05_Line_Parabola",
+   "args": {
+    "aic": 1,
+    "bic": 1,
+    "ftest": 1,
+    "name1": "Model1",
+    "name2": "Model2",
+    "func1": "Line",
+    "func2": "Parabola",
+    "rss1": 1.2479503248428736,
+    "rss2": 1.2086460507831378,
+    "n1": 20,
+    "n2": 20,
+    "k1": 2,
+    "k2": 3
+   },
+   "origin": ["nlbegin iy:=(1,2) func:=Line nltree:=tt;", "nlfit;", "nlend output:=1;", "nlbegin iy:=(1,2) func:=Parabola nltree:=tt;", "nlfit;", "nlend output:=1;", "fitcmpmodel result1:=[{book}]FitNL1 result2:=[{book}]FitNL2 aic:=1 bic:=1 ftest:=1 param:=0 statics:=0 rt:=<new name:=cmpA>;"],
+   "note": "fitcmp-suite3.lines.txt case 5"
+  },
+  {
+   "id": "s3c06_Line_Parabola",
+   "tool": "fitcmp",
+   "book": "s3c06_Line_Parabola",
+   "args": {
+    "aic": 1,
+    "bic": 1,
+    "ftest": 1,
+    "name1": "Model1",
+    "name2": "Model2",
+    "func1": "Line",
+    "func2": "Parabola",
+    "rss1": 1.2786076676796945,
+    "rss2": 1.2086460507831396,
+    "n1": 20,
+    "n2": 20,
+    "k1": 2,
+    "k2": 3
+   },
+   "origin": ["nlbegin iy:=(1,2) func:=Line nltree:=tt;", "nlfit;", "nlend output:=1;", "nlbegin iy:=(1,2) func:=Parabola nltree:=tt;", "nlfit;", "nlend output:=1;", "fitcmpmodel result1:=[{book}]FitNL1 result2:=[{book}]FitNL2 aic:=1 bic:=1 ftest:=1 param:=0 statics:=0 rt:=<new name:=cmpA>;"],
+   "note": "fitcmp-suite3.lines.txt case 6"
+  },
+  {
+   "id": "s3c07_Line_Parabola",
+   "tool": "fitcmp",
+   "book": "s3c07_Line_Parabola",
+   "args": {
+    "aic": 1,
+    "bic": 1,
+    "ftest": 1,
+    "name1": "Model1",
+    "name2": "Model2",
+    "func1": "Line",
+    "func2": "Parabola",
+    "rss1": 1.3180430105165122,
+    "rss2": 1.208646050783142,
+    "n1": 20,
+    "n2": 20,
+    "k1": 2,
+    "k2": 3
+   },
+   "origin": ["nlbegin iy:=(1,2) func:=Line nltree:=tt;", "nlfit;", "nlend output:=1;", "nlbegin iy:=(1,2) func:=Parabola nltree:=tt;", "nlfit;", "nlend output:=1;", "fitcmpmodel result1:=[{book}]FitNL1 result2:=[{book}]FitNL2 aic:=1 bic:=1 ftest:=1 param:=0 statics:=0 rt:=<new name:=cmpA>;"],
+   "note": "fitcmp-suite3.lines.txt case 7"
+  },
+  {
+   "id": "s3c08_Line_Parabola",
+   "tool": "fitcmp",
+   "book": "s3c08_Line_Parabola",
+   "args": {
+    "aic": 1,
+    "bic": 1,
+    "ftest": 1,
+    "name1": "Model1",
+    "name2": "Model2",
+    "func1": "Line",
+    "func2": "Parabola",
+    "rss1": 1.3662563533533318,
+    "rss2": 1.2086460507831407,
+    "n1": 20,
+    "n2": 20,
+    "k1": 2,
+    "k2": 3
+   },
+   "origin": ["nlbegin iy:=(1,2) func:=Line nltree:=tt;", "nlfit;", "nlend output:=1;", "nlbegin iy:=(1,2) func:=Parabola nltree:=tt;", "nlfit;", "nlend output:=1;", "fitcmpmodel result1:=[{book}]FitNL1 result2:=[{book}]FitNL2 aic:=1 bic:=1 ftest:=1 param:=0 statics:=0 rt:=<new name:=cmpA>;"],
+   "note": "fitcmp-suite3.lines.txt case 8"
+  },
+  {
+   "id": "s3c09_Line_Parabola",
+   "tool": "fitcmp",
+   "book": "s3c09_Line_Parabola",
+   "args": {
+    "aic": 1,
+    "bic": 1,
+    "ftest": 1,
+    "name1": "Model1",
+    "name2": "Model2",
+    "func1": "Line",
+    "func2": "Parabola",
+    "rss1": 1.423247696190153,
+    "rss2": 1.2086460507831407,
+    "n1": 20,
+    "n2": 20,
+    "k1": 2,
+    "k2": 3
+   },
+   "origin": ["nlbegin iy:=(1,2) func:=Line nltree:=tt;", "nlfit;", "nlend output:=1;", "nlbegin iy:=(1,2) func:=Parabola nltree:=tt;", "nlfit;", "nlend output:=1;", "fitcmpmodel result1:=[{book}]FitNL1 result2:=[{book}]FitNL2 aic:=1 bic:=1 ftest:=1 param:=0 statics:=0 rt:=<new name:=cmpA>;"],
+   "note": "fitcmp-suite3.lines.txt case 9"
+  },
+  {
+   "id": "s3c10_Line_Parabola",
+   "tool": "fitcmp",
+   "book": "s3c10_Line_Parabola",
+   "args": {
+    "aic": 1,
+    "bic": 1,
+    "ftest": 1,
+    "name1": "Model1",
+    "name2": "Model2",
+    "func1": "Line",
+    "func2": "Parabola",
+    "rss1": 1.5635643818637923,
+    "rss2": 1.2086460507831407,
+    "n1": 20,
+    "n2": 20,
+    "k1": 2,
+    "k2": 3
+   },
+   "origin": ["nlbegin iy:=(1,2) func:=Line nltree:=tt;", "nlfit;", "nlend output:=1;", "nlbegin iy:=(1,2) func:=Parabola nltree:=tt;", "nlfit;", "nlend output:=1;", "fitcmpmodel result1:=[{book}]FitNL1 result2:=[{book}]FitNL2 aic:=1 bic:=1 ftest:=1 param:=0 statics:=0 rt:=<new name:=cmpA>;"],
+   "note": "fitcmp-suite3.lines.txt case 10"
+  },
+  {
+   "id": "s3c11_Line_Parabola",
+   "tool": "fitcmp",
+   "book": "s3c11_Line_Parabola",
+   "args": {
+    "aic": 1,
+    "bic": 1,
+    "ftest": 1,
+    "name1": "Model1",
+    "name2": "Model2",
+    "func1": "Line",
+    "func2": "Parabola",
+    "rss1": 1.7389930675374312,
+    "rss2": 1.2086460507831407,
+    "n1": 20,
+    "n2": 20,
+    "k1": 2,
+    "k2": 3
+   },
+   "origin": ["nlbegin iy:=(1,2) func:=Line nltree:=tt;", "nlfit;", "nlend output:=1;", "nlbegin iy:=(1,2) func:=Parabola nltree:=tt;", "nlfit;", "nlend output:=1;", "fitcmpmodel result1:=[{book}]FitNL1 result2:=[{book}]FitNL2 aic:=1 bic:=1 ftest:=1 param:=0 statics:=0 rt:=<new name:=cmpA>;"],
+   "note": "fitcmp-suite3.lines.txt case 11"
+  },
+  {
+   "id": "s3c12_Line_Parabola",
+   "tool": "fitcmp",
+   "book": "s3c12_Line_Parabola",
+   "args": {
+    "aic": 1,
+    "bic": 1,
+    "ftest": 1,
+    "name1": "Model1",
+    "name2": "Model2",
+    "func1": "Line",
+    "func2": "Parabola",
+    "rss1": 0.9109482479467198,
+    "rss2": 0.6048118584060471,
+    "n1": 20,
+    "n2": 15,
+    "k1": 2,
+    "k2": 3
+   },
+   "origin": ["nlbegin iy:=(1,2) func:=Line nltree:=tt;", "nlfit;", "nlend output:=1;", "nlbegin iy:=[{book}]Sheet1!(1,2)[1:15] func:=Parabola nltree:=tt;", "nlfit;", "nlend output:=1;", "fitcmpmodel result1:=[{book}]FitNL1 result2:=[{book}]FitNL2 aic:=1 bic:=1 ftest:=1 param:=0 statics:=0 rt:=<new name:=cmpA>;"],
+   "note": "fitcmp-suite3.lines.txt case 12"
+  }
+ ]
+}

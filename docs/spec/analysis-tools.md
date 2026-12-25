@@ -1275,10 +1275,10 @@ percentage bound of the centre refers to, and the base width of Resolution.
 **Not done:** Adjust on Preview Graph, Show Integrated Area and Peak Index Tag, the integral curve destinations,
 Y Maximum, Speed Mode, the choice and order of the default columns, and shared or fixed parameters between peaks.
 
-## 12. Data manipulation tools and Median Filter (Argos's own rules, not measured, except 12.1 to 12.3)
+## 12. Data manipulation tools and Median Filter (Argos's own rules, not measured, except 12.1 to 12.3; 12.4 follows a published page)
 
-Analysis > Data Manipulation has Subtract Straight Line, Reduce Duplicate X Data (12.1), Reduce to Evenly Spaced X and Curve
-Translate X; Analysis > Mathematics has Median Filter. Nothing in this section was run in Origin:
+Analysis > Data Manipulation has Subtract Straight Line, Reduce Duplicate X Data (12.1), Reduce to Evenly Spaced X, Reduce by Group (12.4)
+and Curve Translate X; Analysis > Mathematics has Median Filter. Nothing in this section was run in Origin:
 there was no Origin on the machine where it was written. What is known comes from Origin's public
 documentation (paraphrased: what each item is for) and from two earlier measurements that the
 tools reuse. Everything else is Argos's choice, listed under "Not measured" so that the Windows
@@ -1432,6 +1432,62 @@ outliers, windows 1, 4, 5, 7 and 8, boundaries none, reflect and repeat; the she
 
 Argos's Median Filter (`calc::median_filter`) and Smooth's percentile filter reproduce all eight
 Origin columns exactly (a median is one of the values): `crates/calc/tests/origin_median.rs`.
+
+### 12.4 Reduce by Group (Origin's `reducexy`; from the published page, not measured)
+
+Worksheet > Reduce by Group and Analysis > Data Manipulation > Reduce by Group (T801). The rules follow OriginLab's page of
+the X-Function (docs.originlab.com/x-function/ref/reducexy) and its tutorial "Data Reduction"; the numbers printed there are
+reproduced. Nothing was run in Origin.
+
+What the page and its pictures say:
+
+- **SubGroup Method**: Every N Points, By Number of Groups, By X Increment, By Reference Column(s). Auto of the X increment
+  is `(end - start) / n * 5`.
+- **Divide XY by** (for the two methods with X ranges): Source X counts the ranges from the data, Binning X from X Start to X
+  End.
+- The printed example (16 date-times, increment 1 hour, X Start 1:00, Merged X = Subgroup Beginning) gives 7 rows from 1:00
+  to 7:00. Average with Source X: 2.5, 6, 8.5, 11, 14, 16, 0. With Binning X: 2, 5.5, 8.5, 11, 13.5, 15, 16. So there are
+  `floor((X End - X Start) / dx) + 1` rows, X Start only moves the output X under Source X, and a range without a point has
+  Y = 0 there.
+- By Number of Groups: X 1 to 239 in 50 groups starts its groups at 1, 6, 11, 16, 21, 25, 30, 35, 40, 44, 49. That is the X
+  range over 50, not over 49 and not 239 / 50.
+- Magnetization data with X 0 to 3299.3 by an increment of 3 says "Output Number of Points: 1100", and its last row is at row
+  774: with an X taken from the points, empty ranges have no row.
+- The columns `ReducedX1` and `ReducedY1` go to the end of the input sheet. The Y comment is `Reduction with Average of
+  "Signal"` with the long name in quotes, or `... of B` with the short name. A date-time X keeps its format.
+
+Rules in Argos (`calc::reduce_by_group`, `Tool::ReduceByGroup`, undo step "Reduce by group"):
+
+- Pairs with a missing X or Y are left out first (as measured for 12.1 and 12.2). Every N Points takes runs of N in row order;
+  the last may be shorter.
+- X ranges are half-open. Under Source X they start at the smallest X, and they run upwards also when X falls or is not in
+  order (Argos's choice: the page asks for monotonic X, and its printed examples have rising X only). A point at X End is in
+  the last range with By Number of Groups, and in a range of its own with By X Increment when X End lies on a step. A
+  quotient that is whole but for rounding counts as whole.
+- Merged X: Average, Median, First, Last, X of Min Y, X of Max Y, and for X ranges Subgroup Beginning, Center and End. Merged
+  Y: Average, Min, Max, Median, First, Last, Sum, SD (n - 1), SE (SD / sqrt n) and RMS (the root mean square).
+- An empty range has no row when the X comes from the points. Otherwise its Y is 0 under Source X and missing under Binning X;
+  the note of the run says so.
+- By Reference Column(s): one group per combination of values, in the order of first appearance; a row without a value is left
+  out. Output Group Info writes the values as Label columns after the pair.
+- Recalculate links the result to the X, the Y and the reference columns.
+- When the window uses only a part of the rows, its Auto values and numbers of points are those of these rows of the first
+  input column.
+
+**Not measured:** where the X ranges start and the order of the result when X falls; X that is not in order, which the page
+does not allow and Argos takes; Auto of N (5) and of the number of groups (`ceil(n / 5)`); Y of an empty range for a
+statistic other than Average or that is not the last one, and under Binning X; ties of X of Min Y and X of Max Y; SD of a
+single point (missing here); RMS (Origin's `reducedup` gives the mean under this name, 12.1); the order of the reference
+groups and the look of the group information; how points at a border between two ranges round.
+
+Command line: `argos analyze reduce-group FILE --y B [--by points|groups|increment|reference] [--every N | --groups M |
+--step DX | --reference C,D] [--divide source|binning] [--x-min X] [--x-max X] [--merge-x mean|median|first|last|x-of-min-y|
+x-of-max-y|begin|center|end] [--merge-y mean|min|max|median|first|last|sum|sd|se|rms] [--no-group-info]`. DX can be a time
+(`1hour`), X a date. Window: `--show analysis:reduce-group`. MCP: `reduce_group`; there `step`, `x_min` and `x_max` are listed
+as texts, and numbers are taken too.
+
+Checked by `crates/calc/tests/reducegroup_reference.rs` (the printed numbers, and pandas with exact fractions from
+`tools/reducegroup-ref.py`).
 
 ## 13. Convolution and Correlation (`conv`, `corr1`)
 

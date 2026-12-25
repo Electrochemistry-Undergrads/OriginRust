@@ -101,6 +101,7 @@ pub mod project_browser;
 pub mod qc_chart;
 pub mod range_pick;
 pub mod recovery;
+pub mod reduce_group_options;
 pub mod reshape;
 pub mod rm_options;
 pub mod row_filter;

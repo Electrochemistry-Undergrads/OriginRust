@@ -41,6 +41,7 @@ pub fn tool_name(tool: &LinkTool) -> &'static str {
         LinkTool::PolygonArea => "Polygon Area",
         LinkTool::SubtractLine(_) => "Subtract Straight Line",
         LinkTool::ReduceX(_) => "Reduce by X",
+        LinkTool::ReduceByGroup(_) => "Reduce by Group",
         LinkTool::ReduceDup(_) => "Reduce Duplicate X",
         LinkTool::Translate(_) => "Translate",
         LinkTool::MedianFilter(_) => "Median Filter",

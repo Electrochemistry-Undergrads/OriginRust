@@ -1115,6 +1115,33 @@ mod tests {
         let _ = a;
     }
 
+    /// T808: the columns of `countif`'s quoted condition are sources, so Auto recalculation follows them; a masked
+    /// cell counts as missing (T264) and `ismasked` sees it.
+    #[test]
+    fn a_condition_column_recalculates_and_masked_cells_are_missing() {
+        let mut p = Project::new();
+        let book = p.add_workbook("");
+        let col = |p: &mut Project, v: Vec<f64>| p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap();
+        let a = col(&mut p, vec![1.0, 2.0, 3.0, 4.0]);
+        let b = col(&mut p, vec![0.0, 1.0, 1.0, 0.0]);
+        let (c, d) = (col(&mut p, vec![]), col(&mut p, vec![]));
+        p.set_column_values_with(c, "countif(col(A), \"col(B)>0\")", None, RecalcMode::Auto).unwrap();
+        p.set_column_values_with(d, "ismasked(0, col(A)) * 100 + sumif(col(A), \">0\")", None, RecalcMode::Auto)
+            .unwrap();
+        assert_eq!(p.numeric(c).unwrap(), [2.0; 4]);
+        assert_eq!(p.numeric(d).unwrap(), [10.0; 4]);
+        let mut doc = crate::Document::new(p);
+        doc.apply("Edit B", |p| p.column_mut(b).unwrap().data = ColumnData::numeric(vec![1.0, 1.0, 1.0, 1.0]));
+        assert_eq!(doc.project().numeric(c).unwrap(), [4.0; 4], "Auto follows the condition's column");
+        // A formula set after the masking reads the masked 2 as missing.
+        let mut p = doc.project().clone();
+        p.column_mut(a).unwrap().mask.insert(1);
+        p.set_column_values(c, "countif(col(A), \"col(B)>0\")", None).unwrap();
+        p.set_column_values(d, "ismasked(0, col(A)) * 100 + sumif(col(A), \">0\")", None).unwrap();
+        assert_eq!(p.numeric(c).unwrap(), [3.0; 4]);
+        assert_eq!(p.numeric(d).unwrap(), [108.0; 4]);
+    }
+
     #[test]
     fn an_absurd_end_row_is_refused_without_allocating() {
         let (mut p, _, _, c) = sample();

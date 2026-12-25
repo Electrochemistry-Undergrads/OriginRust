@@ -80,6 +80,7 @@ pub mod pca;
 pub mod peakchain;
 pub mod peaks;
 pub mod poisson;
+pub mod posthoc_ranks;
 pub mod power;
 mod predicates;
 pub mod qc;
@@ -89,6 +90,7 @@ pub mod rarechart;
 pub mod reducegroup;
 pub mod risetime;
 pub mod rmanova;
+pub mod rmmixed;
 pub mod roc;
 pub mod sankey;
 pub mod signal;
@@ -208,6 +210,7 @@ pub use poisson::{
     OnePoisson, TwoPoisson, poisson_difference_interval, poisson_exact_interval, poisson_normal_interval, poisson_one,
     poisson_two,
 };
+pub use posthoc_ranks::{PAdjust, RankPair, adjust_p, dunn, dunn_blocks, nemenyi};
 pub use power::{
     MAX_EXACT_POWER_SIZE, PowerError, PowerTest, RateOptions, RateTest, SampleSizes, anova_power, anova_powers,
     anova_sample_sizes, anova_term_powers, f_test_power, pnf, pnt, rate_power, rate_power_with, rate_powers,
@@ -217,9 +220,10 @@ pub use reducegroup::{
     GROUP_AUTO_POINTS, GroupDivide, GroupMethod, GroupReduceOptions, GroupReduced, MergedX, MergedY, reduce_by_group,
 };
 pub use rmanova::{
-    Correction as RmCorrection, Multivariate as RmMultivariate, RmAnova, RmBetween, RmEffect, RmError, RmLevel, RmRow,
-    RmTerm, Sphericity as RmSphericity, rm_anova,
+    Correction as RmCorrection, Multivariate as RmMultivariate, MultivariateF as RmMultivariateF, RmAnova, RmBetween,
+    RmEffect, RmError, RmLevel, RmRow, RmTerm, Sphericity as RmSphericity, rm_anova,
 };
+pub use rmmixed::{RmMixed, RmVaries, rm_anova_mixed};
 pub use roc::{CutRule, Roc, RocError, RocOptions, RocPoint, roc};
 pub use signal::{convolve, correlate, deconvolve, hilbert};
 pub use smooth::{Boundary, LocalSpan, SmoothMethod, SmoothOptions, smooth, smooth_xy};

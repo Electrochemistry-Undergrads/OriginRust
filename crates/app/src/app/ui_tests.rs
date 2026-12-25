@@ -11395,6 +11395,7 @@ mod new_from_template;
 mod options;
 mod qc_chart;
 mod quick_peaks;
+mod rank_comparisons;
 mod reimport;
 mod rise_time;
 mod sample_projects;

@@ -1664,6 +1664,7 @@ fn signed_rank(spec: &SignedRankSpec, inputs: &[Input<'_>]) -> Result<Output, An
 fn kruskal_wallis(spec: &KruskalWallisSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError> {
     check_alpha(spec.alpha)?;
     let groups: Vec<&[f64]> = inputs.iter().map(Input::ys).collect();
+    super::rank_extras::check(&spec.comparisons, spec.comparisons.dunn, inputs.len())?;
     let r = calc::kruskal_wallis(&groups).map_err(|e| AnalysisError::BadOption(e.to_string()))?;
     let mut table = ResultTable::new(&["N", "Mean rank", "Rank sum"]);
     for (inp, g) in inputs.iter().zip(&r.groups) {
@@ -1685,7 +1686,13 @@ fn kruskal_wallis(spec: &KruskalWallisSpec, inputs: &[Input<'_>]) -> Result<Outp
         if r.p < spec.alpha { "differ significantly" } else { "do not differ significantly" },
         num(spec.alpha)
     )];
-    Ok(Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new() })
+    let mut out = Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new() };
+    if spec.comparisons.dunn {
+        let c = spec.comparisons;
+        let pairs = calc::dunn(&groups, c.adjust);
+        super::rank_extras::add_block(&mut out, inputs, &pairs, Some(c.adjust), c.alpha);
+    }
+    Ok(out)
 }
 
 // ----- sign test, two-sample Kolmogorov-Smirnov, median test, Friedman ----------------------------------------
@@ -1801,8 +1808,10 @@ fn ks_two_sample(spec: &KsTwoSampleSpec, inputs: &[Input<'_>]) -> Result<Output,
 fn median_test(spec: &MedianTestSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError> {
     check_alpha(spec.alpha)?;
     let groups: Vec<&[f64]> = inputs.iter().map(Input::ys).collect();
+    super::rank_extras::check(&spec.comparisons, spec.comparisons.dunn, inputs.len())?;
     let r = calc::median_test(&groups).ok_or_else(|| {
-        AnalysisError::BadOption("the median test needs at least two columns that each have a number".to_string())
+        let what = if spec.indexed { "groups" } else { "columns" };
+        AnalysisError::BadOption(format!("the median test needs at least two {what} that each have a number"))
     })?;
     let mut table = ResultTable::new(&["N", "At or below median", "Above median"]);
     for (inp, g) in inputs.iter().zip(&r.groups) {
@@ -1829,12 +1838,20 @@ fn median_test(spec: &MedianTestSpec, inputs: &[Input<'_>]) -> Result<Output, An
         if r.p < spec.alpha { "differ significantly" } else { "do not differ significantly" },
         num(spec.alpha)
     )];
-    Ok(Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new() })
+    let mut out = Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new() };
+    if spec.comparisons.dunn {
+        let c = spec.comparisons;
+        let pairs = calc::dunn(&groups, c.adjust);
+        super::rank_extras::add_block(&mut out, inputs, &pairs, Some(c.adjust), c.alpha);
+    }
+    Ok(out)
 }
 
 fn friedman(spec: &FriedmanSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError> {
     check_alpha(spec.alpha)?;
     let cols: Vec<&[f64]> = inputs.iter().map(Input::ys).collect();
+    let comparisons = spec.comparisons;
+    super::rank_extras::check(&comparisons, comparisons.dunn || spec.nemenyi, inputs.len())?;
     let r = calc::friedman(&cols).map_err(|e| AnalysisError::BadOption(e.to_string()))?;
     let mut table = ResultTable::new(&["N", "Mean rank", "Rank sum"]);
     for (inp, g) in inputs.iter().zip(&r.groups) {
@@ -1848,7 +1865,7 @@ fn friedman(spec: &FriedmanSpec, inputs: &[Input<'_>]) -> Result<Output, Analysi
         vec![r.chi_square, r.df, r.p],
     );
     let notes = vec![format!(
-        "Friedman ANOVA of {} treatments in {} rows: chi-square({}) = {}, p = {}; the treatments {} at the {} level.",
+        "Friedman ANOVA of {} treatments in {} blocks: chi-square({}) = {}, p = {}; the treatments {} at the {} level.",
         r.groups.len(),
         r.n,
         num(r.df),
@@ -1857,7 +1874,21 @@ fn friedman(spec: &FriedmanSpec, inputs: &[Input<'_>]) -> Result<Output, Analysi
         if r.p < spec.alpha { "differ significantly" } else { "do not differ significantly" },
         num(spec.alpha)
     )];
-    Ok(Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new() })
+    let mut out = Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new() };
+    if comparisons.dunn || spec.nemenyi {
+        let sums: Vec<f64> = r.groups.iter().map(|g| g.rank_sum).collect();
+        if comparisons.dunn {
+            let pairs = calc::dunn_blocks(&sums, r.n, comparisons.adjust);
+            super::rank_extras::add_block(&mut out, inputs, &pairs, Some(comparisons.adjust), comparisons.alpha);
+        }
+        if spec.nemenyi {
+            let pairs = calc::nemenyi(&sums, r.n);
+            super::rank_extras::add_block(&mut out, inputs, &pairs, None, comparisons.alpha);
+        }
+        out.notes
+            .push("The comparisons make no correction for tied ranks, as the Friedman statistic makes none.".into());
+    }
+    Ok(out)
 }
 
 // ----- outlier tests ----------------------------------------------------------------------------------------

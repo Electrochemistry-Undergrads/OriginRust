@@ -1535,12 +1535,14 @@ pub struct AnovaExtraArgs {
     pub power_alpha: f64,
 }
 
-/// The multiple comparisons plot (T64) that a one-way ANOVA with a means comparison or a two-sample t-test can draw.
+/// The multiple comparisons plot (T64) that a one-way ANOVA with a means comparison, a two-sample t-test or a rank test
+/// with its pairwise comparisons can draw.
 #[derive(Args, Debug, Clone)]
 pub struct ComparisonPlotArgs {
     /// Also draw the multiple comparisons plot of the report to this figure file (.png, .svg or .pdf): the groups
     /// with significance brackets between the compared pairs (one-way and two-way ANOVA, two-sample and paired
-    /// t-test), or for a one-sample t-test the significance plot, each column's mark over it and a dashed line at the
+    /// t-test, and Kruskal-Wallis, the median test and Friedman with --dunn or --nemenyi, whose groups are drawn as
+    /// for the ANOVA), or for a one-sample t-test the significance plot, each column's mark over it and a dashed line at the
     /// hypothesized mean. The graph stays in the project (--save).
     #[arg(long, value_name = "OUT")]
     pub comparison_plot: Option<PathBuf>,
@@ -1629,6 +1631,28 @@ pub enum TailArg {
     Upper,
     /// Smaller than.
     Lower,
+}
+
+/// The adjustment of Dunn's p-values for the number of pairs.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum AdjustArg {
+    Bonferroni,
+    Holm,
+    None,
+}
+
+/// The pairwise comparisons of the rank tests.
+#[derive(Args, Debug, Clone)]
+pub struct DunnArgs {
+    /// Dunn's test of all pairs of groups (or treatments) after the test.
+    #[arg(long)]
+    pub dunn: bool,
+    /// The adjustment of Dunn's p-values for the number of pairs (default: bonferroni).
+    #[arg(long, value_enum, requires = "dunn")]
+    pub adjust: Option<AdjustArg>,
+    /// Significance level of the pairwise comparisons (default 0.05).
+    #[arg(long)]
+    pub comparison_alpha: Option<f64>,
 }
 
 /// The two-sample tests of `analyze rowttest`.
@@ -1732,6 +1756,22 @@ pub enum AssociationArg {
     Lambda,
     Ucoeff,
     All,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum RmFactorArg {
+    A,
+    B,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum RmCellArg {
+    /// The levels of B within each level of A.
+    BWithinA,
+    /// The levels of A within each level of B.
+    AWithinB,
+    /// Both (the default).
+    Both,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
@@ -3823,9 +3863,10 @@ pub enum AnalyzeTool {
         alpha: f64,
     },
     /// Repeated measures ANOVA of indexed data. One-way: --y FACTOR,DATA,SUBJECT. With --two-way:
-    /// --y FACTOR_A,FACTOR_B,DATA,SUBJECT. Every subject needs one number in every cell. Within-subjects table
-    /// with the Greenhouse-Geisser, Huynh-Feldt and lower-bound corrections, Mauchly's test, the one-way
-    /// multivariate tests, the between-subjects rows and descriptive statistics go to a new sheet.
+    /// --y FACTOR_A,FACTOR_B,DATA,SUBJECT, with --between a|b when one factor is not repeated (mixed design).
+    /// Every subject needs one number in every cell of the repeated factors. Within-subjects table with the
+    /// Greenhouse-Geisser, Huynh-Feldt and lower-bound corrections, Mauchly's test, multivariate tests, the
+    /// between-subjects rows, descriptive statistics and means comparisons go to a new sheet.
     Rmanova {
         #[command(flatten)]
         target: TargetArgs,
@@ -3835,8 +3876,11 @@ pub enum AnalyzeTool {
         /// The A*B interaction of the two-way design (off by default, as in Origin).
         #[arg(long)]
         interaction: bool,
-        /// One-way means comparison methods (comma-separated; `none` for no comparison; Tukey when not given).
-        /// Not offered for the two-way design.
+        /// The factor of the two-way design that is not repeated (each subject has one level of it).
+        #[arg(long, value_enum)]
+        between: Option<RmFactorArg>,
+        /// Means comparison methods (comma-separated; `none` for no comparison). When not given: Tukey in the
+        /// one-way design, none in the two-way one, which has no Dunnett.
         #[arg(long, value_enum, value_delimiter = ',')]
         comparison: Vec<ComparisonArg>,
         /// Dunnett's control level: its number among the factor's levels, in the order they first appear, from 1.
@@ -3845,6 +3889,9 @@ pub enum AnalyzeTool {
         /// Significance level of the means comparisons.
         #[arg(long, default_value_t = 0.05)]
         comparison_alpha: f64,
+        /// Which pairs of cells the two-way comparisons list with --interaction.
+        #[arg(long, value_enum)]
+        cell_comparison: Option<RmCellArg>,
         /// Leave the descriptive statistics out.
         #[arg(long)]
         no_descriptive: bool,
@@ -3883,6 +3930,9 @@ pub enum AnalyzeTool {
         /// Exact p-value (permutation distribution of the rank sum) instead of the normal approximation.
         #[arg(long)]
         exact: bool,
+        /// Read the two groups from a factor column: --y FACTOR,DATA.
+        #[arg(long)]
+        indexed: bool,
         /// Significance level.
         #[arg(long, default_value_t = 0.05)]
         alpha: f64,
@@ -3978,30 +4028,60 @@ pub enum AnalyzeTool {
         target: TargetArgs,
         #[arg(long, value_enum, default_value_t = TailArg::Two)]
         tail: TailArg,
+        /// Read the two groups from a factor column: --y FACTOR,DATA.
+        #[arg(long)]
+        indexed: bool,
         /// Significance level.
         #[arg(long, default_value_t = 0.05)]
         alpha: f64,
     },
-    /// Median test (Mood's): every chosen column is a group.
+    /// Median test (Mood's): every chosen column is a group, or with --indexed --y FACTOR,DATA names a column of
+    /// groups (text or numbers) and the data.
     Mediantest {
         #[command(flatten)]
         target: TargetArgs,
+        /// Read the groups from a factor column: --y FACTOR,DATA.
+        #[arg(long)]
+        indexed: bool,
+        #[command(flatten)]
+        comparisons: DunnArgs,
+        #[command(flatten)]
+        plot: ComparisonPlotArgs,
         /// Significance level.
         #[arg(long, default_value_t = 0.05)]
         alpha: f64,
     },
-    /// Friedman ANOVA: every chosen column is a treatment, every row a block (no missing numbers).
+    /// Friedman ANOVA: every chosen column is a treatment, every row a block (no missing numbers), or with --indexed
+    /// --y FACTOR,DATA,SUBJECT names the treatment, data and subject (block) columns of a balanced design.
     Friedman {
         #[command(flatten)]
         target: TargetArgs,
+        /// Read the design from three columns: --y FACTOR,DATA,SUBJECT.
+        #[arg(long)]
+        indexed: bool,
+        #[command(flatten)]
+        comparisons: DunnArgs,
+        /// The Wilcoxon-Nemenyi-McDonald-Thompson test of all pairs of treatments.
+        #[arg(long)]
+        nemenyi: bool,
+        #[command(flatten)]
+        plot: ComparisonPlotArgs,
         /// Significance level.
         #[arg(long, default_value_t = 0.05)]
         alpha: f64,
     },
-    /// Kruskal-Wallis test: every chosen column is a group.
+    /// Kruskal-Wallis test: every chosen column is a group, or with --indexed --y FACTOR,DATA names a column of
+    /// groups (text or numbers) and the data.
     Kruskal {
         #[command(flatten)]
         target: TargetArgs,
+        /// Read the groups from a factor column: --y FACTOR,DATA.
+        #[arg(long)]
+        indexed: bool,
+        #[command(flatten)]
+        comparisons: DunnArgs,
+        #[command(flatten)]
+        plot: ComparisonPlotArgs,
         /// Significance level.
         #[arg(long, default_value_t = 0.05)]
         alpha: f64,

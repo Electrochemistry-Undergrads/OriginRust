@@ -8,10 +8,11 @@ older faults of worksheet rows and cells, found by the review of the linked cell
   Clear Worksheet, Re-Import and the rest. Before, only typing and a pasted block did. Re-Import ends only what stands in
   cells the file fills, and says how many.
 - A chain of linked cells is right after the same edit, also through calculated columns, mirrors and cell formulas; a
-  circle of links or formulas keeps its values.
+  circle of links or formulas keeps its values (where circles share cells, enough of them to open all).
 - A book that keeps its data out of the project file keeps its links and formulas on opening.
 - Each cell with `=rnd()` or `=grnd()` has random numbers of its own.
-- A linked text stays the same text in a Text & Numeric column (`007`); turning such a column into a Numeric one reads its
+- A linked text stays the same text in a Text & Numeric column (`007`), except one written just as the column writes a
+  number (`5`), which counts as that number; turning such a column into a Numeric one reads its
   texts as numbers, as for a Text column.
 - Sorting or filtering a mirror away from its source is refused with a message that names the source sheet; so is sorting
   by a calculated column whose rows would stay.
@@ -58,6 +59,9 @@ decided or built on, the measurement holds:
 
 - A comparison with Origin itself.
 - Re-Import takes no cell formulas from an Excel file: the values are the file's.
+- Opening a book that keeps its data out of the project file does not say when the file grew over a cell formula or
+  link (a total below the data): the formula stays in place of the file's value until the next Re-Import. The project
+  keeps neither the data nor its length, so a warning could not tell this from a formula the user put over a value.
 - Sorting a column whose formula fills only some rows sorts the user's own values below them too, and the formula then
   writes over what comes to stand in its rows. It did so before this task.
 - A calculated column that reads another sheet stays when the sheet is sorted or filtered, so its rows then stand beside

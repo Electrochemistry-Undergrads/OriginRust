@@ -1520,14 +1520,16 @@ older files open unchanged, except in a cell that has a formula too (Paste Link 
 was the one shown, so the link goes on opening.
 
 **Texts** (T821, Argos's choice, not measured). A linked text arrives as the same text in a Text and in a Text & Numeric
-column, also one that reads as a number or as nothing (`007`, `1e5`, `nan`); calculations then read it as missing. In
-a Numeric column it is read as a number, as if typed.
+column. In a Text & Numeric column a text that is exactly how the column writes a number (`5`, `12.5`) is that number;
+any other text, also one that reads as a number or as nothing (`007`, `1e5`, `nan`), stays a text, and calculations
+read it as missing. In a Numeric column it is read as a number, as if typed.
 
 **Links to linked cells** (T821, Argos's choice, not measured). A chain of links is right after the same edit, however
 long it is and in whatever order its links were made, also where calculated columns, mirrors, cell formulas or
 recalculating analyses lie between, and a value takes the type of each column on the way. Linked cells that go round in a
 circle take nothing: they keep the values they had before the edit, so nothing counts up, and the cells that only
-read from the circle follow it. Writing into the circle opens it. The same holds for cell formulas that read themselves,
+read from the circle follow it. Where circles share cells, only as many cells keep their values as it takes to open
+all of them, and the others follow what they read. Writing into the circle opens it. The same holds for cell formulas that read themselves,
 also through calculated columns (A1 `=B1+1` where B is `col(A)*2`): A1 keeps the value it had when the formula was
 entered. A circle is one of cells, not of columns: a link in A5 to the running sum of A in row 4 is none. Only a circle
 through a recalculating analysis can be taken for one where there is none, for Argos takes each result cell of an

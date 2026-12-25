@@ -70,11 +70,23 @@ pub(crate) fn written(old: (&Column, usize), new: (&Column, usize)) -> bool {
 /// cannot hold stays a missing value).
 pub(crate) fn write(c: &mut Column, row: usize, value: &Value) -> bool {
     let before = read(c, row);
-    if same(&before, value) {
+    let value = taken(c, value.clone());
+    if same(&before, &value) {
         return false;
     }
-    write_value(c, row, value);
+    write_value(c, row, &value);
     !same(&before, &read(c, row))
+}
+
+/// `value` as a cell of `column` takes it. In a Text & Numeric column a text that is exactly how the column writes a
+/// number (`5`, `12.5`, not `007` or `1e5`) is that number, so calculations read it.
+fn taken(column: &Column, value: Value) -> Value {
+    let (ColumnData::Mixed { .. }, Value::Text(t)) = (&column.data, &value) else { return value };
+    let date = || column.format.is_date_time().then(|| crate::datetime::parse(t, Default::default())).flatten();
+    match t.parse::<f64>().ok().or_else(|| date().map(|d| d.value)) {
+        Some(x) if x.is_finite() && column.format.format(x) == *t => Value::Number(x),
+        _ => value,
+    }
 }
 
 fn write_value(c: &mut Column, row: usize, value: &Value) {
@@ -117,6 +129,7 @@ fn write_value(c: &mut Column, row: usize, value: &Value) {
 
 /// The value the cell gets when `value` is written into `column`.
 pub(crate) fn converted(column: &Column, value: Value) -> Value {
+    let value = taken(column, value);
     let empty = match (&column.data, &value) {
         (ColumnData::Numeric(_) | ColumnData::Mixed { .. }, Value::Number(_))
         | (ColumnData::Text(_), Value::Text(_)) => {
@@ -752,6 +765,27 @@ mod tests {
         });
         s.doc.apply("source", |p| p.column_mut(own).unwrap().set_cell_text(1, "5"));
         assert_eq!(s.numbers(own), "99 5 7 6");
+    }
+
+    /// A linked text that is how the column writes a number counts in calculations.
+    #[test]
+    fn a_linked_text_written_as_a_number_is_that_number() {
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let mut add = |data| p.add_column(b, 0, Designation::Y, data).unwrap();
+        let source = add(ColumnData::text(["5", "-6", "12.3456789"].map(String::from).to_vec()));
+        let mixed = add(ColumnData::mixed_numbers(Vec::new()));
+        let double = add(ColumnData::numeric(Vec::new()));
+        p.set_column_values_with(double, "col(B)*2", None, crate::column::RecalcMode::Auto).unwrap();
+        let mut d = Document::new(p);
+        d.apply("Paste Link", |p| {
+            let s = &mut p.workbook_mut(b).unwrap().sheets[0];
+            (0..3).for_each(|r| s.set_cell_link(mixed, r, Some((source, r))));
+        });
+        let c = d.project().column(mixed).unwrap();
+        assert_eq!(c.numeric().unwrap(), [5.0, -6.0, 12.3456789]);
+        assert!((0..3).all(|r| c.data.text_cell(r).is_none()));
+        assert_eq!(d.project().column(double).unwrap().numeric().unwrap()[..3], [10.0, -12.0, 24.6913578]);
     }
 
     /// A linked text arrives as it is, also one that reads as a number or as nothing.

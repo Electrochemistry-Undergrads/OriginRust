@@ -50,7 +50,8 @@ Facts from the code:
    changes. The links of a chain are followed to their first source, so one round settles a chain of any length. When a few
    rounds do not settle it (a chain that comes back to the same columns row after row, or a circle), `solve.rs` works out
    the cells one by one, each after the cells it reads. The cells of a circle keep the values they had before
-   the edit and the rest goes on from them. Where the columns read one another in a circle through a formula, the cells are
+   the edit and the rest goes on from them; where circles share cells, the first one found keeps its values and the
+   others are worked out from them. Where the columns read one another in a circle through a formula, the cells are
    worked out that way even when the rounds agree, for they can agree on other values than the ones before the edit. A
    formula names the first cell it lacks and runs again when that has its value, and the functions of a whole column
    (running sums, statistics) go on where they stopped (`Host::in_turn` in `argos-expr`), so a long column is read

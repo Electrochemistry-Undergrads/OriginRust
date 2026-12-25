@@ -124,7 +124,7 @@ const AXIS_MAJOR_LEN_AT: usize = 0x4A;
 // Curve record.
 pub(super) const CURVE_Y_AT: usize = 0x04;
 /// Plot group bits of curve byte `0x06`: set on the first plot of a group and on the others.
-const CURVE_GROUP_AT: usize = 0x06;
+pub(super) const CURVE_GROUP_AT: usize = 0x06;
 const CURVE_GROUP_FIRST_BIT: u8 = 0x20;
 const CURVE_GROUP_MEMBER_BIT: u8 = 0x10;
 const CURVE_CONNECT_AT: usize = 0x11;
@@ -141,7 +141,7 @@ const CURVE_BAR_WIDTH_PER_PERCENT: f64 = 50.0;
 const CURVE_SYMBOL_FILL_AT: usize = 0x18;
 pub(super) const CURVE_X_AT: usize = 0x23;
 pub(super) const CURVE_TYPE_AT: usize = 0x4C;
-const CURVE_FILL_AT: usize = 0xC2;
+pub(super) const CURVE_FILL_AT: usize = 0xC2;
 /// The colour of the symbols (and the outline of column bars): a list position, a free colour or
 /// "automatic" (spec 10.5).
 const CURVE_LINE_COLOR_AT: usize = 0x132;

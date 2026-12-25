@@ -709,16 +709,35 @@ lowest and highest value as f64 at 256 and 264, and from 528 records of 56 bytes
 level from which it holds. The levels rise; the colour of the last one is that of values above it. Values below the
 first level are black (Origin's `BelowColor` in the three colour maps looked at).
 
-**Ticks and XYY colours.** Z's increment at offset 16 is not the step Origin draws with when it is no round number
-(20000, 18000, 0.83; bars store 1 and show 1.8), and X and Y store 0.666... where `layer.y.inc` reports 0: the reader
-takes a round step only and Argos picks about eight steps otherwise, which is not Origin's count in every picture
-(wire frame 3.2, wire face 2.7, bars 1.8). The curves of an XYY graph take black, red, blue, ... (positions 0, 1, 3 of
-the colour list) although their records hold red for the second and third, and Origin's legend lists all three
-curves although the stored legend text names two.
+**Scale types and direction.** X and Y have their scale type where a 2D layer has it (`0x38`, `0x63` of the
+header), Z at byte `0x29` of the `3D` block, all with the codes of 10.2 (1 log10, 3 ln, 8 log2 seen). An axis whose
+From is the larger number runs the other way (X, Y and Z measured). `layer.x.reverse=1` changes no 3D picture seen.
+A surface whose X or Y alone runs backwards still has its top colour on the side that faces up.
 
-Not read: axis lengths (XConst's Z axis of 50 % is taken from its template name), an OpenGL layer's view (the usual
-one is used, with a warning), lighting of bar faces, a colormap surface from worksheet columns (left out with a
-warning).
+**Bars and walls** (XYY 3D bars and walls, bars of a matrix) reach from zero to the value, upwards or downwards,
+also when zero lies outside the axis range: they are then drawn past the box. A plane's outline is drawn at zero.
+On a log value axis they stand on the lower limit.
+
+**XYY colours.** A curve outside a group (flags `0x09` at `0x06`) has the fill colour of its record (`0x0C2`) and a
+black edge. A member of a group (`0x20` first, `0x10` following) has the fill colour of its record when bits `0x09`
+are clear (seen: black, red, blue, dark cyan, magenta in order, and red, green for an area plot made with the Ribbon
+template). When they are set the record is not what Origin draws (it holds black, red, red, or colours given to
+members by `set`): the curves take black, red, blue, ... (positions 0, 1, 3, 12, 5, 7, 14, 9 of the colour list) by
+their place in the group. A group whose colour list was edited and whose records are so marked was not made. Origin's
+legend lists all curves although the stored legend text can name fewer.
+
+**Ticks.** Z's increment at offset 16 is not the step Origin draws with when it is no round number (20000, 18000,
+0.83; bars store 1 and show 1.8), and X and Y store 0.666... where `layer.y.inc` reports 0. XYY graphs of X values
+10, 20, ... 80 store 1 and draw every 10. The reader takes a round step only, of at most 40 intervals, and Argos
+picks about eight steps otherwise, which is not Origin's count in every picture (wire frame 3.2, wire face 2.7,
+bars 1.8).
+
+**OpenGL.** A colormap surface of a matrix (curve type 103, `worksheet -p 103`) is drawn from the matrix with the
+colour map of its note; its view and Z range are not read, so Origin's usual view and an automatic range are used.
+
+Not read: axis lengths (XConst's Z axis of 50 % is taken from its template name), an OpenGL layer's view, lighting of
+bar faces, other 3D plot types (left out with a warning that names the type). Not matched: the colours of the colour
+map of matrix bars on a reversed Z axis, and Origin's minor ticks on a log 3D axis.
 
 ## 11. Unknowns
 

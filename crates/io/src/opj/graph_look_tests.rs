@@ -641,3 +641,68 @@ fn a_2d_layer_with_the_settings_of_a_far_camera_stays_2d() {
     w.layers[0].annotations.push(far);
     assert!(layer_of(&w).coords.space3d().is_none());
 }
+
+#[test]
+fn a_3d_axis_keeps_its_direction_and_scale_type() {
+    let mut w = with_curves(vec![curve(2, 1, 204, AUTO)]);
+    let mut settings = settings_3d();
+    settings.block2[0x29] = 1;
+    w.layers[0].annotations.push(settings);
+    // X from 2 down to -2, Y (an XYY graph's values) a log axis
+    let h = &mut w.layers[0].header;
+    for (at, v) in [(0x0F, 2.0), (0x17, -2.0), (0x1F, 1.0), (0x3A, 1.0), (0x42, 100.0)] {
+        put_f64(h, at, v);
+    }
+    h[0x38] = 0;
+    h[0x63] = 1;
+    let space = *layer_of(&w).coords.space3d().unwrap();
+    assert_eq!((space.scales[0].from, space.scales[0].to, space.scales[0].step), (Some(-2.0), Some(2.0), Some(1.0)));
+    assert_eq!(space.reversed, [true, false, false]);
+    assert_eq!(space.kinds, [ScaleKind::Linear, ScaleKind::Linear, ScaleKind::Log10]);
+}
+
+#[test]
+fn a_step_of_more_than_forty_intervals_is_left_automatic() {
+    let mut w = with_curves(vec![curve(2, 1, 204, AUTO)]);
+    w.layers[0].annotations.push(settings_3d());
+    for (to, step) in [(80.0, None), (30.0, Some(1.0))] {
+        for (at, v) in [(0x0F, 10.0), (0x17, to), (0x1F, 1.0)] {
+            put_f64(&mut w.layers[0].header, at, v);
+        }
+        assert_eq!(layer_of(&w).coords.space3d().unwrap().scales[0].step, step);
+    }
+}
+
+#[test]
+fn xyy_curves_of_a_group_take_the_increment_list_and_others_their_own_colour() {
+    let fill = |mut c: WinColumn, flags: u8, color: u8| {
+        c.record[0x06] = flags;
+        c.record[0xC2] = color;
+        c
+    };
+    // palette places 2 (green), 4 (cyan) and 14 (orange) in all three records
+    let records = |flags: [u8; 3]| {
+        let curves = [2, 4, 14].iter().zip(flags).map(|(&c, f)| fill(curve(2, 1, 204, AUTO), f, c)).collect();
+        let mut w = with_curves(curves);
+        w.layers[0].annotations.push(settings_3d());
+        layer_of(&w).plots.iter().map(|p| (p.symbol.color, p.line.color)).collect::<Vec<_>>()
+    };
+    let grey = Color::rgb(128, 128, 128);
+    let listed = [Color::BLACK, Color::rgb(255, 0, 0), Color::rgb(0, 0, 255)].map(|c| (c, grey));
+    assert_eq!(records([0x29, 0x19, 0x19]), listed);
+    let own = [Color::rgb(0, 255, 0), Color::rgb(0, 255, 255), Color::rgb(255, 128, 0)];
+    assert_eq!(records([0x20, 0x10, 0x10]), own.map(|c| (c, grey)));
+    assert_eq!(records([0x09, 0x09, 0x09]), own.map(|c| (c, Color::BLACK)));
+}
+
+#[test]
+fn an_opengl_surface_of_a_matrix_is_drawn_from_the_matrix() {
+    let mut w = with_curves(vec![curve(8, 0, 103, AUTO)]);
+    w.layers[0].annotations.push(setting("__O3DGL", ""));
+    let matrices = HashMap::from([(7, (0, 0))]);
+    let columns = Columns { of_set: &ids(), named: &HashMap::new(), extras: &Extras::default(), matrices: &matrices };
+    let mut notes = Vec::new();
+    let l = build_from(&w, &columns, &mut notes).layers.remove(0);
+    assert!(l.coords.space3d().unwrap().grid.is_some() && l.field.is_some());
+    assert!(!notes.iter().any(|n| n.contains("left out")), "{notes:?}");
+}

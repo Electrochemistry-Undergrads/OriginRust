@@ -9921,7 +9921,8 @@ older Origin removes such a line on Reconstruct. (Both read as search extracts, 
 Argos's own 3D graphs draw a fixed view of the XYZ box in the ordinary 2D renderer, so they export to every
 format. 3D graphs imported from `.opj` files keep Origin's view (`Space3dCoords::camera`: the three rotations and
 the perspective, measured, opj-format.md 10.10), with ticks and titles on the labelled edges; walls, ribbons and XYY
-bars are solids, and matrices are surfaces or bars (`Space3dCoords::grid`). Not measured: the look of Argos's own
+bars are solids, and matrices are surfaces or bars (`Space3dCoords::grid`). An imported axis can run backwards or be logarithmic (`Space3dCoords::reversed`,
+`kinds`), and imported bars and walls stand on zero, above or below it. Not measured: the look of Argos's own
 3D templates against Origin's.
 
 - **Data:** like a ternary plot, each plot of a Y column takes its Z column: the Z-designated column

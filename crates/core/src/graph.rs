@@ -947,6 +947,12 @@ pub struct Space3dCoords {
     /// The scales of the X, Y and Z data axes (T164, the 3D Axis window); automatic when unset.
     #[serde(default, skip_serializing_if = "Space3dCoords::auto_scales")]
     pub scales: [Space3dScale; 3],
+    /// The scale types of X, Y and Z, as an imported graph has them; all linear otherwise.
+    #[serde(default, skip_serializing_if = "Space3dCoords::all_linear")]
+    pub kinds: [ScaleKind; 3],
+    /// The axes that run from their upper limit to their lower one (X, Y, Z).
+    #[serde(default, skip_serializing_if = "Space3dCoords::none_reversed")]
+    pub reversed: [bool; 3],
     /// 3D Surface (T166): each plot's points are joined into a surface of triangles over X and Y.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub surface: Option<Surface3d>,
@@ -1032,6 +1038,14 @@ impl Space3dCoords {
     fn auto_scales(scales: &[Space3dScale; 3]) -> bool {
         scales.iter().all(|s| *s == Space3dScale::default())
     }
+
+    fn all_linear(kinds: &[ScaleKind; 3]) -> bool {
+        kinds.iter().all(|k| *k == ScaleKind::Linear)
+    }
+
+    fn none_reversed(reversed: &[bool; 3]) -> bool {
+        !reversed.contains(&true)
+    }
 }
 
 impl Default for Space3dCoords {
@@ -1042,6 +1056,8 @@ impl Default for Space3dCoords {
             xyy: false,
             ribbons: false,
             scales: Default::default(),
+            kinds: [ScaleKind::Linear; 3],
+            reversed: [false; 3],
             surface: None,
             ternary: false,
             camera: None,

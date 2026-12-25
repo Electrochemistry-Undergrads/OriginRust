@@ -7,7 +7,7 @@ use argos_core::color::Color;
 use argos_core::graph::*;
 use argos_core::ids::WindowId;
 use argos_core::matrix::MatrixBook;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// The annotation that holds the 3D settings of a layer, and the one of an OpenGL layer.
 const SETTINGS: &str = "3D";
@@ -18,6 +18,8 @@ const CAMERA_LIMIT: f64 = 100_000.0;
 const Z_FROM_AT: usize = 0;
 const Z_TO_AT: usize = 8;
 const Z_STEP_AT: usize = 16;
+/// The Z axis' scale type, with the codes of the 2D axes.
+const Z_SCALE_AT: usize = 0x29;
 /// The distance of the eye, a float in units of which half a side of the box has 1150.
 const DISTANCE_AT: usize = 78;
 const HALF_SIDE: f64 = 1150.0;
@@ -37,6 +39,11 @@ const COLUMN: u8 = 203;
 const AREA: u8 = 204;
 /// The third data set of an XYZ plot, its X column (its Y column stands where a 2D plot has its X).
 const THIRD_SET_AT: usize = 0x4D;
+/// An OpenGL colormap surface.
+const GL_SURFACE: u8 = 103;
+/// Bits of a curve's group byte beside the group bits. Members with one of them set have records with
+/// colours that Origin does not draw with.
+const UNDRAWN_COLOR_BITS: u8 = 0x09;
 
 /// Positions in Origin's colour list of the curves of a group, one after the other.
 const INCREMENT: [usize; 8] = [0, 1, 3, 12, 5, 7, 14, 9];
@@ -90,18 +97,36 @@ fn float_at(b: &[u8], at: usize) -> f64 {
     b.get(at..at + 4).map_or(f64::NAN, |s| f64::from(f32::from_le_bytes([s[0], s[1], s[2], s[3]])))
 }
 
-/// The scale of an axis; a step that is not a round one (Origin keeps a number of ticks or a code such as
-/// 20000 there) is left automatic.
-fn scale(from: f64, to: f64, step: f64) -> Space3dScale {
-    if !(from.is_finite() && to.is_finite() && from < to) {
-        return Space3dScale::default();
+/// One axis of the box: its range, lower limit first, whether it runs the other way, and its scale type.
+struct BoxAxis {
+    scale: Space3dScale,
+    reversed: bool,
+    kind: ScaleKind,
+}
+
+/// The axis with these numbers. A step that is not a round one (Origin keeps a number of ticks or a code
+/// such as 20000 there), or that would give more than 40 intervals (seen on XYY graphs whose own ticks are
+/// ten times as far apart), is left automatic.
+fn scale(from: f64, to: f64, step: f64, code: u8, notes: &mut Vec<String>) -> BoxAxis {
+    let kind = ScaleKind::from_file_code(code).unwrap_or_else(|| {
+        notes.push(format!("scale type {code} is not supported and is drawn as linear"));
+        ScaleKind::Linear
+    });
+    if !(from.is_finite() && to.is_finite() && from != to) {
+        return BoxAxis { scale: Space3dScale::default(), reversed: false, kind };
     }
+    let (min, max) = (from.min(to), from.max(to));
     let round = |s: f64| {
         let m = s / 10f64.powf(s.log10().floor());
         [1.0, 2.0, 2.5, 5.0, 10.0].iter().any(|r| (m - r).abs() < 1e-6)
     };
-    let step = Some(step).filter(|&s| s.is_finite() && s > (to - from) / 100.0 && s <= (to - from) / 2.0 && round(s));
-    Space3dScale { from: Some(from), to: Some(to), step }
+    let step =
+        Some(step.abs()).filter(|&s| s.is_finite() && s > (max - min) / 40.0 && s <= (max - min) / 2.0 && round(s));
+    BoxAxis { scale: Space3dScale { from: Some(min), to: Some(max), step }, reversed: from > to, kind }
+}
+
+fn set_axis(c: &mut Space3dCoords, dim: usize, axis: &BoxAxis) {
+    (c.scales[dim], c.reversed[dim], c.kinds[dim]) = (axis.scale, axis.reversed, axis.kind);
 }
 
 /// Where the colour map of a 3D plot keeps its levels in the block behind the plot record: the lowest and
@@ -148,7 +173,7 @@ pub(super) fn build(
     let template = template.to_ascii_uppercase();
     let lengths = [1.0, 1.0, if template == "XCONST" || template == "YCONST" { 0.5 } else { 1.0 }];
     let mut camera = Camera3d { rotation_deg: USUAL_ROTATION, distance: Some(USUAL_DISTANCE), lengths };
-    let mut z = (f64::NAN, f64::NAN, f64::NAN);
+    let mut z = (f64::NAN, f64::NAN, f64::NAN, 0);
     match settings.filter(|b| b.len() >= ROTATION_AT + 12) {
         Some(b) => {
             let rotation = [0, 4, 8].map(|k| float_at(b, ROTATION_AT + k));
@@ -157,17 +182,22 @@ pub(super) fn build(
             }
             let distance = float_at(b, DISTANCE_AT) / HALF_SIDE;
             camera.distance = Some(distance).filter(|d| *d > 1.8 && *d < NO_PERSPECTIVE);
-            z = (f64_at(b, Z_FROM_AT), f64_at(b, Z_TO_AT), f64_at(b, Z_STEP_AT));
+            z = (f64_at(b, Z_FROM_AT), f64_at(b, Z_TO_AT), f64_at(b, Z_STEP_AT), u8_at(b, Z_SCALE_AT));
         }
         None => notes.push("the view of an OpenGL 3D graph is not read; Origin's usual 3D view is used".into()),
     }
-    // X and Y ranges and steps are where a 2D layer has them (opj-format.md 10.2).
-    let x = scale(f64_at(h, 0x0F), f64_at(h, 0x17), f64_at(h, 0x1F));
-    let y = scale(f64_at(h, 0x3A), f64_at(h, 0x42), f64_at(h, 0x4A));
+    // X and Y ranges, steps and scale types are where a 2D layer has them (opj-format.md 10.2).
+    let x = scale(f64_at(h, 0x0F), f64_at(h, 0x17), f64_at(h, 0x1F), u8_at(h, 0x38), notes);
+    let y = scale(f64_at(h, 0x3A), f64_at(h, 0x42), f64_at(h, 0x4A), u8_at(h, 0x63), notes);
+    let z = scale(z.0, z.1, z.2, z.3, notes);
     let mut c = Space3dCoords { camera: Some(camera), ..Default::default() };
-    c.scales = [x, y, scale(z.0, z.1, z.2)];
+    for (dim, axis) in [&x, &y, &z].into_iter().enumerate() {
+        set_axis(&mut c, dim, axis);
+    }
 
     out.plots.clear();
+    // the plots of an XYY group that take their colour from the increment list
+    let mut listed = HashSet::new();
     let mut run = graph::GroupRun::default();
     for (i, rec) in layer.columns.iter().enumerate().filter(|(_, rec)| !graph::is_error_plot(rec)) {
         if marks_shown && !graph::is_marked_shown(rec) {
@@ -176,28 +206,51 @@ pub(super) fn build(
         let kind = u8_at(&rec.record, graph::CURVE_TYPE_AT);
         match kind {
             XYZ_SCATTER => scatter(out, &mut run, i, rec, columns, notes),
-            MATRIX => matrix(out, &mut c, layer, rec, &template, page, columns, notes),
+            MATRIX | GL_SURFACE => matrix(out, &mut c, layer, rec, &template, page, columns, notes),
             LINE_SYMBOL | COLUMN | AREA if template != "CMAP" => {
                 c.xyy = true;
-                c.ribbons = template == "RIBBON";
-                // Origin's XYY graphs have the values on their Y axis.
-                c.scales = [x, Space3dScale::default(), y];
+                // an area plot is a wall in the Ribbon template too
+                c.ribbons = template == "RIBBON" && kind != AREA;
+                // Origin's XYY graphs have the values on their Y axis; the depth takes a place for each plot.
+                set_axis(
+                    &mut c,
+                    1,
+                    &BoxAxis { scale: Space3dScale::default(), reversed: false, kind: ScaleKind::Linear },
+                );
+                set_axis(&mut c, 2, &y);
                 let mut read = rec.clone();
                 if kind != COLUMN && read.record.len() > graph::CURVE_TYPE_AT {
                     read.record[graph::CURVE_TYPE_AT] = AREA;
                 }
+                let before = out.plots.len();
                 graph::read_curve(out, &mut run, i, &read, columns, notes);
+                // A curve has the colour of its record, but for a group member whose record is marked as not
+                // drawn with. A curve outside a group has a black edge, a member a grey one.
+                for (k, p) in out.plots.iter_mut().enumerate().skip(before) {
+                    p.line.color = if p.group.is_some() { Color::rgb(128, 128, 128) } else { Color::BLACK };
+                    if p.group.is_some() && u8_at(&rec.record, graph::CURVE_GROUP_AT) & UNDRAWN_COLOR_BITS != 0 {
+                        listed.insert(k);
+                    } else if let Some(color) = graph::color_code(&rec.record, graph::CURVE_FILL_AT) {
+                        p.symbol.color = color;
+                    }
+                }
             }
-            _ => notes.push("a 3D colormap surface from worksheet columns is not supported and is left out".into()),
+            _ => notes.push(format!("a 3D plot of type {kind} is not supported and is left out")),
         }
     }
     if c.xyy {
-        // Origin's legend lists every curve of an XYY graph, also those its stored text leaves out, and its
-        // curves take their colours from the increment list.
+        // Origin's legend lists every curve of an XYY graph, also those its stored text leaves out.
         out.legend.text = None;
-        for (p, &color) in out.plots.iter_mut().zip(INCREMENT.iter().cycle()) {
-            let (r, g, b) = graph::PALETTE[color];
-            (p.symbol.color, p.line.color) = (Color::rgb(r, g, b), Color::rgb(128, 128, 128));
+        // The increment list goes by the place of a curve in its group.
+        let mut members = HashMap::new();
+        for (k, p) in out.plots.iter_mut().enumerate() {
+            let Some(group) = p.group else { continue };
+            let place = members.entry(group).or_insert(0);
+            if listed.contains(&k) {
+                let (r, g, b) = graph::PALETTE[INCREMENT[*place % INCREMENT.len()]];
+                p.symbol.color = Color::rgb(r, g, b);
+            }
+            *place += 1;
         }
     }
     out.coords = Coords::Space3d(c);
@@ -277,7 +330,8 @@ fn matrix(
     let source = FieldSource::Matrix { window: WindowId(book as u64), sheet };
     let Some(mut field) = graph::field_plot(source) else { return };
     let levels = colormap(&rec.note);
-    let mapped = u8_at(r, COLOR_MAP_AT) & COLOR_MAP_BIT != 0 || bars.is_some();
+    let gl = u8_at(r, graph::CURVE_TYPE_AT) == GL_SURFACE;
+    let mapped = u8_at(r, COLOR_MAP_AT) & COLOR_MAP_BIT != 0 || bars.is_some() || gl;
     let fill = if mapped && levels.is_some() {
         GridFill::Levels
     } else if template == "WIREFRM" {

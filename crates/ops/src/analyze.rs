@@ -322,7 +322,9 @@ pub fn run_job(project: &mut Project, target: &Target, job: Job) -> Result<Run> 
 /// Runs a job with a choice of destination for per-row results. Table-producing tools retain
 /// their intrinsic destinations. Sorting and filtering have their own sheet-level semantics.
 pub fn run_job_to(project: &mut Project, target: &Target, job: Job, output: &analysis::OutputTarget) -> Result<Run> {
-    if !matches!(output, analysis::OutputTarget::NextToInput) && matches!(&job, Job::Sort { .. } | Job::Filter { .. } | Job::Pivot { .. }) {
+    if !matches!(output, analysis::OutputTarget::NextToInput)
+        && matches!(&job, Job::Sort { .. } | Job::Filter { .. } | Job::Pivot { .. })
+    {
         bail!("sort, filter and pivot require next_to_input output");
     }
     let book = pick_book(project, target.book.as_deref())?;

@@ -4719,6 +4719,73 @@ pub enum AnalyzeTool {
         #[arg(long)]
         no_graph: bool,
     },
+    /// Pivot table (Worksheet > Pivot Table): one row per distinct value of the --row columns, one column per
+    /// distinct value of the --column column, with the count, sum, mean, min or max of --data, in a new sheet.
+    Pivot {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// The row source columns, comma-separated short or long names.
+        #[arg(long, value_delimiter = ',', required = true)]
+        row: Vec<String>,
+        /// The column source column.
+        #[arg(long)]
+        column: String,
+        /// The data column to summarize (not used by count).
+        #[arg(long)]
+        data: Option<String>,
+        /// count, sum, mean, min or max.
+        #[arg(long, default_value = "count", value_parser = ["count", "sum", "mean", "min", "max"])]
+        method: String,
+        /// Add a Row Total column.
+        #[arg(long)]
+        row_totals: bool,
+        /// Add a Column Total row.
+        #[arg(long)]
+        column_totals: bool,
+        /// Order of the rows: label, label-desc, total, total-desc or none.
+        #[arg(long, default_value = "total-desc", value_parser = ["label", "label-desc", "total", "total-desc", "none"])]
+        sort_rows: String,
+        /// Order of the columns: label, label-desc, total, total-desc or none.
+        #[arg(long, default_value = "label", value_parser = ["label", "label-desc", "total", "total-desc", "none"])]
+        sort_columns: String,
+        /// Normalize each column by its total: none, fraction or percent.
+        #[arg(long, default_value = "none", value_parser = ["none", "fraction", "percent"])]
+        normalize: String,
+        /// Leave empty combinations missing instead of 0.
+        #[arg(long)]
+        no_zeros: bool,
+        /// Where the column labels go: comments, long (Long Name), append (after the data column's Long Name) or
+        /// param (a user parameter row).
+        #[arg(long, default_value = "comments", value_parser = ["comments", "long", "append", "param"])]
+        info: String,
+        /// With --info param, the name of the parameter row: L, G, C or U (the column source's Long Name, Short
+        /// Name, Comments or Units) or a name of your own (default: the column source's name).
+        #[arg(long)]
+        param_from: Option<String>,
+        /// Combine the smaller categories into one: none, column or row.
+        #[arg(long, default_value = "none", value_parser = ["none", "column", "row"])]
+        combine: String,
+        /// What is small: percent (of the grand total), ref-percent (of the reference row or column), top (not
+        /// among the top N totals) or ref-top (not among the top N in the reference).
+        #[arg(long, default_value = "percent", value_parser = ["percent", "ref-percent", "top", "ref-top"])]
+        mode: String,
+        /// The percent, or N, of --combine.
+        #[arg(long)]
+        threshold: Option<f64>,
+        /// The label of the reference row (combining columns) or column (combining rows).
+        #[arg(long)]
+        reference: Option<String>,
+        /// The label of the combined column or row.
+        #[arg(long, default_value = "Others")]
+        label: String,
+        /// Row categories the table must have, separated by |, for example "2001|2002" (several row sources
+        /// joined by _).
+        #[arg(long)]
+        extra_rows: Option<String>,
+        /// Column categories the table must have, separated by |, for example "Bikes|Hats".
+        #[arg(long)]
+        extra_columns: Option<String>,
+    },
     /// Time series pivot: each --y column summarized per calendar period of its date-time X column.
     Timepivot {
         #[command(flatten)]

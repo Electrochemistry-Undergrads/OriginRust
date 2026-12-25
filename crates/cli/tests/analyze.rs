@@ -1837,6 +1837,52 @@ fn quantile_regression_runs_from_the_command_line() {
     assert!(!ok && err.contains("between 0 and 1"), "{err}");
 }
 
+/// Pivot table with Combine, extra values and the parameter row (spec `workbook-model.md` 13n, T811).
+#[test]
+fn pivot_table_combines_small_values_from_the_command_line() {
+    let dir = scratch("pivot");
+    let path = dir.join("p.csv");
+    std::fs::write(
+        &path,
+        "year,cat,cost\n2001,Bikes,500\n2002,Bikes,600\n2003,Bikes,700\n2003,Hats,20\n2003,Socks,10\n",
+    )
+    .unwrap();
+    let file = path.to_str().unwrap();
+    let out_file = dir.join("out.tsv");
+    let out_path = out_file.to_str().unwrap();
+    let base = ["analyze", "pivot", file, "--row", "year", "--column", "cat", "--data", "cost", "--method", "sum"];
+    let run = |more: &[&str]| argos(&[&base[..], more].concat());
+    let (ok, out, err) = run(&[
+        "--sort-rows",
+        "label",
+        "--combine",
+        "column",
+        "--threshold",
+        "30",
+        "--label",
+        "Small",
+        "--extra-rows",
+        "2004",
+        "--export",
+        out_path,
+    ]);
+    assert!(ok && out.contains("sheet Pivot1: 4 rows, 3 columns"), "{err} {out}");
+    let table = std::fs::read_to_string(&out_file).unwrap();
+    assert!(table.contains("Bikes") && table.contains("Small") && table.contains("2004\t0\t0"), "{table}");
+    assert!(!table.contains("Hats"), "{table}");
+    let (ok, out, err) = run(&["--combine", "column", "--mode", "top", "--threshold", "2", "--export", out_path]);
+    assert!(ok && out.contains("4 columns"), "{err} {out}");
+    assert!(std::fs::read_to_string(&out_file).unwrap().contains("Others"));
+    let (ok, _, err) = run(&["--combine", "column"]);
+    assert!(!ok && err.contains("percent"), "{err}");
+    let (ok, _, err) = run(&["--combine", "column", "--mode", "ref-top", "--threshold", "1", "--reference", "1999"]);
+    assert!(!ok && err.contains("no row"), "{err}");
+    let (ok, _, err) = run(&["--rows", "1:3"]);
+    assert!(!ok && err.contains("whole sheet"), "{err}");
+    let (ok, _, err) = argos(&["analyze", "pivot", file, "--row", "year", "--column", "cat", "--method", "max"]);
+    assert!(!ok && err.contains("--data"), "{err}");
+}
+
 /// Time series pivot (spec `statistics.md` section 32, T358).
 #[test]
 fn time_series_pivot_runs_from_the_command_line() {

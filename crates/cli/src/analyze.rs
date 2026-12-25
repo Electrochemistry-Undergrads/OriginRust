@@ -198,6 +198,9 @@ pub fn analyze(a: AnalyzeArgs) -> Result<()> {
             println!("{}", report.message);
         }
         Outcome::Sorted { by } => println!("sorted by column {by}"),
+        Outcome::Pivoted { sheet_name, rows, columns } => {
+            println!("pivot table in sheet {sheet_name}: {rows} rows, {columns} columns")
+        }
         Outcome::Filtered { kept, before, sheet_name } => {
             println!("kept {kept} of {before} rows in sheet {sheet_name}")
         }

@@ -1671,6 +1671,9 @@ fn analyze_bridged(
             json!({"sheet": sheet_name(s.project, run.book, run.sheet), "sorted_by": by, "rows": rows})
         }
         Outcome::Filtered { kept, before, sheet_name } => json!({"sheet": sheet_name, "rows": kept, "before": before}),
+        Outcome::Pivoted { sheet_name, rows, columns } => {
+            json!({"sheet": sheet_name, "rows": rows, "columns": columns})
+        }
     };
     if !run.load_warnings.is_empty() {
         out["warnings"] = json!(run.load_warnings);

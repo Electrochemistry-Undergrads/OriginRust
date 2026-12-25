@@ -2083,6 +2083,89 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 label_hits,
             })),
         ),
+        AnalyzeTool::Pivot {
+            target,
+            row,
+            column,
+            data,
+            method,
+            row_totals,
+            column_totals,
+            sort_rows,
+            sort_columns,
+            normalize,
+            no_zeros,
+            info,
+            param_from,
+            combine,
+            mode,
+            threshold,
+            reference,
+            label,
+            extra_rows,
+            extra_columns,
+        } => {
+            use argos_core::pivot::{Combine, CombineMode, InfoPosition, Method, Normalize, PivotOptions, Sort};
+            if !target.y.is_empty() || target.rows.is_some() || target.x_range.is_some() {
+                bail!("a pivot table takes its columns from --row, --column and --data and reads the whole sheet");
+            }
+            let sort = |s: &str| match s {
+                "label" => Sort::LabelsAscending,
+                "label-desc" => Sort::LabelsDescending,
+                "total" => Sort::TotalsAscending,
+                "total-desc" => Sort::TotalsDescending,
+                _ => Sort::None,
+            };
+            let method = match method.as_str() {
+                "sum" => Method::Sum,
+                "mean" => Method::Mean,
+                "min" => Method::Min,
+                "max" => Method::Max,
+                _ => Method::Count,
+            };
+            if method != Method::Count && data.is_none() {
+                bail!("choose a data column to summarize with --data");
+            }
+            let options = PivotOptions {
+                method,
+                row_totals,
+                column_totals,
+                sort_rows: sort(&sort_rows),
+                sort_columns: sort(&sort_columns),
+                normalize: match normalize.as_str() {
+                    "fraction" => Normalize::Fraction,
+                    "percent" => Normalize::Percent,
+                    _ => Normalize::None,
+                },
+                zeros: !no_zeros,
+                info: match info.as_str() {
+                    "long" => InfoPosition::LongName,
+                    "append" => InfoPosition::AppendToLongName,
+                    "param" => InfoPosition::Parameter,
+                    _ => InfoPosition::Comments,
+                },
+                combine: match combine.as_str() {
+                    "column" => Combine::Column,
+                    "row" => Combine::Row,
+                    _ => Combine::None,
+                },
+                mode: match mode.as_str() {
+                    "ref-percent" => CombineMode::PercentOfReference,
+                    "top" => CombineMode::TopOfTotal,
+                    "ref-top" => CombineMode::TopOfReference,
+                    _ => CombineMode::PercentOfTotal,
+                },
+                threshold,
+                reference: reference.unwrap_or_default(),
+                others_label: label,
+                extra_rows: extra_rows.unwrap_or_default(),
+                extra_columns: extra_columns.unwrap_or_default(),
+                param_from: param_from.unwrap_or_default(),
+                // The columns are looked up once the project is loaded.
+                ..PivotOptions::new(Vec::new(), argos_core::ColumnId(0), None)
+            };
+            (target, Job::Pivot { row, column, data, options: Box::new(options) })
+        }
         AnalyzeTool::Timepivot { target, period, stat, every, fiscal_start, by } => {
             let by = match by.as_deref().map(|b| b.trim().to_ascii_lowercase()) {
                 None => None,

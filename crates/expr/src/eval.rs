@@ -9,6 +9,7 @@
 use crate::ast::{ColumnLabel, ColumnRef, Expr, Kind, Node, UnOp};
 use crate::error::ExprError;
 use crate::funcs::{self, Agg, BinOp, F1, F2, FnN, Func, NA, VecFn, apply_bin, max2, min2, truthy};
+use crate::logic;
 use crate::parser::{column_result, reads_whole_column};
 use crate::stats_fn::{Check, ColumnFn, whole_in};
 use crate::text::{self, StrFn, Value};
@@ -344,6 +345,9 @@ enum C<'h> {
     Unary(UnOp, Box<C<'h>>),
     Bin(BinOp, Box<C<'h>>, Box<C<'h>>),
     Cond(Box<C<'h>>, Box<C<'h>>, Box<C<'h>>),
+    IfNa(Box<C<'h>>, Box<C<'h>>),
+    /// The value compared, the pairs of a value and its result, and the default.
+    Switch(Box<C<'h>>, Vec<(C<'h>, C<'h>)>, Box<C<'h>>),
     U(F1, Box<C<'h>>),
     B(F2, Box<C<'h>>, Box<C<'h>>),
     MinMax(bool, Vec<C<'h>>),
@@ -728,7 +732,7 @@ fn build_inner<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node) -> Result<C<
         Kind::Col { .. } => C::Col(build_col(host, n)?),
         Kind::Label { r, label, text: false } => {
             let s = read_label(host, r, *label, n.pos())?;
-            C::Num(if s.is_empty() { NA } else { text::apply(StrFn::Value, vec![Value::Text(s)]).number() })
+            C::Num(if s.is_empty() { NA } else { s.trim().parse().ok().filter(|v: &f64| v.is_finite()).unwrap_or(NA) })
         }
         Kind::Parameter { r, name, text: false } => {
             // Origin stores user labels as text; direct numeric reads do not convert them.
@@ -773,6 +777,13 @@ fn build_inner<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node) -> Result<C<
                 }
             }
             Func::IfElse => C::Cond(b(&args[0])?, b(&args[1])?, b(&args[2])?),
+            Func::IfNa => C::IfNa(b(&args[0])?, b(&args[1])?),
+            Func::Switch => {
+                let pairs = args[1..args.len() - 1].chunks_exact(2);
+                let pairs = pairs.map(|p| Ok((build(host, seeds, &p[0])?, build(host, seeds, &p[1])?)));
+                C::Switch(b(&args[0])?, pairs.collect::<Result<_, ExprError>>()?, b(&args[args.len() - 1])?)
+            }
+            Func::Ifs => unreachable!("lowered by the parser"),
             Func::Na => C::Num(NA),
             Func::DateArg => date_argument(host, seeds, &args[0])?,
             Func::N(f, _) | Func::Span(f, ..) => {
@@ -922,6 +933,15 @@ fn ev_inner(host: &dyn Host, c: &C<'_>, row: usize) -> f64 {
             } else {
                 ev(host, b, row)
             }
+        }
+        C::IfNa(a, b) => {
+            let x = ev(host, a, row);
+            if x.is_nan() { ev(host, b, row) } else { x }
+        }
+        C::Switch(x, pairs, default) => {
+            let x = ev(host, x, row);
+            let found = pairs.iter().find(|(v, _)| truthy(apply_bin(BinOp::Eq, x, ev(host, v, row))));
+            ev(host, found.map_or(default, |(_, result)| result), row)
         }
         C::U(f, a) => funcs::finite(f(ev(host, a, row))),
         C::B(f, a, b) => funcs::finite(f(ev(host, a, row), ev(host, b, row))),
@@ -1425,6 +1445,8 @@ fn is_str(n: &Node) -> bool {
         Kind::Binary(BinOp::Add, a, b) => is_str(a) || is_str(b),
         Kind::Cond(_, a, b) => is_str(a) || is_str(b),
         Kind::Call { func: Func::IfElse, args } => is_str(&args[1]) || is_str(&args[2]),
+        Kind::Call { func: Func::IfNa, args } => is_str(&args[0]) || is_str(&args[1]),
+        Kind::Call { func: Func::Switch, args } => logic::switch_results(args).any(is_str),
         _ => false,
     }
 }
@@ -1438,6 +1460,8 @@ fn bare_text_read(host: &dyn Host, n: &Node) -> bool {
         Kind::Once(a) => bare_text_read(host, a),
         Kind::Cond(_, a, b) => bare_text_read(host, a) || bare_text_read(host, b),
         Kind::Call { func: Func::IfElse, args } => bare_text_read(host, &args[1]) || bare_text_read(host, &args[2]),
+        Kind::Call { func: Func::IfNa, args } => bare_text_read(host, &args[0]) || bare_text_read(host, &args[1]),
+        Kind::Call { func: Func::Switch, args } => logic::switch_results(args).any(|a| bare_text_read(host, a)),
         _ => false,
     }
 }
@@ -1478,6 +1502,9 @@ enum V<'h> {
     Unary(UnOp, Box<V<'h>>),
     Bin(BinOp, Box<V<'h>>, Box<V<'h>>),
     Cond(Box<V<'h>>, Box<V<'h>>, Box<V<'h>>),
+    IfNa(Box<V<'h>>, Box<V<'h>>),
+    /// As `C::Switch`; the flag says that a pair is compared as texts.
+    Switch(Box<V<'h>>, Vec<(V<'h>, bool, V<'h>)>, Box<V<'h>>),
     U(F1, Box<V<'h>>),
     B(F2, Box<V<'h>>, Box<V<'h>>),
     N(FnN, Vec<V<'h>>),
@@ -1644,6 +1671,13 @@ fn build_v_inner<'h>(
                 {
                     let (r, idx) = cell_ref(host, &args[0])?;
                     V::Displayed(r, idx.map(|i| b(&i, false)).transpose()?)
+                } else if f == StrFn::Text && matches!(args[0].kind, Kind::Call { func: Func::IfNa, .. }) {
+                    // `ifna(v, other)$`: the value as it is without the `$`, texts of a column kept, then written.
+                    let mut list = vec![*b(&args[0], true)?];
+                    for a in &args[1..] {
+                        list.push(*arg(a, true)?);
+                    }
+                    V::Str1(f, list)
                 } else {
                     let list = args
                         .iter()
@@ -1668,6 +1702,15 @@ fn build_v_inner<'h>(
             Func::N(f, _) | Func::Span(f, ..) => V::N(f, list(args)?),
             Func::MinMax { max } => V::MinMax(max, list(args)?),
             Func::IfElse => V::Cond(b(&args[0], false)?, b(&args[1], free)?, b(&args[2], free)?),
+            Func::IfNa => V::IfNa(b(&args[0], free)?, b(&args[1], free)?),
+            Func::Switch => {
+                let pairs = args[1..args.len() - 1].chunks_exact(2).map(|p| {
+                    let as_texts = is_str(&args[0]) || is_str(&p[0]);
+                    Ok((*arg(&p[0], true)?, as_texts, *b(&p[1], free)?))
+                });
+                let pairs = pairs.collect::<Result<_, ExprError>>()?;
+                V::Switch(arg(&args[0], true)?, pairs, b(&args[args.len() - 1], free)?)
+            }
             _ => return Err(ExprError::at(n.pos(), "text cannot be used in this function")),
         },
         Kind::Num(_)
@@ -1697,6 +1740,15 @@ fn compared_number<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node, nested: 
         Kind::Cond(c, x, y) => V::Cond(Box::new(build_v(host, seeds, c, false, nested)?), branch(x)?, branch(y)?),
         Kind::Call { func: Func::IfElse, args } => {
             V::Cond(Box::new(build_v(host, seeds, &args[0], false, nested)?), branch(&args[1])?, branch(&args[2])?)
+        }
+        Kind::Call { func: Func::Switch, args } => {
+            let pairs = args[1..args.len() - 1].chunks_exact(2).map(|p| {
+                let as_texts = is_str(&args[0]) || is_str(&p[0]);
+                Ok((build_v(host, seeds, &p[0], true, true)?, as_texts, *branch(&p[1])?))
+            });
+            let pairs = pairs.collect::<Result<_, ExprError>>()?;
+            let x = Box::new(build_v(host, seeds, &args[0], true, true)?);
+            V::Switch(x, pairs, branch(&args[args.len() - 1])?)
         }
         _ => V::Num(C::Num(NA)),
     })
@@ -1810,7 +1862,7 @@ fn written_as_text(n: &Node) -> bool {
             _ => false,
         })
     }
-    let choice = matches!(n.kind, Kind::Cond(..) | Kind::Call { func: Func::IfElse, .. }) && is_str(n);
+    let choice = matches!(n.kind, Kind::Cond(..) | Kind::Call { func: Func::IfElse | Func::Switch, .. }) && is_str(n);
     choice || (n.parens <= 1 && (starts_with_quote(n) || ends_with_dollar(n)))
 }
 
@@ -1980,6 +2032,26 @@ fn ev_v_inner(host: &dyn Host, v: &V<'_>, row: usize) -> Value {
             } else {
                 ev_v(host, b, row)
             }
+        }
+        V::IfNa(a, b) => match ev_v(host, a, row) {
+            // `--` is how a missing cell reads as text.
+            Value::Text(s) if !s.is_empty() && s != "--" => Value::Text(s),
+            Value::Num(x) if !x.is_nan() => Value::Num(x),
+            _ => ev_v(host, b, row),
+        },
+        V::Switch(x, pairs, default) => {
+            let x = ev_v(host, x, row);
+            let found = pairs.iter().find(|(v, as_texts, _)| {
+                // Texts without case, a number beside a text as it is written; two numbers as `==` takes them.
+                let side = |v: Value| match v {
+                    Value::Num(n) if *as_texts => Value::Text(text::format_general(n)),
+                    Value::Text(_) if !*as_texts => Value::Num(NA),
+                    v => v,
+                };
+                let v = side(ev_v(host, v, row));
+                truthy(bin_value(BinOp::Eq, side(x.clone()), v, false).number())
+            });
+            ev_v(host, found.map_or(default, |(_, _, result)| result), row)
         }
         V::U(f, a) => Value::Num(funcs::finite(f(num(a)))),
         V::B(f, a, b) => Value::Num(funcs::finite(f(num(a), num(b)))),

@@ -5,6 +5,7 @@ pub mod acceptance;
 pub mod add_layer;
 pub mod analysis;
 pub mod anova_options;
+pub mod apply_filter;
 pub mod auto_refresh;
 pub mod autosave;
 pub mod axis3d;

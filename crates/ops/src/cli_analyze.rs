@@ -2,7 +2,7 @@
 //! and [`Target`] for [`crate::analyze::run_job`]. Nothing here prints.
 //! `argos-cli` and `argos-mcp` (which builds the same options from JSON) both call it.
 
-use crate::analyze::{Job, OperandSpec, open_pair, parse_pair};
+use crate::analyze::{Job, OperandSpec, SheetSpec, open_pair, parse_pair};
 use crate::args::*;
 use anyhow::{Result, anyhow, bail};
 use argos_core::analysis::Wavelet;
@@ -263,6 +263,10 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             ripple,
             attenuation,
             forward_backward,
+            sos,
+            zpk,
+            state_space,
+            coefficients,
         } => {
             let spec = analysis::IirSpec {
                 response: filter_response(kind),
@@ -284,8 +288,26 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 passband_ripple: ripple,
                 stopband_attenuation: attenuation,
                 forward_backward,
+                outputs: analysis::IirOutputs { sos, zpk, state_space, coefficients },
+                ..Default::default()
             };
             (target, Job::Tool(Tool::IirFilter(spec)))
+        }
+        AnalyzeTool::IirApply {
+            target,
+            filter,
+            filter_file,
+            filter_book,
+            filter_sheet,
+            coefficients,
+            forward_backward,
+        } => {
+            let from = SheetSpec { file: filter_file, book: filter_book, sheet: filter_sheet };
+            let structure = match coefficients {
+                true => analysis::FilterStructure::Coefficients,
+                false => analysis::FilterStructure::Sos,
+            };
+            (target, Job::IirApply { from, columns: filter, structure, forward_backward })
         }
         AnalyzeTool::FirFilter {
             target,

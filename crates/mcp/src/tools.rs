@@ -1558,6 +1558,7 @@ fn report_json(project: &Project, r: &argos_core::analysis::Report) -> Value {
         "sheet": sheet_name(project, r.book, r.sheet),
         "new_columns": r.new_columns.iter().map(|c| qualified(project, *c)).collect::<Vec<_>>(),
         "new_sheet": r.new_sheet.map(|i| sheet_name(project, r.book, i)),
+        "more_sheets": r.more_sheets.iter().map(|i| sheet_name(project, r.book, *i)).collect::<Vec<_>>(),
         "new_graph": r.new_graph.and_then(|g| project.graph(g)).map(|g| g.name.clone()),
         "table": table,
         "message": r.message,

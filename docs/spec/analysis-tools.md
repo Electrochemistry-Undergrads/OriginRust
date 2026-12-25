@@ -2063,9 +2063,11 @@ Argos (`argos_calc::iir`: `IirSpec`, `IirFilter`, `iir_filter`, `iir_order`, `so
   second run of the window put the new results where the old ones are (Argos's choice): the filtered column keeps its
   identity whatever happens to the filter's sheets. While the sheets have as many columns as before, each column takes
   its values where it stood, so it may be renamed. Otherwise (a new order with State Space, a form ticked or unticked)
-  the sheets are matched by kind and their columns by long name, the renamed ones in order. With several inputs and a
-  deleted sheet or column of the filter, such a change makes the sheets anew, because which filter a sheet held is not
-  known; whatever read the old ones reports a missing column when it runs again. A deleted sheet or column is made
+  the sheets are matched by kind and their columns by long name, the renamed ones in order. With several inputs the
+  comment of a sheet ends with the inputs whose filter it holds ("of B, D"), and a sheet is taken over only for the
+  same inputs, so that nothing that reads it goes on with the filter of another input. When the X steps change which
+  inputs share a filter, or that comment is gone, the sheet goes and another is made; whatever read the old one
+  reports a missing column when it runs again. A deleted sheet or column is made
   again; an unticked one goes. A window that runs again with another number of inputs adds new filtered columns, and
   its old filter sheets go.
 - Apply IIR Filter (`dfilterapply`; `argos_calc::iir_model`, `Tool::IirApply`): a filter in columns of any sheet, an SOS
@@ -2073,7 +2075,9 @@ Argos (`argos_calc::iir`: `IirSpec`, `IirFilter`, `iir_filter`, `iir_order`, `so
   lengths may differ), one way or forward-backward. An SOS matrix gives what IIR Filter gives. Coefficients run as one
   filter; forward-backward they get an odd extension of `3 (n - 1)` points for `n` coefficients (Argos's choice,
   unmeasured). A filter with a pole on or outside the unit circle runs one way with a note, and is an error where the result
-  is not finite. The result follows its input and the filter's columns (Recalculate). The menu item under IIR Filter is
+  is not finite. The result follows its input and the filter's columns (Recalculate).
+  On the command line and MCP a filter column named by a word that is the short name of one column and the long name of
+  another (a file with the headers b, a) is refused. The menu item under IIR Filter is
   Argos's: Origin has the X-Function only.
 - Not built: `dfilterfcf` (files of filters), the preview panels.
 - Missing values: as the other signal tools, trailing blanks are dropped and a blank inside the signal is

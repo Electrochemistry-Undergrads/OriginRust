@@ -237,8 +237,9 @@ pub(super) fn run_iir(
     sheets: &mut Vec<(&'static str, Vec<SheetColumn>)>,
     notes: &mut Vec<String>,
 ) -> Result<(), AnalysisError> {
-    // Inputs with another X step have another filter; each filter is written once.
-    let mut written: Vec<IirFilter> = Vec::new();
+    // Inputs with another X step have another filter; each filter is written once, with what it is and the inputs
+    // that it filtered.
+    let mut written: Vec<(IirFilter, String, Vec<&str>)> = Vec::new();
     for inp in inputs {
         let y = inp.signal()?;
         let fs = 1.0 / auto_interval(inp.xs());
@@ -259,9 +260,9 @@ pub(super) fn run_iir(
             how = format!("minimum {how}");
         }
         let kind = format!("{} {} IIR filter", spec.method.label(), word(spec.response));
-        if !written.iter().any(|w| same_filter(w, &filter)) {
-            form_sheets(spec, &filter, &format!("{kind} ({how})"), sheets);
-            written.push(filter);
+        match written.iter_mut().find(|w| same_filter(&w.0, &filter)) {
+            Some(w) => w.2.push(&inp.short),
+            None => written.push((filter, format!("{kind} ({how})"), vec![&inp.short])),
         }
         if spec.forward_backward {
             how.push_str(", forward-backward");
@@ -273,6 +274,13 @@ pub(super) fn run_iir(
             comments: format!("{kind} of {} ({how}){}", inp.short, inp.range_note()),
             data: inp.aligned(&out),
         });
+    }
+    for (filter, mut what, of) in written {
+        // With several inputs a sheet says whose filter it holds: a later run takes it over for those only.
+        if inputs.len() > 1 {
+            what = format!("{what} of {}", of.join(", "));
+        }
+        form_sheets(spec, &filter, &what, sheets);
     }
     Ok(())
 }
@@ -297,14 +305,26 @@ fn sheet_of(b: &Workbook, id: ColumnId) -> Option<usize> {
     b.sheets.iter().position(|s| s.column(id).is_some())
 }
 
+/// Whose filter a sheet holds, to tell whether an old sheet and a new one belong together: with one filtered column
+/// there is nothing to mix up; with several, the inputs that the comment of the sheet names (`run_iir`), and `None`
+/// when that comment is gone.
+fn sheet_owner(b: &Workbook, ids: &[ColumnId], filtered: usize) -> Option<String> {
+    if filtered == 1 {
+        return Some(String::new());
+    }
+    let mut columns = ids.iter().filter_map(|id| b.sheets.iter().find_map(|s| s.column(*id)));
+    columns.find_map(|c| c.comments.rsplit_once(") of ").map(|(_, inputs)| inputs.to_string()))
+}
+
 /// For each sheet of the new run, the old sheet it replaces (its place in the book) and, for each of its columns,
 /// the old column that takes the values. `None`: the new sheet stays as it is.
 type Pairs = Vec<Option<(usize, Vec<Option<ColumnId>>)>>;
 
 /// Pairs by place, for a run with the same columns as the earlier one: `old` are the ids of the earlier run's
 /// filter columns in the order the run wrote them, deleted ones included, so each keeps its place whatever it
-/// is called now. `None` when the columns still there do not fit the sheets `new` of this run.
-fn pairs_by_place(b: &Workbook, old: &[ColumnId], new: &[Vec<ColumnId>]) -> Option<Pairs> {
+/// is called now. `None` when the columns still there do not fit the sheets `new` of this run, or a sheet would get
+/// the filter of other inputs ([`sheet_owner`]).
+fn pairs_by_place(b: &Workbook, old: &[ColumnId], new: &[Vec<ColumnId>], filtered: usize) -> Option<Pairs> {
     if old.len() != new.iter().map(Vec::len).sum::<usize>() {
         return None;
     }
@@ -324,6 +344,7 @@ fn pairs_by_place(b: &Workbook, old: &[ColumnId], new: &[Vec<ColumnId>]) -> Opti
         if taken.contains(&at)
             || live.iter().any(|id| sheet_of(b, *id) != Some(at))
             || kind.is_some_and(|k| Some(k) != sheet_kind(&long_names(b, group)))
+            || sheet_owner(b, &live, filtered).is_none_or(|o| Some(o) != sheet_owner(b, group, filtered))
         {
             return None;
         }
@@ -333,15 +354,12 @@ fn pairs_by_place(b: &Workbook, old: &[ColumnId], new: &[Vec<ColumnId>]) -> Opti
     Some(pairs)
 }
 
-/// Pairs by kind, for a run with other columns than the earlier one (another order of a state space, a form
-/// ticked or unticked). A sheet is taken over only when it is certain which filter it held: with a deleted
-/// column among `old` and several filtered columns it is not, and the sheets are made anew, so that whatever
-/// reads an old one reports it instead of going on with another filter.
+/// Pairs by kind, for a run that [`pairs_by_place`] cannot take (another order of a state space, a form ticked or
+/// unticked, other inputs sharing a filter). A sheet is taken over only by a sheet of the filter of the same inputs
+/// ([`sheet_owner`]). An old sheet left without one goes, so that whatever reads it reports it instead of going on
+/// with another filter.
 fn pairs_by_kind(b: &Workbook, old: &[ColumnId], new: &[Vec<ColumnId>], filtered: usize) -> Pairs {
     let mut pairs: Pairs = vec![None; new.len()];
-    if filtered > 1 && old.iter().any(|id| sheet_of(b, *id).is_none()) {
-        return pairs;
-    }
     let mut sheets: Vec<(usize, Vec<ColumnId>)> = Vec::new();
     for &id in old {
         let Some(i) = sheet_of(b, id) else { continue };
@@ -350,21 +368,26 @@ fn pairs_by_kind(b: &Workbook, old: &[ColumnId], new: &[Vec<ColumnId>], filtered
             None => sheets.push((i, vec![id])),
         }
     }
-    let old_kinds: Vec<_> = sheets.iter().map(|(_, ids)| sheet_kind(&long_names(b, ids))).collect();
-    let new_kinds: Vec<_> = new.iter().map(|ids| sheet_kind(&long_names(b, ids))).collect();
+    let describe = |ids: &[ColumnId]| (sheet_owner(b, ids, filtered), sheet_kind(&long_names(b, ids)));
+    let old_is: Vec<_> = sheets.iter().map(|(_, ids)| describe(ids)).collect();
+    let new_is: Vec<_> = new.iter().map(|ids| describe(ids)).collect();
     let mut chosen: Vec<(usize, usize)> = Vec::new();
-    for kind in ["sos", "zpk", "state space", "coefficients"] {
-        let o: Vec<usize> = (0..sheets.len()).filter(|&i| old_kinds[i] == Some(kind)).collect();
-        let n: Vec<usize> = (0..new.len()).filter(|&i| new_kinds[i] == Some(kind)).collect();
-        // With another number of filters only the first is sure to be the same: the first input's.
-        let count = if o.len() == n.len() { o.len() } else { o.len().min(n.len()).min(1) };
-        chosen.extend(o.into_iter().zip(n).take(count));
+    for (n, (owner, kind)) in new_is.iter().enumerate() {
+        let same = |(o, k): &(Option<String>, Option<&str>)| owner.is_some() && o == owner && k == kind;
+        chosen.extend(old_is.iter().position(same).map(|o| (o, n)));
     }
-    // Sheets whose columns were all renamed, when they are as many as the new sheets still without one.
-    let unnamed: Vec<usize> = (0..sheets.len()).filter(|&i| old_kinds[i].is_none()).collect();
-    let open: Vec<usize> = (0..new.len()).filter(|i| chosen.iter().all(|(_, n)| n != i)).collect();
-    if unnamed.len() == open.len() {
-        chosen.extend(unnamed.into_iter().zip(open));
+    // Sheets whose columns were all renamed, when they are as many as the new sheets of their inputs still without one.
+    for (n, (owner, _)) in new_is.iter().enumerate() {
+        if owner.is_none() || chosen.iter().any(|c| c.1 == n) {
+            continue;
+        }
+        let unnamed: Vec<usize> =
+            (0..sheets.len()).filter(|&o| old_is[o].1.is_none() && old_is[o].0 == *owner).collect();
+        let open: Vec<usize> =
+            (0..new.len()).filter(|&m| new_is[m].0 == *owner && chosen.iter().all(|c| c.1 != m)).collect();
+        if unnamed.len() == open.len() {
+            chosen.extend(unnamed.into_iter().zip(open));
+        }
     }
     for (o, n) in chosen {
         let (at, ids) = &sheets[o];
@@ -401,7 +424,8 @@ impl Project {
     /// Replaces the earlier run of an IIR filter (`outputs`) with the run that `report` describes, by the role of
     /// each column: a filtered column takes the new values where it stands, whatever happens to the sheets of the
     /// filter; while these have the same columns as before, each column takes its values where it stood, whatever
-    /// it is called now ([`pairs_by_place`]), and otherwise the sheets are matched by kind ([`pairs_by_kind`]). A
+    /// it is called now ([`pairs_by_place`]), and otherwise the sheets are matched by kind ([`pairs_by_kind`]). With
+    /// several filtered columns a sheet is only taken over for the inputs whose filter it held ([`sheet_owner`]). A
     /// sheet or column that was deleted is made again, one that is no longer asked for goes. Returns the columns
     /// that hold the results, the filtered ones first; `None` (and nothing changed) when the filtered columns of
     /// the earlier run are not all there or their number changed.
@@ -424,7 +448,8 @@ impl Project {
         let old = &outputs[main_old.len()..];
         let new: Vec<Vec<ColumnId>> =
             filter_new.iter().map(|&at| b.sheets[at].columns.iter().map(|c| c.id).collect()).collect();
-        let pairs = pairs_by_place(b, old, &new).unwrap_or_else(|| pairs_by_kind(b, old, &new, main_old.len()));
+        let filtered = main_old.len();
+        let pairs = pairs_by_place(b, old, &new, filtered).unwrap_or_else(|| pairs_by_kind(b, old, &new, filtered));
         let kept: Vec<ColumnId> = pairs.iter().flatten().flat_map(|(_, p)| p.iter().flatten().copied()).collect();
         let stale: Vec<ColumnId> =
             old.iter().copied().filter(|id| sheet_of(b, *id).is_some() && !kept.contains(id)).collect();
@@ -1030,16 +1055,101 @@ mod tests {
                 assert_eq!(column_names(&p, book, 2), second);
                 near(applied, p.numeric(r.new_columns[1]).unwrap(), 1e-13);
             } else {
-                // Which sheet is left cannot be told: it goes, and the applied filter keeps its values and says
-                // so when it runs again.
-                near(applied, &old, 0.0);
-                assert!(second.iter().all(|(id, _)| p.column(*id).is_none()));
-                let link = p.analysis_link_of(a.new_columns[0]).unwrap();
-                let e = p.recalculate_analysis(link).unwrap_err().to_string();
-                assert!(e.contains("no column"), "{e}");
+                // A wider state space: the sheets are matched by the inputs they name, and the deleted one is made.
+                assert!(problems.is_empty(), "{problems:?}");
+                assert_eq!(column_names(&p, book, 2), second);
+                near(applied, p.numeric(r.new_columns[1]).unwrap(), 1e-13);
+                assert_ne!(applied, old);
                 assert_eq!(p.workbook(book).unwrap().sheets.len(), 5);
             }
         }
+    }
+
+    /// A linked run over one input per X step, and Apply IIR Filter on the input `read` with the SOS sheet of its
+    /// filter. Returns the book, the X columns, the applied column and that sheet's columns.
+    fn several(steps: &[f64], read: usize) -> (Project, crate::WindowId, Vec<ColumnId>, ColumnId, Vec<ColumnId>) {
+        let mut p = Project::new();
+        let book = p.add_workbook("Book1");
+        let (mut xs, mut ys) = (Vec::new(), Vec::new());
+        for &step in steps {
+            let x = (0..60).map(|i| step * i as f64).collect();
+            xs.push(p.add_column(book, 0, Designation::X, ColumnData::numeric(x)).unwrap());
+            let y = (0..60).map(|i| 2.0 + (0.4 * i as f64).sin() + (2.5 * i as f64).cos()).collect();
+            ys.push(p.add_column(book, 0, Designation::Y, ColumnData::numeric(y)).unwrap());
+        }
+        let outputs = calc::IirOutputs { sos: true, ..Default::default() };
+        let spec = IirSpec { cutoff: Some(5.0), outputs, ..all_forms() };
+        let run = Request { columns: ys.clone(), rows: RowRange::All, tool: Tool::IirFilter(spec) };
+        let r = p.analyze_linked(&run, &OutputTarget::NextToInput, RecalcMode::Auto).unwrap();
+        let mut distinct: Vec<f64> = Vec::new();
+        for &step in &steps[..=read] {
+            if !distinct.contains(&step) {
+                distinct.push(step);
+            }
+        }
+        let at = 1 + distinct.iter().position(|s| *s == steps[read]).unwrap();
+        let data: Vec<ColumnId> = column_names(&p, book, at).iter().map(|c| c.0).collect();
+        let apply = Tool::IirApply(IirApplySpec { data: data.clone(), ..Default::default() });
+        let a = p.analyze_linked(&req(ys[read], apply), &OutputTarget::NextToInput, RecalcMode::Auto).unwrap();
+        near(p.numeric(a.new_columns[0]).unwrap(), p.numeric(r.new_columns[read]).unwrap(), 1e-13);
+        (p, book, xs, a.new_columns[0], data)
+    }
+
+    fn set_step(p: &mut Project, x: ColumnId, step: f64) {
+        p.column_mut(x).unwrap().data = ColumnData::numeric((0..60).map(|i| step * i as f64).collect());
+    }
+
+    /// The applied column kept its values and says that its filter is gone.
+    fn filter_is_gone(p: &mut Project, applied: ColumnId, was: &[f64], data: &[ColumnId]) {
+        near(p.numeric(applied).unwrap(), was, 0.0);
+        assert!(data.iter().all(|id| p.column(*id).is_none()));
+        let link = p.analysis_link_of(applied).unwrap();
+        let e = p.recalculate_analysis(link).unwrap_err().to_string();
+        assert!(e.contains("no column"), "{e}");
+    }
+
+    fn comments(p: &Project, book: crate::WindowId) -> Vec<String> {
+        p.workbook(book).unwrap().sheets.iter().skip(1).map(|s| s.columns[0].comments.clone()).collect()
+    }
+
+    #[test]
+    fn a_sheet_shared_by_two_inputs_is_not_given_to_one_of_them() {
+        let (mut p, book, xs, applied, data) = several(&[0.02, 0.02], 1);
+        assert_eq!(comments(&p, book), ["Butterworth low pass IIR filter (order 4, Fc 5 Hz) of B, D"]);
+        let was = p.numeric(applied).unwrap().to_vec();
+        let before = p.clone();
+        set_step(&mut p, xs[0], 0.005);
+        assert!(p.update_analysis_links(&before).is_empty());
+        filter_is_gone(&mut p, applied, &was, &data);
+        assert!(comments(&p, book)[1].ends_with(") of D"), "{:?}", comments(&p, book));
+    }
+
+    #[test]
+    fn filter_sheets_do_not_swap_when_an_input_takes_the_other_step() {
+        let (mut p, book, xs, applied, data) = several(&[0.02, 0.02, 0.01], 2);
+        let was = p.numeric(applied).unwrap().to_vec();
+        let before = p.clone();
+        set_step(&mut p, xs[0], 0.01);
+        assert!(p.update_analysis_links(&before).is_empty());
+        filter_is_gone(&mut p, applied, &was, &data);
+        assert_eq!(p.workbook(book).unwrap().sheets.len(), 3);
+    }
+
+    #[test]
+    fn a_renamed_filter_sheet_keeps_the_next_one_with_its_input() {
+        let (mut p, book, _, applied, data) = several(&[0.02, 0.01], 1);
+        let was = p.numeric(applied).unwrap().to_vec();
+        let first: Vec<ColumnId> = column_names(&p, book, 1).iter().map(|c| c.0).collect();
+        for id in &first {
+            p.column_mut(*id).unwrap().long_name = "mine".into();
+        }
+        let outputs = calc::IirOutputs { sos: true, zpk: true, ..Default::default() };
+        let spec = IirSpec { cutoff: Some(5.0), outputs, ..all_forms() };
+        let before = p.clone();
+        p.set_operation_tool(0, crate::analysis_link::LinkTool::IirFilter(spec)).unwrap();
+        assert!(p.update_analysis_links(&before).is_empty());
+        near(p.numeric(applied).unwrap(), &was, 1e-13);
+        assert!(data.iter().all(|id| p.column(*id).is_some()));
     }
 
     #[test]

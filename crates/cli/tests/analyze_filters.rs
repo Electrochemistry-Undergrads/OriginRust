@@ -331,6 +331,20 @@ fn a_filter_from_columns_beside_the_data_and_its_refusals() {
     let text = std::fs::read_to_string(&out).unwrap();
     let got: Vec<f64> = text.lines().skip(2).map(|l| l.split(',').nth(2).unwrap().parse().unwrap()).collect();
     assert_eq!(got, [0.5, 0.75, 0.875, 0.9375], "{text}");
+    // Headers "b" and "a" are also the short names of the second and first column: refused, not swapped.
+    let ba = dir.join("ba.csv");
+    std::fs::write(&ba, "b,a\n0.5,1\n,-0.5\n").unwrap();
+    let base = ["analyze", "iir-apply", d, "--y", "B", "--coefficients", "--filter-file", ba.to_str().unwrap()];
+    let (ok, _, err) = argos(&[&base[..], &["--filter", "b,a"]].concat());
+    assert!(!ok && err.contains("'b' is the short name of column B"), "{err}");
+    for names in [&[][..], &["--filter", "A,B"]] {
+        let args = [&base[..], names, &["--export", out.to_str().unwrap()]].concat();
+        let (ok, _, err) = argos(&args);
+        assert!(ok, "{err}");
+        let text = std::fs::read_to_string(&out).unwrap();
+        let got: Vec<f64> = text.lines().skip(2).map(|l| l.split(',').nth(2).unwrap().parse().unwrap()).collect();
+        assert_eq!(got, [0.5, 0.75, 0.875, 0.9375], "{text}");
+    }
     let (ok, _, err) = argos(&["analyze", "iir-apply", d, "--y", "B"]);
     assert!(!ok && err.contains("--filter-sheet"), "{err}");
     let (ok, _, err) = argos(&["analyze", "iir-apply", d, "--y", "B", "--filter", "C,D"]);

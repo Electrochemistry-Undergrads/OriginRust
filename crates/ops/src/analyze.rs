@@ -306,10 +306,23 @@ fn filter_columns(
     names: &[String],
     structure: analysis::FilterStructure,
 ) -> Result<Vec<argos_core::ColumnId>> {
+    let ws = &project.workbook(book).expect("picked by the caller").sheets[sheet];
     if !names.is_empty() {
+        // Short names come first, so a file with the columns "b" and "a" would give them the other way round.
+        for name in names.iter().map(|n| n.trim()) {
+            let Some(by_short) = ws.column_by_name(name) else { continue };
+            if let Some(by_long) = ws.columns.iter().find(|c| c.long_name == name && c.id != by_short.id) {
+                bail!(
+                    "'{name}' is the short name of column {} of sheet '{}' and the long name of column {}; name the \
+                     filter's columns by other names, or leave the names out to take the first columns",
+                    by_short.short_name,
+                    ws.name,
+                    by_long.short_name
+                );
+            }
+        }
         return named_columns(project, book, sheet, names);
     }
-    let ws = &project.workbook(book).expect("picked by the caller").sheets[sheet];
     let (_, most) = structure.columns();
     Ok(ws.columns.iter().take(most).map(|c| c.id).collect())
 }

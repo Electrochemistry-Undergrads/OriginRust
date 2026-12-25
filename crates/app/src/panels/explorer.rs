@@ -376,7 +376,9 @@ pub fn show(ui: &mut egui::Ui, st: &mut ExplorerState, data: &PanelData, actions
     }
     st.bold.clear();
     let (pressed, at) = ui.input(|i| (i.pointer.any_pressed(), i.pointer.interact_pos()));
-    if pressed {
+    // A click in a menu that lies over the panel is not a click in the panel: it leaves the keyboard where it is.
+    let in_menu = || at.and_then(|p| ui.ctx().layer_id_at(p)).is_some_and(|l| l.order == egui::Order::Foreground);
+    if pressed && !in_menu() {
         st.focus = at.is_some_and(|p| ui.max_rect().contains(p));
     }
     egui::TopBottomPanel::top(ui.id().with("tree"))

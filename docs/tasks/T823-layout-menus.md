@@ -1,0 +1,34 @@
+# T823: The grey entries of the layout page's menus
+
+**Status:** done 2026-12-25. What the entries do was **not measured**: it follows OriginLab's help where that says
+something, and is Argos's choice elsewhere. Their names, places and keys were measured on 2026-12-23 (T237).
+**Size:** M. **Source:** greyed inventory package B14 (Layout page, menu Layout).
+**Spec:** `docs/spec/layout-page.md`, "Menus" and "Copy Page, pictures, Paste and tables".
+
+## Done
+
+- Copy Page [Ctrl+J], and Ctrl+C with nothing selected: the page as a picture, 40 % size, 300 dpi.
+- Insert Images From Files...: PNG, JPEG, GIF and BMP as a new kind of layout item, the file's own bytes in the
+  project, drawn on screen, in print and in every export.
+- Paste [Ctrl+V]: a text, copied cells as a table, a picture, or an object copied on a layout page (Ctrl+C and
+  Ctrl+X on the selected object).
+- Paste Link [Ctrl+Alt+V] and Paste Link Transpose: a copied graph page as a live picture; copied worksheet cells
+  as a text or a table that follows them.
+- New Table...: tables on layout pages, edited cell by cell with a double-click.
+- Set and Clear Picture Holder: a frame in place of a graph, worksheet or picture on the screen only.
+- Tests: `layout_page::tests`, `label_links::tests` (core); `image_import::tests`, `project_file::tests`,
+  `feature_tests` of the `.opj` writer (io); `layout_render::tests` (plot); `layout_clip::tests` and
+  `ui_tests::layout_paste` (app).
+
+## Stays grey
+
+- Insert OLE Object, Copy Format, Save Format as Theme..., Print View, Global Speed Control; the reasons are in
+  the spec.
+
+## Left
+
+- Measure in Origin: the size and place of an inserted or pasted picture, what Paste makes of a copied graph page,
+  the letters of a table, Ctrl+C with an object selected.
+- Several files at once, SVG and TIF files, linked files (Origin links files over 800 KB by default), an Object
+  Properties window for pictures.
+- Reading pictures from the real clipboard was compiled for Linux only; it was not tried on Windows or macOS.

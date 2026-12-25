@@ -45,14 +45,16 @@ pub fn set_text(
     let content = LayoutContent::Text { text: text.to_string(), size };
     let label = if index.is_some() { "Edit layout text" } else { "Add text to layout" };
     doc.edit(label, |p| {
+        // The box has the size of the text as it is shown, with the values of the cells it names (T823).
+        let shown = argos_plot::layout_shown_text(p, &content).map_or(text.to_string(), |t| t.into_owned());
         let l = p.layout_mut(layout).ok_or("the layout page is gone")?;
         match index {
             None => {
-                let rect = crate::layout_view::text_rect(l, text, size, at);
+                let rect = crate::layout_view::text_rect(l, &shown, size, at);
                 l.add_at(content, rect);
             }
             Some(k) => {
-                let (_, box_pt) = argos_plot::layout_text_svg(text, size);
+                let (_, box_pt) = argos_plot::layout_text_svg(&shown, size);
                 let (pw, ph) = (l.width_pt, l.height_pt);
                 let it = l.items.get_mut(k).ok_or("the text is gone")?;
                 it.content = content;

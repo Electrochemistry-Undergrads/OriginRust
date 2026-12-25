@@ -93,6 +93,7 @@ pub use forest::{ForestTask, RandomForestSpec};
 pub use lifedist::{CoxSpec, LifeDist, LifeDistArbitrarySpec, LifeDistSpec, LifeRegressionSpec, TurnbullSpec};
 pub use manhattan::ManhattanSpec;
 pub use montecarlo::{MONTE_CARLO_MAX, MONTE_CARLO_MAX_CONTROLS, MONTE_CARLO_SEARCH_DRAWS, MonteCarloSpec};
+pub use discriminant::{DiscrimFunction, DiscrimPriors, DiscriminantSpec};
 pub use multivariate::{KmeansSpec, PcaSpec};
 pub use peakresults::{IntegralSpec, PeakProperties};
 pub use qpcr::{QpcrCurveSpec, QpcrSpec};
@@ -1242,6 +1243,9 @@ pub enum Tool {
     Pca(PcaSpec),
     /// Statistics > Multivariate Analysis > K-Means Cluster Analysis (T29, `docs/spec/statistics.md` section 18).
     Kmeans(KmeansSpec),
+    /// Statistics > Multivariate Analysis > Discriminant Analysis (T778, `docs/spec/statistics.md` section 56):
+    /// the training variables, then the group column.
+    Discriminant(DiscriminantSpec),
     /// Statistics > ROC Curve (T29, `docs/spec/statistics.md` section 19): test variables, then the state column.
     Roc(RocSpec),
     /// Statistics > Regression > Quantile Regression (T342, `docs/spec/statistics.md` section 29): the
@@ -1447,6 +1451,7 @@ impl Tool {
             },
             Tool::Pca(_) => "Principal component analysis",
             Tool::Kmeans(_) => "K-means cluster analysis",
+            Tool::Discriminant(_) => "Discriminant analysis",
             Tool::Roc(_) => "ROC curve",
             Tool::QuantReg(_) => "Quantile regression",
             Tool::ChangePoint(_) => "Change point analysis",
@@ -1553,6 +1558,7 @@ impl Tool {
             },
             Tool::Pca(_) => "PCA",
             Tool::Kmeans(_) => "KMeans",
+            Tool::Discriminant(_) => "Discrim",
             Tool::Roc(_) => "ROC",
             Tool::QuantReg(_) => "QuantReg",
             Tool::ChangePoint(_) => "ChangePoint",
@@ -2938,6 +2944,7 @@ mod lifedist;
 mod manhattan;
 mod manip;
 mod montecarlo;
+mod discriminant;
 mod multivariate;
 mod partcorr;
 mod peakresults;
@@ -3138,6 +3145,7 @@ impl Project {
                 | Tool::Turnbull(_)
                 | Tool::LifeRegression(_)
                 | Tool::Cox(_)
+                | Tool::Discriminant(_)
                 | Tool::Qpcr(_)
                 | Tool::QpcrCurve(_)
                 | Tool::Western(_)
@@ -3439,6 +3447,15 @@ impl Project {
                 on_sheet = out.on_sheet;
                 notes = out.notes;
                 xy_graph = out.graph;
+            }
+            Tool::Discriminant(spec) => {
+                let out = discriminant::run(spec, sheet, &request.columns, request.rows)?;
+                table = Some(out.table);
+                on_sheet = out.on_sheet;
+                more_sheets = out.more_sheets;
+                notes = out.notes;
+                xy_graph = out.graph;
+                more_xy_graphs = out.more_graphs;
             }
             Tool::Cox(spec) => {
                 let out = lifedist::run_cox(spec, sheet, &request.columns, request.rows)?;

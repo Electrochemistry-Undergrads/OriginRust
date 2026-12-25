@@ -1498,6 +1498,63 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 data_on_x,
             })),
         ),
+        AnalyzeTool::Discriminant {
+            target,
+            priors,
+            quadratic,
+            no_canonical,
+            cross_validation,
+            test,
+            test_rows,
+            all,
+            matrices,
+            anova,
+            equality,
+            pooled,
+            within,
+            functions,
+            structure,
+            coefficients,
+            distance,
+            atypicality,
+            summary_plot,
+            no_graph,
+        } => {
+            let priors = match priors.to_ascii_lowercase().as_str() {
+                "equal" => analysis::DiscrimPriors::Equal,
+                "proportional" => analysis::DiscrimPriors::Proportional,
+                other => bail!("--priors takes equal or proportional, not {other:?}"),
+            };
+            let test_rows = test_rows.as_deref().map(|t| parse_pair::<usize>(t, "row range", "121:150")).transpose()?;
+            if test.is_empty() && test_rows.is_some() {
+                bail!("--test-rows only applies with --test");
+            }
+            let spec = analysis::DiscriminantSpec {
+                priors,
+                function: if quadratic {
+                    analysis::DiscrimFunction::Quadratic
+                } else {
+                    analysis::DiscrimFunction::Linear
+                },
+                canonical: !no_canonical,
+                cross_validation,
+                test_rows,
+                matrices: all || matrices,
+                anova: all || anova,
+                equality: all || equality,
+                pooled: all || pooled,
+                within: all || within,
+                functions: all || functions,
+                structure: all || structure,
+                coefficients: all || coefficients,
+                distance: all || distance,
+                atypicality: all || atypicality,
+                summary_plot: summary_plot && !no_graph,
+                score_plot: !no_graph,
+                ..Default::default()
+            };
+            (target, Job::Discriminant { spec, test })
+        }
         AnalyzeTool::Pca {
             target,
             covariance,

@@ -1757,6 +1757,60 @@ fn discfreq_counts_the_distinct_values() {
     assert!(!ok && err.contains("at least one"), "{err}");
 }
 
+/// Discriminant analysis (spec `statistics.md` section 55) on Fisher's iris data; the numbers printed by OriginLab's
+/// tutorial are checked in `crates/calc/tests/discriminant_reference.rs`.
+#[test]
+fn discriminant_analysis_runs_from_the_command_line() {
+    let dir = scratch("discriminant");
+    let path = dir.join("iris.csv");
+    std::fs::write(&path, include_str!("../../calc/tests/data/iris_fisher.csv")).unwrap();
+    let file = path.to_str().unwrap();
+    let project = dir.join("discrim.argos");
+    let y = "A,B,C,D,E";
+    let (ok, out, err) = argos(&[
+        "analyze",
+        "discriminant",
+        file,
+        "--y",
+        y,
+        "--all",
+        "--cross-validation",
+        "--test",
+        "A,B,C,D",
+        "--test-rows",
+        "121:150",
+        "--summary-plot",
+        "--save",
+        project.to_str().unwrap(),
+    ]);
+    assert!(ok, "{err}");
+    for text in ["2.00% (3 of 150 rows", "Cross-validation of training data is 2.00%", "significantly 2", "30 test"] {
+        assert!(out.contains(text), "{text}: {out}");
+    }
+    let (ok, info, err) = argos(&["info", project.to_str().unwrap()]);
+    assert!(ok, "{err}");
+    for name in [
+        "Discrim1",
+        "Training Result1",
+        "Test Result1",
+        "Canonical Scores1",
+        "Canonical Score Plot",
+        "Classification Summary Plot",
+    ] {
+        assert!(info.contains(name), "{name}: {info}");
+    }
+    let (ok, out, err) =
+        argos(&["analyze", "discriminant", file, "--y", y, "--quadratic", "--priors", "proportional", "--no-graph"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("Quadratic discriminant function, proportional prior"), "{out}");
+    let (ok, _, err) = argos(&["analyze", "discriminant", file, "--y", y, "--priors", "even"]);
+    assert!(!ok && err.contains("equal or proportional"), "{err}");
+    let (ok, _, err) = argos(&["analyze", "discriminant", file, "--y", "A,A,E"]);
+    assert!(!ok && err.contains("singular"), "{err}");
+    let (ok, _, err) = argos(&["analyze", "discriminant", file, "--y", y, "--test", "A,B"]);
+    assert!(!ok && err.contains("one column for each"), "{err}");
+}
+
 /// Principal component analysis (spec `statistics.md` section 17). The numbers are checked against Origin in
 /// `crates/calc/tests/origin_pca.rs`; here the wiring.
 #[test]

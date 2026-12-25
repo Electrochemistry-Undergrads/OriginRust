@@ -4048,6 +4048,69 @@ pub enum AnalyzeTool {
         #[arg(long)]
         data_on_x: bool,
     },
+    /// Discriminant analysis: --y VARIABLE[,VARIABLE..],GROUP (the group column last); canonical analysis,
+    /// classification of every row with its posterior probabilities, the error rate and a canonical score plot.
+    Discriminant {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// Prior probabilities of the groups: equal or proportional to the group sizes.
+        #[arg(long, default_value = "equal")]
+        priors: String,
+        /// The quadratic function (one covariance matrix per group) instead of the linear one.
+        #[arg(long)]
+        quadratic: bool,
+        /// Skip the canonical discriminant analysis.
+        #[arg(long)]
+        no_canonical: bool,
+        /// Also classify every row from the other rows (leave-one-out).
+        #[arg(long)]
+        cross_validation: bool,
+        /// Columns of further rows to classify, one per variable, comma-separated.
+        #[arg(long, value_delimiter = ',')]
+        test: Vec<String>,
+        /// The rows of the test data, counted from 1, for example 121:150 (default: all).
+        #[arg(long, value_name = "FROM:TO")]
+        test_rows: Option<String>,
+        /// Write every table of the report (matrices, ANOVA, covariance test, coefficients, structure).
+        #[arg(long)]
+        all: bool,
+        /// Total covariance and correlation and the group distance matrix.
+        #[arg(long)]
+        matrices: bool,
+        /// Univariate analysis of variance of every variable.
+        #[arg(long)]
+        anova: bool,
+        /// Test that the covariance matrices of the groups are equal.
+        #[arg(long)]
+        equality: bool,
+        /// Pooled within-group covariance and correlation matrices.
+        #[arg(long)]
+        pooled: bool,
+        /// The covariance matrix of every group.
+        #[arg(long)]
+        within: bool,
+        /// Coefficients of the linear discriminant functions.
+        #[arg(long)]
+        functions: bool,
+        /// Canonical structure matrix.
+        #[arg(long)]
+        structure: bool,
+        /// Standardized and unstandardized canonical coefficients.
+        #[arg(long)]
+        coefficients: bool,
+        /// Write the squared Mahalanobis distance of every row from every group.
+        #[arg(long)]
+        distance: bool,
+        /// Write the atypicality index of every row for every group.
+        #[arg(long)]
+        atypicality: bool,
+        /// Graph of the number of rows of each group allocated to each group.
+        #[arg(long)]
+        summary_plot: bool,
+        /// Do not make the canonical score plot.
+        #[arg(long)]
+        no_graph: bool,
+    },
     /// Principal component analysis of the --y columns (the variables): eigenvalues, percent of variance,
     /// loadings and scores; makes a scree plot, a loading plot and a biplot as graphs.
     Pca {

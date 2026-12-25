@@ -1,0 +1,39 @@
+//! Statistics > Multivariate Analysis > Discriminant Analysis... (T778). The numbers are checked in
+//! `crates/calc/tests/discriminant_reference.rs`; here the window and the sheets it writes.
+
+use super::*;
+
+#[test]
+fn the_menu_runs_a_discriminant_analysis_with_cross_validation_and_test_data() {
+    let mut h = start(vec![csv_file("discriminant", "iris", include_str!("../../../../calc/tests/data/iris_fisher.csv"))]);
+    show_window(&mut h, "Book1 - iris.csv");
+    let graphs_before = project(&h).graphs().count();
+    menu_path(&mut h, &["Statistics", "Multivariate Analysis", "Discriminant Analysis..."]);
+    assert!(h.state().analysis.is_some(), "the window is open");
+    click(&mut h, "Cross Validation");
+    click(&mut h, "Predict Membership for Test Data");
+    for name in ["Test: A  Sepal Length", "Test: B  Sepal Width", "Test: C  Petal Length", "Test: D  Petal Width"] {
+        click(&mut h, name);
+    }
+    click(&mut h, "Classification Summary Plot");
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "OK closes the window");
+    let sheets = &project(&h).workbooks().next().unwrap().sheets;
+    let names: Vec<&str> = sheets.iter().map(|s| s.name.as_str()).collect();
+    for name in ["Discrim1", "Training Result1", "Test Result1", "Canonical Scores1"] {
+        assert!(names.contains(&name), "{name}: {names:?}");
+    }
+    let training = sheets.iter().find(|s| s.name == "Training Result1").unwrap();
+    let allocated = training.columns[0].text().unwrap();
+    assert_eq!(allocated[83], "virginica*", "row 84 is misclassified, as in Origin");
+    assert_eq!(allocated[0], "setosa");
+    let p = training.columns[3].numeric().unwrap();
+    assert!((p[83] - 0.856608092).abs() < 1e-8, "{}", p[83]);
+    assert_eq!(project(&h).graphs().count(), graphs_before + 2);
+    assert_eq!(h.state().doc.undo_label(), Some("Discriminant analysis"));
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::Undo, &ctx);
+    settle(&mut h);
+    assert_eq!(project(&h).graphs().count(), graphs_before);
+    assert_eq!(project(&h).workbooks().next().unwrap().sheets.len(), 1);
+}

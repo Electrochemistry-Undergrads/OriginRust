@@ -141,6 +141,11 @@ pub enum Job {
         weights: Vec<String>,
         instrumental: bool,
     },
+    /// Discriminant analysis; the test columns are looked up once the project is loaded.
+    Discriminant {
+        spec: analysis::DiscriminantSpec,
+        test: Vec<String>,
+    },
     /// Partial correlation; the controlling columns are looked up once the project is loaded.
     PartialCorr {
         controls: Vec<String>,
@@ -388,6 +393,12 @@ pub fn run_job_to(project: &mut Project, target: &Target, job: Job, output: &ana
                 analysis::StatWeights::Direct(columns)
             };
             Tool::Statistics(spec)
+        }
+        Job::Discriminant { mut spec, test } => {
+            if !test.is_empty() {
+                spec.test = named_columns(project, book, sheet, &test)?;
+            }
+            Tool::Discriminant(spec)
         }
         Job::PartialCorr { controls, mut spec } => {
             spec.controls = named_columns(project, book, sheet, &controls)?;

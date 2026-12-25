@@ -3736,6 +3736,57 @@ coherence of a signal at frequencies it does not hold, and ranks: numbers that d
 
 Tests: `crates/calc/tests/rounding_limits.rs`, `crates/fit/tests/exact_data.rs` (`tools/rounding-ref.py`).
 
+## 56 Discriminant analysis (T778, Origin's `discrim`; not measured in Origin 2016)
+
+Statistics > Multivariate Analysis > Discriminant Analysis; `argos analyze discriminant`; MCP `analyze` tool
+`discriminant`. Sources: OriginLab's help pages "Algorithms (Discriminant Analysis)", "The Discriminant Analysis
+Dialog Box", "Interpreting Results", the X-function `discrim` and the tutorial "Discriminant Analysis"; NAG `g03dc`
+for the places where the algorithm page has slips. Code: `calc/src/discriminant.rs`,
+`core/src/analysis/discriminant.rs`.
+
+**Input.** The chosen columns are the training variables, then the group column (text or numbers); a row with a
+missing group or value is left out (listwise). Groups are in the order they first appear (tutorial tables). Test data:
+one column per variable, their own rows (`--test`, `--test-rows`); a row with a missing value gets empty results.
+
+**Options and defaults** are those of `discrim`: equal priors (or proportional to group size), linear function (or
+quadratic), canonical analysis on, cross-validation off; report tables off except descriptive statistics, posterior
+probabilities, canonical scores, classification summary and the canonical score plot.
+
+**Formulas.** S_j within-group covariance, S pooled (divisor n - g). Linear: log q_j = -D2/2 + ln pi_j with the pooled
+S; quadratic: -D2/2 + ln pi_j - ln|S_j|/2 with S_j; the q_j are scaled to 1; ties go to the first group. Equal
+covariances: G = C((n - g) ln|S| - sum (n_j - 1) ln|S_j|), C = 1 - (2p^2+3p-1)/(6(p+1)(g-1)) (sum 1/(n_j-1) -
+1/(n-g)), chi-square with p(p+1)(g-1)/2 df. Canonical: eigenvalues of S^-1 H/(n - g) (H the between-group sum of
+squares), B'SB = I, the sign of each function such that its column of R B (R the upper Cholesky factor of S) sums to a
+positive number, constant -x_mean B, standardized coefficients diag(sqrt S) B, structure diag(1/sqrt S) S B. Wilks:
+Lambda_i = prod_{j>i} 1/(1+lambda_j), chi-square (n - 1 - (p+g)/2) sum ln(1+lambda_j), (p-i)(g-1-i) df. Linear
+discriminant functions: b_j = S^-1 x_j, constant -x_j b_j / 2. Error rate = sum of the group error rates times their
+priors. Atypicality index: lower tail of a beta distribution at z; linear: z = D2/(D2 + (n-g)(n_j+1)/n_j),
+Beta(p/2, (n-g-p+1)/2); quadratic: z = D2/(D2 + (n_j^2-1)/n_j), Beta(p/2, (n_j-p)/2). Cross-validation: each row
+classified by the means and covariances of the other rows.
+
+**Where the algorithm page was not followed** (slips): it prints the constant of a discriminant function without the
+factor -1/2, sample means without 1/n, and an atypicality index with an undefined d and, for equal covariances,
+(n_j - 1) where the predictive distribution has (n_j + 1); NAG's forms are used.
+
+**Output.** Sheet "Discrim" (report tables; the table name is the comment of its columns; plot data last), "Training
+Result" (Allocated to Group, `*` marking a misclassified row as Origin does, posterior probabilities, distances,
+atypicality, From Group, cross-validation columns), "Test Result", "Canonical Scores". Graphs: canonical score plot
+(groups in black, red, green, ...; group means as labelled crosses), classification summary plot.
+
+**Refusals:** fewer than two groups, more than 50 group values, a variable constant within every group, a singular
+pooled covariance matrix, and for the quadratic function a singular group covariance matrix (the group is named).
+Without a covariance matrix per group the equality test is left out with a note; a leave-one-out step that would be
+singular stops cross-validation with a note.
+
+**Checked.** The tutorial's printed iris numbers (coefficients, eigenvalues, Wilks' Lambda, chi-square, row 84's
+posteriors, classification counts 50/48/49) are reproduced; ANOVA, test of equal covariances, leave-one-out and the
+quadratic posteriors against numpy and scipy.
+
+**Not measured:** the layout of the sheets; whether Origin adds ln(prior) to the constants of the discriminant
+functions; the priors in cross-validation with proportional priors (here: of the whole data); the group distance
+matrix with the quadratic function (here: from group j's covariance); what Origin does when a matrix is singular.
+The Classification Fit Plot is not made.
+
 ## 5 Where results go (ADR 0005)
 
 Every run is one `Project::analyze` call and one undo step named after the test ("Two-sample t-test",

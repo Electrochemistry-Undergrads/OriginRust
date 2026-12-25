@@ -4,7 +4,7 @@
 use super::analysis::AnalysisKind;
 use argos_core::analysis::{
     AcfSpec, AdfTerms, ArimaSpec, BinRule, BinScatterSpec, CapabilitySpec, ChangeKind, ChangePenalty, ChangePointSpec,
-    CoxSpec, Damping, DecomposeModel, DecomposeSpec, ExpSmoothSpec, FactorialDesignSpec, FactorialEffectsSpec,
+    CoxSpec, Damping, DecomposeModel, DecomposeSpec, DiscrimFunction, DiscrimPriors, DiscriminantSpec, ExpSmoothSpec, FactorialDesignSpec, FactorialEffectsSpec,
     ForestTask, GLimits, KaplanMeierSpec, KmeansSpec, KpssNull, LifeDist, LifeDistArbitrarySpec, LifeDistSpec,
     LifeRegressionSpec, ManhattanSpec, MixtureDesignSpec, MixtureKind, MonteCarloSpec, PcaSpec, PivotBy, PivotPeriod,
     PivotStat, QpcrCurveSpec, QpcrSpec, QuantRegSpec, RandomForestSpec, RareChartKind, RareChartSpec, RocSpec,
@@ -89,6 +89,10 @@ pub struct MultiOptions {
     quantiles: Option<String>,
     km: KaplanMeierSpec,
     kmeans: KmeansSpec,
+    discrim: DiscriminantSpec,
+    /// Discriminant Analysis: Predict Membership for Test Data, and whether only some rows are test data.
+    discrim_test: bool,
+    discrim_test_rows: Option<(usize, usize)>,
 }
 
 impl MultiOptions {
@@ -331,6 +335,17 @@ impl MultiOptions {
                 }
                 Ok(Tool::ChangePoint(self.changepoint))
             }
+            AnalysisKind::Discriminant => {
+                let mut spec = self.discrim.clone();
+                if !self.discrim_test {
+                    spec.test.clear();
+                }
+                spec.test_rows = if self.discrim_test { self.discrim_test_rows } else { None };
+                if self.discrim_test && spec.test.is_empty() {
+                    return Err("choose the columns of the test data, one for each training variable".to_string());
+                }
+                Ok(Tool::Discriminant(spec))
+            }
             AnalysisKind::Kmeans => {
                 if self.kmeans.clusters < 2 {
                     return Err("the number of clusters must be at least 2".to_string());
@@ -345,6 +360,76 @@ impl MultiOptions {
             }
             _ => unreachable!("only the multivariate tools come here"),
         }
+    }
+
+    /// The Discriminant Analysis window; `columns` are those of the input sheet, for the test data.
+    pub fn discriminant_options(&mut self, ui: &mut egui::Ui, columns: &[(argos_core::ColumnId, String)]) {
+        ui.label("The chosen columns are the training variables; the last one is the group column.");
+        let s = &mut self.discrim;
+        ui.horizontal(|ui| {
+            ui.label("Prior probabilities");
+            ui.radio_value(&mut s.priors, DiscrimPriors::Equal, "Equal");
+            ui.radio_value(&mut s.priors, DiscrimPriors::Proportional, "Proportional to group size");
+        });
+        ui.horizontal(|ui| {
+            ui.label("Discriminant function");
+            ui.radio_value(&mut s.function, DiscrimFunction::Linear, "Linear");
+            ui.radio_value(&mut s.function, DiscrimFunction::Quadratic, "Quadratic");
+        });
+        ui.checkbox(&mut s.canonical, "Canonical Discriminant Analysis");
+        ui.checkbox(&mut s.cross_validation, "Cross Validation");
+        ui.checkbox(&mut self.discrim_test, "Predict Membership for Test Data");
+        if self.discrim_test {
+            ui.label("Test data: one column for each training variable, in the same order.");
+            egui::ScrollArea::vertical().id_salt("discrim_test").max_height(90.0).show(ui, |ui| {
+                for (id, name) in columns {
+                    let mut on = s.test.contains(id);
+                    if ui.checkbox(&mut on, format!("Test: {name}")).changed() {
+                        if on {
+                            s.test.push(*id);
+                        } else {
+                            s.test.retain(|c| c != id);
+                        }
+                    }
+                }
+            });
+            let mut some = self.discrim_test_rows.is_some();
+            ui.horizontal(|ui| {
+                if ui.checkbox(&mut some, "Test rows").changed() {
+                    self.discrim_test_rows = some.then_some((1, 1));
+                }
+                if let Some((from, to)) = &mut self.discrim_test_rows {
+                    ui.add(egui::DragValue::new(from).range(1..=usize::MAX));
+                    ui.label("to");
+                    ui.add(egui::DragValue::new(to).range(1..=usize::MAX));
+                }
+            });
+        }
+        egui::CollapsingHeader::new("Statistics").show(ui, |ui| {
+            ui.checkbox(&mut s.statistics, "Descriptive Statistics");
+            ui.checkbox(&mut s.matrices, "Descriptive Matrices");
+            ui.checkbox(&mut s.anova, "Univariate ANOVA");
+            ui.checkbox(&mut s.equality, "Equality Test of Covariance Matrices");
+            ui.checkbox(&mut s.pooled, "Pooled Within-group Covariance/Correlation Matrix");
+            ui.checkbox(&mut s.within, "Within-group Covariance Matrices");
+        });
+        egui::CollapsingHeader::new("Quantities").show(ui, |ui| {
+            ui.add_enabled(
+                s.function == DiscrimFunction::Linear,
+                egui::Checkbox::new(&mut s.functions, "Discriminant Function Coefficients"),
+            );
+            ui.add_enabled_ui(s.canonical, |ui| {
+                ui.checkbox(&mut s.structure, "Canonical Structure Matrix");
+                ui.checkbox(&mut s.coefficients, "Canonical Coefficients");
+                ui.checkbox(&mut s.scores, "Canonical Scores");
+            });
+            ui.checkbox(&mut s.posterior, "Posterior Probabilities");
+            ui.checkbox(&mut s.distance, "Squared Mahalanobis Distance");
+            ui.checkbox(&mut s.atypicality, "Atypicality Index");
+            ui.checkbox(&mut s.summary, "Classification Summary");
+        });
+        ui.add_enabled(s.canonical, egui::Checkbox::new(&mut s.score_plot, "Canonical Score Plot"));
+        ui.checkbox(&mut s.summary_plot, "Classification Summary Plot");
     }
 
     pub fn options(&mut self, ui: &mut egui::Ui, kind: AnalysisKind) {

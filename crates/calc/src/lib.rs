@@ -34,6 +34,7 @@ pub mod decompose;
 pub mod dierckx;
 pub mod differentiate;
 pub mod discfreq;
+pub mod discriminant;
 pub mod distfit;
 mod distfit_p;
 pub mod doe;
@@ -137,6 +138,7 @@ pub use cwt::{CwtError, CwtWavelet};
 pub use decimate::{DecimateError, DecimateFilter, DecimateOptions, decimate, decimate_skipping_missing};
 pub use differentiate::{DiffOptions, differentiate};
 pub use discfreq::{Category, DiscSort, DiscreteFreq, DiscreteRow, discrete_frequency};
+pub use discriminant::{DiscrimError, DiscrimOptions, Discriminant, Priors, discriminant};
 pub use distfit::{
     DistFit, Family, FitError, ProbPlot, Scores as PlotScores, cdf as dist_cdf, estimate as dist_estimate,
     fit as dist_fit, log_likelihood as dist_log_likelihood, plotting_positions, probplot, probplot_with,

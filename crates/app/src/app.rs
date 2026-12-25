@@ -7528,7 +7528,10 @@ impl ArgosApp {
                 // Categorical columns are not Y columns: start with the first two of the sheet.
                 let all = project.workbook(book).and_then(|b| b.sheets.get(sheet)).map(|s| &s.columns);
                 all.map(|c| c.iter().take(2).map(|c| c.id).collect()).unwrap_or_default()
-            } else if matches!(kind, AnalysisKind::RandomForest | AnalysisKind::Qpcr | AnalysisKind::Western) {
+            } else if matches!(
+                kind,
+                AnalysisKind::RandomForest | AnalysisKind::Qpcr | AnalysisKind::Western | AnalysisKind::Discriminant
+            ) {
                 // The response (last) may be a text column of classes, which an import makes a Label column: every
                 // Y and Label column of the sheet, in order (T377).
                 let all = project.workbook(book).and_then(|b| b.sheets.get(sheet)).map(|s| &s.columns);
@@ -7548,6 +7551,7 @@ impl ArgosApp {
                     | AnalysisKind::RandomForest
                     | AnalysisKind::Qpcr
                     | AnalysisKind::Western
+                    | AnalysisKind::Discriminant
             );
             // A text column and one of numbers are the factor and the data of an indexed one-way ANOVA (T773).
             let any_type = any_type

@@ -1908,7 +1908,7 @@ fn plot_menu() -> Vec<Entry> {
                     item("Polar theta(X) r(Y)", Cmd::Plot(Template::Polar)),
                     item("Polar r(X) theta(Y)", Cmd::Plot(Template::PolarRTheta)),
                     item("Wind Rose - Binned Data", Cmd::Plot(Template::WindRoseBinned)),
-                    item("Wind Rose - Raw Data", Cmd::Plot(Template::WindRoseRaw)),
+                    item("Wind Rose - Raw Data...", Cmd::Plot(Template::WindRoseRaw)),
                 ],
                 vec![item("Ternary", Cmd::Plot(Template::Ternary))],
                 vec![item("Piper", Cmd::Plot(Template::Piper))],

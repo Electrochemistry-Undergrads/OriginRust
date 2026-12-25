@@ -132,6 +132,7 @@ pub mod text_object;
 pub mod trendline;
 pub mod user_templates;
 pub mod wavelet;
+pub mod wind_rose;
 pub mod worksheet_color;
 pub mod worksheet_fonts;
 pub mod worksheet_image;

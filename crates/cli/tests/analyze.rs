@@ -1757,6 +1757,131 @@ fn discfreq_counts_the_distinct_values() {
     assert!(!ok && err.contains("at least one"), "{err}");
 }
 
+/// Discriminant analysis (spec `statistics.md` section 56) on Fisher's iris data; the numbers printed by OriginLab's
+/// tutorial are checked in `crates/calc/tests/discriminant_reference.rs`.
+#[test]
+fn discriminant_analysis_runs_from_the_command_line() {
+    let dir = scratch("discriminant");
+    let path = dir.join("iris.csv");
+    std::fs::write(&path, include_str!("../../calc/tests/data/iris_fisher.csv")).unwrap();
+    let file = path.to_str().unwrap();
+    let project = dir.join("discrim.argos");
+    let y = "A,B,C,D,E";
+    let (ok, out, err) = argos(&[
+        "analyze",
+        "discriminant",
+        file,
+        "--y",
+        y,
+        "--all",
+        "--cross-validation",
+        "--test",
+        "A,B,C,D",
+        "--test-rows",
+        "121:150",
+        "--summary-plot",
+        "--save",
+        project.to_str().unwrap(),
+    ]);
+    assert!(ok, "{err}");
+    for text in ["2.00% (3 of 150 rows", "Cross-validation of training data is 2.00%", "significantly 2", "30 test"] {
+        assert!(out.contains(text), "{text}: {out}");
+    }
+    let (ok, info, err) = argos(&["info", project.to_str().unwrap()]);
+    assert!(ok, "{err}");
+    for name in [
+        "Discrim1",
+        "Training Result1",
+        "Test Result1",
+        "Canonical Scores1",
+        "Canonical Score Plot",
+        "Classification Summary Plot",
+    ] {
+        assert!(info.contains(name), "{name}: {info}");
+    }
+    let (ok, out, err) =
+        argos(&["analyze", "discriminant", file, "--y", y, "--quadratic", "--priors", "proportional", "--no-graph"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("Quadratic discriminant function, proportional prior"), "{out}");
+    let (ok, _, err) = argos(&["analyze", "discriminant", file, "--y", y, "--priors", "even"]);
+    assert!(!ok && err.contains("equal or proportional"), "{err}");
+    let (ok, _, err) = argos(&["analyze", "discriminant", file, "--y", "A,A,E"]);
+    assert!(!ok && err.contains("singular"), "{err}");
+    let (ok, _, err) = argos(&["analyze", "discriminant", file, "--y", y, "--test", "A,B"]);
+    assert!(!ok && err.contains("one column for each"), "{err}");
+    // No default columns: the numeric Y columns would leave the text group out.
+    let (ok, out, err) = argos(&["analyze", "discriminant", file]);
+    assert!(!ok && err.contains("then the group column with --y"), "{out}{err}");
+    let (ok, _, err) = argos(&["analyze", "discriminant", file, "--y", "E,A,B,C,D"]);
+    assert!(!ok && err.contains("the group column has to be the last one chosen"), "{err}");
+}
+
+/// Groups are told apart by their exact values, the notes name worksheet rows and groups, and every table that the
+/// window can turn off has a switch.
+#[test]
+fn discriminant_groups_notes_and_table_switches() {
+    let dir = scratch("discriminant_groups");
+    let write = |name: &str, text: &str| {
+        let path = dir.join(name);
+        std::fs::write(&path, text).unwrap();
+        path.to_str().unwrap().to_string()
+    };
+    let mut text = "A,B,group\n".to_string();
+    for (g, group) in ["20240112", "20240305"].iter().enumerate() {
+        for i in 0..6 {
+            text += &format!("{},{},{group}\n", g * 5 + i, g * 3 + (i * i) % 7);
+        }
+    }
+    let dates = write("dates.csv", &text);
+    let (ok, out, err) = argos(&["analyze", "discriminant", &dates, "--y", "A,B,C"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("in 2 groups") && out.contains("20240112") && out.contains("20240305"), "{out}");
+    let decimals = write("dose.csv", &text.replace("20240112", "298.15").replace("20240305", "298.18"));
+    let (ok, out, err) = argos(&["analyze", "discriminant", &decimals, "--y", "A,B,C"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("298.15") && out.contains("298.18"), "{out}");
+
+    // Worksheet rows 1 and 7 are incomplete. Without row 8 the two rows left in group b have no covariance matrix.
+    let gaps = write("gaps.csv", "x,y,g\n,1,a\n1,2,a\n2,4,a\n3,3,a\n4,7,a\n5,5,a\n,2,b\n8,1,b\n9,6,b\n10,8,b\n");
+    let y = "A,B,C";
+    let (ok, out, err) = argos(&["analyze", "discriminant", &gaps, "--y", y, "--cross-validation", "--quadratic"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("without row 8 the covariance matrix of group b is singular"), "{out}");
+    let one = write("one.csv", "x,y,g\n1,2,a\n2,4,a\n3,3,a\n4,7,a\n8,1,b\n9,6,b\n10,8,b\n4,4,c\n");
+    let (ok, out, err) = argos(&["analyze", "discriminant", &one, "--y", y, "--cross-validation", "--equality"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("group c has one row, which cannot be left out"), "{out}");
+    assert!(out.contains("the covariance matrix of group c is singular"), "{out}");
+
+    let comments = |switches: &[&str]| {
+        let out = dir.join("out.argos");
+        let mut args = vec!["analyze", "discriminant", &dates, "--y", y, "--cross-validation", "--test", "A,B"];
+        args.extend(switches);
+        args.extend(["--save", out.to_str().unwrap()]);
+        let (ok, _, err) = argos(&args);
+        assert!(ok, "{err}");
+        // The titles of the report's tables are the comments of its columns.
+        let p = argos_io::project_file::load(&out).unwrap();
+        let book = p.workbooks().next().unwrap();
+        let report = book.sheets.iter().find(|s| s.name == "Discrim1").unwrap();
+        report.columns.iter().map(|c| c.comments.as_str()).collect::<Vec<_>>().join("\n")
+    };
+    let all = comments(&[]);
+    let off = comments(&["--no-statistics", "--no-scores", "--no-summary"]);
+    for table in ["Descriptive Statistics", "Canonical Group Means", "Classification Summary", "Error Rate"] {
+        assert!(all.contains(table), "{table}: {all}");
+        assert!(!off.contains(table), "{table}: {off}");
+    }
+    assert!(!off.contains("Cross-validation Summary"), "{off}");
+    let out = dir.join("no_posterior.argos");
+    let args = ["analyze", "discriminant", &dates, "--y", y, "--no-posterior", "--save", out.to_str().unwrap()];
+    let (ok, _, err) = argos(&args);
+    assert!(ok, "{err}");
+    let p = argos_io::project_file::load(&out).unwrap();
+    let training = p.workbooks().next().unwrap().sheets.iter().find(|s| s.name == "Training Result1").unwrap();
+    assert!(training.columns.iter().all(|c| !c.comments.contains("Post Probabilities")));
+}
+
 /// Principal component analysis (spec `statistics.md` section 17). The numbers are checked against Origin in
 /// `crates/calc/tests/origin_pca.rs`; here the wiring.
 #[test]

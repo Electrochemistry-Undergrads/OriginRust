@@ -2337,6 +2337,7 @@ fn statistics_menu() -> Vec<Entry> {
             vec![
                 item("Principal Component Analysis...", Cmd::Analyze(AnalysisKind::Pca)),
                 item("K-Means Cluster Analysis...", Cmd::Analyze(AnalysisKind::Kmeans)),
+                item("Discriminant Analysis...", Cmd::Analyze(AnalysisKind::Discriminant)),
             ],
         ),
         sub(

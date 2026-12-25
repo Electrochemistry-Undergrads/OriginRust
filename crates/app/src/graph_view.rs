@@ -907,7 +907,9 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
     // size, zoom or view mode draws it again, from the current data. So does Window > Refresh.
     let forced = std::mem::take(&mut state.wait.redraw);
     // A change of the project draws the graph again only when it changed something the picture shows (T827).
+    // A graph that could not be drawn is tried again, as long as its message shows.
     let stale = forced
+        || state.error.is_some()
         || state.texture.as_mut().is_none_or(|t| {
             !t.from.current(&mut t.revision, doc) || t.scale_key != scale_key || t.view_key != view_key
         });

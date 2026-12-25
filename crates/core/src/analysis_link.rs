@@ -17,8 +17,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::analysis::{
     AnalysisError, AverageSpec, FftSpec, FsdOptions, IfftSpec, IirApplySpec, IntegrateSpec, IntersectSpec,
-    MedianFilterSpec, OutputTarget, ReduceDupSpec, Report, Request, RowRange, SimulateCurveSpec, SimulateX,
-    SubtractLineSpec, Tool, TranslateSpec,
+    MedianFilterSpec, OutputTarget, ReduceByGroupSpec, ReduceDupSpec, Report, Request, RowRange, SimulateCurveSpec,
+    SimulateX, SubtractLineSpec, Tool, TranslateSpec,
 };
 use crate::column::{AnalysisMark, FormulaState, RecalcMode};
 use crate::fitting::find_xy::FindTable;
@@ -35,6 +35,7 @@ pub enum LinkTool {
     PolygonArea,
     SubtractLine(SubtractLineSpec),
     ReduceX(ReduceOptions),
+    ReduceByGroup(ReduceByGroupSpec),
     ReduceDup(ReduceDupSpec),
     Translate(TranslateSpec),
     MedianFilter(MedianFilterSpec),
@@ -60,6 +61,7 @@ impl LinkTool {
             Tool::PolygonArea => Some(LinkTool::PolygonArea),
             Tool::SubtractLine(s) => Some(LinkTool::SubtractLine(*s)),
             Tool::ReduceX(o) => Some(LinkTool::ReduceX(*o)),
+            Tool::ReduceByGroup(s) => Some(LinkTool::ReduceByGroup(s.clone())),
             Tool::ReduceDup(s) => Some(LinkTool::ReduceDup(*s)),
             Tool::Translate(s) => Some(LinkTool::Translate(*s)),
             Tool::MedianFilter(s) => Some(LinkTool::MedianFilter(*s)),
@@ -86,6 +88,7 @@ impl LinkTool {
             LinkTool::PolygonArea => Tool::PolygonArea,
             LinkTool::SubtractLine(s) => Tool::SubtractLine(*s),
             LinkTool::ReduceX(o) => Tool::ReduceX(*o),
+            LinkTool::ReduceByGroup(s) => Tool::ReduceByGroup(s.clone()),
             LinkTool::ReduceDup(s) => Tool::ReduceDup(*s),
             LinkTool::Translate(s) => Tool::Translate(*s),
             LinkTool::MedianFilter(s) => Tool::MedianFilter(*s),
@@ -108,6 +111,7 @@ impl LinkTool {
             }
             LinkTool::SimulateCurve(SimulateCurveSpec { x: SimulateX::OfColumn(x), .. }) => vec![x],
             LinkTool::IirApply(s) => s.data.iter_mut().collect(),
+            LinkTool::ReduceByGroup(s) => s.reference.iter_mut().collect(),
             _ => Vec::new(),
         }
     }

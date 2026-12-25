@@ -113,6 +113,12 @@ fn every_cli_analysis_tool_is_listed_and_reachable_and_none_panics_without_optio
     assert_eq!(ttest["bridged"], true);
     assert!(ttest["options"].as_array().unwrap().iter().any(|o| o["name"] == "mean" && o["type"] == "number"));
     assert_eq!(ttest["input_schema"]["additionalProperties"], false);
+    // T801: an X that can be written as a date or a time is announced as a text, a plain number is not.
+    let group = all["tools"].as_array().unwrap().iter().find(|t| t["name"] == "reduce_group").unwrap();
+    for (name, ty) in [("step", "string"), ("x_min", "string"), ("x_max", "string"), ("every", "integer")] {
+        assert_eq!(group["input_schema"]["properties"][name]["type"], ty, "{name}");
+        assert!(group["options"].as_array().unwrap().iter().any(|o| o["name"] == name && o["type"] == ty), "{name}");
+    }
     // An unknown tool names the tools.
     let t = text(&call(&mut s, "analyze", json!({"tool": "nope"})));
     assert!(t.contains("unknown analysis tool") && t.contains("mannwhitney") && t.contains("integrate"), "{t}");
@@ -303,6 +309,30 @@ fn bridged_tools_give_the_numbers_of_the_command_line() {
         &["B"],
         json!({"imaginary": "C", "window": "hamming", "undo_window": true, "graphs": ["real"]}),
         &["ifft", "--y", "B", "--imaginary", "C", "--window", "hamming", "--undo-window", "--graphs", "real"],
+    );
+    // T801: Reduce by Group through the generated options.
+    parity(
+        &dir,
+        "reduce_group",
+        &["B"],
+        json!({"step": 0.07, "divide": "binning", "x_min": 0.1, "x_max": 0.9, "merge_x": "center", "merge_y": "sd"}),
+        &[
+            "reduce-group",
+            "--y",
+            "B",
+            "--step",
+            "0.07",
+            "--divide",
+            "binning",
+            "--x-min",
+            "0.1",
+            "--x-max",
+            "0.9",
+            "--merge-x",
+            "center",
+            "--merge-y",
+            "sd",
+        ],
     );
     parity(&dir, "polygon_area", &["A"], json!({}), &["polygon-area", "--y", "A"]);
     parity(&dir, "xyz_area", &["A", "B", "C"], json!({}), &["xyz-area", "--y", "A,B,C"]);

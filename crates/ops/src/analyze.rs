@@ -139,6 +139,11 @@ pub enum Job {
         imaginary: Option<String>,
         spec: analysis::IfftSpec,
     },
+    /// Reduce by Group; the reference columns are looked up once the project is loaded.
+    ReduceByGroup {
+        spec: analysis::ReduceByGroupSpec,
+        reference: Vec<String>,
+    },
     /// Graphical summary; the group columns are looked up once the project is loaded.
     GraphSummary {
         groups: Vec<String>,
@@ -421,6 +426,12 @@ pub fn run_job_to(project: &mut Project, target: &Target, job: Job, output: &ana
             }
             let data = filter_columns(project, at, &columns, structure)?;
             Tool::IirApply(analysis::IirApplySpec { structure, data, forward_backward })
+        }
+        Job::ReduceByGroup { mut spec, reference } => {
+            if !reference.is_empty() {
+                spec.reference = named_columns(project, book, sheet, &reference)?;
+            }
+            Tool::ReduceByGroup(spec)
         }
         Job::GraphSummary { groups, level, arrangement } => {
             let groups = if groups.is_empty() { Vec::new() } else { named_columns(project, book, sheet, &groups)? };

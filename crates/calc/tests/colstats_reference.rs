@@ -19,7 +19,7 @@ include!("fixtures/colstats_reference.rs");
 fn quantities_with_weights_and_divisors_match_mpmath() {
     for c in CASES {
         let s = stats_with(c.data, c.weights, c.divisor);
-        let m = more_stats(c.data, c.weights);
+        let m = more_stats(c.data, c.weights, c.divisor);
         let got = [
             s.mean,
             s.sum,
@@ -65,15 +65,15 @@ fn missing_weights_leave_the_row_out_and_zero_weights_count_in_n() {
     let weights = [1.0, 1.0, 0.0, f64::NAN, 1.0];
     let s = stats_with(&data, Some(&weights), VarianceDivisor::Df);
     assert_eq!((s.n, s.missing, s.mean, s.median, s.min, s.max), (3, 2, 4.0, 4.0, 1.0, 5.0));
-    let m = more_stats(&data, Some(&weights));
+    let m = more_stats(&data, Some(&weights), VarianceDivisor::Df);
     assert_eq!((m.sum_weights, m.index_min, m.index_max, m.harmonic_mean), (2.0, 3.0, 1.0, 0.0));
-    // Origin documents the limits of the mean with SD / sqrt(N), whatever the weights.
+    // Origin takes the limits of the mean from the standard error, SD / sqrt(sum of weights).
     let (lower, upper) = mean_confidence_limits(&s, 0.95);
-    assert!(((upper - lower) / 2.0 - 4.302652729749464 / 3f64.sqrt()).abs() < 1e-12, "{lower} {upper}");
-    // No weight at all: nothing but the extremes.
+    assert!(((upper - lower) / 2.0 - 4.302652729749464 * s.sem).abs() < 1e-12, "{lower} {upper}");
+    // No weight at all: no moments; the percentiles are the unweighted ones, as for any equal weights (`allw0`).
     let none = stats_with(&[1.0, 2.0], Some(&[0.0, 0.0]), VarianceDivisor::N);
-    assert!(none.mean.is_nan() && none.sd.is_nan() && none.median.is_nan());
-    assert!(more_stats(&[1.0, 1.0], Some(&[0.0, 0.0])).corrected_ss.is_nan());
+    assert!(none.mean.is_nan() && none.sd.is_nan() && none.median == 1.5);
+    assert!(more_stats(&[1.0, 1.0], Some(&[0.0, 0.0]), VarianceDivisor::Df).corrected_ss == 0.0);
 }
 
 #[test]
@@ -92,13 +92,14 @@ fn weights_of_one_give_the_unweighted_statistics() {
 
 #[test]
 fn nothing_and_one_number() {
-    let m = more_stats(&[f64::NAN], None);
+    let m = more_stats(&[f64::NAN], None, VarianceDivisor::Df);
     assert_eq!((m.sum_weights, m.uncorrected_ss, m.corrected_ss), (0.0, 0.0, 0.0));
     for v in [m.mean_abs_dev, m.geometric_mean, m.geometric_sd, m.mode, m.harmonic_mean, m.index_min, m.robust_cv] {
         assert!(v.is_nan());
     }
-    let m = more_stats(&[4.0], None);
-    assert_eq!((m.geometric_mean, m.harmonic_mean, m.mode, m.median_abs_dev), (4.0, 4.0, 4.0, 0.0));
+    let m = more_stats(&[4.0], None, VarianceDivisor::Df);
+    assert_eq!((m.geometric_mean, m.harmonic_mean, m.median_abs_dev), (4.0, 4.0, 0.0));
+    assert!(m.mode.is_nan());
     assert!(m.geometric_sd.is_nan());
     assert_eq!(stats_with(&[4.0], None, VarianceDivisor::N).sd, 0.0);
     assert!(stats_with(&[4.0], None, VarianceDivisor::Df).sd.is_nan());

@@ -315,13 +315,21 @@ pub(super) fn notes(spec: &StatisticsSpec, inp: &Input<'_>, start: usize, data: 
     let low = data.iter().filter(|v| **v <= 0.0).count();
     if low > 0 && any(&[GeometricMean, GeometricSd, HarmonicMean]) {
         notes.push(format!(
-            "{}: {low} value(s) at or below 0. The geometric and harmonic mean are 0 with a value of 0 and missing with \
-             a negative one; the geometric SD is missing.",
+            "{}: {low} value(s) at or below 0. The geometric mean is 0 with a value of 0; with negative values it is \
+             that of the absolute values if their number is even, missing if odd (a single value is returned as it \
+             is). The harmonic mean is missing with a negative value, else 0 with a 0; the geometric SD leaves the \
+             zeros out and is missing with a negative value.",
             inp.short
         ));
     }
     if start > 0 && any(&[IndexMin, IndexMax]) {
         notes.push(format!("{}: the index counts from row {}, the first row used.", inp.short, start + 1));
+    }
+    let no_error = matches!(spec.divisor, VarianceDivisor::N | VarianceDivisor::Wdf | VarianceDivisor::Ws);
+    let error = "The SE of the mean and the confidence limits are missing with the variance divisors N, WDF and WS, as in \
+                 Origin.";
+    if no_error && (spec.sem || spec.confidence_limits) && !notes.iter().any(|n| n == error) {
+        notes.push(error.to_string());
     }
     let no_shape = matches!(spec.divisor, VarianceDivisor::Wdf | VarianceDivisor::Ws);
     let shape = "Skewness and kurtosis are missing with the variance divisors WDF and WS, as in Origin.";

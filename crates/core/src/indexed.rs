@@ -19,6 +19,32 @@ pub fn level_text(col: &Column, row: usize) -> Option<String> {
     }
 }
 
+/// A group cell as the factor of a test reads it (ANOVA, cross tabulation), by Origin's measured rule
+/// (statistics.md, "Level names of a factor column"): the text exactly as it is, blanks before, after or alone
+/// included, so `a`, `a ` and ` a` are three levels. `None` for an empty cell and for `--`. Numbers are written
+/// as [`level_text`] writes them. Names that differ only in case are one level: compare them with [`factor_index`].
+pub fn factor_text(col: &Column, row: usize) -> Option<String> {
+    let text = match &col.data {
+        ColumnData::Text(v) => v.get(row).map(String::as_str),
+        ColumnData::Mixed { .. } => col.data.text_cell(row),
+        ColumnData::Numeric(_) => None,
+    };
+    match text {
+        Some(t) => Some(t).filter(|t| !t.is_empty() && *t != "--").map(str::to_string),
+        None => level_text(col, row),
+    }
+}
+
+/// The number of factor level `name` in `levels`, ignoring case; a new name is added, so that the levels stand in
+/// the order they first appear, spelled as first met.
+pub fn factor_index(levels: &mut Vec<String>, name: &str) -> usize {
+    let key = name.to_lowercase();
+    levels.iter().position(|l| l.to_lowercase() == key).unwrap_or_else(|| {
+        levels.push(name.to_string());
+        levels.len() - 1
+    })
+}
+
 /// Orders two level names: numerically when `numeric` (every level is a number), else by plain string order
 /// (case-sensitive; Argos's choice, Origin sorts alphabetically).
 fn compare(numeric: bool, a: &str, b: &str) -> std::cmp::Ordering {
@@ -77,6 +103,17 @@ mod tests {
 
     fn text(v: &[&str]) -> Column {
         Column::new(ColumnId(1), "G", Designation::Y, ColumnData::text(v.iter().map(|s| s.to_string()).collect()))
+    }
+
+    #[test]
+    fn factor_names_ignore_case_and_keep_blanks() {
+        // The groups Origin made of these cells (statistics.md, "Level names of a factor column").
+        let c = text(&["a", "a ", " a", "A", "", " ", "--", "1", "1.0"]);
+        let mut levels = Vec::new();
+        let got: Vec<Option<usize>> =
+            (0..c.data.len()).map(|r| factor_text(&c, r).map(|t| factor_index(&mut levels, &t))).collect();
+        assert_eq!(got, [Some(0), Some(1), Some(2), Some(0), None, Some(3), None, Some(4), Some(5)]);
+        assert_eq!(levels, ["a", "a ", " a", " ", "1", "1.0"]);
     }
 
     #[test]

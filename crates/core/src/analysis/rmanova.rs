@@ -2,8 +2,9 @@
 //! Measures ANOVA): reads the level, data and subject columns itself (levels and subjects may be text), lays the
 //! report out and leaves the numbers to `argos_calc::rm_anova`. See `docs/spec/statistics.md`, section 26.
 
-use super::statistics::{Output, check_alpha, label_column, num, number_column, shown_level};
+use super::statistics::{Output, cell_left_out, check_alpha, label_column, num, number_column, shown_level};
 use super::*;
+use crate::indexed::{factor_index, level_text};
 use calc::RmTerm;
 
 /// The number of `name` in `names`, which grows by the names in the order they first appear.
@@ -41,7 +42,7 @@ pub fn level_names(sheet: &Worksheet, factor: ColumnId, data: ColumnId, rows: Ro
     let mut names: Vec<String> = Vec::new();
     for row in first..end {
         if let Some(level) = shown_level(sheet, cf, row) {
-            index_of(&mut names, &level);
+            factor_index(&mut names, &level);
             if names.len() > MAX_RM_LEVELS {
                 break;
             }
@@ -105,14 +106,18 @@ pub(super) fn rm_anova(
     let mut left_out = 0usize;
     for row in first..=last.min(len - 1) {
         let value = ys.get(row).copied().unwrap_or(f64::NAN);
-        let texts: Vec<Option<String>> =
-            level_cols.iter().map(|c| shown_level(sheet, c, row)).chain([shown_level(sheet, cs, row)]).collect();
+        let texts: Vec<Option<String>> = level_cols
+            .iter()
+            .map(|c| shown_level(sheet, c, row))
+            // Subjects are not factor levels: trimmed, a blank cell is none and `--` is a name.
+            .chain([level_text(cs, row).filter(|s| !s.is_empty() && !cell_left_out(sheet, cs, row))])
+            .collect();
         // Origin numbers a factor's levels from every row the data column has, with or without a number or a subject,
         // and counts a row without a number as one of its cell's rows (measured).
         if row < ys.len() {
             for (names, text) in levels.iter_mut().zip(&texts) {
                 if let Some(text) = text {
-                    index_of(names, text);
+                    factor_index(names, text);
                 }
             }
         }
@@ -129,7 +134,7 @@ pub(super) fn rm_anova(
             continue;
         }
         let idx: Vec<usize> =
-            (0..factors).map(|k| index_of(&mut levels[k], texts[k].as_deref().unwrap_or_default())).collect();
+            (0..factors).map(|k| factor_index(&mut levels[k], texts[k].as_deref().unwrap_or_default())).collect();
         let subject = index_of(&mut subjects, texts[factors].as_deref().unwrap_or_default());
         entries.push((subject, idx[0], idx.get(1).copied().unwrap_or(0), value));
     }
@@ -588,6 +593,18 @@ mod tests {
             Request { columns: ids.clone(), rows: RowRange::Rows(1, 31), tool: Tool::RmAnova(RmAnovaSpec::new(false)) };
         let r = p.analyze(&req).unwrap();
         assert!(r.notes.iter().any(|n| n.contains("1 subjects without a number")), "{:?}", r.notes);
+    }
+
+    #[test]
+    fn a_subject_of_blanks_is_no_subject() {
+        let (mut p, ids) = project(false);
+        let subjects = ids[ids.len() - 1];
+        let mut table = |name: &str| {
+            let ColumnData::Text(v) = &mut p.column_mut(subjects).unwrap().data else { unreachable!() };
+            std::sync::Arc::make_mut(v)[0] = name.to_string();
+            run(&mut p, &ids, RmAnovaSpec::new(false)).map(|r| format!("{:?}", r.table.map(|t| t.rows))).unwrap()
+        };
+        assert_eq!(table("  "), table(""));
     }
 
     #[test]

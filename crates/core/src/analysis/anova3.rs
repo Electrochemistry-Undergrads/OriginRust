@@ -4,16 +4,8 @@
 
 use super::statistics::{Output, check_alpha, label_column, num, number_column, shown_level};
 use super::*;
+use crate::indexed::factor_index;
 use calc::ThreeWayEffect as Effect;
-
-/// The number of a level in `levels`, which grows by the levels in the order they first appear (Origin numbers
-/// the levels in order of appearance).
-fn level_index(levels: &mut Vec<String>, name: &str) -> usize {
-    levels.iter().position(|l| l == name).unwrap_or_else(|| {
-        levels.push(name.to_string());
-        levels.len() - 1
-    })
-}
 
 /// The sign Origin gives a comparison: the difference is `mean(i) - mean(j)` and the statistic carries its sign.
 fn too_many_levels() -> String {
@@ -82,9 +74,9 @@ pub(super) fn three_way_anova(
         if [&*la, &*lb, &*lc].iter().any(|l| l.len() > calc::MAX_THREE_WAY_LEVELS) {
             return Err(AnalysisError::BadOption(too_many_levels()));
         }
-        a.push(level_index(la, texts[0].as_deref().unwrap_or_default()));
-        b.push(level_index(lb, texts[1].as_deref().unwrap_or_default()));
-        c.push(level_index(lc, texts[2].as_deref().unwrap_or_default()));
+        a.push(factor_index(la, texts[0].as_deref().unwrap_or_default()));
+        b.push(factor_index(lb, texts[1].as_deref().unwrap_or_default()));
+        c.push(factor_index(lc, texts[2].as_deref().unwrap_or_default()));
         y.push(value);
     }
     let r = calc::anova_three_way(&a, &b, &c, &y, spec.terms).map_err(|e| AnalysisError::BadOption(e.to_string()))?;

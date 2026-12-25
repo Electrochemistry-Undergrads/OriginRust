@@ -31,6 +31,7 @@ mod color_scale;
 mod fill;
 mod fonts;
 mod hexbin;
+mod histogram;
 pub mod hit;
 pub mod latex;
 mod layer_scale;

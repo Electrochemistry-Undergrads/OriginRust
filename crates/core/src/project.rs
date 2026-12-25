@@ -2539,6 +2539,7 @@ impl Project {
                         begin: Some(freq.bin_start),
                         end: Some(end),
                         gap_pct: None,
+                        ..Default::default()
                     }
                 })
             })
@@ -2609,6 +2610,7 @@ impl Project {
             begin: Some(freq.bin_start),
             end: Some(end),
             gap_pct: None,
+            ..Default::default()
         };
         let groups: Vec<Vec<ColumnId>> = columns.iter().map(|y| vec![*y]).collect();
         let mut layout = PanelLayout::stack(groups.len());

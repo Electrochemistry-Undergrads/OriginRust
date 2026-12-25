@@ -334,7 +334,16 @@ pub(crate) fn resolve_dim(
         let linear = matches!(axis.scale, ScaleKind::Linear | ScaleKind::CustomFormula | ScaleKind::Discrete);
         let mut free = (true, true);
         let bars: Vec<&data::PlotData> = sources.iter().copied().filter(|pd| pd.bar.is_some()).collect();
-        if linear && let (Some((lo, hi)), Some(pd)) = (range, bars.first()) {
+        // Logarithmic bins of a histogram: the range already reaches the outer edges, and the axis ends there.
+        let binned = dim == Dim::X && bars.iter().any(|pd| pd.hist_edges.is_some());
+        if binned {
+            let base = drawn.as_ref().unwrap_or(axis);
+            drawn = Some(Axis { auto_range: argos_core::graph::AutoRange::Tight, ..base.clone() });
+        }
+        if linear
+            && !binned
+            && let (Some((lo, hi)), Some(pd)) = (range, bars.first())
+        {
             // The bar positions run along X, or along Y for horizontal bars.
             let position_dim = if pd.transposed() { Dim::Y } else { Dim::X };
             let dim_role = if dim == position_dim { Dim::X } else { Dim::Y };
@@ -1389,6 +1398,7 @@ fn layer_scene(
     if waterfall.is_none() && layer.display.show_data {
         crate::trend::draw_labels(out, objects, index, trend_labels, m);
         crate::slope::draw(out, objects, project, layer, index, pds, geom, m);
+        crate::histogram::draw_table(out, pds, geom, &layer.x_axis.tick_font.family);
         crate::brackets::draw(out, layer, pds, geom, (bracket_step, band_base(layer, &geom.x, geom.frame, m)), m);
     }
     if layer.display.show_data {
@@ -2278,7 +2288,7 @@ pub(crate) fn title_source<'a>(
     };
     if pd.plot.kind == PlotKind::Histogram {
         // The counts up the page, the binned column along it.
-        return if y_axis { text("Count") } else { column(pd.plot.y) };
+        return if y_axis { text(pd.plot.hist.height.label()) } else { column(pd.plot.y) };
     }
     if !y_axis && let Some(ix) = &pd.plot.indexed {
         // Indexed data: the X axis is named by the main group column.

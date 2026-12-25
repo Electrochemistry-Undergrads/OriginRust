@@ -149,3 +149,21 @@ fn thinned_points_do_not_mislead_a_function_that_does_not_fit() {
         assert!(now <= usual * (1.0 + 1e-6), "{n} points: {now} above {usual}");
     }
 }
+
+/// From two equal phases only rounding decides which one becomes the faster; here the fit from them ends at 0.07224, 3 %
+/// above the one the version before T749 reached.
+#[test]
+fn two_phases_also_start_unequal() {
+    let x: Vec<f64> = (0..7).map(|i| 80.0 * f64::from(i) / 6.0).collect();
+    let y = [
+        0.7036448464609278,
+        8.993705178924477,
+        10.977228208688057,
+        12.763540850843171,
+        13.805007505365072,
+        14.29617455527022,
+        14.772638788167828,
+    ];
+    let r = fit(&library::get("ExpAssoc").unwrap(), &x, &y, &FitOptions::default()).unwrap();
+    assert!(r.stats.rss < 0.07004, "{} {:?}", r.stats.rss, r.warnings);
+}

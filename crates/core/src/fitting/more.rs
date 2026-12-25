@@ -671,10 +671,10 @@ mod tests {
         let out = p.compare_models(&a, &b).unwrap();
         let shown = texts(&p, out.book, out.sheet, "Text").join("|");
         assert!(shown.contains("ExpDec1: the fit stopped before converging"), "{shown}");
-        // One decay fitted with two; a fit that does not converge is not ranked at all.
-        let out = p.rank_models(&a, &["ExpDec1".to_string(), "ExpDec2".to_string()], None).unwrap();
+        // The offset of X is another amplitude here. A fit that does not converge is not ranked at all.
+        let out = p.rank_models(&a, &["ExpDec1".to_string(), "ExpDecay1".to_string()], None).unwrap();
         let shown = texts(&p, out.book, out.sheet, "Warnings");
-        let row = out.ranking.iter().position(|r| r.summary.name == "ExpDec2").expect("ranked");
+        let row = out.ranking.iter().position(|r| r.summary.name == "ExpDecay1").expect("ranked");
         assert!(shown[row].contains("dependent on each other") && shown[1 - row].is_empty(), "{shown:?}");
     }
 

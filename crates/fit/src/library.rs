@@ -761,6 +761,12 @@ pub(crate) fn other_guess(name: &str, x: &[f64], y: &[f64]) -> Option<Vec<f64>> 
         "Allometric1" if start::origin(lo, hi - lo) != 0.0 => {
             Some(vec![y.iter().sum::<f64>() / y.len().max(1) as f64, 0.0])
         }
+        // From two equal phases only rounding decides which one becomes the faster. Data that do not begin at 0 have
+        // their second start from the move to 0 (`choose.rs`).
+        "ExpAssoc" if lo == 0.0 => {
+            let (p, a, m) = exponential_guess(x, y, true);
+            Some(vec![p + a, -a / 2.0, -0.5 / m, -a / 2.0, -2.0 / m])
+        }
         // The guess is that of a growing curve. Where the curve flattens towards the end instead, the rate is negative.
         "Exponential" => {
             let (first, middle, last) = ends_and_middle(x, y);

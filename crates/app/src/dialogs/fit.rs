@@ -578,7 +578,7 @@ impl FitDialog {
                 (o.report, o.message, signs)
             }),
         };
-        let (report, message, mut signs) = match result {
+        let (report, message, signs) = match result {
             Ok(o) => o,
             Err(e) => {
                 self.problem = Some(e.to_string());
@@ -586,8 +586,14 @@ impl FitDialog {
             }
         };
         let report = &report;
+        let converged = report.status == argos_core::fitting::FitStatus::Converged;
+        // No report is written here, so the message is the only place for the warnings. That the fit has not converged
+        // it says anyway.
+        let signs: Vec<String> =
+            signs.into_iter().filter(|w| converged || !w.starts_with("the fit stopped before converging")).collect();
+        let warning = if signs.is_empty() { String::new() } else { format!(" Warning: {}.", signs.join("; ")) };
         if !self.iterative() {
-            self.say(message);
+            self.say(message + &warning);
             return;
         }
         self.history.push((self.params.clone(), self.iterations));
@@ -603,8 +609,7 @@ impl FitDialog {
         let made = report.stats.iterations.unwrap_or(0);
         self.iterations += made;
         let chi = argos_core::format::format_general(report.stats.reduced_chi_sqr, 6);
-        let converged = report.status == argos_core::fitting::FitStatus::Converged;
-        let mut text = match (converged, one) {
+        let text = match (converged, one) {
             (true, _) => format!(
                 "The fit converged: {} iteration(s) in all, reduced chi-square {chi}. The Parameters page shows the values.",
                 self.iterations
@@ -617,12 +622,7 @@ impl FitDialog {
                 "The fit did not converge: it stopped after {made} iteration(s), the limit set on the Advanced page; reduced chi-square {chi}. Fit until converged goes on from these values."
             ),
         };
-        // The text says already that the fit has not converged.
-        signs.retain(|w| converged || !w.starts_with("the fit stopped before converging"));
-        if !signs.is_empty() {
-            text += &format!(" Warning: {}.", signs.join("; "));
-        }
-        self.say(text);
+        self.say(text + &warning);
         self.converged_at = converged.then(|| (self.params.clone(), self.stamps()));
         // The key is taken after the values went back into the table.
         self.damping = report.damping.and_then(|l| Some((self.session_key()?, l)));
@@ -1990,6 +1990,12 @@ mod tests {
         d.refresh_params();
         d.trial(&p, None);
         assert!(!d.message_for_test().contains("Warning"), "{}", d.message_for_test());
+        // A linear fit shows them too, here with the intercept held far from the data.
+        let mut d = FitDialog::new(&p, book, Some(y), FitKind::Linear).unwrap();
+        (d.params[0].fixed, d.params[0].initial) = (true, 1000.0);
+        d.trial(&p, None);
+        let text = d.message_for_test();
+        assert!(text.contains("Warning: the fit is worse than the total"), "{text}");
     }
 
     #[test]

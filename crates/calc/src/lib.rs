@@ -28,6 +28,7 @@ pub mod cox;
 pub mod crosstab;
 pub mod curvemath;
 pub mod curves;
+pub mod curves_merge;
 pub mod cwt;
 pub mod decimate;
 pub mod decompose;
@@ -136,9 +137,10 @@ pub use correlation::{Corr, CorrKind, CorrMatrix, correlation, correlation_matri
 pub use crosstab::{ChiSquareTest, Cmh, Crosstab, CrosstabError, Fisher, cmh};
 pub use curvemath::{CurveMathResult, CurveOp, column_math, curve_math_const, curve_math_ref};
 pub use curves::{
-    AverageMethod, AverageOptions, AverageResult, CommonX, CurveError, Intersection, MeetKind, PolygonArea, XRange,
-    average_curves, intersections, polygon_area,
+    AVERAGE_TOLERANCE, AverageMethod, AverageOptions, AverageResult, CommonX, CurveError, Intersection, MeetKind,
+    PolygonArea, XRange, average_curves, intersections, polygon_area,
 };
+pub use curves_merge::{MergeSort, merge_curves};
 pub use cwt::{CwtError, CwtWavelet};
 pub use decimate::{DecimateError, DecimateFilter, DecimateOptions, decimate, decimate_skipping_missing};
 pub use differentiate::{DiffOptions, differentiate};
@@ -175,7 +177,7 @@ pub use integrate::{AreaType, CvSegment, IntegrateOptions, IntegrateResult, char
 pub use interp::{Extrapolation, InterpMethod, InterpOptions, SplineBoundary, automatic_smoothing, interp1, interp1xy};
 pub use kde::{Bandwidth, Density, GRID_POINTS, bandwidth, density_at, kernel_density};
 pub use kmeans::{Cluster, Kmeans, KmeansError, KmeansOptions, VariableAnova, kmeans};
-pub use levelcross::{Crossing, CrossingIndex, level_crossings};
+pub use levelcross::{Crossing, CrossingIndex, after_deadtime, level_crossings};
 pub use manip::{
     DUP_TOL, DupMethod, EvenGrid, LinePoint, MedianEdge, REDUCE_AUTO_FACTOR, REDUCE_EVEN_TOLERANCE_PCT, ReduceGroup,
     ReduceMethod, ReduceOptions, Reduced, even_grid, median_filter, reduce_duplicates, reduce_evenly, shift_to_land,
@@ -233,7 +235,7 @@ pub use stft::{StftOptions, StftOutput, StftResult, stft};
 pub use survival::{
     KaplanMeier, Quartile, RankResult, RankTest, SurvivalError, SurvivalRow, SurvivalStep, kaplan_meier, rank_test,
 };
-pub use trace::{TraceMethod, trace_interp, trace_points};
+pub use trace::{TraceMethod, TraceXyz, trace_interp, trace_interp_xyz, trace_points};
 pub use vartest::{
     OneProportion, TwoProportions, VarTest, exact_interval, power_one_proportion, power_two_proportions,
     proportion_one, proportion_two, ratio_interval, two_sample_normal_doubtful, variance_interval, vartest_one,

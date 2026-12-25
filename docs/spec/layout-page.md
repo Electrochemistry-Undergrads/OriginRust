@@ -60,15 +60,90 @@ Code: `LayoutPage::click_rect`, `drag_rect`, `layout_view::text_rect`.
 ## Menus (measured)
 
 Origin's Layout menu: Add Graph..., Add Worksheet..., Set Picture Holder, Clear Picture Holder, New
-Table..., Global Speed Control (Argos greys the last four and lists its own drawing items below).
+Table..., Global Speed Control (Argos greys the last one and lists its own drawing items below).
 Format: Layout Page... [F2] among others.
 
 Right-click on the page: Paste, Paste Link, Paste Link Transpose, Add Text..., Insert Images From
 Files..., Insert OLE Object, Copy Format, Save Format as Theme..., Add Graph..., Add Worksheet...,
 New Table.... On the grey ground: the same up to Save Format as Theme..., then Print View, Rotate
-Page, Copy Page [Ctrl+J], Global Speed Control, Properties... [F2]. Argos runs Add Text... (the
-text goes where the menu was opened), Add Graph..., Add Worksheet..., Rotate Page ("Rotate layout
-page", below) and Properties...; the rest is grey. The menus of the objects were not measured.
+Page, Copy Page [Ctrl+J], Global Speed Control, Properties... [F2]. Argos puts what Add Text..., Paste,
+Paste Link, Insert Images From Files... and New Table... make where the menu was opened (T823, below).
+The menus of the objects were not measured, so a right-click on one opens none.
+
+Only the names, places and keys of the entries were measured, not what the entries of T823 do. Still grey:
+
+| entry | why |
+|---|---|
+| Insert OLE Object | Argos cannot hold another program's object |
+| Copy Format, Save Format as Theme... | what a layout page's format covers is neither measured nor described well enough |
+| Print View | Origin's exact, slower drawing of the page; Argos always draws the page as it is printed, so the entry would change nothing |
+| Global Speed Control | OriginLab: shows every picture in Page View, the faster and less exact mode, whatever its graph window uses; Argos has one way of drawing, so the entry would change nothing |
+
+## Copy Page, pictures, Paste and tables (T823, 2026-12-25)
+
+Nothing in this section was measured in Origin. "OriginLab" marks what its help says about layout pages (read
+through a web search on 2026-12-25; the pages themselves could not be opened); the rest is Argos's choice.
+
+**Copy Page** [Ctrl+J], and Ctrl+C with no object selected. OriginLab: a layout page goes to other programs only
+as a picture, with Ctrl+C or Copy Page; copied graphs have 40 % of their size unless the size factor is changed.
+Argos copies the whole page at 40 % of its size and 300 dpi (1280 x 960 pixels for a new page), through the code of
+a graph's Copy Page (graphing 9.6); on Windows the metafile beside the bitmap holds the same bitmap at that size.
+
+**Insert Images From Files...** OriginLab: a picture goes where the page was right-clicked; PNG, SVG, JPG, TIF,
+BMP and others can be read; a file over 800 KB is linked instead of stored by default. Argos:
+
+- PNG, JPEG, GIF and BMP, one file at a time, always stored in the project. No SVG, TIF or linked files.
+- The top left corner goes where the menu was opened. From the grey ground's menu, the next click on the page
+  places it (a drag gives it the drag's width).
+- 96 pixels to the inch, made smaller with its shape kept to fit two thirds of the page, as on a graph page.
+- The project keeps the bytes of a PNG or JPEG file as they are, so it grows by about the size of the file. A
+  GIF (its first frame) and a BMP are stored as PNG. A photo whose EXIF data says the camera was turned is
+  stored upright as a new JPEG (quality 95), since viewers differ in whether they turn it.
+- A file that cannot be read whole, or with more than 100 megapixels, is refused with a message. A picture that
+  is damaged inside a project shows a frame that says so, and an export of the page says what is wrong.
+- It is moved, resized, copied and deleted as the other items. It is drawn into every export and print: SVG and
+  PDF hold the picture itself, the others its pixels averaged to their size.
+- Layout Page... keeps its size and Rotate Page treats it as a graph.
+- Stored as `{"kind": "image", "picture": {"file": <base64>, "width_px": ..., "height_px": ...}}`. A program
+  version from before T823 cannot open a project with a picture or a table on a layout page. An `.opj` holds no
+  layout pages; the warning names the page and says that its pictures go with it.
+
+**Paste** [Ctrl+V]. OriginLab: a right-click on the layout page pastes what the clipboard holds, a picture copied
+outside Origin or a graph copied as an image pastes as a picture, and copied worksheet cells paste as a table. Argos
+looks at the clipboard in this order:
+
+1. An object copied on a layout page, while the clipboard still holds what that copy put there: the object with
+   its size. Ctrl+C and Ctrl+X on a selected object copy and cut it (Argos's choice; Origin's keys for a
+   selected object were not measured). Other programs get its text, or its picture at 300 dpi.
+2. Text: with tabs in it, or one column of cells just copied in a worksheet, a table; else a text of 22 pt.
+3. A picture, stored as PNG and sized as an inserted one. A graph's Copy Page is pasted this way; what Origin
+   makes of that is not known.
+
+The page's menu puts it where the menu was opened, the key where the page was clicked last (else in the middle), a
+little further along when an object has its corner there. A table of more than 1000 cells and a text of more than
+20000 characters are refused. The entry is grey when the clipboard holds none of these.
+
+**Paste Link** [Ctrl+Alt+V] and **Paste Link Transpose**. OriginLab: after Copy Page in a graph window, Paste
+Link puts a graph object linked to that window; copied worksheet cells become a table whose cells follow the
+worksheet, with rows and columns swapped by Paste Link Transpose. Argos links to what was copied last in Argos, a
+graph page or worksheet cells. The graph is placed and sized as by a click after Add Graph.... One cell gives a
+text, several a table; they name their cells with the notation a graph's links have (graphing 17.11b), follow
+renamed and moved cells in the same way, and are made smaller, not stretched, when a value gets longer than its
+box. Such notation typed into a layout text shows the cell's value too.
+
+**New Table...** (the page's menu and the Layout menu). OriginLab, for graphs: a window asks for the numbers of
+columns and rows, and a double-click on the table edits its cells. Argos opens its own window for graph tables (8 rows
+of 5 cells at first), puts the table where the menu was opened, or at the next click for the menu bar, and opens the
+window again on a double-click. Tables are drawn as on graphs, in Arial 12 pt.
+
+**Set Picture Holder** and **Clear Picture Holder** (Layout menu). OriginLab: with a picture selected, the first
+shows a placeholder in its place, which makes the window faster to draw, and gets a check mark; a placeholder is moved
+and resized as the picture; prints show the pictures all the same; tables have none. In Argos a graph, a worksheet
+and a picture file can have one: a grey frame with crossed lines and the name of the window. Only the screen shows it.
+Kept with the item as `"holder": true`; one undo step.
+
+Code: `layout_clip.rs`, `app/layout_paste.rs`, `layout_view.rs`, `argos_io::image_import::page_picture`,
+`LayoutContent::Image` and `Table`, `argos_plot::layout_picture_raster` and `layout_table_svg`.
 
 ## When the page's size changes (measured 2026-12-24)
 
@@ -203,6 +278,6 @@ several X columns (Argos then writes "A(X1)" as its grid does).
 
 ## Not yet
 
-- A font/colour toolbar for layout text, arrowheads at the start, dashes on the page, picture holders,
-  the greyed controls of the Layout Page window, themes, typing text in place, the objects' own
-  right-click menus, and `.opj`.
+- A font/colour toolbar for layout text, arrowheads at the start, dashes on the page, the greyed
+  controls of the Layout Page window, themes, typing text in place, the objects' own right-click menus,
+  linked picture files, SVG and TIF pictures, and `.opj`.

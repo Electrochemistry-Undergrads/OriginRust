@@ -1070,6 +1070,33 @@ mod tests {
         assert!(!back.column(c).unwrap().data.is_mixed());
     }
 
+    /// T823: a picture on a layout page comes back byte for byte, and the project file grows by about the size
+    /// of the picture file (base64 text is a third larger, which packing takes away again).
+    #[test]
+    fn a_picture_on_a_layout_page_costs_its_own_size() {
+        use argos_core::layout_page::{LayoutContent, LayoutPicture};
+        let dir = TempDir::new("layout-picture");
+        let (path, empty) = (dir.file("with.argos"), dir.file("without.argos"));
+        let mut p = sample();
+        let id = p.add_layout();
+        save(&p, &empty).unwrap();
+        // Bytes without a pattern, as in a JPEG.
+        let mut x = 1u32;
+        let file: Vec<u8> = (0..300_000)
+            .map(|_| {
+                x = x.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                (x >> 24) as u8
+            })
+            .collect();
+        let picture = LayoutPicture { file: std::sync::Arc::new(file), width_px: 4000, height_px: 3000 };
+        p.layout_mut(id).unwrap().add_at(LayoutContent::Image { picture }, (0.1, 0.1, 0.5, 0.5));
+        save(&p, &path).unwrap();
+        assert_eq!(load(&path).unwrap().layout(id), p.layout(id));
+        let size = |path: &std::path::Path| std::fs::metadata(path).unwrap().len();
+        let grown = size(&path) - size(&empty);
+        assert!((300_000..315_000).contains(&grown), "{grown} bytes for a picture of 300000");
+    }
+
     #[test]
     fn member_names_follow_the_spec() {
         let dir = TempDir::new("members");

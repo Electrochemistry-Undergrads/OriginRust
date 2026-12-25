@@ -169,7 +169,12 @@ pub(crate) mod base64_bytes {
     }
 
     pub fn decode(text: &str) -> Option<Vec<u8>> {
-        let value = |c: u8| ALPHABET.iter().position(|&a| a == c).map(|v| v as u32);
+        // A table, as a picture on a layout page can have many megabytes (T823).
+        let mut values = [u32::MAX; 256];
+        for (v, &a) in (0u32..).zip(ALPHABET) {
+            values[usize::from(a)] = v;
+        }
+        let value = |c: u8| Some(values[usize::from(c)]).filter(|v| *v != u32::MAX);
         let clean: Vec<u8> = text.bytes().filter(|c| !c.is_ascii_whitespace()).collect();
         if !clean.len().is_multiple_of(4) {
             return None;

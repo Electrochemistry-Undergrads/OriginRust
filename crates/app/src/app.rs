@@ -105,6 +105,7 @@ use crate::dialogs::sort::{SortDialog, SortOutcome};
 use crate::dialogs::stack_panels::{Outcome as StackPanelsOutcome, StackPanelsDialog};
 use crate::dialogs::straight_line::StraightLineDialog;
 use crate::dialogs::subtract_pick::{SubtractPickDialog, SubtractPickOutcome};
+use crate::dialogs::table_editor::{TableEditor, TableTarget};
 use crate::dialogs::text_object::TextDialog;
 use crate::dialogs::trendline::{Outcome as TrendlineOutcome, TrendlineDialog};
 use crate::dialogs::worksheet_color::WorksheetColorDialog;
@@ -142,6 +143,7 @@ use std::path::{Path, PathBuf};
 
 mod graph_paste_link;
 mod insert_variable;
+mod layout_paste;
 mod no_data;
 mod select_columns;
 
@@ -254,6 +256,8 @@ pub struct ArgosApp {
     matrices: HashMap<WindowId, crate::matrix_view::MatrixUi>,
     /// Layout pages (T237).
     layouts: HashMap<WindowId, crate::layout_view::LayoutUi>,
+    /// Ctrl+V with a picture on the clipboard (T823).
+    paste_key: crate::layout_clip::PasteKey,
     /// Layout > Add Graph's window (T237).
     layout_add_graph: Option<crate::dialogs::layout_add_graph::LayoutAddGraph>,
     /// Layout > Page Setup's window (T237 slice 4).
@@ -487,7 +491,7 @@ pub struct ArgosApp {
     autosave: Autosave,
     autosave_dialog: Option<AutosaveDialog>,
     options: Option<crate::dialogs::options::OptionsDialog>,
-    table_editor: Option<crate::dialogs::table_editor::TableEditor>,
+    table_editor: Option<TableEditor>,
     /// Work that an earlier run left behind, offered at start-up.
     recovery_offer: Option<RecoveryOffer>,
     /// The file the recovered project belonged to: suggested by Save, since the project has no name.
@@ -524,6 +528,7 @@ impl ArgosApp {
             notes: HashMap::new(),
             matrices: HashMap::new(),
             layouts: HashMap::new(),
+            paste_key: Default::default(),
             layout_add_graph: None,
             layout_page_setup: None,
             layout_text: None,
@@ -1231,6 +1236,8 @@ impl ArgosApp {
         self.insert_variable = None;
         // Its columns are those of the project that was open.
         crate::cell_link_clip::set(None);
+        crate::layout_clip::forget();
+        self.table_editor = None;
         self.find = None;
         self.row_filter = None;
         self.mask_condition = None;
@@ -1495,37 +1502,53 @@ impl ArgosApp {
         let layout = argos_plot::ExportLayout { margin: argos_plot::Margin::Auto, border_px: None };
         match argos_plot::export_raster(self.doc.project(), graph, DPI, size, layout) {
             Ok(r) => {
-                let px = [r.width as usize, r.height as usize];
                 let metafile = argos_plot::export_bytes_with(self.doc.project(), graph, "emf", DPI, size, layout);
-                // Under test the real clipboard is left alone.
-                let both = match &metafile {
-                    Ok(emf) if cfg!(windows) && !cfg!(test) => crate::winclip::put_bitmap_and_emf(
-                        &crate::winclip::dib_from_rgba(r.width, r.height, &r.rgba),
-                        emf,
-                    ),
-                    Ok(_) => Err("not on Windows".to_string()),
-                    Err(e) => Err(e.to_string()),
-                };
-                let with_emf = both.is_ok();
-                #[cfg(target_os = "linux")]
-                if !cfg!(test)
-                    && let Err(e) = crate::linuxclip::put_image(r.width, r.height, &r.rgba)
-                {
-                    self.warn(format!("Could not copy the page: {e}"));
-                    return;
+                match self.put_picture(&r, metafile.ok().as_deref(), ctx) {
+                    Ok(with_emf) => {
+                        // Paste Link on a layout page links to this graph (T823).
+                        crate::layout_clip::set_page(Some(graph));
+                        self.say_copied_page(&r, with_emf);
+                    }
+                    Err(e) => self.warn(format!("Could not copy the page: {e}")),
                 }
-                if !with_emf && (cfg!(test) || !cfg!(target_os = "linux")) {
-                    ctx.copy_image(egui::ColorImage::from_rgba_unmultiplied(px, &r.rgba));
-                }
-                self.copied_page = Some(px);
-                let form = if with_emf { " and a metafile" } else { "" };
-                self.say(format!(
-                    "Copied the page as a picture{form} of {} x {} pixels (300 dpi, 40 % size)",
-                    px[0], px[1]
-                ));
             }
             Err(e) => self.warn(format!("Could not copy the page: {e}")),
         }
+    }
+
+    fn say_copied_page(&mut self, r: &argos_plot::Raster, with_emf: bool) {
+        self.copied_page = Some([r.width as usize, r.height as usize]);
+        let form = if with_emf { " and a metafile" } else { "" };
+        self.say(format!(
+            "Copied the page as a picture{form} of {} x {} pixels (300 dpi, 40 % size)",
+            r.width, r.height
+        ));
+    }
+
+    /// Puts a picture on the system's clipboard, on Windows with the metafile `emf` of the same picture;
+    /// says whether the metafile went with it.
+    fn put_picture(&self, r: &argos_plot::Raster, emf: Option<&[u8]>, ctx: &egui::Context) -> Result<bool, String> {
+        // Under test the real clipboard is left alone.
+        #[cfg(test)]
+        crate::layout_clip::set_system(crate::layout_clip::SystemClip {
+            text: None,
+            picture: Some(crate::layout_clip::Pixels { width: r.width, height: r.height, rgba: r.rgba.clone() }),
+        });
+        let with_emf = cfg!(windows)
+            && !cfg!(test)
+            && emf.is_some_and(|emf| {
+                crate::winclip::put_bitmap_and_emf(&crate::winclip::dib_from_rgba(r.width, r.height, &r.rgba), emf)
+                    .is_ok()
+            });
+        #[cfg(target_os = "linux")]
+        if !cfg!(test) {
+            crate::linuxclip::put_image(r.width, r.height, &r.rgba)?;
+        }
+        if !with_emf && (cfg!(test) || !cfg!(target_os = "linux")) {
+            let px = [r.width as usize, r.height as usize];
+            ctx.copy_image(egui::ColorImage::from_rgba_unmultiplied(px, &r.rgba));
+        }
+        Ok(with_emf)
     }
 
     /// Format > Fit Page To Printer: the page gets the printable size of the default printer for
@@ -2564,11 +2587,26 @@ impl ArgosApp {
                 let label = match content {
                     LayoutContent::Sheet { .. } => "Add worksheet to layout",
                     LayoutContent::Text { .. } => "Add text to layout",
+                    LayoutContent::Table { .. } => "Add table to layout",
+                    LayoutContent::Image { .. } => "Insert Image",
                     _ => "Add graph to layout",
                 };
                 self.doc.apply(label, |p| {
                     if let Some(l) = p.layout_mut(layout) {
                         l.add_at(content, rect);
+                    }
+                });
+            }
+            Action::LayoutPaste { layout, at } => self.layout_paste(layout, at),
+            Action::LayoutPasteLink { layout, at, transpose } => self.layout_paste_link(layout, at, transpose),
+            Action::LayoutCopyItem { layout, index, cut } => self.layout_copy_item(layout, index, cut, ctx),
+            Action::LayoutPickImage { layout, at } => self.layout_pick_image(layout, at, ctx),
+            Action::LayoutInsertImage { layout, at, file } => self.layout_insert_image(layout, at, file),
+            Action::LayoutTable { layout, index, at } => self.open_layout_table(layout, index, at),
+            Action::LayoutHolder { layout, index, on } => {
+                self.doc.apply(if on { "Set Picture Holder" } else { "Clear Picture Holder" }, |p| {
+                    if let Some(it) = p.layout_mut(layout).and_then(|l| l.items.get_mut(index)) {
+                        it.holder = on;
                     }
                 });
             }
@@ -4087,14 +4125,14 @@ impl ArgosApp {
                     .map(|l| l.cells());
                 match table {
                     Some(cells) => {
-                        self.table_editor =
-                            Some(crate::dialogs::table_editor::TableEditor::edit(graph, layer, label, cells));
+                        let target = TableTarget::Graph { graph, layer, label: Some(label) };
+                        self.table_editor = Some(TableEditor::edit(target, cells));
                     }
                     None => self.text_dialog = TextDialog::edit(&self.doc, graph, layer, label),
                 }
             }
             Action::NewTable { graph, layer } => {
-                self.table_editor = Some(crate::dialogs::table_editor::TableEditor::new_table(graph, layer));
+                self.table_editor = Some(TableEditor::new_table(TableTarget::Graph { graph, layer, label: None }));
             }
             Action::EditTitle { graph, layer, vertical } => {
                 self.text_dialog = TextDialog::axis_title(&self.doc, graph, layer, vertical);
@@ -4253,6 +4291,7 @@ impl ArgosApp {
                     }
                 });
             }
+            Action::CopyPage(id) if self.doc.project().layout(id).is_some() => self.copy_layout_page(id, ctx),
             Action::CopyPage(graph) => self.copy_page(graph, ctx),
             Action::CopyGraphFormat { graph, part } => {
                 if crate::format_clip_ui::copy_graph(&self.doc, graph, part) {
@@ -8661,6 +8700,7 @@ impl ArgosApp {
             curve: graph.and_then(|g| self.graph_curve(g)),
             graph_pick: graph.and_then(|g| self.graphs.get(&g)).and_then(|s| s.selected).map(|(_, k)| k),
             graph_paste: crate::shape_clip::has(),
+            layout: self.layout_menu(),
             link_cells: graph.and_then(|g| project.graph(g)).is_some_and(|g| !g.layers.is_empty())
                 && crate::cell_link_clip::available(project),
             layer_curves: graph.map(|g| self.graph_layer_curves(g)).unwrap_or_default(),
@@ -8871,6 +8911,7 @@ impl ArgosApp {
                 }
             }
         }
+        self.layout_clipboard_keys(ctx, typing, actions);
         // F2, Delete and Ctrl+A belong to the Project Explorer while it has the keyboard.
         if !typing && !self.dialog_open() {
             explorer::handle_keys(ctx, &mut self.panels.explorer, self.doc.project(), actions);
@@ -10425,7 +10466,11 @@ impl ArgosApp {
             match d.show(ctx) {
                 TableOutcome::Open => {}
                 TableOutcome::Closed => self.table_editor = None,
-                TableOutcome::Apply { graph, layer, label, cells } => {
+                TableOutcome::Apply { target: TableTarget::Layout { layout, index, at }, cells } => {
+                    self.table_editor = None;
+                    self.set_layout_table(layout, index, at, &cells);
+                }
+                TableOutcome::Apply { target: TableTarget::Graph { graph, layer, label }, cells } => {
                     self.table_editor = None;
                     let what = if label.is_some() { "Edit table" } else { "New table" };
                     let done = self.doc.edit(what, |p| {

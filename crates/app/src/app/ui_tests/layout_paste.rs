@@ -1,0 +1,395 @@
+//! A layout page's Copy Page, Paste, Paste Link, Insert Images From Files, New Table and picture holders (T823).
+
+use super::*;
+use crate::layout_clip::{self, Pixels, SystemClip};
+use argos_core::WindowId;
+use argos_core::layout_page::{LayoutContent, LayoutItem, LayoutPage};
+
+/// A new layout page, with nothing copied.
+fn page(h: &mut Harness<'static, ArgosApp>) -> WindowId {
+    crate::cell_link_clip::set(None);
+    layout_clip::forget();
+    layout_clip::set_system(SystemClip::default());
+    menu_path(h, &["File", "New", "Layout"]);
+    settle(h);
+    project(h).layouts().next().unwrap().id
+}
+
+fn layout(h: &Harness<'static, ArgosApp>, id: WindowId) -> LayoutPage {
+    project(h).layout(id).unwrap().clone()
+}
+
+/// The screen point of a page point.
+fn at(h: &Harness<'static, ArgosApp>, id: WindowId, x: f64, y: f64) -> egui::Pos2 {
+    let r = h.state().layouts[&id].page_on_screen.expect("the page was drawn");
+    r.min + egui::vec2(x as f32 * r.width(), y as f32 * r.height())
+}
+
+fn centre(h: &Harness<'static, ArgosApp>, id: WindowId, it: &LayoutItem) -> egui::Pos2 {
+    at(h, id, it.x + it.w / 2.0, it.y + it.h / 2.0)
+}
+
+fn size_pt(l: &LayoutPage, i: usize) -> (f64, f64) {
+    (l.items[i].w * l.width_pt, l.items[i].h * l.height_pt)
+}
+
+fn near(a: f64, b: f64, tolerance: f64) -> bool {
+    (a - b).abs() <= tolerance
+}
+
+fn picture_file(w: u32, h: u32, format: image::ImageFormat) -> Vec<u8> {
+    let img = image::RgbImage::from_fn(w, h, |x, _| image::Rgb(if x < w / 2 { [255, 0, 0] } else { [0, 0, 255] }));
+    let mut file = Vec::new();
+    img.write_to(&mut std::io::Cursor::new(&mut file), format).unwrap();
+    file
+}
+
+fn undo_label(h: &Harness<'static, ArgosApp>) -> Option<String> {
+    h.state().doc.undo_label().map(str::to_string)
+}
+
+fn items(entries: &[menus::Entry]) -> Vec<(String, bool)> {
+    let mut out = Vec::new();
+    menus::walk(entries, &mut |i| out.push((i.label.replace('&', ""), i.cmd.is_some())));
+    out
+}
+
+/// What Argos cannot do stays grey; the reasons are in the layout-page spec.
+#[test]
+fn only_the_entries_argos_lacks_are_grey() {
+    let grey = |entries: &[menus::Entry]| -> Vec<String> {
+        items(entries).into_iter().filter(|(_, live)| !live).map(|(label, _)| label).collect()
+    };
+    let common = ["Insert OLE Object", "Copy Format", "Save Format as Theme..."];
+    assert_eq!(grey(&menus::layout_context_menu(true)), common);
+    assert_eq!(
+        grey(&menus::layout_context_menu(false)),
+        [&common[..], &["Print View", "Global Speed Control"]].concat()
+    );
+    let bar = menus::bar(menus::WindowKind::Layout);
+    let layout = bar.iter().find(|m| m.label == "&Layout").unwrap();
+    assert_eq!(grey(&layout.entries), ["Global Speed Control"]);
+}
+
+#[test]
+fn copy_page_copies_the_layout_page_at_40_percent() {
+    let mut h = start(vec![]);
+    let id = page(&mut h);
+    let ctx = h.ctx.clone();
+    menu_path(&mut h, &["Layout", "Add Rectangle"]);
+    // 768 x 576 pt at 300 dpi, 40 % size.
+    let outside = at(&h, id, 0.0, 0.5) - egui::vec2(4.0, 0.0);
+    right_click_at(&mut h, outside);
+    click(&mut h, "Copy Page Ctrl+J");
+    assert_eq!(h.state().copied_page, Some([1280, 960]));
+    // The page's own shortcut, and Ctrl+C with nothing selected (OriginLab documents both).
+    h.state_mut().copied_page = None;
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::J);
+    settle(&mut h);
+    assert_eq!(h.state().copied_page, Some([1280, 960]));
+    h.state_mut().copied_page = None;
+    assert_eq!(h.state().layouts[&id].selected, None);
+    h.event(egui::Event::Copy);
+    settle(&mut h);
+    assert_eq!(h.state().copied_page, Some([1280, 960]));
+    // The picture has the rectangle's frame in it, and is what Paste now puts on a page.
+    let copied = layout_clip::read().picture.unwrap();
+    assert_eq!((copied.width, copied.height), (1280, 960));
+    assert!(copied.rgba.chunks(4).any(|p| p[0] < 60));
+    h.state_mut().apply(Action::LayoutPaste { layout: id, at: Some((0.1, 0.1)) }, &ctx);
+    assert!(matches!(layout(&h, id).items[1].content, LayoutContent::Image { .. }));
+}
+
+#[test]
+fn an_inserted_picture_is_kept_moved_resized_and_undone() {
+    let mut h = start(vec![]);
+    let id = page(&mut h);
+    let ctx = h.ctx.clone();
+    // From the page's menu the picture's corner is at the clicked point.
+    let action = menus::resolve(&menus::Cmd::LayoutInsertImage, &h.state().menu_context()).unwrap();
+    assert!(matches!(action, Action::LayoutPickImage { layout, at: None } if layout == id), "{action:?}");
+    let file = picture_file(400, 200, image::ImageFormat::Jpeg);
+    h.state_mut().apply(Action::LayoutInsertImage { layout: id, at: Some((0.2, 0.3)), file: file.clone() }, &ctx);
+    settle(&mut h);
+    let l = layout(&h, id);
+    assert_eq!((l.items[0].x, l.items[0].y), (0.2, 0.3));
+    // 96 pixels to the inch.
+    assert!(near(size_pt(&l, 0).0, 300.0, 1e-9) && near(size_pt(&l, 0).1, 150.0, 1e-9), "{:?}", size_pt(&l, 0));
+    let LayoutContent::Image { picture } = &l.items[0].content else { panic!("{:?}", l.items[0]) };
+    assert_eq!(*picture.file, file, "the file's own bytes");
+    assert_eq!(undo_label(&h).as_deref(), Some("Insert Image"));
+    assert_eq!(h.state().layouts[&id].selected, Some(0));
+    // It is dragged and resized as the other items.
+    let from = centre(&h, id, &l.items[0]);
+    drag(&mut h, from, from + egui::vec2(40.0, 30.0));
+    assert_eq!(undo_label(&h).as_deref(), Some("Move layout item"));
+    let moved = layout(&h, id).items[0].clone();
+    assert!(moved.x > 0.21 && moved.y > 0.31, "{moved:?}");
+    let corner = at(&h, id, moved.x + moved.w, moved.y + moved.h);
+    drag(&mut h, corner, corner - egui::vec2(40.0, 0.0));
+    assert!(layout(&h, id).items[0].w < moved.w - 0.02);
+    for _ in 0..3 {
+        h.state_mut().apply(Action::Undo, &ctx);
+    }
+    assert!(layout(&h, id).items.is_empty(), "one step each");
+    // From the ground's menu it waits for a click; a very large one is made two thirds of the page wide.
+    let file = picture_file(3000, 300, image::ImageFormat::Png);
+    h.state_mut().apply(Action::LayoutInsertImage { layout: id, at: None, file }, &ctx);
+    settle(&mut h);
+    assert!(layout(&h, id).items.is_empty());
+    let point = at(&h, id, 0.1, 0.5);
+    click_at(&mut h, point);
+    let l = layout(&h, id);
+    assert!(near(l.items[0].x, 0.1, 0.01) && near(size_pt(&l, 0).0, 512.0, 1e-6), "{:?}", l.items[0]);
+    assert_eq!(undo_label(&h).as_deref(), Some("Insert Image"));
+    settle(&mut h);
+}
+
+#[test]
+fn a_broken_picture_file_is_refused_with_a_message() {
+    let mut h = start(vec![]);
+    let id = page(&mut h);
+    let ctx = h.ctx.clone();
+    let before = undo_label(&h);
+    let file = picture_file(40, 20, image::ImageFormat::Png);
+    for file in [vec![1, 2, 3], Vec::new(), file[..file.len() / 2].to_vec()] {
+        h.state_mut().apply(Action::LayoutInsertImage { layout: id, at: Some((0.2, 0.2)), file }, &ctx);
+        assert!(h.state().status.contains("The picture was not inserted"), "{}", h.state().status);
+        assert!(layout(&h, id).items.is_empty());
+        assert_eq!(undo_label(&h), before);
+    }
+    // A picture damaged in the project file is drawn as a frame that says so.
+    let picture = argos_core::layout_page::LayoutPicture {
+        file: std::sync::Arc::new(vec![0xff, 0xd8, 1]),
+        width_px: 40,
+        height_px: 20,
+    };
+    h.state_mut().doc.apply("Damaged", |p| {
+        p.layout_mut(id).unwrap().add_at(LayoutContent::Image { picture }, (0.1, 0.1, 0.3, 0.3));
+    });
+    settle(&mut h);
+    assert_eq!(layout(&h, id).items.len(), 1);
+}
+
+#[test]
+fn paste_takes_a_text_a_picture_and_copied_cells() {
+    let mut h = start(vec![data_file("layout-paste")]);
+    let book = project(&h).workbooks().next().unwrap().id;
+    let id = page(&mut h);
+    let ctx = h.ctx.clone();
+    // With an empty clipboard Paste and both Paste Links are grey.
+    let point = at(&h, id, 0.1, 0.1);
+    right_click_at(&mut h, point);
+    for entry in ["Paste Ctrl+V", "Paste Link Ctrl+Alt+V", "Paste Link Transpose"] {
+        assert!(!entry_enabled(&h, entry), "{entry}");
+    }
+    close_menus(&mut h);
+    // A text goes where the menu was opened, 22 pt as a typed text.
+    layout_clip::set_system(SystemClip { text: Some("Figure 1\n".into()), picture: None });
+    right_click_at(&mut h, point);
+    assert!(!entry_enabled(&h, "Paste Link Ctrl+Alt+V"));
+    click(&mut h, "Paste Ctrl+V");
+    let l = layout(&h, id);
+    assert_eq!(l.items[0].content, LayoutContent::Text { text: "Figure 1".into(), size: 22 });
+    assert!(near(l.items[0].x, 0.1 - 6.6 / 768.0, 0.01), "{:?}", l.items[0]);
+    assert_eq!(undo_label(&h).as_deref(), Some("Paste"));
+    // Ctrl+V pastes where the page was clicked last.
+    let picture = Pixels { width: 40, height: 20, rgba: [9, 99, 199, 255].repeat(800) };
+    layout_clip::set_system(SystemClip { text: None, picture: Some(picture) });
+    let point = at(&h, id, 0.5, 0.6);
+    click_at(&mut h, point);
+    // Of the key press only the release arrives when the clipboard holds a picture.
+    h.event(egui::Event::Key {
+        key: egui::Key::V,
+        physical_key: None,
+        pressed: false,
+        repeat: false,
+        modifiers: egui::Modifiers::COMMAND,
+    });
+    settle(&mut h);
+    let l = layout(&h, id);
+    assert!(matches!(&l.items[1].content, LayoutContent::Image { picture } if picture.width_px == 40));
+    assert!(near(l.items[1].x, 0.5, 0.01) && near(l.items[1].y, 0.6, 0.01), "{:?}", l.items[1]);
+    assert!(near(size_pt(&l, 1).0, 30.0, 1e-9));
+    // Cells copied from a worksheet: Paste gives a table of their values, Paste Link one that follows them.
+    let columns: Vec<_> = project(&h).workbook(book).unwrap().sheet().columns.iter().map(|c| c.id).collect();
+    let cell =
+        |h: &Harness<'static, ArgosApp>, c: usize, r: usize| project(h).column(columns[c]).unwrap().shown_text(r);
+    crate::cell_link_clip::set(Some((columns[..2].to_vec(), 0..3)));
+    let text: Vec<String> = (0..3).map(|r| format!("{}\t{}", cell(&h, 0, r), cell(&h, 1, r))).collect();
+    let text = text.join("\n");
+    layout_clip::set_system(SystemClip { text: Some(text.clone()), picture: None });
+    h.event(egui::Event::Paste(text.clone()));
+    settle(&mut h);
+    let l = layout(&h, id);
+    assert_eq!(l.items[2].content, LayoutContent::Table { text: text.clone(), size: 12 });
+    assert!(l.items[2].x > l.items[1].x + 0.01, "beside the picture that has its corner there");
+    let point = at(&h, id, 0.3, 0.3);
+    right_click_at(&mut h, point);
+    click(&mut h, "Paste Link Ctrl+Alt+V");
+    assert_eq!(undo_label(&h).as_deref(), Some("Paste Link"));
+    let shown = |h: &Harness<'static, ArgosApp>, i: usize| {
+        argos_plot::layout_shown_text(project(h), &layout(h, id).items[i].content).unwrap().into_owned()
+    };
+    assert_eq!(shown(&h, 3), text);
+    h.state_mut().doc.apply("Edit", |p| {
+        p.column_mut(columns[1]).unwrap().set_cell_text(0, "77");
+    });
+    assert!(shown(&h, 3).starts_with(&format!("{}\t77\n", cell(&h, 0, 0))), "{}", shown(&h, 3));
+    assert_eq!(shown(&h, 2), text, "the pasted table keeps its values");
+    let point = at(&h, id, 0.05, 0.9);
+    right_click_at(&mut h, point);
+    click(&mut h, "Paste Link Transpose");
+    assert_eq!(shown(&h, 4).lines().count(), 2, "rows and columns swapped");
+    // One cell is a text.
+    crate::cell_link_clip::set(Some((vec![columns[1]], 0..1)));
+    h.state_mut().apply(Action::LayoutPasteLink { layout: id, at: Some((0.7, 0.1)), transpose: false }, &ctx);
+    assert!(matches!(layout(&h, id).items[5].content, LayoutContent::Text { .. }));
+    assert_eq!(shown(&h, 5), "77");
+    settle(&mut h);
+}
+
+#[test]
+fn paste_link_puts_a_copied_graph_page_as_a_live_picture() {
+    let mut h = start(vec![data_file("layout-paste-graph")]);
+    let graph = project(&h).graphs().next().unwrap().id;
+    let id = page(&mut h);
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::CopyPage(graph), &ctx);
+    h.state_mut().focus(id);
+    settle(&mut h);
+    let point = at(&h, id, 0.5, 0.5);
+    right_click_at(&mut h, point);
+    assert!(!entry_enabled(&h, "Paste Link Transpose"), "a graph has no rows to swap");
+    click(&mut h, "Paste Link Ctrl+Alt+V");
+    let l = layout(&h, id);
+    assert_eq!(l.items[0].content, LayoutContent::Graph { graph });
+    // As Add Graph... for a click: 1000 page units wide, centred.
+    assert!(near(size_pt(&l, 0).0, 120.0, 1e-6) && near(l.items[0].x + l.items[0].w / 2.0, 0.5, 0.01));
+    // Paste puts the picture that was copied.
+    let point = at(&h, id, 0.05, 0.05);
+    right_click_at(&mut h, point);
+    click(&mut h, "Paste Ctrl+V");
+    assert!(matches!(layout(&h, id).items[1].content, LayoutContent::Image { .. }));
+    settle(&mut h);
+}
+
+#[test]
+fn a_copied_object_is_pasted_as_it_is() {
+    let mut h = start(vec![]);
+    let id = page(&mut h);
+    let ctx = h.ctx.clone();
+    let shape = LayoutContent::Shape {
+        shape: argos_core::layout_page::LayoutShape::Ellipse,
+        color: argos_core::Color::RED,
+        width: 20,
+        fill: None,
+        arrow: false,
+    };
+    h.state_mut().doc.apply("Objects", |p| {
+        let l = p.layout_mut(id).unwrap();
+        l.add_at(shape.clone(), (0.1, 0.1, 0.2, 0.2));
+        l.add_at(LayoutContent::Text { text: "\\b(Bold)".into(), size: 40 }, (0.6, 0.6, 0.3, 0.2));
+    });
+    settle(&mut h);
+    let l = layout(&h, id);
+    for (i, content) in [(0, shape), (1, l.items[1].content.clone())] {
+        let point = centre(&h, id, &l.items[i]);
+        click_at(&mut h, point);
+        assert_eq!(h.state().layouts[&id].selected, Some(i));
+        h.event(egui::Event::Copy);
+        settle(&mut h);
+        h.event(egui::Event::Paste("the text of the event does not matter".into()));
+        settle(&mut h);
+        let new = layout(&h, id).items.last().unwrap().clone();
+        assert_eq!(new.content, content);
+        assert!(near(new.w, l.items[i].w, 1e-9) && near(new.h, l.items[i].h, 1e-9), "{new:?}");
+        assert!(near(new.x, l.items[i].x + l.items[i].w / 2.0, 0.01), "at the clicked point: {new:?}");
+        assert_eq!(undo_label(&h).as_deref(), Some("Paste"));
+    }
+    // Something copied elsewhere since then is what is pasted.
+    layout_clip::set_system(SystemClip { text: Some("other".into()), picture: None });
+    h.state_mut().apply(Action::LayoutPaste { layout: id, at: None }, &ctx);
+    assert_eq!(layout(&h, id).items[4].content, LayoutContent::Text { text: "other".into(), size: 22 });
+    // Ctrl+X takes the object off the page, one undo step.
+    h.state_mut().layouts.get_mut(&id).unwrap().selected = Some(0);
+    h.event(egui::Event::Cut);
+    settle(&mut h);
+    assert_eq!((layout(&h, id).items.len(), undo_label(&h).as_deref()), (4, Some("Cut layout item")));
+    h.state_mut().apply(Action::LayoutPaste { layout: id, at: Some((0.0, 0.5)) }, &ctx);
+    assert!(matches!(layout(&h, id).items[4].content, LayoutContent::Shape { .. }));
+}
+
+#[test]
+fn a_new_table_is_placed_and_a_double_click_edits_it() {
+    let mut h = start(vec![]);
+    let id = page(&mut h);
+    let ctx = h.ctx.clone();
+    menu_path(&mut h, &["Layout", "New Table..."]);
+    let d = h.state_mut().table_editor.as_mut().expect("the window is open");
+    d.cells = vec![vec!["Sample".into(), "E / V".into()], vec!["1".into(), "0.42".into()]];
+    settle(&mut h);
+    click(&mut h, "OK");
+    let point = at(&h, id, 0.25, 0.5);
+    click_at(&mut h, point);
+    let l = layout(&h, id);
+    assert_eq!(l.items[0].content, LayoutContent::Table { text: "Sample\tE / V\n1\t0.42".into(), size: 12 });
+    assert_eq!(undo_label(&h).as_deref(), Some("Add table to layout"));
+    assert!(near(l.items[0].x, 0.25, 0.01) && near(size_pt(&l, 0).1, 2.0 * 1.6 * 12.0 + 0.5, 1e-6));
+    settle(&mut h);
+    let point = centre(&h, id, &l.items[0]);
+    double_click_at(&mut h, point);
+    settle(&mut h);
+    let d = h.state_mut().table_editor.as_mut().expect("the double-click opened the table");
+    assert_eq!(d.cells[1][1], "0.42");
+    d.cells.push(vec!["2".into(), "0.44".into()]);
+    settle(&mut h);
+    click(&mut h, "OK");
+    let after = layout(&h, id);
+    assert_eq!(undo_label(&h).as_deref(), Some("Edit table"));
+    assert_eq!((after.items[0].x, after.items[0].y), (l.items[0].x, l.items[0].y));
+    assert!(near(size_pt(&after, 0).1, 3.0 * 1.6 * 12.0 + 0.5, 1e-6) && near(after.items[0].w, l.items[0].w, 1e-9));
+    // From the page's own menu it goes to the clicked point.
+    let point = at(&h, id, 0.6, 0.2);
+    right_click_at(&mut h, point);
+    click(&mut h, "New Table...");
+    click(&mut h, "OK");
+    let new = layout(&h, id).items[1].clone();
+    assert!(near(new.x, 0.6, 0.01) && near(new.y, 0.2, 0.01), "{new:?}");
+    h.state_mut().apply(Action::Undo, &ctx);
+    assert_eq!(layout(&h, id).items.len(), 1);
+}
+
+#[test]
+fn a_picture_holder_replaces_a_picture_on_the_screen_only() {
+    let mut h = start(vec![]);
+    let id = page(&mut h);
+    let resolve =
+        |h: &Harness<'static, ArgosApp>, on| menus::resolve(&menus::Cmd::LayoutHolder(on), &h.state().menu_context());
+    assert!(resolve(&h, true).is_err(), "nothing is selected");
+    h.state_mut().doc.apply("Objects", |p| {
+        let graph = p.add_graph(argos_core::template::Template::Line);
+        let l = p.layout_mut(id).unwrap();
+        l.add_at(LayoutContent::Graph { graph }, (0.1, 0.1, 0.4, 0.4));
+        l.add_at(LayoutContent::Text { text: "text".into(), size: 22 }, (0.6, 0.6, 0.2, 0.1));
+    });
+    settle(&mut h);
+    h.state_mut().focus(id);
+    settle(&mut h);
+    let l = layout(&h, id);
+    let point = centre(&h, id, &l.items[1]);
+    click_at(&mut h, point);
+    assert!(resolve(&h, true).is_err(), "a text has no holder");
+    let point = centre(&h, id, &l.items[0]);
+    click_at(&mut h, point);
+    assert!(resolve(&h, false).is_err());
+    menu_path(&mut h, &["Layout", "Set Picture Holder"]);
+    assert!(layout(&h, id).items[0].holder);
+    assert_eq!(undo_label(&h).as_deref(), Some("Set Picture Holder"));
+    assert!(resolve(&h, true).is_err());
+    let picture = |h: &Harness<'static, ArgosApp>| argos_plot::render_layout_raster(project(h), id, 36.0).unwrap().rgba;
+    let with = picture(&h);
+    menu_path(&mut h, &["Layout", "Clear Picture Holder"]);
+    assert!(!layout(&h, id).items[0].holder);
+    assert!(with == picture(&h), "prints and exports show the picture either way");
+}

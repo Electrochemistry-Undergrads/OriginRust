@@ -146,6 +146,12 @@ pub enum GraphClip {
 pub const NEED_GRAPH_OBJECT: &str = "select a drawn object, a text label or an axis title first";
 /// Why Format > Object Properties... cannot run.
 pub const NEED_SELECTED_OBJECT: &str = "select an object of the graph first";
+/// Why Paste on a layout page cannot run.
+pub const CLIPBOARD_EMPTY: &str = "copy a text, a picture, worksheet cells or an object of a layout page first";
+/// Why Paste Link on a layout page cannot run.
+pub const NOTHING_TO_LINK: &str = "copy worksheet cells or a graph page first";
+const NEED_LAYOUT: &str = "Activate a layout page first";
+const NEED_LAYOUT_PICTURE: &str = "Select a graph, a worksheet or a picture on the page first";
 /// Why a graph's Paste Link cannot run.
 pub const NO_CELLS_COPIED: &str = "copy worksheet cells first";
 /// Why the graph Edit menu's Paste cannot run.
@@ -287,6 +293,18 @@ pub enum Cmd {
     LayoutAddShape(argos_core::layout_page::LayoutShape, bool),
     /// Layout > Export Page as Image... (T237 slice 3).
     LayoutExport,
+    /// Paste in a layout page's right-click menu (T823).
+    LayoutPaste,
+    /// Paste Link and Paste Link Transpose there: a graph page or worksheet cells copied before.
+    LayoutPasteLink {
+        transpose: bool,
+    },
+    /// Insert Images From Files... there.
+    LayoutInsertImage,
+    /// New Table... there and in the Layout menu.
+    LayoutNewTable,
+    /// Layout > Set Picture Holder (`true`) and Clear Picture Holder.
+    LayoutHolder(bool),
     /// Rotate Page in a layout page's right-click menu (T237).
     LayoutRotate,
     /// Format > Layout Page... [F2] (T237 slices 4 and 6).
@@ -981,9 +999,29 @@ impl Menu {
     }
 }
 
+/// What a layout page's menus can work on (T823).
+#[derive(Copy, Clone, Debug, Default)]
+pub struct LayoutMenu {
+    /// The selected graph, worksheet or picture: its index and whether it shows a picture holder.
+    pub picture: Option<(usize, bool)>,
+    /// The clipboard holds something that Paste puts on a page. Read when the right-click menu opens.
+    pub paste: bool,
+    /// What Paste Link links to.
+    pub link: Option<crate::layout_clip::Link>,
+}
+
+impl MenuContext<'_> {
+    /// The active window when it is a layout page.
+    fn layout_page(&self) -> Option<WindowId> {
+        self.active.filter(|_| self.kind == WindowKind::Layout)
+    }
+}
+
 /// What the menus need to know about the program to enable items and name the windows.
 #[derive(Clone)]
 pub struct MenuContext<'a> {
+    /// What the menus of a layout page can work on (T823).
+    pub layout: LayoutMenu,
     pub kind: WindowKind,
     pub book: Option<WindowId>,
     pub graph: Option<WindowId>,
@@ -1183,10 +1221,10 @@ fn base(kind: WindowKind) -> Vec<Menu> {
                     item("Add &Graph...", Cmd::LayoutAddGraph),
                     item("Add &Worksheet...", Cmd::LayoutAddSheet),
                     sep(),
-                    grey("Set Picture Holder"),
-                    grey("Clear Picture Holder"),
+                    item("Set Picture Holder", Cmd::LayoutHolder(true)),
+                    item("Clear Picture Holder", Cmd::LayoutHolder(false)),
                     sep(),
-                    grey("New Table..."),
+                    item("New Table...", Cmd::LayoutNewTable),
                     sep(),
                     grey("Global Speed Control"),
                     sep(),
@@ -3672,22 +3710,22 @@ fn sheet_view_entry(sheet: &argos_core::Worksheet, switch: argos_core::sheet_vie
 /// The right-click menu of a layout page (`on_page`) or of the grey ground round it: Origin's
 /// lists (measured 2026-12-23, layout-page spec).
 pub fn layout_context_menu(on_page: bool) -> Vec<Entry> {
-    // Argos does not paste onto a layout page yet.
-    let mut v = vec![grey_keyed("Paste", ctrl(Key::V))];
-    v.push(grey_keyed("Paste Link", ctrl_alt(Key::V)));
-    v.push(grey("Paste Link Transpose"));
+    let mut v = vec![keyed("Paste", ctrl(Key::V), Cmd::LayoutPaste)];
+    v.push(keyed("Paste Link", ctrl_alt(Key::V), Cmd::LayoutPasteLink { transpose: false }));
+    v.push(item("Paste Link Transpose", Cmd::LayoutPasteLink { transpose: true }));
     v.push(item("Add Text...", Cmd::LayoutAddText));
-    v.extend(greys(&["Insert Images From Files...", "Insert OLE Object", "-", "Copy Format"]));
+    v.push(item("Insert Images From Files...", Cmd::LayoutInsertImage));
+    v.extend(greys(&["Insert OLE Object", "-", "Copy Format"]));
     v.push(grey("Save Format as Theme..."));
     v.push(sep());
     if on_page {
         v.push(item("Add Graph...", Cmd::LayoutAddGraph));
         v.push(item("Add Worksheet...", Cmd::LayoutAddSheet));
-        v.push(grey("New Table..."));
+        v.push(item("New Table...", Cmd::LayoutNewTable));
     } else {
         v.push(grey("Print View"));
         v.push(item("Rotate Page", Cmd::LayoutRotate));
-        v.push(grey_keyed("Copy Page", ctrl(Key::J)));
+        v.push(keyed("Copy Page", ctrl(Key::J), Cmd::CopyPage));
         v.extend(greys(&["-", "Global Speed Control", "-"]));
         v.push(keyed("Properties...", plain_key(Key::F2), Cmd::LayoutPageSetup));
     }
@@ -3904,6 +3942,36 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
             (WindowKind::Layout, Some(id)) => Action::LayoutRotate { layout: id },
             _ => return Err("Activate a layout page first"),
         },
+        Cmd::LayoutPaste => {
+            let layout = c.layout_page().ok_or(NEED_LAYOUT)?;
+            if !c.layout.paste {
+                return Err(CLIPBOARD_EMPTY);
+            }
+            Action::LayoutPaste { layout, at: None }
+        }
+        Cmd::LayoutPasteLink { transpose } => {
+            let layout = c.layout_page().ok_or(NEED_LAYOUT)?;
+            match c.layout.link {
+                None if *transpose => return Err(NO_CELLS_COPIED),
+                None => return Err(NOTHING_TO_LINK),
+                // A graph has no rows and columns to swap.
+                Some(crate::layout_clip::Link::Graph(_)) if *transpose => return Err(NO_CELLS_COPIED),
+                Some(_) => Action::LayoutPasteLink { layout, at: None, transpose: *transpose },
+            }
+        }
+        Cmd::LayoutInsertImage => Action::LayoutPickImage { layout: c.layout_page().ok_or(NEED_LAYOUT)?, at: None },
+        Cmd::LayoutNewTable => {
+            Action::LayoutTable { layout: c.layout_page().ok_or(NEED_LAYOUT)?, index: None, at: None }
+        }
+        Cmd::LayoutHolder(on) => {
+            let layout = c.layout_page().ok_or(NEED_LAYOUT)?;
+            let (index, holder) = c.layout.picture.ok_or(NEED_LAYOUT_PICTURE)?;
+            match (*on, holder) {
+                (true, true) => return Err("The selected picture shows a holder already"),
+                (false, false) => return Err("The selected picture shows no holder"),
+                _ => Action::LayoutHolder { layout, index, on: *on },
+            }
+        }
         Cmd::LayoutExport => match (c.kind, c.active) {
             (WindowKind::Layout, Some(id)) => Action::LayoutExport { layout: id },
             _ => return Err("Activate a layout page first"),
@@ -4655,7 +4723,8 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
             let graph = c.graph.ok_or(NEED_GRAPH)?;
             Action::AddLegendTitle { graph, layer: layer.or(c.legend_layer).ok_or(NO_LEGEND)? }
         }
-        Cmd::CopyPage => Action::CopyPage(c.graph.ok_or(NEED_GRAPH)?),
+        // A layout page is copied as a graph page is (T823).
+        Cmd::CopyPage => Action::CopyPage(c.graph.or(c.layout_page()).ok_or(NEED_GRAPH)?),
         Cmd::CopyGraphFormat(part) => Action::CopyGraphFormat { graph: c.graph.ok_or(NEED_GRAPH)?, part: *part },
         Cmd::EditCopyFormat(part) => Action::EditCopyFormat { graph: c.graph.ok_or(NEED_GRAPH)?, part: *part },
         Cmd::CopyAxisFormat { layer, y, part } => {
@@ -5065,6 +5134,10 @@ fn show_entries(
                 if let Some(Cmd::SetViewMode(mode)) = &it.cmd
                     && *mode == c.view_mode
                 {
+                    tick(ui, &response);
+                }
+                // The selected picture of a layout page shows a holder (T823).
+                if it.cmd == Some(Cmd::LayoutHolder(true)) && c.layout.picture.is_some_and(|(_, holder)| holder) {
                     tick(ui, &response);
                 }
                 if let Some(Cmd::ViewWindows(mode)) = &it.cmd
@@ -5497,6 +5570,7 @@ mod tests {
             layer: 0,
             tool: Default::default(),
             curve: None,
+            layout: LayoutMenu::default(),
             graph_pick: None,
             graph_paste: false,
             link_cells: false,

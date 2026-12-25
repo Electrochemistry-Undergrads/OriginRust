@@ -1,4 +1,4 @@
-//! Graph > New Table (T136) and a double-click on a table: the cells in a grid of text boxes, with buttons
+//! Graph > New Table (T136), a layout page's New Table... (T823) and a double-click on a table: the cells in a grid of text boxes, with buttons
 //! to add or remove the last row or column. OK makes the table (in the active layer) or changes it, one
 //! undo step. Rules in `docs/spec/graphing.md`, "Tables".
 
@@ -9,19 +9,27 @@ use eframe::egui;
 pub enum TableOutcome {
     Open,
     Closed,
-    /// OK: `label` is `None` for a new table.
-    Apply {
-        graph: WindowId,
-        layer: usize,
-        label: Option<usize>,
-        cells: Vec<Vec<String>>,
-    },
+    Apply { target: TableTarget, cells: Vec<Vec<String>> },
+}
+
+/// The table that is made or changed.
+#[derive(Copy, Clone, Debug, PartialEq)]
+pub enum TableTarget {
+    /// A text label of a graph layer; `label` is `None` for a new table.
+    Graph { graph: WindowId, layer: usize, label: Option<usize> },
+    /// An item of a layout page (T823); `index` is `None` for a new table, which goes to `at` (page
+    /// fractions) or waits for a click on the page.
+    Layout { layout: WindowId, index: Option<usize>, at: Option<(f64, f64)> },
+}
+
+impl TableTarget {
+    pub fn is_new(self) -> bool {
+        matches!(self, TableTarget::Graph { label: None, .. } | TableTarget::Layout { index: None, .. })
+    }
 }
 
 pub struct TableEditor {
-    pub graph: WindowId,
-    pub layer: usize,
-    pub label: Option<usize>,
+    pub target: TableTarget,
     pub cells: Vec<Vec<String>>,
 }
 
@@ -33,16 +41,16 @@ pub const NEW_COLS: usize = 5;
 pub const MAX_SIZE: usize = 9;
 
 impl TableEditor {
-    pub fn new_table(graph: WindowId, layer: usize) -> Self {
-        TableEditor { graph, layer, label: None, cells: vec![vec![String::new(); NEW_COLS]; NEW_ROWS] }
+    pub fn new_table(target: TableTarget) -> Self {
+        TableEditor { target, cells: vec![vec![String::new(); NEW_COLS]; NEW_ROWS] }
     }
 
-    pub fn edit(graph: WindowId, layer: usize, label: usize, mut cells: Vec<Vec<String>>) -> Self {
+    pub fn edit(target: TableTarget, mut cells: Vec<Vec<String>>) -> Self {
         let cols = cells.iter().map(Vec::len).max().unwrap_or(1).max(1);
         for row in &mut cells {
             row.resize(cols, String::new());
         }
-        TableEditor { graph, layer, label: Some(label), cells }
+        TableEditor { target, cells }
     }
 
     fn cols(&self) -> usize {
@@ -52,7 +60,7 @@ impl TableEditor {
     pub fn show(&mut self, ctx: &egui::Context) -> TableOutcome {
         let mut open = true;
         let mut outcome = TableOutcome::Open;
-        let title = if self.label.is_some() { "Table" } else { "New Table" };
+        let title = if self.target.is_new() { "New Table" } else { "Table" };
         egui::Window::new(title)
             .id(egui::Id::new("table_editor"))
             .collapsible(false)
@@ -91,12 +99,7 @@ impl TableEditor {
                 ui.separator();
                 ui.horizontal(|ui| {
                     if ui.push_button("OK").clicked() {
-                        outcome = TableOutcome::Apply {
-                            graph: self.graph,
-                            layer: self.layer,
-                            label: self.label,
-                            cells: self.cells.clone(),
-                        };
+                        outcome = TableOutcome::Apply { target: self.target, cells: self.cells.clone() };
                     }
                     if ui.push_button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                         outcome = TableOutcome::Closed;

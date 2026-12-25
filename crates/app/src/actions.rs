@@ -374,6 +374,48 @@ pub enum Action {
     LayoutRotate {
         layout: WindowId,
     },
+    /// Paste on a layout page (T823): what the clipboard holds, at the page point `at`, or where the page was
+    /// clicked last.
+    LayoutPaste {
+        layout: WindowId,
+        at: Option<(f64, f64)>,
+    },
+    /// Paste Link and Paste Link Transpose on a layout page (T823).
+    LayoutPasteLink {
+        layout: WindowId,
+        at: Option<(f64, f64)>,
+        transpose: bool,
+    },
+    /// Ctrl+C and Ctrl+X with an item of a layout page selected (T823).
+    LayoutCopyItem {
+        layout: WindowId,
+        index: usize,
+        cut: bool,
+    },
+    /// Insert Images From Files... on a layout page (T823): the file picker.
+    LayoutPickImage {
+        layout: WindowId,
+        at: Option<(f64, f64)>,
+    },
+    /// Puts the bytes of a picture file on a layout page with its top left corner at `at`; without a point it
+    /// waits for a click (T823).
+    LayoutInsertImage {
+        layout: WindowId,
+        at: Option<(f64, f64)>,
+        file: Vec<u8>,
+    },
+    /// New Table... on a layout page (T823), or a double-click on table `index` there.
+    LayoutTable {
+        layout: WindowId,
+        index: Option<usize>,
+        at: Option<(f64, f64)>,
+    },
+    /// Layout > Set Picture Holder and Clear Picture Holder (T823): one undo step.
+    LayoutHolder {
+        layout: WindowId,
+        index: usize,
+        on: bool,
+    },
     /// Delete on a selected layout item (T237 slice 2): one undo step.
     LayoutDeleteItem {
         layout: WindowId,

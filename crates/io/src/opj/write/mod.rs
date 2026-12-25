@@ -32,6 +32,7 @@ use crate::error::IoError;
 use argos_core::Project;
 use argos_core::column::{Column, ColumnData, Designation, FormulaState, RecalcMode};
 use argos_core::ids::{ColumnId, WindowId};
+use argos_core::layout_page::LayoutContent;
 use argos_core::project::{Folder, Window};
 use argos_core::worksheet::{Workbook, Worksheet};
 use layout::{ColumnSpec, DatasetSpec, LayerSpec, WindowSpec, framed};
@@ -345,8 +346,14 @@ impl Writer {
             Window::Notes(n) => self.notes_window(n),
             Window::Layout(l) => {
                 // Layout pages are not written yet (the companion file keeps them).
+                let pictures = l.items.iter().filter(|i| matches!(i.content, LayoutContent::Image { .. })).count();
+                let with = match pictures {
+                    0 => String::new(),
+                    1 => " with its picture".to_string(),
+                    n => format!(" with its {n} pictures"),
+                };
                 self.notes.graph_notes.push(format!(
-                    "layout page '{}' is not written to the Origin project (the writer does not store layout pages yet)",
+                    "layout page '{}'{with} is not written to the Origin project (the writer does not store layout pages yet)",
                     l.name
                 ));
                 Ok(())

@@ -40,6 +40,10 @@ arboard = { version = "3.6", default-features = false, features = ["image-data",
 # rfd reports a missing file window only through its log (src/file_dialog.rs).
 log = "0.4"
 
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+# Paste on a layout page reads the clipboard's picture (T823); the crate and version of egui's own clipboard.
+arboard = { version = "3.6", default-features = false, features = ["image-data"] }
+
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6.5"
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSData", "NSString", "NSObject"] }

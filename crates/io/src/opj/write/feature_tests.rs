@@ -994,3 +994,19 @@ fn folder_dates_read_back() {
     let dates = |p: &Project| (p.root.folders[2].created, p.root.folders[2].modified);
     assert_eq!(dates(&q), dates(&p));
 }
+
+/// T823: a picture on a layout page is not in an Origin project, and the warning says so.
+#[test]
+fn a_layout_page_with_a_picture_is_named_as_left_out() {
+    use argos_core::layout_page::{LayoutContent, LayoutPicture};
+    let mut p = Project::new();
+    p.adopt_named_workbook(abcd("Book1"));
+    let id = p.add_layout();
+    let warnings = |p: &Project| written(p).warnings.join(" | ");
+    assert!(warnings(&p).contains("layout page 'Layout1' is not written"), "{}", warnings(&p));
+    let picture = LayoutPicture { file: std::sync::Arc::new(vec![1]), width_px: 1, height_px: 1 };
+    for with in ["with its picture", "with its 2 pictures"] {
+        p.layout_mut(id).unwrap().add_at(LayoutContent::Image { picture: picture.clone() }, (0.0, 0.0, 0.1, 0.1));
+        assert!(warnings(&p).contains(&format!("layout page 'Layout1' {with} is not written")), "{}", warnings(&p));
+    }
+}

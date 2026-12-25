@@ -2182,6 +2182,7 @@ fn graph_context(graph_id: WindowId, layer: usize, tool: GraphTool) -> MenuConte
         layer,
         tool,
         curve: None,
+        layout: menus::LayoutMenu::default(),
         graph_pick: None,
         graph_paste: false,
         link_cells: false,

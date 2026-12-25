@@ -4,7 +4,8 @@
 //! A graph, worksheet or text being added waits for a click or a drag on the page, as in Origin.
 
 use crate::actions::Action;
-use argos_core::layout_page::LayoutContent;
+use crate::layout_clip;
+use argos_core::layout_page::{LayoutContent, LayoutPage, LayoutPicture};
 use argos_core::{Document, WindowId};
 use eframe::egui::{self, Color32, Pos2, Rect, Stroke, TextureHandle, TextureOptions, vec2};
 use std::collections::HashMap;
@@ -17,6 +18,12 @@ pub struct LayoutUi {
     /// Graph and worksheet pictures: (document revision, pixel width) they were drawn for, and the
     /// texture.
     pictures: HashMap<(usize, LayoutContent), ((u64, u32, u32), TextureHandle)>,
+    /// The picture files on the page (T823), read once and drawn at any size; `None` when a file is damaged.
+    images: Vec<(LayoutPicture, Option<TextureHandle>)>,
+    /// The page point clicked last with either button: Paste by its key puts things there (T823).
+    pub last_click: Option<(f64, f64)>,
+    /// The clipboard held something for Paste when the right-click menu was opened.
+    clip: bool,
     /// The selected item (T237 slice 2).
     pub selected: Option<usize>,
     /// An item being moved or resized: (index, resize, how far the pointer went in page fractions).
@@ -50,12 +57,7 @@ pub fn dragged(rect: (f64, f64, f64, f64), resize: bool, delta: (f64, f64)) -> (
 
 /// The rectangle (x, y, w, h in page fractions) text of `size` points takes when it is put at `at`:
 /// as Origin, its left end at the point and its first line centred on it (measured 2026-12-23).
-pub fn text_rect(
-    page: &argos_core::layout_page::LayoutPage,
-    text: &str,
-    size: u16,
-    at: (f64, f64),
-) -> (f64, f64, f64, f64) {
+pub fn text_rect(page: &LayoutPage, text: &str, size: u16, at: (f64, f64)) -> (f64, f64, f64, f64) {
     let (_, (w, h)) = argos_plot::layout_text_svg(text, size);
     let first = text.lines().next().unwrap_or_default();
     let (_, (_, first_h)) = argos_plot::layout_text_svg(first, size);
@@ -64,19 +66,51 @@ pub fn text_rect(
     (at.0 - pad / page.width_pt, at.1 - first_h / 2.0 / page.height_pt, w / page.width_pt, h / page.height_pt)
 }
 
+/// The size in points that a text, a table or a picture file (96 pixels to the inch) has by itself.
+pub fn natural_size(project: &argos_core::Project, content: &LayoutContent) -> Option<(f64, f64)> {
+    let shown = || argos_plot::layout_shown_text(project, content);
+    Some(match content {
+        LayoutContent::Text { size, .. } => argos_plot::layout_text_svg(&shown()?, *size).1,
+        LayoutContent::Table { size, .. } => argos_plot::layout_table_svg(&shown()?, *size).1,
+        LayoutContent::Image { picture } => (f64::from(picture.width_px) * 0.75, f64::from(picture.height_px) * 0.75),
+        _ => return None,
+    })
+}
+
+/// Where a text, a table or a picture goes with its top left corner at `at` (T823): a text as Origin puts it;
+/// a table or a picture that is too large is made smaller to fit two thirds of the page. Anything else is
+/// centred on the point, as Add Graph... and Add Worksheet... do for a click.
+pub fn natural_rect(
+    project: &argos_core::Project,
+    page: &LayoutPage,
+    content: &LayoutContent,
+    at: (f64, f64),
+) -> (f64, f64, f64, f64) {
+    match (content, natural_size(project, content)) {
+        (LayoutContent::Text { size, .. }, _) => {
+            let shown = argos_plot::layout_shown_text(project, content).unwrap_or_default();
+            text_rect(page, &shown, *size, at)
+        }
+        (_, Some(size_pt)) => page.picture_rect(at, size_pt),
+        _ => page.click_rect(at, argos_plot::layout_item_aspect(project, content)),
+    }
+}
+
 /// Where `content` goes for a click at `from`, or for a drag from `from` to `to`.
 fn placed_rect(
     project: &argos_core::Project,
-    page: &argos_core::layout_page::LayoutPage,
+    page: &LayoutPage,
     content: &LayoutContent,
     from: (f64, f64),
     to: Option<(f64, f64)>,
 ) -> (f64, f64, f64, f64) {
     let aspect = argos_plot::layout_item_aspect(project, content);
     match (content, to) {
-        (LayoutContent::Text { text, size }, _) => text_rect(page, text, *size, from),
+        // A text and a table have their own size.
+        (LayoutContent::Text { .. } | LayoutContent::Table { .. }, _) | (_, None) => {
+            natural_rect(project, page, content, from)
+        }
         (_, Some(to)) => page.drag_rect(from, to, aspect),
-        (_, None) => page.click_rect(from, aspect),
     }
 }
 
@@ -145,8 +179,30 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, id: WindowId, state: &mut LayoutU
             _ => base,
         }
     };
+    // A picture file is read once: a photo takes a moment, and dragging draws the page many times.
+    state.images.retain(|(p, _)| {
+        page.items.iter().any(|i| matches!(&i.content, LayoutContent::Image { picture } if picture == p))
+    });
     for (k, item) in page.items.iter().enumerate() {
         let r = screen(shown(k, item));
+        if item.holder {
+            paint_holder(&painter, r, &holder_name(doc.project(), &item.content));
+            continue;
+        }
+        if let LayoutContent::Image { picture } = &item.content {
+            let known = state.images.iter().position(|(p, _)| p == picture);
+            let at = known.unwrap_or_else(|| {
+                state.images.push((picture.clone(), picture_texture(ui.ctx(), picture)));
+                state.images.len() - 1
+            });
+            match &state.images[at].1 {
+                Some(tex) => {
+                    painter.image(tex.id(), r, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE);
+                }
+                None => paint_holder(&painter, r, "This picture cannot be read"),
+            }
+            continue;
+        }
         let content = (k, item.content.clone());
         let px = (r.width() * ppp).round().max(1.0) as u32;
         let py = (r.height() * ppp).round().max(1.0) as u32;
@@ -212,8 +268,8 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, id: WindowId, state: &mut LayoutU
         if let (Some(from), Some(to)) = (state.place_from, pointer) {
             // A graph takes only the drag's width, so only that must be more than a click.
             let long = |d: f64, side: f32| d.abs() as f32 * side > CLICK_SLOP;
-            let dragged = long(to.0 - from.0, rect.width())
-                && (matches!(content, LayoutContent::Graph { .. }) || long(to.1 - from.1, rect.height()));
+            let by_width = matches!(content, LayoutContent::Graph { .. } | LayoutContent::Image { .. });
+            let dragged = long(to.0 - from.0, rect.width()) && (by_width || long(to.1 - from.1, rect.height()));
             if dragged {
                 let outline = screen(placed_rect(doc.project(), page, &content, from, Some(to)));
                 painter.rect_stroke(outline, 0.0, Stroke::new(1.0_f32, Color32::BLACK), egui::StrokeKind::Inside);
@@ -250,15 +306,28 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, id: WindowId, state: &mut LayoutU
     {
         state.menu_on = hit(p).is_none().then(|| rect.contains(p));
         state.menu_at = rect.contains(p).then(|| fraction(p));
+        state.clip = state.menu_on.is_some() && layout_clip::has(&layout_clip::read(), doc.project());
+    }
+    if (response.clicked() || response.secondary_clicked())
+        && let Some(p) = response.interact_pointer_pos().filter(|p| rect.contains(*p))
+    {
+        state.last_click = Some(fraction(p));
     }
     if let Some(on_page) = state.menu_on {
-        let c = crate::graph_view::layout_context(id);
+        let mut c = crate::graph_view::layout_context(id);
+        c.layout.paste = state.clip;
+        c.layout.link = layout_clip::link(doc.project());
         let menu_at = state.menu_at;
         response.context_menu(|ui| {
             let before = actions.len();
             crate::menus::show_context(ui, &crate::menus::layout_context_menu(on_page), &c, actions);
             for action in &mut actions[before..] {
-                if let Action::LayoutText { index: None, at, .. } = action {
+                if let Action::LayoutText { index: None, at, .. }
+                | Action::LayoutTable { index: None, at, .. }
+                | Action::LayoutPaste { at, .. }
+                | Action::LayoutPasteLink { at, .. }
+                | Action::LayoutPickImage { at, .. } = action
+                {
                     *at = menu_at;
                 }
             }
@@ -277,6 +346,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, id: WindowId, state: &mut LayoutU
     {
         match page.items[k].content {
             LayoutContent::Text { .. } => actions.push(Action::LayoutText { layout: id, index: Some(k), at: None }),
+            LayoutContent::Table { .. } => actions.push(Action::LayoutTable { layout: id, index: Some(k), at: None }),
             LayoutContent::Shape { .. } => actions.push(Action::LayoutShape { layout: id, index: k }),
             _ => {}
         }
@@ -309,6 +379,44 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, id: WindowId, state: &mut LayoutU
         }
     }
     // Delete on the selected item is handled with the app's keys (`ArgosApp::shortcuts`).
+}
+
+/// A picture file as a texture, at most 2048 pixels wide and high; `None` when it cannot be read.
+fn picture_texture(ctx: &egui::Context, picture: &LayoutPicture) -> Option<TextureHandle> {
+    let most = ctx.input(|i| i.max_texture_side).min(2048) as f64;
+    let (w, h) = (f64::from(picture.width_px.max(1)), f64::from(picture.height_px.max(1)));
+    let k = (most / w.max(h)).min(1.0);
+    let raster = argos_plot::layout_picture_raster(picture, (w * k).round() as u32, (h * k).round() as u32).ok()?;
+    let image = egui::ColorImage::from_rgba_unmultiplied([raster.width as usize, raster.height as usize], &raster.rgba);
+    // Drawn small, a picture without smaller copies of itself would shimmer.
+    let options = TextureOptions { mipmap_mode: Some(egui::TextureFilter::Linear), ..TextureOptions::LINEAR };
+    Some(ctx.load_texture("layout-picture", image, options))
+}
+
+/// What a picture holder says it stands for.
+fn holder_name(project: &argos_core::Project, content: &LayoutContent) -> String {
+    let named = match content {
+        LayoutContent::Graph { graph } => project.graph(*graph).map(|g| g.name.clone()),
+        LayoutContent::Sheet { book, sheet } => {
+            project.workbook(*book).and_then(|b| b.sheets.get(*sheet).map(|s| format!("[{}]{}", b.name, s.name)))
+        }
+        _ => None,
+    };
+    named.unwrap_or_else(|| "Picture".to_string())
+}
+
+/// Layout > Set Picture Holder (T823): a grey frame with crossed lines and the name of what it stands for.
+fn paint_holder(painter: &egui::Painter, r: Rect, name: &str) {
+    let line = Stroke::new(1.0_f32, Color32::from_gray(150));
+    let painter = painter.with_clip_rect(r.expand(1.0).intersect(painter.clip_rect()));
+    painter.rect_filled(r, 0.0, Color32::from_gray(238));
+    painter.line_segment([r.left_top(), r.right_bottom()], line);
+    painter.line_segment([r.right_top(), r.left_bottom()], line);
+    painter.rect_stroke(r, 0.0, line, egui::StrokeKind::Inside);
+    let text = painter.layout_no_wrap(name.to_string(), egui::FontId::proportional(12.0), Color32::from_gray(60));
+    let at = Rect::from_center_size(r.center(), text.size());
+    painter.rect_filled(at.expand(3.0), 0.0, Color32::from_gray(238));
+    painter.galley(at.min, text, Color32::from_gray(60));
 }
 
 #[cfg(test)]

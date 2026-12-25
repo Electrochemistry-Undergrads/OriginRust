@@ -5,7 +5,7 @@ use crate::Rect;
 use crate::fonts::SystemFonts;
 use crate::scene::{LayerScene, Scene};
 use crate::{PlotError, Raster, RasterOptions, raster};
-use argos_core::layout_page::{LayoutContent, LayoutShape};
+use argos_core::layout_page::{LayoutContent, LayoutPicture, LayoutShape};
 use argos_core::{Color, Project, WindowId};
 
 /// The font of layout text (T237 slice 8).
@@ -14,12 +14,40 @@ const TEXT_FAMILY: &str = "Arial";
 /// Layout text as an SVG document and its natural size in points (T237 slices 8 and 10): laid out
 /// as a graph's free text label is, in Arial, black, at `size` points, so Origin's markup works
 /// (`\b()`, `\i()`, `\u()`, `\+()`, `\-()`, `\f:Font()`, `\c()` ...) and lines are 1.3 sizes
-/// apart; the box is the text's bounds with a margin of 0.3 size all round.
+/// apart; the box is the text's bounds with a margin of 0.3 size all round. `text` is the text as it
+/// is shown (see [`layout_shown_text`]).
 pub fn layout_text_svg(text: &str, size: u16) -> (String, (f64, f64)) {
+    let (items, view) = text_items(text, size, false);
+    items_svg(items, view)
+}
+
+/// A layout table (T823) as an SVG document and its natural size in points: drawn as a graph's table is,
+/// in Arial, black, at `size` points. The rows of `text` are its lines and tabs part the cells.
+pub fn layout_table_svg(text: &str, size: u16) -> (String, (f64, f64)) {
+    let (items, view) = text_items(text, size, true);
+    items_svg(items, view)
+}
+
+/// The text of a layout text or table with the worksheet cells it names replaced by their values (T823).
+pub fn layout_shown_text<'a>(project: &Project, content: &'a LayoutContent) -> Option<std::borrow::Cow<'a, str>> {
+    let table = matches!(content, LayoutContent::Table { .. });
+    content.text().map(|text| project.resolve_label_links(text, table))
+}
+
+/// What is drawn of a text or table and the rectangle it takes.
+fn text_items(text: &str, size: u16, table: bool) -> (Vec<crate::scene::Item>, Rect) {
     let s = f64::from(size.max(1));
     let font = argos_core::graph::Font::new(TEXT_FAMILY, s);
     let m = SystemFonts::shared();
     let mut items = Vec::new();
+    if table {
+        let label =
+            argos_core::graph::TextLabel { table: true, ..argos_core::graph::TextLabel::new(text, 0.0, 0.0, font) };
+        let r = crate::table::draw_table(&mut items, m, &label, Rect { x: 0.0, y: 0.0, w: 1.0, h: 1.0 });
+        // Room for the half of the outer lines' width that lies outside the grid.
+        let pad = 0.25;
+        return (items, Rect { x: r.x - pad, y: r.y - pad, w: r.w + 2.0 * pad, h: r.h + 2.0 * pad });
+    }
     crate::text::place_label(&mut items, m, text, &font, (0.0, 0.0), 0.0, &|_| None);
     let bounds = items
         .iter()
@@ -28,6 +56,10 @@ pub fn layout_text_svg(text: &str, size: u16) -> (String, (f64, f64)) {
         .unwrap_or(Rect { x: 0.0, y: -0.8 * s, w: s, h: s });
     let pad = 0.3 * s;
     let view = Rect { x: bounds.x - pad, y: bounds.y - pad, w: bounds.w.max(s) + 2.0 * pad, h: bounds.h + 2.0 * pad };
+    (items, view)
+}
+
+fn items_svg(items: Vec<crate::scene::Item>, view: Rect) -> (String, (f64, f64)) {
     let scene = Scene {
         width: view.w,
         height: view.h,
@@ -43,6 +75,51 @@ pub fn layout_text_svg(text: &str, size: u16) -> (String, (f64, f64)) {
         }],
     };
     (crate::svg::write_svg_view(&scene, view, 1.0), (view.w, view.h))
+}
+
+/// A text or table as it is drawn in a box of `size_pt` points: stretched with the box when it was typed;
+/// one that names worksheet cells can change its length at any time, so its box is given the shape of
+/// `size_pt` with the text at the top left, which then is made smaller to fit and never stretched (T823).
+/// Returns the SVG and the size of its view box in points.
+fn text_in_box(project: &Project, content: &LayoutContent, size_pt: (f64, f64)) -> Option<(String, (f64, f64))> {
+    let size = match content {
+        LayoutContent::Text { size, .. } | LayoutContent::Table { size, .. } => *size,
+        _ => return None,
+    };
+    let shown = layout_shown_text(project, content)?;
+    let linked = content.text().is_some_and(|t| *t != *shown);
+    let (items, mut view) = text_items(&shown, size, matches!(content, LayoutContent::Table { .. }));
+    if linked {
+        let shape = size_pt.0.max(0.1) / size_pt.1.max(0.1);
+        (view.w, view.h) = (view.w.max(view.h * shape), view.h.max(view.w / shape));
+    }
+    Some(items_svg(items, view))
+}
+
+/// A picture file drawn `width` x `height` pixels large, stretched to that shape. Each pixel is the mean of
+/// what it covers, so that a large photo stays smooth when it is drawn small.
+pub fn layout_picture_raster(picture: &LayoutPicture, width: u32, height: u32) -> Result<Raster, PlotError> {
+    let img = image::load_from_memory(&picture.file)
+        .map_err(|e| PlotError::Image(format!("a picture on the layout page cannot be read: {e}")))?;
+    let (width, height) = (width.max(1), height.max(1));
+    let rgba = if (img.width(), img.height()) == (width, height) {
+        img.into_rgba8()
+    } else {
+        img.resize_exact(width, height, image::imageops::FilterType::Triangle).into_rgba8()
+    };
+    Ok(Raster { width, height, rgba: rgba.into_raw() })
+}
+
+/// The picture file itself in an SVG document `size_pt` points large.
+fn picture_svg(picture: &LayoutPicture, size_pt: (f64, f64)) -> String {
+    let (w, h) = (size_pt.0.max(0.1), size_pt.1.max(0.1));
+    format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{w}pt\" height=\"{h}pt\" viewBox=\"0 0 {w} {h}\">\
+         <image x=\"0\" y=\"0\" width=\"{w}\" height=\"{h}\" preserveAspectRatio=\"none\" \
+         href=\"data:{};base64,{}\"/></svg>\n",
+        picture.media_type(),
+        argos_core::worksheet::encode_base64(&picture.file)
+    )
 }
 
 /// A drawn layout object as an SVG document `size_pt` points large (T237 slices 11 and 12): the
@@ -131,22 +208,32 @@ pub fn render_layout_item(
             let svg = crate::sheet::layout_sheet_svg(ws, size_pt);
             Some(raster::rasterise(&svg, px / size_pt.0.max(0.1), SystemFonts::shared()))
         }
-        LayoutContent::Text { text, size } => {
-            let (svg, (w, _)) = layout_text_svg(text, *size);
+        LayoutContent::Text { .. } | LayoutContent::Table { .. } => {
+            let (svg, (w, _)) = text_in_box(project, content, size_pt)?;
             Some(raster::rasterise(&svg, px / w.max(1.0), SystemFonts::shared()))
+        }
+        LayoutContent::Image { picture } => {
+            let height = (px * size_pt.1 / size_pt.0.max(1e-9)).round().clamp(1.0, 32_000.0) as u32;
+            Some(layout_picture_raster(picture, pixel_width, height))
         }
     }
 }
 
-/// The width / height a graph keeps when it is added to a layout page; `None` for what Origin
-/// gives a free rectangle (a worksheet, text, drawn objects) or when the graph is gone.
+/// The width / height a graph (or a picture, T823) keeps when it is added to a layout page; `None` for what Origin
+/// gives a free rectangle (a worksheet, text, drawn objects) and a table or when the graph is gone.
 pub fn layout_item_aspect(project: &Project, content: &LayoutContent) -> Option<f64> {
     match content {
         LayoutContent::Graph { graph } => {
             let g = project.graph(*graph)?;
             Some(g.page.width_pt / g.page.height_pt.max(1.0))
         }
-        LayoutContent::Sheet { .. } | LayoutContent::Text { .. } | LayoutContent::Shape { .. } => None,
+        LayoutContent::Image { picture } => {
+            Some(f64::from(picture.width_px.max(1)) / f64::from(picture.height_px.max(1)))
+        }
+        LayoutContent::Sheet { .. }
+        | LayoutContent::Text { .. }
+        | LayoutContent::Table { .. }
+        | LayoutContent::Shape { .. } => None,
     }
 }
 
@@ -234,7 +321,12 @@ pub fn render_layout_emf(project: &Project, layout: WindowId, dpi: f64) -> Resul
         .layout(layout)
         .ok_or_else(|| PlotError::Image(format!("there is no layout page with id {}", layout.0)))?;
     let r = render_layout_raster(project, layout, dpi)?;
-    Ok(crate::emf::write_emf_picture(page.width_pt, page.height_pt, &r))
+    Ok(picture_emf(&r, (page.width_pt, page.height_pt)))
+}
+
+/// The picture `r` as an Enhanced Metafile `size_pt` points large (Copy Page of a layout page, T823).
+pub fn picture_emf(r: &Raster, size_pt: (f64, f64)) -> Vec<u8> {
+    crate::emf::write_emf_picture(size_pt.0, size_pt.1, r)
 }
 
 /// The vector picture of what a layout item shows; `None` when it is gone.
@@ -249,7 +341,10 @@ fn item_svg(project: &Project, content: &LayoutContent, size_pt: (f64, f64)) -> 
             let ws = project.workbook(*book)?.sheets.get(*sheet)?;
             Some(Ok(crate::sheet::layout_sheet_svg(ws, size_pt)))
         }
-        LayoutContent::Text { text, size } => Some(Ok(layout_text_svg(text, *size).0)),
+        LayoutContent::Text { .. } | LayoutContent::Table { .. } => {
+            text_in_box(project, content, size_pt).map(|(svg, _)| Ok(svg))
+        }
+        LayoutContent::Image { picture } => Some(Ok(picture_svg(picture, size_pt))),
     }
 }
 
@@ -436,5 +531,104 @@ mod tests {
         assert!(svg.contains("<line x1=\"0\" y1=\"10\" x2=\"94\" y2=\"10\""), "the line stops at the head: {svg}");
         assert!(svg.contains("<polygon points=\"100,10 94,12.4 94,7.6\""), "{svg}");
         assert!(layout_shape_svg(&LayoutContent::Text { text: "x".into(), size: 9 }, (1.0, 1.0)).is_none());
+    }
+
+    /// A picture file of `w` x `h` pixels, the left half red and the right half blue.
+    fn two_colours(w: u32, h: u32, format: image::ImageFormat) -> LayoutPicture {
+        let img = image::RgbImage::from_fn(w, h, |x, _| image::Rgb(if x < w / 2 { [255, 0, 0] } else { [0, 0, 255] }));
+        let mut file = Vec::new();
+        img.write_to(&mut std::io::Cursor::new(&mut file), format).unwrap();
+        LayoutPicture { file: std::sync::Arc::new(file), width_px: w, height_px: h }
+    }
+
+    fn pixel(r: &Raster, x: f64, y: f64) -> [u8; 3] {
+        let k = ((y as u32 * r.width + x as u32) * 4) as usize;
+        [r.rgba[k], r.rgba[k + 1], r.rgba[k + 2]]
+    }
+
+    /// T823: a picture is drawn into every kind of export, stretched to its box; a picture holder is only
+    /// for the screen.
+    #[test]
+    fn a_picture_file_is_drawn_in_every_export() {
+        for format in [image::ImageFormat::Png, image::ImageFormat::Jpeg] {
+            let mut p = Project::new();
+            let id = p.add_layout();
+            let picture = two_colours(80, 40, format);
+            let content = LayoutContent::Image { picture: picture.clone() };
+            assert_eq!(layout_item_aspect(&p, &content), Some(2.0));
+            let page = p.layout_mut(id).unwrap();
+            page.add_at(content, (0.25, 0.25, 0.5, 0.25));
+            page.items[0].holder = true;
+            let red = |c: [u8; 3]| c[0] > 230 && c[1] < 40 && c[2] < 40;
+            let blue = |c: [u8; 3]| c[2] > 230 && c[0] < 40 && c[1] < 40;
+            // 768 x 576 pixels: the picture is at (192, 144), 384 x 144.
+            let r = render_layout_raster(&p, id, 72.0).unwrap();
+            assert!(red(pixel(&r, 200.0, 150.0)) && red(pixel(&r, 200.0, 282.0)), "{:?}", pixel(&r, 200.0, 150.0));
+            assert!(blue(pixel(&r, 570.0, 150.0)) && blue(pixel(&r, 570.0, 282.0)));
+            assert_eq!(pixel(&r, 200.0, 140.0), [255; 3], "nothing above it");
+            assert_eq!(pixel(&r, 200.0, 292.0), [255; 3], "nothing below it");
+            // The vector page holds the file itself, and draws the same.
+            let svg = render_layout_svg(&p, id).unwrap();
+            let file = argos_core::worksheet::encode_base64(&picture.file);
+            assert!(svg.contains(&format!("data:{};base64,{file}", picture.media_type())));
+            let drawn = raster::rasterise(&svg, 1.0, SystemFonts::shared()).unwrap();
+            assert!(red(pixel(&drawn, 200.0, 150.0)) && blue(pixel(&drawn, 570.0, 282.0)), "the SVG draws it");
+            let empty = {
+                let mut p = p.clone();
+                p.layout_mut(id).unwrap().items.clear();
+                render_layout_image(&p, id, "pdf", 72.0).unwrap()
+            };
+            let pdf = render_layout_image(&p, id, "pdf", 72.0).unwrap();
+            let has = |pdf: &[u8]| pdf.windows(9).any(|w| w == b"/Width 80");
+            assert!(has(&pdf) && !has(&empty), "the PDF has the picture");
+            assert_eq!(&render_layout_image(&p, id, "emf", 36.0).unwrap()[40..44], b" EMF");
+        }
+        // A damaged file gives an error and no panic.
+        let bad = LayoutPicture { file: std::sync::Arc::new(vec![1, 2, 3]), width_px: 5, height_px: 5 };
+        assert!(layout_picture_raster(&bad, 10, 10).is_err());
+    }
+
+    /// Fine black and white stripes drawn small become grey, not a pattern of stripes.
+    #[test]
+    fn a_large_picture_drawn_small_is_averaged() {
+        let img = image::RgbImage::from_fn(640, 64, |x, _| image::Rgb([if x % 2 == 0 { 0 } else { 255 }; 3]));
+        let mut file = Vec::new();
+        img.write_to(&mut std::io::Cursor::new(&mut file), image::ImageFormat::Png).unwrap();
+        let picture = LayoutPicture { file: std::sync::Arc::new(file), width_px: 640, height_px: 64 };
+        let r = layout_picture_raster(&picture, 37, 4).unwrap();
+        assert!(r.rgba.chunks(4).all(|p| (110..=145).contains(&p[0])), "{:?}", &r.rgba[..16]);
+    }
+
+    /// T823: a table is a grid with its cells' text; a text or table that names worksheet cells shows
+    /// their values, made smaller when they grow, never stretched.
+    #[test]
+    fn a_table_and_linked_cells_are_drawn() {
+        let mut p = Project::new();
+        let book = p.add_workbook("d");
+        let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.5, 2.5])).unwrap();
+        let link = p.label_link(y, 1).unwrap();
+        let (svg, (w, h)) = layout_table_svg("a\tb\nc\td", 10);
+        // Two columns of at least 2.5 sizes and a margin of 0.4 on each side, two rows of 1.6 sizes.
+        assert!((w - 66.5).abs() < 0.01 && (h - 32.5).abs() < 0.01, "{w} x {h}");
+        assert!(svg.contains(">a</text>") && svg.contains(">d</text>"), "{svg}");
+        let table = LayoutContent::Table { text: format!("x\t{link}"), size: 10 };
+        assert_eq!(layout_shown_text(&p, &table).unwrap(), "x\t2.5");
+        let svg = item_svg(&p, &table, (66.5, 16.5)).unwrap().unwrap();
+        assert!(svg.contains(">2.5</text>"), "{svg}");
+        // The same box when the cell's text is longer: the view box keeps the box's shape.
+        let shape = |svg: &str| {
+            let v = svg.split("viewBox=\"").nth(1).unwrap().split('"').next().unwrap();
+            let v: Vec<f64> = v.split(' ').map(|n| n.parse().unwrap()).collect();
+            (v[2] / v[3], v[2])
+        };
+        let (before, short) = shape(&svg);
+        assert!((before - 66.5 / 16.5).abs() < 0.01, "{before}");
+        let long = LayoutContent::Text { text: format!("{link} {link} {link} {link}"), size: 10 };
+        let (after, wide) = shape(&item_svg(&p, &long, (20.0, 16.5)).unwrap().unwrap());
+        assert!((after - 20.0 / 16.5).abs() < 0.01 && wide > short, "{after}");
+        // Typed text still takes the shape of its box.
+        let typed = LayoutContent::Text { text: "2.5 2.5 2.5".into(), size: 10 };
+        let (after, _) = shape(&item_svg(&p, &typed, (20.0, 16.5)).unwrap().unwrap());
+        assert!((after - 20.0 / 16.5).abs() > 0.5, "stretched: {after}");
     }
 }

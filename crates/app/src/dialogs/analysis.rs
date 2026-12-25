@@ -219,6 +219,8 @@ pub enum AnalysisKind {
     Western,
     /// Statistics > Survival Analysis > Kaplan-Meier Estimator (options in `multivariate_options.rs`).
     KaplanMeier,
+    /// Statistics > Survival Analysis > Weibull Fit (options in `multivariate_options.rs`).
+    WeibullFit,
     /// Statistics > Multivariate Analysis > K-Means Cluster Analysis (options in `multivariate_options.rs`).
     Kmeans,
     /// Statistics > Descriptive Statistics > Cross Tabulation.
@@ -383,6 +385,7 @@ impl AnalysisKind {
             AnalysisKind::QpcrCurve => "Standard Curve...",
             AnalysisKind::Western => "Western Blot Quantification...",
             AnalysisKind::KaplanMeier => "Kaplan-Meier Estimator...",
+            AnalysisKind::WeibullFit => "Weibull Fit...",
             AnalysisKind::Kmeans => "K-Means Cluster Analysis...",
             AnalysisKind::Crosstab => "Cross Tabulation...",
             AnalysisKind::GraphSummary => "Graphical Summary...",
@@ -506,6 +509,7 @@ impl AnalysisKind {
             "qpcrcurve" => AnalysisKind::QpcrCurve,
             "western" | "westernblot" => AnalysisKind::Western,
             "kaplanmeier" => AnalysisKind::KaplanMeier,
+            "weibullfit" => AnalysisKind::WeibullFit,
             "kmeans" => AnalysisKind::Kmeans,
             "crosstab" => AnalysisKind::Crosstab,
             "graphsummary" => AnalysisKind::GraphSummary,
@@ -2497,6 +2501,7 @@ impl AnalysisDialog {
             | AnalysisKind::QpcrCurve
             | AnalysisKind::Western
             | AnalysisKind::KaplanMeier
+            | AnalysisKind::WeibullFit
             | AnalysisKind::Kmeans => self.multi.tool(self.kind)?,
             AnalysisKind::AverageCurves => self.curves.average_tool(),
             AnalysisKind::Intersect => self.curves.intersect_tool(),
@@ -3834,6 +3839,7 @@ impl AnalysisDialog {
             | AnalysisKind::QpcrCurve
             | AnalysisKind::Western
             | AnalysisKind::KaplanMeier
+            | AnalysisKind::WeibullFit
             | AnalysisKind::Kmeans => self.multi.options(ui, self.kind),
             AnalysisKind::DiscreteFreq => {
                 let d = &mut self.discfreq;
@@ -4012,6 +4018,7 @@ impl AnalysisDialog {
             AnalysisKind::MedianTest => "mediantest",
             AnalysisKind::Friedman => "friedman",
             AnalysisKind::KaplanMeier => "kaplanmeier",
+            AnalysisKind::WeibullFit => "weibullfit",
             AnalysisKind::Kmeans => "kmeans",
             AnalysisKind::AverageCurves => "avecurves",
             AnalysisKind::Intersect => "intersect",
@@ -4153,6 +4160,9 @@ impl AnalysisDialog {
             AnalysisKind::QQPlot => "Plot the quantiles of a distribution against the ordered data",
             AnalysisKind::KaplanMeier => {
                 "Estimate the survival function of censored times, with quartiles, the mean and tests of groups"
+            }
+            AnalysisKind::WeibullFit => {
+                "Fit a Weibull distribution to censored times, with standard errors and limits of its parameters"
             }
             AnalysisKind::Kmeans => "Group the rows into a chosen number of clusters of similar values",
             AnalysisKind::Roc => "Judge how well a test variable separates the two states of a state column",
@@ -4336,6 +4346,9 @@ impl AnalysisDialog {
             }
             AnalysisKind::KaplanMeier => {
                 "The survival table, quartile and mean survival times and tests of groups in a new sheet, and a graph of the curves"
+            }
+            AnalysisKind::WeibullFit => {
+                "Intercept, scale, Weibull scale and shape with standard errors and limits in a new sheet, and graphs of the survival and hazard functions"
             }
             AnalysisKind::Kmeans => {
                 "Cluster centres, sizes and distances, the analysis of variance and the cluster of every row in a new sheet, and a scatter graph"

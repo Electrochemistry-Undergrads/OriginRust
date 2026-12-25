@@ -1527,13 +1527,29 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 y_component,
             })),
         ),
-        AnalyzeTool::Roc { target, positive, lower_is_positive, confidence, no_graph } => (
+        AnalyzeTool::Roc {
+            target,
+            positive,
+            lower_is_positive,
+            confidence,
+            cutpoint,
+            mark_cutpoint,
+            speed,
+            no_graph,
+        } => (
             target,
             Job::Tool(Tool::Roc(analysis::RocSpec {
                 positive,
                 higher_is_positive: !lower_is_positive,
                 confidence,
                 curve: !no_graph,
+                cut_rule: if cutpoint == "youden" {
+                    analysis::CutRule::Youden
+                } else {
+                    analysis::CutRule::EqualSensSpec
+                },
+                mark_cut_point: mark_cutpoint,
+                speed,
             })),
         ),
         AnalyzeTool::Qpcr { target, control, e_target, e_reference, e_references, confidence, no_graph } => (
@@ -2195,6 +2211,10 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             band,
             loglog,
             frequency,
+            one_minus,
+            hazard,
+            log_survival,
+            pairwise,
             no_graph,
         } => (
             target,
@@ -2209,6 +2229,21 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 curve: !no_graph,
                 band,
                 loglog,
+                frequency,
+                one_minus,
+                hazard,
+                log_survival,
+                pairwise,
+            })),
+        ),
+        AnalyzeTool::WeibullFit { target, censor, confidence, covariance, hazard, no_survival, frequency } => (
+            target,
+            Job::Tool(Tool::WeibullFit(analysis::WeibullFitSpec {
+                censor,
+                confidence,
+                covariance,
+                survival_plot: !no_survival,
+                hazard_plot: hazard,
                 frequency,
             })),
         ),

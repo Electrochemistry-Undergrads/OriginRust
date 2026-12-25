@@ -59,6 +59,7 @@ pub use argos_fit::multipeak::{FitBaseline, PeakBounds, PeakShape};
 
 pub use acf::AcfSpec;
 pub use anova_extras::{AnovaExtras, MAX_COMPARED_LEVELS};
+pub use argos_calc::CutRule;
 pub use argos_calc::Family as DistFamily;
 pub use argos_calc::PlotScores;
 pub use argos_calc::cox::PhTransform;
@@ -110,6 +111,7 @@ pub use timepivot::{PivotBy, PivotPeriod, PivotStat, TimePivotSpec};
 pub use wavelet::{
     CwtSpec, WaveletDecomposeSpec, WaveletDenoiseSpec, WaveletReconstructSpec, WaveletSmoothSpec, WaveletThresholdKind,
 };
+pub use weibullfit::WeibullFitSpec;
 pub use western::WesternSpec;
 pub use xyzarea::default_columns as xyz_default_columns;
 
@@ -1282,6 +1284,8 @@ pub enum Tool {
     /// Statistics > Survival Analysis > Cox Proportional Hazards (T408, `docs/spec/statistics.md` section 52):
     /// covariates, then the time and the censor column.
     Cox(CoxSpec),
+    /// Statistics > Survival Analysis > Weibull Fit (T797, `docs/spec/statistics.md` section 20.5): time and censor.
+    WeibullFit(WeibullFitSpec),
     /// Statistics > qPCR > Relative Quantification (T397, `docs/spec/statistics.md` section 50): group, target Ct and
     /// reference Ct columns.
     Qpcr(QpcrSpec),
@@ -1461,6 +1465,7 @@ impl Tool {
             Tool::Turnbull(_) => "Nonparametric analysis (arbitrary censoring)",
             Tool::LifeRegression(_) => "Life data regression",
             Tool::Cox(_) => "Cox proportional hazards",
+            Tool::WeibullFit(_) => "Weibull fit",
             Tool::Qpcr(_) => "qPCR relative quantification",
             Tool::QpcrCurve(_) => "qPCR standard curve",
             Tool::Western(_) => "Western blot quantification",
@@ -1567,6 +1572,7 @@ impl Tool {
             Tool::Turnbull(_) => "Turnbull",
             Tool::LifeRegression(_) => "LifeReg",
             Tool::Cox(_) => "Cox",
+            Tool::WeibullFit(_) => "WeibullFit",
             Tool::Qpcr(_) => "qPCR",
             Tool::QpcrCurve(_) => "qPCRCurve",
             Tool::Western(_) => "WesternBlot",
@@ -2958,6 +2964,7 @@ mod summary;
 mod survival;
 mod timepivot;
 mod wavelet;
+mod weibullfit;
 mod western;
 mod xyzarea;
 pub use acceptance::{AcceptanceOutput, AcceptanceSpec, acceptance_sampling};
@@ -3138,6 +3145,7 @@ impl Project {
                 | Tool::Turnbull(_)
                 | Tool::LifeRegression(_)
                 | Tool::Cox(_)
+                | Tool::WeibullFit(_)
                 | Tool::Qpcr(_)
                 | Tool::QpcrCurve(_)
                 | Tool::Western(_)
@@ -3447,6 +3455,14 @@ impl Project {
                 notes = out.notes;
                 xy_graph = out.graph;
             }
+            Tool::WeibullFit(spec) => {
+                let out = weibullfit::run(spec, sheet, &request.columns, request.rows)?;
+                table = out.table;
+                on_sheet = out.on_sheet;
+                notes = out.notes;
+                xy_graph = out.graph;
+                more_xy_graphs = out.more_graphs;
+            }
             Tool::LifeRegression(spec) => {
                 let out = lifedist::run_regression(spec, sheet, &request.columns, request.rows)?;
                 table = out.table;
@@ -3483,6 +3499,7 @@ impl Project {
                 on_sheet = out.on_sheet;
                 notes = out.notes;
                 xy_graph = out.graph;
+                more_xy_graphs = out.more_graphs;
             }
             Tool::GraphSummary(spec) => {
                 let out = summary::run(spec, sheet, &request.columns, request.rows)?;

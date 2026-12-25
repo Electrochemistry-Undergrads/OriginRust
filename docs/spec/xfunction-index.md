@@ -340,7 +340,7 @@ How to read the table: Origin groups the folders as Data Exploration, Data Manip
 | plotpClamp | Import and Export | Plot-type creation helper | P2 |
 | reimport2 | Import and Export | Re-import current file | P1 |
 | word2ogw | Import and Export | Worksheet or column manipulation helper | P2 |
-| avecurves | Mathematics | Average/concatenate several curves (Argos: Average Multiple Curves, measured 2026-11-13, T325 and T729, `analysis-curve-math.md` section 4) | P1 |
+| avecurves | Mathematics | Average/concatenate several curves (Argos: Average/Merge Multiple Curves, measured 2026-11-13, T325 and T729, `analysis-curve-math.md` section 4) | P1 |
 | averagexy | Mathematics | Average or concatenate multiple XY curves with common X options | P1 |
 | bspline | Mathematics | Cubic B-spline (smoothing) interpolation at supplied X values | P2 |
 | cnormalize | Mathematics | Normalize several curves one by one (adds reference-plot and picked-point options) | P1 |
@@ -355,7 +355,7 @@ How to read the table: Origin groups the folders as Data Exploration, Data Manip
 | interp1xy | Mathematics | Resample an XY curve onto an evenly spaced X grid by interpolation/extrapolation | P0 |
 | interp2 | Mathematics | Fitting or interpolation helper | P2 |
 | interp3 | Mathematics | Fitting or interpolation helper | P2 |
-| interpxyz | Mathematics | Fitting or interpolation helper | P2 |
+| interpxyz | Mathematics | Trace interpolation of XYZ data (Argos: XYZ Trace Interpolation, `analysis-tools.md` 16.1) | P2 |
 | intersect | Mathematics | Intersections of two curves (Argos: Intersect, measured 2026-11-13, T322 and T722, `analysis-curve-math.md` section 4) | P1 |
 | marea | Mathematics | Matrix operation | P2 |
 | mathtool | Mathematics | Add/subtract/multiply/divide/power a curve with a constant or another curve | P0 |

@@ -1,5 +1,6 @@
 //! Repeated measures ANOVA, one-way and two-way with every factor repeated (Origin 2016's Statistics > ANOVA >
-//! One-Way and Two-Way Repeated Measures ANOVA; see `docs/spec/statistics.md` section 26).
+//! One-Way and Two-Way Repeated Measures ANOVA; see `docs/spec/statistics.md` section 26). The two-way design with
+//! one between-subjects factor is in [`crate::rmmixed`].
 //!
 //! Each subject gives one number per cell of the design. Every within effect is tested on the subject's
 //! scores of its orthonormal contrasts: with `d` degrees of freedom the effect's sum of squares is `n` times
@@ -9,6 +10,7 @@
 //! The between-subjects part is the intercept and the subjects.
 
 use crate::anova::{Comparison, MeansComparison, compare_means, compare_to_control};
+use crate::rmmixed::{PairIn, all_pairs, compare_pairs};
 use crate::util::{centred, rounding_ss};
 use nalgebra::{DMatrix, DVector};
 use statrs::distribution::{ChiSquared, ContinuousCDF, FisherSnedecor, StudentsT};
@@ -95,8 +97,10 @@ pub struct Sphericity {
     pub lower_bound: f64,
 }
 
-/// The multivariate tests of an effect, from the eigenvalue of the one-sample Hotelling problem. All four share
-/// one F with `df` and `df_error` degrees of freedom.
+/// The multivariate tests of an effect, from the eigenvalues of its hypothesis against its error matrix. With one
+/// eigenvalue (every effect except the interaction of a mixed design with three or more groups and three or more
+/// repeated levels) all four share one exact F, `f` with `df` and `df_error` degrees of freedom. With more, each
+/// statistic has its own F approximation in `each` and `f`, `df`, `df_error`, `p` are Wilks' lambda's.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Multivariate {
     pub pillai: f64,
@@ -107,6 +111,29 @@ pub struct Multivariate {
     pub df: f64,
     pub df_error: f64,
     pub p: f64,
+    /// The F test of each statistic, in the order Pillai, Wilks, Hotelling, Roy.
+    pub each: [MultivariateF; 4],
+}
+
+/// The F (approximation) of one multivariate statistic.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MultivariateF {
+    pub f: f64,
+    pub df: f64,
+    pub df_error: f64,
+    pub p: f64,
+}
+
+impl Multivariate {
+    /// Name, value and F test of the four statistics, in Origin's order.
+    pub fn tests(&self) -> [(&'static str, f64, MultivariateF); 4] {
+        [
+            ("Pillai's Trace", self.pillai, self.each[0]),
+            ("Wilks' Lambda", self.wilks, self.each[1]),
+            ("Hotelling's Trace", self.hotelling, self.each[2]),
+            ("Roy's Largest Root", self.roy, self.each[3]),
+        ]
+    }
 }
 
 /// The result for one within effect.
@@ -151,10 +178,13 @@ pub struct RmAnova {
     pub effects: Vec<RmEffect>,
     pub intercept: RmBetween,
     pub subjects: RmBetween,
+    /// The within-subjects error mean square of all the effects together (factors and interaction, in or out of
+    /// the model), with which the two-way means comparisons are made.
+    pooled_ms_error: f64,
     data: Vec<Vec<f64>>,
 }
 
-fn f_upper(f: f64, d1: f64, d2: f64) -> f64 {
+pub(crate) fn f_upper(f: f64, d1: f64, d2: f64) -> f64 {
     if f.is_nan() || d1 <= 0.0 || d2 <= 0.0 {
         return f64::NAN;
     }
@@ -165,7 +195,7 @@ fn f_upper(f: f64, d1: f64, d2: f64) -> f64 {
 }
 
 /// The orthonormal (Helmert) contrasts of `k` levels, `k - 1` rows.
-fn helmert(k: usize) -> DMatrix<f64> {
+pub(crate) fn helmert(k: usize) -> DMatrix<f64> {
     DMatrix::from_fn(k - 1, k, |r, c| {
         let i = (r + 1) as f64;
         let scale = 1.0 / (i * (i + 1.0)).sqrt();
@@ -226,7 +256,17 @@ pub fn rm_anova(data: &[Vec<f64>], levels: &[usize], interaction: bool) -> Resul
         _ if interaction => vec![RmTerm::A, RmTerm::B, RmTerm::Ab],
         _ => vec![RmTerm::A, RmTerm::B],
     };
-    let effects = terms.into_iter().map(|t| effect(t, &y, levels, noise)).collect();
+    let effects: Vec<RmEffect> = terms.into_iter().map(|t| effect(t, &y, levels, noise)).collect();
+    let pooled_ms_error = if levels.len() == 2 {
+        let mut errors: Vec<(f64, f64)> = effects.iter().map(|e| (e.ss_error, e.rows[0].df_error)).collect();
+        if !interaction {
+            let e = effect(RmTerm::Ab, &y, levels, noise);
+            errors.push((e.ss_error, e.rows[0].df_error));
+        }
+        errors.iter().map(|e| e.0).sum::<f64>() / errors.iter().map(|e| e.1).sum::<f64>()
+    } else {
+        effects.first().map_or(f64::NAN, |e| e.rows[0].mean_sq_error)
+    };
 
     let grand = crate::util::mean(&all);
     let about = centred(&all);
@@ -245,6 +285,7 @@ pub fn rm_anova(data: &[Vec<f64>], levels: &[usize], interaction: bool) -> Resul
         effects,
         intercept: RmBetween { ss: ss_int, df: 1.0, mean_sq: ss_int, f: f_int, p: f_upper(f_int, 1.0, df_subjects) },
         subjects: RmBetween { ss: ss_subjects, df: df_subjects, mean_sq: ms_subjects, f: f64::NAN, p: f64::NAN },
+        pooled_ms_error,
         data: data.to_vec(),
     })
 }
@@ -255,7 +296,6 @@ fn effect(term: RmTerm, y: &DMatrix<f64>, levels: &[usize], noise: f64) -> RmEff
     let nf = n as f64;
     let w = contrasts(term, levels);
     let d = w.nrows();
-    let df = d as f64;
     let scores = y * w.transpose();
     let mean: Vec<f64> = (0..d).map(|j| scores.column(j).sum() / nf).collect();
     let ss: f64 = nf * mean.iter().map(|m| m * m).sum::<f64>();
@@ -266,17 +306,33 @@ fn effect(term: RmTerm, y: &DMatrix<f64>, levels: &[usize], noise: f64) -> RmEff
         s.fill(0.0);
     }
     let ss_error = (nf - 1.0) * s.trace();
-    let df_error = (nf - 1.0) * df;
+    let sphericity = sphericity(&s, n, 1);
+    let multivariate = multivariate(&s, &mean, nf, n - 1);
+    within_effect(term, d, ss, d, ss_error, (n - 1) * d, sphericity, multivariate)
+}
+
+/// The rows of a within effect with `d` contrasts and `df` degrees of freedom (`d` times the number of
+/// hypotheses) under the four ways of treating sphericity.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn within_effect(
+    term: RmTerm,
+    d: usize,
+    ss: f64,
+    df: usize,
+    ss_error: f64,
+    df_error: usize,
+    sphericity: Option<Sphericity>,
+    multivariate: Option<Multivariate>,
+) -> RmEffect {
+    let (contrasts, df, df_error) = (d as f64, df as f64, df_error as f64);
     let ms = ss / df;
     let ms_error = ss_error / df_error;
     let f = if ms_error == 0.0 { if ms == 0.0 { f64::NAN } else { f64::INFINITY } } else { ms / ms_error };
-
-    let sphericity = sphericity(&s, n);
     let eps = |c: Correction| match c {
         Correction::Assumed => 1.0,
         Correction::GreenhouseGeisser => sphericity.map_or(1.0, |s| s.greenhouse_geisser),
         Correction::HuynhFeldt => sphericity.map_or(1.0, |s| s.huynh_feldt),
-        Correction::LowerBound => 1.0 / df,
+        Correction::LowerBound => 1.0 / contrasts,
     };
     let rows = Correction::ALL.map(|c| {
         let e = eps(c);
@@ -291,7 +347,7 @@ fn effect(term: RmTerm, y: &DMatrix<f64>, levels: &[usize], noise: f64) -> RmEff
             p: f_upper(f, d1, d2),
         }
     });
-    RmEffect { term, ss, ss_error, rows, sphericity, multivariate: multivariate(&s, &mean, n) }
+    RmEffect { term, ss, ss_error, rows, sphericity, multivariate }
 }
 
 /// True when a covariance matrix with these eigenvalues has no inverse beyond rounding.
@@ -299,13 +355,16 @@ fn singular(roots: &DVector<f64>) -> bool {
     roots.min() <= 1e-12 * roots.max()
 }
 
-/// Mauchly's test and the epsilons from the covariance matrix `s` of the orthonormal contrast scores.
-fn sphericity(s: &DMatrix<f64>, n: usize) -> Option<Sphericity> {
+/// Mauchly's test and the epsilons from the covariance matrix `s` of the orthonormal contrast scores of `n`
+/// subjects, `rank` being the number of between-subjects parameters taken out of them (1 without a between factor,
+/// the number of groups with one).
+pub(crate) fn sphericity(s: &DMatrix<f64>, n: usize, rank: usize) -> Option<Sphericity> {
     let d = s.nrows();
     if d < 2 {
         return None;
     }
     let (df, nf) = (d as f64, n as f64);
+    let error_df = n.saturating_sub(rank);
     let tr = s.trace();
     let tr2 = (s * s).trace();
     if tr.is_nan() || tr2.is_nan() || tr <= 0.0 || tr2 <= 0.0 {
@@ -313,19 +372,19 @@ fn sphericity(s: &DMatrix<f64>, n: usize) -> Option<Sphericity> {
     }
     // Mauchly's W itself may be tiny with many levels; a singular covariance shows in its eigenvalues.
     let roots = s.clone().symmetric_eigenvalues();
-    let ln_w = if n > d && !singular(&roots) {
+    let ln_w = if error_df >= d && !singular(&roots) {
         (roots.iter().map(|v| v.ln()).sum::<f64>() - df * (tr / df).ln()).min(0.0)
     } else {
         f64::NAN
     };
     let w = ln_w.exp();
-    let chi_sq = -(nf - 1.0 - (2.0 * df * df + df + 2.0) / (6.0 * df)) * ln_w;
+    let chi_sq = -(error_df as f64 - (2.0 * df * df + df + 2.0) / (6.0 * df)) * ln_w;
     let chi_df = df * (df + 1.0) / 2.0 - 1.0;
     let p =
         ChiSquared::new(chi_df).map_or(f64::NAN, |c| if chi_sq.is_nan() { f64::NAN } else { c.sf(chi_sq.max(0.0)) });
     let gg = (tr * tr / (df * tr2)).clamp(1.0 / df, 1.0);
-    let hf_den = df * (nf - 1.0 - df * gg);
-    let hf = if n == 2 {
+    let hf_den = df * (error_df as f64 - df * gg);
+    let hf = if error_df < 2 {
         f64::NAN // 0 / 0: two subjects say nothing about it
     } else if hf_den > 0.0 {
         ((nf * df * gg - 2.0) / hf_den).min(1.0)
@@ -335,23 +394,22 @@ fn sphericity(s: &DMatrix<f64>, n: usize) -> Option<Sphericity> {
     Some(Sphericity { w, chi_sq, df: chi_df, p, greenhouse_geisser: gg, huynh_feldt: hf, lower_bound: 1.0 / df })
 }
 
-/// Pillai's trace, Wilks' lambda, Hotelling's trace and Roy's root of the effect: the one-sample Hotelling
-/// problem of the scores (a single non-zero eigenvalue `T^2 / (n - 1)`). None with too few subjects or a singular
-/// covariance.
-fn multivariate(s: &DMatrix<f64>, mean: &[f64], n: usize) -> Option<Multivariate> {
+/// The multivariate tests of an effect with one hypothesis: `mean` is the mean contrast score, `weight` what
+/// multiplies its outer product into the hypothesis matrix (the number of subjects), `s` the error covariance on `v`
+/// degrees of freedom. There is one non-zero eigenvalue `weight mean' s^-1 mean / v` and the F is exact. None with
+/// too few subjects or a singular covariance.
+pub(crate) fn multivariate(s: &DMatrix<f64>, mean: &[f64], weight: f64, v: usize) -> Option<Multivariate> {
     let d = s.nrows();
-    if n <= d {
-        return None;
-    }
-    if singular(&s.clone().symmetric_eigenvalues()) {
+    if v < d || singular(&s.clone().symmetric_eigenvalues()) {
         return None;
     }
     let inv = s.clone().try_inverse()?;
     let m = DMatrix::from_column_slice(d, 1, mean);
-    let t2 = n as f64 * (m.transpose() * inv * &m)[(0, 0)];
-    let lambda = t2 / (n as f64 - 1.0);
-    let (df, df_error) = (d as f64, (n - d) as f64);
+    let t2 = weight * (m.transpose() * inv * &m)[(0, 0)];
+    let lambda = t2 / v as f64;
+    let (df, df_error) = (d as f64, (v - d + 1) as f64);
     let f = df_error / df * lambda;
+    let one = MultivariateF { f, df, df_error, p: f_upper(f, df, df_error) };
     Some(Multivariate {
         pillai: lambda / (1.0 + lambda),
         wilks: 1.0 / (1.0 + lambda),
@@ -360,7 +418,56 @@ fn multivariate(s: &DMatrix<f64>, mean: &[f64], n: usize) -> Option<Multivariate
         f,
         df,
         df_error,
-        p: f_upper(f, df, df_error),
+        p: one.p,
+        each: [one; 4],
+    })
+}
+
+/// The multivariate tests of a hypothesis matrix `h` with `q` degrees of freedom against the error matrix
+/// `e` with `v`: Pillai's, Wilks' (Rao's F) and Hotelling-Lawley's approximations and Roy's upper bound, as in
+/// the usual textbooks and packages. With one non-zero eigenvalue all of them are the same exact F.
+pub(crate) fn multivariate_general(h: &DMatrix<f64>, e: &DMatrix<f64>, q: usize, v: usize) -> Option<Multivariate> {
+    let d = e.nrows();
+    if v < d || singular(&e.clone().symmetric_eigenvalues()) {
+        return None;
+    }
+    let l = e.clone().cholesky()?.l();
+    let li = l.try_inverse()?;
+    let roots = (&li * h * li.transpose()).symmetric_eigenvalues();
+    let s = d.min(q);
+    let mut roots: Vec<f64> = roots.iter().map(|&x| x.max(0.0)).collect();
+    roots.sort_by(|a, b| b.total_cmp(a));
+    roots.truncate(s);
+    let pillai: f64 = roots.iter().map(|x| x / (1.0 + x)).sum();
+    let ln_wilks: f64 = -roots.iter().map(|x| x.ln_1p()).sum::<f64>();
+    let wilks = ln_wilks.exp();
+    let hotelling: f64 = roots.iter().sum();
+    let roy = roots.first().copied().unwrap_or(0.0);
+    let (df, qf, vf, sf) = (d as f64, q as f64, v as f64, s as f64);
+    let test = |f: f64, d1: f64, d2: f64| MultivariateF { f, df: d1, df_error: d2, p: f_upper(f, d1, d2) };
+    let m = ((df - qf).abs() - 1.0) / 2.0;
+    let n = (vf - df - 1.0) / 2.0;
+    let base = 2.0 * m + sf + 1.0;
+    let pillai_f = test((2.0 * n + sf + 1.0) / base * pillai / (sf - pillai), sf * base, sf * (2.0 * n + sf + 1.0));
+    let t = if df * df + qf * qf > 5.0 { ((df * df * qf * qf - 4.0) / (df * df + qf * qf - 5.0)).sqrt() } else { 1.0 };
+    let r = vf - (df - qf + 1.0) / 2.0;
+    let u = (df * qf - 2.0) / 4.0;
+    let d2 = r * t - 2.0 * u;
+    let wilks_f = test((-ln_wilks / t).exp_m1() * d2 / (df * qf), df * qf, d2);
+    let hd2 = 2.0 * (sf * n + 1.0);
+    let hotelling_f = test(hd2 * hotelling / (sf * sf * base), sf * base, hd2);
+    let big = df.max(qf);
+    let roy_f = test(roy * (vf - big + qf) / big, big, vf - big + qf);
+    Some(Multivariate {
+        pillai,
+        wilks,
+        hotelling,
+        roy,
+        f: wilks_f.f,
+        df: wilks_f.df,
+        df_error: wilks_f.df_error,
+        p: wilks_f.p,
+        each: [pillai_f, wilks_f, hotelling_f, roy_f],
     })
 }
 
@@ -407,6 +514,49 @@ impl RmAnova {
                 RmLevel { mean, se, lcl: mean - t * se, ucl: mean + t * se }
             })
             .collect()
+    }
+
+    /// Pairwise comparisons of the levels of factor A or B of a two-way design, with the error mean square of all
+    /// the within-subjects error terms together and the degrees of freedom of the factor's own error (both as in
+    /// the tables OriginLab prints). The pairs and signs are those of [`RmAnova::compare`]; Dunnett's test is not
+    /// offered. Returns the degrees of freedom and the pairs.
+    pub fn compare_factor(&self, term: RmTerm, method: MeansComparison, alpha: f64) -> (f64, Vec<Comparison>) {
+        let Some(e) = self.effect(term).filter(|_| self.levels.len() == 2 && term != RmTerm::Ab) else {
+            return (f64::NAN, Vec::new());
+        };
+        let df = e.rows[0].df_error;
+        let k = self.level_count(term);
+        let each = self.levels.iter().product::<usize>() / k * self.n;
+        let means: Vec<f64> = self.level_stats(term, alpha).iter().map(|l| l.mean).collect();
+        let pairs = all_pairs(k, |i, j| PairIn::new(i, j, &means, self.pooled_ms_error, each, each));
+        (df, compare_pairs(&pairs, df, k, k * (k - 1) / 2, method, alpha))
+    }
+
+    /// The levels of one factor (`term` A or B) compared within level `at` of the other one, in the model with the
+    /// interaction. The family of the single-step methods is all pairs of cells, as in the printed table; the pairs
+    /// are numbered by level of `term`. Returns the degrees of freedom (those of the interaction's error) and
+    /// the pairs.
+    pub fn compare_cells(
+        &self,
+        term: RmTerm,
+        at: usize,
+        method: MeansComparison,
+        alpha: f64,
+    ) -> (f64, Vec<Comparison>) {
+        let Some(e) = self.effect(RmTerm::Ab).filter(|_| term != RmTerm::Ab) else {
+            return (f64::NAN, Vec::new());
+        };
+        let (a, b) = (self.levels[0], self.levels[1]);
+        let cells: Vec<f64> = self.level_stats(RmTerm::Ab, alpha).iter().map(|l| l.mean).collect();
+        let means: Vec<f64> = match term {
+            RmTerm::A if at < b => (0..a).map(|i| cells[i * b + at]).collect(),
+            RmTerm::B if at < a => cells[at * b..(at + 1) * b].to_vec(),
+            _ => return (f64::NAN, Vec::new()),
+        };
+        let df = e.rows[0].df_error;
+        let pairs = all_pairs(means.len(), |i, j| PairIn::new(i, j, &means, self.pooled_ms_error, self.n, self.n));
+        let k = a * b;
+        (df, compare_pairs(&pairs, df, k, k * (k - 1) / 2, method, alpha))
     }
 
     /// Pairwise comparisons of the level means of a one-way design: the error mean square of the table

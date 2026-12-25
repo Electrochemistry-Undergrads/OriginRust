@@ -87,6 +87,7 @@ pub mod rarechart;
 pub mod reducegroup;
 pub mod risetime;
 pub mod rmanova;
+pub mod rmmixed;
 pub mod roc;
 pub mod sankey;
 pub mod signal;
@@ -214,9 +215,10 @@ pub use reducegroup::{
     GROUP_AUTO_POINTS, GroupDivide, GroupMethod, GroupReduceOptions, GroupReduced, MergedX, MergedY, reduce_by_group,
 };
 pub use rmanova::{
-    Correction as RmCorrection, Multivariate as RmMultivariate, RmAnova, RmBetween, RmEffect, RmError, RmLevel, RmRow,
-    RmTerm, Sphericity as RmSphericity, rm_anova,
+    Correction as RmCorrection, Multivariate as RmMultivariate, MultivariateF as RmMultivariateF, RmAnova, RmBetween,
+    RmEffect, RmError, RmLevel, RmRow, RmTerm, Sphericity as RmSphericity, rm_anova,
 };
+pub use rmmixed::{RmMixed, RmVaries, rm_anova_mixed};
 pub use roc::{CutRule, Roc, RocError, RocOptions, RocPoint, roc};
 pub use signal::{convolve, correlate, deconvolve, hilbert};
 pub use smooth::{Boundary, LocalSpan, SmoothMethod, SmoothOptions, smooth, smooth_xy};

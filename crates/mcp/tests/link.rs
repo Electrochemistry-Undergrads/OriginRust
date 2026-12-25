@@ -818,7 +818,9 @@ fn turning_the_link_off_with_clients_connected_is_prompt_and_leaves_no_files() {
         let who = a.assistant();
         who.init();
         // A call is queued, a second client is connected and never reads, a third has not said hello.
+        a.exec.hold();
         who.request(2, "list_contents", json!({}));
+        eventually("call 2 to wait in Argos", || a.exec.held_queued() == 1);
         let idle = raw(&dir, vec![]).unwrap();
         let info = discovery::probe(&dir, Duration::from_secs(1)).unwrap();
         let _half = Stream::connect(&info.endpoint).unwrap();

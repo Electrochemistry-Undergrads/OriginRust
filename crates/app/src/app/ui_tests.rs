@@ -21,6 +21,7 @@ mod cell_format_lifetime;
 mod cell_notes;
 mod cell_wrap;
 mod color_scale;
+mod column_functions;
 mod comparison_plot;
 mod cond_format;
 mod custom_color_palette;

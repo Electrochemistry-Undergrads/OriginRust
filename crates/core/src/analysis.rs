@@ -855,20 +855,37 @@ impl Default for ThreeWayAnovaSpec {
     }
 }
 
+/// Which pairs of cells the two-way means comparisons list (the "Interaction Comparison Type" of Origin's dialog).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum RmCellComparison {
+    /// The levels of B within each level of A.
+    BWithinA,
+    /// The levels of A within each level of B.
+    AWithinB,
+    #[default]
+    Both,
+}
+
 /// What [`Tool::RmAnova`] does (Origin's One-Way and Two-Way Repeated Measures ANOVA) on indexed data: the chosen
 /// columns are the level column(s) (one for the one-way design, factor A and factor B for the two-way design), the
-/// data and the subject of each row, in this order. Every subject needs one number in every cell. The Raw layout,
-/// the plots and the Output tab of Origin's dialogs are not built.
+/// data and the subject of each row, in this order. Every subject needs one number in every cell (with a
+/// between-subjects factor: in every level of the repeated one). The Raw layout, the plots and the Output tab of
+/// Origin's dialogs are not built.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RmAnovaSpec {
     /// Two repeated factors (columns A, B, data, subject) instead of one (factor, data, subject).
     pub two_way: bool,
     /// The A*B interaction of the two-way design (Origin's "Interactions" box, off by default).
     pub interaction: bool,
+    /// The factor of the two-way design that is not repeated (its "Repeat" box unticked): [`RmTerm::A`] or
+    /// [`RmTerm::B`]. None: both are repeated.
+    pub between: Option<RmTerm>,
     /// Descriptive statistics of the levels of A, of B (two-way) and of the A*B cells (two-way, with the interaction).
     pub descriptive: Vec<RmTerm>,
-    /// Means comparison methods of the one-way design (the eight of Origin's dialog, Dunnett among them).
+    /// Means comparison methods (the eight of Origin's dialog; Dunnett only in the one-way design).
     pub comparisons: Vec<MeansComparison>,
+    /// The pairs of cells the two-way comparisons list when the interaction is in the model.
+    pub cell_comparison: RmCellComparison,
     /// Dunnett's control level, counted from 0 in the order the levels first appear in the data; ignored by the
     /// other methods.
     pub control: usize,
@@ -884,6 +901,8 @@ impl RmAnovaSpec {
         RmAnovaSpec {
             two_way,
             interaction: false,
+            between: None,
+            cell_comparison: RmCellComparison::Both,
             descriptive: if two_way { vec![RmTerm::A, RmTerm::B] } else { vec![RmTerm::A] },
             comparisons: if two_way { Vec::new() } else { vec![MeansComparison::Tukey] },
             control: 0,
@@ -3012,6 +3031,7 @@ mod quantreg;
 mod rarechart;
 mod reducegroup;
 mod rmanova;
+mod rmmixed;
 mod roc;
 mod row_ttest;
 mod simsurface;

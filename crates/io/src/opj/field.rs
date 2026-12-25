@@ -12,6 +12,23 @@ use std::collections::HashMap;
 /// Plot types: a heat map of worksheet cells, a contour of X, Y and Z columns.
 pub(super) const HEAT_MAP: u8 = 105;
 pub(super) const XYZ_CONTOUR: u8 = 243;
+/// Plots of a matrix: a colour map (contour, heat map, gray map) and an image.
+pub(super) const MATRIX_MAP: u8 = 226;
+pub(super) const MATRIX_IMAGE: u8 = 220;
+/// Bits of the byte of a matrix colour map that say what it looks like.
+pub(super) const MAP_FLAGS_AT: usize = 0x13;
+pub(super) const MAP_CELLS: u8 = 0x02;
+pub(super) const MAP_NO_FILL: u8 = 0x20;
+
+/// A matrix sheet as graphs see it: the place of its book and of the sheet in it, and the range of its numbers.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct MatrixData {
+    pub book: usize,
+    pub sheet: usize,
+    pub range: (f64, f64),
+    /// The long name of the numbers.
+    pub title: String,
+}
 
 /// An object of the project that names blocks of cells: the sheets they are on and each block with its name.
 #[derive(Clone, Debug, PartialEq)]
@@ -90,6 +107,8 @@ pub(crate) struct Extras {
     pub texts: HashMap<usize, Vec<String>>,
     /// The X column of each column.
     pub x_of: HashMap<ColumnId, ColumnId>,
+    /// The matrix sheet by the position of its data set.
+    pub matrices: HashMap<usize, MatrixData>,
 }
 
 impl Extras {
@@ -145,13 +164,16 @@ impl Extras {
     }
 }
 
-/// Bytes of a level record: the fill colour, the colour of its line, the value and more.
+/// Bytes of a level record: the fill colour, the colour of its line, the value and more. An `.opju` says the length;
+/// in an `.opj` the records are shorter and follow the "no value" at once.
 const LEVEL_LEN: usize = 64;
+const OPJ_LEVEL_LEN: usize = 56;
 /// The missing value that stands in front of the list of levels, 40 bytes after the start of the scale.
 const MISSING_BYTES: [u8; 8] = [0x0E, 0x2C, 0x13, 0x1C, 0xFE, 0x74, 0xAA, 0x81];
 const SCALE_LEN: usize = 40;
 /// Where the number of bands is, before the scale.
 const BANDS_BEFORE: usize = 0x6C - 10;
+const MAX_AT: usize = 8;
 const MAJOR_AT: usize = 32;
 const MINOR_AT: usize = 36;
 /// The records in front of the first band: the third is for values above the scale, the fourth for those below.
@@ -177,18 +199,42 @@ pub(super) struct Levels {
 
 pub(super) fn levels(rec: &WinColumn) -> Option<Levels> {
     let r = &rec.note;
-    let at = (SCALE_LEN + BANDS_BEFORE..r.len().saturating_sub(16)).find(|&q| {
-        r[q..q + 8] == MISSING_BYTES
+    let found = |q: &usize| r[*q..q + 8] == MISSING_BYTES;
+    let mut places = (SCALE_LEN..r.len().saturating_sub(16)).filter(found);
+    let counted = |q: usize| {
+        q >= SCALE_LEN + BANDS_BEFORE
             && u32_at(r, q + 12) as usize == LEVEL_LEN
             && u32_at(r, q + 8) as usize > FIRST_BAND
-    })?;
-    let bands = u32_at(r, at - SCALE_LEN - BANDS_BEFORE) as usize;
-    let count = u32_at(r, at + 8) as usize;
-    if bands == 0 || FIRST_BAND + bands >= count {
+    };
+    let (at, start, len, bands) = if let Some(at) = places.clone().find(|&q| counted(q)) {
+        let bands = u32_at(r, at - SCALE_LEN - BANDS_BEFORE) as usize;
+        if FIRST_BAND + bands >= u32_at(r, at + 8) as usize {
+            return None;
+        }
+        (at, at + 16, LEVEL_LEN, bands)
+    } else {
+        // the levels rise from the first band to the highest number of the scale
+        places.find_map(|at| {
+            let start = at + 8;
+            let (low, top) = (f64_at(r, at - SCALE_LEN), f64_at(r, at - SCALE_LEN + MAX_AT));
+            // the highest level is a sum of steps, so it may differ in the last digits
+            let near = (top - low) * 1e-9;
+            let value = |k: usize| {
+                let p = start + (FIRST_BAND + k) * OPJ_LEVEL_LEN;
+                r.get(p..p + OPJ_LEVEL_LEN).map(|record| f64_at(record, LEVEL_VALUE_AT))
+            };
+            let mut bands = 0;
+            while value(bands)? < top - near && value(bands + 1)? > value(bands)? {
+                bands += 1;
+            }
+            ((value(bands)? - top).abs() <= near).then_some((at, start, OPJ_LEVEL_LEN, bands))
+        })?
+    };
+    if bands == 0 {
         return None;
     }
-    let records = r.get(at + 16..(at + 16).checked_add(count.checked_mul(LEVEL_LEN)?)?)?;
-    let record = |i: usize| &records[i * LEVEL_LEN..(i + 1) * LEVEL_LEN];
+    let records = r.get(start..start.checked_add((FIRST_BAND + bands + 1).checked_mul(len)?)?)?;
+    let record = |i: usize| &records[i * len..(i + 1) * len];
     let color = |i: usize| color_code(record(i), 0);
     let minor = u32_at(r, at - SCALE_LEN + MINOR_AT) as usize;
     let mut table = LevelTable {
@@ -213,6 +259,22 @@ pub(super) fn levels(rec: &WinColumn) -> Option<Levels> {
     let major = u32_at(r, at - SCALE_LEN + MAJOR_AT);
     let per_major = if major > 0 { minor + 1 } else { 1 };
     table.is_valid().then_some(Levels { table, per_major, label_size_pt })
+}
+
+/// The 32 grays of an image, from black at the lowest number to white at the highest (measured: a
+/// number `v` takes gray `floor(32 (v - lo) / (hi - lo))`, the highest one the last).
+pub(super) fn gray_levels((lo, hi): (f64, f64)) -> Option<LevelTable> {
+    let hi = if hi > lo { hi } else { lo + 1.0 };
+    let gray = |i: u8| (i << 3) | (i >> 2);
+    let table = LevelTable {
+        values: (0..=32).map(|k| lo + (hi - lo) * f64::from(k) / 32.0).collect(),
+        colors: (0..32u8).map(|i| Color::rgb(gray(i), gray(i), gray(i))).collect(),
+        below: None,
+        above: None,
+        lines: Vec::new(),
+        labels: Vec::new(),
+    };
+    table.is_valid().then_some(table)
 }
 
 /// The object of the colour scale.

@@ -345,6 +345,31 @@ fn matrix_books_are_read_with_their_sheets_sizes_and_coordinates() {
 }
 
 #[test]
+fn graphs_of_a_matrix_show_its_sheet() {
+    use argos_core::graph::{FieldKind, FieldSource};
+    let mut fb = FileBuilder::default();
+    fb.dataset("MBook1", 0x6001, 8, &doubles(&[1.0, 2.0, 3.0, 5.0]));
+    fb.matrix("MBook1", "", &[("MSheet1", 2, 2, &[])]);
+    // an image, a heat map and a contour without fill
+    for (name, kind, flags) in [("Graph1", 220, 0), ("Graph2", 226, 0x42), ("Graph3", 226, 0x60)] {
+        fb.matrix_graph(name, 1, kind, flags);
+    }
+    let imp = read(fb.build()).unwrap();
+    assert!(!imp.warnings.iter().any(|w| w.contains("skipped")), "{:?}", imp.warnings);
+    let project = imp.into_project();
+    let book = project.matrix_books().next().unwrap().id;
+    let fields: Vec<_> = project.graphs().map(|g| g.layers[0].field.clone().unwrap()).collect();
+    assert_eq!(fields.len(), 3);
+    assert!(fields.iter().all(|f| f.source == FieldSource::Matrix { window: book, sheet: 0 }));
+    let image = &fields[0];
+    assert!(!image.scale.visible);
+    let table = image.table.as_ref().unwrap();
+    assert_eq!((table.values[0], table.values[32], table.colors.len()), (1.0, 5.0, 32));
+    assert_eq!((fields[1].kind, fields[1].fill), (FieldKind::Cells, true));
+    assert_eq!((fields[2].kind, fields[2].fill), (FieldKind::Contour, false));
+}
+
+#[test]
 fn an_empty_matrix_has_missing_cells_and_no_fallback_workbook() {
     let mut fb = FileBuilder::default();
     fb.dataset("MBook2", 0x6001, 8, &doubles(&[5.0]));

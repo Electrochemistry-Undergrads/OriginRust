@@ -651,11 +651,25 @@ fn build_layer(
     let mut run = GroupRun::default();
     for (i, rec) in layer.columns.iter().enumerate().filter(|(_, rec)| !is_error_plot(rec)) {
         let before = out.plots.len();
-        if out.field.is_none() && matches!(u8_at(&rec.record, CURVE_TYPE_AT), field::HEAT_MAP | field::XYZ_CONTOUR) {
+        let plot_type = u8_at(&rec.record, CURVE_TYPE_AT);
+        let of_matrix = usize::from(u16_at(&rec.record, CURVE_Y_AT))
+            .checked_sub(1)
+            .is_some_and(|set| columns.extras.matrices.contains_key(&set));
+        let is_field = matches!(plot_type, field::HEAT_MAP | field::XYZ_CONTOUR)
+            || (of_matrix && matches!(plot_type, field::MATRIX_MAP | field::MATRIX_IMAGE));
+        if out.field.is_none() && is_field {
             out.field = read_field(rec, layer, frame_size, columns, notes);
             if out.field.is_some() {
                 // a heat map or a contour closes the box of the layer
                 (out.x_axis.show_opposite, out.y_axis.show_opposite) = (true, true);
+                if of_matrix {
+                    // a matrix without names of its own for X and Y: Origin writes these
+                    for (axis, title) in [(&mut out.x_axis, "X Axis Title"), (&mut out.y_axis, "Y Axis Title")] {
+                        if axis.show_title && axis.title.is_none() {
+                            axis.title = Some(title.into());
+                        }
+                    }
+                }
                 let block = usize::from(u16_at(&rec.record, CURVE_Y_AT)).checked_sub(1);
                 if let Some(cells) = block.and_then(|set| columns.extras.blocks.get(&set)) {
                     let [x, y, _] = &cells.titles;
@@ -746,7 +760,11 @@ fn read_field(
     let r = &rec.record;
     let set = |at: usize| usize::from(u16_at(r, at)).checked_sub(1);
     let of_set = |at: usize| set(at).and_then(|i| columns.of_set.get(&i)).copied();
-    let cells = u8_at(r, CURVE_TYPE_AT) == field::HEAT_MAP;
+    let plot_type = u8_at(r, CURVE_TYPE_AT);
+    if let Some(matrix) = set(CURVE_Y_AT).and_then(|s| columns.extras.matrices.get(&s)) {
+        return read_matrix_field(rec, layer, frame, matrix, notes);
+    }
+    let cells = plot_type == field::HEAT_MAP;
     let source = if cells {
         let block = columns.extras.blocks.get(&set(CURVE_Y_AT)?)?.clone();
         FieldSource::Cells {
@@ -761,9 +779,51 @@ fn read_field(
     };
     let template = if cells { FieldTemplate::HeatMap } else { FieldTemplate::ContourFill };
     let mut out = template.new_graph(WindowId(0), "", source).layers.remove(0).field?;
+    let set = set(CURVE_Y_AT);
+    let title = set.and_then(|s| columns.extras.blocks.get(&s)).map(|b| b.titles[2].clone());
+    read_levels(&mut out, rec, layer, frame, title, notes);
+    Some(out)
+}
+
+/// A colour map or an image of a matrix sheet.
+fn read_matrix_field(
+    rec: &WinColumn,
+    layer: &WinLayer,
+    frame: (f64, f64),
+    matrix: &field::MatrixData,
+    notes: &mut Vec<String>,
+) -> Option<FieldPlot> {
+    // The window id is the place of the book until the project numbers its windows.
+    let source = FieldSource::Matrix { window: WindowId(matrix.book as u64), sheet: matrix.sheet };
+    let image = u8_at(&rec.record, CURVE_TYPE_AT) == field::MATRIX_IMAGE;
+    let flags = u8_at(&rec.record, field::MAP_FLAGS_AT);
+    let cells = image || flags & field::MAP_CELLS != 0;
+    let template = if cells { FieldTemplate::HeatMap } else { FieldTemplate::ContourFill };
+    let mut out = template.new_graph(WindowId(0), "", source).layers.remove(0).field?;
+    if image {
+        out.scale.visible = false;
+        out.table = field::gray_levels(matrix.range);
+        return Some(out);
+    }
+    out.fill = flags & field::MAP_NO_FILL == 0;
+    let title = if matrix.title.is_empty() { "Color Scale Title".into() } else { matrix.title.clone() };
+    read_levels(&mut out, rec, layer, frame, Some(title), notes);
+    out.labels = out.table.as_ref().is_some_and(|t| !t.labels.is_empty());
+    Some(out)
+}
+
+/// The levels, colours and colour scale of the plot; `title` is the one of the Z values.
+fn read_levels(
+    out: &mut FieldPlot,
+    rec: &WinColumn,
+    layer: &WinLayer,
+    frame: (f64, f64),
+    title: Option<String>,
+    notes: &mut Vec<String>,
+) {
     let Some(levels) = field::levels(rec) else {
         notes.push("the colours of a heat map or contour could not be read; usual ones are used".into());
-        return Some(out);
+        return;
     };
     out.lines = !levels.table.lines.is_empty();
     out.labels = false;
@@ -776,15 +836,13 @@ fn read_field(
             let mut scale = field::color_scale(a, frame, levels.per_major, &out.scale);
             // the automatic title is the one of the Z values
             if scale.title.as_ref().is_some_and(|t| t.starts_with("%(?")) {
-                let set = set(CURVE_Y_AT);
-                scale.title = set.and_then(|s| columns.extras.blocks.get(&s)).map(|b| b.titles[2].clone());
+                scale.title = title;
             }
             scale
         }
-        None => ColorScale { visible: false, ..out.scale },
+        None => ColorScale { visible: false, ..out.scale.clone() },
     };
     out.table = Some(levels.table);
-    Some(out)
 }
 
 /// The cells beside a heat map name its columns and rows: the texts stand at 1, 2, 3, ... of the axis.

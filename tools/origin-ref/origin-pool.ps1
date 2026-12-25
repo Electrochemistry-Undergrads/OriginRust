@@ -1,16 +1,20 @@
 # A pool of warm Origin instances that run lines scripts from a job queue, so that callers do not wait for
 # Origin to start (4 to 7 s) or for each other. See README.md, "Origin pool".
 #
-#   .\origin-pool.ps1 start [-Workers 5]     start the workers (hidden; each owns one Origin)
+#   .\origin-pool.ps1 start [-Workers 10]    start the workers (hidden; each owns one Origin)
 #   .\origin-pool.ps1 status                 workers, queue length, jobs done
 #   .\origin-pool.ps1 stop                   let the running jobs finish, then close the pool's own Origins
 #   .\origin-pool.ps1 run -Script a.lines.txt[,b.lines.txt,...] [-OutDir DIR] [-WorkDir DIR] [-TimeoutSec 60] [-Fresh]
+#
+# Every worker and its Origin live on a private desktop: their windows are real (menus, dialogs, pictures) but are never
+# on the screen and never take the mouse or the keyboard, so window tests run in parallel as well. A line that starts
+# with ! says what to do with the dialogs that the next command opens (README.md, "Dialogs without the screen").
 #
 # run-labtalk-safe.ps1 hands its script to the pool by itself when the pool is up, so existing callers need no change.
 # Only Origins that a worker started are ever closed. All worktrees on the computer share one pool.
 param(
     [Parameter(Mandatory = $true, Position = 0)][ValidateSet('start', 'stop', 'status', 'run', 'worker')][string]$Cmd,
-    [int]$Workers = 5,
+    [int]$Workers = 10,
     [string[]]$Script,
     # With -OutDir every script's output goes to <OutDir>\<script name without .lines.txt>.out instead of the console.
     [string]$OutDir = '',
@@ -61,13 +65,29 @@ if ($Cmd -eq 'stop') {
     exit 0
 }
 if ($Cmd -eq 'start') {
+    Add-Type @"
+using System; using System.Text; using System.Runtime.InteropServices;
+public static class PoolDesk {
+  [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)] struct SI { public int cb; public string r, desk, title; public int x, y, xs, ys, xc, yc, fill, flags; public short show, r2; public IntPtr r3, i, o, e; }
+  [StructLayout(LayoutKind.Sequential)] struct PI { public IntPtr p, t; public int pid, tid; }
+  [DllImport("user32.dll", CharSet=CharSet.Unicode, SetLastError=true)] static extern IntPtr CreateDesktop(string n, IntPtr a, IntPtr b, int f, uint acc, IntPtr s);
+  [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)] static extern bool CreateProcess(string a, StringBuilder c, IntPtr p, IntPtr t, bool inh, uint fl, IntPtr env, string dir, ref SI si, out PI pi);
+  [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+  // The desktop lives as long as a process uses it; this handle keeps it until the worker does.
+  public static void Start(string desk, string cmd) {
+    if (CreateDesktop(desk, IntPtr.Zero, IntPtr.Zero, 0, 0x10000000, IntPtr.Zero) == IntPtr.Zero) throw new Exception("CreateDesktop " + Marshal.GetLastWin32Error());
+    var si = new SI(); si.cb = Marshal.SizeOf(si); si.desk = "winsta0\\" + desk; PI pi;
+    if (!CreateProcess(null, new StringBuilder(cmd), IntPtr.Zero, IntPtr.Zero, false, 0x08000000, IntPtr.Zero, null, ref si, out pi)) throw new Exception("CreateProcess " + Marshal.GetLastWin32Error());
+    CloseHandle(pi.p); CloseHandle(pi.t); }
+}
+"@
     Remove-Item $stopFile -Force -ErrorAction SilentlyContinue
     $live = @(Get-LiveWorkers | ForEach-Object id)
     for ($k = 1; $k -le $Workers; $k++) {
         if ($live -contains $k) { continue }
-        Start-Process powershell -WindowStyle Hidden -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", 'worker', '-Id', $k, '-IdleMinutes', $IdleMinutes, '-JobsPerOrigin', $JobsPerOrigin)
+        [PoolDesk]::Start("ArgosOrigin$k", "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" worker -Id $k -IdleMinutes $IdleMinutes -JobsPerOrigin $JobsPerOrigin")
     }
-    $deadline = (Get-Date).AddSeconds(60)
+    $deadline = (Get-Date).AddSeconds(150)
     while (@(Get-LiveWorkers | Where-Object { $_.state -ne 'starting' }).Count -lt $Workers -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 300 }
     & $PSCommandPath status
     exit 0
@@ -107,8 +127,8 @@ $infoPath = Join-Path $beat "$Id.json"
 function Set-State([string]$state) { $info.state = $state; Write-Atomic $infoPath ($info | ConvertTo-Json -Compress) }
 $script:origin = $null
 $script:used = 0
-Add-Type @"
-using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
+Add-Type -ReferencedAssemblies System.Drawing @"
+using System; using System.Text; using System.Drawing; using System.Collections.Generic; using System.Runtime.InteropServices;
 public static class PoolWin {
   delegate bool P(IntPtr h, IntPtr l);
   [DllImport("user32.dll")] static extern bool EnumWindows(P p, IntPtr l);
@@ -128,13 +148,60 @@ public static class PoolWin {
     var c = new StringBuilder(64); GetClassName(h, c, 64); if (c.ToString() == "Static" && t.Length > box.Length) box = t; if (c.ToString() != "Button") last = t; return true; }, IntPtr.Zero);
     return (Text(d) + " | " + last + (box != last ? " | " + box : "")).Replace("\r", " ").Replace("\n", " "); }
   public static void Cancel(IntPtr d) { PostMessage(d, 0x0111, (IntPtr)2, IntPtr.Zero); }
+  [StructLayout(LayoutKind.Sequential)] struct RECT { public int l, t, r, b; }
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr h);
+  [DllImport("user32.dll")] static extern bool PrintWindow(IntPtr h, IntPtr dc, uint f);
+  [DllImport("user32.dll")] static extern int GetDlgCtrlID(IntPtr h);
+  [DllImport("user32.dll")] static extern IntPtr GetParent(IntPtr h);
+  [DllImport("user32.dll", EntryPoint="GetWindowLongW")] static extern int Style(IntPtr h, int i);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern IntPtr SendMessageTimeout(IntPtr h, uint m, IntPtr w, StringBuilder l, uint f, uint ms, out IntPtr res);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern IntPtr SendMessageTimeout(IntPtr h, uint m, IntPtr w, IntPtr l, uint f, uint ms, out IntPtr res);
+  static int Ask(IntPtr h, uint m, int w, int l) { IntPtr r; SendMessageTimeout(h, m, (IntPtr)w, (IntPtr)l, 2, 1500, out r); return r.ToInt32(); }
+  static string Get(IntPtr h, uint m, int w) { var s = new StringBuilder(2048); IntPtr r; SendMessageTimeout(h, m, (IntPtr)w, s, 2, 1500, out r); return s.ToString().Replace("\r", " ").Replace("\n", " ").Trim(); }
+  static string Class(IntPtr h) { var c = new StringBuilder(80); GetClassName(h, c, 80); return c.ToString(); }
+  class C { public IntPtr h; public string cls, text; public RECT r; public string name = ""; }
+  // The visible controls in reading order; a control without a text of its own is named by the text to its left.
+  static List<C> Controls(IntPtr d) { var all = new List<C>(); EnumChildWindows(d, (h, l) => { RECT r; GetWindowRect(h, out r);
+      if (IsWindowVisible(h) && r.r > r.l && r.b > r.t) all.Add(new C { h = h, cls = Class(h), text = Get(h, 0x000D, 2048), r = r }); return true; }, IntPtr.Zero);
+    foreach (var c in all) { if (c.cls == "Static" || (c.cls == "Button" && c.text != "")) { c.name = c.text; continue; } int best = int.MaxValue; int mid = (c.r.t + c.r.b) / 2;
+      foreach (var s in all) if (s.cls == "Static" && s.text != "" && s.r.t - 4 <= mid && s.r.b + 4 >= mid && s.r.l < c.r.l && c.r.l - s.r.l < best) { best = c.r.l - s.r.l; c.name = s.text; } }
+    all.Sort((a, b) => Math.Abs(a.r.t - b.r.t) > 6 ? a.r.t.CompareTo(b.r.t) : a.r.l.CompareTo(b.r.l)); return all; }
+  public static string Dump(IntPtr d) { var s = new StringBuilder(); RECT w; GetWindowRect(d, out w); s.Append("DIALOG\t" + Text(d) + "\t" + (w.r - w.l) + "x" + (w.b - w.t) + "\r\n");
+    foreach (var c in Controls(d)) { string kind = c.cls, val = c.text; int st = Style(c.h, -16);
+      if (c.cls == "Static" && c.text == "") continue;
+      if (c.cls == "Button") { int t = st & 15; int k = Ask(c.h, 0x00F0, 0, 0); if (t == 2 || t == 3 || t == 5 || t == 6) { kind = "Check"; val = k == 1 ? "on" : k == 2 ? "mixed" : "off"; } else if (t == 4 || t == 9) { kind = "Radio"; val = k == 1 ? "on" : "off"; } else if (t == 7) kind = "Group"; }
+      if (c.cls == "ComboBox") { int n = Ask(c.h, 0x0146, 0, 0); var it = new List<string>(); for (int i = 0; i < n && i < 80; i++) it.Add(Get(c.h, 0x0148, i)); int cur = Ask(c.h, 0x0147, 0, 0); if (val == "" && cur >= 0 && cur < it.Count) val = it[cur]; val += "\t{" + string.Join(" | ", it.ToArray()) + "}"; }
+      if (c.cls == "SysTabControl32") val = Ask(c.h, 0x1304, 0, 0) + " tabs, now " + Ask(c.h, 0x130B, 0, 0);
+      s.Append(kind + "\t" + c.name + "\t" + val + "\t" + (c.r.l - w.l) + "," + (c.r.t - w.t) + " " + (c.r.r - c.r.l) + "x" + (c.r.b - c.r.t) + (IsWindowEnabled(c.h) ? "" : "\tdisabled") + "\r\n"); }
+    return s.ToString(); }
+  public static bool Shot(IntPtr h, string file) { RECT r; GetWindowRect(h, out r); int w = r.r - r.l, k = r.b - r.t; if (w < 1 || k < 1) return false;
+    using (var b = new Bitmap(w, k)) { using (var g = Graphics.FromImage(b)) { IntPtr dc = g.GetHdc(); PrintWindow(h, dc, 2); g.ReleaseHdc(dc); } b.Save(file); } return true; }
+  static void ClickAt(IntPtr h, int x, int y, bool twice) { IntPtr p = (IntPtr)((y << 16) | (x & 0xffff)); PostMessage(h, 0x0200, IntPtr.Zero, p); PostMessage(h, 0x0201, (IntPtr)1, p); PostMessage(h, 0x0202, IntPtr.Zero, p); if (twice) { PostMessage(h, 0x0203, (IntPtr)1, p); PostMessage(h, 0x0202, IntPtr.Zero, p); } }
+  // One action on a dialog; the answer is empty when it was done. Everything is posted, so nothing waits for a dialog that it opens.
+  public static string Act(IntPtr d, string verb, string arg) { string key = arg, val = ""; int e = arg.IndexOf('='); if (verb != "click" && verb != "mouse" && e >= 0) { key = arg.Substring(0, e); val = arg.Substring(e + 1); }
+    if (verb == "cancel") { Cancel(d); return ""; } if (verb == "ok") { PostMessage(d, 0x0111, (IntPtr)1, IntPtr.Zero); return ""; } if (verb == "close") { Close(d); return ""; }
+    if (verb == "mouse" || verb == "double") { var xy = arg.Split(','); RECT w; GetWindowRect(d, out w); int x = int.Parse(xy[0]) + w.l, y = int.Parse(xy[1]) + w.t; C hit = null; foreach (var c in Controls(d)) if (c.r.l <= x && x < c.r.r && c.r.t <= y && y < c.r.b && (hit == null || (c.r.r - c.r.l) * (c.r.b - c.r.t) <= (hit.r.r - hit.r.l) * (hit.r.b - hit.r.t))) hit = c;
+      if (hit == null) return "nothing at " + arg; ClickAt(hit.h, x - hit.r.l, y - hit.r.t, verb == "double"); return ""; }
+    int nth = 1; int at = key.LastIndexOf('#'); if (at > 0 && int.TryParse(key.Substring(at + 1), out nth)) key = key.Substring(0, at); else nth = 1;
+    foreach (var c in Controls(d)) { if (verb == "tab" && c.cls == "SysTabControl32") { PostMessage(c.h, 0x1330, (IntPtr)int.Parse(arg), IntPtr.Zero); return ""; }
+      if (c.name.Replace("&", "").Trim() != key.Trim() || c.cls == "Static") continue;
+      if (verb == "click" && c.cls != "Button") continue; if (verb == "select" && c.cls != "ComboBox") continue; if (verb == "type" && c.cls != "Edit" && c.cls != "ComboBox") continue;
+      if (--nth > 0) continue;
+      if (verb == "click") { PostMessage(c.h, 0x00F5, IntPtr.Zero, IntPtr.Zero); return ""; }
+      if (verb == "select") { int n = Ask(c.h, 0x0146, 0, 0); for (int i = 0; i < n; i++) if (Get(c.h, 0x0148, i) == val) { Ask(c.h, 0x014E, i, 0); PostMessage(GetParent(c.h), 0x0111, (IntPtr)((9 << 16) | (GetDlgCtrlID(c.h) & 0xffff)), c.h); PostMessage(GetParent(c.h), 0x0111, (IntPtr)((1 << 16) | (GetDlgCtrlID(c.h) & 0xffff)), c.h); return ""; } return "no item " + val; }
+      if (verb == "type") { IntPtr r; SendMessageTimeout(c.h, 0x000C, IntPtr.Zero, new StringBuilder(val), 2, 1500, out r); PostMessage(c.h, 0x0101, (IntPtr)0x0D, IntPtr.Zero); PostMessage(GetParent(c.h), 0x0111, (IntPtr)((0x200 << 16) | (GetDlgCtrlID(c.h) & 0xffff)), c.h); return ""; } }
+    return "no control '" + arg + "'"; }
+  public static IntPtr MainWindow(uint pid) { IntPtr found = IntPtr.Zero; int best = 0; EnumWindows((h, l) => { uint q; GetWindowThreadProcessId(h, out q); RECT r; GetWindowRect(h, out r); int a = (r.r - r.l) * (r.b - r.t);
+    if (q == pid && Class(h) != "#32770" && Text(h).StartsWith("Origin") && a > best) { best = a; found = h; } return true; }, IntPtr.Zero); return found; }
+  public static void Command(uint pid, int id) { PostMessage(MainWindow(pid), 0x0111, (IntPtr)id, IntPtr.Zero); }
   public static void Close(IntPtr d) { PostMessage(d, 0x0010, IntPtr.Zero, IntPtr.Zero); }
 }
 "@
 # The watchdog. A command that is refused often opens a window that waits for a click: when this worker's Origin shows
 # a dialog and uses no processor time for 1.5 s, what the dialog says is kept (`#DIALOG` line) and it is cancelled, so
 # the command returns. A command that has not returned in time for another reason costs the Origin.
-$watch = [hashtable]::Synchronized(@{ deadline = [DateTime]::MaxValue; pid = 0; killed = $false; stop = $false; said = [Collections.ArrayList]::Synchronized((New-Object Collections.ArrayList)) })
+$watch = [hashtable]::Synchronized(@{ deadline = [DateTime]::MaxValue; pid = 0; killed = $false; stop = $false; ui = $null; prefix = ''; said = [Collections.ArrayList]::Synchronized((New-Object Collections.ArrayList)) })
 $dog = [powershell]::Create()
 [void]$dog.AddScript({ param($w)
         $cpu = -1.0; $still = 0; $asked = 0
@@ -142,7 +209,24 @@ $dog = [powershell]::Create()
             Start-Sleep -Milliseconds 250
             if ($w.pid) {
                 $d = [PoolWin]::Dialog([uint32]$w.pid)
-                if ($d -eq [IntPtr]::Zero) { $still = 0; $asked = 0 } else {
+                if ($d -eq [IntPtr]::Zero) { $still = 0; $asked = 0 } elseif ($w.ui -and $w.ui.Count) {
+                    # What the script asked for, one action at a time, each when Origin has come to rest.
+                    $now = try { (Get-Process -Id $w.pid -ErrorAction Stop).TotalProcessorTime.TotalMilliseconds } catch { -1.0 }
+                    if ($now - $cpu -lt 20) { $still++ } else { $still = 0 }
+                    $cpu = $now
+                    if ($still -ge 2) {
+                        $a = [string]$w.ui[0]; $w.ui.RemoveAt(0); $still = 0
+                        $verb, $arg = $a -split ':', 2
+                        try {
+                            switch ($verb) {
+                                'dump' { [IO.File]::AppendAllText($w.prefix + '.txt', [PoolWin]::Dump($d)) }
+                                'shot' { [void][PoolWin]::Shot($d, $w.prefix + $arg + '.png') }
+                                'wait' { Start-Sleep -Milliseconds ([int]$arg) }
+                                default { $e = [PoolWin]::Act($d, $verb, [string]$arg); if ($e) { [void]$w.said.Add("$a : $e") } }
+                            }
+                        } catch { [void]$w.said.Add("$a : $_") }
+                    }
+                } else {
                     $now = try { (Get-Process -Id $w.pid -ErrorAction Stop).TotalProcessorTime.TotalMilliseconds } catch { -1.0 }
                     if ($now - $cpu -lt 20) { $still++ } else { $still = 0 }
                     $cpu = $now
@@ -208,6 +292,26 @@ function Invoke-Lines($job, $w) {
         if ($kind -in 'PRE', 'SETUP', 'BOOK' -and $l[0] -notin '?', '$', '#') { $common.Add($l.Replace('%WORK%', $job.work)) }
         $watch.deadline = [DateTime]::UtcNow.AddSeconds($job.timeout)
         $c = $l[0]
+        if ($c -eq '!') {
+            $prefix, $acts = $l.Substring(1).Trim() -split '\|'
+            $watch.prefix = $prefix.Trim().Replace('%WORK%', $job.work)
+            if (-not $acts) { $acts = 'dump', 'shot:', 'cancel' }
+            $watch.ui = [Collections.ArrayList]::Synchronized((New-Object Collections.ArrayList(, [string[]]$acts)))
+            continue
+        }
+        if ($c -eq '@') {
+            # "@SHOT file.png" photographs Origin's main window, "@CMD id" sends a menu command and waits for its dialogs.
+            $verb, $arg = $l.Substring(1).Trim() -split ' ', 2
+            if ($verb -eq 'SHOT') { $origin.Visible = 1; Start-Sleep -Milliseconds 400; [void][PoolWin]::Shot([PoolWin]::MainWindow([uint32]$watch.pid), $arg.Replace('%WORK%', $job.work)); $w.WriteLine("[SHOT] $arg") }
+            elseif ($verb -eq 'CMD') {
+                [PoolWin]::Command([uint32]$watch.pid, [int]$arg)
+                $end = [DateTime]::UtcNow.AddSeconds(10); $quiet = 0
+                while ([DateTime]::UtcNow -lt $end -and $quiet -lt 8) { Start-Sleep -Milliseconds 150; if ([PoolWin]::Dialog([uint32]$watch.pid) -ne [IntPtr]::Zero -or ($watch.ui -and $watch.ui.Count -and $quiet -lt 1 -and [DateTime]::UtcNow -lt $end.AddSeconds(-6))) { $quiet = 0 } else { $quiet++ } }
+                $w.WriteLine("[CMD] $arg")
+            }
+            while ($watch.said.Count) { $w.WriteLine("#DIALOG $($watch.said[0])"); $watch.said.RemoveAt(0) }
+            $watch.ui = $null; continue
+        }
         if ($c -eq '?') {
             $v = $l.Substring(1).Trim()
             try { $w.WriteLine("$v = " + ([double]$origin.LTVar($v)).ToString('R', $inv)) } catch { $w.WriteLine("$v = ERR $_") }
@@ -227,6 +331,8 @@ function Invoke-Lines($job, $w) {
         } else {
             try { $ok = $origin.Execute($l.Replace('%WORK%', $job.work)); $w.WriteLine("[$ok] $l") } catch { $w.WriteLine("[ERR] $l  $_") }
             while ($watch.said.Count) { $w.WriteLine("#DIALOG $($watch.said[0])"); $watch.said.RemoveAt(0) }
+            if ($watch.ui -and $watch.ui.Count) { $w.WriteLine("#UI not done: $($watch.ui -join ' | ')") }
+            $watch.ui = $null
         }
     }
     if ($watch.killed -and -not $skip) { $w.WriteLine('#TIMEOUT the previous command did not return; Origin was closed') }

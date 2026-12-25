@@ -202,6 +202,34 @@ impl FileBuilder {
         self
     }
 
+    /// A graph window with one plot of the matrix whose data set is the `set`-th (from 1): `kind` at
+    /// `0x4C`, `flags` at `0x13` of the curve record (opj-format.md 14.11).
+    pub fn matrix_graph(&mut self, name: &str, set: u16, kind: u8, flags: u8) -> &mut Self {
+        self.windows.extend(framed(&window_header(name, "")));
+        let mut header = layer_header("Layer1");
+        header[0x02] = 0x1F;
+        self.windows.extend(framed(&header));
+        self.windows.extend(annotation(false));
+        self.windows.extend(framed(&[]));
+        let mut curve = column_record(set, 0, "");
+        curve[0x4C] = kind;
+        curve[0x13] = flags;
+        self.windows.extend(framed(&curve));
+        // its note and the end of the columns
+        self.windows.extend(framed(&[]));
+        self.windows.extend(framed(&[]));
+        // the extra block, the three axis groups (a graph has six blocks or more in each) and the end of the window
+        self.windows.extend(framed(&[]));
+        for _ in 0..3 {
+            for _ in 0..6 {
+                self.windows.extend(framed(&[0; 515]));
+            }
+            self.windows.extend(framed(&[]));
+        }
+        self.windows.extend(framed(&[]));
+        self
+    }
+
     pub fn build(&self) -> Vec<u8> {
         let mut v = b"CPYA 4.3168 226 W64 #\n".to_vec();
         let mut header = vec![0u8; 111];

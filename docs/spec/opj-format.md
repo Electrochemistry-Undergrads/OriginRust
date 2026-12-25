@@ -1626,7 +1626,7 @@ below 0.001 are shown in scientific notation.
 The mean difference of the 355 graphs to their previews is about 4 of 255 grey levels, most of it the scaling of the small pictures. Previews made
 before the data was last changed differ and say nothing.
 
-### 14.9 Heat maps and contours (only `.opju`)
+### 14.9 Heat maps and contours (`.opju`; `.opj` differences in 14.11)
 
 A heat map (type 105) plots a data set of "virtual matrix" cells. The pool entry `_virtual_series` of that set has the id of an object (u32 at 16), 4 bytes, and the
 titles of X, Y and Z (length and text each). **Attribute record 3** lists the objects: tag `28 11 11 11`, then for each `33 11 11 11`..., a first part with the id at 8 and the sheet ids from
@@ -1644,6 +1644,39 @@ levels, `04` at round values, `40` no cells beyond the ends), ticks `0x19` bit `
 (size times 20).
 
 These graphs always have the whole frame drawn.
+
+### 14.11 Plots of a matrix (`.opj`) [orig]
+
+Code: `field.rs` (`MatrixData`, `gray_levels`), `graph.rs` (`read_matrix_field`). Measured on graphs Origin made with the
+templates `contour`, `contline`, `contgray`, `heatmap` and `image` from two matrices (30 x 20 and 12 x 7), and on an `image`
+template graph plotted as type 226 (`re-workspace/scratch/matrix`, local only).
+
+- A curve record whose set at `0x04` is a matrix sheet's data set (13.16) plots that sheet. Its type (`0x4C`) is 226 for a
+  colour map and 220 for an image.
+- Byte `0x13` of a colour map: bit `02` blocks of cells instead of bands (heat map `42`, gray map `02`), bit `20` no fill
+  (lines only, `60`); colour fill contours have `C0`. Levels, colours, labels and the colour scale are those of 14.9.
+- The automatic title of the colour scale is the long name of the matrix sheet's Z values, else `Color Scale Title`.
+- An image shows 32 grays from black to white over the range of the numbers: a number `v` takes gray
+  `floor(32 (v - min) / (max - min))` (all 77 cells of the 12 x 7 image), gray `i` being `8i + i/4`. Its blocks stand around
+  the cells' X and Y like those of a heat map; the axes end at the first and last X and Y, so the outer blocks are cut in half.
+  When all numbers are equal they take gray 16 (132), whatever the number (5, 0, -3.5, 1e20, 1e-12); missing cells are
+  black, also when all are missing.
+
+In an `.opj` the level table differs from the one of 14.9: it starts 8 bytes after the "no value", with no count and no
+record length, and its records have 56 bytes (same places of colour, value and line flag). The 40 bytes in front hold the
+lowest and highest level (f64 at 0 and 8), the step between major levels (24) and the numbers of major (32) and minor (36)
+levels; 8 and 5 give 48 bands. The reader takes records from the first band on until the value is the highest level.
+This holds for the worksheet contours (type 243) too. Other differences from an `.opju`: the colour above the highest
+level is the one of that level's record, and record 2 is the colour of missing values (`MissingColor`; record 3 is
+the one below, as in an `.opju`); the line flag is `02` for none, `00` (contour, at the major
+levels) or `05` (contour lines) for a line. The colour scale's annotation is laid out differently: bit `04` of the options
+is set on scales that label the major levels, and no title was found, so the reader takes the automatic one.
+
+Not read from an `.opj` yet: the labels on contour lines (the tag of 14.9 does not occur there), the title and tick
+label fonts of the colour scale beyond what 14.9 reads, and the X and Y long names of a matrix.
+
+Not measured: the colour of missing values in an `.opju`, images with a changed display range or palette, RGB and integer image matrices, other colour map types of a
+matrix, and `.opju` files with matrix plots.
 
 ### 14.10 Not imported
 

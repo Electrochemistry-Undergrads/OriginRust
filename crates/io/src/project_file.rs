@@ -778,6 +778,7 @@ mod tests {
             colors: vec![Color::RED, Color::BLUE],
             below: None,
             above: Some(Color::BLACK),
+            missing: Some(Color::rgb(0, 255, 0)),
             lines: vec![1],
             labels: vec![[0.5, 0.5, 1.0]],
         };

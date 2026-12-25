@@ -1626,7 +1626,7 @@ below 0.001 are shown in scientific notation.
 The mean difference of the 355 graphs to their previews is about 4 of 255 grey levels, most of it the scaling of the small pictures. Previews made
 before the data was last changed differ and say nothing.
 
-### 14.9 Heat maps and contours (only `.opju`)
+### 14.9 Heat maps and contours (`.opju`; `.opj` differences in 14.11)
 
 A heat map (type 105) plots a data set of "virtual matrix" cells. The pool entry `_virtual_series` of that set has the id of an object (u32 at 16), 4 bytes, and the
 titles of X, Y and Z (length and text each). **Attribute record 3** lists the objects: tag `28 11 11 11`, then for each `33 11 11 11`..., a first part with the id at 8 and the sheet ids from
@@ -1664,7 +1664,13 @@ In an `.opj` the level table differs from the one of 14.9: it starts 8 bytes aft
 record length, and its records have 56 bytes (same places of colour, value and line flag). The 40 bytes in front hold the
 lowest and highest level (f64 at 0 and 8), the step between major levels (24) and the numbers of major (32) and minor (36)
 levels; 8 and 5 give 48 bands. The reader takes records from the first band on until the value is the highest level.
-This holds for the worksheet contours (type 243) too.
+This holds for the worksheet contours (type 243) too. Other differences from an `.opju`: the colour above the highest
+level is the one of that level's record (not record 2); the line flag is `02` for none, `00` (contour, at the major
+levels) or `05` (contour lines) for a line. The colour scale's annotation is laid out differently: bit `04` of the options
+is set on scales that label the major levels, and no title was found, so the reader takes the automatic one.
+
+Not read from an `.opj` yet: the labels on contour lines (the tag of 14.9 does not occur there), the title and tick
+label fonts of the colour scale beyond what 14.9 reads, and the X and Y long names of a matrix.
 
 Not measured: images with a changed display range or palette, RGB and integer image matrices, other colour map types of a
 matrix, and `.opju` files with matrix plots.

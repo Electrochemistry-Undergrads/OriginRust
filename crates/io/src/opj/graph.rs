@@ -835,7 +835,15 @@ fn read_levels(
         Some(a) => {
             let mut scale = field::color_scale(a, frame, levels.per_major, &out.scale);
             // the automatic title is the one of the Z values
-            if scale.title.as_ref().is_some_and(|t| t.starts_with("%(?")) {
+            if levels.opj {
+                // an `.opj` does not keep these two where an `.opju` does
+                scale.title = title;
+                if let Some(place) = &mut scale.place
+                    && place.labels == ScaleLabels::Round
+                {
+                    place.labels = ScaleLabels::Every { step: levels.per_major };
+                }
+            } else if scale.title.as_ref().is_some_and(|t| t.starts_with("%(?")) {
                 scale.title = title;
             }
             scale

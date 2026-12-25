@@ -195,6 +195,8 @@ pub(super) struct Levels {
     /// The bands between two major levels.
     pub per_major: usize,
     pub label_size_pt: Option<f64>,
+    /// Read from an `.opj`, whose colour scale differs in places.
+    pub opj: bool,
 }
 
 pub(super) fn levels(rec: &WinColumn) -> Option<Levels> {
@@ -241,8 +243,15 @@ pub(super) fn levels(rec: &WinColumn) -> Option<Levels> {
         values: (0..=bands).map(|k| f64_at(record(FIRST_BAND + k), LEVEL_VALUE_AT)).collect(),
         colors: (0..bands).map(|k| color(FIRST_BAND + k).unwrap_or(Color::WHITE)).collect(),
         below: color(BELOW),
-        above: color(ABOVE),
-        lines: (0..=bands).filter(|&k| record(FIRST_BAND + k)[LEVEL_LINE_AT] == 1).collect(),
+        // an `.opj` keeps the colour above in the record of the highest level
+        above: color(if len == OPJ_LEVEL_LEN { FIRST_BAND + bands } else { ABOVE }),
+        lines: (0..=bands)
+            .filter(|&k| {
+                // `.opju`: 1 a line; `.opj`: 2 none, 0 or 5 a line
+                let flag = record(FIRST_BAND + k)[LEVEL_LINE_AT];
+                if len == OPJ_LEVEL_LEN { flag != 2 } else { flag == 1 }
+            })
+            .collect(),
         labels: Vec::new(),
     };
     let mut label_size_pt = None;
@@ -258,7 +267,8 @@ pub(super) fn levels(rec: &WinColumn) -> Option<Levels> {
     }
     let major = u32_at(r, at - SCALE_LEN + MAJOR_AT);
     let per_major = if major > 0 { minor + 1 } else { 1 };
-    table.is_valid().then_some(Levels { table, per_major, label_size_pt })
+    let opj = len == OPJ_LEVEL_LEN;
+    table.is_valid().then_some(Levels { table, per_major, label_size_pt, opj })
 }
 
 /// The 32 grays of an image, from black at the lowest number to white at the highest (measured: a

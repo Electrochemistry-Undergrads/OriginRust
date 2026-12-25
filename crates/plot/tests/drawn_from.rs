@@ -34,6 +34,10 @@ fn project() -> Project {
     book(&mut p, "Cells", 2);
     book(&mut p, "Unused", 3);
 
+    // Masked points, so that the project's mask switches show.
+    p.column_mut(a[1]).unwrap().mask.insert(2);
+    p.column_mut(b[1]).unwrap().mask.insert(1);
+
     let line = p.plot_columns(Template::Line, &[a[1], a[2]]).unwrap();
     p.graph_mut(line).unwrap().layers[0].plots[0].y_error = Some(a[3]);
     let label = TextLabel::new("E = %([Cells]Sheet1,2,2)", 0.3, 0.2, Font::new("Arial", 14.0));

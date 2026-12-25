@@ -36,7 +36,7 @@ impl ArgosApp {
             missed |= self.paste_key.missed(event);
         }
         let Some(layout) = self.active.filter(|id| self.doc.project().layout(*id).is_some()) else { return };
-        if typing || self.dialog_open() || egui::Popup::is_any_open(ctx) {
+        if typing || self.dialog_open() || self.table_editor.is_some() || egui::Popup::is_any_open(ctx) {
             return;
         }
         let selected = self.layouts.get(&layout).and_then(|s| s.selected);

@@ -329,6 +329,11 @@ fn a_new_table_is_placed_and_a_double_click_edits_it() {
     let d = h.state_mut().table_editor.as_mut().expect("the window is open");
     d.cells = vec![vec!["Sample".into(), "E / V".into()], vec!["1".into(), "0.42".into()]];
     settle(&mut h);
+    // While that window is open the page does not take the clipboard keys.
+    layout_clip::set_system(SystemClip { text: Some("behind".into()), picture: None });
+    h.event(egui::Event::Paste("behind".into()));
+    settle(&mut h);
+    assert!(layout(&h, id).items.is_empty());
     click(&mut h, "OK");
     let point = at(&h, id, 0.25, 0.5);
     click_at(&mut h, point);

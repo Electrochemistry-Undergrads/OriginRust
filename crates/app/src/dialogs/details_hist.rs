@@ -38,10 +38,11 @@ enum Kind {
     Whole,
 }
 
-/// A number box that shows significant digits, so that a size of 1E-10 does not read as 0.
+/// A number box that shows significant digits, so that a size of 1E-10 does not read as 0. egui reads the shown
+/// text back when the box is left, so the digits must hold the value: 8 would turn 1000000.05 into 1000000.1.
 fn number(value: &mut f64) -> DragValue<'_> {
     DragValue::new(value)
-        .custom_formatter(|v, _| format_general(v, 8))
+        .custom_formatter(|v, _| format_general(v, 15))
         .custom_parser(|s| s.trim().replace('\u{2212}', "-").parse().ok())
 }
 
@@ -241,7 +242,7 @@ fn kernel_rows(ui: &mut egui::Ui, c: &mut HistogramCurve) {
     match &mut c.bandwidth {
         RidgeBandwidth::KSd(k) => {
             ui.label("k");
-            ui.add(DragValue::new(k).range(1e-6..=1e6).speed(0.01));
+            ui.add(number(k).range(1e-6..=1e6).speed(0.01));
             ui.end_row();
         }
         RidgeBandwidth::Custom(h) => {
@@ -254,7 +255,7 @@ fn kernel_rows(ui: &mut egui::Ui, c: &mut HistogramCurve) {
     }
     ui.label("Extend (% bandwidth)");
     let mut extend = c.extend_pct.unwrap_or(HistogramCurve::EXTEND_PCT);
-    if ui.add(DragValue::new(&mut extend).range(0.0..=10_000.0)).changed() {
+    if ui.add(number(&mut extend).range(0.0..=10_000.0)).changed() {
         c.extend_pct = Some(extend);
     }
     ui.end_row();

@@ -267,6 +267,24 @@ fn small_numbers_show_their_digits() {
 }
 
 #[test]
+fn a_box_left_without_typing_keeps_the_digits_of_numbers_far_from_zero() {
+    let mut h = details("histogram-far", PlotKind::Histogram);
+    set_values(&mut h, &[1000000.01, 1000000.02, 1000000.025, 1000000.03, 1000000.035, 1000000.04]);
+    open_props(&mut h, 0, PropsTab::Plots, Some(0));
+    data_tab(&mut h);
+    click(&mut h, "Auto End");
+    let shown = boxes(&h)[1].accesskit_node().value().expect("a text");
+    assert_eq!(shown, "1000000.05");
+    boxes(&h)[1].click();
+    settle(&mut h);
+    h.key_press(egui::Key::Tab);
+    settle(&mut h);
+    click(&mut h, "OK");
+    let end = graph(&h).layers[0].plots[0].hist.end.expect("typed");
+    assert!((end - 1000000.05).abs() < 1e-6, "{end}");
+}
+
+#[test]
 fn another_curve_keeps_the_rule_of_an_imported_one() {
     let mut h = details("histogram-switch", PlotKind::Histogram);
     let (_, id) = window_ids(&h);

@@ -999,7 +999,7 @@ pub struct StyleArgs {
     #[arg(long, value_name = "count|relative|density")]
     pub hist_height: Option<String>,
     /// Histograms: the number of bins (they divide the automatic range, or --hist-begin to --hist-end).
-    #[arg(long, value_name = "N", conflicts_with = "hist_bin_size")]
+    #[arg(long, value_name = "N", conflicts_with = "hist_bin_size", allow_hyphen_values = true)]
     pub hist_bins: Option<u32>,
     /// Histograms: the size of the bins (on a logarithmic --hist-scale, a step of the logarithm).
     #[arg(long, value_name = "SIZE", allow_hyphen_values = true)]
@@ -1022,10 +1022,10 @@ pub struct StyleArgs {
     #[arg(long, value_delimiter = ',', value_name = "P1[,P2]", allow_hyphen_values = true)]
     pub hist_params: Vec<f64>,
     /// --hist-curve kernel: the bandwidth: scott (default), silverman, sd:K (K standard deviations) or a number.
-    #[arg(long, value_name = "RULE")]
+    #[arg(long, value_name = "RULE", allow_hyphen_values = true)]
     pub hist_bandwidth: Option<String>,
     /// --hist-curve kernel: how far the curve reaches past the values, in percent of the bandwidth (default 200).
-    #[arg(long, value_name = "PCT")]
+    #[arg(long, value_name = "PCT", allow_hyphen_values = true)]
     pub hist_extend: Option<f64>,
     /// Fill the area under the histogram's curve.
     #[arg(long)]

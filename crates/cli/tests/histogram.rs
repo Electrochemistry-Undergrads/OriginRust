@@ -104,6 +104,10 @@ fn every_curve_is_drawn_and_settings_that_cannot_work_say_why() {
         (&["--hist-curve", "normal", "--hist-bandwidth", "1"], "for --hist-curve kernel"),
         (&["--hist-curve", "binomial", "--hist-params", "3"], "give at least 19 trials, or give p too"),
         (&["--hist-curve", "cauchy"], "lorentz"),
+        // A negative value given as a word of its own reaches the program's check.
+        (&["--hist-curve", "kernel", "--hist-extend", "-5"], "between 0 and 10000 percent"),
+        (&["--hist-curve", "kernel", "--hist-bandwidth", "-1"], "a number above zero"),
+        (&["--hist-bins", "-5"], "invalid value '-5'"),
     ] {
         let (ok, e) = plot(args);
         assert!(!ok && e.contains(says), "{args:?}: {e}");

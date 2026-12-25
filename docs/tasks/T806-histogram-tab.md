@@ -34,7 +34,9 @@ and Argos's choices are in graphing spec 14.37.
 A typed bin size such as 0.5 crashed (its first key asked for endless bins); a missing estimate was stored as
 infinity; `--hist-begin nan` wrote an empty plot; Gamma was rounding noise on shifted data; a log scale reached only
 one panel of a grouped histogram; a change of curve dropped the imported bin-width rule; small numbers showed as 0;
-the dialog estimated from all rows of a plot that shows only some. CLI refusals now name the cause: too many
+the dialog estimated from all rows of a plot that shows only some. The number boxes showed 8 digits, so values
+far from zero read wrong and leaving a box stored the rounded number (now 15). A negative `--hist-bins`,
+`--hist-bandwidth` or `--hist-extend` given as its own word now reaches the range check. CLI refusals now name the cause: too many
 `--hist-params` values (with both counts), Binomial trials below the mean, and the log base by its scale name.
 
 ## Left

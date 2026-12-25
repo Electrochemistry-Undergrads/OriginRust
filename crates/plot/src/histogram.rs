@@ -183,10 +183,9 @@ pub(crate) fn curve(curve: &HistogramCurve, values: &[f64], style: &HistogramSty
         let n = if to >= from { ((to - from) / skip) as usize + 1 } else { 0 };
         (0..n).map(|i| from + skip * i as f64).collect()
     } else {
-        // A distribution of positive numbers is drawn from zero on: no line along the axis and up its jump there.
+        // A density that can jump up at zero is drawn from there on: no line along the axis and up the jump.
         use histogram::Curve;
-        let positive =
-            matches!(kind, Curve::Lognormal | Curve::Weibull | Curve::Exponential | Curve::Gamma) && first <= 0.0;
+        let positive = matches!(kind, Curve::Weibull | Curve::Exponential | Curve::Gamma) && first <= 0.0;
         match base {
             None if positive && last > 0.0 => spread(last * 1e-9, last, STEPS),
             _ => spread(first, last, STEPS),

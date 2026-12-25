@@ -4513,7 +4513,7 @@ Sources: [W: origin-help/pd-dialog-data-tab], [W: origin-help/pd-dialog-distribu
 - **Height of the curve**: density times n w (Count), w (Relative Frequency) or 1 (Density), with w the bin width;
   on logarithmic bins w is `x ln b` times the step. With a number of bins (and on imported graphs that had one) w
   is the automatic bin size, as Origin draws it (opj-format spec, box settings), so the curve's area is then not
-  that of the bars. Parametric curves run over the bars' span (distributions of positive numbers from zero);
+  that of the bars. Parametric curves run over the bars' span (Weibull, Gamma and Exponential from zero on);
   Poisson and Binomial are drawn at whole numbers.
 - **Kernel Smooth**: `argos_calc::kde` (Scott default, Silverman, k x SD, Custom); it reaches Extend percent of the
   bandwidth past the values, 200 by default (Argos's choice, as the violin).

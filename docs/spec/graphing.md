@@ -9048,16 +9048,46 @@ probes in `re-workspace/scratch/t324`):**
     its rows evenly round the circle.
   - Each selected Y column is one band's frequencies, piled in selection order.
   - Wedges are 22.5 degrees wide as Origin's (360 / rows when there are more than 16 rows, Argos's choice).
-- **Raw Data:** the X column holds directions in degrees; the one selected Y column holds the speeds. 16
-  sectors and Origin's speed bands (above, `windrose::raw_bands`); a wedge is the count of the rows in its
-  sector and band.
+- **Raw Data:** the X column holds directions in degrees; the one selected Y column holds the speeds. The
+  defaults are the measured ones above (16 sectors, 16 compass names, automatic bands, counts); a wedge is
+  the count of the rows in its sector and band. The graph is binned from the columns each time it is drawn
+  (masked and filtered rows left out); the bands themselves are fixed when it is made.
 - **Argos internals:** plot kind `wind_rose` with `PlotDecor::wind_rose` (sectors, the band's speed range);
   templates `wind-rose-binned` and `wind-rose-raw`. The .opj writer saves the columns as scatter plots,
   with a warning.
 - **Legend:** the fastest band (the last plot) first, as Origin's: the legend text is `\l(n) %(n)` down to
   `\l(1) %(1)`.
-- **Left:** Origin's WindRose1 sheet, the Calm count and note, compass labels on the circle, and the options
-  window (sectors, Percent Frequency, Blowing To).
+- **Options (T807):** Plot > Specialized > Wind Rose - Raw Data... opens "Plotting: plot_windrose" (OriginLab's
+  published help of `plot_windrose`; not measured). `argos plot -t wind-rose-raw` and the MCP plot tool take
+  the same as `--wind-*` / `wind_*`.
+  - Number of Direction Sectors, 2 to 360. A direction on a boundary goes to the next sector.
+  - Direction Labels: 4, 8 or 16 compass names (default 16).
+  - Spoke Style: Sector, or Paddle: bars as wide as a sector's wedge at its start on the calm circle, so
+    without a calm circle they are lines.
+  - Minimum Speed (automatic: 0), Maximum Speed (where the open band starts) and Bins: Increment or Bin Ends.
+    Bands are `[lo, hi)`, then `>= maximum`. Argos's choices: the automatic increment is the 1-2-5 step nearest
+    a fifth of (maximum or top speed) - minimum; a maximum that is no whole number of steps shortens the last
+    closed band; Bin Ends are the upper ends counted from the minimum. Computed edges are rounded to 12
+    digits (7.5 + 4 x 0.6 is 9.9). The help's example (7.5, 10.5, 0.6) gives the legend of its picture.
+  - Show Calm Circle (default off): the middle 15 % of the radius is empty, the radius axis' 0 and the wedges
+    start on its rim, and it says "Calms: n".
+  - Orientation: Blowing To adds 180 degrees to every direction. Quantity: Count or Percent Frequency (percent
+    of all records, calms included; the radius axis takes the suffix %). Subtotal per speed interval (sheet).
+- **Calms (Argos's reading of the help):** a record is a row with a direction and a speed of 0 or more. A calm
+  is a record with speed 0 (the help's Notes); it is in no band. Speeds above 0 and below the minimum speed are
+  in no band and are no calms (the window says how many); they still count in the percent total. The help also
+  names the minimum "Minimum Speed (Calm)"; its example with minimum 7.5 shows "Calms: 0". The page says
+  "Calms: n" and the direction column's name at the bottom left.
+- **WindRose sheet:** a new sheet WindRose1 (2, ...) of the source book: Bin Centers, one Count or Percent
+  Frequency column per band with the band as its comment, then (with Subtotal; Argos's layout) Speed Interval
+  and Subtotal columns, and Calm last. It holds the numbers at the time of plotting; it is not recalculated.
+- **Graphs saved before T807** open as they were (degrees round the circle, speed 0 in the first band).
+- **Compass names of Binned Data:** 8 up to 8 rows, else 16 (Argos's choice).
+- **Argos's layout choices:** the circle a little left of the polar page's place, a 12 pt legend beside it, and
+  with 16 names the radius axis 0.32 radii off the circle, so that nothing lies on the names.
+- **Not done:** changing the options of an existing graph; recalculating the sheet; Graph Template and a row range
+  in the window; a calm circle size in the axis window. **Not measured:** all the options, calms with a minimum
+  above 0, the sheet with subtotals, more than six band colours.
 
 ## 37. Smith chart: Plot > Specialized > Smith Chart (T115, 2026-11-16; measured by T385, 2026-11-22)
 

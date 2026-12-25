@@ -249,7 +249,7 @@ fn a_column_can_give_the_colours_and_the_sizes() {
     put_u16(&mut c.record, CURVE_SIZE_AT, 102);
     put(&mut c.record, CURVE_SIZE_FACTOR_AT, &2.5f32.to_le_bytes());
     let (ids, extras) = (ids(), Extras::default());
-    let columns = Columns { of_set: &ids, named: &named, extras: &extras };
+    let columns = Columns { of_set: &ids, named: &named, extras: &extras, matrices: &HashMap::new() };
     let p = build_from(&with_curves(vec![c]), &columns, &mut Vec::new()).layers.remove(0).plots.remove(0);
     assert_eq!(p.decor.colors.expect("a list").by, Some(ColumnId(7)));
     assert_eq!((p.size_from, p.decor.size_per_value), (Some(ColumnId(7)), Some(2.5)));
@@ -496,7 +496,9 @@ fn heat_extras(x: [i32; 4], y: [i32; 4]) -> Extras {
 
 fn heat_layer(w: &Window, extras: &Extras) -> Layer {
     let (ids, named) = (ids(), HashMap::new());
-    build_from(w, &Columns { of_set: &ids, named: &named, extras }, &mut Vec::new()).layers.remove(0)
+    build_from(w, &Columns { of_set: &ids, named: &named, extras, matrices: &HashMap::new() }, &mut Vec::new())
+        .layers
+        .remove(0)
 }
 
 #[test]
@@ -563,8 +565,70 @@ fn symbols_coloured_by_a_colour_map_keep_its_levels() {
     c.note = level_note(&[]);
     c.storage = b"\x0a18|Book1_C\0".to_vec();
     let (ids, extras) = (ids(), Extras::default());
-    let columns = Columns { of_set: &ids, named: &named, extras: &extras };
+    let columns = Columns { of_set: &ids, named: &named, extras: &extras, matrices: &HashMap::new() };
     let p = build_from(&with_curves(vec![c]), &columns, &mut Vec::new()).layers.remove(0).plots.remove(0);
     let colors = p.decor.colors.expect("colours");
     assert_eq!((colors.by, colors.levels.expect("levels").values), (Some(ColumnId(7)), vec![0.0, 1.0, 4.0]));
+}
+
+/// The annotation `3D` of a layer with its Z range and the camera.
+fn settings_3d() -> WinAnnotation {
+    let mut a = text_annotation("3D", "", 0, [0, 0, 1, 1]);
+    let mut b = vec![0u8; 801];
+    for (at, v) in [(0, -2.0f64), (8, 10.0), (16, 20000.0)] {
+        put_f64(&mut b, at, v);
+    }
+    for (at, v) in [(78, 7475.0f32), (90, 12.0), (94, -10.0), (98, -40.0)] {
+        put(&mut b, at, &v.to_le_bytes());
+    }
+    a.block2 = b;
+    a
+}
+
+#[test]
+fn a_3d_layer_reads_its_camera_and_the_columns_of_a_scatter_plot() {
+    // the Z data at the Y place, the Y data at the X place, the X data third
+    let mut c = curve(3, 2, 240, AUTO);
+    put_u16(&mut c.record, 0x4D, 1);
+    let mut w = with_curves(vec![c]);
+    w.layers[0].annotations.push(settings_3d());
+    let l = layer_of(&w);
+    let space = *l.coords.space3d().expect("a 3D layer");
+    let camera = space.camera.expect("Origin's view");
+    assert_eq!((camera.rotation_deg, camera.distance), ([12.0, -10.0, -40.0], Some(6.5)));
+    // the increment 20000 is no step
+    assert_eq!((space.scales[2].from, space.scales[2].to, space.scales[2].step), (Some(-2.0), Some(10.0), None));
+    assert_eq!(space.scales[0].to, Some(10.0));
+    let p = &l.plots[0];
+    let of = |set: usize| ids().get(&set).copied();
+    assert_eq!((p.kind, p.x, Some(p.y), p.size_from), (PlotKind::Scatter, of(0), of(1), of(2)));
+    assert_eq!((l.y_axis.min, l.y_axis.max), (Some(-1.0), Some(1.0)));
+    assert_eq!((l.x_axis.side, l.x_axis.show_title), (AxisSide::Hidden, false));
+}
+
+#[test]
+fn a_3d_layer_of_columns_reads_walls_and_a_matrix_plot_names_its_book() {
+    let mut w = with_curves(vec![curve(2, 1, 204, AUTO), curve(3, 1, 204, AUTO)]);
+    w.layers[0].annotations.push(settings_3d());
+    let l = layer_of(&w);
+    let space = l.coords.space3d().unwrap();
+    assert!(space.xyy && !space.ribbons);
+    // Origin's Y range is the values', which Argos keeps on its Z
+    assert_eq!((space.scales[2].from, space.scales[1].from), (Some(1.0), None));
+    assert!(l.plots.iter().all(|p| p.kind == PlotKind::Area));
+
+    let mut c = curve(8, 0, 242, AUTO);
+    c.record[0xB6] = 21;
+    c.record[0x14E] = 18;
+    put_u16(&mut c.record, 0x14C, 1000);
+    let mut w = with_curves(vec![c]);
+    w.layers[0].annotations.push(settings_3d());
+    let matrices = HashMap::from([(7, (1, 0))]);
+    let columns = Columns { of_set: &ids(), named: &HashMap::new(), extras: &Extras::default(), matrices: &matrices };
+    let l = build_from(&w, &columns, &mut Vec::new()).layers.remove(0);
+    let grid = l.coords.space3d().unwrap().grid.expect("a surface");
+    let cyan = Color::rgb(128, 255, 255);
+    assert_eq!(grid.fill, GridFill::Color { top: cyan, bottom: cyan });
+    assert_eq!((grid.line_width_pt, grid.line_color, grid.bars), (2.0, Color::rgb(192, 192, 192), None));
+    assert!(matches!(l.field.unwrap().source, FieldSource::Matrix { window: WindowId(1), sheet: 0 }));
 }

@@ -486,7 +486,7 @@ fn push_poly(d: &mut String, pts: &[P], geom: &LayerGeometry) {
 /// The polygon of band `[a, b]` inside the cell with corners `c` (counter-clockwise: lower left,
 /// lower right, upper right, upper left) and values `v`: the corners that are in the band and, on
 /// every edge, the places where the edge reaches `a` or `b`, in order around the cell.
-fn band_polygon(c: [P; 4], v: [f64; 4], a: f64, b: f64) -> Vec<P> {
+pub(crate) fn band_polygon(c: [P; 4], v: [f64; 4], a: f64, b: f64) -> Vec<P> {
     let mut out: Vec<P> = Vec::with_capacity(8);
     for i in 0..4 {
         let j = (i + 1) % 4;
@@ -854,7 +854,14 @@ fn scale_labels(lv: &Levels, labels: Option<ScaleLabels>) -> Vec<(f64, f64)> {
 /// major level, and a title above. Positions follow what Origin 2016 draws on a page of the same
 /// proportions: the bar starts 0.0875 of the page width right of the frame and is 0.04625 of it wide,
 /// each end cell is 2 % of the bar's height.
-fn draw_scale(out: &mut Vec<Item>, field: &FieldPlot, grid: &FieldGrid, geom: &LayerGeometry, lv: &Levels, env: &Env) {
+pub(crate) fn draw_scale(
+    out: &mut Vec<Item>,
+    field: &FieldPlot,
+    grid: &FieldGrid,
+    geom: &LayerGeometry,
+    lv: &Levels,
+    env: &Env,
+) {
     let f = geom.frame;
     let place = field.scale.place;
     let (bar_x, bar_y) =

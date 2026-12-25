@@ -629,7 +629,7 @@ Section 14 (T744) goes further than this list and the next one: what is named th
 
 Not read (the figure still draws, with the defaults of the template): the top axis title, and the
 right one except on a right-axis layer;
-the Z axis; other scale types (drawn linear, with a warning); tick label font, bold and colour;
+the Z axis of a 2D layer (3D layers: 10.10); other scale types (drawn linear, with a warning); tick label font, bold and colour;
 number formats; the colour and style of grids and of
 the frame; text colour; line and arrow objects; the legend's background colour and the kind of its frame
 (only whether it has one is read, 10.8); the increments of a plot group other than the colour (10.9).
@@ -643,7 +643,7 @@ Known differences from Origin:
 - Column plots are drawn as bars from zero, 70 percent of the smallest X spacing wide, filled with the
   fill colour and outlined with the line colour. Origin's handling of bar border and fill colour was not
   decoded: a column plot whose `set -c` colour was changed is black in Origin and cyan outlined here.
-- Horizontal bars, stacked bars, area, 3D, contour, polar, pie and box plots are not read.
+- Horizontal bars, stacked bars, area, contour, polar, pie and box plots are not read; 3D: 10.10.
 - Layers that share one frame are linked only when the later one shows right-side tick labels
   (double Y). Other overlapping layers stay independent and draw over each other, as before. A
   right-axis layer that also shows its left axis has only the right side drawn (the import says so).
@@ -657,6 +657,51 @@ drawn by `argos export` look like Origin's PNG of the same graph except for the 
 The owner's figure project exports as a bar chart with error bars, a rotated axis title and the six
 station names under the axis; Origin's own PNG of it and ours were compared by eye and agree in bar
 colour, heights, error bars, axis range and tick marks inside.
+
+### 10.10 3D graphs that are not OpenGL [obs, measured in Origin]
+
+Graphs made in Origin from the 3D menu (scatter, matrix surfaces and bars, XYY walls, ribbons and bars), saved
+and compared with what Origin C's `GraphLayer.GetFormat` reports for them and with Origin's own PNG export
+(raw files: `re-workspace/scratch/three`). A layer is 3D when it has an annotation named `3D`; an OpenGL layer has
+one named `__O3DGL` and no axis blocks.
+
+**The annotation `3D`, block 2 (801 bytes).**
+
+| offset | type | meaning |
+|---|---|---|
+| 0, 8, 16 | f64 | Z axis from, to, increment (the increment is sometimes a code such as 20000: automatic) |
+| 78 | f32 | distance of the eye; half a side of the box is 1150 of these units (about 1e8 with perspective off) |
+| 90, 94, 98 | f32 | Plot Details' X, Y and Z rotation in degrees |
+
+X and Y ranges and increments are in the layer header as for a 2D layer (10.2). For XYY plots Origin's Y axis
+holds the values and its Z axis the plot number (0.5 to n + 0.5, the first plot at the low end).
+
+**The projection** (reproduces the matrices Origin stores behind the angles for both views seen, 12.1/-10.2/-38.9 of
+the matrix and XYZ templates and 67.5/21.3/138.7 of the XYY ones): a point of the box, (X, Y, Z) in -1..1, is placed
+at (x, z, -y) (x right, y up, z to the viewer), turned by the X angle about the horizontal, then by the Y angle about
+the line to the viewer, then by the Z angle about the vertical. With the eye at distance D (half sides) a point is
+drawn at (x, y) D / (D - z). The perspective fits six box corners of a surface graph to 0.5 px rms at D = 6.58
+(stored 6.50). **The place on the page:** the projected box fills the height of the layer's frame; across, it is
+centred (in eight pictures the box's centre was within 15 px of the frame's centre on an 800 px page, the reason for
+which was not found).
+
+**Plot types in a 3D layer:** 240 XYZ scatter (the Z data set at `0x04`, Y at `0x23`, X at `0x4D`), 242 matrix
+(surface, mesh, wire frame, wire surface, X constant, bars), 202/203/204 XYY ribbons, bars and walls. The kinds of a
+matrix plot are told apart by these fields of the curve record and, where no field was found, by the template name of
+the window header (`0x45`: `WIREFRM`, `XCONST`, `3DBARS`, `RIBBON`):
+
+| offset | meaning |
+|---|---|
+| `0x0B6` | colour of the surface (the front) |
+| `0x15A`, with bit `0x08` of `0x142` | colour of the back |
+| `0x17E` bit `0x01` | filled by the colour map (levels and colours as for a contour, 14.9) |
+| `0x14C`, `0x14E` | width (u16, 1/500 pt) and colour of the mesh lines |
+| `0x15E`, `0x162` | colours of the side walls along X and along Y |
+| `0x11A`, `0x11C` | widths of 3D bars in hundredths of a percent of the spacing (5000 = 50 %) |
+
+Not read: axis lengths (XConst's Z axis of 50 % is taken from its template name), an OpenGL layer's view (the usual
+one is used, with a warning), lighting of bar faces, a colormap surface from worksheet columns (left out with a
+warning).
 
 ## 11. Unknowns
 

@@ -907,6 +907,8 @@ impl LayerDisplay {
 }
 
 /// The coordinate system of a layer.
+// Coords is Copy, so the larger 3D settings cannot be boxed; a layer holds one of them.
+#[allow(clippy::large_enum_variant)]
 #[derive(Copy, Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case", tag = "kind")]
 pub enum Coords {
@@ -952,6 +954,57 @@ pub struct Space3dCoords {
     /// the floor; the height is the plot's `color_from` column.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub ternary: bool,
+    /// Origin's own view of an imported 3D graph (opj-format.md 10.10): three turns and a perspective.
+    /// When set it replaces the azimuth and the elevation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub camera: Option<Camera3d>,
+    /// A 3D surface or 3D bars of a matrix, read from the layer's field plot.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grid: Option<Grid3d>,
+}
+
+/// The view of Origin's (not OpenGL) 3D graphs. The box is turned about the horizontal axis of the page,
+/// then about the axis to the viewer, then about its own vertical axis; the projected box fills the height
+/// of the layer's frame.
+#[derive(Copy, Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Camera3d {
+    /// Plot Details' X, Y and Z rotation, in degrees.
+    pub rotation_deg: [f64; 3],
+    /// The distance of the eye from the centre of the box in half box sides; `None` for no perspective.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub distance: Option<f64>,
+    /// The lengths of the X, Y and Z axes, 1 for 100 %.
+    pub lengths: [f64; 3],
+}
+
+/// How the grid of a matrix is drawn in a 3D layer.
+#[derive(Copy, Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Grid3d {
+    pub fill: GridFill,
+    /// The mesh lines.
+    pub line_color: Color,
+    pub line_width_pt: f64,
+    /// Lines along constant Y (they run in the X direction) and along constant X.
+    pub x_lines: bool,
+    pub y_lines: bool,
+    /// The colours of the side walls down to the floor: the one running along X, then along Y.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sides: Option<[Color; 2]>,
+    /// Bars instead of a surface: their widths along X and Y as fractions of the spacing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bars: Option<[f64; 2]>,
+}
+
+/// What fills the faces of a [`Grid3d`].
+#[derive(Copy, Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GridFill {
+    /// Lines only.
+    None,
+    /// One colour for the side seen from above and one for the other.
+    Color { top: Color, bottom: Color },
+    /// The levels of the field plot.
+    Levels,
 }
 
 /// How a 3D surface layer (T166) draws its triangles.
@@ -991,6 +1044,8 @@ impl Default for Space3dCoords {
             scales: Default::default(),
             surface: None,
             ternary: false,
+            camera: None,
+            grid: None,
         }
     }
 }

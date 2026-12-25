@@ -11,7 +11,7 @@ use crate::data::PlotData;
 use crate::fonts::TextMeasurer;
 use crate::scene::{self, Item, Stroke};
 use crate::ticks::{self, ResolvedAxis};
-use argos_core::graph::{Axis, Layer, ScaleKind, Space3dCoords, Space3dScale, Surface3d};
+use argos_core::graph::{Axis, Camera3d, GridFill, Layer, ScaleKind, Space3dCoords, Space3dScale, Surface3d};
 use argos_core::{Color, Project};
 use std::borrow::Cow;
 
@@ -78,10 +78,62 @@ fn inside(p: [f64; 3]) -> bool {
 }
 
 /// The page position (in data units of the hidden axes) of a point of the cube -1..1.
-pub(crate) fn view(c: &Space3dCoords, [x, y, z]: [f64; 3]) -> (f64, f64) {
-    let (sa, ca) = c.azimuth_deg.to_radians().sin_cos();
-    let (se, ce) = c.elevation_deg.to_radians().sin_cos();
-    (x * ca - y * sa, z * ce + (x * sa + y * ca) * se)
+///
+/// With Origin's camera the projected box runs from -1 to 1 up the page and is centred across it, so the
+/// layer's hidden X axis spans the frame's width over its height and the Y axis -1 to 1.
+pub(crate) fn view(c: &Space3dCoords, p: [f64; 3]) -> (f64, f64) {
+    let Some(camera) = &c.camera else {
+        let [x, y, z] = p;
+        let (sa, ca) = c.azimuth_deg.to_radians().sin_cos();
+        let (se, ce) = c.elevation_deg.to_radians().sin_cos();
+        return (x * ca - y * sa, z * ce + (x * sa + y * ca) * se);
+    };
+    let rows = camera_rows(camera, c.xyy);
+    let project = |p: [f64; 3]| {
+        let v = turned(&rows, p);
+        let s = camera.distance.map_or(1.0, |d| d / (d - v[2]));
+        (v[0] * s, v[1] * s)
+    };
+    let (mut x0, mut x1, mut y0, mut y1) = (f64::MAX, f64::MIN, f64::MAX, f64::MIN);
+    for k in 0..8 {
+        let corner = [0, 1, 2].map(|i| if k >> i & 1 == 1 { 1.0 } else { -1.0 });
+        let (x, y) = project(corner);
+        (x0, x1, y0, y1) = (x0.min(x), x1.max(x), y0.min(y), y1.max(y));
+    }
+    let (x, y) = project(p);
+    let scale = 2.0 / (y1 - y0).max(1e-9);
+    ((x - (x0 + x1) / 2.0) * scale, (y - (y0 + y1) / 2.0) * scale)
+}
+
+/// Where the three axes of the cube point in the view (right, up, towards the viewer), each with its
+/// length. Origin turns its axes (X, up = Z, depth = -Y) by the X angle about the page's horizontal, the
+/// Y angle about the line to the viewer and the Z angle about the vertical, in that order. In an XYY layer
+/// the values stand on Origin's Y axis and the plots follow one another along its Z axis.
+fn camera_rows(camera: &Camera3d, xyy: bool) -> [[f64; 3]; 3] {
+    let axis = |k: usize| {
+        let mut v = [[1.0, 0.0, 0.0], [0.0, 0.0, -1.0], [0.0, 1.0, 0.0]][k];
+        for (angle, (i, j)) in camera.rotation_deg.iter().zip([(1, 2), (0, 1), (2, 0)]) {
+            let (s, c) = angle.to_radians().sin_cos();
+            (v[i], v[j]) = (c * v[i] - s * v[j], s * v[i] + c * v[j]);
+        }
+        v.map(|x| x * camera.lengths[k])
+    };
+    if xyy { [axis(0), axis(2).map(|x| -x), axis(1)] } else { [axis(0), axis(1), axis(2)] }
+}
+
+fn turned(rows: &[[f64; 3]; 3], p: [f64; 3]) -> [f64; 3] {
+    [0, 1, 2].map(|i| p[0] * rows[0][i] + p[1] * rows[1][i] + p[2] * rows[2][i])
+}
+
+/// How far a direction or a point of the cube lies from the viewer; larger is farther.
+fn farness(c: &Space3dCoords, p: [f64; 3]) -> f64 {
+    match &c.camera {
+        Some(camera) => -turned(&camera_rows(camera, c.xyy), p)[2],
+        None => {
+            let (sa, ca) = c.azimuth_deg.to_radians().sin_cos();
+            p[0] * sa + p[1] * ca
+        }
+    }
 }
 
 type Columns<'a> = (Cow<'a, [f64]>, Cow<'a, [f64]>, Cow<'a, [f64]>);
@@ -117,6 +169,31 @@ fn xyz<'a>(project: &'a Project, layer: &Layer, plot: &argos_core::graph::Plot) 
     Some((x, Cow::Borrowed(data), Cow::Borrowed(z)))
 }
 
+/// The scale of one edge of a box: the 3D Axis window's From, To and Increment (T164), else automatic.
+/// `exact` is Origin's view, which keeps the range as given.
+fn resolve_box_axis(a: &Axis, e: (f64, f64), s: &Space3dScale, exact: bool) -> ResolvedAxis {
+    let a = Axis { min: s.from, max: s.to, major_step: s.step, scale: ScaleKind::Linear, ..a.clone() };
+    let r = ticks::resolve_axis(&a, Some(e));
+    // About five steps along each edge of the box: its edges are short, so the 2D axes' tick
+    // density would crowd the labels.
+    if exact && s.step.is_none() && r.max > r.min {
+        // Origin's view: about eight steps, on the multiples of a round number inside the range.
+        let step = ticks::nice_step((r.max - r.min) / 8.0);
+        let (major, step) = ticks::linear_major((r.min / step - 1e-9).ceil() * step, r.max, step, false);
+        let labels = ticks::linear_labels(&a, &major, step);
+        return ResolvedAxis { step, major, minor: Vec::new(), labels, ..r };
+    }
+    if s.step.is_some() || r.major.len() <= 7 || r.max <= r.min || exact {
+        return r;
+    }
+    let step = ticks::nice_step((r.max - r.min) / 5.0);
+    let min = s.from.unwrap_or((r.min / step).floor() * step);
+    let max = s.to.unwrap_or((r.max / step).ceil() * step);
+    let (major, step) = ticks::linear_major(min, max, step, false);
+    let labels = ticks::linear_labels(&a, &major, step);
+    ResolvedAxis { min, max, step, major, minor: Vec::new(), labels, ..r }
+}
+
 /// The data box of a 3D layer: the nice ranges of the visible plots' X, Y and Z; `None` without data.
 pub(crate) fn data_box(project: &Project, layer: &Layer) -> Option<DataBox> {
     let mut ext = [(f64::INFINITY, f64::NEG_INFINITY); 3];
@@ -134,26 +211,16 @@ pub(crate) fn data_box(project: &Project, layer: &Layer) -> Option<DataBox> {
             }
         }
     }
+    if let Some(g) = field_grid(project, layer) {
+        let z = g.z.iter().filter(|v| v.is_finite()).fold((f64::MAX, f64::MIN), |e, &v| (e.0.min(v), e.1.max(v)));
+        ext = [g.extent(true), g.extent(false), z];
+    }
     if ext.iter().any(|e| e.0 > e.1) {
         return None;
     }
+    let exact = layer.coords.space3d().is_some_and(|c| c.camera.is_some());
     let scales = layer.coords.space3d().map(|c| c.scales).unwrap_or_default();
-    // The 3D Axis window's From, To and Increment (T164), else automatic.
-    let resolve = |a: &Axis, e: (f64, f64), s: &Space3dScale| {
-        let a = Axis { min: s.from, max: s.to, major_step: s.step, scale: ScaleKind::Linear, ..a.clone() };
-        let r = ticks::resolve_axis(&a, Some(e));
-        // About five steps along each edge of the box: its edges are short, so the 2D axes' tick
-        // density would crowd the labels.
-        if s.step.is_some() || r.major.len() <= 7 || r.max <= r.min {
-            return r;
-        }
-        let step = ticks::nice_step((r.max - r.min) / 5.0);
-        let min = s.from.unwrap_or((r.min / step).floor() * step);
-        let max = s.to.unwrap_or((r.max / step).ceil() * step);
-        let (major, step) = ticks::linear_major(min, max, step, false);
-        let labels = ticks::linear_labels(&a, &major, step);
-        ResolvedAxis { min, max, step, major, minor: Vec::new(), labels, ..r }
-    };
+    let resolve = |a: &Axis, e: (f64, f64), s: &Space3dScale| resolve_box_axis(a, e, s, exact);
     let mut axes = [
         resolve(&layer.x_axis, ext[0], &scales[0]),
         resolve(&layer.y_axis, ext[1], &scales[1]),
@@ -206,9 +273,9 @@ pub(crate) fn columns(pd: &mut PlotData, project: &Project, layer: &Layer, c: &S
     }
     // Z error bars (T156): a change of Z moves a point straight up the page, by `2 cos e / (Z range)`
     // per unit, so the 2D error bars draw them.
-    let (_, ce) = c.elevation_deg.to_radians().sin_cos();
+    let up = view(c, [0.0, 0.0, 1.0]).1 - view(c, [0.0; 3]).1;
     let z_axis = &b.axes[2];
-    let per_z = if z_axis.max > z_axis.min { 2.0 * ce / (z_axis.max - z_axis.min) } else { 0.0 };
+    let per_z = if z_axis.max > z_axis.min { 2.0 * up / (z_axis.max - z_axis.min) } else { 0.0 };
     pd.err = pd
         .plot
         .y_error
@@ -218,9 +285,8 @@ pub(crate) fn columns(pd: &mut PlotData, project: &Project, layer: &Layer, c: &S
     // to the front so that nearer bars cover farther ones. The rows are reordered for that, so masks
     // and row filters do not apply to 3D bars.
     if pd.plot.kind == argos_core::graph::PlotKind::Column {
-        let (sa, ca) = c.azimuth_deg.to_radians().sin_cos();
         let cube: Vec<(f64, f64)> = (0..n).map(|r| xyz_unit(project, layer, pd.plot, b, r)).collect();
-        let depth = |r: usize| cube[r].0 * sa + cube[r].1 * ca;
+        let depth = |r: usize| farness(c, [cube[r].0, cube[r].1, 0.0]);
         let mut order: Vec<usize> = (0..n).collect();
         order.sort_by(|&p, &q| depth(q).total_cmp(&depth(p)));
         let floor: Vec<f64> = order
@@ -240,7 +306,6 @@ pub(crate) fn columns(pd: &mut PlotData, project: &Project, layer: &Layer, c: &S
     } else if pd.plot.kind == argos_core::graph::PlotKind::Area && c.ribbons {
         // 3D Ribbons (T161): the curve at its depth, widened to half a depth step, from a quarter
         // step in front of it to a quarter step behind.
-        let (sa, ca) = c.azimuth_deg.to_radians().sin_cos();
         pd.ribbon = xyz(project, layer, pd.plot).map(|(x, y, z)| {
             (0..n)
                 .map(|r| {
@@ -252,7 +317,7 @@ pub(crate) fn columns(pd: &mut PlotData, project: &Project, layer: &Layer, c: &S
                         let p = [cube[0], b.unit(1, y.get(r).copied().unwrap_or(f64::NAN) + dy), cube[2]];
                         if inside(p) { view(c, p) } else { (f64::NAN, f64::NAN) }
                     };
-                    RibbonRow { edges: [at(-RIBBON_HALF), at(RIBBON_HALF)], depth: cube[0] * sa + cube[1] * ca }
+                    RibbonRow { edges: [at(-RIBBON_HALF), at(RIBBON_HALF)], depth: farness(c, [cube[0], cube[1], 0.0]) }
                 })
                 .collect()
         });
@@ -284,6 +349,13 @@ pub(crate) fn columns(pd: &mut PlotData, project: &Project, layer: &Layer, c: &S
             })
             .collect();
         v.rows = crate::vector_plot::VectorRows::Xy(rows);
+    }
+    // In Origin's own view the walls, ribbons and bars of an XYY layer are solids that the box draws,
+    // all plots together from the back to the front.
+    if is_solid(c, pd.plot.kind) {
+        us.fill(f64::NAN);
+        ws.fill(f64::NAN);
+        (pd.stack, pd.ribbon, pd.err) = (None, None, None);
     }
     pd.x = Some(Cow::Owned(us));
     pd.y = Cow::Owned(ws);
@@ -320,7 +392,6 @@ fn surface(c: &Space3dCoords, b: &DataBox, style: Surface3d, x: &[f64], y: &[f64
         }
     }
     let z_range = points.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), p| (lo.min(p.1), hi.max(p.1)));
-    let (sa, ca) = c.azimuth_deg.to_radians().sin_cos();
     if let Surface3d::XConstant | Surface3d::YConstant = style {
         let walls = constant_walls(c, &points, style == Surface3d::XConstant);
         return SurfaceData { style, triangles: Vec::new(), floor: Vec::new(), walls, z_range };
@@ -330,7 +401,7 @@ fn surface(c: &Space3dCoords, b: &DataBox, style: Surface3d, x: &[f64], y: &[f64
         .unwrap_or_default()
         .into_iter()
         .map(|t| {
-            let depth = t.iter().map(|&i| points[i].0[0] * sa + points[i].0[1] * ca).sum::<f64>();
+            let depth = t.iter().map(|&i| farness(c, [points[i].0[0], points[i].0[1], 0.0])).sum::<f64>();
             let mean_z = t.iter().map(|&i| points[i].1).sum::<f64>() / 3.0;
             (depth, (t.map(|i| view(c, points[i].0)), mean_z))
         })
@@ -361,13 +432,12 @@ fn constant_walls(c: &Space3dCoords, points: &[([f64; 3], f64)], by_x: bool) -> 
         // The box units of equal data values are equal, so their bits group them.
         groups.entry((p[key] + 0.0).to_bits()).or_default().push(*p);
     }
-    let (sa, ca) = c.azimuth_deg.to_radians().sin_cos();
     let mut walls: Vec<(f64, Vec<(f64, f64)>)> = groups
         .into_values()
         .filter(|g| g.len() >= 2)
         .map(|mut g| {
             g.sort_by(|a, b| a[along].total_cmp(&b[along]));
-            let depth = g.iter().map(|p| p[0] * sa + p[1] * ca).sum::<f64>() / g.len() as f64;
+            let depth = g.iter().map(|p| farness(c, [p[0], p[1], 0.0])).sum::<f64>() / g.len() as f64;
             let mut poly: Vec<(f64, f64)> = g.iter().map(|p| view(c, *p)).collect();
             poly.extend(g.iter().rev().map(|p| view(c, [p[0], p[1], -1.0])));
             (depth, poly)
@@ -581,9 +651,8 @@ pub(crate) fn draw_box(
         draw_ternary_box(grid, overlay, project, layer, geom, c, m, &b);
         return;
     }
-    let (sa, ca) = c.azimuth_deg.to_radians().sin_cos();
-    // The far side of each horizontal axis (larger depth `x sin a + y cos a` is farther away).
-    let far = [if sa >= 0.0 { 1.0 } else { -1.0 }, if ca >= 0.0 { 1.0 } else { -1.0 }];
+    // The far side of each horizontal axis.
+    let far = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]].map(|e| if farness(c, e) >= 0.0 { 1.0 } else { -1.0 });
     let edge = Stroke::solid(Color::BLACK, 0.75);
     let gridline = Stroke::solid(Color::rgb(192, 192, 192), 0.5);
     let ticks_of = |dim: usize| -> Vec<(f64, String)> {
@@ -618,6 +687,11 @@ pub(crate) fn draw_box(
     ];
     for (a, z) in corners {
         line(grid, geom, c, a, z, &edge);
+    }
+    if c.camera.is_some() {
+        label_camera_box(overlay, project, layer, geom, c, m, &b, far);
+        draw_solids(grid, project, layer, geom, c, &b);
+        return;
     }
     // Tick labels and titles on the front edges: X along y = near, Y along x = near (both on the
     // floor), Z up the near-x, far-y edge.
@@ -655,9 +729,366 @@ pub(crate) fn draw_box(
     }
 }
 
+/// Ticks, tick labels and axis titles of a box in Origin's own view: X and Y along the near edges of
+/// the floor, the values up the outer upright edge (at the left for a surface or points, at the right for
+/// XYY plots, as Origin's templates have them). The labelled edges are drawn heavier.
+#[allow(clippy::too_many_arguments)]
+fn label_camera_box(
+    out: &mut Vec<Item>,
+    project: &Project,
+    layer: &Layer,
+    geom: &LayerGeometry,
+    c: &Space3dCoords,
+    m: &dyn TextMeasurer,
+    b: &DataBox,
+    [fx, fy]: [f64; 2],
+) {
+    let edge = Stroke::solid(Color::BLACK, 1.5);
+    let mut names = titles(project, layer);
+    if let Some(g) = field_grid(project, layer) {
+        names = [g.x_label, g.y_label, g.z_label];
+        for (name, axis) in names.iter_mut().zip(["X", "Y", "Z"]) {
+            if name.is_empty() {
+                *name = format!("{axis} Axis Title");
+            }
+        }
+    }
+    for (name, axis) in names.iter_mut().zip([&layer.x_axis, &layer.y_axis]) {
+        if let Some(t) = axis.title.as_ref().filter(|_| !c.xyy) {
+            name.clone_from(t);
+        }
+    }
+    // The upright edge for the values: the one farther to the left (or right) of the two free ones.
+    let uprights = [[fx, -fy], [-fx, fy]];
+    let across = |p: &[f64; 2]| view(c, [p[0], p[1], 0.0]).0;
+    let side = if c.xyy { 1.0 } else { -1.0 };
+    let z = if across(&uprights[0]) * side >= across(&uprights[1]) * side { uprights[0] } else { uprights[1] };
+    // Each labelled edge: the axis, the point at a place along it, the direction out of the box.
+    let outward_z = if (z[0] - fx).abs() < 1e-9 { [0.0, z[1], 0.0] } else { [z[0], 0.0, 0.0] };
+    type Edge = (usize, [f64; 3], [f64; 3]);
+    let mut edges: Vec<Edge> = vec![(0, [0.0, -fy, -1.0], [0.0, -fy, 0.0]), (2, [z[0], z[1], 0.0], outward_z)];
+    edges.push((1, [-fx, 0.0, -1.0], [-fx, 0.0, 0.0]));
+    for (dim, at, outward) in edges {
+        let along = |t: f64| {
+            let mut p = at;
+            p[dim] = t;
+            p
+        };
+        line(out, geom, c, along(-1.0), along(1.0), &edge);
+        let shifted = |p: [f64; 3], by: f64| [0, 1, 2].map(|i| p[i] + outward[i] * by);
+        // The direction out of the box on the page.
+        let direction = |p: [f64; 3]| {
+            let (a, z) = (page(geom, view(c, p)), page(geom, view(c, shifted(p, 0.1))));
+            let (dx, dy) = (z.0 - a.0, z.1 - a.1);
+            let len = (dx * dx + dy * dy).sqrt().max(1e-9);
+            (a, (dx / len, dy / len))
+        };
+        let font = &layer.x_axis.tick_font;
+        let axis = &b.axes[dim];
+        let mut widest: f64 = 0.0;
+        for (v, label) in axis.major.iter().zip(&axis.labels) {
+            let p = along(b.unit(dim, *v));
+            if !inside(p) {
+                continue;
+            }
+            line(out, geom, c, p, shifted(p, 0.07), &edge);
+            let (q, (dx, dy)) = direction(shifted(p, 0.07));
+            let w = crate::text::width(m, label, font, font.size_pt);
+            widest = widest.max(w * dx.abs() + font.size_pt * dy.abs());
+            let x = q.0 + dx * (3.0 + w / 2.0) - w / 2.0;
+            let y = q.1 + dy * (3.0 + font.size_pt / 2.0) + 0.35 * font.size_pt;
+            crate::text::place_label(out, m, label, font, (x, y), 0.0, &|_| None);
+        }
+        // XYY: the values' title is the first plot's column, and the depth axis has none.
+        let title = &names[dim];
+        if title.is_empty() || (c.xyy && dim == 1) {
+            continue;
+        }
+        let font = &layer.x_axis.title_font;
+        let (a, z) = (page(geom, view(c, along(-1.0))), page(geom, view(c, along(1.0))));
+        // Along the edge, never upside down.
+        let mut angle = (a.1 - z.1).atan2(z.0 - a.0).to_degrees();
+        if angle > 90.5 {
+            angle -= 180.0;
+        } else if angle <= -89.5 {
+            angle += 180.0;
+        }
+        let (q, (dx, dy)) = direction(shifted(at, 0.07));
+        let gap = widest + font.size_pt + 6.0;
+        let w = crate::text::width(m, title, font, font.size_pt);
+        let (sin, cos) = angle.to_radians().sin_cos();
+        let centre = (q.0 + dx * gap, q.1 + dy * gap);
+        let x = centre.0 - cos * w / 2.0 + sin * 0.35 * font.size_pt;
+        let y = centre.1 + sin * w / 2.0 + cos * 0.35 * font.size_pt;
+        crate::text::place_label(out, m, title, font, (x, y), angle, &|_| None);
+    }
+}
+
+/// The plot kinds that are solids in Origin's view of an XYY layer.
+fn is_solid(c: &Space3dCoords, kind: argos_core::graph::PlotKind) -> bool {
+    use argos_core::graph::PlotKind as K;
+    c.camera.is_some() && c.xyy && matches!(kind, K::Area | K::Column)
+}
+
+/// A face of a solid: its corners in the cube and the direction out of the solid.
+type Face = (Vec<[f64; 3]>, [f64; 3]);
+
+/// The faces of the block between two cross sections at `x0` and `x1`, each with its top value, over the
+/// depth `near..far` and down to `floor`: the top, the two long sides and the two ends.
+fn block([x0, x1]: [f64; 2], [y0, y1]: [f64; 2], floor: f64, [z0, z1]: [f64; 2]) -> [Face; 5] {
+    [
+        (vec![[x0, y0, z0], [x1, y0, z1], [x1, y1, z1], [x0, y1, z0]], [0.0, 0.0, 1.0]),
+        (vec![[x0, y0, floor], [x1, y0, floor], [x1, y0, z1], [x0, y0, z0]], [0.0, -1.0, 0.0]),
+        (vec![[x0, y1, floor], [x1, y1, floor], [x1, y1, z1], [x0, y1, z0]], [0.0, 1.0, 0.0]),
+        (vec![[x0, y0, floor], [x0, y1, floor], [x0, y1, z0], [x0, y0, z0]], [-1.0, 0.0, 0.0]),
+        (vec![[x1, y0, floor], [x1, y1, floor], [x1, y1, z1], [x1, y0, z1]], [1.0, 0.0, 0.0]),
+    ]
+}
+
+fn face_path(geom: &LayerGeometry, c: &Space3dCoords, corners: &[[f64; 3]]) -> String {
+    let mut d = String::new();
+    for (k, p) in corners.iter().enumerate() {
+        let (x, y) = page(geom, view(c, *p));
+        if k == 0 { scene::move_to(&mut d, x, y) } else { scene::line_to(&mut d, x, y) }
+    }
+    d.push('Z');
+    d
+}
+
+/// The faces of one solid that are turned towards the viewer.
+fn draw_faces(out: &mut Vec<Item>, geom: &LayerGeometry, c: &Space3dCoords, faces: &[Face], fill: Color) {
+    let edge = Stroke::solid(Color::rgb(128, 128, 128), 0.5);
+    for (corners, normal) in faces {
+        if farness(c, *normal) < 0.0 {
+            out.push(Item::Path { d: face_path(geom, c, corners), fill: Some(fill), stroke: Some(edge.clone()) });
+        }
+    }
+}
+
+/// The smallest step between neighbouring X values, in the cube's units.
+fn spacing(mut values: Vec<f64>) -> f64 {
+    values.retain(|v| v.is_finite());
+    values.sort_by(f64::total_cmp);
+    let step = values.windows(2).map(|w| w[1] - w[0]).filter(|d| *d > 1e-9).fold(f64::MAX, f64::min);
+    if step.is_finite() && step < 2.0 { step } else { 0.2 }
+}
+
+/// Origin's default bar width in percent of the spacing of XYY bars.
+const XYY_BAR_WIDTH: f64 = 0.8;
+
+/// The walls, ribbons and bars of an XYY layer in Origin's view, the farthest plot first.
+fn draw_solids(
+    out: &mut Vec<Item>,
+    project: &Project,
+    layer: &Layer,
+    geom: &LayerGeometry,
+    c: &Space3dCoords,
+    b: &DataBox,
+) {
+    let mut plots: Vec<_> = layer.plots.iter().filter(|p| p.visible && is_solid(c, p.kind)).collect();
+    let depth_of = |p: &argos_core::graph::Plot| {
+        xyz(project, layer, p).and_then(|(_, y, _)| y.first().copied()).map_or(0.0, |v| b.unit(1, v))
+    };
+    plots.sort_by(|p, q| farness(c, [0.0, depth_of(q), 0.0]).total_cmp(&farness(c, [0.0, depth_of(p), 0.0])));
+    for plot in plots {
+        let Some((x, _, z)) = xyz(project, layer, plot) else { continue };
+        let at = depth_of(plot);
+        let half = RIBBON_HALF * 2.0 / (b.axes[1].max - b.axes[1].min).max(1e-9);
+        let depth = [at - half, at + half];
+        let rows: Vec<(f64, f64)> =
+            (0..x.len().min(z.len())).map(|r| (b.unit(0, x[r]), b.unit(2, z[r]).clamp(-1.0, 1.0))).collect();
+        let shown = |x: f64| x.is_finite() && x.abs() <= 1.0 + 1e-9;
+        let fill = plot.symbol.color;
+        if plot.kind == argos_core::graph::PlotKind::Column {
+            let w = XYY_BAR_WIDTH * spacing(rows.iter().map(|r| r.0).collect()) / 2.0;
+            let mut bars: Vec<_> = rows.iter().filter(|r| shown(r.0) && r.1.is_finite()).collect();
+            bars.sort_by(|p, q| farness(c, [q.0, at, 0.0]).total_cmp(&farness(c, [p.0, at, 0.0])));
+            for &&(x, z) in &bars {
+                draw_faces(out, geom, c, &block([x - w, x + w], depth, -1.0, [z, z]), fill);
+            }
+            continue;
+        }
+        let mut parts: Vec<_> =
+            rows.windows(2).filter(|w| w.iter().all(|r| shown(r.0) && r.1.is_finite())).map(|w| (w[0], w[1])).collect();
+        parts.sort_by(|p, q| farness(c, [q.0.0, at, 0.0]).total_cmp(&farness(c, [p.0.0, at, 0.0])));
+        let count = parts.len();
+        for ((x0, z0), (x1, z1)) in parts {
+            let faces = block([x0, x1], depth, -1.0, [z0, z1]);
+            if c.ribbons {
+                // a ribbon is the top alone, seen from either side
+                out.push(Item::Path {
+                    d: face_path(geom, c, &faces[0].0),
+                    fill: Some(fill),
+                    stroke: Some(Stroke::solid(Color::rgb(128, 128, 128), 0.5)),
+                });
+                continue;
+            }
+            // the ends of the wall only, not the cuts between its parts
+            let first = rows.first().is_some_and(|r| r.0 == x0 || r.0 == x1);
+            let last = rows.last().is_some_and(|r| r.0 == x0 || r.0 == x1);
+            let mut faces: Vec<Face> = faces.into();
+            if !(last || count == 1) {
+                faces.pop();
+            }
+            if !(first || count == 1) {
+                faces.remove(3);
+            }
+            draw_faces(out, geom, c, &faces, fill);
+        }
+    }
+}
+
+/// The numbers of the matrix that a layer with a grid shows.
+fn field_grid(project: &Project, layer: &Layer) -> Option<crate::field::FieldGrid> {
+    layer.coords.space3d()?.grid?;
+    crate::field::resolve(project, layer.field.as_ref()?)
+}
+
+/// The surface or the bars of a matrix, its cells painted from the farthest to the nearest so that nearer
+/// ones hide the ones behind, and the colour scale.
+pub(crate) fn draw_grid3d(
+    out: &mut Vec<Item>,
+    overlay: &mut Vec<Item>,
+    layer: &Layer,
+    grid: &crate::field::FieldGrid,
+    geom: &LayerGeometry,
+    c: &Space3dCoords,
+    env: &crate::field::Env,
+) {
+    let (Some(style), Some(field)) = (c.grid, layer.field.as_ref()) else { return };
+    let Some(b) = grid_box(layer, grid) else { return };
+    let levels = crate::field::levels(field, grid);
+    let color_at = |z: f64| {
+        let t = field.table.as_ref();
+        t.and_then(|t| t.color_of(z)).or_else(|| {
+            let l = levels.as_ref()?;
+            let k = l.band(z).ok()?;
+            Some(crate::field::band_color(field.palette, k, l.bands()))
+        })
+    };
+    let unit = |x: f64, y: f64, z: f64| [b.unit(0, x), b.unit(1, y), b.unit(2, z).clamp(-1.0, 1.0)];
+    let line = (style.line_width_pt > 0.0).then(|| Stroke::solid(style.line_color, style.line_width_pt));
+    if let Some([wx, wy]) = style.bars {
+        let dx = (grid.x_to - grid.x_from).abs() / (grid.cols.max(2) - 1) as f64 * wx / 2.0;
+        let dy = (grid.y_to - grid.y_from).abs() / (grid.rows.max(2) - 1) as f64 * wy / 2.0;
+        let mut bars: Vec<(f64, f64, f64)> = (0..grid.rows)
+            .flat_map(|r| (0..grid.cols).map(move |k| (grid.x_at(k), grid.y_at(r), grid.at(r, k))))
+            .filter(|b| b.2.is_finite())
+            .collect();
+        let far = |p: &(f64, f64, f64)| farness(c, [b.unit(0, p.0), b.unit(1, p.1), 0.0]);
+        bars.sort_by(|p, q| far(q).total_cmp(&far(p)));
+        let floor = b.unit(2, 0.0).clamp(-1.0, 1.0);
+        for (x, y, z) in bars {
+            let (lo, hi) = (unit(x - dx, y - dy, z), unit(x + dx, y + dy, z));
+            let faces = block([lo[0], hi[0]], [lo[1], hi[1]], floor, [lo[2], lo[2]]);
+            draw_faces(out, geom, c, &faces, color_at(z).unwrap_or(Color::WHITE));
+        }
+    } else if grid.rows > 1 && grid.cols > 1 {
+        // The corners of each cell: (column, row) counter-clockwise from the lower left.
+        const CORNERS: [(usize, usize); 4] = [(0, 0), (1, 0), (1, 1), (0, 1)];
+        let mut cells: Vec<(f64, usize, usize)> = (0..grid.rows - 1)
+            .flat_map(|r| (0..grid.cols - 1).map(move |k| (r, k)))
+            .map(|(r, k)| {
+                let x = (grid.x_at(k) + grid.x_at(k + 1)) / 2.0;
+                let y = (grid.y_at(r) + grid.y_at(r + 1)) / 2.0;
+                (farness(c, [b.unit(0, x), b.unit(1, y), 0.0]), r, k)
+            })
+            .collect();
+        cells.sort_by(|p, q| q.0.total_cmp(&p.0));
+        for (_, r, k) in cells {
+            let xy = CORNERS.map(|(i, j)| (grid.x_at(k + i), grid.y_at(r + j)));
+            let v = CORNERS.map(|(i, j)| grid.at(r + j, k + i));
+            if v.iter().any(|v| !v.is_finite()) {
+                continue;
+            }
+            let corners: Vec<[f64; 3]> = (0..4).map(|i| unit(xy[i].0, xy[i].1, v[i])).collect();
+            let fill_face = |out: &mut Vec<Item>, points: &[[f64; 3]], fill: Color| {
+                // the seam stroke keeps the background from showing between neighbours
+                let seam = Some(Stroke::solid(fill, 0.3));
+                out.push(Item::Path { d: face_path(geom, c, points), fill: Some(fill), stroke: seam });
+            };
+            match style.fill {
+                GridFill::None => {}
+                GridFill::Color { top, bottom } => {
+                    // the side seen: the turn of the cell's diagonals on the page
+                    let p: Vec<(f64, f64)> = corners.iter().map(|p| view(c, *p)).collect();
+                    let turn = (p[2].0 - p[0].0) * (p[3].1 - p[1].1) - (p[2].1 - p[0].1) * (p[3].0 - p[1].0);
+                    fill_face(out, &corners, if turn >= 0.0 { top } else { bottom });
+                }
+                GridFill::Levels => {
+                    let Some(l) = levels.as_ref() else { continue };
+                    // the height at a point inside the cell (linear along its edges)
+                    let height = |(x, y): (f64, f64)| {
+                        let tx = (x - xy[0].0) / (xy[1].0 - xy[0].0);
+                        let ty = (y - xy[0].1) / (xy[3].1 - xy[0].1);
+                        (v[0] * (1.0 - tx) + v[1] * tx) * (1.0 - ty) + (v[3] * (1.0 - tx) + v[2] * tx) * ty
+                    };
+                    let (lo, hi) = v.iter().fold((f64::MAX, f64::MIN), |e, &v| (e.0.min(v), e.1.max(v)));
+                    for band in 0..l.bands() {
+                        let (from, to) = (l.boundary(band), l.boundary(band + 1));
+                        if to < lo || from > hi {
+                            continue;
+                        }
+                        let polygon = crate::field::band_polygon(xy, v, from, to);
+                        if polygon.len() < 3 {
+                            continue;
+                        }
+                        let points: Vec<[f64; 3]> = polygon.iter().map(|&p| unit(p.0, p.1, height(p))).collect();
+                        fill_face(out, &points, color_at((from + to) / 2.0).unwrap_or(Color::WHITE));
+                    }
+                }
+            }
+            if let Some(stroke) = &line {
+                let edges =
+                    [(0, 1, style.x_lines), (1, 2, style.y_lines), (3, 2, style.x_lines), (0, 3, style.y_lines)];
+                let mut d = String::new();
+                for (i, j, _) in edges.iter().filter(|e| e.2) {
+                    let (p, q) = (page(geom, view(c, corners[*i])), page(geom, view(c, corners[*j])));
+                    scene::move_to(&mut d, p.0, p.1);
+                    scene::line_to(&mut d, q.0, q.1);
+                }
+                if !d.is_empty() {
+                    out.push(Item::Path { d, fill: None, stroke: Some(stroke.clone()) });
+                }
+            }
+            if let Some([along_x, along_y]) = style.sides {
+                let floor = |p: [f64; 3]| [p[0], p[1], -1.0];
+                let walls = [
+                    (r == 0, 0, 1, [0.0, -1.0, 0.0], along_x),
+                    (r + 2 == grid.rows, 3, 2, [0.0, 1.0, 0.0], along_x),
+                    (k == 0, 0, 3, [-1.0, 0.0, 0.0], along_y),
+                    (k + 2 == grid.cols, 1, 2, [1.0, 0.0, 0.0], along_y),
+                ];
+                for (_, i, j, normal, color) in walls.into_iter().filter(|w| w.0) {
+                    if farness(c, normal) < 0.0 {
+                        let side = [corners[i], corners[j], floor(corners[j]), floor(corners[i])];
+                        fill_face(out, &side, color);
+                    }
+                }
+            }
+        }
+    }
+    if let Some(l) = levels.as_ref().filter(|_| field.scale.visible) {
+        crate::field::draw_scale(overlay, field, grid, geom, l, env);
+    }
+}
+
+/// The data box of a matrix: the layer's set scales, else the ranges of the grid.
+fn grid_box(layer: &Layer, g: &crate::field::FieldGrid) -> Option<DataBox> {
+    let scales = layer.coords.space3d()?.scales;
+    let z = g.z.iter().filter(|v| v.is_finite()).fold((f64::MAX, f64::MIN), |e, &v| (e.0.min(v), e.1.max(v)));
+    let extents = [g.extent(true), g.extent(false), z];
+    let axes = [0, 1, 2].map(|i| {
+        let axis = if i == 0 { &layer.x_axis } else { &layer.y_axis };
+        resolve_box_axis(axis, extents[i], &scales[i], true)
+    });
+    (z.0 <= z.1).then_some(DataBox { axes })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use argos_core::graph::Coords;
 
     #[test]
     fn the_view_turns_and_tilts_the_cube() {
@@ -1123,5 +1554,76 @@ mod tests {
         // The prism: 3 x 4 grid lines and 9 edges, plus the back side's labels.
         let scene = crate::layout::build_scene(&p, g, &crate::FixedMetrics).unwrap();
         assert!(scene.layers[0].grid.len() >= 21);
+    }
+
+    #[test]
+    fn origins_camera_turns_the_axes_as_origin_stores_them_and_fills_the_height() {
+        // The matrices Origin 2016 stores behind the angles of its matrix and XYY templates.
+        let camera = |rotation_deg| Camera3d { rotation_deg, distance: None, lengths: [1.0; 3] };
+        for (angles, want) in [
+            ([12.1, -10.2, -38.9], [[0.7659, -0.1771, 0.6180], [0.6429, 0.2063, -0.7376], [0.0031, 0.9623, 0.2719]]),
+            ([67.5, 21.3, 138.7], [[-0.6999, 0.3633, -0.6149], [-0.0004, 0.8608, 0.5090], [0.7142, 0.3565, -0.6023]]),
+        ] {
+            let rows = camera_rows(&camera(angles), false);
+            for (row, want) in rows.iter().zip(want) {
+                assert!(row.iter().zip(want).all(|(a, b)| (a - b).abs() < 3e-4), "{angles:?}: {rows:?}");
+            }
+        }
+        let c = Space3dCoords {
+            camera: Some(Camera3d { distance: Some(6.5), ..camera([12.1, -10.2, -38.9]) }),
+            ..Default::default()
+        };
+        let corners: Vec<(f64, f64)> =
+            (0..8).map(|k| view(&c, [0, 1, 2].map(|i| if k >> i & 1 == 1 { 1.0 } else { -1.0 }))).collect();
+        let range =
+            |v: Vec<f64>| (v.iter().copied().fold(f64::MAX, f64::min), v.iter().copied().fold(f64::MIN, f64::max));
+        let (lo, hi) = range(corners.iter().map(|p| p.1).collect());
+        assert!((lo + 1.0).abs() < 1e-12 && (hi - 1.0).abs() < 1e-12);
+        let (lo, hi) = range(corners.iter().map(|p| p.0).collect());
+        assert!((lo + hi).abs() < 1e-12, "centred across");
+    }
+
+    #[test]
+    fn a_matrix_is_drawn_as_cells_from_the_back_and_as_bars() {
+        use argos_core::graph::{FieldSource, Grid3d};
+        use argos_core::template::FieldTemplate;
+        let mut p = Project::new();
+        let id = p.add_matrix_book("Book");
+        let sheet = &mut p.matrix_book_mut(id).unwrap().sheets[0];
+        *sheet = argos_core::matrix::MatrixSheet::from_values(
+            "S",
+            0,
+            3,
+            4,
+            (0..12).map(f64::from).collect(),
+            (0.0, 3.0),
+            (0.0, 2.0),
+        )
+        .unwrap();
+        let source = FieldSource::Matrix { window: id, sheet: 0 };
+        let mut g = FieldTemplate::ContourFill.new_graph(argos_core::WindowId(0), "G", source);
+        let grid = |bars| Grid3d {
+            fill: GridFill::Color { top: Color::WHITE, bottom: Color::WHITE },
+            line_color: Color::BLACK,
+            line_width_pt: 0.5,
+            x_lines: true,
+            y_lines: true,
+            sides: None,
+            bars,
+        };
+        let camera = Camera3d { rotation_deg: [12.1, -10.2, -38.9], distance: Some(6.5), lengths: [1.0; 3] };
+        for (bars, faces) in [(None, 6), (Some([0.5, 0.5]), 12 * 3)] {
+            g.layers[0].coords =
+                Coords::Space3d(Space3dCoords { camera: Some(camera), grid: Some(grid(bars)), ..Default::default() });
+            let field = g.layers[0].field.as_ref().unwrap();
+            let data = crate::field::resolve(&p, field).unwrap();
+            let layers = crate::data::collect_graph(&p, &g);
+            let geom = crate::layout::graph_geometry(&p, &g, &layers, &crate::FixedMetrics).remove(0);
+            let (mut out, mut over) = (Vec::new(), Vec::new());
+            let env = crate::field::Env { page: &g.page, measurer: &crate::FixedMetrics };
+            draw_grid3d(&mut out, &mut over, &g.layers[0], &data, &geom, g.layers[0].coords.space3d().unwrap(), &env);
+            let filled = out.iter().filter(|i| matches!(i, Item::Path { fill: Some(_), .. })).count();
+            assert_eq!(filled, faces, "{bars:?}");
+        }
     }
 }

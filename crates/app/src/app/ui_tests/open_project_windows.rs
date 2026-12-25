@@ -74,6 +74,61 @@ fn a_matrix_cell_being_typed_is_not_written_into_the_next_project() {
     assert_eq!(h.state().matrices.get(&id).and_then(|m| m.editing_cell()), None);
 }
 
+#[test]
+fn repeat_last_analysis_forgets_the_tool_of_the_project_that_was_open() {
+    use argos_core::analysis::{SignalCorrelationSpec, Tool};
+    let mut h = start(vec![data_file("repeat-open")]);
+    let other = other_project(&h, "repeat-other");
+    let book = project(&h).workbooks().next().unwrap().id;
+    let columns: Vec<_> = project(&h).workbook(book).unwrap().sheet().columns.iter().map(|c| c.id).collect();
+    let spec = SignalCorrelationSpec { other: columns[2], circular: false, normalize: false, interval: 1.0 };
+    // What the Correlation window leaves behind when it is run.
+    h.state_mut().last_analysis = Some((Tool::SignalCorrelation(spec), "Correlation..."));
+    open(&mut h, other);
+    let book = project(&h).workbooks().next().unwrap().id;
+    let second = project(&h).workbook(book).unwrap().sheet().columns[1].id;
+    let sheets = project(&h).workbook(book).unwrap().sheets.len();
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::RepeatAnalysis { book, columns: vec![second] }, &ctx);
+    settle(&mut h);
+    assert_eq!(project(&h).workbook(book).unwrap().sheets.len(), sheets, "no result sheet");
+    assert_eq!(h.state().doc.undo_label(), None);
+}
+
+#[test]
+fn the_explorer_of_the_next_project_starts_at_its_root_with_nothing_highlighted() {
+    let mut h = start(vec![data_file("explorer-open")]);
+    let other = other_project(&h, "explorer-other");
+    let id = project(&h).workbooks().next().unwrap().id;
+    show_window(&mut h, "Book1 - sample.csv");
+    click(&mut h, "Book1 - sample.csv");
+    let explorer = &mut h.state_mut().panels.explorer;
+    assert!(explorer.focus && explorer.picked == [id], "the row is highlighted and the explorer has the keys");
+    explorer.folder = vec![0];
+    open(&mut h, other);
+    let explorer = &h.state().panels.explorer;
+    assert!(explorer.folder.is_empty() && explorer.picked.is_empty() && explorer.selected.is_none());
+    h.key_press(egui::Key::Delete);
+    settle(&mut h);
+    assert!(project(&h).workbook(id).is_some(), "Delete deletes nothing of the new project");
+}
+
+#[test]
+fn full_screen_ends_when_the_project_is_replaced() {
+    let mut h = start(vec![data_file("full-screen-open")]);
+    let other = other_project(&h, "full-screen-other");
+    let graph = project(&h).graphs().next().expect("the file is plotted").id;
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::FullScreen(graph), &ctx);
+    settle(&mut h);
+    assert!(h.state().full_screen.is_some());
+    assert!(h.state_mut().load_project(other), "the other project opens");
+    h.step();
+    assert!(h.state().full_screen.is_none());
+    let commands = &h.output().viewport_output[&egui::ViewportId::ROOT].commands;
+    assert!(commands.contains(&egui::ViewportCommand::Fullscreen(false)), "{commands:?}");
+}
+
 /// The fields of the app that may hold something of the open project: every `Option` and every map
 /// kept by window id.
 fn fields_that_may_hold_project_things(source: &str) -> Vec<&str> {
@@ -128,8 +183,6 @@ fn every_window_of_the_app_is_closed_with_the_project() {
         "options",
         "autosave_dialog",
         "recovery_offer",
-        // A tool and its settings, for Repeat Last Analysis; no window.
-        "last_analysis",
         // Messages (opening a project may set one), the update check and the start-up hooks.
         "message",
         "logged_message",
@@ -138,8 +191,6 @@ fn every_window_of_the_app_is_closed_with_the_project() {
         "open_menu",
         // The size of the picture on the clipboard.
         "copied_page",
-        // A view over the whole screen that Esc ends; it cannot open a project.
-        "full_screen",
     ];
     // Closed or cleared above, or staying, but no window that holds the keyboard.
     const NO_WINDOW: &[&str] = &[

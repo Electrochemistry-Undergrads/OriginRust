@@ -459,6 +459,8 @@ pub struct ArgosApp {
     full_screen: Option<crate::view_modes::FullScreen>,
     /// The Full Screen reminder was switched off with its tick (kept for this run only).
     full_screen_reminder_off: bool,
+    /// Full Screen was ended where the window could not be told: the next frame tells it.
+    leave_full_screen: bool,
     /// The side panels: Project Explorer, Object Manager and the logs.
     panels: Panels,
     /// What the status bar and the message boxes said, and the reports of the tools.
@@ -675,6 +677,7 @@ impl ArgosApp {
             status_bar_hidden: false,
             full_screen: None,
             full_screen_reminder_off: false,
+            leave_full_screen: false,
             panels: Panels::default(),
             logs: Logs::default(),
             logged_message: None,
@@ -1319,6 +1322,22 @@ impl ArgosApp {
         self.acceptance = None;
         self.table_editor = None;
         self.switcher = None;
+        // A tool may hold column ids (the second signal of a correlation, for one).
+        self.last_analysis = None;
+        // The explorer's folder and highlighted windows: Delete would act on the new project's window
+        // of that id, and a folder at the same place would hide the other windows. The search text
+        // and the sort order stay.
+        self.panels.explorer.folder.clear();
+        self.panels.explorer.clear_selection();
+        self.panels.explorer.favorites = false;
+        self.panels.explorer.focus = false;
+        self.panels.objects.selected = None;
+        self.last_folder.clear();
+        // Full Screen shows a graph by its id.
+        if let Some(fs) = self.full_screen.take() {
+            self.full_screen_reminder_off |= fs.never_remind;
+            self.leave_full_screen = true;
+        }
     }
 
     /// Saves to the current file, asking for a name when there is none or
@@ -11166,6 +11185,9 @@ impl eframe::App for ArgosApp {
             for path in skipped {
                 self.warn(format!("Filter Manager skipped the dropped file {}", path.display()));
             }
+        }
+        if std::mem::take(&mut self.leave_full_screen) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(false));
         }
         // Closing the window with unsaved changes asks first.
         if ctx.input(|i| i.viewport().close_requested()) && self.doc.dirty && !self.quit_confirmed {

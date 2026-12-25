@@ -356,7 +356,11 @@ when something is left out, such as those labels.
   stay at the edges. A column starts 72 points wide; dragging the line at its right sizes it (30 at
   least), and a double click on that line fits it to its number and the cells in view. Sized widths are
   kept per sheet while the window is open and are not saved. A cell being edited keeps the text and the
-  keyboard when it is scrolled out of view. A matrix being edited is closed with its project.
+  keyboard when it is scrolled out of view; typing brings the cell into view, clear of the numbers. A
+  matrix being edited is closed with its project, and another project's window starts at its first cell.
+- In a sheet of millions of rows or columns the scroll position is an `f32` and is rounded (at 4,000,000
+  rows to 8 points), so a small turn of the wheel may move by more or not at all; the rows and columns
+  shown are evenly spaced and the last ones are reached.
 - Not yet in the app: the Matrix menu (Set Values, Set Dimensions, Transpose, ...), X/Y coordinate
   headers, selection and copy, Plot > Contour/Heat Map from a matrix window, and Convert to Matrix in
   the Worksheet menu. The command line already has all of these (section 7).

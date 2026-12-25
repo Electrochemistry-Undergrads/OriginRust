@@ -13,6 +13,11 @@ number and the cells in view), scroll bars of the full size, fixed headers, edit
 elsewhere or Esc, and the sheet tabs. The window has no coordinates row, context menu or scroll-to-cell
 command.
 
+Found in review of the grid and fixed: a column narrowed at the right end of a wide sheet kept shrinking
+while the mouse stood still; typing in a cell did not bring it out from under the numbers or back into view;
+rows and columns were unevenly placed or overlapped from a few million; and the scroll position was kept for
+another project's matrix window of the same id.
+
 Time of a frame in a UI test (test build, without painting on a screen):
 
 | rows x columns | before | after |
@@ -33,6 +38,10 @@ one could be written into the project opened next (window and column ids start a
 now closes or clears every `Option` field and per-window map that holds something of a project, and
 `dialog_open` counts the windows that were missing from it, so the sheet's keys rest while they are open.
 
+Also forgotten: the tool of Repeat Last Analysis (it can hold column ids), and the Project Explorer's folder,
+highlighted rows and Favorites view and the Object Manager's selection (Delete would have acted on the new
+project's window of the same id). Full Screen ends.
+
 `every_window_of_the_app_is_closed_with_the_project` reads the app struct and fails for a new `Option` field
 or `HashMap<WindowId, _>` that is in neither list. It does not see fields of other types.
 
@@ -45,16 +54,14 @@ Not closed with the project:
 - `find_files`, `sample_projects`, `template_manager`, `fit_builder`, `fit_organizer`, `filter_manager`,
   `import_menu_dialog`, `options`, `autosave_dialog`, `recovery_offer`: windows and settings of the program or
   of files on disk.
-- `last_analysis`: a tool and its settings for Repeat Last Analysis.
 - `message`, `logged_message`, `update_check`, `import_folder`, `open_menu`: messages, the update check and
   start-up hooks.
 - `copied_page`: the size of the picture on the clipboard.
-- `full_screen`: a view that Esc ends; it cannot open a project.
 
 Closed but not counted by `dialog_open`, as they are no window that holds the keyboard: the per-window maps,
 `formula_pick`, `cond_range_pick`, `anchor_graph` and `flash_hint` (a suggestion shown while typing).
 
 ## Left
 
-- The Project Explorer's selected folder, highlighted windows and search text (`panels.explorer`) are not
-  reset when another project is opened. They are not a dialog and were not changed here.
+- The Project Explorer's search text and sort order stay when another project is opened.
+- At millions of rows or columns the scroll offset itself is rounded (spec section 7a).

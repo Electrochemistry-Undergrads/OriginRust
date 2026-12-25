@@ -1883,6 +1883,44 @@ fn pivot_table_combines_small_values_from_the_command_line() {
     assert!(!ok && err.contains("--data"), "{err}");
 }
 
+/// Category labels that are negative numbers, and options that the chosen settings do not use (T811).
+#[test]
+fn pivot_table_takes_negative_labels_and_refuses_options_it_would_ignore() {
+    let dir = scratch("pivot_neg");
+    let path = dir.join("p.csv");
+    std::fs::write(&path, "k,cat,v\n-1,-7,5\n-1,2,1\n2,2,3\n").unwrap();
+    let file = path.to_str().unwrap();
+    let base = ["analyze", "pivot", file, "--row", "k", "--column", "cat", "--data", "v", "--method", "sum"];
+    let run = |more: &[&str]| argos(&[&base[..], more].concat());
+    let (ok, out, err) = run(&[
+        "--combine",
+        "column",
+        "--mode",
+        "ref-top",
+        "--threshold",
+        "1",
+        "--reference",
+        "-1",
+        "--extra-rows",
+        "-3|4",
+        "--extra-columns",
+        "-8|9",
+    ]);
+    assert!(ok && out.contains("sheet Pivot1: 4 rows"), "{err} {out}");
+    let (ok, _, err) = run(&["--combine", "column", "--threshold", "-5"]);
+    assert!(!ok && err.contains("must not be negative"), "{err}");
+    for unused in
+        [["--mode", "top"], ["--mode", "percent"], ["--threshold", "3"], ["--reference", "2"], ["--label", "x"]]
+    {
+        let (ok, _, err) = run(&unused);
+        assert!(!ok && err.contains("--combine"), "{unused:?}: {err}");
+    }
+    let (ok, _, err) = run(&["--combine", "column", "--threshold", "3", "--reference", "2"]);
+    assert!(!ok && err.contains("ref-percent"), "{err}");
+    let (ok, _, err) = run(&["--param-from", "L"]);
+    assert!(!ok && err.contains("--info param"), "{err}");
+}
+
 /// Time series pivot (spec `statistics.md` section 32, T358).
 #[test]
 fn time_series_pivot_runs_from_the_command_line() {

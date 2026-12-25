@@ -85,7 +85,9 @@ impl PivotDialog {
             return Err("Choose at least one row source column".into());
         }
         let column = self.column.ok_or("Choose the column source")?;
+        // With Combine Direction None the box is not shown, so its text is not read.
         let threshold = match self.threshold.trim() {
+            _ if self.combine == Combine::None => None,
             "" => None,
             t => Some(t.parse::<f64>().map_err(|_| format!("\"{t}\" is not a number"))?),
         };

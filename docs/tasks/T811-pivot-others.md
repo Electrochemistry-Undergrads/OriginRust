@@ -34,9 +34,14 @@ tutorial (tutorials/pivot-table), texts and pictures:
 - `crates/core/src/pivot.rs` `build` now returns an error for a rule it cannot apply.
 - A Mean, Minimum or Maximum over no data is missing, not infinite.
 
-Argos's own choices (the pages say nothing): the threshold itself stays; ties of Top N by label; a category without a
-value is small in the percent modes, ranks last in Top N and sorts last; percent of a zero total is refused; the `udlabel` reading (it names the row, the row holds
-the column keys) and its default, the column source's Long Name.
+At the threshold the pages disagree: the wpivot reference merges totals "less than" the percent (an equal one stays),
+the Pivot Table page and the tutorial list those "exceeding" it (an equal one would be merged). Argos follows the
+reference.
+
+Argos's own choices (the pages say nothing): ties of Top N by label; a category without a value is small in the percent
+modes, ranks last in Top N and sorts last; percent of a zero total is refused, also a Sum or Mean whose values cancel
+to rounding noise; the `udlabel` reading (it names the row, the row holds the column keys) and its default, the column
+source's Long Name. The command line and MCP refuse an option the chosen settings would not use.
 
 ## How it was checked
 
@@ -44,7 +49,7 @@ the column keys) and its default, the column source's Long Name.
   merge done by relabelling the records (`tools/pivot-combine-ref.py`).
 - `crates/core/src/pivot.rs`: the tutorial's structure with our numbers, extra values, ties and threshold, refusals,
   several row sources and the parameter row.
-- `crates/cli/tests/analyze.rs`, `crates/app/src/app/ui_tests/cond_format.rs` (typing into the window) and a test of the
+- `crates/cli/tests/analyze.rs` (every option, negative labels, refusals), `crates/app/src/app/ui_tests/cond_format.rs` (typing into the window) and a test of the
   MCP call in `crates/mcp/src/tools.rs`. Looked at screenshots of the window and of a result sheet.
 
 ## Left

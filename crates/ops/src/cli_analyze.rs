@@ -2110,6 +2110,23 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             if !target.y.is_empty() || target.rows.is_some() || target.x_range.is_some() {
                 bail!("a pivot table takes its columns from --row, --column and --data and reads the whole sheet");
             }
+            // An option the chosen settings do not use is refused, not dropped.
+            if combine == "none" {
+                let given = [
+                    ("--mode", mode.is_some()),
+                    ("--threshold", threshold.is_some()),
+                    ("--reference", reference.is_some()),
+                    ("--label", label.is_some()),
+                ];
+                if let Some((option, _)) = given.iter().find(|(_, given)| *given) {
+                    bail!("{option} is for combining smaller values: add --combine column or --combine row");
+                }
+            } else if reference.is_some() && !matches!(mode.as_deref(), Some("ref-percent" | "ref-top")) {
+                bail!("--reference is used by --mode ref-percent and ref-top only");
+            }
+            if param_from.is_some() && info != "param" {
+                bail!("--param-from names the parameter row: add --info param");
+            }
             let sort = |s: &str| match s {
                 "label" => Sort::LabelsAscending,
                 "label-desc" => Sort::LabelsDescending,
@@ -2150,7 +2167,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                     "row" => Combine::Row,
                     _ => Combine::None,
                 },
-                mode: match mode.as_str() {
+                mode: match mode.as_deref().unwrap_or("percent") {
                     "ref-percent" => CombineMode::PercentOfReference,
                     "top" => CombineMode::TopOfTotal,
                     "ref-top" => CombineMode::TopOfReference,
@@ -2158,7 +2175,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 },
                 threshold,
                 reference: reference.unwrap_or_default(),
-                others_label: label,
+                others_label: label.unwrap_or_default(),
                 extra_rows: extra_rows.unwrap_or_default(),
                 extra_columns: extra_columns.unwrap_or_default(),
                 param_from: param_from.unwrap_or_default(),

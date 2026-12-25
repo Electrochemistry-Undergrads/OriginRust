@@ -293,18 +293,21 @@ struct Acc {
     /// Records with a data value.
     values: usize,
     sum: f64,
+    /// The sum of the absolute values: what rounding in `sum` is measured against.
+    abs: f64,
     min: f64,
     max: f64,
 }
 
 impl Acc {
-    const EMPTY: Acc = Acc { n: 0, values: 0, sum: 0.0, min: f64::INFINITY, max: f64::NEG_INFINITY };
+    const EMPTY: Acc = Acc { n: 0, values: 0, sum: 0.0, abs: 0.0, min: f64::INFINITY, max: f64::NEG_INFINITY };
 
     fn add(&mut self, v: f64) {
         self.n += 1;
         if !v.is_nan() {
             self.values += 1;
             self.sum += v;
+            self.abs += v.abs();
             self.min = self.min.min(v);
             self.max = self.max.max(v);
         }
@@ -314,6 +317,7 @@ impl Acc {
         self.n += other.n;
         self.values += other.values;
         self.sum += other.sum;
+        self.abs += other.abs;
         self.min = self.min.min(other.min);
         self.max = self.max.max(other.max);
     }
@@ -343,22 +347,36 @@ impl Axis {
         keys.iter().map(Key::label).collect::<Vec<_>>().join("_")
     }
 
+    /// The category with this label: as given first, then without the blanks around it (around
+    /// each part, for several row sources).
     fn find(&self, label: &str) -> Option<usize> {
-        let label = label.trim();
-        self.keys.iter().position(|k| Self::joined(k) == label).or_else(|| {
+        let bare = |label: &str| {
+            if self.keys.first().is_some_and(|k| k.len() > 1) {
+                label.split('_').map(str::trim).collect::<Vec<_>>().join("_")
+            } else {
+                label.trim().to_string()
+            }
+        };
+        let exact = self.keys.iter().position(|k| Self::joined(k) == label);
+        let trimmed = || {
+            let label = bare(label);
+            self.keys.iter().position(|k| bare(&Self::joined(k)) == label)
+        };
+        exact.or_else(trimmed).or_else(|| {
             // A number written another way, for example 2001.0.
-            let x: f64 = label.parse().ok()?;
+            let x: f64 = label.trim().parse().ok()?;
             self.keys.iter().position(|k| matches!(k[..], [Key::Num(y)] if y == x))
         })
     }
 
     /// Adds the categories of an extra values text, separated by `|`.
     fn add_extras(&mut self, text: &str, parts: usize) -> Result<(), AnalysisError> {
-        for piece in text.split('|').map(str::trim).filter(|p| !p.is_empty()) {
+        for piece in text.split('|').filter(|p| !p.trim().is_empty()) {
             if let Some(i) = self.find(piece) {
                 self.extra[i] = true;
                 continue;
             }
+            let piece = piece.trim();
             let words: Vec<&str> = if parts == 1 { vec![piece] } else { piece.split('_').map(str::trim).collect() };
             if words.len() != parts {
                 return Err(AnalysisError::BadOption(format!(
@@ -396,7 +414,6 @@ fn small_categories(
     axis: &Axis,
     reference: Option<(Vec<Acc>, Acc)>,
     all: &Acc,
-    magnitude: f64,
 ) -> Result<Vec<bool>, AnalysisError> {
     let bad = |m: &str| AnalysisError::BadOption(m.to_string());
     let threshold = o.threshold.filter(|t| t.is_finite()).ok_or_else(|| {
@@ -404,10 +421,11 @@ fn small_categories(
     })?;
     // The value each category is judged by. Without records a count or sum is 0; other methods
     // have no value.
-    let (values, total): (Vec<f64>, f64) = match &reference {
-        Some((cells, total)) => (cells.iter().map(|a| a.value(o.method)).collect(), total.value(o.method)),
-        None => (axis.totals.iter().map(|a| a.value(o.method)).collect(), all.value(o.method)),
+    let (values, of): (Vec<f64>, &Acc) = match &reference {
+        Some((cells, total)) => (cells.iter().map(|a| a.value(o.method)).collect(), total),
+        None => (axis.totals.iter().map(|a| a.value(o.method)).collect(), all),
     };
+    let total = of.value(o.method);
     if o.mode.is_top() {
         if threshold < 1.0 || threshold.fract() != 0.0 {
             return Err(bad("N must be a whole number of at least 1"));
@@ -425,8 +443,10 @@ fn small_categories(
     if threshold < 0.0 {
         return Err(bad("the percent must not be negative"));
     }
-    // A total that cancels out to rounding noise has no percentages.
-    if !total.is_finite() || total == 0.0 || (o.method == Method::Sum && total.abs() <= magnitude * 1e-12) {
+    // A sum or mean whose values cancel out to rounding noise has no percentages. The noise is
+    // judged against those values only, not against the rest of the table.
+    let noise = matches!(o.method, Method::Sum | Method::Mean) && of.sum.abs() <= of.abs * 1e-12;
+    if !total.is_finite() || total == 0.0 || noise {
         return Err(bad(if reference.is_some() {
             "the total of the reference row or column is zero or missing, so it has no percentages"
         } else {
@@ -481,7 +501,6 @@ pub fn build(records: &[Record], o: &PivotOptions) -> Result<Table, AnalysisErro
     // Every record of a row, of a column and of the table, for the totals (T276: Origin applies the
     // method to them: the Row Total of a Mean table is the mean of the row's records).
     let mut all = Acc::EMPTY;
-    let mut magnitude = 0.0;
     for (rk, ck, v) in records {
         if o.method != Method::Count && v.is_nan() {
             continue;
@@ -502,9 +521,6 @@ pub fn build(records: &[Record], o: &PivotOptions) -> Result<Table, AnalysisErro
         rows.totals[r].add(*v);
         cols.totals[c].add(*v);
         all.add(*v);
-        if !v.is_nan() {
-            magnitude += v.abs();
-        }
     }
     rows.add_extras(&o.extra_rows, o.rows.len())?;
     cols.add_extras(&o.extra_columns, 1)?;
@@ -529,7 +545,7 @@ pub fn build(records: &[Record], o: &PivotOptions) -> Result<Table, AnalysisErro
         } else {
             None
         };
-        let small = small_categories(o, axis, reference, &all, magnitude)?;
+        let small = small_categories(o, axis, reference, &all)?;
         // With none small there is no combined category; with only extra ones it stays, empty.
         if small.contains(&true) {
             let merged: Vec<bool> = small.iter().zip(&axis.extra).map(|(s, e)| *s && !*e).collect();
@@ -1154,6 +1170,67 @@ mod tests {
         let two = PivotOptions { rows: vec![ColumnId(1), ColumnId(4)], extra_rows: "2001".into(), ..base };
         let records: Vec<Record> = vec![(vec![Key::Num(1.0), t("u")], t("a"), 1.0)];
         assert!(build(&records, &two).unwrap_err().to_string().contains("joined by _"));
+    }
+
+    #[test]
+    fn a_mean_that_cancels_to_noise_has_no_percentages() {
+        let o = PivotOptions { combine: Combine::Column, threshold: Some(10.0), ..opts(Method::Mean) };
+        for data in [[0.1, 0.2, -0.3], [0.1, 0.7, -0.8]] {
+            let records: Vec<Record> = ["a", "b", "c"].iter().zip(data).map(|(c, v)| (vec![t("x")], t(c), v)).collect();
+            for method in [Method::Sum, Method::Mean] {
+                let why = build(&records, &PivotOptions { method, ..o.clone() }).unwrap_err().to_string();
+                assert!(why.contains("grand total is zero"), "{method:?} {data:?}: {why}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_small_reference_row_beside_large_rows_has_percentages() {
+        let records: Vec<Record> = [("big", "a", 1e13), ("big", "b", 1e13), ("small", "a", 4.0), ("small", "b", 0.1)]
+            .iter()
+            .map(|(r, c, v)| (vec![t(r)], t(c), *v))
+            .collect();
+        let o = PivotOptions {
+            combine: Combine::Column,
+            mode: CombineMode::PercentOfReference,
+            reference: "small".into(),
+            threshold: Some(10.0),
+            ..opts(Method::Sum)
+        };
+        for method in [Method::Sum, Method::Mean] {
+            let tb = build(&records, &PivotOptions { method, ..o.clone() }).unwrap();
+            assert_eq!(labels(&tb.columns), ["a", "Others"], "{method:?}");
+        }
+    }
+
+    #[test]
+    fn a_label_with_blanks_around_it_is_still_its_own_category() {
+        let records: Vec<Record> = [("East ", "a", 5.0), ("East ", "b", 1.0), ("West", "a", 2.0)]
+            .iter()
+            .map(|(r, c, v)| (vec![t(r)], t(c), *v))
+            .collect();
+        let o = PivotOptions {
+            combine: Combine::Column,
+            mode: CombineMode::TopOfReference,
+            threshold: Some(1.0),
+            sort_rows: Sort::LabelsAscending,
+            ..opts(Method::Sum)
+        };
+        // As the dialog's list gives it, and typed without the blank.
+        for reference in ["East ", "East"] {
+            let tb = build(&records, &PivotOptions { reference: reference.into(), ..o.clone() }).unwrap();
+            assert_eq!(labels(&tb.columns), ["a", "Others"]);
+        }
+        for extra in ["East ", "East", "West | East "] {
+            let tb = build(&records, &PivotOptions { combine: Combine::None, extra_rows: extra.into(), ..o.clone() })
+                .unwrap();
+            assert_eq!(tb.rows, vec![vec![t("East ")], vec![t("West")]], "{extra:?}");
+        }
+        // Several row sources: each part is compared without its blanks.
+        let two = vec![(vec![t("East "), Key::Num(2001.0)], t("a"), 1.0)];
+        let o =
+            PivotOptions { rows: vec![ColumnId(1), ColumnId(4)], extra_rows: "East_2001".into(), ..opts(Method::Sum) };
+        assert_eq!(build(&two, &o).unwrap().rows.len(), 1);
     }
 
     #[test]

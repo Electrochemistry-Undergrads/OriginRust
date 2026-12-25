@@ -2069,11 +2069,19 @@ tutorials/pivot-table):
 - *User Defined Parameters* (`pos` 3): value columns keep the method label as Long Name, have no
   Comments, and hold the key in a user parameter row. *From Column* (`udlabel`) names the row: the
   column source's Long Name (default), Short Name, Comments or Units, or a typed name.
-- Argos's own choices where the pages say nothing: a total exactly at the percent stays (rounding
-  within 1e-12 of it too); ties at the Top N edge go by label, ascending; a category without a value
-  (Mean of nothing) is small in the percent modes and ranks last in Top N; percent modes refuse when the total is zero (or a sum that cancels to
-  rounding noise) or missing; N must be a whole number of at least 1; a reference that is not a
-  category is refused. The command line reads the whole sheet and refuses `--rows`, `--x-range` and `--y`.
+- A total exactly at the percent: the pages disagree. The wpivot reference merges totals "less than"
+  the percent, so an equal one stays; the Pivot Table page and the tutorial list those "exceeding" it,
+  which would merge an equal one. Argos follows the reference (rounding within 1e-12 of the percent
+  counts as equal).
+- Argos's own choices where the pages say nothing: ties at the Top N edge go by label, ascending; a
+  category without a value (Mean of nothing) is small in the percent modes and ranks last in Top N;
+  percent modes refuse when the total is zero or missing, or is a sum or mean whose values cancel to
+  rounding noise (measured against those values only); N must be a whole number of at least 1; a
+  reference that is not a category is refused. A label is matched as given, then without the blanks
+  around it.
+- The command line reads the whole sheet and refuses `--rows`, `--x-range` and `--y`. It also refuses
+  an option it would not use (MCP too): `--mode`, `--threshold`, `--reference` or `--label` without
+  `--combine column|row`, `--reference` with a mode that has none, `--param-from` without `--info param`.
 - CLI: `argos analyze pivot FILE --row A,B --column C --data D --method sum --combine column --mode
   percent|ref-percent|top|ref-top --threshold 30 --reference R --label Others --extra-rows "a|b"
   --extra-columns "c|d" --info param --param-from L` (and `--row-totals`, `--column-totals`,

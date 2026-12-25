@@ -2389,24 +2389,25 @@ pub struct PivotArgs {
     #[arg(long, default_value = "none", value_parser = ["none", "column", "row"])]
     pub combine: String,
     /// What is small: percent (of the grand total), ref-percent (of the reference row or column), top (not
-    /// among the top N totals) or ref-top (not among the top N in the reference).
-    #[arg(long, default_value = "percent", value_parser = ["percent", "ref-percent", "top", "ref-top"])]
-    pub mode: String,
+    /// among the top N totals) or ref-top (not among the top N in the reference). Default: percent.
+    #[arg(long, value_parser = ["percent", "ref-percent", "top", "ref-top"])]
+    pub mode: Option<String>,
     /// The percent, or N, of --combine.
-    #[arg(long)]
+    #[arg(long, allow_hyphen_values = true)]
     pub threshold: Option<f64>,
-    /// The label of the reference row (combining columns) or column (combining rows).
-    #[arg(long)]
+    /// With --mode ref-percent or ref-top, the label of the reference row (combining columns) or column
+    /// (combining rows).
+    #[arg(long, allow_hyphen_values = true)]
     pub reference: Option<String>,
-    /// The label of the combined column or row.
-    #[arg(long, default_value = "Others")]
-    pub label: String,
+    /// The label of the combined column or row. Default: Others.
+    #[arg(long)]
+    pub label: Option<String>,
     /// Row categories the table must have, separated by |, for example "2001|2002" (several row sources
     /// joined by _).
-    #[arg(long)]
+    #[arg(long, allow_hyphen_values = true)]
     pub extra_rows: Option<String>,
     /// Column categories the table must have, separated by |, for example "Bikes|Hats".
-    #[arg(long)]
+    #[arg(long, allow_hyphen_values = true)]
     pub extra_columns: Option<String>,
 }
 

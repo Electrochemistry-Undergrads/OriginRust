@@ -858,6 +858,21 @@ fn pivot_table_combines_small_values_into_a_parameter_row() {
     pick(&mut h, "Comments", "User Defined Parameters");
     pick(&mut h, "None", "Column");
     pick(&mut h, "By Percent of Grand Total", "Top N of Grand Total");
+    // A leftover entry in a box that is no longer shown does not stop OK.
+    pick(&mut h, "Top N of Grand Total", "By Percent of Grand Total");
+    h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Percent").click();
+    h.run_steps(2);
+    type_into_text_window(&mut h, "abc", false);
+    pick(&mut h, "Column", "None");
+    assert!(h.query_by_label("Percent").is_none());
+    click(&mut h, "OK");
+    assert!(h.state().pivot.is_none(), "the hidden entry is not read");
+    h.state_mut().doc.undo();
+    h.run_steps(3);
+    menu_path(&mut h, &["Worksheet", "Pivot Table..."]);
+    pick(&mut h, "Comments", "User Defined Parameters");
+    pick(&mut h, "None", "Column");
+    pick(&mut h, "By Percent of Grand Total", "Top N of Grand Total");
     // OK without N says so and keeps the window.
     click(&mut h, "OK");
     assert!(h.state().pivot.is_some());

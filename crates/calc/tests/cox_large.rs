@@ -30,7 +30,8 @@ fn cases(n: usize, step: f64) -> (Vec<Vec<f64>>, Vec<f64>, Vec<bool>) {
     (x, t, failed)
 }
 
-/// 100,000 cases with as many times, in one stratum and in 50,000. MEASURED The limit leaves room for a machine many times slower. The fits run beside the test, so that it ends at the limit.
+/// 100,000 cases with as many times, in one stratum and in 50,000. The limit leaves room for a machine many times
+/// slower. The fits run beside the test, so that it ends at the limit.
 #[test]
 fn a_hundred_thousand_cases_are_fitted_in_seconds() {
     let (done, fits) = channel();

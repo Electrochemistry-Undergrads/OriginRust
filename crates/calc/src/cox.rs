@@ -412,6 +412,34 @@ fn invert_information(info: &[Vec<f64>], floor: f64) -> Option<Vec<Vec<f64>>> {
     Some(inv)
 }
 
+/// Whether a covariate is, up to `floor`, a linear combination of the others: a Cholesky factorization of the
+/// information matrix in units of its own diagonal, the largest remaining diagonal first. Such a pivot is the share of
+/// a covariate's information that the earlier ones do not explain, the square of what is left of it. A row exchange
+/// as in [`eliminate`] would instead go on with what is left itself, which rounding of the stored values keeps well
+/// above `floor`.
+fn redundant(info: &[Vec<f64>], floor: f64) -> bool {
+    let unit: Vec<f64> = (0..info.len()).map(|i| info[i][i].sqrt()).collect();
+    if unit.iter().any(|u| !(*u > 0.0 && u.is_finite())) {
+        return true;
+    }
+    let mut m: Vec<Vec<f64>> =
+        info.iter().zip(&unit).map(|(r, u)| r.iter().zip(&unit).map(|(v, w)| v / u / w).collect()).collect();
+    let mut left: Vec<usize> = (0..info.len()).collect();
+    while let Some(at) = (0..left.len()).max_by(|&a, &b| m[left[a]][left[a]].total_cmp(&m[left[b]][left[b]])) {
+        let c = left.swap_remove(at);
+        let pivot = m[c][c];
+        if !(pivot > floor && pivot.is_finite()) {
+            return true;
+        }
+        for &i in &left {
+            for &j in &left {
+                m[i][j] -= m[i][c] * m[c][j] / pivot;
+            }
+        }
+    }
+    false
+}
+
 /// The covariates as whole numbers, each column in units of the last decimal place any of its values needs. A value is
 /// taken as the shortest decimal that reads back to it, so that ties which hold in the numbers as written
 /// (`0.3 = 3 * 0.1`) hold here. A column's unit only divides its coefficient, so separation is the same.
@@ -673,7 +701,9 @@ pub fn cox_to_tolerance(
     let mut settled: Option<(Vec<f64>, f64, Vec<Vec<f64>>)> = None;
     // Redundant covariates leave a pivot of rounding size at b = 0. Later an information matrix may come as close to
     // singular as a steep fit makes it.
-    invert_information(&i0, 16.0 * f64::EPSILON * n as f64).ok_or(CoxError::NoConvergence)?;
+    if redundant(&i0, 16.0 * f64::EPSILON * n as f64) {
+        return Err(CoxError::NoConvergence);
+    }
     for _ in 0..100 {
         // Past the iterate that is reported, a matrix too close to singular to step from only ends the iteration.
         let Some(inv) = invert_information(&info, 0.0) else {
@@ -988,6 +1018,39 @@ mod tests {
         // Complete separation: every case with x = 1 fails before every case with x = 0.
         let x: Vec<Vec<f64>> = [1.0, 1.0, 1.0, 0.0, 0.0, 0.0].iter().map(|v| vec![*v]).collect();
         assert_eq!(cox(&x, &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0], &[true; 6], 0.95), Err(CoxError::NoConvergence));
+    }
+
+    #[test]
+    fn covariates_redundant_but_for_rounding_are_refused_beside_a_third() {
+        // SplitMix64 and, from two of its numbers, a normal one.
+        let mut state = 5u64;
+        let mut next = move || {
+            state = state.wrapping_add(0x9E3779B97F4A7C15);
+            let mut z = state;
+            z = (z ^ (z >> 30)).wrapping_mul(0xBF58476D1CE4E5B9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94D049BB133111EB);
+            z ^ (z >> 31)
+        };
+        let unit = |v: u64| (v >> 11) as f64 / (1u64 << 53) as f64;
+        for offset in [1_000_000, 2_450_000] {
+            // `a` and `offset + a` as typed, so that they differ by the rounding of the second, and a third covariate.
+            let x: Vec<Vec<f64>> = (0..60)
+                .map(|_| {
+                    let k = next() % 1000;
+                    let typed = |whole: u64| format!("{}.{}", whole + k / 10, k % 10).parse().unwrap();
+                    let radius = (-2.0 * (1.0 - unit(next())).ln()).sqrt();
+                    vec![typed(0), typed(offset), radius * (std::f64::consts::TAU * unit(next())).cos()]
+                })
+                .collect();
+            let t: Vec<f64> = (0..60).map(|_| -(1.0 - unit(next())).ln()).collect();
+            for tolerance in [0.0, ORIGIN_TOLERANCE] {
+                let r = cox_to_tolerance(&x, &t, &[true; 60], &[0; 60], 0.95, Ties::Breslow, tolerance);
+                assert_eq!(r.map(|c| (c.coefficients, c.se)), Err(CoxError::NoConvergence), "offset {offset}");
+            }
+            // Without the copy the other two are fitted.
+            let own: Vec<Vec<f64>> = x.iter().map(|r| vec![r[1], r[2]]).collect();
+            assert!(cox(&own, &t, &[true; 60], 0.95).is_ok(), "offset {offset}");
+        }
     }
 
     #[test]

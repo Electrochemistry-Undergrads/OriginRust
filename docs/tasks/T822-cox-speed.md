@@ -23,6 +23,10 @@ default settings (no strata used). With half as many strata as rows and every ou
 Kaplan-Meier, log-rank, Weibull and life-regression routines of `argos-calc` showed no square cost in the rows (at
 10,000 rows: 1 ms, 1 ms, 10 ms, 28 ms).
 
+A fault older than this task, found in its review and fixed here: with three or more covariates, two that were
+redundant but for the rounding of their stored values were fitted with meaningless numbers instead of refused
+(statistics 52, "How Argos tells redundancy").
+
 ## Left
 
 - Turnbull with many distinct intervals still takes seconds (its iteration, up to 200,000 steps; 7 s on 10,000 rows of
@@ -34,4 +38,5 @@ Kaplan-Meier, log-rank, Weibull and life-regression routines of `argos-calc` sho
 
 - `crates/calc/tests/cox_large.rs`: 100,000 rows in one stratum and in 50,000 within two minutes each; survival,
   residuals and the Kaplan-Meier estimate of 300 rows against every risk set summed anew.
+- `crates/calc/src/cox.rs`: a covariate typed again with an offset is refused beside a third one.
 - `crates/core/src/worksheet.rs`: the next free short name among other names and up to three letters.

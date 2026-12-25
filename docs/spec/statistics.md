@@ -3245,6 +3245,11 @@ separated; all agree except where listed below):
   (1335 on the case `separated`; reviewers' data sets gave 122 and 243). Argos refuses the fit (a kept difference).
   With no failure Origin writes an empty report and Argos refuses; a constant covariate is refused by both, and so are
   covariates that are redundant.
+- **How Argos tells redundancy** (its own test, T822): the information matrix at `b = 0`, in units of its diagonal, is
+  factorized with the largest remaining diagonal first (Cholesky, no row exchange); a covariate is redundant when the
+  share of its information that the others do not explain is at most `16 eps n`. So a copy of a covariate that differs
+  from it only by the rounding of stored values (`a` and `1000000 + a` as typed) is refused beside other covariates
+  too. A covariate that is that close to a combination of the others for any other reason is refused as well.
 - **Few failures**: there need not be more failures than covariates. Argos fits from one failure on (Argos refused
   these before); only separation decides.
 - **How Argos tells separation** (its own test, not Origin's; not read off the iterates): there is a maximum unless

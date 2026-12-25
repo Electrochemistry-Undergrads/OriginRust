@@ -566,7 +566,9 @@ fn engineering(neg: bool, a: f64, digits: Option<usize>) -> String {
         18 => "E",
         _ => &format!("e{scale}"),
     };
-    let reduced = a / 10f64.powi(scale);
+    // Parsed, not computed with `powi`, whose rounding differs between machines: 1e300 / 10f64.powi(300) can be
+    // just below 1 and be written with a digit too many.
+    let reduced = a / format!("1e{scale}").parse::<f64>().expect("decimal power of ten");
     let mantissa = match digits {
         Some(n) => format_number(reduced, &format!("*{n}")),
         None => format_general(reduced),

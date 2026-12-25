@@ -2154,6 +2154,35 @@ beside `--exact`, `--pooled` and `--levels`. The dialogs have the Power Analysis
 1e-6 relative except the F quantiles (1e-5) and the exact p (5e-10 absolute; tiny exact p of the one-sample test
 likewise).
 
+### 21.6 t-tests on rows (T790)
+
+Statistics > Hypothesis Testing: Two-Sample t-test on Rows and Pair-Sample t-test on Rows (menu place of 21.1).
+Every worksheet row is one test: its numbers in the 1st Data Range against those in the 2nd. Built from
+OriginLab's published pages (the X-Functions `rowttest2` and `rowttestpair`, the two dialog pages and Row
+t-tests); checked against scipy. Nothing here was measured in Origin.
+
+- Test Mean (mean 1 - mean 2, 0), three alternatives. Two-sample: t, DF, P and Significant for the equal-variance
+  test and again for Welch's; paired: one set, the k-th column of one range with the k-th column of the other.
+- Outputs ticked at first: t and P (and Welch t and P), as the dialog picture; the CLI and MCP default is the same
+  (`show` t,p). The X-Function page lists `<new>` as the default of every output, but its own example with the default
+  settings writes only the p-value, so the script default is not measured.
+- Long names, as the dialog page: `t-statistic`, `DF`, `P-Value`, `Significant`; `Welch t`, `Welch DF`,
+  `Welch P`, `Welch Sig`. The new columns are at the end of the sheet, without units.
+- Significant is 1 for p < 0.05 and 0 otherwise, as the X-Function and dialog pages say. The picture on the Row
+  t-tests page shows the opposite (1 beside p 0.07, 0 beside p 0.03); which Origin writes is not measured.
+- Numbers come from `calc::ttest_two` and `ttest_paired` (section 1). Missing and masked cells, hidden rows and
+  saved row ranges are left out; a pair with one missing number is left out. A row with fewer than two numbers in
+  a range (two pairs when paired) or without spread gets empty cells, and a note counts such rows.
+- Refused with a sentence: paired ranges of unequal width, a range of fewer than two columns, a column chosen
+  twice, no output.
+- Not measured: Significant's direction, what Origin puts in a row without spread, the column names of the paired
+  tool, which outputs the script command creates by default, whether the results follow the data (Recalculate is not
+  offered here).
+
+Argos: `crates/core/src/analysis/row_ttest.rs`; window `crates/app/src/dialogs/row_ttest.rs`; CLI
+`argos analyze rowttest FILE --y a,b --second c,d [--paired] [--variance both|pooled|welch] [--show t,df,p,sig]
+[--mean 0] [--tail two|upper|lower]` (MCP: `analyze` with tool `rowttest`, `columns` the first range).
+
 ## 22 Graphical Summary (T40)
 
 Statistics > Descriptive Statistics > Graphical Summary. Numerics in `crates/calc/src/graph_summary.rs`, tool in
@@ -3736,6 +3765,67 @@ coherence of a signal at frequencies it does not hold, and ranks: numbers that d
 
 Tests: `crates/calc/tests/rounding_limits.rs`, `crates/fit/tests/exact_data.rs` (`tools/rounding-ref.py`).
 
+## 56 Discriminant analysis (T778, Origin's `discrim`; not measured in Origin 2016)
+
+Statistics > Multivariate Analysis > Discriminant Analysis; `argos analyze discriminant`; MCP `analyze` tool
+`discriminant`. Sources: OriginLab's help pages "Algorithms (Discriminant Analysis)", "The Discriminant Analysis
+Dialog Box", "Interpreting Results", the X-function `discrim` and the tutorial "Discriminant Analysis"; NAG `g03dc`
+for the places where the algorithm page has slips. Code: `calc/src/discriminant.rs`,
+`core/src/analysis/discriminant.rs`.
+
+**Input.** The chosen columns are the training variables, then the group column (text or numbers); the command line
+and MCP have no default columns. The window has Group for Training Data (at first the last chosen column that holds
+text, else the last chosen one; a choice made with "..." afterwards leaves the group as it is, ticked or not); every
+other chosen column is a variable. With nothing selected the window takes every Y, Label and text column. Numeric
+groups are told apart by their exact values (15 significant digits, whole numbers in full), so dates and lot numbers
+stay separate groups. A row with a missing group or value is left out (listwise). Groups are in the order they first
+appear (tutorial tables). Test data: one column per variable, their own rows (`--test`, `--test-rows`; the command
+line matches the columns in the order given, the window in sheet order); a row with a missing value gets empty
+results.
+
+**Options and defaults** are those of `discrim`: equal priors (or proportional to group size), linear function (or
+quadratic), canonical analysis on, cross-validation off; report tables off except descriptive statistics, posterior
+probabilities, canonical scores, classification summary and the canonical score plot. The command line turns the last
+four off with `--no-statistics`, `--no-scores`, `--no-posterior`, `--no-summary`; without the classification summary no
+count or error rate table is written (training, cross-validation, test) and the notes still give the error rates.
+
+**Formulas.** S_j within-group covariance, S pooled (divisor n - g). Linear: log q_j = -D2/2 + ln pi_j with the pooled
+S; quadratic: -D2/2 + ln pi_j - ln|S_j|/2 with S_j; the q_j are scaled to 1; ties go to the first group. Equal
+covariances: G = C((n - g) ln|S| - sum (n_j - 1) ln|S_j|), C = 1 - (2p^2+3p-1)/(6(p+1)(g-1)) (sum 1/(n_j-1) -
+1/(n-g)), chi-square with p(p+1)(g-1)/2 df. Canonical: eigenvalues of S^-1 H/(n - g) (H the between-group sum of
+squares), B'SB = I, the sign of each function such that its column of R B (R the upper Cholesky factor of S) sums to a
+positive number, constant -x_mean B, standardized coefficients diag(sqrt S) B, structure diag(1/sqrt S) S B. Wilks:
+Lambda_i = prod_{j>i} 1/(1+lambda_j), chi-square (n - 1 - (p+g)/2) sum ln(1+lambda_j), (p-i)(g-1-i) df. Linear
+discriminant functions: b_j = S^-1 x_j, constant -x_j b_j / 2. Error rate = sum of the group error rates times their
+priors. Atypicality index: lower tail of a beta distribution at z; linear: z = D2/(D2 + (n-g)(n_j+1)/n_j),
+Beta(p/2, (n-g-p+1)/2); quadratic: z = D2/(D2 + (n_j^2-1)/n_j), Beta(p/2, (n_j-p)/2). Cross-validation: each row
+classified by the means and covariances of the other rows.
+
+**Where the algorithm page was not followed** (slips): it prints the constant of a discriminant function without the
+factor -1/2, sample means without 1/n, and an atypicality index with an undefined d and, for equal covariances,
+(n_j - 1) where the predictive distribution has (n_j + 1); NAG's forms are used.
+
+**Output.** Sheet "Discrim" (report tables; the table name is the comment of its columns; plot data last), "Training
+Result" (Allocated to Group, `*` marking a misclassified row as Origin does, posterior probabilities, distances,
+atypicality, From Group, cross-validation columns), "Test Result", "Canonical Scores". Graphs: canonical score plot
+(groups in black, red, green, ...; group means as labelled crosses), classification summary plot.
+
+Group means that differ only by the rounding of the data give no canonical function.
+
+**Refusals:** fewer than two groups, more than 50 group values, a variable constant within every group, a singular
+pooled covariance matrix, and for the quadratic function a singular group covariance matrix (the group is named).
+Without a covariance matrix per group the equality test is left out with a note; a leave-one-out step that would be
+singular stops cross-validation with a note. The notes name the group and count rows as the worksheet does.
+
+**Checked.** The tutorial's printed iris numbers (coefficients, eigenvalues, Wilks' Lambda, chi-square, row 84's
+posteriors, classification counts 50/48/49) are reproduced; ANOVA, test of equal covariances, leave-one-out and the
+quadratic posteriors against numpy and scipy.
+
+**Not measured:** the layout of the sheets; whether Origin adds ln(prior) to the constants of the discriminant
+functions; the priors in cross-validation with proportional priors (here: of the whole data); the group distance
+matrix with the quadratic function (here: from group j's covariance); what Origin does when a matrix is singular.
+The Classification Fit Plot is not made.
+
 ## 5 Where results go (ADR 0005)
 
 Every run is one `Project::analyze` call and one undo step named after the test ("Two-sample t-test",
@@ -3773,7 +3863,7 @@ Not verified or not done:
 - The automatic bin size is a rule fitted to 600 measured cases (593 agree).
 - Origin's own sheet layout and graph (report sheets with several tables, histogram without gaps,
   distribution curve on the histogram, normal probability plot) are not copied.
-- No test of equal variance next to the two-sample t-test (the one-way ANOVA has them, section 2.1), no t-test from summary data, no row-wise t-tests.
+- No test of equal variance next to the two-sample t-test (the one-way ANOVA has them, section 2.1), no t-test from summary data (the t-tests on rows are section 21.6).
 - Power and sample size: only the t tests and the one-way ANOVA (section 12); no tests of proportions or variances, no power curve.
 - Means plots of the
   ANOVA (three-way and repeated measures ANOVA and partial correlation are sections 24 to 26), scatter matrices and confidence ellipses, outlier tests other than Grubbs and

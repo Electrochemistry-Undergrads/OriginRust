@@ -1367,6 +1367,38 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             }
             (target, Job::Tool(Tool::RowStatistics(spec)))
         }
+        AnalyzeTool::Rowttest { mut target, second, paired, variance, show, mean, tail } => {
+            if target.y.is_empty() {
+                bail!("name the columns of the first group with --y and those of the second with --second");
+            }
+            let mut outputs = analysis::RowTTestOutputs::NONE;
+            for name in &show {
+                match name.trim().to_ascii_lowercase().as_str() {
+                    "t" => outputs.t = true,
+                    "df" => outputs.df = true,
+                    "p" => outputs.p = true,
+                    "sig" => outputs.significant = true,
+                    other => bail!("unknown output {other:?}; use t, df, p, sig"),
+                }
+            }
+            let only = |which: RowVarianceArg| {
+                if paired || variance == RowVarianceArg::Both || variance == which {
+                    outputs
+                } else {
+                    analysis::RowTTestOutputs::NONE
+                }
+            };
+            let spec = analysis::RowTTestSpec {
+                first: target.y.len(),
+                paired,
+                difference: mean,
+                tail: tail_of(tail),
+                pooled: only(RowVarianceArg::Pooled),
+                welch: only(RowVarianceArg::Welch),
+            };
+            target.y.extend(second);
+            (target, Job::Tool(Tool::RowTTest(spec)))
+        }
         AnalyzeTool::Grubbs { target, alpha } => (target, Job::Tool(Tool::Grubbs(analysis::OutlierSpec { alpha }))),
         AnalyzeTool::Dixon { target, alpha } => (target, Job::Tool(Tool::Dixon(analysis::OutlierSpec { alpha }))),
         AnalyzeTool::Sign { target, tail, alpha } => {
@@ -1498,6 +1530,71 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 data_on_x,
             })),
         ),
+        AnalyzeTool::Discriminant {
+            target,
+            priors,
+            quadratic,
+            no_canonical,
+            cross_validation,
+            test,
+            test_rows,
+            all,
+            matrices,
+            anova,
+            equality,
+            pooled,
+            within,
+            functions,
+            structure,
+            coefficients,
+            distance,
+            atypicality,
+            no_statistics,
+            no_scores,
+            no_posterior,
+            no_summary,
+            summary_plot,
+            no_graph,
+        } => {
+            let priors = match priors.to_ascii_lowercase().as_str() {
+                "equal" => analysis::DiscrimPriors::Equal,
+                "proportional" => analysis::DiscrimPriors::Proportional,
+                other => bail!("--priors takes equal or proportional, not {other:?}"),
+            };
+            let test_rows = test_rows.as_deref().map(|t| parse_pair::<usize>(t, "row range", "121:150")).transpose()?;
+            if test.is_empty() && test_rows.is_some() {
+                bail!("--test-rows only applies with --test");
+            }
+            let spec = analysis::DiscriminantSpec {
+                priors,
+                function: if quadratic {
+                    analysis::DiscrimFunction::Quadratic
+                } else {
+                    analysis::DiscrimFunction::Linear
+                },
+                canonical: !no_canonical,
+                cross_validation,
+                test_rows,
+                statistics: !no_statistics,
+                scores: !no_scores,
+                posterior: !no_posterior,
+                summary: !no_summary,
+                matrices: all || matrices,
+                anova: all || anova,
+                equality: all || equality,
+                pooled: all || pooled,
+                within: all || within,
+                functions: all || functions,
+                structure: all || structure,
+                coefficients: all || coefficients,
+                distance: all || distance,
+                atypicality: all || atypicality,
+                summary_plot: summary_plot && !no_graph,
+                score_plot: !no_graph,
+                ..Default::default()
+            };
+            (target, Job::Discriminant { spec, test })
+        }
         AnalyzeTool::Pca {
             target,
             covariance,

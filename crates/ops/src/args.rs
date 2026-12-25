@@ -1631,6 +1631,17 @@ pub enum TailArg {
     Lower,
 }
 
+/// The two-sample tests of `analyze rowttest`.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum RowVarianceArg {
+    /// Equal variance assumed, and Welch's test.
+    Both,
+    /// Equal variance assumed.
+    Pooled,
+    /// Welch's test (equal variance not assumed).
+    Welch,
+}
+
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
 pub enum SignRankKindArg {
     /// Each column against --median.
@@ -3815,6 +3826,31 @@ pub enum AnalyzeTool {
         #[arg(long)]
         no_mean_sd: bool,
     },
+    /// t-tests on rows: every worksheet row is one test of its numbers in the columns of --y (first group)
+    /// against those in --second, as new columns at the end of the sheet. Two-sample with and without the
+    /// assumption of equal variance, or --paired (k-th column against k-th column). Significant is 1 for p < 0.05.
+    Rowttest {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// The columns of the second group, comma-separated; --y is the first group.
+        #[arg(long, value_delimiter = ',', required = true)]
+        second: Vec<String>,
+        /// Pair-sample test instead of the two-sample test.
+        #[arg(long)]
+        paired: bool,
+        /// Which two-sample tests to output.
+        #[arg(long, value_enum, default_value_t = RowVarianceArg::Both, conflicts_with = "paired")]
+        variance: RowVarianceArg,
+        /// The numbers to output (comma separated): t, df, p, sig (default t,p).
+        #[arg(long, value_delimiter = ',', default_values = ["t", "p"])]
+        show: Vec<String>,
+        /// The hypothetical difference of the means, first minus second.
+        #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
+        mean: f64,
+        /// The alternative about first minus second.
+        #[arg(long, value_enum, default_value_t = TailArg::Two)]
+        tail: TailArg,
+    },
     /// Grubbs test for one outlier in each chosen column (the value farthest from the mean).
     Grubbs {
         #[command(flatten)]
@@ -4116,6 +4152,81 @@ pub enum AnalyzeTool {
         /// The ordered data on X and the quantiles on Y, as Origin's guide describes.
         #[arg(long)]
         data_on_x: bool,
+    },
+    /// Discriminant analysis: --y VARIABLE[,VARIABLE..],GROUP (the group column last); canonical analysis,
+    /// classification of every row with its posterior probabilities, the error rate and a canonical score plot.
+    Discriminant {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// Prior probabilities of the groups: equal or proportional to the group sizes.
+        #[arg(long, default_value = "equal")]
+        priors: String,
+        /// The quadratic function (one covariance matrix per group) instead of the linear one.
+        #[arg(long)]
+        quadratic: bool,
+        /// Skip the canonical discriminant analysis.
+        #[arg(long)]
+        no_canonical: bool,
+        /// Also classify every row from the other rows (leave-one-out).
+        #[arg(long)]
+        cross_validation: bool,
+        /// Columns of further rows to classify, one per variable, comma-separated.
+        #[arg(long, value_delimiter = ',')]
+        test: Vec<String>,
+        /// The rows of the test data, counted from 1, for example 121:150 (default: all).
+        #[arg(long, value_name = "FROM:TO")]
+        test_rows: Option<String>,
+        /// Write every table of the report (matrices, ANOVA, covariance test, coefficients, structure).
+        #[arg(long)]
+        all: bool,
+        /// Total covariance and correlation and the group distance matrix.
+        #[arg(long)]
+        matrices: bool,
+        /// Univariate analysis of variance of every variable.
+        #[arg(long)]
+        anova: bool,
+        /// Test that the covariance matrices of the groups are equal.
+        #[arg(long)]
+        equality: bool,
+        /// Pooled within-group covariance and correlation matrices.
+        #[arg(long)]
+        pooled: bool,
+        /// The covariance matrix of every group.
+        #[arg(long)]
+        within: bool,
+        /// Coefficients of the linear discriminant functions.
+        #[arg(long)]
+        functions: bool,
+        /// Canonical structure matrix.
+        #[arg(long)]
+        structure: bool,
+        /// Standardized and unstandardized canonical coefficients.
+        #[arg(long)]
+        coefficients: bool,
+        /// Write the squared Mahalanobis distance of every row from every group.
+        #[arg(long)]
+        distance: bool,
+        /// Write the atypicality index of every row for every group.
+        #[arg(long)]
+        atypicality: bool,
+        /// Do not write the descriptive statistics.
+        #[arg(long)]
+        no_statistics: bool,
+        /// Do not write the canonical group means (nor, with --no-graph, the canonical scores).
+        #[arg(long)]
+        no_scores: bool,
+        /// Do not write the posterior probabilities.
+        #[arg(long)]
+        no_posterior: bool,
+        /// Do not write the classification summary and error rate tables.
+        #[arg(long)]
+        no_summary: bool,
+        /// Graph of the number of rows of each group allocated to each group.
+        #[arg(long)]
+        summary_plot: bool,
+        /// Do not make the canonical score plot.
+        #[arg(long)]
+        no_graph: bool,
     },
     /// Principal component analysis of the --y columns (the variables): eigenvalues, percent of variance,
     /// loadings and scores; makes a scree plot, a loading plot and a biplot as graphs.
@@ -4860,8 +4971,8 @@ pub enum AnalyzeTool {
     Quantreg {
         #[command(flatten)]
         target: TargetArgs,
-        /// The quantiles, each between 0 and 1.
-        #[arg(long, value_delimiter = ',', default_value = "0.1,0.25,0.5,0.75,0.9")]
+        /// The quantiles, each between 0 and 1 (default 0.1,0.25,0.5,0.75,0.9).
+        #[arg(long, value_delimiter = ',', default_values = ["0.1", "0.25", "0.5", "0.75", "0.9"])]
         quantiles: Vec<f64>,
         /// Fit without an intercept.
         #[arg(long)]

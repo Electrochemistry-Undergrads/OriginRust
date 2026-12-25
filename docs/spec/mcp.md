@@ -290,7 +290,7 @@ command name with `_` for `-` (`fft_filter`, `reduce_dup`, `column_math`, `mannw
   second signal) is an option holding a name.
 - **Bridged** (all others, among them convolution, signal_correlation, ifft, fft_filter, iir_filter, fir_filter, coherence,
   trace_interp, average, reduce_dup, reduce_x, reduce_group, ttest, vartest, proptest, anova, power, anova2, mannwhitney,
-  signrank, rowstats, grubbs, dixon, sign, ks2, mediantest, friedman, kruskal, corr, histogram, crosstab,
+  signrank, rowstats, rowttest, grubbs, dixon, sign, ks2, mediantest, friedman, kruskal, corr, histogram, crosstab,
   discfreq, bin2d, normality, distfit, probplot, qqplot, pca, roc, kmeans, kaplan_meier, graphsummary,
   sort, filter). Their options are generated
   from the command line's own option definitions (`argos_ops::args`, clap), so a new option or

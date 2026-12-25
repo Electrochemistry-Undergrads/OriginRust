@@ -141,6 +141,11 @@ pub enum Job {
         weights: Vec<String>,
         instrumental: bool,
     },
+    /// Discriminant analysis; the test columns are looked up once the project is loaded.
+    Discriminant {
+        spec: analysis::DiscriminantSpec,
+        test: Vec<String>,
+    },
     /// Partial correlation; the controlling columns are looked up once the project is loaded.
     PartialCorr {
         controls: Vec<String>,
@@ -403,6 +408,12 @@ pub fn run_job_to(project: &mut Project, target: &Target, job: Job, output: &ana
             };
             Tool::Statistics(spec)
         }
+        Job::Discriminant { mut spec, test } => {
+            if !test.is_empty() {
+                spec.test = named_columns(project, book, sheet, &test)?;
+            }
+            Tool::Discriminant(spec)
+        }
         Job::PartialCorr { controls, mut spec } => {
             spec.controls = named_columns(project, book, sheet, &controls)?;
             Tool::PartialCorrelation(spec)
@@ -442,6 +453,9 @@ pub fn run_job_to(project: &mut Project, target: &Target, job: Job, output: &ana
         found
             .map(|c| c.to_vec())
             .ok_or_else(|| anyhow!("the sheet has no X, Y and Z columns; name them with --y X,Y,Z"))?
+    } else if target.y.is_empty() && matches!(tool, Tool::Discriminant(_)) {
+        // The numeric Y columns would leave out a text group column and take the last measurement as the group.
+        bail!("name the training variables and then the group column with --y");
     } else if target.y.is_empty() {
         let mut found = project.default_plot_columns(book, sheet, Template::Line);
         // The imaginary part belongs to the input; it is not a signal of its own.

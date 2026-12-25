@@ -289,14 +289,14 @@ impl XyzGriddingDialog {
             }
             _ => {}
         }
-        for axis in 0..2 {
+        for (axis, data) in data.iter().take(2).enumerate() {
             let limit = |k: usize| parsed::<f64>(&self.range[k], LIMITS[k]);
             let (from, to) = (limit(2 * axis)?, limit(2 * axis + 1)?);
             if from.is_none() && to.is_none() {
                 continue;
             }
             // The limit left empty is the data's own.
-            let values = data[axis].iter().copied().filter(|v| v.is_finite());
+            let values = data.iter().copied().filter(|v| v.is_finite());
             let low = values.clone().fold(f64::INFINITY, f64::min);
             let high = values.fold(f64::NEG_INFINITY, f64::max);
             let range = Some((from.unwrap_or(low), to.unwrap_or(high)));

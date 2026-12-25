@@ -9916,7 +9916,7 @@ older Origin removes such a line on Reconstruct. (Both read as search extracts, 
   the move is made when the button is released, as one undo step ("Move objects"). The selection
   stays.
 
-## 3D Scatter and 3D Trajectory: Plot > 3D Symbol/Bar/Vector (T155, 2026-11-19, **not measured**)
+## 3D Scatter and 3D Trajectory: Plot > 3D Symbol/Bar/Vector (T155, 2026-11-19; Argos's own templates **not measured**)
 
 Argos's own 3D graphs draw a fixed view of the XYZ box in the ordinary 2D renderer, so they export to every
 format. 3D graphs imported from `.opj` files keep Origin's view (`Space3dCoords::camera`: the three rotations and

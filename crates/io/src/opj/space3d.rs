@@ -1,7 +1,7 @@
 //! Origin's 3D graphs that are not OpenGL (opj-format.md 10.10): the camera in the annotation `3D` of the
 //! layer, the data of matrices, XYZ columns and XYY columns, and the look of a surface in its plot record.
 
-use super::graph::{self, f64_at, u8_at, u16_at};
+use super::graph::{self, CURVE_TYPE_AT, f64_at, u8_at, u16_at};
 use super::window::{WinColumn, WinLayer};
 use argos_core::color::Color;
 use argos_core::graph::*;
@@ -13,6 +13,8 @@ use std::collections::HashMap;
 const SETTINGS: &str = "3D";
 const OPENGL: &str = "__O3DGL";
 /// Offsets in the second block of the `3D` annotation.
+/// Stored camera distances stay below this in 3D graphs; 2D layers hold 112960 and more.
+const CAMERA_LIMIT: f64 = 100_000.0;
 const Z_FROM_AT: usize = 0;
 const Z_TO_AT: usize = 8;
 const Z_STEP_AT: usize = 16;
@@ -54,9 +56,16 @@ const MESH_COLOR_AT: usize = 0x14E;
 /// The widths of 3D bars along X and Y in hundredths of a percent of the spacing.
 const BAR_WIDTHS_AT: [usize; 2] = [0x11A, 0x11C];
 
-/// True for a layer that holds a 3D graph.
+/// True for a layer that holds a 3D graph. Origin keeps the annotation `3D` on 2D layers as well, with a camera
+/// far away, so beside the OpenGL annotation a 3D layer is told by a plot type that only 3D has or by the
+/// distance of its camera.
 pub(super) fn is_3d(layer: &WinLayer) -> bool {
-    layer.annotations.iter().any(|a| [SETTINGS, OPENGL].contains(&graph::annotation_name(a).as_str()))
+    let named = |name: &'static str| layer.annotations.iter().find(move |a| graph::annotation_name(a) == name);
+    named(OPENGL).is_some()
+        || named(SETTINGS).is_some_and(|a| {
+            layer.columns.iter().any(|c| matches!(u8_at(&c.record, CURVE_TYPE_AT), XYZ_SCATTER | MATRIX))
+                || (1.0..CAMERA_LIMIT).contains(&float_at(&a.block2, DISTANCE_AT))
+        })
 }
 
 /// The matrix sheet (book by position, sheet) that each data set of a matrix holds, by the set's position.

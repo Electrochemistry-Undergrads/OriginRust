@@ -632,3 +632,12 @@ fn a_3d_layer_of_columns_reads_walls_and_a_matrix_plot_names_its_book() {
     assert_eq!((grid.line_width_pt, grid.line_color, grid.bars), (2.0, Color::rgb(192, 192, 192), None));
     assert!(matches!(l.field.unwrap().source, FieldSource::Matrix { window: WindowId(1), sheet: 0 }));
 }
+
+#[test]
+fn a_2d_layer_with_the_settings_of_a_far_camera_stays_2d() {
+    let mut w = with_curves(vec![curve(2, 1, 203, AUTO)]);
+    let mut far = settings_3d();
+    put(&mut far.block2, 78, &112_960.0f32.to_le_bytes());
+    w.layers[0].annotations.push(far);
+    assert!(layer_of(&w).coords.space3d().is_none());
+}

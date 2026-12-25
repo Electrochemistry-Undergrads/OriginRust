@@ -433,8 +433,8 @@ same files; 14 projects with Origin's list, the five owner projects and nine sam
   (`Graph1U` of the sample "2D and Contour Graphs") has no axis blocks in its first layer but has
   them in layers 2 to 4. None is in the owner's projects. A rule that needs only the bit would
   find all of them, and no workbook or matrix: over the 531 windows, the bit is set on exactly the
-  205 windows Origin lists as graphs. But the reader has nothing to draw for 3D or radar layers, so
-  the rule keeps the axis-block test.
+  205 windows Origin lists as graphs. But the reader has nothing to draw for radar layers, so
+  the rule keeps the axis-block test; 3D layers are told apart and read (10.10).
 
 The bit's meaning ("this layer is a graph layer") is inferred from the correlation above; no second
 source states it [inf].
@@ -694,10 +694,27 @@ the window header (`0x45`: `WIREFRM`, `XCONST`, `3DBARS`, `RIBBON`):
 |---|---|
 | `0x0B6` | colour of the surface (the front) |
 | `0x15A`, with bit `0x08` of `0x142` | colour of the back |
-| `0x17E` bit `0x01` | filled by the colour map (levels and colours as for a contour, 14.9) |
+| `0x17E` bit `0x01` | filled by the colour map |
 | `0x14C`, `0x14E` | width (u16, 1/500 pt) and colour of the mesh lines |
 | `0x15E`, `0x162` | colours of the side walls along X and along Y |
 | `0x11A`, `0x11C` | widths of 3D bars in hundredths of a percent of the spacing (5000 = 50 %) |
+
+**Which layers are 3D.** 2D layers keep an annotation `3D` as well (873 bytes of settings, camera distance 112960;
+801 bytes and 114120576 on a 2D waterfall), so its presence says nothing. A layer is read as 3D when it has
+`__O3DGL`, or `3D` and either a curve of type 240 or 242 or a camera distance below 100000. An XYY graph without
+perspective would be missed. Looked at in 87 graphs, 12 of them 3D.
+
+**The colour map** of a 3D plot is in the block behind the curve record, not laid out as a contour's (14.9): the
+lowest and highest value as f64 at 256 and 264, and from 528 records of 56 bytes, a colour code (10.5) and at 8 the
+level from which it holds. The levels rise; the colour of the last one is that of values above it. Values below the
+first level are black (Origin's `BelowColor` in the three colour maps looked at).
+
+**Ticks and XYY colours.** Z's increment at offset 16 is not the step Origin draws with when it is no round number
+(20000, 18000, 0.83; bars store 1 and show 1.8), and X and Y store 0.666... where `layer.y.inc` reports 0: the reader
+takes a round step only and Argos picks about eight steps otherwise, which is not Origin's count in every picture
+(wire frame 3.2, wire face 2.7, bars 1.8). The curves of an XYY graph take black, red, blue, ... (positions 0, 1, 3 of
+the colour list) although their records hold red for the second and third, and Origin's legend lists all three
+curves although the stored legend text names two.
 
 Not read: axis lengths (XConst's Z axis of 50 % is taken from its template name), an OpenGL layer's view (the usual
 one is used, with a warning), lighting of bar faces, a colormap surface from worksheet columns (left out with a

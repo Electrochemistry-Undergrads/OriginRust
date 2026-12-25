@@ -96,3 +96,14 @@ fn discrete_curves_stand_on_whole_numbers_and_the_others_keep_to_their_support()
     let area: f64 = c.points.windows(2).map(|w| (w[1].0 - w[0].0) * (w[1].1 + w[0].1) / 2.0).sum();
     assert!((area - 1.0).abs() < 0.04, "{area}");
 }
+
+/// More than `MAX_BINS` bins are not drawn: the counting makes one counter per bin.
+#[test]
+fn a_bin_size_that_would_need_too_many_bins_draws_nothing() {
+    for width in [1e-300, 1e-5] {
+        let s = HistogramStyle { bin_size: Some(width), ..Default::default() };
+        assert!(bars(&DATA, &s).is_none(), "{width}");
+        assert!(cumulative(&DATA, &s).is_none(), "{width}");
+        assert!(curve(&DistributionCurve::Normal.into(), &DATA, &s).is_none(), "{width}");
+    }
+}

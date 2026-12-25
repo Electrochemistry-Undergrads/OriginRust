@@ -4,7 +4,7 @@
 use anyhow::{Result, anyhow, bail};
 use argos_calc::freq::BinSize;
 use argos_calc::histogram::{MAX_BINS, bins};
-use argos_core::distribution_look::{DistributionCurve, HistHeight, HistScale, HistogramCurve, share_histogram_axes};
+use argos_core::distribution_look::{DistributionCurve, HistHeight, HistScale, share_histogram_scale};
 use argos_core::graph::{HistogramStyle, Plot, PlotKind, StatPlot};
 use argos_core::graph_style::RidgeBandwidth;
 use argos_core::{Project, WindowId};
@@ -102,17 +102,7 @@ fn change(plot: &mut Plot, s: &Style) -> Result<()> {
     }
     let look = &mut plot.decor.distribution_curve;
     if let Some(name) = &s.hist_curve {
-        *look = curve_kind(name)?.map(|k| match look.take() {
-            Some(c) if c.curve == k => c,
-            Some(c) => HistogramCurve {
-                color: c.color,
-                width_pt: c.width_pt,
-                fill_to_base: c.fill_to_base,
-                show_table: c.show_table,
-                ..k.into()
-            },
-            None => k.into(),
-        });
+        *look = curve_kind(name)?.map(|k| look.take().map_or_else(|| k.into(), |c| c.switched(k)));
     }
     let others = !s.hist_params.is_empty()
         || s.hist_bandwidth.is_some()
@@ -159,7 +149,7 @@ fn change(plot: &mut Plot, s: &Style) -> Result<()> {
 
 /// Refuses bins and curves that the values do not allow, so that no plot silently stays empty.
 fn check(project: &Project, plot: &Plot, s: &Style) -> Result<()> {
-    let values: Vec<f64> = project.shown_values(plot.y).into_iter().filter(|v| v.is_finite()).collect();
+    let values: Vec<f64> = project.plot_values(plot).into_iter().filter(|v| v.is_finite()).collect();
     let h: HistogramStyle = plot.hist;
     let size = match (h.bins, h.bin_size) {
         (Some(n), _) => BinSize::Count(n as usize),
@@ -209,37 +199,40 @@ pub(crate) fn restyle(project: &mut Project, graph: WindowId, s: &Style) -> Resu
     {
         bail!("--hist-bin-size must be above zero (got {w})");
     }
+    for (name, v) in [("--hist-begin", s.hist_begin), ("--hist-end", s.hist_end)] {
+        if let Some(v) = v.filter(|v| !v.is_finite()) {
+            bail!("{name} must be a finite number (got {v})");
+        }
+    }
     if let (Some(a), Some(b)) = (s.hist_begin, s.hist_end)
-        && !(a.is_finite() && b > a && b.is_finite())
+        && b <= a
     {
         bail!("--hist-end must be above --hist-begin");
     }
     let asked_height = s.hist_height.as_deref().map(height).transpose()?;
     let asked_scale = s.hist_scale.as_deref().map(scale).transpose()?;
     let Some(g) = project.graph(graph) else { return Ok(()) };
-    let mut layers = Vec::new();
-    for (l, layer) in g.layers.iter().enumerate() {
-        let Some(first) = layer.plots.iter().find(|p| is_histogram(p)) else { continue };
-        let height = asked_height.unwrap_or(first.hist.height);
-        let scale = asked_scale.unwrap_or(first.hist.scale);
-        let mut changed = layer.clone();
-        // A typed bin size is a size of one scale; it goes when the scale changes.
-        if scale != first.hist.scale {
-            changed.plots.iter_mut().filter(|p| is_histogram(p)).for_each(|p| p.hist.bin_size = None);
-        }
-        share_histogram_axes(&mut changed, height, scale);
-        for plot in changed.plots.iter_mut().filter(|p| is_histogram(p)) {
+    let mut changed = g.clone();
+    let binned: Vec<usize> =
+        (0..changed.layers.len()).filter(|&l| changed.layers[l].plots.iter().any(is_histogram)).collect();
+    if binned.is_empty() {
+        bail!("the --hist options need a graph with a histogram");
+    }
+    for &l in &binned {
+        let first = changed.layers[l].plots.iter().find(|p| is_histogram(p)).expect("it has one").hist;
+        share_histogram_scale(
+            &mut changed,
+            l,
+            asked_height.unwrap_or(first.height),
+            asked_scale.unwrap_or(first.scale),
+        );
+    }
+    for &l in &binned {
+        for plot in changed.layers[l].plots.iter_mut().filter(|p| is_histogram(p)) {
             change(plot, s)?;
             check(project, plot, s)?;
         }
-        layers.push((l, changed));
     }
-    if layers.is_empty() {
-        bail!("the --hist options need a graph with a histogram");
-    }
-    let g = project.graph_mut(graph).expect("it is there");
-    for (l, layer) in layers {
-        g.layers[l] = layer;
-    }
+    *project.graph_mut(graph).expect("it is there") = changed;
     Ok(())
 }

@@ -53,36 +53,17 @@ pub fn bins(values: &[f64], log_base: Option<f64>, size: BinSize, min: Option<f6
         Some(2.0) => v.log2(),
         Some(b) => v.ln() / b.ln(),
     };
+    // A limit that is not a number would leave the histogram without bars.
+    if [min, max].iter().flatten().any(|v| !v.is_finite()) {
+        return None;
+    }
     let t: Vec<f64> =
         values.iter().copied().filter(|v| v.is_finite() && (log_base.is_none() || *v > 0.0)).map(to).collect();
     if t.is_empty() {
         return None;
     }
-    let limit = |v: Option<f64>| v.filter(|v| v.is_finite() && (log_base.is_none() || *v > 0.0)).map(to);
-    let (mut lo, mut hi) = (limit(min), limit(max));
-    let (dmin, dmax) = t.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), &v| (a.min(v), b.max(v)));
-    let size = match size {
-        BinSize::Count(c) => {
-            if c == 0 || c > MAX_BINS {
-                return None;
-            }
-            if lo.is_none() || hi.is_none() {
-                let inc = auto_bin_size(t.len(), lo.unwrap_or(dmin), hi.unwrap_or(dmax));
-                let (first, last) = auto_bin_range(dmin, dmax, inc);
-                (lo, hi) = (lo.or(Some(first)), hi.or(Some(last)));
-            }
-            BinSize::Count(c)
-        }
-        BinSize::Width(w) => {
-            let span = hi.unwrap_or(dmax) - lo.unwrap_or(dmin);
-            if !(w > 0.0 && w.is_finite()) || span / w > MAX_BINS as f64 {
-                return None;
-            }
-            BinSize::Width(w)
-        }
-        BinSize::Auto => BinSize::Auto,
-    };
-    let f = freq_counts(&t, &FreqOptions { min: lo, max: hi, size, below: false, above: false })?;
+    let limit = |v: Option<f64>| v.filter(|v| log_base.is_none() || *v > 0.0).map(to);
+    let f = freq_counts(&t, &bin_options(&t, size, limit(min), limit(max))?)?;
     let back = |v: f64| match log_base {
         None => v,
         Some(b) => b.powf(v),
@@ -90,6 +71,45 @@ pub fn bins(values: &[f64], log_base: Option<f64>, size: BinSize, min: Option<f6
     let edges: Vec<f64> = std::iter::once(f.bin_start).chain(f.rows.iter().map(|r| r.end)).map(back).collect();
     let usable = edges.windows(2).all(|w| w[0].is_finite() && w[1].is_finite() && w[1] > w[0]);
     usable.then(|| Bins { counts: f.rows.iter().map(|r| r.count).collect(), edges, step: f.bin_size, total: t.len() })
+}
+
+/// The frequency count of a histogram over the finite values `t`, on the scale of its bins: `None` without a
+/// value or a usable size or limit, and for more than [`MAX_BINS`] bins. `freq_counts` makes one counter per
+/// bin, so every histogram goes through this before it is counted.
+pub fn bin_options(t: &[f64], size: BinSize, min: Option<f64>, max: Option<f64>) -> Option<FreqOptions> {
+    if t.is_empty() || [min, max].iter().flatten().any(|v| !v.is_finite()) {
+        return None;
+    }
+    let (dmin, dmax) = t.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), &v| (a.min(v), b.max(v)));
+    let (mut lo, mut hi) = (min, max);
+    let inc = |lo: Option<f64>, hi: Option<f64>| auto_bin_size(t.len(), lo.unwrap_or(dmin), hi.unwrap_or(dmax));
+    match size {
+        BinSize::Count(c) => {
+            if c == 0 || c > MAX_BINS {
+                return None;
+            }
+            if lo.is_none() || hi.is_none() {
+                // A number of bins divides the range the automatic bins would cover.
+                let (first, last) = auto_bin_range(dmin, dmax, inc(lo, hi));
+                (lo, hi) = (lo.or(Some(first)), hi.or(Some(last)));
+            }
+        }
+        BinSize::Width(_) | BinSize::Auto => {
+            let w = match size {
+                BinSize::Width(w) => w,
+                _ => inc(lo, hi),
+            };
+            if !(w > 0.0 && w.is_finite()) {
+                return None;
+            }
+            // As many bins as `freq_counts` will make.
+            let (first, last) = auto_bin_range(dmin, dmax, w);
+            if ((hi.unwrap_or(last) - lo.unwrap_or(first)) / w + 0.5).floor() > MAX_BINS as f64 {
+                return None;
+            }
+        }
+    }
+    Some(FreqOptions { min: lo, max: hi, size, below: false, above: false })
 }
 
 /// A distribution with parameters that can be laid over a histogram.
@@ -224,6 +244,8 @@ impl Curve {
             Curve::Poisson => {
                 if x < 0.0 || x.fract() != 0.0 {
                     0.0
+                } else if x > LARGE {
+                    poisson_term(x, p[0])
                 } else {
                     (x * p[0].ln() - p[0] - ln_gamma(x + 1.0)).exp()
                 }
@@ -241,6 +263,9 @@ impl Curve {
                     (choose + x * q.ln() + (n - x) * (-q).ln_1p()).exp()
                 }
             }
+            // The terms of the usual form are of the size of `a ln a` and cancel: rounding noise for a large shape
+            // (data far from zero beside their spread).
+            Curve::Gamma if p[0] > LARGE && x > 0.0 => poisson_term(p[0] - 1.0, x / p[1]) / p[1],
             Curve::Normal => distfit::log_likelihood(Family::Normal, p, &[x]).exp(),
             _ => {
                 let below = if self == Curve::Exponential { x < 0.0 } else { x <= 0.0 };
@@ -252,6 +277,30 @@ impl Curve {
         };
         if d.is_finite() { d } else { 0.0 }
     }
+}
+
+/// Above this shape or count the densities are taken by [`poisson_term`].
+const LARGE: f64 = 100.0;
+
+/// `mean^k exp(-mean) / Gamma(k + 1)` for `k` above [`LARGE`] by Loader's deviance form ("Fast and Accurate
+/// Computation of Binomial Probabilities", 2000), in which no large terms cancel.
+fn poisson_term(k: f64, mean: f64) -> f64 {
+    // ln Gamma(k + 1) less Stirling's formula.
+    let stirling_error = (1.0 / 12.0 - 1.0 / (360.0 * k * k)) / k;
+    // k ln(k / mean) + mean - k, by its series where the two are close.
+    let deviance = if (k - mean).abs() < 0.1 * (k + mean) {
+        let v = (k - mean) / (k + mean);
+        let mut sum = (k - mean) * v;
+        let mut term = 2.0 * k * v;
+        for j in 1..20 {
+            term *= v * v;
+            sum += term / f64::from(2 * j + 1);
+        }
+        sum
+    } else {
+        k * (k / mean).ln() + mean - k
+    };
+    (-stirling_error - deviance).exp() / (2.0 * std::f64::consts::PI * k).sqrt()
 }
 
 fn mean(x: &[f64]) -> f64 {
@@ -323,7 +372,8 @@ mod tests {
         assert_eq!(bins(&[5.0, 5.0], None, BinSize::Count(3), None, None).unwrap().counts.iter().sum::<usize>(), 2);
     }
 
-    /// The estimates and densities of scipy.stats (Weibull: `brentq` on its CV; the quartiles are Hazen's).
+    /// The estimates and densities of scipy.stats (Weibull: `brentq` on its CV; the quartiles are Origin's, of the empirical
+    /// distribution with averaging).
     #[test]
     fn parameters_and_densities_are_scipys() {
         use Curve::*;
@@ -361,6 +411,76 @@ mod tests {
                 let got = curve.density(&p, x);
                 assert!(close(got, want), "{curve:?} at {x}: {got} {want}");
             }
+        }
+    }
+
+    /// mpmath at 50 digits, for the same floating point parameters and places.
+    #[test]
+    fn a_gamma_of_a_large_shape_is_no_rounding_noise() {
+        let cases: [([f64; 2], [(f64, f64); 3]); 3] = [
+            (
+                [150.0, 2.0],
+                [
+                    (251.01020514433645, 0.002053716151397998),
+                    (300.0, 0.016277704728418274),
+                    (373.48469228349535, 0.0002705055566761137),
+                ],
+            ),
+            (
+                [10000000000000.0, 1e-07],
+                [
+                    (999999.683772234, 0.7651787780579216),
+                    (1000000.0, 1.2615662610100695),
+                    (1000000.6324555321, 0.1707344631400241),
+                ],
+            ),
+            (
+                [1e+18, 1e-09],
+                [
+                    (999999999.0000001, 0.24197073845529352),
+                    (1000000000.0000001, 0.398942280401432),
+                    (1000000002.0000001, 0.05399096040201942),
+                ],
+            ),
+        ];
+        for (p, at) in cases {
+            for (x, want) in at {
+                let got = Curve::Gamma.density(&p, x);
+                // At a shape of 1e18 `x / b` is rounded by about 1e-7 of the SD.
+                let tolerance = if p[0] > 1e15 { 1e-6 } else { 1e-9 };
+                assert!((got - want).abs() <= tolerance * want, "{p:?} at {x}: {got} {want}");
+            }
+        }
+        // Data far from zero: the estimate gives the bell of the normal curve with the same mean and SD.
+        let x = [1000000.1, 1000000.2, 1000000.25, 1000000.3, 1000000.4, 1000000.35];
+        let p = Curve::Gamma.params(&x, [None, None]).unwrap();
+        let normal = Curve::Normal.params(&x, [None, None]).unwrap();
+        // (the normal curve keeps the SD with divisor n)
+        let sd = normal[1] * (6.0f64 / 5.0).sqrt();
+        for t in [-2.0, -0.5, 0.0, 1.0] {
+            let at = normal[0] + t * sd;
+            let (got, want) = (Curve::Gamma.density(&p, at), Curve::Normal.density(&[normal[0], sd], at));
+            assert!((got - want).abs() < 1e-4 * want, "{t}: {got} {want}");
+        }
+    }
+
+    #[test]
+    fn the_quartiles_of_a_lorentz_curve_are_origins_for_few_values() {
+        // Hazen's rule would give 0.6.
+        let p = Curve::Lorentz.params(&[1.0, 2.5, 2.6], [None, None]).unwrap();
+        assert!(close(p[0], 2.5) && close(p[1], 0.8), "{p:?}");
+    }
+
+    #[test]
+    fn a_histogram_never_has_more_than_the_largest_number_of_bins() {
+        for w in [1e-300, 1e-5, f64::NAN, -1.0] {
+            assert!(bins(&DATA, None, BinSize::Width(w), None, None).is_none(), "{w}");
+        }
+        // Equal values: the data have no span, but the automatic range around them does.
+        assert!(bins(&[1e6; 3], None, BinSize::Width(1e-20), None, None).is_none());
+        for limit in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            assert!(bins(&DATA, None, BinSize::Auto, Some(limit), None).is_none(), "begin {limit}");
+            assert!(bins(&DATA, Some(10.0), BinSize::Auto, None, Some(limit)).is_none(), "end {limit}");
         }
     }
 

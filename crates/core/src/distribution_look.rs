@@ -1,7 +1,7 @@
 //! What a box chart draws, and the distribution curve over a histogram (T746; graphing spec, "Imported graphs").
 
 use crate::color::Color;
-use crate::graph::{Layer, PlotKind, ScaleKind, StatPlot, SymbolShape};
+use crate::graph::{Graph, Layer, Plot, PlotKind, ScaleKind, ScaleLink, StatPlot, SymbolShape};
 use crate::graph_style::RidgeBandwidth;
 use serde::{Deserialize, Serialize};
 
@@ -95,6 +95,22 @@ fn is_scott(b: &RidgeBandwidth) -> bool {
 impl HistogramCurve {
     /// "Extend (% bandwidth)" of a new Kernel Smooth curve (Argos's choice: two bandwidths, as the violin).
     pub const EXTEND_PCT: f64 = 200.0;
+
+    /// The curve of another distribution: the line's look stays, and so does the rule for the bin width it is
+    /// counted with (read from an Origin file); the parameters belong to the distribution they were typed for.
+    pub fn switched(self, curve: DistributionCurve) -> HistogramCurve {
+        if self.curve == curve {
+            return self;
+        }
+        HistogramCurve {
+            color: self.color,
+            width_pt: self.width_pt,
+            automatic_bin_size: self.automatic_bin_size,
+            fill_to_base: self.fill_to_base,
+            show_table: self.show_table,
+            ..curve.into()
+        }
+    }
 }
 
 impl From<DistributionCurve> for HistogramCurve {
@@ -282,5 +298,87 @@ pub fn share_histogram_axes(layer: &mut Layer, height: HistHeight, scale: HistSc
         let x = &mut layer.x_axis;
         x.scale = scale.axis_scale();
         (x.min, x.max, x.major_step) = (None, None, None);
+    }
+}
+
+/// [`share_histogram_axes`] for layer `l` of a graph, the scale of the bins also going to the layers that share its
+/// X axis (a straight link, as in a Grouped Histogram of separate panels). When the scale changes, typed bin sizes
+/// (sizes of one scale) and limits that the new scale cannot place go back to automatic.
+pub fn share_histogram_scale(graph: &mut Graph, l: usize, height: HistHeight, scale: HistScale) {
+    let binned = |p: &Plot| p.kind == PlotKind::Histogram || p.stat == Some(StatPlot::HistogramCumulative);
+    let Some(layer) = graph.layers.get(l) else { return };
+    if !layer.plots.iter().any(|p| binned(p) && p.hist.scale != scale) {
+        if let Some(layer) = graph.layers.get_mut(l) {
+            share_histogram_axes(layer, height, scale);
+        }
+        return;
+    }
+    let straight =
+        |graph: &Graph, i: usize| graph.valid_link(i).filter(|k| k.x == ScaleLink::Straight).map(|k| k.parent);
+    let root = straight(graph, l).unwrap_or(l);
+    let members: Vec<usize> =
+        (0..graph.layers.len()).filter(|&i| i == root || straight(graph, i) == Some(root)).collect();
+    for i in members {
+        let layer = &mut graph.layers[i];
+        for plot in layer.plots.iter_mut().filter(|p| binned(p)) {
+            plot.hist.bin_size = None;
+            plot.hist.scale = scale;
+            if scale.log_base().is_some() {
+                plot.hist.begin = plot.hist.begin.filter(|v| *v > 0.0);
+                plot.hist.end = plot.hist.end.filter(|v| *v > 0.0);
+            }
+        }
+        if i == l {
+            share_histogram_axes(layer, height, scale);
+        }
+        let x = &mut layer.x_axis;
+        x.scale = scale.axis_scale();
+        (x.min, x.max, x.major_step) = (None, None, None);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::column::{ColumnData, Designation};
+    use crate::project::Project;
+
+    #[test]
+    fn another_distribution_keeps_the_look_and_the_rule_of_the_bin_width() {
+        let typed = HistogramCurve {
+            automatic_bin_size: true,
+            show_table: true,
+            p1: Some(2.0),
+            ..DistributionCurve::Normal.into()
+        };
+        let other = typed.clone().switched(DistributionCurve::Laplace);
+        assert!(other.curve == DistributionCurve::Laplace && other.automatic_bin_size && other.show_table);
+        assert_eq!(other.p1, None);
+        assert_eq!(typed.clone().switched(DistributionCurve::Normal), typed);
+    }
+
+    #[test]
+    fn a_scale_of_the_bins_goes_to_every_panel_that_shares_the_x_axis() {
+        let mut p = Project::new();
+        let book = p.add_workbook("d");
+        let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric((1..40).map(f64::from).collect())).unwrap();
+        let group = (0..39).map(|i| ["a", "b", "c"][i % 3].to_string()).collect::<Vec<_>>();
+        let g = p.add_column(book, 0, Designation::X, ColumnData::Text(std::sync::Arc::new(group))).unwrap();
+        let (_, id) = p.plot_grouped_histogram(y, g, true).unwrap();
+        // From the first panel and from a linked one.
+        for chosen in [0, 1] {
+            let mut graph = p.graph(id).unwrap().clone();
+            assert_eq!(graph.layers.len(), 3);
+            graph.layers.iter_mut().for_each(|l| l.plots[0].hist.begin = Some(0.0));
+            share_histogram_scale(&mut graph, chosen, HistHeight::Density, HistScale::Log10);
+            for (i, layer) in graph.layers.iter().enumerate() {
+                let hist = layer.plots[0].hist;
+                assert_eq!((hist.scale, hist.bin_size, hist.begin), (HistScale::Log10, None, None), "{chosen} {i}");
+                assert!(hist.end.is_some());
+                assert_eq!(layer.x_axis.scale, ScaleKind::Log10, "{chosen} {i}");
+                // The height is the chosen panel's own.
+                assert_eq!(hist.height == HistHeight::Density, i == chosen);
+            }
+        }
     }
 }

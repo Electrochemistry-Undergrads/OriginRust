@@ -3490,7 +3490,7 @@ Argos copies this in `template.rs`: `from_red` for Column, `themed` for the stac
 Measured through COM (`plot:=219` with the HIST template, `plot:=206` with BOX; `plotxy iy:=[Book]Sheet1!1:3`: the range without parentheses makes each column a box, with parentheses the first column is X and the boxes are grouped by its values). PNGs in `re-workspace/scratch/T12/`.
 
 - **Histogram.** The bins are those of the Frequency Counts tool (`argos_calc::freq`, size by the 1.75 ln n rule, edges at multiples of the size): data 40.7 to 69 (12 values) gave bins of 7 from 35 to 70, data 13.9 to 73.2 (100 values) bins of 10 from 10 to 80, data 38.7 to 63.7 (7 values) bins of 9 from 36 to 72, each time with the X axis exactly from the first to the last edge and the Y axis from 0 (to 4.5 for a highest bin of 4, to 50 for 43). The bars touch. The Y title is "Count", the X title the column's. The first colour is red; Origin hatches the bars and outlines them in that colour. Argos outlines the bars in the colour and leaves them unfilled, as it has no pattern fills. `Plot::hist` (bin size or number, first edge, end) overrides the automatic bins; data height, logarithmic bins and the curves are 14.37.
-- **Box chart.** One box per Y column, at 1, 2, 3, ... with the column names as tick labels and no X title; colours red, green, blue (the Box template, 14.14). Box from the 25th to the 75th percentile by the Hazen rule of the statistics tools (`quantile_origin`), median line across the full box, whiskers to the furthest values within 1.5 times the box height (caps 0.1 of the box spacing wide), a cross at each whisker end, the other values as crosses (outliers), the mean as a small open square; box width 0.8 of the spacing; 0.5 pt lines. Checked: 2..13 gave a box from 4.5 to 10.5, median 7.5, whiskers 2 and 13; a column with 30 among values 4 to 8 gave the outlier 30 and whiskers 4 and 8.
+- **Box chart.** One box per Y column, at 1, 2, 3, ... with the column names as tick labels and no X title; colours red, green, blue (the Box template, 14.14). Box from the 25th to the 75th percentile by the quartile rule of the statistics tools (`quantile_origin`), median line across the full box, whiskers to the furthest values within 1.5 times the box height (caps 0.1 of the box spacing wide), a cross at each whisker end, the other values as crosses (outliers), the mean as a small open square; box width 0.8 of the spacing; 0.5 pt lines. Checked: 2..13 gave a box from 4.5 to 10.5, median 7.5, whiskers 2 and 13; a column with 30 among values 4 to 8 gave the outlier 30 and whiskers 4 and 8.
 - The ranges, shapes, percentile symbols, connect lines and bars that can be chosen for a box chart: 14.36 (T783).
 - **Not done:** grouped box charts and the data points beside the box need the Group and Subject designations and categorical columns of T10 (`worksheet-ops`); a worksheet with a grouping column is plotted today as one box per Y column only. The Y axis of the box chart follows the automatic rule of T20 (Origin: -5 to 40 for data 1 to 30; Argos -2 to 32); the Y limit of a histogram from 4 is 4.5 as in Origin.
 - `.opj`: both are written as plain columns of their data and the save warns.
@@ -4139,7 +4139,7 @@ Origin's documented facts (documentation only, **not measured**; no Origin was a
 - Columns: the bar is the mean of the rows of the category (and subgroup); a category with no rows in a subgroup has no
   bar. The error bar is None by default, or the SD (n-1) or the SE of those rows (a single row has none); Plot Details >
   Error Bar sets it for every plot of the layer, one undo step. Bars side by side come from the layer's gap and overlap.
-- Boxes: the existing box statistics (Hazen quartiles, 1.5 IQR whiskers, outliers, mean) of the rows of the category and
+- Boxes: the existing box statistics (`quantile_origin` quartiles, 1.5 IQR whiskers, outliers, mean) of the rows of the category and
   subgroup. S subgroups share the 0.8 box band, each box 0.8/S wide; one subgroup keeps the plain box width. The Y range
   covers whiskers, outliers and error bar ends. No significance brackets on grouped boxes.
 - Tests: `crates/core/src/template.rs`, `crates/core/src/indexed.rs`, `crates/plot/src/grouped_tests.rs` (goldens
@@ -4498,18 +4498,25 @@ Sources: [W: origin-help/pd-dialog-data-tab], [W: origin-help/pd-dialog-distribu
   values out leaves them in the divisor (Argos's choice). The Y range follows the bars.
 - **Binning Scale Type** (`scale`): Linear, Log10, Log2, Ln. Logarithmic bins are equal in the logarithm; the
   automatic rule of 14.15 is applied to the logarithms (Argos's choice), a typed Bin Size is a step of the
-  logarithm, Begin and End are data values, values not above zero are left out, the X axis takes the scale and ends
-  at the outer edges, and a Density uses the widths in data units.
+  logarithm, Begin and End are data values, values not above zero are left out, and a Density uses the widths in
+  data units. The X axis takes the scale; its automatic limits are the whole powers of the base around the outer
+  edges, without a margin. The scale also goes to the panels that share the X axis (Grouped Histogram, separate
+  layers); changing it drops typed bin sizes.
 - **Binning** (`bin_size`, `bins`, `begin`, `end`): Automatic, Bin Size or Number of Bins (1 to 10000). A number
-  of bins divides the range the automatic bins would cover, or Begin to End.
+  of bins divides the range the automatic bins would cover, or Begin to End. A typed Begin or End is finite, and
+  no histogram has more than 10000 bins: a size or range that would need more draws no bars, the dialog says so
+  and the CLI refuses it (also for a stored graph, of which only an imported one could hold such a size).
+- The values are those of the plot's row range that pass the sheet filter, for the bars, the dialog's estimates
+  and the CLI's check alike.
 - The height and the scale are one for all histograms of a layer; bin settings are each plot's.
 - **Curve Type**: Normal, Lognormal, Weibull, Exponential, Gamma, Laplace, Lorentz, Kernel Smooth, Poisson,
   Binomial. A curve is not fitted to the bars. Its parameters are estimated from the values and can be typed
   instead (Auto box per parameter). Origin's help says only that the means coincide and the standard deviation is
   used; the estimators are Argos's choice except Normal and Lognormal, which keep maximum likelihood (divisor n):
   Weibull, Gamma and Laplace match the mean and the sample SD (n - 1), Exponential and Poisson the mean, Lorentz
-  takes the median and half the interquartile range (Hazen), Binomial takes N = the largest value rounded and
-  p = mean / N.
+  takes the median and half the interquartile range (Origin's quartiles: the empirical distribution with
+  averaging), Binomial takes N = the largest value rounded and p = mean / N. For a shape or a count above 100 the
+  Gamma density and the Poisson probability are taken by Loader's deviance form, in which no large terms cancel.
 - **Height of the curve**: density times n w (Count), w (Relative Frequency) or 1 (Density), with w the bin width;
   on logarithmic bins w is `x ln b` times the step. With a number of bins (and on imported graphs that had one) w
   is the automatic bin size, as Origin draws it (opj-format spec, box settings), so the curve's area is then not

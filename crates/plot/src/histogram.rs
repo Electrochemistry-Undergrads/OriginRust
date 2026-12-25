@@ -1,7 +1,7 @@
 //! The bars of a histogram plot, the distribution curve over them and the parameter table (T806; graphing spec
 //! 14.37). The bins and densities are `argos_calc::histogram`'s.
 
-use argos_calc::freq::{BinSize, Freq, FreqOptions, freq_counts};
+use argos_calc::freq::{BinSize, Freq, freq_counts};
 use argos_calc::histogram::{self, Bins};
 use argos_calc::kde;
 use argos_core::Color;
@@ -34,14 +34,10 @@ fn size_of(style: &HistogramStyle) -> BinSize {
 }
 
 /// The linear bins of a histogram plot (also those of a ridgeline's block bars and of the marginal histograms).
+/// `None` also for bins that cannot be used, such as more than `histogram::MAX_BINS`.
 pub(crate) fn histogram_freq(values: &[f64], style: &HistogramStyle) -> Option<Freq> {
-    let mut opts = FreqOptions { min: style.begin, max: style.end, size: size_of(style), below: false, above: false };
-    if style.bins.is_some() {
-        // A number of bins divides the range the automatic bins would cover.
-        let b = histogram::bins(values, None, opts.size, style.begin, style.end)?;
-        (opts.min, opts.max) = (b.edges.first().copied(), b.edges.last().copied());
-    }
-    freq_counts(values, &opts)
+    let values: Vec<f64> = values.iter().copied().filter(|v| v.is_finite()).collect();
+    freq_counts(&values, &histogram::bin_options(&values, size_of(style), style.begin, style.end)?)
 }
 
 /// The bins on the scale of the style.

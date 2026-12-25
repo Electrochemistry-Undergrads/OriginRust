@@ -334,7 +334,8 @@ pub(crate) fn resolve_dim(
         let linear = matches!(axis.scale, ScaleKind::Linear | ScaleKind::CustomFormula | ScaleKind::Discrete);
         let mut free = (true, true);
         let bars: Vec<&data::PlotData> = sources.iter().copied().filter(|pd| pd.bar.is_some()).collect();
-        // Logarithmic bins of a histogram: the range already reaches the outer edges, and the axis ends there.
+        // Logarithmic bins of a histogram: the range already reaches the outer edges, so there is no margin; the
+        // log scale still rounds out to whole powers of its base.
         let binned = dim == Dim::X && bars.iter().any(|pd| pd.hist_edges.is_some());
         if binned {
             let base = drawn.as_ref().unwrap_or(axis);

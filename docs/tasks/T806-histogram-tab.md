@@ -21,17 +21,26 @@ coincide and two parameters use the SD; Auto box per parameter; Show Parameter T
 
 - Heights and log bins against `numpy.histogram` with `linspace` and `logspace` edges.
 - Estimates and densities of the nine parametric curves against `scipy.stats` (1e-10).
-- CLI test, UI tests that click the two tabs, and pictures of three plots.
+- CLI test, UI tests that click and type on the two tabs, and pictures of three plots.
+- The Gamma density of a large shape against mpmath (50 digits).
 
 ## What it does now
 
 Plot Details of a histogram has a Data tab and a Distribution tab; `argos plot` and MCP have `--hist-*`. The rules
 and Argos's choices are in graphing spec 14.37.
 
+## Fixed after review
+
+A typed bin size such as 0.5 crashed (its first key asked for endless bins); a missing estimate was stored as
+infinity; `--hist-begin nan` wrote an empty plot; Gamma was rounding noise on shifted data; a log scale reached only
+one panel of a grouped histogram; a change of curve dropped the imported bin-width rule; small numbers showed as 0;
+the dialog estimated from all rows of a plot that shows only some.
+
 ## Left
 
 - Scale to Maximum, the curve's line style and fill colour, Bin Worksheet, Hide Bins.
 - Data height and curves in the Grouped Histogram window (they are set afterwards in Plot Details).
+- The estimates of the dialog and the CLI do not follow a Graph Slicer or Browser Graph.
 - The Y range follows the bars, so a curve higher than the highest bar is cut at the frame (an exponential near
   zero, for example).
 - Not measured: the estimators, the automatic bins on a log scale, the range with a number of bins, the look of

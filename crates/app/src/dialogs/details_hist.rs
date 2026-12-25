@@ -4,7 +4,10 @@
 use argos_calc::freq::BinSize;
 use argos_calc::histogram::{MAX_BINS, bins};
 use argos_core::Project;
-use argos_core::distribution_look::{DistributionCurve, HistHeight, HistScale, HistogramCurve, share_histogram_axes};
+use argos_core::distribution_look::{
+    DistributionCurve, HistHeight, HistScale, HistogramCurve, share_histogram_axes, share_histogram_scale,
+};
+use argos_core::format::format_general;
 use argos_core::graph::{Graph, HistogramStyle, Layer, Plot, StatPlot};
 use argos_core::graph_style::RidgeBandwidth;
 use eframe::egui::{self, DragValue};
@@ -35,21 +38,34 @@ enum Kind {
     Whole,
 }
 
+/// A number box that shows significant digits, so that a size of 1E-10 does not read as 0.
+fn number(value: &mut f64) -> DragValue<'_> {
+    DragValue::new(value)
+        .custom_formatter(|v, _| format_general(v, 8))
+        .custom_parser(|s| s.trim().replace('\u{2212}', "-").parse().ok())
+}
+
 /// A row "Auto <name>" with the value: the estimate, greyed, while Auto is ticked. Unticking starts from it.
 fn auto_row(ui: &mut egui::Ui, name: &str, value: &mut Option<f64>, estimate: Option<f64>, kind: Kind) {
+    let estimate = estimate.filter(|v| v.is_finite());
     let mut auto = value.is_none();
     if ui.checkbox(&mut auto, format!("Auto {name}")).changed() {
-        *value = (!auto).then(|| estimate.filter(|v| v.is_finite()).unwrap_or(1.0));
+        *value = (!auto).then(|| estimate.unwrap_or(1.0));
     }
-    let mut shown = value.or(estimate).unwrap_or(f64::NAN);
-    let speed = if shown.is_finite() && shown != 0.0 { shown.abs() * 0.01 } else { 0.1 };
-    let widget = DragValue::new(&mut shown).speed(speed).max_decimals(8);
+    // Without an estimate there is no number to show: a box would take one for it and report it as typed.
+    let Some(mut shown) = value.or(estimate) else {
+        ui.weak("--");
+        ui.end_row();
+        return;
+    };
+    let speed = if shown != 0.0 { shown.abs() * 0.01 } else { 0.1 };
+    let widget = number(&mut shown).speed(speed);
     let widget = match kind {
         Kind::Any => widget,
         Kind::Positive => widget.range(f64::MIN_POSITIVE..=f64::MAX),
-        Kind::Whole => widget.speed(0.2).range(1..=1_000_000).max_decimals(0),
+        Kind::Whole => widget.speed(0.2).range(1..=1_000_000_000).max_decimals(0),
     };
-    if ui.add_enabled(!auto, widget).changed() {
+    if ui.add_enabled(!auto, widget).changed() && !auto && shown.is_finite() {
         *value = Some(shown);
     }
     ui.end_row();
@@ -66,7 +82,7 @@ enum Binning {
 /// the bins are one for all histograms of the layer; the bins are the plot's.
 pub fn data_tab(ui: &mut egui::Ui, graph: &mut Graph, l: usize, p: usize, project: &Project) {
     let Some(plot) = graph.layers.get(l).and_then(|layer| layer.plots.get(p)) else { return };
-    let values = project.shown_values(plot.y);
+    let values = project.plot_values(plot);
     let mut style = plot.hist;
     let before = style;
     let log = style.scale.log_base();
@@ -110,7 +126,7 @@ pub fn data_tab(ui: &mut egui::Ui, graph: &mut Graph, l: usize, p: usize, projec
             // On a logarithmic scale the size is a step of the logarithm.
             ui.label(if log.is_some() { "Size (of the log)" } else { "Size" });
             let speed = *w * 0.01;
-            ui.add(DragValue::new(w).range(1e-300..=f64::MAX).speed(speed).max_decimals(8));
+            ui.add(number(w).range(1e-300..=f64::MAX).speed(speed));
             ui.end_row();
         }
         let limit = if log.is_some() { Kind::Positive } else { Kind::Any };
@@ -137,7 +153,7 @@ pub fn data_tab(ui: &mut egui::Ui, graph: &mut Graph, l: usize, p: usize, projec
         let y = plot.y;
         let layer = &mut graph.layers[l];
         layer.plots[p].hist = HistogramStyle { scale: before.scale, ..style };
-        share_histogram_axes(layer, style.height, style.scale);
+        share_histogram_scale(graph, l, style.height, style.scale);
         // The cumulative curve of Histogram + Probabilities counts in the same bins.
         for other in &mut graph.layers {
             let same = |q: &Plot| q.stat == Some(StatPlot::HistogramCumulative) && q.y == y;
@@ -153,7 +169,7 @@ pub fn data_tab(ui: &mut egui::Ui, graph: &mut Graph, l: usize, p: usize, projec
 /// The Distribution tab: the curve, its parameters and its line.
 pub fn distribution_tab(ui: &mut egui::Ui, layer: &mut Layer, p: usize, project: &Project) {
     let Some(plot) = layer.plots.get_mut(p) else { return };
-    let mut values = project.shown_values(plot.y);
+    let mut values = project.plot_values(plot);
     values.retain(|v| v.is_finite() && (plot.hist.scale.log_base().is_none() || *v > 0.0));
     let before = plot.decor.distribution_curve.as_ref().map(|c| c.curve);
     let mut kind = before;
@@ -162,17 +178,8 @@ pub fn distribution_tab(ui: &mut egui::Ui, layer: &mut Layer, p: usize, project:
         choice(ui, "Curve Type", &mut kind, &all, |k| k.map_or("None", DistributionCurve::label).to_string());
     });
     if kind != before {
-        // The line's look stays; the parameters belong to the distribution they were typed for.
-        plot.decor.distribution_curve = kind.map(|k| match plot.decor.distribution_curve.take() {
-            Some(c) => HistogramCurve {
-                color: c.color,
-                width_pt: c.width_pt,
-                fill_to_base: c.fill_to_base,
-                show_table: c.show_table,
-                ..k.into()
-            },
-            None => k.into(),
-        });
+        plot.decor.distribution_curve =
+            kind.map(|k| plot.decor.distribution_curve.take().map_or_else(|| k.into(), |c| c.switched(k)));
     }
     let (color, width) = (plot.line.color, plot.line.width_pt);
     let Some(c) = &mut plot.decor.distribution_curve else { return };
@@ -240,7 +247,7 @@ fn kernel_rows(ui: &mut egui::Ui, c: &mut HistogramCurve) {
         RidgeBandwidth::Custom(h) => {
             ui.label("Value");
             let speed = *h * 0.01;
-            ui.add(DragValue::new(h).range(1e-300..=f64::MAX).speed(speed).max_decimals(8));
+            ui.add(number(h).range(1e-300..=f64::MAX).speed(speed));
             ui.end_row();
         }
         _ => {}

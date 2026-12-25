@@ -89,6 +89,9 @@ Tests: `crates/fit/tests/start_values.rs`, `start_choice.rs`, `start_search.rs`,
   review (the former version was not timed to its end).
 - Allometric1 on X far from zero (seconds since 1970) cannot follow the data, before as now; some such fits are now
   refused with the advice to subtract a constant from X where they returned a flat curve before.
+- One random fit is silently worse than on the working branch without T749 (from all parameters 1 both end here as the
+  version before T749 did): Rational1 on 15 points with one far outlier ends at a curve with R-Square 0.05, while the
+  other version reaches 0.99 with a pole next to the outlier.
 - HVL can stop at the iteration limit, on ordinary data too; it needs better trials, which would also make it quicker. VFT and SLogistic4 have a place with the
   lower bound 0.
 - Older hand-written guesses that miss some data: LogNormal, Voigt, PsdVoigt1 and 2, RectHyperbola, Sine and SineSqr with

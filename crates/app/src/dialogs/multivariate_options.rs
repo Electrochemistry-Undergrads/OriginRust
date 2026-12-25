@@ -1018,7 +1018,8 @@ impl MultiOptions {
                     if let SmoothInit::FirstPoints(k) = &mut s.init {
                         let mut some = *k > 0;
                         if ui.checkbox(&mut some, "Number of points to initialize").changed() {
-                            *k = if some { 4 } else { 0 };
+                            // Origin's window of simple smoothing opens with 6.
+                            *k = if some { 6 } else { 0 };
                         }
                         if *k > 0 {
                             let name = ui.label("Points").id;

@@ -309,29 +309,48 @@ impl Logistic {
     }
 }
 
-/// The residuals of `z = 1 / (a + b e^(r u))`, their sum of squares and the derivatives of the curve; `None` where the
-/// curve has a pole among the data.
+/// How the search writes the curve `z = 1 / d(u)`.
+#[derive(Clone, Copy, PartialEq)]
+enum LogisticForm {
+    /// `d = a + b e^(r u)`, for curves that bend much over the series.
+    Steep,
+    /// `d = c + s (e^(r u) - 1) / r`, the same curve with `c = a + b` and `s = b r`. Where the curve hardly bends `a` and
+    /// `b` grow without limit against each other; these stay as they are, and `r` can pass through 0.
+    Slight,
+}
+
+/// The residuals of the curve, their sum of squares and its derivatives in `p`; `None` where the curve has a pole among
+/// the data.
 type LogisticPoint = (Vec<f64>, f64, Vec<[f64; 3]>);
 
-fn logistic_at(z: &[f64], u: &[f64], p: [f64; 3]) -> Option<LogisticPoint> {
+fn logistic_at(z: &[f64], u: &[f64], p: [f64; 3], form: LogisticForm) -> Option<LogisticPoint> {
     let mut rest = Vec::with_capacity(z.len());
     let mut jac = Vec::with_capacity(z.len());
     for (v, u) in z.iter().zip(u) {
-        let e = (p[2] * u).exp();
-        let d = p[0] + p[1] * e;
+        let x = p[2] * u;
+        // `d = p0 + p1 g`, with `g` and its derivative in the rate.
+        let (g, dg) = match form {
+            LogisticForm::Steep => (x.exp(), u * x.exp()),
+            LogisticForm::Slight if x.abs() < 1e-3 => (
+                u * (1.0 + x * (0.5 + x * (1.0 / 6.0 + x / 24.0))),
+                u * u * (0.5 + x * (1.0 / 3.0 + x * (0.125 + x / 30.0))),
+            ),
+            LogisticForm::Slight => (x.exp_m1() / p[2], (u * x.exp() - x.exp_m1() / p[2]) / p[2]),
+        };
+        let d = p[0] + p[1] * g;
         if !(d.is_finite() && d > 0.0) {
             return None;
         }
         let f = 1.0 / d;
         rest.push(v - f);
-        jac.push([-f * f, -f * f * e, -f * f * p[1] * u * e]);
+        jac.push([-f * f, -f * f * g, -f * f * p[1] * dg]);
     }
     let ss = rest.iter().map(|e| e * e).sum::<f64>();
     ss.is_finite().then_some((rest, ss, jac))
 }
 
 /// Nonlinear least squares of the logistic curve: for a grid of rates the other two coefficients come from a weighted
-/// straight line through `1 / y`; Levenberg-Marquardt goes on from the best of them.
+/// straight line through `1 / y`; Levenberg-Marquardt goes on from the best of them of each kind.
 fn logistic(y: &[f64]) -> Result<Logistic, SeriesError> {
     let n = y.len();
     let mid = (n as f64 + 1.0) / 2.0;
@@ -342,7 +361,8 @@ fn logistic(y: &[f64]) -> Result<Logistic, SeriesError> {
         return Err(SeriesError::NoLogistic);
     }
     let half = u[n - 1];
-    let mut starts: Vec<(f64, [f64; 3])> = Vec::new();
+    // The best start of each direction among slight, moderate and steep bends: they can lead to different optima.
+    let mut starts: [Option<(f64, [f64; 3])>; 6] = [None; 6];
     for i in 0..25 {
         // From a curve that hardly bends over the series to one that is a step.
         let rate = 0.1 * 1.3f64.powi(i) / half;
@@ -356,26 +376,36 @@ fn logistic(y: &[f64]) -> Result<Logistic, SeriesError> {
             let see = of(&|i| (e[i] - me).powi(2));
             let b = of(&|i| (e[i] - me) * (1.0 / z[i] - mq)) / see;
             let p = [mq - b * me, b, r];
-            if let Some((_, ss, _)) = logistic_at(&z, &u, p) {
-                starts.push((ss, p));
+            if let Some((_, ss, _)) = logistic_at(&z, &u, p, LogisticForm::Steep) {
+                let group = [1.0, 5.0].iter().filter(|v| rate * half > **v).count();
+                let slot = &mut starts[2 * group + usize::from(r < 0.0)];
+                if slot.is_none_or(|s| ss < s.0) {
+                    *slot = Some((ss, p));
+                }
             }
         }
     }
-    starts.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let mut best: Option<(f64, [f64; 3], Vec<[f64; 3]>)> = None;
-    for (_, start) in starts.into_iter().take(4) {
-        if let Some(r) = logistic_search(&z, &u, start)
-            && best.as_ref().is_none_or(|b| r.0 < b.0)
+    let mut best: Option<(f64, [f64; 3])> = None;
+    for (_, [a, b, r]) in starts.into_iter().flatten() {
+        let found = if r.abs() * half < 2.0 {
+            logistic_search(&z, &u, [a + b, b * r, r], LogisticForm::Slight)
+                .map(|(ss, [c, s, r])| (ss, [c - s / r, s / r, r]))
+        } else {
+            logistic_search(&z, &u, [a, b, r], LogisticForm::Steep)
+        };
+        if let Some(f) = found
+            && best.is_none_or(|b| f.0 < b.0)
         {
-            best = Some(r);
+            best = Some(f);
         }
     }
-    let (ss, p, jac) = best.ok_or(SeriesError::NoLogistic)?;
+    let (ss, p) = best.ok_or(SeriesError::NoLogistic)?;
     // A rate that goes to 0, or a second term that is lost beside the first, is another curve than this one.
     let turn = p[1].abs() * ((p[2] * half).exp() - (-p[2] * half).exp()).abs();
     if p[2].abs() * half < 1e-3 || turn < 1e-9 * p[0].abs() {
         return Err(SeriesError::NoLogistic);
     }
+    let (_, _, jac) = logistic_at(&z, &u, p, LogisticForm::Steep).ok_or(SeriesError::NoLogistic)?;
     let normal = normal_equations(&jac, None).0;
     let cov = invert3(&normal).ok_or(SeriesError::NoLogistic)?;
     let ss = if ss <= rounding_at(n, 16.0, 0.0) { 0.0 } else { ss };
@@ -409,11 +439,18 @@ fn invert3(a: &[[f64; 3]; 3]) -> Option<[[f64; 3]; 3]> {
 }
 
 /// Levenberg-Marquardt from `p`; `None` when it does not settle.
-fn logistic_search(z: &[f64], u: &[f64], mut p: [f64; 3]) -> Option<(f64, [f64; 3], Vec<[f64; 3]>)> {
-    let (mut rest, mut ss, mut jac) = logistic_at(z, u, p)?;
+fn logistic_search(z: &[f64], u: &[f64], mut p: [f64; 3], form: LogisticForm) -> Option<(f64, [f64; 3])> {
+    let (mut rest, mut ss, mut jac) = logistic_at(z, u, p, form)?;
     let mut lambda = 1e-3;
-    for _ in 0..500 {
+    for _ in 0..200 {
         let (a, g) = normal_equations(&jac, Some(&rest));
+        // What a full step could still take off the sum of squares is far below what the scatter lets one see.
+        if let Some(inv) = invert3(&a) {
+            let gain: f64 = (0..3).map(|i| (0..3).map(|k| g[i] * inv[i][k] * g[k]).sum::<f64>()).sum();
+            if gain <= 1e-18 * ss {
+                return Some((ss, p));
+            }
+        }
         let mut moved = None;
         while lambda < 1e12 {
             let mut m = a;
@@ -423,7 +460,7 @@ fn logistic_search(z: &[f64], u: &[f64], mut p: [f64; 3]) -> Option<(f64, [f64; 
             if let Some(inv) = invert3(&m) {
                 let step: [f64; 3] = std::array::from_fn(|i| (0..3).map(|k| inv[i][k] * g[k]).sum());
                 let q: [f64; 3] = std::array::from_fn(|i| p[i] + step[i]);
-                if let Some((r, s, j)) = logistic_at(z, u, q)
+                if let Some((r, s, j)) = logistic_at(z, u, q, form)
                     && s <= ss
                 {
                     let small = step.iter().zip(&q).all(|(d, v)| d.abs() <= 1e-11 * v.abs().max(1e-6));
@@ -436,7 +473,7 @@ fn logistic_search(z: &[f64], u: &[f64], mut p: [f64; 3]) -> Option<(f64, [f64; 
         }
         match moved {
             // No shorter step helps either: the last digits are reached.
-            None | Some(true) => return Some((ss, p, jac)),
+            None | Some(true) => return Some((ss, p)),
             Some(false) => {}
         }
     }
@@ -606,20 +643,26 @@ pub fn moving_average(
     })
 }
 
-/// The smoothing constants of the exponential smoothing that forecasts like the ARIMA model of largest likelihood:
-/// `[alpha]` from ARIMA(0,1,1), or `[alpha, gamma]` of the smoothing with a trend from ARIMA(0,2,2). With `w_t = e_t -
-/// ma_1 e_(t-1) - ma_2 e_(t-2)` they are `alpha = 1 - ma_1`, or `alpha = 1 + ma_2` and `gamma = (2 - alpha - ma_1) /
-/// alpha`. Values outside `[0, 1]` are put on its edge.
+/// The smoothing constants of the exponential smoothing that forecasts like an ARIMA model: `[alpha]` from ARIMA(0,1,1),
+/// or `[alpha, gamma]` of the smoothing with a trend from ARIMA(0,2,2). With `w_t = e_t - ma_1 e_(t-1) - ma_2 e_(t-2)`
+/// they are `alpha = 1 - ma_1`, or `alpha = 1 + ma_2` and `gamma = (2 - alpha - ma_1) / alpha`, kept in `[0, 1]`.
+///
+/// The first model is fitted by unconditional least squares and the second by its exact likelihood, because these are
+/// the criteria that give the constants printed in OriginLab's tutorials (0.24591 for the Nile, where the likelihood
+/// gives 0.26706; 0.68127 and 3.3e-4 for the electricity sales, where least squares gives 0.54671 and 0).
 pub fn arima_weights(y: &[f64], trend: bool) -> Result<Vec<f64>, SeriesError> {
     complete(y, if trend { 7 } else { 5 })?;
-    let (d, q) = if trend { (2, 2) } else { (1, 1) };
-    let order = ArimaOrder { d, q, ..Default::default() };
     // Over the size of the data: the coefficients do not depend on the unit.
     let size = largest(y);
     if flat(y) {
         return Err(SeriesError::NoWeights("the values do not change".into()));
     }
     let scaled: Vec<f64> = y.iter().map(|v| v / size).collect();
+    if !trend {
+        let steps: Vec<f64> = scaled.windows(2).map(|w| w[1] - w[0]).collect();
+        return Ok(vec![least_squares_weight(&steps)]);
+    }
+    let order = ArimaOrder { d: 2, q: 2, ..Default::default() };
     let fit = fit_with(&scaled, order, 0, Method::Ml).map_err(|e| SeriesError::NoWeights(e.to_string()))?;
     // The ARIMA tool writes the moving average with plus signs.
     let ma: Vec<f64> = fit.params.iter().map(|v| -v).collect();
@@ -627,10 +670,44 @@ pub fn arima_weights(y: &[f64], trend: bool) -> Result<Vec<f64>, SeriesError> {
         return Err(SeriesError::NoWeights("the series has no scatter".into()));
     }
     let edge = |v: f64| v.clamp(0.0, 1.0);
-    Ok(if trend {
-        let alpha = edge(1.0 + ma[1]);
-        vec![alpha, if alpha > 0.0 { edge((2.0 - alpha - ma[0]) / alpha) } else { 0.0 }]
-    } else {
-        vec![edge(1.0 - ma[0])]
-    })
+    let alpha = edge(1.0 + ma[1]);
+    Ok(vec![alpha, if alpha > 0.0 { edge((2.0 - alpha - ma[0]) / alpha) } else { 0.0 }])
+}
+
+/// The `alpha` in `[0, 1]` with the smallest unconditional sum of squares `w' V^-1 w` of `w_t = e_t - (1 - alpha)
+/// e_(t-1)`, `V` the covariance of `w` over the variance of `e`.
+fn least_squares_weight(w: &[f64]) -> f64 {
+    let sum = |alpha: f64| {
+        let ma = 1.0 - alpha;
+        let full = 1.0 + ma * ma;
+        // The innovations of `w` and their variances, one value after the other.
+        let (mut e, mut v, mut ss) = (0.0, f64::INFINITY, 0.0);
+        for w in w {
+            e = w + ma / v * e;
+            v = full - ma * ma / v;
+            ss += e * e / v;
+        }
+        ss
+    };
+    let steps = 200;
+    let at = |i: usize| i as f64 / steps as f64;
+    let best = (0..=steps).min_by(|a, b| sum(at(*a)).total_cmp(&sum(at(*b)))).unwrap_or(0);
+    let (mut a, mut b) = (at(best.saturating_sub(1)), at((best + 1).min(steps)));
+    // Golden section between the neighbours of the best step.
+    let g = 0.5 * (5f64.sqrt() - 1.0);
+    let (mut c, mut d) = (b - g * (b - a), a + g * (b - a));
+    let (mut fc, mut fd) = (sum(c), sum(d));
+    for _ in 0..60 {
+        if fc < fd {
+            (b, d, fd) = (d, c, fc);
+            c = b - g * (b - a);
+            fc = sum(c);
+        } else {
+            (a, c, fc) = (c, d, fd);
+            d = a + g * (b - a);
+            fd = sum(d);
+        }
+    }
+    let inside = 0.5 * (a + b);
+    [at(best), inside].into_iter().min_by(|a, b| sum(*a).total_cmp(&sum(*b))).unwrap_or(inside)
 }

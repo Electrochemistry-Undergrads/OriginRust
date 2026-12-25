@@ -7,8 +7,8 @@ statsmodels.
 - moving averages: numpy.convolve;
 - smoothing: the published recursions written out, initial states by numpy.linalg.lstsq on indicator matrices, the
   variances of the additive forecasts from the recursion's own response to a unit error at each step;
-- ARIMA smoothing constants: the Gaussian likelihood of the differenced series from its Toeplitz covariance matrix,
-  maximized by scipy.
+- ARIMA smoothing constants: from the Toeplitz covariance matrix of the differenced series, the unconditional sum of
+  squares (without a trend) or the Gaussian likelihood (with one), optimized by scipy.
 
 Usage: python3 tools/timeseries-ref.py > crates/calc/tests/fixtures/timeseries_reference.rs
 None of these numbers come from Origin.
@@ -261,7 +261,9 @@ def weights(name, y, trend):
         g[:3] = [1 + m1 * m1 + m2 * m2, -m1 + m1 * m2, -m2]
         v = toeplitz(g)
         sign, det = np.linalg.slogdet(v)
-        return n * math.log(w @ np.linalg.solve(v, w)) + det if sign > 0 else 1e30
+        if sign <= 0:
+            return 1e30
+        return n * math.log(w @ np.linalg.solve(v, w)) + (det if trend else 0.0)
 
     starts = [[a, b] for a in (0.2, 0.5, 0.8) for b in (0.1, 0.5)] if trend else [[0.2], [0.5], [0.8]]
     opt = dict(xatol=1e-11, fatol=1e-12, maxiter=5000)

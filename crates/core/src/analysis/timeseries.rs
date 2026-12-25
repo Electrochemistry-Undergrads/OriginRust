@@ -11,6 +11,16 @@ use crate::graph::{PlotKind, ScaleKind};
 pub use calc::timeseries::TrendModel;
 use calc::timeseries::{Accuracy, Coefficient, moving_average, trend_analysis};
 
+/// The most steps that the time series tools forecast.
+pub const MAX_FORECASTS: usize = 100_000;
+
+pub(super) fn check_horizon(h: usize) -> Result<(), AnalysisError> {
+    if h > MAX_FORECASTS {
+        return Err(AnalysisError::BadOption(format!("at most {MAX_FORECASTS} steps can be forecast (got {h})")));
+    }
+    Ok(())
+}
+
 /// What [`Tool::TrendAnalysis`] does.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TrendAnalysisSpec {
@@ -155,6 +165,7 @@ fn equation(model: TrendModel, c: &[Coefficient]) -> String {
 }
 
 pub(super) fn run_trend(spec: &TrendAnalysisSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError> {
+    check_horizon(spec.horizon)?;
     let mut table = ResultTable::new(&COEFFICIENT_HEADERS);
     let (mut notes, mut on_sheet, mut graphs) = (Vec::new(), Vec::new(), Vec::new());
     for input in inputs {
@@ -200,6 +211,7 @@ pub(super) fn run_trend(spec: &TrendAnalysisSpec, inputs: &[Input<'_>]) -> Resul
 }
 
 pub(super) fn run_moving(spec: &MovingAverageSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError> {
+    check_horizon(spec.horizon)?;
     if !(spec.confidence > 0.0 && spec.confidence < 1.0) {
         return Err(AnalysisError::BadOption("the confidence level must lie between 0 and 100 %".into()));
     }

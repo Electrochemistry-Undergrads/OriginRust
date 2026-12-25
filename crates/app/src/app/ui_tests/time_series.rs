@@ -119,11 +119,12 @@ fn exponential_smoothing_takes_origins_initial_states_and_arima_constants() {
     let mut h = open("ts-smooth", "Exponential Smoothing Forecast...");
     click(&mut h, "Regression on time (simple: the mean)");
     click(&mut h, "Number of points to initialize");
-    type_number(&mut h, "Points", "6");
+    assert!(matches!(tool(&h), Tool::ExpSmooth(s) if s.init == SmoothInit::FirstPoints(6)), "as Origin's window");
+    type_number(&mut h, "Points", "5");
     click(&mut h, "Constants of the optimal ARIMA model (otherwise least squares)");
     click(&mut h, "Draw the smoothed values instead of the one-step forecasts");
     let Tool::ExpSmooth(s) = tool(&h) else { panic!("the smoothing tool") };
-    assert!(s.init == SmoothInit::FirstPoints(6) && s.arima_constants && s.plot_smoothed, "{s:?}");
+    assert!(s.init == SmoothInit::FirstPoints(5) && s.arima_constants && s.plot_smoothed, "{s:?}");
     ok(&mut h);
     let (_, mape) = result_column(&h, "MAPE");
     assert!(mape[0] > 0.0, "{mape:?}");

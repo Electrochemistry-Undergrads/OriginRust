@@ -63,6 +63,7 @@ pub(super) fn run(spec: &ArimaSpec, inputs: &[Input<'_>]) -> Result<Output, Anal
     if !(spec.confidence > 0.0 && spec.confidence < 1.0) {
         return Err(AnalysisError::BadOption("the confidence level must lie between 0 and 1".into()));
     }
+    super::timeseries::check_horizon(spec.horizon)?;
     let order = ArimaOrder { p: spec.p, d: spec.d, q: spec.q, constant: spec.constant, seasonal: spec.seasonal };
     let z = calc::standard_quantile(calc::Family::Normal, 1.0, 0.5 + spec.confidence / 2.0);
     let pct = num(100.0 * spec.confidence);

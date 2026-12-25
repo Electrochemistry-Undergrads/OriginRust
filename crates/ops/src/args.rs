@@ -4265,8 +4265,9 @@ pub enum AnalyzeTool {
         /// (Origin's "Number of Points to Initialize"; implies --initial regression).
         #[arg(long, value_name = "K")]
         init_points: Option<usize>,
-        /// Take the smoothing constants from the ARIMA model of largest likelihood (simple and holt) instead of least
-        /// squares of the one-step forecasts, as Origin's "Optimal ARIMA".
+        /// Take the smoothing constants from the best ARIMA model instead of least squares of the one-step forecasts,
+        /// after Origin's "Optimal ARIMA": ARIMA(0,1,1) by unconditional least squares (simple) or ARIMA(0,2,2) by its
+        /// exact likelihood (holt without a damped trend). Origin's own search can stop a little earlier.
         #[arg(long, conflicts_with = "constants")]
         arima_constants: bool,
         /// Update the season against the level after the value (new, as Origin) or before it (old, as statsmodels).

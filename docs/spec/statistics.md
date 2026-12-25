@@ -3157,8 +3157,12 @@ above 0).
   by season of the whole series without its own line. The heuristic above is the app's "Averaging First Period".
 - **Constants of the optimal ARIMA model** (T776; the window's box, `--arima-constants`; simple and Holt without damping):
   simple smoothing forecasts like ARIMA(0,1,1) and Holt's like ARIMA(0,2,2), so `a = 1 - ma_1`, or `a = 1 + ma_2` and
-  `beta = (2 - a - ma_1) / a`, from the model of largest exact likelihood (section 43), put on the edge of `[0, 1]` when
-  they lie outside. Without it the constants are Argos's least-squares ones.
+  `beta = (2 - a - ma_1) / a`, kept in `[0, 1]`. ARIMA(0,1,1) is fitted by unconditional least squares (the smallest `w'
+  V^-1 w` of the differences `w`, `V` their covariance over the error variance), ARIMA(0,2,2) by its exact likelihood
+  (section 43). The app's page names no criterion; these two are the ones that come close to the constants its tutorials
+  print (below). Without the option the constants are Argos's least-squares ones. Refused with a season, a damped trend
+  or the automatic model.
+- At most 100 000 steps can be forecast; more are refused, as in the other tools of this menu (T776).
 - **Smoothed values** (T776): the Smoothed column has the data after smoothing, `l'` (simple, Holt) or `l + s` (or `l s`)
   with the level before the value for a season; "Draw the smoothed values" (`--plot-smoothed`) puts it in the graph
   instead of the one-step forecasts.
@@ -3202,16 +3206,25 @@ fitted values, SSE, final states and forecasts are checked against numpy, and th
 Damping and intervals against numpy/scipy (`tools/expsmooth-pi-ref.py`, `crates/calc/tests/expsmooth_pi_reference.rs`:
 five cases at fixed constants to 1e-9, where the script confirms each interval variance by simulating the model
 forward 200 000 times; fitted damping no worse than scipy's L-BFGS-B best). The options of T776 against numpy and
-statsmodels' ARIMA (`tools/timeseries-ref.py`, `crates/calc/tests/timeseries_reference.rs`: every initial state, both
+scipy (`tools/timeseries-ref.py`, `crates/calc/tests/timeseries_reference.rs`: every initial state, both
 season forms, the smoothed values and the limits to 1e-10, the ARIMA constants to 1e-5).
 
 Of the numbers printed in the app's tutorials (`crates/calc/tests/origin_published_tsa.rs`) simple smoothing of the Nile
-flow is reproduced (RMSD, MAD, MSD and MAPE to 14 digits) and the ARIMA constants of the double smoothing to 1e-4. **Not
+flow is reproduced (RMSD, MAD, MSD and MAPE to 14 digits) and the ARIMA constants of the double smoothing nearly (0.68122
+against 0.68127, and 0 against 3.3e-4). For simple smoothing of the Nile flow the app's window shows the constant
+0.245910047465792; Argos gives 0.245728, the true least squares. Gauss-Newton steps from `ma_1 = 0.1` give 0.245910039
+at the 16th step, so the app's search probably ends before it has settled (a conclusion from one number). The exact
+likelihood gives 0.267057 there, so the two smoothings do not follow one criterion. **Not
 reproduced:** the accuracy measures printed for the double smoothing (its MSD of 12654.2 is below the smallest one that any
 initial states give these recursions, 12717.0, so the app's first fits must be formed in another way) and those of the
-multiplicative Winters example (the closest variants differ by 1e-3 relative or more). The limits in the picture of simple smoothing
-are much narrower than its published formula gives; Argos follows the formula. Not measured: which number of initial
-points the app starts with.
+multiplicative Winters example (the closest variants differ by 1e-3 relative or more).
+
+The limits in the picture of simple smoothing are much narrower than Argos's: about 25 to 29 units beside the forecasts,
+where Argos gives 285, 319 and 350. They agree with `1.96 sqrt(RMSD (1 + (f - 1) a^2))` (23.6, 26.4 and 29.0), so the app
+takes the root of the mean squared deviation where its formula needs the mean squared deviation itself. Argos uses
+the mean squared deviation, as the formula means it; the picture of double smoothing agrees with that. The window
+of simple smoothing opens with 6 as the number of points to initialize, and so does Argos's when the box is ticked. Not
+measured: that number for the double smoothing.
 
 The ETS likelihood and multiplicative-error models are not built (the automatic choice uses the
 SSE-based AIC above, not an ETS likelihood).
@@ -3825,8 +3838,12 @@ Analysis)" page:
 - Exponential growth `y = B0 B1^t`: the line through `ln y`, taken back with `exp`; the standard errors are those of the
   line times the coefficient, and `t` is the coefficient over its error. The values must be above 0. The accuracy
   measures are those of `y`, not of `ln y`.
-- Logistic `y = 1 / (B0 + B1 B2^t)`: nonlinear least squares of `y` (Levenberg-Marquardt from a grid of rates), standard
-  errors from the Jacobian. Refused when the best curve lies at the edge of what the model can be, as for a straight line.
+- Logistic `y = 1 / (B0 + B1 B2^t)`: nonlinear least squares of `y`, standard errors from the Jacobian. Levenberg-Marquardt
+  goes on from the best slight, moderate and steep curve of a grid of rates, in both directions, and keeps the best
+  optimum. A slight bend is searched as `1 / (c + s (e^(r u) - 1) / r)`, `u` the time from the middle, the same curve with
+  parameters that stay finite when `r` goes to 0. The search ends when a full step would take less than 1e-18 of the sum
+  of squares off it, or the coefficients no longer move. Refused when the best curve lies at the edge of what the
+  model can be, as for a straight line.
 
 The result sheet `TrendAnalysisN` has the coefficients with Standard Error, t-Value and Prob>|t| (`n` minus the number of
 coefficients degrees of freedom) and the rows MAPE, MAD and MSD (section 40), then per series the X, the data, Fit and

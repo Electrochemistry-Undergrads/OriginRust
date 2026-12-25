@@ -8,8 +8,8 @@
 use super::dist::{GraphPlot, Look, Output, XyGraph};
 use super::statistics::num;
 use super::timeseries::{
-    COEFFICIENT_HEADERS, accuracy_text, column_of as series_column, finish, graph_of, next_x, plot, push_accuracy,
-    push_coefficients,
+    COEFFICIENT_HEADERS, accuracy_text, check_horizon, column_of as series_column, finish, graph_of, next_x, plot,
+    push_accuracy, push_coefficients,
 };
 use super::*;
 use crate::graph::{PlotKind, ScaleKind};
@@ -78,6 +78,7 @@ fn column_of(name: &str, comments: &str, designation: Designation, values: Vec<f
 /// Origin's method (T776): the coefficients, accuracy measures and seasonal indices in one table; per series the parts,
 /// the forecasts and the seasonal table; a graph of the fit and two of four and two panels.
 fn run_line(spec: &DecomposeSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError> {
+    check_horizon(spec.horizon)?;
     let additive = spec.model == DecomposeModel::Additive;
     let mut table = ResultTable::new(&COEFFICIENT_HEADERS);
     let (mut notes, mut on_sheet, mut graphs) = (Vec::new(), Vec::new(), Vec::new());

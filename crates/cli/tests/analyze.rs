@@ -2638,6 +2638,8 @@ fn exponential_smoothing_forecast_runs_from_the_command_line() {
     assert!(ok && out.contains("from the optimal ARIMA model alpha ="), "{err} {out}");
     let (ok, _, err) = run(&["--model", "additive", "--period", "4", "--arima-constants"]);
     assert!(!ok && err.contains("simple smoothing and Holt's"), "{err}");
+    let (ok, _, err) = run(&["--model", "auto", "--period", "4", "--arima-constants"]);
+    assert!(!ok && err.contains("not for a model chosen automatically"), "{err}");
     for initial in ["regression", "detrended"] {
         let c = ["--model", "additive", "--period", "4", "--constants", "0.2,0.1,0.3", "--initial", initial];
         let (ok, out, err) = run(&c);
@@ -2645,6 +2647,28 @@ fn exponential_smoothing_forecast_runs_from_the_command_line() {
     }
     let (ok, _, err) = run(&["--model", "holt", "--initial", "detrended"]);
     assert!(!ok && err.contains("a model with a season"), "{err}");
+}
+
+/// A number of forecasts that no memory holds is refused by every time series tool (T776).
+#[test]
+fn absurd_numbers_of_forecasts_are_refused() {
+    let dir = scratch("ts-horizon");
+    let path = dir.join("ts.csv");
+    let rows: String = (0..16).map(|i| format!("{i},{}\n", 10 + i + 3 * (i % 2))).collect();
+    std::fs::write(&path, format!("t,v\n{rows}")).unwrap();
+    let file = path.to_str().unwrap();
+    for h in ["100001", "10000000000000", "18446744073709551615"] {
+        for tool in [
+            &["trend-analysis"][..],
+            &["moving-average"],
+            &["decompose", "--period", "2"],
+            &["forecast", "--model", "holt"],
+            &["arima"],
+        ] {
+            let (ok, _, err) = argos(&[&["analyze", tool[0], file, "--y", "v", "--horizon", h], &tool[1..]].concat());
+            assert!(!ok && err.contains("at most 100000 steps"), "{tool:?} {h}: {err}");
+        }
+    }
 }
 
 /// Trend analysis and moving average smoothing (spec `statistics.md` sections 56 and 57, T776).

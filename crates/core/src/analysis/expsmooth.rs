@@ -6,7 +6,7 @@
 
 use super::dist::{GraphPlot, Output, XyGraph};
 use super::statistics::num;
-use super::timeseries::accuracy_text;
+use super::timeseries::{accuracy_text, check_horizon};
 use super::*;
 use crate::graph::{PlotKind, ScaleKind};
 pub use calc::expsmooth::{Damping, Init as SmoothInit, SeasonUpdate, SmoothModel};
@@ -32,8 +32,8 @@ pub struct ExpSmoothSpec {
     pub auto: bool,
     /// The initial states: heuristic or estimated by least squares (T528, T529), or after Origin's page (T776).
     pub init: SmoothInit,
-    /// Take the constants that are not given from the ARIMA model of largest likelihood instead of the least squares of
-    /// the one-step errors (simple and Holt without damping; T776).
+    /// Take the constants that are not given from the best ARIMA model instead of the least squares of the one-step
+    /// errors (simple and Holt without damping; T776).
     pub arima_constants: bool,
     /// What a value is compared with when its season is updated; the level after it, as in Origin (T776).
     pub season: SeasonUpdate,
@@ -85,12 +85,17 @@ pub(super) fn run(spec: &ExpSmoothSpec, inputs: &[Input<'_>]) -> Result<Output, 
         "MSD",
     ]);
     // T776: the ARIMA models that these two forecast like have no season and no damping.
-    let by_arima = spec.arima_constants && spec.constants.is_none() && !spec.auto;
-    if by_arima && (!matches!(spec.model, SmoothModel::Simple | SmoothModel::Holt) || spec.damping != Damping::None) {
+    if spec.arima_constants
+        && (spec.auto
+            || !matches!(spec.model, SmoothModel::Simple | SmoothModel::Holt)
+            || spec.damping != Damping::None)
+    {
         return Err(AnalysisError::BadOption(
-            "the optimal ARIMA constants are for simple smoothing and Holt's without a damped trend".into(),
+            "the optimal ARIMA constants are for simple smoothing and Holt's without a damped trend, not for a model chosen automatically".into(),
         ));
     }
+    let by_arima = spec.arima_constants && spec.constants.is_none();
+    check_horizon(spec.horizon)?;
     let pct = num(100.0 * spec.confidence);
     let mut notes = Vec::new();
     let mut on_sheet = Vec::new();

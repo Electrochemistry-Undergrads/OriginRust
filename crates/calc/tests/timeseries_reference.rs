@@ -138,7 +138,7 @@ fn smoothing_in_origins_form_matches_numpy() {
 }
 
 #[test]
-fn arima_constants_reach_the_largest_likelihood() {
+fn arima_constants_reach_the_least_squares_and_the_largest_likelihood() {
     for (name, trend) in [("level", false), ("trend", true)] {
         let y = want(&format!("{name} y"));
         let w = arima_weights(y, trend).unwrap();
@@ -149,6 +149,11 @@ fn arima_constants_reach_the_largest_likelihood() {
             assert!((a - b).abs() < 1e-5, "{a} {b}");
         }
     }
+    // A straight line follows every step; values about one level take none.
+    let line: Vec<f64> = (0..12).map(|i| 5.0 + 0.3 * f64::from(i)).collect();
+    assert_eq!(arima_weights(&line, false).unwrap(), [1.0]);
+    let level: Vec<f64> = (0..40).map(|i| 9.0 + f64::from(i % 2)).collect();
+    assert!(arima_weights(&level, false).unwrap()[0] < 0.05);
     assert!(matches!(arima_weights(&[3.0; 20], false), Err(SeriesError::NoWeights(_))));
     assert_eq!(arima_weights(&[1.0, 2.0, 1.0], false), Err(SeriesError::TooShort { n: 3, need: 5 }));
 }
@@ -174,6 +179,27 @@ fn units_and_levels_do_not_change_the_fit() {
         let z: Vec<f64> = y.iter().map(|v| scale * v).collect();
         let t = trend_analysis(&z, TrendModel::Exponential, 0).unwrap();
         assert!((t.coefficients[1].value - want("growth exponential coefficients")[3]).abs() < 1e-10);
+    }
+}
+
+#[test]
+fn a_logistic_curve_that_hardly_bends_is_found() {
+    // B0 and B1 are nearly one coefficient here. The optimum is Newton's in 50 digits (mpmath, from scipy's).
+    let y = [0.373, 0.398, 0.538, 0.48, 0.623, 0.551, 0.886, 0.445, 0.895, 1.0];
+    let t = trend_analysis(&y, TrendModel::Logistic, 1).unwrap();
+    for (c, want) in t.coefficients.iter().zip([7.41818811103046, -4.88226120255774, 1.02738057568192]) {
+        assert!((c.value / want - 1.0).abs() < 1e-6, "{c:?} against {want}");
+    }
+    assert!((10.0 * t.accuracy.msd - 0.157261944666949).abs() < 1e-14, "{t:?}");
+}
+
+#[test]
+fn a_logistic_curve_through_much_scatter_is_found() {
+    // The steep starts have the smaller sums of squares and lead nowhere; the optimum is scipy's least_squares.
+    let y = [0.199, 0.039, 0.802, 0.652, 0.336, 0.764, 0.908, 0.233, 0.654, 0.742, 1.0, 0.9];
+    let t = trend_analysis(&y, TrendModel::Logistic, 1).unwrap();
+    for (c, want) in t.coefficients.iter().zip([1.04189903, 3.01591549, 0.77034299]) {
+        assert!((c.value / want - 1.0).abs() < 1e-6, "{c:?} against {want}");
     }
 }
 

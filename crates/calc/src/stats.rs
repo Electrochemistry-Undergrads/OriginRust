@@ -14,7 +14,7 @@ pub struct Stats {
     pub mean: f64,
     /// Sample standard deviation (divisor n - 1).
     pub sd: f64,
-    /// Standard error of the mean.
+    /// Standard error of the mean, `sd / sqrt(sum of weights)`; NaN with the divisors N, WDF and WS, as in Origin.
     pub sem: f64,
     pub variance: f64,
     pub sum: f64,
@@ -59,19 +59,19 @@ fn at_position(sorted: &[f64], h: f64) -> f64 {
 }
 
 /// The confidence limits of the mean at `level` (for example 0.95): `mean -/+ t * sem` with the quantile
-/// of Student's t distribution with n - 1 degrees of freedom, the interval of the one-sample t-test. For weighted
-/// data Origin documents the limits with `sd / sqrt(n)`, not with its standard error `sd / sqrt(sum of weights)`.
-/// NaN for fewer than two numbers or a level outside (0, 1).
+/// of Student's t distribution with n - 1 degrees of freedom, the interval of the one-sample t-test. `sem` is that
+/// of [`stats_with`], `sd / sqrt(sum of weights)` for weighted data (measured in Origin, whose documentation says
+/// `sqrt(n)`). NaN for fewer than two numbers, a level outside (0, 1) or a divisor without a standard error.
 pub fn mean_confidence_limits(s: &Stats, level: f64) -> (f64, f64) {
     use statrs::distribution::{ContinuousCDF, StudentsT};
-    if s.n < 2 || !(level > 0.0 && level < 1.0) || !s.sd.is_finite() {
+    if s.n < 2 || !(level > 0.0 && level < 1.0) || !s.sem.is_finite() {
         return (f64::NAN, f64::NAN);
     }
     let Ok(t) = StudentsT::new(0.0, 1.0, (s.n - 1) as f64) else {
         return (f64::NAN, f64::NAN);
     };
     let crit = t.inverse_cdf(1.0 - (1.0 - level) / 2.0);
-    let half = crit * (s.sd / (s.n as f64).sqrt());
+    let half = crit * s.sem;
     (s.mean - half, s.mean + half)
 }
 
@@ -203,10 +203,13 @@ fn weighted_centred(v: &[f64], w: &[f64], total: f64) -> (f64, Vec<f64>) {
 
 /// Weighted percentile on ascending `(value, weight)` pairs: Origin's empirical distribution function with averaging.
 /// The value at which the running sum of the weights passes `p` times their total, or the mean of two neighbours when it
-/// meets it. Values without weight do not count. Weights of 1 give [`quantile_origin`].
-fn quantile_weighted(sorted: &[(f64, f64)], p: f64) -> f64 {
-    let v: Vec<(f64, f64)> = sorted.iter().copied().filter(|a| a.1 > 0.0).collect();
+/// meets it. A value of weight 0 never passes it, but is the neighbour of a mean when it comes next (measured in Origin).
+/// Weights of 1 give [`quantile_origin`].
+fn quantile_weighted(v: &[(f64, f64)], p: f64) -> f64 {
     let total: f64 = v.iter().map(|a| a.1).sum();
+    if total <= 0.0 {
+        return f64::NAN;
+    }
     let tolerance = 4.0 * f64::EPSILON * total * (v.len() as f64).sqrt();
     let mut running = 0.0;
     for (i, a) in v.iter().enumerate() {
@@ -265,7 +268,10 @@ pub fn stats_with(data: &[f64], weights: Option<&[f64]>, divisor: VarianceDiviso
     };
     let variance = if n > 0 && d > 0.0 { m2 / d } else { f64::NAN };
     let sd = variance.sqrt();
-    let sem = sd / total.sqrt();
+    let sem = match divisor {
+        VarianceDivisor::Df | VarianceDivisor::Wvr => sd / total.sqrt(),
+        VarianceDivisor::N | VarianceDivisor::Wdf | VarianceDivisor::Ws => f64::NAN,
+    };
     // The sum of (sqrt(w) (x - mean) / sd)^k.
     let power = |k: i32| about.iter().enumerate().map(|(i, a)| (at(i).sqrt() * (a / sd)).powi(k)).sum::<f64>();
     let skewness = match divisor {
@@ -314,11 +320,12 @@ pub struct MoreStats {
     pub corrected_ss: f64,
     /// `sum w |x - mean| / sum w`.
     pub mean_abs_dev: f64,
-    /// Without weights, as in Origin: 0 when a value is 0, NaN when one is negative.
+    /// Without weights, as in Origin: 0 when a value is 0, else NaN when one is negative.
     pub geometric_mean: f64,
-    /// `exp(sd(ln x))` with the divisor n - 1 and without weights; NaN when a value is 0 or negative.
+    /// `exp(sd(ln x))` over the values that are not 0, without weights; the divisor of the variance is n for the
+    /// divisors N and WS, else n - 1. NaN when a value is negative.
     pub geometric_sd: f64,
-    /// The most frequent value, the smallest of them on a tie.
+    /// The most frequent value, the smallest of them on a tie; NaN when no value occurs twice.
     pub mode: f64,
     /// n without weights.
     pub sum_weights: f64,
@@ -334,7 +341,7 @@ pub struct MoreStats {
 }
 
 /// [`MoreStats`] of `data`, with weights as in [`stats_with`].
-pub fn more_stats(data: &[f64], weights: Option<&[f64]>) -> MoreStats {
+pub fn more_stats(data: &[f64], weights: Option<&[f64]>, divisor: VarianceDivisor) -> MoreStats {
     let (mut v, w) = weighted_values(data, weights);
     let n = v.len();
     let nf = n as f64;
@@ -351,17 +358,23 @@ pub fn more_stats(data: &[f64], weights: Option<&[f64]>) -> MoreStats {
 
     let (negative, zero) = (v.iter().any(|a| *a < 0.0), v.contains(&0.0));
     let smallest = v.iter().copied().fold(f64::NAN, f64::min);
-    let logs: Vec<f64> = v.iter().map(|a| a.ln()).collect();
-    let geometric_mean = if n == 0 || negative {
+    let logs: Vec<f64> = v.iter().filter(|a| **a != 0.0).map(|a| a.ln()).collect();
+    let geometric_mean = if n == 0 {
         f64::NAN
     } else if zero {
         0.0
+    } else if negative {
+        f64::NAN
     } else if v.iter().all(|a| *a == smallest) {
         smallest
     } else {
         crate::util::mean(&logs).exp()
     };
-    let geometric_sd = if negative || zero { f64::NAN } else { stats(&logs).sd.exp() };
+    let log_divisor = match divisor {
+        VarianceDivisor::N | VarianceDivisor::Ws => VarianceDivisor::N,
+        _ => VarianceDivisor::Df,
+    };
+    let geometric_sd = if negative { f64::NAN } else { stats_with(&logs, None, log_divisor).sd.exp() };
     let harmonic_mean = if n == 0 || negative {
         f64::NAN
     } else if zero || (0..n).any(|i| at(i) == 0.0) {
@@ -386,7 +399,7 @@ pub fn more_stats(data: &[f64], weights: Option<&[f64]>) -> MoreStats {
     v.sort_by(f64::total_cmp);
     let (mut mode, mut most) = (f64::NAN, 0);
     for same in v.chunk_by(|a, b| a == b) {
-        if same.len() > most {
+        if same.len() > most.max(1) {
             // +0.0, so that -0 is shown as 0.
             (mode, most) = (same[0] + 0.0, same.len());
         }

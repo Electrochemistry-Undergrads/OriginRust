@@ -2162,7 +2162,7 @@ fn statistics_table(
             })
             .collect();
         if !spec.more.is_empty() {
-            let m = calc::more_stats(data, w);
+            let m = calc::more_stats(data, w, spec.divisor);
             for q in spec.more.iter() {
                 values.push(q.value(&s, &m));
                 units.push(match (&weights, q) {
@@ -2194,13 +2194,7 @@ fn statistics_table(
         t.push_row(inp.label.clone(), values, units);
     }
     if !weighted.is_empty() {
-        let limits = if spec.confidence_limits {
-            " As Origin documents, the confidence limits of the mean use SD / sqrt(N) and not the SEM, \
-             SD / sqrt(sum of weights)."
-        } else {
-            ""
-        };
-        notes.push(format!("Weights: {}.{limits}", weighted.join(", ")));
+        notes.push(format!("Weights: {}.", weighted.join(", ")));
     }
     if spec.divisor != VarianceDivisor::Df {
         notes.push(format!("Variance divisor {}: {}.", spec.divisor.name(), spec.divisor.text()));
@@ -2285,7 +2279,7 @@ fn row_statistics(
     if !more.is_empty() {
         let mut columns = vec![Vec::with_capacity(rows); more.len()];
         for row in &cells {
-            let (s, m) = (calc::stats(row), calc::more_stats(row, None));
+            let (s, m) = (calc::stats(row), calc::more_stats(row, None, calc::VarianceDivisor::Df));
             for (column, q) in columns.iter_mut().zip(&more) {
                 column.push(if s.n == 0 { f64::NAN } else { q.value(&s, &m) });
             }

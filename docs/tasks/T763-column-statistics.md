@@ -1,6 +1,7 @@
 # T763: Every quantity of Statistics on Columns, weights and the variance divisor
 
-**Status:** done 2026-12-23 (cloud session). Documented, not measured in Origin.
+**Status:** done 2026-12-23 (cloud session). Measured 2026-12-24 through Origin's statistics functions, not the dialog;
+what that changed is in analysis-tools 8 ("Measured").
 **Size:** M. **Spec:** analysis-tools 8, statistics (Statistics on Rows).
 
 ## Goal
@@ -59,8 +60,7 @@ choices made.
 
 ## Left
 
-- Not measured in Origin: everything above. First to measure: the index on a tie, the geometric mean with a zero, weighted
-  skewness with DF.
+- Not measured in Origin: the dialog itself, the index on a tie, weighted data with WVR.
 - Extreme Values, the other five interpolation rules, grouping columns, Combined as Single Dataset, the histogram and box
   chart of the report. Statistics on Rows: confidence limits, percentiles, the divisor N, grouping rows.
 - Column Statistics of Data Sets (T618) has no options and keeps its table.

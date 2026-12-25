@@ -211,6 +211,9 @@ For a crate that has no comparisons yet: add `serde_json` to its `[dev-dependenc
 `run_tool(tool, book, args) -> Result<Outputs, String>` and
 `#[test] fn every_origin_case_matches() { origin_common::run_fixtures(env!("CARGO_MANIFEST_DIR"), run_tool); }`.
 
+`colstats_all` and `rowstats_all` (every quantity of Statistics on Columns and Rows with weights and the variance
+divisors, through `colstats-ref.c`; analysis-tools 8).
+
 Not expressible as cases: Origin's `plot_prob` (probability plot), `plot_qq` (Q-Q plot) and the ROC curve tool only run
 from their dialogs. Called from a script, `plot_prob` and `plot_qq` return False and make no sheet with any
 argument spelling tried (`iy:=`, `irng:=`, `y:=`, with and without a selected column, `dist`, `distribution`, `score`,

@@ -3,7 +3,8 @@
 Columns page, computed with mpmath at 60 digits. scipy checks the unweighted numbers.
 
 Usage: python3 tools/colstats-ref.py > crates/calc/tests/fixtures/colstats_reference.rs
-None of these numbers come from Origin.
+None of these numbers come from Origin; where Origin differs from its documentation (no standard error with the divisors N,
+WDF and WS, no mode without a repeat, zeros left out of the geometric SD) the rules measured in Origin are used.
 """
 import collections
 import math
@@ -31,7 +32,7 @@ DIVISORS = ("Df", "N", "Wdf", "Ws", "Wvr")
 
 
 def weighted_quantile(pairs, p):
-    pairs = [a for a in sorted(pairs) if a[1] > 0]
+    pairs = sorted(pairs)
     target = sum(a[1] for a in pairs) * p
     run = mp.mpf(0)
     for i, (x, w) in enumerate(pairs):
@@ -70,15 +71,16 @@ def numbers(data, weights, divisor):
     elif sd > 0 and divisor in ("N", "Wvr"):
         skew, kurt = power(3) / d, power(4) / d - 3
     negative, zero = min(x) < 0, 0 in x
-    geomean = NAN if negative else 0 if zero else mp.exp(sum(map(mp.log, x)) / n)
+    geomean = 0 if zero else NAN if negative else mp.exp(sum(map(mp.log, x)) / n)
     geosd = NAN
-    if n > 1 and not negative and not zero:
-        logs = [mp.log(a) for a in x]
-        middle = sum(logs) / n
-        geosd = mp.exp(mp.sqrt(sum((a - middle) ** 2 for a in logs) / (n - 1)))
+    logs = [mp.log(a) for a in x if a > 0]
+    log_d = len(logs) - (0 if divisor in ("N", "Ws") else 1)
+    if not negative and log_d > 0:
+        middle = sum(logs) / len(logs)
+        geosd = mp.exp(mp.sqrt(sum((a - middle) ** 2 for a in logs) / log_d))
     harmonic = NAN if negative else 0 if zero else total / sum(b / a for a, b in zip(x, w))
     counts = collections.Counter(x)
-    mode = min(a for a, c in counts.items() if c == max(counts.values()))
+    mode = min(a for a, c in counts.items() if c == max(counts.values())) if max(counts.values()) > 1 else NAN
     pairs = list(zip(x, w))
     q1, median, q3 = (weighted_quantile(pairs, mp.mpf(k) / 4) for k in (1, 2, 3))
     mad = weighted_quantile([(abs(a - median), b) for a, b in pairs], mp.mpf(1) / 2)
@@ -89,12 +91,12 @@ def numbers(data, weights, divisor):
         assert math.isclose(stats.kurtosis(v, bias=False), kurt, rel_tol=1e-6)
         assert math.isclose(stats.median_abs_deviation(v), mad, rel_tol=1e-9)
         assert not geomean > 0 or math.isclose(stats.gmean(v), geomean, rel_tol=1e-12)
-        assert not geosd > 0 or math.isclose(stats.gstd(v), geosd, rel_tol=1e-9)
+        assert zero or not geosd > 0 or math.isclose(stats.gstd(v), geosd, rel_tol=1e-9)
         assert not harmonic > 0 or math.isclose(stats.hmean(v), harmonic, rel_tol=1e-12)
-        assert stats.mode(v).mode == mode
+        assert math.isnan(mode) or stats.mode(v).mode == mode
     first = [1 + next(a[0] for a in rows if a[1] == wanted) for wanted in (min(x), max(x))]
     return [
-        mean, sum(a * b for a, b in zip(x, w)), var, sd, sd / mp.sqrt(total), skew, kurt, q1, median, q3,
+        mean, sum(a * b for a, b in zip(x, w)), var, sd, sd / mp.sqrt(total) if divisor in ("Df", "Wvr") else NAN, skew, kurt, q1, median, q3,
         sum(b * a * a for a, b in zip(x, w)), css, sum(b * abs(a - mean) for a, b in zip(x, w)) / total, geomean, geosd,
         mode, total, harmonic, *first, mad, robust,
     ]

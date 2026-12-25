@@ -2890,6 +2890,11 @@ fn survival_and_roc_options_run_from_the_command_line() {
     assert!(out.contains("Weibull Shape") && out.contains("3 censored"), "{out}");
     let (ok, _, err) = argos(&["analyze", "weibull-fit", file, "--y", "time"]);
     assert!(!ok && err.contains("two columns"), "{err}");
+    // A refusal for too few failures says how many are needed.
+    let one = dir.join("one.csv");
+    std::fs::write(&one, "time,censor\n3,0\n5,2\n").unwrap();
+    let (ok, _, err) = argos(&["analyze", "weibull-fit", one.to_str().unwrap(), "--y", "time,censor", "--censor", "2"]);
+    assert!(!ok && err.contains("1 failure(s)") && err.contains("at least 2 are needed"), "{err}");
 
     let marker = dir.join("m.csv");
     std::fs::write(&marker, "score,state\n3,1\n4,1\n5,1\n1,0\n2,0\n4,0\n").unwrap();

@@ -35,6 +35,8 @@ From OriginLab's published pages. None of these was measured, except where it sa
 - Edge cases: equal ROC test values give no best cut-off (a note says why). A pair of groups without variance has
   missing values, and pairs are made for at most 64 groups. The Weibull fit (also in Distribution Overview) takes
   failures tied at one time when a case is censored later.
+- A life-distribution fit refused for too few failures (Weibull Fit, Distribution Fit, Life Distribution) says how
+  many are needed: 1 for the exponential, 2 otherwise.
 - Cox: the report sheet has the covariance and correlation matrices.
 - Spec `statistics.md` sections 19, 20 (with the new 20.5) and 52.
 

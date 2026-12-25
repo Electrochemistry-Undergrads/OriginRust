@@ -181,7 +181,10 @@ mod tests {
 
     #[test]
     fn too_little_data_is_refused() {
-        assert_eq!(weibull_fit(&[1.0, 2.0], &[false, true], 95.0), Err(LifeError::TooFewFailures(1)));
+        assert_eq!(
+            weibull_fit(&[1.0, 2.0], &[false, true], 95.0),
+            Err(LifeError::TooFewFailures { found: 1, needed: 2 })
+        );
         assert_eq!(weibull_fit(&[2.0, 2.0], &[false, false], 95.0), Err(LifeError::NoSpread));
         assert_eq!(weibull_fit(&[0.0, 2.0], &[false, false], 95.0), Err(LifeError::NotPositive(0.0)));
     }

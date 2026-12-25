@@ -1205,7 +1205,7 @@ refusals, large statistics) runs it against Argos. Raw runs: `re-workspace/scrat
   limits is 1e-6 of the SE (Origin's own quantile has about that accuracy); the cases beyond it, such as 1.25e-6 at
   6 DF and alpha 0.001, are listed as known with their gap.
 
-**Two-way window (measured, not built).** Origin offers Dunnett, like the other seven methods, for factor A, factor B
+**Two-way window (measured; the comparisons of A and B are built, section 26, T771, Dunnett is not).** Origin offers Dunnett, like the other seven methods, for factor A, factor B
 and the interaction. A main-effect comparison's SE is `sqrt(2 MSE_pooled / (n * levels of the other factor))`, where
 `MSE_pooled` pools the three within-subject error terms (with Interactions off, also the A*B sum of squares and DF),
 while its DF is the factor's own error DF (two designs, each with Interactions on and off). The interaction
@@ -2673,23 +2673,63 @@ with DF (n - 1) d, S the covariance matrix of the scores; Mauchly's W = det(S) /
 n K grand-mean^2 against the Subjects mean square. The one-way means comparisons use `sqrt(2 MSE / n)` with the table's error DF,
 pairs row by row (1,2), (1,3), ..., difference mean(i) - mean(j), the statistic unsigned (q for Tukey, |t| for the others including
 Scheffe), Holm and Holm-Sidak listed by increasing p with the significance flag 1, then 0 for the first failure and -1 after it and
-the alpha column 0 after the first failure. The result sheet `ANOVAOneWayRM1` / `ANOVATwoWayRM1` has the blocks Multivariate Tests
-(one-way), Mauchly's Test of Sphericity with the epsilons, Within Subjects (effect and error rows under each of the four ways),
-Between Subjects, Descriptive Statistics, and the comparison blocks, in the order of the measured sheet; each block is a column
+the alpha column 0 after the first failure. The result sheet `ANOVAOneWayRM1` / `ANOVATwoWayRM1` has the blocks Multivariate Tests,
+Mauchly's Test of Sphericity with the epsilons, Within Subjects (effect and error rows under each of the four ways),
+Between Subjects, Descriptive Statistics, and the comparison blocks, in the order of the measured sheet (the two-way
+multivariate block and comparisons are below); each block is a column
 group with its own label column, as for the three-way ANOVA. Every number of both measured runs, all five single-step comparison
 blocks (to the printed digits; Tukey limits to 3e-4 relative) and the Holm orders and thresholds are reproduced by
 `crates/calc/tests/origin_t81.rs`.
 
-Argos's own, unmeasured: Interactions off in the two-way design simply leaves the A*B rows out (the error terms of A and B stay
-those of the full design); a subject without a number in every cell is left out with a note, a repeated number in one subject
-and cell is refused (the last two as Origin's one-way operation does, 15.4); the two-way multivariate tests and the two-way means
-comparisons are not offered (the Means Comparison tab of the two-way window only says so; Origin's error term for them is in
-15.4); Dunnett is in the one-way ANOVA with a control level (15.4); the confidence limits use the Input tab's significance
-level.
+Argos's own, unmeasured: Interactions off in the all-within design simply leaves the A*B rows out (the error terms of A
+and B stay those of the full design); a subject without a number in every cell is left out with a note, a repeated number
+in one subject and cell is refused (the last two as Origin's one-way operation does, 15.4); Dunnett is in the one-way ANOVA
+only, with a control level (15.4); the confidence limits use the Input tab's significance level.
 
-Unmeasured: the reports as drawn (no picture of either), the Raw layout, missing values in the two-way design, the Holm blocks
-in the two-way run, the Plots and Output tabs' graphs, the rule of the means' standard
-errors, designs with a between-subjects factor (the dialog offers only the all-within design), and Interactions off.
+**Two-way means comparisons and multivariate tests (T771, follows OriginLab's published tutorial "Two Way Repeated Measures
+ANOVA"; reproduces the numbers printed there, comparisons and multivariate tests).** The two-way report has a
+multivariate block for every effect. The comparisons (the eight methods without Dunnett) use one error mean square, the
+sum of all within-subjects error sums of squares over the sum of their degrees of freedom, with the degrees of freedom of
+the compared effect's own error. This is also what was measured in Origin for the comparisons of A and B (15.4), there with
+Interactions on and off: with the interaction off, its sum of squares and degrees of freedom join the pooled mean square
+too. With the
+interaction the levels of each factor are also compared within each level of the other ("Interaction Comparison Type": B
+within A, A within B, or both, the default), with the interaction error's degrees of freedom. The family of Tukey, Scheffe,
+Bonferroni and Dunn-Sidak for the cells is all pairs of cells (the printed Bonferroni factor is 15 for 3 x 2). The columns
+are Index, Mean Difference (first level minus second), Std. Error, DF, |t| Value (q Value for Tukey), Prob, Alpha, Sig
+Flag, LCL, UCL. Argos's own: Holm and Holm-Sidak for the cells step down over the listed pairs with the thresholds of the
+number of all pairs of cells (never looser than Holm over the list alone). Dunnett for A, B and the interaction, which
+Origin offers in two ways (15.4), is not built; its main-effect standard error and degrees of freedom are those above.
+
+**Mixed design (T771): one factor with its "Repeat" box unticked (`--between a|b`).** Follows OriginLab's published
+algorithm page (type III) and reproduces the numbers printed in the tutorial "Two-Way Mixed-Design ANOVA" on data built to
+have its means and sums of squares; unequal groups are checked against `statsmodels` and balanced ones against `pingouin`.
+Within part: each subject's orthonormal contrast scores of B, the error matrix E pooled within the groups (N - k degrees of
+freedom); B is tested on the unweighted mean of the group means (weight k^2 / sum(1/n_i)), A*B on H = sum n_i (group mean
+- overall mean)(...)', both against tr(E). Mauchly's test and the epsilons are those of E / (N - k), with Huynh-Feldt
+`(N d eps - 2) / (d (N - k) - d^2 eps)`, capped at 1. Multivariate tests of B and A*B; for A*B with two or more non-zero
+eigenvalues the four statistics have their own F (Pillai, Rao's for Wilks, the 2(sn+1) form for Hotelling-Lawley, Roy's
+upper bound; checked with `statsmodels` except Hotelling's, where it prints McKeon's). Between part: Intercept, A, Error
+(df N - k), the one-way ANOVA of the subjects' means. The report: Multivariate Tests, Mauchly, Within Subjects (B, A*B,
+Error(B)), Between Subjects, Descriptive Statistics, comparisons. Descriptive statistics are least squares means with
+`t(N - k)` limits: a group's SE is sqrt(MSE_between / (p n_i)), a level of B has the unweighted mean of the cell means and
+sqrt(S_jj sum(1/n_i)) / k (S_jj the variance of that level pooled within groups), a cell sqrt(S_jj / n_i). Comparisons:
+levels of B with the within error alone (DF of that error), groups with the between error; this is what the tutorial
+prints. Argos's own (Origin prints no mixed cell comparison): within a group the within error, at one level of B the
+groups with S_jj (DF N - k, the exact test there), family all pairs of cells. With Interactions off the model is
+A + subjects + B: the interaction sum of squares joins the within error (df (N - 1)(p - 1)), B is the plain mean over all
+subjects, and there are no cell comparisons. A subject in two groups is refused; a subject missing a level is left out
+with a note; a group of one subject is accepted if another group has two or more.
+
+Not measured: the reports as drawn (no run of this session saw Origin), the Raw layout (not built), missing values, the
+Holm blocks of the two-way runs, the cell comparisons of both two-way designs, the Plots and Output tabs' graphs, the
+standard errors of the means for unequal groups, the F tests of the all-within design with Interactions off, the whole of
+Interactions off in the mixed design, and the F approximations when the interaction has two or more eigenvalues.
+
+Where an error is zero Argos gives no infinite F without a reason: the intercept (and in the mixed design the between
+factor) has no F when the subjects' means leave nothing to test against, a within effect with a zero error keeps an
+infinite F and says why, and an effect that is zero with a zero error says so. Data in which the complete subjects are
+fewer than two are refused; if every subject has only one level of a factor, the message names it and `--between`.
 
 ## 27 Poisson rate tests (T267, Origin 2026b Pro; not measured)
 

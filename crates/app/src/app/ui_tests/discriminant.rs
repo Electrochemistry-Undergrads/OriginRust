@@ -47,3 +47,39 @@ fn the_menu_runs_a_discriminant_analysis_with_cross_validation_and_test_data() {
     assert_eq!(project(&h).graphs().count(), graphs_before);
     assert_eq!(project(&h).workbooks().next().unwrap().sheets.len(), 1);
 }
+
+/// The group may stand first in the table: the window starts with the text column as the group, and another one can be
+/// chosen in the list.
+#[test]
+fn the_window_takes_the_group_column_from_its_own_list() {
+    // Species, then the four measurements.
+    let table: String = include_str!("../../../../calc/tests/data/iris_fisher.csv")
+        .lines()
+        .map(|line| {
+            let (values, group) = line.rsplit_once(',').unwrap();
+            format!("{group},{values}\n")
+        })
+        .collect();
+    let mut h = start(vec![csv_file("discriminant-group", "iris", &table)]);
+    show_window(&mut h, "Book1 - iris.csv");
+    menu_path(&mut h, &["Statistics", "Multivariate Analysis", "Discriminant Analysis..."]);
+    let combo = |h: &Harness<'static, ArgosApp>, shown: &str| {
+        h.query(By::new().role(egui::accesskit::Role::ComboBox).value(shown)).is_some()
+    };
+    // Nothing selected: the Y and Label columns, among them the text column.
+    assert!(combo(&h, "A  Species"));
+    h.get(By::new().role(egui::accesskit::Role::ComboBox).value("A  Species")).click();
+    settle(&mut h);
+    click(&mut h, "B  Sepal Length");
+    assert!(combo(&h, "B  Sepal Length"));
+    h.get(By::new().role(egui::accesskit::Role::ComboBox).value("B  Sepal Length")).click();
+    settle(&mut h);
+    click(&mut h, "A  Species");
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "OK closes the window");
+    let sheets = &project(&h).workbooks().next().unwrap().sheets;
+    let training = sheets.iter().find(|s| s.name == "Training Result1").unwrap();
+    let allocated = training.columns[0].text().unwrap();
+    assert_eq!(allocated[0], "setosa", "the groups are the species");
+    assert_eq!(allocated[150 - 1], "virginica");
+}

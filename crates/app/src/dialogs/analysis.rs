@@ -1803,6 +1803,9 @@ impl AnalysisDialog {
         if kind == AnalysisKind::Deconvolution {
             dialog.signal_normalize = true;
         }
+        if kind == AnalysisKind::Discriminant {
+            dialog.multi.discriminant_input(project, &dialog.columns);
+        }
         Some(dialog)
     }
 
@@ -2818,6 +2821,9 @@ impl AnalysisDialog {
             self.stats.cross.picked(&self.sheet_columns)?
         } else {
             let mut columns = self.columns.clone();
+            if self.kind == AnalysisKind::Discriminant {
+                columns = self.multi.discriminant_columns(&columns);
+            }
             // The imaginary part belongs to the other input; it is not a signal of its own.
             if let Tool::Fft(FftSpec { imaginary: Some(im), .. }) = &tool
                 && columns.iter().any(|c| c != im)
@@ -4513,6 +4519,9 @@ impl AnalysisDialog {
         }
         if self.kind == AnalysisKind::Anova2 {
             self.stats.two_way_levels.resize(columns.len(), (String::new(), String::new()));
+        }
+        if self.kind == AnalysisKind::Discriminant {
+            self.multi.discriminant_input(project, &columns);
         }
         if self.kind == AnalysisKind::PartialCorr {
             self.partcorr.drop_variables(&self.sheet_columns, &columns);

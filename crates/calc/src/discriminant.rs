@@ -96,6 +96,17 @@ impl std::fmt::Display for DiscrimError {
 
 impl std::error::Error for DiscrimError {}
 
+/// Why a row could not be left out. Rows and groups are counted from 0 as they were given.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CrossError {
+    /// The group has one row.
+    OneRow { group: usize },
+    /// Without the row the covariance matrix of the group is singular (quadratic function).
+    GroupSingular { row: usize, group: usize },
+    /// Without the row the pooled covariance matrix is singular (linear function).
+    PooledSingular { row: usize },
+}
+
 /// How one row was classified.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Classified {
@@ -176,8 +187,8 @@ pub struct Analysis {
     /// Squared Mahalanobis distance of the mean of group `i` from group `j`: `distances[i][j]`.
     pub distances: Vec<Vec<f64>>,
     pub anova: Vec<Anova>,
-    /// `Err` says why the test is not defined.
-    pub equality: Result<Equality, String>,
+    /// `Err` is the group (from 0) whose covariance matrix is singular, so the test is not defined.
+    pub equality: Result<Equality, usize>,
     pub canonical: Option<Canonical>,
     /// Linear discriminant function coefficients, one column per group (`[variable][group]`), and the constants;
     /// only with the linear function.
@@ -185,7 +196,7 @@ pub struct Analysis {
     pub priors: Vec<f64>,
     pub training: Vec<Classified>,
     /// The leave-one-out classification; `Err` says why it could not be done.
-    pub cross: Option<Result<Vec<Classified>, String>>,
+    pub cross: Option<Result<Vec<Classified>, CrossError>>,
     pub test: Vec<Option<Classified>>,
 }
 
@@ -319,7 +330,8 @@ fn correlation(s: &DMatrix<f64>) -> Vec<Vec<f64>> {
         .map(|i| {
             (0..p)
                 .map(|j| {
-                    let d = (s[(i, i)] * s[(j, j)]).sqrt();
+                    // Not the root of the product, which overflows or underflows for very large or small data.
+                    let d = s[(i, i)].sqrt() * s[(j, j)].sqrt();
                     if d > 0.0 { if i == j { 1.0 } else { (s[(i, j)] / d).clamp(-1.0, 1.0) } } else { f64::NAN }
                 })
                 .collect()
@@ -384,7 +396,7 @@ pub fn discriminant(
 
     // The test of equal covariance matrices.
     let equality = match group_factor.iter().position(Option::is_none) {
-        Some(g) => Err(format!("the covariance matrix of group {} is singular", g + 1)),
+        Some(g) => Err(g),
         None => {
             let (pf, ng) = (p as f64, n_groups as f64);
             let logdet: Vec<f64> = group_factor.iter().flatten().map(|f| f.logdet).collect();
@@ -614,7 +626,7 @@ fn leave_one_out(
     counts: &[usize],
     quadratic: bool,
     priors: &[f64],
-) -> Result<Vec<Classified>, String> {
+) -> Result<Vec<Classified>, CrossError> {
     let n = x.len();
     let ng = means.len();
     let p = means[0].len();
@@ -622,7 +634,7 @@ fn leave_one_out(
     for i in 0..n {
         let g = group[i];
         if counts[g] < 2 {
-            return Err(format!("group {} has one row, which cannot be left out", g + 1));
+            return Err(CrossError::OneRow { group: g });
         }
         let mut less = counts.to_vec();
         less[g] -= 1;
@@ -649,9 +661,7 @@ fn leave_one_out(
                 }
                 let dfh = less[h] as f64 - 1.0;
                 let f = (dfh > 0.0).then(|| s / dfh).as_ref().and_then(factor);
-                out.push(f.ok_or_else(|| {
-                    format!("without row {} the covariance matrix of group {} is singular", i + 1, h + 1)
-                })?);
+                out.push(f.ok_or(CrossError::GroupSingular { row: i, group: h })?);
             }
             out
         } else {
@@ -664,7 +674,7 @@ fn leave_one_out(
             }
             let dfw = (n - 1 - ng) as f64;
             let f = (dfw > 0.0).then(|| s / dfw).as_ref().and_then(factor);
-            vec![f.ok_or_else(|| format!("without row {} the pooled covariance matrix is singular", i + 1))?]
+            vec![f.ok_or(CrossError::PooledSingular { row: i })?]
         };
         let model = Model { means: left_means, counts: less, factors, quadratic };
         out.push(model.classify(&x[i], priors));

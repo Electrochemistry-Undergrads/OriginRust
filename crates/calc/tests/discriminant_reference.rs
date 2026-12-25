@@ -114,4 +114,29 @@ fn quadratic_function_and_proportional_priors() {
     assert_eq!(b.counts, [50, 50, 20]);
     close(b.priors[2], 20.0 / 120.0, 1e-15);
     assert_eq!(b.test.len(), 30);
+    // numpy: q = -D2/2 + ln pi with the pooled covariance of the 120 training rows (with equal priors row 84 is
+    // 0.303 / 0.697 and only one test row goes to versicolor).
+    close(b.training[70].posterior[1], 0.585978627, 1e-9);
+    close(b.training[83].posterior[1], 0.521106909, 1e-9);
+    let tested: Vec<_> = b.test.iter().map(|c| c.as_ref().unwrap()).collect();
+    close(tested[13].posterior[1], 0.971566294, 1e-9);
+    close(tested[29].posterior[2], 0.943299104, 1e-9);
+    assert_eq!([0, 1, 2].map(|g| tested.iter().filter(|c| c.allocated == g).count()), [0, 3, 27]);
+}
+
+#[test]
+fn correlations_do_not_depend_on_the_unit_of_the_data() {
+    let (rows, group) = iris();
+    let plain = discriminant(&rows, &group, 3, &[], &DiscrimOptions::default()).unwrap();
+    for unit in [1e120, 1e-120] {
+        let scaled: Vec<Vec<f64>> = rows.iter().map(|r| r.iter().map(|v| v * unit).collect()).collect();
+        let a = discriminant(&scaled, &group, 3, &[], &DiscrimOptions::default()).unwrap();
+        let matrices =
+            [(&a.total_correlation, &plain.total_correlation), (&a.pooled_correlation, &plain.pooled_correlation)];
+        for (got, want) in matrices {
+            for (g, w) in got.iter().flatten().zip(want.iter().flatten()) {
+                close(*g, *w, 1e-9);
+            }
+        }
+    }
 }

@@ -3744,14 +3744,19 @@ Dialog Box", "Interpreting Results", the X-function `discrim` and the tutorial "
 for the places where the algorithm page has slips. Code: `calc/src/discriminant.rs`,
 `core/src/analysis/discriminant.rs`.
 
-**Input.** The chosen columns are the training variables, then the group column (text or numbers); a row with a
+**Input.** The chosen columns are the training variables, then the group column (text or numbers); the command line
+and MCP have no default columns. The window has Group for Training Data (at first the last chosen column that holds
+text, else the last chosen one); every other chosen column is a variable. Numeric groups are told apart by their exact
+values (15 significant digits, whole numbers in full), so dates and lot numbers stay separate groups. A row with a
 missing group or value is left out (listwise). Groups are in the order they first appear (tutorial tables). Test data:
 one column per variable, their own rows (`--test`, `--test-rows`; the command line matches the columns in the order
 given, the window in sheet order); a row with a missing value gets empty results.
 
 **Options and defaults** are those of `discrim`: equal priors (or proportional to group size), linear function (or
 quadratic), canonical analysis on, cross-validation off; report tables off except descriptive statistics, posterior
-probabilities, canonical scores, classification summary and the canonical score plot.
+probabilities, canonical scores, classification summary and the canonical score plot. The command line turns the last
+four off with `--no-statistics`, `--no-scores`, `--no-posterior`, `--no-summary`; without the classification summary no
+count or error rate table is written (training, cross-validation, test) and the notes still give the error rates.
 
 **Formulas.** S_j within-group covariance, S pooled (divisor n - g). Linear: log q_j = -D2/2 + ln pi_j with the pooled
 S; quadratic: -D2/2 + ln pi_j - ln|S_j|/2 with S_j; the q_j are scaled to 1; ties go to the first group. Equal
@@ -3779,7 +3784,7 @@ Group means that differ only by the rounding of the data give no canonical funct
 **Refusals:** fewer than two groups, more than 50 group values, a variable constant within every group, a singular
 pooled covariance matrix, and for the quadratic function a singular group covariance matrix (the group is named).
 Without a covariance matrix per group the equality test is left out with a note; a leave-one-out step that would be
-singular stops cross-validation with a note.
+singular stops cross-validation with a note. The notes name the group and count rows as the worksheet does.
 
 **Checked.** The tutorial's printed iris numbers (coefficients, eigenvalues, Wilks' Lambda, chi-square, row 84's
 posteriors, classification counts 50/48/49) are reproduced; ANOVA, test of equal covariances, leave-one-out and the

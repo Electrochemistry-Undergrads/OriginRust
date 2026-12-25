@@ -90,6 +90,8 @@ pub struct MultiOptions {
     km: KaplanMeierSpec,
     kmeans: KmeansSpec,
     discrim: DiscriminantSpec,
+    /// Discriminant Analysis: Group for Training Data; every other chosen column is a training variable.
+    discrim_group: Option<argos_core::ColumnId>,
     /// Discriminant Analysis: Predict Membership for Test Data, and whether only some rows are test data.
     discrim_test: bool,
     discrim_test_rows: Option<(usize, usize)>,
@@ -362,9 +364,31 @@ impl MultiOptions {
         }
     }
 
-    /// The Discriminant Analysis window; `columns` are those of the input sheet, for the test data.
+    /// The group column the Discriminant Analysis window starts with for these input columns: the last one that holds
+    /// text, else the last.
+    pub fn discriminant_input(&mut self, project: &argos_core::Project, chosen: &[argos_core::ColumnId]) {
+        let text = |id: &&argos_core::ColumnId| project.column(**id).is_some_and(|c| !c.data.is_numeric());
+        self.discrim_group = chosen.iter().rev().find(text).or(chosen.last()).copied();
+    }
+
+    /// The columns Discriminant Analysis runs on: the training variables, then the group column.
+    pub fn discriminant_columns(&self, chosen: &[argos_core::ColumnId]) -> Vec<argos_core::ColumnId> {
+        let group = self.discrim_group.or(chosen.last().copied());
+        chosen.iter().copied().filter(|id| Some(*id) != group).chain(group).collect()
+    }
+
+    /// The Discriminant Analysis window; `columns` are those of the input sheet, for the group and the test data.
     pub fn discriminant_options(&mut self, ui: &mut egui::Ui, columns: &[(argos_core::ColumnId, String)]) {
-        ui.label("The chosen columns are the training variables; the last one is the group column.");
+        ui.horizontal(|ui| {
+            ui.label("Group for Training Data");
+            let name = |id| columns.iter().find(|(c, _)| Some(*c) == id).map_or("", |(_, text)| text.as_str());
+            egui::ComboBox::from_id_salt("discrim_group").selected_text(name(self.discrim_group)).show_ui(ui, |ui| {
+                for (id, text) in columns {
+                    ui.selectable_value(&mut self.discrim_group, Some(*id), text);
+                }
+            });
+        });
+        ui.label("Every other chosen column is a training variable.");
         let s = &mut self.discrim;
         ui.horizontal(|ui| {
             ui.label("Prior probabilities");

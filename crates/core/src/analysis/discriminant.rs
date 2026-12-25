@@ -224,7 +224,14 @@ pub(super) fn run(
     for &id in variables {
         let c = find(id)?;
         names.push(name_of(c));
-        values.push(read(c)?);
+        values.push(read(c).map_err(|e| match e {
+            // Most likely the group column, chosen too early.
+            AnalysisError::NotNumeric(column) => bad(format!(
+                "column {column} holds text, so it cannot be a training variable; the group column has to be the last \
+                 one chosen"
+            )),
+            e => e,
+        })?);
     }
     let p = names.len();
     let longest = values.iter().map(Vec::len).chain([group_column.data.len()]).max().unwrap_or(0);
@@ -395,7 +402,10 @@ pub(super) fn run(
                     num(e.p)
                 ));
             }
-            Err(why) => notes.push(format!("The test of equal covariance matrices was not made: {why}.")),
+            Err(g) => notes.push(format!(
+                "The test of equal covariance matrices was not made: the covariance matrix of group {} is singular.",
+                groups[*g]
+            )),
         }
     }
     if spec.pooled {
@@ -501,11 +511,11 @@ pub(super) fn run(
 
     // Classification.
     let allocated: Vec<usize> = r.training.iter().map(|c| c.allocated).collect();
-    let (error, wrong) = if spec.summary {
-        summary(&mut on, "Classification Summary for Training Data", &group_names, &r.priors, &group, &allocated)
-    } else {
-        summary(&mut Vec::new(), "", &group_names, &r.priors, &group, &allocated)
-    };
+    // The error rates are given in the notes even when the summary tables are not wanted.
+    let mut unwanted = Vec::new();
+    let sheet_of_summaries = if spec.summary { &mut on } else { &mut unwanted };
+    let title = "Classification Summary for Training Data";
+    let (error, wrong) = summary(sheet_of_summaries, title, &group_names, &r.priors, &group, &allocated);
     notes.push(format!(
         "Error rate for classification of training data is {:.2}% ({wrong} of {} rows misclassified).",
         error,
@@ -515,7 +525,8 @@ pub(super) fn run(
         Some(Ok(c)) => {
             let allocated: Vec<usize> = c.iter().map(|c| c.allocated).collect();
             let title = "Cross-validation Summary for Training Data";
-            let (error, wrong) = summary(&mut on, title, &group_names, &r.priors, &group, &allocated);
+            let sheet_of_summaries = if spec.summary { &mut on } else { &mut unwanted };
+            let (error, wrong) = summary(sheet_of_summaries, title, &group_names, &r.priors, &group, &allocated);
             notes.push(format!(
                 "Error rate for Cross-validation of training data is {error:.2}% ({wrong} of {} rows misclassified).",
                 used.len()
@@ -523,6 +534,20 @@ pub(super) fn run(
             Some(c)
         }
         Some(Err(why)) => {
+            // The rows of the worksheet and the names of the groups.
+            let why = match *why {
+                dis::CrossError::OneRow { group } => {
+                    format!("group {} has one row, which cannot be left out", groups[group])
+                }
+                dis::CrossError::GroupSingular { row, group } => format!(
+                    "without row {} the covariance matrix of group {} is singular",
+                    used[row] + 1,
+                    groups[group]
+                ),
+                dis::CrossError::PooledSingular { row } => {
+                    format!("without row {} the pooled covariance matrix is singular", used[row] + 1)
+                }
+            };
             notes.push(format!("Cross-validation was not done: {why}."));
             None
         }
@@ -536,9 +561,11 @@ pub(super) fn run(
         let share = count.iter().map(|&c| percent(c, test_done.len() as f64)).collect::<Vec<_>>();
         let mut rows = group_names.clone();
         rows.push("Total".into());
-        on.push(labels("Allocated to Group", title, rows));
-        on.push(numbers("Count", title, count));
-        on.push(numbers("Percent", title, share));
+        if spec.summary {
+            on.push(labels("Allocated to Group", title, rows));
+            on.push(numbers("Count", title, count));
+            on.push(numbers("Percent", title, share));
+        }
         notes.push(format!("{} test rows classified.", test_done.len()));
     }
 

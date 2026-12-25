@@ -4104,6 +4104,18 @@ pub enum AnalyzeTool {
         /// Write the atypicality index of every row for every group.
         #[arg(long)]
         atypicality: bool,
+        /// Do not write the descriptive statistics.
+        #[arg(long)]
+        no_statistics: bool,
+        /// Do not write the canonical group means (nor, with --no-graph, the canonical scores).
+        #[arg(long)]
+        no_scores: bool,
+        /// Do not write the posterior probabilities.
+        #[arg(long)]
+        no_posterior: bool,
+        /// Do not write the classification summary and error rate tables.
+        #[arg(long)]
+        no_summary: bool,
         /// Graph of the number of rows of each group allocated to each group.
         #[arg(long)]
         summary_plot: bool,

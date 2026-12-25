@@ -2214,6 +2214,7 @@ fn analysis_menu() -> Vec<Entry> {
                 item("Envelope...", Cmd::Analyze(AnalysisKind::Envelope)),
                 item("Hilbert Transform...", Cmd::Analyze(AnalysisKind::Hilbert)),
                 item("IIR Filter...", Cmd::Analyze(AnalysisKind::IirFilter)),
+                item("Apply IIR Filter...", Cmd::Analyze(AnalysisKind::IirApply)),
                 item("FIR Filter...", Cmd::Analyze(AnalysisKind::FirFilter)),
                 item("&STFT...", Cmd::Analyze(AnalysisKind::Stft)),
                 sub(

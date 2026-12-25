@@ -51,7 +51,7 @@ pub use argos_calc::{
 pub use argos_calc::{EnvelopeOptions, EnvelopeType, EqualVarianceTest};
 pub use argos_calc::{
     FilterError, FilterResponse, FirMethod, FirSpec, FirWindow, FreqUnit, IIR_MAX_ORDER, IirMethod, IirOutputs,
-    IirSpec, MAX_FIR_ORDER as FIR_MAX_ORDER, MagnitudeUnit,
+    IirSpec, MAX_FIR_ORDER as FIR_MAX_ORDER, MagnitudeUnit, default_pass_stop, old_pass_stop,
 };
 pub use argos_calc::{RmTerm, ThreeWayEffect, ThreeWayTerms};
 pub use argos_calc::{StftOptions, StftOutput};

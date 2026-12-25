@@ -76,6 +76,8 @@ pub enum AnalysisKind {
     FftFilter,
     /// Signal Processing > IIR Filter (Origin's `dfilter`, OriginPro).
     IirFilter,
+    /// Signal Processing > Apply IIR Filter (Origin's `dfilterapply`, OriginPro, without a menu item there).
+    IirApply,
     /// Signal Processing > FIR Filter (Origin 2027's FIR Filter app).
     FirFilter,
     /// Signal Processing > Envelope (Origin's `envelope`).
@@ -243,7 +245,7 @@ pub enum AnalysisKind {
 }
 
 impl AnalysisKind {
-    pub const ALL: [AnalysisKind; 34] = [
+    pub const ALL: [AnalysisKind; 35] = [
         AnalysisKind::Integrate,
         AnalysisKind::IntegrateRanges,
         AnalysisKind::CvCharge,
@@ -264,6 +266,7 @@ impl AnalysisKind {
         AnalysisKind::Ifft,
         AnalysisKind::FftFilter,
         AnalysisKind::IirFilter,
+        AnalysisKind::IirApply,
         AnalysisKind::FirFilter,
         AnalysisKind::Envelope,
         AnalysisKind::Coherence,
@@ -303,6 +306,7 @@ impl AnalysisKind {
             AnalysisKind::Ifft => "IFFT...",
             AnalysisKind::FftFilter => "FFT Filters...",
             AnalysisKind::IirFilter => "IIR Filter...",
+            AnalysisKind::IirApply => "Apply IIR Filter...",
             AnalysisKind::FirFilter => "FIR Filter...",
             AnalysisKind::Envelope => "Envelope...",
             AnalysisKind::Coherence => "Coherence...",
@@ -425,6 +429,7 @@ impl AnalysisKind {
             "ifft" => AnalysisKind::Ifft,
             "fft-filter" => AnalysisKind::FftFilter,
             "iir-filter" => AnalysisKind::IirFilter,
+            "iir-apply" => AnalysisKind::IirApply,
             "fir-filter" => AnalysisKind::FirFilter,
             "envelope" => AnalysisKind::Envelope,
             "coherence" => AnalysisKind::Coherence,
@@ -1026,6 +1031,8 @@ pub struct AnalysisDialog {
     fft_filter: FftFilterSpec,
     /// IIR Filter and FIR Filter (options in `filter_options.rs`).
     filters: super::filter_options::FilterOptions,
+    /// Apply IIR Filter (options in `apply_filter.rs`).
+    apply_filter: super::apply_filter::ApplyFilterOptions,
     envelope: EnvelopeSpec,
     /// Coherence: window, lengths, overlap and interval of Origin's `cohere`.
     coherence: CoherenceOptions,
@@ -1595,6 +1602,10 @@ impl AnalysisDialog {
                 | AnalysisKind::ContinuousWavelet
         );
         let reference_choices = reference_choices(project, if signal { &[] } else { &columns });
+        let mut apply_filter = super::apply_filter::ApplyFilterOptions::default();
+        if kind == AnalysisKind::IirApply {
+            apply_filter.list(project, &columns);
+        }
         // FFT and IFFT: the column right after the (first) input is the imaginary part, as an FFT sheet has it.
         let next_column = columns.first().and_then(|c| {
             let (_, sheet, _) = project.locate(*c)?;
@@ -1693,6 +1704,7 @@ impl AnalysisDialog {
                 interval: None,
             },
             filters: super::filter_options::FilterOptions::default(),
+            apply_filter,
             envelope: EnvelopeSpec::default(),
             coherence: CoherenceOptions::default(),
             decimate: DecimateSpec::default(),
@@ -2381,6 +2393,7 @@ impl AnalysisDialog {
             AnalysisKind::Stft => Tool::Stft(self.stft),
             AnalysisKind::FftFilter => Tool::FftFilter(self.fft_filter),
             AnalysisKind::IirFilter => self.filters.iir_tool(),
+            AnalysisKind::IirApply => self.apply_filter.tool()?,
             AnalysisKind::FirFilter => self.filters.fir_tool(),
             AnalysisKind::Envelope => Tool::Envelope(self.envelope),
             AnalysisKind::Coherence => {
@@ -2931,6 +2944,7 @@ impl AnalysisDialog {
             AnalysisKind::Stft => stft_options(ui, &mut self.stft),
             AnalysisKind::FftFilter => fft_filter_options(ui, &mut self.fft_filter),
             AnalysisKind::IirFilter => super::filter_options::iir_options(ui, &mut self.filters.iir, filter_fs),
+            AnalysisKind::IirApply => self.apply_filter.options(ui),
             AnalysisKind::FirFilter => super::filter_options::fir_options(ui, &mut self.filters.fir, filter_fs),
             AnalysisKind::Envelope => envelope_options(ui, &mut self.envelope),
             AnalysisKind::Coherence => {
@@ -3956,6 +3970,7 @@ impl AnalysisDialog {
             AnalysisKind::Fft => "fft1",
             AnalysisKind::FftFilter => "fft_filters",
             AnalysisKind::IirFilter => "dfilter",
+            AnalysisKind::IirApply => "dfilterapply",
             AnalysisKind::FirFilter => "",
             AnalysisKind::Envelope => "envelope",
             AnalysisKind::Coherence => "cohere",
@@ -4084,6 +4099,7 @@ impl AnalysisDialog {
             AnalysisKind::Fft => "The frequency spectrum of the input signals",
             AnalysisKind::FftFilter => "Remove frequencies from the input signals",
             AnalysisKind::IirFilter => "Design an IIR filter and apply it to the input signals",
+            AnalysisKind::IirApply => "Filter the input signals with an IIR filter that stands in a sheet",
             AnalysisKind::FirFilter => "Design an FIR filter and apply it to the input signals",
             AnalysisKind::Envelope => "The upper and lower envelope of the input curves",
             AnalysisKind::Coherence => "The magnitude-squared coherence of the input signals with a second signal",
@@ -4242,6 +4258,7 @@ impl AnalysisDialog {
             | AnalysisKind::Hilbert
             | AnalysisKind::FftFilter
             | AnalysisKind::IirFilter
+            | AnalysisKind::IirApply
             | AnalysisKind::FirFilter => "New columns beside the input",
             AnalysisKind::Envelope => "The envelopes of each input, each with its X, in a new sheet",
             AnalysisKind::Convolution => "The convolution of each input, with its X, in a new sheet",
@@ -4482,6 +4499,9 @@ impl AnalysisDialog {
                 | AnalysisKind::ContinuousWavelet
         );
         self.reference_choices = reference_choices(project, if signal { &[] } else { &columns });
+        if self.kind == AnalysisKind::IirApply {
+            self.apply_filter.list(project, &columns);
+        }
         self.reference = self.reference.min(self.reference_choices.len().saturating_sub(1));
         if matches!(self.kind, AnalysisKind::CurveMath | AnalysisKind::ColumnMath) {
             self.use_reference = self.use_reference && !self.reference_choices.is_empty();
@@ -4546,6 +4566,7 @@ impl AnalysisDialog {
                 | AnalysisKind::Hilbert
                 | AnalysisKind::FftFilter
                 | AnalysisKind::IirFilter
+                | AnalysisKind::IirApply
                 | AnalysisKind::FirFilter
                 | AnalysisKind::SubtractLine
                 | AnalysisKind::TranslateY

@@ -288,7 +288,8 @@ command name with `_` for `-` (`fft_filter`, `reduce_dup`, `column_math`, `mannw
   median_filter, decimate, translate, subtract_line, polygon_area, intersect). Their options are
   those `list_analysis_tools` gives; a column a tool reads besides the Y columns (a reference, a
   second signal) is an option holding a name.
-- **Bridged** (the other 43: convolution, signal_correlation, ifft, fft_filter, iir_filter, fir_filter, coherence,
+- **Bridged** (the other 43: convolution, signal_correlation, ifft, fft_filter, iir_filter, iir_apply, fir_filter,
+  coherence,
   trace_interp, average, reduce_dup, reduce_x, ttest, vartest, proptest, anova, power, anova2, mannwhitney,
   signrank, rowstats, grubbs, dixon, sign, ks2, mediantest, friedman, kruskal, corr, histogram, crosstab,
   discfreq, bin2d, normality, distfit, probplot, qqplot, pca, roc, kmeans, kaplan_meier, graphsummary,
@@ -317,11 +318,13 @@ that intrinsically create tables or result worksheets keep their own output layo
 keeps creating its result workbook. Both hand-mapped and CLI-bridged analysis tools use the same
 core implementation. `new_sheet` is refused for sort and filter jobs before they change anything;
 use `filter_sheet` with `in_place: false` to create a filtered copy. A failed call is rolled back.
-The result names the new sheet and fully qualified result columns. The result is the
+The result names the new sheet, further sheets of the run (`more_sheets`: the forms of an IIR filter,
+whose filtered columns are the main result) and fully qualified result columns. The result is the
 `Report`, for every tool:
 
 ```json
-{"book":"","sheet":"","new_columns":["Book1:Sheet1:D"],"new_sheet":"Integrate1","new_graph":null,
+{"book":"","sheet":"","new_columns":["Book1:Sheet1:D"],"new_sheet":"Integrate1","more_sheets":[],
+ "new_graph":null,
  "table":{"headers":[],"units":[],"rows":[{"label":"","values":[1.0,null]}],"row_units":[]},
  "message":"","notes":[],"warnings":[]}
 ```

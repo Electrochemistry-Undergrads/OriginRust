@@ -1623,9 +1623,14 @@ fixture; earlier `re-workspace/scratch/signal/sig1.out.txt` and `sig2.out.txt`; 
   non-negative frequency response above 1 in places, and a centre weight of 5/31 at step 0.5, 13/31
   at 0.25, 33/31 at 0.1 (31/961 = 1/31 at step 1 and above); it depends on `d` times the step (`d = 2`
   at 0.25 gives the same values as `d = 1` at 0.5 at every other row). Above 0.5 (0.501, 0.51, up to
-  2, `d` 1 to 3) the result is the triangle exactly. The moving average has no such case. The
-  oscillating kernel is not worked out, so Argos refuses FIR there (an error, no values) instead of
-  returning the triangle; the dialog and command line show the same message.
+  2, `d` 1 to 3) the result is the triangle exactly. The moving average has no such case.
+  At exactly 0.5 and order 30 the kernel is worked out (T802): in both passes the 31-point average is replaced by
+  `h[n] = (1 + 2 cos(4 pi n / 31) - 2 sin(4 pi n / 31)) / 31`, `n = 0..30` (that is `1 + 2 sqrt(2) cos(4 pi n / 31 +
+  pi / 4)`), with the triangle's rule at both ends. It gives the three recorded values to 1e-14, the sum of 1 and the
+  centre weight 5/31. The recorded values are the start of one signal, so the last rows and other orders are not
+  confirmed: another order at 0.5 is refused. For smaller products only the centre weights are known (13/31 and 33/31,
+  which would be 3 and 8 cosines in place of 1); they do not settle the frequencies, so Argos refuses FIR there (an
+  error, no values) instead of returning the triangle; the dialog and command line show the same message.
 - Missing values (T673, measured 2026-12-08, `re-workspace/scratch/t673` p2 and p3; `cell(r,c) = NANUM` makes
   a missing cell, `col(B)[r] = NANUM` does not): a row whose X or Y is missing is left out, the other rows are
   decimated and filtered as above, and a missing row is put back into the result at each left-out row's own
@@ -1880,11 +1885,9 @@ window's Output still writes them to a sheet of their own. Command line:
 
 ## 17. IIR Filter and FIR Filter (`dfilter`, the FIR Filter app; T55)
 
-The IIR filter's output was compared with Origin's `dfilter` on 2026-12-23 (`tools/origin-ref/cases/dfilter.json`,
-Fs 100 Hz, order 4, all four methods and responses): low and high pass in one pass agree (1e-9). Two differences
-are kept as known cases for T802: for band pass and band stop Origin's order is the total number of poles (half of it
-per edge), and its forward-backward filtering treats the ends differently from `sosfiltfilt`. The FIR Filter app is
-not in Origin 2016. Everything else below comes from Origin's help pages and the File Exchange page of the FIR app,
+The IIR filter's output is compared with Origin's `dfilter` (measured in Origin 2016 on 2026-12-23,
+`tools/origin-ref/cases/dfilter.json`, Fs 100 Hz, order 4, all four methods and responses, one way and
+forward-backward): all 32 cases agree to 1e-9. The FIR Filter app is not in Origin 2016. Everything else below comes from Origin's help pages and the File Exchange page of the FIR app,
 quoted as paraphrase [W:x-function/ref/dfilterpro, W:x-function/ref/dfilterapply,
 W:origin-help/iir-filter-dialog, W:origin-help/iir-filter-algorithm, W:tutorials/iir-filter, fileExchange
 fid=1077]; what Origin does not say is Argos's choice, labelled "Argos's choice, unmeasured". The designs are also
@@ -1908,12 +1911,17 @@ Origin facts (from the documentation; what was measured is at the top of section
   frequency. Fs is "auto-detected from the associated X column if one exists".
 - The dialog: Response Type, Method (Butterworth, Chebyshev Type I, Chebyshev Type II, Elliptic; Bessel is
   not offered), Filter Order with a Minimum checkbox (unchecked, an integer; the tutorial unchecks it to
-  set 4, which suggests Minimum is on by default), Frequency Specification (Unit, Sample Frequency,
+  set 4; the pictures of the window show it ticked), Frequency Specification (Unit, Sample Frequency,
   Pass, Stop and Cutoff frequencies depending on response, method and unit), Magnitude Specification
   (dB), Forward-Backward Filtering, Output Results (SOS matrix, zeros/poles/gain, state space,
   transfer function coefficients, output signal), and preview panels (filter specification, magnitude
   and phase response, impulse response, the filter applied to the data with cutoffs that can be dragged).
-  The tutorial's output is a new filtered column and an "SOS Matrix" worksheet.
+  The tutorial's output is a new filtered column and an "SOS Matrix" worksheet. In the pictures of the window
+  SOS Matrix is ticked and the three other forms are not; Butterworth has a note that the attenuation at the cutoff
+  frequency is fixed at 3 dB.
+- `dfilterapply` (Pro) has no menu item. Its inputs are the signal `iy`, `struct` (`sos`, the default, or `coef`),
+  the columns of the filter and `filtfilt` (off); the output is a new column. The examples of `dfilterfcf`, which
+  writes filters to files, take 7 columns for an SOS matrix and 2 for the coefficients.
 - The algorithm: a normalized analog low pass prototype (Butterworth, Chebyshev I or II, elliptic),
   the frequency transform to the response type (low pass `s/w0`, high pass `w0/s`, band pass and band stop
   with `w0 = sqrt(w1 w2)` and `B = w2 - w1`), then the bilinear transform. SOS is a gain times `L`
@@ -1923,26 +1931,34 @@ Origin facts (from the documentation; what was measured is at the top of section
   initial conditions, padding and edge handling (one way or forward-backward), whether one-way
   filtering is a direct form or an SOS cascade, how Fs is computed from the X column, unevenly spaced
   X, missing values.
+- Worked out from the measured numbers (T802, order 4, Fs 100 Hz given): the frequencies are pre-warped and the
+  cutoff and the gain mean what they mean in scipy (below); the order of a band pass or band stop filter is its number
+  of poles, half of it on each side; one way starts from a zero state; forward-backward filtering takes the
+  second-order sections one after the other. For each section the signal so far is extended by 6 points at both ends (odd
+  reflection), run forward and then backward, each time from the steady state of its first value, and the extension is
+  taken off. The sections are ordered with the poles closest to the unit circle last; the other order does not fit.
 
-Argos (`argos_calc::iir`: `IirSpec`, `IirFilter`, `iir_filter`, `iir_order`, `sosfilt`, `sosfiltfilt`):
+Argos (`argos_calc::iir`: `IirSpec`, `IirFilter`, `iir_filter`, `iir_order`, `sosfilt`, `sosfiltfilt_sections`):
 
 - Methods, responses and options as above with Origin's defaults (Butterworth, low pass, order 10, ripple
   1 dB, attenuation 80 dB, Hz, no forward-backward filtering). Bessel is not built, as Origin lists no
-  Bessel filter. The order is limited to 200.
-- Argos's choice, unmeasured: the frequency pre-warping `tan(pi f / Fs)` (scipy's design chain: analog
+  Bessel filter. The order is limited to 200. For band pass and band stop it is the number of poles, as in Origin; an
+  odd one is an error (what Origin does with it is not measured).
+- The window opens with Minimum and SOS Matrix ticked, as Origin's; the command line and `IirSpec::default` have the
+  X-Function's order 10 and no sheets.
+- The frequency pre-warping `tan(pi f / Fs)` (scipy's design chain: analog
   prototype, `lp2lp`/`lp2hp`/`lp2bp`/`lp2bs`, bilinear transform; zeros, poles and gain, numerator and
-  denominator, agree with scipy to 1e-11 for all four methods and responses).
-- Argos's choice, unmeasured: what the cutoff frequency (Fc, `wn`) is depends on the method, as in scipy.
+  denominator, agree with scipy to 1e-11 for all four methods and responses; the outputs agree with Origin's).
+- What the cutoff frequency (Fc, `wn`) is depends on the method, as in scipy.
   Butterworth: the frequency where the gain is down by 3 dB. Chebyshev I and elliptic: the passband edge,
   where the gain is down by the passband ripple `rp` (the gain at the edge is `10^(-rp/20)`). Chebyshev II:
   the stopband edge, where the gain is down by the stopband attenuation `rs` (so with `rs` 80 dB the gain at
   Fc is already -80 dB, and the passband is narrower than a Butterworth filter with the same Fc). The dialog
-  says so under the frequencies; the column comment prints "Fc" whatever the method. Origin does not say.
-- Argos's choice, unmeasured: the passband gain follows scipy. Butterworth, Chebyshev II, and odd order
+  says so under the frequencies; the column comment prints "Fc" whatever the method. Origin's outputs agree.
+- The passband gain follows scipy, and Origin's outputs of order 4 agree. Butterworth, Chebyshev II, and odd order
   Chebyshev I and elliptic low pass filters have gain 1 at DC; an even order Chebyshev I or elliptic low
   pass filter has gain `10^(-rp/20)` at DC (0.891 for `rp` = 1 dB), not 1. The passband gain of Chebyshev I and
-  elliptic filters ripples between `10^(-rp/20)` and 1. Nothing rescales the output to unit gain. Origin's
-  convention is not documented and not measured.
+  elliptic filters ripples between `10^(-rp/20)` and 1. Nothing rescales the output to unit gain.
 - Argos's choice, unmeasured: designs of any order up to 200 keep a finite, non-zero gain: the gain is the
   real part of a ratio of products of the zeros and poles, taken with a scaled running product so that it
   does not overflow where the products pass 1e308 (order 100 band pass at 0.3 to 0.6 of Nyquist; checked
@@ -1954,24 +1970,43 @@ Argos (`argos_calc::iir`: `IirSpec`, `IirFilter`, `iir_filter`, `iir_order`, `so
   stop filter agree to 1e-4 only, because scipy moves the pass edges with `fminbound` and Argos with a
   golden section search). The passband ripple and stopband attenuation are the specification of the
   minimum order; for a fixed order only Chebyshev I (`rp`), Chebyshev II (`rs`) and elliptic (both) use
-  them. Argos's default Minimum is off (the X-Function default is the fixed order 10).
-- Argos's choice, unmeasured: automatic frequencies are a quarter of the Nyquist frequency (low and
-  high pass cutoff, band pass and band stop Fc1) and three quarters (Fc2); for the minimum order low
-  pass `0.2`/`0.3`, high pass `0.3`/`0.2`, band pass `0.3`, `0.5` against `0.2`, `0.6` and band stop
-  `0.2`, `0.6` against `0.3`, `0.5` (pass/stop, fractions of the Nyquist frequency).
+  them. The window shows the order it gives.
+- Argos's choice, unmeasured: automatic cutoffs are a quarter of the Nyquist frequency (low and
+  high pass, band pass and band stop Fc1) and three quarters (Fc2).
+- The automatic pass and stop frequencies of the minimum order, as fractions of the Nyquist frequency: low pass 0.2 and
+  0.4, which give the order 13 that Origin's window shows when it opens, and the 14 columns that the help's state-space
+  example (Fs 2000, pass 200, stop 400 Hz) reads; band pass 0.2 and 0.4 against 0.1 and 0.6, the frequencies that
+  OriginLab's picture of the Apply Filter preview marks (50, 100, 200 and 300 Hz at Fs 1000), with which an elliptic
+  filter has the zeros of the help's picture (10 poles). High pass 0.4 against 0.2 and band stop 0.1 and 0.6 against 0.2 and
+  0.4 mirror them (Argos's choice, unmeasured).
 - Argos's choice, unmeasured: Fs is `1 / (mean X step)` (the same step as the FFT filters, 1 without
   an X column); unevenly spaced X is not checked. Frequencies at or above Nyquist, band edges out of
   order, a stopband attenuation not above the ripple, and an order outside 1 to 200 are errors.
-- Argos's choice, unmeasured: one-way filtering is `sosfilt` with zero initial state (a signal that
-  starts away from zero shows the start-up transient of the filter); forward-backward filtering is
-  `sosfiltfilt` (odd extension of `3 * ntaps` points at both ends, the step response as initial
-  state), which needs more than `3 * ntaps` points (`ntaps = 2 * sections + 1`, an error otherwise).
-  The two agree with scipy's `sosfilt` and `sosfiltfilt` on the cases of the test (1e-9 of the range).
-- Argos's choice, unmeasured: the second-order sections are paired by the pole closest to the unit
-  circle last, each with the nearest zeros, the gain in the first section. This is not scipy's `zpk2sos`
-  pairing, so the sections are compared through their response and their output.
-- Not built: the state space output, the SOS / ZPK / coefficient worksheets, `dfilterapply`, `dfilterfcf`,
-  the preview panels. Calc has the zeros, poles, gain, coefficients and sections (`IirFilter`).
+- One-way filtering is `sosfilt` with zero initial state (a signal that starts away from zero shows the start-up
+  transient of the filter); forward-backward filtering is Origin's rule above (`sosfiltfilt_sections`) and needs more
+  than 6 points (an error otherwise; Origin with so few is not measured). Its short extension leaves more of the
+  filter's start at the ends of the column than scipy's `sosfiltfilt`.
+- The sections are paired and ordered as scipy's `zpk2sos`, the gain in the first; an odd order leaves one section of
+  order 1 (`b2 = a2 = 0`). Origin was measured for an even number of poles only.
+- Runs saved before T802 (no `origin_rules` in the file) keep what they gave: the order of a band filter counts the poles
+  of one side, the ends are scipy's `sosfiltfilt`, and the automatic pass and stop frequencies are those of the FIR filter
+  (low pass 0.2/0.3, high pass 0.3/0.2, band pass 0.3, 0.5 against 0.2, 0.6, band stop 0.2, 0.6 against 0.3, 0.5).
+- Output Results: each ticked form goes to a new sheet at the end of the input's book, one set for each different filter
+  (inputs with another X step have another filter). Long names and layout (Argos's choice, following the documented
+  shapes; the sheets of Origin are not measured): `SOS Matrix<n>` has the columns b0, b1, b2, a0, a1, a2, one row for each
+  section with b0 = 1, and Gain with one value; `ZPK<n>` has Zeros Re, Zeros Im, Poles Re, Poles Im and
+  Gain; `State Space<n>` is the block matrix `[A B; C D]` with one row and one column more than the filter has poles;
+  `Coefficients<n>` has Numerator and Denominator, from `z^0` down. The comment of the first column names the filter.
+  The state-space form is not unique: Argos chains the sections, each in controller form. A run that follows its
+  input keeps its sheets and columns; when the order changes the width of a sheet, the sheets are made anew.
+- Apply IIR Filter (`dfilterapply`; `argos_calc::iir_model`, `Tool::IirApply`): a filter in columns of any sheet, an SOS
+  matrix (6 columns, `a0` need not be 1, and the gain as a seventh with one value) or numerator and denominator (their
+  lengths may differ), one way or forward-backward. An SOS matrix gives what IIR Filter gives. Coefficients run as one
+  filter; forward-backward they get an odd extension of `3 (n - 1)` points for `n` coefficients (Argos's choice,
+  unmeasured). A filter with a pole on or outside the unit circle runs one way with a note, and is an error where the result
+  is not finite. The result follows its input and the filter's columns (Recalculate). The menu item under IIR Filter is
+  Argos's: Origin has the X-Function only.
+- Not built: `dfilterfcf` (files of filters), the preview panels.
 - Missing values: as the other signal tools, trailing blanks are dropped and a blank inside the signal is
   an error.
 
@@ -1983,7 +2018,10 @@ the save warnings, as for Smooth. Window: Analysis > Signal Processing > IIR Fil
 `dfilter`). Command line: `argos analyze iir-filter FILE --y B [--type low-pass|high-pass|band-pass|band-stop]
 [--method butterworth|chebyshev1|chebyshev2|elliptic] [--order N | --minimum] [--unit hz|normalized] [--fs HZ]
 [--cutoff F] [--cutoff2 F] [--pass F --pass2 F --stop F --stop2 F] [--ripple DB] [--attenuation DB]
-[--forward-backward]` (alias `iir`; MCP `iir_filter`).
+[--forward-backward] [--sos] [--zpk] [--state-space] [--coefficients]` (alias `iir`; MCP `iir_filter`). `--export`
+writes the sheet of the filtered column; the sheets of the filter are kept with `--save`. `argos analyze iir-apply FILE
+[--filter-file F] [--filter-book B] [--filter-sheet S] [--filter COLUMNS] [--coefficients] [--forward-backward]` (alias
+`dfilterapply`; MCP `iir_apply`) applies a filter; without `--filter` it takes the first columns of the filter's sheet.
 
 ### 17.2 FIR Filter (the FIR Filter app of Origin 2027, Analysis > Signal Processing)
 
@@ -2033,7 +2071,8 @@ Argos (`argos_calc::fir`: `FirSpec`, `FirFilter`, `firwin`, `firls`, `kaiserord`
   Tukey 0.5, Taylor 30 dB with 4 bands), Kaiser beta 5; the default method is Window with Hamming and order
   20, Scale Passband on (low pass and band stop at 0 Hz, high pass at Nyquist, band pass at the centre),
   ripple 1 dB, attenuation 60 dB, Fs from the X column as for the IIR filter, automatic cutoffs a quarter
-  (three quarters) of the Nyquist frequency, automatic pass and stop frequencies as for the IIR minimum order.
+  (three quarters) of the Nyquist frequency, automatic pass and stop frequencies low pass 0.2/0.3, high pass 0.3/0.2, band
+  pass 0.3, 0.5 against 0.2, 0.6 and band stop 0.2, 0.6 against 0.3, 0.5 of it.
 - Argos's choice, unmeasured: one-way output is aligned with the input (the delay of `order / 2` points,
   rounded down, removed; the ends extended by an odd reflection of `order` points; an error if the signal
   has `order` points or fewer); forward-backward output is `scipy.signal.filtfilt` of the coefficients (odd

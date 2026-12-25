@@ -56,6 +56,110 @@
     8,
     9
    ]
+  },
+  "rneg": {
+   "A": [
+    -2,
+    -2,
+    16,
+    -7,
+    2,
+    -2,
+    -2,
+    -2
+   ],
+   "B": [
+    -8,
+    -8,
+    -7,
+    16,
+    -8,
+    -2,
+    -8,
+    -8
+   ],
+   "C": [
+    4,
+    4,
+    -4,
+    54,
+    4,
+    -2,
+    0,
+    -4
+   ],
+   "D": [
+    5,
+    5,
+    -16,
+    14,
+    -3,
+    -2,
+    4,
+    null
+   ],
+   "E": [
+    null,
+    3,
+    -2,
+    60,
+    -5,
+    null,
+    1,
+    null
+   ]
+  },
+  "rone": {
+   "A": [
+    -3.5,
+    null,
+    3.5,
+    0,
+    -2.5,
+    -2.5,
+    -0.1,
+    null
+   ],
+   "B": [
+    null,
+    null,
+    null,
+    null,
+    -2.5,
+    -2.5,
+    null,
+    -4
+   ],
+   "C": [
+    null,
+    null,
+    null,
+    null,
+    -2.5,
+    null,
+    null,
+    null
+   ],
+   "D": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    -9
+   ],
+   "E": [
+    null,
+    -7,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
   }
  },
  "profiles": {
@@ -256,6 +360,38 @@
     "sd3": "Values near 1e9: Origin's sum of squares is off by about 1e-9 of itself, Argos's is exact.",
     "sem": "Values near 1e9: Origin's sum of squares is off by about 1e-9 of itself, Argos's is exact.",
     "variance": "Values near 1e9: Origin's sum of squares is off by about 1e-9 of itself, Argos's is exact."
+   }
+  },
+  {
+   "id": "neg-d0",
+   "tool": "rows_all",
+   "book": "rneg",
+   "args": {
+    "divisor": 0
+   }
+  },
+  {
+   "id": "neg-d1",
+   "tool": "rows_all",
+   "book": "rneg",
+   "args": {
+    "divisor": 1
+   }
+  },
+  {
+   "id": "one-d0",
+   "tool": "rows_all",
+   "book": "rone",
+   "args": {
+    "divisor": 0
+   }
+  },
+  {
+   "id": "one-d1",
+   "tool": "rows_all",
+   "book": "rone",
+   "args": {
+    "divisor": 1
    }
   }
  ]

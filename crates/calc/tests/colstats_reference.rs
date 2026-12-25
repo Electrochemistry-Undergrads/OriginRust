@@ -70,10 +70,10 @@ fn missing_weights_leave_the_row_out_and_zero_weights_count_in_n() {
     // Origin takes the limits of the mean from the standard error, SD / sqrt(sum of weights).
     let (lower, upper) = mean_confidence_limits(&s, 0.95);
     assert!(((upper - lower) / 2.0 - 4.302652729749464 * s.sem).abs() < 1e-12, "{lower} {upper}");
-    // No weight at all: nothing but the extremes.
+    // No weight at all: no moments; the percentiles are the unweighted ones, as for any equal weights (`allw0`).
     let none = stats_with(&[1.0, 2.0], Some(&[0.0, 0.0]), VarianceDivisor::N);
-    assert!(none.mean.is_nan() && none.sd.is_nan() && none.median.is_nan());
-    assert!(more_stats(&[1.0, 1.0], Some(&[0.0, 0.0]), VarianceDivisor::Df).corrected_ss.is_nan());
+    assert!(none.mean.is_nan() && none.sd.is_nan() && none.median == 1.5);
+    assert!(more_stats(&[1.0, 1.0], Some(&[0.0, 0.0]), VarianceDivisor::Df).corrected_ss == 0.0);
 }
 
 #[test]

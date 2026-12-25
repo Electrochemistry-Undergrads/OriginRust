@@ -247,8 +247,9 @@ fn quantile_weighted(v: &[(f64, f64)], p: f64) -> f64 {
 /// The percentiles `ps` (as fractions) of `data`, with weights as in [`stats_with`].
 pub fn quantiles_with(data: &[f64], weights: Option<&[f64]>, ps: &[f64]) -> Vec<f64> {
     let (mut v, w) = weighted_values(data, weights);
-    // Equal weights change nothing (in Origin not even by rounding: ten weights of 0.1 give the unweighted result).
-    if let Some(w) = w.filter(|w| w.iter().any(|x| *x != w[0] || *x == 0.0)) {
+    // Equal weights change nothing, all 0 included (in Origin not even by rounding: ten weights of 0.1 give the
+    // unweighted result).
+    if let Some(w) = w.filter(|w| w.iter().any(|x| *x != w[0])) {
         let mut pairs: Vec<(f64, f64)> = v.into_iter().zip(w).collect();
         pairs.sort_by(|a, b| a.0.total_cmp(&b.0));
         return ps.iter().map(|&p| quantile_weighted(&pairs, p)).collect();
@@ -340,7 +341,8 @@ pub struct MoreStats {
     pub corrected_ss: f64,
     /// `sum w |x - mean| / sum w`.
     pub mean_abs_dev: f64,
-    /// Without weights, as in Origin: 0 when a value is 0, else NaN when one is negative.
+    /// Without weights, as in Origin: a single value is itself; 0 when a value is 0; else `exp(mean(ln |x|))`,
+    /// NaN when the number of negative values is odd (the product is then negative).
     pub geometric_mean: f64,
     /// `exp(sd(ln x))` over the values that are not 0, without weights; the divisor of the variance is n for the
     /// divisors N and WS, else n - 1. NaN when a value is negative.
@@ -373,20 +375,24 @@ pub fn more_stats(data: &[f64], weights: Option<&[f64]>, divisor: VarianceDiviso
     };
     let weighted = |f: &dyn Fn(usize) -> f64| (0..n).map(|i| at(i) * f(i)).sum::<f64>() + 0.0;
     let uncorrected_ss = weighted(&|i| v[i] * v[i]);
-    let corrected_ss = weighted(&|i| about[i] * about[i]);
+    // With no weight at all there is no mean, and Origin still gives 0.
+    let corrected_ss = if total == 0.0 { 0.0 } else { weighted(&|i| about[i] * about[i]) };
     let mean_abs_dev = weighted(&|i| about[i].abs()) / total;
 
-    let (negative, zero) = (v.iter().any(|a| *a < 0.0), v.contains(&0.0));
+    let negatives = v.iter().filter(|a| **a < 0.0).count();
+    let (negative, zero) = (negatives > 0, v.contains(&0.0));
     let smallest = v.iter().copied().fold(f64::NAN, f64::min);
-    let logs: Vec<f64> = v.iter().filter(|a| **a != 0.0).map(|a| a.ln()).collect();
+    let logs: Vec<f64> = v.iter().filter(|a| **a != 0.0).map(|a| a.abs().ln()).collect();
     let geometric_mean = if n == 0 {
         f64::NAN
+    } else if n == 1 {
+        v[0] + 0.0
     } else if zero {
         0.0
-    } else if negative {
+    } else if negatives % 2 == 1 {
         f64::NAN
     } else if v.iter().all(|a| *a == smallest) {
-        smallest
+        smallest.abs()
     } else {
         crate::util::mean(&logs).exp()
     };

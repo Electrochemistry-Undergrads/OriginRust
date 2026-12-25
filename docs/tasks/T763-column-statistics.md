@@ -14,14 +14,16 @@ quantities. What is written by default does not change.
 
 From the documentation pages The Statistics on Columns Dialog Box and The Statistics on Rows Dialog Box (linked in the spec):
 
-- Mode: the smallest on a tie. Geometric mean and SD ignore the weights. Harmonic mean: missing with a negative value, 0 with
+- Mode: the smallest on a tie. Geometric mean and SD ignore the weights. Geometric mean (measured, `colstats_all`,
+  `rowstats_all`): a single value is itself, else 0 with a value of 0, else `exp(mean(ln |x|))`, missing with an odd
+  number of negative values. Harmonic mean: missing with a negative value, 0 with
   a value or a weight of 0. MAD without the factor 1.4826. Robust CV: `MAD / norminv(0.75) / median`.
 - SE of mean `s / sqrt(sum of weights)`, but the confidence limits of the mean with `s / sqrt(n)`.
 - Divisors DF `n - 1`, N `n`, WDF `W - 1`, WS `W`, WVR `W - sum w^2 / W`. Skewness and kurtosis are missing with WDF and WS.
 - Percentiles: "Empirical Distribution with Averaging" is one of six rules, the only one with weights, and the rule measured
   earlier for Argos's quartiles.
 
-Silent: the index on a tie, the geometric mean with values at or below 0, missing or negative weights. The spec lists the
+Silent in the documentation: the index on a tie, the geometric mean with values at or below 0, missing or negative weights. The spec lists the
 choices made.
 
 ## What it does now

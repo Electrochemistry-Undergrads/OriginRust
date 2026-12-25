@@ -398,7 +398,9 @@ values, IQR, variance, skewness, kurtosis, CV, sums of squares, mean absolute de
 SD, mode, harmonic mean, index of minimum and maximum (the place among the chosen columns), range, median absolute deviation
 and robust CV are boxes in Statistics on Rows and names for `analyze rowstats --add`. They are the formulas of Statistics on
 Columns (`analysis-tools.md` section 8) without weights and with the divisor n - 1, in new columns after the others. A row
-without a number has missing values in all of them.
+without a number has missing values in all of them. The geometric mean's rule for values at or below 0 is measured on rows
+too (`rowstats_all`): a single value is itself, 0 with a value of 0, missing with an odd number of negative values, else
+`exp(mean(ln abs(x)))`.
 
 Argos: `Tool::SignTest`, `Tool::KsTwoSample`, `Tool::MedianTest`, `Tool::Friedman`, `Tool::Grubbs`, `Tool::Dixon`
 and `Tool::RowStatistics`; result sheets `SignTest1`, `KolmogorovSmirnov1`, `MedianTest1`, `Friedman1`,

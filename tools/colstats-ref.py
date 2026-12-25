@@ -4,7 +4,8 @@ Columns page, computed with mpmath at 60 digits. scipy checks the unweighted num
 
 Usage: python3 tools/colstats-ref.py > crates/calc/tests/fixtures/colstats_reference.rs
 None of these numbers come from Origin; where Origin differs from its documentation (no standard error with the divisors N,
-WDF and WS, no mode without a repeat, zeros left out of the geometric SD) the rules measured in Origin are used.
+WDF and WS, no mode without a repeat, zeros left out of the geometric SD,
+the geometric mean of an even number of negative values) the rules measured in Origin are used.
 """
 import collections
 import math
@@ -80,7 +81,8 @@ def numbers(data, weights, divisor):
     elif sd > 0 and divisor in ("N", "Wvr"):
         skew, kurt = power(3) / d, power(4) / d - 3
     negative, zero = min(x) < 0, 0 in x
-    geomean = 0 if zero else NAN if negative else mp.exp(sum(map(mp.log, x)) / n)
+    odd = sum(a < 0 for a in x) % 2
+    geomean = x[0] if n == 1 else 0 if zero else NAN if odd else mp.exp(sum(mp.log(abs(a)) for a in x) / n)
     geosd = NAN
     logs = [mp.log(a) for a in x if a > 0]
     log_d = len(logs) - (0 if divisor in ("N", "Ws") else 1)
@@ -99,7 +101,7 @@ def numbers(data, weights, divisor):
         assert math.isclose(stats.skew(v, bias=False), skew, rel_tol=1e-6)
         assert math.isclose(stats.kurtosis(v, bias=False), kurt, rel_tol=1e-6)
         assert math.isclose(stats.median_abs_deviation(v), mad, rel_tol=1e-9)
-        assert not geomean > 0 or math.isclose(stats.gmean(v), geomean, rel_tol=1e-12)
+        assert negative or not geomean > 0 or math.isclose(stats.gmean(v), geomean, rel_tol=1e-12)
         assert zero or not geosd > 0 or math.isclose(stats.gstd(v), geosd, rel_tol=1e-9)
         assert not harmonic > 0 or math.isclose(stats.hmean(v), harmonic, rel_tol=1e-12)
         assert math.isnan(mode) or stats.mode(v).mode == mode

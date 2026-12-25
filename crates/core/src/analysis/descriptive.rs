@@ -315,8 +315,10 @@ pub(super) fn notes(spec: &StatisticsSpec, inp: &Input<'_>, start: usize, data: 
     let low = data.iter().filter(|v| **v <= 0.0).count();
     if low > 0 && any(&[GeometricMean, GeometricSd, HarmonicMean]) {
         notes.push(format!(
-            "{}: {low} value(s) at or below 0. The geometric and harmonic mean are 0 with a value of 0, else missing \
-             with a negative one; the geometric SD leaves the zeros out and is missing with a negative value.",
+            "{}: {low} value(s) at or below 0. The geometric mean is 0 with a value of 0; with negative values it is \
+             that of the absolute values if their number is even, missing if odd (a single value is returned as it \
+             is). The harmonic mean is missing with a negative value, else 0 with a 0; the geometric SD leaves the \
+             zeros out and is missing with a negative value.",
             inp.short
         ));
     }

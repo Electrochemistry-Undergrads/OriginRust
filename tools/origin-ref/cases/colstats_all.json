@@ -556,6 +556,316 @@
     0,
     2
    ]
+  },
+  "neg2": {
+   "A": [
+    -2,
+    -8,
+    4,
+    5
+   ],
+   "B": [
+    1,
+    2,
+    3,
+    0.5
+   ]
+  },
+  "neg4": {
+   "A": [
+    16,
+    54,
+    14,
+    -7,
+    60,
+    6,
+    19,
+    44,
+    -4,
+    33,
+    55,
+    -16,
+    24,
+    58,
+    -2
+   ],
+   "B": [
+    1,
+    2,
+    1,
+    3,
+    0.5,
+    2.5,
+    1,
+    4,
+    1,
+    2,
+    1,
+    0.25,
+    1,
+    1,
+    2
+   ]
+  },
+  "neg6": {
+   "A": [
+    -1.5,
+    -2,
+    3,
+    -4.5,
+    -6,
+    7,
+    -8,
+    -9.5,
+    11
+   ],
+   "B": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "neg1": {
+   "A": [
+    -7,
+    16,
+    54,
+    14,
+    60
+   ],
+   "B": [
+    2,
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "neg3": {
+   "A": [
+    2,
+    -8,
+    4,
+    -3,
+    -5
+   ],
+   "B": [
+    1,
+    1,
+    2,
+    1,
+    1
+   ]
+  },
+  "allneg2": {
+   "A": [
+    -2,
+    -8
+   ],
+   "B": [
+    1,
+    3
+   ]
+  },
+  "allneg3": {
+   "A": [
+    -2,
+    -8,
+    -4
+   ],
+   "B": [
+    1,
+    1,
+    1
+   ]
+  },
+  "eqneg2": {
+   "A": [
+    -2.5,
+    -2.5
+   ],
+   "B": [
+    1,
+    1
+   ]
+  },
+  "eqneg3": {
+   "A": [
+    -2.5,
+    -2.5,
+    -2.5
+   ],
+   "B": [
+    1,
+    1,
+    1
+   ]
+  },
+  "eqneg4": {
+   "A": [
+    -0.1,
+    -0.1,
+    -0.1,
+    -0.1
+   ],
+   "B": [
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  "oneneg": {
+   "A": [
+    -3.5
+   ],
+   "B": [
+    2
+   ]
+  },
+  "negzero": {
+   "A": [
+    -2,
+    -8,
+    0,
+    4
+   ],
+   "B": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "negmiss": {
+   "A": [
+    -2,
+    null,
+    -8,
+    4,
+    null,
+    5
+   ],
+   "B": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "negnow": {
+   "A": [
+    -2,
+    -8,
+    -4,
+    5
+   ],
+   "B": [
+    1,
+    1,
+    null,
+    1
+   ]
+  },
+  "negw0": {
+   "A": [
+    -2,
+    -8,
+    -4,
+    5
+   ],
+   "B": [
+    1,
+    1,
+    0,
+    1
+   ]
+  },
+  "negbig": {
+   "A": [
+    -1e+150,
+    -1e+140,
+    1e+100,
+    1e-120
+   ],
+   "B": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "onenegmiss": {
+   "A": [
+    null,
+    -3.5,
+    null
+   ],
+   "B": [
+    1,
+    2,
+    1
+   ]
+  },
+  "onenegw0": {
+   "A": [
+    -3.5
+   ],
+   "B": [
+    0
+   ]
+  },
+  "onemiss": {
+   "A": [
+    -2,
+    -3.5
+   ],
+   "B": [
+    null,
+    1
+   ]
+  },
+  "allw0": {
+   "A": [
+    1,
+    2,
+    7,
+    20
+   ],
+   "B": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "allw0b": {
+   "A": [
+    9,
+    -4,
+    3,
+    3,
+    12,
+    1,
+    5
+   ],
+   "B": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
   }
  },
  "profiles": {
@@ -2241,6 +2551,745 @@
    "known": {
     "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
     "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   }
+  },
+  {
+   "id": "neg2-w0-d0",
+   "tool": "cs_all",
+   "book": "neg2",
+   "args": {
+    "weighted": 0,
+    "divisor": 0
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   }
+  },
+  {
+   "id": "neg2-w0-d1",
+   "tool": "cs_all",
+   "book": "neg2",
+   "args": {
+    "weighted": 0,
+    "divisor": 1
+   }
+  },
+  {
+   "id": "neg2-w1-d0",
+   "tool": "cs_all",
+   "book": "neg2",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   }
+  },
+  {
+   "id": "neg2-w1-d1",
+   "tool": "cs_all",
+   "book": "neg2",
+   "args": {
+    "weighted": 1,
+    "divisor": 1
+   }
+  },
+  {
+   "id": "neg4-w0-d0",
+   "tool": "cs_all",
+   "book": "neg4",
+   "args": {
+    "weighted": 0,
+    "divisor": 0
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   }
+  },
+  {
+   "id": "neg4-w0-d1",
+   "tool": "cs_all",
+   "book": "neg4",
+   "args": {
+    "weighted": 0,
+    "divisor": 1
+   }
+  },
+  {
+   "id": "neg4-w1-d0",
+   "tool": "cs_all",
+   "book": "neg4",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   }
+  },
+  {
+   "id": "neg4-w1-d1",
+   "tool": "cs_all",
+   "book": "neg4",
+   "args": {
+    "weighted": 1,
+    "divisor": 1
+   }
+  },
+  {
+   "id": "neg6-w0-d0",
+   "tool": "cs_all",
+   "book": "neg6",
+   "args": {
+    "weighted": 0,
+    "divisor": 0
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   }
+  },
+  {
+   "id": "neg6-w0-d1",
+   "tool": "cs_all",
+   "book": "neg6",
+   "args": {
+    "weighted": 0,
+    "divisor": 1
+   }
+  },
+  {
+   "id": "neg6-w1-d0",
+   "tool": "cs_all",
+   "book": "neg6",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   }
+  },
+  {
+   "id": "neg6-w1-d1",
+   "tool": "cs_all",
+   "book": "neg6",
+   "args": {
+    "weighted": 1,
+    "divisor": 1
+   }
+  },
+  {
+   "id": "neg1-w0-d0",
+   "tool": "cs_all",
+   "book": "neg1",
+   "args": {
+    "weighted": 0,
+    "divisor": 0
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   }
+  },
+  {
+   "id": "neg1-w0-d1",
+   "tool": "cs_all",
+   "book": "neg1",
+   "args": {
+    "weighted": 0,
+    "divisor": 1
+   }
+  },
+  {
+   "id": "neg1-w1-d0",
+   "tool": "cs_all",
+   "book": "neg1",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   }
+  },
+  {
+   "id": "neg1-w1-d1",
+   "tool": "cs_all",
+   "book": "neg1",
+   "args": {
+    "weighted": 1,
+    "divisor": 1
+   }
+  },
+  {
+   "id": "neg3-w0-d0",
+   "tool": "cs_all",
+   "book": "neg3",
+   "args": {
+    "weighted": 0,
+    "divisor": 0
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   }
+  },
+  {
+   "id": "neg3-w0-d1",
+   "tool": "cs_all",
+   "book": "neg3",
+   "args": {
+    "weighted": 0,
+    "divisor": 1
+   }
+  },
+  {
+   "id": "neg3-w1-d0",
+   "tool": "cs_all",
+   "book": "neg3",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   }
+  },
+  {
+   "id": "neg3-w1-d1",
+   "tool": "cs_all",
+   "book": "neg3",
+   "args": {
+    "weighted": 1,
+    "divisor": 1
+   }
+  },
+  {
+   "id": "allneg2-w0-d0",
+   "tool": "cs_all",
+   "book": "allneg2",
+   "args": {
+    "weighted": 0,
+    "divisor": 0
+   }
+  },
+  {
+   "id": "allneg2-w0-d1",
+   "tool": "cs_all",
+   "book": "allneg2",
+   "args": {
+    "weighted": 0,
+    "divisor": 1
+   }
+  },
+  {
+   "id": "allneg2-w1-d0",
+   "tool": "cs_all",
+   "book": "allneg2",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   }
+  },
+  {
+   "id": "allneg2-w1-d1",
+   "tool": "cs_all",
+   "book": "allneg2",
+   "args": {
+    "weighted": 1,
+    "divisor": 1
+   }
+  },
+  {
+   "id": "allneg3-w0-d0",
+   "tool": "cs_all",
+   "book": "allneg3",
+   "args": {
+    "weighted": 0,
+    "divisor": 0
+   }
+  },
+  {
+   "id": "allneg3-w0-d1",
+   "tool": "cs_all",
+   "book": "allneg3",
+   "args": {
+    "weighted": 0,
+    "divisor": 1
+   }
+  },
+  {
+   "id": "allneg3-w1-d0",
+   "tool": "cs_all",
+   "book": "allneg3",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   }
+  },
+  {
+   "id": "allneg3-w1-d1",
+   "tool": "cs_all",
+   "book": "allneg3",
+   "args": {
+    "weighted": 1,
+    "divisor": 1
+   }
+  },
+  {
+   "id": "eqneg2-w0-d0",
+   "tool": "cs_all",
+   "book": "eqneg2",
+   "args": {
+    "weighted": 0,
+    "divisor": 0
+   }
+  },
+  {
+   "id": "eqneg2-w0-d1",
+   "tool": "cs_all",
+   "book": "eqneg2",
+   "args": {
+    "weighted": 0,
+    "divisor": 1
+   }
+  },
+  {
+   "id": "eqneg2-w1-d0",
+   "tool": "cs_all",
+   "book": "eqneg2",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   }
+  },
+  {
+   "id": "eqneg2-w1-d1",
+   "tool": "cs_all",
+   "book": "eqneg2",
+   "args": {
+    "weighted": 1,
+    "divisor": 1
+   }
+  },
+  {
+   "id": "eqneg3-w0-d0",
+   "tool": "cs_all",
+   "book": "eqneg3",
+   "args": {
+    "weighted": 0,
+    "divisor": 0
+   }
+  },
+  {
+   "id": "eqneg3-w0-d1",
+   "tool": "cs_all",
+   "book": "eqneg3",
+   "args": {
+    "weighted": 0,
+    "divisor": 1
+   }
+  },
+  {
+   "id": "eqneg3-w1-d0",
+   "tool": "cs_all",
+   "book": "eqneg3",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   }
+  },
+  {
+   "id": "eqneg3-w1-d1",
+   "tool": "cs_all",
+   "book": "eqneg3",
+   "args": {
+    "weighted": 1,
+    "divisor": 1
+   }
+  },
+  {
+   "id": "eqneg4-w0-d0",
+   "tool": "cs_all",
+   "book": "eqneg4",
+   "args": {
+    "weighted": 0,
+    "divisor": 0
+   }
+  },
+  {
+   "id": "eqneg4-w0-d1",
+   "tool": "cs_all",
+   "book": "eqneg4",
+   "args": {
+    "weighted": 0,
+    "divisor": 1
+   }
+  },
+  {
+   "id": "eqneg4-w1-d0",
+   "tool": "cs_all",
+   "book": "eqneg4",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   }
+  },
+  {
+   "id": "eqneg4-w1-d1",
+   "tool": "cs_all",
+   "book": "eqneg4",
+   "args": {
+    "weighted": 1,
+    "divisor": 1
+   }
+  },
+  {
+   "id": "oneneg-w0-d0",
+   "tool": "cs_all",
+   "book": "oneneg",
+   "args": {
+    "weighted": 0,
+    "divisor": 0
+   }
+  },
+  {
+   "id": "oneneg-w0-d1",
+   "tool": "cs_all",
+   "book": "oneneg",
+   "args": {
+    "weighted": 0,
+    "divisor": 1
+   }
+  },
+  {
+   "id": "oneneg-w1-d0",
+   "tool": "cs_all",
+   "book": "oneneg",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   }
+  },
+  {
+   "id": "oneneg-w1-d1",
+   "tool": "cs_all",
+   "book": "oneneg",
+   "args": {
+    "weighted": 1,
+    "divisor": 1
+   }
+  },
+  {
+   "id": "negzero-w0-d0",
+   "tool": "cs_all",
+   "book": "negzero",
+   "args": {
+    "weighted": 0,
+    "divisor": 0
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   }
+  },
+  {
+   "id": "negzero-w0-d1",
+   "tool": "cs_all",
+   "book": "negzero",
+   "args": {
+    "weighted": 0,
+    "divisor": 1
+   }
+  },
+  {
+   "id": "negzero-w1-d0",
+   "tool": "cs_all",
+   "book": "negzero",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   }
+  },
+  {
+   "id": "negzero-w1-d1",
+   "tool": "cs_all",
+   "book": "negzero",
+   "args": {
+    "weighted": 1,
+    "divisor": 1
+   }
+  },
+  {
+   "id": "negmiss-w0-d0",
+   "tool": "cs_all",
+   "book": "negmiss",
+   "args": {
+    "weighted": 0,
+    "divisor": 0
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   }
+  },
+  {
+   "id": "negmiss-w0-d1",
+   "tool": "cs_all",
+   "book": "negmiss",
+   "args": {
+    "weighted": 0,
+    "divisor": 1
+   }
+  },
+  {
+   "id": "negmiss-w1-d0",
+   "tool": "cs_all",
+   "book": "negmiss",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   }
+  },
+  {
+   "id": "negmiss-w1-d1",
+   "tool": "cs_all",
+   "book": "negmiss",
+   "args": {
+    "weighted": 1,
+    "divisor": 1
+   }
+  },
+  {
+   "id": "negnow-w0-d0",
+   "tool": "cs_all",
+   "book": "negnow",
+   "args": {
+    "weighted": 0,
+    "divisor": 0
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   }
+  },
+  {
+   "id": "negnow-w0-d1",
+   "tool": "cs_all",
+   "book": "negnow",
+   "args": {
+    "weighted": 0,
+    "divisor": 1
+   }
+  },
+  {
+   "id": "negnow-w1-d0",
+   "tool": "cs_all",
+   "book": "negnow",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   }
+  },
+  {
+   "id": "negnow-w1-d1",
+   "tool": "cs_all",
+   "book": "negnow",
+   "args": {
+    "weighted": 1,
+    "divisor": 1
+   }
+  },
+  {
+   "id": "negw0-w0-d0",
+   "tool": "cs_all",
+   "book": "negw0",
+   "args": {
+    "weighted": 0,
+    "divisor": 0
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   }
+  },
+  {
+   "id": "negw0-w0-d1",
+   "tool": "cs_all",
+   "book": "negw0",
+   "args": {
+    "weighted": 0,
+    "divisor": 1
+   }
+  },
+  {
+   "id": "negw0-w1-d0",
+   "tool": "cs_all",
+   "book": "negw0",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   }
+  },
+  {
+   "id": "negw0-w1-d1",
+   "tool": "cs_all",
+   "book": "negw0",
+   "args": {
+    "weighted": 1,
+    "divisor": 1
+   }
+  },
+  {
+   "id": "negbig-w0-d0",
+   "tool": "cs_all",
+   "book": "negbig",
+   "args": {
+    "weighted": 0,
+    "divisor": 0
+   },
+   "known": {
+    "kurtosis": "Values of 1e150: Origin gives no skewness and kurtosis (its powers overflow); Argos scales by the SD first.",
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "skewness": "Values of 1e150: Origin gives no skewness and kurtosis (its powers overflow); Argos scales by the SD first.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   }
+  },
+  {
+   "id": "negbig-w0-d1",
+   "tool": "cs_all",
+   "book": "negbig",
+   "args": {
+    "weighted": 0,
+    "divisor": 1
+   },
+   "known": {
+    "kurtosis": "Values of 1e150: Origin gives no skewness and kurtosis (its powers overflow); Argos scales by the SD first.",
+    "skewness": "Values of 1e150: Origin gives no skewness and kurtosis (its powers overflow); Argos scales by the SD first."
+   }
+  },
+  {
+   "id": "negbig-w1-d0",
+   "tool": "cs_all",
+   "book": "negbig",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "known": {
+    "kurtosis": "Values of 1e150: Origin gives no skewness and kurtosis (its powers overflow); Argos scales by the SD first.",
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "skewness": "Values of 1e150: Origin gives no skewness and kurtosis (its powers overflow); Argos scales by the SD first.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   }
+  },
+  {
+   "id": "negbig-w1-d1",
+   "tool": "cs_all",
+   "book": "negbig",
+   "args": {
+    "weighted": 1,
+    "divisor": 1
+   },
+   "known": {
+    "kurtosis": "Values of 1e150: Origin gives no skewness and kurtosis (its powers overflow); Argos scales by the SD first.",
+    "skewness": "Values of 1e150: Origin gives no skewness and kurtosis (its powers overflow); Argos scales by the SD first."
+   }
+  },
+  {
+   "id": "onenegmiss-w0-d0",
+   "tool": "cs_all",
+   "book": "onenegmiss",
+   "args": {
+    "weighted": 0,
+    "divisor": 0
+   }
+  },
+  {
+   "id": "onenegmiss-w1-d0",
+   "tool": "cs_all",
+   "book": "onenegmiss",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   }
+  },
+  {
+   "id": "onenegw0-w0-d0",
+   "tool": "cs_all",
+   "book": "onenegw0",
+   "args": {
+    "weighted": 0,
+    "divisor": 0
+   }
+  },
+  {
+   "id": "onenegw0-w1-d0",
+   "tool": "cs_all",
+   "book": "onenegw0",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "known": {
+    "mad": "A single value of weight 0: Origin gives 0, Argos has no weighted mean to measure from."
+   }
+  },
+  {
+   "id": "onemiss-w0-d0",
+   "tool": "cs_all",
+   "book": "onemiss",
+   "args": {
+    "weighted": 0,
+    "divisor": 0
+   }
+  },
+  {
+   "id": "onemiss-w1-d0",
+   "tool": "cs_all",
+   "book": "onemiss",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   }
+  },
+  {
+   "id": "allw0-w1-d0",
+   "tool": "cs_all",
+   "book": "allw0",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   }
+  },
+  {
+   "id": "allw0b-w1-d0",
+   "tool": "cs_all",
+   "book": "allw0b",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
    }
   }
  ]

@@ -554,6 +554,316 @@
     0.0,
     2.0
    ]
+  },
+  "neg2": {
+   "A": [
+    -2.0,
+    -8.0,
+    4.0,
+    5.0
+   ],
+   "B": [
+    1.0,
+    2.0,
+    3.0,
+    0.5
+   ]
+  },
+  "neg4": {
+   "A": [
+    16.0,
+    54.0,
+    14.0,
+    -7.0,
+    60.0,
+    6.0,
+    19.0,
+    44.0,
+    -4.0,
+    33.0,
+    55.0,
+    -16.0,
+    24.0,
+    58.0,
+    -2.0
+   ],
+   "B": [
+    1.0,
+    2.0,
+    1.0,
+    3.0,
+    0.5,
+    2.5,
+    1.0,
+    4.0,
+    1.0,
+    2.0,
+    1.0,
+    0.25,
+    1.0,
+    1.0,
+    2.0
+   ]
+  },
+  "neg6": {
+   "A": [
+    -1.5,
+    -2.0,
+    3.0,
+    -4.5,
+    -6.0,
+    7.0,
+    -8.0,
+    -9.5,
+    11.0
+   ],
+   "B": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "neg1": {
+   "A": [
+    -7.0,
+    16.0,
+    54.0,
+    14.0,
+    60.0
+   ],
+   "B": [
+    2.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "neg3": {
+   "A": [
+    2.0,
+    -8.0,
+    4.0,
+    -3.0,
+    -5.0
+   ],
+   "B": [
+    1.0,
+    1.0,
+    2.0,
+    1.0,
+    1.0
+   ]
+  },
+  "allneg2": {
+   "A": [
+    -2.0,
+    -8.0
+   ],
+   "B": [
+    1.0,
+    3.0
+   ]
+  },
+  "allneg3": {
+   "A": [
+    -2.0,
+    -8.0,
+    -4.0
+   ],
+   "B": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "eqneg2": {
+   "A": [
+    -2.5,
+    -2.5
+   ],
+   "B": [
+    1.0,
+    1.0
+   ]
+  },
+  "eqneg3": {
+   "A": [
+    -2.5,
+    -2.5,
+    -2.5
+   ],
+   "B": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "eqneg4": {
+   "A": [
+    -0.1,
+    -0.1,
+    -0.1,
+    -0.1
+   ],
+   "B": [
+    1.0,
+    2.0,
+    3.0,
+    4.0
+   ]
+  },
+  "oneneg": {
+   "A": [
+    -3.5
+   ],
+   "B": [
+    2.0
+   ]
+  },
+  "negzero": {
+   "A": [
+    -2.0,
+    -8.0,
+    0.0,
+    4.0
+   ],
+   "B": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "negmiss": {
+   "A": [
+    -2.0,
+    null,
+    -8.0,
+    4.0,
+    null,
+    5.0
+   ],
+   "B": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "negnow": {
+   "A": [
+    -2.0,
+    -8.0,
+    -4.0,
+    5.0
+   ],
+   "B": [
+    1.0,
+    1.0,
+    null,
+    1.0
+   ]
+  },
+  "negw0": {
+   "A": [
+    -2.0,
+    -8.0,
+    -4.0,
+    5.0
+   ],
+   "B": [
+    1.0,
+    1.0,
+    0.0,
+    1.0
+   ]
+  },
+  "negbig": {
+   "A": [
+    -1e+150,
+    -1e+140,
+    1e+100,
+    1e-120
+   ],
+   "B": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "onenegmiss": {
+   "A": [
+    null,
+    -3.5,
+    null
+   ],
+   "B": [
+    1.0,
+    2.0,
+    1.0
+   ]
+  },
+  "onenegw0": {
+   "A": [
+    -3.5
+   ],
+   "B": [
+    0.0
+   ]
+  },
+  "onemiss": {
+   "A": [
+    -2.0,
+    -3.5
+   ],
+   "B": [
+    null,
+    1.0
+   ]
+  },
+  "allw0": {
+   "A": [
+    1.0,
+    2.0,
+    7.0,
+    20.0
+   ],
+   "B": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "allw0b": {
+   "A": [
+    9.0,
+    -4.0,
+    3.0,
+    3.0,
+    12.0,
+    1.0,
+    5.0
+   ],
+   "B": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
   }
  },
  "cases": [
@@ -19600,6 +19910,9385 @@
       70.0,
       70.0,
       70.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "neg2-w0-d0",
+   "tool": "cs_all",
+   "book": "neg2",
+   "args": {
+    "weighted": 0,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      4.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -0.25
+     ],
+     "sd": [
+      6.020797289396148
+     ],
+     "sem": [
+      3.010398644698074
+     ],
+     "variance": [
+      36.25
+     ],
+     "sum": [
+      -1.0
+     ],
+     "skewness": [
+      -0.761727504865339
+     ],
+     "kurtosis": [
+      -1.570511296076102
+     ],
+     "uss": [
+      109.0
+     ],
+     "css": [
+      108.75
+     ],
+     "cov": [
+      -24.08318915758459
+     ],
+     "mad": [
+      4.75
+     ],
+     "wsum": [
+      4.0
+     ],
+     "gmean": [
+      4.229485053762256
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      -9.830440506503429
+     ],
+     "ucl": [
+      9.330440506503429
+     ],
+     "sd2": [
+      12.041594578792296
+     ],
+     "sd3": [
+      18.062391868188442
+     ],
+     "pct": [
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -5.0,
+      1.0,
+      4.5,
+      5.0,
+      5.0,
+      5.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "neg2-w0-d1",
+   "tool": "cs_all",
+   "book": "neg2",
+   "args": {
+    "weighted": 0,
+    "divisor": 1
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      4.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -0.25
+     ],
+     "sd": [
+      5.2141634036535525
+     ],
+     "sem": [
+      null
+     ],
+     "variance": [
+      27.1875
+     ],
+     "sum": [
+      -1.0
+     ],
+     "skewness": [
+      -0.4397835799831455
+     ],
+     "kurtosis": [
+      -1.40940150614348
+     ],
+     "uss": [
+      109.0
+     ],
+     "css": [
+      108.75
+     ],
+     "cov": [
+      -20.85665361461421
+     ],
+     "mad": [
+      4.75
+     ],
+     "wsum": [
+      4.0
+     ],
+     "gmean": [
+      4.229485053762256
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      null
+     ],
+     "ucl": [
+      null
+     ],
+     "sd2": [
+      10.428326807307105
+     ],
+     "sd3": [
+      15.642490210960657
+     ],
+     "pct": [
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -5.0,
+      1.0,
+      4.5,
+      5.0,
+      5.0,
+      5.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "neg2-w1-d0",
+   "tool": "cs_all",
+   "book": "neg2",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      4.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -0.5384615384615384
+     ],
+     "sd": [
+      7.9711016514947
+     ],
+     "sem": [
+      3.126523297369473
+     ],
+     "variance": [
+      63.53846153846154
+     ],
+     "sum": [
+      -3.5
+     ],
+     "skewness": [
+      -0.832283010243388
+     ],
+     "kurtosis": [
+      0.08783542722413351
+     ],
+     "uss": [
+      192.5
+     ],
+     "css": [
+      190.6153846153846
+     ],
+     "cov": [
+      -14.803474495633015
+     ],
+     "mad": [
+      5.041420118343195
+     ],
+     "wsum": [
+      6.5
+     ],
+     "gmean": [
+      4.229485053762256
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      -10.488462843238676
+     ],
+     "ucl": [
+      9.411539766315599
+     ],
+     "sd2": [
+      15.9422033029894
+     ],
+     "sd3": [
+      23.9133049544841
+     ],
+     "pct": [
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      4.0,
+      4.0,
+      4.0,
+      5.0,
+      5.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "neg2-w1-d1",
+   "tool": "cs_all",
+   "book": "neg2",
+   "args": {
+    "weighted": 1,
+    "divisor": 1
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      4.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -0.5384615384615384
+     ],
+     "sd": [
+      6.903176526342503
+     ],
+     "sem": [
+      null
+     ],
+     "variance": [
+      47.65384615384615
+     ],
+     "sum": [
+      -3.5
+     ],
+     "skewness": [
+      -0.4805188200059722
+     ],
+     "kurtosis": [
+      -1.1882886097034486
+     ],
+     "uss": [
+      192.5
+     ],
+     "css": [
+      190.6153846153846
+     ],
+     "cov": [
+      -12.82018497749322
+     ],
+     "mad": [
+      5.041420118343195
+     ],
+     "wsum": [
+      6.5
+     ],
+     "gmean": [
+      4.229485053762256
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      null
+     ],
+     "ucl": [
+      null
+     ],
+     "sd2": [
+      13.806353052685006
+     ],
+     "sd3": [
+      20.70952957902751
+     ],
+     "pct": [
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      4.0,
+      4.0,
+      4.0,
+      5.0,
+      5.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "neg4-w0-d0",
+   "tool": "cs_all",
+   "book": "neg4",
+   "args": {
+    "weighted": 0,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      15.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      23.6
+     ],
+     "sd": [
+      25.80918994688298
+     ],
+     "sem": [
+      6.663904189558778
+     ],
+     "variance": [
+      666.1142857142855
+     ],
+     "sum": [
+      354.0
+     ],
+     "skewness": [
+      0.10491005264386415
+     ],
+     "kurtosis": [
+      -1.3874694319690022
+     ],
+     "uss": [
+      17680.0
+     ],
+     "css": [
+      9325.599999999997
+     ],
+     "cov": [
+      1.0936097435119907
+     ],
+     "mad": [
+      21.706666666666663
+     ],
+     "wsum": [
+      15.0
+     ],
+     "gmean": [
+      18.24168542204068
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      9.307347277537833
+     ],
+     "ucl": [
+      37.892652722462174
+     ],
+     "sd2": [
+      51.61837989376596
+     ],
+     "sd3": [
+      77.42756984064894
+     ],
+     "pct": [
+      -16.0,
+      -16.0,
+      -16.0,
+      -7.0,
+      -7.0,
+      -2.0,
+      19.0,
+      54.0,
+      58.0,
+      60.0,
+      60.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "neg4-w0-d1",
+   "tool": "cs_all",
+   "book": "neg4",
+   "args": {
+    "weighted": 0,
+    "divisor": 1
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      15.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      23.6
+     ],
+     "sd": [
+      24.934046335616422
+     ],
+     "sem": [
+      null
+     ],
+     "variance": [
+      621.7066666666667
+     ],
+     "sum": [
+      354.0
+     ],
+     "skewness": [
+      0.09411325840582113
+     ],
+     "kurtosis": [
+      -1.341273354406984
+     ],
+     "uss": [
+      17680.0
+     ],
+     "css": [
+      9325.6
+     ],
+     "cov": [
+      1.0565273871023908
+     ],
+     "mad": [
+      21.706666666666663
+     ],
+     "wsum": [
+      15.0
+     ],
+     "gmean": [
+      18.24168542204068
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      null
+     ],
+     "ucl": [
+      null
+     ],
+     "sd2": [
+      49.868092671232844
+     ],
+     "sd3": [
+      74.80213900684927
+     ],
+     "pct": [
+      -16.0,
+      -16.0,
+      -16.0,
+      -7.0,
+      -7.0,
+      -2.0,
+      19.0,
+      54.0,
+      58.0,
+      60.0,
+      60.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "neg4-w1-d0",
+   "tool": "cs_all",
+   "book": "neg4",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      15.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      23.56989247311828
+     ],
+     "sd": [
+      30.167033715549238
+     ],
+     "sem": [
+      6.256351347265732
+     ],
+     "variance": [
+      910.0499231950845
+     ],
+     "sum": [
+      548.0
+     ],
+     "skewness": [
+      -0.0241054931852746
+     ],
+     "kurtosis": [
+      -1.1182974917791908
+     ],
+     "uss": [
+      25657.0
+     ],
+     "css": [
+      12740.698924731183
+     ],
+     "cov": [
+      1.2798969596469338
+     ],
+     "mad": [
+      21.156665510463636
+     ],
+     "wsum": [
+      23.25
+     ],
+     "gmean": [
+      18.24168542204068
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      10.15135364474146
+     ],
+     "ucl": [
+      36.9884313014951
+     ],
+     "sd2": [
+      60.334067431098475
+     ],
+     "sd3": [
+      90.50110114664771
+     ],
+     "pct": [
+      -16.0,
+      -16.0,
+      -7.0,
+      -7.0,
+      -7.0,
+      -2.0,
+      19.0,
+      44.0,
+      55.0,
+      58.0,
+      60.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "neg4-w1-d1",
+   "tool": "cs_all",
+   "book": "neg4",
+   "args": {
+    "weighted": 1,
+    "divisor": 1
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      15.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      23.56989247311828
+     ],
+     "sd": [
+      29.144123392468202
+     ],
+     "sem": [
+      null
+     ],
+     "variance": [
+      849.3799283154123
+     ],
+     "sum": [
+      548.0
+     ],
+     "skewness": [
+      -0.02162468182955577
+     ],
+     "kurtosis": [
+      -1.153814324631937
+     ],
+     "uss": [
+      25657.0
+     ],
+     "css": [
+      12740.698924731183
+     ],
+     "cov": [
+      1.236497935903076
+     ],
+     "mad": [
+      21.156665510463636
+     ],
+     "wsum": [
+      23.25
+     ],
+     "gmean": [
+      18.24168542204068
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      null
+     ],
+     "ucl": [
+      null
+     ],
+     "sd2": [
+      58.288246784936405
+     ],
+     "sd3": [
+      87.43237017740461
+     ],
+     "pct": [
+      -16.0,
+      -16.0,
+      -7.0,
+      -7.0,
+      -7.0,
+      -2.0,
+      19.0,
+      44.0,
+      55.0,
+      58.0,
+      60.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "neg6-w0-d0",
+   "tool": "cs_all",
+   "book": "neg6",
+   "args": {
+    "weighted": 0,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      9.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -1.1666666666666672
+     ],
+     "sd": [
+      6.923691212063114
+     ],
+     "sem": [
+      2.3078970706877047
+     ],
+     "variance": [
+      47.9375
+     ],
+     "sum": [
+      -10.500000000000005
+     ],
+     "skewness": [
+      0.6632179884073653
+     ],
+     "kurtosis": [
+      -0.5693868149837922
+     ],
+     "uss": [
+      395.75
+     ],
+     "css": [
+      383.5
+     ],
+     "cov": [
+      -5.934592467482667
+     ],
+     "mad": [
+      5.444444444444444
+     ],
+     "wsum": [
+      9.0
+     ],
+     "gmean": [
+      4.826771417665407
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      -6.488684126888019
+     ],
+     "ucl": [
+      4.155350793554685
+     ],
+     "sd2": [
+      13.847382424126229
+     ],
+     "sd3": [
+      20.771073636189342
+     ],
+     "pct": [
+      -9.5,
+      -9.5,
+      -9.5,
+      -9.5,
+      -9.5,
+      -6.0,
+      -2.0,
+      3.0,
+      11.0,
+      11.0,
+      11.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "neg6-w0-d1",
+   "tool": "cs_all",
+   "book": "neg6",
+   "args": {
+    "weighted": 0,
+    "divisor": 1
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      9.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -1.1666666666666667
+     ],
+     "sd": [
+      6.52771867585538
+     ],
+     "sem": [
+      null
+     ],
+     "variance": [
+      42.611111111111114
+     ],
+     "sum": [
+      -10.5
+     ],
+     "skewness": [
+      0.5471269265090405
+     ],
+     "kurtosis": [
+      -0.8989280778664912
+     ],
+     "uss": [
+      395.75
+     ],
+     "css": [
+      383.5
+     ],
+     "cov": [
+      -5.595187436447468
+     ],
+     "mad": [
+      5.444444444444444
+     ],
+     "wsum": [
+      9.0
+     ],
+     "gmean": [
+      4.826771417665407
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      null
+     ],
+     "ucl": [
+      null
+     ],
+     "sd2": [
+      13.05543735171076
+     ],
+     "sd3": [
+      19.58315602756614
+     ],
+     "pct": [
+      -9.5,
+      -9.5,
+      -9.5,
+      -9.5,
+      -9.5,
+      -6.0,
+      -2.0,
+      3.0,
+      11.0,
+      11.0,
+      11.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "neg6-w1-d0",
+   "tool": "cs_all",
+   "book": "neg6",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      9.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -1.1666666666666672
+     ],
+     "sd": [
+      6.923691212063114
+     ],
+     "sem": [
+      2.3078970706877047
+     ],
+     "variance": [
+      47.9375
+     ],
+     "sum": [
+      -10.500000000000005
+     ],
+     "skewness": [
+      0.6632179884073653
+     ],
+     "kurtosis": [
+      -0.5693868149837922
+     ],
+     "uss": [
+      395.75
+     ],
+     "css": [
+      383.5
+     ],
+     "cov": [
+      -5.934592467482667
+     ],
+     "mad": [
+      5.444444444444444
+     ],
+     "wsum": [
+      9.0
+     ],
+     "gmean": [
+      4.826771417665407
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      -6.488684126888019
+     ],
+     "ucl": [
+      4.155350793554685
+     ],
+     "sd2": [
+      13.847382424126229
+     ],
+     "sd3": [
+      20.771073636189342
+     ],
+     "pct": [
+      -9.5,
+      -9.5,
+      -9.5,
+      -9.5,
+      -9.5,
+      -6.0,
+      -2.0,
+      3.0,
+      11.0,
+      11.0,
+      11.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "neg6-w1-d1",
+   "tool": "cs_all",
+   "book": "neg6",
+   "args": {
+    "weighted": 1,
+    "divisor": 1
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      9.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -1.1666666666666667
+     ],
+     "sd": [
+      6.52771867585538
+     ],
+     "sem": [
+      null
+     ],
+     "variance": [
+      42.611111111111114
+     ],
+     "sum": [
+      -10.5
+     ],
+     "skewness": [
+      0.5471269265090405
+     ],
+     "kurtosis": [
+      -0.8989280778664912
+     ],
+     "uss": [
+      395.75
+     ],
+     "css": [
+      383.5
+     ],
+     "cov": [
+      -5.595187436447468
+     ],
+     "mad": [
+      5.444444444444444
+     ],
+     "wsum": [
+      9.0
+     ],
+     "gmean": [
+      4.826771417665407
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      null
+     ],
+     "ucl": [
+      null
+     ],
+     "sd2": [
+      13.05543735171076
+     ],
+     "sd3": [
+      19.58315602756614
+     ],
+     "pct": [
+      -9.5,
+      -9.5,
+      -9.5,
+      -9.5,
+      -9.5,
+      -6.0,
+      -2.0,
+      3.0,
+      11.0,
+      11.0,
+      11.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "neg1-w0-d0",
+   "tool": "cs_all",
+   "book": "neg1",
+   "args": {
+    "weighted": 0,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      5.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      27.4
+     ],
+     "sd": [
+      28.56221279943135
+     ],
+     "sem": [
+      12.773409881468613
+     ],
+     "variance": [
+      815.8000000000001
+     ],
+     "sum": [
+      137.0
+     ],
+     "skewness": [
+      0.15864518946801232
+     ],
+     "kurtosis": [
+      -2.215937069309188
+     ],
+     "uss": [
+      7017.0
+     ],
+     "css": [
+      3263.2000000000003
+     ],
+     "cov": [
+      1.0424165255266917
+     ],
+     "mad": [
+      23.68
+     ],
+     "wsum": [
+      5.0
+     ],
+     "gmean": [
+      null
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      -8.063411697296097
+     ],
+     "ucl": [
+      62.863411697296094
+     ],
+     "sd2": [
+      57.1244255988627
+     ],
+     "sd3": [
+      85.68663839829405
+     ],
+     "pct": [
+      -7.0,
+      -7.0,
+      -7.0,
+      -7.0,
+      -7.0,
+      14.0,
+      16.0,
+      54.0,
+      60.0,
+      60.0,
+      60.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "neg1-w0-d1",
+   "tool": "cs_all",
+   "book": "neg1",
+   "args": {
+    "weighted": 0,
+    "divisor": 1
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      5.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      27.4
+     ],
+     "sd": [
+      25.546819762937226
+     ],
+     "sem": [
+      null
+     ],
+     "variance": [
+      652.64
+     ],
+     "sum": [
+      137.0
+     ],
+     "skewness": [
+      0.10642242838614277
+     ],
+     "kurtosis": [
+      -1.5539842673272974
+     ],
+     "uss": [
+      7017.0
+     ],
+     "css": [
+      3263.2
+     ],
+     "cov": [
+      0.9323656847787309
+     ],
+     "mad": [
+      23.68
+     ],
+     "wsum": [
+      5.0
+     ],
+     "gmean": [
+      null
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      null
+     ],
+     "ucl": [
+      null
+     ],
+     "sd2": [
+      51.09363952587445
+     ],
+     "sd3": [
+      76.64045928881168
+     ],
+     "pct": [
+      -7.0,
+      -7.0,
+      -7.0,
+      -7.0,
+      -7.0,
+      14.0,
+      16.0,
+      54.0,
+      60.0,
+      60.0,
+      60.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "neg1-w1-d0",
+   "tool": "cs_all",
+   "book": "neg1",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      5.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      21.666666666666668
+     ],
+     "sd": [
+      32.593455375785695
+     ],
+     "sem": [
+      13.306222437474718
+     ],
+     "variance": [
+      1062.3333333333333
+     ],
+     "sum": [
+      130.0
+     ],
+     "skewness": [
+      0.2751829220623173
+     ],
+     "kurtosis": [
+      -1.4008564847336737
+     ],
+     "uss": [
+      7066.0
+     ],
+     "css": [
+      4249.333333333333
+     ],
+     "cov": [
+      1.5043133250362628
+     ],
+     "mad": [
+      23.555555555555554
+     ],
+     "wsum": [
+      6.0
+     ],
+     "gmean": [
+      null
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      -15.276017300639811
+     ],
+     "ucl": [
+      58.60935063397315
+     ],
+     "sd2": [
+      65.18691075157139
+     ],
+     "sd3": [
+      97.78036612735708
+     ],
+     "pct": [
+      -7.0,
+      -7.0,
+      -7.0,
+      -7.0,
+      -7.0,
+      -7.0,
+      15.0,
+      54.0,
+      60.0,
+      60.0,
+      60.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "neg1-w1-d1",
+   "tool": "cs_all",
+   "book": "neg1",
+   "args": {
+    "weighted": 1,
+    "divisor": 1
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      5.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      21.666666666666668
+     ],
+     "sd": [
+      29.152472736745104
+     ],
+     "sem": [
+      null
+     ],
+     "variance": [
+      849.8666666666666
+     ],
+     "sum": [
+      130.0
+     ],
+     "skewness": [
+      0.18459831599351048
+     ],
+     "kurtosis": [
+      -1.3502141211834178
+     ],
+     "uss": [
+      7066.0
+     ],
+     "css": [
+      4249.333333333333
+     ],
+     "cov": [
+      1.3454987416959279
+     ],
+     "mad": [
+      23.555555555555554
+     ],
+     "wsum": [
+      6.0
+     ],
+     "gmean": [
+      null
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      null
+     ],
+     "ucl": [
+      null
+     ],
+     "sd2": [
+      58.30494547349021
+     ],
+     "sd3": [
+      87.45741821023532
+     ],
+     "pct": [
+      -7.0,
+      -7.0,
+      -7.0,
+      -7.0,
+      -7.0,
+      -7.0,
+      15.0,
+      54.0,
+      60.0,
+      60.0,
+      60.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "neg3-w0-d0",
+   "tool": "cs_all",
+   "book": "neg3",
+   "args": {
+    "weighted": 0,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      5.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -2.0
+     ],
+     "sd": [
+      4.949747468305833
+     ],
+     "sem": [
+      2.2135943621178655
+     ],
+     "variance": [
+      24.5
+     ],
+     "sum": [
+      -10.0
+     ],
+     "skewness": [
+      0.1236921483125156
+     ],
+     "kurtosis": [
+      -1.898375676801333
+     ],
+     "uss": [
+      118.0
+     ],
+     "css": [
+      98.0
+     ],
+     "cov": [
+      -2.4748737341529163
+     ],
+     "mad": [
+      4.0
+     ],
+     "wsum": [
+      5.0
+     ],
+     "gmean": [
+      null
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      -8.145704938858014
+     ],
+     "ucl": [
+      4.145704938858013
+     ],
+     "sd2": [
+      9.899494936611665
+     ],
+     "sd3": [
+      14.849242404917497
+     ],
+     "pct": [
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -5.0,
+      -3.0,
+      2.0,
+      4.0,
+      4.0,
+      4.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "neg3-w0-d1",
+   "tool": "cs_all",
+   "book": "neg3",
+   "args": {
+    "weighted": 0,
+    "divisor": 1
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      5.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -2.0
+     ],
+     "sd": [
+      4.427188724235731
+     ],
+     "sem": [
+      null
+     ],
+     "variance": [
+      19.6
+     ],
+     "sum": [
+      -10.0
+     ],
+     "skewness": [
+      0.08297521557293122
+     ],
+     "kurtosis": [
+      -1.4745939192003334
+     ],
+     "uss": [
+      118.0
+     ],
+     "css": [
+      98.0
+     ],
+     "cov": [
+      -2.2135943621178655
+     ],
+     "mad": [
+      4.0
+     ],
+     "wsum": [
+      5.0
+     ],
+     "gmean": [
+      null
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      null
+     ],
+     "ucl": [
+      null
+     ],
+     "sd2": [
+      8.854377448471462
+     ],
+     "sd3": [
+      13.281566172707194
+     ],
+     "pct": [
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -5.0,
+      -3.0,
+      2.0,
+      4.0,
+      4.0,
+      4.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "neg3-w1-d0",
+   "tool": "cs_all",
+   "book": "neg3",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      5.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -1.0
+     ],
+     "sd": [
+      5.656854249492381
+     ],
+     "sem": [
+      2.3094010767585034
+     ],
+     "variance": [
+      32.0
+     ],
+     "sum": [
+      -6.0
+     ],
+     "skewness": [
+      -0.07928851269655088
+     ],
+     "kurtosis": [
+      -1.58642578125
+     ],
+     "uss": [
+      134.0
+     ],
+     "css": [
+      128.0
+     ],
+     "cov": [
+      -5.656854249492381
+     ],
+     "mad": [
+      4.333333333333333
+     ],
+     "wsum": [
+      6.0
+     ],
+     "gmean": [
+      null
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      -7.411697574825604
+     ],
+     "ucl": [
+      5.411697574825604
+     ],
+     "sd2": [
+      11.313708498984761
+     ],
+     "sd3": [
+      16.970562748477143
+     ],
+     "pct": [
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -5.0,
+      -0.5,
+      4.0,
+      4.0,
+      4.0,
+      4.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "neg3-w1-d1",
+   "tool": "cs_all",
+   "book": "neg3",
+   "args": {
+    "weighted": 1,
+    "divisor": 1
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      5.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -1.0
+     ],
+     "sd": [
+      5.059644256269407
+     ],
+     "sem": [
+      null
+     ],
+     "variance": [
+      25.6
+     ],
+     "sum": [
+      -6.0
+     ],
+     "skewness": [
+      -0.05318835126730287
+     ],
+     "kurtosis": [
+      -1.3966064453125004
+     ],
+     "uss": [
+      134.0
+     ],
+     "css": [
+      128.0
+     ],
+     "cov": [
+      -5.059644256269407
+     ],
+     "mad": [
+      4.333333333333333
+     ],
+     "wsum": [
+      6.0
+     ],
+     "gmean": [
+      null
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      null
+     ],
+     "ucl": [
+      null
+     ],
+     "sd2": [
+      10.119288512538814
+     ],
+     "sd3": [
+      15.17893276880822
+     ],
+     "pct": [
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -5.0,
+      -0.5,
+      4.0,
+      4.0,
+      4.0,
+      4.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "allneg2-w0-d0",
+   "tool": "cs_all",
+   "book": "allneg2",
+   "args": {
+    "weighted": 0,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      2.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -5.0
+     ],
+     "sd": [
+      4.242640687119285
+     ],
+     "sem": [
+      2.9999999999999996
+     ],
+     "variance": [
+      17.999999999999996
+     ],
+     "sum": [
+      -10.0
+     ],
+     "skewness": [
+      null
+     ],
+     "kurtosis": [
+      null
+     ],
+     "uss": [
+      68.0
+     ],
+     "css": [
+      17.999999999999996
+     ],
+     "cov": [
+      -0.8485281374238569
+     ],
+     "mad": [
+      3.0
+     ],
+     "wsum": [
+      2.0
+     ],
+     "gmean": [
+      4.0
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      -43.11861420852408
+     ],
+     "ucl": [
+      33.11861420852408
+     ],
+     "sd2": [
+      8.48528137423857
+     ],
+     "sd3": [
+      12.727922061357855
+     ],
+     "pct": [
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -5.0,
+      -2.0,
+      -2.0,
+      -2.0,
+      -2.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "allneg2-w0-d1",
+   "tool": "cs_all",
+   "book": "allneg2",
+   "args": {
+    "weighted": 0,
+    "divisor": 1
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      2.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -5.0
+     ],
+     "sd": [
+      3.0
+     ],
+     "sem": [
+      null
+     ],
+     "variance": [
+      9.0
+     ],
+     "sum": [
+      -10.0
+     ],
+     "skewness": [
+      0.0
+     ],
+     "kurtosis": [
+      -2.0
+     ],
+     "uss": [
+      68.0
+     ],
+     "css": [
+      18.0
+     ],
+     "cov": [
+      -0.6
+     ],
+     "mad": [
+      3.0
+     ],
+     "wsum": [
+      2.0
+     ],
+     "gmean": [
+      4.0
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      null
+     ],
+     "ucl": [
+      null
+     ],
+     "sd2": [
+      6.0
+     ],
+     "sd3": [
+      9.0
+     ],
+     "pct": [
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -5.0,
+      -2.0,
+      -2.0,
+      -2.0,
+      -2.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "allneg2-w1-d0",
+   "tool": "cs_all",
+   "book": "allneg2",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      2.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -6.5
+     ],
+     "sd": [
+      5.196152422706632
+     ],
+     "sem": [
+      2.598076211353316
+     ],
+     "variance": [
+      27.0
+     ],
+     "sum": [
+      -26.0
+     ],
+     "skewness": [
+      null
+     ],
+     "kurtosis": [
+      null
+     ],
+     "uss": [
+      196.0
+     ],
+     "css": [
+      27.0
+     ],
+     "cov": [
+      -0.7994080650317895
+     ],
+     "mad": [
+      2.25
+     ],
+     "wsum": [
+      4.0
+     ],
+     "gmean": [
+      4.0
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      -39.51168826164031
+     ],
+     "ucl": [
+      26.51168826164031
+     ],
+     "sd2": [
+      10.392304845413264
+     ],
+     "sd3": [
+      15.588457268119896
+     ],
+     "pct": [
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -5.0,
+      -2.0,
+      -2.0,
+      -2.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "allneg2-w1-d1",
+   "tool": "cs_all",
+   "book": "allneg2",
+   "args": {
+    "weighted": 1,
+    "divisor": 1
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      2.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -6.5
+     ],
+     "sd": [
+      3.6742346141747673
+     ],
+     "sem": [
+      null
+     ],
+     "variance": [
+      13.5
+     ],
+     "sum": [
+      -26.0
+     ],
+     "skewness": [
+      0.7417819582470548
+     ],
+     "kurtosis": [
+      -1.75
+     ],
+     "uss": [
+      196.0
+     ],
+     "css": [
+      27.0
+     ],
+     "cov": [
+      -0.565266863719195
+     ],
+     "mad": [
+      2.25
+     ],
+     "wsum": [
+      4.0
+     ],
+     "gmean": [
+      4.0
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      null
+     ],
+     "ucl": [
+      null
+     ],
+     "sd2": [
+      7.3484692283495345
+     ],
+     "sd3": [
+      11.022703842524301
+     ],
+     "pct": [
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -5.0,
+      -2.0,
+      -2.0,
+      -2.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "allneg3-w0-d0",
+   "tool": "cs_all",
+   "book": "allneg3",
+   "args": {
+    "weighted": 0,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      3.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -4.666666666666667
+     ],
+     "sd": [
+      3.0550504633038935
+     ],
+     "sem": [
+      1.763834207376394
+     ],
+     "variance": [
+      9.333333333333334
+     ],
+     "sum": [
+      -14.0
+     ],
+     "skewness": [
+      -0.9352195295828233
+     ],
+     "kurtosis": [
+      null
+     ],
+     "uss": [
+      84.00000000000001
+     ],
+     "css": [
+      18.666666666666668
+     ],
+     "cov": [
+      -0.6546536707079771
+     ],
+     "mad": [
+      2.2222222222222223
+     ],
+     "wsum": [
+      3.0
+     ],
+     "gmean": [
+      null
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      -12.255832733860187
+     ],
+     "ucl": [
+      2.9224994005268528
+     ],
+     "sd2": [
+      6.110100926607787
+     ],
+     "sd3": [
+      9.165151389911681
+     ],
+     "pct": [
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -4.0,
+      -2.0,
+      -2.0,
+      -2.0,
+      -2.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "allneg3-w0-d1",
+   "tool": "cs_all",
+   "book": "allneg3",
+   "args": {
+    "weighted": 0,
+    "divisor": 1
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      3.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -4.666666666666667
+     ],
+     "sd": [
+      2.494438257849294
+     ],
+     "sem": [
+      null
+     ],
+     "variance": [
+      6.222222222222222
+     ],
+     "sum": [
+      -14.0
+     ],
+     "skewness": [
+      -0.3818017741606058
+     ],
+     "kurtosis": [
+      -1.5000000000000004
+     ],
+     "uss": [
+      84.0
+     ],
+     "css": [
+      18.666666666666668
+     ],
+     "cov": [
+      -0.5345224838248487
+     ],
+     "mad": [
+      2.2222222222222223
+     ],
+     "wsum": [
+      3.0
+     ],
+     "gmean": [
+      null
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      null
+     ],
+     "ucl": [
+      null
+     ],
+     "sd2": [
+      4.988876515698588
+     ],
+     "sd3": [
+      7.483314773547882
+     ],
+     "pct": [
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -4.0,
+      -2.0,
+      -2.0,
+      -2.0,
+      -2.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "allneg3-w1-d0",
+   "tool": "cs_all",
+   "book": "allneg3",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      3.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -4.666666666666667
+     ],
+     "sd": [
+      3.0550504633038935
+     ],
+     "sem": [
+      1.763834207376394
+     ],
+     "variance": [
+      9.333333333333334
+     ],
+     "sum": [
+      -14.0
+     ],
+     "skewness": [
+      -0.9352195295828233
+     ],
+     "kurtosis": [
+      null
+     ],
+     "uss": [
+      84.00000000000001
+     ],
+     "css": [
+      18.666666666666668
+     ],
+     "cov": [
+      -0.6546536707079771
+     ],
+     "mad": [
+      2.2222222222222223
+     ],
+     "wsum": [
+      3.0
+     ],
+     "gmean": [
+      null
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      -12.255832733860187
+     ],
+     "ucl": [
+      2.9224994005268528
+     ],
+     "sd2": [
+      6.110100926607787
+     ],
+     "sd3": [
+      9.165151389911681
+     ],
+     "pct": [
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -4.0,
+      -2.0,
+      -2.0,
+      -2.0,
+      -2.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "allneg3-w1-d1",
+   "tool": "cs_all",
+   "book": "allneg3",
+   "args": {
+    "weighted": 1,
+    "divisor": 1
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      3.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -4.666666666666667
+     ],
+     "sd": [
+      2.494438257849294
+     ],
+     "sem": [
+      null
+     ],
+     "variance": [
+      6.222222222222222
+     ],
+     "sum": [
+      -14.0
+     ],
+     "skewness": [
+      -0.3818017741606058
+     ],
+     "kurtosis": [
+      -1.5000000000000004
+     ],
+     "uss": [
+      84.0
+     ],
+     "css": [
+      18.666666666666668
+     ],
+     "cov": [
+      -0.5345224838248487
+     ],
+     "mad": [
+      2.2222222222222223
+     ],
+     "wsum": [
+      3.0
+     ],
+     "gmean": [
+      null
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      null
+     ],
+     "ucl": [
+      null
+     ],
+     "sd2": [
+      4.988876515698588
+     ],
+     "sd3": [
+      7.483314773547882
+     ],
+     "pct": [
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -4.0,
+      -2.0,
+      -2.0,
+      -2.0,
+      -2.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "eqneg2-w0-d0",
+   "tool": "cs_all",
+   "book": "eqneg2",
+   "args": {
+    "weighted": 0,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      2.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -2.5
+     ],
+     "sd": [
+      0.0
+     ],
+     "sem": [
+      0.0
+     ],
+     "variance": [
+      0.0
+     ],
+     "sum": [
+      -5.0
+     ],
+     "skewness": [
+      null
+     ],
+     "kurtosis": [
+      null
+     ],
+     "uss": [
+      12.5
+     ],
+     "css": [
+      0.0
+     ],
+     "cov": [
+      0.0
+     ],
+     "mad": [
+      0.0
+     ],
+     "wsum": [
+      2.0
+     ],
+     "gmean": [
+      2.5
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      -2.5
+     ],
+     "lcl": [
+      -2.5
+     ],
+     "ucl": [
+      -2.5
+     ],
+     "sd2": [
+      0.0
+     ],
+     "sd3": [
+      0.0
+     ],
+     "pct": [
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5
+     ]
+    }
+   }
+  },
+  {
+   "id": "eqneg2-w0-d1",
+   "tool": "cs_all",
+   "book": "eqneg2",
+   "args": {
+    "weighted": 0,
+    "divisor": 1
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      2.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -2.5
+     ],
+     "sd": [
+      0.0
+     ],
+     "sem": [
+      null
+     ],
+     "variance": [
+      0.0
+     ],
+     "sum": [
+      -5.0
+     ],
+     "skewness": [
+      null
+     ],
+     "kurtosis": [
+      null
+     ],
+     "uss": [
+      12.5
+     ],
+     "css": [
+      0.0
+     ],
+     "cov": [
+      0.0
+     ],
+     "mad": [
+      0.0
+     ],
+     "wsum": [
+      2.0
+     ],
+     "gmean": [
+      2.5
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      -2.5
+     ],
+     "lcl": [
+      null
+     ],
+     "ucl": [
+      null
+     ],
+     "sd2": [
+      0.0
+     ],
+     "sd3": [
+      0.0
+     ],
+     "pct": [
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5
+     ]
+    }
+   }
+  },
+  {
+   "id": "eqneg2-w1-d0",
+   "tool": "cs_all",
+   "book": "eqneg2",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      2.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -2.5
+     ],
+     "sd": [
+      0.0
+     ],
+     "sem": [
+      0.0
+     ],
+     "variance": [
+      0.0
+     ],
+     "sum": [
+      -5.0
+     ],
+     "skewness": [
+      null
+     ],
+     "kurtosis": [
+      null
+     ],
+     "uss": [
+      12.5
+     ],
+     "css": [
+      0.0
+     ],
+     "cov": [
+      0.0
+     ],
+     "mad": [
+      0.0
+     ],
+     "wsum": [
+      2.0
+     ],
+     "gmean": [
+      2.5
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      -2.5
+     ],
+     "lcl": [
+      -2.5
+     ],
+     "ucl": [
+      -2.5
+     ],
+     "sd2": [
+      0.0
+     ],
+     "sd3": [
+      0.0
+     ],
+     "pct": [
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5
+     ]
+    }
+   }
+  },
+  {
+   "id": "eqneg2-w1-d1",
+   "tool": "cs_all",
+   "book": "eqneg2",
+   "args": {
+    "weighted": 1,
+    "divisor": 1
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      2.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -2.5
+     ],
+     "sd": [
+      0.0
+     ],
+     "sem": [
+      null
+     ],
+     "variance": [
+      0.0
+     ],
+     "sum": [
+      -5.0
+     ],
+     "skewness": [
+      null
+     ],
+     "kurtosis": [
+      null
+     ],
+     "uss": [
+      12.5
+     ],
+     "css": [
+      0.0
+     ],
+     "cov": [
+      0.0
+     ],
+     "mad": [
+      0.0
+     ],
+     "wsum": [
+      2.0
+     ],
+     "gmean": [
+      2.5
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      -2.5
+     ],
+     "lcl": [
+      null
+     ],
+     "ucl": [
+      null
+     ],
+     "sd2": [
+      0.0
+     ],
+     "sd3": [
+      0.0
+     ],
+     "pct": [
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5
+     ]
+    }
+   }
+  },
+  {
+   "id": "eqneg3-w0-d0",
+   "tool": "cs_all",
+   "book": "eqneg3",
+   "args": {
+    "weighted": 0,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      3.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -2.5
+     ],
+     "sd": [
+      0.0
+     ],
+     "sem": [
+      0.0
+     ],
+     "variance": [
+      0.0
+     ],
+     "sum": [
+      -7.5
+     ],
+     "skewness": [
+      null
+     ],
+     "kurtosis": [
+      null
+     ],
+     "uss": [
+      18.75
+     ],
+     "css": [
+      0.0
+     ],
+     "cov": [
+      0.0
+     ],
+     "mad": [
+      0.0
+     ],
+     "wsum": [
+      3.0
+     ],
+     "gmean": [
+      null
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      -2.5
+     ],
+     "lcl": [
+      -2.5
+     ],
+     "ucl": [
+      -2.5
+     ],
+     "sd2": [
+      0.0
+     ],
+     "sd3": [
+      0.0
+     ],
+     "pct": [
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5
+     ]
+    }
+   }
+  },
+  {
+   "id": "eqneg3-w0-d1",
+   "tool": "cs_all",
+   "book": "eqneg3",
+   "args": {
+    "weighted": 0,
+    "divisor": 1
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      3.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -2.5
+     ],
+     "sd": [
+      0.0
+     ],
+     "sem": [
+      null
+     ],
+     "variance": [
+      0.0
+     ],
+     "sum": [
+      -7.5
+     ],
+     "skewness": [
+      null
+     ],
+     "kurtosis": [
+      null
+     ],
+     "uss": [
+      18.75
+     ],
+     "css": [
+      0.0
+     ],
+     "cov": [
+      0.0
+     ],
+     "mad": [
+      0.0
+     ],
+     "wsum": [
+      3.0
+     ],
+     "gmean": [
+      null
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      -2.5
+     ],
+     "lcl": [
+      null
+     ],
+     "ucl": [
+      null
+     ],
+     "sd2": [
+      0.0
+     ],
+     "sd3": [
+      0.0
+     ],
+     "pct": [
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5
+     ]
+    }
+   }
+  },
+  {
+   "id": "eqneg3-w1-d0",
+   "tool": "cs_all",
+   "book": "eqneg3",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      3.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -2.5
+     ],
+     "sd": [
+      0.0
+     ],
+     "sem": [
+      0.0
+     ],
+     "variance": [
+      0.0
+     ],
+     "sum": [
+      -7.5
+     ],
+     "skewness": [
+      null
+     ],
+     "kurtosis": [
+      null
+     ],
+     "uss": [
+      18.75
+     ],
+     "css": [
+      0.0
+     ],
+     "cov": [
+      0.0
+     ],
+     "mad": [
+      0.0
+     ],
+     "wsum": [
+      3.0
+     ],
+     "gmean": [
+      null
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      -2.5
+     ],
+     "lcl": [
+      -2.5
+     ],
+     "ucl": [
+      -2.5
+     ],
+     "sd2": [
+      0.0
+     ],
+     "sd3": [
+      0.0
+     ],
+     "pct": [
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5
+     ]
+    }
+   }
+  },
+  {
+   "id": "eqneg3-w1-d1",
+   "tool": "cs_all",
+   "book": "eqneg3",
+   "args": {
+    "weighted": 1,
+    "divisor": 1
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      3.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -2.5
+     ],
+     "sd": [
+      0.0
+     ],
+     "sem": [
+      null
+     ],
+     "variance": [
+      0.0
+     ],
+     "sum": [
+      -7.5
+     ],
+     "skewness": [
+      null
+     ],
+     "kurtosis": [
+      null
+     ],
+     "uss": [
+      18.75
+     ],
+     "css": [
+      0.0
+     ],
+     "cov": [
+      0.0
+     ],
+     "mad": [
+      0.0
+     ],
+     "wsum": [
+      3.0
+     ],
+     "gmean": [
+      null
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      -2.5
+     ],
+     "lcl": [
+      null
+     ],
+     "ucl": [
+      null
+     ],
+     "sd2": [
+      0.0
+     ],
+     "sd3": [
+      0.0
+     ],
+     "pct": [
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5,
+      -2.5
+     ]
+    }
+   }
+  },
+  {
+   "id": "eqneg4-w0-d0",
+   "tool": "cs_all",
+   "book": "eqneg4",
+   "args": {
+    "weighted": 0,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      4.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -0.1
+     ],
+     "sd": [
+      0.0
+     ],
+     "sem": [
+      0.0
+     ],
+     "variance": [
+      0.0
+     ],
+     "sum": [
+      -0.4
+     ],
+     "skewness": [
+      null
+     ],
+     "kurtosis": [
+      null
+     ],
+     "uss": [
+      0.04000000000000001
+     ],
+     "css": [
+      0.0
+     ],
+     "cov": [
+      0.0
+     ],
+     "mad": [
+      0.0
+     ],
+     "wsum": [
+      4.0
+     ],
+     "gmean": [
+      0.10000000000000002
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      -0.1
+     ],
+     "lcl": [
+      -0.1
+     ],
+     "ucl": [
+      -0.1
+     ],
+     "sd2": [
+      0.0
+     ],
+     "sd3": [
+      0.0
+     ],
+     "pct": [
+      -0.1,
+      -0.1,
+      -0.1,
+      -0.1,
+      -0.1,
+      -0.1,
+      -0.1,
+      -0.1,
+      -0.1,
+      -0.1,
+      -0.1
+     ]
+    }
+   }
+  },
+  {
+   "id": "eqneg4-w0-d1",
+   "tool": "cs_all",
+   "book": "eqneg4",
+   "args": {
+    "weighted": 0,
+    "divisor": 1
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      4.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -0.1
+     ],
+     "sd": [
+      0.0
+     ],
+     "sem": [
+      null
+     ],
+     "variance": [
+      0.0
+     ],
+     "sum": [
+      -0.4
+     ],
+     "skewness": [
+      null
+     ],
+     "kurtosis": [
+      null
+     ],
+     "uss": [
+      0.04000000000000001
+     ],
+     "css": [
+      0.0
+     ],
+     "cov": [
+      0.0
+     ],
+     "mad": [
+      0.0
+     ],
+     "wsum": [
+      4.0
+     ],
+     "gmean": [
+      0.10000000000000002
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      -0.1
+     ],
+     "lcl": [
+      null
+     ],
+     "ucl": [
+      null
+     ],
+     "sd2": [
+      0.0
+     ],
+     "sd3": [
+      0.0
+     ],
+     "pct": [
+      -0.1,
+      -0.1,
+      -0.1,
+      -0.1,
+      -0.1,
+      -0.1,
+      -0.1,
+      -0.1,
+      -0.1,
+      -0.1,
+      -0.1
+     ]
+    }
+   }
+  },
+  {
+   "id": "eqneg4-w1-d0",
+   "tool": "cs_all",
+   "book": "eqneg4",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      4.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -0.1
+     ],
+     "sd": [
+      0.0
+     ],
+     "sem": [
+      0.0
+     ],
+     "variance": [
+      0.0
+     ],
+     "sum": [
+      -1.0
+     ],
+     "skewness": [
+      null
+     ],
+     "kurtosis": [
+      null
+     ],
+     "uss": [
+      0.10000000000000002
+     ],
+     "css": [
+      0.0
+     ],
+     "cov": [
+      0.0
+     ],
+     "mad": [
+      0.0
+     ],
+     "wsum": [
+      10.0
+     ],
+     "gmean": [
+      0.10000000000000002
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      -0.1
+     ],
+     "lcl": [
+      -0.1
+     ],
+     "ucl": [
+      -0.1
+     ],
+     "sd2": [
+      0.0
+     ],
+     "sd3": [
+      0.0
+     ],
+     "pct": [
+      -0.1,
+      -0.1,
+      -0.1,
+      -0.1,
+      -0.1,
+      -0.1,
+      -0.1,
+      -0.1,
+      -0.1,
+      -0.1,
+      -0.1
+     ]
+    }
+   }
+  },
+  {
+   "id": "eqneg4-w1-d1",
+   "tool": "cs_all",
+   "book": "eqneg4",
+   "args": {
+    "weighted": 1,
+    "divisor": 1
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      4.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -0.1
+     ],
+     "sd": [
+      0.0
+     ],
+     "sem": [
+      null
+     ],
+     "variance": [
+      0.0
+     ],
+     "sum": [
+      -1.0
+     ],
+     "skewness": [
+      null
+     ],
+     "kurtosis": [
+      null
+     ],
+     "uss": [
+      0.10000000000000002
+     ],
+     "css": [
+      0.0
+     ],
+     "cov": [
+      0.0
+     ],
+     "mad": [
+      0.0
+     ],
+     "wsum": [
+      10.0
+     ],
+     "gmean": [
+      0.10000000000000002
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      -0.1
+     ],
+     "lcl": [
+      null
+     ],
+     "ucl": [
+      null
+     ],
+     "sd2": [
+      0.0
+     ],
+     "sd3": [
+      0.0
+     ],
+     "pct": [
+      -0.1,
+      -0.1,
+      -0.1,
+      -0.1,
+      -0.1,
+      -0.1,
+      -0.1,
+      -0.1,
+      -0.1,
+      -0.1,
+      -0.1
+     ]
+    }
+   }
+  },
+  {
+   "id": "oneneg-w0-d0",
+   "tool": "cs_all",
+   "book": "oneneg",
+   "args": {
+    "weighted": 0,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      1.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -3.5
+     ],
+     "sd": [
+      null
+     ],
+     "sem": [
+      null
+     ],
+     "variance": [
+      null
+     ],
+     "sum": [
+      -3.5
+     ],
+     "skewness": [
+      null
+     ],
+     "kurtosis": [
+      null
+     ],
+     "uss": [
+      12.25
+     ],
+     "css": [
+      0.0
+     ],
+     "cov": [
+      null
+     ],
+     "mad": [
+      0.0
+     ],
+     "wsum": [
+      1.0
+     ],
+     "gmean": [
+      -3.5
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      null
+     ],
+     "ucl": [
+      null
+     ],
+     "sd2": [
+      null
+     ],
+     "sd3": [
+      null
+     ],
+     "pct": [
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5
+     ]
+    }
+   }
+  },
+  {
+   "id": "oneneg-w0-d1",
+   "tool": "cs_all",
+   "book": "oneneg",
+   "args": {
+    "weighted": 0,
+    "divisor": 1
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      1.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -3.5
+     ],
+     "sd": [
+      0.0
+     ],
+     "sem": [
+      null
+     ],
+     "variance": [
+      0.0
+     ],
+     "sum": [
+      -3.5
+     ],
+     "skewness": [
+      null
+     ],
+     "kurtosis": [
+      null
+     ],
+     "uss": [
+      12.25
+     ],
+     "css": [
+      0.0
+     ],
+     "cov": [
+      0.0
+     ],
+     "mad": [
+      0.0
+     ],
+     "wsum": [
+      1.0
+     ],
+     "gmean": [
+      -3.5
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      null
+     ],
+     "ucl": [
+      null
+     ],
+     "sd2": [
+      0.0
+     ],
+     "sd3": [
+      0.0
+     ],
+     "pct": [
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5
+     ]
+    }
+   }
+  },
+  {
+   "id": "oneneg-w1-d0",
+   "tool": "cs_all",
+   "book": "oneneg",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      1.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -3.5
+     ],
+     "sd": [
+      null
+     ],
+     "sem": [
+      null
+     ],
+     "variance": [
+      null
+     ],
+     "sum": [
+      -7.0
+     ],
+     "skewness": [
+      null
+     ],
+     "kurtosis": [
+      null
+     ],
+     "uss": [
+      24.5
+     ],
+     "css": [
+      0.0
+     ],
+     "cov": [
+      null
+     ],
+     "mad": [
+      0.0
+     ],
+     "wsum": [
+      2.0
+     ],
+     "gmean": [
+      -3.5
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      null
+     ],
+     "ucl": [
+      null
+     ],
+     "sd2": [
+      null
+     ],
+     "sd3": [
+      null
+     ],
+     "pct": [
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5
+     ]
+    }
+   }
+  },
+  {
+   "id": "oneneg-w1-d1",
+   "tool": "cs_all",
+   "book": "oneneg",
+   "args": {
+    "weighted": 1,
+    "divisor": 1
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      1.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -3.5
+     ],
+     "sd": [
+      0.0
+     ],
+     "sem": [
+      null
+     ],
+     "variance": [
+      0.0
+     ],
+     "sum": [
+      -7.0
+     ],
+     "skewness": [
+      null
+     ],
+     "kurtosis": [
+      null
+     ],
+     "uss": [
+      24.5
+     ],
+     "css": [
+      0.0
+     ],
+     "cov": [
+      0.0
+     ],
+     "mad": [
+      0.0
+     ],
+     "wsum": [
+      2.0
+     ],
+     "gmean": [
+      -3.5
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      null
+     ],
+     "ucl": [
+      null
+     ],
+     "sd2": [
+      0.0
+     ],
+     "sd3": [
+      0.0
+     ],
+     "pct": [
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5
+     ]
+    }
+   }
+  },
+  {
+   "id": "negzero-w0-d0",
+   "tool": "cs_all",
+   "book": "negzero",
+   "args": {
+    "weighted": 0,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      4.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -1.4999999999999998
+     ],
+     "sd": [
+      5.0
+     ],
+     "sem": [
+      2.5
+     ],
+     "variance": [
+      25.0
+     ],
+     "sum": [
+      -5.999999999999999
+     ],
+     "skewness": [
+      -0.56
+     ],
+     "kurtosis": [
+      0.9280000000000008
+     ],
+     "uss": [
+      84.0
+     ],
+     "css": [
+      75.0
+     ],
+     "cov": [
+      -3.333333333333334
+     ],
+     "mad": [
+      3.5
+     ],
+     "wsum": [
+      4.0
+     ],
+     "gmean": [
+      0.0
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      -9.456122790727846
+     ],
+     "ucl": [
+      6.456122790727847
+     ],
+     "sd2": [
+      10.0
+     ],
+     "sd3": [
+      15.0
+     ],
+     "pct": [
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -5.0,
+      -1.0,
+      2.0,
+      4.0,
+      4.0,
+      4.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "negzero-w0-d1",
+   "tool": "cs_all",
+   "book": "negzero",
+   "args": {
+    "weighted": 0,
+    "divisor": 1
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      4.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -1.5
+     ],
+     "sd": [
+      4.330127018922194
+     ],
+     "sem": [
+      null
+     ],
+     "variance": [
+      18.75
+     ],
+     "sum": [
+      -6.0
+     ],
+     "skewness": [
+      -0.3233161507461904
+     ],
+     "kurtosis": [
+      -1.0762666666666667
+     ],
+     "uss": [
+      84.0
+     ],
+     "css": [
+      75.0
+     ],
+     "cov": [
+      -2.886751345948129
+     ],
+     "mad": [
+      3.5
+     ],
+     "wsum": [
+      4.0
+     ],
+     "gmean": [
+      0.0
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      null
+     ],
+     "ucl": [
+      null
+     ],
+     "sd2": [
+      8.660254037844387
+     ],
+     "sd3": [
+      12.99038105676658
+     ],
+     "pct": [
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -5.0,
+      -1.0,
+      2.0,
+      4.0,
+      4.0,
+      4.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "negzero-w1-d0",
+   "tool": "cs_all",
+   "book": "negzero",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      4.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -1.4999999999999998
+     ],
+     "sd": [
+      5.0
+     ],
+     "sem": [
+      2.5
+     ],
+     "variance": [
+      25.0
+     ],
+     "sum": [
+      -5.999999999999999
+     ],
+     "skewness": [
+      -0.56
+     ],
+     "kurtosis": [
+      0.9280000000000008
+     ],
+     "uss": [
+      84.0
+     ],
+     "css": [
+      75.0
+     ],
+     "cov": [
+      -3.333333333333334
+     ],
+     "mad": [
+      3.5
+     ],
+     "wsum": [
+      4.0
+     ],
+     "gmean": [
+      0.0
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      -9.456122790727846
+     ],
+     "ucl": [
+      6.456122790727847
+     ],
+     "sd2": [
+      10.0
+     ],
+     "sd3": [
+      15.0
+     ],
+     "pct": [
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -5.0,
+      -1.0,
+      2.0,
+      4.0,
+      4.0,
+      4.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "negzero-w1-d1",
+   "tool": "cs_all",
+   "book": "negzero",
+   "args": {
+    "weighted": 1,
+    "divisor": 1
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      4.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -1.5
+     ],
+     "sd": [
+      4.330127018922194
+     ],
+     "sem": [
+      null
+     ],
+     "variance": [
+      18.75
+     ],
+     "sum": [
+      -6.0
+     ],
+     "skewness": [
+      -0.3233161507461904
+     ],
+     "kurtosis": [
+      -1.0762666666666667
+     ],
+     "uss": [
+      84.0
+     ],
+     "css": [
+      75.0
+     ],
+     "cov": [
+      -2.886751345948129
+     ],
+     "mad": [
+      3.5
+     ],
+     "wsum": [
+      4.0
+     ],
+     "gmean": [
+      0.0
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      null
+     ],
+     "ucl": [
+      null
+     ],
+     "sd2": [
+      8.660254037844387
+     ],
+     "sd3": [
+      12.99038105676658
+     ],
+     "pct": [
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -5.0,
+      -1.0,
+      2.0,
+      4.0,
+      4.0,
+      4.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "negmiss-w0-d0",
+   "tool": "cs_all",
+   "book": "negmiss",
+   "args": {
+    "weighted": 0,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      4.0
+     ],
+     "missing": [
+      2.0
+     ],
+     "mean": [
+      -0.25
+     ],
+     "sd": [
+      6.020797289396148
+     ],
+     "sem": [
+      3.010398644698074
+     ],
+     "variance": [
+      36.25
+     ],
+     "sum": [
+      -1.0
+     ],
+     "skewness": [
+      -0.761727504865339
+     ],
+     "kurtosis": [
+      -1.570511296076102
+     ],
+     "uss": [
+      109.0
+     ],
+     "css": [
+      108.75
+     ],
+     "cov": [
+      -24.08318915758459
+     ],
+     "mad": [
+      4.75
+     ],
+     "wsum": [
+      4.0
+     ],
+     "gmean": [
+      4.229485053762256
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      -9.830440506503429
+     ],
+     "ucl": [
+      9.330440506503429
+     ],
+     "sd2": [
+      12.041594578792296
+     ],
+     "sd3": [
+      18.062391868188442
+     ],
+     "pct": [
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -5.0,
+      1.0,
+      4.5,
+      5.0,
+      5.0,
+      5.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "negmiss-w0-d1",
+   "tool": "cs_all",
+   "book": "negmiss",
+   "args": {
+    "weighted": 0,
+    "divisor": 1
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      4.0
+     ],
+     "missing": [
+      2.0
+     ],
+     "mean": [
+      -0.25
+     ],
+     "sd": [
+      5.2141634036535525
+     ],
+     "sem": [
+      null
+     ],
+     "variance": [
+      27.1875
+     ],
+     "sum": [
+      -1.0
+     ],
+     "skewness": [
+      -0.4397835799831455
+     ],
+     "kurtosis": [
+      -1.40940150614348
+     ],
+     "uss": [
+      109.0
+     ],
+     "css": [
+      108.75
+     ],
+     "cov": [
+      -20.85665361461421
+     ],
+     "mad": [
+      4.75
+     ],
+     "wsum": [
+      4.0
+     ],
+     "gmean": [
+      4.229485053762256
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      null
+     ],
+     "ucl": [
+      null
+     ],
+     "sd2": [
+      10.428326807307105
+     ],
+     "sd3": [
+      15.642490210960657
+     ],
+     "pct": [
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -5.0,
+      1.0,
+      4.5,
+      5.0,
+      5.0,
+      5.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "negmiss-w1-d0",
+   "tool": "cs_all",
+   "book": "negmiss",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      4.0
+     ],
+     "missing": [
+      2.0
+     ],
+     "mean": [
+      -0.25
+     ],
+     "sd": [
+      6.020797289396148
+     ],
+     "sem": [
+      3.010398644698074
+     ],
+     "variance": [
+      36.25
+     ],
+     "sum": [
+      -1.0
+     ],
+     "skewness": [
+      -0.761727504865339
+     ],
+     "kurtosis": [
+      -1.570511296076102
+     ],
+     "uss": [
+      109.0
+     ],
+     "css": [
+      108.75
+     ],
+     "cov": [
+      -24.08318915758459
+     ],
+     "mad": [
+      4.75
+     ],
+     "wsum": [
+      4.0
+     ],
+     "gmean": [
+      4.229485053762256
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      -9.830440506503429
+     ],
+     "ucl": [
+      9.330440506503429
+     ],
+     "sd2": [
+      12.041594578792296
+     ],
+     "sd3": [
+      18.062391868188442
+     ],
+     "pct": [
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -5.0,
+      1.0,
+      4.5,
+      5.0,
+      5.0,
+      5.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "negmiss-w1-d1",
+   "tool": "cs_all",
+   "book": "negmiss",
+   "args": {
+    "weighted": 1,
+    "divisor": 1
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      4.0
+     ],
+     "missing": [
+      2.0
+     ],
+     "mean": [
+      -0.25
+     ],
+     "sd": [
+      5.2141634036535525
+     ],
+     "sem": [
+      null
+     ],
+     "variance": [
+      27.1875
+     ],
+     "sum": [
+      -1.0
+     ],
+     "skewness": [
+      -0.4397835799831455
+     ],
+     "kurtosis": [
+      -1.40940150614348
+     ],
+     "uss": [
+      109.0
+     ],
+     "css": [
+      108.75
+     ],
+     "cov": [
+      -20.85665361461421
+     ],
+     "mad": [
+      4.75
+     ],
+     "wsum": [
+      4.0
+     ],
+     "gmean": [
+      4.229485053762256
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      null
+     ],
+     "ucl": [
+      null
+     ],
+     "sd2": [
+      10.428326807307105
+     ],
+     "sd3": [
+      15.642490210960657
+     ],
+     "pct": [
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -5.0,
+      1.0,
+      4.5,
+      5.0,
+      5.0,
+      5.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "negnow-w0-d0",
+   "tool": "cs_all",
+   "book": "negnow",
+   "args": {
+    "weighted": 0,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      4.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -2.25
+     ],
+     "sd": [
+      5.439056290693574
+     ],
+     "sem": [
+      2.719528145346787
+     ],
+     "variance": [
+      29.58333333333334
+     ],
+     "sum": [
+      -9.0
+     ],
+     "skewness": [
+      0.7690853648098352
+     ],
+     "kurtosis": [
+      1.2221384645903584
+     ],
+     "uss": [
+      109.00000000000001
+     ],
+     "css": [
+      88.75000000000001
+     ],
+     "cov": [
+      -2.417358351419366
+     ],
+     "mad": [
+      3.75
+     ],
+     "wsum": [
+      4.0
+     ],
+     "gmean": [
+      null
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      -10.904759942887763
+     ],
+     "ucl": [
+      6.404759942887763
+     ],
+     "sd2": [
+      10.878112581387148
+     ],
+     "sd3": [
+      16.31716887208072
+     ],
+     "pct": [
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -6.0,
+      -3.0,
+      1.5,
+      5.0,
+      5.0,
+      5.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "negnow-w0-d1",
+   "tool": "cs_all",
+   "book": "negnow",
+   "args": {
+    "weighted": 0,
+    "divisor": 1
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      4.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -2.25
+     ],
+     "sd": [
+      4.710360920354193
+     ],
+     "sem": [
+      null
+     ],
+     "variance": [
+      22.1875
+     ],
+     "sum": [
+      -9.0
+     ],
+     "skewness": [
+      0.44403164240275983
+     ],
+     "kurtosis": [
+      -1.0370482047212854
+     ],
+     "uss": [
+      109.0
+     ],
+     "css": [
+      88.75
+     ],
+     "cov": [
+      -2.0934937423796414
+     ],
+     "mad": [
+      3.75
+     ],
+     "wsum": [
+      4.0
+     ],
+     "gmean": [
+      null
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      null
+     ],
+     "ucl": [
+      null
+     ],
+     "sd2": [
+      9.420721840708387
+     ],
+     "sd3": [
+      14.13108276106258
+     ],
+     "pct": [
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -6.0,
+      -3.0,
+      1.5,
+      5.0,
+      5.0,
+      5.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "negnow-w1-d0",
+   "tool": "cs_all",
+   "book": "negnow",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      3.0
+     ],
+     "missing": [
+      1.0
+     ],
+     "mean": [
+      -1.6666666666666665
+     ],
+     "sd": [
+      6.506407098647712
+     ],
+     "sem": [
+      3.7564758898615485
+     ],
+     "variance": [
+      42.333333333333336
+     ],
+     "sum": [
+      -5.0
+     ],
+     "skewness": [
+      0.22993688673998408
+     ],
+     "kurtosis": [
+      null
+     ],
+     "uss": [
+      93.0
+     ],
+     "css": [
+      84.66666666666667
+     ],
+     "cov": [
+      -3.9038442591886273
+     ],
+     "mad": [
+      4.444444444444444
+     ],
+     "wsum": [
+      3.0
+     ],
+     "gmean": [
+      4.308869380063767
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      -17.8294779084175
+     ],
+     "ucl": [
+      14.496144575084164
+     ],
+     "sd2": [
+      13.012814197295423
+     ],
+     "sd3": [
+      19.519221295943133
+     ],
+     "pct": [
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -2.0,
+      5.0,
+      5.0,
+      5.0,
+      5.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "negnow-w1-d1",
+   "tool": "cs_all",
+   "book": "negnow",
+   "args": {
+    "weighted": 1,
+    "divisor": 1
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      3.0
+     ],
+     "missing": [
+      1.0
+     ],
+     "mean": [
+      -1.6666666666666667
+     ],
+     "sd": [
+      5.312459150169743
+     ],
+     "sem": [
+      null
+     ],
+     "variance": [
+      28.222222222222225
+     ],
+     "sum": [
+      -5.0
+     ],
+     "skewness": [
+      0.09387134092618139
+     ],
+     "kurtosis": [
+      -1.5000000000000002
+     ],
+     "uss": [
+      93.0
+     ],
+     "css": [
+      84.66666666666667
+     ],
+     "cov": [
+      -3.1874754901018454
+     ],
+     "mad": [
+      4.444444444444444
+     ],
+     "wsum": [
+      3.0
+     ],
+     "gmean": [
+      4.308869380063767
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      null
+     ],
+     "ucl": [
+      null
+     ],
+     "sd2": [
+      10.624918300339486
+     ],
+     "sd3": [
+      15.937377450509228
+     ],
+     "pct": [
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -2.0,
+      5.0,
+      5.0,
+      5.0,
+      5.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "negw0-w0-d0",
+   "tool": "cs_all",
+   "book": "negw0",
+   "args": {
+    "weighted": 0,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      4.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -2.25
+     ],
+     "sd": [
+      5.439056290693574
+     ],
+     "sem": [
+      2.719528145346787
+     ],
+     "variance": [
+      29.58333333333334
+     ],
+     "sum": [
+      -9.0
+     ],
+     "skewness": [
+      0.7690853648098352
+     ],
+     "kurtosis": [
+      1.2221384645903584
+     ],
+     "uss": [
+      109.00000000000001
+     ],
+     "css": [
+      88.75000000000001
+     ],
+     "cov": [
+      -2.417358351419366
+     ],
+     "mad": [
+      3.75
+     ],
+     "wsum": [
+      4.0
+     ],
+     "gmean": [
+      null
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      -10.904759942887763
+     ],
+     "ucl": [
+      6.404759942887763
+     ],
+     "sd2": [
+      10.878112581387148
+     ],
+     "sd3": [
+      16.31716887208072
+     ],
+     "pct": [
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -6.0,
+      -3.0,
+      1.5,
+      5.0,
+      5.0,
+      5.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "negw0-w0-d1",
+   "tool": "cs_all",
+   "book": "negw0",
+   "args": {
+    "weighted": 0,
+    "divisor": 1
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      4.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -2.25
+     ],
+     "sd": [
+      4.710360920354193
+     ],
+     "sem": [
+      null
+     ],
+     "variance": [
+      22.1875
+     ],
+     "sum": [
+      -9.0
+     ],
+     "skewness": [
+      0.44403164240275983
+     ],
+     "kurtosis": [
+      -1.0370482047212854
+     ],
+     "uss": [
+      109.0
+     ],
+     "css": [
+      88.75
+     ],
+     "cov": [
+      -2.0934937423796414
+     ],
+     "mad": [
+      3.75
+     ],
+     "wsum": [
+      4.0
+     ],
+     "gmean": [
+      null
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      null
+     ],
+     "ucl": [
+      null
+     ],
+     "sd2": [
+      9.420721840708387
+     ],
+     "sd3": [
+      14.13108276106258
+     ],
+     "pct": [
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -6.0,
+      -3.0,
+      1.5,
+      5.0,
+      5.0,
+      5.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "negw0-w1-d0",
+   "tool": "cs_all",
+   "book": "negw0",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      4.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -1.6666666666666667
+     ],
+     "sd": [
+      5.312459150169743
+     ],
+     "sem": [
+      3.067149720409392
+     ],
+     "variance": [
+      28.222222222222225
+     ],
+     "sum": [
+      -5.0
+     ],
+     "skewness": [
+      0.18774268185236279
+     ],
+     "kurtosis": [
+      1.4999999999999964
+     ],
+     "uss": [
+      93.0
+     ],
+     "css": [
+      84.66666666666667
+     ],
+     "cov": [
+      -3.1874754901018454
+     ],
+     "mad": [
+      4.444444444444444
+     ],
+     "wsum": [
+      3.0
+     ],
+     "gmean": [
+      null
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      -11.42771458391615
+     ],
+     "ucl": [
+      8.094381250582817
+     ],
+     "sd2": [
+      10.624918300339486
+     ],
+     "sd3": [
+      15.937377450509228
+     ],
+     "pct": [
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -2.0,
+      5.0,
+      5.0,
+      5.0,
+      5.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "negw0-w1-d1",
+   "tool": "cs_all",
+   "book": "negw0",
+   "args": {
+    "weighted": 1,
+    "divisor": 1
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      4.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -1.6666666666666667
+     ],
+     "sd": [
+      4.600724580614087
+     ],
+     "sem": [
+      null
+     ],
+     "variance": [
+      21.166666666666668
+     ],
+     "sum": [
+      -5.0
+     ],
+     "skewness": [
+      0.10839328790584393
+     ],
+     "kurtosis": [
+      -1.0
+     ],
+     "uss": [
+      93.0
+     ],
+     "css": [
+      84.66666666666667
+     ],
+     "cov": [
+      -2.760434748368452
+     ],
+     "mad": [
+      4.444444444444444
+     ],
+     "wsum": [
+      3.0
+     ],
+     "gmean": [
+      null
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      null
+     ],
+     "ucl": [
+      null
+     ],
+     "sd2": [
+      9.201449161228174
+     ],
+     "sd3": [
+      13.80217374184226
+     ],
+     "pct": [
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -8.0,
+      -2.0,
+      5.0,
+      5.0,
+      5.0,
+      5.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "negbig-w0-d0",
+   "tool": "cs_all",
+   "book": "negbig",
+   "args": {
+    "weighted": 0,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "known": {
+    "kurtosis": "Values of 1e150: Origin gives no skewness and kurtosis (its powers overflow); Argos scales by the SD first.",
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "skewness": "Values of 1e150: Origin gives no skewness and kurtosis (its powers overflow); Argos scales by the SD first.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      4.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -2.5000000002499998e+149
+     ],
+     "sd": [
+      4.999999999833333e+149
+     ],
+     "sem": [
+      2.4999999999166665e+149
+     ],
+     "variance": [
+      2.499999999833333e+299
+     ],
+     "sum": [
+      -1.0000000000999999e+150
+     ],
+     "skewness": [
+      null
+     ],
+     "kurtosis": [
+      null
+     ],
+     "uss": [
+      9.999999999999998e+299
+     ],
+     "css": [
+      7.499999999499998e+299
+     ],
+     "cov": [
+      -1.9999999997333333
+     ],
+     "mad": [
+      3.749999999875e+149
+     ],
+     "wsum": [
+      4.0
+     ],
+     "gmean": [
+      3.1622776601683175e+67
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      -1.0456122790712643e+150
+     ],
+     "ucl": [
+      5.456122790212642e+149
+     ],
+     "sd2": [
+      9.999999999666666e+149
+     ],
+     "sd3": [
+      1.49999999995e+150
+     ],
+     "pct": [
+      -1e+150,
+      -1e+150,
+      -1e+150,
+      -1e+150,
+      -1e+150,
+      -5.0000000004999995e+149,
+      -5e+139,
+      5e+99,
+      1e+100,
+      1e+100,
+      1e+100
+     ]
+    }
+   }
+  },
+  {
+   "id": "negbig-w0-d1",
+   "tool": "cs_all",
+   "book": "negbig",
+   "args": {
+    "weighted": 0,
+    "divisor": 1
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "known": {
+    "kurtosis": "Values of 1e150: Origin gives no skewness and kurtosis (its powers overflow); Argos scales by the SD first.",
+    "skewness": "Values of 1e150: Origin gives no skewness and kurtosis (its powers overflow); Argos scales by the SD first."
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      4.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -2.5000000002499998e+149
+     ],
+     "sd": [
+      4.330127018777855e+149
+     ],
+     "sem": [
+      null
+     ],
+     "variance": [
+      1.874999999875e+299
+     ],
+     "sum": [
+      -1.0000000000999999e+150
+     ],
+     "skewness": [
+      null
+     ],
+     "kurtosis": [
+      null
+     ],
+     "uss": [
+      9.999999999999999e+299
+     ],
+     "css": [
+      7.4999999995e+299
+     ],
+     "cov": [
+      -1.7320508073379373
+     ],
+     "mad": [
+      3.749999999875e+149
+     ],
+     "wsum": [
+      4.0
+     ],
+     "gmean": [
+      3.1622776601683175e+67
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      null
+     ],
+     "ucl": [
+      null
+     ],
+     "sd2": [
+      8.66025403755571e+149
+     ],
+     "sd3": [
+      1.2990381056333565e+150
+     ],
+     "pct": [
+      -1e+150,
+      -1e+150,
+      -1e+150,
+      -1e+150,
+      -1e+150,
+      -5.0000000004999995e+149,
+      -5e+139,
+      5e+99,
+      1e+100,
+      1e+100,
+      1e+100
+     ]
+    }
+   }
+  },
+  {
+   "id": "negbig-w1-d0",
+   "tool": "cs_all",
+   "book": "negbig",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "known": {
+    "kurtosis": "Values of 1e150: Origin gives no skewness and kurtosis (its powers overflow); Argos scales by the SD first.",
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "skewness": "Values of 1e150: Origin gives no skewness and kurtosis (its powers overflow); Argos scales by the SD first.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      4.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -2.5000000002499998e+149
+     ],
+     "sd": [
+      4.999999999833333e+149
+     ],
+     "sem": [
+      2.4999999999166665e+149
+     ],
+     "variance": [
+      2.499999999833333e+299
+     ],
+     "sum": [
+      -1.0000000000999999e+150
+     ],
+     "skewness": [
+      null
+     ],
+     "kurtosis": [
+      null
+     ],
+     "uss": [
+      9.999999999999998e+299
+     ],
+     "css": [
+      7.499999999499998e+299
+     ],
+     "cov": [
+      -1.9999999997333333
+     ],
+     "mad": [
+      3.749999999875e+149
+     ],
+     "wsum": [
+      4.0
+     ],
+     "gmean": [
+      3.1622776601683175e+67
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      -1.0456122790712643e+150
+     ],
+     "ucl": [
+      5.456122790212642e+149
+     ],
+     "sd2": [
+      9.999999999666666e+149
+     ],
+     "sd3": [
+      1.49999999995e+150
+     ],
+     "pct": [
+      -1e+150,
+      -1e+150,
+      -1e+150,
+      -1e+150,
+      -1e+150,
+      -5.0000000004999995e+149,
+      -5e+139,
+      5e+99,
+      1e+100,
+      1e+100,
+      1e+100
+     ]
+    }
+   }
+  },
+  {
+   "id": "negbig-w1-d1",
+   "tool": "cs_all",
+   "book": "negbig",
+   "args": {
+    "weighted": 1,
+    "divisor": 1
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "known": {
+    "kurtosis": "Values of 1e150: Origin gives no skewness and kurtosis (its powers overflow); Argos scales by the SD first.",
+    "skewness": "Values of 1e150: Origin gives no skewness and kurtosis (its powers overflow); Argos scales by the SD first."
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      4.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -2.5000000002499998e+149
+     ],
+     "sd": [
+      4.330127018777855e+149
+     ],
+     "sem": [
+      null
+     ],
+     "variance": [
+      1.874999999875e+299
+     ],
+     "sum": [
+      -1.0000000000999999e+150
+     ],
+     "skewness": [
+      null
+     ],
+     "kurtosis": [
+      null
+     ],
+     "uss": [
+      9.999999999999999e+299
+     ],
+     "css": [
+      7.4999999995e+299
+     ],
+     "cov": [
+      -1.7320508073379373
+     ],
+     "mad": [
+      3.749999999875e+149
+     ],
+     "wsum": [
+      4.0
+     ],
+     "gmean": [
+      3.1622776601683175e+67
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      null
+     ],
+     "ucl": [
+      null
+     ],
+     "sd2": [
+      8.66025403755571e+149
+     ],
+     "sd3": [
+      1.2990381056333565e+150
+     ],
+     "pct": [
+      -1e+150,
+      -1e+150,
+      -1e+150,
+      -1e+150,
+      -1e+150,
+      -5.0000000004999995e+149,
+      -5e+139,
+      5e+99,
+      1e+100,
+      1e+100,
+      1e+100
+     ]
+    }
+   }
+  },
+  {
+   "id": "onenegmiss-w0-d0",
+   "tool": "cs_all",
+   "book": "onenegmiss",
+   "args": {
+    "weighted": 0,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      1.0
+     ],
+     "missing": [
+      2.0
+     ],
+     "mean": [
+      -3.5
+     ],
+     "sd": [
+      null
+     ],
+     "sem": [
+      null
+     ],
+     "variance": [
+      null
+     ],
+     "sum": [
+      -3.5
+     ],
+     "skewness": [
+      null
+     ],
+     "kurtosis": [
+      null
+     ],
+     "uss": [
+      12.25
+     ],
+     "css": [
+      0.0
+     ],
+     "cov": [
+      null
+     ],
+     "mad": [
+      0.0
+     ],
+     "wsum": [
+      1.0
+     ],
+     "gmean": [
+      -3.5
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      null
+     ],
+     "ucl": [
+      null
+     ],
+     "sd2": [
+      null
+     ],
+     "sd3": [
+      null
+     ],
+     "pct": [
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5
+     ]
+    }
+   }
+  },
+  {
+   "id": "onenegmiss-w1-d0",
+   "tool": "cs_all",
+   "book": "onenegmiss",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      1.0
+     ],
+     "missing": [
+      2.0
+     ],
+     "mean": [
+      -3.5
+     ],
+     "sd": [
+      null
+     ],
+     "sem": [
+      null
+     ],
+     "variance": [
+      null
+     ],
+     "sum": [
+      -7.0
+     ],
+     "skewness": [
+      null
+     ],
+     "kurtosis": [
+      null
+     ],
+     "uss": [
+      24.5
+     ],
+     "css": [
+      0.0
+     ],
+     "cov": [
+      null
+     ],
+     "mad": [
+      0.0
+     ],
+     "wsum": [
+      2.0
+     ],
+     "gmean": [
+      -3.5
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      null
+     ],
+     "ucl": [
+      null
+     ],
+     "sd2": [
+      null
+     ],
+     "sd3": [
+      null
+     ],
+     "pct": [
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5
+     ]
+    }
+   }
+  },
+  {
+   "id": "onenegw0-w0-d0",
+   "tool": "cs_all",
+   "book": "onenegw0",
+   "args": {
+    "weighted": 0,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      1.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -3.5
+     ],
+     "sd": [
+      null
+     ],
+     "sem": [
+      null
+     ],
+     "variance": [
+      null
+     ],
+     "sum": [
+      -3.5
+     ],
+     "skewness": [
+      null
+     ],
+     "kurtosis": [
+      null
+     ],
+     "uss": [
+      12.25
+     ],
+     "css": [
+      0.0
+     ],
+     "cov": [
+      null
+     ],
+     "mad": [
+      0.0
+     ],
+     "wsum": [
+      1.0
+     ],
+     "gmean": [
+      -3.5
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      null
+     ],
+     "ucl": [
+      null
+     ],
+     "sd2": [
+      null
+     ],
+     "sd3": [
+      null
+     ],
+     "pct": [
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5
+     ]
+    }
+   }
+  },
+  {
+   "id": "onenegw0-w1-d0",
+   "tool": "cs_all",
+   "book": "onenegw0",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "known": {
+    "mad": "A single value of weight 0: Origin gives 0, Argos has no weighted mean to measure from."
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      1.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      null
+     ],
+     "sd": [
+      null
+     ],
+     "sem": [
+      null
+     ],
+     "variance": [
+      null
+     ],
+     "sum": [
+      0.0
+     ],
+     "skewness": [
+      null
+     ],
+     "kurtosis": [
+      null
+     ],
+     "uss": [
+      0.0
+     ],
+     "css": [
+      0.0
+     ],
+     "cov": [
+      null
+     ],
+     "mad": [
+      0.0
+     ],
+     "wsum": [
+      0.0
+     ],
+     "gmean": [
+      -3.5
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      null
+     ],
+     "ucl": [
+      null
+     ],
+     "sd2": [
+      null
+     ],
+     "sd3": [
+      null
+     ],
+     "pct": [
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5
+     ]
+    }
+   }
+  },
+  {
+   "id": "onemiss-w0-d0",
+   "tool": "cs_all",
+   "book": "onemiss",
+   "args": {
+    "weighted": 0,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      2.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      -2.75
+     ],
+     "sd": [
+      1.0606601717798212
+     ],
+     "sem": [
+      0.7499999999999999
+     ],
+     "variance": [
+      1.1249999999999998
+     ],
+     "sum": [
+      -5.5
+     ],
+     "skewness": [
+      null
+     ],
+     "kurtosis": [
+      null
+     ],
+     "uss": [
+      16.25
+     ],
+     "css": [
+      1.1249999999999998
+     ],
+     "cov": [
+      -0.385694607919935
+     ],
+     "mad": [
+      0.75
+     ],
+     "wsum": [
+      2.0
+     ],
+     "gmean": [
+      2.6457513110645907
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      -12.27965355213102
+     ],
+     "ucl": [
+      6.77965355213102
+     ],
+     "sd2": [
+      2.1213203435596424
+     ],
+     "sd3": [
+      3.181980515339464
+     ],
+     "pct": [
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -2.75,
+      -2.0,
+      -2.0,
+      -2.0,
+      -2.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "onemiss-w1-d0",
+   "tool": "cs_all",
+   "book": "onemiss",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      1.0
+     ],
+     "missing": [
+      1.0
+     ],
+     "mean": [
+      -3.5
+     ],
+     "sd": [
+      null
+     ],
+     "sem": [
+      null
+     ],
+     "variance": [
+      null
+     ],
+     "sum": [
+      -3.5
+     ],
+     "skewness": [
+      null
+     ],
+     "kurtosis": [
+      null
+     ],
+     "uss": [
+      12.25
+     ],
+     "css": [
+      0.0
+     ],
+     "cov": [
+      null
+     ],
+     "mad": [
+      0.0
+     ],
+     "wsum": [
+      1.0
+     ],
+     "gmean": [
+      -3.5
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      null
+     ],
+     "ucl": [
+      null
+     ],
+     "sd2": [
+      null
+     ],
+     "sd3": [
+      null
+     ],
+     "pct": [
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5,
+      -3.5
+     ]
+    }
+   }
+  },
+  {
+   "id": "allw0-w1-d0",
+   "tool": "cs_all",
+   "book": "allw0",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      4.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      null
+     ],
+     "sd": [
+      null
+     ],
+     "sem": [
+      null
+     ],
+     "variance": [
+      null
+     ],
+     "sum": [
+      0.0
+     ],
+     "skewness": [
+      null
+     ],
+     "kurtosis": [
+      null
+     ],
+     "uss": [
+      0.0
+     ],
+     "css": [
+      0.0
+     ],
+     "cov": [
+      null
+     ],
+     "mad": [
+      null
+     ],
+     "wsum": [
+      0.0
+     ],
+     "gmean": [
+      4.090623489235047
+     ],
+     "gsd": [
+      3.7796303989430884
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      null
+     ],
+     "ucl": [
+      null
+     ],
+     "sd2": [
+      null
+     ],
+     "sd3": [
+      null
+     ],
+     "pct": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.5,
+      4.5,
+      13.5,
+      20.0,
+      20.0,
+      20.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "allw0b-w1-d0",
+   "tool": "cs_all",
+   "book": "allw0b",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      7.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      null
+     ],
+     "sd": [
+      null
+     ],
+     "sem": [
+      null
+     ],
+     "variance": [
+      null
+     ],
+     "sum": [
+      0.0
+     ],
+     "skewness": [
+      null
+     ],
+     "kurtosis": [
+      null
+     ],
+     "uss": [
+      0.0
+     ],
+     "css": [
+      0.0
+     ],
+     "cov": [
+      null
+     ],
+     "mad": [
+      null
+     ],
+     "wsum": [
+      0.0
+     ],
+     "gmean": [
+      null
+     ],
+     "gsd": [
+      null
+     ],
+     "mode": [
+      3.0
+     ],
+     "lcl": [
+      null
+     ],
+     "ucl": [
+      null
+     ],
+     "sd2": [
+      null
+     ],
+     "sd3": [
+      null
+     ],
+     "pct": [
+      -4.0,
+      -4.0,
+      -4.0,
+      -4.0,
+      -4.0,
+      1.0,
+      3.0,
+      9.0,
+      12.0,
+      12.0,
+      12.0
      ]
     }
    }

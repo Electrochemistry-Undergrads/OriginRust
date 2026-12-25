@@ -344,6 +344,7 @@ enum C<'h> {
     Unary(UnOp, Box<C<'h>>),
     Bin(BinOp, Box<C<'h>>, Box<C<'h>>),
     Cond(Box<C<'h>>, Box<C<'h>>, Box<C<'h>>),
+    IfNa(Box<C<'h>>, Box<C<'h>>),
     U(F1, Box<C<'h>>),
     B(F2, Box<C<'h>>, Box<C<'h>>),
     MinMax(bool, Vec<C<'h>>),
@@ -728,7 +729,7 @@ fn build_inner<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node) -> Result<C<
         Kind::Col { .. } => C::Col(build_col(host, n)?),
         Kind::Label { r, label, text: false } => {
             let s = read_label(host, r, *label, n.pos())?;
-            C::Num(if s.is_empty() { NA } else { text::apply(StrFn::Value, vec![Value::Text(s)]).number() })
+            C::Num(if s.is_empty() { NA } else { s.trim().parse().ok().filter(|v: &f64| v.is_finite()).unwrap_or(NA) })
         }
         Kind::Parameter { r, name, text: false } => {
             // Origin stores user labels as text; direct numeric reads do not convert them.
@@ -773,6 +774,8 @@ fn build_inner<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node) -> Result<C<
                 }
             }
             Func::IfElse => C::Cond(b(&args[0])?, b(&args[1])?, b(&args[2])?),
+            Func::IfNa => C::IfNa(b(&args[0])?, b(&args[1])?),
+            Func::Ifs | Func::Switch => unreachable!("lowered by the parser"),
             Func::Na => C::Num(NA),
             Func::DateArg => date_argument(host, seeds, &args[0])?,
             Func::N(f, _) | Func::Span(f, ..) => {
@@ -922,6 +925,10 @@ fn ev_inner(host: &dyn Host, c: &C<'_>, row: usize) -> f64 {
             } else {
                 ev(host, b, row)
             }
+        }
+        C::IfNa(a, b) => {
+            let x = ev(host, a, row);
+            if x.is_nan() { ev(host, b, row) } else { x }
         }
         C::U(f, a) => funcs::finite(f(ev(host, a, row))),
         C::B(f, a, b) => funcs::finite(f(ev(host, a, row), ev(host, b, row))),
@@ -1425,6 +1432,7 @@ fn is_str(n: &Node) -> bool {
         Kind::Binary(BinOp::Add, a, b) => is_str(a) || is_str(b),
         Kind::Cond(_, a, b) => is_str(a) || is_str(b),
         Kind::Call { func: Func::IfElse, args } => is_str(&args[1]) || is_str(&args[2]),
+        Kind::Call { func: Func::IfNa, args } => is_str(&args[0]) || is_str(&args[1]),
         _ => false,
     }
 }
@@ -1438,6 +1446,7 @@ fn bare_text_read(host: &dyn Host, n: &Node) -> bool {
         Kind::Once(a) => bare_text_read(host, a),
         Kind::Cond(_, a, b) => bare_text_read(host, a) || bare_text_read(host, b),
         Kind::Call { func: Func::IfElse, args } => bare_text_read(host, &args[1]) || bare_text_read(host, &args[2]),
+        Kind::Call { func: Func::IfNa, args } => bare_text_read(host, &args[0]) || bare_text_read(host, &args[1]),
         _ => false,
     }
 }
@@ -1478,6 +1487,7 @@ enum V<'h> {
     Unary(UnOp, Box<V<'h>>),
     Bin(BinOp, Box<V<'h>>, Box<V<'h>>),
     Cond(Box<V<'h>>, Box<V<'h>>, Box<V<'h>>),
+    IfNa(Box<V<'h>>, Box<V<'h>>),
     U(F1, Box<V<'h>>),
     B(F2, Box<V<'h>>, Box<V<'h>>),
     N(FnN, Vec<V<'h>>),
@@ -1668,6 +1678,7 @@ fn build_v_inner<'h>(
             Func::N(f, _) | Func::Span(f, ..) => V::N(f, list(args)?),
             Func::MinMax { max } => V::MinMax(max, list(args)?),
             Func::IfElse => V::Cond(b(&args[0], false)?, b(&args[1], free)?, b(&args[2], free)?),
+            Func::IfNa => V::IfNa(b(&args[0], free)?, b(&args[1], free)?),
             _ => return Err(ExprError::at(n.pos(), "text cannot be used in this function")),
         },
         Kind::Num(_)
@@ -1981,6 +1992,12 @@ fn ev_v_inner(host: &dyn Host, v: &V<'_>, row: usize) -> Value {
                 ev_v(host, b, row)
             }
         }
+        V::IfNa(a, b) => match ev_v(host, a, row) {
+            // `--` is how a missing cell reads as text.
+            Value::Text(s) if !s.is_empty() && s != "--" => Value::Text(s),
+            Value::Num(x) if !x.is_nan() => Value::Num(x),
+            _ => ev_v(host, b, row),
+        },
         V::U(f, a) => Value::Num(funcs::finite(f(num(a)))),
         V::B(f, a, b) => Value::Num(funcs::finite(f(num(a), num(b)))),
         V::N(f, args) => Value::Num(call_n(*f, args, num)),

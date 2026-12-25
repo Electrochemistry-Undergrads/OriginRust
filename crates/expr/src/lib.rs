@@ -19,6 +19,7 @@
 mod ast;
 mod bessel;
 mod convert;
+mod date_fn;
 mod decimal;
 mod dist;
 mod dist_integral;
@@ -26,6 +27,8 @@ mod error;
 mod eval;
 mod funcs;
 mod lexer;
+mod logic;
+mod match_fn;
 mod math_ext;
 mod moving;
 mod numeric;

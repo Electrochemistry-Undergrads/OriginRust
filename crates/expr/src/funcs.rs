@@ -3,10 +3,11 @@
 //! Everything here works on single numbers; the vector evaluator maps these over columns and the
 //! compiled evaluator calls them directly, so both modes give identical results.
 
+use crate::date_fn::{self, DateFn};
 use crate::decimal::{ceil_to, floor_to, round_digits};
 use crate::stats_fn::ColumnFn;
 use crate::text::StrFn;
-use crate::{convert, dist, math_ext, moving, special, stats_fn};
+use crate::{convert, dist, logic, match_fn, math_ext, moving, special, stats_fn};
 use std::f64::consts::PI;
 
 /// The missing value.
@@ -57,8 +58,14 @@ pub(crate) enum Func {
     B(F2),
     /// `min`/`max` with two or more arguments (elementwise); one argument is an aggregate.
     MinMax { max: bool },
-    /// `ifelse(c, a, b)`.
+    /// `ifelse(c, a, b)`; without `b` a missing value or an empty text.
     IfElse,
+    /// `ifna(v, other)` and `iferror(v, other)` (T809): `v` unless it is missing.
+    IfNa,
+    /// `ifs(c1, v1, ...)`: the parser turns it into `ifelse` calls.
+    Ifs,
+    /// `switch(x, v1, r1, ...[, default])`: as `Ifs`.
+    Switch,
     /// `na()`.
     Na,
     /// Statistic over a column or a row range of a column.
@@ -102,6 +109,15 @@ pub(crate) fn resolve(name: &str, argc: usize) -> Resolved {
             };
         }
     }
+    // `date` and `time` of one or two arguments read a text (T809).
+    let parse = match argc {
+        1 | 2 if name.eq_ignore_ascii_case("date") => Some(("date", DateFn::Parse)),
+        1 | 2 if name.eq_ignore_ascii_case("time") => Some(("time", DateFn::ParseTime)),
+        _ => None,
+    };
+    if let Some((n, f)) = parse {
+        return Resolved::Found(Func::Str(StrFn::Date(f)), n);
+    }
     for (n, f) in TABLE
         .iter()
         .chain(math_ext::TABLE)
@@ -110,6 +126,9 @@ pub(crate) fn resolve(name: &str, argc: usize) -> Resolved {
         .chain(special::TABLE)
         .chain(stats_fn::TABLE)
         .chain(moving::TABLE)
+        .chain(date_fn::TABLE)
+        .chain(match_fn::TABLE)
+        .chain(logic::TABLE)
     {
         if name.eq_ignore_ascii_case(n) {
             let (lo, hi) = arity(*f);
@@ -140,7 +159,10 @@ fn arity(f: Func) -> (usize, usize) {
         Func::U(_) | Func::Agg(_) | Func::DateArg => (1, 1),
         Func::B(_) => (2, 2),
         Func::MinMax { .. } => (1, usize::MAX),
-        Func::IfElse => (3, 3),
+        Func::IfElse => (2, 3),
+        Func::IfNa => (2, 2),
+        Func::Ifs => (2, usize::MAX),
+        Func::Switch => (3, usize::MAX),
         Func::Na | Func::Clock { .. } | Func::Rand { .. } => (0, 0),
         Func::Vec(VecFn::Shift) => (2, 2),
         Func::Vec(VecFn::Diff | VecFn::Rank) => (1, 2),
@@ -252,10 +274,6 @@ static TABLE: &[(&str, Func)] = &[
     ("year", Func::U(year)),
     ("month", Func::U(month)),
     ("day", Func::U(day)),
-    ("weekday", Func::U(weekday)),
-    ("hour", Func::U(hour)),
-    ("minute", Func::U(minute)),
-    ("second", Func::U(second)),
     ("rnd", Func::Rand { gauss: false }),
     ("grnd", Func::Rand { gauss: true }),
     ("lookup", Func::Lookup),
@@ -752,9 +770,9 @@ fn fact(x: f64) -> f64 {
 }
 
 /// Date number of 1970-01-01 (the Julian day number; Origin's date numbers count days from it).
-const UNIX_EPOCH_VALUE: f64 = 2_440_587.0;
+pub(crate) const UNIX_EPOCH_VALUE: f64 = 2_440_587.0;
 
-fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
+pub(crate) fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
     let y = if m <= 2 { y - 1 } else { y };
     let era = y.div_euclid(400);
     let yoe = y - era * 400;
@@ -764,7 +782,7 @@ fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
     era * 146_097 + doe - 719_468
 }
 
-fn civil_from_days(z: i64) -> (i64, i64, i64) {
+pub(crate) fn civil_from_days(z: i64) -> (i64, i64, i64) {
     let z = z + 719_468;
     let era = z.div_euclid(146_097);
     let doe = z - era * 146_097;
@@ -781,7 +799,7 @@ fn is_leap(y: i64) -> bool {
     (y % 4 == 0 && y % 100 != 0) || y % 400 == 0
 }
 
-fn days_in_month(y: i64, m: i64) -> i64 {
+pub(crate) fn days_in_month(y: i64, m: i64) -> i64 {
     match m {
         2 if is_leap(y) => 29,
         2 => 28,
@@ -829,7 +847,7 @@ const LAST_DATE: f64 = 5_373_483.0;
 /// so that 2299159.25 is 18:00 (measured, T262).
 const DATE_ZERO: f64 = 2_415_018.0;
 
-fn civil_of(v: f64) -> Option<(i64, i64, i64)> {
+pub(crate) fn civil_of(v: f64) -> Option<(i64, i64, i64)> {
     if !(FIRST_DATE..=LAST_DATE).contains(&v) {
         return None;
     }
@@ -858,38 +876,19 @@ fn day(v: f64) -> f64 {
 /// 1899-12-30 reads its fraction backwards. Because of "today", Origin's answer for a large
 /// negative time (below about -46000 the fraction turns, below about -704000 it is -1, in 2026)
 /// moves with the current date; Argos does the same with the system date.
-fn day_millis(v: f64) -> Option<i64> {
+pub(crate) fn day_millis(v: f64) -> Option<i64> {
+    day_seconds(v).map(|s| (s * 1000.0).round() as i64 % 86_400_000)
+}
+
+/// The time of day in seconds, with all its digits (`second(d, 0)`).
+pub(crate) fn day_seconds(v: f64) -> Option<f64> {
     let x = if v < 1.0 { v + system_now().floor() } else { v };
     civil_of(x)?;
     let mut frac = x - x.floor();
     if x < DATE_ZERO && frac > 0.0 {
         frac = 1.0 - frac;
     }
-    Some((frac * 86_400_000.0).round() as i64 % 86_400_000)
-}
-
-/// Hour of the day of a date-time number, 0 to 23 (T239); -1 when it has no time (T262).
-fn hour(v: f64) -> f64 {
-    day_millis(v).map_or(NO_DATE, |ms| (ms / 3_600_000) as f64)
-}
-
-/// Minute of the hour, 0 to 59 (T239).
-fn minute(v: f64) -> f64 {
-    day_millis(v).map_or(NO_DATE, |ms| (ms / 60_000 % 60) as f64)
-}
-
-/// Second of the minute with its fraction, to the millisecond: 0 to 59.999 (T239).
-fn second(v: f64) -> f64 {
-    day_millis(v).map_or(NO_DATE, |ms| (ms % 60_000) as f64 / 1000.0)
-}
-
-/// Day of the week, 0 = Sunday (measured in Origin); -1 without a date (T262).
-fn weekday(v: f64) -> f64 {
-    if civil_of(v).is_none() {
-        return NO_DATE;
-    }
-    // 1970-01-01 was a Thursday (4).
-    ((v - UNIX_EPOCH_VALUE).floor() as i64 + 4).rem_euclid(7) as f64
+    Some(frac * 86_400.0)
 }
 
 /// A seed from the system clock.

@@ -89,6 +89,26 @@ pub struct Style {
     pub bar_overlap: Option<f64>,
     /// Hexbin plots: the number of bins along X (and, for Derive X from Y, along Y).
     pub hex_bins: Option<usize>,
+    /// Histograms: what a bar's height stands for, count, relative or density.
+    pub hist_height: Option<String>,
+    /// Histograms: the number of bins, or their size.
+    pub hist_bins: Option<u32>,
+    pub hist_bin_size: Option<f64>,
+    pub hist_begin: Option<f64>,
+    pub hist_end: Option<f64>,
+    /// Histograms: the scale the bins are equal on, linear, log10, log2 or ln.
+    pub hist_scale: Option<String>,
+    /// Histograms: the distribution curve over the bars, or none.
+    pub hist_curve: Option<String>,
+    /// The curve's parameters in place of the estimates.
+    pub hist_params: Vec<f64>,
+    /// Kernel Smooth: scott, silverman, sd:K or a number; and the extension in percent of it.
+    pub hist_bandwidth: Option<String>,
+    pub hist_extend: Option<f64>,
+    /// Fill the area under the curve.
+    pub hist_fill: bool,
+    /// Write the curve's parameters in the layer.
+    pub hist_table: bool,
     /// 2D kernel density: the bandwidth method, bivariate (default) or thumb.
     pub kde_method: Option<String>,
     /// 2D kernel density: exact (default) or binned.
@@ -1074,6 +1094,7 @@ pub fn apply_style(project: &mut Project, graph: WindowId, s: &Style, every_pane
     }
     let x_labels = s.x_labels.as_deref().map(|text| x_label_source(project, graph, text)).transpose()?;
     crate::plot_box::restyle(project, graph, s)?;
+    crate::plot_hist::restyle(project, graph, s)?;
     let g = project.graph_mut(graph).ok_or_else(|| anyhow!("graph not found"))?;
     // The layers the options act on, in legend order, and the panels among them.
     let roots: Vec<usize> =

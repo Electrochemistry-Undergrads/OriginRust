@@ -32,6 +32,8 @@ mod fill;
 mod fonts;
 mod hexbin;
 mod histogram;
+#[cfg(test)]
+mod histogram_tests;
 pub mod hit;
 pub mod latex;
 mod layer_scale;

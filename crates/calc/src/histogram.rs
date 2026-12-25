@@ -277,3 +277,107 @@ fn weibull_shape(r: f64) -> Option<f64> {
     }
     Some(((lo + hi) / 2.0).exp())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const DATA: [f64; 20] = [2., 3., 3., 4., 5., 5., 6., 7., 8., 9., 11., 12., 14., 17., 19., 23., 31., 40., 58., 95.];
+
+    fn close(a: f64, b: f64) -> bool {
+        (a - b).abs() <= 1e-10 * b.abs().max(1e-300)
+    }
+
+    fn density(b: &Bins) -> Vec<f64> {
+        (0..b.counts.len()).map(|i| b.counts[i] as f64 / b.total as f64 / b.width(i)).collect()
+    }
+
+    /// `numpy.histogram` with `linspace(0, 100, 6)` and `logspace(0, 2, 5)`.
+    #[test]
+    fn bins_and_densities_are_numpys() {
+        let b = bins(&DATA, None, BinSize::Count(5), Some(0.0), Some(100.0)).unwrap();
+        assert_eq!(b.counts, [15, 2, 2, 0, 1]);
+        for (got, want) in density(&b).iter().zip([0.0375, 0.005, 0.005, 0.0, 0.0025]) {
+            assert!((got - want).abs() < 1e-14, "{got} {want}");
+        }
+        let b = bins(&DATA, Some(10.0), BinSize::Count(4), Some(1.0), Some(100.0)).unwrap();
+        let edges = [1.0, 3.1622776601683795, 10.0, 31.622776601683793, 100.0];
+        assert!(b.edges.iter().zip(edges).all(|(&a, e)| close(a, e)), "{:?}", b.edges);
+        assert_eq!(b.counts, [3, 7, 7, 3]);
+        let want = [0.06937129433613964, 0.05118663534509926, 0.016186635345099253, 0.002193712943361397];
+        assert!(density(&b).iter().zip(want).all(|(&a, e)| close(a, e)));
+    }
+
+    #[test]
+    fn logarithmic_bins_leave_out_what_has_no_logarithm() {
+        let b = bins(&[-1.0, 0.0, 1.0, 10.0, 100.0], Some(10.0), BinSize::Auto, None, None).unwrap();
+        assert_eq!(b.total, 3);
+        assert_eq!(b.counts.iter().sum::<usize>(), 3);
+        assert!(b.edges[0] > 0.0 && b.edges[0] < 1.0);
+        let area: f64 = density(&b).iter().enumerate().map(|(i, d)| d * b.width(i)).sum();
+        assert!((area - 1.0).abs() < 1e-12);
+        assert!(bins(&[-1.0, 0.0], Some(2.0), BinSize::Auto, None, None).is_none());
+        assert!(bins(&DATA, None, BinSize::Width(1e-9), None, None).is_none(), "too many bins");
+        assert!(bins(&DATA, None, BinSize::Count(MAX_BINS + 1), None, None).is_none());
+        // Equal values have the automatic range of a constant.
+        assert_eq!(bins(&[5.0, 5.0], None, BinSize::Count(3), None, None).unwrap().counts.iter().sum::<usize>(), 2);
+    }
+
+    /// The estimates and densities of scipy.stats (Weibull: `brentq` on its CV; the quartiles are Hazen's).
+    #[test]
+    fn parameters_and_densities_are_scipys() {
+        use Curve::*;
+        let cases: [(Curve, &[f64], [f64; 3]); 9] = [
+            (Normal, &[18.6, 22.348154286204487], [0.013991362033512419, 0.017089498781068312, 0.011286411952664848]),
+            (
+                Lognormal,
+                &[2.384103501664158, 1.0126479144148144],
+                [0.058668479903492214, 0.032667705227629865, 0.004294259554023804],
+            ),
+            (
+                Weibull,
+                &[0.8167423223266242, 16.656104136870184],
+                [0.05246211484936287, 0.024229227510456027, 0.005401532716092387],
+            ),
+            (Exponential, &[18.6], [0.045755105251033636, 0.028203114297849375, 0.006259223049146306]),
+            (
+                Gamma,
+                &[0.658061028351754, 28.264855687606115],
+                [0.050016848779116344, 0.022644459976945256, 0.005571144461769508],
+            ),
+            (Laplace, &[18.6, 16.213055168435616], [0.01178236292158203, 0.020526401870356245, 0.008238904161745539]),
+            (Lorentz, &[10.0, 8.0], [0.022535213181153323, 0.03744822190397538, 0.00264157581895262]),
+            (Poisson, &[18.6], [8.964172782361837e-06, 0.029918581791020336, 6.180097647883196e-06]),
+            (
+                Binomial,
+                &[95.0, 0.19578947368421054],
+                [2.04441225789484e-06, 0.024256009656951235, 2.922022971231831e-07],
+            ),
+        ];
+        for (curve, params, at) in cases {
+            let p = curve.params(&DATA, [None, None]).unwrap();
+            assert!(p.len() == params.len() && p.iter().zip(params).all(|(&a, &b)| close(a, b)), "{curve:?} {p:?}");
+            for (x, want) in [3.0, 12.0, 40.0].into_iter().zip(at) {
+                let got = curve.density(&p, x);
+                assert!(close(got, want), "{curve:?} at {x}: {got} {want}");
+            }
+        }
+    }
+
+    #[test]
+    fn typed_parameters_replace_the_estimates_and_bad_ones_are_refused() {
+        assert_eq!(Curve::Normal.params(&DATA, [Some(1.0), Some(2.0)]).unwrap(), [1.0, 2.0]);
+        let p = Curve::Binomial.params(&DATA, [Some(200.0), None]).unwrap();
+        assert!(close(p[1], 18.6 / 200.0));
+        assert!(Curve::Binomial.params(&DATA, [Some(10.0), None]).is_none(), "the mean is above the trials");
+        assert!(Curve::Normal.params(&DATA, [None, Some(-1.0)]).is_none());
+        assert!(Curve::Gamma.params(&[-1.0, 2.0], [None, None]).is_none());
+        assert!(Curve::Weibull.params(&[3.0, 3.0], [None, None]).is_none(), "no spread");
+        assert!(Curve::Laplace.params(&[3.0], [None, None]).is_none());
+        assert!(Curve::Poisson.params(&[0.0, 0.0], [None, None]).is_none());
+        // Outside the support the density is 0, not the formula's number.
+        assert_eq!(Curve::Exponential.density(&[2.0], -1.0), 0.0);
+        assert_eq!(Curve::Poisson.density(&[2.0], 1.5), 0.0);
+        assert_eq!(Curve::Binomial.density(&[4.0, 1.0], 4.0), 1.0);
+    }
+}

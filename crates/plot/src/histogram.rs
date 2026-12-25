@@ -183,14 +183,14 @@ pub(crate) fn curve(curve: &HistogramCurve, values: &[f64], style: &HistogramSty
         let n = if to >= from { ((to - from) / skip) as usize + 1 } else { 0 };
         (0..n).map(|i| from + skip * i as f64).collect()
     } else {
-        let mut xs = spread(first, last, STEPS);
-        // A density that starts at zero with a jump (exponential, or a gamma or Weibull shape of 1 or less).
-        if first < 0.0 && last > 0.0 && kind.density(&params, -1.0) == 0.0 && kind.density(&params, 1.0) > 0.0 {
-            let tiny = (last - first) * 1e-9;
-            let at = xs.partition_point(|&x| x < 0.0);
-            xs.splice(at..at, [-tiny, tiny]);
+        // A distribution of positive numbers is drawn from zero on: no line along the axis and up its jump there.
+        use histogram::Curve;
+        let positive =
+            matches!(kind, Curve::Lognormal | Curve::Weibull | Curve::Exponential | Curve::Gamma) && first <= 0.0;
+        match base {
+            None if positive && last > 0.0 => spread(last * 1e-9, last, STEPS),
+            _ => spread(first, last, STEPS),
         }
-        xs
     };
     let points = xs.into_iter().map(|x| (x, kind.density(&params, x) * factor(x))).collect::<Vec<_>>();
     Some(CurveData { points, parameters })

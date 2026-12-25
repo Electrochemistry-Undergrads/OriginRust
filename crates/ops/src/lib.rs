@@ -17,6 +17,7 @@ pub mod peak_options;
 pub mod pick;
 pub mod plot;
 mod plot_box;
+mod plot_hist;
 pub mod plot_kde2d;
 pub mod read;
 pub mod render;

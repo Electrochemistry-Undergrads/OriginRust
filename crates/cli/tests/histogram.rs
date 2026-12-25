@@ -1,0 +1,108 @@
+//! `argos plot -t histogram --hist-*` (T806): Data Height, bins and the curve over the bars.
+
+use argos_core::distribution_look::{DistributionCurve, HistHeight, HistScale};
+use argos_core::graph::ScaleKind;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+fn scratch(tag: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("argos-cli-hist-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn argos(args: &[&str]) -> (bool, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_argos")).args(args).output().expect("the program starts");
+    (out.status.success(), String::from_utf8_lossy(&out.stderr).into_owned())
+}
+
+fn csv(dir: &Path) -> String {
+    let path = dir.join("d.csv");
+    let values = [2, 3, 3, 4, 5, 5, 6, 7, 8, 9, 11, 12, 14, 17, 19, 23, 31, 40, 58, 95];
+    let text: String = values.iter().map(|v| format!("{v}\n")).collect();
+    std::fs::write(&path, format!("A\n{text}")).unwrap();
+    path.to_str().unwrap().to_string()
+}
+
+#[test]
+fn a_histogram_takes_its_height_bins_scale_and_curve_and_keeps_them() {
+    let dir = scratch("made");
+    let data = csv(&dir);
+    let (svg, saved) = (dir.join("o.svg"), dir.join("p.argos"));
+    let (ok, e) = argos(&[
+        "plot",
+        &data,
+        "-t",
+        "histogram",
+        "--y",
+        "A",
+        "--hist-height",
+        "density",
+        "--hist-scale",
+        "log10",
+        "--hist-bins",
+        "4",
+        "--hist-begin",
+        "1",
+        "--hist-end",
+        "100",
+        "--hist-curve",
+        "laplace",
+        "--hist-table",
+        "--hist-fill",
+        "-o",
+        svg.to_str().unwrap(),
+        "--save",
+        saved.to_str().unwrap(),
+    ]);
+    assert!(ok, "{e}");
+    let text = std::fs::read_to_string(&svg).unwrap();
+    assert!(text.contains("Density"), "the Y axis title");
+    assert!(text.contains("Laplace: Location mu = 18.6, Scale b = 16.2131"), "the table");
+    let project = argos_io::project_file::load(&saved).unwrap();
+    let layer = &project.graphs().next().unwrap().layers[0];
+    let plot = &layer.plots[0];
+    assert_eq!((plot.hist.height, plot.hist.scale, plot.hist.bins), (HistHeight::Density, HistScale::Log10, Some(4)));
+    assert_eq!(layer.x_axis.scale, ScaleKind::Log10);
+    let curve = plot.decor.distribution_curve.as_ref().unwrap();
+    assert_eq!(curve.curve, DistributionCurve::Laplace);
+    assert!(curve.show_table && curve.fill_to_base);
+}
+
+#[test]
+fn every_curve_is_drawn_and_settings_that_cannot_work_say_why() {
+    let dir = scratch("curves");
+    let data = csv(&dir);
+    let svg = dir.join("o.svg");
+    let svg = svg.to_str().unwrap();
+    let plot = |more: &[&str]| {
+        let mut args = vec!["plot", data.as_str(), "-t", "histogram", "--y", "A", "-o", svg];
+        args.extend_from_slice(more);
+        argos(&args)
+    };
+    assert!(plot(&[]).0);
+    let bare = std::fs::read_to_string(svg).unwrap();
+    assert!(bare.contains("Count"));
+    for curve in DistributionCurve::ALL {
+        let (ok, e) = plot(&["--hist-curve", curve.name()]);
+        assert!(ok, "{curve:?} {e}");
+        assert_ne!(std::fs::read_to_string(svg).unwrap(), bare, "{curve:?} draws something");
+    }
+    for (args, says) in [
+        (&["--hist-height", "percent"][..], "count, relative or density"),
+        (&["--hist-bins", "0"], "between 1 and 10000"),
+        (&["--hist-bin-size", "-1"], "above zero"),
+        (&["--hist-scale", "log10", "--hist-begin", "0"], "above zero for bins on a logarithmic scale"),
+        (&["--hist-params", "1,2"], "need a --hist-curve"),
+        (&["--hist-curve", "poisson", "--hist-params", "1,2"], "has lambda"),
+        (&["--hist-curve", "normal", "--hist-bandwidth", "1"], "for --hist-curve kernel"),
+        (&["--hist-curve", "binomial", "--hist-params", "3"], "cannot be estimated"),
+        (&["--hist-curve", "cauchy"], "lorentz"),
+    ] {
+        let (ok, e) = plot(args);
+        assert!(!ok && e.contains(says), "{args:?}: {e}");
+    }
+    let (ok, e) = argos(&["plot", &data, "--y", "A", "--hist-height", "density", "-o", svg]);
+    assert!(!ok && e.contains("need a graph with a histogram"), "{e}");
+}

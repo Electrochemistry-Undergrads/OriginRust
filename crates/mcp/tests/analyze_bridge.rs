@@ -339,6 +339,30 @@ fn bridged_tools_give_the_numbers_of_the_command_line() {
     parity(&dir, "hilbert", &["A"], json!({}), &["hilbert", "--y", "A"]);
 }
 
+/// A list option left out takes each of its default values (the bridge takes the value delimiters away, so a
+/// default written as one joined text would arrive as one value).
+#[test]
+fn list_options_left_out_take_their_defaults() {
+    let dir = Dir::new("defaults");
+    std::fs::write(dir.0.join("data.csv"), csv()).unwrap();
+    for (tool, columns, options, spelled) in [
+        ("rowttest", ["B", "C"], json!({"second": ["D", "E"]}), ("show", json!(["t", "p"]))),
+        ("rowttest", ["B", "C"], json!({"second": ["D", "E"], "paired": true}), ("show", json!(["t", "p"]))),
+        ("quantreg", ["B", "C"], json!({"no_graph": true}), ("quantiles", json!([0.1, 0.25, 0.5, 0.75, 0.9]))),
+    ] {
+        let mut given = options.clone();
+        given[spelled.0] = spelled.1;
+        let [left_out, given] = [options, given].map(|options| {
+            let mut s = server(&dir);
+            let out = payload(&call(&mut s, "analyze", json!({"tool": tool, "columns": columns, "options": options})));
+            let sheet = out["new_sheet"].as_str().or(out["sheet"].as_str()).unwrap().to_string();
+            let read = payload(&call(&mut s, "read_columns", json!({"sheet": sheet, "limit": 10000})));
+            (out["message"].clone(), read["rows"].clone())
+        });
+        assert_eq!(left_out, given, "{tool}");
+    }
+}
+
 #[test]
 fn selection_keys_map_to_the_command_line_options_and_bad_options_are_named() {
     let dir = Dir::new("sel");

@@ -4067,3 +4067,43 @@ fn end_points_weighted_baseline_runs_from_the_command_line() {
     ]);
     assert!(!ok && stderr.contains("--end-points"), "{stderr}");
 }
+
+/// T790: t-tests on rows; t and p of scipy ttest_ind and ttest_rel for the first row.
+#[test]
+fn rowttest_writes_one_test_per_row() {
+    let dir = scratch("rowttest");
+    let file = dir.join("genes.csv");
+    std::fs::write(&file, "probe,c1,c2,c3,t1,t2,t3\ng1,5.1,4.8,6.0,4.0,4.4,3.9\ng2,3.2,,4.1,5.0,5.3,\n").unwrap();
+    let file = file.to_str().unwrap();
+    let out_file = dir.join("out.csv");
+    let (ok, out, err) = argos(&[
+        "analyze",
+        "rowttest",
+        file,
+        "--y",
+        "c1,c2,c3",
+        "--second",
+        "t1,t2,t3",
+        "--show",
+        "t,p,sig",
+        "--export",
+        out_file.to_str().unwrap(),
+    ]);
+    assert!(ok, "{err}");
+    assert!(out.contains("Welch t") && out.contains("Two-sample t-test on rows"), "{out}");
+    let text = std::fs::read_to_string(&out_file).unwrap();
+    assert!(text.contains("t-statistic") && text.contains("Welch Sig"), "{text}");
+    // Row 1: (5.1, 4.8, 6.0) against (4.0, 4.4, 3.9): scipy ttest_ind gives t = 3.064524, p = 0.037493 (pooled).
+    assert!(text.contains("3.06452") && text.contains("0.03749"), "{text}");
+
+    let (ok, out, err) =
+        argos(&["analyze", "rowttest", file, "--y", "c1,c2,c3", "--second", "t1,t2,t3", "--paired", "--tail", "upper"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("Pair-sample t-test on rows") && !out.contains("Welch"), "{out}");
+    let (ok, _, err) = argos(&["analyze", "rowttest", file, "--y", "c1,c2,c3", "--second", "t1,t2", "--paired"]);
+    assert!(!ok && err.contains("equal width"), "{err}");
+    let (ok, _, err) = argos(&["analyze", "rowttest", file, "--second", "t1,t2"]);
+    assert!(!ok && err.contains("first group with --y"), "{err}");
+    let (ok, _, err) = argos(&["analyze", "rowttest", file, "--y", "c1,c2", "--second", "t1,t2", "--show", "q"]);
+    assert!(!ok && err.contains("unknown output"), "{err}");
+}

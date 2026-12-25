@@ -101,6 +101,7 @@ pub use quantreg::QuantRegSpec;
 pub use rarechart::{GLimits, RareChartKind, RareChartSpec, TDistribution};
 pub use rmanova::level_names as rm_level_names;
 pub use roc::RocSpec;
+pub use row_ttest::{RowTTestOutputs, RowTTestSpec};
 pub use simsurface::SimulateSurfaceSpec;
 pub use simulate::{SimulateCurveSpec, SimulateX};
 pub use stability::StabilitySpec;
@@ -1232,6 +1233,9 @@ pub enum Tool {
     KruskalWallis(KruskalWallisSpec),
     Correlation(CorrelationSpec),
     RowStatistics(RowStatsSpec),
+    /// Statistics > Hypothesis Testing > Two-Sample and Pair-Sample t-Test on Rows (T790, `docs/spec/statistics.md`
+    /// section 21.6): the columns of the first group, then those of the second.
+    RowTTest(RowTTestSpec),
     SignTest(SignTestSpec),
     KsTwoSample(KsTwoSampleSpec),
     MedianTest(MedianTestSpec),
@@ -1427,6 +1431,8 @@ impl Tool {
             Tool::KruskalWallis(_) => "Kruskal-Wallis test",
             Tool::Correlation(_) => "Correlation coefficients",
             Tool::RowStatistics(_) => "Statistics on rows",
+            Tool::RowTTest(spec) if spec.paired => "Pair-sample t-test on rows",
+            Tool::RowTTest(_) => "Two-sample t-test on rows",
             Tool::SignTest(_) => "Sign test",
             Tool::KsTwoSample(_) => "Two-sample Kolmogorov-Smirnov test",
             Tool::MedianTest(_) => "Median test",
@@ -2968,6 +2974,7 @@ mod rarechart;
 mod reducegroup;
 mod rmanova;
 mod roc;
+mod row_ttest;
 mod simsurface;
 mod simulate;
 mod stability;
@@ -4731,6 +4738,11 @@ impl Project {
             }
             Tool::RowStatistics(spec) => {
                 row_statistics(spec, &inputs, sheet, &mut beside, &mut notes)?;
+            }
+            Tool::RowTTest(spec) => {
+                row_ttest::run(spec, &inputs, sheet, &mut beside, &mut notes)?;
+                // As an X-Function's <new>, at the end of the sheet.
+                at_end = vec![(Designation::Y, None); beside.len()];
             }
         }
 

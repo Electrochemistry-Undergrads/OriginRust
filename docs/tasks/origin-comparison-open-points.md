@@ -23,10 +23,9 @@ section of its area and delete the line here when it is done.
 
 ## Not measured
 
-- **Statistics:** Dunnett (with four or more levels Origin itself is less exact than Argos) of a one-way repeated
-  measures ANOVA; the cell comparisons and Holm blocks of a two-way repeated measures ANOVA (the comparisons of its
-  factors use the measured pooled error term, statistics.md 15.4; its Dunnett is measured but not built); the window
-  ranges of the significance level.
+- **Statistics:** the cell comparisons (Dunnett's included) and Holm blocks of a two-way repeated measures ANOVA (the
+  comparisons of its factors use the measured pooled error term, statistics.md 15.4; its Dunnett is measured for A
+  and B but not built); the window ranges of the significance level.
 - **Fitting:** the NLFit window's 1 Iteration button after a change of values, bounds, settings or data; the
   FV and Deming methods and the correlation of X and Y errors are not built.
 - **Worksheet:** the Format Cells window of label cells; "Running on" without Float; editing a cell of the Filter

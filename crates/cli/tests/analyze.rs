@@ -3642,6 +3642,13 @@ fn rmanova_reports_origins_one_way_tables_and_refuses_what_it_cannot_do() {
     assert!(!ok && err.contains("control level"), "{err}");
 
     // Two columns are too few, and the interaction of a one-way design is refused.
+    // A header line with nothing under it is imported as data; the refusal says so.
+    let header = dir.join("header_only.csv");
+    std::fs::write(&header, "level,y,subject\n").unwrap();
+    let (ok, _, err) = argos(&["analyze", "rmanova", header.to_str().unwrap(), "--y", "level,y,subject"]);
+    assert!(!ok && err.contains("only row holds that name as data") && err.contains("no data rows"), "{err}");
+    let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "level,nosuch,subject"]);
+    assert!(!ok && err.contains("'nosuch' was not found") && !err.contains("only row"), "{err}");
     let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "level,y"]);
     assert!(!ok && err.contains("FACTOR,DATA,SUBJECT"), "{err}");
     let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "level,y,subject", "--interaction"]);

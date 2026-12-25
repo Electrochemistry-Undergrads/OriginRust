@@ -44,15 +44,16 @@ The rules are in `docs/spec/analysis-tools.md`, section 12.4.
   pandas and exact fractions (`tools/reducegroup-ref.py`).
 - `crates/core/src/analysis/reducegroup.rs`: columns, comments, reference values, recalculation, templates, date formats.
 - `crates/cli/tests/analyze_manip.rs` and `crates/mcp/tests/analyze_bridge.rs`: the printed example from the command line,
-  refusals, MCP equal to the command line.
+  refusals, MCP equal to the command line, dates and times listed as texts in MCP.
 - `crates/app/src/app/ui_tests/reduce_by_group.rs`: the printed example, a reference column with Auto recalculation and the
   number of groups and a run on a part of the rows, by clicking the window.
 
 ## What is left
 
 - Not measured in Origin: the start and the order of the X ranges when X falls (Argos starts at the smallest X and goes up),
-  X that is not in order (the page does not allow it, Argos takes it), Auto of N and of the number of groups, the Y of an empty range except the one printed, ties, the SD
-  of a single point, RMS, the order of the reference groups, the look of the group information. The list is in the spec.
+  X that is not in order (the page does not allow it, Argos takes it), Auto of N and of the number of groups, the Y of an
+  empty range except the one printed, ties, the SD of a single point, RMS, the order of the reference groups, the look of
+  the group information. The list is in the spec.
 - The output place cannot be chosen. It is the end of the input sheet, as in Origin's default.
 - The numbers of points and the Auto values in the window are those of the first input column, in the rows the window uses.
 - A project saved as `.opj` or `.opju` keeps the result columns; the settings of the run are kept in `.argos`.

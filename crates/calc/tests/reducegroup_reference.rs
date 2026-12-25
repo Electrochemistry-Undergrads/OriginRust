@@ -265,12 +265,8 @@ fn a_range_without_a_width_holds_only_its_own_x() {
 fn falling_x_counts_from_the_smallest_x() {
     let x = [10.0, 9.0, 8.0, 7.0, 6.0, 5.0, 4.5];
     let y = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0];
-    let opts = GroupReduceOptions {
-        method: GroupMethod::Increment,
-        increment: Some(2.0),
-        merged_x: MergedX::Begin,
-        ..NONE
-    };
+    let opts =
+        GroupReduceOptions { method: GroupMethod::Increment, increment: Some(2.0), merged_x: MergedX::Begin, ..NONE };
     let r = reduce_by_group(&x, &y, &[], &opts).unwrap();
     assert_eq!((r.x, r.y), (vec![4.5, 6.5, 8.5], vec![6.0, 3.5, 1.5]));
 }

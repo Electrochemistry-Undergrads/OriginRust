@@ -325,9 +325,10 @@ fn slack(level: f64) -> f64 {
 
 /// The number of whole widths from `start` to `x`. A quotient that is a whole number but for the rounding of its parts
 /// is that number, so 0.3 lies at the third step of 0.1 from 0 and 7:00 of a date-time at the sixth hour from 1:00.
+/// Without a width everything from `start` on is at step 0, and what lies below is before it.
 fn slot(x: f64, start: f64, width: f64) -> f64 {
     if width == 0.0 {
-        return 0.0;
+        return if x < start - slack(x.abs().max(start.abs())) { -1.0 } else { 0.0 };
     }
     let q = (x - start) / width;
     let near = q.round();
@@ -435,7 +436,7 @@ pub fn reduce_by_group(
                 {
                     k = k.min(last);
                 }
-                // Under Source X the output ends at X End too, though the points are divided from their own first X.
+                // Under Source X the output ends at X End too, though the points are divided from their own smallest X.
                 let above = if binning { p.1 > r.end + slack(p.1.abs().max(r.end.abs())) } else { k > last };
                 if k < 0.0 || above {
                     out.outside += 1;

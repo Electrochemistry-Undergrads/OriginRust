@@ -2927,7 +2927,7 @@ impl AnalysisDialog {
             | AnalysisKind::TranslateX
             | AnalysisKind::TranslateY
             | AnalysisKind::MedianFilter => {
-                self.manip.group.all_rows = self.row_mode == RowMode::All;
+                self.manip.group.use_rows(self.row_range());
                 self.manip.options(ui, self.kind);
             }
             AnalysisKind::Fsd => fsd_options(ui, &mut self.fsd),

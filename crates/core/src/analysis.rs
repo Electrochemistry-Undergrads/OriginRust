@@ -199,6 +199,14 @@ pub enum RowRange {
     XBetween(f64, f64),
 }
 
+impl RowRange {
+    /// The first and the last of `n` rows with these X values that a tool works on, counted from 0; `None` when there
+    /// is none.
+    pub fn resolve(self, x: &[f64], n: usize) -> Option<(usize, usize)> {
+        if n == 0 { None } else { resolve_rows(self, "", x, n).ok() }
+    }
+}
+
 /// What [`Tool::Integrate`] does.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct IntegrateSpec {

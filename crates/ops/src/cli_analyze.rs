@@ -697,13 +697,13 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 method,
                 points: every,
                 groups,
-                increment: step,
+                increment: step.map(|v| v.0),
                 divide: match divide {
                     GroupDivideKind::Source => analysis::GroupDivide::SourceX,
                     GroupDivideKind::Binning => analysis::GroupDivide::BinningX,
                 },
-                start: x_min,
-                end: x_max,
+                start: x_min.map(|v| v.0),
+                end: x_max.map(|v| v.0),
                 merged_x: match merge_x {
                     MergeXKind::Mean => X::Average,
                     MergeXKind::Median => X::Median,

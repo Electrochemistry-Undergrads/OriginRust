@@ -2,7 +2,7 @@
 //! `Tool::ReduceByGroup` of `argos_core::analysis` (spec: `docs/spec/analysis-tools.md` section 12.4).
 
 use argos_core::analysis::{
-    GroupDivide, GroupMethod, GroupReduceOptions, MergedX, MergedY, ReduceByGroupSpec, Tool, parse_x_length,
+    GroupDivide, GroupMethod, GroupReduceOptions, MergedX, MergedY, ReduceByGroupSpec, RowRange, Tool, parse_x_length,
     parse_x_value,
 };
 use argos_core::datetime::{self, DatePattern, TimePattern};
@@ -28,25 +28,28 @@ enum XKind {
 
 pub struct GroupOptions {
     spec: ReduceByGroupSpec,
-    /// Of the first input column: the points with X and Y, and their X range.
+    /// X and Y of the first input column.
+    data: (Vec<f64>, Vec<f64>),
+    /// The rows the window is set to use.
+    rows: RowRange,
+    /// Of these rows: the points with X and Y (0 when there is no such row), and their X range.
     points: usize,
     x_range: (f64, f64),
     x_kind: XKind,
     /// The columns of the sheet that can be a reference: all but the input columns.
     choices: Vec<(ColumnId, String)>,
-    /// False while the window uses only a part of the rows: the numbers above are of all rows.
-    pub all_rows: bool,
 }
 
 impl Default for GroupOptions {
     fn default() -> Self {
         GroupOptions {
             spec: ReduceByGroupSpec::default(),
+            data: (Vec::new(), Vec::new()),
+            rows: RowRange::All,
             points: 0,
             x_range: (0.0, 1.0),
             x_kind: XKind::Number,
             choices: Vec::new(),
-            all_rows: true,
         }
     }
 }
@@ -56,7 +59,8 @@ impl GroupOptions {
     pub fn set_input(&mut self, project: &Project, columns: &[ColumnId], sheet_columns: &[(ColumnId, String)]) {
         self.choices = sheet_columns.iter().filter(|(id, _)| !columns.contains(id)).cloned().collect();
         self.spec.reference.retain(|r| self.choices.iter().any(|(id, _)| id == r));
-        self.points = 0;
+        self.data = (Vec::new(), Vec::new());
+        self.count_points();
         let Some((_, sheet, column)) = columns.first().and_then(|c| project.locate(*c)) else { return };
         let Some(y) = sheet.values_of(column) else { return };
         let x = sheet.column_index(column.id).and_then(|i| sheet.x_for(i)).filter(|x| x.id != column.id);
@@ -67,21 +71,39 @@ impl GroupOptions {
             (None, Some(v)) => v.get(i).copied().unwrap_or(f64::NAN),
         };
         let sampled = column.sampling.as_ref().map(|s| s.values(y.len()));
-        let used: Vec<f64> = (0..y.len())
-            .map(|i| sampled.as_ref().map_or_else(|| at(i), |s| s[i]))
-            .zip(y.iter())
-            .filter(|(x, y)| x.is_finite() && y.is_finite())
-            .map(|(x, _)| x)
-            .collect();
-        self.points = used.len();
-        let lo = used.iter().copied().fold(f64::INFINITY, f64::min);
-        let hi = used.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-        self.x_range = if lo <= hi { (lo, hi) } else { (0.0, 1.0) };
+        let xs: Vec<f64> = (0..y.len()).map(|i| sampled.as_ref().map_or_else(|| at(i), |s| s[i])).collect();
+        self.data = (xs, y.to_vec());
+        self.count_points();
+        let (lo, hi) = self.points_in(RowRange::All).map_or((0.0, 1.0), |(_, range)| range);
         self.x_kind = match x.map(|c| c.format) {
             Some(NumberFormat::Time(t)) if !t.is_elapsed() && lo >= 0.0 && hi < 1.0 => XKind::Time,
             Some(NumberFormat::Date(_) | NumberFormat::DateTime(..)) => XKind::DateTime,
             _ => XKind::Number,
         };
+    }
+
+    /// Says which rows the window is set to use; the Auto values and the numbers of points are those of these rows.
+    pub fn use_rows(&mut self, rows: RowRange) {
+        if self.rows != rows {
+            self.rows = rows;
+            self.count_points();
+        }
+    }
+
+    /// How many points the rows hold and their X range; `None` without a point.
+    fn points_in(&self, rows: RowRange) -> Option<(usize, (f64, f64))> {
+        let (x, y) = &self.data;
+        let (first, last) = rows.resolve(x, y.len())?;
+        let used = || (first..=last).filter(|&i| x[i].is_finite() && y[i].is_finite()).map(|i| x[i]);
+        let range = used().fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), x| (lo.min(x), hi.max(x)));
+        (range.0 <= range.1).then(|| (used().count(), range))
+    }
+
+    fn count_points(&mut self) {
+        // Rows without a point make no result; the fields then show the range of the whole column.
+        (self.points, self.x_range) = self
+            .points_in(self.rows)
+            .unwrap_or_else(|| (0, self.points_in(RowRange::All).map_or((0.0, 1.0), |(_, range)| range)));
     }
 
     pub fn tool(&self) -> Tool {
@@ -104,7 +126,7 @@ impl GroupOptions {
 
     /// "Input Number of Points: 239, Output Number of Points: 50" of Origin's window, or what is wrong.
     fn summary(&self) -> Option<Result<String, String>> {
-        if !self.all_rows || self.points == 0 {
+        if self.points == 0 {
             return None;
         }
         match self.spec.options.group_count(self.points, self.x_range.0, self.x_range.1) {
@@ -132,7 +154,7 @@ impl GroupOptions {
                 )
                 .labelled_by(label)
                 .on_hover_text(
-                    "Source X counts the X ranges from the first X of the data; X Start and X End only place the X of \
+                    "Source X counts the X ranges from the smallest X of the data; X Start and X End only place the X of \
                      the result.\nBinning X counts them from X Start and leaves out the points outside X Start to X End.",
                 );
                 ui.end_row();

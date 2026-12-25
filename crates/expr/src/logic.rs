@@ -24,7 +24,7 @@ fn nothing<'a>(mut values: impl Iterator<Item = &'a Node>, pos: usize) -> Result
 pub(crate) fn lower(func: Func, name: &str, mut args: Vec<Node>, pos: usize) -> Result<Node, ExprError> {
     match func {
         Func::Ifs => {
-            if args.len() % 2 != 0 {
+            if !args.len().is_multiple_of(2) {
                 return Err(ExprError::at(pos, format!("function '{name}' takes pairs of a condition and a value")));
             }
             let mut out = nothing(args.iter().skip(1).step_by(2), pos)?;

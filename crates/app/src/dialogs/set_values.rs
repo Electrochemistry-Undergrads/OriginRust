@@ -442,7 +442,21 @@ pub const FUNCTIONS: &[(&str, &[FuncInfo])] = &[
         "Logical and missing",
         &[
             f("ifelse", "c, a, b", "a where the condition c is true, else b.", "ifelse(1, 2, 3)"),
-            f("if", "c, a, b", "Same as ifelse.", "if(0, 2, 3)"),
+            f("if", "c, a, b", "Same as ifelse; b may be left out.", "if(0, 2, 3)"),
+            f(
+                "ifs",
+                "c1, v1, c2, v2, ...",
+                "The value of the first condition that is true; 1 as the last condition gives a default.",
+                "ifs(col(A) > 2, \"high\", 1, \"low\")$",
+            ),
+            f(
+                "switch",
+                "x, v1, r1, ..., default",
+                "The result of the value that x equals, else the default.",
+                "switch(col(A), 1, \"one\", 2, \"two\", \"more\")$",
+            ),
+            f("ifna", "v, other", "v, or other when v is missing.", "ifna(col(A) / 0, -1)"),
+            f("iferror", "v, other", "The same as ifna.", "iferror(col(A) / 0, \"invalid\")$"),
             f("na", "", "A missing value.", "na()"),
             f("isna", "x", "1 when x is missing, else 0.", "isna(1)"),
             f("min", "a, b, ...", "Smallest of two or more numbers.", "min(1, 2)"),
@@ -694,17 +708,97 @@ pub const FUNCTIONS: &[(&str, &[FuncInfo])] = &[
     (
         "Date and time",
         &[
-            f("date", "y, m, d", "Date number of a calendar date.", "date(2020, 1, 1)"),
-            f("time", "h, m, s", "Fraction of a day.", "time(12, 0, 0)"),
+            f(
+                "date",
+                "y, m, d",
+                "Date number of y, m, d, or of a date text: date(text, format), MM/dd/yyyy unless said.",
+                "date(2020, 1, 1)",
+            ),
+            f(
+                "time",
+                "h, m, s",
+                "Fraction of a day of h, m, s, or of a time text: time(text, format).",
+                "time(12, 0, 0)",
+            ),
             f("now", "", "Current date and time.", "now()"),
             f("today", "", "Current date.", "today()"),
             f("year", "d", "Year of a date number.", "year(date(2020, 1, 1))"),
             f("month", "d", "Month of a date number.", "month(date(2020, 1, 1))"),
             f("day", "d", "Day of the month of a date number.", "day(date(2020, 1, 1))"),
-            f("weekday", "d", "Day of the week, 0 for Sunday.", "weekday(date(2020, 1, 1))"),
-            f("hour", "d", "Hour of the day, 0 to 23.", "hour(date(2020, 1, 1) + 0.75)"),
-            f("minute", "d", "Minute of the hour, 0 to 59.", "minute(time(13, 30, 15))"),
-            f("second", "d", "Second of the minute, to the millisecond.", "second(time(13, 30, 15.5))"),
+            f(
+                "weekday",
+                "d, n",
+                "Day of the week; n 0 Sunday 0 to 6 (default), 1 Sunday 1 to 7, 2 Monday 0 to 6, 3 Monday 1 to 7.",
+                "weekday(date(2020, 1, 1), 1)",
+            ),
+            f(
+                "hour",
+                "d, elapsed",
+                "Hour of the day, 0 to 23; elapsed 1 counts all hours.",
+                "hour(date(2020, 1, 1) + 0.75)",
+            ),
+            f(
+                "minute",
+                "d, elapsed",
+                "Minute of the hour, 0 to 59; elapsed 1 counts all minutes.",
+                "minute(time(13, 30, 15))",
+            ),
+            f(
+                "second",
+                "d, n, elapsed",
+                "Second of the minute; n 1 to the millisecond (default), 0 all digits; elapsed 1 counts all seconds.",
+                "second(time(13, 30, 15.5))",
+            ),
+            f(
+                "weeknum",
+                "d, start, first",
+                "Week of the year; start 1 Sunday, 2 Monday; first 2 wants four days in week 1.",
+                "weeknum(date(2020, 1, 11))",
+            ),
+            f("quarter", "d", "Quarter of the year, 1 to 4.", "quarter(date(2020, 5, 1))"),
+            f(
+                "datepart",
+                "part, d, n",
+                "A part of a date: yyyy, q, m, y, d, ww, w, h, n, s, ms, do, to or dyt.",
+                "datepart(\"y\", date(2020, 3, 1))",
+            ),
+            f(
+                "datedif",
+                "start, end, unit",
+                "Difference of two dates in \"Y\", \"M\", \"D\", \"MD\" or \"YM\".",
+                "datedif(date(2001, 1, 1), date(2003, 1, 1), \"Y\")",
+            ),
+            f(
+                "monthname",
+                "d, n",
+                "Name of the month; n 3 three letters (default), 0 full, 1 one letter.",
+                "monthname(date(2020, 3, 1), 0)$",
+            ),
+            f(
+                "weekdayname",
+                "d, length, numbering",
+                "Name of the weekday; length 3 (default), 0 full, 1 one letter, -1 capitals.",
+                "weekdayname(date(2020, 3, 1))$",
+            ),
+            f(
+                "yearname",
+                "d, n",
+                "The year as text; n 0 two digits, 1 with an apostrophe, 2 four digits.",
+                "yearname(date(2020, 3, 1), 2)$",
+            ),
+            f(
+                "date2str",
+                "d, format",
+                "A date written by a format such as \"dd/MM/yyyy HH:mm\".",
+                "date2str(date(2020, 3, 1), \"dd MMM yyyy\")$",
+            ),
+            f("time2str", "d, format", "A time written by a format such as \"HH:mm\".", "time2str(0.1875, \"HH:mm\")$"),
+            f(
+                "unixtime",
+                "t, offset, back",
+                "Seconds since 1970 to a date number, at a time zone in hours; back 1 goes the other way.",
+                "unixtime(0, 8)",
+            ),
         ],
     ),
     (
@@ -716,7 +810,12 @@ pub const FUNCTIONS: &[(&str, &[FuncInfo])] = &[
                 "Number as text; format \"*3\" gives 3 significant digits, \".2\" 2 decimals.",
                 "text(col(A), \"*3\")",
             ),
-            f("value", "s", "Number written in a text; missing when there is none.", "value(col(A)$)"),
+            f(
+                "value",
+                "s, decimal",
+                "Number written in a text, also 50% or 2k; decimal 1 reads a comma as the decimal point.",
+                "value(col(A)$)",
+            ),
             f("char", "n", "Character from a Unicode code number (1 to 65535).", "char(181)$"),
             f("code", "s", "Code number of the first character; 0 for empty text.", "code(col(A)$)"),
             f("len", "s", "Number of characters. col(A)$ is the text of a cell.", "len(col(A)$)"),
@@ -725,7 +824,7 @@ pub const FUNCTIONS: &[(&str, &[FuncInfo])] = &[
             f("mid", "s, start, n", "n characters from position start (the first is 1).", "mid(col(A)$, 2, 3)"),
             f("upper", "s", "Capital letters.", "upper(col(A)$)"),
             f("lower", "s", "Small letters.", "lower(col(A)$)"),
-            f("trim", "s", "Without spaces at the start and the end.", "trim(col(A)$)"),
+            f("trim", "s, n", "One space between words and none at the ends; n 1 removes all spaces.", "trim(col(A)$)"),
             f("find", "s, part, start", "Position of part in s, -1 if absent; case matters.", "find(col(A)$, \"1\")"),
             f("search", "s, part, start", "Like find, ignoring case.", "search(col(A)$, \"1\")"),
             f("replace", "s, pos, n, new", "Replaces n characters from pos by new.", "replace(col(A)$, 1, 1, \"x\")"),
@@ -754,6 +853,69 @@ pub const FUNCTIONS: &[(&str, &[FuncInfo])] = &[
                 "Position where number and text first change from offset; 0 when they do not.",
                 "numbreak(col(A)$)",
             ),
+            f(
+                "between",
+                "s, from, to",
+                "The text after from and before the next to.",
+                "between(\"a[b]c\", \"[\", \"]\")$",
+            ),
+            f(
+                "comparenocase",
+                "s, t",
+                "-1, 0 or 1 by the order of the texts, ignoring case.",
+                "comparenocase(\"ABC\", \"abc\")",
+            ),
+            f(
+                "findoneof",
+                "s, set",
+                "Position of the first character of s that is in the set, 0 if none.",
+                "findoneof(\"abcdef\", \"xd\")",
+            ),
+            f("getat", "s, n", "Code number of character n.", "getat(\"abc\", 2)"),
+            f(
+                "gettoken",
+                "s, n, delimiter",
+                "Part n of a text split at a delimiter character.",
+                "gettoken(\"a|b|c\", 2, \"|\")$",
+            ),
+            f(
+                "matchbegin",
+                "s, pattern, start, case",
+                "Where a pattern with * and ? starts, -1 if absent; case 1 matches case.",
+                "matchbegin(\"search inside\", \"?in\")",
+            ),
+            f(
+                "matchend",
+                "s, pattern, start, case",
+                "Where a pattern with * and ? ends, -1 if absent.",
+                "matchend(\"search inside\", \"in?\")",
+            ),
+            f(
+                "spanincluding",
+                "s, set",
+                "The characters at the start that are all in the set.",
+                "spanincluding(\"cabinet\", \"ac\")$",
+            ),
+            f(
+                "spanexcluding",
+                "s, set",
+                "The characters before the first one in the set.",
+                "spanexcluding(\"Hello World\", \"ho\")$",
+            ),
+            f(
+                "stripleading",
+                "s",
+                "Without a leading list marker such as \"1.\" or \"a)\".",
+                "stripleading(\"1. first\")$",
+            ),
+            f(
+                "numbervalue",
+                "s, decimal, group",
+                "Number in a text with the given decimal and group separators.",
+                "numbervalue(\"5.000,0\", \",\", \".\")",
+            ),
+            f("isempty", "s", "1 for an empty cell or text, else 0.", "isempty(col(A))"),
+            f("istext", "s", "1 for a text or an empty cell, 0 for a number.", "istext(col(A)$)"),
         ],
     ),
     (
@@ -1506,6 +1668,27 @@ mod tests {
             assert!(search.matches().iter().any(|&(g, k)| FUNCTIONS[g].1[k].name == name), "{query}");
         }
         assert!(FunctionSearch { query: "no_such_function".into(), ..Default::default() }.matches().is_empty());
+    }
+
+    #[test]
+    fn a_choice_function_picked_from_the_search_fills_a_text_and_numeric_column() {
+        let mut h = search_harness();
+        open_search(&mut h, "condition that is true");
+        assert!(h.query_by_label("ifs(c1, v1, c2, v2, ...)").is_some());
+        h.get_by_label("Add Function").click();
+        h.run_steps(6);
+        assert_eq!(h.state().dialog.as_ref().unwrap().fields.formula, "ifs()");
+        h.key_press(egui::Key::ArrowLeft);
+        h.run_steps(2);
+        h.event(egui::Event::Text("col(A)>5, \"big\", col(A)>2, col(A), 1, weekdayname(date(3/5/2014))".into()));
+        h.run_steps(6);
+        h.get_by_label("Apply").click();
+        h.run_steps(6);
+        let target = h.state().target;
+        let data = &h.state().doc.project().column(target).unwrap().data;
+        assert_eq!(data.text_cell(0), Some("Wed"));
+        assert_eq!(data.text_cell(2), Some("big"));
+        assert_eq!(h.state().doc.project().numeric(target).map(|v| v[1]), Some(4.0));
     }
 
     #[test]

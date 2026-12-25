@@ -1922,6 +1922,11 @@ fn put_back(values: &[f64], kept: &[usize], len: usize) -> Vec<f64> {
 /// The values of a signal for the other signal processing tools: trailing missing values dropped, a missing value
 /// inside refused (Argos's choice where Origin was not measured; Origin's FFT refuses them too, T673).
 fn signal_values(v: &[f64], name: &str) -> Result<Vec<f64>, AnalysisError> {
+    signal_values_from(v, name, 0)
+}
+
+/// [`signal_values`] of the rows of a worksheet from `first` (0-based) on: a refusal names the worksheet's row.
+fn signal_values_from(v: &[f64], name: &str, first: usize) -> Result<Vec<f64>, AnalysisError> {
     let end = v.iter().rposition(|x| !x.is_nan()).map_or(0, |i| i + 1);
     let v = &v[..end];
     if v.is_empty() {
@@ -1931,7 +1936,7 @@ fn signal_values(v: &[f64], name: &str) -> Result<Vec<f64>, AnalysisError> {
         let n = v.iter().filter(|x| !x.is_finite()).count();
         return Err(AnalysisError::BadOption(format!(
             "column {name} has missing values ({n}, the first in row {}); remove or fill them",
-            at + 1
+            first + at + 1
         )));
     }
     Ok(v.to_vec())
@@ -1958,15 +1963,15 @@ fn ordinal(n: usize) -> String {
 
 /// Origin's `<auto>` sampling interval: the mean X step of the input, 1 without a usable X.
 fn auto_interval(x: &[f64]) -> f64 {
-    let first = x.iter().position(|v| v.is_finite());
-    let last = x.iter().rposition(|v| v.is_finite());
-    match (first, last) {
-        (Some(a), Some(b)) if b > a => {
-            let d = (x[b] - x[a]) / (b - a) as f64;
-            if d.is_finite() && d > 0.0 { d } else { 1.0 }
-        }
-        _ => 1.0,
-    }
+    x_step(x).unwrap_or(1.0)
+}
+
+/// The mean X step, when the X values have one: two of them, increasing.
+fn x_step(x: &[f64]) -> Option<f64> {
+    let a = x.iter().position(|v| v.is_finite())?;
+    let b = x.iter().rposition(|v| v.is_finite())?;
+    let d = (x[b] - x[a]) / (b - a) as f64;
+    (b > a && d.is_finite() && d > 0.0).then_some(d)
 }
 
 struct Input<'a> {
@@ -1997,6 +2002,11 @@ impl Input<'_> {
 
     fn ys(&self) -> &[f64] {
         &self.y[self.first..=self.last]
+    }
+
+    /// The values of the rows as a signal ([`signal_values`]).
+    fn signal(&self) -> Result<Vec<f64>, AnalysisError> {
+        signal_values_from(self.ys(), &self.short, self.first)
     }
 
     /// Puts values computed for the row range back at their rows; other rows are missing.
@@ -4012,7 +4022,7 @@ impl Project {
             }
             Tool::Stft(spec) => {
                 for inp in &inputs {
-                    let y = signal_values(inp.ys(), &inp.short)?;
+                    let y = inp.signal()?;
                     let mut o = spec.options;
                     if spec.auto_interval {
                         o.interval = auto_interval(inp.xs());

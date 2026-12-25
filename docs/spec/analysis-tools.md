@@ -2060,10 +2060,14 @@ Argos (`argos_calc::iir`: `IirSpec`, `IirFilter`, `iir_filter`, `iir_order`, `so
   Gain; `State Space<n>` is the block matrix `[A B; C D]` with one row and one column more than the filter has poles;
   `Coefficients<n>` has Numerator and Denominator, from `z^0` down. The comment of the first column names the filter.
   The state-space form is not unique: Argos chains the sections, each in controller form. A recalculation and a
-  second run of the window put the new results where the old ones are: the filtered column keeps its identity
-  whatever happens to the filter's sheets, and each sheet keeps the columns it can (a new order adds or removes
-  columns of the state-space sheet). A deleted sheet or column is made again; an unticked one goes. A window that
-  runs again with another number of inputs adds new filtered columns, and its old filter sheets go.
+  second run of the window put the new results where the old ones are (Argos's choice): the filtered column keeps its
+  identity whatever happens to the filter's sheets. While the sheets have as many columns as before, each column takes
+  its values where it stood, so it may be renamed. Otherwise (a new order with State Space, a form ticked or unticked)
+  the sheets are matched by kind and their columns by long name, the renamed ones in order. With several inputs and a
+  deleted sheet or column of the filter, such a change makes the sheets anew, because which filter a sheet held is not
+  known; whatever read the old ones reports a missing column when it runs again. A deleted sheet or column is made
+  again; an unticked one goes. A window that runs again with another number of inputs adds new filtered columns, and
+  its old filter sheets go.
 - Apply IIR Filter (`dfilterapply`; `argos_calc::iir_model`, `Tool::IirApply`): a filter in columns of any sheet, an SOS
   matrix (6 columns, `a0` need not be 1, and the gain as a seventh with one value) or numerator and denominator (their
   lengths may differ), one way or forward-backward. An SOS matrix gives what IIR Filter gives. Coefficients run as one
@@ -2073,7 +2077,9 @@ Argos (`argos_calc::iir`: `IirSpec`, `IirFilter`, `iir_filter`, `iir_order`, `so
   Argos's: Origin has the X-Function only.
 - Not built: `dfilterfcf` (files of filters), the preview panels.
 - Missing values: as the other signal tools, trailing blanks are dropped and a blank inside the signal is
-  an error (IIR Filter and the other signal tools name the number of them and the first row).
+  an error (IIR Filter and the other signal tools name the number of them and the first one's row in the worksheet).
+  A frequency in Hz that is refused without a typed sample frequency names the one taken, and says when the input
+  gives no X step (one row, or X that does not increase).
 
 Argos: `Tool::IirFilter(IirSpec)`; a new column beside each input (or a new sheet or the existing
 columns, the Output node) named "<name> IIR filtered", the unit of the input, the comment "Butterworth

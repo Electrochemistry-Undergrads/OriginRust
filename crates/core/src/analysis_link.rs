@@ -361,12 +361,18 @@ impl Project {
         report: &mut Report,
     ) {
         let own_sheet = matches!(request.tool, Tool::Crosstab(_) | Tool::Binning2D(_));
-        // The sheets of an IIR filter's forms are such sheets too: those away from the first result.
+        // The sheets of an IIR filter's forms are such sheets too: those away from the first result. When that
+        // was deleted: those away from the input that hold no filtered column.
         let main = old.first().and_then(|c| self.locate(*c)).map(|(_, s, _)| s.name.clone());
         let filter_sheet = |id: ColumnId| {
             matches!(request.tool, Tool::IirFilter(_))
-                && main.is_some()
-                && self.locate(id).is_some_and(|(_, s, _)| Some(&s.name) != main.as_ref())
+                && self.locate(id).is_some_and(|(_, s, _)| match &main {
+                    Some(main) => s.name != *main,
+                    None => {
+                        !request.columns.iter().any(|c| s.column(*c).is_some())
+                            && !s.columns.iter().any(|c| c.long_name.ends_with(" IIR filtered"))
+                    }
+                })
         };
         let stale: Vec<ColumnId> = old
             .iter()

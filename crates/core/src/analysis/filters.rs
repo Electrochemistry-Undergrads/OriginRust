@@ -6,6 +6,7 @@
 //! Apply IIR Filter reads such a sheet back (Origin's `dfilterapply`).
 
 use super::*;
+use crate::Workbook;
 use argos_calc::{FilterModel, FirMethod, FirSpec, FreqUnit, IirFilter, IirSpec};
 use serde::{Deserialize, Serialize};
 
@@ -79,6 +80,16 @@ fn ends_note(name: &str) -> String {
          Forward-backward filtering runs each second-order section on its own with 6 extra points at both ends \
          (Origin's rule), which many or sharp sections cannot bear; a lower order or one-way filtering avoids it."
     )
+}
+
+/// Where the sample frequency of a run without one came from, for a refusal that compares with it.
+fn taken_frequency(x: &[f64]) -> String {
+    match x_step(x) {
+        Some(step) => format!("the sample frequency {} Hz is 1 / the X step (1 without an X column)", num(1.0 / step)),
+        None => "the input gives no X step (it has one row, or its X does not increase), so 1 Hz was taken as the \
+                 sample frequency; give the sample frequency"
+            .to_string(),
+    }
 }
 
 /// The sheets of the forms of `filter` that `spec` asks for.
@@ -194,7 +205,7 @@ pub(super) fn run_apply(
     }
     let both = if spec.forward_backward { ", forward-backward" } else { "" };
     for inp in inputs {
-        let y = signal_values(inp.ys(), &inp.short)?;
+        let y = inp.signal()?;
         let out = model.apply(&y, spec.forward_backward).map_err(|e| error(e, &inp.short))?;
         if spec.forward_backward
             && let FilterModel::Sos(sos) = &model
@@ -229,15 +240,12 @@ pub(super) fn run_iir(
     // Inputs with another X step have another filter; each filter is written once.
     let mut written: Vec<IirFilter> = Vec::new();
     for inp in inputs {
-        let y = signal_values(inp.ys(), &inp.short)?;
+        let y = inp.signal()?;
         let fs = 1.0 / auto_interval(inp.xs());
         let filter = spec.design(Some(fs)).map_err(|e| match e {
             // The frequencies are checked against a sample frequency that the user did not type.
             calc::FilterError::BadFrequency(text) if spec.unit == FreqUnit::Hz && spec.sample_frequency.is_none() => {
-                AnalysisError::BadOption(format!(
-                    "IIR filter: {text}; the sample frequency {} Hz is 1 / the X step (1 without an X column)",
-                    num(fs)
-                ))
+                AnalysisError::BadOption(format!("IIR filter: {text}; {}", taken_frequency(inp.xs())))
             }
             e => error(e, "IIR filter"),
         })?;
@@ -269,7 +277,8 @@ pub(super) fn run_iir(
     Ok(())
 }
 
-/// The kind of a sheet of [`form_sheets`], from the long name of one of its columns.
+/// The kind of a sheet of [`form_sheets`], from the long name of one of its columns; `None` when the user gave
+/// every column another name.
 fn sheet_kind(long_names: &[String]) -> Option<&'static str> {
     long_names.iter().find_map(|n| match n.as_str() {
         "b0" | "b1" | "b2" | "a0" | "a1" | "a2" => Some("sos"),
@@ -280,94 +289,175 @@ fn sheet_kind(long_names: &[String]) -> Option<&'static str> {
     })
 }
 
+fn long_names(b: &Workbook, ids: &[ColumnId]) -> Vec<String> {
+    ids.iter().filter_map(|id| b.sheets.iter().find_map(|s| s.column(*id))).map(|c| c.long_name.clone()).collect()
+}
+
+fn sheet_of(b: &Workbook, id: ColumnId) -> Option<usize> {
+    b.sheets.iter().position(|s| s.column(id).is_some())
+}
+
+/// For each sheet of the new run, the old sheet it replaces (its place in the book) and, for each of its columns,
+/// the old column that takes the values. `None`: the new sheet stays as it is.
+type Pairs = Vec<Option<(usize, Vec<Option<ColumnId>>)>>;
+
+/// Pairs by place, for a run with the same columns as the earlier one: `old` are the ids of the earlier run's
+/// filter columns in the order the run wrote them, deleted ones included, so each keeps its place whatever it
+/// is called now. `None` when the columns still there do not fit the sheets `new` of this run.
+fn pairs_by_place(b: &Workbook, old: &[ColumnId], new: &[Vec<ColumnId>]) -> Option<Pairs> {
+    if old.len() != new.iter().map(Vec::len).sum::<usize>() {
+        return None;
+    }
+    let mut rest = old;
+    let mut taken: Vec<usize> = Vec::new();
+    let mut pairs = Vec::new();
+    for group in new {
+        let (mine, others) = rest.split_at(group.len());
+        rest = others;
+        let partners: Vec<Option<ColumnId>> = mine.iter().map(|&id| sheet_of(b, id).map(|_| id)).collect();
+        let live: Vec<ColumnId> = partners.iter().flatten().copied().collect();
+        let Some(at) = live.first().and_then(|id| sheet_of(b, *id)) else {
+            pairs.push(None);
+            continue;
+        };
+        let kind = sheet_kind(&long_names(b, &live));
+        if taken.contains(&at)
+            || live.iter().any(|id| sheet_of(b, *id) != Some(at))
+            || kind.is_some_and(|k| Some(k) != sheet_kind(&long_names(b, group)))
+        {
+            return None;
+        }
+        taken.push(at);
+        pairs.push(Some((at, partners)));
+    }
+    Some(pairs)
+}
+
+/// Pairs by kind, for a run with other columns than the earlier one (another order of a state space, a form
+/// ticked or unticked). A sheet is taken over only when it is certain which filter it held: with a deleted
+/// column among `old` and several filtered columns it is not, and the sheets are made anew, so that whatever
+/// reads an old one reports it instead of going on with another filter.
+fn pairs_by_kind(b: &Workbook, old: &[ColumnId], new: &[Vec<ColumnId>], filtered: usize) -> Pairs {
+    let mut pairs: Pairs = vec![None; new.len()];
+    if filtered > 1 && old.iter().any(|id| sheet_of(b, *id).is_none()) {
+        return pairs;
+    }
+    let mut sheets: Vec<(usize, Vec<ColumnId>)> = Vec::new();
+    for &id in old {
+        let Some(i) = sheet_of(b, id) else { continue };
+        match sheets.iter_mut().find(|(at, _)| *at == i) {
+            Some((_, ids)) => ids.push(id),
+            None => sheets.push((i, vec![id])),
+        }
+    }
+    let old_kinds: Vec<_> = sheets.iter().map(|(_, ids)| sheet_kind(&long_names(b, ids))).collect();
+    let new_kinds: Vec<_> = new.iter().map(|ids| sheet_kind(&long_names(b, ids))).collect();
+    let mut chosen: Vec<(usize, usize)> = Vec::new();
+    for kind in ["sos", "zpk", "state space", "coefficients"] {
+        let o: Vec<usize> = (0..sheets.len()).filter(|&i| old_kinds[i] == Some(kind)).collect();
+        let n: Vec<usize> = (0..new.len()).filter(|&i| new_kinds[i] == Some(kind)).collect();
+        // With another number of filters only the first is sure to be the same: the first input's.
+        let count = if o.len() == n.len() { o.len() } else { o.len().min(n.len()).min(1) };
+        chosen.extend(o.into_iter().zip(n).take(count));
+    }
+    // Sheets whose columns were all renamed, when they are as many as the new sheets still without one.
+    let unnamed: Vec<usize> = (0..sheets.len()).filter(|&i| old_kinds[i].is_none()).collect();
+    let open: Vec<usize> = (0..new.len()).filter(|i| chosen.iter().all(|(_, n)| n != i)).collect();
+    if unnamed.len() == open.len() {
+        chosen.extend(unnamed.into_iter().zip(open));
+    }
+    for (o, n) in chosen {
+        let (at, ids) = &sheets[o];
+        pairs[n] = Some((*at, columns_by_name(b, ids, &new[n])));
+    }
+    pairs
+}
+
+/// The old column of a sheet for each new one: the one of the same long name; then, for those renamed, in order.
+fn columns_by_name(b: &Workbook, old: &[ColumnId], new: &[ColumnId]) -> Vec<Option<ColumnId>> {
+    let mut left = old.to_vec();
+    let mut out: Vec<Option<ColumnId>> = new
+        .iter()
+        .map(|&id| {
+            let name = long_names(b, &[id]);
+            left.iter().position(|o| long_names(b, &[*o]) == name).map(|k| left.remove(k))
+        })
+        .collect();
+    // The last column of a state space, B over D, stays the last one whatever the order.
+    if sheet_kind(&long_names(b, new)) == Some("state space")
+        && let Some(last @ None) = out.last_mut()
+        && left.last() == old.last()
+    {
+        *last = left.pop();
+    }
+    let mut left = left.into_iter();
+    for partner in out.iter_mut().filter(|p| p.is_none()) {
+        *partner = left.next();
+    }
+    out
+}
+
 impl Project {
     /// Replaces the earlier run of an IIR filter (`outputs`) with the run that `report` describes, by the role of
     /// each column: a filtered column takes the new values where it stands, whatever happens to the sheets of the
-    /// filter; each of those is matched with the old sheet of its kind, column by column after the long name. A
+    /// filter; while these have the same columns as before, each column takes its values where it stood, whatever
+    /// it is called now ([`pairs_by_place`]), and otherwise the sheets are matched by kind ([`pairs_by_kind`]). A
     /// sheet or column that was deleted is made again, one that is no longer asked for goes. Returns the columns
     /// that hold the results, the filtered ones first; `None` (and nothing changed) when the filtered columns of
     /// the earlier run are not all there or their number changed.
     pub(crate) fn replace_iir_run(&mut self, outputs: &[ColumnId], report: &mut Report) -> Option<Vec<ColumnId>> {
         let book = report.book;
         let b = self.workbook(book)?;
-        let sheet_of = |id: ColumnId| b.sheets.iter().position(|s| s.column(id).is_some());
         let filter_new: Vec<usize> = report.more_sheets.clone();
         let main_new: Vec<ColumnId> = report
             .new_columns
             .iter()
             .copied()
-            .filter(|id| sheet_of(*id).is_some_and(|i| !filter_new.contains(&i)))
+            .filter(|id| sheet_of(b, *id).is_some_and(|i| !filter_new.contains(&i)))
             .collect();
-        let main_sheet = sheet_of(*outputs.first()?)?;
+        let main_sheet = sheet_of(b, *outputs.first()?)?;
         let main_old: Vec<ColumnId> =
-            outputs.iter().copied().take_while(|id| sheet_of(*id) == Some(main_sheet)).collect();
+            outputs.iter().copied().take_while(|id| sheet_of(b, *id) == Some(main_sheet)).collect();
         if main_old.len() != main_new.len() {
             return None;
         }
-        // The sheets of the earlier run's filter and their columns that are still there.
-        let mut old_sheets: Vec<(usize, Vec<ColumnId>)> = Vec::new();
-        for &id in &outputs[main_old.len()..] {
-            let Some(i) = sheet_of(id) else { continue };
-            match old_sheets.iter_mut().find(|(at, _)| *at == i) {
-                Some((_, ids)) => ids.push(id),
-                None => old_sheets.push((i, vec![id])),
-            }
-        }
-        let long_names = |at: usize, ids: &[ColumnId]| -> Vec<String> {
-            ids.iter().filter_map(|id| b.sheets[at].column(*id)).map(|c| c.long_name.clone()).collect()
-        };
-        let new_ids = |at: usize| b.sheets[at].columns.iter().map(|c| c.id).collect::<Vec<_>>();
-        // Pairs of sheets of the same kind, in order.
-        let mut free: Vec<Option<&(usize, Vec<ColumnId>)>> = old_sheets.iter().map(Some).collect();
-        let plan: Vec<(Vec<ColumnId>, Option<(usize, Vec<ColumnId>)>)> = filter_new
-            .iter()
-            .map(|&at| {
-                let new = new_ids(at);
-                let kind = sheet_kind(&long_names(at, &new));
-                let old = free
-                    .iter_mut()
-                    .find(|o| o.is_some_and(|(i, ids)| sheet_kind(&long_names(*i, ids)) == kind))
-                    .and_then(Option::take);
-                (new, old.cloned())
-            })
-            .collect();
-        let mut stale: Vec<ColumnId> = free.into_iter().flatten().flat_map(|(_, ids)| ids.clone()).collect();
+        let old = &outputs[main_old.len()..];
+        let new: Vec<Vec<ColumnId>> =
+            filter_new.iter().map(|&at| b.sheets[at].columns.iter().map(|c| c.id).collect()).collect();
+        let pairs = pairs_by_place(b, old, &new).unwrap_or_else(|| pairs_by_kind(b, old, &new, main_old.len()));
+        let kept: Vec<ColumnId> = pairs.iter().flatten().flat_map(|(_, p)| p.iter().flatten().copied()).collect();
+        let stale: Vec<ColumnId> =
+            old.iter().copied().filter(|id| sheet_of(b, *id).is_some() && !kept.contains(id)).collect();
 
         for (old, new) in main_old.iter().zip(&main_new) {
             self.take_over(*old, *new);
         }
         let mut result = main_old;
         let mut used: Vec<ColumnId> = main_new.iter().copied().filter(|id| !result.contains(id)).collect();
-        for (new, old) in plan {
-            let Some((at, old_ids)) = old else {
+        for (new, pair) in new.into_iter().zip(pairs) {
+            let Some((at, partners)) = pair else {
                 result.extend(new);
                 continue;
             };
-            let mut left = old_ids;
             // Where the next column that the sheet does not have yet goes.
-            let mut next = None;
-            for id in new {
-                let ws = &self.workbook(book)?.sheets[at];
-                let name = self.column(id)?.long_name.clone();
-                if let Some(k) = left.iter().position(|o| ws.column(*o).is_some_and(|c| c.long_name == name)) {
-                    let old = left.remove(k);
-                    next = ws.column_index(old).map(|i| i + 1);
+            let mut next = 0;
+            for (id, partner) in new.into_iter().zip(partners) {
+                // The copy in the sheet of the new run goes with the rest of that sheet.
+                used.push(id);
+                if let Some(old) = partner {
+                    next = self.workbook(book)?.sheets[at].column_index(old).map_or(next, |i| i + 1);
                     self.take_over(old, id);
-                    used.push(id);
                     result.push(old);
                 } else {
                     let mut column = self.column(id)?.clone();
                     let ws = &mut self.workbook_mut(book)?.sheets[at];
                     column.short_name = ws.next_short_name();
-                    let i = next.unwrap_or(0).min(ws.columns.len());
+                    let i = next.min(ws.columns.len());
                     ws.columns.insert(i, column);
-                    next = Some(i + 1);
-                    // The copy in the sheet of the new run goes with the rest of that sheet.
-                    used.push(id);
+                    next = i + 1;
                     result.push(id);
                 }
             }
-            stale.extend(left);
         }
         // The new filtered columns and sheets that were copied into old ones go; so do old sheets with nothing left.
         let added: Vec<usize> = report.new_sheet.iter().chain(&report.more_sheets).copied().collect();
@@ -400,9 +490,14 @@ impl Project {
 
 pub(super) fn run_fir(spec: &FirSpec, inputs: &[Input], beside: &mut Vec<NewColumn>) -> Result<(), AnalysisError> {
     for inp in inputs {
-        let y = signal_values(inp.ys(), &inp.short)?;
+        let y = inp.signal()?;
         let fs = 1.0 / auto_interval(inp.xs());
-        let filter = spec.design(Some(fs)).map_err(|e| error(e, "FIR filter"))?;
+        let filter = spec.design(Some(fs)).map_err(|e| match e {
+            calc::FilterError::BadFrequency(text) if spec.unit == FreqUnit::Hz && spec.sample_frequency.is_none() => {
+                AnalysisError::BadOption(format!("FIR filter: {text}; {}", taken_frequency(inp.xs())))
+            }
+            e => error(e, "FIR filter"),
+        })?;
         let out = filter.apply(&y, spec.forward_backward).map_err(|e| error(e, &inp.short))?;
         let fs_used = spec.sample_frequency.unwrap_or(fs);
         let design = match (spec.method, spec.order) {
@@ -834,7 +929,7 @@ mod tests {
 
     #[test]
     fn a_frequency_over_the_automatic_nyquist_says_where_it_is_from() {
-        let (mut p, y) = gappy(vec![1.0]);
+        let (mut p, y) = gappy(vec![1.0; 2]);
         let tool = Tool::IirFilter(IirSpec { cutoff: Some(10.0), ..IirSpec::default() });
         let e = p.analyze(&req(y, tool)).unwrap_err().to_string();
         assert!(e.contains("the sample frequency 1 Hz is 1 / the X step"), "{e}");
@@ -865,5 +960,128 @@ mod tests {
             calc::iir_filter(2, &[0.2, 0.4], calc::FilterResponse::BandPass, calc::IirMethod::Butterworth, 1.0, 80.0);
         near(old.numeric(r.new_columns[0]).unwrap(), &calc::sosfiltfilt(&f.unwrap().sos, v).unwrap(), 1e-12);
         assert_ne!(old.numeric(r.new_columns[0]).unwrap(), p.numeric(r.new_columns[0]).unwrap());
+    }
+
+    fn column_names(p: &Project, book: crate::WindowId, i: usize) -> Vec<(ColumnId, String)> {
+        p.workbook(book).unwrap().sheets[i].columns.iter().map(|c| (c.id, c.long_name.clone())).collect()
+    }
+
+    #[test]
+    fn a_renamed_column_of_a_filter_sheet_stays_the_column_it_was() {
+        let (mut p, book, y, out) = plotted(all_forms());
+        let sos = column_names(&p, book, 1);
+        let zpk = column_names(&p, book, 2);
+        let pole = zpk[3].0;
+        p.plot_columns(crate::template::Template::Line, &[pole]).unwrap();
+        p.column_mut(pole).unwrap().long_name = "Butterworth poles".into();
+        p.column_mut(sos[0].0).unwrap().long_name = "first b".into();
+        let data = sos.iter().map(|(id, _)| *id).collect();
+        let apply = Tool::IirApply(IirApplySpec { data, ..Default::default() });
+        let a = p.analyze_linked(&req(y, apply), &OutputTarget::NextToInput, RecalcMode::Auto).unwrap();
+        change_input(&mut p, y);
+        assert_eq!((column_names(&p, book, 1), column_names(&p, book, 2)), (sos.clone(), zpk.clone()));
+        near(p.numeric(a.new_columns[0]).unwrap(), p.numeric(out).unwrap(), 1e-13);
+
+        // Every column of the sheet renamed, and a new order that widens the state space.
+        for (id, _) in &sos {
+            p.column_mut(*id).unwrap().long_name = "mine".into();
+        }
+        let state = column_names(&p, book, 3);
+        p.column_mut(state[1].0).unwrap().long_name = "second".into();
+        p.column_mut(state[4].0).unwrap().long_name = "input".into();
+        let before = p.clone();
+        let tool = crate::analysis_link::LinkTool::IirFilter(IirSpec { order: Some(6), ..all_forms() });
+        p.set_operation_tool(0, tool).unwrap();
+        assert!(p.update_analysis_links(&before).is_empty());
+        assert_eq!(column_names(&p, book, 1), sos);
+        let now = column_names(&p, book, 3);
+        assert_eq!((now[1].0, now[6].0), (state[1].0, state[4].0));
+        near(p.numeric(a.new_columns[0]).unwrap(), p.numeric(out).unwrap(), 1e-13);
+    }
+
+    #[test]
+    fn a_deleted_sheet_does_not_hand_its_filter_to_the_next_one() {
+        for order in [4, 6] {
+            let (mut p, book, y) = wave();
+            let x = (0..60).map(|i| 0.5 * i as f64).collect();
+            p.add_column(book, 0, Designation::X, ColumnData::numeric(x)).unwrap();
+            let v = p.numeric(y).unwrap().to_vec();
+            let fast = p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap();
+            let outputs = calc::IirOutputs { sos: true, state_space: true, ..Default::default() };
+            let spec = IirSpec { outputs, ..all_forms() };
+            let run = Request { columns: vec![y, fast], rows: RowRange::All, tool: Tool::IirFilter(spec.clone()) };
+            let r = p.analyze_linked(&run, &OutputTarget::NextToInput, RecalcMode::Auto).unwrap();
+            // SOS and state space of the first filter, then of the second.
+            let second = column_names(&p, book, 3);
+            assert_eq!(second[0].1, "b0");
+            let data = second.iter().map(|(id, _)| *id).collect();
+            let apply = Tool::IirApply(IirApplySpec { data, ..Default::default() });
+            let a = p.analyze_linked(&req(fast, apply), &OutputTarget::NextToInput, RecalcMode::Auto).unwrap();
+            p.workbook_mut(book).unwrap().sheets.remove(1);
+            let old = p.numeric(a.new_columns[0]).unwrap().to_vec();
+            let before = p.clone();
+            let tool = crate::analysis_link::LinkTool::IirFilter(IirSpec { order: Some(order), ..spec });
+            p.set_operation_tool(0, tool).unwrap();
+            let problems = p.update_analysis_links(&before);
+            let applied = p.numeric(a.new_columns[0]).unwrap();
+            if order == 4 {
+                // The same columns as before: each sheet keeps its filter.
+                assert!(problems.is_empty(), "{problems:?}");
+                assert_eq!(column_names(&p, book, 2), second);
+                near(applied, p.numeric(r.new_columns[1]).unwrap(), 1e-13);
+            } else {
+                // Which sheet is left cannot be told: it goes, and the applied filter keeps its values and says
+                // so when it runs again.
+                near(applied, &old, 0.0);
+                assert!(second.iter().all(|(id, _)| p.column(*id).is_none()));
+                let link = p.analysis_link_of(a.new_columns[0]).unwrap();
+                let e = p.recalculate_analysis(link).unwrap_err().to_string();
+                assert!(e.contains("no column"), "{e}");
+                assert_eq!(p.workbook(book).unwrap().sheets.len(), 5);
+            }
+        }
+    }
+
+    #[test]
+    fn a_window_without_recalculate_drops_its_sheets_after_the_filtered_column_was_deleted() {
+        for output in [OutputTarget::NextToInput, OutputTarget::NewSheet] {
+            let (mut p, book, y) = wave();
+            let outputs = calc::IirOutputs { sos: true, zpk: true, ..Default::default() };
+            let run = req(y, Tool::IirFilter(IirSpec { outputs, ..all_forms() }));
+            let (_, ids) = p.analyze_linked_into(None, &run, &output, RecalcMode::None).unwrap();
+            for s in &mut p.workbook_mut(book).unwrap().sheets {
+                s.columns.retain(|c| c.long_name != "Signal IIR filtered");
+            }
+            p.analyze_linked_into(Some(&ids), &run, &output, RecalcMode::None).unwrap();
+            let names = sheet_names(&p, book);
+            assert_eq!(names.iter().filter(|n| n.starts_with("SOS")).count(), 1, "{names:?}");
+            assert_eq!(names.iter().filter(|n| n.starts_with("ZPK")).count(), 1, "{names:?}");
+            let left: Vec<String> = ids.iter().filter_map(|c| p.column(*c)).map(|c| c.long_name.clone()).collect();
+            assert!(left.len() <= 1, "nothing of the old sheets stays: {left:?} {names:?}");
+        }
+    }
+
+    #[test]
+    fn a_refusal_names_the_row_of_the_worksheet() {
+        let mut v = vec![1.0; 60];
+        v[24] = f64::NAN;
+        let (mut p, y) = gappy(v);
+        for tool in both() {
+            let run = Request { columns: vec![y], rows: RowRange::Rows(11, 50), tool };
+            let e = p.analyze(&run).unwrap_err().to_string();
+            assert!(e.contains("the first in row 25"), "{e}");
+        }
+    }
+
+    #[test]
+    fn one_row_says_that_it_gives_no_x_step() {
+        let (mut p, y) = gappy(vec![1.0]);
+        for tool in [
+            Tool::IirFilter(IirSpec { order: Some(4), cutoff: Some(10.0), ..IirSpec::default() }),
+            Tool::FirFilter(FirSpec { order: Some(4), cutoff: Some(10.0), ..FirSpec::default() }),
+        ] {
+            let e = p.analyze(&req(y, tool)).unwrap_err().to_string();
+            assert!(e.contains("no X step") && e.contains("give the sample frequency"), "{e}");
+        }
     }
 }

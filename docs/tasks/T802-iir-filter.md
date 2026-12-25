@@ -44,7 +44,8 @@ IIR Filter Algorithm, the IIR Filter tutorial) and their pictures:
   (6 columns, or 7 with the gain) or a numerator and a denominator, from any sheet; on the command line also from
   another file. A filter that is not stable is applied one way with a note.
 - Forward-backward filtering whose ends are larger than the signal (many or sharp sections) is said in a note.
-- A recalculation or a second run of the window keeps the filtered column and the sheets in place.
+- A recalculation or a second run of the window keeps the filtered column and the sheets in place, also when their
+  columns were renamed. With several inputs, a deleted sheet and another shape of the sheets, they are made anew.
 - An odd order for band pass or band stop is an error; before, order n made a filter with 2n poles.
 - Files saved before keep their results: a run without the new mark `origin_rules` is repeated with the old rules.
 - Decimation runs the FIR filter at factor times step = 0.5 with order 30.

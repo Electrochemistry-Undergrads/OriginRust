@@ -115,9 +115,8 @@ published formulas and worked examples and checked with independent maths. The l
 [task index](docs/tasks/README.md). T762 to T765 belong to `claude/admiring-keller-x39lkp`, T749 and T754 to T757 to
 `claude/admiring-cray-k6hgak`.
 
-State on 2026-12-25: 18 of the 45 are merged into the branch (T770, T772 to T775, T779 to T788, T799 to T801). T776, T778, T789,
-T790, T797, T802, T808 and T811 are built and reviewed on local branches of that session, not pushed; their last checks are not done.
-The other 19 (T771, T777, T791 to T796, T798, T803 to T807, T809, T810, T812 to T814) are not started.
+State on 2026-12-25: 25 of the 45 are merged into the branch (T770, T772 to T776, T778 to T790, T797, T799 to T801, T808 and T811);
+T802 is built and in its last fixes. The rest follows; the status of each is in the task index.
 
 ## Comparisons with Origin, 2026-12-23 and 2026-12-24 (branch `origin-pool`)
 

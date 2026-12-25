@@ -93,15 +93,18 @@ fn number_column(name: &str, table: &str, units: &str, designation: Designation,
     }
 }
 
-/// The censoring values of a list such as `0, 2`, each with its number where it is one.
+/// The censoring values of a list such as `0, 2`, each with its number where it is one. A text with a comma may also
+/// be one value (`lost, moved`), so the whole text is taken along with its parts.
 pub(super) fn censoring_values(list: &str) -> Result<Vec<(String, Option<f64>)>, AnalysisError> {
+    let whole = list.contains(',').then_some(list);
     let values: Vec<(String, Option<f64>)> = list
         .split(',')
+        .chain(whole)
         .map(str::trim)
         .filter(|v| !v.is_empty())
         .map(|v| (v.to_string(), v.parse::<f64>().ok()))
         .collect();
-    if values.is_empty() {
+    if list.split(',').all(|v| v.trim().is_empty()) {
         return Err(AnalysisError::BadOption("give the value of the censor column that marks a censored case".into()));
     }
     Ok(values)
@@ -310,15 +313,24 @@ pub(super) fn run(
             notes.push("Pairwise comparisons need three or more groups; none was made.".into());
         } else if tests.is_empty() {
             notes.push("Pairwise comparisons need at least one of the tests of groups; none was made.".into());
+        } else if cases.len() > MAX_COMPARED_LEVELS {
+            notes.push(format!(
+                "Pairwise comparisons are made for at most {MAX_COMPARED_LEVELS} groups; with {} none was made.",
+                cases.len()
+            ));
         } else {
             for a in 0..cases.len() {
                 for b in a + 1..cases.len() {
                     let (ga, gb) = (&cases[a], &cases[b]);
-                    // Without an event at which both groups are still at risk there is nothing to compare.
+                    // There is nothing to compare without an event at which both groups are still at risk and not
+                    // every case at risk fails (which can happen only at the largest time).
                     let last = |t: &[f64]| t.iter().copied().fold(f64::NEG_INFINITY, f64::max);
                     let both = last(&ga.1).min(last(&gb.1));
-                    let informative =
-                        [ga, gb].iter().any(|g| g.1.iter().zip(&g.2).any(|(&t, &c)| !c && t >= 0.0 && t <= both));
+                    let end = last(&ga.1).max(last(&gb.1));
+                    let survivor = [ga, gb].iter().any(|g| g.1.iter().zip(&g.2).any(|(&t, &c)| c && t == end));
+                    let informative = [ga, gb].iter().any(|g| {
+                        g.1.iter().zip(&g.2).any(|(&t, &c)| !c && t >= 0.0 && t <= both && (t < end || survivor))
+                    });
                     let groups = [(ga.1.clone(), ga.2.clone()), (gb.1.clone(), gb.2.clone())];
                     let mut values = Vec::new();
                     for (t, _) in &tests {
@@ -784,6 +796,49 @@ mod tests {
             .analyze(&Request { columns: vec![t, c, g], rows: RowRange::Rows(1, 6), tool: Tool::KaplanMeier(two) })
             .unwrap();
         assert!(r.notes.iter().any(|n| n.contains("three or more groups")), "{:?}", r.notes);
+    }
+
+    #[test]
+    fn a_censoring_text_with_a_comma_is_still_one_value() {
+        let mut p = Project::new();
+        let book = p.add_workbook("km");
+        let t = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0, 2.0, 3.0, 4.0])).unwrap();
+        let text = ["lost, moved", "dead", "lost, moved", "dead"].map(str::to_string).to_vec();
+        let c = p.add_column(book, 0, Designation::Y, ColumnData::text(text)).unwrap();
+        let spec = KaplanMeierSpec { censor: "lost, moved".into(), curve: false, ..Default::default() };
+        let r = p.analyze(&request(vec![t, c], spec)).unwrap();
+        let v = &r.table.unwrap().rows[0].1;
+        assert_eq!((v[1], v[2]), (2.0, 2.0), "events and censored cases");
+    }
+
+    #[test]
+    fn pairs_without_variance_are_missing_and_many_groups_are_not_paired() {
+        // Groups 1 and 2 fail entirely at time 5: there is nothing to compare.
+        let mut p = Project::new();
+        let book = p.add_workbook("km");
+        let time = vec![5.0, 5.0, 5.0, 5.0, 9.0, 8.0];
+        let t = p.add_column(book, 0, Designation::Y, ColumnData::numeric(time)).unwrap();
+        let c = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0; 6])).unwrap();
+        let group = vec![1.0, 1.0, 2.0, 2.0, 3.0, 3.0];
+        let g = p.add_column(book, 0, Designation::Y, ColumnData::numeric(group)).unwrap();
+        let spec =
+            KaplanMeierSpec { censor: "0".into(), log_rank: true, pairwise: true, curve: false, ..Default::default() };
+        let r = p.analyze(&request(vec![t, c, g], spec.clone())).unwrap();
+        assert!(!r.notes.iter().any(|n| n.contains("chi-square -0")), "{:?}", r.notes);
+        let sheet = &p.workbook(r.book).unwrap().sheets[r.new_sheet.unwrap()];
+        let chi = sheet.columns.iter().find(|c| c.long_name == "Log-rank Chi-Square").unwrap().numeric().unwrap();
+        assert!(chi[0].is_nan() && chi[1] > 0.0, "{chi:?}");
+        // One group more than are compared pair by pair.
+        let n = MAX_COMPARED_LEVELS + 1;
+        let time = (1..=n).map(|i| i as f64).collect();
+        let t = p.add_column(book, 0, Designation::Y, ColumnData::numeric(time)).unwrap();
+        let c = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0; n])).unwrap();
+        let group = (1..=n).map(|i| i as f64).collect();
+        let g = p.add_column(book, 0, Designation::Y, ColumnData::numeric(group)).unwrap();
+        let r = p.analyze(&request(vec![t, c, g], spec)).unwrap();
+        assert!(r.notes.iter().any(|n| n.contains("at most 64 groups")), "{:?}", r.notes);
+        let sheet = &p.workbook(r.book).unwrap().sheets[r.new_sheet.unwrap()];
+        assert!(!sheet.columns.iter().any(|c| c.comments == "Pairwise Comparisons"));
     }
 
     #[test]

@@ -119,6 +119,21 @@ mod tests {
 
     /// Times 3, 5, 8, 12, 15+, 21, 30+, 34, 40+, 55 (+ censored), against scipy (`docs/tasks/T797-survival-roc.md`):
     /// the maximum by Nelder-Mead, the covariance from a finite-difference Hessian of the log-likelihood.
+    /// Failures tied at 5 and three cases censored at 10 still have one maximum; the reference is scipy's root of the
+    /// profile score.
+    #[test]
+    fn tied_failures_with_later_censored_cases_have_an_estimate() {
+        let t = [5.0, 5.0, 10.0, 10.0, 10.0];
+        let c = [false, false, true, true, true];
+        let f = weibull_fit(&t, &c, 95.0).unwrap();
+        near(f.weibull_shape.value, 1.7321906250362313, 1e-9);
+        near(f.weibull_scale.value, 14.044563555876572, 1e-9);
+        assert!(f.intercept.se.is_finite() && f.scale.se > 0.0);
+        // Nothing outlasts the failures: no maximum.
+        let none = weibull_fit(&[3.0, 5.0, 5.0], &[true, false, false], 95.0);
+        assert_eq!(none, Err(LifeError::NoSpread));
+    }
+
     #[test]
     fn matches_a_scipy_fit() {
         let t = [3.0, 5.0, 8.0, 12.0, 15.0, 21.0, 30.0, 34.0, 40.0, 55.0];

@@ -1765,7 +1765,9 @@ are left out; "Positive v.s. High" (default) or "Positive v.s. Low" sets which e
   Among equal ones the larger sum of the two, then the higher cut-off. "Optimal cut-point on the curve"
   (`--mark-cutpoint`) marks it on the graph with a red symbol and adds its columns to the sheet. Checked by eye
   against the tutorial's ROC picture: its two red points are those of this rule, not Youden's. Origin 2016's
-  report has no cut-point (19.5).
+  report has no cut-point (19.5). Where all test values are equal the curve is the diagonal and no cut-off
+  separates the cases: the best cut-off, sensitivity and specificity are missing, a note says why, and nothing is
+  marked.
 - Threshold method (T797): "Interpolation of data points" (default) or "Speed Mode" (`--speed`), whose cut-offs
   are the 101 bounds of 100 equal intervals between the smallest and largest value (the published dialog page;
   not measured), a case being positive at or above a bound (at or below it for "Low"), after the start (0, 0).
@@ -1922,7 +1924,8 @@ Statistics > Survival Analysis > Kaplan-Meier Estimator... (`dialogs/multivariat
 
 The chosen columns are the time, the censor column and, optionally, a grouping column (numbers or text), in that order.
 A case is censored where its censor cell equals the censoring value (default 1; numbers compare by value, text as text),
-or one of several values separated by commas (T797, Origin's "Censoring Value(s)", as in its tutorial with 0 and 2);
+or one of several values separated by commas (T797, Origin's "Censoring Value(s)", as in its tutorial with 0 and 2;
+a text cell equal to the whole entry, commas included, counts too);
 rows with a missing time, censor or group cell are left out. Options: censoring value, confidence level (default 95 %),
 quartiles, mean, the three tests, a graph and the confidence limits in it. Result sheet `KaplanMeier1` follows Origin's tables (20.1), the title of each in the comment row of its columns and the
 group in the units row: Group, Total, Events, Censored, Percent Censored ("Summary of Event and Censored Values"); per
@@ -1949,7 +1952,9 @@ their own (titles as Origin's; `1 - S` from -0.02 to 1.02); where `S` is 0 the l
 comparisons" (`--pairwise`, three or more groups and at least one test) runs each chosen test on every pair of
 groups, using the two groups' cases only, and writes "Group 1", "Group 2" and per test a chi-square and a
 probability; no correction for the number of comparisons is made (Origin's page names none), which a note says.
-A pair with no event while both groups are at risk has missing values. How Origin computes pairs is not measured.
+A pair with no event while both groups are at risk, or whose only such events take every case at risk (all fail at
+the same largest time), has no variance and has missing values. Above 64 groups (as for the pairwise comparison of
+means) none is made and a note says so. How Origin computes pairs is not measured.
 The tutorial's report was recomputed from the 30 cases read off its picture (scratch only; numbers in the brief).
 
 ### 20.3 Fixtures and tolerances
@@ -1974,7 +1979,8 @@ titles and the cut of the graph in `report_tables_and_unclamped_limits_follow_or
 Statistics > Survival Analysis > Weibull Fit... (`Tool::WeibullFit`, `argos analyze weibull-fit --y TIME,CENSOR
 [--censor 1] [--confidence 95] [--covariance] [--hazard] [--no-survival] [--frequency]`, numerics
 `argos_calc::weibullfit`). The distribution is `S(t) = exp(-(t / a)^b)` (no location), fitted by maximum likelihood
-to right-censored times; times must be above 0; rows with a missing time or censor cell are left out. Report: total,
+to right-censored times; times must be above 0; rows with a missing time or censor cell are left out. It needs two
+events; events all at one time are enough when a case is censored later, and are refused otherwise (no maximum). Report: total,
 events, censored, percent censored (a fraction); "Analysis of parameter estimates" with DF, Estimate, Standard Error
 and limits for Intercept (`mu = ln a`), Scale (`s = 1 / b`), Weibull Scale (`a`) and Weibull Shape (`b`); the
 log-likelihood. Relations read off the tutorial's printed table and used here: limits of the intercept
@@ -2989,7 +2995,8 @@ masked censor cells and missing times leave the case out). The distribution is f
 censoring (a failure adds `ln f(t)`, a censored case `ln S(t)`): the exponential mean is `sum t / r` (`r` failures);
 the Weibull shape solves the profile equation `sum t^k ln t / sum t^k - 1/k - mean ln t over the failures = 0` (scale
 `(sum t^k / r)^(1/k)`); the normal and lognormal (on `ln t`) parameters come from Newton's method on the score. The
-exponential needs one failure, the others two with different times; times must be above 0 except for the normal.
+exponential needs one failure, the others two with different times (for the Weibull, T797, two failures at one time are
+enough when a case is censored later); times must be above 0 except for the normal.
 
 The result sheet `LifeDistN` has one row (N, Failures, Censored, Parameter 1 and 2 (Weibull shape and scale, log mean
 and log SD, the exponential mean, or mean and SD), Log-likelihood, AIC, Mean, Median) and the graph data. Four new

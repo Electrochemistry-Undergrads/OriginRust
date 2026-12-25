@@ -182,7 +182,9 @@ pub fn fit_right_censored(times: &[f64], censored: &[bool], dist: LifeDist) -> R
     if r < need {
         return Err(LifeError::TooFewFailures(r));
     }
-    if dist != LifeDist::Exponential && fails.iter().all(|v| *v == fails[0]) {
+    // Tied failures leave no estimate, except for the Weibull distribution with a case that outlasts them.
+    let outlasted = dist == LifeDist::Weibull && t.iter().any(|v| *v > fails[0]);
+    if dist != LifeDist::Exponential && !outlasted && fails.iter().all(|v| *v == fails[0]) {
         return Err(LifeError::NoSpread);
     }
     let rf = r as f64;

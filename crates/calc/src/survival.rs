@@ -373,7 +373,11 @@ pub fn rank_test(groups: &[(Vec<f64>, Vec<bool>)], test: RankTest) -> Result<Ran
     let kept: Vec<usize> = (0..m).filter(|&i| least > 0.0 && eigen.eigenvalues[i] > least).collect();
     let chi_square = match if kept.len() == m { cov.try_inverse() } else { None } {
         Some(inv) => (diff.transpose() * inv * &diff)[(0, 0)],
-        None => kept.iter().map(|&i| eigen.eigenvectors.column(i).dot(&diff).powi(2) / eigen.eigenvalues[i]).sum(),
+        None => {
+            let sum: f64 =
+                kept.iter().map(|&i| eigen.eigenvectors.column(i).dot(&diff).powi(2) / eigen.eigenvalues[i]).sum();
+            sum + 0.0 // an empty sum is -0.0
+        }
     };
     let df = if kept.is_empty() { m } else { kept.len() };
     let p = ChiSquared::new(df as f64).expect("df").sf(chi_square);
@@ -388,8 +392,6 @@ mod tests {
         assert!((a - b).abs() < 1e-12, "{a} vs {b}");
     }
 
-    /// Hand worked: times 2, 3 (censored), 4, 4, 6 (censored): at 2: 1 - 1/5 = 0.8; at 4: n = 3, two events,
-    /// S = 0.8 * (1 - 2/3) = 4/15.
     /// T797: an event and a censored case tied at the largest time. The areas after the three events are 1.25, 0.5
     /// and 0, so the sum is 1.25^2 / 12 + 0.5^2 / 6, and the factor 3 / 2 applies.
     #[test]
@@ -398,6 +400,8 @@ mod tests {
         assert!((km.mean_se - ((1.25f64 * 1.25 / 12.0 + 0.25 / 6.0) * 1.5).sqrt()).abs() < 1e-15, "{}", km.mean_se);
     }
 
+    /// Hand worked: times 2, 3 (censored), 4, 4, 6 (censored): at 2: 1 - 1/5 = 0.8; at 4: n = 3, two events,
+    /// S = 0.8 * (1 - 2/3) = 4/15.
     #[test]
     fn product_limit_with_a_censored_case_and_a_tie() {
         let km = kaplan_meier(&[2.0, 3.0, 4.0, 4.0, 6.0], &[false, true, false, false, true], 95.0).unwrap();
@@ -437,6 +441,13 @@ mod tests {
         for q in &q[1..] {
             assert_eq!((q.estimate, q.lower, q.upper), (None, None, None), "{}", q.percent);
         }
+    }
+
+    #[test]
+    fn a_test_without_variance_gives_zero_without_a_sign() {
+        let g = (vec![5.0, 5.0], vec![false, false]);
+        let r = rank_test(&[g.clone(), g], RankTest::LogRank).unwrap();
+        assert_eq!(r.chi_square.to_bits(), 0.0f64.to_bits());
     }
 
     #[test]

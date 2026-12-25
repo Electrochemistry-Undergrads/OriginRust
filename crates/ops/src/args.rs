@@ -4880,7 +4880,7 @@ pub enum AnalyzeTool {
         /// The chosen tests for every pair of three or more groups (not corrected for multiplicity).
         #[arg(long)]
         pairwise: bool,
-        /// Do not make the graph.
+        /// Do not make the survival graph.
         #[arg(long)]
         no_graph: bool,
     },

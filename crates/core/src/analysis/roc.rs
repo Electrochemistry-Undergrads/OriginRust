@@ -163,7 +163,12 @@ pub(super) fn run(
         };
         let r =
             calc::roc(&v, &s, &options).map_err(|e| AnalysisError::BadOption(format!("{}: {e}", column_label(c))))?;
-        let best = r.points[r.best];
+        // With one distinct value the curve has its two ends only: no cut-off separates the cases.
+        let tied = r.points.len() == 2;
+        let mut best = r.points[r.best];
+        if tied {
+            best = calc::RocPoint { cutoff: f64::NAN, sensitivity: f64::NAN, specificity: f64::NAN };
+        }
         table.push_row(
             column_label(c),
             vec![
@@ -185,9 +190,19 @@ pub(super) fn run(
                 u
             },
         );
+        let cut_point = if tied {
+            "no best cut-off, because all test values are equal".to_string()
+        } else {
+            format!(
+                "best cut-off {} (sensitivity {}, specificity {})",
+                num(best.cutoff),
+                num(best.sensitivity),
+                num(best.specificity)
+            )
+        };
         notes.push(format!(
             "{}: area under the curve {} (standard error {}, {}% confidence interval {} to {}), {} positive and {} negative cases; \
-             best cut-off {} (sensitivity {}, specificity {}).",
+             {cut_point}.",
             column_label(c),
             num(r.auc),
             num(r.se),
@@ -196,9 +211,6 @@ pub(super) fn run(
             num(r.ucl),
             r.n_positive,
             r.n_negative,
-            num(best.cutoff),
-            num(best.sensitivity),
-            num(best.specificity),
         ));
         curves.push((column_label(c), r));
     }
@@ -239,8 +251,9 @@ pub(super) fn run(
     on_sheet.push(number_column("Reference Y", "Diagonal", Designation::Y, vec![0.0, 1.0]));
     plots.push(GraphPlot { x, y: x + 1, kind: PlotKind::Line, label: "Reference".into(), line_of: None });
     let mut look = super::dist::Look::default();
-    if spec.mark_cut_point {
-        let best: Vec<calc::RocPoint> = curves.iter().map(|(_, r)| r.points[r.best]).collect();
+    if spec.mark_cut_point && curves.iter().any(|(_, r)| r.points.len() > 2) {
+        let best: Vec<calc::RocPoint> =
+            curves.iter().filter(|(_, r)| r.points.len() > 2).map(|(_, r)| r.points[r.best]).collect();
         let x = on_sheet.len();
         let fpr = best.iter().map(|p| 1.0 - p.specificity).collect();
         let tpr = best.iter().map(|p| p.sensitivity).collect();
@@ -315,6 +328,23 @@ mod tests {
         );
         let g = p.graph(r.new_graph.unwrap()).unwrap();
         assert_eq!(g.layers[0].plots.len(), 2, "the curve and the diagonal");
+    }
+
+    #[test]
+    fn equal_test_values_have_no_best_cut_off() {
+        let mut p = Project::new();
+        let book = p.add_workbook("roc");
+        let a = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0; 4])).unwrap();
+        let state = vec![1.0, 1.0, 0.0, 0.0];
+        let b = p.add_column(book, 0, Designation::Y, ColumnData::numeric(state)).unwrap();
+        for speed in [false, true] {
+            let spec = RocSpec { speed, mark_cut_point: true, ..Default::default() };
+            let r = p.analyze(&request(vec![a, b], spec)).unwrap();
+            let v = &r.table.unwrap().rows[0].1;
+            assert_eq!(v[2], 0.5);
+            assert!(v[8].is_nan() && v[9].is_nan() && v[10].is_nan(), "{v:?}");
+            assert!(r.notes.iter().any(|n| n.contains("all test values are equal")), "{:?}", r.notes);
+        }
     }
 
     #[test]

@@ -2842,10 +2842,75 @@ fn exponential_smoothing_forecast_runs_from_the_command_line() {
     assert!(ok && out.contains("damped (phi 0.9)"), "{err} {out}");
     let (ok, _, err) = argos(&["analyze", "forecast", file, "--y", "v", "--model", "simple", "--damped"]);
     assert!(!ok && err.contains("damping factor"), "{err}");
+    let (ok, _, err) = argos(&["analyze", "forecast", file, "--y", "v", "--confidence", "150"]);
+    assert!(!ok && err.contains("between 0 and 100 % (got 150)"), "{err}");
     // The automatic model (T513).
     let (ok, out, err) =
         argos(&["analyze", "forecast", file, "--y", "v", "--model", "auto", "--period", "4", "--no-graph"]);
     assert!(ok && out.contains("(chosen by AIC)") && out.contains("models by AIC"), "{err} {out}");
+    // T776: Origin's initial states and constants.
+    let run = |more: &[&str]| argos(&[&["analyze", "forecast", file, "--y", "v", "--no-graph"], more].concat());
+    let (ok, out, err) = run(&["--model", "simple", "--constants", "0.5", "--init-points", "4"]);
+    assert!(ok && out.contains("from the first 4 values") && out.contains("MAPE"), "{err} {out}");
+    let (ok, out, err) = run(&["--model", "simple", "--arima-constants"]);
+    assert!(ok && out.contains("from the optimal ARIMA model alpha ="), "{err} {out}");
+    let (ok, _, err) = run(&["--model", "additive", "--period", "4", "--arima-constants"]);
+    assert!(!ok && err.contains("simple smoothing and Holt's"), "{err}");
+    let (ok, _, err) = run(&["--model", "auto", "--period", "4", "--arima-constants"]);
+    assert!(!ok && err.contains("not for a model chosen automatically"), "{err}");
+    for initial in ["regression", "detrended"] {
+        let c = ["--model", "additive", "--period", "4", "--constants", "0.2,0.1,0.3", "--initial", initial];
+        let (ok, out, err) = run(&c);
+        assert!(ok && out.contains("Initial states from"), "{err} {out}");
+    }
+    let (ok, _, err) = run(&["--model", "holt", "--initial", "detrended"]);
+    assert!(!ok && err.contains("a model with a season"), "{err}");
+}
+
+/// A number of forecasts that no memory holds is refused by every time series tool (T776).
+#[test]
+fn absurd_numbers_of_forecasts_are_refused() {
+    let dir = scratch("ts-horizon");
+    let path = dir.join("ts.csv");
+    let rows: String = (0..16).map(|i| format!("{i},{}\n", 10 + i + 3 * (i % 2))).collect();
+    std::fs::write(&path, format!("t,v\n{rows}")).unwrap();
+    let file = path.to_str().unwrap();
+    for h in ["100001", "10000000000000", "18446744073709551615"] {
+        for tool in [
+            &["trend-analysis"][..],
+            &["moving-average"],
+            &["decompose", "--period", "2"],
+            &["forecast", "--model", "holt"],
+            &["arima"],
+        ] {
+            let (ok, _, err) = argos(&[&["analyze", tool[0], file, "--y", "v", "--horizon", h], &tool[1..]].concat());
+            assert!(!ok && err.contains("at most 100000 steps"), "{tool:?} {h}: {err}");
+        }
+    }
+}
+
+/// Trend analysis and moving average smoothing (spec `statistics.md` sections 57 and 58, T776).
+#[test]
+fn trend_analysis_and_moving_averages_run_from_the_command_line() {
+    let dir = scratch("timeseries");
+    let path = dir.join("ts.csv");
+    let text: String = (0..12).map(|i| format!("{},{}\n", 2000 + i, 100.0 * 1.1f64.powi(i))).collect();
+    std::fs::write(&path, format!("year,v\n{text}")).unwrap();
+    let file = path.to_str().unwrap();
+    let (ok, out, err) =
+        argos(&["analyze", "trend-analysis", file, "--y", "v", "--model", "exponential", "--horizon", "2"]);
+    assert!(ok, "{err}");
+    // An exact curve: B1 = 1.1, no error.
+    assert!(out.contains("* 1.1^t") && out.contains("MSD 0;") && out.contains("TrendAnalysis1"), "{out}");
+    assert!(out.contains("The fit is exact, so each standard error is 0"), "{out}");
+    let (ok, out, err) = argos(&["analyze", "trend-analysis", file, "--y", "v", "--model", "quadratic", "--no-graph"]);
+    assert!(ok && out.contains("quadratic trend y ="), "{err} {out}");
+    let (ok, out, err) = argos(&["analyze", "moving-average", file, "--y", "v", "--length", "4", "--horizon", "3"]);
+    assert!(ok && out.contains("moving average of 4 values") && out.contains("MASmooth1"), "{err} {out}");
+    let (ok, out, err) = argos(&["analyze", "moving-average", file, "--y", "v", "--centre", "--no-graph"]);
+    assert!(ok && out.contains("moving average of 3 values, centred"), "{err} {out}");
+    let (ok, _, err) = argos(&["analyze", "moving-average", file, "--y", "v", "--length", "12"]);
+    assert!(!ok && err.contains("at least 13"), "{err}");
 }
 
 /// Stationarity tests (spec `statistics.md` section 41, T372).
@@ -2901,10 +2966,31 @@ fn seasonal_decomposition_runs_from_the_command_line() {
     let (ok, out, err) = argos(&["analyze", "decompose", file, "--y", "v", "--period", "4"]);
     assert!(ok, "{err}");
     assert!(
-        out.contains("additive decomposition with period 4; seasonal indices from -2 to 1")
+        out.contains("additive decomposition with period 4; trend 2.5 + 0.5 t")
+            && out.contains("seasonal indices from -2 to 1; MAPE 0 %, MAD 0, MSD 0.")
+            && out.contains("v, Slope")
             && out.contains("Decompose1"),
         "{out}"
     );
+    // T776: the classical method, a season without a trend and forecasts.
+    let (ok, out, err) = argos(&["analyze", "decompose", file, "--y", "v", "--period", "4", "--method", "classical"]);
+    assert!(ok && out.contains("additive decomposition with period 4; seasonal indices from -2 to 1"), "{err} {out}");
+    let (ok, out, err) = argos(&[
+        "analyze",
+        "decompose",
+        file,
+        "--y",
+        "v",
+        "--period",
+        "4",
+        "--seasonal-only",
+        "--horizon",
+        "3",
+        "--no-graph",
+    ]);
+    assert!(ok && out.contains("no trend, mean 6.75") && out.contains("3 forecast(s)"), "{err} {out}");
+    let (ok, _, err) = argos(&["analyze", "decompose", file, "--y", "v", "--period", "4", "--stl", "--horizon", "3"]);
+    assert!(!ok && err.contains("method line"), "{err}");
     let (ok, out, err) =
         argos(&["analyze", "decompose", file, "--y", "v", "--period", "4", "--model", "multiplicative", "--no-graph"]);
     assert!(ok && out.contains("multiplicative decomposition"), "{err} {out}");
@@ -4374,4 +4460,25 @@ fn rowttest_writes_one_test_per_row() {
     assert!(!ok && err.contains("first group with --y"), "{err}");
     let (ok, _, err) = argos(&["analyze", "rowttest", file, "--y", "c1,c2", "--second", "t1,t2", "--show", "q"]);
     assert!(!ok && err.contains("unknown output"), "{err}");
+}
+
+/// An exact season prints no rounding noise where the index is 0 (T776).
+#[test]
+fn an_exact_season_prints_no_rounding_noise() {
+    let dir = scratch("decompose-exact");
+    let path = dir.join("season.csv");
+    let mut text = String::from("t,v\n");
+    for i in 0..24 {
+        let v = 100.0 + 3.0 * f64::from(i) + 10.0 * (std::f64::consts::TAU * f64::from(i) / 12.0).sin();
+        text.push_str(&format!("{i},{v}\n"));
+    }
+    std::fs::write(&path, text).unwrap();
+    let file = path.to_str().unwrap();
+    for method in [&[][..], &["--method", "classical"], &["--stl"]] {
+        let mut args = vec!["analyze", "decompose", file, "--y", "v", "--period", "12", "--no-graph"];
+        args.extend(method);
+        let (ok, out, err) = argos(&args);
+        assert!(ok, "{err}");
+        assert!(!out.contains("e-1"), "{method:?} {out}");
+    }
 }

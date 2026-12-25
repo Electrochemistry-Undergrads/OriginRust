@@ -4551,9 +4551,65 @@ pub enum AnalyzeTool {
         /// Level of the prediction intervals, in percent.
         #[arg(long, default_value_t = 95.0)]
         confidence: f64,
-        /// Initial states: heuristic (from the first values) or estimated (least squares).
-        #[arg(long, default_value = "heuristic", value_parser = ["heuristic", "estimated"])]
+        /// Initial states: heuristic (from the first values; Origin's "Averaging First Period" for a season), estimated
+        /// (least squares), regression (all values over time; for a season Origin's "Intercept Difference between
+        /// Groups") or detrended (a season's "Fitting Detrended Data").
+        #[arg(long, default_value = "heuristic", value_parser = ["heuristic", "estimated", "regression", "detrended"])]
         initial: String,
+        /// Take the initial states from the first K values only: their mean (simple) or their regression over time
+        /// (Origin's "Number of Points to Initialize"; implies --initial regression).
+        #[arg(long, value_name = "K")]
+        init_points: Option<usize>,
+        /// Take the smoothing constants from the best ARIMA model instead of least squares of the one-step forecasts,
+        /// after Origin's "Optimal ARIMA": ARIMA(0,1,1) by unconditional least squares (simple) or ARIMA(0,2,2) by its
+        /// exact likelihood (holt without a damped trend). Origin's own search can stop a little earlier.
+        #[arg(long, conflicts_with = "constants")]
+        arima_constants: bool,
+        /// Update the season against the level after the value (new, as Origin) or before it (old, as statsmodels).
+        #[arg(long, default_value = "new", value_parser = ["new", "old"])]
+        season_level: String,
+        /// Draw the smoothed values instead of the one-step forecasts.
+        #[arg(long)]
+        plot_smoothed: bool,
+        /// Do not make the graph.
+        #[arg(long)]
+        no_graph: bool,
+    },
+    /// Trend analysis: a line, a parabola, exponential growth or a logistic curve through each --y column over its rows
+    /// (t = 1, 2, ...), with MAPE, MAD and MSD, forecasts and a graph.
+    TrendAnalysis {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// linear, quadratic, exponential (y = B0 B1^t) or logistic (y = 1 / (B0 + B1 B2^t)).
+        #[arg(long, default_value = "linear", value_parser = ["linear", "quadratic", "exponential", "logistic"])]
+        model: String,
+        /// Steps to forecast.
+        #[arg(long, default_value_t = 0)]
+        horizon: usize,
+        /// Do not make the graph.
+        #[arg(long)]
+        no_graph: bool,
+    },
+    /// Moving average smoothing of each --y column, with MAPE, MAD and MSD of the values against the mean of those
+    /// before them, forecasts with limits and a graph.
+    MovingAverage {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// Values per average.
+        #[arg(long, default_value_t = 3)]
+        length: usize,
+        /// Put each average at the centre of its values instead of at the last of them.
+        #[arg(long)]
+        centre: bool,
+        /// Steps to forecast.
+        #[arg(long, default_value_t = 0)]
+        horizon: usize,
+        /// Level of the limits around the forecasts, in percent.
+        #[arg(long, default_value_t = 95.0)]
+        confidence: f64,
+        /// Draw the one-step forecasts instead of the averages.
+        #[arg(long)]
+        plot_fits: bool,
         /// Do not make the graph.
         #[arg(long)]
         no_graph: bool,
@@ -4579,8 +4635,8 @@ pub enum AnalyzeTool {
         #[arg(long, conflicts_with = "kpss_lags")]
         kpss_auto: bool,
     },
-    /// Seasonal decomposition: trend (centred moving average), seasonal indices and residual of each --y column,
-    /// additive or multiplicative, with graphs.
+    /// Seasonal decomposition of each --y column, additive or multiplicative: a straight trend line, the median index
+    /// of each season and the residual, with MAPE, MAD and MSD, forecasts and graphs (as Origin's app).
     Decompose {
         #[command(flatten)]
         target: TargetArgs,
@@ -4590,7 +4646,17 @@ pub enum AnalyzeTool {
         /// additive or multiplicative.
         #[arg(long, default_value = "additive")]
         model: String,
-        /// Decompose by STL (loess) instead of moving averages (additive).
+        /// line (a trend line and medians per season, as Origin) or classical (the centred moving average as the trend
+        /// and means per season).
+        #[arg(long, default_value = "line", value_parser = ["line", "classical"])]
+        method: String,
+        /// No trend, only a season about the mean (method line).
+        #[arg(long)]
+        seasonal_only: bool,
+        /// Steps to forecast (method line).
+        #[arg(long, default_value_t = 0)]
+        horizon: usize,
+        /// Decompose by STL (loess) instead (additive).
         #[arg(long)]
         stl: bool,
         /// The STL seasonal smoother's length (odd, at least 3).

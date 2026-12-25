@@ -1078,6 +1078,7 @@ pub struct AnalysisDialog {
     anova3: super::stats3_options::Anova3State,
     /// The added tables of the one-way and two-way ANOVA, and the input form of the one-way (T773).
     anova: super::anova_options::AnovaState,
+    rank: super::rank_options::RankState,
     xyz: super::xyz_options::XyzState,
     rm: super::rm_options::RmState,
     discfreq: DiscreteFreqSpec,
@@ -1705,6 +1706,7 @@ impl AnalysisDialog {
             super::rm_options::RmState::new(kind == AnalysisKind::RmAnova2, &chosen, sheet_columns.len())
         };
         let anova = super::anova_options::AnovaState::new(sheet, &columns);
+        let rank = super::rank_options::RankState::new(kind, sheet, &columns);
         let row_ttest = super::row_ttest::RowTTestState::new(
             &columns.iter().filter_map(|id| sheet_columns.iter().position(|(c, _)| c == id)).collect::<Vec<_>>(),
         );
@@ -1809,6 +1811,7 @@ impl AnalysisDialog {
             row_ttest,
             anova3,
             anova,
+            rank,
             xyz,
             rm,
             discfreq: Default::default(),
@@ -2799,6 +2802,7 @@ impl AnalysisDialog {
                 tail: self.stats.tail,
                 exact: self.stats.exact,
                 alpha: self.stats.alpha,
+                indexed: self.rank.indexed,
             }),
             AnalysisKind::SignedRank | AnalysisKind::SignedRankPaired => Tool::SignedRank(SignedRankSpec {
                 kind: if self.stats.paired {
@@ -2810,18 +2814,33 @@ impl AnalysisDialog {
                 exact: self.stats.decide_exact,
                 alpha: self.stats.alpha,
             }),
-            AnalysisKind::KruskalWallis => Tool::KruskalWallis(KruskalWallisSpec { alpha: self.stats.alpha }),
+            AnalysisKind::KruskalWallis => Tool::KruskalWallis(KruskalWallisSpec {
+                alpha: self.stats.alpha,
+                indexed: self.rank.indexed,
+                comparisons: self.rank.comparisons(),
+            }),
             AnalysisKind::RowStatistics => Tool::RowStatistics(self.stats.rows),
             AnalysisKind::RowTTest => Tool::RowTTest(self.row_ttest.spec(false)),
             AnalysisKind::RowTTestPaired => Tool::RowTTest(self.row_ttest.spec(true)),
             AnalysisKind::Grubbs => Tool::Grubbs(OutlierSpec { alpha: self.stats.alpha }),
             AnalysisKind::Dixon => Tool::Dixon(OutlierSpec { alpha: self.stats.alpha }),
             AnalysisKind::SignTest => Tool::SignTest(SignTestSpec { tail: self.stats.tail, alpha: self.stats.alpha }),
-            AnalysisKind::KsTwoSample => {
-                Tool::KsTwoSample(KsTwoSampleSpec { tail: self.stats.tail, alpha: self.stats.alpha })
-            }
-            AnalysisKind::MedianTest => Tool::MedianTest(MedianTestSpec { alpha: self.stats.alpha }),
-            AnalysisKind::Friedman => Tool::Friedman(FriedmanSpec { alpha: self.stats.alpha }),
+            AnalysisKind::KsTwoSample => Tool::KsTwoSample(KsTwoSampleSpec {
+                tail: self.stats.tail,
+                alpha: self.stats.alpha,
+                indexed: self.rank.indexed,
+            }),
+            AnalysisKind::MedianTest => Tool::MedianTest(MedianTestSpec {
+                alpha: self.stats.alpha,
+                indexed: self.rank.indexed,
+                comparisons: self.rank.comparisons(),
+            }),
+            AnalysisKind::Friedman => Tool::Friedman(FriedmanSpec {
+                alpha: self.stats.alpha,
+                indexed: self.rank.indexed,
+                comparisons: self.rank.comparisons(),
+                nemenyi: self.rank.nemenyi(),
+            }),
             AnalysisKind::Correlation => Tool::Correlation(CorrelationSpec {
                 pearson: self.stats.pearson,
                 spearman: self.stats.spearman,
@@ -2841,6 +2860,19 @@ impl AnalysisDialog {
         }
     }
 
+    /// Whether this is a nonparametric test window set to indexed input.
+    fn indexed_rank(&self) -> bool {
+        self.rank.indexed
+            && matches!(
+                self.kind,
+                AnalysisKind::MannWhitney
+                    | AnalysisKind::KsTwoSample
+                    | AnalysisKind::KruskalWallis
+                    | AnalysisKind::MedianTest
+                    | AnalysisKind::Friedman
+            )
+    }
+
     fn request(&self) -> Result<Request, String> {
         let rows = self.row_range();
         let tool = self.tool()?;
@@ -2853,6 +2885,8 @@ impl AnalysisDialog {
             }
         } else if self.kind == AnalysisKind::Anova && self.anova.indexed {
             self.anova.picked(&self.sheet_columns)?
+        } else if self.indexed_rank() {
+            self.rank.picked(self.kind, &self.sheet_columns)?
         } else if self.kind == AnalysisKind::Anova3 {
             self.anova3.picked(&self.sheet_columns)?
         } else if self.kind == AnalysisKind::XyzArea {
@@ -3733,10 +3767,14 @@ impl AnalysisDialog {
             }
             AnalysisKind::Crosstab => self.stats.cross.ui(ui, &self.sheet_columns, &mut self.stats.alpha),
             AnalysisKind::MannWhitney => {
+                self.rank.input_form(ui, self.kind, &self.sheet_columns);
+                if self.rank.indexed && self.row_mode == RowMode::XRange {
+                    self.row_mode = RowMode::All;
+                }
+                let indexed = self.indexed_rank();
                 let st = &mut self.stats;
-                ui.label("Needs exactly two columns (two independent samples).");
                 ui.horizontal(|ui| {
-                    ui.label("Alternative (first column)");
+                    ui.label(if indexed { "Alternative (first group)" } else { "Alternative (first column)" });
                     ui.radio_value(&mut st.tail, Tail::Two, "Differs");
                     ui.radio_value(&mut st.tail, Tail::Upper, "Larger");
                     ui.radio_value(&mut st.tail, Tail::Lower, "Smaller");
@@ -3776,21 +3814,30 @@ impl AnalysisDialog {
                 });
             }
             AnalysisKind::KruskalWallis | AnalysisKind::MedianTest | AnalysisKind::Friedman => {
+                self.rank.input_form(ui, self.kind, &self.sheet_columns);
+                if self.rank.indexed && self.row_mode == RowMode::XRange {
+                    self.row_mode = RowMode::All;
+                }
                 let st = &mut self.stats;
-                ui.label(match self.kind {
-                    AnalysisKind::Friedman => "Every chosen column is a treatment, every row a block.",
-                    _ => "Every chosen column is a group.",
-                });
                 ui.horizontal(|ui| {
                     ui.label("Significance level");
                     ui.add(DragValue::new(&mut st.alpha).speed(0.001).range(0.0001..=0.5));
                 });
+                self.rank.comparisons_box(ui, self.kind);
             }
             AnalysisKind::SignTest | AnalysisKind::KsTwoSample => {
+                if self.kind == AnalysisKind::KsTwoSample {
+                    self.rank.input_form(ui, self.kind, &self.sheet_columns);
+                    if self.rank.indexed && self.row_mode == RowMode::XRange {
+                        self.row_mode = RowMode::All;
+                    }
+                } else {
+                    ui.label("Needs exactly two columns.");
+                }
+                let indexed = self.indexed_rank();
                 let st = &mut self.stats;
-                ui.label("Needs exactly two columns.");
                 ui.horizontal(|ui| {
-                    ui.label("Alternative (first column)");
+                    ui.label(if indexed { "Alternative (first group)" } else { "Alternative (first column)" });
                     ui.radio_value(&mut st.tail, Tail::Two, "Two-tailed");
                     ui.radio_value(&mut st.tail, Tail::Upper, "F(x) > G(y)");
                     ui.radio_value(&mut st.tail, Tail::Lower, "F(x) < G(y)");
@@ -4202,7 +4249,7 @@ impl AnalysisDialog {
             AnalysisKind::Anova3 => "Three-way analysis of variance with type III sums of squares",
             AnalysisKind::RmAnova1 => "One-way analysis of variance of repeated measurements of the same subjects",
             AnalysisKind::RmAnova2 => {
-                "Two-way analysis of variance of repeated measurements, both factors within subjects"
+                "Two-way analysis of variance of repeated measurements, one or both factors repeated"
             }
             AnalysisKind::PartialCorr => {
                 "Partial correlation coefficients of the input columns, controlling for other columns"
@@ -4395,7 +4442,9 @@ impl AnalysisDialog {
             AnalysisKind::PartialCorr => "The partial correlations, p-values and degrees of freedom in a new sheet",
             AnalysisKind::MannWhitney => "Ranks, U, Z and the p-values in a new sheet",
             AnalysisKind::SignedRank | AnalysisKind::SignedRankPaired => "Both p-values in a new sheet",
-            AnalysisKind::KruskalWallis => "Mean ranks, the chi-square statistic and its p-value in a new sheet",
+            AnalysisKind::KruskalWallis => {
+                "Mean ranks, the chi-square statistic and its p-value, with the ticked comparisons, in a new sheet"
+            }
             AnalysisKind::RowStatistics => "New columns behind the last chosen column",
             AnalysisKind::RowTTest | AnalysisKind::RowTTestPaired => "New columns at the end of the sheet",
             AnalysisKind::Grubbs | AnalysisKind::Dixon => {
@@ -4405,9 +4454,11 @@ impl AnalysisDialog {
                 "The counts or distance, the statistic and the p-value in a new sheet"
             }
             AnalysisKind::MedianTest => {
-                "Counts around the median, the chi-square statistic and its p-value in a new sheet"
+                "Counts around the median, the chi-square statistic and its p-value, with the ticked comparisons, in a new sheet"
             }
-            AnalysisKind::Friedman => "Mean ranks, the chi-square statistic and its p-value in a new sheet",
+            AnalysisKind::Friedman => {
+                "Mean ranks, the chi-square statistic and its p-value, with the ticked comparisons, in a new sheet"
+            }
             AnalysisKind::DistFit => {
                 "Parameters, log-likelihood, AIC, BIC and the Kolmogorov-Smirnov and Anderson-Darling statistics in a new sheet"
             }
@@ -4636,6 +4687,7 @@ impl AnalysisDialog {
         if self.kind == AnalysisKind::Anova {
             self.anova.pick(sheet, &columns);
         }
+        self.rank.pick(self.kind, sheet, &columns);
         if matches!(self.kind, AnalysisKind::RowTTest | AnalysisKind::RowTTestPaired) {
             let chosen: Vec<usize> =
                 columns.iter().filter_map(|id| self.sheet_columns.iter().position(|(c, _)| c == id)).collect();
@@ -4915,6 +4967,7 @@ impl AnalysisDialog {
                 | AnalysisKind::RowTTest
                 | AnalysisKind::RowTTestPaired
         ) || (self.kind == AnalysisKind::Anova && self.anova.indexed)
+            || self.indexed_rank()
         {
             return;
         }

@@ -33,6 +33,7 @@ use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::cmp::Ordering;
 
+pub use argos_calc::PAdjust;
 pub use argos_calc::VarianceDivisor;
 pub use argos_calc::{
     AlsOptions, Apodization, BaselineStat, ChainBaseline, ChainOptions, CrossingIndex, FindMethod, FindOptions,
@@ -856,20 +857,37 @@ impl Default for ThreeWayAnovaSpec {
     }
 }
 
+/// Which pairs of cells the two-way means comparisons list (the "Interaction Comparison Type" of Origin's dialog).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum RmCellComparison {
+    /// The levels of B within each level of A.
+    BWithinA,
+    /// The levels of A within each level of B.
+    AWithinB,
+    #[default]
+    Both,
+}
+
 /// What [`Tool::RmAnova`] does (Origin's One-Way and Two-Way Repeated Measures ANOVA) on indexed data: the chosen
 /// columns are the level column(s) (one for the one-way design, factor A and factor B for the two-way design), the
-/// data and the subject of each row, in this order. Every subject needs one number in every cell. The Raw layout,
-/// the plots and the Output tab of Origin's dialogs are not built.
+/// data and the subject of each row, in this order. Every subject needs one number in every cell (with a
+/// between-subjects factor: in every level of the repeated one). The Raw layout, the plots and the Output tab of
+/// Origin's dialogs are not built.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RmAnovaSpec {
     /// Two repeated factors (columns A, B, data, subject) instead of one (factor, data, subject).
     pub two_way: bool,
     /// The A*B interaction of the two-way design (Origin's "Interactions" box, off by default).
     pub interaction: bool,
+    /// The factor of the two-way design that is not repeated (its "Repeat" box unticked): [`RmTerm::A`] or
+    /// [`RmTerm::B`]. None: both are repeated.
+    pub between: Option<RmTerm>,
     /// Descriptive statistics of the levels of A, of B (two-way) and of the A*B cells (two-way, with the interaction).
     pub descriptive: Vec<RmTerm>,
-    /// Means comparison methods of the one-way design (the eight of Origin's dialog, Dunnett among them).
+    /// Means comparison methods (the eight of Origin's dialog; Dunnett only in the one-way design).
     pub comparisons: Vec<MeansComparison>,
+    /// The pairs of cells the two-way comparisons list when the interaction is in the model.
+    pub cell_comparison: RmCellComparison,
     /// Dunnett's control level, counted from 0 in the order the levels first appear in the data; ignored by the
     /// other methods.
     pub control: usize,
@@ -885,12 +903,31 @@ impl RmAnovaSpec {
         RmAnovaSpec {
             two_way,
             interaction: false,
+            between: None,
+            cell_comparison: RmCellComparison::Both,
             descriptive: if two_way { vec![RmTerm::A, RmTerm::B] } else { vec![RmTerm::A] },
             comparisons: if two_way { Vec::new() } else { vec![MeansComparison::Tukey] },
             control: 0,
             comparison_alpha: 0.05,
             alpha: 0.05,
         }
+    }
+}
+
+/// The pairwise comparisons after a rank test (Origin's "Multiple Comparisons" group).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RankComparisons {
+    /// Run Dunn's test.
+    pub dunn: bool,
+    /// The adjustment of Dunn's p-values for the number of pairs.
+    pub adjust: PAdjust,
+    /// The significance level of the comparisons.
+    pub alpha: f64,
+}
+
+impl Default for RankComparisons {
+    fn default() -> Self {
+        RankComparisons { dunn: false, adjust: PAdjust::Bonferroni, alpha: 0.05 }
     }
 }
 
@@ -902,11 +939,14 @@ pub struct MannWhitneySpec {
     /// Exact p-value (permutation distribution of the rank sum) instead of the normal approximation.
     pub exact: bool,
     pub alpha: f64,
+    /// Indexed input: two chosen columns, the group of each row (text or numbers) and the data. The groups are taken
+    /// in the order they first appear; there must be two.
+    pub indexed: bool,
 }
 
 impl Default for MannWhitneySpec {
     fn default() -> Self {
-        MannWhitneySpec { tail: Tail::Two, exact: false, alpha: 0.05 }
+        MannWhitneySpec { tail: Tail::Two, exact: false, alpha: 0.05, indexed: false }
     }
 }
 
@@ -941,11 +981,15 @@ impl Default for SignedRankSpec {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct KruskalWallisSpec {
     pub alpha: f64,
+    /// Indexed input: two chosen columns, the group of each row and the data.
+    pub indexed: bool,
+    /// Dunn's test of all pairs.
+    pub comparisons: RankComparisons,
 }
 
 impl Default for KruskalWallisSpec {
     fn default() -> Self {
-        KruskalWallisSpec { alpha: 0.05 }
+        KruskalWallisSpec { alpha: 0.05, indexed: false, comparisons: RankComparisons::default() }
     }
 }
 
@@ -1077,11 +1121,13 @@ impl Default for SignTestSpec {
 pub struct KsTwoSampleSpec {
     pub tail: Tail,
     pub alpha: f64,
+    /// Indexed input, as [`MannWhitneySpec::indexed`].
+    pub indexed: bool,
 }
 
 impl Default for KsTwoSampleSpec {
     fn default() -> Self {
-        KsTwoSampleSpec { tail: Tail::Two, alpha: 0.05 }
+        KsTwoSampleSpec { tail: Tail::Two, alpha: 0.05, indexed: false }
     }
 }
 
@@ -1089,11 +1135,15 @@ impl Default for KsTwoSampleSpec {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MedianTestSpec {
     pub alpha: f64,
+    /// Indexed input: two chosen columns, the group of each row and the data.
+    pub indexed: bool,
+    /// Dunn's test of all pairs, on the ranks of all numbers together.
+    pub comparisons: RankComparisons,
 }
 
 impl Default for MedianTestSpec {
     fn default() -> Self {
-        MedianTestSpec { alpha: 0.05 }
+        MedianTestSpec { alpha: 0.05, indexed: false, comparisons: RankComparisons::default() }
     }
 }
 
@@ -1101,11 +1151,18 @@ impl Default for MedianTestSpec {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct FriedmanSpec {
     pub alpha: f64,
+    /// Indexed input: three chosen columns, the treatment of each row, the data and the subject (block); the design
+    /// must be balanced.
+    pub indexed: bool,
+    /// Dunn's test of all pairs of treatments.
+    pub comparisons: RankComparisons,
+    /// The Wilcoxon-Nemenyi-McDonald-Thompson test, at the level of `comparisons`.
+    pub nemenyi: bool,
 }
 
 impl Default for FriedmanSpec {
     fn default() -> Self {
-        FriedmanSpec { alpha: 0.05 }
+        FriedmanSpec { alpha: 0.05, indexed: false, comparisons: RankComparisons::default(), nemenyi: false }
     }
 }
 
@@ -1363,6 +1420,18 @@ pub enum Tool {
 }
 
 impl Tool {
+    /// For a nonparametric test that reads indexed data (a factor column and a data column), how to name it.
+    fn indexed_rank_test(&self) -> Option<&'static str> {
+        match self {
+            Tool::MannWhitney(s) if s.indexed => Some("the Mann-Whitney test"),
+            Tool::KsTwoSample(s) if s.indexed => Some("the Kolmogorov-Smirnov test"),
+            Tool::KruskalWallis(s) if s.indexed => Some("the Kruskal-Wallis ANOVA"),
+            Tool::MedianTest(s) if s.indexed => Some("the median test"),
+            Tool::Friedman(s) if s.indexed => Some("the Friedman ANOVA"),
+            _ => None,
+        }
+    }
+
     /// The name used for the undo step and for result sheets.
     pub fn name(&self) -> &'static str {
         match self {
@@ -2166,6 +2235,16 @@ fn comparison_source(
 ) -> Option<crate::compplot::ComparisonSource> {
     use crate::compplot::{ComparisonGroup, ComparisonKind, ComparisonSource, StepDown};
     let (kind, alpha, step_down) = match tool {
+        // The comparisons of the rank tests are plotted as the one-way ANOVA's are: the report names its pairs alike.
+        Tool::KruskalWallis(KruskalWallisSpec { comparisons, .. })
+        | Tool::MedianTest(MedianTestSpec { comparisons, .. })
+            if comparisons.dunn =>
+        {
+            (ComparisonKind::OneWayAnova, comparisons.alpha, None)
+        }
+        Tool::Friedman(spec) if spec.comparisons.dunn || spec.nemenyi => {
+            (ComparisonKind::OneWayAnova, spec.comparisons.alpha, None)
+        }
         Tool::Anova(spec) if spec.comparison.is_some() => {
             let step_down = match spec.comparison.filter(|_| spec.equal_variance) {
                 Some(MeansComparison::HolmBonferroni) => Some(StepDown::Bonferroni),
@@ -3028,9 +3107,11 @@ mod power;
 mod power_curve;
 mod qpcr;
 mod quantreg;
+mod rank_extras;
 mod rarechart;
 mod reducegroup;
 mod rmanova;
+mod rmmixed;
 mod roc;
 mod row_ttest;
 mod simsurface;
@@ -3262,7 +3343,24 @@ impl Project {
         let mut rows_left_out = 0;
         let own_columns = match &request.tool {
             Tool::Anova(spec) if spec.indexed => {
-                (inputs, rows_left_out) = anova_extras::indexed_groups(sheet, &request.columns, request.rows)?;
+                (inputs, rows_left_out) =
+                    anova_extras::indexed_groups(sheet, &request.columns, request.rows, "the one-way ANOVA")?;
+                true
+            }
+            tool if tool.indexed_rank_test().is_some() => {
+                let what = tool.indexed_rank_test().unwrap_or_default();
+                if matches!(tool, Tool::Friedman(_)) {
+                    inputs = rank_extras::indexed_blocks(sheet, &request.columns, request.rows)?;
+                } else {
+                    (inputs, rows_left_out) =
+                        anova_extras::indexed_groups(sheet, &request.columns, request.rows, what)?;
+                    if matches!(tool, Tool::MannWhitney(_) | Tool::KsTwoSample(_)) && inputs.len() != 2 {
+                        return Err(AnalysisError::BadOption(format!(
+                            "{what} needs exactly two groups, the factor column has {}",
+                            inputs.len()
+                        )));
+                    }
+                }
                 true
             }
             _ => own_columns,

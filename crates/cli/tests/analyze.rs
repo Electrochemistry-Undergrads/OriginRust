@@ -1263,6 +1263,76 @@ fn anova2_runs_on_indexed_and_raw_data_and_reports_origins_sums_of_squares() {
     assert!(!ok && err.contains("one level of factor A"), "{err}");
 }
 
+/// T791: indexed input and Dunn's and Nemenyi comparisons. The mileage table and its chi-square 12.59645, p 0.0056 are
+/// those of OriginLab's tutorial "Non-parametric Statistics Overview".
+#[test]
+fn the_rank_tests_take_indexed_data_and_compare_pairs() {
+    let dir = scratch("rank-comparisons");
+    let groups: [(&str, &[f64]); 4] = [
+        ("GMC", &[26.1, 28.4, 24.3, 26.2, 27.8, 30.6, 28.1]),
+        ("Infiniti", &[32.2, 34.3, 29.5, 35.6, 32.5, 30.2]),
+        ("Saab", &[24.5, 23.5, 26.4, 27.1, 29.9]),
+        ("Kia", &[28.4, 34.2, 29.5, 32.2]),
+    ];
+    let mut text = String::from("maker,mpg\n");
+    for (name, values) in groups {
+        for v in values {
+            text.push_str(&format!("{name},{v}\n"));
+        }
+    }
+    let path = dir.join("cars.csv");
+    std::fs::write(&path, text).unwrap();
+    let file = path.to_str().unwrap();
+
+    let (ok, out, err) =
+        argos(&["analyze", "kruskal", file, "--indexed", "--y", "maker,mpg", "--dunn", "--adjust", "holm"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("chi-square(3) = 12.6") && out.contains("p = 0.005596"), "{out}");
+    assert!(out.contains("Dunn's test of the 6 pairs (p-values adjusted by Holm)"), "{out}");
+    // Infiniti minus GMC: mean rank difference 10.05, Holm p 0.02688.
+    assert!(out.contains("Infiniti GMC: mean rank difference 10.05, p = 0.02688, significant"), "{out}");
+    let figure = dir.join("pairs.svg");
+    let plot = ["--comparison-plot", figure.to_str().unwrap()];
+    let args = ["analyze", "kruskal", file, "--indexed", "--y", "maker,mpg", "--dunn", plot[0], plot[1]];
+    let (ok, _, err) = argos(&args);
+    assert!(ok, "{err}");
+    assert!(std::fs::read_to_string(&figure).unwrap().contains("Infiniti"));
+    let (ok, _, err) = argos(&["analyze", "kruskal", file, "--indexed", "--y", "maker,mpg", plot[0], plot[1]]);
+    assert!(!ok && err.contains("--dunn"), "{err}");
+    let (ok, out, err) = argos(&["analyze", "mediantest", file, "--indexed", "--y", "maker,mpg", "--dunn"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("adjusted by Bonferroni") && out.contains("p = 0.03226"), "{out}");
+    let (ok, _, err) = argos(&["analyze", "mannwhitney", file, "--indexed", "--y", "maker,mpg"]);
+    assert!(!ok && err.contains("exactly two groups") && err.contains("has 4"), "{err}");
+    let (ok, _, err) = argos(&["analyze", "kruskal", file, "--indexed", "--y", "maker,mpg", "--adjust", "holm"]);
+    assert!(!ok && err.contains("--dunn"), "{err}");
+    let (ok, _, err) = argos(&["analyze", "kruskal", file, "--y", "mpg,mpg", "--comparison-alpha", "0.1"]);
+    assert!(!ok && err.contains("--dunn"), "{err}");
+
+    let mut text = String::from("drug,score,who\n");
+    let blocks = [[31, 27, 24], [31, 28, 18], [45, 29, 46], [21, 18, 48], [42, 36, 24], [32, 17, 40], [29, 29, 29]];
+    for (who, row) in blocks.iter().enumerate() {
+        for (drug, score) in ["a", "b", "c"].iter().zip(row) {
+            text.push_str(&format!("{drug},{score},s{who}\n"));
+        }
+    }
+    let path = dir.join("blocks.csv");
+    std::fs::write(&path, &text).unwrap();
+    let file = path.to_str().unwrap();
+    let args = ["analyze", "friedman", file, "--indexed", "--y", "drug,score,who", "--nemenyi", "--dunn"];
+    let (ok, out, err) = argos(&args);
+    assert!(ok, "{err}");
+    assert!(out.contains("in 7 blocks") && out.contains("Nemenyi test of the 3 pairs"), "{out}");
+    assert!(out.contains("Dunn's test of the 3 pairs"), "{out}");
+    std::fs::write(&path, format!("{text}a,1,extra\n")).unwrap();
+    let (ok, _, err) = argos(&args);
+    assert!(!ok && err.contains("balanced") && err.contains("subject extra has no number for b"), "{err}");
+    // One subject on two rows: what is missing is a second subject, not a second row.
+    std::fs::write(&path, "drug,score,who\na,1,p\nb,2,p\n").unwrap();
+    let (ok, _, err) = argos(&args);
+    assert!(!ok && err.contains("needs at least two subjects"), "{err}");
+}
+
 #[test]
 fn rank_tests_and_correlation_run_from_the_command_line() {
     let dir = scratch("ranks");
@@ -3642,12 +3712,29 @@ fn rmanova_reports_origins_one_way_tables_and_refuses_what_it_cannot_do() {
     assert!(!ok && err.contains("control level"), "{err}");
 
     // Two columns are too few, and the interaction of a one-way design is refused.
+    // A header line with nothing under it is imported as data; the refusal says so.
+    let header = dir.join("header_only.csv");
+    std::fs::write(&header, "level,y,subject\n").unwrap();
+    let (ok, _, err) = argos(&["analyze", "rmanova", header.to_str().unwrap(), "--y", "level,y,subject"]);
+    assert!(!ok && err.contains("only row holds that name as data") && err.contains("no data rows"), "{err}");
+    let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "level,nosuch,subject"]);
+    assert!(!ok && err.contains("'nosuch' was not found") && !err.contains("only row"), "{err}");
     let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "level,y"]);
     assert!(!ok && err.contains("FACTOR,DATA,SUBJECT"), "{err}");
     let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "level,y,subject", "--interaction"]);
     assert!(!ok && err.contains("two-way"), "{err}");
     let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "level,y,subject", "--x-range", "1:3"]);
     assert!(!ok, "{err}");
+    // An option of the two-way design is named even when the columns are counted against the one-way one.
+    let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "a,level,y,subject", "--between", "a"]);
+    assert!(!ok && err.contains("--between belongs to the two-way design"), "{err}");
+
+    // Constant data: no infinite F for the intercept, and the reasons are given.
+    let flat = dir.join("flat.csv");
+    std::fs::write(&flat, "level,y,s\nL1,5,a\nL2,5,a\nL1,5,b\nL2,5,b\nL1,5,c\nL2,5,c\n").unwrap();
+    let (ok, out, err) = argos(&["analyze", "rmanova", flat.to_str().unwrap(), "--y", "level,y,s"]);
+    assert!(ok && !out.contains("inf"), "{out}{err}");
+    assert!(out.contains("no variation between subjects") && out.contains("level: no F"), "{out}");
 }
 
 #[test]
@@ -3678,8 +3765,53 @@ fn rmanova_two_way_has_an_error_term_per_effect() {
     // Without the interaction (Origin's default) there is no A*B row.
     let (ok, out, err) = argos(&["analyze", "rmanova", file, "--y", "a,b,y,s", "--two-way"]);
     assert!(ok && !out.contains("Error(a*b)"), "{out}{err}");
-    let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "a,b,y,s", "--two-way", "--comparison", "tukey"]);
-    assert!(!ok && err.contains("no means comparisons"), "{err}");
+    // Comparisons of each factor and of the cells, and the multivariate tests.
+    let export = dir.join("out.csv");
+    let export_path = export.to_str().unwrap();
+    let (ok, out, err) = argos(&[
+        "analyze",
+        "rmanova",
+        file,
+        "--y",
+        "a,b,y,s",
+        "--two-way",
+        "--interaction",
+        "--comparison",
+        "bonferroni",
+        "--export",
+        export_path,
+    ]);
+    assert!(ok, "{err}");
+    assert!(out.contains("Bonferroni means comparison, b within a"), "{out}");
+    let sheet = std::fs::read_to_string(&export).unwrap();
+    assert!(sheet.contains("Multivariate Tests") && sheet.contains("a*b (Roy's Largest Root)"), "{sheet}");
+    // One factor not repeated: the mixed design. Each subject here has both levels of a, so it is refused.
+    let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "a,b,y,s", "--two-way", "--between", "a"]);
+    assert!(!ok && err.contains("two levels of a"), "{err}");
+    let mixed = dir.join("mixed.csv");
+    let mut text = String::from("a,b,y,s\n");
+    for (s, row) in cells.iter().enumerate() {
+        for (c, v) in row.iter().take(3).enumerate() {
+            text.push_str(&format!("G{},B{},{v},S{}\n", s / 3 + 1, c + 1, s + 1));
+        }
+    }
+    std::fs::write(&mixed, text).unwrap();
+    let mixed = mixed.to_str().unwrap();
+    // A mixed design with both factors repeated: the refusal points to --between.
+    for interaction in [&["--interaction"][..], &[]] {
+        let (ok, _, err) =
+            argos(&[&["analyze", "rmanova", mixed, "--y", "a,b,y,s", "--two-way"], interaction].concat());
+        assert!(!ok && err.contains("only one level of a") && err.contains("--between a"), "{err}");
+    }
+    let run = ["analyze", "rmanova", mixed, "--y", "a,b,y,s", "--two-way", "--between", "a", "--interaction"];
+    let (ok, out, err) = argos(&[&run[..], &["--comparison", "tukey", "--cell-comparison", "a-within-b"]].concat());
+    assert!(ok, "{err}");
+    assert!(out.contains("Two-way mixed-design ANOVA of 6 subjects") && out.contains("Error(b)"), "{out}");
+    assert!(out.contains("Tukey means comparison, a within b") && !out.contains("comparison, b within a"), "{out}");
+    let (ok, _, err) = argos(&[&run[..], &["--comparison", "dunnett"]].concat());
+    assert!(!ok && err.contains("Dunnett"), "{err}");
+    let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "a,b,y,s", "--two-way", "--cell-comparison", "both"]);
+    assert!(!ok && err.contains("--interaction"), "{err}");
     let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "a,y,s", "--two-way"]);
     assert!(!ok && err.contains("FACTOR_A,FACTOR_B,DATA,SUBJECT"), "{err}");
 }

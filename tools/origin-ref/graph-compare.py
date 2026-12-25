@@ -23,6 +23,7 @@ ap.add_argument("--only", default="")
 ap.add_argument("--argos", default=os.path.join(here, "..", "..", "target", "wt-origin-pool", "debug", "argos.exe"))
 a = ap.parse_args()
 D = os.path.abspath(a.dir)
+a.argos = os.path.abspath(a.argos)  # a relative path is not found by CreateProcess
 for s in ("opj", "origin", "argos", "pairs", "sheets", "out"):
     os.makedirs(os.path.join(D, s), exist_ok=True)
 names = sorted(f[: -len(".lines.txt")] for f in os.listdir(os.path.join(D, "scripts")) if f.endswith(".lines.txt"))

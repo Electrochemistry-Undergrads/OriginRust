@@ -192,22 +192,19 @@ pub fn rm_anova_mixed(data: &[Vec<f64>], group: &[usize], interaction: bool) -> 
         .map(|g| (0..d).map(|j| members(g).map(|s| z[(s, j)]).sum::<f64>() / sizes[g] as f64).collect())
         .collect();
     let mut sscp = DMatrix::<f64>::zeros(d, d);
-    for g in 0..k {
-        for s in members(g) {
-            for a in 0..d {
-                for b in 0..d {
-                    sscp[(a, b)] += (z[(s, a)] - group_means[g][a]) * (z[(s, b)] - group_means[g][b]);
-                }
+    for (s, &g) in group.iter().enumerate() {
+        for a in 0..d {
+            for b in 0..d {
+                sscp[(a, b)] += (z[(s, a)] - group_means[g][a]) * (z[(s, b)] - group_means[g][b]);
             }
         }
     }
     let weighted: Vec<f64> = (0..d).map(|j| (0..n).map(|s| z[(s, j)]).sum::<f64>() / nf).collect();
     let mut between_groups = DMatrix::<f64>::zeros(d, d);
-    for g in 0..k {
+    for (mean, &size) in group_means.iter().zip(&sizes) {
         for a in 0..d {
             for b in 0..d {
-                between_groups[(a, b)] +=
-                    sizes[g] as f64 * (group_means[g][a] - weighted[a]) * (group_means[g][b] - weighted[b]);
+                between_groups[(a, b)] += size as f64 * (mean[a] - weighted[a]) * (mean[b] - weighted[b]);
             }
         }
     }

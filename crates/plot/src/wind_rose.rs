@@ -161,6 +161,12 @@ pub(crate) fn compass(layer: &Layer) -> Option<Vec<String>> {
     (labels > 0).then(|| compass_names(labels))
 }
 
+/// How far left of the circle the radius axis stands, in radii: further out than a polar graph's where 16
+/// compass names would lie on it (WNW and WSW; Argos's choice).
+pub(crate) fn axis_offset(layer: &Layer) -> f64 {
+    if compass(layer).is_some_and(|c| c.len() > 8) { 0.32 } else { polar::RADIUS_AXIS_OFFSET }
+}
+
 /// A count as it is, a percent with up to two decimals.
 fn quantity(v: f64, percent: bool) -> String {
     if percent {

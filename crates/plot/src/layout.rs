@@ -1231,7 +1231,7 @@ fn layer_scene(
         polar::draw_angle_axis(out, xa, &xp, geom, m);
         rec(objects, out, start, ObjectKind::XAxis, &[]);
         let start = out.len();
-        polar::draw_radius_axis(out, ya, &yp, geom, m);
+        polar::draw_radius_axis(out, ya, &yp, geom, m, crate::wind_rose::axis_offset(layer));
         rec(objects, out, start, ObjectKind::YAxis, &[]);
         crate::wind_rose::draw_calms(out, project, layer, pds, geom, &xp.labels, m);
         if layer.display.data_on_top {

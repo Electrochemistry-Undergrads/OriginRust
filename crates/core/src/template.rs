@@ -1684,6 +1684,11 @@ fn wind_rose(id: WindowId, name: &str) -> Graph {
     l.x_axis.min = Some(0.0);
     l.x_axis.max = Some(360.0);
     l.x_axis.major_step = Some(45.0);
+    // Argos's choice: the circle a little to the left and a smaller legend beside it, so that many speed bands
+    // leave the compass names free.
+    l.frame.left = 0.19;
+    l.legend.font.size_pt = 12.0;
+    l.legend.position = LegendPosition::ManualTopLeft { x: 1.12, y: -0.12 };
     g
 }
 

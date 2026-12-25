@@ -887,7 +887,7 @@ refusals, large statistics) runs it against Argos. Raw runs: `re-workspace/scrat
   subject**; the control defaults to the first of them.
 - A subject that lacks a number in some cell (blank, `--`, no row, or a blank factor) is left out whole.
 - Refused: two rows of one subject and level, **even if one or both have no number**; one level; a control beyond the
-  levels; alpha 0 or 1. Argos does the same. Level names are matched as in section 52.
+  levels; alpha 0 or 1. Argos does the same. Level names are matched as in section 56.
 - All levels equal: p 1, Sig 0, SEM, statistic and limits blank (as Argos).
 - Error variance zero with a real effect (exactly or nearly additive data): Origin refused the three tries; the rule
   for "nearly" is unknown and Argos does not refuse. One subject: the script call reported success but left nothing
@@ -3526,7 +3526,7 @@ statsmodels or the definition.
 
 Cox proportional hazards is **not** in this table: Origin 2016 has it (section 52).
 
-## 52 Level names of a factor column (measured)
+## 56 Level names of a factor column (measured)
 
 Eight rows in a Text column as the factor, one kind of difference per run. Raw: `re-workspace/scratch/numstats/levels/`.
 "ANOVA" is the one-, two- and three-way ANOVA with indexed data (through `op_create`); "rank tests" are `kwanova` and

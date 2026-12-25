@@ -557,14 +557,14 @@ fn contour_of(x: &[f64], y: &[f64], z: &[f64], polar: bool) -> (Project, WindowI
     (p, g.unwrap())
 }
 
-/// The automatic lower end for values from 0.3 to 25 is 3 times 0.1, which is a little more than 0.3.
+/// The automatic lower end for values from 1.7 to 15 is 34 times 0.05, which is a little more than 1.7.
 #[test]
 fn a_plateau_at_the_lowest_value_has_the_lowest_colour() {
     let pts: Vec<(f64, f64)> = (0..120).map(|i| (f64::from(i * 17 % 40) / 10.0, f64::from(i * 23 % 97))).collect();
     let (x, y): (Vec<f64>, Vec<f64>) = pts.into_iter().unzip();
-    let z: Vec<f64> = x.iter().map(|x| if *x < 2.0 { 0.3 } else { 0.3 + 24.7 * (x - 2.0) / 1.9 }).collect();
-    let z: Vec<f64> = z.into_iter().map(|z| if z > 24.99 { 25.0 } else { z }).collect();
-    assert!(field::auto_range(0.3, 25.0).0 > 0.3);
+    let z: Vec<f64> = x.iter().map(|x| if *x < 2.0 { 1.7 } else { 1.7 + 13.3 * (x - 2.0) / 1.9 }).collect();
+    let z: Vec<f64> = z.into_iter().map(|z| if z > 14.99 { 15.0 } else { z }).collect();
+    assert!(field::auto_range(1.7, 15.0).0 > 1.7);
     let (mut p, g) = contour_of(&x, &y, &z, false);
     field_of(&mut p, g).scale.visible = false;
     let fills: Vec<String> = plots_group(&svg(&p, g)).into_iter().map(|(_, fill)| fill).collect();
@@ -572,8 +572,8 @@ fn a_plateau_at_the_lowest_value_has_the_lowest_colour() {
     assert!(!fills.iter().any(|f| f == "#000000" || f == "#FFFFFF"), "{fills:?}");
     // The same on a heat map, whose cells take their colours one by one.
     let (x, y): (Vec<f64>, Vec<f64>) = (0..12).map(|i| (f64::from(i % 4), f64::from(i / 4))).unzip();
-    let mut z = vec![0.3; 12];
-    z[11] = 25.0;
+    let mut z = vec![1.7; 12];
+    z[11] = 15.0;
     let (mut p, g) = contour_of(&x, &y, &z, false);
     field_of(&mut p, g).kind = argos_core::graph::FieldKind::Cells;
     field_of(&mut p, g).scale.visible = false;

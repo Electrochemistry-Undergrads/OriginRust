@@ -32,15 +32,24 @@ DIVISORS = ("Df", "N", "Wdf", "Ws", "Wvr")
 
 
 def weighted_quantile(pairs, p):
+    """Origin's rule: a bisection for a running sum of the weights equal to p times their total."""
     pairs = sorted(pairs)
-    target = sum(a[1] for a in pairs) * p
-    run = mp.mpf(0)
-    for i, (x, w) in enumerate(pairs):
-        run += w
-        if run > target or i + 1 == len(pairs):
-            return x
-        if run == target:
-            return (x + pairs[i + 1][0]) / 2
+    if len({a[1] for a in pairs}) == 1:
+        pairs = [(a[0], mp.mpf(1)) for a in pairs]
+    sums = [sum(a[1] for a in pairs[: i + 1]) for i in range(len(pairs))]
+    target = sums[-1] * p
+    low, high = 0, len(pairs)
+    while low < high:
+        mid = (low + high) // 2
+        if sums[mid] == target:
+            return (pairs[mid][0] + pairs[mid + 1][0]) / 2 if mid + 1 < len(pairs) else pairs[mid][0]
+        if sums[mid] > target:
+            high = mid
+        elif mid == low:
+            break
+        else:
+            low = mid
+    return next(a[0] for a, run in zip(pairs, sums) if run > target)
 
 
 def spread_visible(x):

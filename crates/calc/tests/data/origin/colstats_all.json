@@ -330,6 +330,230 @@
     5.0,
     1.0
    ]
+  },
+  "zw1": {
+   "A": [
+    1.0,
+    2.0,
+    7.0,
+    20.0
+   ],
+   "B": [
+    1.0,
+    0.0,
+    1.0,
+    0.0
+   ]
+  },
+  "zw2": {
+   "A": [
+    1.0,
+    2.0,
+    7.0,
+    20.0
+   ],
+   "B": [
+    1.0,
+    0.0,
+    0.0,
+    1.0
+   ]
+  },
+  "zw3": {
+   "A": [
+    1.0,
+    5.0,
+    9.0,
+    20.0,
+    31.0
+   ],
+   "B": [
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ]
+  },
+  "zw4": {
+   "A": [
+    1.0,
+    2.0,
+    7.0,
+    20.0,
+    30.0,
+    44.0
+   ],
+   "B": [
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0
+   ]
+  },
+  "zw5": {
+   "A": [
+    3.0,
+    4.0,
+    8.0,
+    15.0,
+    16.0,
+    23.0,
+    42.0,
+    50.0
+   ],
+   "B": [
+    1.0,
+    1.0,
+    0.0,
+    0.0,
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  "zw6": {
+   "A": [
+    2.0,
+    3.0,
+    6.0,
+    10.0,
+    15.0,
+    21.0
+   ],
+   "B": [
+    0.0,
+    0.0,
+    1.0,
+    2.0,
+    3.0,
+    0.0
+   ]
+  },
+  "zw7": {
+   "A": [
+    1.0,
+    2.0,
+    4.0,
+    8.0,
+    16.0,
+    32.0,
+    64.0,
+    128.0,
+    256.0,
+    512.0
+   ],
+   "B": [
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1
+   ]
+  },
+  "zw8": {
+   "A": [
+    1.0,
+    2.0,
+    4.0,
+    8.0,
+    16.0,
+    32.0,
+    64.0,
+    128.0,
+    256.0
+   ],
+   "B": [
+    0.3,
+    0.0,
+    0.1,
+    0.0,
+    0.2,
+    0.1,
+    0.0,
+    0.7,
+    0.1
+   ]
+  },
+  "zw9": {
+   "A": [
+    44.0,
+    7.0,
+    1.0,
+    30.0,
+    2.0,
+    20.0
+   ],
+   "B": [
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    1.0,
+    0.0
+   ]
+  },
+  "zw10": {
+   "A": [
+    1.0,
+    2.0,
+    4.0,
+    8.0,
+    16.0,
+    32.0,
+    64.0,
+    128.0,
+    256.0
+   ],
+   "B": [
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    2.0,
+    1.0,
+    1.0,
+    0.0,
+    5.0
+   ]
+  },
+  "zw11": {
+   "A": [
+    5.0,
+    6.0,
+    9.0,
+    11.0,
+    14.0,
+    20.0,
+    27.0,
+    31.0,
+    40.0,
+    52.0,
+    61.0,
+    70.0
+   ],
+   "B": [
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    2.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    2.0
+   ]
   }
  },
  "cases": [
@@ -17913,6 +18137,1469 @@
       21.0,
       22.0,
       23.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "zw1-w1-d0",
+   "tool": "cs_all",
+   "book": "zw1",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      4.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      4.0
+     ],
+     "sd": [
+      2.449489742783178
+     ],
+     "sem": [
+      1.732050807568877
+     ],
+     "variance": [
+      6.0
+     ],
+     "sum": [
+      8.0
+     ],
+     "skewness": [
+      0.0
+     ],
+     "kurtosis": [
+      1.5
+     ],
+     "uss": [
+      50.0
+     ],
+     "css": [
+      18.0
+     ],
+     "cov": [
+      0.6123724356957945
+     ],
+     "mad": [
+      3.0
+     ],
+     "wsum": [
+      2.0
+     ],
+     "gmean": [
+      4.090623489235047
+     ],
+     "gsd": [
+      3.7796303989430884
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      -1.5121635619189266
+     ],
+     "ucl": [
+      9.512163561918927
+     ],
+     "sd2": [
+      4.898979485566356
+     ],
+     "sd3": [
+      7.348469228349534
+     ],
+     "pct": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      4.5,
+      7.0,
+      7.0,
+      7.0,
+      7.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "zw2-w1-d0",
+   "tool": "cs_all",
+   "book": "zw2",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      4.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      10.5
+     ],
+     "sd": [
+      7.756717518813397
+     ],
+     "sem": [
+      5.484827557301444
+     ],
+     "variance": [
+      60.166666666666664
+     ],
+     "sum": [
+      21.0
+     ],
+     "skewness": [
+      0.0
+     ],
+     "kurtosis": [
+      1.5000000000000018
+     ],
+     "uss": [
+      401.0
+     ],
+     "css": [
+      180.5
+     ],
+     "cov": [
+      0.7387350017917521
+     ],
+     "mad": [
+      9.5
+     ],
+     "wsum": [
+      2.0
+     ],
+     "gmean": [
+      4.090623489235047
+     ],
+     "gsd": [
+      3.7796303989430884
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      -6.955184612743267
+     ],
+     "ucl": [
+      27.955184612743267
+     ],
+     "sd2": [
+      15.513435037626794
+     ],
+     "sd3": [
+      23.27015255644019
+     ],
+     "pct": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      13.5,
+      20.0,
+      20.0,
+      20.0,
+      20.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "zw3-w1-d0",
+   "tool": "cs_all",
+   "book": "zw3",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      5.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      16.0
+     ],
+     "sd": [
+      10.606601717798213
+     ],
+     "sem": [
+      7.5
+     ],
+     "variance": [
+      112.5
+     ],
+     "sum": [
+      32.0
+     ],
+     "skewness": [
+      0.0
+     ],
+     "kurtosis": [
+      2.0
+     ],
+     "uss": [
+      962.0
+     ],
+     "css": [
+      450.0
+     ],
+     "cov": [
+      0.6629126073623883
+     ],
+     "mad": [
+      15.0
+     ],
+     "wsum": [
+      2.0
+     ],
+     "gmean": [
+      7.7467731859735975
+     ],
+     "gsd": [
+      3.835319966018339
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      -4.822598679432684
+     ],
+     "ucl": [
+      36.82259867943269
+     ],
+     "sd2": [
+      21.213203435596427
+     ],
+     "sd3": [
+      31.81980515339464
+     ],
+     "pct": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      14.5,
+      31.0,
+      31.0,
+      31.0,
+      31.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "zw4-w1-d0",
+   "tool": "cs_all",
+   "book": "zw4",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      6.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      16.0
+     ],
+     "sd": [
+      8.854377448471462
+     ],
+     "sem": [
+      6.260990336999411
+     ],
+     "variance": [
+      78.4
+     ],
+     "sum": [
+      32.0
+     ],
+     "skewness": [
+      0.0
+     ],
+     "kurtosis": [
+      2.5
+     ],
+     "uss": [
+      904.0
+     ],
+     "css": [
+      392.0
+     ],
+     "cov": [
+      0.5533985905294664
+     ],
+     "mad": [
+      14.0
+     ],
+     "wsum": [
+      2.0
+     ],
+     "gmean": [
+      8.471402701221082
+     ],
+     "gsd": [
+      4.62794333648003
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      -0.09424479047311607
+     ],
+     "ucl": [
+      32.09424479047311
+     ],
+     "sd2": [
+      17.708754896942924
+     ],
+     "sd3": [
+      26.563132345414388
+     ],
+     "pct": [
+      1.5,
+      2.0,
+      2.0,
+      2.0,
+      2.0,
+      2.0,
+      25.0,
+      30.0,
+      30.0,
+      30.0,
+      30.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "zw5-w1-d0",
+   "tool": "cs_all",
+   "book": "zw5",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      8.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      11.5
+     ],
+     "sd": [
+      6.3358391032961965
+     ],
+     "sem": [
+      3.1679195516480982
+     ],
+     "variance": [
+      40.142857142857146
+     ],
+     "sum": [
+      46.0
+     ],
+     "skewness": [
+      0.43137081621712414
+     ],
+     "kurtosis": [
+      0.692322792264533
+     ],
+     "uss": [
+      810.0
+     ],
+     "css": [
+      281.0
+     ],
+     "cov": [
+      0.5509425307214084
+     ],
+     "mad": [
+      8.0
+     ],
+     "wsum": [
+      4.0
+     ],
+     "gmean": [
+      13.514615700734211
+     ],
+     "gsd": [
+      2.7846970360144514
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      4.009069171895665
+     ],
+     "ucl": [
+      18.990930828104336
+     ],
+     "sd2": [
+      12.671678206592393
+     ],
+     "sd3": [
+      19.00751730988859
+     ],
+     "pct": [
+      3.0,
+      3.0,
+      3.0,
+      3.0,
+      3.0,
+      3.5,
+      11.5,
+      19.5,
+      23.0,
+      23.0,
+      23.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "zw6-w1-d0",
+   "tool": "cs_all",
+   "book": "zw6",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      6.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      11.833333333333334
+     ],
+     "sd": [
+      3.7638632635454052
+     ],
+     "sem": [
+      1.5365907428821481
+     ],
+     "variance": [
+      14.166666666666668
+     ],
+     "sum": [
+      71.0
+     ],
+     "skewness": [
+      -0.28650232918365526
+     ],
+     "kurtosis": [
+      1.1027666282199142
+     ],
+     "uss": [
+      911.0
+     ],
+     "css": [
+      70.83333333333334
+     ],
+     "cov": [
+      0.3180729518489075
+     ],
+     "mad": [
+      3.1666666666666665
+     ],
+     "wsum": [
+      6.0
+     ],
+     "gmean": [
+      6.957216352876797
+     ],
+     "gsd": [
+      2.5076235928874
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      7.883436235972177
+     ],
+     "ucl": [
+      15.783230430694491
+     ],
+     "sd2": [
+      7.5277265270908105
+     ],
+     "sd3": [
+      11.291589790636216
+     ],
+     "pct": [
+      4.5,
+      6.0,
+      6.0,
+      6.0,
+      6.0,
+      10.0,
+      12.5,
+      15.0,
+      15.0,
+      15.0,
+      15.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "zw7-w1-d0",
+   "tool": "cs_all",
+   "book": "zw7",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      10.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      102.30000000000003
+     ],
+     "sd": [
+      52.161298978371995
+     ],
+     "sem": [
+      52.161298978372
+     ],
+     "variance": [
+      2720.8011111111114
+     ],
+     "sum": [
+      102.30000000000001
+     ],
+     "skewness": [
+      2.090006686036111
+     ],
+     "kurtosis": [
+      4.268069943716145
+     ],
+     "uss": [
+      34952.5
+     ],
+     "css": [
+      24487.210000000003
+     ],
+     "cov": [
+      0.5098856205119451
+     ],
+     "mad": [
+      117.82000000000004
+     ],
+     "wsum": [
+      0.9999999999999999
+     ],
+     "gmean": [
+      22.62741699796952
+     ],
+     "gsd": [
+      8.154804858004587
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      -15.697026128603795
+     ],
+     "ucl": [
+      220.29702612860385
+     ],
+     "sd2": [
+      104.32259795674399
+     ],
+     "sd3": [
+      156.48389693511598
+     ],
+     "pct": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.5,
+      4.0,
+      24.0,
+      128.0,
+      384.0,
+      512.0,
+      512.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "zw8-w1-d0",
+   "tool": "cs_all",
+   "book": "zw8",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      9.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      81.53333333333332
+     ],
+     "sd": [
+      32.028060613572386
+     ],
+     "sem": [
+      26.150801984727824
+     ],
+     "variance": [
+      1025.7966666666666
+     ],
+     "sum": [
+      122.29999999999998
+     ],
+     "skewness": [
+      0.4750515998530761
+     ],
+     "kurtosis": [
+      -0.37269228135273735
+     ],
+     "uss": [
+      18177.9
+     ],
+     "css": [
+      8206.373333333333
+     ],
+     "cov": [
+      0.39282167555485353
+     ],
+     "mad": [
+      66.63111111111111
+     ],
+     "wsum": [
+      1.5
+     ],
+     "gmean": [
+      15.999999999999998
+     ],
+     "gsd": [
+      6.674282663165287
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      21.229506733284204
+     ],
+     "ucl": [
+      141.83715993338242
+     ],
+     "sd2": [
+      64.05612122714477
+     ],
+     "sd3": [
+      96.08418184071715
+     ],
+     "pct": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      4.0,
+      128.0,
+      128.0,
+      128.0,
+      256.0,
+      256.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "zw9-w1-d0",
+   "tool": "cs_all",
+   "book": "zw9",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      6.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      16.0
+     ],
+     "sd": [
+      8.854377448471462
+     ],
+     "sem": [
+      6.260990336999411
+     ],
+     "variance": [
+      78.4
+     ],
+     "sum": [
+      32.0
+     ],
+     "skewness": [
+      0.0
+     ],
+     "kurtosis": [
+      2.5
+     ],
+     "uss": [
+      904.0
+     ],
+     "css": [
+      392.0
+     ],
+     "cov": [
+      0.5533985905294664
+     ],
+     "mad": [
+      14.0
+     ],
+     "wsum": [
+      2.0
+     ],
+     "gmean": [
+      8.471402701221082
+     ],
+     "gsd": [
+      4.627943336480029
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      -0.09424479047311607
+     ],
+     "ucl": [
+      32.09424479047311
+     ],
+     "sd2": [
+      17.708754896942924
+     ],
+     "sd3": [
+      26.563132345414388
+     ],
+     "pct": [
+      1.5,
+      2.0,
+      2.0,
+      2.0,
+      2.0,
+      2.0,
+      25.0,
+      30.0,
+      30.0,
+      30.0,
+      30.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "zw10-w1-d0",
+   "tool": "cs_all",
+   "book": "zw10",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      9.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      141.6
+     ],
+     "sd": [
+      128.8751333655954
+     ],
+     "sem": [
+      40.75389551932428
+     ],
+     "variance": [
+      16608.8
+     ],
+     "sum": [
+      1416.0
+     ],
+     "skewness": [
+      0.5230716889456546
+     ],
+     "kurtosis": [
+      1.0377095737774882
+     ],
+     "uss": [
+      333376.0
+     ],
+     "css": [
+      132870.4
+     ],
+     "cov": [
+      0.9101351226383856
+     ],
+     "mad": [
+      114.4
+     ],
+     "wsum": [
+      10.0
+     ],
+     "gmean": [
+      15.999999999999998
+     ],
+     "gsd": [
+      6.674282663165287
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      47.62139658626499
+     ],
+     "ucl": [
+      235.57860341373498
+     ],
+     "sd2": [
+      257.7502667311908
+     ],
+     "sd3": [
+      386.62540009678617
+     ],
+     "pct": [
+      6.0,
+      8.0,
+      8.0,
+      8.0,
+      12.0,
+      16.0,
+      96.0,
+      256.0,
+      256.0,
+      256.0,
+      256.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "zw11-w1-d0",
+   "tool": "cs_all",
+   "book": "zw11",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-10,
+     "abs": 0
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-13
+    },
+    "sum": {
+     "rel": 1e-13
+    },
+    "skewness": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "kurtosis": {
+     "rel": 1e-08,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    },
+    "ucl": {
+     "rel": 1e-10,
+     "abs": 1e-18
+    }
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "n": [
+      12.0
+     ],
+     "missing": [
+      0.0
+     ],
+     "mean": [
+      34.166666666666664
+     ],
+     "sd": [
+      19.50485565030908
+     ],
+     "sem": [
+      7.962823974983102
+     ],
+     "variance": [
+      380.439393939394
+     ],
+     "sum": [
+      205.0
+     ],
+     "skewness": [
+      1.243196627139517
+     ],
+     "kurtosis": [
+      4.552393055776671
+     ],
+     "uss": [
+      11189.0
+     ],
+     "css": [
+      4184.833333333334
+     ],
+     "cov": [
+      0.5708738239114852
+     ],
+     "mad": [
+      23.888888888888886
+     ],
+     "wsum": [
+      6.0
+     ],
+     "gmean": [
+      20.69796249771022
+     ],
+     "gsd": [
+      2.4668098274952373
+     ],
+     "mode": [
+      null
+     ],
+     "lcl": [
+      16.640610628167597
+     ],
+     "ucl": [
+      51.692722705165735
+     ],
+     "sd2": [
+      39.00971130061816
+     ],
+     "sd3": [
+      58.51456695092723
+     ],
+     "pct": [
+      5.5,
+      6.0,
+      6.0,
+      6.0,
+      6.0,
+      14.0,
+      29.0,
+      70.0,
+      70.0,
+      70.0,
+      70.0
      ]
     }
    }

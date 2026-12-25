@@ -433,15 +433,21 @@ rests on the quartiles of its report; its column names were not compared. A valu
 - Skewness, kurtosis: with DF `n/((n-1)(n-2)) sum w^1.5 z^3` and `n(n+1)/((n-1)(n-2)(n-3)) sum w^2 z^4 -
   3(n-1)^2/((n-2)(n-3))`, `z = (x - mean)/s`; with N and WVR `sum w^1.5 z^3 / d` and `sum w^2 z^4 / d - 3`; missing with
   WDF and WS.
-- With weights the percentiles (quartiles and any p) are those of the empirical distribution function with averaging: the
-  value where the running sum of the weights passes `p W`, the mean of two neighbours where it equals `p W`. A value of
-  weight 0 can be the second of the two.
+- With weights the percentiles (quartiles and any p; `ocmath_percentiles`):
+  - weights that are all equal give the unweighted percentiles (ten weights of 0.1 too);
+  - else, with the values ascending, `c_i` the running sum of their weights and `T = p W / 100`: a bisection over
+    `lo = 0`, `hi = n`, `m = (lo + hi) / 2` looks for `c_m = T`, compared exactly (`c_m > T` moves `hi` to `m`, `c_m < T`
+    moves `lo` to `m`, until `m` no longer moves). Found, the percentile is `(x_m + x_(m+1)) / 2`; else it is the first
+    value whose `c` passes `T`. Values of weight 0 give several equal `c`, and the bisection decides which one is
+    taken: for 1, 2, 7, 20 the median is 4.5 with the weights 1, 0, 1, 0 and 13.5 with 1, 0, 0, 1.
+  - Measured on 19846 percentiles (p 0 to 99) of 1045 layouts of weights, 0 mismatches; the bisection was found on 360
+    of them and held on 450 more, the exact comparison and the case of equal weights were settled on the later ones.
 
 The page also gives the rule of the unweighted percentiles, "Empirical Distribution with Averaging". It is the rule
 measured above for the quartiles, and what Argos applies to any p. Until T763 a whole `n p` with a rounding error
 (100 values, P7: 7.000000000000001) lost its average.
 
-**Measured** (suites `colstats_all`, 135 cases, and `rowstats_all`, 5 cases, `tools/origin-ref/colstats-ref.c`): Origin's
+**Measured** (suites `colstats_all`, 146 cases, and `rowstats_all`, 5 cases, `tools/origin-ref/colstats-ref.c`): Origin's
 public statistics functions (`ocmath_basic_summary_stats`, `ocmath_opt_summary_stats`, `ocmath_percentiles`,
 `ocmath_row_desc_stats_ex`), **not the dialog itself**. They have no harmonic mean, median absolute deviation or robust
 CV. Where Argos keeps its own number (`known` in the suites): Origin's t quantile of the confidence limits is up to 5e-4

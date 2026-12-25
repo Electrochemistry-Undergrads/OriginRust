@@ -202,33 +202,53 @@ fn weighted_centred(v: &[f64], w: &[f64], total: f64) -> (f64, Vec<f64>) {
 }
 
 /// Weighted percentile on ascending `(value, weight)` pairs: Origin's empirical distribution function with averaging.
-/// The value at which the running sum of the weights passes `p` times their total, or the mean of two neighbours when it
-/// meets it. A value of weight 0 never passes it, but is the neighbour of a mean when it comes next (measured in Origin).
-/// Weights of 1 give [`quantile_origin`].
+/// A bisection over the running sums of the weights looks for one that equals `p` times their total (compared exactly,
+/// as `percent * total / 100`); where it finds one, the result is the mean of that value and the next, else the value at
+/// which the running sum passes. Values of weight 0 give several equal sums, and the bisection, not their order, decides
+/// which of them is taken (measured in Origin: 19846 percentiles of 1045 layouts of weights). `p` of 1 or more gives the
+/// last value. Weights that are all equal do not come here: [`quantiles_with`] takes [`quantile_origin`] for them.
 fn quantile_weighted(v: &[(f64, f64)], p: f64) -> f64 {
-    let total: f64 = v.iter().map(|a| a.1).sum();
-    if total <= 0.0 {
-        return f64::NAN;
-    }
-    let tolerance = 4.0 * f64::EPSILON * total * (v.len() as f64).sqrt();
     let mut running = 0.0;
-    for (i, a) in v.iter().enumerate() {
-        running += a.1;
-        let over = running - p * total;
-        if over > tolerance || i + 1 == v.len() {
-            return a.0;
+    let sums: Vec<f64> = v
+        .iter()
+        .map(|a| {
+            running += a.1;
+            running
+        })
+        .collect();
+    let total: f64 = running;
+    let Some(&(last, _)) = v.last().filter(|_| total > 0.0) else {
+        return f64::NAN;
+    };
+    if p >= 1.0 {
+        return last;
+    }
+    // The fraction back to the percentile typed: 0.07 * 100 is 7.000000000000001.
+    let percent = p * 100.0;
+    let percent = if (percent - percent.round()).abs() < 1e-9 { percent.round() } else { percent };
+    let target = percent * total / 100.0;
+    let (mut low, mut high) = (0, v.len());
+    while low < high {
+        let mid = low.midpoint(high);
+        if sums[mid] == target {
+            return v.get(mid + 1).map_or(v[mid].0, |next| (v[mid].0 + next.0) / 2.0);
         }
-        if over >= -tolerance {
-            return (a.0 + v[i + 1].0) / 2.0;
+        if sums[mid] > target {
+            high = mid;
+        } else if mid == low {
+            break;
+        } else {
+            low = mid;
         }
     }
-    f64::NAN
+    v.iter().zip(&sums).find(|(_, sum)| **sum > target).map_or(last, |(a, _)| a.0)
 }
 
 /// The percentiles `ps` (as fractions) of `data`, with weights as in [`stats_with`].
 pub fn quantiles_with(data: &[f64], weights: Option<&[f64]>, ps: &[f64]) -> Vec<f64> {
     let (mut v, w) = weighted_values(data, weights);
-    if let Some(w) = w {
+    // Equal weights change nothing (in Origin not even by rounding: ten weights of 0.1 give the unweighted result).
+    if let Some(w) = w.filter(|w| w.iter().any(|x| *x != w[0] || *x == 0.0)) {
         let mut pairs: Vec<(f64, f64)> = v.into_iter().zip(w).collect();
         pairs.sort_by(|a, b| a.0.total_cmp(&b.0));
         return ps.iter().map(|&p| quantile_weighted(&pairs, p)).collect();

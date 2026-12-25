@@ -332,6 +332,230 @@
     5.0,
     1.0
    ]
+  },
+  "zw1": {
+   "A": [
+    1,
+    2,
+    7,
+    20
+   ],
+   "B": [
+    1,
+    0,
+    1,
+    0
+   ]
+  },
+  "zw2": {
+   "A": [
+    1,
+    2,
+    7,
+    20
+   ],
+   "B": [
+    1,
+    0,
+    0,
+    1
+   ]
+  },
+  "zw3": {
+   "A": [
+    1,
+    5,
+    9,
+    20,
+    31
+   ],
+   "B": [
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "zw4": {
+   "A": [
+    1,
+    2,
+    7,
+    20,
+    30,
+    44
+   ],
+   "B": [
+    0,
+    1,
+    0,
+    0,
+    1,
+    0
+   ]
+  },
+  "zw5": {
+   "A": [
+    3,
+    4,
+    8,
+    15,
+    16,
+    23,
+    42,
+    50
+   ],
+   "B": [
+    1,
+    1,
+    0,
+    0,
+    1,
+    1,
+    0,
+    0
+   ]
+  },
+  "zw6": {
+   "A": [
+    2,
+    3,
+    6,
+    10,
+    15,
+    21
+   ],
+   "B": [
+    0,
+    0,
+    1,
+    2,
+    3,
+    0
+   ]
+  },
+  "zw7": {
+   "A": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "B": [
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1
+   ]
+  },
+  "zw8": {
+   "A": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256
+   ],
+   "B": [
+    0.3,
+    0,
+    0.1,
+    0,
+    0.2,
+    0.1,
+    0,
+    0.7,
+    0.1
+   ]
+  },
+  "zw9": {
+   "A": [
+    44,
+    7,
+    1,
+    30,
+    2,
+    20
+   ],
+   "B": [
+    0,
+    0,
+    0,
+    1,
+    1,
+    0
+   ]
+  },
+  "zw10": {
+   "A": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256
+   ],
+   "B": [
+    0,
+    0,
+    0,
+    1,
+    2,
+    1,
+    1,
+    0,
+    5
+   ]
+  },
+  "zw11": {
+   "A": [
+    5,
+    6,
+    9,
+    11,
+    14,
+    20,
+    27,
+    31,
+    40,
+    52,
+    61,
+    70
+   ],
+   "B": [
+    0,
+    1,
+    0,
+    0,
+    2,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    2
+   ]
   }
  },
  "profiles": {
@@ -1874,6 +2098,149 @@
    "args": {
     "weighted": 1,
     "divisor": 3
+   }
+  },
+  {
+   "id": "zw1-w1-d0",
+   "tool": "cs_all",
+   "book": "zw1",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   }
+  },
+  {
+   "id": "zw2-w1-d0",
+   "tool": "cs_all",
+   "book": "zw2",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   }
+  },
+  {
+   "id": "zw3-w1-d0",
+   "tool": "cs_all",
+   "book": "zw3",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   }
+  },
+  {
+   "id": "zw4-w1-d0",
+   "tool": "cs_all",
+   "book": "zw4",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   }
+  },
+  {
+   "id": "zw5-w1-d0",
+   "tool": "cs_all",
+   "book": "zw5",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   }
+  },
+  {
+   "id": "zw6-w1-d0",
+   "tool": "cs_all",
+   "book": "zw6",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   }
+  },
+  {
+   "id": "zw7-w1-d0",
+   "tool": "cs_all",
+   "book": "zw7",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   }
+  },
+  {
+   "id": "zw8-w1-d0",
+   "tool": "cs_all",
+   "book": "zw8",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   }
+  },
+  {
+   "id": "zw9-w1-d0",
+   "tool": "cs_all",
+   "book": "zw9",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   }
+  },
+  {
+   "id": "zw10-w1-d0",
+   "tool": "cs_all",
+   "book": "zw10",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
+   }
+  },
+  {
+   "id": "zw11-w1-d0",
+   "tool": "cs_all",
+   "book": "zw11",
+   "args": {
+    "weighted": 1,
+    "divisor": 0
+   },
+   "known": {
+    "lcl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one.",
+    "ucl": "Origin's t quantile is less accurate (up to 5e-4 of the half width); Argos keeps the accurate one."
    }
   }
  ]

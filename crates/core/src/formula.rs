@@ -595,14 +595,15 @@ fn recalc_project(
         let range = formula_rows.unwrap_or_else(|| {
             // Headers are scalars, not data ranges. A header-only formula fills the current
             // worksheet rows; header reads do not lengthen a formula over actual data columns.
-            let rows =
-                deps.data.iter().filter_map(|d| project.column(*d)).map(Column::len).max().unwrap_or_else(|| {
-                    if deps.labels.is_empty() {
-                        0
-                    } else {
-                        project.locate(node.id).expect("formula column is still present").1.row_count()
-                    }
-                });
+            let extra = node.expr.as_ref().map_or(0, Expr::extra_rows);
+            let sources = deps.data.iter().filter_map(|d| project.column(*d)).map(Column::len).max();
+            let rows = sources.map(|n| if n == 0 { 0 } else { n + extra }).unwrap_or_else(|| {
+                if deps.labels.is_empty() {
+                    0
+                } else {
+                    project.locate(node.id).expect("formula column is still present").1.row_count()
+                }
+            });
             0..rows
         });
         if range.is_empty() {
@@ -764,6 +765,7 @@ impl Project {
             .ok()
             .and_then(|d| d.data.iter().filter_map(|id| self.column(*id)).map(Column::len).max())
             .unwrap_or(0);
+        let source_rows = if source_rows == 0 { 0 } else { source_rows + expr.extra_rows() };
         let range = rows.clone().unwrap_or(0..sheet.row_count().max(source_rows));
         let mut mode = mode;
         if mode != RecalcMode::None
@@ -1161,6 +1163,56 @@ mod tests {
         ] {
             p.set_column_values(c, formula, None).unwrap();
             assert_eq!(p.numeric(c).unwrap()[0], want, "{formula}");
+        }
+    }
+
+    /// T808: `diff(vd, 3)` over a whole column fills one row more, for the total; `ismasked` over a range counts
+    /// `n` as the row of the column; a text cell in a numeric key column does not make a number's lookup a text one.
+    #[test]
+    fn diff_total_masked_rows_and_lookup_keys() {
+        let mut p = Project::new();
+        let book = p.add_workbook("");
+        let col = |p: &mut Project, v: ColumnData| p.add_column(book, 0, Designation::Y, v).unwrap();
+        let a = col(&mut p, ColumnData::numeric(vec![1.0, 2.0, 3.0, 4.0, 5.0]));
+        let out = col(&mut p, ColumnData::numeric(vec![]));
+        p.set_column_values_with(out, "diff(col(A), 3)", None, RecalcMode::Auto).unwrap();
+        assert_eq!(p.numeric(out).unwrap(), [0.0, 1.0, 1.0, 1.0, 1.0, 4.0]);
+        let mut doc = crate::Document::new(p);
+        doc.apply("Edit A", |p| p.column_mut(a).unwrap().data = ColumnData::numeric(vec![2.0, 3.0, 7.0]));
+        assert_eq!(doc.project().numeric(out).unwrap(), [0.0, 1.0, 4.0, 5.0]);
+
+        // The page's example: rows 3 to 6 are masked, `bb = col(b)[3:6]`.
+        let mut p = Project::new();
+        let book = p.add_workbook("");
+        let col = |p: &mut Project, v: ColumnData| p.add_column(book, 0, Designation::Y, v).unwrap();
+        let b = col(&mut p, ColumnData::numeric((1..=10).map(f64::from).collect()));
+        let out = col(&mut p, ColumnData::numeric(vec![]));
+        p.column_mut(b).unwrap().mask = (2..6).collect();
+        for (n, want) in [(0, 4.0), (1, 0.0), (3, 1.0), (5, 1.0), (7, 0.0)] {
+            p.set_column_values(out, &format!("ismasked({n}, col(A)[3:6])"), None).unwrap();
+            assert_eq!(p.numeric(out).unwrap()[0], want, "{n}");
+        }
+
+        let mut p = Project::new();
+        let book = p.add_workbook("");
+        let col = |p: &mut Project, v: ColumnData| p.add_column(book, 0, Designation::Y, v).unwrap();
+        let texts = [(2, "n/a".to_string())].into_iter().collect();
+        col(&mut p, ColumnData::numeric(vec![1.0, 2.0, 3.0, 4.0, 5.0]));
+        col(&mut p, ColumnData::mixed(vec![1.0, 5.0, f64::NAN, 20.0, 100.0], texts));
+        let words = ["pear", "", "fig", "plum", "kiwi"].map(String::from).to_vec();
+        col(&mut p, ColumnData::Text(words.into()));
+        let out = col(&mut p, ColumnData::numeric(vec![]));
+        for (formula, want) in [
+            ("lookup(50, col(B), col(A), 0)", 4.0),
+            ("lookup(6, col(B), col(A), 1)", 4.0),
+            ("lookup(21, col(B), col(A), 2)", 4.0),
+            ("lookup(\"apple\", col(C), col(A), 0)", f64::NAN),
+            ("lookup(\"zoo\", col(C), col(A), 1)", f64::NAN),
+            ("lookup(\"goat\", col(C), col(A), 0)", 3.0),
+        ] {
+            p.set_column_values(out, formula, None).unwrap();
+            let got = p.numeric(out).unwrap()[0];
+            assert!(got == want || got.is_nan() && want.is_nan(), "{formula}: {got}");
         }
     }
 

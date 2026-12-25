@@ -21,6 +21,13 @@ pub(crate) struct ColumnFn {
     pub vector: bool,
     /// The columns are read as mask flags (1 masked, 0 not), not values.
     pub masks: bool,
+    /// Position of a number that, when it depends on `i`, is taken for each element of the first column.
+    pub per_element: Option<usize>,
+    /// The columns keep their missing cells at the end (`sumproduct` compares their lengths itself).
+    pub whole: bool,
+    /// A number argument that is refused when it is a constant outside what the function can do: its position, the
+    /// test and the reason.
+    pub check: Option<(usize, fn(f64) -> bool, &'static str)>,
     /// Position of the quoted condition of `countif` and the like.
     pub condition: Option<usize>,
     /// `cols` are the column arguments' values, `s` the number arguments, both in argument order.
@@ -34,7 +41,20 @@ impl ColumnFn {
         cols: &'static [usize],
         run: fn(&[Vec<f64>], &[f64]) -> Vec<f64>,
     ) -> Self {
-        Self { lo, hi, cols, flex: &[], all: false, vector: false, masks: false, condition: None, run }
+        Self {
+            lo,
+            hi,
+            cols,
+            flex: &[],
+            all: false,
+            vector: false,
+            masks: false,
+            per_element: None,
+            whole: false,
+            check: None,
+            condition: None,
+            run,
+        }
     }
 
     pub(crate) const fn vector(mut self) -> Self {
@@ -49,6 +69,21 @@ impl ColumnFn {
 
     const fn all(mut self) -> Self {
         self.all = true;
+        self
+    }
+
+    const fn per_element(mut self, k: usize) -> Self {
+        self.per_element = Some(k);
+        self
+    }
+
+    const fn check(mut self, k: usize, ok: fn(f64) -> bool, why: &'static str) -> Self {
+        self.check = Some((k, ok, why));
+        self
+    }
+
+    const fn whole(mut self) -> Self {
+        self.whole = true;
         self
     }
 
@@ -147,6 +182,12 @@ fn logs(v: &[f64]) -> Option<Vec<f64>> {
     v.iter().map(|&x| (x > 0.0).then(|| x.ln())).collect()
 }
 
+/// The geometric or harmonic mean of data that has no logarithms or reciprocals, as the column statistics give it:
+/// missing with a negative value, else 0 with a value of 0.
+fn of_means(v: &[f64]) -> Option<f64> {
+    if v.iter().any(|&x| x < 0.0) { Some(NA) } else { v.contains(&0.0).then_some(0.0) }
+}
+
 /// The quantile `p` (0 to 1) of sorted values by Origin's methods 0 to 5 (see "Interpolation of quantiles" in the
 /// descriptive statistics help): 0 empirical with averaging, 1 nearest neighbour, 2 empirical, 3 weighted average
 /// right, 4 weighted average left, 5 Tukey hinges (only for the median and the quartiles; here the median).
@@ -240,7 +281,12 @@ fn cross(p: &[(f64, f64)]) -> (f64, f64, f64, f64, f64) {
 
 pub(crate) fn correlation(p: &[(f64, f64)]) -> f64 {
     let (sxy, sxx, syy, ..) = cross(p);
-    if p.len() < 2 || sxx <= 0.0 || syy <= 0.0 { NA } else { (sxy / sxx.sqrt() / syy.sqrt()).clamp(-1.0, 1.0) }
+    if p.len() < 2 || sxx <= 0.0 || syy <= 0.0 {
+        return NA;
+    }
+    let r = (sxy / sxx.sqrt() / syy.sqrt()).clamp(-1.0, 1.0);
+    // Points on a line give 1 but for the last digits of the square roots.
+    if 1.0 - r.abs() <= 4.0 * f64::EPSILON { r.signum() } else { r }
 }
 
 /// Slope and intercept of the least-squares line of `y` on `x`.
@@ -271,10 +317,10 @@ fn pair_mean(c: &[Vec<f64>], f: fn(f64, f64) -> f64) -> f64 {
 }
 
 /// The sum of the products across the columns, a missing value counting as 0; missing when the columns differ in
-/// length.
+/// length. A column is as long as its last value, but missing cells at its end make up the length of a longer one.
 fn sumproduct(c: &[Vec<f64>], _: &[f64]) -> Vec<f64> {
-    let n = c[0].len();
-    if c.iter().any(|v| v.len() != n) {
+    let n = c.iter().map(|v| v.iter().rposition(|x| !x.is_nan()).map_or(0, |k| k + 1)).max().unwrap_or(0);
+    if c.iter().any(|v| v.len() < n) {
         return one(NA);
     }
     one((0..n).map(|i| c.iter().map(|v| if v[i].is_nan() { 0.0 } else { v[i] }).product::<f64>()).sum())
@@ -588,13 +634,15 @@ fn treplace(c: &[Vec<f64>], s: &[f64]) -> Vec<f64> {
         .collect()
 }
 
-/// `ismasked(n, vd)`: the number of masked cells for `n = 0`, else whether row `n` is masked.
+/// `ismasked(n, vd)`: the number of masked cells of `vd` for `n = 0`, else whether row `n` of its column is masked
+/// (the page's example: `n` counts from the top of the column also when `vd` is a range of it). The second column of
+/// flags is that of the whole column.
 fn ismasked(c: &[Vec<f64>], s: &[f64]) -> Vec<f64> {
     let n = s[0];
     if n == 0.0 {
         return one(c[0].iter().filter(|&&m| m != 0.0).count() as f64);
     }
-    one(if n.fract() == 0.0 && n >= 1.0 && n <= c[0].len() as f64 { c[0][n as usize - 1] } else { NA })
+    one(if n.fract() == 0.0 && n >= 1.0 && n <= c[1].len() as f64 { c[1][n as usize - 1] } else { NA })
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -614,7 +662,10 @@ pub(crate) static TABLE: &[(&str, Func)] = &[
     column_fn!("kurt", ColumnFn::new(1, 1, &[0], |c, _| one(kurt(&present(&c[0]))))),
     column_fn!(
         "geomean",
-        ColumnFn::new(1, 1, &[0], |c, _| one(logs(&present(&c[0])).map_or(NA, |l| mean_of(&l).exp())))
+        ColumnFn::new(1, 1, &[0], |c, _| {
+            let v = present(&c[0]);
+            one(of_means(&v).unwrap_or_else(|| logs(&v).map_or(NA, |l| mean_of(&l).exp())))
+        })
     ),
     column_fn!(
         "geosd",
@@ -624,11 +675,7 @@ pub(crate) static TABLE: &[(&str, Func)] = &[
         "harmean",
         ColumnFn::new(1, 1, &[0], |c, _| {
             let v = present(&c[0]);
-            one(if v.iter().any(|&x| x <= 0.0) {
-                NA
-            } else {
-                1.0 / mean_of(&v.iter().map(|x| 1.0 / x).collect::<Vec<_>>())
-            })
+            one(of_means(&v).unwrap_or_else(|| 1.0 / mean_of(&v.iter().map(|x| 1.0 / x).collect::<Vec<_>>())))
         })
     ),
     column_fn!(
@@ -640,16 +687,23 @@ pub(crate) static TABLE: &[(&str, Func)] = &[
         })
     ),
     column_fn!("mode", ColumnFn::new(1, 1, &[0], |c, _| one(mode(&c[0])))),
-    column_fn!("percentile", ColumnFn::new(2, 2, &[0], percentile).flex(&[1]).vector()),
+    column_fn!(
+        "percentile",
+        ColumnFn::new(2, 2, &[0], percentile).flex(&[1]).vector().check(
+            1,
+            |p| p.is_nan() || (0.0..=100.0).contains(&p),
+            "the percentage of percentile is from 0 to 100"
+        )
+    ),
     column_fn!("lcl", ColumnFn::new(1, 2, &[0], |c, s| one(limit(&c[0], s, false)))),
     column_fn!("ucl", ColumnFn::new(1, 2, &[0], |c, s| one(limit(&c[0], s, true)))),
     ("confidence", Func::Span(confidence, 3, 4)),
-    column_fn!("ss", ColumnFn::new(1, 2, &[0], ss).flex(&[1])),
+    column_fn!("ss", ColumnFn::new(1, 2, &[0], ss).flex(&[1]).per_element(1)),
     column_fn!(
         "sumsq",
         ColumnFn::new(1, usize::MAX, &[], |c, _| one(c.iter().flat_map(|v| present(v)).map(|x| x * x).sum())).all()
     ),
-    column_fn!("sumproduct", ColumnFn::new(1, usize::MAX, &[], sumproduct).all()),
+    column_fn!("sumproduct", ColumnFn::new(1, usize::MAX, &[], sumproduct).all().whole()),
     column_fn!(
         "rms",
         ColumnFn::new(1, 1, &[0], |c, _| {
@@ -677,7 +731,14 @@ pub(crate) static TABLE: &[(&str, Func)] = &[
     column_fn!("index", ColumnFn::new(2, 3, &[1], index).flex(&[0]).vector()),
     column_fn!("list", ColumnFn::new(2, 2, &[1], list).flex(&[0]).vector()),
     column_fn!("table", ColumnFn::new(3, 4, &[0, 1], table).flex(&[2]).vector()),
-    column_fn!("interp", ColumnFn::new(3, 7, &[1, 2], interp).flex(&[0]).vector()),
+    column_fn!(
+        "interp",
+        ColumnFn::new(3, 7, &[1, 2], interp).flex(&[0]).vector().check(
+            3,
+            |method| method == 0.0,
+            "only linear interpolation (method 0) is available in interp"
+        )
+    ),
     column_fn!("integrate", ColumnFn::new(1, 1, &[0], integrate).vector()),
     column_fn!("derivative", ColumnFn::new(1, 2, &[0], derivative).vector()),
     column_fn!("sort", ColumnFn::new(1, 1, &[0], |c, _| sorted(&c[0])).vector()),

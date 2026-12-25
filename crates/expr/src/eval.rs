@@ -12,7 +12,7 @@ use crate::funcs::{self, Agg, BinOp, F1, F2, FnN, Func, NA, VecFn, apply_bin, ma
 use crate::parser::{column_result, reads_whole_column};
 use crate::stats_fn::ColumnFn;
 use crate::text::{self, StrFn, Value};
-use std::cell::{Cell, OnceCell};
+use std::cell::{Cell, OnceCell, RefCell};
 
 /// Where an expression gets the values of variables and worksheet cells.
 ///
@@ -394,6 +394,10 @@ struct ColumnCall<'h> {
     cols: Vec<ColumnArg<'h>>,
     numbers: Vec<C<'h>>,
     condition: Option<V<'h>>,
+    /// An argument that depends on `i` and reads no column as a whole, with its place among the columns.
+    by_row: Option<(usize, C<'h>)>,
+    /// The results of the rows worked out so far, when the looked-up value of `by_row` is taken for many rows at once.
+    looked: RefCell<Vec<f64>>,
     /// The column of the first argument when it is a plain column, for its text cells.
     texts: Option<ColumnRef>,
     /// The result when nothing depends on the row.
@@ -603,10 +607,16 @@ fn build_column_arg<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node) -> Resu
 /// The number of rows of the longest column that an expression reads as a whole, or `None` when it
 /// reads none. A cell such as `col(A)[2]` and the argument of an inner statistic are single values.
 fn whole_column_rows(host: &dyn Host, n: &Node) -> Option<usize> {
+    rows_read(host, n, false)
+}
+
+/// [`whole_column_rows`], or with `used` the same up to the last value of each column.
+fn rows_read(host: &dyn Host, n: &Node, used: bool) -> Option<usize> {
+    let whole_column_rows = |host: &dyn Host, n: &Node| rows_read(host, n, used);
     grow_stack(|| match &n.kind {
         Kind::Col { r, .. } => {
-            let len = host.column_data(r).map_or_else(|| host.column_len(r), <[f64]>::len);
-            host.has_column(r).then_some(len)
+            let col = host.column_data(r).map_or_else(|| Col::Cell(r.clone()), Col::Slice);
+            host.has_column(r).then(|| if used { col.used_len(host) } else { col.len(host) })
         }
         Kind::Unary(_, a) => whole_column_rows(host, a),
         Kind::Binary(_, a, b) => whole_column_rows(host, a).max(whole_column_rows(host, b)),
@@ -1132,21 +1142,69 @@ fn column_call<'h>(
     f: &'static ColumnFn,
     args: &[Node],
 ) -> Result<ColumnCall<'h>, ExprError> {
-    let (mut cols, mut numbers, mut condition) = (Vec::new(), Vec::new(), None);
+    let (mut cols, mut numbers, mut condition, mut by_row) = (Vec::new(), Vec::new(), None, None);
     for (k, a) in args.iter().enumerate() {
         if let Kind::Condition(c) = &a.kind {
             condition = Some(build_v(host, seeds, c, false, true)?);
         } else if f.takes_column(k, a) {
-            cols.push(build_column_arg(host, seeds, a)?);
+            let mut arg = build_column_arg(host, seeds, a)?;
+            // A calculation ends where the columns it reads do, as a column ends at its last value.
+            if let (Col::Owned(values), None) = &mut arg
+                && !(f.whole || f.masks || f.condition.is_some())
+                && let Some(rows) = rows_read(host, a, true)
+            {
+                values.truncate(rows);
+            }
+            cols.push(arg);
         } else {
-            numbers.push(build(host, seeds, a)?);
+            let number = build(host, seeds, a)?;
+            if let (Some((at, ok, why)), C::Num(v)) = (f.check, &number)
+                && at == k
+                && !ok(*v)
+            {
+                return Err(ExprError::at(a.pos(), why));
+            }
+            // The reference of `ss` is per element; a looked-up value may be, unless it draws numbers or reads
+            // names that could change between rows.
+            if f.flex.contains(&k) && reads_row(a) && (f.per_element == Some(k) || only_the_row_varies(a)) {
+                by_row = Some((cols.len(), number));
+            } else {
+                numbers.push(number);
+            }
         }
     }
     let texts = match args.first().map(|a| &a.kind) {
         Some(Kind::Col { r, .. }) if condition.is_some() && host.column_has_text(r) => Some(r.clone()),
         _ => None,
     };
-    Ok(ColumnCall { f, vector: column_result(f, args), cols, numbers, condition, texts, cache: OnceCell::new() })
+    Ok(ColumnCall {
+        f,
+        vector: column_result(f, args),
+        cols,
+        numbers,
+        condition,
+        by_row,
+        looked: RefCell::default(),
+        texts,
+        cache: OnceCell::new(),
+    })
+}
+
+/// Whether an expression reads the row number `i`.
+fn reads_row(n: &Node) -> bool {
+    let mut found = false;
+    n.walk(&mut |m| found |= matches!(&m.kind, Kind::Var { name, .. } if name.eq_ignore_ascii_case("i")));
+    found
+}
+
+/// Whether the value of an expression is settled by the row alone.
+fn only_the_row_varies(n: &Node) -> bool {
+    let mut only = true;
+    n.walk(&mut |m| {
+        only &= !matches!(&m.kind, Kind::Call { func: Func::Rand { .. }, .. })
+            && !matches!(&m.kind, Kind::Var { name, .. } if !name.eq_ignore_ascii_case("i"));
+    });
+    only
 }
 
 /// The values of one column argument in `row`, and the 0-based sheet row of the first: up to the last value that is
@@ -1154,7 +1212,7 @@ fn column_call<'h>(
 fn column_values(host: &dyn Host, f: &ColumnFn, arg: &ColumnArg<'_>, row: usize) -> (Vec<f64>, usize) {
     let (col, range) = arg;
     let (lo, hi) = match range {
-        None => (1, if f.masks || f.condition.is_some() { col.len(host) } else { col.used_len(host) }),
+        None => (1, if f.masks || f.whole || f.condition.is_some() { col.len(host) } else { col.used_len(host) }),
         Some((a, b)) => {
             let (a, b) = (ev(host, a, row), ev(host, b, row));
             if a.is_nan() || b.is_nan() {
@@ -1166,21 +1224,23 @@ fn column_values(host: &dyn Host, f: &ColumnFn, arg: &ColumnArg<'_>, row: usize)
     if lo > hi {
         return (Vec::new(), 0);
     }
-    let values = if f.masks {
-        let masked = |k: usize| match col {
-            Col::Cell(r) => host.cell_masked(r, k),
-            _ => false,
-        };
-        (lo - 1..hi).map(|k| f64::from(masked(k))).collect()
-    } else {
-        col.rows(host, lo, hi)
-    };
+    let values = if f.masks { mask_flags(host, col, lo, hi) } else { col.rows(host, lo, hi) };
     (values, lo - 1)
 }
 
+/// 1 for each masked cell of rows `lo..=hi` (1-based), 0 for the others.
+fn mask_flags(host: &dyn Host, col: &Col<'_>, lo: usize, hi: usize) -> Vec<f64> {
+    let masked = |k: usize| match col {
+        Col::Cell(r) => host.cell_masked(r, k),
+        _ => false,
+    };
+    (lo.saturating_sub(1)..hi).map(|k| f64::from(masked(k))).collect()
+}
+
 fn column_value(host: &dyn Host, call: &ColumnCall<'_>, row: usize) -> f64 {
-    let compute = || {
-        let mut cols = Vec::with_capacity(call.cols.len());
+    // The columns as the function gets them, and the 0-based sheet row of the first one's first value.
+    let read = || {
+        let mut cols = Vec::with_capacity(call.cols.len() + 1);
         let mut first = 0;
         for (k, arg) in call.cols.iter().enumerate() {
             let (values, start) = column_values(host, call.f, arg, row);
@@ -1188,6 +1248,9 @@ fn column_value(host: &dyn Host, call: &ColumnCall<'_>, row: usize) -> f64 {
                 first = start;
             }
             cols.push(values);
+        }
+        if let (true, Some((col, _))) = (call.f.masks, call.cols.first()) {
+            cols.push(mask_flags(host, col, 1, col.len(host)));
         }
         if let Some(condition) = &call.condition
             && let Some(values) = cols.first_mut()
@@ -1200,14 +1263,43 @@ fn column_value(host: &dyn Host, call: &ColumnCall<'_>, row: usize) -> f64 {
             });
             *values = kept.collect();
         }
-        let numbers: Vec<f64> = call.numbers.iter().map(|c| ev(host, c, row)).collect();
-        (call.f.run)(&cols, &numbers)
+        (cols, first)
     };
+    let numbers = || call.numbers.iter().map(|c| ev(host, c, row)).collect::<Vec<f64>>();
     let fixed = |c: &C<'_>| matches!(c, C::Num(_));
     let cached = call.numbers.iter().all(fixed)
         && call.cols.iter().all(|(_, r)| r.as_ref().is_none_or(|(a, b)| fixed(a) && fixed(b)));
     let value = |v: &[f64]| v.get(if call.vector { row } else { 0 }).copied().unwrap_or(NA);
-    if cached { value(call.cache.get_or_init(compute)) } else { value(&compute()) }
+    let Some((place, c)) = &call.by_row else {
+        let compute = || (call.f.run)(&read().0, &numbers());
+        return if cached { value(call.cache.get_or_init(compute)) } else { value(&compute()) };
+    };
+    if call.f.per_element.is_some() {
+        // One value for each element of the first column, by the element's own row.
+        let compute = || {
+            let (mut cols, first) = read();
+            let elements = cols.first().map_or(0, Vec::len);
+            cols.insert(*place, (first..first + elements).map(|r| ev(host, c, r)).collect());
+            (call.f.run)(&cols, &numbers())
+        };
+        return if cached { value(call.cache.get_or_init(compute)) } else { value(&compute()) };
+    }
+    // A looked-up value: the function gives one answer for each, so many rows are done in one pass.
+    let run = |rows: std::ops::Range<usize>| {
+        let (mut cols, _) = read();
+        cols.insert(*place, rows.map(|r| ev(host, c, r)).collect());
+        (call.f.run)(&cols, &numbers())
+    };
+    if !cached {
+        return run(row..row + 1).first().copied().unwrap_or(NA);
+    }
+    let mut looked = call.looked.borrow_mut();
+    if row >= looked.len() {
+        let done = looked.len();
+        let more = run(done..(row + 1).max(2 * done).max(256));
+        looked.extend(more);
+    }
+    looked.get(row).copied().unwrap_or(NA)
 }
 
 /// `lookup(x, keys, result, option[, case])`.
@@ -1225,24 +1317,28 @@ fn lookup_with<'h>(host: &'h dyn Host, seeds: &Cell<u64>, args: &[Node]) -> Resu
     })
 }
 
-/// The result of the matching row, the first of equal ones. Texts are compared when `x` or the reference column
-/// holds text, without case unless `case`; numbers else.
+/// The result of the matching row, the first of equal ones. A text is looked up among the texts, without case unless
+/// `case`; a number among the numbers, skipping text cells (a column without any number is compared as texts).
+/// Empty cells are never the nearest smaller or larger text.
 fn lookup_matching(host: &dyn Host, x: &Value, with: &LookupWith<'_>) -> f64 {
     let fold = |s: String| if with.case { s } else { s.to_lowercase() };
-    let texts = matches!(x, Value::Text(_)) || host.column_has_text(&with.key_ref);
     let n = with.keys.len(host);
+    let texts = matches!(x, Value::Text(_)) || (0..n).all(|k| with.keys.get(host, k).is_nan());
     let found = if texts {
         let x = fold(match x {
             Value::Text(t) => t.clone(),
             Value::Num(v) => text::format_precision(*v, 15),
         });
         let keys = (0..n).map(|k| {
-            let key = host.text_cell(&with.key_ref, k).unwrap_or_else(|| text::format_general(with.keys.get(host, k)));
+            let key = host.text_cell(&with.key_ref, k).unwrap_or_else(|| {
+                let v = with.keys.get(host, k);
+                if v.is_nan() { String::new() } else { text::format_general(v) }
+            });
             (fold(key), k)
         });
         match with.option {
-            0 => first_best(keys.filter(|(key, _)| *key <= x), |a, b| a > b),
-            1 => first_best(keys.filter(|(key, _)| *key >= x), |a, b| a < b),
+            0 => first_best(keys.filter(|(key, _)| !key.is_empty() && *key <= x), |a, b| a > b),
+            1 => first_best(keys.filter(|(key, _)| !key.is_empty() && *key >= x), |a, b| a < b),
             _ => first_best(keys.filter(|(key, _)| *key == x), |_, _| false),
         }
     } else {

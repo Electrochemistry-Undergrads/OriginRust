@@ -1,7 +1,7 @@
 //! The parsed form of an expression and the public [`Expr`] type.
 
 use crate::error::ExprError;
-use crate::funcs::{BinOp, Func};
+use crate::funcs::{BinOp, Func, VecFn};
 use crate::parser;
 
 /// Deepest allowed nesting of the tree (keeps evaluation and drop from overflowing the stack).
@@ -415,6 +415,17 @@ impl Expr {
             }
         });
         out
+    }
+
+    /// How many rows past its columns' last a whole-column formula fills: one for `diff(vd, 3)`, whose extra
+    /// element is the total (T808).
+    pub fn extra_rows(&self) -> usize {
+        match &self.root.kind {
+            Kind::Call { func: Func::Vec(VecFn::Diff), args } => {
+                usize::from(matches!(args.get(1).map(|a| &a.kind), Some(Kind::Num(n)) if *n == 3.0))
+            }
+            _ => 0,
+        }
     }
 
     /// The columns the formula reads through `cell(row, column)`, for dependency tracking. A

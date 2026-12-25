@@ -309,8 +309,6 @@ fn interpolation_and_extrapolation() {
     same(&run("interp(col(Q), col(X), col(Y))", &cols, 4), &[0.0, 15.0, 40.0, 80.0], 1e-12);
     same(&run("interp(col(Q), col(X), col(Y), 0, 1, 0, 1)", &cols, 4), &[NA, 15.0, 40.0, NA], 1e-12);
     same(&run("interp(col(Q), col(X), col(Y), 0, 1, 0, 2)", &cols, 4), &[10.0, 15.0, 40.0, 60.0], 1e-12);
-    // Only linear interpolation.
-    same(&run("interp(col(Q), col(X), col(Y), 1)", &cols, 1), &[NA], 0.0);
 }
 
 #[test]
@@ -437,4 +435,85 @@ fn a_column_of_values_is_looked_up_in_one_pass() {
         same(&run(&format!("index(col(Q), col(D), {ctrl})"), &[("Q", &q), ("D", &down)], 5), &want, 0.0);
     }
     same(&run("list(col(Q), col(D))", &[("Q", &q), ("D", &down)], 5), &[0.0, 3.0, 0.0, 0.0, 0.0], 0.0);
+}
+
+/// A short condition goes on with `&&` and `||` as if the column stood before it.
+#[test]
+fn a_short_condition_goes_on_with_and_and_or() {
+    let a = [1.0, 4.0, 6.0, 8.0, 12.0];
+    let cols: [(&str, &[f64]); 1] = [("A", &a)];
+    for (cond, want) in [(">5 && col(A)<10", 2.0), (">5 && col(A)<10 || col(A)==1", 3.0), ("<4 || col(A)>10", 2.0)] {
+        same(&run(&format!("countif(col(A), \"{cond}\")"), &cols, 1), &[want], 0.0);
+    }
+    same(&run("sumif(col(A), \">5 && col(A)<10\")", &cols, 1), &[14.0], 0.0);
+    // An empty or an unfinished comparison is refused, not taken as a text.
+    for cond in [">", "=", ">5 && <10", ">5 &&", "=a&b"] {
+        let formula = format!("countif(col(A), \"{cond}\")");
+        let e = Expr::parse(&formula).expect_err(&formula);
+        assert!(e.message().contains("in the condition"), "{formula}: {}", e.message());
+    }
+}
+
+/// `ss` with a reference that depends on `i`, the row of each element (the page's "function of i or x").
+#[test]
+fn ss_takes_a_reference_that_depends_on_the_row() {
+    let a = [3.0, 5.0, 8.0];
+    column("ss(col(A), 1 + 2*i)", &a, &[1.0, 1.0, 1.0], 0.0);
+    // The rows of a range keep their own row numbers: (5-5)^2 + (8-7)^2.
+    column("ss(col(A)[2:3], 1 + 2*i)", &a, &[1.0, 1.0], 0.0);
+}
+
+/// A calculation over columns ends at its last value, as a plain column does.
+#[test]
+fn a_calculation_ends_where_its_columns_end() {
+    let c = [1.0, 2.0, 3.0, 4.0, NA, NA];
+    column("sumproduct(col(A), col(A) + 1)", &c, &[40.0], 0.0);
+    column("index(2, col(A) * 1)", &[1.0, 2.0, 3.0, NA], &[2.0], 0.0);
+    // Unequal columns are still missing.
+    let cols: [(&str, &[f64]); 2] = [("A", &[1.0, 2.0]), ("B", &[1.0, 2.0, 3.0])];
+    same(&run("sumproduct(col(A), col(B))", &cols, 1), &[NA], 0.0);
+}
+
+/// The harmonic and geometric means follow the column statistics with a 0 and with a negative value.
+#[test]
+fn means_of_data_with_a_zero() {
+    for f in ["harmean(col(A))", "geomean(col(A))"] {
+        column(f, &[1.0, 0.0, 3.0, 5.0], &[0.0], 0.0);
+        column(f, &[1.0, 0.0, -3.0], &[NA], 0.0);
+    }
+    column("geosd(col(A))", &[1.0, 0.0, 3.0], &[NA], 0.0);
+}
+
+#[test]
+fn invalid_constant_options_say_why() {
+    let host = SimpleHost::new().short("A", &[1.0, 2.0]);
+    for (f, part) in [
+        ("interp(col(A), col(A), col(A), 1)", "only linear interpolation"),
+        ("percentile(col(A), 150)", "from 0 to 100"),
+    ] {
+        let e = Expr::parse(f).unwrap().eval_rows(&host, 2).expect_err(f);
+        assert!(e.message().contains(part), "{f}: {}", e.message());
+    }
+}
+
+#[test]
+fn a_perfect_correlation_is_exactly_one() {
+    column("correl(col(A), 2 * col(A))", &[1.0, 2.0], &[1.0], 0.0);
+    column("correl(col(A), -2 * col(A))", &[1.0, 2.0], &[-1.0], 0.0);
+}
+
+/// A value that depends on `i` does not copy and sort the columns again in every row.
+#[test]
+fn a_value_that_depends_on_the_row_is_quick() {
+    let n = 100_000;
+    let x: Vec<f64> = (1..=n).map(f64::from).collect();
+    let cols: [(&str, &[f64]); 1] = [("X", &x)];
+    let rows = n as usize;
+    let start = std::time::Instant::now();
+    for f in ["forecast(i, col(X), col(X))", "index(i, col(X))", "list(i, col(X))", "interp(i, col(X), col(X))"] {
+        same(&run(f, &cols, rows), &x, 1e-9);
+    }
+    let percent = run("percentile(col(X), i / 1000)", &cols, rows);
+    same(&percent[49_999..50_000], &[50_000.5], 1e-12);
+    assert!(start.elapsed().as_secs() < 60, "{:?}", start.elapsed());
 }

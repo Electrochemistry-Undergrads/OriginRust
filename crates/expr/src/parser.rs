@@ -26,6 +26,17 @@ use crate::text::StrFn;
 /// How deeply parentheses, signs and `?:` may nest before the parser gives up.
 const MAX_NESTING: u32 = 64;
 
+const OR: &[(Tok, BinOp)] = &[(Tok::OrOr, BinOp::Or)];
+const AND: &[(Tok, BinOp)] = &[(Tok::AndAnd, BinOp::And)];
+const COMPARE: &[(Tok, BinOp)] = &[
+    (Tok::EqEq, BinOp::Eq),
+    (Tok::Ne, BinOp::Ne),
+    (Tok::Lt, BinOp::Lt),
+    (Tok::Le, BinOp::Le),
+    (Tok::Gt, BinOp::Gt),
+    (Tok::Ge, BinOp::Ge),
+];
+
 struct Parser {
     source: String,
     toks: Vec<Token>,
@@ -123,7 +134,17 @@ impl Parser {
         next: fn(&mut Parser) -> Result<Node, ExprError>,
         ops: &[(Tok, BinOp)],
     ) -> Result<Node, ExprError> {
-        let mut lhs = next(self)?;
+        let lhs = next(self)?;
+        self.rest_of_level(lhs, next, ops)
+    }
+
+    /// The operators of one level and their right operands, after the first operand `lhs`.
+    fn rest_of_level(
+        &mut self,
+        mut lhs: Node,
+        next: fn(&mut Parser) -> Result<Node, ExprError>,
+        ops: &[(Tok, BinOp)],
+    ) -> Result<Node, ExprError> {
         loop {
             let Some(&(_, op)) = ops.iter().find(|(t, _)| t == self.peek_tok()) else {
                 return Ok(lhs);
@@ -135,25 +156,15 @@ impl Parser {
     }
 
     fn or(&mut self) -> Result<Node, ExprError> {
-        self.binary_level(Parser::and, &[(Tok::OrOr, BinOp::Or)])
+        self.binary_level(Parser::and, OR)
     }
 
     fn and(&mut self) -> Result<Node, ExprError> {
-        self.binary_level(Parser::compare, &[(Tok::AndAnd, BinOp::And)])
+        self.binary_level(Parser::compare, AND)
     }
 
     fn compare(&mut self) -> Result<Node, ExprError> {
-        self.binary_level(
-            Parser::additive,
-            &[
-                (Tok::EqEq, BinOp::Eq),
-                (Tok::Ne, BinOp::Ne),
-                (Tok::Lt, BinOp::Lt),
-                (Tok::Le, BinOp::Le),
-                (Tok::Gt, BinOp::Gt),
-                (Tok::Ge, BinOp::Ge),
-            ],
-        )
+        self.binary_level(Parser::additive, COMPARE)
     }
 
     fn additive(&mut self) -> Result<Node, ExprError> {
@@ -580,6 +591,28 @@ pub(crate) fn column_result(f: &ColumnFn, args: &[Node]) -> bool {
     f.vector && (f.flex.is_empty() || f.flex.iter().any(|&k| args.get(k).is_some_and(reads_whole_column)))
 }
 
+/// Parses what follows the comparison sign of a short condition, as if `element` and the sign stood before it:
+/// `5 && col(A)<10` after `>` is `(element > 5) && col(A) < 10`. A bare name right after the sign is a column.
+fn parse_short_condition(element: Node, op: BinOp, rest: &str, pos: usize) -> Result<Node, ExprError> {
+    let toks = lex(rest)?;
+    let mut p = Parser { source: rest.to_string(), toks, at: 0, nesting: 0 };
+    let mut operand = p.additive()?;
+    if let Kind::Var { name, .. } = &operand.kind
+        && !name.eq_ignore_ascii_case("i")
+    {
+        operand = Node::new(Kind::Col { r: ColumnRef::Short(name.clone()), pos }, pos)?;
+    }
+    let first = Node::new(Kind::Binary(op, Box::new(element), Box::new(operand)), pos)?;
+    let compared = p.rest_of_level(first, Parser::additive, COMPARE)?;
+    let both = p.rest_of_level(compared, Parser::compare, AND)?;
+    let node = p.rest_of_level(both, Parser::and, OR)?;
+    let t = p.peek();
+    if t.tok != Tok::End {
+        return Err(ExprError::at(t.pos, format!("expected an operator, found {}", t.tok.describe())));
+    }
+    Ok(node)
+}
+
 /// Parses the text of a condition, in which a text may also stand in single quotes (`col(A)=='x'`).
 fn parse_condition(text: &str) -> Result<Node, ExprError> {
     parse_root(text).or_else(|e| parse_root(&text.replace('\'', "\"")).map_err(|_| e))
@@ -611,17 +644,21 @@ fn condition(text: &str, column: &Node, pos: usize) -> Result<Node, ExprError> {
         (">", BinOp::Gt),
     ];
     if let Some((rest, op)) = operators.iter().find_map(|(s, op)| text.strip_prefix(s).map(|r| (r.trim(), *op))) {
-        let rhs = match parse_condition(rest) {
-            Ok(node) => match &node.kind {
-                // A bare name is a column, as in `=F`.
-                Kind::Var { name, .. } if !name.eq_ignore_ascii_case("i") => {
-                    Node::new(Kind::Col { r: ColumnRef::Short(name.clone()), pos }, pos)?
+        let refuse = |why: &str| ExprError::at(pos, format!("in the condition \"{text}\": {why}"));
+        if rest.is_empty() {
+            return Err(refuse("nothing to compare with after the sign"));
+        }
+        let parse = |rest: &str| parse_short_condition(element.clone(), op, rest, pos);
+        return parse(rest).or_else(|e| {
+            parse(&rest.replace('\'', "\"")).or_else(|_| {
+                // Words that are no expression are a text; one with an operator in it has to be quoted.
+                if rest.contains(['<', '>', '=', '&', '|']) {
+                    Err(refuse(e.message()))
+                } else {
+                    compare(op, literal(rest)?)
                 }
-                _ => node,
-            },
-            Err(_) => literal(rest)?,
-        };
-        return compare(op, rhs);
+            })
+        });
     }
     match parse_condition(text) {
         Ok(node) => match &node.kind {

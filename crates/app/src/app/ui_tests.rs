@@ -8351,6 +8351,7 @@ mod go_to_browser;
 mod go_to_picker;
 mod graph_paste_link;
 mod graph_walkthrough;
+mod iir_filter;
 mod insert_variable;
 mod integrate_2d_gadget;
 mod label_panels;

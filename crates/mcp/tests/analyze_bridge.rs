@@ -271,7 +271,7 @@ fn bridged_tools_give_the_numbers_of_the_command_line() {
         &dir,
         "iir_filter",
         &["B"],
-        json!({"type": "band-pass", "method": "chebyshev1", "order": 3, "cutoff": 2.0, "cutoff2": 20.0, "forward_backward": true}),
+        json!({"type": "band-pass", "method": "chebyshev1", "order": 4, "cutoff": 2.0, "cutoff2": 20.0, "forward_backward": true}),
         &[
             "iir-filter",
             "--y",
@@ -281,7 +281,7 @@ fn bridged_tools_give_the_numbers_of_the_command_line() {
             "--method",
             "chebyshev1",
             "--order",
-            "3",
+            "4",
             "--cutoff",
             "2",
             "--cutoff2",

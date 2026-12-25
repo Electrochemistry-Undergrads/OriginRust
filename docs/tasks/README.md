@@ -392,6 +392,9 @@ These priority packages retain their individual brief statuses and explicit defe
 | T819 | Row height with the mouse: drag the border of a row number, double click to fit ([draft](drafts/row-height-drag.md)) | M | claimed 2026-12-23 (same session) |
 | [T820](T820-insert-variables.md) | Data cell Insert Variables... as fixed text or number (B6 slice) | M | done 2026-12-24 (workbook-model 13j0a), from Origin's documentation, not measured; left: Insert as Link, variables of an import's header |
 | T821 | Worksheet rows and cells, found with T756: graphs, sparklines, pictures and arrows in cells move with their rows; Paste, Fill, Clear and Replace end the formula of a cell they write to; a chain of linked cells is right at once; sorting or filtering a mirror sheet | M | working 2026-12-24 (cloud session, `claude/admiring-cray-k6hgak`) |
+| T822 | Cox regression quick on large tables (10,000 rows took over 40 seconds), same results | S | claimed 2026-12-25 (cloud session, `claude/admiring-cray-k6hgak`) |
+| T823 | Layout page right-click menus and Layout menu: Paste, Insert Images From Files..., Copy Page, New Table... and the other grey entries that can be documented (B14) | M | claimed 2026-12-25 (cloud session, `claude/admiring-cray-k6hgak`) |
+| T824 | Matrix window quick with thousands of columns; Define Name window must not survive opening another project | S | claimed 2026-12-25 (cloud session, `claude/admiring-cray-k6hgak`) |
 | [T750](T750-snap-objects-to-grid.md) | Format > Snap Objects to Grid: graph objects moved or resized with the mouse go to the object grid (B2 slice) | S | done 2026-12-22, not measured (graphing 22.16) |
 | [T751](T751-legend-title.md) | Graph > Legend > Add Legend Title (B3 slice) | S | done 2026-12-22, not measured (graphing "Legend title") |
 | [T752](T752-layer-mouse.md) | Layers moved and resized with the mouse, Format > Snap Layers to Grid (B2 slice) | M | done 2026-12-22, not measured (graphing 21.18) |

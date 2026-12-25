@@ -245,3 +245,97 @@ fn a_high_order_band_pass_is_not_all_zero() {
     let peak = y.iter().skip(200).fold(0.0f64, |a, v| a.max(v.abs()));
     assert!((peak - 1.0).abs() < 0.05, "peak {peak}");
 }
+
+/// The column `name` of a sheet written with `argos analyze ... --export`: names, comments, rows.
+fn last_column(path: &Path) -> Vec<f64> {
+    let text = std::fs::read_to_string(path).unwrap();
+    text.lines().skip(2).map(|l| l.rsplit(',').next().unwrap().parse().unwrap()).collect()
+}
+
+#[test]
+fn the_filter_goes_to_sheets_and_is_applied_from_them() {
+    let dir = scratch("iir-sheets");
+    let data = signal_file(&dir);
+    let at = |name: &str| dir.join(name).to_str().unwrap().to_string();
+    let (project, one, two, three) = (at("run.argos"), at("one.csv"), at("two.csv"), at("three.csv"));
+    let design = ["--type", "band-pass", "--order", "4", "--cutoff", "5", "--cutoff2", "40", "--forward-backward"];
+    let mut args = vec!["analyze", "iir-filter", data.to_str().unwrap(), "--y", "B"];
+    args.extend_from_slice(&design);
+    args.extend_from_slice(&[
+        "--sos",
+        "--zpk",
+        "--state-space",
+        "--coefficients",
+        "--save",
+        &project,
+        "--export",
+        &one,
+    ]);
+    let (ok, out, err) = argos(&args);
+    assert!(ok, "{err}");
+    assert!(out.contains("results in sheets SOS Matrix1, ZPK1, State Space1, Coefficients1"), "{out}");
+    // `--export` writes the sheet of the filtered column, not a sheet of the filter.
+    let want = last_column(Path::new(&one));
+    assert_eq!(want.len(), N);
+    assert!((amplitude(&want, 10.0) - 1.0).abs() < 0.05);
+
+    // From the sheet of the project.
+    let sheet = ["--filter-sheet", "SOS Matrix1"];
+    let mut args = vec!["analyze", "iir-apply", &project, "--y", "B", "--forward-backward", "--save", &project];
+    args.extend_from_slice(&sheet);
+    let (ok, out, err) = argos(&args);
+    assert!(ok, "{err}");
+    assert!(out.starts_with("Apply IIR filter: 1 column"), "{out}");
+
+    // From a file with the sections, without and with the names of its columns.
+    let sos = at("sos.csv");
+    // scipy.signal.butter(2, [0.01, 0.08], "bandpass", output="sos"), the gain in a column of its own
+    let text = "b0,b1,b2,a0,a1,a2,g\n\
+        1.0,2.0,1.0,1.0,-1.717844586580564,0.7634885625932664,0.010432413371093414\n\
+        1.0,-2.0,1.0,1.0,-1.9585309426687274,0.9597079331261205,\n";
+    std::fs::write(&sos, text).unwrap();
+    let base = ["analyze", "iir-apply", data.to_str().unwrap(), "--filter-file", &sos, "--forward-backward"];
+    for (extra, path) in [(&[][..], &two), (&["--filter", "b0,b1,b2,a0,a1,a2,g"][..], &three)] {
+        let mut args = base.to_vec();
+        args.extend_from_slice(extra);
+        args.extend_from_slice(&["--export", path]);
+        let (ok, _, err) = argos(&args);
+        assert!(ok, "{err}");
+        let got = last_column(Path::new(path));
+        assert_eq!(got.len(), N);
+        for (g, w) in got.iter().zip(&want) {
+            assert!((g - w).abs() < 1e-10, "{g} vs {w}");
+        }
+    }
+}
+
+#[test]
+fn a_filter_from_columns_beside_the_data_and_its_refusals() {
+    // y(n) = x(n) / 2 + y(n-1) / 2 for a step: 0.5, 0.75, 0.875, ...
+    let dir = scratch("iir-coefficients");
+    let data = dir.join("d.csv");
+    std::fs::write(&data, "t,y,num,den\n0,1,1,2\n1,1,,-1\n2,1,,\n3,1,,\n").unwrap();
+    let d = data.to_str().unwrap();
+    let out = dir.join("out.csv");
+    let (ok, _, err) = argos(&[
+        "analyze",
+        "dfilterapply",
+        d,
+        "--coefficients",
+        "--filter",
+        "num,den",
+        "--export",
+        out.to_str().unwrap(),
+    ]);
+    assert!(ok, "{err}");
+    let text = std::fs::read_to_string(&out).unwrap();
+    let got: Vec<f64> = text.lines().skip(2).map(|l| l.split(',').nth(2).unwrap().parse().unwrap()).collect();
+    assert_eq!(got, [0.5, 0.75, 0.875, 0.9375], "{text}");
+    let (ok, _, err) = argos(&["analyze", "iir-apply", d, "--y", "B"]);
+    assert!(!ok && err.contains("--filter-sheet"), "{err}");
+    let (ok, _, err) = argos(&["analyze", "iir-apply", d, "--y", "B", "--filter", "C,D"]);
+    assert!(!ok && err.contains("6 columns"), "{err}");
+    let (ok, _, err) =
+        argos(&["analyze", "iir-filter", d, "--y", "B", "--type", "band-pass", "--order", "5", "--cutoff", "0.1"]);
+    assert!(!ok && err.contains("even order"), "{err}");
+}

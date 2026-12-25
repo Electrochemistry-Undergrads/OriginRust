@@ -12,12 +12,13 @@ Times in a release build on a shared 4-core machine, 5 covariates, distinct time
 
 | Rows | Fit before | Fit after | Report before | Report after |
 |---|---|---|---|---|
-| 1,000 | 0.20 s | 0.012 s | 0.23 s | 0.025 s |
+| 1,000 | 0.20 s | 0.012 s | 0.23 s | 0.004 s |
 | 10,000 | 127 s | 0.074 s | not run (21.9 s at 5,000) | 0.038 s |
-| 100,000 | not run | 0.53 s | not run | 0.43 s |
+| 100,000 | not run | 0.53 s | not run | 0.40 s |
 
 The fit is `argos_calc::cox`; the report is the whole analysis in `argos-core` with 4 strata in the table and the
-default settings (no strata used).
+default settings (no strata used). With half as many strata as rows and every output on, the report takes 0.005 s at
+1,000 rows (before: 3.7 s), 0.05 s at 10,000 and 0.52 s at 100,000.
 
 Kaplan-Meier, log-rank, Weibull and life-regression routines of `argos-calc` showed no square cost in the rows (at
 10,000 rows: 1 ms, 1 ms, 10 ms, 28 ms).

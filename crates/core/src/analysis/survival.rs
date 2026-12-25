@@ -611,13 +611,14 @@ impl Transform {
             }
         }
         let y_range = matches!(self, Transform::OneMinus).then_some((-0.02, 1.02));
+        let legend_top_left = !matches!(self, Transform::Log);
         XyGraph {
             plots,
             x_scale: ScaleKind::Linear,
             y_scale: ScaleKind::Linear,
             x_title: time_title.to_string(),
             y_title: title.into(),
-            look: super::dist::Look { y_range, title: Some(title.into()), ..Default::default() },
+            look: super::dist::Look { y_range, legend_top_left, title: Some(title.into()), ..Default::default() },
         }
     }
 }

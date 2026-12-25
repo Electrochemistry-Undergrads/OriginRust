@@ -73,9 +73,11 @@ fn the_kaplan_meier_window_takes_two_censoring_values_and_the_other_curves() {
     settle(&mut h);
     click(&mut h, "Log-rank");
     click(&mut h, "Pairwise comparisons (three or more groups)");
-    click(&mut h, "One minus survival (new graph)");
-    click(&mut h, "Hazard, -ln S (new graph)");
-    click(&mut h, "Log survival, ln S (new graph)");
+    for label in ["One minus survival (new graph)", "Hazard, -ln S (new graph)", "Log survival, ln S (new graph)"] {
+        h.get_by_label(label).scroll_to_me();
+        settle(&mut h);
+        click(&mut h, label);
+    }
     click(&mut h, "OK");
     assert!(h.state().analysis.is_none());
     let columns = last_sheet_columns(&h);

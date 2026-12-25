@@ -26,6 +26,11 @@ fn fill(h: &mut Harness<'static, ArgosApp>, field: &str, value: &str) {
         .expect("the Auto box of the row");
     click_at(h, auto);
     settle(h);
+    type_at(h, at, value);
+}
+
+/// Replaces the text of the number field at `at`.
+fn type_at(h: &mut Harness<'static, ArgosApp>, at: egui::Pos2, value: &str) {
     double_click_at(h, at);
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
     h.event(egui::Event::Text(value.into()));
@@ -135,4 +140,33 @@ fn groups_by_number_and_the_options_that_do_not_fit() {
     click(&mut h, "OK");
     assert_eq!(result(&h, "ReducedX1").numeric().unwrap(), [2.0, 4.0]);
     assert_eq!(result(&h, "ReducedY1").numeric().unwrap(), [13.5, 8.5]);
+}
+
+/// The Auto values and the numbers of points are those of the rows the window is set to use.
+#[test]
+fn part_of_the_rows_changes_the_automatic_values() {
+    let text: String =
+        std::iter::once("x,v\n".to_string()).chain((0..100).map(|i| format!("{i},{}\n", i * 2))).collect();
+    let mut h = start(vec![csv_file("reducexy-rows", "rows", &text)]);
+    open(&mut h, "B");
+    pick(&mut h, "SubGroup Method", "By Number of Groups");
+    pick(&mut h, "Divide XY by", "Binning X");
+    pick(&mut h, "Merged X by", "Subgroup End");
+    h.get_by_label("Input Number of Points: 100, Output Number of Points: 20");
+    click(&mut h, "From row");
+    settle(&mut h);
+    let row = h.query_all_by_label("From row").last().unwrap().rect().center().y;
+    let to = h.query_all_by_label("to").map(|n| n.rect()).find(|r| (r.center().y - row).abs() < 8.0).unwrap();
+    type_at(&mut h, egui::pos2(to.right() + 20.0, row), "50");
+    h.get_by_label("Input Number of Points: 50, Output Number of Points: 10");
+    // Unticking Auto keeps the value of these rows, so the result does not change.
+    let row = h.query_all_by_label("X End").last().unwrap().rect().center().y;
+    let auto = h.query_all_by_label("Auto").map(|n| n.rect().center()).find(|c| (c.y - row).abs() < 8.0).unwrap();
+    click_at(&mut h, auto);
+    settle(&mut h);
+    click(&mut h, "OK");
+    let x = result(&h, "ReducedX1");
+    let x = x.numeric().unwrap();
+    assert_eq!(x.len(), 10);
+    assert!((x[9] - 49.0).abs() < 1e-12, "{x:?}");
 }

@@ -1408,7 +1408,8 @@ Rules in Argos (`calc::reduce_by_group`, `Tool::ReduceByGroup`, undo step "Reduc
 
 - Pairs with a missing X or Y are left out first (as measured for 12.1 and 12.2). Every N Points takes runs of N in row order;
   the last may be shorter.
-- X ranges are half-open and run upwards whatever the direction of X. A point at X End is in the last range with By Number of
+- X ranges are half-open. Under Source X they start at the smallest X, and they run upwards also when X falls or is not in
+  order (Argos's choice: the page asks for monotonic X, and its printed examples have rising X only). A point at X End is in the last range with By Number of
   Groups, and in a range of its own with By X Increment when X End lies on a step. A quotient that is whole but for rounding
   counts as whole.
 - Merged X: Average, Median, First, Last, X of Min Y, X of Max Y, and for X ranges Subgroup Beginning, Center and End. Merged
@@ -1418,8 +1419,11 @@ Rules in Argos (`calc::reduce_by_group`, `Tool::ReduceByGroup`, undo step "Reduc
 - By Reference Column(s): one group per combination of values, in the order of first appearance; a row without a value is left
   out. Output Group Info writes the values as Label columns after the pair.
 - Recalculate links the result to the X, the Y and the reference columns.
+- When the window uses only a part of the rows, its Auto values and numbers of points are those of these rows of the first
+  input column.
 
-**Not measured:** Auto of N (5) and of the number of groups (`ceil(n / 5)`); Y of an empty range for a statistic other than
+**Not measured:** where the X ranges start and the order of the result when X falls; X that is not in order, which the page
+does not allow and Argos takes; Auto of N (5) and of the number of groups (`ceil(n / 5)`); Y of an empty range for a statistic other than
 Average or that is not the last one, and under Binning X; ties of X of Min Y and X of Max Y; SD of a single point (missing
 here); RMS (Origin's `reducedup` gives the mean under this name, 12.1); the order of the reference groups and the look of the
 group information; how points at a border between two ranges round.
@@ -1427,7 +1431,8 @@ group information; how points at a border between two ranges round.
 Command line: `argos analyze reduce-group FILE --y B [--by points|groups|increment|reference] [--every N | --groups M |
 --step DX | --reference C,D] [--divide source|binning] [--x-min X] [--x-max X] [--merge-x mean|median|first|last|x-of-min-y|
 x-of-max-y|begin|center|end] [--merge-y mean|min|max|median|first|last|sum|sd|se|rms] [--no-group-info]`. DX can be a time
-(`1hour`), X a date. Window: `--show analysis:reduce-group`. MCP: `reduce_group`.
+(`1hour`), X a date. Window: `--show analysis:reduce-group`. MCP: `reduce_group`; there `step`, `x_min` and `x_max` are listed
+as texts, and numbers are taken too.
 
 Checked by `crates/calc/tests/reducegroup_reference.rs` (the printed numbers, and pandas with exact fractions from
 `tools/reducegroup-ref.py`).

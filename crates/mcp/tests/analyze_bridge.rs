@@ -113,6 +113,12 @@ fn every_cli_analysis_tool_is_listed_and_reachable_and_none_panics_without_optio
     assert_eq!(ttest["bridged"], true);
     assert!(ttest["options"].as_array().unwrap().iter().any(|o| o["name"] == "mean" && o["type"] == "number"));
     assert_eq!(ttest["input_schema"]["additionalProperties"], false);
+    // T801: an X that can be written as a date or a time is announced as a text, a plain number is not.
+    let group = all["tools"].as_array().unwrap().iter().find(|t| t["name"] == "reduce_group").unwrap();
+    for (name, ty) in [("step", "string"), ("x_min", "string"), ("x_max", "string"), ("every", "integer")] {
+        assert_eq!(group["input_schema"]["properties"][name]["type"], ty, "{name}");
+        assert!(group["options"].as_array().unwrap().iter().any(|o| o["name"] == name && o["type"] == ty), "{name}");
+    }
     // An unknown tool names the tools.
     let t = text(&call(&mut s, "analyze", json!({"tool": "nope"})));
     assert!(t.contains("unknown analysis tool") && t.contains("mannwhitney") && t.contains("integrate"), "{t}");

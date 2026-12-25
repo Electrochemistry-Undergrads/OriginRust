@@ -238,3 +238,39 @@ fn empty_ranges_and_points_outside_are_counted() {
     assert_eq!((r.x.as_slice(), r.y.as_slice()), (&[0.0, 2.0, 4.0, 6.0, 8.0][..], &[2.0, 0.0, 0.0, 0.0, 5.0][..]));
     assert_eq!((r.empty(), r.outside), (3, 1));
 }
+
+#[test]
+fn a_range_without_a_width_holds_only_its_own_x() {
+    let (x, y) = ([1.0; 3], [1.0, 2.0, 6.0]);
+    let at = |v, merged_x| GroupReduceOptions {
+        method: GroupMethod::Groups,
+        groups: Some(1),
+        divide: GroupDivide::BinningX,
+        start: Some(v),
+        end: Some(v),
+        merged_x,
+        ..NONE
+    };
+    for v in [5.0, 0.0] {
+        let r = reduce_by_group(&x, &y, &[], &at(v, MergedX::Begin)).unwrap();
+        assert!(r.x == [v] && r.y[0].is_nan() && r.outside == 3, "{v}: {r:?}");
+        assert!(reduce_by_group(&x, &y, &[], &at(v, MergedX::Average)).unwrap_err().contains("no point"), "{v}");
+    }
+    let r = reduce_by_group(&x, &y, &[], &at(1.0, MergedX::Begin)).unwrap();
+    assert_eq!((r.x, r.y, r.outside), (vec![1.0], vec![3.0], 0));
+}
+
+/// Argos's own choice for X that falls (the page shows only rising X): the ranges run upwards from the smallest X.
+#[test]
+fn falling_x_counts_from_the_smallest_x() {
+    let x = [10.0, 9.0, 8.0, 7.0, 6.0, 5.0, 4.5];
+    let y = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0];
+    let opts = GroupReduceOptions {
+        method: GroupMethod::Increment,
+        increment: Some(2.0),
+        merged_x: MergedX::Begin,
+        ..NONE
+    };
+    let r = reduce_by_group(&x, &y, &[], &opts).unwrap();
+    assert_eq!((r.x, r.y), (vec![4.5, 6.5, 8.5], vec![6.0, 3.5, 1.5]));
+}

@@ -1009,7 +1009,7 @@ mod tests {
             let fast = p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap();
             let outputs = calc::IirOutputs { sos: true, state_space: true, ..Default::default() };
             let spec = IirSpec { outputs, ..all_forms() };
-            let run = Request { columns: vec![y, fast], rows: RowRange::All, tool: Tool::IirFilter(spec.clone()) };
+            let run = Request { columns: vec![y, fast], rows: RowRange::All, tool: Tool::IirFilter(spec) };
             let r = p.analyze_linked(&run, &OutputTarget::NextToInput, RecalcMode::Auto).unwrap();
             // SOS and state space of the first filter, then of the second.
             let second = column_names(&p, book, 3);

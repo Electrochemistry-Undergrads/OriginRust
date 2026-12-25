@@ -143,6 +143,7 @@ use std::path::{Path, PathBuf};
 mod graph_paste_link;
 mod insert_variable;
 mod no_data;
+mod row_height;
 mod select_columns;
 
 pub const APP_NAME: &str = "Argos";
@@ -459,6 +460,8 @@ pub struct ArgosApp {
     full_screen: Option<crate::view_modes::FullScreen>,
     /// The Full Screen reminder was switched off with its tick (kept for this run only).
     full_screen_reminder_off: bool,
+    /// Full Screen was ended where the window could not be told: the next frame tells it.
+    leave_full_screen: bool,
     /// The side panels: Project Explorer, Object Manager and the logs.
     panels: Panels,
     /// What the status bar and the message boxes said, and the reports of the tools.
@@ -675,6 +678,7 @@ impl ArgosApp {
             status_bar_hidden: false,
             full_screen: None,
             full_screen_reminder_off: false,
+            leave_full_screen: false,
             panels: Panels::default(),
             logs: Logs::default(),
             logged_message: None,
@@ -1253,6 +1257,88 @@ impl ArgosApp {
         self.import = None;
         self.import_excel = None;
         self.import_wizard = None;
+        // T824: window ids and column ids start again in every project, so whatever holds one
+        // would act on the new project's data. What is left out is listed, with the reason, in
+        // the test `every_window_of_the_app_is_closed_with_the_project`.
+        self.notes.clear();
+        self.matrices.clear();
+        self.layouts.clear();
+        self.formula_bars.clear();
+        self.refresh_clock.clear();
+        self.layer_contents = None;
+        self.plot_setup = None;
+        self.text_dialog = None;
+        self.shape_dialog = None;
+        self.slope_dialog = None;
+        self.straight_line_dialog = None;
+        self.scale_title_dialog = None;
+        self.color_scale_control = None;
+        self.comparison_plot = None;
+        self.multi_y = None;
+        self.formula_pick = None;
+        self.cond_range_pick = None;
+        self.analysis = None;
+        self.fit = None;
+        self.fit_more = None;
+        self.filter = None;
+        self.column_across = None;
+        self.gadget_prefs = None;
+        self.anchor_graph = None;
+        self.template_prompt = None;
+        self.batch = None;
+        self.graph_sheet_picker = None;
+        self.send_ppt = None;
+        self.name_cell = None;
+        self.name_manager = None;
+        self.cell_sparkline_picker = None;
+        self.batch_peaks = None;
+        self.fill_pattern = None;
+        self.sampling = None;
+        self.copy_columns = None;
+        self.sheet_navigate = None;
+        self.find_project = None;
+        self.batch_plot = None;
+        self.graph_maker = None;
+        self.qc_chart = None;
+        self.grouped_hist = None;
+        self.run_chart = None;
+        self.function_graph = None;
+        self.graph_slicer = None;
+        self.browser_graph = None;
+        self.flash_fill = None;
+        self.flash_hint = None;
+        self.project_browser = None;
+        self.op_params = None;
+        self.data_set = None;
+        self.pdf_pages = None;
+        self.data_connector = None;
+        self.auto_refresh = None;
+        self.scatter_matrix = None;
+        self.folder_props = None;
+        self.save_theme = None;
+        self.theme_organizer = None;
+        self.system_templates = None;
+        self.show_x = None;
+        self.power = None;
+        self.acceptance = None;
+        self.table_editor = None;
+        self.switcher = None;
+        // A tool may hold column ids (the second signal of a correlation, for one).
+        self.last_analysis = None;
+        // The explorer's folder and highlighted windows: Delete would act on the new project's window
+        // of that id, and a folder at the same place would hide the other windows. The search text
+        // and the sort order stay.
+        self.panels.explorer.folder.clear();
+        self.panels.explorer.clear_selection();
+        self.panels.explorer.favorites = false;
+        self.panels.explorer.focus = false;
+        self.panels.objects.selected = None;
+        self.last_folder.clear();
+        // Full Screen shows a graph by its id.
+        if let Some(fs) = self.full_screen.take() {
+            self.full_screen_reminder_off |= fs.never_remind;
+            self.leave_full_screen = true;
+        }
     }
 
     /// Saves to the current file, asking for a name when there is none or
@@ -3735,6 +3821,9 @@ impl ArgosApp {
                     ctx.request_repaint();
                 }
             }
+            Action::SetRowSizes { book, sheet, sizes, font_sizes, label } => {
+                self.set_row_sizes(book, sheet, sizes, font_sizes, label);
+            }
             Action::FormatCellsDialog(book) => match self.format_target(book) {
                 Ok(target) => self.cell_format = CellFormatDialog::new(&self.doc, book, target),
                 Err(why) => self.warn(why),
@@ -4890,6 +4979,13 @@ impl ArgosApp {
             }
             Action::ToggleStatusBar => self.status_bar_hidden = !self.status_bar_hidden,
             Action::ToggleFormulaBar => self.show_formula_bar = !self.show_formula_bar,
+            Action::ToggleActivePlots => {
+                let wait = !self.doc.project().plots_wait;
+                self.doc.apply("Actively Update Plots", |p| p.plots_wait = wait);
+                if wait {
+                    self.say(crate::plot_hold::TURNED_OFF);
+                }
+            }
             Action::FillFormulaDown { column, row } => {
                 let last = self.doc.project().locate(column).map_or(0, |(_, s, _)| s.row_count()).saturating_sub(1);
                 if last <= row {
@@ -7361,6 +7457,10 @@ impl ArgosApp {
 
     /// Window > Refresh: recalculates the columns of the active workbook that wait for it.
     fn refresh(&mut self, active: Option<WindowId>) {
+        // Pictures that wait (Actively Update Plots off, T816) are drawn now.
+        for state in self.graphs.values_mut() {
+            state.wait.redraw = true;
+        }
         let Some(book) = active.filter(|id| self.doc.project().workbook(*id).is_some()) else {
             self.say("Refreshed");
             return;
@@ -8707,6 +8807,7 @@ impl ArgosApp {
                 .map(|l| l.display.show_frame),
             show_data_info: self.data_info.enabled,
             lock_position: graph.and_then(|g| project.graph(g)).map(|g| g.page.style.lock_position).unwrap_or_default(),
+            active_plots: !project.plots_wait,
             page_breaks: book
                 .and_then(|b| project.workbook(b))
                 .and_then(|b| b.sheets.get(b.active_sheet))
@@ -9043,6 +9144,35 @@ impl ArgosApp {
             || self.autosave_dialog.is_some()
             || self.recovery_offer.is_some()
             || self.switcher.is_some()
+            || self.name_cell.is_some()
+            || self.name_manager.is_some()
+            || self.find_files.is_some()
+            || self.column_across.is_some()
+            || self.gadget_prefs.is_some()
+            || self.batch.is_some()
+            || self.graph_sheet_picker.is_some()
+            || self.send_ppt.is_some()
+            || self.cell_sparkline_picker.is_some()
+            || self.batch_peaks.is_some()
+            || self.qc_chart.is_some()
+            || self.grouped_hist.is_some()
+            || self.run_chart.is_some()
+            || self.function_graph.is_some()
+            || self.graph_slicer.is_some()
+            || self.browser_graph.is_some()
+            || self.flash_fill.is_some()
+            || self.project_browser.is_some()
+            || self.op_params.is_some()
+            || self.data_set.is_some()
+            || self.pdf_pages.is_some()
+            || self.data_connector.is_some()
+            || self.auto_refresh.is_some()
+            || self.fit_builder.is_some()
+            || self.sample_projects.is_some()
+            || self.scatter_matrix.is_some()
+            || self.acceptance.is_some()
+            || self.options.is_some()
+            || self.table_editor.is_some()
     }
 
     fn show_import_menu(&mut self, ctx: &egui::Context) {
@@ -9130,7 +9260,13 @@ impl ArgosApp {
             if !reference.is_empty() {
                 boxed(ui, &reference, "The active sheet or graph layer");
             }
-            boxed(ui, "AU : ON", "Auto update: plots and automatic columns follow changes of their data");
+            let auto_update = if self.doc.project().plots_wait {
+                "Auto update: automatic columns follow changes of their data; graph windows that are not active \
+                 may wait (View > Actively Update Plots is off)"
+            } else {
+                "Auto update: plots and automatic columns follow changes of their data"
+            };
+            boxed(ui, "AU : ON", auto_update);
             if let Some(s) = stats {
                 let n = |v: f64| argos_core::format::format_general(v, 5);
                 let text = format!("Average={} Sum={} Count={}", n(s.average()), n(s.sum), s.count);
@@ -11071,6 +11207,9 @@ impl eframe::App for ArgosApp {
                 self.warn(format!("Filter Manager skipped the dropped file {}", path.display()));
             }
         }
+        if std::mem::take(&mut self.leave_full_screen) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(false));
+        }
         // Closing the window with unsaved changes asks first.
         if ctx.input(|i| i.viewport().close_requested()) && self.doc.dirty && !self.quit_confirmed {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
@@ -11153,6 +11292,7 @@ impl eframe::App for ArgosApp {
                     self.welcome(ui, &mut actions);
                 } else {
                     let doc = &self.doc;
+                    crate::plot_hold::mark(doc.project(), self.workspace.active(), &mut self.graphs);
                     let books = &mut self.books;
                     let formula_bars = &mut self.formula_bars;
                     let show_formula_bar = self.show_formula_bar;

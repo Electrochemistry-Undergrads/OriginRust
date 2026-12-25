@@ -556,6 +556,15 @@ pub enum Action {
         column: ColumnId,
         row: usize,
     },
+    /// A drag or double click on the border of a row number (T819): the sheet's new row heights and the heights
+    /// kept after a smaller font, under this name in the undo list.
+    SetRowSizes {
+        book: WindowId,
+        sheet: usize,
+        sizes: argos_core::worksheet_row_sizes::RowSizes,
+        font_sizes: argos_core::worksheet_row_sizes::RowSizes,
+        label: &'static str,
+    },
     /// A data cell's Insert Variables...: its window (T820).
     InsertVariable {
         column: ColumnId,
@@ -1748,6 +1757,9 @@ pub enum Action {
     },
     /// View > Formula Bar: show or hide the Formula Bar above the workbooks' grids (T448).
     ToggleFormulaBar,
+    /// A workbook's View > Actively Update Plots: whether graph windows that are not active follow data at
+    /// once (T816).
+    ToggleActivePlots,
     /// Tools > AI Assistants (MCP): turn the endpoint of `argos-mcp --attach` on or off.
     ToggleAiLink,
     Quit,

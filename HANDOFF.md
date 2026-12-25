@@ -79,13 +79,12 @@ Merged into `main` on the owner's word. It had no access to the board or to Orig
 ## Cloud session of 2026-12-22 (third session, branch `claude/admiring-cray-k6hgak`)
 
 Unfinished items of the greyed menus. Merged into `main` on the owner's word (2026-12-22 and 2026-12-24): T750 to T756, T747,
-T818, T820 and the Apply Formats part of T72; T757 was examined and not built. In work: T749, T819 and T821. The session
+T818, T820 and the Apply Formats part of T72; T757 was examined and not built. T819 (row height with the mouse) and T816 (View > Actively Update Plots, project field `plots_wait`), both 2026-12-25, are done too. T824: the matrix window lays out only visible cells, and opening another project closes its windows; a new dialog field of the app must be added to `reset_views` and `dialog_open`, or to the lists in the test `every_window_of_the_app_is_closed_with_the_project`. In work: T749, T821 to T823, T825 and T826. The session
 had no access to the board or to Origin, so everything below follows Origin's public documentation and is
 **not measured**. The numbers T750 to T757 were free on GitHub: renumber them if
 the board already used them.
 
-- **For other sessions (2026-12-23).** This session also takes T819 (row height with the
-  mouse) and T821 (rows and cells of linked and calculated sheets). Draft plans for T813, T814 and T816 were written
+- **For other sessions (2026-12-23).** This session also takes T821 (rows and cells of linked and calculated sheets). Draft plans for T813, T814 and T816 were written
   before those claims were seen; they are in [docs/tasks/drafts](docs/tasks/drafts) for whoever takes them (T815 to T817 were released on 2026-12-23).
 - **Snap Objects to Grid (T750)** and **Snap Layers to Grid (T752).** Layers could not be moved with the mouse at all;
   T752 adds that too: a click on the empty part of the active layer, or Alt+click, shows eight handles.
@@ -143,8 +142,8 @@ their status. What is left is one list: [open points](docs/tasks/origin-comparis
   case entries there, not new one-off test files.
 - **Fitting functions keep 0^0 = 1** (measured: `nlf_Weibull3` at w2 = 1 gives exp(-x)), while a
   worksheet formula gives missing for 0^0 (T685). `Host::fitting_power` carries the difference.
-- Greyed inventory: 66 item locations (42 menu bar, 0 toolbar, 24 context menu): 11 not planned,
-  15 scripting (`B16`), 40 others. [Parity table](docs/spec/feature-parity.md): every row was
+- Greyed inventory: 65 item locations (41 menu bar, 0 toolbar, 24 context menu): 11 not planned,
+  15 scripting (`B16`), 39 others. [Parity table](docs/spec/feature-parity.md): every row was
   checked against the code on 2026-12-23 (not against Origin).
 - The brief for running the desktop app on Linux is now **T740** (it shared T526 with the finished
   numeric-factor task).

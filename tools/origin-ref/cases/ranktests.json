@@ -3691,8 +3691,7 @@
    "known": {
     "u": "A group of one: Origin's report shows the rank sums but no U, z or p; Argos computes the test.",
     "z": "A group of one: Origin's report shows the rank sums but no U, z or p; Argos computes the test.",
-    "p": "A group of one: Origin's report shows the rank sums but no U, z or p; Argos computes the test.",
-    "p2": "A group of one: Origin's report shows the rank sums but no U, z or p; Argos computes the test."
+    "p": "A group of one: Origin's report shows the rank sums but no U, z or p; Argos computes the test."
    }
   },
   {
@@ -3708,7 +3707,7 @@
     "u": "A group of one: Origin's report shows the rank sums but no U, z or p; Argos computes the test.",
     "z": "A group of one: Origin's report shows the rank sums but no U, z or p; Argos computes the test.",
     "p": "A group of one: Origin's report shows the rank sums but no U, z or p; Argos computes the test.",
-    "p2": "A group of one: Origin's report shows the rank sums but no U, z or p; Argos computes the test."
+    "p2": "Argos's adapter outputs p2 = the asymptotic p (1.0) for this group of one; Origin's report shows no p2."
    }
   },
   {
@@ -4041,9 +4040,6 @@
     "k": 4,
     "missing": "pairwise",
     "columns": "col(1),col(2),col(3),col(4)"
-   },
-   "known": {
-    "p_kendall": "Kendall's p with missing values: Origin's tie bookkeeping differs from the textbook formula (up to 17 % in the pairs that lost a row); not copied, see docs/spec."
    }
   },
   {

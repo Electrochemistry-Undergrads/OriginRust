@@ -137,7 +137,21 @@ pub enum FillPattern {
     /// A set of Numbers.
     Numbers { from: f64, to: f64, inc: f64, mode: FillMode, each: usize, sequence: usize, size: usize },
     /// A set of Date/Time values: date numbers (or fractions of a day with `time`) stepped by `inc` units.
-    Dates { time: bool, from: f64, to: f64, inc: f64, unit: DateUnit, mode: FillMode },
+    /// `each` and `sequence` repeat as for numbers (Origin's patternD takes them, measured 2026-12-12);
+    /// `size` is the random set's size, 0 for as many rows as the sheet has; `format` is the Display
+    /// item chosen (None: the default date or time display).
+    Dates {
+        time: bool,
+        from: f64,
+        to: f64,
+        inc: f64,
+        unit: DateUnit,
+        mode: FillMode,
+        each: usize,
+        sequence: usize,
+        size: usize,
+        format: Option<NumberFormat>,
+    },
     /// Arbitrary set of Text & Numeric values: the items of `text`.
     Text { text: String, mode: FillMode, each: usize, sequence: usize, size: usize },
 }
@@ -162,8 +176,6 @@ pub enum FillError {
     TooMany(usize),
     #[error("give at least one text item")]
     NoItems,
-    #[error("Close the quoted text item with a double quote.")]
-    UnclosedQuote,
 }
 
 /// The run from `from` toward `to` by `inc`, `to` included when a step lands on it (to within a
@@ -183,34 +195,135 @@ pub fn number_run(from: f64, to: f64, inc: f64) -> Result<Vec<f64>, FillError> {
     Ok((0..count).map(|k| from + k as f64 * inc).collect())
 }
 
-/// The items of a text fill, separated by whitespace. Paired double quotes keep spaces inside an item.
+/// The items of a text fill, split as Origin's `patternT` splits them (measured, spec 13c): at blanks
+/// that are neither between double quotes nor inside brackets. Every quote opens or closes, wherever it
+/// stands. A `(`, `[` or `{` outside quotes and brackets opens a group, in which only brackets of the
+/// same kind outside quotes are counted; an unclosed quote or group runs to the end. Blanks at the end
+/// of the text are dropped, and an ideographic space is a space.
 pub fn text_items(text: &str) -> Vec<String> {
-    split_text_items(text).0
-}
-
-fn split_text_items(text: &str) -> (Vec<String>, bool) {
+    let text = text.replace('\u{3000}', " ");
     let mut items = Vec::new();
     let mut cur = String::new();
     let mut quoted = false;
-    let mut started = false;
-    for c in text.chars() {
+    let mut group = Group::default();
+    for c in text.trim_end_matches(blank).chars() {
         if c == '"' {
             quoted = !quoted;
-            started = true;
-        } else if c.is_whitespace() && !quoted {
-            if started {
+        } else if !quoted {
+            group.read(c);
+        }
+        if blank(c) && !quoted && group.depth == 0 {
+            if !cur.is_empty() {
                 items.push(std::mem::take(&mut cur));
-                started = false;
             }
         } else {
             cur.push(c);
-            started = true;
         }
     }
-    if started {
+    if !cur.is_empty() {
         items.push(cur);
     }
-    (items, quoted)
+    for item in &mut items {
+        if let Some(value) = unquoted(item) {
+            *item = value.to_string();
+        }
+    }
+    items
+}
+
+/// The blanks Origin splits a text fill at; a no-break space is not one.
+fn blank(c: char) -> bool {
+    matches!(c, ' ' | '\t' | '\r' | '\n')
+}
+
+/// The bracket group being read: its two characters and how deep it is nested in its own kind.
+#[derive(Default)]
+struct Group {
+    open: char,
+    close: char,
+    depth: usize,
+}
+
+impl Group {
+    fn read(&mut self, c: char) {
+        if self.depth == 0 {
+            if let Some(close) = closer(c) {
+                *self = Group { open: c, close, depth: 1 };
+            }
+        } else if c == self.open {
+            self.depth += 1;
+        } else if c == self.close {
+            self.depth -= 1;
+        }
+    }
+}
+
+fn closer(c: char) -> Option<char> {
+    match c {
+        '(' => Some(')'),
+        '[' => Some(']'),
+        '{' => Some('}'),
+        _ => None,
+    }
+}
+
+/// The value of an item that starts and ends with a quote and has no other, unless it leaves a group
+/// open: without the quotes, and without the bracket pairs around the whole of it (`"((a))"` is `a`).
+fn unquoted(item: &str) -> Option<&str> {
+    let mut value = item.strip_prefix('"')?.strip_suffix('"')?;
+    let mut group = Group::default();
+    value.chars().for_each(|c| group.read(c));
+    if value.contains('"') || group.depth != 0 {
+        return None;
+    }
+    loop {
+        let trimmed = value.trim_matches(blank);
+        if trimmed.is_empty() {
+            return Some("");
+        }
+        if !trimmed.starts_with(['(', '[', '{']) {
+            return Some(value);
+        }
+        // The blanks around a bracket go even when the pair stays.
+        value = trimmed;
+        match inside_pair(trimmed) {
+            Some(inside) => value = inside,
+            None => return Some(value),
+        }
+    }
+}
+
+/// What a text that starts with a bracket and ends with its partner holds, if that pair encloses it:
+/// the inside leaves no group open and has no closer of the outer kind of its own, as `a)(b` has.
+fn inside_pair(text: &str) -> Option<&str> {
+    let mut chars = text.chars();
+    let close = closer(chars.next()?)?;
+    let inside = chars.as_str().strip_suffix(close)?;
+    let mut group = Group::default();
+    for c in inside.chars() {
+        if group.depth == 0 && c == close {
+            return None;
+        }
+        group.read(c);
+    }
+    (group.depth == 0).then_some(inside)
+}
+
+/// The number a text item is stored as, if Origin reads it as one. `inf` and `nan` are text; a number
+/// out of the range of a double is missing; a sign with a bare point (`-.`) is 0.
+fn item_number(item: &str) -> Option<f64> {
+    let t = item.trim();
+    if !t.chars().all(|c| c.is_ascii_digit() || "+-.eE".contains(c)) {
+        return None;
+    }
+    let (mantissa, exponent) = t.split_once(['e', 'E']).map_or((t, None), |(m, e)| (m, Some(e)));
+    let exponent_ok = exponent.is_none_or(|e| e.parse::<i64>().is_ok());
+    if matches!(mantissa, "-." | "+.") && exponent_ok {
+        return Some(0.0);
+    }
+    let x = t.parse::<f64>().ok()?;
+    let underflow = x == 0.0 && mantissa.contains(|c: char| matches!(c, '1'..='9'));
+    Some(if x.is_finite() && !underflow { x } else { f64::NAN })
 }
 
 /// A small splitmix64 generator for the random modes.
@@ -281,18 +394,23 @@ pub fn generate(pattern: &FillPattern, rows: usize, seed: u64) -> Result<FillVal
             let run = number_run(*from, *to, *inc)?;
             Ok(FillValues::Numbers(lay_out(&run, *mode, *each, *sequence, *size, seed)?, None))
         }
-        FillPattern::Dates { time, from, to, inc, unit, mode } => {
+        FillPattern::Dates { time, from, to, inc, unit, mode, each, sequence, size, format } => {
             let run = number_run(*from, *to, inc * unit.days())?;
-            let size = if rows == 0 { run.len() } else { rows };
-            let values = lay_out(&run, *mode, 1, 1, size, seed)?;
-            let format = if *time { NumberFormat::Time(TimePattern::Hm) } else { NumberFormat::Date(DatePattern::Mdy) };
+            let size = match (*size, rows) {
+                (0, 0) => run.len(),
+                (0, rows) => rows,
+                (size, _) => size,
+            };
+            let values = lay_out(&run, *mode, *each, *sequence, size, seed)?;
+            let format = format.unwrap_or(if *time {
+                NumberFormat::Time(TimePattern::Hm)
+            } else {
+                NumberFormat::Date(DatePattern::Mdy)
+            });
             Ok(FillValues::Numbers(values, Some(format)))
         }
         FillPattern::Text { text, mode, each, sequence, size } => {
-            let (items, unclosed_quote) = split_text_items(text);
-            if unclosed_quote {
-                return Err(FillError::UnclosedQuote);
-            }
+            let items = text_items(text);
             if items.is_empty() {
                 return Err(FillError::NoItems);
             }
@@ -395,9 +513,9 @@ impl Project {
                 let mut numbers = vec![f64::NAN; n.max(len)];
                 let mut texts: BTreeMap<usize, String> = BTreeMap::new();
                 for (r, t) in v.into_iter().enumerate() {
-                    match t.trim().parse::<f64>() {
-                        Ok(x) => numbers[r] = x,
-                        Err(_) => {
+                    match item_number(&t) {
+                        Some(x) => numbers[r] = x,
+                        None => {
                             texts.insert(r, t);
                         }
                     }

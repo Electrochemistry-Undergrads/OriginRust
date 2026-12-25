@@ -159,8 +159,8 @@ impl ResizeCells {
                 if column.data_range.is_some_and(|range| !range.contains(row)) {
                     continue;
                 }
-                let text = sheet.view.data_text(column, row, true);
                 let style = formats.resolve(sheet, column.id, row);
+                let text = style.data_text(&sheet.view, column, row, true);
                 if argos_core::cell_text::wraps(&style, column, row) && !text.is_empty() {
                     wrapped.push((row, text));
                     continue;

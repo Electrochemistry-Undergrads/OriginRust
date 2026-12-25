@@ -7,6 +7,8 @@ pub(super) struct Draft {
     pub channels: [String; 3],
     pub html: String,
     html_input: bool,
+    /// The channel typed last with a number above 255, and the value its colour takes.
+    over: Option<(usize, u8)>,
 }
 
 impl Draft {
@@ -15,6 +17,7 @@ impl Draft {
             channels: [color.r, color.g, color.b].map(|c| c.to_string()),
             html: format_html(color),
             html_input: false,
+            over: None,
         }
     }
 
@@ -22,13 +25,16 @@ impl Draft {
         if self.html_input { parse_html(&self.html) } else { self.rgb() }
     }
 
-    pub fn rgb_edited(&mut self) {
+    /// `over` is what `limit_field` returned for the changed channel.
+    pub fn rgb_edited(&mut self, channel: usize, over: Option<u8>) {
+        self.over = over.map(|value| (channel, value));
         self.html_input = false;
         self.html = self.rgb().map(format_html).unwrap_or_default();
     }
 
     pub fn html_edited(&mut self) {
         self.html_input = true;
+        self.over = None;
         if let Some(color) = parse_html(&self.html) {
             self.channels = [color.r, color.g, color.b].map(|c| c.to_string());
         }
@@ -43,11 +49,11 @@ impl Draft {
     }
 
     fn rgb(&self) -> Option<Color> {
-        Some(Color::rgb(
-            self.channels[0].trim().parse().ok()?,
-            self.channels[1].trim().parse().ok()?,
-            self.channels[2].trim().parse().ok()?,
-        ))
+        let channel = |index: usize| match self.over {
+            Some((over, value)) if over == index => Some(value),
+            _ => self.channels[index].trim().parse().ok(),
+        };
+        Some(Color::rgb(channel(0)?, channel(1)?, channel(2)?))
     }
 }
 

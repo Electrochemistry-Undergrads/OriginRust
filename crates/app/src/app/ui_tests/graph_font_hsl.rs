@@ -62,7 +62,7 @@ fn graph_font_hsl_targets_all_four_fonts_and_preserves_scope_rendering_and_undo(
         }
         assert_eq!(project(&h), &before, "editing HSL is only a draft");
         click(&mut h, "Apply font color");
-        let color = Color::rgb(0, 170, 0);
+        let color = Color::rgb(0, 171, 2);
         let mut expected = before.clone();
         let layer = &mut expected.graph_mut(id).unwrap().layers[0];
         match kind {
@@ -139,7 +139,7 @@ fn graph_font_hsl_mixed_active_forms_validate_and_enter_cancel_preserve_history(
             .accesskit_node()
             .value()
             .as_deref(),
-        Some("#00AA00")
+        Some("#00AB02")
     );
     channel(&mut h, "HTML", "#12");
     assert!(
@@ -177,7 +177,7 @@ fn graph_font_hsl_mixed_active_forms_validate_and_enter_cancel_preserve_history(
     h.key_press(egui::Key::Enter);
     settle(&mut h);
     let mut expected = original.clone();
-    expected.graph_mut(graph(&h).id).unwrap().layers[0].legend.font.color = Color::rgb(0, 0, 170);
+    expected.graph_mut(graph(&h).id).unwrap().layers[0].legend.font.color = Color::rgb(2, 0, 171);
     assert_eq!(project(&h), &expected);
     assert!(h.query_by_label("Apply font color").is_none());
     menu(&mut h, "Edit", "Undo");

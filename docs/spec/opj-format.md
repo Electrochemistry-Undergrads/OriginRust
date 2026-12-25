@@ -1610,8 +1610,8 @@ is its lower half.
 
 ### 14.7 Worksheets
 
-Shown label rows: bits 0 to 2 of layer header byte `0x131` (long name, units, comments), or the list in `__LayerGridStyle` (`.opj`) and `_LGS2` (`.opju`):
-0 long name, 1 units, 2 comments, 14 sparklines, 145 formula, 146 categories. Window header byte `0x29` is the active sheet.
+Shown label rows: bits 0 to 2 of layer header byte `0x131` (long name, units, comments), or the list in `__LayerGridStyle` (`.opj`, at offset 25: the count in 2 bytes, then 4 bytes for each row, checked in 1272 files and against rows set with `wks.labels`) and `_LGS2` (`.opju`):
+0 long name, 1 units, 2 comments, 14 sparklines, 144 Filter, 145 formula, 146 categories. Window header byte `0x29` is the active sheet.
 
 `_LGS2` also has the looks of cell ranges (row and column doubled, all ones for "to the end"; row 0 is the headings, then the label rows, then the data): alignment, fill,
 text colour, font, bold, size, custom number format. Such ranges in an `.opj` file have not been seen decoded; the import says that they are there.

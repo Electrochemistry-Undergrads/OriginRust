@@ -16,10 +16,10 @@ use argos_core::analysis::{
     FsdOptions, LimitMode, PeakBaselineSpec, PeakChainSpec, PeakFitSpec, PeakShape,
 };
 use argos_core::analysis::{
-    AnovaSpec, BinSize, CorrelationSpec, CrosstabSpec, DiscSort, DiscreteFreqSpec, FreqOptions, FriedmanSpec,
-    GraphArrangement, GraphSummarySpec, HistogramSpec, KruskalWallisSpec, KsTwoSampleSpec, MannWhitneySpec,
-    MeansComparison, MedianTestSpec, NormalitySpec, OutlierSpec, PoissonTestKind, PoissonTestSpec, PropPowerSpec,
-    PropTestKind, PropTestSpec, RowStatsSpec, SignTestSpec, SignedRankKind, SignedRankSpec, TTestKind, TTestSpec, Tail,
+    AnovaSpec, BinSize, CorrelationSpec, DiscSort, DiscreteFreqSpec, FreqOptions, FriedmanSpec, GraphArrangement,
+    GraphSummarySpec, HistogramSpec, KruskalWallisSpec, KsTwoSampleSpec, MannWhitneySpec, MeansComparison,
+    MedianTestSpec, NormalitySpec, OutlierSpec, PoissonTestKind, PoissonTestSpec, PropPowerSpec, PropTestKind,
+    PropTestSpec, RowStatsSpec, SignTestSpec, SignedRankKind, SignedRankSpec, TTestKind, TTestSpec, Tail,
     TwoWayAnovaSpec, TwoWayLayout, VarTestKind, VarTestSpec,
 };
 use argos_core::analysis::{
@@ -750,13 +750,8 @@ struct StatsOptions {
     comparison: Option<MeansComparison>,
     /// Dunnett's control group: index among the chosen columns.
     control: usize,
-    /// Cross tabulation: indexes into the sheet's columns, row variable and column variable.
-    pair_columns: [usize; 2],
-    /// Cross tabulation: the optional frequency column (Origin's `freq`), an index into the sheet's columns.
-    freq_column: Option<usize>,
-    /// Cross tabulation: the optional layer variable of the Cochran-Mantel-Haenszel analysis.
-    layer_column: Option<usize>,
-    cross: CrosstabSpec,
+    /// Cross tabulation (options in `crosstab_options.rs`).
+    cross: super::crosstab_options::CrosstabState,
     /// Graphical Summary: level and arrangement, and the group columns (indexes into the sheet's columns).
     summary: GraphSummarySpec,
     summary_groups: Vec<usize>,
@@ -830,10 +825,7 @@ impl Default for StatsOptions {
             alpha: 0.05,
             comparison: Some(MeansComparison::Tukey),
             control: 0,
-            pair_columns: [0, 1],
-            freq_column: None,
-            layer_column: None,
-            cross: CrosstabSpec::default(),
+            cross: Default::default(),
             summary: GraphSummarySpec::default(),
             summary_groups: Vec::new(),
             bins: 0,
@@ -1648,8 +1640,7 @@ impl AnalysisDialog {
         if kind == AnalysisKind::Crosstab {
             let position = |id: &ColumnId| sheet_columns.iter().position(|(c, _)| c == id);
             let chosen: Vec<usize> = columns.iter().filter_map(position).collect();
-            let last = sheet_columns.len().saturating_sub(1);
-            stats.pair_columns = if chosen.len() >= 2 { [chosen[0], chosen[1]] } else { [0, 1.min(last)] };
+            stats.cross = super::crosstab_options::CrosstabState::new(&chosen, sheet_columns.len());
         }
         if kind == AnalysisKind::Anova2 {
             let position = |id: &ColumnId| sheet_columns.iter().position(|(c, _)| c == id);
@@ -2704,11 +2695,7 @@ impl AnalysisDialog {
                 comparison: self.stats.comparison,
                 control: self.stats.control,
             }),
-            AnalysisKind::Crosstab => Tool::Crosstab(CrosstabSpec {
-                alpha: self.stats.alpha,
-                layer: self.stats.layer_column.is_some(),
-                ..self.stats.cross
-            }),
+            AnalysisKind::Crosstab => Tool::Crosstab(self.stats.cross.spec(self.stats.alpha)),
             AnalysisKind::GraphSummary => {
                 let groups = self
                     .stats
@@ -2798,6 +2785,7 @@ impl AnalysisDialog {
         })
     }
 
+    /// The rows the "From row" / "X from" choices limit the input to.
     fn row_range(&self) -> RowRange {
         match self.row_mode {
             RowMode::All => RowRange::All,
@@ -2825,26 +2813,7 @@ impl AnalysisDialog {
         } else if matches!(self.kind, AnalysisKind::RmAnova1 | AnalysisKind::RmAnova2) {
             self.rm.picked(&self.sheet_columns)?
         } else if self.kind == AnalysisKind::Crosstab {
-            let pick = |i: usize| self.sheet_columns.get(i).map(|(id, _)| *id);
-            match (pick(self.stats.pair_columns[0]), pick(self.stats.pair_columns[1])) {
-                (Some(a), Some(b)) if a != b => {
-                    let mut columns = vec![a, b];
-                    for (extra, what) in [
-                        (self.stats.freq_column.and_then(pick), "frequency column"),
-                        (self.stats.layer_column.and_then(pick), "layer variable"),
-                    ] {
-                        if let Some(c) = extra {
-                            if columns.contains(&c) {
-                                return Err(format!("the {what} must differ from the other columns"));
-                            }
-                            columns.push(c);
-                        }
-                    }
-                    columns
-                }
-                (Some(_), Some(_)) => return Err("choose two different columns".to_string()),
-                _ => return Err("the sheet needs two columns: the row variable and the column variable".to_string()),
-            }
+            self.stats.cross.picked(&self.sheet_columns)?
         } else {
             let mut columns = self.columns.clone();
             // The imaginary part belongs to the other input; it is not a signal of its own.
@@ -3705,66 +3674,7 @@ impl AnalysisDialog {
                      normal curve, an interval plot and a normal probability plot.",
                 );
             }
-            AnalysisKind::Crosstab => {
-                let st = &mut self.stats;
-                for (i, label) in ["Row variable", "Column variable"].into_iter().enumerate() {
-                    ui.horizontal(|ui| {
-                        ui.label(label);
-                        let current = self.sheet_columns.get(st.pair_columns[i]).map_or("", |c| c.1.as_str());
-                        egui::ComboBox::from_id_salt(("crosstab_column", i))
-                            .selected_text(current)
-                            .width(220.0)
-                            .show_ui(ui, |ui| {
-                                for (j, (_, text)) in self.sheet_columns.iter().enumerate() {
-                                    ui.selectable_value(&mut st.pair_columns[i], j, text);
-                                }
-                            });
-                    });
-                }
-                ui.horizontal(|ui| {
-                    ui.label("Frequencies");
-                    let current =
-                        st.freq_column.and_then(|i| self.sheet_columns.get(i)).map_or("(none)", |c| c.1.as_str());
-                    egui::ComboBox::from_id_salt("crosstab_freq").selected_text(current).width(220.0).show_ui(
-                        ui,
-                        |ui| {
-                            ui.selectable_value(&mut st.freq_column, None, "(none)");
-                            for (j, (_, text)) in self.sheet_columns.iter().enumerate() {
-                                ui.selectable_value(&mut st.freq_column, Some(j), text);
-                            }
-                        },
-                    );
-                });
-                ui.horizontal(|ui| {
-                    ui.label("Layer");
-                    let current =
-                        st.layer_column.and_then(|i| self.sheet_columns.get(i)).map_or("(none)", |c| c.1.as_str());
-                    egui::ComboBox::from_id_salt("crosstab_layer").selected_text(current).width(220.0).show_ui(
-                        ui,
-                        |ui| {
-                            ui.selectable_value(&mut st.layer_column, None, "(none)");
-                            for (j, (_, text)) in self.sheet_columns.iter().enumerate() {
-                                ui.selectable_value(&mut st.layer_column, Some(j), text);
-                            }
-                        },
-                    );
-                })
-                .response
-                .on_hover_text(
-                    "A 2 x 2 table gets the Cochran-Mantel-Haenszel test, the common odds ratio and Breslow-Day's test                      over the levels of this column (textbook formulas, not measured in Origin).",
-                );
-                ui.weak(
-                    "Each column holds the levels (text or numbers) of one variable; one row of the sheet is one case,                      or as many cases as its number in the frequency column (rounded; negative numbers are kept, as                      in Origin).",
-                );
-                ui.checkbox(&mut st.cross.row_percent, "Row percent");
-                ui.checkbox(&mut st.cross.column_percent, "Column percent");
-                ui.checkbox(&mut st.cross.total_percent, "Total percent");
-                ui.checkbox(&mut st.cross.expected, "Expected counts");
-                ui.horizontal(|ui| {
-                    ui.label("Significance level");
-                    ui.add(DragValue::new(&mut st.alpha).speed(0.001).range(0.0001..=0.5));
-                });
-            }
+            AnalysisKind::Crosstab => self.stats.cross.ui(ui, &self.sheet_columns, &mut self.stats.alpha),
             AnalysisKind::MannWhitney => {
                 let st = &mut self.stats;
                 ui.label("Needs exactly two columns (two independent samples).");
@@ -4531,7 +4441,7 @@ impl AnalysisDialog {
                 "Eigenvalues, percent of variance, loadings and scores in a new sheet, and a scree plot"
             }
             AnalysisKind::Crosstab => {
-                "Counts, percentages, expected counts, residuals and the chi-square, Fisher, odds ratio and agreement tests in a new sheet"
+                "Counts, percentages, expected counts, residuals, the chi-square, Fisher, odds ratio and agreement tests and the measures of association in a new sheet, for each layer and the total"
             }
             AnalysisKind::GraphSummary => {
                 "Description Statistics, Confidence Intervals and Normality Test tables in a new sheet, and a graph for each variable and group"
@@ -4616,8 +4526,8 @@ impl AnalysisDialog {
         ) {
             let chosen: Vec<usize> =
                 columns.iter().filter_map(|id| self.sheet_columns.iter().position(|(c, _)| c == id)).collect();
-            if self.kind == AnalysisKind::Crosstab && chosen.len() >= 2 {
-                self.stats.pair_columns = [chosen[0], chosen[1]];
+            if self.kind == AnalysisKind::Crosstab {
+                self.stats.cross.choose(&chosen);
             }
             if self.kind == AnalysisKind::Anova2 && chosen.len() >= 3 {
                 self.stats.two_way_columns = [chosen[0], chosen[1], chosen[2]];
@@ -4974,6 +4884,13 @@ impl AnalysisDialog {
         }
         if self.kind == AnalysisKind::PeakChain {
             self.chain_more.load(doc.project(), self.columns.first(), self.row_range());
+        }
+        if self.kind == AnalysisKind::RmAnova1
+            && let Ok(ids) = self.rm.picked(&self.sheet_columns)
+            && let Some((_, sheet, _)) = doc.project().locate(ids[0])
+        {
+            let levels = argos_core::analysis::rm_level_names(sheet, ids[0], ids[1], self.row_range());
+            self.rm.set_levels(levels);
         }
         let mut open = true;
         let mut pressed: Option<DialogButton> = None;

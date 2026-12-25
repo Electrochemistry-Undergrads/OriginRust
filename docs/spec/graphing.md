@@ -898,6 +898,8 @@ new SVG and font-independent stroke PNG goldens also check the channel values di
 
 ### 7.4 Whole-object Format toolbar (T58 slice 3)
 
+7.13 supersedes the Bold/Italic choice and the `round(size * 1.2)` rule recorded here.
+
 The shared Format bar now targets a selected free label, legend, X title or Y title in the
 active graph, including automatically generated titles. Font family lists installed families;
 size, Bold, Italic, Increase/Decrease Font Size and Font Color change the existing object's
@@ -1384,6 +1386,8 @@ worksheet, font or selected-text editor code changes are included.
 ---
 
 ### 7.5 Text label selection editor (T58)
+
+7.13 measures Origin's dialog; its button rules replace the toggle and Normal choices described here.
 
 Origin's [Text Object Properties, Text tab](https://docs.originlab.com/origin-help/textob-prop-text-tab/)
 documents selection/caret formatting buttons above a raw text box and a formatted preview below.
@@ -2096,6 +2100,95 @@ Argos policies. No system palette is read or changed. JASC decoding logic, ACT,
 export/preferences/math, document drafts/Apply/history and parent controls remain
 unchanged; only the unsupported JASC-header diagnostic changes. Other file formats
 and remaining palette/native measurements stay open.
+
+### 7.13 Format toolbar states, Fill and Line, size steps and the properties dialog (T58 step 4)
+
+Measured in Origin (2026-12-23; raw screenshots, control dumps and LabTalk reads in the local
+`re-workspace/scratch/t58-toolbar/`). Where this section and 7.4 or 7.5 disagree, this one holds.
+
+**A selected object (not being typed in).**
+
+| Selected | B, I, U, x2, subscript, both | Greek, size box, A+, A-, font colour | Fill | Line |
+|---|---|---|---|---|
+| Text label, axis title, whole legend | disabled | enabled | enabled | enabled |
+| One legend entry | disabled | disabled | disabled | disabled |
+| Rectangle | disabled | disabled | enabled | enabled |
+| Line object | disabled | disabled | disabled | enabled |
+| Data plot | B, I, U and font colour look enabled | - | disabled | enabled |
+| Layer frame | - | - | enabled | enabled |
+| Axis line | - | - | disabled | enabled |
+| Tick labels | B, I, U enabled | enabled | enabled | disabled |
+| Nothing | disabled | disabled | disabled | disabled |
+
+Clicking a disabled-looking B, I or U changes nothing. Greek on a whole label sets the object's font
+to Symbol (`label.font` 320, text unchanged, button pressed); a second press changes nothing.
+
+Effects: Fill on a label or axis title draws a box of that colour behind the text (`fillcolor` 2,
+`background` 0 to 2, no border); on a legend it fills it (`background` stays 1); Fill "None" on a
+rectangle gives `fillcolor` -4. Line on an unframed label changes nothing visible; on a framed legend
+it colours the frame; on a rectangle the border; on a line object the line; on the X axis line the
+axis, its ticks and its tick labels (only `layer.x.color`, not the title); on a data plot the line and
+symbols. With a layer selected, Line colours both axes and Fill the layer background (`layer.color`).
+Fill on tick labels has no visible effect. The Fill popup is "None", the 24 Classic colours, More
+colors, Custom and Recent; the Line popup has "None" first for a label only; a plot's has Single and
+By Points tabs; Font Color starts with "Auto".
+
+**Typing in an object (in-place editing).** B, I, U, x2, subscript, the combined button, Greek, A+ and
+A- are enabled, Fill and Line disabled. On the selected `abc` of `abc def`: B gives `\b(abc) def` and
+B again removes it; a new code goes innermost (B, I, U: `\b(\i(\u(abc)))`); a button removes its code
+even when it is not outermost; a partly bold selection inside `\b(abc)` unbolds only the selection;
+a mixed selection becomes one bold group; x2 `\+(abc)`, subscript `\-(abc)`, both `\=(abc,)`, Greek
+`\g(abc)`, x2 then subscript `\+(\-(abc))`; A+ `\p120(abc)`, twice `\p144`, A- `\p83`, A+ then A-
+removes it. With only a caret, B then typing gives a new group at the caret.
+
+**Increase and Decrease Font Size** (whole object). With `n` the size cut to a whole number:
+`up = max(round(1.2 n), n + 1)`, `down = round(n / 1.2)`, halves up. It reproduces the 59 sizes from 1 to
+1000 (with fractions) used to find it and 16 more held out; from 6, repeated A- gives 5, 4, 3, 3, and
+from 1, repeated A+ gives 2, 3, 4. Argos keeps its 1000 pt limit (Origin reaches 1200 from 1000).
+
+**Text "Object Properties" dialog** (442 x 392 client), top to bottom: Background (None, Black Line,
+Shadow, Dark Marble, White Out, Black Out) and Line Spacing (%) (auto, 0, 5, 10, 20, 40, 80); Rotate
+(deg.) in steps of 45, editable, Use System Font, Verbatim; Center Multi Line, White Out; Tab (8),
+Size (8 9 10 11 12 14 16 18 20 22 24 26 28 36 48 72, editable), Apply formatting to all labels in
+layer; OK, Cancel and Set Default in a right column; then the font box, the "A" colour box and
+N B I U x2 x-sub Greek; the raw text box; a large preview. There is no Apply button, whole-object
+Bold or Italic, or strikethrough.
+
+**The dialog's buttons act on the raw text**, and look only at the two ends of the selection (measured
+2026-12-23; `dlg_steps*/`, `rv2/` and `rv3/` in the scratch folder).
+
+- A style button (B I U x2 subscript Greek): when the selection starts with a backslash and the
+  button's code character (`b i u + - g`, case-sensitive), ends with `)` and contains `(`, everything
+  through the first `(` becomes the button's own prefix, and the result is selected: `\ib(abc)` + I
+  and `\i (abc)` + I give `\i(abc)`, `\b\i(abc)` + B and `\bold(abc)` + B give `\b(abc)`,
+  `\ib(a) \b(c)` + I gives `\i(a) \b(c)`, `\gq(m)\g(n)` + Greek gives `\g(m)\g(n)`. With the exact
+  prefix this changes nothing, even when the `)` closes a later group (`\i(a)\i(b)` + I,
+  `\b(a) x \b(c)` + B). Any other selection is wrapped as it is and the new group selected
+  (`\b(\B (abc))`, `\b(\i\b(abc))`, `\b(\bx abc))` from `\bx abc)`, which has no `(`; the inside of
+  `\b(abc)` plus B gives `\b(\b(abc))`; `a) b` gives `\b(a) b)`; `\b(abc def` gives
+  `\b(\b(abc def)`). With a caret it inserts an empty group with the caret inside.
+- N: when the selection starts with a backslash, ends with `)` and contains `(`, everything through
+  the first `(` goes, and the last `)`. What follows the backslash does not matter (b, i, u, s, +, -,
+  g, c, c4, p, p120, f:Name, =, ab, x, l, L, v, q, ad, foo, 123, nothing, `\b\i(`, `\b x(`), and the two
+  need not belong together: `\i(a)\i(b)` gives `a)\i(b`, `\b(a) \i(c)` gives `a) \i(c`, `\=(a,b)` gives
+  `a,b`, `\l(1)` gives `1`. Anything else is unchanged: a group's inside, a partly selected group, a
+  caret, `(abc)`, `f(abc)`, `%(1,@WS)`, `\b(abc def`, `\n a)`.
+
+The font box wraps a selection in `\f:Name(...)`; the size box always changes the object's size.
+
+**What Argos does.** The toolbar greys B, I, U, superscript and subscript on graph objects
+(worksheet cells keep theirs). Greek sets the Symbol font, whose Latin letters draw as Greek. A+ and
+A- follow the rule above. Fill acts on rectangles, circles and legends; Line on drawn shapes,
+straight lines, legend frames (kept at 0.75 pt when new, visible once the legend draws a frame),
+line, scatter and line + symbol plots outside a plot group, and the X and Y axes with their tick
+labels. Argos has no text background, layer selection or separate tick-label selection, so those
+stay grey. It has no in-place editing; its Text window follows the dialog's button rules and order,
+with the settings it lacks grey. Its style buttons differ from Origin in two cases, to keep the
+rendered text: an unmatched parenthesis in the selection is written as `\x(0028)` or `\x(0029)`
+(`a) b` + B gives `\b(a\x(0029) b)`), and a selection with an unclosed code (`\b(abc def`) or one
+that wrapping would render as other text is left unchanged. In a legend's text, N and the style
+buttons keep the `\l(n)` symbols and row ends outside what they act on. Argos extras kept: strikethrough, Paired scripts, whole-text Bold,
+Italic and Underline, Automatic text, Show on graph and Apply.
 
 ## 8. 2D plot types as Origin groups them [F:User:Template.ini; F:*.otp names]
 
@@ -2888,8 +2981,45 @@ with its two shifts. The per-plot offsets of Individual stay listed under the gr
 
 Origin facts (13.1, 13.14, measured as far as listed there): the submenu has None, Cumulative, Constant, Auto
 and Individual, one of them ticked; Cumulative adds each plot's Y values point by point to those of the plots
-before it. **Not measured** (Argos's choices, labelled so): whether the menu items prompt, what Cumulative does
-with missing rows or different X, and the menu's undo text.
+before it. **Not measured** (Argos's choices, labelled so): whether the menu items prompt, and the menu's undo
+text.
+
+**Cumulative over different X, missing values and signs (measured through LabTalk/Origin C, line and line +
+symbol plots):**
+- Plots are added **row by row**, whatever their X values (shifted, unsorted or disjoint X do not matter).
+- There are **two piles**. A row with a negative Y stands on the sum of the negative values of the plots before
+  it; a row with zero or a positive Y stands on the sum of the values that are zero or more. With Y1 = 100, -100,
+  100, 0, 100 and Y2 = -50, 50, 50, 30, 0 the second curve is drawn at -50, 50, 150, 30, 100 (pictures:
+  `re-workspace/scratch/plotnum/cum_sign.png`, `cum_zero.png`).
+- A missing value adds nothing and stays a gap in its own curve. A point with a missing X is not drawn but its Y
+  still counts for the curves above.
+- **Automatic range, one plot:** like any line plot. Zeros count (Y = 0, 2, 3, 4 gives 0..4).
+- **Automatic range, two or more plots** (measured with a rescale margin of 0): Y takes in the drawn values **and
+  each plot's own values before stacking**, and leaves out every one that is exactly 0 (A = 10, 20, 30 with
+  B = 1, 1, 1 gives 1..31). X takes the points whose drawn or own value is not 0. While the plots counted so far
+  give one value only, that value counts with the range of a constant axis (T689: `0.9 v - 1 .. 1.1 v + 1`), so
+  5, 5, 5 over -5, -5, -5 gives -5..6.5. A row with a missing X or Y gives no point; its Y still stacks.
+- **Error bars, two or more plots:** a plot with an X or Y error column reaches `own Y +/- Y error` and
+  `X +/- X error` at **every** point, zeros included (a missing error, or no column in that dimension, counts
+  as 0). The ends are taken about the plot's **own** values, not the drawn ones: 100, 100, 100 under 1, 2, 3
+  with error 50 gives -49..111, not up to 153. A = 0, 20, 30 with error 50, 1, 1 over B = 1, 1, 1 gives
+  -50..50; with error 0, 1, 1 it gives 0..31. The ends do not count when asking whether the values are only
+  one: A = 5, 5, 5 with error 1 over -5, -5, -5 still gives -5..6.5.
+- When every value of two or more plots is 0, Y is -1..1 and Origin pads X although the margin is 0 (10..40 gives
+  7..43, 11..12 gives 10.75..12.25). That X padding is not found; Argos takes the data X.
+- **Default margin (8 %), known difference:** in 5 of 10 cases Argos differs. Origin's limits there are those of a
+  margin added to each plot's own range before the union, and its major step differs from the one Argos derives
+  from the padded union; the step rule is not found, so neither is applied.
+- The constant-axis step for the plots counted first, and the margin per plot, were also seen in ordinary
+  (not cumulative) layers; Argos applies the former to cumulative layers only.
+- 744 cases at margin 0 (742 reproduced, the two all-zero ones above) and 10 at the default margin are
+  `crates/plot/tests/data/origin_cumulative.json`, run through `argos-plot`'s `axis_range` by
+  `crates/plot/src/cumulative_range_tests.rs`. So are 654 error-bar cases at margin 0 (all reproduced); 241
+  further random cases of two or more plots, not used to find the rule, reproduce too
+  (`re-workspace/scratch/plotnum/err/`).
+- In a layer of **one** plot with error bars whose values are only one (X = 2 with X error 1), Origin also
+  takes the constant-axis range (X 0.8..3.2); Argos gives the error ends alone (1..3). Not changed: it is not a
+  cumulative rule.
 
 Argos:
 
@@ -2901,20 +3031,19 @@ Argos:
 - **No prompts.** Constant and Auto use stored values as the Stack tab does: a layer not yet in that mode starts
   at Constant step 1 or Auto gap 8 % (the tab's own start values); individual offsets stay in `plot_offsets`.
   Origin's own prompting (if any) is unmeasured.
-- **Cumulative rule** (`core/stack.rs` `cumulative_add`): the members (13.3) are summed in plot order,
-  pointwise by **row index**, whatever their X values; plot k is drawn at `Y_k[row] + sum over j<k of Y_j[row]`.
-  A previous plot adds 0 at a row where it is missing (not a finite number), outside its row range, or removed
-  by a worksheet row filter, or hidden by a mask while Hide Masked Points is on (drawing treats those points as
-  gaps, so they add nothing either), so one hole does not break the curves above it; the plot's own missing value stays a
-  gap. Hidden plots still add their share (13.3). A fitted curve following a member is moved by that member's
-  added amount at the fit's own X (linear interpolation along the leader's X, clamped at its ends).
+- **Cumulative rule** (`core/stack.rs` `cumulative_add`, Origin's as measured above): the members (13.3) are
+  summed in plot order, pointwise by **row index**, in two piles by the sign of each row's Y. A previous plot
+  also adds 0 at a row outside its row range, removed by a worksheet row filter, or hidden by a mask while Hide
+  Masked Points is on (Argos's choice, not measured). Hidden plots still add their share (13.3). A fitted curve
+  following a member is moved by that member's added amount at the fit's own X (linear interpolation along the
+  leader's X, clamped at its ends; Argos's choice).
   Applies to line, scatter and line + symbol plots; other plot types in the layer are drawn as they are and add
   nothing. Places (`places`) carry no offset in this mode (it is not a pair of offsets), so the `.opj` writer and
   Individual are unaffected: the writer warns that Cumulative was written as plain curves and the `.argos`
   companion keeps the mode.
 - **Everything follows the drawing.** The plot data (`PlotData.y`), hence automatic axis ranges, filters,
   symbols, drop lines, labels and error bars, the Data Reader and the Data menu tools (which take the added share
-   back when a point is moved) use the summed Y. The Integrate gadget's shading adds the same
+   back when a point is moved; which share depends on the sign of the value dropped) use the summed Y. The Integrate gadget's shading adds the same
    cumulative share to the source curve and its baseline at each retained row. Its zero baseline
    therefore follows the preceding curves' sum, and its source endpoint baseline bends with that
    sum. Crossings interpolate the added share along each shaded strip. Filters and masks retain
@@ -2994,8 +3123,30 @@ An exact-input export audit on 2026-12-08 confirms the remaining X interval diff
 
 The reference remains the archived 2016 image above, not a fresh Native measurement. A private
 in-memory preview with explicit intervals 2/2/0.2 demonstrates the visible correction for this
-fixture only; it does not establish a general automatic interval rule. Shared tick selection,
-stored preset axis settings and other histogram commands remain unchanged.
+fixture only.
+
+**The X increment rule (measured later, replaces the two paragraphs above for the increment).** Origin stores the
+increment when it makes a panel. With `E` = the X axis To minus From it stores there: the template's 0.2 is kept
+when `6 <= E / 0.2 <= 20` (compared in floating point, no tolerance); otherwise the table of section 4 applies to
+`E` itself, unpadded (`b = 10^floor(log10(E / 1.05))`, `x = E / b`: `0.5 b` for `x < 2.25`, `b` for `x < 4.5`,
+else `2 b`). The reference gives 2 / 2 / 0.2. With Origin's own From and To it reproduces all 604 single-column
+panels of the 2026-12-23 sweeps; the earlier 550 runs were fitted with the bin ends and left two misses (one data
+set, bins -0.05..0.4, where E sits on the 4.5 bound).
+
+**Bin ends in floating point** (same sweeps, `re-workspace/scratch/plotnum/r2/h`): an automatic end that is not
+widened is the last bin's begin plus one width (0..1.2 in bins of 0.2 ends at 1.2, so `E / 0.2` is
+5.999999999999999 and the step is 0.5, where `6 x 0.2 = 1.2000000000000002` would keep 0.2); a widened edge is the
+next multiple itself. `argos_calc::auto_bin_range` forms them so, and `plot_stacked_histograms` stores that end.
+Every end of the 469 panels whose automatic bins Argos reproduces matches bit for bit; the begin does not always
+(15 of them, last bit). In the other 135 panels Argos's automatic bins differ from Origin's (bin range rule, not
+this step).
+
+Argos stores the step on each panel (`core::autorange::stacked_histogram_step`, tests
+`crates/core/tests/origin_vector_hist.rs`, the panel test through `plot_stacked_histograms`). **Known:** Origin's
+axis From and To can differ from its bin ends in the last bit (-0.2 becomes -0.20000000000000004); that rounding is
+not found, and 4 of 94 panels near six steps take the other step in Argos for that reason. A rescale or a layer or
+label size change in Origin leaves the stored value alone. The single histogram (`worksheet -p 219`) is not this
+rule and was not solved; Argos keeps its own step there.
 
 
 ### 13.17 Waterfall Y:Color Mapping and Z:Color Mapping (T62 slice 3)
@@ -3013,24 +3164,34 @@ Origin: Plot > Y-offset/Waterfall has Waterfall Y:Color Mapping and Waterfall Z:
   tallest peak blue, a peak half as high green-yellow); the colour changes smoothly along the curve.
 - Z mapping gives each curve one colour by its place: B red, C yellow, D cyan, E blue.
 
-**Direction corrected 2026-12-08:** Argos's waterfall lines and auxiliary scale now use red at the low
-end and blue at the high end. Origin's oblique 3D-looking frame remains different (Argos keeps the
-flat 2D offset of 13.6). Exact intermediate colours/levels and interpolation remain open: reversing
-Argos's existing five-stop ramp does not reproduce the measured four-curve yellow/cyan palette exactly.
-The auxiliary scale below remains an Argos extension; the recorded Origin templates show no scale.
+**Levels and scale (measured later, `layer.cmap` readings and pictures).** Both mappings use **eight equal
+levels**, red (255,0,0), orange (255,132,0), yellow, yellow-green (132,255,0), green, cyan, azure (0,132,255) and
+blue, the same as colour-mapped symbols (27a). A level holds its lower bound, the last one also the top value.
+- **Z mapping:** the scale runs from 1 to the number of curves (checked with 2, 4, 11 and 30 curves: the curves of
+  each colour are exactly those of eight equal levels).
+- **Y mapping:** each straight piece has the colour of the **point it starts at** (Y = 0, 8, 8, 0, 3.9, 3.9, 1, 6
+  over 0..8 draws red, blue, blue, red, yellow-green, yellow-green, orange). The scale's ends are the smallest and
+  largest Y **rounded outwards**: `floor` and `ceil` to the largest 1-2-5 step not above `(max - min) / K`, with K
+  anywhere from 179 to 193, gives both ends in 56 of 60 random cases. The four others (-177.7749..-177.2283,
+  -0.2127..-0.1709, 0.0055..0.0309, -20.5649..-20.5096) have one end that does not fit, so the rule is **not
+  found** and Argos keeps the unrounded ends (colours differ only near a level bound).
+
+**Argos follows the measured levels and colours** (below). Origin's oblique 3D-looking frame remains different
+(Argos keeps the flat 2D offset of 13.6). The auxiliary scale below is an Argos extension; the recorded Origin
+templates show none.
 
 Argos (`Layer::waterfall_color` None/Y/Z, `Template::WaterfallY` = `waterfall-y`, `WaterfallZ` = `waterfall-z`;
 GUI Plot > Y-offset/Waterfall; CLI `argos plot -t waterfall-y|waterfall-z`): the 2D waterfall of 13.6 (placement
 unchanged), the legend hidden, and:
 
-- **Colours** use `plots::waterfall_color`: the existing five-stop ramp reversed to red, yellow, green,
-  cyan, blue. This direction applies only to waterfalls. The generic `plots::map_color` used by colour
-  mapped symbols, parallel plots, sunbursts and their scales stays blue-low to red-high.
+- **Colours** use `plots::waterfall_color`, the eight levels above. This gives waterfalls the same eight levels as
+  colour-mapped symbols (27a). The generic `plots::map_color` used by hexbins, parallel plots, sunbursts, 2D kernel
+  density, 3D plots and their scales stays blue-low to red-high.
 - **Y mapping:** the line is built exactly as the plain line (the plot's connect mode, axis breaks, missing data
   with the page's "Connect line across Missing Data", symbol-line gaps: one code path, `draw_line`); only the
-  colouring differs. The final polyline is split into its straight pieces and each is coloured by the mean Y of its
-  two ends (read back off the page in data units, less the curve's stack offset, so it is on the source Y scale; a
-  segment colour, not a gradient inside a segment; runs of one colour are drawn as one path). One scale for the
+  colouring differs. The final polyline is split into its straight pieces and each is coloured by the Y of the
+  point it starts at (read back off the page in data units, less the curve's stack offset, so it is on the source Y
+  scale; runs of one colour are drawn as one path). One scale for the
   whole layer: the smallest and largest shown Y of all curves. Fill under the curve is not applied to the mapped
   line; symbols of line + symbol plots keep the plot colour.
 - **Z mapping:** each curve is one colour, from its Z value on a scale from the smallest to the largest Z of the
@@ -3340,7 +3501,7 @@ Measured through COM: `plotxy iy:=[Book]Sheet1!(1,2) plot:=201 ogl:=[<new templa
 
 - Bubbles are open circles in the first colour (black rings). Their width is linear in Z from the smallest to the largest value: measured on the 800 px export 2.5, 5, 7, 9, 12, 14, 19 and 22 px (about 2.4 to 21 pt) for Z = 1, 2, 3, 4, 5, 6, 8, 9. Argos uses 2 pt to 20 pt (the outline adds the rest).
 - Origin adds a size legend beside the frame (title = the Z column, four circles labelled 1.00, 3.66, 6.32, 8.98: the smallest value and three equal steps to the largest). Drawn only by Add Bubble Scale (section 27).
-- Colour mapped symbols (measured T80, section 27a): Origin 2016's plot 247 (`worksheet -p 247 scatter`, the colour linked to the column to the right) colours each symbol by one of eight equal levels from the smallest to the largest Z: red, orange, yellow, yellow-green, green, cyan, azure, blue (`plots::SYMBOL_LEVELS`); Argos does the same. Graph > New Color Scale and the legend's Add Color Scale draw the scale (section 27).
+- Colour mapped symbols (measured T80, section 27a): Origin 2016's plot 247 (`worksheet -p 247 scatter`, the colour linked to the column to the right) colours each symbol by one of eight equal levels between the ends of the rounded range of the smallest and largest Z (section 27c): red, orange, yellow, yellow-green, green, cyan, azure, blue (`plots::SYMBOL_LEVELS`); Argos does the same. Graph > New Color Scale and the legend's Add Color Scale draw the scale (section 27).
 - Model: `Plot::size_from` and `Plot::color_from` name the Z column (found from the Z designation after the Y column by `Project::z_column_for`); `Template::Bubble`, `ColorMapped`, `BubbleColorMapped`; CLI `-t bubble` needs a project file with a Z column. `.opj`: written as plain scatter, the save warns.
 
 ### 14.17 Pie; what was seen of polar (T12)
@@ -3671,7 +3832,7 @@ Origin's documented facts (Origin 2027 help, not measured; no Origin was at hand
   units (decades on log10); Number of Bins is unchanged.
 - Drawing (`crates/plot/src/hexbin.rs`): each non-empty bin is a filled hexagon in data coordinates through the layer
   transform, clipped to the layer; no outline, only a 0.25 pt stroke in the fill colour to hide seams. Colour =
-  `ramp(count / max count)`, linear from 0, with the colour mapped scatter's ramp (`plots::map_color`: blue, cyan, green,
+  `ramp(count / max count)`, linear from 0, with the generic ramp (`plots::map_color`: blue, cyan, green,
   yellow, red, unchanged); empty bins are not drawn. The axis range covers the hexagons.
 - Several hexbin plots in one layer (added through Layer Contents, Plot Setup or Plot Details) overlap: that is the
   user's choice, they are not placed side by side. All of them are coloured against one shared maximum (the largest
@@ -3743,8 +3904,8 @@ Origin's documented facts (Origin 2019 help, not measured; no Origin was at hand
   tab. A row with a missing cell (NaN, an empty cell, a masked point) breaks there: each run of two or more consecutive
   axes with values is drawn as its own piece of the path; a lone value draws nothing, and a row with no such run draws no
   line. Rows hidden by a worksheet filter are not drawn; the rows come from the first axis' plot.
-- Colour: a Parallel Plot with a numeric colour column colours each line with `plots::map_color` (the colour mapped
-  scatter's ramp, unchanged) at `(v - min) / (max - min)` of that column's smallest and largest value (0.5 when they are
+- Colour: a Parallel Plot with a numeric colour column colours each line with `plots::map_color` (the generic
+  ramp) at `(v - min) / (max - min)` of that column's smallest and largest value (0.5 when they are
   equal); a row whose colour cell is missing takes the plot colour. The colour scale is the hexbin plot's bar
   (`hexbin::draw_color_bar`, now shared; the hexbin output is unchanged): a 14 pt bar 14 pt right of the frame with the
   column's name as title and nice ticks inside the data range. A Parallel Index gives each distinct text of the group
@@ -4673,13 +4834,22 @@ layer follows the merged root is sized using the shared X span. The chosen
 frames also determine automatic text scaling. These controls apply only
 with Rearrange Layout on.
 
-**Add Extra Layer(s) for Grid** puts an independent empty Line layer in each
-unused cell when Rearrange Layout is on. The layers have automatic axes and
-use the selected text scale. With Common Scale they fill their row and column
-slots. With source grouping off, Origin 2016 also placed the blank layer
-in its grid position. With grouping on, the scripted merge appended blank
-layers at the default page position, overlapping the source panels in its
-PNG output. The [T60 brief](../tasks/T60-merge-graphs-layer-management.md) records the measurements.
+**Add Extra Layer(s) for Grid** appends an independent empty Line layer for
+each unused cell when Rearrange Layout is on. The layers have automatic axes (0
+to 10). With Treat Each Source Graph as a Unit off, a blank layer takes its grid
+cell. With it on (the default) every blank layer stands at the default layer
+position (left 17.92, top 11.58, width 68.19, height 71.82 percent of the page,
+`layer.factor` 1, unlinked, % of Page), over the source panels. The scripted
+merge and the dialog give the same: three graphs in 2 x 2, the box ticked and OK
+pressed, read back through LabTalk, with and without both Common Scale boxes
+(2026-12-22, two dialog runs). The dialog's preview shows the overlap too.
+The [T60 brief](../tasks/T60-merge-graphs-layer-management.md) records the measurements.
+
+**The dialog's Common Scale controls** are two check boxes in Arrange Settings,
+below Link Source Graphs and above Show Axes Frame. No further control or window
+appears when one is ticked; Keep Layer Aspect Ratio becomes unticked and greyed.
+Layer Management's Arrange tab has the same rule (read in its Origin C dialog
+code, `LayerManagement.c`; its window was not driven for this).
 
 **Panel labels** (T60, Origin 2016 measured 2026-11-22). Three source graphs
 arranged in a 2 × 2 grid received one editable text object per source on its
@@ -4842,9 +5012,9 @@ the OK button to apply the changes in preview graph to source graph."; Undo, OK 
   mm, pixel, point, % of Reference Layer (default)), a Reference Layer and Width/Height (100, 100)
   or Left/Top (0, 0); Swap takes two layers and a Reorder tick; Align a Reference Layer and a
   Direction (Left, Top, Right, Bottom).
-- Link: Link To (None or a layer), X and Y Axis Link (None, Straight(1 to 1) default for X of a
-  linked layer, Align, Custom with X1/X2 or Y1/Y2), Units (% of Linked Layer default) and "When
-  dragged to reposition, also reposition parent layer".
+- Link: a "Link" group with Link To (None or an earlier layer), X Axis Link and Y Axis Link
+  (None, Straight(1 to 1), Align, Custom; each opens to X1/X2 or Y1/Y2 boxes), Units and "When
+  dragged to reposition, also reposition parent layer" (see "The Link tab" below).
 - Axes (scales; per side Axis, Tick In & Out/In/Out/None, Title, Tick Label, Formula) and Display
   (Drawing Order; Color, Border Dimensions (% of Layer: 16.6, 10, 12.4, 15.2), Scale Elements:
   Scale with Layer Frame or Fixed Factor).
@@ -4859,8 +5029,7 @@ use the same parent endpoint names and existing scale-link model. Apply validate
 selected child against its own scale using the proposed preview's parent limits; an invalid
 formula leaves the preview unchanged and keeps the draft for correction. Preview Undo reloads
 the restored link. These validation and draft rules are Argos policy, with no fresh Origin
-dialog measurement. The existing 2016 endpoint fixture in 21.15 applies to the shared model;
-Align, the Units combo and the reposition-parent switch remain disabled.
+dialog measurement. The existing 2016 endpoint fixture in 21.15 applies to the shared model.
 Custom endpoint editing is also disabled for zoom detail layers and selections that include
 them: the zoom rectangle controls their displayed limits. Apply refuses a cached custom
 draft for such a selection without changing the preview. This is an Argos guard for the
@@ -4871,10 +5040,94 @@ shared mathematical relationship.
 Arrange with no selection takes every layer; "Treat Linked
 Layers as a group" places a layer with the layers linked to it as one unit; Link Layers links the
 later units to the first in position only. Argos choices (not measured): Move in "% of Reference
-Layer" counts from the reference layer's top left corner, a pixel is 1/96 in, the reference layer
+Layer" counts from the reference layer's top left corner, the reference layer
 starts at layer 1, and a reference layer that follows a selected layer is refused (it would move
 with it). The Link tab shows the first selected layer's link; Swap with Reorder refuses an order that
 puts a parent after its child.
+
+**The Link tab** (measured 2026-12-22: the window driven and read, `layer.*` read back, and the
+child dragged with the mouse; raw outputs in the ignored `re-workspace/scratch/t60-link/`).
+
+*Items and defaults.* Units lists % of Page, inch, cm, mm, pixel, point, % of Linked Layer
+(`layer.unit` 1 to 7). A linked layer shows % of Linked Layer, an unlinked one % of Page.
+Choosing a Link To layer selects % of Linked Layer; None greys the two axis links and Units and
+hides the switch. The switch is shown only for a linked layer in % of Linked Layer. Layer 1 offers
+only None. With Align, X1 is enabled and X2 greyed; with Straight both are greyed; with Custom
+both are enabled. On the Size/Position tab the note under the window reads "Resize, move and
+align will take effect on all selected layers in the layer selection list. All linked layer(s)
+with % of Linked Layer as Units will keep its spatial relationship."
+
+*Units.* Changing the unit keeps the layer's place on the page and converts the numbers
+(rounded to page dots). A pixel is a dot of the page (600 per inch: 965 pixels were 15 % of a
+6432-dot page width), a point 1/72 in. In % of Linked Layer the four numbers are relative to the
+parent's frame, and only then does the layer move and grow with its parent; in any other unit
+moving or resizing the parent leaves it where it is, while its scales still follow. In the Layer
+Management dialog, choosing None as Link To shows % of Page. From script, `layer.link=0` keeps the
+unit: after it `layer.unit` read back 1 to 7 as set before (2026-12-23, seven cases, `unlink-unit.out`);
+the four numbers then read on the page, also with unit 7. What the dialog shows for a layer unlinked
+that way was not measured. Argos has no script unlinking; its unlinking sets % of Page. When the page width changed from 6432 to 9000 dots, an inch-unit layer
+kept its size in inches.
+
+*Reposition parent.* New layers made linked (right Y, top X, `layadd`'s default, the double-Y
+template's second layer) have it on, and so has `layadd type:=normal`, which is unlinked and
+still has it on once `layer.link` is set; an inset and a first layer have it off. Setting
+`layer.left` by script never moves the parent. Dragging the child with the mouse with the switch
+on moves the parent by the same amount (the child's four relative numbers stay); resizing the
+child by a handle resizes the parent so that those numbers stay: parent width = new child width /
+relative width, parent left = new child left - relative left x parent width, and the same
+vertically. One move and one resize were measured with it on, one move with it off.
+
+*Align* (`layer.x.link` 3, the value in `layer.x.link.from$`, an expression of the parent's X1,
+X2, Y1, Y2; `to$` unused; empty or unreadable text leaves the axis alone). The child is rescaled
+so that where the parent axis shows the value v, the child axis shows the same scaled number.
+With P and C the scale transforms of parent and child: W = P(v),
+t = (W - P(parent From)) / (P(parent To) - P(parent From)), and C(child) at fraction t must be W.
+One child end stays and the other follows; Origin keeps the end that gives the longer child range
+in scaled units, |(W - C(cf)) / t| (keep From) against |(C(ct) - W) / (1 - t)| (keep To), From on
+a tie. P and C are: linear v; log10; ln; log2; reciprocal 1/v; offset reciprocal 1/(v + 273.14);
+probability and probit the normal quantile of v/100 (no + 5); logit log10(v/(100 - v)); weibull
+ln(-ln(1 - v/100)).
+
+*Computed Weibull ends* (2026-12-23). From the Weibull position u = ln(-ln(1 - v/100)) = 2.32
+on, a computed end is 99.996 (u = 2.319999 gives 99.99619, u = 2.32 gives 99.996). Where
+y = exp(u) is below 1e-14 the value is 100 y, so tiny ends such as 3.7e-22 are kept; above that
+it is 100 (1 - exp(-y)) as written, whose rounding shows (u = -30 gives 9.35918e-12, not
+9.35762e-12). Probability, probit and logit ends have no such limit.
+
+*Agreement* (relative 1e-8, the printed precision of the read-back). A first sweep of 320 cases:
+314 agree (the other six: overflow 2,
+coincident ends where Origin shows another decade 2, an end rounding to 100 2). Random sweeps over all ten scales for parent and child, with the value inside, at an
+end of and outside the parent's range: 1419 of 1606 cases made after the Weibull rule was fixed,
+and 1329 of 1600 made before. The 187 differences of the former:
+
+| Origin writes | Argos | cases |
+|---|---|---|
+| a percent end of 100 (probability, probit, logit) | keeps the child's limits | 60 |
+| a reciprocal end of 0 or below | keeps | 57 |
+| an offset reciprocal end of -273.14 or below | keeps | 36 |
+| a percent end of 0 | keeps | 22 |
+| a log end of 0 | keeps | 5 |
+| a missing value (overflow) | keeps | 3 |
+| the kept end moved by round-off | keeps it exactly | 4 |
+
+So these differences are common, not rare: the child is made to show the parent's scaled numbers,
+and many of those are numbers a reciprocal or percent child cannot hold (445 of 2606 cases of the
+two sweeps, 287 of them with the value strictly inside the parent's range). Argos cannot draw such
+an axis. The round-off cases are all next to an edge (a Weibull end below about 1e-5, an offset
+reciprocal end next to -273.14). One such case (reciprocal parent, Weibull child) is reproduced
+exactly by computing the link a second time from the limits just written; Argos does not. Below exp(u) about 1e-290 Origin writes 0 for a
+Weibull or logit end and Argos a number of that size. A custom or discrete scale on either side
+was not measured beyond Origin's default custom formula and keeps the child's limits.
+
+Origin also applies Align when the user types a child From or To (the typed end is then kept).
+Argos computes it from the layer's stored (or automatic) limits each time it draws, so a history
+of several parent changes can differ.
+
+*Argos.* `ScaleLink::Align`, `Layer::link_options` (units, reposition parent) and
+`Graph::frame_parent` (the parent only in % of Linked Layer). Older project files read as
+% of Linked Layer with the switch off. A formula that the parent's scale cannot take is refused
+on Apply (Origin accepts it silently; Argos policy). The .opj writer does not write Align or a
+unit other than % of Linked Layer and says so.
 
 **Add Extra Layer(s) for Grid** (T60, 2026-11-22). Apply creates an independent,
 empty Line layer in each cell left by the arranged layers or groups. The
@@ -6091,7 +6344,7 @@ check menu/toolbar availability and click dispatch; the print backend is skipped
 
 ### 19.2 Page Setup (measured, window captured)
 
-A small modal window titled "Page Setup", about 360 x 415 px:
+A graph's window (a workbook's is in 19.8). A small modal window titled "Page Setup", about 360 x 415 px:
 
 - a picture of one sheet with a dashed rectangle for the margins and a drop shadow, at the top;
 - group **Paper**: **Size** (a drop-down, "Letter" on the measuring machine) and **Source** (a
@@ -6104,51 +6357,76 @@ A small modal window titled "Page Setup", about 360 x 415 px:
   applies 1 inch is unmeasured);
 - buttons **Help**, **OK**, **Cancel**.
 
-Argos follows this: Paper Size (Letter, Legal, Tabloid, A3, A4, A5), Orientation with a third choice
+The margins are not applied to a graph's print (19.4). Argos follows this: Paper Size (Letter, Legal, Tabloid, A3, A4, A5), Orientation with a third choice
 **Automatic** that is the default (landscape for a page wider than tall: Argos's own rule,
-inferred from the single landscape sample, not measured), Margins in inches (editable, default 1 inch: Origin's displayed value), OK and Cancel. There is
-no Source (the tray belongs to the printer's own dialog) and no Help button. Defaults: Letter,
-Automatic, 1 inch. The setting belongs to the project (`Project::page_setup`), saved in `.argos` and,
+inferred from the single landscape sample, not measured), Margins in inches (greyed for a graph; 1 inch by default, which a layout page still uses), OK and
+Cancel. Source is greyed (the tray belongs to the printer's own dialog) and there is no Help
+button. Defaults: Letter, Automatic, 1 inch. The setting belongs to the project (`Project::page_setup`), saved in `.argos` and,
 because an `.opj` has no place for it, in the `.opj.argos` companion (the save warns when it is not
 the default). Changing it is an undo step "Page Setup".
 
-### 19.3 Print and Print Preview dialogs (unmeasured)
+### 19.3 The Print windows (measured 2026-12-24)
 
-The system print dialog, Origin's own Print dialog (if it has one: copies, range, scaling, "Print
-to file") and the Print Preview window were not captured: the menu clicks that open them did not
-produce a dialog or a window in the screenshots after several tries (the first menu path of the
-captured Page Setup worked once; the same keystroke path and the toolbar buttons did not). The
-brief's statement that Origin prints a graph as vector output scaled to the paper and page-centred
-is therefore taken as given, not measured. Do not read the layout of Argos's Print Preview as
-Origin's; it is Argos's own (paper with drop shadow, dashed margin rectangle, the page drawn where it
-prints, a line naming paper, orientation and margins, buttons Print..., Page Setup..., Close).
+Opened by posting the menu command to the main window (`origin-dialog.ps1 -MenuClicks C:57607` for
+Print, `@CMD:57609` in an after file for Print Preview, `C:57606` for Page Setup); the scripted menu
+clicks of the earlier attempts never opened them. Pictures, control lists and PDFs are in
+`re-workspace/scratch/t27-print/` (local). The default printer was "Microsoft Print to PDF"; OK was
+pressed only with that printer chosen (the step `@P:file.pdf` of `origin-dialog-watch.ps1` refuses
+any other), and no physical printer was used.
 
-### 19.4 Placement (Argos's rule)
+- **Print, worksheet**: the system's print window with group **Printer** (Name, Properties...,
+  Status, Type, Where, Comment, Print to file), group **Print** (Columns From / To and Rows From /
+  To, empty; a Selection check box; an Options... button), group **Copies** (Number of copies 1,
+  Collate greyed), OK, Cancel.
+- **Print, graph**: the same Printer and Copies groups and a group **Print Graph**: an empty
+  drop-down with no items beside an Options... button, check box **Worksheet data, skip points**
+  with a box **Maximum points per curve**, check box **Matrix data, maximum points** with boxes X
+  and Y, check boxes **Enable color as gray scale** and **Use simplified colors**.
+- **Options...** opened no window, in either Print window, by a button message or by a real mouse
+  click (the button takes the focus; the process's window list shows only Print and the main
+  window). `ok9_64.dll` holds two templates that look like its targets, "Worksheet Printing"
+  (Printing Range: Columns and Rows From / To; Margins: Units, Left, Top, Right, Bottom) and
+  "Print Options" (Current / All Open / All, draft printing, maximum points per curve, colour on a
+  black and white printer, copies); neither was seen on screen.
+- **Print Preview** is not a dialog: the main window turns into the preview. Toolbar: **Print**,
+  next page, previous page, a one/two page switch, zoom in, zoom out, **Close**; the page lies on a
+  grey ground with a shadow; the status bar says "Page n". Zoom in magnifies the page in place.
 
-The graph page is scaled uniformly (up as well as down, aspect ratio kept) to the largest size that
-fits inside the paper minus the margins and inside what the printer can reach, and is centred in that
-area (`argos_core::page_setup::placement`; Print Preview and the printer path call the same
-function). The paper is Letter etc. turned landscape or not by the orientation. Under Windows the
-page's enhanced metafile (`argos_plot::render_emf`) is played into the printer device context
-rectangle computed from `GetDeviceCaps` (`PHYSICALOFFSETX/Y`, `HORZRES/VERTRES`), so the driver
-receives vector drawing, not a bitmap. Elsewhere the page's PDF goes to `lp` (paper and orientation as
-options, `fit-to-page`; not tested on this machine).
+Argos's Print Preview has the toolbar in that order (Print..., Next >, < Prev, Two Page greyed,
+Zoom In, Zoom Out, Close), then its own Page Setup... button and a line naming the paper. Argos uses
+the system's print window: the worksheet's column and row ranges and Selection, the graph's Print
+Graph group and Options... are not offered.
 
-### 19.5 Check with "Microsoft Print to PDF" (measured on Argos's side)
+### 19.4 A graph on paper (measured 2026-12-24)
 
-A synthetic 5-point line graph (`argos plot data.csv`, page 600.06 x 500.79 pt) printed with the
-headless function (`print_to_printer`, `DOCINFOW.lpszOutput` set, no dialog; the driver wrote the
-file without asking where to save it, in about one second): the PDF has one page of 792 x 612 pt
-(Letter landscape, from Automatic). The page background rectangle in the content stream is
-560.9 x 468.0 pt at x = 115.6 pt, y = 72 pt: the height limits (612 - 2 x 72 = 468), the width is
-468 x 600.06 / 500.79 = 560.8, the left edge is 72 + (648 - 560.8) / 2 = 115.6. That equals the
-placement function's result, so the printer got the page centred inside the 1 inch margins. The
-page of `argos plot ... -o x.pdf` is the page size itself (600.06 x 500.79 pt, drawn at scale 1);
-printing differs from it by the paper and the scale 0.935. The driver reported no unprintable edge.
-The check is the ignored test `winprint::tests::prints_a_page_to_a_named_printer_without_a_dialog`
-(environment variables `ARGOS_PRINT_EMF`, `ARGOS_PRINT_OUT`, `ARGOS_PRINTER`, `ARGOS_PRINT_PAGE`).
-Not checked: a physical printer (the HP on this machine was not used), copies, collation, several
-pages, other paper sizes through the driver.
+Origin 2016 printed two graphs to "Microsoft Print to PDF" (Letter, no unprintable edge):
+
+| graph page (pt) | paper in the PDF | layer's frame in the PDF |
+|---|---|---|
+| 771.84 x 590.76 (the default, 6432 x 4923 dots) | 792 x 612 | 17.91 / 11.58 / 68.16 / 71.83 % of 792 x 612 |
+| 360 x 360 | 612 x 792 | the same percentages of 612 x 792 |
+
+So a page's positions, fractions of the page, go to the same fractions of the whole paper, stretched
+in x and y separately; the paper lies landscape for a page wider than tall and portrait otherwise;
+the 1 inch margins that Page Setup shows greyed are not applied; text (18 and 22 pt), and symbols
+(8.52 pt squares) keep their size in points. What a driver with unprintable edges gets was not
+measured: the rule is taken to apply to the printable area.
+
+Argos (`argos_plot::graph_on_paper`): the printed copy of the project has the graph's page resized
+to the paper (`Graph::resize_page`, layers growing with the page), rendered at scale 1. Print
+Preview, the Windows print path, the macOS panel, File > Print through `lp` and `argos print` all use it. On Windows the
+paper-sized metafile is played into the driver's printable area (`argos_core::page_setup::placement`
+with no margins), so a printer with unprintable edges gets a uniform reduction by the edge, where
+Origin would stretch to the printable area. A **layout page** was not measured and is still scaled
+uniformly into the Page Setup margins (`placement`).
+
+### 19.5 Check with "Microsoft Print to PDF" (Argos's side)
+
+The ignored test `winprint::tests::prints_a_page_to_a_named_printer_without_a_dialog` (environment
+variables `ARGOS_PRINT_EMF`, `ARGOS_PRINT_OUT`, `ARGOS_PRINTER`, `ARGOS_PRINT_PAGE`) prints a page's
+metafile to a named printer with `DOCINFOW.lpszOutput` set. It was last run on 2026-11-14, with the
+margin placement that layouts still use; the graph rule of 19.4 has not been run through the driver.
+Not checked: a physical printer, copies, collation, other paper sizes through the driver.
 
 ### 19.6 CLI printing (`argos print`, Argos's interface)
 
@@ -6159,10 +6437,9 @@ argos print experiment.opj --graph Graph1 --printer LabPrinter
 
 The input is an existing project (`.argos`, `.opj` with its companion, or `.opju`); it must contain
 a graph. With one graph its name may be omitted; with several, `--graph` is required. The command
-uses the saved Page Setup: paper, orientation and margins. The graph is uniformly scaled and
-centred by `PageSetup::place` inside a paper-sized vector PDF. This differs from graph export,
-whose PDF has the graph's own page size. Non-finite dimensions/margins, negative margins and
-margins leaving no printable area are refused.
+uses the saved Page Setup's paper and orientation; the graph goes onto the whole paper as in 19.4,
+in a paper-sized vector PDF. This differs from graph export, whose PDF has the graph's own page
+size. A page without a finite positive size is refused.
 
 `--output FILE.pdf` requires a `.pdf` extension and writes the print-ready PDF without submitting a job. Without it, macOS/Linux
 submit to the default destination, or the `--printer NAME` destination. The two flags are mutually
@@ -6205,77 +6482,54 @@ mismatched paper. Opening and cancelling the actual panel was not manually verif
 session. Physical-printer output remains unverified. Changing paper in the system panel does not regenerate the graph layout; use Argos's
 Page Setup to change that layout.
 
-### 19.8 Printing a workbook (T27, measured dialog, Argos's own layout)
+### 19.8 Printing a workbook (measured 2026-12-24)
 
-**Measured in OriginPro 2016** (File > Print with a worksheet active, picture in the local scratch
-folder `re-workspace/scratch/t27/wb/dlg1.png`, not committed): the Print window is the system's
-common print dialog with Origin's extra controls for a worksheet. Group **Printer**: Name (a
-drop-down of the installed printers), a **Properties...** button, the status lines (Status, Type,
-Where, Comment), a **Print to file** check box. Group **Print**: **Columns From / To** and **Rows
-From / To** (two boxes each, empty by default), a **Selection** check box and an **Options...**
-button. Group **Copies**: **Number of copies** (1) and **Collate** (greyed at 1 copy). Buttons OK and
-Cancel. So Origin prints a worksheet by column and row range or by selection, and has a worksheet
-printing options window behind Options... that was not opened (the click on it by script did not
-show a window; **unmeasured**).
+**Page Setup of a worksheet** (`C:57606` with a book active): the picture of a sheet; **Paper**: Size
+(Letter; 54 papers), Source (greyed); **Orientation**: Portrait (on), Landscape; **Print**: check
+boxes **Header** and **Page number** (both off); **Margins (inches)**: Left, Right, Top, Bottom, each
+0.25 and editable; OK, Cancel. With both boxes ticked and OK pressed, the print showed **neither a
+header nor a page number**, and the margins it used became 7.08 pt, which is 0.25 cm and not the
+0.25 inch the fields said (not copied).
 
-**Unmeasured**: the printed layout of an Origin worksheet. Printing through the Origin automation
-interface (`doc -p;`) printed nothing while the machine had no default printer; with one, only the
-dialog above could be reached, and the run that was to answer the driver's Save dialog produced no
-file. Therefore the following are not Origin facts: whether the label rows, row numbers, grid lines
-and column heads print, the font, the row height, the page numbers, the page order, and what
-Options... offers. Do not read Argos's layout below as Origin's.
+**The printed page**, from Origin's own PDF of a new book with 12 columns and 120 rows (`Index`,
+`Signal`, `mA`, `first run` as labels):
 
-**Argos's rule** (`argos_core::sheet_print`, drawn by `argos_plot::sheet`):
+- No column heads (`A(X)`), no row numbers, no label titles, no grid lines, no page number.
+- The label rows the sheet shows (Long Name, Units, Comments, F(x)=, empty or not) in a band filled
+  (250, 250, 200) over the printed columns, texts centred; the band is on every page.
+- Margins 18 pt (0.25 in) on Letter portrait, 612 x 792 pt.
+- Rows 12 pt (16 pixels at 96 dpi); a column of the standard width 50.28 pt (67 pixels); 9 pt Arial
+  (11.98 units of 0.75 pt), baseline 8.04 pt below a data row's top; numbers right (5 pixels from
+  the edge), text left (4 pixels); a missing number `--`; what does not fit its column `########`,
+  text too.
+- 59 rows a page under the four label rows, 11 columns across; pages go down first, then across
+  (6 pages).
+- **The ranges were ignored**: with Columns 2 to 3 and Rows 5 to 80 typed into the Print window
+  (seen in its picture), and also set by window message, OK printed the whole sheet, the same 6
+  pages. Why is unknown, so no rule for ranges is recorded.
 
-- File > Print... and File > Print Preview act on the active window: a graph as in 19.4, a workbook
-  prints its **active sheet** as a table. The Page Setup of the project applies (paper, orientation,
-  margins); Automatic orientation is portrait for a sheet. Tables are not scaled: the printed area is
-  the paper inside the margins and every page is exactly that area, so a table page is placed 1:1
-  (the printer path plays the page's metafile into the margin rectangle, as for a graph; the
-  printer's unprintable edge can only shrink it when the margin is smaller than the edge).
-- Content: a grey row of column names as the sheet's head shows them (`A(X1)`, `B(Y1)`), then the
-  label rows that have text in a printed column (Long Name, Units, Comments, F(x)=, user parameters;
-  a row without any text in the printed columns is left out), then the data rows. Columns hidden in
-  the sheet and rows hidden by the sheet's filter are not printed; the row numbers are the sheet's
-  own, so a filtered sheet shows its gaps in the numbering. Cell texts are the column's display
-  format as the grid shows it (`Column::shown_text`: General shows up to 5 decimals, date/time and
-  other formats as set); numbers are right-aligned, text left-aligned. Text longer than its cell is
-  cut (not wrapped, unless Set Data Style says so) and ends in "…" (`gui-look.md`, T754). Grid lines,
-  a grey head and row-number column, the label rows pale yellow as on screen.
-- Measures (points): font 8, row 12, column width = characters x 50/8 (the sheet's own column width
-  in characters, 8 by default), row-number column 30 (more from row 100,000 on), footer line 16. On screen rows are 16 px and 8
-  characters 67 px; the print values are Argos's choice, not measured.
-- Page breaking (`paginate`, pure and tested): rows go down first, each page takes
-  `floor((area height - footer - head) / row height)` rows (at least one); then the next band of
-  columns starts at the first row again, the row-number column repeated on every page. A band takes
-  columns while they fit the area width (at least one, so a column wider than the page gets a page
-  of its own and its text is cut at the page's edge, with "…"). Page order is down, then across. An
-  empty sheet is one page.
-- Page numbers: "Page n of m" at the bottom left under each page's table (Argos's choice; Origin's
-  behaviour is unmeasured). It may be wider than the table, and stands at the bottom of the page when a row is
-  higher than the page (T754).
-- Output: Windows plays one enhanced metafile per page (`render_sheet_emf_pages`) with
-  `StartPage`/`EndPage` per page inside one document; the Print dialog offers a page range (from/to)
-  when there are several pages. Origin's column/row ranges and selection are not offered. Elsewhere
-  `render_sheet_pdf` writes one paper-sized vector page per table page (the multi-page writer of
-  9.7), text kept as text, and `lp` prints it.
-- Print Preview of a workbook is the same window as for a graph with **< Prev**, "Page n of m" and
-  **Next >** between the Page Setup and Close buttons; the page picture is the table page drawn
-  inside the margin rectangle of the paper.
+**Argos** (`argos_core::sheet_print::PrintStyle::printed`, `page_setup::SheetPageSetup`): the same
+margins (kept with the project, apart from the graph's), a Portrait / Landscape choice of the
+sheet's own, the same content, measures and page order, so the 120 x 12 sheet gives the same 6
+pages. The Page Setup window of a workbook has Origin's groups; **Header** is greyed (what it would
+print is unknown); **Page number** draws Argos's own "Page n of m" under the table. Columns hidden
+and rows hidden by the sheet's filter are not printed. Differences: text wider than its column is
+cut and ends in "…" (`gui-look.md`, T754), not `########`; the cell padding is 3 pt each side; a column with its own width scales it by
+50.25 pt for 8 characters (only the standard width was measured); column and row ranges and
+Selection are not offered. Worksheet **pictures** (13k of workbook-model.md) are not changed by
+this.
 
-**Check** (Argos's side, headless, no dialog, no physical printer): the ignored test
-`winprint::tests::prints_a_three_page_sheet_to_a_named_printer_without_a_dialog` builds a synthetic
-130-row, 3-column sheet, prints it to "Microsoft Print to PDF" with `DOCINFOW.lpszOutput` set (no
-dialog, about 7 s including the build) and writes Argos's own PDF of the same sheet beside it
-(`re-workspace/scratch/t27/wb/sheaf-print3.pdf` and `sheaf-print3.sheaf.pdf`, local). Both files
-have 3 pages with a 612 x 792 pt media box (Letter portrait). Not checked: a physical printer,
-copies, collation, page ranges through the driver, other paper sizes.
+Output: Windows plays one enhanced metafile per page (`render_sheet_emf_pages`) with
+`StartPage`/`EndPage` per page inside one document; elsewhere `render_sheet_pdf` writes one
+paper-sized vector page per table page, and `lp` prints it. Print Preview shows the same pages.
 
 ### 19.9 Not done
 
-View > Print View, Origin's Source (tray), native CLI printer submission on Windows, Origin's workbook
-Options... window, the printed layout of an Origin worksheet (19.8), printing a selection or a row/column
-range of a sheet, CLI workbook printing, the PDFKit panel for a sheet on macOS (a sheet goes to `lp`).
+View > Print View, Origin's Source (tray), native CLI printer submission on Windows, the Options...
+window of either Print window (it did not open), printing a selection or a row/column range of a
+sheet, the graph's Print Graph options (skip points, gray scale, simplified colors), Two Page in
+the preview, `########` for cells that do not fit, CLI workbook printing, the PDFKit panel for a
+sheet on macOS (a sheet goes to `lp`).
 
 ### 18.10 Rug plot (T41)
 
@@ -7788,7 +8042,7 @@ Measured in OriginPro 2016 on our own synthetic data (X = 1 to 10, Y = 2X+1 and 
 - The item after Copy Format is **Paste Format** (no dots, acts at once) when the clipboard holds a graph format, and **Paste Format To** ▸ when it holds an axis format; its first level on the page menu is Bottom Axes ▸, All X Axes ▸, All Axes ▸, All ▸ (second level not opened). In the Edit menu it is always **Paste Format...** with dots (26.5).
 - **Layer area context menu** (right-click inside the layer frame, no object under the pointer) has Copy Format ▸, Paste Format and Save Format as Theme... as well, among Plot Setup... items; its Copy Format list was not opened.
 - **Axis context menu** (click the axis line first, then right-click it): Hide Axis, Hide Grids (ticked when grids are hidden), Rescale To Show All (Ctrl+R), Axis Zoom In, Axis Zoom Out, Center | **Copy Format** ▸, **Paste Format To** ▸ (only with an axis format on the clipboard), Save Format as Theme... | Scale..., Tick Labels..., Properties.... Copy Format ▸: **Styles**, **Scales**, **Dimensions** | **All**. Paste Format To ▸: **Tick Direction**, **Ticks**, **Line**, **Tick Labels**, **Title Styles**, **Colors**, **Thickness**, **Styles** | **Scales** | **Title Dimensions**, **Title Text** | **All** (the same twelve names as the Apply Formats check boxes).
-- **Legend context menu** (select the legend, right-click its frame edge; a right-click on an entry gives only Hide Data Plot and Hide Others): Plot Details..., Legend ▸, Add Color Scale, Add Bubble Scale, Cut, Copy, Delete, Bring to the front, Push to the back, Bring to front of data, Push to back of data, Programming Control..., Properties... | **Copy Format** ▸, Save Format as Theme.... Copy Format ▸: **Styles**, **Dimensions** | **All**. No Paste Format appeared with an empty or axis clipboard; what a legend format does when pasted is unmeasured.
+- **Legend context menu** (select the legend, right-click its frame edge; a right-click on an entry gives only Hide Data Plot and Hide Others): Plot Details..., Legend ▸, Add Color Scale, Add Bubble Scale, Cut, Copy, Delete, Bring to the front, Push to the back, Bring to front of data, Push to back of data, Programming Control..., Properties... | **Copy Format** ▸, Save Format as Theme.... Copy Format ▸: **Styles**, **Dimensions** | **All**. No Paste Format appeared with an empty, axis or graph clipboard; with a legend format it does (26.20).
 - **Save Format as Theme...** (B11, not this slice) lists "Formats to Save": All, Colormap, All Styles, Fonts, Colors, Symbol, Line and Fill, Dimension, Scale, Background, Text: the category names behind the Copy Format choices.
 
 ### 26.3 Graph: what each Copy Format choice copies (page menu or Edit menu to another graph's Paste Format)
@@ -7823,7 +8077,7 @@ Pasted into an untouched graph of the same data and read back (changed propertie
 ### 26.7 What Argos takes from this (T72)
 
 - The format clipboard has a type: Page, Axis or Legend; the paste command offered follows the type (Paste Format for a page format, Paste Format To for an axis format; Edit > Paste Format... opens Apply Formats).
-- Build the measured lists as they are (26.2) and the property groups of 26.3 and 26.4; undo text "Apply Theme". Choices that were not measured (Symbol, Line and Fill, Text, Page Background, Legend Translation Mode, legend paste, mismatched plots and layers) are Argos's own: plot formats go to plots by index with surplus plots left alone, and layers to layers by index (26.8); an axis format goes to the chosen axis, or to the axes that the page menu (26.14) or Apply To (26.20) names, in every layer; say so in the item's status.
+- Build the measured lists as they are (26.2) and the property groups of 26.3 and 26.4; undo text "Apply Theme". Choices that were not measured (Symbol, Line and Fill, Text, Page Background, Legend Translation Mode, mismatched plots and layers) are Argos's own: plot formats go to plots by index with surplus plots left alone, and layers to layers by index (26.8); an axis format goes to the chosen axis, or to the axes that the page menu (26.14) or Apply To (26.21) names, in every layer; say so in the item's status. Legend paste was measured later (26.20).
 
 ### 26.8 As built (T72 step 2)
 
@@ -7931,8 +8185,8 @@ translation mode and custom format strings under Copy Format > All.
 
 Argos's legend Copy Format > Styles captures the complete legend font, frame switch, and
 background color. Open the target legend's Paste Format To > Styles to apply those fields.
-The field mapping is Argos policy. Origin 2016's exact per-field Styles behavior remains
-unmeasured. Copy is read-only and uses the private clipboard snapshot. A changed paste
+The field mapping is Argos policy. Origin's paste entries and the fields each takes were
+measured later (26.20), which replaces that mapping. Copy is read-only and uses the private clipboard snapshot. A changed paste
 is one Apply Theme step. Repeated pastes of the same style add no history.
 
 ### 26.13 Axis Paste Format To groups (T171, 2026-11-19, not measured)
@@ -7952,13 +8206,12 @@ paste is one undo step ("Apply Theme", as the other pastes). Title Dimensions fo
 ### 26.14 Page Paste Format To with an axis format (T174, 2026-11-19, not measured)
 
 With an axis format copied, the page's right-click menu shows Paste Format To ▸ Bottom Axes ▸, All X Axes
-▸, All Axes ▸, All ▸ (26.2; Origin's second level was not opened). Argos's meanings: **Bottom Axes** the X
+▸, All Axes ▸, All ▸ (26.2; Origin's second level was not opened; All's list was measured later, 26.20). Argos's meanings: **Bottom Axes** the X
 axis of every layer whose X axis is at the bottom (not moved to the top, not switched off); **All X Axes** every
 layer's X axis; **All Axes** every layer's X and Y axes. A layer that is hidden as a whole is changed too. Joints of
-touching panels are kept as in 26.20. Each opens the axis groups of 26.13 (Tick Direction ... Styles, Scales, Title
+touching panels are kept as in 26.21. Each opens the axis groups of 26.13 (Tick Direction ... Styles, Scales, Title
 Text, All, with Title Dimensions added in 26.17), pasted onto each of those axes as on one axis; the whole paste is one
-undo step ("Apply Theme"). The first-level **All** stays grey: it reaches more than All Axes, but what it gives to
-which objects is not recorded (26.21).
+undo step ("Apply Theme"). The first-level **All** is another list and is told apart from All Axes (26.20).
 
 ### 26.15 Copy Format: Symbol, Line and Fill, Text and Page Background (T176, 2026-11-19, not measured)
 
@@ -7979,6 +8232,7 @@ legend translation settings (26.18). The legend's Paste Format To then lists
 Styles, Dimensions | All: Styles and Dimensions are grey when the copy does not
 hold them (a Dimensions copy holds no styles), and All pastes whatever the copy holds. Each paste is one
 undo step ("Apply Theme"); hidden legends are left alone. Clipboards saved before this read as Styles copies.
+The paste list and the fields are superseded by 26.20 (measured in Origin).
 
 **Origin 2016 format API (2026-11-21).** On the synthetic legend, Origin C
 `GetFormat(FPB_DIMENSION, ...)` returned the position, coordinate units, attachment
@@ -8038,15 +8292,8 @@ use its own plot data. The setting is saved in the Argos project and the
 format clipboard. Full Syntax, additional format arguments and the bare
 legacy OPJ field mapping remain open.
 
-**Legend All (2026-12-01, documented contract).** Legend **Copy Format > All**
-also captures these page settings, and legend **Paste Format To > All** applies
-them with the stored legend formatting. **Styles** and **Dimensions** retain
-the receiving page's mode and custom format, including when the clipboard
-holds All. Older legend clipboard records without the translation field also
-retain those page settings. Repeating an unchanged paste adds no undo step;
-a changed paste supports Apply Theme Undo/Redo. This implements the
-[documented Legend All contract](https://docs.originlab.com/origin-help/pd-dialog-legendtitles-tab/),
-with live Origin 2016 context-menu verification still open as noted in 26.16.
+**Legend All and the translation mode.** A 2026-12-01 reading of the documentation had legend
+**Copy Format > All** carry these page settings. Origin does not do that: 26.20.
 
 ### 26.19 Live format clipboard profile refresh (T72, 2026-12-01)
 
@@ -8071,7 +8318,80 @@ Tests use independent clipboard instances and a separate thread-local writer, in
 already-open Apply Formats window. Partial-axis groups, target style preservation, one Undo,
 restored SVG, unchanged profile bytes, invalid-file recovery and equal-metadata updates are covered.
 
-### 26.20 Apply Formats: check boxes, Apply Scope, and graph and axis formats crossing (T72, 2026-12-22)
+### 26.20 Paste Format To: legend, axis and plot formats (T72, T179; measured in Origin 2026-12-13 to 12-23)
+
+Method: two graphs from one sheet, the source legend and the target legend given different font,
+size, colour, background, rotation, place and text; the real menus driven by the mouse; every
+property read by LabTalk before and after. One source/target pair per entry unless a count is given.
+
+**Which list appears.** Items in these lists are enabled, including those that change nothing.
+
+| on the clipboard | legend menu | axis menu | plot menu | page menu |
+|---|---|---|---|---|
+| graph format | none | none | none | Paste Format, acts at once |
+| axis format | none | the twelve of 26.2 | C7 | Bottom Axes, All X Axes, All Axes, All ▸ C7 |
+| legend Styles copy | Rotation, Colors, Fonts, Background \| All | C7 | not read | All Legends ▸ (as the legend), All ▸ C7 |
+| legend Dimensions copy | Dimensions \| All | Color \| All | not read | All Legends ▸ Dimensions \| All, All ▸ Color \| All |
+| legend All copy | Rotation, Colors, Fonts, Background, Styles \| Dimensions, Text \| Script \| All | C7 | C7 | All Legends ▸ (as the legend), All ▸ C7 |
+| plot format | not read | Color, Line Style, Line Width, Fonts \| All | P | All Line Symbol Group Plots, All |
+
+C7 = Color, Line Style, Line Width, Border, Fill, Fonts | All. P = Symbol Size, Symbol Shape, Line
+Connect, Line Style, Line Width, Plot Colors, Transparency | Fill Area, Drop Line, Data Label,
+Fonts | All. The legend with an axis format was read in the earlier pass of 26.2. A line-and-symbol
+plot's menu has Copy Format (no submenu) and Save Format as Theme... around Paste Format To.
+
+**What a legend's entries take** (the same from a Styles and an All copy where both list them):
+
+- Rotation: the rotation (from a Styles copy it changed nothing). Colors: the text colour. Fonts: the font and size, not the colour.
+- Background: the background and fill colour.
+- Styles (All copy): font, size and colour; not the background.
+- All on a Styles copy: font, size, colour, background and fill. Never the place, rotation or text.
+- Dimensions: left and top only, not width, height or font size. The place is relative to the layer
+  frame (one check: pasted onto a layer of another size it kept the same fractions of the frame).
+  Left and top are kept whatever the sizes of the two legends: the 214 by 1421 source at (2559, 2270)
+  put the 1022 by 127 target at (2559, 2270), and an independent review of this task reports the same
+  in 11 further cases. A column count was not set or read.
+- Text: the text. Script: no visible change (both scripts were empty). All on an All copy: everything.
+- The page's legend translation mode is **not** carried by legend Copy Format > All: two cases
+  (custom to Comments, Comments to custom) left the receiving page's mode. Page Copy Format > Legend
+  Translation Mode (26.18) is the way to copy it.
+
+**A legend format on an axis** (X axis, All copy): Color gives the axis line, tick labels and title the
+legend's text colour; Fonts gives tick labels and title its font and size; All does both; Line Style,
+Line Width, Border and Fill changed nothing read. The other axis, the layer colour and the legend stay.
+
+**A legend format through the page's All ▸** (Line Style not clicked): Color and Fonts reach both axes,
+their titles, text labels and legends; Border gave a text label a box; Fill gave the label a box and
+the legend the fill colour; Line Width changed nothing. All ▸ All also gave the legend everything an
+All copy holds, rotation and place included; from a Styles copy it left place and rotation, and from
+a Dimensions copy it only moved the legend.
+
+**An axis format through the page's All ▸** (one case each): Color, Line Style, Border, Fill and Fonts
+changed none of the read properties; Line Width gave both axes the copied thickness; All pasted colour,
+tick-label size and colour, thickness and the X scale onto the axes.
+
+**On a plot** (ten plot properties read): with a legend All copy none of the seven entries changed
+anything. With an axis All copy (thickness 4) Line Width and All set the plot line to width 4, Color
+changed nothing; Line Style, Border, Fill and Fonts were not clicked.
+
+**As built.** The lists above follow the clipboard; Rotation and Script are greyed (Argos legends have
+neither). Styles, Colors, Fonts, Background, Text, Dimensions and All take the fields above;
+Dimensions also carries Argos's column count, Colors also the follow-the-plot switch. A Dimensions or
+All copy stores the drawn legend's top-left corner as fractions of the layer frame, whatever position
+the model held (centred, corner preset or automatic), so the paste keeps that corner for a legend of
+another size. One difference remains: Argos anchors the painted corner, so between a framed and an
+unframed legend the unframed one's text is not inset by the box padding (0.4 of the font size; not
+compared with Origin for unframed legends). A copy of a legend that is not drawn keeps the model's
+position. Argos text
+labels have no box, so Border and Fill change no label. The plot menu has Copy Format greyed (Argos
+has no plot format) and, with an axis or legend format, the seven entries. Each paste is one
+"Apply Theme" undo step; an entry that changes nothing adds none.
+
+OriginLab's [FAQ-713](https://docs.originlab.com/quick-help/set-same-size-label/) also starts from a copied text label
+(Paste Format To > All > Font, for all labels of all layers); Argos's clipboard has no label format, and that case was
+not measured.
+
+### 26.21 Apply Formats: check boxes, Apply Scope, and graph and axis formats crossing (T72, 2026-12-22)
 
 **Measured before (26.2, 26.5):** for an axis format the window lists All (ticked, the others greyed meanwhile), Line,
 Colors, Scales, Tick Direction, Tick Labels, Thickness, Title Dimensions, Ticks, Title Styles, Styles and Title Text; the
@@ -8110,7 +8430,7 @@ count as touching when they share the edge in full. The other parts paste there 
 Selection or its own menu, takes the format as it is.
 
 **Crossing.** An axis format reaches a graph through Paste Format To (26.14) and these scopes. A graph format never goes
-to a single axis: the axis menu shows Paste Format To only with an axis format on the clipboard (measured, 26.2), and
+to a single axis: the axis menu shows Paste Format To only with an axis, legend or plot format on the clipboard (measured, 26.20), and
 the window offers no Selection for a graph format.
 
 **Not measured:** whether "this Folder" takes subfolders (Argos: no); the complete lists of Apply Scope and Apply To
@@ -8120,38 +8440,13 @@ selected; whether Active Graph's Bottom Axes covers every layer (OriginLab says 
 which it uses to reach all layers). Not built: holding Shift on a Paste Format To entry, which OriginLab says opens this
 window; the window's Theme File, Save and pencil parts.
 
-### 26.21 The page's Paste Format To > All stays grey (T72, 2026-12-22)
-
-What is known about the first-level **All** of 26.2:
-
-- It is not another name for All Axes. OriginLab's
-  [FAQ-713](https://docs.originlab.com/quick-help/set-same-size-label/) gives all labels of a graph, in every layer, one
-  font size: set it on any label, use that label's Copy Format (Style or Font), then right-click outside every layer and
-  choose Paste Format To > All > Font. With a tick label or an axis title copied, the
-  [linked-axis tutorial](https://docs.originlab.com/tutorials/multilayer-linkaxes/) uses other first-level entries, All Axis
-  Tick Labels and All Axis Titles, each with Font below it. So All is the widest target, every object of the page that can
-  take the group, and its second level depends on what was copied.
-- That recipe starts from a copied label. Argos's clipboard has no label format, and "Font" is not one of the twelve axis
-  groups of 26.2.
-
-For an **axis** format the second level and the objects reached are not known: text labels and legends may take the
-fonts and colours of the axis (and from its tick labels or from its title, which can differ), or nothing. A graph format
-does not show the submenu at all (26.2). Argos therefore leaves the entry grey.
-
-**To measure in Origin:** a graph with two layers, both with bottom and left axes, axis titles, a legend, a free text
-label, a line object and a plot, each with its own font size and colour. In a second graph, give the X axis a line colour, a
-tick label size and colour, a title size and colour and a thickness that all differ; Copy Format > All on that axis.
-On the first graph's page margin open Paste Format To > All and write down its second level. Then, from a fresh copy of
-the graph each time, choose each entry and read back every object's font size, colour and line width, both layers'
-scales and the title texts; do the same with All Axes and compare. Repeat Font (or its counterpart) after copying from
-a tick label and from the text label.
-
 ## 27. Colour scales and bubble scales: Graph > New Color Scale, legend Add Color Scale / Add Bubble Scale (T80)
 
-Not measured: Origin 2016 is on Windows only and this slice was built on macOS from Origin's help, so everything
-below that is not a quoted fact is an unmeasured Argos choice. The one measured fact is in 14.16 (the bubble size
-legend: four circles at the smallest Z and three equal steps up to the largest, the step truncated to two decimals,
-labelled 1.00, 3.66, 6.32, 8.98 for Z 1..9, titled with the Z column).
+The first slice was built on macOS from Origin's help. The colour scale's default look, placement, Color Scale
+Control and colour map range were measured later (27a-27c). The bubble scale (beyond 27a and 14.16) and anything
+else not marked as measured or quoted is an Argos choice. In 14.16, the bubble size legend is four circles at the
+smallest Z and three equal steps up to the largest, the step truncated to two decimals, labelled 1.00, 3.66, 6.32,
+8.98 for Z 1..9, titled with the Z column.
 
 Origin's documentation [W] (https://www.originlab.com/doc/origin-help/colorscale,
 https://www.originlab.com/doc/origin-help/bubblescale):
@@ -8173,13 +8468,16 @@ Argos (this slice):
   `FORMAT_VERSION` unchanged). `LayerScale` stores a kind, an optional title and an optional manual position. A scale describes the
   first visible plot of its layer that has `color_from` (colour) or `size_from` (bubble); there is no Map setting.
   A scale whose layer has no such plot draws nothing and takes no room.
-- Automatic placement: right of the frame, side by side in the order they were added, each in a slot of the width the hexbin
+- Placement of a colour scale added by Graph > New Color Scale or the legend: the page's top left corner, without
+  resizing or moving the layer (`LayerScale::page_corner`, measured 27b). Other scales (bubble, the CLI's colour scale,
+  files made before 27b; a horizontal one is at the corner too, 27b): right of the frame, side by side in the order they were added, each in a slot of the width the hexbin
   colour scale takes (`hexbin::scale_reserve`; the bubble scale 6 pt less than that plus its widest circle), the
   room added to the layer's label edges (`layer_scale::reserve`). Not drawn on polar and ternary layers.
-- Colour scale: Origin's level bar (`hexbin::draw_level_bar`, measured T80, 27a): ten equal blocks, black at the
+- Colour scale (`plot/src/color_scale.rs`, measured T80, 27a to 27c): ten equal blocks, black at the
   bottom, the eight symbol levels from red up to blue, light grey at the top, and nine labels at the block
-  boundaries, the level bounds `lo + k (hi - lo) / 8` over `plots::z_range` with 4 significant digits. No title
-  unless one is given (Origin shows none); before T80 a 64-strip blue-to-red ramp titled with the Z column.
+  boundaries, the level bounds `lo + k (hi - lo) / 8` over the rounded range of 27c, with 4 significant digits.
+  No title unless Title > Show is on or a title text is given; before T80 a 64-strip blue-to-red ramp titled with
+  the Z column. The settings of Color Scale Control (27b) are kept in `LayerScale::settings`.
 - Bubble scale: four circles of the plot's symbol style, sized as the symbols are (`BUBBLE_MIN_PT` to
   `BUBBLE_MAX_PT`, linear in Z) at Z = lo + k * step, smallest at the top, labels with two decimals in the Y tick font,
   titled with the Z column; one circle when all values are equal. The step follows the measured 14.16 rule: `(hi -
@@ -8190,7 +8488,8 @@ Argos (this slice):
   colour (size) mapped plot. One undo step each ("Add color scale", "Add bubble scale"). Graph > New Bubble Scale
   (listed in ui-command-map) is not in Argos's menu.
 - Selecting: a click picks a scale (`ObjectKind::Scale(i)`, rank of the legend), Delete or its context menu removes
-  it ("Delete scale"), a double click opens Plot Details. Selection JSON: `{"kind": "scale", "index": n}`.
+  it ("Delete scale"); a double click or the context menu's **Properties...** opens **Color Scale Control** for a
+  colour scale (27b) and Plot Details for a bubble scale. Selection JSON: `{"kind": "scale", "index": n}`.
 - Moving (2026-11-29): drag either scale with the Pointer. The selection outline previews the move.
   Release saves its top-left as fractions of the layer frame in one Undo step. Esc cancels the drag.
   Argos keeps the existing side slots reserved to hold the plot frame steady during the move. OriginLab
@@ -8198,7 +8497,8 @@ Argos (this slice):
   [Color scales](https://docs.originlab.com/origin-help/colorscale/) and [bubble scales](https://docs.originlab.com/origin-help/bubblescale/).
 - Titles (2026-12-01, Argos controls; native dialog parity unmeasured): the scale context menu's
   **Edit Title...** opens **Scale Title**. **Use mapped column name** keeps the existing automatic
-  title (`None`). Unticking it uses the entered text, including an empty string to hide the title.
+  title (`None`). Unticking it uses the entered text, including an empty string to hide the title; OK with a changed,
+  non-empty text shows it even when Title > Show was unticked in Color Scale Control.
   OK saves only that scale's title in one **Edit scale title** Undo step; unchanged OK adds no step.
   Cancel, Esc and closing the window discard the draft. A document revision change closes the
   editor to prevent its indices from addressing a replacement scale or layer. Saved projects and
@@ -8217,9 +8517,8 @@ Argos (this slice):
   `--no-legend` hides the ordinary legend independently.
   Omitting the flag keeps existing template defaults. The MCP plot tool's `options.color_scale`
   uses the same request. This adds no CLI bubble-scale control or colour-map settings.
-- Open: a properties dialog (orientation, levels, labels, background, nested layout), a
-  Map link to a chosen plot, scales for other plot kinds (hexbin, sunburst, waterfall, parallel keep drawing their
-  own), the real default colour map.
+- Open: the bubble scale's properties and layout, a Map link to a chosen plot, scales for other plot kinds (hexbin,
+  sunburst, waterfall, parallel keep drawing their own).
 
 ### 27a. Measured in Origin 2016 (T80, 2026-12-15)
 
@@ -8230,16 +8529,92 @@ added. With Z 1..9 the symbols were red (1), orange (2), yellow (3), #84FF00 (4)
 blue (8 and 9); the scale `SPECTRUM1` had, from the bottom, black, those eight colours and #C6C6C6, with the labels
 1.000 to 9.000 at the boundaries and no title. Z 0..100 gave the labels 0.000, 12.50, 25.00, ..., 100.0, Z 1..2
 1.000, 1.125, ..., 2.000, and three points with Z 3, 7, 4 the labels 3.000 to 7.000 in steps of 0.5 with the symbols
-red, blue and yellow: always eight equal levels between the smallest and largest Z. From a script on Origin's hidden
-window the scale lands at the page's top left corner (`Spectrum1.x1` -2.62, `y1` 11.6 on axes 0..10), which is not
-the menu's placement; where the menu puts it stays unmeasured, and Argos keeps its slot right of the frame. A bubble
+red, blue and yellow: always eight equal levels over the range of 27c (in these examples its ends are the
+smallest and largest Z). From a script on Origin's hidden
+window the scale lands at the page's top left corner (`Spectrum1.x1` -2.62, `y1` 11.6 on axes 0..10); the menu puts it
+there too (27b). A bubble
 plot (plot 193) gets its bubble scale `BUBBLELEGEND1` when it is made (right of the frame near the top, title the Z
 column, labels 1.00, 3.66, 6.32, 8.98, as 14.16), and `Bubble -s` then adds no second one.
 
 T737 (`tools/origin-ref/color-scale-suite3.lines.txt`): with every Z equal to 4 the symbols were green (the middle
-level) and the scale ran from 3.6 to 4.4 (labels 3.600 to 4.400: the value -/+ 10 %); Argos widens the same way (a
-zero to -1..1, its own choice). A row with a missing Z (Z 1, 2, --, 4, 5) was drawn as a black symbol (the colour
+level) and the scale ran from 3.6 to 4.4 (labels 3.600 to 4.400: the value -/+ 10 %, rounded as in 27c); Argos does
+the same (all zeros give -1..1, as Origin does). A row with a missing Z (Z 1, 2, --, 4, 5) was drawn as a black symbol (the colour
 below the levels), not left out; Argos does the same.
+
+### 27b. The menu's placement and the Color Scale Control (T80, measured in Origin)
+
+Raw pictures, control dumps and format trees: `re-workspace/scratch/t80-scale/`.
+
+**Placement.** Graph > New Color Scale on a scatter (clicked on screen) puts the object at the page's top left corner:
+`Spectrum1.left` 0, `top` 0, `width` 1000, `height` 2000 page units on a 6432 x 4923 page (600 dpi), `x1` -2.6179,
+`y1` 11.6134, `dx` 2.2784, `dy` 5.6609 (the same numbers as `Spectrum -s`), attached to the layer (`attach` 0). The
+layer and the legend do not move. In a 1200 x 900 export the bar covers x 0 to 50 px, ten blocks of 37.4 px, ticks
+from 50 to 64 px, labels from about 70 px. In the Graph menu the entry stands between New Table... and New Bubble
+Scale. A contour template's own scale is elsewhere (left 5143, top 558, width 1142, height 3534 page units, 14 pt
+labels in `*4`, the title "Color Scale Title" shown). The legend's Add Color Scale was not measured separately.
+
+**Color Scale Control** (double click on the scale; title `Color Scale Control - Layer 1`; OK, Cancel, Apply, Apply
+grey until something changes). Pages: Levels, Labels, Layout (opens first), Title, Line and Ticks with Right and Left
+(Left grey while there are no ticks on the left).
+
+| Page | Controls (default marked *) |
+|---|---|
+| Layout | Background: None*, Black Line, Shadow, Dark Marble, White Out, Black Out. Layout: Joined*, Separated. Arrangement: Auto*, Vertical, Horizontal. Reverse Order (ticked). Show Labels on Opposite Side. Follow Graph's Standard Font Size Setting (ticked). Gap between Symbols 80 (only when Separated). Size and Label Offset in % of font height: Color Bar Thickness 200, Label Offset from Bar Edge 30, Label Side Offset from Center 0. |
+| Levels | Hide Head and Tail Levels (off). Greyed: Show on (All Major Levels, Partial Total Levels*, Custom Levels), One Major Tick Per Levels 1, Minor Ticks Type By Counts* / By Custom Positions, Count 0. A note: levels are based on the Level column of the Colormap tab. |
+| Labels | Label Form Value*, Range (a new, Joined scale shows Value; after switching to Separated it shows Range). Display: Auto (ticked); Type Numeric* and nine others; Display Decimal:1000, Scientific:10^3, Engineering:1k, Decimal:1,000, Scientific:1E3, Custom*; Custom Format `*4` (list `*3 .4 2.2 P*3 S.4 E.3 L.2 ##+## #+##M`); Divide by Factor, Prefix, Suffix. Format: Color, Rotate (<auto>, 0*, 45 to 270), Wrap Text, Alignment (Center*, Center between Ticks, Next to Ticks). Font: Auto, Size 12, Bold, Italic, Underline. |
+| Title | Show (off for a new scale; the rest grey while off). Title `%(?R,@LM)`. Position Top*, Bottom, Left, Right. Rotate <auto>*. Color Black. Font Auto, Size 22, Bold, Italic, Underline. |
+| Line and Ticks | Use Same Options for Right and Left (off). Show Line and Ticks on Right (ticked), on Left (off); both grey and unticked when Separated. Show Border (ticked), Border Color Black, Border Thickness 1 (0.2, 0.5, 1, 1.5, 2, 3, 4, 5). |
+| Right | Line Color Black, Thickness 1. Major Ticks Style In & Out, In, Out*, None; Length 8 (3, 5, 8, 10, 15). Minor Ticks Style In*, Length <auto>. |
+
+Pictures of the settings (set through the format tree, then exported): Background Black Line draws a black box round
+the object with the bar about 18 px (of 1200) inside, Shadow a white box with a black shadow to the right and below,
+Dark Marble a grey bevelled box, White Out and Black Out a white or black fill. Separated: each block has its own
+border and the label stands at the block's middle with that block's lower bound (the black block has none); gap 200 at
+1200 px wide gives gaps of about 26 px between blocks of 14 px; the gap is that percentage of a block's length
+(80 gives blocks of 21.7 px every 39 px, 200 blocks of 13.3 px every 40 px on a bar of 373 px). The labels are 12 pt
+where the axis tick labels are 18 pt, the title 22 pt. Reverse Order off puts the smallest value at the top.
+Horizontal: the bar lies at the top of the object box, as long as the object is wide, labels below, and with Reverse
+Order on the smallest is at the right. Hide Head and Tail: eight blocks fill the length, nine labels at their
+boundaries. Thickness 400 doubles the width; ticks In point inward. Show Labels on Opposite Side and the Title's
+position did not change the exported picture through the tree, so both are **not measured in pictures**.
+
+**The line.** A side with Show Line and Ticks on has a line along the bar's edge over its whole length (the black and
+grey blocks included), with the ticks on it: it is there with Show Border off, with Tick Style None and in the Separated
+layout. A side with the line off has no ticks either; the labels keep the tick's room while its Style is not None.
+The Separated layout draws the stored choices too (set through the format tree, pictures `t80-scale/w/var3-*.png`):
+the default has the right line and ticks, a left side switched on has both, a right side switched off has neither,
+although the dialog shows both boxes grey and unticked there. What the dialog's OK stores for them is not measured.
+
+Argos draws these as described (the dialog keeps the stored choices while it greys the two boxes, and shows Label Form
+greyed as Value or Range). A horizontal scale that would stand in the slot right of the frame (the CLI's, a file from
+before 27b) stands at the page's top left corner instead, at Origin's size, and takes no room: Argos's choice, since the
+narrow slot cannot hold it. Choices not measured: the title's place for each Position, the labels on the opposite
+side, Label Offset's scale beyond 30 %, Dark
+Marble (a flat grey box). Controls Argos cannot honour are grey in the dialog. The dialog's OK and Apply are one
+"Color scale properties" undo step; a change to the document closes it.
+
+### 27c. The default colour map's range (T80, measured in Origin)
+
+A new colour-mapped scatter and a new contour plot take the same range (`layer.cmap.zmin`, `zmax`; 240 random and
+fixed ranges gave identical ends, and 7 constant matrices the same ends as constant columns). The scatter has 8 major
+and 0 minor levels, the contour 8 and 5. Above the levels a scatter is #C6C6C6 and a contour white; below both black.
+
+Equal values `v` are first widened to `v - 0.1 |v|` and `v + 0.1 |v|`, and that pair is rounded as data is (123.45
+gives 111.1 to 135.8, 1234.5 gives 1111 to 1358); all zeros give -1 to 1.
+
+Let `s` be the span of the data, `x = s / 128`, `e = floor(log10 x)`, `m = x / 10^e`. The quantum is `q = 5 x 10^(e-1)`
+for `m` < 1.5, `10^e` for `m` < 3, `2 x 10^e` for `m` < 7, else `5 x 10^e`: 1 for spans from 192 to 384, 2 to 896,
+5 to 1920, 10 from there (the thresholds were found to the last digit, at three scales). The low end is the minimum
+rounded down to a multiple of `q`. The high end is the maximum rounded up, kept when it is a multiple already, and
+also kept when it is below zero, less than `q / 2` under the next multiple and that multiple is not zero: a maximum
+between `-q` and 0 always goes up to 0 (-250 to -0.2 gives -250 to 0).
+
+`plot/src/field.rs::auto_range` rounds the quotients as double precision gives them, without a tolerance. It
+reproduces all 36 matrix cases and 542 of the 551 ranges of `tools/origin-ref/cases/cmap_range.json`. The other 9
+are known disagreements, all among the ends written as whole multiples of `q` in decimal that no binary number holds
+exactly: Origin keeps some and moves others by one quantum (1.19 to 4.38 keeps 1.19 although 1.19 / 0.01 is
+118.99999999999999; -3.38 to -0.7 ends at -0.69). No variant of the quotient, a tolerance, or rounding to 14 to 17
+digits reproduced all of them (`t80-scale/w/var2.py`, `var6.py`, `var7.py`); a tolerance of 1e-9 fails 27 of the 551.
 
 ## 28. Batch plotting: Window > Duplicate (Batch Plotting) (T99, measured 2026-11-16, Origin 2016)
 
@@ -8326,7 +8701,8 @@ Measured with screenshots and LabTalk (`re-workspace/scratch/t107`, local only):
   Arrowheads Length 45, Angle 30, Closed; Magnitude Multiplier (0.16 for magnitudes 50 to 100, 9.6 for 0.5
   to 2), Magnitude in real world space off; Position Tail; Angle Units System, Convention Polar, CCW. The
   "System" unit is radians: angles 0, 45 and 90 drew arrows at 0, 58.3 and 116.6 degrees (45 and 90
-  radians). The axes span the start points only (X 0.75 to 4.25 for X 1 to 4).
+  radians). In this capture the axes spanned the start points only (X 0.75 to 4.25 for X 1 to 4); that is not
+  general (see "Ranges and multiplier" below).
 - **Vector XYXY** needs the columns designated X, Y, X, Y (otherwise "To make this plot, you need to select
   columns designated as 'XYXY'"); it draws an arrow from (X1, Y1) to (X2, Y2), and the axes take in both
   ends (X 0.8 to 2.7 and Y 0.75 to 3.25 for ends up to 2.5 and 3). Plot Details > Vector: Color Black,
@@ -8337,12 +8713,37 @@ Measured with screenshots and LabTalk (`re-workspace/scratch/t107`, local only):
 Argos (`argos_core::vector`, `argos-plot` `vector_plot.rs`): plot kinds `vector_xyam` and `vector_xyxy`
 with the extra columns and the arrow settings in `PlotDecor::vector` (saved in `.argos`). XYAM takes the
 selection's Y columns three at a time (Y, angle, magnitude), radians by default, length magnitude x
-multiplier points from the start; the multiplier is 16 points over the largest magnitude (Origin's 0.16 for
-100; Origin's rule for other data is not known: 9.6 for magnitudes up to 2 gives 19.2 points). XYXY takes the
+multiplier points from the start; the initial multiplier is Origin's (below). XYXY takes the
 Y columns two at a time with the X column of each and refuses a selection without a second X column. Both
 draw a black 0.5 pt shaft and a closed 30-degree head, 4.5 pt (XYAM) or 6.5 pt (XYXY) long (Origin's 45 and
 65 read as tenths of a point, matching the size on screen). `argos plot -t vector-xyam` / `vector-xyxy`. The
 `.opj` writer saves them as scatter plots of their start points and says so.
+
+**Ranges and multiplier (measured later, through LabTalk and Origin C format trees).**
+
+- **Initial Magnitude Multiplier of XYAM** = `24 / (max + max(min, 0))`, `max` and `min` over every finite number
+  of the magnitude column, rows without a point and rows beyond the X column included; 1 when no number is
+  positive. Page size, layer size, X and Y spans and row count do not change it. Origin keeps it as a 32-bit
+  float. 249 cases are the fixture of `crates/core/tests/origin_vector_hist.rs` (tolerance 2.4e-7 relative, the
+  float's precision). The two captures above are 24/(100 + 50) = 0.16 and 24/(2 + 0.5) = 9.6. Masked rows were
+  not measured. XYXY has no multiplier.
+- **XYXY automatic ranges**, with all values present on linear axes, are those of a scatter plot of all start
+  and end points together (30 of 30 random cases equal in from, to and increment). An arrow with any of X1, Y1,
+  X2 or Y2 missing is left out whole: with X1 = {1, 2, 10}, Y1 = {1, 2, 10}, X2 = {2, 3, 11}, Y2 = {2, 3, 11}
+  and the third value of any one column missing, Origin at margin 0 gives 1..3 on both axes (4 of 4 cases), and
+  so does Argos.
+- **XYAM rows without an angle or a magnitude** do not count either: the same X1 and Y1 with the third angle or
+  magnitude missing give axes ending near 2.03 and 2.00 at margin 0, not 10 (2 cases, page space; real world
+  space not measured, Argos leaves the row out there too). Rows hidden by a data filter draw no arrow and do not
+  count in Argos (Argos's choice, as for other plots; not measured).
+- **Known difference, log axes:** Origin counts an arrow's start point only when both its coordinates can be
+  shown, and its end only when both ends can; Argos tests each coordinate against its own axis. With the values
+  above and X2 = -5 on a log X axis Origin gives Y 1..10, and Argos's Y takes in the end's 11; with
+  X1 = -10 and X2 = 50 Origin gives X 1..3 and Y 1..3, and Argos takes in 50 and 10.
+- **XYAM automatic ranges** are not those of the start points: 19 of 30 random cases differ from a scatter plot
+  of the same points, always by reaching further (X 0.0015..0.51 gave -0.1..1 where the scatter plot has
+  -0.05..0.6). The arrows' page lengths seem to enter; the rule is **not known**, and Argos still uses the start
+  points.
 
 Plot Details > Vector edits the shaft Color and Width and the arrowhead Length, Angle and
 Closed/Open style for both plot kinds. XYAM also has Head, Midpoint and Tail positions,

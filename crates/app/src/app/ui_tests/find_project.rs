@@ -1,6 +1,7 @@
 //! Edit > Find in Project (F3, T95, workbook-model.md "Find in Project").
 
 use super::*;
+use crate::project_find::{Attr, Kind};
 
 #[test]
 fn f3_opens_find_a_click_selects_a_hit_and_a_double_click_goes_to_it() {
@@ -70,7 +71,7 @@ fn comment_hits_open_the_sheet_and_follow_the_comments_checkbox() {
     settle(&mut h);
     assert!(has_label(&h, "Found: 1"));
     let result = &h.state().find_project.as_ref().unwrap().hits.as_ref().unwrap()[0];
-    assert_eq!((result.element, result.attribute), ("Sheet", "Comments"));
+    assert_eq!((result.element, &*result.attribute), ("Sheet", "Comments"));
     let range = result.range.clone();
     let first = project(&h).workbook(book).unwrap().active_sheet;
     // Long enough after the last click that this one is not taken as its second half.
@@ -81,15 +82,19 @@ fn comment_hits_open_the_sheet_and_follow_the_comments_checkbox() {
     assert_eq!(project(&h).workbook(book).unwrap().active_sheet, 1);
 
     click(&mut h, "Select...");
-    h.get(By::new().role(egui::accesskit::Role::CheckBox).label("Comments")).click();
+    // The Comments boxes of Folder, Graph, Book, Sheet, Notes and Column, in that order.
+    let comments = By::new().role(egui::accesskit::Role::CheckBox).label("Comments");
+    h.query_all(comments).nth(3).expect("the sheet's box").click();
     settle(&mut h);
+    click(&mut h, "OK");
     h.get(find).click();
     settle(&mut h);
     assert!(has_label(&h, "Found: 0"));
     click(&mut h, "Cancel");
     h.key_press(egui::Key::F3);
     settle(&mut h);
-    assert!(!h.state().find_project.as_ref().unwrap().spec.sheet_comments);
+    let spec = &h.state().find_project.as_ref().unwrap().spec;
+    assert!(!spec.has(Kind::Sheet, Attr::Comments));
 }
 
 #[test]
@@ -178,7 +183,7 @@ fn folder_comments_are_searchable_and_the_hit_activates_its_folder() {
     settle(&mut h);
     assert!(has_label(&h, "Found: 1"));
     let hit = &h.state().find_project.as_ref().unwrap().hits.as_ref().unwrap()[0];
-    assert_eq!((hit.element, hit.attribute), ("Folder", "Comments"));
+    assert_eq!((hit.element, &*hit.attribute), ("Folder", "Comments"));
     assert_eq!(hit.folder, "Trials");
     let path = hit.range.clone();
     show_window(&mut h, &path);
@@ -186,7 +191,10 @@ fn folder_comments_are_searchable_and_the_hit_activates_its_folder() {
     assert!(has_label(&h, &path));
 
     click(&mut h, "Select...");
-    click(&mut h, "Folder Comments");
+    let comments = By::new().role(egui::accesskit::Role::CheckBox).label("Comments");
+    h.query_all(comments).next().expect("the folder's box").click();
+    settle(&mut h);
+    click(&mut h, "OK");
     h.get(find).click();
     settle(&mut h);
     assert!(has_label(&h, "Found: 0"));
@@ -222,7 +230,7 @@ fn notes_filters_are_independent_and_a_cell_note_hit_selects_its_cell() {
     settle(&mut h);
     let hits = h.state().find_project.as_ref().unwrap().hits.as_ref().unwrap();
     assert_eq!(hits.len(), 1);
-    assert_eq!((hits[0].element, hits[0].attribute), ("Notes", "Long Name"));
+    assert_eq!((hits[0].element, &*hits[0].attribute), ("Notes", "Long Name"));
 
     h.get(By::new().role(egui::accesskit::Role::CheckBox).label("Notes")).click();
     settle(&mut h);
@@ -241,4 +249,27 @@ fn notes_filters_are_independent_and_a_cell_note_hit_selects_its_cell() {
     assert_eq!(h.state().books[&book].active_cell(), Some((1, 2)));
     show_window(&mut h, &note_range);
     assert_eq!(h.state().active, Some(note));
+}
+
+#[test]
+fn select_metadata_greys_what_cannot_be_searched_and_cancel_undoes_it() {
+    let mut h = start(vec![data_file("find-select")]);
+    h.key_press(egui::Key::F3);
+    settle(&mut h);
+    let before = h.state().find_project.as_ref().unwrap().spec.clone();
+    click(&mut h, "Select...");
+    let box_of = |label: &'static str| By::new().role(egui::accesskit::Role::CheckBox).label(label);
+    for greyed in ["Filters", "Parameters"] {
+        assert!(h.get(box_of(greyed)).accesskit_node().is_disabled(), "{greyed}");
+    }
+    click(&mut h, "Clear All");
+    assert!(h.state().find_project.as_ref().unwrap().spec.include.is_empty());
+    click(&mut h, "Select All");
+    let spec = h.state().find_project.as_ref().unwrap().spec.clone();
+    assert!(spec.has(Kind::Column, Attr::Categories) && spec.has(Kind::Folder, Attr::InfoVariables));
+    assert!(!spec.has(Kind::Column, Attr::Filters));
+    // Cancel of Select Metadata puts the ticks back and leaves Find open.
+    h.query_all(By::new().role(egui::accesskit::Role::Button).label("Cancel")).last().unwrap().click();
+    settle(&mut h);
+    assert_eq!(h.state().find_project.as_ref().unwrap().spec, before);
 }

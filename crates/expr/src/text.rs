@@ -31,6 +31,19 @@ impl Value {
     }
 }
 
+/// The value as it is read: a text ends before its first `char(0)`.
+pub(crate) fn clip(v: Value) -> Value {
+    match v {
+        Value::Text(mut s) => {
+            if let Some(at) = s.find('\0') {
+                s.truncate(at);
+            }
+            Value::Text(s)
+        }
+        number => number,
+    }
+}
+
 /// The string functions. Arguments are texts or numbers; a number is written as text first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum StrFn {
@@ -202,14 +215,15 @@ pub(crate) fn apply(f: StrFn, args: Vec<Value>) -> Value {
     match f {
         StrFn::Conv(c) => convert::apply(c, &args),
         StrFn::Char => {
-            let n = args[0].number();
-            // The documented range is 1..65535. Invalid numbers and lone surrogate code
-            // points give empty text; Rust strings always remain valid Unicode.
-            let ch = if n.is_finite() && n.fract() == 0.0 && (1.0..=65535.0).contains(&n) {
-                char::from_u32(n as u32)
-            } else {
-                None
-            };
+            // Origin drops the fraction (measured: `char(66.5)` is B). The documented range is
+            // 1..65535; other numbers and lone surrogate code points give empty text.
+            let n = args[0].number().trunc();
+            // `char(0)`, also of a missing value, is the character that ends a text (measured: `char(col(D))$+"x"`
+            // is empty on a row without D).
+            if n == 0.0 || n.is_nan() {
+                return Value::Text("\0".into());
+            }
+            let ch = if (1.0..=65535.0).contains(&n) { char::from_u32(n as u32) } else { None };
             Value::Text(ch.map_or_else(String::new, |c| c.to_string()))
         }
         StrFn::Text | StrFn::Format => {
@@ -243,14 +257,17 @@ pub(crate) fn apply(f: StrFn, args: Vec<Value>) -> Value {
                 StrFn::Mid => {
                     let start = start_of(count(&rest[0]));
                     let it = s.chars().skip(start - 1);
-                    Value::Text(match rest.get(1) {
-                        Some(n) => it.take(chars_of(count(n))).collect(),
+                    // A negative count is the rest of the text, as no count (measured).
+                    Value::Text(match rest.get(1).map(count) {
+                        Some(n) if n.round() < 0.0 => it.collect(),
+                        Some(n) => it.take(chars_of(n)).collect(),
                         None => it.collect(),
                     })
                 }
                 StrFn::Len => Value::Num(s.chars().count() as f64),
                 StrFn::Code => Value::Num(s.chars().next().map_or(0, u32::from) as f64),
-                StrFn::Upper => Value::Text(s.to_uppercase()),
+                // One character for one, as Origin: the sharp s and the micro sign stay (measured).
+                StrFn::Upper => Value::Text(s.chars().map(upper_char).collect()),
                 StrFn::Lower => Value::Text(s.to_lowercase()),
                 StrFn::Trim => Value::Text(s.trim().to_string()),
                 StrFn::Find | StrFn::Search => {
@@ -259,7 +276,12 @@ pub(crate) fn apply(f: StrFn, args: Vec<Value>) -> Value {
                     } else {
                         (s, text_arg(0))
                     };
-                    let start = rest.get(1).map_or(1, |v| start_of(count(v)));
+                    // A start below 1 or a missing one finds nothing (measured).
+                    let start = rest.get(1).map_or(1.0, |v| count(v).round());
+                    if !(1.0..=1.0e9).contains(&start) {
+                        return Value::Num(-1.0);
+                    }
+                    let start = start as usize;
                     let from: usize = hay.chars().take(start - 1).map(char::len_utf8).sum();
                     Value::Num(match hay.get(from..).and_then(|t| t.find(&needle)) {
                         Some(byte) => (hay[..from + byte].chars().count() + 1) as f64,
@@ -267,11 +289,18 @@ pub(crate) fn apply(f: StrFn, args: Vec<Value>) -> Value {
                     })
                 }
                 StrFn::Replace => {
-                    let (pos, len) = (start_of(count(&rest[0])), chars_of(count(&rest[1])));
+                    // Origin (measured): position and length round, missing reads 0; no length, a
+                    // negative position or one past the end gives empty text; position 0 changes nothing.
+                    let whole = |v: &Value| if v.number().is_nan() { 0.0 } else { v.number().round() };
+                    let (pos, len) = (whole(&rest[0]), whole(&rest[1]));
                     let new = text_arg(2);
-                    if pos > s.chars().count() {
+                    if len < 1.0 || pos < 0.0 || pos > s.chars().count() as f64 {
+                        return Value::Text(String::new());
+                    }
+                    if pos == 0.0 {
                         return Value::Text(s);
                     }
+                    let (pos, len) = (pos as usize, chars_of(len));
                     let head: String = s.chars().take(pos - 1).collect();
                     let tail: String = s.chars().skip(pos - 1 + len).collect();
                     Value::Text(format!("{head}{new}{tail}"))
@@ -281,10 +310,11 @@ pub(crate) fn apply(f: StrFn, args: Vec<Value>) -> Value {
                     // (within, search, replacement). Zero or no occurrence replaces all.
                     let new = text_arg(0);
                     let find = text_arg(1);
+                    // The occurrence rounds and a missing one is 0; a negative one changes nothing
+                    // (measured). An empty search text leaves the text rather than inserting.
                     let n = rest.get(2).map_or(0.0, Value::number);
-                    // These cases are not specified by Origin's docs. Leave the text intact
-                    // rather than inserting between characters or coercing an invalid index.
-                    if find.is_empty() || !n.is_finite() || n < 0.0 || n.fract() != 0.0 {
+                    let n = if n.is_nan() { 0.0 } else { n.round() };
+                    if find.is_empty() || n < 0.0 {
                         return Value::Text(s);
                     }
                     if n == 0.0 {
@@ -324,11 +354,64 @@ pub(crate) fn apply(f: StrFn, args: Vec<Value>) -> Value {
 // Numbers as text
 // ---------------------------------------------------------------------------------------------
 
-/// Rounds half away from zero to `decimals` places (Origin writes 2.5 with no decimals as 3).
-fn round_to(x: f64, decimals: usize) -> f64 {
-    let p = 10f64.powi(decimals.min(300) as i32);
-    let y = (x * p).round() / p;
-    if y.is_finite() { y } else { x }
+/// Upper case of one character; a character whose upper case is several stays.
+fn upper_char(c: char) -> char {
+    let mut up = c.to_uppercase();
+    match (up.next(), up.next()) {
+        (Some(u), None) if c != '\u{b5}' => u,
+        _ => c,
+    }
+}
+
+/// `a` rounded to `n` significant digits as `*n` and the scientific forms write it (measured): half up
+/// on its first 17 significant digits, so that 4.35 (stored below) keeps 4.3 and 12345 goes to 12350.
+fn half_up_17(a: f64, n: usize) -> f64 {
+    let n = n.clamp(1, 16);
+    let (e, digits) = sci_parts(a, 17);
+    let kept: u64 = digits[..n].parse().unwrap_or(0);
+    let up = digits.as_bytes().get(n).is_some_and(|d| *d >= b'5');
+    format!("{}e{}", kept + u64::from(up), e - n as i32 + 1).parse().unwrap_or(a)
+}
+
+/// The exponent Origin chooses the number of decimals by: the logarithm in single precision, so that
+/// 999.99996 counts as 1000 (measured).
+fn single_exp10(a: f64) -> i32 {
+    (a.log10() as f32).floor() as i32
+}
+
+/// `a` rounded to `decimals` places as `.n` writes it (measured): first to 15 significant digits, then
+/// half up on those decimal digits, so that 1.015 (stored a little below) gives 1.02.
+fn fifteen_digits_half_up(a: f64, decimals: usize) -> String {
+    let (e, digits) = sci_parts(a, 15);
+    // The digits as one whole number of units of 10^-decimals.
+    let keep = e + 1 + decimals as i32;
+    let mut units: Vec<u8> = digits.bytes().map(|b| b - b'0').collect();
+    let up = usize::try_from(keep).ok().and_then(|k| units.get(k)).is_some_and(|&d| d >= 5);
+    units.resize(keep.max(0) as usize, 0);
+    if up {
+        let mut k = units.len();
+        loop {
+            if k == 0 {
+                units.insert(0, 1);
+                break;
+            }
+            k -= 1;
+            if units[k] == 9 {
+                units[k] = 0;
+            } else {
+                units[k] += 1;
+                break;
+            }
+        }
+    }
+    while units.len() < decimals + 1 {
+        units.insert(0, 0);
+    }
+    let mut out: String = units.iter().map(|d| char::from(b'0' + d)).collect();
+    if decimals > 0 {
+        out.insert(out.len() - decimals, '.');
+    }
+    out
 }
 
 /// Decimal exponent of a positive number and its digits after rounding to `n` significant digits.
@@ -339,6 +422,8 @@ fn sci_parts(a: f64, n: usize) -> (i32, String) {
 }
 
 fn sci_text(neg: bool, a: f64, decimals: usize, plain: bool) -> String {
+    // Halves go up (measured: `*4` of 12345 is 1.235E+04), which `{:e}` alone would not do.
+    let a = if a > 0.0 { half_up_17(a, decimals + 1) } else { a };
     let (e, digits) = sci_parts(a, decimals + 1);
     let digits = if plain { digits.trim_end_matches('0').to_string() } else { digits };
     let digits = if digits.is_empty() { "0".to_string() } else { digits };
@@ -351,9 +436,10 @@ fn sci_text(neg: bool, a: f64, decimals: usize, plain: bool) -> String {
     }
 }
 
-/// Fixed or scientific: fixed for exponents -3 to 5, and 6 when nothing is lost at `n` digits.
+/// Fixed or scientific: fixed for exponents -3 to `n - 1`, and for exactly `10^n` (measured: with
+/// `*2`, 100 is `100` and 500 is `5.0E+02`).
 fn is_fixed(a: f64, e: i32, n: usize) -> bool {
-    (-3..=5).contains(&e) || (e == 6 && round_sig(a, n) == a)
+    (-3..n as i32).contains(&e) || a == 10f64.powi(n as i32)
 }
 
 fn round_sig(a: f64, n: usize) -> f64 {
@@ -376,7 +462,7 @@ pub(crate) fn format_general(x: f64) -> String {
     let (e, _) = sci_parts(a, 15);
     if is_fixed(a, e, 6) {
         // Up to five decimals, trailing zeros dropped.
-        let text = format!("{:.5}", round_to(a, 5));
+        let text = format!("{:.5}", half_up_17(a, usize::try_from(e + 6).unwrap_or(1)));
         let text = text.trim_end_matches('0').trim_end_matches('.');
         format!("{}{text}", if neg { "-" } else { "" })
     } else {
@@ -401,28 +487,46 @@ pub(crate) fn format_number(x: f64, fmt: &str) -> String {
     let (neg, a) = (x < 0.0, x.abs());
     let sign = if neg { "-" } else { "" };
     let number = |s: &str| s.parse::<usize>().ok().filter(|n| (1..=15).contains(n));
-    if let Some(n) = fmt.strip_prefix("E*").and_then(number) {
-        return engineering(neg, a, n);
+    if fmt == "E*" {
+        return engineering(neg, a, None);
     }
-    if let Some(n) = fmt.strip_prefix('*').and_then(number) {
+    if let Some(n) = fmt.strip_prefix("E*").and_then(number) {
+        return engineering(neg, a, Some(n));
+    }
+    // `*n` may be followed by more: a second `*` drops trailing zeros, anything else is ignored.
+    let star = fmt.strip_prefix('*').map(|s| s.split_at(s.find(|c: char| !c.is_ascii_digit()).unwrap_or(s.len())));
+    if let Some((digits, rest)) = star
+        && let Some(n) = number(digits)
+    {
+        let trimmed = rest.starts_with('*');
         if a == 0.0 {
-            return format!("0.{}", "0".repeat(n - 1)).trim_end_matches('.').to_string();
+            return if trimmed || n == 1 { "0".into() } else { format!("0.{}", "0".repeat(n - 1)) };
         }
-        let (e, _) = sci_parts(a, 15);
-        let fixed = (-3..n as i32).contains(&e) || (e == n as i32 && round_sig(a, n) == a);
-        return if fixed {
-            let decimals = (n as i32 - 1 - e).max(0) as usize;
-            format!("{sign}{:.*}", decimals, round_to(a, decimals))
+        let (e, _) = sci_parts(a, 17);
+        return if is_fixed(a, e, n) {
+            // Rounded to n digits, then written with the decimals the single-precision exponent leaves.
+            let value = half_up_17(a, n);
+            let decimals = (n as i32 - 1 - single_exp10(a)).max(0) as usize;
+            let text = format!("{value:.decimals$}");
+            let text =
+                if trimmed && text.contains('.') { text.trim_end_matches('0').trim_end_matches('.') } else { &text };
+            format!("{sign}{text}")
         } else {
-            sci_text(neg, a, n - 1, false)
+            sci_text(neg, a, n - 1, trimmed)
         };
     }
-    if let Some(n) = fmt.strip_prefix('.').and_then(|s| s.parse::<usize>().ok()).filter(|n| *n <= 15) {
+    // A bare `.` is `.0`.
+    let dot = fmt.strip_prefix('.').and_then(|s| if s.is_empty() { Some(0) } else { s.parse::<usize>().ok() });
+    if let Some(n) = dot.filter(|n| *n <= 15) {
         if a == 0.0 {
             return format!("{:.*}", n, 0.0);
         }
         let (e, _) = sci_parts(a, 15);
-        return if is_fixed(a, e, 6) { format!("{sign}{:.*}", n, round_to(a, n)) } else { sci_text(neg, a, n, false) };
+        return if is_fixed(a, e, 6) {
+            format!("{sign}{}", fifteen_digits_half_up(a, n))
+        } else {
+            sci_text(neg, round_sig(a, 15), n, false)
+        };
     }
     format_general(x)
 }
@@ -443,14 +547,19 @@ pub(crate) fn format_precision(x: f64, digits: usize) -> String {
     exponent.map_or_else(|| mantissa.to_string(), |e| format!("{mantissa}E{}", e.parse::<i32>().unwrap_or(0)))
 }
 
-fn engineering(neg: bool, a: f64, n: usize) -> String {
+/// `E*n`, and `E*` (`digits` is `None`): a number times a unit prefix from `a` (1e-18) to `E` (1e18), and past
+/// them times a power of 1000 written as `e-21` (measured from 1e-33 to 1e33 and at 1e-300 and 1e300).
+fn engineering(neg: bool, a: f64, digits: Option<usize>) -> String {
     let sign = if neg { "-" } else { "" };
     if a == 0.0 {
-        return format!("{:.*}", n - 1, 0.0);
+        return format!("{:.*}", digits.map_or(0, |n| n - 1), 0.0);
     }
-    let (e, _) = sci_parts(a, 15);
-    let scale = e.div_euclid(3) * 3;
+    // The unit is chosen by the single-precision exponent, and the number before it is written as `*n`
+    // or `*` writes it (measured: `E*2` of 125 is 1.3E+02).
+    let scale = single_exp10(a).div_euclid(3) * 3;
     let prefix = match scale {
+        -18 => "a",
+        -15 => "f",
         -12 => "p",
         -9 => "n",
         -6 => "\u{b5}",
@@ -461,10 +570,17 @@ fn engineering(neg: bool, a: f64, n: usize) -> String {
         9 => "G",
         12 => "T",
         15 => "P",
-        _ => return sci_text(neg, a, n - 1, false),
+        18 => "E",
+        _ => &format!("e{scale}"),
     };
-    let decimals = (n as i32 - 1 - (e - scale)).max(0) as usize;
-    format!("{sign}{:.*}{prefix}", decimals, round_to(a / 10f64.powi(scale), decimals))
+    // (The power is read as text: `powi` of a large exponent is an ulp off on some systems, which turns 1e300 into
+    // 0.9999... e300.)
+    let reduced = a / format!("1e{scale}").parse::<f64>().unwrap_or(f64::NAN);
+    let mantissa = match digits {
+        Some(n) => format_number(reduced, &format!("*{n}")),
+        None => format_general(reduced),
+    };
+    format!("{sign}{mantissa}{prefix}")
 }
 
 #[cfg(test)]

@@ -25,6 +25,7 @@ pub mod heka;
 pub mod igor;
 pub mod image_import;
 pub mod import_filters;
+pub mod import_menu;
 pub mod isf;
 pub mod ivium;
 pub mod jcamp;
@@ -185,7 +186,7 @@ pub fn reimport_kind_of(source: &ImportSource) -> Option<ImportKind> {
 }
 
 /// Books that keep their data out of the project file (T534) read their source again; a source that cannot be
-/// read leaves the book empty, with a warning.
+/// read leaves the book empty, with a warning, and so is what the source no longer has.
 pub fn read_skipped_books(project: &mut argos_core::Project, warnings: &mut Vec<String>) {
     let books: Vec<(argos_core::WindowId, String, ImportSource)> = project
         .workbooks()
@@ -198,7 +199,28 @@ pub fn read_skipped_books(project: &mut argos_core::Project, warnings: &mut Vec<
             .ok_or_else(|| format!("its importer \"{}\" cannot read it again", source.importer))
             .and_then(|kind| import_file_again(&path, kind, &source).map_err(|e| e.to_string()));
         match read.and_then(|fresh| project.replace_book_data(book, &fresh.workbook).map_err(|e| e.to_string())) {
-            Ok(_) => {}
+            Ok(report) => {
+                // A sheet left unticked in the Re-Import window is not read, and its data was not saved either.
+                if !report.kept_sheets.is_empty() {
+                    warnings.push(format!(
+                        "{name} keeps its data out of the project file, and sheet(s) {} are not ticked for Re-Import; they are empty",
+                        report.kept_sheets.join(", ")
+                    ));
+                }
+                // The count of empty columns takes in those of the lost sheets.
+                let lost = if !report.missing_sheets.is_empty() {
+                    let sheets = report.missing_sheets.join(", ");
+                    format!("sheet(s) {sheets}; {} column(s) are empty", report.emptied)
+                } else if report.emptied > 0 {
+                    format!("{} column(s); they are empty", report.emptied)
+                } else {
+                    continue;
+                };
+                warnings.push(format!(
+                    "{name} keeps its data out of the project file, and its source {} no longer has {lost}",
+                    path.display()
+                ));
+            }
             Err(e) => warnings.push(format!(
                 "{name} keeps its data out of the project file, and its source {} could not be read ({e}); it is empty",
                 path.display()
@@ -260,12 +282,80 @@ pub fn import_file_again(path: &Path, kind: ImportKind, source: &ImportSource) -
         let saved: pdf_tables::PdfOptions = serde_json::from_str(options)
             .map_err(|e| IoError::InvalidOption(format!("saved pdf settings for '{}': {e}", source.path)))?;
         import_pdf(path, &saved)?
+    } else if source.importer == "excel" && !source.imported.is_empty() && excel::is_excel_workbook(path) {
+        import_excel_sheets_again(path, source)?
     } else {
         let (chi, ascii, excel) = saved_options(source)?;
         import_file_with_excel(path, kind, &chi, &ascii, &excel)?
     };
     apply_import_column_selection(&mut imported, &source.excluded_columns)?;
     Ok(imported)
+}
+
+/// An Excel book read again (T98, Origin): the sheets of the last import, found by name, and no others. The
+/// first one the file no longer has ends the list, so it and the ones after it are emptied by the re-import.
+/// When that is the first of them nothing is read: the saved selection is never followed by position.
+fn import_excel_sheets_again(path: &Path, source: &ImportSource) -> Result<Imported, IoError> {
+    let (chi, ascii, mut options) = saved_options(source)?;
+    let listed = excel::list_sheets(path)?;
+    let recorded = || source.imported.iter().filter(|s| !s.skipped).map(|s| s.name.as_str());
+    let wanted: Vec<&str> =
+        recorded().take_while(|name| listed.iter().any(|l| l.name.eq_ignore_ascii_case(name))).collect();
+    if wanted.is_empty() && recorded().next().is_some() {
+        let mut workbook = argos_core::Workbook::new(argos_core::WindowId(0), "Book1");
+        workbook.sheets.clear();
+        workbook.source = Some(ImportSource { path: path.display().to_string(), ..source.clone() });
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook,
+            format: "excel",
+            suggested_template: Template::Line,
+            meta: Vec::new(),
+            warnings: Vec::new(),
+        });
+    }
+    if !wanted.is_empty() {
+        options.sheets = wanted.iter().map(|name| excel::SheetRef::Name((*name).to_string())).collect();
+    }
+    let mut imported = import_file_with_excel(path, ImportKind::Auto, &chi, &ascii, &options)?;
+    // A sheet that is now empty was skipped by the reader: keep its place.
+    let mut read = std::mem::take(&mut imported.workbook.sheets);
+    for name in &wanted {
+        let at = read.iter().position(|s| s.name.eq_ignore_ascii_case(name));
+        let sheet = match at {
+            Some(k) => read.remove(k),
+            None => argos_core::Worksheet::new(*name),
+        };
+        imported.workbook.sheets.push(sheet);
+    }
+    imported.workbook.sheets.append(&mut read);
+    // The saved settings stay as they were, not narrowed to this read's names.
+    if let Some(s) = imported.workbook.source.as_mut() {
+        s.options.clone_from(&source.options);
+    }
+    Ok(imported)
+}
+
+/// An Excel file read with the sheets ticked in the Re-Import window (T98): the reader leaves out a sheet that
+/// is empty now, so a ticked sheet of the book (`recorded`) is given back empty, for the re-import to empty it.
+pub fn keep_empty_ticked_sheets(
+    fresh: &mut argos_core::Workbook,
+    recorded: &[argos_core::worksheet::ImportedSheet],
+) -> Result<(), IoError> {
+    let Some(source) = &fresh.source else { return Ok(()) };
+    let (_, _, options) = saved_options(source)?;
+    let listed = excel::list_sheets(Path::new(&source.path))?;
+    for entry in recorded {
+        let ticked = listed.iter().any(|l| {
+            l.name.eq_ignore_ascii_case(&entry.name)
+                && (options.sheets.contains(&excel::SheetRef::Index(l.index))
+                    || options.sheets.contains(&excel::SheetRef::Name(l.name.clone())))
+        });
+        if ticked && !fresh.sheets.iter().any(|s| s.name.eq_ignore_ascii_case(&entry.name)) {
+            fresh.sheets.push(argos_core::Worksheet::new(entry.name.clone()));
+        }
+    }
+    Ok(())
 }
 
 /// The reader settings saved with an imported book's source (T98): those of its importer, the defaults for the
@@ -908,6 +998,117 @@ mod tests {
         let columns = &again.workbook.sheet().columns;
         assert_eq!(columns.len(), 2);
         assert_eq!(columns[1].numeric().unwrap(), [-4e-5, -5e-5, -6e-5]);
+    }
+
+    #[test]
+    fn a_first_sheet_the_excel_file_lost_is_never_made_up_by_position() {
+        // Origin: the first sheet of the import renamed or removed in the file empties every sheet, names kept.
+        use argos_core::{Column, ColumnData, ColumnId, Designation, Project, Worksheet};
+        let dir = temp("first-sheet-lost");
+        let path = dir.join("book.xlsx");
+        let write = |sheets: &[(&str, usize)], from: f64| {
+            let sheets: Vec<Worksheet> = sheets
+                .iter()
+                .map(|&(name, columns)| {
+                    let mut s = Worksheet::new(name);
+                    for k in 0..columns {
+                        let short = argos_core::column::default_short_name(k);
+                        let data = ColumnData::numeric(vec![from + k as f64]);
+                        s.columns.push(Column::new(ColumnId(k as u64), short, Designation::Y, data));
+                    }
+                    s
+                })
+                .collect();
+            excel::write_xlsx(&sheets.iter().collect::<Vec<_>>(), &path, &Default::default()).unwrap();
+        };
+        let by_index = excel::ExcelOptions {
+            sheets: vec![excel::SheetRef::Index(1), excel::SheetRef::Index(2)],
+            ..Default::default()
+        };
+        for options in [excel::ExcelOptions::default(), by_index] {
+            write(&[("P", 2), ("Q", 3)], 1.0);
+            let first = excel::read_workbook(&path, &options).unwrap().workbook;
+            let mut project = Project::new();
+            let book = project.adopt_workbook(first);
+            let shape = |p: &Project| {
+                let sheets = &p.workbook(book).unwrap().sheets;
+                let filled = |s: &Worksheet| s.columns.iter().filter(|c| !c.data.is_empty()).count();
+                sheets.iter().map(|s| (s.name.clone(), s.columns.len(), filled(s))).collect::<Vec<_>>()
+            };
+            let before = shape(&project);
+            for lost in [&[("Z", 3), ("Q", 3)][..], &[("Q", 3)], &[("New", 4)]] {
+                write(lost, 100.0);
+                let source = project.workbook(book).unwrap().source.clone().unwrap();
+                let again = import_file_again(&path, ImportKind::Auto, &source).unwrap();
+                assert!(again.workbook.sheets.is_empty());
+                let report = project.replace_book_data(book, &again.workbook).unwrap();
+                assert_eq!(report.missing_sheets, ["P", "Q"]);
+                assert_eq!(shape(&project), [("P".into(), 2, 0), ("Q".into(), 3, 0)]);
+            }
+            write(&[("P", 2), ("Q", 3)], 1.0);
+            let source = project.workbook(book).unwrap().source.clone().unwrap();
+            let again = import_file_again(&path, ImportKind::Auto, &source).unwrap();
+            project.replace_book_data(book, &again.workbook).unwrap();
+            assert_eq!(shape(&project), before, "the sheets are found again");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_book_that_keeps_its_data_out_of_the_project_warns_of_what_its_source_lost() {
+        use argos_core::{Column, ColumnData, ColumnId, Designation, Project, Worksheet};
+        let dir = temp("skipped-lost");
+        let path = dir.join("book.xlsx");
+        let write = |sheets: &[(&str, usize)]| {
+            let sheets: Vec<Worksheet> = sheets
+                .iter()
+                .map(|&(name, columns)| {
+                    let mut s = Worksheet::new(name);
+                    for k in 0..columns {
+                        let short = argos_core::column::default_short_name(k);
+                        let data = ColumnData::numeric(vec![k as f64]);
+                        s.columns.push(Column::new(ColumnId(k as u64), short, Designation::Y, data));
+                    }
+                    s
+                })
+                .collect();
+            excel::write_xlsx(&sheets.iter().collect::<Vec<_>>(), &path, &Default::default()).unwrap();
+        };
+        write(&[("P", 2), ("Q", 3)]);
+        let first = excel::read_workbook(&path, &Default::default()).unwrap().workbook;
+        let warnings = |file: &[(&str, usize)]| {
+            let mut project = Project::new();
+            let book = project.adopt_workbook(first.clone());
+            project.workbook_mut(book).unwrap().skip_saving_data = true;
+            write(file);
+            let mut warnings = Vec::new();
+            read_skipped_books(&mut project, &mut warnings);
+            warnings
+        };
+        assert!(warnings(&[("P", 2), ("Q", 3)]).is_empty());
+        for (file, lost) in [
+            (&[("Z", 2), ("Q", 3)][..], "no longer has sheet(s) P, Q; 5 column(s) are empty"),
+            (&[("P", 2)], "no longer has sheet(s) Q; 3 column(s) are empty"),
+            (&[("P", 2), ("Q", 1)], "no longer has 2 column(s); they are empty"),
+        ] {
+            let got = warnings(file);
+            assert!(got.len() == 1 && got[0].ends_with(lost), "{file:?}: {got:?}");
+        }
+        // A sheet left unticked in the Re-Import window is not read on opening either.
+        write(&[("P", 2), ("Q", 3)]);
+        let mut project = Project::new();
+        let book = project.adopt_workbook(first.clone());
+        let q = excel::ExcelOptions { sheets: vec![excel::SheetRef::Name("Q".into())], ..Default::default() };
+        let only = excel::read_workbook(&path, &q).unwrap().workbook;
+        project.replace_book_sheets(book, &only).unwrap();
+        project.workbook_mut(book).unwrap().skip_saving_data = true;
+        let mut got = Vec::new();
+        read_skipped_books(&mut project, &mut got);
+        assert!(
+            got.len() == 1 && got[0].ends_with("sheet(s) P are not ticked for Re-Import; they are empty"),
+            "{got:?}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

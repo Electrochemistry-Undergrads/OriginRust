@@ -328,6 +328,16 @@ fn write_column(
             notes.infinite += 1;
             return Ok(());
         }
+        // A cell's own number format (Format Cells) replaces the column's.
+        let own = formats.data_style(col.id, row).own_number(col, row).map(|n| {
+            let mut as_column = col.clone();
+            as_column.format = n;
+            (n, column_format(&as_column).0.unwrap_or_default())
+        });
+        let (is_date, format) = match &own {
+            Some((n, f)) => (matches!(n, NumberFormat::Date(_) | NumberFormat::DateTime(..)), Some(f)),
+            None => (is_date, format),
+        };
         let (value, format) = if is_date {
             match dates::serial_from_date(x) {
                 Some(s) => (s, format),

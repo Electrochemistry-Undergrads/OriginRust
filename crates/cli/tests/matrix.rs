@@ -295,7 +295,7 @@ fn convert_expand_joins_rows_or_columns_and_says_what_did_not_fit() {
     let out = dir.join("m.argos");
     let (good, text, err) = argos(&["matrix", "convert", s(&csv), "-o", s(&out), "--expand", "2"]);
     assert!(good, "{err}");
-    assert!(text.contains("(6 columns x 3 rows, x from 1 to 6, y from 1 to 3)"), "{text}");
+    assert!(text.contains("(6 columns x 3 rows, x from 1 to 10, y from 1 to 10)"), "{text}");
     assert!(err.contains("note: the last matrix row got only 1 of 2 worksheet rows, the rest is empty"), "{err}");
     let m = sheet0(&out);
     let expected: Vec<f64> = (1..=15).map(f64::from).collect();
@@ -322,8 +322,8 @@ fn convert_expand_joins_rows_or_columns_and_says_what_did_not_fit() {
     assert_eq!((m.rows, m.cols), (10, 1));
     assert_eq!(m.values(), [1.0, 4.0, 7.0, 10.0, 13.0, 2.0, 5.0, 8.0, 11.0, 14.0]);
 
-    // Without the trim the empty end stays.
-    ok(&["matrix", "convert", s(&csv), "-o", s(&out), "--expand", "6", "--no-trim"]);
+    // The empty end stays, as in Origin.
+    ok(&["matrix", "convert", s(&csv), "-o", s(&out), "--expand", "6"]);
     assert_eq!((sheet0(&out).rows, sheet0(&out).cols), (1, 18));
 
     let saved = std::fs::read(&out).unwrap();
@@ -333,8 +333,12 @@ fn convert_expand_joins_rows_or_columns_and_says_what_did_not_fit() {
     }
     let (good, _, err) = argos(&["matrix", "convert", s(&csv), "-o", s(&out), "--expand", "1000000000"]);
     assert!(!good && err.contains("too large"), "{err}");
-    for other in [&["--expand", "2", "--xyz"][..], &["--expand", "2", "--layout", "x-across"], &["--order", "columns"]]
-    {
+    for other in [
+        &["--expand", "2", "--xyz"][..],
+        &["--expand", "2", "--layout", "x-across"],
+        &["--expand", "2", "--no-trim"],
+        &["--order", "columns"],
+    ] {
         let (good, _, err) = argos(&[&["matrix", "convert", s(&csv), "-o", s(&out)][..], other].concat());
         assert!(!good && err.contains("--expand"), "{other:?}: {err}");
     }

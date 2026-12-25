@@ -17,7 +17,7 @@ use super::{
 };
 use crate::analysis::{AnalysisError, RowRange, column_label, free_sheet_name, resolve_rows};
 use crate::column::{Column, ColumnData, Designation};
-use crate::ids::ColumnId;
+use crate::ids::{ColumnId, WindowId};
 use crate::worksheet::Worksheet;
 
 /// Points per side of the grid of the `FitSurfaceCurve` sheet.
@@ -87,29 +87,29 @@ fn surface_function(model: &FitModel, settings: &[super::ParamSetting]) -> Resul
     Ok(func)
 }
 
+/// What [`Project::surface_input`] gathers.
+pub(super) struct SurfaceInput {
+    book_id: WindowId,
+    sheet_index: usize,
+    /// X in `data.x`, Z in `data.y`; the second independent variable is `ys`.
+    pub(super) data: FitData,
+    pub(super) ys: Vec<f64>,
+    /// The rows used, in order.
+    sel: Vec<usize>,
+    n_rows: usize,
+    source_label: String,
+    z_name: String,
+    x_units: String,
+    y_units: String,
+    z_units: String,
+    rows_note: String,
+}
+
 impl Project {
-    /// Fits `z = f(x, y)` to the Z column `request.y` and the X and Y columns of
-    /// `request.surface`, and places the results (see the module text). Called by
-    /// [`Project::fit`] for a request with `surface` set.
-    pub(super) fn fit_surface(&mut self, request: &FitRequest) -> Result<FitOutcome, FitRequestError> {
+    /// Gathers what a surface fit reads: the X, Y and Z values of the chosen rows and the weights.
+    /// Changes nothing; also behind [`Project::fit_data_stamp`].
+    pub(super) fn surface_input(&self, request: &FitRequest) -> Result<SurfaceInput, FitRequestError> {
         let chosen = request.surface.unwrap_or_default();
-        if !(request.confidence_level > 0.0 && request.confidence_level < 1.0) {
-            return Err(FitRequestError::BadConfidence(request.confidence_level));
-        }
-        if !(request.tolerance > 0.0 && request.tolerance.is_finite()) {
-            return Err(FitRequestError::BadOption(format!(
-                "the tolerance must be a positive number, not {}",
-                request.tolerance
-            )));
-        }
-        if !request.residuals.is_empty() {
-            return Err(FitRequestError::BadOption("the residual analysis is not available for a surface fit".into()));
-        }
-        if request.bands != BandChoice::None {
-            return Err(FitRequestError::BadOption(
-                "confidence and prediction bands are not available for a surface fit".into(),
-            ));
-        }
         let z_id = request.y;
         let (x_id, y_id) = match (chosen.x, chosen.y) {
             (Some(x), Some(y)) => (x, y),
@@ -128,13 +128,6 @@ impl Project {
                 "the X, Y and Z columns of a surface fit must be three different columns".into(),
             ));
         }
-        let mut func = surface_function(&request.model, &request.params)?;
-        if !request.auto_init {
-            func.init = None;
-            func.init2 = None;
-        }
-
-        // ----- gather the input (no changes yet) ----------------------------------------
         let (book, sheet, z_col) = self.locate(z_id).ok_or(AnalysisError::NoSuchColumn(z_id))?;
         let book_id = book.id;
         let sheet_index = book.sheets.iter().position(|s| s.column(z_id).is_some()).expect("located here");
@@ -199,6 +192,7 @@ impl Project {
             algorithm: request.algorithm,
             auto_init: request.auto_init,
             rout: None,
+            damping: request.damping,
         };
         let ys = pick(&y_all);
         let source_label = format!("{}, {}, {}", column_label(x_col), column_label(y_col), column_label(z_col));
@@ -212,6 +206,65 @@ impl Project {
             format!("{} to {}", first + 1, last + 1)
         };
 
+        Ok(SurfaceInput {
+            book_id,
+            sheet_index,
+            data,
+            ys,
+            sel,
+            n_rows,
+            source_label,
+            z_name,
+            x_units,
+            y_units,
+            z_units,
+            rows_note,
+        })
+    }
+
+    /// Fits `z = f(x, y)` to the Z column `request.y` and the X and Y columns of
+    /// `request.surface`, and places the results (see the module text). Called by
+    /// [`Project::fit`] for a request with `surface` set.
+    pub(super) fn fit_surface(&mut self, request: &FitRequest) -> Result<FitOutcome, FitRequestError> {
+        if !(request.confidence_level > 0.0 && request.confidence_level < 1.0) {
+            return Err(FitRequestError::BadConfidence(request.confidence_level));
+        }
+        if !(request.tolerance > 0.0 && request.tolerance.is_finite()) {
+            return Err(FitRequestError::BadOption(format!(
+                "the tolerance must be a positive number, not {}",
+                request.tolerance
+            )));
+        }
+        if request.bands != BandChoice::None {
+            return Err(FitRequestError::BadOption(
+                "confidence and prediction bands are not available for a surface fit".into(),
+            ));
+        }
+        if !request.residuals.is_empty() {
+            return Err(FitRequestError::BadOption("the residual analysis is not available for a surface fit".into()));
+        }
+        let mut func = surface_function(&request.model, &request.params)?;
+        if !request.auto_init {
+            func.init = None;
+            func.init2 = None;
+        }
+
+        let z_id = request.y;
+        let SurfaceInput {
+            book_id,
+            sheet_index,
+            data,
+            ys,
+            sel,
+            n_rows,
+            source_label,
+            z_name,
+            x_units,
+            y_units,
+            z_units,
+            rows_note,
+        } = self.surface_input(request)?;
+
         // ----- fit (still no changes) ----------------------------------------------------
         let opts = nlsf::FitOptions {
             weighting: weighting(&data)?,
@@ -220,6 +273,7 @@ impl Project {
             tolerance: data.tolerance,
             scale_errors: Some(scale_errors(&data)),
             algorithm: data.algorithm,
+            damping: data.damping,
         };
         let report = nlsf::fit_xyz(&func, &data.x, &ys, &data.y, &opts)?;
         if report.fitted.len() != data.y.len() || report.residuals.len() != data.y.len() {

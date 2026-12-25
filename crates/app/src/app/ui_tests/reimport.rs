@@ -84,7 +84,9 @@ fn reimport_with_changed_options_starts_from_the_saved_settings_and_keeps_the_ne
     // The first import's notes (a header line not imported) are closed.
     h.state_mut().message = None;
 
-    h.state_mut().reimport_with_options(book, path.clone());
+    // The file is where it was: the window opens on it at once, as Origin's.
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::Reimport { book, choose: true }, &ctx);
     settle(&mut h);
     let d = h.state().import.as_ref().expect("the import window");
     assert_eq!(d.reimport_into, Some(book));
@@ -103,7 +105,6 @@ fn reimport_with_changed_options_starts_from_the_saved_settings_and_keeps_the_ne
     assert!(h.state().status.starts_with("Re-imported"), "{}", h.state().status);
     // The changed settings are kept: Re-Import Directly reads all rows again.
     std::fs::write(&path, "Metadata\nx;y\n1;3\n2;8\n").unwrap();
-    let ctx = h.ctx.clone();
     h.state_mut().apply(Action::Reimport { book, choose: false }, &ctx);
     settle(&mut h);
     assert_eq!(project(&h).column(y).unwrap().numeric().unwrap(), [3.0, 8.0]);

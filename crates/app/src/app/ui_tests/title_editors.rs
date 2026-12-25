@@ -148,7 +148,8 @@ fn title_editor_legend_keeps_symbols_substitutions_undo_and_project_roundtrips()
         settle(&mut h);
     }
     click(&mut h, "Superscript");
-    type_into_text_window(&mut h, "-1", false);
+    // The whole superscript group is the selection, so typing replaces it (graphing 7.13).
+    type_into_text_window(&mut h, r"\+(-1)", false);
     assert!(h.query_by_label("Formatted text preview").is_some());
     assert_eq!(project(&h), &before);
     click(&mut h, "OK");

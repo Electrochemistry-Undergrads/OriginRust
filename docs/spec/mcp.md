@@ -227,7 +227,7 @@ multiplier from 0.05 to 20. `keep_aspect` preserves each panel's aspect ratio.
 
 `group_sources` defaults to true and gives each source one cell. With false, each independent
 layer and its linked layers take one cell. `rearrange: false` preserves the original frames.
-`add_extra_layers` fills vacant cells with independent blank layers. `link` links later panels
+`add_extra_layers` adds one independent blank layer per vacant cell (with `group_sources`, at the default layer position as Origin does; without it, in the cell). `link` links later panels
 to the first in position where their existing links permit it. `share_x` also shares the first
 panel's X scale. `hide_inner` hides ticks, labels and titles at touching inner edges.
 

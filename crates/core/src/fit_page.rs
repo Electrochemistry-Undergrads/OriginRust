@@ -42,7 +42,7 @@ impl Graph {
     /// Fits the page to `content`, the box `(x, y, width, height)` in points from the page's top left
     /// corner round everything the graph draws (`argos_plot::drawn_bounds` of its scene). Layers that
     /// stand on the page get new frames so that their size and place relative to the content stay the
-    /// same in points; linked layers are fractions of their parents and need no change.
+    /// same in points; layers measured in their parent's frame ([`Graph::frame_parent`]) need no change.
     pub fn fit_page_to_content(
         &mut self,
         content: (f64, f64, f64, f64),
@@ -67,18 +67,10 @@ impl Graph {
         let fit_h = direction != FitDirection::Width;
         let (new_w, dx) = if fit_w { (cw + 2.0 * mx, mx - cx) } else { (old_w, 0.0) };
         let (new_h, dy) = if fit_h { (ch + 2.0 * my, my - cy) } else { (old_h, 0.0) };
-        for layer in self.layers.iter_mut().filter(|l| l.link.is_none()) {
-            let f = &mut layer.frame;
-            f.left = (f.left * old_w + dx) / new_w;
-            f.width = f.width * old_w / new_w;
-            f.top = (f.top * old_h + dy) / new_h;
-            f.height = f.height * old_h / new_h;
-        }
-        // An invalidly linked layer stands on the page too (Graph::link_parent): move it as well.
-        let invalid: Vec<usize> = (0..self.layers.len())
-            .filter(|&i| self.layers[i].link.is_some() && self.link_parent(i).is_none())
-            .collect();
-        for i in invalid {
+        // Every layer that stands on the page: unlinked, invalidly linked, or linked in a unit other
+        // than "% of Linked Layer".
+        let on_page: Vec<usize> = (0..self.layers.len()).filter(|&i| self.frame_parent(i).is_none()).collect();
+        for i in on_page {
             let f = &mut self.layers[i].frame;
             f.left = (f.left * old_w + dx) / new_w;
             f.width = f.width * old_w / new_w;

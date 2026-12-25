@@ -12,7 +12,7 @@ fn load(input: &Path, read: &crate::args::ReadOptions) -> Result<Project> {
     if is_project(input) {
         return load_project(input);
     }
-    let mut p = Project::new();
+    let mut p = Project::made_now();
     p.adopt_workbook(read_data_file(input, &read_settings(read)?)?.workbook);
     Ok(p)
 }

@@ -91,10 +91,10 @@ $started = @()
 $w = New-Object IO.StreamWriter($Out, $false, (New-Object Text.UTF8Encoding($false)))
 $w.NewLine = "`n"
 try {
-  $before = @(Get-Process | Where-Object { $_.Name -like 'Origin*' -or $_.Name -like 'ORIGIN~*' } | ForEach-Object { $_.Id })
-  $origin = New-Object -ComObject Origin.Application
+  . (Join-Path $PSScriptRoot 'origin-start.ps1')
+  $origin, $originPid = Start-OwnOrigin
   # Watchdog: kills only the process id(s) that appeared when this script started Origin.
-  $started = @(Get-Process | Where-Object { ($_.Name -like 'Origin*' -or $_.Name -like 'ORIGIN~*') -and $before -notcontains $_.Id } | ForEach-Object { $_.Id })
+  $started = @($originPid)
   Add-Type -TypeDefinition 'using System; using System.Diagnostics; using System.Threading; public static class OpjWatchdog { static Timer t; public static void Start(int[] pids, int ms) { t = new Timer(delegate { foreach (int p in pids) { try { Process.GetProcessById(p).Kill(); } catch { } } }, null, ms, Timeout.Infinite); } public static void Stop() { if (t != null) t.Dispose(); } }' -ErrorAction SilentlyContinue
   [OpjWatchdog]::Start([int[]]$started, $TimeoutSec * 1000)
   # The COM collections (WorksheetPages, Pages) stay empty after Load in a hidden instance, so the

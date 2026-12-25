@@ -382,7 +382,7 @@ impl Graph {
         let mut page_frames: Vec<Option<Frame>> = vec![None; self.layers.len()];
         for (layers, &cell) in panels.iter().zip(cells) {
             let Some(&panel) = layers.first() else { continue };
-            match self.link_parent(panel) {
+            match self.frame_parent(panel) {
                 None => {
                     self.layers[panel].frame = cell;
                     page_frames[panel] = Some(cell);
@@ -401,7 +401,7 @@ impl Graph {
     /// The frame of layer `index` as fractions of the page (a linked layer's frame is stored as
     /// fractions of its parent's frame).
     pub fn page_frame(&self, index: usize) -> Frame {
-        match self.link_parent(index) {
+        match self.frame_parent(index) {
             Some(root) => absolute(self.layers[index].frame, self.layers[root].frame),
             None => self.layers[index].frame,
         }

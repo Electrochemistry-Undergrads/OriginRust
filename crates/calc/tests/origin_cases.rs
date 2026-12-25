@@ -9,41 +9,16 @@
 //! key (with the reason) is reported but does not fail the test; a `known` entry that now matches is reported too,
 //! so it can be removed.
 
+#[path = "origin_common/mod.rs"]
+mod origin_common;
+#[path = "origin_tools/peaks.rs"]
+mod peaks;
+
 use std::collections::BTreeMap;
 
 use argos_calc::*;
+use origin_common::*;
 use serde_json::Value;
-
-type Outputs = BTreeMap<String, Vec<f64>>;
-
-/// Input columns of one book, by letter. Missing values are NaN.
-struct Book(BTreeMap<String, Vec<f64>>);
-
-impl Book {
-    fn col(&self, args: &Value, key: &str) -> Result<Vec<f64>, String> {
-        let letter = args[key].as_str().ok_or_else(|| format!("argument {key} is not a column letter"))?;
-        self.0.get(letter).cloned().ok_or_else(|| format!("the book has no column {letter}"))
-    }
-    /// A column with the missing values left out, as Origin's tests take it.
-    fn present(&self, args: &Value, key: &str) -> Result<Vec<f64>, String> {
-        Ok(self.col(args, key)?.into_iter().filter(|v| !v.is_nan()).collect())
-    }
-    /// A column of factor levels numbered from 1, as indices from 0.
-    fn levels(&self, args: &Value, key: &str) -> Result<Vec<usize>, String> {
-        self.col(args, key)?
-            .iter()
-            .map(|&v| if v >= 1.0 { Ok(v as usize - 1) } else { Err(format!("level {v}")) })
-            .collect()
-    }
-}
-
-fn arg_f64(args: &Value, key: &str) -> Result<f64, String> {
-    args[key].as_f64().ok_or_else(|| format!("argument {key} is missing or not a number"))
-}
-
-fn arg_bool(args: &Value, key: &str) -> Result<bool, String> {
-    args[key].as_bool().ok_or_else(|| format!("argument {key} is missing or not true/false"))
-}
 
 fn tail(args: &Value) -> Result<Tail, String> {
     match args["tail"].as_str() {
@@ -456,26 +431,6 @@ fn bin2d_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
     ]))
 }
 
-static TEXTS: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
-
-/// Text outputs (the labels of a frequency table) are compared as numbers: each distinct text gets a code, in
-/// Origin's fixture and on Argos's side alike. An output with `"text": true` in its tolerance is shown as text.
-fn text_code(s: &str) -> f64 {
-    let mut t = TEXTS.lock().unwrap();
-    let at = t.iter().position(|x| x == s).unwrap_or_else(|| {
-        t.push(s.to_string());
-        t.len() - 1
-    });
-    (at as f64 + 1.0) * 1024.0
-}
-
-/// The text behind a code (for the report only).
-fn text_of(code: f64) -> String {
-    let t = TEXTS.lock().unwrap();
-    let at = (code / 1024.0) as usize;
-    if at >= 1 && at <= t.len() && at as f64 * 1024.0 == code { format!("{:?}", t[at - 1]) } else { format!("{code}") }
-}
-
 /// Origin's discrete frequency sheet: the labels as shown (a number as `{x}`, a missing number `--`), the counts
 /// in Origin's order, then by label (Origin's order among equal counts follows no rule we found), the relative
 /// frequencies by label and the cumulative frequency where it does not depend on that order: on every row for the
@@ -541,6 +496,44 @@ fn discfreq_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
 }
 
 /// The tool-name table: one entry per Origin function that cases may name.
+/// The tool table of one area, in its own file under `origin_tools/` (so areas can be added side by side): `None`
+/// when the tool is not one of the area's. Each file starts `use crate::origin_common::*;`, is declared with
+/// `#[path = "origin_tools/<area>.rs"] mod <area>;` and adds its `<area>::run` to [`AREAS`].
+type AreaTool = fn(&str, &Book, &Value) -> Option<Result<Outputs, String>>;
+
+#[path = "origin_tools/crosstab.rs"]
+mod crosstab;
+#[path = "origin_tools/distfit.rs"]
+mod distfit;
+#[path = "origin_tools/dunnett.rs"]
+mod dunnett;
+#[path = "origin_tools/misc.rs"]
+mod misc;
+#[path = "origin_tools/multivar.rs"]
+mod multivar;
+#[path = "origin_tools/signal.rs"]
+mod signal;
+#[path = "origin_tools/smooth.rs"]
+mod smooth_tools;
+#[path = "origin_tools/stats.rs"]
+mod stats_area;
+#[path = "origin_tools/variance.rs"]
+mod variance;
+
+/// The areas tried in turn when `run_tool` has no entry for a tool.
+const AREAS: &[AreaTool] = &[
+    signal::run,
+    multivar::run,
+    variance::run,
+    crosstab::run,
+    distfit::run,
+    dunnett::run,
+    stats_area::run,
+    smooth_tools::run,
+    misc::run,
+    peaks::run,
+];
+
 fn run_tool(tool: &str, book: &Book, args: &Value) -> Result<Outputs, String> {
     match tool {
         "ttest_one" => ttest_outputs(ttest_one(
@@ -594,199 +587,14 @@ fn run_tool(tool: &str, book: &Book, args: &Value) -> Result<Outputs, String> {
         "power" => power_outputs(book, args),
         "bin2d" => bin2d_outputs(book, args),
         "discfreq" => discfreq_outputs(book, args),
-        _ => Err(format!("no entry for tool {tool:?} in run_tool")),
+        _ => AREAS
+            .iter()
+            .find_map(|area| area(tool, book, args))
+            .unwrap_or_else(|| Err(format!("no entry for tool {tool:?} in run_tool or AREAS"))),
     }
-}
-
-/// `|got - want| <= abs + rel * |want|`; NaN only matches NaN (Origin showed nothing).
-fn within(got: f64, want: f64, tol: &Value) -> bool {
-    if want.is_nan() || got.is_nan() {
-        return want.is_nan() && got.is_nan();
-    }
-    let rel = tol["rel"].as_f64().unwrap_or(0.0);
-    let abs = tol["abs"].as_f64().unwrap_or(0.0);
-    (got - want).abs() <= abs + rel * want.abs()
-}
-
-/// The tolerance of element `i` of an output: an object, or a list used in turn (one per field of a record).
-fn tol_for<'a>(tols: &'a Value, name: &str, i: usize) -> &'a Value {
-    static DEFAULT: std::sync::LazyLock<Value> =
-        std::sync::LazyLock::new(|| serde_json::json!({ "rel": 1e-9, "abs": 1e-12 }));
-    let t = tols.get(name).or_else(|| tols.get("*"));
-    match t {
-        Some(Value::Array(list)) if !list.is_empty() => &list[i % list.len()],
-        Some(t @ Value::Object(_)) => t,
-        _ => &DEFAULT,
-    }
-}
-
-fn origin_value(x: &Value) -> f64 {
-    match x {
-        Value::String(s) => text_code(s),
-        other => other.as_f64().unwrap_or(f64::NAN),
-    }
-}
-
-fn origin_values(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().map(origin_value).collect(),
-        other => vec![origin_value(other)],
-    }
-}
-
-#[derive(Default)]
-struct Report {
-    lines: Vec<String>,
-    failures: usize,
-    known: usize,
-    passed: usize,
-}
-
-/// Compares one case; returns the problems (empty = pass) and the known disagreements seen.
-fn check_case(case: &Value, books: &BTreeMap<String, Book>) -> (Vec<String>, Vec<String>, Vec<String>) {
-    let mut bad = Vec::new();
-    let mut known_seen = Vec::new();
-    let mut notes = Vec::new();
-    let origin = &case["origin"];
-    let status = origin["status"].as_str().unwrap_or("?");
-    let origin_errs = case["origin_expect"].as_str() == Some("error");
-    // A case may record that Origin refuses it (`origin_expect: "error"`); then only Argos's `expect` is checked.
-    if status != "ok" && !(origin_errs && status == "error") {
-        bad.push(format!("Origin status {status}: {}", origin["messages"]));
-        return (bad, known_seen, notes);
-    }
-    if status == "ok" && origin_errs {
-        bad.push("Origin was expected to refuse this case but answered".into());
-    }
-    let Some(book) = case["book"].as_str().and_then(|b| books.get(b)) else {
-        bad.push("unknown book".into());
-        return (bad, known_seen, notes);
-    };
-    let tool = case["tool"].as_str().unwrap_or("");
-    let got = run_tool(tool, book, &case["args"]);
-    if case["expect"].as_str() == Some("error") {
-        if let Ok(out) = got {
-            bad.push(format!("Argos was expected to refuse this case but returned {} outputs", out.len()));
-        } else if status == "ok" {
-            notes.push(format!(
-                "Origin answers this case and Argos refuses it: {}",
-                case["note"].as_str().unwrap_or("(no note)")
-            ));
-        }
-        return (bad, known_seen, notes);
-    }
-    if status != "ok" {
-        return (bad, known_seen, notes);
-    }
-    let got = match got {
-        Ok(g) => g,
-        Err(e) => {
-            bad.push(format!("Argos: {e}"));
-            return (bad, known_seen, notes);
-        }
-    };
-    let known = &case["known"];
-    let origin_only: Vec<&str> =
-        case["origin_only"].as_array().map(|a| a.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
-    let empty = serde_json::Map::new();
-    for (name, want) in origin["outputs"].as_object().unwrap_or(&empty) {
-        if origin_only.contains(&name.as_str()) {
-            continue;
-        }
-        let want = origin_values(want);
-        let mut problems = Vec::new();
-        match got.get(name) {
-            None => problems.push(format!("{name}: Origin gave {want:?}, Argos has no such output")),
-            // Origin lists the entries with nothing in them where Argos lists none (for example the pairs of a
-            // comparison with no error degrees of freedom).
-            Some(g) if g.is_empty() && want.iter().all(|w| w.is_nan()) => {}
-            Some(g) if g.len() != want.len() => {
-                problems.push(format!("{name}: Origin gave {} values, Argos {}", want.len(), g.len()));
-            }
-            Some(g) => {
-                for (i, (&g, &w)) in g.iter().zip(&want).enumerate() {
-                    let tol = tol_for(&case["tol"], name, i);
-                    if !within(g, w, tol) {
-                        let idx = if want.len() > 1 { format!("[{i}]") } else { String::new() };
-                        let rel = (g - w).abs() / w.abs().max(f64::MIN_POSITIVE);
-                        problems.push(if tol["text"].as_bool() == Some(true) {
-                            format!("{name}{idx}: Argos {}, Origin {}", text_of(g), text_of(w))
-                        } else {
-                            format!(
-                                "{name}{idx}: Argos {g:?}, Origin {w:?} (relative difference {rel:.1e}, tolerance {tol})"
-                            )
-                        });
-                    }
-                }
-            }
-        }
-        match (known.get(name).and_then(Value::as_str), problems.is_empty()) {
-            (Some(why), false) => {
-                let more =
-                    if problems.len() > 1 { format!(" (and {} more)", problems.len() - 1) } else { String::new() };
-                known_seen.push(format!("{}{more}", problems[0]));
-                let reason = format!("known: {why}");
-                if !notes.contains(&reason) {
-                    notes.push(reason);
-                }
-            }
-            (Some(_), true) => notes.push(format!("{name} is listed as a known disagreement but now matches")),
-            (None, false) => bad.extend(problems),
-            (None, true) => {}
-        }
-    }
-    (bad, known_seen, notes)
-}
-
-fn load_books(v: &Value) -> BTreeMap<String, Book> {
-    let empty = serde_json::Map::new();
-    v.as_object()
-        .unwrap_or(&empty)
-        .iter()
-        .map(|(name, cols)| {
-            let cols = cols.as_object().unwrap_or(&empty).iter().map(|(k, v)| (k.clone(), origin_values(v))).collect();
-            (name.clone(), Book(cols))
-        })
-        .collect()
 }
 
 #[test]
 fn every_origin_case_matches() {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/origin");
-    let mut files: Vec<_> = std::fs::read_dir(&dir)
-        .expect("tests/data/origin")
-        .filter_map(|e| e.ok().map(|e| e.path()))
-        .filter(|p| p.extension().is_some_and(|x| x == "json"))
-        .collect();
-    files.sort();
-    assert!(!files.is_empty(), "no fixtures in {}", dir.display());
-    let mut rep = Report::default();
-    for path in &files {
-        let fixture: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
-        let suite = fixture["suite"].as_str().unwrap_or("?");
-        let books = load_books(&fixture["books"]);
-        for case in fixture["cases"].as_array().into_iter().flatten() {
-            let id = format!("{suite}/{}", case["id"].as_str().unwrap_or("?"));
-            let (bad, known, notes) = check_case(case, &books);
-            let verdict = if !bad.is_empty() {
-                rep.failures += 1;
-                "FAIL"
-            } else if !known.is_empty() {
-                rep.known += 1;
-                "KNOWN"
-            } else {
-                rep.passed += 1;
-                "PASS"
-            };
-            rep.lines.push(format!("{verdict:5} {id}"));
-            rep.lines.extend(bad.iter().chain(&known).chain(&notes).map(|l| format!("        {l}")));
-        }
-    }
-    let summary = format!("{} passed, {} known disagreements, {} failed", rep.passed, rep.known, rep.failures);
-    println!("{}\n{summary}", rep.lines.join("\n"));
-    assert!(
-        rep.failures == 0,
-        "{summary}\n{}",
-        rep.lines.iter().filter(|l| !l.starts_with("PASS")).cloned().collect::<Vec<_>>().join("\n")
-    );
+    run_fixtures(env!("CARGO_MANIFEST_DIR"), run_tool);
 }

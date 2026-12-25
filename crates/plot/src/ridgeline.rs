@@ -13,7 +13,7 @@ use crate::fill::fill_polygon;
 use crate::plots::{symbol_item, symbol_path};
 use crate::scene::{Item, Stroke, line_to, move_to};
 use argos_calc::kde::{bandwidth, density_at, refined_grid};
-use argos_calc::stats::quantile_origin;
+use argos_calc::stats::percentile_origin;
 use argos_core::graph::{FillStyle, RidgeDisplay, RidgelineStyle, ScaleKind};
 
 /// Points of the even grid the density curve starts from, evenly from `min - 3 h` to `max + 3 h`. Where its
@@ -230,7 +230,7 @@ pub(crate) fn draw_ridge(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometr
     if style.quantile_lines && !r.values.is_empty() {
         let mut d = String::new();
         for &p in style.quantiles.iter().filter(|p| p.is_finite() && (0.0..=100.0).contains(*p)) {
-            let q = quantile_origin(&r.values, p / 100.0);
+            let q = percentile_origin(&r.values, p);
             if let (Some(a), Some(b)) = (at(q, r.pos), at(q, r.pos + r.density_at_x(style, q) * r.scale)) {
                 move_to(&mut d, a.0, a.1);
                 line_to(&mut d, b.0, b.1);

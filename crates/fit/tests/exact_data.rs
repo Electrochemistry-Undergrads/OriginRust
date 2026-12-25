@@ -16,6 +16,8 @@ use argos_fit::{FitReport, Parameter};
 const V: [f64; 10] = [3.0, 1.0, 4.0, 1.0, 5.0, 9.0, 2.0, 6.0, 5.0, 3.0];
 const W: [f64; 10] = [2.0, 7.0, 1.0, 8.0, 2.0, 8.0, 1.0, 8.0, 2.0, 8.0];
 const Z: [f64; 10] = [1.0, 2.0, 2.0, 5.0, 3.0, 7.0, 7.0, 8.0, 4.0, 6.0];
+/// The errors follow the scatter, so a perfect line has errors of 0 (Origin by default scales them only upward).
+const SCALED: XErrOptions = XErrOptions { confidence_level: 0.95, scale_errors: Some(true) };
 const UNITS: [f64; 4] = [1e-12, 0.1, 1.0, 1e12];
 
 fn close(got: f64, want: f64, rel: f64, what: &str) {
@@ -59,7 +61,7 @@ fn points_on_a_line_or_parabola_have_no_error() {
                 assert_eq!((a.f_value, a.prob_f), (f64::INFINITY, 0.0));
                 exact(&poly(&x, &y, 2).params[2], true);
                 let errors = vec![0.1; x.len()];
-                let r = fit_linear_xerr(&x, &y, &errors, &errors, &XErrOptions::default()).unwrap();
+                let r = fit_linear_xerr(&x, &y, &errors, &errors, &SCALED).unwrap();
                 exact(&r.params[0], c0 == 0.0);
                 exact(&r.params[1], false);
             }
@@ -93,7 +95,7 @@ fn a_constant_y_has_no_r_square_and_no_f() {
     for unit in UNITS {
         let y: Vec<f64> = y.iter().map(|v| 11.0 * v * unit).collect();
         let sy: Vec<f64> = errors.iter().map(|e| e * unit).collect();
-        let r = fit_linear_xerr(&x, &y, &[0.1; 12], &sy, &XErrOptions::default()).unwrap();
+        let r = fit_linear_xerr(&x, &y, &[0.1; 12], &sy, &SCALED).unwrap();
         exact(&r.params[0], false);
         exact(&r.params[1], true);
     }

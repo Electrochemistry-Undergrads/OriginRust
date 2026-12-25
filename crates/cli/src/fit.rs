@@ -157,7 +157,7 @@ pub fn fit(a: FitArgs) -> Result<()> {
     let mut project = if is_project(input) {
         load_project(input)?
     } else {
-        let mut p = Project::new();
+        let mut p = Project::made_now();
         p.adopt_workbook(read_data_file(input, &read_settings(&a.read)?)?.workbook);
         p
     };

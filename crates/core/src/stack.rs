@@ -119,24 +119,74 @@ pub fn layer_cumulates(layer: &Layer) -> bool {
     layer.plots.iter().any(cumulates)
 }
 
+/// The two piles under each plot of a cumulative `layer` (graphing spec 13.15), one entry per plot in plot
+/// order: for every row of the plot's Y column, the sum of the values that are zero or more and the sum of the
+/// negative values of the members before it. `None` for a plot that is not stacked this way (followers
+/// included).
+pub fn cumulative_piles(project: &Project, layer: &Layer) -> Vec<Option<Vec<(f64, f64)>>> {
+    let mut out: Vec<Option<Vec<(f64, f64)>>> = vec![None; layer.plots.len()];
+    if layer.stack != Stack::Cumulative {
+        return out;
+    }
+    let mut piles: Vec<(f64, f64)> = Vec::new();
+    for (i, plot) in layer.plots.iter().enumerate() {
+        let Some(y) = project.numeric(plot.y) else { continue };
+        if layer.follows(plot.y).is_some() || !cumulates(plot) {
+            continue;
+        }
+        if piles.len() < y.len() {
+            piles.resize(y.len(), (0.0, 0.0));
+        }
+        out[i] = Some(piles[..y.len()].to_vec());
+        let filters = project.plot_row_filters(plot);
+        let (start, end) = row_range(plot, y.len());
+        // With Hide Masked Points a masked row is not drawn, so it adds nothing either.
+        let hidden = project.column(plot.y).and_then(|c| c.active_mask()).filter(|_| project.hide_masked);
+        for (r, &v) in y.iter().enumerate().take(end).skip(start) {
+            if v.is_finite() && filters.iter().all(|f| f.passes(r)) && !hidden.is_some_and(|m| m.contains(&r)) {
+                if v < 0.0 {
+                    piles[r].1 += v;
+                } else {
+                    piles[r].0 += v;
+                }
+            }
+        }
+    }
+    out
+}
+
+/// The value that a point drawn at `drawn` over the piles `(above, below)` has: the inverse of the drawing. No
+/// value is drawn between the two piles; such a height gives 0.
+pub fn cumulative_source(drawn: f64, (above, below): (f64, f64)) -> f64 {
+    if drawn >= above {
+        drawn - above
+    } else if drawn < below {
+        drawn - below
+    } else {
+        0.0
+    }
+}
+
 /// What [`Stack::Cumulative`] adds to the Y values of each plot of `layer` (graphing spec 13.15),
 /// one entry per plot in plot order, each a vector with one number per row of the plot's Y column;
 /// drawn Y of a row is its Y plus this number. `None` for a plot that is not stacked this way: the
 /// layer is not cumulative, the plot is not a line, scatter or line + symbol plot, or its Y column
 /// holds no numbers (a follower of such a curve gets `None` too).
 ///
-/// Argos's rules (not measured in Origin): the members are summed in plot order, pointwise by row
-/// index, whatever their X values. A member contributes its Y at a row when the row is shown (in
-/// the plot's row range, passing its row filters, and not masked while Hide Masked Points is on) and finite; otherwise it contributes 0, so one
-/// missing value does not break the curves above it. A hidden member still contributes (spec
-/// 13.3). A curve that follows a member (a fitted curve) is moved by the leader's added amount
+/// Measured in Origin: the members are summed in plot order, pointwise by row index, whatever
+/// their X values, with a positive and a negative pile: a row whose Y is negative stands on the
+/// negative values of the members before it, any other row on the values that are zero or more.
+/// A missing value contributes nothing, so it does not break the curves above it. Argos's own
+/// rules (not measured): a member contributes only rows that are shown (in the plot's row range,
+/// passing its row filters, and not masked while Hide Masked Points is on) and a hidden member
+/// still contributes (spec 13.3). A curve that follows a member (a fitted curve) is moved by the leader's added amount
 /// at its own X, interpolated linearly along the leader's X (clamped at the ends).
 pub fn cumulative_add(project: &Project, layer: &Layer) -> Vec<Option<Vec<f64>>> {
     let mut out: Vec<Option<Vec<f64>>> = vec![None; layer.plots.len()];
     if layer.stack != Stack::Cumulative {
         return out;
     }
-    let mut running: Vec<f64> = Vec::new();
+    let piles = cumulative_piles(project, layer);
     let mut members: Vec<usize> = Vec::new();
     for (i, plot) in layer.plots.iter().enumerate() {
         let Some(y) = project.numeric(plot.y) else { continue };
@@ -144,24 +194,9 @@ pub fn cumulative_add(project: &Project, layer: &Layer) -> Vec<Option<Vec<f64>>>
             continue;
         }
         members.push(i);
-        if !cumulates(plot) {
-            continue;
-        }
-        if running.len() < y.len() {
-            running.resize(y.len(), 0.0);
-        }
-        let mut add = running.clone();
-        add.resize(y.len(), 0.0);
-        out[i] = Some(add);
-        let filters = project.plot_row_filters(plot);
-        let (start, end) = row_range(plot, y.len());
-        // With Hide Masked Points a masked row is not drawn, so it adds nothing either.
-        let hidden = project.column(plot.y).and_then(|c| c.active_mask()).filter(|_| project.hide_masked);
-        for (r, &v) in y.iter().enumerate().take(end).skip(start) {
-            if v.is_finite() && filters.iter().all(|f| f.passes(r)) && !hidden.is_some_and(|m| m.contains(&r)) {
-                running[r] += v;
-            }
-        }
+        out[i] = piles[i].as_ref().map(|piles| {
+            y.iter().zip(piles).map(|(&v, &(above, below))| if v < 0.0 { below } else { above }).collect()
+        });
     }
     for (i, plot) in layer.plots.iter().enumerate() {
         let Some(leader) = layer.follows(plot.y) else { continue };

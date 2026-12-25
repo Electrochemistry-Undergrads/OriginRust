@@ -207,7 +207,7 @@ fn invalid_add_and_remove_are_preference_only_and_applied_colors_survive_both_pr
     let mut h = start_with(&data, &file);
     let before = project(&h).clone();
     custom(&mut h, true);
-    channel(&mut h, "Red", "256");
+    channel(&mut h, "Red", "-");
     assert!(h.get_by_label("Worksheet color: Add to Custom").accesskit_node().is_disabled());
     choose(&mut h, "Worksheet color");
     click(&mut h, "OK");

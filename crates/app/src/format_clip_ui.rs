@@ -5,8 +5,9 @@
 //! The clipboard is inside the program: Origin does not use the system clipboard for formats.
 //! A private profile file remembers it across a restart and shares subsequent copies (26.10).
 
-use argos_core::format_clip::{self, AxisPart, FormatClip, GraphPart, Group};
-use argos_core::{Document, WindowId};
+use argos_core::format_clip::{self, AllKind, AxisPart, FormatClip, GraphPart, Group, LegendPart};
+use argos_core::{Document, Project, WindowId};
+use argos_plot::scene::ObjectKind;
 use std::cell::RefCell;
 use std::path::PathBuf;
 
@@ -114,10 +115,15 @@ pub fn has_axis_title_dimensions() -> bool {
     with_clipboard(|c| matches!(c.value.as_ref(), Some(FormatClip::Axis(axis)) if axis.title_dimensions))
 }
 
-/// For a legend format: whether it holds the styles and the dimensions (T179); `None` otherwise.
-pub fn legend_parts() -> Option<(bool, bool)> {
+/// For a legend format: which Copy Format made it (Styles, Dimensions or All), which decides what
+/// Paste Format To lists (graphing 26.20); `None` for another clipboard.
+pub fn legend_copy() -> Option<LegendPart> {
     with_clipboard(|c| match c.value.as_ref() {
-        Some(FormatClip::LegendStyles(l)) => Some((l.has_styles(), l.has_dimensions())),
+        Some(FormatClip::LegendStyles(l)) => Some(match (l.has_styles(), l.has_dimensions()) {
+            (true, false) => LegendPart::Styles,
+            (false, true) => LegendPart::Dimensions,
+            _ => LegendPart::All,
+        }),
         _ => None,
     })
 }
@@ -144,16 +150,31 @@ pub fn copy_axis(doc: &Document, graph: WindowId, layer: usize, y: bool, part: A
 }
 
 /// Copy Format > Dimensions or All of one legend (T179).
-pub fn copy_legend(doc: &Document, graph: WindowId, layer: usize, part: format_clip::LegendPart) -> bool {
-    let Some(clip) = doc.project().graph(graph).and_then(|g| format_clip::copy_legend(g, layer, part)) else {
+pub fn copy_legend(doc: &Document, graph: WindowId, layer: usize, part: LegendPart) -> bool {
+    let Some(mut clip) = doc.project().graph(graph).and_then(|g| format_clip::copy_legend(g, layer, part)) else {
         return false;
     };
+    if part != LegendPart::Styles
+        && let Some((x, y)) = legend_top_left(doc.project(), graph, layer)
+    {
+        clip.set_legend_place(x, y);
+    }
     remember(clip);
     true
 }
 
-/// Paste Format To > Dimensions or All onto one legend (T179).
-pub fn paste_legend(doc: &mut Document, graph: WindowId, layer: usize, part: format_clip::LegendPart) -> bool {
+/// The top-left corner of the drawn legend of `layer` in fractions of its frame; `None` when no legend
+/// is drawn, and the copy then keeps the model's position.
+pub(crate) fn legend_top_left(project: &Project, graph: WindowId, layer: usize) -> Option<(f64, f64)> {
+    let frame = argos_plot::layout_geometry(project, graph).ok()?.get(layer)?.frame;
+    let scene = argos_plot::graph_scene(project, graph).ok()?;
+    let mut objects = scene.layers.iter().flat_map(|l| &l.objects);
+    let b = objects.find(|o| o.kind == ObjectKind::Legend && o.layer == layer)?.bounds;
+    (frame.w > 0.0 && frame.h > 0.0).then(|| ((b.x - frame.x) / frame.w, (b.y - frame.y) / frame.h))
+}
+
+/// Paste Format To onto one legend (T179).
+pub fn paste_legend(doc: &mut Document, graph: WindowId, layer: usize, part: LegendPart) -> bool {
     let Some(clip) = held() else { return false };
     apply(doc, graph, |g| format_clip::paste_legend(g, layer, &clip, part))
 }
@@ -220,8 +241,26 @@ pub fn paste_axes(
     apply(doc, graph, |g| format_clip::paste_axes(g, targets, &clip, part))
 }
 
-/// Paste Format To > Styles onto one legend.
-pub fn paste_legend_styles(doc: &mut Document, graph: WindowId, layer: usize) -> bool {
+/// Paste Format To of a legend format onto one axis.
+pub fn paste_legend_onto_axis(doc: &mut Document, graph: WindowId, layer: usize, y: bool, kind: AllKind) -> bool {
     let Some(clip) = held() else { return false };
-    apply(doc, graph, |g| format_clip::paste_legend_styles(g, layer, &clip))
+    apply(doc, graph, |g| format_clip::paste_legend_onto_axis(g, layer, y, &clip, kind))
+}
+
+/// A plot's Paste Format To.
+pub fn paste_onto_plot(doc: &mut Document, graph: WindowId, layer: usize, plot: usize, kind: AllKind) -> bool {
+    let Some(clip) = held() else { return false };
+    apply(doc, graph, |g| format_clip::paste_onto_plot(g, layer, plot, &clip, kind))
+}
+
+/// The page's Paste Format To > All with a legend format.
+pub fn paste_legend_onto_page(doc: &mut Document, graph: WindowId, kind: AllKind) -> bool {
+    let Some(clip) = held() else { return false };
+    apply(doc, graph, |g| format_clip::paste_legend_onto_page(g, &clip, kind))
+}
+
+/// The page's Paste Format To > All Legends.
+pub fn paste_all_legends(doc: &mut Document, graph: WindowId, part: LegendPart) -> bool {
+    let Some(clip) = held() else { return false };
+    apply(doc, graph, |g| format_clip::paste_all_legends(g, &clip, part))
 }

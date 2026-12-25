@@ -1,0 +1,811 @@
+{
+ "suite": "smooth_fft_long",
+ "about": "smooth method:=fft on long series (200 to 50000 points), where the baseline uses one percent of the points. Port of tools/origin-ref/smooth-fft-big, -big2, -edge and origin_smooth_fft.rs (BIG): x = dx i, y = sin(12345.678 x) + 2x + 0.5. Only the 8 rows the old test compared are read from Origin's output (the sheets are long); tolerance as before, 1e-11 relative to max(1, |y|). The y of the 50000-point book is rounded to 12 decimals: Origin read one of its 17-digit numbers one unit of the last digit away from what was sent.",
+ "profiles": {
+  "smooth": {
+   "origin": [
+    "smooth iy:=col({y}) {opts} oy:=col(3);"
+   ],
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "y": {
+     "col": 2,
+     "row": 0,
+     "n": "n"
+    }
+   }
+  },
+  "smooth_xy": {
+   "origin": [
+    "smooth iy:=(col({x}),col({y})) {opts} oy:=col(3);"
+   ],
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "y": {
+     "col": 2,
+     "row": 0,
+     "n": "n"
+    }
+   }
+  }
+ },
+ "books": {
+  "n200_dx0.01": {
+   "A": {
+    "expr": "i*0.01",
+    "i": [
+     0,
+     199
+    ]
+   },
+   "B": {
+    "expr": "sin(12345.678*(i*0.01))+2.0*(i*0.01)+0.5",
+    "i": [
+     0,
+     199
+    ]
+   }
+  },
+  "n1000_dx0.01": {
+   "A": {
+    "expr": "i*0.01",
+    "i": [
+     0,
+     999
+    ]
+   },
+   "B": {
+    "expr": "sin(12345.678*(i*0.01))+2.0*(i*0.01)+0.5",
+    "i": [
+     0,
+     999
+    ]
+   }
+  },
+  "n2500_dx0.01": {
+   "A": {
+    "expr": "i*0.01",
+    "i": [
+     0,
+     2499
+    ]
+   },
+   "B": {
+    "expr": "sin(12345.678*(i*0.01))+2.0*(i*0.01)+0.5",
+    "i": [
+     0,
+     2499
+    ]
+   }
+  },
+  "n5000_dx0.002": {
+   "A": {
+    "expr": "i*0.002",
+    "i": [
+     0,
+     4999
+    ]
+   },
+   "B": {
+    "expr": "sin(12345.678*(i*0.002))+2.0*(i*0.002)+0.5",
+    "i": [
+     0,
+     4999
+    ]
+   }
+  },
+  "n1099_dx0.01": {
+   "A": {
+    "expr": "i*0.01",
+    "i": [
+     0,
+     1098
+    ]
+   },
+   "B": {
+    "expr": "sin(12345.678*(i*0.01))+2.0*(i*0.01)+0.5",
+    "i": [
+     0,
+     1098
+    ]
+   }
+  },
+  "n1100_dx0.01": {
+   "A": {
+    "expr": "i*0.01",
+    "i": [
+     0,
+     1099
+    ]
+   },
+   "B": {
+    "expr": "sin(12345.678*(i*0.01))+2.0*(i*0.01)+0.5",
+    "i": [
+     0,
+     1099
+    ]
+   }
+  },
+  "n1550_dx0.01": {
+   "A": {
+    "expr": "i*0.01",
+    "i": [
+     0,
+     1549
+    ]
+   },
+   "B": {
+    "expr": "sin(12345.678*(i*0.01))+2.0*(i*0.01)+0.5",
+    "i": [
+     0,
+     1549
+    ]
+   }
+  },
+  "n1999_dx0.01": {
+   "A": {
+    "expr": "i*0.01",
+    "i": [
+     0,
+     1998
+    ]
+   },
+   "B": {
+    "expr": "sin(12345.678*(i*0.01))+2.0*(i*0.01)+0.5",
+    "i": [
+     0,
+     1998
+    ]
+   }
+  },
+  "n2950_dx0.01": {
+   "A": {
+    "expr": "i*0.01",
+    "i": [
+     0,
+     2949
+    ]
+   },
+   "B": {
+    "expr": "sin(12345.678*(i*0.01))+2.0*(i*0.01)+0.5",
+    "i": [
+     0,
+     2949
+    ]
+   }
+  },
+  "n2999_dx0.01": {
+   "A": {
+    "expr": "i*0.01",
+    "i": [
+     0,
+     2998
+    ]
+   },
+   "B": {
+    "expr": "sin(12345.678*(i*0.01))+2.0*(i*0.01)+0.5",
+    "i": [
+     0,
+     2998
+    ]
+   }
+  },
+  "n3049_dx0.01": {
+   "A": {
+    "expr": "i*0.01",
+    "i": [
+     0,
+     3048
+    ]
+   },
+   "B": {
+    "expr": "sin(12345.678*(i*0.01))+2.0*(i*0.01)+0.5",
+    "i": [
+     0,
+     3048
+    ]
+   }
+  },
+  "n20000_dx0.01": {
+   "A": {
+    "expr": "i*0.01",
+    "i": [
+     0,
+     19999
+    ]
+   },
+   "B": {
+    "expr": "sin(12345.678*(i*0.01))+2.0*(i*0.01)+0.5",
+    "i": [
+     0,
+     19999
+    ]
+   }
+  },
+  "n50000_dx0.01": {
+   "A": {
+    "expr": "i*0.01",
+    "i": [
+     0,
+     49999
+    ]
+   },
+   "B": {
+    "expr": "sin(12345.678*(i*0.01))+2.0*(i*0.01)+0.5",
+    "i": [
+     0,
+     49999
+    ],
+    "round": 12
+   }
+  }
+ },
+ "cases": [
+  {
+   "id": "n200_dx0.01_np5",
+   "tool": "smooth",
+   "profile": "smooth_xy",
+   "book": "n200_dx0.01",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 200,
+    "opts": "method:=fft npts:=5",
+    "rows": [
+     0,
+     1,
+     2,
+     66,
+     100,
+     197,
+     198,
+     199
+    ]
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    }
+   },
+   "sheet": {
+    "y": {
+     "col": 2,
+     "rows": "rows"
+    }
+   },
+   "note": "the rows are those the old test compared; Argos's whole column is computed, only these rows are compared"
+  },
+  {
+   "id": "n1000_dx0.01_np1",
+   "tool": "smooth",
+   "profile": "smooth_xy",
+   "book": "n1000_dx0.01",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 1000,
+    "opts": "method:=fft npts:=1",
+    "rows": [
+     0,
+     1,
+     2,
+     333,
+     500,
+     997,
+     998,
+     999
+    ]
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    }
+   },
+   "sheet": {
+    "y": {
+     "col": 2,
+     "rows": "rows"
+    }
+   },
+   "note": "the rows are those the old test compared; Argos's whole column is computed, only these rows are compared"
+  },
+  {
+   "id": "n1000_dx0.01_np5",
+   "tool": "smooth",
+   "profile": "smooth_xy",
+   "book": "n1000_dx0.01",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 1000,
+    "opts": "method:=fft npts:=5",
+    "rows": [
+     0,
+     1,
+     2,
+     333,
+     500,
+     997,
+     998,
+     999
+    ]
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    }
+   },
+   "sheet": {
+    "y": {
+     "col": 2,
+     "rows": "rows"
+    }
+   },
+   "note": "the rows are those the old test compared; Argos's whole column is computed, only these rows are compared"
+  },
+  {
+   "id": "n1000_dx0.01_np50",
+   "tool": "smooth",
+   "profile": "smooth_xy",
+   "book": "n1000_dx0.01",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 1000,
+    "opts": "method:=fft npts:=50",
+    "rows": [
+     0,
+     1,
+     2,
+     333,
+     500,
+     997,
+     998,
+     999
+    ]
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    }
+   },
+   "sheet": {
+    "y": {
+     "col": 2,
+     "rows": "rows"
+    }
+   },
+   "note": "the rows are those the old test compared; Argos's whole column is computed, only these rows are compared"
+  },
+  {
+   "id": "n2500_dx0.01_np5",
+   "tool": "smooth",
+   "profile": "smooth_xy",
+   "book": "n2500_dx0.01",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 2500,
+    "opts": "method:=fft npts:=5",
+    "rows": [
+     0,
+     1,
+     2,
+     833,
+     1250,
+     2497,
+     2498,
+     2499
+    ]
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    }
+   },
+   "sheet": {
+    "y": {
+     "col": 2,
+     "rows": "rows"
+    }
+   },
+   "note": "the rows are those the old test compared; Argos's whole column is computed, only these rows are compared"
+  },
+  {
+   "id": "n5000_dx0.002_np5",
+   "tool": "smooth",
+   "profile": "smooth_xy",
+   "book": "n5000_dx0.002",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 5000,
+    "opts": "method:=fft npts:=5",
+    "rows": [
+     0,
+     1,
+     2,
+     1666,
+     2500,
+     4997,
+     4998,
+     4999
+    ]
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    }
+   },
+   "sheet": {
+    "y": {
+     "col": 2,
+     "rows": "rows"
+    }
+   },
+   "note": "the rows are those the old test compared; Argos's whole column is computed, only these rows are compared"
+  },
+  {
+   "id": "n1099_dx0.01_np5",
+   "tool": "smooth",
+   "profile": "smooth_xy",
+   "book": "n1099_dx0.01",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 1099,
+    "opts": "method:=fft npts:=5",
+    "rows": [
+     0,
+     1,
+     2,
+     366,
+     549,
+     1096,
+     1097,
+     1098
+    ]
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    }
+   },
+   "sheet": {
+    "y": {
+     "col": 2,
+     "rows": "rows"
+    }
+   },
+   "note": "the rows are those the old test compared; Argos's whole column is computed, only these rows are compared"
+  },
+  {
+   "id": "n1100_dx0.01_np5",
+   "tool": "smooth",
+   "profile": "smooth_xy",
+   "book": "n1100_dx0.01",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 1100,
+    "opts": "method:=fft npts:=5",
+    "rows": [
+     0,
+     1,
+     2,
+     366,
+     550,
+     1097,
+     1098,
+     1099
+    ]
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    }
+   },
+   "sheet": {
+    "y": {
+     "col": 2,
+     "rows": "rows"
+    }
+   },
+   "note": "the rows are those the old test compared; Argos's whole column is computed, only these rows are compared"
+  },
+  {
+   "id": "n1550_dx0.01_np5",
+   "tool": "smooth",
+   "profile": "smooth_xy",
+   "book": "n1550_dx0.01",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 1550,
+    "opts": "method:=fft npts:=5",
+    "rows": [
+     0,
+     1,
+     2,
+     516,
+     775,
+     1547,
+     1548,
+     1549
+    ]
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    }
+   },
+   "sheet": {
+    "y": {
+     "col": 2,
+     "rows": "rows"
+    }
+   },
+   "note": "the rows are those the old test compared; Argos's whole column is computed, only these rows are compared"
+  },
+  {
+   "id": "n1999_dx0.01_np5",
+   "tool": "smooth",
+   "profile": "smooth_xy",
+   "book": "n1999_dx0.01",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 1999,
+    "opts": "method:=fft npts:=5",
+    "rows": [
+     0,
+     1,
+     2,
+     666,
+     999,
+     1996,
+     1997,
+     1998
+    ]
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    }
+   },
+   "sheet": {
+    "y": {
+     "col": 2,
+     "rows": "rows"
+    }
+   },
+   "note": "the rows are those the old test compared; Argos's whole column is computed, only these rows are compared"
+  },
+  {
+   "id": "n2950_dx0.01_np5",
+   "tool": "smooth",
+   "profile": "smooth_xy",
+   "book": "n2950_dx0.01",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 2950,
+    "opts": "method:=fft npts:=5",
+    "rows": [
+     0,
+     1,
+     2,
+     983,
+     1475,
+     2947,
+     2948,
+     2949
+    ]
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    }
+   },
+   "sheet": {
+    "y": {
+     "col": 2,
+     "rows": "rows"
+    }
+   },
+   "note": "the rows are those the old test compared; Argos's whole column is computed, only these rows are compared"
+  },
+  {
+   "id": "n2999_dx0.01_np5",
+   "tool": "smooth",
+   "profile": "smooth_xy",
+   "book": "n2999_dx0.01",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 2999,
+    "opts": "method:=fft npts:=5",
+    "rows": [
+     0,
+     1,
+     2,
+     999,
+     1499,
+     2996,
+     2997,
+     2998
+    ]
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    }
+   },
+   "sheet": {
+    "y": {
+     "col": 2,
+     "rows": "rows"
+    }
+   },
+   "note": "the rows are those the old test compared; Argos's whole column is computed, only these rows are compared"
+  },
+  {
+   "id": "n3049_dx0.01_np5",
+   "tool": "smooth",
+   "profile": "smooth_xy",
+   "book": "n3049_dx0.01",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 3049,
+    "opts": "method:=fft npts:=5",
+    "rows": [
+     0,
+     1,
+     2,
+     1016,
+     1524,
+     3046,
+     3047,
+     3048
+    ]
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    }
+   },
+   "sheet": {
+    "y": {
+     "col": 2,
+     "rows": "rows"
+    }
+   },
+   "note": "the rows are those the old test compared; Argos's whole column is computed, only these rows are compared"
+  },
+  {
+   "id": "n20000_dx0.01_np5",
+   "tool": "smooth",
+   "profile": "smooth_xy",
+   "book": "n20000_dx0.01",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 20000,
+    "opts": "method:=fft npts:=5",
+    "rows": [
+     0,
+     1,
+     2,
+     6666,
+     10000,
+     19997,
+     19998,
+     19999
+    ]
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    }
+   },
+   "sheet": {
+    "y": {
+     "col": 2,
+     "rows": "rows"
+    }
+   },
+   "note": "the rows are those the old test compared; Argos's whole column is computed, only these rows are compared"
+  },
+  {
+   "id": "n20000_dx0.01_np50",
+   "tool": "smooth",
+   "profile": "smooth_xy",
+   "book": "n20000_dx0.01",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 20000,
+    "opts": "method:=fft npts:=50",
+    "rows": [
+     0,
+     1,
+     2,
+     6666,
+     10000,
+     19997,
+     19998,
+     19999
+    ]
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    }
+   },
+   "sheet": {
+    "y": {
+     "col": 2,
+     "rows": "rows"
+    }
+   },
+   "note": "the rows are those the old test compared; Argos's whole column is computed, only these rows are compared"
+  },
+  {
+   "id": "n50000_dx0.01_np5",
+   "tool": "smooth",
+   "profile": "smooth_xy",
+   "book": "n50000_dx0.01",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 50000,
+    "opts": "method:=fft npts:=5",
+    "rows": [
+     0,
+     1,
+     2,
+     16666,
+     25000,
+     49997,
+     49998,
+     49999
+    ]
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    }
+   },
+   "sheet": {
+    "y": {
+     "col": 2,
+     "rows": "rows"
+    }
+   },
+   "note": "the rows are those the old test compared; Argos's whole column is computed, only these rows are compared"
+  }
+ ]
+}

@@ -392,16 +392,18 @@ checked in `statistics.md` section 1). Which quantities Origin's dialog ticks by
 (its `DescStats` window cannot be driven from a script); the default stays the eleven columns Argos always
 had. `--all` keeps its meaning (these seven); `--add every` switches on every quantity.
 
-**Percentiles (T244, 2026-11-20/22, not measured: Origin was not installed).** The window's Percentiles (%)
+**Percentiles (T244; rule measured 2026-12-23).** The window's Percentiles (%)
 box (numbers from 0 to 100 separated by spaces, commas or semicolons), `argos analyze stats --percentiles
 5,97.5` and the MCP `statistics` option `percentiles` add one column per value, headed `P5`, `P97.5`, ... in
-the order given, after the other quantities and before the confidence limits, in the data's unit. Each is the
-quartile rule above applied to p = value / 100 (`argos_calc::quantile_origin`), so P25, P50 and P75 equal Q1,
-Median and Q3; whether Origin's Custom Percentile option uses the same rule for other p, and its column
-names, were not compared. A value outside 0 to 100 is refused. Origin 2016 offers custom percentiles only in that
-window: from LabTalk (2026-12-02, `re-workspace/scratch/t244/p1`, `p2`, local) there is no `percentile` X-Function,
-`quantiles` takes no custom percents, and `percentile()` / `prctile()` are not functions (they return a missing
-value), so the rule for other p stays Argos's until the window is measured by hand.
+the order given, after the other quantities and before the confidence limits, in the data's unit. The rule is
+that of Origin's `ocmath_percentiles` with its interpolation method 0, "empirical distribution function with
+averaging" (`argos_calc::percentile_origin`): with `h = n * percent / 100` (computed in this order: 7 % of 100
+points is exactly 7), the mean of the sorted points `h` and `h + 1` where `h` is whole, else the point
+`ceil(h)`; 0 gives the minimum and 100 the maximum. 25, 50 and 75 give the quartiles and median measured above
+(`quantile_origin`). Case file `percentiles.json` (25 cases of 33 percents: n = 1 to 100, ties, missing values),
+exact to 1e-13. The box itself cannot be reached from a script (no `percentile` X-Function, `quantiles` takes no
+custom percents, `percentile()` and `prctile()` are not functions), so that the window uses method 0 by default
+rests on the quartiles of its report; its column names were not compared. A value outside 0 to 100 is refused.
 
 **The other quantities, weights and the variance divisor (T763, documented, not measured:
 [The Statistics on Columns Dialog Box](https://docs.originlab.com/origin-help/descstats-dialog/)).** With `n` values
@@ -609,16 +611,16 @@ Steps, in order:
    smoothing before the search; the reported row is the largest raw point next to the smoothed
    maximum. Direction positive, negative or both. Filters: height (0 means 20 % of the largest
    magnitude, as in `pkfind`), a number of highest peaks, and a minimum full width at half height.
-3. Limits (own): walking outwards from the peak point, a peak ends where the corrected curve reaches
-   zero (the baseline), found by linear interpolation between two points, but never beyond the valley
-   (the point nearest the baseline) between it and the neighbouring peak, so overlapping peaks share
-   the valley as their common limit and their areas add up to the area under both. With the half
-   height option the limits are the points where the curve falls to half the peak height. Fixed windows and
-   windows between anchor points: 11.10.
+3. Limits: Origin's base markers on the corrected curve (11.8): walking outwards from the peak point,
+   a peak ends at the first row below 0.8 x the curve's noise level, stopping at the neighbouring
+   peak's row, where the row nearest zero (the valley) is taken instead; overlapping peaks therefore
+   share the valley as their common limit. With the half height option (Argos's own) the limits are the
+   points where the curve falls to half the peak height, not beyond the valley. Fixed windows and windows between anchor
+   points: 11.10.
 4. Result per peak: row of the peak point, centre (X of the peak point), height above the baseline,
    area (trapezoids between the two limits, including the interpolated end pieces), area percent (share
-   of the sum of all areas), FWHM (interpolated half-height crossings inside the limits), left and right
-   limit (X). A negative peak has negative height and area.
+   of the area of the whole corrected curve), FWHM (interpolated half-height crossings between the
+   limits, Origin's rule, 11.8), left and right limit (the smaller and the larger X; peaks are listed by rising X). A negative peak has negative height and area.
    Data rules (own, not compared with Origin): rows where X or Y is missing are skipped in every step
    (the baseline and corrected curve are missing there, an area is the integral over the valid rows,
    and the end-points line goes through the first and last valid rows), so the integration columns and
@@ -649,13 +651,12 @@ Checked against Origin (`crates/calc/tests/origin_peakchain.rs`, script
 `tools/origin-ref/peaks-integ.lines.txt`): generated data (401 points, slope 0.01, one separate peak,
 two overlapping peaks, a small ripple). Argos found three peaks and its limits; Origin's `integ1` then
 integrated the corrected curve over exactly those rows. Agreement: peak position and height exactly,
-area within 2e-4 absolute (Argos also integrates the sliver up to the interpolated baseline crossing,
-below 1.1e-4 here), width at half height within 1e-9 where Origin's half-height crossing lies inside
-the rows. For the second peak the valley side never reaches half height inside its limits; Origin
-extends the width beyond the rows and Argos stops at the limit, so that width is not compared. Not
-checked against Origin: the choice of limits itself, the automatic baseline, the derivative methods,
-and the multi-peak fit (it is tested against closed-form data in `multipeak.rs` and in the core and
-CLI tests, not against Origin's Peak Analyzer fit).
+area within 1e-9, width at half height within 1e-9 where the half height is reached inside the rows.
+For the second peak it is not reached on the valley side; `integ1` extends the width beyond the rows,
+the Peak Analyzer's own FWHM (11.8) does not. Limits, areas and widths against the Peak Analyzer
+itself: 11.8. Not checked against Origin: the automatic baseline, the derivative methods and the
+multi-peak fit (it is tested against closed-form data in `multipeak.rs` and in the core and CLI tests,
+not against Origin's Peak Analyzer fit).
 
 Not done: the wizard's interactive preview, and parameters shared between peaks or held fixed.
 
@@ -725,8 +726,8 @@ Minimum by default, Maximum, Mean, Median or Custom; User Defined with Argos's a
 Line through the end points; the other modes greyed), Baseline Treatment (greyed: the baseline is always
 measured from, never subtracted from the data), Find Peaks, Integrate Peaks and Fit Peaks; OK is Finish.
 Center, Row, Height and FWHM match Origin to 1e-9 on the data above, Area % follows Origin's definition,
-and the limit between two peaks (the valley, 6.8) matches; the outer limits do not (Argos integrates to
-where the corrected curve meets the baseline or the end of the data: 0 and 20 here, Origin 0.3 and 14.15).
+and the limit between two peaks (the valley, 6.8) matched. The outer limits did not then (Origin 0.3 and
+14.15); they follow Origin's markers since 2026-12-23 (11.8; this data set was not measured again).
 
 ### 11.2 Voigt peaks (measured 2026-11-15)
 
@@ -845,25 +846,56 @@ try candidate rules):
   165, 197, 304, 336, 400; the same on the curved baseline 0.5 + 0.003 (x - 7)^2; one peak at 10 on that curve:
   0, 41, 82, 123, 164, 276, 317, 400; the curve without a peak: only the two ends. Steps 0.1 and 0.025 (201 and
   801 rows) with the two peaks: 0, 15, 30, 82, 97, 155, 170, 200 and 0, 65, 130, 328, 393, 603, 668, 800.
-- The rule these fit: the candidates are the rows where the second derivative is small compared with its
-  largest size, leaving out single rows (a peak's inflection point is not a candidate); with C candidates
-  and the step C / 8 (rounded down, 8 = Number of Points to Find), the candidates number 0, step, ..., 6 step
-  are anchors, and the last row is always one. A curve whose curvature is the same everywhere has no
-  candidate. The threshold is about 2.5 % of the largest |second derivative| at 401 points but about 1.3 % at
-  201 and 3.3 % at 801 points, although the page shows the same Auto values, so the exact test is not known.
+**The rule** (2026-12-23; `auto_find_baseline_anchor_points` in OriginC/OriginLab/curve_utils.c, which
+calls the library's `ocmath_find_baseline_part_by_small_curvature` with smoothing 3, threshold 0.05 and
+0.8; the function read in `ocMath9_64.dll` with Ghidra and confirmed by running it). The Auto values are
+really used; the 1.3 / 2.5 / 3.3 % seen before came from leaving out the steps around the derivative.
 
-Argos (`argos_calc::second_derivative_anchors`, `ChainBaseline::SecondDerivative`, `Tool::PeakBaseline`): the
-candidates are the rows where |second derivative| (central differences) is at most 2.6 % of its largest value,
-runs of one row left out. This gives Origin's anchors for the straight-baseline and the one-peak cases above and
-for the curve without a peak; on the curved baseline three anchors are 1 to 4 rows away, and at 201 and 801
-points a few rows away. Those anchors lie on flat baseline, so the baseline hardly changes. The Peak Analyzer's
-Create Baseline and Subtract Baseline goals are offered with User Defined (2nd Derivative, Number of Points to
-Find 8, or Argos's own lowest point of each stretch) and Line, Spline or BSpline; the columns are named as
-Origin's (`Baseline_Data Y<n>`, `Subtracted_Data Y<n>`), without Origin's copies of X. The other methods, Snap
-to Spectrum and anchor editing are greyed (Asymmetric Least Squares and Use
-Existing Dataset: 11.6; End Points Weighted: 11.7; XPS: 11.9). User Defined in
-the peak goals uses the same anchors with straight lines. Command line: `argos analyze peaks FILE --baseline-goal
-create|subtract [--baseline second-derivative] [--baseline-points N]`.
+1. Sort by X. Smooth Y by the adjacent average with up to 3 neighbours on each side, the same number on
+   both (fewer near the ends, none at the two end rows).
+2. Differentiate twice (`ocmath_derivative`: the mean of the two neighbouring slopes; the single slope
+   at an end).
+3. A row is flat when |y''| <= 0.05 x the largest |y''|. Candidates: flat rows whose two neighbours are
+   flat (an end row needs only itself). Fewer than 3: the anchors are the two ends of the data.
+4. Fit a parabola to the candidates; take each candidate's distance d from it; drop those with
+   d > min(d) + 0.8 (max(d) - min(d)). Fewer than 2 left: the two ends.
+5. Of the N left, sorted by X, with p = min(Number of Points to Find, N) and step = max((N-1) / p
+   rounded down, 1): candidates 0, step, 2 step, ... (starting again at offset 1, 2, ... when exhausted),
+   p - 1 of them, plus the last candidate. (The first row is an anchor only if it is a candidate.)
+
+Checked: the five dialog measurements above exactly; a Python model against Origin's function on 1200
+random cases (7 to 1001 rows, noise, uneven and falling X, 3 to 40 points): all 766 cases where the
+candidates are not exactly on a parabola and all 378 where too few are left for a fit; suite
+`peakanchors` (67 cases, `anchors/anchors-ref.c`).
+
+The Quick Peaks gadget's baseline is `bl_auto_find_baseline_points` (same file): the same function and
+pick with 1 neighbour on each side instead of 3. On the three-peak probe of T140 the three heights now
+equal Origin's to 1e-9 (the first peak lies before the first anchor: the first segment continues).
+
+Difference kept (known in `peakanchors/line`): where the candidates lie exactly on a parabola
+(noiseless line or parabola stretches) Origin's distances are rounding noise and the rows it drops are
+arbitrary; Argos drops none. The same happens on any data, noisy too, when there are exactly 3
+candidates: a parabola goes through 3 points exactly. Measured on 83 rows, X step 0.31, negative noisy
+peaks, candidates at X 6.51, 8.68 and 8.99: Origin gives 2 anchors (8.68, 8.99), Argos 3. Rows with no number are left out by Argos; repeated X values were not measured.
+
+Two more measured differences of the direct call of `auto_find_baseline_anchor_points` (what the Peak
+Analyzer dialog passes to it was not measured):
+
+- **Blank cells**: with 1 to 5 blank Y cells inside the data Origin's anchors differ from Argos's in 16
+  of 25 sets. With the same blank rows removed from the sheet they agree in 24 of 25 (the other is
+  Origin's 2 anchors against Argos's 3, as above), so the difference is in how blanks are handled.
+- **X far from 0**: of 30 sets moved from X = 0 to X = 1e4, 3e5 or 1e6 (step 0.01), one at 1e6 gets 3
+  anchors in Origin and 2 in Argos although its unshifted twin agrees. Origin's own result changes with
+  the shift, which looks like its parabola fit losing precision; Argos's does not follow it.
+
+Argos (`argos_calc::second_derivative_anchors`, `ChainBaseline::SecondDerivative`, `Tool::PeakBaseline`):
+the rule above. The Peak Analyzer's Create Baseline and Subtract Baseline goals are offered with User
+Defined (2nd Derivative, Number of Points to Find 8, or Argos's own lowest point of each stretch) and
+Line, Spline or BSpline; the columns are named as Origin's (`Baseline_Data Y<n>`, `Subtracted_Data
+Y<n>`), without Origin's copies of X. The other methods, Snap to Spectrum and anchor editing are
+greyed (Asymmetric Least Squares and Use Existing Dataset: 11.6; End Points Weighted: 11.7; XPS: 11.9). User
+Defined in the peak goals uses the same anchors with straight lines. Command line: `argos analyze peaks
+FILE --baseline-goal create|subtract [--baseline second-derivative] [--baseline-points N]`.
 
 ### 11.5a Piecewise peak fitting (T352, Argos's own)
 
@@ -947,9 +979,7 @@ baseline read back from `Baseline_Data X1/Y1`):
   (rows from 0; the right stretch always stops two rows further from its end than the left one starts.)
 - With a fast wiggle added (+ 0.01 sin(37 x), 401 rows, 12 %) only some rows are anchors, in adjacent
   pairs: 7-8, 24-25, 29-30, 41-42 and 367-368, 384-385, 389-390; the baseline between them is straight
-  and lies mostly above the data on the left. The rule choosing them (presumably from the 6 % adjacent
-  average) was not found: the pairs are not where the data crosses the smoothed curve, and not the rows
-  nearest to it.
+  and lies mostly above the data on the left.
 
 Probed further on 2026-12-15 (T328, `tools/origin-ref/epw/`): the mode is Origin's library function
 `ocmath_create_baseline_end_weighted_linear(n, x, y, n, bx, by, dEndSize, nMethod, dSmoothWin)` (declared
@@ -957,66 +987,51 @@ in OriginC/system/ocmath.h with defaults 0.125, SMOOTH_ADJAVE, 0.06; Origin C's
 `find_baseline_by_end_points_weighted` passes End Points(%) / 100). Called from Origin C through
 `run-labtalk-safe.ps1` (`epw-ref.c`, no dialog needed) with 0.12, adjacent averaging and 0.06 it gives
 exactly the dialog's rows above, smooth and wiggled, so it can be probed directly. The compiled function
-(ocMath9_64.dll) does not load outside Origin. Findings, with m = End Points fraction x rows (48.12 at
-401 rows and 12 %), the stretches rows 0..floor(m) and the matching rows at the end, and P = smoothing
-fraction x 2m (5.77 by default; the window is a fraction of both stretches together):
+(ocMath9_64.dll) does not load outside Origin.
 
-- On any smooth curve (quadratic up, down, mirrored, symmetric) the anchors are every row from floor(P)
-  (at least 1) to floor(m) - 1 - floor(ceil(P) / 2) on the left, and on the right from about the
-  stretch's start plus ceil(P) / 2 (355 by default, 354 on a curve symmetric about the middle, so this
-  end depends a little on the data) to the last row less floor(P) + 2. Checked for smoothing 0.03 to
-  0.2, End Points 12 and 25 %, 101, 401 and 1001 rows. Windows with ceil(P) <= 3 (smoothing 0 to 0.03)
-  keep the left stretch up to its last row. Savitzky-Golay (nMethod 1) gives the same rows as adjacent
-  averaging; the median filter (2) does not (5..48, 353..393).
-- One row raised or lowered by 0.05 (data range about 1) removes rows i - floor(ceil(P)/2) - 1 ..
-  i + floor(ceil(P)/2) - 1 (i - 4 .. i + 2 by default, i - 7 .. i + 5 at 0.12), in either stretch and
-  next to its ends; a change of 1e-9 to 1e-3 removes nothing. So a row is kept while something within
-  that window stays under a tolerance between about 1e-3 and 1e-2 of the data range.
-- Ruled out as the rule on the wiggled data: |y - s| <= tol with s any of Origin's own smoothings of the
-  two stretches (ocmath_smooth adjacent averaging with 2 or 3 points each side, ocmath_adjave_smooth with
-  2 or 3, every edge padding, weighted or not, the row or its neighbour: `sm-ref.c`, `p5.txt`); the
-  slope of a segment against the smoothed slope; the spread of the first differences in the window. The
-  two stretches are not smoothed as one joined series: data that join without a step still lose rows
-  45..48 on the left. The kept pairs sit at extremes of the wiggle (rows 7-8, 24-25, 41-42 at its tops,
-  29-30 at a bottom) but other extremes of the same phase (rows 12, 46) are dropped.
+**The rule** (2026-12-23; read in `ocMath9_64.dll` with Ghidra, then confirmed by running Origin; it
+replaces the residual and tolerance guesses of 2026-12-15). With n rows, m = floor(n x End Points
+fraction), smoothing fraction sm (0.06 in the dialog):
 
-Third round (2026-12-15, `tools/origin-ref/epw/p6.txt`: outlier sizes 2e-3..2e-2, the data x10 and +100,
-two outliers, a step, ripple amplitudes 0.001..0.03 and frequencies 11, 20, 50, pseudo-random noise;
-`pack.py` / `evalrule.py` score a rule against all 73 probed cases) found the rule's shape:
+1. The two end stretches, rows 0..=m and the last m rows, are **joined into one series** of N = 2m+1
+   rows (which is why data that join without a step still lose rows near the joint).
+2. The series is smoothed by the adjacent average over w = max(floor(N sm), 1) rows, taken odd
+   (half width floor((w-1)/2)).
+3. T0 = 0.1 x (sum of |v[i+1] - v[i]| over the series) / N. Note: the total variation of the data, not
+   their range; on rippled or noisy data it is large, which is the "raised tolerance".
+4. Rows i with w <= i < N - w and |v[i] - smoothed[i]| < T are listed; an anchor is the first of every
+   three consecutive listed rows. While there are fewer than 5 anchors, T is multiplied by 1.1 (at
+   most 500 times; then the anchors are the first and last row of the series, as for flat data).
+5. The baseline is the straight lines through the anchors. Before the first one (and after the last):
+   with k = min(anchors, 5) (5 % of the anchors above 100), s the slope of a straight-line fit to the k
+   outermost anchors and t the slope of the two outermost, if 2 |t - s| / (|s| + |t|) > 0.5 the end of the
+   data gets a point on the slope s from the outermost anchor; else the outermost segment continues.
+6. Origin writes the baseline on a uniform X grid from the smallest to the largest X.
 
-- Residual: each row's value less the mean of W rows centred on it, W = floor(P) made odd (5 by
-  default; an even window loses the steep right end, which Origin keeps).
-- A candidate row j is kept when the residuals of rows j, j+1 and j+2 are all at most a tolerance T.
-  In every probed case with adjacent averaging, Origin's anchors among these candidate rows are exactly
-  those under one T; Origin also keeps a few rows outside them (the right stretch's first row on some
-  curves, rows 46..48 and 353 of the untrended ripple W12N).
-- The candidates are the rows of the smooth-data bullets above.
-- T on smooth data, outliers and steps lies between 0.00101 and 0.00141 x the data range (one outlier
-  of 5e-3 in a range of 1.04 removes rows i-2..i, one of 7e-3 removes i-4..i+2; the same with the data
-  x10 and the outlier x10; adding 100 changes nothing). If the small ripple WA1 uses the same T, it is
-  0.00105 .. 0.00107.
-- On rippled or noisy data (few rows pass that T) Origin uses a larger T: 1.05, 3.28, 10.9 and 32.2 e-3
-  x the range for a ripple 0.001, 0.003, 0.01 and 0.03 sin(37 x); 7.2e-3, 6.8e-3 and 1.7e-3 for 0.01
-  sin(20 x), sin(50 x) and sin(11 x); about 3e-3 for noise of +/-0.0025. Its rule was not found: T is
-  no fixed multiple of the residuals' spread, largest or mean size, of the smallest candidate value, nor
-  a multiplicative or additive ladder from the smooth-data T (the closest leaves 46 rows wrong).
-- Origin's baseline is the straight lines through the kept rows; before the first and after the last
-  kept row it follows the line through the two outermost kept rows on smooth data, but not on rippled
-  data (W12: slope 0.0096 left of row 7, where rows 7 and 8 give 0.094); that rule was not found either.
+Checked: a Python model of these steps equals the library on 300 random cases (ripples, uniform and
+Gaussian noise, outliers, ties, 41 to 1001 rows, smoothing 0 to 0.4) except 25, all at End Points 50 %
+(below), and on 400 more with 5 to 1001 rows, falling and uneven X and other scales (the whole
+baseline, 1e-9); `calc::end_points_weighted_anchors` / `_points` equal Origin on the 60 cases of suite `epw` (the seven
+ripples of 2026-12-15, 48 noisy curves, 5 flat and degenerate ones). `tests/origin_epw.rs` keeps the
+rows of the first rounds.
+
+Differences, Argos's own: at End Points 50 % (2m+1 >= n) Origin's function copies only the first n
+bytes of the data into its joined series (so it gives other rows than the rule);
+Argos takes all rows once. For falling X the anchors are taken on the rows as given (the library's
+anchors, and Argos's), so the same data give other anchors, and another baseline, rising and falling.
+Only the end-point step differs: Origin's function works on the anchors in row order and extrapolates
+nonsense before sorting them; Argos sorts the anchor points by X before it. How the Peak Analyzer
+passes falling data was not measured. Uneven X: Argos evaluates the lines at the data's own X, Origin at its uniform
+grid. Savitzky-Golay and median smoothing are not offered.
+
+Blank cells give other baselines than Origin's library call: on 25 sets with rising even X and 1 to 5
+blank Y cells, 18 differ on rows that have a value (relative up to 3e2, on a baseline near
+0) and 7 agree. Argos leaves the blank rows out; how Origin's function treats them was not found, and
+what the Peak Analyzer dialog passes to it was not measured.
 
 Argos (`calc::end_points_weighted_anchors`, `ChainBaseline::EndPointsWeighted`; Peak Analyzer Baseline
 Mode "End Points Weighted" with End Points(%) 12, all goals; command line `--baseline end-points-weighted
---end-points 12`): the rule above with T = 0.0011 x the data range, the smoothing fraction fixed at 0.06
-as Origin's (the page has no box for it). It reproduces Origin's rows on smooth curves, outliers, steps,
-rescaled and offset data (`crates/calc/tests/origin_epw.rs`); on some curves Origin's right stretch
-starts one or two rows earlier (354 instead of 355 on a curve symmetric about the middle). Argos's own
-choice where Origin was not matched: when fewer than five rows pass, T is raised by half its start value
-until five do (rippled and noisy data then keep pairs at the ripple's tops and bottoms as Origin does,
-but not always the same ones; on the small ripple WA1 the start T already passes two pairs more than
-Origin's), flat data keep every candidate row, and the lines continue through the two outermost kept
-rows at both ends. Scored against all 73 probed cases (`final.py`, the same rule): 54 rows differ, 42 on
-rippled or noisy data, 4 at the right stretch's first row, 2 with smoothing 0 and 6 with the median
-method (the last two are settings Argos does not offer).
+--end-points 12`): the rule above.
 
 ### 11.8 Integrate Peaks output and limits, measured (T333)
 
@@ -1035,20 +1050,57 @@ Next to Find Peaks, Finish.
   centre 6, height 1.06; peak 2 area 1.95099, 46.40 %, row 281, 7.8 .. 16.15, FWHM 1.75301, centre 14,
   height 0.74. The AreaIntgP of the two add to 83.4 %: the share of the whole corrected curve, as Argos
   already computes (`origin_peakchain` test).
-- Limits: the valley between the peaks (7.8, 7.8 and 7.825 at 201, 401 and 801 rows) and the right limit
-  of the last peak (16.2, 16.15, 16.15) are where the data have a local minimum walking out from the
-  peak; with a sloping background the corrected curve never returns to the baseline there. On the rising
-  ramp left of the first peak Origin stops at x = 1.1, 0.3 and 0.075 (rows 11, 6 and 3 at 201, 401 and
-  801 rows), where the corrected curve is about 1.1 h^2 (h the X step); that rule is not understood.
-- On the rippled data of the `origin_peakchain` test (0.05 + 0.01 x, peaks at 4, 9 and 10.2, ripple
-  0.004 sin(37 x) + 0.003 cos(91 x); `setup-rip.labtalk.txt`, T336) Origin finds four peaks (centres 4,
-  9.05, 9.75 (a ripple top on the valley's shoulder, area 0.0697) and 10.05) with limits 0.65 .. 5.55,
-  5.55 .. 9.7, 9.7 .. 9.8, 9.8 .. 11.85 (constant baseline 0.046037). So the left limit of the first peak
-  runs through the flat rippled stretch to 0.65 while the right limit of the last stops at a ripple
-  minimum (11.85): no single "first local minimum" rule gives both, and the rule is still open.
-- Argos's Integrate goal on the same data (`analyze peaks --integrate --baseline minimum`): the same
-  centres, heights, FWHM and valley, but limits 0 .. 7.8 and 7.8 .. 20 (Argos walks until the corrected
-  curve reaches the baseline), so peak 2's area is 2.647 instead of 1.951.
+- Limits (measured 2026-12-23, suite `peakrules_int`): the Peak Analyzer (and, by
+  `OriginC/OriginLab/curve_utils.c`, the Quick Peaks gadget) places them with Origin's library
+  functions `ocmath_get_noise_level` and `ocmath_find_markers_of_peak_centers_by_height_and_width`,
+  marker height **0.8 x the noise level**, on the baseline-corrected curve.
+  - Noise level (a Gamma test on the rows in **rising X** order, X values not used): with p = min(n - 1, 5) and m = n - p,
+    gamma(k) = sum over i < m of (y[i+k] - y[i])^2 / (2 m) for k = 1..p; fit a straight line of gamma
+    against k^2; the level is sqrt(|intercept|). On smooth data it goes as the X step squared, which is
+    why the limit on a rising ramp moved with the step (rows 11, 6, 3 at 201, 401, 801 rows).
+  - Markers (rows sorted by X): from each peak's row walk outwards; the marker is the first row with
+    |y| < height. The walk stops at the neighbouring peak's row or the end of the data; if no row was
+    below the height, the marker is the row of least |y| between that stop and the peak (the first of
+    equal ones). There is no local-minimum rule.
+  - FWHM (`ocmath_integrate` on the rows from one marker to the other, the function read in
+    `ocMath9_64.dll` with Ghidra):
+    1. The point is the one of largest size between the markers (the first of equal values in rising X),
+       which on a flat or tied top need not be the centre the peak search reports. Of a positive and a
+       negative value of equal size it is the one that is not on a marker row, else the positive one.
+    2. The side of the half height is taken from the **sign of the signed area** between the markers, s
+       (-1 when the area is 0), not from the point's own sign: with v the point's value, a row is past the
+       half height when s (2 y - v) <= 0.
+    3. Both walks **test the point itself first**, then go outward; the crossing is on the line between
+       the row that is past and the one before it. The smaller-X walk starts with the first marker's row
+       as "the one before", the larger-X walk with the point itself, so where area and point have
+       opposite signs the two numbers are far from any half width.
+    4. Towards smaller X a side without a crossing ends at the marker. Towards larger X the marker's row
+       is left out: the walk and a side without a crossing end one row before it.
+    5. The width is larger-X crossing minus smaller-X crossing, sign kept. When the point is the
+       larger-X marker's own row there is no larger-X walk and the "width" Origin reports is the
+       smaller-X crossing's X itself, **with its sign** (a peak at 50.53 .. 53.01 gives FWHM 50.53, one
+       at -2.81 .. -2.66 gives -2.81).
+
+    Argos reports the same number, and uses its own walk from the peak point (never beyond the limits)
+    where a real width is needed: the minimum width filter and the start of a fit.
+  - Beginning X is the smaller, Ending X the larger limit, and the peaks are listed by rising X, also
+    for falling X.
+  - How it was found and checked: the marker and noise functions read in `ocMath9_64.dll` (Ghidra), a
+    Python model equal to the library on 600 random cases (ties, negative values, falling X, random
+    heights); the FWHM rule above, as a Python model, equals `ocmath_integrate` on 4000 random cases and
+    on 3000 more made after it was written down (2 to 200 rows, X below, across and above 0 and falling,
+    negative areas in 1345, negative widths in 749). Then the Peak Analyzer itself on 258 data sets: 27
+    sweeps of step, slope, width and noise; 48 generated sets; 60 more measured after the rules were
+    fixed, with other sizes, X and Y scales; the rippled curve of `origin_peakchain` (T336: limits
+    0.65 .. 5.55 .. 9.7 .. 9.8 .. 11.85); 40 sets of rounded values (`quant00`..`quant39`) and two on
+    which an earlier width rule had failed (`rev_round_n401`, `rev_round_n650`); 80 sets with X below or
+    across 0, every fifth falling (`negx00`..`negx79`). Every limit, area and FWHM of the 258 sets
+    agrees (relative 1e-6). The data files are read with `float_roundtrip`: one ulp on a value at
+    exactly half a height moves a crossing.
+- Open: the automatic peak search on noisy, flat or tied tops. In 43 of the 258 sets Origin reports
+  another point of a top than Argos's local maximum with 2 points a side (same number of peaks, same
+  limits, areas and widths): a higher one of a noisy cluster, or another of the same height; each is
+  listed with its numbers as known in the case file.
 - Argos writes Origin's sheets for the Integrate goal (T333, `integrate_goal_sheets` in
   `crates/core/src/analysis.rs`, test `the_integrate_goal_writes_origins_three_sheets` on the data above):
   Integration_Result1 with Origin's nine columns, long names and comments (the centre column with an
@@ -1828,18 +1880,19 @@ window's Output still writes them to a sheet of their own. Command line:
 
 ## 17. IIR Filter and FIR Filter (`dfilter`, the FIR Filter app; T55)
 
-Nothing in this section was measured in Origin: no Origin was available, and neither tool has a
-reference script in `tools/origin-ref/` yet. The facts below are from Origin's help pages and the File
-Exchange page of the FIR app, quoted as paraphrase [W:x-function/ref/dfilterpro,
-W:x-function/ref/dfilterapply, W:origin-help/iir-filter-dialog, W:origin-help/iir-filter-algorithm,
-W:tutorials/iir-filter, fileExchange fid=1077]. Everything Origin does not say is Argos's choice, labelled
-"Argos's choice, unmeasured". The numbers of the designs and the outputs are checked against
-`scipy.signal` (`crates/calc/tests/scipy_filters.rs`, from `tools/iir-fir-ref.py`, scipy 1.18.1), not
-against Origin.
+The IIR filter's output was compared with Origin's `dfilter` on 2026-12-23 (`tools/origin-ref/cases/dfilter.json`,
+Fs 100 Hz, order 4, all four methods and responses): low and high pass in one pass agree (1e-9). Two differences
+are kept as known cases for T802: for band pass and band stop Origin's order is the total number of poles (half of it
+per edge), and its forward-backward filtering treats the ends differently from `sosfiltfilt`. The FIR Filter app is
+not in Origin 2016. Everything else below comes from Origin's help pages and the File Exchange page of the FIR app,
+quoted as paraphrase [W:x-function/ref/dfilterpro, W:x-function/ref/dfilterapply,
+W:origin-help/iir-filter-dialog, W:origin-help/iir-filter-algorithm, W:tutorials/iir-filter, fileExchange
+fid=1077]; what Origin does not say is Argos's choice, labelled "Argos's choice, unmeasured". The designs are also
+checked against `scipy.signal` (`crates/calc/tests/scipy_filters.rs`, from `tools/iir-fir-ref.py`, scipy 1.18.1).
 
 ### 17.1 IIR Filter (OriginPro, Analysis > Signal Processing > IIR Filter)
 
-Origin facts (docs, not measured):
+Origin facts (from the documentation; what was measured is at the top of section 17):
 
 - The X-Function is `dfilter` (Pro), brief "Create and apply an IIR filter"; the command line example
   is `dfilter method:=cheby1 order:=5 sample:=1000 wn:=50 filtfilt:=1 coef:=[<input>]<new>;`. (The

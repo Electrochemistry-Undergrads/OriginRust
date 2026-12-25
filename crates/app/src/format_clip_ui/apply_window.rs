@@ -1,4 +1,4 @@
-//! Edit > Paste Format...: the modeless Apply Formats window (graphing spec 26.5 and 26.20).
+//! Edit > Paste Format...: the modeless Apply Formats window (graphing spec 26.5 and 26.21).
 //!
 //! Measured in Origin: for an axis format the check boxes All (ticked, the others greyed meanwhile)
 //! and one per group, the scope "Selection" with an axis selected and "Active Graph" otherwise, and
@@ -43,7 +43,7 @@ const AXIS_PARTS: [(AxisPart, &str); 11] = [
     (AxisPart::TitleText, "Title Text"),
 ];
 
-/// What the box All leaves out (`AxisPart::All` is the axis menu's All; graphing 26.20).
+/// What the box All leaves out (`AxisPart::All` is the axis menu's All; graphing 26.21).
 const ALL_NOTE: &str = "All leaves the title text and the tick label display as they are; untick it to choose them.";
 
 /// Why Apply is grey while the active window is not a graph.
@@ -238,7 +238,7 @@ impl ApplyFormats {
                         }
                     }
                     Some(FormatClip::LegendStyles(_)) => {
-                        ui.label("Use Paste Format To on a legend.");
+                        ui.label("Use Paste Format To.");
                     }
                 }
                 ui.add_space(6.0);

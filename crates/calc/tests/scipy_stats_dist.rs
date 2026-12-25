@@ -94,12 +94,8 @@ fn fits_match_scipy() {
             near(&what("KS D"), r.ks_d, ks_at(fam, &r.params, c.data), 1e-12, 1e-12);
             near(&what("KS p"), r.ks_p, 1.0 - kolmogorov_cdf(c.data.len(), r.ks_d), 1e-12, 1e-12);
         }
-        match fam {
-            Family::Normal | Family::Lognormal => {
-                assert!(matches!(r.ad_p, Some(GofP::Value(p)) if (0.0..=1.0).contains(&p)), "{}", what("AD p"));
-            }
-            _ => assert!(r.ad_p.is_some()),
-        }
+        let ad_p = r.ad_p.expect("a p with a statistic").value();
+        assert!((0.0..=1.0).contains(&ad_p), "{}", what("AD p"));
     }
 }
 
@@ -150,23 +146,12 @@ fn gamma_quantiles_for_a_small_shape_reach_the_lower_tail() {
 }
 
 #[test]
-fn an_exponential_fit_leaves_the_zeros_out_of_a2() {
-    // 58 numbers above 0.5 and two zeros: the sum over the 58, and the scale of the data is free.
-    let mut x: Vec<f64> = (0..58).map(|i| 0.5 - (1.0 - (i as f64 + 0.5) / 58.0).ln()).collect();
-    x.extend([0.0, 0.0]);
-    let r = dist_fit(Family::Exponential, &x).unwrap();
-    x.sort_by(|a, b| a.total_cmp(b));
-    let u: Vec<f64> = x.iter().map(|v| v / r.params[0]).collect();
-    let sum: f64 = (2..60).map(|i| (2 * i + 1) as f64 * ((-(-u[i]).exp_m1()).ln() - u[59 - i])).sum();
-    near("A2", r.ad, -60.0 - sum / 60.0, 1e-12, 1e-12);
-    let scaled = dist_fit(Family::Exponential, &x.iter().map(|v| v * 1e-9).collect::<Vec<_>>()).unwrap();
-    near("A2 of scaled data", scaled.ad, r.ad, 1e-10, 1e-10);
-    assert!(r.ad > 0.0 && r.ad_p.is_some());
-    // Nothing above 0 is left for mostly zeros: no statistic and no p, but still a fit.
+fn an_exponential_fit_with_zeros_leaves_their_terms_out_of_a2() {
+    // Origin's number for these data (distfit_edge z2_expo): A2 is even negative, and its p is 1.
     let r = dist_fit(Family::Exponential, &[0.0, 0.0, 1.0, 2.0, 0.5]).unwrap();
-    assert!(r.ad.is_nan() && r.ad_p.is_none());
+    assert!((r.ad + 3.1232329643954).abs() < 1e-12, "{}", r.ad);
+    assert_eq!(r.ad_p.map(GofP::value), Some(1.0));
     assert!(r.log_likelihood.is_finite() && r.aic.is_finite() && r.ks_d > 0.0);
-    assert!(dist_fit(Family::Exponential, &[0.1, 1.0, 2.0, 0.5]).unwrap().ad.is_finite());
 }
 
 #[test]
@@ -221,12 +206,15 @@ fn a_probability_plot_without_a_shape_uses_the_fitted_one() {
 
 #[test]
 fn fits_refuse_data_the_family_cannot_take() {
-    assert!(matches!(dist_fit(Family::Normal, &[1.0]), Err(FitError::TooFew { .. })));
-    assert!(matches!(dist_fit(Family::Normal, &[2.0, 2.0, 2.0]), Err(FitError::NoSpread)));
+    assert!(matches!(dist_fit(Family::Normal, &[]), Err(FitError::TooFew { .. })));
+    assert!(matches!(dist_fit(Family::Normal, &[f64::NAN]), Err(FitError::TooFew { .. })));
     assert!(matches!(dist_fit(Family::Lognormal, &[1.0, -2.0, 3.0]), Err(FitError::NotPositive(_))));
     assert!(matches!(dist_fit(Family::Gamma, &[1.0, 0.0, 3.0]), Err(FitError::NotPositive(_))));
     assert!(dist_fit(Family::Exponential, &[0.0, 1.0, 3.0]).is_ok());
-    assert!(matches!(dist_fit(Family::Weibull, &[4.0, 4.0]), Err(FitError::NoSpread)));
+    assert!(matches!(dist_estimate(Family::Weibull, &[4.0, 4.0]), Err(FitError::NoSpread)));
+    // Equal numbers are reported, as Origin reports them.
+    assert_eq!(dist_fit(Family::Normal, &[2.0, 2.0, 2.0]).unwrap().params, [2.0, 0.0]);
+    assert!(dist_fit(Family::Weibull, &[4.0, 4.0]).unwrap().params[0].is_nan());
     // Missing values are ignored.
     let r = dist_fit(Family::Normal, &[1.0, f64::NAN, 3.0, 5.0]).unwrap();
     assert_eq!(r.n, 3);
@@ -242,9 +230,10 @@ fn fit_with_timeout(fam: Family, data: Vec<f64>) -> Result<DistFit, FitError> {
 }
 
 #[test]
-fn numbers_that_differ_by_rounding_only_have_no_spread() {
-    // The gamma statistic ln(mean) - mean(ln x) is zero or slightly negative here; the shape equation used to
-    // loop for ever (first two) or the fit panicked in statrs (third).
+fn numbers_that_differ_by_rounding_only_never_stop_the_fit() {
+    // The gamma statistic ln(mean) - mean(ln x) is zero, slightly negative or a rounding residue here; the shape
+    // equation used to loop for ever (first two) or the fit panicked in statrs (third). Where the statistic is not
+    // positive Origin reports the flat result of equal numbers, and so does Argos.
     let cases: [Vec<f64>; 4] = [
         vec![1.0, 1.0000000000000002, 1.0],
         vec![0.1 + 0.2, 0.3, 0.3],
@@ -252,13 +241,25 @@ fn numbers_that_differ_by_rounding_only_have_no_spread() {
         vec![5.0, 5.0 + 1e-9, 5.0, 5.0 + 3e-9, 5.0],
     ];
     for data in cases {
-        assert_eq!(fit_with_timeout(Family::Gamma, data.clone()), Err(FitError::NoSpread), "{data:?}");
+        let r = fit_with_timeout(Family::Gamma, data.clone()).unwrap_or_else(|e| panic!("{data:?}: {e}"));
+        assert!(r.params[0].is_nan() || r.params[0] > 1e10, "{data:?}: {:?}", r.params);
         // the other families neither hang nor panic
         for fam in Family::ALL {
             let _ = fit_with_timeout(fam, data.clone());
         }
     }
     assert!(dist_estimate(Family::Gamma, &[1.0, 1.0000000000000002, 1.0]).is_err());
+}
+
+#[test]
+fn close_numbers_do_not_stop_any_family() {
+    // 41 numbers 1e6 +- 8, a gamma shape of 4e10: Origin reports a fit for them, and a refusal of one family stops
+    // the whole Distribution Fit.
+    let data: Vec<f64> = (0..41).map(|i| 1e6 - 8.0 + 0.4 * f64::from(i)).collect();
+    for fam in Family::ALL {
+        let r = fit_with_timeout(fam, data.clone()).unwrap_or_else(|e| panic!("{fam:?}: {e}"));
+        assert!(r.params.iter().all(|p| p.is_finite()), "{fam:?}: {:?}", r.params);
+    }
 }
 
 #[test]
@@ -286,9 +287,7 @@ fn extreme_magnitudes_give_a_result_or_an_error_never_a_panic() {
             if let Ok(r) = fit_with_timeout(fam, data.clone()) {
                 assert!(r.params.iter().all(|p| p.is_finite()), "{} {data:?}: {:?}", fam.name(), r.params);
                 assert!(r.log_likelihood.is_finite() && r.ks_d.is_finite());
-                // A2 is missing only for an exponential fit to data that contain 0 (F(0) = 0)
-                let zero = fam == Family::Exponential && data.contains(&0.0);
-                assert!(r.ad.is_finite() || (zero && r.ad.is_nan()), "{} {data:?}: A2 {}", fam.name(), r.ad);
+                assert!(r.ad.is_finite(), "{} {data:?}: A2 {}", fam.name(), r.ad);
             }
         }
     }
@@ -314,7 +313,7 @@ fn the_anderson_darling_p_is_the_p_of_the_normality_test() {
         let x: Vec<f64> =
             if fam == Family::Lognormal { c.data.iter().map(|v| v.ln()).collect() } else { c.data.to_vec() };
         let t = anderson_darling(&x).unwrap();
-        near(&format!("{} {} AD p", c.name, fam.name()), r.ad_p.unwrap().parts().1, t.p, 1e-9, 1e-12);
+        near(&format!("{} {} AD p", c.name, fam.name()), r.ad_p.unwrap().value(), t.p, 1e-9, 1e-12);
         near(&format!("{} {} A2", c.name, fam.name()), r.ad, t.statistic, 1e-9, 1e-12);
     }
 }

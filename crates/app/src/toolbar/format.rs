@@ -5,9 +5,8 @@ mod object_rgb;
 mod rgb;
 
 use super::*;
-use crate::object_format::{self, Markup, Snapshot as ObjectSnapshot};
-use crate::text_format::{Change, Snapshot, Target};
-use argos_plot::scene::ObjectKind;
+use crate::object_format::{self, Snapshot as ObjectSnapshot};
+use crate::text_format::{Change, Snapshot};
 
 pub(super) fn show(
     ui: &mut Ui,
@@ -23,29 +22,14 @@ pub(super) fn show(
             Item::Gap => gap(ui),
             Item::FontBox => family(ui, state, actions),
             Item::SizeBox => size(ui, state, actions),
-            Item::Button(button) if object_icon(button.icon) => {
-                if let Some(state) = state.filter(|s| s.worksheet.is_some())
-                    && matches!(button.icon, Icon::Underline | Icon::FillColor)
-                {
-                    worksheet_button(ui, button, state, actions);
-                } else if button.icon == Icon::Underline
-                    && object.is_none_or(|o| o.markup.is_none())
-                    && let Some(state) = state.filter(|s| {
-                        matches!(
-                            s.target,
-                            Target::GraphText {
-                                object: ObjectKind::Legend | ObjectKind::XTitle | ObjectKind::YTitle,
-                                ..
-                            }
-                        )
-                    })
-                {
-                    // Preserve dynamic names and references instead of materializing their text.
-                    underline_button(ui, button, state, state.font.underline, actions);
-                } else {
-                    object_button(ui, button, object, actions);
+            Item::Button(button) if object_icon(button.icon) => match button.icon {
+                Icon::Underline | Icon::FillColor if state.is_some_and(|s| s.worksheet.is_some()) => {
+                    worksheet_button(ui, button, state.expect("checked"), actions);
                 }
-            }
+                Icon::Greek => greek_button(ui, button, state, actions),
+                Icon::FillColor | Icon::LineColor => colour_button(ui, button, object, actions),
+                _ => grey_button(ui, button, reason(button.icon)),
+            },
             Item::Button(button) => {
                 let Some(state) = state else {
                     if matches!(button.icon, Icon::Bold | Icon::Italic | Icon::Bigger | Icon::Smaller | Icon::FontColor)
@@ -66,11 +50,16 @@ pub(super) fn show(
                     }
                     continue;
                 };
+                // Origin greys Bold and Italic on a whole graph object (graphing 7.13); cells keep them.
+                if matches!(button.icon, Icon::Bold | Icon::Italic) && state.worksheet.is_none() {
+                    grey_button(ui, button, reason(button.icon));
+                    continue;
+                }
                 let (change, on) = match button.icon {
                     Icon::Bold => (Change::Bold(!state.font.bold), state.font.bold),
                     Icon::Italic => (Change::Italic(!state.font.italic), state.font.italic),
-                    Icon::Bigger => (Change::Scale(1.2), false),
-                    Icon::Smaller => (Change::Scale(1.0 / 1.2), false),
+                    Icon::Bigger => (Change::StepSize(true), false),
+                    Icon::Smaller => (Change::StepSize(false), false),
                     Icon::FontColor => {
                         colors(ui, state, actions);
                         continue;
@@ -392,11 +381,38 @@ fn object_icon(icon: Icon) -> bool {
 /// The reason a whole-object control is grey.
 fn reason(icon: Icon) -> &'static str {
     match icon {
-        Icon::Underline => "Select a text label, axis title, legend or worksheet cells",
+        Icon::Bold | Icon::Italic => "Select characters in the text window, or worksheet cells",
+        Icon::Underline => "Select characters in the text window, or worksheet cells",
+        Icon::Superscript | Icon::Subscript => "Select characters in the text window",
+        Icon::Greek => "Select a graph title, text label or legend",
         Icon::FillColor => "Select a rectangle, circle or legend",
-        Icon::LineColor => "Select a drawn object or straight line",
-        _ => "Select a text label or an axis title with its own text",
+        _ => "Select a drawn object, straight line, plot, axis or legend",
     }
+}
+
+fn grey_button(ui: &mut Ui, button: &Button, why: &str) {
+    let response = ui.add_enabled(false, egui::Button::new("").frame(false).min_size(vec2(CELL, CELL)));
+    let label = format!("Format toolbar: {}", button.tip);
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, false, label.clone()));
+    paint(ui, &response, button.icon, false, false);
+    response.on_disabled_hover_text(why);
+}
+
+/// Greek on a whole graph object sets its font to Symbol, as Origin does; a second press changes nothing.
+fn greek_button(ui: &mut Ui, button: &Button, state: Option<&Snapshot>, actions: &mut Vec<Action>) {
+    let Some(state) = state.filter(|s| s.worksheet.is_none()) else {
+        grey_button(ui, button, reason(button.icon));
+        return;
+    };
+    let on = state.font.family.eq_ignore_ascii_case("symbol");
+    let response = ui.add(egui::Button::new("").frame(false).min_size(vec2(CELL, CELL)));
+    let label = format!("Format toolbar: {}", button.tip);
+    response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, on, label.clone()));
+    paint(ui, &response, button.icon, true, on);
+    if response.clicked() {
+        actions.push(Action::FormatText(state.request(Change::Family("Symbol".into()))));
+    }
+    response.on_hover_text(button.tip);
 }
 
 fn paint(ui: &Ui, response: &egui::Response, icon: Icon, enabled: bool, on: bool) {
@@ -410,39 +426,11 @@ fn paint(ui: &Ui, response: &egui::Response, icon: Icon, enabled: bool, on: bool
     );
 }
 
-/// Underline, Superscript, Subscript, Greek, Fill Color and Line Color.
-fn object_button(ui: &mut Ui, button: &Button, object: Option<&ObjectSnapshot>, actions: &mut Vec<Action>) {
-    let label = format!("Format toolbar: {}", button.tip);
-    let markup = match button.icon {
-        Icon::Underline => Some(Markup::Underline),
-        Icon::Superscript => Some(Markup::Superscript),
-        Icon::Subscript => Some(Markup::Subscript),
-        Icon::Greek => Some(Markup::Greek),
-        _ => None,
-    };
-    let live = object.filter(|o| match button.icon {
-        Icon::FillColor => o.fill.is_some(),
-        Icon::LineColor => o.line.is_some(),
-        _ => o.markup.is_some(),
-    });
-    let Some(state) = live else {
-        let response = ui.add_enabled(false, egui::Button::new("").frame(false).min_size(vec2(CELL, CELL)));
-        response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, false, label.clone()));
-        paint(ui, &response, button.icon, false, false);
-        response.on_disabled_hover_text(reason(button.icon));
-        return;
-    };
-    if let Some(markup) = markup {
-        let on = state.wrapped(markup);
-        let response = ui.add(egui::Button::new("").frame(false).min_size(vec2(CELL, CELL)));
-        response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, on, label.clone()));
-        paint(ui, &response, button.icon, true, on);
-        if response.clicked() {
-            actions.push(Action::FormatObject(state.request(object_format::Change::Markup(markup))));
-        }
-        response.on_hover_text(button.tip);
-    } else {
-        colour_menu(ui, button, state, &label, actions);
+fn colour_button(ui: &mut Ui, button: &Button, object: Option<&ObjectSnapshot>, actions: &mut Vec<Action>) {
+    let live = object.filter(|o| if button.icon == Icon::FillColor { o.fill.is_some() } else { o.line.is_some() });
+    match live {
+        Some(state) => colour_menu(ui, button, state, &format!("Format toolbar: {}", button.tip), actions),
+        None => grey_button(ui, button, reason(button.icon)),
     }
 }
 

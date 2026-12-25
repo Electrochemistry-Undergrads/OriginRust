@@ -48,7 +48,18 @@ fn random_numbers_draw_size_values_from_the_run_with_replacement() {
 }
 
 fn dates(unit: DateUnit, from: f64, to: f64, inc: f64) -> Vec<f64> {
-    let p = FillPattern::Dates { time: false, from, to, inc, unit, mode: FillMode::Repeat };
+    let p = FillPattern::Dates {
+        time: false,
+        from,
+        to,
+        inc,
+        unit,
+        mode: FillMode::Repeat,
+        each: 1,
+        sequence: 1,
+        size: 0,
+        format: None,
+    };
     numbers(&p)
 }
 
@@ -84,6 +95,10 @@ fn dates_step_by_fixed_lengths_as_origin() {
         inc: 90.0,
         unit: DateUnit::Minute,
         mode: FillMode::Repeat,
+        each: 1,
+        sequence: 1,
+        size: 0,
+        format: None,
     };
     match generate(&p, 0, 1).unwrap() {
         FillValues::Numbers(v, f) => {
@@ -107,6 +122,10 @@ fn random_dates_fill_as_many_rows_as_the_sheet_has() {
         inc: 1.0,
         unit: DateUnit::Day,
         mode: FillMode::Random,
+        each: 1,
+        sequence: 1,
+        size: 0,
+        format: None,
     };
     match generate(&p, 9, 3).unwrap() {
         FillValues::Numbers(v, _) => {
@@ -130,12 +149,30 @@ fn text_items_repeat_as_numbers_do() {
     assert_eq!(generate(&empty, 0, 1).err(), Some(FillError::NoItems));
 }
 
+/// Each pair is a text given to Origin's `patternT` and the cells it filled (trailing empty cells are
+/// not part of the dump). Measured: every string of up to five of `a`, space and quote, random strings
+/// of letters, digits, quotes, blanks and punctuation, and texts that look like numbers.
 #[test]
-fn unmatched_quotes_are_rejected_in_repeat_and_random_modes() {
-    for mode in [FillMode::Repeat, FillMode::Random] {
-        let pattern = FillPattern::Text { text: r#"Boston "New York"#.into(), mode, each: 1, sequence: 1, size: 3 };
-        assert_eq!(generate(&pattern, 0, 1).err(), Some(FillError::UnclosedQuote));
+fn text_items_match_origin_cases() {
+    let cases: Vec<(String, Vec<String>)> = serde_json::from_str(include_str!("origin_text_items.json")).unwrap();
+    assert!(cases.len() > 1000);
+    let mut bad = Vec::new();
+    for (text, want) in &cases {
+        let mut got = text_items(text);
+        while got.last().is_some_and(String::is_empty) {
+            got.pop();
+        }
+        let same = |g: &String, w: &String| match item_number(g) {
+            Some(x) if x.is_nan() => w.is_empty(),
+            // Origin's dump gives 17 digits, so the number reads back exactly or one step away.
+            Some(x) => w.parse::<f64>().is_ok_and(|w| (w - x).abs() <= x.abs() * f64::EPSILON),
+            None => g == w,
+        };
+        if got.len() != want.len() || !got.iter().zip(want).all(|(g, w)| same(g, w)) {
+            bad.push(format!("{text:?}: {got:?}, Origin {want:?}"));
+        }
     }
+    assert!(bad.is_empty(), "{} differ:\n{}", bad.len(), bad.join("\n"));
 }
 
 #[test]
@@ -162,6 +199,10 @@ fn a_fill_writes_from_the_first_row_and_keeps_the_rows_below() {
         inc: 1.0,
         unit: DateUnit::Day,
         mode: FillMode::Repeat,
+        each: 1,
+        sequence: 1,
+        size: 0,
+        format: None,
     };
     p.fill_pattern(d, &dp, 1).unwrap();
     assert!(matches!(p.column(d).unwrap().format, NumberFormat::Date(_)));
@@ -208,4 +249,46 @@ fn quick_fills_cover_every_row_of_the_sheet() {
     let big = QuickFill::Uniform.values(20_000, 12);
     let mean = big.iter().sum::<f64>() / big.len() as f64;
     assert!((mean - 0.5).abs() < 0.01, "mean {mean}");
+}
+
+#[test]
+fn dates_repeat_and_draw_a_set_of_the_asked_size_as_origin() {
+    // Origin (patternD, run 2026-12-14, re-workspace/scratch/t74-windows/patternD.out.txt): 2026-01-01 to 01-03 by a
+    // day with each value twice and the run twice wrote 12 rows (1 1 2 2 3 3, again); a random set of size 4
+    // wrote 4 rows; a time fill 0 to 0.1 by an hour with each value twice wrote 0 0 1/24 1/24 2/24 2/24.
+    let date = |mode, each, sequence, size| FillPattern::Dates {
+        time: false,
+        from: 2461041.0,
+        to: 2461043.0,
+        inc: 1.0,
+        unit: DateUnit::Day,
+        mode,
+        each,
+        sequence,
+        size,
+        format: None,
+    };
+    assert_eq!(
+        numbers(&date(FillMode::Repeat, 2, 2, 0)),
+        [
+            2461041.0, 2461041.0, 2461042.0, 2461042.0, 2461043.0, 2461043.0, 2461041.0, 2461041.0, 2461042.0,
+            2461042.0, 2461043.0, 2461043.0
+        ]
+    );
+    assert_eq!(numbers(&date(FillMode::Random, 1, 1, 4)).len(), 4);
+    let time = FillPattern::Dates {
+        time: true,
+        from: 0.0,
+        to: 0.1,
+        inc: 1.0,
+        unit: DateUnit::Hour,
+        mode: FillMode::Repeat,
+        each: 2,
+        sequence: 1,
+        size: 0,
+        format: None,
+    };
+    let v = numbers(&time);
+    assert_eq!(v.len(), 6);
+    assert!((v[2] - 1.0 / 24.0).abs() < 1e-12 && (v[5] - 2.0 / 24.0).abs() < 1e-12, "{v:?}");
 }

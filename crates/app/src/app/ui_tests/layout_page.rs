@@ -30,9 +30,20 @@ fn a_layout_page_is_made_and_shows_an_added_graph() {
     settle(&mut h);
     assert!(h.state().layout_add_graph.is_some());
     click(&mut h, "OK");
+    assert!(h.state().layouts[&id].placing.is_some(), "it waits for a click on the page");
+    assert!(project(&h).layout(id).unwrap().items.is_empty());
+    let screen = h.state().layouts[&id].page_on_screen.expect("the page was drawn");
+    let at = screen.min + egui::vec2(0.3 * screen.width(), 0.4 * screen.height());
+    click_at(&mut h, at);
     let page = project(&h).layout(id).unwrap().clone();
     assert_eq!(page.graphs().collect::<Vec<_>>(), [graph]);
     assert_eq!(h.state().doc.undo_label(), Some("Add graph to layout"));
+    // 120 pt wide with the graph page's shape, centred where the click was.
+    let g = project(&h).graph(graph).unwrap().page.clone();
+    let it = page.items[0].clone();
+    assert!((it.w * page.width_pt - 120.0).abs() < 1e-6, "{it:?}");
+    assert!((it.h * page.height_pt - 120.0 * g.height_pt / g.width_pt).abs() < 1e-6, "{it:?}");
+    assert!((it.x + it.w / 2.0 - 0.3).abs() < 0.01 && (it.y + it.h / 2.0 - 0.4).abs() < 0.01, "{it:?}");
     // The page draws the picture (a texture for the graph) without trouble.
     settle(&mut h);
     assert!(h.state().layouts.contains_key(&id), "the layout window was drawn");
@@ -54,7 +65,8 @@ fn layout_items_are_moved_resized_and_deleted_with_the_mouse() {
     h.state_mut().doc.apply("Layout", |p| {
         let g = p.add_graph(argos_core::template::Template::Line);
         id = p.add_layout();
-        p.layout_mut(id).unwrap().add_graph(g, 4.0 / 3.0);
+        let graph = argos_core::layout_page::LayoutContent::Graph { graph: g };
+        p.layout_mut(id).unwrap().add_at(graph, (0.04, 0.04, 0.4, 0.4));
     });
     settle(&mut h);
     h.state_mut().focus(id);
@@ -95,7 +107,8 @@ fn a_layout_page_is_exported_as_a_picture_file() {
     let mut p = argos_core::Project::new();
     let g = p.add_graph(argos_core::template::Template::Line);
     let id = p.add_layout();
-    p.layout_mut(id).unwrap().add_graph(g, 4.0 / 3.0);
+    let graph = argos_core::layout_page::LayoutContent::Graph { graph: g };
+    p.layout_mut(id).unwrap().add_at(graph, (0.04, 0.04, 0.4, 0.4));
     let dir = std::env::temp_dir().join(format!("argos-layout-export-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let written = crate::layout_view::write_layout_image(&p, id, &dir.join("page")).unwrap();
@@ -126,14 +139,26 @@ fn layout_page_properties_turn_the_page_to_a4_portrait_in_one_undo_step() {
     assert!(matches!(action, Action::LayoutPageSetup { layout } if layout == id), "{action:?}");
     h.state_mut().apply(action, &ctx);
     settle(&mut h);
+    h.state_mut().doc.apply("Graph", |p| {
+        let graph = p.add_graph(argos_core::template::Template::Line);
+        let l = p.layout_mut(id).unwrap();
+        l.add_at(argos_core::layout_page::LayoutContent::Graph { graph }, (0.25, 0.25, 0.5, 0.5));
+    });
     let d = h.state_mut().layout_page_setup.as_mut().expect("the Page Setup window is open");
-    d.pick_preset("A4");
-    d.set_landscape(false);
+    (d.width_pt, d.height_pt) = (595.28, 841.89);
     settle(&mut h);
+    // The other tabs show Origin's controls; what Argos cannot do is greyed.
+    click(&mut h, "Miscellaneous");
+    click(&mut h, "Display");
+    click(&mut h, "Print/Dimensions");
     click(&mut h, "OK");
     assert!(h.state().layout_page_setup.is_none(), "OK closes the window");
     let l = project(&h).layout(id).unwrap();
     assert_eq!((l.width_pt, l.height_pt), (595.28, 841.89));
+    // The graph keeps its size in points and its corner's fractions of the page.
+    let it = l.items[0].clone();
+    assert!((it.w * l.width_pt - 384.0).abs() < 1e-9 && (it.h * l.height_pt - 288.0).abs() < 1e-9, "{it:?}");
+    assert_eq!((it.x, it.y), (0.25, 0.25));
     assert_eq!(h.state().doc.undo_label(), Some("Layout page properties"));
 }
 
@@ -151,8 +176,16 @@ fn add_worksheet_puts_a_sheet_picture_on_the_layout_page() {
     let d = h.state().layout_add_graph.as_ref().expect("the Add Worksheet window is open");
     assert!(d.sheets && d.choices[0].1.starts_with('['), "{:?}", d.choices[0].1);
     click(&mut h, "OK");
+    settle(&mut h);
+    // A drag gives the worksheet the dragged rectangle.
+    let screen = h.state().layouts[&id].page_on_screen.expect("the page was drawn");
+    let at = |fx: f32, fy: f32| screen.min + egui::vec2(fx * screen.width(), fy * screen.height());
+    drag(&mut h, at(0.1, 0.1), at(0.6, 0.4));
     let page = project(&h).layout(id).unwrap().clone();
     assert_eq!(page.items.len(), 1);
+    let it = page.items[0].clone();
+    assert!((it.x - 0.1).abs() < 0.01 && (it.y - 0.1).abs() < 0.01, "{it:?}");
+    assert!((it.w - 0.5).abs() < 0.01 && (it.h - 0.3).abs() < 0.01, "{it:?}");
     assert_eq!(page.items[0].content, argos_core::layout_page::LayoutContent::Sheet { book, sheet: 0 });
     assert_eq!(h.state().doc.undo_label(), Some("Add worksheet to layout"));
     settle(&mut h);
@@ -173,9 +206,17 @@ fn layout_text_is_added_and_a_double_click_edits_it() {
     settle(&mut h);
     click(&mut h, "OK");
     assert!(h.state().layout_text.is_none());
+    settle(&mut h);
+    let screen = h.state().layouts[&id].page_on_screen.expect("the page was drawn");
+    let point = screen.min + egui::vec2(0.3 * screen.width(), 0.5 * screen.height());
+    click_at(&mut h, point);
     assert_eq!(h.state().doc.undo_label(), Some("Add text to layout"));
     let first = project(&h).layout(id).unwrap().items[0].clone();
-    assert_eq!(first.content, LayoutContent::Text { text: "Figure 1".into(), size: 18 });
+    assert_eq!(first.content, LayoutContent::Text { text: "Figure 1".into(), size: 22 });
+    // The letters start at the point, a margin of 0.3 size inside the box, and the line is centred.
+    let page = project(&h).layout(id).unwrap().clone();
+    assert!((first.x + 6.6 / page.width_pt - 0.3).abs() < 0.01, "{first:?}");
+    assert!((first.y + first.h / 2.0 - 0.5).abs() < 0.01, "{first:?}");
     // A double-click on it opens it again; a bigger size makes its box bigger, the corner stays.
     settle(&mut h);
     let page = h.state().layouts[&id].page_on_screen.expect("the page was drawn");
@@ -248,4 +289,121 @@ fn a_drawn_rectangle_is_added_and_a_double_click_sets_its_colour() {
     let arrow = project(&h).layout(id).unwrap().items[1].content.clone();
     assert!(matches!(arrow, LayoutContent::Shape { shape: LayoutShape::HLine, arrow: true, .. }), "{arrow:?}");
     let _ = ctx;
+}
+
+#[test]
+fn the_pages_right_click_menu_adds_text_there_and_rotates_the_page() {
+    let mut h = start(vec![]);
+    menu_path(&mut h, &["File", "New", "Layout"]);
+    let id = project(&h).layouts().next().unwrap().id;
+    let screen = h.state().layouts[&id].page_on_screen.expect("the page was drawn");
+    let point = screen.min + egui::vec2(0.5 * screen.width(), 0.5 * screen.height());
+    right_click_at(&mut h, point);
+    click(&mut h, "Add Text...");
+    h.state_mut().layout_text.as_mut().expect("the Add Text window is open").text = "Here".into();
+    settle(&mut h);
+    click(&mut h, "OK");
+    let page = project(&h).layout(id).unwrap().clone();
+    let it = page.items[0].clone();
+    assert!((it.y + it.h / 2.0 - 0.5).abs() < 0.01 && (it.x + 6.6 / page.width_pt - 0.5).abs() < 0.01, "{it:?}");
+    // Off the page: Rotate Page. A graph on the page keeps its shape, scaled by the ratio of the
+    // page widths (576 / 768), as in Origin.
+    h.state_mut().doc.apply("Graph", |p| {
+        let graph = p.add_graph(argos_core::template::Template::Line);
+        let l = p.layout_mut(id).unwrap();
+        let rect = l.click_rect((0.2, 0.2), Some(4.0 / 3.0));
+        l.add_at(argos_core::layout_page::LayoutContent::Graph { graph }, rect);
+    });
+    settle(&mut h);
+    h.state_mut().focus(id);
+    settle(&mut h);
+    let outside = egui::pos2(screen.left() - 4.0, screen.center().y);
+    right_click_at(&mut h, outside);
+    click(&mut h, "Rotate Page");
+    let page = project(&h).layout(id).unwrap();
+    assert_eq!((page.width_pt, page.height_pt), (576.0, 768.0));
+    assert_eq!(h.state().doc.undo_label(), Some("Rotate layout page"));
+    let g = page.items[1].clone();
+    let size = (g.w * page.width_pt, g.h * page.height_pt);
+    assert!((size.0 - 90.0).abs() < 1e-9 && (size.1 - 67.5).abs() < 1e-9, "{size:?}");
+}
+
+/// A right-click that did not end in the page menu's Add Text... does not place the text of the menu
+/// bar's Add Text..., which waits for a click.
+#[test]
+fn the_menu_bars_add_text_waits_for_a_click_after_a_right_click() {
+    let mut h = start(vec![]);
+    menu_path(&mut h, &["File", "New", "Layout"]);
+    let id = project(&h).layouts().next().unwrap().id;
+    let screen = h.state().layouts[&id].page_on_screen.expect("the page was drawn");
+    let add = |h: &mut Harness<'static, ArgosApp>| {
+        menu_path(h, &["Layout", "Add Text..."]);
+        h.state_mut().layout_text.as_mut().expect("the Add Text window is open").text = "Here".into();
+        settle(h);
+        click(h, "OK");
+        assert!(h.state().layouts[&id].placing.is_some(), "it waits for a click");
+    };
+    // The page menu is closed with Esc.
+    right_click_at(&mut h, screen.center());
+    h.key_press(egui::Key::Escape);
+    settle(&mut h);
+    add(&mut h);
+    assert!(project(&h).layout(id).unwrap().items.is_empty());
+    // A right-click on an object opens no menu.
+    h.key_press(egui::Key::Escape);
+    settle(&mut h);
+    menu_path(&mut h, &["Layout", "Add Rectangle"]);
+    right_click_at(&mut h, screen.center());
+    add(&mut h);
+    assert_eq!(project(&h).layout(id).unwrap().items.len(), 1);
+}
+
+/// Holding the button still, or a jitter of the hand, places at the click's size; another button's
+/// drag places nothing.
+#[test]
+fn a_slow_click_places_an_object_at_its_click_size() {
+    let mut h = start(vec![]);
+    let ctx = h.ctx.clone();
+    if project(&h).workbooks().next().is_none() {
+        h.state_mut().doc.apply("Book", |p| {
+            p.add_workbook("Book1");
+        });
+        settle(&mut h);
+    }
+    menu_path(&mut h, &["File", "New", "Layout"]);
+    let id = project(&h).layouts().next().unwrap().id;
+    settle(&mut h);
+    let screen = h.state().layouts[&id].page_on_screen.expect("the page was drawn");
+    let at = screen.min + egui::vec2(0.4 * screen.width(), 0.4 * screen.height());
+    let button =
+        |pos, button, pressed| egui::Event::PointerButton { pos, button, pressed, modifiers: egui::Modifiers::NONE };
+    let action = menus::resolve(&menus::Cmd::LayoutAddSheet, &h.state().menu_context()).unwrap();
+    h.state_mut().apply(action, &ctx);
+    settle(&mut h);
+    click(&mut h, "OK");
+    // A drag with the right button.
+    pause(&mut h);
+    h.event(egui::Event::PointerMoved(at));
+    h.event(button(at, egui::PointerButton::Secondary, true));
+    h.step();
+    let far = at + egui::vec2(80.0, 60.0);
+    h.event(egui::Event::PointerMoved(far));
+    h.step();
+    h.event(button(far, egui::PointerButton::Secondary, false));
+    settle(&mut h);
+    assert!(project(&h).layout(id).unwrap().items.is_empty());
+    assert!(h.state().layouts[&id].placing.is_some());
+    // Held for 1.2 s, moving 3 points: egui calls this a drag.
+    pause(&mut h);
+    h.event(egui::Event::PointerMoved(at));
+    h.event(button(at, egui::PointerButton::Primary, true));
+    h.run_steps(60);
+    let near = at + egui::vec2(3.0, 2.0);
+    h.event(egui::Event::PointerMoved(near));
+    h.step();
+    h.event(button(near, egui::PointerButton::Primary, false));
+    settle(&mut h);
+    let page = project(&h).layout(id).unwrap().clone();
+    let it = page.items[0].clone();
+    assert!((it.w * page.width_pt - 120.0).abs() < 1e-6 && (it.h * page.height_pt - 120.0).abs() < 1e-6, "{it:?}");
 }

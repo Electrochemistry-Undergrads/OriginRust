@@ -753,21 +753,21 @@ fn draw_line_or_mapped(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry)
     }
 }
 
-/// Origin's waterfall mapping runs red-low to blue-high (graphing 13.17).
+/// Origin's waterfall mapping: the eight levels of [`SYMBOL_LEVELS`], red for the lowest (graphing 13.17).
 /// Keep the generic colour ramp unchanged for other plot types and scales.
 pub(crate) fn waterfall_color(t: f64) -> argos_core::Color {
-    map_color(1.0 - t)
+    symbol_level_color(t)
 }
 
 /// Waterfall Y:Color Mapping (graphing spec 13.17): the line is built exactly as the plain line (connect mode,
 /// axis breaks, missing data, symbol gaps); every straight piece of the resulting path is then coloured by the
-/// mean drawn Y value of its ends through the waterfall ramp, and runs of one colour are one path.
+/// drawn Y value of the point it starts at (measured in Origin), and runs of one colour are one path.
 fn draw_line_y_mapped(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry, wf: &crate::data::WaterfallColors) {
     draw_line_with(out, pd, geom, Some(wf));
 }
 
-/// Pushes the path `d` as runs of segments coloured by the mean Y (data units, without the curve's stack offset)
-/// of their ends.
+/// Pushes the path `d` as runs of segments coloured by the Y (data units, without the curve's stack offset) of
+/// their first point.
 fn push_y_mapped(
     out: &mut Vec<Item>,
     d: &str,
@@ -776,7 +776,8 @@ fn push_y_mapped(
     offset: f64,
     base: &Stroke,
 ) {
-    let value = |p: (f64, f64)| geom.page_to_data(p.0, p.1).1 - offset;
+    // The page and back loses the last bits: a value on a level bound belongs to the level above.
+    let value = |p: (f64, f64)| geom.page_to_data(p.0, p.1).1 - offset + 1e-9 * (wf.hi - wf.lo);
     for sub in crate::hit::subpaths(d) {
         let mut run: Option<(argos_core::Color, String)> = None;
         let mut flush = |run: &mut Option<(argos_core::Color, String)>| {
@@ -796,7 +797,7 @@ fn push_y_mapped(
             continue;
         }
         for w in sub.windows(2) {
-            let color = waterfall_color(wf.fraction((value(w[0]) + value(w[1])) / 2.0));
+            let color = waterfall_color(wf.fraction(value(w[0])));
             match &mut run {
                 Some((c, d)) if *c == color => line_to(d, w[1].0, w[1].1),
                 _ => {
@@ -1501,8 +1502,16 @@ fn draw_error_band(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
 pub(crate) const BUBBLE_MIN_PT: f64 = 2.0;
 pub(crate) const BUBBLE_MAX_PT: f64 = 20.0;
 
-/// The colour of a colour mapped symbol at `t` in 0..1: blue, cyan, green, yellow, red (a stand-in:
-/// Origin's default colour map was not measured).
+/// The levels of a new colour-mapped plot over the Z values `z`: see [`color_levels`]. `None` when there is no
+/// number.
+pub fn color_map_range(z: &[f64]) -> Option<(f64, f64)> {
+    let (lo, hi) =
+        z.iter().filter(|v| v.is_finite()).fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), &v| (a.min(v), b.max(v)));
+    lo.is_finite().then(|| color_levels(lo, hi))
+}
+
+/// The generic ramp at `t` in 0..1 (hexbin, parallel, sunburst, KDE and 3D colours; not colour-mapped
+/// symbols, see `symbol_level_color`): blue, cyan, green, yellow, red (a stand-in: not measured).
 pub(crate) fn map_color(t: f64) -> argos_core::Color {
     const STOPS: [(f64, f64, f64); 5] =
         [(0.0, 0.0, 255.0), (0.0, 255.0, 255.0), (0.0, 255.0, 0.0), (255.0, 255.0, 0.0), (255.0, 0.0, 0.0)];
@@ -1517,8 +1526,14 @@ pub(crate) fn map_color(t: f64) -> argos_core::Color {
     )
 }
 
-/// Origin 2016's colours of colour-mapped symbols (measured T80, graphing 27a): eight equal levels from the smallest to
-/// the largest Z, red for the lowest, then orange, yellow, yellow-green, green, cyan, azure and blue; a level holds
+/// The levels of a colour-mapped plot's colour map: Origin's rounded range of the smallest and largest Z, the same as
+/// a contour plot's (graphing 27c), equal values included.
+pub(crate) fn color_levels(lo: f64, hi: f64) -> (f64, f64) {
+    crate::field::auto_range(lo, hi)
+}
+
+/// Origin's colours of colour-mapped symbols (measured T80, graphing 27a): eight equal levels between the
+/// bounds of [`color_levels`], red for the lowest, then orange, yellow, yellow-green, green, cyan, azure and blue; a level holds
 /// its lower bound and the last one also the largest Z.
 pub(crate) const SYMBOL_LEVELS: [argos_core::Color; 8] = [
     argos_core::Color::rgb(0xFF, 0x00, 0x00),
@@ -1571,7 +1586,10 @@ impl<'a, 'p> VariedSymbols<'a, 'p> {
         Self {
             base: &pd.plot.symbol,
             size: pd.size_z.map(|z| (z, z_range(z, pd))),
-            color: pd.color_z.map(|z| (z, z_range(z, pd))),
+            color: pd.color_z.map(|z| {
+                let (lo, hi) = z_range(z, pd);
+                (z, color_levels(lo, hi))
+            }),
             pd,
         }
     }

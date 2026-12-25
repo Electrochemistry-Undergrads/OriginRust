@@ -4,11 +4,12 @@
 //! orthogonal-distance (errors-in-variables) fit with weights `1/sx^2` and `1/sy^2`. The solution is
 //! found with York's iteration (York 1966, in the form of York et al. 2004 without correlated
 //! errors); the standard errors are York's `sb = 1/sqrt(sum W u^2)`, `sa = sqrt(1/sum W + xbar^2
-//! sb^2)`, multiplied by `sqrt(S / (n - 2))` unless the scaling is switched off.
+//! sb^2)`, multiplied by `sqrt(S / (n - 2))` when that is above 1.
 //!
-//! Origin's own routine could not be driven by script (`docs/spec/fitting.md`, section 12), so
-//! this has been checked against the published York data and against the weighted straight-line
-//! fit for zero x errors, not against Origin.
+//! As measured in Origin's York routine (`docs/spec/fitting.md`, section 12; case suite `linxerr`):
+//! the variances behind the standard errors are multiplied by the reduced chi-square only when it
+//! is above 1, the covariance matrix always is, and the correlation coefficient reported is the
+//! plain (unweighted) one of x and y.
 
 use crate::dist::{f_upper_p, t_critical, t_two_sided_p};
 use crate::report::{Anova, FitError, FitReport, FitStatus, Parameter, Statistics};
@@ -17,13 +18,15 @@ use crate::rounding::{above, coefficient, mean_and_spread, rounding_ss};
 #[derive(Debug, Clone, PartialEq)]
 pub struct XErrOptions {
     pub confidence_level: f64,
-    /// Multiply the variances by the reduced chi-square (default, as the other fits).
-    pub scale_errors: bool,
+    /// Multiply the variances of the standard errors and limits by the reduced chi-square:
+    /// `Some(true)` always, `Some(false)` never. `None` (default) does what Origin does: only
+    /// when the reduced chi-square is above 1.
+    pub scale_errors: Option<bool>,
 }
 
 impl Default for XErrOptions {
     fn default() -> Self {
-        XErrOptions { confidence_level: 0.95, scale_errors: true }
+        XErrOptions { confidence_level: 0.95, scale_errors: None }
     }
 }
 
@@ -64,40 +67,18 @@ pub fn fit_linear_xerr(
     let psx: Vec<f64> = used.iter().map(|&i| sx[i]).collect();
     let psy: Vec<f64> = used.iter().map(|&i| sy[i]).collect();
 
-    // Start from the unweighted least-squares slope.
-    let (mx, my) = (px.iter().sum::<f64>() / n as f64, py.iter().sum::<f64>() / n as f64);
-    let sxx: f64 = px.iter().map(|v| (v - mx).powi(2)).sum();
-    if sxx == 0.0 {
+    let mx = px.iter().sum::<f64>() / n as f64;
+    if px.iter().map(|v| (v - mx).powi(2)).sum::<f64>() == 0.0 {
         return Err(FitError::Failed("all x values are equal, so the slope is not determined".into()));
     }
-    let mut b = px.iter().zip(&py).map(|(a, c)| (a - mx) * (c - my)).sum::<f64>() / sxx;
-    let mut converged = false;
+    let b = york_slope(&px, &py, &psx, &psy).ok_or_else(|| {
+        FitError::Failed(format!(
+            "the iteration for the slope did not converge in {MAX_STEPS} steps, so there is no line to report \
+             (Origin refuses this fit too); check the errors, or subtract a constant from x when its values are \
+             large compared with their spread"
+        ))
+    })?;
     let (mut w, mut beta) = (vec![0.0; n], vec![0.0; n]);
-    for _ in 0..500 {
-        for i in 0..n {
-            w[i] = 1.0 / (psy[i] * psy[i] + b * b * psx[i] * psx[i]);
-        }
-        let sw: f64 = w.iter().sum();
-        let xbar = (0..n).map(|i| w[i] * px[i]).sum::<f64>() / sw;
-        let ybar = (0..n).map(|i| w[i] * py[i]).sum::<f64>() / sw;
-        let (mut num, mut den) = (0.0, 0.0);
-        for i in 0..n {
-            let (u, v) = (px[i] - xbar, py[i] - ybar);
-            beta[i] = w[i] * (u * psy[i] * psy[i] + b * v * psx[i] * psx[i]);
-            num += w[i] * beta[i] * v;
-            den += w[i] * beta[i] * u;
-        }
-        if den == 0.0 {
-            return Err(FitError::Failed("the iteration for the slope broke down".into()));
-        }
-        let nb = num / den;
-        let done = (nb - b).abs() <= 1e-15 * nb.abs().max(1e-300);
-        b = nb;
-        if done {
-            converged = true;
-            break;
-        }
-    }
     // Final weights and sums at the converged slope.
     for i in 0..n {
         w[i] = 1.0 / (psy[i] * psy[i] + b * b * psx[i] * psx[i]);
@@ -127,7 +108,12 @@ pub fn fit_linear_xerr(
     let (a, b) = if s == 0.0 { (coefficient(a, noise, var_a), coefficient(b, noise, var_b)) } else { (a, b) };
     let dof = n - 2;
     let reduced = if dof > 0 { s / dof as f64 } else { f64::NAN };
-    let scale = if opts.scale_errors && dof > 0 { reduced } else { 1.0 };
+    let scale = match opts.scale_errors {
+        _ if dof == 0 => 1.0,
+        Some(true) => reduced,
+        Some(false) => 1.0,
+        None => reduced.max(1.0),
+    };
     let (se_a, se_b) = ((var_a * scale).sqrt(), (var_b * scale).sqrt());
     let r2 = if tss > 0.0 { 1.0 - s / tss } else { f64::NAN };
     let adj = if dof > 0 && tss > 0.0 { 1.0 - reduced / (tss / (n - 1) as f64) } else { f64::NAN };
@@ -137,9 +123,9 @@ pub fn fit_linear_xerr(
         Parameter {
             name: name.into(),
             value,
-            std_error: if dof > 0 { se } else { f64::NAN },
+            std_error: se,
             fixed: false,
-            t_value: if dof > 0 { t } else { f64::NAN },
+            t_value: t,
             prob_t: if dof > 0 { t_two_sided_p(t, dof) } else { f64::NAN },
             lcl: value - tcrit * se,
             ucl: value + tcrit * se,
@@ -150,11 +136,12 @@ pub fn fit_linear_xerr(
     if n < n_all {
         warnings.push(format!("{} point(s) with a missing value were left out", n_all - n));
     }
-    if !converged {
-        warnings.push("the iteration for the slope did not converge in 500 steps".into());
-    }
     if dof == 0 {
-        warnings.push("there are no degrees of freedom left; standard errors and probabilities are not defined".into());
+        warnings.push(
+            "there are no degrees of freedom left: the standard errors are those of the given errors alone, and \
+             probabilities and confidence limits are not defined"
+                .into(),
+        );
     }
     let anova = (dof > 0).then(|| {
         let model_ss = (tss - s).max(0.0);
@@ -190,17 +177,113 @@ pub fn fit_linear_xerr(
             reduced_chi_sqr: reduced,
             r_squared: r2,
             adj_r_squared: adj,
-            pearson_r: if r2 >= 0.0 { Some(b.signum() * r2.sqrt()) } else { None },
+            pearson_r: pearson(&px, &py),
             iterations: None,
         },
         anova,
-        covariance: vec![var_a * scale, cov_ab * scale, cov_ab * scale, var_b * scale],
+        // Origin always scales the covariance matrix, also when it does not scale the errors.
+        covariance: {
+            let s2 = if dof > 0 { reduced } else { 1.0 };
+            vec![var_a * s2, cov_ab * s2, cov_ab * s2, var_b * s2]
+        },
         confidence_level: opts.confidence_level,
         fitted,
         residuals,
         status: FitStatus::Exact,
         warnings,
+        damping: None,
     })
+}
+
+/// Iteration limit of Origin's York routine.
+const MAX_STEPS: usize = 500;
+/// The iteration stops when `|b' - b| / (|b'| + |b|)` is below this.
+const STEP_TOL: f64 = 1e-15;
+/// The correlation-like constant in the slope Origin's York routine starts from.
+const START_C: f64 = -0.5396;
+
+/// The slope the iteration starts from. With `wx = 1/sx^2`, `wy = 1/sy^2`,
+/// `lambda = sum wy^2 / sum wx^2` and `k = -0.5396 sqrt(lambda)`, it is the root
+/// `(d1 + sqrt(d1^2 - 4 d2 d3)) / (2 d2)` with `d1 = Syy - lambda Sxx`, `d2 = Sxy - k Sxx` and
+/// `d3 = k Syy - lambda Sxy` (the `S` are the unweighted sums of squares about the means). It matters:
+/// the sum of squares can have several minima, and the start decides which one is found. It is
+/// NaN when the square root does not exist, and the fit then fails, as Origin's does.
+///
+/// Origin refuses an error of zero; Argos accepts one (in x or in y), where the formula has no
+/// value, and starts from the least-squares slope of y on x.
+fn start_slope(x: &[f64], y: &[f64], sx: &[f64], sy: &[f64]) -> f64 {
+    let n = x.len() as f64;
+    let (mx, my) = (x.iter().sum::<f64>() / n, y.iter().sum::<f64>() / n);
+    let (mut xx, mut yy, mut xy) = (0.0, 0.0, 0.0);
+    for (&a, &c) in x.iter().zip(y) {
+        let (u, v) = (a - mx, c - my);
+        xx += u * u;
+        yy += v * v;
+        xy += u * v;
+    }
+    if sx.iter().chain(sy).any(|&e| e == 0.0) {
+        return xy / xx;
+    }
+    let squares = |s: &[f64]| s.iter().map(|e| 1.0 / (e * e)).fold(0.0, |sum, w| sum + w * w);
+    let lambda = (squares(sy) / (n - 1.0)) / (squares(sx) / (n - 1.0));
+    let k = lambda.sqrt() * START_C;
+    let (d1, d2, d3) = (yy - xx * lambda, xy - xx * k, yy * k - xy * lambda);
+    ((d1 * d1 - d2 * 4.0 * d3).sqrt() + d1) * 0.5 / d2
+}
+
+/// York's iteration for the slope as Origin's routine runs it, or `None` when it has not stopped
+/// after 500 steps. The order of the arithmetic is Origin's on purpose: the stopping test is at the
+/// level of rounding, so another order would refuse other data.
+fn york_slope(x: &[f64], y: &[f64], sx: &[f64], sy: &[f64]) -> Option<f64> {
+    let n = x.len();
+    let wx: Vec<f64> = sx.iter().map(|e| 1.0 / (e * e)).collect();
+    let wy: Vec<f64> = sy.iter().map(|e| 1.0 / (e * e)).collect();
+    let mut b = start_slope(x, y, sx, sy);
+    let mut w = vec![0.0; n];
+    for _ in 0..MAX_STEPS {
+        for i in 0..n {
+            w[i] = if sx[i] == 0.0 || sy[i] == 0.0 {
+                1.0 / (sy[i] * sy[i] + b * b * sx[i] * sx[i])
+            } else {
+                (wx[i] * wy[i]) / (wy[i] * (b * b) + wx[i])
+            };
+        }
+        let (mut xs, mut ys, mut sw) = (0.0, 0.0, 0.0);
+        for i in 0..n {
+            xs += x[i] * w[i];
+            ys += y[i] * w[i];
+            sw += w[i];
+        }
+        let (xbar, ybar) = (xs / sw, ys / sw);
+        let (mut num, mut den) = (0.0, 0.0);
+        for i in 0..n {
+            let (u, v) = (x[i] - xbar, y[i] - ybar);
+            let wb = w[i] * (((v * b) / wx[i] + u / wy[i]) * w[i]);
+            num += v * wb;
+            den += wb * u;
+        }
+        let next = num / den;
+        let done =
+            if next == 0.0 || b == 0.0 { next == b } else { ((next - b) / (next.abs() + b.abs())).abs() < STEP_TOL };
+        b = next;
+        if done {
+            return Some(b);
+        }
+    }
+    None
+}
+
+fn pearson(x: &[f64], y: &[f64]) -> Option<f64> {
+    let n = x.len() as f64;
+    let (mx, my) = (x.iter().sum::<f64>() / n, y.iter().sum::<f64>() / n);
+    let (mut xx, mut xy, mut yy) = (0.0, 0.0, 0.0);
+    for (&a, &b) in x.iter().zip(y) {
+        xx += (a - mx) * (a - mx);
+        xy += (a - mx) * (b - my);
+        yy += (b - my) * (b - my);
+    }
+    let r = xy / (xx * yy).sqrt();
+    r.is_finite().then_some(r)
 }
 
 #[cfg(test)]
@@ -208,6 +291,18 @@ mod tests {
     use super::*;
     use crate::linear::{LinearOptions, fit_linear};
     use crate::report::Weighting;
+
+    #[test]
+    fn two_points_keep_the_errors_of_the_given_errors_and_no_probabilities() {
+        // Origin's ocmath_linear_fit_xyerror_york2003 gives these standard errors.
+        let (x, y) = ([-4.834, -3.536], [5.5088, 3.6642]);
+        let (sx, sy) = ([0.00377, 0.00329], [0.00781, 0.00489]);
+        let r = fit_linear_xerr(&x, &y, &sx, &sy, &XErrOptions { confidence_level: 0.95, scale_errors: None }).unwrap();
+        let (a, b) = (r.param("Intercept").unwrap(), r.param("Slope").unwrap());
+        assert!((a.std_error - 0.036_062_722_358_8).abs() < 1e-8, "{}", a.std_error);
+        assert!((b.std_error - 0.008_967_050_846_6).abs() < 1e-8, "{}", b.std_error);
+        assert!(a.prob_t.is_nan() && a.lcl.is_nan() && a.ucl.is_nan());
+    }
 
     /// Pearson's data with York's weights (York 1966; York et al. 2004, Table 1): the slope is
     /// -0.4805 and the intercept 5.4799.
@@ -232,7 +327,8 @@ mod tests {
         let y: Vec<f64> = x.iter().map(|v| 2.0 + 0.5 * v + 0.3 * (3.0 * v).sin()).collect();
         let sy: Vec<f64> = x.iter().map(|v| 0.1 + 0.05 * v).collect();
         let sx = vec![0.0; x.len()];
-        let r = fit_linear_xerr(&x, &y, &sx, &sy, &XErrOptions::default()).unwrap();
+        let scaled = XErrOptions { scale_errors: Some(true), ..Default::default() };
+        let r = fit_linear_xerr(&x, &y, &sx, &sy, &scaled).unwrap();
         let lin =
             fit_linear(&x, &y, &LinearOptions { weighting: Weighting::Instrumental(sy.clone()), ..Default::default() })
                 .unwrap();
@@ -253,6 +349,18 @@ mod tests {
         let r = fit_linear_xerr(&x, &y, &sx, &sy, &XErrOptions::default()).unwrap();
         let plain = fit_linear(&x, &y, &LinearOptions::default()).unwrap();
         assert!(r.param("Slope").unwrap().value > plain.param("Slope").unwrap().value);
+    }
+
+    /// Plain York steps go round between slopes 1.0717 and 1.3394 here (the minimum of the sum of
+    /// squares is near 1.19), and Origin's routine returns -112: no line is reported.
+    #[test]
+    fn an_iteration_that_does_not_settle_is_refused() {
+        let x = [53.661383, 50.4005, 49.648502, 50.559009, 54.321668];
+        let y = [35.252954, 34.583819, 30.541403, 31.657196, 31.884578];
+        let sx = [0.7774, 0.4435, 0.5324, 0.2328, 0.7213];
+        let sy = [0.3333, 1.5843, 1.5742, 1.492, 0.0531];
+        let e = fit_linear_xerr(&x, &y, &sx, &sy, &XErrOptions::default()).unwrap_err();
+        assert!(e.to_string().contains("did not converge"), "{e}");
     }
 
     #[test]

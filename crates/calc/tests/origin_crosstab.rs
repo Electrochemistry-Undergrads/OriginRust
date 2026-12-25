@@ -10,20 +10,17 @@
 //!   kappa_3x3_c: 0.3748101833534989 against 0.3748092614658085, 2.46e-6; Pearson p of the numeric 2 x 2:
 //!   0.18883007800059, where the exact value, which Origin's own kappa p-value gives, is 0.18883007821588), so no
 //!   tighter bound is honest.
-//! - Fisher left and right tails: 1e-8 absolute. Origin's tails are NOT exact hypergeometric sums: against the
-//!   exact values they carry a relative noise of 1e-12 to 2.5e-9 (e.g. table 3,1,1,3: left 0.98571428574962
-//!   where the exact value is 0.98571428571428), so no tighter bound is honest.
-//! - Fisher two-sided, tables without a tied mirror table: 1e-8 absolute. Tables with a tied mirror (equal
-//!   exact probability): Origin sometimes includes the mirror and sometimes not, decided by its numerical noise
-//!   (25 of 44 include it, 19 do not; no rule reproduces it). Argos always includes the tie, so for these the
-//!   test accepts either value (with or without the mirror) and counts how often Argos's choice matches.
+//! - Fisher left, right and two-sided: 5e-9 absolute. Origin's values are not exact hypergeometric sums (table
+//!   3,1,1,3: left 0.98571428574962 where the exact value is 0.98571428571428); the largest distance from Argos's
+//!   sums over the 595 Fisher tables of suite `crosstab` is 3.7e-9.
+//! - A mirror table of exactly the same probability: Origin counts it in the two-sided value of some tables and
+//!   not of others, by its rounding. Argos always counts it; the tables where Origin does not are listed below.
 
 #[path = "fixtures/origin_crosstab.rs"]
 mod fixtures;
 
 use argos_calc::Crosstab;
 use fixtures::*;
-use statrs::function::gamma::ln_gamma;
 
 fn table(t: &[&[usize]]) -> Crosstab {
     Crosstab::new(t.iter().map(|r| r.to_vec()).collect()).unwrap()
@@ -38,45 +35,95 @@ fn abs(name: &str, what: &str, got: f64, want: f64, tol: f64) {
     assert!((got - want).abs() <= tol, "{name} {what}: got {got:e}, Origin {want:e}");
 }
 
-/// The exact hypergeometric probabilities of every table with the margins of `t`.
-fn pmf(t: &Crosstab) -> (Vec<f64>, usize) {
-    let u = |i: usize, j: usize| usize::try_from(t.counts[i][j]).expect("a count");
-    let (a, b, c) = (u(0, 0), u(0, 1), u(1, 0));
-    let (n, row1, col1) = (usize::try_from(t.total).expect("a total"), a + b, a + c);
-    let lo = col1.saturating_sub(n - row1);
-    let hi = row1.min(col1);
-    let lc = |n: usize, k: usize| ln_gamma(n as f64 + 1.0) - ln_gamma(k as f64 + 1.0) - ln_gamma((n - k) as f64 + 1.0);
-    let v = (lo..=hi).map(|k| (lc(row1, k) + lc(n - row1, col1 - k) - lc(n, col1)).exp()).collect();
-    (v, a - lo)
-}
+/// Tables of `FISHER` where Origin leaves the mirror table out of the two-sided value (a known difference,
+/// statistics.md 15.2).
+const MIRROR_LEFT_OUT: &[&str] = &[
+    "fisher_0",
+    "fisher_1",
+    "fisher_9",
+    "fisher_19",
+    "fisher_21",
+    "fisher_24",
+    "fisher_27",
+    "fisher_28",
+    "fisher_29",
+    "fisher_30",
+    "fisher_31",
+    "fisher_33",
+    "fisher_36",
+    "fisher_38",
+    "fisher_42",
+    "fisher_45",
+    "fisher_46",
+    "fisher_47",
+    "fisher_50",
+];
 
 #[test]
 fn fisher_matches_origin() {
     assert!(FISHER.len() >= 50);
-    let (mut tied, mut tied_same_as_argos) = (0, 0);
     for c in FISHER {
-        let t = table(c.table);
-        let f = t.fisher().unwrap();
-        abs(c.name, "left", f.p_less, c.left, 1e-8);
-        abs(c.name, "right", f.p_greater, c.right, 1e-8);
-        let (p, at) = pmf(&t);
-        let obs = p[at];
-        let with_ties: f64 = p.iter().filter(|x| **x <= obs * (1.0 + 1e-9)).sum();
-        let without_ties: f64 = p.iter().filter(|x| **x < obs * (1.0 - 1e-9)).sum::<f64>() + obs;
-        if (with_ties - without_ties).abs() < 1e-12 {
-            abs(c.name, "two-sided", f.p_two_sided, c.two_sided, 1e-8);
+        let f = table(c.table).fisher().unwrap();
+        abs(c.name, "left", f.p_less, c.left, 5e-9);
+        abs(c.name, "right", f.p_greater, c.right, 5e-9);
+        if MIRROR_LEFT_OUT.contains(&c.name) {
+            assert!(f.p_two_sided - c.two_sided > 1e-6, "{}: listed as a difference but agrees", c.name);
         } else {
-            tied += 1;
-            let ok = |v: f64| (v - c.two_sided).abs() <= 1e-8;
-            assert!(ok(with_ties) || ok(without_ties), "{}: Origin {:e} matches neither tie rule", c.name, c.two_sided);
-            if ok(f.p_two_sided) {
-                tied_same_as_argos += 1;
-            }
+            abs(c.name, "two-sided", f.p_two_sided, c.two_sided, 5e-9);
         }
     }
-    // Origin includes the tied mirror in 25 of 44 tied tables; Argos always does.
-    assert_eq!(tied, 44);
-    assert_eq!(tied_same_as_argos, 25);
+}
+
+/// The K of Origin's footnote "K cell(s) with expected count(s) less than 5" (0: no footnote), read from the
+/// report tree of 40 tables (26 of them random).
+const WARNINGS: &[(&[&[usize]], usize)] = &[
+    (&[&[5, 5], &[5, 5]], 0),
+    (&[&[6, 6], &[6, 6]], 0),
+    (&[&[20, 2], &[20, 2]], 0),
+    (&[&[4, 4], &[4, 4]], 6),
+    (&[&[2, 1], &[1, 2]], 9),
+    (&[&[2, 20], &[2, 20]], 9),
+    (&[&[20, 20], &[2, 2]], 3),
+    (&[&[2, 2], &[20, 20]], 3),
+    (&[&[1, 1, 1], &[9, 9, 9]], 4),
+    (&[&[9, 9, 9], &[1, 1, 1]], 4),
+    (&[&[1, 9], &[1, 9], &[1, 9], &[1, 9]], 15),
+    (&[&[3, 30], &[30, 30]], 0),
+    (&[&[30, 30], &[3, 30]], 0),
+    (&[&[1, 30], &[1, 30]], 9),
+    (&[&[10, 0, 1], &[8, 1, 5], &[9, 0, 8], &[3, 0, 1]], 4),
+    (&[&[1, 0, 4, 3, 0], &[6, 4, 0, 1, 5], &[5, 4, 0, 4, 4], &[3, 0, 1, 0, 4], &[6, 1, 2, 3, 1]], 18),
+    (&[&[26, 21, 5, 3], &[18, 18, 20, 6]], 0),
+    (&[&[22, 2], &[18, 1], &[19, 6], &[15, 21]], 0),
+    (&[&[9, 7, 5, 4], &[3, 12, 2, 11], &[12, 3, 1, 9], &[4, 8, 7, 5], &[11, 7, 4, 9]], 0),
+    (&[&[13, 5], &[24, 10]], 0),
+    (&[&[0, 10, 1, 12, 8], &[9, 12, 5, 5, 11], &[5, 9, 7, 9, 12]], 6),
+    (&[&[2, 3], &[5, 5], &[1, 0], &[5, 5], &[2, 5]], 15),
+    (&[&[12, 28, 21, 11], &[0, 30, 14, 11], &[5, 19, 3, 15], &[1, 6, 24, 9], &[4, 23, 7, 12]], 20),
+    (&[&[1, 3, 3, 4, 2], &[1, 6, 3, 6, 4], &[2, 5, 3, 2, 5], &[3, 1, 1, 0, 1], &[1, 1, 5, 1, 0]], 30),
+    (&[&[4, 0, 2], &[6, 8, 5], &[9, 9, 5], &[2, 11, 8], &[9, 10, 10]], 4),
+    (&[&[25, 17, 12, 12, 12], &[12, 3, 15, 20, 12]], 0),
+    (&[&[1, 3, 1], &[0, 2, 4]], 12),
+    (&[&[4, 1], &[4, 0]], 6),
+    (&[&[6, 1], &[4, 3], &[1, 5], &[2, 2]], 12),
+    (&[&[0, 6, 3, 3, 3], &[3, 2, 0, 1, 0], &[5, 2, 5, 2, 3], &[6, 5, 1, 4, 0]], 24),
+    (&[&[5, 4, 0, 6], &[4, 2, 5, 6], &[0, 5, 6, 2]], 15),
+    (&[&[12, 3, 8], &[8, 12, 8], &[5, 10, 3], &[9, 12, 12]], 0),
+    (&[&[11, 12, 3], &[3, 8, 7], &[5, 11, 0]], 0),
+    (&[&[4, 3, 11, 9], &[5, 7, 12, 11]], 5),
+    (&[&[1, 0, 1, 3], &[1, 2, 1, 3], &[4, 4, 6, 0], &[3, 5, 2, 6]], 20),
+    (&[&[12, 11], &[12, 3]], 0),
+    (&[&[12, 10, 5], &[1, 12, 11], &[6, 7, 6], &[11, 1, 11], &[2, 2, 2]], 4),
+    (&[&[28, 14, 25], &[20, 4, 19]], 0),
+    (&[&[4, 4, 1, 0], &[0, 6, 5, 5], &[0, 4, 5, 1], &[3, 6, 1, 6], &[6, 1, 0, 2]], 25),
+    (&[&[7, 24, 18, 10], &[8, 17, 13, 26], &[4, 1, 29, 23]], 0),
+];
+
+#[test]
+fn the_small_expected_count_footnote_counts_as_origin_does() {
+    for (t, k) in WARNINGS {
+        assert_eq!(table(t).small_expected_footnote_count(), *k, "{t:?}");
+    }
 }
 
 #[test]
@@ -107,9 +154,9 @@ fn numeric_two_by_two_report_matches_origin() {
     rel("num2x2", "linear association p", l.p, NUM2X2_LINEAR_P, 5e-6);
     assert_eq!(l.df, 1.0);
     let f = t.fisher().unwrap();
-    abs("num2x2", "left", f.p_less, NUM2X2_FISHER_LEFT, 1e-8);
-    abs("num2x2", "right", f.p_greater, NUM2X2_FISHER_RIGHT, 1e-8);
-    abs("num2x2", "two-sided", f.p_two_sided, NUM2X2_FISHER_TWO, 1e-8);
+    abs("num2x2", "left", f.p_less, NUM2X2_FISHER_LEFT, 5e-9);
+    abs("num2x2", "right", f.p_greater, NUM2X2_FISHER_RIGHT, 5e-9);
+    abs("num2x2", "two-sided", f.p_two_sided, NUM2X2_FISHER_TWO, 5e-9);
     let k = t.kappa(0.05).unwrap();
     rel("num2x2", "kappa", k.value, NUM2X2_KAPPA, 1e-12);
     rel("num2x2", "kappa se", k.se, NUM2X2_KAPPA_SE, 1e-12);

@@ -55,9 +55,16 @@ pub enum Outcome {
 
 /// Elsewhere than Windows (on macOS only for a sheet; a graph uses PDFKit): the PDF goes to the
 /// default printer with `lp` (paper size and orientation from the Page Setup; the margins are the
-/// printer's). A first step: no print dialog.
+/// printer's). `whole_paper` is for a graph, whose PDF is already the size of the paper
+/// (graphing.md 19.4). A first step: no print dialog.
 #[cfg(not(windows))]
-pub fn print_pdf(pdf: &[u8], setup: &PageSetup, page_pt: (f64, f64), title: &str) -> Result<(), String> {
+pub fn print_pdf(
+    pdf: &[u8],
+    setup: &PageSetup,
+    page_pt: (f64, f64),
+    title: &str,
+    whole_paper: bool,
+) -> Result<(), String> {
     use argos_core::page_setup::Orientation;
     let path = std::env::temp_dir().join(format!("argos-print-{}.pdf", std::process::id()));
     std::fs::write(&path, pdf).map_err(|e| e.to_string())?;
@@ -72,7 +79,8 @@ pub fn print_pdf(pdf: &[u8], setup: &PageSetup, page_pt: (f64, f64), title: &str
     let orientation =
         if setup.orientation_for(page_pt.0, page_pt.1) == Orientation::Landscape { "landscape" } else { "portrait" };
     let out = std::process::Command::new("lp")
-        .args(["-t", title, "-o", &format!("media={media}"), "-o", orientation, "-o", "fit-to-page"])
+        .args(["-t", title, "-o", &format!("media={media}"), "-o", orientation])
+        .args(lp_scaling(whole_paper))
         .arg(&path)
         .output()
         .map_err(|e| {
@@ -87,6 +95,13 @@ pub fn print_pdf(pdf: &[u8], setup: &PageSetup, page_pt: (f64, f64), title: &str
     let _ = std::fs::remove_file(&path);
     let out = out?;
     if out.status.success() { Ok(()) } else { Err(String::from_utf8_lossy(&out.stderr).trim().to_string()) }
+}
+
+/// How `lp` scales the PDF. A paper-sized page goes out as it is (as `argos print` does); a sheet
+/// or a layout page is fitted to the paper.
+#[cfg_attr(all(windows, not(test)), allow(dead_code))]
+fn lp_scaling(whole_paper: bool) -> &'static [&'static str] {
+    if whole_paper { &["-o", "print-scaling=none", "-o", "fit-to-page=Off"] } else { &["-o", "fit-to-page"] }
 }
 
 /// Printing to a named printer without a dialog; the only caller is the ignored test below, which
@@ -420,7 +435,12 @@ mod tests {
     #[test]
     fn a_wide_page_fills_the_width_between_the_margins() {
         let caps = a4_600dpi();
-        let setup = PageSetup { paper: Paper::A4, orientation: Orientation::Portrait, margins: Margins::all(36.0) };
+        let setup = PageSetup {
+            paper: Paper::A4,
+            orientation: Orientation::Portrait,
+            margins: Margins::all(36.0),
+            ..PageSetup::default()
+        };
         let r = device_rect(&caps, &setup, 6.4 * 72.0, 4.8 * 72.0).unwrap();
         // The margin is 0.5 in = 300 px from the sheet edge; the context starts at the offset.
         assert_eq!(r[0], 300 - caps.offset_x as i32);
@@ -459,10 +479,17 @@ mod tests {
             paper: Paper::Letter,
             orientation: Orientation::Landscape,
             margins: Margins { left: 72.0, top: 72.0, right: 72.0, bottom: 72.0 },
+            ..PageSetup::default()
         };
         // A 4:3 page: height limits, (8.5 - 2) in = 1950 px, width 2600 px, centred in 3300.
         let r = device_rect(&caps, &setup, 800.0, 600.0).unwrap();
         assert_eq!(r, [350, 300, 2950, 2250]);
+    }
+
+    #[test]
+    fn lp_prints_a_paper_sized_page_without_scaling() {
+        assert_eq!(lp_scaling(true), ["-o", "print-scaling=none", "-o", "fit-to-page=Off"]);
+        assert_eq!(lp_scaling(false), ["-o", "fit-to-page"]);
     }
 
     #[test]

@@ -5,7 +5,7 @@ use argos_calc::freq::BinSize;
 use argos_calc::histogram::{MAX_BINS, bins};
 use argos_core::Project;
 use argos_core::distribution_look::{DistributionCurve, HistHeight, HistScale, HistogramCurve, share_histogram_axes};
-use argos_core::graph::{HistogramStyle, Layer};
+use argos_core::graph::{Graph, HistogramStyle, Layer, Plot, StatPlot};
 use argos_core::graph_style::RidgeBandwidth;
 use eframe::egui::{self, DragValue};
 
@@ -64,8 +64,8 @@ enum Binning {
 
 /// The Data tab: what the bars' heights stand for and how the values are binned. The height and the scale of
 /// the bins are one for all histograms of the layer; the bins are the plot's.
-pub fn data_tab(ui: &mut egui::Ui, layer: &mut Layer, p: usize, project: &Project) {
-    let Some(plot) = layer.plots.get(p) else { return };
+pub fn data_tab(ui: &mut egui::Ui, graph: &mut Graph, l: usize, p: usize, project: &Project) {
+    let Some(plot) = graph.layers.get(l).and_then(|layer| layer.plots.get(p)) else { return };
     let values = project.shown_values(plot.y);
     let mut style = plot.hist;
     let before = style;
@@ -134,8 +134,19 @@ pub fn data_tab(ui: &mut egui::Ui, layer: &mut Layer, p: usize, project: &Projec
         if style.scale != before.scale {
             style.bin_size = None;
         }
+        let y = plot.y;
+        let layer = &mut graph.layers[l];
         layer.plots[p].hist = HistogramStyle { scale: before.scale, ..style };
         share_histogram_axes(layer, style.height, style.scale);
+        // The cumulative curve of Histogram + Probabilities counts in the same bins.
+        for other in &mut graph.layers {
+            let same = |q: &Plot| q.stat == Some(StatPlot::HistogramCumulative) && q.y == y;
+            if let Some(i) = other.plots.iter().position(same) {
+                let scale = other.plots[i].hist.scale;
+                other.plots[i].hist = HistogramStyle { scale, gap_pct: other.plots[i].hist.gap_pct, ..style };
+                share_histogram_axes(other, style.height, style.scale);
+            }
+        }
     }
 }
 

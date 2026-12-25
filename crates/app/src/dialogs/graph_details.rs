@@ -463,7 +463,7 @@ pub fn dialog_body(
                         super::kde2d::details_tab(ui, layer, p, data, kde2d_draft);
                     }
                     Node::Plot(l, p) if *tab == DetailTab::HistogramData => {
-                        super::details_hist::data_tab(ui, &mut graph.layers[l], p, project);
+                        super::details_hist::data_tab(ui, graph, l, p, project);
                     }
                     Node::Plot(l, p) if *tab == DetailTab::HistogramCurve => {
                         super::details_hist::distribution_tab(ui, &mut graph.layers[l], p, project);

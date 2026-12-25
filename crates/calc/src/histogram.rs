@@ -49,8 +49,8 @@ impl Bins {
 pub fn bins(values: &[f64], log_base: Option<f64>, size: BinSize, min: Option<f64>, max: Option<f64>) -> Option<Bins> {
     let to = |v: f64| match log_base {
         None => v,
-        Some(b) if b == 10.0 => v.log10(),
-        Some(b) if b == 2.0 => v.log2(),
+        Some(10.0) => v.log10(),
+        Some(2.0) => v.log2(),
         Some(b) => v.ln() / b.ln(),
     };
     let t: Vec<f64> =

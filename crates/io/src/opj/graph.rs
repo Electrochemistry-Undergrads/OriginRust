@@ -758,11 +758,21 @@ const INCREMENT_LINE: u8 = 0x01;
 const INCREMENT_SHAPE: u8 = 0x04;
 const INCREMENT_SYMBOL: u8 = 0x40;
 
-/// What Origin draws for the members of a plot group, which the records do not hold: a file keeps
-/// what the group started from (often the same values, or leftovers, in every record) and Origin
-/// steps through its lists as it draws (opj-format.md 10.9). A list does not always start at the
-/// first member's value. Colours of a group without symbols that start at black and differ from each
-/// other in every record are kept: they are what Origin drew, from a colour list of the group's own.
+/// Whether the members of a group hold colours of their own, which Origin draws (a file saved after
+/// the colours were set in Origin's window, or from a colour list of the group's own): a member after
+/// the first holds an RGB colour, or two or more members hold something else than the values a plot
+/// command leaves (`defaults`, list positions, or "automatic"). One member alone with a list colour
+/// is a `set` on that plot, which the group's list overrides (opj-format.md 10.9).
+fn own_colors(codes: &[Option<[u8; 4]>], defaults: &[u8]) -> bool {
+    let rgb = |c: &Option<[u8; 4]>| c.is_some_and(|c| c[3] == 1);
+    let own = |c: &Option<[u8; 4]>| rgb(c) || c.is_some_and(|c| c[3] == 0 && !defaults.contains(&c[0]));
+    codes.iter().skip(1).any(rgb) || codes.iter().filter(|c| own(c)).count() >= 2
+}
+
+/// What Origin draws for the members of a plot group where the records hold only what the group
+/// started from: a file saved by a script keeps the same values, or one changed value, in every
+/// record and Origin steps through its lists as it draws (opj-format.md 10.9). A list does not
+/// always start at the first member's value. Members with colours of their own keep them.
 fn increment_groups(plots: &mut [Plot], records: &[(usize, &WinColumn)]) {
     let mut ids: Vec<u32> = plots.iter().filter_map(|p| p.group).collect();
     ids.sort_unstable();
@@ -790,15 +800,24 @@ fn increment_groups(plots: &mut [Plot], records: &[(usize, &WinColumn)]) {
         } else {
             &[(CURVE_LINE_COLOR_AT, INCREMENT_SYMBOL), (CURVE_PLOT_LINE_COLOR_AT, INCREMENT_LINE)]
         };
+        let codes_at = |at: usize| -> Vec<Option<[u8; 4]>> {
+            members.iter().map(|(_, r)| r.record.get(at..at + 4).and_then(|c| c.try_into().ok())).collect()
+        };
+        // a column starts with red (list position 1) or black, a line or a symbol with black
+        let defaults: &[u8] = if barred { &[0, 1] } else { &[0] };
+        let own = slots.iter().any(|&(at, _)| own_colors(&codes_at(at), defaults));
+        // The multiple-Y templates (both colour lists, no shapes) keep list colours that differ from
+        // member to member and are not drawn: Origin steps from the first one.
+        let both = INCREMENT_LINE | INCREMENT_SYMBOL;
+        let template = kind == PlotKind::LineSymbol
+            && !shapes_step
+            && flags & both == both
+            && !slots.iter().any(|&(at, _)| codes_at(at).iter().skip(1).any(|c| c.is_some_and(|c| c[3] == 1)));
+        let keep = own && !template;
         for &(at, bit) in slots {
-            let codes: Vec<Option<[u8; 4]>> =
-                members.iter().map(|(_, r)| r.record.get(at..at + 4).and_then(|c| c.try_into().ok())).collect();
+            let codes = codes_at(at);
             let listed = |c: &Option<[u8; 4]>| c.filter(|c| c[3] == 0).map(|c| c[0]);
-            let distinct = codes.iter().enumerate().all(|(k, c)| listed(c).is_some() && !codes[..k].contains(c));
-            // Only a plot without symbols keeps them: the line and symbol groups of the multi-Y
-            // templates hold different leftovers that Origin does not draw.
-            let drawn = distinct && !kind.has_symbols() && listed(&codes[0]) == Some(0);
-            if flags & bit == 0 || drawn {
+            if flags & bit == 0 || keep {
                 continue;
             }
             // Where the list starts, or the one colour that every member takes. An RGB colour has no
@@ -823,8 +842,10 @@ fn increment_groups(plots: &mut [Plot], records: &[(usize, &WinColumn)]) {
                 }
             }
         }
-        // The shapes step through the increment list from its start, whatever the first record holds.
-        if !barred && shapes_step && u8_at(first, CURVE_SHAPE_AT) > 0 {
+        // The shapes step through the increment list from its start, whatever the first record holds,
+        // unless more than one member was given a shape (a plot command leaves squares, shape 1).
+        let own_shapes = members.iter().filter(|(_, r)| u8_at(&r.record, CURVE_SHAPE_AT) > 1).count() >= 2;
+        if !barred && shapes_step && !own_shapes && u8_at(first, CURVE_SHAPE_AT) > 0 {
             for (k, &(p, _)) in members.iter().enumerate() {
                 plots[p].symbol.shape = SymbolShape::INCREMENT[k % SymbolShape::INCREMENT.len()];
             }
@@ -2427,7 +2448,7 @@ mod tests {
         assert_eq!(plots[1].symbol.color, r);
     }
 
-    /// A saved group holds what it started from, not what Origin draws: the lists named by the
+    /// A group saved by a script holds what it started from, not what Origin draws: the lists named by the
     /// first curve's increment byte step on as Origin's pictures of these records show.
     #[test]
     fn a_group_steps_on_as_origin_draws_it() {
@@ -2452,7 +2473,8 @@ mod tests {
                 let chosen = if group == 0x29 { first } else { auto };
                 c.record[CURVE_GROUP_AT] = group;
                 c.record[CURVE_INCREMENT_AT] = flags;
-                c.record[CURVE_SHAPE_AT] = 3;
+                // a shape chosen for the first member; the others hold the square of the plot command
+                c.record[CURVE_SHAPE_AT] = if group == 0x29 { 3 } else { 1 };
                 c.record[CURVE_LINE_COLOR_AT..CURVE_LINE_COLOR_AT + 4].copy_from_slice(&chosen);
                 // the line of a plot nobody coloured holds black, the first list position
                 let line = if chosen == auto { [0; 4] } else { chosen };
@@ -2470,9 +2492,62 @@ mod tests {
             if flags & INCREMENT_SHAPE != 0 {
                 assert_eq!(shapes, SymbolShape::INCREMENT[..3]);
             } else {
-                assert_eq!(shapes, [SymbolShape::TriangleUp; 3]);
+                assert_eq!(shapes, [SymbolShape::TriangleUp, SymbolShape::Square, SymbolShape::Square]);
             }
         }
+    }
+
+    /// A project saved after colours were set in Origin's window: the records hold what is drawn, and
+    /// the increment byte still names the lists (two columns of a CV figure: steel blue and grey).
+    #[test]
+    fn a_group_with_colours_of_its_own_keeps_them() {
+        let (blue, grey) = ([93, 130, 179, 1], [148, 149, 130, 1]);
+        let (red, green, navy) = ([1, 0, 0, 0], [2, 0, 0, 0], [9, 0, 0, 0]);
+        // (plot type, field, what the two or three records hold)
+        for (plot_type, at, codes) in [
+            (203, CURVE_FILL_AT, vec![blue, grey]),
+            (203, CURVE_FILL_AT, vec![blue, blue]),
+            (203, CURVE_FILL_AT, vec![red, green, navy]),
+            (201, CURVE_LINE_COLOR_AT, vec![red, navy, green]),
+            (202, CURVE_LINE_COLOR_AT, vec![blue, grey]),
+            (200, CURVE_PLOT_LINE_COLOR_AT, vec![navy, green, red]),
+        ] {
+            let mut w = window();
+            w.layers[0].columns = (0..codes.len())
+                .map(|k| {
+                    let mut c = curve(2, 1, plot_type, [0xF7, 0xFF, 0xFF, 0xFF]);
+                    c.record[CURVE_GROUP_AT] = if k == 0 { 0x29 } else { 0x19 };
+                    c.record[CURVE_INCREMENT_AT] = if plot_type == 201 { 0x40 } else { 0x45 };
+                    c.record[at..at + 4].copy_from_slice(&codes[k]);
+                    c
+                })
+                .collect();
+            let g = build(&w, &ids(), &mut Vec::new());
+            for (plot, code) in g.layers[0].plots.iter().zip(&codes) {
+                let drawn = match at {
+                    CURVE_PLOT_LINE_COLOR_AT => plot.line.color,
+                    _ => plot.symbol.color,
+                };
+                assert_eq!(Some(drawn), color_code(code, 0), "type {plot_type}");
+            }
+        }
+    }
+
+    /// Shapes given to the members one by one stay; the list would draw square, circle, triangle.
+    #[test]
+    fn a_group_with_shapes_of_its_own_keeps_them() {
+        let mut w = window();
+        let rec = |flags: u8, shape: u8| {
+            let mut c = curve(2, 1, 202, [0, 0, 0, 0]);
+            c.record[CURVE_GROUP_AT] = flags;
+            c.record[CURVE_INCREMENT_AT] = 0x06;
+            c.record[CURVE_SHAPE_AT] = shape;
+            c
+        };
+        w.layers[0].columns = vec![rec(0x29, 6), rec(0x19, 1), rec(0x19, 10)];
+        let g = build(&w, &ids(), &mut Vec::new());
+        let codes: Vec<u8> = g.layers[0].plots.iter().map(|p| p.symbol.shape.origin_code()).collect();
+        assert_eq!(codes, [6, 1, 10]);
     }
 
     /// The 17th member of a group is a square again: Origin's increment list has 16 shapes.

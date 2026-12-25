@@ -621,11 +621,12 @@ for a record that says "automatic". (13.13: in a file Argos wrote, Origin ignore
 list; that is about what Origin draws from a file it did not write, not about what a saved file holds.) The model
 keeps the group as `Plot::group` (a number, equal for the members of one group in a layer), the reader sets
 the members' colours as just described, and the writer writes a run of neighbouring plots with the same group number as
-a group again. **A file saved by a script keeps what the group started from** (batch of 87 graphs: every member
+a group again. **A file saved by a script keeps what the group started from** (batch of 87 graphs; this holds for
+script-saved files only, see "Colours of its own" below: every member
 of a line-and-symbol group holds black and the shape "square" while Origin draws black, red, green, blue and square,
 circle, up and down triangle; drawing before saving changed nothing). Which lists step on is in byte `0x1B` of the
 first member's record: `0x01` line colour, `0x40` symbol colour, `0x04` symbol shape (for columns and bars, whose byte
-`0x1A` is `0x0F`, the fill colour). This reproduces every grouped graph looked at: templates line (`0x01`: colours on
+`0x1A` was `0x0F` in these files, the fill colour). This reproduces the script-made grouped graphs looked at: templates line (`0x01`: colours on
 lines, black squares on a scatter), linesymb and scatter (`0x45`), origin, 3Ys and 4Ys (`0x41`: squares only),
 doubley (`0x00`: nothing steps), PAN4 (`0x01`: coloured lines, black squares), column, bar and stacked (`0x04`).
 **Where a list starts** is not the first member's value in every group (measured 2026-12-25 on graphs made with
@@ -643,9 +644,23 @@ A list that would start at an RGB colour starts at black (3Ys and columns). A ch
 `-cf`, `-cl` on columns or scatter where the table starts from black or from the fill, changed nothing in Origin's
 picture. The shapes always start at the start of the increment list, also after `set -k` on the first member. The
 list has 16 shapes, after which it starts again (24 columns): Origin's numbers 1, 2, 3, 4, 5, 15, 16, 17, 18, 19,
-20, 6, 7, 8, 9, 10. The reader keeps the stored colours of a group without symbols whose list colours start at black
-and all differ (the XRD figure above; the line-and-symbol groups of the 3Ys template hold three different
-leftovers, which Origin does not draw). Areas are left as read (the area graph of the batch draws black, red, blue, a
+20, 6, 7, 8, 9, 10.
+
+**Colours of its own.** A project saved after colours were set in Origin's window holds in the member records what is
+drawn, although byte `0x1B` still names the lists: in a CV figure with `0x45`, two columns hold the RGB fills steel
+blue (93, 130, 179) and grey (148, 149, 130), and Origin draws these (not black and red). The reader therefore steps
+a group's colours only when the records look untouched: no member after the first holds an RGB colour, and at most
+one member holds a list position other than the plot command's (0; for columns and bars 0 or 1). One member alone is
+a `set` on that plot (the table above). If either colour field of a line or symbol plot is its own, both are kept.
+One case is excepted: lines with symbols with `0x41` and no RGB colour after the first member (the 3Ys and 4Ys
+templates) hold differing list positions that Origin does not draw. In the same way the shapes step only when at most
+one member holds a shape other than the square (1) or none (0). Areas, boxes and other filled plots outside columns
+and bars are not stepped. This rule is read from the values, not from a flag (none was found): a group given its own
+list colours in the window under `0x41` with symbols would still be stepped, and a script that `set`s two members
+separately is read as holding colours of their own (not measured). On the 19 sample `.opju` projects and the five
+owner `.opj` projects the stepping changes no plot; only the script-made graphs change.
+
+Areas are left as read (the area graph of the batch draws black, red, blue, a
 list that was not looked for), and so is a high-low-close chart (type 205), whose three columns are one mark. Why `0x45` and `0x41` differ, and where a list start or a list of the group's own is
 stored, was not found; a group edited in Plot Details was not measured. Increment settings other than these,
 "independent" mode and the Group Members list live in places that were not found (13.13); the line style and width of
@@ -678,8 +693,9 @@ the frame; text colour; line and arrow objects; the legend's background colour a
 
 Known differences from Origin:
 
-- Plots in a *group* take their colour from Origin's colour list by their place in the group; the file keeps
-  the value that was set on each plot, and the reader replaces it by the list colour (10.9). Width and style
+- Plots in a *group* take their colour from Origin's colour list by their place in the group. In a script-saved
+  file the records hold what the group started from and the reader steps the lists; colours of their own are kept
+  (10.9). Width and style
   are read as stored: after `set` on the second plot only, Origin showed the group's value and the reader
   shows the stored one.
 - Column plots are drawn as bars from zero, 70 percent of the smallest X spacing wide, filled with the

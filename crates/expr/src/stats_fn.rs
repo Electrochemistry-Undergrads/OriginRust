@@ -308,27 +308,51 @@ fn percentile(c: &[Vec<f64>], s: &[f64]) -> Vec<f64> {
 // Lookup and order
 // ---------------------------------------------------------------------------------------------
 
+/// The value looked up, one number or (flexible) a column of them, apart from the columns it is looked up in. `at` is
+/// its position among the column arguments, `number` among the number ones, `usual` how many columns there are when
+/// it is one number. The answers are worked out here in one pass, so a whole column of values is read only once.
+fn looked_up<'a>(
+    c: &'a [Vec<f64>],
+    s: &[f64],
+    at: usize,
+    number: usize,
+    usual: usize,
+) -> (Vec<f64>, Vec<&'a Vec<f64>>, Vec<f64>) {
+    let mut cols: Vec<&Vec<f64>> = c.iter().collect();
+    let mut numbers = s.to_vec();
+    let xs = if cols.len() > usual { cols.remove(at).clone() } else { vec![numbers.remove(number)] };
+    (xs, cols, numbers)
+}
+
 /// `index(x, vd[, ctrl])`: the 1-based row of `x` in a strictly monotonic column: the closest (ctrl 0), the one
 /// before it (1) or after it (2) in the order of the data. -2 when the column is not strictly monotonic or has
 /// missing values.
 fn index(c: &[Vec<f64>], s: &[f64]) -> Vec<f64> {
-    let v = &c[0];
-    let x = s[0];
-    let ctrl = s.get(1).copied().unwrap_or(0.0);
+    let (xs, cols, s) = looked_up(c, s, 0, 0, 1);
+    let v = cols[0];
+    let ctrl = s.first().copied().unwrap_or(0.0);
     let up = v.windows(2).all(|w| w[1] > w[0]);
     let down = v.windows(2).all(|w| w[1] < w[0]);
     if v.is_empty() || v.iter().any(|a| a.is_nan()) || !(up || down) {
-        return one(-2.0);
+        return vec![-2.0; xs.len()];
     }
-    if x.is_nan() || !matches!(ctrl, 0.0..=2.0) || ctrl.fract() != 0.0 {
-        return one(NA);
+    if !matches!(ctrl, 0.0..=2.0) || ctrl.fract() != 0.0 {
+        return vec![NA; xs.len()];
     }
-    if let Some(k) = v.iter().position(|&a| a == x) {
-        return one((k + 1) as f64);
+    xs.iter().map(|&x| row_of(v, x, down && !up, ctrl as u8)).collect()
+}
+
+/// The 1-based row of `x` in the strictly monotonic `v`.
+fn row_of(v: &[f64], x: f64, down: bool, ctrl: u8) -> f64 {
+    if x.is_nan() {
+        return NA;
     }
     // The first row past `x`; rows before it are on the near side.
-    let after = v.iter().position(|&a| if down && !up { a < x } else { a > x }).unwrap_or(v.len());
-    let k = match ctrl as u8 {
+    let after = v.partition_point(|&a| if down { a >= x } else { a <= x });
+    if after > 0 && v[after - 1] == x {
+        return after as f64;
+    }
+    let k = match ctrl {
         1 => after.checked_sub(1),
         2 => (after < v.len()).then_some(after),
         _ => {
@@ -343,13 +367,23 @@ fn index(c: &[Vec<f64>], s: &[f64]) -> Vec<f64> {
             }
         }
     };
-    one(k.map_or(NA, |k| (k + 1) as f64))
+    k.map_or(NA, |k| (k + 1) as f64)
 }
 
 /// `list(val, vd)`: the first row whose value is `val` (as `==` compares), 0 when there is none.
 fn list(c: &[Vec<f64>], s: &[f64]) -> Vec<f64> {
-    let k = c[0].iter().position(|&a| crate::funcs::apply_bin(crate::funcs::BinOp::Eq, a, s[0]) != 0.0);
-    one(k.map_or(0.0, |k| (k + 1) as f64))
+    let (xs, cols, _) = looked_up(c, s, 0, 0, 1);
+    // The first row of each value; -0 and 0 are one, and so are the missing values.
+    let key = |v: f64| if v.is_nan() { f64::NAN.to_bits() } else { (v + 0.0).to_bits() };
+    let mut rows = std::collections::HashMap::new();
+    for (k, &v) in cols[0].iter().enumerate() {
+        rows.entry(key(v)).or_insert(k + 1);
+    }
+    let equal = |a: f64, b: f64| crate::funcs::apply_bin(crate::funcs::BinOp::Eq, a, b) != 0.0;
+    let missing_is_equal = equal(NA, NA);
+    xs.iter()
+        .map(|&x| if x.is_nan() && !missing_is_equal { 0.0 } else { rows.get(&key(x)).map_or(0.0, |&k| k as f64) })
+        .collect()
 }
 
 /// Linear interpolation of `vy` over ascending `vx` through the pairs at `k` and `k + 1`.
@@ -361,20 +395,25 @@ fn segment(p: &[(f64, f64)], k: usize, x: f64) -> f64 {
 /// `table(vd, vref, d[, option])`: `vref` at `d` of the ascending `vd`: -1 linear (default), 0 the value equal to or
 /// left of `d`, 1 equal or right, 2 the closest.
 fn table(c: &[Vec<f64>], s: &[f64]) -> Vec<f64> {
-    let p: Vec<(f64, f64)> = c[0].iter().zip(&c[1]).filter(|(a, _)| !a.is_nan()).map(|(&a, &b)| (a, b)).collect();
-    let (d, option) = (s[0], s.get(1).copied().unwrap_or(-1.0));
+    let (ds, cols, s) = looked_up(c, s, 2, 0, 2);
+    let p: Vec<(f64, f64)> = cols[0].iter().zip(cols[1]).filter(|(a, _)| !a.is_nan()).map(|(&a, &b)| (a, b)).collect();
+    let option = s.first().copied().unwrap_or(-1.0);
+    ds.iter().map(|&d| crate::funcs::finite(table_at(&p, d, option))).collect()
+}
+
+fn table_at(p: &[(f64, f64)], d: f64, option: f64) -> f64 {
     if p.is_empty() || d.is_nan() {
-        return one(NA);
+        return NA;
     }
     let right = p.partition_point(|a| a.0 < d);
     let exact = p.get(right).filter(|a| a.0 == d).map(|a| a.1);
     let left = if exact.is_some() { Some(right) } else { right.checked_sub(1) };
     let at = |k: Option<usize>| k.and_then(|k| p.get(k)).map_or(NA, |a| a.1);
-    one(match option {
+    match option {
         -1.0 => match exact {
             Some(y) => y,
             None if right == 0 || right == p.len() => NA,
-            None => segment(&p, right - 1, d),
+            None => segment(p, right - 1, d),
         },
         0.0 => at(left),
         1.0 => at(Some(right)),
@@ -387,36 +426,37 @@ fn table(c: &[Vec<f64>], s: &[f64]) -> Vec<f64> {
             at(k)
         }
         _ => NA,
-    })
+    }
 }
 
 /// `interp(x, vx, vy[, method, bound, smooth, extrap])`, linear only (method 0). `extrap`: 0 the line of the two
 /// end points, 1 missing, 2 the end value.
 fn interp(c: &[Vec<f64>], s: &[f64]) -> Vec<f64> {
-    let x = s[0];
-    let method = s.get(1).copied().unwrap_or(0.0);
-    let extrap = s.get(4).copied().unwrap_or(0.0);
-    let mut p = pairs(&c[0], &c[1]);
+    let (xs, cols, s) = looked_up(c, s, 0, 0, 2);
+    let method = s.first().copied().unwrap_or(0.0);
+    let extrap = s.get(3).copied().unwrap_or(0.0);
+    let mut p = pairs(cols[0], cols[1]);
     p.sort_by(|a, b| a.0.total_cmp(&b.0));
-    if method != 0.0 || p.len() < 2 || x.is_nan() {
-        return one(NA);
+    if method != 0.0 || p.len() < 2 {
+        return vec![NA; xs.len()];
     }
     let (first, last) = (p[0], p[p.len() - 1]);
-    if x < first.0 || x > last.0 {
-        return one(match extrap {
-            0.0 => segment(&p, if x < first.0 { 0 } else { p.len() - 2 }, x),
-            2.0 => {
-                if x < first.0 {
-                    first.1
-                } else {
-                    last.1
-                }
+    let value = |x: f64| {
+        if x.is_nan() {
+            NA
+        } else if x < first.0 || x > last.0 {
+            match extrap {
+                0.0 => segment(&p, if x < first.0 { 0 } else { p.len() - 2 }, x),
+                2.0 if x < first.0 => first.1,
+                2.0 => last.1,
+                _ => NA,
             }
-            _ => NA,
-        });
-    }
-    let right = p.partition_point(|a| a.0 < x).max(1);
-    one(segment(&p, right - 1, x))
+        } else {
+            let right = p.partition_point(|a| a.0 < x).max(1);
+            segment(&p, right - 1, x)
+        }
+    };
+    xs.iter().map(|&x| crate::funcs::finite(value(x))).collect()
 }
 
 /// `integrate(vd)`: the running area by the trapezoid rule with the row number as x; missing rows are left out and
@@ -624,17 +664,20 @@ pub(crate) static TABLE: &[(&str, Func)] = &[
     column_fn!(
         "forecast",
         ColumnFn::new(3, 3, &[1, 2], |c, s| {
-            let (b, a) = line(&pairs(&c[0], &c[1]));
-            one(a + b * s[0])
+            let (xs, cols, _) = looked_up(c, s, 0, 0, 2);
+            let (b, a) = line(&pairs(cols[0], cols[1]));
+            xs.iter().map(|x| crate::funcs::finite(a + b * x)).collect()
         })
+        .flex(&[0])
+        .vector()
     ),
     column_fn!("mae", ColumnFn::new(2, 2, &[0, 1], |c, _| one(pair_mean(c, |o, p| (p - o).abs())))),
     column_fn!("mbe", ColumnFn::new(2, 2, &[0, 1], |c, _| one(pair_mean(c, |o, p| p - o)))),
     column_fn!("rmse", ColumnFn::new(2, 2, &[0, 1], |c, _| one(pair_mean(c, |o, p| (p - o) * (p - o)).sqrt()))),
-    column_fn!("index", ColumnFn::new(2, 3, &[1], index)),
-    column_fn!("list", ColumnFn::new(2, 2, &[1], list)),
-    column_fn!("table", ColumnFn::new(3, 4, &[0, 1], table)),
-    column_fn!("interp", ColumnFn::new(3, 7, &[1, 2], interp)),
+    column_fn!("index", ColumnFn::new(2, 3, &[1], index).flex(&[0]).vector()),
+    column_fn!("list", ColumnFn::new(2, 2, &[1], list).flex(&[0]).vector()),
+    column_fn!("table", ColumnFn::new(3, 4, &[0, 1], table).flex(&[2]).vector()),
+    column_fn!("interp", ColumnFn::new(3, 7, &[1, 2], interp).flex(&[0]).vector()),
     column_fn!("integrate", ColumnFn::new(1, 1, &[0], integrate).vector()),
     column_fn!("derivative", ColumnFn::new(1, 2, &[0], derivative).vector()),
     column_fn!("sort", ColumnFn::new(1, 1, &[0], |c, _| sorted(&c[0])).vector()),

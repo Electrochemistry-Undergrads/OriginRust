@@ -410,3 +410,31 @@ fn constant_data_has_no_rounding_noise() {
     let shifted: Vec<f64> = X.iter().map(|x| x + 1e9).collect();
     column("skew(col(A))", &shifted, &[-0.157729749327], 1e-6);
 }
+
+/// A column of values looked up is read once, not once per row (here 100 000 rows).
+#[test]
+fn a_column_of_values_is_looked_up_in_one_pass() {
+    let n = 100_000;
+    let x: Vec<f64> = (1..=n).map(f64::from).collect();
+    let y: Vec<f64> = x.iter().map(|v| 2.0 * v + 1.0).collect();
+    let cols: [(&str, &[f64]); 2] = [("X", &x), ("Y", &y)];
+    let rows = n as usize;
+    let start = std::time::Instant::now();
+    for (f, want) in [
+        ("index(col(X), col(X))", &x),
+        ("list(col(Y), col(Y))", &x),
+        ("table(col(X), col(Y), col(X))", &y),
+        ("interp(col(X), col(X), col(Y))", &y),
+        ("forecast(col(X), col(X), col(Y))", &y),
+    ] {
+        same(&run(f, &cols, rows), want, 1e-9);
+    }
+    assert!(start.elapsed().as_secs() < 60, "{:?}", start.elapsed());
+    // Downwards, and values between the rows.
+    let down = [30.0, 20.0, 10.0];
+    let q = [25.0, 10.0, 35.0, NA, 5.0];
+    for (ctrl, want) in [(1, [1.0, 3.0, NA, NA, 3.0]), (2, [2.0, 3.0, 1.0, NA, NA])] {
+        same(&run(&format!("index(col(Q), col(D), {ctrl})"), &[("Q", &q), ("D", &down)], 5), &want, 0.0);
+    }
+    same(&run("list(col(Q), col(D))", &[("Q", &q), ("D", &down)], 5), &[0.0, 3.0, 0.0, 0.0, 0.0], 0.0);
+}

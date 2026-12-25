@@ -10,6 +10,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{By, NodeT, Queryable};
 
 mod autosave;
+mod average_merge;
 mod axis_center;
 mod axis_scale_format;
 mod axis_style_format;
@@ -3177,7 +3178,7 @@ fn every_command_of_a_workbook_is_reachable_from_its_origin_menu() {
         &["Analysis", "Mathematics", "Integrate Ranges..."],
         &["Analysis", "Mathematics", "Interpolate/Extrapolate..."],
         &["Analysis", "Mathematics", "Normalize Columns..."],
-        &["Analysis", "Mathematics", "Average Multiple Curves..."],
+        &["Analysis", "Mathematics", "Average/Merge Multiple Curves..."],
         &["Analysis", "Mathematics", "Intersect..."],
         &["Analysis", "Mathematics", "Polygon Area..."],
         &["Analysis", "Data Manipulation", "Subtract Reference Data..."],
@@ -7505,13 +7506,13 @@ fn an_auto_result_follows_its_input_in_the_same_undo_step() {
     assert_eq!(project(&h).numeric(out).unwrap(), first.as_slice(), "and the result with it");
 }
 
-/// Analysis > Mathematics > Average Multiple Curves...: the mean of up and down on their shared X, with the SD
+/// Analysis > Mathematics > Average/Merge Multiple Curves...: the mean of up and down on their shared X, with the SD
 /// as the error column and the count; one Undo removes the result.
 #[test]
 fn the_mathematics_menu_averages_curves() {
     let mut h = start(vec![data_file("avecurves")]);
     show_window(&mut h, "Book1 - sample.csv");
-    menu_path(&mut h, &["Analysis", "Mathematics", "Average Multiple Curves..."]);
+    menu_path(&mut h, &["Analysis", "Mathematics", "Average/Merge Multiple Curves..."]);
     assert!(h.state().analysis.is_some(), "the window is open");
     for label in
         ["Averaged X", "Number of Points", "Auto", "Interpolate", "Std Dev", "Std Err", "N", "Minimum", "Maximum"]
@@ -7533,7 +7534,7 @@ fn the_mathematics_menu_averages_curves() {
     assert!((sd[0] - 28.0 / 2.0_f64.sqrt()).abs() < 1e-9, "{sd:?}");
     let (_, n) = result_column(&h, "Count");
     assert_eq!(n, vec![2.0; 20]);
-    assert_eq!(h.state().doc.undo_label(), Some("Average multiple curves"));
+    assert_eq!(h.state().doc.undo_label(), Some("Average/merge multiple curves"));
 }
 
 /// The evenly spaced choice shows its point count and gives that many rows.
@@ -7557,7 +7558,7 @@ fn average_curves_with_one_column_is_refused_in_the_window() {
     open_analysis_on(&mut h, AnalysisKind::AverageCurves, &["B"]);
     click(&mut h, "OK");
     assert!(h.state().analysis.is_some(), "the window stays open");
-    assert!(h.state().doc.undo_label().is_none_or(|l| l != "Average multiple curves"));
+    assert!(h.state().doc.undo_label().is_none_or(|l| l != "Average/merge multiple curves"));
 }
 
 /// Analysis > Mathematics > Intersect...: up and down cross between t = 3 and t = 4, at t = 10 / 3.
@@ -7639,7 +7640,7 @@ fn the_xyz_surface_area_window_measures_a_tilted_plane() {
     assert_eq!(h.state().doc.undo_label(), Some("XYZ surface area"));
 }
 
-/// From a graph, Average Multiple Curves and Intersect start with the curves of the layer, so OK
+/// From a graph, Average/Merge Multiple Curves and Intersect start with the curves of the layer, so OK
 /// runs without picking the columns again.
 #[test]
 fn from_a_graph_the_curve_tools_start_with_the_plots_of_the_layer() {
@@ -7658,7 +7659,7 @@ fn from_a_graph_the_curve_tools_start_with_the_plots_of_the_layer() {
 #[test]
 fn from_a_graph_average_multiple_curves_starts_with_the_plots_of_the_layer() {
     let mut h = start(vec![data_file("graph-average")]);
-    menu_path(&mut h, &["Analysis", "Mathematics", "Average Multiple Curves..."]);
+    menu_path(&mut h, &["Analysis", "Mathematics", "Average/Merge Multiple Curves..."]);
     click(&mut h, "OK");
     assert!(h.state().analysis.is_none(), "it ran with the two plots");
     let (sheet, mean) = result_column(&h, "Averaged Y");

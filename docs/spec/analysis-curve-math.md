@@ -1,4 +1,4 @@
-# Curve mathematics: Average Multiple Curves, Intersect, Polygon Area
+# Curve mathematics: Average/Merge Multiple Curves, Intersect, Polygon Area
 
 Summary: how Argos's three Analysis > Mathematics curve tools behave. **Nothing here was measured in
 Origin.** The build machine runs macOS and has no Origin; the rules come from the generally known
@@ -19,11 +19,16 @@ the chosen Y columns and the X column each one uses; the row range of the analys
 interval, or an X interval) applies to all chosen columns. All three can be run with Recalculate Auto or
 Manual (the result follows its input, replaced in place, in the same undo step as the edit).
 
-## 1. Average Multiple Curves (`avecurves`)
+## 1. Average/Merge Multiple Curves (`avecurves`)
 
 Input: two or more curves. Output, as Origin's (section 4): a new sheet `AverageResult1` with "Averaged X",
 "Averaged Y" (comment "Average of B, D", the unit of the first curve) and, when ticked, "Standard Deviation"
 (a Y-error column of the mean), "Standard Error", "Count", "Minimum" and "Maximum", all off by default.
+
+Method (T804): **Average** (below) or Merge. Merge joins the points of all curves, one curve after the other,
+into "Merged X" and "Merged Y" (comment "Merge of B, D") on a new sheet `MergeResult1`, with Sort X None,
+**Ascending** or Descending; points with the same X keep that order. A point with a missing X or Y is left out,
+as everywhere in these tools. The sheet and column names are Argos's (Origin's were not measured).
 
 Choices (defaults in bold, Origin's names):
 

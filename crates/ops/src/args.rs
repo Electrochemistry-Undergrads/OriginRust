@@ -2206,7 +2206,7 @@ pub enum InterpKind {
     BSpline,
 }
 
-/// Origin's Averaged X choices of Average Multiple Curves, and Argos's `any`.
+/// Origin's Averaged X choices of Average/Merge Multiple Curves, and Argos's `any`.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
 pub enum AverageX {
     /// Same as Source X: curves that share an X column are averaged row by row (otherwise every X

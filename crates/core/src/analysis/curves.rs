@@ -1,4 +1,4 @@
-//! The curve mathematics tools of `Project::analyze`: Average Multiple Curves, Intersect and Polygon
+//! The curve mathematics tools of `Project::analyze`: Average/Merge Multiple Curves, Intersect and Polygon
 //! Area. The numerics are in `argos_calc::curves`; this module reads the chosen curves and writes the
 //! result sheets. The rules are in `docs/spec/analysis-curve-math.md`; the defaults, output names and
 //! Polygon Area were measured in Origin (section 4).
@@ -216,6 +216,13 @@ mod tests {
             ..argos_calc::AverageOptions::default()
         };
         AverageSpec { options, sd: true, count: true, ..AverageSpec::default() }
+    }
+
+    #[test]
+    fn a_saved_average_without_the_new_settings_reads_with_the_old_ones() {
+        let old = r#"{"options":{"x":"Auto","range":"Full","method":"Linear"},"sd":true,"count":false}"#;
+        let spec: AverageSpec = serde_json::from_str(old).unwrap();
+        assert_eq!(spec, AverageSpec { sd: true, ..AverageSpec::default() });
     }
 
     #[test]

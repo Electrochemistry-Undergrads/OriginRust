@@ -37,7 +37,8 @@ impl XyzState {
         Ok(ids)
     }
 
-    pub fn ui(&mut self, ui: &mut Ui, sheet_columns: &[(ColumnId, String)]) {
+    /// The three boxes; `about` says below them what the tool does with the columns.
+    pub fn ui(&mut self, ui: &mut Ui, sheet_columns: &[(ColumnId, String)], about: &str) {
         for (i, label) in ["X", "Y", "Z"].into_iter().enumerate() {
             ui.horizontal(|ui| {
                 ui.label(label);
@@ -49,12 +50,13 @@ impl XyzState {
                 });
             });
         }
-        ui.weak(
-            "The area of the surface through the points: the Delaunay triangulation of X and Y, lifted to Z. Rows \
-             with the same X and Y are merged with the mean of their Z.",
-        );
+        ui.weak(about);
     }
 }
+
+/// The note of the XYZ Surface Area window.
+pub const AREA_NOTE: &str = "The area of the surface through the points: the Delaunay triangulation of X and Y, \
+                             lifted to Z. Rows with the same X and Y are merged with the mean of their Z.";
 
 #[cfg(test)]
 mod tests {

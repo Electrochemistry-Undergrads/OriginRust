@@ -667,7 +667,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             if which == AverageX::Custom && reference_curve.is_some() {
                 bail!("--reference-curve does not go with --x custom");
             }
-            let merge = merge.then(|| match sort {
+            let merge = merge.then_some(match sort {
                 Some(MergeSortArg::None) => analysis::MergeSort::None,
                 Some(MergeSortArg::Descending) => analysis::MergeSort::Descending,
                 Some(MergeSortArg::Ascending) | None => analysis::MergeSort::Ascending,

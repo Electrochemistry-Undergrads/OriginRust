@@ -8,6 +8,9 @@ fn the_menu_runs_a_discriminant_analysis_with_cross_validation_and_test_data() {
     let mut h =
         start(vec![csv_file("discriminant", "iris", include_str!("../../../../calc/tests/data/iris_fisher.csv"))]);
     show_window(&mut h, "Book1 - iris.csv");
+    // Columns A (an X column) to E: the variables, then the group.
+    click_text(&mut h, "A(X1)");
+    click_text_with(&mut h, "E(L)", egui::Modifiers::SHIFT);
     let graphs_before = project(&h).graphs().count();
     menu_path(&mut h, &["Statistics", "Multivariate Analysis", "Discriminant Analysis..."]);
     assert!(h.state().analysis.is_some(), "the window is open");
@@ -17,6 +20,9 @@ fn the_menu_runs_a_discriminant_analysis_with_cross_validation_and_test_data() {
     for name in ["Test: D  Petal Width", "Test: B  Sepal Width", "Test: C  Petal Length", "Test: A  Sepal Length"] {
         click(&mut h, name);
     }
+    // The box is below the fold of the options.
+    h.get_by_label("Classification Summary Plot").scroll_to_me();
+    settle(&mut h);
     click(&mut h, "Classification Summary Plot");
     click(&mut h, "OK");
     assert!(h.state().analysis.is_none(), "OK closes the window");

@@ -77,51 +77,51 @@
 <rect x="486.811" y="460.417" width="63.925" height="40.166" fill="#FF0000"/>
 </g>
 <g class="overlay">
-<rect x="617.472" y="66.756" width="35.698" height="8.661" fill="#FFFFFF"/>
-<rect x="617.472" y="491.122" width="35.698" height="8.661" fill="#FFFFFF"/>
-<rect x="617.472" y="477.266" width="35.698" height="14.157" fill="#0000FF"/>
-<rect x="617.472" y="463.409" width="35.698" height="14.157" fill="#1212FF"/>
-<rect x="617.472" y="449.552" width="35.698" height="14.157" fill="#2323FF"/>
-<rect x="617.472" y="435.695" width="35.698" height="14.157" fill="#3535FF"/>
-<rect x="617.472" y="421.838" width="35.698" height="14.157" fill="#4646FF"/>
-<rect x="617.472" y="407.981" width="35.698" height="14.157" fill="#5858FF"/>
-<rect x="617.472" y="394.124" width="35.698" height="14.157" fill="#6A6AFF"/>
-<rect x="617.472" y="380.267" width="35.698" height="14.157" fill="#7B7BFF"/>
-<rect x="617.472" y="366.411" width="35.698" height="14.157" fill="#8D8DFF"/>
-<rect x="617.472" y="352.554" width="35.698" height="14.157" fill="#9E9EFF"/>
-<rect x="617.472" y="338.697" width="35.698" height="14.157" fill="#B0B0FF"/>
-<rect x="617.472" y="324.84" width="35.698" height="14.157" fill="#C1C1FF"/>
-<rect x="617.472" y="310.983" width="35.698" height="14.157" fill="#D3D3FF"/>
-<rect x="617.472" y="297.126" width="35.698" height="14.157" fill="#E5E5FF"/>
-<rect x="617.472" y="283.269" width="35.698" height="14.157" fill="#F6F6FF"/>
-<rect x="617.472" y="269.413" width="35.698" height="14.157" fill="#FFF6F6"/>
-<rect x="617.472" y="255.556" width="35.698" height="14.157" fill="#FFE5E5"/>
-<rect x="617.472" y="241.699" width="35.698" height="14.157" fill="#FFD3D3"/>
-<rect x="617.472" y="227.842" width="35.698" height="14.157" fill="#FFC1C1"/>
-<rect x="617.472" y="213.985" width="35.698" height="14.157" fill="#FFB0B0"/>
-<rect x="617.472" y="200.128" width="35.698" height="14.157" fill="#FF9E9E"/>
-<rect x="617.472" y="186.271" width="35.698" height="14.157" fill="#FF8D8D"/>
-<rect x="617.472" y="172.414" width="35.698" height="14.157" fill="#FF7B7B"/>
-<rect x="617.472" y="158.558" width="35.698" height="14.157" fill="#FF6A6A"/>
-<rect x="617.472" y="144.701" width="35.698" height="14.157" fill="#FF5858"/>
-<rect x="617.472" y="130.844" width="35.698" height="14.157" fill="#FF4646"/>
-<rect x="617.472" y="116.987" width="35.698" height="14.157" fill="#FF3535"/>
-<rect x="617.472" y="103.13" width="35.698" height="14.157" fill="#FF2323"/>
-<rect x="617.472" y="89.273" width="35.698" height="14.157" fill="#FF1212"/>
-<rect x="617.472" y="75.416" width="35.698" height="13.857" fill="#FF0000"/>
+<rect x="617.472" y="66.756" width="35.698" height="13.532" fill="#FFFFFF"/>
+<rect x="617.472" y="486.251" width="35.698" height="13.532" fill="#FFFFFF"/>
+<rect x="617.472" y="472.719" width="35.698" height="13.832" fill="#0000FF"/>
+<rect x="617.472" y="459.187" width="35.698" height="13.832" fill="#1212FF"/>
+<rect x="617.472" y="445.655" width="35.698" height="13.832" fill="#2323FF"/>
+<rect x="617.472" y="432.122" width="35.698" height="13.832" fill="#3535FF"/>
+<rect x="617.472" y="418.59" width="35.698" height="13.832" fill="#4646FF"/>
+<rect x="617.472" y="405.058" width="35.698" height="13.832" fill="#5858FF"/>
+<rect x="617.472" y="391.526" width="35.698" height="13.832" fill="#6A6AFF"/>
+<rect x="617.472" y="377.994" width="35.698" height="13.832" fill="#7B7BFF"/>
+<rect x="617.472" y="364.462" width="35.698" height="13.832" fill="#8D8DFF"/>
+<rect x="617.472" y="350.93" width="35.698" height="13.832" fill="#9E9EFF"/>
+<rect x="617.472" y="337.398" width="35.698" height="13.832" fill="#B0B0FF"/>
+<rect x="617.472" y="323.866" width="35.698" height="13.832" fill="#C1C1FF"/>
+<rect x="617.472" y="310.334" width="35.698" height="13.832" fill="#D3D3FF"/>
+<rect x="617.472" y="296.802" width="35.698" height="13.832" fill="#E5E5FF"/>
+<rect x="617.472" y="283.269" width="35.698" height="13.832" fill="#F6F6FF"/>
+<rect x="617.472" y="269.737" width="35.698" height="13.832" fill="#FFF6F6"/>
+<rect x="617.472" y="256.205" width="35.698" height="13.832" fill="#FFE5E5"/>
+<rect x="617.472" y="242.673" width="35.698" height="13.832" fill="#FFD3D3"/>
+<rect x="617.472" y="229.141" width="35.698" height="13.832" fill="#FFC1C1"/>
+<rect x="617.472" y="215.609" width="35.698" height="13.832" fill="#FFB0B0"/>
+<rect x="617.472" y="202.077" width="35.698" height="13.832" fill="#FF9E9E"/>
+<rect x="617.472" y="188.545" width="35.698" height="13.832" fill="#FF8D8D"/>
+<rect x="617.472" y="175.013" width="35.698" height="13.832" fill="#FF7B7B"/>
+<rect x="617.472" y="161.481" width="35.698" height="13.832" fill="#FF6A6A"/>
+<rect x="617.472" y="147.948" width="35.698" height="13.832" fill="#FF5858"/>
+<rect x="617.472" y="134.416" width="35.698" height="13.832" fill="#FF4646"/>
+<rect x="617.472" y="120.884" width="35.698" height="13.832" fill="#FF3535"/>
+<rect x="617.472" y="107.352" width="35.698" height="13.832" fill="#FF2323"/>
+<rect x="617.472" y="93.82" width="35.698" height="13.832" fill="#FF1212"/>
+<rect x="617.472" y="80.288" width="35.698" height="13.532" fill="#FF0000"/>
 <rect x="617.472" y="66.756" width="35.698" height="433.027" fill="none" stroke="#000000" stroke-width="0.75"/>
-<path d="M653.17 491.122L656.17 491.122" fill="none" stroke="#000000" stroke-width="0.75"/>
-<text x="659.17" y="493.162" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="8" fill="#000000">-8.750</text>
-<path d="M653.17 407.981L656.17 407.981" fill="none" stroke="#000000" stroke-width="0.75"/>
-<text x="659.17" y="410.021" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="8" fill="#000000">-6.790</text>
-<path d="M653.17 324.84L656.17 324.84" fill="none" stroke="#000000" stroke-width="0.75"/>
-<text x="659.17" y="326.88" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="8" fill="#000000">-4.830</text>
-<path d="M653.17 241.699L656.17 241.699" fill="none" stroke="#000000" stroke-width="0.75"/>
-<text x="659.17" y="243.739" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="8" fill="#000000">-2.870</text>
-<path d="M653.17 158.558L656.17 158.558" fill="none" stroke="#000000" stroke-width="0.75"/>
-<text x="659.17" y="160.598" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="8" fill="#000000">-0.9100</text>
-<path d="M653.17 75.416L656.17 75.416" fill="none" stroke="#000000" stroke-width="0.75"/>
-<text x="659.17" y="77.456" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="8" fill="#000000">1.050</text>
+<path d="M653.17 486.251L656.17 486.251" fill="none" stroke="#000000" stroke-width="0.75"/>
+<text x="659.17" y="488.291" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="8" fill="#000000">-8.750</text>
+<path d="M653.17 405.058L656.17 405.058" fill="none" stroke="#000000" stroke-width="0.75"/>
+<text x="659.17" y="407.098" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="8" fill="#000000">-6.790</text>
+<path d="M653.17 323.866L656.17 323.866" fill="none" stroke="#000000" stroke-width="0.75"/>
+<text x="659.17" y="325.906" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="8" fill="#000000">-4.830</text>
+<path d="M653.17 242.673L656.17 242.673" fill="none" stroke="#000000" stroke-width="0.75"/>
+<text x="659.17" y="244.713" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="8" fill="#000000">-2.870</text>
+<path d="M653.17 161.481L656.17 161.481" fill="none" stroke="#000000" stroke-width="0.75"/>
+<text x="659.17" y="163.521" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="8" fill="#000000">-0.9100</text>
+<path d="M653.17 80.288L656.17 80.288" fill="none" stroke="#000000" stroke-width="0.75"/>
+<text x="659.17" y="82.328" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="8" fill="#000000">1.050</text>
 <text x="635.321" y="61.356" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="12" fill="#000000" text-anchor="middle">Current (mA)</text>
 <path d="M108.058 66.756L549.936 66.756L549.936 499.783L108.058 499.783Z" fill="none" stroke="#000000" stroke-width="1.5"/>
 <path d="M123.839 499.783L123.839 508.783M192.225 499.783L192.225 508.783M260.611 499.783L260.611 508.783M328.997 499.783L328.997 508.783M397.383 499.783L397.383 508.783M465.769 499.783L465.769 508.783M534.155 499.783L534.155 508.783M158.032 499.783L158.032 504.283M226.418 499.783L226.418 504.283M294.804 499.783L294.804 504.283M363.19 499.783L363.19 504.283M431.576 499.783L431.576 504.283M499.962 499.783L499.962 504.283" fill="none" stroke="#000000" stroke-width="1.5"/>

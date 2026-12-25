@@ -641,6 +641,9 @@ pub struct LevelTable {
     pub below: Option<Color>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub above: Option<Color>,
+    /// The colour of the places without a number where the field is filled; `None` leaves them out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub missing: Option<Color>,
     /// The levels (by position) with a contour line.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lines: Vec<usize>,

@@ -266,7 +266,12 @@ of a heat map's X axis are written rotated by 90 degrees. Ticks: the step neares
   patterns of missing cells, `crates/plot/tests/data/origin/matrix_contour.json`).
 - A value belongs to band `floor((v - lo) / (hi - lo) * n)`, the highest value to the last band. Values outside
   the scale (only possible with levels set by hand) are painted white above and black below for the rainbow
-  palette (white both ways for blue-white-red).
+  palette (white both ways for blue-white-red). A filled contour paints these places up to the levels `lo` and
+  `hi` exactly, like the bands (`lv_custom`, `lv_nominor`: levels -10..20 and 0..10 of data from about -25 to 31).
+- Missing cells of a matrix plot are filled: dark red (127,0,0) on the colour fill contour and the gray scale map,
+  royal blue (0,0,160) on the heat map, black on an image; a plot without fill shows nothing there. The colour is
+  `ColorMap.Details.MissingColor` of the plot and can be changed (measured on the five templates with one block of
+  missing cells, default and set to another colour).
 - Labels (colour scale): four significant digits, trailing zeros kept; scientific `d.dddE+nn` when the exponent is
   below -3 or at least 4 (`8.750E-04`, `2.010E+05`, `0.001220`, `9880`, `12.15`, `-4.441E-16`); an exact zero is
   `0.000`. Contour line labels: two significant digits by the same rule (`-3.5`, `4.0`, `-0.51`, `0.98`).
@@ -286,7 +291,9 @@ as the boxes at the ends of Origin's colour scale show.
 
 For every cell of the matrix and every band its polygon is cut along the level lines: the corners that lie in the
 band plus the points where each of the four edges reaches the lower or the upper level of the band (linear along
-edges), taken in order around the cell. Cells with a missing corner are left out. Each band is one path, painted
+edges), taken in order around the cell. Of a cell with one missing corner the triangle of the other three is drawn
+this way and the rest is a hole; a cell with more missing corners is a hole (the outline of Origin's fill around a
+block of missing cells). Contour lines still leave such cells out. Each band is one path, painted
 from the lowest band up, and each band reaches 5 % of a band into the next one so that no hairline of the
 background shows between them. Level lines are traced with marching squares (a saddle is decided by the mean of
 the four corners) and joined into polylines; all lines of the plot are one path. A line label sits on the longest
@@ -299,13 +306,13 @@ places differ.
 
 One block per cell, centred on its coordinates, coloured by its band; blocks of equal colour in a row are merged
 and every block extends 0.8 pt to the right and down under its neighbours (they are painted from the top left) so
-that no hairline shows. Cells without a value are not drawn.
+that no hairline shows. Cells without a value take the colour of missing values.
 
 ### Colour scale
 
 A bar to the right of the frame, as tall as the frame: it starts `0.0875 * page width` right of the frame and
-is `0.04625 * page width` wide. The top and bottom 2 % of its height are the cells for values above and below
-the scale; between them the `n` bands. A tick (3 pt) and a label (8 pt) stand at each major level, the first at
+is `0.04625 * page width` wide. The top and bottom cells, for values above and below the scale, are each as tall
+as one band (`1 / (n + 2)` of the bar; measured with 5, 15, 30 and 48 bands); between them the `n` bands. A tick (3 pt) and a label (8 pt) stand at each major level, the first at
 the bottom edge of the bands and the last at the top; the whole bar has a 0.75 pt black outline. The title
 (12 pt) is centred over the bar, 0.45 of its size above the frame's top; the default is the Z label of the
 matrix. (Origin writes the placeholder "Color Scale Title" when there is no label; Argos writes nothing.) Axis

@@ -13,6 +13,7 @@ fn table() -> LevelTable {
         colors: vec![Color::RED, Color::BLUE],
         below: Some(Color::BLACK),
         above: None,
+        missing: None,
         lines: vec![1],
         labels: vec![[1.0, 2.0, 1.0]],
     }

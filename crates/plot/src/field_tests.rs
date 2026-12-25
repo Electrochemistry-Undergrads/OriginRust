@@ -306,3 +306,64 @@ fn a_ternary_contour_is_drawn_inside_the_triangle() {
         }
     }
 }
+
+/// The area of the filled paths of one colour, in square points.
+fn filled_area(p: &Project, g: WindowId, color: argos_core::Color) -> f64 {
+    let scene = layout::build_scene(p, g, &FixedMetrics).unwrap();
+    let mut area = 0.0;
+    for item in &scene.layers[0].plots {
+        let crate::scene::Item::Path { d, fill: Some(c), .. } = item else { continue };
+        if *c != color {
+            continue;
+        }
+        for part in d.split_inclusive('Z') {
+            let q = crate::hit::path_points(part);
+            let twice: f64 =
+                (0..q.len()).map(|i| (q[i], q[(i + 1) % q.len()])).map(|(a, b)| a.0 * b.1 - b.0 * a.1).sum();
+            area += twice.abs() / 2.0;
+        }
+    }
+    area
+}
+
+#[test]
+fn a_contour_fills_what_is_beyond_its_levels_and_what_is_missing() {
+    use argos_core::Color;
+    use argos_core::graph::LevelTable;
+    // z = x from 0 to 4, with one missing number in a corner
+    let mut p = Project::new();
+    let m = p.add_matrix_book("m");
+    {
+        let s = &mut p.matrix_book_mut(m).unwrap().sheets[0];
+        s.set_dimensions(5, 5, Some((0.0, 4.0, 0.0, 4.0))).unwrap();
+        s.set_values("x").unwrap();
+        s.values_mut()[0] = f64::NAN;
+    }
+    let g = p.plot_matrix(FieldTemplate::ContourFill, m, 0).unwrap();
+    let [below, band, above, hole] = [10, 20, 30, 40].map(|k| Color::rgb(k, k, k));
+    p.graph_mut(g).unwrap().layers[0].field.as_mut().unwrap().table = Some(LevelTable {
+        values: vec![1.0, 3.0],
+        colors: vec![band],
+        below: Some(below),
+        above: Some(above),
+        missing: Some(hole),
+        lines: Vec::new(),
+        labels: Vec::new(),
+    });
+    let frame = crate::layout_geometry(&p, g).unwrap()[0].frame;
+    // one sixteenth of the frame is one cell
+    let cells = |color| filled_area(&p, g, color) / (frame.w * frame.h / 16.0);
+    // the cell with the missing corner: half of it is a hole, the other half is below the levels
+    assert!((cells(hole) - 0.5).abs() < 0.01, "{}", cells(hole));
+    assert!((cells(above) - 4.0).abs() < 0.01, "{}", cells(above));
+    // the band reaches 0.1 over the upper level, where the colour above is painted over it
+    assert!((cells(below) - 3.5).abs() < 0.01, "{}", cells(below));
+    assert!((cells(band) - 8.4).abs() < 0.01, "{}", cells(band));
+    // without colours beyond the levels these places stay empty
+    let t = p.graph_mut(g).unwrap().layers[0].field.as_mut().unwrap().table.as_mut().unwrap();
+    (t.below, t.above, t.missing) = (None, None, None);
+    for color in [below, above, hole] {
+        assert_eq!(filled_area(&p, g, color), 0.0);
+    }
+    assert!((filled_area(&p, g, band) / (frame.w * frame.h / 16.0) - 8.0).abs() < 0.01);
+}

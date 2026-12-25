@@ -808,7 +808,6 @@ fn read_matrix_field(
     out.fill = flags & field::MAP_NO_FILL == 0;
     let title = if matrix.title.is_empty() { "Color Scale Title".into() } else { matrix.title.clone() };
     read_levels(&mut out, rec, layer, frame, Some(title), notes);
-    out.labels = out.table.as_ref().is_some_and(|t| !t.labels.is_empty());
     Some(out)
 }
 

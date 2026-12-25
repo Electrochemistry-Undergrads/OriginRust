@@ -842,15 +842,21 @@ rows: that one says one row at a time, [FAQ-475](https://www.originlab.com/doc/Q
 dragging the bottom edge of several selected whole rows sizes them all. Argos follows the FAQ. A double click that fits
 the row is only reported by a user ([forum](https://my.originlab.com/forum/topic.asp?TOPIC_ID=22077), Origin 9.1).
 
-*Everything else is Argos's choice; nothing was measured in Origin:*
+*Everything else is Argos's choice; nothing of it was measured in Origin.* The comparisons with Origin of 2026-12-24
+did not try it either. They give only the usual height of a row: 16 px in the window (gui-look.md), 12 pt in print
+(graphing.md 19.8), which is what Argos has.
 
 - **Drag.** A line shows where the row will end and a label the height in pixels; the sheet changes when the button is
-  let go, in one undo step ("Row height"). Escape, or an undo meanwhile, ends the drag without a change, and text being
-  typed in a cell stays. The wheel scrolls during a drag. A release at the old height is no step.
+  let go, in one undo step ("Row height"). Escape, an undo or redo meanwhile, or another sheet in its place ends the
+  drag without a change; other edits, such as a data file that is read again, do not. The editor of a cell stays open
+  with its text and the keyboard. The wheel scrolls during a drag, as far as the sheet goes. A release at the old
+  height is no step, and neither is a press that never moves.
 - **Several rows.** When the row is one of several selected whole rows, or the whole sheet is selected, all of them get
-  the height, from the border of any of them, not only the last one's. Else only the dragged row does.
+  the height beside the pointer, from the border of any of them, not only the last one's, and also when the dragged row
+  itself had that height before. Else only the dragged row does.
 - **Double click.** Fits the row, or all selected rows, to their text at the present column widths ("Fit row height"):
-  wrapped text gets all its lines, column widths stay, pictures and graphs in cells are not counted. A row that needs no
+  wrapped text gets all its lines, column widths stay, pictures and graphs in cells are not counted. A cell without Wrap
+  Text counts as one line even when its text has line breaks, because the grid shows only the first. A row that needs no
   more than its fonts loses its set height and the height kept after a smaller font, and follows its fonts again. With
   All Rows Height, or the sizes that Fit Sheet to Window left, it gets that height as its own instead.
 - **Limits.** A drag stops at one line of the row's largest font, so that it hides no text; a row that is lower already
@@ -867,15 +873,19 @@ the row is only reported by a user ([forum](https://my.originlab.com/forum/topic
 equal grid pixels; no new field, so older files open unchanged and an older Argos that knows the field shows them.
 `RowSizes::set_runs` changes many runs in one pass (a filter over 100,000 rows can give 50,000).
 
-**Three corrections that came with it:**
+**Corrections that came with it:**
 
 - **Rows inserted or deleted.** Heights now move with whole rows also when the sheet has a calculated column
   (Recalculate Auto or Manual). Such a column keeps its own cells and was taken for a column that had not been
   included, so the heights stayed while the data moved. Rows inserted in some columns only still leave the heights.
-- **Paper and pictures.** A row lower than its type because of its own height was printed without its text and row
-  number. This could happen without a drag, by a larger font given later or a sort that moves larger text into the row.
+- **Paper and pictures.** A row lower than its type because of its own height was printed without its text, and without
+  its row number on a layout page (printed sheets and pictures have no row numbers, graphing.md 19.8). This
+  could happen without a drag, by a larger font given later or a sort that moves larger text into the row.
   The text is now drawn and clipped to its cell, as in the grid. Under All Rows Height and the sizes of Fit
   Sheet to Window such text is still left out.
+- **Resize Cells to Fit Content** measures like the double click and had two faults: wrapped text of many lines lost its
+  last one at some type sizes (5 lines at 12 pt, 8 at 10 pt), and a cell without Wrap Text got a line for each line
+  break in its text.
 - **`.opj` files** hold no row heights. Saving a sheet whose only extra was a set height said nothing and wrote no
   companion; it now warns ("N sheet(s) have rows with a height of their own ...") and the companion keeps them. Excel
   export writes no row heights.

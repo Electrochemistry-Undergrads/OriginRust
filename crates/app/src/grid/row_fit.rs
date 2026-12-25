@@ -16,13 +16,15 @@ pub(crate) struct TextMeasure<'a> {
 }
 
 impl<'a> TextMeasure<'a> {
+    /// The width of the widest line and the height of one: a cell that does not wrap shows only its first line.
     pub(crate) fn size(&mut self, ctx: &egui::Context, text: &str, style: &ResolvedStyle<'a>) -> Vec2 {
         if text.is_empty() {
             return Vec2::ZERO;
         }
         if style.rich_text {
             let job = super::rich_cell_layout(ctx, text, Color32::BLACK, style);
-            return ctx.fonts_mut(|fonts| fonts.layout_job(job).size());
+            let galley = ctx.fonts_mut(|fonts| fonts.layout_job(job));
+            return Vec2::new(galley.size().x, galley.rows.first().map_or(0.0, |line| line.height()));
         }
         let face = self
             .fonts
@@ -33,11 +35,11 @@ impl<'a> TextMeasure<'a> {
         let mut dimensions = ctx.fonts_mut(|fonts| {
             let line_height = fonts.row_height(&id);
             // Keep only glyph metrics for plain text, even when every worksheet cell is unique.
-            text.split('\n').fold(Vec2::ZERO, |size, line| {
+            let width = text.split('\n').fold(0.0, |widest: f32, line| {
                 let line = line.strip_suffix('\r').unwrap_or(line);
-                let width = line.chars().map(|ch| fonts.glyph_width(&id, ch)).sum();
-                Vec2::new(size.x.max(width), size.y + line_height)
-            })
+                widest.max(line.chars().map(|ch| fonts.glyph_width(&id, ch)).sum())
+            });
+            Vec2::new(width, line_height)
         });
         if face.synthetic_bold {
             dimensions.x += 0.6;

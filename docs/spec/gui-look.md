@@ -1455,7 +1455,8 @@ maximum width for filled cells and -1 for automatic row height.
 [Origin Worksheet Properties Miscellaneous tab](https://docs.originlab.com/origin-help/wksproperties-dialog-misc-tab/)
 
 Argos measures the displayed text and its cell font. A whole-sheet resize
-also accounts for visible headings and labels when sizing columns. Width
+also accounts for visible headings and labels when sizing columns. Only a cell
+with Wrap Text counts more than one line of its text. Width
 bounds use worksheet characters and height bounds use lines. The action
 sets the touched column widths and body row heights in one Undo step.
 With Resize Selection only selected, a cell block supplies the content

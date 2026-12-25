@@ -147,6 +147,8 @@ pub struct BookUi {
     editing_original: String,
     /// True right after editing started, to move keyboard focus into the cell once.
     focus_editor: bool,
+    /// The cell or label editor that has the keyboard, see `left_editor`.
+    typing: Option<egui::Id>,
     /// A label cell being edited: column, which label, and the text typed so far.
     pub editing_label: Option<(ColumnId, LabelRow, String)>,
     editing_label_original: String,
@@ -1533,7 +1535,8 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
     if nf_rows > 0 || frozen_w > 0.0 {
         frozen_dividers(ui, output.inner_rect, frozen_w, if nf_rows > 0 { Some(header_total) } else { None });
     }
-    row_resize::finish(ui, &edges, state, actions);
+    let scroll_end = (output.inner.content_size.y - output.inner.inner_rect.height()).max(0.0);
+    row_resize::finish(ui, &edges, scroll_end, state, actions);
     // The wheel over the head and the frozen rows scrolls the body (only the sideways part of it
     // belongs to the horizontal area that holds the head).
     if nf_rows > 0 && !fits_height {
@@ -2229,7 +2232,7 @@ fn label_cell(
         let cancel = ui.input(|i| i.key_pressed(egui::Key::Escape));
         if cancel {
             state.editing_label = None;
-        } else if response.lost_focus() || step.is_some() {
+        } else if left_editor(&response, &mut state.typing) || step.is_some() {
             if *text != state.editing_label_original {
                 actions.push(Action::SetLabel { column: column.id, row: row.clone(), text: text.clone() });
             }
@@ -3170,9 +3173,12 @@ fn wrapped_galley(
         wrapped.halign = side;
         ctx.fonts_mut(|fonts| fonts.layout_job(wrapped))
     };
+    // egui rounds the height of a line to whole pixels of the screen, so it can be half of one lower.
+    let rounded = 0.5 / ctx.pixels_per_point();
     let lowest = ctx.fonts_mut(|fonts| {
-        job.sections.iter().map(|s| fonts.row_height(&s.format.font_id)).fold(f32::INFINITY, f32::min).max(1.0)
+        job.sections.iter().map(|s| fonts.row_height(&s.format.font_id)).fold(f32::INFINITY, f32::min) - rounded
     });
+    let lowest = lowest.max(1.0);
     let galley = cell_text::whole_lines(f64::from(room), f64::from(lowest), lay_out, |galley| {
         galley.rows.iter().map(|row| f64::from(row.rect().bottom() - galley.rect.top())).collect()
     });
@@ -3440,6 +3446,20 @@ fn fresh_editor_state(ctx: &egui::Context, id: egui::Id, text: &str) {
     editor.store(ctx, id);
 }
 
+/// Whether an open editor no longer has the keyboard, which `typing` remembers it had. `lost_focus()` alone is not
+/// enough: a click on a cell drawn after the editor gives the keyboard to the grid once the editor has been drawn, and
+/// in the next frame egui no longer knows that it had it.
+fn left_editor(response: &egui::Response, typing: &mut Option<egui::Id>) -> bool {
+    let had = *typing == Some(response.id);
+    let has = response.has_focus();
+    if has {
+        *typing = Some(response.id);
+    } else if had {
+        *typing = None;
+    }
+    response.lost_focus() || had && !has
+}
+
 fn take_edit_step(ui: &mut egui::Ui) -> Option<(isize, isize)> {
     ui.input_mut(|i| {
         let mut step = None;
@@ -3479,7 +3499,9 @@ fn edit_cell(ui: &mut egui::Ui, state: &mut BookUi, sheet: &Worksheet, book_id: 
     let Some((column, row, text)) = &mut state.editing else {
         return;
     };
-    let editor = ui.id().with(("cell_editor", column.0, *row));
+    // Not from `ui.id()`: that changes when the first row gets a height of its own (`worksheet_rows`), and egui
+    // would then take the keyboard from the editor without telling it, so that nothing stored its text (T819).
+    let editor = egui::Id::new(("cell_editor", book_id, column.0, *row));
     if state.focus_editor {
         fresh_editor_state(ui.ctx(), editor, text);
     }
@@ -3503,7 +3525,7 @@ fn edit_cell(ui: &mut egui::Ui, state: &mut BookUi, sheet: &Worksheet, book_id: 
     } else if fill {
         actions.push(Action::Cells { book: book_id, op: CellOp::Fill(text.clone()) });
         state.editing = None;
-    } else if response.lost_focus() || step.is_some() {
+    } else if left_editor(&response, &mut state.typing) || step.is_some() {
         let (column, row) = (*column, *row);
         if *text != state.editing_original {
             actions.push(Action::SetCell { column, row, text: text.clone() });

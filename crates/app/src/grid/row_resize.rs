@@ -7,7 +7,7 @@
 use super::{BookUi, Sel, row_fit, shown_rows};
 use crate::actions::Action;
 use argos_core::sheet_print::RowHeights;
-use argos_core::{Document, WindowId, Worksheet};
+use argos_core::{ColumnId, Document, WindowId, Worksheet};
 use eframe::egui::{self, Color32, Pos2, Rect, Sense, Stroke, vec2};
 use std::num::NonZeroU16;
 use std::ops::Range;
@@ -30,8 +30,9 @@ pub(super) enum RowEdge {
 
 pub(super) struct RowDrag {
     row: usize,
-    /// The sheet and the document revision the drag was last seen with.
-    seen: Option<(usize, u64)>,
+    seen: Option<Seen>,
+    /// Whether the pointer was anywhere but where the row ends. Else no height was chosen, however long it was held.
+    moved: bool,
     /// How far below the row's bottom the button was pressed.
     grab: f32,
     /// The screen position of the row's top, and the height it gets.
@@ -39,6 +40,32 @@ pub(super) struct RowDrag {
     height: f64,
     /// What had the keyboard before Escape took it away.
     focus: Option<egui::Id>,
+}
+
+/// What a drag was last seen with.
+struct Seen {
+    /// The sheet, by its place in the book and its first column.
+    sheet: (usize, Option<ColumnId>),
+    revision: u64,
+    /// The step that a redo would have brought back.
+    redo: Option<String>,
+}
+
+impl Seen {
+    fn now(doc: &Document, rows: &Rows<'_>) -> Self {
+        Self {
+            sheet: (rows.index, rows.sheet.columns.first().map(|column| column.id)),
+            revision: doc.revision(),
+            redo: doc.redo_label().map(str::to_string),
+        }
+    }
+
+    /// Whether what happened up to `now` ends the drag: another sheet, or an undo or redo. Other edits, such as a
+    /// data file that is read again while it grows, do not; they leave nothing to redo.
+    fn ends_with(&self, now: &Seen, doc: &Document) -> bool {
+        let redone = self.redo.is_some() && self.redo.as_deref() == doc.undo_label();
+        self.sheet != now.sheet || self.revision != now.revision && (now.redo.is_some() || redone)
+    }
 }
 
 /// The rows of a sheet as the grid draws them in this frame.
@@ -117,6 +144,7 @@ pub(super) fn edge(ui: &egui::Ui, rect: Rect, row: usize, state: &mut BookUi) ->
         state.row_edge = RowEdge::Drag(RowDrag {
             row,
             seen: None,
+            moved: false,
             grab: press.y - rect.bottom(),
             top: rect.top(),
             height: f64::from(rect.height()),
@@ -130,15 +158,9 @@ pub(super) fn edge(ui: &egui::Ui, rect: Rect, row: usize, state: &mut BookUi) ->
 /// Moves a drag on, before the table is drawn: Escape ends it without a trace, and letting go sets the heights.
 pub(super) fn step(ui: &egui::Ui, doc: &Document, rows: &Rows<'_>, state: &mut BookUi, actions: &mut Vec<Action>) {
     let RowEdge::Drag(mut drag) = std::mem::take(&mut state.row_edge) else { return };
-    let seen = (rows.index, doc.revision());
+    let seen = Seen::now(doc, rows);
     let Some(at) = rows.position(drag.row) else { return };
-    // Another sheet, or an undo or redo meanwhile, ends the drag. Other edits, such as a data file that is read
-    // again while it grows, do not.
-    if state.fit_to_window
-        || drag
-            .seen
-            .is_some_and(|(sheet, revision)| sheet != seen.0 || revision != seen.1 && doc.redo_label().is_some())
-    {
+    if state.fit_to_window || drag.seen.as_ref().is_some_and(|before| before.ends_with(&seen, doc)) {
         return;
     }
     drag.seen = Some(seen);
@@ -154,19 +176,27 @@ pub(super) fn step(ui: &egui::Ui, doc: &Document, rows: &Rows<'_>, state: &mut B
     drag.top = rows.body.top() + rows.head + (rows.now.offset(at) - f64::from(scrolled)) as f32;
     let now = rows.now.height(at);
     if let Some(pointer) = ui.input(|i| i.pointer.latest_pos()) {
-        let height = f64::from(pointer.y - drag.grab - drag.top).round();
-        drag.height = Rows::limited(height, now, rows.fonts.height(at));
+        let height = f64::from(pointer.y - drag.grab - drag.top);
+        drag.moved |= (height - now).abs() >= 0.5;
+        drag.height = Rows::limited(height.round(), now, rows.fonts.height(at));
     }
     let (down, released) = ui.input(|i| (i.pointer.primary_down(), i.pointer.primary_released()));
     if down {
         ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeVertical);
         state.row_edge = RowEdge::Drag(drag);
-    } else if released && (drag.height - now).abs() >= 0.5 {
+    } else if released && drag.moved {
         let mut runs = Vec::new();
+        let mut changes = false;
         for (span, now) in rows.now.spans(rows.targets(&state.sel, drag.row)) {
             for (span, fonts) in rows.fonts.spans(span) {
-                rows.push_runs(span, pixels(Rows::limited(drag.height, now, fonts).round()), &mut runs);
+                let height = Rows::limited(drag.height, now, fonts).round();
+                changes |= (height - now).abs() >= 0.5;
+                rows.push_runs(span, pixels(height), &mut runs);
             }
+        }
+        // Back at the old height, rows that follow their fonts go on doing so.
+        if !changes {
+            return;
         }
         let mut sizes = rows.sheet.row_sizes.clone();
         sizes.set_runs(&runs);
@@ -174,8 +204,9 @@ pub(super) fn step(ui: &egui::Ui, doc: &Document, rows: &Rows<'_>, state: &mut B
     }
 }
 
-/// After the table: fits the rows whose border was double clicked, or draws where the dragged row will end.
-pub(super) fn finish(ui: &egui::Ui, rows: &Rows<'_>, state: &mut BookUi, actions: &mut Vec<Action>) {
+/// After the table, which scrolls no further than `scroll_end`: fits the rows whose border was double clicked, or
+/// draws where the dragged row will end.
+pub(super) fn finish(ui: &egui::Ui, rows: &Rows<'_>, scroll_end: f32, state: &mut BookUi, actions: &mut Vec<Action>) {
     match &state.row_edge {
         RowEdge::Idle => {}
         RowEdge::Fit(row) => {
@@ -189,7 +220,8 @@ pub(super) fn finish(ui: &egui::Ui, rows: &Rows<'_>, state: &mut BookUi, actions
             // egui keeps the wheel from scrolling while anything is dragged.
             let wheel = ui.input(|i| i.smooth_scroll_delta.y);
             if wheel != 0.0 {
-                state.v_set = Some((state.v_offset - wheel).max(0.0));
+                // Beyond the end the table would stay where it is, and the row would count the way all the same.
+                state.v_set = Some((state.v_offset - wheel).clamp(0.0, scroll_end));
                 ui.ctx().input_mut(|i| i.smooth_scroll_delta.y = 0.0);
                 ui.ctx().request_repaint();
             }

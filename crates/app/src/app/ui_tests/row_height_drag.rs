@@ -221,6 +221,78 @@ fn a_drag_or_click_on_the_border_loses_no_text_being_typed() {
     assert_eq!(column(&h, "B")[4], typed);
 }
 
+/// The text typed in a cell goes on as before the drag: it is stored by whatever would have stored it then.
+#[test]
+fn text_typed_before_a_drag_is_stored_by_a_click_elsewhere() {
+    for (own_row, then) in [
+        (false, "click"),
+        (true, "click"),
+        (false, "click below"),
+        (false, "double click"),
+        (false, "row"),
+        (false, "type"),
+    ] {
+        let mut h = start_rows("rh-editing-then");
+        let at = text_pos(&h, "502");
+        double_click_at(&mut h, at);
+        h.event(egui::Event::Text("7".into()));
+        settle(&mut h);
+        let mut typed = book_ui(&h).editing.clone().expect("the editor is open").2;
+        let row = if own_row { 4 } else { 3 };
+        let from = border(&h, row, 16.0) + down(if own_row { 16.0 } else { 0.0 });
+        drag(&mut h, from, from + down(20.0));
+        assert_eq!(set(&h, 6)[if own_row { 4 } else { 2 }], 36, "the first height of the sheet");
+        assert!(book_ui(&h).editing.is_some(), "the drag leaves the editor open");
+        if then == "type" {
+            h.event(egui::Event::Text("8".into()));
+            settle(&mut h);
+            typed.push('8');
+        }
+        match then {
+            "double click" => {
+                let at = text_pos(&h, "803");
+                double_click_at(&mut h, at);
+                assert_eq!(book_ui(&h).editing.as_ref().map(|e| e.1), Some(7), "the other cell's editor is open");
+            }
+            "row" => {
+                let at = egui::pos2(text_pos(&h, "Long Name").x, middle(&h, 1));
+                click_at(&mut h, at);
+            }
+            _ => {
+                let at = text_pos(&h, if then == "click below" { "903" } else { "103" });
+                click_at(&mut h, at);
+            }
+        }
+        settle(&mut h);
+        assert_eq!(column(&h, "B")[4], typed.parse::<f64>().unwrap(), "own row {own_row}, then {then}");
+    }
+}
+
+#[test]
+fn text_typed_in_a_cell_or_label_is_stored_by_a_click_on_any_other_cell() {
+    let mut h = start_rows("rh-editing-elsewhere");
+    let edited = text_pos(&h, "502");
+    for (typed, to) in [(1.0, "401"), (2.0, "503"), (3.0, "602"), (4.0, "603")] {
+        double_click_at(&mut h, edited);
+        ctrl(&mut h, egui::Key::A);
+        h.event(egui::Event::Text(typed.to_string()));
+        settle(&mut h);
+        assert!(book_ui(&h).editing.is_some());
+        let at = text_pos(&h, to);
+        click_at(&mut h, at);
+        assert!(book_ui(&h).editing.is_none(), "{to}");
+        assert_eq!(column(&h, "B")[4], typed, "{to}");
+    }
+    click(&mut h, "B Long Name");
+    ctrl(&mut h, egui::Key::A);
+    h.event(egui::Event::Text("Signal".into()));
+    settle(&mut h);
+    let at = text_pos(&h, "603");
+    click_at(&mut h, at);
+    assert!(book_ui(&h).editing_label.is_none());
+    assert_eq!(sheet(&h).columns[1].long_name, "Signal");
+}
+
 #[test]
 fn row_numbers_select_as_before_also_at_their_border() {
     let mut h = start_rows("rh-select");
@@ -379,6 +451,63 @@ fn a_double_click_on_the_border_fits_the_row_to_its_text() {
     assert!(middle(&h, 5) - middle(&h, 4) > gap + 5.0);
 }
 
+/// The lines of the texts drawn that start with "Q".
+fn q_lines(h: &Harness<'static, ArgosApp>) -> Vec<String> {
+    fn walk(shape: &egui::Shape, out: &mut Vec<String>) {
+        match shape {
+            egui::Shape::Text(t) if t.galley.text().starts_with('Q') => {
+                out.extend(t.galley.rows.iter().map(|r| r.text()));
+            }
+            egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, out)),
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    h.output().shapes.iter().for_each(|s| walk(&s.shape, &mut out));
+    out
+}
+
+#[test]
+fn a_fit_shows_every_line_of_many_in_each_type_size() {
+    let mut h = start_rows("rh-fit-lines");
+    let b = column_id(&h, "B");
+    for pt in [9.0, 10.0, 12.0, 13.5] {
+        for lines in 5..=12 {
+            let text: Vec<String> = (1..=lines).map(|i| format!("Q{i}")).collect();
+            change(&mut h, |s| {
+                s.columns[1].data = ColumnData::text(vec![text.join("\n")]);
+                let format = CellFormat { wrap: Some(true), size_pt: Some(pt), ..Default::default() };
+                s.apply_cell_format(FormatTarget::cells(vec![b], 0, Some(0)), format);
+                s.row_sizes.set_runs(&[(0..1, NonZeroU16::new(60))]);
+            });
+            let at = border(&h, 1, 60.0);
+            double_click_at(&mut h, at);
+            assert_eq!(q_lines(&h), text, "{pt} pt in {} px", set(&h, 1)[0]);
+        }
+    }
+}
+
+#[test]
+fn a_fit_counts_one_line_for_a_cell_that_does_not_wrap() {
+    let mut h = start_rows("rh-fit-one-line");
+    let b = column_id(&h, "B");
+    let mut fitted = |text: &str, format: CellFormat| {
+        change(&mut h, |s| {
+            s.columns[1].data = ColumnData::text(vec![text.into()]);
+            s.cell_formats.clear();
+            s.apply_cell_format(FormatTarget::cells(vec![b], 0, Some(0)), format);
+            s.row_sizes.set_runs(&[(0..1, NonZeroU16::new(100))]);
+        });
+        let at = border(&h, 1, 100.0);
+        double_click_at(&mut h, at);
+        (set(&h, 1)[0], q_lines(&h).len())
+    };
+    let rich = CellFormat { rich_text: Some(true), ..Default::default() };
+    assert_eq!(fitted("Qone\ntwo\nthree", CellFormat::default()), (0, 1), "the grid draws one line of it");
+    assert_eq!(fitted("Qone\ntwo\nthree", rich.clone()).1, 1);
+    assert_eq!(fitted("Qone\ntwo\nthree", rich.clone()).0, fitted("Qone", rich).0);
+}
+
 #[test]
 fn a_double_click_fits_all_selected_rows_and_drops_the_height_kept_after_a_smaller_font() {
     let mut h = start_rows("rh-fit-several");
@@ -448,6 +577,73 @@ fn the_wheel_scrolls_during_a_drag_and_the_row_may_leave_the_view() {
 }
 
 #[test]
+fn the_wheel_changes_no_height_where_the_sheet_scrolls_no_further() {
+    let wheel = |h: &mut Harness<'static, ArgosApp>, lines: f32| {
+        h.event(egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Line,
+            delta: egui::vec2(0.0, -lines),
+            modifiers: egui::Modifiers::NONE,
+        });
+        h.step();
+    };
+    for rows in [60, 5] {
+        let mut h = start_rows("rh-wheel-end");
+        change(&mut h, |s| {
+            s.view.allocated_rows = Some(rows);
+            for c in &mut s.columns {
+                let numbers = c.numeric().unwrap()[..rows].to_vec();
+                c.data = ColumnData::numeric(numbers);
+            }
+        });
+        let at = text_pos(&h, "203");
+        move_to(&mut h, at);
+        for _ in 0..4 {
+            wheel(&mut h, 30.0);
+            h.run_steps(40);
+        }
+        let end = book_ui(&h).scroll_offsets().1;
+        assert_eq!(end > 0.0, rows == 60, "scrolled to {end}");
+        let row = (end / 16.0) as usize + 3;
+        let from = border(&h, row, 16.0);
+        let to = from + down(20.0);
+        hold(&mut h, from, to);
+        assert_eq!(told(&h).as_deref(), Some("36 px"));
+        for _ in 0..4 {
+            wheel(&mut h, 3.0);
+            assert_eq!((told(&h).as_deref(), book_ui(&h).scroll_offsets().1), (Some("36 px"), end), "{rows} rows");
+        }
+        button(&mut h, to, false);
+        settle(&mut h);
+        assert_eq!(set(&h, rows)[row - 1], 36, "{rows} rows");
+    }
+}
+
+#[test]
+fn all_selected_rows_get_the_height_told_also_when_the_dragged_row_has_it_already() {
+    let mut h = start_rows("rh-several-low");
+    set_heights(&mut h, 3..6, 50);
+    select(&mut h, Sel::Rows { anchor: 2, end: 5 });
+    let before = project(&h).clone();
+    // Held longer than a click, but not moved: no height was chosen.
+    let from = border(&h, 3, 16.0);
+    move_to(&mut h, from);
+    button(&mut h, from, true);
+    h.run_steps(60);
+    button(&mut h, from, false);
+    settle(&mut h);
+    assert_eq!(project(&h), &before);
+    pause(&mut h);
+    hold(&mut h, from, from - down(12.0));
+    assert_eq!(told(&h).as_deref(), Some("16 px"));
+    button(&mut h, from - down(12.0), false);
+    settle(&mut h);
+    assert_eq!(set(&h, 7), [0, 0, 16, 16, 16, 16, 0]);
+    assert_eq!(undo_label(&h), Some("Row height"));
+    menu(&mut h, "Edit", "Undo");
+    assert_eq!(project(&h), &before);
+}
+
+#[test]
 fn the_border_works_in_frozen_panes() {
     for (rows, columns) in [(3, 0), (0, 2), (3, 2)] {
         let mut h = start_rows(&format!("rh-frozen-{rows}-{columns}"));
@@ -510,6 +706,43 @@ fn an_undo_during_a_drag_ends_it_and_another_edit_does_not() {
     settle(&mut h);
     assert_eq!(set(&h, 3), [0; 3]);
     assert_eq!(h.state().doc.redo_label(), Some("Live"));
+}
+
+#[test]
+fn a_redo_or_another_sheet_in_its_place_ends_a_drag() {
+    // The only undone step, after which there is nothing to redo.
+    let mut h = start_rows("rh-redo");
+    set_heights(&mut h, 7..8, 30);
+    h.state_mut().doc.undo();
+    settle(&mut h);
+    let from = border(&h, 3, 16.0);
+    hold(&mut h, from, from + down(20.0));
+    assert!(told(&h).is_some());
+    h.state_mut().doc.redo();
+    h.step();
+    h.step();
+    assert_eq!(told(&h), None);
+    button(&mut h, from + down(20.0), false);
+    settle(&mut h);
+    assert_eq!(set(&h, 8), [0, 0, 0, 0, 0, 0, 0, 30]);
+
+    let mut h = start_rows("rh-other-sheet");
+    let book = project(&h).workbooks().next().unwrap().id;
+    let from = border(&h, 3, 16.0);
+    hold(&mut h, from, from + down(20.0));
+    h.state_mut().doc.apply("Other sheet", |p| {
+        let sheets = &mut p.workbook_mut(book).unwrap().sheets;
+        let mut other = sheets[0].clone();
+        other.name = "Other".into();
+        other.columns.iter_mut().for_each(|c| c.id = argos_core::ColumnId(c.id.0 + 100_000));
+        sheets.insert(0, other);
+    });
+    h.step();
+    h.step();
+    assert_eq!(told(&h), None);
+    button(&mut h, from + down(20.0), false);
+    settle(&mut h);
+    assert!(project(&h).workbook(book).unwrap().sheets.iter().all(|s| s.row_sizes.is_empty()));
 }
 
 #[test]

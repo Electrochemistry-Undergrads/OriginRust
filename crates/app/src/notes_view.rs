@@ -6,7 +6,7 @@
 
 use crate::actions::Action;
 use crate::buttons::PushButton as _;
-use argos_core::{Document, WindowId};
+use argos_core::{Document, DrawnFrom, WindowId};
 use eframe::egui;
 
 /// What a Notes window keeps between frames.
@@ -16,27 +16,44 @@ pub struct NotesUi {
     editing: Option<(String, String)>,
     /// Showing the resolved report instead of the text box (T439).
     pub preview: bool,
-    /// The pictures of the Preview's figures (T459): per graph, the project revision and width they were drawn for.
-    figures: std::collections::HashMap<WindowId, (u64, u32, egui::TextureHandle)>,
+    /// The pictures of the Preview's figures (T459), by graph.
+    figures: std::collections::HashMap<WindowId, Figure>,
+}
+
+/// A figure's picture: the project revision at which it was last known to be right, what it was drawn from
+/// (T827), the width it was drawn for and the texture.
+struct Figure {
+    revision: u64,
+    from: DrawnFrom,
+    width: u32,
+    texture: egui::TextureHandle,
+}
+
+#[cfg(test)]
+impl NotesUi {
+    /// The picture of the figure of `graph`: another one each time it is drawn.
+    pub fn figure_picture(&self, graph: WindowId) -> Option<egui::TextureId> {
+        self.figures.get(&graph).map(|f| f.texture.id())
+    }
 }
 
 /// The widest a figure is drawn in the Preview, in points.
 const FIGURE_WIDTH: f32 = 480.0;
 
-/// Graph `graph` drawn `width` points wide, kept until the project or the width changes.
+/// Graph `graph` drawn `width` points wide, kept until what it shows or the width changes.
 fn figure_texture(
     ui: &egui::Ui,
     doc: &Document,
     graph: WindowId,
     width: f32,
-    cache: &mut std::collections::HashMap<WindowId, (u64, u32, egui::TextureHandle)>,
+    cache: &mut std::collections::HashMap<WindowId, Figure>,
 ) -> Option<egui::TextureHandle> {
     let key = width.round() as u32;
-    if let Some((rev, w, t)) = cache.get(&graph)
-        && *rev == doc.revision()
-        && *w == key
+    if let Some(f) = cache.get_mut(&graph)
+        && f.width == key
+        && f.from.current(&mut f.revision, doc)
     {
-        return Some(t.clone());
+        return Some(f.texture.clone());
     }
     let page = doc.project().graph(graph)?.page.width_pt;
     let scale = f64::from(width) * f64::from(ui.ctx().pixels_per_point()) / page.max(1.0);
@@ -44,7 +61,8 @@ fn figure_texture(
     let raster = argos_plot::render_scene_raster(&scene, scale).ok()?;
     let image = egui::ColorImage::from_rgba_unmultiplied([raster.width as usize, raster.height as usize], &raster.rgba);
     let texture = ui.ctx().load_texture(format!("report-figure-{}", graph.0), image, egui::TextureOptions::LINEAR);
-    cache.insert(graph, (doc.revision(), key, texture.clone()));
+    let from = DrawnFrom::graph(doc.project(), graph);
+    cache.insert(graph, Figure { revision: doc.revision(), from, width: key, texture: texture.clone() });
     Some(texture)
 }
 

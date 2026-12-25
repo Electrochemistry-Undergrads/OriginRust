@@ -5,18 +5,26 @@
 
 use crate::actions::Action;
 use argos_core::layout_page::LayoutContent;
-use argos_core::{Document, WindowId};
+use argos_core::{Document, DrawnFrom, WindowId};
 use eframe::egui::{self, Color32, Pos2, Rect, Stroke, TextureHandle, TextureOptions, vec2};
 use std::collections::HashMap;
 
 const GROUND: Color32 = Color32::from_gray(192);
 
+/// An item's picture: the document revision at which it was last known to be right, what it was drawn from
+/// (T827), its size in pixels and in page points (as bits) and the texture.
+struct Picture {
+    revision: u64,
+    from: DrawnFrom,
+    size: (u32, u32, u64, u64),
+    texture: TextureHandle,
+}
+
 /// What a layout window keeps between frames.
 #[derive(Default)]
 pub struct LayoutUi {
-    /// Graph and worksheet pictures: (document revision, pixel width) they were drawn for, and the
-    /// texture.
-    pictures: HashMap<(usize, LayoutContent), ((u64, u32, u32), TextureHandle)>,
+    /// The pictures of the items, by place and content.
+    pictures: HashMap<(usize, LayoutContent), Picture>,
     /// The selected item (T237 slice 2).
     pub selected: Option<usize>,
     /// An item being moved or resized: (index, resize, how far the pointer went in page fractions).
@@ -105,7 +113,12 @@ pub fn write_layout_image(
 impl LayoutUi {
     /// The document revisions the pictures on the page were drawn at.
     pub fn picture_revisions(&self) -> Vec<u64> {
-        self.pictures.values().map(|(key, _)| key.0).collect()
+        self.pictures.values().map(|p| p.revision).collect()
+    }
+
+    /// The picture of item `k`: another one each time it is drawn.
+    pub fn picture_of(&self, k: usize) -> Option<egui::TextureId> {
+        self.pictures.iter().find(|((i, _), _)| *i == k).map(|(_, p)| p.texture.id())
     }
 }
 
@@ -158,11 +171,12 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, id: WindowId, state: &mut LayoutU
         let content = (k, item.content.clone());
         let px = (r.width() * ppp).round().max(1.0) as u32;
         let py = (r.height() * ppp).round().max(1.0) as u32;
-        let key = (doc.revision(), px, py);
-        let fresh = state.pictures.get(&content).is_some_and(|(k, _)| *k == key);
+        let (_, _, sw, sh) = shown(k, item);
+        let size_pt = (sw * page.width_pt, sh * page.height_pt);
+        let size = (px, py, size_pt.0.to_bits(), size_pt.1.to_bits());
+        let fresh =
+            state.pictures.get_mut(&content).is_some_and(|p| p.size == size && p.from.current(&mut p.revision, doc));
         if !fresh {
-            let (_, _, sw, sh) = shown(k, item);
-            let size_pt = (sw * page.width_pt, sh * page.height_pt);
             match argos_plot::render_layout_item(doc.project(), &content.1, size_pt, px) {
                 None => {
                     // What the item showed is gone: an empty frame.
@@ -177,13 +191,20 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, id: WindowId, state: &mut LayoutU
                     );
                     let name = format!("layout-{}-{k}", id.0);
                     let tex = ui.ctx().load_texture(name, image, TextureOptions::LINEAR);
-                    state.pictures.insert(content.clone(), (key, tex));
+                    let from = match content.1 {
+                        LayoutContent::Graph { graph } => DrawnFrom::graph(doc.project(), graph),
+                        LayoutContent::Sheet { book, .. } => DrawnFrom::window(doc.project(), book),
+                        // Drawn from the item itself, which is the picture's key.
+                        LayoutContent::Text { .. } | LayoutContent::Shape { .. } => DrawnFrom::nothing(doc.project()),
+                    };
+                    let picture = Picture { revision: doc.revision(), from, size, texture: tex };
+                    state.pictures.insert(content.clone(), picture);
                 }
                 Some(Err(_)) => {}
             }
         }
-        if let Some((_, tex)) = state.pictures.get(&content) {
-            painter.image(tex.id(), r, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE);
+        if let Some(p) = state.pictures.get(&content) {
+            painter.image(p.texture.id(), r, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE);
         }
     }
     // The selection: a frame and the resize handle at the bottom right corner.

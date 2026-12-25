@@ -12,7 +12,7 @@ use argos_core::cell_text::{self, wraps};
 use argos_core::cellformat::{Ellipsis, HAlign, ResolvedStyle};
 use argos_core::sheet_print::PageBreaks;
 use argos_core::sheet_view::{FittedCells, ViewSwitch};
-use argos_core::{Column, ColumnId, Document, FormulaState, RecalcMode, WindowId, Worksheet};
+use argos_core::{Column, ColumnId, Document, DrawnFrom, FormulaState, RecalcMode, WindowId, Worksheet};
 use eframe::egui::{self, Align, Color32, Layout, Pos2, Rect, RichText, Sense, Shape, Stroke, UiBuilder, vec2};
 use egui_extras::{Column as TableColumn, TableBuilder};
 use std::collections::HashMap;
@@ -132,8 +132,9 @@ pub struct BookUi {
     on_screen: (usize, std::collections::BTreeSet<usize>, std::collections::HashSet<ColumnId>),
     /// Textures of the pictures in cells (T202), by cell, with the address of the bytes they show.
     cell_image_pictures: std::collections::HashMap<(ColumnId, usize), (usize, egui::TextureHandle)>,
-    /// Pictures of the graphs shown in cells (T194): the document revision each was drawn at.
-    cell_graph_pictures: std::collections::HashMap<WindowId, (u64, egui::TextureHandle)>,
+    /// Pictures of the graphs shown in cells (T194): the document revision at which each was last known to be
+    /// right, and what it was drawn from (T827).
+    cell_graph_pictures: std::collections::HashMap<WindowId, (u64, DrawnFrom, egui::TextureHandle)>,
     /// The graph views of the graph sheets (T190), by sheet index.
     graph_sheets: std::collections::HashMap<usize, crate::graph_view::GraphUi>,
     /// The columns the selection touches (the whole columns for a column selection, the columns
@@ -554,7 +555,17 @@ impl BookUi {
 impl BookUi {
     /// The document revision the picture of `graph` in a cell was drawn at.
     pub fn cell_graph_revision(&self, graph: WindowId) -> Option<u64> {
-        self.cell_graph_pictures.get(&graph).map(|(revision, _)| *revision)
+        self.cell_graph_pictures.get(&graph).map(|(revision, ..)| *revision)
+    }
+
+    /// The picture of `graph` in a cell: another one each time it is drawn.
+    pub fn cell_graph_picture(&self, graph: WindowId) -> Option<egui::TextureId> {
+        self.cell_graph_pictures.get(&graph).map(|(.., texture)| texture.id())
+    }
+
+    /// The picture of the graph sheet at `sheet`.
+    pub fn graph_sheet_picture(&self, sheet: usize) -> Option<egui::TextureId> {
+        self.graph_sheets.get(&sheet).and_then(|s| s.picture()).map(|(texture, _)| texture)
     }
 
     /// The revision the picture of the graph sheet at `sheet` was drawn at.
@@ -1134,9 +1145,9 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
         });
     }
 
-    // Graphs in cells (T194): their pictures are drawn again when the document changed.
+    // Graphs in cells (T194): their pictures are drawn again when what they show changed (T827).
     for cg in &sheet.cell_graphs {
-        let fresh = state.cell_graph_pictures.get(&cg.graph).is_some_and(|(rev, _)| *rev == doc.revision());
+        let fresh = state.cell_graph_pictures.get_mut(&cg.graph).is_some_and(|(rev, from, _)| from.current(rev, doc));
         if fresh {
             continue;
         }
@@ -1145,7 +1156,8 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
         if let Ok(r) = argos_plot::render_raster(doc.project(), cg.graph, ppp) {
             let image = egui::ColorImage::from_rgba_unmultiplied([r.width as usize, r.height as usize], &r.rgba);
             let tex = ui.ctx().load_texture(format!("cell_graph_{}", cg.graph.0), image, egui::TextureOptions::LINEAR);
-            state.cell_graph_pictures.insert(cg.graph, (doc.revision(), tex));
+            let from = DrawnFrom::graph(doc.project(), cg.graph);
+            state.cell_graph_pictures.insert(cg.graph, (doc.revision(), from, tex));
         }
     }
 
@@ -2965,7 +2977,7 @@ fn body_cell(
     }
     // A graph in the cell (T194): its picture over the cell; a double click opens the graph.
     let cell_graph = sheet.cell_graph(column.id, r);
-    if let Some((_, tex)) = cell_graph.and_then(|g| state.cell_graph_pictures.get(&g)) {
+    if let Some((.., tex)) = cell_graph.and_then(|g| state.cell_graph_pictures.get(&g)) {
         let size = tex.size_vec2();
         let room = rect.shrink(1.0);
         let k = (room.width() / size.x).min(room.height() / size.y);

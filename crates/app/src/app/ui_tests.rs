@@ -83,6 +83,7 @@ mod parallel;
 mod plot_hold;
 mod recent;
 mod recent_lists;
+mod redraw_only_changed;
 mod rm_anova_dialog;
 mod row_height_drag;
 mod rug;

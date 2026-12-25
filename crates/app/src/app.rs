@@ -11282,7 +11282,7 @@ impl eframe::App for ArgosApp {
             }
         }
         if let Some(fs) = &mut self.full_screen {
-            if fs.show(ctx, self.doc.project(), self.doc.revision()) == crate::view_modes::Event::End {
+            if fs.show(ctx, &self.doc) == crate::view_modes::Event::End {
                 self.full_screen_reminder_off |= fs.never_remind;
                 self.full_screen = None;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(false));

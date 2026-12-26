@@ -28,12 +28,7 @@ pub(crate) fn value_text(line: &StraightLine, axis: &Axis, resolved: &ResolvedAx
         return decimal(value, d);
     }
     let logarithmic = matches!(resolved.scale, ScaleKind::Log10 | ScaleKind::Ln | ScaleKind::Log2);
-    let dated = match axis.tick_format {
-        TickFormat::DateTime(_) => true,
-        TickFormat::Custom(code) => code.is_date_time(),
-        _ => false,
-    };
-    if !logarithmic && dated {
+    if !logarithmic && crate::ticks::on_dates(axis) {
         let step = resolved.step.abs();
         let step = if step.is_finite() && step > 0.0 { step } else { 1.0 };
         return linear_labels(axis, &[value], step).into_iter().next().unwrap_or_default();

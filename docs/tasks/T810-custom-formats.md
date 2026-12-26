@@ -32,7 +32,10 @@ Before, only digit codes (`.2`, `*3`, `S.2`, `E*3`) were kept on import and `tex
   with no date warning (`an_elapsed_time_with_days_is_written_as_a_duration_not_a_date`); an axis with `THH:mm:ss.##`
   at 15 s and `THH:mm:ss.###` at 0.1 s, and a straight line's label at 15 s, read back the seconds
   (`a_custom_time_format_on_a_day_number_axis_keeps_the_fraction_of_a_second`, `a_custom_time_of_day_on_the_axis_keeps_the_seconds_of_a_line`);
-  Insert Variables puts a custom date or elapsed-time column's sheet index as text (`an_index_is_a_number_but_never_a_date_a_month_or_a_weekday`).
+  Insert Variables puts a custom date or elapsed-time column's sheet index as text, and a custom CM or CD column's index as a
+  number is not a month (`an_index_is_a_number_but_never_a_date_a_month_or_a_weekday`, `a_named_cell_of_a_custom_month_or_weekday_gives_its_name`).
+  Minor ticks and the ticks after a break of a custom time axis (`a_custom_time_format_keeps_the_seconds_of_minor_ticks_and_of_ticks_after_a_break`),
+  and an X column in a custom date format (`a_custom_date_column_as_x_gives_its_own_date_labels`).
 - Save and load of `.argos`, a made column record of the import, an SVG with tick labels in pi and percent, two UI tests,
   an MCP formula. Pictures of a sheet and a graph in the app.
 
@@ -46,7 +49,9 @@ Before, only digit codes (`.2`, `*3`, `S.2`, `E*3`) were kept on import and `tex
 - A `D` format counts as a date for the stability study, the straight line's value label, the Rise Time gadget, the
   window of Reduce by Group and Insert Variables. The test is the parsed form: `TDDD:HH` (elapsed days) is a time, like
   `T12`. Tick labels of a custom date or time format keep the full digits of a Julian day (`THH:mm:ss.##` is right at
-  15 s). Format Cells shows an imported cell's format as `Custom: ...`.
+  15 s), on the major ticks, the minor ticks and the ticks after an axis break (one helper, `ticks::on_dates`, decides
+  it for every tick set). An X column in a custom date format is drawn with that format. Format Cells shows an imported
+  cell's format as `Custom: ...`.
 - Excel export writes dates and the simple forms as Excel number formats and names the columns it cannot write so.
 - The project stores the string. An `.opju` column keeps its custom format; an unreadable one gives General and a
   warning. An older Argos build cannot open a project that uses a custom format.
@@ -59,5 +64,8 @@ Before, only digit codes (`.2`, `*3`, `S.2`, `E*3`) were kept on import and `tex
 - Export to `.opj` does not write a custom format (a tick label one is named in the export notes).
 - Column alignment `.n?,` is refused. A `pi` column takes typed values as they are, not as multiples of pi.
 - Custom Display of the Time and Date formats of Column Properties (use `D<format>` under Numeric).
+- A custom time-of-day format is not read as a time by the Rise Time gadget (crossings) or the time window of Reduce by
+  Group (X values); those keep plain numbers, as they did before this build. Their elapsed and time-of-day readers need the
+  pattern of the format, which the parsed form does not yet give.
 - Not measured: see the list in `docs/spec/expression-language.md`, "Custom numeric formats". Also how Origin draws
   the tick labels of each form (only the worksheet results are published).

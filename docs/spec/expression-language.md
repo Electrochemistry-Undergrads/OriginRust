@@ -630,8 +630,13 @@ number (0.285 is 29%), not its binary product with 100. A `2.n` or `L.n` mantiss
 The other users of a format: the value label of a straight line, the Rise Time gadget, the stability study,
 Data Manipulation > Reduce by Group and Insert Variables take a `D` format for a date, decided by the parsed form, not by
 a `D` in the string: `TDDD:HH` and `THH:mm "Day"` are times (an elapsed time counts days as a duration, as `T12` does).
-Insert Variables takes a custom time format as a time. The labels of an axis with a custom date or time format keep the
-full digits of a Julian day, so `THH:mm:ss.##` shows 15 seconds as `00:00:15.00`. Format Cells shows an imported cell's custom format as `Custom: ...`.
+Insert Variables takes a custom time format as a time, and `CM` and `CD` as a month and a weekday (a sheet index goes in as
+text there). The ticks of an axis with a custom date or time format keep the full digits of a Julian day, the major ticks,
+the minor ticks and the ticks after an axis break, so `THH:mm:ss.##` shows 15 seconds as `00:00:15.00`. An X column in a
+custom date format gives the axis labels in that format (`Dyyyy-MM-dd` gives `2026-11-06`), not the default pattern.
+Format Cells shows an imported cell's custom format as `Custom: ...`.
+Not yet read as times: a custom time-of-day format in the Rise Time gadget and in the time window of Reduce by Group (their
+crossings and X values keep plain numbers, as before this build).
 Excel export writes a date or time format as `yyyy-mm-dd hh:mm:ss` or `[hh]:mm:ss`, `.n`, `.n,`, `#%`, `#.0%`, `S.n`,
 `###` and quoted text as Excel number formats, and the rest as plain numbers; the export names each column.
 

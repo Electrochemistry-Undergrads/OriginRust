@@ -54,11 +54,12 @@ Before, only digit codes (`.2`, `*3`, `S.2`, `E*3`) were kept on import and `tex
 - One function, `NumberFormat::meaning`, says what the numbers of a column are, for built-in and custom formats alike:
   number, date, date and time, time (of day or elapsed), month or weekday. The stability study, the straight line's value
   label, the Rise Time gadget, Reduce by Group, Insert Variables, Go To's Column Browser and a cell's own number format use it.
-  The test is the parsed form: `TDDD:HH` (elapsed days) is a time, like `T12`. Tick labels of a custom date or time format keep the full digits of a Julian day (`THH:mm:ss.##` is right at
-  15 s), on the major ticks, the minor ticks and the ticks after an axis break (one helper, `ticks::on_dates`, decides
-  it for every tick set). An X column in a custom date format is drawn with that format; where the ticks are closer
-  than it can show (`Dyyyy-MM-dd` over two days), the labels follow the rule of a built-in date column and show the time of
-  day, with the date in front when the ticks cover more than one day. A format typed for the axis itself stays as typed. Format Cells shows an imported
+  The test is the parsed form: `TDDD:HH` (elapsed days) is a time, like `T12`. Tick labels of a custom date or time
+  format keep the full digits of a Julian day (`THH:mm:ss.##` is right at 15 s), on the major ticks, the minor ticks
+  and the ticks after an axis break (one helper, `ticks::on_dates`, decides it for every tick set). An X column in a
+  custom date format is drawn with that format; where the ticks are closer than it can show (`Dyyyy-MM-dd` over two
+  days), the labels follow the rule of a built-in date column and show the time of day, with the date in front when
+  the ticks cover more than one day. A format typed for the axis itself stays as typed. Format Cells shows an imported
   cell's format as `Custom: ...`.
 - Excel export writes dates and the simple forms as Excel number formats and names the columns it cannot write so.
 - The project stores the string. An `.opju` column keeps its custom format; an unreadable one gives General and a

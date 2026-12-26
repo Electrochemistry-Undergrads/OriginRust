@@ -124,3 +124,61 @@ fn plot_details_has_the_violin_distribution_settings_with_undo() {
     menu(&mut h, "Edit", "Undo Change graph settings");
     assert!(graph(&h).layers[0].plots[0].decor.violin.is_default());
 }
+
+/// The name a column head shows, as in the grey row of the sheet ("A(Y1)", "C(L)"...).
+fn head_of(h: &Harness<'static, ArgosApp>, short: &str) -> String {
+    let s = sheet(h);
+    let position = s.columns.iter().position(|c| c.short_name == short).expect("the column");
+    argos_core::sheet_print::head_name(s, position)
+}
+
+#[test]
+fn split_violin_from_the_menu_takes_the_data_columns_and_the_two_level_column_last() {
+    let dir = std::env::temp_dir().join(format!("argos-app-split-violin-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("sample.csv");
+    let mut text = String::from("alpha,beta,side\n");
+    for i in 0..30 {
+        let side = if i % 2 == 0 { "left" } else { "right" };
+        text.push_str(&format!("{},{},{side}\n", 5.0 + (i % 7) as f64 * 0.5, 2.0 + (i * i % 11) as f64 * 0.4));
+    }
+    std::fs::write(&path, text).unwrap();
+    let mut h = start(vec![path]);
+    show_window(&mut h, "Book1 - sample.csv");
+    let before = project(&h).graphs().count();
+
+    // Only the data columns: the project refuses, and no graph is made.
+    let (a, b, c) = (head_of(&h, "A"), head_of(&h, "B"), head_of(&h, "C"));
+    click_text(&mut h, &a);
+    click_text_with(&mut h, &b, egui::Modifiers::COMMAND);
+    settle(&mut h);
+    menu_path(&mut h, &["Plot"]);
+    not_toolbar(&h, "Statistics")
+        .into_iter()
+        .min_by(|a, b| a.rect().min.x.total_cmp(&b.rect().min.x))
+        .expect("the Statistics submenu")
+        .click();
+    settle(&mut h);
+    menu_path(&mut h, &["Split Violin"]);
+    assert_eq!(project(&h).graphs().count(), before, "no split column, no graph");
+    click(&mut h, "OK");
+
+    // The two data columns and the text column of two levels last: one violin per data column.
+    click_text_with(&mut h, &c, egui::Modifiers::COMMAND);
+    settle(&mut h);
+    let side = column_id(&h, "C");
+    menu_path(&mut h, &["Plot"]);
+    not_toolbar(&h, "Statistics")
+        .into_iter()
+        .min_by(|a, b| a.rect().min.x.total_cmp(&b.rect().min.x))
+        .expect("the Statistics submenu")
+        .click();
+    settle(&mut h);
+    menu_path(&mut h, &["Split Violin"]);
+    let graphs: Vec<_> = project(&h).graphs().collect();
+    assert_eq!(graphs.len(), before + 1, "a split violin graph");
+    let layer = &graphs[before].layers[0];
+    assert_eq!(layer.plots.len(), 2, "one violin for each data column");
+    assert!(layer.plots.iter().all(|p| p.decor.violin.split_by == Some(side)), "split by the text column");
+}

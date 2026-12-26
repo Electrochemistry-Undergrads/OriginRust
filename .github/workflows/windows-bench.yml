@@ -1,0 +1,59 @@
+# Temporary: tests on Windows. Runs only when this file changes on the branch below; remove it before a merge.
+name: windows-bench
+on:
+  push:
+    branches: [claude/funny-euler-qava36]
+    paths: [.github/workflows/windows-bench.yml]
+permissions:
+  contents: read
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: 1
+defaults:
+  run:
+    shell: bash --noprofile --norc {0}
+jobs:
+  suite:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: |
+          t=$(date +%s); cargo test --workspace --no-run > build.txt 2>&1 || tail -40 build.txt; echo "BENCH build-all-tests $(($(date +%s)-t)) s, $(grep -c Executable build.txt) programs"
+          t=$(date +%s); cargo test --workspace --no-fail-fast > run.txt 2>&1; echo "BENCH run-all-tests exit $? $(($(date +%s)-t)) s"
+          grep -E '^test result' run.txt | awk '{p+=$4;f+=$6} END{print "BENCH passed "p", failed "f}'
+          grep -E '^test .*FAILED' run.txt | sort | uniq | head -60 | sed 's/^/BENCH /'
+          grep -E 'panicked at' -A3 run.txt | head -120 | cut -c1-300 | sed 's/^/BENCH /'
+          grep -E 'Running|Doc-tests|finished in' run.txt | paste - - | sed -E 's/.*(Running|Doc-tests) ([^(]*).*finished in ([0-9.]+)s/BENCH \3 \2/' | sort -k2 -rn | head -14
+          touch crates/cli/src/main.rs; t=$(date +%s); cargo test -p argos-cli --no-run 2>&1 | tail -1; echo "BENCH link-all-cli-tests $(($(date +%s)-t)) s"
+          printf 'x\n' >> crates/ops/README.txt; echo '// edit' >> crates/ops/src/lib.rs; for i in 1 2; do t=$(date +%s); python tools/check.py --base HEAD; echo "BENCH check.py after an edit in ops $(($(date +%s)-t)) s"; echo '// edit' >> crates/ops/src/lib.rs; done
+          true
+  one-program:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: |
+          cargo build --release -p argos-app -p argos-cli -p argos-mcp > build.txt 2>&1 || tail -40 build.txt
+          mkdir t; cp target/release/argos-app.exe t/Argos.exe; cp target/release/argos.exe target/release/argos-mcp.exe t/; cd t; ls -la | sed 's/^/BENCH /'
+          printf 'x,y\n1,2\n2,4\n3,9\n' > a.csv
+          same() { ./argos.exe "$@" > o1 2> e1; r1=$?; ./Argos.exe "$@" > o2 2> e2; r2=$?; cmp o1 o2 && cmp e1 e2 && [ $r1 = $r2 ] && echo "BENCH SAME [$*] rc=$r1 $(wc -c < o1) bytes" || { echo "BENCH DIFFERENT [$*] $r1 $r2 $(wc -c < o1) $(wc -c < o2)"; head -3 o2 e2 | sed 's/^/BENCH  /'; }; }
+          same --version; same --help; same info a.csv; same info missing.csv; same plot --no-such; same plot a.csv -o X.svg
+          printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}' '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' > rpc
+          ./argos-mcp.exe --root . < rpc > m1; ./Argos.exe mcp --root . < rpc > m2; cmp m1 m2 && echo "BENCH SAME mcp $(wc -c < m2) bytes" || echo "BENCH DIFFERENT mcp $(wc -c < m1) $(wc -c < m2)"
+      - shell: cmd
+        run: |
+          cd t
+          Argos.exe --version > c.txt
+          echo BENCH cmd redirect %ERRORLEVEL%
+          type c.txt
+          Argos.exe --version | findstr /n .
+          Argos.exe plot --no-such 2> e.txt
+          echo BENCH cmd error code %ERRORLEVEL%
+          exit /b 0
+      - shell: pwsh
+        run: |
+          cd t; $o = ./Argos.exe --version; "BENCH pwsh captured: $o, code $LASTEXITCODE"
+          $p = Start-Process ./Argos.exe -PassThru; Start-Sleep 8; "BENCH window mode running after 8 s: $(-not $p.HasExited)"; if (-not $p.HasExited) { Stop-Process $p }; exit 0

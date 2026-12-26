@@ -76,3 +76,7 @@ decided or built on, the measurement holds:
 - Older faults found on the way, not part of this task: a masked cell in a circle loses its value when it is unmasked;
   Save Window As leaves out the matrix book of a contour or surface graph, the window comments and the view modes; graph
   templates keep the column ids of vector, stock, Piper and Sankey plots.
+- `shift(col(A)*rnd(), -2)` draws other random numbers cell by cell than normally, because its rows are worked out of order.
+- Cell by cell, `lookup` takes a statistic as its option but no arithmetic on one (`-min(col(B))` is refused as a whole
+  number). Arithmetic on a statistic as an argument of a column function is worked out for every row: slow, same values.
+  `ss(col(A), col(B)[i])` counts as belonging to B's rows, and `ismasked(i, col(B)[3:6])` to none.

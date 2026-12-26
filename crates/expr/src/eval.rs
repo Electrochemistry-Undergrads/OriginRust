@@ -575,6 +575,9 @@ struct ColumnCall<'h> {
     /// On a host that works in turn: by column, and last for the rows of the condition, how far the cells had their
     /// values, when the rows that are read are the same for every row.
     done: Vec<Cell<usize>>,
+    /// On a host that works in turn: whether the condition holds at each sheet row (0 not worked out yet, 1 no, 2
+    /// yes), so that a row's condition is worked out once, by [`column_ready`], and `read` uses that value.
+    truth: RefCell<Vec<u8>>,
 }
 
 /// The reference column of a `lookup` with a match option.
@@ -1488,6 +1491,7 @@ fn column_call<'h>(
         texts,
         cache: OnceCell::new(),
         by_row_reads,
+        truth: RefCell::default(),
     })
 }
 
@@ -1557,6 +1561,14 @@ fn column_values(host: &dyn Host, f: &ColumnFn, arg: &ColumnArg<'_>, row: usize)
 /// Whether the cells that a column function reads in `row` have their values, on a host that works in turn. The
 /// function gets its columns as a whole, so it needs them all, also where one value of its result would not.
 fn column_ready(host: &dyn Host, call: &ColumnCall<'_>, row: usize) -> bool {
+    // A statistic of a column among the numbers has its value before the function reads its columns, so that they are
+    // not read for nothing while it waits.
+    for c in call.numbers.iter().filter(|c| matches!(c, C::Agg { .. } | C::AggBlock { .. })) {
+        ev(host, c, row);
+        if host.waits() {
+            return false;
+        }
+    }
     let new = Cell::new(0);
     let mark = |k: usize| {
         new.set(0);
@@ -1583,14 +1595,42 @@ fn column_ready(host: &dyn Host, call: &ColumnCall<'_>, row: usize) -> bool {
     {
         let done = mark(call.cols.len());
         for at in done.get().max(lo - 1)..hi {
-            ev_v(host, condition, at);
-            if host.waits() {
-                return false;
+            // A row without a value or a text in the function's column is never counted: its condition is not read.
+            if counted(host, call, arg, at) {
+                holds(host, call, condition, at);
+                if host.waits() {
+                    return false;
+                }
             }
             done.set(at + 1);
         }
     }
     true
+}
+
+/// Whether row `at` (0-based) of the function's column is counted: it has a value, or a text.
+fn counted(host: &dyn Host, call: &ColumnCall<'_>, arg: &ColumnArg<'_>, at: usize) -> bool {
+    let text = call.texts.as_ref().and_then(|r| host.text_cell(r, at)).is_some_and(|t| !t.is_empty());
+    !arg.0.get(host, at).is_nan() || text
+}
+
+/// Whether the condition of a call holds at sheet row `at`. On a host that works in turn the value is kept for the row,
+/// so a `rnd()` in it is drawn once; a condition over a range that changes from row to row is still the same at each row.
+fn holds(host: &dyn Host, call: &ColumnCall<'_>, condition: &V<'_>, at: usize) -> bool {
+    let known = call.truth.borrow().get(at).copied().unwrap_or(0);
+    if known != 0 {
+        return known == 2;
+    }
+    let value = truthy(ev_v(host, condition, at).number());
+    // A value worked out while a cell had no value yet is not kept.
+    if host.in_turn() && !host.waits() {
+        let mut truth = call.truth.borrow_mut();
+        if truth.len() <= at {
+            truth.resize(at + 1, 0);
+        }
+        truth[at] = if value { 2 } else { 1 };
+    }
+    value
 }
 
 /// 1 for each masked cell of rows `lo..=hi` (1-based), 0 for the others.
@@ -1627,14 +1667,20 @@ fn column_value(host: &dyn Host, call: &ColumnCall<'_>, row: usize) -> f64 {
             let kept = values.iter().enumerate().filter_map(|(k, &x)| {
                 let at = first + k;
                 let text = call.texts.as_ref().and_then(|r| host.text_cell(r, at)).is_some_and(|t| !t.is_empty());
-                ((!x.is_nan() || text) && truthy(ev_v(host, condition, at).number())).then_some(x)
+                ((!x.is_nan() || text) && holds(host, call, condition, at)).then_some(x)
             });
             *values = kept.collect();
         }
         (cols, first)
     };
     let numbers = || call.numbers.iter().map(|c| ev(host, c, row)).collect::<Vec<f64>>();
-    let fixed = |c: &C<'_>| matches!(c, C::Num(_));
+    // A statistic of whole columns that has its value stored is the same in every row (on a host that works in turn).
+    let fixed = |c: &C<'_>| match c {
+        C::Num(_) => true,
+        C::Agg { so_far, .. } => so_far.all.get().is_some(),
+        C::AggBlock { so_far: (_, value), .. } => value.get().is_some(),
+        _ => false,
+    };
     let cached = call.numbers.iter().all(fixed)
         && call.cols.iter().all(|(_, r)| r.as_ref().is_none_or(|(a, b)| fixed(a) && fixed(b)));
     let value = |v: &[f64]| v.get(if call.vector { row } else { 0 }).copied().unwrap_or(NA);
@@ -1679,9 +1725,26 @@ fn column_value(host: &dyn Host, call: &ColumnCall<'_>, row: usize) -> f64 {
 
 /// `lookup(x, keys, result, option[, case])`.
 fn lookup_with<'h>(host: &'h dyn Host, seeds: &Cell<u64>, args: &[Node]) -> Result<LookupWith<'h>, ExprError> {
-    let number = |n: &Node, what: &str, most: f64| match build(host, seeds, n)? {
-        C::Num(v) if v.fract() == 0.0 && (0.0..=most).contains(&v) => Ok(v as u8),
-        _ => Err(ExprError::at(n.pos(), format!("the {what} of lookup is a whole number from 0 to {most}"))),
+    let number = |n: &Node, what: &str, most: f64| {
+        let c = build(host, seeds, n)?;
+        let v = match &c {
+            C::Num(v) => *v,
+            // A statistic of a column is worked out now on a host that works in turn. If a cell it reads has no value
+            // yet, the compile is given up and repeated later, so any value will do.
+            C::Agg { .. } | C::AggBlock { .. } if host.in_turn() => {
+                let v = ev(host, &c, 0);
+                if host.waits() {
+                    return Ok(0);
+                }
+                v
+            }
+            _ => NA,
+        };
+        if v.fract() == 0.0 && (0.0..=most).contains(&v) {
+            Ok(v as u8)
+        } else {
+            Err(ExprError::at(n.pos(), format!("the {what} of lookup is a whole number from 0 to {most}")))
+        }
     };
     Ok(LookupWith {
         keys: build_col(host, &args[1])?,

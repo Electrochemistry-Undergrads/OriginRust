@@ -588,4 +588,61 @@ mod tests {
             assert!(t.elapsed().as_secs_f64() < 5.0, "{:?}", t.elapsed());
         }
     }
+
+    /// A count asks for the conditions of the rows it counts only: a row whose value is missing is not read, so the
+    /// count that stands in that row does not wait for itself (T821).
+    #[test]
+    fn a_countif_asks_only_for_the_rows_it_counts() {
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let a = column(&mut p, b, &[1.0, 2.0, f64::NAN, 4.0]);
+        let v = column(&mut p, b, &[5.0, 6.0, 0.0, 7.0]);
+        p.set_cell_formula(v, 2, "countif(col(A), \"col(B)>5\")").unwrap();
+        let mut d = Document::new(p);
+        assert_eq!(shown(&d, v), "5 6 2 7");
+        set(&mut d, v, 0, "9");
+        assert_eq!(shown(&d, v), "9 6 3 7");
+        d.undo();
+        assert_eq!(shown(&d, v), "5 6 2 7");
+    }
+
+    /// `formula` in the first cell of a running total made of links to the row above: too long for the rounds.
+    fn total_from(formula: &str) -> (Document, ColumnId, ColumnId, ColumnId) {
+        const ROWS: usize = 40;
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let a = column(&mut p, b, &(0..100).map(f64::from).collect::<Vec<_>>());
+        let x = column(&mut p, b, &[0.0; ROWS]);
+        let ones = column(&mut p, b, &[1.0; ROWS]);
+        let total = calculated(&mut p, b, "col(B)+col(C)");
+        let mut d = Document::new(p);
+        d.apply("Paste Link", |p| {
+            p.set_cell_formula(x, 0, formula).unwrap();
+            (0..ROWS - 1).for_each(|k| link(p, (x, k + 1), (total, k)));
+        });
+        (d, a, ones, total)
+    }
+
+    /// A random count at the start of a long running total gives one number, so the links go on from it (T821).
+    #[test]
+    fn a_random_count_at_the_start_of_a_running_total() {
+        let (mut d, _, ones, total) = total_from("countif(col(A), \"rnd()>0.5\")");
+        for first in ["1", "11"] {
+            set(&mut d, ones, 0, first);
+            let v = d.project().column(total).unwrap().numeric().unwrap().to_vec();
+            assert!((1..v.len()).all(|k| v[k] == v[0] + k as f64), "{v:?}");
+        }
+    }
+
+    /// The running total follows the mask that `ismasked` reads at the start of it (T821).
+    #[test]
+    fn a_running_total_follows_the_mask_that_ismasked_reads() {
+        let (mut d, a, _, total) = total_from("ismasked(2, col(A))");
+        let want = |n: usize| (n..n + 40).map(|k| k.to_string()).collect::<Vec<_>>().join(" ");
+        assert_eq!(shown(&d, total), want(1));
+        d.apply("Mask", |p| p.column_mut(a).unwrap().mask.insert(1));
+        assert_eq!(shown(&d, total), want(2));
+        d.apply("Unmask", |p| p.column_mut(a).unwrap().mask.clear());
+        assert_eq!(shown(&d, total), want(1));
+    }
 }

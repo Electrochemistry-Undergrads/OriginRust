@@ -54,6 +54,10 @@ impl Host for InTurn {
     fn named_block(&self, name: &str) -> Option<(Vec<ColumnRef>, usize, usize)> {
         (name == "Blk").then(|| (vec![ColumnRef::Short("A".into()), ColumnRef::Short("B".into())], 2, 5))
     }
+
+    fn named_range(&self, name: &str) -> Option<(ColumnRef, usize, usize)> {
+        (name == "Part").then(|| (ColumnRef::Short("A".into()), 2, 90))
+    }
 }
 
 /// T821: on a host that works in turn every formula has the value it has on any other host, needs only cells that
@@ -65,7 +69,12 @@ fn formulas_of_a_host_that_works_in_turn() {
     let mut b: Vec<f64> = (0..N).map(|i| ((i * 5) % N) as f64).collect();
     b[N - 2..].fill(f64::NAN);
     let cols = vec![ColumnRef::Short("A".into()), ColumnRef::Short("B".into())];
-    let host = SimpleHost::new().short("A", &a).short("B", &b).block("Blk", cols, 2, 5);
+    let host = SimpleHost::new().short("A", &a).short("B", &b).block("Blk", cols, 2, 5).range(
+        "Part",
+        ColumnRef::Short("A".into()),
+        2,
+        90,
+    );
     // The formula, and whether a row needs the rows below it.
     for (src, below) in [
         ("sum(col(A))", false),
@@ -119,9 +128,21 @@ fn formulas_of_a_host_that_works_in_turn() {
         ("lookup(i, col(B), col(A), 2)", true),
         ("lookup(col(A)$, col(B), col(A), 0)", true),
         ("ifna(col(A), switch(i, 4, col(B), 11, 5, 0))", false),
+        ("interp(col(A)[i], col(B), col(B))", true),
+        ("ss(col(B), col(A)[i])", true),
+        ("movavg(Part, 1, 1)", true),
+        ("sum(Part) + movavg(Part, 2, 2)", true),
+        ("treplace(col(A), max(col(B)), 0)", true),
+        ("lookup(3, col(B), col(A), min(col(B)))", true),
+        ("ss(col(A), col(B))", true),
+        ("countif(col(A)[1:i], \"col(B)>1\")", true),
+        ("countif(col(A), \"col(B)>20\") + countif(col(B), \"col(A)>2\")", true),
+        ("countif(col(A), \"rnd()>0.5\")", true),
+        ("countif(col(B), \"rnd()<0.5\")", true),
+        ("sumif(col(A)*2, \"rnd()>0.5\")", true),
     ] {
         let expr = Expr::parse(src).unwrap();
-        let want = expr.eval_rows(&host, N).unwrap();
+        let want = expr.eval_rows_seeded(&host, N, 1).unwrap();
         for up in [true, false] {
             let turn = InTurn {
                 data: [a.clone(), b.clone()],
@@ -132,8 +153,12 @@ fn formulas_of_a_host_that_works_in_turn() {
             let c = loop {
                 let c = expr.compile_values(&turn, 1).unwrap();
                 let Some((col, r)) = turn.needed.take() else { break c };
-                // Where the last value of a calculation stands is known only from the end of its columns.
-                assert!(["integrate(col(B)*2)", "col(B)/4)"].iter().any(|s| src.contains(s)), "{src}: reads before a row is evaluated");
+                // Where the last value of a calculation stands is known only from the end of its columns, and a lookup
+                // works out its option (a statistic of a column) while it is compiled.
+                assert!(
+                    ["integrate(col(B)*2)", "col(B)/4)", "min(col(B)))"].iter().any(|s| src.contains(s)),
+                    "{src}: reads before a row is evaluated"
+                );
                 turn.ready.borrow_mut()[col][r] = true;
             };
             for k in 0..N {
@@ -150,9 +175,52 @@ fn formulas_of_a_host_that_works_in_turn() {
                     want[row]
                 );
             }
-            if !["i)", "i]", "(i,", "(i/", "(i ", "i/", "col(B)-col(B)", "col(B), col(A), "].iter().any(|i| src.contains(i)) {
+            if !["i)", "i]", "(i,", "(i/", "(i ", "i/", "col(B)-col(B)", "col(B), col(A), "]
+                .iter()
+                .any(|i| src.contains(i))
+            {
                 assert!(turn.reads.get() < 20 * N, "{src}: {} reads for {N} rows", turn.reads.get());
             }
         }
     }
+}
+
+/// T821: a calculation in a function of a column ends where its columns do, as a column does: its trailing missing
+/// cells are no rows, so `reverse` starts from the last value. On a host that works in turn too.
+#[test]
+fn a_calculation_in_a_column_function_ends_where_its_columns_do() {
+    let b = vec![1.0, 2.0, 3.0, 4.0, f64::NAN, f64::NAN];
+    let want = [8.0, 6.0, 4.0, 2.0];
+    let host = SimpleHost::new().short("B", &b);
+    let rows = Expr::parse("reverse(col(B)*2)").unwrap().eval_rows(&host, 6).unwrap();
+    assert_eq!(rows[..4], want);
+    assert!(rows[4].is_nan() && rows[5].is_nan(), "{rows:?}");
+    let turn = InTurn {
+        data: [vec![0.0; 6], b],
+        ready: std::cell::RefCell::new([vec![true; 6], vec![true; 6]]),
+        needed: Cell::new(None),
+        reads: Cell::new(0),
+    };
+    let c = Expr::parse("reverse(col(B)*2)").unwrap().compile_values(&turn, 1).unwrap();
+    let rows: Vec<f64> = (0..6).map(|r| c.eval_row(r).number()).collect();
+    assert_eq!(rows[..4], want);
+    assert!(rows[4].is_nan() && rows[5].is_nan(), "{rows:?}");
+}
+
+/// T821: a lookup whose keys are not all there yet does not scan them: it reads the first missing key and waits.
+#[test]
+fn a_lookup_waits_for_its_keys_without_scanning_them() {
+    const N: usize = 300;
+    let turn = InTurn {
+        data: [vec![1.0; N], (0..N).map(|i| i as f64).collect()],
+        ready: std::cell::RefCell::new([vec![true; N], (0..N).map(|i| i < 10).collect()]),
+        needed: Cell::new(None),
+        reads: Cell::new(0),
+    };
+    let c = Expr::parse("lookup(3, col(B), col(A), 1)").unwrap().compile_values(&turn, 1).unwrap();
+    turn.needed.take();
+    turn.reads.set(0);
+    assert!(c.eval_row(0).number().is_nan());
+    assert_eq!(turn.needed.get(), Some((1, 10)));
+    assert!(turn.reads.get() <= 3, "{} reads for one row", turn.reads.get());
 }

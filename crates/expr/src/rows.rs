@@ -71,18 +71,41 @@ impl RowReads {
                 Func::Agg(_) if !matches!(args[0].kind, Kind::Range { .. }) => self.all(&args[1..]),
                 Func::Column(f) => {
                     // The rows of `movavg(col(A), 2, 2)` are those of its columns. Those of `sort(col(A))` are not, and
-                    // `interp(col(A), col(B), col(C))` goes by the rows of the values looked up.
+                    // `interp(col(A), col(B), col(C))` goes by the rows of the values looked up. A column that a
+                    // statistic reads whole does not change from row to row, nor does a named range given to one.
                     let by_column = column_result(f, args) && f.flex.is_empty() && !f.reorders;
+                    let by_node =
+                        |k: usize, a: &Node| !f.takes_column(k, a) || (f.flex.contains(&k) && column_result(f, args));
                     let mut varies = false;
+                    // The numbers come first: `ismasked(i, col(B))` reads its column at the rows that `i` gives.
                     for (k, a) in args.iter().enumerate() {
+                        if !matches!(a.kind, Kind::Condition(_)) && by_node(k, a) {
+                            varies |= self.node(a);
+                        }
+                    }
+                    let numbers = varies;
+                    let mut rows = false;
+                    for (k, a) in args.iter().enumerate() {
+                        if matches!(a.kind, Kind::Condition(_)) || by_node(k, a) {
+                            continue;
+                        }
                         varies |= match &a.kind {
-                            _ if !f.takes_column(k, a) || f.flex.contains(&k) => self.node(a),
                             Kind::Range { base, from, to, .. } => {
-                                let rows = self.node(from) | self.node(to);
-                                self.at(base, rows || by_column)
+                                let bounds = self.node(from) | self.node(to);
+                                rows |= bounds;
+                                self.at(base, bounds || by_column)
                             }
+                            Kind::Col { .. } | Kind::Var { .. } if f.masks => self.at(a, numbers),
+                            Kind::Var { .. } => self.at(a, by_column),
                             _ => by_column && self.node(a),
                         };
+                    }
+                    // A condition is read over the rows of its column, so where those rows change, its reads do too.
+                    if let Some(c) = args.iter().find_map(|a| match &a.kind {
+                        Kind::Condition(c) if rows => Some(c),
+                        _ => None,
+                    }) {
+                        varies |= self.node(c);
                     }
                     varies
                 }
@@ -193,6 +216,15 @@ mod tests {
             ("percentile(col(A), col(B))", "col(B)"),
             ("percentile(col(A)[1:i], 50)", "col(A)"),
             ("ifna(col(A), 0)", "col(A)"),
+            ("movavg(Part, 1, 1)", "Part"),
+            ("ss(col(A), col(B))", ""),
+            ("ismasked(i, col(B))", "col(B)"),
+            ("ismasked(0, col(B))", ""),
+            ("countif(col(A)[1:i], \"col(B)>1\")", "col(A) col(B)"),
+            ("reverse(col(A))", ""),
+            ("dropna(col(A))", ""),
+            ("unique(col(A))", ""),
+            ("peaks(col(A), 1, 1)", ""),
         ] {
             assert_eq!(reads(src), want, "{src}");
         }

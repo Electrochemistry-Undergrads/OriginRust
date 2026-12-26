@@ -287,7 +287,7 @@ x = 0..10, impulses, polynomials, random numbers; scripts `interp-bspline.labtal
 * Our implementation (`InterpMethod::BSpline`): `smoothing` above 0 is the Dierckx smoothing spline
   inside the data; 0 computes Origin's factor (`argos_calc::automatic_smoothing`, the rule above) and
   fits with it; both continue outside the data with Origin's straight line. At least four different
-  X values. A negative or missing factor is refused. Tests: `crates/calc/tests/origin_bspline.rs`
+  X values. A negative or missing factor is refused. Tests: `crates/calc/tests/it/origin_bspline.rs`
   and `origin_bspline_auto.rs` (16 Origin data sets at 15 positions each, 1e-10).
 
 Unsorted X and missing values: pairs with a missing value are dropped and the points sorted, as in Origin (measured for the B-spline, where the automatic factor is computed before sorting; section 5).
@@ -465,7 +465,7 @@ range only", off by default) and `rescale` (rescales the source graph; a graph a
 implemented). The output `oy` is an X and a Y column.
 
 Observed (Origin, scripts `curvemath-suite1..3.lines.txt`; the Rust test is
-`crates/calc/tests/origin_curvemath.rs`, relative tolerance 1e-10):
+`crates/calc/tests/it/origin_curvemath.rs`, relative tolerance 1e-10):
 
 - Operations are `y op operand` with the data on the left: `y + r`, `y - r`, `y * r`, `y / r`,
   `y ^ r`. With a constant the operand is the same number for every row.
@@ -647,7 +647,7 @@ Origin's three sheets instead, per source column, and nothing beside it (11.8, T
 line still prints the table above. No peaks found, or a baseline that cannot be made, is an
 error and changes nothing. One undo step named "Analyze peaks".
 
-Checked against Origin (`crates/calc/tests/origin_peakchain.rs`, script
+Checked against Origin (`crates/calc/tests/it/origin_peakchain.rs`, script
 `tools/origin-ref/peaks-integ.lines.txt`): generated data (401 points, slope 0.01, one separate peak,
 two overlapping peaks, a small ripple). Argos found three peaks and its limits; Origin's `integ1` then
 integrated the corrected curve over exactly those rows. Agreement: peak position and height exactly,
@@ -753,7 +753,7 @@ Measured in Origin 2016 (`re-workspace/scratch/t04v/v1` and `v2`, `tools/origin-
   one Voigt peak agrees to 6e-6 relative (xc to 2.3e-9) and the reduced chi-square to 2e-7, the size of
   the difference between Origin's approximate and Argos's exact function. The standard errors of xc
   and A are 3.4e-4 and 5.3e-3 relative apart (Origin's derivatives of its approximate function would
-  explain it; not measured further). Test: `crates/fit/tests/multipeak_voigt.rs`.
+  explain it; not measured further). Test: `crates/fit/tests/it/multipeak_voigt.rs`.
 
 **A function per peak** (Argos's own layout; Origin's Fit Control window, where the Pro version sets a
 function per peak, was not opened): the Fit Peaks page's "Function per peak" list (Add Peak Function,
@@ -1012,7 +1012,7 @@ Checked: a Python model of these steps equals the library on 300 random cases (r
 Gaussian noise, outliers, ties, 41 to 1001 rows, smoothing 0 to 0.4) except 25, all at End Points 50 %
 (below), and on 400 more with 5 to 1001 rows, falling and uneven X and other scales (the whole
 baseline, 1e-9); `calc::end_points_weighted_anchors` / `_points` equal Origin on the 60 cases of suite `epw` (the seven
-ripples of 2026-12-15, 48 noisy curves, 5 flat and degenerate ones). `tests/origin_epw.rs` keeps the
+ripples of 2026-12-15, 48 noisy curves, 5 flat and degenerate ones). `tests/it/origin_epw.rs` keeps the
 rows of the first rounds.
 
 Differences, Argos's own: at End Points 50 % (2m+1 >= n) Origin's function copies only the first n
@@ -1176,7 +1176,7 @@ Command line: `argos analyze peaks FILE --baseline shirley|tougaard [--final-hei
 `--baseline straight-line [--intercept A] [--slope B]`, `--baseline min-max`. The notes print `k`, the Final
 Height, where the baseline starts, and Shirley's passes.
 
-Checked (`crates/calc/tests/xps_baseline.rs`, `tools/xps-baseline-ref.py`): Shirley against a root search for `k`
+Checked (`crates/calc/tests/it/xps_baseline.rs`, `tools/xps-baseline-ref.py`): Shirley against a root search for `k`
 with a linear solve, Tougaard against `scipy.integrate`, reversed, mirrored and shifted data, a background
 that is known exactly, missing rows, flat data and data without a solution.
 
@@ -1431,7 +1431,7 @@ outliers, windows 1, 4, 5, 7 and 8, boundaries none, reflect and repeat; the she
   reflection, measured in section 3, is unchanged.
 
 Argos's Median Filter (`calc::median_filter`) and Smooth's percentile filter reproduce all eight
-Origin columns exactly (a median is one of the values): `crates/calc/tests/origin_median.rs`.
+Origin columns exactly (a median is one of the values): `crates/calc/tests/it/origin_median.rs`.
 
 ### 12.4 Reduce by Group (Origin's `reducexy`; from the published page, not measured)
 
@@ -1486,7 +1486,7 @@ x-of-max-y|begin|center|end] [--merge-y mean|min|max|median|first|last|sum|sd|se
 (`1hour`), X a date. Window: `--show analysis:reduce-group`. MCP: `reduce_group`; there `step`, `x_min` and `x_max` are listed
 as texts, and numbers are taken too.
 
-Checked by `crates/calc/tests/reducegroup_reference.rs` (the printed numbers, and pandas with exact fractions from
+Checked by `crates/calc/tests/it/reducegroup_reference.rs` (the printed numbers, and pandas with exact fractions from
 `tools/reducegroup-ref.py`).
 
 ## 13. Convolution and Correlation (`conv`, `corr1`)
@@ -1969,7 +1969,7 @@ forward-backward): all 32 cases agree to 1e-9. The FIR Filter app is not in Orig
 quoted as paraphrase [W:x-function/ref/dfilterpro, W:x-function/ref/dfilterapply,
 W:origin-help/iir-filter-dialog, W:origin-help/iir-filter-algorithm, W:tutorials/iir-filter, fileExchange
 fid=1077]; what Origin does not say is Argos's choice, labelled "Argos's choice, unmeasured". The designs are also
-checked against `scipy.signal` (`crates/calc/tests/scipy_filters.rs`, from `tools/iir-fir-ref.py`, scipy 1.18.1).
+checked against `scipy.signal` (`crates/calc/tests/it/scipy_filters.rs`, from `tools/iir-fir-ref.py`, scipy 1.18.1).
 
 ### 17.1 IIR Filter (OriginPro, Analysis > Signal Processing > IIR Filter)
 
@@ -2368,7 +2368,7 @@ and the scale column's names). A script call made no graph and no matrix (`plot:
 `pf:=<new>` with `upf:=1` wrote no column; with `upf:=1` the coefficients are the same.
 
 **What the numbers are** (formula found and verified against 43 Origin runs (fixture keys `cwt` and `cwt_more` of `t96-origin.json`, test
-`crates/calc/tests/origin_cwt.rs`, agreement 1e-14). The runs: unit impulses at several rows and amplitudes, a generic signal of 65 and 64
+`crates/calc/tests/it/origin_cwt.rs`, agreement 1e-14). The runs: unit impulses at several rows and amplitudes, a generic signal of 65 and 64
 samples, signals of 1, 2, 3, 17, 30, 31 samples, Morlet wave numbers 5 to 20, DGauss orders 1 to 8, MexHat, scales 1 to 12.3.
 
 - Origin's coefficients are computed the way the classic discrete CWT on a sampled, integrated wavelet is: the mother wavelet `psi`

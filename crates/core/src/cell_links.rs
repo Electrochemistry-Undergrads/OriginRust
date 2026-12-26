@@ -77,6 +77,17 @@ pub(crate) fn write(c: &mut Column, row: usize, value: &Value) -> bool {
     !same(&before, &read(c, row))
 }
 
+/// [`write`] for the result of a cell formula. A result that is no value shows "--", also in a cell that shows
+/// nothing so far: an empty one of a Text & Numeric column (a pasted formula starts so) or one past the column's end.
+pub(crate) fn write_result(c: &mut Column, row: usize, value: &Value) -> bool {
+    let missing = matches!(value, Value::Number(x) if x.is_nan());
+    if missing && !matches!(c.data, ColumnData::Text(_)) && c.cell_text(row).is_empty() {
+        write_value(c, row, value);
+        return true;
+    }
+    write(c, row, value)
+}
+
 fn write_value(c: &mut Column, row: usize, value: &Value) {
     match (&mut c.data, value) {
         (ColumnData::Numeric(v), Value::Number(x)) => {

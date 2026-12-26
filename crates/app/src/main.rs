@@ -8,6 +8,13 @@
 //! argos-app results.xlsx         import every sheet of an Excel workbook (also .xls, .xlsm)
 //! ```
 //!
+//! It is also the command line and the MCP server, so one program is all there is to install (`src/one_program.rs`):
+//!
+//! ```text
+//! argos-app plot run1.txt -o cv.png    a command of `argos` (`argos-app help` lists them)
+//! argos-app mcp --root DIR             the MCP server `argos-mcp`
+//! ```
+//!
 //! The project is autosaved to a recovery folder of Argos's own while it has unsaved changes, and the
 //! next start offers it back after a crash (`docs/spec/autosave.md`). `--recovery-dir DIR` uses another
 //! folder and `--no-recovery` turns recovery off for the run (no folder is read or written). The backups of saved
@@ -59,6 +66,7 @@ mod mru;
 mod notes_view;
 mod obj_align;
 mod object_format;
+mod one_program;
 mod page_snap;
 mod panels;
 mod plot_hold;
@@ -92,7 +100,20 @@ fn app_icon() -> eframe::egui::IconData {
     eframe::icon_data::from_png_bytes(ICON_PNG).unwrap_or_default()
 }
 
-fn main() -> eframe::Result {
+fn main() -> std::process::ExitCode {
+    if let Some(code) = one_program::without_window() {
+        return code;
+    }
+    match window() {
+        Ok(()) => std::process::ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("error: {e}");
+            std::process::ExitCode::FAILURE
+        }
+    }
+}
+
+fn window() -> eframe::Result {
     #[cfg(target_os = "linux")]
     file_dialog::watch_log();
     let mut startup = app::Startup {

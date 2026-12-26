@@ -7,11 +7,16 @@ rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 
+[lib]
+name = "argos_cli"
+path = "src/lib.rs"
+
 [[bin]]
 name = "argos"
 path = "src/main.rs"
 
 [dependencies]
+argos-features.workspace = true
 argos-core.workspace = true
 argos-io.workspace = true
 argos-plot.workspace = true

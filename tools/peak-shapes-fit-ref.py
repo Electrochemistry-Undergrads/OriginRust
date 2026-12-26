@@ -1,4 +1,4 @@
-"""Reference of an_exponentially_modified_gauss_fit_matches_scipy in crates/fit/tests/peak_shapes.rs (T800).
+"""Reference of an_exponentially_modified_gauss_fit_matches_scipy in crates/fit/tests/it/peak_shapes.rs (T800).
 Run: python tools/peak-shapes-fit-ref.py"""
 
 import numpy as np

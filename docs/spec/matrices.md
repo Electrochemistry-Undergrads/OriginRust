@@ -212,7 +212,7 @@ without X, Y or Z is left out (the thin plate spline takes a missing Z as 0).
 | Nearest | the value of the nearest point (not in Origin's gridding list) | - |
 
 - **Compared** with Origin's matrices: the `xyz_sparse`, `xyz_shep`, `xyz_renka` and `xyz_tps` cases of the suite
-  `matrix_grid` (`crates/core/tests/origin_cases.rs`; no case of the first three is listed as known).
+  `matrix_grid` (`crates/core/tests/it/origin_cases.rs`; no case of the first three is listed as known).
 - **Duplicates**: points whose X and Y agree by `|a - b| < 1E-8 |a + b|` become one, with the mean (or median,
   maximum, minimum, sum) of their Z. Argos never joins places further apart than a millionth of the range, so a
   large offset does not merge the data. In a regular conversion the points of one cell are one point. The smoothing
@@ -449,7 +449,9 @@ when something is left out, such as those labels.
   stay at the edges. A column starts 72 points wide; dragging the line at its right sizes it (30 at
   least), and a double click on that line fits it to its number and the cells in view. Sized widths are
   kept per sheet while the window is open and are not saved. A cell being edited keeps the text and the
-  keyboard when it is scrolled out of view; typing brings the cell into view, clear of the numbers. A
+  keyboard when it is scrolled out of view; typing brings the cell into view, clear of the numbers, and of a
+  cell wider than the window its right end, where the text is (T825). The last row and column scroll clear
+  of the scroll bars, which lie over the content (T825). A
   matrix being edited is closed with its project, and another project's window starts at its first cell.
 - In a sheet of millions of rows or columns the scroll position is an `f32` and is rounded (at 4,000,000
   rows to 8 points), so a small turn of the wheel may move by more or not at all; the rows and columns
@@ -830,7 +832,7 @@ Origin's `wexpand2m`: a matrix that was stored in a text file with fewer columns
 - The long name of the new book is the workbook's, as for Direct. Origin leaves it empty.
 
 **Direct and filters** (measured 2026-12-24 in ten sheets): Origin's `w2m` also skips the rows that a filter hides, and so
-does Argos (tests in `crates/core/tests/matrix_expand.rs`).
+does Argos (tests in `crates/core/tests/it/matrix_expand.rs`).
 
 - Coordinates that are counted run from 1 to the number of the last row shown: rows 2 and 4 of 5 give Y from 1 to 4.
 - Coordinates read from the first column are those of the rows shown, and must be evenly spaced among themselves.

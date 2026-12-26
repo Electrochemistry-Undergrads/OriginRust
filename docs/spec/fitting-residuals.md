@@ -83,7 +83,7 @@ refused, because a regression has several X columns). MCP: `residual_analysis` o
 
 ## Checks
 
-- `crates/fit/tests/residuals.rs` against statsmodels (`tools/fit-residuals-ref.py`; OLSInfluence and anova_lm): line, fixed
+- `crates/fit/tests/it/residuals.rs` against statsmodels (`tools/fit-residuals-ref.py`; OLSInfluence and anova_lm): line, fixed
   intercept, weights, parabola, two variables, a nonlinear fit and a global fit with a shared parameter (analytic
   derivatives), the lack-of-fit test, and the same data on a far origin and another scale. A cubic and a quartic with a
   fixed intercept over the years 2000 to 2014, and two variables that differ by 1e-8: relative 1e-5 or better, and the

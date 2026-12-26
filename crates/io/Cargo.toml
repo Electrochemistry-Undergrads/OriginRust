@@ -24,6 +24,7 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 flate2 = "1.1"
 
 [dev-dependencies]
+argos-features.workspace = true
 # T463 tests write their PDFs with the writer the plot crate already uses.
 pdf-writer = "0.12"
 

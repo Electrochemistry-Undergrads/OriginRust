@@ -8,7 +8,7 @@
 //! added again. `L` is chosen so that the apodization alone makes a line `FWHM / K` wide: a Lorentzian
 //! band of the given width comes out about `K` times narrower, with the same area.
 
-use rustfft::{FftPlanner, num_complex::Complex};
+use argos_fft::num_complex::Complex;
 use serde::{Deserialize, Serialize};
 
 /// The apodization (window on the interferogram) that ends the deconvolution.
@@ -119,8 +119,7 @@ pub fn fourier_self_deconvolution(x: &[f64], y: &[f64], o: &FsdOptions) -> Resul
     let m = (2 * n).next_power_of_two();
     let mut buf: Vec<Complex<f64>> =
         (0..m).map(|i| Complex::new(if i < n { y[i] - line(i) } else { 0.0 }, 0.0)).collect();
-    let mut planner = FftPlanner::new();
-    planner.plan_fft_forward(m).process(&mut buf);
+    argos_fft::forward(m).process(&mut buf);
     let g = o.fwhm / 2.0;
     let length = o.apodization.width_factor() * o.enhancement / o.fwhm;
     for (k, v) in buf.iter_mut().enumerate() {
@@ -128,7 +127,7 @@ pub fn fourier_self_deconvolution(x: &[f64], y: &[f64], o: &FsdOptions) -> Resul
         let w = o.apodization.weight(t / length);
         *v *= if w == 0.0 { 0.0 } else { w * (2.0 * std::f64::consts::PI * g * t).exp() };
     }
-    planner.plan_fft_inverse(m).process(&mut buf);
+    argos_fft::inverse(m).process(&mut buf);
     Ok((0..n).map(|i| buf[i].re / m as f64 + line(i)).collect())
 }
 

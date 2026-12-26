@@ -7,6 +7,7 @@ use argos_core::analysis::{self, BaselineSpec, InterpSpec, Tool};
 use argos_ops::analyze::{Job, OperandSpec, parse_pair};
 use argos_ops::args::WeightMethodArg;
 use serde_json::{Map, Value, json};
+use std::sync::OnceLock;
 
 /// One option of a tool, as `list_analysis_tools` shows it.
 pub struct OptionDesc {
@@ -409,6 +410,7 @@ pub fn bridge_filter() -> Filter {
 }
 
 /// A tool of `argos analyze` that has no hand-mapped version: its options come from clap.
+#[derive(Clone)]
 pub struct Bridged {
     /// The name `analyze` takes: the command-line name with `_` for `-`.
     pub name: String,
@@ -424,8 +426,14 @@ fn hand_name_of(registry: &[ToolDesc], snake: &str) -> Option<&'static str> {
     registry.iter().find(|t| t.name == snake).map(|t| t.name)
 }
 
-/// Every subcommand of `argos analyze` that is not hand-mapped, in the command line's order.
-pub fn bridged() -> Vec<Bridged> {
+/// Every subcommand of `argos analyze` that is not hand-mapped, in the command line's order. Built
+/// once per process: each call of a tool needs the list, and the schemas come from clap.
+pub fn bridged() -> &'static [Bridged] {
+    static BRIDGED: OnceLock<Vec<Bridged>> = OnceLock::new();
+    BRIDGED.get_or_init(build_bridged)
+}
+
+fn build_bridged() -> Vec<Bridged> {
     let reg = registry();
     let analyze = bridge::subcommand(&["analyze"]).expect("the analyze command exists");
     let filter = bridge_filter();
@@ -434,8 +442,7 @@ pub fn bridged() -> Vec<Bridged> {
         .filter(|c| c.get_name() != "help")
         .filter(|c| hand_name_of(&reg, &c.get_name().replace('-', "_")).is_none())
         .map(|c| {
-            let cmd = bridge::subcommand(&["analyze", c.get_name()]).expect("listed above");
-            let schema = bridge::schema(&cmd, &filter);
+            let schema = bridge::schema(c, &filter);
             let about = c.get_about().map(|a| bridge::tool_text(&a.to_string())).unwrap_or_default();
             let summary = about.split_once(". ").map_or(about.as_str(), |(a, _)| a).trim_end_matches('.').to_string();
             let second_column =
@@ -466,9 +473,9 @@ pub fn resolve(name: &str) -> Result<Which> {
     if let Some(h) = hand_name_of(&reg, &snake) {
         return Ok(Which::Hand(h));
     }
-    let mut all = bridged();
-    if let Some(i) = all.iter().position(|b| b.name == snake) {
-        return Ok(Which::Bridged(all.swap_remove(i)));
+    let all = bridged();
+    if let Some(b) = all.iter().find(|b| b.name == snake) {
+        return Ok(Which::Bridged(b.clone()));
     }
     let mut names: Vec<String> = reg.iter().map(|t| t.name.to_string()).collect();
     names.extend(all.iter().map(|b| b.name.clone()));
@@ -525,7 +532,7 @@ pub fn describe() -> Value {
             json!({"name": t.name, "summary": t.summary, "options": options, "second_column": t.second_column})
         })
         .collect();
-    tools.extend(bridged().into_iter().map(|b| {
+    tools.extend(bridged().iter().map(|b| {
         json!({
             "name": b.name, "summary": b.summary, "options": bridged_options(&b.schema),
             "second_column": b.second_column, "bridged": true, "input_schema": b.schema,

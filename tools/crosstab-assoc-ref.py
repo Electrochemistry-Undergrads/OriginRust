@@ -1,4 +1,4 @@
-"""Reference numbers for crates/calc/tests/crosstab_association_reference.rs (mpmath, scipy, statsmodels; not Origin).
+"""Reference numbers for crates/calc/tests/it/crosstab_association_reference.rs (mpmath, scipy, statsmodels; not Origin).
 
 Values from the definitions with 40 digits. Two standard errors of each measure:
 - "se": the closed formula of OriginLab's algorithm page of the cross tabulation (for gamma, tau-b, Somers' D and the

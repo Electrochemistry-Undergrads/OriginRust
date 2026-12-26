@@ -1,0 +1,40 @@
+# All tests on Windows, where most people use Argos. `ci` runs on Linux and cannot see what differs there. Every night when
+# main has new commits, or by hand.
+name: windows
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+
+jobs:
+  tests:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 50
+      - id: new
+        shell: bash
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && [ -z "$(git log -1 --since='25 hours ago' --format=%h)" ]; then
+            echo "no new commit"; else echo "run=yes" >> "$GITHUB_OUTPUT"; fi
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.new.outputs.run
+      - uses: Swatinem/rust-cache@v2
+        if: steps.new.outputs.run
+      - run: cargo test --workspace --no-fail-fast
+        if: steps.new.outputs.run

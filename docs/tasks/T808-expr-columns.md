@@ -15,7 +15,7 @@ is -1, `lookup` with two or three arguments is unchanged, `diff(vd, col)` is emp
 
 ## How it was checked
 
-`crates/expr/tests/column_functions.rs`: numbers printed on the pages, numpy and scipy for the rest; the zero cases of
+`crates/expr/tests/it/column_functions.rs`: numbers printed on the pages, numpy and scipy for the rest; the zero cases of
 `geomean` and `harmean` follow the column statistics. A core test sets `diff(vd, 3)`, `ismasked` over a masked range
 (the page's example) and `lookup` over keys with a text or an empty cell. The measured
 cases `median-arity2` and `count-arity2` now pass. A test looks up 100 000 values in one pass. Core tests: the

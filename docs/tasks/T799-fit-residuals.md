@@ -21,7 +21,7 @@ From OriginLab's published pages; nothing was measured in Origin. The pages are 
 
 ## How it was checked
 
-- `crates/fit/tests/residuals.rs`: statsmodels for a line, a fixed intercept, weights, a parabola and two variables;
+- `crates/fit/tests/it/residuals.rs`: statsmodels for a line, a fixed intercept, weights, a parabola and two variables;
   analytic derivatives for a nonlinear and a global fit; the lack-of-fit test with `anova_lm`
   (`tools/fit-residuals-ref.py`).
 - The tutorial with a linear fit and an outlier (tutorials/linear-fitting) shows the data, the regular and the standardized
@@ -30,7 +30,7 @@ From OriginLab's published pages; nothing was measured in Origin. The pages are 
   residuals. Row 6: -4.47705 and -2.54889. With `n - 1` or `n` in place of `n - 2` the standardized ones are off by 0.14
   or more.
 - AIC: `crates/fit/src/compare.rs` tests both sides of 40 points per parameter; the measured pairs still pass.
-- `crates/core/tests/fit_residuals.rs` (sheets, graphs, weights, global fits, ROUT, saving), a command-line test, an MCP
+- `crates/core/tests/it/fit_residuals.rs` (sheets, graphs, weights, global fits, ROUT, saving), a command-line test, an MCP
   test, and `crates/app/src/app/ui_tests/fit_residuals.rs` (the controls of both windows, one undo step).
 - The six plots, and the seven of a regression with two variables, were drawn with the command line and looked at.
 

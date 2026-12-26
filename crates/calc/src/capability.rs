@@ -29,7 +29,7 @@
 //!   (see `bench`).
 //!
 //! Either specification limit may be missing; the indices that need it are then NaN. Checked against numpy and scipy in
-//! `crates/calc/tests/capability_definitions_reference.rs` (made by `tools/capability-definitions-ref.py`) and others
+//! `crates/calc/tests/it/capability_definitions_reference.rs` (made by `tools/capability-definitions-ref.py`) and others
 //! there.
 
 use crate::distfit::{Family, estimate, quantile};
@@ -41,7 +41,8 @@ mod sigma;
 
 pub use bench::Bench;
 use bench::Level;
-pub use sigma::{MAX_RANGE, between_sd, c4, c4_successive, subgroup_sd, successive_sd};
+pub(crate) use sigma::range;
+pub use sigma::{MAX_RANGE, between_sd, c4, c4_successive, range_constants, subgroup_sd, successive_sd};
 
 /// The distribution the data are taken to follow.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

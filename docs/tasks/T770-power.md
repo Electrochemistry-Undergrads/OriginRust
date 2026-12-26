@@ -50,7 +50,7 @@ From OriginLab's published help (the newest Origin). Nothing here was run in Ori
 
 ## How it was checked
 
-- `crates/calc/tests/origin_doc_power.rs`: the table above at the printed digits; scipy for further powers (1e-10), sample sizes
+- `crates/calc/tests/it/origin_doc_power.rs`: the table above at the printed digits; scipy for further powers (1e-10), sample sizes
   (exact), margins (1e-9); large samples, refusals, small second groups. Reference: `tools/power-estimation-ref.py`.
 - `crates/core/src/analysis/power.rs`: columns, alternatives, stored requests, options of another test, the curves of all tests.
 - Large samples against scipy: Poisson margins for expected counts up to 1e15, proportion bounds of 50 to 55 % and F test

@@ -1,4 +1,4 @@
-"""Reference numbers of crates/calc/tests/peak_integration.rs (T800): two skewed peaks on a slope,
+"""Reference numbers of crates/calc/tests/it/peak_integration.rs (T800): two skewed peaks on a slope,
 integrated with numpy and scipy. Run: python tools/peak-integration-ref.py"""
 
 import numpy as np

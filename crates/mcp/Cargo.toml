@@ -16,6 +16,7 @@ name = "argos-mcp"
 path = "src/main.rs"
 
 [dependencies]
+argos-features.workspace = true
 argos-core.workspace = true
 argos-io.workspace = true
 argos-plot.workspace = true
@@ -24,7 +25,7 @@ serde.workspace = true
 serde_json.workspace = true
 anyhow.workspace = true
 clap = { version = "4.6", features = ["derive"] }
-getrandom = "0.3"
+getrandom = { version = "0.3", features = ["std"] }
 
 [target.'cfg(windows)'.dependencies]
 # Already locked through eframe. Protect the runtime token from inherited profile grants.

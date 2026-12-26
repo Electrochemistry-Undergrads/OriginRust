@@ -2,8 +2,8 @@
 //! accuracy measures, trend analysis, decomposition by a trend line, moving average smoothing and the smoothing
 //! constants of the "optimal ARIMA" model.
 //!
-//! The formulas follow OriginLab's published algorithm pages of the app. `crates/calc/tests/origin_published_tsa.rs`
-//! reproduces the numbers printed in its tutorials; `crates/calc/tests/timeseries_reference.rs` compares with numpy
+//! The formulas follow OriginLab's published algorithm pages of the app. `crates/calc/tests/it/origin_published_tsa.rs`
+//! reproduces the numbers printed in its tutorials; `crates/calc/tests/it/timeseries_reference.rs` compares with numpy
 //! and scipy (`tools/timeseries-ref.py`). Time is the position `1..=n` of the value in the series, never its X.
 
 use crate::arima::{ArimaOrder, Method, fit_with};

@@ -202,6 +202,8 @@ pub enum AnalysisKind {
     SplitPlotDesign,
     /// Statistics > Two-Level Experiments > Split-Plot Effects (T382; options in `multivariate_options.rs`).
     SplitPlotEffects,
+    /// Statistics > Control Chart (T792; options in `control_chart_options.rs`).
+    ControlChart,
     /// Statistics > Rare Event Chart (G/T) (T364; options in `multivariate_options.rs`).
     RareChart,
     /// Statistics > Process Capability (T365; options in `multivariate_options.rs`).
@@ -393,6 +395,7 @@ impl AnalysisKind {
             AnalysisKind::FactorialEffects => "Factorial Effects...",
             AnalysisKind::SplitPlotDesign => "Split-Plot Design...",
             AnalysisKind::SplitPlotEffects => "Split-Plot Effects...",
+            AnalysisKind::ControlChart => "Control Chart...",
             AnalysisKind::RareChart => "Rare Event Chart (G/T)...",
             AnalysisKind::Capability => "Process Capability...",
             AnalysisKind::Stability => "Stability Study...",
@@ -524,6 +527,7 @@ impl AnalysisKind {
             "factorialeffects" => AnalysisKind::FactorialEffects,
             "splitplotdesign" => AnalysisKind::SplitPlotDesign,
             "splitploteffects" => AnalysisKind::SplitPlotEffects,
+            "controlchart" => AnalysisKind::ControlChart,
             "rarechart" => AnalysisKind::RareChart,
             "capability" => AnalysisKind::Capability,
             "stability" => AnalysisKind::Stability,
@@ -1075,6 +1079,7 @@ pub struct AnalysisDialog {
     stats: StatsOptions,
     dist: super::dist_options::DistOptions,
     multi: super::multivariate_options::MultiOptions,
+    control: super::control_chart_options::ControlChartState,
     curves: super::math_curves::CurveOptions,
     bin2d: super::bin2d_options::Bin2dState,
     /// Partial correlation and three-way ANOVA windows.
@@ -1818,6 +1823,7 @@ impl AnalysisDialog {
             stats,
             dist: Default::default(),
             multi: Default::default(),
+            control: Default::default(),
             curves: Default::default(),
             bin2d: Default::default(),
             partcorr: Default::default(),
@@ -2562,6 +2568,7 @@ impl AnalysisDialog {
             | AnalysisKind::WeibullFit
             | AnalysisKind::Kmeans
             | AnalysisKind::Discriminant => self.multi.tool(self.kind)?,
+            AnalysisKind::ControlChart => self.control.tool()?,
             AnalysisKind::AverageCurves => self.curves.average_tool()?,
             AnalysisKind::Intersect => self.curves.intersect_tool(),
             AnalysisKind::PolygonArea => Tool::PolygonArea,
@@ -2915,6 +2922,9 @@ impl AnalysisDialog {
             let mut columns = self.columns.clone();
             if self.kind == AnalysisKind::Discriminant {
                 columns = self.multi.discriminant_columns(&columns);
+            }
+            if self.kind == AnalysisKind::ControlChart {
+                columns = self.control.columns(&columns);
             }
             // The imaginary part belongs to the other input; it is not a signal of its own.
             if let Tool::Fft(FftSpec { imaginary: Some(im), .. }) = &tool
@@ -3981,6 +3991,7 @@ impl AnalysisDialog {
             | AnalysisKind::WeibullFit
             | AnalysisKind::Kmeans => self.multi.options(ui, self.kind),
             AnalysisKind::Discriminant => self.multi.discriminant_options(ui, &self.sheet_columns),
+            AnalysisKind::ControlChart => self.control.ui(ui, &self.sheet_columns),
             AnalysisKind::DiscreteFreq => {
                 let d = &mut self.discfreq;
                 egui::CollapsingHeader::new("Quantities to Compute").default_open(true).show(ui, |ui| {
@@ -4195,6 +4206,7 @@ impl AnalysisDialog {
             | AnalysisKind::FactorialEffects
             | AnalysisKind::SplitPlotDesign
             | AnalysisKind::SplitPlotEffects
+            | AnalysisKind::ControlChart
             | AnalysisKind::RareChart
             | AnalysisKind::Capability
             | AnalysisKind::Stability
@@ -4345,6 +4357,9 @@ impl AnalysisDialog {
             AnalysisKind::Stability => "Estimate a shelf life from batches measured over time (ICH Q1E)",
             AnalysisKind::Capability => {
                 "How well a process fits its specification limits: Cp, Cpk, Pp, Ppk, Z.Bench and parts per million outside"
+            }
+            AnalysisKind::ControlChart => {
+                "Plot subgroups against control limits and test them for special causes: variables, attribute and time-weighted charts"
             }
             AnalysisKind::RareChart => "Chart the opportunities or the time between rare events against control limits",
             AnalysisKind::SplitPlotDesign => {
@@ -4557,6 +4572,9 @@ impl AnalysisDialog {
             AnalysisKind::Capability => {
                 "One row per column (indices, benchmark Z, observed and expected PPM, intervals) in a new sheet, and a histogram with the fitted curve and the limits"
             }
+            AnalysisKind::ControlChart => {
+                "The failed points of the tests and every point with its center line and limits in a new sheet, and a chart per column"
+            }
             AnalysisKind::RareChart => {
                 "One row per column (fitted distribution, center line, limits, points beyond) in a new sheet, and a chart per column"
             }
@@ -4696,6 +4714,9 @@ impl AnalysisDialog {
         }
         if self.kind == AnalysisKind::Discriminant {
             self.multi.keep_discriminant_group(project, sheet, &columns);
+        }
+        if self.kind == AnalysisKind::ControlChart {
+            self.control.keep_group(sheet);
         }
         if self.kind == AnalysisKind::PartialCorr {
             self.partcorr.drop_variables(&self.sheet_columns, &columns);
@@ -4911,7 +4932,7 @@ impl AnalysisDialog {
         let a = x.iter().position(|v| v.is_finite())?;
         let b = x.iter().rposition(|v| v.is_finite())?;
         let step = (x[b] - x[a]) / (b.checked_sub(a).filter(|n| *n > 0)? as f64);
-        (step.is_finite() && step > 0.0).then(|| 1.0 / step).or(Some(1.0))
+        (step.is_finite() && step > 0.0).then_some(1.0 / step).or(Some(1.0))
     }
 
     /// The range of the input in Origin's text form: `[Book1]Sheet1!(A"t",B"up")`.

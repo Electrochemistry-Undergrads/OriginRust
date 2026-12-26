@@ -535,8 +535,25 @@ fn group_geometry(
         // The rest of the range stays as the data made it (measured: -1 to 2 gave 0 to 2.25, steps of 0.5).
         own(i, Dim::Y, &Axis { min: Some(0.0), max: Some(y.max), major_step: Some(y.step), ..l.y_axis.clone() })
     };
+    // A wind rose's radius axis without a step of its own takes a larger one when its labels would overlap
+    // (wind_rose::radius_step, Argos's choice). Its range is then whole steps, unless the user set the limits.
+    let wind_rose_steps = |i: usize, y: ResolvedAxis| {
+        let l = &g.layers[i];
+        let f = data::page_frame(&l.frame, &g.page);
+        match crate::wind_rose::radius_step(l, f.w.min(f.h) / 2.0, &y) {
+            Some(step) => {
+                let (lo, hi) = if l.y_axis.min.is_none() && l.y_axis.max.is_none() {
+                    ((y.min / step + 1e-9).floor() * step, (y.max / step - 1e-9).ceil() * step)
+                } else {
+                    (y.min, y.max)
+                };
+                own(i, Dim::Y, &Axis { min: Some(lo), max: Some(hi), major_step: Some(step), ..l.y_axis.clone() })
+            }
+            None => y,
+        }
+    };
     let (root_x, root_y) = if rl.coords.polar().is_some() {
-        (spoke_axis(root, &rl.x_axis), polar_floor(root, shared(Dim::Y, &rl.y_axis)))
+        (spoke_axis(root, &rl.x_axis), wind_rose_steps(root, polar_floor(root, shared(Dim::Y, &rl.y_axis))))
     } else if let Some((x, y)) = ternary_scale(root) {
         (x, y)
     } else {

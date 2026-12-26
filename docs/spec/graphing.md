@@ -9150,6 +9150,10 @@ probes in `re-workspace/scratch/t324`):**
 - **Compass names of Binned Data:** 8 up to 8 rows, else 16 (Argos's choice).
 - **Argos's layout choices:** the circle a little left of the polar page's place, a 12 pt legend beside it, and
   with 16 names the radius axis 0.32 radii off the circle, so that nothing lies on the names.
+- **Radius axis step (Argos's choice):** when the radius axis has no step of its own, the step grows to the next
+  1-2-5 step while two labels of one half would stand closer on the page than a label is high (the circle's
+  radius less the calm circle, over the range). Before the rule a pile of about 37 at step 2 put 19 labels on
+  each half. Axes whose labels fit keep their step; Y axes and the measured automatic steps are not changed.
 - **Not done:** changing the options of an existing graph; recalculating the sheet; Graph Template and a row range
   in the window; a calm circle size in the axis window. **Not measured:** all the options, calms with a minimum
   above 0, the sheet with subtotals, more than six band colours, whether the note at the bottom left counts or

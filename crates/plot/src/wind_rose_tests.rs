@@ -240,3 +240,45 @@ fn the_sheet_and_the_bands_take_the_rows_inside_the_data_range() {
     let top = p.graph(g).unwrap().layers[0].plots.last().unwrap().label.clone();
     assert_eq!(top.as_deref(), Some(">= 3.5"));
 }
+
+/// The radius-axis labels of a wind rose: the numbers that end at the axis, as (x, y, text).
+fn radius_labels(p: &Project, g: argos_core::WindowId) -> Vec<(f64, f64, f64, String)> {
+    let s = layout::build_scene(p, g, &FixedMetrics).unwrap();
+    s.layers[0]
+        .overlay
+        .iter()
+        .filter_map(|it| match it {
+            scene::Item::Text(t) if t.anchor == scene::Anchor::End => {
+                t.text.parse::<f64>().ok().map(|v| (t.x, t.y, t.size, format!("{v}")))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn the_radius_labels_of_a_pile_of_15_to_35_do_not_overlap() {
+    // 400 rows with a spread of directions and speeds (no Origin data): the sectors pile up to about 25.
+    let mut p = Project::new();
+    let b = p.add_workbook("");
+    let n = 400;
+    let dirs: Vec<f64> = (0..n).map(|k| (f64::from(k) * 137.508) % 360.0).collect();
+    let speeds: Vec<f64> = (0..n).map(|k| f64::from((k * 53) % 97) / 3.0).collect();
+    p.add_column(b, 0, Designation::X, ColumnData::numeric(dirs)).unwrap();
+    let s = p.add_column(b, 0, Designation::Y, ColumnData::numeric(speeds)).unwrap();
+    let g = p.plot_columns(Template::WindRoseRaw, &[s]).unwrap();
+    let geom = &layout_geometry(&p, g).unwrap()[0];
+    let top = geom.y.max;
+    assert!((15.0..=35.0).contains(&top), "the pile is {top}, the test needs 15 to 35");
+    // The labels of one half of the axis, from the centre outwards, are at least a label's height apart
+    // (Argos's choice for wind roses: the step of the axis grows when they would overlap).
+    let cy = geom.polar.expect("a polar graph").cy;
+    let labels = radius_labels(&p, g);
+    let mut upper: Vec<(f64, f64)> = labels.iter().filter(|l| l.1 <= cy + 1e-9).map(|l| (l.1, l.2)).collect();
+    upper.sort_by(|a, b| a.0.total_cmp(&b.0));
+    assert!(upper.len() >= 4, "{upper:?}");
+    for w in upper.windows(2) {
+        let height = w[0].1 * (text::ASCENT + text::DESCENT);
+        assert!(w[1].0 - w[0].0 >= height, "labels overlap: {upper:?}");
+    }
+}

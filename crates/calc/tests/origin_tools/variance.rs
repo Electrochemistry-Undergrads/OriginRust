@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use argos_calc::*;
 use serde_json::Value;
 
-use crate::origin_common::*;
+use super::origin_common::*;
 
 fn tail_of(args: &Value) -> Result<Tail, String> {
     match args["tail"].as_str() {

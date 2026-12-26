@@ -55,14 +55,14 @@ IIR Filter Algorithm, the IIR Filter tutorial) and their pictures:
 
 ## How it was checked
 
-- `crates/calc/tests/origin_cases.rs`: the 32 cases of the suite `dfilter`, relative tolerance 1e-9.
+- `crates/calc/tests/it/origin_cases.rs`: the 32 cases of the suite `dfilter`, relative tolerance 1e-9.
 - `crates/calc/src/iir.rs`: the orders 13 and 10 and the zeros of the pictures; the state-space form against the impulse
-  response, orders 1 to 13; the rules of old files. `crates/calc/tests/scipy_filters.rs`: designs against scipy as before.
+  response, orders 1 to 13; the rules of old files. `crates/calc/tests/it/scipy_filters.rs`: designs against scipy as before.
 - The sections of band pass filters with an odd prototype (elliptic and Chebyshev II) against scipy, forward-backward.
 - `crates/calc/src/iir_model.rs`: a filter applied from its numbers against the direct run; refusals; stability.
 - `crates/calc/src/decimate.rs`: the three recorded values, the sum and the centre weight, factor 2 at step 0.25.
 - `crates/core/src/analysis/filters.rs`: the sheets, applying them again, following changes, old links.
-- `crates/cli/tests/analyze_filters.rs`, `crates/mcp/tests/new_sheet.rs`, `crates/app/src/app/ui_tests/iir_filter.rs`: the
+- `crates/cli/tests/it/analyze_filters.rs`, `crates/mcp/tests/it/new_sheet.rs`, `crates/app/src/app/ui_tests/iir_filter.rs`: the
   command line, MCP and the two windows, with a filter file whose numbers are scipy's.
 
 ## Not measured

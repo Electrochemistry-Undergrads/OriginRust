@@ -7,7 +7,8 @@
 //! Copy can write the column's display format or lossless text that reads back as exactly the
 //! same number. The latter is Argos's internal transport; Origin's external full-precision text
 //! uses 15 significant digits (workbook-model spec 13.4a). Missing numeric cells use `--`, while
-//! empty text stays empty, as measured in Origin 2016. Date and time
+//! empty text stays empty, as measured in Origin 2016. An empty cell of a Text & Numeric column is
+//! copied as an empty field and an empty field pasted into such a column empties the cell (Argos's choice). Date and time
 //! columns always write the text they show, because their raw numbers mean nothing outside the
 //! program.
 
@@ -86,6 +87,8 @@ fn copy_cell(column: &Column, row: usize, full_precision: bool, external: bool) 
         ColumnData::Text(v) => v.get(row).cloned().unwrap_or_default(),
         ColumnData::Mixed { numbers, .. } => match (column.data.text_cell(row), numbers.get(row)) {
             (Some(t), _) => t.to_string(),
+            // An empty cell is blank on the sheet; only a missing number is "--" (T825).
+            (None, _) if column.data.is_empty_cell(row) => String::new(),
             (None, Some(x)) if x.is_nan() => "--".into(),
             (None, Some(x)) if full_precision && !column.format.is_date_time() && x.is_finite() => precise(*x),
             (None, Some(_)) => column.shown_text(row),
@@ -603,7 +606,10 @@ fn paste_column(column: &mut Column, block: &Range<usize>, cells: &[&str]) -> us
         }
         ColumnData::Numeric(_) | ColumnData::Mixed { .. } => {
             for (i, c) in cells.iter().enumerate() {
-                if !column.set_cell_text(block.start + i, c) && !is_missing(c) {
+                // An empty field gives an empty cell, "--" a missing number (T825).
+                if column.data.is_mixed() && c.trim().is_empty() {
+                    column.set_empty_cell(block.start + i);
+                } else if !column.set_cell_text(block.start + i, c) && !is_missing(c) {
                     not_numbers += 1;
                 }
             }
@@ -926,5 +932,34 @@ mod tests {
         assert!(doc.project().workbook(b).unwrap().sheets[0].columns[2].is_empty());
         doc.undo();
         assert_eq!(doc.project().workbook(b).unwrap().sheets[0].columns[2].len(), 4);
+    }
+
+    #[test]
+    fn an_empty_cell_of_a_text_and_numeric_column_is_copied_blank_and_pasted_empty() {
+        // T825. The sheet shows the second cell blank and the third as "--".
+        let source = || {
+            let texts = [(1, String::new())].into_iter().collect();
+            ColumnData::mixed_with_blanks(vec![1.0, f64::NAN, f64::NAN, 4.0], texts)
+        };
+        let (p, b) = book_with(vec![source()]);
+        let ws = &p.workbook(b).unwrap().sheets[0];
+        let full = CopyOptions { full_precision: true, ..Default::default() };
+        // In the lossless form an empty cell of a single column is a quoted empty field, so that pasting it
+        // is not lost.
+        for (options, internal) in [(CopyOptions::default(), "1\n\n--\n4\n"), (full, "1\n\"\"\n--\n4\n")] {
+            assert_eq!(ws.copy_text(&[0], 0..4, options), internal, "{options:?}");
+            assert_eq!(ws.copy_external_text(&[0], 0..4, options), "1\r\n\r\n--\r\n4", "{options:?}");
+        }
+        // The empty cell alone.
+        assert_eq!(ws.copy_text(&[0], 1..2, full), "\"\"\n");
+        let text = ws.copy_text(&[0], 0..4, full);
+        // Into a new column, and over one that holds numbers.
+        for target in [ColumnData::default(), ColumnData::mixed_numbers(vec![9.0; 4])] {
+            let (mut p, b) = book_with(vec![target]);
+            p.paste_text(b, 0, 0, 0, &text).unwrap();
+            let c = &p.workbook(b).unwrap().sheets[0].columns[0];
+            assert_eq!([0, 1, 2, 3].map(|r| c.cell_text(r)), ["1", "", "--", "4"]);
+            assert!(c.numeric().unwrap()[1].is_nan() && c.numeric().unwrap()[2].is_nan());
+        }
     }
 }

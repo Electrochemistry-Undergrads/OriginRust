@@ -29,7 +29,7 @@
 //!   (see `bench`).
 //!
 //! Either specification limit may be missing; the indices that need it are then NaN. Checked against numpy and scipy in
-//! `crates/calc/tests/capability_definitions_reference.rs` (made by `tools/capability-definitions-ref.py`) and others
+//! `crates/calc/tests/it/capability_definitions_reference.rs` (made by `tools/capability-definitions-ref.py`) and others
 //! there.
 
 use crate::distfit::{Family, estimate, quantile};

@@ -12,7 +12,7 @@ before. 8 books x 32 columns x 50 000 rows (76 MB): save 4.6 s -> 1.15 s; load 0
 
 - `project_file::tests::a_large_project_saved_on_several_threads_reads_back_the_same` (round trip and
   member order), `the_members_are_split_in_order_without_gaps` (io); the timing test
-  `crates/io/tests/save_speed.rs` (ignored; `cargo test -p argos-io --test save_speed -- --ignored --nocapture`).
+  `crates/io/tests/save_speed.rs` (ignored; `cargo test -p argos-io --test it save_speed -- --ignored --nocapture`).
 
 ## Left
 

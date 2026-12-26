@@ -7,7 +7,7 @@
 //! `phi = theta = 0` (no stationarity or invertibility constraint). `sigma^2 = SS / m` over the `m` summed errors and
 //! `AIC = m ln(2 pi sigma^2) + m + 2 (k + 1)` for `k` coefficients. Forecasts set future errors to 0 and undo the
 //! differences; their standard errors are `sigma sqrt(sum_{j<h} psi_j^2)` from the psi weights of
-//! `phi(B) (1 - B)^d y = theta(B) e`. Checked against numpy and scipy in `crates/calc/tests/arima_reference.rs`
+//! `phi(B) (1 - B)^d y = theta(B) e`. Checked against numpy and scipy in `crates/calc/tests/it/arima_reference.rs`
 //! (made by `tools/arima-ref.py`).
 //!
 //! **Standard errors** (T428): the Gauss-Newton covariance `sigma^2 (J'J)^-1`, `J` the derivatives of the summed

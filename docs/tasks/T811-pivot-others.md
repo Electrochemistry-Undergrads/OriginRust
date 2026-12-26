@@ -45,11 +45,11 @@ source's Long Name. The command line and MCP refuse an option the chosen setting
 
 ## How it was checked
 
-- `crates/core/tests/pivot_combine.rs`: 40 tables (five methods, four modes, rows and columns) against pandas with the
+- `crates/core/tests/it/pivot_combine.rs`: 40 tables (five methods, four modes, rows and columns) against pandas with the
   merge done by relabelling the records (`tools/pivot-combine-ref.py`).
 - `crates/core/src/pivot.rs`: the tutorial's structure with our numbers, extra values, ties and threshold, refusals,
   several row sources and the parameter row.
-- `crates/cli/tests/analyze.rs` (every option, negative labels, refusals), `crates/app/src/app/ui_tests/cond_format.rs` (typing into the window) and a test of the
+- `crates/cli/tests/it/analyze.rs` (every option, negative labels, refusals), `crates/app/src/app/ui_tests/cond_format.rs` (typing into the window) and a test of the
   MCP call in `crates/mcp/src/tools.rs`. Looked at screenshots of the window and of a result sheet.
 
 ## Left

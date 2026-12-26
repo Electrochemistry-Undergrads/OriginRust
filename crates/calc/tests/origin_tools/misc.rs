@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::origin_common::*;
+use super::origin_common::*;
 use argos_calc::cwt::{CwtWavelet, cwt};
 use argos_calc::kde2d::{Kde2dMethod, Kde2dOptions, density_2d};
 use argos_calc::wavelet::{self, Extension, Threshold, Wavelet};

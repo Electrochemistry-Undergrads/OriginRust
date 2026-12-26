@@ -739,7 +739,7 @@ pub fn polygon_area(x: &[f64], y: &[f64]) -> Option<PolygonArea> {
     let signed_area = sum / 2.0;
     let extent = q.iter().fold(0.0_f64, |m, p| m.max(p.0.abs()).max(p.1.abs()));
     let centroid = (signed_area.abs() > 1e-14 * extent * extent && signed_area != 0.0)
-        .then(|| (origin.0 + cx / (6.0 * signed_area), origin.1 + cy / (6.0 * signed_area)));
+        .then_some((origin.0 + cx / (6.0 * signed_area), origin.1 + cy / (6.0 * signed_area)));
     Some(PolygonArea {
         points: n,
         signed_area,

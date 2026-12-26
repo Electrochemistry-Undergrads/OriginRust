@@ -217,8 +217,8 @@ impl ParameterRows {
             self.error.push(p.std_error);
         };
         let first = if model.is_empty() { report.params.len() } else { model.indices(0)[0] };
-        for i in 0..first {
-            row(f64::NAN, "Baseline", &report.params[i].name, i);
+        for (i, p) in report.params.iter().enumerate().take(first) {
+            row(f64::NAN, "Baseline", &p.name, i);
         }
         for k in 0..model.len() {
             for (&(name, _), &i) in model.shape(k).params().iter().zip(model.indices(k)) {

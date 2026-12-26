@@ -1,0 +1,19 @@
+[package]
+name = "argos-fft"
+description = "The fast Fourier transform for the calculation and fitting crates, compiled once instead of in each of them"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+# rustfft is generic over the number type: a planner used in a crate is compiled into that crate, so every crate
+# that planned a transform compiled the whole library again. Here it is compiled once, for f64 only.
+[dependencies]
+rustfft = "6"
+
+[dev-dependencies]
+argos-features.workspace = true
+
+[lints]
+workspace = true

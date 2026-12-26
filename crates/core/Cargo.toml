@@ -22,6 +22,7 @@ windows-sys = { version = "0.61", features = ["Win32_System_Time"] }
 libc = "0.2"
 
 [dev-dependencies]
+argos-features.workspace = true
 serde_json.workspace = true
 
 [lints]

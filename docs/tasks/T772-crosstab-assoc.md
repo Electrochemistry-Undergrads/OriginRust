@@ -62,7 +62,7 @@ For gamma of the table [[12, 5, 2], [3, 9, 8]] the page gives 0.1913, the error 
 - Breslow-Day, Tarone and the error of ln(odds ratio) against statsmodels.
 - 1200 matched pairs as 1200 layers: the Cochran-Mantel-Haenszel test is McNemar's test, the odds ratio and its error
   are those of the pairs that differ. Agrees to 1e-12.
-- The numbers measured in Origin 2016 (`crates/calc/tests/origin_crosstab.rs`) pass unchanged.
+- The numbers measured in Origin 2016 (`crates/calc/tests/it/origin_crosstab.rs`) pass unchanged.
 
 ## Not measured
 

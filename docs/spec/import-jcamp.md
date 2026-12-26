@@ -57,4 +57,4 @@ facts.
 
 - `crates/io/src/jcamp.rs`: plain data with factors and units, the ASDF forms and the Y check, X from the lines,
   peak tables and XYPOINTS, a compound file, files that cannot be read.
-- `crates/cli/tests/import_jcamp.rs`: `argos import` of the compressed file Origin was given, with Origin's values.
+- `crates/cli/tests/it/import_jcamp.rs`: `argos import` of the compressed file Origin was given, with Origin's values.

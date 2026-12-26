@@ -33,7 +33,7 @@ drawing, the default of showing no points, and the settings in the window.
 
 ## How it was checked
 
-- `crates/calc/tests/origin_kde2d.rs`: both of Origin's matrices, to 1e-12 of the peak.
+- `crates/calc/tests/it/origin_kde2d.rs`: both of Origin's matrices, to 1e-12 of the peak.
 - Outside the repository, on 2000 points of two clusters: the matrix the command line writes against an independent Python
   version of the estimator and scipy's normal density: 1.4e-15 of the peak for Bivariate, 1.7e-15 for Rule of Thumb.
   Binned against exact with 32 grid points on skewed data, whole numbers from 1 to 5, two clusters and a grid range of
@@ -42,7 +42,7 @@ drawing, the default of showing no points, and the settings in the window.
   sum over all pairs, the same density in other units and with a shifted origin, few, tied and distant points.
 - The plot of two clusters beside OriginLab's picture: the same levels, labels, colours and kind of points.
 - Tests of the drawing (`crates/plot/src/kde2d.rs`), the settings (`crates/core/src/kde2d.rs`), the command line
-  (`crates/cli/tests/kde2d.rs`) and the window with real clicks (`crates/app/src/app/ui_tests/kde2d.rs`).
+  (`crates/cli/tests/it/kde2d.rs`) and the window with real clicks (`crates/app/src/app/ui_tests/kde2d.rs`).
 
 ## Where the reading of Origin is uncertain
 

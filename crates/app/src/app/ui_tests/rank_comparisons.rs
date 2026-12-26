@@ -1,6 +1,6 @@
 //! Statistics > Nonparametric Tests with indexed input and the Multiple Comparisons group (T791). The mileage table is
 //! the one of OriginLab's tutorial "Non-parametric Statistics Overview"; the comparisons' numbers are those of
-//! `crates/calc/tests/reference_rank_comparisons.rs`.
+//! `crates/calc/tests/it/reference_rank_comparisons.rs`.
 
 use super::*;
 

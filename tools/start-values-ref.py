@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Smallest sums of squares for crates/fit/tests/start_values.rs, from scipy (task T749).
+"""Smallest sums of squares for crates/fit/tests/it/start_values.rs, from scipy (task T749).
 
 Reads the cases (function, true parameters, X range) from the test and the formulas from the library's table, makes the
 same data (true curve plus 0.5 % of its range times sin(37 i)) and fits them with scipy.optimize.least_squares from the

@@ -13,6 +13,7 @@ path = "src/main.rs"
 
 [dependencies]
 argos-calc.workspace = true
+argos-cli.workspace = true
 argos-core.workspace = true
 argos-fit.workspace = true
 argos-io.workspace = true
@@ -60,6 +61,7 @@ windows-sys = { version = "0.61", features = [
     "Win32_Graphics_Gdi",
     "Win32_Graphics_Printing",
     "Win32_Storage_Xps",
+    "Win32_System_Console",
     "Win32_System_Memory",
     "Win32_UI_Controls_Dialogs",
     "Win32_UI_WindowsAndMessaging",

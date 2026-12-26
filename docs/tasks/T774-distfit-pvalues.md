@@ -49,13 +49,13 @@ rejects, in Origin and in Argos.
 
 ## How it was checked
 
-- `crates/calc/tests/origin_distfit.rs`: all 84 measured rows, with statistic, p-value or bound to the printed digits, and
+- `crates/calc/tests/it/origin_distfit.rs`: all 84 measured rows, with statistic, p-value or bound to the printed digits, and
   decision. No exceptions are left. Eight p-values of the tutorial's table from the statistics printed beside them (the
   weakest: 0.45550 against 0.45539, within the rounding of D).
 - The one-sided Smirnov probability against `scipy.stats.ksone` and mpmath, n = 3 to 100, 1e-11.
 - Simulations with numpy: 200000 exponential samples for the A-D formula, 20000 Weibull and 400000 normal samples for the K-S
   tables.
-- The sheet, the notes and the command line: tests in `crates/core/src/analysis/dist.rs` and `crates/cli/tests/analyze.rs`.
+- The sheet, the notes and the command line: tests in `crates/core/src/analysis/dist.rs` and `crates/cli/tests/it/analyze.rs`.
 
 ## Left
 

@@ -37,7 +37,7 @@ Page and Quick Start):
 
 ## How it was checked
 
-- `crates/calc/tests/xps_baseline.rs` with numbers from `tools/xps-baseline-ref.py` (numpy and scipy). The Shirley factor
+- `crates/calc/tests/it/xps_baseline.rs` with numbers from `tools/xps-baseline-ref.py` (numpy and scipy). The Shirley factor
   there comes from a root search, not from the iteration.
 - The curves in OriginLab's picture were read off pixel by pixel and compared with the formulas (not kept in the repository).
   Tougaard: root mean square difference 7 on a curve up to 707; other readings of the formula 121 and 389. Shirley: 217

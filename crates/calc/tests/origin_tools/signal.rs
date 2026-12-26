@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 use argos_calc::*;
 use serde_json::Value;
 
-use crate::origin_common::*;
+use super::origin_common::*;
 
 /// The `name:=value` words of `args.opts`.
 fn opts(args: &Value) -> BTreeMap<&str, &str> {

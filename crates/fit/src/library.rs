@@ -859,7 +859,7 @@ fn strongest_frequency(v: &[f64]) -> usize {
         (1..=n / 2).map(part).collect()
     } else {
         let mut all: Vec<Complex<f64>> = v.iter().map(|v| Complex::new(*v, 0.0)).collect();
-        rustfft::FftPlanner::new().plan_fft_forward(n).process(&mut all);
+        argos_fft::forward(n).process(&mut all);
         all[1..=n / 2].iter().map(|c| c.norm_sqr()).collect()
     };
     let mut best = (1, 0.0);

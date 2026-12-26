@@ -38,4 +38,4 @@ Origin through `tools/origin-ref/run-labtalk-lines.ps1`, `impHEKA fname:=...`; f
 
 - `crates/io/src/heka/tests.rs`: series laid out as Origin's a.dat, several groups with float32 and big-endian int32
   traces and a byte-swapped tree, refusals.
-- `crates/cli/tests/import_heka.rs`: `argos import` of a bundle.
+- `crates/cli/tests/it/import_heka.rs`: `argos import` of a bundle.

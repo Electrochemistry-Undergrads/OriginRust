@@ -9,7 +9,7 @@
 //!   freedom.
 //!
 //! Checked against an independent numpy/scipy computation (the PACF from solving the Yule-Walker equations of each
-//! lag) in `crates/calc/tests/acf_reference.rs`, made by `tools/acf-ref.py`.
+//! lag) in `crates/calc/tests/it/acf_reference.rs`, made by `tools/acf-ref.py`.
 
 use crate::util::{centred, spread};
 use statrs::distribution::{ChiSquared, ContinuousCDF};

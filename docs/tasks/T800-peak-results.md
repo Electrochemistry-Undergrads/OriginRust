@@ -40,10 +40,10 @@ Code: `crates/calc/src/peakchain.rs`, `crates/fit/src/{peak_shapes,peak_properti
 
 ## How it was checked
 
-- `crates/calc/tests/peak_integration.rs`: windows from the baseline and from Y = 0, half widths, centroid and curve area
+- `crates/calc/tests/it/peak_integration.rs`: windows from the baseline and from Y = 0, half widths, centroid and curve area
   of two skewed peaks against numpy and scipy (`tools/peak-integration-ref.py`); rising and falling X, shifted and
   scaled data, refusals.
-- `crates/fit/tests/peak_shapes.rs`: twelve properties of 25 functions against mpmath (`tools/peak-shapes-ref.py`) to
+- `crates/fit/tests/it/peak_shapes.rs`: twelve properties of 25 functions against mpmath (`tools/peak-shapes-ref.py`) to
   2e-10; the values against the library functions of the same names; Area FitT plus the tails equals the
   area; 25 functions find three noisy peaks again; a fit with two GaussMod peaks against scipy's `curve_fit`
   (`tools/peak-shapes-fit-ref.py`); bounds; refusals; a narrow peak at X = 2.46 million. Base widths of peaks with a
@@ -52,8 +52,8 @@ Code: `crates/calc/src/peakchain.rs`, `crates/fit/src/{peak_shapes,peak_properti
 - A run of all functions with all properties on two noisy Gauss peaks, near 0, at X = 2.46 million with Y of 1e-9, and
   upside down (not kept). It found that SchulzFlory lost its digits far from 0 and that the integral of such
   a noisy function did not end; both are fixed.
-- `crates/core/tests/peak_results.rs`: what reaches the sheets, and settings saved before this task.
-- `crates/calc/tests/origin_peakchain.rs` and `the_integrate_goal_writes_origins_three_sheets`: the numbers measured in
+- `crates/core/tests/it/peak_results.rs`: what reaches the sheets, and settings saved before this task.
+- `crates/calc/tests/it/origin_peakchain.rs` and `the_integrate_goal_writes_origins_three_sheets`: the numbers measured in
   Origin are unchanged.
 - A command-line test, and window tests that click the new controls.
 

@@ -4,7 +4,7 @@
 //!
 //! The formulas are the textbook ones. Origin 2016 was measured on the numbers (Yates, Pearson, likelihood
 //! ratio, linear association, odds ratio and relative risks with their limits, kappa, Bowker; see
-//! `docs/spec/statistics.md` section 15 and `crates/calc/tests/origin_crosstab.rs`); the scipy references
+//! `docs/spec/statistics.md` section 15 and `crates/calc/tests/it/origin_crosstab.rs`); the scipy references
 //! (`chi2_contingency`, `fisher_exact`) are in `tools/scipy_stats_compare.py`.
 
 use statrs::distribution::{ChiSquared, ContinuousCDF, Normal};

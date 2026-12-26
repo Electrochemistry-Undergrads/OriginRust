@@ -161,7 +161,7 @@ before trusting a test failure about a missing fixture.
 ## A shared build folder keeps the source path of the worktree that built a test
 
 Tests that read data files through `env!("CARGO_MANIFEST_DIR")` (for example
-`crates/fit/tests/origin_nlsf.rs`) have that path compiled in. When several worktrees build into
+`crates/fit/tests/it/origin_nlsf.rs`) have that path compiled in. When several worktrees build into
 one `CARGO_TARGET_DIR` and the worktree that last built a crate is deleted, cargo may reuse the
 test program and the test fails with "The system cannot find the path specified" although the file
 is there. It is not a real failure: `cargo clean -p <crate>` for the workspace crates (or a build

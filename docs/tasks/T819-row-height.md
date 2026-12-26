@@ -45,7 +45,5 @@ measurement of a drag or a double click; they agree with the usual height of a r
 
 - The height of label rows; hiding a row by dragging it to nothing; rows that are not adjacent (Argos selects one range
   of rows); a Row Height command; row heights in `.xlsx`; heights that go along with a sort.
-- A cell editor whose row has left the view, then rows or columns selected by dragging: what is typed next goes into
-  the editor's cell, as it should, but the view does not go back to it.
 - Measure Origin: the smallest height, the preview, one or several rows, the double click (also with several rows), label
   rows, whether a sort carries heights, and whether an .opj can hold them.

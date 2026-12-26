@@ -40,8 +40,8 @@ The list, the ranges and every choice of Argos's own are in `docs/spec/expressio
 
 ## How it was checked
 
-- `crates/expr/tests/dist_functions.rs`: the printed numbers, tail codes, ranges, ends, inverses, and identities.
-- `crates/expr/tests/dist_reference.rs`: 935 formulas against `tools/expr-dist-ref.py` (mpmath with 40 digits, scipy for the
+- `crates/expr/tests/it/dist_functions.rs`: the printed numbers, tail codes, ranges, ends, inverses, and identities.
+- `crates/expr/tests/it/dist_reference.rs`: 935 formulas against `tools/expr-dist-ref.py` (mpmath with 40 digits, scipy for the
   studentized range).
 - Not kept: 23600 more formulas of that script, all within 5e-13 of their value except the Airy functions near -100 (1.1e-12
   close to a zero) and the studentized range (4e-10 beside scipy); 280 with parameters to 1e12 against scipy, where the few differences were scipy's (five looked up

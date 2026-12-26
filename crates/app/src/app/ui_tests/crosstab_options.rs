@@ -1,6 +1,6 @@
 //! Statistics > Descriptive Statistics > Cross Tabulation... (T772): the layer variable's tables, the branch Measures of
 //! Association and the contingency table layout. The numbers are those of
-//! `crates/calc/tests/crosstab_association_reference.rs`.
+//! `crates/calc/tests/it/crosstab_association_reference.rs`.
 
 use super::*;
 

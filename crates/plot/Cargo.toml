@@ -24,14 +24,15 @@ ttf-parser = "0.25"
 png = "0.18"
 # TIFF export (already in the build through the image decoders); LZW keeps files small.
 tiff = { version = "0.11", default-features = false, features = ["lzw"] }
-# JPEG and GIF export: the image crate and colour quantiser already in Cargo.lock.
-# PNG and JPEG pictures of layout pages are read with it too.
-image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif"] }
+# JPEG and GIF export: the image crate and colour quantiser already in Cargo.lock. PNG and JPEG pictures of layout pages
+# are read with it too. BMP is not used here: with the features of `io`, both share one build of the crate.
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "bmp"] }
 # Exact-palette GIFs (mono, 16 colours, grey); already built as a dependency of `image`.
 gif = "0.14"
 color_quant = "1.1"
 
 [dev-dependencies]
+argos-features.workspace = true
 roxmltree = "0.20"
 # float_roundtrip: the Origin fixtures' inputs must be the doubles sent to Origin, to the last bit.
 serde_json = { workspace = true, features = ["float_roundtrip"] }

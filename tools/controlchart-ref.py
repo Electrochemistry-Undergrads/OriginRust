@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reference numbers for crates/calc/tests/controlchart_reference.rs (T792).
+"""Reference numbers for crates/calc/tests/it/controlchart_reference.rs (T792).
 
 Written from OriginLab's published page "Algorithm for Control Charts" (and the range estimates of "Algorithm for
 Capability Analysis"), separately from the Rust code: plain numpy, the tests for special causes by brute force over

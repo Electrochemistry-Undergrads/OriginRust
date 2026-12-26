@@ -46,6 +46,4 @@ section of its area and delete the line here when it is done.
 
 ## Not caused by a comparison, seen on the way
 
-- `copy_cell` in `crates/core/src/clipboard.rs` writes `--` for an empty cell of a Text & Numeric column, which the
-  sheet shows blank.
 - Settings that Argos has but the `.opj` export does not write: folder comments (User Tree), layout pages.

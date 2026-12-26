@@ -2,7 +2,7 @@
 //! that compare groups (Statistics > Survival Analysis > Kaplan-Meier Estimator).
 //!
 //! What Origin's `kaplanmeier` X-Function does, measured on synthetic data (`docs/spec/statistics.md`,
-//! section 20; fixtures in `crates/calc/tests/origin_survival.rs`):
+//! section 20; fixtures in `crates/calc/tests/it/origin_survival.rs`):
 //!
 //! - Cases are sorted by time; at tied times the events come before the censored cases (so a case censored at
 //!   time `t` is still at risk at `t`). The table has one row per case: the survival estimate and its

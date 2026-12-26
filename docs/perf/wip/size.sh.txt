@@ -1,0 +1,7 @@
+# What the installer builds and leaves behind: release build of the four programs, with nothing changed.
+set -e -o pipefail
+S=$S; cd $S/wt/now; T=$CARGO_TARGET_DIR
+TIMEFORMAT="R0 release build %R s wall, %U s CPU"; time cargo build --release -p argos-cli -p argos-mcp -p argos-launcher -p argos-app 2>&1 | tail -3
+echo "== target"; du -sm $T/release/* | sort -rn | head; du -sm $T
+echo "== by kind"; find $T -type f -printf '%s %f\n' | awk '{n=$2; if (n ~ /\./) sub(/.*\./,"",n); else n="(program)"; s[n]+=$1; c[n]++} END{for(e in s) printf "%7.0f MB %6d %s\n",s[e]/1048576,c[e],e}' | sort -rn | head
+echo "== programs"; for b in argos argos-mcp argos-launcher argos-app; do f=$T/release/$b; strip -s -o $S/meas/$b.stripped $f; printf "%s %d bytes, stripped %d, xz %d\n" $b $(stat -c%s $f) $(stat -c%s $S/meas/$b.stripped) $(xz -9 -c $S/meas/$b.stripped | wc -c); size -A $f | awk '$2>300000'; cp $f $S/meas/$b.R0; done

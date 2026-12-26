@@ -1,0 +1,62 @@
+# Temporary: times the build on Windows once. Runs only when this file changes on the branch below; remove it before a merge.
+name: windows-bench
+on:
+  push:
+    branches: [claude/funny-euler-qava36]
+    paths: [.github/workflows/windows-bench.yml]
+permissions:
+  contents: read
+env:
+  CARGO_TERM_COLOR: never
+jobs:
+  bench:
+    runs-on: windows-latest
+    timeout-minutes: 50
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: machine
+        run: |
+          nproc; rustc -V
+          pwsh -c "Get-CimInstance Win32_Processor | Select-Object -Expand Name; (Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory/1GB; Get-MpComputerStatus | Select-Object RealTimeProtectionEnabled; (Get-MpPreference).ExclusionPath" || true
+          cargo fetch --locked
+      - name: app from nothing
+        run: |
+          t=$(date +%s.%N); cargo build -p argos-app --timings 2>&1 | tail -2
+          echo "BENCH app-from-nothing $(echo "$t $(date +%s.%N)" | awk '{printf "%.1f",$2-$1}') s"
+          python - <<'PY'
+          import re, json, glob
+          u = json.loads(re.search(r'UNIT_DATA = (\[.*?\]);\n', open(sorted(glob.glob('target/cargo-timings/cargo-timing*.html'))[-1], encoding='utf-8').read(), re.S).group(1))
+          own = sum(x['duration'] for x in u if x['name'].startswith('argos')); total = sum(x['duration'] for x in u)
+          print(f"BENCH units {len(u)}, compiler time {total:.0f} s, own crates {own:.0f} s, libraries {total - own:.0f} s")
+          for x in sorted(u, key=lambda x: -x['duration'])[:30]: print(f"UNIT {x['duration']:.1f} s from {x['start']:.0f} {x['name']}{x.get('target', '')}")
+          PY
+      - name: one edit
+        run: |
+          timed() { local n=$1 t=$(date +%s.%N); shift; "$@" > out.txt 2>&1 || { tail -20 out.txt; echo "FAILED $n"; return; }; echo "BENCH $n $(echo "$t $(date +%s.%N)" | awk '{printf "%.1f",$2-$1}') s"; }
+          for c in core ops app; do
+            f=crates/$c/src/lib.rs; [ $c = app ] && f=crates/app/src/main.rs
+            printf '\n#[doc(hidden)]\n#[allow(dead_code)]\npub fn measured_edit(a: u64) -> u64 {\n    a.rotate_left(7) ^ 0x5a5a\n}\n' >> $f
+            timed "edit-$c-build" cargo build -p argos-app
+            sed -i 's/0x5a5a/0x5a5b/' $f
+            timed "edit-$c-build-again" cargo build -p argos-app
+            git checkout -q -- $f
+            timed "edit-$c-back" cargo build -p argos-app
+          done
+      - name: linking
+        run: |
+          timed() { local n=$1 t=$(date +%s.%N); shift; "$@" > out.txt 2>&1 || { tail -20 out.txt; echo "FAILED $n"; return; }; echo "BENCH $n $(echo "$t $(date +%s.%N)" | awk '{printf "%.1f",$2-$1}') s"; }
+          timed cli-one-test-first cargo test -p argos-cli --test fit --no-run
+          # The linker is given to the last step only, so nothing else is compiled again.
+          for round in 1 2; do for t in fit matrix stack column excel; do
+            touch crates/cli/tests/$t.rs; timed "link.exe $t" cargo rustc -q -p argos-cli --test $t
+            touch crates/cli/tests/$t.rs; timed "rust-lld $t" cargo rustc -q -p argos-cli --test $t -- -C linker=rust-lld.exe
+          done; done
+      - name: all test programs of the command line
+        run: |
+          t=$(date +%s.%N); cargo test -p argos-cli --no-run 2>&1 | tail -1
+          echo "BENCH cli-all-test-programs $(echo "$t $(date +%s.%N)" | awk '{printf "%.1f",$2-$1}') s, $(ls crates/cli/tests/*.rs | wc -l) programs"
+          du -sm target | awk '{print "BENCH build-folder "$1" MB"}'

@@ -25,7 +25,7 @@ Finish the two-way repeated measures ANOVA: the means comparisons, the multivari
 ## How it was checked
 
 - No run of Origin. The tutorials' sample files are not used.
-- `crates/calc/tests/origin_doc_rmanova.rs`: data built to have the printed means and sums of squares give the printed
+- `crates/calc/tests/it/origin_doc_rmanova.rs`: data built to have the printed means and sums of squares give the printed
   SS, F, p, standard errors and limits of both tutorials. Unequal groups against `statsmodels` (`mv_test`) and numpy least
   squares, balanced groups against `pingouin.mixed_anova`.
 - The printed multivariate tests of the two-way tutorial (drug, dose, drug*dose) on the same data, with the error

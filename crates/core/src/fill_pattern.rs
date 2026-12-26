@@ -131,6 +131,12 @@ impl DateUnit {
     }
 }
 
+/// The text cell that a fill keeps in a row it does not write: a text, or the empty one of an empty
+/// cell, which would else turn into a missing number (T825).
+fn kept_text(data: &ColumnData, row: usize) -> Option<&str> {
+    data.text_cell(row).or_else(|| data.is_empty_cell(row).then_some(""))
+}
+
 /// What to fill a column with.
 #[derive(Clone, Debug, PartialEq)]
 pub enum FillPattern {
@@ -462,14 +468,15 @@ impl Project {
         let mut texts = BTreeMap::new();
         for r in (0..len).filter(|r| !rows.contains(r)) {
             numbers[r] = old_numbers.get(r).copied().unwrap_or(f64::NAN);
-            if let Some(t) = col.data.text_cell(r) {
+            if let Some(t) = kept_text(&col.data, r) {
                 texts.insert(r, t.to_string());
             }
         }
         for (r, v) in rows.clone().zip(values) {
             numbers[r] = v;
         }
-        col.data = if texts.is_empty() { ColumnData::numeric(numbers) } else { ColumnData::mixed(numbers, texts) };
+        col.data =
+            if texts.is_empty() { ColumnData::numeric(numbers) } else { ColumnData::mixed_with_blanks(numbers, texts) };
         col.formula = None;
         col.before_formula = None;
         Ok(rows.len())
@@ -489,7 +496,7 @@ impl Project {
         let old = &col.data;
         let len = old.len();
         let old_number = |r: usize| old_numbers.get(r).copied().unwrap_or(f64::NAN);
-        let old_text = |r: usize| old.text_cell(r).map(str::to_string);
+        let old_text = |r: usize| kept_text(old, r).map(str::to_string);
         let (data, written) = match values {
             FillValues::Numbers(v, format) => {
                 let n = v.len();
@@ -504,8 +511,11 @@ impl Project {
                 if let Some(f) = format {
                     col.format = f;
                 }
-                let data =
-                    if texts.is_empty() { ColumnData::numeric(numbers) } else { ColumnData::mixed(numbers, texts) };
+                let data = if texts.is_empty() {
+                    ColumnData::numeric(numbers)
+                } else {
+                    ColumnData::mixed_with_blanks(numbers, texts)
+                };
                 (data, n)
             }
             FillValues::Texts(v) => {
@@ -526,7 +536,7 @@ impl Project {
                         texts.insert(r, t);
                     }
                 }
-                (ColumnData::mixed(numbers, texts), n)
+                (ColumnData::mixed_with_blanks(numbers, texts), n)
             }
         };
         col.data = data;

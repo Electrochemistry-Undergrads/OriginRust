@@ -66,11 +66,11 @@ peaks from the peak guess (centre, width at half height, area); exponentials fro
 `ln|y - y0|`; logistic steepness from the width between the 25 % and 75 % levels (`2 ln 3 / k`);
 Gompertz from a line through `ln(-ln(y / a))`; hyperbolas from the line of `1/y` against `1/x`
 (kept only when it gives positive values). Each is in the fit table of
-`crates/fit/tests/library_fits.rs`, run at y scales 1, 1e-3 and 1e-6.
+`crates/fit/tests/it/library_fits.rs`, run at y scales 1, 1e-3 and 1e-6.
 
 ## What was verified
 
-- `crates/fit/tests/origin_bands.rs` holds the straight-line numbers of an Origin run on data
+- `crates/fit/tests/it/origin_bands.rs` holds the straight-line numbers of an Origin run on data
   we generated (`tools/origin-ref/bands-linear.lines.txt`): Origin supplied the regression, RSS,
   degrees of freedom, the Student quantiles (95 % and 90 %) and the mean and spread of x, and the
   test compares the bands with the closed form evaluated from those numbers at five x values

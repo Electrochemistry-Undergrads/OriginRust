@@ -1,0 +1,1600 @@
+diff --git a/crates/app/Cargo.toml b/crates/app/Cargo.toml
+index 23190db7..b32707cf 100644
+--- a/crates/app/Cargo.toml
++++ b/crates/app/Cargo.toml
+@@ -19,7 +19,10 @@ argos-fit.workspace = true
+ argos-io.workspace = true
+ argos-mcp.workspace = true
+ argos-plot.workspace = true
++serde.workspace = true
+ serde_json.workspace = true
++# SHA-256 of the downloaded program, checked against argos.txt before it is used (crates/app/src/updater.rs).
++sha2 = "0.10"
+ eframe = { version = "0.33", default-features = false, features = ["glow", "default_fonts", "accesskit"] }
+ egui_extras = "0.33"
+ rfd = "0.15"
+diff --git a/crates/app/src/app.rs b/crates/app/src/app.rs
+index b1f4ca34..d86e2b20 100644
+--- a/crates/app/src/app.rs
++++ b/crates/app/src/app.rs
+@@ -192,6 +192,13 @@ pub struct Startup {
+     /// The run folders the AI link may listen in, best first. `None` has no folder, so the link
+     /// cannot start (the tests; they pass a temporary folder of their own).
+     pub mcp_dirs: Option<Vec<PathBuf>>,
++    /// Whether this run may check for and install updates: set by the window of the installed program, never by the
++    /// tests (crates/app/src/updater.rs).
++    pub updates: bool,
++    /// The files of the running program for an update; `None` where they are not known (the tests).
++    pub update_install: Option<crate::updater::Install>,
++    /// The check at start is on (the Options tick box, and not turned off by ARGOS_NO_UPDATE_CHECK).
++    pub update_check_at_start: bool,
+ }
+ 
+ /// Something that needs an answer about unsaved changes first.
+@@ -453,8 +460,9 @@ pub struct ArgosApp {
+     /// The pixel size of the last page put on the clipboard by Copy Page.
+     copied_page: Option<[usize; 2]>,
+     about: bool,
+-    /// Help > Check for Updates...: the running check, which reports through this channel.
+-    update_check: Option<std::sync::mpsc::Receiver<crate::update_check::Outcome>>,
++    /// The running update: whether Help > Check for Updates... asked for it (only then a window shows), and the
++    /// channel it reports through.
++    update_run: Option<(bool, std::sync::mpsc::Receiver<crate::updater::Outcome>)>,
+     /// Which toolbars are shown.
+     toolbars: Toolbars,
+     worksheet_format: crate::worksheet_format::Cache,
+@@ -677,7 +685,7 @@ impl ArgosApp {
+             worksheet_clipboard: crate::wks_clipboard::WorksheetClipboard::default(),
+             copied_page: None,
+             about: false,
+-            update_check: None,
++            update_run: None,
+             toolbars: Toolbars::default(),
+             worksheet_format: Default::default(),
+             status_bar_hidden: false,
+@@ -848,6 +856,44 @@ impl ArgosApp {
+         }
+     }
+ 
++    /// Help > Check for Updates...: checks now, and reports the answer in a message. Without updates in this run
++    /// (or no program files to update) it says so.
++    fn check_for_updates(&mut self, from_menu: bool) {
++        match (self.startup.updates, self.startup.update_install.clone()) {
++            (true, Some(install)) => self.update_run = Some((from_menu, crate::updater::spawn(install))),
++            _ if from_menu => {
++                let (title, text) = crate::updater::Outcome::Off.message();
++                self.message = Some((title.to_string(), text.to_string()));
++            }
++            _ => {}
++        }
++    }
++
++    /// The Options tick box: whether the check runs when Argos starts. It is kept in the update settings file.
++    fn set_update_check_at_start(&mut self, on: bool) {
++        self.startup.update_check_at_start = on;
++        if let Some(install) = &self.startup.update_install
++            && let Err(e) = crate::updater::set_check_at_start(install, on)
++        {
++            self.warn(format!("The update setting could not be kept: {e}"));
++        }
++    }
++
++    /// The first frame of the window: a new version has started, so its old copy can go (`updater::frame_drawn`), and
++    /// the check at start runs when it is due.
++    fn first_frame(&mut self) {
++        let Some(install) = self.startup.update_install.clone() else { return };
++        let own = crate::updater::own_build();
++        crate::updater::frame_drawn(&install, own);
++        if self.startup.updates
++            && self.startup.update_check_at_start
++            && self.update_run.is_none()
++            && crate::updater::check_due(&install, own, crate::updater::now_secs())
++        {
++            self.update_run = Some((false, crate::updater::spawn(install)));
++        }
++    }
++
+     /// The Autosave window's OK: applies the settings now and keeps them in the settings file.
+     fn apply_autosave_settings(&mut self, settings: AutosaveSettings) {
+         self.autosave.settings = settings;
+@@ -4991,8 +5037,8 @@ impl ArgosApp {
+             },
+             Action::About => self.about = true,
+             Action::CheckForUpdates => {
+-                if self.update_check.is_none() {
+-                    self.update_check = Some(crate::update_check::start());
++                if self.update_run.is_none() {
++                    self.check_for_updates(true);
+                 }
+             }
+             Action::Toolbars => self.toolbars.dialog = true,
+@@ -5007,10 +5053,12 @@ impl ArgosApp {
+                     ("Dialog themes", s.themes_dir.clone()),
+                     ("Fitting functions", s.fit_functions_dir.clone()),
+                 ];
++                let update_check = self.startup.update_install.as_ref().map(|_| self.startup.update_check_at_start);
+                 self.options = Some(crate::dialogs::options::OptionsDialog::new(
+                     self.autosave.settings,
+                     self.autosave.has_session(),
+                     locations,
++                    update_check,
+                 ));
+             }
+             Action::Autosave => {
+@@ -10557,27 +10605,32 @@ impl ArgosApp {
+             }
+         }
+         self.toolbars.show_dialog(ctx);
+-        let polled = self.update_check.as_ref().map(|rx| rx.try_recv());
++        let polled = self.update_run.as_ref().map(|(from_menu, rx)| (*from_menu, rx.try_recv()));
+         match polled {
+             None => {}
+-            Some(Err(std::sync::mpsc::TryRecvError::Empty)) => {
+-                egui::Window::new("Check for Updates")
+-                    .collapsible(false)
+-                    .resizable(false)
+-                    .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+-                    .show(ctx, |ui| {
+-                        ui.horizontal(|ui| {
+-                            ui.spinner();
+-                            ui.label("Checking for updates. A new version is built on this computer, which can take several minutes.");
++            Some((from_menu, Err(std::sync::mpsc::TryRecvError::Empty))) => {
++                if from_menu {
++                    egui::Window::new("Check for Updates")
++                        .collapsible(false)
++                        .resizable(false)
++                        .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
++                        .show(ctx, |ui| {
++                            ui.horizontal(|ui| {
++                                ui.spinner();
++                                ui.label("Checking for updates. A new version is downloaded and checked, which can take a few minutes.");
++                            });
+                         });
+-                    });
++                }
+                 ctx.request_repaint_after(std::time::Duration::from_millis(200));
+             }
+-            Some(result) => {
+-                let outcome = result.unwrap_or(crate::update_check::Outcome::Failed);
+-                let (title, text) = outcome.message();
+-                self.message = Some((title.to_string(), text.to_string()));
+-                self.update_check = None;
++            Some((from_menu, result)) => {
++                let outcome = result.unwrap_or(crate::updater::Outcome::Failed);
++                self.update_run = None;
++                // The check at start speaks only when it has installed something.
++                if from_menu || outcome == crate::updater::Outcome::Updated {
++                    let (title, text) = outcome.message();
++                    self.message = Some((title.to_string(), text.to_string()));
++                }
+             }
+         }
+         if self.about {
+@@ -10643,9 +10696,12 @@ impl ArgosApp {
+             match d.show(ctx) {
+                 OptionsOutcome::Open => {}
+                 OptionsOutcome::Cancelled => self.options = None,
+-                OptionsOutcome::Done(settings) => {
++                OptionsOutcome::Done(settings, update_check) => {
+                     self.options = None;
+                     self.apply_autosave_settings(settings);
++                    if let Some(on) = update_check {
++                        self.set_update_check_at_start(on);
++                    }
+                 }
+             }
+         }
+@@ -11253,6 +11309,9 @@ pub(crate) fn delete_columns(project: &mut Project, columns: &[ColumnId]) {
+ impl eframe::App for ArgosApp {
+     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+         self.frame += 1;
++        if self.frame == 1 {
++            self.first_frame();
++        }
+         let mut actions: Vec<Action> = Vec::new();
+ 
+         // Files dropped onto the window.
+diff --git a/crates/app/src/app/ui_tests/open_project_windows.rs b/crates/app/src/app/ui_tests/open_project_windows.rs
+index 28844b2a..c4699c37 100644
+--- a/crates/app/src/app/ui_tests/open_project_windows.rs
++++ b/crates/app/src/app/ui_tests/open_project_windows.rs
+@@ -188,7 +188,7 @@ fn every_window_of_the_app_is_closed_with_the_project() {
+         // Messages (opening a project may set one), the update check and the start-up hooks.
+         "message",
+         "logged_message",
+-        "update_check",
++        "update_run",
+         "import_folder",
+         "open_menu",
+         // The size of the picture on the clipboard.
+@@ -218,7 +218,7 @@ fn every_window_of_the_app_is_closed_with_the_project() {
+         "active",
+         "last_analysis",
+         "logged_message",
+-        "update_check",
++        "update_run",
+         "import_folder",
+         "open_menu",
+         "copied_page",
+diff --git a/crates/app/src/dialogs/options.rs b/crates/app/src/dialogs/options.rs
+index 689780d4..9c42a7e7 100644
+--- a/crates/app/src/dialogs/options.rs
++++ b/crates/app/src/dialogs/options.rs
+@@ -17,8 +17,8 @@ pub enum OptionsTab {
+ pub enum OptionsOutcome {
+     Open,
+     Cancelled,
+-    /// OK: use these settings (and keep them).
+-    Done(AutosaveSettings),
++    /// OK: use these settings (and keep them), and the check at start when this run can update (`None` otherwise).
++    Done(AutosaveSettings, Option<bool>),
+ }
+ 
+ pub struct OptionsDialog {
+@@ -28,11 +28,18 @@ pub struct OptionsDialog {
+     available: bool,
+     /// (what, folder): `None` when this run has no such folder.
+     locations: Vec<(&'static str, Option<PathBuf>)>,
++    /// The check at start (Open/Close); `None` hides the tick box, as this run cannot update itself.
++    update_check: Option<bool>,
+ }
+ 
+ impl OptionsDialog {
+-    pub fn new(autosave: AutosaveSettings, available: bool, locations: Vec<(&'static str, Option<PathBuf>)>) -> Self {
+-        OptionsDialog { tab: OptionsTab::OpenClose, autosave, available, locations }
++    pub fn new(
++        autosave: AutosaveSettings,
++        available: bool,
++        locations: Vec<(&'static str, Option<PathBuf>)>,
++        update_check: Option<bool>,
++    ) -> Self {
++        OptionsDialog { tab: OptionsTab::OpenClose, autosave, available, locations, update_check }
+     }
+ 
+     pub fn show(&mut self, ctx: &egui::Context) -> OptionsOutcome {
+@@ -61,6 +68,9 @@ impl OptionsDialog {
+                                 ui.label("minutes");
+                             });
+                         });
++                        if let Some(on) = self.update_check.as_mut() {
++                            ui.checkbox(on, "Check for updates when Argos starts");
++                        }
+                         if !self.available {
+                             ui.colored_label(
+                                 ui.visuals().warn_fg_color,
+@@ -84,7 +94,7 @@ impl OptionsDialog {
+                 ui.add_space(4.0);
+                 ui.horizontal(|ui| {
+                     if ui.push_button("OK").clicked() {
+-                        outcome = OptionsOutcome::Done(self.autosave.clamped());
++                        outcome = OptionsOutcome::Done(self.autosave.clamped(), self.update_check);
+                     }
+                     if ui.push_button("Cancel").clicked() {
+                         outcome = OptionsOutcome::Cancelled;
+diff --git a/crates/app/src/main.rs b/crates/app/src/main.rs
+index 7ae79a30..2377b3a9 100644
+--- a/crates/app/src/main.rs
++++ b/crates/app/src/main.rs
+@@ -77,7 +77,7 @@ mod switcher;
+ mod text_format;
+ mod theme;
+ mod toolbar;
+-mod update_check;
++mod updater;
+ mod view_modes;
+ mod winclip;
+ mod winprint;
+@@ -113,9 +113,23 @@ fn main() -> std::process::ExitCode {
+ fn window() -> eframe::Result {
+     #[cfg(target_os = "linux")]
+     file_dialog::watch_log();
++    let settings_path = argos_io::recovery::default_settings_path();
++    let update_install = updater::Install::current(settings_path.as_deref());
++    // A new version that did not draw its frame twice is replaced by the old copy, which then runs in its place.
++    if let Some(install) = &update_install
++        && updater::at_start(install, updater::own_build(), &updater::Real) == updater::Start::Restored
++        && std::process::Command::new(&install.exe).args(std::env::args_os().skip(1)).spawn().is_ok()
++    {
++        return Ok(());
++    }
++    let update_check_at_start = std::env::var_os("ARGOS_NO_UPDATE_CHECK").is_none()
++        && update_install.as_ref().is_some_and(updater::Install::check_at_start);
+     let mut startup = app::Startup {
+         recovery_dir: argos_io::recovery::default_dir(),
+-        settings_path: argos_io::recovery::default_settings_path(),
++        settings_path,
++        updates: true,
++        update_install,
++        update_check_at_start,
+         recent_path: argos_io::recent::default_path(),
+         format_clipboard_path: format_clip_ui::default_path(),
+         custom_colors_path: custom_colors::default_path(),
+diff --git a/crates/app/src/menus.rs b/crates/app/src/menus.rs
+index f0f20728..08d4092d 100644
+--- a/crates/app/src/menus.rs
++++ b/crates/app/src/menus.rs
+@@ -694,7 +694,7 @@ pub enum Cmd {
+     NewTable,
+     /// File > Open Sample Projects, Help > Open Sample Projects > Sample Projects (T133).
+     SampleProjects,
+-    /// Help > Check for Updates...: update now through the installer (`update_check.rs`).
++    /// Help > Check for Updates...: update now (`updater.rs`).
+     CheckForUpdates,
+     /// The Data menu's display range and data markers (T118).
+     DataMarkers(MarkerOp),
+diff --git a/crates/app/src/one_program.rs b/crates/app/src/one_program.rs
+index d7c440e4..ae609179 100644
+--- a/crates/app/src/one_program.rs
++++ b/crates/app/src/one_program.rs
+@@ -22,7 +22,16 @@ fn mode(first: Option<&OsString>) -> Mode {
+ 
+ /// Runs the command line or the MCP server when the arguments ask for it; `None` means: open the window.
+ pub fn without_window() -> Option<ExitCode> {
+-    let mut args = std::env::args_os().skip(1).peekable();
++    // `--version` names the build too, which the update reads from a new copy before it is put in place.
++    let argv: Vec<OsString> = std::env::args_os().collect();
++    if let [_, flag] = argv.as_slice()
++        && (flag == "--version" || flag == "-V")
++    {
++        use_the_terminal();
++        println!("{}", crate::updater::version_text(crate::updater::own_build()));
++        return Some(ExitCode::SUCCESS);
++    }
++    let mut args = argv.into_iter().skip(1).peekable();
+     match mode(args.peek()) {
+         Mode::Window => None,
+         Mode::Commands => {
+diff --git a/crates/app/src/update_check.rs b/crates/app/src/update_check.rs
+deleted file mode 100644
+index 34d8a4cd..00000000
+--- a/crates/app/src/update_check.rs
++++ /dev/null
+@@ -1,139 +0,0 @@
+-//! Help > Check for Updates...: asks the installer's launcher to update now and reports what happened.
+-//!
+-//! The update itself lives in the installer (`installer/README.md`, ADR 0015), not in the app. This
+-//! module runs `argos-launcher --update-now` (next to `argos-app`) on a background thread and turns its
+-//! exit code into a message. Without the launcher this copy was not set up by the installer (for example a
+-//! `cargo run` build) and has nothing to update.
+-
+-use std::path::{Path, PathBuf};
+-use std::process::{Command, Stdio};
+-use std::sync::mpsc;
+-
+-const LAUNCHER: &str = if cfg!(windows) { "argos-launcher.exe" } else { "argos-launcher" };
+-
+-/// What the check found.
+-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+-pub enum Outcome {
+-    UpToDate,
+-    Updated,
+-    BuildFailed,
+-    NotInstalled,
+-    Busy,
+-    Failed,
+-}
+-
+-impl Outcome {
+-    /// The exit codes of `argos-launcher --update-now` (`UpdateOutcome::code` in `crates/launcher`).
+-    pub fn from_code(code: Option<i32>) -> Outcome {
+-        match code {
+-            Some(0) => Outcome::UpToDate,
+-            Some(10) => Outcome::Updated,
+-            Some(11) => Outcome::BuildFailed,
+-            Some(12) => Outcome::NotInstalled,
+-            Some(13) => Outcome::Busy,
+-            _ => Outcome::Failed,
+-        }
+-    }
+-
+-    /// The title and text of the message that reports it.
+-    pub fn message(self) -> (&'static str, &'static str) {
+-        match self {
+-            Outcome::UpToDate => ("Check for Updates", "Argos is up to date."),
+-            Outcome::Updated => (
+-                "Check for Updates",
+-                "A new version of Argos was installed.\n\nClose Argos and open it again to use it. Your projects are not changed.",
+-            ),
+-            Outcome::BuildFailed => (
+-                "Check for Updates",
+-                "The newest version could not be built on this computer, so Argos keeps the version it has. It tries again when a newer version is published.\n\nThe reason is in logs/update.log in the Argos install folder.",
+-            ),
+-            Outcome::NotInstalled => (
+-                "Check for Updates",
+-                "This copy of Argos was not set up by the Argos installer, so it cannot update itself. Run the installer from the Argos repository (installer/README.md) to get updates.",
+-            ),
+-            Outcome::Busy => (
+-                "Check for Updates",
+-                "An update is already running in the background. It finishes by itself; restart Argos afterwards to use it.",
+-            ),
+-            Outcome::Failed => (
+-                "Could not check for updates",
+-                "The update did not finish. Check that you are signed in to GitHub and online, then try again.\n\nThe reason is in logs/update.log in the Argos install folder.",
+-            ),
+-        }
+-    }
+-}
+-
+-/// The launcher next to the running program, if there is one.
+-fn launcher_beside(exe: &Path) -> Option<PathBuf> {
+-    let p = exe.parent()?.join(LAUNCHER);
+-    p.is_file().then_some(p)
+-}
+-
+-/// Starts the check on its own thread. The result arrives on the returned channel; the sender is dropped
+-/// without a result only if the thread panicked, which the receiver sees as a disconnect.
+-pub fn start() -> mpsc::Receiver<Outcome> {
+-    let (tx, rx) = mpsc::channel();
+-    let launcher = std::env::current_exe().ok().and_then(|exe| launcher_beside(&exe));
+-    std::thread::spawn(move || {
+-        let outcome = match launcher {
+-            None => Outcome::NotInstalled,
+-            Some(launcher) => {
+-                let status = Command::new(launcher)
+-                    .arg("--update-now")
+-                    .stdin(Stdio::null())
+-                    .stdout(Stdio::null())
+-                    .stderr(Stdio::null())
+-                    .status();
+-                match status {
+-                    Ok(s) => Outcome::from_code(s.code()),
+-                    Err(_) => Outcome::Failed,
+-                }
+-            }
+-        };
+-        let _ = tx.send(outcome);
+-    });
+-    rx
+-}
+-
+-#[cfg(test)]
+-mod tests {
+-    use super::*;
+-
+-    #[test]
+-    fn exit_codes_match_the_launcher() {
+-        assert_eq!(Outcome::from_code(Some(0)), Outcome::UpToDate);
+-        assert_eq!(Outcome::from_code(Some(10)), Outcome::Updated);
+-        assert_eq!(Outcome::from_code(Some(11)), Outcome::BuildFailed);
+-        assert_eq!(Outcome::from_code(Some(12)), Outcome::NotInstalled);
+-        assert_eq!(Outcome::from_code(Some(13)), Outcome::Busy);
+-        assert_eq!(Outcome::from_code(Some(14)), Outcome::Failed);
+-        assert_eq!(Outcome::from_code(Some(1)), Outcome::Failed, "the launcher's own error exit");
+-        assert_eq!(Outcome::from_code(None), Outcome::Failed, "killed by a signal");
+-    }
+-
+-    #[test]
+-    fn every_outcome_has_a_message() {
+-        for o in [
+-            Outcome::UpToDate,
+-            Outcome::Updated,
+-            Outcome::BuildFailed,
+-            Outcome::NotInstalled,
+-            Outcome::Busy,
+-            Outcome::Failed,
+-        ] {
+-            let (title, text) = o.message();
+-            assert!(!title.is_empty() && !text.is_empty());
+-        }
+-    }
+-
+-    #[test]
+-    fn no_launcher_beside_a_plain_build() {
+-        let dir = std::env::temp_dir().join(format!("argos-update-check-{}", std::process::id()));
+-        std::fs::create_dir_all(&dir).unwrap();
+-        let exe = dir.join("argos-app");
+-        assert_eq!(launcher_beside(&exe), None);
+-        std::fs::write(dir.join(LAUNCHER), "").unwrap();
+-        assert_eq!(launcher_beside(&exe), Some(dir.join(LAUNCHER)));
+-        std::fs::remove_dir_all(&dir).unwrap();
+-    }
+-}
+diff --git a/crates/app/src/updater.rs b/crates/app/src/updater.rs
+new file mode 100644
+index 00000000..c97e499c
+--- /dev/null
++++ b/crates/app/src/updater.rs
+@@ -0,0 +1,1103 @@
++//! Argos updates itself: Help > Check for Updates..., and a check at start when the last one is a day old.
++//!
++//! The newest release lists its builds in `argos.txt` (the release workflow writes it): the build number of the
++//! program (yyyymmddhhmm, the same as `ARGOS_BUILD` when it was made) and the file, size and SHA-256 of the copy for
++//! each system. A newer build is downloaded beside the program, checked (size, checksum, and the build that its
++//! `--version` prints), and then put in place by renames. The running copy becomes `NAME.old`, and it stays until the
++//! new program has drawn its first frame. If the new program does not get that far (two starts without a frame), the
++//! next start puts the old copy back and skips that build.
++//!
++//! Everything that decides is in functions that take paths and a `Host`. `Real` is the one place that runs curl and
++//! the programs; the tests give their own `Host` and use temporary folders, so they never touch the network.
++
++use serde::{Deserialize, Serialize};
++use sha2::{Digest, Sha256};
++use std::ffi::OsStr;
++use std::fs::{self, File, TryLockError};
++use std::io::{self, Read};
++use std::path::{Path, PathBuf};
++use std::process::{Command, Stdio};
++use std::sync::mpsc;
++use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
++
++/// The list of the newest release.
++pub const MANIFEST_URL: &str =
++    "https://github.com/Electrochemistry-Undergrads/OriginRust/releases/latest/download/argos.txt";
++/// The files of a release are at `RELEASE_URL/TAG/FILE`.
++const RELEASE_URL: &str = "https://github.com/Electrochemistry-Undergrads/OriginRust/releases/download";
++/// The system whose lines of the list this program takes.
++pub const SYSTEM: &str = if cfg!(windows) {
++    "windows"
++} else if cfg!(target_os = "macos") {
++    "macos"
++} else {
++    "linux"
++};
++/// A list longer than this is not trusted.
++const MAX_LIST: u64 = 64 * 1024;
++/// A program larger than this is not trusted.
++const MAX_PROGRAM: u64 = 1 << 30;
++/// A build is yyyymmddhhmm: twelve digits at most.
++const MAX_BUILD: u64 = 999_999_999_999;
++/// A check at start is due this long after the last one.
++const DAY_SECS: u64 = 24 * 60 * 60;
++/// Starts of a new version without a frame; the start after them puts the old copy back.
++const TRIAL_STARTS: u32 = 2;
++/// The new program must print its `--version` within this time.
++const RUN_LIMIT: Duration = Duration::from_secs(60);
++const STATE_FILE: &str = "update.json";
++const LOCK_FILE: &str = "update.lock";
++
++/// The build this program was made in: `ARGOS_BUILD`, set only by the release workflow. `None` for a build from source.
++pub fn own_build() -> Option<u64> {
++    option_env!("ARGOS_BUILD").and_then(parse_build)
++}
++
++fn parse_build(text: &str) -> Option<u64> {
++    let n: u64 = text.trim().parse().ok()?;
++    (1..=MAX_BUILD).contains(&n).then_some(n)
++}
++
++/// Seconds since 1970.
++pub fn now_secs() -> u64 {
++    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
++}
++
++/// One program of the list: the file on the release and what to check it against.
++#[derive(Clone, Debug, PartialEq, Eq)]
++pub struct Package {
++    pub file: String,
++    pub size: u64,
++    /// Lowercase hex.
++    pub sha256: String,
++}
++
++/// The list of the newest release, for one system.
++#[derive(Clone, Debug, PartialEq, Eq)]
++pub struct Manifest {
++    pub build: u64,
++    pub tag: String,
++    pub package: Package,
++}
++
++/// Reads the list for `system`. `Ok(None)` when the list has no program for that system at all.
++pub fn parse_manifest(text: &str, system: &str) -> Result<Option<Manifest>, String> {
++    let mut keys: std::collections::HashMap<&str, &str> = std::collections::HashMap::new();
++    for line in text.lines().map(str::trim).filter(|l| !l.is_empty()) {
++        let Some((key, value)) = line.split_once('=') else {
++            return Err(format!("a line of the list is not key=value: {line}"));
++        };
++        if keys.insert(key.trim(), value.trim()).is_some() {
++            return Err(format!("{} is listed twice", key.trim()));
++        }
++    }
++    let get = |key: &str| keys.get(key).copied().ok_or_else(|| format!("the list has no {key} line"));
++    for key in ["build", "commit", "tag", "version", "date"] {
++        get(key)?;
++    }
++    let system_keys = [format!("{system}.file"), format!("{system}.size"), format!("{system}.sha256")];
++    let present = system_keys.iter().filter(|k| keys.contains_key(k.as_str())).count();
++    if present == 0 {
++        return Ok(None);
++    }
++    for key in &system_keys {
++        get(key)?;
++    }
++    let build = number(get("build")?, MAX_BUILD, "build")?;
++    let tag = name(get("tag")?, "tag")?;
++    let file = name(get(&system_keys[0])?, "file")?;
++    let size = number(get(&system_keys[1])?, MAX_PROGRAM, "size")?;
++    let sha = get(&system_keys[2])?.to_ascii_lowercase();
++    if sha.len() != 64 || !sha.bytes().all(|b| b.is_ascii_hexdigit()) {
++        return Err(format!("{system}.sha256 is not a SHA-256 in hex"));
++    }
++    Ok(Some(Manifest { build, tag, package: Package { file, size, sha256: sha } }))
++}
++
++/// A number from 1 to `max`.
++fn number(text: &str, max: u64, what: &str) -> Result<u64, String> {
++    match text.parse::<u64>() {
++        Ok(n) if (1..=max).contains(&n) => Ok(n),
++        _ => Err(format!("{what} is not a number from 1 to {max}: {text}")),
++    }
++}
++
++/// A tag or file name from the list. It becomes part of a path and of an address, so only letters, digits, '.', '-'
++/// and '_' are allowed, and not "." or "..".
++fn name(text: &str, what: &str) -> Result<String, String> {
++    let ok = !text.is_empty()
++        && text != "."
++        && text != ".."
++        && text.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'));
++    if ok { Ok(text.to_owned()) } else { Err(format!("the {what} in the list is not a plain name: {text}")) }
++}
++
++/// What `--version` prints: the version and, when there is one, the build (the update reads it from there).
++pub fn version_text(build: Option<u64>) -> String {
++    match build {
++        Some(b) => format!("argos {} build {b}", env!("CARGO_PKG_VERSION")),
++        None => format!("argos {}", env!("CARGO_PKG_VERSION")),
++    }
++}
++
++/// The build named in the text of `--version`, if it names one.
++pub fn build_in_version(text: &str) -> Option<u64> {
++    let mut words = text.split_whitespace();
++    while let Some(word) = words.next() {
++        if word == "build" {
++            return parse_build(words.next()?);
++        }
++    }
++    None
++}
++
++/// The files of the running program: the program, what an update replaces (on macOS the `.app` bundle the program
++/// is in), and the settings files beside `autosave.json`.
++#[derive(Clone, Debug, PartialEq, Eq)]
++pub struct Install {
++    pub exe: PathBuf,
++    pub unit: PathBuf,
++    pub state: PathBuf,
++    pub lock: PathBuf,
++}
++
++impl Install {
++    /// The files of the running program; `None` without a settings folder (no state can be kept) or without a
++    /// program path.
++    pub fn current(settings: Option<&Path>) -> Option<Install> {
++        let exe = std::env::current_exe().ok()?;
++        Some(Install::at(exe, settings?))
++    }
++
++    pub fn at(exe: PathBuf, settings: &Path) -> Install {
++        let unit = unit_of(&exe);
++        Install { exe, unit, state: settings.with_file_name(STATE_FILE), lock: settings.with_file_name(LOCK_FILE) }
++    }
++
++    /// Whether the check at start is switched on (the Options tick box).
++    pub fn check_at_start(&self) -> bool {
++        State::load(&self.state).check_at_start
++    }
++}
++
++fn unit_of(exe: &Path) -> PathBuf {
++    if cfg!(target_os = "macos")
++        && let Some(bundle) = exe.ancestors().find(|p| p.extension().is_some_and(|e| e == "app"))
++    {
++        return bundle.to_path_buf();
++    }
++    exe.to_path_buf()
++}
++
++/// `path` with `suffix` added to its name.
++fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
++    let mut name = path.as_os_str().to_owned();
++    name.push(suffix);
++    PathBuf::from(name)
++}
++
++/// The program inside the unit that is `new_root` now: `exe` is inside `unit` (a bundle) or is `unit` itself.
++fn inside(exe: &Path, unit: &Path, new_root: &Path) -> PathBuf {
++    match exe.strip_prefix(unit) {
++        Ok(rel) if !rel.as_os_str().is_empty() => new_root.join(rel),
++        _ => new_root.to_path_buf(),
++    }
++}
++
++/// What the settings file keeps between runs. Missing or unreadable, it gives the defaults.
++#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
++#[serde(default)]
++pub struct State {
++    /// The last check, in seconds since 1970 (0 for never).
++    pub checked: u64,
++    /// The check at start is on (the Options tick box).
++    pub check_at_start: bool,
++    /// Builds that did not start here; they are not installed again.
++    pub bad: Vec<u64>,
++    /// A new version that is installed and has not drawn its first frame yet.
++    pub trial: Option<Trial>,
++}
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
++pub struct Trial {
++    pub build: u64,
++    /// Starts of this version so far, without a frame.
++    pub starts: u32,
++}
++
++impl Default for State {
++    fn default() -> Self {
++        State { checked: 0, check_at_start: true, bad: Vec::new(), trial: None }
++    }
++}
++
++impl State {
++    pub fn load(path: &Path) -> State {
++        fs::read(path).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
++    }
++
++    pub fn save(&self, path: &Path) -> Result<(), String> {
++        let json = serde_json::to_vec_pretty(self).map_err(|e| e.to_string())?;
++        if let Some(dir) = path.parent() {
++            fs::create_dir_all(dir).map_err(|e| e.to_string())?;
++        }
++        let tmp = with_suffix(path, ".tmp");
++        fs::write(&tmp, json).map_err(|e| e.to_string())?;
++        fs::rename(&tmp, path).map_err(|e| e.to_string())
++    }
++}
++
++/// What the update needs from outside: the network, running a program, a tool of the system, and renames. `Real`
++/// does it for the app; the tests give their own.
++pub trait Host {
++    /// The text at `url`, at most `max` bytes.
++    fn text(&self, url: &str, max: u64) -> Result<String, String>;
++    /// Saves the file at `url` as `to`, at most `max` bytes.
++    fn save(&self, url: &str, to: &Path, max: u64) -> Result<(), String>;
++    /// The build the program at `program` prints for `--version`; `None` when it prints none.
++    fn build_of(&self, program: &Path) -> Result<Option<u64>, String>;
++    /// Runs a tool of the system (macOS: ditto and codesign), which must end well.
++    fn tool(&self, program: &str, args: &[&OsStr]) -> Result<(), String>;
++    fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
++        fs::rename(from, to)
++    }
++}
++
++/// The real host: the system's curl (by its full path, no shell), the programs and the disk.
++pub struct Real;
++
++impl Host for Real {
++    fn text(&self, url: &str, max: u64) -> Result<String, String> {
++        let out = curl(url, max).output().map_err(|e| e.to_string())?;
++        if !out.status.success() {
++            return Err(curl_failure(&out));
++        }
++        String::from_utf8(out.stdout).map_err(|e| e.to_string())
++    }
++
++    fn save(&self, url: &str, to: &Path, max: u64) -> Result<(), String> {
++        let out = curl(url, max).arg("--output").arg(to).output().map_err(|e| e.to_string())?;
++        if out.status.success() { Ok(()) } else { Err(curl_failure(&out)) }
++    }
++
++    fn build_of(&self, program: &Path) -> Result<Option<u64>, String> {
++        let mut child = Command::new(program)
++            .arg("--version")
++            .stdin(Stdio::null())
++            .stdout(Stdio::piped())
++            .stderr(Stdio::null())
++            .spawn()
++            .map_err(|e| e.to_string())?;
++        let started = Instant::now();
++        loop {
++            match child.try_wait().map_err(|e| e.to_string())? {
++                Some(status) => {
++                    let mut text = String::new();
++                    if let Some(mut out) = child.stdout.take() {
++                        let _ = out.read_to_string(&mut text);
++                    }
++                    return if status.success() {
++                        Ok(build_in_version(&text))
++                    } else {
++                        Err(format!("the program ended with {status}"))
++                    };
++                }
++                None if started.elapsed() > RUN_LIMIT => {
++                    let _ = child.kill();
++                    let _ = child.wait();
++                    return Err("the program did not end in time".into());
++                }
++                None => std::thread::sleep(Duration::from_millis(20)),
++            }
++        }
++    }
++
++    fn tool(&self, program: &str, args: &[&OsStr]) -> Result<(), String> {
++        let out = Command::new(program)
++            .args(args)
++            .stdin(Stdio::null())
++            .output()
++            .map_err(|e| format!("{program}: {e}"))?;
++        if out.status.success() { Ok(()) } else { Err(format!("{program} failed: {}", curl_failure(&out))) }
++    }
++}
++
++/// curl with the rules of the update: https only, time limits, and a size limit.
++fn curl(url: &str, max: u64) -> Command {
++    let program = if cfg!(windows) {
++        std::env::var_os("SystemRoot")
++            .map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from)
++            .join("System32")
++            .join("curl.exe")
++    } else {
++        PathBuf::from("/usr/bin/curl")
++    };
++    let mut command = Command::new(program);
++    command
++        .args([
++            "--fail",
++            "--silent",
++            "--show-error",
++            "--location",
++            "--proto",
++            "=https",
++            "--proto-redir",
++            "=https",
++            "--connect-timeout",
++            "20",
++            "--speed-limit",
++            "1000",
++            "--speed-time",
++            "60",
++            "--max-filesize",
++        ])
++        .arg(max.to_string())
++        .stdin(Stdio::null());
++    #[cfg(windows)]
++    {
++        use std::os::windows::process::CommandExt;
++        // No console window for the download.
++        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
++        command.creation_flags(CREATE_NO_WINDOW);
++    }
++    command.arg(url);
++    command
++}
++
++fn curl_failure(out: &std::process::Output) -> String {
++    let text = String::from_utf8_lossy(&out.stderr).trim().to_owned();
++    if text.is_empty() { format!("the exit code is {}", out.status) } else { text }
++}
++
++/// What Help > Check for Updates... (or the check at start) found, and the message that tells it.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub enum Outcome {
++    /// Updates are not on in this run.
++    Off,
++    BuiltFromSource,
++    UpToDate,
++    Updated,
++    /// A new version is installed already and must be started first.
++    Restart,
++    /// The newest build did not start here before.
++    Skipped,
++    /// The list has no program for this system.
++    NoPackage,
++    NotWritable,
++    /// Another window is updating now.
++    Busy,
++    Failed,
++}
++
++impl Outcome {
++    /// The title and text of the message that reports it.
++    pub fn message(self) -> (&'static str, &'static str) {
++        const TITLE: &str = "Check for Updates";
++        match self {
++            Outcome::Off => (TITLE, "Updates are turned off in this run."),
++            Outcome::BuiltFromSource => {
++                (TITLE, "This copy was built from source; update it with git pull and build it again.")
++            }
++            Outcome::UpToDate => (TITLE, "Argos is up to date."),
++            Outcome::Updated => (
++                TITLE,
++                "A new version of Argos was installed.\n\nClose Argos and open it again to use it. Your projects are not changed.",
++            ),
++            Outcome::Restart => (
++                TITLE,
++                "A new version of Argos is already installed.\n\nClose Argos and open it again to use it. Then check again for a newer one.",
++            ),
++            Outcome::Skipped => (
++                TITLE,
++                "The newest version of Argos did not start on this computer, so Argos keeps the version it has. It is skipped until a newer one is published.",
++            ),
++            Outcome::NoPackage => (TITLE, "No version of Argos is published for this system yet."),
++            Outcome::NotWritable => (TITLE, "Move Argos to Applications (or to a folder of your own) first."),
++            Outcome::Busy => (
++                TITLE,
++                "An update is already running in the background. It finishes by itself; restart Argos afterwards to use it.",
++            ),
++            Outcome::Failed => (
++                "Could not check for updates",
++                "The update did not finish, so Argos keeps the version it has. Check that you are online, then try again.",
++            ),
++        }
++    }
++}
++
++/// Takes the update lock. `Ok(None)`: another window holds it.
++fn lock(path: &Path) -> Result<Option<File>, String> {
++    if let Some(dir) = path.parent() {
++        fs::create_dir_all(dir).map_err(|e| e.to_string())?;
++    }
++    let file = fs::OpenOptions::new()
++        .create(true)
++        .write(true)
++        .truncate(false)
++        .open(path)
++        .map_err(|e| e.to_string())?;
++    match file.try_lock() {
++        Ok(()) => Ok(Some(file)),
++        Err(TryLockError::WouldBlock) => Ok(None),
++        Err(TryLockError::Error(e)) => Err(e.to_string()),
++    }
++}
++
++/// Whether the folder of the program can take a new copy: it must be writable and not a copy that macOS runs from
++/// a quarantine folder (/AppTranslocation/).
++fn can_replace(install: &Install) -> bool {
++    if install.unit.to_string_lossy().contains("/AppTranslocation/") {
++        return false;
++    }
++    let Some(dir) = install.unit.parent() else { return false };
++    let probe = dir.join(format!(".argos-write-test-{}", std::process::id()));
++    match File::create(&probe) {
++        Ok(_) => {
++            let _ = fs::remove_file(&probe);
++            true
++        }
++        Err(_) => false,
++    }
++}
++
++/// The whole update: reads the list and, when its build is newer than `own`, downloads, checks and installs the
++/// program. Nothing is changed unless every check has passed. `system` picks the lines of the list, `now` is the time
++/// of the check (seconds since 1970).
++pub fn update(install: &Install, own: Option<u64>, system: &str, host: &dyn Host, now: u64) -> Outcome {
++    let Some(own) = own else { return Outcome::BuiltFromSource };
++    let _lock = match lock(&install.lock) {
++        Ok(Some(file)) => file,
++        Ok(None) => return Outcome::Busy,
++        Err(_) => return Outcome::Failed,
++    };
++    if !can_replace(install) {
++        return Outcome::NotWritable;
++    }
++    let mut state = State::load(&install.state);
++    let fetched = host.text(MANIFEST_URL, MAX_LIST).and_then(|text| parse_manifest(&text, system));
++    state.checked = now;
++    let _ = state.save(&install.state);
++    let manifest = match fetched {
++        Ok(Some(manifest)) => manifest,
++        Ok(None) => return Outcome::NoPackage,
++        Err(_) => return Outcome::Failed,
++    };
++    if manifest.build <= own {
++        return Outcome::UpToDate;
++    }
++    if state.bad.contains(&manifest.build) {
++        return Outcome::Skipped;
++    }
++    if state.trial.is_some() {
++        return Outcome::Restart;
++    }
++    let old = with_suffix(&install.unit, ".old");
++    let new_unit = with_suffix(&install.unit, ".new");
++    if stage(install, &manifest, host, &new_unit).is_err() {
++        return Outcome::Failed;
++    }
++    if remove_path(&old).is_err() || swap(&install.unit, &new_unit, &old, host).is_err() {
++        let _ = remove_path(&new_unit);
++        return Outcome::Failed;
++    }
++    state.trial = Some(Trial { build: manifest.build, starts: 0 });
++    if state.save(&install.state).is_err() {
++        let failed = failed_name(&install.unit, manifest.build);
++        let _ = restore(&install.unit, &old, &failed, host);
++        return Outcome::Failed;
++    }
++    Outcome::Updated
++}
++
++/// Downloads `m` to `new_unit` and checks it. On an error `new_unit` and the download are removed.
++fn stage(install: &Install, m: &Manifest, host: &dyn Host, new_unit: &Path) -> Result<(), String> {
++    let download = with_suffix(&install.unit, ".download");
++    let result = stage_into(install, m, host, &download, new_unit);
++    let _ = remove_path(&download);
++    if result.is_err() {
++        let _ = remove_path(new_unit);
++    }
++    result
++}
++
++fn stage_into(
++    install: &Install,
++    m: &Manifest,
++    host: &dyn Host,
++    download: &Path,
++    new_unit: &Path,
++) -> Result<(), String> {
++    remove_path(new_unit)?;
++    remove_path(download)?;
++    let url = format!("{RELEASE_URL}/{}/{}", m.tag, m.package.file);
++    host.save(&url, download, m.package.size).map_err(|e| format!("the download failed: {e}"))?;
++    let len = fs::metadata(download).map_err(|e| e.to_string())?.len();
++    if len != m.package.size {
++        return Err(format!("the download has {len} bytes, the list says {}", m.package.size));
++    }
++    if sha256_of(download)? != m.package.sha256 {
++        return Err("the checksum of the download does not match the list".into());
++    }
++    place(host, download, new_unit)?;
++    let program = inside(&install.exe, &install.unit, new_unit);
++    match host.build_of(&program)? {
++        Some(build) if build == m.build => Ok(()),
++        printed => Err(format!("the new program printed {printed:?}, not build {}", m.build)),
++    }
++}
++
++/// Makes the download the new unit: a program file as it is, on macOS the bundle out of the zip (checked with
++/// codesign first).
++fn place(host: &dyn Host, download: &Path, new_unit: &Path) -> Result<(), String> {
++    if cfg!(target_os = "macos") {
++        let folder = with_suffix(download, ".unpack");
++        remove_path(&folder)?;
++        fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
++        host.tool(
++            "/usr/bin/ditto",
++            &[OsStr::new("-x"), OsStr::new("-k"), download.as_os_str(), folder.as_os_str()],
++        )?;
++        let bundle = only_bundle(&folder)?;
++        host.tool(
++            "/usr/bin/codesign",
++            &[OsStr::new("--verify"), OsStr::new("--deep"), OsStr::new("--strict"), bundle.as_os_str()],
++        )?;
++        host.rename(&bundle, new_unit).map_err(|e| e.to_string())?;
++        remove_path(&folder)
++    } else {
++        host.rename(download, new_unit).map_err(|e| e.to_string())?;
++        set_program_mode(new_unit)
++    }
++}
++
++fn only_bundle(folder: &Path) -> Result<PathBuf, String> {
++    let mut found = Vec::new();
++    for entry in fs::read_dir(folder).map_err(|e| e.to_string())? {
++        let path = entry.map_err(|e| e.to_string())?.path();
++        if path.extension().is_some_and(|e| e == "app") && path.is_dir() {
++            found.push(path);
++        }
++    }
++    match found.len() {
++        1 => Ok(found.remove(0)),
++        n => Err(format!("the download holds {n} .app bundles, not one")),
++    }
++}
++
++#[cfg(unix)]
++fn set_program_mode(path: &Path) -> Result<(), String> {
++    use std::os::unix::fs::PermissionsExt;
++    fs::set_permissions(path, fs::Permissions::from_mode(0o755)).map_err(|e| e.to_string())
++}
++
++#[cfg(not(unix))]
++fn set_program_mode(_path: &Path) -> Result<(), String> {
++    Ok(())
++}
++
++/// The SHA-256 of a file, in lowercase hex.
++fn sha256_of(path: &Path) -> Result<String, String> {
++    let mut file = File::open(path).map_err(|e| e.to_string())?;
++    let mut hasher = Sha256::new();
++    let mut buf = vec![0u8; 64 * 1024];
++    loop {
++        let n = file.read(&mut buf).map_err(|e| e.to_string())?;
++        if n == 0 {
++            break;
++        }
++        hasher.update(&buf[..n]);
++    }
++    Ok(hex(&hasher.finalize()))
++}
++
++fn hex(bytes: &[u8]) -> String {
++    bytes.iter().map(|b| format!("{b:02x}")).collect()
++}
++
++/// Puts `new_unit` in place of `unit`, and the old one at `old`. When the second rename fails, the first is taken back.
++fn swap(unit: &Path, new_unit: &Path, old: &Path, host: &dyn Host) -> Result<(), String> {
++    host.rename(unit, old).map_err(|e| format!("the old copy could not be moved: {e}"))?;
++    if let Err(e) = host.rename(new_unit, unit) {
++        let back = host.rename(old, unit);
++        let mut text = format!("the new copy could not be put in place: {e}");
++        if back.is_err() {
++            text.push_str("; the old copy could not be put back either");
++        }
++        return Err(text);
++    }
++    Ok(())
++}
++
++/// The name the copy that is taken out of the way gets (it is removed once the old copy runs again).
++fn failed_name(unit: &Path, build: u64) -> PathBuf {
++    with_suffix(unit, &format!(".failed-{build}"))
++}
++
++/// Puts `old` back in place of `unit`; the copy that was there goes to `failed`.
++fn restore(unit: &Path, old: &Path, failed: &Path, host: &dyn Host) -> Result<(), String> {
++    let _ = remove_path(failed);
++    host.rename(unit, failed).map_err(|e| e.to_string())?;
++    if let Err(e) = host.rename(old, unit) {
++        let _ = host.rename(failed, unit);
++        return Err(e.to_string());
++    }
++    Ok(())
++}
++
++/// Removes a file or a folder; a missing one is not an error.
++fn remove_path(path: &Path) -> Result<(), String> {
++    let meta = match fs::symlink_metadata(path) {
++        Ok(meta) => meta,
++        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
++        Err(e) => return Err(e.to_string()),
++    };
++    let result = if meta.is_dir() { fs::remove_dir_all(path) } else { fs::remove_file(path) };
++    result.map_err(|e| format!("{}: {e}", path.display()))
++}
++
++/// What the start of the program decided before its window opens.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub enum Start {
++    /// Open the window.
++    Continue,
++    /// The old copy was put back and must be started instead of this program.
++    Restored,
++}
++
++/// Before the window opens: counts this start of a new version that has not drawn a frame yet. After `TRIAL_STARTS`
++/// such starts, the old copy is put back and this build is skipped from then on.
++pub fn at_start(install: &Install, own: Option<u64>, host: &dyn Host) -> Start {
++    let Some(own) = own else { return Start::Continue };
++    let mut state = State::load(&install.state);
++    let Some(trial) = state.trial else { return Start::Continue };
++    if trial.build != own {
++        return Start::Continue;
++    }
++    if trial.starts < TRIAL_STARTS {
++        state.trial = Some(Trial { starts: trial.starts + 1, ..trial });
++        let _ = state.save(&install.state);
++        return Start::Continue;
++    }
++    let old = with_suffix(&install.unit, ".old");
++    if restore(&install.unit, &old, &failed_name(&install.unit, own), host).is_err() {
++        return Start::Continue;
++    }
++    state.bad.push(own);
++    state.trial = None;
++    let _ = state.save(&install.state);
++    Start::Restored
++}
++
++/// The first frame of the window is drawn: a new version has started, so the old copy is not needed any more.
++pub fn frame_drawn(install: &Install, own: Option<u64>) {
++    remove_failed_copies(&install.unit);
++    let Some(own) = own else { return };
++    let mut state = State::load(&install.state);
++    let Some(trial) = state.trial else { return };
++    if trial.build != own {
++        return;
++    }
++    if remove_path(&with_suffix(&install.unit, ".old")).is_err() {
++        return;
++    }
++    state.trial = None;
++    let _ = state.save(&install.state);
++}
++
++/// Removes the copies that an earlier restore took out of the way, as far as they can be removed (a running one stays).
++fn remove_failed_copies(unit: &Path) {
++    let (Some(dir), Some(name)) = (unit.parent(), unit.file_name()) else { return };
++    let prefix = format!("{}.failed-", name.to_string_lossy());
++    if let Ok(entries) = fs::read_dir(dir) {
++        for entry in entries.flatten() {
++            if entry.file_name().to_string_lossy().starts_with(&prefix) {
++                let _ = remove_path(&entry.path());
++            }
++        }
++    }
++}
++
++/// Whether the check at start is due: on, a build of this program, and the last check a day or more ago (or the clock
++/// has gone back).
++pub fn check_due(install: &Install, own: Option<u64>, now: u64) -> bool {
++    if own.is_none() {
++        return false;
++    }
++    let state = State::load(&install.state);
++    state.check_at_start && (now < state.checked || now - state.checked >= DAY_SECS)
++}
++
++/// Saves the Options tick box (the check at start).
++pub fn set_check_at_start(install: &Install, on: bool) -> Result<(), String> {
++    let mut state = State::load(&install.state);
++    state.check_at_start = on;
++    state.save(&install.state)
++}
++
++/// Runs the update on its own thread with the real host. The outcome arrives on the returned channel; if the thread
++/// panics, the channel disconnects instead.
++pub fn spawn(install: Install) -> mpsc::Receiver<Outcome> {
++    let (tx, rx) = mpsc::channel();
++    std::thread::spawn(move || {
++        let outcome = update(&install, own_build(), SYSTEM, &Real, now_secs());
++        let _ = tx.send(outcome);
++    });
++    rx
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use std::cell::Cell;
++
++    const OLD: u64 = 202601010000;
++    const NEW: u64 = 202612260000;
++    const NOW: u64 = 1_800_000_000;
++    const NEW_BYTES: &[u8] = b"new program";
++
++    /// A folder of its own for one test, removed at the end.
++    struct Folder(PathBuf);
++
++    impl Folder {
++        fn new(name: &str) -> Folder {
++            let path = std::env::temp_dir().join(format!("argos-updater-{}-{name}", std::process::id()));
++            let _ = fs::remove_dir_all(&path);
++            fs::create_dir_all(&path).unwrap();
++            Folder(path)
++        }
++    }
++
++    impl Drop for Folder {
++        fn drop(&mut self) {
++            let _ = fs::remove_dir_all(&self.0);
++        }
++    }
++
++    /// The installed program (the old build's bytes) with its settings folder beside it.
++    fn installed(folder: &Folder) -> Install {
++        let exe = folder.0.join("app").join("argos-app");
++        fs::create_dir_all(exe.parent().unwrap()).unwrap();
++        fs::write(&exe, b"old program").unwrap();
++        Install::at(exe, &folder.0.join("settings").join("autosave.json"))
++    }
++
++    fn list(build: u64, package: &[u8], system: &str) -> String {
++        let sha = hex(&Sha256::digest(package));
++        format!(
++            "build={build}\ncommit=abc123\ntag=v1\nversion=0.2.0\ndate=2026-12-26\n\
++             {system}.file=argos-app\n{system}.size={}\n{system}.sha256={sha}\n",
++            package.len()
++        )
++    }
++
++    /// The network and the programs of a test: the list it reads, and the bytes its download gives.
++    struct Fake {
++        list: String,
++        package: Vec<u8>,
++        cut_short: bool,
++        printed: Result<Option<u64>, String>,
++        fail_rename_from: Option<PathBuf>,
++        calls: Cell<u32>,
++    }
++
++    impl Fake {
++        fn new(list: String) -> Fake {
++            Fake {
++                list,
++                package: NEW_BYTES.to_vec(),
++                cut_short: false,
++                printed: Ok(Some(NEW)),
++                fail_rename_from: None,
++                calls: Cell::new(0),
++            }
++        }
++    }
++
++    impl Host for Fake {
++        fn text(&self, url: &str, _max: u64) -> Result<String, String> {
++            self.calls.set(self.calls.get() + 1);
++            assert_eq!(url, MANIFEST_URL);
++            Ok(self.list.clone())
++        }
++
++        fn save(&self, url: &str, to: &Path, _max: u64) -> Result<(), String> {
++            self.calls.set(self.calls.get() + 1);
++            assert!(url.starts_with(RELEASE_URL), "{url}");
++            let n = if self.cut_short { self.package.len() / 2 } else { self.package.len() };
++            fs::write(to, &self.package[..n]).map_err(|e| e.to_string())
++        }
++
++        fn build_of(&self, _program: &Path) -> Result<Option<u64>, String> {
++            self.printed.clone()
++        }
++
++        fn tool(&self, _program: &str, _args: &[&OsStr]) -> Result<(), String> {
++            Err("the tests run no tools".into())
++        }
++
++        fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
++            if self.fail_rename_from.as_deref() == Some(from) {
++                return Err(io::Error::other("injected"));
++            }
++            fs::rename(from, to)
++        }
++    }
++
++    fn read(path: &Path) -> String {
++        String::from_utf8(fs::read(path).unwrap()).unwrap()
++    }
++
++    fn unit_is_old(install: &Install) -> bool {
++        read(&install.unit) == "old program"
++    }
++
++    #[test]
++    fn the_list_is_read_for_each_system() {
++        let text = format!("{}windows.file=argos-app.exe\nwindows.size=10\nwindows.sha256={}\n", list(NEW, b"x", "linux"), "a".repeat(64));
++        let mine = parse_manifest(&text, "windows").unwrap().unwrap();
++        assert_eq!(mine.build, NEW);
++        assert_eq!(mine.tag, "v1");
++        assert_eq!(mine.package.file, "argos-app.exe");
++        assert_eq!(mine.package.size, 10);
++        assert_eq!(parse_manifest(&text, "macos").unwrap(), None, "no lines for macOS");
++        assert!(parse_manifest(&text, "linux").unwrap().is_some());
++    }
++
++    #[test]
++    fn a_list_with_a_wrong_name_is_refused() {
++        for bad in ["../argos", "argos app", "a/b", "..", ".", ""] {
++            let text = list(NEW, b"x", "linux").replace("linux.file=argos-app", &format!("linux.file={bad}"));
++            assert!(parse_manifest(&text, "linux").is_err(), "file name {bad:?}");
++        }
++        let text = list(NEW, b"x", "linux").replace("tag=v1", "tag=v 1");
++        assert!(parse_manifest(&text, "linux").is_err(), "tag with a space");
++        let text = list(NEW, b"x", "linux").replace("tag=v1", "tag=..");
++        assert!(parse_manifest(&text, "linux").is_err(), "tag ..");
++    }
++
++    #[test]
++    fn a_list_with_a_missing_line_is_refused() {
++        for key in ["build=", "tag=", "version=", "commit=", "date=", "linux.file=", "linux.sha256="] {
++            let text: String = list(NEW, b"x", "linux").lines().filter(|l| !l.starts_with(key)).map(|l| format!("{l}\n")).collect();
++            assert!(parse_manifest(&text, "linux").is_err(), "without {key}");
++        }
++    }
++
++    #[test]
++    fn a_number_too_large_is_refused() {
++        let text = list(NEW, b"x", "linux").replace(&format!("build={NEW}"), "build=9999999999999");
++        assert!(parse_manifest(&text, "linux").is_err(), "a build of 13 digits");
++        let text = list(NEW, b"x", "linux").replace("linux.size=1", &format!("linux.size={}", MAX_PROGRAM + 1));
++        assert!(parse_manifest(&text, "linux").is_err(), "a program bigger than the limit");
++        let text = list(NEW, b"x", "linux").replace("linux.size=1", "linux.size=99999999999999999999999");
++        assert!(parse_manifest(&text, "linux").is_err(), "a size beyond u64");
++        let text = list(NEW, b"x", "linux").replace("linux.size=1", "linux.size=0");
++        assert!(parse_manifest(&text, "linux").is_err(), "a size of 0");
++        let text = list(NEW, b"x", "linux").replace(&hex(&Sha256::digest(b"x")), "xyz");
++        assert!(parse_manifest(&text, "linux").is_err(), "a checksum that is not hex");
++    }
++
++    #[test]
++    fn a_newer_build_is_installed_and_a_same_or_older_one_is_not() {
++        let folder = Folder::new("newer");
++        let install = installed(&folder);
++        let host = Fake::new(list(NEW, NEW_BYTES, "linux"));
++        assert_eq!(update(&install, Some(OLD), "linux", &host, NOW), Outcome::Updated);
++        assert_eq!(read(&install.unit), "new program");
++
++        for same_or_older in [OLD, OLD - 1] {
++            let folder = Folder::new(&format!("not-newer-{same_or_older}"));
++            let install = installed(&folder);
++            let host = Fake::new(list(OLD, NEW_BYTES, "linux"));
++            assert_eq!(update(&install, Some(OLD), "linux", &host, NOW), Outcome::UpToDate);
++            assert_eq!(host.calls.get(), 1, "only the list is read");
++            assert!(unit_is_old(&install));
++        }
++    }
++
++    #[test]
++    fn a_successful_update_keeps_the_old_program_until_the_first_frame() {
++        let folder = Folder::new("keep");
++        let install = installed(&folder);
++        let host = Fake::new(list(NEW, NEW_BYTES, "linux"));
++        assert_eq!(update(&install, Some(OLD), "linux", &host, NOW), Outcome::Updated);
++        let old = with_suffix(&install.unit, ".old");
++        assert_eq!(read(&old), "old program");
++        assert_eq!(read(&install.unit), "new program");
++        let state = State::load(&install.state);
++        assert_eq!(state.trial, Some(Trial { build: NEW, starts: 0 }));
++        assert_eq!(state.checked, NOW);
++
++        frame_drawn(&install, Some(OLD));
++        assert!(old.exists(), "the old program does not decide it has drawn a frame");
++        frame_drawn(&install, Some(NEW));
++        assert!(!old.exists(), "the first frame of the new version removes the old copy");
++        assert_eq!(State::load(&install.state).trial, None);
++        assert_eq!(read(&install.unit), "new program");
++    }
++
++    #[test]
++    fn a_download_cut_short_changes_nothing() {
++        let folder = Folder::new("cut");
++        let install = installed(&folder);
++        let mut host = Fake::new(list(NEW, NEW_BYTES, "linux"));
++        host.cut_short = true;
++        assert_eq!(update(&install, Some(OLD), "linux", &host, NOW), Outcome::Failed);
++        assert!(unit_is_old(&install));
++        assert!(!with_suffix(&install.unit, ".new").exists());
++        assert!(!with_suffix(&install.unit, ".download").exists());
++        assert_eq!(State::load(&install.state).trial, None);
++    }
++
++    #[test]
++    fn a_wrong_checksum_changes_nothing() {
++        let folder = Folder::new("sum");
++        let install = installed(&folder);
++        // Same size as the download, other bytes: only the checksum can refuse it.
++        let host = Fake::new(list(NEW, b"NEW PROGRAX", "linux"));
++        assert_eq!(update(&install, Some(OLD), "linux", &host, NOW), Outcome::Failed);
++        assert!(unit_is_old(&install));
++        assert!(!with_suffix(&install.unit, ".new").exists());
++    }
++
++    #[test]
++    fn a_new_program_that_fails_or_prints_another_build_changes_nothing() {
++        for printed in [Err("exit code 1".to_string()), Ok(Some(NEW + 1)), Ok(None)] {
++            let folder = Folder::new(&format!("print-{}", printed.is_ok()));
++            let install = installed(&folder);
++            let mut host = Fake::new(list(NEW, NEW_BYTES, "linux"));
++            host.printed = printed.clone();
++            assert_eq!(update(&install, Some(OLD), "linux", &host, NOW), Outcome::Failed, "{printed:?}");
++            assert!(unit_is_old(&install));
++            assert!(!with_suffix(&install.unit, ".new").exists());
++            assert!(!with_suffix(&install.unit, ".old").exists());
++        }
++    }
++
++    #[test]
++    fn a_second_rename_that_fails_puts_the_old_program_back() {
++        let folder = Folder::new("rename");
++        let install = installed(&folder);
++        let mut host = Fake::new(list(NEW, NEW_BYTES, "linux"));
++        host.fail_rename_from = Some(with_suffix(&install.unit, ".new"));
++        assert_eq!(update(&install, Some(OLD), "linux", &host, NOW), Outcome::Failed);
++        assert!(unit_is_old(&install), "the old program is back in place");
++        assert!(!with_suffix(&install.unit, ".old").exists());
++        assert!(!with_suffix(&install.unit, ".new").exists());
++        assert_eq!(State::load(&install.state).trial, None);
++    }
++
++    #[test]
++    fn a_folder_that_cannot_be_written_changes_nothing() {
++        let folder = Folder::new("unwritable");
++        let exe = folder.0.join("missing").join("argos-app");
++        let install = Install::at(exe, &folder.0.join("settings").join("autosave.json"));
++        let host = Fake::new(list(NEW, NEW_BYTES, "linux"));
++        assert_eq!(update(&install, Some(OLD), "linux", &host, NOW), Outcome::NotWritable);
++        assert_eq!(host.calls.get(), 0, "nothing is read from the network");
++
++        let translocated = Install::at(
++            PathBuf::from("/private/var/folders/AppTranslocation/argos-app"),
++            &folder.0.join("settings").join("autosave.json"),
++        );
++        assert_eq!(update(&translocated, Some(OLD), "linux", &host, NOW), Outcome::NotWritable);
++        assert_eq!(host.calls.get(), 0);
++    }
++
++    #[test]
++    fn a_second_update_at_the_same_time_is_refused() {
++        let folder = Folder::new("busy");
++        let install = installed(&folder);
++        let _held = lock(&install.lock).unwrap().expect("the first lock is free");
++        let host = Fake::new(list(NEW, NEW_BYTES, "linux"));
++        assert_eq!(update(&install, Some(OLD), "linux", &host, NOW), Outcome::Busy);
++        assert_eq!(host.calls.get(), 0);
++        assert!(unit_is_old(&install));
++    }
++
++    #[test]
++    fn two_starts_without_a_frame_bring_the_old_program_back_and_skip_the_new_build() {
++        let folder = Folder::new("trial");
++        let install = installed(&folder);
++        let host = Fake::new(list(NEW, NEW_BYTES, "linux"));
++        assert_eq!(update(&install, Some(OLD), "linux", &host, NOW), Outcome::Updated);
++
++        assert_eq!(at_start(&install, Some(NEW), &host), Start::Continue, "first start");
++        assert_eq!(at_start(&install, Some(NEW), &host), Start::Continue, "second start, no frame");
++        assert_eq!(at_start(&install, Some(NEW), &host), Start::Restored, "the start after two without a frame");
++        assert!(unit_is_old(&install));
++        assert_eq!(read(&with_suffix(&install.unit, ".failed-202612260000")), "new program");
++        let state = State::load(&install.state);
++        assert_eq!(state.trial, None);
++        assert_eq!(state.bad, vec![NEW]);
++
++        assert_eq!(update(&install, Some(OLD), "linux", &host, NOW), Outcome::Skipped, "the build is skipped");
++        frame_drawn(&install, Some(OLD));
++        assert!(!with_suffix(&install.unit, ".failed-202612260000").exists(), "the failed copy is cleaned up");
++    }
++
++    #[test]
++    fn a_start_without_a_trial_opens_the_window() {
++        let folder = Folder::new("plain-start");
++        let install = installed(&folder);
++        let host = Fake::new(list(NEW, NEW_BYTES, "linux"));
++        assert_eq!(at_start(&install, Some(OLD), &host), Start::Continue);
++        assert_eq!(at_start(&install, None, &host), Start::Continue);
++        assert_eq!(State::load(&install.state).trial, None);
++    }
++
++    #[test]
++    fn a_source_build_does_nothing() {
++        let folder = Folder::new("source");
++        let install = installed(&folder);
++        let host = Fake::new(list(NEW, NEW_BYTES, "linux"));
++        assert_eq!(update(&install, None, "linux", &host, NOW), Outcome::BuiltFromSource);
++        assert_eq!(host.calls.get(), 0, "no network");
++        assert!(unit_is_old(&install));
++        assert!(!install.state.exists(), "no state is written");
++    }
++
++    #[test]
++    fn the_check_at_start_is_due_a_day_after_the_last_one() {
++        let folder = Folder::new("due");
++        let install = installed(&folder);
++        assert!(check_due(&install, Some(OLD), NOW), "never checked");
++        assert!(!check_due(&install, None, NOW), "a source build never checks");
++        let host = Fake::new(list(OLD, NEW_BYTES, "linux"));
++        assert_eq!(update(&install, Some(OLD), "linux", &host, NOW), Outcome::UpToDate);
++        assert!(!check_due(&install, Some(OLD), NOW + DAY_SECS - 1));
++        assert!(check_due(&install, Some(OLD), NOW + DAY_SECS));
++        assert!(check_due(&install, Some(OLD), NOW - 5), "the clock went back");
++        set_check_at_start(&install, false).unwrap();
++        assert!(!install.check_at_start());
++        assert!(!check_due(&install, Some(OLD), NOW + DAY_SECS));
++    }
++
++    #[test]
++    fn the_version_line_names_the_build() {
++        assert_eq!(version_text(Some(NEW)), format!("argos {} build {NEW}", env!("CARGO_PKG_VERSION")));
++        assert_eq!(build_in_version(&version_text(Some(NEW))), Some(NEW));
++        assert_eq!(build_in_version(&version_text(None)), None);
++        assert_eq!(build_in_version("argos 0.1.0 build 0"), None);
++        assert_eq!(build_in_version("argos 0.1.0 build"), None);
++    }
++
++    #[test]
++    fn every_outcome_has_a_message() {
++        for o in [
++            Outcome::Off,
++            Outcome::BuiltFromSource,
++            Outcome::UpToDate,
++            Outcome::Updated,
++            Outcome::Restart,
++            Outcome::Skipped,
++            Outcome::NoPackage,
++            Outcome::NotWritable,
++            Outcome::Busy,
++            Outcome::Failed,
++        ] {
++            let (title, text) = o.message();
++            assert!(!title.is_empty() && !text.is_empty());
++        }
++    }
++}

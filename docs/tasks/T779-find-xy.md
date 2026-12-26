@@ -28,7 +28,7 @@ From OriginLab's published pages, not measured. The rules, the names and the pag
 
 - `crates/fit/src/find_xy.rs`: peaks up to their top, the top and the bottom themselves, narrow peaks, small and shifted
   values, six decades of X, flat stretches, poles and steps.
-- `crates/core/tests/find_xy.rs`: line, parabola and decay against numpy, statsmodels and scipy; weights and fixed
+- `crates/core/tests/it/find_xy.rs`: line, parabola and decay against numpy, statsmodels and scipy; weights and fixed
   parameters; typing, undo and saving; no degrees of freedom; constant data; a global fit.
 - Tests of the command line, of MCP and of the window (`ui_tests/fit_find_xy.rs`).
 - A GaussAmp fit of a made-up peak with `--find-x 1.7,0.9,3.1 --find-x-columns 2 --find-ci`: both solutions and their limits

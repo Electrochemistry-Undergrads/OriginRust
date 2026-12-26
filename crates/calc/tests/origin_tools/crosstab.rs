@@ -5,7 +5,7 @@
 use argos_calc::*;
 use serde_json::Value;
 
-use crate::origin_common::*;
+use super::origin_common::*;
 
 fn table(args: &Value) -> Result<Crosstab, String> {
     let rows: Vec<Vec<usize>> = args["table"]

@@ -46,7 +46,7 @@ They describe the current app, not Origin 2016. `docs/spec/statistics.md`, secti
 ## How it was checked
 
 - `tools/capability-definitions-ref.py` has the page's formulas a second time in numpy and scipy;
-  `crates/calc/tests/capability_definitions_reference.rs` compares every number of every option (1e-9; fitted models 1e-7
+  `crates/calc/tests/it/capability_definitions_reference.rs` compares every number of every option (1e-9; fitted models 1e-7
   to 1e-8). It takes the place of seven older scripts and tests for the old definitions.
 - The tutorials' sample project was opened with Argos and the printed tables were compared. Every printed digit of six
   data sets agrees. In the seventh, the Weibull fit, only the parts per million differ (1411.976 printed, 1411.436 here):

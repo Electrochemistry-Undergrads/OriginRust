@@ -3,7 +3,7 @@
 //! documentation (an analog low pass prototype, the frequency transform to the response type, the
 //! bilinear transform). The filtered signals agree with Origin's for the four methods and responses,
 //! one way and forward-backward (case file `dfilter`, order 4), and the designs with `scipy.signal`
-//! (`crates/calc/tests/scipy_filters.rs`, made by `tools/iir-fir-ref.py`).
+//! (`crates/calc/tests/it/scipy_filters.rs`, made by `tools/iir-fir-ref.py`).
 //!
 //! Documented by Origin: the four methods (Butterworth, Chebyshev I, Chebyshev II, elliptic), the
 //! four response types, the order (an integer, or the minimum that meets the pass and stop
@@ -29,7 +29,7 @@
 
 use std::f64::consts::PI;
 
-use rustfft::num_complex::Complex;
+use argos_fft::num_complex::Complex;
 use serde::{Deserialize, Serialize};
 
 type C = Complex<f64>;

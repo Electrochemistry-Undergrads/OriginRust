@@ -1,4 +1,4 @@
-"""Reference numbers for crates/calc/tests/scipy_roc.rs (scipy 1.17, numpy 2.4; not Origin).
+"""Reference numbers for crates/calc/tests/it/scipy_roc.rs (scipy 1.17, numpy 2.4; not Origin).
 
 The AUC is the Mann-Whitney U of scipy.stats.mannwhitneyu over m*n; the standard error is DeLong's, computed
 here by the pairwise kernel psi(x, y) = 1, 1/2, 0 (a different route from the midrank formulas of

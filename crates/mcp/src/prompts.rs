@@ -174,7 +174,7 @@ mod tests {
         assert!(text.contains("\"end_point_baseline\": true"));
         // The call the prompt shows is accepted by the tool's schema.
         let call = json!({"tool": "integrate", "columns": ["Current, mA"], "x_range": "-0.5:0.1", "options": {"end_point_baseline": true}});
-        let def = crate::schemas::defs().into_iter().find(|d| d.name == "analyze").unwrap();
+        let def = crate::schemas::defs().iter().find(|d| d.name == "analyze").unwrap();
         for key in call.as_object().unwrap().keys() {
             assert!(def.schema["properties"].get(key).is_some(), "{key}");
         }

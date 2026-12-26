@@ -18,5 +18,8 @@ serde_json.workspace = true
 anyhow.workspace = true
 clap = { version = "4.6", features = ["derive"] }
 
+[dev-dependencies]
+argos-features.workspace = true
+
 [lints]
 workspace = true

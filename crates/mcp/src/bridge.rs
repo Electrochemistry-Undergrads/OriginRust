@@ -10,6 +10,7 @@ use serde_json::{Map, Value, json};
 use std::any::TypeId;
 use std::collections::HashSet;
 use std::path::PathBuf;
+use std::sync::OnceLock;
 
 /// The largest value of an integer option (points, window, order, bins): a bound against a request
 /// that would allocate without limit.
@@ -48,13 +49,27 @@ pub fn ids_of<A: clap::Args>() -> Vec<String> {
     A::augment_args(Command::new("x")).get_arguments().map(|a| a.get_id().to_string()).collect()
 }
 
+/// The `argos` command line, built once: building it takes milliseconds, and a tool call needs it
+/// several times.
+fn cli() -> &'static Command {
+    static CLI: OnceLock<Command> = OnceLock::new();
+    CLI.get_or_init(Cli::command)
+}
+
+/// The command line as the parsers use it: a JSON array element is one value, even with a comma.
+/// Clap consumes the command, so the parsers clone this one.
+fn parsing_cli() -> &'static Command {
+    static PARSING: OnceLock<Command> = OnceLock::new();
+    PARSING.get_or_init(|| without_delimiters(Cli::command()))
+}
+
 /// The subcommand at `path` (for example `["analyze", "integrate"]`) of the `argos` command line.
 pub fn subcommand(path: &[&str]) -> Result<Command> {
-    let mut cmd = Cli::command();
+    let mut cmd = cli();
     for name in path {
-        cmd = cmd.find_subcommand(name).cloned().ok_or_else(|| anyhow!("there is no command '{}'", path.join(" ")))?;
+        cmd = cmd.find_subcommand(name).ok_or_else(|| anyhow!("there is no command '{}'", path.join(" ")))?;
     }
-    Ok(cmd)
+    Ok(cmd.clone())
 }
 
 fn is_type<T: 'static>(arg: &Arg) -> bool {
@@ -374,8 +389,7 @@ pub fn parse_session(
         argv.push("--output=@session.png".to_string());
     }
     argv.extend(to_argv(&cmd, &session_filter(command), options, resolve)?);
-    let matches =
-        without_delimiters(Cli::command()).try_get_matches_from(argv).map_err(|e| anyhow!("{}", clap_message(&e)))?;
+    let matches = parsing_cli().clone().try_get_matches_from(argv).map_err(|e| anyhow!("{}", clap_message(&e)))?;
     Cli::from_arg_matches(&matches).map_err(|e| anyhow!("{}", clap_message(&e)))
 }
 
@@ -436,15 +450,14 @@ pub fn parse(
     }
     argv.extend(selection.argv());
     argv.extend(to_argv(&cmd, filter, options, resolve)?);
-    let matches =
-        without_delimiters(Cli::command()).try_get_matches_from(argv).map_err(|e| anyhow!("{}", clap_message(&e)))?;
+    let matches = parsing_cli().clone().try_get_matches_from(argv).map_err(|e| anyhow!("{}", clap_message(&e)))?;
     Cli::from_arg_matches(&matches).map_err(|e| anyhow!("{}", clap_message(&e)))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use argos_ops::args::{AnalyzeTool, Command as Cmd};
+    use argos_ops::args::{AnalyzeTool, Command as Cmd, tool};
 
     fn no_paths(p: &str) -> Result<String> {
         Ok(p.to_string())
@@ -485,7 +498,7 @@ mod tests {
     fn negative_numbers_arrays_and_selection_reach_clap() {
         let cols = vec!["Current, mA".to_string(), "C".to_string()];
         let sel = Selection { columns: &cols, x_range: Some("-0.5:0.1"), ..Selection::default() };
-        let AnalyzeTool::Integrate { target, baseline, ranges, .. } =
+        let AnalyzeTool::Integrate(tool::Integrate { target, baseline, ranges, .. }) =
             analyze("integrate", &sel, json!({"ranges": ["-0.5:0.1", "0.2:0.4"], "baseline": true})).unwrap()
         else {
             panic!("integrate")
@@ -495,7 +508,7 @@ mod tests {
         assert_eq!(ranges, ["-0.5:0.1", "0.2:0.4"]);
         assert!(baseline);
         // A bare text for a list option splits on the delimiter, as on the command line.
-        let AnalyzeTool::Integrate { ranges, .. } =
+        let AnalyzeTool::Integrate(tool::Integrate { ranges, .. }) =
             analyze("integrate", &Selection::default(), json!({"ranges": "0.1:0.2,0.3:0.4"})).unwrap()
         else {
             panic!("integrate")
@@ -505,7 +518,7 @@ mod tests {
 
     #[test]
     fn whole_floats_are_integers_kebab_keys_work_and_negative_numbers_are_values() {
-        let AnalyzeTool::Decimate { factor, .. } =
+        let AnalyzeTool::Decimate(tool::Decimate { factor, .. }) =
             analyze("decimate", &Selection::default(), json!({"factor": 4.0})).unwrap()
         else {
             panic!("decimate")
@@ -588,7 +601,7 @@ mod tests {
         )
         .unwrap();
         let Cmd::Analyze(a) = cli.command else { panic!("analyze") };
-        let AnalyzeTool::Math { operand, .. } = a.tool else { panic!("math") };
+        let AnalyzeTool::Math(tool::Math { operand, .. }) = a.tool else { panic!("math") };
         assert_eq!(operand.ref_file.unwrap().to_str(), Some("/root/a.csv"));
         let outside = obj(json!({"ref": "B", "ref_file": "../a.csv"}));
         assert!(parse(&["analyze", "math"], &f, &Selection::default(), &outside, &mut resolve).is_err());

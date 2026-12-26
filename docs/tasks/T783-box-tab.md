@@ -43,7 +43,7 @@ From OriginLab's help and its published pictures. Nothing here was checked in a 
 
 ## How it was checked
 
-- `crates/calc/tests/boxstats_reference.rs`: every range, the notch and every bar value against numpy and scipy
+- `crates/calc/tests/it/boxstats_reference.rs`: every range, the notch and every bar value against numpy and scipy
   (`tools/boxstats-ref.py`) to 1e-12.
 - `crates/plot/src/box_form_tests.rs`: the drawn places of boxes, notches, whiskers, symbols, lines and bars, missing
   values, equal values, a log axis, grouped charts, and the unchanged default. The golden pictures did not change.
@@ -51,7 +51,7 @@ From OriginLab's help and its published pictures. Nothing here was checked in a 
   program before and after this task, on a linear and on a log axis: the same pictures. The files are the same too, but
   for an empty path that is no longer written where a log axis shows no line of a box.
 - `crates/plot/src/brackets.rs`: brackets above wide boxes, sum bars and connect lines.
-- `crates/cli/tests/box_form.rs`, `crates/mcp/tests/box_form.rs`: the options, the saved form, the refusals.
+- `crates/cli/tests/it/box_form.rs`, `crates/mcp/tests/it/box_form.rs`: the options, the saved form, the refusals.
 - `crates/app/src/app/ui_tests/distribution_look.rs`: the controls are clicked, every box of the layer changes, Undo.
 - Pictures of nine forms were looked at beside OriginLab's published pictures.
 

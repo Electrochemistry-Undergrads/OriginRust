@@ -1,4 +1,4 @@
-"""Reference values for the maths functions of T785 (crates/expr/tests/maths_reference.rs).
+"""Reference values for the maths functions of T785 (crates/expr/tests/it/maths_reference.rs).
 
 Usage: python tools/expr-maths-ref.py [cases per function] [seed] > crates/expr/tests/fixtures/maths_reference.tsv
 

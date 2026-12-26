@@ -1,4 +1,4 @@
-"""Reference values for the fit functions of T780 (crates/fit/tests/documented_functions.rs).
+"""Reference values for the fit functions of T780 (crates/fit/tests/it/documented_functions.rs).
 
 Usage: python tools/fit-functions-ref.py > crates/fit/tests/data/documented_functions.json
 

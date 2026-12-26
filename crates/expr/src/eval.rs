@@ -779,7 +779,7 @@ fn build_inner<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node) -> Result<C<
             Func::IfElse => C::Cond(b(&args[0])?, b(&args[1])?, b(&args[2])?),
             Func::IfNa => C::IfNa(b(&args[0])?, b(&args[1])?),
             Func::Switch => {
-                let pairs = args[1..args.len() - 1].chunks_exact(2);
+                let pairs = args[1..args.len() - 1].as_chunks::<2>().0.iter();
                 let pairs = pairs.map(|p| Ok((build(host, seeds, &p[0])?, build(host, seeds, &p[1])?)));
                 C::Switch(b(&args[0])?, pairs.collect::<Result<_, ExprError>>()?, b(&args[args.len() - 1])?)
             }
@@ -1704,7 +1704,7 @@ fn build_v_inner<'h>(
             Func::IfElse => V::Cond(b(&args[0], false)?, b(&args[1], free)?, b(&args[2], free)?),
             Func::IfNa => V::IfNa(b(&args[0], free)?, b(&args[1], free)?),
             Func::Switch => {
-                let pairs = args[1..args.len() - 1].chunks_exact(2).map(|p| {
+                let pairs = args[1..args.len() - 1].as_chunks::<2>().0.iter().map(|p| {
                     let as_texts = is_str(&args[0]) || is_str(&p[0]);
                     Ok((*arg(&p[0], true)?, as_texts, *b(&p[1], free)?))
                 });
@@ -1742,7 +1742,7 @@ fn compared_number<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node, nested: 
             V::Cond(Box::new(build_v(host, seeds, &args[0], false, nested)?), branch(&args[1])?, branch(&args[2])?)
         }
         Kind::Call { func: Func::Switch, args } => {
-            let pairs = args[1..args.len() - 1].chunks_exact(2).map(|p| {
+            let pairs = args[1..args.len() - 1].as_chunks::<2>().0.iter().map(|p| {
                 let as_texts = is_str(&args[0]) || is_str(&p[0]);
                 Ok((build_v(host, seeds, &p[0], true, true)?, as_texts, *branch(&p[1])?))
             });

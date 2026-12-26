@@ -18,7 +18,7 @@ The straight-line and polynomial numbers from the three sources agree with each 
 plain weighted least-squares solution to 1e-9 or better wherever the problem is well conditioned.
 The values are stored in `crates/fit/tests/fixtures/linear_origin.rs` (generated from the raw
 dumps; raw dumps stay in the git-ignored scratch folder) and compared in
-`crates/fit/tests/origin_linear.rs`. Tolerances: 1e-9 relative for `fitlr` and `fitpoly`, 1e-6
+`crates/fit/tests/it/origin_linear.rs`. Tolerances: 1e-9 relative for `fitlr` and `fitpoly`, 1e-6
 relative for the `nlfit` report (its iteration stops at a tolerance of 1e-9).
 
 The test inputs: a noisy line (`2 + 0.5 x + 0.3 sin 3x`, x = 1..10), a line through the origin,

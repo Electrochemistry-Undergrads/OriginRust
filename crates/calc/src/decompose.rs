@@ -7,7 +7,7 @@
 //! mean of its detrended values, adjusted to sum to 0 (additive) or to average 1 (multiplicative). The residual is
 //! `y - trend - seasonal` or `y / (trend seasonal)`. This is the textbook method (and statsmodels'
 //! `seasonal_decompose` without trend extrapolation). Checked against numpy in
-//! `crates/calc/tests/decompose_reference.rs` (made by `tools/decompose-ref.py`).
+//! `crates/calc/tests/it/decompose_reference.rs` (made by `tools/decompose-ref.py`).
 
 use crate::util::largest;
 

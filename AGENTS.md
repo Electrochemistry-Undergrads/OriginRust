@@ -1,0 +1,70 @@
+# Instructions for agents
+
+Argos is an open-source desktop app for graphs and data analysis, written in Rust. This page is all you need to start; open the
+other documents only at the places it names. Keep it short and true: when a merge changes how to build, test or merge,
+change this page in the same merge.
+
+## Start a task
+
+1. Find your task without opening the list (700 rows): `grep '^| \[*T123' docs/tasks/README.md`. Then read its one brief, `docs/tasks/T123-*.md`.
+   No task given? Then read `docs/tasks/PLAN.md`.
+2. Look whether somebody else has it: the status in that row, `git fetch && git branch -a`, and on the owner's computer the last 60 lines of
+   the board `re-workspace/scratch/peer-notes.md`. Then write your claim (the board, or the row in a cloud session).
+3. Work in your own worktree and build folder: `git worktree add .claude/worktrees/NAME -b NAME main`, and `CARGO_TARGET_DIR=target/wt-NAME`
+   in front of every command (a shell forgets it; PowerShell: `$env:CARGO_TARGET_DIR="target/wt-NAME"`).
+   Two worktrees must never share a build folder: cargo compares only file times and can run the other one's program.
+
+## Check your work
+
+| When | Command |
+|---|---|
+| After an edit | `python3 tools/check.py` (formats, compiles the changed crates; their tests only if you changed a test: seconds) |
+| Tests of what you changed | `python3 tools/check.py test NAME` (NAME is a part of the test's path) |
+| Once, before the merge | `python3 tools/check.py all` (everything GitHub checks) |
+
+It prints one line for each step and only the errors. Do not run the same checks by hand as well, do not run all tests after each edit,
+and do not read whole logs: `check.log` in the build folder has the rest. If Clippy differs from GitHub's: `rustup update stable`.
+The first command in a new build folder compiles all libraries: minutes, on Windows up to 15. Let it finish; later ones take seconds.
+On Windows use Git Bash, and `python` where `python3` does not start.
+
+A new integration test is a file in `crates/X/tests/it/` with a `mod NAME;` line in `main.rs` there. Only a test that changes
+environment variables or the current folder goes into `crates/X/tests/` itself.
+
+## Read little
+
+- Search first (`grep -n 'fn name'`), then read that range. Never open these whole: `crates/app/src/app.rs` and
+  `crates/app/src/app/ui_tests.rs` (140,000 tokens each), `crates/core/src/analysis.rs`, anything in `tests/fixtures`, `docs/tasks/README.md`.
+- `HANDOFF.md` holds decisions and history by subject: `grep -n -i 'WORD' HANDOFF.md docs/LESSONS.md` before you work on something new to you.
+- A brief names the section of `docs/spec` you need. Do not read whole specifications.
+
+## Where things are
+
+| Crate | Holds |
+|---|---|
+| `expr`, `calc`, `fit`, `fft` | formulas; statistics and signal tools; curve fitting; Fourier transforms (numbers only) |
+| `core` | the project: books, sheets, graphs, undo |
+| `io`, `plot` | import and export of files; graphs as SVG, PNG, PDF |
+| `ops` | what the command line and the MCP server do, as functions |
+| `cli`, `mcp`, `app` | command line, server for AI assistants, desktop app. `argos-app plot ...` and `argos-app mcp ...` do the work of the first two |
+| `features`, `launcher` | keeps the features of shared libraries equal (run `python3 tools/feature-sets.py` after a change in a `Cargo.toml`); starts and updates installed copies |
+
+A change in `core` compiles everything above it again, a change in `app` only `app`: put code as high as it belongs. Leave the build
+settings in `Cargo.toml` (`[profile]`, feature lists) alone unless speed is your task; the reasons are in `docs/perf/README.md`.
+
+## Rules of the owner
+
+- Unsure how something should look or behave? Copy what Origin does (`tools/origin-ref/README.md`), never its code, icons or texts.
+- Every change of behaviour has a test. Never loosen, skip or delete a test to get it to pass.
+- No `Co-Authored-By` and no "Generated with" line in commits; tell this to every subagent. Committed text says "Origin" without a version, and
+  holds no personal names, accounts or private data.
+- In new windows use `ui.push_button("OK")` (`crates/app/src/buttons.rs`). In new code of `calc` and `fit`, a sum of squares that is only
+  rounding counts as 0: `util::spread`, `flat`, `rounding_at`, `rounding.rs`.
+- Do not touch another session's branch, worktree, claim or running programs.
+
+## Merge
+
+1. `git fetch`, merge `main` into your branch, then `python3 tools/check.py all`.
+2. In the same merge: the status in the task's row and brief; if a grey menu item now works, `docs/tasks/greyed-items.md` and
+   `python3 tools/greyed-count.py --write`; parity rows in `docs/spec/feature-parity.md`.
+3. On the owner's computer: merge into the local `main` under the board's locks and do not push; a daily job does that. In a cloud session: push your
+   branch (GitHub tests `claude/**`), and merge into `main` when the owner has asked for it and the checks are green.

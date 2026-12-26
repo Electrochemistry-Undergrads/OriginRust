@@ -603,8 +603,8 @@ pub(super) fn run(
             let mut sheet = Vec::new();
             for k in 0..l {
                 let mut v = vec![f64::NAN; span];
-                for (i, &row) in used.iter().enumerate() {
-                    v[row - first] = c.train_scores[i][k];
+                for (&row, scores) in used.iter().zip(&c.train_scores) {
+                    v[row - first] = scores[k];
                 }
                 sheet.push(numbers(&functions(k), "Training Data", v));
             }

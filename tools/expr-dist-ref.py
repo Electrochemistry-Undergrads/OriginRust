@@ -1,4 +1,4 @@
-"""Reference values for the distribution and special functions of T786 (crates/expr/tests/dist_reference.rs).
+"""Reference values for the distribution and special functions of T786 (crates/expr/tests/it/dist_reference.rs).
 
 Usage: python tools/expr-dist-ref.py [cases per function] [seed] [first letters of names] > crates/expr/tests/fixtures/dist_reference.tsv
 

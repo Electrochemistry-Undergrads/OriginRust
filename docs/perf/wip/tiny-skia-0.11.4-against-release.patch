@@ -1,0 +1,4079 @@
+diff -ruN '--exclude=Cargo.lock' '--exclude=target' '--exclude=.cargo*' a/third-party/tiny-skia/.github/workflows/main.yml b/third-party/tiny-skia/.github/workflows/main.yml
+--- a/third-party/tiny-skia/.github/workflows/main.yml	2006-07-24 01:21:28.000000000 +0000
++++ b/third-party/tiny-skia/.github/workflows/main.yml	1970-01-01 00:00:00.000000000 +0000
+@@ -1,112 +0,0 @@
+-name: Rust
+-
+-on: [push, pull_request]
+-
+-env:
+-  CARGO_TERM_COLOR: always
+-
+-jobs:
+-  x86:
+-    runs-on: ubuntu-latest
+-    strategy:
+-      matrix:
+-        rust:
+-          - stable
+-    steps:
+-    - name: Checkout
+-      uses: actions/checkout@v3
+-
+-    - name: Install toolchain
+-      uses: dtolnay/rust-toolchain@master
+-      with:
+-        toolchain: ${{ matrix.rust }}
+-        components: rustfmt
+-
+-    - name: Check formatting
+-      run: cargo fmt --all -- --check
+-      if: matrix.rust == 'stable'
+-
+-    - name: Build with minimal features (no_std)
+-      run: cargo build --verbose --no-default-features --features no-std-float
+-
+-    - name: Run tests for tiny-skia-path
+-      working-directory: path
+-      run: cargo test --verbose
+-
+-    - name: Run tests without SIMD
+-      run: cargo test --verbose --no-default-features --features png-format
+-
+-    - name: Run tests with SSE2
+-      env:
+-        RUSTFLAGS: -Ctarget-feature=+sse2
+-      run: cargo test
+-
+-    - name: Run tests with SSE4.1
+-      env:
+-        RUSTFLAGS: -Ctarget-feature=+sse4.1
+-      run: cargo test
+-
+-    - name: Run tests with AVX
+-      env:
+-        RUSTFLAGS: -Ctarget-feature=+avx
+-      run: cargo test
+-
+-    - name: Run tests with AVX2
+-      env:
+-        RUSTFLAGS: -Ctarget-feature=+avx2
+-      run: cargo test
+-
+-  wasm:
+-    runs-on: ubuntu-20.04
+-    steps:
+-    - name: Checkout
+-      uses: actions/checkout@v3
+-
+-    - name: Install toolchain
+-      uses: dtolnay/rust-toolchain@master
+-      with:
+-        toolchain: stable
+-        target: wasm32-wasi
+-
+-    - name: Install wasmtime
+-      run: |
+-        curl https://wasmtime.dev/install.sh -sSf | bash
+-        echo "$HOME/.wasmtime/bin" >> $GITHUB_PATH
+-
+-    - name: Build with minimal features (no_std)
+-      run: cargo build --target wasm32-wasi --verbose --no-default-features --features no-std-float
+-
+-    - name: Run tests without SIMD
+-      run: cargo test --target wasm32-wasi --verbose --no-default-features --features png-format
+-
+-    - name: Run tests with SIMD128
+-      env:
+-        RUSTFLAGS: -Ctarget-feature=+simd128,+bulk-memory,+nontrapping-fptoint,+sign-ext
+-      run: cargo test --target wasm32-wasi
+-
+-  aarch64:
+-    runs-on: ubuntu-20.04
+-    steps:
+-    - name: Checkout
+-      uses: actions/checkout@v3
+-
+-    - name: Install toolchain
+-      uses: dtolnay/rust-toolchain@master
+-      with:
+-        toolchain: stable
+-        target: aarch64-unknown-linux-gnu
+-
+-    - name: Install cross
+-      run: cargo install cross
+-
+-    - name: Build with minimal features (no_std)
+-      run: cross build --target aarch64-unknown-linux-gnu --verbose --no-default-features --features no-std-float
+-
+-    - name: Run tests without SIMD
+-      run: cross test --target aarch64-unknown-linux-gnu --verbose --no-default-features --features png-format
+-
+-    - name: Run tests with Neon
+-      run: cross test --target aarch64-unknown-linux-gnu
+-
+-    - name: Rust tests on PowerPC (big endian)
+-      run: cross test --target powerpc-unknown-linux-gnu
+diff -ruN '--exclude=Cargo.lock' '--exclude=target' '--exclude=.cargo*' a/third-party/tiny-skia/.gitignore b/third-party/tiny-skia/.gitignore
+--- a/third-party/tiny-skia/.gitignore	2006-07-24 01:21:28.000000000 +0000
++++ b/third-party/tiny-skia/.gitignore	1970-01-01 00:00:00.000000000 +0000
+@@ -1,6 +0,0 @@
+-/target
+-Cargo.lock
+-.directory
+-.DS_Store
+-/image.png
+-/.vscode
+diff -ruN '--exclude=Cargo.lock' '--exclude=target' '--exclude=.cargo*' a/third-party/tiny-skia/Cargo.toml.orig b/third-party/tiny-skia/Cargo.toml.orig
+--- a/third-party/tiny-skia/Cargo.toml.orig	2006-07-24 01:21:28.000000000 +0000
++++ b/third-party/tiny-skia/Cargo.toml.orig	1970-01-01 00:00:00.000000000 +0000
+@@ -1,40 +0,0 @@
+-[package]
+-name = "tiny-skia"
+-version = "0.11.4"
+-authors = ["Yevhenii Reizner <razrfalcon@gmail.com>"]
+-edition = "2018"
+-description = "A tiny Skia subset ported to Rust."
+-documentation = "https://docs.rs/tiny-skia/"
+-readme = "README.md"
+-repository = "https://github.com/RazrFalcon/tiny-skia"
+-license = "BSD-3-Clause"
+-keywords = ["2d", "rendering", "skia"]
+-categories = ["rendering"]
+-
+-[workspace]
+-members = ["path"]
+-
+-[dependencies]
+-arrayref = "0.3.6"
+-arrayvec = { version = "0.7", default-features = false }
+-bytemuck = { version = "1.12", features = ["aarch64_simd"] }
+-cfg-if = "1"
+-log = "0.4"
+-png = { version = "0.17", optional = true }
+-tiny-skia-path = { version = "0.11.4", path = "path", default-features = false }
+-
+-[features]
+-default = ["std", "simd", "png-format"]
+-
+-# Enables the use of the standard library. Deactivate this and activate the no-std-float
+-# feature to compile for targets that don't have std.
+-std = ["tiny-skia-path/std"]
+-no-std-float = ["tiny-skia-path/no-std-float"]
+-
+-# Enables SIMD instructions on x86 (from SSE up to AVX2), WebAssembly (SIMD128)
+-# and AArch64 (Neon).
+-# Has no effect on other targets. Present mainly for testing.
+-simd = []
+-
+-# Allows loading and saving `Pixmap` as PNG.
+-png-format = ["std", "png"]
+diff -ruN '--exclude=Cargo.lock' '--exclude=target' '--exclude=.cargo*' a/third-party/tiny-skia/examples/fill.rs b/third-party/tiny-skia/examples/fill.rs
+--- a/third-party/tiny-skia/examples/fill.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/third-party/tiny-skia/examples/fill.rs	1970-01-01 00:00:00.000000000 +0000
+@@ -1,48 +0,0 @@
+-use tiny_skia::*;
+-
+-fn main() {
+-    let mut paint1 = Paint::default();
+-    paint1.set_color_rgba8(50, 127, 150, 200);
+-    paint1.anti_alias = true;
+-
+-    let mut paint2 = Paint::default();
+-    paint2.set_color_rgba8(220, 140, 75, 180);
+-    paint2.anti_alias = false;
+-
+-    let path1 = {
+-        let mut pb = PathBuilder::new();
+-        pb.move_to(60.0, 60.0);
+-        pb.line_to(160.0, 940.0);
+-        pb.cubic_to(380.0, 840.0, 660.0, 800.0, 940.0, 800.0);
+-        pb.cubic_to(740.0, 460.0, 440.0, 160.0, 60.0, 60.0);
+-        pb.close();
+-        pb.finish().unwrap()
+-    };
+-
+-    let path2 = {
+-        let mut pb = PathBuilder::new();
+-        pb.move_to(940.0, 60.0);
+-        pb.line_to(840.0, 940.0);
+-        pb.cubic_to(620.0, 840.0, 340.0, 800.0, 60.0, 800.0);
+-        pb.cubic_to(260.0, 460.0, 560.0, 160.0, 940.0, 60.0);
+-        pb.close();
+-        pb.finish().unwrap()
+-    };
+-
+-    let mut pixmap = Pixmap::new(1000, 1000).unwrap();
+-    pixmap.fill_path(
+-        &path1,
+-        &paint1,
+-        FillRule::Winding,
+-        Transform::identity(),
+-        None,
+-    );
+-    pixmap.fill_path(
+-        &path2,
+-        &paint2,
+-        FillRule::Winding,
+-        Transform::identity(),
+-        None,
+-    );
+-    pixmap.save_png("image.png").unwrap();
+-}
+diff -ruN '--exclude=Cargo.lock' '--exclude=target' '--exclude=.cargo*' a/third-party/tiny-skia/examples/hairline.rs b/third-party/tiny-skia/examples/hairline.rs
+--- a/third-party/tiny-skia/examples/hairline.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/third-party/tiny-skia/examples/hairline.rs	1970-01-01 00:00:00.000000000 +0000
+@@ -1,25 +0,0 @@
+-use tiny_skia::*;
+-
+-// This example demonstrates thin paths rendering.
+-
+-fn main() {
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(50.0, 100.0);
+-    pb.cubic_to(130.0, 20.0, 390.0, 120.0, 450.0, 30.0);
+-    let path = pb.finish().unwrap();
+-
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = true;
+-
+-    let mut pixmap = Pixmap::new(500, 500).unwrap();
+-    let mut transform = Transform::identity();
+-    for i in 0..20 {
+-        let mut stroke = Stroke::default();
+-        stroke.width = 2.0 - (i as f32 / 10.0);
+-        pixmap.stroke_path(&path, &paint, &stroke, transform, None);
+-        transform = transform.pre_translate(0.0, 20.0);
+-    }
+-
+-    pixmap.save_png("image.png").unwrap();
+-}
+diff -ruN '--exclude=Cargo.lock' '--exclude=target' '--exclude=.cargo*' a/third-party/tiny-skia/examples/image_on_image.rs b/third-party/tiny-skia/examples/image_on_image.rs
+--- a/third-party/tiny-skia/examples/image_on_image.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/third-party/tiny-skia/examples/image_on_image.rs	1970-01-01 00:00:00.000000000 +0000
+@@ -1,59 +0,0 @@
+-use tiny_skia::*;
+-
+-fn main() {
+-    let triangle = create_triangle();
+-
+-    let mut pixmap = Pixmap::new(400, 400).unwrap();
+-
+-    let now = std::time::Instant::now();
+-
+-    let mut paint = PixmapPaint::default();
+-    paint.quality = FilterQuality::Bicubic;
+-
+-    pixmap.draw_pixmap(
+-        20,
+-        20,
+-        triangle.as_ref(),
+-        &paint,
+-        Transform::from_row(1.2, 0.5, 0.5, 1.2, 0.0, 0.0),
+-        None,
+-    );
+-
+-    println!(
+-        "Rendered in {:.2}ms",
+-        now.elapsed().as_micros() as f64 / 1000.0
+-    );
+-
+-    pixmap.save_png("image.png").unwrap();
+-}
+-
+-fn create_triangle() -> Pixmap {
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = true;
+-
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(0.0, 200.0);
+-    pb.line_to(200.0, 200.0);
+-    pb.line_to(100.0, 0.0);
+-    pb.close();
+-    let path = pb.finish().unwrap();
+-
+-    let mut pixmap = Pixmap::new(200, 200).unwrap();
+-
+-    pixmap.fill_path(
+-        &path,
+-        &paint,
+-        FillRule::Winding,
+-        Transform::identity(),
+-        None,
+-    );
+-
+-    let path = PathBuilder::from_rect(Rect::from_ltrb(0.0, 0.0, 200.0, 200.0).unwrap());
+-    let stroke = Stroke::default();
+-    paint.set_color_rgba8(200, 0, 0, 220);
+-
+-    pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), None); // TODO: stroke_rect
+-
+-    pixmap
+-}
+diff -ruN '--exclude=Cargo.lock' '--exclude=target' '--exclude=.cargo*' a/third-party/tiny-skia/examples/large_image.rs b/third-party/tiny-skia/examples/large_image.rs
+--- a/third-party/tiny-skia/examples/large_image.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/third-party/tiny-skia/examples/large_image.rs	1970-01-01 00:00:00.000000000 +0000
+@@ -1,71 +0,0 @@
+-use tiny_skia::*;
+-
+-// This example will crate a 20_000x20_000px image, which can take a while in a debug mode.
+-// This example is used mainly to tests that our tiling algorithm actually works and doesn't panic.
+-
+-fn main() {
+-    let path1 = {
+-        let mut pb = PathBuilder::new();
+-        pb.move_to(1200.0, 1200.0);
+-        pb.line_to(3200.0, 18800.0);
+-        pb.cubic_to(7600.0, 16800.0, 13200.0, 16000.0, 18800.0, 16000.0);
+-        pb.cubic_to(14800.0, 9200.0, 8800.0, 3200.0, 1200.0, 1200.0);
+-        pb.close();
+-        pb.finish().unwrap()
+-    };
+-
+-    let path2 = {
+-        let mut pb = PathBuilder::new();
+-        pb.move_to(18800.0, 1200.0);
+-        pb.line_to(16800.0, 18800.0);
+-        pb.cubic_to(12400.0, 16800.0, 6800.0, 16000.0, 1200.0, 16000.0);
+-        pb.cubic_to(5200.0, 9200.0, 11200.0, 3200.0, 18800.0, 1200.0);
+-        pb.close();
+-        pb.finish().unwrap()
+-    };
+-
+-    let mut pixmap = Pixmap::new(20000, 20000).unwrap();
+-
+-    let clip_path = {
+-        let mut pb = PathBuilder::new();
+-        pb.push_circle(10000.0, 10000.0, 7000.0);
+-        pb.finish().unwrap()
+-    };
+-
+-    let mut mask = Mask::new(20000, 20000).unwrap();
+-    mask.fill_path(&clip_path, FillRule::Winding, true, Transform::default());
+-
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(90, 175, 100, 150);
+-    paint.anti_alias = true;
+-    let large_rect = Rect::from_xywh(500.0, 500.0, 19000.0, 19000.0).unwrap();
+-    pixmap.fill_rect(large_rect, &paint, Transform::identity(), None);
+-
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = true;
+-    pixmap.fill_path(
+-        &path1,
+-        &paint,
+-        FillRule::Winding,
+-        Transform::default(),
+-        Some(&mask),
+-    );
+-
+-    paint.set_color_rgba8(220, 140, 75, 180);
+-    paint.anti_alias = false;
+-    pixmap.fill_path(
+-        &path2,
+-        &paint,
+-        FillRule::Winding,
+-        Transform::default(),
+-        None,
+-    );
+-
+-    paint.set_color_rgba8(255, 10, 15, 180);
+-    paint.anti_alias = true;
+-    let mut stroke = Stroke::default();
+-    stroke.width = 0.8; // hairline
+-    pixmap.stroke_path(&path2, &paint, &stroke, Transform::default(), None);
+-
+-    pixmap.save_png("image.png").unwrap();
+-}
+diff -ruN '--exclude=Cargo.lock' '--exclude=target' '--exclude=.cargo*' a/third-party/tiny-skia/examples/linear_gradient.rs b/third-party/tiny-skia/examples/linear_gradient.rs
+--- a/third-party/tiny-skia/examples/linear_gradient.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/third-party/tiny-skia/examples/linear_gradient.rs	1970-01-01 00:00:00.000000000 +0000
+@@ -1,35 +0,0 @@
+-use tiny_skia::*;
+-
+-fn main() {
+-    let mut paint = Paint::default();
+-    paint.anti_alias = false;
+-    paint.shader = LinearGradient::new(
+-        Point::from_xy(100.0, 100.0),
+-        Point::from_xy(900.0, 900.0),
+-        vec![
+-            GradientStop::new(0.0, Color::from_rgba8(50, 127, 150, 200)),
+-            GradientStop::new(1.0, Color::from_rgba8(220, 140, 75, 180)),
+-        ],
+-        SpreadMode::Pad,
+-        Transform::identity(),
+-    )
+-    .unwrap();
+-
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(60.0, 60.0);
+-    pb.line_to(160.0, 940.0);
+-    pb.cubic_to(380.0, 840.0, 660.0, 800.0, 940.0, 800.0);
+-    pb.cubic_to(740.0, 460.0, 440.0, 160.0, 60.0, 60.0);
+-    pb.close();
+-    let path = pb.finish().unwrap();
+-
+-    let mut pixmap = Pixmap::new(1000, 1000).unwrap();
+-    pixmap.fill_path(
+-        &path,
+-        &paint,
+-        FillRule::Winding,
+-        Transform::identity(),
+-        None,
+-    );
+-    pixmap.save_png("image.png").unwrap();
+-}
+diff -ruN '--exclude=Cargo.lock' '--exclude=target' '--exclude=.cargo*' a/third-party/tiny-skia/examples/mask.rs b/third-party/tiny-skia/examples/mask.rs
+--- a/third-party/tiny-skia/examples/mask.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/third-party/tiny-skia/examples/mask.rs	1970-01-01 00:00:00.000000000 +0000
+@@ -1,30 +0,0 @@
+-use tiny_skia::*;
+-
+-fn main() {
+-    let clip_path = {
+-        let mut pb = PathBuilder::new();
+-        pb.push_circle(250.0, 250.0, 200.0);
+-        pb.push_circle(250.0, 250.0, 100.0);
+-        pb.finish().unwrap()
+-    };
+-
+-    let clip_path = clip_path
+-        .transform(Transform::from_row(1.0, -0.3, 0.0, 1.0, 0.0, 75.0))
+-        .unwrap();
+-
+-    let mut mask = Mask::new(500, 500).unwrap();
+-    mask.fill_path(&clip_path, FillRule::EvenOdd, true, Transform::default());
+-
+-    let mut paint = Paint::default();
+-    paint.anti_alias = false;
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-
+-    let mut pixmap = Pixmap::new(500, 500).unwrap();
+-    pixmap.fill_rect(
+-        Rect::from_xywh(0.0, 0.0, 500.0, 500.0).unwrap(),
+-        &paint,
+-        Transform::identity(),
+-        Some(&mask),
+-    );
+-    pixmap.save_png("image.png").unwrap();
+-}
+diff -ruN '--exclude=Cargo.lock' '--exclude=target' '--exclude=.cargo*' a/third-party/tiny-skia/examples/pattern.rs b/third-party/tiny-skia/examples/pattern.rs
+--- a/third-party/tiny-skia/examples/pattern.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/third-party/tiny-skia/examples/pattern.rs	1970-01-01 00:00:00.000000000 +0000
+@@ -1,50 +0,0 @@
+-use tiny_skia::*;
+-
+-fn main() {
+-    let triangle = crate_triangle();
+-
+-    let mut paint = Paint::default();
+-    paint.anti_alias = true;
+-    paint.shader = Pattern::new(
+-        triangle.as_ref(),
+-        SpreadMode::Repeat,
+-        FilterQuality::Bicubic,
+-        1.0,
+-        Transform::from_row(1.5, -0.4, 0.0, -0.8, 5.0, 1.0),
+-    );
+-
+-    let path = PathBuilder::from_circle(200.0, 200.0, 180.0).unwrap();
+-
+-    let mut pixmap = Pixmap::new(400, 400).unwrap();
+-    pixmap.fill_path(
+-        &path,
+-        &paint,
+-        FillRule::Winding,
+-        Transform::identity(),
+-        None,
+-    );
+-    pixmap.save_png("image.png").unwrap();
+-}
+-
+-fn crate_triangle() -> Pixmap {
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = true;
+-
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(0.0, 20.0);
+-    pb.line_to(20.0, 20.0);
+-    pb.line_to(10.0, 0.0);
+-    pb.close();
+-    let path = pb.finish().unwrap();
+-
+-    let mut pixmap = Pixmap::new(20, 20).unwrap();
+-    pixmap.fill_path(
+-        &path,
+-        &paint,
+-        FillRule::Winding,
+-        Transform::identity(),
+-        None,
+-    );
+-    pixmap
+-}
+diff -ruN '--exclude=Cargo.lock' '--exclude=target' '--exclude=.cargo*' a/third-party/tiny-skia/examples/stroke.rs b/third-party/tiny-skia/examples/stroke.rs
+--- a/third-party/tiny-skia/examples/stroke.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/third-party/tiny-skia/examples/stroke.rs	1970-01-01 00:00:00.000000000 +0000
+@@ -1,30 +0,0 @@
+-use tiny_skia::*;
+-
+-// Based on https://fiddle.skia.org/c/@compose_path
+-
+-fn main() {
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(0, 127, 0, 200);
+-    paint.anti_alias = true;
+-
+-    let path = {
+-        let mut pb = PathBuilder::new();
+-        const RADIUS: f32 = 250.0;
+-        const CENTER: f32 = 250.0;
+-        pb.move_to(CENTER + RADIUS, CENTER);
+-        for i in 1..8 {
+-            let a = 2.6927937 * i as f32;
+-            pb.line_to(CENTER + RADIUS * a.cos(), CENTER + RADIUS * a.sin());
+-        }
+-        pb.finish().unwrap()
+-    };
+-
+-    let mut stroke = Stroke::default();
+-    stroke.width = 6.0;
+-    stroke.line_cap = LineCap::Round;
+-    stroke.dash = StrokeDash::new(vec![20.0, 40.0], 0.0);
+-
+-    let mut pixmap = Pixmap::new(500, 500).unwrap();
+-    pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), None);
+-    pixmap.save_png("image.png").unwrap();
+-}
+diff -ruN '--exclude=Cargo.lock' '--exclude=target' '--exclude=.cargo*' a/third-party/tiny-skia/src/painter.rs b/third-party/tiny-skia/src/painter.rs
+--- a/third-party/tiny-skia/src/painter.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/third-party/tiny-skia/src/painter.rs	2026-12-26 09:44:13.639362863 +0000
+@@ -475,6 +475,15 @@
+         transform: Transform,
+         mask: Option<&Mask>,
+     ) {
++        if transform.is_identity()
++            && mask.is_none()
++            && paint.blend_mode == BlendMode::SourceOver
++            && paint.opacity == 1.0
++        {
++            self.draw_pixmap_over(x, y, pixmap);
++            return;
++        }
++
+         let rect = pixmap.size().to_int_rect(x, y).to_rect();
+ 
+         // TODO: SkSpriteBlitter
+@@ -517,23 +526,79 @@
+             return;
+         }
+ 
+-        // Just a dummy.
+-        let pixmap_src = PixmapRef::from_bytes(&[0, 0, 0, 0], 1, 1).unwrap();
++        // Changed by the Argos project: the pipeline for this is `lowp::destination_in`, `div255(d * m)`, which leaves
++        // a pixel alone under a full mask. Most of a mask is either full or empty.
++        const CHUNK: usize = 16;
++        let pixels = self.pixels_mut().chunks_mut(CHUNK);
++        for (pixels, mask) in pixels.zip(mask.data().chunks(CHUNK)) {
++            if mask.iter().all(|m| *m == 255) {
++                continue;
++            }
++            if mask.iter().all(|m| *m == 0) {
++                pixels.fill(PremultipliedColorU8::TRANSPARENT);
++                continue;
++            }
++            for (pixel, m) in pixels.iter_mut().zip(mask) {
++                let scale = |d: u8| ((u32::from(d) * u32::from(*m) + 255) >> 8) as u8;
++                *pixel = PremultipliedColorU8::from_rgba_unchecked(
++                    scale(pixel.red()),
++                    scale(pixel.green()),
++                    scale(pixel.blue()),
++                    scale(pixel.alpha()),
++                );
++            }
++        }
++    }
+ 
+-        let mut p = RasterPipelineBuilder::new();
+-        p.push(pipeline::Stage::LoadMaskU8);
+-        p.push(pipeline::Stage::LoadDestination);
+-        p.push(pipeline::Stage::DestinationIn);
+-        p.push(pipeline::Stage::Store);
+-        let mut p = p.compile();
+-        let rect = self.size().to_screen_int_rect(0, 0);
+-        p.run(
+-            &rect,
+-            pipeline::AAMaskCtx::default(),
+-            mask.as_submask().mask_ctx(),
+-            pixmap_src,
+-            &mut self.as_subpixmap(),
+-        );
++    /// Draws `pixmap` with its top left corner at `x`, `y`, without scaling, blended with `SourceOver`.
++    ///
++    /// The pipeline does this in floating point and rounds to the nearest value, which `over` gives exactly in
++    /// integers. A layer is mostly empty, and an empty pixel changes nothing.
++    ///
++    /// Added by the Argos project.
++    fn draw_pixmap_over(&mut self, x: i32, y: i32, pixmap: PixmapRef) {
++        const CHUNK: usize = 16;
++
++        let (width, height) = (i64::from(self.width()), i64::from(self.height()));
++        let left = i64::from(x).max(0);
++        let right = (i64::from(x) + i64::from(pixmap.width())).min(width);
++        let top = i64::from(y).max(0);
++        let bottom = (i64::from(y) + i64::from(pixmap.height())).min(height);
++        if left >= right || top >= bottom {
++            return;
++        }
++
++        let len = (right - left) as usize;
++        let src_width = pixmap.width() as usize;
++        let src_left = (left - i64::from(x)) as usize;
++        for row in top..bottom {
++            let from = (row - i64::from(y)) as usize * src_width + src_left;
++            let to = (row * width + left) as usize;
++            let src = pixmap.pixels()[from..from + len].chunks(CHUNK);
++            let dst = self.pixels_mut()[to..to + len].chunks_mut(CHUNK);
++            for (dst, src) in dst.zip(src) {
++                if bytemuck::cast_slice::<_, u32>(src).iter().fold(0, |all, p| all | p) == 0 {
++                    continue;
++                }
++                if src.iter().all(|s| s.alpha() == 255) {
++                    dst.copy_from_slice(src);
++                    continue;
++                }
++                for (d, s) in dst.iter_mut().zip(src) {
++                    let keep = 255 - u32::from(s.alpha());
++                    let over = |s: u8, d: u8| {
++                        let t = u32::from(d) * keep + 128;
++                        (u32::from(s) + ((t + (t >> 8)) >> 8)).min(255) as u8
++                    };
++                    *d = PremultipliedColorU8::from_rgba_unchecked(
++                        over(s.red(), d.red()),
++                        over(s.green(), d.green()),
++                        over(s.blue(), d.blue()),
++                        over(s.alpha(), d.alpha()),
++                    );
++                }
++            }
++        }
+     }
+ }
+ 
+diff -ruN '--exclude=Cargo.lock' '--exclude=target' '--exclude=.cargo*' a/third-party/tiny-skia/src/pipeline/blitter.rs b/third-party/tiny-skia/src/pipeline/blitter.rs
+--- a/third-party/tiny-skia/src/pipeline/blitter.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/third-party/tiny-skia/src/pipeline/blitter.rs	2026-12-26 09:44:13.639362863 +0000
+@@ -25,6 +25,71 @@
+     blit_rect_rp: RasterPipeline,
+     blit_mask_rp: RasterPipeline,
+     is_mask: bool,
++    solid: Option<Solid>,
++}
++
++/// A plain colour over the pixmap, blended without the pipeline.
++///
++/// Thin lines and the edges of shapes are drawn one or two pixels at a time, and for so few pixels the pipeline costs
++/// far more than the blending. The results are the same to the last bit: these are the formulas of `lowp.rs`, two
++/// channels at a time.
++///
++/// Added by the Argos project.
++#[derive(Clone, Copy)]
++struct Solid {
++    /// Red and blue, and green and alpha, each in the low byte of 16 bits.
++    rb: u32,
++    ga: u32,
++    /// Blended with the pixmap (`SourceOver`), not put in its place (`Source`).
++    over: bool,
++}
++
++const LOW_BYTES: u32 = 0x00FF_00FF;
++
++/// `lowp::div255` for two channels. The sum fits in 16 bits: at most 255 * 255 + 255.
++#[inline(always)]
++fn div255_x2(v: u32) -> u32 {
++    ((v + LOW_BYTES) >> 8) & LOW_BYTES
++}
++
++impl Solid {
++    fn new(rgba: [u16; 4], over: bool) -> Self {
++        let [r, g, b, a] = rgba.map(u32::from);
++        Solid {
++            rb: r | b << 16,
++            ga: g | a << 16,
++            over,
++        }
++    }
++
++    /// What `coverage` out of 255 of this colour adds to a pixel, and how much of the pixel stays.
++    #[inline(always)]
++    fn scaled(self, coverage: u32) -> (u32, u32, u32) {
++        if self.over {
++            let rb = div255_x2(self.rb * coverage);
++            let ga = div255_x2(self.ga * coverage);
++            (rb, ga, 255 - (ga >> 16))
++        } else {
++            (self.rb * coverage, self.ga * coverage, 255 - coverage)
++        }
++    }
++
++    #[inline(always)]
++    fn blend(self, pixels: &mut [PremultipliedColorU8], coverage: u32) {
++        let (rb, ga, keep) = self.scaled(coverage);
++        for pixel in pixels {
++            let d = u32::from_le_bytes([pixel.red(), pixel.green(), pixel.blue(), pixel.alpha()]);
++            let d_rb = (d & LOW_BYTES) * keep;
++            let d_ga = ((d >> 8) & LOW_BYTES) * keep;
++            let (rb, ga) = if self.over {
++                (rb + div255_x2(d_rb), ga + div255_x2(d_ga))
++            } else {
++                (div255_x2(d_rb + rb), div255_x2(d_ga + ga))
++            };
++            let [r, g, b, a] = (rb & LOW_BYTES | (ga & LOW_BYTES) << 8).to_le_bytes();
++            *pixel = PremultipliedColorU8::from_rgba_unchecked(r, g, b, a);
++        }
++    }
+ }
+ 
+ impl<'a, 'b: 'a> RasterPipelineBlitter<'a, 'b> {
+@@ -166,6 +231,23 @@
+             p.compile()
+         };
+ 
++        let solid = match (&paint.shader, blend_mode) {
++            (Shader::SolidColor(color), BlendMode::Source | BlendMode::SourceOver)
++                if mask.is_none() && !paint.force_hq_pipeline =>
++            {
++                let c = color.premultiply();
++                let to_u16 = |v: f32| (v * 255.0 + 0.5) as u16;
++                let rgba = [
++                    to_u16(c.red()),
++                    to_u16(c.green()),
++                    to_u16(c.blue()),
++                    to_u16(c.alpha()),
++                ];
++                Some(Solid::new(rgba, blend_mode == BlendMode::SourceOver))
++            }
++            _ => None,
++        };
++
+         let pixmap_src = match paint.shader {
+             Shader::Pattern(ref patt) => patt.pixmap,
+             // Just a dummy one.
+@@ -181,6 +263,7 @@
+             blit_rect_rp,
+             blit_mask_rp,
+             is_mask: false,
++            solid,
+         })
+     }
+ 
+@@ -223,10 +306,20 @@
+             blit_rect_rp,
+             blit_mask_rp,
+             is_mask: true,
++            solid: None,
+         })
+     }
+ }
+ 
++impl RasterPipelineBlitter<'_, '_> {
++    /// Blends `width` pixels of a row. The caller has checked that the colour is plain.
++    #[inline(always)]
++    fn blend_solid(&mut self, solid: Solid, x: u32, y: u32, width: usize, alpha: AlphaU8) {
++        let start = self.pixmap.offset(x as usize, y as usize);
++        solid.blend(&mut self.pixmap.pixels_mut()[start..start + width], u32::from(alpha));
++    }
++}
++
+ impl Blitter for RasterPipelineBlitter<'_, '_> {
+     fn blit_h(&mut self, x: u32, y: u32, width: LengthU32) {
+         let r = ScreenIntRect::from_xywh_safe(x, y, width, LENGTH_U32_ONE);
+@@ -247,6 +340,11 @@
+                 ALPHA_U8_OPAQUE => {
+                     self.blit_h(x, y, width);
+                 }
++                alpha if self.solid.is_some() => {
++                    if let Some(solid) = self.solid {
++                        self.blend_solid(solid, x, y, width.get() as usize, alpha);
++                    }
++                }
+                 alpha => {
+                     self.blit_anti_h_rp.ctx.current_coverage = alpha as f32 * (1.0 / 255.0);
+ 
+@@ -269,6 +367,13 @@
+     }
+ 
+     fn blit_v(&mut self, x: u32, y: u32, height: LengthU32, alpha: AlphaU8) {
++        if let Some(solid) = self.solid {
++            for y in y..y + height.get() {
++                self.blend_solid(solid, x, y, 1, alpha);
++            }
++            return;
++        }
++
+         let bounds = ScreenIntRect::from_xywh_safe(x, y, LENGTH_U32_ONE, height);
+ 
+         let mask = Mask {
+@@ -281,6 +386,12 @@
+     }
+ 
+     fn blit_anti_h2(&mut self, x: u32, y: u32, alpha0: AlphaU8, alpha1: AlphaU8) {
++        if let Some(solid) = self.solid {
++            self.blend_solid(solid, x, y, 1, alpha0);
++            self.blend_solid(solid, x + 1, y, 1, alpha1);
++            return;
++        }
++
+         let bounds = ScreenIntRect::from_xywh(x, y, 2, 1).unwrap();
+ 
+         let mask = Mask {
+@@ -293,6 +404,12 @@
+     }
+ 
+     fn blit_anti_v2(&mut self, x: u32, y: u32, alpha0: AlphaU8, alpha1: AlphaU8) {
++        if let Some(solid) = self.solid {
++            self.blend_solid(solid, x, y, 1, alpha0);
++            self.blend_solid(solid, x, y + 1, 1, alpha1);
++            return;
++        }
++
+         let bounds = ScreenIntRect::from_xywh(x, y, 1, 2).unwrap();
+ 
+         let mask = Mask {
+diff -ruN '--exclude=Cargo.lock' '--exclude=target' '--exclude=.cargo*' a/third-party/tiny-skia/src/scan/active.rs b/third-party/tiny-skia/src/scan/active.rs
+--- a/third-party/tiny-skia/src/scan/active.rs	1970-01-01 00:00:00.000000000 +0000
++++ b/third-party/tiny-skia/src/scan/active.rs	2026-12-26 09:44:13.639362863 +0000
+@@ -0,0 +1,270 @@
++// Added by the Argos project; not part of the original tiny-skia. See ARGOS-CHANGES.md.
++//
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++//! Antialiased filling without a sorted edge list.
++//!
++//! `walk_edges` in `path.rs` keeps the edges that cross a scanline sorted by x in a linked list. The outline of a
++//! stroked data line has thousands of edges that cross each other all the time, so nearly all of its time goes into
++//! moving edges in that list. Here the edges stay unsorted: each one adds its winding to a slot of the row, and one
++//! pass over the slots that were touched gives the same spans, in order.
++
++use alloc::vec;
++use alloc::vec::Vec;
++use core::num::NonZeroU16;
++
++use crate::blitter::Blitter;
++use crate::color::AlphaU8;
++use crate::edge::Edge;
++use crate::fixed_point::{fdot16, FDot16};
++use crate::geom::ScreenIntRect;
++use crate::{alpha_runs::AlphaRun, FillRule};
++
++/// Each pixel has 4x4 samples, as in `path_aa.rs`.
++const SHIFT: u32 = 2;
++const SCALE: u32 = 1 << SHIFT;
++const MASK: u32 = SCALE - 1;
++
++/// An edge that crosses the current row of samples.
++struct Active {
++    x: FDot16,
++    dx: FDot16,
++    last_y: i32,
++    winding: i32,
++    /// Index into `edges`, for curves that go on with another segment.
++    edge: u32,
++}
++
++/// One bit per slot, so that a pass over a row only visits the slots in use.
++struct Slots {
++    values: Vec<i32>,
++    used: Vec<u64>,
++    lo: usize,
++    hi: usize,
++}
++
++impl Slots {
++    fn new(len: usize) -> Self {
++        Slots {
++            values: vec![0; len],
++            used: vec![0; len / 64 + 1],
++            lo: usize::MAX,
++            hi: 0,
++        }
++    }
++
++    #[inline(always)]
++    fn add(&mut self, i: usize, value: i32) {
++        self.values[i] += value;
++        let word = i / 64;
++        self.used[word] |= 1 << (i % 64);
++        self.lo = self.lo.min(word);
++        self.hi = self.hi.max(word);
++    }
++
++    /// Calls `f` with every slot in use, from left to right, and empties them.
++    #[inline(always)]
++    fn drain(&mut self, mut f: impl FnMut(usize, i32)) {
++        if self.lo > self.hi {
++            return;
++        }
++
++        for word in self.lo..=self.hi {
++            let mut bits = core::mem::take(&mut self.used[word]);
++            while bits != 0 {
++                let i = word * 64 + bits.trailing_zeros() as usize;
++                bits &= bits - 1;
++                f(i, core::mem::take(&mut self.values[i]));
++            }
++        }
++
++        self.lo = usize::MAX;
++        self.hi = 0;
++    }
++}
++
++/// Fills `edges`, which are in sample coordinates, inside `area`, which is in pixels.
++///
++/// Every edge must start at or below the top of `area`.
++pub fn fill_edges(
++    edges: &mut [Edge],
++    fill_rule: FillRule,
++    area: &ScreenIntRect,
++    blitter: &mut dyn Blitter,
++) {
++    let width = area.width() as usize;
++    let left = (area.left() << SHIFT) as i32;
++    let right = (area.width() << SHIFT) as i32;
++    let stop_y = (area.bottom() << SHIFT) as i32;
++    let winding_mask = if fill_rule == FillRule::EvenOdd { 1 } else { -1 };
++
++    // Only the order of the start rows matters, and edges are large, so sort indices.
++    let mut order: Vec<(i32, u32)> = edges
++        .iter()
++        .enumerate()
++        .map(|(i, e)| (e.first_y, i as u32))
++        .collect();
++    order.sort_unstable();
++    let mut waiting = order.into_iter().peekable();
++
++    let mut active: Vec<Active> = Vec::new();
++    // Change of the winding number at each sample of the current row.
++    let mut crossings = Slots::new(right as usize + 1);
++    // Change of the coverage at each pixel of the current row of pixels, in 1/256.
++    let mut coverage = Slots::new(width + 2);
++    let mut runs: Vec<AlphaRun> = vec![None; width + 1];
++    let mut alpha: Vec<AlphaU8> = vec![0; width + 1];
++
++    let mut y = match waiting.peek() {
++        Some(&(first_y, _)) => first_y,
++        None => return,
++    };
++    while y < stop_y {
++        while let Some(&(first_y, edge)) = waiting.peek() {
++            if first_y > y {
++                break;
++            }
++            waiting.next();
++            let line = edges[edge as usize].as_line();
++            active.push(Active {
++                x: line.x,
++                dx: line.dx,
++                last_y: line.last_y,
++                winding: i32::from(line.winding),
++                edge,
++            });
++        }
++
++        let mut i = 0;
++        while i < active.len() {
++            let e = &mut active[i];
++            let x = (fdot16::round_to_i32(e.x) - left).clamp(0, right);
++            crossings.add(x as usize, e.winding);
++            if e.last_y != y {
++                e.x = e.x.wrapping_add(e.dx);
++                i += 1;
++                continue;
++            }
++
++            let goes_on = match &mut edges[e.edge as usize] {
++                Edge::Line(_) => false,
++                Edge::Quadratic(quad) => quad.curve_count > 0 && quad.update(),
++                Edge::Cubic(cubic) => cubic.curve_count < 0 && cubic.update(),
++            };
++            if goes_on {
++                let line = edges[e.edge as usize].as_line();
++                e.x = line.x;
++                e.dx = line.dx;
++                e.last_y = line.last_y;
++                i += 1;
++            } else {
++                active.swap_remove(i);
++            }
++        }
++
++        // A full pixel in all four rows is 64 + 64 + 64 + 63 = 255, as in `path_aa.rs`.
++        let full = if y as u32 & MASK == MASK { 63 } else { 64 };
++        let mut winding = 0;
++        let mut start = 0;
++        crossings.drain(|x, change| {
++            let was_inside = winding & winding_mask != 0;
++            winding += change;
++            let is_inside = winding & winding_mask != 0;
++            if is_inside && !was_inside {
++                start = x as u32;
++            } else if was_inside && !is_inside {
++                add_span(&mut coverage, start, x as u32, full);
++            }
++        });
++        if winding & winding_mask != 0 && start < right as u32 {
++            // The right edge was culled away.
++            add_span(&mut coverage, start, right as u32, full);
++        }
++
++        y += 1;
++        if y as u32 & MASK == 0 || y == stop_y {
++            blit_row(
++                &mut coverage,
++                &mut runs,
++                &mut alpha,
++                area,
++                ((y - 1) as u32) >> SHIFT,
++                blitter,
++            );
++        }
++
++        if active.is_empty() && y as u32 & MASK == 0 {
++            // Nothing until the next edge starts.
++            match waiting.peek() {
++                Some(&(first_y, _)) => y = y.max(first_y),
++                None => break,
++            }
++        }
++    }
++}
++
++/// Adds one row of samples from `start` up to `stop` to the coverage of its pixels.
++#[inline(always)]
++fn add_span(coverage: &mut Slots, start: u32, stop: u32, full: i32) {
++    let first = (start >> SHIFT) as usize;
++    let last = (stop >> SHIFT) as usize;
++    let partial = |samples: u32| (samples << (8 - 2 * SHIFT)) as i32;
++    if first == last {
++        let a = partial(stop - start);
++        coverage.add(first, a);
++        coverage.add(first + 1, -a);
++        return;
++    }
++
++    let mut from = first;
++    if start & MASK != 0 {
++        let a = partial(SCALE - (start & MASK));
++        coverage.add(first, a);
++        coverage.add(first + 1, -a);
++        from += 1;
++    }
++    if from < last {
++        coverage.add(from, full);
++        coverage.add(last, -full);
++    }
++    if stop & MASK != 0 {
++        let a = partial(stop & MASK);
++        coverage.add(last, a);
++        coverage.add(last + 1, -a);
++    }
++}
++
++/// Turns the coverage of a row of pixels into runs of equal alpha and draws them.
++fn blit_row(
++    coverage: &mut Slots,
++    runs: &mut [AlphaRun],
++    alpha: &mut [AlphaU8],
++    area: &ScreenIntRect,
++    y: u32,
++    blitter: &mut dyn Blitter,
++) {
++    let width = area.width() as usize;
++    let mut first = None;
++    let mut at = 0;
++    let mut sum = 0;
++    coverage.drain(|x, change| {
++        if change == 0 || x > width {
++            return;
++        }
++        match first {
++            None => first = Some(x),
++            Some(_) => {
++                runs[at] = NonZeroU16::new((x - at) as u16);
++                alpha[at] = sum.min(255) as AlphaU8;
++            }
++        }
++        at = x;
++        sum += change;
++    });
++
++    if let Some(first) = first {
++        runs[at] = None;
++        blitter.blit_anti_h(area.left() + first as u32, y, &mut alpha[first..], &mut runs[first..]);
++    }
++}
+diff -ruN '--exclude=Cargo.lock' '--exclude=target' '--exclude=.cargo*' a/third-party/tiny-skia/src/scan/mod.rs b/third-party/tiny-skia/src/scan/mod.rs
+--- a/third-party/tiny-skia/src/scan/mod.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/third-party/tiny-skia/src/scan/mod.rs	2026-12-26 09:44:13.639362863 +0000
+@@ -4,6 +4,7 @@
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
++mod active;
+ pub mod hairline;
+ pub mod hairline_aa;
+ pub mod path;
+diff -ruN '--exclude=Cargo.lock' '--exclude=target' '--exclude=.cargo*' a/third-party/tiny-skia/src/scan/path_aa.rs b/third-party/tiny-skia/src/scan/path_aa.rs
+--- a/third-party/tiny-skia/src/scan/path_aa.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/third-party/tiny-skia/src/scan/path_aa.rs	2026-12-26 09:44:13.639362863 +0000
+@@ -11,6 +11,7 @@
+ use crate::alpha_runs::AlphaRuns;
+ use crate::blitter::Blitter;
+ use crate::color::AlphaU8;
++use crate::edge_builder::{BasicEdgeBuilder, ShiftedIntRect};
+ use crate::geom::{IntRectExt, ScreenIntRect};
+ use crate::math::left_shift;
+ 
+@@ -103,6 +104,10 @@
+ ) {
+     // TODO: MaskSuperBlitter
+ 
++    if fill_unsorted(path, fill_rule, bounds, clip, blitter) {
++        return;
++    }
++
+     // TODO: 15% slower than skia, find out why
+     let mut blitter = match SuperBlitter::new(bounds, clip, blitter) {
+         Some(v) => v,
+@@ -129,6 +134,53 @@
+     );
+ }
+ 
++/// Paths with fewer segments than this keep the original walk over sorted edges: it is as fast for them, and its
++/// rounding stays exactly as it was.
++const MIN_UNSORTED_SEGMENTS: usize = 64;
++
++/// Fills a path of many segments with `active::fill_edges`. Returns false when the path is not one for it.
++///
++/// Added by the Argos project.
++fn fill_unsorted(
++    path: &Path,
++    fill_rule: FillRule,
++    bounds: &IntRect,
++    clip: &ScreenIntRect,
++    blitter: &mut dyn Blitter,
++) -> bool {
++    if path.verbs().len() < MIN_UNSORTED_SEGMENTS {
++        return false;
++    }
++
++    let area = match bounds
++        .intersect(&clip.to_int_rect())
++        .and_then(|r| r.to_screen_int_rect())
++    {
++        Some(v) => v,
++        None => return true, // clipped out, nothing to draw
++    };
++    let shifted_clip = match ShiftedIntRect::new(clip, SHIFT as i32) {
++        Some(v) => v,
++        None => return true,
++    };
++    let contained = bounds
++        .to_screen_int_rect()
++        .map_or(false, |bounds| clip.contains(&bounds));
++    let edge_clip = if contained { None } else { Some(&shifted_clip) };
++    let mut edges = match BasicEdgeBuilder::build_edges(path, edge_clip, SHIFT as i32) {
++        Some(v) => v,
++        None => return true, // no edges to draw
++    };
++
++    let top = (area.top() << SHIFT) as i32;
++    if edges.iter().any(|edge| edge.first_y < top) {
++        return false;
++    }
++
++    super::active::fill_edges(&mut edges, fill_rule, &area, blitter);
++    true
++}
++
+ struct BaseSuperBlitter<'a> {
+     real_blitter: &'a mut dyn Blitter,
+ 
+diff -ruN '--exclude=Cargo.lock' '--exclude=target' '--exclude=.cargo*' a/third-party/tiny-skia/tests/README.md b/third-party/tiny-skia/tests/README.md
+--- a/third-party/tiny-skia/tests/README.md	2006-07-24 01:21:28.000000000 +0000
++++ b/third-party/tiny-skia/tests/README.md	1970-01-01 00:00:00.000000000 +0000
+@@ -1 +0,0 @@
+-Tests that start with `skia_` are ports of the Skia tests.
+Binary files a/third-party/tiny-skia/tests/images/canvas/draw-pixmap-opacity.png and b/third-party/tiny-skia/tests/images/canvas/draw-pixmap-opacity.png differ
+Binary files a/third-party/tiny-skia/tests/images/canvas/draw-pixmap-ts.png and b/third-party/tiny-skia/tests/images/canvas/draw-pixmap-ts.png differ
+Binary files a/third-party/tiny-skia/tests/images/canvas/draw-pixmap.png and b/third-party/tiny-skia/tests/images/canvas/draw-pixmap.png differ
+Binary files a/third-party/tiny-skia/tests/images/canvas/fill-rect.png and b/third-party/tiny-skia/tests/images/canvas/fill-rect.png differ
+Binary files a/third-party/tiny-skia/tests/images/dash/closed.png and b/third-party/tiny-skia/tests/images/dash/closed.png differ
+Binary files a/third-party/tiny-skia/tests/images/dash/complex.png and b/third-party/tiny-skia/tests/images/dash/complex.png differ
+Binary files a/third-party/tiny-skia/tests/images/dash/cubic.png and b/third-party/tiny-skia/tests/images/dash/cubic.png differ
+Binary files a/third-party/tiny-skia/tests/images/dash/hairline.png and b/third-party/tiny-skia/tests/images/dash/hairline.png differ
+Binary files a/third-party/tiny-skia/tests/images/dash/line.png and b/third-party/tiny-skia/tests/images/dash/line.png differ
+Binary files a/third-party/tiny-skia/tests/images/dash/multi_subpaths.png and b/third-party/tiny-skia/tests/images/dash/multi_subpaths.png differ
+Binary files a/third-party/tiny-skia/tests/images/dash/quad.png and b/third-party/tiny-skia/tests/images/dash/quad.png differ
+Binary files a/third-party/tiny-skia/tests/images/fill/clear-aa.png and b/third-party/tiny-skia/tests/images/fill/clear-aa.png differ
+Binary files a/third-party/tiny-skia/tests/images/fill/clip-cubic-1.png and b/third-party/tiny-skia/tests/images/fill/clip-cubic-1.png differ
+Binary files a/third-party/tiny-skia/tests/images/fill/clip-cubic-2.png and b/third-party/tiny-skia/tests/images/fill/clip-cubic-2.png differ
+Binary files a/third-party/tiny-skia/tests/images/fill/clip-line-1.png and b/third-party/tiny-skia/tests/images/fill/clip-line-1.png differ
+Binary files a/third-party/tiny-skia/tests/images/fill/clip-line-2.png and b/third-party/tiny-skia/tests/images/fill/clip-line-2.png differ
+Binary files a/third-party/tiny-skia/tests/images/fill/clip-quad.png and b/third-party/tiny-skia/tests/images/fill/clip-quad.png differ
+Binary files a/third-party/tiny-skia/tests/images/fill/cubic.png and b/third-party/tiny-skia/tests/images/fill/cubic.png differ
+Binary files a/third-party/tiny-skia/tests/images/fill/empty.png and b/third-party/tiny-skia/tests/images/fill/empty.png differ
+Binary files a/third-party/tiny-skia/tests/images/fill/even-odd-star.png and b/third-party/tiny-skia/tests/images/fill/even-odd-star.png differ
+Binary files a/third-party/tiny-skia/tests/images/fill/float-rect-aa-highp.png and b/third-party/tiny-skia/tests/images/fill/float-rect-aa-highp.png differ
+Binary files a/third-party/tiny-skia/tests/images/fill/float-rect-aa.png and b/third-party/tiny-skia/tests/images/fill/float-rect-aa.png differ
+Binary files a/third-party/tiny-skia/tests/images/fill/float-rect-clip-bottom-right-aa.png and b/third-party/tiny-skia/tests/images/fill/float-rect-clip-bottom-right-aa.png differ
+Binary files a/third-party/tiny-skia/tests/images/fill/float-rect-clip-top-left-aa.png and b/third-party/tiny-skia/tests/images/fill/float-rect-clip-top-left-aa.png differ
+Binary files a/third-party/tiny-skia/tests/images/fill/float-rect-clip-top-right-aa.png and b/third-party/tiny-skia/tests/images/fill/float-rect-clip-top-right-aa.png differ
+Binary files a/third-party/tiny-skia/tests/images/fill/float-rect.png and b/third-party/tiny-skia/tests/images/fill/float-rect.png differ
+Binary files a/third-party/tiny-skia/tests/images/fill/int-rect-aa.png and b/third-party/tiny-skia/tests/images/fill/int-rect-aa.png differ
+Binary files a/third-party/tiny-skia/tests/images/fill/int-rect-with-ts-clip-right.png and b/third-party/tiny-skia/tests/images/fill/int-rect-with-ts-clip-right.png differ
+Binary files a/third-party/tiny-skia/tests/images/fill/int-rect.png and b/third-party/tiny-skia/tests/images/fill/int-rect.png differ
+Binary files a/third-party/tiny-skia/tests/images/fill/memset2d-2.png and b/third-party/tiny-skia/tests/images/fill/memset2d-2.png differ
+Binary files a/third-party/tiny-skia/tests/images/fill/memset2d.png and b/third-party/tiny-skia/tests/images/fill/memset2d.png differ
+Binary files a/third-party/tiny-skia/tests/images/fill/polygon.png and b/third-party/tiny-skia/tests/images/fill/polygon.png differ
+Binary files a/third-party/tiny-skia/tests/images/fill/quad.png and b/third-party/tiny-skia/tests/images/fill/quad.png differ
+Binary files a/third-party/tiny-skia/tests/images/fill/star-aa.png and b/third-party/tiny-skia/tests/images/fill/star-aa.png differ
+Binary files a/third-party/tiny-skia/tests/images/fill/vertical-lines-merging-bug.png and b/third-party/tiny-skia/tests/images/fill/vertical-lines-merging-bug.png differ
+Binary files a/third-party/tiny-skia/tests/images/fill/winding-star.png and b/third-party/tiny-skia/tests/images/fill/winding-star.png differ
+Binary files a/third-party/tiny-skia/tests/images/gradients/conical-greater-radial.png and b/third-party/tiny-skia/tests/images/gradients/conical-greater-radial.png differ
+Binary files a/third-party/tiny-skia/tests/images/gradients/focal-on-circle-radial.png and b/third-party/tiny-skia/tests/images/gradients/focal-on-circle-radial.png differ
+Binary files a/third-party/tiny-skia/tests/images/gradients/global-opacity.png and b/third-party/tiny-skia/tests/images/gradients/global-opacity.png differ
+Binary files a/third-party/tiny-skia/tests/images/gradients/simple-radial-hq.png and b/third-party/tiny-skia/tests/images/gradients/simple-radial-hq.png differ
+Binary files a/third-party/tiny-skia/tests/images/gradients/simple-radial-lq.png and b/third-party/tiny-skia/tests/images/gradients/simple-radial-lq.png differ
+Binary files a/third-party/tiny-skia/tests/images/gradients/simple-radial-with-ts-hq.png and b/third-party/tiny-skia/tests/images/gradients/simple-radial-with-ts-hq.png differ
+Binary files a/third-party/tiny-skia/tests/images/gradients/three-stops-evenly-spaced-hq.png and b/third-party/tiny-skia/tests/images/gradients/three-stops-evenly-spaced-hq.png differ
+Binary files a/third-party/tiny-skia/tests/images/gradients/three-stops-evenly-spaced-lq.png and b/third-party/tiny-skia/tests/images/gradients/three-stops-evenly-spaced-lq.png differ
+Binary files a/third-party/tiny-skia/tests/images/gradients/two-stops-linear-pad-hq.png and b/third-party/tiny-skia/tests/images/gradients/two-stops-linear-pad-hq.png differ
+Binary files a/third-party/tiny-skia/tests/images/gradients/two-stops-linear-pad-lq.png and b/third-party/tiny-skia/tests/images/gradients/two-stops-linear-pad-lq.png differ
+Binary files a/third-party/tiny-skia/tests/images/gradients/two-stops-linear-reflect-hq.png and b/third-party/tiny-skia/tests/images/gradients/two-stops-linear-reflect-hq.png differ
+Binary files a/third-party/tiny-skia/tests/images/gradients/two-stops-linear-reflect-lq.png and b/third-party/tiny-skia/tests/images/gradients/two-stops-linear-reflect-lq.png differ
+Binary files a/third-party/tiny-skia/tests/images/gradients/two-stops-linear-repeat-hq.png and b/third-party/tiny-skia/tests/images/gradients/two-stops-linear-repeat-hq.png differ
+Binary files a/third-party/tiny-skia/tests/images/gradients/two-stops-linear-repeat-lq.png and b/third-party/tiny-skia/tests/images/gradients/two-stops-linear-repeat-lq.png differ
+Binary files a/third-party/tiny-skia/tests/images/gradients/two-stops-unevenly-spaced-hq.png and b/third-party/tiny-skia/tests/images/gradients/two-stops-unevenly-spaced-hq.png differ
+Binary files a/third-party/tiny-skia/tests/images/gradients/two-stops-unevenly-spaced-lq.png and b/third-party/tiny-skia/tests/images/gradients/two-stops-unevenly-spaced-lq.png differ
+Binary files a/third-party/tiny-skia/tests/images/gradients/well-behaved-radial.png and b/third-party/tiny-skia/tests/images/gradients/well-behaved-radial.png differ
+Binary files a/third-party/tiny-skia/tests/images/hairline/chop-cubic-01.png and b/third-party/tiny-skia/tests/images/hairline/chop-cubic-01.png differ
+Binary files a/third-party/tiny-skia/tests/images/hairline/clip-cubic-00.png and b/third-party/tiny-skia/tests/images/hairline/clip-cubic-00.png differ
+Binary files a/third-party/tiny-skia/tests/images/hairline/clip-cubic-05-aa.png and b/third-party/tiny-skia/tests/images/hairline/clip-cubic-05-aa.png differ
+Binary files a/third-party/tiny-skia/tests/images/hairline/clip-hline-bottom-aa.png and b/third-party/tiny-skia/tests/images/hairline/clip-hline-bottom-aa.png differ
+Binary files a/third-party/tiny-skia/tests/images/hairline/clip-hline-top-aa.png and b/third-party/tiny-skia/tests/images/hairline/clip-hline-top-aa.png differ
+Binary files a/third-party/tiny-skia/tests/images/hairline/clip-line-00-v2.png and b/third-party/tiny-skia/tests/images/hairline/clip-line-00-v2.png differ
+Binary files a/third-party/tiny-skia/tests/images/hairline/clip-line-00.png and b/third-party/tiny-skia/tests/images/hairline/clip-line-00.png differ
+Binary files a/third-party/tiny-skia/tests/images/hairline/clip-line-05-aa.png and b/third-party/tiny-skia/tests/images/hairline/clip-line-05-aa.png differ
+Binary files a/third-party/tiny-skia/tests/images/hairline/clip-vline-left-aa.png and b/third-party/tiny-skia/tests/images/hairline/clip-vline-left-aa.png differ
+Binary files a/third-party/tiny-skia/tests/images/hairline/clip-vline-right-aa.png and b/third-party/tiny-skia/tests/images/hairline/clip-vline-right-aa.png differ
+Binary files a/third-party/tiny-skia/tests/images/hairline/clipped-circle-aa.png and b/third-party/tiny-skia/tests/images/hairline/clipped-circle-aa.png differ
+Binary files a/third-party/tiny-skia/tests/images/hairline/cubic-width-00-aa.png and b/third-party/tiny-skia/tests/images/hairline/cubic-width-00-aa.png differ
+Binary files a/third-party/tiny-skia/tests/images/hairline/cubic-width-00-round.png and b/third-party/tiny-skia/tests/images/hairline/cubic-width-00-round.png differ
+Binary files a/third-party/tiny-skia/tests/images/hairline/cubic-width-00.png and b/third-party/tiny-skia/tests/images/hairline/cubic-width-00.png differ
+Binary files a/third-party/tiny-skia/tests/images/hairline/cubic-width-05-aa-round.png and b/third-party/tiny-skia/tests/images/hairline/cubic-width-05-aa-round.png differ
+Binary files a/third-party/tiny-skia/tests/images/hairline/cubic-width-05-aa.png and b/third-party/tiny-skia/tests/images/hairline/cubic-width-05-aa.png differ
+Binary files a/third-party/tiny-skia/tests/images/hairline/cubic-width-10-aa.png and b/third-party/tiny-skia/tests/images/hairline/cubic-width-10-aa.png differ
+Binary files a/third-party/tiny-skia/tests/images/hairline/hline-05-aa-round.png and b/third-party/tiny-skia/tests/images/hairline/hline-05-aa-round.png differ
+Binary files a/third-party/tiny-skia/tests/images/hairline/hline-05-aa.png and b/third-party/tiny-skia/tests/images/hairline/hline-05-aa.png differ
+Binary files a/third-party/tiny-skia/tests/images/hairline/hline-05.png and b/third-party/tiny-skia/tests/images/hairline/hline-05.png differ
+Binary files a/third-party/tiny-skia/tests/images/hairline/horish-05-aa.png and b/third-party/tiny-skia/tests/images/hairline/horish-05-aa.png differ
+Binary files a/third-party/tiny-skia/tests/images/hairline/quad-width-00.png and b/third-party/tiny-skia/tests/images/hairline/quad-width-00.png differ
+Binary files a/third-party/tiny-skia/tests/images/hairline/quad-width-05-aa-round.png and b/third-party/tiny-skia/tests/images/hairline/quad-width-05-aa-round.png differ
+Binary files a/third-party/tiny-skia/tests/images/hairline/quad-width-05-aa.png and b/third-party/tiny-skia/tests/images/hairline/quad-width-05-aa.png differ
+Binary files a/third-party/tiny-skia/tests/images/hairline/vertish-05-aa.png and b/third-party/tiny-skia/tests/images/hairline/vertish-05-aa.png differ
+Binary files a/third-party/tiny-skia/tests/images/hairline/vline-05-aa-round.png and b/third-party/tiny-skia/tests/images/hairline/vline-05-aa-round.png differ
+Binary files a/third-party/tiny-skia/tests/images/hairline/vline-05-aa.png and b/third-party/tiny-skia/tests/images/hairline/vline-05-aa.png differ
+Binary files a/third-party/tiny-skia/tests/images/hairline/vline-05.png and b/third-party/tiny-skia/tests/images/hairline/vline-05.png differ
+Binary files a/third-party/tiny-skia/tests/images/mask/apply-mask.png and b/third-party/tiny-skia/tests/images/mask/apply-mask.png differ
+Binary files a/third-party/tiny-skia/tests/images/mask/circle-bottom-right-aa.png and b/third-party/tiny-skia/tests/images/mask/circle-bottom-right-aa.png differ
+Binary files a/third-party/tiny-skia/tests/images/mask/ignore-memset.png and b/third-party/tiny-skia/tests/images/mask/ignore-memset.png differ
+Binary files a/third-party/tiny-skia/tests/images/mask/ignore-source.png and b/third-party/tiny-skia/tests/images/mask/ignore-source.png differ
+Binary files a/third-party/tiny-skia/tests/images/mask/intersect-aa.png and b/third-party/tiny-skia/tests/images/mask/intersect-aa.png differ
+Binary files a/third-party/tiny-skia/tests/images/mask/mask-from-alpha.png and b/third-party/tiny-skia/tests/images/mask/mask-from-alpha.png differ
+Binary files a/third-party/tiny-skia/tests/images/mask/mask-from-luma.png and b/third-party/tiny-skia/tests/images/mask/mask-from-luma.png differ
+Binary files a/third-party/tiny-skia/tests/images/mask/rect-aa.png and b/third-party/tiny-skia/tests/images/mask/rect-aa.png differ
+Binary files a/third-party/tiny-skia/tests/images/mask/rect-ts.png and b/third-party/tiny-skia/tests/images/mask/rect-ts.png differ
+Binary files a/third-party/tiny-skia/tests/images/mask/rect.png and b/third-party/tiny-skia/tests/images/mask/rect.png differ
+Binary files a/third-party/tiny-skia/tests/images/mask/skip-dest.png and b/third-party/tiny-skia/tests/images/mask/skip-dest.png differ
+Binary files a/third-party/tiny-skia/tests/images/mask/stroke.png and b/third-party/tiny-skia/tests/images/mask/stroke.png differ
+Binary files a/third-party/tiny-skia/tests/images/pattern/filter-bicubic.png and b/third-party/tiny-skia/tests/images/pattern/filter-bicubic.png differ
+Binary files a/third-party/tiny-skia/tests/images/pattern/filter-bilinear.png and b/third-party/tiny-skia/tests/images/pattern/filter-bilinear.png differ
+Binary files a/third-party/tiny-skia/tests/images/pattern/filter-nearest-no-ts.png and b/third-party/tiny-skia/tests/images/pattern/filter-nearest-no-ts.png differ
+Binary files a/third-party/tiny-skia/tests/images/pattern/filter-nearest.png and b/third-party/tiny-skia/tests/images/pattern/filter-nearest.png differ
+Binary files a/third-party/tiny-skia/tests/images/pattern/pad-bicubic.png and b/third-party/tiny-skia/tests/images/pattern/pad-bicubic.png differ
+Binary files a/third-party/tiny-skia/tests/images/pattern/pad-nearest.png and b/third-party/tiny-skia/tests/images/pattern/pad-nearest.png differ
+Binary files a/third-party/tiny-skia/tests/images/pattern/reflect-bicubic.png and b/third-party/tiny-skia/tests/images/pattern/reflect-bicubic.png differ
+Binary files a/third-party/tiny-skia/tests/images/pattern/reflect-nearest.png and b/third-party/tiny-skia/tests/images/pattern/reflect-nearest.png differ
+Binary files a/third-party/tiny-skia/tests/images/pattern/repeat-bicubic.png and b/third-party/tiny-skia/tests/images/pattern/repeat-bicubic.png differ
+Binary files a/third-party/tiny-skia/tests/images/pattern/repeat-nearest.png and b/third-party/tiny-skia/tests/images/pattern/repeat-nearest.png differ
+Binary files a/third-party/tiny-skia/tests/images/pixmap/clone-rect-1.png and b/third-party/tiny-skia/tests/images/pixmap/clone-rect-1.png differ
+Binary files a/third-party/tiny-skia/tests/images/pixmap/clone-rect-2.png and b/third-party/tiny-skia/tests/images/pixmap/clone-rect-2.png differ
+Binary files a/third-party/tiny-skia/tests/images/pngs/grayscale-alpha.png and b/third-party/tiny-skia/tests/images/pngs/grayscale-alpha.png differ
+Binary files a/third-party/tiny-skia/tests/images/pngs/grayscale.png and b/third-party/tiny-skia/tests/images/pngs/grayscale.png differ
+Binary files a/third-party/tiny-skia/tests/images/pngs/rgb.png and b/third-party/tiny-skia/tests/images/pngs/rgb.png differ
+Binary files a/third-party/tiny-skia/tests/images/pngs/rgba.png and b/third-party/tiny-skia/tests/images/pngs/rgba.png differ
+Binary files a/third-party/tiny-skia/tests/images/stroke/circle.png and b/third-party/tiny-skia/tests/images/stroke/circle.png differ
+Binary files a/third-party/tiny-skia/tests/images/stroke/round-cap-join.png and b/third-party/tiny-skia/tests/images/stroke/round-cap-join.png differ
+Binary files a/third-party/tiny-skia/tests/images/stroke/round-caps-and-large-scale.png and b/third-party/tiny-skia/tests/images/stroke/round-caps-and-large-scale.png differ
+Binary files a/third-party/tiny-skia/tests/images/stroke/zero-len-subpath-butt-cap.png and b/third-party/tiny-skia/tests/images/stroke/zero-len-subpath-butt-cap.png differ
+Binary files a/third-party/tiny-skia/tests/images/stroke/zero-len-subpath-round-cap.png and b/third-party/tiny-skia/tests/images/stroke/zero-len-subpath-round-cap.png differ
+Binary files a/third-party/tiny-skia/tests/images/stroke/zero-len-subpath-square-cap.png and b/third-party/tiny-skia/tests/images/stroke/zero-len-subpath-square-cap.png differ
+diff -ruN '--exclude=Cargo.lock' '--exclude=target' '--exclude=.cargo*' a/third-party/tiny-skia/tests/integration/dash.rs b/third-party/tiny-skia/tests/integration/dash.rs
+--- a/third-party/tiny-skia/tests/integration/dash.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/third-party/tiny-skia/tests/integration/dash.rs	1970-01-01 00:00:00.000000000 +0000
+@@ -1,170 +0,0 @@
+-use tiny_skia::*;
+-
+-#[test]
+-fn line() {
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(10.0, 20.0);
+-    pb.line_to(90.0, 80.0);
+-    let path = pb.finish().unwrap();
+-
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = false;
+-
+-    let mut stroke = Stroke::default();
+-    stroke.dash = StrokeDash::new(vec![5.0, 10.0], 0.0);
+-    stroke.width = 2.0;
+-
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/dash/line.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn quad() {
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(10.0, 20.0);
+-    pb.quad_to(35.0, 75.0, 90.0, 80.0);
+-    let path = pb.finish().unwrap();
+-
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = false;
+-
+-    let mut stroke = Stroke::default();
+-    stroke.dash = StrokeDash::new(vec![5.0, 10.0], 0.0);
+-    stroke.width = 2.0;
+-
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/dash/quad.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn cubic() {
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(10.0, 20.0);
+-    pb.cubic_to(95.0, 35.0, 0.0, 75.0, 75.0, 90.0);
+-    let path = pb.finish().unwrap();
+-
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = false;
+-
+-    let mut stroke = Stroke::default();
+-    stroke.dash = StrokeDash::new(vec![5.0, 10.0], 0.0);
+-    stroke.width = 2.0;
+-
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/dash/cubic.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn hairline() {
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(10.0, 20.0);
+-    pb.cubic_to(95.0, 35.0, 0.0, 75.0, 75.0, 90.0);
+-    let path = pb.finish().unwrap();
+-
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = true;
+-
+-    let mut stroke = Stroke::default();
+-    stroke.dash = StrokeDash::new(vec![5.0, 10.0], 0.0);
+-    stroke.width = 0.5;
+-
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/dash/hairline.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn complex() {
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(28.7, 23.9);
+-    pb.line_to(177.4, 35.2);
+-    pb.line_to(177.4, 68.0);
+-    pb.line_to(129.7, 68.0);
+-    pb.cubic_to(81.6, 59.3, 41.8, 63.3, 33.4, 115.2);
+-    pb.cubic_to(56.8, 128.7, 77.3, 143.8, 53.3, 183.8);
+-    pb.cubic_to(113.8, 185.7, 91.0, 109.7, 167.3, 111.8);
+-    pb.cubic_to(-56.2, 90.3, 177.3, 68.0, 110.2, 95.5);
+-    let path = pb.finish().unwrap();
+-
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = true;
+-
+-    let mut stroke = Stroke::default();
+-    stroke.dash = StrokeDash::new(vec![10.0, 5.0], 2.0);
+-    stroke.width = 2.0;
+-
+-    let mut pixmap = Pixmap::new(200, 200).unwrap();
+-    pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/dash/complex.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn multi_subpaths() {
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(49.0, 76.0);
+-    pb.cubic_to(22.0, 150.0, 11.0, 213.0, 186.0, 151.0);
+-    pb.cubic_to(194.0, 106.0, 195.0, 64.0, 169.0, 26.0);
+-    pb.move_to(124.0, 41.0);
+-    pb.line_to(162.0, 105.0);
+-    pb.cubic_to(135.0, 175.0, 97.0, 166.0, 53.0, 128.0);
+-    pb.line_to(93.0, 71.0);
+-    pb.move_to(24.0, 52.0);
+-    pb.line_to(108.0, 20.0);
+-    let path = pb.finish().unwrap();
+-
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = true;
+-
+-    let mut stroke = Stroke::default();
+-    stroke.dash = StrokeDash::new(vec![10.0, 5.0], 2.0);
+-    stroke.width = 2.0;
+-
+-    let mut pixmap = Pixmap::new(200, 200).unwrap();
+-    pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/dash/multi_subpaths.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn closed() {
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(22.0, 22.0);
+-    pb.cubic_to(63.0, 16.0, 82.0, 24.0, 84.0, 46.0);
+-    pb.cubic_to(86.0, 73.0, 15.0, 58.0, 16.0, 89.0);
+-    pb.close();
+-    let path = pb.finish().unwrap();
+-
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = true;
+-
+-    let mut stroke = Stroke::default();
+-    stroke.dash = StrokeDash::new(vec![10.0, 5.0], 2.0);
+-    stroke.width = 2.0;
+-
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/dash/closed.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+diff -ruN '--exclude=Cargo.lock' '--exclude=target' '--exclude=.cargo*' a/third-party/tiny-skia/tests/integration/fill.rs b/third-party/tiny-skia/tests/integration/fill.rs
+--- a/third-party/tiny-skia/tests/integration/fill.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/third-party/tiny-skia/tests/integration/fill.rs	1970-01-01 00:00:00.000000000 +0000
+@@ -1,636 +0,0 @@
+-use tiny_skia::*;
+-
+-#[test]
+-fn horizontal_line() {
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = false;
+-
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(10.0, 10.0);
+-    pb.line_to(90.0, 10.0);
+-    let path = pb.finish().unwrap();
+-
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/fill/empty.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn vertical_line() {
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = false;
+-
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(10.0, 10.0);
+-    pb.line_to(10.0, 90.0);
+-    let path = pb.finish().unwrap();
+-
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/fill/empty.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn single_line() {
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = false;
+-
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(10.0, 10.0);
+-    pb.line_to(90.0, 90.0);
+-    let path = pb.finish().unwrap();
+-
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/fill/empty.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn int_rect() {
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = false;
+-
+-    let rect = Rect::from_xywh(10.0, 15.0, 80.0, 70.0).unwrap();
+-
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    pixmap.fill_rect(rect, &paint, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/fill/int-rect.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn float_rect() {
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = false;
+-
+-    let rect = Rect::from_xywh(10.3, 15.4, 80.5, 70.6).unwrap();
+-
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    pixmap.fill_rect(rect, &paint, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/fill/float-rect.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn int_rect_aa() {
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = true;
+-
+-    let rect = Rect::from_xywh(10.0, 15.0, 80.0, 70.0).unwrap();
+-
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    pixmap.fill_rect(rect, &paint, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/fill/int-rect-aa.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn float_rect_aa() {
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = true;
+-
+-    let rect = Rect::from_xywh(10.3, 15.4, 80.5, 70.6).unwrap();
+-
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    pixmap.fill_rect(rect, &paint, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/fill/float-rect-aa.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn float_rect_aa_highp() {
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = true;
+-    paint.force_hq_pipeline = true;
+-
+-    let rect = Rect::from_xywh(10.3, 15.4, 80.5, 70.6).unwrap();
+-
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    pixmap.fill_rect(rect, &paint, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/fill/float-rect-aa-highp.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn tiny_float_rect() {
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = false;
+-
+-    let rect = Rect::from_xywh(1.3, 1.4, 0.5, 0.6).unwrap();
+-    let mut pixmap = Pixmap::new(3, 3).unwrap();
+-    pixmap.fill_rect(rect, &paint, Transform::identity(), None);
+-
+-    assert_eq!(
+-        pixmap.pixels(),
+-        &[
+-            ColorU8::from_rgba(0, 0, 0, 0).premultiply(),
+-            ColorU8::from_rgba(0, 0, 0, 0).premultiply(),
+-            ColorU8::from_rgba(0, 0, 0, 0).premultiply(),
+-
+-            ColorU8::from_rgba(0, 0, 0, 0).premultiply(),
+-            ColorU8::from_rgba(50, 127, 150, 200).premultiply(),
+-            ColorU8::from_rgba(0, 0, 0, 0).premultiply(),
+-
+-            ColorU8::from_rgba(0, 0, 0, 0).premultiply(),
+-            ColorU8::from_rgba(0, 0, 0, 0).premultiply(),
+-            ColorU8::from_rgba(0, 0, 0, 0).premultiply(),
+-        ]
+-    );
+-}
+-
+-#[test]
+-fn tiny_float_rect_aa() {
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = true;
+-
+-    let rect = Rect::from_xywh(1.3, 1.4, 0.5, 0.6).unwrap();
+-
+-    let mut pixmap = Pixmap::new(3, 3).unwrap();
+-    pixmap.fill_rect(rect, &paint, Transform::identity(), None);
+-
+-    assert_eq!(
+-        pixmap.pixels(),
+-        &[
+-            ColorU8::from_rgba(0, 0, 0, 0).premultiply(),
+-            ColorU8::from_rgba(0, 0, 0, 0).premultiply(),
+-            ColorU8::from_rgba(0, 0, 0, 0).premultiply(),
+-
+-            ColorU8::from_rgba(0, 0, 0, 0).premultiply(),
+-            ColorU8::from_rgba(51, 128, 153, 60).premultiply(),
+-            ColorU8::from_rgba(0, 0, 0, 0).premultiply(),
+-
+-            ColorU8::from_rgba(0, 0, 0, 0).premultiply(),
+-            ColorU8::from_rgba(0, 0, 0, 0).premultiply(),
+-            ColorU8::from_rgba(0, 0, 0, 0).premultiply(),
+-        ]
+-    );
+-}
+-
+-#[test]
+-fn float_rect_clip_top_left_aa() {
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = true;
+-
+-    let rect = Rect::from_xywh(-10.3, -20.4, 100.5, 70.2).unwrap();
+-
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    pixmap.fill_rect(rect, &paint, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/fill/float-rect-clip-top-left-aa.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn float_rect_clip_top_right_aa() {
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = true;
+-
+-    let rect = Rect::from_xywh(60.3, -20.4, 100.5, 70.2).unwrap();
+-
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    pixmap.fill_rect(rect, &paint, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/fill/float-rect-clip-top-right-aa.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn float_rect_clip_bottom_right_aa() {
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = true;
+-
+-    let rect = Rect::from_xywh(60.3, 40.4, 100.5, 70.2).unwrap();
+-
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    pixmap.fill_rect(rect, &paint, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/fill/float-rect-clip-bottom-right-aa.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn int_rect_with_ts_clip_right() {
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = false;
+-
+-    let rect = Rect::from_xywh(0.0, 0.0, 100.0, 100.0).unwrap();
+-
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    pixmap.fill_rect(rect, &paint, Transform::from_row(1.0, 0.0, 0.0, 1.0, 0.5, 0.5), None);
+-
+-    let expected = Pixmap::load_png("tests/images/fill/int-rect-with-ts-clip-right.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn open_polygon() {
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = false;
+-
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(75.160671, 88.756136);
+-    pb.line_to(24.797274, 88.734053);
+-    pb.line_to( 9.255130, 40.828792);
+-    pb.line_to(50.012955, 11.243795);
+-    pb.line_to(90.744819, 40.864522);
+-    let path = pb.finish().unwrap();
+-
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/fill/polygon.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-// Must be the same a open.
+-#[test]
+-fn closed_polygon() {
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = false;
+-
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(75.160671, 88.756136);
+-    pb.line_to(24.797274, 88.734053);
+-    pb.line_to( 9.255130, 40.828792);
+-    pb.line_to(50.012955, 11.243795);
+-    pb.line_to(90.744819, 40.864522);
+-    pb.close(); // the only difference
+-    let path = pb.finish().unwrap();
+-
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/fill/polygon.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn winding_star() {
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = false;
+-
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(50.0,  7.5);
+-    pb.line_to(75.0, 87.5);
+-    pb.line_to(10.0, 37.5);
+-    pb.line_to(90.0, 37.5);
+-    pb.line_to(25.0, 87.5);
+-    let path = pb.finish().unwrap();
+-
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/fill/winding-star.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn even_odd_star() {
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = false;
+-
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(50.0,  7.5);
+-    pb.line_to(75.0, 87.5);
+-    pb.line_to(10.0, 37.5);
+-    pb.line_to(90.0, 37.5);
+-    pb.line_to(25.0, 87.5);
+-    let path = pb.finish().unwrap();
+-
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::EvenOdd, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/fill/even-odd-star.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn quad_curve() {
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = false;
+-
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(10.0, 15.0);
+-    pb.quad_to(95.0, 35.0, 75.0, 90.0);
+-    let path = pb.finish().unwrap();
+-
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::EvenOdd, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/fill/quad.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn cubic_curve() {
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = false;
+-
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(10.0, 15.0);
+-    pb.cubic_to(95.0, 35.0, 0.0, 75.0, 75.0, 90.0);
+-    let path = pb.finish().unwrap();
+-
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::EvenOdd, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/fill/cubic.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn memset2d() {
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 255); // Must be opaque to trigger memset2d.
+-    paint.anti_alias = false;
+-
+-    let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 90.0, 90.0).unwrap());
+-
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/fill/memset2d.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-// Make sure we do not write past pixmap memory.
+-#[test]
+-fn memset2d_out_of_bounds() {
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 255); // Must be opaque to trigger memset2d.
+-    paint.anti_alias = false;
+-
+-    let path = PathBuilder::from_rect(Rect::from_ltrb(50.0, 50.0, 120.0, 120.0).unwrap());
+-
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/fill/memset2d-2.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-// Not sure how to properly test anti-aliasing,
+-// so for now simply check that it actually applied.
+-#[test]
+-fn fill_aa() {
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = true;
+-
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(50.0,  7.5);
+-    pb.line_to(75.0, 87.5);
+-    pb.line_to(10.0, 37.5);
+-    pb.line_to(90.0, 37.5);
+-    pb.line_to(25.0, 87.5);
+-    let path = pb.finish().unwrap();
+-
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::EvenOdd, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/fill/star-aa.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn overflow_in_walk_edges_1() {
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = false;
+-
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(10.0, 20.0);
+-    pb.cubic_to(39.0, 163.0, 117.0, 61.0, 130.0, 70.0);
+-    let path = pb.finish().unwrap();
+-
+-    // Must not panic.
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-}
+-
+-#[test]
+-fn clip_line_1() {
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = false;
+-
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(50.0, -15.0);
+-    pb.line_to(-15.0, 50.0);
+-    pb.line_to(50.0, 115.0);
+-    pb.line_to(115.0, 50.0);
+-    pb.close();
+-    let path = pb.finish().unwrap();
+-
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/fill/clip-line-1.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn clip_line_2() {
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = false;
+-
+-    // This strange path forces `line_clipper::clip` to return an empty array.
+-    // And we're checking that this case is handled correctly.
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(0.0, -1.0);
+-    pb.line_to(50.0, 0.0);
+-    pb.line_to(0.0, 50.0);
+-    pb.close();
+-    let path = pb.finish().unwrap();
+-
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/fill/clip-line-2.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn clip_quad() {
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = false;
+-
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(10.0, 85.0);
+-    pb.quad_to(150.0, 150.0, 85.0, 15.0);
+-    let path = pb.finish().unwrap();
+-
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/fill/clip-quad.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn clip_cubic_1() {
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = false;
+-
+-    // `line_clipper::clip` produces 2 points for this path.
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(10.0, 50.0);
+-    pb.cubic_to(0.0, 175.0, 195.0, 70.0, 75.0, 20.0);
+-    let path = pb.finish().unwrap();
+-
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/fill/clip-cubic-1.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn clip_cubic_2() {
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = false;
+-
+-    // `line_clipper::clip` produces 3 points for this path.
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(10.0, 50.0);
+-    pb.cubic_to(10.0, 40.0, 90.0, 120.0, 125.0, 20.0);
+-    let path = pb.finish().unwrap();
+-
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/fill/clip-cubic-2.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn aa_endless_loop() {
+-    let mut paint = Paint::default();
+-    paint.anti_alias = true;
+-
+-    // This path was causing an endless loop before.
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(2.1537175, 11.560721);
+-    pb.quad_to(1.9999998, 10.787931, 2.0, 10.0);
+-    let path = pb.finish().unwrap();
+-
+-    // Must not loop.
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-}
+-
+-#[test]
+-fn clear_aa() {
+-    // Make sure that Clear with AA doesn't fallback to memset.
+-    let mut paint = Paint::default();
+-    paint.anti_alias = true;
+-    paint.blend_mode = BlendMode::Clear;
+-
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    pixmap.fill(Color::from_rgba8(50, 127, 150, 200));
+-    pixmap.fill_path(
+-        &PathBuilder::from_circle(50.0, 50.0, 40.0).unwrap(),
+-        &paint,
+-        FillRule::Winding,
+-        Transform::identity(),
+-        None,
+-    );
+-
+-    let expected = Pixmap::load_png("tests/images/fill/clear-aa.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn line_curve() {
+-    let mut paint = Paint::default();
+-    paint.anti_alias = true;
+-
+-    let path = {
+-        let mut pb = PathBuilder::new();
+-        pb.move_to(100.0, 20.0);
+-        pb.cubic_to(100.0, 40.0, 100.0, 160.0, 100.0, 180.0); // Just a line.
+-        pb.finish().unwrap()
+-    };
+-
+-    let mut pixmap = Pixmap::new(200, 200).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-
+-    // Must not panic.
+-}
+-
+-#[test]
+-fn vertical_lines_merging_bug() {
+-    // This path must not trigger edge_builder::combine_vertical,
+-    // otherwise AlphaRuns::add will crash later.
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(765.56, 158.56);
+-    pb.line_to(754.4, 168.28);
+-    pb.cubic_to(754.4, 168.28, 754.4, 168.24, 754.4, 168.17);
+-    pb.cubic_to(754.4, 168.09, 754.4, 168.02, 754.4, 167.95);
+-    pb.line_to(754.4, 168.06);
+-    let path = pb.finish().unwrap();
+-
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = true;
+-
+-    // Must not panic.
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::from_row(5.4, 0.0, 0.0, 5.4, -4050.0, -840.0), None);
+-
+-    let expected = Pixmap::load_png("tests/images/fill/vertical-lines-merging-bug.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn fill_rect() {
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = true;
+-
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    pixmap.fill_rect(
+-        Rect::from_xywh(20.3, 10.4, 50.5, 30.2).unwrap(),
+-        &paint,
+-        Transform::from_row(1.2, 0.3, -0.7, 0.8, 12.0, 15.3),
+-        None,
+-    );
+-
+-    let expected = Pixmap::load_png("tests/images/canvas/fill-rect.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+diff -ruN '--exclude=Cargo.lock' '--exclude=target' '--exclude=.cargo*' a/third-party/tiny-skia/tests/integration/gradients.rs b/third-party/tiny-skia/tests/integration/gradients.rs
+--- a/third-party/tiny-skia/tests/integration/gradients.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/third-party/tiny-skia/tests/integration/gradients.rs	1970-01-01 00:00:00.000000000 +0000
+@@ -1,435 +0,0 @@
+-use tiny_skia::*;
+-
+-#[test]
+-fn two_stops_linear_pad_lq() {
+-    let mut paint = Paint::default();
+-    paint.anti_alias = false;
+-    paint.shader = LinearGradient::new(
+-        Point::from_xy(10.0, 10.0),
+-        Point::from_xy(190.0, 190.0),
+-        vec![
+-            GradientStop::new(0.0, Color::from_rgba8(50, 127, 150, 200)),
+-            GradientStop::new(1.0, Color::from_rgba8(220, 140, 75, 180)),
+-        ],
+-        SpreadMode::Pad,
+-        Transform::identity(),
+-    ).unwrap();
+-
+-    let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
+-
+-    let mut pixmap = Pixmap::new(200, 200).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/gradients/two-stops-linear-pad-lq.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn two_stops_linear_repeat_lq() {
+-    let mut paint = Paint::default();
+-    paint.anti_alias = false;
+-    paint.shader = LinearGradient::new(
+-        Point::from_xy(10.0, 10.0),
+-        Point::from_xy(100.0, 100.0),
+-        vec![
+-            GradientStop::new(0.0, Color::from_rgba8(50, 127, 150, 200)),
+-            GradientStop::new(1.0, Color::from_rgba8(220, 140, 75, 180)),
+-        ],
+-        SpreadMode::Repeat,
+-        Transform::identity(),
+-    ).unwrap();
+-
+-    let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
+-
+-    let mut pixmap = Pixmap::new(200, 200).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/gradients/two-stops-linear-repeat-lq.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn two_stops_linear_reflect_lq() {
+-    let mut paint = Paint::default();
+-    paint.anti_alias = false;
+-    paint.shader = LinearGradient::new(
+-        Point::from_xy(10.0, 10.0),
+-        Point::from_xy(100.0, 100.0),
+-        vec![
+-            GradientStop::new(0.0, Color::from_rgba8(50, 127, 150, 200)),
+-            GradientStop::new(1.0, Color::from_rgba8(220, 140, 75, 180)),
+-        ],
+-        SpreadMode::Reflect,
+-        Transform::identity(),
+-    ).unwrap();
+-
+-    let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
+-
+-    let mut pixmap = Pixmap::new(200, 200).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/gradients/two-stops-linear-reflect-lq.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn three_stops_evenly_spaced_lq() {
+-    let mut paint = Paint::default();
+-    paint.anti_alias = false;
+-    paint.shader = LinearGradient::new(
+-        Point::from_xy(10.0, 10.0),
+-        Point::from_xy(190.0, 190.0),
+-        vec![
+-            GradientStop::new(0.25, Color::from_rgba8(50, 127, 150, 200)),
+-            GradientStop::new(0.50, Color::from_rgba8(220, 140, 75, 180)),
+-            GradientStop::new(0.75, Color::from_rgba8(40, 180, 55, 160)),
+-        ],
+-        // No need to check other modes. "Two stops" tests will cover them.
+-        SpreadMode::Pad,
+-        Transform::identity(),
+-    ).unwrap();
+-
+-    let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
+-
+-    let mut pixmap = Pixmap::new(200, 200).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/gradients/three-stops-evenly-spaced-lq.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn two_stops_unevenly_spaced_lq() {
+-    let mut paint = Paint::default();
+-    paint.anti_alias = false;
+-    paint.shader = LinearGradient::new(
+-        Point::from_xy(10.0, 10.0),
+-        Point::from_xy(190.0, 190.0),
+-        vec![
+-            GradientStop::new(0.25, Color::from_rgba8(50, 127, 150, 200)),
+-            GradientStop::new(0.75, Color::from_rgba8(220, 140, 75, 180)),
+-        ],
+-        // No need to check other modes. "Two stops" tests will cover them.
+-        SpreadMode::Pad,
+-        Transform::identity(),
+-    ).unwrap();
+-
+-    let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
+-
+-    let mut pixmap = Pixmap::new(200, 200).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/gradients/two-stops-unevenly-spaced-lq.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn two_stops_linear_pad_hq() {
+-    let mut paint = Paint::default();
+-    paint.force_hq_pipeline = true;
+-    paint.anti_alias = false;
+-    paint.shader = LinearGradient::new(
+-        Point::from_xy(10.0, 10.0),
+-        Point::from_xy(190.0, 190.0),
+-        vec![
+-            GradientStop::new(0.0, Color::from_rgba8(50, 127, 150, 200)),
+-            GradientStop::new(1.0, Color::from_rgba8(220, 140, 75, 180)),
+-        ],
+-        SpreadMode::Pad,
+-        Transform::identity(),
+-    ).unwrap();
+-
+-    let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
+-
+-    let mut pixmap = Pixmap::new(200, 200).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/gradients/two-stops-linear-pad-hq.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn two_stops_linear_repeat_hq() {
+-    let mut paint = Paint::default();
+-    paint.force_hq_pipeline = true;
+-    paint.anti_alias = false;
+-    paint.shader = LinearGradient::new(
+-        Point::from_xy(10.0, 10.0),
+-        Point::from_xy(100.0, 100.0),
+-        vec![
+-            GradientStop::new(0.0, Color::from_rgba8(50, 127, 150, 200)),
+-            GradientStop::new(1.0, Color::from_rgba8(220, 140, 75, 180)),
+-        ],
+-        SpreadMode::Repeat,
+-        Transform::identity(),
+-    ).unwrap();
+-
+-    let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
+-
+-    let mut pixmap = Pixmap::new(200, 200).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/gradients/two-stops-linear-repeat-hq.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn two_stops_linear_reflect_hq() {
+-    let mut paint = Paint::default();
+-    paint.force_hq_pipeline = true;
+-    paint.anti_alias = false;
+-    paint.shader = LinearGradient::new(
+-        Point::from_xy(10.0, 10.0),
+-        Point::from_xy(100.0, 100.0),
+-        vec![
+-            GradientStop::new(0.0, Color::from_rgba8(50, 127, 150, 200)),
+-            GradientStop::new(1.0, Color::from_rgba8(220, 140, 75, 180)),
+-        ],
+-        SpreadMode::Reflect,
+-        Transform::identity(),
+-    ).unwrap();
+-
+-    let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
+-
+-    let mut pixmap = Pixmap::new(200, 200).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/gradients/two-stops-linear-reflect-hq.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn three_stops_evenly_spaced_hq() {
+-    let mut paint = Paint::default();
+-    paint.force_hq_pipeline = true;
+-    paint.anti_alias = false;
+-    paint.shader = LinearGradient::new(
+-        Point::from_xy(10.0, 10.0),
+-        Point::from_xy(190.0, 190.0),
+-        vec![
+-            GradientStop::new(0.25, Color::from_rgba8(50, 127, 150, 200)),
+-            GradientStop::new(0.50, Color::from_rgba8(220, 140, 75, 180)),
+-            GradientStop::new(0.75, Color::from_rgba8(40, 180, 55, 160)),
+-        ],
+-        // No need to check other modes. "Two stops" tests will cover them.
+-        SpreadMode::Pad,
+-        Transform::identity(),
+-    ).unwrap();
+-
+-    let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
+-
+-    let mut pixmap = Pixmap::new(200, 200).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/gradients/three-stops-evenly-spaced-hq.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn two_stops_unevenly_spaced_hq() {
+-    let mut paint = Paint::default();
+-    paint.force_hq_pipeline = true;
+-    paint.anti_alias = false;
+-    paint.shader = LinearGradient::new(
+-        Point::from_xy(10.0, 10.0),
+-        Point::from_xy(190.0, 190.0),
+-        vec![
+-            GradientStop::new(0.25, Color::from_rgba8(50, 127, 150, 200)),
+-            GradientStop::new(0.75, Color::from_rgba8(220, 140, 75, 180)),
+-        ],
+-        // No need to check other modes. "Two stops" tests will cover them.
+-        SpreadMode::Pad,
+-        Transform::identity(),
+-    ).unwrap();
+-
+-    let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
+-
+-    let mut pixmap = Pixmap::new(200, 200).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/gradients/two-stops-unevenly-spaced-hq.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-// The radial gradient is only supported by the high quality pipeline.
+-// Therefore we do not have a lq/hq split.
+-
+-#[test]
+-fn well_behaved_radial() {
+-    let mut paint = Paint::default();
+-    paint.anti_alias = false;
+-    paint.shader = RadialGradient::new(
+-        Point::from_xy(100.0, 100.0),
+-        Point::from_xy(120.0, 80.0),
+-        100.0,
+-        vec![
+-            GradientStop::new(0.25, Color::from_rgba8(50, 127, 150, 200)),
+-            GradientStop::new(0.75, Color::from_rgba8(220, 140, 75, 180)),
+-        ],
+-        SpreadMode::Pad,
+-        Transform::identity(),
+-    ).unwrap();
+-
+-    let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
+-
+-    let mut pixmap = Pixmap::new(200, 200).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/gradients/well-behaved-radial.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn focal_on_circle_radial() {
+-    let mut paint = Paint::default();
+-    paint.anti_alias = false;
+-    paint.shader = RadialGradient::new(
+-        Point::from_xy(100.0, 100.0),
+-        Point::from_xy(120.0, 80.0),
+-        28.29, // This radius forces the required pipeline stage.
+-        vec![
+-            GradientStop::new(0.25, Color::from_rgba8(50, 127, 150, 200)),
+-            GradientStop::new(0.75, Color::from_rgba8(220, 140, 75, 180)),
+-        ],
+-        SpreadMode::Pad,
+-        Transform::identity(),
+-    ).unwrap();
+-
+-    let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
+-
+-    let mut pixmap = Pixmap::new(200, 200).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/gradients/focal-on-circle-radial.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn conical_greater_radial() {
+-    let mut paint = Paint::default();
+-    paint.anti_alias = false;
+-    paint.shader = RadialGradient::new(
+-        Point::from_xy(100.0, 100.0),
+-        Point::from_xy(120.0, 80.0),
+-        10.0, // This radius forces the required pipeline stage.
+-        vec![
+-            GradientStop::new(0.25, Color::from_rgba8(50, 127, 150, 200)),
+-            GradientStop::new(0.75, Color::from_rgba8(220, 140, 75, 180)),
+-        ],
+-        SpreadMode::Pad,
+-        Transform::identity(),
+-    ).unwrap();
+-
+-    let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
+-
+-    let mut pixmap = Pixmap::new(200, 200).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/gradients/conical-greater-radial.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn simple_radial_lq() {
+-    let mut paint = Paint::default();
+-    paint.anti_alias = false;
+-    paint.shader = RadialGradient::new(
+-        Point::from_xy(100.0, 100.0),
+-        Point::from_xy(100.0, 100.0),
+-        100.0,
+-        vec![
+-            GradientStop::new(0.25, Color::from_rgba8(50, 127, 150, 200)),
+-            GradientStop::new(1.00, Color::from_rgba8(220, 140, 75, 180)),
+-        ],
+-        SpreadMode::Pad,
+-        Transform::identity(),
+-    ).unwrap();
+-
+-    let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
+-
+-    let mut pixmap = Pixmap::new(200, 200).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/gradients/simple-radial-lq.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn simple_radial_hq() {
+-    let mut paint = Paint::default();
+-    paint.force_hq_pipeline = true;
+-    paint.anti_alias = false;
+-    paint.shader = RadialGradient::new(
+-        Point::from_xy(100.0, 100.0),
+-        Point::from_xy(100.0, 100.0),
+-        100.0,
+-        vec![
+-            GradientStop::new(0.25, Color::from_rgba8(50, 127, 150, 200)),
+-            GradientStop::new(1.00, Color::from_rgba8(220, 140, 75, 180)),
+-        ],
+-        SpreadMode::Pad,
+-        Transform::identity(),
+-    ).unwrap();
+-
+-    let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
+-
+-    let mut pixmap = Pixmap::new(200, 200).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/gradients/simple-radial-hq.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn simple_radial_with_ts_hq() {
+-    let mut paint = Paint::default();
+-    paint.force_hq_pipeline = true;
+-    paint.anti_alias = false;
+-    paint.shader = RadialGradient::new(
+-        Point::from_xy(100.0, 100.0),
+-        Point::from_xy(100.0, 100.0),
+-        100.0,
+-        vec![
+-            GradientStop::new(0.25, Color::from_rgba8(50, 127, 150, 200)),
+-            GradientStop::new(1.00, Color::from_rgba8(220, 140, 75, 180)),
+-        ],
+-        SpreadMode::Pad,
+-        Transform::from_row(2.0, 0.3, -0.7, 1.2, 10.5, -12.3),
+-    ).unwrap();
+-
+-    let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
+-
+-    let mut pixmap = Pixmap::new(200, 200).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/gradients/simple-radial-with-ts-hq.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-// Gradient doesn't add the Premultiply stage when all stops are opaque.
+-// But it checks colors only on creation, so we have to recheck them after calling `apply_opacity`.
+-#[test]
+-fn global_opacity() {
+-    let mut paint = Paint::default();
+-    paint.anti_alias = false;
+-    paint.shader = RadialGradient::new(
+-        Point::from_xy(100.0, 100.0),
+-        Point::from_xy(100.0, 100.0),
+-        100.0,
+-        vec![
+-            GradientStop::new(0.25, Color::from_rgba8(50, 127, 150, 255)), // no opacity here
+-            GradientStop::new(1.00, Color::from_rgba8(220, 140, 75, 255)), // no opacity here
+-        ],
+-        SpreadMode::Pad,
+-        Transform::identity(),
+-    ).unwrap();
+-    paint.shader.apply_opacity(0.5);
+-
+-    let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
+-
+-    let mut pixmap = Pixmap::new(200, 200).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/gradients/global-opacity.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+diff -ruN '--exclude=Cargo.lock' '--exclude=target' '--exclude=.cargo*' a/third-party/tiny-skia/tests/integration/hairline.rs b/third-party/tiny-skia/tests/integration/hairline.rs
+--- a/third-party/tiny-skia/tests/integration/hairline.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/third-party/tiny-skia/tests/integration/hairline.rs	1970-01-01 00:00:00.000000000 +0000
+@@ -1,257 +0,0 @@
+-use tiny_skia::*;
+-
+-fn draw_line(x0: f32, y0: f32, x1: f32, y1: f32, anti_alias: bool, width: f32, line_cap: LineCap) -> Pixmap {
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(x0, y0);
+-    pb.line_to(x1, y1);
+-    let path = pb.finish().unwrap();
+-
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = anti_alias;
+-
+-    let mut stroke = Stroke::default();
+-    stroke.width = width;
+-    stroke.line_cap = line_cap;
+-    pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), None);
+-
+-    pixmap
+-}
+-
+-#[test]
+-fn hline_05() {
+-    let expected = Pixmap::load_png("tests/images/hairline/hline-05.png").unwrap();
+-    assert_eq!(draw_line(10.0, 10.0, 90.0, 10.0, false, 0.5, LineCap::Butt), expected);
+-}
+-
+-#[test]
+-fn hline_05_aa() {
+-    let expected = Pixmap::load_png("tests/images/hairline/hline-05-aa.png").unwrap();
+-    assert_eq!(draw_line(10.0, 10.0, 90.0, 10.0, true, 0.5, LineCap::Butt), expected);
+-}
+-
+-#[test]
+-fn hline_05_aa_round() {
+-    let expected = Pixmap::load_png("tests/images/hairline/hline-05-aa-round.png").unwrap();
+-    assert_eq!(draw_line(10.0, 10.0, 90.0, 10.0, true, 0.5, LineCap::Round), expected);
+-}
+-
+-#[test]
+-fn vline_05() {
+-    let expected = Pixmap::load_png("tests/images/hairline/vline-05.png").unwrap();
+-    assert_eq!(draw_line(10.0, 10.0, 10.0, 90.0, false, 0.5, LineCap::Butt), expected);
+-}
+-
+-#[test]
+-fn vline_05_aa() {
+-    let expected = Pixmap::load_png("tests/images/hairline/vline-05-aa.png").unwrap();
+-    assert_eq!(draw_line(10.0, 10.0, 10.0, 90.0, true, 0.5, LineCap::Butt), expected);
+-}
+-
+-#[test]
+-fn vline_05_aa_round() {
+-    let expected = Pixmap::load_png("tests/images/hairline/vline-05-aa-round.png").unwrap();
+-    assert_eq!(draw_line(10.0, 10.0, 10.0, 90.0, true, 0.5, LineCap::Round), expected);
+-}
+-
+-#[test]
+-fn horish_05_aa() {
+-    let expected = Pixmap::load_png("tests/images/hairline/horish-05-aa.png").unwrap();
+-    assert_eq!(draw_line(10.0, 10.0, 90.0, 70.0, true, 0.5, LineCap::Butt), expected);
+-}
+-
+-#[test]
+-fn vertish_05_aa() {
+-    let expected = Pixmap::load_png("tests/images/hairline/vertish-05-aa.png").unwrap();
+-    assert_eq!(draw_line(10.0, 10.0, 70.0, 90.0, true, 0.5, LineCap::Butt), expected);
+-}
+-
+-#[test]
+-fn clip_line_05_aa() {
+-    let expected = Pixmap::load_png("tests/images/hairline/clip-line-05-aa.png").unwrap();
+-    assert_eq!(draw_line(-10.0, 10.0, 110.0, 70.0, true, 0.5, LineCap::Butt), expected);
+-}
+-
+-#[test]
+-fn clip_line_00() {
+-    let expected = Pixmap::load_png("tests/images/hairline/clip-line-00.png").unwrap();
+-    assert_eq!(draw_line(-10.0, 10.0, 110.0, 70.0, false, 0.0, LineCap::Butt), expected);
+-}
+-
+-#[test]
+-fn clip_line_00_v2() {
+-    let mut pixmap = Pixmap::new(512, 512).unwrap();
+-
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = false;
+-
+-    let mut stroke = Stroke::default();
+-    stroke.width = 0.0;
+-
+-    let mut builder = PathBuilder::default();
+-    builder.move_to(369.26462, 577.8069);
+-    builder.line_to(488.0846, 471.04388);
+-    let path = builder.finish().unwrap();
+-    pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/hairline/clip-line-00-v2.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn clip_hline_top_aa() {
+-    let expected = Pixmap::load_png("tests/images/hairline/clip-hline-top-aa.png").unwrap();
+-    assert_eq!(draw_line(-1.0, 0.0, 101.0, 0.0, true, 1.0, LineCap::Butt), expected);
+-}
+-
+-#[test]
+-fn clip_hline_bottom_aa() {
+-    let expected = Pixmap::load_png("tests/images/hairline/clip-hline-bottom-aa.png").unwrap();
+-    assert_eq!(draw_line(-1.0, 100.0, 101.0, 100.0, true, 1.0, LineCap::Butt), expected);
+-}
+-
+-#[test]
+-fn clip_vline_left_aa() {
+-    let expected = Pixmap::load_png("tests/images/hairline/clip-vline-left-aa.png").unwrap();
+-    assert_eq!(draw_line(0.0, -1.0, 0.0, 101.0, true, 1.0, LineCap::Butt), expected);
+-}
+-
+-#[test]
+-fn clip_vline_right_aa() {
+-    let expected = Pixmap::load_png("tests/images/hairline/clip-vline-right-aa.png").unwrap();
+-    assert_eq!(draw_line(100.0, -1.0, 100.0, 101.0, true, 1.0, LineCap::Butt), expected);
+-}
+-
+-fn draw_quad(anti_alias: bool, width: f32, line_cap: LineCap) -> Pixmap {
+-    let mut pixmap = Pixmap::new(200, 100).unwrap();
+-
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(25.0, 80.0);
+-    pb.quad_to(155.0, 75.0, 175.0, 20.0);
+-    let path = pb.finish().unwrap();
+-
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = anti_alias;
+-
+-    let mut stroke = Stroke::default();
+-    stroke.width = width;
+-    stroke.line_cap = line_cap;
+-    pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), None);
+-
+-    pixmap
+-}
+-
+-#[test]
+-fn quad_width_05_aa() {
+-    let expected = Pixmap::load_png("tests/images/hairline/quad-width-05-aa.png").unwrap();
+-    assert_eq!(draw_quad(true, 0.5, LineCap::Butt), expected);
+-}
+-
+-#[test]
+-fn quad_width_05_aa_round() {
+-    let expected = Pixmap::load_png("tests/images/hairline/quad-width-05-aa-round.png").unwrap();
+-    assert_eq!(draw_quad(true, 0.5, LineCap::Round), expected);
+-}
+-
+-#[test]
+-fn quad_width_00() {
+-    let expected = Pixmap::load_png("tests/images/hairline/quad-width-00.png").unwrap();
+-    assert_eq!(draw_quad(false, 0.0, LineCap::Butt), expected);
+-}
+-
+-fn draw_cubic(points: &[f32; 8], anti_alias: bool, width: f32, line_cap: LineCap) -> Pixmap {
+-    let mut pixmap = Pixmap::new(200, 100).unwrap();
+-
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(points[0], points[1]);
+-    pb.cubic_to(points[2], points[3], points[4], points[5], points[6], points[7]);
+-    let path = pb.finish().unwrap();
+-
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = anti_alias;
+-
+-    let mut stroke = Stroke::default();
+-    stroke.width = width;
+-    stroke.line_cap = line_cap;
+-    pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), None);
+-
+-    pixmap
+-}
+-
+-#[test]
+-fn cubic_width_10_aa() {
+-    let expected = Pixmap::load_png("tests/images/hairline/cubic-width-10-aa.png").unwrap();
+-    assert_eq!(draw_cubic(&[25.0, 80.0, 55.0, 25.0, 155.0, 75.0, 175.0, 20.0], true, 1.0, LineCap::Butt), expected);
+-}
+-
+-#[test]
+-fn cubic_width_05_aa() {
+-    let expected = Pixmap::load_png("tests/images/hairline/cubic-width-05-aa.png").unwrap();
+-    assert_eq!(draw_cubic(&[25.0, 80.0, 55.0, 25.0, 155.0, 75.0, 175.0, 20.0], true, 0.5, LineCap::Butt), expected);
+-}
+-
+-#[test]
+-fn cubic_width_00_aa() {
+-    let expected = Pixmap::load_png("tests/images/hairline/cubic-width-00-aa.png").unwrap();
+-    assert_eq!(draw_cubic(&[25.0, 80.0, 55.0, 25.0, 155.0, 75.0, 175.0, 20.0], true, 0.0, LineCap::Butt), expected);
+-}
+-
+-#[test]
+-fn cubic_width_00() {
+-    let expected = Pixmap::load_png("tests/images/hairline/cubic-width-00.png").unwrap();
+-    assert_eq!(draw_cubic(&[25.0, 80.0, 55.0, 25.0, 155.0, 75.0, 175.0, 20.0], false, 0.0, LineCap::Butt), expected);
+-}
+-
+-#[test]
+-fn cubic_width_05_aa_round() {
+-    let expected = Pixmap::load_png("tests/images/hairline/cubic-width-05-aa-round.png").unwrap();
+-    assert_eq!(draw_cubic(&[25.0, 80.0, 55.0, 25.0, 155.0, 75.0, 175.0, 20.0], true, 0.5, LineCap::Round), expected);
+-}
+-
+-#[test]
+-fn cubic_width_00_round() {
+-    let expected = Pixmap::load_png("tests/images/hairline/cubic-width-00-round.png").unwrap();
+-    assert_eq!(draw_cubic(&[25.0, 80.0, 55.0, 25.0, 155.0, 75.0, 175.0, 20.0], false, 0.0, LineCap::Round), expected);
+-}
+-
+-#[test]
+-fn chop_cubic_01() {
+-    let expected = Pixmap::load_png("tests/images/hairline/chop-cubic-01.png").unwrap();
+-    // This curve will invoke `path_geometry::chop_cubic_at_max_curvature` branch of `hair_cubic`.
+-    assert_eq!(draw_cubic(&[57.0, 13.0, 17.0, 15.0, 55.0, 97.0, 89.0, 62.0], true, 0.5, LineCap::Butt), expected);
+-}
+-
+-#[test]
+-fn clip_cubic_05_aa() {
+-    let expected = Pixmap::load_png("tests/images/hairline/clip-cubic-05-aa.png").unwrap();
+-    assert_eq!(draw_cubic(&[-25.0, 80.0, 55.0, 25.0, 155.0, 75.0, 175.0, 20.0], true, 0.5, LineCap::Butt), expected);
+-}
+-
+-#[test]
+-fn clip_cubic_00() {
+-    let expected = Pixmap::load_png("tests/images/hairline/clip-cubic-00.png").unwrap();
+-    assert_eq!(draw_cubic(&[-25.0, 80.0, 55.0, 25.0, 155.0, 75.0, 175.0, 20.0], false, 0.0, LineCap::Butt), expected);
+-}
+-
+-#[test]
+-fn clipped_circle_aa() {
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = true;
+-
+-    let mut stroke = Stroke::default();
+-    stroke.width = 0.5;
+-
+-    let path = PathBuilder::from_circle(50.0, 50.0, 55.0).unwrap();
+-    pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/hairline/clipped-circle-aa.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+diff -ruN '--exclude=Cargo.lock' '--exclude=target' '--exclude=.cargo*' a/third-party/tiny-skia/tests/integration/main.rs b/third-party/tiny-skia/tests/integration/main.rs
+--- a/third-party/tiny-skia/tests/integration/main.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/third-party/tiny-skia/tests/integration/main.rs	1970-01-01 00:00:00.000000000 +0000
+@@ -1,11 +0,0 @@
+-#[rustfmt::skip] mod mask;
+-#[rustfmt::skip] mod dash;
+-#[rustfmt::skip] mod fill;
+-#[rustfmt::skip] mod gradients;
+-#[rustfmt::skip] mod hairline;
+-#[rustfmt::skip] mod path;
+-#[rustfmt::skip] mod pattern;
+-#[rustfmt::skip] mod pixmap;
+-#[rustfmt::skip] mod png;
+-#[rustfmt::skip] mod skia_dash;
+-#[rustfmt::skip] mod stroke;
+diff -ruN '--exclude=Cargo.lock' '--exclude=target' '--exclude=.cargo*' a/third-party/tiny-skia/tests/integration/mask.rs b/third-party/tiny-skia/tests/integration/mask.rs
+--- a/third-party/tiny-skia/tests/integration/mask.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/third-party/tiny-skia/tests/integration/mask.rs	1970-01-01 00:00:00.000000000 +0000
+@@ -1,263 +0,0 @@
+-use tiny_skia::*;
+-
+-#[test]
+-fn rect() {
+-    let clip_path = PathBuilder::from_rect(Rect::from_xywh(10.0, 10.0, 80.0, 80.0).unwrap());
+-    let mut mask = Mask::new(100, 100).unwrap();
+-    mask.fill_path(&clip_path, FillRule::Winding, false, Transform::default());
+-
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = false;
+-
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    let rect = Rect::from_xywh(0.0, 0.0, 100.0, 100.0).unwrap();
+-    pixmap.fill_rect(rect, &paint, Transform::identity(), Some(&mask));
+-
+-    let expected = Pixmap::load_png("tests/images/mask/rect.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn rect_aa() {
+-    let clip_path = PathBuilder::from_rect(Rect::from_xywh(10.5, 10.0, 80.0, 80.5).unwrap());
+-    let mut mask = Mask::new(100, 100).unwrap();
+-    mask.fill_path(&clip_path, FillRule::Winding, true, Transform::default());
+-
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = false;
+-
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    let rect = Rect::from_xywh(0.0, 0.0, 100.0, 100.0).unwrap();
+-    pixmap.fill_rect(rect, &paint, Transform::identity(), Some(&mask));
+-
+-    let expected = Pixmap::load_png("tests/images/mask/rect-aa.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn rect_ts() {
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-
+-    let clip_path = PathBuilder::from_rect(Rect::from_xywh(10.0, 10.0, 80.0, 80.0).unwrap());
+-    let clip_path = clip_path.transform(Transform::from_row(1.0, -0.3, 0.0, 1.0, 0.0, 15.0)).unwrap();
+-
+-    let mut mask = Mask::new(100, 100).unwrap();
+-    mask.fill_path(&clip_path, FillRule::Winding, false, Transform::default());
+-
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = false;
+-
+-    let rect = Rect::from_xywh(0.0, 0.0, 100.0, 100.0).unwrap();
+-    pixmap.fill_rect(rect, &paint, Transform::identity(), Some(&mask));
+-
+-    let expected = Pixmap::load_png("tests/images/mask/rect-ts.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn circle_bottom_right_aa() {
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-
+-    let clip_path = PathBuilder::from_circle(100.0, 100.0, 50.0).unwrap();
+-    let mut mask = Mask::new(100, 100).unwrap();
+-    mask.fill_path(&clip_path, FillRule::Winding, true, Transform::default());
+-
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = false;
+-
+-    let rect = Rect::from_xywh(0.0, 0.0, 100.0, 100.0).unwrap();
+-    pixmap.fill_rect(rect, &paint, Transform::identity(), Some(&mask));
+-
+-    let expected = Pixmap::load_png("tests/images/mask/circle-bottom-right-aa.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn stroke() {
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-
+-    let clip_path = PathBuilder::from_rect(Rect::from_xywh(10.0, 10.0, 80.0, 80.0).unwrap());
+-    let mut mask = Mask::new(100, 100).unwrap();
+-    mask.fill_path(&clip_path, FillRule::Winding, false, Transform::default());
+-
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = false;
+-
+-    let mut stroke = Stroke::default();
+-    stroke.width = 10.0;
+-
+-    let path = PathBuilder::from_rect(Rect::from_xywh(10.0, 10.0, 80.0, 80.0).unwrap());
+-    pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), Some(&mask));
+-
+-    let expected = Pixmap::load_png("tests/images/mask/stroke.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-// Make sure we're clipping only source and not source and destination
+-#[test]
+-fn skip_dest() {
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = false;
+-
+-    pixmap.fill_path(
+-        &PathBuilder::from_rect(Rect::from_xywh(5.0, 5.0, 60.0, 60.0).unwrap()),
+-        &paint,
+-        FillRule::Winding,
+-        Transform::identity(),
+-        None,
+-    );
+-
+-    let mut pixmap2 = Pixmap::new(200, 200).unwrap();
+-    pixmap2.as_mut().fill_path(
+-        &PathBuilder::from_rect(Rect::from_xywh(35.0, 35.0, 60.0, 60.0).unwrap()),
+-        &paint,
+-        FillRule::Winding,
+-        Transform::identity(),
+-        None,
+-    );
+-
+-    let clip_path = PathBuilder::from_rect(Rect::from_xywh(40.0, 40.0, 40.0, 40.0).unwrap());
+-    let mut mask = Mask::new(100, 100).unwrap();
+-    mask.fill_path(&clip_path, FillRule::Winding, true, Transform::default());
+-
+-    pixmap.draw_pixmap(0, 0, pixmap2.as_ref(), &PixmapPaint::default(),
+-                                Transform::identity(), Some(&mask));
+-
+-    let expected = Pixmap::load_png("tests/images/mask/skip-dest.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn intersect_aa() {
+-    let circle1 = PathBuilder::from_circle(75.0, 75.0, 50.0).unwrap();
+-    let circle2 = PathBuilder::from_circle(125.0, 125.0, 50.0).unwrap();
+-
+-    let mut mask = Mask::new(200, 200).unwrap();
+-    mask.fill_path(&circle1, FillRule::Winding, true, Transform::default());
+-    mask.intersect_path(&circle2, FillRule::Winding, true, Transform::default());
+-
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = false;
+-
+-    let mut pixmap = Pixmap::new(200, 200).unwrap();
+-    pixmap.fill_rect(
+-        Rect::from_xywh(0.0, 0.0, 200.0, 200.0).unwrap(),
+-        &paint,
+-        Transform::identity(),
+-        Some(&mask),
+-    );
+-
+-    let expected = Pixmap::load_png("tests/images/mask/intersect-aa.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn ignore_memset() {
+-    let clip_path = PathBuilder::from_rect(Rect::from_xywh(10.0, 10.0, 80.0, 80.0).unwrap());
+-
+-    let mut mask = Mask::new(100, 100).unwrap();
+-    mask.fill_path(&clip_path, FillRule::Winding, false, Transform::default());
+-
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 255);
+-    paint.anti_alias = false;
+-
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    pixmap.fill_rect(
+-        Rect::from_xywh(0.0, 0.0, 100.0, 100.0).unwrap(),
+-        &paint,
+-        Transform::identity(),
+-        Some(&mask),
+-    );
+-
+-    let expected = Pixmap::load_png("tests/images/mask/ignore-memset.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn ignore_source() {
+-    let clip_path = PathBuilder::from_rect(Rect::from_xywh(10.0, 10.0, 80.0, 80.0).unwrap());
+-
+-    let mut mask = Mask::new(100, 100).unwrap();
+-    mask.fill_path(&clip_path, FillRule::Winding, false, Transform::default());
+-
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 255); // Must be opaque.
+-    paint.blend_mode = BlendMode::SourceOver;
+-    paint.anti_alias = false;
+-
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    pixmap.fill(Color::WHITE);
+-    pixmap.fill_rect(
+-        Rect::from_xywh(0.0, 0.0, 100.0, 100.0).unwrap(),
+-        &paint,
+-        Transform::identity(),
+-        Some(&mask),
+-    );
+-
+-    let expected = Pixmap::load_png("tests/images/mask/ignore-source.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn apply_mask() {
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-
+-    let clip_path = PathBuilder::from_circle(100.0, 100.0, 50.0).unwrap();
+-    let mut mask = Mask::new(100, 100).unwrap();
+-    mask.fill_path(&clip_path, FillRule::Winding, true, Transform::default());
+-
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = false;
+-
+-    let rect = Rect::from_xywh(0.0, 0.0, 100.0, 100.0).unwrap();
+-    pixmap.fill_rect(rect, &paint, Transform::identity(), None);
+-    pixmap.apply_mask(&mask);
+-
+-    let expected = Pixmap::load_png("tests/images/mask/apply-mask.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn mask_from_alpha() {
+-    let path = PathBuilder::from_circle(100.0, 100.0, 50.0).unwrap();
+-
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = true;
+-
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::default(), None);
+-
+-    let mask = Mask::from_pixmap(pixmap.as_ref(), MaskType::Alpha);
+-
+-    let expected = Mask::load_png("tests/images/mask/mask-from-alpha.png").unwrap();
+-    assert_eq!(mask, expected);
+-}
+-
+-#[test]
+-fn mask_from_luma() {
+-    let path = PathBuilder::from_circle(100.0, 100.0, 50.0).unwrap();
+-
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = true;
+-
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::default(), None);
+-
+-    let mask = Mask::from_pixmap(pixmap.as_ref(), MaskType::Luminance);
+-
+-    let expected = Mask::load_png("tests/images/mask/mask-from-luma.png").unwrap();
+-    assert_eq!(mask, expected);
+-}
+diff -ruN '--exclude=Cargo.lock' '--exclude=target' '--exclude=.cargo*' a/third-party/tiny-skia/tests/integration/path.rs b/third-party/tiny-skia/tests/integration/path.rs
+--- a/third-party/tiny-skia/tests/integration/path.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/third-party/tiny-skia/tests/integration/path.rs	1970-01-01 00:00:00.000000000 +0000
+@@ -1,296 +0,0 @@
+-use tiny_skia::*;
+-
+-#[test]
+-fn empty() {
+-    let pb = PathBuilder::new();
+-    assert!(pb.finish().is_none());
+-}
+-
+-#[test]
+-fn line() {
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(10.0, 20.0);
+-    pb.line_to(30.0, 40.0);
+-    let path = pb.finish().unwrap();
+-
+-    assert_eq!(path.bounds(), Rect::from_ltrb(10.0, 20.0, 30.0, 40.0).unwrap());
+-    assert_eq!(path.segments().collect::<Vec<_>>(), &[
+-        PathSegment::MoveTo(Point::from_xy(10.0, 20.0)),
+-        PathSegment::LineTo(Point::from_xy(30.0, 40.0)),
+-    ]);
+-
+-    assert_eq!(format!("{:?}", path),
+-               "Path { segments: \"M 10 20 L 30 40\", \
+-                bounds: Rect { left: 10.0, top: 20.0, right: 30.0, bottom: 40.0 } }");
+-}
+-
+-#[test]
+-fn no_move_before_line() {
+-    let mut pb = PathBuilder::new();
+-    pb.line_to(30.0, 40.0);
+-    let path = pb.finish().unwrap();
+-
+-    assert_eq!(path.bounds(), Rect::from_ltrb(0.0, 0.0, 30.0, 40.0).unwrap());
+-    assert_eq!(path.segments().collect::<Vec<_>>(), &[
+-       PathSegment::MoveTo(Point::from_xy(0.0, 0.0)),
+-       PathSegment::LineTo(Point::from_xy(30.0, 40.0)),
+-    ]);
+-}
+-
+-#[test]
+-fn no_move_before_quad() {
+-    let mut pb = PathBuilder::new();
+-    pb.quad_to(40.0, 30.0, 60.0, 75.0);
+-    let path = pb.finish().unwrap();
+-
+-    assert_eq!(path.bounds(), Rect::from_ltrb(0.0, 0.0, 60.0, 75.0).unwrap());
+-    assert_eq!(path.segments().collect::<Vec<_>>(), &[
+-       PathSegment::MoveTo(Point::from_xy(0.0, 0.0)),
+-       PathSegment::QuadTo(Point::from_xy(40.0, 30.0), Point::from_xy(60.0, 75.0)),
+-    ]);
+-}
+-
+-#[test]
+-fn no_move_before_cubic() {
+-    let mut pb = PathBuilder::new();
+-    pb.cubic_to(40.0, 30.0, 60.0, 75.0, 33.0, 66.0);
+-    let path = pb.finish().unwrap();
+-
+-    assert_eq!(path.bounds(), Rect::from_ltrb(0.0, 0.0, 60.0, 75.0).unwrap());
+-    assert_eq!(path.segments().collect::<Vec<_>>(), &[
+-        PathSegment::MoveTo(Point::from_xy(0.0, 0.0)),
+-        PathSegment::CubicTo(Point::from_xy(40.0, 30.0), Point::from_xy(60.0, 75.0), Point::from_xy(33.0, 66.0)),
+-    ]);
+-}
+-
+-#[test]
+-fn no_move_before_close() {
+-    let mut pb = PathBuilder::new();
+-    pb.close();
+-    assert!(pb.finish().is_none());
+-}
+-
+-#[test]
+-fn double_close() {
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(10.0, 10.0);
+-    pb.line_to(20.0, 10.0);
+-    pb.line_to(20.0, 20.0);
+-    pb.close();
+-    pb.close();
+-    let path = pb.finish().unwrap();
+-
+-    assert_eq!(path.bounds(), Rect::from_ltrb(10.0, 10.0, 20.0, 20.0).unwrap());
+-    assert_eq!(path.segments().collect::<Vec<_>>(), &[
+-        PathSegment::MoveTo(Point::from_xy(10.0, 10.0)),
+-        PathSegment::LineTo(Point::from_xy(20.0, 10.0)),
+-        PathSegment::LineTo(Point::from_xy(20.0, 20.0)),
+-        PathSegment::Close,
+-    ]);
+-}
+-
+-#[test]
+-fn double_move_to_1() {
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(10.0, 20.0);
+-    pb.move_to(30.0, 40.0);
+-    assert!(pb.finish().is_none());
+-}
+-
+-#[test]
+-fn double_move_to_2() {
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(10.0, 20.0);
+-    pb.move_to(20.0, 10.0);
+-    pb.line_to(30.0, 40.0);
+-    let path = pb.finish().unwrap();
+-
+-    assert_eq!(path.bounds(), Rect::from_ltrb(20.0, 10.0, 30.0, 40.0).unwrap());
+-    assert_eq!(path.segments().collect::<Vec<_>>(), &[
+-        PathSegment::MoveTo(Point::from_xy(20.0, 10.0)),
+-        PathSegment::LineTo(Point::from_xy(30.0, 40.0)),
+-    ]);
+-}
+-
+-#[test]
+-fn two_contours() {
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(10.0, 20.0);
+-    pb.line_to(30.0, 40.0);
+-    pb.move_to(100.0, 200.0);
+-    pb.line_to(300.0, 400.0);
+-    let path = pb.finish().unwrap();
+-
+-    assert_eq!(path.bounds(), Rect::from_ltrb(10.0, 20.0, 300.0, 400.0).unwrap());
+-    assert_eq!(path.segments().collect::<Vec<_>>(), &[
+-        PathSegment::MoveTo(Point::from_xy(10.0, 20.0)),
+-        PathSegment::LineTo(Point::from_xy(30.0, 40.0)),
+-        PathSegment::MoveTo(Point::from_xy(100.0, 200.0)),
+-        PathSegment::LineTo(Point::from_xy(300.0, 400.0)),
+-    ]);
+-}
+-
+-#[test]
+-fn two_closed_contours() {
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(10.0, 20.0);
+-    pb.line_to(30.0, 40.0);
+-    pb.close();
+-    pb.move_to(100.0, 200.0);
+-    pb.line_to(300.0, 400.0);
+-    pb.close();
+-    let path = pb.finish().unwrap();
+-
+-    assert_eq!(path.bounds(), Rect::from_ltrb(10.0, 20.0, 300.0, 400.0).unwrap());
+-    assert_eq!(path.segments().collect::<Vec<_>>(), &[
+-        PathSegment::MoveTo(Point::from_xy(10.0, 20.0)),
+-        PathSegment::LineTo(Point::from_xy(30.0, 40.0)),
+-        PathSegment::Close,
+-        PathSegment::MoveTo(Point::from_xy(100.0, 200.0)),
+-        PathSegment::LineTo(Point::from_xy(300.0, 400.0)),
+-        PathSegment::Close,
+-    ]);
+-}
+-
+-#[test]
+-fn line_after_close() {
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(10.0, 20.0);
+-    pb.line_to(30.0, 40.0);
+-    pb.close();
+-    pb.line_to(20.0, 20.0);
+-    let path = pb.finish().unwrap();
+-
+-    assert_eq!(path.bounds(), Rect::from_ltrb(10.0, 20.0, 30.0, 40.0).unwrap());
+-    assert_eq!(path.segments().collect::<Vec<_>>(), &[
+-        PathSegment::MoveTo(Point::from_xy(10.0, 20.0)),
+-        PathSegment::LineTo(Point::from_xy(30.0, 40.0)),
+-        PathSegment::Close,
+-        PathSegment::MoveTo(Point::from_xy(10.0, 20.0)),
+-        PathSegment::LineTo(Point::from_xy(20.0, 20.0)),
+-    ]);
+-}
+-
+-#[test]
+-fn hor_line() {
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(10.0, 10.0);
+-    pb.line_to(20.0, 10.0);
+-    let path = pb.finish().unwrap();
+-
+-    assert_eq!(path.bounds(), Rect::from_ltrb(10.0, 10.0, 20.0, 10.0).unwrap());
+-    assert_eq!(path.segments().collect::<Vec<_>>(), &[
+-        PathSegment::MoveTo(Point::from_xy(10.0, 10.0)),
+-        PathSegment::LineTo(Point::from_xy(20.0, 10.0)),
+-    ]);
+-}
+-
+-#[test]
+-fn ver_line() {
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(10.0, 10.0);
+-    pb.line_to(10.0, 20.0);
+-    let path = pb.finish().unwrap();
+-
+-    assert_eq!(path.bounds(), Rect::from_ltrb(10.0, 10.0, 10.0, 20.0).unwrap());
+-    assert_eq!(path.segments().collect::<Vec<_>>(), &[
+-        PathSegment::MoveTo(Point::from_xy(10.0, 10.0)),
+-        PathSegment::LineTo(Point::from_xy(10.0, 20.0)),
+-    ]);
+-}
+-
+-#[test]
+-fn translate() {
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(10.0, 20.0);
+-    pb.line_to(30.0, 40.0);
+-    let mut path = pb.finish().unwrap();
+-
+-    path = path.transform(Transform::from_translate(10.0, 20.0)).unwrap();
+-
+-    assert_eq!(path.segments().collect::<Vec<_>>(), &[
+-        PathSegment::MoveTo(Point::from_xy(20.0, 40.0)),
+-        PathSegment::LineTo(Point::from_xy(40.0, 60.0)),
+-    ]);
+-}
+-
+-#[test]
+-fn scale() {
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(10.0, 20.0);
+-    pb.line_to(30.0, 40.0);
+-    let mut path = pb.finish().unwrap();
+-
+-    path = path.transform(Transform::from_scale(2.0, 0.5)).unwrap();
+-
+-    assert_eq!(path.segments().collect::<Vec<_>>(), &[
+-        PathSegment::MoveTo(Point::from_xy(20.0, 10.0)),
+-        PathSegment::LineTo(Point::from_xy(60.0, 20.0)),
+-    ]);
+-}
+-
+-#[test]
+-fn transform() {
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(10.0, 20.0);
+-    pb.line_to(30.0, 40.0);
+-    let mut path = pb.finish().unwrap();
+-
+-    path = path.transform(Transform::from_row(2.0, 0.7, -0.3, 0.5, 10.0, 20.0)).unwrap();
+-
+-    assert_eq!(path.segments().collect::<Vec<_>>(), &[
+-        PathSegment::MoveTo(Point::from_xy(24.0, 37.0)),
+-        PathSegment::LineTo(Point::from_xy(58.0, 61.0)),
+-    ]);
+-}
+-
+-#[test]
+-fn invalid_transform() {
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(10.0, 20.0);
+-    pb.line_to(30.0, 40.0);
+-    let path = pb.finish().unwrap();
+-
+-    // will produce infinity
+-    assert_eq!(path.transform(Transform::from_scale(std::f32::MAX, std::f32::MAX)), None);
+-}
+-
+-#[test]
+-fn circle() {
+-    assert!(PathBuilder::from_circle(250.0, 250.0, 300.0).is_some()); // Must not panic.
+-}
+-
+-#[test]
+-fn large_circle() {
+-    assert!(PathBuilder::from_circle(250.0, 250.0, 2000.0).is_some()); // Must not panic.
+-}
+-
+-#[test]
+-fn tight_bounds_1() {
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(50.0, 85.0);
+-    pb.line_to(65.0, 135.0);
+-    pb.line_to(150.0, 135.0);
+-    pb.line_to(85.0, 135.0);
+-    pb.quad_to(100.0, 45.0, 50.0, 85.0);
+-    let path = pb.finish().unwrap();
+-    let tight_bounds = path.compute_tight_bounds().unwrap();
+-    assert_eq!(path.bounds(), Rect::from_xywh(50.0, 45.0, 100.0, 90.0).unwrap());
+-    assert_eq!(tight_bounds, Rect::from_xywh(50.0, 72.692307, 100.0, 62.307693).unwrap());
+-}
+-
+-#[test]
+-fn tight_bounds_2() {
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(-19.309214, 72.11173);
+-    pb.cubic_to(-24.832062, 67.477516, -20.490944, 62.16584, -9.61306, 60.247776);
+-    pb.cubic_to(1.2648277, 58.329712, 14.560249, 60.53159, 20.083096, 65.16581);
+-    pb.cubic_to(14.560249, 60.53159, 18.901363, 55.219913, 29.779247, 53.30185);
+-    pb.cubic_to(40.65713, 51.383785, 53.952557, 53.585663, 59.475407, 58.21988);
+-    pb.quad_to(74.4754, 70.80637, 50.083096, 90.3388);
+-    pb.quad_to(-4.3092155, 84.69823, -19.309214, 72.11173);
+-    pb.close();
+-    let path = pb.finish().unwrap();
+-    let tight_bounds = path.compute_tight_bounds().unwrap();
+-    assert_eq!(tight_bounds, Rect::from_xywh(-21.707121, 52.609154, 86.894302, 37.729645).unwrap());
+-}
+diff -ruN '--exclude=Cargo.lock' '--exclude=target' '--exclude=.cargo*' a/third-party/tiny-skia/tests/integration/pattern.rs b/third-party/tiny-skia/tests/integration/pattern.rs
+--- a/third-party/tiny-skia/tests/integration/pattern.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/third-party/tiny-skia/tests/integration/pattern.rs	1970-01-01 00:00:00.000000000 +0000
+@@ -1,253 +0,0 @@
+-use tiny_skia::*;
+-
+-fn crate_triangle() -> Pixmap {
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = true;
+-
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(0.0, 20.0);
+-    pb.line_to(20.0, 20.0);
+-    pb.line_to(10.0, 0.0);
+-    pb.close();
+-    let path = pb.finish().unwrap();
+-
+-    let mut pixmap = Pixmap::new(20, 20).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-    pixmap
+-}
+-
+-#[test]
+-fn pad_nearest() {
+-    let triangle = crate_triangle();
+-
+-    let mut paint = Paint::default();
+-    paint.anti_alias = false;
+-    paint.shader = Pattern::new(
+-        triangle.as_ref(),
+-        SpreadMode::Pad,
+-        FilterQuality::Nearest,
+-        1.0,
+-        Transform::identity(),
+-    );
+-
+-    let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
+-
+-    let mut pixmap = Pixmap::new(200, 200).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/pattern/pad-nearest.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn repeat_nearest() {
+-    let triangle = crate_triangle();
+-
+-    let mut paint = Paint::default();
+-    paint.anti_alias = false;
+-    paint.shader = Pattern::new(
+-        triangle.as_ref(),
+-        SpreadMode::Repeat,
+-        FilterQuality::Nearest,
+-        1.0,
+-        Transform::identity(),
+-    );
+-
+-    let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
+-
+-    let mut pixmap = Pixmap::new(200, 200).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/pattern/repeat-nearest.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn reflect_nearest() {
+-    let triangle = crate_triangle();
+-
+-    let mut paint = Paint::default();
+-    paint.anti_alias = false;
+-    paint.shader = Pattern::new(
+-        triangle.as_ref(),
+-        SpreadMode::Reflect,
+-        FilterQuality::Nearest,
+-        1.0,
+-        Transform::identity(),
+-    );
+-
+-    let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
+-
+-    let mut pixmap = Pixmap::new(200, 200).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/pattern/reflect-nearest.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-// We have to test tile mode for bilinear/bicubic separately,
+-// because they're using a different algorithm from nearest.
+-#[test]
+-fn pad_bicubic() {
+-    let triangle = crate_triangle();
+-
+-    let mut paint = Paint::default();
+-    paint.anti_alias = false;
+-    paint.shader = Pattern::new(
+-        triangle.as_ref(),
+-        SpreadMode::Pad,
+-        FilterQuality::Bicubic,
+-        1.0,
+-        // Transform must be set, otherwise we will fallback to Nearest.
+-        Transform::from_row(1.1, 0.3, 0.0, 1.4, 0.0, 0.0),
+-    );
+-
+-    let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
+-
+-    let mut pixmap = Pixmap::new(200, 200).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/pattern/pad-bicubic.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn repeat_bicubic() {
+-    let triangle = crate_triangle();
+-
+-    let mut paint = Paint::default();
+-    paint.anti_alias = false;
+-    paint.shader = Pattern::new(
+-        triangle.as_ref(),
+-        SpreadMode::Repeat,
+-        FilterQuality::Bicubic,
+-        1.0,
+-        // Transform must be set, otherwise we will fallback to Nearest.
+-        Transform::from_row(1.1, 0.3, 0.0, 1.4, 0.0, 0.0),
+-    );
+-
+-    let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
+-
+-    let mut pixmap = Pixmap::new(200, 200).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/pattern/repeat-bicubic.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn reflect_bicubic() {
+-    let triangle = crate_triangle();
+-
+-    let mut paint = Paint::default();
+-    paint.anti_alias = false;
+-    paint.shader = Pattern::new(
+-        triangle.as_ref(),
+-        SpreadMode::Reflect,
+-        FilterQuality::Bicubic,
+-        1.0,
+-        // Transform must be set, otherwise we will fallback to Nearest.
+-        Transform::from_row(1.1, 0.3, 0.0, 1.4, 0.0, 0.0),
+-    );
+-
+-    let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
+-
+-    let mut pixmap = Pixmap::new(200, 200).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/pattern/reflect-bicubic.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn filter_nearest_no_ts() {
+-    let triangle = crate_triangle();
+-
+-    let mut paint = Paint::default();
+-    paint.anti_alias = false;
+-    paint.shader = Pattern::new(
+-        triangle.as_ref(),
+-        SpreadMode::Repeat,
+-        FilterQuality::Nearest,
+-        1.0,
+-        Transform::identity(),
+-    );
+-
+-    let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
+-
+-    let mut pixmap = Pixmap::new(200, 200).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/pattern/filter-nearest-no-ts.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn filter_nearest() {
+-    let triangle = crate_triangle();
+-
+-    let mut paint = Paint::default();
+-    paint.anti_alias = false;
+-    paint.shader = Pattern::new(
+-        triangle.as_ref(),
+-        SpreadMode::Repeat,
+-        FilterQuality::Nearest,
+-        1.0,
+-        Transform::from_row(1.5, 0.0, -0.4, -0.8, 5.0, 1.0),
+-    );
+-
+-    let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
+-
+-    let mut pixmap = Pixmap::new(200, 200).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/pattern/filter-nearest.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn filter_bilinear() {
+-    let triangle = crate_triangle();
+-
+-    let mut paint = Paint::default();
+-    paint.anti_alias = false;
+-    paint.shader = Pattern::new(
+-        triangle.as_ref(),
+-        SpreadMode::Repeat,
+-        FilterQuality::Bilinear,
+-        1.0,
+-        Transform::from_row(1.5, 0.0, -0.4, -0.8, 5.0, 1.0),
+-    );
+-
+-    let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
+-
+-    let mut pixmap = Pixmap::new(200, 200).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/pattern/filter-bilinear.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn filter_bicubic() {
+-    let triangle = crate_triangle();
+-
+-    let mut paint = Paint::default();
+-    paint.anti_alias = false;
+-    paint.shader = Pattern::new(
+-        triangle.as_ref(),
+-        SpreadMode::Repeat,
+-        FilterQuality::Bicubic,
+-        1.0,
+-        Transform::from_row(1.5, 0.0, -0.4, -0.8, 5.0, 1.0),
+-    );
+-
+-    let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
+-
+-    let mut pixmap = Pixmap::new(200, 200).unwrap();
+-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/pattern/filter-bicubic.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+diff -ruN '--exclude=Cargo.lock' '--exclude=target' '--exclude=.cargo*' a/third-party/tiny-skia/tests/integration/pixmap.rs b/third-party/tiny-skia/tests/integration/pixmap.rs
+--- a/third-party/tiny-skia/tests/integration/pixmap.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/third-party/tiny-skia/tests/integration/pixmap.rs	1970-01-01 00:00:00.000000000 +0000
+@@ -1,173 +0,0 @@
+-use tiny_skia::*;
+-
+-#[test]
+-fn clone_rect_1() {
+-    let mut pixmap = Pixmap::new(200, 200).unwrap();
+-
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = true;
+-
+-    pixmap.fill_path(
+-        &PathBuilder::from_circle(100.0, 100.0, 80.0).unwrap(),
+-        &paint,
+-        FillRule::Winding,
+-        Transform::identity(),
+-        None,
+-    );
+-
+-    let part = pixmap.as_ref().clone_rect(IntRect::from_xywh(10, 15, 80, 90).unwrap()).unwrap();
+-
+-    let expected = Pixmap::load_png("tests/images/pixmap/clone-rect-1.png").unwrap();
+-    assert_eq!(part, expected);
+-}
+-
+-#[test]
+-fn clone_rect_2() {
+-    let mut pixmap = Pixmap::new(200, 200).unwrap();
+-
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = true;
+-
+-    pixmap.fill_path(
+-        &PathBuilder::from_circle(100.0, 100.0, 80.0).unwrap(),
+-        &paint,
+-        FillRule::Winding,
+-        Transform::identity(),
+-        None,
+-    );
+-
+-    let part = pixmap.as_ref().clone_rect(IntRect::from_xywh(130, 120, 80, 90).unwrap()).unwrap();
+-
+-    let expected = Pixmap::load_png("tests/images/pixmap/clone-rect-2.png").unwrap();
+-    assert_eq!(part, expected);
+-}
+-
+-#[test]
+-fn clone_rect_out_of_bound() {
+-    let mut pixmap = Pixmap::new(200, 200).unwrap();
+-
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = true;
+-
+-    pixmap.fill_path(
+-        &PathBuilder::from_circle(100.0, 100.0, 80.0).unwrap(),
+-        &paint,
+-        FillRule::Winding,
+-        Transform::identity(),
+-        None,
+-    );
+-
+-    assert!(pixmap.as_ref().clone_rect(IntRect::from_xywh(250, 15, 80, 90).unwrap()).is_none());
+-    assert!(pixmap.as_ref().clone_rect(IntRect::from_xywh(10, 250, 80, 90).unwrap()).is_none());
+-    assert!(pixmap.as_ref().clone_rect(IntRect::from_xywh(10, -250, 80, 90).unwrap()).is_none());
+-}
+-
+-#[test]
+-fn fill() {
+-    let c = Color::from_rgba8(50, 100, 150, 200);
+-    let mut pixmap = Pixmap::new(10, 10).unwrap();
+-    pixmap.fill(c);
+-    assert_eq!(pixmap.pixel(1, 1).unwrap(), c.premultiply().to_color_u8());
+-}
+-
+-#[test]
+-fn draw_pixmap() {
+-    // Tests that painting algorithm will switch `Bicubic`/`Bilinear` to `Nearest`.
+-    // Otherwise we will get a blurry image.
+-
+-    // A pixmap with the bottom half filled with solid color.
+-    let sub_pixmap = {
+-        let mut paint = Paint::default();
+-        paint.set_color_rgba8(50, 127, 150, 200);
+-        paint.anti_alias = false;
+-
+-        let rect = Rect::from_xywh(0.0, 50.0, 100.0, 50.0).unwrap();
+-
+-        let mut pixmap = Pixmap::new(100, 100).unwrap();
+-        pixmap.fill_rect(rect, &paint, Transform::identity(), None);
+-        pixmap
+-    };
+-
+-    let mut paint = PixmapPaint::default();
+-    paint.quality = FilterQuality::Bicubic;
+-
+-    let mut pixmap = Pixmap::new(200, 200).unwrap();
+-    pixmap.draw_pixmap(20, 20, sub_pixmap.as_ref(), &paint, Transform::identity(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/canvas/draw-pixmap.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn draw_pixmap_ts() {
+-    let triangle = {
+-        let mut paint = Paint::default();
+-        paint.set_color_rgba8(50, 127, 150, 200);
+-        paint.anti_alias = true;
+-
+-        let mut pb = PathBuilder::new();
+-        pb.move_to(0.0, 100.0);
+-        pb.line_to(100.0, 100.0);
+-        pb.line_to(50.0, 0.0);
+-        pb.close();
+-        let path = pb.finish().unwrap();
+-
+-        let mut pixmap = Pixmap::new(100, 100).unwrap();
+-        pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-        pixmap
+-    };
+-
+-    let mut paint = PixmapPaint::default();
+-    paint.quality = FilterQuality::Bicubic;
+-
+-    let mut pixmap = Pixmap::new(200, 200).unwrap();
+-    pixmap.draw_pixmap(
+-        5, 10,
+-        triangle.as_ref(),
+-        &paint,
+-        Transform::from_row(1.2, 0.5, 0.5, 1.2, 0.0, 0.0),
+-        None,
+-    );
+-
+-    let expected = Pixmap::load_png("tests/images/canvas/draw-pixmap-ts.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn draw_pixmap_opacity() {
+-    let triangle = {
+-        let mut paint = Paint::default();
+-        paint.set_color_rgba8(50, 127, 150, 200);
+-        paint.anti_alias = true;
+-
+-        let mut pb = PathBuilder::new();
+-        pb.move_to(0.0, 100.0);
+-        pb.line_to(100.0, 100.0);
+-        pb.line_to(50.0, 0.0);
+-        pb.close();
+-        let path = pb.finish().unwrap();
+-
+-        let mut pixmap = Pixmap::new(100, 100).unwrap();
+-        pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+-        pixmap
+-    };
+-
+-    let mut paint = PixmapPaint::default();
+-    paint.quality = FilterQuality::Bicubic;
+-    paint.opacity = 0.5;
+-
+-    let mut pixmap = Pixmap::new(200, 200).unwrap();
+-    pixmap.draw_pixmap(
+-        5, 10,
+-        triangle.as_ref(),
+-        &paint,
+-        Transform::from_row(1.2, 0.5, 0.5, 1.2, 0.0, 0.0),
+-        None,
+-    );
+-
+-    let expected = Pixmap::load_png("tests/images/canvas/draw-pixmap-opacity.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+diff -ruN '--exclude=Cargo.lock' '--exclude=target' '--exclude=.cargo*' a/third-party/tiny-skia/tests/integration/png.rs b/third-party/tiny-skia/tests/integration/png.rs
+--- a/third-party/tiny-skia/tests/integration/png.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/third-party/tiny-skia/tests/integration/png.rs	1970-01-01 00:00:00.000000000 +0000
+@@ -1,32 +0,0 @@
+-use tiny_skia::*;
+-
+-#[test]
+-fn decode_grayscale() {
+-    let pixmap = Pixmap::load_png("tests/images/pngs/grayscale.png").unwrap();
+-    assert_eq!(pixmap.pixel(10, 10).unwrap(), ColorU8::from_rgba(255, 255, 255, 255).premultiply());
+-    assert_eq!(pixmap.pixel(50, 50).unwrap(), ColorU8::from_rgba(0, 0, 0, 255).premultiply());
+-}
+-
+-#[test]
+-fn decode_grayscale_alpha() {
+-    let pixmap = Pixmap::load_png("tests/images/pngs/grayscale-alpha.png").unwrap();
+-    assert_eq!(pixmap.pixel(10, 10).unwrap(), ColorU8::from_rgba(0, 0, 0, 0).premultiply());
+-    assert_eq!(pixmap.pixel(50, 50).unwrap(), ColorU8::from_rgba(0, 0, 0, 255).premultiply());
+-}
+-
+-#[test]
+-fn decode_rgb() {
+-    let pixmap = Pixmap::load_png("tests/images/pngs/rgb.png").unwrap();
+-    assert_eq!(pixmap.pixel(10, 10).unwrap(), ColorU8::from_rgba(255, 255, 255, 255).premultiply());
+-    assert_eq!(pixmap.pixel(50, 50).unwrap(), ColorU8::from_rgba(36, 191, 49, 255).premultiply());
+-}
+-
+-#[test]
+-fn decode_rgba() {
+-    let pixmap = Pixmap::load_png("tests/images/pngs/rgba.png").unwrap();
+-    assert_eq!(pixmap.pixel(10, 10).unwrap(), ColorU8::from_rgba(0, 0, 0, 0).premultiply());
+-    assert_eq!(pixmap.pixel(25, 25).unwrap(), ColorU8::from_rgba(161, 227, 165, 108).premultiply());
+-    assert_eq!(pixmap.pixel(50, 50).unwrap(), ColorU8::from_rgba(33, 190, 47, 252).premultiply());
+-}
+-
+-// TODO: test encoding, somehow
+diff -ruN '--exclude=Cargo.lock' '--exclude=target' '--exclude=.cargo*' a/third-party/tiny-skia/tests/integration/skia_dash.rs b/third-party/tiny-skia/tests/integration/skia_dash.rs
+--- a/third-party/tiny-skia/tests/integration/skia_dash.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/third-party/tiny-skia/tests/integration/skia_dash.rs	1970-01-01 00:00:00.000000000 +0000
+@@ -1,45 +0,0 @@
+-use tiny_skia::*;
+-
+-#[test]
+-fn crbug_140642() {
+-    // We used to see this construct, and due to rounding as we accumulated
+-    // our length, the loop where we apply the phase would run off the end of
+-    // the array, since it relied on just -= each interval value, which did not
+-    // behave as "expected". Now the code explicitly checks for walking off the
+-    // end of that array.
+-    //
+-    // A different (better) fix might be to rewrite dashing to do all of its
+-    // length/phase/measure math using double, but this may need to be
+-    // coordinated with SkPathMeasure, to be consistent between the two.
+-    assert!(StrokeDash::new(vec![27734.0, 35660.0, 2157846850.0, 247.0], -248.135982067).is_some());
+-}
+-
+-#[test]
+-fn crbug_124652() {
+-    // http://code.google.com/p/chromium/issues/detail?id=124652
+-    // This particular test/bug only applies to the float case, where
+-    // large values can "swamp" small ones.
+-    assert!(StrokeDash::new(vec![837099584.0, 33450.0], -10.0).is_some());
+-}
+-
+-// Extremely large path_length/dash_length ratios may cause infinite looping
+-// due to single precision rounding.
+-#[test]
+-fn infinite_dash() {
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(0.0, 5.0);
+-    pb.line_to(5000000.0, 5.0);
+-    let path = pb.finish().unwrap();
+-
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = true;
+-
+-    let mut stroke = Stroke::default();
+-    stroke.dash = StrokeDash::new(vec![0.2, 0.2], 0.0);
+-
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), None); // Doesn't draw anything.
+-
+-    assert!(true);
+-}
+diff -ruN '--exclude=Cargo.lock' '--exclude=target' '--exclude=.cargo*' a/third-party/tiny-skia/tests/integration/stroke.rs b/third-party/tiny-skia/tests/integration/stroke.rs
+--- a/third-party/tiny-skia/tests/integration/stroke.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/third-party/tiny-skia/tests/integration/stroke.rs	1970-01-01 00:00:00.000000000 +0000
+@@ -1,134 +0,0 @@
+-use tiny_skia::*;
+-
+-#[test]
+-fn round_caps_and_large_scale() {
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = true;
+-
+-    let path = {
+-        let mut pb = PathBuilder::new();
+-        pb.move_to(60.0 / 16.0, 100.0 / 16.0);
+-        pb.line_to(140.0 / 16.0, 100.0 / 16.0);
+-        pb.finish().unwrap()
+-    };
+-
+-    let mut stroke = Stroke::default();
+-    stroke.width = 6.0;
+-    stroke.line_cap = LineCap::Round;
+-
+-    let transform = Transform::from_scale(16.0, 16.0);
+-
+-    let mut pixmap = Pixmap::new(200, 200).unwrap();
+-    pixmap.stroke_path(&path, &paint, &stroke, transform, None);
+-
+-    let expected = Pixmap::load_png("tests/images/stroke/round-caps-and-large-scale.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn circle() {
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = true;
+-
+-    let path = PathBuilder::from_circle(100.0, 100.0, 50.0).unwrap();
+-    let mut stroke = Stroke::default();
+-    stroke.width = 2.0;
+-
+-    let mut pixmap = Pixmap::new(200, 200).unwrap();
+-    pixmap.stroke_path(&path, &paint, &stroke, Transform::default(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/stroke/circle.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn zero_len_subpath_butt_cap() {
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = true;
+-
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(50.0, 50.0);
+-    pb.line_to(50.0, 50.0);
+-    let path = pb.finish().unwrap();
+-
+-    let mut stroke = Stroke::default();
+-    stroke.width = 20.0;
+-    stroke.line_cap = LineCap::Butt;
+-
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    pixmap.stroke_path(&path, &paint, &stroke, Transform::default(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/stroke/zero-len-subpath-butt-cap.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn zero_len_subpath_round_cap() {
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = true;
+-
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(50.0, 50.0);
+-    pb.line_to(50.0, 50.0);
+-    let path = pb.finish().unwrap();
+-
+-    let mut stroke = Stroke::default();
+-    stroke.width = 20.0;
+-    stroke.line_cap = LineCap::Round;
+-
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    pixmap.stroke_path(&path, &paint, &stroke, Transform::default(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/stroke/zero-len-subpath-round-cap.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn zero_len_subpath_square_cap() {
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = true;
+-
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(50.0, 50.0);
+-    pb.line_to(50.0, 50.0);
+-    let path = pb.finish().unwrap();
+-
+-    let mut stroke = Stroke::default();
+-    stroke.width = 20.0;
+-    stroke.line_cap = LineCap::Square;
+-
+-    let mut pixmap = Pixmap::new(100, 100).unwrap();
+-    pixmap.stroke_path(&path, &paint, &stroke, Transform::default(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/stroke/zero-len-subpath-square-cap.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}
+-
+-#[test]
+-fn round_cap_join() {
+-    let mut paint = Paint::default();
+-    paint.set_color_rgba8(50, 127, 150, 200);
+-    paint.anti_alias = true;
+-
+-    let mut pb = PathBuilder::new();
+-    pb.move_to(170.0, 30.0);
+-    pb.line_to(30.553378, 99.048418);
+-    pb.cubic_to(30.563658, 99.066835, 30.546308, 99.280724, 30.557592, 99.305282);
+-    let path = pb.finish().unwrap();
+-
+-    let mut stroke = Stroke::default();
+-    stroke.width = 30.0;
+-    stroke.line_cap = LineCap::Round;
+-    stroke.line_join = LineJoin::Round;
+-
+-    let mut pixmap = Pixmap::new(200, 200).unwrap();
+-    pixmap.stroke_path(&path, &paint, &stroke, Transform::default(), None);
+-
+-    let expected = Pixmap::load_png("tests/images/stroke/round-cap-join.png").unwrap();
+-    assert_eq!(pixmap, expected);
+-}

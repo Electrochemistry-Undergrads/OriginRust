@@ -843,7 +843,7 @@ impl FieldPlot {
 /// scale: decades on a log axis). `None` when an input is not a positive finite number.
 pub fn xy_ratio_height(width: f64, span_x: f64, span_y: f64, ratio: f64) -> Option<f64> {
     let ok = |v: f64| v.is_finite() && v > 0.0;
-    (ok(width) && ok(span_x) && ok(span_y) && ok(ratio)).then(|| width * span_y / (span_x * ratio)).filter(|h| ok(*h))
+    (ok(width) && ok(span_x) && ok(span_y) && ok(ratio)).then_some(width * span_y / (span_x * ratio)).filter(|h| ok(*h))
 }
 
 impl Layer {

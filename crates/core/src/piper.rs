@@ -36,7 +36,7 @@ pub struct PiperSpec {
 /// The three fractions of a triple, `None` when they do not have a positive sum.
 fn shares(a: f64, b: f64, c: f64) -> Option<(f64, f64, f64)> {
     let s = a + b + c;
-    (s > 0.0 && s.is_finite() && a >= 0.0 && b >= 0.0 && c >= 0.0).then(|| (a / s, b / s, c / s))
+    (s > 0.0 && s.is_finite() && a >= 0.0 && b >= 0.0 && c >= 0.0).then_some((a / s, b / s, c / s))
 }
 
 /// Where a sample sits: its point in the cation triangle, the anion triangle and the diamond.

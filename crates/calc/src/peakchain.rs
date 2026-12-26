@@ -2,7 +2,7 @@
 //!
 //! This follows the goals of Origin's Peak Analyzer (create a baseline, subtract it, find peaks,
 //! integrate peaks) as separate steps that [`analyze_peaks`] runs in order. The pieces that
-//! Origin documents numerically are checked against it (`tests/origin_peakchain.rs`); the rules
+//! Origin documents numerically are checked against it (`tests/it/origin_peakchain.rs`); the rules
 //! are in `docs/spec/analysis-tools.md`.
 //!
 //! Steps:

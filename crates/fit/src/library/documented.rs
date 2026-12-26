@@ -493,7 +493,7 @@ fn powers_of_two(from: i32, to: i32) -> Vec<f64> {
     (from..=to).map(|k| 2f64.powf(0.5 * k as f64)).collect()
 }
 
-/// A concentration scale for the half-way point: the half-way X when it is a positive number, else the largest X.
+/// A concentration scale for the half-way point: the half-way X, unless it is 0 or not finite, else the largest X.
 fn ec_base(x: &[f64], y: &[f64]) -> f64 {
     // Any finite half-way X but 0 is a base: with X negative the grid is negative too, and the terms are the same.
     let h = x_at_half(x, y);
@@ -530,91 +530,6 @@ fn two_steps(x: &[f64], y: &[f64], delayed: bool) -> Vec<f64> {
         Some((p, c)) => vec![p[0], p[1], c[0], c[1], c[2], p[2], p[3]],
         None => vec![lo, 0.5 * (lo + hi), ylo, 0.5 * (yhi - ylo), 0.5 * (yhi - ylo), 0.1 * span, 0.1 * span],
     }
-}
-
-/// The crossings of the level `mid` by the curve, interpolated between the points: `(x, rising)`.
-fn crossings(x: &[f64], y: &[f64], mid: f64) -> Vec<(f64, bool)> {
-    let (x, y) = sorted(x, y);
-    let mut out = Vec::new();
-    for i in 1..x.len() {
-        let (a, b) = (y[i - 1] - mid, y[i] - mid);
-        if (a < 0.0) != (b < 0.0) {
-            out.push((x[i - 1] + a / (a - b) * (x[i] - x[i - 1]), b > a));
-        }
-    }
-    out
-}
-
-/// A square wave with its high level `a` (the higher level, from the rising edge `x0` for the first `duty` of each
-/// period `T`) and low level `b`. Returns `(a, b, x0, duty, T)`. The rising edges give the period and the phase, the
-/// time from a rising edge to the next falling one the duty; with `a` the higher level, the wave is the same curve
-/// whichever way round its levels are.
-fn square_wave(x: &[f64], y: &[f64]) -> (f64, f64, f64, f64, f64) {
-    let (lo, hi) = min_max(y);
-    let mid = 0.5 * (lo + hi);
-    let (above, below): (Vec<f64>, Vec<f64>) = y.iter().copied().partition(|v| *v > mid);
-    let mean = |v: &[f64]| if v.is_empty() { mid } else { v.iter().sum::<f64>() / v.len() as f64 };
-    let (a, b) = (mean(&above), mean(&below));
-    let cs = crossings(x, y, mid);
-    let rises: Vec<f64> = cs.iter().filter(|c| c.1).map(|c| c.0).collect();
-    let falls: Vec<f64> = cs.iter().filter(|c| !c.1).map(|c| c.0).collect();
-    let (lx, hx) = min_max(x);
-    let period = if rises.len() >= 2 {
-        (rises[rises.len() - 1] - rises[0]) / (rises.len() - 1) as f64
-    } else {
-        // Fewer than two rising edges: the strongest whole number of periods over the data.
-        (hx - lx) / super::strongest_frequency(y) as f64
-    };
-    let period = if period > 0.0 { period } else { (hx - lx).max(1e-300) };
-    let (x0, duty) = match rises.first() {
-        Some(&r0) => {
-            let duty = falls.iter().find(|f| **f > r0).map_or(0.5, |f| (f - r0) / period);
-            (r0.rem_euclid(period), duty.clamp(0.01, 0.99))
-        }
-        None => (lx, 0.5),
-    };
-    (a, b, x0, duty, period)
-}
-
-/// The phase, period and duty of a square wave, searched by grids that are zoomed in on the best point: an edge moves by
-/// a whole point when x0 moves by a point, or when the period moves by a point over the periods of the data, and the fit
-/// has no gradient in these. The levels are by least squares for each grid point (the means of the two phases when the
-/// phases are exact). A square wave has duty 1/2 unless `free_duty`.
-fn refine_wave(x: &[f64], y: &[f64], start: (f64, f64, f64, f64, f64), free_duty: bool) -> (f64, f64, f64, f64, f64) {
-    let (_, _, x0, duty, period) = start;
-    let (lx, hx) = min_max(x);
-    let span = (hx - lx).max(1e-300);
-    let spacing = span / x.len().saturating_sub(1).max(1) as f64;
-    let periods = (span / period).max(2.0);
-    let mut center = [x0, period, if free_duty { duty } else { 0.5 }];
-    let mut width = [spacing, 6.0 * spacing / periods, if free_duty { 0.2 } else { 0.0 }];
-    let mut best = start;
-    for _ in 0..4 {
-        let axis = |j: usize| -> Vec<f64> {
-            if width[j] == 0.0 {
-                vec![center[j]]
-            } else {
-                (-8..=8).map(|k| center[j] + width[j] * k as f64 / 8.0).collect()
-            }
-        };
-        let fit = grid_fit(
-            x,
-            y,
-            &[axis(0), axis(1), axis(2).into_iter().map(|d| d.clamp(0.02, 0.98)).collect()],
-            |p, x| {
-                let frac = (x - p[0]) / p[1];
-                let high = if frac - frac.floor() <= p[2] { 1.0 } else { 0.0 };
-                vec![high, 1.0 - high]
-            },
-            |_| true,
-            |_| true,
-        );
-        let Some((p, c)) = fit else { break };
-        center = [p[0], p[1], p[2]];
-        best = (c[0], c[1], p[0].rem_euclid(p[1]), p[2], p[1]);
-        width = width.map(|w| 0.5 * w);
-    }
-    best
 }
 
 /// Michaelis-type activation `Vmax x^2 / (alpha Ks^2 + alpha Ks x + x^2)` (ordered) or `... + (alpha + 1) Ks x ...`
@@ -803,13 +718,10 @@ pub(super) fn init_for(name: &str) -> Option<InitFn> {
         "ExpAssoc2" => Arc::new(|x, y| two_steps(x, y, false)),
         "ExpAssocDelay2" => Arc::new(|x, y| two_steps(x, y, true)),
         "SquareWave" => Arc::new(|x, y| {
-            let (a, b, x0, _, period) = refine_wave(x, y, square_wave(x, y), false);
+            let [a, b, x0, _, period] = super::square_wave::guess(x, y, true);
             vec![a, b, x0, period]
         }),
-        "SquareWaveMod" => Arc::new(|x, y| {
-            let (a, b, x0, duty, period) = refine_wave(x, y, square_wave(x, y), true);
-            vec![a, b, x0, duty, period]
-        }),
+        "SquareWaveMod" => Arc::new(|x, y| super::square_wave::guess(x, y, false).to_vec()),
         "SubstrateActivationOrdered" => Arc::new(|x, y| substrate_activation(x, y, false)),
         "SubstrateActivationRandom" => Arc::new(|x, y| substrate_activation(x, y, true)),
         "OneSiteTotal" => Arc::new(|x, y| {

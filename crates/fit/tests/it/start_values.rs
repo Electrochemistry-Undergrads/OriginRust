@@ -361,17 +361,20 @@ const HARD: &[(&str, &[&str])] = &[
 /// Misses that one change makes impossible, and only that change: why, the function, and the changes it covers. The
 /// fit cannot find a true value outside its bound, or a number that the computer cannot hold.
 const HARD_WHEN: &[(&str, &str, fn(&Change) -> bool)] = &[
-    ("a shift of X below 0 moves the true pKa below its bound 0", "BellShaped", |h| h.x0 < 0.0),
-    ("a shift of X below 0 moves the true pKa below its bound 0", "SinglepKaFalling", |h| h.x0 < 0.0),
-    ("a shift of X below 0 moves the true pKa below its bound 0", "SinglepKaRising", |h| h.x0 < 0.0),
-    ("a shift of X below 0 moves the true pKa below its bound 0", "SinglepKaOffset", |h| h.x0 < 0.0),
-    ("an offset of Y below 0 needs a level below its bound 0", "FirstOrderOffset", |h| h.y0 < 0.0),
-    ("an offset of Y below 0 needs a level below its bound 0", "SingleExpOffset", |h| h.y0 < 0.0),
-    ("an offset of Y below 0 needs a level below its bound 0", "SinglepKaOffset", |h| h.y0 < 0.0),
+    // With the pKa on its bound the fit also stops above the best value within the bounds (and warns): by 12 % for
+    // BellShaped, 10 % for SinglepKaFalling, 2 % for SinglepKaRising and 21 % for SinglepKaOffset, from other starting
+    // values too. (An open point of the fit with bounds, not of the start.)
+    ("the true pKa, 5, comes below its bound 0", "BellShaped", |h| 5.0 + h.x0 < 0.0),
+    ("the true pKa, 6.5, comes below its bound 0", "SinglepKaFalling", |h| 6.5 + h.x0 < 0.0),
+    ("the true pKa, 6.5, comes below its bound 0", "SinglepKaRising", |h| 6.5 + h.x0 < 0.0),
+    ("the true pKa, 6.5, comes below its bound 0", "SinglepKaOffset", |h| 6.5 + h.x0 < 0.0),
+    ("the true offset, 15, comes below its bound 0", "FirstOrderOffset", |h| 15.0 + h.y0 < 0.0),
+    ("the true y0, 15, comes below its bound 0", "SingleExpOffset", |h| 15.0 + h.y0 < 0.0),
+    ("the true Vlim1, 100, comes below its bound 0", "SinglepKaOffset", |h| 100.0 + h.y0 < 0.0),
     (
-        "X is a log10 concentration: shifted by 1000 the power 10^(x + 9) leaves the range of numbers",
+        "X is a log10 concentration, here up to -6: above 308 the power 10^x leaves the range of numbers",
         "OneSiteHomologous",
-        |h| h.x0 >= 1000.0,
+        |h| h.x0 - 6.0 > 308.0,
     ),
 ];
 
@@ -462,45 +465,55 @@ fn a_reflected_x_gives_the_same_curve() {
     assert!(b < a * 1.001 && a < b * 1.001, "positive X {a}, negative X {b}");
 }
 
-/// Square waves with random levels, phase, period (0.8 to 3) and duty: the fit from its own start reaches a
-/// sum of squares no more than 1 % above that of the true wave, with noise of 0.5 % of the range.
+/// Square waves with random levels, phase, period and duty, few and many rows: the fit from its own start reaches a sum of
+/// squares no more than 1 % above that of the true wave. The fit has no gradient in the edges, so the start must place
+/// each of them between the right two rows: with 5000 rows an edge that is five rows off doubles the sum.
 #[test]
 fn random_square_waves_reach_their_true_wave() {
-    let mut seed = 12345u64;
+    // Rows, the numbers of periods, the duties of SquareWaveMod, the noise (Gaussian, parts of the height), the waves.
+    let sets = [
+        (60, (3.0, 11.0), (0.2, 0.8), 0.005, 40),
+        (60, (0.4, 2.0), (0.2, 0.8), 0.005, 40),
+        (500, (3.0, 50.0), (0.2, 0.8), 0.005, 40),
+        (5000, (3.0, 10.0), (0.2, 0.8), 0.005, 40),
+        (5000, (100.0, 400.0), (0.2, 0.8), 0.005, 20),
+        (5000, (5.0, 20.0), (0.005, 0.02), 0.005, 20),
+        (100_000, (5.0, 20.0), (0.2, 0.8), 0.005, 5),
+        // Single rows are now nearer to the other level.
+        (5000, (3.0, 10.0), (0.2, 0.8), 0.2, 20),
+    ];
+    let mut seed = 88172645463325252u64;
     let mut next = move || {
-        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
         (seed >> 11) as f64 / (1u64 << 53) as f64
     };
-    let x: Vec<f64> = (0..60).map(|i| -1.0 + 9.0 * i as f64 / 59.0).collect();
     let mut bad = Vec::new();
-    for name in ["SquareWave", "SquareWaveMod"] {
-        let f = library::get(name).unwrap();
-        for trial in 0..40 {
-            let b = 0.5 + 2.0 * next();
-            let a = b + 1.0 + 3.0 * next();
-            let x0 = -1.0 + 2.0 * next();
-            let period = 0.8 + 2.2 * next();
-            let truth: Vec<f64> =
-                if name == "SquareWave" { vec![a, b, x0, period] } else { vec![a, b, x0, 0.2 + 0.6 * next(), period] };
-            let v: Vec<f64> = x.iter().map(|&x| f.eval(&truth, x)).collect();
-            let size = min_max(&v);
-            let size = size.1 - size.0;
-            let y: Vec<f64> =
-                v.iter().enumerate().map(|(i, v)| v + 0.005 * size * (37.0 * (i + 1) as f64).sin()).collect();
-            let rss_true: f64 = x.iter().zip(&y).map(|(&x, &y)| (f.eval(&truth, x) - y).powi(2)).sum();
-            let r = fit(&f, &x, &y, &FitOptions::default()).unwrap();
-            if r.stats.rss > 1.01 * rss_true {
+    for (n, periods, duties, noise, waves) in sets {
+        let x: Vec<f64> = (0..n).map(|i| -1.0 + 9.0 * i as f64 / (n - 1) as f64).collect();
+        for name in ["SquareWave", "SquareWaveMod"] {
+            let f = library::get(name).unwrap();
+            for _ in 0..waves {
+                let b = 0.5 + 2.0 * next();
+                let height = 1.0 + 3.0 * next();
+                let period = 9.0 / (periods.0 * (periods.1 / periods.0).powf(next()));
+                let mut truth = vec![b + height, b, -1.0 + period * next(), period];
+                if name == "SquareWaveMod" {
+                    truth.insert(3, duties.0 + (duties.1 - duties.0) * next());
+                }
+                let mut gauss = || (-2.0 * (1.0 - next()).ln()).sqrt() * (std::f64::consts::TAU * next()).cos();
+                let y: Vec<f64> = x.iter().map(|&x| f.eval(&truth, x) + noise * height * gauss()).collect();
+                let rss = |p: &[f64]| -> f64 { x.iter().zip(&y).map(|(&x, &y)| (f.eval(p, x) - y).powi(2)).sum() };
                 let guess = (f.init.as_ref().unwrap())(&x, &y);
-                bad.push(format!(
-                    "{name} {trial}: {} against {rss_true} for the true wave {truth:?}, guess {guess:?}",
-                    r.stats.rss
-                ));
+                // The whole fit is slow with many rows; it does not move the edges.
+                let from = if n > 5000 { rss(&guess) } else { fit(&f, &x, &y, &FitOptions::default()).unwrap().stats.rss };
+                let part = from / rss(&truth);
+                if !(part <= 1.01) {
+                    bad.push(format!("{name} {n} rows, noise {noise}: {part} times that of {truth:?}, guess {guess:?}"));
+                }
             }
         }
     }
     assert!(bad.is_empty(), "{} misses:\n{}", bad.len(), bad.join("\n"));
-}
-
-fn min_max(v: &[f64]) -> (f64, f64) {
-    v.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), &a| (lo.min(a), hi.max(a)))
 }

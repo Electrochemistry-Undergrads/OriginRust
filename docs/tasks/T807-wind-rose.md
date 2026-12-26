@@ -31,6 +31,10 @@ names and options window were missing.
 - The `--wind-*` help and the MCP `wind_*` texts say "Wind Rose - Raw Data", since they work only for that type.
 - The radius axis of a wind rose without its own step takes the next 1-2-5 step when its labels would touch
   (Argos's choice, spec 36; `wind_rose::radius_step`). Before, a pile of 37 printed 19 labels per half, unreadable.
+  The spacing is the one of `LayerGeometry::radius_unit` (radius less calm circle, times the step over the axis
+  maximum). Without user limits the maximum is rounded up to a whole new step, and the spacing is tested with
+  that maximum. With user limits the limits stay. A log or other non-linear radius axis is left alone. The step
+  grows only to a step below the axis maximum (a huge font would otherwise give steps beyond the pile).
 
 ## How it was checked
 
@@ -51,6 +55,8 @@ names and options window were missing.
 
 ## Left
 
+- The radius for the spacing is the one of the layer's frame, before the page fit makes the graph smaller. On a
+  page fitted smaller the labels can touch although the rule let them pass (known, accepted).
 - The options of an existing graph cannot be changed (plot again). The sheet is not recalculated with the data.
 - No Graph Template or row range in the window; the calm circle is 15 %.
 - Not measured in Origin: every option, what Origin counts as calm with a minimum above 0, the subtotal layout,

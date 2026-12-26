@@ -282,3 +282,76 @@ fn the_radius_labels_of_a_pile_of_15_to_35_do_not_overlap() {
         assert!(w[1].0 - w[0].0 >= height, "labels overlap: {upper:?}");
     }
 }
+
+/// A wind rose of `n` rows that all lie north, so that one sector piles up to `n` (no Origin data).
+fn one_sector_pile(n: usize) -> (Project, argos_core::WindowId) {
+    let mut p = Project::new();
+    let b = p.add_workbook("");
+    p.add_column(b, 0, Designation::X, ColumnData::numeric(vec![0.0; n])).unwrap();
+    let s = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![1.0; n])).unwrap();
+    let g = p.plot_columns(Template::WindRoseRaw, &[s]).unwrap();
+    (p, g)
+}
+
+/// The pairs of radius labels of the upper half (from the centre out) that stand closer than a label is high.
+fn touching_radius_labels(p: &Project, g: argos_core::WindowId) -> Vec<(f64, f64, String)> {
+    let cy = layout_geometry(p, g).unwrap()[0].polar.expect("a polar graph").cy;
+    let mut upper: Vec<(f64, f64, String)> =
+        radius_labels(p, g).into_iter().filter(|l| l.1 <= cy + 1e-9).map(|l| (l.1, l.2, l.3)).collect();
+    upper.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut touching = Vec::new();
+    for w in upper.windows(2) {
+        let height = w[0].1 * (text::ASCENT + text::DESCENT);
+        if w[1].0 - w[0].0 < height {
+            touching.push(w[1].clone());
+        }
+    }
+    touching
+}
+
+#[test]
+fn the_radius_labels_with_user_limits_do_not_touch() {
+    // Limits 30 to 40: one step on the page is a tenth of the radius's share of 40, not of the span 10.
+    let (mut p, g) = one_sector_pile(35);
+    p.graph_mut(g).unwrap().layers[0].y_axis.min = Some(30.0);
+    p.graph_mut(g).unwrap().layers[0].y_axis.max = Some(40.0);
+    let geom = &layout_geometry(&p, g).unwrap()[0];
+    assert_eq!((geom.y.min, geom.y.max), (30.0, 40.0));
+    assert!(radius_labels(&p, g).len() >= 4, "{:?}", radius_labels(&p, g));
+    assert!(touching_radius_labels(&p, g).is_empty(), "{:?}", touching_radius_labels(&p, g));
+}
+
+#[test]
+fn a_log_radius_axis_keeps_its_labels() {
+    // The step rule is for linear radius axes only: a log axis keeps the ticks it has, even where a linear
+    // axis would take a larger step (a huge tick font makes every step too close).
+    let (mut p, g) = one_sector_pile(25);
+    p.graph_mut(g).unwrap().layers[0].y_axis.scale = argos_core::graph::ScaleKind::Log10;
+    p.graph_mut(g).unwrap().layers[0].y_axis.tick_font.size_pt = 400.0;
+    let geom = &layout_geometry(&p, g).unwrap()[0];
+    // The labels stand on both halves of the circle: compare their values with the ticks.
+    let mut values: Vec<f64> = radius_labels(&p, g).iter().map(|l| l.3.parse().unwrap()).collect();
+    values.sort_by(f64::total_cmp);
+    values.dedup();
+    assert!(geom.y.major.len() >= 2, "{:?}", geom.y.major);
+    assert_eq!(values, geom.y.major, "the labels are the ticks");
+}
+
+#[test]
+fn the_rounded_radius_range_keeps_its_labels_apart() {
+    // Large labels on a pile of 25: a step is chosen for the range that ends at the data's maximum, and that
+    // range is then rounded up to whole steps (here to 30). The spacing must hold for the rounded range.
+    let (mut p, g) = one_sector_pile(25);
+    p.graph_mut(g).unwrap().layers[0].y_axis.tick_font.size_pt = 30.0;
+    assert_eq!(layout_geometry(&p, g).unwrap()[0].y.max, 30.0);
+    assert!(touching_radius_labels(&p, g).is_empty(), "{:?}", touching_radius_labels(&p, g));
+}
+
+#[test]
+fn the_radius_step_stops_below_the_pile_when_the_labels_never_fit() {
+    // A huge tick font never fits: the step grows, but not to the size of the pile itself (37 here).
+    let (mut p, g) = one_sector_pile(37);
+    p.graph_mut(g).unwrap().layers[0].y_axis.tick_font.size_pt = 400.0;
+    let geom = &layout_geometry(&p, g).unwrap()[0];
+    assert!(geom.y.step > 0.0 && geom.y.step < 37.0, "step {}", geom.y.step);
+}

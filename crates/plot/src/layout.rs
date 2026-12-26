@@ -542,11 +542,7 @@ fn group_geometry(
         let f = data::page_frame(&l.frame, &g.page);
         match crate::wind_rose::radius_step(l, f.w.min(f.h) / 2.0, &y) {
             Some(step) => {
-                let (lo, hi) = if l.y_axis.min.is_none() && l.y_axis.max.is_none() {
-                    ((y.min / step + 1e-9).floor() * step, (y.max / step - 1e-9).ceil() * step)
-                } else {
-                    (y.min, y.max)
-                };
+                let (lo, hi) = crate::wind_rose::radius_range(l, &y, step);
                 own(i, Dim::Y, &Axis { min: Some(lo), max: Some(hi), major_step: Some(step), ..l.y_axis.clone() })
             }
             None => y,

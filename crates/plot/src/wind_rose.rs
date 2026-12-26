@@ -9,7 +9,7 @@ use crate::scene::{self, Anchor, Item, Stroke};
 use crate::text::{self, ASCENT, DESCENT};
 use crate::ticks::ResolvedAxis;
 use crate::{LayerGeometry, plots::line_stroke, polar};
-use argos_core::graph::{Font, Layer};
+use argos_core::graph::{Font, Layer, ScaleKind};
 use argos_core::windrose::{WindRoseSpec, bin_band, compass_names, records};
 use argos_core::{Column, Project};
 
@@ -191,28 +191,49 @@ pub(crate) fn compass(layer: &Layer) -> Option<Vec<String>> {
     (labels > 0).then(|| compass_names(labels))
 }
 
+/// The range of a wind rose's radius axis when its step is `step`: whole steps around the data, unless the user
+/// set a limit (then the limits stay as they are). Used for the labels and for the spacing test of [`radius_step`].
+pub(crate) fn radius_range(layer: &Layer, y: &ResolvedAxis, step: f64) -> (f64, f64) {
+    if layer.y_axis.min.is_none() && layer.y_axis.max.is_none() {
+        ((y.min / step + 1e-9).floor() * step, (y.max / step - 1e-9).ceil() * step)
+    } else {
+        (y.min, y.max)
+    }
+}
+
 /// The step of a wind rose's radius axis that has none of its own, when the automatic one would print its labels
 /// over each other: the next 1-2-5 step, repeated while two labels of one half stand closer on the page than a
-/// label is high (Argos's choice, graphing spec 36). `radius` is the circle's radius on the page. `None` keeps the
-/// step. The steps measured in Origin 2016 (piles of 4 and 6) leave their labels apart and keep theirs.
+/// label is high (Argos's choice, graphing spec 36). The spacing is the one of `LayerGeometry::radius_unit` (linear
+/// axis of a zero-centred polar graph) over the range the axis will have with that step. Growing stops before the
+/// step reaches the axis maximum. `radius` is the circle's radius on the page. `None` keeps the step. The steps
+/// measured in Origin 2016 (piles of 4 and 6) leave their labels apart and keep theirs.
 pub(crate) fn radius_step(layer: &Layer, radius: f64, y: &ResolvedAxis) -> Option<f64> {
+    // A wind rose is never a radar graph, so its polar map is zero-centred (polar.rs), as radius_unit requires.
     let p = layer.coords.polar().filter(|p| !p.radar)?;
-    let span = y.max - y.min;
     if !layer.plots.iter().any(|q| q.decor.wind_rose.is_some())
         || layer.y_axis.major_step.is_some()
-        || !(radius.is_finite() && radius > 0.0 && span.is_finite() && span > 0.0 && y.step > 0.0)
+        || y.scale != ScaleKind::Linear
+        || !(radius.is_finite() && radius > 0.0 && y.max.is_finite() && y.max > 0.0 && y.step > 0.0)
     {
         return None;
     }
-    // One step on the page: the radius minus the calm circle, spread over the range.
-    let spacing = |step: f64| radius * (1.0 - p.hole.clamp(0.0, 0.9)) * step / span;
+    // One step on the page, as radius_unit spreads the range: (1 - hole) * radius * step / max.
+    let hole = p.hole.clamp(0.0, 0.9);
+    let spacing = |step: f64| {
+        let (_, hi) = radius_range(layer, y, step);
+        radius * (1.0 - hole) * step / hi
+    };
     let height = layer.y_axis.tick_font.size_pt * (ASCENT + DESCENT);
     let mut step = y.step;
     for _ in 0..12 {
         if spacing(step) >= height {
             break;
         }
-        step = crate::ticks::nice_step(step * (1.0 + 1e-6));
+        let next = crate::ticks::nice_step(step * (1.0 + 1e-6));
+        if next >= y.max {
+            break;
+        }
+        step = next;
     }
     (step > y.step).then_some(step)
 }

@@ -10,7 +10,7 @@
 //! - **T chart**: each value is the time between two events, above 0, fitted by an exponential (the mean) or a
 //!   Weibull (maximum likelihood) distribution; the limits are its quantiles at `alpha`, 0.5 and `1 - alpha`.
 //!
-//! Checked against scipy in `crates/calc/tests/rarechart_reference.rs` (made by `tools/rarechart-ref.py`).
+//! Checked against scipy in `crates/calc/tests/it/rarechart_reference.rs` (made by `tools/rarechart-ref.py`).
 
 use crate::distfit::{Family, estimate, quantile};
 use statrs::distribution::{ContinuousCDF, Normal};

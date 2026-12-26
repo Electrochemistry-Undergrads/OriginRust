@@ -55,4 +55,4 @@ fails; Argos reads both.
 - `crates/io/src/hdf5/tests.rs` (T672): compound datasets of datatype versions 1 and 3, with number, string and
   nested record members.
 - `crates/io/src/hdf5/tests.rs` (T686): Origin's dataset order by rank and first-column designation.
-- `crates/cli/tests/import_hdf5.rs`: `argos import` of an HDF5 file.
+- `crates/cli/tests/it/import_hdf5.rs`: `argos import` of an HDF5 file.

@@ -1,0 +1,43 @@
+#!/bin/bash
+# measure.sh SETTING: copies prof/SETTING.toml into the folder, builds from nothing, touch-and-time steps, test runs.
+set -e -o pipefail
+S=$S; P=$S/prof; W=$S/wt/compile; X=$1
+T=$S/tgt-prof/$X
+# The lead: C and B2 only answer questions that D and the edits of B answer too; they are left out to save 30 minutes.
+case $X in C|B2) echo "SKIPPED $X by the lead: D (B plus lto off) and the edit times of B against A decide"; exit 0;; esac
+rm -rf $T; mkdir -p $S/tgt-prof
+export CARGO_TARGET_DIR=$T
+cd $W
+cp $P/$X.toml Cargo.toml
+echo "SETTING $X sha=$(md5sum Cargo.toml | cut -c1-12)"
+step() { local name=$1; shift; local t0 t1 rc; t0=$(date +%s.%N); set +e; "$@" > $P/$X-$name.out 2>&1; rc=$?; set -e
+  t1=$(date +%s.%N); echo "STEP $X $name rc=$rc seconds=$(echo "$t1-$t0"|bc)"; }
+must() { local name=$1; shift; local t0 t1; t0=$(date +%s.%N); "$@" > $P/$X-$name.out 2>&1 || { echo "FAILED $name"; tail -30 $P/$X-$name.out; exit 1; }; t1=$(date +%s.%N); echo "STEP $X $name rc=0 seconds=$(echo "$t1-$t0"|bc)"; }
+must scratch cargo build -p argos-app
+echo "--- touch core"
+must core-warm cargo check -p argos-core
+touch crates/core/src/lib.rs
+step core-check cargo check -p argos-core
+must core-build cargo build -p argos-app
+echo "--- touch ops"
+must ops-warm cargo check -p argos-ops
+touch crates/ops/src/lib.rs
+step ops-check cargo check -p argos-ops
+echo "--- one real edit, as a developer has it (incremental)"
+export CARGO_INCREMENTAL=1
+must inc-first cargo build -p argos-app
+for c in core ops app; do f=crates/$c/src/lib.rs; [ $c = app ] && f=crates/app/src/main.rs
+  cp $f $P/edit.keep
+  printf '\n#[doc(hidden)]\n#[allow(dead_code)]\npub fn measured_edit(a: u64) -> u64 {\n    a.rotate_left(7) ^ 0x5a5a\n}\n' >> $f
+  step edit-$c cargo build -p argos-app
+  sed -i 's/0x5a5a/0x5a5b/' $f; step edit2-$c cargo build -p argos-app
+  cp $P/edit.keep $f; must back-$c cargo build -p argos-app
+done
+export CARGO_INCREMENTAL=0
+for r in 1; do for p in argos-app argos-calc argos-io argos-plot; do
+  must build-$p-$r cargo test -p $p --no-run
+  set +e; cargo test -p $p --no-fail-fast > $P/$X-test-$p-$r.out 2>&1; rc=$?; set -e
+  echo "TEST $X run=$r pkg=$p rc=$rc finished_in=$(grep -oE 'finished in [0-9.]+s' $P/$X-test-$p-$r.out | grep -oE '[0-9.]+' | paste -sd+ | bc 2>/dev/null) passed=$(grep -oE '[0-9]+ passed' $P/$X-test-$p-$r.out | awk '{s+=$1} END{print s}') failed=$(grep -oE '[0-9]+ failed' $P/$X-test-$p-$r.out | awk '{s+=$1} END{print s+0}')"
+done; done
+rm -rf $T
+echo "DONE $X"

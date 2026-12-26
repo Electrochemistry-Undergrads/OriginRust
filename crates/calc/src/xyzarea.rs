@@ -373,7 +373,7 @@ mod tests {
 
     /// Five rows where (1, 1) is given twice, with z = 3 and 5: the merged point has z = 4, so the surface is
     /// that of the square (0,0,0), (1,0,1), (0,1,2), (1,1,4) (either diagonal, the four corners are cocircular).
-    /// Origin's measured value for this case is checked in `tests/origin_xyzarea.rs`.
+    /// Origin's measured value for this case is checked in `tests/it/origin_xyzarea.rs`.
     #[test]
     fn rows_with_the_same_xy_are_merged_with_the_mean_of_z() {
         let r = area(&[(0.0, 0.0, 0.0), (1.0, 0.0, 1.0), (0.0, 1.0, 2.0), (1.0, 1.0, 3.0), (1.0, 1.0, 5.0)]).unwrap();

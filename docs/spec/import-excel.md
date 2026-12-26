@@ -508,8 +508,8 @@ files, and `~$` lock files are skipped.
   `format: "xlsx"`, with `all_sheets`. The `plot`, `fit` and `analyze` tools work on the project, so
   they read Excel data after `import_files`.
 
-Tests: `crates/cli/tests/excel.rs`, `an_excel_file_is_imported_and_a_sheet_is_exported_to_xlsx`
-in `crates/mcp/tests/hardening.rs`.
+Tests: `crates/cli/tests/it/excel.rs`, `an_excel_file_is_imported_and_a_sheet_is_exported_to_xlsx`
+in `crates/mcp/tests/it/hardening.rs`.
 
 ## 11b. Desktop application
 

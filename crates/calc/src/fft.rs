@@ -2,7 +2,7 @@
 //! `docs/spec/analysis-tools.md` 15): frequency, real and imaginary parts, magnitude, amplitude,
 //! phase, power and dB.
 
-use rustfft::{FftPlanner, num_complex::Complex};
+use argos_fft::num_complex::Complex;
 use serde::{Deserialize, Serialize};
 
 /// The window applied before the transform. All are symmetric over the `N` points.
@@ -177,11 +177,10 @@ pub fn fft_spectrum_complex(re: &[f64], im: Option<&[f64]>, o: &FftOptions) -> F
     let part = |v: &[f64], i: usize| v.get(i).copied().unwrap_or(0.0) * w[i] * corr;
     let mut buf: Vec<Complex<f64>> =
         (0..n).map(|i| Complex::new(part(re, i), im.map_or(0.0, |v| part(v, i)))).collect();
-    let mut planner = FftPlanner::<f64>::new();
     if o.science {
-        planner.plan_fft_inverse(n).process(&mut buf);
+        argos_fft::inverse(n).process(&mut buf);
     } else {
-        planner.plan_fft_forward(n).process(&mut buf);
+        argos_fft::forward(n).process(&mut buf);
     }
     let noise = rounding_noise(&buf);
     let nf = n as f64;
@@ -315,11 +314,10 @@ pub fn ifft_spectrum(re: &[f64], im: Option<&[f64]>, o: &IfftOptions) -> IfftRes
     // A shifted spectrum holds frequency k at row (k - (N/2 + 1)) mod N.
     let mut buf: Vec<Complex<f64>> =
         (0..n).map(|k| if o.shift { at((k + n - (n / 2 + 1) % n) % n) } else { at(k) }).collect();
-    let mut planner = FftPlanner::<f64>::new();
     if o.science {
-        planner.plan_fft_forward(n).process(&mut buf);
+        argos_fft::forward(n).process(&mut buf);
     } else {
-        planner.plan_fft_inverse(n).process(&mut buf);
+        argos_fft::inverse(n).process(&mut buf);
     }
     let noise = rounding_noise(&buf) / n as f64;
     let nf = n as f64;
@@ -386,8 +384,7 @@ pub fn fft_filter(y: &[f64], interval: f64, o: &FftFilterOptions) -> Vec<f64> {
         return Vec::new();
     }
     let mut buf: Vec<Complex<f64>> = y.iter().map(|&v| Complex::new(v, 0.0)).collect();
-    let mut planner = FftPlanner::<f64>::new();
-    planner.plan_fft_forward(n).process(&mut buf);
+    argos_fft::forward(n).process(&mut buf);
     let step = 1.0 / (n as f64 * interval);
     let nyquist = 1.0 / (2.0 * interval);
     let (low, high) = (nyquist / 4.0, nyquist * 3.0 / 4.0);
@@ -420,7 +417,7 @@ pub fn fft_filter(y: &[f64], interval: f64, o: &FftFilterOptions) -> Vec<f64> {
     for (c, w) in buf.iter_mut().zip(&weights) {
         *c *= *w;
     }
-    planner.plan_fft_inverse(n).process(&mut buf);
+    argos_fft::inverse(n).process(&mut buf);
     buf.iter().map(|c| c.re / n as f64).collect()
 }
 

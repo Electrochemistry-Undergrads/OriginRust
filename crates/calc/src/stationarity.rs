@@ -19,7 +19,7 @@
 //! `s0 = sum e^2 / n + sum_{i<=c} g_i`, `s1 = sum_{i<=c} i g_i`, the lags are `floor(1.1447 (s1 / s0)^(2/3) n^(1/3))`,
 //! at most `n - 1`.
 //!
-//! The statistics are checked against numpy in `crates/calc/tests/stationarity_reference.rs` (made by
+//! The statistics are checked against numpy in `crates/calc/tests/it/stationarity_reference.rs` (made by
 //! `tools/stationarity-ref.py`); the p-values, critical values and automatic lags against statsmodels 0.15 in
 //! `adf_p_values_critical_values_and_kpss_auto_lags_match_statsmodels`.
 

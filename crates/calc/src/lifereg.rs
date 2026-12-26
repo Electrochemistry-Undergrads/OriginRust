@@ -7,7 +7,7 @@
 //! function of `W`), so the log-likelihood is on the scale of the distribution fits of section 37. It is maximized by
 //! Newton's method on `(b, ln sigma)` with the analytic gradient, a central-difference Hessian and step halving, from
 //! the least-squares line of the failures' log times. Standard errors come from the inverse of the observed
-//! information; the scale's from the delta method. Checked against scipy in `crates/calc/tests/lifereg_reference.rs`
+//! information; the scale's from the delta method. Checked against scipy in `crates/calc/tests/it/lifereg_reference.rs`
 //! (made by `tools/lifereg-ref.py`).
 //!
 //! **Arbitrary censoring** (T515): rows may also be left-censored (failed before `t`: `ln F(z)`) or interval-censored

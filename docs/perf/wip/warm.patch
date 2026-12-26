@@ -1,0 +1,398 @@
+diff --git a/HANDOFF.md b/HANDOFF.md
+index cd396b3..60b89d6 100644
+--- a/HANDOFF.md
++++ b/HANDOFF.md
+@@ -262,7 +262,10 @@ GitHub uses the newest stable Rust, whose Clippy knows more rules than an older
+ the `check` job can fail on code that is clean here.
+ 
+ `cargo test -p argos-app` is how CI runs the UI tests: all in one process, where shared state shows (LESSONS.md).
+-Use a distinct `CARGO_TARGET_DIR=target/wt-<worktree>` on C: (the NVMe drive). While working, run only
++Use a distinct `CARGO_TARGET_DIR=target/wt-<worktree>` on C: (the NVMe drive). Before the first build of a
++task, run `python3 tools/warm-target.py target/wt-<worktree>` (see [the task workflow](docs/tasks/README.md),
++step 2) so the new folder starts from the compiled files of the main checkout instead of nothing.
++While working, run only
+ the crate you changed (`cargo nextest run -p <crate>`); take the `workspace-test` lock for a full run.
+ Check free space first. App changes also need a focused UI regression and a screenshot/export check;
+ numeric changes need reference fixtures (Origin case files where possible).
+diff --git a/docs/tasks/README.md b/docs/tasks/README.md
+index 0f59792..3eda785 100644
+--- a/docs/tasks/README.md
++++ b/docs/tasks/README.md
+@@ -20,7 +20,11 @@ a brief names the exact spec section and audit letter to open only when you need
+ 2. **Branch and worktree.** `git worktree add .claude/worktrees/<branch> -b <branch> main`. Build
+    with your own folder: `CARGO_TARGET_DIR=target/wt-<branch> CARGO_PROFILE_DEV_DEBUG=0`. Check
+    `df -h .` (macOS/Linux) or `df -h /c` (Windows Git Bash) first (LESSONS "Parallel build
+-   folders fill the disk").
++   folders fill the disk"). **Before the first build**, fill the new folder from the main checkout's
++   build folder instead of compiling from nothing (a fresh folder costs about 20 minutes):
++   `python3 tools/warm-target.py target/wt-<branch>` (default source: `target/` of the main checkout;
++   `--from FOLDER` to choose another). It copies, never moves, and refuses a non-empty target, a missing
++   source, a running cargo in the source, or too little disk. Then build as above.
+ 3. **Find code by name, not line number.** Line numbers in the briefs and the audit drift. Use
+    Grep for the function, enum or menu label given.
+ 4. **Origin is the reference.** When unsure how something looks or behaves, measure Origin
+diff --git a/tools/tests/test_warm_target.py b/tools/tests/test_warm_target.py
+new file mode 100644
+index 0000000..9195976
+--- /dev/null
++++ b/tools/tests/test_warm_target.py
+@@ -0,0 +1,157 @@
++"""Regressions for tools/warm-target.py on small fake build folders."""
++import importlib.util
++import os
++from pathlib import Path
++import collections
++import shutil
++import tempfile
++import unittest
++from unittest import mock
++
++SPEC = importlib.util.spec_from_file_location("warm_target", Path(__file__).resolve().parents[1] / "warm-target.py")
++WARM = importlib.util.module_from_spec(SPEC)
++SPEC.loader.exec_module(WARM)
++
++
++def write(path, text="x", mtime=None):
++    path.parent.mkdir(parents=True, exist_ok=True)
++    path.write_text(text)
++    if mtime is not None:
++        os.utime(path, (mtime, mtime))
++
++
++def make_source(root):
++    """A small folder shaped like a Cargo build folder."""
++    source = root / "source"
++    write(source / "debug/deps/libargos_core-abc.rlib", "core", mtime=1_000_000)
++    write(source / "debug/deps/libargos_core-abc.rmeta", "meta", mtime=1_000_000)
++    write(source / "debug/deps/argos_core-abc.d", "dep", mtime=1_000_000)
++    write(source / "debug/deps/libserde-9.rlib", "serde", mtime=1_000_000)
++    write(source / "debug/.fingerprint/argos-core-abc/lib-argos_core", "fp")
++    write(source / "debug/build/clap-1/output", "out")
++    write(source / "debug/build/clap-1/build_script_build-1", "script")
++    write(source / "debug/incremental/session/x.bin", "inc")
++    write(source / "debug/deps/argos_core-test-123", "test program")
++    write(source / "debug/argos-app", "final program")
++    write(source / "debug/argos-app.d", "d")
++    write(source / "debug/.cargo-lock", "")
++    write(source / "release/deps/libthing.rlib", "rel")
++    write(source / "doc/argos_core/index.html", "doc")
++    write(source / ".rustc_info.json", "{}")
++    (source / "debug/examples").mkdir(parents=True)
++    write(source / "debug/examples/demo-9", "example program")
++    for path in (source / "debug/argos-app", source / "debug/deps/argos_core-test-123",
++                 source / "debug/examples/demo-9", source / "debug/build/clap-1/build_script_build-1"):
++        path.chmod(0o755)
++    return source
++
++
++class WarmTargetTests(unittest.TestCase):
++    def setUp(self):
++        self.root = Path(tempfile.mkdtemp(prefix="warm-target-test-"))
++        self.source = make_source(self.root)
++
++    def tearDown(self):
++        shutil.rmtree(self.root, ignore_errors=True)
++
++    def test_copies_compiled_files_and_keeps_mtimes(self):
++        new = self.root / "new"
++        WARM.warm(new, self.source, threads=3, wait=0)
++        copied = new / "debug/deps/libserde-9.rlib"
++        self.assertEqual(copied.read_text(), "serde")
++        self.assertEqual(int(copied.stat().st_mtime), 1_000_000)
++        self.assertEqual((new / "debug/.fingerprint/argos-core-abc/lib-argos_core").read_text(), "fp")
++        self.assertEqual((new / "debug/build/clap-1/output").read_text(), "out")
++        self.assertEqual((new / ".rustc_info.json").read_text(), "{}")
++
++    def test_source_is_not_changed(self):
++        before = sorted(str(p.relative_to(self.source)) for p in self.source.rglob("*"))
++        WARM.warm(self.root / "new", self.source, threads=2, wait=0)
++        after = sorted(str(p.relative_to(self.source)) for p in self.source.rglob("*"))
++        self.assertEqual(before, after)
++
++    def test_leaves_out_incremental_docs_locks_and_programs(self):
++        new = self.root / "new"
++        WARM.warm(new, self.source, threads=2, wait=0)
++        self.assertFalse((new / "debug/incremental").exists())
++        self.assertFalse((new / "doc").exists())
++        self.assertFalse((new / "debug/.cargo-lock").exists())
++        self.assertFalse((new / "debug/argos-app").exists())
++        self.assertFalse((new / "debug/deps/argos_core-test-123").exists())
++        self.assertFalse((new / "debug/examples/demo-9").exists())
++        self.assertTrue((new / "debug/argos-app.d").exists())
++        self.assertTrue((new / "debug/build/clap-1/build_script_build-1").exists())
++        self.assertTrue((new / "release/deps/libthing.rlib").exists())
++
++    def test_accepts_an_existing_empty_folder(self):
++        new = self.root / "new"
++        new.mkdir()
++        WARM.warm(new, self.source, threads=2, wait=0)
++        self.assertTrue((new / "debug/deps/libargos_core-abc.rlib").exists())
++
++    def test_refuses_a_non_empty_folder(self):
++        new = self.root / "new"
++        write(new / "keep.txt", "mine")
++        with self.assertRaises(SystemExit) as caught:
++            WARM.warm(new, self.source, threads=2, wait=0)
++        self.assertIn("not empty", str(caught.exception))
++        self.assertEqual((new / "keep.txt").read_text(), "mine")
++
++    def test_refuses_a_missing_source(self):
++        with self.assertRaises(SystemExit) as caught:
++            WARM.warm(self.root / "new", self.root / "missing", threads=2, wait=0)
++        self.assertIn("missing", str(caught.exception))
++        self.assertFalse((self.root / "new").exists())
++
++    def test_refuses_the_source_itself(self):
++        with self.assertRaises(SystemExit):
++            WARM.warm(self.source, self.source, threads=2, wait=0)
++
++    def test_refuses_when_the_disk_is_too_small(self):
++        usage = collections.namedtuple("usage", "total used free")(10, 10, 0)
++        with mock.patch.object(WARM.shutil, "disk_usage", return_value=usage):
++            with self.assertRaises(SystemExit) as caught:
++                WARM.warm(self.root / "new", self.source, threads=2, wait=0)
++        self.assertIn("not enough free disk", str(caught.exception))
++        self.assertFalse((self.root / "new").exists())
++
++    def test_a_failed_copy_leaves_no_folder_behind(self):
++        new = self.root / "new"
++        with mock.patch.object(WARM, "copy_one", side_effect=OSError("disk gone")):
++            with self.assertRaises(OSError):
++                WARM.warm(new, self.source, threads=2, wait=0)
++        self.assertFalse(new.exists())
++        self.assertEqual([p.name for p in self.root.iterdir()], ["source"])
++
++    @unittest.skipIf(os.name == "nt", "flock test is for Linux and macOS")
++    def test_busy_lock_is_reported_while_held(self):
++        import fcntl
++
++        lock = self.source / "debug/.cargo-artifact-lock"
++        write(lock, "")
++        self.assertIsNone(WARM.busy_lock(self.source))
++        with open(lock, "rb") as handle:
++            fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
++            self.assertEqual(WARM.busy_lock(self.source), lock)
++            with self.assertRaises(SystemExit):
++                WARM.warm(self.root / "new", self.source, threads=2, wait=0)
++            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
++        self.assertIsNone(WARM.busy_lock(self.source))
++
++    def test_workspace_outputs_are_made_old_unless_kept(self):
++        write(self.source / "debug/deps/libargos_core-abc.rlib", "core", mtime=2_000_000_000)
++        write(self.source / "debug/build/clap-1/output", "out", mtime=2_000_000_000)
++        new = self.root / "new"
++        WARM.warm(new, self.source, threads=2, wait=0)
++        self.assertEqual(int((new / "debug/deps/libargos_core-abc.rlib").stat().st_mtime), 0)
++        self.assertEqual(int((new / "debug/build/clap-1/output").stat().st_mtime), 2_000_000_000)
++        kept = self.root / "kept"
++        WARM.warm(kept, self.source, threads=2, wait=0, keep_workspace_mtimes=True)
++        self.assertEqual(int((kept / "debug/deps/libargos_core-abc.rlib").stat().st_mtime), 2_000_000_000)
++
++    def test_default_source_is_a_target_folder(self):
++        self.assertEqual(WARM.default_source().name, "target")
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/tools/warm-target.py b/tools/warm-target.py
+new file mode 100644
+index 0000000..ccfc22a
+--- /dev/null
++++ b/tools/warm-target.py
+@@ -0,0 +1,196 @@
++#!/usr/bin/env python3
++"""Fill a new Cargo build folder with what an existing build folder already compiled.
++
++    python3 tools/warm-target.py NEW_FOLDER [--from FOLDER] [--threads N] [--wait SECONDS]
++
++Copies (never moves or links) the files of FOLDER into NEW_FOLDER, so that cargo compiles only
++what differs. Default FOLDER: target/ of the main checkout (first entry of git worktree list).
++Modification times are kept (shutil.copy2), except that this workspace's own outputs (argos-* crates) are
++made old, so cargo compiles them again: a checkout written before the source was built can differ from what
++was compiled. Not copied: incremental/, doc/, cargo-timings/,
++lock files, and final or test programs (in a profile folder, deps/ or examples/), which cargo
++links again. The copy goes to a temporary name and is renamed at the end, so a broken copy is
++never used. The tool refuses when NEW_FOLDER exists and is not empty, when the source is missing,
++when a cargo is running in the source (its lock file is held), or when the disk has too little room.
++"""
++import argparse
++import concurrent.futures
++import os
++import re
++import shutil
++import subprocess
++import sys
++import time
++from pathlib import Path
++
++LOCK_NAMES = (".cargo-lock", ".cargo-artifact-lock", ".cargo-build-lock")
++SKIP_TOP = {"doc", "cargo-timings"}
++# Outputs of this workspace's own crates (argos-core, libargos_core-<hash>.rlib, .fingerprint/argos-core-<hash>/...).
++WORKSPACE_OUTPUT = re.compile(r"(?:^|[/\\])(?:lib)?argos[-_]")
++SKIP_PARTS = {"incremental"}
++PROGRAM_DIRS = {"deps", "examples"}
++MARGIN_MIN = 1 << 30
++
++
++def default_source():
++    """target/ of the main checkout: the first entry of git worktree list."""
++    out = subprocess.run(
++        ["git", "worktree", "list", "--porcelain"],
++        cwd=Path(__file__).resolve().parent,
++        capture_output=True,
++        text=True,
++        check=True,
++    ).stdout
++    for line in out.splitlines():
++        if line.startswith("worktree "):
++            return Path(line[len("worktree "):]) / "target"
++    raise SystemExit("no worktree found: pass --from FOLDER")
++
++
++def busy_lock(folder):
++    """Return the lock file that a running cargo holds in FOLDER or one of its profile folders, or None."""
++    places = [folder] + sorted(p for p in folder.iterdir() if p.is_dir()) if folder.is_dir() else []
++    for path in (place / name for place in places for name in LOCK_NAMES):
++        if not path.exists():
++            continue
++        try:
++            with open(path, "rb") as handle:
++                if os.name == "nt":
++                    import msvcrt
++
++                    msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
++                    msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
++                else:
++                    import fcntl
++
++                    fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
++                    fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
++        except OSError:
++            return path
++    return None
++
++
++def is_program(path):
++    if os.name == "nt":
++        return path.suffix.lower() == ".exe"
++    return path.suffix == "" and os.access(path, os.X_OK)
++
++
++def wanted(rel):
++    """False for the parts of a build folder that are left out of the copy."""
++    parts = rel.parts
++    if parts[0] in SKIP_TOP or SKIP_PARTS.intersection(parts):
++        return False
++    if parts[-1] in LOCK_NAMES:
++        return False
++    return True
++
++
++def plan_copy(source):
++    """Return (directories, files, symlinks_skipped, bytes) for the copy of SOURCE."""
++    directories, files, links, total = [], [], 0, 0
++    for root, dirnames, filenames in os.walk(source):
++        root_path = Path(root)
++        for name in dirnames:
++            path = root_path / name
++            rel = path.relative_to(source)
++            if path.is_symlink():
++                links += 1
++            elif wanted(rel):
++                directories.append(rel)
++        for name in filenames:
++            path = root_path / name
++            rel = path.relative_to(source)
++            if path.is_symlink():
++                links += 1
++                continue
++            if not wanted(rel):
++                continue
++            if len(rel.parts) == 2 or (len(rel.parts) > 2 and rel.parts[-2] in PROGRAM_DIRS):
++                if is_program(path):
++                    continue
++            files.append(rel)
++            total += path.stat().st_size
++    return sorted(directories), sorted(files), links, total
++
++
++def copy_one(source, target, rel):
++    shutil.copy2(source / rel, target / rel)
++
++
++def warm(new, source, threads, wait, keep_workspace_mtimes=False):
++    new = Path(new).absolute()
++    source = Path(source).absolute()
++    if not source.is_dir():
++        raise SystemExit(f"source folder is missing: {source}")
++    if new == source or source in new.parents or new in source.parents:
++        raise SystemExit("the new folder must not be the source or contain it or sit inside it")
++    if new.exists() and (not new.is_dir() or any(new.iterdir())):
++        raise SystemExit(f"refusing: {new} exists and is not empty")
++
++    deadline = time.monotonic() + wait
++    while True:
++        lock = busy_lock(source)
++        if lock is None:
++            break
++        if time.monotonic() >= deadline:
++            raise SystemExit(f"a cargo is running in the source (lock held: {lock}); wait or use --wait SECONDS")
++        time.sleep(5)
++
++    started = time.monotonic()
++    directories, files, links, total = plan_copy(source)
++    margin = max(MARGIN_MIN, total // 20)
++    free = shutil.disk_usage(new.parent).free
++    if free < total + margin:
++        raise SystemExit(f"not enough free disk in {new.parent}: need {total + margin} bytes, have {free}")
++
++    temporary = new.with_name(f"{new.name}.partial-{os.getpid()}")
++    if temporary.exists():
++        shutil.rmtree(temporary)
++    try:
++        temporary.mkdir(parents=True)
++        for rel in directories:
++            (temporary / rel).mkdir(parents=True, exist_ok=True)
++        with concurrent.futures.ThreadPoolExecutor(max_workers=threads) as pool:
++            for future in [pool.submit(copy_one, source, temporary, rel) for rel in files]:
++                future.result()
++        if not keep_workspace_mtimes:
++            # cargo rebuilds a crate when a source file is newer than its outputs. A source checkout made before
++            # the source folder was built can hold other text than what was compiled, so this workspace's own
++            # outputs are made old: they are compiled again, the other crates are reused.
++            for rel in files:
++                if WORKSPACE_OUTPUT.search(rel.as_posix()):
++                    os.utime(temporary / rel, (0, 0))
++        if new.exists():
++            new.rmdir()
++        os.replace(temporary, new)
++    except BaseException:
++        shutil.rmtree(temporary, ignore_errors=True)
++        raise
++
++    seconds = time.monotonic() - started
++    print(f"copied {len(files)} files, {total / 2**30:.2f} GiB, from {source} to {new} in {seconds:.1f} s")
++    if links:
++        print(f"skipped {links} symbolic links")
++    return len(files), total
++
++
++def main(argv=None):
++    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
++    parser.add_argument("new", help="the new, empty (or missing) build folder")
++    parser.add_argument("--from", dest="source", type=Path, default=None, help="build folder to copy from")
++    parser.add_argument("--threads", type=int, default=min(8, os.cpu_count() or 4))
++    parser.add_argument("--wait", type=float, default=0, help="seconds to wait while cargo holds the source lock")
++    parser.add_argument(
++        "--keep-workspace-mtimes",
++        action="store_true",
++        help="keep the times of this workspace's own outputs (only safe when the source was built from the same files)",
++    )
++    args = parser.parse_args(argv)
++    source = args.source if args.source is not None else default_source()
++    warm(args.new, source, max(1, args.threads), args.wait, args.keep_workspace_mtimes)
++    return 0
++
++
++if __name__ == "__main__":
++    sys.exit(main())

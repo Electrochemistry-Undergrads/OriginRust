@@ -11,7 +11,7 @@ use argos_core::project::Window;
 use argos_core::template::Template;
 use argos_core::{ColumnId, Project, WindowId};
 use argos_ops::analyze::{Job, Outcome, Target};
-use argos_ops::args::AnalyzeTool;
+use argos_ops::args::{AnalyzeTool, tool};
 use argos_ops::cli_analyze::{job_from, power_spec};
 use argos_ops::fit::{AlgorithmKind, BandKind, FitRun, FitSpec, WeightKind};
 use argos_ops::import::{ImportLayout, ImportRequest};
@@ -147,8 +147,8 @@ fn args<T: DeserializeOwned>(v: &Value) -> Result<T, ToolError> {
 
 pub fn list() -> Vec<Value> {
     schemas::defs()
-        .into_iter()
-        .map(|d: Def| {
+        .iter()
+        .map(|d: &Def| {
             json!({
                 "name": d.name,
                 "description": d.description,
@@ -161,7 +161,7 @@ pub fn list() -> Vec<Value> {
 
 /// The tools a client of the desktop app sees: those that are not `headless_only`.
 pub fn list_attached() -> Vec<Value> {
-    let hidden: Vec<&str> = schemas::defs().into_iter().filter(|d| d.headless_only).map(|d| d.name).collect();
+    let hidden: Vec<&str> = schemas::defs().iter().filter(|d| d.headless_only).map(|d| d.name).collect();
     list().into_iter().filter(|t| !t["name"].as_str().is_some_and(|n| hidden.contains(&n))).collect()
 }
 
@@ -1631,7 +1631,7 @@ fn analyze_bridged(
     let argos_ops::args::Command::Analyze(parsed) = cli.command else {
         return Err(ToolError::new("internal error: the options did not parse as an analysis"));
     };
-    if matches!(parsed.tool, AnalyzeTool::Power { .. }) {
+    if matches!(parsed.tool, AnalyzeTool::Power(_)) {
         let (spec, _) = power_spec(parsed.tool)?;
         let (made, mut report) = argos_ops::analyze::run_power(&spec)?;
         let wb = made.workbook(report.book).ok_or_else(|| ToolError::new("the power table is missing"))?.clone();
@@ -1643,7 +1643,7 @@ fn analyze_bridged(
         return Ok(ToolOut::json(report_json(s.project, &report)));
     }
     // Acceptance sampling (T369) needs no data either: its book and OC graph go into the session project.
-    if let AnalyzeTool::Acceptance { aql, ltpd, alpha, beta, n, c, lot, .. } = parsed.tool {
+    if let AnalyzeTool::Acceptance(tool::Acceptance { aql, ltpd, alpha, beta, n, c, lot, .. }) = parsed.tool {
         let spec = argos_core::analysis::AcceptanceSpec { aql, ltpd, alpha, beta, plan: n.zip(c), lot };
         let report = s.project.acceptance_sampling(&spec).map_err(|e| ToolError::new(e.to_string()))?;
         return Ok(ToolOut::json(report_json(s.project, &report)));
@@ -2233,7 +2233,7 @@ mod tests {
             schemas::check(&d.schema, &d.example, d.name).unwrap_or_else(|e| panic!("{e}"));
         }
         // The check itself rejects what it should.
-        let d = schemas::defs().into_iter().find(|d| d.name == "set_column_values").unwrap();
+        let d = schemas::defs().iter().find(|d| d.name == "set_column_values").unwrap();
         assert!(schemas::check(&d.schema, &json!({"column": "A"}), "x").is_err());
         assert!(schemas::check(&d.schema, &json!({"column": "A", "formula": "1", "oops": 1}), "x").is_err());
         assert!(schemas::check(&d.schema, &json!({"column": 1, "formula": "1"}), "x").is_err());

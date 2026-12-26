@@ -537,7 +537,7 @@ pub fn y_at(x: &[f64], y: &[f64], xv: f64) -> Option<f64> {
         let (x0, x1, y0, y1) = (x[i], x[i + 1], y[i], y[i + 1]);
         let ok = [x0, x1, y0, y1].iter().all(|v| v.is_finite());
         let inside = (x0 <= xv && xv <= x1) || (x1 <= xv && xv <= x0);
-        (ok && inside).then(|| if x1 == x0 { y0 } else { y0 + (y1 - y0) * (xv - x0) / (x1 - x0) })
+        (ok && inside).then_some(if x1 == x0 { y0 } else { y0 + (y1 - y0) * (xv - x0) / (x1 - x0) })
     })
 }
 

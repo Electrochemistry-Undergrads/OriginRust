@@ -686,7 +686,6 @@ impl Worksheet {
     /// neighbouring cells) and drops what the new range makes redundant. Returns true when the
     /// sheet changed.
     pub fn apply_cell_format(&mut self, target: FormatTarget, style: CellFormat) -> bool {
-        let before = self.cell_formats.clone();
         let target = match target {
             FormatTarget::Cells { columns, rows } => {
                 FormatTarget::Cells { columns: canon(columns), rows: rows.filter(|r| *r != (0, None)) }
@@ -699,6 +698,19 @@ impl Worksheet {
         if target.columns().is_empty() || style.is_empty() {
             return false;
         }
+        // Without an older range inside the new one, only the last range can change: no copy to compare with is needed.
+        let formats = Arc::make_mut(&mut self.cell_formats);
+        if !formats.iter().any(|r| r.style.is_empty() || covers(&target, &r.target)) {
+            if let Some(last) = formats.last_mut().filter(|last| !last.imported && last.style == style) {
+                let was = last.target.clone();
+                if join(&mut last.target, &target) {
+                    return last.target != was;
+                }
+            }
+            formats.push(FormatRange { target, style, imported: false });
+            return true;
+        }
+        let before = self.cell_formats.clone();
         // Older ranges wholly inside the new one lose the properties the new one sets.
         let formats = Arc::make_mut(&mut self.cell_formats);
         for r in formats.iter_mut() {
@@ -1715,6 +1727,82 @@ mod tests {
         s.formats_reorder_columns(&orders, 10_000);
         // Joining the ranges again after each column takes more than ten times as long (dev profile).
         assert!(t.elapsed().as_secs() < 5, "{:?}", t.elapsed());
+    }
+
+    /// `apply_cell_format` without its quick way: compares the whole list before and after.
+    fn apply_the_long_way(sheet: &mut Worksheet, target: FormatTarget, style: CellFormat) -> bool {
+        let before = sheet.cell_formats.clone();
+        let target = match target {
+            FormatTarget::Cells { columns, rows } => {
+                FormatTarget::Cells { columns: canon(columns), rows: rows.filter(|r| *r != (0, None)) }
+            }
+            FormatTarget::LabelRows { columns, mut rows } => {
+                rows.dedup();
+                FormatTarget::LabelRows { columns: canon(columns), rows }
+            }
+        };
+        if target.columns().is_empty() || style.is_empty() {
+            return false;
+        }
+        // Older ranges wholly inside the new one lose the properties the new one sets.
+        let formats = Arc::make_mut(&mut sheet.cell_formats);
+        for r in formats.iter_mut() {
+            if covers(&target, &r.target) {
+                r.style.forget(&style);
+            }
+        }
+        formats.retain(|r| !r.style.is_empty());
+        let joined = match formats.last_mut() {
+            Some(last) if last.target == target && !last.imported => {
+                last.style.merge(&style);
+                true
+            }
+            Some(last) => !last.imported && last.style == style && join(&mut last.target, &target),
+            None => false,
+        };
+        if !joined {
+            formats.push(FormatRange { target, style, imported: false });
+        }
+        sheet.cell_formats != before
+    }
+
+    #[test]
+    fn applying_with_and_without_the_quick_way_gives_the_same_ranges_and_answer() {
+        let mut seed = 7u64;
+        let mut pick = |n: u64| {
+            seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+            (seed >> 33) % n
+        };
+        let (mut quick, mut long) = (sheet(), sheet());
+        let (mut changed, mut same) = (0, 0);
+        for step in 0..6000 {
+            if step % 40 == 0 {
+                (quick, long) = (sheet(), sheet());
+            }
+            let columns = (1..=pick(3) + 1).map(|_| ColumnId(pick(3) + 1)).collect();
+            let target = if pick(5) == 0 {
+                let rows = [LabelKind::LongName, LabelKind::Units, LabelKind::Comments];
+                FormatTarget::label_rows(columns, (0..=pick(2)).map(|_| rows[pick(3) as usize].clone()).collect())
+            } else {
+                let first = pick(6) as usize;
+                FormatTarget::cells(columns, first, (pick(4) > 0).then(|| first + pick(4) as usize))
+            };
+            let style = [bold(), fill(255, 0, 0), fill(0, 0, 255), CellFormat::default()][pick(4) as usize].clone();
+            let answer = quick.apply_cell_format(target.clone(), style.clone());
+            assert_eq!(answer, apply_the_long_way(&mut long, target, style), "step {step}");
+            assert_eq!(quick.cell_formats, long.cell_formats, "step {step}");
+            if answer {
+                changed += 1
+            } else {
+                same += 1
+            }
+            if pick(9) == 0 && !quick.cell_formats.is_empty() {
+                let at = pick(quick.cell_formats.len() as u64) as usize;
+                Arc::make_mut(&mut quick.cell_formats)[at].imported = true;
+                Arc::make_mut(&mut long.cell_formats)[at].imported = true;
+            }
+        }
+        assert!(changed > 1000 && same > 1000, "{changed} {same}");
     }
 
     #[test]

@@ -52,4 +52,4 @@ not committed), and Argos's import of those four matched Origin's names, units a
 
 - `crates/io/src/abf/tests.rs`: a gap-free two-channel file as 2CHTAPE.DAT, fixed-length sweeps at the synch times,
   episodic sweeps of two channels, ABF 2 gap-free and episodic files, refusals.
-- `crates/cli/tests/import_abf.rs`: `argos import` of an ABF file.
+- `crates/cli/tests/it/import_abf.rs`: `argos import` of an ABF file.

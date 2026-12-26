@@ -66,7 +66,7 @@ The pieces:
   Nothing is dropped. It also checks that Origin holds every input number exactly as sent.
   A column whose list assignment would be longer than 2800 characters is written cell by cell in several commands
   (Origin closes when one command line is longer than about 3000 characters; measured).
-- `crates/<crate>/tests/origin_cases.rs`: one test per crate that runs every fixture of that crate through its
+- `crates/<crate>/tests/it/origin_cases.rs`: one test per crate that runs every fixture of that crate through its
   tool-name table `run_tool` and prints PASS / KNOWN / FAIL per case, then fails with all mismatches at once. The
   comparison itself (books, tolerances, known disagreements, the report) is shared:
   `crates/calc/tests/origin_common/mod.rs`, included by path. `origin-cases.ps1` runs the test of each crate the
@@ -160,7 +160,7 @@ The pieces:
 - **recorded**: `{"source": "...", "outputs": {...}}` on a case: Origin's outputs are kept in the case file and the
   case is not run (for a measurement no script can make, such as a tool that works only through its dialog, whose
   numbers were read once by hand). The fixture gets status `ok` with those outputs.
-- **crate** (top level, next to `suite`): the crate whose `tests/origin_cases.rs` runs the suite, `calc` when left
+- **crate** (top level, next to `suite`): the crate whose `tests/it/origin_cases.rs` runs the suite, `calc` when left
   out (for example `fit`, `expr` or `plot`).
 
 ### Adding a comparison
@@ -173,7 +173,7 @@ The pieces:
 3. Commit the case file and the fixture together.
 
 For a crate that has no comparisons yet: add `serde_json` to its `[dev-dependencies]`, and a
-`tests/origin_cases.rs` with `#[path = "../../calc/tests/origin_common/mod.rs"] mod origin_common;`, its own
+`tests/it/origin_cases.rs` with `#[path = "../../../calc/tests/origin_common/mod.rs"] mod origin_common;`, its own
 `run_tool(tool, book, args) -> Result<Outputs, String>` and
 `#[test] fn every_origin_case_matches() { origin_common::run_fixtures(env!("CARGO_MANIFEST_DIR"), run_tool); }`.
 
@@ -406,7 +406,7 @@ Each case builds a small matrix or worksheet of our own, runs the X-Function and
 (data row by row, then the X coordinate of every column and the Y coordinate of every row, read back through
 the Set Values variables `x` and `y`). Run them with `run-labtalk-lines.ps1`, then
 `python matrix-make-fixture.py OPS_OUTPUT CONV_OUTPUT crates/core/tests/data/origin_matrix.json` writes the
-fixture that `crates/core/tests/matrix_origin.rs` compares with.
+fixture that `crates/core/tests/it/matrix_origin.rs` compares with.
 
 `matrix-gen-pics.py OUT` and `matrix-gen-levels.py OUT [mantissa]` make Origin draw contour plots and heat maps
 (`worksheet -p 226 contour|contline|HeatMap`) and export PNGs into the folder OUT (keep it in `re-workspace/`,

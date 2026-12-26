@@ -27,7 +27,7 @@
 //!
 //! **Automatic model** (T513): every model the series allows (simple, Holt, damped Holt, and with a period additive,
 //! damped additive and, for values above 0, multiplicative Holt-Winters) is fitted and the one with the smallest `AIC =
-//! n ln(SSE / n) + 2 (k + 1)` kept, `k` the fitted constants (and the damping factor). Checked against numpy and scipy in `crates/calc/tests/expsmooth_reference.rs`
+//! n ln(SSE / n) + 2 (k + 1)` kept, `k` the fitted constants (and the damping factor). Checked against numpy and scipy in `crates/calc/tests/it/expsmooth_reference.rs`
 //! (made by `tools/expsmooth-ref.py`).
 //!
 //! **Estimated initial states** (T528; [`Init::Estimated`]): for given constants (and damping) the one-step forecasts
@@ -39,7 +39,7 @@
 //! (T529) is not linear in its initial states: they are found by Levenberg-Marquardt from the heuristic ones, the
 //! seasonals averaging 1 (scaling the level and trend up and every seasonal down by the same factor changes no
 //! forecast). Checked against statsmodels' `ExponentialSmoothing(initialization_method="estimated")` and scipy's
-//! `least_squares` in `crates/calc/tests/expsmooth_init_reference.rs` (made by `tools/expsmooth-init-ref.py`).
+//! `least_squares` in `crates/calc/tests/it/expsmooth_init_reference.rs` (made by `tools/expsmooth-init-ref.py`).
 
 /// How the initial states are chosen (T528).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

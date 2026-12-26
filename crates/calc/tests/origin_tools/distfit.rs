@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use argos_calc::*;
 use serde_json::Value;
 
-use crate::origin_common::*;
+use super::origin_common::*;
 
 fn family(name: &str) -> Result<Family, String> {
     match name {

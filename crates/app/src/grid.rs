@@ -468,6 +468,13 @@ impl BookUi {
         }
     }
 
+    /// The cell the view is brought to (see `reveal`), and the frozen axes it never scrolls along.
+    fn reveal_cell(&mut self, rect: Rect, column: ColumnId, row: usize) {
+        self.reveal_rect = Some(rect);
+        self.reveal_frozen_x = self.frozen_cols.contains(&column);
+        self.reveal_frozen_y = self.frozen_rows.contains(&row);
+    }
+
     /// The pointer position used by drags: pulled into the cell area while a drag is going on.
     fn pointer(&self, ui: &egui::Ui) -> Option<Pos2> {
         self.drag_pointer.or_else(|| ui.input(|i| i.pointer.hover_pos()))
@@ -891,6 +898,60 @@ fn visible_part(ui: &egui::Ui, rect: Rect, overlay: bool, state: &BookUi) -> Rec
         r.min.x = r.min.x.max(state.frozen_clip_x);
     }
     r
+}
+
+/// Where a cell of the table stands, seen along its row.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Side {
+    Left,
+    In,
+    Right,
+}
+
+/// Whether the cell that `ui` was made for is in the window. While the table measures its columns every
+/// cell counts as in it, because the widths come from what the cells hold.
+fn side_of_view(ui: &egui::Ui) -> Side {
+    // Room for what reaches over a cell's edge: the handle that resizes the column.
+    const MARGIN: f32 = 16.0;
+    // The clip of a cell's own ui is empty outside the window, but keeps the window's edge.
+    let (cell, clip) = (ui.max_rect(), ui.clip_rect());
+    if ui.is_sizing_pass() || clip.is_positive() {
+        Side::In
+    } else if cell.right() < clip.left() - MARGIN {
+        Side::Left
+    } else if cell.left() > clip.right() + MARGIN {
+        Side::Right
+    } else {
+        Side::In
+    }
+}
+
+/// The columns outside the window whose cell in row `r` is drawn all the same: the cell to scroll to
+/// (its place is measured), the one with the editor (which has the keyboard), and the cell left of
+/// `first_in_view` whose text may run on into the window: the nearest that is not empty.
+fn needed_cells(state: &BookUi, sheet: &Worksheet, r: usize, first_in_view: Option<usize>) -> [Option<usize>; 3] {
+    let reveal = state.reveal_target().filter(|(_, row)| *row == r).map(|(position, _)| position);
+    let edited =
+        state.editing.as_ref().filter(|(_, row, _)| *row == r).and_then(|(column, ..)| sheet.column_index(*column));
+    let runs_on = first_in_view.and_then(|first| {
+        let before = sheet.columns[..first].iter().enumerate().rev();
+        before.filter(|(_, c)| !c.hidden).find(|(_, c)| !c.shown_text(r).is_empty()).map(|(position, _)| position)
+    });
+    [reveal, edited, runs_on]
+}
+
+/// Whether the head of a column outside the window is drawn all the same: a label row is selected (its
+/// place is measured to scroll to it) or edited there, or its menu is held open.
+fn head_needed(state: &BookUi, column: &Column) -> bool {
+    matches!(&state.sel, Sel::Label { column: c, .. } if *c == column.id)
+        || matches!(&state.editing_label, Some((c, ..)) if *c == column.id)
+        || state.open_header_menu.as_deref() == Some(column.short_name.as_str())
+}
+
+/// Keeps the width this column has in the table, where a frozen column starts from.
+fn note_column_width(ui: &egui::Ui, state: &mut BookUi, column: &Column) {
+    state.col_px.insert(column.id, ui.max_rect().width() / state.width_scale());
+    state.frozen_widths.remove(&column.id);
 }
 
 /// A cell of the head or frozen block: a child ui bound to `rect` (clipped to it) with its own id.
@@ -1356,6 +1417,8 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
     }
 
     state.editor_drawn = false;
+    // The first column that scrolls and is in the window, known once the heads are drawn.
+    let mut first_in_view: Option<usize> = None;
     // Where the table drew the rows of the body this frame (row number, top y), for the overlay.
     let mut drawn_rows: Vec<(usize, f32, f32)> = Vec::new();
     let output = ui
@@ -1460,20 +1523,36 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
                                     if frozen_positions.contains(&position) {
                                         return;
                                     }
-                                    column_head(
-                                        ui,
-                                        sheet,
-                                        position,
-                                        column,
-                                        &label_rows,
-                                        false,
-                                        book_id,
-                                        state,
-                                        actions,
-                                    );
+                                    let side = side_of_view(ui);
+                                    if side == Side::In {
+                                        first_in_view = first_in_view.or(Some(position));
+                                    }
+                                    if side == Side::In || head_needed(state, column) {
+                                        column_head(
+                                            ui,
+                                            sheet,
+                                            position,
+                                            column,
+                                            &label_rows,
+                                            false,
+                                            book_id,
+                                            state,
+                                            actions,
+                                        );
+                                    } else {
+                                        note_column_width(ui, state, column);
+                                    }
                                     let rect = ui.max_rect();
                                     let band_top = rect.top() + header_height;
                                     for (i, r) in frozen_rows.iter().enumerate() {
+                                        // The first column in the window is not known yet: any text left of it may
+                                        // run on into the window.
+                                        let first = (side == Side::Left).then_some(position + 1);
+                                        if side != Side::In
+                                            && !needed_cells(state, sheet, *r, first).contains(&Some(position))
+                                        {
+                                            continue;
+                                        }
                                         let cell = Rect::from_min_size(
                                             Pos2::new(rect.left(), band_top + row_heights.offset(i) as f32),
                                             vec2(rect.width(), row_heights.height(i) as f32),
@@ -1522,12 +1601,22 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
                                         }
                                     });
                                 }
+                                // Cells outside the window are only laid out where something depends on them.
+                                let needed = needed_cells(state, sheet, r, first_in_view);
                                 for (position, column) in sheet.columns.iter().enumerate().filter(|(_, c)| !c.hidden) {
+                                    let mut side = Side::In;
                                     row.col(|ui| {
-                                        if !frozen_positions.contains(&position) {
+                                        side = side_of_view(ui);
+                                        if !frozen_positions.contains(&position)
+                                            && (side == Side::In || needed.contains(&Some(position)))
+                                        {
                                             body_cell(ui, sheet, position, column, r, false, book_id, state, actions);
                                         }
                                     });
+                                    // The table needs no placeholders behind the last cell of a row.
+                                    if side == Side::Right && needed.iter().flatten().all(|p| *p <= position) {
+                                        return;
+                                    }
                                 }
                                 row.col(|_ui| {});
                             });
@@ -1643,12 +1732,16 @@ fn unseen_editor(
     if state.editor_drawn || state.focus_editor {
         return;
     }
-    let Some((.., before)) = state.editing.clone() else { return };
+    let Some((column, row, before)) = state.editing.clone() else { return };
     let mut unseen = ui.new_child(UiBuilder::new().max_rect(body).id_salt("unseen_editor"));
     unseen.set_clip_rect(Rect::NOTHING);
     edit_cell(&mut unseen, state, sheet, book_id, actions);
     if state.editing.as_ref().is_some_and(|(.., text)| *text != before) {
+        // The edited cell, not the selection: rows or columns selected since have no cell to go to.
+        state.navigation_target = sheet.column_index(column).map(|c| (c, row));
         state.reveal = 4;
+        // A rectangle of another cell drawn in this frame is not the one to go to.
+        state.reveal_rect = None;
     }
 }
 
@@ -2146,9 +2239,7 @@ fn column_head(
     let rect = ui.max_rect();
     let frozen = state.frozen_cols.contains(&column.id);
     if !overlay {
-        // The width this column has in the table, where a frozen column starts from.
-        state.col_px.insert(column.id, rect.width() / state.width_scale());
-        state.frozen_widths.remove(&column.id);
+        note_column_width(ui, state, column);
     }
     let selected = state.selected.contains(&column.id) && matches!(state.sel, Sel::Columns | Sel::All);
     let line = Stroke::new(1.0_f32, LINE_HEADER);
@@ -2792,7 +2883,18 @@ fn body_cell(
 
     let is_editing = matches!(&state.editing, Some((c, er, _)) if *c == column.id && *er == r);
     if is_editing {
+        if state.reveal_target() == Some((position, r)) {
+            state.reveal_cell(rect, column.id, r);
+        }
+        let before = state.editing.as_ref().map(|(.., text)| text.clone());
         edit_cell(ui, state, sheet, book_id, actions);
+        // T825: typing into an editor that is wholly out of view (scrolled sideways) brings it back.
+        let typed = state.editing.as_ref().is_some_and(|(.., text)| Some(text) != before.as_ref());
+        if typed && !visible_part(ui, rect, overlay, state).is_positive() {
+            state.navigation_target = Some((position, r));
+            state.reveal = 4;
+            state.reveal_cell(rect, column.id, r);
+        }
         return;
     }
     // A cell outside the column's data range (Set As Begin / Set As End) shows blank, as in Origin.
@@ -2808,9 +2910,7 @@ fn body_cell(
     let pointer = state.pointer(ui);
     let shift = click_modifiers(ui).shift;
     if state.reveal_target() == Some((position, r)) {
-        state.reveal_rect = Some(rect);
-        state.reveal_frozen_x = state.frozen_cols.contains(&column.id);
-        state.reveal_frozen_y = state.frozen_rows.contains(&r);
+        state.reveal_cell(rect, column.id, r);
     }
     if pressed && response.hovered() {
         state.dragging = true;

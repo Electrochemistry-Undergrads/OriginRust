@@ -2023,7 +2023,7 @@ mod tests {
     use super::*;
     use crate::graph::PlotKind;
 
-    /// The samples of the Origin reference runs (see `crates/calc/tests/origin_stats_tests.rs`): 8, 10 and 7 numbers.
+    /// The samples of the Origin reference runs (see `crates/calc/tests/it/origin_stats_tests.rs`): 8, 10 and 7 numbers.
     fn project() -> (Project, WindowId, Vec<ColumnId>) {
         let a: Vec<f64> = (1..=8).map(|i| 10.0 + 2.0 * (3.0 * f64::from(i)).sin() + f64::from(i) / 4.0).collect();
         let b: Vec<f64> = (1..=10).map(|i| 11.5 + 2.5 * (2.0 * f64::from(i)).cos() + f64::from(i) / 5.0).collect();

@@ -436,7 +436,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | T830 | Cox regression with nearly redundant covariates (year, its square and cube) stops far from the maximum and reports it without a warning; found with T822 | S | claimed 2026-12-25 (cloud session, `claude/admiring-cray-k6hgak`) |
 | T831 | Quicker text import (issue 13 of [docs/perf](../perf/README.md)) and what T826 left open in Excel imports: Sort Columns on wide striped sheets, one bad style, zip entries with backslashes | S | claimed 2026-12-26 (cloud session, `claude/admiring-cray-k6hgak`) |
 | [T832](T832-linear-fit-x-error-methods.md) | Fit Linear with X Error: the FV and Deming methods and the correlation between X and Y errors | M | claimed 2026-12-26 (cloud session, `claude/sleepy-brown-d0b0im`) |
-| [T833](T833-grouping-letters.md) | Grouping Letters Table of the one-way and two-way ANOVA | M | claimed 2026-12-26 (cloud session, `claude/sleepy-brown-d0b0im`) |
+| [T833](T833-grouping-letters.md) | Grouping Letters Table of the one-way and two-way ANOVA | M | done 2026-12-26 (cloud session, `claude/sleepy-brown-d0b0im`) |
 | [T834](T834-formula-densities.md) | Formula functions kernelwidth, ksdensity and ks2density; gamfit and wblfit in Before Formula Scripts | M | claimed 2026-12-26 (cloud session, `claude/sleepy-brown-d0b0im`) |
 | [T835](T835-matrix-tools.md) | Matrix tools: 2D Volume Integrate, Replace, 2D Interpolate/Extrapolate, export as ASCII | M | claimed 2026-12-26 (cloud session, `claude/sleepy-brown-d0b0im`) |
 | [T750](T750-snap-objects-to-grid.md) | Format > Snap Objects to Grid: graph objects moved or resized with the mouse go to the object grid (B2 slice) | S | done 2026-12-22, not measured (graphing 22.16) |

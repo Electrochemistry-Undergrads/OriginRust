@@ -251,7 +251,7 @@ One command runs the checks. It finds out what you changed, prints a line for ea
 full output into `check.log` in the build folder. Do not run the same checks by hand as well, and do not read whole logs.
 
 ```sh
-python3 tools/check.py              # after each edit: format and `cargo check` of the crates you changed
+python3 tools/check.py              # after each edit: formats the code, and `cargo check` of the crates you changed
 python3 tools/check.py test NAME    # the tests with NAME in their path, in those crates; without NAME all of them
 python3 tools/check.py all          # once, from the task worktree, after merging `main` and before the merge
 ```

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The checks of a task, with short output: one line for each step, the errors only, everything else in a log file.
 
-    python3 tools/check.py               after an edit: format, and `cargo check` of the crates you changed
+    python3 tools/check.py               after an edit: formats the code, and `cargo check` of the crates you changed
     python3 tools/check.py test [NAME]   the tests of the crates you changed (only those with NAME in their path)
     python3 tools/check.py all           once, after merging main and before the merge: everything CI checks
 
@@ -150,15 +150,18 @@ def main() -> int:
         if good and all(ONLY_READ_BY_PEOPLE.fullmatch(f) for f in files):
             print("ok   nothing to compile: only task documents changed")
         else:
+            # Also after a failure above, so that one run shows all there is to correct.
+            good = checks.step("clippy", ["cargo", "clippy", "--workspace", "--all-targets", json_errors, "--", "-D", "warnings"], "compiler") and good
             good = (good
-                and checks.step("clippy", ["cargo", "clippy", "--workspace", "--all-targets", json_errors, "--", "-D", "warnings"], "compiler")
                 and checks.step("build tests", ["cargo", "test", "--workspace", "--no-run", json_errors], "compiler")
                 and checks.step("run tests", ["cargo", "test", "--workspace", "--no-fail-fast"], "tests"))
     elif not crates:
         print("ok   no crate changed")
         good = True
     elif args.what == "edit":
-        good = checks.together([fmt]) and checks.step("compile", ["cargo", "check", *crates, json_errors], "compiler")
+        # What rustfmt cannot read is an error of the compiler too, which explains it better.
+        subprocess.run(["cargo", "fmt", "--all"], cwd=ROOT, capture_output=True)
+        good = checks.step("compile", ["cargo", "check", *crates, json_errors], "compiler")
     else:
         only = [args.name] if args.name else []
         good = (checks.step("build tests", ["cargo", "test", *crates, "--no-run", json_errors], "compiler")

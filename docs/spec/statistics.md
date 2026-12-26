@@ -177,8 +177,45 @@ the printed means and sums of squares (the data are an Origin sample file and ar
 
 **Not measured:** the titles and column order of Origin's Welch and Games-Howell tables, whether it prints q or t there, Cohen's f,
 the effect size and power tables of the two-way report, its size for A*B, and what Origin prints when a test does not exist.
-**Not built:** grouping letters, the summary and diagnostic graphs, the residual plots, the difference or sample size for a wanted
+**Not built:** the summary and diagnostic graphs, the residual plots, the difference or sample size for a wanted
 power, power curves.
+
+### 2.5 Grouping letters table (T833; OriginLab's published help, the rule is Argos's choice, not measured in Origin)
+
+The Means Comparison settings of the one-way ANOVA and of the two-way ANOVA have a box "Grouping Letters Table", off by
+default. OriginLab's help says it shows "difference of mean value with letters. Same letter means no significant difference,
+while different letter mean significant difference between two groups". The help does not say how the letters are made, so
+the rule below is Argos's choice (from Piepho 2004, "An algorithm for a letter-based representation of all-pairwise
+comparisons", insert and absorb). Nothing here was run in Origin.
+
+- The groups are sorted by mean, largest first; equal means keep their input order. A group without a finite mean is left out.
+- The significant pairs are those whose comparison's `significant` flag is set (for Games-Howell, the Welch comparison). Start
+  with one set of all groups. For each significant pair, every set that holds both groups is replaced by two sets, one
+  without each group. Then every set that lies inside another set is dropped (of equal sets one is kept).
+- The sets are sorted by their members' positions in the sorted list and named `A`, `B`, ..., `Z`, `a`, ..., `z`, `(53)`,
+  `(54)`, .... A group's letters are the names of the sets that hold it, in order (`AB`).
+- No sweeping is done: the sets are exactly the maximal groups with no significant pair. Above 200 sets no table is made,
+  and a note says so.
+- Dunnett compares only with the control, so letters would be wrong: no table, and the note "Grouping letters need all pairs of
+  means; Dunnett compares with the control only." Comparison none: no table and no error.
+
+**The table** is three columns on the report sheet after the comparison block: the label column ("Grouping Letters", in the
+two-way ANOVA "Grouping Letters: <factor name>" for factor A, factor B and the cells, named `A*B`), "Mean" (in the data's units),
+and a text column "Letters". Its note is the heading "Grouping Letters (<method>, <alpha> level):" with one line per group
+("  <name>: mean <m>, <letters>"). Welch's test uses the label "Games-Howell". The rows of the Multiple Comparisons Plot are
+unchanged.
+
+**Checked:** the one-way letters of the brief's cases (T833) in `crates/calc/tests/it/grouping_letters.rs`. Their Tukey
+p-values were checked with scipy, and the letters by a brute-force search over the maximal sets of groups with no significant
+pair (run outside the repository). The two-way expected numbers come from statsmodels (type III) and
+scipy, and their letters from the same search. The Welch letters (the P, Q, R data with Games-Howell p-values from
+scipy) agree with the Sig column (`crates/core/tests/it/anova_extras.rs`).
+
+**Command line:** `analyze anova` and `anova2` `--letters` (needs all pairs, so not Dunnett). **Window:** "Grouping Letters
+Table" in the Means Comparison settings of One-Way ANOVA and Two-Way ANOVA.
+
+**Not built:** the table in the one-way and two-way repeated measures ANOVA and in the three-way ANOVA; letters on a graph;
+the Means Plot.
 
 ## 3 Frequency counts and histogram
 
@@ -3775,7 +3812,9 @@ separated; all agree except where listed below):
 - **The stopping rule**: Newton's method from 0 ends at the first iterate whose deviance `D = -2 ln L` differs from the
   one before by less than `5e-6 (1 + D)`, and the estimates, covariance, -2 ln L and baseline are all taken there. The
   constant lies between 4.5e-6 and 6.49e-6 by the measured cases, and four cases picked on both sides of 5e-6 before
-  Origin ran agreed. It is up to about 1e-5 (relative) short of the maximum; Argos's tool stops at the same place.
+  Origin ran agreed. It is up to about 1e-5 (relative) short of the maximum, more with values far from the rest;
+  Argos's tool stops at the same place, unless one more step still promises more than the rule lets go (below,
+  "Covariates close to redundant").
 - The report: total, events and censored cases; -2 ln L; the likelihood-ratio chi-square with its degrees of freedom;
   per covariate the estimate, standard error, Wald chi-square, its p and the hazard ratio (4 decimals); the
   covariance and correlation matrices. The survival sheet holds the survival and cumulative hazard at the covariate
@@ -3809,12 +3848,14 @@ separated; all agree except where listed below):
   information matrix is singular in a double). With Origin's stopping rule, which the application uses, two of them give
   Origin's numbers and the third both refuse (cases `far_refused638`, `far_refused4371`, `far_refused3870`). The test
   takes 0.6 s on 100000 cases with three covariates.
-- **Far-out values and very steep fits**: 600 further data sets (values 1e4 to 4e9 away, two such values, few failures;
-  `re-workspace/scratch/unmeasured/review/coxfar`) were all answered by Argos. They differ from Origin in estimates only
-  where Origin breaks down: -2 ln L = 0 (19 sets; a 60-digit Newton fit confirms Argos), an error message (1), standard
-  error 0 and no Wald chi-square (1). Cases `outlier`, `steep5`, `steep6` (the log hazard spans more than 1400 across a
-  covariate) are of the first kind; in one of them only the survival at the last time differs (Origin 1, numpy and Argos
-  0). Where the survival at the means is 1 or 0 at several times, the order of its rows is not compared.
+- **Far-out values and very steep fits** (before T830, which goes on where the next step still promises much and so may
+  leave Origin's numbers in about 1 in 100 such sets; not compared again): 600 further data sets (values 1e4 to 4e9
+  away, two such values, few failures; `re-workspace/scratch/unmeasured/review/coxfar`) were all answered by Argos. They
+  differ from Origin in estimates only where Origin breaks down: -2 ln L = 0 (19 sets; a 60-digit Newton fit confirms
+  Argos), an error message (1), standard error 0 and no Wald chi-square (1). Cases `outlier`, `steep5`, `steep6` (the
+  log hazard spans more than 1400 across a covariate) are of the first kind; in one of them only the survival at the
+  last time differs (Origin 1, numpy and Argos 0). Where the survival at the means is 1 or 0 at several times, the order
+  of its rows is not compared.
 - A hazard ratio or limit beyond the largest double is missing in both.
 - Origin 2016's report has no hazard ratio limits, score test, strata, Efron's ties, residuals or
   proportional-hazards test; Argos's are its own.
@@ -3878,6 +3919,74 @@ The deviance residual is computed from the martingale residual and follows it. W
 information is all but singular (variances up to 4e16) the proportional-hazards test is decided by rounding, before and
 after: on such a set the earlier code, this one and residuals summed in twice the precision give three different
 statistics (0.319, 0.296 and 0.277).
+
+**Covariates close to redundant** (T830; Argos's own, nothing here is measured in Origin). A year, its square and its
+cube are no combination of each other, so the two checks above let them pass, but Newton's method on them loses its
+digits: it could stop because no step raised the likelihood, far from the maximum, and report that iterate.
+
+*What counts as an answer* (Argos's choice, not measured), for either fit:
+
+- the run ended at the maximum (one more Newton step promises next to nothing: `g' I^-1 g < 1e-8`), or at the iterate
+  Origin's stopping rule settles on. The rule sees only the step just taken, and a step cut by the halving can gain
+  next to nothing 5 in log-likelihood below the maximum; so the rule settles only where the next step promises little
+  too, `g' I^-1 g <= 5e-6 (1 + D)`, the same limit as for the step before. Elsewhere Newton's method goes on. All
+  measured cases keep their numbers to the last bit with this limit; half of it would change one (`far_big056`);
+- and the information there keeps a pivot of 1e-9 of its diagonal. Below that the standard errors were up to 16 % off,
+  above it 9 % at most (6000 random sets with far values beside near copies, run on to the maximum; at Origin's rule
+  1 % at most);
+- and every variance is positive.
+
+*When is the second fit used*: when, within the strata, less than 1e-2 of some covariate is left after the others (the
+Gram-Schmidt pass of the second check), or when the plain iteration gives no answer or leaves no iterate at all. The
+model is then fitted a second time on columns made orthogonal within the strata (combinations of the stored values,
+summed in twice the precision, about means kept in two parts), and coefficients, covariance, tests, baseline, residuals
+and the proportional-hazards test are turned back. Newton's method takes the same iterates on any basis, so Origin's
+stopping rule ends at the same one. *Of the two fits*:
+
+- the second is an answer and agrees with the plain one (to 1e-6: coefficients in standard errors, the others
+  relative): the plain iteration's numbers, to the last bit;
+- the second is an answer and they differ, or the plain iteration left none: the second's;
+- the second is no answer: the fit is refused, as "... it is (very nearly) a combination of the others: leave one out,
+  or for large values such as years or dates subtract a constant first and use powers of the centred values", or as
+  not converging when no covariate is close to the others and the plain iteration left no usable iterate.
+
+With no covariate close to the others and an answer from the plain iteration there is no second fit: two measured
+cases, `far_refused638` and `far_refused4371`, need this.
+
+Redundant covariates are refused with that same message (before: "did not converge"). Of the far-value fits reported
+before, a few are now refused. With Origin's stopping rule, which the application uses: none of 35000 random sets with
+one to three far values, and 17 of 6000 where far values stand beside near copies. Run on to the maximum
+(`argos_calc::cox::cox`): 15 of the 35000 (about 1 in 2400), and 165 of the 6000.
+
+**Still short of the maximum, as Origin is**: with a value far from the rest the likelihood can be flat over some twenty
+Newton steps before it rises again. Origin's rule stops on that shelf, where the next step promises nothing either, and
+Argos with it (measured: `far_big056`, 0.29 in log-likelihood below the maximum). In 6 to 14 of 100 random far-value
+sets the fit so reported is more than 0.1 below the maximum, in 4 to 11 more than 1, and no warning says so.
+
+The first check still refuses at `b = 0` what is left below about 1e-7 of a covariate, although some such data could be
+fitted. The measured cases of `cox` give the same results as before; none of them is reported from the second fit.
+Separately, where all predictors of a stratum are beyond 500 in size (strata at very different levels of a covariate),
+the baseline is now taken about the stratum's largest one; residuals and the proportional-hazards test were missing
+there before.
+
+Compared with 45-digit Newton fits of the same data, 300 sets of each kind, at Origin's stopping rule (none of the
+sets carries a warning; "wrong" is any of coefficient, error, likelihood, tests, survival, residuals or
+proportional-hazards test off by more than rounding allows, or missing):
+
+| Data | Before: right / refused / wrong | After: right / refused / wrong |
+|---|---|---|
+| year, square, cube (2000 to 2024, 100 cases) | 0 / 0 / 300 | 300 / 0 / 0 |
+| start and end in Unix microseconds and a third covariate | 218 / 0 / 82 | 300 / 0 / 0 |
+| two covariates 1e-12 to 1e-2 apart and a third | 75 / 27 / 198 | 273 / 27 / 0 |
+| three shares of 100, off by 1e-10 to 1e-2 | 41 / 173 / 86 | 127 / 173 / 0 |
+| seconds to microseconds, polynomials, strata that shift | 223 / 55 / 22 | 245 / 55 / 0 |
+| ordinary data (1 to 4 covariates, ties, strata) | 277 / 23 / 0 | 277 / 23 / 0, the same bits |
+
+Found by a probe, not fixed here (Argos's own, not measured in Origin): the life regression (`argos_calc::lifereg`) has
+the same fault. With a year, its square and its cube (300 sets of 100 cases) against the fit in centred powers, the
+Weibull and exponential fits are wrong in 300 sets (log-likelihood off by up to 23) and the lognormal in 290 (up to
+1.0), none refused or warned. A year and its square, two times in microseconds and ordinary data were right. Argos
+has no logistic or probit regression. See the "Left" of `docs/tasks/T830-cox-stalled.md`.
 
 ## 53 Turnbull nonparametric estimate with arbitrary censoring (T409, Origin 2026b; not measured)
 

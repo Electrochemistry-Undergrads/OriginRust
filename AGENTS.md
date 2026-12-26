@@ -24,7 +24,7 @@ change this page in the same merge.
 
 It prints one line for each step and only the errors. Do not run the same checks by hand as well, do not run all tests after each edit,
 and do not read whole logs: `check.log` in the build folder has the rest. If Clippy differs from GitHub's: `rustup update stable`.
-The first command in a new worktree compiles our own crates: minutes, longer on Windows. Let it finish; later ones take seconds.
+The first command in a new worktree compiles our own crates (and the libraries, if no other build folder had them): minutes, longer on Windows. Let it finish; later ones take seconds.
 On Windows use Git Bash, and `python` where `python3` does not start.
 
 A new integration test is a file in `crates/X/tests/it/` with a `mod NAME;` line in `main.rs` there. Only a test that changes

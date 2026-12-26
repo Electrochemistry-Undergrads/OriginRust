@@ -32,7 +32,7 @@ a brief names the exact spec section and audit letter to open only when you need
    `python3 tools/check.py all` once, before the merge and after merging `main` (step 7), from the worktree. It prints only
    the errors. HANDOFF "Verification and completion" has the details.
 7. **Merge** as AGENTS.md says under "Merge", one branch at a time. Then remove your worktree with its build folder:
-   `git worktree remove .claude/worktrees/<branch>`. Tick `docs/ROADMAP.md` and
+   `git worktree remove FOLDER` (the folder that `tools/worktree.py` printed). Tick `docs/ROADMAP.md` and
    recount the parity rows with `python3 tools/parity-count.py`. Release only your own claim; keep other sessions' claims and results.
 8. **Commits:** Conventional Commits subjects. **Never** add a `Co-Authored-By: Claude` or
    "Generated with Claude Code" line (owner rule); repeat this rule in every subagent prompt.

@@ -8,7 +8,7 @@ change what a test checks or what a figure looks like to gain speed.
 first; the speed of the program comes second.
 
 Measured on 2026-12-25 at commit `2ecd6bf`: Linux, 4 cores, 16 GB, Rust 1.100.1. Times on Windows will differ. Build times
-use the setup of [docs/tasks/README.md](../tasks/README.md) (own `CARGO_TARGET_DIR`, `CARGO_PROFILE_DEV_DEBUG=0`) and
+use the setup of that day (an empty build folder for each task, `CARGO_PROFILE_DEV_DEBUG=0`; today: `tools/worktree.py`) and
 are single runs, so read them as about ±20 %. Program times are medians of a release build.
 
 ![What an agent waits for in a fresh build folder](agent-task.svg)

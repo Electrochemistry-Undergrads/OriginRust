@@ -31,7 +31,8 @@ impl RowHeights {
         measure: impl Fn(ResolvedStyle<'_>) -> f64,
     ) -> Self {
         let mut starts = vec![0];
-        for range in &sheet.cell_formats {
+        // Only a font or size can change a height, so the many colour ranges of an imported sheet cost nothing.
+        for range in sheet.cell_formats.iter().filter(|r| r.style.size_pt.is_some() || r.style.font.is_some()) {
             if let FormatTarget::Cells { rows: Some((first, last)), .. } = &range.target {
                 starts.push(*first);
                 if let Some(next) = last.and_then(|r| r.checked_add(1)) {

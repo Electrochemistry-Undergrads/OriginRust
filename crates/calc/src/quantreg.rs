@@ -8,7 +8,7 @@
 //! (1997, the `fnb` method of R's `quantreg`). The interior-point answer is then moved to the vertex
 //! through the `p` observations with the smallest residuals when that vertex has the smaller loss, so
 //! the coefficients are the exact solution of the linear programme (checked against
-//! `scipy.optimize.linprog` in `crates/calc/tests/scipy_quantreg.rs`). When the solution is not unique
+//! `scipy.optimize.linprog` in `crates/calc/tests/it/scipy_quantreg.rs`). When the solution is not unique
 //! (for example ties in `y`) any optimal vertex may be returned.
 //!
 //! **Standard errors** (T494; as statsmodels' `QuantReg` and Stata 12's `qreg` compute them, applied to the exact

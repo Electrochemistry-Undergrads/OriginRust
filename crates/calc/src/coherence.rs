@@ -2,7 +2,7 @@
 //! Coherence (`cohere`, measured; `docs/spec/analysis-tools.md` 13.3).
 
 use crate::fft::{FftWindow, fft_window};
-use rustfft::{FftPlanner, num_complex::Complex};
+use argos_fft::num_complex::Complex;
 
 /// The window of each segment (Origin's seven FFT windows plus Gaussian and Kaiser).
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -137,7 +137,7 @@ pub fn coherence(x: &[f64], y: &[f64], o: &CoherenceOptions) -> Result<Coherence
         return Err("the window parameter gives a window that is not finite".to_string());
     }
     let half = o.fft_len / 2 + 1;
-    let fft = FftPlanner::<f64>::new().plan_fft_forward(o.fft_len);
+    let fft = argos_fft::forward(o.fft_len);
     let (mut sxx, mut syy) = (vec![0.0; half], vec![0.0; half]);
     let mut sxy = vec![Complex::new(0.0, 0.0); half];
     let segment = |v: &[f64], s: usize| -> Vec<Complex<f64>> {

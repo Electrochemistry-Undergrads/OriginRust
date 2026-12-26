@@ -20,6 +20,7 @@ use crate::worksheet::Worksheet;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::ops::Range;
+use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum HAlign {
@@ -29,6 +30,14 @@ pub enum HAlign {
     Left,
     Center,
     Right,
+}
+
+/// Vertical alignment of a cell's text where the cell says one (an imported Excel cell). A cell
+/// without it is drawn centred in height, so `Middle` looks the same and only keeps the choice.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum VAlign {
+    Top,
+    Middle,
 }
 
 /// Format Cells > Ellipsis: how one line of data text that does not fit its cell is shown.
@@ -86,6 +95,11 @@ pub struct CellFormat {
     /// format. It has no effect in a date, time, month or weekday column, nor on a text cell.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub number: Option<NumberFormat>,
+    /// A line through the text (an imported Excel font, T826).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub strikeout: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub v_align: Option<VAlign>,
 }
 
 impl CellFormat {
@@ -100,7 +114,7 @@ impl CellFormat {
         }
         take!(
             bold, italic, underline, font, size_pt, text_color, fill, h_align, rich_text, float, wrap, read_only,
-            ellipsis, number
+            ellipsis, number, strikeout, v_align
         );
     }
 
@@ -111,7 +125,7 @@ impl CellFormat {
         }
         take!(
             bold, italic, underline, size_pt, text_color, fill, h_align, rich_text, float, wrap, read_only, ellipsis,
-            number
+            number, strikeout, v_align
         );
     }
 
@@ -122,7 +136,7 @@ impl CellFormat {
         }
         drop!(
             bold, italic, underline, font, size_pt, text_color, fill, h_align, rich_text, float, wrap, read_only,
-            ellipsis, number
+            ellipsis, number, strikeout, v_align
         );
     }
 }
@@ -193,6 +207,39 @@ impl FormatTarget {
         FormatTarget::LabelRows { columns: canon(columns), rows }
     }
 
+    /// Ends data cells that run on to the end of their columns after the first `rows` rows; false when
+    /// they only started below those, so that nothing is left.
+    pub fn end_before(&mut self, rows: usize) -> bool {
+        let FormatTarget::Cells { rows: span, .. } = self else { return true };
+        let (first, last) = span.unwrap_or((0, None));
+        if last.is_some() {
+            return true;
+        }
+        if first >= rows {
+            return false;
+        }
+        *span = Some((first, Some(rows - 1)));
+        true
+    }
+
+    /// Puts data cells `rows` further down on the columns `into` names; false for label cells, which an
+    /// appended table does not bring.
+    pub fn shift_into(&mut self, rows: usize, into: &HashMap<ColumnId, ColumnId>) -> bool {
+        let FormatTarget::Cells { columns, rows: span } = self else { return false };
+        *columns = canon(columns.iter().filter_map(|c| into.get(c).copied()).collect());
+        let (first, last) = span.unwrap_or((0, None));
+        *span = Some((first + rows, last.map(|l| l + rows)));
+        !columns.is_empty()
+    }
+
+    pub(crate) fn retain_columns(&mut self, keep: impl Fn(ColumnId) -> bool) {
+        match self {
+            FormatTarget::Cells { columns, .. } | FormatTarget::LabelRows { columns, .. } => {
+                columns.retain(|c| keep(*c))
+            }
+        }
+    }
+
     pub fn columns(&self) -> &[ColumnId] {
         match self {
             FormatTarget::Cells { columns, .. } | FormatTarget::LabelRows { columns, .. } => columns,
@@ -210,6 +257,10 @@ fn canon(mut columns: Vec<ColumnId>) -> Vec<ColumnId> {
 pub struct FormatRange {
     pub target: FormatTarget,
     pub style: CellFormat,
+    /// Read from the imported file (Import Cell Formats, T826). Re-Import replaces these ranges with the
+    /// file's formats as they are then; the others are the user's and stay on top of them.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub imported: bool,
 }
 
 // ----- row spans ---------------------------------------------------------------------------
@@ -249,18 +300,20 @@ fn span_minus(rows: Option<RowSpan>, cut: Option<RowSpan>) -> Vec<Option<RowSpan
     out
 }
 
-/// Spans of the new rows of the rows in `rows` after `order` put row `order[i]` at row `i` (rows
-/// beyond the sheet length `n` stay where they are, rows the order leaves out are dropped). The
-/// open-ended tail starts at the NEW length `order.len()`, which is where appended rows go when
-/// the order dropped rows (a filter in place), so they are covered as before.
-fn span_reorder(rows: Option<RowSpan>, order: &[usize], n: usize) -> Vec<Option<RowSpan>> {
+/// Spans of the new rows of the rows in `rows` after a reorder of `len` rows (rows beyond the sheet
+/// length `n` stay where they are, rows the order leaves out are dropped). `places` is the order turned
+/// round, `(old row, new row)` sorted by old row, so that a range costs what its own rows cost and not a
+/// walk through the whole sheet. The open-ended tail starts at the NEW length `len`, which is where
+/// appended rows go when the order dropped rows (a filter in place), so they are covered as before.
+fn span_reorder(rows: Option<RowSpan>, places: &[(usize, usize)], len: usize, n: usize) -> Vec<Option<RowSpan>> {
     // Whole columns look the same after any order.
     if rows.is_none() {
         return vec![None];
     }
     let (a, b) = bounds(rows);
-    let moved: Vec<usize> =
-        order.iter().enumerate().filter(|(_, src)| **src >= a && **src <= b && **src < n).map(|(i, _)| i).collect();
+    let first = places.partition_point(|p| p.0 < a);
+    let mut moved: Vec<usize> = places[first..].iter().take_while(|p| p.0 <= b).map(|p| p.1).collect();
+    moved.sort_unstable();
     let mut runs: Vec<(usize, usize)> = Vec::new();
     for r in moved {
         match runs.last_mut() {
@@ -269,7 +322,7 @@ fn span_reorder(rows: Option<RowSpan>, order: &[usize], n: usize) -> Vec<Option<
         }
     }
     if b >= n {
-        runs.push((a.max(order.len()), b));
+        runs.push((a.max(len), b));
     }
     runs.sort();
     let mut merged: Vec<(usize, usize)> = Vec::new();
@@ -368,6 +421,8 @@ pub struct ResolvedStyle<'a> {
     pub ellipsis: Ellipsis,
     /// The cell's own number format, over its column's.
     pub number: Option<NumberFormat>,
+    pub strikeout: bool,
+    pub v_align: Option<VAlign>,
 }
 
 impl ResolvedStyle<'_> {
@@ -570,6 +625,8 @@ fn finish<'a>(f: &CellFormat, font: Option<&'a str>, colors: CategoryColors) -> 
         read_only: f.read_only.unwrap_or(false),
         ellipsis: f.ellipsis.unwrap_or_default(),
         number: f.number,
+        strikeout: f.strikeout.unwrap_or(false),
+        v_align: f.v_align,
     }
 }
 
@@ -629,7 +686,6 @@ impl Worksheet {
     /// neighbouring cells) and drops what the new range makes redundant. Returns true when the
     /// sheet changed.
     pub fn apply_cell_format(&mut self, target: FormatTarget, style: CellFormat) -> bool {
-        let before = self.cell_formats.clone();
         let target = match target {
             FormatTarget::Cells { columns, rows } => {
                 FormatTarget::Cells { columns: canon(columns), rows: rows.filter(|r| *r != (0, None)) }
@@ -642,23 +698,37 @@ impl Worksheet {
         if target.columns().is_empty() || style.is_empty() {
             return false;
         }
+        // Without an older range inside the new one, only the last range can change: no copy to compare with is needed.
+        let formats = Arc::make_mut(&mut self.cell_formats);
+        if !formats.iter().any(|r| r.style.is_empty() || covers(&target, &r.target)) {
+            if let Some(last) = formats.last_mut().filter(|last| !last.imported && last.style == style) {
+                let was = last.target.clone();
+                if join(&mut last.target, &target) {
+                    return last.target != was;
+                }
+            }
+            formats.push(FormatRange { target, style, imported: false });
+            return true;
+        }
+        let before = self.cell_formats.clone();
         // Older ranges wholly inside the new one lose the properties the new one sets.
-        for r in &mut self.cell_formats {
+        let formats = Arc::make_mut(&mut self.cell_formats);
+        for r in formats.iter_mut() {
             if covers(&target, &r.target) {
                 r.style.forget(&style);
             }
         }
-        self.cell_formats.retain(|r| !r.style.is_empty());
-        let joined = match self.cell_formats.last_mut() {
-            Some(last) if last.target == target => {
+        formats.retain(|r| !r.style.is_empty());
+        let joined = match formats.last_mut() {
+            Some(last) if last.target == target && !last.imported => {
                 last.style.merge(&style);
                 true
             }
-            Some(last) => last.style == style && join(&mut last.target, &target),
+            Some(last) => !last.imported && last.style == style && join(&mut last.target, &target),
             None => false,
         };
         if !joined {
-            self.cell_formats.push(FormatRange { target, style });
+            formats.push(FormatRange { target, style, imported: false });
         }
         self.cell_formats != before
     }
@@ -666,7 +736,7 @@ impl Worksheet {
     /// Removes the formats of the target's cells (Clear Formats); ranges that reach beyond it are
     /// cut. Data cells and label cells are separate targets. Returns true when anything changed.
     pub fn clear_cell_formats(&mut self, target: &FormatTarget) -> bool {
-        let old = std::mem::take(&mut self.cell_formats);
+        let old = Arc::unwrap_or_clone(std::mem::take(&mut self.cell_formats));
         let mut out = Vec::with_capacity(old.len());
         let mut changed = false;
         for r in old {
@@ -682,12 +752,14 @@ impl Worksheet {
                         out.push(FormatRange {
                             target: FormatTarget::Cells { columns: keep, rows: *rows },
                             style: r.style.clone(),
+                            imported: r.imported,
                         });
                     }
                     for piece in span_minus(*rows, *tr) {
                         out.push(FormatRange {
                             target: FormatTarget::Cells { columns: hit.clone(), rows: piece },
                             style: r.style.clone(),
+                            imported: r.imported,
                         });
                     }
                 }
@@ -703,19 +775,21 @@ impl Worksheet {
                         out.push(FormatRange {
                             target: FormatTarget::LabelRows { columns: keep, rows: rows.clone() },
                             style: r.style.clone(),
+                            imported: r.imported,
                         });
                     }
                     if !left.is_empty() {
                         out.push(FormatRange {
                             target: FormatTarget::LabelRows { columns: hit, rows: left },
                             style: r.style.clone(),
+                            imported: r.imported,
                         });
                     }
                 }
                 _ => out.push(r),
             }
         }
-        self.cell_formats = out;
+        self.cell_formats = Arc::new(out);
         changed
     }
 
@@ -726,13 +800,14 @@ impl Worksheet {
         if self.cell_formats.is_empty() {
             return;
         }
-        for r in &mut self.cell_formats {
+        let formats = Arc::make_mut(&mut self.cell_formats);
+        for r in formats.iter_mut() {
             let columns = match &mut r.target {
                 FormatTarget::Cells { columns, .. } | FormatTarget::LabelRows { columns, .. } => columns,
             };
             *columns = canon(columns.iter().filter_map(|c| map(*c)).collect());
         }
-        self.cell_formats.retain(|r| !r.target.columns().is_empty());
+        formats.retain(|r| !r.target.columns().is_empty());
     }
 
     /// Rebuilds the data-cell ranges: a range with columns both in and out of `touched` is split in
@@ -742,30 +817,34 @@ impl Worksheet {
         touched: &dyn Fn(ColumnId) -> bool,
         f: &dyn Fn(Option<RowSpan>) -> Vec<Option<RowSpan>>,
     ) {
-        let old = std::mem::take(&mut self.cell_formats);
+        let old = Arc::unwrap_or_clone(std::mem::take(&mut self.cell_formats));
+        let mut out: Vec<FormatRange> = Vec::with_capacity(old.len());
         for r in old {
             let FormatTarget::Cells { columns, rows } = &r.target else {
-                self.cell_formats.push(r);
+                out.push(r);
                 continue;
             };
             let (hit, rest): (Vec<ColumnId>, Vec<ColumnId>) = columns.iter().partition(|c| touched(**c));
             if hit.is_empty() {
-                self.cell_formats.push(r);
+                out.push(r);
                 continue;
             }
             if !rest.is_empty() {
-                self.cell_formats.push(FormatRange {
+                out.push(FormatRange {
                     target: FormatTarget::Cells { columns: rest, rows: *rows },
                     style: r.style.clone(),
+                    imported: r.imported,
                 });
             }
             for piece in f(*rows) {
-                self.cell_formats.push(FormatRange {
+                out.push(FormatRange {
                     target: FormatTarget::Cells { columns: hit.clone(), rows: piece },
                     style: r.style.clone(),
+                    imported: r.imported,
                 });
             }
         }
+        self.cell_formats = Arc::new(out);
         self.coalesce_formats();
     }
 
@@ -804,17 +883,20 @@ impl Worksheet {
                 }
             }
         }
-        let old = std::mem::take(&mut self.cell_formats);
+        let old = Arc::unwrap_or_clone(std::mem::take(&mut self.cell_formats));
+        let mut out: Vec<FormatRange> = Vec::new();
         if conflict {
             for r in old {
-                if let Some(last) = self.cell_formats.last_mut()
+                if let Some(last) = out.last_mut()
                     && last.style == r.style
+                    && last.imported == r.imported
                     && join_spans(&mut last.target, &r.target)
                 {
                     continue;
                 }
-                self.cell_formats.push(r);
+                out.push(r);
             }
+            self.cell_formats = Arc::new(out);
             return;
         }
         // Order does not matter: merge every group of the same columns and style by span.
@@ -823,7 +905,7 @@ impl Worksheet {
         for r in old {
             match &r.target {
                 FormatTarget::Cells { columns, rows } => {
-                    let key = format!("{columns:?}{:?}", r.style);
+                    let key = format!("{columns:?}{:?}{}", r.style, r.imported);
                     let g = *groups.entry(key).or_insert_with(|| {
                         order.push((r.clone(), Vec::new()));
                         order.len() - 1
@@ -835,7 +917,7 @@ impl Worksheet {
         }
         for (r, mut spans) in order {
             if spans.is_empty() {
-                self.cell_formats.push(r);
+                out.push(r);
                 continue;
             }
             spans.sort();
@@ -849,12 +931,14 @@ impl Worksheet {
             }
             for (a, b) in merged {
                 let rows = if a == 0 && b == usize::MAX { None } else { span(a, b) };
-                self.cell_formats.push(FormatRange {
+                out.push(FormatRange {
                     target: FormatTarget::Cells { columns: columns.clone(), rows },
                     style: r.style.clone(),
+                    imported: r.imported,
                 });
             }
         }
+        self.cell_formats = Arc::new(out);
     }
 
     /// Moves the formats of these columns for `count` rows inserted before row `at`: spans that
@@ -913,7 +997,10 @@ impl Worksheet {
         if self.cell_formats.is_empty() {
             return;
         }
-        self.map_format_rows(columns, &|span| span_reorder(span, order, rows));
+        let mut places: Vec<(usize, usize)> =
+            order.iter().enumerate().filter(|(_, src)| **src < rows).map(|(to, &src)| (src, to)).collect();
+        places.sort_unstable();
+        self.map_format_rows(columns, &|span| span_reorder(span, &places, order.len(), rows));
     }
 }
 
@@ -1496,21 +1583,130 @@ mod tests {
     }
 
     #[test]
+    fn sorting_a_striped_sheet_costs_its_rows_not_rows_times_records() {
+        // A zebra table imported from Excel (T826): a record for every second row.
+        let n = 200_000usize;
+        let mut s = sheet();
+        s.cell_formats = Arc::new(
+            (0..n)
+                .step_by(2)
+                .map(|r| FormatRange {
+                    target: FormatTarget::Cells { columns: vec![A, B], rows: Some((r, Some(r))) },
+                    style: bold(),
+                    imported: true,
+                })
+                .collect(),
+        );
+        let order: Vec<usize> = (0..n).rev().collect();
+        let t = std::time::Instant::now();
+        s.formats_reorder_rows(&|_| true, &order, n);
+        // A walk through the sheet for every record takes many times the limit.
+        assert!(t.elapsed().as_secs() < 3, "{:?}", t.elapsed());
+        assert_eq!(s.cell_formats.len(), n / 2);
+        let ix = s.format_index();
+        assert!(
+            (0..100).all(|r| ix.resolve(&s, A, r).bold == (r % 2 == 1) && ix.resolve(&s, B, r).bold == (r % 2 == 1))
+        );
+    }
+
+    /// `apply_cell_format` without its quick way: compares the whole list before and after.
+    fn apply_the_long_way(sheet: &mut Worksheet, target: FormatTarget, style: CellFormat) -> bool {
+        let before = sheet.cell_formats.clone();
+        let target = match target {
+            FormatTarget::Cells { columns, rows } => {
+                FormatTarget::Cells { columns: canon(columns), rows: rows.filter(|r| *r != (0, None)) }
+            }
+            FormatTarget::LabelRows { columns, mut rows } => {
+                rows.dedup();
+                FormatTarget::LabelRows { columns: canon(columns), rows }
+            }
+        };
+        if target.columns().is_empty() || style.is_empty() {
+            return false;
+        }
+        // Older ranges wholly inside the new one lose the properties the new one sets.
+        let formats = Arc::make_mut(&mut sheet.cell_formats);
+        for r in formats.iter_mut() {
+            if covers(&target, &r.target) {
+                r.style.forget(&style);
+            }
+        }
+        formats.retain(|r| !r.style.is_empty());
+        let joined = match formats.last_mut() {
+            Some(last) if last.target == target && !last.imported => {
+                last.style.merge(&style);
+                true
+            }
+            Some(last) => !last.imported && last.style == style && join(&mut last.target, &target),
+            None => false,
+        };
+        if !joined {
+            formats.push(FormatRange { target, style, imported: false });
+        }
+        sheet.cell_formats != before
+    }
+
+    #[test]
+    fn applying_with_and_without_the_quick_way_gives_the_same_ranges_and_answer() {
+        let mut seed = 7u64;
+        let mut pick = |n: u64| {
+            seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+            (seed >> 33) % n
+        };
+        let (mut quick, mut long) = (sheet(), sheet());
+        let (mut changed, mut same) = (0, 0);
+        for step in 0..6000 {
+            if step % 40 == 0 {
+                (quick, long) = (sheet(), sheet());
+            }
+            let columns = (1..=pick(3) + 1).map(|_| ColumnId(pick(3) + 1)).collect();
+            let target = if pick(5) == 0 {
+                let rows = [LabelKind::LongName, LabelKind::Units, LabelKind::Comments];
+                FormatTarget::label_rows(columns, (0..=pick(2)).map(|_| rows[pick(3) as usize].clone()).collect())
+            } else {
+                let first = pick(6) as usize;
+                FormatTarget::cells(columns, first, (pick(4) > 0).then(|| first + pick(4) as usize))
+            };
+            let style = [bold(), fill(255, 0, 0), fill(0, 0, 255), CellFormat::default()][pick(4) as usize].clone();
+            let answer = quick.apply_cell_format(target.clone(), style.clone());
+            assert_eq!(answer, apply_the_long_way(&mut long, target, style), "step {step}");
+            assert_eq!(quick.cell_formats, long.cell_formats, "step {step}");
+            if answer {
+                changed += 1
+            } else {
+                same += 1
+            }
+            if pick(9) == 0 && !quick.cell_formats.is_empty() {
+                let at = pick(quick.cell_formats.len() as u64) as usize;
+                Arc::make_mut(&mut quick.cell_formats)[at].imported = true;
+                Arc::make_mut(&mut long.cell_formats)[at].imported = true;
+            }
+        }
+        assert!(changed > 1000 && same > 1000, "{changed} {same}");
+    }
+
+    #[test]
     fn many_records_resolve_by_binary_search_with_later_wins() {
         let mut s = sheet();
         let recs = 20_000usize;
         for r in 0..recs {
             // Disjoint single rows with distinct sizes, so nothing joins.
-            s.cell_formats.push(FormatRange {
+            Arc::make_mut(&mut s.cell_formats).push(FormatRange {
                 target: FormatTarget::Cells { columns: vec![A], rows: Some((r * 2, Some(r * 2))) },
                 style: CellFormat { size_pt: Some(r as f32 + 1.0), ..Default::default() },
+                imported: false,
             });
         }
         // A later whole-column range overrides bold only, size stays from the earlier ones.
-        s.cell_formats.push(FormatRange { target: FormatTarget::whole_columns(vec![A]), style: bold() });
-        s.cell_formats.push(FormatRange {
+        Arc::make_mut(&mut s.cell_formats).push(FormatRange {
+            target: FormatTarget::whole_columns(vec![A]),
+            style: bold(),
+            imported: false,
+        });
+        Arc::make_mut(&mut s.cell_formats).push(FormatRange {
             target: FormatTarget::Cells { columns: vec![A], rows: Some((10, Some(11))) },
             style: CellFormat { bold: Some(false), ..Default::default() },
+            imported: false,
         });
         let ix = s.format_index();
         let t = std::time::Instant::now();

@@ -110,7 +110,7 @@ owners finish their claimed work without waiting for these waves.
 - [x] Peak finding (local maximum method)
 - [x] Descriptive statistics
 - [x] Reference results from Origin for each tool, committed as fixtures with tolerances
-      (`crates/calc/tests/origin_*.rs`, scripts in `tools/origin-ref/`)
+      (`crates/calc/tests/it/origin_*.rs`, scripts in `tools/origin-ref/`)
 - [x] The tools in the desktop app (Analysis menu) and the command-line program (argos analyze),
       results as new columns or result sheets (ADR 0005)
 - [x] Independent review of the milestone by a fresh-context agent; findings fixed (16 confirmed

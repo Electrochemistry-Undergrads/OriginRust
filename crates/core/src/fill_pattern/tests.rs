@@ -292,3 +292,20 @@ fn dates_repeat_and_draw_a_set_of_the_asked_size_as_origin() {
     assert_eq!(v.len(), 6);
     assert!((v[2] - 1.0 / 24.0).abs() < 1e-12 && (v[5] - 2.0 / 24.0).abs() < 1e-12, "{v:?}");
 }
+
+#[test]
+fn a_fill_leaves_the_empty_cells_outside_its_rows_empty() {
+    // T825: the second cell is empty (blank on the sheet), not a missing number.
+    let data = || ColumnData::mixed_with_blanks(vec![1.0, f64::NAN, 3.0, 4.0], [(1, String::new())].into());
+    let mut p = Project::new();
+    let b = p.add_workbook("Book1");
+    let a = p.add_column(b, 0, Designation::Y, data()).unwrap();
+    p.fill_quick_rows(a, QuickFill::RowNumbers, 2..4, 1).unwrap();
+    assert_eq!(p.column(a).unwrap().cell_text(1), "");
+    let c = p.add_column(b, 0, Designation::Y, data()).unwrap();
+    p.column_mut(c).unwrap().data =
+        ColumnData::mixed_with_blanks(vec![1.0, 2.0, f64::NAN], [(2, String::new())].into());
+    let pattern = n(5.0, 6.0, 1.0, 1, 1);
+    p.fill_pattern(c, &pattern, 1).unwrap();
+    assert_eq!(p.column(c).unwrap().cell_text(2), "");
+}

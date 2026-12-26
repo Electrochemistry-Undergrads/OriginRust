@@ -1333,12 +1333,14 @@ impl ArgosApp {
         // A tool may hold column ids (the second signal of a correlation, for one).
         self.last_analysis = None;
         // The explorer's folder and highlighted windows: Delete would act on the new project's window
-        // of that id, and a folder at the same place would hide the other windows. The search text
-        // and the sort order stay.
+        // of that id, and a folder at the same place would hide the other windows. The sort order
+        // stays.
         self.panels.explorer.folder.clear();
         self.panels.explorer.clear_selection();
         self.panels.explorer.favorites = false;
         self.panels.explorer.focus = false;
+        // T825: a search of the other project's names would hide windows of this one.
+        self.panels.explorer.search.clear();
         self.panels.objects.selected = None;
         self.last_folder.clear();
         // Full Screen shows a graph by its id.

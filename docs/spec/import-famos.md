@@ -54,4 +54,4 @@ the list of channels.
 
 - `crates/io/src/famos.rs`: a scaled int16 channel as Origin laid it out, a float channel and an XY group, x0 from the
   buffer, complex parts, significant bits and an unknown key, refusals.
-- `crates/cli/tests/import_famos.rs`: `argos import` of a FAMOS file.
+- `crates/cli/tests/it/import_famos.rs`: `argos import` of a FAMOS file.

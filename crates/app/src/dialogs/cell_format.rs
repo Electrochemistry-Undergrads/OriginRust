@@ -79,6 +79,8 @@ impl Edit {
             read_only: (self.read_only != from.read_only).then_some(self.read_only),
             ellipsis: (self.ellipsis != from.ellipsis).then_some(self.ellipsis),
             number: self.number.filter(|_| self.number != from.number),
+            strikeout: None,
+            v_align: None,
         }
     }
 }

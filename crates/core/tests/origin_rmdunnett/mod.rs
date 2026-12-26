@@ -8,7 +8,7 @@ use argos_core::analysis::{MeansComparison, Request, RmAnovaSpec, RowRange, Tool
 use argos_core::{ColumnData, Designation, Project};
 use serde_json::Value;
 
-use crate::origin_common::*;
+use super::origin_common::*;
 
 const NAMES: [&str; 10] = ["code", "pair", "diff", "se", "df", "t", "p", "alpha", "sig", "lcl"];
 

@@ -308,10 +308,73 @@ right.
 - **Dates kept as text.** `ExcelOptions::dates = DateImport::AsText` imports dates as ISO text.
 - Text cells that look like dates stay text; only cells Excel itself holds as dates become dates.
 
+## 7b. Cell formats (Import Cell Formats)
+
+**Documented** [W] (search summaries of originlab.com pages; the pages themselves could not be opened
+from the machine that wrote this): the `impExcel` / `impMSExcel` X-Functions and the Excel connector
+have an Import Cell Formats option that keeps the imported cells formatted as in Excel; `impMSExcel`
+names "text color, font, cell height" among what it carries. The X-Function pages do not agree on the
+default (`impExcel` 1, `impMSExcel` 0). **Measured** [F]: `impExcel` lists `cellfmts` with default 1,
+and `cellfmts:=0` changes no value that is read back (section 2). **Not measured** [?]: which formats
+Origin takes over and how each looks. Everything below is Argos's choice [S].
+
+- **Setting.** `ExcelOptions::cell_formats`, on by default: the Import Cell Formats box on the
+  Miscellaneous page, `--no-cell-formats` on the command line, kept in import themes (an older theme,
+  which lacks it, reads as on). `.xlsx` and `.xlsm` only; an `.xls` gives values as before and the box
+  is grey when no chosen file is a zip workbook. The values, dates and column types do not depend on it.
+- **Read** (`crates/io/src/excel/styles.rs`: `styles.xml`, the theme and the sheet XML):
+  - Font family, size, bold, italic, underline (a double underline is a single one), strikeout, colour.
+    The family and size of the workbook's default font (that of cell style 0) are not set, so plain
+    cells keep the worksheet's look.
+  - Solid fills (pattern and gradient fills are not read).
+  - Colours given as RGB, as a theme colour with a tint (HSL lightness, ECMA-376) or as an indexed
+    colour (the file's own palette if it has one). Automatic and system colours are not set. Black text
+    stays automatic on a cell without fill, and on a filled cell when it is the default font's own
+    colour; a black set on a filled cell by itself is kept.
+  - Horizontal alignment left, centre (also "centre across selection"), right; the others are not set.
+    Vertical top and centre; bottom is Excel's own default and is not set, so those cells stay centred.
+    Wrap text.
+  - Number formats with a like display: `0`, `0.00...`, `#,##0`, `#,##0.00...`, `0.00...E+00`,
+    `0.#####E+00`. Percent, currency, fractions and other codes are not set. Date formats work as in
+    section 7.
+  - Cell styles, then row styles, then column styles, as Excel resolves them.
+  - Column widths set or fitted by hand (the stored width less Excel's margin of 0.75 characters,
+    rounded to whole characters). Row heights set by hand or different from the sheet's standard height,
+    in pixels (points x 4/3). Hidden columns and rows are read as shown and keep the standard size.
+- **Places.** A format follows its cell through header rows, skipped and removed rows, partial import and
+  column checkboxes. The header rows' cells give the Long Name, Units and Comments cells their formats;
+  the heights of header rows are lost. The label cells keep Wrap Text and the vertical alignment, but the
+  grid draws a label on one line in a row as high as its fonts (the Filter row apart), so a long wrapped
+  heading is cut off. Cells above the data that are no label row give nothing. Styled
+  empty cells add no rows or columns.
+- **Records.** One record (`FormatRange`) per stretch of rows in one format, shared by the columns with
+  the same stretch; a column that ends in its own column style stays open to the end, so rows added later
+  look as they would in Excel. More than 200 000 records on a sheet, or 4 000 000 stretches of cells, are
+  refused (warning, values only). The
+  copies of a sheet that the undo steps hold share the records until the formats change. A font name longer
+  than 255 characters is not taken.
+- **Import modes.** New books and sheets and Replace Sheet take the file's formats and row heights; New
+  Columns brings the formats of the new columns (row heights stay the sheet's); New Rows brings the
+  formats and row heights of the appended rows (not their label-row formats). A column style of the
+  sheet's file that runs on down its column ends at that file's rows when rows are appended; the user's
+  formats of whole columns stay open.
+- **Re-Import.** The records are marked as the file's (`FormatRange::imported`). Re-Import replaces the
+  file's records of the columns it fills with the file's formats as they are then and keeps the user's
+  own records on top. A column width the book has is kept; row heights the book has are kept and the
+  file's fill the other rows. So a width or height that came from the file does not follow a later change
+  of the file. Read again with the box off, the file's records go and the user's stay.
+- **Failures.** Formats never make an import fail. The workbook part is the one the package names, parts
+  are found whatever their letter case, and a workbook without a styles part simply has no formats. A styles
+  part that cannot be read loses the formats of the cells, and a theme part that cannot be read loses the
+  theme colours; column widths and row heights are read in both cases, with a warning. A sheet part that
+  cannot be read gives that sheet's values only, with a warning. If `styles.xml` is so damaged that the value
+  reader refuses the workbook, it is read without that part (date cells then stay numbers, which the warning
+  says); before this task such a file was an error.
+
 ## 8. What is not read
 
-Charts, drawings and pictures; cell styles other than the number format of date cells (and only in
-`.xlsx`); fonts, colours, borders, column widths, frozen panes; pivot tables; conditional formats and
+Charts, drawings and pictures; any cell style of an `.xls` file (7b reads those of `.xlsx`); borders,
+indent, rotation, rich text inside a cell, table styles, frozen panes; pivot tables; conditional formats and
 data validation; comments and notes; hyperlinks; defined names; VBA (`.xlsm` is read as `.xlsx`, macros
 are not kept); the shape of merged ranges; formulas other than one same-row formula per column (section 4;
 the others give only their stored values); hidden
@@ -359,6 +422,9 @@ All of this is Argos's choice [S]; Origin's Excel export is [?].
   `Decimal`, `Decimal with thousands` and `Scientific` display formats become the Excel codes `0.00`,
   `#,##0.00` and `0.00E+00`; other formats are General.
 - **Limits.** More than 16384 columns or 1048576 rows (labels included) is an error that says so.
+- **Formats.** The cells' fonts, fills, alignment, wrap text and number formats; the widths set on
+  columns and the heights set on data rows (row heights and strikeout and vertical alignment since T826).
+  The workbook's default font is Arial 9, which an import reads as unformatted.
 - **Files.** The workbook is built in memory, written to a temporary file in the target folder and
   renamed (`save::write_atomically`). A name without extension gets `.xlsx`; another extension is an
   error. An existing file is replaced only if it is a zip holding `xl/workbook.xml`; otherwise the call
@@ -422,7 +488,7 @@ files, and `~$` lock files are skipped.
   `--header-lines`, `--long-name-line`, `--units-line`, `--comments-line`, `--short-name-line`,
   `--param-lines`, `--no-rename-columns`, `--no-rename-book`, `--first-row`, `--last-row`,
   `--read-rows`, `--skip-rows`, `--first-column`, `--last-column`, `--read-columns`,
-  `--skip-columns` and `--dates-as-text`. The separator, number-format and block flags (`--delimiter*`,
+  `--skip-columns` and `--dates-as-text`. `--no-cell-formats` reads the values only (7b). The separator, number-format and block flags (`--delimiter*`,
   `--fixed-width`, `--decimal-comma`, `--thousands`, `--keep-leading-zeros`, `--day-first`, `--blocks-as-sheets`, `--sparklines`,
   `--no-rename-sheet`) do not apply to a cell grid and are ignored. `--format ascii` forces the text
   reader on an Excel file.
@@ -440,8 +506,8 @@ files, and `~$` lock files are skipped.
   `format: "xlsx"`, with `all_sheets`. The `plot`, `fit` and `analyze` tools work on the project, so
   they read Excel data after `import_files`.
 
-Tests: `crates/cli/tests/excel.rs`, `an_excel_file_is_imported_and_a_sheet_is_exported_to_xlsx`
-in `crates/mcp/tests/hardening.rs`.
+Tests: `crates/cli/tests/it/excel.rs`, `an_excel_file_is_imported_and_a_sheet_is_exported_to_xlsx`
+in `crates/mcp/tests/it/hardening.rs`.
 
 ## 11b. Desktop application
 
@@ -463,7 +529,7 @@ has not been seen (section 10).
   them; chart and
   macro sheets are marked and cannot be ticked), *Import Mode* (the ASCII modes: new books, new sheets,
   replace sheet, new columns, new rows; the target is the active sheet), *Header Rows*, *Column
-  Designation*, *Partial Import* and *Miscellaneous* (dates as text, rename the book from the file name).
+  Designation*, *Partial Import* and *Miscellaneous* (dates as text, Import Cell Formats, rename the book from the file name).
   The Header Rows and Partial Import controls and the Import Mode page are the same code as the ASCII
   window (`header_line_rows`, `selection_rows`, `mode_and_graph_controls` in `import.rs`). Line numbers
   are Excel's row numbers. The ticked sheets go to the importer by position, so a hidden sheet that is
@@ -505,7 +571,7 @@ has not been seen (section 10).
   partial-import tick and the graph tick, in the `excel` store (`import-themes/excel.json`). OK records
   `<last used>`; Cancel does not.
 
-Tests: `crates/app/src/app/ui_tests/excel.rs`.
+Tests: `crates/app/src/app/ui_tests/excel.rs` and `excel_formats.rs`.
 
 ## 12. Tests that guard this
 

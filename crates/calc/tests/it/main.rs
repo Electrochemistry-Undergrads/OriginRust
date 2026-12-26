@@ -100,4 +100,5 @@ mod stationarity_reference;
 mod timeseries_reference;
 mod tricontour_reference;
 mod turnbull_reference;
+mod wavelet_2d_pywt;
 mod xps_baseline;

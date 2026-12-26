@@ -18,8 +18,13 @@
 //!   and `+` for `m` = 3, 0 (mod 4): `sigma_m H_m(x) exp(-x^2) / sqrt(sqrt(pi/2) (2m-1)!!)`, `H_m`
 //!   the physicists' Hermite polynomial.
 //!
-//! Not reproduced (no script route in Origin): the pseudo-frequency output, the coefficient
-//! matrix and the image plot. Origin writes the coefficient sheet only.
+//! The pseudo-frequency (`docs/spec/analysis-tools.md` 19.6, OriginLab's CWT algorithm page: `Fa = Fc / (s Delta)`):
+//! [`centre_frequency`] is the frequency bin of the sampled wavelet that has the largest DFT magnitude,
+//! and [`pseudo_frequency`] divides it by each scale and the sampling period. The page's Morlet example
+//! (wave number 5, support -8 to 8) gives `Fc = 0.8125`, which this rule reproduces; the other wavelets
+//! and wave numbers follow the same rule and are not checked against Origin.
+//!
+//! Not reproduced: the coefficient matrix and the image plot (windows, not yet built).
 
 use std::f64::consts::PI;
 
@@ -237,6 +242,47 @@ pub fn cwt(signal: &[f64], scales: &[f64], wavelet: CwtWavelet, param: f64) -> R
         .collect())
 }
 
+/// The centre frequency `Fc` of the wavelet in cycles per sample: the sampled wavelet at unit spacing
+/// over its support (`2R` points, `R` as in the sampled rule), and the DFT bin with the largest magnitude
+/// (a tie goes to the higher bin, so Morlet with wave number 5 gives 13/16 = 0.8125 as OriginLab's
+/// page prints). Not the magnitude of the wavelet: the modulus of Morlet peaks at bin 1.
+pub fn centre_frequency(wavelet: CwtWavelet, param: f64) -> Result<f64, CwtError> {
+    let m = whole_param(wavelet, param)?;
+    let norm = if wavelet == CwtWavelet::DGauss { dgauss_norm(m) } else { 1.0 };
+    let r = wavelet.half_support();
+    let n = (2.0 * r) as usize;
+    let x: Vec<f64> = (0..n).map(|i| -r + i as f64).collect();
+    let y: Vec<f64> = x.iter().map(|&t| psi(wavelet, m, norm, t)).collect();
+    let mags: Vec<f64> = (0..n)
+        .map(|k| {
+            let (mut re, mut im) = (0.0, 0.0);
+            for (j, v) in y.iter().enumerate() {
+                let phase = -2.0 * PI * (k * j) as f64 / n as f64;
+                re += v * phase.cos();
+                im += v * phase.sin();
+            }
+            (re * re + im * im).sqrt()
+        })
+        .collect();
+    let top = mags.iter().copied().fold(0.0, f64::max);
+    // The highest bin within a relative 1e-9 of the top magnitude.
+    let k = (0..n).rev().find(|&k| mags[k] >= top * (1.0 - 1e-9)).unwrap_or(0);
+    Ok(k as f64 / n as f64)
+}
+
+/// The pseudo-frequency of each scale: `Fa = Fc / (a Delta)`, with `Fc` from [`centre_frequency`],
+/// the scale cut to its integer part as in [`cwt`], and `dt` the sampling period `Delta` (the X step).
+pub fn pseudo_frequency(wavelet: CwtWavelet, param: f64, scales: &[f64], dt: f64) -> Result<Vec<f64>, CwtError> {
+    if scales.is_empty() {
+        return Err(CwtError::NoScales);
+    }
+    if let Some(&a) = scales.iter().find(|a| !(**a >= 1.0 && a.is_finite())) {
+        return Err(CwtError::ScaleBelowOne(a));
+    }
+    let fc = centre_frequency(wavelet, param)?;
+    Ok(scales.iter().map(|&a| fc / (a.floor() * dt)).collect())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -249,6 +295,21 @@ mod tests {
         for d in 0..8 {
             assert!((r[32 + 1 + d] - r[32 - d]).abs() < 1e-12, "{d}");
         }
+    }
+
+    #[test]
+    fn morlet_centre_frequency_is_the_0_8125_printed_on_the_page() {
+        // OriginLab's CWT algorithm page prints fc=0.8125 for the Morlet wave number 5 on -8 to 8.
+        assert_eq!(centre_frequency(CwtWavelet::Morlet, 5.0), Ok(0.8125));
+        assert_eq!(centre_frequency(CwtWavelet::Morlet, 5.9), Ok(0.8125));
+    }
+
+    #[test]
+    fn pseudo_frequency_is_centre_over_scale_times_step() {
+        let f = pseudo_frequency(CwtWavelet::Morlet, 5.0, &[1.0, 2.0, 4.5], 0.5).unwrap();
+        assert_eq!(f, vec![0.8125 / 0.5, 0.8125 / 1.0, 0.8125 / 2.0]);
+        assert_eq!(pseudo_frequency(CwtWavelet::Morlet, 5.0, &[0.5], 1.0), Err(CwtError::ScaleBelowOne(0.5)));
+        assert!(pseudo_frequency(CwtWavelet::Morlet, 4.0, &[1.0], 1.0).is_err());
     }
 
     #[test]

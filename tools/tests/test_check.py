@@ -20,6 +20,12 @@ class Check(unittest.TestCase):
         self.assertEqual(check.crates_of(["crates/gone/src/lib.rs"]), [])
         self.assertEqual(check.crates_of(["third-party/no-such-library/src/lib.rs"]), [])
 
+    def test_a_change_in_a_test_compiles_the_tests(self):
+        for name in ["crates/cli/tests/it/analyze.rs", "crates/app/src/app/ui_tests.rs", "crates/app/src/app/ui_tests/a.rs", "crates/io/src/excel/tests.rs", "crates/app/examples/a.rs"]:
+            self.assertTrue(check.TEST_CODE.search(name), name)
+        for name in ["crates/calc/src/latest.rs", "crates/calc/src/ttest.rs", "crates/io/src/spec.rs", "docs/tests/a.rs"]:
+            self.assertFalse(check.TEST_CODE.search(name), name)
+
     def test_only_documents_that_nothing_reads_skip_the_compiler(self):
         skip = check.ONLY_READ_BY_PEOPLE.fullmatch
         self.assertTrue(skip("docs/tasks/T1.md") and skip("HANDOFF.md"))

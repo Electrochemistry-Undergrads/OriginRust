@@ -24,6 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 # No program and no test reads these. The other documents may be part of a test (menus.rs reads a specification).
 ONLY_READ_BY_PEOPLE = re.compile(r"docs/(tasks|archive|perf)/.+|(AGENTS|CLAUDE|HANDOFF|README|CONTRIBUTING|ATTRIBUTION)\.md")
+TEST_CODE = re.compile(r"^crates/.*(/|_)(tests?|benches|examples)(/|\.rs$)")
 SHOWN = 8  # errors or failed tests
 LINES = 14  # of each
 
@@ -134,6 +135,8 @@ def main() -> int:
     if args.name and args.what != "test":
         parser.error("NAME belongs to `test`")
 
+    # A console or pipe of Windows may not know every character of a message.
+    sys.stdout.reconfigure(errors="replace")
     checks = Checks(Path(os.environ.get("CARGO_TARGET_DIR") or ROOT / "target").joinpath("check.log"))
     files = changed_files(args.base)
     crates = crates_of(files)
@@ -163,7 +166,10 @@ def main() -> int:
         subprocess.run(["cargo", "fmt", "--all"], cwd=ROOT, capture_output=True)
         # argos-features keeps the settings of the libraries equal; without it cargo compiles them a second time.
         same = [] if crates == ["--workspace"] else ["-p", "argos-features"]
-        good = checks.step("compile", ["cargo", "check", *crates, *same, json_errors], "compiler")
+        # The tests of a crate take as long to compile as the crate, so only for a change in them.
+        tests = any(TEST_CODE.search(f) for f in files)
+        name = "compile with tests" if tests else "compile (not the tests)"
+        good = checks.step(name, ["cargo", "check", *crates, *same, *(["--all-targets"] if tests else []), json_errors], "compiler")
     else:
         only = [args.name] if args.name else []
         good = (checks.step("build tests", ["cargo", "test", *crates, "--no-run", json_errors], "compiler")

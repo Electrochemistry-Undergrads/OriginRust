@@ -17,7 +17,7 @@ change this page in the same merge.
 
 | When | Command |
 |---|---|
-| After an edit | `python3 tools/check.py` (formats, compiles the changed crates without building a program: seconds) |
+| After an edit | `python3 tools/check.py` (formats, compiles the changed crates; their tests only if you changed a test: seconds) |
 | Tests of what you changed | `python3 tools/check.py test NAME` (NAME is a part of the test's path) |
 | Once, before the merge | `python3 tools/check.py all` (everything GitHub checks) |
 

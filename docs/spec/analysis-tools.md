@@ -1733,6 +1733,12 @@ Observed (Origin, `re-workspace/scratch/levelx/lx.out.txt` and `re-workspace/scr
 - `pts`: with indices 2, 4, 8, 9 and `pts` 3 all four were dropped; with 1, 2, 3, 4, 7 and `pts` 2
   only 7 was left. Argos takes the crossings in pairs in order (first with second, third with
   fourth); a sliding comparison would fit these two cases as well.
+- Deadtime Points (T804, not measured; OriginLab's published `levelcrossing` page): the first crossing counts and
+  every later one within `deadtime` rows of the last counted one is ignored; 1 (the default) is off. The page says
+  the duration (`pts`) must not be larger than the deadtime, and its pictures keep a crossing whose partner is
+  closer than the duration, so with a deadtime above 1 the pairs are not dropped, and a larger `pts` is refused.
+  Argos ignores a crossing exactly `deadtime` rows on. The page's two pictures (pairs 2, 6, 6, 4 rows apart) give
+  #3 to #6 with duration 5, and #1, #3, #5, #7 with deadtime 20; both are tests.
 - No crossing: empty outputs (Origin still wrote the level once into `yval`; Argos writes nothing).
 - Default output (no output columns named): only the X values, in a new column at the end of the input
   sheet with long name `CrossingX1` (then `CrossingX2`, ... for later runs on that sheet), the comment
@@ -1747,7 +1753,7 @@ the sheet) and `Y Crossing Values<n>` (with the input's units) beside it; these 
 the labels of Origin's outputs. With a row range the index counts rows within the range, from 1 (measured T711,
 `re-workspace/scratch/t708`: rows 4..9 of x 0..9, y 0 2 0 2 ... at level 1 give 3.5 .. 7.5 with indices 1..5,
 2..6 with Right); Argos numbers them the same way. Command line: `argos analyze level-crossing FILE --y B [--level L] [--row any|left|right]
-[--min-gap N] [--details]`.
+[--min-gap N] [--deadtime N] [--details]`.
 
 ## 15. FFT (`fft1`)
 
@@ -1938,6 +1944,22 @@ Argos: `argos_calc::trace_interp`, `Tool::TraceInterp(TraceInterpSpec)`: since T
 input go to the end of the input sheet as in Origin (names and comments as above); "New sheet" in the
 window's Output still writes them to a sheet of their own. Command line:
 `argos analyze trace-interp FILE --y B [--method linear|spline|bspline] [--points N]`.
+
+### 16.1 XYZ Trace Interpolation (`interpxyz`; T804, not measured)
+
+Analysis > Mathematics > XYZ Trace Interpolation. Input: an X, a Y and a Z column (boxes as XYZ Surface Area).
+Methods as above, each of X, Y and Z against the path length, which is the chord length in space. Rows with a
+missing value are dropped, and neighbouring rows that are the same point (within 1e-8 of the range in all three
+columns) count once. The merging of neighbours with one equal coordinate (above) is not applied, since a constant
+Z would become one point; with no such neighbours a constant Z gives the 2D result exactly. The result has Number
+of Points points in all (default 100, as `interp1trace`): `InterpolatedX1`, `InterpolatedY1`, `InterpolatedZ1`
+(X, Y, Z; comment "Linear trace interp of C") at the end of the sheet, or on a new sheet.
+
+The published pages differ: the X-Function table gives 10 points by default (an older dialog picture shows 100,
+Auto), and its formula x_i + j/npts (x_(i+1) - x_i) reads as `npts` per segment while its text says the total.
+
+Argos: `argos_calc::trace_interp_xyz`, `Tool::XyzTraceInterp`, `argos analyze xyz-trace-interp FILE [--y X,Y,Z]
+[--method linear|spline|bspline] [--points N]`.
 
 ## 17. IIR Filter and FIR Filter (`dfilter`, the FIR Filter app; T55)
 

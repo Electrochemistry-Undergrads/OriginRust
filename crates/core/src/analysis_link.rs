@@ -5,7 +5,7 @@
 //! column the run read changes, an Auto link is run again at once (inside the same undo step as the
 //! edit) and a Manual link is marked pending until [`Project::recalculate_analysis`] is called. The
 //! results are replaced in place, so graphs and formulas that refer to the result columns keep working.
-//! Smooth, Integrate, Find Peaks, Average Multiple Curves, Intersect, Polygon Area, the data
+//! Smooth, Integrate, Find Peaks, Average/Merge Multiple Curves, Intersect, Polygon Area, the data
 //! manipulation tools (T23), Simulate Curve (T47, which follows the column its X values come from),
 //! the IIR and FIR filters (T55) and Apply IIR Filter (T802), FFT and IFFT (T765) and the sheets of Find X from Y and Find Y from X (T779) can be
 //! linked; the other tools run once.

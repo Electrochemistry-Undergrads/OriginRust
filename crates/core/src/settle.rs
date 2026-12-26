@@ -595,7 +595,7 @@ mod tests {
     fn a_countif_asks_only_for_the_rows_it_counts() {
         let mut p = Project::new();
         let b = p.add_workbook("");
-        let a = column(&mut p, b, &[1.0, 2.0, f64::NAN, 4.0]);
+        column(&mut p, b, &[1.0, 2.0, f64::NAN, 4.0]);
         let v = column(&mut p, b, &[5.0, 6.0, 0.0, 7.0]);
         p.set_cell_formula(v, 2, "countif(col(A), \"col(B)>5\")").unwrap();
         let mut d = Document::new(p);

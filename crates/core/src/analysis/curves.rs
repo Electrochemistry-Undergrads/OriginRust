@@ -296,7 +296,7 @@ mod tests {
         p.column_mut(ys[1]).unwrap().units = "mA".into();
         p.column_mut(ys[0]).unwrap().units = "mA".into();
         let merge = AverageSpec { merge: Some(MergeSort::Ascending), ..AverageSpec::default() };
-        let r = p.analyze(&req(&ys, Tool::AverageCurves(merge.clone()))).unwrap();
+        let r = p.analyze(&req(&ys, Tool::AverageCurves(merge))).unwrap();
         let ws = &p.workbook(book).unwrap().sheets[r.new_sheet.unwrap()];
         assert_eq!(ws.columns[1].units, "mA");
         p.column_mut(ys[1]).unwrap().units = "V".into();
@@ -311,7 +311,8 @@ mod tests {
         // (T729 measured it for 0..4 and 0.5..4.5, ten X values from 0 to 4.5).
         let mut p = Project::new();
         let book = p.add_workbook("");
-        let mut column = |designation, data: Vec<f64>| p.add_column(book, 0, designation, ColumnData::numeric(data)).unwrap();
+        let mut column =
+            |designation, data: Vec<f64>| p.add_column(book, 0, designation, ColumnData::numeric(data)).unwrap();
         column(Designation::X, vec![0.0, 1.0, 2.0, 3.0, 4.0]);
         let a = column(Designation::Y, vec![0.0, 1.0, 2.0, 3.0, 4.0]);
         column(Designation::X, vec![0.5, 1.5, 2.5, 3.5, 4.5]);

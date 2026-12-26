@@ -1,19 +1,49 @@
 # Performance issues, ranked
 
-Written for an agent that will fix these. It lists **measured problems; rows marked done have been fixed**, and the
-"Look at" notes are untested leads. Take one row at a time, measure before and after with the command given, and do not
+Written for an agent that will fix these. The next section says **what is done**; the tier list and the numbers below it are the
+measurements from before, and the "Look at" notes are untested leads. Take one row at a time, measure before and after with the command given, and do not
 change what a test checks or what a figure looks like to gain speed.
 
 **The owner's main complaint is that agents wait too long to compile and test.** So the build and test issues come
 first; the speed of the program comes second.
 
 Measured on 2026-12-25 at commit `2ecd6bf`: Linux, 4 cores, 16 GB, Rust 1.100.1. Times on Windows will differ. Build times
-use the setup of [docs/tasks/README.md](../tasks/README.md) (own `CARGO_TARGET_DIR`, `CARGO_PROFILE_DEV_DEBUG=0`) and
+use the setup of that day (an empty build folder for each task, `CARGO_PROFILE_DEV_DEBUG=0`; today: `tools/worktree.py`) and
 are single runs, so read them as about ±20 %. Program times are medians of a release build.
 
 ![What an agent waits for in a fresh build folder](agent-task.svg)
 
-## The short version
+## Done (2026-12-26)
+
+Same machine for before and after (Linux, 4 cores), unless it says Windows. A single run is within about 20 %.
+
+| Issue | Change | Before | After |
+|---|---|---|---|
+| 1 | `tools/worktree.py` links the compiled libraries into a new worktree: all tests from nothing | 684 s | 464 s |
+| 1 | The same: the first build of the app; the first `cargo check` | not measured on its own; 65 s | 157 s; 39 s |
+| 2, 3, 6, 12 | Settings of libraries and debug info, `crates/features`, smaller functions in `argos-ops`: the app from nothing | 1,209 s | 743 s |
+| 2, 3 | The five build and test steps of a task from nothing | 2,774 s | 1,426 s |
+| 2 | `ops` after an edit: `third-party/clap_derive` without the update code | 29 s | 18 to 20 s |
+| 12 | `calc` and `fit` after an edit: the Fourier library compiled once, in `crates/fft` | 27 s, 15 s | 21 s, 9 s |
+| 11 | One integration test program per crate (276 to 18 programs): build all tests | 328 s | 239 s |
+| 11 | The same: disk space; build again after an edit in `core` | 6.3 GB, 24.5 s | 4.2 GB, 13.3 s |
+| | `calc` tests; `cli` tests | 160 s, 753 s | 61 s, 33 s |
+| | `analyze_bridge`: command line and tool list built once per process | 112 to 139 s | 1.3 s |
+| | Origin cases of `core` on all cores | 35 s | 3.3 s |
+| | `apply_cell_format` copies no list: unit tests of `core` | 5.6 s | 2.1 s |
+| 7 | Only columns in view are drawn (T828) | 208 ms per frame at 500 columns | not measured yet |
+
+`tools/check.py` (issue 5) checks only the crates that changed and prints a few lines instead of up to 1.6 MB.
+
+What did not help, so nobody tries it again: threads round the automatic search in the `expsmooth` test (13.1 s, then 13.2 to 13.6 s); a tool that
+picks the tests by the functions that changed (dropped for `check.py`). One program per crate costs a second when one test file of `calc` changes
+(0.2 s before, 1.2 s after).
+
+Windows (GitHub's machine, incremental): the app from nothing 836 s; the app after an edit in `core` 26 to 36 s, `ops` 10 to 36 s, `app` 7 to 10 s.
+
+What is open, with plans: [wip](wip/README.md).
+
+## The short version (before)
 
 - **Small edits already rebuild quickly** (5 to 31 s). **A fresh build folder does not: about 20 minutes** of compiling
   before every test has been built. The task instructions give every task a fresh folder.

@@ -31,6 +31,6 @@ without first restoring the update code.
 
 ## Updating to a newer clap
 
-Copy `clap_derive` from the new version into this folder, then apply the four changes
+Copy `clap_derive` from the new version into this folder, then apply the changes
 above again (`src/derives/args.rs`, `src/derives/subcommand.rs`, `src/derives/into_app.rs`).
 Check the change against the help and error output of `argos` before you merge.

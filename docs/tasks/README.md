@@ -11,12 +11,8 @@ a brief names the exact spec section and audit letter to open only when you need
 
 ## How to work a task (applies to every brief)
 
-1. **Claim it publicly before work.** Fetch remote `main`, inspect its "In flight" table and
-   `git branch -a`, and read the last 40 peer-note lines if present. Existing branches are leads:
-   check their brief, recent edits and claims rather than assuming every old branch is active.
-   Follow HANDOFF's 48-hour inactivity rule for takeovers. Publish task/group, branch, worktree,
-   session/date and owned files in HANDOFF on `main` (docs-only commit, push after syncing), and
-   in `re-workspace/scratch/peer-notes.md` (local only), before implementation docs/specs or code.
+1. **Claim it before work**, as AGENTS.md says under "Start a task". Existing branches are leads: check their brief, recent edits and
+   claims rather than assuming every old branch is active. HANDOFF has the 48-hour rule for takeovers.
 2. **Branch and worktree.** `git worktree add .claude/worktrees/<branch> -b <branch> main`. Build
    with your own folder: `CARGO_TARGET_DIR=target/wt-<branch> CARGO_PROFILE_DEV_DEBUG=0`. Check
    `df -h .` (macOS/Linux) or `df -h /c` (Windows Git Bash) first (LESSONS "Parallel build
@@ -35,13 +31,9 @@ a brief names the exact spec section and audit letter to open only when you need
 6. **Checks.** `python3 tools/check.py` after an edit, `python3 tools/check.py test NAME` for the tests beside it, and
    `python3 tools/check.py all` once, before the merge and after merging `main` (step 7), from the worktree. It prints only
    the errors. HANDOFF "Verification and completion" has the details.
-7. **Merge** one branch at a time: `git fetch`, merge `main` into the branch, run the checks of step 6, then
-   merge into `main` and push. Clean only your task's build folder: Windows Git Bash
-   `tools/clean-target.sh wt-<branch>`; macOS/Linux `cargo clean --target-dir target/wt-<branch>`.
-   Tick `docs/ROADMAP.md` and the rows of `docs/spec/feature-parity.md` you closed (recount with
-   `python3 tools/parity-count.py`). Remove/retag inventory entries, run
-   `python3 tools/greyed-count.py --write`, update the brief/index **Status** and plan, and release
-   only your own HANDOFF claim. Preserve other sessions' claims and results.
+7. **Merge** as AGENTS.md says under "Merge", one branch at a time. Then clean only your task's build folder: Windows Git Bash
+   `tools/clean-target.sh wt-<branch>`; macOS/Linux `cargo clean --target-dir target/wt-<branch>`. Tick `docs/ROADMAP.md` and
+   recount the parity rows with `python3 tools/parity-count.py`. Release only your own claim; keep other sessions' claims and results.
 8. **Commits:** Conventional Commits subjects. **Never** add a `Co-Authored-By: Claude` or
    "Generated with Claude Code" line (owner rule); repeat this rule in every subagent prompt.
 9. **Subagents:** follow HANDOFF's session-specific rules (Claude: Sonnet/Haiku; Codex:

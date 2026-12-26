@@ -1,6 +1,6 @@
 # T810: Custom numeric formats
 
-**Status:** done 2026-12-25.
+**Status:** done 2026-12-26.
 **Size:** L.
 
 ## Goal
@@ -39,6 +39,8 @@ Before, only digit codes (`.2`, `*3`, `S.2`, `E*3`) were kept on import and `tex
   format of the same look for spans from a minute to 20 days
   (`a_custom_date_column_as_x_has_the_labels_of_the_built_in_one_at_every_span`), and every changed format tells its ticks
   apart (`ticks_that_a_date_or_time_format_cannot_tell_apart_get_another`).
+  Tried with the command line program: two days of data every two hours, the date column of the saved project set to
+  `Dyyyy-MM-dd`, `D0`, `THH:mm` and `DMMM`; the axis shows `2026-11-01 12:00` and so on, no label twice.
   Minor ticks and the ticks after a break of a custom time axis (`a_custom_time_format_keeps_the_seconds_of_minor_ticks_and_of_ticks_after_a_break`),
   and an X column in a custom date format (`a_custom_date_column_as_x_gives_its_own_date_labels`).
 - Save and load of `.argos`, a made column record of the import, an SVG with tick labels in pi and percent, two UI tests,

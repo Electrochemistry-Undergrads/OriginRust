@@ -358,7 +358,7 @@ fn ticks_that_a_date_or_time_format_cannot_tell_apart_get_another() {
             let new = parse(&new).unwrap();
             assert_eq!(new.for_ticks(first, first + span, step), None, "{code}");
             let n = (span / step).round() as i32;
-            // The seconds of a day number have noise in the last bits; the axis removes it.
+            // Whole milliseconds, without the rounding of the sum.
             let label = |k: i32| new.format(((first + f64::from(k) * step) * 8.64e7).round() / 8.64e7, Rules::Display);
             let labels: std::collections::BTreeSet<String> = (0..=n).map(label).collect();
             assert_eq!(labels.len() as i32, n + 1, "{code}: {labels:?}");

@@ -3,7 +3,7 @@
 //! Indexed input and "Equal Variance Assumed". See `docs/spec/statistics.md`, sections 2.1 to 2.4.
 
 use super::stats3_options::parse_sizes;
-use argos_core::analysis::{AnovaExtras, EqualVarianceTest, RowRange};
+use argos_core::analysis::{AnovaExtras, EqualVarianceTest, MeansComparison, RowRange};
 use argos_core::{ColumnId, Project, Worksheet};
 use eframe::egui::{self, DragValue, Ui};
 
@@ -35,6 +35,8 @@ pub struct AnovaState {
     /// The hypothetical sample sizes as typed (Origin's default `50 100 200`).
     power_sizes: String,
     power_alpha: f64,
+    /// The grouping letters table of the means comparison (T833).
+    letters: bool,
     /// The levels of the factor column, for Dunnett's control group.
     levels: Option<(LevelsKey, Vec<String>)>,
 }
@@ -53,9 +55,16 @@ impl Default for AnovaState {
             power_hypothetical: false,
             power_sizes: "50 100 200".to_string(),
             power_alpha: 0.05,
+            letters: false,
             levels: None,
         }
     }
+}
+
+/// Whether the grouping letters table can be made: it needs a means comparison of all pairs, so not Dunnett's (one
+/// control group) and not none. Welch's test has the Games-Howell comparison, which has all pairs.
+pub fn letters_possible(equal_variance: bool, comparison: Option<MeansComparison>) -> bool {
+    comparison.is_some() && (!equal_variance || comparison != Some(MeansComparison::Dunnett))
 }
 
 /// The factor and data column the one-way window starts with when its chosen columns can only be indexed data: a text
@@ -94,8 +103,9 @@ impl AnovaState {
         }
     }
 
-    /// The added blocks. Welch's ANOVA has no power, so its boxes are left out there.
-    pub fn extras(&self, welch: bool) -> Result<AnovaExtras, String> {
+    /// The added blocks. Welch's ANOVA has no power, so its boxes are left out there; the letters only when the
+    /// comparison is one of all pairs.
+    pub fn extras(&self, welch: bool, comparison: Option<MeansComparison>) -> Result<AnovaExtras, String> {
         let hypothetical = self.power_hypothetical && !welch;
         let power_sizes = if hypothetical { parse_sizes(&self.power_sizes)? } else { Vec::new() };
         if hypothetical && power_sizes.is_empty() {
@@ -112,6 +122,7 @@ impl AnovaState {
             power_actual: self.power_actual && !welch,
             power_sizes,
             power_alpha: self.power_alpha,
+            letters: self.letters && letters_possible(!welch, comparison),
         })
     }
 
@@ -217,6 +228,12 @@ impl AnovaState {
         ui.weak("The factor column may hold text or numbers; one row of the sheet is one observation.");
     }
 
+    /// The Grouping Letters Table box, placed after the means comparison (T833). Grey for none and for Dunnett.
+    pub fn letters_box(&mut self, ui: &mut Ui, equal_variance: bool, comparison: Option<MeansComparison>) {
+        ui.add_enabled(letters_possible(equal_variance, comparison), egui::Checkbox::new(&mut self.letters, "Grouping Letters Table"))
+            .on_hover_text("The groups sorted by mean, each with letters: groups that share a letter do not differ significantly. Needs all pairs, so not with Dunnett.");
+    }
+
     pub fn effect_size_box(&mut self, ui: &mut Ui, two_way: bool) {
         ui.checkbox(&mut self.effect_size, "Effect Size").on_hover_text(if two_way {
             "Eta-squared and omega-squared of each term, and their partial forms"
@@ -267,18 +284,32 @@ mod tests {
     #[test]
     fn the_boxes_make_the_blocks_and_welch_has_no_power() {
         let mut s = AnovaState::default();
-        assert_eq!(s.extras(false).unwrap(), AnovaExtras::default());
+        assert_eq!(s.extras(false, None).unwrap(), AnovaExtras::default());
         s.variance_tests = [true, false, true];
         s.power_actual = true;
         s.power_hypothetical = true;
-        let e = s.extras(false).unwrap();
+        let e = s.extras(false, None).unwrap();
         assert_eq!(e.variance_tests, [EqualVarianceTest::LeveneAbsolute, EqualVarianceTest::BrownForsythe]);
         assert!(e.power_actual && e.power_sizes == [50.0, 100.0, 200.0]);
-        let e = s.extras(true).unwrap();
+        let e = s.extras(true, None).unwrap();
         assert!(!e.power_actual && e.power_sizes.is_empty() && e.variance_tests.len() == 2);
         for bad in ["", "50 x", "0"] {
             s.power_sizes = bad.to_string();
-            assert!(s.extras(false).is_err() && s.extras(true).is_ok(), "{bad}");
+            assert!(s.extras(false, None).is_err() && s.extras(true, None).is_ok(), "{bad}");
         }
+    }
+
+    #[test]
+    fn the_letters_need_a_comparison_of_all_pairs() {
+        assert!(letters_possible(true, Some(MeansComparison::Tukey)));
+        assert!(!letters_possible(true, None) && !letters_possible(true, Some(MeansComparison::Dunnett)));
+        assert!(letters_possible(false, Some(MeansComparison::Tukey)), "Welch's comparison is Games-Howell");
+        assert!(!letters_possible(false, None));
+        let mut s = AnovaState { letters: true, ..Default::default() };
+        assert!(s.extras(false, Some(MeansComparison::Tukey)).unwrap().letters);
+        assert!(!s.extras(false, Some(MeansComparison::Dunnett)).unwrap().letters);
+        assert!(!s.extras(false, None).unwrap().letters);
+        s.letters = false;
+        assert_eq!(s.extras(false, Some(MeansComparison::Tukey)).unwrap(), AnovaExtras::default());
     }
 }

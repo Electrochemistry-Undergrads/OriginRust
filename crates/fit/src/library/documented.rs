@@ -17,6 +17,7 @@ use super::{
     sigmoid_levels, sorted, x_at_fraction, x_at_half, x_at_level,
 };
 use crate::nlsf::{InitFn, ModelFn};
+use crate::start::POINTS;
 
 /// The code of a function, with its equation where the table has no formula.
 pub(super) fn closure_for(name: &str) -> Option<(ModelFn, &'static str)> {
@@ -426,36 +427,54 @@ fn grid_fit(
     accept: impl Fn(&[f64]) -> bool,
     once: impl Fn(&[f64]) -> bool,
 ) -> Option<(Vec<f64>, Vec<f64>)> {
-    if axes.iter().any(|a| a.is_empty()) {
-        return None;
-    }
     // The window computes starts after every change: a grid looks at no more than POINTS points of the data.
-    let (x, y) = &thinned(x, y);
-    let fit_at = |p: &[f64]| -> Option<(f64, Vec<f64>)> {
-        if !once(p) {
-            return None;
-        }
-        let rows: Vec<Vec<f64>> = x.iter().map(|x| columns(p, *x)).collect();
-        let m = rows.first().map_or(0, |r| r.len());
-        let cols: Vec<Vec<f64>> = (0..m).map(|j| rows.iter().map(|r| r[j]).collect()).collect();
-        let c = columns_fit(&cols, y).filter(|c| accept(c))?;
-        let q: f64 =
-            rows.iter().zip(y).map(|(r, yi)| (r.iter().zip(&c).map(|(a, b)| a * b).sum::<f64>() - yi).powi(2)).sum();
-        q.is_finite().then_some((q, c))
-    };
-    let mut best: Option<(f64, Vec<f64>, Vec<f64>)> = None;
+    let (x, y) = thinned(x, y, POINTS);
+    grid_best(&x, &y, axes, columns, accept, once, 1).pop().map(|b| (b.1, b.2))
+}
+
+/// The linear coefficients for one `p`: the sum of squares, `p` and the coefficients.
+type GridPoint = (f64, Vec<f64>, Vec<f64>);
+
+fn grid_point(x: &[f64], y: &[f64], p: &[f64], columns: impl Fn(&[f64], f64) -> Vec<f64>) -> Option<GridPoint> {
+    let rows: Vec<Vec<f64>> = x.iter().map(|x| columns(p, *x)).collect();
+    let m = rows.first().map_or(0, |r| r.len());
+    let cols: Vec<Vec<f64>> = (0..m).map(|j| rows.iter().map(|r| r[j]).collect()).collect();
+    let c = columns_fit(&cols, y)?;
+    let q: f64 =
+        rows.iter().zip(y).map(|(r, yi)| (r.iter().zip(&c).map(|(a, b)| a * b).sum::<f64>() - yi).powi(2)).sum();
+    q.is_finite().then(|| (q, p.to_vec(), c))
+}
+
+/// The `keep` best points of a grid (see [`grid_fit`]), the best first, on all the data given.
+fn grid_best(
+    x: &[f64],
+    y: &[f64],
+    axes: &[Vec<f64>],
+    columns: impl Fn(&[f64], f64) -> Vec<f64>,
+    accept: impl Fn(&[f64]) -> bool,
+    once: impl Fn(&[f64]) -> bool,
+    keep: usize,
+) -> Vec<GridPoint> {
+    let mut best: Vec<GridPoint> = Vec::new();
+    if axes.iter().any(|a| a.is_empty()) {
+        return best;
+    }
     let mut idx = vec![0usize; axes.len()];
-    'grid: loop {
+    loop {
         let p: Vec<f64> = idx.iter().zip(axes).map(|(i, a)| a[*i]).collect();
-        if let Some((q, c)) = fit_at(&p) {
-            if best.as_ref().is_none_or(|b| q < b.0) {
-                best = Some((q, p, c));
+        let point = Some(p).filter(|p| once(p)).and_then(|p| grid_point(x, y, &p, &columns)).filter(|g| accept(&g.2));
+        if let Some(g) = point {
+            // After the ones that are as good, so that the first of two equal ones stays first.
+            let at = best.partition_point(|b| b.0 <= g.0);
+            if at < keep {
+                best.insert(at, g);
+                best.truncate(keep);
             }
         }
         let mut k = 0;
         loop {
             if k == axes.len() {
-                break 'grid;
+                return best;
             }
             idx[k] += 1;
             if idx[k] < axes[k].len() {
@@ -465,16 +484,15 @@ fn grid_fit(
             k += 1;
         }
     }
-    best.map(|b| (b.1, b.2))
 }
 
-/// At most `POINTS` of the data, evenly thinned in the order of X (`start.rs` thins the same way).
-fn thinned(x: &[f64], y: &[f64]) -> (Vec<f64>, Vec<f64>) {
-    if x.len() <= crate::start::POINTS {
+/// At most `most` of the data, evenly thinned in the order of X (`start.rs` thins the same way).
+fn thinned(x: &[f64], y: &[f64], most: usize) -> (Vec<f64>, Vec<f64>) {
+    if x.len() <= most {
         return (x.to_vec(), y.to_vec());
     }
     let (x, y) = sorted(x, y);
-    let idx = crate::start::evenly(x.len(), crate::start::POINTS);
+    let idx = crate::start::evenly(x.len(), most);
     (idx.iter().map(|&i| x[i]).collect(), idx.iter().map(|&i| y[i]).collect())
 }
 
@@ -500,6 +518,9 @@ fn ec_base(x: &[f64], y: &[f64]) -> f64 {
     if h.is_finite() && h != 0.0 { h } else { min_max(x).1.abs().max(1e-300) }
 }
 
+/// Points of the grid that are looked at again on more rows.
+const KEEP: usize = 4;
+
 /// Two exponential steps for the two-phase association (`delayed` false) and the delayed one (`delayed` true): the two
 /// times and the two time constants are on grids over the X range, and the level and the two amplitudes are by least
 /// squares for each. `[TD1, TD2, Yb, A1, A2, Tau1, Tau2]`.
@@ -509,23 +530,29 @@ fn two_steps(x: &[f64], y: &[f64], delayed: bool) -> Vec<f64> {
     let (ylo, yhi) = min_max(y);
     let times = spaced(lo, hi, 10);
     let taus: Vec<f64> = [0.02, 0.05, 0.1, 0.2, 0.4, 0.8].iter().map(|f| f * span).collect();
-    let fit = grid_fit(
-        x,
-        y,
-        &[times.clone(), times, taus.clone(), taus],
-        |p, x| {
-            let (t1, t2) = (p[0], p[1]);
-            let s1 = 1.0 - (-(x - t1) / p[2]).exp();
-            let s2 = 1.0 - (-(x - t2) / p[3]).exp();
-            let c1 = if delayed && x < t1 { 0.0 } else { s1 };
-            let c2 = if x < t2 { 0.0 } else { s2 };
-            vec![1.0, c1, c2]
-        },
-        |_| true,
-        // A delayed step (`x < t1` gives the level alone) is only the function when t1 <= t2: the other order is not a
-        // curve of the function (the second step would start at t1), and when the two orders tie, rounding picks one.
-        |p| !delayed || p[0] <= p[1],
-    );
+    // The first step of ExpAssoc2 begins at the first row and can be over soon. On few rows a time constant below the
+    // distance of two of them would only follow the noise of one.
+    let mut first = taus.clone();
+    if !delayed && x.len() > POINTS {
+        first.insert(0, 0.005 * span);
+    }
+    let columns = |p: &[f64], x: f64| {
+        let (t1, t2) = (p[0], p[1]);
+        let s1 = 1.0 - (-(x - t1) / p[2]).exp();
+        let s2 = 1.0 - (-(x - t2) / p[3]).exp();
+        let c1 = if delayed && x < t1 { 0.0 } else { s1 };
+        let c2 = if x < t2 { 0.0 } else { s2 };
+        vec![1.0, c1, c2]
+    };
+    // A delayed step (`x < t1` gives the level alone) is only the function when t1 <= t2: the other order is not a
+    // curve of the function (the second step would start at t1), and when the two orders tie, rounding picks one.
+    let once = |p: &[f64]| !delayed || p[0] <= p[1];
+    let (few_x, few_y) = thinned(x, y, POINTS);
+    let best = grid_best(&few_x, &few_y, &[times.clone(), times, first, taus], columns, |_| true, once, KEEP);
+    // A fast step has few of the thinned points: the best of the grid are compared again on many more.
+    let (many_x, many_y) = thinned(x, y, 5000);
+    let again = best.iter().filter_map(|b| grid_point(&many_x, &many_y, &b.1, columns));
+    let fit = again.min_by(|a, b| a.0.total_cmp(&b.0)).map(|b| (b.1, b.2));
     match fit {
         Some((p, c)) => vec![p[0], p[1], c[0], c[1], c[2], p[2], p[3]],
         None => vec![lo, 0.5 * (lo + hi), ylo, 0.5 * (yhi - ylo), 0.5 * (yhi - ylo), 0.1 * span, 0.1 * span],
@@ -939,6 +966,6 @@ mod grid_tests {
             |_| true,
         );
         assert!(fit.is_some());
-        assert!(calls.get() <= crate::start::POINTS * 6, "{} calls", calls.get());
+        assert!(calls.get() <= POINTS * 6, "{} calls", calls.get());
     }
 }

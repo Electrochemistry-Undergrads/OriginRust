@@ -517,3 +517,21 @@ fn random_square_waves_reach_their_true_wave() {
     }
     assert!(bad.is_empty(), "{} misses:\n{}", bad.len(), bad.join("\n"));
 }
+
+/// ExpAssoc2 on 1000 rows with a first step that is over within a few rows (its time constant is 0.4 to 0.7 % of the X
+/// range). The search for the start looks at 200 of the rows, of which this step has one or two.
+#[test]
+fn a_fast_first_step_is_found_on_many_rows() {
+    let f = library::get("ExpAssoc2").unwrap();
+    let x: Vec<f64> = (0..1000).map(|i| 300.0 * i as f64 / 999.0).collect();
+    for tau in [1.2, 1.5, 2.1] {
+        for second in [60.0, 150.0] {
+            let truth = [0.0, second, 20.0, 5.0, 8.0, tau, 40.0];
+            let noise: Vec<f64> = (0..x.len()).map(|i| 0.065 * (37.0 * (i + 1) as f64).sin()).collect();
+            let y: Vec<f64> = x.iter().zip(&noise).map(|(x, e)| f.eval(&truth, *x) + e).collect();
+            let r = fit(&f, &x, &y, &FitOptions::default()).unwrap();
+            let part = r.stats.rss / noise.iter().map(|e| e * e).sum::<f64>();
+            assert!(part < 1.01, "Tau1 {tau}, TD2 {second}: {part} times the sum of the true curve");
+        }
+    }
+}

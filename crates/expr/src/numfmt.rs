@@ -102,8 +102,12 @@ enum Kind {
         places: usize,
         hemisphere: Hemisphere,
     },
-    /// `D<format>` and `T<format>`, and `Dn` and `Tn` spelled out.
-    DateTime(String),
+    /// `D<format>` and `T<format>`, and `Dn` and `Tn` spelled out. `calendar` is true for the `D` forms: a
+    /// calendar date. The `T` forms are times of day or elapsed times (`TDDD:HH` counts days, and its `D` is no date).
+    DateTime {
+        format: String,
+        calendar: bool,
+    },
     /// A date format of which only the first letter is shown (the weekday and month letters).
     DateLetter(&'static str),
     Month(usize),
@@ -374,13 +378,13 @@ fn date_kind(rest: &str, list: &[&'static str], head: &str) -> Result<Kind, Stri
         return Ok(if head == "D" && (n == 6 || n == 17) {
             Kind::DateLetter(list[n])
         } else {
-            Kind::DateTime(list[n].to_string())
+            Kind::DateTime { format: list[n].to_string(), calendar: head == "D" }
         });
     }
     if rest.starts_with(' ') || !rest.chars().any(|c| "dMqyhHms".contains(c) || rest.starts_with("DD")) {
         return Err(format!("{head} is followed by a number or by date and time letters such as yyyy, MM, HH"));
     }
-    Ok(Kind::DateTime(rest.to_string()))
+    Ok(Kind::DateTime { format: rest.to_string(), calendar: head == "D" })
 }
 
 /// The forms that begin with `#`: `#n`, `##`, `##+##`, `#.##`, percentages and fractions.
@@ -545,7 +549,13 @@ fn degrees(a: f64, per: u64) -> (String, u64) {
 impl CustomFormat {
     /// True when the format shows a date or a time of day.
     pub fn is_date_time(&self) -> bool {
-        matches!(self.kind, Kind::DateTime(_) | Kind::DateLetter(_))
+        matches!(self.kind, Kind::DateTime { .. } | Kind::DateLetter(_))
+    }
+
+    /// True when the format shows a calendar date: a `D` form such as `Dyyyy-MM-dd`, `D0` or `D6`. Decided by
+    /// the parsed form, so a `T` form with a `D` in it (`TDDD:HH`, `THH:mm "Day"`) is not one.
+    pub fn is_calendar_date(&self) -> bool {
+        matches!(self.kind, Kind::DateTime { calendar: true, .. } | Kind::DateLetter(_))
     }
 
     /// The Excel number format that shows a number as this format does; `None` where Excel's format codes have
@@ -738,7 +748,7 @@ impl CustomFormat {
             Kind::DecimalDegrees { places, hemisphere } => {
                 place(&format!("{}°", digits::fixed_shortest_half_up(a, *places)), *hemisphere, v)
             }
-            Kind::DateTime(format) => {
+            Kind::DateTime { format, .. } => {
                 let s = crate::date_fn::format_date(v, format);
                 if s.is_empty() { digits::format_general(v, 9) } else { s }
             }

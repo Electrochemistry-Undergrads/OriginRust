@@ -488,12 +488,30 @@ mod tests {
         let start = crate::datetime::date_value(2025, 1, 15).unwrap();
         let custom = NumberFormat::Custom(crate::format::FormatCode::new("Dyyyy-MM-dd").unwrap());
         assert!(custom.is_calendar_date());
-        for code in ["THH:mm", "T0", ".2", "DMS"] {
+        for code in ["THH:mm", "T0", ".2", "DMS", "TDDD:HH", "TDDD:HH:mm:ss:##"] {
             assert!(!NumberFormat::Custom(crate::format::FormatCode::new(code).unwrap()).is_calendar_date(), "{code}");
         }
         let (mut p, [d, _, y, b]) = dated(&[start], custom);
         let t = p.analyze(&request(vec![d, y, b], BOTH)).unwrap().table.unwrap();
         assert_eq!(t.rows[0].1[4], start);
+    }
+
+    #[test]
+    fn an_elapsed_time_with_days_is_a_duration_as_t12_is() {
+        // Batch B starts at 6 days, not at 0: a duration is not aged from each batch's own first value, so
+        // `TDDD:HH` (which has a D in it) must give the same study as the time format `T12` and as General.
+        let study = |format: &str| {
+            let format = if format.is_empty() {
+                NumberFormat::General
+            } else {
+                NumberFormat::Custom(crate::format::FormatCode::new(format).unwrap())
+            };
+            let (mut p, [d, _, y, b]) = dated(&[0.0, 6.0], format);
+            p.analyze(&request(vec![d, y, b], BOTH)).unwrap().table.unwrap().rows
+        };
+        let want = format!("{:?}", study("T12"));
+        assert_eq!(format!("{:?}", study("")), want);
+        assert_eq!(format!("{:?}", study("TDDD:HH")), want);
     }
 
     #[test]

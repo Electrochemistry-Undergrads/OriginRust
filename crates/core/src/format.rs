@@ -86,6 +86,11 @@ impl FormatCode {
         numfmt::parse(self.0).is_ok_and(|f| f.is_date_time())
     }
 
+    /// True for a `D` form, a calendar date (see `CustomFormat::is_calendar_date`).
+    pub fn is_calendar_date(self) -> bool {
+        numfmt::parse(self.0).is_ok_and(|f| f.is_calendar_date())
+    }
+
     /// The value as this format shows it; a format of a newer build that cannot be read gives the
     /// General text.
     pub fn format(self, v: f64) -> String {
@@ -207,7 +212,7 @@ impl NumberFormat {
     pub fn is_calendar_date(&self) -> bool {
         match self {
             NumberFormat::Date(_) | NumberFormat::DateTime(..) => true,
-            NumberFormat::Custom(code) => code.is_date_time() && code.as_str().contains('D'),
+            NumberFormat::Custom(code) => code.is_calendar_date(),
             _ => false,
         }
     }

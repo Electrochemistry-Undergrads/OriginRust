@@ -1348,3 +1348,20 @@ fn custom_formats_are_written_as_excel_has_them_and_the_rest_is_said() {
     assert!(!said.contains("column 'B'") && !said.contains("column 'C'"), "{said}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn an_elapsed_time_with_days_is_written_as_a_duration_not_a_date() {
+    use argos_core::format::FormatCode;
+    let dir = temp("elapsed");
+    // `TDDD:HH` counts days: 0.5, 1.5 and 2.25 days are durations, not dates before 1900.
+    let values = vec![0.5, 1.5, 2.25];
+    let mut c = column(1, "E", Designation::Y, ColumnData::numeric(values.clone()));
+    c.format = NumberFormat::Custom(FormatCode::new("TDDD:HH").unwrap());
+    let out = write_xlsx(&[&sheet("S", vec![c])], &dir.join("e.xlsx"), &ExcelExportOptions::default()).unwrap();
+    let said = out.warnings.join("\n");
+    assert!(said.contains("written as [hh]:mm:ss"), "{said}");
+    assert!(!said.contains("yyyy-mm-dd") && !said.contains("1900"), "{said}");
+    let back = &read_workbook(&out.path, &ExcelOptions::default()).unwrap().workbook.sheets[0];
+    assert_eq!(numbers(&back.columns[0]), values);
+    let _ = std::fs::remove_dir_all(&dir);
+}

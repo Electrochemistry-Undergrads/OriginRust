@@ -285,3 +285,17 @@ fn the_excel_forms() {
         assert_eq!(code(c).unwrap_or_default(), want, "{c}");
     }
 }
+
+/// A calendar date is a `D` form. A `T` form that has a `D` in it (an elapsed time counting days) is a time.
+#[test]
+fn only_a_d_form_is_a_calendar_date() {
+    for code in ["Dyyyy-MM-dd", "D0", "D6", "D17", "DHH:mm"] {
+        assert!(parse(code).unwrap().is_calendar_date(), "{code}");
+    }
+    for code in ["TDDD:HH", "TDDD:HH:mm:ss:##", "T12", "THH:mm \"Day\"", "T0", "THH:mm:ss.##"] {
+        let f = parse(code).unwrap();
+        assert!(f.is_date_time() && !f.is_calendar_date(), "{code}");
+    }
+    assert!(!parse("\"D \"THH:mm").unwrap().is_calendar_date());
+    assert!(!parse(".2").unwrap().is_calendar_date());
+}

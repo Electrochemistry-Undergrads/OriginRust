@@ -372,8 +372,6 @@ fn rise(x: &[f64], y: &[f64]) -> (f64, f64) {
     (y0, -m)
 }
 
-/// Starting values from the data. Values for quantities the user knows and holds (concentrations, a ratio, the percent
-/// `F`) are only there so that the others start in the right place.
 /// Sum of squared residuals of `model` on the data.
 fn sum_squares(x: &[f64], y: &[f64], model: impl Fn(f64) -> f64) -> f64 {
     x.iter().zip(y).map(|(x, y)| (model(*x) - y).powi(2)).sum()
@@ -400,6 +398,164 @@ fn two_michaelis_vmax(x: &[f64], y: &[f64], ka: f64, kb: f64) -> Option<(f64, f6
     (v1 >= 0.0 && v2 >= 0.0).then_some((v1, v2))
 }
 
+/// Least squares of `y` on the columns `cols` (each as long as `y`); `None` when a column is empty or a value is not finite.
+/// The columns are scaled first, so that a column of tiny numbers counts as much as one of large ones.
+fn columns_fit(cols: &[Vec<f64>], y: &[f64]) -> Option<Vec<f64>> {
+    use nalgebra::{DMatrix, DVector};
+    let norms: Vec<f64> = cols.iter().map(|c| c.iter().map(|v| v * v).sum::<f64>().sqrt()).collect();
+    if norms.iter().any(|v| !(v.is_finite() && *v > 0.0)) {
+        return None;
+    }
+    let a = DMatrix::from_fn(y.len(), cols.len(), |i, j| cols[j][i] / norms[j]);
+    let sol = a.svd(true, true).solve(&DVector::from_column_slice(y), 1e-12).ok()?;
+    let c: Vec<f64> = sol.iter().zip(&norms).map(|(s, n)| s / n).collect();
+    c.iter().all(|v| v.is_finite()).then_some(c)
+}
+
+/// The best nonlinear values `p` on a grid (every combination of the `axes`), with the linear coefficients by least
+/// squares for each. `columns(p, x)` gives, at one x, the values of the terms the coefficients multiply; `accept(c)`
+/// says whether the coefficients are a start (a coefficient of 0 would take the gradient of its own `p` away). Returns
+/// `(p, c)`. A pattern search on `p` from here was tried and did not help the fits (T780B).
+fn grid_fit(
+    x: &[f64],
+    y: &[f64],
+    axes: &[Vec<f64>],
+    columns: impl Fn(&[f64], f64) -> Vec<f64>,
+    accept: impl Fn(&[f64]) -> bool,
+) -> Option<(Vec<f64>, Vec<f64>)> {
+    if axes.iter().any(|a| a.is_empty()) {
+        return None;
+    }
+    let fit_at = |p: &[f64]| -> Option<(f64, Vec<f64>)> {
+        let rows: Vec<Vec<f64>> = x.iter().map(|x| columns(p, *x)).collect();
+        let m = rows.first().map_or(0, |r| r.len());
+        let cols: Vec<Vec<f64>> = (0..m).map(|j| rows.iter().map(|r| r[j]).collect()).collect();
+        let c = columns_fit(&cols, y).filter(|c| accept(c))?;
+        let q: f64 =
+            rows.iter().zip(y).map(|(r, yi)| (r.iter().zip(&c).map(|(a, b)| a * b).sum::<f64>() - yi).powi(2)).sum();
+        q.is_finite().then_some((q, c))
+    };
+    let mut best: Option<(f64, Vec<f64>, Vec<f64>)> = None;
+    let mut idx = vec![0usize; axes.len()];
+    'grid: loop {
+        let p: Vec<f64> = idx.iter().zip(axes).map(|(i, a)| a[*i]).collect();
+        if let Some((q, c)) = fit_at(&p) {
+            if best.as_ref().is_none_or(|b| q < b.0) {
+                best = Some((q, p, c));
+            }
+        }
+        let mut k = 0;
+        loop {
+            if k == axes.len() {
+                break 'grid;
+            }
+            idx[k] += 1;
+            if idx[k] < axes[k].len() {
+                break;
+            }
+            idx[k] = 0;
+            k += 1;
+        }
+    }
+    best.map(|b| (b.1, b.2))
+}
+
+/// `n` evenly spaced values from `lo` to `hi`.
+fn spaced(lo: f64, hi: f64, n: usize) -> Vec<f64> {
+    (0..n).map(|k| lo + (hi - lo) * k as f64 / (n - 1).max(1) as f64).collect()
+}
+
+/// Multiples of `base` by `10^(k/4)`, k from -8 to 8: a grid on a concentration or a time constant, a factor of 1.8 apart.
+fn decades(base: f64) -> Vec<f64> {
+    (-8..=8).map(|k| base * 10f64.powf(0.25 * k as f64)).collect()
+}
+
+/// `2^(k/2)` for k from `from` to `to`: a grid for a slope.
+fn powers_of_two(from: i32, to: i32) -> Vec<f64> {
+    (from..=to).map(|k| 2f64.powf(0.5 * k as f64)).collect()
+}
+
+/// A concentration scale for the half-way point: the half-way X when it is a positive number, else the largest X.
+fn ec_base(x: &[f64], y: &[f64]) -> f64 {
+    let h = x_at_half(x, y);
+    if h.is_finite() && h > 0.0 { h } else { min_max(x).1.abs().max(1e-300) }
+}
+
+/// Two exponential steps for the two-phase association (`delayed` false) and the delayed one (`delayed` true): the two
+/// times and the two time constants are on grids over the X range, and the level and the two amplitudes are by least
+/// squares for each. `[TD1, TD2, Yb, A1, A2, Tau1, Tau2]`.
+fn two_steps(x: &[f64], y: &[f64], delayed: bool) -> Vec<f64> {
+    let (lo, hi) = min_max(x);
+    let span = (hi - lo).max(1e-300);
+    let (ylo, yhi) = min_max(y);
+    let times = spaced(lo, hi, 10);
+    let taus: Vec<f64> = [0.02, 0.05, 0.1, 0.2, 0.4, 0.8].iter().map(|f| f * span).collect();
+    let fit = grid_fit(
+        x,
+        y,
+        &[times.clone(), times, taus.clone(), taus],
+        |p, x| {
+            let (t1, t2) = (p[0], p[1]);
+            let s1 = 1.0 - (-(x - t1) / p[2]).exp();
+            let s2 = 1.0 - (-(x - t2) / p[3]).exp();
+            let c1 = if delayed && x < t1 { 0.0 } else { s1 };
+            let c2 = if x < t2 { 0.0 } else { s2 };
+            vec![1.0, c1, c2]
+        },
+        |_| true,
+    );
+    match fit {
+        Some((p, c)) => vec![p[0], p[1], c[0], c[1], c[2], p[2], p[3]],
+        None => vec![lo, 0.5 * (lo + hi), ylo, 0.5 * (yhi - ylo), 0.5 * (yhi - ylo), 0.1 * span, 0.1 * span],
+    }
+}
+
+/// The crossings of the level `mid` by the curve, interpolated between the points: `(x, rising)`.
+fn crossings(x: &[f64], y: &[f64], mid: f64) -> Vec<(f64, bool)> {
+    let (x, y) = sorted(x, y);
+    let mut out = Vec::new();
+    for i in 1..x.len() {
+        let (a, b) = (y[i - 1] - mid, y[i] - mid);
+        if (a < 0.0) != (b < 0.0) {
+            out.push((x[i - 1] + a / (a - b) * (x[i] - x[i - 1]), b > a));
+        }
+    }
+    out
+}
+
+/// A square wave with its high level `a` (the higher level, from the rising edge `x0` for the first `duty` of each
+/// period `T`) and low level `b`. Returns `(a, b, x0, duty, T)`. The rising edges give the period and the phase, the
+/// time from a rising edge to the next falling one the duty; with `a` the higher level, the wave is the same curve
+/// whichever way round its levels are.
+fn square_wave(x: &[f64], y: &[f64]) -> (f64, f64, f64, f64, f64) {
+    let (lo, hi) = min_max(y);
+    let mid = 0.5 * (lo + hi);
+    let (above, below): (Vec<f64>, Vec<f64>) = y.iter().copied().partition(|v| *v > mid);
+    let mean = |v: &[f64]| if v.is_empty() { mid } else { v.iter().sum::<f64>() / v.len() as f64 };
+    let (a, b) = (mean(&above), mean(&below));
+    let cs = crossings(x, y, mid);
+    let rises: Vec<f64> = cs.iter().filter(|c| c.1).map(|c| c.0).collect();
+    let falls: Vec<f64> = cs.iter().filter(|c| !c.1).map(|c| c.0).collect();
+    let (lx, hx) = min_max(x);
+    let period = if rises.len() >= 2 {
+        (rises[rises.len() - 1] - rises[0]) / (rises.len() - 1) as f64
+    } else {
+        // Fewer than two rising edges: the strongest whole number of periods over the data.
+        (hx - lx) / super::strongest_frequency(y) as f64
+    };
+    let period = if period > 0.0 { period } else { (hx - lx).max(1e-300) };
+    let (x0, duty) = match rises.first() {
+        Some(&r0) => {
+            let duty = falls.iter().find(|f| **f > r0).map_or(0.5, |f| (f - r0) / period);
+            (r0.rem_euclid(period), duty.clamp(0.01, 0.99))
+        }
+        None => (lx, 0.5),
+    };
+    (a, b, x0, duty, period)
+}
+
+/// Starting values from the data. Values for quantities the user knows and holds (concentrations, a ratio, the percent
+/// `F`) are only there so that the others start in the right place.
 pub(super) fn init_for(name: &str) -> Option<InitFn> {
     let f: InitFn = match name {
         "DoseResp5P" => Arc::new(|x, y| {
@@ -437,8 +593,130 @@ pub(super) fn init_for(name: &str) -> Option<InitFn> {
             vec![x_at_half(x, y), 50.0, a1, a2, hill_slope(x, y)]
         }),
         "LogisticRichard5" => Arc::new(|x, y| {
-            let (a1, a2) = sigmoid_levels(x, y);
-            vec![a1, a2, x_at_half(x, y), hill_slope(x, y), 1.0]
+            // The levels enter linearly: y = Bt (1 - g) + Tp g for each EC50, HS and s on a grid.
+            let base = ec_base(x, y);
+            let fit = grid_fit(
+                x,
+                y,
+                &[decades(base), powers_of_two(-4, 6), powers_of_two(-4, 10)],
+                |p, x| {
+                    let g = (1.0 + (2f64.powf(1.0 / p[2]) - 1.0) * (p[0] / x).powf(p[1])).powf(-p[2]);
+                    vec![1.0 - g, g]
+                },
+                |_| true,
+            );
+            match fit {
+                Some((p, c)) => vec![c[0], c[1], p[0], p[1], p[2]],
+                None => {
+                    let (a1, a2) = sigmoid_levels(x, y);
+                    vec![a1, a2, x_at_half(x, y), hill_slope(x, y), 1.0]
+                }
+            }
+        }),
+        "BellPlateau" => Arc::new(|x, y| {
+            // Over the denominator the curve is Vmaxlim alpha / D + Vmaxlim 10^(pKb - x) / D: the three pKs are on a grid.
+            let (lo, hi) = min_max(x);
+            let axis = spaced(lo.max(0.0), hi, 13);
+            let fit = grid_fit(
+                x,
+                y,
+                &[axis.clone(), axis.clone(), axis],
+                |p, x| {
+                    let t = 10f64.powf(p[1] - x);
+                    let d = 1.0 + 10f64.powf(p[0] + p[1] - 2.0 * x) + t + 10f64.powf(x - p[2]);
+                    vec![1.0 / d, t / d]
+                },
+                |c| c[1] > 0.0 && c[0] >= 0.0,
+            );
+            match fit {
+                Some((p, c)) => vec![c[1], p[0], p[1], p[2], c[0] / c[1]],
+                _ => {
+                    let m = 0.5 * (lo + hi).max(0.0);
+                    vec![min_max(y).1, m, m, m, 1.0]
+                }
+            }
+        }),
+        "PlateauShaped" => Arc::new(|x, y| {
+            // (Vmaxpla + Vmaxlim 10^(x - pKb)) / D: linear in the two Vmax for each pKa and pKb on a grid.
+            let (lo, hi) = min_max(x);
+            let axis = spaced(lo, hi, 13);
+            let fit = grid_fit(
+                x,
+                y,
+                &[axis.clone(), axis],
+                |p, x| {
+                    let t = 10f64.powf(x - p[1]);
+                    let d = 1.0 + 10f64.powf(p[0] - x) + t;
+                    vec![1.0 / d, t / d]
+                },
+                |c| c[0] >= 0.0 && c[1] > 0.0,
+            );
+            match fit {
+                Some((p, c)) => vec![c[0], c[1], p[0], p[1]],
+                _ => {
+                    let (ylo, yhi) = min_max(y);
+                    let m = 0.5 * (lo + hi);
+                    vec![ylo, yhi, m, m]
+                }
+            }
+        }),
+        "BiphasicConcentration" => Arc::new(|x, y| {
+            // Bt + A f1 + B f2 with f = 1 / (1 + (EC / x)^s): linear in Bt, A = (Tp - Bt) p and B = (Tp - Bt)(1 - p).
+            let base = ec_base(x, y);
+            let s = vec![0.5, 1.0, 2.0, 4.0];
+            // Both phases must show: an amplitude near 0 leaves its EC50 without a gradient.
+            let (ylo, yhi) = min_max(y);
+            let level = 0.02 * (yhi - ylo);
+            let fit = grid_fit(
+                x,
+                y,
+                &[decades(base), decades(base), s.clone(), s],
+                |p, x| {
+                    let f1 = 1.0 / (1.0 + (p[0] / x).powf(p[2]));
+                    let f2 = 1.0 / (1.0 + (p[1] / x).powf(p[3]));
+                    vec![1.0, f1, f2]
+                },
+                |c| c[1] * c[2] > 0.0 && c[1].abs() > level && c[2].abs() > level,
+            );
+            match fit {
+                Some((p, c)) => {
+                    let (bt, tp) = (c[0], c[0] + c[1] + c[2]);
+                    let share = if c[1] + c[2] != 0.0 { c[1] / (c[1] + c[2]) } else { 0.5 };
+                    vec![bt, tp, p[0], p[1], p[2], p[3], share.clamp(0.0, 1.0)]
+                }
+                None => {
+                    let (a1, a2) = sigmoid_levels(x, y);
+                    vec![a1, a2, base, base, 1.0, 1.0, 0.5]
+                }
+            }
+        }),
+        "TwoSiteTotal" => Arc::new(|x, y| {
+            // Bg + NS x + B1 x / (K1 + x) + B2 x / (K2 + x): linear in the four, K1 and K2 on a grid.
+            let (bg, ns, bmax, k) = total_binding(x, y);
+            let base = k.max(1e-3 * (min_max(x).1 - min_max(x).0)).max(1e-300);
+            let (ylo, yhi) = min_max(y);
+            let level = 0.02 * (yhi - ylo);
+            let fit = grid_fit(
+                x,
+                y,
+                &[decades(base), decades(base)],
+                |p, x| vec![1.0, x, x / (p[0] + x), x / (p[1] + x)],
+                |c| c[2] > level && c[3] > level,
+            );
+            match fit {
+                Some((p, c)) => vec![c[0], c[1], c[2], c[3], p[0], p[1]],
+                None => vec![bg, ns, 0.5 * bmax, 0.5 * bmax, 0.5 * k, 2.0 * k],
+            }
+        }),
+        "ExpAssoc2" => Arc::new(|x, y| two_steps(x, y, false)),
+        "ExpAssocDelay2" => Arc::new(|x, y| two_steps(x, y, true)),
+        "SquareWave" => Arc::new(|x, y| {
+            let (a, b, x0, _, period) = square_wave(x, y);
+            vec![a, b, x0, period]
+        }),
+        "SquareWaveMod" => Arc::new(|x, y| {
+            let (a, b, x0, duty, period) = square_wave(x, y);
+            vec![a, b, x0, duty, period]
         }),
         "OneSiteTotal" => Arc::new(|x, y| {
             let (bg, ns, bmax, k) = total_binding(x, y);

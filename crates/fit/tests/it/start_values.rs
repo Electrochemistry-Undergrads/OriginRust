@@ -164,24 +164,10 @@ const NO_GUESS: &[(&str, &[&str])] = &[
         &["ChemDena", "ThermDena"],
     ),
     (
-        "a guess exists (the levels, the half point and the slope), but on this sample the fit from it stops 4 % above the\
-         smallest sum of squares at the iteration limit: the asymmetry s is flat in the data (the smallest sum of squares\
-         is at s near 15). Left for T780B.",
-        &["LogisticRichard5"],
-    ),
-    (
-        "no guess from the data written yet: a plateau, a second delay or a second phase in the data.",
-        &[
-            "BellPlateau",
-            "PlateauShaped",
-            "BiphasicConcentration",
-            "TwoSiteTotal",
-            "ExpAssoc2",
-            "ExpAssocDelay2",
-            "ExpGrow3Dec2",
-            "SquareWave",
-            "SquareWaveMod",
-        ],
+        "no guess from the data written yet: six time constants (three growths, two decays) and the time of the switch are\
+         on one curve, too many for a grid. Its decay part could start from the two-decay guess; the growth part is not\
+         written.",
+        &["ExpGrow3Dec2"],
     ),
 ];
 

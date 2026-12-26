@@ -233,4 +233,13 @@ pub const SMALLEST: &[(&str, f64)] = &[
     ("FraserSuzuki", 5.731755128e-03),
     ("Giddings", 3.500031256e-04),
     ("PearsonIV", 4.966427633e-05),
+    ("BellPlateau", 5.445033990e+00),
+    ("PlateauShaped", 2.710507780e+02),
+    ("BiphasicConcentration", 5.461533595e+00),
+    ("TwoSiteTotal", 3.637558320e-01),
+    ("ExpAssoc2", 1.536787190e-01),
+    ("ExpAssocDelay2", 1.302958678e-01),
+    ("LogisticRichard5", 4.857774951e+02),
+    ("SquareWave", 3.011362573e-03),
+    ("SquareWaveMod", 3.012037517e-03),
 ];

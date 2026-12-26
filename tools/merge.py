@@ -12,6 +12,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -97,10 +98,16 @@ def what_failed(repository: str, run: str) -> str:
     """The failed steps of this run with their errors."""
 
     def api(path: str) -> str:
-        return subprocess.run(["gh", "api", path], capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
+        # The log of a job that has just ended may not be there yet.
+        for pause in (0, 5, 10, 20, 0):
+            done = subprocess.run(["gh", "api", path], capture_output=True, text=True, encoding="utf-8", errors="replace")
+            if done.returncode == 0 and done.stdout.strip():
+                break
+            time.sleep(pause)
+        return done.stdout if done.returncode == 0 else f"(GitHub gave no log: {done.stderr.strip()[:200]})"
 
     out = []
-    for job in json.loads(api(f"repos/{repository}/actions/runs/{run}/jobs?per_page=50") or "{}").get("jobs", []):
+    for job in json.loads(api(f"repos/{repository}/actions/runs/{run}/jobs?per_page=50")).get("jobs", []):
         if job["conclusion"] == "failure":
             steps = [s["name"] for s in job["steps"] if s["conclusion"] == "failure"]
             logs = f"repos/{repository}/actions/jobs/{job['id']}/logs"

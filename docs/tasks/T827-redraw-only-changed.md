@@ -72,3 +72,6 @@ linked to a cell: noting what a graph was drawn from 0.17 ms (once per redraw); 
 The pictures in dialogs (Printing, Graph Maker, Merge Graphs, Simulate, Text Object previews) are still drawn
 again after any change; they only show while their dialog is open. While Actively Update Plots holds a picture, the
 comparison runs once per change, on top of the one T816 makes. Not measured: a real window with a graphics card.
+
+A graph shown in a worksheet cell whose window is deleted leaves its last picture in the cell while the workbook is open
+(older than this task).

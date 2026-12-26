@@ -2272,7 +2272,7 @@ pub enum InterpKind {
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
 pub enum AverageX {
     /// Same as Source X: curves that share an X column are averaged row by row (otherwise every X
-    /// value of the curves over the range they all cover).
+    /// value of every curve, each averaged over the curves that have a point there).
     Same,
     /// Common X Range: evenly spaced X over the range every curve covers.
     Common,

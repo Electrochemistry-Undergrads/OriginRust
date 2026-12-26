@@ -119,6 +119,15 @@ fn average_on_a_cycle_is_sorted_by_x_or_averaged_row_by_row_on_a_shared_x() {
 }
 
 #[test]
+fn average_same_x_help_says_every_x_value_of_every_curve() {
+    // Curves with their own X are pooled: every X value of every curve is kept (Origin's avecurves,
+    // T729; the pooling itself is tested in argos-core). The help must say so.
+    let (ok, help, _) = argos(&["analyze", "average", "--help"]);
+    let help = help.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(ok && help.contains("every X value of every curve, each averaged"), "{help}");
+}
+
+#[test]
 fn average_takes_evenly_spaced_points_and_refuses_a_zero_reference() {
     let dir = scratch("even");
     let data = file(&dir, "x,a,b\n,,\n0,0,2\n1,1,3\n2,2,4\n");

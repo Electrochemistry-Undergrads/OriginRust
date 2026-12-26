@@ -306,6 +306,24 @@ mod tests {
     }
 
     #[test]
+    fn same_x_of_curves_with_their_own_x_keeps_every_x_value() {
+        // Origin's Same as Source X with curves of different X: every X value of every curve is kept
+        // (T729 measured it for 0..4 and 0.5..4.5, ten X values from 0 to 4.5).
+        let mut p = Project::new();
+        let book = p.add_workbook("");
+        let mut column = |designation, data: Vec<f64>| p.add_column(book, 0, designation, ColumnData::numeric(data)).unwrap();
+        column(Designation::X, vec![0.0, 1.0, 2.0, 3.0, 4.0]);
+        let a = column(Designation::Y, vec![0.0, 1.0, 2.0, 3.0, 4.0]);
+        column(Designation::X, vec![0.5, 1.5, 2.5, 3.5, 4.5]);
+        let b = column(Designation::Y, vec![1.0, 2.0, 3.0, 4.0, 5.0]);
+        let spec = AverageSpec { options: rows().options, ..AverageSpec::default() };
+        let r = p.analyze(&req(&[a, b], Tool::AverageCurves(spec))).unwrap();
+        let ws = &p.workbook(book).unwrap().sheets[r.new_sheet.unwrap()];
+        let x = ws.columns[0].numeric().unwrap().to_vec();
+        assert_eq!(x, vec![0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5]);
+    }
+
+    #[test]
     fn follow_curve_trace_says_when_a_flat_start_or_end_is_cut_short() {
         let mut p = Project::new();
         let book = p.add_workbook("");

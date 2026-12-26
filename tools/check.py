@@ -161,7 +161,9 @@ def main() -> int:
     elif args.what == "edit":
         # What rustfmt cannot read is an error of the compiler too, which explains it better.
         subprocess.run(["cargo", "fmt", "--all"], cwd=ROOT, capture_output=True)
-        good = checks.step("compile", ["cargo", "check", *crates, json_errors], "compiler")
+        # argos-features keeps the settings of the libraries equal; without it cargo compiles them a second time.
+        same = [] if crates == ["--workspace"] else ["-p", "argos-features"]
+        good = checks.step("compile", ["cargo", "check", *crates, *same, json_errors], "compiler")
     else:
         only = [args.name] if args.name else []
         good = (checks.step("build tests", ["cargo", "test", *crates, "--no-run", json_errors], "compiler")

@@ -1,0 +1,26 @@
+name: merge-trial
+on:
+  push:
+    branches: ["claude/**"]
+jobs:
+  red:
+    runs-on: ubuntu-latest
+    steps:
+      - name: tests that fail on purpose
+        run: |
+          printf 'test a::b ... FAILED\n\nfailures:\n\n---- a::b stdout ----\nthread a::b panicked at x.rs:1:2:\n  left: 1\n right: 2\n\n\nfailures:\n    a::b\n\ntest result: FAILED. 0 passed; 1 failed\n'; exit 101
+  merge:
+    needs: [red]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions: {contents: write, actions: write}
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - run: git push -f origin HEAD~1:refs/ci-test/main
+      - run: python3 tools/merge.py
+        env: {GH_TOKEN: "${{ github.token }}", BRANCH: trial/green, GOOD: "true", TARGET: refs/ci-test/main}
+      - run: echo "BENCH target $(git ls-remote origin refs/ci-test/main) want $(git rev-parse HEAD)"
+      - run: python3 tools/merge.py
+        env: {GH_TOKEN: "${{ github.token }}", BRANCH: trial/red, GOOD: "false", TARGET: refs/ci-test/main}
+      - run: git push origin --delete refs/ci-test/main

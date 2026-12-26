@@ -58,13 +58,39 @@ pub fn median_confidence_limits(sorted: &[f64], level: f64) -> ((f64, f64), f64)
 /// `s sqrt((n-1)/chi2_{1-a/2, n-1})` to `s sqrt((n-1)/chi2_{a/2, n-1})`, `a = 1 - level`.
 /// NaN for fewer than two numbers or a level outside (0, 1).
 pub fn sd_confidence_limits(s: &Stats, level: f64) -> (f64, f64) {
-    if s.n < 2 || !(level > 0.0 && level < 1.0) || !s.sd.is_finite() {
+    sd_limits(s.n, s.sd, level)
+}
+
+/// The chi-square interval of a standard deviation `sd` from `n` numbers (see [`sd_confidence_limits`]).
+fn sd_limits(n: usize, sd: f64, level: f64) -> (f64, f64) {
+    if n < 2 || !(level > 0.0 && level < 1.0) || !sd.is_finite() {
         return (f64::NAN, f64::NAN);
     }
-    let df = (s.n - 1) as f64;
+    let df = (n - 1) as f64;
     let Ok(chi) = ChiSquared::new(df) else { return (f64::NAN, f64::NAN) };
     let a = 1.0 - level;
-    (s.sd * (df / chi.inverse_cdf(1.0 - a / 2.0)).sqrt(), s.sd * (df / chi.inverse_cdf(a / 2.0)).sqrt())
+    (sd * (df / chi.inverse_cdf(1.0 - a / 2.0)).sqrt(), sd * (df / chi.inverse_cdf(a / 2.0)).sqrt())
+}
+
+/// The mean and standard deviation intervals from the published summary numbers alone (N, mean, SD), with the same
+/// formulas as [`mean_confidence_limits`] and [`sd_confidence_limits`]: `((mean lo, mean hi), (SD lo, SD hi))`.
+/// Used to check a printed report row. NaN where undefined.
+pub fn moment_limits(n: usize, mean: f64, sd: f64, level: f64) -> ((f64, f64), (f64, f64)) {
+    use statrs::distribution::{ContinuousCDF, StudentsT};
+    let undefined = ((f64::NAN, f64::NAN), (f64::NAN, f64::NAN));
+    if n < 2 || !(level > 0.0 && level < 1.0) || !sd.is_finite() || !mean.is_finite() {
+        return undefined;
+    }
+    let Ok(t) = StudentsT::new(0.0, 1.0, (n - 1) as f64) else { return undefined };
+    let half = t.inverse_cdf(1.0 - (1.0 - level) / 2.0) * (sd / (n as f64).sqrt());
+    ((mean - half, mean + half), sd_limits(n, sd, level))
+}
+
+/// The p-value of a published Anderson-Darling statistic A-squared for a sample of `n` numbers (the adjusted
+/// statistic `A2 (1 + 0.75/n + 2.25/n^2)` through the formulas of D'Agostino and Stephens, as [`anderson_darling`]).
+pub fn anderson_darling_p(a2: f64, n: usize) -> f64 {
+    let nf = n as f64;
+    crate::normality::ad_normal_p(a2 * (1.0 + 0.75 / nf + 2.25 / (nf * nf)))
 }
 
 /// Summary of one sample (NaN entries count as missing) at confidence `level` (0.95 for 95 %).

@@ -26,6 +26,7 @@ mod expsmooth_pi_reference;
 mod expsmooth_reference;
 mod fft_reference;
 mod forest_reference;
+mod graph_summary_origin;
 mod gridding;
 mod grouping_letters;
 mod independent_offsets;

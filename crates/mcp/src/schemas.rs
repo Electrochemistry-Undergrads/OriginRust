@@ -175,10 +175,16 @@ fn style_schema() -> Value {
                 "wind_ends",
                 t("string", "Wind Rose - Raw Data: upper ends of the speed bands instead of a width, e.g. \"2 5 10\"."),
             ),
-            ("wind_calm_circle", t("boolean", "Wind Rose - Raw Data: an empty circle in the middle with the number of calms.")),
+            (
+                "wind_calm_circle",
+                t("boolean", "Wind Rose - Raw Data: an empty circle in the middle with the number of calms."),
+            ),
             ("wind_to", t("boolean", "Wind Rose - Raw Data: directions are where the wind blows to (default: from).")),
             ("wind_percent", t("boolean", "Wind Rose - Raw Data: percent of all records instead of counts.")),
-            ("wind_subtotal", t("boolean", "Wind Rose - Raw Data: list each speed band's total in the WindRose sheet.")),
+            (
+                "wind_subtotal",
+                t("boolean", "Wind Rose - Raw Data: list each speed band's total in the WindRose sheet."),
+            ),
             (
                 "treemap_layout",
                 t(

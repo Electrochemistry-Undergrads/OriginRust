@@ -205,10 +205,11 @@ and a text column "Letters". Its note is the heading "Grouping Letters (<method>
 ("  <name>: mean <m>, <letters>"). Welch's test uses the label "Games-Howell". The rows of the Multiple Comparisons Plot are
 unchanged.
 
-**Checked:** the one-way letters of the brief's cases (T833) in `crates/calc/tests/it/grouping_letters.rs`, and of the same
-cases by a brute-force search over the maximal sets of groups with no significant pair (scipy's Tukey p-values, run outside
-the repository); the two-way letters of the brief and the Welch letters (they agree with the Sig column) are in
-`crates/core/tests/it/anova_extras.rs`. The two-way brief numbers come from the brief, not from a second program.
+**Checked:** the one-way letters of the brief's cases (T833) in `crates/calc/tests/it/grouping_letters.rs`. Their Tukey
+p-values were checked with scipy, and the letters by a brute-force search over the maximal sets of groups with no significant
+pair (run outside the repository). The two-way expected numbers come from statsmodels (type III) and
+scipy, and their letters from the same search. The Welch letters (the P, Q, R data with Games-Howell p-values from
+scipy) agree with the Sig column (`crates/core/tests/it/anova_extras.rs`).
 
 **Command line:** `analyze anova` and `anova2` `--letters` (needs all pairs, so not Dunnett). **Window:** "Grouping Letters
 Table" in the Means Comparison settings of One-Way ANOVA and Two-Way ANOVA.

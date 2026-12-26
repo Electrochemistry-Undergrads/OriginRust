@@ -189,6 +189,10 @@ pub(super) fn add_letters(
     on_sheet: &mut Vec<SheetColumn>,
     notes: &mut Vec<String>,
 ) {
+    // No comparison (for example an error mean square that is not finite): nothing to letter, so no table.
+    if pairs.is_empty() {
+        return;
+    }
     let Some(rows) = calc::grouping_letters(means, pairs) else {
         notes.push(format!("{title}: more than 200 letter sets would be needed, so no table is made."));
         return;

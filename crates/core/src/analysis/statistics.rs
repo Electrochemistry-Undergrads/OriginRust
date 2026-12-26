@@ -782,11 +782,11 @@ fn anova(spec: &AnovaSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError
     Ok(out)
 }
 
-/// The report with one error mean square for all groups: the ANOVA table and the chosen means comparison.
 /// The note in place of the grouping letters table when the means comparison is Dunnett's (control group only).
 pub(super) const GROUPING_LETTERS_DUNNETT: &str =
     "Grouping letters need all pairs of means; Dunnett compares with the control only.";
 
+/// The report with one error mean square for all groups: the ANOVA table and the chosen means comparison.
 fn pooled_anova(spec: &AnovaSpec, inputs: &[Input<'_>], r: &calc::Anova, units: &str) -> Result<Output, AnalysisError> {
     let mut on_sheet = group_columns(inputs, &r.groups, units);
 

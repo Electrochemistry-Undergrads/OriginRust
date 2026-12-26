@@ -2,9 +2,11 @@
 """Makes the worktree of a task, with the libraries already compiled.
 
     python3 tools/worktree.py NAME [--start REF]     new branch NAME in .claude/worktrees/NAME
+    python3 tools/worktree.py --here                 only the libraries, for the checkout this file is in (check.py does it too)
+    python3 tools/worktree.py --libraries            compiles the libraries into a store in the home folder, for all checkouts
 
 Most of a first build is the libraries from crates.io, and they are the same in every worktree. This links the compiled ones
-from the build folder of the main checkout (or of the worktree that has the most of them) into the new one: no time, no space.
+from the build folder that has the most of them (another worktree's or the store) into the new one: no time, no space.
 Argos's own crates are never taken over: cargo compares only file times, and could take old code for new.
 """
 
@@ -14,8 +16,11 @@ import argparse
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
+import tempfile
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -78,34 +83,94 @@ def take_over(source: Path, target: Path, names: set[str]) -> int:
 LINKED = {".rlib", ".rmeta", ".so", ".dylib", ".dll", ".exe", ".pdb"}
 
 
-def main() -> None:
+STORE = Path.home() / ".cache" / "argos-libraries"
+
+
+def worktrees(here: Path) -> list[Path]:
+    """All worktrees; the main checkout is the first."""
+    return [Path(line[9:]) for line in git("worktree", "list", "--porcelain", cwd=here).splitlines() if line.startswith("worktree ")]
+
+
+def fill(tree: Path, trees: list[Path]) -> int:
+    """Gives a checkout the compiled libraries of the build folder that has the most of them; returns how many."""
+    places = [STORE, *(f for t in trees if t != tree for f in [t / "target", *(t / "target").glob("wt-*")])]
+    folders = [f for f in places if (f / "debug/build").is_dir()]
+    if not folders:
+        return 0
+    names = shared_libraries((tree / "Cargo.lock").read_text(encoding="utf-8"))
+    return take_over(max(folders, key=lambda f: sum(1 for n in names if (f / "debug/build" / n).is_dir())), tree / "target", names)
+
+
+def without_code(tree: Path, copy: Path) -> None:
+    """Copies the workspace with every source file of our crates empty: cargo then compiles the libraries and hardly anything else."""
+    for name in git("ls-files", "-z", "--", "Cargo.toml", "Cargo.lock", ".cargo", "rust-toolchain*", "third-party", "crates", cwd=tree).split("\0"):
+        ours = name.startswith("crates/")
+        if not name or not (tree / name).is_file() or ours and not name.endswith((".rs", "Cargo.toml")):
+            continue
+        (copy / name).parent.mkdir(parents=True, exist_ok=True)
+        if ours and name.endswith(".rs"):
+            (copy / name).write_text("fn main() {}\n", encoding="utf-8")
+        else:
+            shutil.copy2(tree / name, copy / name)
+
+
+def compile_libraries(tree: Path, limit: float | None) -> int:
+    """Compiles all libraries into the store. After `limit` seconds it stops; what is finished stays and counts."""
+    end = time.monotonic() + limit if limit else None
+    env = {k: v for k, v in os.environ.items() if not k.startswith("CARGO_PROFILE_")} | {"CARGO_TARGET_DIR": str(STORE)}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+        without_code(tree, Path(folder))
+        for command in (["check", "--workspace", "--all-targets"], ["test", "--workspace", "--no-run"]):
+            start = time.monotonic()
+            run = subprocess.Popen(["cargo", *command, "--locked", "-q"], cwd=folder, env=env,
+                                   stderr=subprocess.PIPE, start_new_session=os.name == "posix")
+            try:
+                errors = run.communicate(timeout=max(1.0, end - start) if end else None)[1].decode("utf-8", "replace")
+            except subprocess.TimeoutExpired:
+                # The compilers cargo has started too.
+                os.killpg(run.pid, signal.SIGKILL) if os.name == "posix" else run.kill()
+                run.communicate()
+                print(f"cargo {command[0]}: stopped at the time limit; the libraries that are finished stay")
+                return 0
+            if run.returncode:
+                print(errors[-2000:])
+                return run.returncode
+            print(f"cargo {command[0]}: {time.monotonic() - start:.0f} s")
+    return 0
+
+
+def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("name", help="the branch, also the name of the folder")
+    parser.add_argument("name", nargs="?", help="the branch, also the name of the folder")
     parser.add_argument("--start", help="where the branch starts (default: main, else origin/main)")
+    parser.add_argument("--here", action="store_true", help="only take the libraries over, into this checkout")
+    parser.add_argument("--libraries", action="store_true", help="compile the libraries into the store")
+    parser.add_argument("--limit", type=float, help="with --libraries: stop after so many seconds")
     args = parser.parse_args()
+    if bool(args.name) + args.here + args.libraries != 1:
+        parser.error("give a NAME, --here or --libraries")
 
     here = Path(__file__).resolve().parents[1]
-    trees = [Path(line[9:]) for line in git("worktree", "list", "--porcelain", cwd=here).splitlines() if line.startswith("worktree ")]
-    main_checkout = trees[0]
+    if args.libraries:
+        return compile_libraries(here, args.limit)
+    trees = worktrees(here)
+    if args.here:
+        print(f"{fill(here, trees)} compiled libraries taken over")
+        return 0
     known = git("for-each-ref", "--format=%(refname:short)", "refs/heads/main", "refs/remotes/origin/main", cwd=here).split()
     start = args.start or (known[0] if known else "HEAD")
-    new = main_checkout / ".claude" / "worktrees" / args.name.replace("/", "-")
-    git("worktree", "add", "--no-track", str(new), "-b", args.name, start, cwd=main_checkout)
-
-    folders = [f for tree in trees for f in [tree / "target", *(tree / "target").glob("wt-*")] if (f / "debug/build").is_dir()]
-    taken = 0
-    if folders:
-        names = shared_libraries((new / "Cargo.lock").read_text(encoding="utf-8"))
-        best = max(folders, key=lambda f: sum(1 for n in names if (f / "debug/build" / n).is_dir()))
-        taken = take_over(best, new / "target", names)
+    new = trees[0] / ".claude" / "worktrees" / args.name.replace("/", "-")
+    git("worktree", "add", "--no-track", str(new), "-b", args.name, start, cwd=trees[0])
+    taken = fill(new, trees)
     print(f"{new}\nbranch {args.name} from {start}, {taken} compiled libraries taken over")
     if not taken and any((tree / "target/debug/.fingerprint").is_dir() for tree in trees):
         print("The build folders are from an older cargo, whose libraries cannot be taken over: run `rustup update stable`. "
               "The first build here takes minutes.")
     elif not taken:
-        print("No build folder has any yet: the first build here takes minutes. To save that next time, run once in the main checkout:\n"
-              f"  cd {main_checkout} && cargo test --workspace --no-run && cargo clippy --workspace --all-targets")
+        print("No build folder has any yet: the first build here takes minutes. "
+              "To save that next time, run `python3 tools/worktree.py --libraries` once.")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

@@ -73,6 +73,17 @@ class Worktree(unittest.TestCase):
             self.assertEqual((unit / "out/helper.dll").stat().st_nlink, 1)
             self.assertTrue(Path(folder, "new/debug/build/libc/1/out/helper.dll").is_file())
 
+    def test_the_copy_for_the_libraries_has_all_manifests_and_no_code_of_ours(self):
+        tree = Path(worktree.__file__).parents[1]
+        with tempfile.TemporaryDirectory() as folder:
+            worktree.without_code(tree, Path(folder))
+            manifests = [p.relative_to(tree) for p in tree.glob("crates/*/Cargo.toml")] + [Path("Cargo.lock"), Path("Cargo.toml")]
+            for name in manifests:
+                self.assertEqual(Path(folder, name).read_bytes(), (tree / name).read_bytes())
+            code = {p.read_text(encoding="utf-8") for p in Path(folder, "crates").rglob("*.rs")}
+            self.assertEqual(code, {"fn main() {}\n"})
+            self.assertTrue(Path(folder, "third-party/clap_derive/src/lib.rs").stat().st_size > 100)
+
 
 if __name__ == "__main__":
     unittest.main()

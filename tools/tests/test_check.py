@@ -13,6 +13,15 @@ def message(level, text, spans=({},)):
 
 
 class Check(unittest.TestCase):
+    def test_a_named_test_needs_only_its_own_program(self):
+        six = [a for n in ("app", "calc", "cli", "core", "io", "mcp") for a in ("-p", f"argos-{n}")]
+        self.assertEqual(check.tests_named("sort_selected_rows", six), ["-p", "argos-core", "--test", "it"])
+        # The app has no library; a full path works as well as a part of it.
+        self.assertEqual(check.tests_named("every_window_of_the_app", six), ["-p", "argos-app", "--bins"])
+        self.assertEqual(check.tests_named("sort_selected_rows", ["-p", "argos-app"]), ["-p", "argos-core", "--test", "it"], "not in a changed crate")
+        # Nothing found: all changed crates, as without a name.
+        self.assertEqual(check.tests_named("no_such_test_anywhere", six), six)
+
     def test_files_belong_to_crates(self):
         self.assertEqual(check.crates_of(["crates/calc/src/fft.rs", "crates/app/Cargo.toml", "docs/a.md"]), ["-p", "argos-app", "-p", "argos-calc"])
         self.assertEqual(check.crates_of(["docs/tasks/T1.md"]), [])

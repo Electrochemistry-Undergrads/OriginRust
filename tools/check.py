@@ -12,6 +12,7 @@ documents changed, `all` leaves out what needs the compiler: `main` has passed i
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import os
 import re
@@ -25,6 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # No program and no test reads these. The other documents may be part of a test (menus.rs reads a specification).
 ONLY_READ_BY_PEOPLE = re.compile(r"docs/(tasks|archive|perf)/.+|(AGENTS|CLAUDE|HANDOFF|README|CONTRIBUTING|ATTRIBUTION)\.md")
 TEST_CODE = re.compile(r"^crates/.*(/|_)(tests?|benches|examples)(/|\.rs$)")
+TEST_FUNCTION = re.compile(r"#\[test\]\s*(?:(?:#\[[^\n]*\]|//[^\n]*)\s*)*(?:pub\s+)?fn\s+(\w+)")
 SHOWN = 8  # errors or failed tests
 LINES = 14  # of each
 
@@ -54,6 +56,43 @@ def crates_of(files: list[str]) -> list[str]:
         return ["--workspace"]
     names = sorted({f.split("/")[1] for f in files if f.startswith("crates/") and f.count("/") > 1})
     return [a for n in names if (ROOT / "crates" / n / "Cargo.toml").is_file() for a in ("-p", f"argos-{n}")]
+
+
+@functools.cache
+def names_of_tests() -> list[tuple[str, list[str], list[str]]]:
+    """For each source file with tests: the package, the cargo arguments of its test program, the names in its tests' paths."""
+    files = []
+    for file in sorted((ROOT / "crates").rglob("*.rs")):
+        parts = file.relative_to(ROOT / "crates").parts
+        if len(parts) < 3 or parts[1] not in ("src", "tests"):
+            continue
+        text = file.read_text(encoding="utf-8", errors="replace")
+        tests = TEST_FUNCTION.findall(text)
+        if not tests:
+            continue
+        source = ROOT / "crates" / parts[0] / "src"
+        kinds = [k for k, f in (("--lib", "lib.rs"), ("--bins", "main.rs"), ("--bins", "bin")) if (source / f).exists()]
+        programs = kinds if parts[1] == "src" else [f"--test {parts[2].removesuffix('.rs')}"]
+        names = [*(p.removesuffix(".rs") for p in parts[1:]), *re.findall(r"\bmod\s+(\w+)\s*\{", text), *tests]
+        files.append((f"argos-{parts[0]}", programs, names))
+    return files
+
+
+def tests_named(name: str, crates: list[str]) -> list[str]:
+    """The cargo arguments for only the test programs that can hold a test with `name` in its path.
+
+    Looks in the changed crates, then in all. It may take one program too many; if it finds none (a test made by a macro, for
+    example), the changed crates are tested whole."""
+    wanted = [part for part in name.split("::") if part]
+    found: dict[str, set[str]] = {}
+    for package, programs, names in names_of_tests():
+        if wanted and all(any(part in n for n in names) for part in wanted):
+            found.setdefault(package, set()).update(programs)
+    chosen = {c for c in found if c in crates or crates == ["--workspace"]} or set(found)
+    if not chosen:
+        return crates
+    programs = sorted(set().union(*(found[c] for c in chosen)))
+    return [a for c in sorted(chosen) for a in ("-p", c)] + [a for p in programs for a in p.split()]
 
 
 def compiler_errors(output: str) -> tuple[list[str], str]:
@@ -138,6 +177,9 @@ def main() -> int:
     # A console or pipe of Windows may not know every character of a message.
     sys.stdout.reconfigure(errors="replace")
     checks = Checks(Path(os.environ.get("CARGO_TARGET_DIR") or ROOT / "target").joinpath("check.log"))
+    if not os.environ.get("CARGO_TARGET_DIR") and not (ROOT / "target/debug/build").is_dir():
+        # The first build of this checkout, in a cloud session for example.
+        subprocess.run([sys.executable, str(ROOT / "tools/worktree.py"), "--here"], cwd=ROOT)
     files = changed_files(args.base)
     crates = crates_of(files)
     fmt = ("format", ["cargo", "fmt", "--all", "--", "--check"])
@@ -158,7 +200,7 @@ def main() -> int:
             good = (good
                 and checks.step("build tests", ["cargo", "test", "--workspace", "--no-run", json_errors], "compiler")
                 and checks.step("run tests", ["cargo", "test", "--workspace", "--no-fail-fast"], "tests"))
-    elif not crates:
+    elif not crates and not args.name:
         print("ok   no crate changed")
         good = True
     elif args.what == "edit":
@@ -172,6 +214,8 @@ def main() -> int:
         good = checks.step(name, ["cargo", "check", *crates, *same, *(["--all-targets"] if tests else []), json_errors], "compiler")
     else:
         only = [args.name] if args.name else []
+        if args.name:
+            crates = tests_named(args.name, crates)
         good = (checks.step("build tests", ["cargo", "test", *crates, "--no-run", json_errors], "compiler")
             and checks.step("run tests", ["cargo", "test", *crates, "--no-fail-fast", *only], "tests"))
     if not good:

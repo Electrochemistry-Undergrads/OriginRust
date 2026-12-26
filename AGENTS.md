@@ -13,13 +13,14 @@ change this page in the same merge.
 3. `python3 tools/worktree.py NAME` makes a branch and a worktree with the libraries already compiled; work in the folder it prints. Build there
    without `CARGO_TARGET_DIR` or other build settings in the environment. Two worktrees must never share a build folder: cargo compares only
    file times and can run the other one's program. When the task is merged: `git worktree remove FOLDER`.
+   In a cloud session work in the checkout you have; the first `check.py` takes over compiled libraries if the environment stored them.
 
 ## Check your work
 
 | When | Command |
 |---|---|
 | After an edit | `python3 tools/check.py` (formats, compiles the changed crates; their tests only if you changed a test: seconds) |
-| Tests of what you changed | `python3 tools/check.py test NAME` (NAME is a part of the test's path) |
+| Tests of what you changed | `python3 tools/check.py test NAME` (NAME is a part of the test's path; always give it while you work: only the program with that test is compiled, not all tests of all changed crates) |
 | Once, before the merge | `python3 tools/check.py all` (everything GitHub checks) |
 
 It prints one line for each step and only the errors. Do not run the same checks by hand as well, do not run all tests after each edit,

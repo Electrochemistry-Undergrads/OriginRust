@@ -25,18 +25,29 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      # A step runs also after an earlier check has failed, so that a new lint does not hide the tests. The job still fails.
+      - run: python3 tools/greyed-count.py --check
+      - if: ${{ !cancelled() }}
+        run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tools/tests -v
+      - id: rust
+        if: ${{ !cancelled() }}
+        uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@v2
+      - if: ${{ !cancelled() && steps.rust.outcome == 'success' }}
+        run: cargo fmt --all -- --check
+      - if: ${{ !cancelled() && steps.rust.outcome == 'success' }}
+        uses: Swatinem/rust-cache@v2
         with:
           prefix-key: debug0-v1-rust
-      - run: python3 tools/greyed-count.py --check
-      - run: python3 tools/feature-sets.py
-      - run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tools/tests -v
-      - run: cargo fmt --all -- --check
-      - run: cargo clippy --workspace --exclude argos-app --all-targets -- -D warnings
-      - run: cargo test --workspace --exclude argos-app
+          # Only main saves the cache; branches and pull requests read it.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - if: ${{ !cancelled() && steps.rust.outcome == 'success' }}
+        run: python3 tools/feature-sets.py
+      - if: ${{ !cancelled() && steps.rust.outcome == 'success' }}
+        run: cargo clippy --workspace --exclude argos-app --all-targets -- -D warnings
+      - if: ${{ !cancelled() && steps.rust.outcome == 'success' }}
+        run: cargo test --workspace --exclude argos-app
 
   app-linux:
     # T740: keep the desktop app compiling and lint-clean on Linux (docs/tasks/T740-linux-desktop-app.md).
@@ -47,12 +58,17 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - id: rust
+        uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
         with:
           prefix-key: debug0-v1-rust-app
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo clippy -p argos-app --all-targets -- -D warnings
-      - run: cargo build -p argos-app
-      - run: cargo test -p argos-app
+      # The program and its tests in one command, so that both compile at the same time; the next step only runs them.
+      - if: ${{ !cancelled() && steps.rust.outcome == 'success' }}
+        run: cargo build -p argos-app --bins --examples --tests
+      - if: ${{ !cancelled() && steps.rust.outcome == 'success' }}
+        run: cargo test -p argos-app

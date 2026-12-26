@@ -246,23 +246,34 @@ any, and do not delete it without asking the owner.
 
 ## Verification and completion
 
-For implementation work, run from the task worktree:
+While working, start with the quickest check and widen it:
+
+```sh
+cargo check -p <crate>                      # after each edit: 5 to 15 times quicker than a build
+cargo test -p <crate> --lib -- <module>::   # the tests beside the change (app: --bin argos-app, cli: --bin argos)
+cargo test -p <crate>                       # the crate, when the change is done
+```
+
+Run the whole suite from the task worktree **once**, after merging `main` and before the merge:
 
 ```sh
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
-cargo nextest run --workspace --no-fail-fast
-cargo test --workspace --doc
-cargo test -p argos-app
+cargo test --workspace --no-fail-fast
 python3 tools/greyed-count.py --check
+python3 tools/feature-sets.py
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tools/tests
 ```
 
 GitHub uses the newest stable Rust, whose Clippy knows more rules than an older one: run `rustup update stable` first, or
 the `check` job can fail on code that is clean here.
 
-`cargo test -p argos-app` is how CI runs the UI tests: all in one process, where shared state shows (LESSONS.md).
-Use a distinct `CARGO_TARGET_DIR=target/wt-<worktree>` on C: (the NVMe drive). While working, run only
-the crate you changed (`cargo nextest run -p <crate>`); take the `workspace-test` lock for a full run.
+`cargo test --workspace` runs the doc tests too, and the UI tests as CI does: all in one process, where shared state
+shows (LESSONS.md). Do not add `cargo nextest run --workspace` or `cargo test -p argos-app`: that runs the same tests twice.
+To check that a test does not depend on others, run it alone.
+Use a distinct `CARGO_TARGET_DIR=target/wt-<worktree>` on C: (the NVMe drive); take the `workspace-test` lock for a
+full run. Never let two worktrees use one build folder: cargo compares only file times and can take the program of the
+other worktree for up to date.
 Check free space first. App changes also need a focused UI regression and a screenshot/export check;
 numeric changes need reference fixtures (Origin case files where possible).
 

@@ -3,7 +3,7 @@
 //!
 //! They are structs of their own, not fields of the enum, because clap derives one function for a whole enum: with all
 //! the options in it that function alone took over a minute to compile (docs/perf/README.md). `group(skip)` keeps clap from
-//! adding an argument group for each struct, which fields of an enum do not have.
+//! adding an argument group for each struct, which nothing asks for.
 
 use super::*;
 

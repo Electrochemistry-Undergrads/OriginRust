@@ -150,7 +150,7 @@ pub(crate) fn data_box(project: &Project, layer: &Layer) -> Option<DataBox> {
         let step = ticks::nice_step((r.max - r.min) / 5.0);
         let min = s.from.unwrap_or((r.min / step).floor() * step);
         let max = s.to.unwrap_or((r.max / step).ceil() * step);
-        let (major, step) = ticks::linear_major(min, max, step, false);
+        let (major, step) = ticks::linear_major(min, max, step, ticks::on_dates(&a));
         let labels = ticks::linear_labels(&a, &major, step);
         ResolvedAxis { min, max, step, major, minor: Vec::new(), labels, ..r }
     };

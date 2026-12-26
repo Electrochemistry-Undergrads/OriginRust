@@ -318,6 +318,16 @@ fn clean_d(v: f64, date: bool) -> f64 {
     if date { v } else { clean(v) }
 }
 
+/// True when the axis shows dates or times: its values are then Julian days, which keep their full digits (see
+/// [`clean_d`]).
+pub(crate) fn on_dates(axis: &Axis) -> bool {
+    match axis.tick_format {
+        TickFormat::DateTime(_) => true,
+        TickFormat::Custom(code) => code.is_date_time(),
+        _ => false,
+    }
+}
+
 /// Rounds to 12 significant digits to remove floating-point noise.
 pub(crate) fn clean(v: f64) -> f64 {
     if v == 0.0 || !v.is_finite() {
@@ -599,7 +609,7 @@ fn apply_break(axis: &Axis, r: &mut ResolvedAxis) {
             }
             let Some(step) = b.step_after.filter(|s| s.is_finite() && *s > 0.0) else { continue };
             ticks.retain(|(v, _)| *v < b.to - eps || *v > end + eps);
-            let after = linear_major(b.to, end, step, false).0;
+            let after = linear_major(b.to, end, step, on_dates(axis)).0;
             let labels = linear_labels(axis, &after, step);
             ticks.extend(after.into_iter().zip(labels));
         }
@@ -682,11 +692,7 @@ fn resolve_linear(axis: &Axis, data: Option<(f64, f64)>, free: (bool, bool)) -> 
         }
     }
     let fixed_step = axis.major_step.filter(|s| s.is_finite() && *s > 0.0);
-    let date = match axis.tick_format {
-        TickFormat::DateTime(_) => true,
-        TickFormat::Custom(code) => code.is_date_time(),
-        _ => false,
-    };
+    let date = on_dates(axis);
     // The major step of an axis that picks it: Origin's table for numbers (graphing spec section 4), a round
     // time for dates.
     let tidy_step = |span: f64| if date { date_step(span / 5.0) } else { nice_step(span / 5.0) };
@@ -754,13 +760,13 @@ fn resolve_linear(axis: &Axis, data: Option<(f64, f64)>, free: (bool, bool)) -> 
     }
 
     let (mut major, step) = linear_major(min, max, step, date);
-    let mut minor = linear_minor(min, max, step, axis.minor_ticks);
+    let mut minor = linear_minor(min, max, step, axis.minor_ticks, date);
     if let Some(anchor) = axis.first_tick.filter(|a| a.is_finite() && !date) {
         // Ticks at the anchor and whole steps from it: the multiples of the step, shifted.
         let shifted = |v: &mut Vec<f64>| v.iter_mut().for_each(|x| *x = clean(*x + anchor));
         (major, _) = linear_major(min - anchor, max - anchor, step, false);
         shifted(&mut major);
-        minor = linear_minor(min - anchor, max - anchor, step, axis.minor_ticks);
+        minor = linear_minor(min - anchor, max - anchor, step, axis.minor_ticks, false);
         shifted(&mut minor);
     }
     // A step longer than the axis marks its two ends (T744).
@@ -804,7 +810,7 @@ pub(crate) fn linear_major(min: f64, max: f64, mut step: f64, date: bool) -> (Ve
     }
 }
 
-pub(crate) fn linear_minor(min: f64, max: f64, step: f64, per_gap: u32) -> Vec<f64> {
+pub(crate) fn linear_minor(min: f64, max: f64, step: f64, per_gap: u32, date: bool) -> Vec<f64> {
     if per_gap == 0 {
         return Vec::new();
     }
@@ -816,7 +822,7 @@ pub(crate) fn linear_minor(min: f64, max: f64, step: f64, per_gap: u32) -> Vec<f
     if j1 - j0 > 5000 {
         return Vec::new();
     }
-    (j0..=j1).filter(|j| j.rem_euclid(n) != 0).map(|j| clean(j as f64 * sub)).collect()
+    (j0..=j1).filter(|j| j.rem_euclid(n) != 0).map(|j| clean_d(j as f64 * sub, date)).collect()
 }
 
 fn resolve_log(axis: &Axis, data: Option<(f64, f64)>) -> ResolvedAxis {
@@ -864,7 +870,7 @@ fn resolve_log(axis: &Axis, data: Option<(f64, f64)>) -> ResolvedAxis {
         _ => None,
     };
     if let Some(inc) = linear_inc {
-        let (major, step) = linear_major(min, max, inc, false);
+        let (major, step) = linear_major(min, max, inc, on_dates(axis));
         let labels = linear_labels(axis, &major, step);
         return ResolvedAxis {
             min,
@@ -983,8 +989,7 @@ pub(crate) fn linear_labels(axis: &Axis, major: &[f64], step: f64) -> Vec<String
     }
     // A custom date or time format needs the full digits of a Julian day (about 2.4e6 days, so 12 significant
     // digits leave only milliseconds of a day short of the second).
-    let dated = matches!(axis.tick_format, TickFormat::Custom(code) if code.is_date_time());
-    let vals: Vec<f64> = major.iter().map(|v| clean_d(v / div, dated)).collect();
+    let vals: Vec<f64> = major.iter().map(|v| clean_d(v / div, on_dates(axis))).collect();
     match axis.tick_format {
         TickFormat::Auto => {
             let sd = (step / div).abs();
@@ -1447,6 +1452,33 @@ mod tests {
                 let want = k as f64 * step_s;
                 assert!((clock_seconds(label) - want).abs() <= half_unit, "{format}: {label} is not {want} s");
             }
+        }
+    }
+
+    #[test]
+    fn a_custom_time_format_keeps_the_seconds_of_minor_ticks_and_of_ticks_after_a_break() {
+        use argos_core::datetime::date_value;
+        let d0 = date_value(2022, 10, 6).unwrap();
+        let sec = 1.0 / 86_400.0;
+        let mut a = axis();
+        a.tick_format = TickFormat::Custom(FormatCode::new("THH:mm:ss.##").unwrap());
+        a.min = Some(d0);
+        a.max = Some(d0 + 60.0 * sec);
+        a.major_step = Some(15.0 * sec);
+        a.minor_ticks = 2;
+        a.minor_tick_labels = true;
+        // A break with its own 5 s step after it: the ticks after the break are on the Julian-day axis too.
+        a.axis_breaks =
+            vec![AxisBreak { step_after: Some(5.0 * sec), ..AxisBreak::new(d0 + 20.0 * sec, d0 + 30.0 * sec) }];
+        let r = resolve_axis(&a, None);
+        assert!(!r.minor.is_empty() && r.minor.len() == r.minor_labels.len(), "{:?}", r.minor_labels);
+        assert!(r.major.len() > 4 && r.major.len() == r.labels.len(), "{:?}", r.labels);
+        // Every tick sits on a multiple of 5 s; the tick and its label must both be that second, to the 0.01 s shown.
+        for (v, label) in r.major.iter().zip(&r.labels).chain(r.minor.iter().zip(&r.minor_labels)) {
+            let at = (v - d0) / sec;
+            let want = (at / 5.0).round() * 5.0;
+            assert!((at - want).abs() <= 0.005, "the tick at {at} s is not {want} s");
+            assert!((clock_seconds(label) - want).abs() <= 0.005, "{label} is not {want} s");
         }
     }
 

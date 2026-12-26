@@ -2,7 +2,9 @@
 //! and the percent scales). The rules were measured in Origin (graphing spec section 3.4); the
 //! limits of an automatic axis come from `argos_core::scales::auto_range`.
 
-use crate::ticks::{ResolvedAxis, clean, custom_label, decimal, linear_labels, linear_major, linear_minor, scientific};
+use crate::ticks::{
+    ResolvedAxis, clean, custom_label, decimal, linear_labels, linear_major, linear_minor, on_dates, scientific,
+};
 use argos_core::graph::{AutoRange, Axis, ScaleKind, TickFormat};
 use argos_core::scales::{self, ScaleRange};
 
@@ -126,8 +128,8 @@ fn log_like(axis: &Axis, min: f64, max: f64, fixed: Option<f64>) -> Ticks {
 /// Multiples of the step in data units, with a minor tick in the middle of each gap (in data
 /// units, not on the reversed scale).
 fn reciprocal(axis: &Axis, min: f64, max: f64, step: f64) -> Ticks {
-    let (major, step) = linear_major(min, max, step, false);
-    let minor = linear_minor(min, max, step, axis.minor_ticks);
+    let (major, step) = linear_major(min, max, step, on_dates(axis));
+    let minor = linear_minor(min, max, step, axis.minor_ticks, on_dates(axis));
     let labels = linear_labels(axis, &major, step);
     (major, minor, labels, step)
 }
@@ -139,7 +141,7 @@ fn reciprocal(axis: &Axis, min: f64, max: f64, step: f64) -> Ticks {
 fn probit(axis: &Axis, min: f64, max: f64) -> Ticks {
     let kind = ScaleKind::Probit;
     let (pmin, pmax) = (kind.forward(min), kind.forward(max));
-    let (probits, step) = linear_major(pmin, pmax, 1.0, false);
+    let (probits, step) = linear_major(pmin, pmax, 1.0, on_dates(axis));
     let major: Vec<f64> = probits.iter().map(|p| clean(kind.inverse(*p))).collect();
     let minor = Vec::new();
     let labels = linear_labels(axis, &probits, step);

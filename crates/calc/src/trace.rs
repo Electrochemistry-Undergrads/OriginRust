@@ -82,7 +82,16 @@ pub fn trace_interp(x: &[f64], y: &[f64], method: TraceMethod, npts: usize) -> O
         acc += (w[1].0 - w[0].0).hypot(w[1].1 - w[0].1);
         s.push(acc);
     }
-    let total = acc;
+    let px: Vec<f64> = pts.iter().map(|p| p.0).collect();
+    let py: Vec<f64> = pts.iter().map(|p| p.1).collect();
+    let mut out = along_path(&s, &[&px, &py], method, npts);
+    let y = out.pop()?;
+    Some((out.pop()?, y))
+}
+
+/// Each column of `columns` interpolated against the path length `s` at `npts` even steps.
+fn along_path(s: &[f64], columns: &[&[f64]], method: TraceMethod, npts: usize) -> Vec<Vec<f64>> {
+    let total = s[s.len() - 1];
     let at: Vec<f64> =
         (0..npts).map(|k| if k + 1 == npts { total } else { total * k as f64 / (npts - 1) as f64 }).collect();
     let opts = match method {
@@ -96,9 +105,53 @@ pub fn trace_interp(x: &[f64], y: &[f64], method: TraceMethod, npts: usize) -> O
             ..Default::default()
         },
     };
-    let px: Vec<f64> = pts.iter().map(|p| p.0).collect();
-    let py: Vec<f64> = pts.iter().map(|p| p.1).collect();
-    Some((interp1(&s, &px, &at, &opts), interp1(&s, &py, &at, &opts)))
+    columns.iter().map(|c| interp1(s, c, &at, &opts)).collect()
+}
+
+/// The X, Y and Z of [`trace_interp_xyz`].
+pub type TraceXyz = (Vec<f64>, Vec<f64>, Vec<f64>);
+
+/// [`trace_interp`] for a curve in space (Origin's XYZ Trace Interpolation, `interpxyz`): `npts` points
+/// evenly spaced along the path through the points `(x, y, z)`, whose chord lengths are taken in
+/// three dimensions.
+///
+/// Rows with a missing value are dropped, and neighbouring rows that are the same point (within
+/// `TOLERANCE` of the range in all three columns) count once: Origin's page asks for distinct
+/// triplets. The merging of neighbours with one equal coordinate that `interp1trace` does is not
+/// applied (it would reduce a curve of constant Z to one point). Not measured in Origin.
+/// Returns `None` for `npts < 2`, fewer than two distinct points, or fewer than four for the B-spline.
+pub fn trace_interp_xyz(x: &[f64], y: &[f64], z: &[f64], method: TraceMethod, npts: usize) -> Option<TraceXyz> {
+    let rows: Vec<[f64; 3]> =
+        x.iter().zip(y).zip(z).map(|((&a, &b), &c)| [a, b, c]).filter(|p| p.iter().all(|v| v.is_finite())).collect();
+    let tol: [f64; 3] = std::array::from_fn(|k| {
+        let (lo, hi) = rows.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |a, p| (a.0.min(p[k]), a.1.max(p[k])));
+        TOLERANCE * (hi - lo)
+    });
+    let mut pts: Vec<[f64; 3]> = Vec::with_capacity(rows.len());
+    let mut s: Vec<f64> = Vec::with_capacity(rows.len());
+    for p in rows {
+        let Some(last) = pts.last() else {
+            pts.push(p);
+            s.push(0.0);
+            continue;
+        };
+        let d: [f64; 3] = std::array::from_fn(|k| (p[k] - last[k]).abs());
+        let acc = s[s.len() - 1];
+        let next = acc + d[0].hypot(d[1]).hypot(d[2]);
+        if (0..3).any(|k| d[k] > tol[k]) && next > acc {
+            pts.push(p);
+            s.push(next);
+        }
+    }
+    let need = if method == TraceMethod::CubicBSpline { 4 } else { 2 };
+    if npts < 2 || pts.len() < need {
+        return None;
+    }
+    let columns: [Vec<f64>; 3] = std::array::from_fn(|k| pts.iter().map(|p| p[k]).collect());
+    let mut out = along_path(&s, &[&columns[0], &columns[1], &columns[2]], method, npts);
+    let z = out.pop()?;
+    let y = out.pop()?;
+    Some((out.pop()?, y, z))
 }
 
 #[cfg(test)]
@@ -379,6 +432,37 @@ mod tests {
         let wide = |d: f64| trace_points(&[-500.0, 1.0, 1.0 + d, 4.0, -4.0], &[0.0, 1.0, 2.0, 4.0, 1.5]).len();
         assert_eq!(wide(5e-6), 4);
         assert_eq!(wide(1e-5), 5);
+    }
+
+    /// With a constant Z and no equal neighbours, XYZ is the 2D tool; a straight line in space is
+    /// divided into equal steps; rows with a missing value or repeated points are left out.
+    #[test]
+    fn xyz_trace_matches_the_2d_tool_and_a_straight_line() {
+        let x = [0.0, 3.0, 5.0, 4.0, 6.0, 2.0, 1.0, -2.0];
+        let y = [0.0, 1.0, 4.0, 5.0, 8.0, 7.0, 3.0, 2.0];
+        for method in [TraceMethod::Linear, TraceMethod::CubicSpline, TraceMethod::CubicBSpline] {
+            let (gx, gy, gz) = trace_interp_xyz(&x, &y, &[7.5; 8], method, 30).unwrap();
+            let (wx, wy) = trace_interp(&x, &y, method, 30).unwrap();
+            assert_eq!(gx, wx);
+            assert_eq!(gy, wy);
+            assert!(gz.iter().all(|&v| v == 7.5), "{gz:?}");
+        }
+        let nan = f64::NAN;
+        let (gx, gy, gz) = trace_interp_xyz(
+            &[0.0, 1.0, 1.0, nan, 3.0],
+            &[0.0, 2.0, 2.0, 9.0, 6.0],
+            &[0.0, 2.0, 2.0, 9.0, 6.0],
+            TraceMethod::Linear,
+            4,
+        )
+        .unwrap();
+        for k in 0..4 {
+            let t = k as f64;
+            assert!((gx[k] - t).abs() < 1e-12 && (gy[k] - 2.0 * t).abs() < 1e-12 && gy[k] == gz[k], "{gx:?} {gy:?}");
+        }
+        assert!(trace_interp_xyz(&[1.0; 4], &[1.0; 4], &[1.0; 4], TraceMethod::Linear, 5).is_none());
+        assert!(trace_interp_xyz(&x[..3], &y[..3], &[0.0; 3], TraceMethod::CubicBSpline, 5).is_none());
+        assert!(trace_interp_xyz(&x, &y, &[0.0; 8], TraceMethod::Linear, 1).is_none());
     }
 
     #[test]

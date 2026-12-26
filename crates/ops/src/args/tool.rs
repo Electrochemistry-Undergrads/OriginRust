@@ -563,9 +563,13 @@ pub struct LevelCrossing {
     /// The row given for a crossing between two rows.
     #[arg(long, value_enum, default_value_t = CrossingRow::Any)]
     pub row: CrossingRow,
-    /// Drop both crossings of a pair whose rows are closer than this.
+    /// Drop both crossings of a pair whose rows are closer than this (Origin's Duration Points).
     #[arg(long, default_value_t = 1)]
     pub min_gap: usize,
+    /// Origin's Deadtime Points: ignore every crossing within this many rows of the last kept one
+    /// (1: off). Above 1 it replaces the pairs of --min-gap, which must not be larger.
+    #[arg(long, default_value_t = 1)]
+    pub deadtime: usize,
     /// Also write the direction of each crossing (1 up, -1 down, 0 on the level without
     /// passing through), its row and its Y.
     #[arg(long)]
@@ -693,6 +697,28 @@ pub struct Average {
     pub reference_curve: Option<usize>,
     #[arg(long, value_enum, default_value_t = AverageInterp::Linear)]
     pub method: AverageInterp,
+    /// --x custom: the first X (default: the smallest X of the curves).
+    #[arg(long, allow_negative_numbers = true)]
+    pub x_min: Option<f64>,
+    /// --x custom: the last X (default: the largest X of the curves).
+    #[arg(long, allow_negative_numbers = true)]
+    pub x_max: Option<f64>,
+    /// --x same: X values closer than this are one X (default 1e-8).
+    #[arg(long)]
+    pub tolerance: Option<f64>,
+    /// Join all points into one curve instead of averaging (Origin's Method Merge).
+    #[arg(long, conflicts_with_all = ["x", "points", "reference_curve", "method", "sd", "se", "count", "min", "max", "sd2", "sd3", "x_min", "x_max", "tolerance"])]
+    pub merge: bool,
+    /// With --merge: Origin's Sort X (default ascending). Without --merge it is refused by Argos, so
+    /// the message names it (clap's `requires` would name --merge instead).
+    #[arg(long, value_enum)]
+    pub sort: Option<MergeSortArg>,
+    /// Add two standard deviations (Origin's SD times 2).
+    #[arg(long)]
+    pub sd2: bool,
+    /// Add three standard deviations (Origin's SD times 3).
+    #[arg(long)]
+    pub sd3: bool,
     /// Add the standard deviation column (Origin's Std Dev).
     #[arg(long)]
     pub sd: bool,
@@ -725,6 +751,18 @@ pub struct Intersect {
 pub struct PolygonArea {
     #[command(flatten)]
     pub target: TargetArgs,
+}
+
+#[derive(Args, Debug)]
+#[group(skip)]
+pub struct XyzTraceInterp {
+    #[command(flatten)]
+    pub target: TargetArgs,
+    #[arg(long, value_enum, default_value_t = TraceMethodArg::Linear)]
+    pub method: TraceMethodArg,
+    /// Number of points of the result.
+    #[arg(long, default_value_t = 100)]
+    pub points: usize,
 }
 
 #[derive(Args, Debug)]

@@ -85,6 +85,24 @@ pub fn level_crossings(x: &[f64], y: &[f64], level: f64, index: CrossingIndex, m
     out
 }
 
+/// Origin's Deadtime Points, as the levelcrossing page words it: the first crossing counts, and every
+/// later one within `deadtime` rows of the last counted crossing is ignored. 1 or 0 is off. The page's
+/// Duration Points must not be larger than the deadtime, so with a deadtime the pairs of `min_gap` are
+/// not used (the page's pictures keep a crossing whose partner is closer than the duration). Not
+/// measured: whether a crossing exactly `deadtime` rows on is ignored (it is here).
+pub fn after_deadtime(crossings: Vec<Crossing>, deadtime: usize) -> Vec<Crossing> {
+    if deadtime <= 1 {
+        return crossings;
+    }
+    let mut kept: Vec<Crossing> = Vec::with_capacity(crossings.len());
+    for c in crossings {
+        if kept.last().is_none_or(|last| c.row.abs_diff(last.row) > deadtime) {
+            kept.push(c);
+        }
+    }
+    kept
+}
+
 #[cfg(test)]
 mod tests {
 
@@ -104,6 +122,29 @@ mod tests {
         }
     }
     use super::*;
+
+    /// Crossing pairs 2, 6, 6 and 4 rows apart that start 24, 35 and 26 rows from each other, the
+    /// distances of the two pictures of OriginLab's levelcrossing page.
+    #[test]
+    fn duration_and_deadtime_keep_the_crossings_of_the_published_pictures() {
+        let x: Vec<f64> = (0..100).map(f64::from).collect();
+        let mut y = vec![0.0; 100];
+        // Above the level from row start + 1 to start + width: the crossings are at rows start and
+        // start + width (Left: the row before each).
+        for (start, width) in [(5, 2), (29, 6), (64, 6), (90, 4)] {
+            y[start + 1..=start + width].fill(2.0);
+        }
+        let found = |gap| level_crossings(&x, &y, 1.0, CrossingIndex::Left, gap);
+        let rows = |c: Vec<Crossing>| c.iter().map(|c| c.row).collect::<Vec<_>>();
+        assert_eq!(rows(found(1)), [6, 8, 30, 36, 65, 71, 91, 95]);
+        // duration 5: #3 to #6
+        assert_eq!(rows(found(5)), [30, 36, 65, 71]);
+        // deadtime 20 (duration 10): #1, #3, #5, #7
+        assert_eq!(rows(after_deadtime(found(1), 20)), [6, 30, 65, 91]);
+        // off, and the boundary: 2 rows on is inside a deadtime of 2
+        assert_eq!(after_deadtime(found(1), 1).len(), 8);
+        assert_eq!(rows(after_deadtime(found(1), 2)), [6, 30, 36, 65, 71, 91, 95]);
+    }
 
     fn rows(c: &[Crossing]) -> Vec<(f64, i8, usize)> {
         c.iter().map(|c| (c.x, c.direction, c.row)).collect()

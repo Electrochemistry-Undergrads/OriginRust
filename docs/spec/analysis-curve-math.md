@@ -1,4 +1,4 @@
-# Curve mathematics: Average Multiple Curves, Intersect, Polygon Area
+# Curve mathematics: Average/Merge Multiple Curves, Intersect, Polygon Area
 
 Summary: how Argos's three Analysis > Mathematics curve tools behave. **Nothing here was measured in
 Origin.** The build machine runs macOS and has no Origin; the rules come from the generally known
@@ -19,11 +19,19 @@ the chosen Y columns and the X column each one uses; the row range of the analys
 interval, or an X interval) applies to all chosen columns. All three can be run with Recalculate Auto or
 Manual (the result follows its input, replaced in place, in the same undo step as the edit).
 
-## 1. Average Multiple Curves (`avecurves`)
+## 1. Average/Merge Multiple Curves (`avecurves`)
 
 Input: two or more curves. Output, as Origin's (section 4): a new sheet `AverageResult1` with "Averaged X",
 "Averaged Y" (comment "Average of B, D", the unit of the first curve) and, when ticked, "Standard Deviation"
 (a Y-error column of the mean), "Standard Error", "Count", "Minimum" and "Maximum", all off by default.
+
+Method (T804): **Average** (below) or Merge. Merge joins the points of all curves, one curve after the other,
+into "Merged X" and "Merged Y" (comment "Merge of B, D") on a new sheet `MergeResult1`, with Sort X None,
+**Ascending** or Descending; points with the same X keep that order. A point with a missing X or Y is left out,
+as everywhere in these tools. The sheet and column names are Argos's (Origin's were not measured). OriginLab's
+published avecurves page says the Long Name and Unit of the input plots are carried over when they all share them;
+the two Merged columns therefore take a unit only when every input has the same one, else none (test
+`merged_columns_keep_a_unit_only_when_every_input_has_it`). Not measured.
 
 Choices (defaults in bold, Origin's names):
 
@@ -31,24 +39,48 @@ Choices (defaults in bold, Origin's names):
   value of every curve, sorted, over the whole range and without interpolation: at each X only the curves with a
   point there count, and X values closer than 1e-8 are one X, their mean), Common X Range (evenly spaced over the range every
   curve covers), **Full X Range** (evenly spaced from the smallest start to the largest end, each curve
-  continued along its end segments), and Argos's own: the X values of one chosen curve (counted from 1), or
+  continued along its end segments), Custom (evenly spaced from X Minimum to X Maximum, each auto, the end of the
+  full range, or typed; the curves continued as in Full X Range; T804), Follow Curve Trace (T804, below), and Argos's
+  own: the X values of one chosen curve (counted from 1), or
   `--x any` on the command line (the full range without continuation; a curve counts only where it has data).
 - Number of points of the evenly spaced choices: **Auto** (five times the mean number of points per curve,
   at most 1000), or a number.
-- Interpolation: **linear**, cubic spline, Akima spline (the same interpolators as Interpolate/Extrapolate;
+- Tolerance for Common X Values (Same as Source X, curves that do not share X): **1e-8**, an absolute
+  difference, as measured (T729, near X = 3 only). OriginLab's published help gives two other rules: the user guide
+  a relative one, |X1 - X2| / (|X1| + |X2|) < tolerance, the X-Function page abs(X1 - X2). Argos keeps the
+  absolute one (T804).
+- SD times 2 and SD times 3 columns (off; T804): two and three times the standard deviation.
+- Interpolation: **linear**, cubic spline, B-Spline (T804), Akima spline (Argos's own; the same interpolators as
+  Interpolate/Extrapolate;
   splines continue their end cubic in Full X Range and are missing outside a curve's range otherwise). The cubic
   spline is a natural spline, as Origin 2016's Spline (`interp:=1`) is (measured T729: y = x^2 on 0..5 averaged
   with 10 - x on 1..6 over the full range 0..6 in 13 points gave 4.92105263157895 at 0.5, 17.0789473684211 at 5.5
   and 19 at 6: the natural spline through the curve's own points, continued past its end by its end cubic; a
   not-a-knot spline gives 4.875 and a straight continuation 17.105). The common range gives the same values at its points,
   and y = x^3 with the same line matched to 1e-12 as well (`re-workspace/scratch/t729/cm3.out.txt`, script
-  `tools/origin-ref/curvemath-suite5.lines.txt`). Origin's B-Spline (`interp:=2`) has no Argos counterpart (Argos
-  offers Akima): for the y = x^2 case it gave 4.875 at 0.5 (exact inside the curve) and 17 at 5.5 (the curve
-  continued along a straight line). `extrap:=` was refused by Origin 2016's `avecurves` (the call returned false).
+  `tools/origin-ref/curvemath-suite5.lines.txt`). Origin's B-Spline (`interp:=2`) gave, for the y = x^2 case,
+  4.875 at 0.5 (exact inside the curve) and 17 at 5.5 (the curve continued along a straight line). Argos's B-Spline
+  is the B-Spline of Interpolate/Extrapolate with its automatic smoothing factor (analysis-tools.md 5), which
+  continues with a straight line through the two nearest points; it gives both numbers (T804). It needs four
+  different X values in each curve. Only those two values were measured for `avecurves` itself. `extrap:=` was refused by Origin 2016's `avecurves` (the call returned false).
   After a run the result sheet is the active one, so a second call with `iy:=((1,2),(3,4))` reads that sheet's
   columns; the probes name the sheet (`[Book1]Sheet1!(1,2)`).
 - Standard deviation: the sample standard deviation (divisor n - 1), missing where fewer than two curves
   contribute; the standard error is SD / sqrt(n). Mean and SD ignore curves that have no value at that X.
+
+**Follow Curve Trace** (T804, for cyclic data such as voltammograms): each curve is resampled along its own path
+at the same number of points (Number of Points, or the Auto rule above) with Trace Interpolation
+(analysis-tools.md 16: Linear, Spline or B-Spline, its cleaning of equal neighbours included), then X and Y are
+averaged point by point; SD, N, minimum and maximum are those of Y. The curves must start at corresponding
+places and run the same way round; nothing is rotated or reversed. Because of that cleaning, neighbouring points
+with the same X or the same Y become one point, so a flat start or end is shortened and a constant curve is
+refused; a note names each curve whose first or last point moved. Whether `avecurves` cleans the curves like
+this is not measured. At most 10,000,000 points can be asked for, here and for evenly spaced X. Akima is refused. Follows the published help
+("a new curve whose shape is similar to that of the input curves"); the numbers were not measured.
+
+No Extrapolation (newer versions' `extrap`) is not offered: the help offers it only for Same as Source X and
+Common X Range, where it cannot change a Common X Range result, what it does in Same as Source X is not said, and
+Origin 2016 refused the argument (T729).
 
 Special case, the usual one for repeated scans: if the curves share their X column, they are averaged row by
 row in their original order with no interpolation, and the X values may then turn back (a whole cyclic sweep
@@ -160,8 +192,9 @@ Polygon Area (`polyarea`, Area Type Mathematical Area or Absolute Area (default)
 Each item is what Origin has to be asked; Argos's current choice is stated above.
 
 1-6. Average: measured, see section 4 (Same as Source X with X values that are not shared, and the spline next to
-   a curve's end: T729). Still open: Origin's B-Spline numbers, Origin's Custom X choice and Follow Curve Trace (an X that turns
-   back is sorted, measured in T325).
+   a curve's end: T729; an X that turns back is sorted, T325). Still open: B-Spline on noisy curves, Custom's auto
+   ends, Follow Curve Trace's numbers, its Number of Points and whether it merges equal neighbours, the names of the Merge and SD times 2, 3 columns,
+   whether Merge keeps points with a missing Y, and the tolerance away from X = 3.
 7. Intersect: more or fewer than two input curves (Origin may accept a reference curve or a range of several);
    (measured T722, `re-workspace/scratch/intersect-touch`: Origin lists the points by X from the smallest up, also
    for a curve whose X falls; it leaves out a touch such as a peak on the other curve, but lists an end of a curve

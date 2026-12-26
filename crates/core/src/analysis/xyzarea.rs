@@ -26,7 +26,12 @@ pub fn default_columns(sheet: &Worksheet) -> Option<[ColumnId; 3]> {
 }
 
 /// One column's values, rows outside the range set to missing: name, units, values.
-fn read(sheet: &Worksheet, id: ColumnId, rows: RowRange) -> Result<(String, String, Vec<f64>), AnalysisError> {
+pub(super) fn read(
+    sheet: &Worksheet,
+    id: ColumnId,
+    rows: RowRange,
+    tool: &str,
+) -> Result<(String, String, Vec<f64>), AnalysisError> {
     let c = sheet.column(id).ok_or(AnalysisError::NoSuchColumn(id))?;
     let data = sheet.values_of(c).ok_or_else(|| AnalysisError::NotNumeric(c.short_name.clone()))?;
     if data.is_empty() {
@@ -39,9 +44,9 @@ fn read(sheet: &Worksheet, id: ColumnId, rows: RowRange) -> Result<(String, Stri
             (0..data.len()).map(|i| if (first..=last).contains(&i) { data[i] } else { f64::NAN }).collect()
         }
         RowRange::XBetween(..) => {
-            return Err(AnalysisError::BadOption(
-                "XYZ Surface Area has no X column to limit; choose rows with a row range".into(),
-            ));
+            return Err(AnalysisError::BadOption(format!(
+                "{tool} has no X column to limit; choose rows with a row range"
+            )));
         }
     };
     Ok((c.display_name().to_string(), c.units.clone(), data))
@@ -54,9 +59,9 @@ pub(super) fn xyz_area(sheet: &Worksheet, columns: &[ColumnId], rows: RowRange) 
     if xi == yi || xi == zi || yi == zi {
         return Err(AnalysisError::BadOption("choose three different columns for X, Y and Z".into()));
     }
-    let (xn, xu, x) = read(sheet, *xi, rows)?;
-    let (yn, yu, y) = read(sheet, *yi, rows)?;
-    let (zn, zu, z) = read(sheet, *zi, rows)?;
+    let (xn, xu, x) = read(sheet, *xi, rows, "XYZ Surface Area")?;
+    let (yn, yu, y) = read(sheet, *yi, rows, "XYZ Surface Area")?;
+    let (zn, zu, z) = read(sheet, *zi, rows, "XYZ Surface Area")?;
     let n = x.len().max(y.len()).max(z.len());
     let fill = |mut v: Vec<f64>| {
         v.resize(n, f64::NAN);

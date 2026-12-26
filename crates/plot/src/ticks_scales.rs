@@ -2,7 +2,7 @@
 //! and the percent scales). The rules were measured in Origin (graphing spec section 3.4); the
 //! limits of an automatic axis come from `argos_core::scales::auto_range`.
 
-use crate::ticks::{ResolvedAxis, clean, decimal, linear_labels, linear_major, linear_minor, scientific};
+use crate::ticks::{ResolvedAxis, clean, custom_label, decimal, linear_labels, linear_major, linear_minor, scientific};
 use argos_core::graph::{AutoRange, Axis, ScaleKind, TickFormat};
 use argos_core::scales::{self, ScaleRange};
 
@@ -75,13 +75,14 @@ fn within(v: f64, min: f64, max: f64) -> bool {
 }
 
 /// The label of a value that is not a plain tick of the linear kind: the automatic format is
-/// `auto`; fixed decimals and scientific formats apply as on any axis.
+/// `auto`; fixed decimals, scientific and custom formats apply as on any axis.
 fn label_with(axis: &Axis, v: f64, auto: impl Fn(f64) -> String) -> String {
     match axis.tick_format {
         TickFormat::Decimal(d) => decimal(v, usize::from(d.min(15))),
         TickFormat::ScientificAuto => scientific(v, None),
         TickFormat::Scientific(d) => scientific(v, Some(usize::from(d.min(15)))),
-        _ => auto(v),
+        TickFormat::Custom(code) => custom_label(code, v),
+        TickFormat::Auto | TickFormat::DateTime(_) => auto(v),
     }
 }
 
@@ -205,6 +206,33 @@ mod tests {
 
     fn resolve(kind: ScaleKind, data: (f64, f64)) -> ResolvedAxis {
         crate::ticks::resolve_axis(&axis_of(kind), Some(data))
+    }
+
+    #[test]
+    fn every_scale_writes_a_custom_format() {
+        use ScaleKind::*;
+        let code = argos_core::format::FormatCode::new("*3 \"V\"").unwrap();
+        for kind in [
+            Linear,
+            Log10,
+            Ln,
+            Log2,
+            Reciprocal,
+            OffsetReciprocal,
+            Probability,
+            Probit,
+            Logit,
+            Weibull,
+            CustomFormula,
+            Discrete,
+        ] {
+            let mut a = axis_of(kind);
+            a.tick_format = TickFormat::Custom(code);
+            let r = crate::ticks::resolve_axis(&a, Some((1.5, 90.0)));
+            assert!(!r.labels.is_empty(), "{kind:?}");
+            // A discrete axis without its categories has ordinary numbers too.
+            assert!(r.labels.iter().all(|l| l.ends_with(" V")), "{kind:?}: {:?}", r.labels);
+        }
     }
 
     #[test]

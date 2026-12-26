@@ -11,6 +11,8 @@ Before, only digit codes (`.2`, `*3`, `S.2`, `E*3`) were kept on import and `tex
 ## Origin facts
 
 - OriginLab's published page "Custom Numeric Formats" (labtalk/ref/origin-formats) with one worked result per code.
+- Degree letters `D[<space>]M[S][F][n]`: labtalk/guide/numeric-string-conversion, four results. Its letters and the
+  `DMF` of the formats page do not agree; `DMF` alone keeps the seconds of the formats page.
 - Date and time letters: labtalk/ref/date-and-time-format-specifiers.
 - Origin's measured numbers (suite `expr_text`): `##`, `#.##`, `S*3`, `S.2`, `E.2`, `*0`, `*16`, `.15`, `%`, `0.00`,
   `abc`.
@@ -19,9 +21,11 @@ Before, only digit codes (`.2`, `*3`, `S.2`, `E*3`) were kept on import and `tex
 
 - `crates/expr/src/numfmt/tests.rs`: every example of the page. One differs: the page prints 26 seconds for a time that
   is 18:04:36.58 (Argos writes 37, and `:36:58` with `##`). The page's raised exponents are plain characters in its text
-  copy. The fractions are compared with Python's `Fraction.limit_denominator` on 40 random values.
+  copy. The four degree results of the conversion guide are a test too. The fractions are compared with Python's `Fraction.limit_denominator` on 40 random values.
 - `expr_text`: the cases that waited for custom formats now pass. Left as known: `.15` (some 17th digits) and `D*3`
   (Origin writes a control character).
+- A custom format on every axis scale, percentages rounded on the decimal number, powers near a whole power, the Excel
+  export and the other readers of a format: one test each.
 - Save and load of `.argos`, a made column record of the import, an SVG with tick labels in pi and percent, two UI tests,
   an MCP formula. Pictures of a sheet and a graph in the app.
 
@@ -32,6 +36,9 @@ Before, only digit codes (`.2`, `*3`, `S.2`, `E*3`) were kept on import and `tex
 - Axis dialog, Tick Labels: Display > Custom. An unreadable string shows why and the last good format stays.
 - `text()` and `format()` take every form. Formulas are how the CLI and MCP use them; neither sets column or axis
   formats.
+- A `D` format counts as a date for the stability study, the straight line's value label, the Rise Time gadget and the
+  window of Reduce by Group. Format Cells shows an imported cell's format as `Custom: ...`.
+- Excel export writes dates and the simple forms as Excel number formats and names the columns it cannot write so.
 - The project stores the string. An `.opju` column keeps its custom format; an unreadable one gives General and a
   warning. An older Argos build cannot open a project that uses a custom format.
 - The number writers (rounding, scientific, engineering) moved from `argos-core` to `crates/expr/src/digits.rs`, so

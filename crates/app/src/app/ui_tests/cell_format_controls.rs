@@ -4,7 +4,7 @@
 use super::*;
 use argos_core::ColumnData;
 use argos_core::cellformat::{CellFormat, Ellipsis, FormatTarget, HAlign};
-use argos_core::format::NumberFormat;
+use argos_core::format::{FormatCode, NumberFormat};
 
 fn start_book(tag: &str) -> Harness<'static, ArgosApp> {
     let mut h = start(vec![data_file(tag)]);
@@ -310,4 +310,23 @@ fn text_runs_on_from_a_frozen_column_into_a_selected_one() {
     click_text(&mut h, "C(Y1)");
     settle(&mut h);
     assert_runs_on(&h, [false, true], "frozen, the neighbour's column selected");
+}
+
+#[test]
+fn a_cells_custom_format_is_shown_as_custom_and_can_be_replaced() {
+    let mut h = start_book("cfmt-custom");
+    let code = FormatCode::new("*3 \"V\"").unwrap();
+    format_b(&mut h, CellFormat { number: Some(NumberFormat::Custom(code)), ..Default::default() });
+    click_text(&mut h, "6.5");
+    open_from_cell(&mut h, "4.50 V");
+    let shown = painted(&h);
+    assert!(shown.iter().any(|t| t == "Custom: *3 \"V\""), "{shown:?}");
+    assert!(!shown.iter().any(|t| t == "Default Decimal Digits"), "{shown:?}");
+    // The first entry of the list was shown before; now picking it takes the custom format away.
+    h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Display").click();
+    settle(&mut h);
+    click(&mut h, "Decimal:1000");
+    click(&mut h, "OK");
+    let b = sheet(&h).column_by_name("B").unwrap().id;
+    assert_eq!(sheet(&h).cell_format_at(b, 1).number, Some(NumberFormat::General));
 }

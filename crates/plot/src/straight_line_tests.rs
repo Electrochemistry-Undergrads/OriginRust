@@ -284,3 +284,16 @@ fn lines_are_drawn_in_the_svg_export() {
     let svg = render_svg(&p, g).unwrap();
     assert!(svg.contains(">4.0<"), "{svg}");
 }
+
+#[test]
+fn a_custom_date_format_of_the_axis_dates_the_value() {
+    let (mut p, g) = graph();
+    let axis = &mut p.graph_mut(g).unwrap().layers[0].x_axis;
+    let start = argos_core::datetime::date_value(2025, 1, 15).unwrap();
+    axis.min = Some(start - 10.0);
+    axis.max = Some(start + 10.0);
+    axis.tick_format = TickFormat::Custom(argos_core::format::FormatCode::new("Dyyyy-MM-dd").unwrap());
+    let resolved = ticks::resolve_axis(axis, None);
+    let label = straight_line::value_text(&StraightLine::new(true, start), axis, &resolved);
+    assert_eq!(label, "2025-01-15");
+}

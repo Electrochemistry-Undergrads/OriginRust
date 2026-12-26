@@ -203,6 +203,15 @@ impl NumberFormat {
         }
     }
 
+    /// True when the number is shown as a calendar date: the Date and date-time formats and a custom `D` format.
+    pub fn is_calendar_date(&self) -> bool {
+        match self {
+            NumberFormat::Date(_) | NumberFormat::DateTime(..) => true,
+            NumberFormat::Custom(code) => code.is_date_time() && code.as_str().contains('D'),
+            _ => false,
+        }
+    }
+
     /// True for the date, time and date-time formats.
     pub fn is_date_time(&self) -> bool {
         match self {

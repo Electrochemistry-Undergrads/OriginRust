@@ -594,6 +594,8 @@ Origin's `ifelse(c,"a","b")` and `c ? "a" : "b"` came out empty in the probe (a 
 One reader and writer (`crates/expr/src/numfmt.rs`) serves `text()`, `format()`, Column Properties' Custom Display,
 the Custom format of axis tick labels and the import of `.opju` columns. The forms and results are those of
 OriginLab's published page "Custom Numeric Formats" (labtalk/ref/origin-formats); every example of that page is a test.
+The degree letters `D[<space>]M[S][F][n]` and their four results are those of "Converting Numeric to String"
+(labtalk/guide/numeric-string-conversion).
 
 | Form | Meaning | Example |
 |---|---|---|
@@ -611,7 +613,7 @@ OriginLab's published page "Custom Numeric Formats" (labtalk/ref/origin-formats)
 | `* "pi"`, `#/4 "pi"`, `#/# "pi"` | decimal or fraction of pi | `0.31831π`, `π/4`, `π/3` |
 | `-`, `+` in front | long minus sign, plus sign | `+.2` gives `+71.46` |
 | `"$".2`, `*3 "km"` | quoted text before or after | `$71.46`, `71.5 km` |
-| `DMS`, `DMF` | degrees, minutes, seconds, with or without marks | `42°19'30"` |
+| `D[ ]M[S][F][n]` | degrees, minutes, and with `S` seconds; a blank spaces the parts, `F` drops the marks, `n` decimals of the last part | `D MS` gives `37° 20' 33"`, `DMF1` gives `37 20.6` |
 | `D MDn [EW NS EWB NSB]`, `Dn EW`, `Dn NS` | degrees and decimal minutes, decimal degrees | `N 42° 19.506`, `72.641° W` |
 | `D0`..`D19`, `T0`..`T16`, `D<format>`, `T<format>` | built-in and custom date and time | `D2` gives `Oct 6` |
 | `CM0`..`CM2`, `CD0`..`CD2` | month and weekday names of a number | `CD0` of 6 is `Sat` |
@@ -621,12 +623,24 @@ A string has at most 64 characters. A column shows `*n` and `.n` as its Signific
 displays do; `text()` keeps its own measured rules for them. Column Properties and the axis dialog refuse a string
 that is none of these and say why. `text()` writes such a string itself (`text(1,"abc")` is `abc`, `0.00` is `0.00`;
 measured), `%` alone reads as the empty code, and `*0` or `*16` give up to five decimals or six digits in
-scientific form (measured). A formula string cannot hold a quote: write `"*3 " + char(34) + "km" + char(34)`.
+scientific form (measured). `DM` and what follows are degrees; `DMM-dd-yyyy` and `DM-d` stay dates. `.n,` keeps its
+separators in `text()` also where `.n` there turns to the `E` form. `#%` and the other percentages round the decimal
+number (0.285 is 29%), not its binary product with 100. A `2.n` or `L.n` mantissa is at least 1 at the places shown.
+
+The other users of a format: the value label of a straight line, the Rise Time gadget, the stability study
+and Data Manipulation > Reduce by Group take a `D` format for a date. Format Cells shows an imported cell's custom format as `Custom: ...`.
+Excel export writes a date or time format as `yyyy-mm-dd hh:mm:ss` or `[hh]:mm:ss`, `.n`, `.n,`, `#%`, `#.0%`, `S.n`,
+`###` and quoted text as Excel number formats, and the rest as plain numbers; the export names each column.
+
+A formula string cannot hold a quote: write `"*3 " + char(34) + "km" + char(34)`.
 
 Differences from the measured numbers, kept as known cases: `.15` writes a few 17th digits differently, and
 `D*3` gives a control character in Origin (Argos writes the string).
 
-Not measured (Argos's choices): `##+##` pads the part before the sign to the number of `#` (42 is `00+42`);
+Not measured (Argos's choices): `DMF` alone has seconds (one page prints `42 19 30` for it, while the letters of the
+other page would give no seconds, as `DMF1` = `37 20.6` has none), and the forms neither page prints (`DM`, `DM1`,
+`DMS2`, `D MSF`); the `#` forms hold the value in 32 bits in `text()` (measured there), while a column and a tick label
+show the whole number; `.n,` of a large number in `text()`; `##+##` pads the part before the sign to the number of `#` (42 is `00+42`);
 a fraction with no rest drops it and a whole part of 0 is left out (`-1/4`); a `pi` fraction is not reduced
 (`4π/4`) and a factor of 1 is left out; `* "pi"` of pi is `π`; the rounding of the geographic forms; `%x` of a
 negative or too large number (two's complement, held in 32 bits); `.n?,` (column alignment) is refused; typing

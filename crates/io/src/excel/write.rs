@@ -6,8 +6,9 @@ use super::{EMPTY_LABEL, dates};
 use crate::error::IoError;
 use crate::save::write_atomically;
 use argos_core::cellformat::LabelKind;
-use argos_core::format::NumberFormat;
+use argos_core::format::{FormatCode, NumberFormat};
 use argos_core::{Column, ColumnData, Workbook, Worksheet};
+use argos_expr::numfmt;
 use rust_xlsxwriter::{Format, Workbook as XlsxBook};
 use std::path::{Path, PathBuf};
 
@@ -212,6 +213,7 @@ fn write_sheet(
     let mut notes = Notes::default();
     for (c, col) in cols.iter().enumerate() {
         let (format, width) = column_format(col);
+        warnings.extend(custom_note(col).map(|note| format!("sheet '{}', {note}", sheet.name)));
         if let Some(w) = width {
             target.set_column_width(c as u16, w).map_err(err)?;
         }
@@ -249,6 +251,12 @@ fn write_sheet(
             sheet.name, notes.early_dates
         ));
     }
+    if notes.custom_cells > 0 {
+        warnings.push(format!(
+            "sheet '{}': the custom format of {} cells is not an Excel number format; they are written plain",
+            sheet.name, notes.custom_cells
+        ));
+    }
     if notes.clipped > 0 {
         warnings.push(format!("sheet '{}': {} texts longer than 32767 characters were cut", sheet.name, notes.clipped));
     }
@@ -271,6 +279,7 @@ struct Notes {
     infinite: usize,
     early_dates: usize,
     clipped: usize,
+    custom_cells: usize,
 }
 
 fn clip(text: &str) -> &str {
@@ -298,8 +307,42 @@ fn column_format(col: &Column) -> (Option<Format>, Option<f64>) {
         NumberFormat::Scientific(n) => (num(format!("{}E+00", decimals(n))), None),
         // T317: up to five decimals of the mantissa, trailing zeros dropped.
         NumberFormat::ScientificAuto => (num("0.#####E+00".to_string()), None),
+        // A custom date or time is written with one full code; other forms where Excel has them.
+        NumberFormat::Custom(code) if code.is_date_time() => {
+            let code = if is_date(col.format, col) { "yyyy-mm-dd hh:mm:ss" } else { "[hh]:mm:ss" };
+            (num(code.to_string()), Some(22.0))
+        }
+        NumberFormat::Custom(code) => (excel_code(code).and_then(num), None),
         _ => (None, None),
     }
+}
+
+fn excel_code(code: FormatCode) -> Option<String> {
+    numfmt::parse(code.as_str()).ok().and_then(|f| f.excel_code())
+}
+
+/// Whether the column's numbers are written as Excel date serials. A custom time format counts only when the
+/// column holds Julian days; smaller numbers are times of day or durations, which Excel counts the same way.
+fn is_date(format: NumberFormat, col: &Column) -> bool {
+    format.is_calendar_date()
+        || (format.is_date_time() && matches!(format, NumberFormat::Custom(_)) && max_abs(col) >= 2e6)
+}
+
+/// What the file does not say of a column's custom format.
+fn custom_note(col: &Column) -> Option<String> {
+    let NumberFormat::Custom(code) = col.format else { return None };
+    let written = match column_format(col).0 {
+        _ if code.is_date_time() => {
+            if is_date(col.format, col) {
+                "written as yyyy-mm-dd hh:mm:ss"
+            } else {
+                "written as [hh]:mm:ss"
+            }
+        }
+        None => "not written: Excel has no such number format, and the numbers are plain",
+        Some(_) => return None,
+    };
+    Some(format!("column '{}': the custom format '{}' is {written}", col.short_name, code.as_str()))
 }
 
 fn decimals(n: u8) -> String {
@@ -319,7 +362,7 @@ fn write_column(
     formats: &formats::Formats<'_>,
     notes: &mut Notes,
 ) -> Result<(), rust_xlsxwriter::XlsxError> {
-    let is_date = matches!(col.format, NumberFormat::Date(_) | NumberFormat::DateTime(..));
+    let dated = is_date(col.format, col);
     let mut put_number = |target: &mut rust_xlsxwriter::Worksheet, row: usize, x: f64| {
         if x.is_nan() {
             return Ok(());
@@ -332,11 +375,15 @@ fn write_column(
         let own = formats.data_style(col.id, row).own_number(col, row).map(|n| {
             let mut as_column = col.clone();
             as_column.format = n;
-            (n, column_format(&as_column).0.unwrap_or_default())
+            let code = column_format(&as_column).0;
+            if code.is_none() && matches!(n, NumberFormat::Custom(_)) {
+                notes.custom_cells += 1;
+            }
+            (is_date(n, &as_column), code.unwrap_or_default())
         });
         let (is_date, format) = match &own {
-            Some((n, f)) => (matches!(n, NumberFormat::Date(_) | NumberFormat::DateTime(..)), Some(f)),
-            None => (is_date, format),
+            Some((dated, f)) => (*dated, Some(f)),
+            None => (dated, format),
         };
         let (value, format) = if is_date {
             match dates::serial_from_date(x) {

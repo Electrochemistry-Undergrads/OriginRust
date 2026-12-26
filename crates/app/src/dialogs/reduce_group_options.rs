@@ -77,7 +77,7 @@ impl GroupOptions {
         let (lo, hi) = self.points_in(RowRange::All).map_or((0.0, 1.0), |(_, range)| range);
         self.x_kind = match x.map(|c| c.format) {
             Some(NumberFormat::Time(t)) if !t.is_elapsed() && lo >= 0.0 && hi < 1.0 => XKind::Time,
-            Some(NumberFormat::Date(_) | NumberFormat::DateTime(..)) => XKind::DateTime,
+            Some(f) if f.is_calendar_date() => XKind::DateTime,
             _ => XKind::Number,
         };
     }

@@ -196,3 +196,92 @@ fn the_closest_fraction() {
         assert_eq!(gcd_free_best(x, max), (n, d), "{x} {max}");
     }
 }
+
+/// The degree forms of OriginLab's "Converting Numeric to String" (`D[<space>]M[S][F][n]`).
+#[test]
+fn degrees_minutes_and_seconds_by_their_letters() {
+    for (code, want) in [
+        ("DMS", "37°20'33\""),
+        ("D MS", "37° 20' 33\""),
+        ("DMSF", "37 20 33"),
+        ("DMF1", "37 20.6"),
+        // Argos's reading of the pattern for the forms the page does not print.
+        ("DM", "37°21'"),
+        ("D M", "37° 21'"),
+        ("DM1", "37°20.6'"),
+        ("DMS2", "37°20'33.18\""),
+        ("D MSF", "37 20 33"),
+        ("DMF", "37 20 33"),
+    ] {
+        assert_eq!(show(code, 37.34255), want, "{code}");
+        assert!(!parse(code).unwrap().is_date_time(), "{code}");
+    }
+    assert_eq!(show("DMS", -0.5), "-0°30'00\"");
+    // The second M makes a date.
+    for code in ["DMM-dd-yyyy", "DMM", "DM-d", "DMs"] {
+        assert!(parse(code).unwrap().is_date_time(), "{code}");
+    }
+}
+
+#[test]
+fn a_power_has_a_mantissa_from_one_when_its_places_tell() {
+    assert_eq!(show("2.10", 4_294_967_295.0), "1.9999999995×2³¹");
+    assert_eq!(show("2.10", 2_147_483_647.0), "1.9999999991×2³⁰");
+    assert_eq!(show("L.10", 2.718_281_827_9), "2.7182818279×e⁰");
+    assert_eq!(show("2.2", 4_294_967_295.0), "1×2³²");
+    assert_eq!(show("L.2", std::f64::consts::E), "1.00×e¹");
+    assert_eq!(show("2.3", 5e-324), "1×2⁻¹⁰⁷⁴");
+}
+
+#[test]
+fn percent_rounds_the_decimal_not_the_binary_product() {
+    for (code, v, want) in [
+        ("#%", 0.285, "29%"),
+        ("#%", 0.145, "15%"),
+        ("#%", 0.575, "58%"),
+        ("#%", -0.285, "-29%"),
+        ("#.000000%", -99_456_344.284_142_21, "-9945634428.414221%"),
+        ("#.0%", 5e-7, "0.0%"),
+        ("#%", 12.0, "1200%"),
+    ] {
+        assert_eq!(show(code, v), want, "{code} of {v}");
+    }
+}
+
+#[test]
+fn text_keeps_the_separators_of_large_numbers() {
+    let text = |v: f64| parse(".2,").unwrap().format(v, Rules::Text);
+    assert_eq!(text(12_345_678.9), "12,345,678.90");
+    assert_eq!(text(-1_234_567.0), "-1,234,567.00");
+    assert_eq!(text(12345.6789), "12,345.68");
+}
+
+#[test]
+fn only_text_holds_a_whole_number_in_32_bits() {
+    let text = |code: &str, v: f64| parse(code).unwrap().format(v, Rules::Text);
+    assert_eq!(show("##", 3e9), "3000000000");
+    assert_eq!(show("##+##", -3e9), "-30000000+00");
+    assert_eq!(show("#2", 1e20), "100000000000000000000");
+    assert_eq!(show("##", 2.5), "03");
+    assert_eq!(text("##", 1e15), "2147483647");
+}
+
+#[test]
+fn the_excel_forms() {
+    let code = |c: &str| parse(c).unwrap().excel_code();
+    for (c, want) in [
+        (".2", "0.00"),
+        (".0,", "#,##0"),
+        ("#.0%", "0.0%"),
+        ("#%", "0%"),
+        ("S.3", "0.000E+00"),
+        ("###", "000"),
+        ("*3 \"km\"", ""),
+        ("\"$\".2", "\"$\"0.00"),
+        ("+.1", "+0.0;-0.0;0.0"),
+        ("#.##%", ""),
+        ("# #/8", ""),
+    ] {
+        assert_eq!(code(c).unwrap_or_default(), want, "{c}");
+    }
+}

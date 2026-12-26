@@ -1322,3 +1322,29 @@ fn sheet_names_are_cut_by_utf16_units_and_compared_by_unicode_case() {
     assert_eq!(names, out.sheet_names);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn custom_formats_are_written_as_excel_has_them_and_the_rest_is_said() {
+    use argos_core::format::FormatCode;
+    let dir = temp("custom");
+    let day = datetime::date_value(2022, 10, 6).unwrap() + 0.75;
+    let cols: Vec<Column> =
+        [("A", "Dyyyy-MM-dd", day), ("B", "#.0%", 0.021), ("C", ".2,", 1234.5), ("D", "# #/8", 1.5)]
+            .into_iter()
+            .enumerate()
+            .map(|(i, (name, code, v))| {
+                let mut c = column(i as u64 + 1, name, Designation::Y, ColumnData::numeric(vec![v]));
+                c.format = NumberFormat::Custom(FormatCode::new(code).unwrap());
+                c
+            })
+            .collect();
+    let out = write_xlsx(&[&sheet("S", cols)], &dir.join("c.xlsx"), &ExcelExportOptions::default()).unwrap();
+    let back = &read_workbook(&out.path, &ExcelOptions::default()).unwrap().workbook.sheets[0];
+    // The date arrives as a date, not as the bare Julian day.
+    assert!(matches!(back.columns[0].format, NumberFormat::DateTime(..)), "{:?}", back.columns[0].format);
+    assert!((numbers(&back.columns[0])[0] - day).abs() < 1e-8);
+    let said = out.warnings.join("\n");
+    assert!(said.contains("column 'A'") && said.contains("column 'D'"), "{said}");
+    assert!(!said.contains("column 'B'") && !said.contains("column 'C'"), "{said}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

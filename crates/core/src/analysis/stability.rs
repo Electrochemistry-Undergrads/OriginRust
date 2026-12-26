@@ -101,7 +101,7 @@ pub(super) fn run(
     let mut labels: Vec<String> = Vec::new();
     let mut points: Vec<(usize, f64, f64)> = Vec::new();
     // Dates: every batch ages from its own first date, also when the response of that row is missing or masked.
-    let dates = matches!(tc.format, NumberFormat::Date(_) | NumberFormat::DateTime(..));
+    let dates = tc.format.is_calendar_date();
     let mut first_dates: HashMap<String, f64> = HashMap::new();
     for r in first..=last {
         let Some(&t) = ts.get(r).filter(|t| t.is_finite()) else { continue };
@@ -481,6 +481,19 @@ mod tests {
                 assert!(x.numeric().unwrap().iter().all(|v| *v >= start && *v < start + 800.0), "{x:?}");
             }
         }
+    }
+
+    #[test]
+    fn a_custom_date_format_is_a_date_column() {
+        let start = crate::datetime::date_value(2025, 1, 15).unwrap();
+        let custom = NumberFormat::Custom(crate::format::FormatCode::new("Dyyyy-MM-dd").unwrap());
+        assert!(custom.is_calendar_date());
+        for code in ["THH:mm", "T0", ".2", "DMS"] {
+            assert!(!NumberFormat::Custom(crate::format::FormatCode::new(code).unwrap()).is_calendar_date(), "{code}");
+        }
+        let (mut p, [d, _, y, b]) = dated(&[start], custom);
+        let t = p.analyze(&request(vec![d, y, b], BOTH)).unwrap().table.unwrap();
+        assert_eq!(t.rows[0].1[4], start);
     }
 
     #[test]

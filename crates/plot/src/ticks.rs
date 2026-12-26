@@ -1006,7 +1006,7 @@ pub(crate) fn linear_labels(axis: &Axis, major: &[f64], step: f64) -> Vec<String
 
 /// A tick label in a custom format: the minus sign of the other labels, and raised exponents in
 /// the label's own markup, which every font can draw.
-fn custom_label(code: FormatCode, v: f64) -> String {
+pub(crate) fn custom_label(code: FormatCode, v: f64) -> String {
     const RAISED: &str = "⁰¹²³⁴⁵⁶⁷⁸⁹";
     let mut text = code.format(v);
     if let Some(rest) = text.strip_prefix('-') {

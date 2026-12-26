@@ -87,8 +87,12 @@ enum Kind {
     },
     PiDecimal,
     PiFraction(Denominator),
+    /// `D[ ]M[S][F][n]`: degrees and minutes, with seconds (`S`), without marks (`F`), `n` decimals of the last part.
     Dms {
         marks: bool,
+        spaced: bool,
+        seconds: bool,
+        places: u32,
     },
     DegreeMinutes {
         places: u32,
@@ -333,10 +337,8 @@ fn geographic(s: &str) -> Option<Kind> {
             _ => None,
         }
     };
-    match s {
-        "DMS" => return Some(Kind::Dms { marks: true }),
-        "DMF" => return Some(Kind::Dms { marks: false }),
-        _ => {}
+    if let Some(kind) = sexagesimal(s) {
+        return Some(kind);
     }
     if let Some(rest) = s.strip_prefix("D MD") {
         let (n, letters) = rest.split_once(' ').map_or((rest, None), |(a, b)| (a, Some(b.trim_start())));
@@ -349,6 +351,21 @@ fn geographic(s: &str) -> Option<Kind> {
     }
     let (n, letters) = s.strip_prefix('D')?.split_once(' ')?;
     Some(Kind::DecimalDegrees { places: count(n, 15)?, hemisphere: hemisphere(letters.trim_start())? })
+}
+
+/// `D[<space>]M[S][F][n]` of OriginLab's "Converting Numeric to String". It comes before the date forms: `DM` and
+/// what follows are degrees, while `DMM`, `DM-d` and so on stay dates.
+fn sexagesimal(s: &str) -> Option<Kind> {
+    let rest = s.strip_prefix('D')?;
+    let (rest, spaced) = rest.strip_prefix(' ').map_or((rest, false), |r| (r, true));
+    let rest = rest.strip_prefix('M')?;
+    let (rest, seconds) = rest.strip_prefix('S').map_or((rest, false), |r| (r, true));
+    let (rest, plain) = rest.strip_prefix('F').map_or((rest, false), |r| (r, true));
+    let places = if rest.is_empty() { 0 } else { count(rest, 9).filter(|_| rest.len() == 1)? };
+    // `DMF` alone has its seconds (the page "Custom Numeric Formats" prints 42 19 30); with a digit and without
+    // `S` there are none (`DMF1` of the other page is 37 20.6).
+    let seconds = seconds || (plain && rest.is_empty());
+    Some(Kind::Dms { marks: !plain, spaced, seconds, places: places as u32 })
 }
 
 fn date_kind(rest: &str, list: &[&'static str], head: &str) -> Result<Kind, String> {
@@ -431,21 +448,43 @@ fn power(v: f64, base: f64, places: usize, trim: bool, name: &str) -> String {
         return "0".into();
     }
     let a = v.abs();
-    let log = if base == 2.0 { a.log2() } else { a.ln() };
-    // A value that is a power of the base up to the rounding of the logarithm counts as one.
-    let mut e = if (log - log.round()).abs() < 1e-9 { log.round() } else { log.floor() } as i32;
-    // Scaled in two steps so that the power itself stays finite.
-    let mut mantissa = a / base.powi(e / 2) / base.powi(e - e / 2);
+    let (mut e, mut mantissa) = if base == 2.0 {
+        binary_parts(a)
+    } else {
+        // A value that is a power of the base up to the rounding of the logarithm counts as one.
+        let log = a.ln();
+        let e = if (log - log.round()).abs() < 1e-9 { log.round() } else { log.floor() } as i32;
+        // Scaled in two steps so that the power itself stays finite.
+        (e, a / base.powi(e / 2) / base.powi(e - e / 2))
+    };
     let mut text = digits::fixed_shortest_half_up(mantissa, places);
-    if base == 2.0 && text.parse::<f64>().is_ok_and(|m| m >= 2.0) {
-        e += 1;
-        mantissa /= 2.0;
+    let shown = text.parse::<f64>().unwrap_or(1.0);
+    // The asked places may show that the value is below the power after all, or round up to the next power of 2.
+    let step = if shown < 1.0 {
+        -1
+    } else if base == 2.0 && shown >= 2.0 {
+        1
+    } else {
+        0
+    };
+    if step != 0 {
+        e += step;
+        mantissa = if step < 0 { mantissa * base } else { mantissa / base };
         text = digits::fixed_shortest_half_up(mantissa, places);
     }
     if trim {
         text = trim_number(&text);
     }
     format!("{}{text}×{name}{}", if v < 0.0 { "-" } else { "" }, superscript(e))
+}
+
+/// The exponent and the mantissa (from 1 to below 2) of a positive finite number, exactly, from its bits.
+fn binary_parts(a: f64) -> (i32, f64) {
+    // A subnormal number is scaled up first.
+    let (a, shift) = if a < f64::MIN_POSITIVE { (a * 2f64.powi(64), 64) } else { (a, 0) };
+    let bits = a.to_bits();
+    let e = ((bits >> 52) & 0x7ff) as i32 - 1023 - shift;
+    (e, f64::from_bits((bits & ((1 << 52) - 1)) | (1023 << 52)))
 }
 
 fn gcd_free_best(x: f64, max: u64) -> (u64, u64) {
@@ -509,6 +548,24 @@ impl CustomFormat {
         matches!(self.kind, Kind::DateTime(_) | Kind::DateLetter(_))
     }
 
+    /// The Excel number format that shows a number as this format does; `None` where Excel's format codes have
+    /// no such form (and for dates, which Excel counts differently).
+    pub fn excel_code(&self) -> Option<String> {
+        let decimals = |n: usize| if n == 0 { String::new() } else { format!(".{}", "0".repeat(n)) };
+        let number = match &self.kind {
+            Kind::Decimal { places, trim: false, group } => {
+                format!("{}{}", if *group { "#,##0" } else { "0" }, decimals(*places))
+            }
+            Kind::Percent { places, trim } if !trim || *places == 0 => format!("0{}%", decimals(*places)),
+            Kind::Scientific { places, coefficient: false } => format!("0{}E+00", decimals(*places)),
+            Kind::Integer(width) => "0".repeat((*width).max(1)),
+            _ => return None,
+        };
+        let quoted = |s: &str| if s.is_empty() { String::new() } else { format!("\"{s}\"") };
+        let code = format!("{}{number}{}", quoted(&self.prefix), quoted(&self.suffix));
+        Some(if self.plus { format!("+{code};-{code};{code}") } else { code })
+    }
+
     /// The text of one value; a missing value is `--`.
     pub fn format(&self, v: f64, rules: Rules) -> String {
         if v.is_nan() {
@@ -535,8 +592,12 @@ impl CustomFormat {
     fn number(&self, v: f64, rules: Rules) -> String {
         let a = v.abs();
         let sign = |zero: bool| if v < 0.0 && !zero { "-" } else { "" };
-        // Whole numbers of the `#` forms: halves away from zero, held in 32 bits (measured).
-        let whole = a.round().min(f64::from(i32::MAX)) as u64;
+        // The digits of the whole number of the `#` forms, halves away from zero. `text()` holds it in 32 bits
+        // (measured); a column or a tick label shows the number itself.
+        let whole = || match rules {
+            Rules::Text => format!("{}", a.round().min(f64::from(i32::MAX))),
+            Rules::Display => digits::fixed_shortest_half_up(a, 0),
+        };
         match &self.kind {
             Kind::General => match rules {
                 Rules::Display => digits::format_general(v, 9),
@@ -554,6 +615,10 @@ impl CustomFormat {
                     Rules::Display => digits::fixed_shortest_half_up(v, *places),
                     Rules::Text => crate::text::format_number(v, &format!(".{places}")),
                 };
+                // Separators are asked for where `text()`'s own `.n` would switch to the E form.
+                if *group && a >= 1.0 && s.contains('E') {
+                    s = digits::fixed_shortest_half_up(v, *places);
+                }
                 if *trim {
                     s = trim_number(&s);
                 }
@@ -579,18 +644,22 @@ impl CustomFormat {
             },
             Kind::Power2(places) => power(v, 2.0, *places, true, "2"),
             Kind::PowerE(places) => power(v, std::f64::consts::E, *places, false, "e"),
-            Kind::Integer(width) => format!("{}{whole:0width$}", sign(whole == 0)),
+            Kind::Integer(width) => {
+                let whole = whole();
+                format!("{}{whole:0>width$}", sign(whole == "0"))
+            }
             Kind::Split { before, after, separator, tail } => {
-                let unit = 10u64.pow(*after);
+                let whole = whole();
                 let after = *after as usize;
-                format!("{}{:0before$}{separator}{:0after$}{tail}", sign(whole == 0), whole / unit, whole % unit)
+                let padded = format!("{whole:0>after$}");
+                let (left, right) = padded.split_at(padded.len() - after);
+                format!("{}{left:0>before$}{separator}{right}{tail}", sign(whole == "0"))
             }
             Kind::Percent { places, trim } => {
-                let p = a * 100.0;
-                if !p.is_finite() {
+                if !(a * 100.0).is_finite() {
                     return digits::format_general(v, 9);
                 }
-                let mut s = digits::fixed_shortest_half_up(p, *places);
+                let mut s = digits::percent_half_up(a, *places);
                 if *trim {
                     s = trim_number(&s);
                 }
@@ -636,11 +705,23 @@ impl CustomFormat {
                 let d_text = if d == 1 { String::new() } else { format!("/{d}") };
                 format!("{}{n_text}π{d_text}", sign(false))
             }
-            Kind::Dms { marks } => {
-                let (deg, seconds) = degrees(a, 3600);
-                let (m, s) = (seconds / 60, seconds % 60);
-                let sign = sign(deg == "0" && seconds == 0);
-                if *marks { format!("{sign}{deg}°{m:02}'{s:02}\"") } else { format!("{sign}{deg} {m:02} {s:02}") }
+            Kind::Dms { marks, spaced, seconds, places } => {
+                let unit = 10u64.pow(*places);
+                let (deg, parts) = degrees(a, if *seconds { 3600 * unit } else { 60 * unit });
+                // The last part, minutes or seconds, with its decimals.
+                let last = |n: u64| match *places as usize {
+                    0 => format!("{n:02}"),
+                    w => format!("{:02}.{:0w$}", n / unit, n % unit),
+                };
+                let sign = sign(deg == "0" && parts == 0);
+                let gap = if *spaced || !*marks { " " } else { "" };
+                let (d_mark, m_mark, s_mark) = if *marks { ("°", "'", "\"") } else { ("", "", "") };
+                if *seconds {
+                    let (m, s) = (parts / (60 * unit), last(parts % (60 * unit)));
+                    format!("{sign}{deg}{d_mark}{gap}{m:02}{m_mark}{gap}{s}{s_mark}")
+                } else {
+                    format!("{sign}{deg}{d_mark}{gap}{}{m_mark}", last(parts))
+                }
             }
             Kind::DegreeMinutes { places, hemisphere } => {
                 let unit = 10u64.pow(*places);

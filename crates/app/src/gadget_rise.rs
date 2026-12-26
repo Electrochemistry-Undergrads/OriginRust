@@ -139,6 +139,7 @@ pub fn date_format(project: &Project, graph: WindowId, layer: usize, plot: usize
         NumberFormat::Time(t) => {
             Some(NumberFormat::Time(if t.is_elapsed() { TimePattern::ElapsedDhmsMicro } else { TimePattern::HmsMs }))
         }
+        f if f.is_calendar_date() => Some(NumberFormat::DateTime(DatePattern::Iso, TimePattern::HmsMs)),
         _ => None,
     }
 }

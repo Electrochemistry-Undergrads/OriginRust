@@ -105,6 +105,17 @@ fn half_up_plain(plain: &str, decimals: usize) -> String {
     text
 }
 
+/// 100 times `x` (finite, not negative) with `decimals` digits after the point, ties up. The point of the shortest
+/// decimal moves by two places: the product as a double would turn 0.285 into 28.499999999999996.
+pub fn percent_half_up(x: f64, decimals: usize) -> String {
+    let plain = format!("{x}");
+    let (int, frac) = plain.split_once('.').unwrap_or((&plain, ""));
+    let frac = format!("{frac:0<2}");
+    let int = format!("{int}{}", &frac[..2]);
+    let int = int.trim_start_matches('0');
+    half_up_plain(&format!("{}.{}", if int.is_empty() { "0" } else { int }, &frac[2..]), decimals)
+}
+
 /// `x` (finite, not negative) as plain decimal text of its value rounded to 17 significant digits, the first step
 /// of the C runtime's conversion that Origin 2016's Significant and Scientific displays round from (measured
 /// 2026-12-08: 0.995 with 2 significant digits shows `1.00` because 0.99499999999999999556 is 0.99500000000000000 at

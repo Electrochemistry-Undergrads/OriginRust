@@ -29,10 +29,9 @@ a brief names the exact spec section and audit letter to open only when you need
    `crates/app/src/app/ui_tests.rs` and/or `cargo run -p argos-app -- FILE --show ITEM --screenshot
    out.png` (LESSONS "Look at the desktop app without a person").
 6. **Checks.** `python3 tools/check.py` after an edit, `python3 tools/check.py test NAME` for the tests beside it, and
-   `python3 tools/check.py all` once, before the merge and after merging `main` (step 7), from the worktree. It prints only
-   the errors. HANDOFF "Verification and completion" has the details.
-7. **Merge** as AGENTS.md says under "Merge", one branch at a time. Then remove your worktree with its build folder:
-   `git worktree remove FOLDER` (the folder that `tools/worktree.py` printed). Tick `docs/ROADMAP.md` and
+   `python3 tools/check.py push` once, when the task is finished (step 7). It prints only the errors. HANDOFF "Verification and completion" has the details.
+7. **Merge** as AGENTS.md says under "Merge". When it is merged, remove your worktree with its build folder:
+   `git worktree remove FOLDER` (the folder that `tools/worktree.py` printed). Before the push, tick `docs/ROADMAP.md` and
    recount the parity rows with `python3 tools/parity-count.py`. Release only your own claim; keep other sessions' claims and results.
 8. **Commits:** Conventional Commits subjects. **Never** add a `Co-Authored-By: Claude` or
    "Generated with Claude Code" line (owner rule); repeat this rule in every subagent prompt.
@@ -733,6 +732,5 @@ that are missing from Argos and have no existing brief or handoff entry.
 | [T72](T72-copy-paste-format.md) | Graph, axis and legend Copy Format and Paste Format To (B2 slice 1) | M | Partly done. Paste Format To lists and fields of the legend, axis, plot and page menus measured and matched 2026-12-23 (graphing 26.20). Left: a plot format to copy, legend rotation and script. |
 | [T81](T81-partial-correlation-anova3-rmanova.md) | Partial Correlation Coefficient, Three-Way ANOVA, One-Way and Two-Way Repeated Measures ANOVA (B8 slice) | L | done 2026-11-16 (`partial-corr`, `anova3`, `rmanova`, statistics.md 24-26, Origin 2016 runs reproduced); left: Raw layout, missing values, two-way means comparisons, mean/plot graphs |
 
-For every active claim (including matrices/contour/heatmaps), read the current
-[HANDOFF table](../../HANDOFF.md). This index is not a second claims ledger. Older branches and
+Claims: see "Start a task" in [AGENTS.md](../../AGENTS.md). This index is not a second claims ledger. Older branches and
 completion rows do not override that table or HANDOFF's inactivity/takeover policy.

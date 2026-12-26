@@ -89,3 +89,27 @@ fn windows_runtime_privacy_rejects_another_owner_even_with_a_private_dacl() {
     let other = from_sddl("O:WDD:P(A;;FA;;;SY)(A;;FA;;;BA)").unwrap();
     assert!(validate(&other, user_sid(&user)).unwrap_err().to_string().contains("another user"));
 }
+
+#[test]
+fn windows_runtime_privacy_hands_what_an_administrator_made_to_the_user() {
+    let run = scratch("admin");
+    let user = current_user().unwrap();
+    let group = from_sddl("O:BA").unwrap();
+    let mut sid = null_mut();
+    let mut defaulted = 0;
+    // SAFETY: group is a live descriptor with an owner; both outputs have valid storage.
+    unsafe { bool_result(GetSecurityDescriptorOwner(group.0, &mut sid, &mut defaulted)).unwrap() };
+    // Only a process with administrator rights may give an object to the group.
+    if set_owner(&run, sid).is_err() {
+        assert!(owner(&security(&run).unwrap(), user_sid(&user)).is_ok());
+        std::fs::remove_dir_all(run).unwrap();
+        return;
+    }
+    assert!(check(&run).unwrap_err().to_string().contains("another user"), "a client never accepts the group");
+    // SAFETY: both SIDs belong to live buffers.
+    let elevated = unsafe { EqualSid(default_owner_sid(&default_owner().unwrap()), sid) } != 0;
+    // Git Bash makes the user the default owner even with those rights; the object is then not this process's own.
+    assert_eq!(protect(&run, true).is_ok(), elevated);
+    assert_eq!(check(&run).is_ok(), elevated);
+    std::fs::remove_dir_all(run).unwrap();
+}

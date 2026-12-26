@@ -300,11 +300,9 @@ fn damaged_styles_give_the_values_and_a_warning() {
     hand_made(&good, STYLES, Some(THEME), SHEET);
     let values = without_formats(&good).workbook.sheets[0].clone();
     let cut = &STYLES[..STYLES.len() / 2];
-    let dangling = STYLES.replace(r#"fontId="1""#, r#"fontId="99""#);
     let whole = read(&good).workbook.sheets[0].clone();
     for (tag, styles, theme, sheet, said) in [
         ("cut", cut, THEME, SHEET.to_string(), "cell styles were not read"),
-        ("dangling", dangling.as_str(), THEME, SHEET.to_string(), "cell styles were not read"),
         ("theme", STYLES, "<a:theme>", SHEET.to_string(), "theme colours were not read"),
         ("order", STYLES, THEME, SHEET.replace(r#"r="B1""#, r#"r="A1""#), "cell formats were not read"),
     ] {
@@ -335,6 +333,56 @@ fn damaged_styles_give_the_values_and_a_warning() {
         assert_eq!(s.row_count(), values.row_count(), "{tag}");
         assert_eq!(got.warnings.iter().any(|w| w.contains("date and time cells")), tag == "cut", "{tag}");
     }
+}
+
+/// A style that names a font or a fill that is not there loses that part only.
+#[test]
+fn a_style_that_names_a_missing_font_or_fill_keeps_the_rest() {
+    let dir = dir("dangling");
+    let good = dir.join("good.xlsx");
+    hand_made(&good, STYLES, Some(THEME), SHEET);
+    let whole = read(&good).workbook.sheets[0].clone();
+    // The first of the other styles is that of A1, the second that of B1.
+    let styles = STYLES.replace(r#"fontId="1""#, r#"fontId="99""#).replace(r#"fillId="3""#, r#"fillId="99""#);
+    let path = dir.join("dangling.xlsx");
+    hand_made(&path, &styles, Some(THEME), SHEET);
+    let got = read(&path);
+    assert_eq!(got.warnings.len(), 1, "{:?}", got.warnings);
+    assert!(got.warnings[0].contains("were read without it (2)"), "{:?}", got.warnings);
+    let s = &got.workbook.sheets[0];
+    let a = style(s, 0, 0);
+    assert!(!a.strikeout && a.text_color.is_none(), "{a:?}");
+    assert_eq!(
+        (a.fill, a.h_align, a.number),
+        (style(&whole, 0, 0).fill, Some(HAlign::Center), style(&whole, 0, 0).number)
+    );
+    let b = style(s, 1, 0);
+    assert_eq!((b.text_color, b.fill, b.v_align), (Some(Color::BLUE), None, Some(VAlign::Middle)));
+}
+
+/// An archive whose entry names are written with backslashes gives its formats, and with damaged styles
+/// still its values.
+#[test]
+fn a_workbook_with_backslashes_in_its_entry_names_gives_its_formats() {
+    let dir = dir("backslash");
+    let good = dir.join("good.xlsx");
+    hand_made(&good, STYLES, Some(THEME), SHEET);
+    let whole = read(&good).workbook.sheets[0].clone();
+    let path = dir.join("backslash.xlsx");
+    let backslashed = |name: &str, text| Some((name.replace('/', "\\"), text));
+    rewritten(&good, &path, backslashed);
+    let got = read(&path);
+    assert!(got.warnings.is_empty(), "{:?}", got.warnings);
+    let s = &got.workbook.sheets[0];
+    assert_eq!(s.cell_formats, whole.cell_formats);
+    assert_eq!((s.columns[0].width, height(&s.row_sizes, 1)), (Some(12), Some(34)));
+    let cut = dir.join("cut.xlsx");
+    hand_made(&cut, &STYLES[..STYLES.len() / 2], Some(THEME), SHEET);
+    let path = dir.join("backslashcut.xlsx");
+    rewritten(&cut, &path, backslashed);
+    let got = read(&path);
+    assert!(got.warnings.iter().any(|w| w.contains("cell styles were not read")), "{:?}", got.warnings);
+    assert_eq!(got.workbook.sheets[0].columns[0].numeric(), whole.columns[0].numeric());
 }
 
 /// `from` written again as `to`, each part renamed and changed by `change`; `None` leaves it out.

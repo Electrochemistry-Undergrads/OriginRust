@@ -359,9 +359,8 @@ fn filter(a: MatrixFilterArgs) -> Result<()> {
 /// Analysis > Signal Processing > Wavelet > 2D Decompose (T803): a new matrix book, or 2D Reconstruction into a new one.
 fn wavelet2d(a: Wavelet2dArgs) -> Result<()> {
     let mut project = load_project(&a.project)?;
-    let wavelet = argos_core::analysis::Wavelet::parse(&a.wavelet).ok_or_else(|| {
-        anyhow!("{:?} is not a wavelet: haar, db2 to db10, b11 to b37", a.wavelet)
-    })?;
+    let wavelet = argos_core::analysis::Wavelet::parse(&a.wavelet)
+        .ok_or_else(|| anyhow!("{:?} is not a wavelet: haar, db2 to db10, b11 to b37", a.wavelet))?;
     let (book, sheet) = matrix_target(&project, &a.target)?;
     let made = match a.op {
         Wavelet2dOp::Decompose => project.matrix_dwt2(book, sheet, wavelet)?,

@@ -75,9 +75,9 @@ fn frame(h: &mut Harness<'static, ArgosApp>) {
     black_box(h.ctx.tessellate(shapes, h.ctx.pixels_per_point()));
 }
 
-/// A project change that touches nothing: every view that compares revisions draws again.
+/// Has every graph window draw its picture again, as Window > Refresh does.
 fn bump(h: &mut Harness<'static, ArgosApp>) {
-    h.state_mut().doc.adjust_view(|_| {});
+    h.state_mut().graphs.values_mut().for_each(|g| g.wait.redraw = true);
 }
 
 fn set_cell(h: &mut Harness<'static, ArgosApp>, column: ColumnId, v: f64) {

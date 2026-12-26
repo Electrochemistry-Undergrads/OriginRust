@@ -12,7 +12,7 @@ use crate::buttons::PushButton as _;
 use crate::graph_zoom::MARGIN;
 use argos_core::graph::PageGrid;
 use argos_core::project::ViewMode;
-use argos_core::{Color, Project, WindowId};
+use argos_core::{Color, Document, DrawnFrom, Project, WindowId};
 use argos_plot::scene::{Item, LayerScene, ObjectKind, Scene, Stroke, line_to, move_to};
 use argos_plot::ticks::ResolvedAxis;
 use eframe::egui::{self, Color32, Key, Rect, TextureHandle, TextureOptions, Vec2, vec2};
@@ -122,7 +122,7 @@ pub fn page_for(mode: ViewMode, page: Vec2, window: Rect) -> Vec2 {
     if w <= 0.0 || h <= 0.0 { page } else { vec2(page.x, (page.x * h / w).round().max(1.0)) }
 }
 
-/// What a drawn picture depends on besides the project's revision: the mode and the page size shown.
+/// What a drawn picture depends on besides the project: the mode and the page size shown.
 pub fn view_key(mode: ViewMode, page: Vec2) -> (ViewMode, i32, i32) {
     (mode, page.x.round() as i32, page.y.round() as i32)
 }
@@ -219,7 +219,9 @@ pub struct FullScreen {
     /// Slide Show of Dependent Graphs (T129): the graphs shown, in order; `None` for View > Full Screen,
     /// which steps through every graph of the project.
     pub slides: Option<Vec<WindowId>>,
-    texture: Option<(u64, WindowId, u32, TextureHandle)>,
+    /// The picture: the document revision at which it was last known to be right, what it was drawn from
+    /// (T827), its graph, its scale and the texture.
+    texture: Option<(u64, DrawnFrom, WindowId, u32, TextureHandle)>,
 }
 
 /// The slide that a key or click moves to in a slide show: Right, Page Down, Space and a click go on, Left
@@ -276,7 +278,8 @@ impl FullScreen {
 
     /// Draws the page and the reminder and reads the keys of Full Screen. Called instead of the
     /// whole window.
-    pub fn show(&mut self, ctx: &egui::Context, project: &Project, revision: u64) -> Event {
+    pub fn show(&mut self, ctx: &egui::Context, doc: &Document) -> Event {
+        let project = doc.project();
         egui::CentralPanel::default().frame(egui::Frame::new().fill(Color32::WHITE)).show(ctx, |ui| {
             let screen = ui.max_rect();
             let Some(graph) = project.graph(self.graph) else {
@@ -291,8 +294,11 @@ impl FullScreen {
             let max_side = ui.input(|i| i.max_texture_side) as f32;
             let scale = (pixels / page.x).clamp(0.05, max_side / page.x.max(page.y));
             let key = (scale * 50.0).round() as u32;
-            let stale =
-                self.texture.as_ref().is_none_or(|(rev, g, k, _)| *rev != revision || *g != self.graph || *k != key);
+            let graph = self.graph;
+            let stale = self
+                .texture
+                .as_mut()
+                .is_none_or(|(rev, from, g, k, _)| *g != graph || *k != key || !from.current(rev, doc));
             if stale {
                 let scene = argos_plot::graph_screen_scene(project, self.graph);
                 let raster = scene.and_then(|s| argos_plot::render_scene_raster(&s, f64::from(key) / 50.0));
@@ -301,10 +307,11 @@ impl FullScreen {
                     let image = egui::ColorImage::from_rgba_unmultiplied(size, &r.rgba);
                     let name = format!("fullscreen-{}", self.graph.0);
                     let texture = ui.ctx().load_texture(name, image, TextureOptions::LINEAR);
-                    self.texture = Some((revision, self.graph, key, texture));
+                    let from = DrawnFrom::graph(project, self.graph);
+                    self.texture = Some((doc.revision(), from, self.graph, key, texture));
                 }
             }
-            if let Some((_, _, _, t)) = &self.texture {
+            if let Some((.., t)) = &self.texture {
                 let uv = Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
                 ui.painter().image(t.id(), target, uv, Color32::WHITE);
             }

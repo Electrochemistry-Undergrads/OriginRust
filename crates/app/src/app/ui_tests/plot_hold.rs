@@ -314,8 +314,7 @@ fn layout_pages_cell_graphs_and_graph_sheets_follow_while_the_window_waits() {
     edit_cell(&mut h, "down", "3");
     assert!(held(&h, graph));
     let revision = h.state().doc.revision();
-    let sheet = project(&h).workbook(book).unwrap().active_sheet;
-    assert_eq!(h.state().books[&book].graph_sheet_revision(sheet), Some(revision), "the graph sheet");
+    assert_eq!(h.state().books[&book].graph_sheet_revision(graph), Some(revision), "the graph sheet");
 }
 
 #[test]

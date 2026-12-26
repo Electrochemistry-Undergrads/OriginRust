@@ -24,6 +24,7 @@ mod color_scale;
 mod column_functions;
 mod comparison_plot;
 mod cond_format;
+mod control_chart;
 mod custom_color_palette;
 mod custom_color_palette_act;
 mod custom_color_palette_export;

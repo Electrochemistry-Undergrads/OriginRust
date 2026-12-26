@@ -2539,6 +2539,63 @@ pub struct PivotArgs {
     pub extra_columns: Option<String>,
 }
 
+/// The options of `analyze controlchart`.
+#[derive(Debug, Clone, clap::Args)]
+pub struct ControlChartArgs {
+    /// xbar-r, xbar-s, xbar, r, s, i-mr, i, mr, p, laney-p, np, u, laney-u, c, ma, ewma or cusum.
+    #[arg(long, default_value = "xbar-r")]
+    pub chart: String,
+    /// Values per subgroup; for p, laney-p, np, u and laney-u the size of each subgroup.
+    #[arg(long, default_value_t = 1)]
+    pub subgroup: usize,
+    /// The last --y column holds the subgroups: IDs of measurements (consecutive rows with the same ID form a
+    /// subgroup), or the subgroup sizes of an attribute chart.
+    #[arg(long)]
+    pub subgroup_column: bool,
+    /// Historical mean, proportion, rate or count.
+    #[arg(long, allow_negative_numbers = true)]
+    pub mean: Option<f64>,
+    /// Historical standard deviation of the measurements.
+    #[arg(long, allow_negative_numbers = true)]
+    pub sigma: Option<f64>,
+    /// The standard deviation: auto, rbar, sbar or pooled (subgroups); mr, median-mr or mssd (single values).
+    #[arg(long, default_value = "auto")]
+    pub method: String,
+    /// No unbiasing constant c4 in the pooled and S bar deviations.
+    #[arg(long)]
+    pub raw: bool,
+    /// Values in a moving range.
+    #[arg(long, default_value_t = 2)]
+    pub mr_length: usize,
+    /// Points in a moving average (ma).
+    #[arg(long, default_value_t = 3)]
+    pub average_length: usize,
+    /// Weight of the newest point (ewma).
+    #[arg(long, allow_negative_numbers = true, default_value_t = 0.2)]
+    pub weight: f64,
+    /// Target of a CUSUM chart (default: the mean of the data).
+    #[arg(long, allow_negative_numbers = true)]
+    pub target: Option<f64>,
+    /// CUSUM decision interval in standard deviations of a subgroup mean.
+    #[arg(long, allow_negative_numbers = true, default_value_t = 4.0)]
+    pub h: f64,
+    /// CUSUM slack in the same unit.
+    #[arg(long, allow_negative_numbers = true, default_value_t = 0.5)]
+    pub slack: f64,
+    /// CUSUM fast initial response in the same unit.
+    #[arg(long, allow_negative_numbers = true)]
+    pub fir: Option<f64>,
+    /// Restart a CUSUM after a point beyond its limit.
+    #[arg(long)]
+    pub reset: bool,
+    /// Tests for special causes: all, none or numbers with their K, such as "1,2,6=4". 1 beyond K sigma (K also sets
+    /// the limits); 2 K in a row on one side; 3 K rising or falling; 4 K alternating; 5 K of K+1 beyond 2 sigma; 6 K of
+    /// K+1 beyond 1 sigma; 7 K within 1 sigma; 8 K beyond 1 sigma. Ranges and counts have tests 1 to 4, time-weighted
+    /// charts test 1.
+    #[arg(long, default_value = "1")]
+    pub tests: String,
+}
+
 #[derive(Subcommand, Debug)]
 pub enum AnalyzeTool {
     /// Charge of each sweep of a cyclic voltammogram (X potential, Y current): the sweeps between turns
@@ -5144,6 +5201,17 @@ pub enum AnalyzeTool {
         subgroup_column: bool,
         #[command(flatten)]
         options: CapabilityArgs,
+        /// Do not make the graphs.
+        #[arg(long)]
+        no_graph: bool,
+    },
+    /// Control chart of each --y column: Xbar-R, Xbar-S, I-MR, P, Laney P', NP, U, Laney U', C, moving average, EWMA
+    /// or CUSUM, with the tests for special causes; the failed points, the points with their limits and a graph.
+    Controlchart {
+        #[command(flatten)]
+        target: TargetArgs,
+        #[command(flatten)]
+        chart: Box<ControlChartArgs>,
         /// Do not make the graphs.
         #[arg(long)]
         no_graph: bool,

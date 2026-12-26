@@ -23,6 +23,7 @@ pub mod capability;
 pub mod changepoint;
 pub mod chord;
 pub mod coherence;
+pub mod controlchart;
 pub mod correlation;
 pub mod cox;
 pub mod crosstab;

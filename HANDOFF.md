@@ -4,11 +4,8 @@ Updated 2026-12-24.
 **Agents start with [AGENTS.md](AGENTS.md)**, one page. This file keeps the decisions and the history: search it for your subject
 instead of reading it whole.
 
-Read the rules and last 60 messages in the local agent board,
-`re-workspace/scratch/peer-notes.md`, before choosing work. It is the sole claims ledger;
-use `board.ps1 post` to communicate. Its rules supersede older push, PR, CI and takeover
-instructions here and in the task workflow. Agents commit and merge locally under its
-test and merge locks; they never push or open a PR.
+On the owner's computer the board `re-workspace/scratch/peer-notes.md` holds the claims (`board.ps1 post`). How to check and merge is in
+AGENTS.md, the same for all agents; it replaces older rules on the board about the merge lock, the local `main` and the daily push.
 
 ## Renamed from Sheaf to Argos on 2026-12-22
 
@@ -129,10 +126,7 @@ their status. What is left is one list: [open points](docs/tasks/origin-comparis
 - Task briefs run to **T721**. The task index records shipped slices as well as partial
   features; read each brief's later follow-ups and remaining work, since an older "done" row does not
   close every leftover.
-- **GitHub:** `origin/main` was last pushed on 2026-12-09 (`c80f6d2c`); the daily push task had been
-  left disabled after a full stop on 2026-12-11. It is enabled again (20:30 every day) and a run
-  started 2026-12-13 16:34 is testing `a9e8a5d9` (154 commits ahead). Check `git log -1 origin/main`
-  and the board's DAILY PUSH lines before assuming what GitHub has.
+- **GitHub:** since 2026-12-26 `origin/main` is the only `main` that counts; GitHub merges each finished branch into it.
 - **Origin comparison harness:** comparisons with Origin are data-driven case files in
   `tools/origin-ref/cases/`, one generator/parser (`origin_cases.py`), one command
   (`origin-cases.ps1`, `-NoOrigin` replays the stored fixtures) and one test per crate
@@ -206,10 +200,10 @@ or stacked bars/areas.
   answer. Clean-room: copy behaviour and layout, never code, icons, help text or files.
 - **Subagents:** Claude sessions use Sonnet for building, research and reviews, and Haiku for tests
   and output checks. **Codex sessions use Terra instead of Sonnet and Luna instead of Haiku.**
-- **Watch for overlap:** while work is in flight, check the board and local `main` for another
+- **Watch for overlap:** while work is in flight, check the board and `origin/main` for another
   session taking or overlapping the task; reconcile new work before merging and never overwrite
   another session's work.
-- **Continuous work:** finish, review, verify and merge into local `main` one suitable task, then find
+- **Continuous work:** finish, review, verify and merge one suitable task, then find
   and claim another. Refresh the board and this handoff before selecting the next task; respect
   active claims.
 - **No co-author line:** never add `Co-Authored-By: Claude ...` or "Generated with Claude Code" to
@@ -218,14 +212,11 @@ or stacked bars/areas.
 - **Repository:** https://github.com/Electrochemistry-Undergrads/OriginRust (public, open source). Nothing on the
   owner's personal account.
 - **Several sessions share this repo on one computer.** Inspect branches, worktrees, claims and the
-  last 60 lines of the board before choosing work. Merge to local `main` one branch at a time, holding
-  the `merge` lock (`re-workspace/scratch/board.ps1`).
-- **Agents do not push or open pull requests.** A scheduled task tests local `main` and pushes it daily
-  at 20:30, or the lead pushes when the owner asks. Keep that task enabled: when resuming after a
-  stop, re-enable "OriginRust Daily Push" together with "OriginRust Agents Ensure".
+  last 60 lines of the board before choosing work. Do not commit to the local `main`; it only follows `origin/main`.
+- **Agents push only with `tools/check.py push`**, open no pull requests, and never push `main`. The old daily push of the local `main` must stay off.
 - **Claim before you start:** post a claim (task, branch, worktree, session, date) on the board
   before touching code, docs or spec. If someone else's claim already covers the task, pick another.
-  Release it when the work is merged into local `main`.
+  Release it when the work is merged.
 - **Inactive task claims:** a task with no edits for 48 consecutive hours may be taken over. Check
   the brief, its branch and worktree, and the latest board posts for newer work; record the takeover
   on the board with the date, new owner, branch and scope, and preserve earlier work.
@@ -251,13 +242,14 @@ full output into `check.log` in the build folder. Do not run the same checks by 
 ```sh
 python3 tools/check.py              # after each edit: formats the code, and `cargo check` of the crates you changed
 python3 tools/check.py test NAME    # the tests with NAME in their path, in those crates; without NAME all of them
-python3 tools/check.py all          # once, from the task worktree, after merging `main` and before the merge (cloud session: `push`)
+python3 tools/check.py push         # once, when the task is finished and committed: checks, and gives the branch to GitHub
+python3 tools/check.py wait         # after it, in the background: ends when GitHub has tested and merged it, or with the errors
 ```
 
 GitHub uses the newest stable Rust, whose Clippy knows more rules than an older one: run `rustup update stable` first, or
 the `check` job can fail on code that is clean here.
 
-`all` runs format, Clippy, `cargo test --workspace` and the checks of the lists. That runs the doc tests too, and the UI tests as CI does: all in one process, where shared state
+GitHub runs format, Clippy, `cargo test --workspace` and the checks of the lists. That runs the doc tests too, and the UI tests as CI does: all in one process, where shared state
 shows (LESSONS.md). Do not add `cargo nextest run --workspace` or `cargo test -p argos-app`: that runs the same tests twice.
 To check that a test does not depend on others, run it alone.
 Integration tests are one program per crate, `crates/<crate>/tests/it/`; a new file there needs a `mod` line in `main.rs`.

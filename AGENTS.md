@@ -20,11 +20,10 @@ change this page in the same merge.
 | When | Command |
 |---|---|
 | After an edit | `python3 tools/check.py` (formats, compiles the changed crates; their tests only if you changed a test: seconds) |
-| Tests of what you changed | `python3 tools/check.py test NAME` (NAME is a part of the test's path; always give it while you work: only the programs that can hold that test are compiled; examples in comments run only in `push` and `all`) |
-| Once, before the merge, on the owner's computer | `python3 tools/check.py all` (everything GitHub checks) |
-| Once, before the push, in a cloud session | `python3 tools/check.py push` (the same, but only tests of the changed crates and their users; GitHub runs all of them) |
+| Tests of what you changed | `python3 tools/check.py test NAME` (NAME is a part of the test's path; always give it while you work: only the programs that can hold that test are compiled; GitHub runs all tests later) |
+| Once, when the task is finished | `python3 tools/check.py push`, then `python3 tools/check.py wait` in the background (see Merge) |
 
-It prints one line for each step and only the errors. Do not run the same checks by hand as well, do not run all tests after each edit,
+It prints one line for each step and only the errors. Do not run the same checks by hand as well, never run all tests here (GitHub does),
 and do not read whole logs: `check.log` in the build folder has the rest. If Clippy differs from GitHub's: `rustup update stable`.
 The first command in a new worktree compiles our own crates (and the libraries, if no other build folder had them): minutes, longer on Windows. Let it finish; later ones take seconds.
 On Windows use Git Bash, and `python` where `python3` does not start.
@@ -65,10 +64,11 @@ settings in `Cargo.toml` (`[profile]`, feature lists) alone unless speed is your
 
 ## Merge
 
-1. `git fetch`, merge `main` into your branch, then `python3 tools/check.py all` (in a cloud session `push`).
-2. In the same merge: the status in the task's row and brief; if a grey menu item now works, `docs/tasks/greyed-items.md` and
+The same on every computer and in every cloud session. Nobody merges into `main` or pushes it by hand.
+
+1. In the task's last commit: the status in the task's row and brief; if a grey menu item now works, `docs/tasks/greyed-items.md` and
    `python3 tools/greyed-count.py --write`; parity rows in `docs/spec/feature-parity.md`.
-3. On the owner's computer: merge into the local `main` under the board's locks and do not push; a daily job does that. In a cloud session: push your
-   branch (GitHub tests `claude/**`), and merge into `main` when the owner has asked for it and `ci` is green
-   for exactly the commit you merge: not all tests ran in your session. Do it with `git push origin HEAD:main`, never with force;
-   if git refuses because `main` has moved on, merge it, push your branch and wait again.
+2. `python3 tools/check.py push` merges `main` in, checks, tests what you changed, and pushes your branch. GitHub runs all tests and then
+   moves `main` to exactly what it tested. Push only finished work: it goes to `main`.
+3. `python3 tools/check.py wait` in the background (about 10 minutes). Do not look in between. It ends with `ok merged`, or with the errors:
+   correct them, commit, and `push` again. A branch that changes `.github/workflows` is the one exception; the message says what to do.

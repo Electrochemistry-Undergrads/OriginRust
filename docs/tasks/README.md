@@ -29,10 +29,9 @@ a brief names the exact spec section and audit letter to open only when you need
    `crates/app/src/app/ui_tests.rs` and/or `cargo run -p argos-app -- FILE --show ITEM --screenshot
    out.png` (LESSONS "Look at the desktop app without a person").
 6. **Checks.** `python3 tools/check.py` after an edit, `python3 tools/check.py test NAME` for the tests beside it, and
-   `python3 tools/check.py all` (in a cloud session `push`) once, before the merge and after merging `main` (step 7), from the worktree. It prints only
-   the errors. HANDOFF "Verification and completion" has the details.
-7. **Merge** as AGENTS.md says under "Merge", one branch at a time. Then remove your worktree with its build folder:
-   `git worktree remove FOLDER` (the folder that `tools/worktree.py` printed). Tick `docs/ROADMAP.md` and
+   `python3 tools/check.py push` once, when the task is finished (step 7). It prints only the errors. HANDOFF "Verification and completion" has the details.
+7. **Merge** as AGENTS.md says under "Merge". When it is merged, remove your worktree with its build folder:
+   `git worktree remove FOLDER` (the folder that `tools/worktree.py` printed). Before the push, tick `docs/ROADMAP.md` and
    recount the parity rows with `python3 tools/parity-count.py`. Release only your own claim; keep other sessions' claims and results.
 8. **Commits:** Conventional Commits subjects. **Never** add a `Co-Authored-By: Claude` or
    "Generated with Claude Code" line (owner rule); repeat this rule in every subagent prompt.

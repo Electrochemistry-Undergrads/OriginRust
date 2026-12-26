@@ -17,15 +17,14 @@ def message(level, text, spans=({},)):
 
 
 class Check(unittest.TestCase):
-    def test_before_a_push_the_users_of_a_crate_are_tested_too(self):
-        named = lambda *names: [a for n in names for a in ("-p", f"argos-{n}")]
-        core = check.with_users(named("core"))
-        self.assertTrue({"argos-core", "argos-io", "argos-plot", "argos-ops", "argos-cli", "argos-mcp"} <= set(core))
-        self.assertFalse({"argos-app", "argos-calc", "argos-expr"} & set(core))
-        self.assertEqual(check.with_users(named("app")), named("app"))
-        self.assertIn("argos-app", check.with_users(named("app", "core")))
-        self.assertEqual(check.with_users(["--workspace"]), ["--workspace"])
-        self.assertEqual(check.with_users([]), [])
+    def test_before_a_push_the_changed_crates_are_tested_and_of_the_app_the_changed_modules(self):
+        files = ["crates/core/src/book.rs", "crates/app/src/app/ui_tests/live.rs", "crates/app/src/app.rs"]
+        self.assertEqual(check.tests_before_a_push(files, check.crates_of(files)), [["-p", "argos-core"], ["-p", "argos-app", "--", "live"]])
+        self.assertEqual(check.tests_before_a_push(files[2:], check.crates_of(files[2:])), [])
+        self.assertEqual(check.tests_before_a_push(["Cargo.lock"], ["--workspace"]), [])
+
+    def test_the_mark_is_the_one_github_looks_for(self):
+        self.assertIn(check.MARK, (check.ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
 
     def test_github_runs_every_test_that_push_leaves_out(self):
         ci = (check.ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")

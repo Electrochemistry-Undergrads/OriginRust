@@ -168,7 +168,7 @@ def compile_libraries(tree: Path, limit: float | None) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("name", nargs="?", help="the branch, also the name of the folder")
-    parser.add_argument("--start", help="where the branch starts (default: main, else origin/main)")
+    parser.add_argument("--start", help="where the branch starts (default: origin/main, else main)")
     parser.add_argument("--here", action="store_true", help="only take the libraries over, into this checkout")
     parser.add_argument("--libraries", action="store_true", help="compile the libraries into the store")
     parser.add_argument("--limit", type=float, help="with --libraries: stop after so many seconds")
@@ -183,8 +183,10 @@ def main() -> int:
     if args.here:
         print(f"{fill(here, trees)} compiled libraries taken over")
         return 0
-    known = git("for-each-ref", "--format=%(refname:short)", "refs/heads/main", "refs/remotes/origin/main", cwd=here).split()
-    start = args.start or (known[0] if known else "HEAD")
+    # GitHub merges into origin/main; a local main may be old.
+    subprocess.run(["git", "fetch", "-q", "origin", "main"], cwd=here, capture_output=True)
+    known = git("for-each-ref", "--format=%(refname:short)", "refs/remotes/origin/main", "refs/heads/main", cwd=here).split()
+    start = args.start or ("origin/main" if "origin/main" in known else known[0] if known else "HEAD")
     new = trees[0] / ".claude" / "worktrees" / args.name.replace("/", "-")
     git("worktree", "add", "--no-track", str(new), "-b", args.name, start, cwd=trees[0])
     taken = fill(new, trees)

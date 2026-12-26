@@ -3,9 +3,10 @@
 
     python3 tools/check.py               after an edit: formats the code, and `cargo check` of the crates you changed
     python3 tools/check.py test [NAME]   the tests of the crates you changed (only those with NAME in their path)
-    python3 tools/check.py push          in a cloud session, once before the push: as `all`, but only the tests of the changed crates
-                                         and of those that use them (the app's only if it changed); GitHub runs the others
-    python3 tools/check.py all           once, after merging main and before the merge: everything CI checks
+    python3 tools/check.py push          when the task is finished and committed: merges main in, checks, tests what changed, and
+                                         pushes; GitHub then runs all tests and merges the branch into main
+    python3 tools/check.py wait          after `push`, in the background: ends when GitHub has merged it, or with the errors
+    python3 tools/check.py all           everything GitHub checks, here (only for when GitHub is down)
 
 "Changed" is everything since the branch left `main` (`--base REF` for another one), committed or not. When only task
 documents changed, `all` leaves out what needs the compiler: `main` has passed it with the same code.
@@ -29,6 +30,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ONLY_READ_BY_PEOPLE = re.compile(r"docs/(tasks|archive|perf)/.+|(AGENTS|CLAUDE|HANDOFF|README|CONTRIBUTING|ATTRIBUTION)\.md")
 TEST_CODE = re.compile(r"^crates/.*(/|_)(tests?|benches|examples)(/|\.rs$)")
 TEST_FUNCTION = re.compile(r"#\[test\]\s*(?:(?:#\[[^\n]*\]|//[^\n]*)\s*)*(?:pub\s+)?fn\s+(\w+)")
+MARK = "Merge-When-Green: yes"  # ci.yml looks for it
 SHOWN = 8  # errors or failed tests
 LINES = 14  # of each
 
@@ -101,16 +103,73 @@ def crate_names(arguments: list[str]) -> str:
     return " ".join(a.removeprefix("argos-") for a in arguments if a.startswith("argos-")) or "all crates"
 
 
-def with_users(crates: list[str]) -> list[str]:
-    """The changed crates and all that depend on them, without the app unless it changed itself: its tests take longest."""
+def tests_before_a_push(files: list[str], crates: list[str]) -> list[list[str]]:
+    """The arguments of `cargo test`: the changed crates, but of the app only the modules that changed, as its tests take minutes."""
     if crates == ["--workspace"]:
-        return crates
-    manifests = {f"argos-{p.parent.name}": p.read_text(encoding="utf-8") for p in (ROOT / "crates").glob("*/Cargo.toml")}
-    uses = {c: set(re.findall(r"^(argos-[a-z]+)\b", text, re.M)) for c, text in manifests.items()}
-    chosen = {c for c in crates if c != "-p"}
-    while more := {c for c, of in uses.items() if c not in chosen and c != "argos-app" and of & chosen}:
-        chosen |= more
-    return [a for c in sorted(chosen) for a in ("-p", c)]
+        return []  # GitHub runs them all; here Clippy has compiled everything
+    others = [a for c in crates if c not in ("-p", "argos-app") for a in ("-p", c)]
+    stems = {Path(f).stem for f in files if re.match(r"crates/app/src/.+\.rs$", f)} - {"app", "main", "mod", "lib"}
+    known = [n for package, _, names in names_of_tests() if package == "argos-app" for n in names]
+    modules = sorted(m for m in stems if any(m in n for n in known))
+    return ([others] if others else []) + ([["-p", "argos-app", "--", *modules]] if modules else [])
+
+
+def push() -> int:
+    """Checks, and gives the branch to GitHub, which tests everything and then merges it into main."""
+    branch = git("branch", "--show-current").strip()
+    if branch in ("", "main"):
+        sys.exit("FAIL be on the branch of your task, not on main")
+    if git("status", "--porcelain").strip():
+        sys.exit("FAIL commit your changes first")
+    git("fetch", "-q", "origin", "main")
+    if subprocess.run(["git", "merge", "-q", "--no-edit", "origin/main"], cwd=ROOT, capture_output=True).returncode:
+        print("FAIL conflict with main; correct these files and commit, then again:\n" + git("diff", "--name-only", "--diff-filter=U"))
+        return 1
+    return 0
+
+
+def send() -> int:
+    branch = git("branch", "--show-current").strip()
+    there = branch if branch.startswith("claude/") else f"claude/{branch}"
+    if git("rev-parse", "HEAD").strip() == git("rev-parse", "origin/main").strip():
+        print("ok   nothing to merge: main has all of this branch")
+        return 0
+    # The mark belongs to the last commit. One that is on GitHub already must not be rewritten.
+    new = not git("branch", "-r", "--contains", "HEAD").strip()
+    git("commit", "-q", "--no-verify", *(["--amend"] if new else ["--allow-empty", "-m", "chore: ready to merge"]), *(["--no-edit"] if new else []), "--trailer", MARK)
+    done = subprocess.run(["git", "push", "-q", "origin", f"HEAD:refs/heads/{there}"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
+    if done.returncode:
+        print(f"FAIL git push: {done.stderr.strip()[-600:]}")
+        return 1
+    print(f"ok   pushed as {there}. GitHub runs all tests, then merges it into main: about 10 minutes.\n"
+          "Now run `python3 tools/check.py wait` in the background; it ends with one line, or with the errors.")
+    return 0
+
+
+def wait(minutes: float = 60) -> int:
+    """Waits for the result of GitHub for the pushed commit."""
+    branch = git("branch", "--show-current").strip()
+    there = branch if branch.startswith("claude/") else f"claude/{branch}"
+    asked = git("rev-parse", "HEAD").strip()
+    end = time.monotonic() + minutes * 60
+    seen = ""
+    while time.monotonic() < end:
+        listed = subprocess.run(["git", "ls-remote", "origin", f"refs/ci-result/{there}"], cwd=ROOT, capture_output=True, text=True).stdout.split()
+        if listed and listed[0] != seen:
+            seen = listed[0]
+            git("fetch", "-q", "origin", f"refs/ci-result/{there}")
+            text, _, mark = git("log", "-1", "--format=%B", "FETCH_HEAD").strip().rpartition("\n\nasked: ")
+            if mark == asked and text.startswith("merged"):
+                git("fetch", "-q", "origin", "main")
+                subprocess.run(["git", "merge", "-q", "--ff-only", text.split()[1]], cwd=ROOT, capture_output=True)
+                print(f"ok   {text}")
+                return 0
+            if mark == asked and text.startswith("failed"):
+                print(f"FAIL {text.removeprefix('failed: ')}")
+                return 1
+        time.sleep(20)
+    print(f"FAIL no result after {minutes:.0f} minutes; look at the runs of {there} on GitHub")
+    return 1
 
 
 def compiler_errors(output: str) -> tuple[list[str], str]:
@@ -187,7 +246,7 @@ class Checks:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("what", nargs="?", choices=["edit", "test", "push", "all"], default="edit")
+    parser.add_argument("what", nargs="?", choices=["edit", "test", "push", "wait", "all"], default="edit")
     parser.add_argument("name", nargs="?", help="with test: only tests with this in their path")
     parser.add_argument("--base", help="the branch to compare with (default: origin/main, else main)")
     args = parser.parse_args()
@@ -196,6 +255,10 @@ def main() -> int:
 
     # A console or pipe of Windows may not know every character of a message.
     sys.stdout.reconfigure(errors="replace")
+    if args.what == "wait":
+        return wait()
+    if args.what == "push" and push():
+        return 1
     checks = Checks(Path(os.environ.get("CARGO_TARGET_DIR") or ROOT / "target").joinpath("check.log"))
     if not os.environ.get("CARGO_TARGET_DIR") and not (ROOT / "target/debug/build").is_dir():
         # The first build of this checkout, in a cloud session for example.
@@ -206,7 +269,7 @@ def main() -> int:
     json_errors = "--message-format=json"
     python = sys.executable
     if args.what in ("push", "all"):
-        tested = ["--workspace"] if args.what == "all" else with_users(crates)
+        tested = [["--workspace"]] if args.what == "all" else tests_before_a_push(files, crates)
         good = checks.together([
             fmt,
             ("greyed items", [python, "tools/greyed-count.py", "--check"]),
@@ -218,12 +281,11 @@ def main() -> int:
         else:
             # Also after a failure above, so that one run shows all there is to correct.
             good = checks.step("clippy", ["cargo", "clippy", "--workspace", "--all-targets", json_errors, "--", "-D", "warnings"], "compiler") and good
-            if tested:
+            for some in tested if good else []:
+                packages, names = some[:some.index("--")] if "--" in some else some, some[some.index("--"):] if "--" in some else []
                 good = (good
-                    and checks.step("build tests", ["cargo", "test", *tested, "--no-run", json_errors], "compiler")
-                    and checks.step(f"run tests of {crate_names(tested)}", ["cargo", "test", *tested, "--no-fail-fast"], "tests"))
-            if args.what == "push" and good:
-                print("Not all tests ran. Push now, and merge into main only when GitHub's `ci` is green for that very commit.")
+                    and checks.step("build tests", ["cargo", "test", *packages, "--no-run", json_errors], "compiler")
+                    and checks.step(f"run tests of {crate_names(packages)}", ["cargo", "test", *packages, "--no-fail-fast", *names], "tests"))
     elif not crates and not args.name:
         print("ok   no crate changed")
         good = True
@@ -245,6 +307,8 @@ def main() -> int:
             return 1
         good = (checks.step("build tests", ["cargo", "test", *crates, "--no-run", json_errors], "compiler")
             and checks.step(f"run tests of {crate_names(crates)}", ["cargo", "test", *crates, "--no-fail-fast", *only], "tests", some=bool(only)))
+    if args.what == "push" and good:
+        return send()
     if not good:
         print(f"full output: {checks.log}")
     return 0 if good else 1

@@ -61,7 +61,7 @@ linked to a cell: noting what a graph was drawn from 0.17 ms (once per redraw); 
 ## Tests
 
 - `crates/core/src/drawn/tests.rs`: each kind of dependency draws again, and what no graph uses does not.
-- `crates/plot/tests/drawn_from.rs`: 400 random edits, undos, redos and replacements on a varied project;
+- `crates/plot/tests/it/drawn_from.rs`: 400 random edits, undos, redos and replacements on a varied project;
   after each, every kept picture equals a freshly drawn one, pixel for pixel.
 - `crates/app/src/app/ui_tests/redraw_only_changed.rs`: the graph window, graphs in cells, layout items, the
   graph sheet and the Notes figure count their redraws. A graph sheet moved or deleted shows its own

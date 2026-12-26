@@ -1296,6 +1296,20 @@ impl Project {
         y: ColumnId,
         y_error: Option<ColumnId>,
     ) -> Result<(), ProjectError> {
+        self.push_plot_xy(graph, layer, x, y, y_error)?.recolor_automatic();
+        Ok(())
+    }
+
+    /// [`Project::add_plot_xy`] without giving the plots their colours, which takes one step per plot of the layer:
+    /// a caller that adds thousands of plots does that once, on the layer this returns (T822).
+    pub(crate) fn push_plot_xy(
+        &mut self,
+        graph: WindowId,
+        layer: usize,
+        x: Option<ColumnId>,
+        y: ColumnId,
+        y_error: Option<ColumnId>,
+    ) -> Result<&mut crate::graph::Layer, ProjectError> {
         let g = self.graph_mut(graph).ok_or(ProjectError::NoSuchWindow(graph))?;
         let l = g.layers.get_mut(layer).ok_or(ProjectError::NoSuchLayer(layer))?;
         l.plots.push(Plot {
@@ -1326,8 +1340,7 @@ impl Project {
             color_from: None,
             decor: Default::default(),
         });
-        l.recolor_automatic();
-        Ok(())
+        Ok(l)
     }
 
     /// The legend text of a plot: its own label if set, otherwise the Y

@@ -2514,3 +2514,12 @@ pictures and Full Screen are always current. (Whether Origin exports a graph as 
   read has the tick on.
 - The item is in the workbook's View menu only; matrix windows do not have it (documented only for a
   worksheet). No shortcut.
+
+### When pictures are drawn again (T827, 2026-12-26, Argos's choice)
+
+Not an Origin behaviour and nothing here was measured in Origin. A graph window, Full Screen, a graph in a
+cell, a graph sheet, an item of a layout page and a figure of a Notes preview are drawn again when something
+they show changed, not after every change of the project: their graph, the Master page, a workbook or matrix
+book they use (as a whole), a worksheet cell their labels, texts or tables name, the mask settings, or their
+size and view. Window > Refresh (F5) draws every graph window again. The list and the rules for each are in
+`docs/tasks/T827-redraw-only-changed.md`.

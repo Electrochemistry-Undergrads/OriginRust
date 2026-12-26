@@ -61,6 +61,7 @@ mod layer_mouse;
 mod layer_visibility;
 mod layers;
 mod layout_page;
+mod layout_paste;
 mod legend_position;
 mod legend_title;
 mod live;

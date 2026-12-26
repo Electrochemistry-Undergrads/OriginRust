@@ -14,7 +14,7 @@ use crate::ids::{ColumnId, WindowId};
 use crate::project::{DrawnSettings, Project, Window};
 use std::collections::BTreeSet;
 
-/// A label with worksheet cell links and what it read.
+/// A text with worksheet cell links and what it read.
 #[derive(Debug)]
 struct Link {
     text: String,
@@ -33,6 +33,13 @@ pub struct DrawnFrom {
     /// The graph, and the Master page it showed.
     master: Option<(WindowId, Option<WindowId>)>,
     links: Vec<Link>,
+}
+
+impl Link {
+    fn read(project: &Project, text: &str, table: bool) -> Self {
+        let shown = project.resolve_label_links(text, table).into_owned();
+        Link { text: text.to_string(), table, shown }
+    }
 }
 
 /// The numbers written after each `name(` in `text`.
@@ -84,11 +91,7 @@ impl DrawnFrom {
             }
             // The books a link names are not kept: what the link reads is, and it is read again each time.
             for label in g.layers.iter().flat_map(|l| &l.labels).filter(|l| l.text.contains("%(")) {
-                links.push(Link {
-                    text: label.text.clone(),
-                    table: label.table,
-                    shown: project.resolve_label_links(&label.text, label.table).into_owned(),
-                });
+                links.push(Link::read(project, &label.text, label.table));
             }
         }
         DrawnFrom {
@@ -111,7 +114,17 @@ impl DrawnFrom {
         }
     }
 
-    /// What a picture that reads nothing of the project is made from, as a text on a layout page.
+    /// What a picture of a text that can name worksheet cells is made from, as a text or a table on a layout page
+    /// (T823).
+    pub fn text(project: &Project, text: &str, table: bool) -> Self {
+        let mut from = DrawnFrom::nothing(project);
+        if text.contains("%(") {
+            from.links.push(Link::read(project, text, table));
+        }
+        from
+    }
+
+    /// What a picture that reads nothing of the project is made from, as a drawn object on a layout page.
     pub fn nothing(project: &Project) -> Self {
         DrawnFrom {
             settings: project.drawn_settings(),

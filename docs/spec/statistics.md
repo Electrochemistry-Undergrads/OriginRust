@@ -3245,6 +3245,14 @@ separated; all agree except where listed below):
   (1335 on the case `separated`; reviewers' data sets gave 122 and 243). Argos refuses the fit (a kept difference).
   With no failure Origin writes an empty report and Argos refuses; a constant covariate is refused by both, and so are
   covariates that are redundant.
+- **How Argos tells redundancy** (its own test, T822), two checks. First, the information matrix at `b = 0`, in units
+  of its diagonal, is solved with row exchanges; a pivot of at most `16 eps n` means redundant. With three or more
+  covariates what rounding leaves of a redundant one can pass this, so second, from the values themselves: within the
+  strata, each covariate in turn is projected on those before it (Gram-Schmidt, the largest share left first), and it is
+  redundant when what is left, case by case, is no more than 4 times what rounding the stored values can leave (root sum
+  of squares over the cases; the bound does not tighten as cases are added). So `a` and `1000000 + a` as typed are
+  refused beside other covariates too, while a start and an end time a few seconds apart are fitted. The second check
+  only refuses; it changes no number.
 - **Few failures**: there need not be more failures than covariates. Argos fits from one failure on (Argos refused
   these before); only separation decides.
 - **How Argos tells separation** (its own test, not Origin's; not read off the iterates): there is a maximum unless
@@ -3312,6 +3320,23 @@ estimate of all the cases (strata pooled, covariates ignored) just before the fa
 time itself, or its logarithm; the statistics are the same formulas with that `g`, and the note names the scale. Rank
 stays the default. The KM scale checked by hand on a small case (`the_ph_test_takes_rs_time_transforms`; R is not
 available here). Text (factor) covariates are T516 (section 48); time-varying covariates are not built.
+
+**Large tables** (T822; Argos's own, nothing here is measured in Origin). The numbers are those of the definitions
+above; only the way they are summed changed. Each stratum is sorted by time once. The likelihood, its gradient and the
+information come from the weighted mean and co-moment of the risk set, grown a case at a time from the last time back;
+under Efron's rule the tied failures' own moments are taken out in steps. The co-moment is a sum of squares, so it keeps
+its digits when one case carries almost all the weight, and the sums are kept in units of the largest weight, so no
+linear predictor overflows them. The baseline, the residuals and the Kaplan-Meier estimate behind the `km` time scale
+take one pass each. A fit therefore costs one step per case and Newton step, plus the sorting.
+Compared with the earlier code on 20000 random data sets (ties, both tie rules, strata, heavy censoring, separated and
+nearly separated data, linear predictors beyond 700, 1 to 449 cases; not part of the test suite): the same refusals;
+coefficients, errors, tests, covariance and the `km` estimate the same to the last bit; survival within 3e-12
+(relative). Martingale and Schoenfeld residuals differ by more than 1e-10 (relative) only where they are near 0 after
+cancellation: against sums in twice the precision, old and new are both within 6e-14 in units of the terms subtracted.
+The deviance residual is computed from the martingale residual and follows it. Where the fit is so steep that the
+information is all but singular (variances up to 4e16) the proportional-hazards test is decided by rounding, before and
+after: on such a set the earlier code, this one and residuals summed in twice the precision give three different
+statistics (0.319, 0.296 and 0.277).
 
 ## 53 Turnbull nonparametric estimate with arbitrary censoring (T409, Origin 2026b; not measured)
 

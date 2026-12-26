@@ -7,6 +7,7 @@ use crate::graph_style::Indexed;
 use crate::piper::PiperSpec;
 use crate::project::Project;
 use crate::rowfilter::RowFilter;
+use crate::slicer::{GraphSlicer, SlicerColumn};
 use crate::template::Template;
 
 /// Book "Data" with X and Y and a line graph of them, and what no graph uses: a book, a matrix and a graph of
@@ -138,7 +139,7 @@ fn field(source: FieldSource) -> FieldPlot {
 #[test]
 fn every_column_a_graph_names_draws_again() {
     type Name = fn(&mut Project, WindowId, ColumnId);
-    let roles: [(&str, Name); 16] = [
+    let roles: [(&str, Name); 18] = [
         ("y error", |p, g, c| plot(p, g).y_error = Some(c)),
         ("minus error", |p, g, c| plot(p, g).error.minus_column = Some(c)),
         ("x error", |p, g, c| plot(p, g).x_error = Some(c)),
@@ -157,6 +158,19 @@ fn every_column_a_graph_names_draws_again() {
         ("piper", |p, g, c| {
             let y = plot(p, g).y;
             plot(p, g).decor.piper = Some(PiperSpec { mg: y, na_k: y, cl: y, so4: y, hco3: c });
+        }),
+        ("slicer", |p, g, c| {
+            let filter = RowFilter { condition: String::new(), enabled: true, keep: Vec::new() };
+            let slicer =
+                GraphSlicer { column: c, values: Vec::new(), filter, layer: None, plot: None, more: Vec::new() };
+            p.graph_mut(g).unwrap().slicer = Some(Box::new(slicer));
+        }),
+        ("further slicer column", |p, g, c| {
+            let y = plot(p, g).y;
+            let filter = RowFilter { condition: String::new(), enabled: true, keep: Vec::new() };
+            let more = vec![SlicerColumn { column: c, values: Vec::new() }];
+            let slicer = GraphSlicer { column: y, values: Vec::new(), filter, layer: None, plot: None, more };
+            p.graph_mut(g).unwrap().slicer = Some(Box::new(slicer));
         }),
         ("tick labels", |p, g, c| {
             p.graph_mut(g).unwrap().layers[0].x_axis.tick_label_source = TickLabelSource::Column { column: c };
@@ -258,4 +272,23 @@ fn a_worksheet_alone_is_drawn_again_for_its_own_book_only() {
     assert!(from.still(&p));
     put(&mut p, s.y);
     assert!(!from.still(&p));
+}
+
+#[test]
+fn a_cell_named_in_a_layout_text_draws_again() {
+    let s = sample();
+    let (other, book) = (s.other, s.book);
+    let name = s.p.column(other).unwrap().short_name.clone();
+    for table in [false, true] {
+        let from = DrawnFrom::text(&s.p, &format!("%([Other]Sheet1,{name},1)"), table);
+        let mut p = s.p.clone();
+        p.workbook_mut(book).unwrap().long_name = "Run 1".into();
+        assert!(from.still(&p), "an edit of another book");
+        put(&mut p, other);
+        assert!(!from.still(&p), "the named cell");
+    }
+    let plain = DrawnFrom::text(&s.p, "E = 1", false);
+    let mut p = s.p.clone();
+    put(&mut p, other);
+    assert!(plain.still(&p));
 }

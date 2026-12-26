@@ -90,8 +90,13 @@ fn cell_graphs_and_layout_pages_are_drawn_again_only_for_what_they_show() {
     let mut layout = None;
     edit(&mut h, |p| {
         let id = p.add_layout();
-        for (content, y) in [(LayoutContent::Graph { graph }, 0.05), (LayoutContent::Sheet { book, sheet: 0 }, 0.5)] {
-            p.layout_mut(id).unwrap().items.push(LayoutItem { content, x: 0.1, y, w: 0.8, h: 0.4 });
+        // The first value of "up".
+        let name = p.workbook(book).unwrap().name.clone();
+        let linked = LayoutContent::Text { text: format!("%([{name}]1,2,1)"), size: 20 };
+        for (content, y) in
+            [(LayoutContent::Graph { graph }, 0.05), (LayoutContent::Sheet { book, sheet: 0 }, 0.4), (linked, 0.75)]
+        {
+            p.layout_mut(id).unwrap().add_at(content, (0.1, y, 0.8, 0.2));
         }
         p.workbook_mut(book).unwrap().sheet_mut().set_cell_graph(time, 0, Some(graph));
         layout = Some(id);
@@ -104,13 +109,16 @@ fn cell_graphs_and_layout_pages_are_drawn_again_only_for_what_they_show() {
             h.state().books[&book].cell_graph_picture(graph).expect("the graph in the cell"),
             page.picture_of(0).expect("the graph on the page"),
             page.picture_of(1).expect("the worksheet on the page"),
+            page.picture_of(2).expect("the text on the page"),
         ]
     };
     let first = pictures(&h);
     set_cell(&mut h, unused, "5");
     assert_eq!(pictures(&h), first);
     set_cell(&mut h, up, "40");
-    for (name, (now, was)) in ["cell", "graph item", "worksheet item"].iter().zip(pictures(&h).iter().zip(first)) {
+    for (name, (now, was)) in
+        ["cell", "graph item", "worksheet item", "linked text"].iter().zip(pictures(&h).iter().zip(first))
+    {
         assert_ne!(*now, was, "{name}");
     }
 }

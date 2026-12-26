@@ -655,6 +655,10 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             sd2,
             sd3,
         } => {
+            // clap waives the argument's `requires` when another option rules --merge out.
+            if sort.is_some() && !merge {
+                bail!("--sort needs --merge");
+            }
             if which != AverageX::Custom && (x_min.is_some() || x_max.is_some()) {
                 bail!("--x-min and --x-max need --x custom");
             }

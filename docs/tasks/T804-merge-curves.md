@@ -29,7 +29,7 @@ The only measured B-Spline numbers of `avecurves` are 4.875 at X 0.5 and 17 at X
 
 The menu item is "Average/Merge Multiple Curves...". The window has Method, Sort X, the two new Averaged X choices, X
 Minimum and Maximum, the tolerance, B-Spline and the two SD columns. Mathematics has "XYZ Trace Interpolation...". Level
-Crossing has "Deadtime Points". Command line: `analyze average --merge --sort`, `--x custom --x-min --x-max`,
+Crossing has "Deadtime Points". Command line: `analyze average --merge --sort` (`--sort` without `--merge` is refused), `--x custom --x-min --x-max`,
 `--x trace`, `--method bspline`, `--tolerance`, `--sd2 --sd3`; `analyze xyz-trace-interp`; `level-crossing --deadtime`
 MCP offers `average` and `xyz_trace_interp` through its `analyze` bridge, and `level_crossing` takes `deadtime`.
 

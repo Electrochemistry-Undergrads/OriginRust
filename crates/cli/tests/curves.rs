@@ -167,6 +167,11 @@ fn merge_custom_trace_and_b_spline_averages() {
         (&["--x", "trace", "--method", "bspline"][..], "at least 4 points"),
         (&["--method", "bspline"][..], "four different X"),
         (&["--sort", "none"][..], "--merge"),
+        // clap waives `requires` when another option rules --merge out.
+        (&["--sd", "--sort", "none"][..], "--sort needs --merge"),
+        (&["--sd3", "--sort", "ascending"][..], "--sort needs --merge"),
+        (&["--points", "5", "--sort", "none"][..], "--sort needs --merge"),
+        (&["--method", "linear", "--sort", "descending"][..], "--sort needs --merge"),
         (&["--merge", "--sd"][..], "cannot be used with"),
         (&["--x", "same", "--tolerance=-1"][..], "tolerance"),
         (&["--x", "trace", "--points", "100000000000"][..], "points are too many, the most is 10000000"),

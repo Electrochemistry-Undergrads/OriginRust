@@ -16,6 +16,21 @@ pub struct WaveletDecomposeSpec {
     pub extension: WaveletExtension,
 }
 
+/// What [`Tool::WaveletMultiScale`] does (Origin's `mdwt`, 19.9): `level` levels of the transform of each input,
+/// the approximation of the last level and the details, in Origin's report order (coarsest first).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MultiScaleSpec {
+    pub wavelet: Wavelet,
+    pub extension: WaveletExtension,
+    pub level: usize,
+}
+
+impl Default for MultiScaleSpec {
+    fn default() -> Self {
+        MultiScaleSpec { wavelet: Wavelet::Haar, extension: WaveletExtension::Periodic, level: 1 }
+    }
+}
+
 /// What [`Tool::WaveletReconstruct`] does (Origin's `idwt`, measured; 19.3): the inputs are the
 /// approximation coefficients, `detail` the detail coefficients.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -157,6 +172,34 @@ pub(super) fn run_decompose(
             format!("Detail Coeff of {w} dwt on {}{}", inp.short, inp.range_note()),
             cd,
         ));
+    }
+    Ok(())
+}
+
+pub(super) fn run_multiscale(
+    spec: &MultiScaleSpec,
+    inputs: &[Input],
+    out: &mut Vec<SheetColumn>,
+) -> Result<(), AnalysisError> {
+    for inp in inputs {
+        // As in Decompose (T676): a missing value is 0.
+        let y = signal_values_with(inp.ys(), &inp.short, Missing::Zero)?;
+        let d = wt::decompose(&y, spec.wavelet, spec.extension, spec.level).map_err(|e| error(&inp.short, e))?;
+        let w = spec.wavelet.name();
+        let last = spec.level;
+        out.push(y_column(
+            format!("CA{last}"),
+            format!("Approx Coeff of {w} mdwt on {}{}", inp.short, inp.range_note()),
+            d.approx,
+        ));
+        for level in (1..=last).rev() {
+            let cd = d.details[level - 1].clone();
+            out.push(y_column(
+                format!("CD{level}"),
+                format!("Detail Coeff of {w} mdwt on {}{}", inp.short, inp.range_note()),
+                cd,
+            ));
+        }
     }
     Ok(())
 }

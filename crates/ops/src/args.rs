@@ -2634,6 +2634,10 @@ pub enum AnalyzeTool {
     /// One level of the discrete wavelet transform of each column (Origin's Signal Processing >
     /// Wavelet > Decompose, `dwt`): approximation and detail coefficients in a new sheet.
     WaveletDecompose(tool::WaveletDecompose),
+    /// Several levels of the discrete wavelet transform (Origin's Wavelet > Multi-Scale DWT, `mdwt`): the approximation
+    /// of the last level and the details, coarsest first, in a new sheet.
+    #[command(name = "wavelet-mdwt")]
+    WaveletMultiScale(tool::WaveletMultiScale),
     /// Rebuild a signal from approximation coefficients (the column) and detail coefficients
     /// (Origin's Wavelet > Reconstruction, `idwt`).
     WaveletReconstruct(tool::WaveletReconstruct),

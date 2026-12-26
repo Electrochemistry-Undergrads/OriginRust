@@ -2407,9 +2407,37 @@ value in the signal or in the scales (`re-workspace/scratch/t679`).
 The comment spelling for Haar in Decompose, what `Recalculate` does for these five, the preview pane's drawing, the Results Log
 lines, the menu itself, the
 image plot and the coefficient matrix of `cwt` (no script route; the window's "Coefficient Matrix" check and the plot made after
-OK), the pseudo-frequency output, `mdwt`, `dwt2`, `idwt2`, missing values in the `cwt` signal, several signal columns in one `cwt` call, and the open
+OK), the pseudo-frequency output (19.9: calculation only), the windows of `mdwt`, `dwt2`, `idwt2` (19.9), missing values in the `cwt` signal, several signal columns in one `cwt` call, and the open
 coverage gaps of 19.4 (additional denoise lengths, wavelets, boundaries and depth limits) and additional Zero-padded Smooth
 wavelets and lengths beyond the six DB2 fixtures in 19.5.
+
+### 19.9 Added in T803 (2026-12-26): pseudo-frequency, Multi-Scale DWT, 2D transforms
+
+Built from OriginLab's published pages (not measured in Origin; the checks are named in each item).
+
+- **Pseudo-frequency** (`argos_calc::cwt::pseudo_frequency`; OriginLab's CWT algorithm page: `Fa = Fc / (s Delta)`). `Fc` is
+  `centre_frequency`: the sampled wavelet at unit spacing over its support (16 points for Morlet and Mexican hat, 10 for DGauss),
+  and the DFT bin of largest magnitude (a tie goes to the higher bin). This reproduces the `fc=0.8125` printed on the page for the
+  Morlet wave number 5 (test `morlet_centre_frequency_is_the_0_8125_printed_on_the_page`). The page's words "maximizing the FFT
+  of the wavelet modulus" do not give that number (the modulus peaks at bin 1, 1/16), so the rule is the one that reproduces the
+  page. Other wavelets and wave numbers follow the same rule and are not checked. `Delta` is the X step, `s` the scale cut to its
+  integer part. Not built: the Pseudo-Frequency column and the window's check box (19.8).
+- **Multi-Scale DWT** (`mdwt`; Argos `Tool::WaveletMultiScale`, CLI `argos analyze wavelet-mdwt --level N`). The page says it is a
+  series of 1D decompositions (`nag_dwt`), so it is the 1D `dwt` applied to the approximation of each level (`argos_calc::wavelet::
+  decompose`). Output in a new sheet, in the order of Origin's sample report (`mdwt` help, Code Sample): the last approximation
+  `CA<L>`, then the details `CD<L>` down to `CD1`. Test: CLI `wavelet_mdwt_writes_the_levels_coarsest_first` (Haar, two levels,
+  by hand from the Haar formula); zero-padded levels against PyWavelets `wavedec(mode="zero")` in `wavelet_2d_pywt.rs`.
+  Not built: the window and menu item, the MCP tool (no neighbour has one for `dwt`), and the missing-value and length
+  limits of Origin's `mdwt` (not measured).
+- **2D Decompose** (`argos_calc::dwt2`, `Dwt2`; OriginLab's 2D Wavelet Decomposition page: separable 1D filtering, periodic extension
+  always). Four quarter-size matrices: `ca` (low, low), `ch` (high along the row index, low along the column index: horizontal
+  details, PyWavelets' `cH`), `cv` (vertical details, `cV`), `cd` (diagonal, `cD`). Both sides must be even. Checked: Haar agrees
+  with `pywt.dwt2(mode="periodization")` exactly (orientation and sign); Haar 2 x 2 block by hand; DB2 and Bior2.2 against a numpy
+  implementation of the rule (the filters of PyWavelets with the index `2k+1-j` of 19.2, which differs from PyWavelets' own
+  periodization of even-length filters by one sample, so `pywt.dwt2` does not agree there).
+- **2D Reconstruction** (`argos_calc::idwt2`): the inverse of `dwt2`; the round trip returns the matrix for all 21 wavelets.
+- **Not built:** the 2D windows, the matrix input and output, the menu items, the CLI and MCP routes of `dwt2` and `idwt2`. Origin's
+  2D window has no extension option (periodic is the only choice); the diagram's labels of ch and cv were not compared.
 
 ## 20. Deconvolution and STFT (`deconv`, `stft`; T57, 2026-11-19; measured against Origin 2016 in T292)
 

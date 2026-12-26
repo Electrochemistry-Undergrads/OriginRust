@@ -239,6 +239,10 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             let spec = analysis::WaveletDecomposeSpec { wavelet: wavelet_arg(&wavelet)?, extension: wavelet_ext(ext) };
             (target, Job::Tool(Tool::WaveletDecompose(spec)))
         }
+        AnalyzeTool::WaveletMultiScale(tool::WaveletMultiScale { target, wavelet, ext, level }) => {
+            let spec = analysis::MultiScaleSpec { wavelet: wavelet_arg(&wavelet)?, extension: wavelet_ext(ext), level };
+            (target, Job::Tool(Tool::WaveletMultiScale(spec)))
+        }
         AnalyzeTool::WaveletReconstruct(tool::WaveletReconstruct { target, detail, wavelet, ext }) => {
             (target, Job::WaveletReconstruct { detail, wavelet: wavelet_arg(&wavelet)?, extension: wavelet_ext(ext) })
         }

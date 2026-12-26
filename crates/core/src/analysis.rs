@@ -115,7 +115,8 @@ pub use survival::KaplanMeierSpec;
 pub use timepivot::{PivotBy, PivotPeriod, PivotStat, TimePivotSpec};
 pub use timeseries::{MovingAverageSpec, TrendAnalysisSpec, TrendModel};
 pub use wavelet::{
-    CwtSpec, WaveletDecomposeSpec, WaveletDenoiseSpec, WaveletReconstructSpec, WaveletSmoothSpec, WaveletThresholdKind,
+    CwtSpec, MultiScaleSpec, WaveletDecomposeSpec, WaveletDenoiseSpec, WaveletReconstructSpec, WaveletSmoothSpec,
+    WaveletThresholdKind,
 };
 pub use weibullfit::WeibullFitSpec;
 pub use western::WesternSpec;
@@ -1230,6 +1231,8 @@ pub enum Tool {
     Decimate(DecimateSpec),
     /// Signal Processing > Wavelet > Decompose (Origin's `dwt`, measured; analysis-tools.md 19.2).
     WaveletDecompose(WaveletDecomposeSpec),
+    /// Signal Processing > Wavelet > Multi-Scale DWT (Origin's `mdwt`, 19.9): the decomposition over several levels.
+    WaveletMultiScale(MultiScaleSpec),
     /// Signal Processing > Wavelet > Reconstruction (Origin's `idwt`, measured; analysis-tools.md 19.3).
     WaveletReconstruct(WaveletReconstructSpec),
     /// Signal Processing > Wavelet > Denoise (Origin's `wtdenoise`, measured; analysis-tools.md 19.4).
@@ -1463,6 +1466,7 @@ impl Tool {
             Tool::Coherence(_) => "Coherence",
             Tool::Decimate(_) => "Decimation",
             Tool::WaveletDecompose(_) => "Wavelet decomposition",
+            Tool::WaveletMultiScale(_) => "Multi-scale wavelet decomposition",
             Tool::WaveletReconstruct(_) => "Wavelet reconstruction",
             Tool::WaveletDenoise(_) => "Wavelet denoising",
             Tool::WaveletSmooth(_) => "Wavelet smoothing",
@@ -1610,6 +1614,7 @@ impl Tool {
             Tool::Coherence(_) => "Coherence",
             Tool::Decimate(_) => "Decimate",
             Tool::WaveletDecompose(_) => "DWT",
+            Tool::WaveletMultiScale(_) => "MDWT",
             Tool::WaveletReconstruct(_) => "IDWT",
             Tool::WaveletDenoise(_) => "WTDenoise",
             Tool::WaveletSmooth(_) => "WTSmooth",
@@ -4463,6 +4468,7 @@ impl Project {
                 }
             }
             Tool::WaveletDecompose(spec) => wavelet::run_decompose(spec, &inputs, &mut on_sheet)?,
+            Tool::WaveletMultiScale(spec) => wavelet::run_multiscale(spec, &inputs, &mut on_sheet)?,
             Tool::WaveletReconstruct(spec) => {
                 let (_, _, dcol) = self.locate(spec.detail).ok_or(AnalysisError::NoSuchColumn(spec.detail))?;
                 let dshort = dcol.short_name.clone();

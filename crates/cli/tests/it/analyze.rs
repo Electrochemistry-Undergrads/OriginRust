@@ -3915,6 +3915,43 @@ fn wavelet_file(dir: &Path) -> PathBuf {
 }
 
 #[test]
+fn wavelet_mdwt_writes_the_levels_coarsest_first() {
+    // Haar, periodic, two levels of the ramp 0..15 (the file of the test below). By hand: ca1[k] = (4k+1)/sqrt2,
+    // cd1[k] = -1/sqrt2, so ca2[k] = 8k+3 for k = 0..3 and cd2[k] = -2. The report order is CA2, CD2, CD1.
+    let dir = scratch("mdwt");
+    let data = wavelet_file(&dir);
+    let out = dir.join("mdwt.csv");
+    let (ok, stdout, stderr) = argos(&[
+        "analyze",
+        "wavelet-mdwt",
+        data.to_str().unwrap(),
+        "--y",
+        "ramp",
+        "--wavelet",
+        "haar",
+        "--level",
+        "2",
+        "--export",
+        out.to_str().unwrap(),
+    ]);
+    assert!(ok, "stderr: {stderr}");
+    assert!(stdout.contains("Multi-scale wavelet decomposition"), "{stdout}");
+    let text = std::fs::read_to_string(&out).unwrap();
+    let header = text.lines().nth(1).unwrap();
+    assert!(
+        header.contains("Approx Coeff of Haar mdwt on") && header.contains("Detail Coeff of Haar mdwt on"),
+        "{text}"
+    );
+    let rows: Vec<Vec<f64>> = numeric_rows(&text);
+    assert_eq!(rows.len(), 4, "{text}");
+    let s = 2f64.sqrt();
+    assert!((rows[0][0] - 3.0).abs() < 1e-12, "{rows:?}");
+    assert!((rows[0][1] + 2.0).abs() < 1e-12, "{rows:?}");
+    assert!((rows[0][2] + 1.0 / s).abs() < 1e-12, "{rows:?}");
+    assert!((rows[3][0] - 27.0).abs() < 1e-12, "{rows:?}");
+}
+
+#[test]
 fn wavelet_decompose_writes_the_coefficients_and_reconstruct_gives_them_back() {
     let dir = scratch("wavelet");
     let data = wavelet_file(&dir);

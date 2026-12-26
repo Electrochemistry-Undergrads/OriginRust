@@ -18,7 +18,7 @@
 //!   and `+` for `m` = 3, 0 (mod 4): `sigma_m H_m(x) exp(-x^2) / sqrt(sqrt(pi/2) (2m-1)!!)`, `H_m`
 //!   the physicists' Hermite polynomial.
 //!
-//! The pseudo-frequency (`docs/spec/analysis-tools.md` 19.6, OriginLab's CWT algorithm page: `Fa = Fc / (s Delta)`):
+//! The pseudo-frequency (`docs/spec/analysis-tools.md` 19.9, OriginLab's CWT algorithm page: `Fa = Fc / (s Delta)`):
 //! [`centre_frequency`] is the frequency bin of the sampled wavelet that has the largest DFT magnitude,
 //! and [`pseudo_frequency`] divides it by each scale and the sampling period. The page's Morlet example
 //! (wave number 5, support -8 to 8) gives `Fc = 0.8125`, which this rule reproduces; the other wavelets

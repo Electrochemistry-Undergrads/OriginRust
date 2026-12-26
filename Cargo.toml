@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["crates/fft", "crates/core", "crates/expr", "crates/calc", "crates/fit", "crates/io", "crates/plot", "crates/ops", "crates/mcp", "crates/cli", "crates/app", "crates/launcher", "crates/features"]
+exclude = ["third-party/clap_derive"]
 
 [workspace.package]
 version = "0.1.0"
@@ -44,3 +45,7 @@ opt-level = 3
 
 [profile.release]
 lto = "thin"
+
+# Argos patch: clap_derive without the update_from code nobody calls, see third-party/clap_derive/ARGOS-CHANGES.md
+[patch.crates-io]
+clap_derive = { path = "third-party/clap_derive" }

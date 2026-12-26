@@ -100,3 +100,75 @@ fn median_filter_removes_the_spike() {
     let (ok, _, stderr) = argos(&["analyze", "median-filter", data.to_str().unwrap(), "--y", "spiky", "--points", "0"]);
     assert!(!ok, "{stderr}");
 }
+
+/// The input and both output columns printed on OriginLab's page of `reducexy` (T801).
+#[test]
+fn reduce_group_gives_the_printed_example() {
+    let dir = scratch("group");
+    let times = [
+        "01:05:30", "01:30:30", "01:59:30", "02:02:30", "02:27:30", "02:36:30", "02:55:30", "03:25:30", "03:53:30",
+        "04:22:30", "04:31:30", "04:40:30", "05:49:30", "05:59:30", "06:01:30", "07:00:00",
+    ];
+    let mut text = String::from("t,v\n");
+    for (i, t) in times.iter().enumerate() {
+        text.push_str(&format!("2022-02-02 {t},{}\n", i + 1));
+    }
+    let data = dir.join("times.csv");
+    std::fs::write(&data, text).unwrap();
+    let out = dir.join("out.csv");
+    let run = |more: &[&str]| {
+        let mut args = vec!["analyze", "reduce-group", data.to_str().unwrap(), "--y", "v", "--merge-x", "begin"];
+        args.extend_from_slice(more);
+        args.extend_from_slice(&["--export", out.to_str().unwrap()]);
+        let (ok, said, err) = argos(&args);
+        (ok, said, err, std::fs::read_to_string(&out).unwrap_or_default())
+    };
+    for (divide, want) in [
+        ("source", ["2.5", "6", "8.5", "11", "14", "16", "0"]),
+        ("binning", ["2", "5.5", "8.5", "11", "13.5", "15", "16"]),
+    ] {
+        let (ok, said, err, text) = run(&["--step", "1hour", "--x-min", "2022-02-02 01:00", "--divide", divide]);
+        assert!(ok, "{err}");
+        assert!(said.contains("16 input points, 7 output points"), "{said}");
+        for (h, v) in want.iter().enumerate() {
+            let end = format!("2022-02-02 0{}:00:00,{v}", h + 1);
+            assert!(text.lines().any(|l| l.ends_with(&end)), "{end} in {text}");
+        }
+        assert_eq!(said.contains("1 X range holds no point; the Y there is 0"), divide == "source", "{said}");
+    }
+    let (ok, _, err, _) = run(&["--step", "soon"]);
+    assert!(!ok && err.contains("1hour"), "{err}");
+    let (ok, _, err, _) = run(&["--every", "3"]);
+    assert!(!ok && err.contains("needs X ranges"), "{err}");
+}
+
+#[test]
+fn reduce_group_by_points_groups_and_reference() {
+    let dir = scratch("group2");
+    // t = 0..4, y = 1 3 8 7 9.
+    let text =
+        run_export(&dir, "points", &["reduce-group", "y", "--every", "2", "--merge-y", "max", "--merge-x", "last"]);
+    assert!(text.lines().next().unwrap().ends_with("ReducedX1,ReducedY1"), "{text}");
+    for (line, tail) in text.lines().filter(|l| l.starts_with(|c: char| c.is_ascii_digit())).zip(["1,3", "3,8", "4,9"])
+    {
+        assert!(line.ends_with(tail), "{tail} in {text}");
+    }
+    let text =
+        run_export(&dir, "groups", &["reduce-group", "y", "--groups", "2", "--merge-x", "center", "--merge-y", "sum"]);
+    assert!(text.lines().any(|l| l.ends_with(",1,4")) && text.lines().any(|l| l.ends_with(",3,24")), "{text}");
+    // spiky is 5 but for the third row.
+    let text = run_export(&dir, "ref", &["reduce-group", "y", "--reference", "spiky"]);
+    assert!(text.lines().any(|l| l.ends_with(",2,5,5")) && text.lines().any(|l| l.ends_with(",2,8,100")), "{text}");
+    let data = data_file(&dir);
+    let refuse = |more: &[&str], why: &str| {
+        let mut args = vec!["analyze", "reduce-group", data.to_str().unwrap(), "--y", "y"];
+        args.extend_from_slice(more);
+        let (ok, _, err) = argos(&args);
+        assert!(!ok && err.contains(why), "{more:?}: {err}");
+    };
+    refuse(&["--by", "groups", "--every", "2"], "--by does not fit");
+    refuse(&["--every", "2", "--x-min", "1"], "change nothing here");
+    refuse(&["--by", "reference"], "reference column");
+    refuse(&["--reference", "nothing"], "nothing");
+    refuse(&["--step", "0"], "above 0");
+}

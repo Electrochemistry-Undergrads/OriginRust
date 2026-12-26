@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use super::origin_common::*;
 use argos_calc::cwt::{CwtWavelet, cwt};
-use argos_calc::kde::{Kde2dMethod, density_2d_with};
+use argos_calc::kde2d::{Kde2dMethod, Kde2dOptions, density_2d};
 use argos_calc::wavelet::{self, Extension, Threshold, Wavelet};
 use argos_calc::xyzarea::xyz_surface_area;
 use serde_json::Value;
@@ -97,7 +97,8 @@ fn kde2d(book: &Book, args: &Value) -> Result<Outputs, String> {
         Some("bivariate") => Kde2dMethod::Bivariate,
         other => return Err(format!("2D density method {other:?}")),
     };
-    let d = density_2d_with(&book.present(args, "x")?, &book.present(args, "y")?, method).ok_or("no density")?;
+    let o = Kde2dOptions { method, ..Default::default() };
+    let d = density_2d(&book.present(args, "x")?, &book.present(args, "y")?, &o).map_err(|e| e.to_string())?;
     Ok(BTreeMap::from([
         ("x".to_string(), d.x),
         ("y".to_string(), d.y),

@@ -300,6 +300,51 @@ fn the_fit_tool_adds_the_covariance_and_correlation_matrices_on_request() {
 }
 
 #[test]
+fn the_fit_tool_finds_x_from_y_and_y_from_x() {
+    let d = Dirs::new("findxy");
+    write_csv(&d, "a.csv");
+    let mut s = Server::new(d.roots());
+    ok(&headless(&mut s, "import_files", json!({"files": ["a.csv"]})));
+    let fit =
+        ok(&headless(&mut s, "fit", json!({"model": "linear", "y": ["B"], "find_y": [2.5], "find_limits": true})));
+    let found = &fit["outcomes"][0]["found"][0];
+    assert_eq!(found["sheet"], "FitLinearFindYfromX1");
+    let y = found["rows"][0][1].as_f64().unwrap();
+    // The Y found gives the X back.
+    let fit = ok(&headless(&mut s, "fit", json!({"model": "linear", "y": ["B"], "find_x": [y]})));
+    let found = &fit["outcomes"][0]["found"][0];
+    assert!((found["rows"][0][1].as_f64().unwrap() - 2.5).abs() < 1e-9, "{found}");
+    // The same through the options of the command line.
+    let fit = ok(&headless(&mut s, "fit", json!({"options": {"y": ["B"], "find_x": [y], "find_ci": true}})));
+    assert_eq!(fit["outcomes"][0]["found"][0]["columns"].as_array().unwrap().len(), 4);
+}
+
+#[test]
+fn the_fit_tool_makes_a_residual_analysis() {
+    let d = Dirs::new("residuals");
+    let y = [2.3, 2.0, 3.0, 3.3, 3.1, 4.6, 7.9, 5.5, 5.2, 6.6];
+    let x = [1, 1, 2, 2, 2, 3, 3, 5, 5, 6];
+    let rows: String = x.iter().zip(&y).map(|(x, y)| format!("{x},{y}\n")).collect();
+    std::fs::write(d.root.join("a.csv"), format!("x,y\n{rows}")).unwrap();
+    let mut s = Server::new(d.roots());
+    ok(&headless(&mut s, "import_files", json!({"files": ["a.csv"]})));
+    let analysis = json!({"columns": ["deleted", "leverage"], "outliers": true, "lack_of_fit": true, "statistics": true,
+        "plots": ["predicted", "normal"]});
+    let fit = ok(&headless(&mut s, "fit", json!({"model": "linear", "residual_analysis": analysis})));
+    let r = &fit["outcomes"][0]["residual_analysis"];
+    assert_eq!(r["columns"].as_array().unwrap().len(), 2, "{r}");
+    assert_eq!((&r["outliers"][0]["row"], r["outliers"].as_array().unwrap().len()), (&json!(7), 1), "{r}");
+    assert_eq!(r["lack_of_fit"]["pure_df"], 5);
+    assert_eq!(r["statistics"].as_array().unwrap().len(), 3);
+    assert_eq!(r["graphs"].as_array().unwrap().len(), 1);
+    // The same through the options of the command line; a plain fit has none.
+    let fit = ok(&headless(&mut s, "fit", json!({"options": {"outliers": true}})));
+    assert_eq!(fit["outcomes"][0]["residual_analysis"]["outliers"][0]["row"], 7);
+    let fit = ok(&headless(&mut s, "fit", json!({"model": "linear"})));
+    assert!(fit["outcomes"][0]["residual_analysis"].is_null());
+}
+
+#[test]
 fn the_fit_tool_fits_with_errors_in_x_and_y() {
     let d = Dirs::new("odr");
     let mut text = String::from("x,y,ey,ex\n");

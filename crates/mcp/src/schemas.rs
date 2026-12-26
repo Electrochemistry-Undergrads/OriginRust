@@ -43,6 +43,31 @@ fn obj(props: Vec<(&str, Value)>, required: &[&str]) -> Value {
     json!({"type": "object", "properties": p, "required": required, "additionalProperties": false})
 }
 
+/// The residual analysis of the fit tool.
+fn residual_analysis() -> Value {
+    let list = |values: &[&str], d: &str| json!({"type": "array", "items": {"type": "string", "enum": values}, "description": d});
+    let kinds = ["standardized", "studentized", "deleted", "leverage", "cook", "atkinson"];
+    let plots = ["independent", "histogram", "predicted", "order", "lag", "normal", "all"];
+    let mut v = obj(
+        vec![
+            ("columns", list(&kinds, "Residuals and influence measures as columns beside the data.")),
+            (
+                "outliers",
+                json!({"type": "boolean", "description": "List the points with a studentized residual beyond 2."}),
+            ),
+            ("lack_of_fit", json!({"type": "boolean", "description": "Lack-of-fit test; needs repeated X values."})),
+            ("statistics", json!({"type": "boolean", "description": "R value, Root-MSE and norm of residuals."})),
+            ("plots", list(&plots, "Residual plots, as panels of a new graph.")),
+            ("plot_type", en(&["regular", "standardized", "studentized", "deleted"], "The residual that is plotted.")),
+            ("separate_graphs", json!({"type": "boolean", "description": "One graph per plot."})),
+        ],
+        &[],
+    );
+    v["description"] =
+        json!("Residual analysis of a fit or regression. The reply names the columns, sheets and graphs.");
+    v
+}
+
 const BOOK: &str = "Workbook: short name (Book1) or long name. Default: the first workbook.";
 const SHEET: &str = "Sheet name. Default: the active sheet.";
 const ROWS: &str = "Worksheet rows \"FROM:TO\", counted from 1; an end may be empty.";
@@ -96,6 +121,50 @@ fn style_schema() -> Value {
             ("bar_gap", n("Gap between bars, percent.")),
             ("bar_overlap", n("Overlap of bars, percent.")),
             ("hex_bins", n("Hexbin plots: number of bins along X, 2 to 1000 (default 20).")),
+            ("hist_height", t("string", "Histograms: bar height, count (default), relative or density.")),
+            ("hist_bins", n("Histograms: number of bins, 1 to 10000.")),
+            ("hist_bin_size", n("Histograms: bin size (on a log hist_scale, a step of the logarithm).")),
+            ("hist_begin", n("Histograms: start of the first bin.")),
+            ("hist_end", n("Histograms: end of the last bin.")),
+            ("hist_scale", t("string", "Histograms: bins equal on a linear (default), log10, log2 or ln scale.")),
+            (
+                "hist_curve",
+                t(
+                    "string",
+                    "Histograms: curve over the bars: normal, lognormal, weibull, exponential, gamma, laplace, lorentz, kernel, poisson, binomial or none.",
+                ),
+            ),
+            (
+                "hist_params",
+                json!({"type": "array", "items": {"type": "number"}, "description": "The curve's parameters instead of the estimates, e.g. [mean, sd]."}),
+            ),
+            ("hist_bandwidth", t("string", "Kernel curve: scott (default), silverman, sd:K or a number.")),
+            ("hist_extend", n("Kernel curve: reach past the values in percent of the bandwidth (default 200).")),
+            ("hist_fill", t("boolean", "Fill the area under the histogram's curve.")),
+            ("hist_table", t("boolean", "Write the curve's parameters in the layer.")),
+            ("kde_method", t("string", "2D kernel density: bandwidth method, bivariate (default) or thumb.")),
+            ("kde_density", t("string", "2D kernel density: exact (default) or binned (faster for many points).")),
+            ("kde_grid", n("2D kernel density: grid points along X and along Y, 4 to 512 (default 32).")),
+            (
+                "kde_points",
+                t(
+                    "string",
+                    "2D kernel density: how many points of lowest density are drawn on top (default 0), or all.",
+                ),
+            ),
+            (
+                "kde_interpolate",
+                t("boolean", "2D kernel density: rank the points by the density read from the grid (default false)."),
+            ),
+            ("kde_type", t("string", "2D kernel density: contour (default) or image.")),
+            (
+                "kde_x_min",
+                n("2D kernel density: lowest X of the grid (default: a quarter of the range below the data)."),
+            ),
+            ("kde_x_max", n("2D kernel density: highest X of the grid.")),
+            ("kde_y_min", n("2D kernel density: lowest Y of the grid.")),
+            ("kde_y_max", n("2D kernel density: highest Y of the grid.")),
+            ("kde_matrix", t("boolean", "2D kernel density: also put the density into a new matrix book.")),
             (
                 "treemap_layout",
                 t(
@@ -112,6 +181,63 @@ fn style_schema() -> Value {
             ),
             ("treemap_depth", n("Treemaps: the number of levels shown, 1 or more (default: all).")),
             ("treemap_gap", n("Treemaps: gap between rectangles in pt, 0 to 20 (default 1.5).")),
+            ("box_style", t("string", "Box charts: box (default), none, i, diamond or notched.")),
+            (
+                "box_range",
+                t(
+                    "string",
+                    "Box charts: what the box reaches over: 25-75 (default), 10-25-75-90, sd[:FACTOR], se[:FACTOR], constant:VALUE or perc:P (P and 100 - P).",
+                ),
+            ),
+            (
+                "whisker_range",
+                t(
+                    "string",
+                    "Box charts: what the whiskers reach over: outlier[:FACTOR] (default, 1.5 interquartile ranges), none, 10-90, 5-95, 1-99, min-max, sd[:FACTOR], se[:FACTOR], constant:VALUE, perc:P or ci[:LEVEL].",
+                ),
+            ),
+            (
+                "box_width",
+                t(
+                    "string",
+                    "Box charts: percent of the full width (default 100), size (by the number of values) or size:PERCENT per value.",
+                ),
+            ),
+            (
+                "box_bar",
+                t(
+                    "string",
+                    "Box charts: bars in place of the boxes, their height mean, n, median, min, max, sum, sd, se or geomean; none for boxes.",
+                ),
+            ),
+            (
+                "box_error",
+                t(
+                    "string",
+                    "Box charts with box_bar: the error bar: sd (default) or another range of whisker_range, geosd, geose or geoci; + or - before it draws one half alone. Bars of n, sum, sd and se start without one and take sd, se, constant and ci.",
+                ),
+            ),
+            (
+                "box_percentiles",
+                t(
+                    "string",
+                    "Box charts: the percentiles with a symbol, any of max,99,median,1,min and one P (P and 100 - P).",
+                ),
+            ),
+            (
+                "box_outliers",
+                t(
+                    "string",
+                    "Box charts: the values outside the whiskers: all (default), none or extreme (extreme values with a star).",
+                ),
+            ),
+            (
+                "box_connect",
+                t(
+                    "string",
+                    "Box charts: lines from box to box, any of mean, median and percentiles, such as mean,25,75; none takes them away.",
+                ),
+            ),
             ("interval_error", t("string", "Interval plots: error bar on each column's mean, ci (default), sd or se.")),
             (
                 "interval_level",
@@ -373,7 +499,7 @@ fn build_defs() -> Vec<Def> {
                     (
                         "template",
                         s(
-                            "line, scatter, line+symbol, column, lollipop (needs two or more y columns), scatter-rug (scatter with rug marks beside the bottom and left axes), 3ys-y-yy, 3ys-y-y-y, 4ys-y-yyy, 4ys-yy-yy (three or four Y axes over one X axis, one layer each, the y columns dealt out one to a layer in turn; y2 is refused), violin (also violin-box, violin-point, violin-quartile, violin-stick, half-violin), ridgeline (one density curve per y column, stacked up the page), hexbin (x against the first y column, binned into hexagons coloured by count, with a colour scale; no right axis), parallel (one vertical axis per y column, one line per row coloured by the last column or by group, with a colour scale; two or more y columns, no right axis), parallel-index (like parallel, lines coloured by a text group column with a legend; three or more y columns plus group), treemap (nested rectangles, one level per category column given in group, default the text columns, with areas proportional to the last numeric y column; options treemap_layout, treemap_order, treemap_depth, treemap_gap; no right axis), sunburst (the same hierarchy as concentric rings, first category innermost, angles proportional to the last numeric y column, coloured by value with a colour scale; options sunburst_start, sunburst_hole, sunburst_gap, sunburst_labels, sunburst_order; no right axis), grouped-columns and grouped-box (indexed data: one numeric y column split by one or two group columns given in group, required; the first group along the X axis, the second one plot per level; the mean of each group as columns, see group_error, or a box per group; no right axis), interval-plot (the mean of each y column with an error bar, see interval_error and interval_level; no right axis), pareto (one y column, text or numbers: the count of each distinct value as columns, most frequent first, with the cumulative percent on a right axis of 0 to 100; no right axis of its own to add), scatter-matrix (every pair of 2 to 8 y columns in an n x n grid of layers, names on the diagonal; options matrix_display, matrix_diagonal, matrix_gap, matrix_names; no right axis), ... (the names of argos plot --template). Default: what the data suggests.",
+                            "line, scatter, line+symbol, column, lollipop (needs two or more y columns), scatter-rug (scatter with rug marks beside the bottom and left axes), 3ys-y-yy, 3ys-y-y-y, 4ys-y-yyy, 4ys-yy-yy (three or four Y axes over one X axis, one layer each, the y columns dealt out one to a layer in turn; y2 is refused), violin (also violin-box, violin-point, violin-quartile, violin-stick, half-violin), ridgeline (one density curve per y column, stacked up the page), hexbin (x against the first y column, binned into hexagons coloured by count, with a colour scale; no right axis), parallel (one vertical axis per y column, one line per row coloured by the last column or by group, with a colour scale; two or more y columns, no right axis), parallel-index (like parallel, lines coloured by a text group column with a legend; three or more y columns plus group), treemap (nested rectangles, one level per category column given in group, default the text columns, with areas proportional to the last numeric y column; options treemap_layout, treemap_order, treemap_depth, treemap_gap; no right axis), sunburst (the same hierarchy as concentric rings, first category innermost, angles proportional to the last numeric y column, coloured by value with a colour scale; options sunburst_start, sunburst_hole, sunburst_gap, sunburst_labels, sunburst_order; no right axis), grouped-columns and grouped-box (indexed data: one numeric y column split by one or two group columns given in group, required; the first group along the X axis, the second one plot per level; the mean of each group as columns, see group_error, or a box per group; no right axis), interval-plot (the mean of each y column with an error bar, see interval_error and interval_level; no right axis), pareto (one y column, text or numbers: the count of each distinct value as columns, most frequent first, with the cumulative percent on a right axis of 0 to 100; no right axis of its own to add), scatter-matrix (every pair of 2 to 8 y columns in an n x n grid of layers, names on the diagonal; options matrix_display, matrix_diagonal, matrix_gap, matrix_names; no right axis), kde-2d (the 2D kernel density of one y column against its x column as filled contours with a colour scale; options kde_method, kde_density, kde_grid, kde_points, kde_interpolate, kde_type, kde_x_min, kde_x_max, kde_y_min, kde_y_max, kde_matrix; no right axis), ... (the names of argos plot --template). Default: what the data suggests.",
                         ),
                     ),
                     ("book", s(BOOK)),
@@ -676,6 +802,22 @@ fn build_defs() -> Vec<Def> {
                         "correlation_matrix",
                         b("Add the parameters' correlation matrix to the parameter sheet (default false)."),
                     ),
+                    (
+                        "find_x",
+                        json!({"type": "array", "items": {"type": "number"},
+                            "description": "Find X from Y on the fitted (standard) curve: Y values. [] makes the sheet without values. The reply has the results under found."}),
+                    ),
+                    (
+                        "find_y",
+                        json!({"type": "array", "items": {"type": "number"},
+                            "description": "Find Y from X on the fitted curve: X values."}),
+                    ),
+                    (
+                        "find_x_columns",
+                        t("integer", "X values given per Y value when the curve meets it more than once (default 1)."),
+                    ),
+                    ("find_limits", b("Add 95 % confidence limits to find_x and find_y (default false).")),
+                    ("residual_analysis", residual_analysis()),
                     ("compare_with", s("Compare model with this model (F-test, AIC, BIC).")),
                     ("rank", strs("Rank these built-in functions on the data.")),
                     ("global", obj(vec![("share", strs("Parameters shared by all columns."))], &[])),

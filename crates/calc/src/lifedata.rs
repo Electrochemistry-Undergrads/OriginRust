@@ -70,7 +70,10 @@ pub struct LifeFit {
 pub enum LifeError {
     LengthMismatch,
     /// Fewer failures than the distribution needs (1 for the exponential, 2 otherwise).
-    TooFewFailures(usize),
+    TooFewFailures {
+        found: usize,
+        needed: usize,
+    },
     NotPositive(f64),
     NoSpread,
     NoConvergence,
@@ -80,7 +83,11 @@ impl std::fmt::Display for LifeError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             LifeError::LengthMismatch => f.write_str("the time and censor lists differ in length"),
-            LifeError::TooFewFailures(r) => write!(f, "{r} failure(s) are too few for this distribution"),
+            LifeError::TooFewFailures { found, needed } => write!(
+                f,
+                "{found} failure(s) are too few for this distribution: at least {needed} are needed \
+                 (censored cases do not count)"
+            ),
             LifeError::NotPositive(t) => write!(f, "the time {t} is not above 0 (needed by this distribution)"),
             LifeError::NoSpread => f.write_str("the failure times do not vary"),
             LifeError::NoConvergence => f.write_str("the fit did not converge"),
@@ -180,9 +187,11 @@ pub fn fit_right_censored(times: &[f64], censored: &[bool], dist: LifeDist) -> R
     let r = fails.len();
     let need = if dist == LifeDist::Exponential { 1 } else { 2 };
     if r < need {
-        return Err(LifeError::TooFewFailures(r));
+        return Err(LifeError::TooFewFailures { found: r, needed: need });
     }
-    if dist != LifeDist::Exponential && fails.iter().all(|v| *v == fails[0]) {
+    // Tied failures leave no estimate, except for the Weibull distribution with a case that outlasts them.
+    let outlasted = dist == LifeDist::Weibull && t.iter().any(|v| *v > fails[0]);
+    if dist != LifeDist::Exponential && !outlasted && fails.iter().all(|v| *v == fails[0]) {
         return Err(LifeError::NoSpread);
     }
     let rf = r as f64;
@@ -462,8 +471,9 @@ fn simplex(g: &dyn Fn(&[f64]) -> f64, start: &[f64], step: f64) -> (Vec<f64>, f6
 
 /// Fits `dist` by maximum likelihood to arbitrarily censored rows.
 pub fn fit_arbitrary(obs: &[Obs], dist: LifeDist) -> Result<LifeFit, LifeError> {
+    let need = if dist == LifeDist::Exponential { 1 } else { 2 };
     if obs.is_empty() {
-        return Err(LifeError::TooFewFailures(0));
+        return Err(LifeError::TooFewFailures { found: 0, needed: need });
     }
     // The positive distributions need times above 0; an interval may start at 0.
     if dist != LifeDist::Normal
@@ -477,9 +487,8 @@ pub fn fit_arbitrary(obs: &[Obs], dist: LifeDist) -> Result<LifeFit, LifeError> 
         return Err(LifeError::NotPositive(t));
     }
     let failures = obs.iter().filter(|o| !matches!(o, Obs::Right(_))).count();
-    let need = if dist == LifeDist::Exponential { 1 } else { 2 };
     if failures < need {
-        return Err(LifeError::TooFewFailures(failures));
+        return Err(LifeError::TooFewFailures { found: failures, needed: need });
     }
     // A start from the right-censored fit of a pseudo sample.
     let (pt, pc): (Vec<f64>, Vec<bool>) = obs
@@ -602,11 +611,19 @@ mod tests {
     }
 
     #[test]
+    fn too_few_failures_says_how_many_are_needed() {
+        let e = fit_arbitrary(&[], LifeDist::Exponential).unwrap_err().to_string();
+        assert!(e.starts_with("0 failure(s)") && e.contains("at least 1 are needed"), "{e}");
+        let e = fit_right_censored(&[1.0, 2.0], &[false, true], LifeDist::Weibull).unwrap_err().to_string();
+        assert!(e.starts_with("1 failure(s)") && e.contains("at least 2 are needed"), "{e}");
+    }
+
+    #[test]
     fn bad_input_is_refused() {
         assert_eq!(fit_right_censored(&[1.0], &[false, true], LifeDist::Weibull), Err(LifeError::LengthMismatch));
         assert_eq!(
             fit_right_censored(&[1.0, 2.0], &[false, true], LifeDist::Weibull),
-            Err(LifeError::TooFewFailures(1))
+            Err(LifeError::TooFewFailures { found: 1, needed: 2 })
         );
         assert_eq!(
             fit_right_censored(&[0.0, 2.0], &[false, false], LifeDist::Lognormal),

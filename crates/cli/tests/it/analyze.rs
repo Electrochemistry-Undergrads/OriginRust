@@ -238,6 +238,35 @@ fn smooth_sort_and_filter_write_what_they_say() {
     assert!(stdout.contains("kept 2 of 11 rows"), "{stdout}");
     let kept: Vec<String> = std::fs::read_to_string(&out).unwrap().lines().skip(2).map(str::to_string).collect();
     assert_eq!(kept, ["8,2,8", "9,2,9"]);
+
+    // T785: Origin's whole-number remainder, multiples and bits in a condition.
+    let filter = |condition: &str| {
+        let (ok, _, stderr) = argos(&[
+            "analyze",
+            "filter",
+            data.to_str().unwrap(),
+            "--where",
+            condition,
+            "--export",
+            out.to_str().unwrap(),
+        ]);
+        assert!(ok, "{condition}: {stderr}");
+        let text = std::fs::read_to_string(&out).unwrap();
+        text.lines().skip(2).map(|l| l.split(',').next().unwrap().to_string()).collect::<Vec<_>>()
+    };
+    assert_eq!(filter("mod(col(t), 5) == 0"), ["0", "5", "10"]);
+    // T808: an option written wrong is refused with the reason.
+    for (condition, why) in
+        [("col(ramp) > median(col(ramp), 9)", "method of median"), ("col(ramp) > diff(col(ramp), 9)", "n of diff")]
+    {
+        let (ok, _, stderr) = argos(&["analyze", "filter", data.to_str().unwrap(), "--where", condition]);
+        assert!(!ok && stderr.contains(why), "{condition}: {stderr}");
+    }
+    assert_eq!(filter("ceil(col(t), 4) == 8 && bitand(col(t), 1)"), ["5", "7"]);
+    assert_eq!(filter("convert(col(t), \"m\", \"cm\") > 850"), ["9", "10"]);
+    // T786: the rows beyond a critical value, by its probability and by its point.
+    assert_eq!(filter("chi2cdf(col(t), 3, 1) < 0.05"), ["8", "9", "10"]);
+    assert_eq!(filter("col(t) > chi2inv(0.95, 3)"), ["8", "9", "10"]);
 }
 
 #[test]
@@ -892,6 +921,60 @@ fn peaks_chain_integrates_and_fits_every_peak() {
     assert!(!ok && stderr.contains("--anchors"), "{stderr}");
 }
 
+/// T800: the quantities, fixed windows, fitted properties, bounds and functions of the Peak Analyzer.
+#[test]
+fn analyze_peaks_writes_the_chosen_results() {
+    let dir = scratch("peakresults");
+    let data = peak_file(&dir);
+    let run = |more: &str| {
+        let mut args = vec!["analyze", "peaks", data.to_str().unwrap(), "--min-height", "0.3"];
+        args.extend(more.split_whitespace());
+        argos(&args)
+    };
+    let (ok, stdout, stderr) =
+        run("--integrate --window-width 1:1.5 --from-zero --first-peaks 1 --quantities curve-area,centroid");
+    assert!(ok, "{stderr}");
+    assert!(stdout.contains("Curve Area (C)") && stdout.contains("Centroid (s)"), "{stdout}");
+    assert!(stdout.contains("Peak 1 of") && !stdout.contains("Peak 2 of"), "{stdout}");
+    let limits = |row: &str| -> Vec<f64> {
+        let line = stdout.lines().find(|l| l.starts_with(row)).unwrap();
+        line.split_whitespace().rev().take(5).map(|v| v.parse().unwrap()).collect()
+    };
+    // From the right: centroid, curve area, right limit, left limit, FWHM.
+    let v = limits("Peak 1 of");
+    assert!((v[2] - v[3] - 2.5).abs() < 1e-9, "{v:?}");
+
+    let (ok, stdout, stderr) = run(
+        "--fit GaussMod --properties skew,resolution --width-at 10 --area-to -0.5 --width-bounds 50 --bounds-percent",
+    );
+    assert!(ok, "{stderr}");
+    for name in ["WidthAtP (10%) (s)", "CumArea (-0.5) (C)", "Skew", "Resolution", "Standard Error", "Peak_Parameters1"]
+    {
+        assert!(stdout.contains(name), "no {name} in {stdout}");
+    }
+    assert!(stdout.contains("GaussMod  t0"), "{stdout}");
+    // Gauss alone prints its parameters only when asked.
+    assert!(!run("--fit gauss").1.contains("Standard Error"));
+    assert!(run("--fit gauss --parameters").1.contains("Gauss     xc"));
+
+    for (bad, why) in [
+        ("--fit nosuch", "possible values"),
+        ("--quantities centroid", "--integrate"),
+        ("--properties skew", "--fit"),
+        ("--fit gauss --window-width 1", "--integrate"),
+        ("--integrate --window-width 0", "not both 0"),
+        ("--integrate --window-width x", "--window-width takes"),
+        ("--integrate --window-width 1 --limits half-height", "cannot be used with"),
+        ("--integrate --limits anchor-points", "User Defined"),
+        ("--integrate --first-peaks 0", "1 or more"),
+        ("--fit gauss --bounds-percent", "--center-bounds"),
+        ("--fit gauss --width-at 100", "below 100"),
+    ] {
+        let (ok, _, stderr) = run(bad);
+        assert!(!ok && stderr.contains(why), "{bad}: {stderr}");
+    }
+}
+
 /// Two groups of five measurements (untreated and treated), one X-less sheet.
 fn groups_file(dir: &Path) -> PathBuf {
     let path = dir.join("groups.csv");
@@ -1180,6 +1263,76 @@ fn anova2_runs_on_indexed_and_raw_data_and_reports_origins_sums_of_squares() {
     assert!(!ok && err.contains("one level of factor A"), "{err}");
 }
 
+/// T791: indexed input and Dunn's and Nemenyi comparisons. The mileage table and its chi-square 12.59645, p 0.0056 are
+/// those of OriginLab's tutorial "Non-parametric Statistics Overview".
+#[test]
+fn the_rank_tests_take_indexed_data_and_compare_pairs() {
+    let dir = scratch("rank-comparisons");
+    let groups: [(&str, &[f64]); 4] = [
+        ("GMC", &[26.1, 28.4, 24.3, 26.2, 27.8, 30.6, 28.1]),
+        ("Infiniti", &[32.2, 34.3, 29.5, 35.6, 32.5, 30.2]),
+        ("Saab", &[24.5, 23.5, 26.4, 27.1, 29.9]),
+        ("Kia", &[28.4, 34.2, 29.5, 32.2]),
+    ];
+    let mut text = String::from("maker,mpg\n");
+    for (name, values) in groups {
+        for v in values {
+            text.push_str(&format!("{name},{v}\n"));
+        }
+    }
+    let path = dir.join("cars.csv");
+    std::fs::write(&path, text).unwrap();
+    let file = path.to_str().unwrap();
+
+    let (ok, out, err) =
+        argos(&["analyze", "kruskal", file, "--indexed", "--y", "maker,mpg", "--dunn", "--adjust", "holm"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("chi-square(3) = 12.6") && out.contains("p = 0.005596"), "{out}");
+    assert!(out.contains("Dunn's test of the 6 pairs (p-values adjusted by Holm)"), "{out}");
+    // Infiniti minus GMC: mean rank difference 10.05, Holm p 0.02688.
+    assert!(out.contains("Infiniti GMC: mean rank difference 10.05, p = 0.02688, significant"), "{out}");
+    let figure = dir.join("pairs.svg");
+    let plot = ["--comparison-plot", figure.to_str().unwrap()];
+    let args = ["analyze", "kruskal", file, "--indexed", "--y", "maker,mpg", "--dunn", plot[0], plot[1]];
+    let (ok, _, err) = argos(&args);
+    assert!(ok, "{err}");
+    assert!(std::fs::read_to_string(&figure).unwrap().contains("Infiniti"));
+    let (ok, _, err) = argos(&["analyze", "kruskal", file, "--indexed", "--y", "maker,mpg", plot[0], plot[1]]);
+    assert!(!ok && err.contains("--dunn"), "{err}");
+    let (ok, out, err) = argos(&["analyze", "mediantest", file, "--indexed", "--y", "maker,mpg", "--dunn"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("adjusted by Bonferroni") && out.contains("p = 0.03226"), "{out}");
+    let (ok, _, err) = argos(&["analyze", "mannwhitney", file, "--indexed", "--y", "maker,mpg"]);
+    assert!(!ok && err.contains("exactly two groups") && err.contains("has 4"), "{err}");
+    let (ok, _, err) = argos(&["analyze", "kruskal", file, "--indexed", "--y", "maker,mpg", "--adjust", "holm"]);
+    assert!(!ok && err.contains("--dunn"), "{err}");
+    let (ok, _, err) = argos(&["analyze", "kruskal", file, "--y", "mpg,mpg", "--comparison-alpha", "0.1"]);
+    assert!(!ok && err.contains("--dunn"), "{err}");
+
+    let mut text = String::from("drug,score,who\n");
+    let blocks = [[31, 27, 24], [31, 28, 18], [45, 29, 46], [21, 18, 48], [42, 36, 24], [32, 17, 40], [29, 29, 29]];
+    for (who, row) in blocks.iter().enumerate() {
+        for (drug, score) in ["a", "b", "c"].iter().zip(row) {
+            text.push_str(&format!("{drug},{score},s{who}\n"));
+        }
+    }
+    let path = dir.join("blocks.csv");
+    std::fs::write(&path, &text).unwrap();
+    let file = path.to_str().unwrap();
+    let args = ["analyze", "friedman", file, "--indexed", "--y", "drug,score,who", "--nemenyi", "--dunn"];
+    let (ok, out, err) = argos(&args);
+    assert!(ok, "{err}");
+    assert!(out.contains("in 7 blocks") && out.contains("Nemenyi test of the 3 pairs"), "{out}");
+    assert!(out.contains("Dunn's test of the 3 pairs"), "{out}");
+    std::fs::write(&path, format!("{text}a,1,extra\n")).unwrap();
+    let (ok, _, err) = argos(&args);
+    assert!(!ok && err.contains("balanced") && err.contains("subject extra has no number for b"), "{err}");
+    // One subject on two rows: what is missing is a second subject, not a second row.
+    std::fs::write(&path, "drug,score,who\na,1,p\nb,2,p\n").unwrap();
+    let (ok, _, err) = argos(&args);
+    assert!(!ok && err.contains("needs at least two subjects"), "{err}");
+}
+
 #[test]
 fn rank_tests_and_correlation_run_from_the_command_line() {
     let dir = scratch("ranks");
@@ -1256,6 +1409,15 @@ fn distribution_fit_and_probability_plots_run_from_the_command_line() {
         assert!(out.contains(name), "{name}: {out}");
     }
     assert!(out.contains("DistFit1") && out.contains("lowest AIC"), "{out}");
+    assert!(out.contains("SD of Estimate"), "{out}");
+    // every test has a p-value, a bound where the table of critical values ends, and a decision
+    for text in ["K-S modified test 0.1", "(p >0.15, Can't reject Normal)", "(p >0.25, Can't reject Gamma)"] {
+        assert!(out.contains(text), "{text}: {out}");
+    }
+    for text in ["(p >0.1, Can't reject Weibull)", "(p >=0.25, Can't reject Weibull)"] {
+        assert!(out.contains(text), "{text}: {out}");
+    }
+    assert!(!out.contains("(p --"), "{out}");
     let (ok, out, err) = argos(&["analyze", "distfit", file, "--y", "x", "--family", "gamma,weibull"]);
     assert!(ok, "{err}");
     assert!(out.contains("Gamma") && out.contains("Weibull") && !out.contains("Lognormal"), "{out}");
@@ -1319,6 +1481,84 @@ fn anova_with_dunnett_comparison() {
     assert!(!ok && err.contains("from 1"), "{err}");
 }
 
+/// T773: indexed input, the added tables and Welch's ANOVA; the numbers of `crates/calc/tests/it/anova_variance_reference.rs`.
+#[test]
+fn anova_with_a_factor_column_equal_variance_tests_power_and_welchs_test() {
+    let dir = scratch("anova-extras");
+    let groups: [(&str, &[f64]); 4] = [
+        ("oak", &[4.1, 5.3, 3.8, 4.9, 6.2]),
+        ("ash", &[7.4, 9.9, 4.2, 12.1, 8.8, 6.0, 10.7]),
+        ("elm", &[5.0, 5.4, 5.1]),
+        ("fir", &[2.2, 8.9, 14.3, 6.6, 0.7, 11.8, 3.9, 9.5]),
+    ];
+    let mut text = "tree,height\n".to_string();
+    for (name, values) in groups {
+        for v in values {
+            text += &format!("{name},{v}\n");
+        }
+    }
+    let path = dir.join("trees.csv");
+    std::fs::write(&path, text).unwrap();
+    let file = path.to_str().unwrap();
+    let run = |more: &[&str]| argos(&[&["analyze", "anova", file, "--y", "tree,height", "--indexed"], more].concat());
+    let export = dir.join("report.csv");
+    let all =
+        ["--levene", "--levene-squared", "--brown-forsythe", "--effect-size", "--power", "--power-sizes", "50,100"];
+    let (ok, out, err) = run(&[&all[..], &["--export", export.to_str().unwrap()]].concat());
+    assert!(ok, "{err}");
+    for part in [
+        "ash - oak: difference 3.583",
+        "Levene's Test (Absolute Deviations): F(3, 19) = 5.842",
+        "Levene's Test (Squared Deviations): F(3, 19) = 3.656",
+        "Brown-Forsythe Test: F(3, 19) = 5.391",
+        "omega-squared",
+        "Actual Power at the 0.05 level for 23 numbers in all: 0.3195",
+        "Hypothetical Power at the 0.05 level for 50 numbers in all: 0.6907",
+    ] {
+        assert!(out.contains(part), "{part} is not in {out}");
+    }
+    let sheet = std::fs::read_to_string(&export).unwrap();
+    assert!(sheet.contains("Brown-Forsythe Test") && sheet.contains("Cohen's f") && sheet.contains("Sample Size"));
+    let (ok, out, err) = run(&["--unequal", "--levene"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("equal variances not assumed): F(3, 9.548) = 3.457") && out.contains("Games-Howell"), "{out}");
+    let (ok, out, _) = run(&["--unequal", "--comparison", "none"]);
+    assert!(ok && !out.contains("Games-Howell"), "{out}");
+    // Dunnett's control is a level, and the plot shows the levels.
+    let plot = dir.join("plot.svg");
+    let (ok, out, err) =
+        run(&["--comparison", "dunnett", "--control", "3", "--comparison-plot", plot.to_str().unwrap()]);
+    assert!(ok && out.contains("against the control elm"), "{err} {out}");
+    assert!(std::fs::read_to_string(&plot).unwrap().contains(">ash<"));
+    // What is refused, and why.
+    for (more, why) in [
+        (&["--unequal", "--comparison", "tukey"][..], "Games-Howell"),
+        (&["--unequal", "--power"], "equal variances"),
+        (&["--comparison", "dunnett", "--control", "5"], "number 5, but there are only 4 groups"),
+        (&["--x-range", "1:3"], "no X column to limit"),
+        (&["--power-sizes", "0"], "must be positive"),
+        (&["--levene", "--variance-alpha", "2"], "level"),
+    ] {
+        let (ok, _, err) = run(more);
+        assert!(!ok && err.contains(why), "{more:?}: {err}");
+    }
+    let (ok, _, err) = argos(&["analyze", "anova", file, "--indexed", "--y", "height"]);
+    assert!(!ok && err.contains("FACTOR,DATA"), "{err}");
+}
+
+#[test]
+fn anova2_adds_the_equal_variance_test_of_its_cells_and_the_powers() {
+    let dir = scratch("anova2-extras");
+    let data = design_file(&dir);
+    let file = data.to_str().unwrap();
+    let args = ["analyze", "anova2", file, "--y", "dose,batch,response"];
+    let (ok, out, err) = argos(&[&args[..], &["--brown-forsythe", "--effect-size", "--power"]].concat());
+    assert!(ok, "{err}");
+    // Six cells of 15 numbers.
+    assert!(out.contains("Brown-Forsythe Test: F(5, 9)") && out.contains("dose*batch: Actual Power"), "{out}");
+    assert!(out.contains("Effect size of batch: eta-squared") && out.contains("for 15 numbers in all"), "{out}");
+}
+
 #[test]
 fn crosstab_counts_percents_and_tests() {
     let dir = scratch("crosstab");
@@ -1358,11 +1598,44 @@ fn crosstab_counts_percents_and_tests() {
     let (ok, out, err) = argos(&["analyze", "crosstab", rabbits.to_str().unwrap(), "--y", "A,B,C,D", "--layer"]);
     assert!(ok, "{err}");
     assert!(out.contains("Cochran-Mantel-Haenszel over the 5 levels") && out.contains("3.929"), "{out}");
+    // A table for each layer and the total.
+    // Two layers have an empty margin, where Origin gives no Breslow-Day test.
+    assert!(
+        out.contains("D = p2: 12 rows, 2 x 2 table") && out.contains("no Breslow-Day test (an empty margin"),
+        "{out}"
+    );
     // There is no X column to limit: refused before anything runs.
     let (ok, _, err) = argos(&["analyze", "crosstab", path.to_str().unwrap(), "--y", "A,B", "--x-range", "1:3"]);
     assert!(!ok && err.contains("no X column to limit") && err.contains("--rows"), "{err}");
     let (ok, out, err) = argos(&["analyze", "crosstab", path.to_str().unwrap(), "--y", "A,B", "--rows", "1:6"]);
     assert!(ok && out.contains("Crosstab1"), "{err}");
+}
+
+#[test]
+fn crosstab_measures_of_association_and_the_contingency_table_input() {
+    let dir = scratch("crosstab-assoc");
+    let path = dir.join("counts.csv");
+    std::fs::write(&path, "p,12,5,2\nq,3,9,8\n").unwrap();
+    let export = dir.join("out.csv");
+    let file = path.to_str().unwrap();
+    // One column of counts for each level; the numbers of crates/calc/tests/it/crosstab_association_reference.rs.
+    let base = ["analyze", "crosstab", file, "--y", "A,B,C,D", "--contingency"];
+    let more = ["--association", "gamma,ucoeff", "--contribution", "--export", export.to_str().unwrap()];
+    let (ok, out, err) = argos(&[&base[..], &more[..]].concat());
+    assert!(ok, "{err}");
+    assert!(out.contains("Gamma = 0.7244") && out.contains("Uncertainty Coefficient R|C = 0.1993"), "{out}");
+    assert!(!out.contains("Phi ="), "only the chosen measures: {out}");
+    let exported = std::fs::read_to_string(&export).unwrap();
+    for part in ["Measure of Association", "Asymptotic SE", "Contribution to Chi-Square", "0.1489465449566"] {
+        assert!(exported.contains(part), "{part} in {exported}");
+    }
+    let (ok, out, _) = argos(&[&base[..], &["--association", "all"]].concat());
+    assert!(ok && out.contains("Phi =") && out.contains("Lambda Symmetric ="), "{out}");
+    // Without the measures the report is the plain one.
+    let (ok, out, _) = argos(&base);
+    assert!(ok && !out.contains("Measures of association"), "{out}");
+    let (ok, _, err) = argos(&["analyze", "crosstab", file, "--y", "A,B", "--contingency"]);
+    assert!(!ok && err.contains("at least two columns of counts"), "{err}");
 }
 
 #[test]
@@ -1408,6 +1681,82 @@ fn power_of_proportion_and_variance_tests_runs_from_the_command_line() {
     assert!(ok && out.contains("pooled") && out.contains("0.544") && out.contains("2 times as many"), "{err} {out}");
     let (ok, _, err) = run(&["--test", "one-variance", "--mean1", "2", "--mean2", "1", "--sizes", "20", "--exact"]);
     assert!(!ok && err.contains("for one proportion"), "{err}");
+}
+
+/// T770: the numbers printed in OriginLab's tutorial "Power and Sample Size" (docs.originlab.com).
+#[test]
+fn power_and_estimation_sizes_of_the_published_tutorial_run_from_the_command_line() {
+    let run = |args: &str| {
+        let args: Vec<&str> = args.split(' ').collect();
+        let (ok, out, err) = argos(&[&["analyze"], &args[..]].concat());
+        (ok, out.lines().map(|l| l.split_whitespace().collect::<Vec<_>>().join(" ")).collect::<Vec<_>>(), err)
+    };
+    let table = |args: &str, rows: &[&str]| {
+        let (ok, out, err) = run(args);
+        assert!(ok, "{args}: {err}");
+        assert_eq!(out[..rows.len()], *rows, "{args}");
+        out
+    };
+    let sizes = "Target Power Sample Size Actual Power";
+    // The pooled test is the default; --pooled may still be written, --unpooled is Argos's other formula.
+    let two = "power --test two-proportions --mean1 0.3 --mean2 0.15 --side greater --powers 0.8";
+    let out = table(two, &[sizes, "0.8 95 0.800824"]);
+    assert_eq!(run(&format!("{two} --pooled")).1, out);
+    table(&format!("{two} --unpooled"), &[sizes, "0.8 93 0.80098"]);
+    table(
+        "power --test one-poisson-rate --mean1 8 --mean2 5 --side greater --powers 0.8,0.9,0.95",
+        &[sizes, "0.8 5 0.857991", "0.9 6 0.902806", "0.95 8 0.9554"],
+    );
+    table(
+        "power --test two-poisson-rates --mean1 12 --mean2 8 --side greater --powers 0.8",
+        &[sizes, "0.8 8 0.811913"],
+    );
+    let vars = "power --test two-variances --mean1 0.75 --mean2 1 --sizes 40,50";
+    table(vars, &["Sample Size Levene's Power F Test Power", "40 0.128775 0.142264", "50 0.151643 0.167826"]);
+    table(&format!("{vars} --variance-method f"), &["Sample Size Power", "40 0.142264"]);
+    // Several alternatives, and a saved project with the curves.
+    let dir = scratch("power-curve");
+    let file = dir.join("power.argos");
+    let out = table(
+        &format!(
+            "power --test one-proportion --mean2 0.02 --alternatives 0.05,0.06 --side greater --powers 0.8 --curve \
+             --save {}",
+            file.display()
+        ),
+        &["Alternative Proportion Target Power Sample Size Actual Power", "0.05 0.8 191 0.801156"],
+    );
+    assert!(out[2].starts_with("0.06 0.8 "), "{out:?}");
+    let saved = argos_io::project_file::load(&file).unwrap();
+    assert_eq!((saved.workbooks().count(), saved.graphs().count()), (1, 1));
+    // Exposures: four units of one hour are one of four hours.
+    let one = run("power --test two-poisson-rates --mean1 3 --mean2 2 --sizes 20").1;
+    let long = run("power --test two-poisson-rates --mean1 3 --mean2 2 --sizes 5 --exposure 4").1;
+    assert_eq!(one[1].rsplit(' ').next(), long[1].rsplit(' ').next());
+    // Sample size for estimation.
+    let mean = "estimation-size --value 200 --margins 25";
+    table(mean, &["Margin of Error Sample Size Actual Margin", "25 249 24.9634"]);
+    table(&format!("{mean} --sd-known"), &["Margin of Error Sample Size Actual Margin", "25 246 24.9925"]);
+    table(
+        "estimation-size --parameter proportion --value 0.5 --sizes 100",
+        &["Sample Size Margin of Error Lower Margin Upper Margin"],
+    );
+    for (args, why) in [
+        ("power --test two-proportions --mean1 0.3 --mean2 0.15 --side less --powers 0.8", "other direction"),
+        ("power --test one-variance --mean1 2 --sizes 20 --unpooled", "--unpooled is for the two-proportion"),
+        ("power --test one-poisson-rate --mean1 8 --mean2 5 --sizes 10 --pooled", "--pooled is for the two-proportion"),
+        ("power --test one-sample --sizes 10 --pooled", "--pooled is for the two-proportion"),
+        ("power --test one-variance --mean1 2 --sizes 20 --exposure 2", "Poisson rate"),
+        ("power --test one-poisson-rate --mean1 2 --sizes 20 --exposure 0", "above 0"),
+        ("power --test two-poisson-rates --mean1 2 --sizes 20 --exposure 1,2,3", "one value, or two"),
+        ("estimation-size --value 2", "either --margins"),
+        ("estimation-size --value 2 --margins 1 --exposure 3", "Poisson rate"),
+        ("estimation-size --parameter sd --value 2 --margins 1 --sd-known", "for the mean"),
+        ("estimation-size --parameter proportion --value 1.5 --margins 0.1", "between 0 and 1"),
+        ("estimation-size --value 2 --margins 1 --level 100", "between 0 and 100"),
+    ] {
+        let (ok, _, err) = run(args);
+        assert!(!ok && err.contains(why), "{args}: {err}");
+    }
 }
 
 #[test]
@@ -1483,6 +1832,131 @@ fn discfreq_counts_the_distinct_values() {
     assert!(out.contains("DiscretFreq1") && out.contains("5 cells, 3 distinct values"), "{out}");
     let (ok, _, err) = argos(&["analyze", "discfreq", file, "--y", "kind", "--no-count"]);
     assert!(!ok && err.contains("at least one"), "{err}");
+}
+
+/// Discriminant analysis (spec `statistics.md` section 56) on Fisher's iris data; the numbers printed by OriginLab's
+/// tutorial are checked in `crates/calc/tests/it/discriminant_reference.rs`.
+#[test]
+fn discriminant_analysis_runs_from_the_command_line() {
+    let dir = scratch("discriminant");
+    let path = dir.join("iris.csv");
+    std::fs::write(&path, include_str!("../../../calc/tests/data/iris_fisher.csv")).unwrap();
+    let file = path.to_str().unwrap();
+    let project = dir.join("discrim.argos");
+    let y = "A,B,C,D,E";
+    let (ok, out, err) = argos(&[
+        "analyze",
+        "discriminant",
+        file,
+        "--y",
+        y,
+        "--all",
+        "--cross-validation",
+        "--test",
+        "A,B,C,D",
+        "--test-rows",
+        "121:150",
+        "--summary-plot",
+        "--save",
+        project.to_str().unwrap(),
+    ]);
+    assert!(ok, "{err}");
+    for text in ["2.00% (3 of 150 rows", "Cross-validation of training data is 2.00%", "significantly 2", "30 test"] {
+        assert!(out.contains(text), "{text}: {out}");
+    }
+    let (ok, info, err) = argos(&["info", project.to_str().unwrap()]);
+    assert!(ok, "{err}");
+    for name in [
+        "Discrim1",
+        "Training Result1",
+        "Test Result1",
+        "Canonical Scores1",
+        "Canonical Score Plot",
+        "Classification Summary Plot",
+    ] {
+        assert!(info.contains(name), "{name}: {info}");
+    }
+    let (ok, out, err) =
+        argos(&["analyze", "discriminant", file, "--y", y, "--quadratic", "--priors", "proportional", "--no-graph"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("Quadratic discriminant function, proportional prior"), "{out}");
+    let (ok, _, err) = argos(&["analyze", "discriminant", file, "--y", y, "--priors", "even"]);
+    assert!(!ok && err.contains("equal or proportional"), "{err}");
+    let (ok, _, err) = argos(&["analyze", "discriminant", file, "--y", "A,A,E"]);
+    assert!(!ok && err.contains("singular"), "{err}");
+    let (ok, _, err) = argos(&["analyze", "discriminant", file, "--y", y, "--test", "A,B"]);
+    assert!(!ok && err.contains("one column for each"), "{err}");
+    // No default columns: the numeric Y columns would leave the text group out.
+    let (ok, out, err) = argos(&["analyze", "discriminant", file]);
+    assert!(!ok && err.contains("then the group column with --y"), "{out}{err}");
+    let (ok, _, err) = argos(&["analyze", "discriminant", file, "--y", "E,A,B,C,D"]);
+    assert!(!ok && err.contains("the group column has to be the last one chosen"), "{err}");
+}
+
+/// Groups are told apart by their exact values, the notes name worksheet rows and groups, and every table that the
+/// window can turn off has a switch.
+#[test]
+fn discriminant_groups_notes_and_table_switches() {
+    let dir = scratch("discriminant_groups");
+    let write = |name: &str, text: &str| {
+        let path = dir.join(name);
+        std::fs::write(&path, text).unwrap();
+        path.to_str().unwrap().to_string()
+    };
+    let mut text = "A,B,group\n".to_string();
+    for (g, group) in ["20240112", "20240305"].iter().enumerate() {
+        for i in 0..6 {
+            text += &format!("{},{},{group}\n", g * 5 + i, g * 3 + (i * i) % 7);
+        }
+    }
+    let dates = write("dates.csv", &text);
+    let (ok, out, err) = argos(&["analyze", "discriminant", &dates, "--y", "A,B,C"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("in 2 groups") && out.contains("20240112") && out.contains("20240305"), "{out}");
+    let decimals = write("dose.csv", &text.replace("20240112", "298.15").replace("20240305", "298.18"));
+    let (ok, out, err) = argos(&["analyze", "discriminant", &decimals, "--y", "A,B,C"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("298.15") && out.contains("298.18"), "{out}");
+
+    // Worksheet rows 1 and 7 are incomplete. Without row 8 the two rows left in group b have no covariance matrix.
+    let gaps = write("gaps.csv", "x,y,g\n,1,a\n1,2,a\n2,4,a\n3,3,a\n4,7,a\n5,5,a\n,2,b\n8,1,b\n9,6,b\n10,8,b\n");
+    let y = "A,B,C";
+    let (ok, out, err) = argos(&["analyze", "discriminant", &gaps, "--y", y, "--cross-validation", "--quadratic"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("without row 8 the covariance matrix of group b is singular"), "{out}");
+    let one = write("one.csv", "x,y,g\n1,2,a\n2,4,a\n3,3,a\n4,7,a\n8,1,b\n9,6,b\n10,8,b\n4,4,c\n");
+    let (ok, out, err) = argos(&["analyze", "discriminant", &one, "--y", y, "--cross-validation", "--equality"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("group c has one row, which cannot be left out"), "{out}");
+    assert!(out.contains("the covariance matrix of group c is singular"), "{out}");
+
+    let comments = |switches: &[&str]| {
+        let out = dir.join("out.argos");
+        let mut args = vec!["analyze", "discriminant", &dates, "--y", y, "--cross-validation", "--test", "A,B"];
+        args.extend(switches);
+        args.extend(["--save", out.to_str().unwrap()]);
+        let (ok, _, err) = argos(&args);
+        assert!(ok, "{err}");
+        // The titles of the report's tables are the comments of its columns.
+        let p = argos_io::project_file::load(&out).unwrap();
+        let book = p.workbooks().next().unwrap();
+        let report = book.sheets.iter().find(|s| s.name == "Discrim1").unwrap();
+        report.columns.iter().map(|c| c.comments.as_str()).collect::<Vec<_>>().join("\n")
+    };
+    let all = comments(&[]);
+    let off = comments(&["--no-statistics", "--no-scores", "--no-summary"]);
+    for table in ["Descriptive Statistics", "Canonical Group Means", "Classification Summary", "Error Rate"] {
+        assert!(all.contains(table), "{table}: {all}");
+        assert!(!off.contains(table), "{table}: {off}");
+    }
+    assert!(!off.contains("Cross-validation Summary"), "{off}");
+    let out = dir.join("no_posterior.argos");
+    let args = ["analyze", "discriminant", &dates, "--y", y, "--no-posterior", "--save", out.to_str().unwrap()];
+    let (ok, _, err) = argos(&args);
+    assert!(ok, "{err}");
+    let p = argos_io::project_file::load(&out).unwrap();
+    let training = p.workbooks().next().unwrap().sheets.iter().find(|s| s.name == "Training Result1").unwrap();
+    assert!(training.columns.iter().all(|c| !c.comments.contains("Post Probabilities")));
 }
 
 /// Principal component analysis (spec `statistics.md` section 17). The numbers are checked against Origin in
@@ -1563,6 +2037,90 @@ fn quantile_regression_runs_from_the_command_line() {
     assert!(ok && !out.contains("Intercept"), "{err} {out}");
     let (ok, _, err) = argos(&["analyze", "quantreg", file, "--y", "x,y", "--quantiles", "1.2"]);
     assert!(!ok && err.contains("between 0 and 1"), "{err}");
+}
+
+/// Pivot table with Combine, extra values and the parameter row (spec `workbook-model.md` 13n, T811).
+#[test]
+fn pivot_table_combines_small_values_from_the_command_line() {
+    let dir = scratch("pivot");
+    let path = dir.join("p.csv");
+    std::fs::write(
+        &path,
+        "year,cat,cost\n2001,Bikes,500\n2002,Bikes,600\n2003,Bikes,700\n2003,Hats,20\n2003,Socks,10\n",
+    )
+    .unwrap();
+    let file = path.to_str().unwrap();
+    let out_file = dir.join("out.tsv");
+    let out_path = out_file.to_str().unwrap();
+    let base = ["analyze", "pivot", file, "--row", "year", "--column", "cat", "--data", "cost", "--method", "sum"];
+    let run = |more: &[&str]| argos(&[&base[..], more].concat());
+    let (ok, out, err) = run(&[
+        "--sort-rows",
+        "label",
+        "--combine",
+        "column",
+        "--threshold",
+        "30",
+        "--label",
+        "Small",
+        "--extra-rows",
+        "2004",
+        "--export",
+        out_path,
+    ]);
+    assert!(ok && out.contains("sheet Pivot1: 4 rows, 3 columns"), "{err} {out}");
+    let table = std::fs::read_to_string(&out_file).unwrap();
+    assert!(table.contains("Bikes") && table.contains("Small") && table.contains("2004\t0\t0"), "{table}");
+    assert!(!table.contains("Hats"), "{table}");
+    let (ok, out, err) = run(&["--combine", "column", "--mode", "top", "--threshold", "2", "--export", out_path]);
+    assert!(ok && out.contains("4 columns"), "{err} {out}");
+    assert!(std::fs::read_to_string(&out_file).unwrap().contains("Others"));
+    let (ok, _, err) = run(&["--combine", "column"]);
+    assert!(!ok && err.contains("percent"), "{err}");
+    let (ok, _, err) = run(&["--combine", "column", "--mode", "ref-top", "--threshold", "1", "--reference", "1999"]);
+    assert!(!ok && err.contains("no row"), "{err}");
+    let (ok, _, err) = run(&["--rows", "1:3"]);
+    assert!(!ok && err.contains("whole sheet"), "{err}");
+    let (ok, _, err) = argos(&["analyze", "pivot", file, "--row", "year", "--column", "cat", "--method", "max"]);
+    assert!(!ok && err.contains("--data"), "{err}");
+}
+
+/// Category labels that are negative numbers, and options that the chosen settings do not use (T811).
+#[test]
+fn pivot_table_takes_negative_labels_and_refuses_options_it_would_ignore() {
+    let dir = scratch("pivot_neg");
+    let path = dir.join("p.csv");
+    std::fs::write(&path, "k,cat,v\n-1,-7,5\n-1,2,1\n2,2,3\n").unwrap();
+    let file = path.to_str().unwrap();
+    let base = ["analyze", "pivot", file, "--row", "k", "--column", "cat", "--data", "v", "--method", "sum"];
+    let run = |more: &[&str]| argos(&[&base[..], more].concat());
+    let (ok, out, err) = run(&[
+        "--combine",
+        "column",
+        "--mode",
+        "ref-top",
+        "--threshold",
+        "1",
+        "--reference",
+        "-1",
+        "--extra-rows",
+        "-3|4",
+        "--extra-columns",
+        "-8|9",
+    ]);
+    assert!(ok && out.contains("sheet Pivot1: 4 rows"), "{err} {out}");
+    let (ok, _, err) = run(&["--combine", "column", "--threshold", "-5"]);
+    assert!(!ok && err.contains("must not be negative"), "{err}");
+    for unused in
+        [["--mode", "top"], ["--mode", "percent"], ["--threshold", "3"], ["--reference", "2"], ["--label", "x"]]
+    {
+        let (ok, _, err) = run(&unused);
+        assert!(!ok && err.contains("--combine"), "{unused:?}: {err}");
+    }
+    let (ok, _, err) = run(&["--combine", "column", "--threshold", "3", "--reference", "2"]);
+    assert!(!ok && err.contains("ref-percent"), "{err}");
+    let (ok, _, err) = run(&["--param-from", "L"]);
+    assert!(!ok && err.contains("--info param"), "{err}");
 }
 
 /// Time series pivot (spec `statistics.md` section 32, T358).
@@ -1999,14 +2557,14 @@ fn process_capability_runs_from_the_command_line() {
     );
     let (ok, out, err) =
         argos(&["analyze", "capability", file, "--y", "v", "--usl", "20", "--model", "weibull", "--no-graph"]);
-    assert!(ok && out.contains("Weibull fit") && out.contains("percentile method"), "{err} {out}");
+    assert!(ok && out.contains("Weibull fit") && out.contains("Z-score method"), "{err} {out}");
     let (ok, _, err) = argos(&["analyze", "capability", file, "--y", "v"]);
     assert!(!ok && err.contains("specification limit"), "{err}");
     // Box-Cox (T419, section 36): fitted lambda, Cpm with a target.
     let args = ["analyze", "capability", file, "--y", "v", "--lsl", "5", "--usl", "20", "--model", "boxcox"];
     let (ok, out, err) = argos(&[&args[..], &["--cpm-target", "12", "--no-graph"]].concat());
     assert!(
-        ok && out.contains("Box-Cox lambda") && out.contains("maximum likelihood") && out.contains("Cpm ="),
+        ok && out.contains("Box-Cox lambda") && out.contains("rounded to a multiple of 0.5") && out.contains("Cpm ="),
         "{err} {out}"
     );
     let (ok, out, err) = argos(&[&args[..], &["--lambda", "0.5"]].concat());
@@ -2069,9 +2627,38 @@ fn process_capability_runs_from_the_command_line() {
     // One-sided lower bounds (T525).
     let (ok, out, err) =
         argos(&["analyze", "capability", file, "--y", "v", "--lsl", "5", "--usl", "20", "--one-sided"]);
-    assert!(ok && out.contains("lower bounds (one-sided"), "{err} {out}");
+    assert!(ok && out.contains("bounds (one-sided"), "{err} {out}");
     let (ok, _, err) = argos(&["analyze", "capability", file, "--y", "v", "--usl", "20", "--lambda", "0.5"]);
     assert!(!ok && err.contains("--model boxcox"), "{err}");
+    // T775: the further estimates and definitions.
+    let base = ["analyze", "capability", file, "--y", "v", "--lsl", "5", "--usl", "20", "--no-graph"];
+    for (more, want) in [
+        (&["--within", "median", "--moving-range", "3"][..], "median moving range of 3 over d4"),
+        (&["--within", "mssd", "--raw-within"], "within sigma 1.183 (root of the mean squared successive difference)"),
+        (&["--subgroup", "3", "--within", "ranges"], "R bar / d2 of subgroups of 3"),
+        (&["--subgroup", "2"], "pooled deviation of subgroups of 2 over c4"),
+        (&["--subgroup", "2", "--between", "mssd"], "both together"),
+        (&["--mean", "12.5", "--sigma", "1.25"], "Cpk 2, Ppk"),
+        (&["--tolerance", "8", "--unbias-overall"], "/ 8 s"),
+        (&["--cpm-target", "12"], "P value (mean = target)"),
+        (&["--model", "weibull", "--nonnormal", "iso"], "percentile method (ISO)"),
+        (&["--model", "boxcox", "--exact-lambda"], "(least deviation)"),
+    ] {
+        let (ok, out, err) = argos(&[&base[..], more].concat());
+        assert!(ok && out.contains(want), "{more:?}: {err} {out}");
+    }
+    for (more, want) in [
+        (&["--between", "ranges"][..], "needs 2 or more subgroups"),
+        (&["--subgroup", "2", "--within", "mssd"], "for single values"),
+        (&["--moving-range", "30"], "2 to 25"),
+        (&["--tolerance", "0"], "above 0"),
+        (&["--exact-lambda"], "--model boxcox"),
+        (&["--within", "x"], "--within takes"),
+        (&["--model", "weibull", "--sigma", "1"], "normal model"),
+    ] {
+        let (ok, _, err) = argos(&[&base[..], more].concat());
+        assert!(!ok && err.contains(want), "{more:?}: {err}");
+    }
 }
 
 /// Rare event charts (spec `statistics.md` section 35, T364).
@@ -2102,6 +2689,84 @@ fn rare_event_charts_run_from_the_command_line() {
     assert!(ok && out.contains("T chart of 7 values (exponential mean 5)"), "{err} {out}");
     let (ok, _, err) = argos(&["analyze", "rarechart", file, "--y", "g", "--chart", "x"]);
     assert!(!ok && err.contains("--chart"), "{err}");
+}
+
+/// Control charts (spec `statistics.md` section 59, T792): subgroups from a column, the failed points as Origin lists
+/// them, an attribute chart and the refusals.
+#[test]
+fn control_charts_run_from_the_command_line() {
+    let dir = scratch("controlchart");
+    let path = dir.join("nuts.csv");
+    // Twelve days of four parts; days 9 to 12 are high.
+    let mut text = String::from("day,size,defects,diameter\n");
+    for day in 1..=12 {
+        for k in 0..4 {
+            let high = if day > 8 { 0.08 } else { 0.0 };
+            let value = 21.0 + high + 0.01 * f64::from(k) - 0.015;
+            text.push_str(&format!("{day},{},{},{value}\n", 100, (day + k) % 4));
+        }
+    }
+    std::fs::write(&path, text).unwrap();
+    let file = path.to_str().unwrap();
+    let base = ["analyze", "controlchart", file, "--y", "diameter,day", "--subgroup-column"];
+    let (ok, out, err) = argos(&[&base[..], &["--mean", "21", "--tests", "1,6"]].concat());
+    assert!(ok, "{err}");
+    assert!(
+        out.contains("Xbar-R chart of 12 samples")
+            && out.contains("TEST 1: 1 Point More Than 3 Standard Deviations From Center Line: 9-12")
+            && out.contains("TEST 6: 4 Out of 5 Points")
+            && out.contains("at least one historical parameter")
+            && out.contains("ControlChart1"),
+        "{out}"
+    );
+    let (ok, out, err) = argos(&[
+        "analyze",
+        "controlchart",
+        file,
+        "--y",
+        "defects,size",
+        "--subgroup-column",
+        "--chart",
+        "p",
+        "--no-graph",
+    ]);
+    assert!(ok && out.contains("P chart of 48 samples"), "{err} {out}");
+    for (more, want) in [
+        (&["--chart", "x"][..], "--chart takes"),
+        (&["--chart", "p"], "subgroup size"),
+        (&["--chart", "i-mr", "--subgroup", "4"], "single values"),
+        (&["--tests", "9"], "not one of the tests"),
+        (&["--method", "mr", "--subgroup", "4"], "single values"),
+        (&[], "subgroups of 2 or more"),
+    ] {
+        let (ok, _, err) = argos(&[&["analyze", "controlchart", file, "--y", "diameter"][..], more].concat());
+        assert!(!ok && err.contains(want), "{more:?}: {err}");
+    }
+    // Negative numbers reach the check that says what is wrong with them.
+    for (more, want) in [
+        (&["--chart", "i", "--sigma", "-1"][..], "standard deviation must be above 0"),
+        (&["--chart", "cusum", "--slack", "-1"], "slack k must be 0 or more"),
+        (&["--chart", "cusum", "--h", "-1"], "h must be above 0"),
+        (&["--chart", "cusum", "--fir", "-1"], "fast initial response must be 0 or more"),
+        (&["--chart", "ewma", "--weight", "-1"], "weight must be above 0"),
+        (&["--chart", "c", "--sigma", "5"], "historical sigma is for measurements"),
+        (&["--chart", "i-mr", "--mr-length", "26"], "must be 2 to 25"),
+    ] {
+        let (ok, _, err) = argos(&[&["analyze", "controlchart", file, "--y", "diameter"][..], more].concat());
+        assert!(!ok && err.contains(want), "{more:?}: {err}");
+    }
+    let (ok, _, err) = argos(&[&base[..], &["--chart", "i-mr"]].concat());
+    assert!(!ok && err.contains("leave out the subgroup column"), "{err}");
+    // Named twice, the column would be taken for the subgroups and leave no data.
+    let twice = ["analyze", "controlchart", file, "--y", "diameter,diameter", "--subgroup-column", "--no-graph"];
+    let (ok, out, err) = argos(&twice);
+    assert!(!ok && err.contains("also a data column"), "{out} {err}");
+    // A CUSUM with a target makes no use of a historical mean.
+    let cusum = [&base[..], &["--chart", "cusum", "--mean", "21", "--no-graph"]].concat();
+    let (ok, out, err) = argos(&cusum);
+    assert!(ok && out.contains("at least one historical parameter"), "{err} {out}");
+    let (ok, out, err) = argos(&[&cusum[..], &["--target", "21"]].concat());
+    assert!(ok && !out.contains("historical parameter"), "{err} {out}");
 }
 
 /// Split-plot design and effects (spec `statistics.md` section 46, T382).
@@ -2325,10 +2990,75 @@ fn exponential_smoothing_forecast_runs_from_the_command_line() {
     assert!(ok && out.contains("damped (phi 0.9)"), "{err} {out}");
     let (ok, _, err) = argos(&["analyze", "forecast", file, "--y", "v", "--model", "simple", "--damped"]);
     assert!(!ok && err.contains("damping factor"), "{err}");
+    let (ok, _, err) = argos(&["analyze", "forecast", file, "--y", "v", "--confidence", "150"]);
+    assert!(!ok && err.contains("between 0 and 100 % (got 150)"), "{err}");
     // The automatic model (T513).
     let (ok, out, err) =
         argos(&["analyze", "forecast", file, "--y", "v", "--model", "auto", "--period", "4", "--no-graph"]);
     assert!(ok && out.contains("(chosen by AIC)") && out.contains("models by AIC"), "{err} {out}");
+    // T776: Origin's initial states and constants.
+    let run = |more: &[&str]| argos(&[&["analyze", "forecast", file, "--y", "v", "--no-graph"], more].concat());
+    let (ok, out, err) = run(&["--model", "simple", "--constants", "0.5", "--init-points", "4"]);
+    assert!(ok && out.contains("from the first 4 values") && out.contains("MAPE"), "{err} {out}");
+    let (ok, out, err) = run(&["--model", "simple", "--arima-constants"]);
+    assert!(ok && out.contains("from the optimal ARIMA model alpha ="), "{err} {out}");
+    let (ok, _, err) = run(&["--model", "additive", "--period", "4", "--arima-constants"]);
+    assert!(!ok && err.contains("simple smoothing and Holt's"), "{err}");
+    let (ok, _, err) = run(&["--model", "auto", "--period", "4", "--arima-constants"]);
+    assert!(!ok && err.contains("not for a model chosen automatically"), "{err}");
+    for initial in ["regression", "detrended"] {
+        let c = ["--model", "additive", "--period", "4", "--constants", "0.2,0.1,0.3", "--initial", initial];
+        let (ok, out, err) = run(&c);
+        assert!(ok && out.contains("Initial states from"), "{err} {out}");
+    }
+    let (ok, _, err) = run(&["--model", "holt", "--initial", "detrended"]);
+    assert!(!ok && err.contains("a model with a season"), "{err}");
+}
+
+/// A number of forecasts that no memory holds is refused by every time series tool (T776).
+#[test]
+fn absurd_numbers_of_forecasts_are_refused() {
+    let dir = scratch("ts-horizon");
+    let path = dir.join("ts.csv");
+    let rows: String = (0..16).map(|i| format!("{i},{}\n", 10 + i + 3 * (i % 2))).collect();
+    std::fs::write(&path, format!("t,v\n{rows}")).unwrap();
+    let file = path.to_str().unwrap();
+    for h in ["100001", "10000000000000", "18446744073709551615"] {
+        for tool in [
+            &["trend-analysis"][..],
+            &["moving-average"],
+            &["decompose", "--period", "2"],
+            &["forecast", "--model", "holt"],
+            &["arima"],
+        ] {
+            let (ok, _, err) = argos(&[&["analyze", tool[0], file, "--y", "v", "--horizon", h], &tool[1..]].concat());
+            assert!(!ok && err.contains("at most 100000 steps"), "{tool:?} {h}: {err}");
+        }
+    }
+}
+
+/// Trend analysis and moving average smoothing (spec `statistics.md` sections 57 and 58, T776).
+#[test]
+fn trend_analysis_and_moving_averages_run_from_the_command_line() {
+    let dir = scratch("timeseries");
+    let path = dir.join("ts.csv");
+    let text: String = (0..12).map(|i| format!("{},{}\n", 2000 + i, 100.0 * 1.1f64.powi(i))).collect();
+    std::fs::write(&path, format!("year,v\n{text}")).unwrap();
+    let file = path.to_str().unwrap();
+    let (ok, out, err) =
+        argos(&["analyze", "trend-analysis", file, "--y", "v", "--model", "exponential", "--horizon", "2"]);
+    assert!(ok, "{err}");
+    // An exact curve: B1 = 1.1, no error.
+    assert!(out.contains("* 1.1^t") && out.contains("MSD 0;") && out.contains("TrendAnalysis1"), "{out}");
+    assert!(out.contains("The fit is exact, so each standard error is 0"), "{out}");
+    let (ok, out, err) = argos(&["analyze", "trend-analysis", file, "--y", "v", "--model", "quadratic", "--no-graph"]);
+    assert!(ok && out.contains("quadratic trend y ="), "{err} {out}");
+    let (ok, out, err) = argos(&["analyze", "moving-average", file, "--y", "v", "--length", "4", "--horizon", "3"]);
+    assert!(ok && out.contains("moving average of 4 values") && out.contains("MASmooth1"), "{err} {out}");
+    let (ok, out, err) = argos(&["analyze", "moving-average", file, "--y", "v", "--centre", "--no-graph"]);
+    assert!(ok && out.contains("moving average of 3 values, centred"), "{err} {out}");
+    let (ok, _, err) = argos(&["analyze", "moving-average", file, "--y", "v", "--length", "12"]);
+    assert!(!ok && err.contains("at least 13"), "{err}");
 }
 
 /// Stationarity tests (spec `statistics.md` section 41, T372).
@@ -2384,10 +3114,31 @@ fn seasonal_decomposition_runs_from_the_command_line() {
     let (ok, out, err) = argos(&["analyze", "decompose", file, "--y", "v", "--period", "4"]);
     assert!(ok, "{err}");
     assert!(
-        out.contains("additive decomposition with period 4; seasonal indices from -2 to 1")
+        out.contains("additive decomposition with period 4; trend 2.5 + 0.5 t")
+            && out.contains("seasonal indices from -2 to 1; MAPE 0 %, MAD 0, MSD 0.")
+            && out.contains("v, Slope")
             && out.contains("Decompose1"),
         "{out}"
     );
+    // T776: the classical method, a season without a trend and forecasts.
+    let (ok, out, err) = argos(&["analyze", "decompose", file, "--y", "v", "--period", "4", "--method", "classical"]);
+    assert!(ok && out.contains("additive decomposition with period 4; seasonal indices from -2 to 1"), "{err} {out}");
+    let (ok, out, err) = argos(&[
+        "analyze",
+        "decompose",
+        file,
+        "--y",
+        "v",
+        "--period",
+        "4",
+        "--seasonal-only",
+        "--horizon",
+        "3",
+        "--no-graph",
+    ]);
+    assert!(ok && out.contains("no trend, mean 6.75") && out.contains("3 forecast(s)"), "{err} {out}");
+    let (ok, _, err) = argos(&["analyze", "decompose", file, "--y", "v", "--period", "4", "--stl", "--horizon", "3"]);
+    assert!(!ok && err.contains("method line"), "{err}");
     let (ok, out, err) =
         argos(&["analyze", "decompose", file, "--y", "v", "--period", "4", "--model", "multiplicative", "--no-graph"]);
     assert!(ok && out.contains("multiplicative decomposition"), "{err} {out}");
@@ -2554,6 +3305,58 @@ fn kaplan_meier_runs_from_the_command_line() {
     let (ok, out, err) =
         argos(&["analyze", "cox", freq.to_str().unwrap(), "--y", "group,time,censor,n", "--frequency", "--no-graph"]);
     assert!(ok && out.contains("11 cases"), "{err} {out}");
+}
+
+/// Survival and ROC options (spec `statistics.md` sections 19 and 20, T797).
+#[test]
+fn survival_and_roc_options_run_from_the_command_line() {
+    let dir = scratch("survopt");
+    let path = dir.join("s.csv");
+    std::fs::write(
+        &path,
+        "time,censor,group\n3,0,1\n5,0,1\n8,0,1\n12,2,1\n15,0,2\n21,0,2\n30,0,2\n34,2,2\n40,0,3\n55,9,3\n60,0,3\n61,0,3\n",
+    )
+    .unwrap();
+    let file = path.to_str().unwrap();
+    let (ok, out, err) = argos(&[
+        "analyze",
+        "kaplan-meier",
+        file,
+        "--y",
+        "time,censor,group",
+        "--censor",
+        "2,9",
+        "--log-rank",
+        "--pairwise",
+        "--one-minus",
+        "--hazard",
+        "--log-survival",
+    ]);
+    assert!(ok, "{err}");
+    assert!(out.contains("1 and 2, Log-rank test") && out.contains("not corrected"), "{out}");
+    let (ok, out, err) =
+        argos(&["analyze", "weibull-fit", file, "--y", "time,censor", "--censor", "2,9", "--covariance", "--hazard"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("Weibull Shape") && out.contains("3 censored"), "{out}");
+    let (ok, _, err) = argos(&["analyze", "weibull-fit", file, "--y", "time"]);
+    assert!(!ok && err.contains("two columns"), "{err}");
+    // A refusal for too few failures says how many are needed.
+    let one = dir.join("one.csv");
+    std::fs::write(&one, "time,censor\n3,0\n5,2\n").unwrap();
+    let (ok, _, err) = argos(&["analyze", "weibull-fit", one.to_str().unwrap(), "--y", "time,censor", "--censor", "2"]);
+    assert!(!ok && err.contains("1 failure(s)") && err.contains("at least 2 are needed"), "{err}");
+
+    let marker = dir.join("m.csv");
+    std::fs::write(&marker, "score,state\n3,1\n4,1\n5,1\n1,0\n2,0\n4,0\n").unwrap();
+    let marker = marker.to_str().unwrap();
+    let roc = |extra: &[&str]| {
+        let (ok, out, err) = argos(&[&["analyze", "roc", marker, "--y", "score,state", "--no-graph"], extra].concat());
+        assert!(ok, "{err}");
+        out
+    };
+    assert!(roc(&[]).contains("best cut-off 3.5"), "{}", roc(&[]));
+    assert!(roc(&["--cutpoint", "youden"]).contains("best cut-off 2.5"));
+    assert!(roc(&["--speed", "--mark-cutpoint"]).contains("Speed Mode"));
 }
 
 /// Graphical summary (spec `statistics.md` section 22): grouped input gives a table block and a graph per group.
@@ -2987,12 +3790,29 @@ fn rmanova_reports_origins_one_way_tables_and_refuses_what_it_cannot_do() {
     assert!(!ok && err.contains("control level"), "{err}");
 
     // Two columns are too few, and the interaction of a one-way design is refused.
+    // A header line with nothing under it is imported as data; the refusal says so.
+    let header = dir.join("header_only.csv");
+    std::fs::write(&header, "level,y,subject\n").unwrap();
+    let (ok, _, err) = argos(&["analyze", "rmanova", header.to_str().unwrap(), "--y", "level,y,subject"]);
+    assert!(!ok && err.contains("only row holds that name as data") && err.contains("no data rows"), "{err}");
+    let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "level,nosuch,subject"]);
+    assert!(!ok && err.contains("'nosuch' was not found") && !err.contains("only row"), "{err}");
     let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "level,y"]);
     assert!(!ok && err.contains("FACTOR,DATA,SUBJECT"), "{err}");
     let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "level,y,subject", "--interaction"]);
     assert!(!ok && err.contains("two-way"), "{err}");
     let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "level,y,subject", "--x-range", "1:3"]);
     assert!(!ok, "{err}");
+    // An option of the two-way design is named even when the columns are counted against the one-way one.
+    let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "a,level,y,subject", "--between", "a"]);
+    assert!(!ok && err.contains("--between belongs to the two-way design"), "{err}");
+
+    // Constant data: no infinite F for the intercept, and the reasons are given.
+    let flat = dir.join("flat.csv");
+    std::fs::write(&flat, "level,y,s\nL1,5,a\nL2,5,a\nL1,5,b\nL2,5,b\nL1,5,c\nL2,5,c\n").unwrap();
+    let (ok, out, err) = argos(&["analyze", "rmanova", flat.to_str().unwrap(), "--y", "level,y,s"]);
+    assert!(ok && !out.contains("inf"), "{out}{err}");
+    assert!(out.contains("no variation between subjects") && out.contains("level: no F"), "{out}");
 }
 
 #[test]
@@ -3023,8 +3843,53 @@ fn rmanova_two_way_has_an_error_term_per_effect() {
     // Without the interaction (Origin's default) there is no A*B row.
     let (ok, out, err) = argos(&["analyze", "rmanova", file, "--y", "a,b,y,s", "--two-way"]);
     assert!(ok && !out.contains("Error(a*b)"), "{out}{err}");
-    let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "a,b,y,s", "--two-way", "--comparison", "tukey"]);
-    assert!(!ok && err.contains("no means comparisons"), "{err}");
+    // Comparisons of each factor and of the cells, and the multivariate tests.
+    let export = dir.join("out.csv");
+    let export_path = export.to_str().unwrap();
+    let (ok, out, err) = argos(&[
+        "analyze",
+        "rmanova",
+        file,
+        "--y",
+        "a,b,y,s",
+        "--two-way",
+        "--interaction",
+        "--comparison",
+        "bonferroni",
+        "--export",
+        export_path,
+    ]);
+    assert!(ok, "{err}");
+    assert!(out.contains("Bonferroni means comparison, b within a"), "{out}");
+    let sheet = std::fs::read_to_string(&export).unwrap();
+    assert!(sheet.contains("Multivariate Tests") && sheet.contains("a*b (Roy's Largest Root)"), "{sheet}");
+    // One factor not repeated: the mixed design. Each subject here has both levels of a, so it is refused.
+    let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "a,b,y,s", "--two-way", "--between", "a"]);
+    assert!(!ok && err.contains("two levels of a"), "{err}");
+    let mixed = dir.join("mixed.csv");
+    let mut text = String::from("a,b,y,s\n");
+    for (s, row) in cells.iter().enumerate() {
+        for (c, v) in row.iter().take(3).enumerate() {
+            text.push_str(&format!("G{},B{},{v},S{}\n", s / 3 + 1, c + 1, s + 1));
+        }
+    }
+    std::fs::write(&mixed, text).unwrap();
+    let mixed = mixed.to_str().unwrap();
+    // A mixed design with both factors repeated: the refusal points to --between.
+    for interaction in [&["--interaction"][..], &[]] {
+        let (ok, _, err) =
+            argos(&[&["analyze", "rmanova", mixed, "--y", "a,b,y,s", "--two-way"], interaction].concat());
+        assert!(!ok && err.contains("only one level of a") && err.contains("--between a"), "{err}");
+    }
+    let run = ["analyze", "rmanova", mixed, "--y", "a,b,y,s", "--two-way", "--between", "a", "--interaction"];
+    let (ok, out, err) = argos(&[&run[..], &["--comparison", "tukey", "--cell-comparison", "a-within-b"]].concat());
+    assert!(ok, "{err}");
+    assert!(out.contains("Two-way mixed-design ANOVA of 6 subjects") && out.contains("Error(b)"), "{out}");
+    assert!(out.contains("Tukey means comparison, a within b") && !out.contains("comparison, b within a"), "{out}");
+    let (ok, _, err) = argos(&[&run[..], &["--comparison", "dunnett"]].concat());
+    assert!(!ok && err.contains("Dunnett"), "{err}");
+    let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "a,b,y,s", "--two-way", "--cell-comparison", "both"]);
+    assert!(!ok && err.contains("--interaction"), "{err}");
     let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "a,y,s", "--two-way"]);
     assert!(!ok && err.contains("FACTOR_A,FACTOR_B,DATA,SUBJECT"), "{err}");
 }
@@ -3284,6 +4149,79 @@ fn als_baseline_goal_follows_the_background() {
     let (ok, _, stderr) =
         argos(&["analyze", "peaks", data.to_str().unwrap(), "--baseline", "als", "--als-asymmetric", "2"]);
     assert!(!ok && stderr.contains("asymmetric factor"), "{stderr}");
+}
+
+/// The XPS baselines, Straight Line and Min&Max of the Peak Analyzer (T781).
+#[test]
+fn xps_line_and_min_max_baselines_run_from_the_command_line() {
+    let dir = scratch("baseline-xps");
+    // A peak on its own Shirley background (0.3 of its running area) over 2, written from high to low X.
+    let (mut rows, mut below, mut last) = (Vec::new(), 0.0, 0.0);
+    for k in 0..401 {
+        let x = 280.0 + f64::from(k) * 0.05;
+        let peak = 10.0 * (-(x - 288.0) * (x - 288.0) / 0.5).exp();
+        below += 0.3 * 0.025 * (peak + last);
+        last = peak;
+        rows.push((x, peak, below));
+    }
+    let mut text = String::from("x,y\n");
+    for (x, peak, below) in rows.iter().rev() {
+        text.push_str(&format!("{x},{}\n", 2.0 + peak + below));
+    }
+    let data = dir.join("xps.csv");
+    std::fs::write(&data, text).unwrap();
+    let (path, out) = (data.to_str().unwrap(), dir.join("out.csv"));
+    let run = |more: &[&str]| {
+        let _ = std::fs::remove_file(&out);
+        let mut args = vec!["analyze", "peaks", path, "--export", out.to_str().unwrap()];
+        args.extend(more);
+        let (ok, stdout, stderr) = argos(&args);
+        let columns = std::fs::read_to_string(&out).map(|t| numeric_rows(&t)).unwrap_or_default();
+        (ok, stdout, stderr, columns)
+    };
+    // Create Baseline: from 0 at the low X end, as Origin writes it; snapped it lies under the data.
+    for (snap, add) in [("false", 0.0), ("true", 2.0)] {
+        let goal = ["--baseline-goal", "create", "--baseline", "shirley", "--xps-snap", snap];
+        let (ok, stdout, stderr, t) = run(&goal);
+        assert!(ok, "{stderr}");
+        assert!(stdout.contains("Shirley, k = 0.3, ") && stdout.contains("Final Height 2 at X = 280"), "{stdout}");
+        for (row, (_, _, below)) in t.iter().zip(rows.iter().rev()) {
+            assert!((row[2] - (below + add)).abs() < 1e-6, "{row:?} {below}");
+        }
+    }
+    // The peak goals subtract the snapped baseline: the peak has its own height and area.
+    let (ok, stdout, stderr, _) = run(&["--baseline", "shirley", "--integrate", "--direction", "positive"]);
+    // (Between Origin's markers, which leave out the last 0.05 % of the tails.)
+    assert!(ok && stdout.contains("12.527"), "10 sqrt(pi / 2) = 12.533: {stdout} {stderr}");
+    let (ok, stdout, stderr, _) = run(&["--baseline", "tougaard", "--baseline-goal", "subtract"]);
+    assert!(ok && stdout.contains("Tougaard, k = "), "{stdout} {stderr}");
+    let given = ["--baseline", "tougaard", "--baseline-goal", "create", "--tougaard-parameter", "2866"];
+    let (ok, stdout, stderr, _) = run(&[&given[..], &["--xps-energies", ":282"]].concat());
+    assert!(ok && stdout.contains("k = 2866") && stdout.contains("at X = 282"), "{stdout} {stderr}");
+    // A typed line, and Min&Max.
+    let line = ["--baseline", "straight-line", "--intercept", "-1", "--slope", "0.5", "--baseline-goal", "create"];
+    let (ok, stdout, stderr, t) = run(&line);
+    assert!(ok && stdout.contains("A (Intercept) = -1, B (Slope) = 0.5"), "{stdout} {stderr}");
+    assert!(t.iter().all(|r| (r[2] - (0.5 * r[0] - 1.0)).abs() < 1e-6), "{:?}", t[0]);
+    let (ok, stdout, stderr, _) = run(&["--baseline", "min-max", "--count", "1"]);
+    assert!(ok, "{stdout} {stderr}");
+    // Integrated from the minimum of the data, 2 at the low X end.
+    let (ok, stdout, stderr, _) =
+        run(&["--baseline", "min-max", "--integrate", "--count", "1", "--direction", "positive"]);
+    let (_, constant, _, _) = run(&["--baseline", "minimum", "--integrate", "--count", "1", "--direction", "positive"]);
+    assert!(ok && stdout.contains("Peak 1 of B") && stdout == constant, "{stdout} {stderr} {constant}");
+    // Refusals name the option.
+    for (args, why) in [
+        (&["--baseline", "als", "--final-height", "2"][..], "--baseline shirley"),
+        (&["--baseline", "shirley", "--tougaard-parameter", "2"], "needs --baseline tougaard"),
+        (&["--baseline", "shirley", "--xps-rows", "a:3"], "--xps-rows"),
+        (&["--baseline", "shirley", "--xps-rows", "400:"], "three points"),
+        (&["--baseline", "end-points", "--slope", "2"], "--baseline straight-line"),
+        (&["--baseline", "min-max", "--fit", "gauss"], "Min&Max"),
+    ] {
+        let (ok, _, stderr, _) = run(args);
+        assert!(!ok && stderr.contains(why), "{args:?}: {stderr}");
+    }
 }
 
 /// `analyze fsd` (T341): Fourier self-deconvolution writes the narrowed curve beside the input.
@@ -3692,4 +4630,65 @@ fn end_points_weighted_baseline_runs_from_the_command_line() {
         "0",
     ]);
     assert!(!ok && stderr.contains("--end-points"), "{stderr}");
+}
+
+/// T790: t-tests on rows; t and p of scipy ttest_ind and ttest_rel for the first row.
+#[test]
+fn rowttest_writes_one_test_per_row() {
+    let dir = scratch("rowttest");
+    let file = dir.join("genes.csv");
+    std::fs::write(&file, "probe,c1,c2,c3,t1,t2,t3\ng1,5.1,4.8,6.0,4.0,4.4,3.9\ng2,3.2,,4.1,5.0,5.3,\n").unwrap();
+    let file = file.to_str().unwrap();
+    let out_file = dir.join("out.csv");
+    let (ok, out, err) = argos(&[
+        "analyze",
+        "rowttest",
+        file,
+        "--y",
+        "c1,c2,c3",
+        "--second",
+        "t1,t2,t3",
+        "--show",
+        "t,p,sig",
+        "--export",
+        out_file.to_str().unwrap(),
+    ]);
+    assert!(ok, "{err}");
+    assert!(out.contains("Welch t") && out.contains("Two-sample t-test on rows"), "{out}");
+    let text = std::fs::read_to_string(&out_file).unwrap();
+    assert!(text.contains("t-statistic") && text.contains("Welch Sig"), "{text}");
+    // Row 1: (5.1, 4.8, 6.0) against (4.0, 4.4, 3.9): scipy ttest_ind gives t = 3.064524, p = 0.037493 (pooled).
+    assert!(text.contains("3.06452") && text.contains("0.03749"), "{text}");
+
+    let (ok, out, err) =
+        argos(&["analyze", "rowttest", file, "--y", "c1,c2,c3", "--second", "t1,t2,t3", "--paired", "--tail", "upper"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("Pair-sample t-test on rows") && !out.contains("Welch"), "{out}");
+    let (ok, _, err) = argos(&["analyze", "rowttest", file, "--y", "c1,c2,c3", "--second", "t1,t2", "--paired"]);
+    assert!(!ok && err.contains("equal width"), "{err}");
+    let (ok, _, err) = argos(&["analyze", "rowttest", file, "--second", "t1,t2"]);
+    assert!(!ok && err.contains("first group with --y"), "{err}");
+    let (ok, _, err) = argos(&["analyze", "rowttest", file, "--y", "c1,c2", "--second", "t1,t2", "--show", "q"]);
+    assert!(!ok && err.contains("unknown output"), "{err}");
+}
+
+/// An exact season prints no rounding noise where the index is 0 (T776).
+#[test]
+fn an_exact_season_prints_no_rounding_noise() {
+    let dir = scratch("decompose-exact");
+    let path = dir.join("season.csv");
+    let mut text = String::from("t,v\n");
+    for i in 0..24 {
+        let v = 100.0 + 3.0 * f64::from(i) + 10.0 * (std::f64::consts::TAU * f64::from(i) / 12.0).sin();
+        text.push_str(&format!("{i},{v}\n"));
+    }
+    std::fs::write(&path, text).unwrap();
+    let file = path.to_str().unwrap();
+    for method in [&[][..], &["--method", "classical"], &["--stl"]] {
+        let mut args = vec!["analyze", "decompose", file, "--y", "v", "--period", "12", "--no-graph"];
+        args.extend(method);
+        let (ok, out, err) = argos(&args);
+        assert!(ok, "{err}");
+        assert!(!out.contains("e-1"), "{method:?} {out}");
+    }
 }

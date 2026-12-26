@@ -20,7 +20,7 @@ mod fixtures;
 
 use argos_calc::{
     FilterError, FilterResponse, FirFilter, FirMethod, FirSpec, FirWindow, FreqUnit, IirMethod, MagnitudeUnit,
-    fir_window, firls, firwin, iir_filter, iir_order, kaiser_beta, kaiserord,
+    fir_window, firls, firwin, iir_filter, iir_order, kaiser_beta, kaiserord, sosfiltfilt,
 };
 use fixtures::*;
 
@@ -81,7 +81,7 @@ fn iir_designs_match_scipy() {
         near_vec(&format!("{} magnitude", c.name), &got, c.magnitude, 1e-9);
         let range = scale(SIGNAL);
         let one = f.apply(SIGNAL, false).unwrap();
-        let zero = f.apply(SIGNAL, true).unwrap();
+        let zero = sosfiltfilt(&f.sos, SIGNAL).unwrap();
         for (i, (g, w)) in one.iter().zip(c.one_way).enumerate() {
             assert!((g - w).abs() <= 1e-9 * range.max(w.abs()), "{} one way [{i}]: {g} vs {w}", c.name);
         }

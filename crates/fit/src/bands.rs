@@ -16,6 +16,7 @@
 use crate::dist::t_critical;
 use crate::nlsf::FitFunction;
 use crate::report::{FitError, FitReport};
+use serde::{Deserialize, Serialize};
 
 /// Bands of one fitted curve at the given x values. All vectors have the length of `x`; a value is
 /// NaN where it is undefined (no degrees of freedom, singular covariance).
@@ -76,18 +77,60 @@ pub fn nl_bands(
     if !(level > 0.0 && level < 1.0) {
         return Err(FitError::Failed(format!("the confidence level must be between 0 and 1, not {level}")));
     }
-    let np = report.params.len();
-    if report.covariance.len() != np * np {
+    let fitted = FittedParameters::of(report, covariance_scaled);
+    function_bands(func, &fitted, xs, level)
+}
+
+/// What the bands of a nonlinear fit need of its result.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FittedParameters {
+    #[serde(with = "missing::list")]
+    pub values: Vec<f64>,
+    pub fixed: Vec<bool>,
+    /// Covariance of all parameters, row by row (zero for fixed ones); times `factor` it is the one scaled by the
+    /// reduced chi-square.
+    #[serde(with = "missing::list")]
+    pub covariance: Vec<f64>,
+    #[serde(with = "missing::one")]
+    pub factor: f64,
+    #[serde(with = "missing::one")]
+    pub reduced_chi_sqr: f64,
+    pub dof: usize,
+}
+
+impl FittedParameters {
+    /// Taken from a report; `covariance_scaled` as for [`nl_bands`].
+    pub fn of(report: &FitReport, covariance_scaled: bool) -> Self {
+        let s2 = report.stats.reduced_chi_sqr;
+        FittedParameters {
+            values: report.params.iter().map(|q| q.value).collect(),
+            fixed: report.params.iter().map(|q| q.fixed).collect(),
+            covariance: report.covariance.clone(),
+            factor: if covariance_scaled { 1.0 } else { s2 },
+            reduced_chi_sqr: s2,
+            dof: report.stats.dof,
+        }
+    }
+}
+
+/// The bands of `func` at the fitted parameters.
+pub fn function_bands(
+    func: &FitFunction,
+    fitted: &FittedParameters,
+    xs: &[f64],
+    level: f64,
+) -> Result<Bands, FitError> {
+    let np = fitted.values.len();
+    if fitted.covariance.len() != np * np || fitted.fixed.len() != np {
         return Err(FitError::Failed("the fit report has no covariance matrix".to_string()));
     }
-    let p: Vec<f64> = report.params.iter().map(|q| q.value).collect();
-    let s2 = report.stats.reduced_chi_sqr;
-    let factor = if covariance_scaled { 1.0 } else { s2 };
-    let fit: Vec<f64> = xs.iter().map(|&x| func.eval(&p, x)).collect();
+    let p = &fitted.values;
+    let s2 = fitted.reduced_chi_sqr;
+    let fit: Vec<f64> = xs.iter().map(|&x| func.eval(p, x)).collect();
     // The gradient by parameter, then by x.
     let gradient: Vec<Vec<f64>> = (0..np)
         .map(|j| {
-            if report.params[j].fixed {
+            if fitted.fixed[j] {
                 return vec![0.0; xs.len()];
             }
             let mut q = p.clone();
@@ -102,11 +145,40 @@ pub fn nl_bands(
             let mut v = 0.0;
             for (i, gi) in gradient.iter().enumerate() {
                 for (j, gj) in gradient.iter().enumerate() {
-                    v += gi[at] * report.covariance[i * np + j] * gj[at];
+                    v += gi[at] * fitted.covariance[i * np + j] * gj[at];
                 }
             }
-            v * factor
+            v * fitted.factor
         })
         .collect();
-    Ok(Bands::from_variances(xs, &fit, &var, s2, report.stats.dof, level))
+    Ok(Bands::from_variances(xs, &fit, &var, s2, fitted.dof, level))
+}
+
+/// Saved form of numbers that may be missing: JSON has no NaN, so they are written as `null`.
+pub mod missing {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    fn some(v: f64) -> Option<f64> {
+        v.is_finite().then_some(v)
+    }
+
+    pub mod one {
+        use super::*;
+        pub fn serialize<S: Serializer>(v: &f64, s: S) -> Result<S::Ok, S::Error> {
+            some(*v).serialize(s)
+        }
+        pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<f64, D::Error> {
+            Ok(Option::<f64>::deserialize(d)?.unwrap_or(f64::NAN))
+        }
+    }
+
+    pub mod list {
+        use super::*;
+        pub fn serialize<S: Serializer>(v: &[f64], s: S) -> Result<S::Ok, S::Error> {
+            s.collect_seq(v.iter().map(|v| some(*v)))
+        }
+        pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<f64>, D::Error> {
+            Ok(Vec::<Option<f64>>::deserialize(d)?.into_iter().map(|v| v.unwrap_or(f64::NAN)).collect())
+        }
+    }
 }

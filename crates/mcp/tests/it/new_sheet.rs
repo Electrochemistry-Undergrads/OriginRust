@@ -166,3 +166,32 @@ fn tool_schema_advertises_both_output_choices() {
     let schema = &tools.iter().find(|t| t["name"] == "analyze").unwrap()["inputSchema"]["properties"]["output"];
     assert_eq!(schema["enum"], json!(["next_to_input", "new_sheet"]));
 }
+
+#[test]
+fn an_iir_filter_names_the_sheets_of_its_filter_and_is_applied_from_one() {
+    let d = Dir::new("iir-sheets");
+    let mut p = fixture(&d);
+    let y = p.workbooks().next().unwrap().sheets[0].columns[1].id;
+    p.column_mut(y).unwrap().mask.clear();
+    argos_io::project_file::save(&p, &d.0.join("input.argos")).unwrap();
+    let mut s = server(&d);
+    let options = json!({"order": 2, "cutoff": 0.3, "sos": true, "coefficients": true});
+    let r = payload(&call(&mut s, "analyze", json!({"tool": "iir_filter", "columns": ["B"], "options": options})));
+    assert_eq!(r["new_sheet"], Value::Null);
+    assert_eq!(r["more_sheets"], json!(["SOS Matrix1", "Coefficients1"]));
+    for options in
+        [json!({"filter_sheet": "SOS Matrix1"}), json!({"filter_sheet": "Coefficients1", "coefficients": true})]
+    {
+        let r = payload(&call(&mut s, "analyze", json!({"tool": "iir_apply", "columns": ["B"], "options": options})));
+        assert_eq!(r["new_columns"].as_array().unwrap().len(), 1, "{r}");
+    }
+    let p = saved(&mut s, &d);
+    let sheet = &p.workbooks().next().unwrap().sheets[0];
+    let results: Vec<_> = sheet.columns.iter().filter(|c| c.long_name.ends_with("IIR filtered")).collect();
+    assert_eq!(results.len(), 3);
+    for c in &results[1..] {
+        for (a, b) in c.numeric().unwrap().iter().zip(results[0].numeric().unwrap()) {
+            assert!((a - b).abs() < 1e-10, "{a} vs {b}");
+        }
+    }
+}

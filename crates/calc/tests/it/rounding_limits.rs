@@ -6,7 +6,7 @@ use argos_calc::acf::autocorrelation;
 use argos_calc::anova::ptukey_upper;
 use argos_calc::arima::{ArimaOrder, Method, fit_with};
 use argos_calc::binscatter::{BinRule, binned_scatter, linear_fit};
-use argos_calc::capability::{CapModel, CapabilityError, capability, pooled_sd, within_sd};
+use argos_calc::capability::{CapModel, CapabilityError, WithinSigma, capability, subgroup_sd};
 use argos_calc::changepoint::{ChangeKind, ChangePointError, Penalty, change_points};
 use argos_calc::correlation::{CorrKind, correlation};
 use argos_calc::doe::{effects, split_plot_effects};
@@ -154,7 +154,9 @@ fn a_column_constant_but_for_rounding_has_no_spread() {
             let r = change_points(&c, kind, Penalty::Bic, 2);
             assert!(matches!(r, Err(ChangePointError::ConstantSeries)), "{r:?}");
         }
-        assert_eq!((within_sd(&c, 2), pooled_sd(&c, 4).map(|p| p.0)), (Some(0.0), Some(0.0)));
+        for how in [WithinSigma::Ranges, WithinSigma::Pooled, WithinSigma::Sbar] {
+            assert_eq!(subgroup_sd(&c, &vec![4; c.len() / 4], how, true).unwrap().0, 0.0, "{how:?}");
+        }
         let k = capability(&c, Some(0.0), Some(unit), 1, CapModel::Normal);
         assert!(matches!(k, Err(CapabilityError::NoSpread)), "{k:?}");
         assert!(adf(&c, AdfTerms::Constant, None).is_err() && kpss(&c, KpssNull::Level, None).is_err());

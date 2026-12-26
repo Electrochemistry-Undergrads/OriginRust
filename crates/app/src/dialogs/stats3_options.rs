@@ -150,7 +150,7 @@ impl Default for Anova3State {
 }
 
 /// The numbers in `text`, separated by spaces, commas or semicolons.
-fn parse_sizes(text: &str) -> Result<Vec<f64>, String> {
+pub(super) fn parse_sizes(text: &str) -> Result<Vec<f64>, String> {
     text.split(|c: char| c.is_whitespace() || c == ',' || c == ';')
         .filter(|t| !t.is_empty())
         .map(|t| match t.parse::<f64>() {

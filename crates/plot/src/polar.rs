@@ -173,7 +173,7 @@ fn polygon(d: &mut String, map: &PolarMap, spokes: &[f64], u: f64) {
     }
 }
 
-fn circle(d: &mut String, cx: f64, cy: f64, r: f64) {
+pub(crate) fn circle(d: &mut String, cx: f64, cy: f64, r: f64) {
     move_to(d, cx, cy - r);
     for (x, y) in [(cx, cy + r), (cx, cy - r)] {
         d.push('A');

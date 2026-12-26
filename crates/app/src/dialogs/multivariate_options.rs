@@ -3,13 +3,14 @@
 
 use super::analysis::AnalysisKind;
 use argos_core::analysis::{
-    AcfSpec, AdfTerms, ArimaSpec, BinRule, BinScatterSpec, CapModel, CapabilitySpec, ChangeKind, ChangePenalty,
-    ChangePointSpec, CoxSpec, Damping, DecomposeModel, DecomposeSpec, ExpSmoothSpec, FactorialDesignSpec,
-    FactorialEffectsSpec, ForestTask, GLimits, KaplanMeierSpec, KmeansSpec, KpssNull, LifeDist, LifeDistArbitrarySpec,
-    LifeDistSpec, LifeRegressionSpec, ManhattanSpec, MixtureDesignSpec, MixtureKind, MonteCarloSpec, PcaSpec, PivotBy,
-    PivotPeriod, PivotStat, QpcrCurveSpec, QpcrSpec, QuantRegSpec, RandomForestSpec, RareChartKind, RareChartSpec,
-    RocSpec, SmoothModel, SplitPlotDesignSpec, SplitPlotEffectsSpec, StabilitySpec, StationaritySpec, TDistribution,
-    TimePivotSpec, Tool, TurnbullSpec, WesternSpec,
+    AcfSpec, AdfTerms, ArimaSpec, BinRule, BinScatterSpec, CapabilitySpec, ChangeKind, ChangePenalty, ChangePointSpec,
+    CoxSpec, CutRule, Damping, DecomposeModel, DecomposeSpec, DiscrimFunction, DiscrimPriors, DiscriminantSpec,
+    ExpSmoothSpec, FactorialDesignSpec, FactorialEffectsSpec, ForestTask, GLimits, KaplanMeierSpec, KmeansSpec,
+    KpssNull, LifeDist, LifeDistArbitrarySpec, LifeDistSpec, LifeRegressionSpec, ManhattanSpec, MixtureDesignSpec,
+    MixtureKind, MonteCarloSpec, MovingAverageSpec, PcaSpec, PivotBy, PivotPeriod, PivotStat, QpcrCurveSpec, QpcrSpec,
+    QuantRegSpec, RandomForestSpec, RareChartKind, RareChartSpec, RocSpec, SmoothModel, SplitPlotDesignSpec,
+    SplitPlotEffectsSpec, StabilitySpec, StationaritySpec, TDistribution, TimePivotSpec, Tool, TrendAnalysisSpec,
+    TrendModel, TurnbullSpec, WeibullFitSpec, WesternSpec,
 };
 use eframe::egui;
 
@@ -20,6 +21,20 @@ fn numbers(text: &str, what: &str) -> Result<Vec<f64>, String> {
         .filter(|t| !t.is_empty())
         .map(|t| t.parse::<f64>().map_err(|_| format!("the {what} '{t}' is not a number")))
         .collect()
+}
+
+/// The number of steps to forecast; 0 for none (T776).
+fn forecast_steps(ui: &mut egui::Ui, horizon: &mut usize) {
+    ui.horizontal(|ui| {
+        let mut on = *horizon > 0;
+        if ui.checkbox(&mut on, "Forecast").changed() {
+            *horizon = if on { 12 } else { 0 };
+        }
+        if on {
+            let name = ui.label("Steps to forecast").id;
+            ui.add(egui::DragValue::new(horizon).range(1..=100_000)).labelled_by(name);
+        }
+    });
 }
 
 /// What the windows keep between frames.
@@ -34,6 +49,8 @@ pub struct MultiOptions {
     manhattan: ManhattanSpec,
     acf: AcfSpec,
     decompose: DecomposeSpec,
+    trend_analysis: TrendAnalysisSpec,
+    moving_average: MovingAverageSpec,
     stationarity: StationaritySpec,
     expsmooth: ExpSmoothSpec,
     arima: ArimaSpec,
@@ -88,7 +105,14 @@ pub struct MultiOptions {
     /// The quantiles as typed (comma separated), read when the tool runs.
     quantiles: Option<String>,
     km: KaplanMeierSpec,
+    weibull: WeibullFitSpec,
     kmeans: KmeansSpec,
+    discrim: DiscriminantSpec,
+    /// Discriminant Analysis: Group for Training Data; every other chosen column is a training variable.
+    discrim_group: Option<argos_core::ColumnId>,
+    /// Discriminant Analysis: Predict Membership for Test Data, and whether only some rows are test data.
+    discrim_test: bool,
+    discrim_test_rows: Option<(usize, usize)>,
 }
 
 impl MultiOptions {
@@ -295,6 +319,8 @@ impl MultiOptions {
                 }
                 Ok(Tool::ExpSmooth(*s))
             }
+            AnalysisKind::TrendAnalysis => Ok(Tool::TrendAnalysis(self.trend_analysis)),
+            AnalysisKind::MovingAverage => Ok(Tool::MovingAverage(self.moving_average)),
             AnalysisKind::Decompose => {
                 if self.decompose.period < 2 {
                     return Err("the period must be at least 2".to_string());
@@ -331,11 +357,28 @@ impl MultiOptions {
                 }
                 Ok(Tool::ChangePoint(self.changepoint))
             }
+            AnalysisKind::Discriminant => {
+                let mut spec = self.discrim.clone();
+                if !self.discrim_test {
+                    spec.test.clear();
+                }
+                spec.test_rows = if self.discrim_test { self.discrim_test_rows } else { None };
+                if self.discrim_test && spec.test.is_empty() {
+                    return Err("choose the columns of the test data, one for each training variable".to_string());
+                }
+                Ok(Tool::Discriminant(spec))
+            }
             AnalysisKind::Kmeans => {
                 if self.kmeans.clusters < 2 {
                     return Err("the number of clusters must be at least 2".to_string());
                 }
                 Ok(Tool::Kmeans(self.kmeans))
+            }
+            AnalysisKind::WeibullFit => {
+                if self.weibull.censor.trim().is_empty() {
+                    return Err("give the censoring value".to_string());
+                }
+                Ok(Tool::WeibullFit(self.weibull.clone()))
             }
             AnalysisKind::KaplanMeier => {
                 if self.km.censor.trim().is_empty() {
@@ -345,6 +388,112 @@ impl MultiOptions {
             }
             _ => unreachable!("only the multivariate tools come here"),
         }
+    }
+
+    /// The group column the Discriminant Analysis window starts with for these input columns: the last one that holds
+    /// text, else the last.
+    pub fn discriminant_input(&mut self, project: &argos_core::Project, chosen: &[argos_core::ColumnId]) {
+        let text = |id: &&argos_core::ColumnId| project.column(**id).is_some_and(|c| !c.data.is_numeric());
+        self.discrim_group = chosen.iter().rev().find(text).or(chosen.last()).copied();
+    }
+
+    /// The input columns changed: the group of the window stays, ticked or not, while its sheet is still the input.
+    pub fn keep_discriminant_group(
+        &mut self,
+        project: &argos_core::Project,
+        sheet: &argos_core::Worksheet,
+        chosen: &[argos_core::ColumnId],
+    ) {
+        if self.discrim_group.and_then(|id| sheet.column(id)).is_none() {
+            self.discriminant_input(project, chosen);
+        }
+    }
+
+    /// The columns Discriminant Analysis runs on: the training variables, then the group column.
+    pub fn discriminant_columns(&self, chosen: &[argos_core::ColumnId]) -> Vec<argos_core::ColumnId> {
+        let group = self.discrim_group.or(chosen.last().copied());
+        chosen.iter().copied().filter(|id| Some(*id) != group).chain(group).collect()
+    }
+
+    /// The Discriminant Analysis window; `columns` are those of the input sheet, for the group and the test data.
+    pub fn discriminant_options(&mut self, ui: &mut egui::Ui, columns: &[(argos_core::ColumnId, String)]) {
+        ui.horizontal(|ui| {
+            ui.label("Group for Training Data");
+            let name = |id| columns.iter().find(|(c, _)| Some(*c) == id).map_or("", |(_, text)| text.as_str());
+            egui::ComboBox::from_id_salt("discrim_group").selected_text(name(self.discrim_group)).show_ui(ui, |ui| {
+                for (id, text) in columns {
+                    ui.selectable_value(&mut self.discrim_group, Some(*id), text);
+                }
+            });
+        });
+        ui.label("Every other chosen column is a training variable.");
+        let s = &mut self.discrim;
+        ui.horizontal(|ui| {
+            ui.label("Prior probabilities");
+            ui.radio_value(&mut s.priors, DiscrimPriors::Equal, "Equal");
+            ui.radio_value(&mut s.priors, DiscrimPriors::Proportional, "Proportional to group size");
+        });
+        ui.horizontal(|ui| {
+            ui.label("Discriminant function");
+            ui.radio_value(&mut s.function, DiscrimFunction::Linear, "Linear");
+            ui.radio_value(&mut s.function, DiscrimFunction::Quadratic, "Quadratic");
+        });
+        ui.checkbox(&mut s.canonical, "Canonical Discriminant Analysis");
+        ui.checkbox(&mut s.cross_validation, "Cross Validation");
+        ui.checkbox(&mut self.discrim_test, "Predict Membership for Test Data");
+        if self.discrim_test {
+            ui.label("Test data: one column for each training variable, matched in sheet order.");
+            egui::ScrollArea::vertical().id_salt("discrim_test").max_height(90.0).show(ui, |ui| {
+                for (id, name) in columns {
+                    let mut on = s.test.contains(id);
+                    if ui.checkbox(&mut on, format!("Test: {name}")).changed() {
+                        if on {
+                            s.test.push(*id);
+                        } else {
+                            s.test.retain(|c| c != id);
+                        }
+                    }
+                }
+            });
+            // In sheet order whatever order they were ticked in, and only columns of this sheet.
+            s.test = columns.iter().map(|(id, _)| *id).filter(|id| s.test.contains(id)).collect();
+            let mut some = self.discrim_test_rows.is_some();
+            ui.horizontal(|ui| {
+                if ui.checkbox(&mut some, "Test rows").changed() {
+                    self.discrim_test_rows = some.then_some((1, 1));
+                }
+                if let Some((from, to)) = &mut self.discrim_test_rows {
+                    ui.add(egui::DragValue::new(from).range(1..=usize::MAX));
+                    ui.label("to");
+                    ui.add(egui::DragValue::new(to).range(1..=usize::MAX));
+                }
+            });
+        }
+        egui::CollapsingHeader::new("Statistics").show(ui, |ui| {
+            ui.checkbox(&mut s.statistics, "Descriptive Statistics");
+            ui.checkbox(&mut s.matrices, "Descriptive Matrices");
+            ui.checkbox(&mut s.anova, "Univariate ANOVA");
+            ui.checkbox(&mut s.equality, "Equality Test of Covariance Matrices");
+            ui.checkbox(&mut s.pooled, "Pooled Within-group Covariance/Correlation Matrix");
+            ui.checkbox(&mut s.within, "Within-group Covariance Matrices");
+        });
+        egui::CollapsingHeader::new("Quantities").show(ui, |ui| {
+            ui.add_enabled(
+                s.function == DiscrimFunction::Linear,
+                egui::Checkbox::new(&mut s.functions, "Discriminant Function Coefficients"),
+            );
+            ui.add_enabled_ui(s.canonical, |ui| {
+                ui.checkbox(&mut s.structure, "Canonical Structure Matrix");
+                ui.checkbox(&mut s.coefficients, "Canonical Coefficients");
+                ui.checkbox(&mut s.scores, "Canonical Scores");
+            });
+            ui.checkbox(&mut s.posterior, "Posterior Probabilities");
+            ui.checkbox(&mut s.distance, "Squared Mahalanobis Distance");
+            ui.checkbox(&mut s.atypicality, "Atypicality Index");
+            ui.checkbox(&mut s.summary, "Classification Summary");
+        });
+        ui.add_enabled(s.canonical, egui::Checkbox::new(&mut s.score_plot, "Canonical Score Plot"));
+        ui.checkbox(&mut s.summary_plot, "Classification Summary Plot");
     }
 
     pub fn options(&mut self, ui: &mut egui::Ui, kind: AnalysisKind) {
@@ -399,9 +548,20 @@ impl MultiOptions {
                     ui.label("Confidence level (%)");
                     ui.add(egui::DragValue::new(&mut s.confidence).speed(0.1).range(1.0..=99.99));
                 });
+                ui.horizontal(|ui| {
+                    ui.label("Threshold method");
+                    ui.radio_value(&mut s.speed, false, "Interpolation of data points");
+                    ui.radio_value(&mut s.speed, true, "Speed Mode (100 intervals)");
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Optimal cut-point");
+                    ui.radio_value(&mut s.cut_rule, CutRule::EqualSensSpec, "Sensitivity = specificity");
+                    ui.radio_value(&mut s.cut_rule, CutRule::Youden, "Youden's index");
+                });
                 ui.checkbox(&mut s.curve, "ROC curve (new graph, with the diagonal)");
+                ui.add_enabled(s.curve, egui::Checkbox::new(&mut s.mark_cut_point, "Optimal cut-point on the curve"));
                 ui.weak(
-                    "The area under the curve with Origin's standard error and confidence interval, the                      curve points with their cut-offs, and the cut-off with the largest sensitivity + specificity - 1.",
+                    "The area under the curve with Origin's standard error and confidence interval, the                      curve points with their cut-offs, and the best cut-off by the rule above (Origin's is sensitivity = specificity).",
                 );
             }
             AnalysisKind::QuantReg => {
@@ -714,73 +874,7 @@ impl MultiOptions {
                         }
                     });
                 }
-                ui.horizontal(|ui| {
-                    ui.label("Model");
-                    ui.radio_value(&mut s.model, CapModel::Normal, "Normal");
-                    ui.radio_value(&mut s.model, CapModel::Lognormal, "Lognormal");
-                    ui.radio_value(&mut s.model, CapModel::Weibull, "Weibull");
-                    ui.radio_value(&mut s.model, CapModel::BoxCox, "Box-Cox");
-                    ui.radio_value(&mut s.model, CapModel::Johnson, "Johnson");
-                });
-                if s.model == CapModel::BoxCox {
-                    ui.horizontal(|ui| {
-                        let mut given = s.lambda.is_some();
-                        if ui.checkbox(&mut given, "Lambda (else maximum likelihood)").changed() {
-                            s.lambda = given.then_some(0.5);
-                        }
-                        if let Some(l) = &mut s.lambda {
-                            ui.add(egui::DragValue::new(l).speed(0.01).range(-5.0..=5.0));
-                        }
-                    });
-                } else {
-                    s.lambda = None;
-                }
-                if matches!(s.model, CapModel::Normal | CapModel::BoxCox | CapModel::Johnson) {
-                    ui.horizontal(|ui| {
-                        ui.label("Confidence level of the Pp and Ppk intervals");
-                        let mut pct = s.confidence * 100.0;
-                        if ui.add(egui::DragValue::new(&mut pct).speed(0.1).range(50.0..=99.99).suffix(" %")).changed()
-                        {
-                            s.confidence = pct / 100.0;
-                        }
-                        // T525: one-sided lower bounds.
-                        ui.checkbox(&mut s.one_sided, "Lower bounds only");
-                    });
-                    ui.horizontal(|ui| {
-                        let mut on = s.target.is_some();
-                        if ui.checkbox(&mut on, "Target (Cpm)").changed() {
-                            s.target = on.then_some(match (s.lsl, s.usl) {
-                                (Some(l), Some(u)) => (l + u) / 2.0,
-                                _ => 0.0,
-                            });
-                        }
-                        if let Some(t) = &mut s.target {
-                            ui.add(egui::DragValue::new(t).speed(0.01));
-                        }
-                    });
-                }
-                if matches!(s.model, CapModel::Normal | CapModel::BoxCox | CapModel::Johnson) {
-                    ui.horizontal(|ui| {
-                        ui.add_enabled_ui(!s.subgroup_column, |ui| {
-                            ui.label("Subgroup size (1: moving ranges)");
-                            ui.add(egui::DragValue::new(&mut s.subgroup).range(1..=10));
-                        });
-                    });
-                    // T587: subgroups from an ID column.
-                    ui.checkbox(&mut s.subgroup_column, "Last column: subgroup IDs (consecutive equal IDs)");
-                    // T523: the within deviation from the subgroup ranges or pooled (subgroups of 2 or more).
-                    if s.subgroup < 2 && !s.subgroup_column {
-                        s.within = argos_core::analysis::WithinSigma::Ranges;
-                    }
-                    ui.horizontal(|ui| {
-                        ui.label("Within sigma");
-                        ui.radio_value(&mut s.within, argos_core::analysis::WithinSigma::Ranges, "R bar / d2");
-                        ui.add_enabled_ui(s.subgroup >= 2 || s.subgroup_column, |ui| {
-                            ui.radio_value(&mut s.within, argos_core::analysis::WithinSigma::Pooled, "Pooled SD");
-                            ui.radio_value(&mut s.within, argos_core::analysis::WithinSigma::Sbar, "S bar / c4");
-                        });
-                    });
-                }
+                super::capability_options::options(ui, s);
                 ui.checkbox(&mut s.graph, "Histogram with the fitted curve and the limits");
             }
             AnalysisKind::RareChart => {
@@ -1056,15 +1150,61 @@ impl MultiOptions {
                     ui.radio_value(&mut s.init, SmoothInit::Heuristic, "From the first values");
                     ui.radio_value(&mut s.init, SmoothInit::Estimated, "Estimated");
                 });
+                // T776: the initial states of Origin's page.
+                ui.horizontal(|ui| {
+                    use argos_core::analysis::SmoothInit;
+                    let on = matches!(s.init, SmoothInit::FirstPoints(_));
+                    if ui.radio(on, "Regression on time (simple: the mean)").clicked() && !on {
+                        s.init = SmoothInit::FirstPoints(0);
+                    }
+                    if let SmoothInit::FirstPoints(k) = &mut s.init {
+                        let mut some = *k > 0;
+                        if ui.checkbox(&mut some, "Number of points to initialize").changed() {
+                            // Origin's window of simple smoothing opens with 6.
+                            *k = if some { 6 } else { 0 };
+                        }
+                        if *k > 0 {
+                            let name = ui.label("Points").id;
+                            ui.add(egui::DragValue::new(k).range(1..=1_000_000)).labelled_by(name);
+                        }
+                    }
+                    let seasonal =
+                        s.auto || matches!(s.model, SmoothModel::WintersAdditive | SmoothModel::WintersMultiplicative);
+                    if !seasonal && s.init == SmoothInit::Detrended {
+                        s.init = SmoothInit::Heuristic;
+                    }
+                    if seasonal {
+                        ui.radio_value(&mut s.init, SmoothInit::Detrended, "Detrended data");
+                    }
+                });
                 if matches!(s.model, SmoothModel::WintersAdditive | SmoothModel::WintersMultiplicative) {
                     ui.horizontal(|ui| {
                         ui.label("Period (points per season)");
                         ui.add(egui::DragValue::new(&mut s.period).range(2..=10_000));
                     });
+                    // T776: Origin's form of the season, or statsmodels'.
+                    ui.horizontal(|ui| {
+                        use argos_core::analysis::SeasonUpdate;
+                        ui.label("Season updated against the level");
+                        ui.radio_value(&mut s.season, SeasonUpdate::NewLevel, "after the value");
+                        ui.radio_value(&mut s.season, SeasonUpdate::OldLevel, "before it");
+                    });
                 }
                 let mut fixed = s.constants.is_some();
                 if ui.checkbox(&mut fixed, "Fixed smoothing constants (otherwise fitted)").changed() {
                     s.constants = fixed.then_some([0.3, 0.1, 0.1]);
+                }
+                // T776: only these two forecast like an ARIMA model of so few constants.
+                let arima = matches!(s.model, SmoothModel::Simple | SmoothModel::Holt)
+                    && !s.auto
+                    && s.constants.is_none()
+                    && s.damping == Damping::None;
+                s.arima_constants &= arima;
+                if arima {
+                    ui.checkbox(
+                        &mut s.arima_constants,
+                        "Constants of the optimal ARIMA model (otherwise least squares)",
+                    );
                 }
                 if let Some(c) = &mut s.constants {
                     ui.horizontal(|ui| {
@@ -1105,6 +1245,9 @@ impl MultiOptions {
                     }
                 });
                 ui.checkbox(&mut s.graph, "Graph of the data, one-step forecasts and forecasts");
+                if s.graph {
+                    ui.checkbox(&mut s.plot_smoothed, "Draw the smoothed values instead of the one-step forecasts");
+                }
             }
             AnalysisKind::Stationarity => {
                 ui.label("Every chosen column is a series of its own, in row order; it must have no missing values.");
@@ -1146,6 +1289,51 @@ impl MultiOptions {
                     }
                 });
             }
+            AnalysisKind::TrendAnalysis => {
+                ui.label("Every chosen column is a series of its own, in row order; it must have no missing values.");
+                let s = &mut self.trend_analysis;
+                ui.horizontal(|ui| {
+                    ui.label("Model");
+                    ui.radio_value(&mut s.model, TrendModel::Linear, "Linear");
+                    ui.radio_value(&mut s.model, TrendModel::Quadratic, "Quadratic");
+                    ui.radio_value(&mut s.model, TrendModel::Exponential, "Exponential growth");
+                    ui.radio_value(&mut s.model, TrendModel::Logistic, "Logistic");
+                });
+                ui.label(match s.model {
+                    TrendModel::Linear => "y = Intercept + Slope t, t = 1 for the first value",
+                    TrendModel::Quadratic => "y = Intercept + B1 t + B2 t^2, t = 1 for the first value",
+                    TrendModel::Exponential => "y = B0 B1^t, t = 1 for the first value; the values must be above 0",
+                    TrendModel::Logistic => {
+                        "y = 1 / (B0 + B1 B2^t), t = 1 for the first value; the values must be above 0"
+                    }
+                });
+                forecast_steps(ui, &mut s.horizon);
+                ui.checkbox(&mut s.graph, "Graph of the data, the trend and the forecasts");
+            }
+            AnalysisKind::MovingAverage => {
+                ui.label("Every chosen column is a series of its own, in row order; it must have no missing values.");
+                let s = &mut self.moving_average;
+                ui.horizontal(|ui| {
+                    let name = ui.label("Moving average length").id;
+                    ui.add(egui::DragValue::new(&mut s.length).range(1..=1_000_000)).labelled_by(name);
+                    ui.checkbox(&mut s.centre, "Centre");
+                });
+                forecast_steps(ui, &mut s.horizon);
+                if s.horizon > 0 {
+                    ui.horizontal(|ui| {
+                        ui.label("Level of the limits");
+                        let mut pct = s.confidence * 100.0;
+                        let edit = egui::DragValue::new(&mut pct).speed(0.1).range(50.0..=99.99).suffix(" %");
+                        if ui.add(edit).changed() {
+                            s.confidence = pct / 100.0;
+                        }
+                    });
+                }
+                ui.checkbox(&mut s.graph, "Graph of the data, the averages and the forecasts");
+                if s.graph {
+                    ui.checkbox(&mut s.plot_fits, "Draw the one-step forecasts instead of the averages");
+                }
+            }
             AnalysisKind::Decompose => {
                 ui.label("Every chosen column is a series of its own, in row order; it must have no missing values.");
                 let s = &mut self.decompose;
@@ -1158,6 +1346,22 @@ impl MultiOptions {
                     ui.radio_value(&mut s.model, DecomposeModel::Additive, "Additive");
                     ui.radio_value(&mut s.model, DecomposeModel::Multiplicative, "Multiplicative");
                 });
+                // T776: Origin's method or the classical one.
+                if s.stl.is_none() {
+                    ui.horizontal(|ui| {
+                        ui.label("Method");
+                        ui.radio_value(&mut s.trend_line, true, "Trend line, medians per season");
+                        ui.radio_value(&mut s.trend_line, false, "Moving average, means per season");
+                    });
+                }
+                if s.trend_line && s.stl.is_none() {
+                    ui.horizontal(|ui| {
+                        ui.label("Components");
+                        ui.radio_value(&mut s.seasonal_only, false, "Trend plus seasonal");
+                        ui.radio_value(&mut s.seasonal_only, true, "Seasonal only");
+                    });
+                    forecast_steps(ui, &mut s.horizon);
+                }
                 // T498: STL (loess) instead of moving averages.
                 ui.horizontal(|ui| {
                     let mut on = s.stl.is_some();
@@ -1172,7 +1376,7 @@ impl MultiOptions {
                         ui.checkbox(&mut o.robust, "Robust");
                     }
                 });
-                ui.checkbox(&mut s.graph, "Data with trend, seasonal and residual graphs");
+                ui.checkbox(&mut s.graph, "Graphs of the data with the trend, the season and the residuals");
             }
             AnalysisKind::Acf => {
                 ui.label("Every chosen column is a series of its own, in row order; missing values are left out.");
@@ -1376,12 +1580,31 @@ impl MultiOptions {
                      cluster numbers depend on the order of the rows. Distances are Euclidean on the values as they are.",
                 );
             }
+            AnalysisKind::WeibullFit => {
+                let s = &mut self.weibull;
+                ui.label("The chosen columns are the time and the censor column.");
+                ui.horizontal(|ui| {
+                    ui.label("Censoring value(s)");
+                    ui.add(egui::TextEdit::singleline(&mut s.censor).desired_width(80.0))
+                        .on_hover_text("Several are separated by commas, such as 0, 2");
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Confidence level (%)");
+                    ui.add(egui::DragValue::new(&mut s.confidence).speed(0.1).range(1.0..=99.99));
+                });
+                ui.checkbox(&mut s.covariance, "Covariance matrix");
+                ui.checkbox(&mut s.survival_plot, "Survival plot (new graph, with confidence limits)");
+                ui.checkbox(&mut s.hazard_plot, "Hazard plot (new graph)");
+                ui.checkbox(&mut s.frequency, "Last column: frequency (count) of each row");
+                ui.weak("Two-parameter Weibull distribution fitted by maximum likelihood to right-censored times.");
+            }
             AnalysisKind::KaplanMeier => {
                 let s = &mut self.km;
                 ui.label("The chosen columns are the time, the censor column and, optionally, a grouping column.");
                 ui.horizontal(|ui| {
-                    ui.label("Censoring value");
-                    ui.add(egui::TextEdit::singleline(&mut s.censor).desired_width(80.0));
+                    ui.label("Censoring value(s)");
+                    ui.add(egui::TextEdit::singleline(&mut s.censor).desired_width(80.0))
+                        .on_hover_text("Several are separated by commas, such as 0, 2");
                 });
                 ui.horizontal(|ui| {
                     ui.label("Confidence level (%)");
@@ -1393,10 +1616,17 @@ impl MultiOptions {
                 ui.checkbox(&mut s.log_rank, "Log-rank");
                 ui.checkbox(&mut s.breslow, "Breslow");
                 ui.checkbox(&mut s.tarone_ware, "Tarone-Ware");
+                ui.add_enabled(
+                    s.log_rank || s.breslow || s.tarone_ware,
+                    egui::Checkbox::new(&mut s.pairwise, "Pairwise comparisons (three or more groups)"),
+                );
                 ui.checkbox(&mut s.curve, "Survival curves (new graph, censored cases marked)");
                 ui.add_enabled(s.curve, egui::Checkbox::new(&mut s.band, "Add confidence limits to the graph"));
                 // T531: log-log limits of the curve.
                 ui.add_enabled(s.curve && s.band, egui::Checkbox::new(&mut s.loglog, "Log-log limits of the curve"));
+                ui.checkbox(&mut s.one_minus, "One minus survival (new graph)");
+                ui.checkbox(&mut s.hazard, "Hazard, -ln S (new graph)");
+                ui.checkbox(&mut s.log_survival, "Log survival, ln S (new graph)");
                 ui.checkbox(&mut s.frequency, "Last column: frequency (count) of each row");
                 ui.weak(
                     "Product-limit estimate with Greenwood standard errors. Quartile limits come from the linear                      limits of the curve; the mean is cut off at the largest time.",

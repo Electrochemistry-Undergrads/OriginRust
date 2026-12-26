@@ -278,7 +278,7 @@ It names exactly what `analyze` accepts: the 21 hand-mapped tools first, then ev
  "output": "next_to_input"}
 ```
 
-`analyze` reaches every tool of `argos analyze`: the CLI command has 64 subcommands and all of them
+`analyze` reaches every tool of `argos analyze`: the CLI command has more than 100 subcommands and all of them
 are tools here (`peaks` and `stats` are also accepted under their command-line names). Names are the
 command name with `_` for `-` (`fft_filter`, `reduce_dup`, `column_math`, `mannwhitney`, `anova2`,
 `signal_correlation`); a name with `-` is accepted too, and so is any case. Two kinds:
@@ -288,9 +288,10 @@ command name with `_` for `-` (`fft_filter`, `reduce_dup`, `column_math`, `mannw
   median_filter, decimate, translate, subtract_line, polygon_area, intersect). Their options are
   those `list_analysis_tools` gives; a column a tool reads besides the Y columns (a reference, a
   second signal) is an option holding a name.
-- **Bridged** (the other 43: convolution, signal_correlation, ifft, fft_filter, iir_filter, fir_filter, coherence,
-  trace_interp, average, reduce_dup, reduce_x, ttest, vartest, proptest, anova, power, anova2, mannwhitney,
-  signrank, rowstats, grubbs, dixon, sign, ks2, mediantest, friedman, kruskal, corr, histogram, crosstab,
+- **Bridged** (all others, among them convolution, signal_correlation, ifft, fft_filter, iir_filter, iir_apply,
+  fir_filter, coherence,
+  trace_interp, average, reduce_dup, reduce_x, reduce_group, ttest, vartest, proptest, anova, power, anova2, mannwhitney,
+  signrank, rowstats, rowttest, grubbs, dixon, sign, ks2, mediantest, friedman, kruskal, corr, histogram, crosstab,
   discfreq, bin2d, normality, distfit, probplot, qqplot, pca, roc, kmeans, kaplan_meier, graphsummary,
   sort, filter). Their options are generated
   from the command line's own option definitions (`argos_ops::args`, clap), so a new option or
@@ -317,11 +318,13 @@ that intrinsically create tables or result worksheets keep their own output layo
 keeps creating its result workbook. Both hand-mapped and CLI-bridged analysis tools use the same
 core implementation. `new_sheet` is refused for sort and filter jobs before they change anything;
 use `filter_sheet` with `in_place: false` to create a filtered copy. A failed call is rolled back.
-The result names the new sheet and fully qualified result columns. The result is the
+The result names the new sheet, further sheets of the run (`more_sheets`: the forms of an IIR filter,
+whose filtered columns are the main result) and fully qualified result columns. The result is the
 `Report`, for every tool:
 
 ```json
-{"book":"","sheet":"","new_columns":["Book1:Sheet1:D"],"new_sheet":"Integrate1","new_graph":null,
+{"book":"","sheet":"","new_columns":["Book1:Sheet1:D"],"new_sheet":"Integrate1","more_sheets":[],
+ "new_graph":null,
  "table":{"headers":[],"units":[],"rows":[{"label":"","values":[1.0,null]}],"row_units":[]},
  "message":"","notes":[],"warnings":[]}
 ```
@@ -355,6 +358,9 @@ special:["linear","linearx","poly:N","formula","fdf"]}` (the catalog of
  "weighting": "none|instrumental|statistical|direct", "yerr": ["string"], "xerr": "string?",
  "confidence": 0.95, "bands": "none|confidence|prediction|both", "band_level": 95,
  "max_iterations": 400, "tolerance": 1e-9, "scale_errors": true,
+ "find_x": [0.5], "find_y": [2.5], "find_x_columns": 1, "find_limits": false,
+ "residual_analysis": {"columns": ["studentized"], "outliers": true, "lack_of_fit": true, "statistics": true,
+   "plots": ["all"], "plot_type": "regular", "separate_graphs": false},
  "compare_with": "model?", "rank": ["model"], "global": {"share": ["param"]}, "regress": ["x columns"],
  "plot": "Path?", "options": {}}
 ```
@@ -362,14 +368,18 @@ special:["linear","linearx","poly:N","formula","fdf"]}` (the catalog of
 One mode at a time: a plain fit (one per Y column), `compare_with`, `rank`, `global` or `regress`.
 Checks as in the CLI: confidence in (0,1), band level in (0,100), iterations at least 1, tolerance
 above 0, `yerr` only with instrumental or direct weighting, one `yerr` column for all Y columns or one
-each. `plot` renders the first fit as an image at that path. Result for a fit:
+each. `plot` renders the first fit as an image at that path. `find_x` (Y values) and `find_y` (X values) make the
+sheets of Find X from Y and Find Y from X ([fitting-find-xy.md](fitting-find-xy.md)); `found` in the reply holds them.
+`residual_analysis` ([fitting-residuals.md](fitting-residuals.md)) goes with a plain, global or `regress` fit; the reply has an
+object of the same name with the outliers, the test, and the names of the columns, sheets and graphs. Result for a fit:
 
 ```json
 {"outcomes":[{"model":"","equation":"","book":"","sheet":"","param_sheet":"","curve_sheet":"",
   "fitted_column":"","residual_column":"",
   "parameters":[{"name":"","value":0,"stderr":0,"t":0,"prob":0,"lcl":0,"ucl":0,"fixed":false}],
   "statistics":{"n":0,"dof":0,"rss":0,"reduced_chi2":0,"r2":0,"adj_r2":0,"pearson_r":0,"iterations":0},
-  "anova":{}, "derived":[{"name":"FWHM","value":1.2}], "warnings":[], "message":""}],
+  "anova":{}, "found":[{"sheet":"FitLinearFindXfromY1","columns":["Y values","X Value"],"rows":[[0.5,4.9]]}],
+  "derived":[{"name":"FWHM","value":1.2}], "warnings":[], "message":""}],
  "image":null}
 ```
 
@@ -754,8 +764,8 @@ per connection. They do socket work and queueing only; they never touch the proj
 5. To run, the UI thread calls `Job::execute(doc, protected)`: it changes QUEUED to RUNNING (if that fails
    the job was cancelled and is skipped), runs the call through `run_on_document` and sends the reply. A
    panic becomes a tool error. `protected` is computed for that job from the live document (the open
-   path, the Origin source, the recovered path, the recovery folder and the run folder). Each frame
-   `host::sweep` drops jobs that are no longer queued and cancels the old ones (item 6).
+   path, the Origin source, the recovered path, the folders of recovery files, backups and
+   unsaved copies, and the run folder). Each frame `host::sweep` drops jobs that are no longer queued and cancels the old ones (item 6).
 6. A job that is still QUEUED 55 seconds after it was made is cancelled by the app with the reply `the
    owner is busy or has a dialog open in Argos; the call did not run; try again`. This is the backstop for
    clients other than the proxy, whose 50 seconds come first.
@@ -829,8 +839,8 @@ Attached, `export_data`, `export_graph` (also the multi-page PDF) and the `plot`
   these names: the open project's path, its `.argos` companion and its `.bak`; the Origin file it was read
   from with its companion and `.bak`; the original path of a recovered project; the temporary names
   (`.<name>.<pid>.tmp`) of those files; any name that ends in `.opj`, `.opju`, `.argos`, `.bak` or `.lock`;
-  and anything inside the recovery folder or the run folder. Names are compared by canonical parent plus
-  file name, case-insensitively on macOS and Windows. Refused with `that name belongs to the project open
+  and anything inside the folders of recovery files, backups and unsaved copies or the run folder. Names are
+  compared by canonical parent plus file name, case-insensitively on macOS and Windows. Refused with `that name belongs to the project open
   in Argos: <path>`. The rule matters although nothing is replaced: a planted `.bak` would stop the backup
   of an Origin project (an older `.bak` is never replaced), and a file planted in the recovery folder
   would be offered back as a recovery.

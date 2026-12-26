@@ -72,3 +72,55 @@ fn the_control_levels_are_those_of_the_chosen_rows() {
         .collect();
     assert_eq!(labels, ["placebo drugB"]);
 }
+
+#[test]
+fn an_unticked_repeat_box_gives_the_mixed_design_with_its_comparisons() {
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-rm-mixed-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("rm.csv");
+    let mut text = String::from("time,group,score,who\n");
+    for (s, row) in
+        [[1.0, 2.0, 4.0], [2.0, 2.5, 5.5], [1.5, 3.5, 4.0], [3.0, 3.0, 6.0], [2.5, 4.5, 5.0]].iter().enumerate()
+    {
+        for (t, v) in row.iter().enumerate() {
+            let group = if s < 2 { "control" } else { "treated" };
+            text.push_str(&format!("t{t},{group},{v},s{s}\n"));
+        }
+    }
+    std::fs::write(&path, text).unwrap();
+    let mut h = start(vec![path]);
+    let ctx = h.ctx.clone();
+    let book = project(&h).workbooks().next().unwrap().id;
+    h.state_mut().apply(Action::Analyze { book, columns: Vec::new(), kind: AnalysisKind::RmAnova2 }, &ctx);
+    settle(&mut h);
+    click(&mut h, "Factor B: Repeat");
+    // The other box cannot be unticked as well.
+    click(&mut h, "Factor A: Repeat");
+    click(&mut h, "Interactions");
+    click(&mut h, "Means Comparison");
+    assert!(h.query_by_label("Dunnett").is_none(), "Dunnett is a one-way method here");
+    h.get_by_label("Interaction Comparison Type");
+    click(&mut h, "Bonferroni");
+    click(&mut h, "OK");
+    let columns: Vec<String> =
+        project(&h).workbooks().flat_map(|b| &b.sheets).flat_map(|s| &s.columns).map(|c| c.long_name.clone()).collect();
+    for name in [
+        "Multivariate Tests",
+        "Bonferroni comparison: time",
+        "Bonferroni comparison: group",
+        "Bonferroni comparison: group within time",
+        "Bonferroni comparison: time within group",
+    ] {
+        assert!(columns.iter().any(|c| c == name), "{name} in {columns:?}");
+    }
+    // The between-subjects table has the group and its error.
+    let between: Vec<String> = project(&h)
+        .workbooks()
+        .flat_map(|b| &b.sheets)
+        .flat_map(|s| &s.columns)
+        .filter(|c| c.long_name == "Between Subjects")
+        .flat_map(|c| (0..c.data.len()).map(|r| c.cell_text(r)).filter(|t| !t.is_empty()).collect::<Vec<_>>())
+        .collect();
+    assert_eq!(between, ["Intercept", "group", "Error"]);
+}

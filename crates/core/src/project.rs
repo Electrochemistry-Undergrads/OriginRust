@@ -391,6 +391,11 @@ pub enum ProjectError {
     WindRoseColumns(&'static str),
     #[error("a 2D kernel density needs one Y column with an X column")]
     Kde2dColumns,
+    #[error("{0}")]
+    Kde2d(String),
+    /// The grid range is far from the data, or the grid too coarse to meet a point; the text says where the data are.
+    #[error("the density is 0 at every grid point ({0}); change the grid range or take more grid points")]
+    Kde2dEmpty(String),
     #[error("the function graph cannot be made: {0}")]
     FunctionGraph(String),
     #[error("a Piper diagram needs six Y columns: Ca, Mg, Na+K, Cl, SO4, HCO3+CO3 (got {0})")]
@@ -2553,6 +2558,7 @@ impl Project {
                         begin: Some(freq.bin_start),
                         end: Some(end),
                         gap_pct: None,
+                        ..Default::default()
                     }
                 })
             })
@@ -2623,6 +2629,7 @@ impl Project {
             begin: Some(freq.bin_start),
             end: Some(end),
             gap_pct: None,
+            ..Default::default()
         };
         let groups: Vec<Vec<ColumnId>> = columns.iter().map(|y| vec![*y]).collect();
         let mut layout = PanelLayout::stack(groups.len());

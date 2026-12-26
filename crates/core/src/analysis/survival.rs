@@ -3,8 +3,8 @@
 //! section 20.
 //!
 //! The chosen columns are the time column, the censor column and, optionally, a grouping column (numbers or text),
-//! in that order, as Origin's dialog takes them. A case counts as censored when its censor cell equals the
-//! censoring value.
+//! in that order, as Origin's dialog takes them. A case counts as censored when its censor cell equals one of the
+//! censoring values.
 
 use super::dist::{GraphPlot, Output, XyGraph};
 use super::roc::is_positive as cell_equals;
@@ -18,8 +18,8 @@ const MAX_GROUPS: usize = 1000;
 /// What [`Tool::KaplanMeier`] does.
 #[derive(Debug, Clone, PartialEq)]
 pub struct KaplanMeierSpec {
-    /// The value of the censor column that marks a censored case (a number or a text). Cells are compared by
-    /// value; Origin's default censoring value is 1.
+    /// The value of the censor column that marks a censored case (a number or a text), or several separated by
+    /// commas (Origin's "Censoring Value(s)"). Cells are compared by value; Origin's default is 1.
     pub censor: String,
     /// Confidence level of the quartile and mean limits (and of the limits of the curve), in percent.
     pub confidence: f64,
@@ -39,6 +39,14 @@ pub struct KaplanMeierSpec {
     pub loglog: bool,
     /// The last chosen column holds each row's frequency (count) (T429).
     pub frequency: bool,
+    /// Columns and a graph of the cumulative distribution `1 - S`.
+    pub one_minus: bool,
+    /// Columns and a graph of the cumulative hazard `-ln S` (what Origin's "Hazard" plot shows).
+    pub hazard: bool,
+    /// Columns and a graph of `ln S`.
+    pub log_survival: bool,
+    /// The chosen tests for every pair of groups (three or more groups), without a correction for multiplicity.
+    pub pairwise: bool,
 }
 
 impl Default for KaplanMeierSpec {
@@ -55,6 +63,10 @@ impl Default for KaplanMeierSpec {
             band: false,
             loglog: false,
             frequency: false,
+            one_minus: false,
+            hazard: false,
+            log_survival: false,
+            pairwise: false,
         }
     }
 }
@@ -81,6 +93,32 @@ fn number_column(name: &str, table: &str, units: &str, designation: Designation,
     }
 }
 
+/// The censoring values of a list such as `0, 2`, each with its number where it is one. A text with a comma may also
+/// be one value (`lost, moved`), so the whole text is taken along with its parts.
+pub(super) fn censoring_values(list: &str) -> Result<Vec<(String, Option<f64>)>, AnalysisError> {
+    let whole = list.contains(',').then_some(list);
+    let values: Vec<(String, Option<f64>)> = list
+        .split(',')
+        .chain(whole)
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+        .map(|v| (v.to_string(), v.parse::<f64>().ok()))
+        .collect();
+    if list.split(',').all(|v| v.trim().is_empty()) {
+        return Err(AnalysisError::BadOption("give the value of the censor column that marks a censored case".into()));
+    }
+    Ok(values)
+}
+
+/// Whether a censor cell holds one of the censoring values; `None` for a missing cell.
+pub(super) fn is_censoring_value(c: &Column, row: usize, values: &[(String, Option<f64>)]) -> Option<bool> {
+    let mut any = false;
+    for (text, number) in values {
+        any |= cell_equals(c, row, text, *number)?;
+    }
+    Some(any)
+}
+
 /// The group a case belongs to, as text; `None` for a missing cell.
 pub(super) fn group_cell(c: &Column, row: usize) -> Option<String> {
     if let Some(t) = c.data.text_cell(row) {
@@ -88,7 +126,37 @@ pub(super) fn group_cell(c: &Column, row: usize) -> Option<String> {
         return (!t.is_empty()).then(|| t.to_string());
     }
     let v = c.numeric()?.get(row).copied().filter(|v| !v.is_nan())?;
-    Some(num(v))
+    Some(group_value(v))
+}
+
+/// The text of a numeric group value. Two values are two groups (dates, lot numbers, decimal levels), so it is not
+/// rounded as a printed result is: a whole number is written in full, another value with the digits that tell it apart
+/// up to 15 significant ones (0.1 + 0.2 is still 0.3).
+fn group_value(v: f64) -> String {
+    let whole = v.fract() == 0.0 && v.abs() < 9e15;
+    let v = if whole { v } else { format!("{v:.14e}").parse().unwrap_or(v) };
+    if v == 0.0 {
+        "0".into()
+    } else if v.is_finite() && !(1e-6..9e15).contains(&v.abs()) {
+        format!("{v:e}")
+    } else {
+        format!("{v}")
+    }
+}
+
+#[cfg(test)]
+mod group_tests {
+    use super::group_value;
+
+    #[test]
+    fn different_values_are_different_groups() {
+        let text = |v: &[f64]| v.iter().map(|&v| group_value(v)).collect::<Vec<_>>();
+        assert_eq!(text(&[20240112.0, 20240305.0]), ["20240112", "20240305"]);
+        assert_eq!(text(&[298.15, 298.18, 1.23451, 1.23452]), ["298.15", "298.18", "1.23451", "1.23452"]);
+        assert_eq!(text(&[1.0, -2.0, 0.0, -0.0, 0.1 + 0.2]), ["1", "-2", "0", "0", "0.3"]);
+        assert_eq!(text(&[1234567890123456.0, 1234567890123457.0]), ["1234567890123456", "1234567890123457"]);
+        assert_eq!(text(&[1.5e-9, 1e300]), ["1.5e-9", "1e300"]);
+    }
 }
 
 pub(super) fn run(
@@ -98,9 +166,7 @@ pub(super) fn run(
     rows: RowRange,
 ) -> Result<Output, AnalysisError> {
     let censor = spec.censor.trim();
-    if censor.is_empty() {
-        return Err(AnalysisError::BadOption("give the value of the censor column that marks a censored case".into()));
-    }
+    let censor_values = censoring_values(censor)?;
     if !(spec.confidence > 0.0 && spec.confidence < 100.0) {
         return Err(AnalysisError::BadOption("the confidence level must lie between 0 and 100 percent".into()));
     }
@@ -123,7 +189,6 @@ pub(super) fn run(
     let n = [time_col.data.len(), censor_col.data.len()].into_iter().chain(group_col.map(|g| g.data.len())).max();
     let n = n.filter(|n| *n > 0).ok_or_else(|| AnalysisError::Empty(time_col.short_name.clone()))?;
     let (first, last) = resolve_rows(rows, &time_col.short_name, &[], n)?;
-    let censor_number = censor.parse::<f64>().ok();
 
     // Cases per group, in the order of the group labels (numbers by value, otherwise as text).
     let mut cases: Vec<(String, Vec<f64>, Vec<bool>)> = Vec::new();
@@ -135,7 +200,7 @@ pub(super) fn run(
         if cell_left_out(sheet, censor_col, row) || group_col.is_some_and(|g| cell_left_out(sheet, g, row)) {
             continue;
         }
-        let Some(is_censored) = cell_equals(censor_col, row, censor, censor_number) else { continue };
+        let Some(is_censored) = is_censoring_value(censor_col, row, &censor_values) else { continue };
         if t.is_nan() {
             continue;
         }
@@ -271,6 +336,58 @@ pub(super) fn run(
             }
         }
     }
+    // Every pair of groups on its own.
+    let mut pairs: Vec<(String, String, Vec<(f64, f64)>)> = Vec::new();
+    if spec.pairwise {
+        if cases.len() < 3 {
+            notes.push("Pairwise comparisons need three or more groups; none was made.".into());
+        } else if tests.is_empty() {
+            notes.push("Pairwise comparisons need at least one of the tests of groups; none was made.".into());
+        } else if cases.len() > MAX_COMPARED_LEVELS {
+            notes.push(format!(
+                "Pairwise comparisons are made for at most {MAX_COMPARED_LEVELS} groups; with {} none was made.",
+                cases.len()
+            ));
+        } else {
+            for a in 0..cases.len() {
+                for b in a + 1..cases.len() {
+                    let (ga, gb) = (&cases[a], &cases[b]);
+                    // There is nothing to compare without an event at which both groups are still at risk and not
+                    // every case at risk fails (which can happen only at the largest time).
+                    let last = |t: &[f64]| t.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+                    let both = last(&ga.1).min(last(&gb.1));
+                    let end = last(&ga.1).max(last(&gb.1));
+                    let survivor = [ga, gb].iter().any(|g| g.1.iter().zip(&g.2).any(|(&t, &c)| c && t == end));
+                    let informative = [ga, gb].iter().any(|g| {
+                        g.1.iter().zip(&g.2).any(|(&t, &c)| !c && t >= 0.0 && t <= both && (t < end || survivor))
+                    });
+                    let groups = [(ga.1.clone(), ga.2.clone()), (gb.1.clone(), gb.2.clone())];
+                    let mut values = Vec::new();
+                    for (t, _) in &tests {
+                        let (chi, pv) = match calc::rank_test(&groups, *t) {
+                            Ok(r) if informative => (r.chi_square, r.p),
+                            _ => (f64::NAN, f64::NAN),
+                        };
+                        values.push((chi, pv));
+                        notes.push(format!(
+                            "{} and {}, {} test: chi-square {}, Prob>chi-square {}.",
+                            ga.0,
+                            gb.0,
+                            t.name(),
+                            num(chi),
+                            num(pv)
+                        ));
+                    }
+                    pairs.push((ga.0.clone(), gb.0.clone(), values));
+                }
+            }
+            notes.push(
+                "Pairwise comparisons use the two groups of each pair only; the probabilities are not corrected for \
+                 the number of comparisons."
+                    .into(),
+            );
+        }
+    }
     notes.push(format!(
         "Product-limit estimate with Greenwood standard errors; {} cases censored where the {} column equals {censor}. \
          Quartile limits come from the linear limits of the curve, the mean is cut off at the largest time.",
@@ -366,9 +483,28 @@ pub(super) fn run(
         let p = tests.iter().map(|t| t.1.p).collect();
         on_sheet.push(number_column("Prob>Chi-Square", TESTS, "", Designation::Y, p));
     }
+    if !pairs.is_empty() {
+        const PAIRS: &str = "Pairwise Comparisons";
+        on_sheet.push(SheetColumn {
+            comments: PAIRS.into(),
+            ..label_column("Group 1", pairs.iter().map(|p| p.0.clone()).collect())
+        });
+        on_sheet.push(SheetColumn {
+            comments: PAIRS.into(),
+            ..label_column("Group 2", pairs.iter().map(|p| p.1.clone()).collect())
+        });
+        for (k, (t, _)) in tests.iter().enumerate() {
+            let chi = pairs.iter().map(|p| p.2[k].0).collect();
+            on_sheet.push(number_column(&format!("{} Chi-Square", t.name()), PAIRS, "", Designation::Y, chi));
+            let pv = pairs.iter().map(|p| p.2[k].1).collect();
+            on_sheet.push(number_column(&format!("{} Prob>Chi-Square", t.name()), PAIRS, "", Designation::Y, pv));
+        }
+    }
     let mut plots = Vec::new();
     let mut band_plots = Vec::new();
     let mut dotted = Vec::new();
+    // Per group: its label and the curve (x, survival) and censored cases (time, survival) for the other graphs.
+    let mut curve_data: Vec<CurveData> = Vec::new();
     for (label, km) in &fits {
         // The curve as step vertices, starting at (0, 1) and running on to the largest time.
         let mut x = vec![0.0];
@@ -392,6 +528,7 @@ pub(super) fn run(
             lo.push(*lo.last().unwrap());
             hi.push(*hi.last().unwrap());
         }
+        curve_data.push(CurveData { label: label.clone(), x: x.clone(), y: y.clone(), marks: km.censor_marks() });
         const CURVE: &str = "Survival curve";
         let xi = on_sheet.len();
         on_sheet.push(number_column("Curve time", CURVE, label, Designation::X, x));
@@ -432,17 +569,100 @@ pub(super) fn run(
         }
     }
 
-    let graph = spec.curve.then(|| XyGraph {
+    let time_title =
+        if time_col.long_name.is_empty() { time_col.short_name.clone() } else { time_col.long_name.clone() };
+    let survival_graph = spec.curve.then(|| XyGraph {
         plots,
         x_scale: ScaleKind::Linear,
         y_scale: ScaleKind::Linear,
-        x_title: if time_col.long_name.is_empty() { time_col.short_name.clone() } else { time_col.long_name.clone() },
+        x_title: time_title.clone(),
         y_title: "Survival probability".into(),
         // Origin's survival graph runs from -0.02 to 1.02 on the vertical axis, so limits beyond 0 and 1 are cut by the
         // frame; its limits are drawn dotted.
         look: super::dist::Look { y_range: Some((-0.02, 1.02)), dotted, ..Default::default() },
     });
-    Ok(Output { table: Some(table), on_sheet, notes, graph, more_graphs: Vec::new() })
+    let mut graphs: Vec<XyGraph> = survival_graph.into_iter().collect();
+    let transforms: [(bool, Transform); 3] =
+        [(spec.one_minus, Transform::OneMinus), (spec.hazard, Transform::Hazard), (spec.log_survival, Transform::Log)];
+    for (wanted, transform) in transforms {
+        if wanted {
+            graphs.push(transform.graph(&curve_data, &time_title, &mut on_sheet));
+        }
+    }
+    let mut graphs = graphs.into_iter();
+    let graph = graphs.next();
+    Ok(Output { table: Some(table), on_sheet, notes, graph, more_graphs: graphs.collect() })
+}
+
+/// The step curve and censored cases of one group.
+struct CurveData {
+    label: String,
+    x: Vec<f64>,
+    y: Vec<f64>,
+    marks: Vec<(f64, f64)>,
+}
+
+/// A function of the survival estimate with its own columns and graph.
+#[derive(Clone, Copy)]
+enum Transform {
+    OneMinus,
+    Hazard,
+    Log,
+}
+
+impl Transform {
+    /// The value at survival `s`; where the curve has dropped to 0 the logarithm has none.
+    fn value(self, s: f64) -> f64 {
+        match self {
+            Transform::OneMinus => 1.0 - s,
+            // `+ 0.0` keeps -ln 1 from being -0.
+            Transform::Hazard if s > 0.0 => -s.ln() + 0.0,
+            Transform::Log if s > 0.0 => s.ln(),
+            _ => f64::NAN,
+        }
+    }
+
+    /// Adds the columns to the sheet and returns the graph of them.
+    fn graph(self, data: &[CurveData], time_title: &str, on_sheet: &mut Vec<SheetColumn>) -> XyGraph {
+        let (table, name, title) = match self {
+            Transform::OneMinus => ("One minus survival", "One minus survival", "One Minus Survival Function"),
+            Transform::Hazard => ("Hazard", "Hazard", "Hazard Function"),
+            Transform::Log => ("Log survival", "Log survival", "Log Survival Function"),
+        };
+        let mut plots = Vec::new();
+        for d in data {
+            let xi = on_sheet.len();
+            on_sheet.push(number_column(&format!("{name} time"), table, &d.label, Designation::X, d.x.clone()));
+            let y = d.y.iter().map(|&s| self.value(s)).collect();
+            on_sheet.push(number_column(name, table, &d.label, Designation::Y, y));
+            plots.push(GraphPlot { x: xi, y: xi + 1, kind: PlotKind::Line, label: d.label.clone(), line_of: None });
+            if !d.marks.is_empty() {
+                let curve = plots.len() - 1;
+                let mi = on_sheet.len();
+                let t = d.marks.iter().map(|m| m.0).collect();
+                on_sheet.push(number_column(&format!("{name} censored time"), table, &d.label, Designation::X, t));
+                let v = d.marks.iter().map(|m| self.value(m.1)).collect();
+                on_sheet.push(number_column(&format!("{name} at censored"), table, &d.label, Designation::Y, v));
+                plots.push(GraphPlot {
+                    x: mi,
+                    y: mi + 1,
+                    kind: PlotKind::Scatter,
+                    label: format!("{} censored", d.label),
+                    line_of: Some(curve),
+                });
+            }
+        }
+        let y_range = matches!(self, Transform::OneMinus).then_some((-0.02, 1.02));
+        let legend_top_left = !matches!(self, Transform::Log);
+        XyGraph {
+            plots,
+            x_scale: ScaleKind::Linear,
+            y_scale: ScaleKind::Linear,
+            x_title: time_title.to_string(),
+            y_title: title.into(),
+            look: super::dist::Look { y_range, legend_top_left, title: Some(title.into()), ..Default::default() },
+        }
+    }
 }
 
 #[cfg(test)]
@@ -547,6 +767,108 @@ mod tests {
         // The calc function by itself: 0, 1 and no spread are their own limits.
         assert_eq!(calc::survival::loglog_limits(1.0, 0.1, 95.0).unwrap(), (1.0, 1.0));
         assert_eq!(calc::survival::loglog_limits(0.5, 0.0, 95.0).unwrap(), (0.5, 0.5));
+    }
+
+    #[test]
+    fn several_censoring_values_and_the_other_curves() {
+        let (mut p, ids) = project();
+        // The group a of the fixture: censor values 0 and 1 are both given, so every case is censored.
+        let both = KaplanMeierSpec { censor: "1, 0".into(), curve: false, ..Default::default() };
+        let r = p.analyze(&request(ids[..2].to_vec(), both)).unwrap();
+        assert_eq!(r.table.unwrap().rows[0].1[1], 0.0, "no events");
+        let spec =
+            KaplanMeierSpec { one_minus: true, hazard: true, log_survival: true, curve: false, ..Default::default() };
+        let r = p.analyze(&request(ids[..2].to_vec(), spec.clone())).unwrap();
+        let sheet = &p.workbook(r.book).unwrap().sheets[r.new_sheet.unwrap()];
+        let col = |n: &str| sheet.columns.iter().find(|c| c.long_name == n).unwrap().numeric().unwrap().to_vec();
+        // The step curve of all ten cases (ties at 4); every value is the function of the survival vertex.
+        let (one, hazard, log) = (col("One minus survival"), col("Hazard"), col("Log survival"));
+        let s: Vec<f64> = one.iter().map(|v| 1.0 - v).collect();
+        assert_eq!(one[0], 0.0);
+        assert_eq!(hazard[0].to_bits(), 0.0f64.to_bits());
+        for ((s, h), l) in s.iter().zip(&hazard).zip(&log) {
+            if *s > 1e-12 {
+                assert!((h + l).abs() < 1e-12 && (l - s.ln()).abs() < 1e-9, "{s} {h} {l}");
+            }
+        }
+        // Three graphs without the survival one; the first is the result's graph.
+        let g = p.graph(r.new_graph.unwrap()).unwrap();
+        assert!(!g.layers[0].plots.is_empty());
+        let with_all = p.analyze(&request(ids[..2].to_vec(), KaplanMeierSpec { curve: true, ..spec })).unwrap();
+        assert!(with_all.new_graph.is_some());
+    }
+
+    #[test]
+    fn pairwise_comparisons_of_three_groups() {
+        let time = vec![1.0, 3.0, 5.0, 2.0, 4.0, 6.0, 7.0, 8.0, 9.0, 0.5, 0.6, 0.7];
+        let group: Vec<f64> = vec![1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 3.0, 3.0, 3.0, 4.0, 4.0, 4.0];
+        let censor = vec![0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0];
+        let mut p = Project::new();
+        let book = p.add_workbook("km");
+        let t = p.add_column(book, 0, Designation::Y, ColumnData::numeric(time.clone())).unwrap();
+        let c = p.add_column(book, 0, Designation::Y, ColumnData::numeric(censor)).unwrap();
+        let g = p.add_column(book, 0, Designation::Y, ColumnData::numeric(group)).unwrap();
+        let spec = KaplanMeierSpec { log_rank: true, pairwise: true, curve: false, ..Default::default() };
+        let r = p.analyze(&request(vec![t, c, g], spec)).unwrap();
+        let sheet = &p.workbook(r.book).unwrap().sheets[r.new_sheet.unwrap()];
+        let col = |n: &str| sheet.columns.iter().find(|c| c.long_name == n).unwrap().numeric().unwrap().to_vec();
+        let chi = col("Log-rank Chi-Square");
+        assert_eq!(chi.len(), 6);
+        // The first pair on its own.
+        let pair = [(time[0..3].to_vec(), vec![false; 3]), (time[3..6].to_vec(), vec![false; 3])];
+        assert_eq!(chi[0], calc::rank_test(&pair, calc::RankTest::LogRank).unwrap().chi_square);
+        // Group 4 is censored before any event of the others: nothing to compare.
+        assert!(chi[2].is_nan() && chi[4].is_nan() && chi[5].is_nan(), "{chi:?}");
+        assert!(r.notes.iter().any(|n| n.contains("not corrected")), "{:?}", r.notes);
+        let two = KaplanMeierSpec { log_rank: true, pairwise: true, curve: false, ..Default::default() };
+        let mut q = p.clone();
+        let r = q
+            .analyze(&Request { columns: vec![t, c, g], rows: RowRange::Rows(1, 6), tool: Tool::KaplanMeier(two) })
+            .unwrap();
+        assert!(r.notes.iter().any(|n| n.contains("three or more groups")), "{:?}", r.notes);
+    }
+
+    #[test]
+    fn a_censoring_text_with_a_comma_is_still_one_value() {
+        let mut p = Project::new();
+        let book = p.add_workbook("km");
+        let t = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0, 2.0, 3.0, 4.0])).unwrap();
+        let text = ["lost, moved", "dead", "lost, moved", "dead"].map(str::to_string).to_vec();
+        let c = p.add_column(book, 0, Designation::Y, ColumnData::text(text)).unwrap();
+        let spec = KaplanMeierSpec { censor: "lost, moved".into(), curve: false, ..Default::default() };
+        let r = p.analyze(&request(vec![t, c], spec)).unwrap();
+        let v = &r.table.unwrap().rows[0].1;
+        assert_eq!((v[1], v[2]), (2.0, 2.0), "events and censored cases");
+    }
+
+    #[test]
+    fn pairs_without_variance_are_missing_and_many_groups_are_not_paired() {
+        // Groups 1 and 2 fail entirely at time 5: there is nothing to compare.
+        let mut p = Project::new();
+        let book = p.add_workbook("km");
+        let time = vec![5.0, 5.0, 5.0, 5.0, 9.0, 8.0];
+        let t = p.add_column(book, 0, Designation::Y, ColumnData::numeric(time)).unwrap();
+        let c = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0; 6])).unwrap();
+        let group = vec![1.0, 1.0, 2.0, 2.0, 3.0, 3.0];
+        let g = p.add_column(book, 0, Designation::Y, ColumnData::numeric(group)).unwrap();
+        let spec =
+            KaplanMeierSpec { censor: "0".into(), log_rank: true, pairwise: true, curve: false, ..Default::default() };
+        let r = p.analyze(&request(vec![t, c, g], spec.clone())).unwrap();
+        assert!(!r.notes.iter().any(|n| n.contains("chi-square -0")), "{:?}", r.notes);
+        let sheet = &p.workbook(r.book).unwrap().sheets[r.new_sheet.unwrap()];
+        let chi = sheet.columns.iter().find(|c| c.long_name == "Log-rank Chi-Square").unwrap().numeric().unwrap();
+        assert!(chi[0].is_nan() && chi[1] > 0.0, "{chi:?}");
+        // One group more than are compared pair by pair.
+        let n = MAX_COMPARED_LEVELS + 1;
+        let time = (1..=n).map(|i| i as f64).collect();
+        let t = p.add_column(book, 0, Designation::Y, ColumnData::numeric(time)).unwrap();
+        let c = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0; n])).unwrap();
+        let group = (1..=n).map(|i| i as f64).collect();
+        let g = p.add_column(book, 0, Designation::Y, ColumnData::numeric(group)).unwrap();
+        let r = p.analyze(&request(vec![t, c, g], spec)).unwrap();
+        assert!(r.notes.iter().any(|n| n.contains("at most 64 groups")), "{:?}", r.notes);
+        let sheet = &p.workbook(r.book).unwrap().sheets[r.new_sheet.unwrap()];
+        assert!(!sheet.columns.iter().any(|c| c.comments == "Pairwise Comparisons"));
     }
 
     #[test]

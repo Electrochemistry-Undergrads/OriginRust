@@ -372,7 +372,7 @@ pub fn session_filter(command: &str) -> Filter {
     let excluded = if command == "plot" {
         vec!["inputs", "output", "dpi", "image_width", "image_height", "margin", "border_width", "save"]
     } else {
-        vec!["input", "list", "plot", "dpi", "save", "export"]
+        vec!["input", "list", "plot", "residual_figure", "dpi", "save", "export"]
     };
     Filter::excluding(excluded).and_excluding(ids_of::<argos_ops::args::ReadOptions>())
 }
@@ -477,6 +477,21 @@ mod tests {
             Cmd::Analyze(a) => Ok(a.tool),
             _ => panic!("analyze"),
         }
+    }
+
+    #[test]
+    fn no_list_option_writes_its_defaults_as_one_joined_text() {
+        fn check(cmd: &Command) {
+            for a in cmd.get_arguments() {
+                let Some(d) = a.get_value_delimiter() else { continue };
+                for v in a.get_default_values() {
+                    let v = v.to_str().unwrap();
+                    assert!(!v.contains(d), "{} {}: use default_values, not \"{v}\"", cmd.get_name(), a.get_id());
+                }
+            }
+            cmd.get_subcommands().for_each(check);
+        }
+        check(&Cli::command());
     }
 
     #[test]

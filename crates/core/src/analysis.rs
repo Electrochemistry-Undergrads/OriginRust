@@ -33,10 +33,12 @@ use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::cmp::Ordering;
 
+pub use argos_calc::PAdjust;
 pub use argos_calc::VarianceDivisor;
 pub use argos_calc::{
     AlsOptions, Apodization, BaselineStat, ChainBaseline, ChainOptions, CrossingIndex, FindMethod, FindOptions,
     FsdOptions, LimitMode,
+    xps::{XpsMethod, XpsOptions, XpsRange, XpsStart},
 };
 pub use argos_calc::{
     AreaType, Boundary, CurveOp, DiffOptions, Extrapolation, InterpMethod, LocalSpan, NormalizeMethod, PeakDirection,
@@ -47,19 +49,22 @@ pub use argos_calc::{
     CoherenceOptions, CoherenceWindow, DecimateFilter, DecimateOptions, FftFilterOptions, FftFilterType, FftOptions,
     FftWindow, IfftOptions, PowerNorm, TraceMethod, WindowCorrection,
 };
-pub use argos_calc::{EnvelopeOptions, EnvelopeType};
+pub use argos_calc::{EnvelopeOptions, EnvelopeType, EqualVarianceTest};
 pub use argos_calc::{
-    FilterError, FilterResponse, FirMethod, FirSpec, FirWindow, FreqUnit, IIR_MAX_ORDER, IirMethod, IirSpec,
-    MAX_FIR_ORDER as FIR_MAX_ORDER, MagnitudeUnit,
+    FilterError, FilterResponse, FirMethod, FirSpec, FirWindow, FreqUnit, IIR_MAX_ORDER, IirMethod, IirOutputs,
+    IirSpec, MAX_FIR_ORDER as FIR_MAX_ORDER, MagnitudeUnit, default_pass_stop, old_pass_stop,
 };
 pub use argos_calc::{RmTerm, ThreeWayEffect, ThreeWayTerms};
 pub use argos_calc::{StftOptions, StftOutput};
-pub use argos_fit::multipeak::{FitBaseline, PeakShape};
+pub use argos_fit::multipeak::{FitBaseline, PeakBounds, PeakShape};
 
 pub use acf::AcfSpec;
+pub use anova_extras::{AnovaExtras, MAX_COMPARED_LEVELS};
+pub use argos_calc::CutRule;
 pub use argos_calc::Family as DistFamily;
 pub use argos_calc::PlotScores;
 pub use argos_calc::cox::PhTransform;
+pub use argos_calc::estimation_size::{EstimatedParameter, EstimationPlan, IntervalSide};
 /// What [`Tool::MixtureDesign`] makes (T386).
 pub use argos_calc::mixture::{MixtureKind, MixtureOptions as MixtureDesignSpec};
 pub use argos_calc::montecarlo::{
@@ -75,25 +80,32 @@ pub use arima::{ArimaMethod, ArimaSeasonal};
 pub use binscatter::{BinError, BinScatterSpec};
 pub use calc::binscatter::BinRule;
 pub use calc::changepoint::{ChangeKind, Penalty as ChangePenalty};
-pub use capability::{CapModel, CapabilitySpec, WithinSigma};
+pub use capability::{BetweenSigma, CapModel, CapOptions, CapabilitySpec, NonnormalMethod, WithinSigma};
 pub use changepoint::ChangePointSpec;
+pub use controlchart::{ChartType, ControlChartSpec, ControlOptions, ControlSigma, ControlTests, parse_control_tests};
+pub use crosstab_report::CrosstabMeasures;
 pub use curves::{AverageSpec, IntersectSpec};
 pub use decompose::{DecomposeModel, DecomposeSpec, StlOptions};
 pub use descriptive::{StatQuantities, StatQuantity, StatWeights};
+pub use discriminant::{DiscrimFunction, DiscrimPriors, DiscriminantSpec};
 pub use dist::{DistFitSpec, ProbPlotKind, ProbPlotSpec};
 pub use doe::{FactorialDesignSpec, FactorialEffectsSpec, SplitPlotDesignSpec, SplitPlotEffectsSpec};
-pub use expsmooth::{Damping, ExpSmoothSpec, SmoothInit, SmoothModel};
+pub use estimation_size::{EstimationGoal, EstimationSpec};
+pub use expsmooth::{Damping, ExpSmoothSpec, SeasonUpdate, SmoothInit, SmoothModel};
 pub use fft::{FftGraphKind, FftSpec, IfftSpec};
+pub use filters::{FilterStructure, IirApplySpec};
 pub use forest::{ForestTask, RandomForestSpec};
 pub use lifedist::{CoxSpec, LifeDist, LifeDistArbitrarySpec, LifeDistSpec, LifeRegressionSpec, TurnbullSpec};
 pub use manhattan::ManhattanSpec;
 pub use montecarlo::{MONTE_CARLO_MAX, MONTE_CARLO_MAX_CONTROLS, MONTE_CARLO_SEARCH_DRAWS, MonteCarloSpec};
 pub use multivariate::{KmeansSpec, PcaSpec};
+pub use peakresults::{IntegralSpec, PeakProperties};
 pub use qpcr::{QpcrCurveSpec, QpcrSpec};
 pub use quantreg::QuantRegSpec;
 pub use rarechart::{GLimits, RareChartKind, RareChartSpec, TDistribution};
 pub use rmanova::level_names as rm_level_names;
 pub use roc::RocSpec;
+pub use row_ttest::{RowTTestOutputs, RowTTestSpec};
 pub use simsurface::SimulateSurfaceSpec;
 pub use simulate::{SimulateCurveSpec, SimulateX};
 pub use stability::StabilitySpec;
@@ -101,9 +113,11 @@ pub use stationarity::{AdfTerms, KpssNull, StationaritySpec};
 pub use summary::{GraphArrangement, GraphSummarySpec};
 pub use survival::KaplanMeierSpec;
 pub use timepivot::{PivotBy, PivotPeriod, PivotStat, TimePivotSpec};
+pub use timeseries::{MovingAverageSpec, TrendAnalysisSpec, TrendModel};
 pub use wavelet::{
     CwtSpec, WaveletDecomposeSpec, WaveletDenoiseSpec, WaveletReconstructSpec, WaveletSmoothSpec, WaveletThresholdKind,
 };
+pub use weibullfit::WeibullFitSpec;
 pub use western::WesternSpec;
 pub use xyzarea::default_columns as xyz_default_columns;
 
@@ -118,12 +132,29 @@ pub struct PeakFitSpec {
     pub shapes: Vec<PeakShape>,
     /// Also add a column per fitted peak: the peak on the fitted baseline (Multiple Peak Fit).
     pub peak_curves: bool,
+    /// Preset bounds of every peak around its start (T800). Boxed to keep [`Tool`] small.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bounds: Option<Box<PeakBounds>>,
+    /// Further properties of the fitted peaks (T800). Boxed to keep [`Tool`] small.
+    #[serde(default, skip_serializing_if = "PeakProperties::is_default")]
+    pub properties: Box<PeakProperties>,
+    /// Also write the sheet of the fitted parameters; peaks other than Gauss, Lorentz and Voigt always do.
+    #[serde(default)]
+    pub parameters: bool,
 }
 
 impl PeakFitSpec {
     /// Every peak of one shape.
     pub fn of(shape: PeakShape, baseline: FitBaseline) -> PeakFitSpec {
-        PeakFitSpec { shape, baseline, shapes: Vec::new(), peak_curves: false }
+        PeakFitSpec {
+            shape,
+            baseline,
+            shapes: Vec::new(),
+            peak_curves: false,
+            bounds: None,
+            properties: Box::default(),
+            parameters: false,
+        }
     }
 
     /// The shape of each of `n` peaks.
@@ -157,6 +188,9 @@ pub struct PeakChainSpec {
     /// integration, fit) on the first unbroken run of rows inside it; empty: the whole range.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub regions: Vec<(f64, f64)>,
+    /// The settings of the Integrate Peaks page beside the limits (T800); used with `integrate`.
+    #[serde(default, skip_serializing_if = "IntegralSpec::is_default")]
+    pub integral: IntegralSpec,
 }
 
 /// Which rows of the chosen columns a tool works on.
@@ -171,6 +205,14 @@ pub enum RowRange {
     /// this is simply "X from .. to"; for a cyclic sweep that passes the
     /// interval twice it is the first pass.
     XBetween(f64, f64),
+}
+
+impl RowRange {
+    /// The first and the last of `n` rows with these X values that a tool works on, counted from 0; `None` when there
+    /// is none.
+    pub fn resolve(self, x: &[f64], n: usize) -> Option<(usize, usize)> {
+        if n == 0 { None } else { resolve_rows(self, "", x, n).ok() }
+    }
 }
 
 /// What [`Tool::Integrate`] does.
@@ -601,20 +643,35 @@ impl Default for PoissonTestSpec {
     }
 }
 
-/// What [`Tool::Anova`] does: one-way ANOVA with each chosen column as a group.
-#[derive(Debug, Clone, Copy, PartialEq)]
+/// What [`Tool::Anova`] does: one-way ANOVA with each chosen column as a group, or of a factor and a data column.
+#[derive(Debug, Clone, PartialEq)]
 pub struct AnovaSpec {
+    /// Origin's "Indexed" input: two chosen columns, the level of each row (text or numbers) and the data. Off: every
+    /// chosen column is a group ("Raw").
+    pub indexed: bool,
+    /// One variance for all groups (Origin's "Equal Variance Assumed"). Off: Welch's test, and any `comparison` is that of
+    /// Games and Howell.
+    pub equal_variance: bool,
     pub alpha: f64,
     /// Means comparison of all pairs of groups (of every group against the control for Dunnett); `None`
     /// leaves it out.
     pub comparison: Option<MeansComparison>,
-    /// Dunnett's control group, counted from 0 in the order of the chosen columns; ignored by the other methods.
+    /// Dunnett's control group, counted from 0 in the order of the chosen columns (indexed: of the levels as they first
+    /// appear); ignored by the other methods.
     pub control: usize,
+    pub extras: AnovaExtras,
 }
 
 impl Default for AnovaSpec {
     fn default() -> Self {
-        AnovaSpec { alpha: 0.05, comparison: Some(MeansComparison::Tukey), control: 0 }
+        AnovaSpec {
+            indexed: false,
+            equal_variance: true,
+            alpha: 0.05,
+            comparison: Some(MeansComparison::Tukey),
+            control: 0,
+            extras: AnovaExtras::default(),
+        }
     }
 }
 
@@ -639,9 +696,17 @@ pub struct CrosstabSpec {
     /// Level for the sentence about the tests; the confidence limits of the odds ratio and the relative risks
     /// are at `1 - alpha` (kappa's use the same; not measured in Origin).
     pub alpha: f64,
-    /// The last chosen column is a layer variable: a Cochran-Mantel-Haenszel analysis over its levels is added
-    /// for a 2 x 2 table (Origin's `lay`; textbook, not measured in Origin).
+    /// The last chosen column is a layer variable (Origin's `lay`): the tables, tests and measures are made for each
+    /// of its levels and for the total, and for a 2 x 2 table a Cochran-Mantel-Haenszel analysis over the levels is
+    /// added (textbook, not measured in Origin).
     pub layer: bool,
+    /// The measures of association (Origin's `massocial`).
+    pub measures: CrosstabMeasures,
+    /// Add what each cell adds to Pearson's chi-square.
+    pub contribution: bool,
+    /// Origin's input layout "Contingency Table": the first column is the row factor and every further one (at least
+    /// two, before the layer variable) holds the counts of one level of the column variable.
+    pub contingency: bool,
 }
 
 impl Default for CrosstabSpec {
@@ -653,6 +718,9 @@ impl Default for CrosstabSpec {
             expected: true,
             alpha: 0.05,
             layer: false,
+            measures: CrosstabMeasures::default(),
+            contribution: false,
+            contingency: false,
         }
     }
 }
@@ -717,6 +785,7 @@ pub struct TwoWayAnovaSpec {
     /// Means comparison of the levels of each factor (and of the cells when there is an interaction).
     pub comparison: Option<MeansComparison>,
     pub alpha: f64,
+    pub extras: AnovaExtras,
 }
 
 impl Default for TwoWayAnovaSpec {
@@ -726,6 +795,7 @@ impl Default for TwoWayAnovaSpec {
             interaction: true,
             comparison: Some(MeansComparison::Tukey),
             alpha: 0.05,
+            extras: AnovaExtras::default(),
         }
     }
 }
@@ -788,20 +858,37 @@ impl Default for ThreeWayAnovaSpec {
     }
 }
 
+/// Which pairs of cells the two-way means comparisons list (the "Interaction Comparison Type" of Origin's dialog).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum RmCellComparison {
+    /// The levels of B within each level of A.
+    BWithinA,
+    /// The levels of A within each level of B.
+    AWithinB,
+    #[default]
+    Both,
+}
+
 /// What [`Tool::RmAnova`] does (Origin's One-Way and Two-Way Repeated Measures ANOVA) on indexed data: the chosen
 /// columns are the level column(s) (one for the one-way design, factor A and factor B for the two-way design), the
-/// data and the subject of each row, in this order. Every subject needs one number in every cell. The Raw layout,
-/// the plots and the Output tab of Origin's dialogs are not built.
+/// data and the subject of each row, in this order. Every subject needs one number in every cell (with a
+/// between-subjects factor: in every level of the repeated one). The Raw layout, the plots and the Output tab of
+/// Origin's dialogs are not built.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RmAnovaSpec {
     /// Two repeated factors (columns A, B, data, subject) instead of one (factor, data, subject).
     pub two_way: bool,
     /// The A*B interaction of the two-way design (Origin's "Interactions" box, off by default).
     pub interaction: bool,
+    /// The factor of the two-way design that is not repeated (its "Repeat" box unticked): [`RmTerm::A`] or
+    /// [`RmTerm::B`]. None: both are repeated.
+    pub between: Option<RmTerm>,
     /// Descriptive statistics of the levels of A, of B (two-way) and of the A*B cells (two-way, with the interaction).
     pub descriptive: Vec<RmTerm>,
-    /// Means comparison methods of the one-way design (the eight of Origin's dialog, Dunnett among them).
+    /// Means comparison methods (the eight of Origin's dialog; Dunnett only in the one-way design).
     pub comparisons: Vec<MeansComparison>,
+    /// The pairs of cells the two-way comparisons list when the interaction is in the model.
+    pub cell_comparison: RmCellComparison,
     /// Dunnett's control level, counted from 0 in the order the levels first appear in the data; ignored by the
     /// other methods.
     pub control: usize,
@@ -817,12 +904,31 @@ impl RmAnovaSpec {
         RmAnovaSpec {
             two_way,
             interaction: false,
+            between: None,
+            cell_comparison: RmCellComparison::Both,
             descriptive: if two_way { vec![RmTerm::A, RmTerm::B] } else { vec![RmTerm::A] },
             comparisons: if two_way { Vec::new() } else { vec![MeansComparison::Tukey] },
             control: 0,
             comparison_alpha: 0.05,
             alpha: 0.05,
         }
+    }
+}
+
+/// The pairwise comparisons after a rank test (Origin's "Multiple Comparisons" group).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RankComparisons {
+    /// Run Dunn's test.
+    pub dunn: bool,
+    /// The adjustment of Dunn's p-values for the number of pairs.
+    pub adjust: PAdjust,
+    /// The significance level of the comparisons.
+    pub alpha: f64,
+}
+
+impl Default for RankComparisons {
+    fn default() -> Self {
+        RankComparisons { dunn: false, adjust: PAdjust::Bonferroni, alpha: 0.05 }
     }
 }
 
@@ -834,11 +940,14 @@ pub struct MannWhitneySpec {
     /// Exact p-value (permutation distribution of the rank sum) instead of the normal approximation.
     pub exact: bool,
     pub alpha: f64,
+    /// Indexed input: two chosen columns, the group of each row (text or numbers) and the data. The groups are taken
+    /// in the order they first appear; there must be two.
+    pub indexed: bool,
 }
 
 impl Default for MannWhitneySpec {
     fn default() -> Self {
-        MannWhitneySpec { tail: Tail::Two, exact: false, alpha: 0.05 }
+        MannWhitneySpec { tail: Tail::Two, exact: false, alpha: 0.05, indexed: false }
     }
 }
 
@@ -873,11 +982,15 @@ impl Default for SignedRankSpec {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct KruskalWallisSpec {
     pub alpha: f64,
+    /// Indexed input: two chosen columns, the group of each row and the data.
+    pub indexed: bool,
+    /// Dunn's test of all pairs.
+    pub comparisons: RankComparisons,
 }
 
 impl Default for KruskalWallisSpec {
     fn default() -> Self {
-        KruskalWallisSpec { alpha: 0.05 }
+        KruskalWallisSpec { alpha: 0.05, indexed: false, comparisons: RankComparisons::default() }
     }
 }
 
@@ -1009,11 +1122,13 @@ impl Default for SignTestSpec {
 pub struct KsTwoSampleSpec {
     pub tail: Tail,
     pub alpha: f64,
+    /// Indexed input, as [`MannWhitneySpec::indexed`].
+    pub indexed: bool,
 }
 
 impl Default for KsTwoSampleSpec {
     fn default() -> Self {
-        KsTwoSampleSpec { tail: Tail::Two, alpha: 0.05 }
+        KsTwoSampleSpec { tail: Tail::Two, alpha: 0.05, indexed: false }
     }
 }
 
@@ -1021,11 +1136,15 @@ impl Default for KsTwoSampleSpec {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MedianTestSpec {
     pub alpha: f64,
+    /// Indexed input: two chosen columns, the group of each row and the data.
+    pub indexed: bool,
+    /// Dunn's test of all pairs, on the ranks of all numbers together.
+    pub comparisons: RankComparisons,
 }
 
 impl Default for MedianTestSpec {
     fn default() -> Self {
-        MedianTestSpec { alpha: 0.05 }
+        MedianTestSpec { alpha: 0.05, indexed: false, comparisons: RankComparisons::default() }
     }
 }
 
@@ -1033,11 +1152,18 @@ impl Default for MedianTestSpec {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct FriedmanSpec {
     pub alpha: f64,
+    /// Indexed input: three chosen columns, the treatment of each row, the data and the subject (block); the design
+    /// must be balanced.
+    pub indexed: bool,
+    /// Dunn's test of all pairs of treatments.
+    pub comparisons: RankComparisons,
+    /// The Wilcoxon-Nemenyi-McDonald-Thompson test, at the level of `comparisons`.
+    pub nemenyi: bool,
 }
 
 impl Default for FriedmanSpec {
     fn default() -> Self {
-        FriedmanSpec { alpha: 0.05 }
+        FriedmanSpec { alpha: 0.05, indexed: false, comparisons: RankComparisons::default(), nemenyi: false }
     }
 }
 
@@ -1094,6 +1220,9 @@ pub enum Tool {
     FftFilter(FftFilterSpec),
     /// Signal Processing > IIR Filter (Origin's `dfilter`, OriginPro; compared with Origin in part, analysis-tools.md 17).
     IirFilter(IirSpec),
+    /// Signal Processing > Apply IIR Filter (Origin's `dfilterapply`, OriginPro; documented, not measured;
+    /// analysis-tools.md 17.1).
+    IirApply(IirApplySpec),
     /// Signal Processing > FIR Filter (Origin 2027's FIR Filter app; documented, not measured; analysis-tools.md 17).
     FirFilter(FirSpec),
     Envelope(EnvelopeSpec),
@@ -1117,6 +1246,8 @@ pub enum Tool {
     ReduceDup(ReduceDupSpec),
     /// Data Manipulation: reduce to evenly spaced X.
     ReduceX(ReduceOptions),
+    /// Data Manipulation: reduce by group (Origin's `reducexy`, T801; analysis-tools.md 12.4).
+    ReduceByGroup(ReduceByGroupSpec),
     /// Data Manipulation: curve translate X or Y.
     Translate(TranslateSpec),
     /// Mathematics: running median.
@@ -1164,6 +1295,9 @@ pub enum Tool {
     KruskalWallis(KruskalWallisSpec),
     Correlation(CorrelationSpec),
     RowStatistics(RowStatsSpec),
+    /// Statistics > Hypothesis Testing > Two-Sample and Pair-Sample t-Test on Rows (T790, `docs/spec/statistics.md`
+    /// section 21.6): the columns of the first group, then those of the second.
+    RowTTest(RowTTestSpec),
     SignTest(SignTestSpec),
     KsTwoSample(KsTwoSampleSpec),
     MedianTest(MedianTestSpec),
@@ -1178,6 +1312,9 @@ pub enum Tool {
     Pca(PcaSpec),
     /// Statistics > Multivariate Analysis > K-Means Cluster Analysis (T29, `docs/spec/statistics.md` section 18).
     Kmeans(KmeansSpec),
+    /// Statistics > Multivariate Analysis > Discriminant Analysis (T778, `docs/spec/statistics.md` section 56):
+    /// the training variables, then the group column.
+    Discriminant(DiscriminantSpec),
     /// Statistics > ROC Curve (T29, `docs/spec/statistics.md` section 19): test variables, then the state column.
     Roc(RocSpec),
     /// Statistics > Regression > Quantile Regression (T342, `docs/spec/statistics.md` section 29): the
@@ -1194,9 +1331,12 @@ pub enum Tool {
     TimePivot(TimePivotSpec),
     /// Statistics > Manhattan Plot (T362, `docs/spec/statistics.md` section 33): group, position and p-value columns.
     Manhattan(ManhattanSpec),
-    /// Statistics > Autocorrelation (T363, `docs/spec/statistics.md` section 34): ACF, PACF and Ljung-Box of every
-    /// chosen column.
+    /// Statistics > Time Series Analysis > Autocorrelation (T363, `docs/spec/statistics.md` section 34): ACF, PACF and
+    /// Ljung-Box of every chosen column.
     Acf(AcfSpec),
+    /// Statistics > Quality > Control Chart (T792, `docs/spec/statistics.md` section 59): variables, attribute and
+    /// time-weighted control charts with the tests for special causes.
+    ControlChart(ControlChartSpec),
     /// Statistics > Quality > Rare Event Chart (T364, `docs/spec/statistics.md` section 35): a G or T chart of
     /// every chosen column.
     RareChart(RareChartSpec),
@@ -1218,6 +1358,8 @@ pub enum Tool {
     /// Statistics > Survival Analysis > Cox Proportional Hazards (T408, `docs/spec/statistics.md` section 52):
     /// covariates, then the time and the censor column.
     Cox(CoxSpec),
+    /// Statistics > Survival Analysis > Weibull Fit (T797, `docs/spec/statistics.md` section 20.5): time and censor.
+    WeibullFit(WeibullFitSpec),
     /// Statistics > qPCR > Relative Quantification (T397, `docs/spec/statistics.md` section 50): group, target Ct and
     /// reference Ct columns.
     Qpcr(QpcrSpec),
@@ -1229,17 +1371,22 @@ pub enum Tool {
     /// Statistics > Stability Study (T368, `docs/spec/statistics.md` section 38): time, response and, optionally,
     /// batch columns.
     Stability(StabilitySpec),
-    /// Statistics > Seasonal Decomposition (T370, `docs/spec/statistics.md` section 40): trend, seasonal and
-    /// residual of every chosen column.
+    /// Statistics > Time Series Analysis > Seasonal Decomposition (T370, `docs/spec/statistics.md` section 40): trend,
+    /// seasonal and residual of every chosen column.
     Decompose(DecomposeSpec),
-    /// Statistics > Stationarity Tests (T372, `docs/spec/statistics.md` section 41): ADF and KPSS of every chosen
-    /// column.
+    /// Statistics > Time Series Analysis > Stationarity Tests (T372, `docs/spec/statistics.md` section 41): ADF and
+    /// KPSS of every chosen column.
     Stationarity(StationaritySpec),
-    /// Statistics > Exponential Smoothing Forecast (T374, `docs/spec/statistics.md` section 42): simple, Holt or
-    /// Holt-Winters smoothing and forecasts of every chosen column.
+    /// Statistics > Time Series Analysis > Exponential Smoothing Forecast (T374, `docs/spec/statistics.md` section 42):
+    /// simple, Holt or Holt-Winters smoothing and forecasts of every chosen column.
     ExpSmooth(ExpSmoothSpec),
-    /// Statistics > ARIMA Forecast (T376, `docs/spec/statistics.md` section 43): ARIMA(p, d, q) by conditional least
-    /// squares and forecasts of every chosen column.
+    /// Statistics > Time Series Analysis > Trend Analysis (T776, `docs/spec/statistics.md` section 57): a line, a
+    /// parabola, exponential growth or a logistic curve through every chosen column over its rows.
+    TrendAnalysis(TrendAnalysisSpec),
+    /// Statistics > Time Series Analysis > Moving Average Smoothing (T776, `docs/spec/statistics.md` section 58).
+    MovingAverage(MovingAverageSpec),
+    /// Statistics > Time Series Analysis > ARIMA Forecast (T376, `docs/spec/statistics.md` section 43): ARIMA(p, d, q)
+    /// by conditional least squares and forecasts of every chosen column.
     Arima(ArimaSpec),
     /// Statistics > Random Forest (T377, `docs/spec/statistics.md` section 44): predictor columns, then the
     /// response.
@@ -1277,6 +1424,18 @@ pub enum Tool {
 }
 
 impl Tool {
+    /// For a nonparametric test that reads indexed data (a factor column and a data column), how to name it.
+    fn indexed_rank_test(&self) -> Option<&'static str> {
+        match self {
+            Tool::MannWhitney(s) if s.indexed => Some("the Mann-Whitney test"),
+            Tool::KsTwoSample(s) if s.indexed => Some("the Kolmogorov-Smirnov test"),
+            Tool::KruskalWallis(s) if s.indexed => Some("the Kruskal-Wallis ANOVA"),
+            Tool::MedianTest(s) if s.indexed => Some("the median test"),
+            Tool::Friedman(s) if s.indexed => Some("the Friedman ANOVA"),
+            _ => None,
+        }
+    }
+
     /// The name used for the undo step and for result sheets.
     pub fn name(&self) -> &'static str {
         match self {
@@ -1298,6 +1457,7 @@ impl Tool {
             Tool::Ifft(_) => "IFFT",
             Tool::FftFilter(_) => "FFT filter",
             Tool::IirFilter(_) => "IIR filter",
+            Tool::IirApply(_) => "Apply IIR filter",
             Tool::FirFilter(_) => "FIR filter",
             Tool::Envelope(_) => "Envelope",
             Tool::Coherence(_) => "Coherence",
@@ -1311,6 +1471,7 @@ impl Tool {
             Tool::SubtractLine(_) => "Subtract straight line",
             Tool::ReduceDup(_) => "Reduce duplicate X data",
             Tool::ReduceX(_) => "Reduce to evenly spaced X",
+            Tool::ReduceByGroup(_) => "Reduce by group",
             Tool::Translate(spec) => match spec.axis {
                 TranslateAxis::X => "Translate X",
                 TranslateAxis::Y => "Translate Y",
@@ -1357,6 +1518,8 @@ impl Tool {
             Tool::KruskalWallis(_) => "Kruskal-Wallis test",
             Tool::Correlation(_) => "Correlation coefficients",
             Tool::RowStatistics(_) => "Statistics on rows",
+            Tool::RowTTest(spec) if spec.paired => "Pair-sample t-test on rows",
+            Tool::RowTTest(_) => "Two-sample t-test on rows",
             Tool::SignTest(_) => "Sign test",
             Tool::KsTwoSample(_) => "Two-sample Kolmogorov-Smirnov test",
             Tool::MedianTest(_) => "Median test",
@@ -1382,6 +1545,7 @@ impl Tool {
             },
             Tool::Pca(_) => "Principal component analysis",
             Tool::Kmeans(_) => "K-means cluster analysis",
+            Tool::Discriminant(_) => "Discriminant analysis",
             Tool::Roc(_) => "ROC curve",
             Tool::QuantReg(_) => "Quantile regression",
             Tool::ChangePoint(_) => "Change point analysis",
@@ -1389,6 +1553,7 @@ impl Tool {
             Tool::TimePivot(_) => "Time series pivot",
             Tool::Manhattan(_) => "Manhattan plot",
             Tool::Acf(_) => "Autocorrelation",
+            Tool::ControlChart(_) => "Control chart",
             Tool::RareChart(_) => "Rare event chart",
             Tool::Capability(_) => "Process capability",
             Tool::LifeDist(_) => "Distribution overview",
@@ -1396,6 +1561,7 @@ impl Tool {
             Tool::Turnbull(_) => "Nonparametric analysis (arbitrary censoring)",
             Tool::LifeRegression(_) => "Life data regression",
             Tool::Cox(_) => "Cox proportional hazards",
+            Tool::WeibullFit(_) => "Weibull fit",
             Tool::Qpcr(_) => "qPCR relative quantification",
             Tool::QpcrCurve(_) => "qPCR standard curve",
             Tool::Western(_) => "Western blot quantification",
@@ -1403,6 +1569,8 @@ impl Tool {
             Tool::Decompose(_) => "Seasonal decomposition",
             Tool::Stationarity(_) => "Stationarity tests",
             Tool::ExpSmooth(_) => "Exponential smoothing forecast",
+            Tool::TrendAnalysis(_) => "Trend analysis",
+            Tool::MovingAverage(_) => "Moving average smoothing",
             Tool::Arima(_) => "ARIMA forecast",
             Tool::RandomForest(_) => "Random forest",
             Tool::FactorialDesign(_) => "Two-level factorial design",
@@ -1436,7 +1604,7 @@ impl Tool {
             Tool::Fft(_) => "FFT",
             Tool::Ifft(_) => "IFFT",
             Tool::FftFilter(_) => "FFTFilter",
-            Tool::IirFilter(_) => "IIRFilter",
+            Tool::IirFilter(_) | Tool::IirApply(_) => "IIRFilter",
             Tool::FirFilter(_) => "FIRFilter",
             Tool::Envelope(_) => "Envelope",
             Tool::Coherence(_) => "Coherence",
@@ -1448,6 +1616,7 @@ impl Tool {
             Tool::ContinuousWavelet(_) => "CWTResults",
             Tool::TraceInterp(_) => "TraceInterp",
             Tool::ReduceX(_) => "Reduced",
+            Tool::ReduceByGroup(_) => "ReducedXY",
             Tool::ReduceDup(_) => "ReduceDup",
             Tool::Translate(_) => "Translate",
             Tool::Interpolate(_) => "Interpolate",
@@ -1487,6 +1656,7 @@ impl Tool {
             },
             Tool::Pca(_) => "PCA",
             Tool::Kmeans(_) => "KMeans",
+            Tool::Discriminant(_) => "Discrim",
             Tool::Roc(_) => "ROC",
             Tool::QuantReg(_) => "QuantReg",
             Tool::ChangePoint(_) => "ChangePoint",
@@ -1494,6 +1664,7 @@ impl Tool {
             Tool::TimePivot(_) => "TimePivot",
             Tool::Manhattan(_) => "Manhattan",
             Tool::Acf(_) => "ACF",
+            Tool::ControlChart(_) => "ControlChart",
             Tool::RareChart(_) => "RareChart",
             Tool::Capability(_) => "Capability",
             Tool::LifeDist(_) => "LifeDist",
@@ -1501,6 +1672,7 @@ impl Tool {
             Tool::Turnbull(_) => "Turnbull",
             Tool::LifeRegression(_) => "LifeReg",
             Tool::Cox(_) => "Cox",
+            Tool::WeibullFit(_) => "WeibullFit",
             Tool::Qpcr(_) => "qPCR",
             Tool::QpcrCurve(_) => "qPCRCurve",
             Tool::Western(_) => "WesternBlot",
@@ -1508,6 +1680,8 @@ impl Tool {
             Tool::Decompose(_) => "Decompose",
             Tool::Stationarity(_) => "Stationarity",
             Tool::ExpSmooth(_) => "Forecast",
+            Tool::TrendAnalysis(_) => "TrendAnalysis",
+            Tool::MovingAverage(_) => "MASmooth",
             Tool::Arima(_) => "ARIMA",
             Tool::RandomForest(_) => "RandomForest",
             Tool::FactorialDesign(_) => "Design",
@@ -1617,6 +1791,29 @@ impl ResultTable {
     }
 }
 
+/// Gives the plots of a layer the kinds, labels and colours of a planned graph, and its axes the titles and scales.
+fn style_layer(l: &mut crate::graph::Layer, plan: &dist::XyGraph, ids: &[ColumnId]) {
+    for (plot, spec) in l.plots.iter_mut().zip(&plan.plots) {
+        plot.kind = spec.kind;
+        plot.label = Some(spec.label.clone());
+    }
+    l.apply_palette();
+    // A reference line takes the colour of the points it belongs to.
+    for (i, spec) in plan.plots.iter().enumerate() {
+        if let Some(of) = spec.line_of {
+            let colour = l.plots[of].symbol.color;
+            l.plots[i].line.color = colour;
+            l.plots[i].symbol.color = colour;
+            l.plots[i].auto_color = false;
+        }
+    }
+    l.x_axis.scale = plan.x_scale;
+    l.y_axis.scale = plan.y_scale;
+    l.x_axis.title = Some(plan.x_title.clone());
+    l.y_axis.title = Some(plan.y_title.clone());
+    apply_look(l, &plan.look, ids);
+}
+
 /// Applies the looks of a planned graph (fixed limits, lines through zero, colours, labels) to its first layer.
 fn apply_look(l: &mut crate::graph::Layer, look: &dist::Look, ids: &[ColumnId]) {
     if let Some((a, b)) = look.x_range {
@@ -1638,6 +1835,13 @@ fn apply_look(l: &mut crate::graph::Layer, look: &dist::Look, ids: &[ColumnId]) 
     }
     if look.no_legend {
         l.legend.visible = false;
+    }
+    if let Some(columns) = look.legend_columns {
+        l.legend.position = crate::graph::LegendPosition::TopLeft;
+        l.legend.columns = columns;
+    }
+    if look.legend_top_left {
+        l.legend.position = crate::graph::LegendPosition::TopLeft;
     }
     if look.cross_lines {
         l.x_axis.additional_line = Some(0.0);
@@ -1671,6 +1875,14 @@ fn apply_look(l: &mut crate::graph::Layer, look: &dist::Look, ids: &[ColumnId]) 
             p.line.dash = crate::graph::Dash::Dot;
         }
     }
+    if let Some(c) = &look.control {
+        c.apply(l, ids);
+    }
+    for &(i, col) in &look.bases {
+        if let Some(p) = l.plots.get_mut(i) {
+            p.y_base = Some(ids[col]);
+        }
+    }
     for &(i, col, color) in &look.labels {
         if let Some(p) = l.plots.get_mut(i) {
             let mut font = crate::graph::Font::new("Arial", 18.0);
@@ -1694,10 +1906,10 @@ pub struct Report {
     pub sheet: usize,
     /// Columns that were added, in the order of the input columns.
     pub new_columns: Vec<ColumnId>,
-    /// Index of the sheet that was added for the results, if any.
+    /// Index of the sheet that was added for the results, if any (`None` with columns beside the input).
     pub new_sheet: Option<usize>,
     /// Indices of further result sheets after `new_sheet` (the Integrate goal of the Peak Analyzer
-    /// writes three per input, as Origin 2016).
+    /// writes three per input, as Origin 2016), and the sheets of an IIR filter whose result is beside the input.
     pub more_sheets: Vec<usize>,
     /// The graph that was added (a histogram's column plot), if any.
     pub new_graph: Option<WindowId>,
@@ -1851,13 +2063,22 @@ fn put_back(values: &[f64], kept: &[usize], len: usize) -> Vec<f64> {
 /// The values of a signal for the other signal processing tools: trailing missing values dropped, a missing value
 /// inside refused (Argos's choice where Origin was not measured; Origin's FFT refuses them too, T673).
 fn signal_values(v: &[f64], name: &str) -> Result<Vec<f64>, AnalysisError> {
+    signal_values_from(v, name, 0)
+}
+
+/// [`signal_values`] of the rows of a worksheet from `first` (0-based) on: a refusal names the worksheet's row.
+fn signal_values_from(v: &[f64], name: &str, first: usize) -> Result<Vec<f64>, AnalysisError> {
     let end = v.iter().rposition(|x| !x.is_nan()).map_or(0, |i| i + 1);
     let v = &v[..end];
     if v.is_empty() {
         return Err(AnalysisError::TooFewPoints(name.to_string()));
     }
-    if v.iter().any(|x| !x.is_finite()) {
-        return Err(AnalysisError::BadOption(format!("column {name} has missing values")));
+    if let Some(at) = v.iter().position(|x| !x.is_finite()) {
+        let n = v.iter().filter(|x| !x.is_finite()).count();
+        return Err(AnalysisError::BadOption(format!(
+            "column {name} has missing values ({n}, the first in row {}); remove or fill them",
+            first + at + 1
+        )));
     }
     Ok(v.to_vec())
 }
@@ -1883,15 +2104,15 @@ fn ordinal(n: usize) -> String {
 
 /// Origin's `<auto>` sampling interval: the mean X step of the input, 1 without a usable X.
 fn auto_interval(x: &[f64]) -> f64 {
-    let first = x.iter().position(|v| v.is_finite());
-    let last = x.iter().rposition(|v| v.is_finite());
-    match (first, last) {
-        (Some(a), Some(b)) if b > a => {
-            let d = (x[b] - x[a]) / (b - a) as f64;
-            if d.is_finite() && d > 0.0 { d } else { 1.0 }
-        }
-        _ => 1.0,
-    }
+    x_step(x).unwrap_or(1.0)
+}
+
+/// The mean X step, when the X values have one: two of them, increasing.
+fn x_step(x: &[f64]) -> Option<f64> {
+    let a = x.iter().position(|v| v.is_finite())?;
+    let b = x.iter().rposition(|v| v.is_finite())?;
+    let d = (x[b] - x[a]) / (b - a) as f64;
+    (b > a && d.is_finite() && d > 0.0).then_some(d)
 }
 
 struct Input<'a> {
@@ -1922,6 +2143,11 @@ impl Input<'_> {
 
     fn ys(&self) -> &[f64] {
         &self.y[self.first..=self.last]
+    }
+
+    /// The values of the rows as a signal ([`signal_values`]).
+    fn signal(&self) -> Result<Vec<f64>, AnalysisError> {
+        signal_values_from(self.ys(), &self.short, self.first)
     }
 
     /// Puts values computed for the row range back at their rows; other rows are missing.
@@ -2018,8 +2244,18 @@ fn comparison_source(
 ) -> Option<crate::compplot::ComparisonSource> {
     use crate::compplot::{ComparisonGroup, ComparisonKind, ComparisonSource, StepDown};
     let (kind, alpha, step_down) = match tool {
+        // The comparisons of the rank tests are plotted as the one-way ANOVA's are: the report names its pairs alike.
+        Tool::KruskalWallis(KruskalWallisSpec { comparisons, .. })
+        | Tool::MedianTest(MedianTestSpec { comparisons, .. })
+            if comparisons.dunn =>
+        {
+            (ComparisonKind::OneWayAnova, comparisons.alpha, None)
+        }
+        Tool::Friedman(spec) if spec.comparisons.dunn || spec.nemenyi => {
+            (ComparisonKind::OneWayAnova, spec.comparisons.alpha, None)
+        }
         Tool::Anova(spec) if spec.comparison.is_some() => {
-            let step_down = match spec.comparison {
+            let step_down = match spec.comparison.filter(|_| spec.equal_variance) {
                 Some(MeansComparison::HolmBonferroni) => Some(StepDown::Bonferroni),
                 Some(MeansComparison::HolmSidak) => Some(StepDown::Sidak),
                 _ => None,
@@ -2316,6 +2552,41 @@ fn next_numbered(sheet: &Worksheet, prefix: &str) -> usize {
         .map_or(1, |n| n + 1)
 }
 
+/// Min&Max is a mode of the goals Find Peaks and Integrate Peaks (analysis-tools 11.9, T781).
+const MIN_MAX_GOALS: &str =
+    "the Min&Max baseline is only for finding and integrating peaks, not for fitting them or for making a baseline";
+
+/// The chain's settings with the XPS baseline's Row 1 and Row 2 (rows of the sheet) counted from the
+/// input's first row.
+fn sheet_rows<'a>(chain: &'a ChainOptions, inp: &Input<'_>) -> Cow<'a, ChainOptions> {
+    match &chain.baseline {
+        ChainBaseline::Xps(o) if inp.first > 0 => {
+            let baseline = ChainBaseline::Xps(XpsOptions { range: o.range.cut_before(inp.first), ..*o });
+            Cow::Owned(ChainOptions { baseline, ..chain.clone() })
+        }
+        _ => Cow::Borrowed(chain),
+    }
+}
+
+/// What a Straight Line or XPS baseline came out as, for the notes (T781).
+fn baseline_note(baseline: &ChainBaseline, inp: &Input<'_>, r: &calc::ChainResult) -> Option<String> {
+    let g = |v: f64| crate::format::format_general(v, 6);
+    match (baseline, &r.xps) {
+        (ChainBaseline::Line { intercept, slope }, _) => {
+            let (a, b) = calc::straight_line(inp.xs(), inp.ys(), *intercept, *slope)?;
+            Some(format!("A (Intercept) = {}, B (Slope) = {}", g(a), g(b)))
+        }
+        (ChainBaseline::Xps(o), Some(x)) => {
+            let how = match o.method {
+                XpsMethod::Shirley { .. } => format!("Shirley, k = {}, {} passes", g(x.factor), x.passes),
+                _ => format!("Tougaard, k = {}", g(x.factor)),
+            };
+            Some(format!("{how}, Final Height {} at X = {}", g(x.final_height), g(x.start_x)))
+        }
+        _ => None,
+    }
+}
+
 /// The Create Baseline and Subtract Baseline goals: Origin's column names and comments (measured,
 /// analysis-tools.md 11.5). Origin also writes a copy of X before each Y column; Argos's columns use
 /// the input's X.
@@ -2326,10 +2597,13 @@ fn run_peak_baseline(
     beside: &mut Vec<NewColumn>,
     notes: &mut Vec<String>,
 ) -> Result<(), AnalysisError> {
+    if spec.baseline == ChainBaseline::MinMax {
+        return Err(AnalysisError::BadOption(MIN_MAX_GOALS.into()));
+    }
     let opts = ChainOptions { baseline: spec.baseline.clone(), ..ChainOptions::default() };
     let (first_b, first_s) = (next_numbered(sheet, "Baseline_Data Y"), next_numbered(sheet, "Subtracted_Data Y"));
     for (k, inp) in inputs.iter().enumerate() {
-        let r = calc::analyze_peaks(inp.xs(), inp.ys(), &opts).map_err(|e| match e {
+        let r = calc::analyze_peaks(inp.xs(), inp.ys(), &sheet_rows(&opts, inp)).map_err(|e| match e {
             calc::ChainError::NoBaseline => AnalysisError::BadOption(format!(
                 "column {}: the baseline could not be made (it needs at least two points)",
                 inp.short
@@ -2337,7 +2611,9 @@ fn run_peak_baseline(
             calc::ChainError::UnsortedX => {
                 AnalysisError::BadOption(format!("column {}: X is not sorted; sort the rows along X first", inp.short))
             }
-            calc::ChainError::Fsd(why) => AnalysisError::BadOption(format!("column {}: {why}", inp.short)),
+            calc::ChainError::Fsd(why) | calc::ChainError::Limits(why) | calc::ChainError::Xps(why) => {
+                AnalysisError::BadOption(format!("column {}: {why}", inp.short))
+            }
         })?;
         if spec.subtract {
             beside.push(NewColumn {
@@ -2377,7 +2653,7 @@ fn run_peak_baseline(
                 let n = calc::end_points_weighted_anchors(&ys, end_percent / 100.0).len();
                 format!(" through {n} anchor points of the end stretches")
             }
-            _ => String::new(),
+            b => baseline_note(b, inp, &r).map_or(String::new(), |t| format!(": {t}")),
         };
         notes.push(format!("baseline of {}{anchors}", inp.short));
     }
@@ -2433,7 +2709,11 @@ fn region_inputs<'b>(inputs: &'b [Input<'_>], regions: &[(f64, f64)]) -> Result<
 /// T333), for one input: `Integration_Result` (a row per peak), `Integrated_Curve_Data` (the running
 /// area over each peak's stretch, an X and a Y column per peak) and `Plot_Data` (the baseline, the
 /// peak centres and the limits on the data).
-fn integrate_goal_sheets(inp: &Input<'_>, result: &calc::ChainResult) -> Vec<(&'static str, Vec<SheetColumn>)> {
+fn integrate_goal_sheets(
+    inp: &Input<'_>,
+    result: &calc::ChainResult,
+    spec: &IntegralSpec,
+) -> Vec<(&'static str, Vec<SheetColumn>)> {
     let (xs, ys) = (inp.xs(), inp.ys());
     let of = format!("{}{}", inp.short, inp.range_note());
     let num = |designation: Designation, long_name: &str, units: &str, comments: &str, data: Vec<f64>| SheetColumn {
@@ -2447,7 +2727,7 @@ fn integrate_goal_sheets(inp: &Input<'_>, result: &calc::ChainResult) -> Vec<(&'
     let xu = inp.x_units.as_str();
     let comment = format!("Integral Result of {of}");
     let col = |f: &dyn Fn(usize, &calc::PeakInfo) -> f64| peaks.iter().enumerate().map(|(k, p)| f(k, p)).collect();
-    let results = vec![
+    let mut results = vec![
         num(Designation::Y, "Index", "", &comment, col(&|k, _| (k + 1) as f64)),
         num(Designation::Y, "Area", &unit_product(&inp.units, xu), &comment, col(&|_, p| p.area)),
         num(Designation::Y, "AreaIntgP(%)", "", &comment, col(&|_, p| p.area_percent)),
@@ -2459,7 +2739,10 @@ fn integrate_goal_sheets(inp: &Input<'_>, result: &calc::ChainResult) -> Vec<(&'
         num(Designation::Y, "", xu, &comment, col(&|_, p| p.center)),
         num(Designation::Y, "Height", &inp.units, &comment, col(&|_, p| p.height)),
     ];
-    // The running trapezoid area of the corrected curve from the left limit to the right one,
+    for (i, (name, unit)) in spec.columns(xu, &unit_product(&inp.units, xu)).into_iter().enumerate() {
+        results.push(num(Designation::Y, name, &unit, &comment, col(&|_, p| spec.values(result, p)[i])));
+    }
+    // The running trapezoid area of the corrected curve (or, from Y = 0, of the data) from the left limit to the right one,
     // through the rows between them; it ends at the peak's area.
     // `v` at `x`, which lies between rows `i` and `i + 1` (a limit can fall between rows).
     let at = |v: &[f64], x: f64, i: usize| match xs.get(i + 1) {
@@ -2476,7 +2759,7 @@ fn integrate_goal_sheets(inp: &Input<'_>, result: &calc::ChainResult) -> Vec<(&'
     };
     let mut curves = Vec::with_capacity(2 * peaks.len());
     for (k, p) in peaks.iter().enumerate() {
-        let c = &result.corrected;
+        let c = if spec.from_zero { ys } else { result.corrected_for(p) };
         let (first, last) = ends(p);
         let mut pts: Vec<(f64, f64)> = vec![(first, at(c, first, before(p)))];
         for i in p.left_index..=p.right_index {
@@ -2501,13 +2784,14 @@ fn integrate_goal_sheets(inp: &Input<'_>, result: &calc::ChainResult) -> Vec<(&'
         curves.push(num(Designation::Y, "Y", &unit_product(&inp.units, xu), &name, running));
     }
     // The baseline: two points at the ends of the data when it is constant (as Origin), else every row.
-    let rows: Vec<usize> = (0..xs.len()).filter(|&i| xs[i].is_finite() && result.baseline[i].is_finite()).collect();
-    let (bx, by): (Vec<f64>, Vec<f64>) = match (rows.first(), rows.last()) {
-        (Some(&f), Some(&l)) if rows.iter().all(|&i| result.baseline[i] == result.baseline[f]) => {
-            (vec![xs[f], xs[l]], vec![result.baseline[f], result.baseline[l]])
+    let line = |b: &[f64]| -> (Vec<f64>, Vec<f64>) {
+        let rows: Vec<usize> = (0..xs.len()).filter(|&i| xs[i].is_finite() && b[i].is_finite()).collect();
+        match (rows.first(), rows.last()) {
+            (Some(&f), Some(&l)) if rows.iter().all(|&i| b[i] == b[f]) => (vec![xs[f], xs[l]], vec![b[f], b[l]]),
+            _ => rows.iter().map(|&i| (xs[i], b[i])).unzip(),
         }
-        _ => rows.iter().map(|&i| (xs[i], result.baseline[i])).unzip(),
     };
+    let (bx, by) = line(&result.baseline);
     let (mx, my): (Vec<f64>, Vec<f64>) = peaks
         .iter()
         .flat_map(|p| {
@@ -2518,7 +2802,7 @@ fn integrate_goal_sheets(inp: &Input<'_>, result: &calc::ChainResult) -> Vec<(&'
     let (baseline, centers, markers) =
         (format!("Baseline of {of}"), format!("Peak Centers of {of}"), format!("Base Markers of {of}"));
     let units = inp.units.as_str();
-    let plot = vec![
+    let mut plot = vec![
         num(Designation::X, "X", xu, &baseline, bx),
         num(Designation::Y, "Y", units, &baseline, by),
         num(Designation::X, "X", xu, &centers, peaks.iter().map(|p| p.center).collect()),
@@ -2526,6 +2810,13 @@ fn integrate_goal_sheets(inp: &Input<'_>, result: &calc::ChainResult) -> Vec<(&'
         num(Designation::X, "X", xu, &markers, mx),
         num(Designation::Y, "Y", units, &markers, my),
     ];
+    // Min&Max in both directions has a second level (T781).
+    if let Some(b) = &result.negative_baseline {
+        let (bx, by) = line(b);
+        let name = format!("Baseline of the negative peaks of {of}");
+        plot.insert(2, num(Designation::X, "X", xu, &name, bx));
+        plot.insert(3, num(Designation::Y, "Y", units, &name, by));
+    }
     vec![("Integration_Result", results), ("Integrated_Curve_Data", curves), ("Plot_Data", plot)]
 }
 
@@ -2539,6 +2830,9 @@ fn run_peak_chain(
     // Origin's Integrate goal (integrate, no fit) writes its own three sheets per input and no
     // baseline column beside the data (T333).
     let integrate_goal = spec.integrate && spec.fit.is_none();
+    if spec.chain.baseline == ChainBaseline::MinMax && spec.fit.is_some() {
+        return Err(AnalysisError::BadOption(MIN_MAX_GOALS.into()));
+    }
     let split;
     let inputs: &[Input<'_>] = if spec.regions.is_empty() {
         inputs
@@ -2547,20 +2841,40 @@ fn run_peak_chain(
         notes.push(format!("{} regions, each with its own baseline and peaks", spec.regions.len()));
         &split
     };
+    if spec.integral.first == Some(0) {
+        return Err(AnalysisError::BadOption("the number of peaks to integrate must be 1 or more".into()));
+    }
+    if spec.integral.first.is_some() && spec.fit.is_some() {
+        return Err(AnalysisError::BadOption(
+            "a fit takes all found peaks; the first peaks only is for integration".into(),
+        ));
+    }
+    let from_zero = spec.integrate && spec.integral.from_zero;
+    let properties = spec.fit.as_ref().map(|f| *f.properties).unwrap_or_default();
+    properties.check().map_err(AnalysisError::BadOption)?;
+    let more_integral = if spec.integrate { spec.integral.columns("", "") } else { Vec::new() };
+    let more_fit = properties.columns("", "");
+    let mut parameters = peakresults::ParameterRows::default();
     let mut headers: Vec<&str> = vec!["Row", "Center", "Height"];
     if spec.integrate {
         headers.extend(["Area", "Area %", "FWHM", "Left limit", "Right limit"]);
+        headers.extend(more_integral.iter().map(|q| q.0));
     }
     if spec.fit.is_some() {
         headers.extend(["Fit center", "Fit height", "Fit FWHM", "Fit area", "Fit area %"]);
+        headers.extend(more_fit.iter().map(|q| q.0.as_str()));
     }
     let mut t = ResultTable::new(&headers);
     for inp in inputs {
         let (xs, ys) = (inp.xs(), inp.ys());
-        let result = if spec.centers.is_empty() {
-            calc::analyze_peaks(xs, ys, &spec.chain)
+        let chain = sheet_rows(&spec.chain, inp);
+        let centers = (!spec.centers.is_empty()).then_some(&spec.centers[..]);
+        let mut result = if from_zero {
+            calc::analyze_peaks_from_zero(xs, ys, &chain, centers)
+        } else if centers.is_none() {
+            calc::analyze_peaks(xs, ys, &chain)
         } else {
-            calc::analyze_peaks_at(xs, ys, &spec.chain, &spec.centers)
+            calc::analyze_peaks_at(xs, ys, &chain, &spec.centers)
         }
         .map_err(|e| match e {
             calc::ChainError::NoBaseline => AnalysisError::BadOption(format!(
@@ -2571,7 +2885,9 @@ fn run_peak_chain(
                 "column {}: X is not sorted; sort the rows along X before analysing peaks",
                 inp.short
             )),
-            calc::ChainError::Fsd(why) => AnalysisError::BadOption(format!("column {}: {why}", inp.short)),
+            calc::ChainError::Fsd(why) | calc::ChainError::Limits(why) | calc::ChainError::Xps(why) => {
+                AnalysisError::BadOption(format!("column {}: {why}", inp.short))
+            }
         })?;
         if result.peaks.is_empty() {
             return Err(AnalysisError::BadOption(format!(
@@ -2580,7 +2896,10 @@ fn run_peak_chain(
             )));
         }
         if integrate_goal {
-            sheets.extend(integrate_goal_sheets(inp, &result));
+            if let Some(n) = spec.integral.first {
+                result.peaks.truncate(n);
+            }
+            sheets.extend(integrate_goal_sheets(inp, &result, &spec.integral));
         } else if !matches!(spec.chain.baseline, ChainBaseline::None) {
             beside.push(NewColumn {
                 after: inp.id,
@@ -2590,13 +2909,48 @@ fn run_peak_chain(
                 data: inp.aligned(&result.baseline),
             });
         }
+        if let Some(b) = result.negative_baseline.as_ref().filter(|_| !integrate_goal) {
+            beside.push(NewColumn {
+                after: inp.id,
+                long_name: format!("Baseline of {} (negative peaks)", inp.name),
+                units: inp.units.clone(),
+                comments: format!("Baseline of the negative peaks of {}{}", inp.short, inp.range_note()),
+                data: inp.aligned(b),
+            });
+        }
+        if let Some(note) = baseline_note(&spec.chain.baseline, inp, &result) {
+            notes.push(format!("baseline of {}: {note}", inp.short));
+        }
         // The multi-peak fit, started at the found peaks.
         let mut fitted_peaks: Vec<[f64; 5]> = Vec::new();
+        let mut fitted_more: Vec<Vec<f64>> = Vec::new();
         if let Some(fs) = &spec.fit {
             let n = xs.len();
+            // An XPS baseline is no function of the fit: the peaks are fitted to the data less the
+            // baseline, and the curves written are put back on it (T781).
+            let under = result.xps.is_some().then_some(&result.baseline);
+            let ys: &[f64] = if under.is_some() { &result.corrected } else { ys };
+            let on_baseline = |curve: Vec<f64>| match under {
+                Some(b) => curve.iter().zip(b).map(|(v, b)| v + b).collect(),
+                None => curve,
+            };
             let (y0, m) = match (fs.baseline, &spec.chain.baseline) {
+                (_, ChainBaseline::Xps(o)) => match &result.xps {
+                    Some(x) if !o.snap => (x.final_height, 0.0),
+                    _ => (0.0, 0.0),
+                },
                 (_, ChainBaseline::None) => {
-                    (ys.iter().copied().filter(|v| v.is_finite()).fold(f64::INFINITY, f64::min), 0.0)
+                    // Below upward peaks, above downward ones; peaks of both kinds stand on Y = 0.
+                    let down = result.peaks.iter().filter(|p| p.height < 0.0).count();
+                    let values = ys.iter().copied().filter(|v| v.is_finite());
+                    let y0 = if down == 0 {
+                        values.fold(f64::INFINITY, f64::min)
+                    } else if down == result.peaks.len() {
+                        values.fold(f64::NEG_INFINITY, f64::max)
+                    } else {
+                        0.0
+                    };
+                    (y0, 0.0)
                 }
                 (FitBaseline::Constant, _) => {
                     let v: Vec<f64> = result.baseline.iter().copied().filter(|b| b.is_finite()).collect();
@@ -2624,8 +2978,11 @@ fn run_peak_chain(
                 })
                 .collect();
             let shapes = fs.shapes_for(starts.len());
-            let mut func =
-                argos_fit::multipeak::multi_peak_function_of(&shapes, fs.baseline, &starts).with_initial("y0", y0);
+            let halves: Vec<(f64, f64)> = result.peaks.iter().map(|p| (p.left_half, p.right_half)).collect();
+            let model =
+                argos_fit::multipeak::MultiPeak::new(&shapes, fs.baseline, &starts, &halves, fs.bounds.as_deref())
+                    .map_err(|e| AnalysisError::BadOption(format!("column {}: {e}", inp.short)))?;
+            let mut func = model.func.clone().with_initial("y0", y0);
             if fs.baseline == FitBaseline::Linear {
                 func = func.with_initial("m", m);
             }
@@ -2633,15 +2990,20 @@ fn run_peak_chain(
                 AnalysisError::BadOption(format!("column {}: the multi-peak fit failed: {e}", inp.short))
             })?;
             let get = |name: String| report.param(&name).map_or(f64::NAN, |p| p.value);
+            let values: Vec<f64> = report.params.iter().map(|p| p.value).collect();
             let mut total = 0.0;
             for (k, shape) in shapes.iter().enumerate() {
-                let p: Vec<f64> = shape.param_names(k + 1).into_iter().map(get).collect();
-                let peak = shape.summary(&p);
+                let peak = shape.summary(&model.params_of(k, &values));
                 total += peak.area;
                 fitted_peaks.push([peak.center, peak.height, peak.fwhm, peak.area, 0.0]);
             }
             for p in fitted_peaks.iter_mut() {
                 p[4] = if total != 0.0 { 100.0 * p[3] / total } else { f64::NAN };
+            }
+            fitted_more = properties.values(&model, &values, xs);
+            let old = |s: &PeakShape| matches!(s, PeakShape::Gauss | PeakShape::Lorentz | PeakShape::Voigt);
+            if fs.parameters || !shapes.iter().all(old) {
+                parameters.add(&inp.label, &model, &report);
             }
             notes.push(format!(
                 "{}: {} fit of {} peaks, R^2 = {:.6}, reduced chi-square = {:.6e}, {} iterations{}",
@@ -2663,13 +3025,13 @@ fn run_peak_chain(
                     inp.short,
                     inp.range_note()
                 ),
-                data: inp.aligned(&report.fitted),
+                data: inp.aligned(&on_baseline(report.fitted.clone())),
             });
             if fs.peak_curves {
                 let (y0f, mf) =
                     (get("y0".into()), if fs.baseline == FitBaseline::Linear { get("m".into()) } else { 0.0 });
                 for (k, shape) in shapes.iter().enumerate() {
-                    let p: Vec<f64> = shape.param_names(k + 1).into_iter().map(get).collect();
+                    let p = model.params_of(k, &values);
                     let curve: Vec<f64> = xs
                         .iter()
                         .map(|&x| if x.is_finite() { y0f + mf * x + shape.eval(&p, x) } else { f64::NAN })
@@ -2685,7 +3047,7 @@ fn run_peak_chain(
                             inp.short,
                             inp.range_note()
                         ),
-                        data: inp.aligned(&curve),
+                        data: inp.aligned(&on_baseline(curve)),
                     });
                 }
             }
@@ -2698,30 +3060,48 @@ fn run_peak_chain(
             if spec.integrate {
                 v.extend([p.area, p.area_percent, p.fwhm, p.left_x, p.right_x]);
                 u.extend([area_unit.clone(), "%".to_string(), xu.clone(), xu.clone(), xu.clone()]);
+                v.extend(spec.integral.values(&result, p));
+                u.extend(spec.integral.columns(xu, &area_unit).into_iter().map(|q| q.1));
             }
             if spec.fit.is_some() {
                 v.extend(fitted_peaks[i]);
                 u.extend([xu.clone(), inp.units.clone(), xu.clone(), area_unit.clone(), "%".to_string()]);
+                v.extend(&fitted_more[i]);
+                u.extend(properties.columns(xu, &area_unit).into_iter().map(|q| q.1));
             }
             t.push_row(format!("Peak {} of {}", i + 1, inp.label), v, u);
         }
     }
+    if more_fit.iter().any(|q| q.0 != "Resolution")
+        && t.rows.iter().any(|(_, v)| {
+            let from = headers.len() - more_fit.len();
+            v[from..].iter().zip(&more_fit).any(|(v, q)| v.is_nan() && q.0 != "Resolution")
+        })
+    {
+        notes.push("an empty property does not exist for that peak function (its integral has no finite value)".into());
+    }
+    sheets.extend(parameters.sheet());
     Ok(t)
 }
 
 mod acceptance;
 mod acf;
 mod anova3;
+mod anova_extras;
 mod arima;
 mod binscatter;
 mod capability;
 mod categorical;
 mod changepoint;
+mod controlchart;
+mod crosstab_report;
 mod curves;
 mod decompose;
 mod descriptive;
+mod discriminant;
 mod dist;
 mod doe;
+mod estimation_size;
 mod expsmooth;
 mod fft;
 mod filters;
@@ -2732,12 +3112,18 @@ mod manip;
 mod montecarlo;
 mod multivariate;
 mod partcorr;
+mod peakresults;
 mod power;
+mod power_curve;
 mod qpcr;
 mod quantreg;
+mod rank_extras;
 mod rarechart;
+mod reducegroup;
 mod rmanova;
+mod rmmixed;
 mod roc;
+mod row_ttest;
 mod simsurface;
 mod simulate;
 mod stability;
@@ -2746,17 +3132,22 @@ mod statistics;
 mod summary;
 mod survival;
 mod timepivot;
+mod timeseries;
 mod wavelet;
+mod weibullfit;
 mod western;
 mod xyzarea;
 pub use acceptance::{AcceptanceOutput, AcceptanceSpec, acceptance_sampling};
 pub use argos_calc::{
-    DUP_TOL, DupMethod, EvenGrid, LinePoint, MedianEdge, REDUCE_AUTO_FACTOR, ReduceGroup, ReduceMethod, ReduceOptions,
+    DUP_TOL, DupMethod, EvenGrid, GroupDivide, GroupMethod, GroupReduceOptions, LinePoint, MedianEdge, MergedX,
+    MergedY, REDUCE_AUTO_FACTOR, ReduceGroup, ReduceMethod, ReduceOptions,
 };
 pub use manip::{
     MedianFilterSpec, ReduceDupSpec, Shift, SubtractLineSpec, TranslateAxis, TranslateSpec, dup_method_name,
 };
-pub use power::{PowerGoal, PowerKind, PowerOutput, PowerSpec, power_analysis};
+pub use power::{PowerGoal, PowerKind, PowerOutput, PowerSide, PowerSpec, power_analysis};
+pub use power_curve::PowerCurve;
+pub use reducegroup::{ReduceByGroupSpec, parse_x_length, parse_x_value};
 
 impl Project {
     /// A new graph with a column plot of each (bin centre, count) pair of columns.
@@ -2787,6 +3178,9 @@ impl Project {
     /// A new graph with the scatter and line plots of a probability plot; the plan names columns of the
     /// new result sheet by position.
     fn xy_graph(&mut self, ids: &[ColumnId], plan: &dist::XyGraph) -> WindowId {
+        if !plan.look.panels.is_empty() {
+            return self.panel_graph(ids, plan);
+        }
         let long_name = ids.first().and_then(|c| self.locate(*c)).map(|(b, _, _)| b.title_for_graph());
         let graph = self.add_graph(crate::template::Template::Scatter);
         for (k, p) in plan.plots.iter().enumerate() {
@@ -2798,25 +3192,7 @@ impl Project {
             if let Some(l) = g.layers.first_mut() {
                 // The colours once for all the plots, while they are still of the template's kind.
                 l.recolor_automatic();
-                for (plot, spec) in l.plots.iter_mut().zip(&plan.plots) {
-                    plot.kind = spec.kind;
-                    plot.label = Some(spec.label.clone());
-                }
-                l.apply_palette();
-                // A reference line takes the colour of the points it belongs to.
-                for (i, spec) in plan.plots.iter().enumerate() {
-                    if let Some(of) = spec.line_of {
-                        let colour = l.plots[of].symbol.color;
-                        l.plots[i].line.color = colour;
-                        l.plots[i].symbol.color = colour;
-                        l.plots[i].auto_color = false;
-                    }
-                }
-                l.x_axis.scale = plan.x_scale;
-                l.y_axis.scale = plan.y_scale;
-                l.x_axis.title = Some(plan.x_title.clone());
-                l.y_axis.title = Some(plan.y_title.clone());
-                apply_look(l, &plan.look, ids);
+                style_layer(l, plan, ids);
             }
             if let Some(name) = long_name {
                 g.long_name = name;
@@ -2827,6 +3203,39 @@ impl Project {
         }
         if let Some(ov) = &plan.look.overlay {
             self.overlay_layer(graph, ids, ov);
+        }
+        graph
+    }
+
+    /// One graph with a panel for each graph of `plan.look.panels`, two in a row (T776).
+    fn panel_graph(&mut self, ids: &[ColumnId], plan: &dist::XyGraph) -> WindowId {
+        use crate::panels::PanelLayout;
+        let panels = &plan.look.panels;
+        let template = crate::template::Template::Scatter;
+        let frame = template.new_graph(WindowId(0), "").layers[0].frame;
+        let groups: Vec<Vec<ColumnId>> = panels.iter().map(|g| g.plots.iter().map(|p| ids[p.y]).collect()).collect();
+        let layout = if plan.look.stacked {
+            let mut one = PanelLayout::grid(panels.len(), 1, &frame);
+            one.order = crate::panels::PanelOrder::TopDown;
+            // The plots share the page as it is, with room for the title above them.
+            one.page = crate::panels::PanelPage::Keep;
+            (one.margin_top, one.margin_bottom, one.v_gap) = (12.0, 13.0, 6.0);
+            (one.margin_left, one.margin_right) = (14.0, 3.0);
+            one
+        } else {
+            PanelLayout::grid(panels.len().div_ceil(2), 2, &frame)
+        };
+        let graph = self.plot_panels(template, &groups, &layout).expect("a few panels of new columns");
+        if let Some(g) = self.graph_mut(graph) {
+            for (l, sub) in g.layers.iter_mut().zip(panels) {
+                for (plot, spec) in l.plots.iter_mut().zip(&sub.plots) {
+                    (plot.x, plot.y_error) = (Some(ids[spec.x]), None);
+                }
+                style_layer(l, sub, ids);
+            }
+            if let Some(title) = &plan.look.title {
+                g.long_name = title.clone();
+            }
         }
         graph
     }
@@ -2926,6 +3335,8 @@ impl Project {
                 | Tool::Turnbull(_)
                 | Tool::LifeRegression(_)
                 | Tool::Cox(_)
+                | Tool::Discriminant(_)
+                | Tool::WeibullFit(_)
                 | Tool::Qpcr(_)
                 | Tool::QpcrCurve(_)
                 | Tool::Western(_)
@@ -2945,11 +3356,46 @@ impl Project {
         // T587: Process Capability's subgroup ID column (the last chosen) is read on its own, as text or numbers.
         let id_column = match &request.tool {
             Tool::Capability(s) if s.subgroup_column && request.columns.len() >= 2 => request.columns.last().copied(),
+            Tool::ControlChart(s) if s.last_column && request.columns.len() >= 2 => request.columns.last().copied(),
             _ => None,
         };
+        // A column that is its own subgroup column would be left without any data.
+        if let Some(id) = id_column
+            && request.columns[..request.columns.len() - 1].contains(&id)
+        {
+            return Err(AnalysisError::BadOption(
+                "the subgroup column is also a data column: choose the data column(s), then another column".into(),
+            ));
+        }
         let capability_ids: Option<Vec<Option<String>>> = id_column.map(|id| {
             sheet.column(id).map_or_else(Vec::new, |c| (0..c.len()).map(|r| survival::group_cell(c, r)).collect())
         });
+        // T773: the indexed one-way ANOVA reads its groups from a factor column, which may hold text.
+        let mut rows_left_out = 0;
+        let own_columns = match &request.tool {
+            Tool::Anova(spec) if spec.indexed => {
+                (inputs, rows_left_out) =
+                    anova_extras::indexed_groups(sheet, &request.columns, request.rows, "the one-way ANOVA")?;
+                true
+            }
+            tool if tool.indexed_rank_test().is_some() => {
+                let what = tool.indexed_rank_test().unwrap_or_default();
+                if matches!(tool, Tool::Friedman(_)) {
+                    inputs = rank_extras::indexed_blocks(sheet, &request.columns, request.rows)?;
+                } else {
+                    (inputs, rows_left_out) =
+                        anova_extras::indexed_groups(sheet, &request.columns, request.rows, what)?;
+                    if matches!(tool, Tool::MannWhitney(_) | Tool::KsTwoSample(_)) && inputs.len() != 2 {
+                        return Err(AnalysisError::BadOption(format!(
+                            "{what} needs exactly two groups, the factor column has {}",
+                            inputs.len()
+                        )));
+                    }
+                }
+                true
+            }
+            _ => own_columns,
+        };
         for id in request.columns.iter().filter(|_| !own_columns).filter(|id| Some(**id) != id_column) {
             let index = sheet.column_index(*id).ok_or_else(|| {
                 if self.column(*id).is_some() {
@@ -3001,6 +3447,8 @@ impl Project {
         // its source, as Origin 2016's rnormalize and normalize do; empty for the other tools.
         // T302: Interpolate too, with the even grid kept as the column's sampling interval.
         let mut at_end: Vec<(Designation, Option<crate::sampling::SamplingInterval>)> = Vec::new();
+        // T801: columns of `beside` (by position) that hold text or show their numbers as dates.
+        let mut own_cells: std::collections::HashMap<usize, (ColumnData, NumberFormat)> = Default::default();
         let mut on_sheet: Vec<SheetColumn> = Vec::new();
         // Number formats of columns of the result sheet (by position) that are not General: dates.
         let mut sheet_formats: Vec<(usize, NumberFormat)> = Vec::new();
@@ -3110,6 +3558,9 @@ impl Project {
                 notes = out.notes;
                 graph_plots = out.plots;
                 comparison_pairs = out.comparison_pairs;
+                if rows_left_out > 0 {
+                    notes.push(format!("{rows_left_out} rows with a missing factor level or no number were left out."));
+                }
             }
             Tool::DistFit(_) | Tool::ProbPlot(_) => {
                 let out = dist::run(&request.tool, &inputs)?;
@@ -3214,12 +3665,29 @@ impl Project {
                 notes = out.notes;
                 xy_graph = out.graph;
             }
+            Tool::Discriminant(spec) => {
+                let out = discriminant::run(spec, sheet, &request.columns, request.rows)?;
+                table = Some(out.table);
+                on_sheet = out.on_sheet;
+                more_sheets = out.more_sheets;
+                notes = out.notes;
+                xy_graph = out.graph;
+                more_xy_graphs = out.more_graphs;
+            }
             Tool::Cox(spec) => {
                 let out = lifedist::run_cox(spec, sheet, &request.columns, request.rows)?;
                 table = out.table;
                 on_sheet = out.on_sheet;
                 notes = out.notes;
                 xy_graph = out.graph;
+            }
+            Tool::WeibullFit(spec) => {
+                let out = weibullfit::run(spec, sheet, &request.columns, request.rows)?;
+                table = out.table;
+                on_sheet = out.on_sheet;
+                notes = out.notes;
+                xy_graph = out.graph;
+                more_xy_graphs = out.more_graphs;
             }
             Tool::LifeRegression(spec) => {
                 let out = lifedist::run_regression(spec, sheet, &request.columns, request.rows)?;
@@ -3257,6 +3725,7 @@ impl Project {
                 on_sheet = out.on_sheet;
                 notes = out.notes;
                 xy_graph = out.graph;
+                more_xy_graphs = out.more_graphs;
             }
             Tool::GraphSummary(spec) => {
                 let out = summary::run(spec, sheet, &request.columns, request.rows)?;
@@ -3293,6 +3762,14 @@ impl Project {
                 xy_graph = out.graph;
                 more_xy_graphs = out.more_graphs;
             }
+            Tool::ControlChart(spec) => {
+                let out = controlchart::run(spec, &inputs, capability_ids.as_deref())?;
+                table = out.table;
+                on_sheet = out.on_sheet;
+                notes = out.notes;
+                xy_graph = out.graph;
+                more_xy_graphs = out.more_graphs;
+            }
             Tool::RareChart(spec) => {
                 let out = rarechart::run(spec, &inputs)?;
                 table = out.table;
@@ -3311,6 +3788,18 @@ impl Project {
             }
             Tool::ExpSmooth(spec) => {
                 let out = expsmooth::run(spec, &inputs)?;
+                table = out.table;
+                on_sheet = out.on_sheet;
+                notes = out.notes;
+                xy_graph = out.graph;
+                more_xy_graphs = out.more_graphs;
+            }
+            Tool::TrendAnalysis(_) | Tool::MovingAverage(_) => {
+                let out = match &request.tool {
+                    Tool::TrendAnalysis(spec) => timeseries::run_trend(spec, &inputs)?,
+                    Tool::MovingAverage(spec) => timeseries::run_moving(spec, &inputs)?,
+                    _ => unreachable!("only these two come here"),
+                };
                 table = out.table;
                 on_sheet = out.on_sheet;
                 notes = out.notes;
@@ -3401,6 +3890,28 @@ impl Project {
                         },
                     });
                     at_end.push((sc.designation, None));
+                }
+            }
+            Tool::ReduceByGroup(spec) => {
+                let first = inputs.first().map(|i| i.id).ok_or(AnalysisError::NoColumns)?;
+                let (columns, said) = reducegroup::run(spec, sheet, &inputs, next_label_index(sheet, "ReducedX"))?;
+                notes = said;
+                for (sc, format) in columns {
+                    // At the end of the input sheet, as the pictures of Origin's help show it.
+                    if *output == OutputTarget::NewSheet {
+                        sheet_formats.push((on_sheet.len(), format));
+                        on_sheet.push(sc);
+                        continue;
+                    }
+                    at_end.push((sc.designation, None));
+                    own_cells.insert(beside.len(), (sc.data, format));
+                    beside.push(NewColumn {
+                        after: first,
+                        long_name: sc.long_name,
+                        units: sc.units,
+                        comments: sc.comments,
+                        data: Vec::new(),
+                    });
                 }
             }
             Tool::SubtractLine(_) | Tool::ReduceX(_) | Tool::Translate(_) | Tool::MedianFilter(_) | Tool::Fsd(_) => {
@@ -3755,7 +4266,7 @@ impl Project {
             }
             Tool::Stft(spec) => {
                 for inp in &inputs {
-                    let y = signal_values(inp.ys(), &inp.short)?;
+                    let y = inp.signal()?;
                     let mut o = spec.options;
                     if spec.auto_interval {
                         o.interval = auto_interval(inp.xs());
@@ -3837,7 +4348,8 @@ impl Project {
                     });
                 }
             }
-            Tool::IirFilter(spec) => filters::run_iir(spec, &inputs, &mut beside)?,
+            Tool::IirFilter(spec) => filters::run_iir(spec, &inputs, &mut beside, &mut more_sheets, &mut notes)?,
+            Tool::IirApply(spec) => filters::run_apply(spec, self, &inputs, &mut beside, &mut notes)?,
             Tool::FirFilter(spec) => filters::run_fir(spec, &inputs, &mut beside)?,
             Tool::Envelope(spec) => {
                 for inp in &inputs {
@@ -4464,10 +4976,16 @@ impl Project {
             Tool::RowStatistics(spec) => {
                 row_statistics(spec, &inputs, sheet, &mut beside, &mut notes)?;
             }
+            Tool::RowTTest(spec) => {
+                row_ttest::run(spec, &inputs, sheet, &mut beside, &mut notes)?;
+                // As an X-Function's <new>, at the end of the sheet.
+                at_end = vec![(Designation::Y, None); beside.len()];
+            }
         }
 
         // A table becomes a sheet too: a text column that names the input, then one column per number.
-        if let Some(t) = table.as_ref().filter(|_| on_sheet.is_empty() && more_sheets.is_empty()) {
+        let fit_goal = matches!(&request.tool, Tool::PeakChain(s) if s.fit.is_some());
+        if let Some(t) = table.as_ref().filter(|_| on_sheet.is_empty() && (more_sheets.is_empty() || fit_goal)) {
             on_sheet.push(SheetColumn {
                 designation: Designation::Label,
                 long_name: "Data".to_string(),
@@ -4560,10 +5078,13 @@ impl Project {
         let mut new_columns = Vec::with_capacity(beside.len());
         let mut added_names: Vec<String> = Vec::new();
         for (k, nc) in beside.into_iter().enumerate() {
+            let own = own_cells.remove(&k);
+            let format = own.as_ref().map(|o| o.1).unwrap_or_default();
+            let data = own.map_or_else(|| ColumnData::numeric(nc.data), |o| o.0);
             if let Some(targets) = existing {
                 let ws = &mut self.workbook_mut(book_id).expect("workbook exists").sheets[sheet_index];
                 let c = ws.column_mut(targets[k]).expect("checked above");
-                c.data = ColumnData::numeric(nc.data);
+                c.data = data;
                 c.long_name = nc.long_name.clone();
                 c.units = nc.units;
                 c.comments = nc.comments;
@@ -4577,12 +5098,10 @@ impl Project {
                 // T300, T302: at the end of the sheet, with the source's designation.
                 let name = ws.next_short_name();
                 added_names.push(format!("{name} \"{}\"", nc.long_name));
-                let mut column = Column::new(id, name, designation, ColumnData::numeric(nc.data)).with_labels(
-                    &nc.long_name,
-                    &nc.units,
-                    &nc.comments,
-                );
+                let mut column =
+                    Column::new(id, name, designation, data).with_labels(&nc.long_name, &nc.units, &nc.comments);
                 column.sampling = sampling;
+                column.format = format;
                 ws.columns.push(column);
                 new_columns.push(id);
                 continue;
@@ -4601,11 +5120,8 @@ impl Project {
             }
             let name = ws.next_short_name();
             added_names.push(format!("{name} \"{}\"", nc.long_name));
-            let column = Column::new(id, name, Designation::Y, ColumnData::numeric(nc.data)).with_labels(
-                &nc.long_name,
-                &nc.units,
-                &nc.comments,
-            );
+            let column =
+                Column::new(id, name, Designation::Y, data).with_labels(&nc.long_name, &nc.units, &nc.comments);
             ws.columns.insert(at, column);
             new_columns.push(id);
         }
@@ -4661,7 +5177,8 @@ impl Project {
             }
             let b = self.workbook_mut(book_id).expect("workbook exists");
             b.sheets.push(ws);
-            if new_sheet.is_none() {
+            // Results beside the input are the main ones (an IIR filter, whose sheets hold the filter).
+            if new_sheet.is_none() && added_names.is_empty() {
                 new_sheet = Some(b.sheets.len() - 1);
             } else {
                 more_sheet_indices.push(b.sheets.len() - 1);
@@ -4693,8 +5210,9 @@ impl Project {
         if added_names.len() > SHOWN {
             added.push_str(&format!(" and {} more", added_names.len() - SHOWN));
         }
-        let sheets_word = if more_sheet_indices.is_empty() { "sheet" } else { "sheets" };
-        let message = match (new_sheet, added.is_empty()) {
+        let sheet_count = more_sheet_indices.len() + usize::from(new_sheet.is_some());
+        let sheets_word = if sheet_count < 2 { "sheet" } else { "sheets" };
+        let message = match ((sheet_count > 0).then_some(()), added.is_empty()) {
             (Some(_), true) => format!("{}: {columns}, results in {sheets_word} {sheet_name}", request.tool.name()),
             (Some(_), false) => format!(
                 "{}: {columns}, results in {sheets_word} {sheet_name} and in new columns {added}",
@@ -6059,11 +6577,11 @@ mod tests {
         assert_eq!(ws.columns[2].units, "A");
         assert!(ws.columns[2].long_name.ends_with("IIR filtered"), "{}", ws.columns[2].long_name);
         assert!(r.message.starts_with("IIR filter"), "{}", r.message);
-        // a ramp is a straight line for a zero-phase low pass with odd extension
+        // a ramp is a straight line, nearly, for a zero-phase low pass with Origin's short odd extension
         let ramp_out = p.numeric(r.new_columns[1]).unwrap();
         let ramp_in = p.numeric(ramp).unwrap();
         for (a, b) in ramp_out.iter().zip(ramp_in.iter()) {
-            assert!((a - b).abs() < 1e-3, "{a} vs {b}");
+            assert!((a - b).abs() < 1e-2, "{a} vs {b}");
         }
     }
 
@@ -6074,9 +6592,10 @@ mod tests {
         let bad = IirSpec { cutoff: Some(0.7), ..IirSpec::default() };
         let e = p.analyze(&request(&[flat], Tool::IirFilter(bad))).unwrap_err();
         assert!(e.to_string().contains("Nyquist"), "{e}");
-        // 11 points are too few for forward-backward filtering at order 10
+        // 6 rows are too few for forward-backward filtering
         let short = IirSpec { forward_backward: true, cutoff: Some(0.1), ..IirSpec::default() };
-        let e = p.analyze(&request(&[flat], Tool::IirFilter(short))).unwrap_err();
+        let e =
+            p.analyze(&Request { rows: RowRange::Rows(1, 6), ..request(&[flat], Tool::IirFilter(short)) }).unwrap_err();
         assert!(e.to_string().contains("more than"), "{e}");
         let odd =
             FirSpec { response: FilterResponse::HighPass, order: Some(5), cutoff: Some(0.2), ..FirSpec::default() };
@@ -6434,6 +6953,7 @@ mod tests {
 
     fn chain(integrate: bool, fit: Option<PeakFitSpec>) -> Tool {
         Tool::PeakChain(PeakChainSpec {
+            integral: IntegralSpec::default(),
             centers: Vec::new(),
             regions: Vec::new(),
             chain: ChainOptions {
@@ -6502,6 +7022,7 @@ mod tests {
             fit: None,
             centers: Vec::new(),
             regions: Vec::new(),
+            integral: IntegralSpec::default(),
         });
         p.analyze(&request(&[yc], tool)).unwrap();
         let ws = &p.workbook(book).unwrap().sheets;
@@ -6580,6 +7101,7 @@ mod tests {
                 fit: None,
                 centers: Vec::new(),
                 regions,
+                integral: IntegralSpec::default(),
             })
         };
         let r = p.analyze(&request(&[yc], tool(vec![(0.0, 9.95), (10.0, 20.0)]))).unwrap();
@@ -6605,6 +7127,7 @@ mod tests {
             chain: ChainOptions { baseline: ChainBaseline::None, ..ChainOptions::default() },
             integrate: false,
             fit: Some(PeakFitSpec::of(PeakShape::Gauss, FitBaseline::Constant)),
+            integral: IntegralSpec::default(),
             centers: vec![12.8, 6.1],
             regions: Vec::new(),
         });
@@ -6629,6 +7152,7 @@ mod tests {
             chain: ChainOptions { baseline: ChainBaseline::None, ..ChainOptions::default() },
             integrate: false,
             fit: Some(fit),
+            integral: IntegralSpec::default(),
             centers: vec![6.0, 13.0],
             regions: Vec::new(),
         });
@@ -6674,12 +7198,8 @@ mod tests {
         // Peak 1 Gauss, peak 2 (beyond the list) the spec's Voigt: the note and the parameters
         // follow each peak's function, and both Gaussian peaks keep their centre and area.
         let (mut p, _, y) = two_peaks();
-        let fit = PeakFitSpec {
-            peak_curves: false,
-            shape: PeakShape::Voigt,
-            baseline: FitBaseline::Linear,
-            shapes: vec![PeakShape::Gauss],
-        };
+        let fit =
+            PeakFitSpec { shapes: vec![PeakShape::Gauss], ..PeakFitSpec::of(PeakShape::Voigt, FitBaseline::Linear) };
         assert_eq!(fit.shapes_for(3), [PeakShape::Gauss, PeakShape::Voigt, PeakShape::Voigt]);
         let r = p.analyze(&request(&[y], chain(true, Some(fit)))).unwrap();
         let t = r.table.unwrap();
@@ -6716,11 +7236,149 @@ mod tests {
         assert!(r.notes.iter().any(|n| n.contains("79 anchor points of the end stretches")), "{:?}", r.notes);
     }
 
+    /// Two Gaussian peaks on their own Shirley background (0.3 of the area below each X) over 2: X is a
+    /// binding energy, 401 rows from 280. T781.
+    fn xps_spectrum() -> (Project, ColumnId, Vec<f64>) {
+        let mut p = Project::new();
+        let book = p.add_workbook("Book1");
+        let x: Vec<f64> = (0..=400).map(|i| 280.0 + f64::from(i) * 0.05).collect();
+        let peaks: Vec<f64> = x
+            .iter()
+            .map(|&v| 10.0 * (-(v - 288.0).powi(2) / 0.5).exp() + 4.0 * (-(v - 293.0).powi(2) / 0.72).exp())
+            .collect();
+        let mut background = vec![2.0; 401];
+        for i in 1..401 {
+            background[i] = background[i - 1] + 0.3 * 0.025 * (peaks[i] + peaks[i - 1]);
+        }
+        let y = peaks.iter().zip(&background).map(|(a, b)| a + b).collect();
+        p.add_column(book, 0, Designation::X, ColumnData::numeric(x)).unwrap();
+        let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(y)).unwrap();
+        (p, y, background)
+    }
+
+    #[test]
+    fn xps_baselines_are_made_subtracted_and_fitted_over() {
+        let shirley = |snap, range| {
+            ChainBaseline::Xps(XpsOptions {
+                method: XpsMethod::Shirley { final_height: None },
+                range,
+                start: XpsStart::Auto,
+                snap,
+            })
+        };
+        let all = XpsRange::Rows(None, None);
+        // Create Baseline as Origin writes it: from 0, without the Final Height.
+        let (mut p, y, background) = xps_spectrum();
+        let goal = |baseline, subtract| Tool::PeakBaseline(PeakBaselineSpec { baseline, subtract });
+        let r = p.analyze(&request(&[y], goal(shirley(false, all), false))).unwrap();
+        let base = p.numeric(r.new_columns[0]).unwrap().to_vec();
+        assert!((0..401).all(|i| (base[i] - (background[i] - 2.0)).abs() < 1e-8), "{}", base[400]);
+        assert!(r.notes[0].contains("Shirley") && r.notes[0].contains("Final Height 2 at X = 280"), "{:?}", r.notes);
+        // Rows are the sheet's, also when the analysis starts further down.
+        let mut later = request(&[y], goal(shirley(true, XpsRange::Rows(Some(101), None)), false));
+        later.rows = RowRange::Rows(51, 401);
+        let r = p.analyze(&later).unwrap();
+        assert!(r.notes[0].contains("at X = 285"), "{:?}", r.notes);
+        // The fit: the peaks on the data less the baseline, the fitted curve back on the data.
+        let (mut p, y, _) = xps_spectrum();
+        let data = p.numeric(y).unwrap().to_vec();
+        for snap in [true, false] {
+            let r = p
+                .analyze(&request(
+                    &[y],
+                    Tool::PeakChain(PeakChainSpec {
+                        centers: Vec::new(),
+                        integral: IntegralSpec::default(),
+                        regions: Vec::new(),
+                        chain: ChainOptions {
+                            baseline: shirley(snap, all),
+                            find: FindOptions { filter: PeakFilter::Number(2), ..FindOptions::default() },
+                            ..ChainOptions::default()
+                        },
+                        integrate: false,
+                        fit: Some(PeakFitSpec::of(PeakShape::Gauss, FitBaseline::Constant)),
+                    }),
+                ))
+                .unwrap();
+            let t = r.table.unwrap();
+            let h = |n: &str| t.headers.iter().position(|h| h == n).unwrap();
+            assert!((t.rows[0].1[h("Fit height")] - 10.0).abs() < 1e-4, "{}", t.rows[0].1[h("Fit height")]);
+            assert!((t.rows[1].1[h("Fit height")] - 4.0).abs() < 1e-4, "{}", t.rows[1].1[h("Fit height")]);
+            let fit = r.new_columns.iter().find_map(|&c| {
+                let col = p.column(c).unwrap();
+                col.long_name.starts_with("Peak fit").then(|| col.numeric().unwrap().to_vec())
+            });
+            assert!(fit.unwrap().iter().zip(&data).all(|(a, b)| (a - b).abs() < 1e-4));
+        }
+        // A refusal gives the reason and changes nothing.
+        let before = p.clone();
+        let few = goal(shirley(false, XpsRange::Rows(Some(401), None)), true);
+        assert!(
+            matches!(p.analyze(&request(&[y], few)), Err(AnalysisError::BadOption(m)) if m.contains("three points"))
+        );
+        assert_eq!(p, before);
+    }
+
+    #[test]
+    fn min_max_is_for_finding_and_integrating_peaks() {
+        let (mut p, y, _) = xps_spectrum();
+        let find = |integrate, fit| {
+            Tool::PeakChain(PeakChainSpec {
+                centers: Vec::new(),
+                integral: IntegralSpec::default(),
+                regions: Vec::new(),
+                chain: ChainOptions {
+                    baseline: ChainBaseline::MinMax,
+                    find: FindOptions {
+                        direction: PeakDirection::Both,
+                        filter: PeakFilter::Number(1),
+                        ..FindOptions::default()
+                    },
+                    ..ChainOptions::default()
+                },
+                integrate,
+                fit,
+            })
+        };
+        let fit = PeakFitSpec::of(PeakShape::Gauss, FitBaseline::Constant);
+        assert!(
+            matches!(p.analyze(&request(&[y], find(true, Some(fit)))), Err(AnalysisError::BadOption(m)) if m.contains("Min&Max"))
+        );
+        let goal = Tool::PeakBaseline(PeakBaselineSpec { baseline: ChainBaseline::MinMax, subtract: false });
+        assert!(p.analyze(&request(&[y], goal)).is_err());
+        let r = p.analyze(&request(&[y], find(false, None))).unwrap();
+        let names: Vec<String> = r.new_columns.iter().map(|&c| p.column(c).unwrap().long_name.clone()).collect();
+        assert_eq!(names[..2], ["Baseline of B", "Baseline of B (negative peaks)"][..], "{names:?}");
+        let t = r.table.unwrap();
+        assert!(t.rows[0].1[2] > 0.0 && t.rows[1].1[2] < 0.0, "{:?}", t.rows);
+        // Integrated, each peak's running area ends at its own area, and both levels are in Plot_Data.
+        let beside = |p: &Project| p.workbooks().next().unwrap().sheets[0].columns.len();
+        let before = beside(&p);
+        let r = p.analyze(&request(&[y], find(true, None))).unwrap();
+        assert_eq!(beside(&p), before, "no column beside the data");
+        let t = r.table.unwrap();
+        let sheets = &p.workbooks().next().unwrap().sheets;
+        let sheet = |name: &str| &sheets.iter().find(|s| s.name == name).unwrap().columns;
+        let curves = sheet("Integrated_Curve_Data1");
+        for (k, row) in t.rows.iter().enumerate() {
+            let (height, area) = (row.1[2], row.1[3]);
+            let end = *curves[2 * k + 1].numeric().unwrap().last().unwrap();
+            assert!(area * height > 0.0 && (end - area).abs() < 1e-9 * area.abs(), "{height} {area} {end}");
+        }
+        let plot = sheet("Plot_Data1");
+        let data = p.numeric(y).unwrap();
+        let (lo, hi) = data.iter().fold((f64::MAX, f64::MIN), |(a, b), &v| (a.min(v), b.max(v)));
+        assert_eq!(plot[1].numeric().unwrap(), [lo, lo]);
+        assert_eq!(plot[3].numeric().unwrap(), [hi, hi]);
+        assert_eq!(plot[3].comments, "Baseline of the negative peaks of B");
+    }
+
     #[test]
     fn peak_chain_errors_change_nothing() {
         let (mut p, _, y) = two_peaks();
         let before = p.clone();
         let none = Tool::PeakChain(PeakChainSpec {
+            integral: IntegralSpec::default(),
             centers: Vec::new(),
             regions: Vec::new(),
             chain: ChainOptions {
@@ -6732,6 +7390,7 @@ mod tests {
         });
         assert!(matches!(p.analyze(&request(&[y], none)), Err(AnalysisError::BadOption(m)) if m.contains("no peaks")));
         let bad = Tool::PeakChain(PeakChainSpec {
+            integral: IntegralSpec::default(),
             centers: Vec::new(),
             regions: Vec::new(),
             chain: ChainOptions {
@@ -6753,6 +7412,7 @@ mod tests {
         y0[0] = f64::NAN;
         y0[120] = f64::NAN; // inside the first peak
         let end = Tool::PeakChain(PeakChainSpec {
+            integral: IntegralSpec::default(),
             centers: Vec::new(),
             regions: Vec::new(),
             chain: ChainOptions {

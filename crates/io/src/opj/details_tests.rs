@@ -113,7 +113,15 @@ fn the_bins_of_a_histogram_are_given_by_size_or_by_number() {
         header[crate::opj::window::ANN_NAME_AT..][..6].copy_from_slice(b"__BCO2");
         histogram_bins(&WinAnnotation { header, block2: b, ..Default::default() })
     };
-    let style = |size| Some(HistogramStyle { bin_size: Some(size), begin: Some(2.0), end: Some(10.0), gap_pct: None });
+    let style = |size| {
+        Some(HistogramStyle {
+            bin_size: Some(size),
+            begin: Some(2.0),
+            end: Some(10.0),
+            gap_pct: None,
+            ..Default::default()
+        })
+    };
     assert_eq!((bins(false, 0.5), bins(true, 4.0)), (style(0.5), style(2.0)));
     assert_eq!((bins(false, 0.0), bins(false, f64::NAN)), (None, None));
 }

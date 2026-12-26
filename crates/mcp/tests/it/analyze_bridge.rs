@@ -113,6 +113,12 @@ fn every_cli_analysis_tool_is_listed_and_reachable_and_none_panics_without_optio
     assert_eq!(ttest["bridged"], true);
     assert!(ttest["options"].as_array().unwrap().iter().any(|o| o["name"] == "mean" && o["type"] == "number"));
     assert_eq!(ttest["input_schema"]["additionalProperties"], false);
+    // T801: an X that can be written as a date or a time is announced as a text, a plain number is not.
+    let group = all["tools"].as_array().unwrap().iter().find(|t| t["name"] == "reduce_group").unwrap();
+    for (name, ty) in [("step", "string"), ("x_min", "string"), ("x_max", "string"), ("every", "integer")] {
+        assert_eq!(group["input_schema"]["properties"][name]["type"], ty, "{name}");
+        assert!(group["options"].as_array().unwrap().iter().any(|o| o["name"] == name && o["type"] == ty), "{name}");
+    }
     // An unknown tool names the tools.
     let t = text(&call(&mut s, "analyze", json!({"tool": "nope"})));
     assert!(t.contains("unknown analysis tool") && t.contains("mannwhitney") && t.contains("integrate"), "{t}");
@@ -213,6 +219,21 @@ fn bridged_tools_give_the_numbers_of_the_command_line() {
         &["ttest", "--y", "C", "--test", "one-sample", "--mean", "2"],
     );
     parity(&dir, "anova", &["B", "C", "D"], json!({}), &["anova", "--y", "B,C,D"]);
+    // T773: Welch's test, and the added tables of the pooled one.
+    parity(
+        &dir,
+        "anova",
+        &["B", "C", "D"],
+        json!({"unequal": true, "levene": true}),
+        &["anova", "--y", "B,C,D", "--unequal", "--levene"],
+    );
+    parity(
+        &dir,
+        "anova",
+        &["B", "C", "D"],
+        json!({"brown_forsythe": true, "effect_size": true, "power": true, "power_sizes": [50, 100]}),
+        &["anova", "--y", "B,C,D", "--brown-forsythe", "--effect-size", "--power", "--power-sizes", "50,100"],
+    );
     parity(
         &dir,
         "histogram",
@@ -228,9 +249,32 @@ fn bridged_tools_give_the_numbers_of_the_command_line() {
         json!({"leaf_unit": 0.5, "split": true}),
         &["stemleaf", "--y", "C", "--leaf-unit", "0.5", "--split"],
     );
+    // T772: a list of measures, and one column of counts for each level.
+    parity(
+        &dir,
+        "crosstab",
+        &["A", "D", "E"],
+        json!({"contingency": true, "association": ["gamma", "lambda"], "contribution": true}),
+        &["crosstab", "--y", "A,D,E", "--contingency", "--association", "gamma,lambda", "--contribution"],
+    );
     parity(&dir, "graphsummary", &["B", "C"], json!({"level": 90.0}), &["graphsummary", "--y", "B,C", "--level", "90"]);
     parity(&dir, "corr", &["A", "B", "C"], json!({"spearman": true}), &["corr", "--y", "A,B,C", "--spearman"]);
     parity(&dir, "mannwhitney", &["C", "D"], json!({}), &["mannwhitney", "--y", "C,D"]);
+    // T791: the pairwise comparisons of the rank tests.
+    parity(
+        &dir,
+        "kruskal",
+        &["B", "C", "D"],
+        json!({"dunn": true, "adjust": "holm"}),
+        &["kruskal", "--y", "B,C,D", "--dunn", "--adjust", "holm"],
+    );
+    parity(
+        &dir,
+        "friedman",
+        &["B", "C", "D"],
+        json!({"dunn": true, "nemenyi": true, "comparison_alpha": 0.1}),
+        &["friedman", "--y", "B,C,D", "--dunn", "--nemenyi", "--comparison-alpha", "0.1"],
+    );
     parity(
         &dir,
         "fft_filter",
@@ -242,7 +286,7 @@ fn bridged_tools_give_the_numbers_of_the_command_line() {
         &dir,
         "iir_filter",
         &["B"],
-        json!({"type": "band-pass", "method": "chebyshev1", "order": 3, "cutoff": 2.0, "cutoff2": 20.0, "forward_backward": true}),
+        json!({"type": "band-pass", "method": "chebyshev1", "order": 4, "cutoff": 2.0, "cutoff2": 20.0, "forward_backward": true}),
         &[
             "iir-filter",
             "--y",
@@ -252,7 +296,7 @@ fn bridged_tools_give_the_numbers_of_the_command_line() {
             "--method",
             "chebyshev1",
             "--order",
-            "3",
+            "4",
             "--cutoff",
             "2",
             "--cutoff2",
@@ -281,9 +325,57 @@ fn bridged_tools_give_the_numbers_of_the_command_line() {
         json!({"imaginary": "C", "window": "hamming", "undo_window": true, "graphs": ["real"]}),
         &["ifft", "--y", "B", "--imaginary", "C", "--window", "hamming", "--undo-window", "--graphs", "real"],
     );
+    // T801: Reduce by Group through the generated options.
+    parity(
+        &dir,
+        "reduce_group",
+        &["B"],
+        json!({"step": 0.07, "divide": "binning", "x_min": 0.1, "x_max": 0.9, "merge_x": "center", "merge_y": "sd"}),
+        &[
+            "reduce-group",
+            "--y",
+            "B",
+            "--step",
+            "0.07",
+            "--divide",
+            "binning",
+            "--x-min",
+            "0.1",
+            "--x-max",
+            "0.9",
+            "--merge-x",
+            "center",
+            "--merge-y",
+            "sd",
+        ],
+    );
     parity(&dir, "polygon_area", &["A"], json!({}), &["polygon-area", "--y", "A"]);
     parity(&dir, "xyz_area", &["A", "B", "C"], json!({}), &["xyz-area", "--y", "A,B,C"]);
     parity(&dir, "hilbert", &["A"], json!({}), &["hilbert", "--y", "A"]);
+}
+
+/// A list option left out takes each of its default values (the bridge takes the value delimiters away, so a
+/// default written as one joined text would arrive as one value).
+#[test]
+fn list_options_left_out_take_their_defaults() {
+    let dir = Dir::new("defaults");
+    std::fs::write(dir.0.join("data.csv"), csv()).unwrap();
+    for (tool, columns, options, spelled) in [
+        ("rowttest", ["B", "C"], json!({"second": ["D", "E"]}), ("show", json!(["t", "p"]))),
+        ("rowttest", ["B", "C"], json!({"second": ["D", "E"], "paired": true}), ("show", json!(["t", "p"]))),
+        ("quantreg", ["B", "C"], json!({"no_graph": true}), ("quantiles", json!([0.1, 0.25, 0.5, 0.75, 0.9]))),
+    ] {
+        let mut given = options.clone();
+        given[spelled.0] = spelled.1;
+        let [left_out, given] = [options, given].map(|options| {
+            let mut s = server(&dir);
+            let out = payload(&call(&mut s, "analyze", json!({"tool": tool, "columns": columns, "options": options})));
+            let sheet = out["new_sheet"].as_str().or(out["sheet"].as_str()).unwrap().to_string();
+            let read = payload(&call(&mut s, "read_columns", json!({"sheet": sheet, "limit": 10000})));
+            (out["message"].clone(), read["rows"].clone())
+        });
+        assert_eq!(left_out, given, "{tool}");
+    }
 }
 
 #[test]
@@ -353,13 +445,32 @@ fn power_puts_its_workbook_into_the_session_project() {
             _ => panic!(),
         },
     )
-    .unwrap()
-    .0;
-    let (p, _) = argos_ops::analyze::run_power(&spec).unwrap();
+    .unwrap();
+    let mut p = argos_core::Project::new();
+    p.power_analysis(&spec).unwrap();
     let want = p.workbooks().next().unwrap().sheets[0].columns[1].numeric().unwrap().to_vec();
     for (row, w) in read["rows"].as_array().unwrap().iter().zip(want) {
         assert!(same(number(&row[1]), w));
     }
+}
+
+/// T770: the curves of a power analysis and Sample Size for Estimation go into the session project too; the numbers are
+/// those printed in OriginLab's tutorial "Power and Sample Size".
+#[test]
+fn power_curves_and_estimation_sizes_go_into_the_session_project() {
+    let dir = Dir::new("power-curves");
+    std::fs::write(dir.0.join("data.csv"), csv()).unwrap();
+    let mut s = server(&dir);
+    let options = json!({"test": "two-variances", "sizes": [40, 50], "mean1": 0.75, "mean2": 1.0, "curve": true});
+    let out = payload(&call(&mut s, "analyze", json!({"tool": "power", "options": options})));
+    let read = payload(&call(&mut s, "read_columns", json!({"book": out["book"], "sheet": "Power"})));
+    assert!((number(&read["rows"][0][1]) - 0.12877).abs() < 5.1e-6, "{read}");
+    let contents = payload(&call(&mut s, "list_contents", json!({})));
+    assert_eq!(contents["graphs"].as_array().unwrap().len(), 2, "{contents}");
+    let options = json!({"value": 200, "margins": [25]});
+    let out = payload(&call(&mut s, "analyze", json!({"tool": "estimation-size", "options": options})));
+    let read = payload(&call(&mut s, "read_columns", json!({"book": out["book"]})));
+    assert_eq!(number(&read["rows"][0][1]), 249.0, "{read}");
 }
 
 /// The MCP `analyze` tool must give the same job as the command line for the same request.

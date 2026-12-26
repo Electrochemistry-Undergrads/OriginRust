@@ -13,10 +13,11 @@
 
 use crate::anova::{Comparison, MeansComparison, compare_means};
 use crate::anova2::{TwoWayRow, effect_columns, f_test, fit};
+pub use crate::homogeneity::Levene;
+use crate::homogeneity::{EqualVarianceTest, equal_variance_test};
 use crate::hypothesis::SampleStats;
-use crate::power::pnf;
-use crate::util::{centred, mean, rounding_ss};
-use statrs::distribution::{ContinuousCDF, FisherSnedecor};
+use crate::power::f_test_power;
+use crate::util::{centred, rounding_ss};
 
 /// The most cells whose pairwise comparison is listed (as in the two-way ANOVA).
 pub const MAX_CELL_COMPARISON_CELLS: usize = 64;
@@ -118,13 +119,6 @@ impl std::fmt::Display for ThreeWayError {
             ),
         }
     }
-}
-
-/// Levene's test: a one-way ANOVA of the absolute deviations from the cell means over the cells.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Levene {
-    pub model: TwoWayRow,
-    pub error: TwoWayRow,
 }
 
 /// The power of the F test of one effect for the actual sample size and for hypothetical ones.
@@ -331,31 +325,7 @@ impl ThreeWayAnova {
         for (v, &c) in self.y.iter().zip(&self.cell_of_row) {
             cells[c].push(*v);
         }
-        cells.retain(|c| !c.is_empty());
-        let (n, groups) = (self.y.len(), cells.len());
-        if groups < 2 || n <= groups {
-            return None;
-        }
-        // Size, mean and sum of squares of the deviations of each cell.
-        let used: Vec<(f64, f64, f64)> = cells
-            .iter()
-            .map(|c| {
-                let about = centred(c);
-                let dev: Vec<f64> = about.iter().map(|v| v.abs()).collect();
-                let ss: f64 = centred(&dev).iter().map(|v| v * v).sum();
-                (c.len() as f64, mean(&dev), if ss <= rounding_ss(c, &about) { 0.0 } else { ss })
-            })
-            .collect();
-        let grand = used.iter().map(|(k, m, _)| k * m).sum::<f64>() / n as f64;
-        let ss_model: f64 = used.iter().map(|(k, m, _)| k * (m - grand).powi(2)).sum();
-        let ss_error: f64 = used.iter().map(|(_, _, ss)| ss).sum();
-        let (df_model, df_error) = ((groups - 1) as f64, (n - groups) as f64);
-        let mse = ss_error / df_error;
-        let (f, p) = if ss_error > 0.0 { f_test(ss_model, df_model, mse, df_error) } else { (f64::NAN, f64::NAN) };
-        Some(Levene {
-            model: TwoWayRow { df: df_model, sum_sq: ss_model, mean_sq: ss_model / df_model, f, p },
-            error: TwoWayRow { df: df_error, sum_sq: ss_error, mean_sq: mse, f: f64::NAN, p: f64::NAN },
-        })
+        equal_variance_test(&cells, EqualVarianceTest::LeveneAbsolute)
     }
 
     /// Power of the F test of each effect in the model, at the level `alpha`, for the actual sample size and
@@ -377,9 +347,7 @@ impl ThreeWayAnova {
                 if df2 <= 0.0 {
                     return f64::NAN;
                 }
-                let Ok(dist) = FisherSnedecor::new(row.df, df2) else { return f64::NAN };
-                let critical = dist.inverse_cdf(1.0 - alpha);
-                (1.0 - pnf(critical, row.df, df2, row.df * row.f * size / n)).clamp(0.0, 1.0)
+                f_test_power(row.df, df2, row.df * row.f * size / n, alpha).map_or(f64::NAN, |p| p.clamp(0.0, 1.0))
             };
             let actual = n * effect.order() as f64;
             let mut powers = vec![(actual, at(actual))];

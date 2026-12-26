@@ -53,6 +53,9 @@ pub struct ChiSquareTest {
     pub p: f64,
 }
 
+/// The most tables with the same margins that Fisher's exact test adds up.
+pub const MAX_FISHER_TABLES: usize = 5_000_000;
+
 /// Fisher's exact test of a 2 x 2 table (the first row against the second, the first column against the
 /// second).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -230,6 +233,11 @@ impl Crosstab {
         self.residual(i, j) / self.expected[i][j].sqrt()
     }
 
+    /// What the cell adds to Pearson's chi-square, `(O - E)^2 / E`.
+    pub fn contribution(&self, i: usize, j: usize) -> f64 {
+        self.residual(i, j).powi(2) / self.expected[i][j]
+    }
+
     /// Adjusted residual `(O - E) / sqrt(E (1 - row total / N) (1 - column total / N))`; NaN where a margin
     /// holds every row (one level), which Origin shows as `--`.
     pub fn adj_residual(&self, i: usize, j: usize) -> f64 {
@@ -384,7 +392,8 @@ impl Crosstab {
         Some(ChiSquareTest { statistic: x, df: df as f64, p: chi_square_sf(x, df as f64) })
     }
 
-    /// Fisher's exact test; `None` unless the table is 2 x 2.
+    /// Fisher's exact test; `None` unless the table is 2 x 2, with a negative count, and where more than
+    /// [`MAX_FISHER_TABLES`] tables have its margins (the chi-square tests are as good there).
     pub fn fisher(&self) -> Option<Fisher> {
         if self.rows() != 2 || self.cols() != 2 {
             return None;
@@ -393,6 +402,10 @@ impl Crosstab {
         // A negative cell (a negative weight) has no hypergeometric distribution.
         let (a, b, c, d) = (cell(0, 0)?, cell(0, 1)?, cell(1, 0)?, cell(1, 1)?);
         let odds_ratio = if b > 0 && c > 0 { (a as f64 * d as f64) / (b as f64 * c as f64) } else { f64::INFINITY };
+        // The counts that the first cell can have with these margins.
+        if b.min(c) + a.min(d) >= MAX_FISHER_TABLES {
+            return None;
+        }
         let (p_less, p_greater, p_two_sided) = fisher_exact(a, b, c, d);
         Some(Fisher { odds_ratio, p_two_sided, p_less, p_greater })
     }
@@ -457,7 +470,8 @@ pub struct Cmh {
     /// Breslow-Day's homogeneity test, df = layers - 1, as Origin computes it (see `breslow_day`). The statistic
     /// is NaN where Origin shows `--`; the p beside it is then 0, 1 or NaN (`--`).
     pub breslow_day: ChiSquareTest,
-    /// Breslow-Day with Tarone's correction `X - (sum (a - A))^2 / sum Var(A)` (the second row of Origin's pair).
+    /// Breslow-Day with Tarone's correction `X - (sum (a - A))^2 / sum Var(A)` (Tarone 1985; the second row of Origin's
+    /// pair). The published page of Origin prints the sum of the squares instead of the square of the sum.
     pub tarone: ChiSquareTest,
     /// Breslow-Day's numbers are decided by rounding: a fitted count is 0, or the common odds ratio is 1, to
     /// within rounding error. Origin shows them as they come out; a caller should say so.

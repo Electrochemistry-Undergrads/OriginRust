@@ -4,6 +4,7 @@
 
 use super::statistics::num;
 use super::*;
+use crate::format::format_origin_digits;
 use crate::graph::{PlotKind, ScaleKind};
 use calc::Family;
 
@@ -54,10 +55,23 @@ pub(super) struct Look {
     pub dotted: Vec<usize>,
     /// Y error bars of a plot (index in `plots`) from a column of the result sheet (position) (T501).
     pub y_errors: Vec<(usize, usize)>,
+    /// The column that the floating columns of a plot (index in `plots`) start from (position) (T776).
+    pub bases: Vec<(usize, usize)>,
+    /// The graph is made of these instead, one panel each; only its title is used beside them (T776).
+    pub panels: Vec<XyGraph>,
+    /// The panels above one another instead of two in a row (the paired control charts).
+    pub stacked: bool,
+    /// What a control chart draws beside its plots (T792).
+    pub control: Option<Box<super::controlchart::ControlLook>>,
     /// The long name of the graph window (Origin: "Scree Plot", "Loading Plot", "Biplot", "Scores Plot").
     pub title: Option<String>,
     /// Draw no legend (Origin's principal component graphs have none).
     pub no_legend: bool,
+    /// The legend in this many columns at the top left (the canonical score plot).
+    pub legend_columns: Option<u32>,
+    /// The legend in the upper left corner: for curves that rise to the right, and clear of the forecasts at the right
+    /// end of a series.
+    pub legend_top_left: bool,
     pub overlay: Option<Overlay>,
 }
 
@@ -75,19 +89,27 @@ impl Output {
     /// Moves the column positions of the graph plots by `by`, for a tool that writes `by` columns (the row labels
     /// and the result table) in front of the columns its plots were counted in.
     pub(super) fn shift_graphs(mut self, by: usize) -> Self {
-        for g in self.graph.iter_mut().chain(self.more_graphs.iter_mut()) {
-            for p in &mut g.plots {
-                p.x += by;
-                p.y += by;
-            }
-            for (_, c) in &mut g.look.y_errors {
-                *c += by;
-            }
-            for (_, c, _) in &mut g.look.labels {
-                *c += by;
-            }
-        }
+        self.graph.iter_mut().chain(self.more_graphs.iter_mut()).for_each(|g| g.shift(by));
         self
+    }
+}
+
+impl XyGraph {
+    fn shift(&mut self, by: usize) {
+        for p in &mut self.plots {
+            p.x += by;
+            p.y += by;
+        }
+        for (_, c) in self.look.y_errors.iter_mut().chain(&mut self.look.bases) {
+            *c += by;
+        }
+        for (_, c, _) in &mut self.look.labels {
+            *c += by;
+        }
+        if let Some(c) = &mut self.look.control {
+            c.shift(by);
+        }
+        self.look.panels.iter_mut().for_each(|g| g.shift(by));
     }
 }
 
@@ -175,12 +197,15 @@ fn param_text(family: Family, params: &[f64]) -> String {
     family.report_order().iter().map(|&i| format!("{} = {}", names[i], num(params[i]))).collect::<Vec<_>>().join(", ")
 }
 
-/// Origin's display of a p-value: the number, or the table bound it lies beyond (`>0.15`, `<0.005`).
+/// Origin's display of a p-value: the number, or the table bound it lies beyond (`>0.15`, `<0.005`). Numbers have five
+/// decimals, below 0.001 six digits and an exponent (`0.21528`, `8.23731E-4`), without trailing zeros.
 fn p_text(p: calc::GofP) -> String {
-    match p {
-        calc::GofP::Value(v) => num(v),
-        bound => format!("{}{}", bound.sign(), bound.value()),
+    let (sign, v) = (p.sign(), p.value());
+    if v < 1e-3 {
+        return format!("{sign}{}", format_origin_digits(v, 6));
     }
+    let text = format!("{v:.5}");
+    format!("{sign}{}", text.trim_end_matches('0').trim_end_matches('.'))
 }
 
 /// The decision column of Origin's goodness-of-fit table: the 5 % level on the p-value or the bound shown.
@@ -204,11 +229,11 @@ fn dist_fit(spec: &DistFitSpec, inputs: &[Input<'_>]) -> Result<Output, Analysis
             families.push(*f);
         }
     }
-    let mut table = ResultTable::new(&["Estimate", "Lower 95%", "Upper 95%"]);
+    let mut table = ResultTable::new(&["Estimate", "Lower 95%", "Upper 95%", "SD of Estimate"]);
     let mut notes = Vec::new();
     // Parameter table of the sheet (one row per parameter) ...
     let (mut p_data, mut p_dist, mut p_name) = (vec![], vec![], vec![]);
-    let (mut p_est, mut p_lo, mut p_hi) = (vec![], vec![], vec![]);
+    let (mut p_est, mut p_lo, mut p_hi, mut p_se) = (vec![], vec![], vec![], vec![]);
     // ... goodness-of-fit table (one row per test) ...
     let (mut g_data, mut g_dist, mut g_test) = (vec![], vec![], vec![]);
     let (mut g_stat, mut g_p, mut g_dec) = (vec![], vec![], vec![]);
@@ -243,8 +268,8 @@ fn dist_fit(spec: &DistFitSpec, inputs: &[Input<'_>]) -> Result<Output, Analysis
                 let (lo, hi) = r.limits[i];
                 table.push_row(
                     format!("{} - {} - {}", inp.label, family.name(), names[i]),
-                    vec![r.params[i], lo, hi],
-                    vec![units[i].clone(); 3],
+                    vec![r.params[i], lo, hi, r.se[i]],
+                    vec![units[i].clone(); 4],
                 );
                 p_data.push(inp.label.clone());
                 p_dist.push(if k == 0 { family.name().to_string() } else { String::new() });
@@ -252,10 +277,11 @@ fn dist_fit(spec: &DistFitSpec, inputs: &[Input<'_>]) -> Result<Output, Analysis
                 p_est.push(r.params[i]);
                 p_lo.push(lo);
                 p_hi.push(hi);
+                p_se.push(r.se[i]);
             }
             let mut rows: Vec<(&str, f64, String, String)> = Vec::new();
             match r.ks_plain {
-                Some((d, p)) => rows.push(("K-S test", d, num(p), decision(family, Some(p)))),
+                Some((d, p)) => rows.push(("K-S test", d, p_text(calc::GofP::Value(p)), decision(family, Some(p)))),
                 // Origin prints `--` for fewer than three numbers; the Weibull has no such row.
                 None if family != Family::Weibull => rows.push(("K-S test", f64::NAN, "--".into(), "--".into())),
                 None => {}
@@ -299,6 +325,28 @@ fn dist_fit(spec: &DistFitSpec, inputs: &[Input<'_>]) -> Result<Output, Analysis
                 num(r.aic),
                 num(r.bic),
             ));
+            let value = |p: Option<calc::GofP>| p.map(calc::GofP::value);
+            if family == Family::Weibull
+                && value(r.ks_modified.map(|k| k.1)).is_some_and(|p| p > 0.05)
+                && value(r.ad_p).is_some_and(|p| p <= 0.05)
+            {
+                notes.push(format!(
+                    "{}, Weibull: the critical values that Origin uses for the K-S modified test of the Weibull almost never reject it; go by the A-D test.",
+                    inp.label
+                ));
+            }
+            let zeros = inp.ys().iter().filter(|v| **v == 0.0).count();
+            if family == Family::Exponential && zeros > 0 {
+                notes.push(format!(
+                    "{}, Exponential: the A-D statistic {} because the fitted distribution function is 0 there; it is smaller than it should be, so look at the K-S tests too.",
+                    inp.label,
+                    if zeros == 1 {
+                        "leaves out the number equal to 0".to_string()
+                    } else {
+                        format!("leaves out the {zeros} numbers equal to 0")
+                    }
+                ));
+            }
             // A fit of equal numbers has no likelihood.
             if !r.aic.is_nan() && best.is_none_or(|(a, _)| r.aic < a) {
                 best = Some((r.aic, family));
@@ -319,6 +367,7 @@ fn dist_fit(spec: &DistFitSpec, inputs: &[Input<'_>]) -> Result<Output, Analysis
         number_column("Estimate", "", Designation::Y, p_est),
         number_column("Lower 95%", "", Designation::Y, p_lo),
         number_column("Upper 95%", "", Designation::Y, p_hi),
+        number_column("SD of Estimate", "", Designation::Y, p_se),
         label_column("Data (goodness of fit)", g_data),
         label_column("Distribution (goodness of fit)", g_dist),
         label_column("Test", g_test),
@@ -685,6 +734,9 @@ mod tests {
         assert!((est[0] - mean).abs() < 1e-12 && (est[1] - sd).abs() < 1e-12);
         let half = 1.959_963_984_540_054 * sd / n.sqrt();
         assert!((lo[0] - (mean - half)).abs() < 1e-12 && (hi[0] - (mean + half)).abs() < 1e-12);
+        let se = cell(&p, &r, "SD of Estimate");
+        assert!((se[0] - sd / n.sqrt()).abs() < 1e-12 && (se[1] - sd / (2.0 * n - 3.0).sqrt()).abs() < 1e-12);
+        assert!(se.len() == est.len() && se.iter().all(|v| *v > 0.0), "{se:?}");
         assert!(lo.iter().zip(&est).zip(&hi).all(|((l, e), h)| l < e && e < h));
         // Goodness of fit: K-S, K-S modified, A-D (the Weibull has no plain K-S row), the decision at 5 %.
         let tests = texts(&p, &r, "Test");
@@ -709,7 +761,7 @@ mod tests {
         assert!(ws.columns.iter().find(|c| c.long_name == "AIC").unwrap().comments.contains("Argos extra"));
         assert!(r.notes.iter().any(|n| n.contains("lowest AIC")), "{:?}", r.notes);
         let table = r.table.unwrap();
-        assert_eq!(table.headers, ["Estimate", "Lower 95%", "Upper 95%"]);
+        assert_eq!(table.headers, ["Estimate", "Lower 95%", "Upper 95%", "SD of Estimate"]);
         assert_eq!(table.rows.len(), 9);
         assert_eq!(table.rows[5].0, "A - Gamma - Shape alpha");
         // The Weibull is listed scale alpha, then shape beta (Origin's order), with the unit of the data on the scale.
@@ -720,6 +772,68 @@ mod tests {
         // The criteria are those of the maximum likelihood estimates, whose normal sigma has the divisor n.
         let ml = calc::dist_log_likelihood(Family::Normal, &calc::dist_estimate(Family::Normal, &a).unwrap(), &a);
         assert!((ll[0] - ml).abs() < 1e-9);
+    }
+
+    #[test]
+    fn the_p_values_are_shown_as_origin_prints_them() {
+        // Two data sets of the Origin measurements (`crates/calc/tests/fixtures/origin_distfit.rs`, D and A with a 0)
+        // with the texts Origin printed.
+        let d = [2.56, 5.419, 5.41, 7.127, 2.076, 2.376, 1.801, 2.341, 5.845, 1.674, 4.286, 2.266];
+        let zero = [9.1, 10.4, 11.2, 9.8, 10.1, 12.3, 8.7, 10.9, 11.6, 9.4, 10.0, 10.6, 0.0];
+        let mut p = Project::new();
+        let book = p.add_workbook("data");
+        let d = p.add_column(book, 0, Designation::Y, ColumnData::numeric(d.to_vec())).unwrap();
+        let zero = p.add_column(book, 0, Designation::Y, ColumnData::numeric(zero.to_vec())).unwrap();
+        let few = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![0.0, 0.0, 0.0, 1.0, 2.0])).unwrap();
+        let r = run(&mut p, &[d], Tool::DistFit(DistFitSpec::default()));
+        assert_eq!(
+            texts(&p, &r, "P-value"),
+            [
+                "0.21528", "<=0.01", "0.01908", "0.4028", "0.04682", "0.05629", "0.05347", "0.07112", "0.01767",
+                "0.38407", "0.0358", "0.04105", ">0.1", "0.03486"
+            ]
+        );
+        assert_eq!(texts(&p, &r, "Decision")[12..], ["Can't reject Weibull", "Reject Weibull"]);
+        assert!(!r.notes.iter().any(|n| n.contains("equal to 0")), "{:?}", r.notes);
+        assert!(r.notes.iter().any(|n| n.contains("go by the A-D test")), "{:?}", r.notes);
+        let exponential = || Tool::DistFit(DistFitSpec { families: vec![Family::Exponential] });
+        let r = run(&mut p, &[zero], exponential());
+        assert_eq!(texts(&p, &r, "P-value"), ["8.23731E-4", "<=0.01", "3.87854E-4"]);
+        assert!(r.notes.iter().any(|n| n.contains("leaves out the number equal to 0")), "{:?}", r.notes);
+        // Mostly zeros: only the terms of the 1 and the 2 are left, with F = 1 - exp(-x / 0.6) and the upper tail 1.
+        let r = run(&mut p, &[few], exponential());
+        let f = |x: f64| (1.0 - (-x / 0.6_f64).exp()).ln();
+        let a2 = -5.0 - (7.0 * f(1.0) + 9.0 * f(2.0)) / 5.0;
+        assert!((cell(&p, &r, "Statistic")[2] - a2).abs() < 1e-12);
+        assert_eq!(
+            (texts(&p, &r, "P-value")[2].as_str(), texts(&p, &r, "Decision")[2].as_str()),
+            ("1", "Can't reject Exponential")
+        );
+        assert!(r.notes.iter().any(|n| n.contains("the 3 numbers equal to 0")), "{:?}", r.notes);
+        let shown = |p: f64| p_text(calc::GofP::Value(p));
+        assert_eq!(
+            [shown(1.0), shown(0.0), shown(0.001), shown(9.999999e-4), shown(1.02869e-13), shown(0.6086)],
+            ["1", "0", "0.001", "0.001", "1.02869E-13", "0.6086"]
+        );
+    }
+
+    #[test]
+    fn a_second_distribution_fit_writes_a_new_sheet_and_leaves_the_old_one() {
+        // The results are not linked to the data, so the sheet of an older file is never calculated again.
+        let (mut p, ids) = project();
+        let tool = || Tool::DistFit(DistFitSpec::default());
+        assert!(crate::analysis_link::LinkTool::from_tool(&tool()).is_none());
+        let first = run(&mut p, &ids[..1], tool());
+        let sheet = first.new_sheet.unwrap();
+        // The older layout: no column `SD of Estimate`.
+        let old = &mut p.workbook_mut(first.book).unwrap().sheets[sheet];
+        old.columns.retain(|c| c.long_name != "SD of Estimate");
+        let before = old.columns.len();
+        let second = run(&mut p, &ids[..1], tool());
+        let sheets = &p.workbook(first.book).unwrap().sheets;
+        let new = &sheets[second.new_sheet.unwrap()];
+        assert_eq!((sheets[sheet].name.as_str(), sheets[sheet].columns.len()), ("DistFit1", before));
+        assert_eq!((new.name.as_str(), new.columns.len()), ("DistFit2", before + 1));
     }
 
     #[test]

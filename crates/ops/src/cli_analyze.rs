@@ -2,12 +2,12 @@
 //! and [`Target`] for [`crate::analyze::run_job`]. Nothing here prints.
 //! `argos-cli` and `argos-mcp` (which builds the same options from JSON) both call it.
 
-use crate::analyze::{Job, OperandSpec, parse_pair};
+use crate::analyze::{Job, OperandSpec, SheetSpec, open_pair, parse_pair};
 use crate::args::*;
 use anyhow::{Result, anyhow, bail};
 use argos_core::analysis::Wavelet;
 use argos_core::analysis::{self, BaselineSpec, IntegrateSpec, InterpSpec, Tool};
-use std::path::PathBuf;
+use argos_core::analysis::{EstimatedParameter, EstimationPlan, IntervalSide};
 
 pub(crate) fn tail_of(tail: TailArg) -> analysis::Tail {
     match tail {
@@ -64,10 +64,23 @@ pub fn comparison_plot_request(tool: &AnalyzeTool) -> Result<Option<crate::analy
     use argos_core::compplot::{BracketLabels, ComparisonErrorBar, ComparisonPlotOptions, ComparisonPlotType};
     let (plot, what) = match tool {
         AnalyzeTool::Anova(tool::Anova { plot, comparison, .. }) => {
-            if plot.comparison_plot.is_some() && comparison_of(*comparison).is_none() {
+            if plot.comparison_plot.is_some() && *comparison == Some(ComparisonArg::None) {
                 bail!("--comparison-plot needs a means comparison: choose --comparison other than none");
             }
             (plot, "anova")
+        }
+        AnalyzeTool::Kruskal(tool::Kruskal { plot, comparisons, .. })
+        | AnalyzeTool::Mediantest(tool::Mediantest { plot, comparisons, .. }) => {
+            if plot.comparison_plot.is_some() && !comparisons.dunn {
+                bail!("--comparison-plot needs the pairwise comparisons: add --dunn");
+            }
+            (plot, "rank test")
+        }
+        AnalyzeTool::Friedman(tool::Friedman { plot, comparisons, nemenyi, .. }) => {
+            if plot.comparison_plot.is_some() && !comparisons.dunn && !nemenyi {
+                bail!("--comparison-plot needs the pairwise comparisons: add --dunn or --nemenyi");
+            }
+            (plot, "Friedman")
         }
         // Two-sample and paired tests give a multiple comparisons plot, a one-sample test a significance plot (T519).
         AnalyzeTool::Ttest(tool::Ttest { plot, .. }) => (plot, "t-test"),
@@ -273,6 +286,10 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             ripple,
             attenuation,
             forward_backward,
+            sos,
+            zpk,
+            state_space,
+            coefficients,
         }) => {
             let spec = analysis::IirSpec {
                 response: filter_response(kind),
@@ -294,8 +311,26 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 passband_ripple: ripple,
                 stopband_attenuation: attenuation,
                 forward_backward,
+                outputs: analysis::IirOutputs { sos, zpk, state_space, coefficients },
+                ..Default::default()
             };
             (target, Job::Tool(Tool::IirFilter(spec)))
+        }
+        AnalyzeTool::IirApply(tool::IirApply {
+            target,
+            filter,
+            filter_file,
+            filter_book,
+            filter_sheet,
+            coefficients,
+            forward_backward,
+        }) => {
+            let from = SheetSpec { file: filter_file, book: filter_book, sheet: filter_sheet };
+            let structure = match coefficients {
+                true => analysis::FilterStructure::Coefficients,
+                false => analysis::FilterStructure::Sos,
+            };
+            (target, Job::IirApply { from, columns: filter, structure, forward_backward })
         }
         AnalyzeTool::FirFilter(tool::FirFilter {
             target,
@@ -701,6 +736,84 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             let opts = analysis::ReduceOptions { group, method, range, tolerance_pct: tolerance };
             (target, Job::Tool(Tool::ReduceX(opts)))
         }
+        AnalyzeTool::ReduceGroup(tool::ReduceGroup {
+            target,
+            by,
+            every,
+            groups,
+            step,
+            reference,
+            divide,
+            x_min,
+            x_max,
+            merge_x,
+            merge_y,
+            no_group_info,
+        }) => {
+            use analysis::{GroupMethod as G, MergedX as X, MergedY as Y};
+            let given = match (every, groups, step, reference.is_empty()) {
+                (Some(_), ..) => Some(GroupByKind::Points),
+                (_, Some(_), ..) => Some(GroupByKind::Groups),
+                (_, _, Some(_), _) => Some(GroupByKind::Increment),
+                (_, _, _, false) => Some(GroupByKind::Reference),
+                _ => None,
+            };
+            if by.is_some() && given.is_some() && by != given {
+                bail!(
+                    "--by does not fit the other options: points goes with --every, groups with --groups, \
+                     increment with --step and reference with --reference"
+                );
+            }
+            let method = match by.or(given) {
+                None | Some(GroupByKind::Points) => G::EveryN,
+                Some(GroupByKind::Groups) => G::Groups,
+                Some(GroupByKind::Increment) => G::Increment,
+                Some(GroupByKind::Reference) => G::Reference,
+            };
+            let options = analysis::GroupReduceOptions {
+                method,
+                points: every,
+                groups,
+                increment: step.map(|v| v.0),
+                divide: match divide {
+                    GroupDivideKind::Source => analysis::GroupDivide::SourceX,
+                    GroupDivideKind::Binning => analysis::GroupDivide::BinningX,
+                },
+                start: x_min.map(|v| v.0),
+                end: x_max.map(|v| v.0),
+                merged_x: match merge_x {
+                    MergeXKind::Mean => X::Average,
+                    MergeXKind::Median => X::Median,
+                    MergeXKind::First => X::First,
+                    MergeXKind::Last => X::Last,
+                    MergeXKind::OfMinY => X::OfMinY,
+                    MergeXKind::OfMaxY => X::OfMaxY,
+                    MergeXKind::Begin => X::Begin,
+                    MergeXKind::Center => X::Center,
+                    MergeXKind::End => X::End,
+                },
+                merged_y: match merge_y {
+                    MergeYKind::Mean => Y::Average,
+                    MergeYKind::Min => Y::Min,
+                    MergeYKind::Max => Y::Max,
+                    MergeYKind::Median => Y::Median,
+                    MergeYKind::First => Y::First,
+                    MergeYKind::Last => Y::Last,
+                    MergeYKind::Sum => Y::Sum,
+                    MergeYKind::Sd => Y::Sd,
+                    MergeYKind::Se => Y::Se,
+                    MergeYKind::Rms => Y::Rms,
+                },
+            };
+            if (x_min.is_some() || x_max.is_some()) && !options.uses_span() {
+                bail!(
+                    "--x-min and --x-max change nothing here: they need X ranges (--groups or --step) with \
+                     --divide binning, or with --merge-x begin, center or end"
+                );
+            }
+            let spec = analysis::ReduceByGroupSpec { options, reference: Vec::new(), group_info: !no_group_info };
+            (target, Job::ReduceByGroup { spec, reference })
+        }
         AnalyzeTool::Translate(tool::Translate { target, axis, by, at, to }) => {
             let shift = match (by, at, to) {
                 (Some(d), _, _) => analysis::Shift::By(d),
@@ -751,11 +864,13 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             als_smoothing,
             als_iterations,
             end_points,
+            more,
             limits,
             integrate,
             fit,
             fit_baseline,
             fit_shapes,
+            results,
         }) => {
             let direction = match direction {
                 PeakKind::Both => analysis::PeakDirection::Both,
@@ -773,6 +888,32 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 (Some(_), None, None) => Some(PeakBaselineKind::SecondDerivative),
                 (_, b, _) => b,
             };
+            let PeakBaselineArgs {
+                intercept,
+                slope,
+                final_height,
+                tougaard_parameter,
+                xps_rows,
+                xps_energies,
+                xps_start,
+                xps_snap,
+            } = *more;
+            let xps = matches!(baseline, Some(PeakBaselineKind::Shirley | PeakBaselineKind::Tougaard));
+            if !xps
+                && (final_height.is_some()
+                    || tougaard_parameter.is_some()
+                    || xps_rows.is_some()
+                    || xps_energies.is_some()
+                    || xps_snap.is_some()
+                    || xps_start != XpsStartKind::Auto)
+            {
+                bail!(
+                    "--final-height, --tougaard-parameter and the --xps options need --baseline shirley or --baseline tougaard"
+                );
+            }
+            if baseline != Some(PeakBaselineKind::StraightLine) && (intercept.is_some() || slope.is_some()) {
+                bail!("--intercept and --slope need --baseline straight-line");
+            }
             let chain = integrate
                 || baseline_goal.is_some()
                 || fit.is_some()
@@ -846,6 +987,39 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                         }
                         analysis::ChainBaseline::EndPointsWeighted { end_percent: end_points }
                     }
+                    (Some(PeakBaselineKind::StraightLine), _) => analysis::ChainBaseline::Line { intercept, slope },
+                    (Some(PeakBaselineKind::MinMax), _) => analysis::ChainBaseline::MinMax,
+                    (Some(kind @ (PeakBaselineKind::Shirley | PeakBaselineKind::Tougaard)), _) => {
+                        let method = match (kind, tougaard_parameter) {
+                            (PeakBaselineKind::Shirley, Some(_)) => {
+                                bail!("--tougaard-parameter needs --baseline tougaard")
+                            }
+                            (PeakBaselineKind::Shirley, None) => analysis::XpsMethod::Shirley { final_height },
+                            (_, None) => analysis::XpsMethod::TougaardHeight { final_height },
+                            (_, parameter) => analysis::XpsMethod::TougaardParameter { parameter },
+                        };
+                        let range = match (&xps_rows, &xps_energies) {
+                            (_, Some(text)) => {
+                                let (a, b) = open_pair(text, "--xps-energies", "280:295")?;
+                                analysis::XpsRange::Energy(a, b)
+                            }
+                            (Some(text), None) => {
+                                let (a, b) = open_pair(text, "--xps-rows", "10:200")?;
+                                analysis::XpsRange::Rows(a, b)
+                            }
+                            (None, None) => analysis::XpsRange::Rows(None, None),
+                        };
+                        analysis::ChainBaseline::Xps(analysis::XpsOptions {
+                            method,
+                            range,
+                            start: match xps_start {
+                                XpsStartKind::Auto => analysis::XpsStart::Auto,
+                                XpsStartKind::LowX => analysis::XpsStart::LowX,
+                                XpsStartKind::HighX => analysis::XpsStart::HighX,
+                            },
+                            snap: xps_snap.unwrap_or(baseline_goal.is_none()),
+                        })
+                    }
                     (Some(PeakBaselineKind::None) | None, None) => analysis::ChainBaseline::None,
                 };
                 let method = match method.unwrap_or(PeakMethodKind::LocalMax) {
@@ -857,20 +1031,21 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 let limits = match limits.unwrap_or(PeakLimitKind::Baseline) {
                     PeakLimitKind::Baseline => analysis::LimitMode::Baseline,
                     PeakLimitKind::HalfHeight => analysis::LimitMode::HalfHeight,
+                    PeakLimitKind::AnchorPoints => analysis::LimitMode::AnchorPoints,
                 };
-                let peak_shape = |k: &PeakFitKind| match k {
-                    PeakFitKind::Gauss => analysis::PeakShape::Gauss,
-                    PeakFitKind::Lorentz => analysis::PeakShape::Lorentz,
-                    PeakFitKind::Voigt => analysis::PeakShape::Voigt,
-                };
+                let limits = results.limits()?.unwrap_or(limits);
+                let bounds = results.bounds()?;
                 let fit = fit.map(|shape| analysis::PeakFitSpec {
-                    shape: peak_shape(&shape),
+                    shape,
                     baseline: match fit_baseline {
                         PeakFitBaselineKind::Constant => analysis::FitBaseline::Constant,
                         PeakFitBaselineKind::Linear => analysis::FitBaseline::Linear,
                     },
-                    shapes: fit_shapes.iter().map(peak_shape).collect(),
+                    shapes: fit_shapes,
                     peak_curves: false,
+                    bounds: bounds.map(Box::new),
+                    properties: Box::new(results.properties()),
+                    parameters: results.parameters,
                 });
                 let find = analysis::FindOptions {
                     method,
@@ -908,6 +1083,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                         chain: analysis::ChainOptions { baseline, find, limits },
                         integrate,
                         fit,
+                        integral: results.integral(),
                     })),
                 )
             }
@@ -1032,16 +1208,30 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             };
             (target, Job::Tool(Tool::PoissonTest(spec)))
         }
-        AnalyzeTool::Anova(tool::Anova { target, comparison, control, alpha, .. }) => {
+        AnalyzeTool::Anova(tool::Anova { target, indexed, unequal, comparison, control, alpha, extras, .. }) => {
             if control == 0 {
                 bail!("--control counts the groups from 1");
+            }
+            if indexed {
+                no_x_range(&target, "the one-way ANOVA with --indexed")?;
+                if target.y.len() != 2 {
+                    bail!("the one-way ANOVA with --indexed needs --y FACTOR,DATA (two columns)");
+                }
+            }
+            if unequal && comparison.is_some_and(|c| c != ComparisonArg::None) {
+                bail!(
+                    "--unequal compares the means with the Games-Howell method; leave --comparison out, or give none"
+                );
             }
             (
                 target,
                 Job::Tool(Tool::Anova(analysis::AnovaSpec {
+                    indexed,
+                    equal_variance: !unequal,
                     alpha,
-                    comparison: comparison_of(comparison),
+                    comparison: comparison_of(comparison.unwrap_or(ComparisonArg::Tukey)),
                     control: control - 1,
+                    extras: anova_extras(extras),
                 })),
             )
         }
@@ -1053,6 +1243,9 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             no_expected,
             alpha,
             layer,
+            association,
+            contribution,
+            contingency,
         }) => {
             no_x_range(&target, "the cross tabulation")?;
             (
@@ -1064,10 +1257,13 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                     expected: !no_expected,
                     alpha,
                     layer,
+                    measures: crosstab_measures(&association),
+                    contribution,
+                    contingency,
                 })),
             )
         }
-        AnalyzeTool::Power(_) | AnalyzeTool::Acceptance(_) => {
+        AnalyzeTool::Power(_) | AnalyzeTool::EstimationSize(_) | AnalyzeTool::Acceptance(_) => {
             unreachable!("handled before the data file is read")
         }
         AnalyzeTool::Anova2(tool::Anova2 {
@@ -1078,6 +1274,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             no_interaction,
             comparison,
             alpha,
+            extras,
             ..
         }) => {
             no_x_range(&target, "the two-way ANOVA")?;
@@ -1108,6 +1305,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                     interaction: !no_interaction,
                     comparison: comparison_of(comparison),
                     alpha,
+                    extras: anova_extras(extras),
                 })),
             )
         }
@@ -1156,13 +1354,25 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             target,
             two_way,
             interaction,
+            between,
             comparison,
             control,
             comparison_alpha,
+            cell_comparison,
             no_descriptive,
             alpha,
         }) => {
             no_x_range(&target, "the repeated measures ANOVA")?;
+            // Before the columns are counted: an option of the other design is the likelier mistake.
+            if between.is_some() && !two_way {
+                bail!("--between belongs to the two-way design (--two-way)");
+            }
+            if interaction && !two_way {
+                bail!("--interaction belongs to the two-way design (--two-way)");
+            }
+            if cell_comparison.is_some() && !(two_way && interaction) {
+                bail!("--cell-comparison needs --two-way and --interaction");
+            }
             let wanted = if two_way { 4 } else { 3 };
             if target.y.len() != wanted {
                 bail!(
@@ -1178,16 +1388,21 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 bail!("--control counts the levels from 1");
             }
             let mut spec = analysis::RmAnovaSpec::new(two_way);
-            if two_way {
-                if !comparisons.is_empty() {
-                    bail!("the two-way repeated measures ANOVA has no means comparisons (not measured in Origin)");
-                }
-            } else if given {
+            if two_way && comparisons.contains(&analysis::MeansComparison::Dunnett) {
+                bail!("Dunnett's test is not offered for the two-way repeated measures ANOVA");
+            }
+            if given {
                 spec.comparisons = comparisons;
             }
-            if interaction && !two_way {
-                bail!("--interaction belongs to the two-way design (--two-way)");
-            }
+            spec.between = between.map(|f| match f {
+                RmFactorArg::A => analysis::RmTerm::A,
+                RmFactorArg::B => analysis::RmTerm::B,
+            });
+            spec.cell_comparison = match cell_comparison {
+                Some(RmCellArg::BWithinA) => analysis::RmCellComparison::BWithinA,
+                Some(RmCellArg::AWithinB) => analysis::RmCellComparison::AWithinB,
+                Some(RmCellArg::Both) | None => analysis::RmCellComparison::Both,
+            };
             spec.interaction = interaction;
             if no_descriptive {
                 spec.descriptive = Vec::new();
@@ -1221,9 +1436,10 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 },
             )
         }
-        AnalyzeTool::Mannwhitney(tool::Mannwhitney { target, tail, exact, alpha }) => {
-            (target, Job::Tool(Tool::MannWhitney(analysis::MannWhitneySpec { tail: tail_of(tail), exact, alpha })))
-        }
+        AnalyzeTool::Mannwhitney(tool::Mannwhitney { target, tail, exact, indexed, alpha }) => (
+            target,
+            Job::Tool(Tool::MannWhitney(analysis::MannWhitneySpec { tail: tail_of(tail), exact, alpha, indexed })),
+        ),
         AnalyzeTool::Signrank(tool::Signrank { target, test, median, tail, asymptotic, alpha }) => {
             let kind = match test {
                 SignRankKindArg::OneSample => analysis::SignedRankKind::OneSample { median },
@@ -1263,6 +1479,38 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             }
             (target, Job::Tool(Tool::RowStatistics(spec)))
         }
+        AnalyzeTool::Rowttest(tool::Rowttest { mut target, second, paired, variance, show, mean, tail }) => {
+            if target.y.is_empty() {
+                bail!("name the columns of the first group with --y and those of the second with --second");
+            }
+            let mut outputs = analysis::RowTTestOutputs::NONE;
+            for name in &show {
+                match name.trim().to_ascii_lowercase().as_str() {
+                    "t" => outputs.t = true,
+                    "df" => outputs.df = true,
+                    "p" => outputs.p = true,
+                    "sig" => outputs.significant = true,
+                    other => bail!("unknown output {other:?}; use t, df, p, sig"),
+                }
+            }
+            let only = |which: RowVarianceArg| {
+                if paired || variance == RowVarianceArg::Both || variance == which {
+                    outputs
+                } else {
+                    analysis::RowTTestOutputs::NONE
+                }
+            };
+            let spec = analysis::RowTTestSpec {
+                first: target.y.len(),
+                paired,
+                difference: mean,
+                tail: tail_of(tail),
+                pooled: only(RowVarianceArg::Pooled),
+                welch: only(RowVarianceArg::Welch),
+            };
+            target.y.extend(second);
+            (target, Job::Tool(Tool::RowTTest(spec)))
+        }
         AnalyzeTool::Grubbs(tool::Grubbs { target, alpha }) => {
             (target, Job::Tool(Tool::Grubbs(analysis::OutlierSpec { alpha })))
         }
@@ -1272,17 +1520,20 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
         AnalyzeTool::Sign(tool::Sign { target, tail, alpha }) => {
             (target, Job::Tool(Tool::SignTest(analysis::SignTestSpec { tail: tail_of(tail), alpha })))
         }
-        AnalyzeTool::Ks2(tool::Ks2 { target, tail, alpha }) => {
-            (target, Job::Tool(Tool::KsTwoSample(analysis::KsTwoSampleSpec { tail: tail_of(tail), alpha })))
+        AnalyzeTool::Ks2(tool::Ks2 { target, tail, indexed, alpha }) => {
+            (target, Job::Tool(Tool::KsTwoSample(analysis::KsTwoSampleSpec { tail: tail_of(tail), alpha, indexed })))
         }
-        AnalyzeTool::Mediantest(tool::Mediantest { target, alpha }) => {
-            (target, Job::Tool(Tool::MedianTest(analysis::MedianTestSpec { alpha })))
+        AnalyzeTool::Mediantest(tool::Mediantest { target, indexed, comparisons, alpha, .. }) => {
+            let comparisons = rank_comparisons(&comparisons, false)?;
+            (target, Job::Tool(Tool::MedianTest(analysis::MedianTestSpec { alpha, indexed, comparisons })))
         }
-        AnalyzeTool::Friedman(tool::Friedman { target, alpha }) => {
-            (target, Job::Tool(Tool::Friedman(analysis::FriedmanSpec { alpha })))
+        AnalyzeTool::Friedman(tool::Friedman { target, indexed, comparisons, nemenyi, alpha, .. }) => {
+            let comparisons = rank_comparisons(&comparisons, nemenyi)?;
+            (target, Job::Tool(Tool::Friedman(analysis::FriedmanSpec { alpha, indexed, comparisons, nemenyi })))
         }
-        AnalyzeTool::Kruskal(tool::Kruskal { target, alpha }) => {
-            (target, Job::Tool(Tool::KruskalWallis(analysis::KruskalWallisSpec { alpha })))
+        AnalyzeTool::Kruskal(tool::Kruskal { target, indexed, comparisons, alpha, .. }) => {
+            let comparisons = rank_comparisons(&comparisons, false)?;
+            (target, Job::Tool(Tool::KruskalWallis(analysis::KruskalWallisSpec { alpha, indexed, comparisons })))
         }
         AnalyzeTool::Corr(tool::Corr { target, spearman, kendall, no_pearson, listwise, alpha }) => (
             target,
@@ -1406,6 +1657,71 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 data_on_x,
             })),
         ),
+        AnalyzeTool::Discriminant(tool::Discriminant {
+            target,
+            priors,
+            quadratic,
+            no_canonical,
+            cross_validation,
+            test,
+            test_rows,
+            all,
+            matrices,
+            anova,
+            equality,
+            pooled,
+            within,
+            functions,
+            structure,
+            coefficients,
+            distance,
+            atypicality,
+            no_statistics,
+            no_scores,
+            no_posterior,
+            no_summary,
+            summary_plot,
+            no_graph,
+        }) => {
+            let priors = match priors.to_ascii_lowercase().as_str() {
+                "equal" => analysis::DiscrimPriors::Equal,
+                "proportional" => analysis::DiscrimPriors::Proportional,
+                other => bail!("--priors takes equal or proportional, not {other:?}"),
+            };
+            let test_rows = test_rows.as_deref().map(|t| parse_pair::<usize>(t, "row range", "121:150")).transpose()?;
+            if test.is_empty() && test_rows.is_some() {
+                bail!("--test-rows only applies with --test");
+            }
+            let spec = analysis::DiscriminantSpec {
+                priors,
+                function: if quadratic {
+                    analysis::DiscrimFunction::Quadratic
+                } else {
+                    analysis::DiscrimFunction::Linear
+                },
+                canonical: !no_canonical,
+                cross_validation,
+                test_rows,
+                statistics: !no_statistics,
+                scores: !no_scores,
+                posterior: !no_posterior,
+                summary: !no_summary,
+                matrices: all || matrices,
+                anova: all || anova,
+                equality: all || equality,
+                pooled: all || pooled,
+                within: all || within,
+                functions: all || functions,
+                structure: all || structure,
+                coefficients: all || coefficients,
+                distance: all || distance,
+                atypicality: all || atypicality,
+                summary_plot: summary_plot && !no_graph,
+                score_plot: !no_graph,
+                ..Default::default()
+            };
+            (target, Job::Discriminant { spec, test })
+        }
         AnalyzeTool::Pca(tool::Pca {
             target,
             covariance,
@@ -1435,13 +1751,29 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 y_component,
             })),
         ),
-        AnalyzeTool::Roc(tool::Roc { target, positive, lower_is_positive, confidence, no_graph }) => (
+        AnalyzeTool::Roc(tool::Roc {
+            target,
+            positive,
+            lower_is_positive,
+            confidence,
+            cutpoint,
+            mark_cutpoint,
+            speed,
+            no_graph,
+        }) => (
             target,
             Job::Tool(Tool::Roc(analysis::RocSpec {
                 positive,
                 higher_is_positive: !lower_is_positive,
                 confidence,
                 curve: !no_graph,
+                cut_rule: if cutpoint == "youden" {
+                    analysis::CutRule::Youden
+                } else {
+                    analysis::CutRule::EqualSensSpec
+                },
+                mark_cut_point: mark_cutpoint,
+                speed,
             })),
         ),
         AnalyzeTool::Qpcr(tool::Qpcr {
@@ -1633,17 +1965,34 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             confidence,
             one_sided,
             subgroup_column,
+            options,
             no_graph,
         }) => {
+            use analysis::{BetweenSigma, NonnormalMethod, WithinSigma};
             let within = match within.to_ascii_lowercase().as_str() {
-                "ranges" | "range" | "rbar" => analysis::WithinSigma::Ranges,
-                "pooled" => analysis::WithinSigma::Pooled,
-                "sbar" | "s-bar" => analysis::WithinSigma::Sbar,
-                other => bail!("--within takes ranges, pooled or sbar, not {other:?}"),
+                "auto" => WithinSigma::Auto,
+                "ranges" | "range" | "rbar" => WithinSigma::Ranges,
+                "pooled" => WithinSigma::Pooled,
+                "sbar" | "s-bar" => WithinSigma::Sbar,
+                "median" => WithinSigma::MedianRange,
+                "mssd" => WithinSigma::Mssd,
+                other => bail!("--within takes auto, ranges, pooled, sbar, median or mssd, not {other:?}"),
             };
-            if within != analysis::WithinSigma::Ranges && subgroup < 2 && !subgroup_column {
+            if matches!(within, WithinSigma::Pooled | WithinSigma::Sbar) && subgroup < 2 && !subgroup_column {
                 bail!("--within pooled or sbar needs --subgroup 2 or more");
             }
+            let between = match options.between.as_deref().map(str::to_ascii_lowercase).as_deref() {
+                None => None,
+                Some("ranges") => Some(BetweenSigma::Ranges),
+                Some("median") => Some(BetweenSigma::MedianRange),
+                Some("mssd") => Some(BetweenSigma::Mssd),
+                Some(other) => bail!("--between takes ranges, median or mssd, not {other:?}"),
+            };
+            let nonnormal = match options.nonnormal.to_ascii_lowercase().as_str() {
+                "zscore" | "z-score" => NonnormalMethod::ZScore,
+                "iso" => NonnormalMethod::Iso,
+                other => bail!("--nonnormal takes zscore or iso, not {other:?}"),
+            };
             let model = match model.to_ascii_lowercase().as_str() {
                 "normal" => analysis::CapModel::Normal,
                 "lognormal" => analysis::CapModel::Lognormal,
@@ -1652,8 +2001,8 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 "johnson" => analysis::CapModel::Johnson,
                 other => bail!("--model takes normal, lognormal, weibull, boxcox or johnson, not {other:?}"),
             };
-            if lambda.is_some() && model != analysis::CapModel::BoxCox {
-                bail!("--lambda goes with --model boxcox");
+            if (lambda.is_some() || options.exact_lambda) && model != analysis::CapModel::BoxCox {
+                bail!("--lambda and --exact-lambda go with --model boxcox");
             }
             (
                 target,
@@ -1663,14 +2012,28 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                     subgroup,
                     model,
                     graph: !no_graph,
-                    lambda,
-                    target: cpm_target,
-                    confidence: confidence / 100.0,
-                    within,
-                    one_sided,
                     subgroup_column,
+                    options: analysis::CapOptions {
+                        lambda,
+                        round_lambda: !options.exact_lambda,
+                        target: cpm_target,
+                        confidence: confidence / 100.0,
+                        within,
+                        moving_range: options.moving_range,
+                        between,
+                        unbias_within: !options.raw_within,
+                        unbias_overall: options.unbias_overall,
+                        tolerance: options.tolerance,
+                        mean: options.mean,
+                        sigma: options.sigma,
+                        nonnormal,
+                        one_sided,
+                    },
                 })),
             )
+        }
+        AnalyzeTool::Controlchart(tool::Controlchart { target, chart, no_graph }) => {
+            (target, Job::Tool(Tool::ControlChart(control_chart_spec(&chart, !no_graph)?)))
         }
         AnalyzeTool::Rarechart(tool::Rarechart { target, chart, limits, distribution, sigma, no_graph }) => {
             use analysis::{GLimits, RareChartKind, TDistribution};
@@ -1889,6 +2252,10 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             phi,
             confidence,
             initial,
+            init_points,
+            arima_constants,
+            season_level,
+            plot_smoothed,
             no_graph,
         }) => {
             let auto = model.eq_ignore_ascii_case("auto");
@@ -1930,13 +2297,53 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                     },
                     confidence: confidence / 100.0,
                     auto,
-                    init: if initial == "estimated" {
-                        analysis::SmoothInit::Estimated
-                    } else {
-                        analysis::SmoothInit::Heuristic
+                    init: match (init_points, initial.as_str()) {
+                        (Some(0), _) => bail!("--init-points takes at least 1"),
+                        (Some(k), "heuristic" | "regression") => analysis::SmoothInit::FirstPoints(k),
+                        (Some(_), other) => bail!("--init-points does not go with --initial {other}"),
+                        (None, "estimated") => analysis::SmoothInit::Estimated,
+                        (None, "regression") => analysis::SmoothInit::FirstPoints(0),
+                        (None, "detrended") => analysis::SmoothInit::Detrended,
+                        _ => analysis::SmoothInit::Heuristic,
                     },
+                    arima_constants,
+                    season: if season_level == "old" {
+                        analysis::SeasonUpdate::OldLevel
+                    } else {
+                        analysis::SeasonUpdate::NewLevel
+                    },
+                    plot_smoothed,
                 })),
             )
+        }
+        AnalyzeTool::TrendAnalysis(tool::TrendAnalysis { target, model, horizon, no_graph }) => {
+            let model = match model.as_str() {
+                "quadratic" => analysis::TrendModel::Quadratic,
+                "exponential" => analysis::TrendModel::Exponential,
+                "logistic" => analysis::TrendModel::Logistic,
+                _ => analysis::TrendModel::Linear,
+            };
+            let spec = analysis::TrendAnalysisSpec { model, horizon, graph: !no_graph };
+            (target, Job::Tool(Tool::TrendAnalysis(spec)))
+        }
+        AnalyzeTool::MovingAverage(tool::MovingAverage {
+            target,
+            length,
+            centre,
+            horizon,
+            confidence,
+            plot_fits,
+            no_graph,
+        }) => {
+            let spec = analysis::MovingAverageSpec {
+                length,
+                centre,
+                horizon,
+                confidence: confidence / 100.0,
+                graph: !no_graph,
+                plot_fits,
+            };
+            (target, Job::Tool(Tool::MovingAverage(spec)))
         }
         AnalyzeTool::Stationarity(tool::Stationarity {
             target,
@@ -1968,14 +2375,31 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 })),
             )
         }
-        AnalyzeTool::Decompose(tool::Decompose { target, period, model, stl, stl_seasonal, robust, no_graph }) => {
+        AnalyzeTool::Decompose(tool::Decompose {
+            target,
+            period,
+            model,
+            method,
+            seasonal_only,
+            horizon,
+            stl,
+            stl_seasonal,
+            robust,
+            no_graph,
+        }) => {
+            let trend_line = method == "line";
+            if (seasonal_only || horizon > 0) && (stl || !trend_line) {
+                bail!("--seasonal-only and --horizon belong to the method line");
+            }
             let model = match model.to_ascii_lowercase().as_str() {
                 "additive" => analysis::DecomposeModel::Additive,
                 "multiplicative" => analysis::DecomposeModel::Multiplicative,
                 other => bail!("--model takes additive or multiplicative, not {other:?}"),
             };
             let stl = stl.then_some(analysis::StlOptions { seasonal: stl_seasonal, robust });
-            (target, Job::Tool(Tool::Decompose(analysis::DecomposeSpec { period, model, graph: !no_graph, stl })))
+            let spec =
+                analysis::DecomposeSpec { period, model, graph: !no_graph, stl, trend_line, seasonal_only, horizon };
+            (target, Job::Tool(Tool::Decompose(spec)))
         }
         AnalyzeTool::Acf(tool::Acf { target, lags, confidence, no_graph }) => (
             target,
@@ -1995,6 +2419,107 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 label_hits,
             })),
         ),
+        AnalyzeTool::Pivot(args) => {
+            let PivotArgs {
+                target,
+                row,
+                column,
+                data,
+                method,
+                row_totals,
+                column_totals,
+                sort_rows,
+                sort_columns,
+                normalize,
+                no_zeros,
+                info,
+                param_from,
+                combine,
+                mode,
+                threshold,
+                reference,
+                label,
+                extra_rows,
+                extra_columns,
+            } = *args;
+            use argos_core::pivot::{Combine, CombineMode, InfoPosition, Method, Normalize, PivotOptions, Sort};
+            if !target.y.is_empty() || target.rows.is_some() || target.x_range.is_some() {
+                bail!("a pivot table takes its columns from --row, --column and --data and reads the whole sheet");
+            }
+            // An option the chosen settings do not use is refused, not dropped.
+            if combine == "none" {
+                let given = [
+                    ("--mode", mode.is_some()),
+                    ("--threshold", threshold.is_some()),
+                    ("--reference", reference.is_some()),
+                    ("--label", label.is_some()),
+                ];
+                if let Some((option, _)) = given.iter().find(|(_, given)| *given) {
+                    bail!("{option} is for combining smaller values: add --combine column or --combine row");
+                }
+            } else if reference.is_some() && !matches!(mode.as_deref(), Some("ref-percent" | "ref-top")) {
+                bail!("--reference is used by --mode ref-percent and ref-top only");
+            }
+            if param_from.is_some() && info != "param" {
+                bail!("--param-from names the parameter row: add --info param");
+            }
+            let sort = |s: &str| match s {
+                "label" => Sort::LabelsAscending,
+                "label-desc" => Sort::LabelsDescending,
+                "total" => Sort::TotalsAscending,
+                "total-desc" => Sort::TotalsDescending,
+                _ => Sort::None,
+            };
+            let method = match method.as_str() {
+                "sum" => Method::Sum,
+                "mean" => Method::Mean,
+                "min" => Method::Min,
+                "max" => Method::Max,
+                _ => Method::Count,
+            };
+            if method != Method::Count && data.is_none() {
+                bail!("choose a data column to summarize with --data");
+            }
+            let options = PivotOptions {
+                method,
+                row_totals,
+                column_totals,
+                sort_rows: sort(&sort_rows),
+                sort_columns: sort(&sort_columns),
+                normalize: match normalize.as_str() {
+                    "fraction" => Normalize::Fraction,
+                    "percent" => Normalize::Percent,
+                    _ => Normalize::None,
+                },
+                zeros: !no_zeros,
+                info: match info.as_str() {
+                    "long" => InfoPosition::LongName,
+                    "append" => InfoPosition::AppendToLongName,
+                    "param" => InfoPosition::Parameter,
+                    _ => InfoPosition::Comments,
+                },
+                combine: match combine.as_str() {
+                    "column" => Combine::Column,
+                    "row" => Combine::Row,
+                    _ => Combine::None,
+                },
+                mode: match mode.as_deref().unwrap_or("percent") {
+                    "ref-percent" => CombineMode::PercentOfReference,
+                    "top" => CombineMode::TopOfTotal,
+                    "ref-top" => CombineMode::TopOfReference,
+                    _ => CombineMode::PercentOfTotal,
+                },
+                threshold,
+                reference: reference.unwrap_or_default(),
+                others_label: label.unwrap_or_default(),
+                extra_rows: extra_rows.unwrap_or_default(),
+                extra_columns: extra_columns.unwrap_or_default(),
+                param_from: param_from.unwrap_or_default(),
+                // The columns are looked up once the project is loaded.
+                ..PivotOptions::new(Vec::new(), argos_core::ColumnId(0), None)
+            };
+            (target, Job::Pivot { row, column, data, options: Box::new(options) })
+        }
         AnalyzeTool::Timepivot(tool::Timepivot { target, period, stat, every, fiscal_start, by }) => {
             let by = match by.as_deref().map(|b| b.trim().to_ascii_lowercase()) {
                 None => None,
@@ -2107,6 +2632,10 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             band,
             loglog,
             frequency,
+            one_minus,
+            hazard,
+            log_survival,
+            pairwise,
             no_graph,
         }) => (
             target,
@@ -2121,6 +2650,29 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 curve: !no_graph,
                 band,
                 loglog,
+                frequency,
+                one_minus,
+                hazard,
+                log_survival,
+                pairwise,
+            })),
+        ),
+        AnalyzeTool::WeibullFit(tool::WeibullFit {
+            target,
+            censor,
+            confidence,
+            covariance,
+            hazard,
+            no_survival,
+            frequency,
+        }) => (
+            target,
+            Job::Tool(Tool::WeibullFit(analysis::WeibullFitSpec {
+                censor,
+                confidence,
+                covariance,
+                survival_plot: !no_survival,
+                hazard_plot: hazard,
                 frequency,
             })),
         ),
@@ -2142,6 +2694,76 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
     })
 }
 
+/// The switches of `--association`.
+fn crosstab_measures(chosen: &[AssociationArg]) -> analysis::CrosstabMeasures {
+    let on = |m: AssociationArg| chosen.contains(&m) || chosen.contains(&AssociationArg::All);
+    analysis::CrosstabMeasures {
+        phi: on(AssociationArg::Phi),
+        cramer_v: on(AssociationArg::Cramer),
+        contingency: on(AssociationArg::Ccoeff),
+        gamma: on(AssociationArg::Gamma),
+        kendall: on(AssociationArg::Kendall),
+        somers_d: on(AssociationArg::Somer),
+        lambda: on(AssociationArg::Lambda),
+        uncertainty: on(AssociationArg::Ucoeff),
+    }
+}
+
+/// The options of `analyze controlchart`.
+fn control_chart_spec(a: &ControlChartArgs, graph: bool) -> Result<analysis::ControlChartSpec> {
+    use analysis::{ChartType, ControlOptions, ControlSigma};
+    let chart = ChartType::parse(&a.chart)
+        .ok_or_else(|| anyhow!("--chart takes {}, not {:?}", ChartType::ALL.map(ChartType::key).join(", "), a.chart))?;
+    let method = match a.method.to_ascii_lowercase().as_str() {
+        "auto" => ControlSigma::Auto,
+        "rbar" => ControlSigma::Rbar,
+        "sbar" => ControlSigma::Sbar,
+        "pooled" => ControlSigma::Pooled,
+        "mr" => ControlSigma::MovingRange,
+        "median-mr" => ControlSigma::MedianRange,
+        "mssd" => ControlSigma::Mssd,
+        other => bail!("--method takes auto, rbar, sbar, pooled, mr, median-mr or mssd, not {other:?}"),
+    };
+    Ok(analysis::ControlChartSpec {
+        options: ControlOptions {
+            chart,
+            mean: a.mean,
+            sigma: a.sigma,
+            method,
+            unbias: !a.raw,
+            range_length: a.mr_length,
+            average_length: a.average_length,
+            weight: a.weight,
+            target: a.target,
+            h: a.h,
+            slack: a.slack,
+            fir: a.fir,
+            reset: a.reset,
+            tests: analysis::parse_control_tests(&a.tests).map_err(anyhow::Error::msg)?,
+        },
+        subgroup: a.subgroup,
+        last_column: a.subgroup_column,
+        graph,
+    })
+}
+
+/// The added tables of the one-way and two-way ANOVA.
+fn anova_extras(args: AnovaExtraArgs) -> analysis::AnovaExtras {
+    let on = [args.levene, args.levene_squared, args.brown_forsythe];
+    analysis::AnovaExtras {
+        variance_tests: analysis::EqualVarianceTest::ALL
+            .into_iter()
+            .zip(on)
+            .filter_map(|(t, on)| on.then_some(t))
+            .collect(),
+        variance_alpha: args.variance_alpha,
+        effect_size: args.effect_size,
+        power_actual: args.power,
+        power_sizes: args.power_sizes,
+        power_alpha: args.power_alpha,
+    }
+}
+
 /// The tools that read factor columns have no X column to limit; say so before running instead of failing in
 /// the tool.
 fn no_x_range(target: &TargetArgs, tool: &str) -> Result<()> {
@@ -2149,6 +2771,24 @@ fn no_x_range(target: &TargetArgs, tool: &str) -> Result<()> {
         bail!("{tool} has no X column to limit, so --x-range cannot be used with it; choose rows with --rows");
     }
     Ok(())
+}
+
+/// The comparisons of a rank test as the command line gives them; `other` is a second kind of comparison (Nemenyi)
+/// that also uses `--comparison-alpha`.
+fn rank_comparisons(args: &DunnArgs, other: bool) -> Result<analysis::RankComparisons> {
+    if args.comparison_alpha.is_some() && !args.dunn && !other {
+        bail!("--comparison-alpha is the level of the pairwise comparisons; ask for them with --dunn");
+    }
+    let default = analysis::RankComparisons::default();
+    Ok(analysis::RankComparisons {
+        dunn: args.dunn,
+        adjust: match args.adjust {
+            None | Some(AdjustArg::Bonferroni) => analysis::PAdjust::Bonferroni,
+            Some(AdjustArg::Holm) => analysis::PAdjust::Holm,
+            Some(AdjustArg::None) => analysis::PAdjust::None,
+        },
+        alpha: args.comparison_alpha.unwrap_or(default.alpha),
+    })
 }
 
 /// Sorting and filtering work on all rows and columns of a sheet; refuse the options that choose
@@ -2166,23 +2806,30 @@ fn whole_sheet_only(target: &TargetArgs, tool: &str) -> Result<()> {
     }
 }
 
-/// The power tool's request (`analyze power`) and where `--export` writes the table. Needs no data.
-pub fn power_spec(a: AnalyzeTool) -> Result<(analysis::PowerSpec, Option<PathBuf>)> {
+/// The power tool's request (`analyze power`). Needs no data.
+pub fn power_spec(a: AnalyzeTool) -> Result<analysis::PowerSpec> {
     let AnalyzeTool::Power(tool::Power {
         test,
         sizes,
         powers,
         mean1,
         mean2,
+        alternatives,
         sd,
         levels,
         css,
         alpha,
         one_sided,
+        side,
         ratio,
         pooled,
+        unpooled,
         exact,
-        export,
+        variance_method,
+        exposure,
+        curve,
+        export: _,
+        save: _,
     }) = a
     else {
         unreachable!("called for the power tool only");
@@ -2190,7 +2837,20 @@ pub fn power_spec(a: AnalyzeTool) -> Result<(analysis::PowerSpec, Option<PathBuf
     if sizes.is_empty() == powers.is_empty() {
         bail!("give either --sizes (to find powers) or --powers (to find sample sizes)");
     }
-    let spec = analysis::PowerSpec {
+    if (pooled || unpooled) && test != PowerTestArg::TwoProportions {
+        bail!("--{} is for the two-proportion test", if pooled { "pooled" } else { "unpooled" });
+    }
+    if variance_method != VarianceMethodArg::Both && test != PowerTestArg::TwoVariances {
+        bail!("--variance-method is for the two-variance test");
+    }
+    let exposure = match exposure[..] {
+        [] => (1.0, 1.0),
+        [t] if test == PowerTestArg::TwoPoissonRates => (t, t),
+        [t] => (t, 1.0),
+        [t1, t2] => (t1, t2),
+        _ => bail!("--exposure takes one value, or two for two groups"),
+    };
+    Ok(analysis::PowerSpec {
         kind: match test {
             PowerTestArg::OneSample => analysis::PowerKind::OneSampleT,
             PowerTestArg::TwoSample => analysis::PowerKind::TwoSampleT,
@@ -2200,6 +2860,8 @@ pub fn power_spec(a: AnalyzeTool) -> Result<(analysis::PowerSpec, Option<PathBuf
             PowerTestArg::TwoProportions => analysis::PowerKind::TwoProportions,
             PowerTestArg::OneVariance => analysis::PowerKind::OneVariance,
             PowerTestArg::TwoVariances => analysis::PowerKind::TwoVariances,
+            PowerTestArg::OnePoissonRate => analysis::PowerKind::OnePoissonRate,
+            PowerTestArg::TwoPoissonRates => analysis::PowerKind::TwoPoissonRates,
         },
         goal: if sizes.is_empty() {
             analysis::PowerGoal::SampleSize(powers)
@@ -2207,17 +2869,78 @@ pub fn power_spec(a: AnalyzeTool) -> Result<(analysis::PowerSpec, Option<PathBuf
             analysis::PowerGoal::Power(sizes)
         },
         alpha,
-        two_sided: !one_sided,
+        two_sided: !one_sided && side.is_none(),
         mean1,
         mean2,
         sd,
         levels,
         css,
         ratio,
-        pooled,
+        pooled: !unpooled,
         exact,
+        alternatives,
+        side: side.map(|s| match s {
+            PowerSideArg::Greater => analysis::PowerSide::Greater,
+            PowerSideArg::Less => analysis::PowerSide::Less,
+        }),
+        levene: variance_method != VarianceMethodArg::F,
+        f_test: variance_method != VarianceMethodArg::Levene,
+        exposure,
+        curve,
+    })
+}
+
+/// The request of `analyze estimation-size`. Needs no data.
+pub fn estimation_spec(a: AnalyzeTool) -> Result<analysis::EstimationSpec> {
+    let AnalyzeTool::EstimationSize(tool::EstimationSize {
+        parameter,
+        value,
+        margins,
+        sizes,
+        level,
+        interval,
+        sd_known,
+        exposure,
+        export: _,
+        save: _,
+    }) = a
+    else {
+        unreachable!("called for the estimation tool only");
     };
-    Ok((spec, export))
+    if sizes.is_empty() == margins.is_empty() {
+        bail!("give either --margins (to find sample sizes) or --sizes (to find margins of error)");
+    }
+    if sd_known && parameter != EstimatedParameterArg::Mean {
+        bail!("--sd-known is for the mean");
+    }
+    if exposure != 1.0 && parameter != EstimatedParameterArg::PoissonRate {
+        bail!("--exposure is for a Poisson rate");
+    }
+    Ok(analysis::EstimationSpec {
+        plan: EstimationPlan {
+            parameter: match parameter {
+                EstimatedParameterArg::Mean => EstimatedParameter::Mean { sd_known },
+                EstimatedParameterArg::Sd => EstimatedParameter::StandardDeviation,
+                EstimatedParameterArg::Variance => EstimatedParameter::Variance,
+                EstimatedParameterArg::Proportion => EstimatedParameter::Proportion,
+                EstimatedParameterArg::PoissonRate => EstimatedParameter::PoissonRate,
+                EstimatedParameterArg::PoissonMean => EstimatedParameter::PoissonMean,
+            },
+            value,
+            level: level / 100.0,
+            side: match interval {
+                EstimationSideArg::TwoSided => IntervalSide::TwoSided,
+                EstimationSideArg::LowerBound => IntervalSide::LowerBound,
+                EstimationSideArg::UpperBound => IntervalSide::UpperBound,
+            },
+            exposure,
+        },
+        goal: if sizes.is_empty() {
+            analysis::EstimationGoal::SampleSizes(margins)
+        } else {
+            analysis::EstimationGoal::Margins(sizes)
+        },
+    })
 }
 
 /// The operator of `math` and `subtract-ref`.

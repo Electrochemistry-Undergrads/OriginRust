@@ -32,6 +32,17 @@ On Windows use Git Bash, and `python` where `python3` does not start.
 A new integration test is a file in `crates/X/tests/it/` with a `mod NAME;` line in `main.rs` there. Only a test that changes
 environment variables or the current folder goes into `crates/X/tests/` itself.
 
+## Who does what
+
+For a task given to subagents. A small change needs none: do it yourself, then step 2.
+
+1. **One builder** (a small, quick model) writes the change and a test for it, and runs `check.py` and `check.py test NAME` itself. No separate
+   tester: GitHub runs all tests before a merge.
+2. **One reviewer** (a middle model) reads only the brief and the diff, and checks above all that the test fails without the change. Take the
+   strongest model instead, not as well, for calculations and statistics, file formats and saving, undo, security, or a change across several crates.
+3. Problems go back to the same builder as a short list. After two failed rounds the strongest model takes over.
+4. The main agent commits, then `check.py push` and `check.py wait` (see Merge). Subagents never push.
+
 ## Read little
 
 - Search first (`grep -n 'fn name'`), then read that range. Never open these whole: `crates/app/src/app.rs` and

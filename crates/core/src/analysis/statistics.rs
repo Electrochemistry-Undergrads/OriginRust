@@ -782,6 +782,10 @@ fn anova(spec: &AnovaSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError
     Ok(out)
 }
 
+/// The note in place of the grouping letters table when the means comparison is Dunnett's (control group only).
+pub(super) const GROUPING_LETTERS_DUNNETT: &str =
+    "Grouping letters need all pairs of means; Dunnett compares with the control only.";
+
 /// The report with one error mean square for all groups: the ANOVA table and the chosen means comparison.
 fn pooled_anova(spec: &AnovaSpec, inputs: &[Input<'_>], r: &calc::Anova, units: &str) -> Result<Output, AnalysisError> {
     let mut on_sheet = group_columns(inputs, &r.groups, units);
@@ -869,6 +873,25 @@ fn pooled_anova(spec: &AnovaSpec, inputs: &[Input<'_>], r: &calc::Anova, units: 
         }
         for c in &comparisons {
             notes.push(pair_note(inputs, c));
+        }
+        if spec.extras.letters {
+            if method == MeansComparison::Dunnett {
+                notes.push(GROUPING_LETTERS_DUNNETT.to_string());
+            } else {
+                let names: Vec<String> = inputs.iter().map(|i| i.name.clone()).collect();
+                let means: Vec<f64> = r.groups.iter().map(|g| g.mean).collect();
+                super::anova_extras::add_letters(
+                    "Grouping Letters",
+                    &names,
+                    &means,
+                    units,
+                    &comparisons,
+                    method.label(),
+                    spec.alpha,
+                    &mut on_sheet,
+                    &mut notes,
+                );
+            }
         }
     }
     Ok(Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs })
@@ -1434,6 +1457,8 @@ pub(super) fn two_way_anova(
         let mut label = Vec::new();
         let mut all = Vec::new();
         let mut sets = Vec::new();
+        // The grouping letters of each set: its name, group names, means and comparisons (T833).
+        let mut letter_sets: Vec<(String, Vec<String>, Vec<f64>, Vec<calc::Comparison>)> = Vec::new();
         // The numbers of each group of a factor: those whose index (by `key`) is the group's.
         let groups_of = |names: &[String], key: &dyn Fn(usize) -> usize| -> Vec<crate::compplot::ComparisonGroup> {
             names
@@ -1445,24 +1470,32 @@ pub(super) fn two_way_anova(
                 })
                 .collect()
         };
-        let mut add = |names: &[String], factor: &str, list: Vec<calc::Comparison>, key: &dyn Fn(usize) -> usize| {
+        let mut add = |names: &[String],
+                       means: Vec<f64>,
+                       factor: &str,
+                       list: Vec<calc::Comparison>,
+                       key: &dyn Fn(usize) -> usize| {
             sets.push(crate::compplot::ComparisonSet {
                 name: factor.to_string(),
                 groups: groups_of(names, key),
                 pairs: list.iter().map(|c| (c.i, c.j)).collect(),
                 first_row: all.len(),
             });
+            if !list.is_empty() {
+                letter_sets.push((factor.to_string(), names.to_vec(), means, list.clone()));
+            }
             for c in list {
                 label.push(format!("{factor}: {} - {}", names[c.j], names[c.i]));
                 all.push(c);
             }
         };
-        add(&levels_a, &name_a, r.compare_a(method, spec.alpha), &|k| a[k]);
-        add(&levels_b, &name_b, r.compare_b(method, spec.alpha), &|k| b[k]);
+        let means_of = |stats: &[calc::SampleStats]| -> Vec<f64> { stats.iter().map(|s| s.mean).collect() };
+        add(&levels_a, means_of(&r.levels_a), &name_a, r.compare_a(method, spec.alpha), &|k| a[k]);
+        add(&levels_b, means_of(&r.levels_b), &name_b, r.compare_b(method, spec.alpha), &|k| b[k]);
         if spec.interaction {
             let cells: Vec<String> = (0..r.cells.len()).map(cell_name).collect();
             let nb = levels_b.len();
-            add(&cells, &name_ab, r.compare_cells(method, spec.alpha), &|k| a[k] * nb + b[k]);
+            add(&cells, means_of(&r.cells), &name_ab, r.compare_cells(method, spec.alpha), &|k| a[k] * nb + b[k]);
         }
         // Sets keep their places (0: A, 1: B, 2: cells); one whose comparison is empty (cells without numbers) is
         // refused when it is chosen.
@@ -1495,6 +1528,21 @@ pub(super) fn two_way_anova(
                 num(c.p),
                 if c.significant { "significant" } else { "not significant" }
             ));
+        }
+        if spec.extras.letters {
+            for (factor, names, means, list) in &letter_sets {
+                super::anova_extras::add_letters(
+                    &format!("Grouping Letters: {factor}"),
+                    names,
+                    means,
+                    &units,
+                    list,
+                    method.label(),
+                    spec.alpha,
+                    &mut on_sheet,
+                    &mut notes,
+                );
+            }
         }
     }
     let n = r.overall.n as f64;

@@ -211,3 +211,38 @@ fn the_two_way_window_tests_its_cells_and_adds_the_effect_sizes() {
     assert_eq!(of(&h, "Effect Size", "Effect Size").text().unwrap(), ["dose", "site", "dose*site"]);
     assert_eq!(of(&h, "Effect Size", "Partial Eta-squared").numeric().unwrap().len(), 3);
 }
+
+/// The Grouping Letters Table box (T833): on with a means comparison of all pairs, grey for none and for Dunnett.
+#[test]
+fn the_grouping_letters_box_is_grey_for_none_and_for_dunnett() {
+    let mut h = start(vec![trees("anova-letters")]);
+    show_window(&mut h, "Book1 - trees.csv");
+    open(&mut h, "One-Way ANOVA...");
+    assert!(!is_disabled(&h, "Grouping Letters Table"), "Tukey makes the table");
+    pick(&mut h, "Tukey", "Dunnett");
+    assert!(is_disabled(&h, "Grouping Letters Table"), "Dunnett has one control group only");
+    pick(&mut h, "Dunnett", "Tukey");
+    click(&mut h, "Grouping Letters Table");
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "OK runs and closes");
+    // Four groups that do not differ: one letter each, the groups sorted by mean (ash 8.44 first, oak 4.86 last).
+    assert_eq!(of(&h, "Grouping Letters", "Grouping Letters").text().unwrap(), ["ash", "fir", "elm", "oak"]);
+    assert_eq!(of(&h, "Grouping Letters", "Letters").text().unwrap(), ["A", "A", "A", "A"]);
+    close(&of(&h, "Grouping Letters", "Mean"), 0, 8.442857142857143);
+    h.state_mut().doc.undo();
+    assert_eq!(project(&h).workbooks().next().unwrap().sheets.len(), 1);
+}
+
+#[test]
+fn the_two_way_window_makes_a_table_for_each_set_of_means() {
+    let text = "dose,site,y\nlo,x,1\nlo,x,2\nlo,x,2.5\nlo,y,4\nlo,y,5.5\nlo,y,9\nhi,x,3\nhi,x,5\nhi,x,4.1\nhi,y,8\nhi,y,9\nhi,y,2\nhi,y,6.5\n";
+    let mut h = start(vec![csv_file("anova2-letters", "design", text)]);
+    show_window(&mut h, "Book1 - design.csv");
+    open(&mut h, "Two-Way ANOVA...");
+    click(&mut h, "Grouping Letters Table");
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none());
+    assert_eq!(of(&h, "Grouping Letters: dose", "Grouping Letters: dose").text().unwrap().len(), 2);
+    assert_eq!(of(&h, "Grouping Letters: site", "Letters").text().unwrap().len(), 2);
+    assert_eq!(of(&h, "Grouping Letters: dose*site", "Letters").text().unwrap().len(), 4);
+}

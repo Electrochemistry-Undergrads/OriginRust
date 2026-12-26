@@ -2809,6 +2809,7 @@ fn anova_extras(args: AnovaExtraArgs) -> analysis::AnovaExtras {
         power_actual: args.power,
         power_sizes: args.power_sizes,
         power_alpha: args.power_alpha,
+        letters: args.letters,
     }
 }
 

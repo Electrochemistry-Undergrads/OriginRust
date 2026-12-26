@@ -7,12 +7,21 @@ jobs:
   trial:
     runs-on: windows-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        what: ["-p argos-mcp", "-p argos-app live"]
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - run: cargo test -p argos-mcp --no-fail-fast 2>&1 | Tee-Object p.txt | Out-Null; cargo test -p argos-app live --no-fail-fast 2>&1 | Tee-Object -Append p.txt | Out-Null; exit 0
-      - shell: bash
+      - name: compile
+        run: cargo test ${{ matrix.what }} --no-run
+      - name: administrator (PowerShell)
         run: |
-          cargo test -p argos-mcp --no-fail-fast > b.txt 2>&1
-          for f in p b; do iconv -f utf-16 -t utf-8 $f.txt > $f.u 2>/dev/null || cp $f.txt $f.u; echo "BENCH $f $(grep -c '^test .*ok$' $f.u) ok, $(grep -c '^test .*FAILED' $f.u) failed"; grep -E '^test .*(FAILED|hands_what)|^error|panicked' -A3 $f.u | head -40 | sed 's/^/BENCH /'; done
+          New-Item probe.txt | Out-Null; "owner of a new file: $((Get-Acl probe.txt).Owner)"
+          cargo test ${{ matrix.what }} --no-fail-fast
+      - name: Git Bash
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: cargo test ${{ matrix.what }} --no-fail-fast

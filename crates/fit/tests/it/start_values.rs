@@ -90,17 +90,116 @@ fn limit(c: &Case) -> f64 {
     if c.name == "ExpGro3" { 1.1 } else { 1.001 }
 }
 
+/// Functions that have no starting values from the data, so no case here, and why. Where the user knows a concentration or
+/// a constant, the page asks for it to be typed and held, and the rest start at 1 (`documented.rs`, `init_for`).
+const NO_GUESS: &[(&str, &[&str])] = &[
+    (
+        "a concentration of an inhibitor, an activator, a substrate or a ligand that the user knows: the page asks\
+         for it to be typed and held. No guess from the data is written for these families yet (their Vmax and Km\
+         start at 1).",
+        &[
+            "AllostericModulator",
+            "AllostericShift",
+            "AllostericShiftLog",
+            "CompetitiveBinding",
+            "CompetitiveInhibition",
+            "CompetitiveInhibition2",
+            "CompetitivePartial",
+            "CompetitivePartial2",
+            "CompetitiveFull2",
+            "GaddumSchildShift",
+            "GaddumSchildShiftLog",
+            "MixedFull",
+            "MixedFull2",
+            "MixedInhibition",
+            "MixedInhibition2",
+            "MixedPartial",
+            "MixedPartial2",
+            "Mixed",
+            "Mixed2",
+            "NoncompetitiveFull2",
+            "NoncompetitiveInhibition",
+            "NoncompetitiveInhibition2",
+            "NoncompetitivePartial",
+            "NoncompetitivePartial2",
+            "Nonessencial",
+            "Nonessencial2",
+            "UncompetitiveFull2",
+            "UncompetitiveInhibition",
+            "UncompetitiveInhibition2",
+            "UncompetitivePartial",
+            "UncompetitivePartial2",
+            "Catalytic",
+            "Catalytic2",
+            "Specific",
+            "Specific2",
+            "TightInhib",
+            "OperationalDepletion",
+            "OperationalDepletionLog",
+            "OneSiteAlloModShift",
+        ],
+    ),
+    (
+        "a concentration of the ligand, the total binding or the volume of the experiment (Hotnm, Hot, SpAct, KdnM,\
+         V, H1, H2) that the user knows and types. No guess from the data is written for the Kd yet.",
+        &["Assoc1conc", "AssocThenDissoc", "OneSiteLigandDepletion", "OneSiteTotalDepletion", "TwoSiteCompFitKi"],
+    ),
+    (
+        "a second substrate or a second concentration of a bi-substrate reaction, which the user types and holds.\
+         No guess from the data is written yet.",
+        &[
+            "OrderedBiBiSequential",
+            "OrderedBiBiSequential2",
+            "PingPongBiBiSequential",
+            "PingPongBiBiSequential2",
+            "RandomBiBiSequential",
+            "RandomBiBiSequential2",
+            "SubstrateActivationOrdered",
+            "SubstrateActivationRandom",
+        ],
+    ),
+    (
+        "the gas constant and the temperature of the formula (1.98 and 298 K on the sample curve of the page), and\
+         the energy of the transition. No guess from the data is written yet.",
+        &["ChemDena", "ThermDena"],
+    ),
+    (
+        "a guess exists (the levels, the half point and the slope), but on this sample the fit from it stops 4 % above the\
+         smallest sum of squares at the iteration limit: the asymmetry s is flat in the data (the smallest sum of squares\
+         is at s near 15). Left for T780B.",
+        &["LogisticRichard5"],
+    ),
+    (
+        "no guess from the data written yet: a plateau, a second delay or a second phase in the data.",
+        &[
+            "BellPlateau",
+            "PlateauShaped",
+            "BiphasicConcentration",
+            "TwoSiteTotal",
+            "ExpAssoc2",
+            "ExpAssocDelay2",
+            "ExpGrow3Dec2",
+            "SquareWave",
+            "SquareWaveMod",
+        ],
+    ),
+];
+
+fn no_guess(name: &str) -> bool {
+    NO_GUESS.iter().any(|(_, names)| names.contains(&name))
+}
+
 #[test]
 fn every_function_reaches_the_smallest_sum_of_squares() {
-    // The functions of T780 came from another branch and have no cases here yet (left in the brief of T780); their values
-    // are tested in `documented_functions.rs`, and the fits of those with a guess in `library_fits.rs`.
-    let later: Vec<serde_json::Value> =
-        serde_json::from_str(include_str!("../../data/documented_functions.json")).expect("a list of functions");
-    // Older entries of the table that had no working formula before T780.
-    let mended = ["ExpGrow3Dec2", "FraserSuzuki", "Giddings", "PearsonIV", "SquareWave", "SquareWaveMod"];
-    let later = |name: &str| mended.contains(&name) || later.iter().any(|f| f["name"] == name);
-    for i in library::list().iter().filter(|i| i.name != "Poly" && !later(&i.name)) {
+    // A function with starting values from the data has a case (its curve, its X range and the reference of scipy in
+    // `fixtures/start_values.rs`). The others are listed in `NO_GUESS` with the reason.
+    for i in library::list().iter().filter(|i| i.name != "Poly" && !no_guess(&i.name)) {
         assert!(CASES.iter().any(|c| c.name == i.name), "{} has no case", i.name);
+    }
+    for (_, names) in NO_GUESS {
+        for name in *names {
+            assert!(!CASES.iter().any(|c| c.name == *name), "{name} has a case and is listed in NO_GUESS");
+        }
     }
     all_reach(&CASES.iter().map(|c| (c, NONE)).collect::<Vec<_>>());
 }

@@ -374,6 +374,32 @@ fn rise(x: &[f64], y: &[f64]) -> (f64, f64) {
 
 /// Starting values from the data. Values for quantities the user knows and holds (concentrations, a ratio, the percent
 /// `F`) are only there so that the others start in the right place.
+/// Sum of squared residuals of `model` on the data.
+fn sum_squares(x: &[f64], y: &[f64], model: impl Fn(f64) -> f64) -> f64 {
+    x.iter().zip(y).map(|(x, y)| (model(*x) - y).powi(2)).sum()
+}
+
+/// The two Vmax of `x / (Km1 + x)` plus `x / (Km2 + x)` by least squares, for two given Km; `None` when they cannot be
+/// solved or one is negative.
+fn two_michaelis_vmax(x: &[f64], y: &[f64], ka: f64, kb: f64) -> Option<(f64, f64)> {
+    let (mut aa, mut ab, mut bb, mut ay, mut by) = (0.0, 0.0, 0.0, 0.0, 0.0);
+    for (x, y) in x.iter().zip(y) {
+        let (c1, c2) = (x / (ka + x), x / (kb + x));
+        aa += c1 * c1;
+        ab += c1 * c2;
+        bb += c2 * c2;
+        ay += c1 * y;
+        by += c2 * y;
+    }
+    let det = aa * bb - ab * ab;
+    if !(det.abs() > 1e-12 * aa * bb) {
+        return None;
+    }
+    let v1 = (ay * bb - by * ab) / det;
+    let v2 = (aa * by - ab * ay) / det;
+    (v1 >= 0.0 && v2 >= 0.0).then_some((v1, v2))
+}
+
 pub(super) fn init_for(name: &str) -> Option<InitFn> {
     let f: InitFn = match name {
         "DoseResp5P" => Arc::new(|x, y| {
@@ -553,8 +579,22 @@ pub(super) fn init_for(name: &str) -> Option<InitFn> {
             vec![a1 + k1 * x0, k1, x0, k2, (x[n - 1] - x[0]) / 20.0]
         }),
         "Isoenzyme" => Arc::new(|x, y| {
+            // Two Michaelis terms: for each pair of Km on a grid the two Vmax are solved by least squares, the best pair wins.
             let (v, k) = hyperbola_guess(x, y);
-            vec![0.5 * v, 0.5 * v, 0.4 * k, 2.5 * k]
+            let mut best = (f64::INFINITY, vec![0.5 * v, 0.5 * v, 0.4 * k, 2.5 * k]);
+            for a in [0.1, 0.25, 0.5, 1.0, 2.5, 4.0, 10.0] {
+                for b in [0.1, 0.25, 0.5, 1.0, 2.5, 4.0, 10.0] {
+                    let (ka, kb) = (a * k, b * k);
+                    if let Some((v1, v2)) = two_michaelis_vmax(x, y, ka, kb) {
+                        let p = [v1, v2, ka, kb];
+                        let q = sum_squares(x, y, |x| p[0] * x / (p[2] + x) + p[1] * x / (p[3] + x));
+                        if q < best.0 {
+                            best = (q, p.to_vec());
+                        }
+                    }
+                }
+            }
+            best.1
         }),
         // One curve gives Vmax and Km only with Ki and the inhibitor concentration held; both start at 1.
         "CompetitiveFull" => Arc::new(|x, y| {

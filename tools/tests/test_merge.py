@@ -61,6 +61,31 @@ class Merge(unittest.TestCase):
         run(self.work, "branch", "claude/x", "main")
         return self.commit("claude/x", "crates/b.rs", "2\n")
 
+    def test_an_agent_pushes_github_merges_and_the_agent_gets_one_line(self):
+        check = merge.check
+        self.branch()
+        run(self.work, "checkout", "-q", "-b", "task", "claude/x")
+        (self.work / "crates/new.rs").write_text("5\n")
+        out = io.StringIO()
+        with mock.patch.object(check, "ROOT", self.work), contextlib.redirect_stdout(out):
+            with self.assertRaises(SystemExit):
+                check.push()  # not committed
+            run(self.work, "add", "-A")
+            run(self.work, "commit", "-qm", "feat: new")
+            self.commit("main", "crates/c.rs", "3\n")
+            run(self.work, "checkout", "-q", "task")
+            self.assertEqual((check.push(), check.send()), (0, 0))
+            sha = run(self.work, "rev-parse", "HEAD")
+            self.assertEqual(run(self.origin, "rev-parse", "claude/task"), sha)
+            self.assertIn(check.MARK, run(self.work, "log", "-1", "--format=%B"))
+            self.assertEqual(run(self.work, "show", "HEAD:crates/c.rs"), "3", "main is merged in first")
+            merge.merge("claude/task", sha, sha, 1, MAIN, None)
+            self.assertEqual(check.wait(0.01), 0)
+            merge.say("claude/task", sha, "failed: tests on GitHub\nleft: 1")
+            self.assertEqual(check.wait(0.01), 1)
+        self.assertIn(f"ok   merged: {sha}", out.getvalue())
+        self.assertTrue(out.getvalue().endswith("left: 1\n"))
+
     def test_main_becomes_exactly_the_tested_commit(self):
         sha = self.branch()
         self.assertEqual(self.job(sha), (True, f"merged: {sha}"))

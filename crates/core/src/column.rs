@@ -716,6 +716,16 @@ pub fn default_short_name(index: usize) -> String {
     String::from_utf8(out).expect("ASCII letters")
 }
 
+/// The place of a name in the sequence of [`default_short_name`], in any case; `None` for a name that is not in it (or
+/// too far on to count).
+pub(crate) fn default_short_name_index(name: &str) -> Option<usize> {
+    let place = name.bytes().try_fold(0usize, |n, b| {
+        let letter = b.is_ascii_alphabetic().then(|| b.to_ascii_uppercase() - b'A')?;
+        n.checked_mul(26)?.checked_add(usize::from(letter) + 1)
+    })?;
+    place.checked_sub(1)
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

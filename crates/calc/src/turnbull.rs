@@ -124,19 +124,27 @@ fn standard_errors(
     for j in 0..m {
         prefix[j + 1] = prefix[j] + s[j];
     }
-    let mut d = vec![0.0; q];
+    // The derivative of a row's `P(row)` in the free probabilities is 1 for those it covers, or, when it covers the last
+    // kept interval, -1 for those before it: the same value on one run `from..to`. A row therefore adds
+    // `w / P(row)^2` to a square block of the matrix; the blocks are noted at `[from][to - 1]` and summed afterwards,
+    // so that the cost does not grow with the rows times the square of the intervals.
+    let place = |end: usize| kept[..q].partition_point(|&j| j < end);
     for (&(lo, hi), w) in cover.iter().zip(weights) {
         let p = prefix[hi] - prefix[lo];
         let covers_last = last.is_some_and(|l| lo <= l && l < hi);
-        for (i, &j) in kept.iter().take(q).enumerate() {
-            d[i] = f64::from(u8::from(lo <= j && j < hi)) - f64::from(u8::from(covers_last));
+        let (from, to) = if covers_last { (0, place(lo)) } else { (place(lo), place(hi)) };
+        if from < to {
+            info[from][to - 1] += w / (p * p);
         }
-        let f = w / (p * p);
-        for a in 0..q {
-            if d[a] != 0.0 {
-                for b in a..q {
-                    info[a][b] += f * d[a] * d[b];
-                }
+    }
+    for a in 0..q {
+        for b in (a + 1..q).rev() {
+            info[a][b - 1] += info[a][b];
+        }
+        if a > 0 {
+            let (above, row) = info.split_at_mut(a);
+            for (v, u) in row[0][a..].iter_mut().zip(&above[a - 1][a..]) {
+                *v += u;
             }
         }
     }

@@ -2799,7 +2799,8 @@ pub fn apply_op(project: &mut Project, graph: WindowId, op: GraphOp, resolved: O
 
 /// Update Legend for custom legend text: keeps every line that refers to a plot that still
 /// exists (or to none), drops the lines that refer only to plots that are gone, and appends the
-/// automatic line of each plot that no kept line mentions. `auto` is the automatic text.
+/// automatic line of each plot that no kept line mentions. `auto` is the automatic text, `ids` name the plots
+/// that exist: split violins share their lines, so not every one is in `auto`.
 fn update_legend_text(custom: &str, auto: &str, ids: &[String]) -> String {
     let mut kept: Vec<&str> = Vec::new();
     let mut mentioned: Vec<&str> = Vec::new();

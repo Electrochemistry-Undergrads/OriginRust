@@ -25,6 +25,8 @@ mod merge;
 mod simulate;
 mod simulate_surface;
 
+// Only its Cargo features matter, see crates/features.
+use argos_features as _;
 use argos_ops::args;
 use clap::{ArgMatches, CommandFactory, FromArgMatches, parser::ValueSource};
 use std::process::ExitCode;

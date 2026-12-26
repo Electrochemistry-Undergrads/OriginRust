@@ -56,5 +56,6 @@ windows-sys = { version = "0.61", features = [
 image = { version = "0.25", default-features = false, features = ["tiff"] }
 libc = { version = "0.2", features = ["extra_traits"] }
 
-[lints]
-workspace = true
+# There is no code here: every dependency is "unused".
+[lints.cargo]
+unused_dependencies = "allow"

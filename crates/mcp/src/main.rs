@@ -1,5 +1,7 @@
 //! `argos-mcp`: the MCP server. Protocol messages go to stdout, one per line; logs go to stderr.
 
+// Only its Cargo features matter, see crates/features.
+use argos_features as _;
 use argos_mcp::Server;
 use argos_mcp::link::frame::{self, Line, REQUEST_CAP};
 use argos_mcp::proxy::{self, ProxyConfig};

@@ -2636,6 +2636,15 @@ pub struct HistogramStyle {
     /// The gap between two bars in percent of a bin; without one they touch.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gap_pct: Option<f64>,
+    /// What the height of a bar stands for (T806).
+    #[serde(default, skip_serializing_if = "crate::distribution_look::HistHeight::is_default")]
+    pub height: crate::distribution_look::HistHeight,
+    /// The number of bins (Origin's "By Intervals"); it goes before `bin_size`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bins: Option<u32>,
+    /// The scale the bins are equal on.
+    #[serde(default, skip_serializing_if = "crate::distribution_look::HistScale::is_default")]
+    pub scale: crate::distribution_look::HistScale,
 }
 
 impl HistogramStyle {

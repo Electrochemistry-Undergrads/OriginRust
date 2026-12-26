@@ -3489,8 +3489,8 @@ Argos copies this in `template.rs`: `from_red` for Column, `themed` for the stac
 
 Measured through COM (`plot:=219` with the HIST template, `plot:=206` with BOX; `plotxy iy:=[Book]Sheet1!1:3`: the range without parentheses makes each column a box, with parentheses the first column is X and the boxes are grouped by its values). PNGs in `re-workspace/scratch/T12/`.
 
-- **Histogram.** The bins are those of the Frequency Counts tool (`argos_calc::freq`, size by the 1.75 ln n rule, edges at multiples of the size): data 40.7 to 69 (12 values) gave bins of 7 from 35 to 70, data 13.9 to 73.2 (100 values) bins of 10 from 10 to 80, data 38.7 to 63.7 (7 values) bins of 9 from 36 to 72, each time with the X axis exactly from the first to the last edge and the Y axis from 0 (to 4.5 for a highest bin of 4, to 50 for 43). The bars touch. The Y title is "Count", the X title the column's. The first colour is red; Origin hatches the bars and outlines them in that colour. Argos outlines the bars in the colour and leaves them unfilled, as it has no pattern fills. `Plot::hist` (bin size, first edge, end) overrides the automatic bins.
-- **Box chart.** One box per Y column, at 1, 2, 3, ... with the column names as tick labels and no X title; colours red, green, blue (the Box template, 14.14). Box from the 25th to the 75th percentile by the Hazen rule of the statistics tools (`quantile_origin`), median line across the full box, whiskers to the furthest values within 1.5 times the box height (caps 0.1 of the box spacing wide), a cross at each whisker end, the other values as crosses (outliers), the mean as a small open square; box width 0.8 of the spacing; 0.5 pt lines. Checked: 2..13 gave a box from 4.5 to 10.5, median 7.5, whiskers 2 and 13; a column with 30 among values 4 to 8 gave the outlier 30 and whiskers 4 and 8.
+- **Histogram.** The bins are those of the Frequency Counts tool (`argos_calc::freq`, size by the 1.75 ln n rule, edges at multiples of the size): data 40.7 to 69 (12 values) gave bins of 7 from 35 to 70, data 13.9 to 73.2 (100 values) bins of 10 from 10 to 80, data 38.7 to 63.7 (7 values) bins of 9 from 36 to 72, each time with the X axis exactly from the first to the last edge and the Y axis from 0 (to 4.5 for a highest bin of 4, to 50 for 43). The bars touch. The Y title is "Count", the X title the column's. The first colour is red; Origin hatches the bars and outlines them in that colour. Argos outlines the bars in the colour and leaves them unfilled, as it has no pattern fills. `Plot::hist` (bin size or number, first edge, end) overrides the automatic bins; data height, logarithmic bins and the curves are 14.37.
+- **Box chart.** One box per Y column, at 1, 2, 3, ... with the column names as tick labels and no X title; colours red, green, blue (the Box template, 14.14). Box from the 25th to the 75th percentile by the quartile rule of the statistics tools (`quantile_origin`), median line across the full box, whiskers to the furthest values within 1.5 times the box height (caps 0.1 of the box spacing wide), a cross at each whisker end, the other values as crosses (outliers), the mean as a small open square; box width 0.8 of the spacing; 0.5 pt lines. Checked: 2..13 gave a box from 4.5 to 10.5, median 7.5, whiskers 2 and 13; a column with 30 among values 4 to 8 gave the outlier 30 and whiskers 4 and 8.
 - The ranges, shapes, percentile symbols, connect lines and bars that can be chosen for a box chart: 14.36 (T783).
 - **Not done:** grouped box charts and the data points beside the box need the Group and Subject designations and categorical columns of T10 (`worksheet-ops`); a worksheet with a grouping column is plotted today as one box per Y column only. The Y axis of the box chart follows the automatic rule of T20 (Origin: -5 to 40 for data 1 to 30; Argos -2 to 32); the Y limit of a histogram from 4 is 4.5 as in Origin.
 - `.opj`: both are written as plain columns of their data and the save warns.
@@ -4139,7 +4139,7 @@ Origin's documented facts (documentation only, **not measured**; no Origin was a
 - Columns: the bar is the mean of the rows of the category (and subgroup); a category with no rows in a subgroup has no
   bar. The error bar is None by default, or the SD (n-1) or the SE of those rows (a single row has none); Plot Details >
   Error Bar sets it for every plot of the layer, one undo step. Bars side by side come from the layer's gap and overlap.
-- Boxes: the existing box statistics (Hazen quartiles, 1.5 IQR whiskers, outliers, mean) of the rows of the category and
+- Boxes: the existing box statistics (`quantile_origin` quartiles, 1.5 IQR whiskers, outliers, mean) of the rows of the category and
   subgroup. S subgroups share the 0.8 box band, each box 0.8/S wide; one subgroup keeps the plain box width. The Y range
   covers whiskers, outliers and error bar ends. No significance brackets on grouped boxes.
 - Tests: `crates/core/src/template.rs`, `crates/core/src/indexed.rs`, `crates/plot/src/grouped_tests.rs` (goldens
@@ -4277,8 +4277,8 @@ was the source, and Origin 2016 has no such plot, so nothing here is measured.
   out). Each level's values go to a column of a new workbook `GroupedHist<n>` whose long name is the
   level (so the legend names the groups). Overlay is the Histogram graph of those columns in one layer;
   Separate Layers is their Stacked Histograms graph. The bins are shared (the usual rule for all the
-  values together). One undo step ("Grouped Histogram"). Separate Graphs, panels, pages, distribution
-  curves and data height are not built.
+  values together). One undo step ("Grouped Histogram"). Separate Graphs, panels and pages are not built; data
+  height and distribution curves are set afterwards in Plot Details (14.37).
 
 ### 14.32 Sankey diagram (T379, Origin 2020 feature, Argos's look, not measured)
 
@@ -4485,6 +4485,57 @@ chart with the defaults draws as before, on a logarithmic axis too. Sources: [W:
   column label rows, labels of the boxes, Connect Data Points, line styles of the whiskers, caps, median and mean of their
   own, a legend of the parts of a box, the interval plot themes. An imported `.opj` box chart keeps the defaults: the
   places of these settings in the file are not known.
+
+### 14.37 Histogram: Data and Distribution tabs (T806, 2026-12-25; from OriginLab's help, not measured)
+
+Sources: [W: origin-help/pd-dialog-data-tab], [W: origin-help/pd-dialog-distribution-tab],
+[W: quick-help/histogram-relative-frequency]. The bins of a new histogram are still those of 14.15. Code:
+`argos_calc::histogram`, `crates/plot/src/histogram.rs`, `dialogs/details_hist.rs`, `crates/ops/src/plot_hist.rs`.
+
+- **Data Height** (`HistogramStyle::height`): Count (default), Relative Frequency (the count divided by the number
+  of values), Density (relative frequency divided by the bin's width). The Y title is the same words. "The number
+  of values" is every finite value of the plot (on logarithmic bins every value above zero), so a range that leaves
+  values out leaves them in the divisor (Argos's choice). The Y range follows the bars.
+- **Binning Scale Type** (`scale`): Linear, Log10, Log2, Ln. Logarithmic bins are equal in the logarithm; the
+  automatic rule of 14.15 is applied to the logarithms (Argos's choice), a typed Bin Size is a step of the
+  logarithm, Begin and End are data values, values not above zero are left out, and a Density uses the widths in
+  data units. The X axis takes the scale; its automatic limits are the whole powers of the base around the outer
+  edges, without a margin. The scale also goes to the panels that share the X axis (Grouped Histogram, separate
+  layers); changing it drops typed bin sizes.
+- **Binning** (`bin_size`, `bins`, `begin`, `end`): Automatic, Bin Size or Number of Bins (1 to 10000). A number
+  of bins divides the range the automatic bins would cover, or Begin to End. A typed Begin or End is finite, and
+  no histogram has more than 10000 bins: a size or range that would need more draws no bars, the dialog says so
+  and the CLI refuses it (also for a stored graph, of which only an imported one could hold such a size).
+- The values are those of the plot's row range that pass the sheet filter, for the bars, the dialog's estimates
+  and the CLI's check alike.
+- The height and the scale are one for all histograms of a layer; bin settings are each plot's.
+- **Curve Type**: Normal, Lognormal, Weibull, Exponential, Gamma, Laplace, Lorentz, Kernel Smooth, Poisson,
+  Binomial. A curve is not fitted to the bars. Its parameters are estimated from the values and can be typed
+  instead (Auto box per parameter). Origin's help says only that the means coincide and the standard deviation is
+  used; the estimators are Argos's choice except Normal and Lognormal, which keep maximum likelihood (divisor n):
+  Weibull, Gamma and Laplace match the mean and the sample SD (n - 1), Exponential and Poisson the mean, Lorentz
+  takes the median and half the interquartile range (Origin's quartiles: the empirical distribution with
+  averaging), Binomial takes N = the largest value rounded and p = mean / N. For a shape or a count above 100 the
+  Gamma density and the Poisson probability are taken by Loader's deviance form, in which no large terms cancel.
+- **Height of the curve**: density times n w (Count), w (Relative Frequency) or 1 (Density), with w the bin width;
+  on logarithmic bins w is `x ln b` times the step. With a number of bins (and on imported graphs that had one) w
+  is the automatic bin size, as Origin draws it (opj-format spec, box settings), so the curve's area is then not
+  that of the bars. Parametric curves run over the bars' span (Weibull, Gamma and Exponential from zero on);
+  Poisson and Binomial are drawn at whole numbers.
+- **Kernel Smooth**: `argos_calc::kde` (Scott default, Silverman, k x SD, Custom); it reaches Extend percent of the
+  bandwidth past the values, 200 by default (Argos's choice, as the violin).
+- **Fill to Base**: the area under the curve in its colour, 70 % transparent. **Show Parameter Table**: one line per
+  histogram at the top left of the layer, in the curve's colour (Origin puts a table at the top right, where Argos
+  has the legend).
+- CLI and MCP: `--hist-height`, `--hist-bins`, `--hist-bin-size`, `--hist-begin`, `--hist-end`, `--hist-scale`,
+  `--hist-curve`, `--hist-params`, `--hist-bandwidth`, `--hist-extend`, `--hist-fill`, `--hist-table`. Settings that
+  give no bins or no curve are refused with the reason. `--hist-params` may give the first value of a curve with two;
+  the second is then estimated. More values than the curve has are refused with both counts, and a number of trials
+  below the mean (a Binomial p above 1) is named as the reason.
+- `.opj`: as 14.15 (plain columns, the save warns).
+- **Not built:** Scale to Maximum, the curve's line style and fill colour, Bin Worksheet, Hide Bins, and data height
+  and curves in the Grouped Histogram window. **Not measured:** all of the above that is called Argos's choice, and
+  where Origin's Y axis ends when a curve is higher than the bars.
 
 ## 15. Multi-panel graphs (P0, GP-PAN-01)
 

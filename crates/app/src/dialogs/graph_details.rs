@@ -53,6 +53,8 @@ pub enum DetailTab {
     BoxPercentiles,
     BoxOutliers,
     BoxConnect,
+    /// A histogram's Data and Distribution tabs (graphing spec 14.37).
+    HistogramData,
     HistogramCurve,
     /// A hexbin plot's Bins tab (graphing spec 14.24).
     HexBins,
@@ -146,6 +148,7 @@ fn tabs_for(node: Node, graph: &Graph) -> Vec<(DetailTab, &'static str, bool)> {
                 tabs.push((DetailTab::BoxConnect, "Connect Lines", true));
             }
             if plot.kind == PlotKind::Histogram {
+                tabs.push((DetailTab::HistogramData, "Data", true));
                 tabs.push((DetailTab::HistogramCurve, "Distribution", true));
             }
             if plot.kind.is_hexbin() {
@@ -458,6 +461,12 @@ pub fn dialog_body(
                         let plot = &layer.plots[p];
                         let data = plot.x.and_then(|x| super::kde2d::Kde2dData::new(project, x, plot.y));
                         super::kde2d::details_tab(ui, layer, p, data, kde2d_draft);
+                    }
+                    Node::Plot(l, p) if *tab == DetailTab::HistogramData => {
+                        super::details_hist::data_tab(ui, graph, l, p, project);
+                    }
+                    Node::Plot(l, p) if *tab == DetailTab::HistogramCurve => {
+                        super::details_hist::distribution_tab(ui, &mut graph.layers[l], p, project);
                     }
                     Node::Plot(l, p) => plot_tab(ui, *tab, graph, l, p, labels, columns, numeric, node),
                 },
@@ -941,7 +950,8 @@ fn plot_tab_body(
         DetailTab::BoxPercentiles => super::details_box::form_ui(ui, &mut graph.layers[l], p, FormPart::Percentiles),
         DetailTab::BoxOutliers => super::details_box::form_ui(ui, &mut graph.layers[l], p, FormPart::Outliers),
         DetailTab::BoxConnect => super::details_box::form_ui(ui, &mut graph.layers[l], p, FormPart::Connect),
-        DetailTab::HistogramCurve => look::histogram_curve_tab(ui, &mut graph.layers[l].plots[p]),
+        // Drawn by `dialog_body`, which has the project.
+        DetailTab::HistogramData | DetailTab::HistogramCurve => {}
         DetailTab::HexBins => hexbin_tab(ui, &mut graph.layers[l].plots[p].hexbin),
         // Drawn by `dialog_body`, which has the project.
         DetailTab::KernelDensity => {}

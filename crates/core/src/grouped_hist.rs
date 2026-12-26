@@ -78,6 +78,7 @@ impl Project {
                     begin: Some(freq.bin_start),
                     end: Some(end),
                     gap_pct: None,
+                    ..Default::default()
                 };
                 if let Some(g) = self.graph_mut(graph) {
                     for p in g.layers.iter_mut().flat_map(|l| l.plots.iter_mut()) {

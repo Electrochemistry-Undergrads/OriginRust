@@ -158,14 +158,14 @@ formula.
 `movcoef` with a missing value in a window follows the numbers printed on its page: each column's mean and variance are
 of its own values, the mean product of the rows with both, so a result can pass -1.
 
-Numbers printed on the pages are tests in `crates/expr/tests/column_functions.rs` (kurt, skew, confidence, correl and cov
+Numbers printed on the pages are tests in `crates/expr/tests/it/column_functions.rs` (kurt, skew, confidence, correl and cov
 of `i` and `ln i`, the conditional ones, table, index, integrate, sumproduct, movavg, tmovavg, movcoef); the others are
 checked against numpy and scipy.
 
 ### Measured sweep of the functions (T08, 2026-12-22 to 2026-12-24)
 
 3917 column formulas in nine files (`tools/origin-ref/cases/expr_*.json`, fixtures under
-`crates/expr/tests/data/origin/`, test `crates/expr/tests/origin_cases.rs`) compare the functions
+`crates/expr/tests/data/origin/`, test `crates/expr/tests/it/origin_cases.rs`) compare the functions
 above with Origin on ordinary, edge and missing arguments (371 of them are `known` differences). Each is a real column formula (`csetvalue`, the
 F(x) label row; a double quote is passed in with `%(q$)`). Assigning a column in script
 (`col(C) = ...;`) is a different evaluator, which joins text differently. Cases that still differ are marked
@@ -372,7 +372,7 @@ A spreadsheet's MOD becomes `rmod2`, both from an Excel file (import-excel.md) a
 (workbook-model.md): MOD takes fractions and has the sign of the divisor. OriginLab's comparison page lists `mod` for it, which
 is the same only for whole numbers of one sign. A formula typed in Argos keeps `mod` as typed.
 
-Checked: `crates/expr/tests/maths_functions.rs` (the printed numbers, the edges) and `maths_reference.rs` against
+Checked: `crates/expr/tests/it/maths_functions.rs` (the printed numbers, the edges) and `maths_reference.rs` against
 `tools/expr-maths-ref.py` (Python's decimal, fractions and mpmath): decimal, whole-number and number-system functions the
 same number, the others within 4e-16 of their size, `haversinedistance` 2e-15, large `combine` and `combina` 4e-15.
 
@@ -466,7 +466,7 @@ General rules:
   the expansion for large arguments applies **[choice]**.
 - `loglogisticpdf`: `ln(x)` has the logistic distribution with `mu` and `sigma` **[choice]**, as the page gives no formula.
 
-Checked: `crates/expr/tests/dist_functions.rs` (the printed numbers, ranges, tail codes, inverses) and `dist_reference.rs`
+Checked: `crates/expr/tests/it/dist_functions.rs` (the printed numbers, ranges, tail codes, inverses) and `dist_reference.rs`
 against `tools/expr-dist-ref.py` (mpmath with 40 digits, scipy for the studentized range), within 1e-12 of the value; the
 studentized range 1e-9, which is what scipy gives. Near a zero of a function with waves the error is small beside the height
 of the waves. Argos is more accurate than some printed numbers: `landauinv(0.2,1,2)` is 0.69287853 (printed 0.69287867),
@@ -482,7 +482,7 @@ there: complex arguments (`erfi`, `besselj` and the like take them in Origin), t
 
 The rules follow OriginLab's published pages (`https://docs.originlab.com/labtalk/ref/<name>-func/`, December 2026;
 many are newer than Origin 2016) and the examples printed there come out, except where noted
-(`crates/expr/tests/text_date_functions.rs`; weeks, days of the year and `datedif` also against Python's
+(`crates/expr/tests/it/text_date_functions.rs`; weeks, days of the year and `datedif` also against Python's
 `datetime`, `tests/fixtures/calendar.tsv`). Where Origin 2016 was measured (`expr_strings`, `expr_date`), that wins.
 **[choice]** marks what is Argos's.
 
@@ -763,8 +763,8 @@ a numeric worksheet column is stored as a missing cell under the existing column
 Native saves and `.opj.argos` companions retain parameters and their formula links; the `.opj`
 writer still warns that user parameter rows themselves require the companion.
 
-Regressions: `crates/expr/tests/parameter_labels.rs`, `crates/core/tests/parameter_labels.rs`
-and `crates/io/tests/parameter_labels.rs`. These use only generated metadata and cell values.
+Regressions: `crates/expr/tests/it/parameter_labels.rs`, `crates/core/tests/it/parameter_labels.rs`
+and `crates/io/tests/it/parameter_labels.rs`. These use only generated metadata and cell values.
 
 ### Cross-sheet and cross-book columns
 

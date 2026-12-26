@@ -50,14 +50,14 @@ From OriginLab's published help (the newest Origin). Nothing here was run in Ori
 
 ## How it was checked
 
-- `crates/calc/tests/origin_doc_anova.rs`: the numbers of the table above.
-- `crates/calc/tests/anova_variance_reference.rs` (`tools/anova-variance-ref.py`): mpmath with 60 digits, scipy, statsmodels and
+- `crates/calc/tests/it/origin_doc_anova.rs`: the numbers of the table above.
+- `crates/calc/tests/it/anova_variance_reference.rs` (`tools/anova-variance-ref.py`): mpmath with 60 digits, scipy, statsmodels and
   pingouin; the data in eight units and levels, missing values, constant groups, two values per group, equal means.
 - Games-Howell prints 0 for two groups with equal means beside other groups, and keeps a real difference of 0.1 at a level of
   1.7e12. Checked with exact fractions through the command line. The pooled comparisons (Tukey and the others) still can print
   a difference near 1e-13 there, as before this task.
 - The three-way ANOVA now uses the same Levene and power code; its measured Origin numbers (`origin_t81.rs`) pass unchanged.
-- `crates/core/tests/anova_extras.rs`: the sheets, indexed against raw data, masked cells, the plot.
+- `crates/core/tests/it/anova_extras.rs`: the sheets, indexed against raw data, masked cells, the plot.
 - Command line, MCP and window tests (`crates/app/src/app/ui_tests/anova_extras.rs`) and a picture of the window.
 
 ## Not measured in Origin

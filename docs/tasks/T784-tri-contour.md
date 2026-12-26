@@ -47,7 +47,7 @@ From OriginLab's help and its published pictures. Nothing here was checked in a 
 
 ## How it was checked
 
-- `crates/calc/tests/tricontour_reference.rs` against `tools/tricontour-ref.py`, three sets of points (one a million away
+- `crates/calc/tests/it/tricontour_reference.rs` against `tools/tricontour-ref.py`, three sets of points (one a million away
   from zero, one 200 times as wide as high): the same triangles as `scipy.spatial.Delaunay`; values between the points
   as `LinearNDInterpolator` to 1e-12 (1e-9 for the far set); number, places and total length of the lines; the area
   below each level by the closed formula; the same areas inside a ten-cornered outline by shapely.
@@ -62,7 +62,7 @@ From OriginLab's help and its published pictures. Nothing here was checked in a 
   number of sides follows Euler's formula, and the level lines of a plane in a polar layer are straight. Plateaus on a
   level and at the lowest value are filled in the right colour; the middle of a ring stays empty.
 - The golden picture `xyz-contour-scattered` changed on purpose; all others stayed the same.
-- `crates/cli/tests/matrix.rs` and `crates/app/src/app/ui_tests/matrix_window.rs` (the controls are clicked, Undo, Cancel).
+- `crates/cli/tests/it/matrix.rs` and `crates/app/src/app/ui_tests/matrix_window.rs` (the controls are clicked, Undo, Cancel).
 - Pictures of a plain, a triangulated, a bounded and a line contour of 180 points were looked at beside the published
   ones.
 

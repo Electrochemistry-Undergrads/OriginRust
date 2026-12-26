@@ -1,4 +1,4 @@
-"""Base widths of GaussMod peaks with a very sharp rise, for crates/fit/tests/peak_shapes.rs (T800): the distance between
+"""Base widths of GaussMod peaks with a very sharp rise, for crates/fit/tests/it/peak_shapes.rs (T800): the distance between
 the feet of the tangents at the two inflection points, with mpmath. Prints w, t0 and the width for area 3."""
 
 from mpmath import erf, exp, mp, mpf, nstr, pi, sqrt

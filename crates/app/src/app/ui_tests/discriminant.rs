@@ -1,5 +1,5 @@
 //! Statistics > Multivariate Analysis > Discriminant Analysis... (T778). The numbers are checked in
-//! `crates/calc/tests/discriminant_reference.rs`; here the window and the sheets it writes.
+//! `crates/calc/tests/it/discriminant_reference.rs`; here the window and the sheets it writes.
 
 use super::*;
 

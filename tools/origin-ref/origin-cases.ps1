@@ -11,7 +11,7 @@ param(
     [int]$ShardSize = 60
 )
 # Data-driven Origin comparisons in one command: case files -> lines script -> Origin (one session for all
-# cases) -> JSON fixtures in crates/<crate>/tests/data/origin -> cargo test --test origin_cases in each crate
+# cases) -> JSON fixtures in crates/<crate>/tests/data/origin -> cargo test --test it origin_cases in each crate
 # the case files name (`"crate"`, default calc).
 # See README.md, "Data-driven comparisons". Needs Origin only when -NoOrigin is not given.
 $ErrorActionPreference = 'Stop'
@@ -75,7 +75,7 @@ if (-not $NoTest) {
     $failed = 0
     try {
         foreach ($c in $crates) {
-            cargo test -p "argos-$c" --test origin_cases -- --nocapture
+            cargo test -p "argos-$c" --test it origin_cases -- --nocapture
             if ($LASTEXITCODE) { $failed = $LASTEXITCODE }
         }
     } finally { Pop-Location }

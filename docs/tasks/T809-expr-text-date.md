@@ -17,10 +17,10 @@ dates written as text, weeks, parts and differences of dates, names, and the sea
 
 ## How it was checked
 
-- The examples printed on the pages, as tests (`crates/expr/tests/text_date_functions.rs`).
+- The examples printed on the pages, as tests (`crates/expr/tests/it/text_date_functions.rs`).
 - Weeks (ISO among them), day of the year, quarters and `datedif` over 1900 to 2100 against Python's `datetime`
   (`crates/expr/tests/fixtures/calendar.py`).
-- Origin's measured column formulas (`crates/expr/tests/origin_cases.rs`): `value` of texts, `weekday(col(A),1)` and
+- Origin's measured column formulas (`crates/expr/tests/it/origin_cases.rs`): `value` of texts, `weekday(col(A),1)` and
   `second(col(A),1)` now come out as Origin's. Four cases are newly `known`, because Argos has arguments of the current
   help that Origin 2016 lacks.
 

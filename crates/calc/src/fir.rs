@@ -1,7 +1,7 @@
 //! FIR filter design and application as Origin's FIR Filter app (OriginPro, Origin 2027, File
 //! Exchange; `docs/spec/analysis-tools.md` 17). Nothing here is measured in Origin: the app's page
 //! lists the controls and no formulas, so the numbers follow `scipy.signal` (`firwin`, `firls`,
-//! `kaiserord`, `get_window`; `crates/calc/tests/scipy_filters.rs`, made by `tools/iir-fir-ref.py`).
+//! `kaiserord`, `get_window`; `crates/calc/tests/it/scipy_filters.rs`, made by `tools/iir-fir-ref.py`).
 //!
 //! Documented by Origin: response types low pass, high pass, band pass and band stop; the methods
 //! Least Squares and Window; the filter order (an integer; for the Window method a Minimum that
@@ -26,8 +26,8 @@
 
 use std::f64::consts::PI;
 
+use argos_fft::num_complex::Complex;
 use nalgebra::{DMatrix, DVector};
-use rustfft::{FftPlanner, num_complex::Complex};
 use serde::{Deserialize, Serialize};
 
 use crate::iir::{FilterError, FilterResponse, FreqUnit, cutoffs, odd_ext, old_pass_stop, pass_stop};
@@ -408,7 +408,7 @@ pub fn window(kind: FirWindow, m: usize, param: Option<f64>) -> Result<Vec<f64>,
             } else {
                 pk.iter().enumerate().map(|(k, &v)| Complex::from_polar(v, PI / mf * k as f64)).collect()
             };
-            FftPlanner::new().plan_fft_forward(m).process(&mut data);
+            argos_fft::forward(m).process(&mut data);
             let w: Vec<f64> = data.iter().map(|c| c.re).collect();
             let w: Vec<f64> = if m % 2 == 1 {
                 let n = m.div_ceil(2);

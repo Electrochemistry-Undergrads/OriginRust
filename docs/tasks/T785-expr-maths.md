@@ -46,8 +46,8 @@ The rules and every choice of Argos's own are in `docs/spec/expression-language.
 
 ## How it was checked
 
-- `crates/expr/tests/maths_functions.rs`: the numbers printed on the pages, and the edges.
-- `crates/expr/tests/maths_reference.rs`: 934 formulas against `tools/expr-maths-ref.py` (Python's `decimal`, exact
+- `crates/expr/tests/it/maths_functions.rs`: the numbers printed on the pages, and the edges.
+- `crates/expr/tests/it/maths_reference.rs`: 934 formulas against `tools/expr-maths-ref.py` (Python's `decimal`, exact
   integers and fractions, mpmath with 60 digits). A run with 17906 formulas, not kept: rounding, remainders, bits and
   number systems are the same double; the rest is within 3e-16 of its size, `factdouble`, `permut` and
   `haversinedistance` 1e-15, `combine` and `combina` 2e-15.

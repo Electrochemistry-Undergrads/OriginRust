@@ -39,16 +39,16 @@ NoncompetitivePartial and NoncompetitivePartial2, NormalCDF, PearsonIV, ThermDen
 ## How it was checked
 
 - `tools/fit-functions-ref.py` has every function written from its page, not from Argos's formulas, and evaluates it with
-  mpmath at 60 digits. `crates/fit/tests/documented_functions.rs`: 22 points for each function, 1e-12 relative.
+  mpmath at 60 digits. `crates/fit/tests/it/documented_functions.rs`: 22 points for each function, 1e-12 relative.
 - The same test file: names, order, categories and bounds; the area of PearsonIV and Giddings; limits (X = 0, a3 = 0, equal
   rates, no inhibitor, very large arguments); relations between functions (DoseResp5P with s = 1 is DoseResp, full and
   partial inhibition, the two forms of a pair); derived parameters; the shown formula against the code.
-- `crates/fit/tests/library_fits.rs`: 48 fits of the 44 functions with starting values, on noisy data at three sizes of y,
+- `crates/fit/tests/it/library_fits.rs`: 48 fits of the 44 functions with starting values, on noisy data at three sizes of y,
   give the true parameters back. Another test starts a fit of every added function on its own sample curve: none is
   refused because the formula has no value there (AbsoluteIC50 was, with every parameter at 1).
 - The curves of `argos simulate --plot` were compared by eye with the sample curves of the pages. Curves read off the
   pictures decided the doubtful enzyme formulas.
-- `crates/core/src/fit_marks.rs`, `crates/cli/tests/fit.rs`, `crates/cli/tests/simulate.rs`,
+- `crates/core/src/fit_marks.rs`, `crates/cli/tests/it/fit.rs`, `crates/cli/tests/it/simulate.rs`,
   `crates/app/src/app/ui_tests/fit_library.rs`.
 
 ## Not measured

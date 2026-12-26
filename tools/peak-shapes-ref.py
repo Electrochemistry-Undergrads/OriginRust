@@ -1,4 +1,4 @@
-"""Reference numbers of crates/fit/tests/peak_shapes.rs (T800): the maximum, widths, areas and moments of the 28
+"""Reference numbers of crates/fit/tests/it/peak_shapes.rs (T800): the maximum, widths, areas and moments of the 28
 functions of Origin's Peak Analyzer, from the published formulas with mpmath. Run: python tools/peak-shapes-ref.py"""
 
 from mpmath import mp, mpf, exp, log, sqrt, pi, erf, gamma, cos, sin, atan, tanh, quad, inf, findroot, diff, nan

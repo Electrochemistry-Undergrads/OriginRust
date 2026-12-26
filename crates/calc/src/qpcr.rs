@@ -12,7 +12,7 @@
 //! **Efficiency**: a dilution series gives Ct against `log10` quantity; the least-squares slope gives the
 //! amplification factor `E = 10^(-1/slope)` and the efficiency `(E - 1) 100 %`.
 //!
-//! Checked against numpy and scipy in `crates/calc/tests/qpcr_reference.rs` (made by `tools/qpcr-ref.py`).
+//! Checked against numpy and scipy in `crates/calc/tests/it/qpcr_reference.rs` (made by `tools/qpcr-ref.py`).
 
 use crate::hypothesis::{SampleStats, mean_rounding};
 use crate::util::{largest, mean, spread};

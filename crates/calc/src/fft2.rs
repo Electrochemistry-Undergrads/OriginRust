@@ -4,7 +4,7 @@
 //! inverse divides by `rows * cols`, so that `ifft2(fft2(a)) == a`. The output is not shifted: the
 //! zero frequency is the first cell. The data are row-major, `rows * cols` values.
 
-use rustfft::{FftPlanner, num_complex::Complex};
+use argos_fft::num_complex::Complex;
 
 /// The 2D transform of the complex data `(re, im)` (`im` empty means zero), forward or `inverse`.
 /// Returns `(re, im)` of the result. Panics if the lengths do not match `rows * cols`.
@@ -17,12 +17,11 @@ pub fn fft2(re: &[f64], im: &[f64], rows: usize, cols: usize, inverse: bool) -> 
     }
     let mut data: Vec<Complex<f64>> =
         (0..n).map(|k| Complex::new(re[k], if im.is_empty() { 0.0 } else { im[k] })).collect();
-    let mut planner = FftPlanner::<f64>::new();
-    let row_fft = if inverse { planner.plan_fft_inverse(cols) } else { planner.plan_fft_forward(cols) };
+    let row_fft = if inverse { argos_fft::inverse(cols) } else { argos_fft::forward(cols) };
     for row in data.chunks_mut(cols) {
         row_fft.process(row);
     }
-    let col_fft = if inverse { planner.plan_fft_inverse(rows) } else { planner.plan_fft_forward(rows) };
+    let col_fft = if inverse { argos_fft::inverse(rows) } else { argos_fft::forward(rows) };
     let mut column = vec![Complex::new(0.0, 0.0); rows];
     for c in 0..cols {
         for r in 0..rows {

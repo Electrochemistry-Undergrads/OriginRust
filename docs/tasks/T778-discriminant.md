@@ -20,7 +20,7 @@ discriminant analysis, canonical analysis, cross-validation, test data.
 ## How it was checked
 Fisher's iris data: the tutorial's printed coefficients, eigenvalues, Wilks' Lambda, chi-square, posteriors of row
 84 and classification counts are reproduced. ANOVA, covariance test, leave-one-out, quadratic posteriors and
-atypicality indices against numpy and scipy (`crates/calc/tests/discriminant_reference.rs`). CLI and UI tests.
+atypicality indices against numpy and scipy (`crates/calc/tests/it/discriminant_reference.rs`). CLI and UI tests.
 
 ## What it does now
 Menu, window, `argos analyze discriminant`, MCP `analyze` tool `discriminant`. Spec: statistics.md section 56.

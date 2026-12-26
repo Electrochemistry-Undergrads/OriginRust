@@ -67,7 +67,7 @@ What is open, with plans: [wip](wip/README.md).
 | **B** | 10 | Drawing dense graphs blocks the window | 86 to 211 ms per redraw | [line](app-redraw-line.svg), [scatter](app-redraw-scatter.svg) |
 | **B** | 11 | 263 separate integration test programs | 83 in `cli`, 87 in `calc` | |
 | **B** | 12 | Big crates compile slowly from nothing | `core` 90 s, `io` 82 s, `calc` 66 s | [build-clean](build-clean.svg) |
-| **C** | 13 | Text import splits every line into separate strings | 0.6 s for 300,000 rows | |
+| **C** | 13 | Done (T831): text import splits every line into separate strings | before 0.6 s for 300,000 rows; see below | |
 | **C** | 14 | Formula columns are evaluated on one thread | 15 ms for 10 columns of 50,000 rows | |
 | **C** | 15 | Saving is nearly all compression | 0.19 s for 3 million values | |
 
@@ -204,8 +204,21 @@ The same folder once it is warm, after a one-line edit:
 
 ### 13 to 15. Small ones (C)
 
-- **Text import:** 71 % of `argos import` on a 300,000-row CSV is `ascii::parse_block`; more than half of that is
-  `ascii::analyze`, which finds the layout and splits every line of the file into strings (`crates/io/src/ascii.rs`).
+- **Text import (done, T831):** 71 % of `argos import` on a 300,000-row CSV was `ascii::parse_block`; more than half of
+  that was `ascii::analyze`, which finds the layout and split every line of the file into separate strings
+  (`crates/io/src/ascii.rs`). The fields are now slices of the file's text, and only cells stored as text are
+  allocated. `parse_ascii` alone on 300,000 rows of 6 columns, release build, median of 7 runs on a shared machine
+  (other files than the one of the 0.6 s above):
+
+  | File | Before | After |
+  |---|---|---|
+  | comma | 0.77 s | 0.21 s |
+  | tab | 0.78 s | 0.23 s |
+  | space | 0.72 s | 0.23 s |
+  | every field quoted | 0.78 s | 0.49 s |
+  | with date columns | 1.11 s | 0.51 s |
+  | numbers and text | 0.92 s | 0.32 s |
+  | decimal commas | 0.75 s | 0.24 s |
 - **Formulas:** 97 % is `Expr::eval_rows_seeded`, row by row (`crates/expr/src/eval.rs`); 42 % is the sine in the test formula.
 - **Saving `.argos`:** 95 % is compression, already on several threads (T426).
 

@@ -1,6 +1,6 @@
-//! Statistics > ARIMA Forecast as a tool of `Project::analyze` (T376; Origin 2024b's Time Series Analysis app, not
-//! in Origin 2016, so the layout is Argos's own). The numerics are in `argos_calc::arima`; `docs/spec/statistics.md`
-//! section 43 says what is computed and written.
+//! Statistics > Time Series Analysis > ARIMA Forecast as a tool of `Project::analyze` (T376; Origin 2024b's Time Series
+//! Analysis app, not in Origin 2016, so the layout is Argos's own). The numerics are in `argos_calc::arima`;
+//! `docs/spec/statistics.md` section 43 says what is computed and written.
 //!
 //! Every chosen column is a series of its own, in row order; it must be complete in the chosen rows.
 
@@ -63,6 +63,7 @@ pub(super) fn run(spec: &ArimaSpec, inputs: &[Input<'_>]) -> Result<Output, Anal
     if !(spec.confidence > 0.0 && spec.confidence < 1.0) {
         return Err(AnalysisError::BadOption("the confidence level must lie between 0 and 1".into()));
     }
+    super::timeseries::check_horizon(spec.horizon)?;
     let order = ArimaOrder { p: spec.p, d: spec.d, q: spec.q, constant: spec.constant, seasonal: spec.seasonal };
     let z = calc::standard_quantile(calc::Family::Normal, 1.0, 0.5 + spec.confidence / 2.0);
     let pct = num(100.0 * spec.confidence);

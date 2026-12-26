@@ -11,9 +11,11 @@ use argos_fit::subset::{SubsetResult, best_subsets};
 use argos_fit::nlsf::Algorithm;
 use argos_fit::report::FitStatus;
 
+use super::residuals::{self, Independent, Labels};
 use super::{
     FitModel, FitReport, FitRequest, FitRequestError, Project, fits_x_errors, run_engine, sheet_column, stats_rows,
 };
+use super::{ResidualOptions, ResidualOutcome};
 use crate::analysis::{AnalysisError, RowRange, column_label, free_sheet_name, resolve_rows};
 use crate::column::{Column, ColumnData, Designation};
 use crate::ids::{ColumnId, WindowId};
@@ -30,11 +32,20 @@ pub struct MultiRegRequest {
     /// Rows counted from 1, as the worksheet shows them.
     pub rows: RowRange,
     pub confidence_level: f64,
+    /// Residual analysis, as for the other fits ([`super::residuals`]); empty by default.
+    pub residuals: ResidualOptions,
 }
 
 impl MultiRegRequest {
     pub fn new(y: ColumnId, x: Vec<ColumnId>) -> Self {
-        MultiRegRequest { y, x, fix_intercept: None, rows: RowRange::All, confidence_level: 0.95 }
+        MultiRegRequest {
+            y,
+            x,
+            fix_intercept: None,
+            rows: RowRange::All,
+            confidence_level: 0.95,
+            residuals: ResidualOptions::default(),
+        }
     }
 }
 
@@ -47,6 +58,8 @@ pub struct MultiRegOutcome {
     pub stats_sheet: usize,
     pub fitted_column: ColumnId,
     pub residual_column: ColumnId,
+    /// The residual analysis, when one was asked for.
+    pub residuals: Option<Box<ResidualOutcome>>,
     pub message: String,
 }
 
@@ -110,11 +123,13 @@ impl Project {
         let y_units = column.units.clone();
         let mut xs_all: Vec<Vec<f64>> = Vec::new();
         let mut names: Vec<String> = Vec::new();
+        let mut units: Vec<String> = Vec::new();
         for &xid in &request.x {
             let (_, x_sheet, c) = self.locate(xid).ok_or(AnalysisError::NoSuchColumn(xid))?;
             let v = x_sheet.values_of(c).ok_or_else(|| AnalysisError::NotNumeric(c.short_name.clone()))?;
             xs_all.push((0..n_rows).map(|i| v.get(i).copied().unwrap_or(f64::NAN)).collect());
             names.push(c.display_name().to_string());
+            units.push(c.units.clone());
         }
         let _ = sheet;
         let index: Vec<f64> = (1..=n_rows).map(|i| i as f64).collect();
@@ -128,7 +143,16 @@ impl Project {
         };
 
         let opts = MultiOptions { fix_intercept: request.fix_intercept, confidence_level: request.confidence_level };
-        let report = fit_multiple(&xs, &names, &y, &opts)?;
+        let mut report = fit_multiple(&xs, &names, &y, &opts)?;
+        let independents = names
+            .iter()
+            .zip(&units)
+            .zip(&xs)
+            .map(|((name, units), values)| Independent { name: name.clone(), units: units.clone(), values })
+            .collect();
+        let points = (!request.residuals.is_empty()).then(|| argos_fit::multi::points(&xs, &opts, &report));
+        let mut analysis = residuals::prepare(&request.residuals, &mut report, &y, independents, points, first)?;
+        let labels = Labels { source: &source_name, units: &y_units, model: &report.model };
 
         // ----- change the project ----------------------------------------------------------
         let align = |values: &[f64]| {
@@ -138,7 +162,7 @@ impl Project {
         };
         let fitted_id = self.new_column_id();
         let residual_id = self.new_column_id();
-        {
+        let residual_at = {
             let ws = &mut self.workbook_mut(book_id).expect("workbook exists").sheets[sheet_index];
             let mut at = ws.column_index(id).expect("source column exists") + 1;
             while at < ws.columns.len()
@@ -160,6 +184,10 @@ impl Project {
                     .with_labels(&format!("Residual of {source_name}"), &y_units, &report.model)
                     .as_fit_result(),
             );
+            at + 1
+        };
+        if let Some(a) = &mut analysis {
+            self.add_residual_columns(a, book_id, sheet_index, residual_at, &labels);
         }
 
         let sheets = &self.workbook(book_id).expect("workbook exists").sheets;
@@ -191,7 +219,10 @@ impl Project {
         for (designation, name, data) in columns {
             sheet_column(self, &mut param_ws, designation, &name, "", data);
         }
-        let rows = stats_rows(&report, &[], &source_label, &rows_note);
+        let mut rows = stats_rows(&report, &[], &source_label, &rows_note);
+        if let Some(a) = &analysis {
+            a.add_rows(&mut rows);
+        }
         sheet_column(
             self,
             &mut stats_ws,
@@ -221,6 +252,8 @@ impl Project {
         let param_sheet = b.sheets.len() - 1;
         b.sheets.push(stats_ws);
 
+        let residuals = analysis.map(|a| Box::new(self.add_residual_results(a, book_id, &labels)));
+
         let message = format!(
             "Multiple regression of {source_label} on {} variable{}: {} points, R\u{b2} = {}; coefficients in sheet {param_name}",
             request.x.len(),
@@ -235,6 +268,7 @@ impl Project {
             stats_sheet: param_sheet + 1,
             fitted_column: fitted_id,
             residual_column: residual_id,
+            residuals,
             message,
         })
     }
@@ -299,7 +333,7 @@ impl Project {
         row("Number of parameters", c.models[0].params as f64, c.models[1].params as f64, "");
         row("Degrees of freedom", c.models[0].dof() as f64, c.models[1].dof() as f64, "");
         row("Residual sum of squares", c.models[0].rss, c.models[1].rss, "");
-        row("AICc", c.aic[0], c.aic[1], "corrected Akaike information criterion");
+        row("AIC", c.aic[0], c.aic[1], "Akaike information criterion");
         row("Akaike weight", c.aic_weight[0], c.aic_weight[1], "");
         row("AIC conclusion", nan, nan, &verdict_text(c.aic_verdict, &names));
         row("BIC", c.bic[0], c.bic[1], "");
@@ -359,7 +393,7 @@ impl Project {
         b.sheets.push(ws);
         let sheet = b.sheets.len() - 1;
         let message = format!(
-            "Compared {} and {} on {source_label}: AICc prefers {}, F-test says {}; report in sheet {name}",
+            "Compared {} and {} on {source_label}: AIC prefers {}, F-test says {}; report in sheet {name}",
             names[0],
             names[1],
             match comparison.aic_verdict {

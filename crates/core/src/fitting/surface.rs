@@ -240,6 +240,9 @@ impl Project {
                 "confidence and prediction bands are not available for a surface fit".into(),
             ));
         }
+        if !request.residuals.is_empty() {
+            return Err(FitRequestError::BadOption("the residual analysis is not available for a surface fit".into()));
+        }
         let mut func = surface_function(&request.model, &request.params)?;
         if !request.auto_init {
             func.init = None;
@@ -432,6 +435,9 @@ impl Project {
             param_sheet,
             stats_sheet,
             curve_sheet,
+            find_x_sheet: None,
+            find_y_sheet: None,
+            residuals: None,
             fitted_column: fitted_id,
             residual_column: residual_id,
             curve_x,

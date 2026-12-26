@@ -152,3 +152,34 @@ pub(crate) fn ad_p(family: Family, n: usize, a2: f64, shape: f64) -> GofP {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::normality::origin_kolmogorov_smirnov_p;
+
+    #[test]
+    fn the_rows_printed_in_originlabs_tutorial_are_reproduced() {
+        // The two report tables in the pictures of OriginLab's published tutorial "Distribution Fit" (617 numbers: the
+        // size that gives its SD of Estimate). The data are Origin's sample file, so only the printed statistics are
+        // used here; the tolerance of a p is what the 5 decimals of its statistic allow.
+        const N: usize = 617;
+        for (d, p) in [(0.03457, 0.45539), (0.02828, 0.74285)] {
+            assert!(
+                (origin_kolmogorov_smirnov_p(N, d) - p).abs() < 3e-4,
+                "K-S {d}: {} against {p}",
+                origin_kolmogorov_smirnov_p(N, d)
+            );
+        }
+        let near = |what: &str, got: GofP, want: f64, tol: f64| {
+            assert!(matches!(got, GofP::Value(p) if (p - want).abs() < tol), "{what}: {got:?}, Origin printed {want}");
+        };
+        near("lognormal K-S modified", ks_modified_p(Family::Lognormal, N, 0.03295), 0.0998, 1e-4);
+        assert_eq!(ks_modified_p(Family::Weibull, N, 0.06783), GofP::AtMost(0.01));
+        assert_eq!(ks_modified_p(Family::Gamma, N, 0.02797), GofP::Above(0.25));
+        near("lognormal A-D", ad_p(Family::Lognormal, N, 0.68316, 3.94262), 0.07408, 1e-5);
+        assert_eq!(ad_p(Family::Weibull, N, 4.90331, 2.95464), GofP::Below(0.01));
+        // the shape is above 8: the third gamma table (the second one gives 0.18606)
+        near("gamma A-D", ad_p(Family::Gamma, N, 0.54291, 8.18942), 0.18207, 1e-5);
+    }
+}

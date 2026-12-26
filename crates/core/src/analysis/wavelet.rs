@@ -271,7 +271,7 @@ pub(super) fn run_cwt(
         signal_values(&scales[..end], scales_short)?
     };
     for inp in inputs {
-        let y = signal_values(inp.ys(), &inp.short)?;
+        let y = inp.signal()?;
         let coefficients = argos_calc::cwt::cwt(&y, &scales, spec.wavelet, spec.param)
             .map_err(|e| AnalysisError::BadOption(format!("column {}: {e}", inp.short)))?;
         for c in coefficients {

@@ -334,7 +334,17 @@ pub(crate) fn resolve_dim(
         let linear = matches!(axis.scale, ScaleKind::Linear | ScaleKind::CustomFormula | ScaleKind::Discrete);
         let mut free = (true, true);
         let bars: Vec<&data::PlotData> = sources.iter().copied().filter(|pd| pd.bar.is_some()).collect();
-        if linear && let (Some((lo, hi)), Some(pd)) = (range, bars.first()) {
+        // Logarithmic bins of a histogram: the range already reaches the outer edges, so there is no margin; the
+        // log scale still rounds out to whole powers of its base.
+        let binned = dim == Dim::X && bars.iter().any(|pd| pd.hist_edges.is_some());
+        if binned {
+            let base = drawn.as_ref().unwrap_or(axis);
+            drawn = Some(Axis { auto_range: argos_core::graph::AutoRange::Tight, ..base.clone() });
+        }
+        if linear
+            && !binned
+            && let (Some((lo, hi)), Some(pd)) = (range, bars.first())
+        {
             // The bar positions run along X, or along Y for horizontal bars.
             let position_dim = if pd.transposed() { Dim::Y } else { Dim::X };
             let dim_role = if dim == position_dim { Dim::X } else { Dim::Y };
@@ -398,6 +408,15 @@ pub(crate) fn resolve_dim(
             // The fill stands on Y = 0: the axis starts there exactly (measured).
             range = Some((0.0, hi));
             free.0 = false;
+        }
+        if dim == Dim::Y
+            && linear
+            && let Some((lo, hi)) = range
+            && sources.iter().any(|pd| crate::box_plot::has_bars(pd))
+        {
+            // The bars in place of the boxes stand on 0, where the axis ends when they are all on one side of it.
+            free = (free.0 && lo < 0.0, free.1 && hi > 0.0);
+            range = Some((lo.min(0.0), hi.max(0.0)));
         }
         if dim == Dim::Y
             && linear
@@ -782,6 +801,13 @@ fn label_edges(
     if layer.display.show_data && layer.plots.iter().any(|p| p.visible && p.kind.is_hexbin()) {
         e.right = e.right.max(f.x + f.w + crate::hexbin::scale_reserve(ya.tick_font.size_pt));
     }
+    // The colour scale of a 2D kernel density beside the frame (T782).
+    if layer.display.show_data {
+        let room = crate::kde2d::scale_reserve(pds, f.w);
+        if room > 0.0 {
+            e.right = e.right.max(f.x + f.w + room);
+        }
+    }
     // The colour scale of a sunburst plot beside the frame.
     if layer.display.show_data && layer.plots.iter().any(|p| p.visible && p.kind == PlotKind::Sunburst) {
         e.right = e.right.max(f.x + f.w + crate::hexbin::scale_reserve(ya.tick_font.size_pt));
@@ -1109,6 +1135,9 @@ fn layer_scene(
             }
         }
     }
+    if waterfall.is_none() {
+        crate::box_plot::draw_connect_lines(&mut scene.plots, drawn, geom);
+    }
     let trend_labels = if waterfall.is_none() {
         crate::trend::draw(
             &mut scene.plots,
@@ -1363,12 +1392,14 @@ fn layer_scene(
     }
     if layer.display.show_data {
         crate::hexbin::draw_scale(out, layer, pds, geom, m);
+        crate::kde2d::draw_scale(out, pds, geom, &g.page, m);
         crate::sunburst::draw_scale(out, layer, pds, geom, m);
         stack::draw_scale(out, layer, pds, geom, m);
     }
     if waterfall.is_none() && layer.display.show_data {
         crate::trend::draw_labels(out, objects, index, trend_labels, m);
         crate::slope::draw(out, objects, project, layer, index, pds, geom, m);
+        crate::histogram::draw_table(out, pds, geom, &layer.x_axis.tick_font.family);
         crate::brackets::draw(out, layer, pds, geom, (bracket_step, band_base(layer, &geom.x, geom.frame, m)), m);
     }
     if layer.display.show_data {
@@ -2258,7 +2289,7 @@ pub(crate) fn title_source<'a>(
     };
     if pd.plot.kind == PlotKind::Histogram {
         // The counts up the page, the binned column along it.
-        return if y_axis { text("Count") } else { column(pd.plot.y) };
+        return if y_axis { text(pd.plot.hist.height.label()) } else { column(pd.plot.y) };
     }
     if !y_axis && let Some(ix) = &pd.plot.indexed {
         // Indexed data: the X axis is named by the main group column.

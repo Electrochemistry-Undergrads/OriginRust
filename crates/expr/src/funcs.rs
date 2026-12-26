@@ -3,7 +3,11 @@
 //! Everything here works on single numbers; the vector evaluator maps these over columns and the
 //! compiled evaluator calls them directly, so both modes give identical results.
 
+use crate::date_fn::{self, DateFn};
+use crate::decimal::{ceil_to, floor_to, round_digits};
+use crate::stats_fn::ColumnFn;
 use crate::text::StrFn;
+use crate::{convert, dist, logic, match_fn, math_ext, moving, special, stats_fn};
 use std::f64::consts::PI;
 
 /// The missing value.
@@ -31,6 +35,8 @@ pub(crate) enum Agg {
     Sdp,
     /// Standard error of the mean, `sd / sqrt(n)`.
     Sem,
+    /// Product of the values (Origin's `product`, T785).
+    Product,
 }
 
 /// Functions that turn a whole column into a column of the same length.
@@ -52,8 +58,14 @@ pub(crate) enum Func {
     B(F2),
     /// `min`/`max` with two or more arguments (elementwise); one argument is an aggregate.
     MinMax { max: bool },
-    /// `ifelse(c, a, b)`.
+    /// `ifelse(c, a, b)`; without `b` a missing value or an empty text.
     IfElse,
+    /// `ifna(v, other)` and `iferror(v, other)` (T809): `v` unless it is missing.
+    IfNa,
+    /// `ifs(c1, v1, ...)`: the parser turns it into `ifelse` calls.
+    Ifs,
+    /// `switch(x, v1, r1, ...[, default])`: `x` is computed once a row.
+    Switch,
     /// `na()`.
     Na,
     /// Statistic over a column or a row range of a column.
@@ -62,12 +74,16 @@ pub(crate) enum Func {
     Vec(VecFn),
     /// Elementwise function of a fixed number of numbers (`date`, `time`, `distance`).
     N(FnN, usize),
+    /// The same with the fewest and the most arguments (`gcd`, `angleint1`, T785).
+    Span(FnN, usize, usize),
     /// `now()` and `today()`.
     Clock { date_only: bool },
     /// `rnd()` (uniform) and `grnd()` (normal).
     Rand { gauss: bool },
-    /// `lookup(x, xcol, ycol)`.
+    /// `lookup(x, xcol, ycol[, option, case])`.
     Lookup,
+    /// A function of whole columns (T808): see [`ColumnFn`].
+    Column(&'static ColumnFn),
     /// `cell(row, col)`.
     Cell,
     /// A string function (`left`, `mid`, `text`, ...).
@@ -84,24 +100,48 @@ pub(crate) enum Resolved {
 
 /// Looks up a function by (case-insensitive) name and checks the argument count.
 pub(crate) fn resolve(name: &str, argc: usize) -> Resolved {
-    if name.eq_ignore_ascii_case("round") {
-        return match argc {
-            1 => Resolved::Found(Func::U(f64::round), "round"),
-            2 => Resolved::Found(Func::B(round_digits), "round"),
-            _ => Resolved::BadArity { name: "round", expected: "1 or 2 arguments".into() },
-        };
+    for (n, one, two) in ONE_OR_TWO {
+        if name.eq_ignore_ascii_case(n) {
+            return match argc {
+                1 => Resolved::Found(Func::U(*one), n),
+                2 => Resolved::Found(Func::B(*two), n),
+                _ => Resolved::BadArity { name: n, expected: "1 or 2 arguments".into() },
+            };
+        }
     }
-    for (n, f) in TABLE {
+    // `date` and `time` of one or two arguments read a text (T809).
+    let parse = match argc {
+        1 | 2 if name.eq_ignore_ascii_case("date") => Some(("date", DateFn::Parse)),
+        1 | 2 if name.eq_ignore_ascii_case("time") => Some(("time", DateFn::ParseTime)),
+        _ => None,
+    };
+    if let Some((n, f)) = parse {
+        return Resolved::Found(Func::Str(StrFn::Date(f)), n);
+    }
+    for (n, f) in TABLE
+        .iter()
+        .chain(math_ext::TABLE)
+        .chain(convert::TABLE)
+        .chain(dist::TABLE)
+        .chain(special::TABLE)
+        .chain(stats_fn::TABLE)
+        .chain(moving::TABLE)
+        .chain(date_fn::TABLE)
+        .chain(match_fn::TABLE)
+        .chain(logic::TABLE)
+    {
         if name.eq_ignore_ascii_case(n) {
             let (lo, hi) = arity(*f);
             if argc < lo || argc > hi {
                 let expected = if hi == usize::MAX {
                     format!("at least {lo} argument{}", if lo == 1 { "" } else { "s" })
                 } else {
-                    match lo {
-                        0 => "no arguments".to_string(),
-                        1 => "1 argument".to_string(),
-                        k => format!("{k} arguments"),
+                    match (lo, hi - lo) {
+                        (0, 0) => "no arguments".to_string(),
+                        (1, 0) => "1 argument".to_string(),
+                        (k, 0) => format!("{k} arguments"),
+                        (k, 1) => format!("{k} or {hi} arguments"),
+                        (k, _) => format!("{k} to {hi} arguments"),
                     }
                 };
                 return Resolved::BadArity { name: n, expected };
@@ -114,19 +154,31 @@ pub(crate) fn resolve(name: &str, argc: usize) -> Resolved {
 
 fn arity(f: Func) -> (usize, usize) {
     match f {
+        // `count(vd[, n])` and `median(vd[, method])`.
+        Func::Agg(Agg::Rows | Agg::Median) => (1, 2),
         Func::U(_) | Func::Agg(_) | Func::DateArg => (1, 1),
         Func::B(_) => (2, 2),
         Func::MinMax { .. } => (1, usize::MAX),
-        Func::IfElse => (3, 3),
+        Func::IfElse => (2, 3),
+        Func::IfNa => (2, 2),
+        Func::Ifs => (2, usize::MAX),
+        Func::Switch => (3, usize::MAX),
         Func::Na | Func::Clock { .. } | Func::Rand { .. } => (0, 0),
         Func::Vec(VecFn::Shift) => (2, 2),
-        Func::Vec(_) => (1, 1),
+        Func::Vec(VecFn::Diff | VecFn::Rank) => (1, 2),
+        Func::Vec(VecFn::Cumsum) => (1, 1),
+        Func::Column(f) => (f.lo, f.hi),
         Func::N(_, k) => (k, k),
-        Func::Lookup => (2, 3),
+        Func::Span(_, lo, hi) => (lo, hi),
+        Func::Lookup => (2, 5),
         Func::Cell => (2, 2),
         Func::Str(f) => f.arity(),
     }
 }
+
+/// Functions whose second argument changes what they compute.
+static ONE_OR_TWO: &[(&str, F1, F2)] =
+    &[("round", f64::round, round_digits), ("ceil", f64::ceil, ceil_to), ("floor", f64::floor, floor_to)];
 
 static TABLE: &[(&str, Func)] = &[
     ("abs", Func::U(f64::abs)),
@@ -154,11 +206,7 @@ static TABLE: &[(&str, Func)] = &[
     ("radians", Func::U(f64::to_radians)),
     ("int", Func::U(int)),
     ("nint", Func::U(nint)),
-    ("floor", Func::U(f64::floor)),
-    ("ceil", Func::U(f64::ceil)),
     ("sign", Func::U(sign)),
-    ("mod", Func::B(rem)),
-    ("rmod", Func::B(rmod)),
     ("min", Func::MinMax { max: false }),
     ("max", Func::MinMax { max: true }),
     ("pow", Func::B(pow)),
@@ -200,6 +248,11 @@ static TABLE: &[(&str, Func)] = &[
     ("sum", Func::Vec(VecFn::Cumsum)),
     ("total", Func::Agg(Agg::Sum)),
     ("mean", Func::Agg(Agg::Mean)),
+    ("average", Func::Agg(Agg::Mean)),
+    ("stdev.s", Func::Agg(Agg::Sd)),
+    ("stdev.p", Func::Agg(Agg::Sdp)),
+    ("firstpoint", Func::Agg(Agg::First)),
+    ("lastpoint", Func::Agg(Agg::Last)),
     ("median", Func::Agg(Agg::Median)),
     ("sd", Func::Agg(Agg::Sd)),
     ("stddev", Func::Agg(Agg::Sd)),
@@ -221,10 +274,6 @@ static TABLE: &[(&str, Func)] = &[
     ("year", Func::U(year)),
     ("month", Func::U(month)),
     ("day", Func::U(day)),
-    ("weekday", Func::U(weekday)),
-    ("hour", Func::U(hour)),
-    ("minute", Func::U(minute)),
-    ("second", Func::U(second)),
     ("rnd", Func::Rand { gauss: false }),
     ("grnd", Func::Rand { gauss: true }),
     ("lookup", Func::Lookup),
@@ -377,20 +426,6 @@ fn atanh(x: f64) -> f64 {
     if x.abs() >= 1.0 { NA } else { 0.5 * ((1.0 + x).ln() - (1.0 - x).ln()) }
 }
 
-fn round_digits(x: f64, n: f64) -> f64 {
-    if n.is_nan() {
-        return NA;
-    }
-    if !x.is_finite() {
-        return x;
-    }
-    // Infinite digit counts clamp like very large ones: +inf keeps x, -inf rounds to zero.
-    let n = n.trunc().clamp(-300.0, 300.0);
-    let scale = 10f64.powf(n);
-    let r = (x * scale).round() / scale;
-    if r.is_finite() { r } else { x }
-}
-
 /// A missing value reads as Origin's stored (negative) missing number, so its sign is -1 (measured).
 fn sign(x: f64) -> f64 {
     let x = ordered(x);
@@ -406,15 +441,6 @@ fn sign(x: f64) -> f64 {
 /// Remainder with the sign of the dividend; a zero divisor gives missing.
 fn rem(a: f64, b: f64) -> f64 {
     if b == 0.0 { NA } else { a % b }
-}
-
-/// Remainder with the sign of the divisor (floored modulus); a zero divisor gives missing.
-fn rmod(a: f64, b: f64) -> f64 {
-    if b == 0.0 {
-        return NA;
-    }
-    let r = a % b;
-    if r != 0.0 && ((r < 0.0) != (b < 0.0)) { r + b } else { r }
 }
 
 /// `a` to the power `b`; zero to a negative power is a division by zero, so it is missing.
@@ -567,7 +593,7 @@ fn lanczos_sum(x: f64) -> f64 {
 }
 
 /// `sin(pi x)`, exact to rounding also next to whole numbers, where `(PI * x).sin()` loses digits.
-fn sin_pi(x: f64) -> f64 {
+pub(crate) fn sin_pi(x: f64) -> f64 {
     let r = x - 2.0 * (x / 2.0).round(); // -1 to 1, exact
     let r = if r.abs() > 0.5 { r.signum() - r } else { r };
     (PI * r).sin()
@@ -710,11 +736,16 @@ fn bessel(order: u32, x: f64) -> f64 {
     if order == 1 && x < 0.0 { -v } else { v }
 }
 
-fn bessel_j0(x: f64) -> f64 {
+pub(crate) fn bessel_j0(x: f64) -> f64 {
     bessel(0, x)
 }
 
-fn bessel_j1(x: f64) -> f64 {
+pub(crate) fn bessel_j1(x: f64) -> f64 {
+    if x.abs() < 0.1 {
+        // The integral has an absolute error of 1e-16, which is much beside a small value.
+        let q = 0.25 * x * x;
+        return 0.5 * x * (1.0 - q * (0.5 - q * (1.0 / 12.0 - q * (1.0 / 144.0 - q / 2880.0))));
+    }
     bessel(1, x)
 }
 
@@ -739,9 +770,9 @@ fn fact(x: f64) -> f64 {
 }
 
 /// Date number of 1970-01-01 (the Julian day number; Origin's date numbers count days from it).
-const UNIX_EPOCH_VALUE: f64 = 2_440_587.0;
+pub(crate) const UNIX_EPOCH_VALUE: f64 = 2_440_587.0;
 
-fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
+pub(crate) fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
     let y = if m <= 2 { y - 1 } else { y };
     let era = y.div_euclid(400);
     let yoe = y - era * 400;
@@ -751,7 +782,7 @@ fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
     era * 146_097 + doe - 719_468
 }
 
-fn civil_from_days(z: i64) -> (i64, i64, i64) {
+pub(crate) fn civil_from_days(z: i64) -> (i64, i64, i64) {
     let z = z + 719_468;
     let era = z.div_euclid(146_097);
     let doe = z - era * 146_097;
@@ -768,7 +799,7 @@ fn is_leap(y: i64) -> bool {
     (y % 4 == 0 && y % 100 != 0) || y % 400 == 0
 }
 
-fn days_in_month(y: i64, m: i64) -> i64 {
+pub(crate) fn days_in_month(y: i64, m: i64) -> i64 {
     match m {
         2 if is_leap(y) => 29,
         2 => 28,
@@ -816,7 +847,7 @@ const LAST_DATE: f64 = 5_373_483.0;
 /// so that 2299159.25 is 18:00 (measured, T262).
 const DATE_ZERO: f64 = 2_415_018.0;
 
-fn civil_of(v: f64) -> Option<(i64, i64, i64)> {
+pub(crate) fn civil_of(v: f64) -> Option<(i64, i64, i64)> {
     if !(FIRST_DATE..=LAST_DATE).contains(&v) {
         return None;
     }
@@ -845,38 +876,19 @@ fn day(v: f64) -> f64 {
 /// 1899-12-30 reads its fraction backwards. Because of "today", Origin's answer for a large
 /// negative time (below about -46000 the fraction turns, below about -704000 it is -1, in 2026)
 /// moves with the current date; Argos does the same with the system date.
-fn day_millis(v: f64) -> Option<i64> {
+pub(crate) fn day_millis(v: f64) -> Option<i64> {
+    day_seconds(v).map(|s| (s * 1000.0).round() as i64 % 86_400_000)
+}
+
+/// The time of day in seconds, with all its digits (`second(d, 0)`).
+pub(crate) fn day_seconds(v: f64) -> Option<f64> {
     let x = if v < 1.0 { v + system_now().floor() } else { v };
     civil_of(x)?;
     let mut frac = x - x.floor();
     if x < DATE_ZERO && frac > 0.0 {
         frac = 1.0 - frac;
     }
-    Some((frac * 86_400_000.0).round() as i64 % 86_400_000)
-}
-
-/// Hour of the day of a date-time number, 0 to 23 (T239); -1 when it has no time (T262).
-fn hour(v: f64) -> f64 {
-    day_millis(v).map_or(NO_DATE, |ms| (ms / 3_600_000) as f64)
-}
-
-/// Minute of the hour, 0 to 59 (T239).
-fn minute(v: f64) -> f64 {
-    day_millis(v).map_or(NO_DATE, |ms| (ms / 60_000 % 60) as f64)
-}
-
-/// Second of the minute with its fraction, to the millisecond: 0 to 59.999 (T239).
-fn second(v: f64) -> f64 {
-    day_millis(v).map_or(NO_DATE, |ms| (ms % 60_000) as f64 / 1000.0)
-}
-
-/// Day of the week, 0 = Sunday (measured in Origin); -1 without a date (T262).
-fn weekday(v: f64) -> f64 {
-    if civil_of(v).is_none() {
-        return NO_DATE;
-    }
-    // 1970-01-01 was a Thursday (4).
-    ((v - UNIX_EPOCH_VALUE).floor() as i64 + 4).rem_euclid(7) as f64
+    Some(frac * 86_400.0)
 }
 
 /// A seed from the system clock.
@@ -930,8 +942,27 @@ fn vec_fn_raw(kind: VecFn, x: &[f64], n: f64) -> Vec<f64> {
             let mut sum = RunningSum::default();
             x.iter().map(|&v| sum.add(v)).collect()
         }
-        // Forward difference: row i holds x[i+1] - x[i]; the last row is missing.
-        VecFn::Diff => (0..x.len()).map(|i| x.get(i + 1).map_or(NA, |next| next - x[i])).collect(),
+        // Forward difference: row i holds x[i+1] - x[i]; the last row is missing. `n` pads it (OriginLab's page):
+        // 1 a 0 at the end, 2 a 0 at the start, 3 a 0 at the start and the total at the end, 4 missing at the start.
+        VecFn::Diff => {
+            let steps = || (1..x.len()).map(|i| x[i] - x[i - 1]);
+            if x.is_empty() {
+                Vec::new()
+            } else if n == 0.0 {
+                steps().chain([NA]).collect()
+            } else if n == 1.0 {
+                steps().chain([0.0]).collect()
+            } else if n == 2.0 {
+                std::iter::once(0.0).chain(steps()).collect()
+            } else if n == 3.0 {
+                let total = steps().filter(|d| !d.is_nan()).sum();
+                std::iter::once(0.0).chain(steps()).chain([total]).collect()
+            } else if n == 4.0 {
+                std::iter::once(NA).chain(steps()).collect()
+            } else {
+                vec![NA; x.len()]
+            }
+        }
         VecFn::Shift => {
             if n.is_nan() {
                 return vec![NA; x.len()];
@@ -945,9 +976,13 @@ fn vec_fn_raw(kind: VecFn, x: &[f64], n: f64) -> Vec<f64> {
                 .collect()
         }
         VecFn::Rank => {
+            // `n` 1 is descending.
+            if n != 0.0 && n != 1.0 {
+                return vec![NA; x.len()];
+            }
             // Ascending; tied values share the average of their ranks; missing stays missing.
             let mut idx: Vec<usize> = (0..x.len()).filter(|&i| !x[i].is_nan()).collect();
-            idx.sort_by(|&a, &b| x[a].total_cmp(&x[b]));
+            idx.sort_by(|&a, &b| if n == 1.0 { x[b].total_cmp(&x[a]) } else { x[a].total_cmp(&x[b]) });
             let mut out = vec![NA; x.len()];
             let mut s = 0;
             while s < idx.len() {
@@ -1012,6 +1047,34 @@ fn squared_deviations(data: &[f64]) -> (f64, usize) {
     (ss, n)
 }
 
+/// `count(vd, n)` and `median(vd, method)` (T808). `count`: 0 or missing all rows, 1 and 3 the values, 2 the missing
+/// ones; Origin 2016 gave -1 for any other `n`, 4 (hidden rows in later help) among them (`count-arity2` of the
+/// measured cases). `median`: the quantile methods 0 to 5, a missing method 0, any other missing.
+pub(crate) fn aggregate_with(kind: Agg, data: &[f64], option: f64) -> f64 {
+    match kind {
+        Agg::Rows => {
+            let missing = || data.iter().filter(|x| x.is_nan()).count();
+            if option.is_nan() || option == 0.0 {
+                data.len() as f64
+            } else if option == 1.0 || option == 3.0 {
+                (data.len() - missing()) as f64
+            } else if option == 2.0 {
+                missing() as f64
+            } else {
+                -1.0
+            }
+        }
+        Agg::Median => {
+            let method = if option.is_nan() { 0.0 } else { option };
+            if !(0.0..=5.0).contains(&method) || method.fract() != 0.0 {
+                return NA;
+            }
+            finite(stats_fn::quantile(&stats_fn::sorted(data), 0.5, method as u8))
+        }
+        _ => aggregate(kind, data),
+    }
+}
+
 /// Reduces `data` to one number, ignoring missing values.
 /// [`aggregate_raw`] with an infinite result missing (T685: Origin keeps no infinite value).
 pub(crate) fn aggregate(kind: Agg, data: &[f64]) -> f64 {
@@ -1022,6 +1085,7 @@ fn aggregate_raw(kind: Agg, data: &[f64]) -> f64 {
     match kind {
         Agg::Sum => sum_count(data).0,
         Agg::Rows => data.len() as f64,
+        Agg::Product => math_ext::product(data),
         Agg::Mean => {
             let (s, n) = sum_count(data);
             if n == 0 { NA } else { s / n as f64 }

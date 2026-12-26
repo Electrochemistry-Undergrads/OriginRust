@@ -32,6 +32,9 @@ mod color_scale;
 mod fill;
 mod fonts;
 mod hexbin;
+mod histogram;
+#[cfg(test)]
+mod histogram_tests;
 pub mod hit;
 pub mod latex;
 mod layer_scale;
@@ -60,6 +63,7 @@ pub use worksheet_font::{WorksheetFont, worksheet_font};
 mod slope;
 mod straight_line;
 pub use slope::{NOT_USABLE as SLOPE_NOT_USABLE, check_point as slope_check_point};
+mod box_plot;
 mod kde2d;
 mod marginal_plot;
 mod piper_plot;
@@ -98,6 +102,8 @@ mod axis_title_literal_tests;
 mod axis_title_qualified_auto_tests;
 #[cfg(test)]
 mod axis_title_qualified_tests;
+#[cfg(test)]
+mod box_form_tests;
 #[cfg(test)]
 mod column_scatter_tests;
 #[cfg(test)]
@@ -219,6 +225,7 @@ mod zoom_tests;
 
 pub use eps::EpsOutput;
 pub use fonts::{FALLBACK_FAMILIES, FixedMetrics, SystemFonts, TextLineMetrics, TextMeasurer};
+pub use kde2d::{EXACT_POINTS_MAX as KDE2D_EXACT_POINTS_MAX, kde2d_density, kde2d_matrix};
 pub use margin::{DEFAULT_BORDER_PT, ExportLayout, Margin, drawn_bounds};
 pub use raster::{ColorDepth, RasterOptions, TiffCompression};
 pub use sheet::{

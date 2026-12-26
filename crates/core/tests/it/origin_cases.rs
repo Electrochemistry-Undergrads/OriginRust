@@ -18,6 +18,7 @@ use std::collections::BTreeMap;
 use argos_core::column::Column;
 use argos_core::matrix::MatrixSheet;
 use argos_core::matrix_convert::{ColumnParam, LabelSource, XyLayout};
+use argos_core::matrix_grid::{GridMethod, GridOptions};
 use argos_core::{ColumnId, matrix_convert, matrix_grid};
 use origin_common::*;
 use origin_matrix::*;
@@ -122,11 +123,20 @@ fn matrix_to_sheet(book: &Book, args: &Value) -> Result<Outputs, String> {
 fn grid(book: &Book, args: &Value) -> Result<Outputs, String> {
     let (x, y, z) = (book.col(args, "xc")?, book.col(args, "yc")?, book.col(args, "zc")?);
     let size = |key: &str| args[key].as_u64().unwrap_or(0) as usize;
-    let m = match args["fn"].as_str().unwrap_or("") {
-        "xyz_tps" => matrix_grid::tps_to_matrix(&x, &y, &z, size("cols"), size("rows"), "MSheet1"),
+    let method = match args["fn"].as_str().unwrap_or("") {
+        "xyz_tps" => GridMethod::ThinPlateSpline,
+        "xyz_shep" => GridMethod::Shepard,
+        "xyz_renka" => GridMethod::RenkaCline,
+        "xyz_sparse" => GridMethod::Sparse,
         other => return Err(format!("no Argos method for {other}")),
     };
-    Ok(read_back(&m.map_err(|e| e.to_string())?))
+    let mut opts = GridOptions { method, cols: size("cols"), rows: size("rows"), ..GridOptions::default() };
+    // `xyz_sparse` alone makes 20 x 20; Argos's Sparse without a size takes the grid of the data instead.
+    if method == GridMethod::Sparse && opts.cols == 0 {
+        (opts.cols, opts.rows) = (20, 20);
+    }
+    let (m, _) = matrix_grid::xyz_gridding(&x, &y, &z, &opts, "MSheet1").map_err(|e| e.to_string())?;
+    Ok(read_back(&m))
 }
 
 fn run_tool(tool: &str, book: &Book, args: &Value) -> Result<Outputs, String> {

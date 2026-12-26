@@ -2,6 +2,7 @@
 //! Measures ANOVA): reads the level, data and subject columns itself (levels and subjects may be text), lays the
 //! report out and leaves the numbers to `argos_calc::rm_anova`. See `docs/spec/statistics.md`, section 26.
 
+use super::rmmixed;
 use super::statistics::{Output, check_alpha, label_column, num, number_column, shown_level};
 use super::*;
 use calc::RmTerm;
@@ -72,9 +73,14 @@ pub(super) fn rm_anova(
             )
         }));
     }
-    if spec.two_way && !spec.comparisons.is_empty() {
+    if spec.two_way && spec.comparisons.contains(&MeansComparison::Dunnett) {
         return Err(AnalysisError::BadOption(
-            "the means comparisons of the two-way repeated measures ANOVA are not built".into(),
+            "Dunnett's test is not offered for the two-way repeated measures ANOVA".into(),
+        ));
+    }
+    if spec.between.is_some() && (!spec.two_way || spec.between == Some(RmTerm::Ab)) {
+        return Err(AnalysisError::BadOption(
+            "the between-subjects factor is factor A or factor B of the two-way design".into(),
         ));
     }
     if spec.interaction && !spec.two_way {
@@ -151,6 +157,11 @@ pub(super) fn rm_anova(
             level_counts[0]
         )));
     }
+    if let Some(between) = spec.between {
+        let names = level_cols.iter().map(|c| c.display_name().to_string()).collect();
+        let design = rmmixed::Design { between, names, levels, subjects, entries, left_out };
+        return rmmixed::mixed(spec, design);
+    }
     let cell_of = |a: usize, b: usize| if spec.two_way { a * level_counts[1] + b } else { a };
     let mut grid: Vec<Vec<Option<f64>>> = vec![vec![None; cells]; subjects.len()];
     for &(s, a, b, v) in &entries {
@@ -172,6 +183,10 @@ pub(super) fn rm_anova(
         }
     }
     let dropped_subjects = subjects.len() - kept.len();
+    if kept.len() < 2 && subjects.len() >= 2 {
+        let names: Vec<&str> = level_cols.iter().map(|c| c.display_name()).collect();
+        return Err(AnalysisError::BadOption(too_few_complete(&names, &entries, subjects.len(), kept.len())));
+    }
     let r =
         calc::rm_anova(&data, &level_counts, spec.interaction).map_err(|e| AnalysisError::BadOption(e.to_string()))?;
 
@@ -190,43 +205,9 @@ pub(super) fn rm_anova(
     let mut on_sheet = Vec::new();
     let mut notes = Vec::new();
 
-    // Multivariate tests of each effect that has them (one-way: the factor).
-    let mv: Vec<_> = r.effects.iter().filter_map(|e| e.multivariate.map(|m| (e.term, m))).collect();
-    if !mv.is_empty() && !spec.two_way {
-        let mut source = Vec::new();
-        let mut cols: [Vec<f64>; 6] = Default::default();
-        for (t, m) in &mv {
-            for (name, v) in [
-                ("Pillai's Trace", m.pillai),
-                ("Wilks' Lambda", m.wilks),
-                ("Hotelling's Trace", m.hotelling),
-                ("Roy's Largest Root", m.roy),
-            ] {
-                source.push(format!("{} ({name})", term_name(*t)));
-                for (c, x) in cols.iter_mut().zip([v, m.f, m.df, m.df_error, m.p, f64::NAN]) {
-                    c.push(x);
-                }
-            }
-        }
-        on_sheet.push(label_column("Multivariate Tests", source));
-        for (name, c) in ["Value", "F Value", "DF", "Error DF", "Prob>F"].into_iter().zip(cols) {
-            on_sheet.push(number_column(name, "", c));
-        }
-    }
-
-    // Mauchly's test and the epsilons of the effects with at least two degrees of freedom.
-    let sph: Vec<_> = r.effects.iter().filter_map(|e| e.sphericity.map(|s| (e.term, s))).collect();
-    if !sph.is_empty() {
-        on_sheet.push(label_column("Mauchly's Test of Sphericity", sph.iter().map(|(t, _)| term_name(*t)).collect()));
-        let col = |f: &dyn Fn(&calc::RmSphericity) -> f64| sph.iter().map(|(_, s)| f(s)).collect::<Vec<f64>>();
-        on_sheet.push(number_column("Mauchly's W", "", col(&|s| s.w)));
-        on_sheet.push(number_column("Chi-Square", "", col(&|s| s.chi_sq)));
-        on_sheet.push(number_column("DF", "", col(&|s| s.df)));
-        on_sheet.push(number_column("Prob>ChiSq", "", col(&|s| s.p)));
-        on_sheet.push(number_column("Epsilon (Greenhouse-Geisser)", "", col(&|s| s.greenhouse_geisser)));
-        on_sheet.push(number_column("Epsilon (Huynh-Feldt)", "", col(&|s| s.huynh_feldt)));
-        on_sheet.push(number_column("Epsilon (Lower-bound)", "", col(&|s| s.lower_bound)));
-    }
+    let effects: Vec<(String, &calc::RmEffect)> = r.effects.iter().map(|e| (term_name(e.term), e)).collect();
+    on_sheet.extend(multivariate_block(&effects));
+    on_sheet.extend(mauchly_block(&effects));
 
     // The within-subjects table: each effect and its error term under every way of treating sphericity.
     let mut table = ResultTable::new(&["DF", "Sum of Squares", "Mean Square", "F Value", "Prob>F"]);
@@ -268,55 +249,27 @@ pub(super) fn rm_anova(
     }
 
     // Descriptive statistics.
-    let mut group = Vec::new();
-    let mut stats = Vec::new();
+    let mut listed = Vec::new();
     for t in [RmTerm::A, RmTerm::B, RmTerm::Ab] {
         if !spec.descriptive.contains(&t) || r.level_count(t) == 0 || (t == RmTerm::Ab && !spec.interaction) {
             continue;
         }
         for (i, l) in r.level_stats(t, spec.alpha).into_iter().enumerate() {
-            group.push(if spec.two_way { format!("{}: {}", term_name(t), level_name(t, i)) } else { level_name(t, i) });
-            stats.push(l);
+            let name = if spec.two_way { format!("{}: {}", term_name(t), level_name(t, i)) } else { level_name(t, i) };
+            listed.push((name, r.n, l));
         }
     }
-    if !stats.is_empty() {
-        on_sheet.push(label_column("Descriptive Statistics", group));
-        on_sheet.push(number_column("N", "", vec![r.n as f64; stats.len()]));
-        on_sheet.push(number_column("Mean", "", stats.iter().map(|l| l.mean).collect()));
-        on_sheet.push(number_column("SE", "", stats.iter().map(|l| l.se).collect()));
-        let pct = num(100.0 * (1.0 - spec.alpha));
-        on_sheet.push(number_column(&format!("Lower {pct}% CL"), "", stats.iter().map(|l| l.lcl).collect()));
-        on_sheet.push(number_column(&format!("Upper {pct}% CL"), "", stats.iter().map(|l| l.ucl).collect()));
-    }
+    on_sheet.extend(descriptive_block(&listed, spec.alpha));
 
     // Verdict lines.
     for e in &r.effects {
-        let a = &e.rows[0];
-        let mut line = format!(
-            "{}: F({}, {}) = {}, p = {} ({}",
-            term_name(e.term),
-            num(a.df),
-            num(a.df_error),
-            num(a.f),
-            num(a.p),
-            if a.p < spec.alpha { "significant" } else { "not significant" }
+        notes.push(verdict(&term_name(e.term), e, spec.alpha));
+    }
+    if r.subjects.ss == 0.0 {
+        notes.push(
+            "The subjects' means are all equal: there is no variation between subjects to test the intercept against, so it has no F."
+                .to_string(),
         );
-        match e.sphericity {
-            Some(s) if s.p < spec.alpha => line.push_str(&format!(
-                "; sphericity is rejected by Mauchly's test (p = {}), see the Greenhouse-Geisser row: p = {}",
-                num(s.p),
-                num(e.rows[1].p)
-            )),
-            Some(s) if s.p.is_nan() => line.push_str(&format!(
-                "; Mauchly's test of sphericity cannot be made (too few subjects, or dependent levels), see the \
-                 Greenhouse-Geisser row: p = {}",
-                num(e.rows[1].p)
-            )),
-            Some(s) => line.push_str(&format!("; Mauchly's test of sphericity p = {}", num(s.p))),
-            None => {}
-        }
-        line.push(')');
-        notes.push(line);
     }
     notes.insert(
         0,
@@ -347,6 +300,31 @@ pub(super) fn rm_anova(
         ));
     }
 
+    if spec.two_way && !spec.comparisons.is_empty() {
+        let factors: Vec<rmmixed::Block> = [RmTerm::A, RmTerm::B]
+            .into_iter()
+            .flat_map(|t| spec.comparisons.iter().map(move |&m| (t, m)))
+            .map(|(t, method)| {
+                let (df, list) = r.compare_factor(t, method, spec.comparison_alpha);
+                let labels = |c: &calc::Comparison| format!("{} - {}", level_name(t, c.i), level_name(t, c.j));
+                rmmixed::Block::new(method, term_name(t), df, list, labels)
+            })
+            .collect();
+        let mut blocks = factors;
+        if spec.interaction {
+            blocks.extend(rmmixed::cell_blocks(spec, &names, &levels, |varies, at, method| {
+                r.compare_cells(varies, at, method, spec.comparison_alpha)
+            }));
+        }
+        rmmixed::write_comparisons(spec, blocks, &mut on_sheet, &mut notes);
+        notes.push(format!(
+            "The two-way comparisons take one error mean square, that of all the within-subjects error terms \
+                 together{}, with the degrees of freedom of the compared factor's own error{}.",
+            if spec.interaction { "" } else { " and of the interaction, which is not in the model" },
+            if spec.interaction { " (of the interaction's error for the cells)" } else { "" }
+        ));
+    }
+
     // Means comparisons of the one-way design: one block per method, pairs in Origin's order.
     if !spec.two_way {
         for &method in &spec.comparisons {
@@ -366,34 +344,7 @@ pub(super) fn rm_anova(
                 .collect();
             let col = |f: &dyn Fn(&calc::Comparison) -> f64| list.iter().map(f).collect::<Vec<f64>>();
             let stat_name = if method == MeansComparison::Tukey { "q" } else { "t" };
-            // Origin marks 1 where significant, 0 for the first failure and -1 for the pairs after it (Holm).
-            let mut failed = false;
-            let flags: Vec<f64> = list
-                .iter()
-                .map(|c| {
-                    if c.significant {
-                        1.0
-                    } else if holm && failed {
-                        -1.0
-                    } else {
-                        failed = true;
-                        0.0
-                    }
-                })
-                .collect();
-            let mut after_fail = false;
-            let alphas: Vec<f64> = list
-                .iter()
-                .zip(&flags)
-                .map(|(c, fl)| {
-                    if holm && after_fail {
-                        0.0
-                    } else {
-                        after_fail = *fl == 0.0;
-                        c.alpha
-                    }
-                })
-                .collect();
+            let (flags, alphas) = flags_and_alphas(&list, holm);
             on_sheet.push(label_column(&format!("{} comparison", method.label()), label));
             on_sheet.push(number_column("Difference", "", col(&|c| c.diff)));
             on_sheet.push(number_column("SE", "", col(&|c| c.se)));
@@ -423,6 +374,160 @@ pub(super) fn rm_anova(
         }
     }
     Ok(Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new() })
+}
+
+/// Why `kept` complete subjects of `count` are not enough. A factor of which every subject has one level only is
+/// named: it is a between-subjects factor, or the data are not of repeated measures.
+fn too_few_complete(names: &[&str], entries: &[(usize, usize, usize, f64)], count: usize, kept: usize) -> String {
+    let mut levels = vec![[None::<usize>; 2]; count];
+    let mut several = [false; 2];
+    for &(s, a, b, _) in entries {
+        for (k, at) in [a, b].into_iter().enumerate() {
+            several[k] |= *levels[s][k].get_or_insert(at) != at;
+        }
+    }
+    let single: Vec<usize> = (0..names.len()).filter(|&k| !several[k]).collect();
+    match single[..] {
+        [] => format!(
+            "only {kept} of {count} subjects have a number in every cell of the design; a repeated measures ANOVA needs at least two"
+        ),
+        [k] if names.len() == 2 => format!(
+            "every subject has rows in only one level of {}, so no subject has a number in every cell; if it is a between-subjects factor, untick its Repeat box (--between {})",
+            names[k],
+            ["a", "b"][k]
+        ),
+        _ => format!(
+            "every subject has rows in only one level of {}; a repeated measures ANOVA needs each subject in every level",
+            single.iter().map(|&k| names[k]).collect::<Vec<_>>().join(" and of ")
+        ),
+    }
+}
+
+/// Origin marks 1 where significant and 0 where not; for the Holm methods 0 marks the first failure of the
+/// step-down list and -1 the pairs after it, whose alpha is 0.
+pub(super) fn flags_and_alphas(list: &[calc::Comparison], holm: bool) -> (Vec<f64>, Vec<f64>) {
+    let mut failed = false;
+    let flags: Vec<f64> = list
+        .iter()
+        .map(|c| {
+            if c.significant {
+                1.0
+            } else if holm && failed {
+                -1.0
+            } else {
+                failed = true;
+                0.0
+            }
+        })
+        .collect();
+    let mut after_fail = false;
+    let alphas = list
+        .iter()
+        .zip(&flags)
+        .map(|(c, fl)| {
+            if holm && after_fail {
+                0.0
+            } else {
+                after_fail = *fl == 0.0;
+                c.alpha
+            }
+        })
+        .collect();
+    (flags, alphas)
+}
+
+/// The multivariate tests of the named effects that have them.
+pub(super) fn multivariate_block(effects: &[(String, &calc::RmEffect)]) -> Vec<SheetColumn> {
+    let mut source = Vec::new();
+    let mut cols: [Vec<f64>; 5] = Default::default();
+    for (effect, e) in effects {
+        let Some(m) = e.multivariate else { continue };
+        for (name, value, test) in m.tests() {
+            source.push(format!("{effect} ({name})"));
+            for (c, x) in cols.iter_mut().zip([value, test.f, test.df, test.df_error, test.p]) {
+                c.push(x);
+            }
+        }
+    }
+    if source.is_empty() {
+        return Vec::new();
+    }
+    let mut out = vec![label_column("Multivariate Tests", source)];
+    for (name, c) in ["Value", "F Value", "DF", "Error DF", "Prob>F"].into_iter().zip(cols) {
+        out.push(number_column(name, "", c));
+    }
+    out
+}
+
+/// Mauchly's test and the epsilons of the effects with at least two contrasts.
+pub(super) fn mauchly_block(effects: &[(String, &calc::RmEffect)]) -> Vec<SheetColumn> {
+    let sph: Vec<_> = effects.iter().filter_map(|(n, e)| e.sphericity.map(|s| (n.clone(), s))).collect();
+    if sph.is_empty() {
+        return Vec::new();
+    }
+    let col = |f: &dyn Fn(&calc::RmSphericity) -> f64| sph.iter().map(|(_, s)| f(s)).collect::<Vec<f64>>();
+    vec![
+        label_column("Mauchly's Test of Sphericity", sph.iter().map(|(n, _)| n.clone()).collect()),
+        number_column("Mauchly's W", "", col(&|s| s.w)),
+        number_column("Chi-Square", "", col(&|s| s.chi_sq)),
+        number_column("DF", "", col(&|s| s.df)),
+        number_column("Prob>ChiSq", "", col(&|s| s.p)),
+        number_column("Epsilon (Greenhouse-Geisser)", "", col(&|s| s.greenhouse_geisser)),
+        number_column("Epsilon (Huynh-Feldt)", "", col(&|s| s.huynh_feldt)),
+        number_column("Epsilon (Lower-bound)", "", col(&|s| s.lower_bound)),
+    ]
+}
+
+/// The descriptive statistics of `listed` (name, number of subjects, statistics).
+pub(super) fn descriptive_block(listed: &[(String, usize, calc::RmLevel)], alpha: f64) -> Vec<SheetColumn> {
+    if listed.is_empty() {
+        return Vec::new();
+    }
+    let col = |f: &dyn Fn(&calc::RmLevel) -> f64| listed.iter().map(|l| f(&l.2)).collect::<Vec<f64>>();
+    let pct = num(100.0 * (1.0 - alpha));
+    vec![
+        label_column("Descriptive Statistics", listed.iter().map(|l| l.0.clone()).collect()),
+        number_column("N", "", listed.iter().map(|l| l.1 as f64).collect()),
+        number_column("Mean", "", col(&|l| l.mean)),
+        number_column("SE", "", col(&|l| l.se)),
+        number_column(&format!("Lower {pct}% CL"), "", col(&|l| l.lcl)),
+        number_column(&format!("Upper {pct}% CL"), "", col(&|l| l.ucl)),
+    ]
+}
+
+/// The line of the report about one within effect.
+pub(super) fn verdict(name: &str, e: &calc::RmEffect, alpha: f64) -> String {
+    let a = &e.rows[0];
+    if a.f.is_nan() {
+        return format!("{name}: no F, the effect and its error are both zero.");
+    }
+    let mut line = format!(
+        "{name}: F({}, {}) = {}, p = {} ({}",
+        num(a.df),
+        num(a.df_error),
+        num(a.f),
+        num(a.p),
+        if a.p < alpha { "significant" } else { "not significant" }
+    );
+    match e.sphericity {
+        Some(s) if s.p < alpha => line.push_str(&format!(
+            "; sphericity is rejected by Mauchly's test (p = {}), see the Greenhouse-Geisser row: p = {}",
+            num(s.p),
+            num(e.rows[1].p)
+        )),
+        Some(s) if s.p.is_nan() => line.push_str(&format!(
+            "; Mauchly's test of sphericity cannot be made (too few subjects, or dependent levels), see the \
+             Greenhouse-Geisser row: p = {}",
+            num(e.rows[1].p)
+        )),
+        Some(s) => line.push_str(&format!("; Mauchly's test of sphericity p = {}", num(s.p))),
+        None => {}
+    }
+    line.push(')');
+    if a.f.is_infinite() {
+        line.push_str(". F is infinite because its error is zero: every subject shows the same differences");
+    }
+    line
 }
 
 #[cfg(test)]
@@ -506,7 +611,7 @@ mod tests {
     }
 
     #[test]
-    fn two_way_has_one_error_term_per_effect_and_comparisons_are_refused() {
+    fn two_way_has_one_error_term_per_effect_and_dunnett_is_refused() {
         let (mut p, ids) = project(true);
         let mut spec = RmAnovaSpec::new(true);
         spec.interaction = true;
@@ -516,7 +621,7 @@ mod tests {
         let names: Vec<&str> = t.rows.iter().map(|(n, _)| n.as_str()).collect();
         assert_eq!(names.len(), 2 + 2 * 3, "{names:?}");
         assert!(names.iter().any(|n| n.starts_with("Error(") && n.contains('*')));
-        spec.comparisons = vec![MeansComparison::Tukey];
+        spec.comparisons = vec![MeansComparison::Dunnett];
         assert!(run(&mut p, &ids, spec).is_err());
         // Interactions off: no A*B rows.
         let r = run(&mut p, &ids, RmAnovaSpec::new(true)).unwrap();

@@ -2297,9 +2297,6 @@
      "abs": 1e-09
     }
    },
-   "known": {
-    "error": "Origin's Sparse gridding is not in Argos (T789)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -3533,9 +3530,6 @@
      "abs": 1e-09
     }
    },
-   "known": {
-    "error": "Origin's Sparse gridding is not in Argos (T789)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -3658,9 +3652,6 @@
      "rel": 1e-07,
      "abs": 1e-09
     }
-   },
-   "known": {
-    "error": "Origin's Sparse gridding is not in Argos (T789)"
    },
    "origin": {
     "status": "ok",
@@ -3989,9 +3980,6 @@
      "rel": 1e-07,
      "abs": 1e-09
     }
-   },
-   "known": {
-    "error": "Origin's Sparse gridding is not in Argos (T789)"
    },
    "origin": {
     "status": "ok",
@@ -5226,9 +5214,6 @@
      "abs": 1e-09
     }
    },
-   "known": {
-    "error": "Origin's Sparse gridding is not in Argos (T789)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -5351,9 +5336,6 @@
      "rel": 1e-07,
      "abs": 1e-09
     }
-   },
-   "known": {
-    "error": "Origin's Sparse gridding is not in Argos (T789)"
    },
    "origin": {
     "status": "ok",
@@ -5682,9 +5664,6 @@
      "rel": 1e-07,
      "abs": 1e-09
     }
-   },
-   "known": {
-    "error": "Origin's Sparse gridding is not in Argos (T789)"
    },
    "origin": {
     "status": "ok",
@@ -6919,9 +6898,6 @@
      "abs": 1e-09
     }
    },
-   "known": {
-    "error": "Origin's Sparse gridding is not in Argos (T789)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -7044,9 +7020,6 @@
      "rel": 1e-07,
      "abs": 1e-09
     }
-   },
-   "known": {
-    "error": "Origin's Sparse gridding is not in Argos (T789)"
    },
    "origin": {
     "status": "ok",
@@ -7377,9 +7350,6 @@
      "rel": 1e-07,
      "abs": 1e-09
     }
-   },
-   "known": {
-    "error": "Origin's Sparse gridding is not in Argos (T789)"
    },
    "origin": {
     "status": "ok",
@@ -16482,9 +16452,6 @@
      "abs": 1e-09
     }
    },
-   "known": {
-    "error": "Origin's modified Shepard gridding is not in Argos (T789)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -16661,9 +16628,6 @@
      "rel": 1e-07,
      "abs": 1e-09
     }
-   },
-   "known": {
-    "error": "Origin's modified Shepard gridding is not in Argos (T789)"
    },
    "origin": {
     "status": "ok",
@@ -16842,9 +16806,6 @@
      "abs": 1e-09
     }
    },
-   "known": {
-    "error": "Origin's modified Shepard gridding is not in Argos (T789)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -17021,9 +16982,6 @@
      "rel": 1e-07,
      "abs": 1e-09
     }
-   },
-   "known": {
-    "error": "Origin's modified Shepard gridding is not in Argos (T789)"
    },
    "origin": {
     "status": "ok",
@@ -17202,9 +17160,6 @@
      "abs": 1e-09
     }
    },
-   "known": {
-    "error": "Origin's modified Shepard gridding is not in Argos (T789)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -17381,9 +17336,6 @@
      "rel": 1e-07,
      "abs": 1e-09
     }
-   },
-   "known": {
-    "error": "Origin's modified Shepard gridding is not in Argos (T789)"
    },
    "origin": {
     "status": "ok",
@@ -17562,9 +17514,6 @@
      "abs": 1e-09
     }
    },
-   "known": {
-    "error": "Origin's modified Shepard gridding is not in Argos (T789)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -17739,9 +17688,6 @@
      "rel": 1e-07,
      "abs": 1e-09
     }
-   },
-   "known": {
-    "error": "Origin's modified Shepard gridding is not in Argos (T789)"
    },
    "origin": {
     "status": "ok",
@@ -18973,9 +18919,6 @@
      "rel": 1e-07,
      "abs": 1e-09
     }
-   },
-   "known": {
-    "error": "Origin's modified Shepard gridding is not in Argos (T789)"
    },
    "origin": {
     "status": "ok",
@@ -20210,9 +20153,6 @@
      "abs": 1e-09
     }
    },
-   "known": {
-    "error": "Origin's modified Shepard gridding is not in Argos (T789)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -20380,9 +20320,6 @@
      "rel": 1e-07,
      "abs": 1e-09
     }
-   },
-   "known": {
-    "error": "Origin's Renka-Cline gridding is not in Argos (T789)"
    },
    "origin": {
     "status": "ok",
@@ -20561,9 +20498,6 @@
      "abs": 1e-09
     }
    },
-   "known": {
-    "error": "Origin's Renka-Cline gridding is not in Argos (T789)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -20740,9 +20674,6 @@
      "rel": 1e-07,
      "abs": 1e-09
     }
-   },
-   "known": {
-    "error": "Origin's Renka-Cline gridding is not in Argos (T789)"
    },
    "origin": {
     "status": "ok",
@@ -20921,9 +20852,6 @@
      "abs": 1e-09
     }
    },
-   "known": {
-    "error": "Origin's Renka-Cline gridding is not in Argos (T789)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -21100,9 +21028,6 @@
      "rel": 1e-07,
      "abs": 1e-09
     }
-   },
-   "known": {
-    "error": "Origin's Renka-Cline gridding is not in Argos (T789)"
    },
    "origin": {
     "status": "ok",
@@ -21281,9 +21206,6 @@
      "abs": 1e-09
     }
    },
-   "known": {
-    "error": "Origin's Renka-Cline gridding is not in Argos (T789)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -21461,9 +21383,6 @@
      "abs": 1e-09
     }
    },
-   "known": {
-    "error": "Origin's Renka-Cline gridding is not in Argos (T789)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -21638,9 +21557,6 @@
      "rel": 1e-07,
      "abs": 1e-09
     }
-   },
-   "known": {
-    "error": "Origin's Renka-Cline gridding is not in Argos (T789)"
    },
    "origin": {
     "status": "ok",
@@ -22872,9 +22788,6 @@
      "rel": 1e-07,
      "abs": 1e-09
     }
-   },
-   "known": {
-    "error": "Origin's Renka-Cline gridding is not in Argos (T789)"
    },
    "origin": {
     "status": "ok",
@@ -24108,9 +24021,6 @@
      "rel": 1e-07,
      "abs": 1e-09
     }
-   },
-   "known": {
-    "error": "Origin's Renka-Cline gridding is not in Argos (T789)"
    },
    "origin": {
     "status": "ok",

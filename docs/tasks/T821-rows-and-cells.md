@@ -1,6 +1,6 @@
 # T821: What stands in cells follows its rows and its writer
 
-**Status:** done 2026-12-24, **not measured** (nothing here was tried in Origin; every rule is Argos's choice). Four
+**Status:** done 2026-12-26, **not measured** (nothing here was tried in Origin; every rule is Argos's choice). Four
 older faults of worksheet rows and cells, found by the review of the linked cells (T211, T756):
 
 - Graphs, sparklines, pictures and arrows in cells move with their rows (insert, delete, sort, reverse, filter in place).
@@ -70,3 +70,9 @@ decided or built on, the measurement holds:
   writes over what comes to stand in its rows. It did so before this task.
 - A calculated column that reads another sheet stays when the sheet is sorted or filtered, so its rows then stand beside
   other rows of the user's columns, as its formula says; nothing tells the user so.
+- A function that works its columns out as a whole (`movavg`, `sort`, `interp`, `countif` and the others of T808) reads
+  all of its columns' cells, as `rank` does. A link from one row of its result to another row of the column it reads is
+  therefore taken for a circle and keeps its value.
+- Older faults found on the way, not part of this task: a masked cell in a circle loses its value when it is unmasked;
+  Save Window As leaves out the matrix book of a contour or surface graph, the window comments and the view modes; graph
+  templates keep the column ids of vector, stock, Piper and Sankey plots.

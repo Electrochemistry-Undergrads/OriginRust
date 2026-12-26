@@ -1,8 +1,8 @@
 //! Reading the numbers of the plots of a layer.
 
 use crate::{Rect, stack};
+use argos_core::box_form::BoxForm;
 use argos_core::datetime::DatePattern;
-use argos_core::distribution_look::{DistributionCurve, HistogramCurve};
 use argos_core::format::NumberFormat;
 use argos_core::graph::{
     Axis, BarSpacing, Coords, ErrorDirection, Frame, LabelForm, Layer, Page, Plot, PlotKind, ScaleKind, StatPlot,
@@ -147,6 +147,10 @@ pub(crate) struct PlotData<'a> {
     pub surface: Option<crate::space3d::SurfaceData>,
     /// The points of the distribution curve of a histogram (T746); `None` without one.
     pub distribution: Option<Vec<(f64, f64)>>,
+    /// The parameters of that curve, for the parameter table.
+    pub curve_note: Option<String>,
+    /// Both ends of every bar of a histogram with logarithmic bins (T806), which are not equally wide.
+    pub hist_edges: Option<Vec<(f64, f64)>>,
 }
 
 /// How one curve of a colour mapped waterfall is coloured: `lo` and `hi` are the ends of the colour scale (over
@@ -166,9 +170,9 @@ impl WaterfallColors {
     }
 }
 
-/// The numbers of one box of a box chart (Origin's defaults: the box runs from the 25th to the
-/// 75th percentile, the whiskers to the furthest values within 1.5 times the box height, the other
-/// values are outliers).
+/// The numbers of one box of a box chart. With Origin's defaults the box runs from the 25th to the 75th percentile, the
+/// whiskers to the furthest values within 1.5 times the box height, and the other values are outliers; the ranges can be
+/// chosen (graphing spec 14.36).
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct BoxStats {
     /// Where the box stands on the X axis (1, 2, 3, ...).
@@ -179,9 +183,17 @@ pub(crate) struct BoxStats {
     pub median: f64,
     pub q3: f64,
     pub mean: f64,
+    /// The lower and upper end of the box; `None` when the values do not have the chosen range.
+    pub range: Option<(f64, f64)>,
+    /// The ends of the whiskers, NaN without whiskers.
     pub whisker_low: f64,
     pub whisker_high: f64,
+    /// The values outside the whiskers.
     pub outliers: Vec<f64>,
+    /// The ends of the notch of a notched box.
+    pub notch: Option<(f64, f64)>,
+    /// The height of the bar drawn in place of the box.
+    pub bar: Option<f64>,
     /// The finite values in increasing order.
     pub values: Vec<f64>,
     /// The width of the box in X axis units ([`BOX_WIDTH`], less in a grouped box chart).
@@ -204,8 +216,15 @@ pub(crate) struct PieData {
 /// Width of a box, in X axis units (measured: 0.8 of the spacing of the boxes).
 pub(crate) const BOX_WIDTH: f64 = 0.8;
 
-/// The statistics of one box from the finite values of a column, `None` without any.
+/// The statistics of one box from the finite values of a column, `None` without any, with Origin's default ranges.
 pub(crate) fn box_stats(values: &[f64], pos: f64, label: String) -> Option<BoxStats> {
+    box_stats_with(values, pos, label, &BoxForm::default())
+}
+
+/// [`box_stats`] with the ranges of `form`.
+pub(crate) fn box_stats_with(values: &[f64], pos: f64, label: String, form: &BoxForm) -> Option<BoxStats> {
+    use argos_calc::boxstats::{error_bar, limits, median_notch, summary};
+    use argos_core::box_form::{BoxRange, BoxStyle, RangeKind};
     let mut v: Vec<f64> = values.iter().copied().filter(|x| x.is_finite()).collect();
     if v.is_empty() {
         return None;
@@ -213,12 +232,22 @@ pub(crate) fn box_stats(values: &[f64], pos: f64, label: String) -> Option<BoxSt
     v.sort_by(|a, b| a.total_cmp(b));
     let q = |p: f64| argos_calc::stats::quantile_origin(&v, p);
     let (q1, median, q3) = (q(0.25), q(0.5), q(0.75));
-    let fence = 1.5 * (q3 - q1);
-    let (lo_fence, hi_fence) = (q1 - fence, q3 + fence);
-    let inside = v.iter().copied().filter(|x| *x >= lo_fence && *x <= hi_fence);
-    let (whisker_low, whisker_high) = inside.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), x| (a.min(x), b.max(x)));
-    let outliers = v.iter().copied().filter(|x| *x < lo_fence || *x > hi_fence).collect();
-    let mean = v.iter().sum::<f64>() / v.len() as f64;
+    let ends = |r: &BoxRange| r.spread().and_then(|s| limits(&v, s));
+    let whiskers = match &form.bar {
+        None => ends(&form.whisker),
+        Some(bar) => bar.error.spread().and_then(|s| error_bar(&v, s, bar.value.summary())),
+    };
+    let (whisker_low, whisker_high) = whiskers.unwrap_or((f64::NAN, f64::NAN));
+    // The values cannot stand beside a count, a sum or a standard deviation.
+    let comparable = form.bar.is_none_or(|bar| bar.value.is_location());
+    let outliers = v.iter().copied().filter(|x| comparable && (*x < whisker_low || *x > whisker_high)).collect();
+    // A notched box always stands on the quartiles.
+    let range = if form.style == BoxStyle::Notched { &RangeKind::Perc25To75.into() } else { &form.range };
+    let range = ends(range);
+    let notch = median_notch(&v).filter(|_| form.style == BoxStyle::Notched);
+    let bar = form.bar.and_then(|b| summary(&v, b.value.summary()));
+    // Not beyond the values: the sum of equal ones is rounded.
+    let mean = (v.iter().sum::<f64>() / v.len() as f64).clamp(v[0], v[v.len() - 1]);
     Some(BoxStats {
         pos,
         label,
@@ -226,9 +255,12 @@ pub(crate) fn box_stats(values: &[f64], pos: f64, label: String) -> Option<BoxSt
         median,
         q3,
         mean,
+        range,
         whisker_low,
         whisker_high,
         outliers,
+        notch,
+        bar,
         values: v,
         width: BOX_WIDTH,
     })
@@ -282,7 +314,8 @@ fn indexed_data(project: &Project, pd: &mut PlotData, slot: usize, slots: usize)
         let mut boxes = Vec::new();
         for (k, name) in names.iter().enumerate() {
             let centre = (k + 1) as f64 - BOX_WIDTH / 2.0 + (slot as f64 + 0.5) * band;
-            if let Some(mut b) = box_stats(&values_of(k), centre, name.clone()) {
+            let form = &pd.plot.decor.boxes.form;
+            if let Some(mut b) = box_stats_with(&values_of(k), centre, name.clone(), form) {
                 b.width = band;
                 boxes.push(b);
             }
@@ -351,19 +384,7 @@ fn stat_data(project: &Project, pd: &mut PlotData, slot: usize) -> bool {
         StatPlot::HistogramCumulative => {
             // One cumulative percentage at each bin centre, as in Origin's probability layer.
             let values = pd.visible_values();
-            let Some(f) = histogram_freq(&values, &pd.plot.hist) else { return false };
-            let rows = f.rows.iter().filter(|r| r.end.is_finite());
-            let total: usize = rows.clone().map(|r| r.count).sum();
-            if total == 0 {
-                return false;
-            }
-            let xs: Vec<f64> = rows.clone().map(|r| r.center).collect();
-            let ys = rows
-                .scan(0usize, |sum, r| {
-                    *sum += r.count;
-                    Some(100.0 * *sum as f64 / total as f64)
-                })
-                .collect();
+            let Some((xs, ys)) = crate::histogram::cumulative(&values, &pd.plot.hist) else { return false };
             pd.end = xs.len();
             pd.x = Some(Cow::Owned(xs));
             pd.y = Cow::Owned(ys);
@@ -406,57 +427,6 @@ fn stat_data(project: &Project, pd: &mut PlotData, slot: usize) -> bool {
 
 fn ix_error(plot: &Plot) -> argos_core::graph::IndexedError {
     plot.indexed.as_ref().map_or(argos_core::graph::IndexedError::None, |i| i.error)
-}
-
-/// The bins of a histogram plot as the points of a column plot: bin centres and counts. `None`
-/// without numbers or with a bin size that cannot be used.
-fn histogram_points(values: &[f64], style: &argos_core::graph::HistogramStyle) -> Option<(Vec<f64>, Vec<f64>)> {
-    let f = histogram_freq(values, style)?;
-    Some((f.rows.iter().map(|r| r.center).collect(), f.rows.iter().map(|r| r.count as f64).collect()))
-}
-
-/// The curve of a distribution fitted to `values`, as counts: its density times the number of values and the bin size,
-/// from the start of the first bin to the end of the last one. `None` when the distribution does not fit the values.
-fn distribution_points(
-    curve: &HistogramCurve,
-    values: &[f64],
-    style: &argos_core::graph::HistogramStyle,
-) -> Option<Vec<(f64, f64)>> {
-    use argos_calc::distfit::{Family, estimate, log_likelihood};
-    const STEPS: usize = 200;
-    let family = match curve.curve {
-        DistributionCurve::Normal => Family::Normal,
-        DistributionCurve::Lognormal => Family::Lognormal,
-    };
-    let values: Vec<f64> = values.iter().copied().filter(|v| v.is_finite()).collect();
-    let params = estimate(family, &values).ok()?;
-    let bins = histogram_freq(&values, style)?;
-    let width = bins.bin_size * bins.rows.len() as f64;
-    let automatic = argos_core::graph::HistogramStyle { bin_size: None, ..*style };
-    let counted = if curve.automatic_bin_size { histogram_freq(&values, &automatic)?.bin_size } else { bins.bin_size };
-    let area = values.len() as f64 * counted;
-    let density = |x: f64| {
-        let d = log_likelihood(family, &params, &[x]).exp();
-        if d.is_finite() { d } else { 0.0 }
-    };
-    let x = |i: usize| bins.bin_start + width * i as f64 / STEPS as f64;
-    Some((0..=STEPS).map(|i| (x(i), density(x(i)) * area)).collect())
-}
-
-/// The bins of a histogram plot (also those of a ridgeline's block bars).
-pub(crate) fn histogram_freq(
-    values: &[f64],
-    style: &argos_core::graph::HistogramStyle,
-) -> Option<argos_calc::freq::Freq> {
-    use argos_calc::freq::{BinSize, FreqOptions, freq_counts};
-    let opts = FreqOptions {
-        min: style.begin,
-        max: style.end,
-        size: style.bin_size.map_or(BinSize::Auto, BinSize::Width),
-        below: false,
-        above: false,
-    };
-    freq_counts(values, &opts)
 }
 
 impl PlotData<'_> {
@@ -829,6 +799,8 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
             ribbon: None,
             surface: None,
             distribution: None,
+            curve_note: None,
+            hist_edges: None,
             label_format: project.column(plot.y).map_or_else(Default::default, |c| c.format),
             label_texts: match plot.decor.labels.form {
                 LabelForm::Column { column } if plot.decor.labels.enable => project.column(column).map(cell_texts),
@@ -853,15 +825,20 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
             PlotKind::Histogram => {
                 // The plot shows the counts of the bins of its Y values: one point per bin.
                 let values = pd.visible_values();
-                let Some((centres, counts)) = histogram_points(&values, &plot.hist) else { continue };
-                pd.distribution =
-                    plot.decor.distribution_curve.as_ref().and_then(|c| distribution_points(c, &values, &plot.hist));
+                let Some(bars) = crate::histogram::bars(&values, &plot.hist) else { continue };
+                if let Some(look) = &plot.decor.distribution_curve
+                    && let Some(curve) = crate::histogram::curve(look, &values, &plot.hist)
+                {
+                    pd.distribution = Some(curve.points);
+                    pd.curve_note = Some(curve.parameters);
+                }
+                pd.hist_edges = bars.edges;
                 pd.hist_raw =
                     Some(pd.rows().filter(|r| !pd.mask.is_some_and(|m| m.contains(r))).map(|r| pd.y[r]).collect());
                 pd.start = 0;
-                pd.end = counts.len();
-                pd.x = Some(Cow::Owned(centres));
-                pd.y = Cow::Owned(counts);
+                pd.end = bars.y.len();
+                pd.x = Some(Cow::Owned(bars.x));
+                pd.y = Cow::Owned(bars.y);
                 pd.mask = None;
                 pd.filters.clear();
                 pd.err = None;
@@ -959,9 +936,12 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
                 } else {
                     pd.visible_values()
                 };
-                let Some(stats) = box_stats(&values, boxes as f64, label) else {
-                    continue;
+                let stats = if plot.kind == PlotKind::Box {
+                    box_stats_with(&values, boxes as f64, label, &plot.decor.boxes.form)
+                } else {
+                    box_stats(&values, boxes as f64, label)
                 };
+                let Some(stats) = stats else { continue };
                 if plot.kind.is_violin() {
                     pd.violin = Some(crate::violin::ViolinData::new(&values));
                 }
@@ -1088,6 +1068,7 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
     crate::parallel::attach(project, layer, &mut plots);
     crate::ridgeline::set_scales(&mut plots);
     crate::wind_rose::pile(&mut plots);
+    crate::box_plot::set_widths(&mut plots);
     stack_bars(&mut plots);
     if layer.x_axis.tick_label_source == TickLabelSource::Categories {
         for pd in &mut plots {
@@ -1096,7 +1077,10 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
     }
     place_bars(&mut plots, &layer.bars);
     attach_waterfall_colors(project, layer, &mut plots);
-    let mut field = layer.field.as_ref().and_then(|f| crate::field::resolve(project, f));
+    let mut field = layer
+        .field
+        .as_ref()
+        .and_then(|f| crate::field::resolve(project, f, argos_core::contour_mesh::ContourPlane::of(layer)));
     // A polar contour closes round the circle, as Origin 2016's does (T399).
     if let (Some(grid), Some(polar)) = (field.as_mut(), layer.coords.polar())
         && !polar.radar
@@ -1400,7 +1384,7 @@ fn range_of(pds: &[&PlotData<'_>], dim: Dim, scale: ScaleKind, skip_zeros: bool)
     for pd in pds {
         let before = r.get();
         if let Some(k) = &pd.kde2d {
-            let (a, b) = k.extent(dim == Dim::X);
+            let (a, b) = k.extent(dim == Dim::X, pd.plot.decor.kde2d.as_ref());
             add(a);
             add(b);
             continue;
@@ -1476,11 +1460,7 @@ fn range_of(pds: &[&PlotData<'_>], dim: Dim, scale: ScaleKind, skip_zeros: bool)
                 add(pd.display_x(b.pos - b.width / 2.0));
                 add(pd.display_x(b.pos + b.width / 2.0));
             } else {
-                add(pd.display_y(b.whisker_low));
-                add(pd.display_y(b.whisker_high));
-                b.outliers.iter().for_each(|v| add(pd.display_y(*v)));
-                add(pd.display_y(b.q1));
-                add(pd.display_y(b.q3));
+                crate::box_plot::extent(b, &pd.plot.decor.boxes).for_each(|v| add(pd.display_y(v)));
             }
         }
         if !pd.gboxes.is_empty() {
@@ -1491,13 +1471,17 @@ fn range_of(pds: &[&PlotData<'_>], dim: Dim, scale: ScaleKind, skip_zeros: bool)
                 add(pd.display_x(b.pos - BOX_WIDTH / 2.0));
                 add(pd.display_x(b.pos + BOX_WIDTH / 2.0));
             } else {
-                add(pd.display_y(b.whisker_low));
-                add(pd.display_y(b.whisker_high));
-                b.outliers.iter().for_each(|v| add(pd.display_y(*v)));
-                add(pd.display_y(b.q1));
-                add(pd.display_y(b.q3));
+                crate::box_plot::extent(b, &pd.plot.decor.boxes).for_each(|v| add(pd.display_y(v)));
             }
             continue;
+        }
+        if dim == Dim::X
+            && let Some(edges) = &pd.hist_edges
+        {
+            edges.iter().for_each(|&(a, b)| {
+                add(pd.display_x(a));
+                add(pd.display_x(b));
+            });
         }
         let dir = pd.plot.error.direction;
         let transposed = pd.transposed();

@@ -190,6 +190,10 @@ impl Host for Live<'_, '_> {
         }
     }
 
+    fn cell_masked(&self, col: &ColumnRef, row: usize) -> bool {
+        self.sheet.cell_masked(col, row)
+    }
+
     fn formatted_numeric_cell(&self, col: &ColumnRef, row: usize) -> Option<String> {
         let c = self.sheet.find(col)?;
         match self.cells.value(c.id, row) {

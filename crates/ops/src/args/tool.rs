@@ -271,7 +271,7 @@ pub struct IirFilter {
     pub kind: FilterTypeArg,
     #[arg(long, value_enum, default_value_t = IirMethodArg::Butterworth)]
     pub method: IirMethodArg,
-    /// Filter order.
+    /// Filter order: the number of poles, so an even number for band pass and band stop.
     #[arg(long, default_value_t = 10)]
     pub order: usize,
     /// The smallest order that meets the pass and stop frequencies (`--order` is ignored).
@@ -305,6 +305,42 @@ pub struct IirFilter {
     /// Stopband attenuation in dB (Chebyshev II, elliptic, minimum order).
     #[arg(long, default_value_t = 80.0)]
     pub attenuation: f64,
+    /// Filter forward and backward: zero phase.
+    #[arg(long)]
+    pub forward_backward: bool,
+    /// Write the second-order sections (b0, b1, b2, a0, a1, a2) and the gain to a sheet SOS Matrix.
+    #[arg(long)]
+    pub sos: bool,
+    /// Write the zeros, the poles and the gain to a sheet ZPK.
+    #[arg(long)]
+    pub zpk: bool,
+    /// Write the state-space form, one block matrix [A B; C D], to a sheet State Space.
+    #[arg(long)]
+    pub state_space: bool,
+    /// Write the numerator and the denominator to a sheet Coefficients.
+    #[arg(long)]
+    pub coefficients: bool,
+}
+
+#[derive(Args, Debug)]
+#[group(skip)]
+pub struct IirApply {
+    #[command(flatten)]
+    pub target: TargetArgs,
+    /// The filter's columns: b0,b1,b2,a0,a1,a2 and, if it has one, the gain; with --coefficients the numerator
+    /// and the denominator. By default the first 7 (or 6) columns of the filter's sheet, or the first 2.
+    #[arg(long, value_delimiter = ',')]
+    pub filter: Vec<String>,
+    /// Take the filter from this data file or project.
+    #[arg(long)]
+    pub filter_file: Option<PathBuf>,
+    #[arg(long)]
+    pub filter_book: Option<String>,
+    #[arg(long)]
+    pub filter_sheet: Option<String>,
+    /// The columns are the numerator and the denominator, not an SOS matrix.
+    #[arg(long)]
+    pub coefficients: bool,
     /// Filter forward and backward: zero phase.
     #[arg(long)]
     pub forward_backward: bool,
@@ -765,6 +801,47 @@ pub struct ReduceX {
 
 #[derive(Args, Debug)]
 #[group(skip)]
+pub struct ReduceGroup {
+    #[command(flatten)]
+    pub target: TargetArgs,
+    /// How the groups are made (default: by the option below that is given, else every 5 points). Without its
+    /// value a method takes its automatic one, about 5 points in a group.
+    #[arg(long, value_enum)]
+    pub by: Option<GroupByKind>,
+    /// By points: this many points in a row make a group (5 by default).
+    #[arg(long, group = "group_size")]
+    pub every: Option<usize>,
+    /// By groups: this many X ranges of equal width.
+    #[arg(long, group = "group_size")]
+    pub groups: Option<usize>,
+    /// By increment: X ranges of this width; for date-time X also a time such as 30min, 1hour or 2days.
+    #[arg(long, group = "group_size", value_parser = x_length)]
+    pub step: Option<DateTimeNumber>,
+    /// By reference: rows with the same values in these columns make a group.
+    #[arg(long, group = "group_size", value_delimiter = ',')]
+    pub reference: Vec<String>,
+    /// Count the X ranges from the smallest X of the data (source, the default) or from --x-min (binning).
+    #[arg(long, value_enum, default_value_t = GroupDivideKind::Source)]
+    pub divide: GroupDivideKind,
+    /// X Start, a number or a date and time (default: the smallest X of the data).
+    #[arg(long, allow_hyphen_values = true, value_parser = x_value)]
+    pub x_min: Option<DateTimeNumber>,
+    /// X End, a number or a date and time (default: the largest X of the data).
+    #[arg(long, allow_hyphen_values = true, value_parser = x_value)]
+    pub x_max: Option<DateTimeNumber>,
+    /// The X of each new point; begin, center and end are those of the X range.
+    #[arg(long, value_enum, default_value_t = MergeXKind::Mean)]
+    pub merge_x: MergeXKind,
+    /// The Y of each new point.
+    #[arg(long, value_enum, default_value_t = MergeYKind::Mean)]
+    pub merge_y: MergeYKind,
+    /// By reference: do not write the values of the reference columns beside the result.
+    #[arg(long)]
+    pub no_group_info: bool,
+}
+
+#[derive(Args, Debug)]
+#[group(skip)]
 pub struct Translate {
     #[command(flatten)]
     pub target: TargetArgs,
@@ -841,7 +918,8 @@ pub struct Peaks {
     pub min_width: f64,
     /// Baseline to subtract before the search: none, end-points (straight line through the
     /// first and last point), minima (the lowest point of each of --baseline-points stretches),
-    /// second-derivative (Origin's User Defined anchors), or anchors (--anchors).
+    /// second-derivative (Origin's User Defined anchors), anchors (--anchors), or one of
+    /// Origin's other modes below.
     #[arg(long, value_enum)]
     pub baseline: Option<PeakBaselineKind>,
     /// Number of anchor points of the minima (default 5) and second-derivative (default 8)
@@ -875,7 +953,7 @@ pub struct Peaks {
     #[arg(long, default_value_t = 0.05)]
     pub als_threshold: f64,
     /// ALS baseline: Smoothing Factor, the base-10 logarithm of the smoothness penalty.
-    #[arg(long, default_value_t = 5.0)]
+    #[arg(long, default_value_t = 4.0)]
     pub als_smoothing: f64,
     /// ALS baseline: Number of Iterations.
     #[arg(long, default_value_t = 10)]
@@ -883,23 +961,29 @@ pub struct Peaks {
     /// End Points Weighted baseline: End Points(%), the share of the rows at each end.
     #[arg(long, default_value_t = 12.0)]
     pub end_points: f64,
+    #[command(flatten)]
+    pub more: Box<PeakBaselineArgs>,
     /// Where a peak starts and ends: baseline (Origin's base markers: the first point below 0.8 x
-    /// the noise level, else the point nearest the baseline before the next peak) or half-height.
+    /// the noise level, else the point nearest the baseline before the next peak), half-height, or
+    /// anchor-points (the anchor points of the anchors, second-derivative and minima baselines).
     #[arg(long, value_enum)]
     pub limits: Option<PeakLimitKind>,
     /// Add area, area percent, FWHM and limits of every peak.
     #[arg(long)]
     pub integrate: bool,
     /// Fit all peaks together (sum of peaks, started at the found peaks) and report each one.
-    #[arg(long, value_enum)]
-    pub fit: Option<PeakFitKind>,
+    #[arg(long, value_name = "FUNCTION", ignore_case = true, value_parser = crate::peak_options::shape_parser())]
+    pub fit: Option<argos_core::analysis::PeakShape>,
     /// Baseline of the multi-peak fit.
     #[arg(long, value_enum, default_value_t = PeakFitBaselineKind::Linear)]
     pub fit_baseline: PeakFitBaselineKind,
     /// A function per peak, in the order found, comma-separated (for example gauss,voigt);
     /// peaks beyond the list take the --fit function.
-    #[arg(long, value_enum, value_delimiter = ',', requires = "fit")]
-    pub fit_shapes: Vec<PeakFitKind>,
+    #[arg(long, value_name = "FUNCTIONS", ignore_case = true, value_delimiter = ',', requires = "fit",
+        value_parser = crate::peak_options::shape_parser())]
+    pub fit_shapes: Vec<argos_core::analysis::PeakShape>,
+    #[command(flatten)]
+    pub results: Box<crate::peak_options::PeakResultArgs>,
 }
 
 #[derive(Args, Debug)]
@@ -1069,14 +1153,24 @@ pub struct Poissontest {
 pub struct Anova {
     #[command(flatten)]
     pub target: TargetArgs,
-    #[arg(long, value_enum, default_value_t = ComparisonArg::Tukey)]
-    pub comparison: ComparisonArg,
-    /// Dunnett's control group: its number among the --y columns, counted from 1.
+    /// Read the groups from a factor column: --y FACTOR,DATA (Origin's "Indexed" input).
+    #[arg(long)]
+    pub indexed: bool,
+    /// Do not assume equal variances: Welch's test, and the Games-Howell comparison instead of --comparison.
+    #[arg(long)]
+    pub unequal: bool,
+    /// Means comparison method (default: tukey). With --unequal only none can be given.
+    #[arg(long, value_enum)]
+    pub comparison: Option<ComparisonArg>,
+    /// Dunnett's control group: its number among the --y columns, counted from 1 (with --indexed: among the levels
+    /// in the order they first appear).
     #[arg(long, default_value_t = 1)]
     pub control: usize,
     /// Significance level.
     #[arg(long, default_value_t = 0.05)]
     pub alpha: f64,
+    #[command(flatten)]
+    pub extras: AnovaExtraArgs,
     #[command(flatten)]
     pub plot: ComparisonPlotArgs,
 }
@@ -1093,12 +1187,15 @@ pub struct Power {
     #[arg(long, value_delimiter = ',')]
     pub powers: Vec<f64>,
     /// t tests: the mean (first group), or the mean of the sample; with --mean2 the hypothesized or second
-    /// mean (paired: the mean difference with --mean2 0). Proportion and variance tests: the proportion or
-    /// variance, with --mean2 the hypothesized or second one.
+    /// mean (paired: the mean difference with --mean2 0). Proportion, variance and rate tests: the proportion,
+    /// variance or rate, with --mean2 the hypothesized or second one.
     #[arg(long, default_value_t = 0.0, allow_negative_numbers = true)]
     pub mean1: f64,
     #[arg(long, default_value_t = 1.0, allow_negative_numbers = true)]
     pub mean2: f64,
+    /// Several alternative values, comma-separated, in place of --mean1 (one sample) or --mean2 (two groups).
+    #[arg(long, value_delimiter = ',', allow_negative_numbers = true)]
+    pub alternatives: Vec<f64>,
     /// Standard deviation (pooled; of the differences when paired; the root of the error mean square for the ANOVA).
     #[arg(long, default_value_t = 1.0)]
     pub sd: f64,
@@ -1111,21 +1208,73 @@ pub struct Power {
     /// Significance level.
     #[arg(long, default_value_t = 0.05)]
     pub alpha: f64,
-    /// One-sided (upper) test instead of two-sided.
+    /// One-sided test, in the direction of the difference, instead of two-sided.
     #[arg(long)]
     pub one_sided: bool,
+    /// Proportion, variance and rate tests: a one-sided test for this side.
+    #[arg(long, value_enum)]
+    pub side: Option<PowerSideArg>,
     /// Two-proportion and two-variance tests: the second group's size over the first's.
     #[arg(long, default_value_t = 1.0)]
     pub ratio: f64,
-    /// Two-proportion test: the pooled z test.
+    /// Two-proportion test: the pooled z test. It is the default.
     #[arg(long)]
     pub pooled: bool,
+    /// Two-proportion test: the unpooled z test.
+    #[arg(long, conflicts_with = "pooled")]
+    pub unpooled: bool,
     /// One-proportion test: the exact binomial test.
     #[arg(long)]
     pub exact: bool,
+    /// Two-variance test: Levene's test, the F test or both.
+    #[arg(long, value_enum, default_value_t = VarianceMethodArg::Both)]
+    pub variance_method: VarianceMethodArg,
+    /// Poisson rate tests: the exposure of one observation; two values, comma-separated, for two groups.
+    #[arg(long, value_delimiter = ',')]
+    pub exposure: Vec<f64>,
+    /// Also draw the power curve: the power against the alternative value, one line per sample size.
+    #[arg(long)]
+    pub curve: bool,
     /// Write the table to this file (CSV or text, by extension).
     #[arg(long)]
     pub export: Option<std::path::PathBuf>,
+    /// Save the project (the table and the power curves) to this file.
+    #[arg(long)]
+    pub save: Option<std::path::PathBuf>,
+}
+
+#[derive(Args, Debug)]
+#[group(skip)]
+pub struct EstimationSize {
+    #[arg(long, value_enum, default_value_t = EstimatedParameterArg::Mean)]
+    pub parameter: EstimatedParameterArg,
+    /// The value expected: the standard deviation (also for the mean), variance, proportion, rate or mean.
+    #[arg(long)]
+    pub value: f64,
+    /// Wanted margins of error to find sample sizes for, comma-separated.
+    #[arg(long, value_delimiter = ',', conflicts_with = "sizes")]
+    pub margins: Vec<f64>,
+    /// Sample sizes to find the margin of error of, comma-separated.
+    #[arg(long, value_delimiter = ',')]
+    pub sizes: Vec<f64>,
+    /// Confidence level in percent.
+    #[arg(long, default_value_t = 95.0)]
+    pub level: f64,
+    /// A two-sided interval, or a lower or upper bound only.
+    #[arg(long, value_enum, default_value_t = EstimationSideArg::TwoSided)]
+    pub interval: EstimationSideArg,
+    /// Mean: the population standard deviation is known (normal instead of Student quantiles).
+    #[arg(long)]
+    pub sd_known: bool,
+    /// Poisson rate: the exposure of one observation.
+    #[arg(long, default_value_t = 1.0)]
+    pub exposure: f64,
+    /// Write the table to this file (CSV or text, by extension).
+    #[arg(long)]
+    pub export: Option<std::path::PathBuf>,
+    /// Save the project to this file.
+    #[arg(long)]
+    pub save: Option<std::path::PathBuf>,
 }
 
 #[derive(Args, Debug)]
@@ -1182,6 +1331,8 @@ pub struct Anova2 {
     /// Significance level.
     #[arg(long, default_value_t = 0.05)]
     pub alpha: f64,
+    #[command(flatten)]
+    pub extras: AnovaExtraArgs,
     #[command(flatten)]
     pub plot: ComparisonPlotArgs,
 }
@@ -1240,8 +1391,11 @@ pub struct Rmanova {
     /// The A*B interaction of the two-way design (off by default, as in Origin).
     #[arg(long)]
     pub interaction: bool,
-    /// One-way means comparison methods (comma-separated; `none` for no comparison; Tukey when not given).
-    /// Not offered for the two-way design.
+    /// The factor of the two-way design that is not repeated (each subject has one level of it).
+    #[arg(long, value_enum)]
+    pub between: Option<RmFactorArg>,
+    /// Means comparison methods (comma-separated; `none` for no comparison). When not given: Tukey in the
+    /// one-way design, none in the two-way one, which has no Dunnett.
     #[arg(long, value_enum, value_delimiter = ',')]
     pub comparison: Vec<ComparisonArg>,
     /// Dunnett's control level: its number among the factor's levels, in the order they first appear, from 1.
@@ -1250,6 +1404,9 @@ pub struct Rmanova {
     /// Significance level of the means comparisons.
     #[arg(long, default_value_t = 0.05)]
     pub comparison_alpha: f64,
+    /// Which pairs of cells the two-way comparisons list with --interaction.
+    #[arg(long, value_enum)]
+    pub cell_comparison: Option<RmCellArg>,
     /// Leave the descriptive statistics out.
     #[arg(long)]
     pub no_descriptive: bool,
@@ -1290,6 +1447,9 @@ pub struct Mannwhitney {
     /// Exact p-value (permutation distribution of the rank sum) instead of the normal approximation.
     #[arg(long)]
     pub exact: bool,
+    /// Read the two groups from a factor column: --y FACTOR,DATA.
+    #[arg(long)]
+    pub indexed: bool,
     /// Significance level.
     #[arg(long, default_value_t = 0.05)]
     pub alpha: f64,
@@ -1332,6 +1492,31 @@ pub struct Rowstats {
 
 #[derive(Args, Debug)]
 #[group(skip)]
+pub struct Rowttest {
+    #[command(flatten)]
+    pub target: TargetArgs,
+    /// The columns of the second group, comma-separated; --y is the first group.
+    #[arg(long, value_delimiter = ',', required = true)]
+    pub second: Vec<String>,
+    /// Pair-sample test instead of the two-sample test.
+    #[arg(long)]
+    pub paired: bool,
+    /// Which two-sample tests to output.
+    #[arg(long, value_enum, default_value_t = RowVarianceArg::Both, conflicts_with = "paired")]
+    pub variance: RowVarianceArg,
+    /// The numbers to output (comma separated): t, df, p, sig (default t,p).
+    #[arg(long, value_delimiter = ',', default_values = ["t", "p"])]
+    pub show: Vec<String>,
+    /// The hypothetical difference of the means, first minus second.
+    #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
+    pub mean: f64,
+    /// The alternative about first minus second.
+    #[arg(long, value_enum, default_value_t = TailArg::Two)]
+    pub tail: TailArg,
+}
+
+#[derive(Args, Debug)]
+#[group(skip)]
 pub struct Grubbs {
     #[command(flatten)]
     pub target: TargetArgs,
@@ -1369,6 +1554,9 @@ pub struct Ks2 {
     pub target: TargetArgs,
     #[arg(long, value_enum, default_value_t = TailArg::Two)]
     pub tail: TailArg,
+    /// Read the two groups from a factor column: --y FACTOR,DATA.
+    #[arg(long)]
+    pub indexed: bool,
     /// Significance level.
     #[arg(long, default_value_t = 0.05)]
     pub alpha: f64,
@@ -1379,6 +1567,13 @@ pub struct Ks2 {
 pub struct Mediantest {
     #[command(flatten)]
     pub target: TargetArgs,
+    /// Read the groups from a factor column: --y FACTOR,DATA.
+    #[arg(long)]
+    pub indexed: bool,
+    #[command(flatten)]
+    pub comparisons: DunnArgs,
+    #[command(flatten)]
+    pub plot: ComparisonPlotArgs,
     /// Significance level.
     #[arg(long, default_value_t = 0.05)]
     pub alpha: f64,
@@ -1389,6 +1584,16 @@ pub struct Mediantest {
 pub struct Friedman {
     #[command(flatten)]
     pub target: TargetArgs,
+    /// Read the design from three columns: --y FACTOR,DATA,SUBJECT.
+    #[arg(long)]
+    pub indexed: bool,
+    #[command(flatten)]
+    pub comparisons: DunnArgs,
+    /// The Wilcoxon-Nemenyi-McDonald-Thompson test of all pairs of treatments.
+    #[arg(long)]
+    pub nemenyi: bool,
+    #[command(flatten)]
+    pub plot: ComparisonPlotArgs,
     /// Significance level.
     #[arg(long, default_value_t = 0.05)]
     pub alpha: f64,
@@ -1399,6 +1604,13 @@ pub struct Friedman {
 pub struct Kruskal {
     #[command(flatten)]
     pub target: TargetArgs,
+    /// Read the groups from a factor column: --y FACTOR,DATA.
+    #[arg(long)]
+    pub indexed: bool,
+    #[command(flatten)]
+    pub comparisons: DunnArgs,
+    #[command(flatten)]
+    pub plot: ComparisonPlotArgs,
     /// Significance level.
     #[arg(long, default_value_t = 0.05)]
     pub alpha: f64,
@@ -1472,10 +1684,23 @@ pub struct Crosstab {
     /// Level for the sentence about the tests; the confidence limits of the odds ratio and relative risks are at 1 - alpha.
     #[arg(long, default_value_t = 0.05)]
     pub alpha: f64,
-    /// The last --y column is a layer variable: add the Cochran-Mantel-Haenszel test, the Mantel-Haenszel
-    /// common odds ratio and Breslow-Day's test over its levels (2 x 2 tables; textbook, not measured in Origin).
+    /// The last --y column is a layer variable: the tables, tests and measures for each of its levels and for the
+    /// total, and for a 2 x 2 table the Cochran-Mantel-Haenszel test, the Mantel-Haenszel common odds ratio and
+    /// the tests of Breslow-Day and Tarone over the levels (checked against Origin).
     #[arg(long)]
     pub layer: bool,
+    /// Add measures of association with their standard errors: phi, cramer, ccoeff (contingency coefficient),
+    /// gamma, kendall (tau-b, tau-c), somer, lambda, ucoeff (uncertainty coefficient) or all; several with commas.
+    /// Gamma, Kendall's tau and Somers' D use the order of the levels in the table.
+    #[arg(long, value_enum, value_delimiter = ',', value_name = "MEASURE,...")]
+    pub association: Vec<AssociationArg>,
+    /// Add what each cell adds to Pearson's chi-square, (O - E)^2 / E.
+    #[arg(long)]
+    pub contribution: bool,
+    /// The input is a table of counts: --y ROW_FACTOR,COUNTS,COUNTS[,...][,LAYER], one column of counts for each
+    /// level of the column variable, named after it.
+    #[arg(long)]
+    pub contingency: bool,
 }
 
 #[derive(Args, Debug)]
@@ -1633,6 +1858,82 @@ pub struct Qqplot {
 
 #[derive(Args, Debug)]
 #[group(skip)]
+pub struct Discriminant {
+    #[command(flatten)]
+    pub target: TargetArgs,
+    /// Prior probabilities of the groups: equal or proportional to the group sizes.
+    #[arg(long, default_value = "equal")]
+    pub priors: String,
+    /// The quadratic function (one covariance matrix per group) instead of the linear one.
+    #[arg(long)]
+    pub quadratic: bool,
+    /// Skip the canonical discriminant analysis.
+    #[arg(long)]
+    pub no_canonical: bool,
+    /// Also classify every row from the other rows (leave-one-out).
+    #[arg(long)]
+    pub cross_validation: bool,
+    /// Columns of further rows to classify, one per variable, comma-separated.
+    #[arg(long, value_delimiter = ',')]
+    pub test: Vec<String>,
+    /// The rows of the test data, counted from 1, for example 121:150 (default: all).
+    #[arg(long, value_name = "FROM:TO")]
+    pub test_rows: Option<String>,
+    /// Write every table of the report (matrices, ANOVA, covariance test, coefficients, structure).
+    #[arg(long)]
+    pub all: bool,
+    /// Total covariance and correlation and the group distance matrix.
+    #[arg(long)]
+    pub matrices: bool,
+    /// Univariate analysis of variance of every variable.
+    #[arg(long)]
+    pub anova: bool,
+    /// Test that the covariance matrices of the groups are equal.
+    #[arg(long)]
+    pub equality: bool,
+    /// Pooled within-group covariance and correlation matrices.
+    #[arg(long)]
+    pub pooled: bool,
+    /// The covariance matrix of every group.
+    #[arg(long)]
+    pub within: bool,
+    /// Coefficients of the linear discriminant functions.
+    #[arg(long)]
+    pub functions: bool,
+    /// Canonical structure matrix.
+    #[arg(long)]
+    pub structure: bool,
+    /// Standardized and unstandardized canonical coefficients.
+    #[arg(long)]
+    pub coefficients: bool,
+    /// Write the squared Mahalanobis distance of every row from every group.
+    #[arg(long)]
+    pub distance: bool,
+    /// Write the atypicality index of every row for every group.
+    #[arg(long)]
+    pub atypicality: bool,
+    /// Do not write the descriptive statistics.
+    #[arg(long)]
+    pub no_statistics: bool,
+    /// Do not write the canonical group means (nor, with --no-graph, the canonical scores).
+    #[arg(long)]
+    pub no_scores: bool,
+    /// Do not write the posterior probabilities.
+    #[arg(long)]
+    pub no_posterior: bool,
+    /// Do not write the classification summary and error rate tables.
+    #[arg(long)]
+    pub no_summary: bool,
+    /// Graph of the number of rows of each group allocated to each group.
+    #[arg(long)]
+    pub summary_plot: bool,
+    /// Do not make the canonical score plot.
+    #[arg(long)]
+    pub no_graph: bool,
+}
+
+#[derive(Args, Debug)]
+#[group(skip)]
 pub struct Pca {
     #[command(flatten)]
     pub target: TargetArgs,
@@ -1685,6 +1986,16 @@ pub struct Roc {
     /// Confidence level of the interval of the area, in percent.
     #[arg(long, default_value_t = 95.0)]
     pub confidence: f64,
+    /// The rule of the best cut-off: equal (sensitivity closest to specificity, as Origin) or youden (the largest
+    /// sensitivity + specificity - 1).
+    #[arg(long, default_value = "equal", value_parser = ["equal", "youden"])]
+    pub cutpoint: String,
+    /// Mark the best cut-off on the graph.
+    #[arg(long)]
+    pub mark_cutpoint: bool,
+    /// Speed Mode: cut-offs at the bounds of 100 equal intervals of the test variable.
+    #[arg(long)]
+    pub speed: bool,
     /// Do not make the graph.
     #[arg(long)]
     pub no_graph: bool,
@@ -1954,9 +2265,67 @@ pub struct Forecast {
     /// Level of the prediction intervals, in percent.
     #[arg(long, default_value_t = 95.0)]
     pub confidence: f64,
-    /// Initial states: heuristic (from the first values) or estimated (least squares).
-    #[arg(long, default_value = "heuristic", value_parser = ["heuristic", "estimated"])]
+    /// Initial states: heuristic (from the first values; Origin's "Averaging First Period" for a season), estimated
+    /// (least squares), regression (all values over time; for a season Origin's "Intercept Difference between
+    /// Groups") or detrended (a season's "Fitting Detrended Data").
+    #[arg(long, default_value = "heuristic", value_parser = ["heuristic", "estimated", "regression", "detrended"])]
     pub initial: String,
+    /// Take the initial states from the first K values only: their mean (simple) or their regression over time
+    /// (Origin's "Number of Points to Initialize"; implies --initial regression).
+    #[arg(long, value_name = "K")]
+    pub init_points: Option<usize>,
+    /// Take the smoothing constants from the best ARIMA model instead of least squares of the one-step forecasts,
+    /// after Origin's "Optimal ARIMA": ARIMA(0,1,1) by unconditional least squares (simple) or ARIMA(0,2,2) by its
+    /// exact likelihood (holt without a damped trend). Origin's own search can stop a little earlier.
+    #[arg(long, conflicts_with = "constants")]
+    pub arima_constants: bool,
+    /// Update the season against the level after the value (new, as Origin) or before it (old, as statsmodels).
+    #[arg(long, default_value = "new", value_parser = ["new", "old"])]
+    pub season_level: String,
+    /// Draw the smoothed values instead of the one-step forecasts.
+    #[arg(long)]
+    pub plot_smoothed: bool,
+    /// Do not make the graph.
+    #[arg(long)]
+    pub no_graph: bool,
+}
+
+#[derive(Args, Debug)]
+#[group(skip)]
+pub struct TrendAnalysis {
+    #[command(flatten)]
+    pub target: TargetArgs,
+    /// linear, quadratic, exponential (y = B0 B1^t) or logistic (y = 1 / (B0 + B1 B2^t)).
+    #[arg(long, default_value = "linear", value_parser = ["linear", "quadratic", "exponential", "logistic"])]
+    pub model: String,
+    /// Steps to forecast.
+    #[arg(long, default_value_t = 0)]
+    pub horizon: usize,
+    /// Do not make the graph.
+    #[arg(long)]
+    pub no_graph: bool,
+}
+
+#[derive(Args, Debug)]
+#[group(skip)]
+pub struct MovingAverage {
+    #[command(flatten)]
+    pub target: TargetArgs,
+    /// Values per average.
+    #[arg(long, default_value_t = 3)]
+    pub length: usize,
+    /// Put each average at the centre of its values instead of at the last of them.
+    #[arg(long)]
+    pub centre: bool,
+    /// Steps to forecast.
+    #[arg(long, default_value_t = 0)]
+    pub horizon: usize,
+    /// Level of the limits around the forecasts, in percent.
+    #[arg(long, default_value_t = 95.0)]
+    pub confidence: f64,
+    /// Draw the one-step forecasts instead of the averages.
+    #[arg(long)]
+    pub plot_fits: bool,
     /// Do not make the graph.
     #[arg(long)]
     pub no_graph: bool,
@@ -1995,7 +2364,17 @@ pub struct Decompose {
     /// additive or multiplicative.
     #[arg(long, default_value = "additive")]
     pub model: String,
-    /// Decompose by STL (loess) instead of moving averages (additive).
+    /// line (a trend line and medians per season, as Origin) or classical (the centred moving average as the trend
+    /// and means per season).
+    #[arg(long, default_value = "line", value_parser = ["line", "classical"])]
+    pub method: String,
+    /// No trend, only a season about the mean (method line).
+    #[arg(long)]
+    pub seasonal_only: bool,
+    /// Steps to forecast (method line).
+    #[arg(long, default_value_t = 0)]
+    pub horizon: usize,
+    /// Decompose by STL (loess) instead (additive).
     #[arg(long)]
     pub stl: bool,
     /// The STL seasonal smoother's length (odd, at least 3).
@@ -2268,32 +2647,48 @@ pub struct Capability {
     /// Upper specification limit.
     #[arg(long)]
     pub usl: Option<f64>,
-    /// Subgroup size for the within deviation (1: moving ranges of individual values).
+    /// Subgroup size for the within deviation (1: individual values).
     #[arg(long, default_value_t = 1)]
     pub subgroup: usize,
-    /// The within deviation: ranges (R bar / d2, or moving ranges for --subgroup 1), pooled (the pooled
-    /// standard deviation of the subgroups over c4) or sbar (the mean subgroup standard deviation over c4); the
-    /// last two need --subgroup 2 or more or --subgroup-column.
-    #[arg(long, default_value = "ranges")]
+    /// The within deviation. Subgroups: pooled (the pooled standard deviation), ranges (R bar / d2) or sbar (the
+    /// mean subgroup standard deviation over c4). Individual values: ranges (the mean moving range over d2), median
+    /// (the median moving range over d4) or mssd (the mean squared successive difference). auto: pooled for
+    /// subgroups, ranges for individual values.
+    #[arg(long, default_value = "auto")]
     pub within: String,
     /// normal, lognormal, weibull, boxcox or johnson (normal after a Box-Cox or Johnson transformation).
     #[arg(long, default_value = "normal")]
     pub model: String,
-    /// Box-Cox: this lambda instead of the maximum-likelihood one.
+    /// Box-Cox: this lambda instead of the one with the least deviation.
     #[arg(long, allow_negative_numbers = true)]
     pub lambda: Option<f64>,
-    /// The target for Cpm (with both limits).
+    /// The target for Cpm, CCpk and the t test of the mean.
     #[arg(long, allow_negative_numbers = true)]
     pub cpm_target: Option<f64>,
-    /// Confidence level of the Pp and Ppk intervals, in percent.
+    /// Confidence level of the intervals, in percent.
     #[arg(long, default_value_t = 95.0)]
     pub confidence: f64,
-    /// One-sided lower confidence bounds instead of two-sided intervals (a level above 50).
+    /// One-sided confidence bounds instead of two-sided intervals (a level above 50): lower ones of the indices,
+    /// upper ones of the parts per million.
     #[arg(long)]
     pub one_sided: bool,
     /// The last --y column holds subgroup IDs: consecutive rows with the same ID form a subgroup.
     #[arg(long)]
     pub subgroup_column: bool,
+    #[command(flatten)]
+    pub options: CapabilityArgs,
+    /// Do not make the graphs.
+    #[arg(long)]
+    pub no_graph: bool,
+}
+
+#[derive(Args, Debug)]
+#[group(skip)]
+pub struct Controlchart {
+    #[command(flatten)]
+    pub target: TargetArgs,
+    #[command(flatten)]
+    pub chart: Box<ControlChartArgs>,
     /// Do not make the graphs.
     #[arg(long)]
     pub no_graph: bool,
@@ -2392,8 +2787,8 @@ pub struct Changepoint {
 pub struct Quantreg {
     #[command(flatten)]
     pub target: TargetArgs,
-    /// The quantiles, each between 0 and 1.
-    #[arg(long, value_delimiter = ',', default_value = "0.1,0.25,0.5,0.75,0.9")]
+    /// The quantiles, each between 0 and 1 (default 0.1,0.25,0.5,0.75,0.9).
+    #[arg(long, value_delimiter = ',', default_values = ["0.1", "0.25", "0.5", "0.75", "0.9"])]
     pub quantiles: Vec<f64>,
     /// Fit without an intercept.
     #[arg(long)]
@@ -2433,7 +2828,8 @@ pub struct Kmeans {
 pub struct KaplanMeier {
     #[command(flatten)]
     pub target: TargetArgs,
-    /// The value of the censor column that marks a censored case (a number or a text).
+    /// The value of the censor column that marks a censored case (a number or a text); several separated by
+    /// commas, such as 0,2.
     #[arg(long, default_value = "1")]
     pub censor: String,
     /// Confidence level of the quartile and mean limits, in percent.
@@ -2463,9 +2859,46 @@ pub struct KaplanMeier {
     /// The last --y column holds each row's frequency (count).
     #[arg(long)]
     pub frequency: bool,
-    /// Do not make the graph.
+    /// Columns and a graph of one minus the survival.
+    #[arg(long)]
+    pub one_minus: bool,
+    /// Columns and a graph of the cumulative hazard, -ln S.
+    #[arg(long)]
+    pub hazard: bool,
+    /// Columns and a graph of ln S.
+    #[arg(long)]
+    pub log_survival: bool,
+    /// The chosen tests for every pair of three or more groups (not corrected for multiplicity).
+    #[arg(long)]
+    pub pairwise: bool,
+    /// Do not make the survival graph.
     #[arg(long)]
     pub no_graph: bool,
+}
+
+#[derive(Args, Debug)]
+#[group(skip)]
+pub struct WeibullFit {
+    #[command(flatten)]
+    pub target: TargetArgs,
+    /// The value of the censor column that marks a censored case; several separated by commas.
+    #[arg(long, default_value = "1")]
+    pub censor: String,
+    /// Confidence level of the limits, in percent.
+    #[arg(long, default_value_t = 95.0)]
+    pub confidence: f64,
+    /// Write the covariance matrix of the intercept and the scale.
+    #[arg(long)]
+    pub covariance: bool,
+    /// Also the hazard curve.
+    #[arg(long)]
+    pub hazard: bool,
+    /// Leave out the survival curve.
+    #[arg(long)]
+    pub no_survival: bool,
+    /// The last --y column holds each row's frequency (count).
+    #[arg(long)]
+    pub frequency: bool,
 }
 
 #[derive(Args, Debug)]

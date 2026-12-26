@@ -435,6 +435,7 @@ name = "argos-ops"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "argos-calc",
  "argos-core",
  "argos-features",
  "argos-fit",

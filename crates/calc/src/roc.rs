@@ -24,10 +24,25 @@
 //!   `dx (y0^2 + y0 y1 + y1^2) / 3`). The confidence interval is `AUC -/+ z SE`, not limited to [0, 1] (as
 //!   Origin). The p-value ("Asymptotic Prob") tests AUC = 0.5 against the standard error under that
 //!   hypothesis, `sqrt((n_pos + n_neg + 1) / (12 n_pos n_neg))`, two-sided; `z` is that test statistic.
-//! - The best cut-off is the one with the largest Youden index `sensitivity + specificity - 1`, the highest
-//!   cut-off among equal ones.
+//! - The optimal cut-point is, by default, the one where sensitivity and specificity are closest to equal
+//!   (smallest `|sensitivity - specificity|`, the "SpEqualSe" rule of OriginLab's published ROC algorithm page, which
+//!   is newer than the measured 2016 report; that report has no cut-point). Youden's index `sensitivity +
+//!   specificity - 1` (largest) is the other rule. Among equal ones: the larger sum, then the higher cut-off.
+//! - "Speed Mode" (same page, not measured) takes as cut-offs the 101 bounds of 100 equal intervals between the
+//!   smallest and the largest value; a case is positive at or above a bound (at or below it for "Low"), and the curve
+//!   starts at (0, 0). The area, its error and p-value are those of all the data in either method.
 
 use statrs::distribution::{ContinuousCDF, Normal};
+
+/// Which point of the curve is the optimal cut-point.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum CutRule {
+    /// Sensitivity closest to specificity (Origin's "SpEqualSe").
+    #[default]
+    EqualSensSpec,
+    /// The largest `sensitivity + specificity - 1`.
+    Youden,
+}
 
 /// Options of [`roc`].
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -36,11 +51,15 @@ pub struct RocOptions {
     pub higher_is_positive: bool,
     /// Significance level of the confidence interval (`1 - alpha`).
     pub alpha: f64,
+    /// Which point is the optimal cut-point.
+    pub cut_rule: CutRule,
+    /// Cut-offs at the bounds of 100 equal intervals instead of between neighbouring values.
+    pub speed: bool,
 }
 
 impl Default for RocOptions {
     fn default() -> Self {
-        RocOptions { higher_is_positive: true, alpha: 0.05 }
+        RocOptions { higher_is_positive: true, alpha: 0.05, cut_rule: CutRule::EqualSensSpec, speed: false }
     }
 }
 
@@ -93,8 +112,58 @@ pub struct Roc {
     pub p: f64,
     /// The curve, from the point that calls nobody positive to the one that calls everybody positive.
     pub points: Vec<RocPoint>,
-    /// Index into `points` of the best cut-off (largest Youden index).
+    /// Index into `points` of the optimal cut-point (by the chosen [`CutRule`]).
     pub best: usize,
+}
+
+/// The points of Speed Mode: `(0, 0)`, then one per bound of 100 equal intervals of `[lo, hi]` (original values),
+/// from the strictest to the most lenient. `pos` and `neg` hold oriented values (larger means positive).
+fn speed_points(pos: &[f64], neg: &[f64], sign: f64, (lo, hi): (f64, f64), nobody: f64) -> Vec<RocPoint> {
+    let mut pos = pos.to_vec();
+    let mut neg = neg.to_vec();
+    pos.sort_by(f64::total_cmp);
+    neg.sort_by(f64::total_cmp);
+    let mut bounds: Vec<f64> = (0..=100)
+        .map(|k| match k {
+            0 => lo,
+            100 => hi,
+            _ => lo + (hi - lo) * (f64::from(k) / 100.0),
+        })
+        .collect();
+    if sign > 0.0 {
+        bounds.reverse();
+    }
+    bounds.dedup();
+    let (m, n) = (pos.len() as f64, neg.len() as f64);
+    let at_least = |v: &[f64], t: f64| (v.len() - v.partition_point(|x| *x < t)) as f64;
+    let mut points = vec![RocPoint { cutoff: nobody, sensitivity: 0.0, specificity: 1.0 }];
+    points.extend(bounds.into_iter().map(|c| RocPoint {
+        cutoff: c,
+        sensitivity: at_least(&pos, sign * c) / m,
+        specificity: 1.0 - at_least(&neg, sign * c) / n,
+    }));
+    points
+}
+
+/// The optimal cut-point among the points after the first (which calls nobody positive), the higher cut-off
+/// (earlier point) winning among equals.
+fn cut_point(points: &[RocPoint], rule: CutRule) -> usize {
+    // Smaller is better: the rule's own score, then minus the sum of the two rates.
+    let score = |p: &RocPoint| {
+        let sum = p.sensitivity + p.specificity;
+        match rule {
+            CutRule::EqualSensSpec => ((p.sensitivity - p.specificity).abs(), -sum),
+            CutRule::Youden => (-sum, 0.0),
+        }
+    };
+    let mut best = 1;
+    for k in 2..points.len() {
+        let (a, b) = (score(&points[k]), score(&points[best]));
+        if a.0 < b.0 - 1e-12 || (a.0 <= b.0 + 1e-12 && a.1 < b.1 - 1e-12) {
+            best = k;
+        }
+    }
+    best
 }
 
 /// The ROC curve of `values` against `positive` (`positive[i]` tells whether row `i` is in the positive
@@ -169,16 +238,10 @@ pub fn roc(values: &[f64], positive: &[bool], options: &RocOptions) -> Result<Ro
     let se0 = ((mf + nf + 1.0) / (12.0 * mf * nf)).sqrt();
     let z = (auc - 0.5) / se0;
     let p = 2.0 * normal.cdf(-z.abs());
-    // Real cut-offs only (the (0, 0) start has an infinite one); the highest wins among equal indexes.
-    let mut best = 1;
-    let mut best_j = f64::NEG_INFINITY;
-    for (k, pt) in points.iter().enumerate().skip(1) {
-        let j = pt.sensitivity + pt.specificity - 1.0;
-        if j > best_j + 1e-12 {
-            best_j = j;
-            best = k;
-        }
+    if options.speed {
+        points = speed_points(&pos, &neg, sign, (lo, hi), nobody);
     }
+    let best = cut_point(&points, options.cut_rule);
     Ok(Roc { n_positive: m, n_negative: n, auc, se, lcl, ucl, z, p, points, best })
 }
 
@@ -215,8 +278,11 @@ mod tests {
         // The trapezoid area of that curve is the AUC.
         let area: f64 = pts.windows(2).map(|w| (w[1].0 - w[0].0) * (w[0].1 + w[1].1) / 2.0).sum();
         near(area, r.auc, 1e-15);
+        // Sensitivity nearest to specificity: 2/3 and 2/3 (4 and above positive), the cut-off 3.5.
+        assert_eq!(r.points[r.best].cutoff, 3.5);
         // Youden: sens + spec - 1 = 1/3, 1/3, 2/3 (3 and above positive): best is the cut-off 2.5.
-        assert_eq!(r.points[r.best].cutoff, 2.5);
+        let youden = roc(&v, &s, &RocOptions { cut_rule: CutRule::Youden, ..Default::default() }).unwrap();
+        assert_eq!(youden.points[youden.best].cutoff, 2.5);
         // The interval is not limited to [0, 1], as Origin's.
         assert!(r.lcl < r.auc && r.ucl > 1.0, "{} {}", r.lcl, r.ucl);
     }
@@ -242,6 +308,42 @@ mod tests {
         assert_eq!((low.points[0].cutoff, low.points[1].cutoff), (0.0, 1.5));
         let m = roc(&v, &[false, true, false, true], &RocOptions::default()).unwrap();
         near(m.auc, 0.75, 1e-15);
+    }
+
+    /// Sensitivity 0.75 at two specificities, 0.92 and 0.85 (the shape of the tutorial's first curve): Youden takes
+    /// the higher specificity, the equality rule the nearer one.
+    #[test]
+    fn the_two_cut_point_rules_differ() {
+        // 8 positives, 13 negatives. 6 of 8 positives lie at or above 5; 1 negative above 5 and 1 at 5.
+        let v: Vec<f64> = [9.0; 6].into_iter().chain([1.0; 2]).chain([9.0, 5.0]).chain([1.0; 11]).collect();
+        let s: Vec<bool> = (0..v.len()).map(|i| i < 8).collect();
+        let eq = roc(&v, &s, &RocOptions::default()).unwrap();
+        let y = roc(&v, &s, &RocOptions { cut_rule: CutRule::Youden, ..Default::default() }).unwrap();
+        let at = |r: &Roc| (r.points[r.best].sensitivity, r.points[r.best].specificity);
+        assert_eq!(at(&y), (0.75, 12.0 / 13.0));
+        assert_eq!(at(&eq), (0.75, 11.0 / 13.0));
+    }
+
+    #[test]
+    fn speed_mode_has_the_bounds_of_100_intervals_and_the_same_area() {
+        let v = [0.0, 10.0, 3.3, 7.0, 5.0, 2.0];
+        let s = [false, true, false, true, true, false];
+        let full = roc(&v, &s, &RocOptions::default()).unwrap();
+        let fast = roc(&v, &s, &RocOptions { speed: true, ..Default::default() }).unwrap();
+        assert_eq!((fast.auc, fast.se, fast.p), (full.auc, full.se, full.p));
+        // (0, 0) and the 101 bounds, from 10 down to 0.
+        assert_eq!(fast.points.len(), 102);
+        assert_eq!((fast.points[1].cutoff, fast.points[101].cutoff), (10.0, 0.0));
+        near(fast.points[51].cutoff, 5.0, 1e-12);
+        // At or above the bound is positive: 10 alone at the top, everybody at the bottom.
+        assert_eq!(fast.points[1].sensitivity, 1.0 / 3.0);
+        assert_eq!((fast.points[101].sensitivity, fast.points[101].specificity), (1.0, 0.0));
+        let low = roc(&v, &s, &RocOptions { speed: true, higher_is_positive: false, ..Default::default() }).unwrap();
+        assert_eq!((low.points[1].cutoff, low.points[101].cutoff), (0.0, 10.0));
+        assert_eq!((low.points[101].sensitivity, low.points[101].specificity), (1.0, 0.0));
+        // One distinct value: the two ends only.
+        let same = roc(&[2.0, 2.0], &[true, false], &RocOptions { speed: true, ..Default::default() }).unwrap();
+        assert_eq!(same.points.len(), 2);
     }
 
     #[test]

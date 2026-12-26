@@ -837,3 +837,58 @@ fn pivot_table_counts_into_a_new_sheet_as_one_undo_step() {
     h.state_mut().doc.undo();
     assert_eq!(project(&h).workbooks().next().unwrap().sheets.len(), 1);
 }
+
+#[test]
+fn pivot_table_combines_small_values_into_a_parameter_row() {
+    let mut h = start_book("pivotothers");
+    menu_path(&mut h, &["Worksheet", "Pivot Table..."]);
+    // Combine Direction None shows none of the rest.
+    assert!(h.query_by_label("Mode").is_none());
+    let pick = |h: &mut Harness<'static, ArgosApp>, shown: &str, item: &str| {
+        // Normalize also shows "None": Combine Direction is the lower of the two.
+        h.get_all_by(|n| n.role() == egui::accesskit::Role::ComboBox && n.value().as_deref() == Some(shown))
+            .last()
+            .expect("a box showing this")
+            .click();
+        h.run_steps(3);
+        // "Column" is also a menu of the menu bar; the list of the box comes after it.
+        h.get_all_by_label(item).last().expect("the item").click();
+        h.run_steps(3);
+    };
+    pick(&mut h, "Comments", "User Defined Parameters");
+    pick(&mut h, "None", "Column");
+    pick(&mut h, "By Percent of Grand Total", "Top N of Grand Total");
+    // A leftover entry in a box that is no longer shown does not stop OK.
+    pick(&mut h, "Top N of Grand Total", "By Percent of Grand Total");
+    h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Percent").click();
+    h.run_steps(2);
+    type_into_text_window(&mut h, "abc", false);
+    pick(&mut h, "Column", "None");
+    assert!(h.query_by_label("Percent").is_none());
+    click(&mut h, "OK");
+    assert!(h.state().pivot.is_none(), "the hidden entry is not read");
+    h.state_mut().doc.undo();
+    h.run_steps(3);
+    menu_path(&mut h, &["Worksheet", "Pivot Table..."]);
+    pick(&mut h, "Comments", "User Defined Parameters");
+    pick(&mut h, "None", "Column");
+    pick(&mut h, "By Percent of Grand Total", "Top N of Grand Total");
+    // OK without N says so and keeps the window.
+    click(&mut h, "OK");
+    assert!(h.state().pivot.is_some());
+    let _ = h.get_by_label_contains("give N");
+    let type_in = |h: &mut Harness<'static, ArgosApp>, name: &str, text: &str, replace: bool| {
+        h.get_by_role_and_label(egui::accesskit::Role::TextInput, name).click();
+        h.run_steps(2);
+        type_into_text_window(h, text, replace);
+    };
+    type_in(&mut h, "Top N", "3", false);
+    type_in(&mut h, "Column Label", "Rest", true);
+    type_in(&mut h, "Column Source Extra Values", "99", false);
+    click(&mut h, "OK");
+    assert!(h.state().pivot.is_none());
+    let b = project(&h).workbooks().next().unwrap();
+    let p = &b.sheets[1];
+    let keys: Vec<&str> = p.columns[1..].iter().map(|c| c.params["up"].as_str()).collect();
+    assert_eq!(keys, ["2.5", "4.5", "6.5", "99", "Rest"]);
+}

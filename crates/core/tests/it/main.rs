@@ -2,6 +2,7 @@
 //! disk space. A new file needs a `mod` line here. A file whose tests change something the whole process shares (the
 //! current folder, environment variables) belongs in `tests/` itself, where Cargo makes it a program of its own.
 
+mod anova_extras;
 mod best_subsets;
 mod comparison_plot;
 mod cross_sheet_formulas;
@@ -10,6 +11,8 @@ mod data_range_row_statistics;
 mod data_range_statistics;
 mod descriptive_statistics;
 mod fill_sidelines;
+mod find_xy;
+mod fit_residuals;
 mod formula_format_defaults;
 mod implicit_compare;
 mod independent_formulas_matrices;
@@ -25,6 +28,9 @@ mod origin_cases;
 mod origin_clipboard;
 mod origin_vector_hist;
 mod parameter_labels;
+mod peak_results;
+mod pivot_combine;
+mod rank_comparisons;
 mod recalc;
 mod reciprocal_autorange;
 mod renumber;

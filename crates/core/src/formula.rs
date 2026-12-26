@@ -271,6 +271,10 @@ impl Host for SheetHost<'_> {
         self.find(col).map_or(0, Column::len)
     }
 
+    fn cell_masked(&self, col: &ColumnRef, row: usize) -> bool {
+        self.find(col).is_some_and(|c| c.active_mask().is_some_and(|m| m.contains(&row)))
+    }
+
     fn text_cell(&self, col: &ColumnRef, row: usize) -> Option<String> {
         let c = self.find(col)?;
         match &c.data {
@@ -606,14 +610,15 @@ fn recalc_project(
         let range = formula_rows.unwrap_or_else(|| {
             // Headers are scalars, not data ranges. A header-only formula fills the current
             // worksheet rows; header reads do not lengthen a formula over actual data columns.
-            let rows =
-                deps.data.iter().filter_map(|d| project.column(*d)).map(Column::len).max().unwrap_or_else(|| {
-                    if deps.labels.is_empty() {
-                        0
-                    } else {
-                        project.locate(node.id).expect("formula column is still present").1.row_count()
-                    }
-                });
+            let extra = node.expr.as_ref().map_or(0, Expr::extra_rows);
+            let sources = deps.data.iter().filter_map(|d| project.column(*d)).map(Column::len).max();
+            let rows = sources.map(|n| if n == 0 { 0 } else { n + extra }).unwrap_or_else(|| {
+                if deps.labels.is_empty() {
+                    0
+                } else {
+                    project.locate(node.id).expect("formula column is still present").1.row_count()
+                }
+            });
             0..rows
         });
         if range.is_empty() {
@@ -809,6 +814,7 @@ impl Project {
             .ok()
             .and_then(|d| d.data.iter().filter_map(|id| self.column(*id)).map(Column::len).max())
             .unwrap_or(0);
+        let source_rows = if source_rows == 0 { 0 } else { source_rows + expr.extra_rows() };
         let range = rows.clone().unwrap_or(0..sheet.row_count().max(source_rows));
         let mut mode = mode;
         if mode != RecalcMode::None
@@ -1164,6 +1170,105 @@ mod tests {
         p.set_column_values(c, "col(A)", None).unwrap();
         assert_eq!(p.column(c).unwrap().before_formula, None);
         let _ = a;
+    }
+
+    /// T808: the columns of `countif`'s quoted condition are sources, so Auto recalculation follows them; a masked
+    /// cell counts as missing (T264) and `ismasked` sees it.
+    #[test]
+    fn a_condition_column_recalculates_and_masked_cells_are_missing() {
+        let mut p = Project::new();
+        let book = p.add_workbook("");
+        let col = |p: &mut Project, v: Vec<f64>| p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap();
+        let a = col(&mut p, vec![1.0, 2.0, 3.0, 4.0]);
+        let b = col(&mut p, vec![0.0, 1.0, 1.0, 0.0]);
+        let (c, d) = (col(&mut p, vec![]), col(&mut p, vec![]));
+        p.set_column_values_with(c, "countif(col(A), \"col(B)>0\")", None, RecalcMode::Auto).unwrap();
+        p.set_column_values_with(d, "ismasked(0, col(A)) * 100 + sumif(col(A), \">0\")", None, RecalcMode::Auto)
+            .unwrap();
+        assert_eq!(p.numeric(c).unwrap(), [2.0; 4]);
+        assert_eq!(p.numeric(d).unwrap(), [10.0; 4]);
+        let mut doc = crate::Document::new(p);
+        doc.apply("Edit B", |p| p.column_mut(b).unwrap().data = ColumnData::numeric(vec![1.0, 1.0, 1.0, 1.0]));
+        assert_eq!(doc.project().numeric(c).unwrap(), [4.0; 4], "Auto follows the condition's column");
+        // A formula set after the masking reads the masked 2 as missing.
+        let mut p = doc.project().clone();
+        p.column_mut(a).unwrap().mask.insert(1);
+        p.set_column_values(c, "countif(col(A), \"col(B)>0\")", None).unwrap();
+        p.set_column_values(d, "ismasked(0, col(A)) * 100 + sumif(col(A), \">0\")", None).unwrap();
+        assert_eq!(p.numeric(c).unwrap(), [3.0; 4]);
+        assert_eq!(p.numeric(d).unwrap(), [108.0; 4]);
+    }
+
+    /// T808: conditions and `lookup` options on a text column; texts compare without case unless asked.
+    #[test]
+    fn conditions_and_lookup_options_on_text_columns() {
+        let mut p = Project::new();
+        let book = p.add_workbook("");
+        let col = |p: &mut Project, d: ColumnData| p.add_column(book, 0, Designation::Y, d).unwrap();
+        let towns = ["Boston", "Austin", "boston", ""].map(String::from).to_vec();
+        col(&mut p, ColumnData::text(towns));
+        col(&mut p, ColumnData::numeric(vec![1.0, 2.0, 4.0, 8.0]));
+        let c = col(&mut p, ColumnData::numeric(vec![]));
+        for (formula, want) in [
+            ("countif(col(A), \"boston\")", 2.0),
+            ("countif(col(A), \"!='boston'\")", 1.0),
+            ("countif(col(B), \"col(A)=='Austin'\")", 1.0),
+            ("lookup(\"BOSTON\", col(A), col(B), 2)", 1.0),
+            ("lookup(\"boston\", col(A), col(B), 2, 1)", 4.0),
+        ] {
+            p.set_column_values(c, formula, None).unwrap();
+            assert_eq!(p.numeric(c).unwrap()[0], want, "{formula}");
+        }
+    }
+
+    /// T808: `diff(vd, 3)` over a whole column fills one row more, for the total; `ismasked` over a range counts
+    /// `n` as the row of the column; a text cell in a numeric key column does not make a number's lookup a text one.
+    #[test]
+    fn diff_total_masked_rows_and_lookup_keys() {
+        let mut p = Project::new();
+        let book = p.add_workbook("");
+        let col = |p: &mut Project, v: ColumnData| p.add_column(book, 0, Designation::Y, v).unwrap();
+        let a = col(&mut p, ColumnData::numeric(vec![1.0, 2.0, 3.0, 4.0, 5.0]));
+        let out = col(&mut p, ColumnData::numeric(vec![]));
+        p.set_column_values_with(out, "diff(col(A), 3)", None, RecalcMode::Auto).unwrap();
+        assert_eq!(p.numeric(out).unwrap(), [0.0, 1.0, 1.0, 1.0, 1.0, 4.0]);
+        let mut doc = crate::Document::new(p);
+        doc.apply("Edit A", |p| p.column_mut(a).unwrap().data = ColumnData::numeric(vec![2.0, 3.0, 7.0]));
+        assert_eq!(doc.project().numeric(out).unwrap(), [0.0, 1.0, 4.0, 5.0]);
+
+        // The page's example: rows 3 to 6 are masked, `bb = col(b)[3:6]`.
+        let mut p = Project::new();
+        let book = p.add_workbook("");
+        let col = |p: &mut Project, v: ColumnData| p.add_column(book, 0, Designation::Y, v).unwrap();
+        let b = col(&mut p, ColumnData::numeric((1..=10).map(f64::from).collect()));
+        let out = col(&mut p, ColumnData::numeric(vec![]));
+        p.column_mut(b).unwrap().mask = (2..6).collect();
+        for (n, want) in [(0, 4.0), (1, 0.0), (3, 1.0), (5, 1.0), (7, 0.0)] {
+            p.set_column_values(out, &format!("ismasked({n}, col(A)[3:6])"), None).unwrap();
+            assert_eq!(p.numeric(out).unwrap()[0], want, "{n}");
+        }
+
+        let mut p = Project::new();
+        let book = p.add_workbook("");
+        let col = |p: &mut Project, v: ColumnData| p.add_column(book, 0, Designation::Y, v).unwrap();
+        let texts = [(2, "n/a".to_string())].into_iter().collect();
+        col(&mut p, ColumnData::numeric(vec![1.0, 2.0, 3.0, 4.0, 5.0]));
+        col(&mut p, ColumnData::mixed(vec![1.0, 5.0, f64::NAN, 20.0, 100.0], texts));
+        let words = ["pear", "", "fig", "plum", "kiwi"].map(String::from).to_vec();
+        col(&mut p, ColumnData::Text(words.into()));
+        let out = col(&mut p, ColumnData::numeric(vec![]));
+        for (formula, want) in [
+            ("lookup(50, col(B), col(A), 0)", 4.0),
+            ("lookup(6, col(B), col(A), 1)", 4.0),
+            ("lookup(21, col(B), col(A), 2)", 4.0),
+            ("lookup(\"apple\", col(C), col(A), 0)", f64::NAN),
+            ("lookup(\"zoo\", col(C), col(A), 1)", f64::NAN),
+            ("lookup(\"goat\", col(C), col(A), 0)", 3.0),
+        ] {
+            p.set_column_values(out, formula, None).unwrap();
+            let got = p.numeric(out).unwrap()[0];
+            assert!(got == want || got.is_nan() && want.is_nan(), "{formula}: {got}");
+        }
     }
 
     #[test]

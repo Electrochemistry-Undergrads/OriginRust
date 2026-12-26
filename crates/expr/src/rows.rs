@@ -3,6 +3,7 @@
 use crate::ast::{ColumnRef, Expr, Kind, Node};
 use crate::eval::{diff_operand, grow_stack};
 use crate::funcs::{Func, VecFn};
+use crate::parser::column_result;
 use crate::text::StrFn;
 
 /// The reads of a formula that change from row to row. A read that is the same in every row is not among them: a
@@ -55,6 +56,8 @@ impl RowReads {
             Kind::Cond(a, b, c) => self.node(a) | self.node(b) | self.node(c),
             // The value of the first row in every row.
             Kind::Once(_) => false,
+            // Read over the rows of the function's column, the same ones for every row.
+            Kind::Condition(_) => false,
             Kind::Index { base, idx } => {
                 let varies = self.node(idx);
                 self.at(base, varies)
@@ -65,7 +68,24 @@ impl RowReads {
             }
             Kind::Call { func, args } => match func {
                 // Of a column, a named range or a calculation over whole columns: the same in every row.
-                Func::Agg(_) if !matches!(args[0].kind, Kind::Range { .. }) => false,
+                Func::Agg(_) if !matches!(args[0].kind, Kind::Range { .. }) => self.all(&args[1..]),
+                Func::Column(f) => {
+                    // The rows of `movavg(col(A), 2, 2)` are those of its columns. Those of `sort(col(A))` are not, and
+                    // `interp(col(A), col(B), col(C))` goes by the rows of the values looked up.
+                    let by_column = column_result(f, args) && f.flex.is_empty() && !f.reorders;
+                    let mut varies = false;
+                    for (k, a) in args.iter().enumerate() {
+                        varies |= match &a.kind {
+                            _ if !f.takes_column(k, a) || f.flex.contains(&k) => self.node(a),
+                            Kind::Range { base, from, to, .. } => {
+                                let rows = self.node(from) | self.node(to);
+                                self.at(base, rows || by_column)
+                            }
+                            _ => by_column && self.node(a),
+                        };
+                    }
+                    varies
+                }
                 Func::Vec(VecFn::Diff)
                     if matches!(args[0].kind, Kind::Binary(..) | Kind::Unary(..) | Kind::Call { .. }) =>
                 {
@@ -163,6 +183,16 @@ mod tests {
             ("col(A)$ + col(B)[1]$", "col(A)"),
             ("ifelse(col(A)>0, col(B), col(C)[1])", "col(A) col(B)"),
             ("i*2", ""),
+            ("median(col(A), 2)", ""),
+            ("movavg(col(A), 1, 1)", "col(A)"),
+            ("derivative(col(A)[2:9])", "col(A)"),
+            ("sort(col(A))", ""),
+            ("countif(col(A), \"col(B)>1\")*col(C)", "col(C)"),
+            ("interp(col(A), col(B), col(C))", "col(A)"),
+            ("percentile(col(A), 50)", ""),
+            ("percentile(col(A), col(B))", "col(B)"),
+            ("percentile(col(A)[1:i], 50)", "col(A)"),
+            ("ifna(col(A), 0)", "col(A)"),
         ] {
             assert_eq!(reads(src), want, "{src}");
         }

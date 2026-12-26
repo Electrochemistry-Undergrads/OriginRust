@@ -9,6 +9,7 @@
 
 use crate::analysis_link::LinkTool;
 use crate::column::{FormulaState, RecalcMode};
+use crate::fitting::find_xy::FindKind;
 use crate::ids::{ColumnId, WindowId};
 use crate::project::{Project, ProjectError};
 
@@ -40,6 +41,7 @@ pub fn tool_name(tool: &LinkTool) -> &'static str {
         LinkTool::PolygonArea => "Polygon Area",
         LinkTool::SubtractLine(_) => "Subtract Straight Line",
         LinkTool::ReduceX(_) => "Reduce by X",
+        LinkTool::ReduceByGroup(_) => "Reduce by Group",
         LinkTool::ReduceDup(_) => "Reduce Duplicate X",
         LinkTool::Translate(_) => "Translate",
         LinkTool::MedianFilter(_) => "Median Filter",
@@ -47,6 +49,11 @@ pub fn tool_name(tool: &LinkTool) -> &'static str {
         LinkTool::SimulateCurve(_) => "Simulate Curve",
         LinkTool::IirFilter(_) => "IIR Filter",
         LinkTool::FirFilter(_) => "FIR Filter",
+        LinkTool::IirApply(_) => "Apply IIR Filter",
+        LinkTool::FindXY(t) => match t.kind {
+            FindKind::XFromY => "Find X from Y",
+            FindKind::YFromX => "Find Y from X",
+        },
         LinkTool::Fft(_) => "FFT",
         LinkTool::Ifft(_) => "IFFT",
     }
@@ -76,7 +83,10 @@ impl Project {
                     inputs: link.sources(),
                     outputs: link.outputs.clone(),
                     sheet,
-                    parameters: format!("{:?}", link.tool),
+                    parameters: match &link.tool {
+                        LinkTool::FindXY(t) => t.summary(),
+                        tool => format!("{tool:?}"),
+                    },
                 })
             })
             .collect();

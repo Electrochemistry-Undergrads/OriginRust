@@ -16,10 +16,10 @@ use argos_core::analysis::{
     FsdOptions, LimitMode, PeakBaselineSpec, PeakChainSpec, PeakFitSpec, PeakShape,
 };
 use argos_core::analysis::{
-    AnovaSpec, BinSize, CorrelationSpec, CrosstabSpec, DiscSort, DiscreteFreqSpec, FreqOptions, FriedmanSpec,
-    GraphArrangement, GraphSummarySpec, HistogramSpec, KruskalWallisSpec, KsTwoSampleSpec, MannWhitneySpec,
-    MeansComparison, MedianTestSpec, NormalitySpec, OutlierSpec, PoissonTestKind, PoissonTestSpec, PropPowerSpec,
-    PropTestKind, PropTestSpec, RowStatsSpec, SignTestSpec, SignedRankKind, SignedRankSpec, TTestKind, TTestSpec, Tail,
+    AnovaSpec, BinSize, CorrelationSpec, DiscSort, DiscreteFreqSpec, FreqOptions, FriedmanSpec, GraphArrangement,
+    GraphSummarySpec, HistogramSpec, KruskalWallisSpec, KsTwoSampleSpec, MannWhitneySpec, MeansComparison,
+    MedianTestSpec, NormalitySpec, OutlierSpec, PoissonTestKind, PoissonTestSpec, PropPowerSpec, PropTestKind,
+    PropTestSpec, RowStatsSpec, SignTestSpec, SignedRankKind, SignedRankSpec, TTestKind, TTestSpec, Tail,
     TwoWayAnovaSpec, TwoWayLayout, VarTestKind, VarTestSpec,
 };
 use argos_core::analysis::{
@@ -76,6 +76,8 @@ pub enum AnalysisKind {
     FftFilter,
     /// Signal Processing > IIR Filter (Origin's `dfilter`, OriginPro).
     IirFilter,
+    /// Signal Processing > Apply IIR Filter (Origin's `dfilterapply`, OriginPro, without a menu item there).
+    IirApply,
     /// Signal Processing > FIR Filter (Origin 2027's FIR Filter app).
     FirFilter,
     /// Signal Processing > Envelope (Origin's `envelope`).
@@ -143,6 +145,9 @@ pub enum AnalysisKind {
     Correlation,
     /// Statistics > Descriptive Statistics > Statistics on Rows.
     RowStatistics,
+    /// Two-Sample and Pair-Sample t-test on Rows (T790).
+    RowTTest,
+    RowTTestPaired,
     /// Statistics > Descriptive Statistics > Grubbs Test and Dixon's Q-test.
     Grubbs,
     Dixon,
@@ -169,15 +174,19 @@ pub enum AnalysisKind {
     TimePivot,
     /// Statistics > Manhattan Plot (T362; options in `multivariate_options.rs`).
     Manhattan,
-    /// Statistics > Autocorrelation (T363; options in `multivariate_options.rs`).
+    /// Statistics > Time Series Analysis > Autocorrelation (T363; options in `multivariate_options.rs`).
     Acf,
-    /// Statistics > Seasonal Decomposition (T370; options in `multivariate_options.rs`).
+    /// Statistics > Time Series Analysis > Trend Analysis (T776; options in `multivariate_options.rs`).
+    TrendAnalysis,
+    /// Statistics > Time Series Analysis > Moving Average Smoothing (T776; options in `multivariate_options.rs`).
+    MovingAverage,
+    /// Statistics > Time Series Analysis > Seasonal Decomposition (T370; options in `multivariate_options.rs`).
     Decompose,
-    /// Statistics > Stationarity Tests (T372; options in `multivariate_options.rs`).
+    /// Statistics > Time Series Analysis > Stationarity Tests (T372; options in `multivariate_options.rs`).
     Stationarity,
-    /// Statistics > Exponential Smoothing Forecast (T374; options in `multivariate_options.rs`).
+    /// Statistics > Time Series Analysis > Exponential Smoothing Forecast (T374; options in `multivariate_options.rs`).
     ExpSmooth,
-    /// Statistics > ARIMA Forecast (T376; options in `multivariate_options.rs`).
+    /// Statistics > Time Series Analysis > ARIMA Forecast (T376; options in `multivariate_options.rs`).
     Arima,
     /// Statistics > Random Forest (T377; options in `multivariate_options.rs`).
     RandomForest,
@@ -193,6 +202,8 @@ pub enum AnalysisKind {
     SplitPlotDesign,
     /// Statistics > Two-Level Experiments > Split-Plot Effects (T382; options in `multivariate_options.rs`).
     SplitPlotEffects,
+    /// Statistics > Control Chart (T792; options in `control_chart_options.rs`).
+    ControlChart,
     /// Statistics > Rare Event Chart (G/T) (T364; options in `multivariate_options.rs`).
     RareChart,
     /// Statistics > Process Capability (T365; options in `multivariate_options.rs`).
@@ -219,8 +230,12 @@ pub enum AnalysisKind {
     Western,
     /// Statistics > Survival Analysis > Kaplan-Meier Estimator (options in `multivariate_options.rs`).
     KaplanMeier,
+    /// Statistics > Survival Analysis > Weibull Fit (options in `multivariate_options.rs`).
+    WeibullFit,
     /// Statistics > Multivariate Analysis > K-Means Cluster Analysis (options in `multivariate_options.rs`).
     Kmeans,
+    /// Statistics > Multivariate Analysis > Discriminant Analysis (T778; options in `multivariate_options.rs`).
+    Discriminant,
     /// Statistics > Descriptive Statistics > Cross Tabulation.
     Crosstab,
     /// Statistics > Descriptive Statistics > Graphical Summary (T40).
@@ -235,6 +250,8 @@ pub enum AnalysisKind {
     SubtractLine,
     ReduceDup,
     ReduceX,
+    /// Reduce by Group (T801; options in `reduce_group_options.rs`).
+    ReduceByGroup,
     TranslateX,
     TranslateY,
     MedianFilter,
@@ -243,7 +260,7 @@ pub enum AnalysisKind {
 }
 
 impl AnalysisKind {
-    pub const ALL: [AnalysisKind; 34] = [
+    pub const ALL: [AnalysisKind; 35] = [
         AnalysisKind::Integrate,
         AnalysisKind::IntegrateRanges,
         AnalysisKind::CvCharge,
@@ -264,6 +281,7 @@ impl AnalysisKind {
         AnalysisKind::Ifft,
         AnalysisKind::FftFilter,
         AnalysisKind::IirFilter,
+        AnalysisKind::IirApply,
         AnalysisKind::FirFilter,
         AnalysisKind::Envelope,
         AnalysisKind::Coherence,
@@ -303,6 +321,7 @@ impl AnalysisKind {
             AnalysisKind::Ifft => "IFFT...",
             AnalysisKind::FftFilter => "FFT Filters...",
             AnalysisKind::IirFilter => "IIR Filter...",
+            AnalysisKind::IirApply => "Apply IIR Filter...",
             AnalysisKind::FirFilter => "FIR Filter...",
             AnalysisKind::Envelope => "Envelope...",
             AnalysisKind::Coherence => "Coherence...",
@@ -341,6 +360,8 @@ impl AnalysisKind {
             AnalysisKind::KruskalWallis => "Kruskal-Wallis ANOVA...",
             AnalysisKind::Correlation => "Correlation Coefficient...",
             AnalysisKind::RowStatistics => "Statistics on Rows...",
+            AnalysisKind::RowTTest => "Two-Sample t-test on Rows...",
+            AnalysisKind::RowTTestPaired => "Pair-Sample t-test on Rows...",
             AnalysisKind::Grubbs => "Grubbs Test...",
             AnalysisKind::Dixon => "Dixon's Q-test...",
             AnalysisKind::SignTest => "Paired Sample Sign Test...",
@@ -358,6 +379,8 @@ impl AnalysisKind {
             AnalysisKind::TimePivot => "Time Series Pivot...",
             AnalysisKind::Manhattan => "Manhattan Plot...",
             AnalysisKind::Acf => "Autocorrelation...",
+            AnalysisKind::TrendAnalysis => "Trend Analysis...",
+            AnalysisKind::MovingAverage => "Moving Average Smoothing...",
             AnalysisKind::Decompose => "Seasonal Decomposition...",
             AnalysisKind::Stationarity => "Stationarity Tests (ADF, KPSS)...",
             AnalysisKind::ExpSmooth => "Exponential Smoothing Forecast...",
@@ -369,6 +392,7 @@ impl AnalysisKind {
             AnalysisKind::FactorialEffects => "Factorial Effects...",
             AnalysisKind::SplitPlotDesign => "Split-Plot Design...",
             AnalysisKind::SplitPlotEffects => "Split-Plot Effects...",
+            AnalysisKind::ControlChart => "Control Chart...",
             AnalysisKind::RareChart => "Rare Event Chart (G/T)...",
             AnalysisKind::Capability => "Process Capability...",
             AnalysisKind::Stability => "Stability Study...",
@@ -381,7 +405,9 @@ impl AnalysisKind {
             AnalysisKind::QpcrCurve => "Standard Curve...",
             AnalysisKind::Western => "Western Blot Quantification...",
             AnalysisKind::KaplanMeier => "Kaplan-Meier Estimator...",
+            AnalysisKind::WeibullFit => "Weibull Fit...",
             AnalysisKind::Kmeans => "K-Means Cluster Analysis...",
+            AnalysisKind::Discriminant => "Discriminant Analysis...",
             AnalysisKind::Crosstab => "Cross Tabulation...",
             AnalysisKind::GraphSummary => "Graphical Summary...",
             AnalysisKind::AverageCurves => "Average Multiple Curves...",
@@ -391,6 +417,7 @@ impl AnalysisKind {
             AnalysisKind::SubtractLine => "Subtract Straight Line...",
             AnalysisKind::ReduceDup => "Reduce Duplicate X Data...",
             AnalysisKind::ReduceX => "Reduce to Evenly Spaced X...",
+            AnalysisKind::ReduceByGroup => "Reduce by Group...",
             AnalysisKind::TranslateX => "Curve Translate X...",
             AnalysisKind::TranslateY => "Curve Translate Y...",
             AnalysisKind::MedianFilter => "Median Filter...",
@@ -425,6 +452,7 @@ impl AnalysisKind {
             "ifft" => AnalysisKind::Ifft,
             "fft-filter" => AnalysisKind::FftFilter,
             "iir-filter" => AnalysisKind::IirFilter,
+            "iir-apply" => AnalysisKind::IirApply,
             "fir-filter" => AnalysisKind::FirFilter,
             "envelope" => AnalysisKind::Envelope,
             "coherence" => AnalysisKind::Coherence,
@@ -463,6 +491,8 @@ impl AnalysisKind {
             "kruskal" => AnalysisKind::KruskalWallis,
             "corr" => AnalysisKind::Correlation,
             "rowstats" => AnalysisKind::RowStatistics,
+            "rowttest2" => AnalysisKind::RowTTest,
+            "rowttestpair" => AnalysisKind::RowTTestPaired,
             "grubbs" => AnalysisKind::Grubbs,
             "dixon" => AnalysisKind::Dixon,
             "sign" => AnalysisKind::SignTest,
@@ -480,6 +510,8 @@ impl AnalysisKind {
             "timepivot" => AnalysisKind::TimePivot,
             "manhattan" => AnalysisKind::Manhattan,
             "acf" => AnalysisKind::Acf,
+            "trendanalysis" => AnalysisKind::TrendAnalysis,
+            "movingaverage" => AnalysisKind::MovingAverage,
             "decompose" => AnalysisKind::Decompose,
             "stationarity" => AnalysisKind::Stationarity,
             "forecast" => AnalysisKind::ExpSmooth,
@@ -491,6 +523,7 @@ impl AnalysisKind {
             "factorialeffects" => AnalysisKind::FactorialEffects,
             "splitplotdesign" => AnalysisKind::SplitPlotDesign,
             "splitploteffects" => AnalysisKind::SplitPlotEffects,
+            "controlchart" => AnalysisKind::ControlChart,
             "rarechart" => AnalysisKind::RareChart,
             "capability" => AnalysisKind::Capability,
             "stability" => AnalysisKind::Stability,
@@ -503,7 +536,9 @@ impl AnalysisKind {
             "qpcrcurve" => AnalysisKind::QpcrCurve,
             "western" | "westernblot" => AnalysisKind::Western,
             "kaplanmeier" => AnalysisKind::KaplanMeier,
+            "weibullfit" => AnalysisKind::WeibullFit,
             "kmeans" => AnalysisKind::Kmeans,
+            "discrim" | "discriminant" => AnalysisKind::Discriminant,
             "crosstab" => AnalysisKind::Crosstab,
             "graphsummary" => AnalysisKind::GraphSummary,
             "average-curves" => AnalysisKind::AverageCurves,
@@ -513,6 +548,7 @@ impl AnalysisKind {
             "subtract-line" => AnalysisKind::SubtractLine,
             "reduce-dup" => AnalysisKind::ReduceDup,
             "reduce-x" => AnalysisKind::ReduceX,
+            "reduce-group" => AnalysisKind::ReduceByGroup,
             "translate-x" => AnalysisKind::TranslateX,
             "translate-y" => AnalysisKind::TranslateY,
             "median-filter" => AnalysisKind::MedianFilter,
@@ -556,8 +592,12 @@ enum ChainBaselineKind {
     Constant,
     /// None (Y=0).
     None,
-    /// Straight Line: through the first and the last point (Argos's reading of the mode).
+    /// Straight Line: A and B typed, or those of the line through the first and the last point.
     EndPoints,
+    /// Min&Max, of the goals Find Peaks and Integrate Peaks (T781).
+    MinMax,
+    /// XPS: Shirley or Tougaard (T781).
+    Xps,
     /// User Defined, with Argos's anchors: the lowest points of n stretches.
     Minima,
     /// User Defined with Origin's 2nd Derivative anchor finding (Origin's default method).
@@ -593,6 +633,12 @@ impl ChainGoal {
             ChainGoal::Find => "Find Peaks",
             ChainGoal::Fit => "Fit Peaks",
         }
+    }
+
+    /// Whether Baseline Mode lists Min&Max: seen in Origin's Integrate goal (analysis-tools.md 11.6),
+    /// and OriginLab's help names Find Peaks.
+    fn has_min_max(self) -> bool {
+        matches!(self, ChainGoal::Integrate | ChainGoal::Find)
     }
 
     /// Origin's pages after Goal for this goal (measured, analysis-tools.md 11.1).
@@ -732,13 +778,8 @@ struct StatsOptions {
     comparison: Option<MeansComparison>,
     /// Dunnett's control group: index among the chosen columns.
     control: usize,
-    /// Cross tabulation: indexes into the sheet's columns, row variable and column variable.
-    pair_columns: [usize; 2],
-    /// Cross tabulation: the optional frequency column (Origin's `freq`), an index into the sheet's columns.
-    freq_column: Option<usize>,
-    /// Cross tabulation: the optional layer variable of the Cochran-Mantel-Haenszel analysis.
-    layer_column: Option<usize>,
-    cross: CrosstabSpec,
+    /// Cross tabulation (options in `crosstab_options.rs`).
+    cross: super::crosstab_options::CrosstabState,
     /// Graphical Summary: level and arrangement, and the group columns (indexes into the sheet's columns).
     summary: GraphSummarySpec,
     summary_groups: Vec<usize>,
@@ -812,10 +853,7 @@ impl Default for StatsOptions {
             alpha: 0.05,
             comparison: Some(MeansComparison::Tukey),
             control: 0,
-            pair_columns: [0, 1],
-            freq_column: None,
-            layer_column: None,
-            cross: CrosstabSpec::default(),
+            cross: Default::default(),
             summary: GraphSummarySpec::default(),
             summary_groups: Vec::new(),
             bins: 0,
@@ -985,12 +1023,14 @@ pub struct AnalysisDialog {
     chain_als: AlsOptions,
     /// End Points Weighted's End Points(%) (Origin's default 12, T328).
     chain_end_points: f64,
+    /// Straight Line's and XPS's settings (T781).
+    chain_more: super::peak_baseline::PeakBaselineOptions,
     /// Use Existing Dataset: the index of the column in `reference_choices`, and that column's
     /// points against its X, read in `show` when the choice changes.
     chain_dataset: usize,
     chain_dataset_points: Option<(ColumnId, Vec<(f64, f64)>)>,
     find_method: usize,
-    chain_half_height: bool,
+    chain_results: super::peak_results::PeakResultsForm,
     chain_goal: ChainGoal,
     /// The wizard page shown: 0 is Goal, then the pages of the goal.
     chain_page: usize,
@@ -1022,6 +1062,8 @@ pub struct AnalysisDialog {
     fft_filter: FftFilterSpec,
     /// IIR Filter and FIR Filter (options in `filter_options.rs`).
     filters: super::filter_options::FilterOptions,
+    /// Apply IIR Filter (options in `apply_filter.rs`).
+    apply_filter: super::apply_filter::ApplyFilterOptions,
     envelope: EnvelopeSpec,
     /// Coherence: window, lengths, overlap and interval of Origin's `cohere`.
     coherence: CoherenceOptions,
@@ -1032,11 +1074,16 @@ pub struct AnalysisDialog {
     stats: StatsOptions,
     dist: super::dist_options::DistOptions,
     multi: super::multivariate_options::MultiOptions,
+    control: super::control_chart_options::ControlChartState,
     curves: super::math_curves::CurveOptions,
     bin2d: super::bin2d_options::Bin2dState,
     /// Partial correlation and three-way ANOVA windows.
     partcorr: super::stats3_options::PartCorrState,
+    row_ttest: super::row_ttest::RowTTestState,
     anova3: super::stats3_options::Anova3State,
+    /// The added tables of the one-way and two-way ANOVA, and the input form of the one-way (T773).
+    anova: super::anova_options::AnovaState,
+    rank: super::rank_options::RankState,
     xyz: super::xyz_options::XyzState,
     rm: super::rm_options::RmState,
     discfreq: DiscreteFreqSpec,
@@ -1589,6 +1636,10 @@ impl AnalysisDialog {
                 | AnalysisKind::ContinuousWavelet
         );
         let reference_choices = reference_choices(project, if signal { &[] } else { &columns });
+        let mut apply_filter = super::apply_filter::ApplyFilterOptions::default();
+        if kind == AnalysisKind::IirApply {
+            apply_filter.list(project, &columns);
+        }
         // FFT and IFFT: the column right after the (first) input is the imaginary part, as an FFT sheet has it.
         let next_column = columns.first().and_then(|c| {
             let (_, sheet, _) = project.locate(*c)?;
@@ -1626,8 +1677,7 @@ impl AnalysisDialog {
         if kind == AnalysisKind::Crosstab {
             let position = |id: &ColumnId| sheet_columns.iter().position(|(c, _)| c == id);
             let chosen: Vec<usize> = columns.iter().filter_map(position).collect();
-            let last = sheet_columns.len().saturating_sub(1);
-            stats.pair_columns = if chosen.len() >= 2 { [chosen[0], chosen[1]] } else { [0, 1.min(last)] };
+            stats.cross = super::crosstab_options::CrosstabState::new(&chosen, sheet_columns.len());
         }
         if kind == AnalysisKind::Anova2 {
             let position = |id: &ColumnId| sheet_columns.iter().position(|(c, _)| c == id);
@@ -1660,6 +1710,13 @@ impl AnalysisDialog {
                 columns.iter().filter_map(|id| sheet_columns.iter().position(|(c, _)| c == id)).collect();
             super::rm_options::RmState::new(kind == AnalysisKind::RmAnova2, &chosen, sheet_columns.len())
         };
+        let anova = super::anova_options::AnovaState::new(sheet, &columns);
+        let rank = super::rank_options::RankState::new(kind, sheet, &columns);
+        let row_ttest = super::row_ttest::RowTTestState::new(
+            &columns.iter().filter_map(|id| sheet_columns.iter().position(|(c, _)| c == id)).collect::<Vec<_>>(),
+        );
+        let mut manip = super::manip_options::ManipOptions::new(x_lo, x_hi);
+        manip.group.set_input(project, &columns, &sheet_columns);
         let mut dialog = AnalysisDialog {
             peak_themes: None,
             theme_name: String::new(),
@@ -1687,6 +1744,7 @@ impl AnalysisDialog {
                 interval: None,
             },
             filters: super::filter_options::FilterOptions::default(),
+            apply_filter,
             envelope: EnvelopeSpec::default(),
             coherence: CoherenceOptions::default(),
             decimate: DecimateSpec::default(),
@@ -1739,10 +1797,11 @@ impl AnalysisDialog {
             chain_custom_y: 0.0,
             chain_als: AlsOptions::default(),
             chain_end_points: 12.0,
+            chain_more: Default::default(),
             chain_dataset: 0,
             chain_dataset_points: None,
             find_method: 0,
-            chain_half_height: false,
+            chain_results: Default::default(),
             chain_goal: ChainGoal::Integrate,
             chain_page: 0,
             chain_fit: PeakShape::Gauss,
@@ -1751,14 +1810,18 @@ impl AnalysisDialog {
             stats,
             dist: Default::default(),
             multi: Default::default(),
+            control: Default::default(),
             curves: Default::default(),
             bin2d: Default::default(),
             partcorr: Default::default(),
+            row_ttest,
             anova3,
+            anova,
+            rank,
             xyz,
             rm,
             discfreq: Default::default(),
-            manip: super::manip_options::ManipOptions::new(x_lo, x_hi),
+            manip,
             sheet_columns,
             problem: None,
             picker: None,
@@ -1784,6 +1847,9 @@ impl AnalysisDialog {
         // Origin 2016's deconv normalizes the response by default (T292, measured).
         if kind == AnalysisKind::Deconvolution {
             dialog.signal_normalize = true;
+        }
+        if kind == AnalysisKind::Discriminant {
+            dialog.multi.discriminant_input(project, &dialog.columns);
         }
         Some(dialog)
     }
@@ -1930,6 +1996,11 @@ impl AnalysisDialog {
                                 } else {
                                     ChainBaselineKind::Constant
                                 };
+                                // The baseline goals write an XPS baseline as Origin does, from 0.
+                                self.chain_more.snap = !baseline_goal(self.chain_goal);
+                            }
+                            if !self.chain_goal.has_min_max() && self.chain_baseline == ChainBaselineKind::MinMax {
+                                self.chain_baseline = ChainBaselineKind::Constant;
                             }
                         }
                     });
@@ -1952,16 +2023,17 @@ impl AnalysisDialog {
                 // Origin's list for the baseline goals (measured).
                 const BASELINE_GOAL_MODES: [(&str, Option<ChainBaselineKind>); 4] = [
                     ("User Defined", Some(ChainBaselineKind::SecondDerivative)),
-                    ("XPS", None),
+                    ("XPS", Some(ChainBaselineKind::Xps)),
                     ("End Points Weighted", Some(ChainBaselineKind::EndPointsWeighted)),
                     ("Asymmetric Least Squares Smoothing", Some(ChainBaselineKind::Als)),
                 ];
-                const MODES: [(&str, Option<ChainBaselineKind>); 8] = [
+                const MODES: [(&str, Option<ChainBaselineKind>); 9] = [
                     ("Constant", Some(ChainBaselineKind::Constant)),
                     ("User Defined", Some(ChainBaselineKind::SecondDerivative)),
                     ("Use Existing Dataset", Some(ChainBaselineKind::Dataset)),
-                    ("XPS", None),
+                    ("XPS", Some(ChainBaselineKind::Xps)),
                     ("None (Y=0)", Some(ChainBaselineKind::None)),
+                    ("Min&Max", Some(ChainBaselineKind::MinMax)),
                     ("End Points Weighted", Some(ChainBaselineKind::EndPointsWeighted)),
                     ("Straight Line", Some(ChainBaselineKind::EndPoints)),
                     ("Asymmetric Least Squares Smoothing", Some(ChainBaselineKind::Als)),
@@ -1980,6 +2052,9 @@ impl AnalysisDialog {
                     ui.label("Baseline Mode");
                     egui::ComboBox::from_id_salt("pa_basemode").selected_text(name).width(240.0).show_ui(ui, |ui| {
                         for &(label, kind) in modes {
+                            if kind == Some(ChainBaselineKind::MinMax) && !self.chain_goal.has_min_max() {
+                                continue;
+                            }
                             match kind {
                                 Some(k) => {
                                     ui.selectable_value(&mut self.chain_baseline, k, label);
@@ -2022,7 +2097,7 @@ impl AnalysisDialog {
                         ui.weak("Lines through the data points of both ends that lie on their smoothed curve.");
                     }
                     ChainBaselineKind::Als => {
-                        // Origin's ALS page (Origin Pro in 2016, so not measured).
+                        // Origin's ALS page (Origin Pro in 2016, so not measured; its defaults are the picture's).
                         let o = &mut self.chain_als;
                         grid_rows(ui, "pa_als", |ui| {
                             ui.label("Asymmetric Factor [0-1]");
@@ -2118,8 +2193,10 @@ impl AnalysisDialog {
                             });
                         }
                     }
-                    ChainBaselineKind::EndPoints => {
-                        ui.weak("The line through the first and the last point.");
+                    ChainBaselineKind::EndPoints => self.chain_more.line_controls(ui),
+                    ChainBaselineKind::Xps => self.chain_more.xps_controls(ui),
+                    ChainBaselineKind::MinMax => {
+                        ui.weak("Positive peaks: the minimum of the data; negative peaks: the maximum.");
                     }
                     ChainBaselineKind::None => {}
                 }
@@ -2155,24 +2232,33 @@ impl AnalysisDialog {
                     "The peaks are measured from the baseline; a column with the baseline is written beside the data.",
                 );
             }
-            "Find Peaks" => self.peak_search_controls(ui, true),
+            "Find Peaks" => {
+                self.peak_search_controls(ui, true);
+                if self.chain_goal == ChainGoal::Fit {
+                    self.chain_results.bounds_group(ui);
+                }
+            }
             "Integrate Peaks" => {
-                ui.horizontal(|ui| {
-                    ui.label("Integrate From");
-                    ui.add_enabled(false, egui::Button::selectable(true, "Baseline"));
-                });
-                ui.checkbox(&mut self.chain_half_height, "Integrate only the upper half of each peak (Argos's own)");
-                ui.weak(
-                    "Quantities: Peak Area, Percent Area (of the whole curve's area), Row Index, Beginning X, \
-                     Ending X, Peak Center, Peak Height, FWHM.",
+                let anchors = matches!(
+                    self.chain_baseline,
+                    ChainBaselineKind::SecondDerivative
+                        | ChainBaselineKind::Minima
+                        | ChainBaselineKind::Dataset
+                        | ChainBaselineKind::Picked
                 );
+                let baseline = self.chain_baseline != ChainBaselineKind::None;
+                self.chain_results.integrate_page(ui, baseline, anchors);
             }
             "Fit Peaks" => {
                 ui.horizontal(|ui| {
-                    ui.label("Function");
-                    ui.radio_value(&mut self.chain_fit, PeakShape::Gauss, "Gauss");
-                    ui.radio_value(&mut self.chain_fit, PeakShape::Lorentz, "Lorentz");
-                    ui.radio_value(&mut self.chain_fit, PeakShape::Voigt, "Voigt");
+                    let name = ui.label("Function");
+                    let list = egui::ComboBox::from_id_salt("pa_fit_function").selected_text(self.chain_fit.name());
+                    let list = list.show_ui(ui, |ui| {
+                        super::peak_results::shape_items(ui, |ui, s| {
+                            ui.selectable_value(&mut self.chain_fit, s, s.name());
+                        });
+                    });
+                    list.response.labelled_by(name.id);
                 });
                 ui.checkbox(&mut self.chain_fit_linear, "Sloped baseline in the fit");
                 // A function per peak, in the order found; peaks beyond the list take the Function
@@ -2186,9 +2272,9 @@ impl AnalysisDialog {
                             .selected_text(text)
                             .show_ui(ui, |ui| {
                                 ui.selectable_value(choice, None, "Same as above");
-                                for s in [PeakShape::Gauss, PeakShape::Lorentz, PeakShape::Voigt] {
+                                super::peak_results::shape_items(ui, |ui, s| {
                                     ui.selectable_value(choice, Some(s), s.name());
-                                }
+                                });
                             })
                             .response
                             .on_hover_text(format!("Peak {}", k + 1));
@@ -2204,6 +2290,7 @@ impl AnalysisDialog {
                 if ui.push_button("Add Peak Function").clicked() {
                     self.chain_fit_shapes.push(None);
                 }
+                self.chain_results.properties_group(ui);
             }
             _ => {
                 ui.label(format!("{}: press OK to run it.", self.chain_goal.name()));
@@ -2219,7 +2306,9 @@ impl AnalysisDialog {
                 None => ChainBaseline::Constant(self.chain_custom_y),
             },
             ChainBaselineKind::None => ChainBaseline::None,
-            ChainBaselineKind::EndPoints => ChainBaseline::EndPoints,
+            ChainBaselineKind::EndPoints => self.chain_more.line(),
+            ChainBaselineKind::Xps => ChainBaseline::Xps(self.chain_more.xps()),
+            ChainBaselineKind::MinMax => ChainBaseline::MinMax,
             ChainBaselineKind::Minima => ChainBaseline::AutoMinima(self.chain_minima),
             ChainBaselineKind::Als => ChainBaseline::Als(self.chain_als),
             ChainBaselineKind::EndPointsWeighted => {
@@ -2308,7 +2397,7 @@ impl AnalysisDialog {
         }
     }
 
-    fn tool(&self) -> Result<Tool, String> {
+    pub fn tool(&self) -> Result<Tool, String> {
         if self.kind == AnalysisKind::PeakChain {
             match self.chain_baseline {
                 ChainBaselineKind::Als => self.chain_als.check()?,
@@ -2350,6 +2439,7 @@ impl AnalysisDialog {
             AnalysisKind::Stft => Tool::Stft(self.stft),
             AnalysisKind::FftFilter => Tool::FftFilter(self.fft_filter),
             AnalysisKind::IirFilter => self.filters.iir_tool(),
+            AnalysisKind::IirApply => self.apply_filter.tool()?,
             AnalysisKind::FirFilter => self.filters.fir_tool(),
             AnalysisKind::Envelope => Tool::Envelope(self.envelope),
             AnalysisKind::Coherence => {
@@ -2422,6 +2512,7 @@ impl AnalysisDialog {
             AnalysisKind::SubtractLine
             | AnalysisKind::ReduceDup
             | AnalysisKind::ReduceX
+            | AnalysisKind::ReduceByGroup
             | AnalysisKind::TranslateX
             | AnalysisKind::TranslateY
             | AnalysisKind::MedianFilter => self.manip.tool(self.kind),
@@ -2436,6 +2527,8 @@ impl AnalysisDialog {
             | AnalysisKind::TimePivot
             | AnalysisKind::Manhattan
             | AnalysisKind::Acf
+            | AnalysisKind::TrendAnalysis
+            | AnalysisKind::MovingAverage
             | AnalysisKind::Decompose
             | AnalysisKind::Stationarity
             | AnalysisKind::ExpSmooth
@@ -2459,7 +2552,10 @@ impl AnalysisDialog {
             | AnalysisKind::QpcrCurve
             | AnalysisKind::Western
             | AnalysisKind::KaplanMeier
-            | AnalysisKind::Kmeans => self.multi.tool(self.kind)?,
+            | AnalysisKind::WeibullFit
+            | AnalysisKind::Kmeans
+            | AnalysisKind::Discriminant => self.multi.tool(self.kind)?,
+            AnalysisKind::ControlChart => self.control.tool()?,
             AnalysisKind::AverageCurves => self.curves.average_tool(),
             AnalysisKind::Intersect => self.curves.intersect_tool(),
             AnalysisKind::PolygonArea => Tool::PolygonArea,
@@ -2540,7 +2636,11 @@ impl AnalysisDialog {
                         fsd: self.chain_fsd.then_some(self.fsd),
                         ..FindOptions::default()
                     },
-                    limits: if self.chain_half_height { LimitMode::HalfHeight } else { LimitMode::Baseline },
+                    // The other goals do not show the page of the window and quantities.
+                    limits: match self.chain_goal {
+                        ChainGoal::Integrate => self.chain_results.limits(),
+                        _ => LimitMode::Baseline,
+                    },
                 },
                 integrate: self.chain_goal == ChainGoal::Integrate,
                 fit: (self.chain_goal == ChainGoal::Fit).then(|| PeakFitSpec {
@@ -2548,7 +2648,14 @@ impl AnalysisDialog {
                     baseline: if self.chain_fit_linear { FitBaseline::Linear } else { FitBaseline::Constant },
                     shapes: self.chain_fit_shapes.iter().map(|s| s.unwrap_or(self.chain_fit)).collect(),
                     peak_curves: false,
+                    bounds: self.chain_results.bounds(),
+                    properties: self.chain_results.properties(),
+                    parameters: self.chain_results.parameters(),
                 }),
+                integral: match self.chain_goal {
+                    ChainGoal::Integrate => self.chain_results.integral(self.chain_baseline != ChainBaselineKind::None),
+                    _ => Default::default(),
+                },
             }),
             AnalysisKind::Statistics => Tool::Statistics(self.stats.desc.spec(&self.sheet_columns, &self.columns)?),
             AnalysisKind::TTest => Tool::TTest(TTestSpec {
@@ -2636,15 +2743,14 @@ impl AnalysisDialog {
                 })
             }
             AnalysisKind::Anova => Tool::Anova(AnovaSpec {
+                indexed: self.anova.indexed,
+                equal_variance: self.anova.equal_variance,
+                extras: self.anova.extras(!self.anova.equal_variance)?,
                 alpha: self.stats.alpha,
                 comparison: self.stats.comparison,
                 control: self.stats.control,
             }),
-            AnalysisKind::Crosstab => Tool::Crosstab(CrosstabSpec {
-                alpha: self.stats.alpha,
-                layer: self.stats.layer_column.is_some(),
-                ..self.stats.cross
-            }),
+            AnalysisKind::Crosstab => Tool::Crosstab(self.stats.cross.spec(self.stats.alpha)),
             AnalysisKind::GraphSummary => {
                 let groups = self
                     .stats
@@ -2693,6 +2799,7 @@ impl AnalysisDialog {
                     interaction: self.stats.two_way_interaction,
                     comparison: self.stats.comparison,
                     alpha: self.stats.alpha,
+                    extras: self.anova.extras(false)?,
                 })
             }
             AnalysisKind::Anova3 => Tool::ThreeWayAnova(self.anova3.spec()?),
@@ -2702,6 +2809,7 @@ impl AnalysisDialog {
                 tail: self.stats.tail,
                 exact: self.stats.exact,
                 alpha: self.stats.alpha,
+                indexed: self.rank.indexed,
             }),
             AnalysisKind::SignedRank | AnalysisKind::SignedRankPaired => Tool::SignedRank(SignedRankSpec {
                 kind: if self.stats.paired {
@@ -2713,16 +2821,33 @@ impl AnalysisDialog {
                 exact: self.stats.decide_exact,
                 alpha: self.stats.alpha,
             }),
-            AnalysisKind::KruskalWallis => Tool::KruskalWallis(KruskalWallisSpec { alpha: self.stats.alpha }),
+            AnalysisKind::KruskalWallis => Tool::KruskalWallis(KruskalWallisSpec {
+                alpha: self.stats.alpha,
+                indexed: self.rank.indexed,
+                comparisons: self.rank.comparisons(),
+            }),
             AnalysisKind::RowStatistics => Tool::RowStatistics(self.stats.rows),
+            AnalysisKind::RowTTest => Tool::RowTTest(self.row_ttest.spec(false)),
+            AnalysisKind::RowTTestPaired => Tool::RowTTest(self.row_ttest.spec(true)),
             AnalysisKind::Grubbs => Tool::Grubbs(OutlierSpec { alpha: self.stats.alpha }),
             AnalysisKind::Dixon => Tool::Dixon(OutlierSpec { alpha: self.stats.alpha }),
             AnalysisKind::SignTest => Tool::SignTest(SignTestSpec { tail: self.stats.tail, alpha: self.stats.alpha }),
-            AnalysisKind::KsTwoSample => {
-                Tool::KsTwoSample(KsTwoSampleSpec { tail: self.stats.tail, alpha: self.stats.alpha })
-            }
-            AnalysisKind::MedianTest => Tool::MedianTest(MedianTestSpec { alpha: self.stats.alpha }),
-            AnalysisKind::Friedman => Tool::Friedman(FriedmanSpec { alpha: self.stats.alpha }),
+            AnalysisKind::KsTwoSample => Tool::KsTwoSample(KsTwoSampleSpec {
+                tail: self.stats.tail,
+                alpha: self.stats.alpha,
+                indexed: self.rank.indexed,
+            }),
+            AnalysisKind::MedianTest => Tool::MedianTest(MedianTestSpec {
+                alpha: self.stats.alpha,
+                indexed: self.rank.indexed,
+                comparisons: self.rank.comparisons(),
+            }),
+            AnalysisKind::Friedman => Tool::Friedman(FriedmanSpec {
+                alpha: self.stats.alpha,
+                indexed: self.rank.indexed,
+                comparisons: self.rank.comparisons(),
+                nemenyi: self.rank.nemenyi(),
+            }),
             AnalysisKind::Correlation => Tool::Correlation(CorrelationSpec {
                 pearson: self.stats.pearson,
                 spearman: self.stats.spearman,
@@ -2742,6 +2867,19 @@ impl AnalysisDialog {
         }
     }
 
+    /// Whether this is a nonparametric test window set to indexed input.
+    fn indexed_rank(&self) -> bool {
+        self.rank.indexed
+            && matches!(
+                self.kind,
+                AnalysisKind::MannWhitney
+                    | AnalysisKind::KsTwoSample
+                    | AnalysisKind::KruskalWallis
+                    | AnalysisKind::MedianTest
+                    | AnalysisKind::Friedman
+            )
+    }
+
     fn request(&self) -> Result<Request, String> {
         let rows = self.row_range();
         let tool = self.tool()?;
@@ -2752,6 +2890,10 @@ impl AnalysisDialog {
                 (Some(a), Some(b), Some(y)) => vec![a, b, y],
                 _ => return Err("the sheet needs three columns: factor A, factor B and the data".to_string()),
             }
+        } else if self.kind == AnalysisKind::Anova && self.anova.indexed {
+            self.anova.picked(&self.sheet_columns)?
+        } else if self.indexed_rank() {
+            self.rank.picked(self.kind, &self.sheet_columns)?
         } else if self.kind == AnalysisKind::Anova3 {
             self.anova3.picked(&self.sheet_columns)?
         } else if self.kind == AnalysisKind::XyzArea {
@@ -2759,28 +2901,17 @@ impl AnalysisDialog {
         } else if matches!(self.kind, AnalysisKind::RmAnova1 | AnalysisKind::RmAnova2) {
             self.rm.picked(&self.sheet_columns)?
         } else if self.kind == AnalysisKind::Crosstab {
-            let pick = |i: usize| self.sheet_columns.get(i).map(|(id, _)| *id);
-            match (pick(self.stats.pair_columns[0]), pick(self.stats.pair_columns[1])) {
-                (Some(a), Some(b)) if a != b => {
-                    let mut columns = vec![a, b];
-                    for (extra, what) in [
-                        (self.stats.freq_column.and_then(pick), "frequency column"),
-                        (self.stats.layer_column.and_then(pick), "layer variable"),
-                    ] {
-                        if let Some(c) = extra {
-                            if columns.contains(&c) {
-                                return Err(format!("the {what} must differ from the other columns"));
-                            }
-                            columns.push(c);
-                        }
-                    }
-                    columns
-                }
-                (Some(_), Some(_)) => return Err("choose two different columns".to_string()),
-                _ => return Err("the sheet needs two columns: the row variable and the column variable".to_string()),
-            }
+            self.stats.cross.picked(&self.sheet_columns)?
+        } else if matches!(self.kind, AnalysisKind::RowTTest | AnalysisKind::RowTTestPaired) {
+            self.row_ttest.picked(&self.sheet_columns)?
         } else {
             let mut columns = self.columns.clone();
+            if self.kind == AnalysisKind::Discriminant {
+                columns = self.multi.discriminant_columns(&columns);
+            }
+            if self.kind == AnalysisKind::ControlChart {
+                columns = self.control.columns(&columns);
+            }
             // The imaginary part belongs to the other input; it is not a signal of its own.
             if let Tool::Fft(FftSpec { imaginary: Some(im), .. }) = &tool
                 && columns.iter().any(|c| c != im)
@@ -2891,9 +3022,13 @@ impl AnalysisDialog {
             AnalysisKind::SubtractLine
             | AnalysisKind::ReduceDup
             | AnalysisKind::ReduceX
+            | AnalysisKind::ReduceByGroup
             | AnalysisKind::TranslateX
             | AnalysisKind::TranslateY
-            | AnalysisKind::MedianFilter => self.manip.options(ui, self.kind),
+            | AnalysisKind::MedianFilter => {
+                self.manip.group.use_rows(self.row_range());
+                self.manip.options(ui, self.kind);
+            }
             AnalysisKind::Fsd => fsd_options(ui, &mut self.fsd),
             AnalysisKind::SubtractRef => {
                 self.reference_options(ui);
@@ -2906,6 +3041,7 @@ impl AnalysisDialog {
             AnalysisKind::Stft => stft_options(ui, &mut self.stft),
             AnalysisKind::FftFilter => fft_filter_options(ui, &mut self.fft_filter),
             AnalysisKind::IirFilter => super::filter_options::iir_options(ui, &mut self.filters.iir, filter_fs),
+            AnalysisKind::IirApply => self.apply_filter.options(ui),
             AnalysisKind::FirFilter => super::filter_options::fir_options(ui, &mut self.filters.fir, filter_fs),
             AnalysisKind::Envelope => envelope_options(ui, &mut self.envelope),
             AnalysisKind::Coherence => {
@@ -3465,14 +3601,37 @@ impl AnalysisDialog {
                 ui.weak("Origin 2026b's test; its formulas are not published, so the textbook ones are used.");
             }
             AnalysisKind::Anova => {
+                if !self.anova.tabs(ui, false) {
+                    return;
+                }
                 let st = &mut self.stats;
-                ui.label("Every chosen column is a group.");
+                self.anova.input_form(ui, &self.sheet_columns);
+                if self.anova.indexed && self.row_mode == RowMode::XRange {
+                    self.row_mode = RowMode::All;
+                }
+                ui.checkbox(&mut self.anova.equal_variance, "Equal Variance Assumed");
                 ui.horizontal(|ui| {
                     ui.label("Means comparison");
-                    comparison_combo(ui, "anova_comparison", &mut st.comparison, &COMPARISONS_ONE_WAY);
+                    if self.anova.equal_variance {
+                        comparison_combo(ui, "anova_comparison", &mut st.comparison, &COMPARISONS_ONE_WAY);
+                    } else {
+                        // Any method stands for the one that fits unequal variances; the choice itself is kept.
+                        let shown = if st.comparison.is_some() { "Games-Howell" } else { "None" };
+                        egui::ComboBox::from_id_salt("anova_comparison_welch").selected_text(shown).show_ui(ui, |ui| {
+                            let method = st.comparison.or(Some(MeansComparison::Tukey));
+                            ui.selectable_value(&mut st.comparison, method, "Games-Howell");
+                            ui.selectable_value(&mut st.comparison, None, "None");
+                        });
+                    }
                 });
-                if st.comparison == Some(MeansComparison::Dunnett) {
-                    let names: Vec<&str> = self.column_names.split(", ").collect();
+                if !self.anova.equal_variance {
+                    ui.weak("Welch's test in the place of the ANOVA table, for groups with different variances.");
+                } else if st.comparison == Some(MeansComparison::Dunnett) {
+                    let names: Vec<&str> = if self.anova.indexed {
+                        self.anova.levels().iter().map(String::as_str).collect()
+                    } else {
+                        self.column_names.split(", ").collect()
+                    };
                     st.control = st.control.min(names.len().saturating_sub(1));
                     ui.horizontal(|ui| {
                         ui.label("Control group");
@@ -3492,8 +3651,12 @@ impl AnalysisDialog {
                     ui.label("Significance level");
                     ui.add(DragValue::new(&mut st.alpha).speed(0.001).range(0.0001..=0.5));
                 });
+                self.anova.effect_size_box(ui, false);
             }
             AnalysisKind::Anova2 => {
+                if !self.anova.tabs(ui, true) {
+                    return;
+                }
                 let st = &mut self.stats;
                 ui.horizontal(|ui| {
                     ui.label("Input data");
@@ -3546,6 +3709,7 @@ impl AnalysisDialog {
                     ui.label("Significance level");
                     ui.add(DragValue::new(&mut st.alpha).speed(0.001).range(0.0001..=0.5));
                 });
+                self.anova.effect_size_box(ui, true);
             }
             AnalysisKind::Anova3 => self.anova3.ui(ui, &self.sheet_columns),
             AnalysisKind::XyzArea => self.xyz.ui(ui, &self.sheet_columns),
@@ -3611,71 +3775,16 @@ impl AnalysisDialog {
                      normal curve, an interval plot and a normal probability plot.",
                 );
             }
-            AnalysisKind::Crosstab => {
-                let st = &mut self.stats;
-                for (i, label) in ["Row variable", "Column variable"].into_iter().enumerate() {
-                    ui.horizontal(|ui| {
-                        ui.label(label);
-                        let current = self.sheet_columns.get(st.pair_columns[i]).map_or("", |c| c.1.as_str());
-                        egui::ComboBox::from_id_salt(("crosstab_column", i))
-                            .selected_text(current)
-                            .width(220.0)
-                            .show_ui(ui, |ui| {
-                                for (j, (_, text)) in self.sheet_columns.iter().enumerate() {
-                                    ui.selectable_value(&mut st.pair_columns[i], j, text);
-                                }
-                            });
-                    });
-                }
-                ui.horizontal(|ui| {
-                    ui.label("Frequencies");
-                    let current =
-                        st.freq_column.and_then(|i| self.sheet_columns.get(i)).map_or("(none)", |c| c.1.as_str());
-                    egui::ComboBox::from_id_salt("crosstab_freq").selected_text(current).width(220.0).show_ui(
-                        ui,
-                        |ui| {
-                            ui.selectable_value(&mut st.freq_column, None, "(none)");
-                            for (j, (_, text)) in self.sheet_columns.iter().enumerate() {
-                                ui.selectable_value(&mut st.freq_column, Some(j), text);
-                            }
-                        },
-                    );
-                });
-                ui.horizontal(|ui| {
-                    ui.label("Layer");
-                    let current =
-                        st.layer_column.and_then(|i| self.sheet_columns.get(i)).map_or("(none)", |c| c.1.as_str());
-                    egui::ComboBox::from_id_salt("crosstab_layer").selected_text(current).width(220.0).show_ui(
-                        ui,
-                        |ui| {
-                            ui.selectable_value(&mut st.layer_column, None, "(none)");
-                            for (j, (_, text)) in self.sheet_columns.iter().enumerate() {
-                                ui.selectable_value(&mut st.layer_column, Some(j), text);
-                            }
-                        },
-                    );
-                })
-                .response
-                .on_hover_text(
-                    "A 2 x 2 table gets the Cochran-Mantel-Haenszel test, the common odds ratio and Breslow-Day's test                      over the levels of this column (checked against Origin).",
-                );
-                ui.weak(
-                    "Each column holds the levels (text or numbers) of one variable; one row of the sheet is one case,                      or as many cases as its number in the frequency column (rounded; negative numbers are kept, as                      in Origin).",
-                );
-                ui.checkbox(&mut st.cross.row_percent, "Row percent");
-                ui.checkbox(&mut st.cross.column_percent, "Column percent");
-                ui.checkbox(&mut st.cross.total_percent, "Total percent");
-                ui.checkbox(&mut st.cross.expected, "Expected counts");
-                ui.horizontal(|ui| {
-                    ui.label("Significance level");
-                    ui.add(DragValue::new(&mut st.alpha).speed(0.001).range(0.0001..=0.5));
-                });
-            }
+            AnalysisKind::Crosstab => self.stats.cross.ui(ui, &self.sheet_columns, &mut self.stats.alpha),
             AnalysisKind::MannWhitney => {
+                self.rank.input_form(ui, self.kind, &self.sheet_columns);
+                if self.rank.indexed && self.row_mode == RowMode::XRange {
+                    self.row_mode = RowMode::All;
+                }
+                let indexed = self.indexed_rank();
                 let st = &mut self.stats;
-                ui.label("Needs exactly two columns (two independent samples).");
                 ui.horizontal(|ui| {
-                    ui.label("Alternative (first column)");
+                    ui.label(if indexed { "Alternative (first group)" } else { "Alternative (first column)" });
                     ui.radio_value(&mut st.tail, Tail::Two, "Differs");
                     ui.radio_value(&mut st.tail, Tail::Upper, "Larger");
                     ui.radio_value(&mut st.tail, Tail::Lower, "Smaller");
@@ -3715,21 +3824,30 @@ impl AnalysisDialog {
                 });
             }
             AnalysisKind::KruskalWallis | AnalysisKind::MedianTest | AnalysisKind::Friedman => {
+                self.rank.input_form(ui, self.kind, &self.sheet_columns);
+                if self.rank.indexed && self.row_mode == RowMode::XRange {
+                    self.row_mode = RowMode::All;
+                }
                 let st = &mut self.stats;
-                ui.label(match self.kind {
-                    AnalysisKind::Friedman => "Every chosen column is a treatment, every row a block.",
-                    _ => "Every chosen column is a group.",
-                });
                 ui.horizontal(|ui| {
                     ui.label("Significance level");
                     ui.add(DragValue::new(&mut st.alpha).speed(0.001).range(0.0001..=0.5));
                 });
+                self.rank.comparisons_box(ui, self.kind);
             }
             AnalysisKind::SignTest | AnalysisKind::KsTwoSample => {
+                if self.kind == AnalysisKind::KsTwoSample {
+                    self.rank.input_form(ui, self.kind, &self.sheet_columns);
+                    if self.rank.indexed && self.row_mode == RowMode::XRange {
+                        self.row_mode = RowMode::All;
+                    }
+                } else {
+                    ui.label("Needs exactly two columns.");
+                }
+                let indexed = self.indexed_rank();
                 let st = &mut self.stats;
-                ui.label("Needs exactly two columns.");
                 ui.horizontal(|ui| {
-                    ui.label("Alternative (first column)");
+                    ui.label(if indexed { "Alternative (first group)" } else { "Alternative (first column)" });
                     ui.radio_value(&mut st.tail, Tail::Two, "Two-tailed");
                     ui.radio_value(&mut st.tail, Tail::Upper, "F(x) > G(y)");
                     ui.radio_value(&mut st.tail, Tail::Lower, "F(x) < G(y)");
@@ -3758,6 +3876,8 @@ impl AnalysisDialog {
                 }
             }
             AnalysisKind::RowStatistics => super::descriptive_options::row_quantities(ui, &mut self.stats.rows),
+            AnalysisKind::RowTTest => self.row_ttest.ui(ui, &self.sheet_columns, false),
+            AnalysisKind::RowTTestPaired => self.row_ttest.ui(ui, &self.sheet_columns, true),
             AnalysisKind::Correlation => {
                 let st = &mut self.stats;
                 ui.horizontal(|ui| {
@@ -3806,6 +3926,8 @@ impl AnalysisDialog {
             | AnalysisKind::TimePivot
             | AnalysisKind::Manhattan
             | AnalysisKind::Acf
+            | AnalysisKind::TrendAnalysis
+            | AnalysisKind::MovingAverage
             | AnalysisKind::Decompose
             | AnalysisKind::Stationarity
             | AnalysisKind::ExpSmooth
@@ -3829,7 +3951,10 @@ impl AnalysisDialog {
             | AnalysisKind::QpcrCurve
             | AnalysisKind::Western
             | AnalysisKind::KaplanMeier
+            | AnalysisKind::WeibullFit
             | AnalysisKind::Kmeans => self.multi.options(ui, self.kind),
+            AnalysisKind::Discriminant => self.multi.discriminant_options(ui, &self.sheet_columns),
+            AnalysisKind::ControlChart => self.control.ui(ui, &self.sheet_columns),
             AnalysisKind::DiscreteFreq => {
                 let d = &mut self.discfreq;
                 egui::CollapsingHeader::new("Quantities to Compute").default_open(true).show(ui, |ui| {
@@ -3962,6 +4087,7 @@ impl AnalysisDialog {
             AnalysisKind::Fft => "fft1",
             AnalysisKind::FftFilter => "fft_filters",
             AnalysisKind::IirFilter => "dfilter",
+            AnalysisKind::IirApply => "dfilterapply",
             AnalysisKind::FirFilter => "",
             AnalysisKind::Envelope => "envelope",
             AnalysisKind::Coherence => "cohere",
@@ -4000,6 +4126,8 @@ impl AnalysisDialog {
             AnalysisKind::KruskalWallis => "kwanova",
             AnalysisKind::Correlation => "corrcoef",
             AnalysisKind::RowStatistics => "rowstats",
+            AnalysisKind::RowTTest => "rowttest2",
+            AnalysisKind::RowTTestPaired => "rowttestpair",
             AnalysisKind::Grubbs => "grubbs",
             AnalysisKind::Dixon => "qtest",
             AnalysisKind::SignTest => "sign2",
@@ -4007,12 +4135,15 @@ impl AnalysisDialog {
             AnalysisKind::MedianTest => "mediantest",
             AnalysisKind::Friedman => "friedman",
             AnalysisKind::KaplanMeier => "kaplanmeier",
+            AnalysisKind::WeibullFit => "weibullfit",
             AnalysisKind::Kmeans => "kmeans",
+            AnalysisKind::Discriminant => "discrim",
             AnalysisKind::AverageCurves => "avecurves",
             AnalysisKind::Intersect => "intersect",
             AnalysisKind::PolygonArea => "polyarea",
             AnalysisKind::XyzArea => "xyzarea",
             AnalysisKind::ReduceDup => "reducedup",
+            AnalysisKind::ReduceByGroup => "reducexy",
             // Origin's X-Function names for these were not looked up; the title shows the tool alone.
             AnalysisKind::Crosstab
             | AnalysisKind::GraphSummary
@@ -4024,6 +4155,8 @@ impl AnalysisDialog {
             | AnalysisKind::TimePivot
             | AnalysisKind::Manhattan
             | AnalysisKind::Acf
+            | AnalysisKind::TrendAnalysis
+            | AnalysisKind::MovingAverage
             | AnalysisKind::Decompose
             | AnalysisKind::Stationarity
             | AnalysisKind::ExpSmooth
@@ -4035,6 +4168,7 @@ impl AnalysisDialog {
             | AnalysisKind::FactorialEffects
             | AnalysisKind::SplitPlotDesign
             | AnalysisKind::SplitPlotEffects
+            | AnalysisKind::ControlChart
             | AnalysisKind::RareChart
             | AnalysisKind::Capability
             | AnalysisKind::Stability
@@ -4090,6 +4224,7 @@ impl AnalysisDialog {
             AnalysisKind::Fft => "The frequency spectrum of the input signals",
             AnalysisKind::FftFilter => "Remove frequencies from the input signals",
             AnalysisKind::IirFilter => "Design an IIR filter and apply it to the input signals",
+            AnalysisKind::IirApply => "Filter the input signals with an IIR filter that stands in a sheet",
             AnalysisKind::FirFilter => "Design an FIR filter and apply it to the input signals",
             AnalysisKind::Envelope => "The upper and lower envelope of the input curves",
             AnalysisKind::Coherence => "The magnitude-squared coherence of the input signals with a second signal",
@@ -4116,7 +4251,7 @@ impl AnalysisDialog {
             AnalysisKind::PropTestTwo => "Compare the proportions of two samples, from counts you type in",
             AnalysisKind::PoissonOne => "Test the rate of a Poisson count against a value, from counts you type in",
             AnalysisKind::PoissonTwo => "Compare the rates of two Poisson counts, from counts you type in",
-            AnalysisKind::Anova => "One-way analysis of variance; every column is a group",
+            AnalysisKind::Anova => "One-way analysis of variance of the means of several groups",
             AnalysisKind::Histogram => "Count the values of the input columns in bins",
             AnalysisKind::Binning2D => "Count the points of two variables in a grid of X and Y bins",
             AnalysisKind::DiscreteFreq => "Count how often each distinct value, text or number, occurs",
@@ -4126,7 +4261,7 @@ impl AnalysisDialog {
             AnalysisKind::Anova3 => "Three-way analysis of variance with type III sums of squares",
             AnalysisKind::RmAnova1 => "One-way analysis of variance of repeated measurements of the same subjects",
             AnalysisKind::RmAnova2 => {
-                "Two-way analysis of variance of repeated measurements, both factors within subjects"
+                "Two-way analysis of variance of repeated measurements, one or both factors repeated"
             }
             AnalysisKind::PartialCorr => {
                 "Partial correlation coefficients of the input columns, controlling for other columns"
@@ -4136,6 +4271,8 @@ impl AnalysisDialog {
             AnalysisKind::SignedRankPaired => "Test the difference of two paired samples by signed ranks",
             AnalysisKind::KruskalWallis => "Compare several samples by their ranks",
             AnalysisKind::RowStatistics => "Descriptive statistics of each row across the chosen columns",
+            AnalysisKind::RowTTest => "A two-sample t-test of every row: one range of columns against another",
+            AnalysisKind::RowTTestPaired => "A pair-sample t-test of every row: the columns of two ranges as pairs",
             AnalysisKind::Grubbs => "Test the value farthest from the mean for being an outlier",
             AnalysisKind::Dixon => "Test the lowest or highest value for being an outlier (3 to 10 numbers)",
             AnalysisKind::SignTest => "Test two paired samples by the signs of their differences",
@@ -4148,7 +4285,11 @@ impl AnalysisDialog {
             AnalysisKind::KaplanMeier => {
                 "Estimate the survival function of censored times, with quartiles, the mean and tests of groups"
             }
+            AnalysisKind::WeibullFit => {
+                "Fit a Weibull distribution to censored times, with standard errors and limits of its parameters"
+            }
             AnalysisKind::Kmeans => "Group the rows into a chosen number of clusters of similar values",
+            AnalysisKind::Discriminant => "Tell known groups apart by several variables and classify further rows",
             AnalysisKind::Roc => "Judge how well a test variable separates the two states of a state column",
             AnalysisKind::QuantReg => {
                 "Fit straight lines to chosen quantiles of the dependent variable instead of its mean"
@@ -4177,7 +4318,10 @@ impl AnalysisDialog {
             }
             AnalysisKind::Stability => "Estimate a shelf life from batches measured over time (ICH Q1E)",
             AnalysisKind::Capability => {
-                "How well a process fits its specification limits: Cp, Cpk, Pp, Ppk and parts per million outside"
+                "How well a process fits its specification limits: Cp, Cpk, Pp, Ppk, Z.Bench and parts per million outside"
+            }
+            AnalysisKind::ControlChart => {
+                "Plot subgroups against control limits and test them for special causes: variables, attribute and time-weighted charts"
             }
             AnalysisKind::RareChart => "Chart the opportunities or the time between rare events against control limits",
             AnalysisKind::SplitPlotDesign => {
@@ -4202,6 +4346,8 @@ impl AnalysisDialog {
             AnalysisKind::Arima => "Model a series by autoregression, differences and moving averages, and forecast it",
             AnalysisKind::ExpSmooth => "Smooth a series by level, trend and season, and forecast the next values",
             AnalysisKind::Stationarity => "Test whether a series wanders (a unit root) or stays about a level or trend",
+            AnalysisKind::TrendAnalysis => "Fit a trend curve to a series and make forecasts from it",
+            AnalysisKind::MovingAverage => "Smooth a series by the means of neighbouring values",
             AnalysisKind::Decompose => "Split a series into a trend, a repeating seasonal pattern and what is left",
             AnalysisKind::Acf => {
                 "See how a series correlates with itself at increasing lags, and whether that is more than noise"
@@ -4221,6 +4367,7 @@ impl AnalysisDialog {
             AnalysisKind::SubtractLine => "Subtract the straight line through two points from the input curves",
             AnalysisKind::ReduceDup => "Replace the points that share an X value by one point",
             AnalysisKind::ReduceX => "Reduce the input curves to evenly spaced X values",
+            AnalysisKind::ReduceByGroup => "Divide the points into groups and merge each group into one point",
             AnalysisKind::TranslateX => "Shift the input curves horizontally",
             AnalysisKind::TranslateY => "Shift the input curves vertically",
             AnalysisKind::MedianFilter => "Replace each point by the median of the points around it",
@@ -4248,6 +4395,7 @@ impl AnalysisDialog {
             | AnalysisKind::Hilbert
             | AnalysisKind::FftFilter
             | AnalysisKind::IirFilter
+            | AnalysisKind::IirApply
             | AnalysisKind::FirFilter => "New columns beside the input",
             AnalysisKind::Envelope => "The envelopes of each input, each with its X, in a new sheet",
             AnalysisKind::Convolution => "The convolution of each input, with its X, in a new sheet",
@@ -4284,7 +4432,9 @@ impl AnalysisDialog {
             AnalysisKind::PoissonOne | AnalysisKind::PoissonTwo => {
                 "The rates, the exact and normal-approximation p-values and the intervals, in a new sheet"
             }
-            AnalysisKind::Anova => "Group statistics, the ANOVA table and the comparisons in a new sheet",
+            AnalysisKind::Anova => {
+                "Group statistics, the ANOVA table, the comparisons and the ticked tests in a new sheet"
+            }
             AnalysisKind::Histogram => "Bin centres, counts, cumulative counts and percentages in a new sheet",
             AnalysisKind::Binning2D => "One row per X bin and one column per Y bin in a new sheet",
             AnalysisKind::DiscreteFreq => "The values and their counts and frequencies in a new sheet",
@@ -4307,8 +4457,11 @@ impl AnalysisDialog {
             AnalysisKind::PartialCorr => "The partial correlations, p-values and degrees of freedom in a new sheet",
             AnalysisKind::MannWhitney => "Ranks, U, Z and the p-values in a new sheet",
             AnalysisKind::SignedRank | AnalysisKind::SignedRankPaired => "Both p-values in a new sheet",
-            AnalysisKind::KruskalWallis => "Mean ranks, the chi-square statistic and its p-value in a new sheet",
+            AnalysisKind::KruskalWallis => {
+                "Mean ranks, the chi-square statistic and its p-value, with the ticked comparisons, in a new sheet"
+            }
             AnalysisKind::RowStatistics => "New columns behind the last chosen column",
+            AnalysisKind::RowTTest | AnalysisKind::RowTTestPaired => "New columns at the end of the sheet",
             AnalysisKind::Grubbs | AnalysisKind::Dixon => {
                 "The suspect value, its row, the statistic and the verdict in a new sheet"
             }
@@ -4316,9 +4469,11 @@ impl AnalysisDialog {
                 "The counts or distance, the statistic and the p-value in a new sheet"
             }
             AnalysisKind::MedianTest => {
-                "Counts around the median, the chi-square statistic and its p-value in a new sheet"
+                "Counts around the median, the chi-square statistic and its p-value, with the ticked comparisons, in a new sheet"
             }
-            AnalysisKind::Friedman => "Mean ranks, the chi-square statistic and its p-value in a new sheet",
+            AnalysisKind::Friedman => {
+                "Mean ranks, the chi-square statistic and its p-value, with the ticked comparisons, in a new sheet"
+            }
             AnalysisKind::DistFit => {
                 "Parameters, log-likelihood, AIC, BIC and the Kolmogorov-Smirnov and Anderson-Darling statistics in a new sheet"
             }
@@ -4327,6 +4482,13 @@ impl AnalysisDialog {
             }
             AnalysisKind::KaplanMeier => {
                 "The survival table, quartile and mean survival times and tests of groups in a new sheet, and a graph of the curves"
+            }
+            AnalysisKind::Discriminant => {
+                "The report tables in a new sheet, the classification of every row and the canonical scores in further \
+                 sheets, and a canonical score plot"
+            }
+            AnalysisKind::WeibullFit => {
+                "Intercept, scale, Weibull scale and shape with standard errors and limits in a new sheet, and graphs of the survival and hazard functions"
             }
             AnalysisKind::Kmeans => {
                 "Cluster centres, sizes and distances, the analysis of variance and the cluster of every row in a new sheet, and a scatter graph"
@@ -4363,7 +4525,10 @@ impl AnalysisDialog {
                 "One row per batch (line and shelf life) and one for all batches (poolability) in a new sheet, and a graph of the data, fits, bounds and limits"
             }
             AnalysisKind::Capability => {
-                "One row per column (indices, observed and expected PPM, fitted parameters) in a new sheet, and a histogram with the fitted curve and the limits"
+                "One row per column (indices, benchmark Z, observed and expected PPM, intervals) in a new sheet, and a histogram with the fitted curve and the limits"
+            }
+            AnalysisKind::ControlChart => {
+                "The failed points of the tests and every point with its center line and limits in a new sheet, and a chart per column"
             }
             AnalysisKind::RareChart => {
                 "One row per column (fitted distribution, center line, limits, points beyond) in a new sheet, and a chart per column"
@@ -4398,8 +4563,14 @@ impl AnalysisDialog {
             AnalysisKind::Stationarity => {
                 "An ADF and a KPSS row per column (statistic, lags, critical values, probability) in a new sheet"
             }
+            AnalysisKind::TrendAnalysis => {
+                "The coefficients and accuracy measures in a new sheet with the fit, the residuals and the forecasts, and a graph"
+            }
+            AnalysisKind::MovingAverage => {
+                "The accuracy measures in a new sheet with the averages, the one-step forecasts and the forecasts, and a graph"
+            }
             AnalysisKind::Decompose => {
-                "The seasonal indices in a new sheet with the trend, seasonal and residual columns, and three graphs"
+                "The coefficients, accuracy measures and seasonal indices in a new sheet with the parts of the series, and three graphs"
             }
             AnalysisKind::Acf => {
                 "One row per lag (ACF with bounds, PACF, Ljung-Box Q and probability) in a new sheet, and the ACF and PACF graphs"
@@ -4423,7 +4594,7 @@ impl AnalysisDialog {
                 "Eigenvalues, percent of variance, loadings and scores in a new sheet, and a scree plot"
             }
             AnalysisKind::Crosstab => {
-                "Counts, percentages, expected counts, residuals and the chi-square, Fisher, odds ratio and agreement tests in a new sheet"
+                "Counts, percentages, expected counts, residuals, the chi-square, Fisher, odds ratio and agreement tests and the measures of association in a new sheet, for each layer and the total"
             }
             AnalysisKind::GraphSummary => {
                 "Description Statistics, Confidence Intervals and Normality Test tables in a new sheet, and a graph for each variable and group"
@@ -4438,9 +4609,9 @@ impl AnalysisDialog {
             AnalysisKind::SubtractLine | AnalysisKind::TranslateY | AnalysisKind::MedianFilter | AnalysisKind::Fsd => {
                 "New columns beside the input"
             }
-            AnalysisKind::ReduceDup | AnalysisKind::ReduceX | AnalysisKind::TranslateX => {
-                "The curves in a new sheet with their own X column"
-            }
+            AnalysisKind::ReduceByGroup => "New columns at the end of the sheet (ReducedX1, ReducedY1, ...)",
+            AnalysisKind::ReduceDup => "New columns at the end of the sheet (ReduceDupX1, ReduceDupY1, ...)",
+            AnalysisKind::ReduceX | AnalysisKind::TranslateX => "The curves in a new sheet with their own X column",
         }
     }
 
@@ -4486,12 +4657,21 @@ impl AnalysisDialog {
                 | AnalysisKind::ContinuousWavelet
         );
         self.reference_choices = reference_choices(project, if signal { &[] } else { &columns });
+        if self.kind == AnalysisKind::IirApply {
+            self.apply_filter.list(project, &columns);
+        }
         self.reference = self.reference.min(self.reference_choices.len().saturating_sub(1));
         if matches!(self.kind, AnalysisKind::CurveMath | AnalysisKind::ColumnMath) {
             self.use_reference = self.use_reference && !self.reference_choices.is_empty();
         }
         if self.kind == AnalysisKind::Anova2 {
             self.stats.two_way_levels.resize(columns.len(), (String::new(), String::new()));
+        }
+        if self.kind == AnalysisKind::Discriminant {
+            self.multi.keep_discriminant_group(project, sheet, &columns);
+        }
+        if self.kind == AnalysisKind::ControlChart {
+            self.control.keep_group(sheet);
         }
         if self.kind == AnalysisKind::PartialCorr {
             self.partcorr.drop_variables(&self.sheet_columns, &columns);
@@ -4508,8 +4688,8 @@ impl AnalysisDialog {
         ) {
             let chosen: Vec<usize> =
                 columns.iter().filter_map(|id| self.sheet_columns.iter().position(|(c, _)| c == id)).collect();
-            if self.kind == AnalysisKind::Crosstab && chosen.len() >= 2 {
-                self.stats.pair_columns = [chosen[0], chosen[1]];
+            if self.kind == AnalysisKind::Crosstab {
+                self.stats.cross.choose(&chosen);
             }
             if self.kind == AnalysisKind::Anova2 && chosen.len() >= 3 {
                 self.stats.two_way_columns = [chosen[0], chosen[1], chosen[2]];
@@ -4525,6 +4705,16 @@ impl AnalysisDialog {
                 self.rm.columns[..need].copy_from_slice(&chosen[..need]);
             }
         }
+        if self.kind == AnalysisKind::Anova {
+            self.anova.pick(sheet, &columns);
+        }
+        self.rank.pick(self.kind, sheet, &columns);
+        if matches!(self.kind, AnalysisKind::RowTTest | AnalysisKind::RowTTestPaired) {
+            let chosen: Vec<usize> =
+                columns.iter().filter_map(|id| self.sheet_columns.iter().position(|(c, _)| c == id)).collect();
+            self.row_ttest.choose(&chosen);
+        }
+        self.manip.group.set_input(project, &columns, &self.sheet_columns);
         self.columns = columns;
         self.preview_request = None;
         // A new choice of input starts a new set of results.
@@ -4547,6 +4737,7 @@ impl AnalysisDialog {
                 | AnalysisKind::Hilbert
                 | AnalysisKind::FftFilter
                 | AnalysisKind::IirFilter
+                | AnalysisKind::IirApply
                 | AnalysisKind::FirFilter
                 | AnalysisKind::SubtractLine
                 | AnalysisKind::TranslateY
@@ -4745,6 +4936,12 @@ impl AnalysisDialog {
         {
             let col = |i: usize| s.columns.get(i).and_then(|c| c.numeric()).map(<[f64]>::to_vec);
             (col(0).ok_or("no result")?, col(1).ok_or("no result")?)
+        } else if let [rx, ry, ..] = report.new_columns[..]
+            && copy.column(rx).is_some_and(|c| c.designation == argos_core::Designation::X)
+        {
+            // An X and Y pair at the end of the input sheet.
+            let values = |id| copy.column(id).and_then(|c| c.numeric()).map(<[f64]>::to_vec).ok_or("no result");
+            (values(rx)?, values(ry)?)
         } else if let Some(id) = report.new_columns.first() {
             let c = copy.column(*id).and_then(|c| c.numeric()).ok_or("the result has no numbers")?;
             ((0..c.len()).map(|i| x.get(i).copied().unwrap_or(f64::NAN)).collect(), c.to_vec())
@@ -4788,7 +4985,11 @@ impl AnalysisDialog {
                 | AnalysisKind::RmAnova2
                 | AnalysisKind::PartialCorr
                 | AnalysisKind::GraphSummary
-        ) {
+                | AnalysisKind::RowTTest
+                | AnalysisKind::RowTTestPaired
+        ) || (self.kind == AnalysisKind::Anova && self.anova.indexed)
+            || self.indexed_rank()
+        {
             return;
         }
         ui.horizontal(|ui| {
@@ -4854,6 +5055,15 @@ impl AnalysisDialog {
             return AnalysisOutcome::Closed;
         }
         self.load_dataset_points(doc.project());
+        if self.kind == AnalysisKind::Anova
+            && self.anova.indexed
+            && self.stats.comparison == Some(MeansComparison::Dunnett)
+        {
+            self.anova.load_levels(doc.project(), &self.sheet_columns, self.row_range(), doc.revision());
+        }
+        if self.kind == AnalysisKind::PeakChain {
+            self.chain_more.load(doc.project(), self.columns.first(), self.row_range());
+        }
         if self.kind == AnalysisKind::RmAnova1
             && let Ok(ids) = self.rm.picked(&self.sheet_columns)
             && let Some((_, sheet, _)) = doc.project().locate(ids[0])

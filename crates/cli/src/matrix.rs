@@ -3,11 +3,13 @@
 
 use crate::commands::{is_project, load_project, pick_book, pick_sheet, read_data_file, read_settings, save_project};
 use anyhow::{Context, Result, anyhow, bail};
-use argos_core::graph::{FieldPalette, FieldPlot};
+use argos_core::contour_mesh::is_outline;
+use argos_core::graph::{ContourBoundary, FieldPalette, FieldPlot, XyzContour};
 use argos_core::matrix::{FlipDirection, Rotation};
 use argos_core::matrix_convert::{ColumnParam, LabelSource, M2wMethod, W2mOptions, XyLayout, XyzOrder};
 use argos_core::matrix_expand::{ExpandOptions, ExpandOrder, parse_factor};
 use argos_core::matrix_filter::{FilterPadding, SpecialFilter};
+use argos_core::matrix_grid::{Duplicates, GridMethod, GridOptions};
 use argos_core::matrix_project::MatrixOp;
 use argos_core::template::FieldTemplate;
 use argos_core::{Designation, Project, Window, WindowId};
@@ -139,6 +141,72 @@ fn w2m_options(a: &ConvertArgs) -> Result<W2mOptions> {
     })
 }
 
+fn grid_options(g: &GridArgs) -> Result<GridOptions> {
+    let method = match g.method.unwrap_or(GridMethodArg::Regular) {
+        GridMethodArg::Auto => GridMethod::Auto,
+        GridMethodArg::Regular => GridMethod::Regular,
+        GridMethodArg::Sparse => GridMethod::Sparse,
+        GridMethodArg::RenkaCline => GridMethod::RenkaCline,
+        GridMethodArg::Shepard => GridMethod::Shepard,
+        GridMethodArg::ThinPlateSpline => GridMethod::ThinPlateSpline,
+        GridMethodArg::Kriging => GridMethod::Kriging,
+        GridMethodArg::WeightedAverage => GridMethod::WeightedAverage,
+        GridMethodArg::Nearest => GridMethod::Nearest,
+    };
+    let d = GridOptions::default();
+    unused_options(g, method)?;
+    if g.cols == Some(0) || g.rows == Some(0) {
+        bail!("--cols and --rows must be at least 1");
+    }
+    let range = |t: &Option<String>, what| t.as_deref().map(|t| range_pair(t, what)).transpose();
+    Ok(GridOptions {
+        method,
+        cols: g.cols.unwrap_or(0),
+        rows: g.rows.unwrap_or(0),
+        q: g.quadratic_factor.unwrap_or(d.q),
+        w: g.weight_factor.unwrap_or(d.w),
+        lambda: g.smoothing.unwrap_or(d.lambda),
+        tps_smoothing: g.smoothing.unwrap_or(d.tps_smoothing),
+        radius: g.radius.unwrap_or(d.radius),
+        min_points: g.min_points.unwrap_or(d.min_points),
+        duplicates: match g.duplicates {
+            None | Some(DuplicatesArg::Mean) => Duplicates::Mean,
+            Some(DuplicatesArg::Median) => Duplicates::Median,
+            Some(DuplicatesArg::Max) => Duplicates::Maximum,
+            Some(DuplicatesArg::Min) => Duplicates::Minimum,
+            Some(DuplicatesArg::Sum) => Duplicates::Sum,
+        },
+        x_range: range(&g.x_range, "X range")?,
+        y_range: range(&g.y_range, "Y range")?,
+        no_extrapolation: g.no_extrapolation,
+        ..d
+    })
+}
+
+/// Refuses the options the method would ignore.
+fn unused_options(g: &GridArgs, method: GridMethod) -> Result<()> {
+    use GridMethod as M;
+    let surface = !matches!(method, M::Regular | M::Sparse);
+    let smoothed_tps = method == M::ThinPlateSpline && g.smoothing != Some(0.0);
+    for (name, given, used) in [
+        ("--cols", g.cols.is_some(), method != M::Regular),
+        ("--rows", g.rows.is_some(), method != M::Regular),
+        ("--quadratic-factor", g.quadratic_factor.is_some(), method == M::Shepard),
+        ("--weight-factor", g.weight_factor.is_some(), method == M::Shepard),
+        ("--smoothing", g.smoothing.is_some(), matches!(method, M::Kriging | M::ThinPlateSpline)),
+        ("--radius", g.radius.is_some(), matches!(method, M::Kriging | M::WeightedAverage)),
+        ("--min-points", g.min_points.is_some(), method == M::Kriging),
+        ("--duplicates", g.duplicates.is_some(), !smoothed_tps),
+        ("--no-extrapolation", g.no_extrapolation, surface),
+    ] {
+        if given && !used {
+            let hint = if name == "--duplicates" { " with smoothing (it takes the points as they are)" } else { "" };
+            bail!("the {} method does not use {name}{hint}", method.label());
+        }
+    }
+    Ok(())
+}
+
 fn convert(a: ConvertArgs) -> Result<()> {
     let mut project = load_any(&a.input, &a.read)?;
     let book = pick_book(&project, a.book.as_deref())?;
@@ -157,7 +225,37 @@ fn convert(a: ConvertArgs) -> Result<()> {
         } else {
             bail!("--xyz needs exactly three columns: --columns X,Y,Z");
         };
-        project.xyz_to_matrix(cols[0], cols[1], cols[2])?
+        let opts = grid_options(&a.grid)?;
+        let regular = opts.method == GridMethod::Regular;
+        let (id, used) = project.xyz_gridding(cols[0], cols[1], cols[2], &opts).map_err(|e| {
+            let e = anyhow::Error::from(e);
+            if a.grid.method.is_none() && e.to_string().contains("regular grid") {
+                anyhow!("{e}. Choose a gridding method with --method (auto, renka-cline, shepard, tps, ...)")
+            } else {
+                e
+            }
+        })?;
+        if !regular {
+            println!("Gridding method: {}", used.label());
+        }
+        let g = &a.grid;
+        if opts.method == GridMethod::Auto
+            && used == GridMethod::Regular
+            && (g.cols.is_some() || g.rows.is_some() || g.no_extrapolation)
+        {
+            eprintln!(
+                "note: the points form a regular grid, which is laid out as it is: the size and --no-extrapolation \
+                 are not used"
+            );
+        }
+        if project.matrix_sheet(id, 0)?.values().iter().all(|v| v.is_nan()) {
+            let why = match used {
+                GridMethod::Sparse => ": no point lies exactly on a node of this size",
+                _ => "",
+            };
+            eprintln!("note: every cell of the matrix is empty{why}");
+        }
+        id
     } else {
         let ids = if a.columns.is_empty() { None } else { Some(named_columns(&project, book, sheet, &a.columns)?) };
         if let Some(factor) = &a.expand {
@@ -312,6 +410,11 @@ fn plot(a: PlotMatrixArgs) -> Result<()> {
         anyhow!("unknown template '{}'; the templates are {}", a.template, names.join(", "))
     })?;
     let use_columns = !a.xyz.is_empty() || project.matrix_books().next().is_none();
+    let xyz_options = a.show_triangles || a.show_points || !a.boundary.is_empty();
+    if xyz_options && (!use_columns || matches!(template, FieldTemplate::HeatMap | FieldTemplate::GrayScale)) {
+        bail!("--show-triangles, --show-points and --boundary are for a contour of XYZ columns");
+    }
+    let mut boundary = None;
     let graph = if use_columns {
         let book = pick_book(&project, a.book.as_deref())?;
         let sheet = pick_sheet(&project, book, a.sheet.as_deref())?;
@@ -330,6 +433,17 @@ fn plot(a: PlotMatrixArgs) -> Result<()> {
         } else {
             bail!("--xyz needs exactly three columns: --xyz X,Y,Z");
         };
+        if !a.boundary.is_empty() {
+            if a.boundary.len() != 2 {
+                bail!("--boundary needs exactly two columns: --boundary X,Y");
+            }
+            let of = named_columns(&project, book, sheet, &a.boundary)?;
+            let chosen = ContourBoundary { x: Some(of[0]), y: Some(of[1]), z: None };
+            if !is_outline(&project, chosen, false) {
+                bail!("the boundary needs at least three different points with numbers");
+            }
+            boundary = Some(chosen);
+        }
         project.plot_xyz(template, ids[0], ids[1], ids[2])?
     } else {
         let book = pick_matrix(&project, a.matrix.as_deref())?;
@@ -366,6 +480,7 @@ fn plot(a: PlotMatrixArgs) -> Result<()> {
         if a.labels {
             field.labels = true;
         }
+        field.xyz = XyzContour { show_triangles: a.show_triangles, show_points: a.show_points, boundary };
         if a.no_scale {
             field.scale.visible = false;
         }

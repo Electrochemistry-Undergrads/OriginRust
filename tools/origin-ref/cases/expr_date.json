@@ -591,9 +591,6 @@
      "rel": 1e-15,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
    }
   },
   {
@@ -708,6 +705,9 @@
      "rel": 1e-15,
      "abs": 0
     }
+   },
+   "known": {
+    "r": "Origin 2016 has no elapsed argument and leaves the column empty; Argos has the one of the current help (T809)"
    }
   },
   {
@@ -822,6 +822,9 @@
      "rel": 1e-15,
      "abs": 0
     }
+   },
+   "known": {
+    "r": "Origin 2016 has no elapsed argument and leaves the column empty; Argos has the one of the current help (T809)"
    }
   },
   {
@@ -936,9 +939,6 @@
      "rel": 1e-15,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
    }
   },
   {

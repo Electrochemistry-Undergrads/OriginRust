@@ -108,7 +108,7 @@ published formulas and worked examples and checked with independent maths. The l
 [task index](docs/tasks/README.md). T762 to T765 belong to `claude/admiring-keller-x39lkp`, T749 and T754 to T757 to
 `claude/admiring-cray-k6hgak`.
 
-State on 2026-12-26, with `main` of that day merged in: 31 of the 45 are merged into the branch (T770 to T776, T778 to T792,
+State on 2026-12-26, with `main` of that day merged in: 31 of the 45 are done (T770 to T776, T778 to T792,
 T797, T799 to T802, T806, T808, T809 and T811). T804, T807 and T810 are built and in their last checks; T777, T793 to T796,
 T798, T803, T805 and T812 to T814 follow, and the start values of the T780 functions. The status of each is in the task index.
 

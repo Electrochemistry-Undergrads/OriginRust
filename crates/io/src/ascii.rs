@@ -10,6 +10,7 @@ use argos_core::column::{default_short_name, imported_short_name};
 use argos_core::datetime::{self, DateOrder};
 use argos_core::format::NumberFormat;
 use argos_core::{Column, ColumnData, ColumnId, Designation, WindowId, Workbook, Worksheet};
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 /// Lines looked at when guessing the delimiter.
@@ -383,100 +384,154 @@ pub struct AsciiImport {
 /// a doubled quote inside quotes is one literal quote. Fields are trimmed
 /// (quoted ones keep their inner spaces). With `Whitespace`, runs of
 /// separators are one separator and the line has no empty fields; with any
-/// other delimiter, consecutive delimiters give empty fields.
-fn split_fields(line: &str, delim: &Delimiter) -> Vec<String> {
+/// other delimiter, consecutive delimiters give empty fields. A field is
+/// borrowed from the line unless quoting left out some of its characters.
+fn split_fields<'a>(line: &'a str, delim: &Delimiter) -> Vec<Cow<'a, str>> {
+    let mut fields = Vec::new();
+    split_into(line, delim, &mut fields);
+    fields
+}
+
+/// [`split_fields`] appending to `fields`, so that the caller can reuse one buffer for every line.
+fn split_into<'a>(line: &'a str, delim: &Delimiter, fields: &mut Vec<Cow<'a, str>>) {
     if let Delimiter::Fixed(widths) = delim {
-        return split_fixed(line, widths);
+        return split_fixed(line, widths, fields);
     }
     // Origin's Space ignores the blanks at the end of a line (T698: `1 2 3  ` is three cells).
     let line = if *delim == Delimiter::Space { line.trim_end_matches([' ', '\t', '\r', '\n']) } else { line };
     let whitespace = matches!(delim, Delimiter::Whitespace);
     let combine = matches!(delim, Delimiter::AnyOf { combine: true, .. });
-    let sep: Vec<char> = match delim {
-        Delimiter::Comma => vec![','],
-        Delimiter::Semicolon => vec![';'],
-        Delimiter::Space => vec![' '],
-        Delimiter::Other(c) => vec![*c],
-        Delimiter::AnyOf { chars, .. } => chars.chars().collect(),
-        Delimiter::Multi(s) if !s.is_empty() => s.chars().collect(),
-        _ => vec!['\t'],
+    let any_of = matches!(delim, Delimiter::AnyOf { .. });
+    let mut buffer = [0; 4];
+    let sep: &str = match delim {
+        Delimiter::Comma => ",",
+        Delimiter::Semicolon => ";",
+        Delimiter::Space => " ",
+        Delimiter::Other(c) => c.encode_utf8(&mut buffer),
+        Delimiter::AnyOf { chars, .. } => chars,
+        Delimiter::Multi(s) if !s.is_empty() => s,
+        _ => "\t",
     };
-    let chars: Vec<char> = line.chars().collect();
-    // The length of the separator that starts at `i`, if one does.
-    let sep_at = |i: usize| -> Option<usize> {
+    // Without a quote, a line cut at one character needs no walk through its characters.
+    if !any_of && !matches!(delim, Delimiter::Multi(_)) && !line.contains('"') {
         if whitespace {
-            (chars[i] == ' ' || chars[i] == '\t').then_some(1)
-        } else if matches!(delim, Delimiter::AnyOf { .. }) {
-            sep.contains(&chars[i]).then_some(1)
+            let parts = line.split([' ', '\t']).map(str::trim).filter(|f| !f.is_empty());
+            fields.extend(parts.map(Cow::Borrowed));
+        } else if let Some(c) = sep.chars().next() {
+            fields.extend(line.split(c).map(|f| Cow::Borrowed(f.trim())));
+        }
+        return;
+    }
+    let quote_opens = !sep.contains('"');
+    // The length in bytes of the separator that starts at `i` with the character `c`, if one does.
+    let sep_at = |i: usize, c: char| -> Option<usize> {
+        if whitespace {
+            (c == ' ' || c == '\t').then_some(1)
+        } else if any_of {
+            sep.contains(c).then(|| c.len_utf8())
         } else {
-            chars[i..].starts_with(&sep).then_some(sep.len())
+            line[i..].starts_with(sep).then_some(sep.len())
         }
     };
-    let mut fields = Vec::new();
-    let mut cur = String::new();
+    let mut cur = FieldText::default();
     let mut in_quotes = false;
     let mut quoted = false;
-    let mut i = 0;
-    while i < chars.len() {
-        let c = chars[i];
+    let mut chars = line.char_indices().peekable();
+    while let Some((i, c)) = chars.next() {
+        let next = chars.peek().map(|&(_, n)| n);
         if in_quotes {
             if c == '"' {
-                if chars.get(i + 1) == Some(&'"') {
-                    cur.push('"');
-                    i += 1;
+                if next == Some('"') {
+                    cur.push(line, i, c);
+                    chars.next();
                 } else {
                     in_quotes = false;
                 }
-            } else if c != '\r' || chars.get(i + 1) != Some(&'\n') {
-                cur.push(c);
+            } else if c != '\r' || next != Some('\n') {
+                cur.push(line, i, c);
             }
-        } else if c == '"' && !quoted && cur.is_empty() && !sep.contains(&'"') {
+        } else if c == '"' && !quoted && cur.is_empty() && quote_opens {
             in_quotes = true;
             quoted = true;
-        } else if let Some(len) = sep_at(i) {
+        } else if let Some(len) = sep_at(i, c) {
             if !whitespace || quoted || !cur.is_empty() {
-                fields.push(finish_field(&cur, quoted));
+                fields.push(cur.take(line, quoted));
             }
-            cur.clear();
+            cur = FieldText::default();
             quoted = false;
-            i += len - 1;
+            while chars.next_if(|&(k, _)| k < i + len).is_some() {}
             if combine {
-                while i + 1 < chars.len() && sep_at(i + 1).is_some() {
-                    i += 1;
-                }
+                while chars.next_if(|&(_, n)| sep.contains(n)).is_some() {}
             }
         } else if c.is_whitespace() && (cur.is_empty() || quoted) {
             // leading space, or space after a closing quote: ignored
         } else {
-            cur.push(c);
+            cur.push(line, i, c);
         }
-        i += 1;
     }
     if !whitespace || quoted || !cur.is_empty() {
-        fields.push(finish_field(&cur, quoted));
+        fields.push(cur.take(line, quoted));
     }
-    fields
+}
+
+/// The text of the field being read: a part of the line, or a copy once a character was left out.
+#[derive(Default)]
+struct FieldText {
+    start: usize,
+    end: usize,
+    copy: Option<String>,
+}
+
+impl FieldText {
+    fn is_empty(&self) -> bool {
+        self.copy.is_none() && self.start == self.end
+    }
+
+    /// Adds the character `c` found at byte `i` of `line`.
+    fn push(&mut self, line: &str, i: usize, c: char) {
+        if let Some(copy) = &mut self.copy {
+            copy.push(c);
+        } else if self.start == self.end {
+            (self.start, self.end) = (i, i + c.len_utf8());
+        } else if self.end == i {
+            self.end += c.len_utf8();
+        } else {
+            let mut copy = line[self.start..self.end].to_string();
+            copy.push(c);
+            self.copy = Some(copy);
+        }
+    }
+
+    /// The finished field; an unquoted one loses the blanks at its end.
+    fn take<'a>(&mut self, line: &'a str, quoted: bool) -> Cow<'a, str> {
+        match self.copy.take() {
+            Some(mut copy) => {
+                if !quoted {
+                    copy.truncate(copy.trim_end().len());
+                }
+                Cow::Owned(copy)
+            }
+            None => {
+                let part = &line[self.start..self.end];
+                Cow::Borrowed(if quoted { part } else { part.trim_end() })
+            }
+        }
+    }
 }
 
 /// Cuts a line into fields of the given widths in characters; the last width repeats until the
 /// line is used up. Fields are trimmed. A line shorter than the first width is one field.
-fn split_fixed(line: &str, widths: &[usize]) -> Vec<String> {
-    let chars: Vec<char> = line.trim_end_matches(['\r', '\n']).chars().collect();
-    let mut fields = Vec::new();
-    let mut at = 0;
+fn split_fixed<'a>(line: &'a str, widths: &[usize], fields: &mut Vec<Cow<'a, str>>) {
+    let mut rest = line.trim_end_matches(['\r', '\n']);
     let mut k = 0;
-    while at < chars.len() {
+    while !rest.is_empty() {
         let w = widths.get(k).or(widths.last()).copied().unwrap_or(1).max(1);
-        let end = (at + w).min(chars.len());
-        fields.push(chars[at..end].iter().collect::<String>().trim().to_string());
-        at = end;
+        let end = rest.char_indices().nth(w).map_or(rest.len(), |(i, _)| i);
+        let (field, after) = rest.split_at(end);
+        fields.push(Cow::Borrowed(field.trim()));
+        rest = after;
         k += 1;
     }
-    fields
-}
-
-fn finish_field(cur: &str, quoted: bool) -> String {
-    if quoted { cur.to_string() } else { cur.trim_end().to_string() }
 }
 
 /// Reads a number as the importer understands it: `1e-5`, `+3.2`, `.5`,
@@ -505,9 +560,18 @@ fn parse_number(field: &str, ns: NumStyle) -> Option<f64> {
         return parse_number(&joined, ns);
     }
     if ns.decimal == ',' && t.contains(',') {
-        return plain_number(&t.replace(',', "."));
+        return dotted_number(t);
     }
     plain_number(t)
+}
+
+/// [`plain_number`] of `t` with its decimal commas written as dots.
+fn dotted_number(t: &str) -> Option<f64> {
+    let mut buffer = [0u8; 64];
+    let Some(copy) = buffer.get_mut(..t.len()) else { return plain_number(&t.replace(',', ".")) };
+    copy.copy_from_slice(t.as_bytes());
+    copy.iter_mut().filter(|b| **b == b',').for_each(|b| *b = b'.');
+    plain_number(std::str::from_utf8(copy).ok()?)
 }
 
 /// A number written with a dot as the decimal point, as Origin 2016's import reads it (measured, T688): the Fortran
@@ -614,13 +678,17 @@ fn grouped_shape(t: &str, sep: char) -> Option<(usize, Option<char>)> {
 /// where a field holding it was quoted and so cannot be a decimal comma. Evidence for two different
 /// separators cancels out. Returns the decimal-comma flag, the separator, and whether it was found
 /// by detection.
-fn resolve_style(opts: &AsciiOptions, rows: &[(usize, Vec<String>)], delimiter: &Delimiter) -> (bool, Thousands, bool) {
+fn resolve_style<F: AsRef<str>>(
+    opts: &AsciiOptions,
+    rows: &[(usize, Vec<F>)],
+    delimiter: &Delimiter,
+) -> (bool, Thousands, bool) {
     if opts.thousands != Thousands::Auto {
         let comma = opts.decimal_comma || matches!(opts.thousands, Thousands::Dot | Thousands::Space);
         return (comma, opts.thousands, false);
     }
     let (mut comma, mut dot, mut space, mut apos, mut comma_decimal) = (false, false, false, false, false);
-    for t in rows.iter().take(5000).flat_map(|(_, f)| f.iter()).map(|c| c.trim()).filter(|t| t.len() >= 5) {
+    for t in rows.iter().take(5000).flat_map(|(_, f)| f.iter()).map(|c| c.as_ref().trim()).filter(|t| t.len() >= 5) {
         if let Some((g, dec)) = grouped_shape(t, ',')
             && (g >= 2 || dec == Some('.') || *delimiter == Delimiter::Comma)
         {
@@ -669,21 +737,9 @@ fn is_missing_marker(field: &str) -> bool {
     if t.len() > 1 && t.starts_with('<') {
         return true;
     }
-    matches!(
-        t.to_ascii_lowercase().as_str(),
-        "na" | "n/a"
-            | "#n/a"
-            | "n.a."
-            | "n.a"
-            | "n.d."
-            | "n.d"
-            | "nd"
-            | "bdl"
-            | "#value!"
-            | "#div/0!"
-            | "#ref!"
-            | "#num!"
-    )
+    const MARKERS: [&str; 13] =
+        ["na", "n/a", "#n/a", "n.a.", "n.a", "n.d.", "n.d", "nd", "bdl", "#value!", "#div/0!", "#ref!", "#num!"];
+    MARKERS.iter().any(|m| t.eq_ignore_ascii_case(m))
 }
 
 /// How one cell looks to the numeric-column logic.
@@ -718,10 +774,10 @@ fn looks_like_date(field: &str) -> bool {
 
 /// No cell is plain text (missing-value markers are allowed) and there is at
 /// least one real number.
-fn is_numeric_row(fields: &[String], ns: NumStyle) -> bool {
+fn is_numeric_row<F: AsRef<str>>(fields: &[F], ns: NumStyle) -> bool {
     let mut any = false;
     for f in fields {
-        match classify(f, ns) {
+        match classify(f.as_ref(), ns) {
             Cell::Text => return false,
             Cell::Number | Cell::Date => any = true,
             Cell::Empty | Cell::Marker => {}
@@ -744,14 +800,18 @@ fn split_records<'a>(text: &'a str, delimiter: &Delimiter) -> Vec<&'a str> {
         Delimiter::AnyOf { chars, .. } | Delimiter::Multi(chars) => chars.contains('"'),
         _ => false,
     };
+    fn cut(s: &str) -> &str {
+        s.strip_suffix('\r').unwrap_or(s)
+    }
+    // Without a quote that opens a field, every line is a record.
+    if quote_is_delimiter || !text.contains('"') {
+        return text.split_terminator('\n').map(cut).collect();
+    }
     let mut records = Vec::new();
     let mut start = 0;
     let mut in_quotes = false;
     let mut field_start = true;
     let mut chars = text.char_indices().peekable();
-    fn cut(s: &str) -> &str {
-        s.strip_suffix('\r').unwrap_or(s)
-    }
     while let Some((i, c)) = chars.next() {
         if in_quotes {
             if c == '"' {
@@ -782,7 +842,7 @@ fn split_records<'a>(text: &'a str, delimiter: &Delimiter) -> Vec<&'a str> {
                 start = i + 1;
                 field_start = true;
             }
-            '"' if field_start && !quote_is_delimiter => {
+            '"' if field_start => {
                 in_quotes = true;
                 field_start = false;
             }
@@ -816,12 +876,12 @@ fn split_records<'a>(text: &'a str, delimiter: &Delimiter) -> Vec<&'a str> {
 
 // ----- analysis ----------------------------------------------------------------
 
-pub(crate) struct Analysis {
+pub(crate) struct Analysis<'a> {
     /// Every record that is not blank: its 0-based line number and its fields.
-    pub(crate) records: Vec<(usize, Vec<String>)>,
+    pub(crate) records: Vec<(usize, Vec<Cow<'a, str>>)>,
     pub(crate) detected: Detected,
-    /// The data rows after `skip_rows` / `max_rows`, as raw fields.
-    pub(crate) rows: Vec<Vec<String>>,
+    /// The data rows after `skip_rows` / `max_rows` and the row selection, as positions in `records`.
+    rows: Vec<usize>,
     /// The 0-based line number of every entry of `rows`.
     pub(crate) row_lines: Vec<usize>,
     /// The original file-column positions of the imported columns (zero based).
@@ -885,16 +945,16 @@ fn auto_delimiter(lines: &[&str], skip_comma: bool) -> Delimiter {
 /// first row whose cells fit its columns (Origin 2016, T681: `1,2` above `a,b` and numbers is data from the first
 /// line; `A,B`, `1,2`, `units,u`, numbers start at `1,2` and keep `units,u` as a data row; a row with text in a number
 /// column, as `Date: 2020, 1, 1` above `x,y,z` and numbers, stays a header line).
-fn find_data_start(rows: &[(usize, Vec<String>)], ns: NumStyle) -> Option<usize> {
+fn find_data_start<F: AsRef<str>>(rows: &[(usize, Vec<F>)], ns: NumStyle) -> Option<usize> {
     let start = data_block_start(rows, ns)?;
     let width = rows[start].1.len();
-    let block: Vec<&Vec<String>> = rows[start..].iter().take(50).map(|(_, f)| f).filter(|f| f.len() == width).collect();
+    let block: Vec<&Vec<F>> = rows[start..].iter().take(50).map(|(_, f)| f).filter(|f| f.len() == width).collect();
     // A column holds numbers when they outnumber its text cells in the block.
     let numeric: Vec<bool> = (0..width)
         .map(|j| {
             let (mut num, mut text) = (0usize, 0usize);
             for f in &block {
-                match classify(&f[j], ns) {
+                match classify(f[j].as_ref(), ns) {
                     Cell::Number | Cell::Date | Cell::Marker => num += 1,
                     Cell::Text => text += 1,
                     Cell::Empty => {}
@@ -903,10 +963,10 @@ fn find_data_start(rows: &[(usize, Vec<String>)], ns: NumStyle) -> Option<usize>
             num > text
         })
         .collect();
-    let fits = |f: &[String]| {
+    let fits = |f: &[F]| {
         f.len() == width
-            && f.iter().zip(&numeric).any(|(v, n)| *n && matches!(classify(v, ns), Cell::Number | Cell::Date))
-            && f.iter().zip(&numeric).all(|(v, n)| match classify(v, ns) {
+            && f.iter().zip(&numeric).any(|(v, n)| *n && matches!(classify(v.as_ref(), ns), Cell::Number | Cell::Date))
+            && f.iter().zip(&numeric).all(|(v, n)| match classify(v.as_ref(), ns) {
                 Cell::Number | Cell::Date | Cell::Marker | Cell::Empty => true,
                 Cell::Text => !n,
             })
@@ -915,7 +975,7 @@ fn find_data_start(rows: &[(usize, Vec<String>)], ns: NumStyle) -> Option<usize>
 }
 
 /// Index (into `rows`) of the first row of the data block.
-fn data_block_start(rows: &[(usize, Vec<String>)], ns: NumStyle) -> Option<usize> {
+fn data_block_start<F: AsRef<str>>(rows: &[(usize, Vec<F>)], ns: NumStyle) -> Option<usize> {
     let run_ok = |i: usize, need: usize| {
         let n = rows[i].1.len();
         rows[i..i + need].iter().all(|(_, f)| f.len() == n && is_numeric_row(f, ns))
@@ -939,9 +999,11 @@ fn data_block_start(rows: &[(usize, Vec<String>)], ns: NumStyle) -> Option<usize
     // most half of the cells in its numeric columns being text.
     for i in 0..rows.len() {
         let first = &rows[i].1;
-        let numeric: Vec<bool> =
-            first.iter().map(|f| matches!(classify(f, ns), Cell::Number | Cell::Date | Cell::Marker)).collect();
-        let others_are_text = first.iter().zip(&numeric).all(|(f, n)| *n || !f.trim().is_empty());
+        let numeric: Vec<bool> = first
+            .iter()
+            .map(|f| matches!(classify(f.as_ref(), ns), Cell::Number | Cell::Date | Cell::Marker))
+            .collect();
+        let others_are_text = first.iter().zip(&numeric).all(|(f, n)| *n || !f.as_ref().trim().is_empty());
         if !numeric.contains(&true) || !others_are_text {
             continue;
         }
@@ -956,7 +1018,7 @@ fn data_block_start(rows: &[(usize, Vec<String>)], ns: NumStyle) -> Option<usize
                 if !*n {
                     continue;
                 }
-                match classify(v, ns) {
+                match classify(v.as_ref(), ns) {
                     Cell::Empty => {}
                     Cell::Text => {
                         odd += 1;
@@ -979,7 +1041,7 @@ fn data_block_start(rows: &[(usize, Vec<String>)], ns: NumStyle) -> Option<usize
 /// has the field count of the block and at least as many numbers (or
 /// missing-value markers) as text cells; a name row has no numbers at all, so
 /// it stays a header line.
-fn extend_back(rows: &[(usize, Vec<String>)], start: usize, ns: NumStyle) -> usize {
+fn extend_back<F: AsRef<str>>(rows: &[(usize, Vec<F>)], start: usize, ns: NumStyle) -> usize {
     let width = rows[start].1.len();
     let mut s = start;
     while s > 0 {
@@ -989,7 +1051,7 @@ fn extend_back(rows: &[(usize, Vec<String>)], start: usize, ns: NumStyle) -> usi
         }
         let (mut good, mut marks, mut odd) = (0, 0, 0);
         for v in f {
-            match classify(v, ns) {
+            match classify(v.as_ref(), ns) {
                 Cell::Number | Cell::Date => good += 1,
                 Cell::Marker => marks += 1,
                 Cell::Text => odd += 1,
@@ -1020,16 +1082,16 @@ fn extend_back(rows: &[(usize, Vec<String>)], start: usize, ns: NumStyle) -> usi
 /// name, units, first and last comments line (1-based; 0 for none).
 /// `text` is the delimiter of a text file; a grid (an Excel sheet, every row as wide as the used range) keeps
 /// the run of consecutive rows with one cell per column.
-fn detect_labels(
-    rows: &[(usize, Vec<String>)],
+fn detect_labels<F>(
+    rows: &[(usize, Vec<F>)],
     header_lines: usize,
     ncols: usize,
     text: Option<&Delimiter>,
 ) -> (usize, usize, usize, usize) {
-    let header: Vec<&(usize, Vec<String>)> = rows.iter().take_while(|(i, _)| *i < header_lines).collect();
+    let header: Vec<&(usize, Vec<F>)> = rows.iter().take_while(|(i, _)| *i < header_lines).collect();
     // Blanks split a line of words as they split the data (Space too: not measured in Origin, T698).
     let blanks = matches!(text, Some(Delimiter::Whitespace | Delimiter::Space));
-    let label = |f: &[String]| f.len() > 1 && (!blanks || f.len() <= ncols);
+    let label = |f: &[F]| f.len() > 1 && (!blanks || f.len() <= ncols);
     let mut block: Vec<usize> = if text.is_none() {
         let mut run: Vec<usize> = Vec::new();
         for (line, f) in header.iter().rev() {
@@ -1052,7 +1114,12 @@ fn detect_labels(
     (line(0), line(1), line(2), if block.len() > 2 { line(block.len() - 1) } else { 0 })
 }
 
-impl Analysis {
+impl Analysis<'_> {
+    /// The cell of data row `row` in imported column `column`; empty when the line is too short.
+    fn cell(&self, row: usize, column: usize) -> &str {
+        self.records[self.rows[row]].1.get(self.source_columns[column]).map_or("", |c| c)
+    }
+
     /// The analysis of a table that did not come from text (an Excel sheet): `records` are its
     /// non-blank rows with their 0-based line numbers, `row_lines` the lines of the rows to import
     /// and `source_columns` the columns to import. The cells themselves stay with the caller.
@@ -1062,9 +1129,10 @@ impl Analysis {
         row_lines: Vec<usize>,
         source_columns: Vec<usize>,
         ns: NumStyle,
-    ) -> Analysis {
+    ) -> Analysis<'static> {
+        let owned = |(line, cells): (usize, Vec<String>)| (line, cells.into_iter().map(Cow::Owned).collect());
         Analysis {
-            records,
+            records: records.into_iter().map(owned).collect(),
             detected: Detected {
                 delimiter: Delimiter::Tab,
                 header_lines: layout.header_lines,
@@ -1099,8 +1167,8 @@ pub(crate) struct Layout {
 /// Finds the data start (unless `opts.header_lines` says) and the label lines (unless the options
 /// name them). `all` are the non-blank records. The stage that both the text and the Excel import use.
 /// `text` is the delimiter of a text file, `None` for a grid (see [`detect_labels`]).
-pub(crate) fn find_layout(
-    all: &[(usize, Vec<String>)],
+pub(crate) fn find_layout<F: AsRef<str>>(
+    all: &[(usize, Vec<F>)],
     ns: NumStyle,
     opts: &AsciiOptions,
     text: Option<&Delimiter>,
@@ -1146,7 +1214,7 @@ pub(crate) fn pick_columns(source_count: usize, opts: &AsciiOptions) -> Vec<usiz
     (0..source_count).filter(|&i| opts.columns.contains(i)).collect()
 }
 
-fn analyze(text: &str, opts: &AsciiOptions) -> Analysis {
+fn analyze<'a>(text: &'a str, opts: &AsciiOptions) -> Analysis<'a> {
     let lines: Vec<&str> = split_records(text, &opts.delimiter);
     let delimiter = match opts.delimiter.clone() {
         Delimiter::Auto => {
@@ -1154,12 +1222,14 @@ fn analyze(text: &str, opts: &AsciiOptions) -> Analysis {
         }
         d => d,
     };
-    let all: Vec<(usize, Vec<String>)> = lines
-        .iter()
-        .enumerate()
-        .filter(|(_, l)| !l.trim().is_empty())
-        .map(|(i, l)| (i, split_fields(l, &delimiter)))
-        .collect();
+    let mut all = Vec::with_capacity(lines.len());
+    let mut fields = Vec::new();
+    for (i, line) in lines.iter().enumerate() {
+        if !line.trim().is_empty() {
+            split_into(line, &delimiter, &mut fields);
+            all.push((i, fields.drain(..).collect::<Vec<_>>()));
+        }
+    }
     let (decimal_comma, thousands, thousands_found) = resolve_style(opts, &all, &delimiter);
     let mut ns = NumStyle::new(decimal_comma, thousands);
     ns.keep_leading_zeros = !opts.remove_leading_zeros;
@@ -1167,27 +1237,21 @@ fn analyze(text: &str, opts: &AsciiOptions) -> Analysis {
     // The layout is found with every spelling of a number counted as a number, so that zero-padded IDs kept as
     // text (Remove Leading Zeros off) do not turn data rows into header lines; the cells are typed with `ns`.
     let layout = find_layout(&all, ns.for_layout(), opts, Some(&delimiter));
-    let data = match layout.start {
-        Some(s) => &all[s..],
-        None => &all[all.len()..],
-    };
-
-    let kept: Vec<(usize, Vec<String>)> = window_rows(
-        data.iter().filter(|(_, f)| f.iter().any(|c| !c.trim().is_empty())).map(|(i, f)| (*i, f.clone())),
-        opts,
-    )
-    .collect();
+    let data = layout.start.unwrap_or(all.len())..all.len();
+    let filled = |k: &usize| all[*k].1.iter().any(|c| !c.trim().is_empty());
+    let kept: Vec<usize> = window_rows(data.filter(filled), opts).collect();
     // Trailing empty columns (a delimiter at the end of every line) are not columns.
-    let source_count =
-        kept.iter().map(|(_, r)| r.iter().rposition(|c| !c.trim().is_empty()).map_or(0, |p| p + 1)).max().unwrap_or(0);
+    let source_count = kept
+        .iter()
+        .map(|&k| all[k].1.iter().rposition(|c| !c.trim().is_empty()).map_or(0, |p| p + 1))
+        .max()
+        .unwrap_or(0);
     // Discover the source shape before selecting rows: a real column must not disappear
     // merely because the selected rows happen to have missing values in it.
-    let (row_lines, mut rows): (Vec<usize>, Vec<Vec<String>>) = pick_rows(kept, opts).into_iter().unzip();
+    let rows = pick_rows(kept, opts);
+    let row_lines = rows.iter().map(|&k| all[k].0).collect();
     let source_columns = pick_columns(source_count, opts);
     let columns = source_columns.len();
-    for r in &mut rows {
-        *r = source_columns.iter().map(|&i| r.get(i).cloned().unwrap_or_default()).collect();
-    }
     Analysis {
         records: all,
         detected: Detected {
@@ -1216,9 +1280,9 @@ pub fn detect(text: &str, opts: &AsciiOptions) -> Detected {
 
 /// The raw fields of the first `max_rows` data rows, for the import dialog.
 pub fn preview(text: &str, opts: &AsciiOptions, max_rows: usize) -> Vec<Vec<String>> {
-    let mut a = analyze(text, opts);
-    a.rows.truncate(max_rows);
-    a.rows
+    let a = analyze(text, opts);
+    let row = |r| (0..a.source_columns.len()).map(|j| a.cell(r, j).to_string()).collect();
+    (0..a.rows.len().min(max_rows)).map(row).collect()
 }
 
 // ----- parsing -------------------------------------------------------------------
@@ -1314,25 +1378,18 @@ pub fn parse_ascii(text: &str, file_stem: &str, opts: &AsciiOptions) -> Result<A
 /// when there is no bad row (the file is read as usual).
 fn parse_non_numeric(text: &str, file_stem: &str, opts: &AsciiOptions) -> Option<Result<AsciiImport, IoError>> {
     let a = analyze(text, opts);
-    let ncols = a.rows.iter().map(Vec::len).max().unwrap_or(0);
+    let (nrows, ncols) = (a.rows.len(), a.source_columns.len());
     let numeric: Vec<bool> = (0..ncols)
         .map(|j| {
-            a.rows
-                .iter()
-                .filter_map(|r| r.get(j))
-                .map(|c| classify(c, a.ns))
+            (0..nrows)
+                .map(|r| classify(a.cell(r, j), a.ns))
                 .find(|c| !matches!(c, Cell::Empty | Cell::Marker))
                 .is_some_and(|c| matches!(c, Cell::Number | Cell::Date))
         })
         .collect();
-    let bad: Vec<usize> = a
-        .rows
-        .iter()
-        .zip(&a.row_lines)
-        .filter(|(r, _)| {
-            r.iter().enumerate().any(|(j, c)| numeric.get(j) == Some(&true) && classify(c, a.ns) == Cell::Text)
-        })
-        .map(|(_, line)| *line)
+    let bad: Vec<usize> = (0..nrows)
+        .filter(|&r| (0..ncols).any(|j| numeric[j] && classify(a.cell(r, j), a.ns) == Cell::Text))
+        .map(|r| a.row_lines[r])
         .collect();
     let first = *bad.first()?;
     let lines: Vec<&str> = split_records(text, &opts.delimiter);
@@ -1487,7 +1544,7 @@ fn parse_block(text: &str, file_stem: &str, opts: &AsciiOptions) -> Result<Ascii
         "Sheet1".to_string()
     };
     let (sheet, warnings) = assemble(&a, opts, sheet_name, |j, short, a, warnings| {
-        let cells: Vec<&str> = a.rows.iter().map(|r| r.get(j).map_or("", String::as_str)).collect();
+        let cells: Vec<&str> = (0..a.rows.len()).map(|r| a.cell(r, j)).collect();
         if opts.dates == DateImport::Detect
             && let Some(dc) = detect_date_column(&cells, opts.date_order)
         {
@@ -1499,20 +1556,22 @@ fn parse_block(text: &str, file_stem: &str, opts: &AsciiOptions) -> Result<Ascii
             }
             return BuiltColumn { data: ColumnData::numeric(dc.values), format: dc.format, text: false };
         }
-        let numbers: Vec<Option<f64>> = cells.iter().map(|c| parse_number(c, a.ns)).collect();
-        let parsed = numbers.iter().filter(|n| n.is_some()).count();
-        let non_empty = cells.iter().filter(|c| !c.trim().is_empty()).count();
+        let mut numbers = Vec::with_capacity(cells.len());
+        // The rows of the filled cells that are not numbers.
+        let mut others = Vec::new();
+        for (row, c) in cells.iter().enumerate() {
+            let number = parse_number(c, a.ns);
+            if number.is_none() && !c.trim().is_empty() {
+                others.push(row);
+            }
+            numbers.push(number);
+        }
         // Origin keeps every imported column in its Text & Numeric format: a cell that is not a
         // number (a word, `<LOD`, `n.d.`) stays a text cell and the numbers see it as missing. There
         // is no ratio of numbers to text. A column with no number at all is a text column.
-        let numeric = parsed > 0 || non_empty == 0;
+        let numeric = others.is_empty() || numbers.iter().any(Option::is_some);
         if numeric {
-            let mut texts = std::collections::BTreeMap::new();
-            for (row, (c, n)) in cells.iter().zip(&numbers).enumerate() {
-                if n.is_none() && !c.trim().is_empty() {
-                    texts.insert(row, c.trim().to_string());
-                }
-            }
+            let texts = others.into_iter().map(|row| (row, cells[row].trim().to_string())).collect();
             let numbers = numbers.into_iter().map(|n| n.unwrap_or(f64::NAN)).collect();
             BuiltColumn { data: ColumnData::mixed(numbers, texts), format: NumberFormat::General, text: false }
         } else {
@@ -1554,7 +1613,8 @@ pub(crate) fn assemble(
     // Labels.
     let raw_label_row = |n: usize| -> Vec<String> {
         let Some(line) = n.checked_sub(1) else { return Vec::new() };
-        a.records.binary_search_by_key(&line, |(i, _)| *i).map_or_else(|_| Vec::new(), |k| a.records[k].1.clone())
+        let cells = a.records.binary_search_by_key(&line, |(i, _)| *i).map(|k| &a.records[k].1);
+        cells.map_or_else(|_| Vec::new(), |cells| cells.iter().map(|c| c.to_string()).collect())
     };
     let label_row = |n: usize| -> Vec<String> {
         let cells = raw_label_row(n);
@@ -1820,8 +1880,8 @@ mod tests {
 
     #[test]
     fn fixed_width_counts_characters_not_bytes() {
-        assert_eq!(split_fixed("é1.5 ü2.5", &[4, 5]), vec!["é1.5", "ü2.5"]);
-        assert_eq!(split_fixed("日本語abc", &[3]), vec!["日本語", "abc"]);
+        assert_eq!(split_fields("é1.5 ü2.5", &Delimiter::Fixed(vec![4, 5])), vec!["é1.5", "ü2.5"]);
+        assert_eq!(split_fields("日本語abc", &Delimiter::Fixed(vec![3])), vec!["日本語", "abc"]);
     }
 
     #[test]
@@ -2384,6 +2444,29 @@ Sample A,12.40,0.045,<LOD,2026-05-04 09:22:16\n";
         let imp = parse("name,value\n\"Smith, J\",1\n\"Doe, A\",2\n\"Roe, B\",3\n");
         assert_eq!(col(&imp, 0).text().unwrap(), ["Smith, J", "Doe, A", "Roe, B"]);
         assert_eq!(imp.detected.delimiter, Delimiter::Comma);
+    }
+
+    #[test]
+    fn a_field_is_borrowed_from_its_line_unless_characters_are_left_out() {
+        let borrowed = |line, delim: &Delimiter| -> Vec<(String, bool)> {
+            split_fields(line, delim).iter().map(|f| (f.to_string(), matches!(f, Cow::Borrowed(_)))).collect()
+        };
+        let got = borrowed(r#" a ,"b,c","say ""hi""",x" y ,"d" e"#, &Delimiter::Comma);
+        let want = [("a", true), ("b,c", true), ("say \"hi\"", false), ("x\" y", true), ("de", false)];
+        assert_eq!(got, want.map(|(f, b)| (f.to_string(), b)));
+        // A quoted line break: the `\r` of `\r\n` is left out.
+        let got = borrowed("\"a\r\nb\"\t\"c\nd\"", &Delimiter::Tab);
+        assert_eq!(got, [("a\nb".to_string(), false), ("c\nd".to_string(), true)]);
+        assert_eq!(split_fields("α β\u{a0} γ ", &Delimiter::Whitespace), ["α", "β", "γ"]);
+        assert_eq!(split_fields("αβγ δ", &Delimiter::Fixed(vec![2, 3])), ["αβ", "γ δ"]);
+    }
+
+    #[test]
+    fn long_numbers_with_a_decimal_comma_are_read() {
+        let long = format!("1,{}", "5".repeat(80));
+        let ns = NumStyle::new(true, Thousands::Off);
+        assert_eq!(parse_number(&long, ns), long.replace(',', ".").parse().ok());
+        assert_eq!(parse_number("-2,5d1", ns), Some(-25.0));
     }
 
     #[test]

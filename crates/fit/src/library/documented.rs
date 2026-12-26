@@ -414,19 +414,25 @@ fn columns_fit(cols: &[Vec<f64>], y: &[f64]) -> Option<Vec<f64>> {
 
 /// The best nonlinear values `p` on a grid (every combination of the `axes`), with the linear coefficients by least
 /// squares for each. `columns(p, x)` gives, at one x, the values of the terms the coefficients multiply; `accept(c)`
-/// says whether the coefficients are a start (a coefficient of 0 would take the gradient of its own `p` away). Returns
-/// `(p, c)`. A pattern search on `p` from here was tried and did not help the fits (T780B).
+/// says whether the coefficients are a start (a coefficient of 0 would take the gradient of its own `p` away);
+/// `once(p)` skips a `p` that stands for a curve another grid point already gives, such as the same two terms in the
+/// other order: the two would tie, and rounding would pick one of them by the unit of Y. Returns `(p, c)`. A pattern
+/// search on `p` from here was tried and did not help the fits (T780B).
 fn grid_fit(
     x: &[f64],
     y: &[f64],
     axes: &[Vec<f64>],
     columns: impl Fn(&[f64], f64) -> Vec<f64>,
     accept: impl Fn(&[f64]) -> bool,
+    once: impl Fn(&[f64]) -> bool,
 ) -> Option<(Vec<f64>, Vec<f64>)> {
     if axes.iter().any(|a| a.is_empty()) {
         return None;
     }
     let fit_at = |p: &[f64]| -> Option<(f64, Vec<f64>)> {
+        if !once(p) {
+            return None;
+        }
         let rows: Vec<Vec<f64>> = x.iter().map(|x| columns(p, *x)).collect();
         let m = rows.first().map_or(0, |r| r.len());
         let cols: Vec<Vec<f64>> = (0..m).map(|j| rows.iter().map(|r| r[j]).collect()).collect();
@@ -503,6 +509,9 @@ fn two_steps(x: &[f64], y: &[f64], delayed: bool) -> Vec<f64> {
             vec![1.0, c1, c2]
         },
         |_| true,
+        // A delayed step (`x < t1` gives the level alone) is only the function when t1 <= t2: the other order is not a
+        // curve of the function (the second step would start at t1), and when the two orders tie, rounding picks one.
+        |p| !delayed || p[0] <= p[1],
     );
     match fit {
         Some((p, c)) => vec![p[0], p[1], c[0], c[1], c[2], p[2], p[3]],
@@ -604,6 +613,7 @@ pub(super) fn init_for(name: &str) -> Option<InitFn> {
                     vec![1.0 - g, g]
                 },
                 |_| true,
+                |_| true,
             );
             match fit {
                 Some((p, c)) => vec![c[0], c[1], p[0], p[1], p[2]],
@@ -627,6 +637,7 @@ pub(super) fn init_for(name: &str) -> Option<InitFn> {
                     vec![1.0 / d, t / d]
                 },
                 |c| c[1] > 0.0 && c[0] >= 0.0,
+                |_| true,
             );
             match fit {
                 Some((p, c)) => vec![c[1], p[0], p[1], p[2], c[0] / c[1]],
@@ -650,6 +661,7 @@ pub(super) fn init_for(name: &str) -> Option<InitFn> {
                     vec![1.0 / d, t / d]
                 },
                 |c| c[0] >= 0.0 && c[1] > 0.0,
+                |_| true,
             );
             match fit {
                 Some((p, c)) => vec![c[0], c[1], p[0], p[1]],
@@ -677,6 +689,8 @@ pub(super) fn init_for(name: &str) -> Option<InitFn> {
                     vec![1.0, f1, f2]
                 },
                 |c| c[1] * c[2] > 0.0 && c[1].abs() > level && c[2].abs() > level,
+                // The two phases may come in either order: (EC, s) of one is the other's, with the amplitudes swapped.
+                |p| (p[0], p[2]) <= (p[1], p[3]),
             );
             match fit {
                 Some((p, c)) => {
@@ -702,6 +716,8 @@ pub(super) fn init_for(name: &str) -> Option<InitFn> {
                 &[decades(base), decades(base)],
                 |p, x| vec![1.0, x, x / (p[0] + x), x / (p[1] + x)],
                 |c| c[2] > level && c[3] > level,
+                // K1 and K2 may come in either order, with Bmax1 and Bmax2 swapped: the same curve.
+                |p| p[0] <= p[1],
             );
             match fit {
                 Some((p, c)) => vec![c[0], c[1], c[2], c[3], p[0], p[1]],

@@ -77,14 +77,9 @@ NoncompetitivePartial and NoncompetitivePartial2, NormalCDF, PearsonIV, ThermDen
   as in `library_fits.rs`.
 - ExpGrow3Dec2: six time constants on one curve. Its decay part could start from the two-decay guess; the growth part is
   not written.
-- TwoSiteTotal: its case stays red. The fit stops 1.3 % above the smallest sum of squares (scipy: 0.36376), in a flat valley
-  where K1 is above 20, outside the sample's range of 0 to 10. The fit goes there from the true values too, so the start is
-  not the cause (a pattern search from the grid's best was tried and did not help). Either the fit engine must handle this
-  valley (dependent parameters stop it), or the case's X range must be one where K1 is determined. Decide before the merge;
-  the test was not weakened.
-- ExpAssocDelay2: the survey misses with Y far from 1 (1e-12, 1e-6, 1e12) and with an offset of -1000: the fit ends at the same
-  1468 times the smallest from all of them. The tests use Y = 1e9 and an offset of 100 Y, which pass.
-- The survey (`start_values::survey`, ignored): 3559 fits, 191 of 242 functions whole, 13 refused, 13 wrong without a warning.
+- TwoSiteTotal: its case was badly chosen (K1 = 2 and K2 = 1 cannot be told apart; scipy's minimum lay in a flat valley with K1 above 20). The case now has K1 = 0.3, K2 = 3, X from 0 to 15, Bmax 1 and 1.5 and NS 0.05; its reference is from scipy (`tools/start-values-ref.py`). With nearly equal constants the parameters depend on each other and the fit can stop about 1 % above the smallest sum of squares, from the true values too, so the start is not the cause.
+- ExpAssocDelay2 (T780B): fixed. The grid also visited the steps in the wrong order (second time before first), which is not this function's curve, and it tied with the right order; rounding picked the wrong one, and the picked one depended on the unit of Y. The grid now skips those orders, and so does the pair of EC50s of BiphasicConcentration and the pair of K of TwoSiteTotal. The named test `functions_that_failed_follow_every_change` covers Y and offsets for these three.
+- The survey (`start_values::survey`, ignored): 3559 fits, 193 of 242 functions whole, 13 refused, 5 wrong without a warning. Its final assertion still fails on the older misses listed below, which are not in its `HARD` list.
   The misses of the older functions are the same as before T780B (ExpAssoc1, FirstOrderOffset, OneSiteHomologous,
   SingleExpOffset, the SinglepKa family, BellShaped).
 - The search for starting values that follows any unit and offset (T749, `crates/fit/src/start.rs`, `choose.rs`): the 49

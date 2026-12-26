@@ -190,13 +190,25 @@ fn every_function_reaches_the_smallest_sum_of_squares() {
     all_reach(&CASES.iter().map(|c| (c, NONE)).collect::<Vec<_>>());
 }
 
-/// The functions named in the task, each change by itself.
+/// The functions named in the task (and the new guesses that a unit of Y or an offset once broke), each change by itself.
 #[test]
 fn functions_that_failed_follow_every_change() {
     let mut what = Vec::new();
-    for name in
-        ["GaussMod", "Weibull3", "Chapman", "Belehradek", "ExpLinear", "Log3P1", "Sine", "DoseResp", "Power1", "Gauss"]
-    {
+    for name in [
+        "GaussMod",
+        "Weibull3",
+        "Chapman",
+        "Belehradek",
+        "ExpLinear",
+        "Log3P1",
+        "Sine",
+        "DoseResp",
+        "Power1",
+        "Gauss",
+        "ExpAssocDelay2",
+        "TwoSiteTotal",
+        "BiphasicConcentration",
+    ] {
         let c = CASES.iter().find(|c| c.name == name).unwrap();
         let has = |k| c.follows.contains(k);
         if has('S') {

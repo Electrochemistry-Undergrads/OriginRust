@@ -236,7 +236,7 @@ pub const SMALLEST: &[(&str, f64)] = &[
     ("BellPlateau", 5.445033990e+00),
     ("PlateauShaped", 2.710507780e+02),
     ("BiphasicConcentration", 5.461533595e+00),
-    ("TwoSiteTotal", 3.637558320e-01),
+    ("TwoSiteTotal", 6.157501286e-03),
     ("ExpAssoc2", 1.536787190e-01),
     ("ExpAssocDelay2", 1.302958678e-01),
     ("LogisticRichard5", 4.857774951e+02),

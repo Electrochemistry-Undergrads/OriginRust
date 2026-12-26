@@ -280,3 +280,30 @@ fn a_split_legend_lists_the_levels_only_for_split_violins_and_keeps_the_title_an
     let texts = legend_texts(&p, g);
     assert!(texts.iter().any(|t| t == "beta"), "the scatter keeps its entry: {texts:?}");
 }
+
+#[test]
+fn a_violin_of_another_sheet_keeps_no_split_column_and_a_foreign_split_column_draws_no_halves() {
+    // The split column is one of the sheet of its violin: the rows of another sheet are not its halves (T805).
+    let (mut p, g) = split_project();
+    let b2 = p.add_workbook("other");
+    let rows = 40;
+    let y2 = p.add_column(b2, 0, Designation::Y, ColumnData::numeric((0..rows).map(|i| i as f64).collect())).unwrap();
+    let level2: Vec<String> = (0..rows).map(|i| if i % 3 == 0 { "P" } else { "Q" }.to_string()).collect();
+    let by2 = p.add_column(b2, 0, Designation::Y, ColumnData::text(level2)).unwrap();
+    // Added from the other sheet, the new violin keeps none of the first violin's split column.
+    p.add_plot_xy(g, 0, None, y2, None).unwrap();
+    let plots = &mut p.graph_mut(g).unwrap().layers[0].plots;
+    let added = plots.len() - 1;
+    plots[added].kind = PlotKind::Violin;
+    assert_eq!(plots[added].decor.violin.split_by, None, "no split column of the first sheet");
+    // The split column of the first sheet, set by hand on the violin of the other sheet, draws no halves.
+    let by1 = plots[0].decor.violin.split_by.expect("the first violin is split");
+    plots[added].decor.violin.split_by = Some(by1);
+    let v = violins_of(&p, g);
+    assert!(v[added].split.is_none(), "the rows of another sheet are not the halves");
+    assert!(v[0].split.is_some(), "the first violin keeps its halves");
+    // The split column of its own sheet does make halves.
+    let plots = &mut p.graph_mut(g).unwrap().layers[0].plots;
+    plots[added].decor.violin.split_by = Some(by2);
+    assert!(violins_of(&p, g)[added].split.is_some(), "a split column of its own sheet makes the halves");
+}

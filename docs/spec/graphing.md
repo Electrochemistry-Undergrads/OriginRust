@@ -3705,16 +3705,25 @@ Origin's documented facts (from its help, not measured; no Origin was at hand; [
   - Inner Split by: a column of the same sheet with exactly two levels; the rows with the first level draw the left
     half and the rows with the second level the right half, each its own density, marks and colour. Not offered on
     half violins (the help: available only with Show Symmetric Distribution Curve). Rows with another level, or an
-    empty split cell, are left out.
+    empty split cell, are left out. The split column must be in the violin's own sheet: a column of another sheet
+    draws the violin unsplit, and deleting the split column clears it.
   - Split Violin (template `split-violin`, Plot > Statistics > Split Violin): the last selected column holds exactly two
     levels (help: "last column should contain 2 categories only"); the columns before it are the violins, each split
     by its two levels. Other numbers of levels are refused with the reason. It draws as Violin with Quartile, with the
-    median marks in each half; the legend lists the two levels with the two colours.
+    median marks in each half. The legend lists the two levels with the two colours only when every plot of the legend
+    is a split violin with the same levels and colours; a title, a legend text, several legend columns or another plot
+    in the legend give the usual legend, which lists the plots.
+  - The split column belongs to one sheet: a violin from another sheet keeps none of the first violin's; the dialog
+    copies a changed split column only to violins of its own sheet. Half violins refuse `--violin-split` and
+    `--violin-scale-within` (CLI and MCP) with the reason; Scale within Plot/Panel needs a split, from the option or the
+    template.
   - CLI `argos plot --violin-bandwidth RULE --violin-extend PCT --violin-scale MODE --violin-scale-max PCT
     --violin-split COLUMN --violin-scale-within`, and the same keys in MCP's style (`violin_bandwidth` and so on): they
     need a graph with a violin plot and refuse bad values with the reason.
   - Not measured: the default Scale, Extend and Scale to Maximum of Origin; whether Count uses the number of values of
-    the whole violin or of each bin; how Origin places the two halves' colours when Fill is by point.
+    the whole violin or of each bin; how Origin places the two halves' colours when Fill is by point. The help's own
+    dialog picture of a violin shows Scale Count, Scale to Maximum 100 and Extend Auto: a hint about Origin's defaults,
+    not confirmed; Argos keeps Width, 100 and 200.
 - Drawing (`crates/plot/src/violin.rs`, constants `VIOLIN_*`): the silhouette is a closed polygon mirrored about the
   position, filled and outlined in the plot's colour (outline width = the line width, at least 0.5 pt). While the Fill
   settings are plain the fill is the plot colour 60 % toward white; once the plot has a transparency, pattern or

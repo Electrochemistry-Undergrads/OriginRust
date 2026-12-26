@@ -76,8 +76,71 @@ impl ViolinStyle {
     }
 }
 
+/// The distinct values of `col` (in row order), stopping as soon as `cap` of them are seen: one pass at most.
+fn distinct_upto(col: &Column, cap: usize) -> Vec<String> {
+    let mut seen: Vec<String> = Vec::with_capacity(cap);
+    for row in 0..col.data.len() {
+        if let Some(t) = crate::indexed::level_text(col, row)
+            && !seen.contains(&t)
+        {
+            seen.push(t);
+            if seen.len() == cap {
+                break;
+            }
+        }
+    }
+    seen
+}
+
 /// The two values of the column that splits a violin, in the order of the other grouped plots
 /// ([`crate::indexed::levels`]); `None` when the column does not hold exactly two.
 pub fn split_levels(col: &Column) -> Option<[String; 2]> {
-    <[String; 2]>::try_from(crate::indexed::levels(col)).ok()
+    let mut seen = distinct_upto(col, 3);
+    if seen.len() != 2 {
+        return None;
+    }
+    crate::indexed::sort_levels(&mut seen);
+    <[String; 2]>::try_from(seen).ok()
+}
+
+/// The number of values of `col` that a split would use, counted up to three: 3 means three or more.
+pub fn level_count(col: &Column) -> usize {
+    distinct_upto(col, 3).len()
+}
+
+/// The split column `split` when it is a column of the sheet of Y column `y`, else `None`: the rows of a violin's
+/// own sheet are the ones its halves are read from.
+pub fn split_in_sheet(project: &crate::Project, y: ColumnId, split: Option<ColumnId>) -> Option<ColumnId> {
+    let (_, sheet, _) = project.locate(y)?;
+    split.filter(|id| sheet.columns.iter().any(|c| c.id == *id))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::column::{ColumnData, Designation};
+    use crate::ids::ColumnId;
+
+    fn text(values: &[&str]) -> Column {
+        Column::new(
+            ColumnId(1),
+            "side",
+            Designation::Y,
+            ColumnData::text(values.iter().map(|v| v.to_string()).collect()),
+        )
+    }
+
+    #[test]
+    fn a_split_column_has_exactly_two_levels_in_the_order_of_the_other_grouped_plots() {
+        assert_eq!(
+            split_levels(&text(&["right", "left", "right", ""])),
+            Some(["left".to_string(), "right".to_string()])
+        );
+        assert_eq!(split_levels(&text(&["a", "b", "c", "a"])), None, "three levels");
+        assert_eq!(split_levels(&text(&["only"])), None, "one level");
+        assert_eq!(split_levels(&text(&[])), None, "no values");
+        let many: Vec<String> = (0..20_000).map(|i| format!("v{i}")).collect();
+        let col = Column::new(ColumnId(2), "many", Designation::Y, ColumnData::text(many));
+        assert_eq!(split_levels(&col), None, "a column of many values is refused without a scan of all of it");
+    }
 }

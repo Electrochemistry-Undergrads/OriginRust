@@ -4,7 +4,7 @@
 use anyhow::{Result, anyhow, bail};
 
 use argos_core::graph_style::RidgeBandwidth;
-use argos_core::violin_style::{MAX_EXTEND_PCT, MAX_SCALE_PCT, ViolinScale, split_levels};
+use argos_core::violin_style::{MAX_EXTEND_PCT, MAX_SCALE_PCT, ViolinScale, level_count, split_levels};
 use argos_core::{ColumnId, Project, WindowId};
 
 use crate::plot::Style;
@@ -92,8 +92,9 @@ pub(crate) fn restyle(project: &mut Project, graph: WindowId, s: &Style) -> Resu
                     anyhow!("--violin-split: column '{name}' was not found in sheet '{}'", sheet.name)
                 })?;
                 if split_levels(col).is_none() {
-                    let n = argos_core::indexed::levels(col).len();
-                    bail!("--violin-split: column '{name}' holds {n} levels; Inner Split needs exactly two");
+                    let n = level_count(col);
+                    let held = if n == 3 { "three or more levels".to_string() } else { format!("{n} level(s)") };
+                    bail!("--violin-split: column '{name}' holds {held}; Inner Split needs exactly two");
                 }
                 Some(col.id)
             }

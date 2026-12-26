@@ -1274,9 +1274,15 @@ impl Project {
         y: ColumnId,
         y_error: Option<ColumnId>,
     ) -> Result<&mut crate::graph::Layer, ProjectError> {
+        // A violin added from another sheet keeps no split column of the first one (its rows differ).
+        let inherited =
+            self.graph(graph).and_then(|g| g.layers.get(layer)).map(|l| l.inherited_violin()).unwrap_or_default();
+        let violin = crate::violin_style::ViolinStyle {
+            split_by: crate::violin_style::split_in_sheet(self, y, inherited.split_by),
+            ..inherited
+        };
         let g = self.graph_mut(graph).ok_or(ProjectError::NoSuchWindow(graph))?;
         let l = g.layers.get_mut(layer).ok_or(ProjectError::NoSuchLayer(layer))?;
-        let violin = l.inherited_violin();
         l.plots.push(Plot {
             x,
             y,

@@ -132,8 +132,8 @@ fn head_of(h: &Harness<'static, ArgosApp>, short: &str) -> String {
     argos_core::sheet_print::head_name(s, position)
 }
 
-#[test]
-fn split_violin_from_the_menu_takes_the_data_columns_and_the_two_level_column_last() {
+/// A sheet of alpha and beta (data) and side (text, two levels), written to a temporary folder.
+fn split_sample() -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("argos-app-split-violin-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -144,7 +144,29 @@ fn split_violin_from_the_menu_takes_the_data_columns_and_the_two_level_column_la
         text.push_str(&format!("{},{},{side}\n", 5.0 + (i % 7) as f64 * 0.5, 2.0 + (i * i % 11) as f64 * 0.4));
     }
     std::fs::write(&path, text).unwrap();
-    let mut h = start(vec![path]);
+    path
+}
+
+#[test]
+fn deleting_the_split_column_leaves_the_violins_unsplit() {
+    let mut h = start(vec![split_sample()]);
+    show_window(&mut h, "Book1 - sample.csv");
+    let (a, b, side) = (column_id(&h, "A"), column_id(&h, "B"), column_id(&h, "C"));
+    h.state_mut().doc.apply("Split Violin", |p| {
+        p.plot_columns(argos_core::template::Template::SplitViolin, &[a, b, side]).unwrap();
+    });
+    let graphs: Vec<_> = project(&h).graphs().collect();
+    assert_eq!(graphs.last().unwrap().layers[0].plots[0].decor.violin.split_by, Some(side));
+    h.state_mut().doc.apply("Delete columns", |p| crate::app::delete_columns(p, &[side]));
+    let graphs: Vec<_> = project(&h).graphs().collect();
+    let layer = &graphs.last().unwrap().layers[0];
+    assert_eq!(layer.plots.len(), 2, "the violins stay");
+    assert!(layer.plots.iter().all(|p| p.decor.violin.split_by.is_none()), "no split column is left behind");
+}
+
+#[test]
+fn split_violin_from_the_menu_takes_the_data_columns_and_the_two_level_column_last() {
+    let mut h = start(vec![split_sample()]);
     show_window(&mut h, "Book1 - sample.csv");
     let before = project(&h).graphs().count();
 

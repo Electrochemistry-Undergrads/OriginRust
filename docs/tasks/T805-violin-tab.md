@@ -1,6 +1,6 @@
 # T805: Violin settings of the Distribution tab
 
-**Status:** working 2026-12-26 (builder; not yet merged).
+**Status:** working 2026-12-26 (builder, round 3; not yet merged).
 **Size:** M.
 
 ## Goal
@@ -31,6 +31,21 @@ From OriginLab's published help (not measured in Origin; the help gives no defau
 - CLI: `argos plot --violin-bandwidth --violin-extend --violin-scale --violin-scale-max --violin-split
   --violin-scale-within`. MCP: the same keys in the style (`violin_bandwidth` and so on).
 - A default style is not written to the file, so old files and the golden violin drawing do not change.
+- Split Violin from the menu: the selected columns go to the project unfiltered, in selection order; a text column of
+  two levels last makes the split. With no column selected or only data columns, the project refuses with the reason.
+- The legend of split violins lists the two levels only when every plot of the legend is a split violin with the same
+  levels and colours. A title, a legend text or several columns, or any other plot in the legend, give the usual legend
+  (which lists the plots, as a title and columns need it); the levels are not drawn with a title.
+- The split column belongs to one sheet. A violin added from another sheet keeps no split column of the first
+  violin's sheet; the dialog copies a changed split column only to violins of its own sheet.
+- Deleting the split column clears it: the violin is drawn unsplit. A split column of another sheet (only by hand in a
+  file) draws no halves, and the tab shows "(not in this sheet)".
+- The Inner Split test of a column scans it only until a third level is seen; a refusal says "three or more levels".
+  The Distribution tab makes the list of columns only while the list is open.
+- CLI: `--violin-scale-within` works with a template that already splits (Split Violin); a half violin refuses
+  `--violin-split` and `--violin-scale-within` with the reason.
+- The help's own dialog picture for a violin shows Scale Count, Scale to Maximum at 100 and Extend Auto. This is a hint
+  about the defaults only, not confirmed; Argos keeps its own defaults (Width, Scale to Maximum 100, Extend 200).
 
 ## How it was checked
 
@@ -42,7 +57,13 @@ From OriginLab's published help (not measured in Origin; the help gives no defau
   `crates/calc/tests/it/scipy_kde.rs`).
 - `crates/cli/tests/it/violin.rs`: the settings saved for every violin, Split Violin with its two-level rule, and the
   option checks.
-- `crates/app/src/app/ui_tests/violin.rs`: the Distribution tab controls with undo.
+- `crates/app/src/app/ui_tests/violin.rs`: the Distribution tab controls with undo; Split Violin from the Plot menu (it
+  clicks the menu item: data columns alone are refused, the text column of two levels last makes the split); deleting
+  the split column.
+- `violin_scale_tests.rs`: the legend rule (split only when all plots are split alike; title and other plots kept), a
+  violin of another sheet keeps no split column, and draws no halves from a column of another sheet.
+- `crates/cli/tests/it/violin.rs`: the refusal of a column with three or more levels; `--violin-scale-within` with
+  `-t split-violin` alone; half violins refuse the split options.
 
 ## What is left
 

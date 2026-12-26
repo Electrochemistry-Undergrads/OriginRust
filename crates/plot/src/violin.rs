@@ -75,7 +75,9 @@ pub(crate) fn halves(project: &Project, pd: &PlotData) -> Option<Halves> {
     if pd.plot.kind == PlotKind::HalfViolin {
         return None;
     }
-    let by = project.column(pd.plot.decor.violin.split_by?)?;
+    // The split column must be in the sheet of the violin's Y column: its rows are the rows of the halves.
+    let split = argos_core::violin_style::split_in_sheet(project, pd.plot.y, pd.plot.decor.violin.split_by);
+    let by = project.column(split?)?;
     let levels = argos_core::violin_style::split_levels(by)?;
     let mut out = levels.map(|l| (l, Vec::new()));
     for r in pd.rows().filter(|r| !pd.mask.is_some_and(|m| m.contains(r))) {

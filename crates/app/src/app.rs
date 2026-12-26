@@ -11450,6 +11450,10 @@ pub(crate) fn delete_columns(project: &mut Project, columns: &[ColumnId]) {
                         if p.y_base.is_some_and(|b| columns.contains(&b)) {
                             p.y_base = None;
                         }
+                        // A split violin whose split column is deleted is drawn unsplit, with no number left behind.
+                        if p.decor.violin.split_by.is_some_and(|c| columns.contains(&c)) {
+                            p.decor.violin.split_by = None;
+                        }
                         // Data labels that read a deleted column go back to the Y value.
                         if let LabelForm::Column { column } = p.decor.labels.form
                             && columns.contains(&column)

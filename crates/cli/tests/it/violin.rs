@@ -166,6 +166,7 @@ fn a_split_violin_takes_a_two_level_column_last_and_the_violin_options_check_the
     // A split column with many values is refused; so are the options without a violin, or with a bad value.
     let err = plot_saved(&dir, &csv(&dir), &["-t", "violin", "-y", "alpha", "--violin-split", "alpha"]).unwrap_err();
     assert!(err.contains("--violin-split"), "{err}");
+    assert!(err.contains("three or more levels"), "the count stops at three: {err}");
     let err = plot_saved(&dir, &path, &["-t", "violin", "-y", "alpha", "--violin-extend", "-5"]).unwrap_err();
     assert!(err.contains("--violin-extend"), "{err}");
     let err = plot_saved(&dir, &path, &["-t", "violin", "-y", "alpha", "--violin-scale", "height"]).unwrap_err();

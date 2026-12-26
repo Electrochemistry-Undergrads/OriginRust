@@ -3,7 +3,7 @@
 use super::graph_props::{color_button, grid};
 use argos_core::graph::{Layer, PlotKind};
 use argos_core::graph_style::RidgeBandwidth;
-use argos_core::violin_style::{MAX_EXTEND_PCT, MAX_SCALE_PCT, ViolinScale, ViolinStyle, split_levels};
+use argos_core::violin_style::{MAX_EXTEND_PCT, MAX_SCALE_PCT, ViolinScale, ViolinStyle, split_in_sheet, split_levels};
 use argos_core::{ColumnId, Project};
 use eframe::egui::{self, DragValue};
 
@@ -32,7 +32,8 @@ pub(super) fn distribution_tab(ui: &mut egui::Ui, layer: &mut Layer, p: usize, p
     let Some(plot) = layer.plots.get(p) else { return };
     let half = plot.kind == PlotKind::HalfViolin;
     let y = plot.y;
-    let mut s = plot.decor.violin.clone();
+    let before = plot.decor.violin.clone();
+    let mut s = before.clone();
     grid(ui, "violin_distribution", |ui| {
         ui.label("Curve Type");
         ui.label("Kernel Smooth");
@@ -53,18 +54,19 @@ pub(super) fn distribution_tab(ui: &mut egui::Ui, layer: &mut Layer, p: usize, p
         ui.end_row();
         ui.label("Inner Split by (2 Levels Only)");
         ui.add_enabled_ui(!half, |ui| {
-            let choices = split_choices(project, y);
-            let text = s.split_by.map_or_else(
-                || "None".to_string(),
-                |id| match choices.iter().find(|c| c.0 == id) {
-                    Some(c) => c.1.clone(),
-                    None => "(not two levels)".to_string(),
+            // The name of the chosen column only: the candidates (a scan of every column) are made when the list opens.
+            let text = match s.split_by {
+                None => "None".to_string(),
+                Some(id) => match split_in_sheet(project, y, Some(id)).and_then(|id| project.column(id)) {
+                    Some(c) if split_levels(c).is_some() => c.display_name().to_string(),
+                    Some(_) => "(not two levels)".to_string(),
+                    None => "(not in this sheet)".to_string(),
                 },
-            );
+            };
             egui::ComboBox::from_id_salt("violin_split").selected_text(text).show_ui(ui, |ui| {
                 ui.selectable_value(&mut s.split_by, None, "None");
-                for (id, name) in &choices {
-                    ui.selectable_value(&mut s.split_by, Some(*id), name);
+                for (id, name) in split_choices(project, y) {
+                    ui.selectable_value(&mut s.split_by, Some(id), name);
                 }
             });
         });
@@ -81,9 +83,15 @@ pub(super) fn distribution_tab(ui: &mut egui::Ui, layer: &mut Layer, p: usize, p
             }
         });
     });
-    if s != layer.plots[p].decor.violin {
+    if s != before {
+        // The split column is copied only when it was changed here, and only to violins of its own sheet: the rows
+        // of another sheet's violin are not these ones.
+        let split_changed = s.split_by != before.split_by;
         for q in layer.plots.iter_mut().filter(|q| q.kind.is_violin()) {
-            q.decor.violin = s.clone();
+            let mut style = s.clone();
+            style.split_by =
+                if split_changed { split_in_sheet(project, q.y, s.split_by) } else { q.decor.violin.split_by };
+            q.decor.violin = style;
         }
     }
 }

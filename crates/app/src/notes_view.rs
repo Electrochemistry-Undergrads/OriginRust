@@ -21,7 +21,7 @@ pub struct NotesUi {
 }
 
 /// A figure's picture: the project revision at which it was last known to be right, what it was drawn from
-/// (T827), the width it was drawn for and the texture.
+/// (T827), the width in pixels it was drawn for and the texture.
 struct Figure {
     revision: u64,
     from: DrawnFrom,
@@ -40,7 +40,8 @@ impl NotesUi {
 /// The widest a figure is drawn in the Preview, in points.
 const FIGURE_WIDTH: f32 = 480.0;
 
-/// Graph `graph` drawn `width` points wide, kept until what it shows or the width changes.
+/// Graph `graph` drawn `width` points wide, kept until what it shows or the width in pixels changes (another
+/// width in points, or another interface scale).
 fn figure_texture(
     ui: &egui::Ui,
     doc: &Document,
@@ -48,7 +49,7 @@ fn figure_texture(
     width: f32,
     cache: &mut std::collections::HashMap<WindowId, Figure>,
 ) -> Option<egui::TextureHandle> {
-    let key = width.round() as u32;
+    let key = (width * ui.ctx().pixels_per_point()).round() as u32;
     if let Some(f) = cache.get_mut(&graph)
         && f.width == key
         && f.from.current(&mut f.revision, doc)

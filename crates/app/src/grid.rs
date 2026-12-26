@@ -135,8 +135,9 @@ pub struct BookUi {
     /// Pictures of the graphs shown in cells (T194): the document revision at which each was last known to be
     /// right, and what it was drawn from (T827).
     cell_graph_pictures: std::collections::HashMap<WindowId, (u64, DrawnFrom, egui::TextureHandle)>,
-    /// The graph views of the graph sheets (T190), by sheet index.
-    graph_sheets: std::collections::HashMap<usize, crate::graph_view::GraphUi>,
+    /// The graph views of the graph sheets (T190), by the graph shown, so that a sheet moved or deleted never
+    /// leaves another graph its picture, zoom or selection (T827).
+    graph_sheets: std::collections::HashMap<WindowId, crate::graph_view::GraphUi>,
     /// The columns the selection touches (the whole columns for a column selection, the columns
     /// of the block for a block of cells), in the order they were clicked. Plot, Set Column
     /// Values and the analysis tools act on these.
@@ -563,14 +564,14 @@ impl BookUi {
         self.cell_graph_pictures.get(&graph).map(|(.., texture)| texture.id())
     }
 
-    /// The picture of the graph sheet at `sheet`.
-    pub fn graph_sheet_picture(&self, sheet: usize) -> Option<egui::TextureId> {
-        self.graph_sheets.get(&sheet).and_then(|s| s.picture()).map(|(texture, _)| texture)
+    /// The picture of the graph sheet that shows `graph`.
+    pub fn graph_sheet_picture(&self, graph: WindowId) -> Option<egui::TextureId> {
+        self.graph_sheets.get(&graph).and_then(|s| s.picture()).map(|(texture, _)| texture)
     }
 
-    /// The revision the picture of the graph sheet at `sheet` was drawn at.
-    pub fn graph_sheet_revision(&self, sheet: usize) -> Option<u64> {
-        self.graph_sheets.get(&sheet).and_then(|s| s.picture()).map(|(_, revision)| revision)
+    /// The revision the picture of the graph sheet that shows `graph` was drawn at.
+    pub fn graph_sheet_revision(&self, graph: WindowId) -> Option<u64> {
+        self.graph_sheets.get(&graph).and_then(|s| s.picture()).map(|(_, revision)| revision)
     }
 }
 
@@ -1185,7 +1186,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
     if let Some(graph) = sheet.graph_sheet {
         ui.scope_builder(UiBuilder::new().max_rect(body), |ui| {
             if doc.project().graph(graph).is_some() {
-                crate::graph_view::show(ui, doc, graph, state.graph_sheets.entry(sheet_index).or_default(), actions);
+                crate::graph_view::show(ui, doc, graph, state.graph_sheets.entry(graph).or_default(), actions);
             } else {
                 ui.centered_and_justified(|ui| ui.weak("The graph this sheet showed was deleted."));
             }

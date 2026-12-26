@@ -43,6 +43,11 @@ A workbook counts as a whole: any change in a book that a graph uses draws the g
 another sheet of it. Undo, redo, opening a project, recovery and Revert go through the same comparison. A
 graph that could not be drawn is tried again while its message shows.
 
+The app's own keys say which picture it is and how large: a graph sheet's view (picture, zoom, selection) is kept
+by the graph it shows, not by the sheet's place, and a Notes figure is drawn for its width in pixels, so that a
+new interface scale draws it again. The answer "out of date" is kept for the document's revision too, so a picture
+that Actively Update Plots holds is compared once per change.
+
 ## Measured
 
 `docs/perf/speed.rs`, `edit_unrelated_graphs` (6 small graphs on screen, one cell of an unused book changes),
@@ -64,6 +69,5 @@ linked to a cell: noting what a graph was drawn from 0.17 ms (once per redraw); 
 ## Left
 
 The pictures in dialogs (Printing, Graph Maker, Merge Graphs, Simulate, Text Object previews) are still drawn
-again after any change; they only show while their dialog is open. While Actively Update Plots holds a picture,
-the comparison runs in every frame, on top of the one T816 makes once per change. Not measured: a real window
-with a graphics card.
+again after any change; they only show while their dialog is open. While Actively Update Plots holds a picture, the
+comparison runs once per change, on top of the one T816 makes. Not measured: a real window with a graphics card.

@@ -292,3 +292,23 @@ fn a_cell_named_in_a_layout_text_draws_again() {
     put(&mut p, other);
     assert!(plain.still(&p));
 }
+
+/// A picture that waits out of date (Actively Update Plots off) asks in every frame: the answer is kept until
+/// the document changes again.
+#[test]
+fn an_out_of_date_answer_is_kept_for_the_revision() {
+    let s = sample();
+    let (y, other) = (s.y, s.other);
+    let from = DrawnFrom::graph(&s.p, s.graph);
+    let mut changed = Document::new(s.p.clone());
+    changed.apply("Change", |p| put(p, y));
+    // A document at the same revision whose project is as the picture's: comparing it would say "still right".
+    let mut same = Document::new(s.p.clone());
+    same.apply("Change", |p| put(p, other));
+    assert_eq!(changed.revision(), same.revision());
+    let mut drawn_at = 0;
+    assert!(!from.current(&mut drawn_at, &changed));
+    assert!(!from.current(&mut drawn_at, &same), "not compared again at the same revision");
+    same.apply("Change again", |p| _ = p.add_workbook("More"));
+    assert!(from.current(&mut drawn_at, &same), "compared again at the next one");
+}

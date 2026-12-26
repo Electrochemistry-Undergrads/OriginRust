@@ -12,6 +12,7 @@ use crate::graph::Graph;
 use crate::history::Document;
 use crate::ids::{ColumnId, WindowId};
 use crate::project::{DrawnSettings, Project, Window};
+use std::cell::Cell;
 use std::collections::BTreeSet;
 
 /// A text with worksheet cell links and what it read.
@@ -33,6 +34,8 @@ pub struct DrawnFrom {
     /// The graph, and the Master page it showed.
     master: Option<(WindowId, Option<WindowId>)>,
     links: Vec<Link>,
+    /// The revision at which [`DrawnFrom::current`] last found the picture out of date.
+    changed_at: Cell<Option<u64>>,
 }
 
 impl Link {
@@ -60,12 +63,18 @@ fn ids(graph: &Graph) -> (BTreeSet<ColumnId>, BTreeSet<WindowId>) {
 
 impl DrawnFrom {
     /// Whether the picture drawn at `revision` of the document is still the right one; then `revision` moves on
-    /// to the document's, so that the comparison is made once per change of the document and not per frame.
+    /// to the document's. Either answer is kept for that revision, so that the comparison is made once per change
+    /// of the document and not per frame, also while an out-of-date picture stays on screen.
     pub fn current(&self, revision: &mut u64, document: &Document) -> bool {
-        if *revision != document.revision() && self.still(document.project()) {
-            *revision = document.revision();
+        let now = document.revision();
+        if *revision != now && self.changed_at.get() != Some(now) {
+            if self.still(document.project()) {
+                *revision = now;
+            } else {
+                self.changed_at.set(Some(now));
+            }
         }
-        *revision == document.revision()
+        *revision == now
     }
 
     /// What a picture of graph `id` of `project` is made from.
@@ -100,6 +109,7 @@ impl DrawnFrom {
             missing: missing.into_iter().collect(),
             master: Some((id, master.map(|m| m.id))),
             links,
+            changed_at: Cell::new(None),
         }
     }
 
@@ -111,6 +121,7 @@ impl DrawnFrom {
             missing: Vec::new(),
             master: None,
             links: Vec::new(),
+            changed_at: Cell::new(None),
         }
     }
 
@@ -132,6 +143,7 @@ impl DrawnFrom {
             missing: Vec::new(),
             master: None,
             links: Vec::new(),
+            changed_at: Cell::new(None),
         }
     }
 

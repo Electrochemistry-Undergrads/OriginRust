@@ -65,7 +65,8 @@ NoncompetitivePartial and NoncompetitivePartial2, NormalCDF, PearsonIV, ThermDen
 
 - Starting values from the data for the other 63 functions. Most of them have a concentration that the user must hold.
 - The search for starting values that follows any unit and offset (T749, `crates/fit/src/start.rs`, `choose.rs`, from another
-  branch): these 101 functions have no cases in `tests/start_values.rs`, whose completeness check leaves them out, and no trials.
+  branch): these 101 functions, and ExpGrow3Dec2, FraserSuzuki, Giddings, PearsonIV,
+  SquareWave and SquareWaveMod, have no cases in `tests/start_values.rs`, whose completeness check leaves them out, and no trials.
 - Newer Origin also lists some older functions a second time in the new categories (Boltzmann and DoseResp in Dose Response
   for example). In Argos a function has one category.
 - Functions with two independent or two dependent variables (HillBurk, Helix, Line3, LineExp, GaussianLorentz) and implicit

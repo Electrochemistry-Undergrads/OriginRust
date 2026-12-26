@@ -164,6 +164,8 @@ fn every_window_of_the_app_is_closed_with_the_project() {
         "path",
         "foreign_source",
         "recovered_from",
+        // Bound to the one project it was read for by the generation of the document.
+        "unsaved_source",
         // What is to be done with the project being opened, or after a question is answered.
         "jump_after_open",
         "jump_now",
@@ -209,6 +211,7 @@ fn every_window_of_the_app_is_closed_with_the_project() {
         "path",
         "foreign_source",
         "recovered_from",
+        "unsaved_source",
         "jump_after_open",
         "jump_now",
         "pending_path",

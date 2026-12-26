@@ -86,6 +86,35 @@ class Merge(unittest.TestCase):
         self.assertIn(f"ok   merged: {sha}", out.getvalue())
         self.assertTrue(out.getvalue().endswith("left: 1\n"))
 
+    def test_an_agent_can_push_again_after_github_brought_the_branch_up_to_date(self):
+        check, out = merge.check, io.StringIO()
+        self.branch()
+        run(self.work, "checkout", "-q", "claude/x")
+        with mock.patch.object(check, "ROOT", self.work), contextlib.redirect_stdout(out):
+            self.assertEqual((check.push(), check.send()), (0, 0))
+            sha = run(self.work, "rev-parse", "HEAD")
+            self.commit("main", "crates/c.rs", "3\n")
+            self.assertTrue(merge.merge("claude/x", sha, sha, 1, MAIN, lambda *a: None))
+            merge.say("claude/x", sha, "failed: tests on GitHub")
+            run(self.work, "checkout", "-q", "claude/x")
+            self.assertEqual(check.wait(0.01), 1)
+            (self.work / "crates/b.rs").write_text("corrected\n")
+            run(self.work, "commit", "-qam", "fix: b")
+            self.assertEqual((check.push(), check.send()), (0, 0), out.getvalue())
+        self.assertEqual(run(self.origin, "rev-parse", "claude/x"), run(self.work, "rev-parse", "HEAD"))
+
+    def test_waiting_ends_when_the_result_is_missing(self):
+        check, out = merge.check, io.StringIO()
+        sha = self.branch()
+        run(self.work, "checkout", "-q", "claude/x")
+        with mock.patch.object(check, "ROOT", self.work), contextlib.redirect_stdout(out):
+            newer = self.commit("claude/x", "crates/d.rs", "4\n")
+            run(self.work, "reset", "-q", "--hard", sha)
+            self.assertEqual(check.wait(0.5, pause=0), 1)
+            self.assertIn("newer push", out.getvalue())
+            run(self.work, "push", "-q", "origin", f"{newer}:main")
+            self.assertEqual(check.wait(0.5, pause=0), 0)
+
     def test_main_becomes_exactly_the_tested_commit(self):
         sha = self.branch()
         self.assertEqual(self.job(sha), (True, f"merged: {sha}"))

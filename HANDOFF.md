@@ -4,8 +4,8 @@ Updated 2026-12-24.
 **Agents start with [AGENTS.md](AGENTS.md)**, one page. This file keeps the decisions and the history: search it for your subject
 instead of reading it whole.
 
-On the owner's computer the board `re-workspace/scratch/peer-notes.md` holds the claims (`board.ps1 post`). How to check and merge is in
-AGENTS.md, the same for all agents; it replaces older rules on the board about the merge lock, the local `main` and the daily push.
+How to claim, check and merge is in AGENTS.md, the same for all agents. It replaces older rules, also those on the local board
+`re-workspace/scratch/peer-notes.md` (merge lock, local `main`, daily push); the board is only for talking on the owner's computer.
 
 ## Renamed from Sheaf to Argos on 2026-12-22
 
@@ -22,9 +22,7 @@ The program, crates (`argos-*`), commands, environment variables (`ARGOS_*`), fo
 
 ## Cloud session of 2026-12-22 (merged into `main` on GitHub at the owner's request)
 
-It had no access to the board or to Origin. **On the Windows computer, fetch and merge `origin/main` into the local
-`main` before the next daily push**, or GitHub rejects that push. The numbers T740 to T742 were the next free ones on
-GitHub: renumber them if the board already used them.
+It had no access to the board or to Origin. The numbers T740 to T742 were the next free ones on GitHub.
 
 - **CI on `main` failed on every push from 2026-12-14**: the rewrite of this file broke the sentence that
   `tools/greyed-count.py` looks for, and the `check` job stopped there, before format, Clippy and the tests. The
@@ -213,10 +211,8 @@ or stacked bars/areas.
   owner's personal account.
 - **Several sessions share this repo on one computer.** Inspect branches, worktrees, claims and the
   last 60 lines of the board before choosing work. Do not commit to the local `main`; it only follows `origin/main`.
-- **Agents push only with `tools/check.py push`**, open no pull requests, and never push `main`. The old daily push of the local `main` must stay off.
-- **Claim before you start:** post a claim (task, branch, worktree, session, date) on the board
-  before touching code, docs or spec. If someone else's claim already covers the task, pick another.
-  Release it when the work is merged.
+- **Agents merge only with `tools/check.py push`**, open no pull requests, and never push `main`. A plain push of a branch merges nothing. The old daily push of the local `main` must stay off.
+- **Claim before you start**, as AGENTS.md says. If someone else's claim already covers the task, pick another.
 - **Inactive task claims:** a task with no edits for 48 consecutive hours may be taken over. Check
   the brief, its branch and worktree, and the latest board posts for newer work; record the takeover
   on the board with the date, new owner, branch and scope, and preserve earlier work.
@@ -226,7 +222,7 @@ or stacked bars/areas.
 
 ## In flight (check for recent edits before claiming)
 
-Live claims are on the board. The branches `origin-cases-*`, `gui-t65-scroll`, `gui-t72-t179-menus`, `gui-t74-windows` and `op-*`
+Live claims are commits `docs: claim T...` on branches (AGENTS.md). The branches `origin-cases-*`, `gui-t65-scroll`, `gui-t72-t179-menus`, `gui-t74-windows` and `op-*`
 of the comparisons are merged (`op-params` and `op-tree` belong to another session).
 
 Older branches and worktrees from 2026-11 (for example `excel-io`, `graph-p0`, `hist-prob`,

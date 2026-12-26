@@ -108,8 +108,9 @@ def what_failed(repository: str, run: str) -> str:
 
     out = []
     for job in json.loads(api(f"repos/{repository}/actions/runs/{run}/jobs?per_page=50")).get("jobs", []):
-        if job["conclusion"] == "failure":
-            steps = [s["name"] for s in job["steps"] if s["conclusion"] == "failure"]
+        # A job that reached its time limit counts as cancelled.
+        if job["status"] == "completed" and job["conclusion"] not in ("success", "skipped"):
+            steps = [f"{s['name']} ({s['conclusion']})" for s in job["steps"] if s["conclusion"] not in ("success", "skipped", None)]
             logs = f"repos/{repository}/actions/jobs/{job['id']}/logs"
             out.append(f"{job['name']}: {', '.join(steps)}\n{errors_in(api(logs))}")
     return "\n".join(out)

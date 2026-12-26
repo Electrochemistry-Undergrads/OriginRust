@@ -732,6 +732,5 @@ that are missing from Argos and have no existing brief or handoff entry.
 | [T72](T72-copy-paste-format.md) | Graph, axis and legend Copy Format and Paste Format To (B2 slice 1) | M | Partly done. Paste Format To lists and fields of the legend, axis, plot and page menus measured and matched 2026-12-23 (graphing 26.20). Left: a plot format to copy, legend rotation and script. |
 | [T81](T81-partial-correlation-anova3-rmanova.md) | Partial Correlation Coefficient, Three-Way ANOVA, One-Way and Two-Way Repeated Measures ANOVA (B8 slice) | L | done 2026-11-16 (`partial-corr`, `anova3`, `rmanova`, statistics.md 24-26, Origin 2016 runs reproduced); left: Raw layout, missing values, two-way means comparisons, mean/plot graphs |
 
-For every active claim (including matrices/contour/heatmaps), read the current
-[HANDOFF table](../../HANDOFF.md). This index is not a second claims ledger. Older branches and
+Claims: see "Start a task" in [AGENTS.md](../../AGENTS.md). This index is not a second claims ledger. Older branches and
 completion rows do not override that table or HANDOFF's inactivity/takeover policy.

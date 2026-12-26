@@ -8,12 +8,13 @@ change this page in the same merge.
 
 1. Find your task without opening the list (700 rows): `grep '^| \[*T123' docs/tasks/README.md`. Then read its one brief, `docs/tasks/T123-*.md`.
    No task given? Then read `docs/tasks/PLAN.md`.
-2. Look whether somebody else has it: the status in that row, `git fetch && git branch -a`, and on the owner's computer the last 60 lines of
-   the board `re-workspace/scratch/peer-notes.md`. Then write your claim (the board, or the row in a cloud session).
+2. Look whether somebody else has it: the status in that row, and `git fetch && git log --remotes --oneline --since=1.month --grep T123`.
 3. `python3 tools/worktree.py NAME` makes a branch and a worktree with the libraries already compiled; work in the folder it prints. Build there
    without `CARGO_TARGET_DIR` or other build settings in the environment. Two worktrees must never share a build folder: cargo compares only
    file times and can run the other one's program. When the task is merged: `git worktree remove FOLDER`.
-   In a cloud session work in the checkout you have; the first `check.py` takes over compiled libraries if the environment stored them.
+   In a cloud session skip this step and work in the checkout you have.
+4. Claim it: set the row's status to `claimed DATE`, commit as `docs: claim T123`, and `git push origin HEAD:refs/heads/claude/NAME` (in a cloud
+   session your own branch). A push like this only shows your claim to the others; it merges nothing.
 
 ## Check your work
 

@@ -114,23 +114,34 @@ def tests_before_a_push(files: list[str], crates: list[str]) -> list[list[str]]:
     return ([others] if others else []) + ([["-p", "argos-app", "--", *modules]] if modules else [])
 
 
-def push() -> int:
-    """Checks, and gives the branch to GitHub, which tests everything and then merges it into main."""
+def on_github() -> str:
+    """The name of this branch on GitHub, which tests only `claude/...`."""
     branch = git("branch", "--show-current").strip()
     if branch in ("", "main"):
         sys.exit("FAIL be on the branch of your task, not on main")
+    return branch if branch.startswith("claude/") else f"claude/{branch}"
+
+
+def push() -> int:
+    """Checks, and gives the branch to GitHub, which tests everything and then merges it into main."""
+    there = on_github()
     if git("status", "--porcelain").strip():
         sys.exit("FAIL commit your changes first")
     git("fetch", "-q", "origin", "main")
-    if subprocess.run(["git", "merge", "-q", "--no-edit", "origin/main"], cwd=ROOT, capture_output=True).returncode:
+    # GitHub may have merged main into the branch there and found an error then.
+    mine = git("ls-remote", "origin", f"refs/heads/{there}").split()[:1]
+    if mine:
+        git("fetch", "-q", "origin", f"refs/heads/{there}")
+    for other in [*mine, "origin/main"]:
+        if not subprocess.run(["git", "merge", "-q", "--no-edit", other], cwd=ROOT, capture_output=True).returncode:
+            continue
         print("FAIL conflict with main; correct these files and commit, then again:\n" + git("diff", "--name-only", "--diff-filter=U"))
         return 1
     return 0
 
 
 def send() -> int:
-    branch = git("branch", "--show-current").strip()
-    there = branch if branch.startswith("claude/") else f"claude/{branch}"
+    there = on_github()
     if git("rev-parse", "HEAD").strip() == git("rev-parse", "origin/main").strip():
         print("ok   nothing to merge: main has all of this branch")
         return 0
@@ -146,13 +157,12 @@ def send() -> int:
     return 0
 
 
-def wait(minutes: float = 60) -> int:
+def wait(minutes: float = 60, pause: float = 20) -> int:
     """Waits for the result of GitHub for the pushed commit."""
-    branch = git("branch", "--show-current").strip()
-    there = branch if branch.startswith("claude/") else f"claude/{branch}"
+    there = on_github()
     asked = git("rev-parse", "HEAD").strip()
     end = time.monotonic() + minutes * 60
-    seen = ""
+    seen, rounds = "", 0
     while time.monotonic() < end:
         listed = subprocess.run(["git", "ls-remote", "origin", f"refs/ci-result/{there}"], cwd=ROOT, capture_output=True, text=True).stdout.split()
         if listed and listed[0] != seen:
@@ -167,7 +177,20 @@ def wait(minutes: float = 60) -> int:
             if mark == asked and text.startswith("failed"):
                 print(f"FAIL {text.removeprefix('failed: ')}")
                 return 1
-        time.sleep(20)
+        # Should the result be missing, main itself says it.
+        rounds += 1
+        if rounds % 6 == 0:
+            git("fetch", "-q", "origin", "main")
+            if subprocess.run(["git", "merge-base", "--is-ancestor", asked, "origin/main"], cwd=ROOT).returncode == 0:
+                print("ok   merged: main has this commit")
+                return 0
+            now = git("ls-remote", "origin", f"refs/heads/{there}").split()[:1]
+            if now and now[0] != asked:
+                git("fetch", "-q", "origin", f"refs/heads/{there}")
+                if subprocess.run(["git", "merge-base", "--is-ancestor", asked, now[0]], cwd=ROOT).returncode or MARK not in git("log", "-1", "--format=%B", now[0]) and not git("log", "-1", "--format=%s", now[0]).startswith("Merge main into"):
+                    print("FAIL a newer push of this branch replaced this one")
+                    return 1
+        time.sleep(pause)
     print(f"FAIL no result after {minutes:.0f} minutes; look at the runs of {there} on GitHub")
     return 1
 

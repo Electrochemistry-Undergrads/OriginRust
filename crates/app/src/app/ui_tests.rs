@@ -1177,6 +1177,33 @@ fn linear_fit_with_x_error_asks_for_an_x_error_column_then_fits() {
     assert!(sheet_names(&h).contains(&"FitLinear1".to_string()), "{:?}", sheet_names(&h));
 }
 
+/// Origin's Computation Method of Linear Fit with X Error (T832): the window offers York, FV and Deming. Deming takes no
+/// X-error column and no weights, and the correlation box belongs to York only. The help's methods are not measured.
+#[test]
+fn the_fit_window_offers_the_computation_method_of_the_straight_line_with_x_error() {
+    let mut h = start(vec![decays_file("fitxerrmethod")]);
+    let book = project(&h).workbooks().next().unwrap().id;
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::Fit { book, column: None, kind: FitKind::LinearXError }, &ctx);
+    settle(&mut h);
+    click(&mut h, "Advanced");
+    h.get(By::new().role(egui::accesskit::Role::ComboBox).value("York")).click();
+    settle(&mut h);
+    assert!(h.query_by_label("Correlation Between X and Y Errors").is_some(), "York has the correlation box");
+    click(&mut h, "Deming");
+    assert!(h.query_by_label("Correlation Between X and Y Errors").is_none(), "Deming has no correlation box");
+    assert!(
+        h.query_by_label("Standard Deviation of X").is_some() && h.query_by_label("Standard Deviation of Y").is_some()
+    );
+    let request = h.state().fit.as_ref().unwrap().request_for_test().unwrap();
+    assert_eq!(request.xerr.method, argos_fit::xerr::XErrMethod::Deming);
+    assert_eq!((request.weighting, request.x_error), (argos_core::fitting::FitWeighting::None, None));
+    // The sheet has no X-error column, and Deming's line needs none: the fit is made.
+    click(&mut h, "Done");
+    assert!(h.state().fit.is_none(), "{:?}", h.state().fit.as_ref().map(|d| d.problem_for_test()));
+    assert!(sheet_names(&h).contains(&"FitLinear1".to_string()), "{:?}", sheet_names(&h));
+}
+
 /// Orthogonal Distance Regression in the fit window (T764): the error columns of the sheet are taken, another X-error
 /// column can be chosen, and what does not go with it is refused with a message.
 #[test]

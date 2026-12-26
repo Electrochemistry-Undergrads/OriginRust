@@ -15,12 +15,14 @@ use super::fit_residuals::{Allowed, ResidualControls};
 use crate::buttons::{PushButton as _, push};
 use argos_core::analysis::RowRange;
 use argos_core::fitting::Algorithm;
+use argos_core::fitting::XErrSettings;
 use argos_core::fitting::{
     BandChoice, FindOptions, FitModel, FitOutcome, FitRequest, FitRequestError, FitWeighting, FunctionInfo,
     MultiFitOutcome, ParamSetting, SurfaceColumns, builtin_functions, model_parameters, surface_columns,
     surface_functions,
 };
 use argos_core::{ColumnId, Designation, Document, Project, WindowId};
+use argos_fit::xerr::XErrMethod;
 use eframe::egui::{self, DragValue, RichText};
 use std::path::PathBuf;
 
@@ -251,6 +253,8 @@ pub struct FitDialog {
     /// `own_x_error`.
     x_error_col: Option<ColumnId>,
     own_x_error: Option<String>,
+    /// Linear Fit with X Error: Origin's Computation Method and its options (T832). Not used by other fits.
+    xerr: XErrSettings,
     /// The Y columns that can be fitted together with `y` (no fit results).
     dataset_choices: Vec<(ColumnId, String)>,
     /// Further columns fitted together with `y`.
@@ -429,6 +433,7 @@ impl FitDialog {
             weight_choices,
             weight_col,
             x_error_col: None,
+            xerr: XErrSettings::default(),
             own_x_error: None,
             dataset_choices,
             extra: Vec::new(),
@@ -844,6 +849,17 @@ impl FitDialog {
         if self.weighting == FitWeighting::Direct {
             r.y_error = self.weight_col;
         }
+        // Linear Fit with X Error: its computation method (T832). Deming's method takes no weights.
+        if self.kind == FitKind::LinearXError {
+            r.xerr = XErrSettings {
+                correlation: if self.xerr.method == XErrMethod::York { self.xerr.correlation } else { 0.0 },
+                ..self.xerr
+            };
+            if self.deming() {
+                r.weighting = FitWeighting::None;
+                r.y_error = None;
+            }
+        }
         // The X-error fit has no such switch (the box is hidden), so a state left from another fit must not reach it.
         r.scale_errors = self.scale_errors || self.kind == FitKind::LinearXError;
         r.covariance_matrix = self.covariance_matrix;
@@ -881,6 +897,17 @@ impl FitDialog {
         (self.tab, self.page) = (FitTab::Settings, FitPage::ResidualPlots);
     }
 
+    /// The Advanced page of Linear Fit with X Error with the computation method `name` (york, fv or deming) chosen,
+    /// for the pictures of the window (`--show fit-xerr:deming`). Other names keep York.
+    pub fn open_xerr_method_page(&mut self, name: &str) {
+        (self.tab, self.page) = (FitTab::Settings, FitPage::Advanced);
+        self.xerr.method = match name.to_ascii_lowercase().as_str() {
+            "fv" => XErrMethod::Fv,
+            "deming" => XErrMethod::Deming,
+            _ => XErrMethod::York,
+        };
+    }
+
     /// Which residual results the chosen model can have.
     fn residuals_allowed(&self) -> Allowed {
         if self.surface() {
@@ -910,6 +937,11 @@ impl FitDialog {
     /// Whether the fit counts errors of X as well (orthogonal distance regression).
     fn odr(&self) -> bool {
         self.iterative() && self.algorithm == Algorithm::OrthogonalDistance
+    }
+
+    /// Linear Fit with X Error by Deming's method, which takes no weights (T832).
+    fn deming(&self) -> bool {
+        self.kind == FitKind::LinearXError && self.xerr.method == XErrMethod::Deming
     }
 
     /// Whether the window fits several columns at once.
@@ -1192,21 +1224,25 @@ impl FitDialog {
 
     fn data_selection_ui(&mut self, ui: &mut egui::Ui) -> bool {
         let mut column_changed = false;
-        ui.horizontal(|ui| {
-            ui.label("Weights");
-            ui.radio_value(&mut self.weighting, FitWeighting::None, "None");
-            ui.add_enabled_ui(self.has_error_column, |ui| {
-                ui.radio_value(&mut self.weighting, FitWeighting::Instrumental, "Error bars (1/err²)")
-                    .on_disabled_hover_text("The column has no Y-error column next to it.");
-            });
-            ui.radio_value(&mut self.weighting, FitWeighting::Statistical, STATISTICAL_LABEL);
-            ui.add_enabled_ui(!self.weight_choices.is_empty(), |ui| {
-                ui.radio_value(&mut self.weighting, FitWeighting::Direct, "Direct").on_hover_text(
-                    "The weights are the values of a column, used as given (1/err\u{b2} for errors err).",
-                );
+        // Deming's method takes no weights (T832): the weights are not offered for it.
+        let weights_allowed = !self.deming();
+        ui.add_enabled_ui(weights_allowed, |ui| {
+            ui.horizontal(|ui| {
+                ui.label("Weights");
+                ui.radio_value(&mut self.weighting, FitWeighting::None, "None");
+                ui.add_enabled_ui(self.has_error_column, |ui| {
+                    ui.radio_value(&mut self.weighting, FitWeighting::Instrumental, "Error bars (1/err²)")
+                        .on_disabled_hover_text("The column has no Y-error column next to it.");
+                });
+                ui.radio_value(&mut self.weighting, FitWeighting::Statistical, STATISTICAL_LABEL);
+                ui.add_enabled_ui(!self.weight_choices.is_empty(), |ui| {
+                    ui.radio_value(&mut self.weighting, FitWeighting::Direct, "Direct").on_hover_text(
+                        "The weights are the values of a column, used as given (1/err\u{b2} for errors err).",
+                    );
+                });
             });
         });
-        if self.weighting == FitWeighting::Direct {
+        if self.weighting == FitWeighting::Direct && weights_allowed {
             ui.horizontal(|ui| {
                 ui.label("Weight column");
                 let label = self
@@ -1448,8 +1484,54 @@ impl FitDialog {
         ui.weak("Origin's choices of names, tables and the results sheet arrangement are not offered.");
     }
 
+    /// Origin's Computation Method of Linear Fit with X Error, and the options of the method chosen (T832). The
+    /// FV and Deming methods follow OriginLab's published help, not measured results.
+    fn xerr_method_ui(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            ui.label("Computation Method");
+            let label = match self.xerr.method {
+                XErrMethod::York => "York",
+                XErrMethod::Fv => "FV",
+                XErrMethod::Deming => "Deming",
+            };
+            egui::ComboBox::from_id_salt("fit_xerr_method").selected_text(label).width(160.0).show_ui(ui, |ui| {
+                ui.selectable_value(&mut self.xerr.method, XErrMethod::York, "York");
+                ui.selectable_value(&mut self.xerr.method, XErrMethod::Fv, "FV")
+                    .on_hover_text("Fasano and Vio (1988). Argos follows OriginLab's published help; not measured.");
+                ui.selectable_value(&mut self.xerr.method, XErrMethod::Deming, "Deming").on_hover_text(
+                    "Needs no X-error column and no weights. Argos follows OriginLab's published help; not measured.",
+                );
+            });
+        });
+        match self.xerr.method {
+            XErrMethod::York => {
+                ui.horizontal(|ui| {
+                    ui.label("Correlation Between X and Y Errors");
+                    ui.add(DragValue::new(&mut self.xerr.correlation).range(-0.999..=0.999).speed(0.01)).on_hover_text(
+                        "One value for all points: 0 for unrelated errors, up to 1 for errors that go together.",
+                    );
+                });
+            }
+            XErrMethod::Deming => {
+                ui.horizontal(|ui| {
+                    ui.label("Standard Deviation of X");
+                    ui.add(DragValue::new(&mut self.xerr.sd_x).range(1e-9..=1e9).speed(0.01))
+                        .on_hover_text("Only the ratio with the standard deviation of Y matters.");
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Standard Deviation of Y");
+                    ui.add(DragValue::new(&mut self.xerr.sd_y).range(1e-9..=1e9).speed(0.01));
+                });
+            }
+            XErrMethod::Fv => {}
+        }
+    }
+
     fn advanced_ui(&mut self, ui: &mut egui::Ui) {
         ui.strong("Fit Control");
+        if self.kind == FitKind::LinearXError {
+            self.xerr_method_ui(ui);
+        }
         ui.horizontal(|ui| {
             ui.label("Maximum iterations");
             ui.add(DragValue::new(&mut self.max_iterations).range(1..=100_000).speed(1.0));

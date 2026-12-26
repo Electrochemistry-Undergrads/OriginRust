@@ -11242,6 +11242,17 @@ impl ArgosApp {
                         self.focus(book);
                     }
                 }
+                // The Fit window of Linear Fit with X Error on its Advanced page, with the method given (T832).
+                "fit-xerr" => {
+                    let book = project.workbooks().next().map(|b| b.id);
+                    if let Some(book) = book {
+                        self.fit = FitDialog::new(self.doc.project(), book, None, FitKind::LinearXError);
+                        if let Some(d) = &mut self.fit {
+                            d.open_xerr_method_page(arg);
+                        }
+                        self.focus(book);
+                    }
+                }
                 // The same window on the page Residual Plots.
                 "fit-residuals" => {
                     let book = project.workbooks().next().map(|b| b.id);

@@ -261,9 +261,8 @@ the `check` job can fail on code that is clean here.
 shows (LESSONS.md). Do not add `cargo nextest run --workspace` or `cargo test -p argos-app`: that runs the same tests twice.
 To check that a test does not depend on others, run it alone.
 Integration tests are one program per crate, `crates/<crate>/tests/it/`; a new file there needs a `mod` line in `main.rs`.
-Use a distinct `CARGO_TARGET_DIR=target/wt-<worktree>` on C: (the NVMe drive); take the `workspace-test` lock for a
-full run. Never let two worktrees use one build folder: cargo compares only file times and can take the program of the
-other worktree for up to date.
+Take the `workspace-test` lock for a full run on the owner's computer. `tools/worktree.py` gives each task its own build folder; never let two
+worktrees use one: cargo compares only file times and can take the program of the other worktree for up to date.
 Check free space first. App changes also need a focused UI regression and a screenshot/export check;
 numeric changes need reference fixtures (Origin case files where possible).
 

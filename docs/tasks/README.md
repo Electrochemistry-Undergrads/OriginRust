@@ -13,8 +13,8 @@ a brief names the exact spec section and audit letter to open only when you need
 
 1. **Claim it before work**, as AGENTS.md says under "Start a task". Existing branches are leads: check their brief, recent edits and
    claims rather than assuming every old branch is active. HANDOFF has the 48-hour rule for takeovers.
-2. **Branch and worktree.** `git worktree add .claude/worktrees/<branch> -b <branch> main`. Build
-   with your own folder: `CARGO_TARGET_DIR=target/wt-<branch> CARGO_PROFILE_DEV_DEBUG=0`. Check
+2. **Branch and worktree.** `python3 tools/worktree.py <branch>`, then work in the folder it prints. The build folder is
+   `target/` there: set no `CARGO_TARGET_DIR` and no `CARGO_PROFILE_*`, or every library is compiled again. Check
    `df -h .` (macOS/Linux) or `df -h /c` (Windows Git Bash) first (LESSONS "Parallel build
    folders fill the disk").
 3. **Find code by name, not line number.** Line numbers in the briefs and the audit drift. Use
@@ -31,8 +31,8 @@ a brief names the exact spec section and audit letter to open only when you need
 6. **Checks.** `python3 tools/check.py` after an edit, `python3 tools/check.py test NAME` for the tests beside it, and
    `python3 tools/check.py all` once, before the merge and after merging `main` (step 7), from the worktree. It prints only
    the errors. HANDOFF "Verification and completion" has the details.
-7. **Merge** as AGENTS.md says under "Merge", one branch at a time. Then clean only your task's build folder: Windows Git Bash
-   `tools/clean-target.sh wt-<branch>`; macOS/Linux `cargo clean --target-dir target/wt-<branch>`. Tick `docs/ROADMAP.md` and
+7. **Merge** as AGENTS.md says under "Merge", one branch at a time. Then remove your worktree with its build folder:
+   `git worktree remove .claude/worktrees/<branch>`. Tick `docs/ROADMAP.md` and
    recount the parity rows with `python3 tools/parity-count.py`. Release only your own claim; keep other sessions' claims and results.
 8. **Commits:** Conventional Commits subjects. **Never** add a `Co-Authored-By: Claude` or
    "Generated with Claude Code" line (owner rule); repeat this rule in every subagent prompt.

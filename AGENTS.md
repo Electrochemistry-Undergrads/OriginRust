@@ -10,9 +10,9 @@ change this page in the same merge.
    No task given? Then read `docs/tasks/PLAN.md`.
 2. Look whether somebody else has it: the status in that row, `git fetch && git branch -a`, and on the owner's computer the last 60 lines of
    the board `re-workspace/scratch/peer-notes.md`. Then write your claim (the board, or the row in a cloud session).
-3. Work in your own worktree and build folder: `git worktree add .claude/worktrees/NAME -b NAME main`, and `CARGO_TARGET_DIR=target/wt-NAME`
-   in front of every command (a shell forgets it; PowerShell: `$env:CARGO_TARGET_DIR="target/wt-NAME"`).
-   Two worktrees must never share a build folder: cargo compares only file times and can run the other one's program.
+3. `python3 tools/worktree.py NAME` makes a branch and a worktree with the libraries already compiled; work in the folder it prints. Build there
+   without `CARGO_TARGET_DIR` or other build settings in the environment. Two worktrees must never share a build folder: cargo compares only
+   file times and can run the other one's program. When the task is merged: `git worktree remove FOLDER`.
 
 ## Check your work
 
@@ -24,7 +24,7 @@ change this page in the same merge.
 
 It prints one line for each step and only the errors. Do not run the same checks by hand as well, do not run all tests after each edit,
 and do not read whole logs: `check.log` in the build folder has the rest. If Clippy differs from GitHub's: `rustup update stable`.
-The first command in a new build folder compiles all libraries: minutes, on Windows up to 15. Let it finish; later ones take seconds.
+The first command in a new worktree compiles our own crates (and the libraries, if no other build folder had them): minutes, longer on Windows. Let it finish; later ones take seconds.
 On Windows use Git Bash, and `python` where `python3` does not start.
 
 A new integration test is a file in `crates/X/tests/it/` with a `mod NAME;` line in `main.rs` there. Only a test that changes

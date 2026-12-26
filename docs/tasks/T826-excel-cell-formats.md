@@ -27,8 +27,3 @@ without formats took 2.0 s and is taken as load from other work.
 - Long Name, Units and Comments cells are drawn on one line: an imported Wrap Text or vertical alignment is
   kept there but not shown.
 - MCP's `import_files` has no switch for Import Cell Formats (it reads the formats).
-- Sort Columns (each column on its own) of a wide striped import is slow: 20,000 rows by 50 columns take 23 s
-  against 0.1 s without formats. The usual sheet sort is quick.
-- A styles part in which one style names a missing font or fill loses the formats of all cells, with a warning;
-  only that style should fall back.
-- A file whose zip entries are written with backslashes gives its values but no formats, with a warning.

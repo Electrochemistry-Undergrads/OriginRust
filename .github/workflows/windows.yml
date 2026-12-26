@@ -36,8 +36,10 @@ jobs:
         if: steps.new.outputs.run
       - uses: Swatinem/rust-cache@v2
         if: steps.new.outputs.run
-      # Git Bash, as AGENTS.md asks. From an elevated PowerShell new folders belong to the group Administrators, and Argos refuses
-      # such a folder for its link to AI assistants ("belongs to another user"): 59 tests fail. An open fault of Argos.
+      # Git Bash, as AGENTS.md asks. It makes the user the owner of new files even with administrator rights.
       - shell: bash
         run: cargo test --workspace --no-fail-fast
         if: steps.new.outputs.run
+      # From PowerShell new files belong to the group Administrators here, as when somebody starts Argos as administrator.
+      - run: cargo test -p argos-mcp --no-fail-fast; if ($LASTEXITCODE) { exit 1 }; cargo test -p argos-app live --no-fail-fast
+        if: ${{ !cancelled() && steps.new.outputs.run }}

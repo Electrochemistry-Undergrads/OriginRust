@@ -94,12 +94,25 @@ pub struct Shape {
 }
 
 /// A PNG picture kept in the project (written as base64 text), with its size in pixels.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Picture {
     #[serde(with = "crate::worksheet::base64_bytes")]
     pub png: std::sync::Arc<Vec<u8>>,
     pub width_px: u32,
     pub height_px: u32,
+}
+
+/// Without the bytes: what a drawn graph reads off its `Debug` form (see [`crate::drawn`]) must not write out a
+/// picture of some megabytes.
+impl std::fmt::Debug for Picture {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let Picture { png, width_px, height_px } = self;
+        f.debug_struct("Picture")
+            .field("png_bytes", &png.len())
+            .field("width_px", width_px)
+            .field("height_px", height_px)
+            .finish()
+    }
 }
 
 fn default_head() -> f64 {

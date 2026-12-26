@@ -402,14 +402,19 @@ fn number_format(id: usize, codes: &HashMap<usize, String>) -> Option<NumberForm
 /// The format of every cell style. The workbook's default font (that of style 0) is the worksheet's
 /// own, so its family and size are not set. Black text stays automatic on a cell without fill, and on a
 /// filled one where it is the default font's colour (a black set on a filled cell by itself is kept).
-fn cell_formats(p: &Parsed, palette: &Palette) -> Result_<(Vec<CellFormat>, Vec<u32>)> {
+/// The formats that differ, the format of each cell style, and how many cell styles name a font or a
+/// fill that is not there; such a style is read with an empty one in its place.
+fn cell_formats(p: &Parsed, palette: &Palette) -> (Vec<CellFormat>, Vec<u32>, usize) {
     let default = p.styles.first().and_then(|s| p.fonts.get(s.font)).or_else(|| p.fonts.first());
     let mut formats = vec![CellFormat::default()];
     let mut known: HashMap<String, u32> = HashMap::from([(format!("{:?}", formats[0]), 0)]);
     let mut of_style = Vec::with_capacity(p.styles.len());
+    let (no_font, no_fill) = (Font::default(), Fill::default());
+    let mut incomplete = 0;
     for style in &p.styles {
-        let font = p.fonts.get(style.font).ok_or("a cell style names a font that is not there")?;
-        let fill = p.fills.get(style.fill).ok_or("a cell style names a fill that is not there")?;
+        let (font, fill) = (p.fonts.get(style.font), p.fills.get(style.fill));
+        incomplete += usize::from(font.is_none() || fill.is_none());
+        let (font, fill) = (font.unwrap_or(&no_font), fill.unwrap_or(&no_fill));
         let fill = fill.color.filter(|_| fill.solid).and_then(|c| palette.color(c));
         let automatic = fill.is_none() || default.is_some_and(|d| d.color == font.color);
         let text = font.color.and_then(|c| palette.color(c)).filter(|c| !(*c == Color::BLACK && automatic));
@@ -435,7 +440,7 @@ fn cell_formats(p: &Parsed, palette: &Palette) -> Result_<(Vec<CellFormat>, Vec<
         }
         of_style.push(id);
     }
-    Ok((formats, of_style))
+    (formats, of_style, incomplete)
 }
 
 const STYLES_PART: &str = "xl/styles.xml";
@@ -446,7 +451,8 @@ const STYLES_PART: &str = "xl/styles.xml";
 pub(super) fn without_damaged_styles(path: &Path) -> Option<std::fs::File> {
     static NEXT: AtomicU32 = AtomicU32::new(0);
     let mut zip = zip::ZipArchive::new(std::fs::File::open(path).ok()?).ok()?;
-    if walk(BufReader::new(zip.by_name(STYLES_PART).ok()?), |_| Ok(())).is_ok() {
+    let styles = find_part(&zip, STYLES_PART)?;
+    if walk(BufReader::new(zip.by_name(&styles).ok()?), |_| Ok(())).is_ok() {
         return None;
     }
     let name = format!("argos-xlsx-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
@@ -456,7 +462,7 @@ pub(super) fn without_damaged_styles(path: &Path) -> Option<std::fs::File> {
         let mut out = zip::ZipWriter::new(file);
         for i in 0..zip.len() {
             let part = zip.by_index_raw(i).ok()?;
-            if part.name().ok()? != STYLES_PART {
+            if part.name().ok()? != styles {
                 out.raw_copy_file(part).ok()?;
             }
         }
@@ -487,13 +493,15 @@ fn part_name(dir: &str, target: &str) -> String {
     parts.join("/")
 }
 
-/// The name the zip has the part `name` under, whatever its letter case.
+/// The name the zip has the part `name` under, whatever its letter case, and with a backslash in it
+/// read as a slash.
 fn find_part(zip: &Zip, name: &str) -> Option<String> {
     let names = || zip.file_names().filter_map(Result::ok);
     if names().any(|n| n == name) {
         return Some(name.to_string());
     }
-    names().find(|n| n.eq_ignore_ascii_case(name)).map(|n| n.into_owned())
+    let is_it = |n: &str| n.replace('\\', "/").eq_ignore_ascii_case(name);
+    names().find(|n| is_it(n)).map(|n| n.into_owned())
 }
 
 fn part<'a>(zip: &'a mut Zip, name: &str) -> Result_<impl BufRead + 'a> {
@@ -562,12 +570,20 @@ impl StyleBook {
         let mut of_style = Vec::new();
         // The part is optional.
         if find_part(&zip, &name).is_some() {
-            let read = part(&mut zip, &name).and_then(style_sheet).and_then(|parsed| {
+            let read = part(&mut zip, &name).and_then(style_sheet).map(|parsed| {
                 palette.indexed.clone_from(&parsed.indexed);
                 cell_formats(&parsed, &palette)
             });
             match read {
-                Ok(done) => (formats, of_style) = done,
+                Ok(done) => {
+                    let incomplete;
+                    (formats, of_style, incomplete) = done;
+                    if incomplete > 0 {
+                        notes.push(format!(
+                            "cell styles that name a font or fill that is not there were read without it ({incomplete})"
+                        ));
+                    }
+                }
                 Err(e) => notes.push(format!("the cell styles were not read ({name}: {e})")),
             }
         }

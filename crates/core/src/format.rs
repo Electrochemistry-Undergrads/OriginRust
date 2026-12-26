@@ -91,6 +91,16 @@ impl FormatCode {
         numfmt::parse(self.0).is_ok_and(|f| f.is_calendar_date())
     }
 
+    /// True for a `CM` form (a month of the year).
+    pub fn is_month(self) -> bool {
+        numfmt::parse(self.0).is_ok_and(|f| f.is_month())
+    }
+
+    /// True for a `CD` form (a day of the week).
+    pub fn is_weekday(self) -> bool {
+        numfmt::parse(self.0).is_ok_and(|f| f.is_weekday())
+    }
+
     /// The value as this format shows it; a format of a newer build that cannot be read gives the
     /// General text.
     pub fn format(self, v: f64) -> String {

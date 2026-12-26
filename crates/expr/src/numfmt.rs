@@ -558,6 +558,16 @@ impl CustomFormat {
         matches!(self.kind, Kind::DateTime { calendar: true, .. } | Kind::DateLetter(_))
     }
 
+    /// True for a `CM` form: the number is shown as a month.
+    pub fn is_month(&self) -> bool {
+        matches!(self.kind, Kind::Month(_))
+    }
+
+    /// True for a `CD` form: the number is shown as a weekday.
+    pub fn is_weekday(&self) -> bool {
+        matches!(self.kind, Kind::Weekday(_))
+    }
+
     /// The Excel number format that shows a number as this format does; `None` where Excel's format codes have
     /// no such form (and for dates, which Excel counts differently).
     pub fn excel_code(&self) -> Option<String> {

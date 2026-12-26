@@ -48,6 +48,8 @@ fn kind(c: &Column) -> Kind {
         NumberFormat::Time(_) => Kind::Time,
         NumberFormat::Custom(code) if code.is_calendar_date() => Kind::Date,
         NumberFormat::Custom(code) if code.is_date_time() => Kind::Time,
+        NumberFormat::Custom(code) if code.is_month() => Kind::Month,
+        NumberFormat::Custom(code) if code.is_weekday() => Kind::Weekday,
         NumberFormat::Month(_) => Kind::Month,
         NumberFormat::Weekday(_) => Kind::Weekday,
         _ => Kind::Plain,
@@ -342,6 +344,9 @@ mod tests {
             // Custom date and time formats: a `D` form is a date, and an elapsed time `TDDD:HH` is a time.
             NumberFormat::Custom(FormatCode::new("Dyyyy-MM-dd").unwrap()),
             NumberFormat::Custom(FormatCode::new("TDDD:HH").unwrap()),
+            // Custom month and weekday forms: a number in them is a month or a weekday name, not a plain number.
+            NumberFormat::Custom(FormatCode::new("CM0").unwrap()),
+            NumberFormat::Custom(FormatCode::new("CD2").unwrap()),
         ] {
             p.column_mut(c).unwrap().format = format;
             assert_eq!(insert(&mut p, c, 1, "Sheet", "Sheet Index"), "1", "{format:?}");
@@ -394,6 +399,19 @@ mod tests {
             doc.undo();
         }
         assert!(doc.project() == &before);
+    }
+
+    #[test]
+    fn a_named_cell_of_a_custom_month_or_weekday_gives_its_name() {
+        let (mut p, b, c) = book(ColumnData::numeric(vec![1.0]));
+        let month = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![3.0])).unwrap();
+        p.column_mut(month).unwrap().format = NumberFormat::Custom(FormatCode::new("CM0").unwrap());
+        let shown = p.column(month).unwrap().shown_text(0);
+        assert!(shown.chars().all(|ch| ch.is_alphabetic()), "a month name, not a number: {shown}");
+        p.define_name("Month", month, 0).unwrap();
+        let e = find(&p, c, "Names", "Month").unwrap();
+        assert_eq!(e.shown, shown);
+        assert_eq!(e.value, Inserted::Text(shown));
     }
 
     #[test]

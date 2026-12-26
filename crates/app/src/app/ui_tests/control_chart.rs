@@ -126,3 +126,42 @@ fn a_historical_value_that_the_window_no_longer_shows_is_not_used() {
     let (_, counts) = result_column(&h, "Samples");
     assert_eq!(counts, [24.0], "the C chart was made");
 }
+
+fn set_number(h: &mut Harness<'static, ArgosApp>, label: &str, text: &str) {
+    h.get_by_role_and_label(Role::SpinButton, label).click();
+    settle(h);
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    h.event(egui::Event::Text(text.into()));
+    settle(h);
+    h.key_press(egui::Key::Enter);
+    settle(h);
+}
+
+#[test]
+fn the_length_of_moving_range_is_shown_wherever_it_is_used() {
+    const LENGTH: &str = "Length of moving range";
+    let mut h =
+        start(vec![csv_file("control-chart-length", "one", "t,y\n1,1\n2,2\n3,1.5\n4,9\n5,1\n6,2\n7,1.4\n8,1.8\n")]);
+    show_window(&mut h, "Book1 - one.csv");
+    menu_path(&mut h, &["Statistics", "Control Chart..."]);
+    // Subgroups of five estimate from the subgroups; with a size of one the values are single.
+    combo(&mut h, "Xbar-R", "EWMA");
+    assert!(!has_label(&h, LENGTH));
+    set_number(&mut h, "Subgroup size", "1");
+    assert!(has_label(&h, LENGTH));
+    set_number(&mut h, "Subgroup size", "5");
+    assert!(!has_label(&h, LENGTH));
+    combo(&mut h, "Automatic", "Median moving range");
+    assert!(has_label(&h, LENGTH));
+    combo(&mut h, "Median moving range", "Automatic");
+    // A length set for I-MR stays in sight for the Individuals chart, which uses it too.
+    combo(&mut h, "EWMA", "I-MR");
+    set_number(&mut h, LENGTH, "4");
+    combo(&mut h, "I-MR", "Individuals");
+    assert!(has_label(&h, LENGTH));
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "{:?}", h.state().status);
+    let (_, sigma) = result_column(&h, "Sigma within");
+    // The ranges of four neighbours are 8, 8, 8, 8 and 1; d2(4) = 2.059.
+    assert!((sigma[0] - 33.0 / 5.0 / 2.059).abs() < 1e-3, "{sigma:?}");
+}

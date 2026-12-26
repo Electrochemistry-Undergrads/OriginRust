@@ -38,6 +38,27 @@ impl ControlChartState {
         self.group.is_some() && !chart.is_individual() && chart != ChartType::C
     }
 
+    /// Whether the chart reads the length of a moving range: it plots them, or sigma can come from them.
+    fn uses_range_length(&self) -> bool {
+        use ChartType as C;
+        let chart = self.spec.options.chart;
+        if matches!(chart, C::Imr | C::MovingRange) {
+            return true;
+        }
+        if chart.is_attribute() {
+            return false;
+        }
+        match self.spec.options.method {
+            ControlSigma::MovingRange | ControlSigma::MedianRange => true,
+            // Automatic takes moving ranges for single values. A column of IDs may name each value once.
+            ControlSigma::Auto => {
+                !matches!(chart, C::XbarR | C::XbarS | C::R | C::S)
+                    && (chart.is_individual() || self.group.is_some() || self.spec.subgroup == 1)
+            }
+            _ => false,
+        }
+    }
+
     pub fn tool(&self) -> Result<Tool, String> {
         let mut spec = self.spec;
         if spec.options.chart.is_individual() || spec.options.chart == ChartType::C {
@@ -70,6 +91,7 @@ impl ControlChartState {
     }
 
     pub fn ui(&mut self, ui: &mut egui::Ui, columns: &[(ColumnId, String)]) {
+        let shows_range_length = self.uses_range_length();
         let o = &mut self.spec.options;
         ui.horizontal(|ui| {
             let label = ui.label("Chart");
@@ -174,8 +196,10 @@ impl ControlChartState {
                 ui.add(egui::DragValue::new(value).range(1..=25)).labelled_by(label.id);
             });
         };
+        if shows_range_length {
+            whole(ui, "Length of moving range", &mut o.range_length);
+        }
         match chart {
-            ChartType::Imr | ChartType::MovingRange => whole(ui, "Length of moving range", &mut o.range_length),
             ChartType::MovingAverage => whole(ui, "Length of moving average", &mut o.average_length),
             ChartType::Ewma => number(ui, "EWMA weight", &mut o.weight, 0.01),
             ChartType::Cusum => {

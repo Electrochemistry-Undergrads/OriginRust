@@ -4171,7 +4171,9 @@ the historical mean to CUSUM (which has its Target box).
 **Points and limits** as the algorithm page writes them, each point with its own limits for its subgroup size. K of test
 1 is the number of standard deviations of the limits, also when the test is off. Lower limits of ranges, deviations and
 counts stop at 0; proportions stop at 1 and NP at the subgroup size. A subgroup of one value has no point, centre or
-limits on an R or S chart. A moving range takes 2 to 25 values. CUSUM: upper and lower sums with slack k (0.5) and limits h (4), in standard deviations of each subgroup mean;
+limits on an R or S chart. A moving range takes 2 to 25 values; the window shows its length for
+I-MR and MR and for every other measurement chart whose sigma can come from moving ranges (a moving range method, or
+Automatic on Individuals, a column of subgroups or a subgroup size of 1). CUSUM: upper and lower sums with slack k (0.5) and limits h (4), in standard deviations of each subgroup mean;
 optional fast initial response and reset after a signal. Without a target the historical mean, else the mean of the data,
 is used (our own rule; the app's dialog has a Target box).
 

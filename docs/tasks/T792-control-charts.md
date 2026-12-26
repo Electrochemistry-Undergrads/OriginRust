@@ -30,6 +30,8 @@ is newer than Origin 2016.
 - After the second review: the texts right of the frame stay on the page for long numbers (pictures of the whole page
   looked at for values near 520, 2.5 million and 1000000 with a range of thousandths); a subgroup column that is also a
   data column is refused (it gave an empty result, here and in Process Capability).
+- After the third review: the window shows the length of a moving range wherever it is used (a length set for I-MR
+  changed the limits of an Individuals or EWMA chart without being shown). UI test.
 
 ## What it does now
 

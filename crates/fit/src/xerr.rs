@@ -782,7 +782,16 @@ mod method_tests {
     #[test]
     fn deming_matches_the_reference_for_equal_standard_deviations() {
         let r = fit_linear_xerr(&X, &Y, &SX, &SY, &with(XErrMethod::Deming, 0.0)).unwrap();
-        check_deming(&r, 0.1787049516, 1.976954455, 0.3304400526, 0.06548624402, 0.2185619996, 0.03642699993, 0.9986633520);
+        check_deming(
+            &r,
+            0.1787049516,
+            1.976954455,
+            0.3304400526,
+            0.06548624402,
+            0.2185619996,
+            0.03642699993,
+            0.9986633520,
+        );
         close(r.covariance[1], -0.01929801670, "cov ab");
         close(r.stats.pearson_r.unwrap(), 0.9967278719, "pearson r");
         close(r.param("Slope").unwrap().t_value, 30.18885083, "t slope");
@@ -799,7 +808,16 @@ mod method_tests {
     fn deming_matches_the_reference_for_sd_y_twice_sd_x() {
         let opts = XErrOptions { sd_y: 2.0, ..with(XErrMethod::Deming, 0.0) };
         let r = fit_linear_xerr(&X, &Y, &SX, &SY, &opts).unwrap();
-        check_deming(&r, 0.1963409388, 1.973035347, 0.3299077532, 0.06537515333, 0.1355700858, 0.02259501430, 0.9991709012);
+        check_deming(
+            &r,
+            0.1963409388,
+            1.973035347,
+            0.3299077532,
+            0.06537515333,
+            0.1355700858,
+            0.02259501430,
+            0.9991709012,
+        );
         close(r.covariance[1], -0.01923259803, "cov ab");
         close(r.param("Slope").unwrap().t_value, 30.18020221, "t slope");
         close(r.param("Slope").unwrap().lcl, 1.813068109, "lower limit slope");

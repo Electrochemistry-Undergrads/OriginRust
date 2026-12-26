@@ -291,9 +291,9 @@ name = "argos-calc"
 version = "0.1.0"
 dependencies = [
  "argos-features",
+ "argos-fft",
  "nalgebra",
  "num-bigint",
- "rustfft",
  "serde",
  "serde_json",
  "statrs",
@@ -364,13 +364,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "argos-fft"
+version = "0.1.0"
+dependencies = [
+ "argos-features",
+ "rustfft",
+]
+
+[[package]]
 name = "argos-fit"
 version = "0.1.0"
 dependencies = [
  "argos-expr",
  "argos-features",
+ "argos-fft",
  "nalgebra",
- "rustfft",
  "serde",
  "serde_json",
  "statrs",

@@ -24,7 +24,7 @@
 
 use std::f64::consts::PI;
 
-use rustfft::num_complex::Complex;
+use argos_fft::num_complex::Complex;
 use serde::{Deserialize, Serialize};
 
 type C = Complex<f64>;

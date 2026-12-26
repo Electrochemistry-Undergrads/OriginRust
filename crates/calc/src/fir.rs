@@ -26,8 +26,8 @@
 
 use std::f64::consts::PI;
 
+use argos_fft::num_complex::Complex;
 use nalgebra::{DMatrix, DVector};
-use rustfft::{FftPlanner, num_complex::Complex};
 use serde::{Deserialize, Serialize};
 
 use crate::iir::{FilterError, FilterResponse, FreqUnit, cutoffs, odd_ext, pass_stop};
@@ -408,7 +408,7 @@ pub fn window(kind: FirWindow, m: usize, param: Option<f64>) -> Result<Vec<f64>,
             } else {
                 pk.iter().enumerate().map(|(k, &v)| Complex::from_polar(v, PI / mf * k as f64)).collect()
             };
-            FftPlanner::new().plan_fft_forward(m).process(&mut data);
+            argos_fft::forward(m).process(&mut data);
             let w: Vec<f64> = data.iter().map(|c| c.re).collect();
             let w: Vec<f64> = if m % 2 == 1 {
                 let n = m.div_ceil(2);

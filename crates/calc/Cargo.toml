@@ -7,9 +7,9 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
+argos-fft.workspace = true
 nalgebra = "0.35"
 num-bigint = "0.4"
-rustfft = "6"
 serde.workspace = true
 statrs = { version = "0.19", default-features = false, features = ["std"] }
 

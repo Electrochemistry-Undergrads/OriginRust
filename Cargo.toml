@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/core", "crates/expr", "crates/calc", "crates/fit", "crates/io", "crates/plot", "crates/ops", "crates/mcp", "crates/cli", "crates/app", "crates/launcher", "crates/features"]
+members = ["crates/fft", "crates/core", "crates/expr", "crates/calc", "crates/fit", "crates/io", "crates/plot", "crates/ops", "crates/mcp", "crates/cli", "crates/app", "crates/launcher", "crates/features"]
 
 [workspace.package]
 version = "0.1.0"
@@ -12,6 +12,7 @@ license = "MIT OR Apache-2.0"
 [workspace.dependencies]
 argos-core = { path = "crates/core" }
 argos-features = { path = "crates/features" }
+argos-fft = { path = "crates/fft" }
 argos-calc = { path = "crates/calc" }
 argos-expr = { path = "crates/expr" }
 argos-fit = { path = "crates/fit" }

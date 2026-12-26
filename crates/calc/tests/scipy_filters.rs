@@ -41,7 +41,7 @@ fn near_vec(what: &str, got: &[f64], want: &[f64], rel: f64) {
     }
 }
 
-fn same_roots(what: &str, got: &[rustfft::num_complex::Complex<f64>], want: &[(f64, f64)], tol: f64) {
+fn same_roots(what: &str, got: &[argos_fft::num_complex::Complex<f64>], want: &[(f64, f64)], tol: f64) {
     assert_eq!(got.len(), want.len(), "{what}: count");
     let mut left: Vec<(f64, f64)> = got.iter().map(|c| (c.re, c.im)).collect();
     for w in want {

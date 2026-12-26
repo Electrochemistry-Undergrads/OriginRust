@@ -2449,7 +2449,7 @@ Built from OriginLab's published pages (not measured in Origin; the checks are n
   decompose`). Output in a new sheet, in the order of Origin's sample report (`mdwt` help, Code Sample): the last approximation
   `CA<L>`, then the details `CD<L>` down to `CD1`. Test: CLI `wavelet_mdwt_writes_the_levels_coarsest_first` (Haar, two levels,
   by hand from the Haar formula); zero-padded levels against PyWavelets `wavedec(mode="zero")` in `wavelet_2d_pywt.rs`.
-  The window and menu item are built (Analysis > Signal Processing > Wavelet > Multi-Scale DWT...). Not built: the MCP tool (no neighbour has one for `dwt`), and the missing-value and length
+  The window and menu item are built (Analysis > Signal Processing > Wavelet > Multi-Scale DWT...). MCP reaches it as `wavelet_mdwt` through the analyze bridge, as every `argos analyze` tool. Not built: the missing-value and length
   limits of Origin's `mdwt` (not measured).
 - **2D Decompose** (`argos_calc::dwt2`, `Dwt2`; OriginLab's 2D Wavelet Decomposition page: separable 1D filtering, periodic extension
   always). Four quarter-size matrices: `ca` (low, low), `ch` (high along the row index, low along the column index: horizontal

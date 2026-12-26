@@ -360,7 +360,7 @@ fn filter(a: MatrixFilterArgs) -> Result<()> {
 fn wavelet2d(a: Wavelet2dArgs) -> Result<()> {
     let mut project = load_project(&a.project)?;
     let wavelet = argos_core::analysis::Wavelet::parse(&a.wavelet).ok_or_else(|| {
-        anyhow!("{:?} is not a wavelet: haar, db2 to db10, b11 to b37 (as in analyze wavelet-decompose)", a.wavelet)
+        anyhow!("{:?} is not a wavelet: haar, db2 to db10, b11 to b37", a.wavelet)
     })?;
     let (book, sheet) = matrix_target(&project, &a.target)?;
     let made = match a.op {

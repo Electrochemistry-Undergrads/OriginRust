@@ -1,5 +1,9 @@
+import contextlib
 import importlib.util
+import io
 import json
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -13,6 +17,38 @@ def message(level, text, spans=({},)):
 
 
 class Check(unittest.TestCase):
+    def test_before_a_push_the_changed_crates_are_tested_and_of_the_app_the_changed_modules(self):
+        files = ["crates/core/src/book.rs", "crates/app/src/app/ui_tests/live.rs", "crates/app/src/app.rs"]
+        self.assertEqual(check.tests_before_a_push(files, check.crates_of(files)), [["-p", "argos-core"], ["-p", "argos-app", "--", "live"]])
+        self.assertEqual(check.tests_before_a_push(files[2:], check.crates_of(files[2:])), [])
+        self.assertEqual(check.tests_before_a_push(["Cargo.lock"], ["--workspace"]), [])
+
+    def test_the_mark_is_the_one_github_looks_for(self):
+        self.assertIn(check.MARK, (check.ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
+
+    def test_github_runs_every_test_that_push_leaves_out(self):
+        ci = (check.ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        self.assertIn('branches: [main, "claude/**"]', ci)
+        self.assertRegex(ci, r"(?m)run: cargo test --workspace --exclude argos-app$")
+        self.assertRegex(ci, r"(?m)run: cargo test -p argos-app$")
+
+    def test_a_named_run_without_any_test_fails(self):
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()) as out:
+            checks = check.Checks(Path(folder, "check.log"))
+            said = [sys.executable, "-c", "print('test result: ok. 0 passed; 0 failed')"]
+            self.assertTrue(checks.step("run tests", said, "tests"))
+            self.assertFalse(checks.step("run tests", said, "tests", some=True))
+        self.assertIn("nothing was tested", out.getvalue())
+
+    def test_a_named_test_needs_only_its_own_program(self):
+        six = [a for n in ("app", "calc", "cli", "core", "io", "mcp") for a in ("-p", f"argos-{n}")]
+        self.assertEqual(check.tests_named("sort_selected_rows", six), ["-p", "argos-core", "--test", "it"])
+        # The app has no library; a full path works as well as a part of it.
+        self.assertEqual(check.tests_named("every_window_of_the_app", six), ["-p", "argos-app", "--bins"])
+        self.assertEqual(check.tests_named("sort_selected_rows", ["-p", "argos-app"]), ["-p", "argos-core", "--test", "it"], "not in a changed crate")
+        # Nothing found: all changed crates, as without a name.
+        self.assertEqual(check.tests_named("no_such_test_anywhere", six), six)
+
     def test_files_belong_to_crates(self):
         self.assertEqual(check.crates_of(["crates/calc/src/fft.rs", "crates/app/Cargo.toml", "docs/a.md"]), ["-p", "argos-app", "-p", "argos-calc"])
         self.assertEqual(check.crates_of(["docs/tasks/T1.md"]), [])

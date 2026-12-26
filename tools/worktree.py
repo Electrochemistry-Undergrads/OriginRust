@@ -83,6 +83,7 @@ def take_over(source: Path, target: Path, names: set[str]) -> int:
 LINKED = {".rlib", ".rmeta", ".so", ".dylib", ".dll", ".exe", ".pdb"}
 
 
+MADE_BY = "made-by-rust.txt"
 STORE = Path.home() / ".cache" / "argos-libraries"
 
 
@@ -100,8 +101,9 @@ def compiler(tree: Path) -> str:
 
 def made_by(folder: Path, rust: str) -> bool:
     """Whether the last build in a build folder used this compiler; cargo takes no library of another one."""
-    note = folder / ".rustc_info.json"
-    return note.is_file() and rust in note.read_text(encoding="utf-8", errors="replace")
+    # Cargo writes its note at the end, so a store that was stopped at the time limit needs one of ours.
+    notes = [folder / ".rustc_info.json", folder / MADE_BY]
+    return any(n.is_file() and rust in n.read_text(encoding="utf-8", errors="replace") for n in notes)
 
 
 def fill(tree: Path, trees: list[Path]) -> int:
@@ -132,8 +134,11 @@ def compile_libraries(tree: Path, limit: float | None) -> int:
     """Compiles all libraries into the store. After `limit` seconds it stops; what is finished stays and counts."""
     end = time.monotonic() + limit if limit else None
     env = {k: v for k, v in os.environ.items() if not k.startswith("CARGO_PROFILE_")} | {"CARGO_TARGET_DIR": str(STORE)}
-    if STORE.is_dir() and not made_by(STORE, compiler(tree)):
+    rust = compiler(tree)
+    if STORE.is_dir() and not made_by(STORE, rust):
         shutil.rmtree(STORE)  # of an older Rust
+    STORE.mkdir(parents=True, exist_ok=True)
+    (STORE / MADE_BY).write_text(rust, encoding="utf-8")
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         without_code(tree, Path(folder))
         for command in (["check", "--workspace", "--all-targets"], ["test", "--workspace", "--no-run"]):

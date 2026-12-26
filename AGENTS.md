@@ -70,4 +70,5 @@ settings in `Cargo.toml` (`[profile]`, feature lists) alone unless speed is your
    `python3 tools/greyed-count.py --write`; parity rows in `docs/spec/feature-parity.md`.
 3. On the owner's computer: merge into the local `main` under the board's locks and do not push; a daily job does that. In a cloud session: push your
    branch (GitHub tests `claude/**`), and merge into `main` when the owner has asked for it and `ci` is green
-   for exactly the commit you merge: not all tests ran in your session. If `main` has moved on, merge it, push and wait again.
+   for exactly the commit you merge: not all tests ran in your session. Do it with `git push origin HEAD:main`, never with force;
+   if git refuses because `main` has moved on, merge it, push your branch and wait again.

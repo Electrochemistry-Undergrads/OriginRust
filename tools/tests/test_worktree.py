@@ -96,6 +96,9 @@ class Worktree(unittest.TestCase):
                 (notes / "lib-serde").write_text(rust)
                 (notes / "lib-serde.json").write_text("{}")
                 (place / ".rustc_info.json").write_text(f'{{"stdout":"rustc 1\\\\n{rust}\\\\nhost: x"}}')
+            self.assertFalse(worktree.made_by(store, "commit-hash: 4567"))
+            (store / worktree.MADE_BY).write_text("commit-hash: 4567")
+            self.assertTrue(worktree.made_by(store, "commit-hash: 4567"), "stopped before cargo wrote its note")
             with mock.patch.object(worktree, "STORE", store):
                 self.assertEqual(worktree.fill(tree, [other, tree]), 1)
             taken = tree / "target/debug/build/serde/1/fingerprint/lib-serde"

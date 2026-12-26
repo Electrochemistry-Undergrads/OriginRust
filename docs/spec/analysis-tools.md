@@ -615,7 +615,8 @@ Steps, in order:
    a peak ends at the first row below 0.8 x the curve's noise level, stopping at the neighbouring
    peak's row, where the row nearest zero (the valley) is taken instead; overlapping peaks therefore
    share the valley as their common limit. With the half height option (Argos's own) the limits are the
-   points where the curve falls to half the peak height, not beyond the valley.
+   points where the curve falls to half the peak height, not beyond the valley. Fixed windows and windows between anchor
+   points: 11.10.
 4. Result per peak: row of the peak point, centre (X of the peak point), height above the baseline,
    area (trapezoids between the two limits, including the interpolated end pieces), area percent (share
    of the area of the whole corrected curve), FWHM (interpolated half-height crossings between the
@@ -627,7 +628,8 @@ Steps, in order:
    not sorted" and changes nothing. The area of a positive peak is positive whichever way X runs
    (Origin's `integ1` gives a negative area for falling X, section 1; the table here follows the
    fit columns instead, so the two sets of columns have one sign).
-5. Multi-peak fit (own model, Origin's functions): a sum of Gauss, Lorentz or Voigt peaks plus a
+5. Multi-peak fit (own model, Origin's functions): a sum of Gauss, Lorentz or Voigt peaks (or of the other
+   functions of Origin's Peak Analyzer, 11.10) plus a
    constant or sloped baseline, parameters `y0`, `m`, then `xc`, `w`, `A` per peak (Voigt: `xc`, `A`,
    `wG`, `wL`, Origin's order), in Origin's parameterisation (Gauss `A/(w sqrt(pi/2))
    exp(-2((x-xc)/w)^2)`, FWHM `w sqrt(ln 4)`; Lorentz `2A/pi * w/(4(x-xc)^2+w^2)`, FWHM `w`; Voigt
@@ -656,15 +658,13 @@ itself: 11.8. Not checked against Origin: the automatic baseline, the derivative
 multi-peak fit (it is tested against closed-form data in `multipeak.rs` and in the core and CLI tests,
 not against Origin's Peak Analyzer fit).
 
-Not done: anchor points chosen on a graph, a second-derivative-zero baseline, the wizard's
-interactive preview, separate widths or shapes per peak, constraints, and fitting inside a row range
-other than the request's range.
+Not done: the wizard's interactive preview, and parameters shared between peaks or held fixed.
 
 Command line: `argos analyze peaks FILE [--method local-max|window|first-derivative|second-derivative]
-[--smooth N] [--min-width W] [--baseline none|end-points|minima|anchors] [--baseline-points N]
-[--anchors X1:Y1,X2:Y2] [--limits baseline|half-height] [--integrate] [--fit gauss|lorentz|voigt]
+[--smooth N] [--min-width W] [--baseline none|end-points|minima|anchors|...] [--baseline-points N]
+[--anchors X1:Y1,X2:Y2] [--limits baseline|half-height|anchor-points] [--integrate] [--fit FUNCTION]
 [--fit-shapes F1,F2,...]
-[--fit-baseline constant|linear]`, together with the existing `--points`, `--min-height`, `--count`,
+[--fit-baseline constant|linear]` and the options of 11.10, together with the existing `--points`, `--min-height`, `--count`,
 `--direction`. Without any chain option the plain peak finder of section 7 runs. Window: Analysis >
 Analyze Peaks... (command line `--show analysis:peak-chain`).
 
@@ -757,14 +757,14 @@ Measured in Origin 2016 (`re-workspace/scratch/t04v/v1` and `v2`, `tools/origin-
 
 **A function per peak** (Argos's own layout; Origin's Fit Control window, where the Pro version sets a
 function per peak, was not opened): the Fit Peaks page's "Function per peak" list (Add Peak Function,
-one entry per peak in the order found, "Same as above" or Gauss, Lorentz, Voigt) and
+one entry per peak in the order found, "Same as above" or one of the functions of 11.10) and
 `argos analyze peaks --fit F --fit-shapes F1,F2,...` give peak *k* its own function; peaks beyond the
 list take the Function (`--fit`). Each peak keeps its own parameters (`xc1 w1 A1 xc2 A2 wG2 wL2` for a
 Gauss and a Voigt), the note names them in order ("Gauss+Voigt fit of 2 peaks") and the fitted
 column's comment says the same. `--fit-shapes` needs `--fit`.
 
-Not done: constraints between peaks, and Origin's own Peak Analyzer Fit Peaks (Pro) page, which was
-not opened (11.1).
+Not done: parameters shared between peaks. Origin's own Fit Peaks (Pro) page was not opened (11.1);
+its published page is followed in 11.10.
 
 ### 11.3 Multiple Peak Fit (T128, 2026-11-17, not measured)
 
@@ -782,15 +782,16 @@ Argos (`crates/app/src/dialogs/multipeak.rs`, the chain of 11 with given centres
 
 - From a graph the active data plot is the input; from a worksheet with one Y column selected, a
   line graph of it is made first (its own undo step "Plot"). Peak Function: Gauss (default, as
-  Origin's tutorial picks), Lorentz or Voigt.
+  Origin's tutorial picks) or another function of 11.10.
 - Get Points uses the graph's Data Reader (turned on while picking): a click pins a point; a
   double-click outside the Get Points window, or Enter, picks the pinned point of the input plot.
   The window lists the centres (X, Y); Remove Last undoes a pick; a point already picked is not
   picked again. Cancel or closing turns the Data Reader off and changes nothing.
 - Fit runs the Peak Analyzer chain with no baseline and the picked X as the peaks
   (`analyze_peaks_at`: each centre snaps to the nearest data point, two centres on one point give one
-  peak, heights and FWHM are measured above the lowest point of the data), then the multi-peak fit
-  of 11 with a constant `y0` (start: the lowest Y) and per-peak starts from those heights and widths.
+  peak, heights and FWHM are measured above the lowest point of the data, or below the highest one when the
+  picked peaks point down: 11.10), then the multi-peak fit
+  of 11 with a constant `y0` (start: that lowest or highest Y) and per-peak starts from those heights and widths.
   Results go where the Peak Analyzer's go (the result sheet, one row per peak in X order, the fit
   curve column beside the data, then a column "Peak k of ..." per peak: that peak on the fitted
   baseline `y0`), and the curves are drawn on the graph as lines: each peak in blue, green, orange
@@ -891,8 +892,8 @@ Argos (`argos_calc::second_derivative_anchors`, `ChainBaseline::SecondDerivative
 the rule above. The Peak Analyzer's Create Baseline and Subtract Baseline goals are offered with User
 Defined (2nd Derivative, Number of Points to Find 8, or Argos's own lowest point of each stretch) and
 Line, Spline or BSpline; the columns are named as Origin's (`Baseline_Data Y<n>`, `Subtracted_Data
-Y<n>`), without Origin's copies of X. The other methods, Snap to Spectrum, anchor editing and XPS are
-greyed (Asymmetric Least Squares and Use Existing Dataset: 11.6; End Points Weighted: 11.7). User
+Y<n>`), without Origin's copies of X. The other methods, Snap to Spectrum and anchor editing are
+greyed (Asymmetric Least Squares and Use Existing Dataset: 11.6; End Points Weighted: 11.7; XPS: 11.9). User
 Defined in the peak goals uses the same anchors with straight lines. Command line: `argos analyze peaks
 FILE --baseline-goal create|subtract [--baseline second-derivative] [--baseline-points N]`.
 
@@ -916,8 +917,8 @@ Local Baseline, XPS, None, Min&Max, End Points Weighted, Straight Line, Asymmetr
 (Pro)); ALS is marked Pro, and on this (non-Pro) installation picking it does not open its page, so its
 results were **not measured**. OriginLab's help (ALS Baseline and Algorithms pages) names its settings
 Asymmetric Factor [0-1], Threshold, Smoothing Factor and Number of Iterations, gives typical values
-(0.001 for positive peaks, smoothing 2 to 9, 10 iterations) but no defaults, and gives the method of Eilers
-and Boelens (2005).
+(0.001 for positive peaks, smoothing 2 to 9, 10 iterations), and gives the method of Eilers
+and Boelens (2005). The text names no defaults; the page's own picture shows 0.001, 0.05, 4 and 10.
 
 Argos (`argos_calc::als_baseline`, `ChainBaseline::Als(AlsOptions)`): the baseline `z` minimises
 `sum w_i (y_i - z_i)^2 + 10^s sum (z_i+1 - 2 z_i + z_i-1)^2` (a banded Cholesky solve). The first pass
@@ -925,9 +926,10 @@ weighs every point 1; after each pass the points on the peak side (above the bas
 below 0.5, below it otherwise) whose distance is more than Threshold times the largest such distance get
 the small weight (the factor, or 1 - factor for negative peaks) and the others the large one; Number of
 Iterations passes in all, no other stopping rule. Points that are not numbers get weight 0; the X spacing
-is not used. Defaults (Argos's choice): factor 0.001, threshold 0.05, smoothing 5, 10 iterations. On a
-Gaussian of height 1 on a sloping line (401 points) the baseline under the top is 0.017 high with
-smoothing 5 and 0.008 with 6.
+is not used. Defaults: factor 0.001, threshold 0.05, smoothing 4, 10 iterations, the values in the picture
+of OriginLab's ALS page (T781; the smoothing was 5 before). Checked against `scipy.sparse` with these
+defaults. On a Gaussian of height 1 on a sloping line (401 points) the baseline under the top is 0.046
+too high with smoothing 4, 0.017 with 5 and 0.008 with 6.
 
 Use Existing Dataset (Origin's help: "use an existing dataset as the XY coordinates of baseline anchor
 points"): a Y column of the project, against its X column, gives the anchors; the baseline goals join them
@@ -1112,10 +1114,171 @@ Next to Find Peaks, Finish.
   constant one is two points at the first and last X, as Argos), a limit between rows interpolated on the
   data, and all columns of Integration_Result1 designated Y. The Find and Fit goals keep `PeakAnalysis1`.
 
-## 12. Data manipulation tools and Median Filter (Argos's own rules, not measured, except 12.1 to 12.3)
+### 11.9 XPS, Straight Line and Min&Max (T781, not measured)
 
-Analysis > Data Manipulation has Subtract Straight Line, Reduce Duplicate X Data (12.1), Reduce to Evenly Spaced X and Curve
-Translate X; Analysis > Mathematics has Median Filter. Nothing in this section was run in Origin:
+Sources: OriginLab's published pages Algorithms (Peak Analyzer), Peak Analyzer XPS Baseline and Baseline Mode
+Page, and the pictures of Peak Analyzer Quick Start. Nothing of this section was measured in Origin.
+
+**XPS** (`argos_calc::xps`, `ChainBaseline::Xps`), a mode of every goal. `t` is the distance along X from the
+start, the end of the computation range where the baseline is 0; `F` is the Final Height, `I` the data:
+
+- Shirley: `B(t) = k * integral 0..t of (I - F - B)`, `k = (I_end - F) / integral over the range of (I - F - B)`,
+  repeated from `B = 0` until no value changes by more than 1e-11 of the step `I_end - F`. A baseline that
+  still moves after 500 passes is refused: this happens when the peaks are small against the step.
+- Tougaard, Option Final Height: `B(t) = k * integral 0..t of (I - F) s / (1643 + s^2)^2`, `s` the distance to
+  the point integrated over, `k` such that `B = I_end - F` at the other end. Option Adjustable Parameter: `k`
+  is typed (Auto: the same `k`), and `F` is the data's. At most 50000 rows (the time grows with their square).
+- Integrals are trapezoid sums over the data points, on uneven X too. The scan's direction does not matter.
+- Computation Range: Row 1 and Row 2 (rows of the sheet) or Energy(X) 1 and 2, each with Auto (the first and
+  the last point). At least three points with different X.
+
+What the pictures add to the text (the XPS picture of the quick start page, digitised):
+
+- Origin's baseline is `B` alone: it starts at 0. A second curve, "Baseline Snapped into Spectrum", is `B + F`.
+  So the data less Origin's baseline stand on the Final Height, as the XPS page says of that value.
+- The page writes the integral up to the highest energy, but in both pictures the baseline starts at the
+  lowest X. Those X values are binding energies; the highest kinetic energy is the lowest binding energy.
+- Tougaard is one pass from `B = 0`. The page prints a recurrence; one pass follows Origin's curve with a
+  root mean square difference of 7 on a curve that rises to 707, the size of the reading error. A baseline
+  made without subtracting `F` is off by 121, and one with `I - F - B` in the integral by 389. Taken literally,
+  each further pass would add `I_end - F` once more at the far end.
+- Shirley, repeated until it settles, follows Origin's curve within 2 % of its height, the accuracy of reading
+  about 90 points off the picture. How many passes Origin makes cannot be told from it.
+
+Argos's choices, because Origin has no control for them or the pages do not say:
+
+- "Starts at": the lower end (default), low X (binding energy) or high X (kinetic energy). The lower end is
+  right for both kinds of axis when the background rises on the side of the losses. The Shirley curve under
+  the data is the same from either end; Tougaard's is not.
+- "Baseline under the data (add the Final Height)": off for the goals Create and Subtract Baseline, as Origin
+  writes it, and on for the peak goals, so that heights and areas are measured from the background.
+- Outside the computation range the baseline is 0, as the page says; with the Final Height added it goes on
+  flat from each end instead.
+- Fit Peaks fits the data less an XPS baseline, because the baseline is no function of the fit; the fitted
+  curves are written back on the baseline.
+
+**Straight Line** is `A + B x` with Origin's A (Intercept) and B (Slope), each with Auto: the value of the line
+through the first and last point. A typed value replaces one of them and leaves the other. This gives the
+3.04082 and -0.04082 in the picture of the quick start page for a curve from (1, 3) to (50, 1). In Fit Peaks
+the line gives the starting values of the fit's own baseline, as before.
+
+**Min&Max**, for the goals Find Peaks and Integrate Peaks: positive peaks are searched, measured and integrated
+from the minimum of the data, negative ones from the maximum. The sources differ on the goals: OriginLab's page
+says Find Peaks only, but Origin 2016 lists the mode in its Integrate goal (11.6), so Argos offers both. Its
+results there were not measured. Fit Peaks and the baseline goals refuse it. With Direction Both there are two
+levels: Find Peaks writes two baseline columns, Integrate Peaks writes "Baseline of the negative peaks of B" as
+a second X/Y pair of Plot_Data (Argos's name), and Area % is the share of the curve above, or below, the peak's
+own level. The height filter's 20 % is of the largest height above the level, so ripples of a flat stretch far
+above the minimum pass it; use a number of peaks or a height then.
+
+Command line: `argos analyze peaks FILE --baseline shirley|tougaard [--final-height F | --tougaard-parameter K]
+[--xps-rows R1:R2 | --xps-energies X1:X2] [--xps-start auto|low-x|high-x] [--xps-snap true|false]`,
+`--baseline straight-line [--intercept A] [--slope B]`, `--baseline min-max`. The notes print `k`, the Final
+Height, where the baseline starts, and Shirley's passes.
+
+Checked (`crates/calc/tests/it/xps_baseline.rs`, `tools/xps-baseline-ref.py`): Shirley against a root search for `k`
+with a linear solve, Tougaard against `scipy.integrate`, reversed, mirrored and shifted data, a background
+that is known exactly, missing rows, flat data and data without a solution.
+
+Not measured: Min&Max areas, which end Origin starts from on a kinetic energy scale, Origin's number of Shirley
+passes, its integration rule, the Adjustable Parameter that its Auto box gives, and what the peak goals do with
+the Final Height.
+
+### 11.10 Further quantities, windows, functions, bounds and properties (T800, not measured)
+
+This follows OriginLab's published pages Peak Analyzer: Integrate Peaks, Fit Peaks and Find Peaks, the page
+of each Peak Analyzer function, and the FAQ on a missing gravity centre. Nothing here was compared with a
+running Origin. Everything is off by default: the default sheets and limits are those of 11.1 and 11.8.
+
+**Integrate Peaks** (`IntegralSpec` in `crates/core/src/analysis/peakresults.rs`):
+
+- More columns, after Height in `Integration_Result1` and after the limits in the command line's table: *Curve
+  Area* (the whole curve from the baseline or from Y = 0; the same for every peak of a column or region, but
+  with Min&Max in both directions the curve from the peak's own level), *Left
+  Half Width* and *Right Half Width* (from the centre to the crossing at half height below and above it in
+  X; their sum is FWHM) and *Centroid* (`int x F / int F` over the integrated stretch, exact for the straight
+  pieces between the points; empty when the area is only the rounding of parts that cancel).
+- **Fix Width For All Peaks** (`--window-width LEFT:RIGHT`): from the centre less the left half width to the
+  centre plus the right one, in X units, cut at the ends of the data. The curve is interpolated at the two
+  ends. Windows may overlap; a point in two windows counts in both areas (Argos's reading). FWHM and the half
+  widths then come from the curve up to the valleys, not from the window.
+- **Width by Anchor Points** (`--limits anchor-points`): from the nearest baseline anchor on the left of the
+  centre to the nearest one on the right, or to the end of the data. It needs a baseline made of anchor points.
+- **Integrate From Y=0** (`--from-zero`): areas, percentages, centroid and the running area use the data
+  instead of the corrected curve. Heights, widths and limits stay those above the baseline.
+- **Number of Ranges to Integrate** (`--first-peaks N`): the first N peaks in row order, of every region. The
+  limits are those found with all peaks.
+- For falling X the percentages are positive now, as the areas are; they were negative before.
+
+**Functions.** The fit takes each of the 28 functions of Origin's Peak Analyzer (`crates/fit/src/peak_shapes.rs`):
+Gauss, Lorentz, Voigt, Asym2Sig, Bigaussian, BWF, CCE, ConsGaussian, DoniachSunjic, ECS, FraserSuzuki, GaussAmp,
+Gaussian, Gaussian_LorenCross, GaussMod, GCAS, HVL, InvsPoly, LogNormal, PearsonVII, PsdVoigt1, PsdVoigt2, Pulse,
+SchulzFlory, Sine, SineDamp, SineSqr, Weibull3. The formulas, parameter names and their order are the published
+ones; `y0` (and the slope `m`) belong to all peaks together. FraserSuzuki is taken from its help page, because
+the function file is defective (fdf-format.md).
+
+- Starting values come from the found centre, height, FWHM and the two half widths, which tell to which side a
+  peak leans (Argos's own; Origin's starting values are not published).
+- With the baseline mode None, `y0` starts at the lowest value for upward peaks, at the highest for downward ones and
+  at 0 for a mixture of found peaks. With given centres (Multiple Peak Fit) the data tell the direction, one for all
+  peaks: downward when the curve rises more than it falls on the way from each centre to the middle between it and
+  its neighbours, taking the side where it does so less. Heights and widths are then measured below the highest point.
+- Widths stay above 1e-4 of their start. Amplitudes stay at 0 or above for ECS, PearsonVII, Sine, SineDamp and
+  Pulse, where Origin's functions have that bound. More bounds keep a function defined (PearsonVII: m from
+  0.501 to 170).
+- The peaks of ConsGaussian share `w1` and `w2`. With one peak `w2` is held at 0, since one centre cannot tell
+  the two apart.
+- LogNormal and SchulzFlory refuse a peak at X of 0 or below; the five functions above refuse a negative one.
+- *Fit center* and *Fit height* are the maximum of the curve, which is beside `xc` for a skewed function.
+- A name that ends in a digit gets two underscores before the peak number: `w1__2` is `w1` of peak 2.
+- The sheet **Peak_Parameters1** (and the command line) lists every parameter with its standard error when a peak
+  is not Gauss, Lorentz or Voigt, or on request (`--parameters`). The layout is Argos's own.
+
+**Preset Bounds** (Find Peaks page, goal Fit Peaks; `--center-bounds`, `--width-bounds`, `--amplitude-bounds`,
+`--bounds-percent`): how far the centre, every width parameter and the height or area may go below and above
+their starting values, as differences or as percentages of the size of the starting value. The page does not
+say what a percentage of a centre refers to; Argos takes the centre's own value. The centre is the parameter
+`xc`, whose starting value is the found centre for Gauss, Lorentz and Voigt; a skewed function has its maximum
+(*Fit center*) beside `xc`, so that one is not bounded itself. Shape parameters
+(asymmetry, mixing) have no preset bounds. A width bound with ConsGaussian is refused.
+
+**Properties** (Fit Peaks page; `--properties`, `--width-at`, `--area-above`, `--area-to`), columns after *Fit area %*
+with Origin's report names (`crates/fit/src/peak_properties.rs`), all without the baseline:
+
+| Column | Value |
+|---|---|
+| Area FitT, Area FitTP | the integral of the fitted function from the first to the last X, and its share of the sum over the peaks |
+| Area Intg, Area IntgP | the trapezoid area of the fitted peak at the X of the data, and its share |
+| Center Grvty | `m1' = int x F / int F` |
+| WidthAtP (p%), AreaAbove (p%) | the width at, and the area above, p % of the height |
+| CumArea (d) | the area from minus infinity to the maximum plus d |
+| Variance, Moment3, Moment4 | the central moments `m2`, `m3`, `m4` |
+| Skew, Excess | `m3 / m2^1.5`, `m4 / m2^2 - 3` |
+| Resolution | `(xc2 - xc1) / (0.5 (w1 + w2))` to the next peak in X; empty for the last one |
+
+Integrals run from minus to plus infinity, in closed form where there is one and by adaptive quadrature
+otherwise (Origin's Accurate Mode; there is no Speed Mode). A value that does not exist stays empty, and a
+note says so: moments of Lorentz, Voigt and the pseudo-Voigts, of PearsonVII with a small `m`, and the
+area of BWF, DoniachSunjic and the sines. Origin's FAQ says the same of the gravity centre of PearsonVII.
+The page does not define the *constructed base widths* of Resolution. Argos takes the distance between the feet of
+the tangents at the steepest points of both sides (4 standard deviations for a Gauss). It is compared with mpmath for a
+rise 1e-5 times as long as the decay, and at a corner of GCAS (`tools/peak-base-width-ref.py`).
+
+**Checked** against mpmath (all properties of 25 functions, `tools/peak-shapes-ref.py`; relative error below
+1e-9), scipy (`curve_fit` of two GaussMod peaks, `tools/peak-shapes-fit-ref.py`) and numpy (windows, half widths,
+centroid, `tools/peak-integration-ref.py`). Every function except the sines finds three noisy peaks again.
+
+**Not measured**, only Origin can tell: the exact long names of the new Integration_Result columns except
+*Centroid* (read in a published picture), what Origin does with overlapping fixed windows, its starting values, what a
+percentage bound of the centre refers to, and the base width of Resolution.
+
+**Not done:** Adjust on Preview Graph, Show Integrated Area and Peak Index Tag, the integral curve destinations,
+Y Maximum, Speed Mode, the choice and order of the default columns, and shared or fixed parameters between peaks.
+
+## 12. Data manipulation tools and Median Filter (Argos's own rules, not measured, except 12.1 to 12.3; 12.4 follows a published page)
+
+Analysis > Data Manipulation has Subtract Straight Line, Reduce Duplicate X Data (12.1), Reduce to Evenly Spaced X, Reduce by Group (12.4)
+and Curve Translate X; Analysis > Mathematics has Median Filter. Nothing in this section was run in Origin:
 there was no Origin on the machine where it was written. What is known comes from Origin's public
 documentation (paraphrased: what each item is for) and from two earlier measurements that the
 tools reuse. Everything else is Argos's choice, listed under "Not measured" so that the Windows
@@ -1269,6 +1432,62 @@ outliers, windows 1, 4, 5, 7 and 8, boundaries none, reflect and repeat; the she
 
 Argos's Median Filter (`calc::median_filter`) and Smooth's percentile filter reproduce all eight
 Origin columns exactly (a median is one of the values): `crates/calc/tests/it/origin_median.rs`.
+
+### 12.4 Reduce by Group (Origin's `reducexy`; from the published page, not measured)
+
+Worksheet > Reduce by Group and Analysis > Data Manipulation > Reduce by Group (T801). The rules follow OriginLab's page of
+the X-Function (docs.originlab.com/x-function/ref/reducexy) and its tutorial "Data Reduction"; the numbers printed there are
+reproduced. Nothing was run in Origin.
+
+What the page and its pictures say:
+
+- **SubGroup Method**: Every N Points, By Number of Groups, By X Increment, By Reference Column(s). Auto of the X increment
+  is `(end - start) / n * 5`.
+- **Divide XY by** (for the two methods with X ranges): Source X counts the ranges from the data, Binning X from X Start to X
+  End.
+- The printed example (16 date-times, increment 1 hour, X Start 1:00, Merged X = Subgroup Beginning) gives 7 rows from 1:00
+  to 7:00. Average with Source X: 2.5, 6, 8.5, 11, 14, 16, 0. With Binning X: 2, 5.5, 8.5, 11, 13.5, 15, 16. So there are
+  `floor((X End - X Start) / dx) + 1` rows, X Start only moves the output X under Source X, and a range without a point has
+  Y = 0 there.
+- By Number of Groups: X 1 to 239 in 50 groups starts its groups at 1, 6, 11, 16, 21, 25, 30, 35, 40, 44, 49. That is the X
+  range over 50, not over 49 and not 239 / 50.
+- Magnetization data with X 0 to 3299.3 by an increment of 3 says "Output Number of Points: 1100", and its last row is at row
+  774: with an X taken from the points, empty ranges have no row.
+- The columns `ReducedX1` and `ReducedY1` go to the end of the input sheet. The Y comment is `Reduction with Average of
+  "Signal"` with the long name in quotes, or `... of B` with the short name. A date-time X keeps its format.
+
+Rules in Argos (`calc::reduce_by_group`, `Tool::ReduceByGroup`, undo step "Reduce by group"):
+
+- Pairs with a missing X or Y are left out first (as measured for 12.1 and 12.2). Every N Points takes runs of N in row order;
+  the last may be shorter.
+- X ranges are half-open. Under Source X they start at the smallest X, and they run upwards also when X falls or is not in
+  order (Argos's choice: the page asks for monotonic X, and its printed examples have rising X only). A point at X End is in
+  the last range with By Number of Groups, and in a range of its own with By X Increment when X End lies on a step. A
+  quotient that is whole but for rounding counts as whole.
+- Merged X: Average, Median, First, Last, X of Min Y, X of Max Y, and for X ranges Subgroup Beginning, Center and End. Merged
+  Y: Average, Min, Max, Median, First, Last, Sum, SD (n - 1), SE (SD / sqrt n) and RMS (the root mean square).
+- An empty range has no row when the X comes from the points. Otherwise its Y is 0 under Source X and missing under Binning X;
+  the note of the run says so.
+- By Reference Column(s): one group per combination of values, in the order of first appearance; a row without a value is left
+  out. Output Group Info writes the values as Label columns after the pair.
+- Recalculate links the result to the X, the Y and the reference columns.
+- When the window uses only a part of the rows, its Auto values and numbers of points are those of these rows of the first
+  input column.
+
+**Not measured:** where the X ranges start and the order of the result when X falls; X that is not in order, which the page
+does not allow and Argos takes; Auto of N (5) and of the number of groups (`ceil(n / 5)`); Y of an empty range for a
+statistic other than Average or that is not the last one, and under Binning X; ties of X of Min Y and X of Max Y; SD of a
+single point (missing here); RMS (Origin's `reducedup` gives the mean under this name, 12.1); the order of the reference
+groups and the look of the group information; how points at a border between two ranges round.
+
+Command line: `argos analyze reduce-group FILE --y B [--by points|groups|increment|reference] [--every N | --groups M |
+--step DX | --reference C,D] [--divide source|binning] [--x-min X] [--x-max X] [--merge-x mean|median|first|last|x-of-min-y|
+x-of-max-y|begin|center|end] [--merge-y mean|min|max|median|first|last|sum|sd|se|rms] [--no-group-info]`. DX can be a time
+(`1hour`), X a date. Window: `--show analysis:reduce-group`. MCP: `reduce_group`; there `step`, `x_min` and `x_max` are listed
+as texts, and numbers are taken too.
+
+Checked by `crates/calc/tests/it/reducegroup_reference.rs` (the printed numbers, and pandas with exact fractions from
+`tools/reducegroup-ref.py`).
 
 ## 13. Convolution and Correlation (`conv`, `corr1`)
 
@@ -1460,9 +1679,14 @@ fixture; earlier `re-workspace/scratch/signal/sig1.out.txt` and `sig2.out.txt`; 
   non-negative frequency response above 1 in places, and a centre weight of 5/31 at step 0.5, 13/31
   at 0.25, 33/31 at 0.1 (31/961 = 1/31 at step 1 and above); it depends on `d` times the step (`d = 2`
   at 0.25 gives the same values as `d = 1` at 0.5 at every other row). Above 0.5 (0.501, 0.51, up to
-  2, `d` 1 to 3) the result is the triangle exactly. The moving average has no such case. The
-  oscillating kernel is not worked out, so Argos refuses FIR there (an error, no values) instead of
-  returning the triangle; the dialog and command line show the same message.
+  2, `d` 1 to 3) the result is the triangle exactly. The moving average has no such case.
+  At exactly 0.5 and order 30 the kernel is worked out (T802): in both passes the 31-point average is replaced by
+  `h[n] = (1 + 2 cos(4 pi n / 31) - 2 sin(4 pi n / 31)) / 31`, `n = 0..30` (that is `1 + 2 sqrt(2) cos(4 pi n / 31 +
+  pi / 4)`), with the triangle's rule at both ends. It gives the three recorded values to 1e-14, the sum of 1 and the
+  centre weight 5/31. The recorded values are the start of one signal, so the last rows and other orders are not
+  confirmed: another order at 0.5 is refused. For smaller products only the centre weights are known (13/31 and 33/31,
+  which would be 3 and 8 cosines in place of 1); they do not settle the frequencies, so Argos refuses FIR there (an
+  error, no values) instead of returning the triangle; the dialog and command line show the same message.
 - Missing values (T673, measured 2026-12-08, `re-workspace/scratch/t673` p2 and p3; `cell(r,c) = NANUM` makes
   a missing cell, `col(B)[r] = NANUM` does not): a row whose X or Y is missing is left out, the other rows are
   decimated and filtered as above, and a missing row is put back into the result at each left-out row's own
@@ -1717,11 +1941,9 @@ window's Output still writes them to a sheet of their own. Command line:
 
 ## 17. IIR Filter and FIR Filter (`dfilter`, the FIR Filter app; T55)
 
-The IIR filter's output was compared with Origin's `dfilter` on 2026-12-23 (`tools/origin-ref/cases/dfilter.json`,
-Fs 100 Hz, order 4, all four methods and responses): low and high pass in one pass agree (1e-9). Two differences
-are kept as known cases for T802: for band pass and band stop Origin's order is the total number of poles (half of it
-per edge), and its forward-backward filtering treats the ends differently from `sosfiltfilt`. The FIR Filter app is
-not in Origin 2016. Everything else below comes from Origin's help pages and the File Exchange page of the FIR app,
+The IIR filter's output is compared with Origin's `dfilter` (measured in Origin 2016 on 2026-12-23,
+`tools/origin-ref/cases/dfilter.json`, Fs 100 Hz, order 4, all four methods and responses, one way and
+forward-backward): all 32 cases agree to 1e-9. The FIR Filter app is not in Origin 2016. Everything else below comes from Origin's help pages and the File Exchange page of the FIR app,
 quoted as paraphrase [W:x-function/ref/dfilterpro, W:x-function/ref/dfilterapply,
 W:origin-help/iir-filter-dialog, W:origin-help/iir-filter-algorithm, W:tutorials/iir-filter, fileExchange
 fid=1077]; what Origin does not say is Argos's choice, labelled "Argos's choice, unmeasured". The designs are also
@@ -1745,12 +1967,17 @@ Origin facts (from the documentation; what was measured is at the top of section
   frequency. Fs is "auto-detected from the associated X column if one exists".
 - The dialog: Response Type, Method (Butterworth, Chebyshev Type I, Chebyshev Type II, Elliptic; Bessel is
   not offered), Filter Order with a Minimum checkbox (unchecked, an integer; the tutorial unchecks it to
-  set 4, which suggests Minimum is on by default), Frequency Specification (Unit, Sample Frequency,
+  set 4; the pictures of the window show it ticked), Frequency Specification (Unit, Sample Frequency,
   Pass, Stop and Cutoff frequencies depending on response, method and unit), Magnitude Specification
   (dB), Forward-Backward Filtering, Output Results (SOS matrix, zeros/poles/gain, state space,
   transfer function coefficients, output signal), and preview panels (filter specification, magnitude
   and phase response, impulse response, the filter applied to the data with cutoffs that can be dragged).
-  The tutorial's output is a new filtered column and an "SOS Matrix" worksheet.
+  The tutorial's output is a new filtered column and an "SOS Matrix" worksheet. In the pictures of the window
+  SOS Matrix is ticked and the three other forms are not; Butterworth has a note that the attenuation at the cutoff
+  frequency is fixed at 3 dB.
+- `dfilterapply` (Pro) has no menu item. Its inputs are the signal `iy`, `struct` (`sos`, the default, or `coef`),
+  the columns of the filter and `filtfilt` (off); the output is a new column. The examples of `dfilterfcf`, which
+  writes filters to files, take 7 columns for an SOS matrix and 2 for the coefficients.
 - The algorithm: a normalized analog low pass prototype (Butterworth, Chebyshev I or II, elliptic),
   the frequency transform to the response type (low pass `s/w0`, high pass `w0/s`, band pass and band stop
   with `w0 = sqrt(w1 w2)` and `B = w2 - w1`), then the bilinear transform. SOS is a gain times `L`
@@ -1760,26 +1987,35 @@ Origin facts (from the documentation; what was measured is at the top of section
   initial conditions, padding and edge handling (one way or forward-backward), whether one-way
   filtering is a direct form or an SOS cascade, how Fs is computed from the X column, unevenly spaced
   X, missing values.
+- Worked out from the measured numbers (T802, order 4, Fs 100 Hz given): the frequencies are pre-warped and the
+  cutoff and the gain mean what they mean in scipy (below); the order of a band pass or band stop filter is its number
+  of poles, half of it on each side; one way starts from a zero state; forward-backward filtering takes the
+  second-order sections one after the other. For each section the signal so far is extended by 6 points at both ends (odd
+  reflection), run forward and then backward, each time from the steady state of its first value, and the extension is
+  taken off. The sections are ordered with the poles closest to the unit circle last; the other order does not fit.
 
-Argos (`argos_calc::iir`: `IirSpec`, `IirFilter`, `iir_filter`, `iir_order`, `sosfilt`, `sosfiltfilt`):
+Argos (`argos_calc::iir`: `IirSpec`, `IirFilter`, `iir_filter`, `iir_order`, `sosfilt`, `sosfiltfilt_sections`):
 
 - Methods, responses and options as above with Origin's defaults (Butterworth, low pass, order 10, ripple
   1 dB, attenuation 80 dB, Hz, no forward-backward filtering). Bessel is not built, as Origin lists no
-  Bessel filter. The order is limited to 200.
-- Argos's choice, unmeasured: the frequency pre-warping `tan(pi f / Fs)` (scipy's design chain: analog
+  Bessel filter. A given order is limited to 200. For band pass and band stop it is the number of poles, as in Origin,
+  from 2 to 200; an odd one is an error (what Origin does with it is not measured). The minimum order of a band can
+  give up to 400 poles.
+- The window opens with Minimum and SOS Matrix ticked, as Origin's; the command line and `IirSpec::default` have the
+  X-Function's order 10 and no sheets.
+- The frequency pre-warping `tan(pi f / Fs)` (scipy's design chain: analog
   prototype, `lp2lp`/`lp2hp`/`lp2bp`/`lp2bs`, bilinear transform; zeros, poles and gain, numerator and
-  denominator, agree with scipy to 1e-11 for all four methods and responses).
-- Argos's choice, unmeasured: what the cutoff frequency (Fc, `wn`) is depends on the method, as in scipy.
+  denominator, agree with scipy to 1e-11 for all four methods and responses; the outputs agree with Origin's).
+- What the cutoff frequency (Fc, `wn`) is depends on the method, as in scipy.
   Butterworth: the frequency where the gain is down by 3 dB. Chebyshev I and elliptic: the passband edge,
   where the gain is down by the passband ripple `rp` (the gain at the edge is `10^(-rp/20)`). Chebyshev II:
   the stopband edge, where the gain is down by the stopband attenuation `rs` (so with `rs` 80 dB the gain at
   Fc is already -80 dB, and the passband is narrower than a Butterworth filter with the same Fc). The dialog
-  says so under the frequencies; the column comment prints "Fc" whatever the method. Origin does not say.
-- Argos's choice, unmeasured: the passband gain follows scipy. Butterworth, Chebyshev II, and odd order
+  says so under the frequencies; the column comment prints "Fc" whatever the method. Origin's outputs agree.
+- The passband gain follows scipy, and Origin's outputs of order 4 agree. Butterworth, Chebyshev II, and odd order
   Chebyshev I and elliptic low pass filters have gain 1 at DC; an even order Chebyshev I or elliptic low
   pass filter has gain `10^(-rp/20)` at DC (0.891 for `rp` = 1 dB), not 1. The passband gain of Chebyshev I and
-  elliptic filters ripples between `10^(-rp/20)` and 1. Nothing rescales the output to unit gain. Origin's
-  convention is not documented and not measured.
+  elliptic filters ripples between `10^(-rp/20)` and 1. Nothing rescales the output to unit gain.
 - Argos's choice, unmeasured: designs of any order up to 200 keep a finite, non-zero gain: the gain is the
   real part of a ratio of products of the zeros and poles, taken with a scaled running product so that it
   does not overflow where the products pass 1e308 (order 100 band pass at 0.3 to 0.6 of Nyquist; checked
@@ -1791,26 +2027,66 @@ Argos (`argos_calc::iir`: `IirSpec`, `IirFilter`, `iir_filter`, `iir_order`, `so
   stop filter agree to 1e-4 only, because scipy moves the pass edges with `fminbound` and Argos with a
   golden section search). The passband ripple and stopband attenuation are the specification of the
   minimum order; for a fixed order only Chebyshev I (`rp`), Chebyshev II (`rs`) and elliptic (both) use
-  them. Argos's default Minimum is off (the X-Function default is the fixed order 10).
-- Argos's choice, unmeasured: automatic frequencies are a quarter of the Nyquist frequency (low and
-  high pass cutoff, band pass and band stop Fc1) and three quarters (Fc2); for the minimum order low
-  pass `0.2`/`0.3`, high pass `0.3`/`0.2`, band pass `0.3`, `0.5` against `0.2`, `0.6` and band stop
-  `0.2`, `0.6` against `0.3`, `0.5` (pass/stop, fractions of the Nyquist frequency).
+  them. The window shows the order it gives.
+- Argos's choice, unmeasured: automatic cutoffs are a quarter of the Nyquist frequency (low and
+  high pass, band pass and band stop Fc1) and three quarters (Fc2).
+- The automatic pass and stop frequencies of the minimum order, as fractions of the Nyquist frequency: low pass 0.2 and
+  0.4, which give the order 13 that Origin's window shows when it opens, and the 14 columns that the help's state-space
+  example (Fs 2000, pass 200, stop 400 Hz) reads; band pass 0.2 and 0.4 against 0.1 and 0.6, the frequencies that
+  OriginLab's picture of the Apply Filter preview marks (50, 100, 200 and 300 Hz at Fs 1000), with which an elliptic
+  filter has the zeros of the help's picture (10 poles). High pass 0.4 against 0.2 and band stop 0.1 and 0.6 against 0.2 and
+  0.4 mirror them (Argos's choice, unmeasured).
 - Argos's choice, unmeasured: Fs is `1 / (mean X step)` (the same step as the FFT filters, 1 without
   an X column); unevenly spaced X is not checked. Frequencies at or above Nyquist, band edges out of
   order, a stopband attenuation not above the ripple, and an order outside 1 to 200 are errors.
-- Argos's choice, unmeasured: one-way filtering is `sosfilt` with zero initial state (a signal that
-  starts away from zero shows the start-up transient of the filter); forward-backward filtering is
-  `sosfiltfilt` (odd extension of `3 * ntaps` points at both ends, the step response as initial
-  state), which needs more than `3 * ntaps` points (`ntaps = 2 * sections + 1`, an error otherwise).
-  The two agree with scipy's `sosfilt` and `sosfiltfilt` on the cases of the test (1e-9 of the range).
-- Argos's choice, unmeasured: the second-order sections are paired by the pole closest to the unit
-  circle last, each with the nearest zeros, the gain in the first section. This is not scipy's `zpk2sos`
-  pairing, so the sections are compared through their response and their output.
-- Not built: the state space output, the SOS / ZPK / coefficient worksheets, `dfilterapply`, `dfilterfcf`,
-  the preview panels. Calc has the zeros, poles, gain, coefficients and sections (`IirFilter`).
+- One-way filtering is `sosfilt` with zero initial state (a signal that starts away from zero shows the start-up
+  transient of the filter); forward-backward filtering is Origin's rule above (`sosfiltfilt_sections`) and needs more
+  than 6 points (an error otherwise; Origin with so few is not measured). Every section starts anew after its 6
+  points. With many or sharp sections (measured in Origin at order 4 only, where the band stop Chebyshev II case
+  already reaches 3.2e4) the start at the ends can be far larger than the signal and fill the whole column: a low
+  pass Butterworth of order 40 does. The report then says so (Argos's addition: the column differs from scipy's
+  `sosfiltfilt` by more than the range of the input, or, for a signal too short for that, exceeds twice its largest
+  value). Apply IIR Filter says the same for an SOS matrix.
+- The sections are paired and ordered as scipy's `zpk2sos` (pairing "nearest"; "keep_odd" for an odd number of
+  poles, which leaves one section of order 1 with `b2 = a2 = 0`), the gain in the first. Forward-backward output
+  depends on the pairing. Origin was measured with two sections only, so its pairing of more is not known.
+- Runs saved before T802 (no `origin_rules` in the file) keep what they gave: the order of a band filter counts the poles
+  of one side, the ends are scipy's `sosfiltfilt`, and the automatic pass and stop frequencies are those of the FIR filter
+  (low pass 0.2/0.3, high pass 0.3/0.2, band pass 0.3, 0.5 against 0.2, 0.6, band stop 0.2, 0.6 against 0.3, 0.5).
+- Output Results: each ticked form goes to a new sheet at the end of the input's book, one set for each different filter
+  (inputs with another X step have another filter; steps that agree to 1e-6 share one). Long names and layout (Argos's choice, following the documented
+  shapes; the sheets of Origin are not measured): `SOS Matrix<n>` has the columns b0, b1, b2, a0, a1, a2, one row for each
+  section with b0 = 1, and Gain with one value; `ZPK<n>` has Zeros Re, Zeros Im, Poles Re, Poles Im and
+  Gain; `State Space<n>` is the block matrix `[A B; C D]` with one row and one column more than the filter has poles;
+  `Coefficients<n>` has Numerator and Denominator, from `z^0` down. The comment of the first column names the filter.
+  The state-space form is not unique: Argos chains the sections, each in controller form. A recalculation and a
+  second run of the window put the new results where the old ones are (Argos's choice): the filtered column keeps its
+  identity whatever happens to the filter's sheets. While the sheets have as many columns as before, each column takes
+  its values where it stood, so it may be renamed. Otherwise (a new order with State Space, a form ticked or unticked)
+  the sheets are matched by kind and their columns by long name, the renamed ones in order. With several inputs the
+  comment of a sheet ends with the inputs whose filter it holds ("of B, D"), and a sheet is taken over only for the
+  same inputs, so that nothing that reads it goes on with the filter of another input. An input is still the same after
+  its short name changed or went to another input: the comments of the filtered columns say what the inputs were called
+  at the earlier run (such a comment that the user changed counts as the input's name of today). Two inputs that exchange their short
+  names are not told apart when the output goes to existing columns. When the X steps change
+  which inputs share a filter, or the comment of the sheet is gone, the sheet goes and another is made; whatever read the old one
+  reports a missing column when it runs again. A deleted sheet or column is made
+  again; an unticked one goes. A window that runs again with another number of inputs adds new filtered columns, and
+  its old filter sheets go.
+- Apply IIR Filter (`dfilterapply`; `argos_calc::iir_model`, `Tool::IirApply`): a filter in columns of any sheet, an SOS
+  matrix (6 columns, `a0` need not be 1, and the gain as a seventh with one value) or numerator and denominator (their
+  lengths may differ), one way or forward-backward. An SOS matrix gives what IIR Filter gives. Coefficients run as one
+  filter; forward-backward they get an odd extension of `3 (n - 1)` points for `n` coefficients (Argos's choice,
+  unmeasured). A filter with a pole on or outside the unit circle runs one way with a note, and is an error where the result
+  is not finite. The result follows its input and the filter's columns (Recalculate).
+  On the command line and MCP a filter column named by a word that is the short name of one column and the long name of
+  another (a file with the headers b, a) is refused. The menu item under IIR Filter is
+  Argos's: Origin has the X-Function only.
+- Not built: `dfilterfcf` (files of filters), the preview panels.
 - Missing values: as the other signal tools, trailing blanks are dropped and a blank inside the signal is
-  an error.
+  an error (IIR Filter and the other signal tools name the number of them and the first one's row in the worksheet).
+  A frequency in Hz that is refused without a typed sample frequency names the one taken, and says when the input
+  gives no X step (one row, or X that does not increase).
 
 Argos: `Tool::IirFilter(IirSpec)`; a new column beside each input (or a new sheet or the existing
 columns, the Output node) named "<name> IIR filtered", the unit of the input, the comment "Butterworth
@@ -1820,7 +2096,10 @@ the save warnings, as for Smooth. Window: Analysis > Signal Processing > IIR Fil
 `dfilter`). Command line: `argos analyze iir-filter FILE --y B [--type low-pass|high-pass|band-pass|band-stop]
 [--method butterworth|chebyshev1|chebyshev2|elliptic] [--order N | --minimum] [--unit hz|normalized] [--fs HZ]
 [--cutoff F] [--cutoff2 F] [--pass F --pass2 F --stop F --stop2 F] [--ripple DB] [--attenuation DB]
-[--forward-backward]` (alias `iir`; MCP `iir_filter`).
+[--forward-backward] [--sos] [--zpk] [--state-space] [--coefficients]` (alias `iir`; MCP `iir_filter`). `--export`
+writes the sheet of the filtered column; the sheets of the filter are kept with `--save`. `argos analyze iir-apply FILE
+[--filter-file F] [--filter-book B] [--filter-sheet S] [--filter COLUMNS] [--coefficients] [--forward-backward]` (alias
+`dfilterapply`; MCP `iir_apply`) applies a filter; without `--filter` it takes the first columns of the filter's sheet.
 
 ### 17.2 FIR Filter (the FIR Filter app of Origin 2027, Analysis > Signal Processing)
 
@@ -1870,7 +2149,8 @@ Argos (`argos_calc::fir`: `FirSpec`, `FirFilter`, `firwin`, `firls`, `kaiserord`
   Tukey 0.5, Taylor 30 dB with 4 bands), Kaiser beta 5; the default method is Window with Hamming and order
   20, Scale Passband on (low pass and band stop at 0 Hz, high pass at Nyquist, band pass at the centre),
   ripple 1 dB, attenuation 60 dB, Fs from the X column as for the IIR filter, automatic cutoffs a quarter
-  (three quarters) of the Nyquist frequency, automatic pass and stop frequencies as for the IIR minimum order.
+  (three quarters) of the Nyquist frequency, automatic pass and stop frequencies low pass 0.2/0.3, high pass 0.3/0.2, band
+  pass 0.3, 0.5 against 0.2, 0.6 and band stop 0.2, 0.6 against 0.3, 0.5 of it.
 - Argos's choice, unmeasured: one-way output is aligned with the input (the delay of `order / 2` points,
   rounded down, removed; the ends extended by an odd reflection of `order` points; an error if the signal
   has `order` points or fewer); forward-backward output is `scipy.signal.filtfilt` of the coefficients (odd
@@ -1908,7 +2188,7 @@ Analysis > Mathematics > XYZ Surface Area... gives the area of the surface throu
 - Too few or degenerate points (two points; four collinear points in XY): no result, the output variable is left unset (the `area` argument keeps its previous value) and the call returns false; the message was not read.
 - Not measured: the window (title, controls: the input range selector, the Output field), whether the result also goes to the Results Log or a sheet when run from the menu, the number of decimals shown, the diagonal choice on cocircular points, tolerance for nearly duplicate points, missing values in the input, the maximum point count, and a Z column not designated Z.
 
-**Built (T91).** `argos_calc::xyzarea` (Delaunay by Bowyer-Watson, checked against the convex hull area; `tests/it/origin_xyzarea.rs` reproduces the seven measured areas to 1e-12), tool `Tool::XyzArea`, window and `argos analyze xyz-area`.
+**Built (T91).** `argos_calc::xyzarea` (Delaunay by Bowyer-Watson with exact tests since T784, before that checked against the convex hull area; `tests/origin_xyzarea.rs` reproduces the seven measured areas to 1e-12), tool `Tool::XyzArea`, window and `argos analyze xyz-area`.
 
 **Argos's choice** until the window is measured: Analysis > Mathematics > XYZ Surface Area... uses the XYZ columns of the active sheet (X, Y, Z designations as the surface fits do, fitting.md 14), runs the Delaunay triangulation (`argos-calc`, new module, one triangulation also usable by the gridding work that other packages plan) and writes a small results sheet or log line with the area, the number of points used and of triangles, and the number of merged duplicates; `argos analyze xyz-area` prints the number; rows with a missing X, Y or Z are skipped and counted.
 

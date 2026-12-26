@@ -72,6 +72,7 @@ impl ArgosApp {
             ));
             return false;
         }
+        self.backup_before_saving(&path);
         let mut copy = self.doc.project().without_data();
         copy.window_places = self.workspace.places();
         match argos_io::save::save_project(&copy, &path) {

@@ -488,6 +488,9 @@ with a digit (`my data` gives `mydata`, `a-b+c` `abc`, `under_score` `underscore
 - `Script after each import / after all imports`: hooks for scripting, default none. P2.
 - Drag and drop: graph or workbook as per `ASCII.oif` DragAndDrop flags. P2.
 - Limits: maximum 18,002 columns and 200,000,000 rows per ASCII import. [W origin-limitation]
+- Speed (Argos's own, T831; no rule of this document changed): a field is a slice of the file's text unless
+  quoting left characters out of it, the analysis keeps the data rows as positions among the records, and only
+  cells stored as text get strings of their own. Times are in [docs/perf](../perf/README.md), issue 13.
 
 ## 12. Comparison of the two entry points
 

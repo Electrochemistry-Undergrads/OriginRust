@@ -23,8 +23,9 @@ section of its area and delete the line here when it is done.
 
 ## Not measured
 
-- **Statistics:** Dunnett (with four or more levels Origin itself is less exact than Argos) and the other comparisons of a two-way repeated measures ANOVA (the pooled error term is
-  measured, statistics.md 15.4); the window ranges of the significance level.
+- **Statistics:** the cell comparisons (Dunnett's included) and Holm blocks of a two-way repeated measures ANOVA (the
+  comparisons of its factors use the measured pooled error term, statistics.md 15.4; its Dunnett is measured for A
+  and B but not built); the window ranges of the significance level.
 - **Fitting:** the NLFit window's 1 Iteration button after a change of values, bounds, settings or data; the
   FV and Deming methods and the correlation of X and Y errors are not built.
 - **Worksheet:** the Format Cells window of label cells; "Running on" without Float; editing a cell of the Filter
@@ -40,10 +41,8 @@ section of its area and delete the line here when it is done.
 
 ## Reference numbers that wait for a build
 
-- **T802** IIR filters: `cases/dfilter.json`. The order of a band filter is the total number of poles in Origin.
-- **T785, T808, T809, T810** worksheet functions: known cases in `expr_math`, `expr_stats`, `expr_logic`, `expr_strings`
+- **T810** worksheet functions (T785 and T809 are done and compared, 2026-12-25): known cases in `expr_math`, `expr_stats`, `expr_logic`, `expr_strings`
   and `expr_text`.
-- **T789** gridding: `xyz_sparse`, `xyz_shep` and `xyz_renka` in `cases/matrix_grid.json`.
 
 ## Not caused by a comparison, seen on the way
 

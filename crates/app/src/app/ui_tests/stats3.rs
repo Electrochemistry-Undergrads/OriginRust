@@ -190,7 +190,7 @@ fn the_anova_menu_runs_a_one_way_repeated_measures_anova() {
 }
 
 #[test]
-fn the_two_way_repeated_measures_window_has_interactions_and_no_comparison_methods() {
+fn the_two_way_repeated_measures_window_has_interactions_and_comparison_methods() {
     let mut h = start(vec![csv_file(
         "rm2",
         "rm2data",
@@ -220,7 +220,9 @@ A2,B2,3.8,S4
     }
     click(&mut h, "Interactions");
     click(&mut h, "Means Comparison");
-    assert!(!has_label(&h, "Tukey"), "the two-way comparisons are not built");
+    for method in ["Tukey", "Bonferroni", "Fisher LSD"] {
+        assert!(has_label(&h, method), "{method} is missing");
+    }
     click(&mut h, "OK");
     let (sheet, df) = result_column(&h, "DF");
     assert!(sheet.starts_with("ANOVATwoWayRM"), "{sheet}");

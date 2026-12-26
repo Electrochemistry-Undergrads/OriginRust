@@ -20,6 +20,18 @@ pub fn parse_pair<T: std::str::FromStr>(text: &str, what: &str, example: &str) -
     parsed.ok_or_else(|| anyhow!("'{text}' is not a valid {what}; write it as FROM:TO, for example {example}"))
 }
 
+/// Reads "FROM:TO" where either number may be left out; `option` is the command-line option, for the message.
+pub fn open_pair<T: std::str::FromStr>(text: &str, option: &str, example: &str) -> Result<(Option<T>, Option<T>)> {
+    let one = |t: &str| match t.trim() {
+        "" => Some(None),
+        t => t.parse().ok().map(Some),
+    };
+    let parsed = text.split_once(':').and_then(|(a, b)| Some((one(a)?, one(b)?)));
+    parsed.ok_or_else(|| {
+        anyhow!("'{text}' is not a valid range for {option}; write it as FROM:TO, for example {example}")
+    })
+}
+
 /// The rows an analysis or fit works on, as "FROM:TO" text: worksheet rows counted from 1, or the
 /// first unbroken run of rows whose X value lies in an interval. `rows` wins over `x_range`.
 pub fn row_range(rows: Option<&str>, x_range: Option<&str>) -> Result<analysis::RowRange> {
@@ -49,6 +61,14 @@ pub struct OperandSpec {
     pub ref_sheet: Option<String>,
     /// Only the X range that data and reference both cover.
     pub common: bool,
+}
+
+/// A sheet that a tool reads beside its input: of another file, of another book, or of the same book.
+#[derive(Clone, Debug, Default)]
+pub struct SheetSpec {
+    pub file: Option<PathBuf>,
+    pub book: Option<String>,
+    pub sheet: Option<String>,
 }
 
 /// What was asked for. Sorting and filtering change the sheet as a whole; every other tool
@@ -101,6 +121,14 @@ pub enum Job {
         circular: bool,
         interval: Option<f64>,
     },
+    /// Apply IIR Filter; the columns of the filter are looked up once the project is loaded.
+    IirApply {
+        from: SheetSpec,
+        /// Empty: the first columns of the filter's sheet.
+        columns: Vec<String>,
+        structure: analysis::FilterStructure,
+        forward_backward: bool,
+    },
     /// FFT of a complex signal; the imaginary column is looked up once the project is loaded.
     Fft {
         imaginary: String,
@@ -110,6 +138,11 @@ pub enum Job {
     Ifft {
         imaginary: Option<String>,
         spec: analysis::IfftSpec,
+    },
+    /// Reduce by Group; the reference columns are looked up once the project is loaded.
+    ReduceByGroup {
+        spec: analysis::ReduceByGroupSpec,
+        reference: Vec<String>,
     },
     /// Graphical summary; the group columns are looked up once the project is loaded.
     GraphSummary {
@@ -124,10 +157,22 @@ pub enum Job {
         weights: Vec<String>,
         instrumental: bool,
     },
+    /// Discriminant analysis; the test columns are looked up once the project is loaded.
+    Discriminant {
+        spec: analysis::DiscriminantSpec,
+        test: Vec<String>,
+    },
     /// Partial correlation; the controlling columns are looked up once the project is loaded.
     PartialCorr {
         controls: Vec<String>,
         spec: analysis::PartialCorrSpec,
+    },
+    /// Pivot Table; the source columns are looked up once the project is loaded.
+    Pivot {
+        row: Vec<String>,
+        column: String,
+        data: Option<String>,
+        options: Box<argos_core::pivot::PivotOptions>,
     },
     Sort {
         by: String,
@@ -185,6 +230,11 @@ pub enum Outcome {
     Sorted {
         by: String,
     },
+    Pivoted {
+        sheet_name: String,
+        rows: usize,
+        columns: usize,
+    },
     Filtered {
         kept: usize,
         before: usize,
@@ -223,6 +273,77 @@ pub struct Run {
     pub foreign_inputs: Vec<PathBuf>,
 }
 
+/// The book and sheet that `from` names, next to the input's own; its file is loaded into the project if it has one.
+fn other_sheet(
+    project: &mut Project,
+    book: WindowId,
+    sheet: usize,
+    from: &SheetSpec,
+    read: &ReadSettings,
+    run: &mut Run,
+) -> Result<(WindowId, usize)> {
+    Ok(match &from.file {
+        Some(file) => {
+            let loaded = if is_project(file) {
+                let l = load_project(file)?;
+                run.load_warnings.extend(l.warnings);
+                if l.foreign {
+                    run.foreign_inputs.push(file.clone());
+                }
+                l.project
+            } else {
+                let mut p = Project::new();
+                p.adopt_workbook(read_data_file(file, read)?.workbook);
+                p
+            };
+            let source = pick_book(&loaded, from.book.as_deref())?;
+            let book = loaded.workbook(source).expect("picked above").clone();
+            let id = project.adopt_workbook(book);
+            (id, pick_sheet(project, id, from.sheet.as_deref())?)
+        }
+        None => {
+            let rb = match &from.book {
+                Some(n) => pick_book(project, Some(n))?,
+                None => book,
+            };
+            let rs = match (&from.sheet, rb == book) {
+                (Some(n), _) => pick_sheet(project, rb, Some(n))?,
+                (None, true) => sheet,
+                (None, false) => pick_sheet(project, rb, None)?,
+            };
+            (rb, rs)
+        }
+    })
+}
+
+/// The columns of a filter for Apply IIR Filter.
+fn filter_columns(
+    project: &Project,
+    (book, sheet): (WindowId, usize),
+    names: &[String],
+    structure: analysis::FilterStructure,
+) -> Result<Vec<argos_core::ColumnId>> {
+    let ws = &project.workbook(book).expect("picked by the caller").sheets[sheet];
+    if !names.is_empty() {
+        // Short names come first, so a file with the columns "b" and "a" would give them the other way round.
+        for name in names.iter().map(|n| n.trim()) {
+            let Some(by_short) = ws.column_by_name(name) else { continue };
+            if let Some(by_long) = ws.columns.iter().find(|c| c.long_name == name && c.id != by_short.id) {
+                bail!(
+                    "'{name}' is the short name of column {} of sheet '{}' and the long name of column {}; name the \
+                     filter's columns by other names, or leave the names out to take the first columns",
+                    by_short.short_name,
+                    ws.name,
+                    by_long.short_name
+                );
+            }
+        }
+        return named_columns(project, book, sheet, names);
+    }
+    let (_, most) = structure.columns();
+    Ok(ws.columns.iter().take(most).map(|c| c.id).collect())
+}
+
 /// Finds the reference column (loading its file if one was named) and builds the tool.
 fn math_tool(
     project: &mut Project,
@@ -238,38 +359,12 @@ fn math_tool(
         (None, Some(v)) => analysis::CurveOperand::Constant(v),
         (None, None) => bail!("give the second operand: --value NUMBER or --ref COLUMN"),
         (Some(name), _) => {
-            let (rb, rs) = match &operand.ref_file {
-                Some(file) => {
-                    let loaded = if is_project(file) {
-                        let l = load_project(file)?;
-                        run.load_warnings.extend(l.warnings);
-                        if l.foreign {
-                            run.foreign_inputs.push(file.clone());
-                        }
-                        l.project
-                    } else {
-                        let mut p = Project::new();
-                        p.adopt_workbook(read_data_file(file, read)?.workbook);
-                        p
-                    };
-                    let from = pick_book(&loaded, operand.ref_book.as_deref())?;
-                    let book = loaded.workbook(from).expect("picked above").clone();
-                    let id = project.adopt_workbook(book);
-                    (id, pick_sheet(project, id, operand.ref_sheet.as_deref())?)
-                }
-                None => {
-                    let rb = match &operand.ref_book {
-                        Some(n) => pick_book(project, Some(n))?,
-                        None => book,
-                    };
-                    let rs = match (&operand.ref_sheet, rb == book) {
-                        (Some(n), _) => pick_sheet(project, rb, Some(n))?,
-                        (None, true) => sheet,
-                        (None, false) => pick_sheet(project, rb, None)?,
-                    };
-                    (rb, rs)
-                }
+            let from = SheetSpec {
+                file: operand.ref_file.clone(),
+                book: operand.ref_book.clone(),
+                sheet: operand.ref_sheet.clone(),
             };
+            let (rb, rs) = other_sheet(project, book, sheet, &from, read, run)?;
             analysis::CurveOperand::Reference(named_columns(project, rb, rs, std::slice::from_ref(name))?[0])
         }
     };
@@ -293,8 +388,10 @@ pub fn run_job(project: &mut Project, target: &Target, job: Job) -> Result<Run> 
 /// Runs a job with a choice of destination for per-row results. Table-producing tools retain
 /// their intrinsic destinations. Sorting and filtering have their own sheet-level semantics.
 pub fn run_job_to(project: &mut Project, target: &Target, job: Job, output: &analysis::OutputTarget) -> Result<Run> {
-    if !matches!(output, analysis::OutputTarget::NextToInput) && matches!(&job, Job::Sort { .. } | Job::Filter { .. }) {
-        bail!("sort and filter require next_to_input output");
+    if !matches!(output, analysis::OutputTarget::NextToInput)
+        && matches!(&job, Job::Sort { .. } | Job::Filter { .. } | Job::Pivot { .. })
+    {
+        bail!("sort, filter and pivot require next_to_input output");
     }
     let book = pick_book(project, target.book.as_deref())?;
     let sheet = pick_sheet(project, book, target.sheet.as_deref())?;
@@ -353,6 +450,21 @@ pub fn run_job_to(project: &mut Project, target: &Target, job: Job, output: &ana
             let response = named_columns(project, book, sheet, std::slice::from_ref(&response))?[0];
             Tool::Deconvolution(analysis::DeconvolutionSpec { response, normalize, circular, interval })
         }
+        Job::IirApply { from, columns, structure, forward_backward } => {
+            let named = !columns.is_empty();
+            let at = other_sheet(project, book, sheet, &from, &target.read, &mut run)?;
+            if !named && at == (book, sheet) {
+                bail!("name the filter: --filter-sheet or --filter-file, or its columns with --filter");
+            }
+            let data = filter_columns(project, at, &columns, structure)?;
+            Tool::IirApply(analysis::IirApplySpec { structure, data, forward_backward })
+        }
+        Job::ReduceByGroup { mut spec, reference } => {
+            if !reference.is_empty() {
+                spec.reference = named_columns(project, book, sheet, &reference)?;
+            }
+            Tool::ReduceByGroup(spec)
+        }
         Job::GraphSummary { groups, level, arrangement } => {
             let groups = if groups.is_empty() { Vec::new() } else { named_columns(project, book, sheet, &groups)? };
             Tool::GraphSummary(analysis::GraphSummarySpec { groups, level, arrangement })
@@ -366,9 +478,29 @@ pub fn run_job_to(project: &mut Project, target: &Target, job: Job, output: &ana
             };
             Tool::Statistics(spec)
         }
+        Job::Discriminant { mut spec, test } => {
+            if !test.is_empty() {
+                spec.test = named_columns(project, book, sheet, &test)?;
+            }
+            Tool::Discriminant(spec)
+        }
         Job::PartialCorr { controls, mut spec } => {
             spec.controls = named_columns(project, book, sheet, &controls)?;
             Tool::PartialCorrelation(spec)
+        }
+        Job::Pivot { row, column, data, mut options } => {
+            options.rows = named_columns(project, book, sheet, &row)?;
+            options.column = named_columns(project, book, sheet, std::slice::from_ref(&column))?[0];
+            options.data = match &data {
+                Some(d) => Some(named_columns(project, book, sheet, std::slice::from_ref(d))?[0]),
+                None => None,
+            };
+            let at = project.pivot_table(book, sheet, &options).map_err(|e| anyhow!("{e}"))?;
+            let made = &project.workbook(book).expect("picked above").sheets[at];
+            run.result_sheet = at;
+            run.outcome =
+                Outcome::Pivoted { sheet_name: made.name.clone(), rows: made.row_count(), columns: made.columns.len() };
+            return Ok(run);
         }
         Job::Sort { by, descending } => {
             let key = named_columns(project, book, sheet, std::slice::from_ref(&by))?[0];
@@ -391,11 +523,17 @@ pub fn run_job_to(project: &mut Project, target: &Target, job: Job, output: &ana
         found
             .map(|c| c.to_vec())
             .ok_or_else(|| anyhow!("the sheet has no X, Y and Z columns; name them with --y X,Y,Z"))?
+    } else if target.y.is_empty() && matches!(tool, Tool::Discriminant(_)) {
+        // The numeric Y columns would leave out a text group column and take the last measurement as the group.
+        bail!("name the training variables and then the group column with --y");
     } else if target.y.is_empty() {
         let mut found = project.default_plot_columns(book, sheet, Template::Line);
         // The imaginary part belongs to the input; it is not a signal of its own.
         if let Tool::Fft(analysis::FftSpec { imaginary: Some(im), .. }) = &tool {
             found.retain(|c| c != im);
+        }
+        if let Tool::IirApply(spec) = &tool {
+            found.retain(|c| !spec.data.contains(c));
         }
         found
     } else {
@@ -409,13 +547,6 @@ pub fn run_job_to(project: &mut Project, target: &Target, job: Job, output: &ana
     run.result_sheet = report.new_sheet.unwrap_or(sheet);
     run.outcome = Outcome::Report(Box::new(report));
     Ok(run)
-}
-
-/// The power and sample size tool: it needs no data, and its table is in a new project.
-pub fn run_power(spec: &analysis::PowerSpec) -> Result<(Project, analysis::Report)> {
-    let mut project = Project::new();
-    let report = project.power_analysis(spec)?;
-    Ok((project, report))
 }
 
 #[cfg(test)]

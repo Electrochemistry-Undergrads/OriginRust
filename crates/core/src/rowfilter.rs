@@ -148,6 +148,23 @@ impl Project {
             .collect()
     }
 
+    /// The numbers a statistics plot of this layer's `plot` is made from: the rows of its row range (and of the
+    /// column's Set As Begin / End) that pass the filters of its sheets and are not masked while Hide Masked
+    /// Points is on.
+    pub fn plot_values(&self, plot: &Plot) -> Vec<f64> {
+        let Some(values) = self.numeric(plot.y) else { return Vec::new() };
+        let (start, end) = crate::stack::row_range(plot, values.len());
+        let column = self.column(plot.y);
+        let (start, end) = column.and_then(|c| c.data_range).map_or((start, end), |r| r.clip(start, end));
+        let (start, end) = (start.min(values.len()), end.min(values.len()));
+        let mask = column.and_then(|c| c.active_mask()).filter(|_| self.hide_masked);
+        let filters = self.plot_row_filters(plot);
+        (start..end)
+            .filter(|&r| filters.iter().all(|f| f.passes(r)) && !mask.is_some_and(|m| m.contains(&r)))
+            .map(|r| values[r])
+            .collect()
+    }
+
     /// Sets the filter of a sheet to a condition and applies it. Returns the number of rows that
     /// pass. An existing filter keeps its enabled state turned on. A sheet that had no filter
     /// shows its Filter row from now on, as Origin does when a filter is added; changing a
@@ -272,6 +289,21 @@ mod tests {
         assert_eq!(p.set_row_filter(book, 0, "(col(B) > 25 ? col(A) : \"none\") < 2").unwrap(), 2);
         assert_eq!(p.set_row_filter(book, 0, "(col(B) > 25 ? col(A) : 0) < 2").unwrap(), 4);
         assert_eq!(p.set_row_filter(book, 0, "!isna(col(A))").unwrap(), 5);
+    }
+
+    #[test]
+    fn a_plot_is_made_from_the_rows_of_its_range_that_the_filter_keeps() {
+        let mut p = Project::new();
+        let book = p.add_workbook("");
+        let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric((1..=8).map(f64::from).collect())).unwrap();
+        p.set_row_filter(book, 0, "col(A) != 4").unwrap();
+        let graph = p.plot_columns(crate::template::Template::Histogram, &[y]).unwrap();
+        let mut plot = p.graph(graph).unwrap().layers[0].plots[0].clone();
+        assert_eq!(p.plot_values(&plot), [1.0, 2.0, 3.0, 5.0, 6.0, 7.0, 8.0]);
+        plot.rows = Some((2, 6));
+        assert_eq!(p.plot_values(&plot), [3.0, 5.0, 6.0]);
+        plot.rows = Some((6, 99));
+        assert_eq!(p.plot_values(&plot), [7.0, 8.0]);
     }
 
     #[test]

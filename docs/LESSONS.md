@@ -185,7 +185,7 @@ undefined and the test failed. Test data for fit statistics that take a logarith
 ## A red first CI step hides every later one
 
 From 2026-12-14 to 2026-12-22 the `check` job failed at `greyed-count.py --check`, so format, Clippy and the tests of
-all crates but the app did not run on GitHub, and nobody noticed. Look at the CI result after the daily push, not only
+all crates but the app did not run on GitHub, and nobody noticed. Look at the CI result after a merge, not only
 at the local test run. HANDOFF.md must keep its one "Greyed inventory: ..." sentence; the unit tests in `tools/tests`
 check it.
 

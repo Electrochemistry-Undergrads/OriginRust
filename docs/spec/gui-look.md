@@ -2423,12 +2423,14 @@ Origin 2016's Tools > Options... is a window with ten tabs. It could not be prob
 unregistered). Argos's Options window is the home of its own application settings and starts with two
 tabs.
 
-- **Open/Close:** "Autosave the project" and the interval in minutes (1 to 120). These are the same settings
-  as Tools > Autosave...; OK applies them and keeps them in the settings file. A run without a recovery
-  folder says that nothing is written.
-- **File Locations:** the folders Argos keeps its files in, read only: Settings, Recovery files, User
-  templates, Graph themes, Dialog themes and Fitting functions. "(none in this run)" means the run has no
-  such folder.
+- **Open/Close:** "Backup project before saving", "Autosave project every [12] minute(s)" (1 to 120) and "Autosave Unsaved
+  Project" (T787), in the order and with the texts and defaults of the picture in OriginLab's help
+  ([Open/Close Tab](https://docs.originlab.com/origin-help/options-dialog-openclose-tab/)). The autosave settings are the same
+  as in Tools > Autosave...; OK applies them and keeps them in the settings file. A run without a recovery folder says that
+  nothing is written. What they do: `autosave.md`.
+- **File Locations:** the folders Argos keeps its files in, read only: Settings, Autosave (the recovery
+  files), Project Backup, Unsaved Files (the names of Origin's System Path tab), User templates, Graph themes, Dialog
+  themes and Fitting functions. "(none in this run)" means the run has no such folder.
 - **Buttons:** OK; Cancel, Esc or the close box change nothing.
 - **Shortcut:** Origin's menu shows Ctrl+U beside Options. Argos does not bind it, because Ctrl+U is
   Underline in worksheets and text editors (Origin itself did not open Options with Ctrl+U in a
@@ -2514,3 +2516,14 @@ pictures and Full Screen are always current. (Whether Origin exports a graph as 
   read has the tick on.
 - The item is in the workbook's View menu only; matrix windows do not have it (documented only for a
   worksheet). No shortcut.
+
+### When pictures are drawn again (T827, 2026-12-26, Argos's choice)
+
+Not an Origin behaviour and nothing here was measured in Origin. A graph window, Full Screen, a graph in a
+cell, a graph sheet, an item of a layout page and a figure of a Notes preview are drawn again when something
+they show changed, not after every change of the project: their graph, the Master page, a workbook or matrix
+book they use (as a whole), a worksheet cell their labels, texts or tables name, the mask settings, or their
+size and view. A figure of a Notes preview is drawn for its size in pixels, so a new interface scale draws it
+again, and a graph sheet keeps its picture and view by the graph it shows, not by its place among the sheets.
+Window > Refresh (F5) draws every graph window again. The list and the rules for each are in
+`docs/tasks/T827-redraw-only-changed.md`.

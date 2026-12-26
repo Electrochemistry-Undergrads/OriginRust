@@ -145,7 +145,9 @@ mod graph_paste_link;
 mod insert_variable;
 mod layout_paste;
 mod no_data;
+mod rise_time;
 mod row_height;
+mod safety_nets;
 mod select_columns;
 
 pub const APP_NAME: &str = "Argos";
@@ -163,6 +165,8 @@ pub struct Startup {
     /// The folder of the recovery files. `None` runs without recovery: nothing is scanned, written or
     /// removed (the tests, `--no-recovery`).
     pub recovery_dir: Option<PathBuf>,
+    /// The folders of the project backups and the unsaved copies (T787); `None` keeps neither.
+    pub copy_dirs: Option<argos_io::safety_copies::Folders>,
     /// Where the autosave switch and interval are kept; `None` keeps the defaults and writes nothing.
     pub settings_path: Option<PathBuf>,
     /// The file of the recent projects and imports (`recent.json`); `None` keeps no lists and writes
@@ -281,6 +285,7 @@ pub struct ArgosApp {
     matrix_dialog: Option<crate::dialogs::matrix_ops::MatrixOpDialog>,
     /// Worksheet > Convert to Matrix > Expand's window (T818).
     expand_to_matrix: Option<crate::dialogs::expand_to_matrix::ExpandToMatrixDialog>,
+    xyz_gridding: Option<crate::dialogs::xyz_gridding::XyzGriddingDialog>,
     axis3d: Option<crate::dialogs::axis3d::Axis3dDialog>,
     plot_setup: Option<crate::dialogs::plot_setup::PlotSetupDialog>,
     error_bars: Option<ErrorBarsDialog>,
@@ -330,6 +335,8 @@ pub struct ArgosApp {
     pub(crate) column_across: Option<ColumnAcross>,
     /// The Integrate gadget's Preferences window (T357).
     pub(crate) gadget_prefs: Option<GadgetPrefs>,
+    /// The Preferences window of the Rise Time gadget (T788).
+    pub(crate) rise_prefs: Option<crate::gadget_rise::RisePrefs>,
     range_pick: Option<RangePickDialog>,
     /// The graph whose Data Reader the Peak Analyzer's anchor picking turned on (T351).
     anchor_graph: Option<WindowId>,
@@ -411,6 +418,7 @@ pub struct ArgosApp {
     pending_sample: Option<String>,
     /// Plot > Statistics > Scatter Matrix's options (T114).
     scatter_matrix: Option<crate::dialogs::scatter_matrix::ScatterMatrixDialog>,
+    kde2d: Option<crate::dialogs::kde2d::Kde2dDialog>,
     /// The explorer folder's Properties....
     folder_props: Option<crate::dialogs::folder_props::FolderPropsDialog>,
     /// Save Format as Theme (with the copied axis format) and the Theme Organizer (T102).
@@ -435,6 +443,8 @@ pub struct ArgosApp {
     /// The saved user workbook templates, read with them (T160).
     user_book_templates: Vec<String>,
     power: Option<PowerDialog>,
+    /// Statistics > Power and Sample Size > Sample Size for Estimation... (T770).
+    estimation_size: Option<crate::dialogs::estimation_size::EstimationSizeDialog>,
     /// Statistics > Acceptance Sampling... (T369).
     acceptance: Option<crate::dialogs::acceptance::AcceptanceDialog>,
     find: Option<FindDialog>,
@@ -499,6 +509,11 @@ pub struct ArgosApp {
     recovery_offer: Option<RecoveryOffer>,
     /// The file the recovered project belonged to: suggested by Save, since the project has no name.
     recovered_from: Option<PathBuf>,
+    /// The unsaved copy the open project was read from (T787).
+    unsaved_source: Option<safety_nets::UnsavedSource>,
+    /// The folders Help > Open Folder showed.
+    #[cfg(test)]
+    shown_folders: Vec<PathBuf>,
     /// The endpoint of `argos-mcp --attach`, when Tools > AI Assistants (MCP) is ticked.
     live: Live,
     /// The recent projects and imports (File > Recent Projects, File > Import > Recent Imports).
@@ -546,6 +561,7 @@ impl ArgosApp {
             fit_page: None,
             matrix_dialog: None,
             expand_to_matrix: None,
+            xyz_gridding: None,
             import_bin2d: None,
             axis3d: None,
             plot_setup: None,
@@ -590,6 +606,7 @@ impl ArgosApp {
             last_analysis: None,
             column_across: None,
             gadget_prefs: None,
+            rise_prefs: None,
             range_pick: None,
             anchor_graph: None,
             export: None,
@@ -642,6 +659,7 @@ impl ArgosApp {
             sample_projects: None,
             pending_sample: None,
             scatter_matrix: None,
+            kde2d: None,
             folder_props: None,
             save_theme: None,
             theme_organizer: None,
@@ -666,6 +684,7 @@ impl ArgosApp {
                 .map(|d| argos_io::user_templates::names_of(d, argos_io::user_templates::TemplateKind::Workbook))
                 .unwrap_or_default(),
             power: None,
+            estimation_size: None,
             acceptance: None,
             find: None,
             sort: None,
@@ -706,6 +725,9 @@ impl ArgosApp {
             table_editor: None,
             recovery_offer: None,
             recovered_from: None,
+            unsaved_source: None,
+            #[cfg(test)]
+            shown_folders: Vec::new(),
             live: Live::new(cc.egui_ctx.clone(), startup_dirs),
             recent: Recent::new(recent_path),
             switcher: None,
@@ -731,7 +753,7 @@ impl ArgosApp {
         let mut session = None;
         let mut orphans = Vec::new();
         if let Some(dir) = self.startup.recovery_dir.clone() {
-            let dropped = recovery::prune(&dir, recovery::MAX_AGE, std::time::SystemTime::now());
+            let dropped = recovery::prune(&dir, recovery::MAX_AGE, std::time::SystemTime::now(), &self.startup.paths);
             if dropped > 0 {
                 self.logs.info(format!("Dropped {dropped} recovery file(s) older than 30 days"));
             }
@@ -742,6 +764,7 @@ impl ArgosApp {
             }
         }
         self.autosave = Autosave::new(session, settings, settings_path);
+        self.prune_safety_copies();
         if !orphans.is_empty() {
             self.say(format!("Found {} project(s) from an earlier run that was not closed normally", orphans.len()));
             self.recovery_offer = Some(RecoveryOffer::new(orphans));
@@ -764,11 +787,7 @@ impl ArgosApp {
         self.doc.replace(project);
         self.doc.mark_unsaved();
         self.reset_views();
-        self.path = None;
-        // A project that came from an Origin file keeps its `.bak` copy when it is saved over it.
-        self.foreign_source =
-            original.clone().filter(|p| p.exists() && p.extension().is_some_and(|e| e.eq_ignore_ascii_case("opj")));
-        self.recovered_from = original;
+        self.belongs_to(original);
         let copy = self.autosave.write_now(self.doc.project(), self.recovered_from.as_deref(), self.doc.revision());
         let name = crate::dialogs::recovery::name(&newest);
         match copy.and_then(|()| recovery::discard(&newest).map_err(|e| e.to_string())) {
@@ -1121,7 +1140,6 @@ impl ArgosApp {
                 {
                     self.jump_now = Some(spec);
                 }
-                self.note_project(&path);
                 self.doc.replace(opened.project);
                 self.reset_views();
                 self.recovered_from = None;
@@ -1133,7 +1151,9 @@ impl ArgosApp {
                         "Imported {}; use Save Project As to keep changes as an Origin project",
                         path.display()
                     ));
-                    self.import_folder = path.parent().map(Path::to_path_buf);
+                    if !self.in_own_folder(&path) {
+                        self.import_folder = path.parent().map(Path::to_path_buf);
+                    }
                     self.path = None;
                 } else if opened.companion_used {
                     self.say(format!("Opened the companion of {} (graphs included)", path.display()));
@@ -1141,6 +1161,9 @@ impl ArgosApp {
                 } else {
                     self.say(format!("Opened {}", path.display()));
                     self.path = opened.save_path;
+                }
+                if !self.opened_safety_copy(&path) {
+                    self.note_project(&path);
                 }
                 if !opened.warnings.is_empty() {
                     self.message = Some((
@@ -1217,6 +1240,10 @@ impl ArgosApp {
         self.fit_page = None;
         self.matrix_dialog = None;
         self.expand_to_matrix = None;
+        self.kde2d = None;
+        self.estimation_size = None;
+        self.rise_prefs = None;
+        self.xyz_gridding = None;
         self.layout_add_graph = None;
         self.layout_page_setup = None;
         self.layout_text = None;
@@ -1408,6 +1435,7 @@ impl ArgosApp {
                 }
             }
         }
+        self.backup_before_saving(&path);
         // Where the windows are goes into the project file too (view state: no undo step).
         let places = self.workspace.places();
         if self.doc.project().window_places != places {
@@ -1429,6 +1457,7 @@ impl ArgosApp {
                 } else if let Some(companion) = &outcome.companion {
                     self.note_project(companion);
                 }
+                self.drop_unsaved_copy(&path);
                 self.path = Some(path);
                 self.recovered_from = None;
                 if let Some(text) = outcome.details() {
@@ -1486,7 +1515,8 @@ impl ArgosApp {
         if let Some(p) = &self.path {
             return p.parent().map(Path::to_path_buf);
         }
-        if let Some(dir) = self.recovered_from.as_ref().and_then(|p| p.parent()).filter(|d| d.is_dir()) {
+        let recovered = self.recovered_from.as_ref().filter(|p| !self.in_own_folder(p));
+        if let Some(dir) = recovered.and_then(|p| p.parent()).filter(|d| d.is_dir()) {
             return Some(dir.to_path_buf());
         }
         if self.import_folder.is_some() {
@@ -1496,6 +1526,8 @@ impl ArgosApp {
             .project()
             .workbooks()
             .filter_map(|b| b.source.as_ref())
+            // An .opj opened from the backup folder names itself as the source of its books.
+            .filter(|s| !self.in_own_folder(Path::new(&s.path)))
             .last()
             .and_then(|s| Path::new(&s.path).parent().map(Path::to_path_buf))
     }
@@ -1787,6 +1819,7 @@ impl ArgosApp {
                 absolute: false,
                 snap: false,
                 di: Default::default(),
+                rise: Default::default(),
             });
             self.focus(graph);
             return;
@@ -1853,6 +1886,7 @@ impl ArgosApp {
             absolute: false,
             snap: kind == crate::gadget::GadgetKind::VerticalCursor,
             di: Default::default(),
+            rise: Default::default(),
         });
         if kind == crate::gadget::GadgetKind::VerticalCursor
             && let Some(g) = state.gadget.as_mut()
@@ -1880,6 +1914,10 @@ impl ArgosApp {
                 starting: true,
             });
         }
+        // Origin's Rise Time shows its settings window first too (measured 2026-12-07).
+        if kind == crate::gadget::GadgetKind::RiseTime {
+            self.open_rise_prefs(graph, true);
+        }
         self.focus(graph);
     }
 
@@ -1887,6 +1925,9 @@ impl ArgosApp {
     /// same rows, so the result lands in a sheet as from Analysis > Integrate.
     fn gadget(&mut self, graph: WindowId, op: crate::gadget::GadgetOp) {
         use crate::gadget::GadgetOp;
+        if self.rise_command(graph, op) {
+            return;
+        }
         let Some(state) = self.graphs.get_mut(&graph) else { return };
         let Some(g) = &mut state.gadget else { return };
         match op {
@@ -1925,6 +1966,12 @@ impl ArgosApp {
                 }
             }
             GadgetOp::DerivOrder(n) => g.di.order = n.clamp(1, 9),
+            // Rise Time only (`rise_command`).
+            GadgetOp::NewOutputLayer
+            | GadgetOp::NewOutputGraph
+            | GadgetOp::GoToReport
+            | GadgetOp::ChangeData(_)
+            | GadgetOp::ToggleFixed => {}
             GadgetOp::Close => state.gadget = None,
             // Interpolate (T145, measured): the curve goes to the Result sheet of the workbook Interpolate.
             GadgetOp::NewOutput if g.kind == crate::gadget::GadgetKind::Interpolate => {
@@ -2438,8 +2485,9 @@ impl ArgosApp {
             recovered_from: self.recovered_from.clone(),
         };
         let now = std::time::Instant::now();
-        let recovery = self.startup.recovery_dir.as_deref();
-        for note in self.live.step(&mut self.doc, blocked, &files, recovery, now, &app_context) {
+        let copies = self.startup.copy_dirs.iter().flat_map(|d| [d.backup.clone(), d.unsaved.clone()]);
+        let closed: Vec<PathBuf> = self.startup.recovery_dir.iter().cloned().chain(copies).collect();
+        for note in self.live.step(&mut self.doc, blocked, &files, &closed, now, &app_context) {
             match note {
                 Note::Info(t) => self.say(t),
                 Note::Warn(t) => self.warn(t),
@@ -2542,6 +2590,7 @@ impl ArgosApp {
             }
             Action::PasteLinkInGraph { graph, at, transpose } => self.paste_link_in_graph(graph, at, transpose),
             Action::Power(kind) => self.power = Some(PowerDialog::new(kind)),
+            Action::EstimationSize => self.estimation_size = Some(Default::default()),
             Action::AcceptanceSampling => self.acceptance = Some(Default::default()),
             Action::FindInSheets(book) => self.open_find(book, false),
             Action::ReplaceInSheets(book) => self.open_find(book, true),
@@ -2741,17 +2790,22 @@ impl ArgosApp {
             }
             Action::MatrixCmd { id, cmd } => self.matrix_cmd(id, cmd),
             Action::ImageCmd { id, cmd } => self.image_cmd(id, cmd),
-            Action::ConvertToMatrix { book, columns, xyz } => {
+            Action::ConvertToMatrix { book, columns } => {
                 let sheet = self.doc.project().workbook(book).map_or(0, |b| b.active_sheet);
-                let made = self.doc.edit("Convert to Matrix", |p| match (xyz, columns.as_slice()) {
-                    (true, [x, y, z]) => p.xyz_to_matrix(*x, *y, *z),
-                    (true, _) => Err(argos_core::project::ProjectError::NoSuchWindow(book)),
-                    (false, []) => p.worksheet_to_matrix(book, sheet, None, &Default::default()),
-                    (false, cols) => p.worksheet_to_matrix(book, sheet, Some(cols), &Default::default()),
-                });
-                match made {
+                let columns = (!columns.is_empty()).then_some(columns.as_slice());
+                match self
+                    .doc
+                    .edit("Convert to Matrix", |p| p.worksheet_to_matrix(book, sheet, columns, &Default::default()))
+                {
                     Ok(_) => self.say("Converted to a matrix".to_string()),
                     Err(e) => self.warn(format!("Convert to Matrix: {e}")),
+                }
+            }
+            Action::XyzGridding { book, columns } => {
+                use crate::dialogs::xyz_gridding::XyzGriddingDialog;
+                self.xyz_gridding = XyzGriddingDialog::new(&self.doc, book, &columns);
+                if self.xyz_gridding.is_none() {
+                    self.warn("XYZ Gridding: the sheet needs X, Y and Z columns".to_string());
                 }
             }
             Action::ExpandToMatrix { book, columns } => {
@@ -3657,7 +3711,7 @@ impl ArgosApp {
                         self.comparison_plot = Some(ComparisonPlotDialog::new(book, sheet));
                     }
                     _ => self.warn(
-                        "Open the report sheet of a one-way ANOVA with a means comparison or of a two-sample t-test first.",
+                        "Open the report sheet of a one-way ANOVA or rank test with its comparisons, or of a two-sample t-test, first.",
                     ),
                 }
             }
@@ -4995,13 +5049,16 @@ impl ArgosApp {
                     self.update_check = Some(crate::update_check::start());
                 }
             }
+            Action::OpenSafetyFolder(which) => self.open_safety_folder(which),
             Action::Toolbars => self.toolbars.dialog = true,
             Action::Options => {
                 let s = &self.startup;
                 let settings_dir = s.settings_path.as_ref().and_then(|p| p.parent().map(std::path::Path::to_path_buf));
                 let locations = vec![
                     ("Settings", settings_dir),
-                    ("Recovery files", s.recovery_dir.clone()),
+                    ("Autosave", s.recovery_dir.clone()),
+                    ("Project Backup", s.copy_dirs.as_ref().map(|d| d.backup.clone())),
+                    ("Unsaved Files", s.copy_dirs.as_ref().map(|d| d.unsaved.clone())),
                     ("User templates", s.templates_dir.clone()),
                     ("Graph themes", s.graph_themes_dir.clone()),
                     ("Dialog themes", s.themes_dir.clone()),
@@ -5010,6 +5067,7 @@ impl ArgosApp {
                 self.options = Some(crate::dialogs::options::OptionsDialog::new(
                     self.autosave.settings,
                     self.autosave.has_session(),
+                    self.startup.copy_dirs.is_some(),
                     locations,
                 ));
             }
@@ -5066,6 +5124,7 @@ impl ArgosApp {
                 self.doc.replace(Project::made_now());
                 self.path = None;
                 self.recovered_from = None;
+                self.foreign_source = None;
                 self.reset_views();
                 self.say("New project".to_string());
             }
@@ -5086,6 +5145,7 @@ impl ArgosApp {
                         self.doc.replace(project);
                         self.path = None;
                         self.recovered_from = None;
+                        self.foreign_source = None;
                         self.reset_views();
                         self.say(format!("Opened the sample project {name}"));
                     }
@@ -5797,6 +5857,19 @@ impl ArgosApp {
                 self.scatter_matrix = Some(crate::dialogs::scatter_matrix::ScatterMatrixDialog::new(project, numeric));
             } else {
                 self.warn(format!("Select 2 to {max} numeric columns for the scatter matrix"));
+            }
+            return;
+        }
+        // A 2D kernel density takes one Y column and asks for its settings first (T782).
+        if template == Template::Kde2d {
+            let ys = self.plot_y_columns(book, columns, template);
+            if ys.len() == 1 {
+                match crate::dialogs::kde2d::Kde2dDialog::new(self.doc.project(), &ys) {
+                    Ok(d) => self.kde2d = Some(d),
+                    Err(e) => self.message = Some(("Could not make the graph".to_string(), e.to_string())),
+                }
+            } else {
+                self.warn("Select one numeric Y column for the 2D kernel density".to_string());
             }
             return;
         }
@@ -6648,6 +6721,24 @@ impl ArgosApp {
                 self.say(format!("Plotted a scatter matrix of {} columns", columns.len()));
             }
             Err(e) => self.message = Some(("Could not make the graph".to_string(), e.to_string())),
+        }
+    }
+
+    /// Plot > Statistics > 2D Kernel Density's settings (T782): OK makes the graph, one undo step.
+    fn show_kde2d(&mut self, ctx: &egui::Context) {
+        use crate::dialogs::kde2d::Kde2dOutcome;
+        let Some(d) = &mut self.kde2d else { return };
+        match d.show(ctx) {
+            Kde2dOutcome::Open => {}
+            Kde2dOutcome::Closed => self.kde2d = None,
+            Kde2dOutcome::Make => match self.doc.edit("2D Kernel Density", |p| d.make(p)) {
+                Ok(graph) => {
+                    self.kde2d = None;
+                    self.focus(graph);
+                    self.say("Plotted a 2D kernel density".to_string());
+                }
+                Err(e) => self.message = Some(("Could not make the graph".to_string(), e.to_string())),
+            },
         }
     }
 
@@ -7589,11 +7680,17 @@ impl ArgosApp {
                 // Categorical columns are not Y columns: start with the first two of the sheet.
                 let all = project.workbook(book).and_then(|b| b.sheets.get(sheet)).map(|s| &s.columns);
                 all.map(|c| c.iter().take(2).map(|c| c.id).collect()).unwrap_or_default()
-            } else if matches!(kind, AnalysisKind::RandomForest | AnalysisKind::Qpcr | AnalysisKind::Western) {
+            } else if matches!(
+                kind,
+                AnalysisKind::RandomForest | AnalysisKind::Qpcr | AnalysisKind::Western | AnalysisKind::Discriminant
+            ) {
                 // The response (last) may be a text column of classes, which an import makes a Label column: every
                 // Y and Label column of the sheet, in order (T377).
                 let all = project.workbook(book).and_then(|b| b.sheets.get(sheet)).map(|s| &s.columns);
-                let wanted = |c: &&argos_core::Column| matches!(c.designation, Designation::Y | Designation::Label);
+                // Discriminant Analysis chooses its group in the window, so a text group may be the X column (T778).
+                let text = |c: &argos_core::Column| kind == AnalysisKind::Discriminant && !c.data.is_numeric();
+                let wanted =
+                    |c: &&argos_core::Column| matches!(c.designation, Designation::Y | Designation::Label) || text(c);
                 all.map(|c| c.iter().filter(wanted).map(|c| c.id).collect()).unwrap_or_default()
             } else {
                 project.default_plot_columns(book, sheet, Template::Line)
@@ -7609,7 +7706,21 @@ impl ArgosApp {
                     | AnalysisKind::RandomForest
                     | AnalysisKind::Qpcr
                     | AnalysisKind::Western
+                    | AnalysisKind::Discriminant
             );
+            // A text column and one of numbers are the factor and the data of an indexed one-way ANOVA (T773).
+            let any_type = any_type
+                || (kind == AnalysisKind::Anova
+                    && columns.len() == 2
+                    && project.locate(columns[0]).is_some_and(|(_, sheet, _)| {
+                        crate::dialogs::anova_options::indexed_start(sheet, &columns).is_some()
+                    }));
+            // So are they for the nonparametric tests that take indexed data (T791).
+            let any_type = any_type
+                || columns
+                    .first()
+                    .and_then(|c| project.locate(*c))
+                    .is_some_and(|(_, sheet, _)| crate::dialogs::rank_options::keeps_text(kind, sheet, &columns));
             columns
                 .into_iter()
                 .filter(|id| project.column(*id).is_some_and(|c| any_type || c.data.is_numeric()))
@@ -8795,6 +8906,7 @@ impl ArgosApp {
             user_templates: &self.user_templates,
             user_book_templates: &self.user_book_templates,
             templates: self.startup.templates_dir.is_some(),
+            safety_folders: self.startup.recovery_dir.is_some() && self.startup.copy_dirs.is_some(),
             panels: self.panels.shown_flags(),
             ai_link: self.live.active(),
             layer,
@@ -9110,6 +9222,9 @@ impl ArgosApp {
             || self.fit_page.is_some()
             || self.matrix_dialog.is_some()
             || self.expand_to_matrix.is_some()
+            || self.kde2d.is_some()
+            || self.rise_prefs.is_some()
+            || self.xyz_gridding.is_some()
             || self.layout_add_graph.is_some()
             || self.layout_page_setup.is_some()
             || self.layout_text.is_some()
@@ -9181,6 +9296,7 @@ impl ArgosApp {
             || self.import_menu_dialog.is_some()
             || self.show_x.is_some()
             || self.power.is_some()
+            || self.estimation_size.is_some()
             || self.find.is_some()
             || self.sort.is_some()
             || self.sheet_name.is_some()
@@ -9620,6 +9736,22 @@ impl ArgosApp {
                 }
             }
         }
+        if let Some(d) = &mut self.xyz_gridding {
+            use crate::dialogs::xyz_gridding::Outcome;
+            match d.show(ctx, &mut self.doc) {
+                Outcome::Open => {}
+                Outcome::Closed => self.xyz_gridding = None,
+                Outcome::Done(method, empty) => {
+                    self.xyz_gridding = None;
+                    let done = format!("Converted to a matrix (gridding method: {})", method.label());
+                    if empty {
+                        self.warn(format!("{done}. Every cell of it is empty."));
+                    } else {
+                        self.say(done);
+                    }
+                }
+            }
+        }
         if let Some(d) = &mut self.fit_page {
             use crate::dialogs::fit_page::Outcome;
             match d.show(ctx, &mut self.doc) {
@@ -9828,6 +9960,8 @@ impl ArgosApp {
                     self.fit = None;
                     // Show the parameters; a graph made for the fit opens as its own tab.
                     self.show_sheet(outcome.book, outcome.param_sheet);
+                    // The residual plots open now, behind the graph that is focused next.
+                    self.sync_windows();
                     if let Some(g) = new_graph.or(outcome.graphs.first().copied()) {
                         self.focus(g);
                     }
@@ -9839,6 +9973,7 @@ impl ArgosApp {
                     self.fit = None;
                     let first = &multi.outcomes[0];
                     self.show_sheet(first.book, multi.summary_sheet.unwrap_or(first.param_sheet));
+                    self.sync_windows();
                     if let Some(g) = new_graph.or(first.graphs.first().copied()) {
                         self.focus(g);
                     }
@@ -9860,7 +9995,9 @@ impl ArgosApp {
                 FitMoreOutcome::Multiple(o) => {
                     self.fit_more = None;
                     self.show_sheet(o.book, o.param_sheet);
-                    self.logs.result(o.message.clone(), fit_report_lines(&o.report));
+                    let mut lines = fit_report_lines(&o.report);
+                    lines.extend(crate::dialogs::fit_residuals::result_lines(o.residuals.as_deref()));
+                    self.logs.result(o.message.clone(), lines);
                     self.panels.reveal(PanelId::Results);
                     self.say(o.message);
                 }
@@ -9912,6 +10049,7 @@ impl ArgosApp {
         self.find_files_frame(ctx);
         self.column_across_frame(ctx);
         self.gadget_prefs_frame(ctx);
+        self.rise_prefs_frame(ctx);
         self.range_pick_frame(ctx);
         self.anchor_pick_frame(ctx);
         if let Some(d) = &mut self.pivot {
@@ -10125,6 +10263,22 @@ impl ArgosApp {
                 }
             }
         }
+        if let Some(d) = &mut self.estimation_size {
+            use crate::dialogs::estimation_size::EstimationSizeOutcome;
+            match d.show(ctx, &mut self.doc) {
+                EstimationSizeOutcome::Open => {}
+                EstimationSizeOutcome::Closed => self.estimation_size = None,
+                EstimationSizeOutcome::Done(report) => {
+                    self.estimation_size = None;
+                    if let Some(sheet) = report.new_sheet {
+                        self.show_sheet(report.book, sheet);
+                    }
+                    self.logs.result(report.message.clone(), report.notes.clone());
+                    self.panels.reveal(PanelId::Results);
+                    self.say(report.message);
+                }
+            }
+        }
         if let Some(d) = &mut self.power {
             match d.show(ctx, &mut self.doc) {
                 PowerOutcome::Open => {}
@@ -10196,6 +10350,7 @@ impl ArgosApp {
         self.show_fit_builder(ctx);
         self.show_sample_projects(ctx);
         self.show_scatter_matrix(ctx);
+        self.show_kde2d(ctx);
         self.show_folder_props(ctx);
         self.show_graph_themes(ctx);
         if let Some(o) = &mut self.fit_organizer
@@ -10706,6 +10861,7 @@ impl ArgosApp {
                 }
                 Some(1) => {
                     self.pending = None;
+                    self.keep_unsaved_copy(pending);
                     self.do_pending(pending, ctx);
                 }
                 Some(_) => {
@@ -10776,6 +10932,13 @@ impl ArgosApp {
                         self.graphs.entry(graph).or_default().zoom = crate::graph_zoom::Zoom { factor, scroll };
                     }
                 }
+                // kde2d:B opens the window of the 2D kernel density of the first workbook's column B.
+                "kde2d" => {
+                    let book = project.workbooks().next();
+                    if let Some(c) = book.and_then(|b| b.sheet().column_by_name(arg)) {
+                        self.kde2d = crate::dialogs::kde2d::Kde2dDialog::new(project, &[c.id]).ok();
+                    }
+                }
                 "special-filter" => {
                     let first_matrix = project.matrix_books().next().map(|m| m.id);
                     if let Some(id) = first_matrix {
@@ -10786,6 +10949,11 @@ impl ArgosApp {
                     use crate::dialogs::expand_to_matrix::ExpandToMatrixDialog;
                     self.expand_to_matrix =
                         project.workbooks().next().and_then(|b| ExpandToMatrixDialog::new(&self.doc, b.id, &[]));
+                }
+                "xyz-gridding" => {
+                    use crate::dialogs::xyz_gridding::XyzGriddingDialog;
+                    self.xyz_gridding =
+                        project.workbooks().next().and_then(|b| XyzGriddingDialog::new(&self.doc, b.id, &[]));
                 }
                 "merge-graphs" if first_graph.is_some() => {
                     let active = self.active.filter(|&id| project.graph(id).is_some()).or(first_graph);
@@ -10814,6 +10982,13 @@ impl ArgosApp {
                 "autosave" => {
                     self.autosave_dialog =
                         Some(AutosaveDialog::new(self.autosave.settings, self.autosave.has_session()));
+                }
+                // Tools > Options; `options:locations` on its File Locations tab.
+                "options" => {
+                    self.apply(Action::Options, ctx);
+                    if let Some(d) = self.options.as_mut().filter(|_| arg == "locations") {
+                        d.tab = crate::dialogs::options::OptionsTab::FileLocations;
+                    }
                 }
                 "focus" => {
                     if let Some(id) = named {
@@ -10898,6 +11073,26 @@ impl ArgosApp {
                 "integrate" => {
                     if let Some(id) = first_graph {
                         self.start_gadget(id, crate::gadget::GadgetKind::Integrate);
+                    }
+                }
+                // rise-time opens the gadget with its settings window; rise-time:2 on
+                // its second tab; rise-time:lines the gadget with every line.
+                "rise-time" => {
+                    if let Some(id) = first_graph {
+                        self.start_gadget(id, crate::gadget::GadgetKind::RiseTime);
+                        if arg == "lines"
+                            && let Some(g) = self.graphs.get_mut(&id).and_then(|s| s.gadget.as_mut())
+                        {
+                            (g.rise.range_lines, g.rise.time_lines) = (true, true);
+                            self.rise_prefs = None;
+                        }
+                        let tab = arg
+                            .parse::<usize>()
+                            .ok()
+                            .and_then(|n| crate::gadget_rise::RiseTab::ALL.get(n.checked_sub(1)?));
+                        if let (Some(tab), Some(p)) = (tab, &mut self.rise_prefs) {
+                            p.tab = *tab;
+                        }
                     }
                 }
                 "plot-setup" => {
@@ -11047,6 +11242,17 @@ impl ArgosApp {
                         self.focus(book);
                     }
                 }
+                // The same window on the page Residual Plots.
+                "fit-residuals" => {
+                    let book = project.workbooks().next().map(|b| b.id);
+                    if let (Some(book), Some(kind)) = (book, FitKind::from_name(arg)) {
+                        self.fit = FitDialog::new(self.doc.project(), book, None, kind);
+                        if let Some(d) = &mut self.fit {
+                            d.open_residual_plots();
+                        }
+                        self.focus(book);
+                    }
+                }
                 "fitmore" => {
                     let book = project.workbooks().next().map(|b| b.id);
                     if let (Some(book), Some(kind)) = (book, FitMoreKind::from_name(arg)) {
@@ -11085,6 +11291,13 @@ impl ArgosApp {
                         w.show_page(page);
                     }
                 }
+                // power:TwoVariances and so on, by the names of the kinds.
+                "power" => {
+                    if let Ok(kind) = serde_json::from_value(arg.into()) {
+                        self.power = Some(PowerDialog::new(kind));
+                    }
+                }
+                "estimation-size" => self.estimation_size = Some(Default::default()),
                 "import-excel" => {
                     if !arg.is_empty() {
                         self.import_excel = Some(self.excel_dialog(vec![PathBuf::from(arg)]));
@@ -11154,6 +11367,7 @@ fn fit_lines(outcome: &argos_core::fitting::FitOutcome) -> Vec<String> {
     let mut lines = fit_report_lines(&outcome.report);
     let at = lines.iter().position(|l| l.starts_with("  Note: ")).unwrap_or(lines.len());
     lines.splice(at..at, outcome.derived.iter().map(|(name, value)| format!("  {name} = {}", n(*value))));
+    lines.extend(crate::dialogs::fit_residuals::result_lines(outcome.residuals.as_deref()));
     lines
 }
 
@@ -11339,7 +11553,7 @@ impl eframe::App for ArgosApp {
             }
         }
         if let Some(fs) = &mut self.full_screen {
-            if fs.show(ctx, self.doc.project(), self.doc.revision()) == crate::view_modes::Event::End {
+            if fs.show(ctx, &self.doc) == crate::view_modes::Event::End {
                 self.full_screen_reminder_off |= fs.never_remind;
                 self.full_screen = None;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(false));

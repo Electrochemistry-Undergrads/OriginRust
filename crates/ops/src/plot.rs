@@ -89,6 +89,45 @@ pub struct Style {
     pub bar_overlap: Option<f64>,
     /// Hexbin plots: the number of bins along X (and, for Derive X from Y, along Y).
     pub hex_bins: Option<usize>,
+    /// Histograms: what a bar's height stands for, count, relative or density.
+    pub hist_height: Option<String>,
+    /// Histograms: the number of bins, or their size.
+    pub hist_bins: Option<u32>,
+    pub hist_bin_size: Option<f64>,
+    pub hist_begin: Option<f64>,
+    pub hist_end: Option<f64>,
+    /// Histograms: the scale the bins are equal on, linear, log10, log2 or ln.
+    pub hist_scale: Option<String>,
+    /// Histograms: the distribution curve over the bars, or none.
+    pub hist_curve: Option<String>,
+    /// The curve's parameters in place of the estimates.
+    pub hist_params: Vec<f64>,
+    /// Kernel Smooth: scott, silverman, sd:K or a number; and the extension in percent of it.
+    pub hist_bandwidth: Option<String>,
+    pub hist_extend: Option<f64>,
+    /// Fill the area under the curve.
+    pub hist_fill: bool,
+    /// Write the curve's parameters in the layer.
+    pub hist_table: bool,
+    /// 2D kernel density: the bandwidth method, bivariate (default) or thumb.
+    pub kde_method: Option<String>,
+    /// 2D kernel density: exact (default) or binned.
+    pub kde_density: Option<String>,
+    /// 2D kernel density: the grid points along each axis.
+    pub kde_grid: Option<u32>,
+    /// 2D kernel density: the number of lowest-density points drawn (default 0), or all.
+    pub kde_points: Option<String>,
+    /// 2D kernel density: rank the points by the density read from the grid.
+    pub kde_interpolate: Option<bool>,
+    /// 2D kernel density: contour (default) or image.
+    pub kde_type: Option<String>,
+    /// 2D kernel density: the grid range.
+    pub kde_x_min: Option<f64>,
+    pub kde_x_max: Option<f64>,
+    pub kde_y_min: Option<f64>,
+    pub kde_y_max: Option<f64>,
+    /// 2D kernel density: also put the density into a new matrix book.
+    pub kde_matrix: bool,
     /// Treemaps: the layout (squarified, squarified-plus, split, pivot-size, pivot-middle, pivot-split-size).
     pub treemap_layout: Option<String>,
     /// Treemaps: the order of the rectangles (categorical, alphabetical, size, or column:NAME).
@@ -99,6 +138,24 @@ pub struct Style {
     pub treemap_gap: Option<f64>,
     /// Grouped columns: the error bars, none (default), sd or se.
     pub group_error: Option<String>,
+    /// Box charts: none, box, i, diamond or notched.
+    pub box_style: Option<String>,
+    /// Box charts: what the box reaches over, such as 25-75 (default), sd:2 or perc:20.
+    pub box_range: Option<String>,
+    /// Box charts: what the whiskers reach over, such as outlier:1.5 (default), 5-95 or ci:95.
+    pub whisker_range: Option<String>,
+    /// Box charts: the width in percent, or size, by the number of values.
+    pub box_width: Option<String>,
+    /// Box charts: bars in place of the boxes, their height mean, n, median, ...
+    pub box_bar: Option<String>,
+    /// Box charts with bars: the error bar, such as sd (default) or +se.
+    pub box_error: Option<String>,
+    /// Box charts: the percentiles with a symbol, such as max,99,1,min.
+    pub box_percentiles: Option<String>,
+    /// Box charts: none, all (default) or extreme.
+    pub box_outliers: Option<String>,
+    /// Box charts: lines from box to box at the mean, the median or percentiles.
+    pub box_connect: Option<String>,
     /// Interval plots: the error bar, ci (default), sd or se.
     pub interval_error: Option<String>,
     /// Interval plots: the confidence level in percent for ci, above 0 and below 100 (default 95).
@@ -250,6 +307,8 @@ impl PlotSpec {
                 bail!("a hexbin plot cannot be made in panels; leave out --panels or choose another template");
             }
         }
+        crate::plot_kde2d::validate(self)?;
+        crate::plot_box::validate(self)?;
         if self.template.as_deref().and_then(Template::from_name).is_some_and(|t| t.is_parallel()) {
             if !self.y2.is_empty() {
                 bail!("a parallel plot cannot have a right Y axis; leave out --y2 or choose another template");
@@ -386,7 +445,9 @@ pub fn build_graph(project: &mut Project, a: &PlotSpec, suggested: Template) -> 
 fn build_graph_inner(project: &mut Project, a: &PlotSpec, suggested: Template) -> Result<WindowId> {
     a.validate()?;
     let graph = if let Some(name) = &a.graph {
-        pick_graph(project, Some(name))?
+        let graph = pick_graph(project, Some(name))?;
+        crate::plot_kde2d::restyle(project, graph, &a.style)?;
+        graph
     } else if let Some(user) = user_template_for(a)? {
         if a.panels.is_some() || a.overlay || !a.y2.is_empty() || a.group.is_some() {
             bail!(
@@ -551,6 +612,8 @@ fn build_graph_inner(project: &mut Project, a: &PlotSpec, suggested: Template) -
             interval_graph(project, &ys, &a.style)?
         } else if template == Template::ScatterMatrix {
             scatter_matrix_graph(project, &ys, &a.style)?
+        } else if template == Template::Kde2d {
+            crate::plot_kde2d::graph(project, &ys, &a.style)?
         } else if let Some(name) = a.group.as_deref() {
             // Plot by group (Origin's plotgroup, T224): one curve per value of the group column.
             if !a.y2.is_empty() || template == Template::DoubleY {
@@ -591,6 +654,7 @@ fn build_graph_inner(project: &mut Project, a: &PlotSpec, suggested: Template) -
         color_scale::ensure(project.graph_mut(graph).ok_or_else(|| anyhow!("graph not found"))?)?;
     }
     apply_style(project, graph, &a.style, a.panels.is_some())?;
+    crate::plot_kde2d::matrices(project, graph, &a.style)?;
     argos_plot::place_zoom_regions(project, graph);
     Ok(graph)
 }
@@ -1029,6 +1093,8 @@ pub fn apply_style(project: &mut Project, graph: WindowId, s: &Style, every_pane
         }
     }
     let x_labels = s.x_labels.as_deref().map(|text| x_label_source(project, graph, text)).transpose()?;
+    crate::plot_box::restyle(project, graph, s)?;
+    crate::plot_hist::restyle(project, graph, s)?;
     let g = project.graph_mut(graph).ok_or_else(|| anyhow!("graph not found"))?;
     // The layers the options act on, in legend order, and the panels among them.
     let roots: Vec<usize> =

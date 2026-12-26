@@ -15,7 +15,9 @@
 //! underlined, and Alt plus the letter of a top-level menu opens that menu. Letters inside the
 //! open menus are not handled (egui has no way to pick an item by letter).
 
-use crate::actions::{Action, CellOp, CopyKind, DataTool, GraphOp, GraphTool, ImportPick, MarkerOp, SheetOp, ViewOp};
+use crate::actions::{
+    Action, CellOp, CopyKind, DataTool, GraphOp, GraphTool, ImportPick, MarkerOp, SafetyFolder, SheetOp, ViewOp,
+};
 use crate::app::APP_NAME;
 use crate::dialogs::analysis::AnalysisKind;
 use crate::dialogs::fill_pattern::FillKind;
@@ -330,8 +332,8 @@ pub enum Cmd {
     Matrix(MatrixCmd),
     /// The Image menu on the active matrix (T207).
     Image(ImageCmd),
-    /// Worksheet > Convert to Matrix > Direct (the selected columns, or the sheet) and XYZ Gridding
-    /// (three selected columns X, Y, Z on a regular grid), T192 slice 4.
+    /// Worksheet > Convert to Matrix > Direct (the selected columns, or the sheet; T192 slice 4) and XYZ
+    /// Gridding... (its window, T789).
     ConvertToMatrix {
         xyz: bool,
     },
@@ -398,6 +400,8 @@ pub enum Cmd {
     SelectColumns,
     /// Statistics > Power and Sample Size > one of the tests.
     Power(argos_core::analysis::PowerKind),
+    /// Statistics > Power and Sample Size > Sample Size for Estimation... (T770).
+    EstimationSize,
     /// Statistics > Acceptance Sampling... (T369).
     AcceptanceSampling,
     /// Edit > Find in Sheets... (Ctrl+F) in a workbook.
@@ -694,6 +698,8 @@ pub enum Cmd {
     NewTable,
     /// File > Open Sample Projects, Help > Open Sample Projects > Sample Projects (T133).
     SampleProjects,
+    /// Help > Open Folder: the folder in the system's file manager (T787).
+    OpenSafetyFolder(SafetyFolder),
     /// Help > Check for Updates...: update now through the installer (`update_check.rs`).
     CheckForUpdates,
     /// The Data menu's display range and data markers (T118).
@@ -1069,6 +1075,8 @@ pub struct MenuContext<'a> {
     /// The saved user workbook templates (File > New > From Template, T160).
     pub user_book_templates: &'a [String],
     pub templates: bool,
+    /// This run keeps recovery files, backups and unsaved copies (Help > Open Folder).
+    pub safety_folders: bool,
     /// Which side panels are shown, in the order of `PanelId::ALL` (the ticks of the View menu).
     pub panels: [bool; 4],
     /// The AI link is on (the tick of Tools > AI Assistants (MCP)).
@@ -2135,6 +2143,7 @@ fn worksheet_menu() -> Vec<Entry> {
         item("Pivot Table...", Cmd::PivotTable),
         item("Time Series Pivot...", Cmd::Analyze(AnalysisKind::TimePivot)),
         item("Reduce Rows...", Cmd::Reshape(ReshapeKind::Reduce)),
+        item("Reduce by Group...", Cmd::Analyze(AnalysisKind::ReduceByGroup)),
         item("Transpose...", Cmd::Reshape(ReshapeKind::Transpose)),
         item("Stack Columns...", Cmd::Reshape(ReshapeKind::Stack)),
         item("Unstack Columns...", Cmd::Reshape(ReshapeKind::Unstack)),
@@ -2142,7 +2151,7 @@ fn worksheet_menu() -> Vec<Entry> {
             "Convert to Matrix",
             vec![
                 item("Direct", Cmd::ConvertToMatrix { xyz: false }),
-                item("XYZ Gridding", Cmd::ConvertToMatrix { xyz: true }),
+                item("XYZ Gridding...", Cmd::ConvertToMatrix { xyz: true }),
                 item("Expand...", Cmd::ExpandToMatrix),
             ],
         ),
@@ -2196,6 +2205,7 @@ fn analysis_menu() -> Vec<Entry> {
                 item("Subtract Straight Line...", Cmd::Analyze(AnalysisKind::SubtractLine)),
                 item("Reduce Duplicate X Data...", Cmd::Analyze(AnalysisKind::ReduceDup)),
                 item("Reduce to Evenly Spaced X...", Cmd::Analyze(AnalysisKind::ReduceX)),
+                item("Reduce by Group...", Cmd::Analyze(AnalysisKind::ReduceByGroup)),
                 item("Curve Translate X...", Cmd::Analyze(AnalysisKind::TranslateX)),
                 // Argos's own: the same window along Y.
                 item("Curve Translate Y...", Cmd::Analyze(AnalysisKind::TranslateY)),
@@ -2248,6 +2258,7 @@ fn analysis_menu() -> Vec<Entry> {
                 item("Envelope...", Cmd::Analyze(AnalysisKind::Envelope)),
                 item("Hilbert Transform...", Cmd::Analyze(AnalysisKind::Hilbert)),
                 item("IIR Filter...", Cmd::Analyze(AnalysisKind::IirFilter)),
+                item("Apply IIR Filter...", Cmd::Analyze(AnalysisKind::IirApply)),
                 item("FIR Filter...", Cmd::Analyze(AnalysisKind::FirFilter)),
                 item("&STFT...", Cmd::Analyze(AnalysisKind::Stft)),
                 sub(
@@ -2319,6 +2330,9 @@ fn statistics_menu() -> Vec<Entry> {
                 item("One-Sample Test for Variance...", Cmd::Analyze(AnalysisKind::VarTestOne)),
                 item("Two-Sample Test for Variance...", Cmd::Analyze(AnalysisKind::VarTestTwo)),
                 sep(),
+                item("Two-Sample t-test on Rows...", Cmd::Analyze(AnalysisKind::RowTTest)),
+                item("Pair-Sample t-test on Rows...", Cmd::Analyze(AnalysisKind::RowTTestPaired)),
+                sep(),
                 item("One-Sample Proportion Test...", Cmd::Analyze(AnalysisKind::PropTestOne)),
                 item("Two-Sample Proportion Test...", Cmd::Analyze(AnalysisKind::PropTestTwo)),
                 sep(),
@@ -2354,6 +2368,7 @@ fn statistics_menu() -> Vec<Entry> {
             "&Survival Analysis",
             vec![
                 item("Kaplan-Meier Estimator...", Cmd::Analyze(AnalysisKind::KaplanMeier)),
+                item("Weibull Fit...", Cmd::Analyze(AnalysisKind::WeibullFit)),
                 item("Distribution Overview Plot...", Cmd::Analyze(AnalysisKind::LifeDist)),
                 item("Distribution Analysis (Arbitrary Censoring)...", Cmd::Analyze(AnalysisKind::LifeDistArbitrary)),
                 item("Nonparametric Analysis (Arbitrary Censoring)...", Cmd::Analyze(AnalysisKind::Turnbull)),
@@ -2366,6 +2381,7 @@ fn statistics_menu() -> Vec<Entry> {
             vec![
                 item("Principal Component Analysis...", Cmd::Analyze(AnalysisKind::Pca)),
                 item("K-Means Cluster Analysis...", Cmd::Analyze(AnalysisKind::Kmeans)),
+                item("Discriminant Analysis...", Cmd::Analyze(AnalysisKind::Discriminant)),
             ],
         ),
         sub(
@@ -2379,6 +2395,9 @@ fn statistics_menu() -> Vec<Entry> {
                 item("Two-Proportion Test...", Cmd::Power(argos_core::analysis::PowerKind::TwoProportions)),
                 item("One-Sample Variance Test...", Cmd::Power(argos_core::analysis::PowerKind::OneVariance)),
                 item("Two-Sample Variance Test...", Cmd::Power(argos_core::analysis::PowerKind::TwoVariances)),
+                item("One-Sample Poisson Rate Test...", Cmd::Power(argos_core::analysis::PowerKind::OnePoissonRate)),
+                item("Two-Sample Poisson Rate Test...", Cmd::Power(argos_core::analysis::PowerKind::TwoPoissonRates)),
+                item("Sample Size for Estimation...", Cmd::EstimationSize),
             ],
         ),
         sep(),
@@ -2386,11 +2405,23 @@ fn statistics_menu() -> Vec<Entry> {
         item("&Quantile Regression...", Cmd::Analyze(AnalysisKind::QuantReg)),
         item("&Change Point Analysis...", Cmd::Analyze(AnalysisKind::ChangePoint)),
         item("M&anhattan Plot...", Cmd::Analyze(AnalysisKind::Manhattan)),
-        item("Au&tocorrelation...", Cmd::Analyze(AnalysisKind::Acf)),
-        item("Seasonal Decomposit&ion...", Cmd::Analyze(AnalysisKind::Decompose)),
-        item("Stationarity Tests (ADF, &KPSS)...", Cmd::Analyze(AnalysisKind::Stationarity)),
-        item("E&xponential Smoothing Forecast...", Cmd::Analyze(AnalysisKind::ExpSmooth)),
-        item("ARIMA &Forecast...", Cmd::Analyze(AnalysisKind::Arima)),
+        // T776: the tools of Origin's Time Series Analysis app, in its order: tests, transform and decompose, smooth,
+        // ARIMA.
+        sub(
+            "T&ime Series Analysis",
+            vec![
+                item("Autocorrelation...", Cmd::Analyze(AnalysisKind::Acf)),
+                item("Stationarity Tests (ADF, KPSS)...", Cmd::Analyze(AnalysisKind::Stationarity)),
+                sep(),
+                item("Trend Analysis...", Cmd::Analyze(AnalysisKind::TrendAnalysis)),
+                item("Seasonal Decomposition...", Cmd::Analyze(AnalysisKind::Decompose)),
+                sep(),
+                item("Moving Average Smoothing...", Cmd::Analyze(AnalysisKind::MovingAverage)),
+                item("Exponential Smoothing Forecast...", Cmd::Analyze(AnalysisKind::ExpSmooth)),
+                sep(),
+                item("ARIMA Forecast...", Cmd::Analyze(AnalysisKind::Arima)),
+            ],
+        ),
         item("Random Forest (Machine Learnin&g)...", Cmd::Analyze(AnalysisKind::RandomForest)),
         item("Monte Carlo Simulation (Randomi&ze Inputs)...", Cmd::Analyze(AnalysisKind::MonteCarlo)),
         // T584: the assay tools (Origin 2027's assay apps) share one submenu, as the Statistics menu has no free
@@ -2413,6 +2444,7 @@ fn statistics_menu() -> Vec<Entry> {
                 item("Split-Plot Effects...", Cmd::Analyze(AnalysisKind::SplitPlotEffects)),
             ],
         ),
+        item("Control Char&t...", Cmd::Analyze(AnalysisKind::ControlChart)),
         item("Rar&e Event Chart (G/T)...", Cmd::Analyze(AnalysisKind::RareChart)),
         item("Process Capabilit&y...", Cmd::Analyze(AnalysisKind::Capability)),
         item("Sta&bility Study...", Cmd::Analyze(AnalysisKind::Stability)),
@@ -2578,10 +2610,44 @@ fn gadgets_menu() -> Vec<Entry> {
     v
 }
 
-/// The right-click menu of the Integrate gadget.
-/// The right-click menu of the Rise Time gadget (T138).
-pub fn rise_time_gadget_menu() -> Vec<Entry> {
+/// The right-click menu of a gadget that only closes.
+pub fn plain_gadget_menu() -> Vec<Entry> {
     vec![keyed("Delete", plain_key(Key::Escape), Cmd::Gadget(GadgetOp::Close))]
+}
+
+/// The Rise Time gadget's menu (T788), Origin's published list; themes and the clipboard switch are not done yet.
+/// `plots` are the visible plots of the layer, `report` whether there is a report worksheet.
+pub fn rise_time_gadget_menu(plots: &[(usize, String)], current: usize, fixed: bool, report: bool) -> Vec<Entry> {
+    let tick = |on: bool, name: &str| if on { format!("\u{2713} {name}") } else { name.to_string() };
+    let data = plots
+        .iter()
+        .map(|(i, name)| {
+            let label = format!("Plot({}): {}", i + 1, name.replace('&', "&&"));
+            item(&tick(*i == current, &label), Cmd::Gadget(GadgetOp::ChangeData(*i)))
+        })
+        .collect();
+    vec![
+        item("New Output", Cmd::Gadget(GadgetOp::NewOutput)),
+        item("New Output for All Curves (N)", Cmd::Gadget(GadgetOp::NewOutputLayer)),
+        item("New Output for All Layers (L)", Cmd::Gadget(GadgetOp::NewOutputGraph)),
+        if report {
+            item("Go to Report Worksheet", Cmd::Gadget(GadgetOp::GoToReport))
+        } else {
+            grey("Go to Report Worksheet")
+        },
+        grey("Output to Clipboard"),
+        sep(),
+        sub("Change Data", data),
+        item("Expand to Full Plot(s) Range", Cmd::Gadget(GadgetOp::ExpandRange)),
+        item(&tick(fixed, "Fix ROI Position"), Cmd::Gadget(GadgetOp::ToggleFixed)),
+        sep(),
+        grey("Save Theme..."),
+        grey("Save as <default>"),
+        sub("Load Theme", vec![grey("Factory defaults")]),
+        item("Preferences...", Cmd::Gadget(GadgetOp::Preferences)),
+        sep(),
+        keyed("Delete", plain_key(Key::Escape), Cmd::Gadget(GadgetOp::Close)),
+    ]
 }
 
 /// The FFT gadget's menu (T142, measured): Origin's list; Expand and Preferences work, the rest is not done yet.
@@ -2667,6 +2733,7 @@ pub fn integrate_2d_gadget_menu(circle: bool, plane: bool) -> Vec<Entry> {
     ]
 }
 
+/// The right-click menu of the Integrate gadget.
 pub fn integrate_gadget_menu(end_point_baseline: bool) -> Vec<Entry> {
     let baseline = if end_point_baseline { "Baseline: Zero" } else { "Baseline: Line Through End Points" };
     vec![
@@ -2880,6 +2947,14 @@ fn window_menu(kind: WindowKind) -> Vec<Entry> {
 fn help_menu() -> Vec<Entry> {
     vec![
         sub("Open Sample Projects", vec![item("Sample Projects", Cmd::SampleProjects)]),
+        sub(
+            "Open Folder",
+            vec![
+                item("Autosave", Cmd::OpenSafetyFolder(SafetyFolder::Autosave)),
+                item("Project Backup", Cmd::OpenSafetyFolder(SafetyFolder::Backup)),
+                item("Unsaved Projects", Cmd::OpenSafetyFolder(SafetyFolder::Unsaved)),
+            ],
+        ),
         sep(),
         item("Check for &Updates...", Cmd::CheckForUpdates),
         item(&format!("&About {APP_NAME}..."), Cmd::About),
@@ -4020,10 +4095,8 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         }
         Cmd::ConvertToMatrix { xyz } => {
             let book = c.book.ok_or(NEED_BOOK)?;
-            if *xyz && c.selected.len() != 3 {
-                return Err("Select the X, Y and Z columns (three columns) first");
-            }
-            Action::ConvertToMatrix { book, columns: c.selected.to_vec(), xyz: *xyz }
+            let columns = c.selected.to_vec();
+            if *xyz { Action::XyzGridding { book, columns } } else { Action::ConvertToMatrix { book, columns } }
         }
         Cmd::ExpandToMatrix => Action::ExpandToMatrix { book: c.book.ok_or(NEED_BOOK)?, columns: c.selected.to_vec() },
         Cmd::Image(cmd) => match (c.kind, c.active) {
@@ -4169,6 +4242,7 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         Cmd::GoToCell => Action::GoToCell(book?),
         Cmd::SelectColumns => Action::SelectColumns(book?),
         Cmd::Power(kind) => Action::Power(*kind),
+        Cmd::EstimationSize => Action::EstimationSize,
         Cmd::AcceptanceSampling => Action::AcceptanceSampling,
         Cmd::FindInSheets => Action::FindInSheets(book?),
         Cmd::FindInProject => Action::FindInProject,
@@ -4577,6 +4651,12 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         Cmd::Options => Action::Options,
         Cmd::NewTable => Action::NewTable { graph: c.graph.ok_or(NEED_GRAPH)?, layer: c.layer },
         Cmd::SampleProjects => Action::SampleProjects,
+        Cmd::OpenSafetyFolder(which) => {
+            if !c.safety_folders {
+                return Err("This run keeps no recovery files");
+            }
+            Action::OpenSafetyFolder(*which)
+        }
         Cmd::CheckForUpdates => Action::CheckForUpdates,
         Cmd::DataMarkers(op) => Action::GraphEdit {
             graph: c.graph.ok_or(NEED_GRAPH)?,
@@ -5367,7 +5447,7 @@ mod tests {
                 _ => None,
             })
             .collect();
-        assert_eq!(labels, ["Open Sample Projects", "Check for Updates...", "About Argos..."]);
+        assert_eq!(labels, ["Open Sample Projects", "Open Folder", "Check for Updates...", "About Argos..."]);
         let update = entries.iter().find_map(|e| match e {
             Entry::Item(i) if plain(&i.label) == "Check for Updates..." => Some(i),
             _ => None,
@@ -5573,6 +5653,7 @@ mod tests {
             user_templates: &[],
             user_book_templates: &[],
             templates: false,
+            safety_folders: false,
             panels: [true; 4],
             ai_link: false,
             layer: 0,

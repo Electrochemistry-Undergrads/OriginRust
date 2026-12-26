@@ -29,7 +29,7 @@ Summary. One small expression language serves two jobs: worksheet column formula
 | 1 | `( )`, calls, `col(..)[..]` | |
 | 2 | `^` | left associative, as measured in Origin: `2^3^2` is 64. The exponent may carry a sign: `2^-1` is 0.5 |
 | 3 | unary `-` `+` `!` | binds looser than `^`: `-2^2` is -4 |
-| 4 | `*` `/` `%` | left associative. `%` keeps the sign of the dividend, like `mod(a,b)` |
+| 4 | `*` `/` `%` | left associative. `%` is the remainder of real numbers with the sign of the dividend, like `rmod(a,b)` |
 | 5 | `+` `-` | left associative |
 | 6 | `<` `<=` `>` `>=` `==` `!=` | give 1 or 0; same level, left associative |
 | 7 | `&&` | 1 or 0 |
@@ -47,23 +47,28 @@ Arguments are numbers. Names are case-insensitive.
 | Group | Functions |
 |---|---|
 | Powers, logs | `sqrt`, `exp`, `ln` (natural), `log` and `log10` (base 10, as in Origin), `log2`, `pow(a,b)` (same as `a^b`), `sqr` (square) |
-| Trigonometry | `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2(y,x)`, `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh`, `degrees`, `radians` (radians in and out for the trigonometric functions) |
-| Rounding, sign | `abs` (`fabs`), `int` (truncate toward zero), `nint` (nearest, halves away from zero), `round(x)` (same as `nint`), `round(x, digits)`, `floor`, `ceil`, `sign` |
-| Remainder | `mod(a,b)` (sign of `a`, like `%`), `rmod(a,b)` (sign of `b`) |
+| Trigonometry | `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2(y,x)`, `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh`, `degrees`, `radians` (radians in and out for the trigonometric functions); T785: `cot`, `secant`, `csc`, `acot`, `asec`, `acsc`, `coth`, `sech`, `csch`, `acoth`, `asech`, `acsch`, `angle(x,y)`, `angleint1`, `angleint2` |
+| Rounding, sign | `abs` (`fabs`), `int` (truncate toward zero), `nint` (nearest, halves away from zero), `round(x)` (the same, but see "Measured sweep" below), `round(x, digits)`, `floor(x[, sig])`, `ceil(x[, sig])`, `sign`; T785: `prec(x, digits)`, `frac(x)` |
+| Remainder | whole numbers: `mod(n,m)` (sign of `n`), `mod2(n,m)` (sign of `m`); real numbers: `rmod(a,b)` (sign of `a`, like `%`), `rmod2(a,b)` (sign of `b`) (T785) |
+| Counting | `factdouble`, `combine`, `combina`, `permut`, `permutationa`, `gcd` (T785) |
+| Small arguments | `expm1(x)`, `ln1p(x)` (T785) |
+| Bits | `bitand`, `bitor`, `bitxor`, `bitlshift`, `bitrshift`; `xor(a,b)` of two truth values (T785) |
+| Number systems, units | `base`, `decimal`, `dec2bin`, `bin2dec`, `dec2hex`, `hex2dec` (`hex`), `convert(x, from, to)` (T785) |
 | Several values | `min(a,b,...)`, `max(a,b,...)`: two or more arguments, elementwise |
-| Special | `erf`, `erfc`, `gamma`, `lgamma` (log of the absolute value), `beta(a,b)`, `j0`, `j1` (Bessel, first kind), `heaviside` (1 for x >= 0 else 0) |
-| Missing, branching | `na()` (a missing value), `isna(x)` (1 or 0), `ifelse(c,a,b)` (also `if`) |
-| Statistics of a column | `total`, `mean`, `median`, `sd` (`stddev`; sample, n-1), `var`, `count`, `min`, `max`, `first`, `last` (`sum` and `count` as Origin, see below) |
+| Special | `erf`, `erfc`, `gamma`, `lgamma` (log of the absolute value), `beta(a,b)`, `j0`, `j1` (Bessel, first kind), `heaviside` (1 for x >= 0 else 0); T786 (3.2): inverse error, incomplete gamma and beta, polygamma, `jn`, `y0`, `y1`, `yn`, the `bessel_...`, `airy_...`, `kelvin_...`, `elliptic_integral_...` functions, integrals, `jacobian_theta`, `lambertW` |
+| Distributions | T786 (3.2): cumulative `...cdf`, density `...pdf`, inverse `...inv`, and `prob`, `invprob`, `invt`, `invf`, `ttable`, `ftable` |
+| Missing, branching | `na()` (a missing value), `isna(x)` (1 or 0), `ifelse(c,a[,b])` (also `if`), `ifs`, `switch`, `ifna`, `iferror` (3.3) |
+| Statistics of a column | `total`, `mean`, `median`, `sd` (`stddev`; sample, n-1), `var`, `count`, `min`, `max`, `first`, `last`, `product` (T785) (`sum` and `count` as Origin, see below); more under Column functions (T808) |
 
 Statistics take one argument that is a column, a row range, or a calculation that reads a column (`total(col(A)*2)`): `mean(col(A))`, `sd(col(A)[1:10])`, `max(col(B))`. `min`/`max` with exactly one argument that has a value for every row are statistics; with one plain number they return it. A statistic whose bounds do not depend on the row is computed once, so `col(B) - mean(col(B)[1:10])` costs one pass. Moving windows such as `mean(col(A)[i-3:i+3])` are recomputed per row (cost proportional to the window). Missing values are skipped by statistics. `stddevp` is the population standard deviation (divisor n; Origin `stddevp` agrees to 1e-12) and `sem` is `sd/sqrt(n)` (**[choice]**: Origin has no `sem` formula function).
 
 | Group | Functions |
 |---|---|
 | Whole column in, column out | `cumsum(col(A))` running sum; `diff(col(A))` forward difference (row i holds A[i+1]-A[i], the last row is missing); `shift(col(A), n)` row i holds A[i-n], rows that fall off the ends are missing; `rank(col(A))` ascending rank, ties share the average rank, missing stays missing |
-| Date and time | `date(y,m,d)` (impossible date: missing), `time(h,m,s)` (fraction of a day, not wrapped), `now()`, `today()`, `year`, `month`, `day`, `weekday` (0 = Sunday) of a date number; `hour`, `minute`, `second` of its time of day (T239); all seven give -1 for a missing input or a number without a date or time (T262, below) |
+| Date and time | `date(y,m,d)` (impossible date: missing), `time(h,m,s)` (fraction of a day, not wrapped), `now()`, `today()`, `year`, `month`, `day`, `weekday` (0 = Sunday) of a date number; `hour`, `minute`, `second` of its time of day (T239); all seven give -1 for a missing input or a number without a date or time (T262, below); texts of dates, weeks, differences and names in 3.3 |
 | Random | `rnd()` uniform in [0,1), `grnd()` standard normal; a new draw in every row; `Expr::eval_rows_seeded` / `compile_seeded` fix the seed for tests |
 | Lookup | `lookup(x, xcol[, ycol])` compares texts (see "Measured sweep" below); `cell(r, c)` the value at 1-based row `r` and column position `c` (both rounded; outside the sheet: missing) |
-| Other | `distance(x1,y1,x2,y2)` Euclidean; `fact(n)` factorial of the whole part (negative, missing or above 170: missing) |
+| Other | `distance(x1,y1,x2,y2)` Euclidean, `distance3d`, `haversinedistance` (T785); `fact(n)` factorial of the whole part (negative, missing or above 170: missing) |
 
 `cell(r, c)` is tracked as a dependency by the worksheet (`Expr::cell_reads`): a column given as a number is a source of the formula column, and a computed column number makes every other column of the sheet a source, so Auto recalculation and the circular-chain check see it. `cumsum`, `diff`, `shift`, `rank` take a column or a row range such as `cumsum(col(A)[2:4])` (the result starts at row 1). Each result is computed once per evaluation, not once per row. `now()` and `today()` read `Host::now()`, whose default is the system clock in UTC; the worksheet host (`SheetHost` in `crates/core/src/formula.rs`) overrides it with local time, as Origin does (`crates/core/src/localtime.rs` reads the offset from the system, daylight saving included).
 
@@ -107,6 +112,55 @@ Argos copies all of this, using the system date (UTC) for "today". Test:
 `gamma`, `erf`, `erfc`, `j0`, `j1` use short in-house implementations with relative error near 1e-14 for moderate arguments (`gamma` is exact for whole numbers up to 171; gamma at 0 and negative whole numbers is missing). Checked against mpmath and scipy in T748, also next to the poles of `gamma`, for `beta` with one large argument (1e-11) and for `j0`, `j1` up to 1e15. `beta` with an argument of 0 or below is missing (Argos's choice; the formula with gamma functions has values there).
 
 A time less than half a millisecond before midnight counts as 0:00 for `hour`, `minute` and `second`, while `day` still gives the day before.
+
+### Column functions (T808)
+
+These follow OriginLab's published function pages (docs.originlab.com/labtalk/ref/<name>-func/) and are not measured in
+Origin unless said. A column argument is a column, a row range, a named range or a calculation over columns. A function
+that gives one number gives it in every row; one that gives a column fills from row 1. A column ends at its last value,
+and so does a calculation over columns (at the last value of the columns it reads).
+The value looked up (`x` of `index`, `list`, `interp`, `forecast`, `d` of `table`) is a number or a column; with a
+column the result is a column.
+
+| Group | Functions |
+|---|---|
+| Names | `average` (= `mean`), `stdev.s` (= `sd`), `stdev.p` (= `stddevp`), `firstpoint`, `lastpoint` |
+| Statistics | `skew`, `kurt` (sample values with the usual corrections), `geomean` and `harmean` (missing with a negative value, else 0 with a value of 0, as the column statistics), `geosd` (missing for a value of 0 or below), `mad` (mean absolute deviation from the mean), `mode` (the smallest of several), `percentile(vd, p)` (quantile method 0), `lcl(vd[,level])`, `ucl`, `confidence(alpha, sd, n[, dist])`, `ss(vd[, ref])` (`ref` a number, a column, or an expression in `i`, taken with each element's own row), `sumsq(vd, ...)`, `sumproduct(vd, ...)` (missing counts as 0; unequal lengths: missing; missing cells at the end of a column make up the length of a longer one), `rms` |
+| Two columns | `correl`, `cov(x, y[, mx, my])`, `slope`, `intercept`, `forecast(x, vx, vy)`, `mae`, `mbe` (predicted minus observed), `rmse`; rows where either is missing are left out |
+| Conditional | `countif`, `sumif`, `averageif`, `maxifs`, `minifs` `(vd, "condition")` |
+| Grouped, moving | `ave(vd, size[, stats])`, `movavg(vx, back, forward[, missing])`, `movrms(vx, back[, forward, missing])`, `movslope(vx, vy[, width])`, `movcoef(v1, v2, back, forward[, missing])`, `emovavg(vd, n[, method])`, `mmovavg(vd, n)`, `tmovavg(vd, n[, missing])`, `wmovavg(vd, weights)`; the pages' further fast/robust `method` argument is taken and ignored |
+| Lookup, order | `index(x, vd[, ctrl])`, `list(x, vd)`, `table(vd, vref, x[, option])`, `interp(x, vx, vy[, 0, bound, smooth, extrap])` (linear only), `integrate`, `derivative(vd[, n])`, `sort`, `reverse`, `dropNA`, `unique(vd[, sort, occurrence, sort2])` (numbers), `peaks(vd, width, minht)`, `treplace(vd, val1, val2[, cnd])`, `ismasked(n, vd)` (`n` is the row of the column also when `vd` is a range of it; `n = 0` counts within the range) |
+
+Options of older functions: `count(vd, n)` (0 rows, 1 and 3 values, 2 missing, any other -1: Origin 2016 gave -1 for 4,
+which later help calls hidden rows; suite `expr_stats`, `count-arity2`), `median(vd, method)` (0 to 5; a missing
+method is 0, another from data gives missing; `median-arity2`), `diff(vd, n)` (1 to 4 pad; a column as `n` gives nothing,
+`diff-arity2`; a formula that is `diff(vd, 3)` fills one row more than its columns, for the total, unless the rows
+are given), `rank(vd, 1)` descending, and `lookup(x, keys, result, option[, case])`: 0 the value or nearest below,
+1 nearest above, 2 the exact text or the closest number. A number is looked up among the numbers and skips text cells
+(a key column without any number is compared as texts); an empty cell is never the nearest text. Without `option`,
+`lookup` stays as measured.
+
+An option written as a number the function cannot do is refused with the reason (a `method` of `median` outside 0 to 5,
+an `n` of `diff` outside 0 to 4, a percentage of `percentile` outside 0 to 100, a `method` other than 0 of `interp`,
+a window or a choice out of range in the others). An option that comes from data is not refused. `count(vd, n)` is the
+exception: it gives -1 for another `n` without a message, as Origin 2016 did.
+
+**Conditions.** The text in quotes is parsed with the formula, so its columns are dependencies. It is a full condition
+(`"col(A)>5 && col(A)<10"`), a comparison with the row's value (`">5"`, `"!=2"`, `"<>146"`, `"=F"` for column F; it may
+go on with `&&` and `||`, as `">5 && col(A)<10"`), a number, or a text (`"boston"`, `"'F'"`; texts compare without case). After a comparison sign a bare word is a column
+(as the page's `=F`), so a text there is quoted: `"!='boston'"`. A sign with nothing after it is refused, and so is an
+unfinished comparison. What follows the sign and is no expression is a text only if it is plain words (it starts with a
+letter and holds only letters, digits, spaces, `_` and `.`, as `"=New York"`); any other text goes in single quotes
+(`"='St. John's'"`), so a mistyped `">men(col(A))"` or `">2,5"` is refused. Inside a full condition a text may stand in single quotes (`"col(B)=='Austin'"`). It is tried row by row; a row with neither a number
+nor a text in the function's column is never counted. Elsewhere in the condition a missing value compares as in any
+formula.
+
+`movcoef` with a missing value in a window follows the numbers printed on its page: each column's mean and variance are
+of its own values, the mean product of the rows with both, so a result can pass -1.
+
+Numbers printed on the pages are tests in `crates/expr/tests/it/column_functions.rs` (kurt, skew, confidence, correl and cov
+of `i` and `ln i`, the conditional ones, table, index, integrate, sumproduct, movavg, tmovavg, movcoef); the others are
+checked against numpy and scipy.
 
 ### Measured sweep of the functions (T08, 2026-12-22 to 2026-12-24)
 
@@ -252,6 +306,252 @@ session):
   arguments, and `degrees`, `radians`, `erf`, `erfc` given none, read leftover memory. No fixture records
   either.
 
+### 3.1 Maths functions after OriginLab's function reference (T785)
+
+The rules follow OriginLab's published pages (`https://docs.originlab.com/labtalk/ref/<name>-func/`, English text, December
+2026) and every number printed there comes out, except where noted. **[page]** is on the page, **[choice]**
+is Argos's. The measured sweep above has `mod`, `rmod` and `round(x,digits)` (suite `expr_math`): 15 of its 17 cases that
+Argos missed before T785 come out as Origin gives them, a cut fraction in `mod` and `round(1.005,2)` = 1.01 among them. Of the
+other two, one is now copied (`round` with digits -1000 is missing) and one is kept: Origin cuts the arguments of `mod` to
+32-bit integers, where 1e15 becomes -2147483648 and gives a wrong remainder. Origin 2016 has no second argument of `ceil` and
+`floor`. Nothing else in this section was measured.
+
+What changed for functions that Argos had:
+
+| Function | Before | Now |
+|---|---|---|
+| `mod(n,m)` | remainder of real numbers | **[page]** both arguments are whole numbers: `mod(5,-3)` 2, `mod(-5,3)` -2. they are cut toward zero (measured) |
+| `rmod(a,b)` | sign of `b` | **[page]** sign of `a`: `rmod(-4.5,2)` -0.5; `rmod2(-4.5,2)` 1.5 is the old one |
+| `ceil(x,sig)`, `floor(x,sig)` | one argument only | **[page]** the next multiple of `sig`; `sig` 0 gives 0; `x` above 0 with a negative `sig` is missing; both negative: away from zero for `ceil`, toward zero for `floor` (`ceil(-2.9714,-2)` -4, `floor(-2.9714,-2)` -2) |
+| `round(x,digits)` | `x * 10^digits` rounded, so `round(1.005,2)` was 1 | **[page]** Origin 9 and later round as Excel: halves away from zero in the decimal digits of `x`. `round(1.005,2)` is 1.01 |
+
+`%` is unchanged. A zero divisor is missing. `ceil`, `floor`, `round` and `prec` work on the shortest decimal that names
+the number (`ceil(1.1,0.1)` is 1.1), **[choice]** for `ceil` and `floor`. The digits `0.1 + 0.2` leaves behind stay:
+`round` corrects only the way a number is stored, not earlier rounding errors.
+
+The new functions:
+
+- `prec(x,n)`: `n` significant digits, `prec(1234567,3)` 1230000; `n` below 1 is missing **[choice]**. `frac(x)` keeps the
+  sign. `expm1(x)` is `exp(x) - 1`, `ln1p(x)` is `ln(1 + x)`, both exact for a small `x`. OriginLab prints
+  0.0034559580998446 for `expm1(0.00345)` and 0.0057565053651536 for `expm1(0.00574)`, which are the digits of a plain
+  `exp(x) - 1`; Argos gives the accurate ...84447 and ...53656 (mpmath). The page of `ln1p` says `ln(x)` in words, but its
+  numbers are `ln(1 + x)`.
+- `factdouble(n)` to 299, `combine(n,k)`, `combina(n,k)` = C(n+k-1, k), `permut(n,k)`, `permutationa(n,k)` = n^k,
+  `gcd(a,b,...)` of two or more. **[choice]** arguments are cut toward zero; negative numbers, `k` above `n`, and results
+  past 1.8e308 are missing.
+- `cot`, `secant`, `csc` and the hyperbolic ones: radians, missing at a pole. The name is `secant` because `sec` is the
+  second in Origin. `acot` lies between 0 and pi. `acsc`, `asec` need `|x|` of 1 or more. `coth` is 1 or -1 far out, as its
+  own page says (the list of functions says missing).
+- `angle(x,y)` is 0 to 2 pi; `(0,0)` is missing **[page]**. `angleint1(x1,y1,x2,y2[,unit[,direction]])`: `unit` 1 is
+  degrees; `direction` 0 the slope angle above -90 up to 90 degrees, 1 the direction from the first to the second point, 0 to 360.
+  `angleint2(x1..y4[,unit[,direction]])`: the angle of the second line minus that of the first. The page does not say
+  which is taken first; this order gives both numbers printed there. Two equal points are missing **[choice]**.
+- `distance3d(x1,y1,z1,x2,y2,z2)`; `haversinedistance(lon1,lat1,lon2,lat2,r[,degree])`: degrees, radians when `degree` is 0.
+- `product(col(A))` skips missing values; the order of large and small factors does not matter.
+- `bitand`, `bitor`, `bitxor`, `bitlshift`, `bitrshift` on 64-bit whole numbers. A negative shift goes the other way.
+  **[choice]** shifting a negative number and a result that does not fit are missing. `xor(a,b)` counts a missing value as
+  false, like `&&`.
+- `base(n,radix[,length])`: **[page]** a number above 2147483647 counts as 2147483647. `dec2bin(n)` from -512 to 511,
+  a negative one as 10 bits. `dec2hex(n[,places])`: a negative one as 32 bits, **[choice]** 64 when it needs them. These
+  three return text; what cannot be written is an empty text **[choice]**. `decimal(s,radix)`, `bin2dec(s)` (up to 10 digits, the
+  first of 10 is the sign), `hex2dec(s)` (with or without `0x`; `hex` is the same function): a text that is no such
+  number is missing **[choice]**. A number may stand for the text: `bin2dec(1001)`, `bin2dec(col(A))`.
+- `convert(x,from,to)`: the units of the page, -1 when a unit is unknown or the two do not match **[page]**. Metric
+  prefixes (`km`, `hPa`, `uL`) stand before metric units, binary ones (`kibyte`) before `bit` and `byte`. **[choice]** the
+  prefix of a square is squared (`km2`); `yr` is 365.25 days (the page's 2011 years give it), `ton` the short
+  ton, `u` CODATA 2018, `eV` 1.60217646E-19 J (from the page's example). The factors are exact fractions where the units are, so
+  `convert(1,"ft","in")` is 12.
+
+A project from before T785 is opened with `rmod` for its `mod` and `rmod2` for its `rmod` (project-file-format.md), which
+are the same functions as before. The other changes apply to old formulas when they are next calculated: `round` in values
+that end in a decimal 5. Fitting functions of the user that call `mod` or `rmod` are not renamed. An `.opj` read without a
+companion is not renamed either: its `mod` and `rmod` have Origin's meaning, also when an older Argos saved it (the file
+does not say so).
+
+A spreadsheet's MOD becomes `rmod2`, both from an Excel file (import-excel.md) and in a formula pasted into a cell
+(workbook-model.md): MOD takes fractions and has the sign of the divisor. OriginLab's comparison page lists `mod` for it, which
+is the same only for whole numbers of one sign. A formula typed in Argos keeps `mod` as typed.
+
+Checked: `crates/expr/tests/it/maths_functions.rs` (the printed numbers, the edges) and `maths_reference.rs` against
+`tools/expr-maths-ref.py` (Python's decimal, fractions and mpmath): decimal, whole-number and number-system functions the
+same number, the others within 4e-16 of their size, `haversinedistance` 2e-15, large `combine` and `combina` 4e-15.
+
+Not measured: `round` of a number one unit in the last place from a half; the result for every
+wrong argument above; Origin's setting for degrees in trigonometric functions, which Argos does not have; `@RNA` other than 1; the
+constants of the units but `eV`; which units take a prefix; `hex2dec("FFFFFFFF")`, 4294967295 here.
+
+### 3.2 Distribution and special functions after OriginLab's function reference (T786)
+
+The names, the order of the arguments and the tail codes follow OriginLab's published pages
+(`https://docs.originlab.com/labtalk/ref/<name>-func/` and `labtalk/guide/lt-supported-functions/`, English text, December
+2026). Nothing in this section was measured in Origin. **[page]** is on a page, **[choice]** is Argos's.
+
+Cumulative probabilities. `tail` may be left out.
+
+| Function | Tail codes | Range |
+|---|---|---|
+| `normcdf(x[,tail])` | 1 to 4 | any `x` |
+| `tcdf(t,df[,tail])` | 1 to 4 | `df` from 1 |
+| `logncdf(x,mu,sigma[,tail])` | 1 to 4 | `x`, `sigma` above 0 |
+| `chi2cdf(x,df[,tail])` | 1, 2 | `x` from 0, `df` above 0 |
+| `gamcdf(g,a,b[,tail])` | 1, 2 | `a` (shape), `b` (scale) above 0 |
+| `betacdf(x,a,b[,tail])` | 1, 2 | `x` from 0 to 1, `a`, `b` above 0 |
+| `fcdf(f,ndf,ddf[,tail])` | 1, 2 | `f` from 0, `ndf`, `ddf` above 0 |
+| `landaucdf(x,mu,sigma[,tail])` | 1, 2 | `sigma` above 0 |
+| `expcdf(x,lambda[,tail])`, `raylcdf(x,b[,tail])` | 0, 1, 2 | `lambda` (the rate), `b` above 0 |
+| `logisticcdf`, `sevcdf`, `levcdf` `(x,mu,sigma[,tail])` | 0, 1, 2 | `sigma` above 0 |
+| `wblcdf(x,a,b)` | none | `x` from 0, `a` (scale), `b` (shape) above 0 |
+| `foldnormcdf(x,mu,sigma)` | none | `sigma` above 0 |
+| `binocdf(k,n,p)` | none | `k` from 0 to `n`, `p` between 0 and 1 |
+| `poisscdf(k,lambda)` | none | `k`, `lambda` from 0 |
+| `hygecdf(k,m,n,l)` | none | `m` marked of `n`, `l` drawn |
+| `bivarnormcdf(x,y,corre)` | none | `corre` from -1 to 1 |
+| `srangecdf(q,v,group)` | none | `q` above 0, `v` from 1, `group` 2 to 200 (200 **[choice]**) |
+| `nctcdf(t,df,delta[,maxiter])` | none | `df` from 0.01, `delta` to 1e5 either way **[choice]**; `maxiter` is accepted and has no effect |
+| `ncchi2cdf(x,f,lambda)`, `ncbetacdf(x,a,b,lambda)`, `ncfcdf(f,df1,df2,lambda)` | none | `lambda` from 0, to 1e10 **[choice]** |
+
+- Tail codes **[page]**: 1 the upper tail, 2 the lower tail (the default), 3 both tails together, 4 the middle between
+  them. 0, on the functions of Origin 2026b, is "both"; Argos takes twice the smaller tail **[choice]**. Another code is
+  missing **[choice]**.
+- Each tail is computed by itself, so an upper tail of 1e-50 keeps its digits.
+- `invt(t,n)` and `invf(f,m,n)` are cumulative probabilities (as `tcdf`, `fcdf`), and `ttable(p,n)` and `ftable(p,m,n)`
+  the points (as `tinv`, `finv`) **[page]**. `prob(x)` is the normal probability between -x and x, `invprob` its inverse.
+
+Densities: `normpdf`, `lognpdf`, `foldnormpdf`, `logisticpdf`, `loglogisticpdf`, `sevpdf`, `levpdf`, `landaupdf` `(x,mu,sigma)`;
+`gampdf`, `betapdf`, `wblpdf`, `cauchypdf` `(x,a,b)`; `lappdf(x,mu,b)`, `exppdf(x,lambda)`, `raylpdf(x,b)`, `binopdf(x,nt,p)`,
+`poisspdf(x,lambda)`.
+
+Inverses, the point with the probability `p` below it: `norminv(p)` (standard normal only **[page]**), `tinv(p,df)`,
+`chi2inv(p,df)`, `expinv(p,lambda)`, `raylinv(p,b)`, `finv(p,ndf,ddf)`, `srangeinv(p,v,group)`; `gaminv`, `betainv`, `wblinv`
+`(p,a,b)`; `logninv`, `foldnorminv`, `logisticinv`, `sevinv`, `levinv`, `landauinv` `(p,mu,sigma)`. `p` lies between 0 and 1;
+`chi2inv`, `gaminv`, `finv`, `expinv` and `raylinv` also take 0, and `betainv` 0 and 1.
+
+Special functions:
+
+- `erfinv(x)` (`inverf`), `erfcinv(x)`, `erfcx(x)`, `erfi(x)`; `cumul_normal(x)` and `cumul_normal_complem(x)`.
+- `gammaln(x)` (`log_gamma`) for `x` above 0; `real_polygamma(x,k)` with `k` from 0 to 6.
+- `incgamma(a,x)` (`incomplete_gamma`) and `incbeta(x,a,b)` are the regularized lower ones. `incf(x,m,n)` is the **upper** tail
+  of F: its page prints `incf(0.5,1,2)` = 0.55278640450326.
+- `jn(x,n)`, `y0`, `y1`, `yn(x,n)`, and `bessel_j0`, `bessel_j1`, `bessel_y0`, `bessel_y1`, `bessel_i0`, `bessel_i1`,
+  `bessel_k0`, `bessel_k1`. In `besselj`, `bessely`, `besseli`, `besselk` `(nu,x[,scale])` the order comes first **[page]** and may
+  be any real number; `scale` 1 multiplies `I` by `exp(-|x|)` and `K` by `exp(x)`. Only a real `x`: a negative one
+  with a broken order is missing.
+- `bessel_i_nu(x,nu)` and `bessel_k_nu(x,nu)`: the order is `nu/4` with `nu` 1, 2, 3 or negative **[page]**. The names
+  ending in `_scaled` have the factor `exp(-|x|)` for `I` and `exp(x)` for `K`. The page of `bessel_k_nu_scaled` writes
+  `exp(-x)`, unlike the pages of the orders 0 and 1; Argos takes `exp(x)` for all **[choice]**.
+- `airy_ai`, `airy_bi` and their derivatives `airy_ai_deriv`, `airy_bi_deriv`; `kelvin_ber`, `kelvin_bei`, `kelvin_ker`,
+  `kelvin_kei`.
+- `exp_integral(x)` is E1, for `x` above 0; `cos_integral`, `sin_integral`, `fresnel_c`, `fresnel_s` (with `pi t^2 / 2`).
+- Carlson's `elliptic_integral_rc(x,y)`, `_rd(x,y,z)`, `_rf(x,y,z)`, `_rj(x,y,z,r)`; a negative last argument of `rc` and `rj`
+  gives the principal value.
+- `jacobian_theta(k,x,q)`: `k` from 0 to 4, period 1 in `x`, `q` from 0 to 1.
+- `lambertW(x[,branch[,offset]])`: `branch` 0 or -1; with `offset` 1 the first argument counts from `-1/e` **[page]**.
+
+General rules:
+
+- Outside a range a page states, the result is missing. The exceptions are `normpdf` (its page has `x` above 0) and
+  `landaupdf` (`x` from 0): both take any `x`, as `normcdf` and `landaucdf` do on their pages **[choice]**. Where a
+  page states none, the probability outside the support is 0 or 1 and the density 0 (`gamcdf`, `expcdf`, `raylcdf`,
+  `foldnormcdf`, `raylpdf`, `loglogisticpdf`) **[choice]**. So is an infinite result, such as a density at a pole.
+- Whole-number arguments are cut toward zero **[choice]**, as in 3.1.
+- A shape, a number of degrees of freedom or a count above 1e15 is missing **[choice]**. Origin's own limits for the size of arguments
+  are not copied.
+- Landau: the formula on the page of `landaucdf` and `landaupdf` moves the curve by `2/pi sigma ln(sigma)` beside `(x - mu) /
+  sigma`; Argos follows the formula, which gives the printed numbers.
+- `wblinv(p,a,b)` is the inverse of `wblcdf`, `a (-ln(1-p))^(1/b)` **[choice]**. Its page prints a formula with `a` inside the
+  power, `(-a ln(1-p))^(1/b)`, which is not the inverse of the formula on the page of `wblcdf` unless `b` is 1, although it
+  also calls `a` the scale.
+- Far out a density is 0, also where a power in it is too large for a number.
+- `besseli` is missing for an order or argument above 1e12, and `besselj` and `bessely` above 1e7, unless the value is 0 or
+  the expansion for large arguments applies **[choice]**.
+- `loglogisticpdf`: `ln(x)` has the logistic distribution with `mu` and `sigma` **[choice]**, as the page gives no formula.
+
+Checked: `crates/expr/tests/it/dist_functions.rs` (the printed numbers, ranges, tail codes, inverses) and `dist_reference.rs`
+against `tools/expr-dist-ref.py` (mpmath with 40 digits, scipy for the studentized range), within 1e-12 of the value; the
+studentized range 1e-9, which is what scipy gives. Near a zero of a function with waves the error is small beside the height
+of the waves. Argos is more accurate than some printed numbers: `landauinv(0.2,1,2)` is 0.69287853 (printed 0.69287867),
+the tail `tcdf(38.9036068506926,30,3)` 3.11181E-27 (printed 3.11045E-27), and the last printed digits of `landaucdf`,
+`landaupdf`, `inverf`, `incf` and `normcdf(9.9,3)`.
+
+Not measured: every result for arguments outside the ranges; which of the two formulas `wblinv` follows; tail code 0;
+whole-number arguments with a fraction; the factor of `bessel_k_nu_scaled`; the parameters of `loglogisticpdf`. Not
+there: complex arguments (`erfi`, `besselj` and the like take them in Origin), the kernel densities `ksdensity`,
+`ks2density`, `ks2d`, and the estimates `gamfit`, `wblfit`.
+
+### 3.3 Text, date and logical functions after OriginLab's function reference (T809)
+
+The rules follow OriginLab's published pages (`https://docs.originlab.com/labtalk/ref/<name>-func/`, December 2026;
+many are newer than Origin 2016) and the examples printed there come out, except where noted
+(`crates/expr/tests/it/text_date_functions.rs`; weeks, days of the year and `datedif` also against Python's
+`datetime`, `tests/fixtures/calendar.tsv`). Where Origin 2016 was measured (`expr_strings`, `expr_date`), that wins.
+**[choice]** marks what is Argos's.
+
+**Changed functions.**
+
+- `trim(s[,n])`: n = 0 (default) takes the spaces at both ends away and leaves one between words; n = 1 removes every space.
+- `value(s[,decimal])`: a number that may be followed by `%` or a unit prefix `a f p n u µ m k M G T P E`, also
+  after a space (Origin 2016 gives -1 for `-1e3 m`). `decimal` 1 reads a comma as the decimal separator and periods
+  between groups of three digits (`value("12,3",1)` = 12.3). Without `decimal` a comma makes the text no number, as
+  Origin 2016 gives for a cell holding `1,234`; the current page prints `value("1,071")` = 1071, which Argos gives only
+  as `value("1,071",0)` **[choice]**. An empty text is 0.
+- `weekday(d[,n])`: n = 0 Sunday 0 to 6 (default), 1 Sunday 1 to 7 (Origin 2016 too), 2 Monday 0 to 6, 3 Monday 1 to 7.
+- `hour(d[,elapsed])`, `minute(d[,elapsed])`, `second(d[,n[,elapsed]])`: `elapsed` 1 counts all hours, minutes or
+  seconds of a duration (negative: -1 **[choice]**); n = 0 gives the seconds with all their digits. Origin 2016 has
+  no `elapsed` (the column is empty; `known` cases).
+- `if(c,a[,b])` / `ifelse`: without `b`, or with `if(c,a,)`, a missing value, or an empty text when `a` is a quoted text
+  or a `$` read. Origin 2016 column formulas have neither.
+
+**Logic.** `ifs(c1,v1,c2,v2,...)` gives the value of the first true condition (missing or empty when none is);
+`switch(x,v1,r1,...[,default])` compares as `==` does (texts without case); `ifna(v,other)` and `iferror(v,other)` give
+`other` when `v` is missing, `--` or empty (Argos has no formula errors of its own, so the two are one). In `ifs`
+and `switch` only the chosen value is computed and every column named is a dependency. `switch` computes `x` once a
+row; a number compared with a text is compared as the text it is written as **[choice]**. `ifna(v,other)$` and
+`iferror(v,other)$` give the text of the value: a text column's cells as they are, a number with 14 significant digits
+as `text(v,"")` writes it (OriginLab's picture of `IfNA(A/B,"missing")$` shows 1.9185723764268), so a date is its date
+number; a missing value is `--`.
+
+**Date and time texts.** `date(text[,format])` and `time(text[,format])`: the format is a string of Origin's
+specifiers (`d dd ddd dddd D M MM MMM MMMM q yy yyyy h hh H HH m mm s ss # t tt`, `'...'` literal) or, for `date`,
+1 (`MM/dd/yyyy`, the default), 2 (`dd/MM/yyyy`), 3 (`yyyy/MM/dd`). Two-digit years below 45 are 20xx. A time may follow
+a date, after white space; `/`, `-` and `.` stand for each other **[choice]**. Fields written together (`HHmmss`,
+`yyyyMMdd`) are read at their own widths, and such a run must be there whole **[choice]**. With `ss.##` the fraction
+may be left out. A text that does not fit is missing, as is a number. OriginLab's examples also write times and
+date-times without quotes (`time(20:50:25)`, `time(35:400:500)`, `date(28/1/1986 13:13, 2)`): Argos refuses those and
+says to write them in quotes.
+`date(3/5/2014)` without quotes is read as the date text, as OriginLab writes it. Not supported: the format numbers of
+Column Properties in `time` (`"12"`), and Windows regional settings (the default is fixed).
+`date2str(d,format)` and `time2str(d,format)` write a date number by the rules measured for the display of Date and
+Time columns ([workbook model](workbook-model.md); the two functions themselves were not measured): rounded to the last
+digit shown (whole seconds without `#`, at most six decimals), then cut into fields; the date is that of the whole part,
+so a time just before midnight is `24:00:00`; without date specifiers a number below 240 days counts all its hours
+(`25:30`) and a negative one has a minus sign; `DDD` is the whole days. A number below 1 has no date (with date
+specifiers the result is empty) **[choice]**.
+
+**Parts and differences.** `weeknum(d[,n1,n2])` (n1 2: weeks start on Monday; n2 2: week 1 has four days of the
+year), `quarter(d)`, `datepart(part,d[,n])` (`yyyy q m y d ww w h n s ms do to dyt`, the part also without quotes; `s`
+is whole seconds **[choice]**), `datedif(start,end,unit)` (`Y M D MD YM`; missing when `end` is before `start`; `MD`
+counts from the start day in the month before the end, or from that month's end when it is shorter **[choice]**),
+`monthname(d[,n])`, `weekdayname(d[,n1,n2])`, `yearname(d[,n])`, `unixtime(t[,offset,back])` (offset in hours east of
+UTC **[choice]**), `addday(col)` (a day added each time a value is below the one before **[choice]**). A number without
+a date gives -1 (`monthname`, `yearname`: the text `-1`; `weekdayname`: a weekday number in the numbering n2, else
+empty).
+
+**Search and test.** `between(s,from,to)`, `comparenocase(s,t)` (-1, 0, 1), `findoneof(s,set)` (0: none),
+`getat(s,n)` (a code), `gettoken(s,n,delimiter)`, `matchbegin` / `matchend(s,pattern[,start,case])` (`*` takes as
+little as it can, `?` one character; positions of the first and last character that is not a wildcard; -1: none; case
+ignored unless `case` is 1), `spanincluding`, `spanexcluding(s,set)`, `stripleading(s)` (a number, one letter or a
+bullet followed by white space, `)`, or `.` / `:` and white space; a number also by `-` and white space, as in the
+page's picture), `numbervalue(s[,decimal[,group]])` (a trailing `%`
+divides by 100 **[choice]**), `isempty(s)` and `istext(s)`. Argos keeps no difference between an empty numeric cell
+and a missing value, so `isempty` of either is 1 and `istext` too (Origin's page: `--` is not empty) **[choice]**;
+`col(A)$` of a missing number is the text `--`, which is not empty.
+
+**Not the same: `token`.** `token(s,n)` stays Argos's own (T430, word `n` of letters and digits, -1 the last), which
+Flash Fill's formulas use. Origin's `Token(s,n[,delimiter])` splits at white space (or a delimiter code), counts 0 as
+the last and -1 as the second to last. `gettoken` is Origin's.
+
+Not measured in Origin: everything in this section that the sweep did not cover, `trim` of spaces between words among it.
+
 ### Text values and string functions
 
 Origin measured with `tools/origin-ref/run-labtalk-lines.ps1` (probes `re-workspace/scratch/expr-funcs2/c1` to `c7`, local only): a Text & Numeric column A filled with `Hello`, `  World  `, `abcabc`, 12.5, an empty text, `Hello World`, 42, a missing value and `-1e3`, then `col(X)=<formula>` in other columns; the results were read back cell by cell. What came out, and what Argos does:
@@ -267,7 +567,7 @@ Origin measured with `tools/origin-ref/run-labtalk-lines.ps1` (probes `re-worksp
 | `col(A)$ < col(B)$` | missing | same |
 | `left(s,n)`, `right(s,n)` | first and last n characters; n = 0 or negative gives an empty text | same |
 | `mid(s,start,n)`, `mid(s,start)` | 1-based; start below 1 counts as 1 (`mid(s,0,3)` is `mid(s,1,3)`); without n, to the end | same |
-| `len(s)`, `upper(s)`, `lower(s)`, `trim(s)` | `len` of an empty text is 0; `trim` cuts both ends | same |
+| `len(s)`, `upper(s)`, `lower(s)`, `trim(s[,n])` | `len` of an empty text is 0; `trim` cuts both ends | same; spaces between words as in 3.3 |
 | `find(s,part[,start])` | 1-based position, -1 when absent, case matters, `start` 1-based and inclusive | same |
 | `search(s,part[,start])` | the same ignoring case | same |
 | `replace(s,pos,n,new)` | `replace("Hello",2,2,"ZZ")` is `HZZlo`; a `pos` past the end changes nothing | same |
@@ -276,7 +576,7 @@ Origin measured with `tools/origin-ref/run-labtalk-lines.ps1` (probes `re-worksp
 | `NumExtract(s[,count[,decimal]])` | Origin 2026 SR1 (T265, from OriginLab's reference page; not in Origin 2016, unmeasured): the `count`-th run of number characters as text (1 the first, the default; 0 the last; empty text when there is none). Digits, and the decimal separator between two digits: the period, or the comma when `decimal` is 1. A `-` is not a sign: `NumExtract("Jan-12")` is `12`, `NumExtract("1-413-586-2013",2)` is `413`, `NumExtract("abcd12,343",1,1)` is `12,343` | wrap in `value()` for the number |
 | `token(s, n)` | Argos's own (T430, for Flash Fill; not an Origin function): word `n` of `s`, a word being a run of letters and digits; a negative `n` counts from the end (-1 the last); empty text for 0, a fraction or no such word. `token("Smith, John A.", 2)` is `John`, `token("2024-03-17", -1)` is `17` | used by Flash Fill's formulas |
 | `NumBreak(s[,offset[,decimal]])` | Origin 2026 SR1 (T265, as above): from the 1-based `offset` (default 1), the 1-based position of the first character whose kind (number or not) differs from the one at `offset`; 0 when none, or when `offset` is past the end. `NumBreak("Club45North")` 5, with offset 5: 7, with offset 7: 0. OriginLab's page also shows -1 for one no-change case while its Return section says 0; Argos gives 0 | same |
-| `value(s)` | the number in a text, missing for `Hello` | same (missing when there is no number) |
+| `value(s[,decimal])` | the number in a text, missing for `Hello`, `12.5v`, `42y` and `1,234`; -1 for `-1e3 m` (`expr_strings`) | same (3.3) |
 | `text(x)`, `text(x,fmt)` | in measured General columns, `fmt` `*` or none: general; empty: `@SD` significant digits (default 14); `*n`: n significant digits; `.n`: n decimals; `E*n`: engineering with a unit prefix; a missing value is `--` | same for these forms at default settings; an omitted format on a direct numeric column/cell uses its column format; other format codes give the general form (Origin returned the code itself or an odd number) |
 
 How general-format `text(x)` writes numbers (General source column, literal/arithmetic default, or explicit `*`): up to five decimals with trailing zeros dropped (`3.14159`, `1234.5678`, `0.00123`), `E` form from the exponent -4 downward and for seven or more integer digits that do not round-trip (`1.23456E-4`, `1.23457E6`, `1E15`; 1000000 stays `1000000`). `*3`: `3.14`, `1.23E+03`, `-42.0`, `1.00E+10`, `0.00`. `.2`: `1234.57`, `1.23E-04`, `-42.00`. `E*3`: `1.23k`, `12.3k`, `1.23m`, `-500m`, `10.0G`. Halves round away from zero. Where the exponent thresholds between the measured points are unknown they were chosen to reproduce every measured value (`crates/expr/src/text.rs`, test `text_of_numbers_matches_origin_formats`).

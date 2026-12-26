@@ -9,7 +9,10 @@
 //! interaction), the error mean square of the table and its degrees of freedom.
 
 use crate::anova::{Comparison, MeansComparison, compare_means};
+use crate::effectsize::{EffectSize, effect_size};
+use crate::homogeneity::{EqualVarianceTest, Levene, equal_variance_test};
 use crate::hypothesis::SampleStats;
+use crate::power::anova_term_powers;
 use crate::util::{centred, rounding_ss};
 use statrs::distribution::{ContinuousCDF, FisherSnedecor};
 
@@ -80,6 +83,8 @@ pub struct TwoWayAnova {
     pub total: TwoWayRow,
     pub r_squared: f64,
     pub root_mse: f64,
+    /// The numbers of each cell, in the order of `cells`.
+    values: Vec<Vec<f64>>,
 }
 
 fn dot(a: &[f64], b: &[f64]) -> f64 {
@@ -181,6 +186,10 @@ pub fn anova_two_way(a: &[usize], b: &[usize], y: &[f64], interaction: bool) -> 
     let levels_a = group(&|i| a[i], na);
     let levels_b = group(&|i| b[i], nb);
     let cells = group(&|i| a[i] * nb + b[i], na * nb);
+    let mut values = vec![Vec::new(); na * nb];
+    for i in 0..n {
+        values[a[i] * nb + b[i]].push(y[i]);
+    }
     if levels_a.iter().chain(&levels_b).any(|s| s.n == 0) {
         return Err(TwoWayError::EmptyLevel);
     }
@@ -248,10 +257,29 @@ pub fn anova_two_way(a: &[usize], b: &[usize], y: &[f64], interaction: bool) -> 
         total,
         r_squared: if sst > 0.0 { (sst - sse) / sst } else { f64::NAN },
         root_mse: mse.sqrt(),
+        values,
     })
 }
 
 impl TwoWayAnova {
+    /// Tests the cells of the design for equal variances. `None` with fewer than two cells or no cell of two numbers.
+    pub fn equal_variance_test(&self, test: EqualVarianceTest) -> Option<Levene> {
+        equal_variance_test(&self.values, test)
+    }
+
+    /// Power of the F test of the term `row` at the level `alpha` for designs of `sizes` numbers in all (see
+    /// [`crate::power::anova_term_powers`]).
+    pub fn powers(&self, row: &TwoWayRow, alpha: f64, sizes: &[f64]) -> Vec<f64> {
+        let n = self.total.df + 1.0;
+        anova_term_powers((row.sum_sq, row.df), self.error.mean_sq, n, self.model.df + 1.0, alpha, sizes)
+    }
+
+    /// The effect sizes of the term `row`.
+    pub fn effect_size(&self, row: &TwoWayRow) -> EffectSize {
+        let part = |r: &TwoWayRow| (r.sum_sq, r.df);
+        effect_size(part(row), part(&self.error), self.total.sum_sq, self.total.df + 1.0)
+    }
+
     fn compare(&self, stats: &[SampleStats], method: MeansComparison, alpha: f64) -> Vec<Comparison> {
         let levels: Vec<(usize, f64)> = stats.iter().map(|s| (s.n, s.mean)).collect();
         compare_means(&levels, self.error.mean_sq, self.error.df, method, alpha)

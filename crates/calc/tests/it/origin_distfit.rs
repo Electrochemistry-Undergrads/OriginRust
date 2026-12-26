@@ -87,7 +87,7 @@ fn the_log_likelihood_is_the_maximum_one() {
 }
 
 #[test]
-fn goodness_of_fit_statistics_match_origin() {
+fn every_goodness_of_fit_row_matches_origin() {
     let mut checked = 0;
     for c in fixtures_df::CASES {
         for g in c.gof {
@@ -125,11 +125,34 @@ fn goodness_of_fit_statistics_match_origin() {
                     shown(&format!("{what} A-D p"), r.ad_p.expect("a p with a statistic"), g.p);
                 }
                 other => panic!("{other}"),
-            }
+            };
             checked += 1;
         }
     }
     assert!(checked > 40, "{checked}");
+}
+
+#[test]
+fn the_standard_errors_are_the_ones_of_the_limits() {
+    // Origin's limits are est -+ z se for a location and est exp(-+ z se / est) for the others; the tutorial's table
+    // has both, with se in the column SD of Estimate.
+    let z = 1.959963984540054;
+    for (est, hi, se) in [(0.35614, 0.37661, 0.01015), (61.47763, 63.24259, 0.88782), (8.18942, 9.13611, 0.45707)] {
+        assert!((est * f64::exp(z * se / est) - hi).abs() < 2e-5, "{est}");
+    }
+    for c in fixtures_df::CASES {
+        for p in c.params {
+            let fam = family(p.family);
+            let r = dist_fit(fam, c.data).unwrap();
+            let i = fam.param_names().iter().position(|n| *n == p.name).unwrap();
+            let hi = if p.name == "Location mu" {
+                r.params[i] + z * r.se[i]
+            } else {
+                r.params[i] * (z * r.se[i] / r.params[i]).exp()
+            };
+            text5(&format!("{} {} {}", c.name, p.family, p.name), hi, p.hi);
+        }
+    }
 }
 
 /// A p against Origin's cell: the same bound, or the number to what the five printed digits of the statistic give.

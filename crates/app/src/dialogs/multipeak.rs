@@ -96,6 +96,7 @@ impl MultiPeakDialog {
                 fit: Some(PeakFitSpec { peak_curves: true, ..PeakFitSpec::of(self.shape, FitBaseline::Constant) }),
                 centers: self.centers.iter().map(|c| c.0).collect(),
                 regions: Vec::new(),
+                integral: Default::default(),
             }),
         }
     }
@@ -161,9 +162,9 @@ impl MultiPeakDialog {
                         egui::ComboBox::from_id_salt("multi_peak_shape").selected_text(self.shape.name()).show_ui(
                             ui,
                             |ui| {
-                                for s in [PeakShape::Gauss, PeakShape::Lorentz, PeakShape::Voigt] {
+                                super::peak_results::shape_items(ui, |ui, s| {
                                     ui.selectable_value(&mut self.shape, s, s.name());
-                                }
+                                });
                             },
                         );
                         ui.end_row();

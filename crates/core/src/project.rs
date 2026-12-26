@@ -171,6 +171,49 @@ pub struct Project {
     next_id: u64,
 }
 
+/// The settings of the whole project that a drawing reads (see [`crate::drawn`]).
+#[derive(Debug, PartialEq)]
+pub(crate) struct DrawnSettings {
+    hide_masked: bool,
+    mask_color: u8,
+    masking_off: bool,
+    /// Not seen in a picture, but drawing again when it changes lets a graph window note what it was drawn from
+    /// (View > Actively Update Plots, T816).
+    plots_wait: bool,
+}
+
+impl Project {
+    pub(crate) fn drawn_settings(&self) -> DrawnSettings {
+        // Every field is named, so that a new one has to be sorted into "drawn" or not.
+        let Project {
+            hide_masked,
+            mask_color,
+            masking_off,
+            // Each window a picture reads is compared by itself.
+            windows: _,
+            // Not read when a graph, a worksheet picture or a layout item is drawn. The view mode is part of the
+            // app's own key, and the page setup is read only for printing.
+            view_windows: _,
+            root: _,
+            window_places: _,
+            window_comments: _,
+            analysis_links: _,
+            page_setup: _,
+            view_modes: _,
+            favorites: _,
+            audit: _,
+            next_id: _,
+            plots_wait,
+        } = self;
+        DrawnSettings {
+            hide_masked: *hide_masked,
+            mask_color: *mask_color,
+            masking_off: *masking_off,
+            plots_wait: *plots_wait,
+        }
+    }
+}
+
 /// Origin's rule for the short name of a window (measured on workbooks in Origin 2016 with `win -r`,
 /// workbook-model.md 1): only ASCII letters and digits are kept (spaces, `_`, `-`, `.`, `/`, brackets
 /// and the like are dropped); a name that is then empty or starts with a digit gets an `A` in front;
@@ -391,6 +434,11 @@ pub enum ProjectError {
     WindRoseColumns(&'static str),
     #[error("a 2D kernel density needs one Y column with an X column")]
     Kde2dColumns,
+    #[error("{0}")]
+    Kde2d(String),
+    /// The grid range is far from the data, or the grid too coarse to meet a point; the text says where the data are.
+    #[error("the density is 0 at every grid point ({0}); change the grid range or take more grid points")]
+    Kde2dEmpty(String),
     #[error("the function graph cannot be made: {0}")]
     FunctionGraph(String),
     #[error("a Piper diagram needs six Y columns: Ca, Mg, Na+K, Cl, SO4, HCO3+CO3 (got {0})")]
@@ -2553,6 +2601,7 @@ impl Project {
                         begin: Some(freq.bin_start),
                         end: Some(end),
                         gap_pct: None,
+                        ..Default::default()
                     }
                 })
             })
@@ -2623,6 +2672,7 @@ impl Project {
             begin: Some(freq.bin_start),
             end: Some(end),
             gap_pct: None,
+            ..Default::default()
         };
         let groups: Vec<Vec<ColumnId>> = columns.iter().map(|y| vec![*y]).collect();
         let mut layout = PanelLayout::stack(groups.len());

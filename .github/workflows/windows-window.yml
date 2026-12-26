@@ -26,6 +26,6 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - shell: bash
         run: |
-          git log -1 --format='BENCH %h'; cargo build --release -p argos-app 2>&1 | tail -2
+          set +e; git log -1 --format='BENCH %h'; cargo build --release -p argos-app 2>&1 | tail -2
           printf 'x,y\n1,2\n2,4\n3,9\n' > a.csv
           for a in "" "a.csv" "a.csv --screenshot out.png"; do timeout 20 ./target/release/argos-app.exe $a > o 2> e; echo "BENCH [$a] rc=$? (124 = still open)"; head -c 600 o e | sed 's/^/BENCH  /'; done; ls -la out.png | sed 's/^/BENCH /'; find "$APPDATA" "$LOCALAPPDATA" -ipath '*argos*' -type f 2>/dev/null | head -5 | while read f; do echo "BENCH $f"; tail -5 "$f" | cut -c1-300 | sed 's/^/BENCH   /'; done; true

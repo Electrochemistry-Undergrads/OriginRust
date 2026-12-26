@@ -72,6 +72,12 @@ fn names(inputs: &[Input<'_>]) -> String {
     inputs.iter().map(|i| i.short.as_str()).collect::<Vec<_>>().join(", ")
 }
 
+/// The unit every input has, or "" when they differ.
+fn shared_unit<'a>(mut units: impl Iterator<Item = &'a str>) -> String {
+    let first = units.next().unwrap_or("");
+    if units.all(|u| u == first) { first.to_string() } else { String::new() }
+}
+
 fn average(spec: &AverageSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError> {
     if inputs.len() < 2 {
         return Err(AnalysisError::BadOption(
@@ -83,9 +89,12 @@ fn average(spec: &AverageSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisE
     if let Some(sort) = spec.merge {
         let (x, y) = calc::merge_curves(&curves, sort).map_err(|e| AnalysisError::BadOption(e.to_string()))?;
         let points = x.len();
+        // The joined curves may disagree on units; then the column has none (OriginLab's avecurves page).
+        let x_units = shared_unit(inputs.iter().map(|i| i.x_units.as_str()));
+        let y_units = shared_unit(inputs.iter().map(|i| i.units.as_str()));
         let on_sheet = vec![
-            numeric(Designation::X, "Merged X", &first.x_units, String::new(), x),
-            numeric(Designation::Y, "Merged Y", &first.units, format!("Merge of {}", names(inputs)), y),
+            numeric(Designation::X, "Merged X", &x_units, String::new(), x),
+            numeric(Designation::Y, "Merged Y", &y_units, format!("Merge of {}", names(inputs)), y),
         ];
         let notes = vec![format!("{} curves merged into {points} points", inputs.len())];
         return Ok(Output { table: None, on_sheet, notes });
@@ -279,6 +288,21 @@ mod tests {
         for (k, name) in [(2.0, "SD times 2"), (3.0, "SD times 3")] {
             assert!(column(name).iter().zip(&sd).all(|(a, b)| *a == k * b || (a.is_nan() && b.is_nan())));
         }
+    }
+
+    #[test]
+    fn merged_columns_keep_a_unit_only_when_every_input_has_it() {
+        let (mut p, book, ys) = scans();
+        p.column_mut(ys[1]).unwrap().units = "mA".into();
+        p.column_mut(ys[0]).unwrap().units = "mA".into();
+        let merge = AverageSpec { merge: Some(MergeSort::Ascending), ..AverageSpec::default() };
+        let r = p.analyze(&req(&ys, Tool::AverageCurves(merge.clone()))).unwrap();
+        let ws = &p.workbook(book).unwrap().sheets[r.new_sheet.unwrap()];
+        assert_eq!(ws.columns[1].units, "mA");
+        p.column_mut(ys[1]).unwrap().units = "V".into();
+        let r = p.analyze(&req(&ys, Tool::AverageCurves(merge))).unwrap();
+        let ws = &p.workbook(book).unwrap().sheets[r.new_sheet.unwrap()];
+        assert_eq!(ws.columns[1].units, "", "{:?}", ws.columns[1].units);
     }
 
     #[test]

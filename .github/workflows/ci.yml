@@ -51,7 +51,10 @@ jobs:
           # Only main saves the cache; branches and pull requests read it.
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - if: ${{ !cancelled() && steps.rust.outcome == 'success' }}
-        run: python3 tools/feature-sets.py
+        run: |
+          python3 tools/feature-sets.py
+          python3 tools/feature-sets.py --target x86_64-pc-windows-msvc
+          python3 tools/feature-sets.py --target aarch64-apple-darwin
       - if: ${{ !cancelled() && steps.rust.outcome == 'success' }}
         run: cargo clippy --workspace --exclude argos-app --all-targets -- -D warnings
       - if: ${{ !cancelled() && steps.rust.outcome == 'success' }}

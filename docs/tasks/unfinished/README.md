@@ -16,4 +16,9 @@ git fetch docs/tasks/unfinished/branches.bundle 'refs/heads/*:refs/heads/*'
 | T828 wide worksheets | `t828-wide-worksheets` 1975f84f1 | draft, stopped: `claude/funny-euler-qava36` has it | only its two leftovers of T825 are still wanted (Left in T825) |
 | T829 quicker builds | `t829-faster-builds` 803ae2a79 | stopped: `claude/funny-euler-qava36` has it | nothing |
 
+T821's last check was stopped before it ended (2026-12-26, 10:01 UTC), so it is not merged. Until then it had found one
+fault, older than the branch and also in `main`: appending a project (`Project::append_into`,
+`crates/core/src/project.rs`) renumbers the columns but not `Column::mirror_of`, so an appended mirror follows another
+column or loses its source. It needs a fix and a test, in T821 or by itself.
+
 Delete this folder when the branches are merged.

@@ -56,7 +56,7 @@ names and options window were missing.
 ## Left
 
 - The radius for the spacing is the one of the layer's frame, before the page fit makes the graph smaller. On a
-  page fitted smaller the labels can touch although the rule let them pass (known, accepted).
+  page fitted smaller the labels can touch although the rule let them pass.
 - The options of an existing graph cannot be changed (plot again). The sheet is not recalculated with the data.
 - No Graph Template or row range in the window; the calm circle is 15 %.
 - Not measured in Origin: every option, what Origin counts as calm with a minimum above 0, the subtotal layout,

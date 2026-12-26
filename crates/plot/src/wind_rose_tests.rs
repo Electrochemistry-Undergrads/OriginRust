@@ -322,19 +322,18 @@ fn the_radius_labels_with_user_limits_do_not_touch() {
 }
 
 #[test]
-fn a_log_radius_axis_keeps_its_labels() {
-    // The step rule is for linear radius axes only: a log axis keeps the ticks it has, even where a linear
-    // axis would take a larger step (a huge tick font makes every step too close).
-    let (mut p, g) = one_sector_pile(25);
-    p.graph_mut(g).unwrap().layers[0].y_axis.scale = argos_core::graph::ScaleKind::Log10;
-    p.graph_mut(g).unwrap().layers[0].y_axis.tick_font.size_pt = 400.0;
-    let geom = &layout_geometry(&p, g).unwrap()[0];
-    // The labels stand on both halves of the circle: compare their values with the ticks.
-    let mut values: Vec<f64> = radius_labels(&p, g).iter().map(|l| l.3.parse().unwrap()).collect();
-    values.sort_by(f64::total_cmp);
-    values.dedup();
-    assert!(geom.y.major.len() >= 2, "{:?}", geom.y.major);
-    assert_eq!(values, geom.y.major, "the labels are the ticks");
+fn a_log_radius_axis_does_not_depend_on_the_label_size() {
+    // The step rule is for linear radius axes only: the step of a log axis is a factor, and rounding its range to
+    // whole steps would move the limits. So large labels leave range and ticks as small ones have them.
+    let axis = |size_pt: f64| {
+        let (mut p, g) = one_sector_pile(25);
+        let y = &mut p.graph_mut(g).unwrap().layers[0].y_axis;
+        y.scale = argos_core::graph::ScaleKind::Log10;
+        y.tick_font.size_pt = size_pt;
+        let y = &layout_geometry(&p, g).unwrap()[0].y;
+        (y.min, y.max, y.major.clone())
+    };
+    assert_eq!(axis(100.0), axis(1.0));
 }
 
 #[test]

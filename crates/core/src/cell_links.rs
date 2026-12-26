@@ -1,7 +1,7 @@
 //! Cell links (Edit > Paste Link, Paste Link Transpose, Remove Links; T211, ADR 0014): a worksheet
 //! cell that takes the value of another cell of the project. The link is a record on the target sheet;
 //! [`Project::refresh_cell_links`] copies each source value into its target cell, and
-//! [`crate::Document`] runs it inside every edit's undo step.
+//! [`Project::follow_edit`] runs it, with everything else that follows an edit, inside every edit's undo step.
 
 use crate::column::{Column, ColumnData};
 use crate::ids::ColumnId;
@@ -28,7 +28,7 @@ pub(crate) enum Value {
     Text(String),
 }
 
-fn read(c: &Column, row: usize) -> Value {
+pub(crate) fn read(c: &Column, row: usize) -> Value {
     if let Some(t) = c.data.text_cell(row) {
         return Value::Text(t.to_string());
     }
@@ -41,7 +41,7 @@ fn read(c: &Column, row: usize) -> Value {
 
 /// The same number bit for bit, or the same text. All missing values are one: a calculation can store another NaN
 /// than the one read past a column's end.
-fn same(a: &Value, b: &Value) -> bool {
+pub(crate) fn same(a: &Value, b: &Value) -> bool {
     match (a, b) {
         (Value::Number(x), Value::Number(y)) => x.to_bits() == y.to_bits() || (x.is_nan() && y.is_nan()),
         (a, b) => a == b,
@@ -51,7 +51,7 @@ fn same(a: &Value, b: &Value) -> bool {
 /// Whether an edit wrote another value into the cell `old` had at its row and `new` has at its row now. A column
 /// that only changed its type (Column Properties) has the same cells: its texts are the numbers it showed, a text
 /// that reads as a number (007, 1e3) is that number, and a text that is no number is missing.
-fn written(old: (&Column, usize), new: (&Column, usize)) -> bool {
+pub(crate) fn written(old: (&Column, usize), new: (&Column, usize)) -> bool {
     if old.0.storage() == new.0.storage() {
         return !same(&read(old.0, old.1), &read(new.0, new.1));
     }
@@ -70,11 +70,37 @@ fn written(old: (&Column, usize), new: (&Column, usize)) -> bool {
 /// cannot hold stays a missing value).
 pub(crate) fn write(c: &mut Column, row: usize, value: &Value) -> bool {
     let before = read(c, row);
-    if same(&before, value) {
+    let value = taken(c, value.clone());
+    if same(&before, &value) {
         return false;
     }
-    write_value(c, row, value);
+    write_value(c, row, &value);
     !same(&before, &read(c, row))
+}
+
+/// `value` as a cell of `column` takes it. In a Text & Numeric column a text that is a number in its ordinary
+/// spelling ([`plain_number`]) is that number, so calculations read it, and in a date column so is a date or a time,
+/// as if typed. The column's display format changes nothing else.
+fn taken(column: &Column, value: Value) -> Value {
+    let (ColumnData::Mixed { .. }, Value::Text(t)) = (&column.data, &value) else { return value };
+    let date = || {
+        let is_date = column.format.is_date_time() && t.parse::<f64>().is_err();
+        is_date.then(|| crate::datetime::parse(t, Default::default())).flatten().map(|d| d.value)
+    };
+    plain_number(t).or_else(date).map_or(value, Value::Number)
+}
+
+/// The number `t` spells, unless it looks like a code: a sign, digits, a decimal point and an exponent (`1e-05`,
+/// `1E15`), with no leading zero that says nothing (`007`) and no spaces.
+fn plain_number(t: &str) -> Option<f64> {
+    let unsigned = t.strip_prefix(['-', '+']).unwrap_or(t);
+    let mantissa = unsigned.split_once(['e', 'E']).map_or(unsigned, |(m, _)| m);
+    let zero_led = mantissa.len() > 1 && mantissa.starts_with('0') && !mantissa.starts_with("0.");
+    let digits = mantissa.starts_with(|c: char| c.is_ascii_digit() || c == '.');
+    if zero_led || !digits {
+        return None;
+    }
+    t.parse::<f64>().ok().filter(|x| x.is_finite())
 }
 
 /// [`write`] for the result of a cell formula. A result that is no value shows "--", also in a cell that shows
@@ -83,7 +109,8 @@ pub(crate) fn write_result(c: &mut Column, row: usize, value: &Value) -> bool {
     let missing = matches!(value, Value::Number(x) if x.is_nan());
     if missing && !matches!(c.data, ColumnData::Text(_)) && c.cell_text(row).is_empty() {
         write_value(c, row, value);
-        return true;
+        // Still nothing to see: no change, or the passes would never settle.
+        return !c.cell_text(row).is_empty();
     }
     write(c, row, value)
 }
@@ -111,11 +138,41 @@ fn write_value(c: &mut Column, row: usize, value: &Value) {
             let text = if x.is_finite() { format!("{x}") } else { String::new() };
             c.set_cell_text(row, &text);
         }
+        // The same text, also one that reads as a number (007) or as nothing (nan): it was typed elsewhere.
+        (ColumnData::Mixed { numbers, texts }, Value::Text(t)) if !t.is_empty() => {
+            let numbers = Arc::make_mut(numbers);
+            if row >= numbers.len() {
+                numbers.resize(row + 1, f64::NAN);
+            }
+            numbers[row] = f64::NAN;
+            Arc::make_mut(texts).insert(row, t.clone());
+        }
         (_, Value::Text(t)) => {
             c.set_cell_text(row, t);
         }
     }
 }
+
+/// The value the cell gets when `value` is written into `column`.
+pub(crate) fn converted(column: &Column, value: Value) -> Value {
+    let value = taken(column, value);
+    let empty = match (&column.data, &value) {
+        (ColumnData::Numeric(_) | ColumnData::Mixed { .. }, Value::Number(_))
+        | (ColumnData::Text(_), Value::Text(_)) => {
+            return value;
+        }
+        (ColumnData::Numeric(_), _) => ColumnData::numeric(Vec::new()),
+        (ColumnData::Text(_), _) => ColumnData::text(Vec::new()),
+        (ColumnData::Mixed { .. }, _) => ColumnData::mixed_numbers(Vec::new()),
+    };
+    let mut one = Column::new(column.id, "", column.designation, empty);
+    one.format = column.format;
+    write_value(&mut one, 0, &value);
+    read(&one, 0)
+}
+
+/// Cells by their column and row.
+pub(crate) type CellSet = HashSet<(ColumnId, usize)>;
 
 impl Worksheet {
     /// The link of a cell (T211).
@@ -123,12 +180,22 @@ impl Worksheet {
         self.cell_links.iter().find(|l| l.column == column && l.row == row).copied()
     }
 
-    /// Links a cell to a source cell, replacing its link; `None` drops the link (the value stays).
+    /// Links a cell to a source cell, replacing its link; `None` drops the link (the value stays). A cell that gets a
+    /// link loses its formula.
     pub fn set_cell_link(&mut self, column: ColumnId, row: usize, source: Option<(ColumnId, usize)>) {
         self.cell_links.retain(|l| !(l.column == column && l.row == row));
         if let Some((source, source_row)) = source {
+            self.cell_formulas.retain(|f| !(f.column == column && f.row == row));
             self.cell_links.push(CellLink { column, row, source, source_row });
         }
+    }
+
+    /// [`Worksheet::set_cell_link`] for many cells at once (Paste Link).
+    pub fn set_cell_links(&mut self, links: Vec<CellLink>) {
+        let cells: CellSet = links.iter().map(|l| (l.column, l.row)).collect();
+        self.cell_links.retain(|l| !cells.contains(&(l.column, l.row)));
+        self.cell_formulas.retain(|f| !cells.contains(&(f.column, f.row)));
+        self.cell_links.extend(links);
     }
 
     /// Remove Links: drops the links of the cells of `columns` in `rows` (all rows with `None`).
@@ -156,11 +223,11 @@ impl Worksheet {
 
 impl Project {
     /// Every column by its id, for the many look-ups of a project with links.
-    fn columns_by_id(&self) -> HashMap<ColumnId, &Column> {
+    pub(crate) fn columns_by_id(&self) -> HashMap<ColumnId, &Column> {
         self.sheets().flat_map(|s| &s.columns).map(|c| (c.id, c)).collect()
     }
 
-    fn sheets(&self) -> impl Iterator<Item = &Worksheet> {
+    pub(crate) fn sheets(&self) -> impl Iterator<Item = &Worksheet> {
         self.workbooks().flat_map(|b| &b.sheets)
     }
 
@@ -194,27 +261,91 @@ impl Project {
         ended
     }
 
-    /// Copies every linked cell's source value into it (T211). Returns true when a cell changed. A link
-    /// whose source column is gone leaves its cell as it is.
+    /// Copies every linked cell's source value into it (T211), along a chain of linked cells from its first source.
+    /// Returns true when a cell changed. A link whose source column is gone leaves its cell as it is, and so do links
+    /// that go round in a circle.
     pub fn refresh_cell_links(&mut self) -> bool {
-        if self.sheets().all(|s| s.cell_links.is_empty()) {
-            return false;
+        !self.refresh_links_except(&CellSet::new()).is_empty()
+    }
+
+    /// [`Project::refresh_cell_links`] without the links of the cells `still`; returns the cells that changed.
+    pub(crate) fn refresh_links_except(&mut self, still: &CellSet) -> CellSet {
+        if !self.has_cell_links() {
+            return CellSet::new();
         }
-        let mut updates: Vec<(ColumnId, usize, Value)> = Vec::new();
         let columns = self.columns_by_id();
-        for l in self.sheets().flat_map(|s| &s.cell_links) {
-            if let (Some(source), Some(target)) = (columns.get(&l.source), columns.get(&l.column)) {
-                let value = read(source, l.source_row);
-                if !same(&value, &read(target, l.row)) {
-                    updates.push((l.column, l.row, value));
+        let links: Vec<(CellLink, &Column, &Column)> = self
+            .sheets()
+            .flat_map(|s| &s.cell_links)
+            .filter(|l| !still.contains(&(l.column, l.row)))
+            .filter_map(|l| Some((*l, *columns.get(&l.column)?, *columns.get(&l.source)?)))
+            .collect();
+        let at: HashMap<(ColumnId, usize), usize> =
+            links.iter().enumerate().map(|(i, (l, ..))| ((l.column, l.row), i)).collect();
+        let mut values: Vec<Option<Value>> = vec![None; links.len()];
+        // The links from one cell on towards its first source, and which of them are on this way.
+        let mut way = Vec::new();
+        let mut on_way = vec![false; links.len()];
+        for first in 0..links.len() {
+            let mut next = Some(first);
+            let mut value = None;
+            while let Some(i) = next {
+                if values[i].is_some() {
+                    value.clone_from(&values[i]);
+                    break;
+                }
+                let (l, target, source) = links[i];
+                if on_way[i] {
+                    // A circle: its cells keep their values.
+                    let start = way.iter().position(|w| *w == i).unwrap_or(0);
+                    for k in way.drain(start..) {
+                        let (l, target, _): (CellLink, &Column, &Column) = links[k];
+                        values[k] = Some(read(target, l.row));
+                    }
+                    value = Some(read(target, l.row));
+                    break;
+                }
+                on_way[i] = true;
+                way.push(i);
+                next = at.get(&(l.source, l.source_row)).copied();
+                if next.is_none() {
+                    value = Some(read(source, l.source_row));
                 }
             }
+            while let Some(i) = way.pop() {
+                value = value.map(|v| converted(links[i].1, v));
+                values[i].clone_from(&value);
+            }
         }
+        let updates = links
+            .iter()
+            .zip(values)
+            .filter_map(|((l, target, _), value)| {
+                let value = value.filter(|v| !same(v, &read(target, l.row)))?;
+                Some((l.column, l.row, value))
+            })
+            .collect();
         drop(columns);
-        let mut changed = false;
-        for (column, row, value) in updates {
-            if let Some(c) = self.column_mut(column) {
-                changed |= write(c, row, &value);
+        self.write_cells(updates)
+    }
+
+    /// Writes values into cells; returns the cells that changed.
+    pub(crate) fn write_cells(&mut self, cells: Vec<(ColumnId, usize, Value)>) -> CellSet {
+        let mut changed = CellSet::new();
+        let mut of: HashMap<ColumnId, Vec<(usize, Value)>> = HashMap::new();
+        for (column, row, value) in cells {
+            of.entry(column).or_default().push((row, value));
+        }
+        if of.is_empty() {
+            return changed;
+        }
+        let formulas: CellSet = self.sheets().flat_map(|s| &s.cell_formulas).map(|f| (f.column, f.row)).collect();
+        for c in self.sheets_mut().flat_map(|s| &mut s.columns) {
+            for (row, value) in of.remove(&c.id).unwrap_or_default() {
+                let put = if formulas.contains(&(c.id, row)) { write_result } else { write };
+                if put(c, row, &value) {
+                    changed.insert((c.id, row));
+                }
             }
         }
         changed
@@ -308,7 +439,10 @@ mod tests {
         assert!(!p.refresh_cell_links(), "nothing changes the second time");
         let c = p.column(target).unwrap();
         assert_eq!(c.numeric().unwrap()[0], 2.5);
-        assert!(c.numeric().unwrap()[1].is_nan(), "text into a numeric column is a missing value");
+        assert!(
+            c.numeric().unwrap().get(1).is_none_or(|v| v.is_nan()),
+            "text into a numeric column is a missing value"
+        );
         p.column_mut(a).unwrap().set_cell_text(1, "9");
         assert!(p.refresh_cell_links());
         assert_eq!(p.column(target).unwrap().numeric().unwrap()[0], 9.0);
@@ -659,5 +793,128 @@ mod tests {
         });
         s.doc.apply("source", |p| p.column_mut(own).unwrap().set_cell_text(1, "5"));
         assert_eq!(s.numbers(own), "99 5 7 6");
+    }
+
+    /// A linked number written as text counts, however it is spelled and however the column shows numbers.
+    #[test]
+    fn a_linked_number_written_as_text_counts_in_every_format() {
+        use crate::format::NumberFormat;
+        for (texts, mean) in [
+            (["5", "6", "7"], 6.0),
+            (["2.50", "2.55", "3.00"], 8.05 / 3.0),
+            (["12.5", "12.125", "12.3333333333"], 36.9583333333 / 3.0),
+            (["-.5", "+1.5E2", "1e-05"], 149.50001 / 3.0),
+            (["1e5", "1.5e16", "-2E3"], (1.5e16 + 98_000.0) / 3.0),
+        ] {
+            let mut p = Project::new();
+            let b = p.add_workbook("");
+            let mut add = |data| p.add_column(b, 0, Designation::Y, data).unwrap();
+            let source = add(ColumnData::text(texts.map(String::from).to_vec()));
+            let mixed = add(ColumnData::mixed_numbers(Vec::new()));
+            let average = add(ColumnData::numeric(Vec::new()));
+            p.set_column_values_with(average, "mean(col(B))", Some(0..1), crate::column::RecalcMode::Auto).unwrap();
+            let mut d = Document::new(p);
+            d.apply("Paste Link", |p| {
+                let s = &mut p.workbook_mut(b).unwrap().sheets[0];
+                (0..3).for_each(|r| s.set_cell_link(mixed, r, Some((source, r))));
+            });
+            for format in [None, Some(NumberFormat::Decimal(2)), Some(NumberFormat::Scientific(1))] {
+                if let Some(format) = format {
+                    d.apply("format", |p| p.column_mut(mixed).unwrap().format = format);
+                }
+                let c = d.project().column(mixed).unwrap();
+                assert!((0..3).all(|r| c.data.text_cell(r).is_none()), "{texts:?} {format:?}");
+                let got = d.project().column(average).unwrap().numeric().unwrap()[0];
+                assert!((got - mean).abs() < 1e-9, "{texts:?} {format:?}: {got}");
+            }
+        }
+    }
+
+    /// Numbers of 1E10 and more stand as `1E15` in a Text column and as a formula writes them: all of them count.
+    #[test]
+    fn a_number_with_an_unsigned_exponent_counts_linked_and_by_formula() {
+        use crate::format::NumberFormat;
+        for format in [NumberFormat::General, NumberFormat::Decimal(2)] {
+            let mut p = Project::new();
+            let b = p.add_workbook("");
+            let mut add = |data| p.add_column(b, 0, Designation::Y, data).unwrap();
+            let source = add(ColumnData::text(["1E15", "5E15", "1.5E16"].map(String::from).to_vec()));
+            let linked = add(ColumnData::mixed_numbers(Vec::new()));
+            let formulas = add(ColumnData::mixed_numbers(Vec::new()));
+            let means = [linked, formulas].map(|c| {
+                p.column_mut(c).unwrap().format = format;
+                let mean = p.add_column(b, 0, Designation::Y, ColumnData::numeric(Vec::new())).unwrap();
+                let name = p.column(c).unwrap().short_name.clone();
+                let formula = format!("mean(col({name}))");
+                p.set_column_values_with(mean, &formula, Some(0..1), crate::column::RecalcMode::Auto).unwrap();
+                mean
+            });
+            let name = p.column(source).unwrap().short_name.clone();
+            let mut d = Document::new(p);
+            d.apply("fill", |p| {
+                for r in 0..3 {
+                    p.workbook_mut(b).unwrap().sheets[0].set_cell_link(linked, r, Some((source, r)));
+                    p.set_cell_formula(formulas, r, &format!("{name}{}$", r + 1)).unwrap();
+                }
+            });
+            for mean in means {
+                let got = d.project().column(mean).unwrap().numeric().unwrap()[0];
+                assert!((got - 7e15).abs() < 1.0, "{format:?}: {got:e}");
+            }
+        }
+    }
+
+    /// In a date column a linked date is its number, also when it is not written as the column writes it.
+    #[test]
+    fn a_linked_date_counts_in_a_date_column() {
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let mut add = |data| p.add_column(b, 0, Designation::Y, data).unwrap();
+        let source = add(ColumnData::text(vec!["2024-01-05".into()]));
+        let typed = add(ColumnData::mixed_numbers(Vec::new()));
+        let linked = add(ColumnData::mixed_numbers(Vec::new()));
+        let format = crate::format::NumberFormat::Date(crate::datetime::DatePattern::Iso);
+        [typed, linked].iter().for_each(|&c| p.column_mut(c).unwrap().format = format);
+        p.column_mut(typed).unwrap().set_cell_text(0, "2024-01-05");
+        let mut d = Document::new(p);
+        d.apply("Paste Link", |p| p.workbook_mut(b).unwrap().sheets[0].set_cell_link(linked, 0, Some((source, 0))));
+        let p = d.project();
+        let number = |c| p.column(c).unwrap().numeric().unwrap()[0];
+        assert!(number(linked).is_finite());
+        assert_eq!(number(linked), number(typed));
+    }
+
+    /// A linked code arrives as it is, also one that reads as a number or as nothing.
+    #[test]
+    fn a_linked_text_is_the_same_text() {
+        for text in ["007", "-007", "00.5", "007e2", "nan", "inf", " 7", "--", "word", "5 mm", "."] {
+            let mut p = Project::new();
+            let b = p.add_workbook("");
+            let mut add = |data| p.add_column(b, 0, Designation::Y, data).unwrap();
+            let source = add(ColumnData::text(vec![text.into()]));
+            let mixed = add(ColumnData::mixed_numbers(vec![1.0, 2.0]));
+            let plain = add(ColumnData::text(vec!["1".into()]));
+            let mut d = Document::new(p);
+            d.apply("Paste Link", |p| {
+                let s = &mut p.workbook_mut(b).unwrap().sheets[0];
+                s.set_cell_link(mixed, 0, Some((source, 0)));
+                s.set_cell_link(plain, 0, Some((mixed, 0)));
+            });
+            let c = d.project().column(mixed).unwrap();
+            assert_eq!((c.data.text_cell(0), c.cell_text(1).as_str()), (Some(text), "2"));
+            assert!(c.numeric().unwrap()[0].is_nan(), "{text}: calculations read it as missing");
+            assert_eq!(d.project().column(plain).unwrap().text().unwrap(), [text]);
+            // Another edit does not take it for something written, and a number or an empty cell can follow it.
+            for (typed, want) in [("5", "5"), ("", "--")] {
+                d.apply("type", |p| {
+                    let c = p.column_mut(source).unwrap();
+                    c.convert_storage(crate::column::Storage::Mixed);
+                    c.set_cell_text(0, typed);
+                });
+                let c = d.project().column(mixed).unwrap();
+                assert_eq!((c.data.text_cell(0), c.cell_text(0).as_str()), (None, want), "after {text}");
+            }
+            assert_eq!(d.project().workbook(b).unwrap().sheets[0].cell_links.len(), 2);
+        }
     }
 }

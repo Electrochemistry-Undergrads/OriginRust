@@ -40,6 +40,6 @@ a date, and a numeric column that gets a text keeps every number bit for bit.
 - The column's parameter rows as entries.
 - Project variables (B13); Insert Variables of Set Column Values; label cells.
 - The number or date format of a Text & Numeric column in .opj files.
-- A cell of a Text & Numeric column that is linked (T211) to a cell with a text such as `007` or `1e5` reads it as
-  typed and shows `7` or `100000`. This is the links code, not this window.
+- A cell of a Text & Numeric column that is linked (T211) to a cell with a text such as `1e5` reads it as the number
+  100000 (T821, spec 13j0); `007` and `nan` stay texts. This is the links code, not this window.
 - Whether Origin's Project Path is the folder or the whole file name, and its names of the entries.

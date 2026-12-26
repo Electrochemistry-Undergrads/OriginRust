@@ -20,6 +20,7 @@ use crate::ids::{ColumnId, WindowId};
 use crate::project::{Project, ProjectError};
 use crate::worksheet::Worksheet;
 use std::collections::HashMap;
+use std::sync::Arc;
 
 /// Where Copy Columns to puts the copies.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -138,6 +139,9 @@ impl Project {
                 // follow the other boxes).
                 target.data = ColumnData::default();
             }
+            let id = target.id;
+            ws.cells_written(&[id], None);
+            let target = ws.column_mut(id).expect("the column just written");
             if parts.format {
                 // Copy Format carries the designation and the display format, not the column width (measured).
                 target.designation = src.designation;
@@ -321,9 +325,11 @@ impl Project {
     }
 
     /// Fills every live mirror with its source's values (T639): a project file stores a mirror's values once,
-    /// in its source, and reading it calls this. Mirrors of mirrors settle over a few passes. Returns whether any
-    /// column changed.
+    /// in its source, and reading it calls this. A number in a masked row of the source is missing in the mirror,
+    /// as its formula reads it (T821). Mirrors of mirrors settle over a few passes. Returns whether any column changed.
     pub fn refill_mirrors(&mut self) -> bool {
+        // Loading calls this before the document gives the columns the project's masking switch.
+        self.apply_mask_switch();
         let mut changed = false;
         for _ in 0..8 {
             let jobs: Vec<(ColumnId, ColumnId)> = self
@@ -333,7 +339,7 @@ impl Project {
                 .collect();
             let mut pass = false;
             for (mirror, source) in jobs {
-                let Some(data) = self.column(source).map(|c| c.data.clone()) else { continue };
+                let Some(data) = self.column(source).map(mirrored_data) else { continue };
                 if let Some(c) = self.column_mut(mirror)
                     && c.data != data
                 {
@@ -358,6 +364,23 @@ impl Project {
             .filter(|&m| self.mirror_source(m) == Some(id))
             .collect()
     }
+}
+
+/// The values a mirror of `source` holds: its cells, the numbers in masked rows missing and the texts as they are.
+fn mirrored_data(source: &Column) -> ColumnData {
+    let mut data = source.data.clone();
+    let masked: Vec<usize> = source.masked_in_data().collect();
+    if !masked.is_empty()
+        && let ColumnData::Numeric(numbers) | ColumnData::Mixed { numbers, .. } = &mut data
+    {
+        let numbers = Arc::make_mut(numbers);
+        for row in masked {
+            if let Some(x) = numbers.get_mut(row) {
+                *x = f64::NAN;
+            }
+        }
+    }
+    data
 }
 
 /// Whether `formula` is a mirror's whole-column reference `["Book"]"Sheet"!col(A)`.
@@ -464,6 +487,99 @@ mod tests {
         // Undo brings the source and the relationship back.
         doc.undo();
         assert_eq!(doc.project().mirror_source(ids[0]), Some(c[1]));
+    }
+
+    /// T821: the rows of a mirror are those of its source: sorting or filtering them where the mirror stands is
+    /// refused and names the source, and nothing changes.
+    #[test]
+    fn a_mirror_is_not_sorted_or_filtered_away_from_its_source() {
+        use crate::sheetops::SortKey;
+        type Edit = fn(&mut Project, WindowId, usize, &[ColumnId]) -> Result<(), crate::analysis::AnalysisError>;
+        let edits: [(&str, Edit); 6] = [
+            ("sort sheet", |p, b, s, c| p.sort_sheet(b, s, c[0], true)),
+            ("sort range", |p, b, s, c| p.sort_range(b, s, c[0], &c[..2], true)),
+            ("sort rows of a range", |p, b, s, c| p.sort_range_in_rows(b, s, c[0], c, true, 1..3)),
+            ("sort columns", |p, b, s, c| p.sort_columns(b, s, &c[..2], true)),
+            ("nested sort", |p, b, s, c| p.sort_nested(b, s, &[SortKey { column: c[0], descending: true }], &[])),
+            ("filter", |p, b, s, _| p.filter_sheet(b, s, "col(A)>2 && col(A)!=30", false).map(|_| ())),
+        ];
+        let (mut p, b, c) = src();
+        // Sheet2 is a mirror sheet; Book2 has two columns of the user's and a mirror of the source's first column.
+        let at = p.mirror_sheet(b, 0).unwrap();
+        let mirrors: Vec<ColumnId> = p.workbook(b).unwrap().sheets[at].columns.iter().map(|c| c.id).collect();
+        let own = p.add_workbook("");
+        let data = || ColumnData::numeric(vec![10.0, 20.0, 30.0, 40.0]);
+        let x = p.add_column(own, 0, Designation::X, data()).unwrap();
+        let y = p.add_column(own, 0, Designation::Y, data()).unwrap();
+        let dest = CopyDestination::Sheet { book: own, sheet: 0, at: None };
+        let single = p.mirror_columns_to(&[c[0]], dest, CopyParts::default()).unwrap().1[0];
+        let mut doc = crate::Document::new(p);
+        let before = doc.project().clone();
+        for (name, edit) in edits {
+            for (book, sheet, columns) in [(b, at, mirrors.clone()), (own, 0, vec![x, single, y])] {
+                let said = doc.edit(name, |p| edit(p, book, sheet, &columns)).map_err(|e| e.to_string());
+                let said = said.expect_err(name);
+                assert!(said.contains("[Book1]Sheet1"), "{name}: {said}");
+                assert!(doc.project() == &before && doc.undo_label().is_none(), "{name}: nothing changed");
+            }
+        }
+        // The user's own columns can be sorted beside the mirror, and rows can be copied to a new sheet.
+        doc.edit("sort range", |p| p.sort_range(own, 0, x, &[x, y], true)).unwrap();
+        assert_eq!(doc.project().numeric(y).unwrap(), [40.0, 30.0, 20.0, 10.0]);
+        assert_eq!(doc.project().numeric(single), before.numeric(single));
+        doc.edit("filter", |p| p.filter_sheet(b, at, "col(B)>15", true)).unwrap();
+        // The source is sorted and its mirrors follow.
+        doc.edit("sort", |p| p.sort_sheet(b, 0, c[1], true)).unwrap();
+        assert_eq!(doc.project().numeric(mirrors[1]).unwrap(), [40.0, 30.0, 20.0, 10.0]);
+        // After Stop Mirroring the column is the user's.
+        doc.apply("Stop mirroring", |p| p.stop_mirroring(single));
+        doc.edit("sort", |p| p.sort_sheet(own, 0, x, false)).unwrap();
+    }
+
+    /// T821: a mirror in the same sheet as its source moves with it, and a calculated column of the sheet's own
+    /// columns does too; a column calculated from another sheet keeps the order of that sheet.
+    #[test]
+    fn a_calculated_column_is_sorted_with_the_columns_it_reads() {
+        let (mut p, b, c) = src();
+        let dest = CopyDestination::Sheet { book: b, sheet: 0, at: None };
+        let mirror = p.mirror_columns_to(&[c[1]], dest, CopyParts::default()).unwrap().1[0];
+        let mut doc = crate::Document::new(p);
+        for descending in [true, false] {
+            doc.edit("sort", |p| p.sort_sheet(b, 0, mirror, descending)).unwrap();
+            assert_eq!(doc.project().numeric(mirror).unwrap(), doc.project().numeric(c[1]).unwrap());
+            assert_eq!(doc.project().numeric(mirror).unwrap()[0], if descending { 40.0 } else { 10.0 });
+        }
+        doc.edit("filter", |p| p.filter_sheet(b, 0, "col(B)>15", false)).unwrap();
+        assert_eq!(doc.project().numeric(mirror).unwrap(), [20.0, 30.0, 40.0]);
+        assert!(doc.edit("sort", |p| p.sort_columns(b, 0, &[mirror], true)).is_err(), "without its source");
+        let other = doc.apply("book", |p| {
+            let k = p.add_workbook("");
+            let own = p.add_column(k, 0, Designation::Y, ColumnData::numeric(vec![1.0, 3.0, 2.0])).unwrap();
+            let far = p.add_column(k, 0, Designation::Y, ColumnData::numeric(vec![])).unwrap();
+            p.set_column_values_with(far, "[Book1]Sheet1!col(B)*2", None, RecalcMode::Auto).unwrap();
+            p.workbook_mut(k).unwrap().sheets[0].set_note(far, 0, "beside 20");
+            let own_twice = p.add_column(k, 0, Designation::Y, ColumnData::numeric(vec![])).unwrap();
+            p.set_column_values_with(own_twice, "col(A)*2", None, RecalcMode::Manual).unwrap();
+            (k, own, far, own_twice)
+        });
+        doc.edit("sort", |p| p.sort_sheet(other.0, 0, other.1, true)).unwrap();
+        assert_eq!(doc.project().numeric(other.1).unwrap(), [3.0, 2.0, 1.0]);
+        assert_eq!(doc.project().numeric(other.2).unwrap(), [40.0, 60.0, 80.0]);
+        assert_eq!(doc.project().workbook(other.0).unwrap().sheets[0].note(other.2, 0), Some("beside 20"));
+        assert_eq!(doc.project().numeric(other.3).unwrap(), [6.0, 4.0, 2.0]);
+        // Sorting by it would give an order that it does not show; sorted alone it goes with the column it reads.
+        let before = doc.project().clone();
+        for refused in [
+            doc.edit("sort", |p| p.sort_sheet(other.0, 0, other.2, true)),
+            doc.edit("sort", |p| p.sort_range(other.0, 0, other.3, &[other.3], false)),
+            doc.edit("sort", |p| p.sort_columns(other.0, 0, &[other.3], false)),
+        ] {
+            let said = refused.unwrap_err().to_string();
+            assert!(said.contains("is calculated from"), "{said}");
+        }
+        assert!(doc.project() == &before);
+        doc.edit("sort", |p| p.sort_columns(other.0, 0, &[other.1, other.3], false)).unwrap();
+        assert_eq!(doc.project().numeric(other.1).unwrap(), [1.0, 2.0, 3.0]);
     }
 
     /// T586: Mirror Sheet mirrors every column of a sheet into a new last sheet, which follows the
@@ -766,5 +882,47 @@ mod tests {
         assert_eq!(p.numeric(c[1]).unwrap(), [2.0, 3.0, 4.0]);
         assert!(p.numeric(c[2]).unwrap().is_empty());
         assert_eq!(p.numeric(y).unwrap(), [100.0, 200.0]);
+    }
+
+    /// T821: Copy Columns with Copy Data off empties the destination column (measured), so the links and formulas of
+    /// its cells end.
+    #[test]
+    fn a_column_emptied_by_copy_columns_keeps_no_links_and_formulas() {
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let mut add = |v: &[f64]| p.add_column(b, 0, Designation::Y, ColumnData::numeric(v.to_vec())).unwrap();
+        let (a, c) = (add(&[1.0, 2.0]), add(&[0.0, 0.0]));
+        let mut d = crate::Document::new(p);
+        d.edit("set up", |p| {
+            p.workbook_mut(b).unwrap().sheets[0].set_cell_link(c, 0, Some((a, 1)));
+            p.set_cell_formula(c, 1, "A2*2")
+        })
+        .unwrap();
+        assert_eq!(d.project().numeric(c).unwrap(), [2.0, 4.0]);
+        let into = CopyDestination::Sheet { book: b, sheet: 0, at: Some(1) };
+        let parts = CopyParts { data: false, ..CopyParts::default() };
+        d.edit("Copy Columns", |p| p.copy_columns_to(&[a], into, parts)).unwrap();
+        let s = &d.project().workbook(b).unwrap().sheets[0];
+        assert!(s.cell_links.is_empty() && s.cell_formulas.is_empty() && s.columns[1].is_empty());
+    }
+
+    /// T821: a mirror that holds texts takes a source that is numbers now, also a shorter one.
+    #[test]
+    fn a_mirror_of_texts_follows_when_the_source_becomes_numbers() {
+        for numbers in [vec![5.0], vec![5.0, 6.0, 7.0, 8.0]] {
+            let mut p = Project::new();
+            let b = p.add_workbook("");
+            let texts = ColumnData::text(vec!["abc".into(), "def".into(), "ghi".into()]);
+            let t = p.add_column(b, 0, Designation::Y, texts).unwrap();
+            let at = p.mirror_sheet(b, 0).unwrap();
+            // As it is after opening a project file.
+            p.refill_mirrors();
+            let m = p.workbook(b).unwrap().sheets[at].columns[0].id;
+            assert_eq!(p.column(m).unwrap().storage(), crate::column::Storage::Text);
+            let mut d = crate::Document::new(p);
+            d.apply("copy over it", |p| p.column_mut(t).unwrap().data = ColumnData::numeric(numbers.clone()));
+            let m = d.project().column(m).unwrap();
+            assert_eq!((m.numeric().unwrap(), m.formula_state), (&numbers[..], crate::column::FormulaState::Current));
+        }
     }
 }

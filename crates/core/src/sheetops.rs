@@ -2,12 +2,12 @@
 //! columns, moving and hiding columns.
 
 use crate::analysis::{AnalysisError, row_comparator};
-use crate::column::{Column, ColumnData, Designation};
+use crate::column::{Column, ColumnData, Designation, RecalcMode};
 use crate::ids::{ColumnId, WindowId};
 use crate::project::{Project, ProjectError};
 use crate::worksheet::Worksheet;
 use std::collections::BTreeMap;
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 use std::ops::Range;
 use std::sync::Arc;
 
@@ -350,6 +350,47 @@ impl Worksheet {
 }
 
 impl Project {
+    /// The columns whose rows move when these columns of `sheet` (all with none) are sorted or filtered. A calculated
+    /// column has the rows of the columns its formula reads row by row and none of its own, so it goes along when they
+    /// all go and else stays as it is (T821). Refused for a mirror that would stay, whose sheet would no longer show its
+    /// source, and for a sort by a column that would stay.
+    pub(crate) fn columns_that_move(
+        &self,
+        sheet: &Worksheet,
+        columns: &[ColumnId],
+        keys: &[ColumnId],
+    ) -> Result<HashSet<ColumnId>, AnalysisError> {
+        let wanted = sheet.columns.iter().filter(|c| columns.is_empty() || columns.contains(&c.id));
+        let mut moving: HashSet<ColumnId> = wanted.map(|c| c.id).collect();
+        for c in sheet.columns.iter().filter(|c| moving.contains(&c.id)) {
+            if let Some(source) = self.mirror_source(c.id).filter(|s| !moving.contains(s))
+                && let Some((b, s, src)) = self.locate(source)
+            {
+                let place = format!("[{}]{}", b.name, s.name);
+                return Err(AnalysisError::Mirror {
+                    column: c.short_name.clone(),
+                    source_column: format!("{place}!{}", src.short_name),
+                    sheet: place,
+                });
+            }
+        }
+        let mut calculated: Vec<(&Column, Vec<ColumnId>)> = sheet
+            .columns
+            .iter()
+            .filter(|c| c.is_locked() && moving.contains(&c.id))
+            .map(|c| (c, self.row_sources(c.id)))
+            .collect();
+        // A column that stays keeps those calculated from it.
+        while let Some(at) = calculated.iter().position(|(_, from)| from.iter().any(|s| !moving.contains(s))) {
+            let (c, _) = calculated.swap_remove(at);
+            if keys.contains(&c.id) {
+                return Err(AnalysisError::CalculatedKey { column: c.short_name.clone() });
+            }
+            moving.remove(&c.id);
+        }
+        Ok(moving)
+    }
+
     /// Nested sort: the rows of these columns (all columns of the sheet when `columns` is empty)
     /// are put in the order of the first key, ties by the second key, and so on. The other
     /// columns of the sheet keep their rows.
@@ -380,6 +421,8 @@ impl Project {
         for c in columns {
             ws.column(*c).ok_or(AnalysisError::NoSuchColumn(*c))?;
         }
+        let sorted_by: Vec<ColumnId> = keys.iter().map(|k| k.column).collect();
+        let moving = self.columns_that_move(ws, columns, &sorted_by)?;
         let n = ws.row_count();
         let comparators: Vec<_> = levels.iter().map(|(c, d)| row_comparator(&c.data, n, *d)).collect();
         let mut order: Vec<usize> = (0..n).collect();
@@ -390,13 +433,11 @@ impl Project {
         });
         drop(comparators);
         let ws = &mut self.workbook_mut(book).expect("checked above").sheets[sheet];
-        for c in &mut ws.columns {
-            if columns.is_empty() || columns.contains(&c.id) {
-                c.reorder_rows(&order, n);
-            }
+        for c in ws.columns.iter_mut().filter(|c| moving.contains(&c.id)) {
+            c.reorder_rows(&order, n);
         }
-        ws.notes_reorder_rows(&|c| columns.is_empty() || columns.contains(&c), &order, n);
-        ws.formats_reorder_rows(&|c| columns.is_empty() || columns.contains(&c), &order, n);
+        ws.notes_reorder_rows(&|c| moving.contains(&c), &order, n);
+        ws.formats_reorder_rows(&|c| moving.contains(&c), &order, n);
         // The rows moved, so a filter is applied again to the new order.
         let _ = self.reapply_row_filter(book, sheet);
         Ok(())
@@ -406,14 +447,19 @@ impl Project {
     /// designations and formulas stay; the values go. Returns how many columns were cleared.
     pub fn clear_sheet(&mut self, book: WindowId, sheet: usize) -> usize {
         let Some(ws) = self.workbook_mut(book).and_then(|b| b.sheets.get_mut(sheet)) else { return 0 };
-        for c in &mut ws.columns {
+        let mut cleared = Vec::new();
+        // A column that recalculates follows its sources; emptied here it would stay empty until one of them changes.
+        for c in ws.columns.iter_mut().filter(|c| c.recalc != RecalcMode::Auto || !c.is_locked()) {
+            cleared.push(c.id);
             c.data = match &c.data {
                 ColumnData::Numeric(_) => ColumnData::numeric(Vec::new()),
                 ColumnData::Text(_) => ColumnData::text(Vec::new()),
                 ColumnData::Mixed { .. } => ColumnData::mixed_numbers(Vec::new()),
             };
         }
-        ws.columns.len()
+        // A column that is left alone keeps its links and formulas with their values.
+        ws.cells_written(&cleared, None);
+        cleared.len()
     }
 
     /// Reverses the order of the values of each of these columns on its own (Column > Reverse

@@ -33,6 +33,7 @@ mod pivot_combine;
 mod rank_comparisons;
 mod recalc;
 mod reciprocal_autorange;
+mod renumber;
 mod set_multiple;
 mod sort_selected_rows;
 mod string_substitution;

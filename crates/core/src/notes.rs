@@ -10,6 +10,7 @@
 use crate::ids::ColumnId;
 use crate::worksheet::Worksheet;
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CellNote {
@@ -58,7 +59,7 @@ impl Worksheet {
         self.set_note(column, row, "")
     }
 
-    fn sort_notes(&mut self) {
+    pub(crate) fn sort_notes(&mut self) {
         self.notes.sort_by_key(|n| (n.column, n.row));
     }
 
@@ -82,77 +83,45 @@ impl Worksheet {
         self.sort_notes();
     }
 
-    /// Moves the notes of these columns for `count` rows inserted before row `at`.
+    /// Moves the notes of these columns, and everything else that stands in their cells (graphs, sparklines,
+    /// pictures, arrows, links, formulas; T821), for `count` rows inserted before row `at`.
     pub fn notes_insert_rows(&mut self, columns: &[ColumnId], at: usize, count: usize) {
-        // Cell formulas (T462) move with their cells too.
-        self.formulas_insert_rows(columns, at, count);
-        // So do cell links (T211), which also hear of the moves of their source cells.
+        // Cell links (T211) and formulas (T491) also follow the moves of the cells they read.
         self.row_moves.insert(columns, at, count);
-        for l in &mut self.cell_links {
-            if columns.contains(&l.column) && l.row >= at {
-                l.row += count;
-            }
-        }
-        for n in &mut self.notes {
-            if columns.contains(&n.column) && n.row >= at {
-                n.row += count;
-            }
-        }
+        self.formulas_follow_inserted_rows(columns, at, count);
+        let columns: HashSet<ColumnId> = columns.iter().copied().collect();
+        self.move_cells(&|c, row| Some(if row >= at && columns.contains(&c) { row + count } else { row }));
     }
 
-    /// Drops the notes on the deleted `rows` of these columns and moves up those below.
+    /// Drops the notes on the deleted `rows` of these columns, and everything else in those cells, and moves up
+    /// those below.
     pub fn notes_delete_rows(&mut self, columns: &[ColumnId], rows: std::ops::Range<usize>) {
         if rows.is_empty() {
             return;
         }
-        self.formulas_delete_rows(columns, rows.clone());
         self.row_moves.delete(columns, rows.clone());
-        self.cell_links.retain(|l| !(columns.contains(&l.column) && rows.contains(&l.row)));
-        for l in &mut self.cell_links {
-            if columns.contains(&l.column) && l.row >= rows.end {
-                l.row -= rows.len();
-            }
-        }
-        self.notes.retain(|n| !(columns.contains(&n.column) && rows.contains(&n.row)));
-        for n in &mut self.notes {
-            if columns.contains(&n.column) && n.row >= rows.end {
-                n.row -= rows.len();
-            }
-        }
+        self.formulas_follow_deleted_rows(columns, rows.clone());
+        let columns: HashSet<ColumnId> = columns.iter().copied().collect();
+        self.move_cells(&|c, row| match row {
+            row if row < rows.start || !columns.contains(&c) => Some(row),
+            row if row < rows.end => None,
+            row => Some(row - rows.len()),
+        });
     }
 
-    /// Puts the rows of the notes of these columns in the order `order` (new row i takes old row
-    /// `order[i]`, as [`crate::column::Column::reorder_rows`] does); notes on rows not in `order`
-    /// are dropped, notes at or beyond `rows` stay. `rows` is the sheet length the order is for.
+    /// Puts the rows of the notes of these columns, and of everything else that stands in their cells, in the order
+    /// `order` (new row i takes old row `order[i]`, as [`crate::column::Column::reorder_rows`] does); what stands
+    /// on rows not in `order` is dropped, what stands at or beyond `rows` stays. `rows` is the sheet length the
+    /// order is for.
     pub fn notes_reorder_rows(&mut self, columns: &dyn Fn(ColumnId) -> bool, order: &[usize], rows: usize) {
-        self.formulas_reorder_rows(columns, order, rows);
         self.row_moves.reorder(self.column_ids(columns), order, rows);
-        if self.notes.is_empty() && self.cell_links.is_empty() {
-            return;
-        }
-        let mut new_row = std::collections::HashMap::new();
-        for (i, src) in order.iter().enumerate() {
-            new_row.entry(*src).or_insert(i);
-        }
-        self.cell_links.retain_mut(|l| {
-            if !columns(l.column) || l.row >= rows {
-                return true;
+        let mut new_row = vec![None; rows];
+        for (to, from) in order.iter().enumerate() {
+            if let Some(slot) = new_row.get_mut(*from) {
+                slot.get_or_insert(to);
             }
-            let to = new_row.get(&l.row).copied();
-            l.row = to.unwrap_or(l.row);
-            to.is_some()
-        });
-        let old = std::mem::take(&mut self.notes);
-        self.notes = old
-            .into_iter()
-            .filter_map(|mut n| {
-                if columns(n.column) && n.row < rows {
-                    n.row = *new_row.get(&n.row)?;
-                }
-                Some(n)
-            })
-            .collect();
-        self.sort_notes();
+        }
+        self.move_cells(&|c, row| if row < rows && columns(c) { new_row[row] } else { Some(row) });
     }
 }
 

@@ -14,9 +14,14 @@
 //!   column that recalculates.
 //! - Nothing is read when a sheet of the import was deleted, when a column of the user's stands first in the
 //!   first sheet (in a later one it is stepped over), or among the file's columns after one of them was deleted.
+//!
+//! Argos's rule for what was not measured: the links and formulas of the cells that the file fills end, for the
+//! file's values stay; those of other cells (a total under the file's column, a column of the user's own beside it)
+//! stay with their values (T821).
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
+use crate::cell_links::{Value, read, write};
 use crate::column::{Column, ColumnData, Designation};
 use crate::ids::{ColumnId, WindowId};
 use crate::project::{Project, ProjectError};
@@ -39,6 +44,19 @@ pub struct ReimportReport {
     pub kept_sheets: Vec<String>,
     /// Sheets of the file that were read but have no sheet of the import to go into.
     pub ignored_sheets: Vec<String>,
+    /// Cell links and cell formulas that ended because the file filled their cells.
+    pub ended: usize,
+}
+
+/// Why a book is filled from its file.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Reason {
+    /// Re-Import of the whole file.
+    Whole,
+    /// Re-Import of the sheets the user ticked.
+    Picked,
+    /// The project is opened, and the book keeps its data out of the project file.
+    Opening,
 }
 
 /// The book sheet that holds sheet `k` of the import: the one whose columns say so, wherever the user moved it.
@@ -52,6 +70,18 @@ fn sheet_of_import(sheets: &[Worksheet], k: usize, entry: &ImportedSheet) -> Opt
 }
 
 impl Worksheet {
+    /// Ends the links and formulas of the cells of a column that a file fills, the first `rows`, and gives the
+    /// values of its other linked cells and formula cells, which stay. `ended` counts.
+    fn end_where_filled(&mut self, column: ColumnId, rows: usize, ended: &mut usize) -> Vec<(usize, Value)> {
+        let before = self.cell_links.len() + self.cell_formulas.len();
+        self.cell_links.retain(|l| l.column != column || l.row >= rows);
+        self.cell_formulas.retain(|f| f.column != column || f.row >= rows);
+        *ended += before - self.cell_links.len() - self.cell_formulas.len();
+        let links = self.cell_links.iter().filter(|l| l.column == column).map(|l| l.row);
+        let kept = links.chain(self.cell_formulas.iter().filter(|f| f.column == column).map(|f| f.row));
+        self.column(column).map(|c| kept.map(|row| (row, read(c, row))).collect()).unwrap_or_default()
+    }
+
     /// The columns stop being ones Re-Import fills: a copy of a sheet, or a sheet from another book, is the
     /// user's (T98).
     pub(crate) fn forget_import(&mut self) {
@@ -164,18 +194,27 @@ impl Project {
     /// Replaces the data of `book` with that of `fresh` (the same file read again), sheet by sheet and
     /// column by column, keeping the book's columns, their ids (so plots keep their data) and the labels
     /// the file does not give. A `fresh` with a source also becomes the book's source. Callers that must
-    /// refuse as Origin does ask [`Project::check_reimport`] first.
+    /// refuse as Origin does ask [`Project::check_reimport`] first. This is the user's Re-Import; see
+    /// [`Project::fill_book_data`] for opening a project.
     pub fn replace_book_data(&mut self, book: WindowId, fresh: &Workbook) -> Result<ReimportReport, ProjectError> {
-        self.replace(book, fresh, false)
+        self.replace(book, fresh, Reason::Whole)
     }
 
     /// [`Project::replace_book_data`] with the sheets the user ticked in the Re-Import window: a sheet of the
     /// book left unticked keeps its data.
     pub fn replace_book_sheets(&mut self, book: WindowId, fresh: &Workbook) -> Result<ReimportReport, ProjectError> {
-        self.replace(book, fresh, true)
+        self.replace(book, fresh, Reason::Picked)
     }
 
-    fn replace(&mut self, book: WindowId, fresh: &Workbook, picked: bool) -> Result<ReimportReport, ProjectError> {
+    /// Fills `book`, which the project file keeps without its data (T534), from `fresh`, its source file read again
+    /// on opening the project. The user has changed nothing, so the links, formulas and masks of its cells stay.
+    /// [`Project::settle_read_books`] works out what is calculated.
+    pub fn fill_book_data(&mut self, book: WindowId, fresh: &Workbook) -> Result<ReimportReport, ProjectError> {
+        self.replace(book, fresh, Reason::Opening)
+    }
+
+    fn replace(&mut self, book: WindowId, fresh: &Workbook, reason: Reason) -> Result<ReimportReport, ProjectError> {
+        let picked = reason == Reason::Picked;
         let source = self.workbook(book).ok_or(ProjectError::NoSuchWindow(book))?.source.clone();
         let excel = source.as_ref().is_some_and(|s| s.importer == "excel");
         let mut imported = source.map(|s| s.imported).unwrap_or_default();
@@ -250,8 +289,16 @@ impl Project {
                     sheet.columns.push(column);
                     report.added += 1;
                 }
+                let kept = if reason == Reason::Opening {
+                    Vec::new()
+                } else {
+                    let rows = src.map_or(0, |c| c.data.len());
+                    sheet.end_where_filled(sheet.columns[from + j].id, rows, &mut report.ended)
+                };
                 let col = &mut sheet.columns[from + j];
-                col.mask.clear();
+                if reason != Reason::Opening {
+                    col.mask.clear();
+                }
                 // A width the book has is kept; the file's fills in for a column without one.
                 col.width = col.width.or(src.and_then(|s| s.width));
                 match src {
@@ -281,6 +328,8 @@ impl Project {
                         report.emptied += 1;
                     }
                 }
+                // Nothing takes these cells for written over.
+                kept.iter().for_each(|(row, value)| _ = write(col, *row, value));
                 // A lost sheet's columns stay as they were.
                 if new.is_some() {
                     col.imported_sheet = Some(k);
@@ -832,5 +881,68 @@ mod tests {
         p.replace_book_data(book, &excel(&[("One", &[5.0]), ("Two", &[6.0])])).unwrap();
         let names: Vec<String> = values(&p, book).into_iter().map(|v| v.0).collect();
         assert_eq!(names, ["One1", "Two"]);
+    }
+
+    /// T821: an Excel file writes over a column of the user's when it has grown a column (as in Origin); the links and
+    /// formulas there end too. The formula and mask of a column of the user's that it does not reach stay.
+    #[test]
+    fn a_wider_excel_file_ends_the_links_and_formulas_it_writes_over() {
+        let mut p = Project::new();
+        let book = import(&mut p, three(1.0), "excel");
+        let mut add =
+            |rows: usize| p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![0.0; rows])).unwrap();
+        let (d, e) = (add(3), add(1));
+        let a = p.workbook(book).unwrap().sheets[0].columns[0].id;
+        p.column_mut(e).unwrap().mask.insert(0);
+        let mut doc = crate::Document::new(p);
+        doc.edit("formulas and links", |p| {
+            p.set_cell_formula(d, 0, "A1+1")?;
+            p.set_cell_formula(d, 2, "A1+3")?;
+            let s = &mut p.workbook_mut(book).unwrap().sheets[0];
+            s.set_cell_link(d, 1, Some((a, 0)));
+            s.set_cell_link(e, 0, Some((a, 0)));
+            Ok::<_, ProjectError>(())
+        })
+        .unwrap();
+        let mut wider = three(11.0);
+        let new = Column::new(ColumnId(9), "D", Designation::Y, ColumnData::numeric(vec![14.0, 15.0]));
+        wider.sheets[0].columns.push(new);
+        let r = doc.edit("Re-import", |p| p.replace_book_data(book, &wider)).unwrap();
+        assert_eq!((r.columns, r.added, r.ended), (4, 0, 2));
+        let shown = |c| doc.project().column(c).unwrap().numeric().unwrap().to_vec();
+        assert_eq!((shown(d), shown(e)), (vec![14.0, 15.0, 14.0], vec![11.0]));
+        assert!(doc.project().column(e).unwrap().mask.contains(&0));
+    }
+
+    /// T821: a total under the file's column and a column of the user's own beside it live on; a link and a formula
+    /// where the file has values end, and the report counts them.
+    #[test]
+    fn only_links_and_formulas_where_the_file_has_values_end() {
+        let mut p = Project::new();
+        let first = file(&[("x", vec![1.0, 2.0, 3.0]), ("y", vec![10.0, 20.0, 30.0])]);
+        let book = p.adopt_workbook(first);
+        let own = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![0.0; 2])).unwrap();
+        let ids: Vec<ColumnId> = p.workbook(book).unwrap().sheets[0].columns.iter().map(|c| c.id).collect();
+        let mut d = crate::Document::new(p);
+        d.edit("formulas and links", |p| {
+            p.set_cell_formula(ids[1], 5, "sum(B1:B4)")?;
+            p.set_cell_formula(ids[1], 0, "2+3")?;
+            p.set_cell_formula(own, 0, "sum(B1:B4)")?;
+            let s = &mut p.workbook_mut(book).unwrap().sheets[0];
+            s.set_cell_link(own, 1, Some((ids[1], 2)));
+            s.set_cell_link(ids[0], 1, Some((ids[1], 0)));
+            Ok::<_, ProjectError>(())
+        })
+        .unwrap();
+        let again = file(&[("x", vec![1.0, 2.0, 3.0, 4.0]), ("y", vec![11.0, 21.0, 31.0, 41.0])]);
+        let r = d.edit("Re-import", |p| p.replace_book_data(book, &again)).unwrap();
+        assert_eq!((r.ended, d.take_ended_links()), (2, 0));
+        let shown = |d: &crate::Document, c: ColumnId| {
+            let c = d.project().column(c).unwrap();
+            (0..c.len()).map(|r| c.cell_text(r)).collect::<Vec<_>>().join(" ")
+        };
+        assert_eq!([shown(&d, ids[0]), shown(&d, ids[1]), shown(&d, own)], ["1 2 3 4", "11 21 31 41 -- 104", "104 31"]);
+        d.apply("type", |p| p.column_mut(ids[1]).unwrap().set_cell_text(2, "1"));
+        assert_eq!([shown(&d, ids[1]), shown(&d, own)], ["11 21 1 41 -- 74", "74 1"]);
     }
 }

@@ -216,3 +216,47 @@ fn a_declaration_without_a_value_is_ignored() {
     // A declaration with a value is still a statement of name = expression.
     same(&script("double c = 3; gamfit(col(A), a, b);", "c*a", &[("A", &A_ALL)], 1), &[3.0 * 106.5083875609], TOL);
 }
+
+// Added by the tester (T834): smaller cases with expected values from scipy or mpmath, not from this code.
+
+#[test]
+fn kernelwidth_with_two_values_and_with_ties() {
+    // scipy's formula: SD 0.70710678 and IQR 1 (quartiles 1 and 2) for 1, 2; the same 0.9 s n^(-1/5) for the ties.
+    same(&run("kernelwidth(col(A))", &[("A", &[1.0, 2.0])], 1), &[0.5540149860052124], TOL);
+    same(&run("kernelwidth(col(A))", &[("A", &[1.0, 1.0, 2.0, 2.0, 3.0, 3.0])], 1), &[0.5625449791536854], TOL);
+}
+
+#[test]
+fn kernelwidth_does_not_change_with_a_huge_offset() {
+    // The SD and the quartiles of A + 1e9 are those of A; the width is the same as for A.
+    let shifted: Vec<f64> = A.iter().map(|v| v + 1e9).collect();
+    same(&run("kernelwidth(col(A))", &[("A", &shifted)], 1), &[2.72703796433], TOL);
+}
+
+#[test]
+fn a_density_at_a_data_value_with_a_tiny_width_is_the_kernel_peak() {
+    // Only the value at x = 1 counts: K(0) / (n w) = 0.3989422804 / (6 * 1e-200).
+    same(&run("ksdensity(1, col(A), 1e-200)", &[("A", &A)], 1), &[6.649038006690545e198], TOL);
+}
+
+#[test]
+fn fits_of_two_values_and_of_ties() {
+    // scipy: gamma and Weibull maximum likelihood of 1, 2; the ties 1, 1, 2, 2, 3, 3 have the same distribution as 1, 2, 3.
+    let g = "gamfit(col(A), a, b);";
+    same(&script(g, "a", &[("A", &[1.0, 2.0])], 1), &[8.653491431527872], TOL);
+    same(&script(g, "b", &[("A", &[1.0, 2.0])], 1), &[0.17334043858123496], TOL);
+    let w = "wblfit(col(A), a, b);";
+    same(&script(w, "a", &[("A", &[1.0, 2.0])], 1), &[1.678677413815532], TOL);
+    same(&script(w, "b", &[("A", &[1.0, 2.0])], 1), &[3.4615408499204943], TOL);
+    same(&script(w, "b", &[("A", &[1.0, 1.0, 2.0, 2.0, 3.0, 3.0])], 1), &[2.7385731735959595], TOL);
+}
+
+#[test]
+fn wblfit_with_a_huge_offset() {
+    // mpmath (60 digits) root of the Weibull likelihood equation for A + 1e9: scale 1000000007.99375141,
+    // shape 274817968.18498096. Argos's shape is 2.5e-10 relative off, within the tolerance.
+    let shifted: Vec<f64> = A.iter().map(|v| v + 1e9).collect();
+    let w = "wblfit(col(A), a, b);";
+    same(&script(w, "a", &[("A", &shifted)], 1), &[1000000007.9937514], TOL);
+    same(&script(w, "b", &[("A", &shifted)], 1), &[274817968.18498096], TOL);
+}

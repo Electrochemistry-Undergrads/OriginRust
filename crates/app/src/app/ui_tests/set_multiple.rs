@@ -78,6 +78,24 @@ fn a_before_formula_script_with_gamfit_gives_two_names_and_survives_save() {
     assert_eq!(column(&reopened, "B"), [2.5, 2.5, 2.5, 2.5]);
 }
 
+/// T834: `kernelwidth` inside `ksdensity` in the window. For A = 1, 2, 3, 4 the width is 0.8805517529 (SD 1.29099,
+/// quartiles 1.5 and 3.5, IQR 2) and the density at x = 2 is 0.2407216809717 (scipy `norm.pdf` sum, not this code).
+#[test]
+fn a_kernel_density_formula_is_set_in_the_window() {
+    let mut h = open_book("kde-formula");
+    click_text(&mut h, "B(Y1)");
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Q);
+    settle(&mut h);
+    type_formula(&mut h, "ksdensity(2, col(A), kernelwidth(col(A)))");
+    click(&mut h, "OK");
+    assert!(h.state().set_values.is_none(), "{:?}", h.state().status);
+    let b = column(&h, "B");
+    assert_eq!(b.len(), 4, "{b:?}");
+    for v in b {
+        assert!((v - 0.2407216809717).abs() <= 1e-9 * 0.24, "{v}");
+    }
+}
+
 #[test]
 fn ctrl_shift_q_with_b_to_d_selected_sets_all_three_columns_in_one_undo_step() {
     let mut h = open_book("multi-basic");

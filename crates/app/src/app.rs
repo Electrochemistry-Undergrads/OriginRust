@@ -1243,6 +1243,7 @@ impl ArgosApp {
         self.matrix_dialog = None;
         self.expand_to_matrix = None;
         self.kde2d = None;
+        self.wind_rose = None;
         self.estimation_size = None;
         self.rise_prefs = None;
         self.xyz_gridding = None;
@@ -9252,6 +9253,7 @@ impl ArgosApp {
             || self.matrix_dialog.is_some()
             || self.expand_to_matrix.is_some()
             || self.kde2d.is_some()
+            || self.wind_rose.is_some()
             || self.rise_prefs.is_some()
             || self.xyz_gridding.is_some()
             || self.layout_add_graph.is_some()

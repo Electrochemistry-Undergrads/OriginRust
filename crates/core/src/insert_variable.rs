@@ -46,6 +46,8 @@ fn kind(c: &Column) -> Kind {
     match c.format {
         NumberFormat::Date(_) | NumberFormat::DateTime(..) => Kind::Date,
         NumberFormat::Time(_) => Kind::Time,
+        NumberFormat::Custom(code) if code.is_calendar_date() => Kind::Date,
+        NumberFormat::Custom(code) if code.is_date_time() => Kind::Time,
         NumberFormat::Month(_) => Kind::Month,
         NumberFormat::Weekday(_) => Kind::Weekday,
         _ => Kind::Plain,
@@ -230,6 +232,7 @@ mod tests {
     use super::*;
     use crate::column::{AnalysisMark, Designation, FormulaState, RecalcMode};
     use crate::datetime::{DatePattern, TimePattern};
+    use crate::format::FormatCode;
     use crate::history::Document;
     use crate::ids::WindowId;
     use crate::worksheet::ImportSource;
@@ -336,6 +339,9 @@ mod tests {
             NumberFormat::DateTime(DatePattern::default(), TimePattern::default()),
             NumberFormat::Month(Default::default()),
             NumberFormat::Weekday(Default::default()),
+            // Custom date and time formats: a `D` form is a date, and an elapsed time `TDDD:HH` is a time.
+            NumberFormat::Custom(FormatCode::new("Dyyyy-MM-dd").unwrap()),
+            NumberFormat::Custom(FormatCode::new("TDDD:HH").unwrap()),
         ] {
             p.column_mut(c).unwrap().format = format;
             assert_eq!(insert(&mut p, c, 1, "Sheet", "Sheet Index"), "1", "{format:?}");

@@ -767,6 +767,16 @@ fn build_defs() -> Vec<Def> {
                     ("yerr", strs("Error or weight columns for instrumental or direct weighting.")),
                     ("xerr", s("X error column (linearx, or algorithm odr).")),
                     (
+                        "xerr_method",
+                        en(
+                            &["york", "fv", "deming"],
+                            "Computation method of linearx (default york). FV and Deming follow Origin's help, not measured; Deming needs no X-error column and no weighting.",
+                        ),
+                    ),
+                    ("xy_correlation", n("York only: correlation between the X and Y errors, from -1 to 1 (default 0).")),
+                    ("sd_x", n("Deming only: standard deviation of X, above 0 (default 1; only the ratio with sd_y matters).")),
+                    ("sd_y", n("Deming only: standard deviation of Y, above 0 (default 1).")),
+                    (
                         "algorithm",
                         en(
                             &["lm", "simplex", "odr"],

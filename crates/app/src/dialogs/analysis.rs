@@ -4399,12 +4399,12 @@ impl AnalysisDialog {
         }
     }
 
-    /// Where the results go, for the Output group.
     /// Whether the input is three columns picked in X, Y and Z boxes.
     fn takes_xyz(&self) -> bool {
         matches!(self.kind, AnalysisKind::XyzArea | AnalysisKind::XyzTrace)
     }
 
+    /// Where the results go, for the Output group.
     fn output_text(&self) -> &'static str {
         match self.kind {
             AnalysisKind::Integrate => "Area, peak position, height and width in a new sheet",

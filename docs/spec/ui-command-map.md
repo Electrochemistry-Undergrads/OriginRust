@@ -256,10 +256,11 @@ Labels by folder (paraphrased lists of the English labels, P-tags in brackets):
 
 - **Mathematics**: Simple Curve Math, Simple Column Math, Differentiate [P0], Integrate [P0],
   Interpolate/Extrapolate, Interpolate/Extrapolate Y from X, Trace Interpolation, Linear/Spline/
-  B-Spline Interpolation, 2D and 3D interpolation, Intersect, Normalize (columns/curves), Average
-  Multiple Curves, Polygon Area, XYZ Surface Area, Median Filter, Special Filter, Inverse. [P1]
-  Argos: Intersect, Average Multiple Curves, Polygon Area and Trace Interpolation are live (rules in `analysis-curve-math.md`,
-  unmeasured); the others of this folder not named in their own task stay grey.
+  B-Spline Interpolation, 2D and 3D interpolation, Intersect, Normalize (columns/curves),
+  Average/Merge Multiple Curves, Polygon Area, XYZ Trace Interpolation, XYZ Surface Area, Median Filter,
+  Special Filter, Inverse. [P1]
+  Argos: Intersect, Average/Merge Multiple Curves, Polygon Area, Trace and XYZ Trace Interpolation are
+  live (rules in `analysis-curve-math.md` and `analysis-tools.md` 16, not all measured); the others of this folder not named in their own task stay grey.
 - **Signal Processing**: Smooth [P0], FFT Filters, FFT (submenu FFT: FFT, IFFT, 2D FFT, 2D IFFT),
   Convolution, Deconvolution, Correlation, 2D Correlation, Coherence, Decimation, Envelope,
   Hilbert Transform, IIR Filter (live, T55; Argos adds Apply IIR Filter, Origin's `dfilterapply` (T802), and FIR Filter after it, the FIR app's own menu place unknown), STFT, Wavelet submenu (Decompose, Reconstruction, Denoise,

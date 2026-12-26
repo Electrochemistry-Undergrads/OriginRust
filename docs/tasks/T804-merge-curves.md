@@ -31,7 +31,11 @@ The menu item is "Average/Merge Multiple Curves...". The window has Method, Sort
 Minimum and Maximum, the tolerance, B-Spline and the two SD columns. Mathematics has "XYZ Trace Interpolation...". Level
 Crossing has "Deadtime Points". Command line: `analyze average --merge --sort`, `--x custom --x-min --x-max`,
 `--x trace`, `--method bspline`, `--tolerance`, `--sd2 --sd3`; `analyze xyz-trace-interp`; `level-crossing --deadtime`
-(MCP `level_crossing` takes `deadtime`). The average is not an MCP tool, as before.
+MCP offers `average` and `xyz_trace_interp` through its `analyze` bridge, and `level_crossing` takes `deadtime`.
+
+Follow Curve Trace first merges neighbouring points with the same X or the same Y, as trace interpolation does, so
+a flat start or end is shortened; the window and `--x trace` say so, and a note names a curve whose end moved. At
+most 10,000,000 points can be asked for.
 
 Choices of ours (spec `analysis-curve-math.md` 1, `analysis-tools.md` 14 and 16.1): the names `MergeResult`, `Merged X`,
 `Merged Y`; a deadtime replaces the pairs of `pts`; XYZ trace merges only identical neighbouring points and defaults to
@@ -41,5 +45,6 @@ Choices of ours (spec `analysis-curve-math.md` 1, `analysis-tools.md` 14 and 16.
 
 - No Extrapolation is not offered: what it does is not described for the one choice where it could matter, and Origin
   2016 refused the argument.
-- Not measured: B-Spline on noisy curves, Custom, Follow Curve Trace, Merge (order, missing values, names), the SD times
+- Not measured: B-Spline on noisy curves, Custom, Follow Curve Trace (also whether `avecurves` merges equal
+  neighbours), Merge (order, missing values, names), the SD times
   columns, XYZ trace, the deadtime boundary.

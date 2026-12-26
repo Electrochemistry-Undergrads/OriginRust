@@ -69,7 +69,10 @@ Choices (defaults in bold, Origin's names):
 at the same number of points (Number of Points, or the Auto rule above) with Trace Interpolation
 (analysis-tools.md 16: Linear, Spline or B-Spline, its cleaning of equal neighbours included), then X and Y are
 averaged point by point; SD, N, minimum and maximum are those of Y. The curves must start at corresponding
-places and run the same way round; nothing is rotated or reversed. Akima is refused. Follows the published help
+places and run the same way round; nothing is rotated or reversed. Because of that cleaning, neighbouring points
+with the same X or the same Y become one point, so a flat start or end is shortened and a constant curve is
+refused; a note names each curve whose first or last point moved. Whether `avecurves` cleans the curves like
+this is not measured. At most 10,000,000 points can be asked for, here and for evenly spaced X. Akima is refused. Follows the published help
 ("a new curve whose shape is similar to that of the input curves"); the numbers were not measured.
 
 No Extrapolation (newer versions' `extrap`) is not offered: the help offers it only for Same as Source X and
@@ -187,7 +190,7 @@ Each item is what Origin has to be asked; Argos's current choice is stated above
 
 1-6. Average: measured, see section 4 (Same as Source X with X values that are not shared, and the spline next to
    a curve's end: T729; an X that turns back is sorted, T325). Still open: B-Spline on noisy curves, Custom's auto
-   ends, Follow Curve Trace's numbers and its Number of Points, the names of the Merge and SD times 2, 3 columns,
+   ends, Follow Curve Trace's numbers, its Number of Points and whether it merges equal neighbours, the names of the Merge and SD times 2, 3 columns,
    whether Merge keeps points with a missing Y, and the tolerance away from X = 3.
 7. Intersect: more or fewer than two input curves (Origin may accept a reference curve or a range of several);
    (measured T722, `re-workspace/scratch/intersect-touch`: Origin lists the points by X from the smallest up, also

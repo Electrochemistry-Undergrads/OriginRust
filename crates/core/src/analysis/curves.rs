@@ -90,6 +90,12 @@ fn average(spec: &AverageSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisE
         let notes = vec![format!("{} curves merged into {points} points", inputs.len())];
         return Ok(Output { table: None, on_sheet, notes });
     }
+    // Refused here: the result columns of a mistyped number would not fit in memory.
+    if let calc::CommonX::Evenly(n) | calc::CommonX::Trace(Some(n)) = spec.options.x
+        && n > MAX_TRACE_POINTS
+    {
+        return Err(AnalysisError::BadOption(format!("{n} points are too many, the most is {MAX_TRACE_POINTS}")));
+    }
     let r = calc::average_curves(&curves, &spec.options).map_err(|e| AnalysisError::BadOption(e.to_string()))?;
     // Origin's names and comment (measured).
     let comment = format!("Average of {}", names(inputs));
@@ -121,8 +127,38 @@ fn average(spec: &AverageSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisE
             on_sheet.push(numeric(Designation::Y, name, &first.units, String::new(), data));
         }
     }
-    let notes = vec![format!("{} curves averaged at {points} X values", inputs.len())];
+    let mut notes = vec![format!("{} curves averaged at {points} X values", inputs.len())];
+    if matches!(spec.options.x, calc::CommonX::Trace(_)) {
+        notes.extend(inputs.iter().filter_map(moved_ends));
+    }
     Ok(Output { table: None, on_sheet, notes })
+}
+
+/// A note when Follow Curve Trace does not start or end where the curve does: trace interpolation first
+/// makes one point of neighbours with the same X or the same Y, so a flat start or end is cut short.
+fn moved_ends(input: &Input<'_>) -> Option<String> {
+    let (x, y) = (input.xs(), input.ys());
+    let raw: Vec<(f64, f64)> =
+        x.iter().zip(y).map(|(&a, &b)| (a, b)).filter(|p| p.0.is_finite() && p.1.is_finite()).collect();
+    let used = calc::trace_points(x, y);
+    let span = |get: fn(&(f64, f64)) -> f64| {
+        let (lo, hi) = raw.iter().map(get).fold((f64::INFINITY, f64::NEG_INFINITY), |a, v| (a.0.min(v), a.1.max(v)));
+        // trace interpolation's own tolerance, so that the rounding of a mean is not a move
+        1e-8 * (hi - lo)
+    };
+    let (tx, ty) = (span(|p| p.0), span(|p| p.1));
+    let moved = |a: &(f64, f64), b: &(f64, f64)| (a.0 - b.0).abs() > tx || (a.1 - b.1).abs() > ty;
+    let ends = match (moved(raw.first()?, used.first()?), moved(raw.last()?, used.last()?)) {
+        (false, false) => return None,
+        (true, false) => "start",
+        (false, true) => "end",
+        (true, true) => "start and end",
+    };
+    Some(format!(
+        "{}: the {ends} of the curve moved, because neighbouring points with the same X or the same Y are \
+         replaced by one point (their mean) before the curve is traced",
+        input.short
+    ))
 }
 
 fn intersect(spec: &IntersectSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError> {
@@ -242,6 +278,42 @@ mod tests {
         let sd = column("Standard Deviation");
         for (k, name) in [(2.0, "SD times 2"), (3.0, "SD times 3")] {
             assert!(column(name).iter().zip(&sd).all(|(a, b)| *a == k * b || (a.is_nan() && b.is_nan())));
+        }
+    }
+
+    #[test]
+    fn follow_curve_trace_says_when_a_flat_start_or_end_is_cut_short() {
+        let mut p = Project::new();
+        let book = p.add_workbook("");
+        let mut column = |designation, data: [f64; 6]| {
+            p.add_column(book, 0, designation, ColumnData::numeric(data.to_vec())).unwrap()
+        };
+        column(Designation::X, [0.0, 1.0, 2.0, 3.0, 4.0, 5.0]);
+        let flat_start = column(Designation::Y, [0.0, 0.0, 0.0, 1.0, 2.0, 3.0]);
+        let flat_end = column(Designation::Y, [0.0, 1.0, 2.0, 3.0, 3.0, 3.0]);
+        let ramp = column(Designation::Y, [0.0, 1.0, 2.0, 3.0, 4.0, 5.0]);
+        let trace = |x| AverageSpec {
+            options: argos_calc::AverageOptions { x, ..Default::default() },
+            ..AverageSpec::default()
+        };
+        let spec = trace(argos_calc::CommonX::Trace(Some(5)));
+        let r = p.analyze(&req(&[flat_start, flat_end, ramp], Tool::AverageCurves(spec))).unwrap();
+        assert_eq!(r.notes.len(), 3, "{:?}", r.notes);
+        assert!(r.notes[1].starts_with("B: the start of"), "{:?}", r.notes);
+        assert!(r.notes[2].starts_with("C: the end of"), "{:?}", r.notes);
+        // Averaged over X nothing is merged, so there is nothing to say.
+        let spec = trace(argos_calc::CommonX::Auto);
+        assert_eq!(p.analyze(&req(&[flat_start, ramp], Tool::AverageCurves(spec))).unwrap().notes.len(), 1);
+    }
+
+    #[test]
+    fn a_number_of_points_beyond_the_limit_is_refused() {
+        let (mut p, _, ys) = scans();
+        for x in [argos_calc::CommonX::Evenly(MAX_TRACE_POINTS + 1), argos_calc::CommonX::Trace(Some(usize::MAX))] {
+            let options = argos_calc::AverageOptions { x, ..Default::default() };
+            let spec = AverageSpec { options, ..AverageSpec::default() };
+            let e = p.analyze(&req(&ys, Tool::AverageCurves(spec))).unwrap_err().to_string();
+            assert!(e.contains("points are too many, the most is 10000000"), "{e}");
         }
     }
 

@@ -149,6 +149,8 @@ mod tests {
             average_curves(&[(&ax, &ay), (&flat, &flat)], &spec),
             Err(CurveError::TraceTooShort { curve: 1, need: 2 })
         );
+        let message = average_curves(&[(&ax, &ay), (&flat, &flat)], &spec).unwrap_err().to_string();
+        assert!(message.contains("a flat curve leaves only one"), "{message}");
     }
 
     /// The case measured in Origin 2016 (T729, analysis-curve-math.md): y = x^2 on 0..5 and 10 - x on

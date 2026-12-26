@@ -64,6 +64,7 @@ fn custom_x_takes_the_typed_minimum_and_b_spline_is_offered() {
 fn follow_curve_trace_and_the_tolerance_of_same_as_source_x() {
     let mut h = open("trace");
     choose(&mut h, "Full X Range", "Follow Curve Trace");
+    assert!(has_label_containing(&h, "a flat start or end is shortened"));
     click(&mut h, "OK");
     let (_, x) = result_column(&h, "Averaged X");
     assert_eq!(x.len(), 20);

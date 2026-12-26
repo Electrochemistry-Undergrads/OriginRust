@@ -135,7 +135,8 @@ impl CurveOptions {
             FULL => "Evenly spaced X from the smallest to the largest X of all curves; each curve is continued past its ends.",
             CUSTOM => "Evenly spaced X between your limits; each curve is continued past its ends.",
             TRACE => "Each curve is resampled along its own path; X and Y are averaged point by point. For loops, \
-                      start all curves at the same place and in the same direction.",
+                      start all curves at the same place and in the same direction. Neighbouring points with \
+                      the same X or the same Y are first replaced by their mean, so a flat start or end is shortened.",
             _ => "Each curve's X must rise or fall all the way: choose the rows of one sweep.",
         });
     }

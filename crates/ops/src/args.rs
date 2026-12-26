@@ -2222,7 +2222,8 @@ pub enum AverageX {
     /// Origin's Custom: evenly spaced X from --x-min to --x-max, each curve continued past its ends.
     Custom,
     /// Origin's Follow Curve Trace, for cyclic data: each curve is resampled along its own path and X
-    /// and Y are averaged point by point.
+    /// and Y are averaged point by point. Neighbouring points with the same X or the same Y are first
+    /// replaced by their mean, so a flat start or end is shortened.
     Trace,
 }
 

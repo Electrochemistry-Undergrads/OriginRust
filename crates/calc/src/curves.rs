@@ -185,7 +185,8 @@ impl fmt::Display for CurveError {
             }
             CurveError::TraceTooShort { curve, need } => write!(
                 f,
-                "curve {} needs at least {need} points that differ in X and in Y next to each other",
+                "curve {} needs at least {need} points that differ in X and in Y next to each other (neighbouring \
+                 points with the same X or the same Y count once, so a flat curve leaves only one)",
                 curve + 1
             ),
             CurveError::TraceAkima => {

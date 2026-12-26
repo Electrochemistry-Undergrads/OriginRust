@@ -347,7 +347,8 @@ pub fn sector_of(direction: f64, n: usize) -> Option<usize> {
 
 impl Project {
     /// The direction column (the X of the speed column) and the values of both. Masked cells and the rows
-    /// that plotting ignores (the worksheet filter) are missing, as for the graph.
+    /// that plotting ignores (the worksheet filter) are missing, and so are the speeds outside the speed
+    /// column's data range (Set As Begin / Set As End), as for the graph.
     pub fn wind_rose_columns(&self, speed: ColumnId) -> Result<(ColumnId, Vec<f64>, Vec<f64>), ProjectError> {
         let (_, sheet, _) = self.locate(speed).ok_or(ProjectError::NoSuchColumn(speed))?;
         let x = sheet.column_index(speed).and_then(|i| sheet.x_for(i));
@@ -355,7 +356,12 @@ impl Project {
             return Err(ProjectError::WindRoseColumns("a wind rose needs an X column of directions"));
         };
         let numbers = |c: &Column| sheet.values_of(c).map(std::borrow::Cow::into_owned).unwrap_or_default();
-        let speeds = self.column(speed).map(numbers).unwrap_or_default();
+        let mut speeds = self.column(speed).map(numbers).unwrap_or_default();
+        if let Some(range) = self.column(speed).and_then(|c| c.data_range) {
+            for (_, v) in speeds.iter_mut().enumerate().filter(|(r, _)| !range.contains(*r)) {
+                *v = f64::NAN;
+            }
+        }
         Ok((x.id, numbers(x), speeds))
     }
 

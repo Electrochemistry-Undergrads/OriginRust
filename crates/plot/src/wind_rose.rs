@@ -41,6 +41,8 @@ impl WindRoseData {
         let numbers = |c: &Column| c.numeric_unmasked().map(std::borrow::Cow::into_owned);
         let xcol = pd.plot.x.and_then(|id| project.column(id)).and_then(numbers).unwrap_or_default();
         let mut calms = None;
+        // Binned Data: the directions that are numbers in the table, not the ones spread by Argos.
+        let mut given = Vec::new();
         let (angles, values) = match spec.speed {
             Some(_) => {
                 // Raw Data: the records of each sector and this band (Count is Origin 2016's default Quantity
@@ -70,7 +72,10 @@ impl WindRoseData {
                     .iter()
                     .enumerate()
                     .map(|(k, &r)| match xcol.get(r).copied().filter(|d| d.is_finite()) {
-                        Some(d) => d.rem_euclid(360.0),
+                        Some(d) => {
+                            given.push(d.rem_euclid(360.0));
+                            d.rem_euclid(360.0)
+                        }
                         None => k as f64 * 360.0 / n as f64,
                     })
                     .collect();
@@ -83,7 +88,8 @@ impl WindRoseData {
         // degrees apart (22.5, T327), and so drawn in the pictures of OriginLab's pages for 16 sectors (11.25).
         let spacing = match spec.speed {
             Some(_) => 360.0 / angles.len().max(1) as f64,
-            None => spacing(&angles),
+            // A row without a direction (a total, the calms) does not narrow the wedges of the others.
+            None => spacing(if given.is_empty() { &angles } else { &given }),
         };
         let width = spacing / 2.0;
         let base = vec![0.0; values.len()];

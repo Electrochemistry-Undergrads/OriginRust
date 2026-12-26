@@ -9049,14 +9049,16 @@ probes in `re-workspace/scratch/t324`):**
   - Each selected Y column is one band's frequencies, piled in selection order.
   - A wedge is half as wide as the spacing of the directions: the measured 22.5 degrees for eight directions;
     11.25 for directions 22.5 degrees apart, as the pictures of OriginLab's pages draw them. Uneven directions
-    take the smallest gap, and a single direction 22.5 degrees (Argos's choices).
+    take the smallest gap, and a single direction 22.5 degrees (Argos's choices). Rows without a number as
+    direction (a total, a blank cell) do not enter the gap while any row has one.
 - **Raw Data:** the X column holds directions in degrees; the one selected Y column holds the speeds. The
   defaults are the measured ones above (16 sectors, 16 compass names, automatic bands, counts); a wedge is
   the count of the rows in its sector and band. A wedge is half a sector wide (11.25 degrees for 16 sectors, as
   in the pictures of OriginLab's `plot_windrose` and "Windrose Graph" pages). The graph is binned from the
   columns each time it is drawn; the bands themselves are fixed when it is made. Masked rows are no records,
-  nor are the rows of a worksheet filter while the sheet ignores hidden rows in plotting; the bands and the
-  sheet take the same rows as the graph.
+  nor are the rows of a worksheet filter while the sheet ignores hidden rows in plotting, nor the rows
+  outside the speed column's data range (Set As Begin / Set As End); the bands and the sheet take the same
+  rows as the graph.
 - **Argos internals:** plot kind `wind_rose` with `PlotDecor::wind_rose` (sectors, the band's speed range);
   templates `wind-rose-binned` and `wind-rose-raw`. The .opj writer saves the columns as scatter plots,
   with a warning.

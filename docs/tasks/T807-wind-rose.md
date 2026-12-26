@@ -22,7 +22,9 @@ names and options window were missing.
 - `argos plot --wind-*` and the MCP plot tool's `wind_*` style fields.
 - Changed for a new graph without any option: speed 0 is a calm and no longer in the first band.
 - Wedges are half a sector wide (they touched before), on old graphs too. Paddles follow that width.
-- The sheet and the bands take the same rows as the graph (masked and filtered rows left out as the graph does).
+- The sheet and the bands take the same rows as the graph (masked and filtered rows, and rows outside the speed
+  column's data range, are left out as the graph does).
+- Binned Data rows without a numeric direction do not narrow the wedges of the other rows.
 - Data with no usable row, and bands too narrow to tell apart, are refused.
 
 ## How it was checked

@@ -61,6 +61,19 @@ fn binned_data_wedges_are_half_the_spacing_of_the_directions() {
     }
 }
 
+#[test]
+fn a_row_without_a_direction_does_not_narrow_the_wedges() {
+    // Eight directions 45 degrees apart and a "Total" row: placed at 320, 5 degrees from 315.
+    let mut p = Project::new();
+    let b = p.add_workbook("");
+    let dirs: Vec<f64> = (0..8).map(|k| f64::from(k) * 45.0).chain([f64::NAN]).collect();
+    p.add_column(b, 0, Designation::X, ColumnData::numeric(dirs)).unwrap();
+    let f = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![1.0; 9])).unwrap();
+    let g = p.plot_columns(Template::WindRoseBinned, &[f]).unwrap();
+    let ld = data::collect(&p, &p.graph(g).unwrap().layers[0]);
+    assert_eq!(ld.plots[0].wind_rose.as_ref().unwrap().width, 22.5);
+}
+
 /// The text of every piece of text on the page of a graph.
 fn texts(p: &Project, g: argos_core::WindowId) -> Vec<String> {
     let s = layout::build_scene(p, g, &FixedMetrics).unwrap();
@@ -202,4 +215,28 @@ fn the_sheet_and_the_bands_take_the_rows_that_the_graph_draws() {
         let expected = if ignore { (2.0, ">= 3.5") } else { (4.0, ">= 50") };
         assert_eq!((records, top.as_str()), expected);
     }
+}
+
+#[test]
+fn the_sheet_and_the_bands_take_the_rows_inside_the_data_range() {
+    use argos_core::data_range::RangeEnd;
+    let mut p = Project::new();
+    let b = p.add_workbook("");
+    let x = p.add_column(b, 0, Designation::X, ColumnData::numeric(vec![0.0, 0.0, 90.0, 90.0, 180.0])).unwrap();
+    let s = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![0.0, 3.0, 3.0, 40.0, 5.0])).unwrap();
+    // The range of the direction column does not count, as in the drawing.
+    p.set_data_range_end(&[x], RangeEnd::Begin, 1).unwrap();
+    p.set_data_range_end(&[s], RangeEnd::End, 1).unwrap();
+    let g = p.plot_columns(Template::WindRoseRaw, &[s]).unwrap();
+    let ld = data::collect(&p, &p.graph(g).unwrap().layers[0]);
+    let drawn: Vec<Vec<f64>> = ld.plots.iter().map(|pd| pd.wind_rose.as_ref().unwrap().values.clone()).collect();
+    let sheet = &p.workbook(b).unwrap().sheets[1];
+    let written: Vec<Vec<f64>> =
+        sheet.columns[1..sheet.columns.len() - 1].iter().map(|c| c.numeric().unwrap().to_vec()).collect();
+    assert_eq!(written, drawn);
+    let calms: f64 = sheet.columns.last().unwrap().numeric().unwrap().iter().sum();
+    assert_eq!((written.iter().flatten().sum::<f64>(), calms), (1.0, 1.0), "two records: a calm and one of speed 3");
+    // The speed of 40 outside the range does not set the bands.
+    let top = p.graph(g).unwrap().layers[0].plots.last().unwrap().label.clone();
+    assert_eq!(top.as_deref(), Some(">= 3.5"));
 }

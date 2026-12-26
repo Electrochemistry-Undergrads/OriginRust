@@ -15,7 +15,7 @@
 //! - Nothing is read when a sheet of the import was deleted, when a column of the user's stands first in the
 //!   first sheet (in a later one it is stepped over), or among the file's columns after one of them was deleted.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use crate::column::{Column, ColumnData, Designation};
 use crate::ids::{ColumnId, WindowId};
@@ -71,6 +71,34 @@ fn is_own(c: &Column) -> bool {
 /// Origin steps over the columns of the user's that stand first; elsewhere the data starts at the first column.
 fn start(columns: &[Column], steps_over: bool) -> usize {
     if steps_over { columns.iter().position(is_own).unwrap_or(0) } else { 0 }
+}
+
+/// The file's cell formats of the `width` columns from `from`, read again (Import Cell Formats, T826): the ones
+/// read before are replaced and go below the user's own, which stay on top. Row heights the sheet has are kept
+/// and the file's fill the other rows.
+fn refresh_formats(sheet: &mut Worksheet, fresh: &Worksheet, from: usize, width: usize) {
+    let filled: HashSet<ColumnId> = sheet.columns.iter().skip(from).take(width).map(|c| c.id).collect();
+    if sheet.cell_formats.iter().any(|r| r.imported) {
+        let formats = std::sync::Arc::make_mut(&mut sheet.cell_formats);
+        for range in formats.iter_mut().filter(|r| r.imported) {
+            range.target.retain_columns(|c| !filled.contains(&c));
+        }
+        formats.retain(|r| !r.target.columns().is_empty());
+    }
+    let places: HashMap<ColumnId, ColumnId> =
+        fresh.columns.iter().zip(sheet.columns.iter().skip(from)).map(|(f, mine)| (f.id, mine.id)).collect();
+    let mut file = Worksheet::new("");
+    file.cell_formats.clone_from(&fresh.cell_formats);
+    file.remap_format_columns(&|c| places.get(&c).copied());
+    if !file.cell_formats.is_empty() {
+        std::sync::Arc::make_mut(&mut file.cell_formats).extend(sheet.cell_formats.iter().cloned());
+        sheet.cell_formats = file.cell_formats;
+    }
+    if !fresh.row_sizes.is_empty() {
+        let mut sizes = fresh.row_sizes.clone();
+        sizes.overlay(&sheet.row_sizes, 0);
+        sheet.row_sizes = sizes;
+    }
 }
 
 /// Which sheet of `fresh` goes into each sheet of the import. Read again as a whole, they go in order. With
@@ -224,6 +252,8 @@ impl Project {
                 }
                 let col = &mut sheet.columns[from + j];
                 col.mask.clear();
+                // A width the book has is kept; the file's fills in for a column without one.
+                col.width = col.width.or(src.and_then(|s| s.width));
                 match src {
                     Some(src) => {
                         col.data = src.data.clone();
@@ -255,6 +285,9 @@ impl Project {
                 if new.is_some() {
                     col.imported_sheet = Some(k);
                 }
+            }
+            if let Some(new) = new {
+                refresh_formats(&mut b.sheets[at], new, from, width);
             }
             if new.is_some() {
                 // What was not written is the user's from now on, also what a narrower Excel file emptied. An

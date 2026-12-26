@@ -11,6 +11,7 @@
 //! Missing values (NaN) in x, y or the weights drop that point from the fit.
 
 pub mod bands;
+mod choose;
 pub mod compare;
 pub mod compare_data;
 mod derivative;
@@ -33,6 +34,7 @@ mod rounding;
 pub mod rout;
 pub mod simsurface;
 pub mod simulate;
+mod start;
 pub mod subset;
 pub mod surface;
 pub mod xerr;

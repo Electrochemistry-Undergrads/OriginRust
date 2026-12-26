@@ -32,6 +32,7 @@ use crate::error::IoError;
 use argos_core::Project;
 use argos_core::column::{Column, ColumnData, Designation, FormulaState, RecalcMode};
 use argos_core::ids::{ColumnId, WindowId};
+use argos_core::layout_page::LayoutContent;
 use argos_core::project::{Folder, Window};
 use argos_core::worksheet::{Workbook, Worksheet};
 use layout::{ColumnSpec, DatasetSpec, LayerSpec, WindowSpec, framed};
@@ -93,6 +94,14 @@ pub fn write_named(project: &Project, name: &str, time: f64) -> Result<OpjWrite,
     let mut w = Writer::new(time);
     w.project(project, name)?;
     let mut out = w.finish();
+    if project.plots_wait {
+        // Where Origin keeps this setting is not known, so it is not written. What Origin does with a file
+        // that lacks it was not measured.
+        out.warnings.push(
+            "View > Actively Update Plots is off; the project file written here does not hold this setting. Origin's documented default is to update plots at once."
+                .to_string(),
+        );
+    }
     if notes_sheets > 0 {
         out.warnings.push(format!(
             "{notes_sheets} Notes or graph sheet(s) were left out: this program does not write Notes sheets or graph sheets to an Origin project yet."
@@ -224,6 +233,8 @@ struct Notes {
     sheet_views_dropped: usize,
     /// Sheets with frozen panes: the file written here holds none.
     frozen_dropped: usize,
+    /// Sheets with rows of a set height (T59, T819): the file written here holds none.
+    row_heights_dropped: usize,
     /// Sheets with conditional formatting rules: the file written here holds none.
     cond_formats_dropped: usize,
     /// Sheets with cell formats (bold, italic, underline, font, size, colours, alignment): the
@@ -345,8 +356,14 @@ impl Writer {
             Window::Notes(n) => self.notes_window(n),
             Window::Layout(l) => {
                 // Layout pages are not written yet (the companion file keeps them).
+                let pictures = l.items.iter().filter(|i| matches!(i.content, LayoutContent::Image { .. })).count();
+                let with = match pictures {
+                    0 => String::new(),
+                    1 => " with its picture".to_string(),
+                    n => format!(" with its {n} pictures"),
+                };
                 self.notes.graph_notes.push(format!(
-                    "layout page '{}' is not written to the Origin project (the writer does not store layout pages yet)",
+                    "layout page '{}'{with} is not written to the Origin project (the writer does not store layout pages yet)",
                     l.name
                 ));
                 Ok(())
@@ -530,6 +547,7 @@ impl Writer {
         self.notes.plot_exclusions_dropped += usize::from(sheet.exclude_from_plotting);
         self.notes.sheet_views_dropped += usize::from(!sheet.view.is_default());
         self.notes.frozen_dropped += usize::from(!sheet.frozen.is_none());
+        self.notes.row_heights_dropped += usize::from(!sheet.row_sizes.is_empty());
         self.notes.cond_formats_dropped += usize::from(!sheet.cond_formats.is_empty());
         self.notes.cell_formats_dropped += usize::from(
             !sheet.cell_formats.is_empty()
@@ -1092,6 +1110,12 @@ impl Writer {
             warnings.push(format!(
                 "{} sheet(s) have frozen panes; the project file written here does not hold them, so Origin shows none.",
                 n.frozen_dropped
+            ));
+        }
+        if n.row_heights_dropped > 0 {
+            warnings.push(format!(
+                "{} sheet(s) have rows with a height of their own; the project file written here does not hold it, so Origin shows its default row heights.",
+                n.row_heights_dropped
             ));
         }
         if n.cond_formats_dropped > 0 {

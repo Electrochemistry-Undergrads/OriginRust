@@ -100,7 +100,7 @@ def what_failed(repository: str, run: str) -> str:
     def api(path: str) -> str:
         # The log of a job that has just ended may not be there yet.
         for pause in (0, 5, 10, 20, 0):
-            done = subprocess.run(["gh", "api", path], capture_output=True, text=True, encoding="utf-8", errors="replace")
+            done = subprocess.run(["gh", "api", *(["--allow-escape-sequences"] if path.endswith("/logs") else []), path], capture_output=True, text=True, encoding="utf-8", errors="replace")
             if done.returncode == 0 and done.stdout.strip():
                 break
             time.sleep(pause)

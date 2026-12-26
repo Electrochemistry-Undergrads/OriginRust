@@ -17,6 +17,22 @@ def message(level, text, spans=({},)):
 
 
 class Check(unittest.TestCase):
+    def test_before_a_push_the_users_of_a_crate_are_tested_too(self):
+        named = lambda *names: [a for n in names for a in ("-p", f"argos-{n}")]
+        core = check.with_users(named("core"))
+        self.assertTrue({"argos-core", "argos-io", "argos-plot", "argos-ops", "argos-cli", "argos-mcp"} <= set(core))
+        self.assertFalse({"argos-app", "argos-calc", "argos-expr"} & set(core))
+        self.assertEqual(check.with_users(named("app")), named("app"))
+        self.assertIn("argos-app", check.with_users(named("app", "core")))
+        self.assertEqual(check.with_users(["--workspace"]), ["--workspace"])
+        self.assertEqual(check.with_users([]), [])
+
+    def test_github_runs_every_test_that_push_leaves_out(self):
+        ci = (check.ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        self.assertIn('branches: [main, "claude/**"]', ci)
+        self.assertRegex(ci, r"(?m)run: cargo test --workspace --exclude argos-app$")
+        self.assertRegex(ci, r"(?m)run: cargo test -p argos-app$")
+
     def test_a_named_run_without_any_test_fails(self):
         with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()) as out:
             checks = check.Checks(Path(folder, "check.log"))

@@ -29,7 +29,7 @@ a brief names the exact spec section and audit letter to open only when you need
    `crates/app/src/app/ui_tests.rs` and/or `cargo run -p argos-app -- FILE --show ITEM --screenshot
    out.png` (LESSONS "Look at the desktop app without a person").
 6. **Checks.** `python3 tools/check.py` after an edit, `python3 tools/check.py test NAME` for the tests beside it, and
-   `python3 tools/check.py all` once, before the merge and after merging `main` (step 7), from the worktree. It prints only
+   `python3 tools/check.py all` (in a cloud session `push`) once, before the merge and after merging `main` (step 7), from the worktree. It prints only
    the errors. HANDOFF "Verification and completion" has the details.
 7. **Merge** as AGENTS.md says under "Merge", one branch at a time. Then remove your worktree with its build folder:
    `git worktree remove FOLDER` (the folder that `tools/worktree.py` printed). Tick `docs/ROADMAP.md` and

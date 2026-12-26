@@ -3,6 +3,8 @@
 
     python3 tools/check.py               after an edit: formats the code, and `cargo check` of the crates you changed
     python3 tools/check.py test [NAME]   the tests of the crates you changed (only those with NAME in their path)
+    python3 tools/check.py push          in a cloud session, once before the push: as `all`, but only the tests of the changed crates
+                                         and of those that use them (the app's only if it changed); GitHub runs the others
     python3 tools/check.py all           once, after merging main and before the merge: everything CI checks
 
 "Changed" is everything since the branch left `main` (`--base REF` for another one), committed or not. When only task
@@ -95,6 +97,22 @@ def tests_named(name: str, crates: list[str]) -> list[str]:
     return [a for c in sorted(chosen) for a in ("-p", c)] + [a for p in programs for a in p.split()]
 
 
+def crate_names(arguments: list[str]) -> str:
+    return " ".join(a.removeprefix("argos-") for a in arguments if a.startswith("argos-")) or "all crates"
+
+
+def with_users(crates: list[str]) -> list[str]:
+    """The changed crates and all that depend on them, without the app unless it changed itself: its tests take longest."""
+    if crates == ["--workspace"]:
+        return crates
+    manifests = {f"argos-{p.parent.name}": p.read_text(encoding="utf-8") for p in (ROOT / "crates").glob("*/Cargo.toml")}
+    uses = {c: set(re.findall(r"^(argos-[a-z]+)\b", text, re.M)) for c, text in manifests.items()}
+    chosen = {c for c in crates if c != "-p"}
+    while more := {c for c, of in uses.items() if c not in chosen and c != "argos-app" and of & chosen}:
+        chosen |= more
+    return [a for c in sorted(chosen) for a in ("-p", c)]
+
+
 def compiler_errors(output: str) -> tuple[list[str], str]:
     """The messages of `--message-format=json`, and the same output as people read it."""
     errors, text = [], []
@@ -169,7 +187,7 @@ class Checks:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("what", nargs="?", choices=["edit", "test", "all"], default="edit")
+    parser.add_argument("what", nargs="?", choices=["edit", "test", "push", "all"], default="edit")
     parser.add_argument("name", nargs="?", help="with test: only tests with this in their path")
     parser.add_argument("--base", help="the branch to compare with (default: origin/main, else main)")
     args = parser.parse_args()
@@ -187,7 +205,8 @@ def main() -> int:
     fmt = ("format", ["cargo", "fmt", "--all", "--", "--check"])
     json_errors = "--message-format=json"
     python = sys.executable
-    if args.what == "all":
+    if args.what in ("push", "all"):
+        tested = ["--workspace"] if args.what == "all" else with_users(crates)
         good = checks.together([
             fmt,
             ("greyed items", [python, "tools/greyed-count.py", "--check"]),
@@ -199,9 +218,12 @@ def main() -> int:
         else:
             # Also after a failure above, so that one run shows all there is to correct.
             good = checks.step("clippy", ["cargo", "clippy", "--workspace", "--all-targets", json_errors, "--", "-D", "warnings"], "compiler") and good
-            good = (good
-                and checks.step("build tests", ["cargo", "test", "--workspace", "--no-run", json_errors], "compiler")
-                and checks.step("run tests", ["cargo", "test", "--workspace", "--no-fail-fast"], "tests"))
+            if tested:
+                good = (good
+                    and checks.step("build tests", ["cargo", "test", *tested, "--no-run", json_errors], "compiler")
+                    and checks.step(f"run tests of {crate_names(tested)}", ["cargo", "test", *tested, "--no-fail-fast"], "tests"))
+            if args.what == "push" and good:
+                print("Not all tests ran. Push now, and merge into main only when GitHub's `ci` is green for that very commit.")
     elif not crates and not args.name:
         print("ok   no crate changed")
         good = True
@@ -221,9 +243,8 @@ def main() -> int:
         if not crates:
             print(f"FAIL no test has {args.name} in its path, and no crate changed")
             return 1
-        where = " ".join(c.removeprefix("argos-") for c in crates if c.startswith("argos-")) or "all crates"
         good = (checks.step("build tests", ["cargo", "test", *crates, "--no-run", json_errors], "compiler")
-            and checks.step(f"run tests of {where}", ["cargo", "test", *crates, "--no-fail-fast", *only], "tests", some=bool(only)))
+            and checks.step(f"run tests of {crate_names(crates)}", ["cargo", "test", *crates, "--no-fail-fast", *only], "tests", some=bool(only)))
     if not good:
         print(f"full output: {checks.log}")
     return 0 if good else 1

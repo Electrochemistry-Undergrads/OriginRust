@@ -251,7 +251,7 @@ full output into `check.log` in the build folder. Do not run the same checks by 
 ```sh
 python3 tools/check.py              # after each edit: formats the code, and `cargo check` of the crates you changed
 python3 tools/check.py test NAME    # the tests with NAME in their path, in those crates; without NAME all of them
-python3 tools/check.py all          # once, from the task worktree, after merging `main` and before the merge
+python3 tools/check.py all          # once, from the task worktree, after merging `main` and before the merge (cloud session: `push`)
 ```
 
 GitHub uses the newest stable Rust, whose Clippy knows more rules than an older one: run `rustup update stable` first, or

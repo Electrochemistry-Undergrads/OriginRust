@@ -20,8 +20,9 @@ change this page in the same merge.
 | When | Command |
 |---|---|
 | After an edit | `python3 tools/check.py` (formats, compiles the changed crates; their tests only if you changed a test: seconds) |
-| Tests of what you changed | `python3 tools/check.py test NAME` (NAME is a part of the test's path; always give it while you work: only the programs that can hold that test are compiled; examples in comments run only in `all`) |
-| Once, before the merge | `python3 tools/check.py all` (everything GitHub checks) |
+| Tests of what you changed | `python3 tools/check.py test NAME` (NAME is a part of the test's path; always give it while you work: only the programs that can hold that test are compiled; examples in comments run only in `push` and `all`) |
+| Once, before the merge, on the owner's computer | `python3 tools/check.py all` (everything GitHub checks) |
+| Once, before the push, in a cloud session | `python3 tools/check.py push` (the same, but only tests of the changed crates and their users; GitHub runs all of them) |
 
 It prints one line for each step and only the errors. Do not run the same checks by hand as well, do not run all tests after each edit,
 and do not read whole logs: `check.log` in the build folder has the rest. If Clippy differs from GitHub's: `rustup update stable`.
@@ -64,8 +65,9 @@ settings in `Cargo.toml` (`[profile]`, feature lists) alone unless speed is your
 
 ## Merge
 
-1. `git fetch`, merge `main` into your branch, then `python3 tools/check.py all`.
+1. `git fetch`, merge `main` into your branch, then `python3 tools/check.py all` (in a cloud session `push`).
 2. In the same merge: the status in the task's row and brief; if a grey menu item now works, `docs/tasks/greyed-items.md` and
    `python3 tools/greyed-count.py --write`; parity rows in `docs/spec/feature-parity.md`.
 3. On the owner's computer: merge into the local `main` under the board's locks and do not push; a daily job does that. In a cloud session: push your
-   branch (GitHub tests `claude/**`), and merge into `main` when the owner has asked for it and the checks are green.
+   branch (GitHub tests `claude/**`), and merge into `main` when the owner has asked for it and `ci` is green
+   for exactly the commit you merge: not all tests ran in your session. If `main` has moved on, merge it, push and wait again.

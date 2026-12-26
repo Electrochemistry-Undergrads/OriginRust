@@ -23,7 +23,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 # No program and no test reads these. The other documents may be part of a test (menus.rs reads a specification).
-ONLY_READ_BY_PEOPLE = re.compile(r"docs/(tasks|archive|perf)/.+|(HANDOFF|README|CONTRIBUTING|ATTRIBUTION)\.md")
+ONLY_READ_BY_PEOPLE = re.compile(r"docs/(tasks|archive|perf)/.+|(AGENTS|CLAUDE|HANDOFF|README|CONTRIBUTING|ATTRIBUTION)\.md")
 SHOWN = 8  # errors or failed tests
 LINES = 14  # of each
 

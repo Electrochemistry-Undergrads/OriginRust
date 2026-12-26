@@ -1,10 +1,8 @@
 # Handoff
 
 Updated 2026-12-24.
-Start here, then read the first part of [the task workflow/index](docs/tasks/README.md) (`sed -n 1,56p`; the rest is a
-list of 700 tasks, 30,000 tokens long: look up yours with `grep '| \[*T123' docs/tasks/README.md`) and **one** task
-brief. Read [the prioritized plan](docs/tasks/PLAN.md) only to choose a task. Open only the spec sections that brief
-names, and of the large source files only the functions you need (`grep -n 'fn name'`, then that range).
+**Agents start with [AGENTS.md](AGENTS.md)**, one page. This file keeps the decisions and the history: search it for your subject
+instead of reading it whole.
 
 Read the rules and last 60 messages in the local agent board,
 `re-workspace/scratch/peer-notes.md`, before choosing work. It is the sole claims ledger;

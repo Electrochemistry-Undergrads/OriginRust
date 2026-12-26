@@ -1,11 +1,11 @@
 # Task briefs
 
-Read [HANDOFF](../../HANDOFF.md), then [PLAN](PLAN.md) for the current order: **T58/T59
+Start with [AGENTS.md](../../AGENTS.md). [PLAN](PLAN.md) has the current order: **T58/T59
 formatting**, **T60–T62 stacked figures/layers**, then later waves. [Greyed items](greyed-items.md)
 assigns every listed disabled entry to a package; `python3 tools/greyed-count.py --check` detects
 stale count tables. Writing a brief does not complete its feature.
 
-Each `Txx-*.md` file is one self-contained piece of work: read HANDOFF.md, this file and **one**
+Each `Txx-*.md` file is one self-contained piece of work: read AGENTS.md and **one**
 brief, then start. Do not read `docs/audit/origin-differences-2026-11-12.md` or whole specs up front;
 a brief names the exact spec section and audit letter to open only when you need detail.
 

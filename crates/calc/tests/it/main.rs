@@ -19,6 +19,7 @@ mod capability_reference;
 mod changepoint_exact;
 mod colstats_reference;
 mod cox_large;
+mod cox_redundant;
 mod cox_reference;
 mod decompose_reference;
 mod doe_reference;

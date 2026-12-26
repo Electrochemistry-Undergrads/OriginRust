@@ -24,6 +24,6 @@ results (statistics 52, "Covariates close to redundant", with counts before and 
 
 ## Tests
 
-- `crates/calc/tests/cox_redundant.rs`: year, square and cube against centred powers, and start and end in Unix
+- `crates/calc/tests/it/cox_redundant.rs`: year, square and cube against centred powers, and start and end in Unix
   microseconds against start and duration (20 sets each, at both stopping rules); strata at levels far apart; the
   refusal and its advice.

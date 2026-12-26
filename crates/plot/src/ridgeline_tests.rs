@@ -202,7 +202,7 @@ fn single_block_bars_are_the_histogram_bins_scaled_like_the_curve() {
     set(&mut p, g, |r| r.display = RidgeDisplay::SingleBlockBar);
     let l = layer_data(&p, g);
     let r = l.plots[0].ridge.as_ref().unwrap();
-    let f = data::histogram_freq(&col, &Default::default()).unwrap();
+    let f = crate::histogram::histogram_freq(&col, &Default::default()).unwrap();
     assert_eq!(r.bars.len(), f.rows.len());
     assert!(r.grid.is_empty());
     let total: f64 = r.bars.iter().map(|b| b.density * (b.hi - b.lo)).sum();

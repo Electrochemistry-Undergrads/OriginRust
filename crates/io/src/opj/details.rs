@@ -390,7 +390,13 @@ pub(super) fn histogram_bins(a: &WinAnnotation) -> Option<HistogramStyle> {
     let (first, end, begin) = (f64_at(b, 16), f64_at(b, 32), f64_at(b, 40));
     let size = if u8_at(b, BINS_BY_NUMBER_AT) == 1 { (end - begin) / first } else { first };
     let fits = size > 0.0 && end > begin && (end - begin) / size < 1e5 && end.abs() < 1e300 && begin.abs() < 1e300;
-    fits.then_some(HistogramStyle { bin_size: Some(size), begin: Some(begin), end: Some(end), gap_pct: None })
+    fits.then_some(HistogramStyle {
+        bin_size: Some(size),
+        begin: Some(begin),
+        end: Some(end),
+        gap_pct: None,
+        ..Default::default()
+    })
 }
 
 // ----- single points ---------------------------------------------------------------------------

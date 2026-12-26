@@ -1,20 +1,32 @@
 //! Combine resolved worksheet styles with Excel number formats, without changing the sheet.
-use argos_core::cellformat::{FormatIndex, FormatTarget, HAlign, LabelKind, ResolvedStyle, clamp_cell_pt};
+use argos_core::cellformat::{FormatIndex, FormatTarget, HAlign, LabelKind, ResolvedStyle, VAlign, clamp_cell_pt};
 use argos_core::color::Color;
 use argos_core::condformat::{self, CellStyles};
 use argos_core::{ColumnId, Worksheet};
 use rust_xlsxwriter::{Color as XlsxColor, Format, FormatAlign, FormatUnderline};
+use std::collections::HashMap;
 use std::ops::Range;
 
 pub(super) struct Formats<'a> {
     sheet: &'a Worksheet,
     manual: FormatIndex,
     conditional: CellStyles,
+    /// The row spans of each column's manual formats, found once for all columns.
+    spans: HashMap<ColumnId, Vec<(usize, Option<usize>)>>,
 }
 
 impl<'a> Formats<'a> {
     pub(super) fn new(sheet: &'a Worksheet) -> Self {
-        Self { sheet, manual: sheet.format_index(), conditional: condformat::evaluate(sheet, &sheet.cond_formats) }
+        let mut spans: HashMap<ColumnId, Vec<(usize, Option<usize>)>> = HashMap::new();
+        for range in sheet.cell_formats.iter() {
+            if let FormatTarget::Cells { columns, rows } = &range.target {
+                for column in columns {
+                    spans.entry(*column).or_default().push(rows.unwrap_or((0, None)));
+                }
+            }
+        }
+        let conditional = condformat::evaluate(sheet, &sheet.cond_formats);
+        Self { sheet, manual: sheet.format_index(), conditional, spans }
     }
 
     pub(super) fn data_style(&self, column: ColumnId, row: usize) -> ResolvedStyle<'_> {
@@ -37,15 +49,11 @@ impl<'a> Formats<'a> {
             return (limit > 0).then_some(0..limit).into_iter().collect();
         }
         let mut ranges: Vec<_> = self
-            .sheet
-            .cell_formats
-            .iter()
-            .filter_map(|r| {
-                let FormatTarget::Cells { columns, rows } = &r.target else { return None };
-                if !columns.contains(&column) {
-                    return None;
-                }
-                let (first, last) = rows.unwrap_or((0, None));
+            .spans
+            .get(&column)
+            .into_iter()
+            .flatten()
+            .filter_map(|&(first, last)| {
                 let end = last.map_or(limit, |n| n.saturating_add(1).min(limit));
                 (first < end).then_some(first..end)
             })
@@ -126,7 +134,7 @@ impl<'a> Formats<'a> {
             .flat_map(|colors| [colors.text_color, colors.fill])
             .flatten()
             .any(|c| c.a != 0 && c.a != 255);
-        for range in &self.sheet.cell_formats {
+        for range in self.sheet.cell_formats.iter() {
             match &range.target {
                 FormatTarget::Cells { rows: span, .. } => {
                     let (first, last) = span.unwrap_or((0, None));
@@ -201,6 +209,15 @@ fn combine(style: ResolvedStyle<'_>, number: Option<&Format>) -> Format {
     }
     if style.underline {
         format = format.set_underline(FormatUnderline::Single);
+    }
+    if style.strikeout {
+        format = format.set_font_strikethrough();
+    }
+    if let Some(align) = style.v_align {
+        format = format.set_align(match align {
+            VAlign::Top => FormatAlign::Top,
+            VAlign::Middle => FormatAlign::VerticalCenter,
+        });
     }
     if let Some(color) = style.text_color.filter(|c| c.a != 0) {
         format = format.set_font_color(rgb(color));

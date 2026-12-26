@@ -80,7 +80,7 @@ impl RidgeData {
             scale: 0.0,
         };
         if style.display == RidgeDisplay::SingleBlockBar {
-            if let Some(f) = crate::data::histogram_freq(&out.values, hist) {
+            if let Some(f) = crate::histogram::histogram_freq(&out.values, hist) {
                 let n = f.total.max(1) as f64;
                 out.bars = f
                     .rows

@@ -739,6 +739,11 @@ pub struct ReadOptions {
     /// Excel: leave hidden sheets out when --sheets is not given.
     #[arg(long)]
     pub skip_hidden_sheets: bool,
+    /// Excel (.xlsx, .xlsm): read the values only, not the cell formats (fonts, fill colours,
+    /// alignment, wrap text, simple number formats, column widths and row heights). They are read by
+    /// default, as Origin's Import Cell Formats; .xls files give values only.
+    #[arg(long)]
+    pub no_cell_formats: bool,
     /// PDF (File > Import > PDF Tables): the pages to read, for example "1-3,5,8-" (8- runs to the
     /// last page). Default: every page. Re-Import reads the same pages.
     #[arg(long, value_name = "LIST")]
@@ -994,6 +999,45 @@ pub struct StyleArgs {
     /// from it), from 2 to 1000 (default 20).
     #[arg(long, value_name = "N")]
     pub hex_bins: Option<usize>,
+    /// Histograms (-t histogram): what a bar's height stands for: count (default), relative (relative frequency,
+    /// the count divided by the number of values) or density (relative frequency divided by the bin width).
+    #[arg(long, value_name = "count|relative|density")]
+    pub hist_height: Option<String>,
+    /// Histograms: the number of bins (they divide the automatic range, or --hist-begin to --hist-end).
+    #[arg(long, value_name = "N", conflicts_with = "hist_bin_size", allow_hyphen_values = true)]
+    pub hist_bins: Option<u32>,
+    /// Histograms: the size of the bins (on a logarithmic --hist-scale, a step of the logarithm).
+    #[arg(long, value_name = "SIZE", allow_hyphen_values = true)]
+    pub hist_bin_size: Option<f64>,
+    /// Histograms: the start of the first bin.
+    #[arg(long, value_name = "X", allow_hyphen_values = true)]
+    pub hist_begin: Option<f64>,
+    /// Histograms: the end of the last bin.
+    #[arg(long, value_name = "X", allow_hyphen_values = true)]
+    pub hist_end: Option<f64>,
+    /// Histograms: bins equal on a linear (default) or logarithmic scale, which the X axis takes too.
+    #[arg(long, value_name = "linear|log10|log2|ln")]
+    pub hist_scale: Option<String>,
+    /// Histograms: the distribution curve over the bars: normal, lognormal, weibull, exponential, gamma, laplace,
+    /// lorentz, kernel, poisson or binomial; none takes it away. Its parameters are estimated from the values.
+    #[arg(long, value_name = "CURVE")]
+    pub hist_curve: Option<String>,
+    /// The curve's parameters instead of the estimates, in the order of Origin's Distribution tab (for example
+    /// mean,SD of normal, shape,scale of weibull, trials,p of binomial). A second value left out is estimated.
+    #[arg(long, value_delimiter = ',', value_name = "P1[,P2]", allow_hyphen_values = true)]
+    pub hist_params: Vec<f64>,
+    /// --hist-curve kernel: the bandwidth: scott (default), silverman, sd:K (K standard deviations) or a number.
+    #[arg(long, value_name = "RULE", allow_hyphen_values = true)]
+    pub hist_bandwidth: Option<String>,
+    /// --hist-curve kernel: how far the curve reaches past the values, in percent of the bandwidth (default 200).
+    #[arg(long, value_name = "PCT", allow_hyphen_values = true)]
+    pub hist_extend: Option<f64>,
+    /// Fill the area under the histogram's curve.
+    #[arg(long)]
+    pub hist_fill: bool,
+    /// Write the curve's parameters at the top left of the layer.
+    #[arg(long)]
+    pub hist_table: bool,
     /// 2D kernel density (-t kde-2d): the bandwidth method: bivariate (default, the Bivariate Kernel Density
     /// Estimator) or thumb (Rule of Thumb).
     #[arg(long, value_name = "METHOD")]
@@ -2460,6 +2504,63 @@ pub struct PivotArgs {
     /// Column categories the table must have, separated by |, for example "Bikes|Hats".
     #[arg(long, allow_hyphen_values = true)]
     pub extra_columns: Option<String>,
+}
+
+/// The options of `analyze controlchart`.
+#[derive(Debug, Clone, clap::Args)]
+pub struct ControlChartArgs {
+    /// xbar-r, xbar-s, xbar, r, s, i-mr, i, mr, p, laney-p, np, u, laney-u, c, ma, ewma or cusum.
+    #[arg(long, default_value = "xbar-r")]
+    pub chart: String,
+    /// Values per subgroup; for p, laney-p, np, u and laney-u the size of each subgroup.
+    #[arg(long, default_value_t = 1)]
+    pub subgroup: usize,
+    /// The last --y column holds the subgroups: IDs of measurements (consecutive rows with the same ID form a
+    /// subgroup), or the subgroup sizes of an attribute chart.
+    #[arg(long)]
+    pub subgroup_column: bool,
+    /// Historical mean, proportion, rate or count.
+    #[arg(long, allow_negative_numbers = true)]
+    pub mean: Option<f64>,
+    /// Historical standard deviation of the measurements.
+    #[arg(long, allow_negative_numbers = true)]
+    pub sigma: Option<f64>,
+    /// The standard deviation: auto, rbar, sbar or pooled (subgroups); mr, median-mr or mssd (single values).
+    #[arg(long, default_value = "auto")]
+    pub method: String,
+    /// No unbiasing constant c4 in the pooled and S bar deviations.
+    #[arg(long)]
+    pub raw: bool,
+    /// Values in a moving range.
+    #[arg(long, default_value_t = 2)]
+    pub mr_length: usize,
+    /// Points in a moving average (ma).
+    #[arg(long, default_value_t = 3)]
+    pub average_length: usize,
+    /// Weight of the newest point (ewma).
+    #[arg(long, allow_negative_numbers = true, default_value_t = 0.2)]
+    pub weight: f64,
+    /// Target of a CUSUM chart (default: the mean of the data).
+    #[arg(long, allow_negative_numbers = true)]
+    pub target: Option<f64>,
+    /// CUSUM decision interval in standard deviations of a subgroup mean.
+    #[arg(long, allow_negative_numbers = true, default_value_t = 4.0)]
+    pub h: f64,
+    /// CUSUM slack in the same unit.
+    #[arg(long, allow_negative_numbers = true, default_value_t = 0.5)]
+    pub slack: f64,
+    /// CUSUM fast initial response in the same unit.
+    #[arg(long, allow_negative_numbers = true)]
+    pub fir: Option<f64>,
+    /// Restart a CUSUM after a point beyond its limit.
+    #[arg(long)]
+    pub reset: bool,
+    /// Tests for special causes: all, none or numbers with their K, such as "1,2,6=4". 1 beyond K sigma (K also sets
+    /// the limits); 2 K in a row on one side; 3 K rising or falling; 4 K alternating; 5 K of K+1 beyond 2 sigma; 6 K of
+    /// K+1 beyond 1 sigma; 7 K within 1 sigma; 8 K beyond 1 sigma. Ranges and counts have tests 1 to 4, time-weighted
+    /// charts test 1.
+    #[arg(long, default_value = "1")]
+    pub tests: String,
 }
 
 #[derive(Subcommand, Debug)]
@@ -5067,6 +5168,17 @@ pub enum AnalyzeTool {
         subgroup_column: bool,
         #[command(flatten)]
         options: CapabilityArgs,
+        /// Do not make the graphs.
+        #[arg(long)]
+        no_graph: bool,
+    },
+    /// Control chart of each --y column: Xbar-R, Xbar-S, I-MR, P, Laney P', NP, U, Laney U', C, moving average, EWMA
+    /// or CUSUM, with the tests for special causes; the failed points, the points with their limits and a graph.
+    Controlchart {
+        #[command(flatten)]
+        target: TargetArgs,
+        #[command(flatten)]
+        chart: Box<ControlChartArgs>,
         /// Do not make the graphs.
         #[arg(long)]
         no_graph: bool,

@@ -1,4 +1,4 @@
-//! Worksheet cells named in a graph's text labels and tables (T756): Origin's worksheet cell
+//! Worksheet cells named in a graph's text labels and tables (T756) and in a layout page's (T823): Origin's worksheet cell
 //! substitution `%([Book]Sheet,column,row[,format])`, which Edit > Paste Link writes into a graph.
 //!
 //! The label keeps the notation and the value is read when the graph is drawn, so it follows the
@@ -9,7 +9,6 @@
 //! link meant before the edit, and writes the link again when it no longer means that cell, or as `#REF!`
 //! when the cell is gone.
 
-use crate::graph::TextLabel;
 use crate::ids::{ColumnId, WindowId};
 use crate::project::{Project, Window};
 use crate::row_moves::Moves;
@@ -166,20 +165,27 @@ fn as_label_text(value: String) -> String {
     }
 }
 
-fn labels(windows: &[Window]) -> impl Iterator<Item = &TextLabel> {
-    windows
-        .iter()
-        .filter_map(|w| if let Window::Graph(g) = w { Some(g) } else { None })
-        .flat_map(|g| &g.layers)
-        .flat_map(|l| &l.labels)
+/// The texts of the graphs' labels and tables and of the layout pages' (T823).
+fn labels(windows: &[Window]) -> impl Iterator<Item = &String> {
+    windows.iter().flat_map(texts_of)
 }
 
-fn labels_mut(windows: &mut [Window]) -> impl Iterator<Item = &mut TextLabel> {
-    windows
-        .iter_mut()
-        .filter_map(|w| if let Window::Graph(g) = w { Some(g) } else { None })
-        .flat_map(|g| &mut g.layers)
-        .flat_map(|l| &mut l.labels)
+fn texts_of(window: &Window) -> Box<dyn Iterator<Item = &String> + '_> {
+    match window {
+        Window::Graph(g) => Box::new(g.layers.iter().flat_map(|l| &l.labels).map(|l| &l.text)),
+        Window::Layout(l) => Box::new(l.items.iter().filter_map(|i| i.content.text())),
+        _ => Box::new(std::iter::empty()),
+    }
+}
+
+fn labels_mut(windows: &mut [Window]) -> impl Iterator<Item = &mut String> {
+    windows.iter_mut().flat_map(|w| -> Box<dyn Iterator<Item = &mut String> + '_> {
+        match w {
+            Window::Graph(g) => Box::new(g.layers.iter_mut().flat_map(|l| &mut l.labels).map(|l| &mut l.text)),
+            Window::Layout(l) => Box::new(l.items.iter_mut().filter_map(|i| i.content.text_mut())),
+            _ => Box::new(std::iter::empty()),
+        }
+    })
 }
 
 impl Project {
@@ -257,11 +263,11 @@ impl Project {
     /// After an edit of `before` that moved rows by `moves`: the links of the graphs' labels name the same cells
     /// as before it, or `#REF!` when their cell is gone. A label whose text the edit itself wrote stays.
     pub(crate) fn follow_label_links(&mut self, before: &Project, moves: &Moves) {
-        let linked = |l: &&TextLabel| l.text.contains("%(") && !links(&l.text).is_empty();
+        let linked = |l: &&String| l.contains("%(") && !links(l).is_empty();
         if !labels(&self.windows).any(|l| linked(&l)) || (moves.is_empty() && self.same_names(before)) {
             return;
         }
-        let known: HashSet<&str> = labels(&before.windows).filter(linked).map(|l| l.text.as_str()).collect();
+        let known: HashSet<&str> = labels(&before.windows).filter(linked).map(String::as_str).collect();
         // A table can name the same cell, and a big one the same column, many times.
         let mut done: HashMap<String, Option<String>> = HashMap::new();
         let mut new_texts: HashMap<String, String> = HashMap::new();
@@ -280,8 +286,8 @@ impl Project {
         }
         if !new_texts.is_empty() {
             for label in labels_mut(&mut self.windows) {
-                if let Some(new) = new_texts.get(&label.text) {
-                    label.text.clone_from(new);
+                if let Some(new) = new_texts.get(label) {
+                    label.clone_from(new);
                 }
             }
         }
@@ -328,9 +334,9 @@ impl Project {
     /// What the labels of this project's graphs link to, by the text of the link (File > Append).
     pub(crate) fn label_link_columns(&self) -> HashMap<String, ColumnId> {
         let mut found = HashMap::new();
-        for label in labels(&self.windows).filter(|l| l.text.contains("%(")) {
-            for (range, _) in links(&label.text) {
-                let text = &label.text[range];
+        for label in labels(&self.windows).filter(|l| l.contains("%(")) {
+            for (range, _) in links(label) {
+                let text = &label[range];
                 if let Some(c) = self.cell_reference(text) {
                     found.insert(text.to_string(), c.id);
                 }
@@ -344,7 +350,7 @@ impl Project {
     pub(crate) fn adopt_label_links(&mut self, first: usize, columns: &HashMap<String, ColumnId>) {
         let texts: Vec<Option<String>> = labels(&self.windows[first..])
             .map(|label| {
-                rewritten(&label.text, &mut |typed, link| {
+                rewritten(label, &mut |typed, link| {
                     let new = columns
                         .get(typed)
                         .and_then(|c| self.link_to(*c, &link.row, link.format.as_deref(), Some(link)));
@@ -354,7 +360,7 @@ impl Project {
             .collect();
         for (label, text) in labels_mut(&mut self.windows[first..]).zip(texts) {
             if let Some(text) = text {
-                label.text = text;
+                *label = text;
             }
         }
     }
@@ -379,15 +385,13 @@ impl Project {
         new.map_or(Cow::Borrowed(text), Cow::Owned)
     }
 
-    /// The workbooks whose cells graph `id`'s labels and tables name, in project order.
+    /// The workbooks whose cells the texts and tables of graph or layout page `id` name, in project order.
     pub fn label_linked_books(&self, id: WindowId) -> Vec<WindowId> {
-        let Some(g) = self.graph(id) else { return Vec::new() };
+        let Some(window) = self.window(id) else { return Vec::new() };
         let mut named: HashSet<WindowId> = HashSet::new();
-        for label in g.layers.iter().flat_map(|l| &l.labels).filter(|l| l.text.contains("%(")) {
-            for (range, _) in links(&label.text) {
-                named.extend(
-                    self.cell_reference(&label.text[range]).and_then(|c| self.locate(c.id)).map(|(b, ..)| b.id),
-                );
+        for text in texts_of(window).filter(|t| t.contains("%(")) {
+            for (range, _) in links(text) {
+                named.extend(self.cell_reference(&text[range]).and_then(|c| self.locate(c.id)).map(|(b, ..)| b.id));
             }
         }
         self.workbooks().filter(|b| named.contains(&b.id)).map(|b| b.id).collect()
@@ -398,7 +402,7 @@ impl Project {
 mod tests {
     use super::*;
     use crate::column::{ColumnData, Designation};
-    use crate::graph::Font;
+    use crate::graph::{Font, TextLabel};
     use crate::history::Document;
     use crate::template::Template;
     use crate::worksheet::Worksheet;
@@ -869,5 +873,31 @@ mod tests {
             let link = s.d.project().label_link(t, 0).unwrap();
             assert_eq!(s.d.project().resolve_label_links(&link, false), shown);
         }
+    }
+
+    /// T823: a layout page's texts and tables follow the cells they name, as a graph's do.
+    #[test]
+    fn the_links_of_a_layout_page_follow_their_cells() {
+        use crate::layout_page::LayoutContent;
+        let (mut p, book, _, [_, y, _]) = sample();
+        let id = p.add_layout();
+        let link = |row| p.label_link(y, row).unwrap();
+        let table = format!("{}\t{}", link(0), link(1));
+        let text = link(1);
+        let page = p.layout_mut(id).unwrap();
+        page.add_at(LayoutContent::Table { text: table, size: 12 }, (0.1, 0.1, 0.2, 0.1));
+        page.add_at(LayoutContent::Text { text, size: 22 }, (0.1, 0.5, 0.2, 0.1));
+        let mut d = Document::new(p);
+        let shown = |d: &Document, i: usize, table| {
+            let text = d.project().layout(id).unwrap().items[i].content.text().unwrap();
+            d.project().resolve_label_links(text, table).into_owned()
+        };
+        assert_eq!((shown(&d, 0, true).as_str(), shown(&d, 1, false).as_str()), ("10.25\t20.5", "20.5"));
+        assert_eq!(d.project().label_linked_books(id), [book]);
+        d.apply("Rename", |p| p.rename_window(book, "Other").unwrap());
+        assert_eq!((shown(&d, 0, true).as_str(), shown(&d, 1, false).as_str()), ("10.25\t20.5", "20.5"));
+        assert!(d.project().layout(id).unwrap().items[1].content.text().unwrap().contains("[Other]"));
+        d.apply("Delete", |p| delete_columns(p, &[y]));
+        assert_eq!(shown(&d, 1, false), "#REF!");
     }
 }

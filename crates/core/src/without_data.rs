@@ -33,7 +33,7 @@ impl Project {
                 sheet.filter = None;
                 sheet.cond_formats.clear();
                 sheet.notes.clear();
-                sheet.cell_formats.clear();
+                sheet.cell_formats = Default::default();
                 sheet.comparison_source = None;
                 for c in &mut sheet.columns {
                     c.data = match &c.data {

@@ -289,6 +289,8 @@ pub struct GraphUi {
     scale_drag: Option<ScaleDrag>,
     /// The layer selected to be moved or resized, and that drag (T752).
     pub layer_drag: crate::layer_drag::State,
+    /// View > Actively Update Plots off (T816): whether this window's picture waits.
+    pub wait: crate::plot_hold::State,
 }
 
 /// An object being drawn: its first point as fractions of the frame of `layer`, and the pointer
@@ -746,6 +748,12 @@ impl GraphUi {
         self.frame.map(|(window, _)| graph_zoom::content(window).center())
     }
 
+    /// The picture shown and the document revision it was drawn at.
+    #[cfg(test)]
+    pub fn picture(&self) -> Option<(egui::TextureId, u64)> {
+        self.texture.as_ref().map(|t| (t.texture.id(), t.revision))
+    }
+
     /// The screen point of a page point (points from the page's top left) in the last frame.
     #[cfg(test)]
     pub fn page_point(&self, x: f64, y: f64) -> Option<Pos2> {
@@ -896,7 +904,14 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         .texture
         .as_ref()
         .is_none_or(|t| t.revision != doc.revision() || t.scale_key != scale_key || t.view_key != view_key);
-    if stale {
+    // Actively Update Plots off (T816): a window that is not active may keep a picture of older data. A new
+    // size, zoom or view mode draws it again, from the current data.
+    let forced = std::mem::take(&mut state.wait.redraw);
+    let held = stale
+        && !forced
+        && state.texture.as_ref().is_some_and(|t| t.scale_key == scale_key && t.view_key == view_key)
+        && state.wait.keeps(doc, graph_id);
+    if stale && !held {
         let scale = f64::from(scale_key) / 50.0;
         let stretched = mode.fills_window().then(|| view_modes::resized(doc.project(), graph_id, page_size));
         let project = stretched.as_ref().unwrap_or(doc.project());
@@ -914,6 +929,8 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
                 state.texture =
                     Some(GraphTexture { revision: doc.revision(), scale_key, texture, geometry, scene, view_key });
                 state.error = None;
+                // From the project itself, not the stretched copy of Window and Draft View.
+                state.wait.drawn(doc.project(), graph_id);
             }
             Err(e) => state.error = Some(e.to_string()),
         }
@@ -926,7 +943,8 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
     if let Some(t) = &state.texture {
         let uv = Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
         painter.image(t.texture.id(), image_rect, uv, Color32::WHITE);
-        if graph.page.style.active_layer_indicator
+        if !held
+            && graph.page.style.active_layer_indicator
             && let Some(geometry) = t.geometry.get(state.active_layer)
         {
             view_modes::draw_active_axes(
@@ -949,6 +967,11 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
             egui::FontId::proportional(14.0),
             Color32::DARK_RED,
         );
+    }
+    // A waiting picture is old: nothing is read from it, selected on it or dragged on it.
+    if held {
+        crate::plot_hold::mark_waiting(ui, rect);
+        return;
     }
     let Some(t) = &state.texture else {
         return;
@@ -2183,6 +2206,7 @@ fn graph_context(graph_id: WindowId, layer: usize, tool: GraphTool) -> MenuConte
         layer,
         tool,
         curve: None,
+        layout: menus::LayoutMenu::default(),
         graph_pick: None,
         graph_paste: false,
         link_cells: false,
@@ -2207,6 +2231,7 @@ fn graph_context(graph_id: WindowId, layer: usize, tool: GraphTool) -> MenuConte
         show_frame: None,
         show_data_info: false,
         lock_position: Default::default(),
+        active_plots: true,
         page_breaks: false,
         activate_by_icon_only: false,
         icon_double_click_plot_setup: false,

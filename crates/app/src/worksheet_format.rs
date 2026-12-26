@@ -118,7 +118,7 @@ fn visit<'a>(
             let (first, last) = rows.map_or((0, usize::MAX), |(a, b)| (a, b.unwrap_or(usize::MAX)));
             for &column in columns {
                 let mut starts = vec![first];
-                for range in &sheet.cell_formats {
+                for range in sheet.cell_formats.iter() {
                     let FormatTarget::Cells { columns, rows } = &range.target else { continue };
                     if !columns.contains(&column) {
                         continue;

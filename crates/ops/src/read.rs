@@ -137,6 +137,8 @@ pub struct ReadSettings {
     pub hidden_sheets: bool,
     /// Excel: leave hidden sheets out when `sheets` is empty and `hidden_sheets` is off.
     pub skip_hidden_sheets: bool,
+    /// Excel: leave the cell formats of an `.xlsx` file out (Import Cell Formats off).
+    pub no_cell_formats: bool,
     /// PDF: the pages to read, as a list such as "1-3, 5, 8-" (empty: every page) (T601).
     pub pages: String,
     /// The text options without a flag (only a saved theme sets them).
@@ -200,6 +202,7 @@ impl Default for ReadSettings {
             sheets: Vec::new(),
             hidden_sheets: false,
             skip_hidden_sheets: false,
+            no_cell_formats: false,
             pages: String::new(),
             text_no_flag: NoFlagOptions::default(),
             excel_no_flag: NoFlagOptions::default(),
@@ -356,6 +359,7 @@ impl ReadSettings {
         let mut o = ExcelOptions {
             sheets: r.sheets.iter().map(|s| SheetRef::parse(s)).collect(),
             include_hidden: r.hidden_sheets || !r.skip_hidden_sheets,
+            cell_formats: !r.no_cell_formats,
             ..ExcelOptions::default()
         };
         let extra = r.excel_no_flag;

@@ -1455,7 +1455,8 @@ maximum width for filled cells and -1 for automatic row height.
 [Origin Worksheet Properties Miscellaneous tab](https://docs.originlab.com/origin-help/wksproperties-dialog-misc-tab/)
 
 Argos measures the displayed text and its cell font. A whole-sheet resize
-also accounts for visible headings and labels when sizing columns. Width
+also accounts for visible headings and labels when sizing columns. Only a cell
+with Wrap Text counts more than one line of its text. Width
 bounds use worksheet characters and height bounds use lines. The action
 sets the touched column widths and body row heights in one Undo step.
 With Resize Selection only selected, a cell block supplies the content
@@ -1534,10 +1535,12 @@ Argos knowingly differs. Wrapped, floating and rich cells were not measured; all
   fonts and proportions (printed sheets 9 pt in columns of 50.25 pt, graphing.md 19.8; pictures 8 pt in
   50 pt; layout pages 9 pt in 50.4 pt), so a line can hold a word more or less.
 - **Row height.** A printed row is as high as before: 12 pt, more for larger type in Format Cells, or 0.75 pt for
-  each pixel of a height set for the row, which Resize Cells to Fit Content does. Neither the switches nor
+  each pixel of a height set for the row, by Resize Cells to Fit Content or the mouse (T819). Neither the switches nor
   `\pN()` markup make it higher. The text shows as many whole lines as that takes, centred in height, and at
   least one; type larger than the row is clipped to the cell, as in the grid. A fraction (`\fr()`) is up to 1 pt
-  higher than a row of the usual height; it starts at the cell's top edge and is not clipped.
+  higher than a row of the usual height; it starts at the cell's top edge and is not clipped. Since T819 text
+  without a switch (and on a layout page the row number) is clipped too in a row with a low height of its own; it was
+  left out.
 - **What does not show is marked** with "…", in cells with and without a switch and in labels (on a layout
   page also in column heads, label-row names and row numbers). A number of a column of the usual width is cut like that, too:
   1.23456E-10 never prints as "1.23456E-1". Where not even the mark fits it is clipped to its cell. The grid
@@ -2476,3 +2479,40 @@ show the progress, Stop (enabled only then) ends the search after the file in ha
 stops it too; Find All is disabled while a search runs. After Open, once the project has opened (also after the
 question about unsaved changes), the same search runs on it and Argos goes to its first hit as Find in Project's
 hit list does (T449); the status line gives the number of hits and the first one.
+
+### Actively Update Plots (T816, 2026-12-23, not measured)
+
+View > Actively Update Plots of a workbook window is a tick, on by default. Nothing below was measured in
+Origin.
+
+**Documented by OriginLab** (web search extracts; the pages could not be fetched here): by default a changed
+value in a worksheet or matrix updates its plot without the graph window being activated again; unticking
+View: Actively Update Plots turns this off, and the saved project keeps the setting
+(https://docs.originlab.com/quick-help/turn-off-update-plot/). The tick has been the default since 9.2
+(release note ORG-5705). F5 refreshes a graph window (Origin's hotkey page). The item is there with a
+worksheet active (a reply of OriginLab staff in its forum). The ticked item was also seen in Origin 2016
+(section on the workbook View menu above). That activating a graph redraws it is inferred from the first
+page, not measured.
+
+**Argos's choices.** Off means only that the picture in a graph window that is not active may wait. Data,
+axes, results, exports, prints, copies, saved files, layout pages, graphs in cells, graph sheets, Notes
+pictures and Full Screen are always current. (Whether Origin exports a graph as last drawn is not known.)
+
+- A waiting picture carries a yellow strip over its top: "The data has changed since this was drawn. Click
+  to update." Nothing on it can be read, selected or dragged. The whole picture is also washed pale yellow:
+  another window can lie over the strip and hide its words, and what still shows is then marked by the colour.
+- It is drawn again when the window is activated in any way (the press that activates it already starts on
+  the new picture), on F5 (every graph window), when the tick is set again, when its size, zoom or view
+  mode changes, and when anything else about the graph changes (axes, labels, a long name, the mask
+  colour). Only the data it was drawn from holds it: the plotted columns with their masks and data ranges,
+  their sheets' filters, a matrix, and the values that labels link to. Once held, it stays held with the
+  note until one of the events above, or until the data is back at the drawn values (Undo).
+- The tick is per project, one undo step, saved in the project (`plots_wait`; no key while on). Turning it
+  off says in the status bar: "Graph windows wait until they are activated or F5 is pressed. Exports and
+  prints always use the current data."
+- The status bar keeps "AU : ON" (recalculation is not touched); its tooltip says that graph windows that
+  are not active may wait.
+- The `.opj` writer does not store it and warns (where Origin stores it is not known); an `.opj` that is
+  read has the tick on.
+- The item is in the workbook's View menu only; matrix windows do not have it (documented only for a
+  worksheet). No shortcut.

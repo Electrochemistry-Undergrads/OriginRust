@@ -204,3 +204,24 @@ fn an_xlsx_export_never_replaces_a_file_that_is_not_a_workbook() {
         assert!(o.status.success(), "{}", text(&o.stderr));
     }
 }
+
+#[test]
+fn cell_formats_are_read_unless_switched_off() {
+    use argos_core::cellformat::{CellFormat, FormatTarget};
+    let dir = scratch("formats");
+    let file = dir.join("styled.xlsx");
+    let mut sheet = argos_core::Worksheet::new("Styled");
+    let id = argos_core::ColumnId(1);
+    let data = argos_core::ColumnData::numeric(vec![1.0, 2.0]);
+    sheet.columns.push(argos_core::Column::new(id, "A", argos_core::Designation::X, data));
+    let bold = CellFormat { bold: Some(true), ..Default::default() };
+    sheet.apply_cell_format(FormatTarget::whole_columns(vec![id]), bold);
+    argos_io::excel::write_xlsx(&[&sheet], &file, &Default::default()).unwrap();
+    let formats = |p: &Project| p.workbooks().next().unwrap().sheets[0].cell_formats.len();
+    let (ok, err, p) = import(&dir, &file, &[]);
+    assert!(ok, "{err}");
+    assert_eq!(formats(&p), 1);
+    let (ok, err, p) = import(&dir, &file, &["--no-cell-formats"]);
+    assert!(ok, "{err}");
+    assert_eq!(formats(&p), 0);
+}

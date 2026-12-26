@@ -285,6 +285,7 @@ impl FdfFunction {
             init: None,
             x2_name: self.independent.get(1).cloned(),
             init2: None,
+            starts: None,
         })
     }
 }

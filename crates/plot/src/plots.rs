@@ -188,7 +188,7 @@ pub(crate) fn draw_plot(
         crate::hexbin::draw_hexbin(out, pd, geom);
     } else if plot.kind.is_bar() {
         draw_columns(out, pd, geom);
-        draw_distribution_curve(out, pd, geom);
+        crate::histogram::draw_curve(out, pd, geom);
     }
     if pd.err.is_some() || pd.xerr.is_some() {
         draw_error_bars(out, pd, geom);
@@ -1001,7 +1001,7 @@ fn draw_segments(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry, n: us
 }
 
 /// Writes one piece as path data.
-fn polyline_path(d: &mut String, pts: &[(f64, f64)], connect: Connect) {
+pub(crate) fn polyline_path(d: &mut String, pts: &[(f64, f64)], connect: Connect) {
     let (x0, y0) = pts[0];
     move_to(d, x0, y0);
     match connect {
@@ -1255,6 +1255,12 @@ fn draw_columns(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
         let (cat, top) = (pd.cat_at(i), pd.val_at(i));
         let base = pd.base_at(i).unwrap_or(default_base);
         let (left, right) = match decades {
+            _ if pd.hist_edges.is_some() => {
+                // Logarithmic bins: the gap and the place in the group are shares of each bin's own width.
+                let (a, b) = pd.hist_edges.as_ref().and_then(|e| e.get(i)).copied().unwrap_or((cat, cat));
+                let at = |v: f64| pd.display_x(a * (b / a).powf(0.5 + v / slot.spacing));
+                (at(slot.left), at(slot.left + slot.width))
+            }
             Some(per_slot) => {
                 let at = |v: f64| 10f64.powf(cat.log10() + 2.0 * v / slot.spacing * per_slot);
                 (at(slot.left), at(slot.left + slot.width))
@@ -1282,22 +1288,6 @@ fn draw_columns(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
             fill_rect(out, rect, pd.point_color(i).unwrap_or(plot.symbol.color), &style, stroke);
         }
     }
-}
-
-/// The fitted distribution over the bars of a histogram, in the line style of the plot.
-fn draw_distribution_curve(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
-    let Some(curve) = &pd.distribution else { return };
-    let points: Vec<(f64, f64)> =
-        curve.iter().filter_map(|&(x, y)| geom.checked_data_to_page(pd.display_x(x), pd.display_y(y))).collect();
-    if points.len() < 2 {
-        return;
-    }
-    let mut d = String::new();
-    polyline_path(&mut d, &points, Connect::Straight);
-    let look = pd.plot.decor.distribution_curve.as_ref();
-    let color = look.and_then(|c| c.color).unwrap_or(pd.plot.line.color);
-    let width = look.and_then(|c| c.width_pt).unwrap_or(pd.plot.line.width_pt);
-    out.push(Item::Path { d, fill: None, stroke: Some(Stroke::solid(color, width.max(0.5))) });
 }
 
 /// Origin's pie: a pie of 70 % of the frame height, a little left of the middle, slices clockwise

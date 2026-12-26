@@ -59,6 +59,10 @@ pub(super) struct Look {
     pub bases: Vec<(usize, usize)>,
     /// The graph is made of these instead, one panel each; only its title is used beside them (T776).
     pub panels: Vec<XyGraph>,
+    /// The panels above one another instead of two in a row (the paired control charts).
+    pub stacked: bool,
+    /// What a control chart draws beside its plots (T792).
+    pub control: Option<Box<super::controlchart::ControlLook>>,
     /// The long name of the graph window (Origin: "Scree Plot", "Loading Plot", "Biplot", "Scores Plot").
     pub title: Option<String>,
     /// Draw no legend (Origin's principal component graphs have none).
@@ -101,6 +105,9 @@ impl XyGraph {
         }
         for (_, c, _) in &mut self.look.labels {
             *c += by;
+        }
+        if let Some(c) = &mut self.look.control {
+            c.shift(by);
         }
         self.look.panels.iter_mut().for_each(|g| g.shift(by));
     }

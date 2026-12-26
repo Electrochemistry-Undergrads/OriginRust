@@ -115,6 +115,21 @@ fn scene_of(ops: &[PrintOp], size: (f64, f64), offset: (f64, f64), m: &dyn TextM
                     crate::scene::line_to(&mut d, x0 + w + dx, ly);
                     drawn.push(Item::Path { d, fill: None, stroke: Some(Stroke::solid(color, thick)) });
                 }
+                if fmt.strikeout {
+                    let w = m.width(&text, &font, *size);
+                    let x0 = match align {
+                        Align::Left => *x,
+                        Align::Center => x - w / 2.0,
+                        Align::Right => x - w,
+                    };
+                    let metrics = m.strikeout_metrics(&font);
+                    let ly = y + dy + metrics.center * size;
+                    let mut d = String::new();
+                    crate::scene::move_to(&mut d, x0 + dx, ly);
+                    crate::scene::line_to(&mut d, x0 + w + dx, ly);
+                    let stroke = Stroke::solid(color, metrics.thickness * size);
+                    drawn.push(Item::Path { d, fill: None, stroke: Some(stroke) });
+                }
                 let too_narrow = text == CUT && m.width(&text, &font, *size) > *max_w;
                 drawn.push(Item::Text(TextItem {
                     x: x + dx,
@@ -348,6 +363,8 @@ fn sheet_image_scene(sheet: &Worksheet, selection: Option<&SheetImageSelection>)
                 h = h.max(y - dy + size * 0.4);
                 ops.push(PrintOp::Text { x: x - dx, y: y - dy, max_w, pad, text, align, bold, size, fmt });
             }
+            // The number of a row lower than its type.
+            PrintOp::CellText { x, .. } if x < dx => {}
             // The picture holds the whole cell, so that none of its lines is lost at the lower edge.
             PrintOp::CellText { x, y, w, h: ch, pad, text, align, bold, size, fmt, rich, wrap } => {
                 h = h.max(y + ch - dy);
@@ -684,6 +701,8 @@ mod tests {
                 read_only: None,
                 ellipsis: None,
                 number: None,
+                strikeout: None,
+                v_align: None,
             },
         );
         ws

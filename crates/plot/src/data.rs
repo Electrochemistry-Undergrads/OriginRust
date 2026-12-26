@@ -3,7 +3,6 @@
 use crate::{Rect, stack};
 use argos_core::box_form::BoxForm;
 use argos_core::datetime::DatePattern;
-use argos_core::distribution_look::{DistributionCurve, HistogramCurve};
 use argos_core::format::NumberFormat;
 use argos_core::graph::{
     Axis, BarSpacing, Coords, ErrorDirection, Frame, LabelForm, Layer, Page, Plot, PlotKind, ScaleKind, StatPlot,
@@ -148,6 +147,10 @@ pub(crate) struct PlotData<'a> {
     pub surface: Option<crate::space3d::SurfaceData>,
     /// The points of the distribution curve of a histogram (T746); `None` without one.
     pub distribution: Option<Vec<(f64, f64)>>,
+    /// The parameters of that curve, for the parameter table.
+    pub curve_note: Option<String>,
+    /// Both ends of every bar of a histogram with logarithmic bins (T806), which are not equally wide.
+    pub hist_edges: Option<Vec<(f64, f64)>>,
 }
 
 /// How one curve of a colour mapped waterfall is coloured: `lo` and `hi` are the ends of the colour scale (over
@@ -381,19 +384,7 @@ fn stat_data(project: &Project, pd: &mut PlotData, slot: usize) -> bool {
         StatPlot::HistogramCumulative => {
             // One cumulative percentage at each bin centre, as in Origin's probability layer.
             let values = pd.visible_values();
-            let Some(f) = histogram_freq(&values, &pd.plot.hist) else { return false };
-            let rows = f.rows.iter().filter(|r| r.end.is_finite());
-            let total: usize = rows.clone().map(|r| r.count).sum();
-            if total == 0 {
-                return false;
-            }
-            let xs: Vec<f64> = rows.clone().map(|r| r.center).collect();
-            let ys = rows
-                .scan(0usize, |sum, r| {
-                    *sum += r.count;
-                    Some(100.0 * *sum as f64 / total as f64)
-                })
-                .collect();
+            let Some((xs, ys)) = crate::histogram::cumulative(&values, &pd.plot.hist) else { return false };
             pd.end = xs.len();
             pd.x = Some(Cow::Owned(xs));
             pd.y = Cow::Owned(ys);
@@ -436,57 +427,6 @@ fn stat_data(project: &Project, pd: &mut PlotData, slot: usize) -> bool {
 
 fn ix_error(plot: &Plot) -> argos_core::graph::IndexedError {
     plot.indexed.as_ref().map_or(argos_core::graph::IndexedError::None, |i| i.error)
-}
-
-/// The bins of a histogram plot as the points of a column plot: bin centres and counts. `None`
-/// without numbers or with a bin size that cannot be used.
-fn histogram_points(values: &[f64], style: &argos_core::graph::HistogramStyle) -> Option<(Vec<f64>, Vec<f64>)> {
-    let f = histogram_freq(values, style)?;
-    Some((f.rows.iter().map(|r| r.center).collect(), f.rows.iter().map(|r| r.count as f64).collect()))
-}
-
-/// The curve of a distribution fitted to `values`, as counts: its density times the number of values and the bin size,
-/// from the start of the first bin to the end of the last one. `None` when the distribution does not fit the values.
-fn distribution_points(
-    curve: &HistogramCurve,
-    values: &[f64],
-    style: &argos_core::graph::HistogramStyle,
-) -> Option<Vec<(f64, f64)>> {
-    use argos_calc::distfit::{Family, estimate, log_likelihood};
-    const STEPS: usize = 200;
-    let family = match curve.curve {
-        DistributionCurve::Normal => Family::Normal,
-        DistributionCurve::Lognormal => Family::Lognormal,
-    };
-    let values: Vec<f64> = values.iter().copied().filter(|v| v.is_finite()).collect();
-    let params = estimate(family, &values).ok()?;
-    let bins = histogram_freq(&values, style)?;
-    let width = bins.bin_size * bins.rows.len() as f64;
-    let automatic = argos_core::graph::HistogramStyle { bin_size: None, ..*style };
-    let counted = if curve.automatic_bin_size { histogram_freq(&values, &automatic)?.bin_size } else { bins.bin_size };
-    let area = values.len() as f64 * counted;
-    let density = |x: f64| {
-        let d = log_likelihood(family, &params, &[x]).exp();
-        if d.is_finite() { d } else { 0.0 }
-    };
-    let x = |i: usize| bins.bin_start + width * i as f64 / STEPS as f64;
-    Some((0..=STEPS).map(|i| (x(i), density(x(i)) * area)).collect())
-}
-
-/// The bins of a histogram plot (also those of a ridgeline's block bars).
-pub(crate) fn histogram_freq(
-    values: &[f64],
-    style: &argos_core::graph::HistogramStyle,
-) -> Option<argos_calc::freq::Freq> {
-    use argos_calc::freq::{BinSize, FreqOptions, freq_counts};
-    let opts = FreqOptions {
-        min: style.begin,
-        max: style.end,
-        size: style.bin_size.map_or(BinSize::Auto, BinSize::Width),
-        below: false,
-        above: false,
-    };
-    freq_counts(values, &opts)
 }
 
 impl PlotData<'_> {
@@ -859,6 +799,8 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
             ribbon: None,
             surface: None,
             distribution: None,
+            curve_note: None,
+            hist_edges: None,
             label_format: project.column(plot.y).map_or_else(Default::default, |c| c.format),
             label_texts: match plot.decor.labels.form {
                 LabelForm::Column { column } if plot.decor.labels.enable => project.column(column).map(cell_texts),
@@ -883,15 +825,20 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
             PlotKind::Histogram => {
                 // The plot shows the counts of the bins of its Y values: one point per bin.
                 let values = pd.visible_values();
-                let Some((centres, counts)) = histogram_points(&values, &plot.hist) else { continue };
-                pd.distribution =
-                    plot.decor.distribution_curve.as_ref().and_then(|c| distribution_points(c, &values, &plot.hist));
+                let Some(bars) = crate::histogram::bars(&values, &plot.hist) else { continue };
+                if let Some(look) = &plot.decor.distribution_curve
+                    && let Some(curve) = crate::histogram::curve(look, &values, &plot.hist)
+                {
+                    pd.distribution = Some(curve.points);
+                    pd.curve_note = Some(curve.parameters);
+                }
+                pd.hist_edges = bars.edges;
                 pd.hist_raw =
                     Some(pd.rows().filter(|r| !pd.mask.is_some_and(|m| m.contains(r))).map(|r| pd.y[r]).collect());
                 pd.start = 0;
-                pd.end = counts.len();
-                pd.x = Some(Cow::Owned(centres));
-                pd.y = Cow::Owned(counts);
+                pd.end = bars.y.len();
+                pd.x = Some(Cow::Owned(bars.x));
+                pd.y = Cow::Owned(bars.y);
                 pd.mask = None;
                 pd.filters.clear();
                 pd.err = None;
@@ -1527,6 +1474,14 @@ fn range_of(pds: &[&PlotData<'_>], dim: Dim, scale: ScaleKind, skip_zeros: bool)
                 crate::box_plot::extent(b, &pd.plot.decor.boxes).for_each(|v| add(pd.display_y(v)));
             }
             continue;
+        }
+        if dim == Dim::X
+            && let Some(edges) = &pd.hist_edges
+        {
+            edges.iter().for_each(|&(a, b)| {
+                add(pd.display_x(a));
+                add(pd.display_x(b));
+            });
         }
         let dir = pd.plot.error.direction;
         let transposed = pd.transposed();

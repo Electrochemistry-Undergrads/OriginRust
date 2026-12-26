@@ -46,6 +46,7 @@ mod graph_view;
 mod graph_zoom;
 mod grid;
 mod layer_drag;
+mod layout_clip;
 mod layout_view;
 #[cfg(target_os = "linux")]
 mod linuxclip;
@@ -60,6 +61,7 @@ mod obj_align;
 mod object_format;
 mod page_snap;
 mod panels;
+mod plot_hold;
 mod project_find;
 mod reader;
 mod recent;

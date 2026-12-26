@@ -21,6 +21,8 @@ thread_local! {
 }
 
 pub fn set(cells: Option<Cells>) {
+    // A graph page copied before is no longer the copy (T823).
+    crate::layout_clip::set_page(None);
     CELLS.with(|c| *c.borrow_mut() = cells.filter(|(columns, rows)| !columns.is_empty() && !rows.is_empty()));
 }
 
@@ -44,6 +46,26 @@ pub fn single(project: &Project) -> Option<String> {
     }
 }
 
+/// The copied cells as links, a row of cells per row, with rows and columns swapped for `transpose`.
+pub fn links(project: &Project, transpose: bool) -> Result<Vec<Vec<String>>, String> {
+    let (columns, rows) = get().ok_or("Copy worksheet cells first")?;
+    let count = columns.len() * rows.len();
+    if count > MAX_CELLS {
+        return Err(format!("{count} cells are too many for a table on a page; copy at most {MAX_CELLS}"));
+    }
+    let mut cells: Vec<Vec<String>> = Vec::with_capacity(rows.len());
+    for row in rows {
+        let line: Option<Vec<String>> = columns.iter().map(|c| project.label_link(*c, row)).collect();
+        cells.push(line.ok_or(GONE)?);
+    }
+    Ok(if transpose { argos_core::clipboard::transpose_table(cells) } else { cells })
+}
+
+/// Whether a text linked to one cell would show nothing: it could be neither seen nor clicked.
+pub fn shows_nothing(project: &Project, link: &str) -> bool {
+    project.resolve_label_links(link, false).trim().is_empty()
+}
+
 /// What Paste Link puts at page point `page` of `layer`: a text label linked to the one copied cell, or
 /// a table linked to the copied block, with rows and columns swapped for `transpose`.
 pub fn label(
@@ -53,23 +75,10 @@ pub fn label(
     page: (f64, f64),
     transpose: bool,
 ) -> Result<TextLabel, String> {
-    let (columns, rows) = get().ok_or("Copy worksheet cells first")?;
-    let count = columns.len() * rows.len();
-    if count > MAX_CELLS {
-        return Err(format!("{count} cells are too many for a table on a graph; copy at most {MAX_CELLS}"));
-    }
-    let mut cells: Vec<Vec<String>> = Vec::with_capacity(rows.len());
-    for row in rows {
-        let line: Option<Vec<String>> = columns.iter().map(|c| project.label_link(*c, row)).collect();
-        cells.push(line.ok_or(GONE)?);
-    }
-    if transpose {
-        cells = argos_core::clipboard::transpose_table(cells);
-    }
+    let cells = links(project, transpose)?;
     let font = graph.layers.get(layer).ok_or("The layer is gone")?.new_label_font();
     let label = match cells.as_slice() {
-        // A text without a letter on it could be neither seen nor clicked.
-        [row] if row.len() == 1 && project.resolve_label_links(&row[0], false).trim().is_empty() => {
+        [row] if row.len() == 1 && shows_nothing(project, &row[0]) => {
             return Err("The copied cell is empty: a text linked to it could not be seen on the graph".into());
         }
         [row] if row.len() == 1 => TextLabel::new(row[0].clone(), 0.0, 0.0, font),

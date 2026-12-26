@@ -101,7 +101,7 @@ fn bars_on_a_logarithmic_axis_are_equally_wide() {
 fn histogram_bars_can_have_a_gap() {
     let (mut p, g, _) = graph(Template::Histogram, &[&[1.0, 1.2, 2.1, 2.2, 2.3, 3.4]]);
     layer(&mut p, g).plots[0].hist =
-        HistogramStyle { bin_size: Some(1.0), begin: Some(1.0), end: Some(4.0), gap_pct: None };
+        HistogramStyle { bin_size: Some(1.0), begin: Some(1.0), end: Some(4.0), gap_pct: None, ..Default::default() };
     let bars = |p: &Project| {
         let bar = |i: &Item| if let Item::Rect { rect, .. } = i { Some(*rect) } else { None };
         drawn(p, g).iter().filter_map(bar).collect::<Vec<_>>()
@@ -462,7 +462,8 @@ fn the_curve_over_a_histogram_counts_like_its_bars() {
     let values: Vec<f64> = (1..=200).map(|i| 50.0 + 10.0 * (i as f64 * 0.7).sin() + (i % 7) as f64).collect();
     let (mut p, g, _) = graph(Template::Histogram, &[&values]);
     let plot = &mut layer(&mut p, g).plots[0];
-    plot.hist = HistogramStyle { bin_size: Some(4.4), begin: Some(28.0), end: Some(76.4), gap_pct: None };
+    plot.hist =
+        HistogramStyle { bin_size: Some(4.4), begin: Some(28.0), end: Some(76.4), gap_pct: None, ..Default::default() };
     plot.decor.distribution_curve = Some(HistogramCurve { color: Some(GOLD), ..DistributionCurve::Normal.into() });
     let area = |p: &Project| {
         let geom = layout_geometry(p, g).unwrap().remove(0);

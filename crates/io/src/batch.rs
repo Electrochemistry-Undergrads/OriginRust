@@ -11,6 +11,7 @@ use crate::excel::{self, ExcelOptions};
 use crate::{ImportKind, ascii, chi, import_file_with_excel};
 use argos_core::{Column, ColumnData, Project, WindowId, Workbook, Worksheet};
 use std::cmp::Ordering;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 /// How an imported workbook is put into the project. These are Origin's modes "new books",
@@ -112,9 +113,13 @@ pub fn place_workbook_with(
     // Fresh column identifiers for everything that arrives.
     let mut sheets = book.sheets;
     for sheet in &mut sheets {
+        let mut renamed = HashMap::new();
         for col in &mut sheet.columns {
-            col.id = project.new_column_id();
+            let new = project.new_column_id();
+            renamed.insert(col.id, new);
+            col.id = new;
         }
+        sheet.remap_format_columns(&|c| renamed.get(&c).copied());
     }
     let Some(dest) = project.workbook_mut(t.book) else {
         unreachable!("the target was checked above");
@@ -147,12 +152,18 @@ pub fn place_workbook_with(
                     unique_sheet_name_except(dest, &new.name, t.sheet)
                 };
                 let mut columns = new.columns;
+                let mut kept_ids = HashMap::new();
                 for (old, col) in dest.sheets[t.sheet].columns.iter().zip(columns.iter_mut()) {
+                    kept_ids.insert(col.id, old.id);
                     col.id = old.id;
                     // The book keeps its source, so Re-Import still finds the columns it fills (T98).
                     col.imported_sheet = old.imported_sheet;
                     col.made_up = old.made_up;
                 }
+                // The file's cell formats follow their columns onto the ids kept.
+                let mut file = Worksheet::new("");
+                file.cell_formats = new.cell_formats;
+                file.remap_format_columns(&|c| Some(kept_ids.get(&c).copied().unwrap_or(c)));
                 dest.sheets[t.sheet] = Worksheet {
                     name,
                     long_name: dest.sheets[t.sheet].long_name.clone(),
@@ -167,7 +178,7 @@ pub fn place_workbook_with(
                     frozen: Default::default(),
                     cond_formats: Vec::new(),
                     notes: Vec::new(),
-                    cell_formats: Vec::new(),
+                    cell_formats: file.cell_formats,
                     font_defaults: Default::default(),
                     standard_colors: Default::default(),
                     data_colors: Default::default(),
@@ -205,6 +216,8 @@ pub fn place_workbook_with(
                     }
                     ws.columns.push(col);
                 }
+                // Row heights stay the sheet's; the new columns bring their cell formats.
+                std::sync::Arc::make_mut(&mut ws.cell_formats).extend(new.cell_formats.iter().cloned());
             }
         }
         ImportMode::NewRows => {
@@ -258,10 +271,14 @@ fn unique_sheet_name_except(book: &Workbook, wanted: &str, except: usize) -> Str
 fn append_rows(ws: &mut Worksheet, new: Worksheet, warnings: &mut Vec<String>) {
     if ws.columns.is_empty() {
         ws.columns = new.columns;
+        ws.cell_formats = new.cell_formats;
+        ws.row_sizes = new.row_sizes;
         return;
     }
     let old_rows = ws.row_count();
     let added = new.row_count();
+    let new_ids: Vec<_> = new.columns.iter().map(|c| c.id).collect();
+    let mut formats = std::sync::Arc::unwrap_or_clone(new.cell_formats);
     for (j, col) in new.columns.into_iter().enumerate() {
         if j >= ws.columns.len() {
             let mut fresh = col;
@@ -332,6 +349,16 @@ fn append_rows(ws: &mut Worksheet, new: Worksheet, warnings: &mut Vec<String>) {
     for c in &mut ws.columns {
         pad_to(c, total);
     }
+    // The appended cells bring their formats and row heights along, moved down to their rows.
+    ws.row_sizes.overlay(&new.row_sizes, old_rows);
+    // A file's column style runs on down its column (T826). It stops at that file's rows here: the appended
+    // rows have their own file's formats, or none. The user's formats of whole columns stay as they are.
+    if added > 0 && ws.cell_formats.iter().any(|r| r.imported) {
+        std::sync::Arc::make_mut(&mut ws.cell_formats).retain_mut(|r| !r.imported || r.target.end_before(old_rows));
+    }
+    let into: HashMap<_, _> = new_ids.iter().zip(&ws.columns).map(|(from, to)| (*from, to.id)).collect();
+    formats.retain_mut(|r| r.target.shift_into(old_rows, &into));
+    std::sync::Arc::make_mut(&mut ws.cell_formats).extend(formats);
 }
 
 /// Fills a column up to `rows` rows with missing values.

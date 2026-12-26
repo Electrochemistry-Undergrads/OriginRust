@@ -14,8 +14,10 @@ use argos_expr::{Expr, SimpleHost};
 use nalgebra::Complex;
 use serde::Deserialize;
 
+use crate::choose::Starts;
 use crate::nlsf::{FitFunction, InitFn, Model, ModelFn, ParamSpec};
 use crate::report::Parameter;
+use crate::start;
 
 mod documented;
 
@@ -128,16 +130,24 @@ pub fn get(name: &str) -> Option<FitFunction> {
         (None, Some((f, eq))) => (Model::Closure(f), eq.to_string()),
         (None, None) => return None,
     };
-    Some(FitFunction {
+    let mut f = FitFunction {
         name: e.name.clone(),
         equation,
         x_name: "x".to_string(),
         params,
         model,
-        init: init_for(&e.name),
+        init: None,
         x2_name: None,
         init2: None,
-    })
+        starts: None,
+    };
+    if let Some(starts) = Starts::of(&e.name, init_for(&e.name)) {
+        let own = f.clone();
+        let for_init = starts.clone();
+        f.init = Some(Arc::new(move |x, y| for_init.guess(&own, x, y)));
+        f.starts = Some(starts);
+    }
+    Some(f)
 }
 
 /// Values of a function's derived quantities (FWHM, half-life, ...) for fitted parameters.
@@ -170,6 +180,9 @@ fn closure_for(name: &str) -> Option<(ModelFn, &'static str)> {
             Arc::new(|p: &[f64], x: f64| {
                 if x <= 0.0 || p[2] <= 0.0 || p[3] <= 0.0 {
                     p[0]
+                } else if !(x / p[3]).is_finite() {
+                    // The limit; `gamma_lr` panics there.
+                    p[0] + p[1]
                 } else {
                     p[0] + p[1] * statrs::function::gamma::gamma_lr(p[2], x / p[3])
                 }
@@ -265,13 +278,13 @@ fn weideman_coefficients() -> &'static (f64, Vec<f64>) {
 // ---------------------------------------------------------------------------------------------
 
 /// Sorts the points by x.
-fn sorted(x: &[f64], y: &[f64]) -> (Vec<f64>, Vec<f64>) {
+pub(crate) fn sorted(x: &[f64], y: &[f64]) -> (Vec<f64>, Vec<f64>) {
     let mut idx: Vec<usize> = (0..x.len()).collect();
     idx.sort_by(|&a, &b| x[a].total_cmp(&x[b]));
     (idx.iter().map(|&i| x[i]).collect(), idx.iter().map(|&i| y[i]).collect())
 }
 
-fn min_max(v: &[f64]) -> (f64, f64) {
+pub(crate) fn min_max(v: &[f64]) -> (f64, f64) {
     v.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), &a| (lo.min(a), hi.max(a)))
 }
 
@@ -283,8 +296,13 @@ fn line_fit(x: &[f64], y: &[f64]) -> (f64, f64) {
     let sxx: f64 = x.iter().map(|a| a * a).sum();
     let sxy: f64 = x.iter().zip(y).map(|(a, b)| a * b).sum();
     let d = n * sxx - sx * sx;
-    if d.abs() < 1e-300 {
-        return (sy / n.max(1.0), 0.0);
+    if d.abs() < 1e-5 * n * sxx {
+        // X lies so far from zero for its spread that the difference has lost its digits: take X from its mean.
+        let (mx, my) = (sx / n, sy / n);
+        let dxx: f64 = x.iter().map(|a| (a - mx) * (a - mx)).sum();
+        let dxy: f64 = x.iter().zip(y).map(|(a, b)| (a - mx) * (b - my)).sum();
+        let slope = if dxx > 0.0 { dxy / dxx } else { 0.0 };
+        return (my - slope * mx, slope);
     }
     let slope = (n * sxy - sx * sy) / d;
     ((sy - slope * sx) / n, slope)
@@ -320,25 +338,31 @@ fn poly_fit(x: &[f64], y: &[f64], degree: usize) -> Vec<f64> {
 }
 
 /// What the data say about a single peak on a flat baseline.
-struct PeakGuess {
-    xc: f64,
+#[derive(Clone)]
+pub(crate) struct PeakGuess {
+    pub(crate) xc: f64,
     /// Full width at half height.
-    fwhm: f64,
+    pub(crate) fwhm: f64,
     baseline: f64,
     /// Signed height above the baseline (negative for a downward peak).
-    height: f64,
+    pub(crate) height: f64,
     /// Signed area between the curve and the baseline.
     area: f64,
 }
 
 fn peak_guess(x: &[f64], y: &[f64]) -> PeakGuess {
+    peak_guess_way(x, y, None)
+}
+
+/// [`peak_guess`] for a peak that points up or down as asked; `None`: the way that stands out more from the median.
+pub(crate) fn peak_guess_way(x: &[f64], y: &[f64], way: Option<bool>) -> PeakGuess {
     let (x, y) = sorted(x, y);
     let n = x.len();
     let (ymin, ymax) = min_max(&y);
     let mut sorted_y = y.clone();
     sorted_y.sort_by(f64::total_cmp);
     let median = sorted_y[n / 2];
-    let up = (ymax - median) >= (median - ymin);
+    let up = way.unwrap_or((ymax - median) >= (median - ymin));
     let baseline = if up { ymin } else { ymax };
     let ipk = (0..n).max_by(|&a, &b| ((y[a] - baseline).abs()).total_cmp(&(y[b] - baseline).abs())).unwrap_or(0);
     let height = y[ipk] - baseline;
@@ -397,6 +421,14 @@ fn exponential_guess(x: &[f64], y: &[f64], decay: bool) -> (f64, f64, f64) {
     let (b, m) = line_fit(&xs, &ls);
     let sign = if other - y0 >= 0.0 { 1.0 } else { -1.0 };
     (y0, sign * b.exp(), m)
+}
+
+/// The means of the first, the middle and the last tenth of the points in the order of X.
+fn ends_and_middle(x: &[f64], y: &[f64]) -> (f64, f64, f64) {
+    let (_, y) = sorted(x, y);
+    let part = (y.len() / 10).max(1);
+    let mean = |from: usize| y[from..from + part].iter().sum::<f64>() / part as f64;
+    (mean(0), mean((y.len() - part) / 2), mean(y.len() - part))
 }
 
 /// Level of x where y crosses the middle between its smallest and largest value.
@@ -731,10 +763,66 @@ fn init_for(name: &str) -> Option<InitFn> {
     Some(f)
 }
 
+/// A second start for data on which the hand-written guess suits the axis badly.
+pub(crate) fn other_guess(name: &str, x: &[f64], y: &[f64]) -> Option<Vec<f64>> {
+    let (lo, hi) = min_max(x);
+    match name {
+        // A steepness of 1 suits an axis of decades; where the curve is far steeper or flatter, its own steepness.
+        "DoseResp" => {
+            let p = logistic_k(x, y).abs() / std::f64::consts::LN_10;
+            let (a1, a2) = sigmoid_levels(x, y);
+            (!(1.0 / 30.0..=30.0).contains(&p)).then(|| vec![a1, a2, x_at_half(x, y), p])
+        }
+        // The guess takes the data for the whole curve. Where they begin high above zero the lower part is missing: the
+        // straight line of ln(y / (V - y)) over ln x, with the upper level V a little above the data.
+        "Hill" => {
+            let (low, high) = min_max(y);
+            let level = high + 0.1 * (high - low);
+            let part: (Vec<f64>, Vec<f64>) = x
+                .iter()
+                .zip(y)
+                .filter(|(x, y)| **x > 0.0 && **y > 0.0)
+                .map(|(x, y)| (x.ln(), (y / (level - y)).ln()))
+                .unzip();
+            let (a, n) = line_fit(&part.0, &part.1);
+            (low > 0.2 * high && n > 0.0).then(|| vec![level, (-a / n).exp(), n])
+        }
+        // On logarithms that hardly differ the slope is a very large number, and the amplitude leaves the range of the
+        // numbers: the level line instead, which is about the best such a curve can do there.
+        "Allometric1" if start::origin(lo, hi - lo) != 0.0 => {
+            Some(vec![y.iter().sum::<f64>() / y.len().max(1) as f64, 0.0])
+        }
+        // From two equal phases only rounding decides which one becomes the faster. Data that do not begin at 0 have
+        // their second start from the move to 0 (`choose.rs`).
+        "ExpAssoc" if lo == 0.0 => {
+            let (p, a, m) = exponential_guess(x, y, true);
+            Some(vec![p + a, -a / 2.0, -0.5 / m, -a / 2.0, -2.0 / m])
+        }
+        // The guess is that of a growing curve. Where the curve flattens towards the end instead, the rate is negative.
+        "Exponential" => {
+            let (first, middle, last) = ends_and_middle(x, y);
+            let (y0, a, m) = exponential_guess(x, y, true);
+            ((last - middle).abs() < (middle - first).abs()).then(|| vec![y0, a, m])
+        }
+        // The guess has the first centre after zero. Far from there a small error of the width shifts the phase by whole
+        // periods: the centre nearest to the middle of the data instead.
+        "Sine" if start::origin(lo, hi - lo) != 0.0 => {
+            let mut p = sine_guess(x, y);
+            let period = 2.0 * p[2];
+            let mut at: Vec<(f64, f64)> = x.iter().copied().zip(y.iter().copied()).collect();
+            at.sort_by(|a, b| a.1.total_cmp(&b.1));
+            let top = at.last()?.0;
+            p[1] = if period > 0.0 { top - 0.25 * period } else { top };
+            Some(p)
+        }
+        _ => None,
+    }
+}
+
 /// Starting values for `y0 + A sin(pi (x - xc) / w)`: the offset is the mean, the amplitude half
 /// the range and the half-period comes from the strongest frequency of a discrete Fourier
 /// transform of the (assumed evenly spaced) points.
-fn sine_guess(x: &[f64], y: &[f64]) -> Vec<f64> {
+pub(crate) fn sine_guess(x: &[f64], y: &[f64]) -> Vec<f64> {
     let (x, y) = sorted(x, y);
     let n = x.len();
     let mean = y.iter().sum::<f64>() / n as f64;
@@ -744,30 +832,77 @@ fn sine_guess(x: &[f64], y: &[f64]) -> Vec<f64> {
     if n < 4 || step <= 0.0 {
         return vec![mean, 0.0, 1.0, amp];
     }
-    let mut best = (1usize, 0.0f64);
-    for k in 1..=n / 2 {
-        let (mut re, mut im) = (0.0, 0.0);
-        for (j, v) in y.iter().enumerate() {
-            let ang = -2.0 * std::f64::consts::PI * (k * j) as f64 / n as f64;
-            re += (v - mean) * ang.cos();
-            im += (v - mean) * ang.sin();
-        }
-        let a = re * re + im * im;
-        if a > best.1 {
-            best = (k, a);
-        }
-    }
-    let freq = best.0 as f64 / (step * n as f64);
+    let rest: Vec<f64> = y.iter().map(|v| v - mean).collect();
+    let freq = strongest_frequency(&rest) as f64 / (step * n as f64);
     let w = 1.0 / (2.0 * freq);
     let ipk = (0..n).max_by(|&a, &b| y[a].total_cmp(&y[b])).unwrap_or(0);
     let xc = x[ipk] - 0.5 * w;
-    let xc = xc - 2.0 * w * (xc / (2.0 * w)).floor();
-    vec![mean, xc, w, amp]
+    vec![mean, xc - 2.0 * w * (xc / (2.0 * w)).floor(), w, amp]
+}
+
+/// Values up to which the Fourier sum is computed directly: its time grows with the square of their number.
+const DIRECT_SUM: usize = 256;
+
+/// The number of whole periods over the evenly spaced values that has the largest part in them.
+fn strongest_frequency(v: &[f64]) -> usize {
+    let n = v.len();
+    let power: Vec<f64> = if n <= DIRECT_SUM {
+        let part = |k: usize| {
+            let (mut re, mut im) = (0.0, 0.0);
+            for (j, v) in v.iter().enumerate() {
+                let ang = -2.0 * std::f64::consts::PI * (k * j) as f64 / n as f64;
+                re += v * ang.cos();
+                im += v * ang.sin();
+            }
+            re * re + im * im
+        };
+        (1..=n / 2).map(part).collect()
+    } else {
+        let mut all: Vec<Complex<f64>> = v.iter().map(|v| Complex::new(*v, 0.0)).collect();
+        rustfft::FftPlanner::new().plan_fft_forward(n).process(&mut all);
+        all[1..=n / 2].iter().map(|c| c.norm_sqr()).collect()
+    };
+    let mut best = (1, 0.0);
+    for (i, &p) in power.iter().enumerate() {
+        if p > best.1 {
+            best = (i + 1, p);
+        }
+    }
+    best.0
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 200,000 rows took minutes with the direct sum, at every change in the Fit window.
+    #[test]
+    fn the_period_of_a_long_wave_is_found_at_once() {
+        for n in [200usize, 257, 1000, 200_003] {
+            let x: Vec<f64> = (0..n).map(|i| 50.0 * i as f64 / (n - 1) as f64).collect();
+            let y: Vec<f64> =
+                x.iter().enumerate().map(|(i, x)| 1.0 + (0.8 * x).sin() + 0.3 * (37.0 * i as f64).sin()).collect();
+            let begin = std::time::Instant::now();
+            let w = sine_guess(&x, &y)[2];
+            let want = std::f64::consts::PI / 0.8;
+            assert!((w / want - 1.0).abs() < 0.1, "{n}: {w} for {want}");
+            assert!(begin.elapsed().as_secs_f64() < 5.0, "{n}: {:?}", begin.elapsed());
+        }
+    }
+
+    #[test]
+    fn both_ways_find_the_same_frequency() {
+        for n in [257usize, 300, 511, 1024] {
+            let v: Vec<f64> = (0..n).map(|i| (0.31 * i as f64).sin() + 0.8 * (1.7 * i as f64).cos()).collect();
+            let part = |k: usize| {
+                let ang = |j: usize| -2.0 * std::f64::consts::PI * (k * j) as f64 / n as f64;
+                let sum = |f: fn(f64) -> f64| v.iter().enumerate().map(|(j, v)| v * f(ang(j))).sum::<f64>();
+                sum(f64::cos).powi(2) + sum(f64::sin).powi(2)
+            };
+            let want = (1..=n / 2).max_by(|a, b| part(*a).total_cmp(&part(*b))).unwrap();
+            assert_eq!(strongest_frequency(&v), want, "{n}");
+        }
+    }
 
     #[test]
     fn faddeeva_known_values() {

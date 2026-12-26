@@ -10,12 +10,14 @@
 
 mod dates;
 mod formulas;
+mod styles;
 #[cfg(test)]
 mod tests;
 mod write;
 
 use crate::ascii::{self, AsciiOptions, DateImport, ImportSelection, NumStyle, Thousands};
 use crate::error::IoError;
+use argos_core::cellformat::LabelKind;
 use argos_core::datetime::{self, DateOrder, DatePattern, TimePattern};
 use argos_core::format::NumberFormat;
 use argos_core::{ColumnData, WindowId, Workbook, Worksheet};
@@ -145,6 +147,10 @@ pub struct ExcelOptions {
     pub columns: ImportSelection,
     /// Whether Excel dates and times become date and time columns (`Detect`) or text.
     pub dates: DateImport,
+    /// Import Cell Formats: fonts, fills, alignment, wrap, simple number formats, column widths and row
+    /// heights of an `.xlsx` or `.xlsm` file. Default true, as Origin's `cellfmts`. An `.xls` file gives
+    /// values only.
+    pub cell_formats: bool,
 }
 
 impl Default for ExcelOptions {
@@ -168,6 +174,7 @@ impl Default for ExcelOptions {
             rows: a.rows,
             columns: a.columns,
             dates: a.dates,
+            cell_formats: true,
         }
     }
 }
@@ -297,7 +304,10 @@ pub struct SheetPreview {
     pub layout: Option<SheetLayout>,
 }
 
-fn open(path: &Path) -> Result<Sheets<std::io::BufReader<std::fs::File>>, IoError> {
+/// The open workbook, and whether its styles part is damaged and was left out to read the values.
+type Opened = (Sheets<std::io::BufReader<std::fs::File>>, bool);
+
+fn open(path: &Path) -> Result<Opened, IoError> {
     let mut magic = [0u8; 4];
     {
         use std::io::Read;
@@ -313,14 +323,21 @@ fn open(path: &Path) -> Result<Sheets<std::io::BufReader<std::fs::File>>, IoErro
         check_archive(path).map_err(|e| fail(&e))?;
     }
     if &magic[..2] == b"PK" && !matches!(ext.as_str(), "xlsb" | "ods") {
-        let book: calamine::Xlsx<_> = calamine::open_workbook(path).map_err(|e| fail(&e))?;
-        return Ok(Sheets::Xlsx(book));
+        use calamine::Reader as _;
+        let error = match calamine::open_workbook::<calamine::Xlsx<_>, _>(path) {
+            Ok(book) => return Ok((Sheets::Xlsx(book), false)),
+            Err(e) => e,
+        };
+        let book = styles::without_damaged_styles(path)
+            .and_then(|copy| calamine::Xlsx::new(std::io::BufReader::new(copy)).ok())
+            .ok_or_else(|| fail(&error))?;
+        return Ok((Sheets::Xlsx(book), true));
     }
     if magic == OLE_MAGIC {
         let book: calamine::Xls<_> = calamine::open_workbook(path).map_err(|e| fail(&e))?;
-        return Ok(Sheets::Xls(book));
+        return Ok((Sheets::Xls(book), false));
     }
-    calamine::open_workbook_auto(path).map_err(|e| match e {
+    calamine::open_workbook_auto(path).map(|book| (book, false)).map_err(|e| match e {
         calamine::Error::Io(io) => IoError::io(path, io),
         other => fail(&other),
     })
@@ -459,7 +476,7 @@ pub fn list_sheets(path: &Path) -> Result<Vec<SheetInfo>, IoError> {
 }
 
 fn list_sheets_unguarded(path: &Path) -> Result<Vec<SheetInfo>, IoError> {
-    let book = open(path)?;
+    let (book, _) = open(path)?;
     Ok(book
         .sheets_metadata()
         .iter()
@@ -505,7 +522,7 @@ pub fn read_workbook(path: &Path, opts: &ExcelOptions) -> Result<ExcelImport, Io
 
 fn read_workbook_unguarded(path: &Path, opts: &ExcelOptions) -> Result<ExcelImport, IoError> {
     opts.validate()?;
-    let mut book = open(path)?;
+    let (mut book, damaged) = open(path)?;
     let meta = book.sheets_metadata().to_vec();
     let names: Vec<String> = meta.iter().map(|m| m.name.clone()).collect();
     let (chosen, explicit): (Vec<usize>, bool) = if opts.sheets.is_empty() {
@@ -525,6 +542,20 @@ fn read_workbook_unguarded(path: &Path, opts: &ExcelOptions) -> Result<ExcelImpo
     let mut sheets = Vec::new();
     let mut reports = Vec::new();
     let mut warnings = Vec::new();
+    if damaged {
+        warnings.push("the styles part is damaged: date and time cells were read as plain numbers".to_string());
+    }
+    // The styles of a zip workbook; anything else has none that are read.
+    let mut styled = None;
+    if opts.cell_formats && matches!(book, Sheets::Xlsx(_)) {
+        match formats_step(|| styles::StyleBook::open(path)) {
+            Ok(s) => {
+                warnings.extend(s.notes.iter().cloned());
+                styled = Some(s);
+            }
+            Err(e) => warnings.push(format!("the cell formats were not read ({e}); the values were imported")),
+        }
+    }
     for i in chosen {
         let m = &meta[i];
         let hidden = m.visible != SheetVisible::Visible;
@@ -559,7 +590,15 @@ fn read_workbook_unguarded(path: &Path, opts: &ExcelOptions) -> Result<ExcelImpo
         let formulas = sheet_formulas(&mut book, &m.name);
         let styles = if has_dates(&range) { book.worksheet_style(&m.name).ok() } else { None };
         match read_sheet(&range, formulas.as_ref(), styles.as_ref(), &m.name, &ao) {
-            Ok(done) => {
+            Ok(mut done) => {
+                if let Some(s) = &mut styled
+                    && let Err(e) = formats_step(|| s.apply(&mut done.sheet, &m.name, &done.places))
+                {
+                    warnings.push(format!(
+                        "sheet '{}': the cell formats were not read ({e}); the values were imported",
+                        m.name
+                    ));
+                }
                 warnings.extend(done.warnings.into_iter().map(|w| format!("sheet '{}': {w}", m.name)));
                 report.imported = true;
                 report.layout = Some(done.layout);
@@ -580,6 +619,11 @@ fn read_workbook_unguarded(path: &Path, opts: &ExcelOptions) -> Result<ExcelImpo
     workbook.sheets = sheets;
     workbook.source = Some(crate::source_with_options(path.display().to_string(), "excel", opts)?);
     Ok(ExcelImport { workbook, sheets: reports, warnings })
+}
+
+/// A step of reading cell formats, which must never stop an import: a panic becomes an error too.
+fn formats_step<T>(step: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(step)).unwrap_or_else(|_| Err("they are damaged".into()))
 }
 
 /// Refuses a range that spans more cells than [`MAX_SHEET_CELLS`] (the xls, xlsb and ods readers
@@ -613,7 +657,7 @@ fn preview_sheet_unguarded(
     max_rows: usize,
 ) -> Result<SheetPreview, IoError> {
     opts.validate()?;
-    let mut book = open(path)?;
+    let (mut book, _) = open(path)?;
     let names = book.sheet_names();
     let i = resolve(sheet, &names)?;
     let name = names[i].clone();
@@ -636,6 +680,8 @@ struct SheetRead {
     sheet: Worksheet,
     layout: SheetLayout,
     warnings: Vec<String>,
+    /// Where the worksheet's cells were, for their formats.
+    places: styles::Places,
 }
 
 /// The cells of a sheet by absolute position (0-based row and column of the sheet).
@@ -973,7 +1019,21 @@ fn read_sheet(
         columns: a.detected.columns,
         rows: a.row_lines.len(),
     };
-    Ok(SheetRead { sheet, layout, warnings })
+    let label_places = [
+        (layout.long_name_line, LabelKind::LongName),
+        (layout.units_line, LabelKind::Units),
+        (layout.comments_line, LabelKind::Comments),
+    ];
+    let places = styles::Places {
+        rows: a.row_lines.clone(),
+        columns: a.source_columns.iter().map(|s| used.col0 + s).collect(),
+        labels: label_places
+            .into_iter()
+            .filter(|_| ao.rename_columns)
+            .filter_map(|(line, kind)| Some((line.checked_sub(1)?, kind)))
+            .collect(),
+    };
+    Ok(SheetRead { sheet, layout, warnings, places })
 }
 
 /// Columns whose data cells all hold one same-row Excel formula keep it as their column formula (T417, see

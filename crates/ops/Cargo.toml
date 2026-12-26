@@ -8,6 +8,7 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
+argos-calc.workspace = true
 argos-core.workspace = true
 argos-fit.workspace = true
 argos-io.workspace = true

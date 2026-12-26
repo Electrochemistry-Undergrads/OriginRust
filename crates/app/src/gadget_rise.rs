@@ -6,7 +6,7 @@ use crate::dialogs::frame::{DialogButton, button_row};
 use crate::gadget::sigmoid_number;
 use argos_calc::risetime::{LevelMethod, LevelRule, RiseError, RiseOptions, RiseTime, StepDirection};
 use argos_core::datetime::{DatePattern, TimePattern};
-use argos_core::format::NumberFormat;
+use argos_core::format::{Meaning, NumberFormat};
 use argos_core::{Project, WindowId};
 use eframe::egui::{self, Color32, Pos2, Rect, Stroke};
 
@@ -129,17 +129,18 @@ pub struct Measured {
 /// lies between the points, so it is written to the thousandth of a second even when the column shows days only.
 pub fn date_format(project: &Project, graph: WindowId, layer: usize, plot: usize) -> Option<NumberFormat> {
     let x = project.graph(graph)?.layers.get(layer)?.plots.get(plot)?.x?;
-    match project.column(x)?.format {
-        NumberFormat::Date(d) | NumberFormat::DateTime(d, _) => {
-            use DatePattern::*;
+    let format = project.column(x)?.format;
+    match format.meaning() {
+        Meaning::Date | Meaning::DateTime => {
             // A pattern without the day, the month or the year does not tell the date.
-            let whole = matches!(d, Mdy | MdyDash | Dmy | DmyDash | DmyDot | Iso | DMonY | LongDate | Yymmdd);
-            Some(NumberFormat::DateTime(if whole { d } else { Iso }, TimePattern::HmsMs))
+            let date = match format {
+                NumberFormat::Date(d) | NumberFormat::DateTime(d, _) if d.is_whole() => d,
+                _ => DatePattern::Iso,
+            };
+            Some(NumberFormat::DateTime(date, TimePattern::HmsMs))
         }
-        NumberFormat::Time(t) => {
-            Some(NumberFormat::Time(if t.is_elapsed() { TimePattern::ElapsedDhmsMicro } else { TimePattern::HmsMs }))
-        }
-        f if f.is_calendar_date() => Some(NumberFormat::DateTime(DatePattern::Iso, TimePattern::HmsMs)),
+        Meaning::Time { elapsed: true } => Some(NumberFormat::Time(TimePattern::ElapsedDhmsMicro)),
+        Meaning::Time { elapsed: false } => Some(NumberFormat::Time(TimePattern::HmsMs)),
         _ => None,
     }
 }
@@ -633,6 +634,35 @@ mod tests {
         }
         // No more digits than the numbers have.
         assert_eq!(apart(1e9 + 0.1, 1e9 + 0.100_001), "1000000000.1");
+    }
+
+    #[test]
+    fn a_custom_date_or_time_column_gives_the_format_of_the_built_in_one() {
+        let mut p = Project::new();
+        let book = p.add_workbook("data");
+        let x = p.add_column(book, 0, argos_core::Designation::X, argos_core::ColumnData::numeric(vec![0.1])).unwrap();
+        let y = p.add_column(book, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(vec![1.0])).unwrap();
+        let graph = p.add_graph(argos_core::template::Template::Line);
+        p.add_plot_xy(graph, 0, Some(x), y, None).unwrap();
+        let mut format = |f: NumberFormat| {
+            p.column_mut(x).unwrap().format = f;
+            date_format(&p, graph, 0, 0)
+        };
+        let iso = NumberFormat::DateTime(DatePattern::Iso, TimePattern::HmsMs);
+        for (code, built_in, want) in [
+            ("THH:mm", Some(TimePattern::Hm), Some(NumberFormat::Time(TimePattern::HmsMs))),
+            ("T12", Some(TimePattern::ElapsedDh), Some(NumberFormat::Time(TimePattern::ElapsedDhmsMicro))),
+            ("TDDD:HH", Some(TimePattern::ElapsedDh), Some(NumberFormat::Time(TimePattern::ElapsedDhmsMicro))),
+            ("DMMM d", None, Some(iso)),
+            ("CM0", None, None),
+            (".2", None, None),
+        ] {
+            let custom = argos_core::format::FormatCode::new(code).unwrap();
+            assert_eq!(format(NumberFormat::Custom(custom)), want, "{code}");
+            if let Some(t) = built_in {
+                assert_eq!(format(NumberFormat::Time(t)), want, "{t:?}");
+            }
+        }
     }
 
     #[test]

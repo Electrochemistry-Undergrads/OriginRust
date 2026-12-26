@@ -359,13 +359,13 @@ fn year_name(v: f64, n: f64) -> String {
 
 /// One piece of a date and time format: a run of the same specifier letter, or literal text.
 #[derive(Debug, PartialEq)]
-enum Token {
+pub(crate) enum Token {
     Spec(char, usize),
     Literal(char),
 }
 
 /// Splits a format into specifiers (`d M q y h H m s # t D`) and literal characters; `'...'` is literal.
-fn format_tokens(format: &str) -> Vec<Token> {
+pub(crate) fn format_tokens(format: &str) -> Vec<Token> {
     let mut out = Vec::new();
     let mut chars = format.chars().peekable();
     while let Some(c) = chars.next() {

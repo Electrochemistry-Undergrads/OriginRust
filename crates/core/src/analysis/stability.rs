@@ -9,8 +9,8 @@ use super::dist::{GraphPlot, Output, XyGraph};
 use super::statistics::num;
 use super::survival::group_cell;
 use super::*;
-use crate::datetime::DatePattern;
-use crate::format::NumberFormat;
+use crate::datetime::{DatePattern, TimePattern};
+use crate::format::{Meaning, NumberFormat};
 use crate::graph::{PlotKind, ScaleKind};
 use calc::stability::{HORIZON, StabilityError, StabilityOptions, stability};
 use std::collections::HashMap;
@@ -49,27 +49,14 @@ fn shelf(v: f64, unit: &str) -> String {
 
 /// The format of the start and expiry dates: the time column's own when it shows the whole date.
 fn whole_date(format: NumberFormat) -> NumberFormat {
-    let whole = |d| {
-        if matches!(
-            d,
-            DatePattern::Mdy
-                | DatePattern::MdyDash
-                | DatePattern::Dmy
-                | DatePattern::DmyDash
-                | DatePattern::DmyDot
-                | DatePattern::Iso
-                | DatePattern::DMonY
-                | DatePattern::LongDate
-                | DatePattern::Yymmdd
-        ) {
-            d
-        } else {
-            DatePattern::Iso
-        }
-    };
+    let whole = |d: DatePattern| if d.is_whole() { d } else { DatePattern::Iso };
     match format {
         NumberFormat::Date(d) => NumberFormat::Date(whole(d)),
         NumberFormat::DateTime(d, t) => NumberFormat::DateTime(whole(d), t),
+        NumberFormat::Custom(code) if !code.is_whole_date() => match code.meaning() {
+            Meaning::Date => NumberFormat::Date(DatePattern::Iso),
+            _ => NumberFormat::DateTime(DatePattern::Iso, TimePattern::Hms),
+        },
         other => other,
     }
 }
@@ -494,6 +481,19 @@ mod tests {
         let (mut p, [d, _, y, b]) = dated(&[start], custom);
         let t = p.analyze(&request(vec![d, y, b], BOTH)).unwrap().table.unwrap();
         assert_eq!(t.rows[0].1[4], start);
+    }
+
+    #[test]
+    fn a_custom_format_without_the_whole_date_gives_way_to_one_that_has_it() {
+        use crate::format::FormatCode;
+        let custom = |code| NumberFormat::Custom(FormatCode::new(code).unwrap());
+        for code in ["Dyyyy-MM-dd", "Dd MMM yy", "D0", "D9", "DM/d/yyyy HH:mm"] {
+            assert_eq!(whole_date(custom(code)), custom(code), "{code}");
+        }
+        for code in ["DMMM", "D6", "D3", "Dyyyy", "Dddd M yyyy"] {
+            assert_eq!(whole_date(custom(code)), NumberFormat::Date(DatePattern::Iso), "{code}");
+        }
+        assert_eq!(whole_date(custom("DMMM HH")), NumberFormat::DateTime(DatePattern::Iso, TimePattern::Hms));
     }
 
     #[test]

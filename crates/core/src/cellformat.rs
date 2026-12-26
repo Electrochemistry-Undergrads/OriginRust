@@ -13,7 +13,7 @@
 use crate::color::Color;
 use crate::column::{Column, ColumnData};
 use crate::condformat::CellStyle;
-use crate::format::NumberFormat;
+use crate::format::{Meaning, NumberFormat};
 use crate::ids::ColumnId;
 use crate::sheet_view::SheetView;
 use crate::worksheet::Worksheet;
@@ -435,8 +435,7 @@ impl ResolvedStyle<'_> {
     /// The number format of this cell's own, when its column and content take one.
     pub fn own_number(&self, column: &Column, row: usize) -> Option<NumberFormat> {
         let format = self.number?;
-        let column_takes_it = !column.format.is_date_time()
-            && !matches!(column.format, NumberFormat::Month(_) | NumberFormat::Weekday(_));
+        let column_takes_it = column.format.meaning() == Meaning::Number;
         let number = match &column.data {
             ColumnData::Numeric(v) => row < v.len(),
             ColumnData::Text(_) => false,
@@ -1843,6 +1842,17 @@ mod tests {
             CellFormat { number: Some(NumberFormat::Scientific(2)), ..CellFormat::default() },
         );
         assert_eq!(shown(&s, 0), None);
+        // So do the month, weekday and custom columns that show no plain number.
+        let custom = |code| NumberFormat::Custom(crate::format::FormatCode::new(code).unwrap());
+        for format in [NumberFormat::Month(Default::default()), NumberFormat::Weekday(Default::default())]
+            .into_iter()
+            .chain(["CM0", "CD2", "Dyyyy-MM-dd", "D6", "THH:mm", "TDDD:HH"].map(custom))
+        {
+            s.columns[0].format = format;
+            assert_eq!(shown(&s, 0), None, "{format:?}");
+        }
+        s.columns[0].format = custom("*3 \"km\"");
+        assert_eq!(shown(&s, 0).as_deref(), Some("1.23E+03"));
     }
 
     #[test]

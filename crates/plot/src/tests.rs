@@ -1634,6 +1634,55 @@ fn a_custom_date_column_as_x_gives_its_own_date_labels() {
     assert!(all.iter().all(|t| !t.contains('/')), "the default pattern is shown: {all:?}");
 }
 
+/// The tick labels of an X column in a custom date or time format are those of the built-in format of the same
+/// look, also where the ticks are closer than the format can show.
+#[test]
+fn a_custom_date_column_as_x_has_the_labels_of_the_built_in_one_at_every_span() {
+    use argos_core::datetime::{DatePattern, TimePattern, date_value};
+    use argos_core::format::{FormatCode, NumberFormat};
+    use argos_core::graph::TickFormat;
+    let d0 = date_value(2026, 11, 1).unwrap();
+    let labels = |p: &mut Project, g, format: NumberFormat| -> Vec<String> {
+        let x = p.graph(g).unwrap().layers[0].plots[0].x.unwrap();
+        p.column_mut(x).unwrap().format = format;
+        texts(&doc(&svg_of(p, g)))
+    };
+    let custom = |code: &str| NumberFormat::Custom(FormatCode::new(code).unwrap());
+    for (code, built_in, dates) in [
+        ("Dyyyy-MM-dd", NumberFormat::Date(DatePattern::Iso), true),
+        ("D0", NumberFormat::Date(DatePattern::Mdy), true),
+        ("D2", NumberFormat::Date(DatePattern::MonthDay), true),
+        ("D5", NumberFormat::Date(DatePattern::WeekdayShort), true),
+        ("T0", NumberFormat::Time(TimePattern::Hm), false),
+        ("THH:mm", NumberFormat::Time(TimePattern::Hm), false),
+    ] {
+        // From a minute to 20 days, also from a time of day on.
+        for (start, days) in
+            [(0.3, 1.0 / 1440.0), (0.3, 0.02), (0.3, 0.4), (0.8, 0.4), (0.0, 1.0), (0.0, 2.0), (0.3, 2.4), (0.0, 20.0)]
+        {
+            let x: Vec<f64> = (0..=20).map(|i| d0 + start + f64::from(i) * days / 20.0).collect();
+            let y: Vec<f64> = (0..=20).map(f64::from).collect();
+            let (mut p, g) = project(Template::Line, x, vec![y]);
+            let want = labels(&mut p, g, built_in);
+            let got = labels(&mut p, g, custom(code));
+            assert_eq!(got, want, "{code} over {days} days from {start}");
+            assert!(want.iter().any(|t| t.contains(':')) == (days < 5.0), "{want:?}");
+            if days == 2.0 && dates {
+                assert!(want.iter().filter(|t| t.contains(':')).count() >= 4, "{want:?}");
+            }
+        }
+    }
+    // Two days in a date-only format: no label twice, and the date reads as in the column.
+    let x: Vec<f64> = (0..=20).map(|i| d0 + f64::from(i) / 10.0).collect();
+    let (mut p, g) = project(Template::Line, x, vec![(0..=20).map(f64::from).collect()]);
+    let all = labels(&mut p, g, custom("Dyyyy-MM-dd"));
+    assert!(all.iter().any(|t| t == "2026-11-01 12:00") && all.iter().any(|t| t == "2026-11-02 00:00"), "{all:?}");
+    // A format chosen for the axis itself stays as it was typed.
+    p.graph_mut(g).unwrap().layers[0].x_axis.tick_format = TickFormat::Custom(FormatCode::new("DMMM d").unwrap());
+    let all = labels(&mut p, g, custom("Dyyyy-MM-dd"));
+    assert!(all.iter().filter(|t| *t == "Nov 1").count() >= 2, "{all:?}");
+}
+
 // ----- text tick labels and column charts (graphing spec section 14) --------
 
 /// A workbook "icp" with a text X column "Sample" holding `names`, and one plot per Y column in

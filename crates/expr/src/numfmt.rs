@@ -6,8 +6,11 @@
 //! Origin's measured numbers (suite `expr_text`). The list is in
 //! `docs/spec/expression-language.md`, section "Custom numeric formats".
 
+use crate::date_fn::{Token, format_tokens};
 use crate::digits::{self, EngineeringDigits};
 use std::f64::consts::PI;
+
+mod tick_dates;
 
 /// The longest format string that is read.
 pub const MAX_LEN: usize = 64;
@@ -18,6 +21,41 @@ pub const MAX_LEN: usize = 64;
 pub enum Rules {
     Display,
     Text,
+}
+
+/// What the numbers of a column are, by the format that shows them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Meaning {
+    Number,
+    /// A calendar date, without and with a time of day.
+    Date,
+    DateTime,
+    /// A time of day, or an elapsed time that counts whole days.
+    Time {
+        elapsed: bool,
+    },
+    Month,
+    Weekday,
+}
+
+impl Meaning {
+    pub fn is_calendar_date(self) -> bool {
+        matches!(self, Meaning::Date | Meaning::DateTime)
+    }
+
+    pub fn is_date_time(self) -> bool {
+        self.is_calendar_date() || matches!(self, Meaning::Time { .. })
+    }
+}
+
+/// True when a date and time format has one of these specifier letters.
+fn has(tokens: &[Token], letters: &str) -> bool {
+    tokens.iter().any(|t| matches!(t, Token::Spec(c, _) if letters.contains(*c)))
+}
+
+/// True when a date and time format counts whole days (`DDD`).
+fn counts_days(tokens: &[Token]) -> bool {
+    tokens.iter().any(|t| matches!(t, Token::Spec('D', 3..)))
 }
 
 /// A custom format that could be read.
@@ -547,25 +585,24 @@ fn degrees(a: f64, per: u64) -> (String, u64) {
 }
 
 impl CustomFormat {
-    /// True when the format shows a date or a time of day.
-    pub fn is_date_time(&self) -> bool {
-        matches!(self.kind, Kind::DateTime { .. } | Kind::DateLetter(_))
+    /// What the numbers shown in this format are. Decided by the parsed form: a `D` form (`Dyyyy-MM-dd`, `D0`, `D6`)
+    /// is a calendar date, a `T` form with a `D` in it (`TDDD:HH`, `THH:mm "Day"`) is a time.
+    pub fn meaning(&self) -> Meaning {
+        match &self.kind {
+            Kind::DateTime { format, calendar: true } if has(&format_tokens(format), "hHmst#") => Meaning::DateTime,
+            Kind::DateTime { calendar: true, .. } | Kind::DateLetter(_) => Meaning::Date,
+            Kind::DateTime { format, .. } => Meaning::Time { elapsed: counts_days(&format_tokens(format)) },
+            Kind::Month(_) => Meaning::Month,
+            Kind::Weekday(_) => Meaning::Weekday,
+            _ => Meaning::Number,
+        }
     }
 
-    /// True when the format shows a calendar date: a `D` form such as `Dyyyy-MM-dd`, `D0` or `D6`. Decided by
-    /// the parsed form, so a `T` form with a `D` in it (`TDDD:HH`, `THH:mm "Day"`) is not one.
-    pub fn is_calendar_date(&self) -> bool {
-        matches!(self.kind, Kind::DateTime { calendar: true, .. } | Kind::DateLetter(_))
-    }
-
-    /// True for a `CM` form: the number is shown as a month.
-    pub fn is_month(&self) -> bool {
-        matches!(self.kind, Kind::Month(_))
-    }
-
-    /// True for a `CD` form: the number is shown as a weekday.
-    pub fn is_weekday(&self) -> bool {
-        matches!(self.kind, Kind::Weekday(_))
+    /// True when the format tells the day, the month and the year.
+    pub fn is_whole_date(&self) -> bool {
+        let Kind::DateTime { format, .. } = &self.kind else { return false };
+        let tokens = format_tokens(format);
+        tokens.iter().any(|t| matches!(t, Token::Spec('d', 1 | 2))) && has(&tokens, "M") && has(&tokens, "y")
     }
 
     /// The Excel number format that shows a number as this format does; `None` where Excel's format codes have

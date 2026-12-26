@@ -2,7 +2,7 @@
 
 use crate::buttons::{PushButton as _, push};
 use crate::panels::explorer::home;
-use argos_core::format::NumberFormat;
+use argos_core::format::Meaning;
 use argos_core::{Column, ColumnId, Project, WindowId, Workbook, Worksheet};
 use eframe::egui;
 use egui_extras::{Column as TableColumn, TableBuilder};
@@ -517,22 +517,42 @@ impl ColumnBrowser {
 }
 
 fn format_kind(column: &Column) -> &'static str {
-    match column.format {
-        NumberFormat::Date(_) => "Date",
-        NumberFormat::Time(_) => "Time",
-        NumberFormat::DateTime(_, _) => "Date/Time",
-        NumberFormat::Month(_) => "Month",
-        NumberFormat::Weekday(_) => "Day of Week",
-        _ if column.numeric().is_none() => "Text",
-        _ => "T&N",
+    match column.format.meaning() {
+        Meaning::Date => "Date",
+        Meaning::Time { .. } => "Time",
+        Meaning::DateTime => "Date/Time",
+        Meaning::Month => "Month",
+        Meaning::Weekday => "Day of Week",
+        Meaning::Number if column.numeric().is_none() => "Text",
+        Meaning::Number => "T&N",
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use argos_core::format::{FormatCode, NumberFormat};
     use argos_core::project::Folder;
     use argos_core::{ColumnData, Designation};
+
+    #[test]
+    fn a_custom_date_time_month_or_weekday_column_has_the_name_of_its_kind() {
+        let mut column = Column::new(argos_core::ColumnId(1), "A", Designation::Y, ColumnData::numeric(vec![1.0]));
+        for (code, want) in [
+            ("Dyyyy-MM-dd", "Date"),
+            ("D6", "Date"),
+            ("Dyyyy-MM-dd HH:mm", "Date/Time"),
+            ("D9", "Date/Time"),
+            ("THH:mm", "Time"),
+            ("TDDD:HH", "Time"),
+            ("CM0", "Month"),
+            ("CD1", "Day of Week"),
+            ("*3 \"km\"", "T&N"),
+        ] {
+            column.format = NumberFormat::Custom(FormatCode::new(code).unwrap());
+            assert_eq!(format_kind(&column), want, "{code}");
+        }
+    }
 
     #[test]
     fn scopes_distinguish_the_original_sheet_book_folder_descendants_and_unlisted_root_books() {

@@ -328,6 +328,27 @@ pub(crate) fn on_dates(axis: &Axis) -> bool {
     }
 }
 
+/// The tick format of an axis over a column in the custom date or time format `code`, where that one gives several
+/// ticks of `r` the same label (a date for ticks 12 hours apart); `None` where it can stay.
+pub(crate) fn column_format(code: FormatCode, r: &ResolvedAxis) -> Option<TickFormat> {
+    let mut ticks = r.major.clone();
+    if !r.minor_labels.is_empty() {
+        ticks.extend(&r.minor);
+    }
+    ticks.sort_by(f64::total_cmp);
+    let step = ticks.windows(2).map(|p| p[1] - p[0]).filter(|s| *s > 0.0).fold(r.step.abs(), f64::min);
+    let new = code.for_ticks(*ticks.first()?, *ticks.last()?, step)?;
+    // A format that got too long gives way to the labels of a built-in date column.
+    Some(new.map_or(TickFormat::DateTime(DatePattern::default()), TickFormat::Custom))
+}
+
+/// Removes the rounding noise of a tick on a date axis: a tick that is a whole millisecond up to the last bits, so
+/// that midnight does not read as 24:00 of the day before.
+fn on_millisecond(v: f64) -> f64 {
+    let ms = (v * 86_400_000.0).round() / 86_400_000.0;
+    if (ms - v).abs() <= 4.0 * f64::EPSILON * v.abs() { ms } else { v }
+}
+
 /// Rounds to 12 significant digits to remove floating-point noise.
 pub(crate) fn clean(v: f64) -> f64 {
     if v == 0.0 || !v.is_finite() {
@@ -989,7 +1010,8 @@ pub(crate) fn linear_labels(axis: &Axis, major: &[f64], step: f64) -> Vec<String
     }
     // A custom date or time format needs the full digits of a Julian day (about 2.4e6 days, so 12 significant
     // digits leave only milliseconds of a day short of the second).
-    let vals: Vec<f64> = major.iter().map(|v| clean_d(v / div, on_dates(axis))).collect();
+    let dates = on_dates(axis);
+    let vals: Vec<f64> = major.iter().map(|v| if dates { on_millisecond(v / div) } else { clean(v / div) }).collect();
     match axis.tick_format {
         TickFormat::Auto => {
             let sd = (step / div).abs();

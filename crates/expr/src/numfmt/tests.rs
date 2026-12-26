@@ -214,12 +214,12 @@ fn degrees_minutes_and_seconds_by_their_letters() {
         ("DMF", "37 20 33"),
     ] {
         assert_eq!(show(code, 37.34255), want, "{code}");
-        assert!(!parse(code).unwrap().is_date_time(), "{code}");
+        assert!(!parse(code).unwrap().meaning().is_date_time(), "{code}");
     }
     assert_eq!(show("DMS", -0.5), "-0°30'00\"");
     // The second M makes a date.
     for code in ["DMM-dd-yyyy", "DMM", "DM-d", "DMs"] {
-        assert!(parse(code).unwrap().is_date_time(), "{code}");
+        assert!(parse(code).unwrap().meaning().is_date_time(), "{code}");
     }
 }
 
@@ -288,14 +288,80 @@ fn the_excel_forms() {
 
 /// A calendar date is a `D` form. A `T` form that has a `D` in it (an elapsed time counting days) is a time.
 #[test]
-fn only_a_d_form_is_a_calendar_date() {
-    for code in ["Dyyyy-MM-dd", "D0", "D6", "D17", "DHH:mm"] {
-        assert!(parse(code).unwrap().is_calendar_date(), "{code}");
+fn the_meaning_of_a_format_is_that_of_its_form() {
+    let (time, elapsed) = (Meaning::Time { elapsed: false }, Meaning::Time { elapsed: true });
+    for (code, want) in [
+        ("Dyyyy-MM-dd", Meaning::Date),
+        ("D0", Meaning::Date),
+        ("D6", Meaning::Date),
+        ("D17", Meaning::Date),
+        ("Dyyyy'Hms'", Meaning::Date),
+        ("DHH:mm", Meaning::DateTime),
+        ("D9", Meaning::DateTime),
+        ("TDDD:HH", elapsed),
+        ("TDDD:HH:mm:ss:##", elapsed),
+        ("T12", elapsed),
+        ("THH:mm \"Day\"", time),
+        ("\"D \"THH:mm", time),
+        ("T0", time),
+        ("THH:mm:ss.##", time),
+        ("CM0", Meaning::Month),
+        ("CD2", Meaning::Weekday),
+        (".2", Meaning::Number),
+        ("DMS", Meaning::Number),
+    ] {
+        assert_eq!(parse(code).unwrap().meaning(), want, "{code}");
     }
-    for code in ["TDDD:HH", "TDDD:HH:mm:ss:##", "T12", "THH:mm \"Day\"", "T0", "THH:mm:ss.##"] {
-        let f = parse(code).unwrap();
-        assert!(f.is_date_time() && !f.is_calendar_date(), "{code}");
+}
+
+/// The format of an axis over a column, for ticks that the column's own format cannot tell apart.
+#[test]
+fn ticks_that_a_date_or_time_format_cannot_tell_apart_get_another() {
+    // Noon of a day; from there `span` days in steps of `step` days.
+    let d = 2_461_350.0;
+    let (h, m, s) = (1.0 / 24.0, 1.0 / 1440.0, 1.0 / 86_400.0);
+    for (code, first, span, step, want) in [
+        ("Dyyyy-MM-dd", d, 20.0, 5.0, None),
+        ("Dyyyy-MM-dd", d, 2.0, 12.0 * h, Some("Dyyyy-MM-dd HH:mm")),
+        ("Dyyyy-MM-dd", d, 0.5, 3.0 * h, Some("THH:mm")),
+        ("Dyyyy-MM-dd", d, 40.0 * s, 10.0 * s, Some("THH:mm:ss")),
+        ("Dyyyy-MM-dd", d, 1.0 * s, 0.2 * s, Some("THH:mm:ss.###")),
+        ("Dyyyy-MM-dd HH:mm", d, 2.0, 12.0 * h, None),
+        ("Dyyyy-MM-dd HH", d, 2.0, 30.0 * m, Some("Dyyyy-MM-dd HH:mm")),
+        ("Dyyyy-MM-dd'T'HH", d, 2.0, 30.0 * m, Some("Dyyyy-MM-dd'T'HH:mm")),
+        ("Dyyyy-MM-dd HH:mm", d, 1.0 * m, 15.0 * s, Some("THH:mm:ss")),
+        ("DMMM", d, 60.0, 10.0, None),
+        ("DMMM", d, 2.0, 12.0 * h, Some("DM/d/yyyy HH:mm")),
+        ("D6", d, 2.0, 12.0 * h, Some("Ddddd HH:mm")),
+        ("DHH yyyy", d, 2.0, 30.0 * m, Some("DM/d/yyyy HH:mm")),
+        ("\"on \"DMMM d \" !\"", d, 2.0, 12.0 * h, Some("\"on \"DMMM d HH:mm\"  !\"")),
+        ("THH:mm", d, 0.5, 3.0 * h, None),
+        ("THH:mm", d, 2.0, 12.0 * h, Some("DM/d/yyyy HH:mm")),
+        ("Thh:mm tt", d, 2.0, 12.0 * h, Some("DM/d/yyyy hh:mm tt")),
+        ("THH:mm", d, 5.0, 1.0, Some("DM/d/yyyy")),
+        ("THH:mm", d, 1.0 * m, 15.0 * s, Some("THH:mm:ss")),
+        ("Tmm:ss", d, 0.5, 3.0 * h, Some("THH:mm")),
+        ("Tmm:ss", d, 30.0 * m, 5.0 * m, None),
+        // Numbers below 240 days are durations: `H` counts all their hours.
+        ("THH:mm", 0.0, 5.0, 1.0, None),
+        ("THH:mm", 0.0, 2.0, 12.0 * h, None),
+        ("TDDD:HH", 0.0, 2.0, 12.0 * h, None),
+        ("TDDD:HH", 0.0, 2.0 * h, 30.0 * m, Some("TDDD:HH:mm")),
+        ("TDDD", 0.0, 2.0, 12.0 * h, Some("TDDD:HH:mm")),
+        (".2", 0.0, 2.0, 0.5, None),
+        ("CM0", 0.0, 2.0, 0.5, None),
+    ] {
+        let got = parse(code).unwrap().for_ticks(first, first + span, step);
+        assert_eq!(got.as_deref(), want, "{code} from {first}, {span} days in steps of {step}");
+        if let Some(new) = got {
+            // The new format can be read, tells the ticks apart and is not changed again.
+            let new = parse(&new).unwrap();
+            assert_eq!(new.for_ticks(first, first + span, step), None, "{code}");
+            let n = (span / step).round() as i32;
+            // The seconds of a day number have noise in the last bits; the axis removes it.
+            let label = |k: i32| new.format(((first + f64::from(k) * step) * 8.64e7).round() / 8.64e7, Rules::Display);
+            let labels: std::collections::BTreeSet<String> = (0..=n).map(label).collect();
+            assert_eq!(labels.len() as i32, n + 1, "{code}: {labels:?}");
+        }
     }
-    assert!(!parse("\"D \"THH:mm").unwrap().is_calendar_date());
-    assert!(!parse(".2").unwrap().is_calendar_date());
 }

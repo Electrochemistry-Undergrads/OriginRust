@@ -627,16 +627,22 @@ scientific form (measured). `DM` and what follows are degrees; `DMM-dd-yyyy` and
 separators in `text()` also where `.n` there turns to the `E` form. `#%` and the other percentages round the decimal
 number (0.285 is 29%), not its binary product with 100. A `2.n` or `L.n` mantissa is at least 1 at the places shown.
 
-The other users of a format: the value label of a straight line, the Rise Time gadget, the stability study,
-Data Manipulation > Reduce by Group and Insert Variables take a `D` format for a date, decided by the parsed form, not by
-a `D` in the string: `TDDD:HH` and `THH:mm "Day"` are times (an elapsed time counts days as a duration, as `T12` does).
-Insert Variables takes a custom time format as a time, and `CM` and `CD` as a month and a weekday (a sheet index goes in as
-text there). The ticks of an axis with a custom date or time format keep the full digits of a Julian day, the major ticks,
+The other users of a format ask what its numbers mean (`NumberFormat::meaning`: number, date, date and time, time of day,
+elapsed time, month, weekday), so that a custom format counts as the built-in one does. The parsed form decides, not a `D`
+in the string: a `D` form is a date, `TDDD:HH` and `THH:mm "Day"` are times (an elapsed time counts days as a duration, as
+`T12` does), `CM` is a month and `CD` a weekday. Users are the value label of a straight line, the Rise Time gadget
+(crossings of a custom time are written as times), the stability study (start and expiry dates turn to `yyyy-MM-dd` when the
+format does not tell day, month and year), the time window of Data Manipulation > Reduce by Group, Insert Variables (a sheet
+index goes in as text into a month column), the kinds in Go To's Column Browser, and a cell's own number format, which a date,
+time, month or weekday column does not take. The ticks of an axis with a custom date or time format keep the full digits of a Julian day, the major ticks,
 the minor ticks and the ticks after an axis break, so `THH:mm:ss.##` shows 15 seconds as `00:00:15.00`. An X column in a
-custom date format gives the axis labels in that format (`Dyyyy-MM-dd` gives `2026-11-06`), not the default pattern.
+custom date format gives the axis labels in that format (`Dyyyy-MM-dd` gives `2026-11-06`), not the default pattern. Where
+the ticks are closer than the format can show, the labels follow the rule of a built-in date column (workbook-model.md):
+`Dyyyy-MM-dd` over two days gives `2026-11-01 12:00`, over some hours `12:00`; `THH:mm` over some days gets the date in front.
+The column's own date is used as far as it names a day (`DMMM` does not; it gives `11/1/2026 12:00`). Steps of a day or more
+keep the column's date as it is, so `DMMM` repeats the month, as a built-in month display does. A format that is typed for the
+axis itself stays as typed.
 Format Cells shows an imported cell's custom format as `Custom: ...`.
-Not yet read as times: a custom time-of-day format in the Rise Time gadget and in the time window of Reduce by Group (their
-crossings and X values keep plain numbers, as before this build).
 Excel export writes a date or time format as `yyyy-mm-dd hh:mm:ss` or `[hh]:mm:ss`, `.n`, `.n,`, `#%`, `#.0%`, `S.n`,
 `###` and quoted text as Excel number formats, and the rest as plain numbers; the export names each column.
 

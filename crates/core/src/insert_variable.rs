@@ -7,7 +7,7 @@
 
 use crate::clipboard::full_text;
 use crate::column::{Column, ColumnData, Storage};
-use crate::format::NumberFormat;
+use crate::format::Meaning;
 use crate::ids::ColumnId;
 use crate::project::Project;
 use std::path::Path;
@@ -43,16 +43,12 @@ enum Kind {
 }
 
 fn kind(c: &Column) -> Kind {
-    match c.format {
-        NumberFormat::Date(_) | NumberFormat::DateTime(..) => Kind::Date,
-        NumberFormat::Time(_) => Kind::Time,
-        NumberFormat::Custom(code) if code.is_calendar_date() => Kind::Date,
-        NumberFormat::Custom(code) if code.is_date_time() => Kind::Time,
-        NumberFormat::Custom(code) if code.is_month() => Kind::Month,
-        NumberFormat::Custom(code) if code.is_weekday() => Kind::Weekday,
-        NumberFormat::Month(_) => Kind::Month,
-        NumberFormat::Weekday(_) => Kind::Weekday,
-        _ => Kind::Plain,
+    match c.format.meaning() {
+        Meaning::Number => Kind::Plain,
+        Meaning::Date | Meaning::DateTime => Kind::Date,
+        Meaning::Time { .. } => Kind::Time,
+        Meaning::Month => Kind::Month,
+        Meaning::Weekday => Kind::Weekday,
     }
 }
 
@@ -234,7 +230,7 @@ mod tests {
     use super::*;
     use crate::column::{AnalysisMark, Designation, FormulaState, RecalcMode};
     use crate::datetime::{DatePattern, TimePattern};
-    use crate::format::FormatCode;
+    use crate::format::{FormatCode, NumberFormat};
     use crate::history::Document;
     use crate::ids::WindowId;
     use crate::worksheet::ImportSource;

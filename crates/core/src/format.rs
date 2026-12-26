@@ -9,6 +9,7 @@ pub use argos_expr::digits::{
     EngineeringDigits, fixed_shortest_half_up, format_engineering, format_full_precision, format_general,
     format_origin_digits, format_scientific, format_scientific_auto, format_significant,
 };
+pub use argos_expr::numfmt::Meaning;
 
 /// How a month or weekday name is written (Origin offers a short, a full and a one-letter form).
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -82,23 +83,25 @@ impl FormatCode {
         self.0
     }
 
+    /// What the numbers shown in this format are.
+    pub fn meaning(self) -> Meaning {
+        numfmt::parse(self.0).map_or(Meaning::Number, |f| f.meaning())
+    }
+
     pub fn is_date_time(self) -> bool {
-        numfmt::parse(self.0).is_ok_and(|f| f.is_date_time())
+        self.meaning().is_date_time()
     }
 
-    /// True for a `D` form, a calendar date (see `CustomFormat::is_calendar_date`).
-    pub fn is_calendar_date(self) -> bool {
-        numfmt::parse(self.0).is_ok_and(|f| f.is_calendar_date())
+    /// True when the format tells the day, the month and the year.
+    pub fn is_whole_date(self) -> bool {
+        numfmt::parse(self.0).is_ok_and(|f| f.is_whole_date())
     }
 
-    /// True for a `CM` form (a month of the year).
-    pub fn is_month(self) -> bool {
-        numfmt::parse(self.0).is_ok_and(|f| f.is_month())
-    }
-
-    /// True for a `CD` form (a day of the week).
-    pub fn is_weekday(self) -> bool {
-        numfmt::parse(self.0).is_ok_and(|f| f.is_weekday())
+    /// The format for axis ticks from `first` to `last`, `step` apart, when this one gives them the same label
+    /// (`CustomFormat::for_ticks`).
+    pub fn for_ticks(self, first: f64, last: f64, step: f64) -> Option<Result<FormatCode, String>> {
+        let code = numfmt::parse(self.0).ok()?.for_ticks(first, last, step)?;
+        Some(FormatCode::new(&code))
     }
 
     /// The value as this format shows it; a format of a newer build that cannot be read gives the
@@ -218,22 +221,27 @@ impl NumberFormat {
         }
     }
 
+    /// What the numbers of a column in this format are. Ask this, not the variants: a custom format can be any of them.
+    pub fn meaning(&self) -> Meaning {
+        match self {
+            NumberFormat::Date(_) => Meaning::Date,
+            NumberFormat::DateTime(..) => Meaning::DateTime,
+            NumberFormat::Time(t) => Meaning::Time { elapsed: t.is_elapsed() },
+            NumberFormat::Month(_) => Meaning::Month,
+            NumberFormat::Weekday(_) => Meaning::Weekday,
+            NumberFormat::Custom(code) => code.meaning(),
+            _ => Meaning::Number,
+        }
+    }
+
     /// True when the number is shown as a calendar date: the Date and date-time formats and a custom `D` format.
     pub fn is_calendar_date(&self) -> bool {
-        match self {
-            NumberFormat::Date(_) | NumberFormat::DateTime(..) => true,
-            NumberFormat::Custom(code) => code.is_calendar_date(),
-            _ => false,
-        }
+        self.meaning().is_calendar_date()
     }
 
     /// True for the date, time and date-time formats.
     pub fn is_date_time(&self) -> bool {
-        match self {
-            NumberFormat::Date(_) | NumberFormat::Time(_) | NumberFormat::DateTime(..) => true,
-            NumberFormat::Custom(code) => code.is_date_time(),
-            _ => false,
-        }
+        self.meaning().is_date_time()
     }
 }
 

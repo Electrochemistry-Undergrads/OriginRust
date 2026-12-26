@@ -6,7 +6,7 @@ use argos_core::analysis::{
     parse_x_value,
 };
 use argos_core::datetime::{self, DatePattern, TimePattern};
-use argos_core::format::NumberFormat;
+use argos_core::format::Meaning;
 use argos_core::{ColumnId, Project};
 use eframe::egui::{self, DragValue, Ui};
 
@@ -75,9 +75,9 @@ impl GroupOptions {
         self.data = (xs, y.to_vec());
         self.count_points();
         let (lo, hi) = self.points_in(RowRange::All).map_or((0.0, 1.0), |(_, range)| range);
-        self.x_kind = match x.map(|c| c.format) {
-            Some(NumberFormat::Time(t)) if !t.is_elapsed() && lo >= 0.0 && hi < 1.0 => XKind::Time,
-            Some(f) if f.is_calendar_date() => XKind::DateTime,
+        self.x_kind = match x.map(|c| c.format.meaning()) {
+            Some(Meaning::Time { elapsed: false }) if lo >= 0.0 && hi < 1.0 => XKind::Time,
+            Some(Meaning::Date | Meaning::DateTime) => XKind::DateTime,
             _ => XKind::Number,
         };
     }
@@ -342,6 +342,32 @@ fn length_text(days: f64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_custom_time_of_day_column_is_written_as_times() {
+        use argos_core::format::{FormatCode, NumberFormat};
+        use argos_core::{ColumnData, Designation};
+        // The field of X Start for X values in a format.
+        let start = |format: NumberFormat, x: [f64; 2]| {
+            let mut p = Project::new();
+            let book = p.add_workbook("data");
+            let id = p.add_column(book, 0, Designation::X, ColumnData::numeric(x.to_vec())).unwrap();
+            p.column_mut(id).unwrap().format = format;
+            let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0, 2.0])).unwrap();
+            let mut o = GroupOptions::default();
+            o.set_input(&p, &[y], &[]);
+            x_text(x[0], o.x_kind)
+        };
+        let custom = |code| NumberFormat::Custom(FormatCode::new(code).unwrap());
+        assert_eq!(start(NumberFormat::Time(TimePattern::Hm), [0.25, 0.5]), "06:00:00");
+        assert_eq!(start(custom("THH:mm"), [0.25, 0.5]), "06:00:00");
+        let day = datetime::date_value(2026, 11, 1).unwrap();
+        assert_eq!(start(custom("DMMM d"), [day + 0.25, day + 1.0]), "2026-11-01 06:00:00");
+        // Elapsed days, a time beyond one day and a plain number stay numbers.
+        assert_eq!(start(custom("TDDD:HH"), [0.25, 0.5]), "0.25");
+        assert_eq!(start(custom("THH:mm"), [0.25, 1.5]), "0.25");
+        assert_eq!(start(custom("*3"), [0.25, 0.5]), "0.25");
+    }
 
     #[test]
     fn lengths_of_time_read_back_as_they_are_written() {

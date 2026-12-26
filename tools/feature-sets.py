@@ -28,6 +28,24 @@ SELECTIONS = [
 ]
 
 
+# What `check.py test NAME` builds: one test program. All of it must be there already after `cargo test --workspace`.
+PROGRAMS = [["test", "--no-run", "-p", f"argos-{c}", "--test", "it"] for c in ["expr", "calc", "fit", "core", "io", "plot", "cli", "mcp"]]
+
+
+def whole_keys(units):
+    """Each unit with everything below it, as cargo tells one from another, and its name."""
+    known = {}
+
+    def one(i):
+        if i not in known:
+            u = units[i]
+            below = tuple(sorted(one(d["index"]) for d in u["dependencies"]))
+            known[i] = hash((key(u), tuple(u["features"]), json.dumps(u["profile"], sort_keys=True), below))
+        return known[i]
+
+    return {one(i): name(u) for i, u in enumerate(units)}
+
+
 def unit_graph(selection, target):
     command = ["cargo", *selection, "--unit-graph", "-Z", "unstable-options"]
     if target:
@@ -84,8 +102,14 @@ def main():
     parser.add_argument("--target", help="check the build for another platform")
     target = parser.parse_args().target
     with ThreadPoolExecutor(4) as pool:
-        reference, *graphs = pool.map(lambda s: unit_graph(s, target), [REFERENCE, *SELECTIONS])
+        reference, *graphs = pool.map(lambda s: unit_graph(s, target), [REFERENCE, *SELECTIONS, *PROGRAMS])
     bad = False
+    workspace = whole_keys(graphs[SELECTIONS.index(["test", "--no-run", "--workspace"])])
+    for selection, units in zip(PROGRAMS, graphs[len(SELECTIONS):]):
+        again = sorted({n for k, n in whole_keys(units).items() if k not in workspace})
+        if again:
+            bad = True
+            print(f"cargo {' '.join(selection)} compiles again what cargo test --workspace has: {', '.join(again)}")
     for selection, units in zip(SELECTIONS, graphs):
         found = set()
         for crate in LIBRARIES:

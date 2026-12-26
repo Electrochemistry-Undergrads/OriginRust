@@ -95,6 +95,7 @@ mod plot_hold;
 mod power;
 mod recent;
 mod recent_lists;
+mod redraw_only_changed;
 mod reduce_by_group;
 mod rm_anova_dialog;
 mod row_height_drag;

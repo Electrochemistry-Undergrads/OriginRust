@@ -1524,6 +1524,17 @@ fn anova_with_a_factor_column_equal_variance_tests_power_and_welchs_test() {
     assert!(out.contains("equal variances not assumed): F(3, 9.548) = 3.457") && out.contains("Games-Howell"), "{out}");
     let (ok, out, _) = run(&["--unequal", "--comparison", "none"]);
     assert!(ok && !out.contains("Games-Howell"), "{out}");
+    // T833: the grouping letters table of the means comparison; Dunnett gets a note instead.
+    let (ok, out, err) = run(&["--letters"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("Grouping Letters (Tukey, 0.05 level):") && out.contains("ash: mean"), "{out}");
+    let (ok, out, err) = run(&["--unequal", "--letters"]);
+    assert!(ok && out.contains("Grouping Letters (Games-Howell, 0.05 level):"), "{err} {out}");
+    let (ok, out, err) = run(&["--comparison", "dunnett", "--letters"]);
+    assert!(
+        ok && out.contains("Grouping letters need all pairs of means; Dunnett compares with the control only."),
+        "{err} {out}"
+    );
     // Dunnett's control is a level, and the plot shows the levels.
     let plot = dir.join("plot.svg");
     let (ok, out, err) =

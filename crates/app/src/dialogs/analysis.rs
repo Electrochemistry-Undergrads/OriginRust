@@ -4287,7 +4287,7 @@ impl AnalysisDialog {
             AnalysisKind::Anova3 => "Three-way analysis of variance with type III sums of squares",
             AnalysisKind::RmAnova1 => "One-way analysis of variance of repeated measurements of the same subjects",
             AnalysisKind::RmAnova2 => {
-                "Two-way analysis of variance of repeated measurements, both factors within subjects"
+                "Two-way analysis of variance of repeated measurements, one or both factors repeated"
             }
             AnalysisKind::PartialCorr => {
                 "Partial correlation coefficients of the input columns, controlling for other columns"

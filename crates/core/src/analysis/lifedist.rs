@@ -914,7 +914,9 @@ pub(super) fn run_cox(
     if names.iter().all(|l| l.parse::<f64>().is_ok()) {
         names.sort_by(|a, b| a.parse::<f64>().unwrap_or(0.0).total_cmp(&b.parse::<f64>().unwrap_or(0.0)));
     }
-    let strata: Vec<usize> = labels.iter().map(|l| names.iter().position(|n| n == l).unwrap_or(0)).collect();
+    let stratum: std::collections::HashMap<&str, usize> =
+        names.iter().enumerate().map(|(i, n)| (n.as_str(), i)).collect();
+    let strata: Vec<usize> = labels.iter().map(|l| stratum[l.as_str()]).collect();
     let ties = if spec.efron { calc::cox::Ties::Efron } else { calc::cox::Ties::Breslow };
     // Stopped where Origin's `phm_Cox` stops, so that the numbers are Origin's.
     let tolerance = calc::cox::ORIGIN_TOLERANCE;

@@ -22,7 +22,7 @@
 //! - Tools whose result has its own length (interpolated curve, list of
 //!   peaks) add a new sheet with an X and a Y column per input column.
 
-use crate::column::{Column, ColumnData, Designation};
+use crate::column::{Column, ColumnData, Designation, default_short_name};
 use crate::format::NumberFormat;
 use crate::ids::{ColumnId, WindowId};
 use crate::project::Project;
@@ -860,20 +860,37 @@ impl Default for ThreeWayAnovaSpec {
     }
 }
 
+/// Which pairs of cells the two-way means comparisons list (the "Interaction Comparison Type" of Origin's dialog).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum RmCellComparison {
+    /// The levels of B within each level of A.
+    BWithinA,
+    /// The levels of A within each level of B.
+    AWithinB,
+    #[default]
+    Both,
+}
+
 /// What [`Tool::RmAnova`] does (Origin's One-Way and Two-Way Repeated Measures ANOVA) on indexed data: the chosen
 /// columns are the level column(s) (one for the one-way design, factor A and factor B for the two-way design), the
-/// data and the subject of each row, in this order. Every subject needs one number in every cell. The Raw layout,
-/// the plots and the Output tab of Origin's dialogs are not built.
+/// data and the subject of each row, in this order. Every subject needs one number in every cell (with a
+/// between-subjects factor: in every level of the repeated one). The Raw layout, the plots and the Output tab of
+/// Origin's dialogs are not built.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RmAnovaSpec {
     /// Two repeated factors (columns A, B, data, subject) instead of one (factor, data, subject).
     pub two_way: bool,
     /// The A*B interaction of the two-way design (Origin's "Interactions" box, off by default).
     pub interaction: bool,
+    /// The factor of the two-way design that is not repeated (its "Repeat" box unticked): [`RmTerm::A`] or
+    /// [`RmTerm::B`]. None: both are repeated.
+    pub between: Option<RmTerm>,
     /// Descriptive statistics of the levels of A, of B (two-way) and of the A*B cells (two-way, with the interaction).
     pub descriptive: Vec<RmTerm>,
-    /// Means comparison methods of the one-way design (the eight of Origin's dialog, Dunnett among them).
+    /// Means comparison methods (the eight of Origin's dialog; Dunnett only in the one-way design).
     pub comparisons: Vec<MeansComparison>,
+    /// The pairs of cells the two-way comparisons list when the interaction is in the model.
+    pub cell_comparison: RmCellComparison,
     /// Dunnett's control level, counted from 0 in the order the levels first appear in the data; ignored by the
     /// other methods.
     pub control: usize,
@@ -889,6 +906,8 @@ impl RmAnovaSpec {
         RmAnovaSpec {
             two_way,
             interaction: false,
+            between: None,
+            cell_comparison: RmCellComparison::Both,
             descriptive: if two_way { vec![RmTerm::A, RmTerm::B] } else { vec![RmTerm::A] },
             comparisons: if two_way { Vec::new() } else { vec![MeansComparison::Tukey] },
             control: 0,
@@ -3100,6 +3119,7 @@ mod rank_extras;
 mod rarechart;
 mod reducegroup;
 mod rmanova;
+mod rmmixed;
 mod roc;
 mod row_ttest;
 mod simsurface;
@@ -3165,10 +3185,12 @@ impl Project {
         for (k, p) in plan.plots.iter().enumerate() {
             // T501: a plot's Y error bars from a column of the sheet.
             let err = plan.look.y_errors.iter().find(|(i, _)| *i == k).map(|(_, c)| ids[*c]);
-            self.add_plot_xy(graph, 0, Some(ids[p.x]), ids[p.y], err).expect("the graph and the new columns exist");
+            self.push_plot_xy(graph, 0, Some(ids[p.x]), ids[p.y], err).expect("the graph and the new columns exist");
         }
         if let Some(g) = self.graph_mut(graph) {
             if let Some(l) = g.layers.first_mut() {
+                // The colours once for all the plots, while they are still of the template's kind.
+                l.recolor_automatic();
                 style_layer(l, plan, ids);
             }
             if let Some(name) = long_name {
@@ -5102,7 +5124,9 @@ impl Project {
             ));
             for sc in on_sheet {
                 let id = self.new_column_id();
-                let name = ws.next_short_name();
+                // The sheet is new, so the names follow their places; a search per column would cost the square of the
+                // columns, and a report can have thousands (T822).
+                let name = default_short_name(ws.columns.len());
                 ws.columns.push(Column::new(id, name, sc.designation, sc.data).with_labels(
                     &sc.long_name,
                     &sc.units,
@@ -5126,7 +5150,7 @@ impl Project {
                 Worksheet::new(free_sheet_name(&self.workbook(book_id).expect("workbook exists").sheets, prefix));
             for sc in columns {
                 let id = self.new_column_id();
-                let name = ws.next_short_name();
+                let name = default_short_name(ws.columns.len());
                 ws.columns.push(Column::new(id, name, sc.designation, sc.data).with_labels(
                     &sc.long_name,
                     &sc.units,

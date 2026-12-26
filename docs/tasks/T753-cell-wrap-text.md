@@ -9,12 +9,13 @@ without a visible effect, runs on over its empty neighbours.
 **Size:** S. **Source:** greyed inventory package B5 (Set Data Style: Wrap Text).
 **Spec:** `docs/spec/gui-look.md` (Set Data Style).
 
+A double click on the border of the row number gives one row the height of its lines, a drag any height
+([T819](T819-row-height.md)).
+
 Print and worksheet image export show the lines since [T754](T754-sheet-text-print-export.md).
 
 ## Left
 
 - Reading `wrapText` from `.xlsx`: the Excel import reads no cell formats at all. Export writes it.
 - Wrap Text for column label rows and as a worksheet default (Worksheet Properties > Format).
-- A direct way to set one row's height (dragging the row's border); a wrapped row grows only through
-  Worksheet Properties.
 - Measure Origin: Wrap Text and Float both on, a row lower than its text, and wrapped number cells.

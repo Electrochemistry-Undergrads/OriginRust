@@ -739,6 +739,11 @@ pub struct ReadOptions {
     /// Excel: leave hidden sheets out when --sheets is not given.
     #[arg(long)]
     pub skip_hidden_sheets: bool,
+    /// Excel (.xlsx, .xlsm): read the values only, not the cell formats (fonts, fill colours,
+    /// alignment, wrap text, simple number formats, column widths and row heights). They are read by
+    /// default, as Origin's Import Cell Formats; .xls files give values only.
+    #[arg(long)]
+    pub no_cell_formats: bool,
     /// PDF (File > Import > PDF Tables): the pages to read, for example "1-3,5,8-" (8- runs to the
     /// last page). Default: every page. Re-Import reads the same pages.
     #[arg(long, value_name = "LIST")]
@@ -1756,6 +1761,22 @@ pub enum AssociationArg {
     Lambda,
     Ucoeff,
     All,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum RmFactorArg {
+    A,
+    B,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum RmCellArg {
+    /// The levels of B within each level of A.
+    BWithinA,
+    /// The levels of A within each level of B.
+    AWithinB,
+    /// Both (the default).
+    Both,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
@@ -3844,9 +3865,10 @@ pub enum AnalyzeTool {
         alpha: f64,
     },
     /// Repeated measures ANOVA of indexed data. One-way: --y FACTOR,DATA,SUBJECT. With --two-way:
-    /// --y FACTOR_A,FACTOR_B,DATA,SUBJECT. Every subject needs one number in every cell. Within-subjects table
-    /// with the Greenhouse-Geisser, Huynh-Feldt and lower-bound corrections, Mauchly's test, the one-way
-    /// multivariate tests, the between-subjects rows and descriptive statistics go to a new sheet.
+    /// --y FACTOR_A,FACTOR_B,DATA,SUBJECT, with --between a|b when one factor is not repeated (mixed design).
+    /// Every subject needs one number in every cell of the repeated factors. Within-subjects table with the
+    /// Greenhouse-Geisser, Huynh-Feldt and lower-bound corrections, Mauchly's test, multivariate tests, the
+    /// between-subjects rows, descriptive statistics and means comparisons go to a new sheet.
     Rmanova {
         #[command(flatten)]
         target: TargetArgs,
@@ -3856,8 +3878,11 @@ pub enum AnalyzeTool {
         /// The A*B interaction of the two-way design (off by default, as in Origin).
         #[arg(long)]
         interaction: bool,
-        /// One-way means comparison methods (comma-separated; `none` for no comparison; Tukey when not given).
-        /// Not offered for the two-way design.
+        /// The factor of the two-way design that is not repeated (each subject has one level of it).
+        #[arg(long, value_enum)]
+        between: Option<RmFactorArg>,
+        /// Means comparison methods (comma-separated; `none` for no comparison). When not given: Tukey in the
+        /// one-way design, none in the two-way one, which has no Dunnett.
         #[arg(long, value_enum, value_delimiter = ',')]
         comparison: Vec<ComparisonArg>,
         /// Dunnett's control level: its number among the factor's levels, in the order they first appear, from 1.
@@ -3866,6 +3891,9 @@ pub enum AnalyzeTool {
         /// Significance level of the means comparisons.
         #[arg(long, default_value_t = 0.05)]
         comparison_alpha: f64,
+        /// Which pairs of cells the two-way comparisons list with --interaction.
+        #[arg(long, value_enum)]
+        cell_comparison: Option<RmCellArg>,
         /// Leave the descriptive statistics out.
         #[arg(long)]
         no_descriptive: bool,

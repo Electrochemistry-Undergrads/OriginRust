@@ -23,8 +23,9 @@ section of its area and delete the line here when it is done.
 
 ## Not measured
 
-- **Statistics:** Dunnett (with four or more levels Origin itself is less exact than Argos) and the other comparisons of a two-way repeated measures ANOVA (the pooled error term is
-  measured, statistics.md 15.4); the window ranges of the significance level.
+- **Statistics:** the cell comparisons (Dunnett's included) and Holm blocks of a two-way repeated measures ANOVA (the
+  comparisons of its factors use the measured pooled error term, statistics.md 15.4; its Dunnett is measured for A
+  and B but not built); the window ranges of the significance level.
 - **Fitting:** the NLFit window's 1 Iteration button after a change of values, bounds, settings or data; the
   FV and Deming methods and the correlation of X and Y errors are not built.
 - **Worksheet:** the Format Cells window of label cells; "Running on" without Float; editing a cell of the Filter
@@ -45,8 +46,6 @@ section of its area and delete the line here when it is done.
 
 ## Not caused by a comparison, seen on the way
 
-- Cox regression with 10,000 rows and 5 covariates takes over 40 seconds (probably `km_before` in
-  `crates/calc/src/cox.rs`; not profiled).
 - `copy_cell` in `crates/core/src/clipboard.rs` writes `--` for an empty cell of a Text & Numeric column, which the
   sheet shows blank.
 - Settings that Argos has but the `.opj` export does not write: folder comments (User Tree), layout pages.

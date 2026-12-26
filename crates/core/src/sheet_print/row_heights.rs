@@ -31,7 +31,8 @@ impl RowHeights {
         measure: impl Fn(ResolvedStyle<'_>) -> f64,
     ) -> Self {
         let mut starts = vec![0];
-        for range in &sheet.cell_formats {
+        // Only a font or size can change a height, so the many colour ranges of an imported sheet cost nothing.
+        for range in sheet.cell_formats.iter().filter(|r| r.style.size_pt.is_some() || r.style.font.is_some()) {
             if let FormatTarget::Cells { rows: Some((first, last)), .. } = &range.target {
                 starts.push(*first);
                 if let Some(next) = last.and_then(|r| r.checked_add(1)) {
@@ -129,6 +130,16 @@ impl RowHeights {
         (self.bands.len() == 1).then_some(self.bands[0].height)
     }
 
+    /// The parts of `rows` that have one height each, in order.
+    pub fn spans(&self, rows: Range<usize>) -> impl Iterator<Item = (Range<usize>, f64)> + '_ {
+        let first = self.bands.partition_point(|b| b.start <= rows.start) - 1;
+        self.bands[first..].iter().enumerate().map_while(move |(i, b)| {
+            let end = self.bands.get(first + i + 1).map_or(rows.end, |next| next.start.min(rows.end));
+            let start = b.start.max(rows.start);
+            (start < end).then_some((start..end, b.height))
+        })
+    }
+
     pub fn height(&self, row: usize) -> f64 {
         self.band(row).height
     }
@@ -190,6 +201,18 @@ mod tests {
         }
         let shown = g.shown(&[11, 13, 20]);
         assert_eq!(shown.offset(3), 98.0);
+    }
+
+    #[test]
+    fn spans_cut_an_interval_at_the_changes_of_height() {
+        let mut heights = RowHeights::constant(16.0);
+        heights.push(2, 40.0);
+        heights.push(5, 16.0);
+        let spans = |rows| heights.spans(rows).collect::<Vec<_>>();
+        assert_eq!(spans(0..9), [(0..2, 16.0), (2..5, 40.0), (5..9, 16.0)]);
+        assert_eq!(spans(3..4), [(3..4, 40.0)]);
+        assert_eq!(spans(2..6), [(2..5, 40.0), (5..6, 16.0)]);
+        assert_eq!(spans(4..4), []);
     }
 
     #[test]

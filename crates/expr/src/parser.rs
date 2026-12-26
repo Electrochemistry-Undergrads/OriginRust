@@ -20,10 +20,23 @@ use crate::error::ExprError;
 use crate::eval::grow_stack;
 use crate::funcs::{Agg, BinOp, Func, Resolved, VecFn, resolve};
 use crate::lexer::{Tok, Token, lex};
+use crate::logic;
+use crate::stats_fn::ColumnFn;
 use crate::text::StrFn;
 
 /// How deeply parentheses, signs and `?:` may nest before the parser gives up.
 const MAX_NESTING: u32 = 64;
+
+const OR: &[(Tok, BinOp)] = &[(Tok::OrOr, BinOp::Or)];
+const AND: &[(Tok, BinOp)] = &[(Tok::AndAnd, BinOp::And)];
+const COMPARE: &[(Tok, BinOp)] = &[
+    (Tok::EqEq, BinOp::Eq),
+    (Tok::Ne, BinOp::Ne),
+    (Tok::Lt, BinOp::Lt),
+    (Tok::Le, BinOp::Le),
+    (Tok::Gt, BinOp::Gt),
+    (Tok::Ge, BinOp::Ge),
+];
 
 struct Parser {
     source: String,
@@ -122,7 +135,17 @@ impl Parser {
         next: fn(&mut Parser) -> Result<Node, ExprError>,
         ops: &[(Tok, BinOp)],
     ) -> Result<Node, ExprError> {
-        let mut lhs = next(self)?;
+        let lhs = next(self)?;
+        self.rest_of_level(lhs, next, ops)
+    }
+
+    /// The operators of one level and their right operands, after the first operand `lhs`.
+    fn rest_of_level(
+        &mut self,
+        mut lhs: Node,
+        next: fn(&mut Parser) -> Result<Node, ExprError>,
+        ops: &[(Tok, BinOp)],
+    ) -> Result<Node, ExprError> {
         loop {
             let Some(&(_, op)) = ops.iter().find(|(t, _)| t == self.peek_tok()) else {
                 return Ok(lhs);
@@ -134,25 +157,15 @@ impl Parser {
     }
 
     fn or(&mut self) -> Result<Node, ExprError> {
-        self.binary_level(Parser::and, &[(Tok::OrOr, BinOp::Or)])
+        self.binary_level(Parser::and, OR)
     }
 
     fn and(&mut self) -> Result<Node, ExprError> {
-        self.binary_level(Parser::compare, &[(Tok::AndAnd, BinOp::And)])
+        self.binary_level(Parser::compare, AND)
     }
 
     fn compare(&mut self) -> Result<Node, ExprError> {
-        self.binary_level(
-            Parser::additive,
-            &[
-                (Tok::EqEq, BinOp::Eq),
-                (Tok::Ne, BinOp::Ne),
-                (Tok::Lt, BinOp::Lt),
-                (Tok::Le, BinOp::Le),
-                (Tok::Gt, BinOp::Gt),
-                (Tok::Ge, BinOp::Ge),
-            ],
-        )
+        self.binary_level(Parser::additive, COMPARE)
     }
 
     fn additive(&mut self) -> Result<Node, ExprError> {
@@ -217,7 +230,19 @@ impl Parser {
             let pos = self.advance().pos;
             return Node::new(Kind::Text(Box::new(node)), pos);
         }
-        if matches!(&node.kind, Kind::Call { func: Func::Str(f), .. } if f.returns_text()) && self.eat(&Tok::Dollar) {
+        let text_call = match &node.kind {
+            Kind::Call { func: Func::Str(f), .. } => f.returns_text(),
+            Kind::Call { func: Func::IfElse | Func::Switch, .. } => true,
+            _ => false,
+        };
+        // `ifna(v, other)$` is the text of the value, a number too (OriginLab's page), with the 14 digits its
+        // picture shows: that of `text(v, "")`.
+        if matches!(node.kind, Kind::Call { func: Func::IfNa, .. }) && matches!(self.peek_tok(), Tok::Dollar) {
+            let pos = self.advance().pos;
+            let format = Node::new(Kind::Str(String::new()), pos)?;
+            return Node::new(Kind::Call { func: Func::Str(StrFn::Text), args: vec![node, format] }, pos);
+        }
+        if text_call && self.eat(&Tok::Dollar) {
             // The call already produces text; accept Origin's string-result suffix without
             // converting a numeric function or changing the existing unsuffixed syntax.
             return Ok(node);
@@ -428,20 +453,39 @@ impl Parser {
         let mut args = Vec::new();
         if !self.eat(&Tok::RParen) {
             loop {
+                // `if(c, a, )` leaves the last argument out (OriginLab's page).
+                let empty = args.len() == 2
+                    && (name.eq_ignore_ascii_case("if") || name.eq_ignore_ascii_case("ifelse"))
+                    && matches!(self.peek_tok(), Tok::RParen);
+                if empty {
+                    self.advance();
+                    break;
+                }
                 args.push(self.ternary()?);
                 if self.eat(&Tok::Comma) {
                     continue;
+                }
+                // `time(20:50:25)` of OriginLab's examples: a time is read as a text only.
+                if (name.eq_ignore_ascii_case("date") || name.eq_ignore_ascii_case("time"))
+                    && matches!(self.peek_tok(), Tok::Colon | Tok::Num(_))
+                {
+                    let what = "write a time, or a date with a time, in quotes, such as time(\"20:50:25\")";
+                    return Err(ExprError::at(self.peek().pos, what));
                 }
                 self.expect(Tok::RParen, "after argument list")?;
                 break;
             }
         }
+        logic::written_arguments(&name, &mut args)?;
         match resolve(&name, args.len()) {
             Resolved::Found(mut func, canonical) => {
                 // `date` and `time` ignore a minus sign in front of a column (measured: `time(29, -col(B), 0)`
                 // adds the minutes of B), which `-col(B)*1` or `0-col(B)` do not.
-                if matches!(canonical, "date" | "time") {
+                if matches!(canonical, "date" | "time") && args.len() == 3 {
                     args = args.into_iter().map(date_argument).collect::<Result<_, _>>()?;
+                }
+                if matches!(func, Func::IfElse | Func::Ifs | Func::Switch) {
+                    return logic::lower(func, canonical, args, pos);
                 }
                 // `min(col(A))`, and `min(abs(col(A)))`, are column statistics, not the identity.
                 if let Func::MinMax { max } = func
@@ -463,6 +507,26 @@ impl Parser {
                         pos,
                         format!("function '{canonical}' needs a column such as col(A) or col(A)[1:10] as its argument"),
                     ));
+                }
+                if let Func::Column(f) = func {
+                    for (k, a) in args.iter().enumerate() {
+                        if (f.all || f.cols.contains(&k)) && !is_col_or_name(a) {
+                            return Err(ExprError::at(
+                                pos,
+                                format!("function '{canonical}' needs a column such as col(A) as argument {}", k + 1),
+                            ));
+                        }
+                    }
+                    if let Some(k) = f.condition {
+                        let Kind::Str(text) = &args[k].kind else {
+                            return Err(ExprError::at(
+                                pos,
+                                format!("function '{canonical}' needs a condition in quotes, such as \"col(A)>5\""),
+                            ));
+                        };
+                        let (parsed, at) = (condition(text, &args[0], args[k].pos())?, args[k].pos());
+                        args[k] = Node::new(Kind::Condition(Box::new(parsed)), at)?;
+                    }
                 }
                 let needs_col = |what: &str| {
                     ExprError::at(
@@ -542,10 +606,112 @@ pub(crate) fn reads_whole_column(n: &Node) -> bool {
         Kind::Cond(a, b, c) => reads_whole_column(a) || reads_whole_column(b) || reads_whole_column(c),
         // `lookup` has a value for every row of its first argument only; `cell` is one cell.
         Kind::Call { func: Func::Lookup, args } => args.first().is_some_and(reads_whole_column),
-        Kind::Call { func: Func::Agg(_) | Func::Cell, .. } => false,
+        // `count` and `median` have a value for every row only through their option.
+        Kind::Call { func: Func::Agg(_), args } => args.get(1).is_some_and(reads_whole_column),
+        Kind::Call { func: Func::Cell, .. } => false,
+        Kind::Call { func: Func::Column(f), args } => {
+            column_result(f, args)
+                || args.iter().enumerate().any(|(k, a)| !f.takes_column(k, a) && reads_whole_column(a))
+        }
         Kind::Call { args, .. } => args.iter().any(reads_whole_column),
         _ => false,
     })
+}
+
+/// Whether a column function gives a column for these arguments: `percentile` gives one value for one percentage.
+pub(crate) fn column_result(f: &ColumnFn, args: &[Node]) -> bool {
+    f.vector && (f.flex.is_empty() || f.flex.iter().any(|&k| args.get(k).is_some_and(reads_whole_column)))
+}
+
+/// Parses what follows the comparison sign of a short condition, as if `element` and the sign stood before it:
+/// `5 && col(A)<10` after `>` is `(element > 5) && col(A) < 10`. A bare name right after the sign is a column.
+fn parse_short_condition(element: Node, op: BinOp, rest: &str, pos: usize) -> Result<Node, ExprError> {
+    let toks = lex(rest)?;
+    let mut p = Parser { source: rest.to_string(), toks, at: 0, nesting: 0 };
+    let mut operand = p.additive()?;
+    if let Kind::Var { name, .. } = &operand.kind
+        && !name.eq_ignore_ascii_case("i")
+    {
+        operand = Node::new(Kind::Col { r: ColumnRef::Short(name.clone()), pos }, pos)?;
+    }
+    let first = Node::new(Kind::Binary(op, Box::new(element), Box::new(operand)), pos)?;
+    let compared = p.rest_of_level(first, Parser::additive, COMPARE)?;
+    let both = p.rest_of_level(compared, Parser::compare, AND)?;
+    let node = p.rest_of_level(both, Parser::and, OR)?;
+    let t = p.peek();
+    if t.tok != Tok::End {
+        return Err(ExprError::at(t.pos, format!("expected an operator, found {}", t.tok.describe())));
+    }
+    Ok(node)
+}
+
+/// Parses the text of a condition, in which a text may also stand in single quotes (`col(A)=='x'`).
+fn parse_condition(text: &str) -> Result<Node, ExprError> {
+    parse_root(text).or_else(|e| parse_root(&text.replace('\'', "\"")).map_err(|_| e))
+}
+
+/// The condition text of `countif` and the like as an expression over the rows of `column`: a condition that compares
+/// (`col(A)>5 && col(A)<10`), a comparison of the column's value (`>5`, `!=2`, `<>146`, `=F` with column F), a
+/// number or a text to be equal to.
+fn condition(text: &str, column: &Node, pos: usize) -> Result<Node, ExprError> {
+    // The value of the function's own column in the row looked at.
+    let element = match &column.kind {
+        Kind::Range { base, .. } => (**base).clone(),
+        _ => column.clone(),
+    };
+    let text = text.trim();
+    let compare = |op: BinOp, rhs: Node| Node::new(Kind::Binary(op, Box::new(element.clone()), Box::new(rhs)), pos);
+    let literal = |s: &str| {
+        let s = s.strip_prefix('\'').and_then(|s| s.strip_suffix('\'')).unwrap_or(s);
+        Node::new(Kind::Str(s.to_string()), pos)
+    };
+    let operators = [
+        ("==", BinOp::Eq),
+        ("!=", BinOp::Ne),
+        ("<>", BinOp::Ne),
+        ("<=", BinOp::Le),
+        (">=", BinOp::Ge),
+        ("=", BinOp::Eq),
+        ("<", BinOp::Lt),
+        (">", BinOp::Gt),
+    ];
+    if let Some((rest, op)) = operators.iter().find_map(|(s, op)| text.strip_prefix(s).map(|r| (r.trim(), *op))) {
+        let refuse = |why: &str| ExprError::at(pos, format!("in the condition \"{text}\": {why}"));
+        if rest.is_empty() {
+            return Err(refuse("nothing to compare with after the sign"));
+        }
+        let parse = |rest: &str| parse_short_condition(element.clone(), op, rest, pos);
+        return parse(rest).or_else(|e| {
+            parse(&rest.replace('\'', "\"")).or_else(|_| {
+                // Only plain words, or a text in single quotes, are a text: every number compares as smaller than
+                // one, so a mistyped number or function taken as a text would count all rows or none.
+                let quoted = rest.len() > 1 && rest.starts_with('\'') && rest.ends_with('\'');
+                let words = rest.starts_with(char::is_alphabetic)
+                    && rest.chars().all(|c| c.is_alphanumeric() || matches!(c, ' ' | '_' | '.'));
+                if words || (quoted && !rest.contains(['<', '>', '=', '&', '|'])) {
+                    compare(op, literal(rest)?)
+                } else {
+                    Err(refuse(&format!("{} (a text goes in single quotes)", e.message())))
+                }
+            })
+        });
+    }
+    match parse_condition(text) {
+        Ok(node) => match &node.kind {
+            Kind::Binary(
+                BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge | BinOp::Eq | BinOp::Ne | BinOp::And | BinOp::Or,
+                ..,
+            )
+            | Kind::Unary(UnOp::Not, _) => Ok(node),
+            Kind::Num(_) => compare(BinOp::Eq, node),
+            Kind::Unary(UnOp::Neg | UnOp::Plus, a) if matches!(a.kind, Kind::Num(_)) => compare(BinOp::Eq, node),
+            _ => compare(BinOp::Eq, literal(text)?),
+        },
+        Err(e) if text.contains(['<', '>', '=', '&', '|']) => {
+            Err(ExprError::at(pos, format!("in the condition \"{text}\": {}", e.message())))
+        }
+        Err(_) => compare(BinOp::Eq, literal(text)?),
+    }
 }
 
 /// An argument of `date` or `time`. A column, or a sum that starts with one, loses its signs and is marked, so

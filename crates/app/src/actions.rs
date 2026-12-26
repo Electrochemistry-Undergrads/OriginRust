@@ -15,6 +15,17 @@ use argos_core::template::Template;
 use argos_core::{ColumnId, Designation, WindowId};
 use std::path::PathBuf;
 
+/// The folders of Help > Open Folder (T787): where Argos keeps copies of projects.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SafetyFolder {
+    /// The recovery files of the autosave.
+    Autosave,
+    /// The previous versions of saved projects.
+    Backup,
+    /// Projects whose changes were not saved.
+    Unsaved,
+}
+
 /// How Copy writes the cells (the Copy submenu of the Edit menu).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CopyKind {
@@ -489,12 +500,16 @@ pub enum Action {
         col: usize,
         value: Option<f64>,
     },
-    /// Worksheet > Convert to Matrix (T192 slice 4): Direct converts `columns` (all of the active
-    /// sheet when empty); XYZ Gridding takes the three columns as X, Y and Z. One undo step.
+    /// Worksheet > Convert to Matrix > Direct (T192 slice 4): converts `columns` (all of the active
+    /// sheet when empty). One undo step.
     ConvertToMatrix {
         book: WindowId,
         columns: Vec<argos_core::ColumnId>,
-        xyz: bool,
+    },
+    /// Worksheet > Convert to Matrix > XYZ Gridding...: opens its window, which starts with `columns` (T789).
+    XyzGridding {
+        book: WindowId,
+        columns: Vec<argos_core::ColumnId>,
     },
     /// Worksheet > Convert to Matrix > Expand...: opens its window for `columns` (all of the active sheet when
     /// empty), T818.
@@ -749,10 +764,12 @@ pub enum Action {
     GoToCell(WindowId),
     /// Edit > Select... in a workbook (T756).
     SelectColumns(WindowId),
-    /// Statistics > Power and Sample Size > a test.
     /// Statistics > Acceptance Sampling...: its window (T369).
     AcceptanceSampling,
+    /// Statistics > Power and Sample Size > a test.
     Power(argos_core::analysis::PowerKind),
+    /// Statistics > Power and Sample Size > Sample Size for Estimation... (T770).
+    EstimationSize,
     /// Edit > Find in Sheets... in this workbook.
     FindInSheets(WindowId),
     /// Edit > Replace... in this workbook.
@@ -1328,6 +1345,8 @@ pub enum Action {
     },
     /// File > Open Sample Projects (T133): the list of samples.
     SampleProjects,
+    /// Help > Open Folder (T787).
+    OpenSafetyFolder(SafetyFolder),
     /// Help > Check for Updates...: ask the installer to update now.
     CheckForUpdates,
     /// Open a sample project by name (it replaces the project, after asking about unsaved changes).

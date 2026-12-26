@@ -5,7 +5,7 @@ percentile fits, chosen by the Anderson-Darling p-value) and the capability on t
 The quantiles are numpy's Hyndman-Fan type 5 (`method="hazen"`), the families' formulas are Slifker and Shapiro's,
 the Anderson-Darling statistic is computed from scipy.stats.norm with D'Agostino and Stephens' p-value, and the script
 asserts that each chosen transformation makes its sample normal (p above 0.2), which checks the formulas beyond
-agreeing with Argos. d2 for the within deviation is integrated numerically.
+agreeing with Argos. d2 for the within deviation is that of the usual table, 1.128.
 
 Usage: python3 tools/capability-johnson-ref.py > crates/calc/tests/fixtures/capability_johnson_reference.rs
 None of these numbers come from Origin.
@@ -13,7 +13,7 @@ None of these numbers come from Origin.
 import math
 
 import numpy as np
-from scipy import integrate, stats
+from scipy import stats
 
 M = 2 ** 64
 
@@ -100,11 +100,6 @@ def johnson(x):
     return best
 
 
-def d2(n):
-    f = lambda t: 1 - stats.norm.cdf(t) ** n - stats.norm.sf(t) ** n
-    return integrate.quad(f, -np.inf, np.inf, epsabs=1e-13, epsrel=1e-13)[0]
-
-
 nrm = stats.norm
 logn = np.exp(0.6 * nrm.ppf(uniforms(150, 3)))
 bounded = uniforms(150, 5) ** 2
@@ -133,7 +128,7 @@ for name, x, lsl, usl in cases:
     tl = tl if tl is not None and math.isfinite(tl) else None
     tu = tu if tu is not None and math.isfinite(tu) else None
     mean, so = y.mean(), y.std(ddof=1)
-    sw = np.abs(np.diff(y)).mean() / d2(2)
+    sw = np.abs(np.diff(y)).mean() / 1.128
     lo = tl if tl is not None else math.nan
     hi = tu if tu is not None else math.nan
     pp = (hi - lo) / (6 * so)

@@ -3,7 +3,8 @@
 //! (or the box's position, 1 in a 0.5 to 1.5 span) up Y; in the right margin the other way round. A grouped
 //! marginal box chart (T373) puts group k at position k, so its margin spans 0.5 to k + 0.5.
 
-use crate::data::{BoxStats, PlotData, box_stats, histogram_freq};
+use crate::data::{BoxStats, PlotData, box_stats};
+use crate::histogram::histogram_freq;
 use crate::scene::{self, Item};
 use crate::{LayerGeometry, plots::line_stroke};
 use argos_core::marginal::MarginalSide;

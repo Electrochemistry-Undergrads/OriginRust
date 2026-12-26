@@ -166,12 +166,8 @@ give 52.5). Argos refuses points that do not fall on the grid with an error that
 (Origin, given scattered points, makes a grid of its own with a guessed size that has no meaning; this was
 measured for one set and is not copied).
 
-Of Origin's other gridding methods Argos has the thin plate spline (below); Renka-Cline, Shepard and Sparse are
-not implemented (T789), and their cases in `cases/matrix_grid.json` are listed as known.
-For scattered points Argos has its own method, `scatter_to_matrix`: Delaunay triangulation (Bowyer-Watson, up to
-20 000 points) read off a regular grid by linear interpolation, `4 * sqrt(n)` nodes on each side (at least 50, at
-most 250) over the bounding box; nodes outside the convex hull are missing. It is used by contour plots of XYZ
-columns and is not meant to reproduce any Origin method.
+Argos's other gridding methods are in section 5b.
+Contour plots of scattered points need no matrix (section 6, "From XYZ columns").
 
 ### Thin plate spline (Origin's `xyz_tps`), measured 2026-12-22
 
@@ -195,7 +191,56 @@ number is next to 0), so it is part of the bounding box and of the spline; Argos
 six sets with missing Z (`noz0` to `noz5`, made after the rule was found, 1 to 5 missing) is bit for bit its Z
 for the same sets with 0 written in; four of them are listed as known only for the residual above. A point with a missing X or Y is left out by Argos, but not by Origin,
 whose results for such data we did not reproduce (its bounding box is the minimum and maximum of each column on
-its own; T789).
+its own).
+
+## 5b. Gridding of scattered points (T789)
+
+Code: `crates/calc/src/gridding.rs` (the surfaces), `crates/core/src/matrix_grid.rs` (data, grid, options). Every
+method works with X and Y scaled to 0..1 by the ranges of the data (for Kriging and Weighted Average Argos's own
+assumption). A grid of `cols` x `rows` nodes spans the data (or the X and Y ranges given, which also drop the points
+outside; Regular and Sparse without a size only drop the points). Default 20 x 20, thin plate spline 35 x 35. A point
+without X, Y or Z is left out (the thin plate spline takes a missing Z as 0).
+
+| Method | What it is | Compared with |
+|---|---|---|
+| Sparse | A point fills a cell only when it lies exactly on a node; the nodes are made by adding the step again and again. Without a size Argos takes the grid of the data (the regular conversion) | Origin's `xyz_sparse` |
+| Renka-Cline | Delaunay triangles; the gradient at a point from a weighted quadratic fit (9 neighbours set the radius); a Clough-Tocher cubic on each triangle; outside, the tangent plane at the nearest point of the border | Origin's `xyz_renka` |
+| Shepard | Modified Shepard with quadratic nodal functions and a radius per node; q = 13 and w = 19 neighbours set the radii, the published defaults of `xyz_shep` | Origin's `xyz_shep` |
+| Thin plate spline | section 5; the smoothing factor s (default 0.5, 0 goes through the points) puts s d^2 on the diagonal, d the mean distance (OriginLab's `xyz_tps` page) | Origin's `xyz_tps` at s = 0.5; scipy at s = 0 |
+| Kriging | Ordinary Kriging, variogram h^lambda (lambda 1, between 0 and 2). Search radius 2, which holds about (2 x 2 x 2)^2 = 64 evenly spread points; in a quarter round the node with fewer than the minimum points (10) it grows until the quarter has them, or all it can give; at most 100 points of a quarter | OriginLab's `interp2` and `ocmath_2d_kriging_scat` pages; numpy (all points in reach) |
+| Weighted average | weights 1 / (3 d^2 + 1), d in the unit square, within the radius (2, a distance there); empty without a point | OriginLab's `interp2` page |
+| Nearest | the value of the nearest point (not in Origin's gridding list) | - |
+
+- **Compared** with Origin's matrices: the `xyz_sparse`, `xyz_shep`, `xyz_renka` and `xyz_tps` cases of the suite
+  `matrix_grid` (`crates/core/tests/it/origin_cases.rs`; no case of the first three is listed as known).
+- **Duplicates**: points whose X and Y agree by `|a - b| < 1E-8 |a + b|` become one, with the mean (or median,
+  maximum, minimum, sum) of their Z. Argos never joins places further apart than a millionth of the range, so a
+  large offset does not merge the data. In a regular conversion the points of one cell are one point. The smoothing
+  thin plate spline takes the points as they are.
+- **Automatic** (the window's default): the regular conversion when at least half of its cells get a value, else
+  Renka-Cline. OriginLab's page "Gridding of Regularly Spaced Data" says Origin itself selects Regular, Sparse or
+  Renka-Cline from the data. Argos differs: it never chooses Sparse, so evenly spaced data less than half full are
+  gridded by Renka-Cline.
+- **No extrapolation outside the boundary** leaves the nodes outside the triangulation of the points empty.
+- Points on one line (also a slanted one) are refused by Renka-Cline, Shepard and the thin plate spline.
+- The command line refuses an option the chosen method does not use.
+- Not measured:
+  - Kriging and Weighted Average numbers. For Kriging also the radius unit: `ocmath_2d_kriging_scat` calls it
+    "2 * Mean-distance-of-any-two-given-points" and says that a place is then evaluated from about
+    `(2 * radius * 2)^2` points. The two do not agree if the mean is over all pairs (the default radius would reach
+    every point). Argos follows the number of points: a radius r is `4 r / sqrt(pi n)` in the unit square.
+  - For Kriging also the quarters and their borders, whether a quarter with too few points enlarges the radius of
+    the other quarters too (Argos: its own only), and the maximum of 100 points.
+  - Shepard in Origin's window: OriginLab documents that the window calls NAG's routine (`xyz_shep_nag`: q = 18,
+    w = 9, fixed radii). Argos computes `xyz_shep`.
+  - The window's default smoothing of the thin plate spline is documented as 0 (`XYZ2Mat`); Argos starts at 0.5.
+  - Whether Origin scales X and Y for Kriging and Weighted Average. The published formula has a plain d.
+  - How equally distant neighbours count for the radii of Shepard and Renka-Cline, and which diagonal Renka-Cline
+    takes on a lattice (the Shepard and Renka-Cline cases use scattered sets only).
+  - OriginLab's other weighted-average page gives weights 1/r with a growing radius (not followed).
+  - The tolerances of the duplicate and even-step tests in Origin's window; data with a missing X or Y.
+- Limits: 20 000 points (thin plate spline and Kriging 3 000), and very large jobs are refused (for Kriging counted
+  from the points each node really uses).
 
 ### Matrix to worksheet (Origin's `m2w`)
 
@@ -313,18 +358,66 @@ titles default to the X and Y labels of the matrix (long name and units in paren
 
 ### From XYZ columns
 
-XYZ columns on a regular grid are first made into a matrix (section 5) and drawn as above, as a contour plot or a
-heat map. Scattered points are triangulated and read off a grid (section 5) and drawn as a contour plot only; a
-heat map of scattered points is refused. Origin draws such data with its own "triangular contour" template
-(`TRICONTOUR`), which paints the triangles themselves; Argos's grid gives jagged edges at the border of the hull
-where the grid cells with a missing corner are left out. Not compared with an Origin picture (the Origin run
-that was meant to make one did not finish).
+XYZ columns that fill a regular grid (at least two columns and two rows, a value in every cell) are first made into a
+matrix (section 5) and drawn as above, as a contour plot or a heat map. A heat map of other points is refused.
+
+A contour of other points, a grid with a gap among them, is drawn on triangles (`calc/tricontour.rs`,
+`core/contour_mesh.rs`, `plot/field/mesh.rs`; T784). This follows the algorithm OriginLab publishes for contours of
+worksheet data ([W:origin-help/create-contour-graph], "Algorithm for Creating a Contour from a Worksheet"):
+
+- **Triangles:** the Delaunay triangulation of the points in the plane of X and Y, with X and Y as they are (Origin
+  since 2016; [W:quick-help/contour_surface_from_xyz_look_different_in_2016]). The plot ends at the outermost points
+  (Data Boundary). The tests of the triangulation are exact, so ranges of X and Y that differ by many powers of ten
+  give the true triangles too.
+- **Lines:** a level crosses a side of a triangle when one end is above it and the other is not; an end exactly on the
+  level counts as below (the published rule lowers it by 1e-15). The crossing is at
+  `x_i + (x_j - x_i) / (z_j - z_i) * (z_c - z_i)`, and the same for Y. A line runs from triangle to triangle through
+  the sides they share, from border to border or round in a loop. The crossings are joined by straight lines.
+- **Fill:** each triangle is cut along the level lines, so the bands meet the lines exactly. A value that is on a level
+  but for rounding (0.2 on a level of 0.20000000000000018) leaves no hole.
+- **Range of the levels:** from the lowest and the highest data point. (Up to T784 Argos read the surface off a grid of
+  50 to 250 places, which cut off peaks between the places and left steps at the border.) A value that is beyond an end
+  of the scale by its rounding only is in the scale, in heat maps and contours of matrices too: 0.3 is not below an
+  automatic lower end of 0.30000000000000004.
+- **Values outside levels set by hand** have the colours of the ends of the colour scale.
+- **Show Grid Lines** draws the triangles, **Show Data Points** the points ([W:origin-help/pd-dialog-colormapcontour-tab]).
+- **Custom Boundary** ([W:origin-help/pd-dialog-contourinfo-tab]) takes an X and a Y column, whose rows in order are the
+  corners of an outline. Fill, lines and triangles are cut along it. The levels, the axes and the data points are not
+  changed by it. It does not reach beyond the data: the help describes filling the space between the data and a
+  boundary only together with smoothing (for the Layer Boundary), which Argos does not have.
+- **Angle and radius** (Polar Contour) are first turned into `x = r cos(angle)`, `y = r sin(angle)`, as published, so
+  points all round the circle leave no open wedge. A boundary is then an angle and a radius too. Nothing is drawn below
+  the lower limit of the radius axis: the hole in the middle stays empty, as in the other polar plots (Argos's choice).
+  A full grid of angles and radii is drawn as Origin does it (measured, 7k).
+- **A, B and C** (Ternary Contour) are first placed in an equilateral triangle. A boundary takes three columns.
+
+Argos's own choices, where the published pages say nothing: rows without X, Y or Z are left out; rows at the same place
+are averaged (measured in Origin for XYZ Surface Area, analysis-tools.md section 18, and for a regular grid, section 5);
+full grids keep the drawing of matrices until their triangles are shown or a boundary is set; the triangles are drawn in
+the colour and half the width of the level lines, the points as 3 pt dots in the same colour; rows of a boundary without
+two numbers are left out, and a boundary of fewer than three points does nothing. When the ranges of X and Y differ by
+more than about 1e13, the points are on one line as far as the numbers can tell; each is then first divided by its
+range. A triangle along the border with less than 1e-10 of the whole area is left out: it is there only because points
+of a straight border are off it by their rounding. The 2D Integrate gadget reads the triangles at 50 to 250 places on
+each side.
+
+Points on one line, or fewer than three, are refused with the reason.
+
+**In the app:** Plot Details lists the contour under its layer and opens on it: the tab Color Map/Contours has Color
+Fill, Show Grid Lines and Show Data Points; Contouring Info has Data Boundary and Custom Boundary with its columns.
+**Command line:** `argos matrix plot` with `--show-triangles`, `--show-points` and `--boundary X,Y`.
+
+**Checked** against scipy (the triangles, also of 1000 points with ranges in the ratio 1024 and 3000 points with 16384;
+the values between the points, the crossings and the length of the lines) and shapely (the areas inside a boundary),
+`tools/tricontour-ref.py`. Not measured in Origin: which diagonal it takes where four points are on one circle, points
+at the same place, the look of the triangles and points, whether a line is drawn along the boundary.
 
 ## 7. Command line (`argos matrix`)
 
 | Command | What it does |
 |---|---|
 | `matrix new -o P --cols N --rows N --x-range=A:B --y-range=A:B --formula F` | adds a matrix to project P (made if needed) |
+| `matrix convert INPUT -o P --xyz --method auto\|regular\|sparse\|renka-cline\|shepard\|tps\|kriging\|weighted-average\|nearest [--cols N --rows N] [--quadratic-factor N --weight-factor N] [--smoothing L] [--radius R] [--min-points N] [--duplicates mean\|median\|max\|min\|sum] [--x-range=A:B --y-range=A:B] [--no-extrapolation]` | XYZ Gridding (section 5b); without `--method` the points must lie on a regular grid |
 | `matrix convert INPUT -o P [--xyz] [--columns A,B,C] [--layout none|x-across|y-across] [--labels none|row1|param:L] [--coords-in-first-column] [--tolerance 5] [--linear-fit] [--no-trim]` | worksheet or XYZ columns of a data file or project to a matrix |
 | `matrix convert INPUT -o P --expand N [--order rows|columns] [--columns A,B,C]` | Convert to Matrix > Expand (section 7n): every N worksheet rows (columns) make one matrix row (column) |
 | `matrix set P [--formula F] [--cols N --rows N --x-range --y-range]` | Set Values and Set Dimensions |
@@ -332,7 +425,7 @@ that was meant to make one did not finish).
 | `matrix filter P average|horizontal-prewitt|vertical-prewitt|horizontal-sobel|vertical-sobel [--padding zero|map|repeat] [--in-place]` | Special Filter (section 7m), into a new matrix window or over the values |
 | `matrix to-sheet P [--method direct|xyz] [--layout ...] [--y-const-first] [--skip-missing] [--export FILE]` | matrix to a new worksheet |
 | `matrix stats P` | n, missing, mean, sd, min, max, sum |
-| `matrix plot INPUT -o fig.png [-t contour|contour-lines|heatmap] [--xyz X,Y,Z] [--major N --minor N --z-min --z-max] [--lines|--no-lines] [--labels] [--no-scale] [--palette ...] [--save P]` | heat map or contour plot of a matrix or of XYZ columns |
+| `matrix plot INPUT -o fig.png [-t contour|contour-lines|heatmap] [--xyz X,Y,Z] [--major N --minor N --z-min --z-max] [--lines|--no-lines] [--labels] [--show-triangles] [--show-points] [--boundary X,Y] [--no-scale] [--palette ...] [--save P]` | heat map or contour plot of a matrix or of XYZ columns |
 
 `--matrix` and `--sheet` choose a matrix window and sheet. Results are saved back to the project (or to `-o`);
 saving as `.opj` stores the matrix books in the Origin project too (T472: sheets, size, numbers, X/Y range; the
@@ -393,9 +486,11 @@ when something is left out, such as those labels.
   selected, to a new matrix book. It uses `w2m` with Origin's defaults (section 5): no coordinates,
   5 % tolerance, empty rows and columns trimmed. Argos opens no options window; the command line
   has the options (`argos matrix convert`).
-- **XYZ Gridding** takes exactly three selected columns as X, Y and Z on a regular grid
-  (`xyz_regular`, section 5). Scattered points are refused with the core's message. Origin's
-  random/sparse gridding methods are not built.
+- **XYZ Gridding...** opens a window: the X, Y and Z columns (three selected columns, or the sheet's XYZ columns,
+  with one selected column as Z), the method (section 5b, default Automatic), Columns and Rows, the method's
+  parameters, Replace Duplicates With, the X and Y ranges and No Extrapolation outside Boundary. Only the settings the
+  method uses are shown. A refusal is shown in the window. OK makes the matrix as one undo step. Argos has no
+  preview panel, no virtual-matrix output, one Z column at a time and no XYZ Log Gridding.
 - **Expand...** joins every few worksheet rows or columns into one matrix row or column (section 7n). It opens a
   small window. Until 2026-12-23 Argos had a grey entry "Extract" here. That was a misreading: the owner looked
   at Origin's menu on 2026-12-23, and the entry is called "Expand".
@@ -616,11 +711,12 @@ to 0 is filled.
 - Polar Contour theta(X) r(Y) and r(X) theta(Y) take three selected worksheet columns. The first
   item reads them as angle (degrees), radius and Z; the second as radius, angle and Z.
 - They make a colour-fill contour (the Contour - Color Fill template's levels, palette and colour
-  scale, section 6) in Origin's polar page and layer (graphing 14.18). The points are triangulated in
-  the angle-radius plane, and every vertex is drawn through the polar layer's mapping, so the bands
-  follow the circle. It is one undo step ("New graph").
+  scale, section 6) in Origin's polar page and layer (graphing 14.18). A full grid of angles and radii is
+  drawn cell by cell, and every vertex goes through the polar layer's mapping, so the bands follow the
+  circle; other points are drawn on triangles (section 6). It is one undo step ("New graph").
 - **Argos choices:**
   - Edges between vertices are straight on the page, so a coarse grid shows facets.
+  - The middle below the lower limit of the radius axis stays empty, on triangles too.
   - As Origin's: north up and clockwise, no level lines, the reversed rainbow (`FieldPalette::RainbowReversed`,
     gray above and black below), the radius axis from the smallest radius, and a grid whose angles stop one even
     step short of 360 closed round the circle (`FieldGrid::wrap_full_circle`).
@@ -633,9 +729,8 @@ to 0 is filled.
 - **Ternary Contour (T226):** takes four selected columns, the compositions A, B and C (any common
   total; each point is normalized to fractions) and a value Z. It makes the same colour-fill contour
   in Origin's ternary layer (graphing 14.20), whose frame is narrowed to the field templates' frame
-  so that the colour scale fits. The points are gridded over the fractions of A and B, and each
-  vertex is drawn through the ternary mapping (`FieldSource::Ternary`). Argos choice: grid cells
-  along the side opposite B show steps; Origin's layout and levels are not measured.
+  so that the colour scale fits. The points are joined by triangles where they stand in the layer
+  (`FieldSource::Ternary`, section 6), so the sides are smooth. Origin's layout and levels are not measured.
 
 ## 7l. Plot > Profile (T234, 2026-11-20, not measured)
 
@@ -748,10 +843,10 @@ does Argos (tests in `crates/core/tests/it/matrix_expand.rs`).
 
 ## 8. What was not verified, and what is left
 
-- Not run in Origin: Origin's triangular contour picture; Origin's minor-tick, line-label and
+- Not run in Origin: Origin's minor-tick, line-label and
   colour-scale-title details; the picture of a contour plot with missing values (only its level range was
   measured, section 6); reversed-axis matrices in plots (their numbers were measured, not their graphs).
-- Gridding: only the thin plate spline is matched (section 5); Renka-Cline, Shepard and Sparse are T789.
+- Gridding: what was not compared is listed in section 5b. XYZ Log Gridding and Interpolate Z from XY are not built.
 - Stage 2 (app): the matrix window (cells, column and row headers with coordinates, sheet tabs), menus for matrix
   windows (Matrix, Plot > Contour, Image), dialogs (Set Values, Dimensions, Convert, Plot Details levels tab),
   New > Matrix, explorer type "Matrix", copy and paste of cells.

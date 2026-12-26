@@ -15,6 +15,7 @@ use nalgebra::{DMatrix, DVector};
 
 use crate::dist::{f_upper_p, t_critical, t_two_sided_p};
 use crate::report::{Anova, FitError, FitReport, FitStatus, Parameter, Statistics};
+use crate::residuals::{EXACT, FitPoints};
 use crate::rounding::{above, coefficient, mean_and_spread, rounding_ss};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -28,6 +29,25 @@ impl Default for MultiOptions {
     fn default() -> Self {
         MultiOptions { fix_intercept: None, confidence_level: 0.95 }
     }
+}
+
+/// The points of a fit made by [`fit_multiple`] with their leverages, for [`crate::residuals`].
+pub fn points(xs: &[Vec<f64>], opts: &MultiOptions, report: &FitReport) -> FitPoints {
+    let weights: Vec<f64> = report.fitted.iter().map(|v| if v.is_finite() { 1.0 } else { f64::NAN }).collect();
+    let used = report.stats.n_points.max(1) as f64;
+    let mut columns: Vec<Vec<f64>> = xs
+        .iter()
+        .map(|x| {
+            // With a free intercept the variables may be shifted: the mean is taken off to keep the digits.
+            let sum: f64 = x.iter().zip(&weights).filter(|p| p.1.is_finite()).map(|p| p.0).sum();
+            let mid = if opts.fix_intercept.is_none() { sum / used } else { 0.0 };
+            x.iter().map(|v| v - mid).collect()
+        })
+        .collect();
+    if opts.fix_intercept.is_none() {
+        columns.push(vec![1.0; weights.len()]);
+    }
+    FitPoints::new(&columns, EXACT, weights)
 }
 
 /// Fits `y` on the columns `xs` (one slice per independent variable, all as long as `y`). `names`

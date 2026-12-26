@@ -7,7 +7,7 @@ mod fx;
 
 use argos_calc::fft::FftWindow;
 use argos_calc::manip::{LinePoint, subtract_line_through};
-use argos_calc::risetime::rise_time;
+use argos_calc::risetime::{RiseOptions, rise_time};
 use argos_calc::*;
 
 /// Equal within `tol`, a missing value only where one is expected.
@@ -100,10 +100,10 @@ fn envelope_matches_scipy_natural_spline() {
 fn rise_time_by_hand() {
     let x = [0.0, 1.0, 1.5, 3.0, 4.0, 7.0, 8.0, 10.0];
     let y = [2.0, 2.0, 2.0, 4.0, 9.0, 12.0, 12.0, 12.0];
-    let r = rise_time(&x, &y, (0, 7), 10.0, 90.0).unwrap();
-    close("rise", &[r.x_start, r.x_end, r.time], &[2.25, 6.0, 3.75], 1e-12);
+    let r = rise_time(&x, &y, (0, 7), &RiseOptions::default()).unwrap();
+    close("rise", &[r.x_low, r.x_high, r.time], &[2.25, 6.0, 3.75], 1e-12);
     let down: Vec<f64> = y.iter().map(|v| 1e6 - v).collect();
-    let f = rise_time(&x, &down, (0, 7), 10.0, 90.0).unwrap();
+    let f = rise_time(&x, &down, (0, 7), &RiseOptions::default()).unwrap();
     assert!(!f.rising);
     close("fall", &[f.time], &[3.75], 1e-9);
 }
@@ -160,7 +160,8 @@ fn als_baseline_matches_scipy_sparse() {
     let run = |y: &[f64], asymmetric, threshold, smoothing, iterations| {
         als_baseline(y, &AlsOptions { asymmetric, threshold, smoothing, iterations })
     };
-    close("default", &run(fx::ALS_Y, 0.001, 0.05, 5.0, 10), fx::ALS_A, 1e-7);
+    close("default", &als_baseline(fx::ALS_Y, &AlsOptions::default()), fx::ALS_DEFAULT, 1e-7);
+    close("smoothing 5", &run(fx::ALS_Y, 0.001, 0.05, 5.0, 10), fx::ALS_A, 1e-7);
     close("rough", &run(fx::ALS_Y, 0.05, 0.0, 2.0, 4), fx::ALS_B, 1e-7);
     let neg: Vec<f64> = fx::ALS_Y.iter().map(|v| -v).collect();
     close("negative peaks", &run(&neg, 0.99, 0.2, 3.0, 6), fx::ALS_NEG, 1e-7);

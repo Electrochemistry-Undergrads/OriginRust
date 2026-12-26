@@ -169,6 +169,56 @@ fn convert_a_worksheet_and_xyz_columns_and_back() {
 }
 
 #[test]
+fn scattered_points_are_gridded_by_the_chosen_method() {
+    let dir = scratch("gridding");
+    let csv = dir.join("scatter.csv");
+    // A plane z = 1 + 2x + 3y at scattered places.
+    let mut text = String::from("x,y,z\n");
+    for (x, y) in [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0), (0.3, 0.6), (0.7, 0.2), (0.5, 0.45), (0.8, 0.9)] {
+        text.push_str(&format!("{x},{y},{}\n", 1.0 + 2.0 * x + 3.0 * y));
+    }
+    std::fs::write(&csv, text).unwrap();
+    let base = ["matrix", "convert", s(&csv), "--xyz", "--cols", "5", "--rows", "3", "--method"];
+    for method in ["renka-cline", "shepard", "kriging", "auto"] {
+        let out = dir.join(format!("{method}.argos"));
+        let printed = ok(&[&base[..], &[method, "-o", s(&out)]].concat());
+        assert!(printed.contains("Gridding method:"), "{printed}");
+        let m = sheet0(&out);
+        assert_eq!((m.rows, m.cols, m.x_to, m.y_to), (3, 5, 1.0, 1.0), "{method}");
+        if method != "kriging" {
+            assert!((m.value(1, 2) - 3.5).abs() < 1e-9, "{method}: {}", m.value(1, 2));
+        }
+    }
+    // The thin plate spline smooths, and takes 35 x 35 without a size.
+    let out = dir.join("tps.argos");
+    ok(&["matrix", "convert", s(&csv), "--xyz", "--method", "tps", "-o", s(&out)]);
+    assert_eq!((sheet0(&out).rows, sheet0(&out).cols), (35, 35));
+    // A restricted range and no extrapolation.
+    let out = dir.join("in.argos");
+    ok(&[
+        "matrix",
+        "convert",
+        s(&csv),
+        "--xyz",
+        "--method",
+        "nearest",
+        "--x-range",
+        "-1:2",
+        "--no-extrapolation",
+        "-o",
+        s(&out),
+    ]);
+    let m = sheet0(&out);
+    assert_eq!((m.x_from, m.x_to), (-1.0, 2.0));
+    assert!(m.value(0, 0).is_nan() && m.value(10, 10).is_finite());
+    // A parameter needs a method, and a bad one is named.
+    let (good, _, err) = argos(&["matrix", "convert", s(&csv), "--xyz", "--cols", "4", "-o", s(&out)]);
+    assert!(!good && err.contains("--method"), "{err}");
+    let (good, _, err) = argos(&[&base[..], &["kriging", "--smoothing", "3", "-o", s(&out)]].concat());
+    assert!(!good && err.contains("between 0 and 2"), "{err}");
+}
+
+#[test]
 fn plot_a_matrix_in_each_template_and_save_the_graph() {
     let dir = scratch("plot");
     let path = new_matrix(&dir);
@@ -208,6 +258,42 @@ fn plot_xyz_columns_with_and_without_a_grid() {
     assert!(std::fs::read_to_string(&svg).unwrap().contains("<path"));
     let (good, _, err) = argos(&["matrix", "plot", s(&csv), "-o", s(&svg), "-t", "heatmap"]);
     assert!(!good && err.contains("regular grid"), "a heat map needs a grid: {err}");
+}
+
+#[test]
+fn a_contour_of_scattered_points_shows_its_triangles_points_and_a_boundary() {
+    let dir = scratch("tricontour");
+    let csv = dir.join("pts.csv");
+    // Five points of a pyramid, and an outline round its lower half. The spare rows of the outline are empty.
+    let text = "x,y,z,ex,ey\n0,0,0,0,0\n4,0,0,4,0\n4,4.1,0,4,2\n0,4,0,0,2\n2,2,8,,\n";
+    std::fs::write(&csv, text).unwrap();
+    let (svg, project) = (dir.join("o.svg"), dir.join("o.argos"));
+    let base = ["matrix", "plot", s(&csv), "--xyz", "x,y,z", "-o", s(&svg)];
+    let run = |more: &[&str]| argos(&[&base[..], more].concat());
+    assert!(run(&[]).0);
+    let plain = std::fs::read_to_string(&svg).unwrap();
+    let more = ["--show-triangles", "--show-points", "--boundary", "ex,ey", "--save", s(&project)];
+    let (good, _, err) = run(&more);
+    assert!(good, "{err}");
+    assert_ne!(std::fs::read_to_string(&svg).unwrap(), plain);
+    let saved = argos_io::open_project(&project).unwrap().project;
+    let field = saved.graphs().next().unwrap().layers[0].field.clone().unwrap();
+    assert!(field.xyz.show_triangles && field.xyz.show_points);
+    let b = field.xyz.boundary.unwrap();
+    assert_eq!(saved.numeric(b.x.unwrap()).unwrap()[..4], [0.0, 4.0, 4.0, 0.0]);
+    assert_eq!(saved.numeric(b.y.unwrap()).unwrap()[..4], [0.0, 0.0, 2.0, 2.0]);
+    for (more, want) in [
+        (&["--boundary", "ex"][..], "two columns"),
+        (&["--boundary", "ex,nowhere"], "nowhere"),
+        (&["--boundary", "ex,ey", "-t", "heatmap"], "contour of XYZ columns"),
+    ] {
+        let (good, _, err) = run(more);
+        assert!(!good && err.contains(want), "{more:?}: {err}");
+    }
+    // Points on one line have no surface.
+    std::fs::write(&csv, "x,y,z\n1,1,1\n2,2,5\n3.5,3.5,2\n").unwrap();
+    let (good, _, err) = run(&[]);
+    assert!(!good && err.contains("line"), "{err}");
 }
 
 #[test]
@@ -307,4 +393,38 @@ fn convert_expand_joins_rows_or_columns_and_says_what_did_not_fit() {
         assert!(!good && err.contains("--expand"), "{other:?}: {err}");
     }
     assert_eq!(std::fs::read(&out).unwrap(), saved, "a refusal writes nothing");
+}
+
+#[test]
+fn gridding_options_a_method_does_not_use_are_refused() {
+    let dir = scratch("gridding-options");
+    let csv = dir.join("g.csv");
+    std::fs::write(&csv, "x,y,z\n0,0,1\n1,0,2\n0,1,3\n1,1,4\n").unwrap();
+    let out = dir.join("g.argos");
+    let run = |more: &[&str]| argos(&[&["matrix", "convert", s(&csv), "-o", s(&out), "--xyz"][..], more].concat());
+    for (method, option) in [
+        ("regular", &["--cols", "9"][..]),
+        ("renka-cline", &["--radius", "0.1"]),
+        ("renka-cline", &["--smoothing", "9"]),
+        ("tps", &["--duplicates", "max"]),
+        ("sparse", &["--no-extrapolation"]),
+        ("auto", &["--min-points", "3"]),
+    ] {
+        let (good, _, err) = run(&[&["--method", method][..], option].concat());
+        assert!(!good && err.contains("does not use") && err.contains(option[0]), "{method} {option:?}: {err}");
+    }
+    let (good, _, err) = run(&["--method", "nearest", "--cols", "0", "--rows", "3"]);
+    assert!(!good && err.contains("at least 1"), "{err}");
+    assert!(!out.exists(), "a refusal writes nothing");
+
+    let (good, _, err) = run(&["--method", "auto", "--cols", "9", "--rows", "9"]);
+    assert!(good && err.contains("laid out as it is"), "{err}");
+    // The spline through the points takes several values at one place as one.
+    let (good, _, err) =
+        run(&["--method", "tps", "--smoothing", "0", "--duplicates", "max", "--cols", "2", "--rows", "2"]);
+    assert!(good, "{err}");
+    assert!((sheet0(&out).value(1, 1) - 4.0).abs() < 1e-9);
+    // No point of the four lies on a node inside this range.
+    let (good, _, err) = run(&["--method", "sparse", "--cols", "3", "--rows", "3", "--x-range=-0.3:1.6"]);
+    assert!(good && err.contains("every cell of the matrix is empty"), "{err}");
 }

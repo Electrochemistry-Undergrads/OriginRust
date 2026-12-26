@@ -60,7 +60,10 @@ impl OpParamsDialog {
     pub fn new(index: usize, name: &'static str, tool: &LinkTool) -> Option<Self> {
         let form = serde_json::to_value(tool).ok()?;
         let mut fields = Vec::new();
-        leaves(&form, "", &mut fields);
+        // A Find X/Y table keeps the fitted curve; it is made anew by another fit, not edited here.
+        if !matches!(tool, LinkTool::FindXY(_)) {
+            leaves(&form, "", &mut fields);
+        }
         Some(OpParamsDialog { index, name, form, fields, error: None })
     }
 

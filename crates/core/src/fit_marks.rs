@@ -1,10 +1,11 @@
 //! EC50 marks on dose-response fit graphs (T398; Origin 2027's "mark IC50/EC50 on dose-response fits", not in Origin
 //! 2016, so the look is Argos's own; `docs/spec/fitting.md`, "EC50 marks").
 //!
-//! For a fit whose function has an `EC50` derived value and asymptote parameters `A1` and `A2` (DoseResp, Logistic,
-//! Logistic5 and the others of the library), two dashed straight lines in the fitted curve's colour cross at the half
-//! response `(A1 + A2) / 2`: a vertical one at the EC50 on the plot's X scale (`log10 EC50` when the function has a
-//! `LOGx0` parameter, whose X is the log dose) and a horizontal one at the half response, each labelled with its value.
+//! For a fit whose function has an EC50 (a parameter or a derived value) and two asymptotes, two dashed straight lines
+//! in the fitted curve's colour cross where the curve passes the half response: a vertical one at the EC50 on the
+//! plot's X scale (its logarithm when the function's X is the log dose, as in DoseResp) and a horizontal one at the
+//! half response, each labelled with its value. A function whose EC50 belongs to another curve (that without the
+//! antagonist, DoseRespShift for example) is refused.
 //! The marks are opt-in: Origin 2016's fit graphs, which Argos copies, have none.
 
 use crate::fitting::FitOutcome;
@@ -23,22 +24,29 @@ pub struct Ec50Mark {
 impl Project {
     /// Marks the EC50 of `outcome` on `graph` (the layer that draws the fitted curve, else the first).
     pub fn mark_ec50(&mut self, graph: WindowId, outcome: &FitOutcome) -> Result<Ec50Mark, String> {
+        let model = &outcome.report.model;
+        let param =
+            |name: &str| outcome.report.params.iter().find(|p| p.name.eq_ignore_ascii_case(name)).map(|p| p.value);
         let ec50 = outcome
             .derived
             .iter()
             .find(|(n, _)| n.eq_ignore_ascii_case("EC50"))
             .map(|(_, v)| *v)
-            .ok_or_else(|| format!("the {} fit has no EC50 to mark", outcome.report.model))?;
-        let param =
-            |name: &str| outcome.report.params.iter().find(|p| p.name.eq_ignore_ascii_case(name)).map(|p| p.value);
-        let (Some(a1), Some(a2)) = (param("A1"), param("A2")) else {
-            return Err(format!("the {} fit has no A1 and A2 asymptotes", outcome.report.model));
-        };
-        let x = if param("LOGx0").is_some() { ec50.log10() } else { ec50 };
+            .or_else(|| param("EC50"))
+            .ok_or_else(|| format!("the {model} fit has no EC50 to mark"))?;
+        let (a1, a2) = [("A1", "A2"), ("Bt", "Tp"), ("Amin", "Amax")]
+            .iter()
+            .find_map(|(a, b)| Some((param(a)?, param(b)?)))
+            .ok_or_else(|| format!("the {model} fit has no two asymptotes"))?;
         let y = 0.5 * (a1 + a2);
-        if !(x.is_finite() && y.is_finite()) {
-            return Err(format!("the EC50 ({ec50}) cannot be placed on the graph"));
-        }
+        let function =
+            argos_fit::library::get(model).ok_or_else(|| format!("{model} is not a function of the library"))?;
+        let params: Vec<f64> = outcome.report.params.iter().map(|p| p.value).collect();
+        // The X of the curve is the dose or its logarithm: the one at which the curve is half way.
+        let x = [ec50, ec50.log10(), ec50.ln()]
+            .into_iter()
+            .find(|x| x.is_finite() && (function.eval(&params, *x) - y).abs() <= 1e-6 * (a2 - a1).abs())
+            .ok_or_else(|| format!("the EC50 of the {model} fit ({ec50}) is not at the half response of this curve"))?;
         let g = self.graph_mut(graph).ok_or_else(|| "the graph does not exist".to_string())?;
         let li = g.layers.iter().position(|l| l.plots.iter().any(|p| p.y == outcome.curve_y)).unwrap_or(0);
         let layer = g.layers.get_mut(li).ok_or_else(|| "the graph has no layer".to_string())?;
@@ -63,7 +71,7 @@ impl Project {
 mod tests {
     use super::*;
     use crate::column::{ColumnData, Designation};
-    use crate::fitting::{FitModel, FitRequest};
+    use crate::fitting::{FitModel, FitRequest, ParamSetting};
 
     #[test]
     fn a_dose_response_fit_is_marked_at_log_ec50_and_the_half_response() {
@@ -92,5 +100,46 @@ mod tests {
         // A straight line has no EC50.
         let lin = p.fit(&FitRequest::new(y, FitModel::Linear)).unwrap();
         assert!(p.mark_ec50(g, &lin).is_err());
+    }
+
+    /// The functions of T780: a log dose under another parameter name, asymptotes under other names, and an EC50 that
+    /// is not the middle of the fitted curve.
+    #[test]
+    fn the_mark_lies_on_the_curve_or_is_refused() {
+        let fit = |name: &str, truth: &[f64], from: f64, to: f64, held: &[usize]| {
+            let f = argos_fit::library::get(name).unwrap();
+            let mut p = Project::new();
+            let book = p.add_workbook("dr");
+            let xs: Vec<f64> = (0..81).map(|i| from + (to - from) * f64::from(i) / 80.0).collect();
+            let ys: Vec<f64> =
+                xs.iter().enumerate().map(|(i, x)| f.eval(truth, *x) + 0.02 * (i as f64 * 1.7).sin()).collect();
+            p.add_column(book, 0, Designation::X, ColumnData::numeric(xs)).unwrap();
+            let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(ys)).unwrap();
+            let mut request = FitRequest::new(y, FitModel::BuiltIn(name.into()));
+            for &i in held {
+                request.params.push(ParamSetting {
+                    name: f.params[i].name.clone(),
+                    initial: Some(truth[i]),
+                    fixed: true,
+                    ..Default::default()
+                });
+            }
+            let out = p.fit(&request).unwrap();
+            let g = p.plot_fit(&out, y).unwrap();
+            p.mark_ec50(g, &out)
+        };
+        let m = fit("DoseResp5P", &[3.0, 94.0, -5.0, 0.9, 1.6], -9.0, 0.0, &[]).unwrap();
+        assert!((m.x + 5.0).abs() < 0.01 && (m.y - 48.5).abs() < 0.1, "{m:?}");
+        let m = fit("LogisticRichard5", &[3.0, 94.0, 2.0, 2.5, 1.0], 0.0, 12.0, &[4]).unwrap();
+        assert!((m.x - 2.0).abs() < 0.01 && (m.y - 48.5).abs() < 0.1, "{m:?}");
+        let m = fit("Boltzmann", &[3.0, 94.0, 2.0, 0.5], 0.0, 5.0, &[]).unwrap();
+        assert!((m.x - 2.0).abs() < 0.01, "x0 is the natural logarithm of the EC50: {m:?}");
+        let m = fit("Logistic5", &[3.0, 94.0, 2.0, 2.5, 1.5], 0.0, 12.0, &[4]).unwrap();
+        let middle = 2.0 / (2f64.powf(1.0 / 1.5) - 1.0).powf(1.0 / 2.5);
+        assert!((m.y - 48.5).abs() < 0.1 && (m.x - middle).abs() < 0.01, "{m:?}");
+        let m = fit("OneSiteCompFitKi", &[94.0, 3.0, -7.0, 9.0, 1.0], -10.0, -2.0, &[3, 4]).unwrap();
+        assert!((m.x + 6.0).abs() < 0.01, "log10 of Ki (1 + H1/H2): {m:?}");
+        let e = fit("DoseRespShift", &[-5.0, 5.0, 3.0, 94.0, 0.9], -9.0, 0.0, &[1]).unwrap_err();
+        assert!(e.contains("not at the half response"), "{e}");
     }
 }

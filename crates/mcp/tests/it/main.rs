@@ -4,8 +4,10 @@
 
 mod analyze_bridge;
 mod batch;
+mod box_form;
 mod executor;
 mod hardening;
+mod kde2d;
 mod multipage_pdf;
 mod new_sheet;
 mod protocol_regressions;

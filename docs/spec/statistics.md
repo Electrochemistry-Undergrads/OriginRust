@@ -10,7 +10,7 @@ Origin numbers with a tolerance next to each group, and the inputs and Origin nu
 `crates/calc/tests/fixtures/stats2_origin.rs`, which `tools/origin-ref/stats2-make-fixture.py` writes from
 the raw output of the runs (`stats2-*.out.txt`, `stats2-*.cases.json`).
 
-The numerics are in `crates/calc` (`hypothesis`, `anova`, `anova2`, `nonparam`, `correlation`, `freq`,
+The numerics are in `crates/calc` (`hypothesis`, `anova`, `anova2`, `homogeneity`, `welch_anova`, `effectsize`, `nonparam`, `correlation`, `freq`,
 `normality`), the operations in `crates/core/src/analysis.rs` and its `statistics` submodule, the command line
 is `argos analyze ttest | vartest | proptest | anova | anova2 | mannwhitney | signrank | kruskal | corr | histogram | normality | stemleaf | crosstab | bin2d`, and
 the app has a Statistics menu with one window.
@@ -47,7 +47,7 @@ per test.
 
 ## 2 One-way ANOVA
 
-Each column is a group (missing values are ignored). The summary table has the rows Model (between
+Each column is a group (missing values are ignored), or a factor column names the group of each row (2.4). The summary table has the rows Model (between
 groups), Error (within) and Total with DF, sum of squares and mean square, and for Model the
 statistic F = MS(model) / MS(error) and `Prob>F` from the F distribution. Origin also reports the
 descriptive statistics of the groups (N, mean, SD, SEM) and R-squared (`SS model / SS total`), the root of
@@ -85,6 +85,100 @@ is 4.4e-6 below the exact 3.6733777, which moves its interval ends by that facto
 error of a fixed-grid algorithm such as AS 190, which NAG's routine is based on. Argos keeps the
 exact values; a fixture compared with Origin must allow 1e-7 absolute on Tukey p-values (evidence:
 `re-workspace/scratch/origin-diff/stats-fit/`, `anova::tukey_tail_tests`).
+
+### 2.1 Tests for equal variance (T773; published formulas, not measured)
+
+From OriginLab's published pages `onewayanova-algorithm` and `twowayanova-algorithm` (docs.originlab.com/origin-help). Each test
+is a one-way ANOVA of a transformed copy of the data over the groups, with `k - 1` and `N - k` degrees of freedom:
+
+| Origin's box | Transformed data | Title on the sheet |
+|---|---|---|
+| Levene \| \| | `\|y - group mean\|` | Levene's Test (Absolute Deviations) |
+| Levene ( )^2 | `(y - group mean)^2` | Levene's Test (Squared Deviations) |
+| Brown-Forsythe | `\|y - group median\|` | Brown-Forsythe Test |
+
+The groups of a two-way ANOVA are the cells of its design, with or without the interaction in the model. (The three-way ANOVA was
+measured to use its finest cells, section 25.) The page does not say it for two factors.
+
+Argos writes rows Model and Error with DF, Sum of Squares, Mean Square, F Value and Prob>F, and a sentence at the level chosen for
+these tests (0.05). All tests are off by default. Code: `crates/calc/src/homogeneity.rs`; the three-way ANOVA uses it too.
+
+The error sum of squares is added up within the groups, with the rounding rule of section 25 (T761). For squared deviations the
+rounding of a number counts `2 |deviation|` times. When no group's deviations vary (two numbers each, constant groups) F and p do
+not exist; the cells are empty and a note says why.
+
+### 2.2 Effect size (T773; not measured)
+
+Origin's one-way dialog has a box Effect Size: "Eta-squared, Cohen's f and Omega-squared". The app Effect Size for ANOVA gives
+eta-squared and omega-squared of two factors with their partial forms. Neither page has formulas. Argos uses, with `SS` and `df` of
+the term, `MSE` the error mean square and `N` the numbers:
+
+- `eta^2 = SS / SS total`, partial `SS / (SS + SS error)`
+- `omega^2 = (SS - df MSE) / (SS total + MSE)`, partial `(SS - df MSE) / (SS + (N - df) MSE)`
+- `f = sqrt(SS / SS error)`, which is `sqrt(eta^2 / (1 - eta^2))` in a one-way table
+
+The app's page shows eta-squared 0.20009 and 0.34406 for two factors in a table of 24 numbers. These formulas give its other six
+numbers from those two, to the printed digits. **Cohen's f is not confirmed:** some programs take `sqrt((k - 1) F / N)` or a form
+corrected for bias, and the page calls it a "mean difference metric".
+
+The one-way table has eta-squared, Cohen's f and omega-squared; the two-way table has a row for each term with eta-squared, partial
+eta-squared, omega-squared and partial omega-squared. Omega-squared is negative where F is below 1 (not cut off at 0).
+
+### 2.3 Welch's ANOVA and Games-Howell (T773; not measured)
+
+Origin's box "Equal Variance Assumed" is on. Off, the report has "Welch's Test" in the place of the ANOVA table, and Games-Howell
+is the only means comparison (page `onewayanova-dialog`). The page has no formulas; Argos uses the textbook ones (Welch 1951, Games
+and Howell 1976). With `w = n / s^2` of each of the `k` groups, `W` their sum, `m` the mean of the group means weighted by `w` and
+`L = sum (1 - w / W)^2 / (n - 1)`:
+
+- `F = (sum w (mean - m)^2 / (k - 1)) / (1 + 2 (k - 2) L / (k^2 - 1))`, with `k - 1` and `(k^2 - 1) / (3 L)` degrees of freedom.
+- A pair has `SE = sqrt(si^2 / ni + sj^2 / nj)`, Satterthwaite's degrees of freedom and `q = sqrt 2 |diff| / SE`. Its p-value is the
+  upper tail of the studentized range of `k` means; the limits are `diff +- q_crit SE / sqrt 2`.
+
+The report lists MeanDiff, SE, DF, q Value, Prob, Alpha, Sig, LCL and UCL in the pair order of section 2. The Multiple Comparisons
+Plot (section 23) reads it. The chosen method of the pooled comparison (Tukey, ...) is not used. Every group needs two numbers. A
+group without variance has an infinite weight: the test is left empty and a sentence names the group; the pairs are still compared.
+
+Two means that differ by no more than the rounding of their own numbers have the difference 0 and q 0; a third group far
+away does not widen that limit.
+
+The effect sizes stay those of the ordinary table. The power is that of the F test with equal variances, so it is refused here.
+
+`ptukey_upper` was made for whole degrees of freedom. With a fraction, below 10, its density has no Taylor series at 0; the integral
+is split there, which brings it back to 1e-9 of scipy.
+
+### 2.4 Indexed input and power (T773)
+
+**Indexed input** of the one-way ANOVA: two columns, the factor (text or numbers) and the data. The levels are numbered as they first
+appear, as in section 7. A row without a level or without a number is left out and counted in the notes; masked and filtered rows are
+left out. The means of at most 64 levels are compared pair by pair. Dunnett's control is a level. The window starts on Indexed
+when a text column and a column of numbers are chosen, in either order (the text column is the factor), or one column of numbers in
+a sheet with a text column. On the command line the factor comes first.
+
+**Power** of the F test of a term (published formula, both algorithm pages): `1 - F'(Fcrit; df, dfe, nc)`, F' the noncentral F
+distribution and `nc = SS / MSE`. For a hypothetical size `n'`: `nc = (SS / MSE) n' / N` and `dfe = n'` minus the parameters of the
+model. This is the rule measured for the three-way ANOVA (section 25).
+
+- **A sample size is the number of all observations.** The tutorial prints "Actual Power, Alpha 0.05, Sample Size 80, Power 0.99976"
+  for four groups of 20. The tool of section 12 counts per group.
+- In the two-way ANOVA every term has the size `N`. The measured three-way report used `N` times the number of factors of a term
+  as its "actual" size. The two-way page does not say that, so Argos does not do it; Origin's row for A*B may differ.
+- Without variation within the groups, or without error degrees of freedom, there is no power (empty cell and a note).
+
+**Checks.** The help's tutorial (docs.originlab.com/tutorials/1wayanova) prints Levene's table (SS 18.06843 and 1323.76846, F
+0.34578, p 0.79229), the ANOVA table, the Tukey table and the power; `crates/calc/tests/it/origin_doc_anova.rs` reproduces them from
+the printed means and sums of squares (the data are an Origin sample file and are not here). The rest is checked with mpmath, scipy
+(`levene`, `studentized_range`, `ncf`), statsmodels and pingouin on our own data, in eight units and levels
+(`crates/calc/tests/it/anova_variance_reference.rs`, `tools/anova-variance-ref.py`).
+
+**Command line:** `analyze anova --indexed --y FACTOR,DATA`, `--unequal`; `analyze anova` and `anova2` `--levene`,
+`--levene-squared`, `--brown-forsythe`, `--variance-alpha`, `--effect-size`, `--power`, `--power-sizes 50,100`, `--power-alpha`.
+**Window:** the tabs Input, Tests for Equal Variance and Power Analysis; Origin keeps the means comparison on a tab of its own.
+
+**Not measured:** the titles and column order of Origin's Welch and Games-Howell tables, whether it prints q or t there, Cohen's f,
+the effect size and power tables of the two-way report, its size for A*B, and what Origin prints when a test does not exist.
+**Not built:** grouping letters, the summary and diagnostic graphs, the residual plots, the difference or sample size for a wanted
+power, power curves.
 
 ## 3 Frequency counts and histogram
 
@@ -224,6 +318,9 @@ the methods 1 Tukey, 2 Bonferroni, 3 Sidak, 4 Fisher, 5 Scheffe, which differs f
 Holm methods (section 11) and Dunnett (section 15) are in the one-way ANOVA only. For constant data Origin's 0/0 turns into p = 0 and "significant" for
 equal means; Argos says p = 1.
 
+**Added tables (T773).** Tests for equal variance of the cells, effect sizes and the power of each term: sections 2.1, 2.2 and 2.4.
+They are off by default and come after the comparisons.
+
 **Sheet.** `ANOVA2Way1`: one table of N, mean, SD and SEM for each level of A, each level of B, each cell (with the
 interaction) and all the data; the ANOVA table; R-squared and root MSE; the comparison table. The descriptive
 statistics of the cells that Origin's library returns are only right for data sorted by cell (our test data are
@@ -236,7 +333,7 @@ reports have a table of descriptive statistics, a table of ranks and a table of 
 numbers in one table row per test and in the result sheet. Missing values are ignored. Ranks: tied numbers get the
 mean of the ranks they span (the "tie correction" of the variance below is then needed and was confirmed).
 
-**Mann-Whitney** (`mwtest`; only the raw form, one column per sample, is taken; Origin also has indexed data).
+**Mann-Whitney** (`mwtest`; raw form, one column per sample, or indexed, section 8.1).
 `R1` is the rank sum of the first sample in the pooled ranks, `U = R1 - n1 (n1 + 1) / 2` (Origin prints the U of the
 first sample, not the smaller one). Normal approximation: mean `n1 n2 / 2`, variance
 `n1 n2 / 12 ((N + 1) - sum(t^3 - t) / (N (N - 1)))`, continuity correction 0.5. The printed Z is
@@ -269,13 +366,55 @@ two-sided twice the smaller, at most 1; the runs agree to 1e-9, including ties a
 nothing to rank, Origin prints T = 0, no Z and p = 1; Argos says so in a sentence. Origin's normal tail gives 0 beyond
 about 8 standard deviations, ours is exact there (compared with an absolute 1e-12).
 
-**Kruskal-Wallis** (`kwanova`; raw form, one column per group). `H = 12 / (N (N + 1)) sum(R_i^2 / n_i) - 3 (N + 1)`
+**Kruskal-Wallis** (`kwanova`; raw form, one column per group, or indexed, section 8.1). `H = 12 / (N (N + 1)) sum(R_i^2 / n_i) - 3 (N + 1)`
 divided by `1 - sum(t^3 - t) / (N^3 - N)`; chi-squared with k - 1 degrees of freedom. A group of one number is
 allowed. If all numbers are equal H = 0 and p = 1. Origin has no exact option, and none is built.
 
 Argos's tools: `Tool::MannWhitney` (tail, exact, alpha), `Tool::SignedRank` (one-sample with the median, or paired;
 tail; whether to decide with the exact p; alpha) and `Tool::KruskalWallis`; sheets `MannWhitney1`, `SignedRank1`,
 `KruskalWallis1`. Each gives a sentence with the statistic, p-value and decision.
+
+### 8.1 Indexed input and pairwise comparisons (T791; published dialogs, textbook formulas, not measured)
+
+**Indexed input** (Mann-Whitney, two-sample Kolmogorov-Smirnov, Kruskal-Wallis, median test, Friedman). Origin's
+dialogs call it "Input Data Form". A factor column (text or numbers) and a data column; the groups are the levels in
+the order they first appear, as in the ANOVAs. Rows without a level or without a number are left out and counted in a
+note. The two-sample tests need exactly two levels. Friedman takes a factor, a data and a subject column: every
+subject needs exactly one number for every level (rows with all three cells empty are skipped), else the run is
+refused and names the row, or the subject and the level; one level or one subject is refused too. The numbers are turned into one group per level before the
+test runs, so raw and indexed runs give the same numbers. Raw stays Argos's default (Origin's is Indexed); the
+window starts Indexed when the chosen columns can only be indexed data, with a selected text column as the factor.
+The Friedman window starts Indexed when three columns (chosen, or the whole sheet) hold one pair that crosses like a
+factor and a subject (no pair of levels twice, more than half of the pairs filled), one of the two text and the third
+column numbers; the factor is the one of the pair with fewer levels. With as many levels in both, or two such pairs,
+it starts Raw, because a swapped balanced design would run without a refusal. Switched to Indexed by hand, unclear
+boxes show the columns in turn, the X column first.
+
+**Multiple comparisons** (Origin's group of the same name; off by default), all pairs in the order (1,2), (1,3),
+(2,3), (1,4), ..., named "later earlier", differences later minus earlier, with a level of their own (default 0.05).
+They are listed whether or not the test itself is significant.
+
+- **Dunn's test** after Kruskal-Wallis and the median test, on the ranks of all numbers together:
+  `z = (mean rank j - mean rank i) / sqrt((N (N + 1) / 12 - sum(t^3 - t) / (12 (N - 1))) (1 / n_i + 1 / n_j))`,
+  two-sided normal p. After Friedman: the mean ranks within blocks and the standard error `sqrt(k (k + 1) / (6 n))`
+  (on rank sums `sqrt(n k (k + 1) / 6)`).
+- **p adjustment** of Dunn's test: Bonferroni (default), Holm or none. Origin's help does not say what it uses. The
+  sheet shows the adjusted p ("Prob") and the plain one ("Unadjusted Prob"); "Sig" is judged on the adjusted one.
+- **Wilcoxon-Nemenyi-McDonald-Thompson** (Friedman only, large-sample form): `q = |R_i - R_j| / sqrt(n k (k + 1) / 12)`
+  from the rank sums, p from the studentized range of k means with infinite degrees of freedom.
+- **Ties.** Kruskal-Wallis's and the median test's Dunn correct for tied ranks (formula above). The Friedman
+  comparisons do not, as Origin's Friedman statistic does not (section 10).
+
+Sheet columns of a block: "Dunn comparison" or "Nemenyi comparison" (the pair), "MeanRankDiff", "SE", "Z Value" or
+"q Value", "Prob", "Unadjusted Prob" (Dunn), "Sig". A report with comparisons offers the Multiple Comparisons Plot
+(Origin's "Paired Comparison Plot"): the groups' own numbers (means, box, violin or points, section T64) with the
+brackets from the first block (Friedman with both tests: Dunn's). At most as many groups are compared as in the
+one-way ANOVA. Command line: `--indexed`, `--dunn`, `--adjust bonferroni|holm|none`, `--nemenyi`,
+`--comparison-alpha`, `--comparison-plot`; MCP the same options of `analyze`.
+
+Checked: Dunn and Nemenyi against numpy, statsmodels and scipy (`tests/reference_rank_comparisons.rs`); the mileage
+table of OriginLab's tutorial gives its printed chi-square 12.59645, p 0.0056. Not measured: Origin's p adjustment,
+its handling of ties in the comparisons, its sheet layout and its comparison plot.
 
 ## 9 Correlation coefficients
 
@@ -405,7 +544,8 @@ and `Tool::RowStatistics`; result sheets `SignTest1`, `KolmogorovSmirnov1`, `Med
 `Grubbs1`, `Dixon1`; command line `analyze sign | ks2 | mediantest | friedman | grubbs | dixon | rowstats`; menu
 entries Statistics > Nonparametric Tests > Two Sample Kolmogorov-Smirnov Test, Mood's Median Test, Friedman ANOVA,
 Paired Sample Sign Test and Statistics > Descriptive Statistics > Statistics on Rows, Grubbs Test, Dixon's Q-test
-(labels from the X-Function descriptions). Not done: the indexed input forms, the outlier box plot (`box`),
+(labels from the X-Function descriptions). Indexed input of the two-sample Kolmogorov-Smirnov,
+median and Friedman tests and the comparisons: section 8.1. Not done: the outlier box plot (`box`),
 Origin's report layout, outlier tests that remove several points in turn.
 
 ## 11 Holm comparisons of the one-way ANOVA
@@ -444,7 +584,7 @@ tables, 386 pairs.
 ## 12 Power and sample size
 
 Origin's Statistics > Power and Sample Size tools (`PSS_tTest1`, `PSS_tTest2`, `PSS_tTestPair`, `PSS_ANOVA1`; also
-proportion and variance tests, Argos's own in 12.1). The X-Functions themselves refused every call from a script (all
+proportion, variance and Poisson rate tests in 12.1 and Sample Size for Estimation in 12.2). The X-Functions themselves refused every call from a script (all
 returned an error for any argument form we tried), so their report layout was not read; the numbers come from the
 statistics library functions they call (public functions `ocmath_tTest_powers1`, `ocmath_tTest_samplesize`,
 `ocmath_two_sample_tTest_powers1` and `_samplesize`, the `_pair` versions, `ocmath_anova_powers1` and
@@ -479,51 +619,114 @@ both tails, significance levels from 1e-8 to 0.5, effects from 0.007 to 4 standa
   and sample size 3 with return code 0 (all wanted powers), while 15 standard deviations gives -186 and size 2 as above;
   Origin's noncentral t seems to fail there. Argos gives -186-style size 2.
 - Argos: `argos_calc::{t_power, t_powers, t_sample_sizes, anova_power, anova_powers, anova_sample_sizes, pnt, pnf}`;
-  `Project::power_analysis` (new workbook `Book<n>` with the columns Sample Size and Power) and
-  `analysis::power_analysis`; `argos analyze power --test one-sample|two-sample|paired|anova --sizes ... | --powers ...`
-  (no data file); Statistics > Power and Sample Size > the four tests (a small window; the report layout of Origin's tool
-  is not copied).
+  `Project::power_analysis` (new workbook) and `analysis::power_analysis`; `argos analyze power --test
+  one-sample|two-sample|paired|anova --sizes ... | --powers ...` (no data file; `--export`, `--save`); Statistics > Power
+  and Sample Size > the four tests (a small window; the report layout of Origin's tool is not copied). Above 10 000
+  degrees of freedom the Student quantile is a series around the normal one, and the ANOVA takes its F point and beta function
+  from `argos_calc::tails` (T770, checked against mpmath; the library's lose their digits there, and the ANOVA search did not
+  end for a sum of squares of 1e-7). A search ends at 1e9 observations with a message that says so.
+- **The table** (T770, all tests; the columns follow the result sheets pictured in OriginLab's tutorial): Sample Size and
+  Power, or Target Power, Sample Size and Actual Power (the power of the size found). Several alternative values
+  (`--alternatives`, the window's "Alternative ...(s)" or "2nd Group ...(s)" field; not for the ANOVA) give a first column
+  with the alternative and a block of rows for each. Alpha and the null value stand in the notes, not in columns.
+- **Power Curve** (T770; `--curve`, the window's box; not for the ANOVA; `power_curve.rs`): the power against the
+  alternative, one line per sample size of the table, with the alternatives of the table as red marks, axis 0 to 1, a
+  grid, a title and beside the frame a legend headed "Sample Size:". Horizontal axis as published: the alternative proportion or rate, the second
+  group's proportion or rate, variance / null variance, variance 1 / variance 2, the difference of the means. The points
+  are on their own sheet of the workbook. The range is Argos's rule: from the value without an effect to where the
+  smallest sample has a power of 0.995 (at most three times as far as the largest sample needs), on the sides the test
+  looks at, and past every alternative of the table. The box with the assumptions beside Origin's graph is not drawn. Up
+  to 24 sizes.
 
-### 12.1 Proportion and variance tests (T415; Argos's own, not measured)
+### 12.1 Proportion, variance and Poisson rate tests (T415, T770; published formulas, not measured)
 
-Origin's proportion and variance power tools were not measured (their X-Functions refuse script calls, as above), so
-these are textbook powers of the tests Argos runs in section 21, in the same window, workbook and CLI
-(`--test one-proportion|two-proportions|one-variance|two-variances`, `--mean1` and `--mean2` the two proportions or
-variances; Statistics > Power and Sample Size > One-Proportion Test, Two-Proportion Test, One-Sample Variance Test,
-Two-Sample Variance Test, with no standard deviation box). `z` is the `1 - alpha/2` normal point (two-sided) or
-`1 - alpha` (one-sided), `n` the sample size (per group for two samples, equal groups):
+Origin's X-Functions for these (`PSS_proportionTest1`, `PSS_proportionTest2`, `PSS_varTest1`, `PSS_varTest2`,
+`PSS_poissonTest1`, `PSS_poissonTest2`) were not run. The powers follow OriginLab's published algorithm pages (PSS: One- and
+Two-Sample Proportion, Variance and Poisson Rate Test) and reproduce every number printed for them in OriginLab's tutorial
+"Power and Sample Size" at the printed digits (`crates/calc/tests/it/origin_doc_power.rs`). Same window, workbook and CLI as
+above (`--test one-proportion|two-proportions|one-variance|two-variances|one-poisson-rate|two-poisson-rates`; `--mean1` and
+`--mean2` the two values, for one sample the alternative and the null value; Statistics > Power and Sample Size). `z` is
+the `1 - alpha/2` normal point (two-sided) or `1 - alpha` (one-sided), `n` the sample size (per group for two samples,
+equal groups):
 
 - **One proportion** `p` against `p0` (normal-approximation z test, standard error at `p0`): power
   `Phi((|p - p0| sqrt n - z sqrt(p0 q0)) / sqrt(p q))`, plus `Phi((-|p - p0| sqrt n - z sqrt(p0 q0)) / sqrt(p q))` when
   two-sided.
-- **Two proportions** `p1`, `p2` (unpooled z test, the default of section 21): the same with `sqrt(p1 q1 + p2 q2)` for
-  both standard errors.
+- **Two proportions** `p1`, `p2` (pooled z test, the published formula and the default since T770): with `pbar = (n1 p1 +
+  n2 p2) / (n1 + n2)`, `se0 = sqrt(pbar qbar (1/n1 + 1/n2))` under the null and `se1 = sqrt(p1 q1 / n1 + p2 q2 / n2)` under
+  the alternative, power `Phi((|d| - z se0) / se1) [+ Phi((-|d| - z se0) / se1)]`. Until T770 the default was the unpooled
+  test, `se1` in both places; it is now an option (`--unpooled`, "Standard error: Unpooled"), Argos's own. A stored
+  request without the field `pooled` still means the unpooled test.
 - **One variance** `s2` against `s02` (chi-square, `n - 1` df): with `r = s2 / s02` the statistic is `r` times a
   chi-square, power `F(c(alpha/2) / r) + 1 - F(c(1 - alpha/2) / r)`; one-sided, the tail in the direction of `r`.
-- **Two variances** `s1`, `s2` (F with `n - 1` and `n - 1` df, `r = s1 / s2`): the same with the F distribution.
-- Equal values give power alpha; one-sided tests look in the direction of the effect, as for the t tests. Sizes must be
-  whole numbers, a size below 2 has no power, proportions lie in (0, 1) and variances above 0. Sample sizes are the
-  smallest whole number from 2 up that reaches each wanted power; a wanted power that 2 already reaches has none
-  (the note gives the power of 2).
-- Checked against scipy (`tools/power-rate-ref.py`, `crates/calc/tests/it/power_rate_reference.rs`: 64 cases of the four
+- **Two variances** `s1`, `s2`, two methods, both by default, with a column (and curve) each (`--variance-method
+  both|levene|f`, the boxes Levene's and F Test):
+  - *F test* with `n1 - 1` and `n2 - 1` df and `r = s1 / s2`: as for one variance, with the F distribution.
+  - *Levene's*: `rho = sqrt(s1 / s2)`, `theta = sqrt((rho^2 + n1/n2) / (rho^2 n1/n2 + 1))`, `shift = (rho - 1) / (sqrt(pi/2 -
+    1) sqrt(rho^2/n1 + 1/n2))`, `t` the Student point with `n1 + n2 - 2` df: power `Phi(shift - t/theta) [+ Phi(-shift -
+    t/theta)]`. `rho` is the ratio of the standard deviations; only this gives the printed numbers for variances 0.75 and
+    1. The formula takes the Student point but normal probabilities, so its power for equal variances is a little below
+    alpha in small samples (0.043 for 0.05 with 20 per group).
+- **One Poisson rate** `l` against `l0`, exposure `T` of one observation: the z test with `se0 = sqrt(l0 / (n T))`, `se1 =
+  sqrt(l / (n T))`.
+- **Two Poisson rates** `l1`, `l2`, exposures `T1`, `T2` (`--exposure T1,T2`; one value counts for both): `lc = (T1 l1 + T2
+  l2) / (T1 + T2)`, `se0 = sqrt(lc / n (1/T1 + 1/T2))`, `se1 = sqrt(l1 / (n T1) + l2 / (n T2))`.
+- Equal values give power alpha (except Levene's, above). A one-sided test is for a named side (`--side greater|less`, the
+  window's Alternative Hypothesis: Greater Than is the alternative above the null value, or the first group above the
+  second); with `--one-sided` alone it looks in the direction of the effect, as for the t tests. No sample size exists for
+  the wrong side; that is refused.
+- Sizes must be whole numbers, a size below 2 (1 for a rate) has no power, proportions lie in (0, 1), variances and rates
+  above 0. Sample sizes are the smallest whole number that reaches each wanted power; a wanted power that 2 observations
+  already reach has none (the note gives the power of 2). For a rate the smallest sample is 1 and may be the answer.
+  Searches end at 1e9 (F test 1e7, which takes longer with the size) with a message.
+- Checked against scipy: the pooled, Levene, F and rate powers (both tails, unequal groups and exposures, powers to 1e-10
+  and sizes exactly; `tools/power-estimation-ref.py`, `crates/calc/tests/it/origin_doc_power.rs`); the unpooled, one-sample and
+  F tests (`tools/power-rate-ref.py`, `crates/calc/tests/it/power_rate_reference.rs`: 64 cases of four
   tests, both kinds of test, alpha 0.01 to 0.1, sizes 2 to 1000, powers to 1e-9 and sample sizes exactly; the variance
   powers are also confirmed by simulating the tests).
-- **Options** (T500; `--exact`, `--pooled`, `--ratio R`; the window's Method, Standard error and "Group 2 size / group
+- **Options** (T500; `--exact`, `--unpooled`, `--ratio R`; the window's Method, Standard error and "Group 2 size / group
   1 size" rows, shown for the tests they belong to, refused for the others):
   - *Exact one-proportion test*: the power of the binomial test of section 21, `sum_x P(x | n, p)` over the counts it
     rejects at `alpha`: two-sided every count whose p-value (the probability under `p0` of the counts no more likely
     than it, within a relative 1e-7) is at most `alpha`; one-sided the tail in the direction of the effect. The power
     is not monotone in `n`, so the sample size is the first `n` from 2 that reaches the wanted power (searched up to
     20 000).
-  - *Pooled two-proportion test*: the standard error under the null from `pbar = (n1 p1 + n2 p2) / (n1 + n2)`, `se0 =
-    sqrt(pbar qbar (1/n1 + 1/n2))`, with the unpooled `se1 = sqrt(p1 q1 / n1 + p2 q2 / n2)` under the alternative:
-    power `Phi((|d| - z se0) / se1) [+ Phi((-|d| - z se0) / se1)]`.
   - *Unequal groups* (two proportions or variances): `n2 = R n1` (not rounded); the sizes are the first group's, and
     the smallest is the one whose second group has 2; the F test takes `n1 - 1` and `n2 - 1` df.
   - Checked against scipy's `binomtest` rejection regions (five cases, both tails, and the first `n` reaching 0.8) to
     1e-10 and statsmodels 0.15's `power_proportions_2indep` (four cases, ratios 0.5 to 2, both kinds of test) to 1e-12
     (`exact_pooled_and_unequal_proportion_powers_match_scipy_and_statsmodels`, `re-workspace/scratch/t480/power_ref.py`,
     local only).
+- **Not measured:** the smallest size Origin reports (2 or 1), what it does for a wanted power below the smallest sample's,
+  for the wrong side and for sizes that are not whole; its own rule for the ends of the curves; whether unequal groups can
+  be entered at all.
+
+### 12.2 Sample Size for Estimation (T770; Argos's formulas, not measured)
+
+Origin's tool (`sample_size_estimation`, Statistics > Power and Sample Size > Sample Size for Estimation) finds the sample
+size whose confidence interval has a wanted margin of error, or the margin of given sizes. OriginLab's page describes the
+inputs and prints no formula. Argos takes exact intervals around the value typed in, with `g = (1 - level) / 2` (two-sided)
+or `1 - level` (a bound):
+
+- **Mean (normal)**, standard deviation `s`: `t(1 - g, n - 1) s / sqrt n`; with a known standard deviation `z(1 - g) s /
+  sqrt n`. The tutorial's example (standard deviation 200, margin 25, 95 %, two-sided) gives the 249 printed there.
+- **Standard deviation, variance (normal)**: the chi-square limits with `n - 1` df.
+- **Proportion**: the Clopper-Pearson limits with `x = n p`, which need not be whole.
+- **Poisson rate** (exposure `T`) and **mean**: the exact limits `chi2(g, 2x) / (2 n T)` and `chi2(1 - g, 2x + 2) / (2 n T)`
+  with `x = n T l`.
+- The margin is the distance from the value to the limit; two-sided the larger of the two, and both are in the table
+  (Lower Margin, Upper Margin) where they differ. The size is the smallest whole number, up to 1e7, whose margin is not
+  above the wanted one; the table gives its actual margin.
+- Large counts and samples (`argos_calc::tails`): above 100 000 degrees of freedom the chi-square point is the
+  Cornish-Fisher series around the normal one, and the incomplete beta function (proportion here, F test in 12.1) runs its
+  continued fraction to the end. The library's lose their digits there or never end. Expected counts up to 1e15 and samples of
+  1e7 agree with scipy to 1e-8 of the margin. A count that no number can hold is refused.
+- Checked against scipy (margins to 1e-9, sizes exactly, both directions, two-sided and bounds;
+  `tools/power-estimation-ref.py`). `argos_calc::estimation_size`, `Project::sample_size_estimation`, `argos analyze
+  estimation-size --parameter mean|sd|variance|proportion|poisson-rate|poisson-mean --value V --margins ... | --sizes ...
+  [--level 95] [--interval two-sided|lower-bound|upper-bound] [--sd-known] [--exposure T]`.
+- **Not measured:** whether Origin uses exact or normal limits for everything but the mean, and which side it reports when
+  they differ.
 
 ## 13 2D frequency counts and binning
 
@@ -738,7 +941,7 @@ warning is not a cell, so labels and warnings come from (a) only.
   spelling in plain character order (measured: `A`, `C`, `[`, `_z`, `b`), as Argos does.
 - Level limit: no refusal up to 1001 levels against two (Pearson, df and p of 600, 1000 and 1001 levels equal
   Argos's; suite `crosstab_cmh`). Origin is slow there (400 levels 22 s, 600 levels 51 s), and 1500 levels made the
-  session fail without a limit message. Argos refuses more than 10000 levels per variable or too many cells.
+  session fail without a limit message. Argos refuses more than 10000 levels of the row or the column variable, or more than 250000 cells.
 - One level in a variable is not refused: 1 x 2 and 1 x 1 tables give chi-square 0, df 0, p 1 and an adjusted residual
   of `--` (c11, c12 of (a)). Argos does the same (adjusted residual NaN).
 - Frequency column (Origin's `freq`; Argos: an optional third column, `--y ROW,COLUMN,FREQUENCY` or the window's
@@ -786,8 +989,8 @@ warning is not a cell, so labels and warnings come from (a) only.
   column. Rows: `CMH Chi-Square` `(|sum a - sum E(a)| - 1/2)^2 / sum Var(a)` with df 1 (layers of fewer than two cases
   left out), the same without the continuity correction, the Mantel-Haenszel common odds ratio `sum(ad/n) / sum(bc/n)`
   with Robins-Breslow-Greenland limits at `1 - alpha`, and Breslow-Day's homogeneity test over the layers
-  (df = layers - 1). The pooled table and its tests are the ordinary cross tabulation of all rows. A
-  table larger than 2 x 2 gets a note instead. Also checked against R's `mantelhaen.test` example (Rabbits: 3.9286, p
+  (df = layers - 1), also with Tarone's correction. The tables and tests of each layer and of the total
+  are in 15.2a. A table larger than 2 x 2 gets a note instead of this analysis. Also checked against R's `mantelhaen.test` example (Rabbits: 3.9286, p
   0.04747, odds ratio 7, limits 1.026713 to 47.725133) and numpy (`re-workspace/scratch/stats-origin/cmh/cmh_ref.py`,
   Breslow-Day 8.627331762365145 on 2 df), to 1e-12 (1e-6 for R's printed limits); calc `crosstab::cmh`.
 
@@ -840,6 +1043,83 @@ where the exact value, which Origin's own kappa p gives, is 0.18883007821588; Bo
 on 9 tables, including zero cells) is kept (`scipy_stats_compare.rs`); `Fisher::odds_ratio` keeps scipy's convention
 (infinite for `b c = 0`) while the sheet's odds ratio follows Origin (`--`).
 
+### 15.2a Measures of association, layers, table input (T772; published formulas, not measured)
+
+Sources: OriginLab's published pages (they describe the newest Origin) `origin-help/crosstabs-algorithm`,
+`crosstab-dialog`, `crosstab-results`, `x-function/ref/details-of-treenodes-in-crosstab`, and the tutorial
+`tutorials/crosstab`, whose pictures print the tables, chi-square tests and three measures of an example with a layer.
+Argos gives those printed numbers. Everything else is checked against mpmath, scipy and statsmodels only.
+The window has Origin's tabs Input, Statistics (the numbers of each cell, the significance level) and Tests (the
+measures). Origin's Tests tab also switches the tests on and off; Argos always makes those the table allows.
+
+**Measures of association.** Off by default, as in Origin's `massocial` tree. The window has a box for each in the
+branch Measures of Association; the command line has `--association phi,cramer,ccoeff,gamma,kendall,somer,lambda,ucoeff`
+or `all`. `argos_calc::association`; `f` are the counts, `r`, `c` the row and column totals, `X` Pearson's chi-square,
+`P` and `Q` twice the numbers of concordant and discordant pairs, `D_r = N^2 - sum r^2`, `D_c = N^2 - sum c^2`,
+`q = min(R, C)`, `H` entropies, `I` the mutual information.
+
+| Row | Estimate |
+|---|---|
+| Phi | `sqrt(X / N)`; for 2 x 2 `(ad - bc) / sqrt(r1 r2 c1 c2)`, with its sign |
+| Cramer's V | `sqrt(X / (N (q - 1)))` |
+| Contingency Coefficient | `sqrt(X / (X + N))` |
+| Gamma | `(P - Q) / (P + Q)` |
+| Kendall's tau-b, tau-c | `(P - Q) / sqrt(D_r D_c)`, `(P - Q) q / (N^2 (q - 1))` |
+| Somers' D C\|R, R\|C, Symmetric | `(P - Q) / D_r`, `/ D_c`, `/ ((D_r + D_c) / 2)` |
+| Lambda C\|R, R\|C, Symmetric | `(sum of the row maxima - max c) / (N - max c)`, the same for the columns, and the two numerators over the two denominators |
+| Uncertainty Coefficient C\|R, R\|C, Symmetric | `I / H(columns)`, `I / H(rows)`, `2 I / (H(rows) + H(columns))` |
+
+`C|R` predicts the column variable from the row variable.
+
+Two columns of standard errors:
+
+- **SE** is the published formula. For gamma, tau-b, Somers' D and the uncertainty coefficient it is the error under
+  independence, so `estimate / SE` tests against 0 and it is not for confidence limits. Phi, V and the contingency
+  coefficient have none.
+- **Asymptotic SE** (Argos's addition) is the delta-method error at the table as it is,
+  `sqrt(sum f (d estimate / d f)^2)`. It is the same as SE for tau-c and lambda.
+
+Where the published page is not followed:
+
+- Cramer's V: the page divides by `N min(R, C)`. The tutorial's printed 0.35096, 0.11097 and 0.2235 need
+  `min(R, C) - 1` (0.28656 for the first with the page's formula).
+- Uncertainty, symmetric SE: the page has `P - (1/N) (...)^2`; its other two formulas and the delta method have
+  `P - N (...)^2`. Its symbols for `C|R` and `R|C` are exchanged; the row headings are right.
+- Tarone: the page subtracts `sum (a - A)^2 / sum (1/V)`. Tarone's statistic (and statsmodels) subtracts
+  `(sum (a - A))^2 / sum (1/V)`.
+- The page prints the variance of `ln(common odds ratio)` with two denominators not squared; Argos keeps the
+  Robins-Breslow-Greenland variance that agrees with R.
+
+Edge cases: a table with one row or column, or with a negative count, has empty measures. An independent table gives
+exactly 0 and a table with one filled cell in each row and column exactly 1 (whole-number numerators). Lambda is empty
+where one level of the predicted variable has every case; where the largest count of a row or column is tied, its SE
+takes the one in the largest level of the predicted variable, otherwise the first (Argos's choice). A note names the
+order of the levels when an ordinal measure is chosen for text, since text levels go by letters.
+
+**Layers.** With a layer variable every block of the sheet has the tables of all layers one after another and the total
+last (Origin's order), with a column Layer before it (`Sex = Female`, ..., `Sex = Total`). The tests, Fisher's test,
+odds ratio, kappa and measures are made for each. The Cochran-Mantel-Haenszel rows follow under `All levels of Sex`,
+for a 2 x 2 table only, now with `ln(Common Odds Ratio)`, its SE and limits, and Tarone's test after Breslow-Day's. A
+level without a case in a layer is shown with counts of 0 and left out of that layer's tests, as a table of that layer
+alone would have it. A layer whose weights cancel gets a note and no tests. The layer variable has no limit of its own
+(matched pairs have a layer for every pair), but the layers count towards the limit of 250000 cells: 62499 layers of a
+2 x 2 table. The first note and the one-row-per-table summary name each layer; for more than 20 layers the notes and the summary
+have the first 20 and the total, and the sheet has them all.
+
+**Fisher's exact test** is left out, with a note, where more than 5 million tables have the margins of the 2 x 2 table.
+
+**Contribution to Chi-Square** (`--contribution`, a box in the window): `(O - E)^2 / E` for each cell, off by default.
+
+**Contingency Table input** (Origin's second input layout; `--contingency` with
+`--y ROW_FACTOR,COUNTS,COUNTS[,...][,LAYER]`): one column of counts for each level of the column variable, at least two,
+named after the column and kept in the order of the sheet. Rows with one level of the row factor add up; the weights
+follow the rules of the frequency column. Kappa and Bowker's test match the levels by name.
+
+**Tests.** `crates/calc/tests/it/crosstab_association_reference.rs` (the tutorial's 15 printed numbers; ten tables
+with values and both errors against `tools/crosstab-assoc-ref.py`, 1e-11 relative, 1e-8 for a nearly independent table
+of 1.8 million cases; Tarone against statsmodels), `crates/core/src/analysis/crosstab_report.rs`,
+`crates/cli/tests/it/analyze.rs`, `crates/app/src/app/ui_tests/crosstab_options.rs`.
+
 ### 15.3 Not measured against Origin, or not built
 
 Dunnett and the one-way means-comparison tables:
@@ -860,6 +1140,12 @@ Cross tabulation:
 - The first column's extent: Argos ends it at the last filled cell (as for discrete frequency); Origin's rule for
   trailing blanks of an imported column was not measured separately.
 - Origin's X-Function name for the cross tabulation window (the title shows the tool name alone) is `crosstab`.
+- Measures of association: whether Origin prints the standard error of its page under the name SE, and its number for
+  a table with ties in lambda. Layers: whether a level without a case in a layer stays in that layer's tests. The
+  default of Contribution to Chi-Square, and the names Origin gives the columns of a contingency table without a long
+  name.
+- Not built: the mosaic plot, the graphical summary and the diagnostic report (difference from expected in percent) of
+  Origin's Output tab.
 - The frequency column's rounding of a negative half (-2.5) and its masked cells; Fisher's test with a negative cell.
 - The names and layout of Origin's Cochran-Mantel-Haenszel report and its general R x C x K case (the numbers of the
   2 x 2 x K case are measured, above).
@@ -919,7 +1205,7 @@ refusals, large statistics) runs it against Argos. Raw runs: `re-workspace/scrat
   limits is 1e-6 of the SE (Origin's own quantile has about that accuracy); the cases beyond it, such as 1.25e-6 at
   6 DF and alpha 0.001, are listed as known with their gap.
 
-**Two-way window (measured, not built).** Origin offers Dunnett, like the other seven methods, for factor A, factor B
+**Two-way window (measured; the comparisons of A and B are built, section 26, T771, Dunnett is not).** Origin offers Dunnett, like the other seven methods, for factor A, factor B
 and the interaction. A main-effect comparison's SE is `sqrt(2 MSE_pooled / (n * levels of the other factor))`, where
 `MSE_pooled` pools the three within-subject error terms (with Interactions off, also the A*B sum of squares and DF),
 while its DF is the factor's own error DF (two designs, each with Interactions on and off). The interaction
@@ -993,6 +1279,12 @@ summed in the order of the data (measured with `1e16, 1, 1, 1, -1e16`, whose mea
 `sqrt(sum (v - mean)^2 / (n - 1))` with `mean = sum v / n`. This rule reproduces the location, sigma and four limits of
 every normal and lognormal case of the sweeps with a sigma other than 0 (275 cases: 52 and 110 of constant columns, 104
 of near-constant ones, 9 of order; `re-workspace/scratch/tests2/flat`).
+
+**`SD of Estimate`.** The parameter table has a fourth number per row, the standard error `se` that the limits use:
+`s / sqrt(n)` for the location, `s / sqrt(2n - 3)` for the sigma, `theta / sqrt(n)` for the exponential mean, and the
+root of the inverse information matrix for gamma and Weibull. The column and its place (after `Upper 95%`) are those of
+the picture in OriginLab's published tutorial on the tool; its numbers agree with its own limits by the formulas above
+(0.01015 for a sigma of 0.35614 of 617 numbers).
 
 **Goodness of fit (measured).** Per family Origin lists up to three tests; Argos lists the same rows with the decision
 column (`Can't reject <Family>` when the p-value, or the bound shown, is above 0.05, else `Reject <Family>`):
@@ -1080,6 +1372,38 @@ which data make Origin's fit fail is not known.
 Plain K-S needs three numbers; Origin prints `--` in the three cells for two numbers (Argos the same; the modified and
 A-D rows are computed for two numbers).
 
+The tables, as critical value to p; between two values p is interpolated linearly:
+
+| Test, family | Value looked up | Table | Bounds shown |
+|---|---|---|---|
+| K-S modified, normal and lognormal | `D (sqrt n - 0.01 + 0.85/sqrt n)` | 0.775 0.15, 0.819 0.10, 0.895 0.05, 0.995 0.025, 1.035 0.01 | `>0.15`, `<=0.01` |
+| K-S modified, exponential | `(D - 0.2/n)(sqrt n + 0.26 + 0.5/sqrt n)` | 0.926 0.15, 0.995 0.10, 1.094 0.05, 1.184 0.025, 1.298 0.01 | `>0.15`, `<=0.01` |
+| K-S modified, Weibull | `D sqrt n` | 1.372 0.10, 1.477 0.05, 1.577 0.025, 1.671 0.01 | `>0.1`, `<=0.01` |
+| K-S modified, gamma | `D (sqrt n + 0.3/sqrt n)` | 0.74 0.25, 0.78 0.20, 0.80 0.15, 0.858 0.10, 0.928 0.05, 0.99 0.025, 1.069 0.01, 1.13 0.005 | `>0.25`, `<=0.005` |
+| A-D, Weibull | `A2 (1 + 0.2/sqrt n)` | 0.474 0.25, 0.637 0.10, 0.757 0.05, 0.877 0.025, 1.038 0.01 | `>=0.25`, `<0.01` |
+| A-D, gamma, shape up to 1 | `A2` | 0.486 0.25, 0.657 0.10, 0.786 0.05, 0.917 0.025, 1.092 0.01, 1.227 0.005 | `>=0.25`, `<0.005` |
+| A-D, gamma, shape above 1 up to 8 | `A2` | 0.473, 0.637, 0.759, 0.883, 1.048, 1.173 for the same p | the same |
+| A-D, gamma, shape above 8 | `A2` | 0.470, 0.631, 0.752, 0.873, 1.035, 1.159 for the same p | the same |
+
+A-D of the exponential: `1 - exp(-12.2204 + 67.459 z - 110.3 z^2)` up to z = 0.26, `1 - exp(-6.1327 + 20.218 z -
+18.663 z^2)` up to 0.51, `exp(0.9209 - 3.353 z + 0.3 z^2)` up to 0.95, `exp(0.731 - 3.009 z + 0.15 z^2)` up to 10.03, 0
+above.
+
+Where Argos and the page differ, or the page and the book do:
+
+- **Weibull A-D factor:** the page has `0.2/n`. The measured 0.03486 (case `D_wb`) needs `0.2/sqrt(n)`; `0.2/n` gives
+  0.04157.
+- **Exponential A-D, 0.51 to 0.95:** the page has `- 0.3 z^2`. Then p would jump up from 0.080 to 0.135 at z = 0.95. With
+  `+ 0.3 z^2` the pieces join and a simulation agrees (z = 0.736: 0.253 of 200000 samples, formula 0.2505, the page's
+  sign 0.181). Argos uses the plus. No measured row lies in this range; the decision is the same with both.
+- **Normal K-S, 0.995:** a simulation gives 0.96 at p = 0.025 (400000 samples of 50 numbers) and agrees with the other
+  four values. The page has 0.995, and the measured 0.04722 and 0.02183 need it, so Argos keeps it.
+- **Weibull K-S modified is far too lenient in Origin.** Its critical values are those of Kuiper's V. For D sqrt n a
+  simulation gives 0.84 at p = 0.05, not 1.477. The measured rows show the effect (case `D_wb`: `>0.1` beside an A-D p
+  of 0.03486). Argos copies Origin, and adds a note when this test does not reject and the A-D test does.
+- **The words for the lower bounds:** the page writes `<=0.01` for all; the measured A-D row of the Weibull says `<0.01`.
+  `<0.005` for the gamma A-D follows that pattern and is not measured.
+
 **Not an Origin output, kept as labelled Argos extras:** log-likelihood, AIC and BIC (`Log-likelihood`, `AIC`, `BIC`
 columns with the comment "Argos extra, not an Origin output", one row per fit; `AIC = 2k - 2 ln L`, `BIC = k ln n -
 2 ln L`, k the fitted parameters), evaluated at the maximum likelihood estimates (so for the normal and lognormal at the
@@ -1099,7 +1423,7 @@ which the parameters are listed, and `Family::param_names` the names in the orde
 
 **Result sheet `DistFit1`** (the name is not measured; Origin's report sheet takes the name given in `rt`): Argos
 puts three tables side by side, each in its own columns of different length like Origin's report: the parameter table
-(`Data`, `Distribution` on the first row of each family, `Parameter`, `Estimate`, `Lower 95%`, `Upper 95%`), the goodness-of-fit table
+(`Data`, `Distribution` on the first row of each family, `Parameter`, `Estimate`, `Lower 95%`, `Upper 95%`, `SD of Estimate`), the goodness-of-fit table
 (`Data`, `Distribution`, `Test`, `Statistic`, `P-value` as text, `Decision`) and the Argos extras. Origin's report also
 has a title block and a descriptive-statistics table (N, Missing, mean, SD, SEM, the 95 % limits of the mean, minimum,
 quartiles, median, maximum), which Argos does not make (see 16.4).
@@ -1478,7 +1802,19 @@ are left out; "Positive v.s. High" (default) or "Positive v.s. Low" sets which e
   limited to [0, 1] (z from the confidence level, default 95 %), Z = (area - 0.5) / SE0 with SE0 the standard error of
   an area of 0.5, and its two-sided p-value. (Until 2026-11-15: DeLong's standard error, a clipped interval and Z from
   the observed SE.)
-- Best cut-off: the largest sensitivity + specificity - 1 (Youden), the highest cut-off among equal ones.
+- Best cut-off (T797): by default where sensitivity is closest to specificity (smallest `|sensitivity -
+  specificity|`), the "SpEqualSe" rule of OriginLab's published ROC algorithm page; `--cutpoint youden` (the
+  window's "Youden's index") takes the largest sensitivity + specificity - 1 instead (Argos's rule until then).
+  Among equal ones the larger sum of the two, then the higher cut-off. "Optimal cut-point on the curve"
+  (`--mark-cutpoint`) marks it on the graph with a red symbol and adds its columns to the sheet. Checked by eye
+  against the tutorial's ROC picture: its two red points are those of this rule, not Youden's. Origin 2016's
+  report has no cut-point (19.5). Where all test values are equal the curve is the diagonal and no cut-off
+  separates the cases: the best cut-off, sensitivity and specificity are missing, a note says why, and nothing is
+  marked.
+- Threshold method (T797): "Interpolation of data points" (default) or "Speed Mode" (`--speed`), whose cut-offs
+  are the 101 bounds of 100 equal intervals between the smallest and largest value (the published dialog page;
+  not measured), a case being positive at or above a bound (at or below it for "Low"), after the start (0, 0).
+  The area, standard error and p-value are those of all the data in either method.
 
 Result sheet `ROC1`: Data, Positive, Negative, Area, Standard error, Lower limit, Upper limit, Z, Prob>|Z|, Best
 cut-off, Best sensitivity, Best specificity (one row per test variable), then per test variable Cut-off, 1 -
@@ -1501,7 +1837,9 @@ separation, an overlap; `scipy_roc.rs`). The standard error, interval, p-value a
   and read the report sheet.
 - The positive state when the state column holds text, the report sheet and graph layout, the sheet and graph names,
   and the default confidence level.
-- Not built: Speed Mode, several state ranges, comparing curves, partial area.
+- Speed Mode's treatment of a value on a bound and its row order (built from the published sentence, 19.2); an
+  unconfirmed 2016 run (19.5) gave the interpolated result on a small data set.
+- Not built: several state ranges, comparing curves, partial area.
 
 ### 19.5 Measured in Origin 2016 (2026-11-15)
 
@@ -1516,7 +1854,7 @@ number matches (the p-value to 1e-9 relative, the normal tail of `statrs`).
 - **Report** "ROC Curve1": Notes, Input Data, Case Processing Summary (Positive and Negative counts, "Larger
   test measurement values indicates more positive test", "The positive actual state is 1"), Area Under the
   Curve (Area, Std. Error, Asymptotic Prob, 95% LCL, 95% UCL) and the ROC Curve graph; no best cut-off
-  (Argos's best cut-off is its own). A second sheet "ROCValues1" holds the curve.
+  (Argos's best cut-off follows the newer published rule, 19.2). A second sheet "ROCValues1" holds the curve.
 - **Area**: the trapezoid area (the Mann-Whitney statistic, ties one half), as Argos already had.
 - **Standard error**: neither DeLong's nor Hanley and McNeil's exponential approximation. It is
   `sqrt((A (1 - A) + (n_neg - 1) (Q1 - A^2) + (n_pos - 1) (Q2 - A^2)) / (n_pos n_neg))` with
@@ -1584,7 +1922,10 @@ Statistics > Survival Analysis > Kaplan-Meier Estimator... (`dialogs/multivariat
   `censor:=c` and `censor:="c"` both return false with nothing written.
 - **Mean** is the area under the curve up to the largest time, **censored or not**. Standard error `sqrt(f sum A^2 d /
   (n (n - d)))`, `A` the area to the right of each event time, with `f = D / (D - 1)` (`D` the number of events) **only when
-  the curve reaches 0** (the largest time is an event); with a censored largest time `f = 1` (six runs). Limits mean -/+ z se.
+  an event stands at the largest time** (measured with the curve reaching 0 there); with a censored largest time `f = 1`
+  (six runs). Limits mean -/+ z se. Where events and censored cases are tied at the largest time Argos applies the factor
+  (T797): the second group of OriginLab's published Kaplan-Meier tutorial prints it (standard error 5.26463 for 6 events);
+  no measured case has that tie (until T797 Argos asked for the curve to reach 0 and printed 4.80592 there).
   With a single event that ends the curve `f` is 1/0 and the standard error and both limits are empty (the mean is
   still the area, 5 for times 1..5 with the event at 5); with two tied events ending the curve the error is 0 (T728).
   Without any event Origin writes 0, 0, 0, 0 (twice) or once `-2.5463556813472676E-212` as the mean and 0 as its
@@ -1625,7 +1966,9 @@ Statistics > Survival Analysis > Kaplan-Meier Estimator... (`dialogs/multivariat
 ### 20.2 What Argos does
 
 The chosen columns are the time, the censor column and, optionally, a grouping column (numbers or text), in that order.
-A case is censored where its censor cell equals the censoring value (default 1; numbers compare by value, text as text);
+A case is censored where its censor cell equals the censoring value (default 1; numbers compare by value, text as text),
+or one of several values separated by commas (T797, Origin's "Censoring Value(s)", as in its tutorial with 0 and 2;
+a text cell equal to the whole entry, commas included, counts too);
 rows with a missing time, censor or group cell are left out. Options: censoring value, confidence level (default 95 %),
 quartiles, mean, the three tests, a graph and the confidence limits in it. Result sheet `KaplanMeier1` follows Origin's tables (20.1), the title of each in the comment row of its columns and the
 group in the units row: Group, Total, Events, Censored, Percent Censored ("Summary of Event and Censored Values"); per
@@ -1644,6 +1987,19 @@ censor column of text (compared as text), which Origin 2016's `kaplanmeier` refu
 confidence level outside 0 to 100, or other than two
 or three columns is refused.
 
+**Other curves and pairwise tests** (T797, following OriginLab's published dialog page and the Kaplan-Meier
+tutorial; not measured in Origin): "One minus survival" (`--one-minus`, `1 - S`), "Hazard" (`--hazard`, the
+cumulative hazard `-ln S`: the tutorial's hazard graph ends at -ln of the printed survival) and "Log survival"
+(`--log-survival`, `ln S`) add per group the columns of the step curve and of the censored cases and a graph of
+their own (titles as Origin's; `1 - S` from -0.02 to 1.02); where `S` is 0 the logarithms are missing. "Pairwise
+comparisons" (`--pairwise`, three or more groups and at least one test) runs each chosen test on every pair of
+groups, using the two groups' cases only, and writes "Group 1", "Group 2" and per test a chi-square and a
+probability; no correction for the number of comparisons is made (Origin's page names none), which a note says.
+A pair with no event while both groups are at risk, or whose only such events take every case at risk (all fail at
+the same largest time), has no variance and has missing values. Above 64 groups (as for the pairwise comparison of
+means) none is made and a note says so. How Origin computes pairs is not measured.
+The tutorial's report was recomputed from the 30 cases read off its picture (scratch only; numbers in the brief).
+
 ### 20.3 Fixtures and tolerances
 
 `crates/calc/tests/it/origin_survival.rs`: survival, standard errors, per-case events and at-risk columns, quartiles with
@@ -1655,10 +2011,33 @@ titles and the cut of the graph in `report_tables_and_unclamped_limits_follow_or
 ### 20.4 Not measured
 
 - Whether Origin offers other limit formulas (log, arcsine; its dialog showed one check box), why `sfci:=1` with
-  `plotinone:=1` returned false, the survival graph of several groups with limits in one window, the other plot
-  options (1 - S, hazard, ln S) beyond their first column group, stratified and trend tests, left-truncated data, the
+  `plotinone:=1` returned false, the survival graph of several groups with limits in one window, the columns and
+  graphs of the other plot options (1 - S, hazard, ln S; Argos's follow the tutorial pictures), Origin's pairwise
+  comparisons, stratified and trend tests, left-truncated data, the
   Input Data and Notes tables (not written by Argos), and the default confidence level (T728 measured one event, four
   groups, single-case groups, negative times and text censor values: 20.1).
+
+### 20.5 Weibull Fit (T797; follows OriginLab's published pages, not measured)
+
+Statistics > Survival Analysis > Weibull Fit... (`Tool::WeibullFit`, `argos analyze weibull-fit --y TIME,CENSOR
+[--censor 1] [--confidence 95] [--covariance] [--hazard] [--no-survival] [--frequency]`, numerics
+`argos_calc::weibullfit`). The distribution is `S(t) = exp(-(t / a)^b)` (no location), fitted by maximum likelihood
+to right-censored times; times must be above 0; rows with a missing time or censor cell are left out. It needs two
+events; events all at one time are enough when a case is censored later, and are refused otherwise (no maximum). Report: total,
+events, censored, percent censored (a fraction); "Analysis of parameter estimates" with DF, Estimate, Standard Error
+and limits for Intercept (`mu = ln a`), Scale (`s = 1 / b`), Weibull Scale (`a`) and Weibull Shape (`b`); the
+log-likelihood. Relations read off the tutorial's printed table and used here: limits of the intercept
+`mu -/+ z se`; of the scale `s exp(-/+ z se / s)`; Weibull scale `exp` of the intercept's limits, its error
+`a se(mu)`; shape limits the reciprocals of the scale limits, its error `se(s) / s^2`. Standard errors come from the
+observed information of `(mu, s)`, `[[r, S1], [S1, r + S2]] / s^2` (`r` events, `S1 = sum z e^z`, `S2 = sum z^2
+e^z`, `z = (ln t - mu) / s`). The log-likelihood is that of `ln t` (a failure adds `z - e^z - ln s`); that Origin's
+printed one is on this scale is inferred from its size, its data not being public. "Covariance matrix" writes that
+of (intercept, scale); Origin offers one only with its Least Squares method. Survival plot: `S(t)` over the range of
+the times with limits `exp(-exp(u -/+ z se_u))` at each `t`, `u = (ln t - mu) / s` and `se_u` by the delta method (the
+tutorial's picture shows a band of that shape; its formula is not published). Hazard plot: `(b / a) (t / a)^(b-1)`.
+The estimates, covariance and log-likelihood are checked against scipy (finite-difference Hessian).
+Not built: the Least Squares method (no published formula), the probability plot and percentile lines (the
+Distribution Overview plot has one), X minimum and maximum.
 
 ## 21 Variance and proportion tests
 
@@ -1872,6 +2251,35 @@ hypotheses and warnings go to the notes. The CLI takes `--power`, `--power-sizes
 beside `--exact`, `--pooled` and `--levels`. The dialogs have the Power Analysis group. Tolerances of the fixtures:
 1e-6 relative except the F quantiles (1e-5) and the exact p (5e-10 absolute; tiny exact p of the one-sample test
 likewise).
+
+### 21.6 t-tests on rows (T790)
+
+Statistics > Hypothesis Testing: Two-Sample t-test on Rows and Pair-Sample t-test on Rows (menu place of 21.1).
+Every worksheet row is one test: its numbers in the 1st Data Range against those in the 2nd. Built from
+OriginLab's published pages (the X-Functions `rowttest2` and `rowttestpair`, the two dialog pages and Row
+t-tests); checked against scipy. Nothing here was measured in Origin.
+
+- Test Mean (mean 1 - mean 2, 0), three alternatives. Two-sample: t, DF, P and Significant for the equal-variance
+  test and again for Welch's; paired: one set, the k-th column of one range with the k-th column of the other.
+- Outputs ticked at first: t and P (and Welch t and P), as the dialog picture; the CLI and MCP default is the same
+  (`show` t,p). The X-Function page lists `<new>` as the default of every output, but its own example with the default
+  settings writes only the p-value, so the script default is not measured.
+- Long names, as the dialog page: `t-statistic`, `DF`, `P-Value`, `Significant`; `Welch t`, `Welch DF`,
+  `Welch P`, `Welch Sig`. The new columns are at the end of the sheet, without units.
+- Significant is 1 for p < 0.05 and 0 otherwise, as the X-Function and dialog pages say. The picture on the Row
+  t-tests page shows the opposite (1 beside p 0.07, 0 beside p 0.03); which Origin writes is not measured.
+- Numbers come from `calc::ttest_two` and `ttest_paired` (section 1). Missing and masked cells, hidden rows and
+  saved row ranges are left out; a pair with one missing number is left out. A row with fewer than two numbers in
+  a range (two pairs when paired) or without spread gets empty cells, and a note counts such rows.
+- Refused with a sentence: paired ranges of unequal width, a range of fewer than two columns, a column chosen
+  twice, no output.
+- Not measured: Significant's direction, what Origin puts in a row without spread, the column names of the paired
+  tool, which outputs the script command creates by default, whether the results follow the data (Recalculate is not
+  offered here).
+
+Argos: `crates/core/src/analysis/row_ttest.rs`; window `crates/app/src/dialogs/row_ttest.rs`; CLI
+`argos analyze rowttest FILE --y a,b --second c,d [--paired] [--variance both|pooled|welch] [--show t,df,p,sig]
+[--mean 0] [--tail two|upper|lower]` (MCP: `analyze` with tool `rowttest`, `columns` the first range).
 
 ## 22 Graphical Summary (T40)
 
@@ -2265,23 +2673,63 @@ with DF (n - 1) d, S the covariance matrix of the scores; Mauchly's W = det(S) /
 n K grand-mean^2 against the Subjects mean square. The one-way means comparisons use `sqrt(2 MSE / n)` with the table's error DF,
 pairs row by row (1,2), (1,3), ..., difference mean(i) - mean(j), the statistic unsigned (q for Tukey, |t| for the others including
 Scheffe), Holm and Holm-Sidak listed by increasing p with the significance flag 1, then 0 for the first failure and -1 after it and
-the alpha column 0 after the first failure. The result sheet `ANOVAOneWayRM1` / `ANOVATwoWayRM1` has the blocks Multivariate Tests
-(one-way), Mauchly's Test of Sphericity with the epsilons, Within Subjects (effect and error rows under each of the four ways),
-Between Subjects, Descriptive Statistics, and the comparison blocks, in the order of the measured sheet; each block is a column
+the alpha column 0 after the first failure. The result sheet `ANOVAOneWayRM1` / `ANOVATwoWayRM1` has the blocks Multivariate Tests,
+Mauchly's Test of Sphericity with the epsilons, Within Subjects (effect and error rows under each of the four ways),
+Between Subjects, Descriptive Statistics, and the comparison blocks, in the order of the measured sheet (the two-way
+multivariate block and comparisons are below); each block is a column
 group with its own label column, as for the three-way ANOVA. Every number of both measured runs, all five single-step comparison
 blocks (to the printed digits; Tukey limits to 3e-4 relative) and the Holm orders and thresholds are reproduced by
 `crates/calc/tests/it/origin_t81.rs`.
 
-Argos's own, unmeasured: Interactions off in the two-way design simply leaves the A*B rows out (the error terms of A and B stay
-those of the full design); a subject without a number in every cell is left out with a note, a repeated number in one subject
-and cell is refused (the last two as Origin's one-way operation does, 15.4); the two-way multivariate tests and the two-way means
-comparisons are not offered (the Means Comparison tab of the two-way window only says so; Origin's error term for them is in
-15.4); Dunnett is in the one-way ANOVA with a control level (15.4); the confidence limits use the Input tab's significance
-level.
+Argos's own, unmeasured: Interactions off in the all-within design simply leaves the A*B rows out (the error terms of A
+and B stay those of the full design); a subject without a number in every cell is left out with a note, a repeated number
+in one subject and cell is refused (the last two as Origin's one-way operation does, 15.4); Dunnett is in the one-way ANOVA
+only, with a control level (15.4); the confidence limits use the Input tab's significance level.
 
-Unmeasured: the reports as drawn (no picture of either), the Raw layout, missing values in the two-way design, the Holm blocks
-in the two-way run, the Plots and Output tabs' graphs, the rule of the means' standard
-errors, designs with a between-subjects factor (the dialog offers only the all-within design), and Interactions off.
+**Two-way means comparisons and multivariate tests (T771, follows OriginLab's published tutorial "Two Way Repeated Measures
+ANOVA"; reproduces the numbers printed there, comparisons and multivariate tests).** The two-way report has a
+multivariate block for every effect. The comparisons (the eight methods without Dunnett) use one error mean square, the
+sum of all within-subjects error sums of squares over the sum of their degrees of freedom, with the degrees of freedom of
+the compared effect's own error. This is also what was measured in Origin for the comparisons of A and B (15.4), there with
+Interactions on and off: with the interaction off, its sum of squares and degrees of freedom join the pooled mean square
+too. With the
+interaction the levels of each factor are also compared within each level of the other ("Interaction Comparison Type": B
+within A, A within B, or both, the default), with the interaction error's degrees of freedom. The family of Tukey, Scheffe,
+Bonferroni and Dunn-Sidak for the cells is all pairs of cells (the printed Bonferroni factor is 15 for 3 x 2). The columns
+are Index, Mean Difference (first level minus second), Std. Error, DF, |t| Value (q Value for Tukey), Prob, Alpha, Sig
+Flag, LCL, UCL. Argos's own: Holm and Holm-Sidak for the cells step down over the listed pairs with the thresholds of the
+number of all pairs of cells (never looser than Holm over the list alone). Dunnett for A, B and the interaction, which
+Origin offers in two ways (15.4), is not built; its main-effect standard error and degrees of freedom are those above.
+
+**Mixed design (T771): one factor with its "Repeat" box unticked (`--between a|b`).** Follows OriginLab's published
+algorithm page (type III) and reproduces the numbers printed in the tutorial "Two-Way Mixed-Design ANOVA" on data built to
+have its means and sums of squares; unequal groups are checked against `statsmodels` and balanced ones against `pingouin`.
+Within part: each subject's orthonormal contrast scores of B, the error matrix E pooled within the groups (N - k degrees of
+freedom); B is tested on the unweighted mean of the group means (weight k^2 / sum(1/n_i)), A*B on H = sum n_i (group mean
+- overall mean)(...)', both against tr(E). Mauchly's test and the epsilons are those of E / (N - k), with Huynh-Feldt
+`(N d eps - 2) / (d (N - k) - d^2 eps)`, capped at 1. Multivariate tests of B and A*B; for A*B with two or more non-zero
+eigenvalues the four statistics have their own F (Pillai, Rao's for Wilks, the 2(sn+1) form for Hotelling-Lawley, Roy's
+upper bound; checked with `statsmodels` except Hotelling's, where it prints McKeon's). Between part: Intercept, A, Error
+(df N - k), the one-way ANOVA of the subjects' means. The report: Multivariate Tests, Mauchly, Within Subjects (B, A*B,
+Error(B)), Between Subjects, Descriptive Statistics, comparisons. Descriptive statistics are least squares means with
+`t(N - k)` limits: a group's SE is sqrt(MSE_between / (p n_i)), a level of B has the unweighted mean of the cell means and
+sqrt(S_jj sum(1/n_i)) / k (S_jj the variance of that level pooled within groups), a cell sqrt(S_jj / n_i). Comparisons:
+levels of B with the within error alone (DF of that error), groups with the between error; this is what the tutorial
+prints. Argos's own (Origin prints no mixed cell comparison): within a group the within error, at one level of B the
+groups with S_jj (DF N - k, the exact test there), family all pairs of cells. With Interactions off the model is
+A + subjects + B: the interaction sum of squares joins the within error (df (N - 1)(p - 1)), B is the plain mean over all
+subjects, and there are no cell comparisons. A subject in two groups is refused; a subject missing a level is left out
+with a note; a group of one subject is accepted if another group has two or more.
+
+Not measured: the reports as drawn (no run of this session saw Origin), the Raw layout (not built), missing values, the
+Holm blocks of the two-way runs, the cell comparisons of both two-way designs, the Plots and Output tabs' graphs, the
+standard errors of the means for unequal groups, the F tests of the all-within design with Interactions off, the whole of
+Interactions off in the mixed design, and the F approximations when the interaction has two or more eigenvalues.
+
+Where an error is zero Argos gives no infinite F without a reason: the intercept (and in the mixed design the between
+factor) has no F when the subjects' means leave nothing to test against, a within effect with a zero error keeps an
+infinite F and says why, and an effect that is zero with a zero error says so. Data in which the complete subjects are
+fewer than two are refused; if every subject has only one level of a factor, the message names it and `--between`.
 
 ## 27 Poisson rate tests (T267, Origin 2026b Pro; not measured)
 
@@ -2490,7 +2938,7 @@ describes Argos's placement. [OriginLab Manhattan Plot app](https://www.originla
 ## 34 Autocorrelation (T363, Origin 2024b Time Series Analysis app; not measured)
 
 Origin's Time Series Analysis app (2024b Pro) is not part of Origin 2016, so this is Argos's own, with the textbook
-formulas (Box, Jenkins and Reinsel). Statistics > Autocorrelation... (`Tool::Acf`, `argos analyze acf --y COL[,COL..]
+formulas (Box, Jenkins and Reinsel). Statistics > Time Series Analysis > Autocorrelation... (`Tool::Acf`, `argos analyze acf --y COL[,COL..]
 [--lags N] [--confidence 95] [--no-graph]`): every chosen column is a series of its own, in row order, missing values
 left out. With `n` values and mean `m`, the ACF at lag `k` is `r_k = sum_{t<n-k} (x_t - m)(x_{t+k} - m) / sum (x_t -
 m)^2`; its bounds are `+-z * sqrt((1 + 2 sum_{j<k} r_j^2) / n)` (Bartlett), `z` the normal quantile of the confidence
@@ -2525,30 +2973,63 @@ the limits. Checked against scipy (`tools/rarechart-ref.py`, `crates/calc/tests/
 fit solved independently with brentq) to 1e-9 (1e-7 for the Weibull). Tests for runs and trends, and the Minitab-style
 Benneyan G chart variants, are not built.
 
-## 36 Process capability, normal and nonnormal (T365, Origin 2027 Quality apps; not measured)
+## 36 Process capability, normal and nonnormal (T365, T775; documented by OriginLab, not measured in Origin 2016)
 
-Origin 2027's Quality improvement apps add nonnormal process capability; Argos has no Origin 2016 capability window
-to copy, so this is Argos's own. Statistics > Process Capability... (`Tool::Capability`, `argos analyze capability
---y COL[,COL..] [--lsl L] [--usl U] [--subgroup 1] [--model normal|lognormal|weibull|boxcox|johnson] [--lambda L]
-[--cpm-target T] [--confidence 95] [--no-graph]`): every chosen
+Origin 2016 has no capability window. The definitions follow the pages "Algorithm for Capability Analysis" and "Algorithm
+for Data Transformation" of OriginLab's Statistical Process Control app (docs.originlab.com/app/algorithm-ca and
+app/algorithm-dt; T775); the window, the sheet and the graph are Argos's own. Statistics > Process Capability...
+(`Tool::Capability`, `argos analyze capability --y COL[,COL..] [--lsl L] [--usl U] [--subgroup 1] [--subgroup-column]
+[--model normal|lognormal|weibull|boxcox|johnson] [--within auto|pooled|ranges|sbar|median|mssd] [--moving-range 2]
+[--between ranges|median|mssd] [--raw-within] [--unbias-overall] [--mean M] [--sigma S] [--tolerance 6] [--cpm-target T]
+[--lambda L] [--exact-lambda] [--nonnormal zscore|iso] [--confidence 95] [--one-sided] [--no-graph]`): every chosen
 column is a process of its own, in row order, missing values left out; at least one limit is needed, and LSL < USL.
 
-- **Normal**: the within standard deviation is `R bar / d2` of the complete subgroups of `n` (2 to 10; a short last
-  subgroup is left out of it) or, for `n = 1`, the mean moving range of two over `d2 = 1.128379`; the overall one is
-  the sample standard deviation. `Cp = (USL - LSL) / 6 s_w`, `CPL = (mean - LSL) / 3 s_w`, `CPU = (USL - mean) / 3
-  s_w`, `Cpk = min(CPL, CPU)`; `Pp`, `PPL`, `PPU`, `Ppk` the same with the overall deviation. Expected parts per
-  million outside are the normal tails with the overall and with the within deviation.
-- **Lognormal or Weibull** (maximum likelihood): the percentile method (ISO 22514) with the fitted quantiles at
-  0.00135, 0.5 and 0.99865: `Pp = (USL - LSL) / (x_hi - x_lo)`, `PPL = (x_med - LSL) / (x_med - x_lo)`, `PPU = (USL
-  - x_med) / (x_hi - x_med)`, `Ppk = min(PPL, PPU)`; expected parts per million from the fitted tails. The within
-  indices are left empty.
-- **Box-Cox** (T419): every value must be above 0. `lambda` is given (`--lambda`, the window's Lambda box) or the
-  maximum-likelihood one: the profile log-likelihood `(lambda - 1) sum ln x - n/2 ln(variance of y, divisor n)`
-  maximized over [-5, 5] (best of a 0.05 grid, then golden section to 1e-12). Values and limits are transformed by `y
-  = (x^lambda - 1) / lambda` (`ln x` for 0); a limit at or below 0 without a transform (0 with `lambda <= 0`, or a
-  negative limit) is left out. Then the normal indices, within and overall, of the transformed values against the
-  transformed limits; Mean and StdDev are on that scale, Fitted parameters 1 and 2 its mean and deviation. Observed
-  parts per million are counted on the original values.
+- **Within deviation of subgroups** (the values cut into runs of the subgroup size in row order, a short last one kept,
+  or the runs of equal IDs in the last chosen column, T587; rows without a number or an ID are left out):
+  - Pooled (the default): `s_p / c4(d + 1)`, `s_p = sqrt(sum of squares about the subgroup means / d)`, `d = sum (n_i -
+    1)`; `d` degrees of freedom.
+  - R bar: `sum f_i R_i / d2(n_i) / sum f_i`, `f_i = d2(n_i)^2 / d3(n_i)^2`; `0.9 d` degrees of freedom. Subgroups of up
+    to 25.
+  - S bar (T596): `sum h_i s_i / c4(n_i) / sum h_i`, `h_i = c4(n_i)^2 / (1 - c4(n_i)^2)`; without the unbiasing constant
+    the plain mean of `s_i`; `f d` degrees of freedom with the printed `f` for the mean subgroup size 2, 3, 4, 5, 6-7,
+    8-9, 10-17, 18-64 and more: 0.88, 0.92, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1. The size is rounded (the page does not
+    say how).
+  - Subgroups of one value are left out of R bar and S bar.
+- **Within deviation of single values** (subgroup size 1, or every ID once), with moving ranges of `w` neighbours (2 to
+  25): the mean moving range over `d2(w)` (the default) or the median one over `d4(w)`, `n - w + 1` degrees of freedom; or
+  the MSSD `sqrt(sum d_i^2 / 2 (n - 1)) / c4'(n)`, `n - 1` degrees of freedom. `c4'` is the exact mean of that root for
+  normal data (the page names the constant without a formula).
+- `d2`, `d4` (three decimals) and `d3` (four) are those of the usual tables: the printed Z.Bench 5.084 of the tutorial
+  comes out with `d2(2) = 1.128` and not with 1.128379 (5.0853).
+- **Overall deviation**: the sample deviation; over `c4(n)` with "Unbiasing constant overall" (`--unbias-overall`).
+- **Given mean and within deviation** (normal model; "Known mean", "Known within sigma"): they take the place of the
+  estimates. A given deviation has no degrees of freedom, so the intervals that need them are empty. Choosing another
+  model in the window drops both; the command line refuses them with another model.
+- **Between/within analysis** (subgroups only): Cp, Cpk and all that goes with them use `sqrt(s_w^2 + s_b^2)`, `s_b^2 =
+  max(0, s_x^2 - s_w^2 / m)`, `s_x` the deviation of the subgroup means from their moving ranges (mean or median) or their
+  MSSD, `m` the subgroup size (the harmonic mean of unequal ones: the page has one size only). The degrees of freedom are
+  Satterthwaite's from the mean squares of a one-way analysis of variance, as printed on the page.
+- **Indices**, with the tolerance `K` (6): `Cp = (USL - LSL) / K s`, `CPL = (mean - LSL) / (K/2) s`, `CPU = (USL - mean) /
+  (K/2) s`, `Cpk = min(CPL, CPU)`; `Pp`, `PPL`, `PPU`, `Ppk` the same with the overall deviation. `CCpk` is `Cpk` about the
+  target, or without one about the middle of the limits, or with one limit about the mean of the values.
+- **Cpm** with a target `T`: `min(T - LSL, USL - T) / (K/2) q`, `q = sqrt(sum (x - T)^2 / n)`; with one limit that side
+  alone; with `T` in the middle this is `(USL - LSL) / K q`. The P value beside it is that of the two-sided t test of the
+  mean against `T`.
+- **Benchmark Z**: `Z.LSL = (mean - LSL) / s`, `Z.USL = (USL - mean) / s`, `Z.Bench` the normal point with the whole share
+  outside both limits above it; with the within and with the overall deviation. The expected parts per million are the
+  normal tails beyond these.
+- **Lognormal or Weibull** (maximum likelihood): the Z-score method (default) takes the normal points of the fitted
+  distribution at the limits, `PPL = Z.LSL / 3`, `PPU = Z.USL / 3`, `Pp = (Z.LSL + Z.USL) / 6`; a limit that no value of the
+  distribution can pass (at or below 0) has none. The ISO method takes the fitted quantiles at 0.00135, 0.5 and 0.99865:
+  `Pp = (USL - LSL) / (x_hi - x_lo)`, `PPL = (x_med - LSL) / (x_med - x_lo)`, `PPU = (USL - x_med) / (x_hi - x_med)`.
+  `Ppk` is the smaller. `Z.Bench` comes from the fitted tails. Within indices, Cpm and intervals are empty.
+- **Box-Cox** (T419): every value must be above 0. The values and limits are transformed by `x^lambda` (`ln x` for 0); a
+  limit without a transform (0 with `lambda <= 0`, or a negative one) is left out. `lambda` is given, or the one in [-5, 5]
+  that leaves the least deviation of `(x^lambda - 1) / (lambda G^(lambda - 1))` with the geometric mean `G` (the pooled
+  deviation for subgroups, the mean moving range of two for single values), by golden section search over the whole range;
+  it is rounded to a multiple of 0.5 unless "Round to a multiple of 0.5" is off (`--exact-lambda`). Then the normal indices
+  on that scale. Mean and StdDev are on that scale. For `lambda` below 0 the scale runs the other way; CPL, PPL and Z.LSL
+  stay those of the lower limit of the data. Observed parts per million are counted on the original values.
 - **Johnson** (T461; the window's "Johnson"): for `z = 0.25, 0.26, ..., 1.25` the sample quantiles (Hyndman-Fan type
   5) at the normal probabilities of `-3z, -z, z, 3z` give `m = x(3z) - x(z)`, `n = x(-z) - x(-3z)`, `p = x(z) - x(-z)`,
   and Slifker and Shapiro's percentile fit picks the family by `mn/p^2`: above 1 the unbounded SU, `gamma + eta
@@ -2558,64 +3039,27 @@ column is a process of its own, in row order, missing values left out; at least 
   (a limit outside the family's range is left out) and the normal indices, intervals and Cpm are those of the
   transformed values. The note gives the family, z, parameters and the transformed values' p-value; at least 8 values
   are needed.
-- **Cpm** (T419) with a target and both limits: `(USL - LSL) / 6 sqrt(s^2 + (mean - T)^2)` with the overall deviation
-  (on the Box-Cox scale for that model, the target transformed too); empty without a target or a limit and for the
-  lognormal and Weibull models.
-- **Intervals** (T425) at the confidence level `1 - a` (95 % by default; the window's "Confidence level of the Pp and
-  Ppk intervals"), normal and Box-Cox models (on that scale): Pp from the chi-square distribution of the overall
-  deviation, `Pp sqrt(chi2(a/2, n - 1) / (n - 1))` to `Pp sqrt(chi2(1 - a/2, n - 1) / (n - 1))`; Ppk by Bissell's
-  approximation `Ppk -+ z(1 - a/2) sqrt(1 / 9n + Ppk^2 / 2(n - 1))`. The columns Pp lower, Pp upper, Ppk lower and Ppk
-  upper end the sheet; a note names the level.
-- **Within intervals** (T522; Argos's choices, unmeasured): Cp and Cpk the same way with the within deviation and its
-  degrees of freedom `nu` in place of `n - 1` (`Cp sqrt(chi2(a/2, nu) / nu)` to `Cp sqrt(chi2(1 - a/2, nu) / nu)`, a
-  chi-square with non-integer `nu`; `Cpk -+ z sqrt(1 / 9n + Cpk^2 / 2 nu)`). `nu` gives the estimate the relative
-  variance of a sample deviation, `Var(s_hat) / sigma^2 = 1 / (2 nu)`: for `k` complete subgroups (R bar / d2) the
-  ranges are independent and `nu = k d2^2 / (2 d3^2)` (Patnaik; Duncan's `0.9 k (m - 1)` is its approximation); for
-  the moving ranges of two of `n` values (`r = n - 1`), neighbouring ranges share a value, their correlation is
-  `rho = (sqrt(3)/2 + pi/12 - 1) / (pi/2 - 1) = 0.2239` and `nu = r^2 d2^2 / (2 d3^2 (r + 2 (r - 1) rho))` (about
-  `0.60 (n - 1)`). Cpm with a target by Boyles's chi-square: `Cpm sqrt(chi2(p, nu) / nu)` with
-  `nu = n (1 + d^2)^2 / (1 + 2 d^2)`, `d = (mean - target) / s` (overall s). Columns Within DF, Cp lower, Cp upper, Cpk
-  lower, Cpk upper, Cpm lower and Cpm upper follow (empty for the percentile models, Cpm's without a target). Checked
-  against numpy/scipy (`tools/capability-cp-ci-ref.py`, `crates/calc/tests/it/capability_cp_ci_reference.rs`: six cases,
-  moving ranges and subgroups of 3, 4 and 5, one limit, a short sample, Box-Cox; d2 and d3 integrated there, the
-  correlation by a double integral, and `nu` confirmed by simulating 200 000 samples to 3 %) to 1e-9.
-- **Pooled within deviation** (T523; Minitab's default for subgroups, Argos's choice of option, unmeasured): the
-  window's "Within sigma: R bar / d2 | Pooled SD" (Pooled SD only with subgroups of 2 or more) and `--within pooled`
-  (refused with `--subgroup 1`). The values are cut into subgroups of m in row order, a short last one kept;
-  `s_p = sqrt(sum of squares about each subgroup's mean / d)`, `d = sum (n_i - 1)`, and the within sigma is
-  `s_p / c4(d + 1)` (`c4(n) = sqrt(2 / (n - 1)) G(n / 2) / G((n - 1) / 2)`, unbiased for normal data). Cp, CPL, CPU,
-  Cpk, the expected within PPM and the within intervals use it, with `d` degrees of freedom (Within DF); the notes say
-  "pooled deviation of subgroups of m over c4". Checked against numpy/scipy (`tools/capability-pooled-ref.py`,
-  `crates/calc/tests/it/capability_pooled_reference.rs`: five cases, subgroups of 2 to 6 with short last groups, one
-  limit, Box-Cox; c4 against the textbook table and `s_p / c4` unbiased in simulation) to 1e-9.
-- **S bar** (T596; Minitab's option, Argos's weights, unmeasured): "Within sigma: S bar / c4" (`--within sbar`) takes
-  the mean subgroup standard deviation over c4 (complete subgroups of the size, or the ID column's subgroups), as
-  `sum h_i s_i / c4(n_i) / sum h_i` with `h_i = c4(n_i)^2 / (1 - c4(n_i)^2)`, the inverse relative variance of each
-  unbiased `s_i / c4(n_i)` (equal sizes give S bar / c4), with `sum h_i / 2` degrees of freedom for the intervals;
-  subgroups of one value are left out. Checked against numpy (the T587 reference, its unbiasedness and degrees of
-  freedom by simulating 100 000 samples) to 1e-9.
-- **Subgroups from an ID column** (T587; Minitab's subgroup ID column, Argos's estimates, unmeasured): with "Last
-  column: subgroup IDs" (`--subgroup-column`) the last chosen column holds subgroup IDs (text or numbers); consecutive
-  rows with the same ID form a subgroup (an ID that comes back later starts a new one), rows without a number or an
-  ID are left out, and the subgroup size is not used. Ranges: the within sigma is `sum f_i R_i / d2(n_i) / sum f_i`
-  with `f_i = d2(n_i)^2 / d3(n_i)^2` (the inverse relative variance of each `R_i / d2`, so equal sizes give R bar /
-  d2), subgroups of one value left out and more than 10 refused, with `sum f_i / 2` degrees of freedom (as above);
-  pooled: the pooled deviation of the subgroups over c4 with `sum (n_i - 1)`. The note names the method. Checked
-  against numpy (`tools/capability-groups-ref.py`, `crates/calc/tests/it/capability_groups_reference.rs`: 50 values in 13
-  subgroups of 1 to 6, both methods) to 1e-9, and equal sizes reproduce the subgroup size exactly.
-- **One-sided lower bounds** (T525): "Lower bounds only" beside the confidence level and `--one-sided` (a level above
-  50 %) give, at the level `1 - a`, each index's one-sided lower confidence bound in its "lower" column, the chi-square
-  ones `index sqrt(chi2(a, nu) / nu)` and the Bissell ones `index - z(1 - a) sqrt(1 / 9n + index^2 / 2 nu)` (the lower
-  ends of the two-sided intervals at `1 - 2a`), and leave the "upper" columns empty; the note reads "P % lower bounds
-  (one-sided; the upper columns are empty)". Checked against numpy/scipy with the one-sided quantiles directly
-  (`tools/capability-one-sided-ref.py`, `crates/calc/tests/it/capability_one_sided_reference.rs`: five cases, moving
-  ranges, subgroup ranges, pooled, one limit, Box-Cox; the Pp bound's coverage simulated) to 1e-9.
+- **Intervals** at the level `1 - a` (95 % by default), `nu` the degrees of freedom of the deviation (`n - 1` for the
+  overall one):
+  - Cp, Pp: `index sqrt(chi2(a/2, nu) / nu)` to `index sqrt(chi2(1 - a/2, nu) / nu)`; Cpm the same with `nu = n (1 + d^2)^2 /
+    (1 + 2 d^2)`, `d = (mean - T) / s` (overall `s`).
+  - Cpk, Ppk: `index -+ z sqrt(1 / (n (K/2)^2) + index^2 / 2 nu)`.
+  - Z of one limit: `Z -+ z sqrt(1 / n + Z^2 / 2 nu)`, and the parts per million beyond that limit from its ends.
+  - Z.Bench and the total with both limits: the delta method on `ln(p / (1 - p))` of the share `p` outside.
+- **One-sided bounds** (T525; "One-sided bounds", `--one-sided`, a level above 50 %): the lower ends of the indices and Z
+  values and the upper ends of the parts per million at the level itself; the other ends are empty. The bound of one
+  limit's Z is exact: `d / sqrt(n)` with the `d` for which a noncentral t variable with `nu` degrees of freedom lies below
+  `sqrt(n) Z` with the probability `1 - a`.
 
 With one limit, the indices that need the other are empty and `Cpk`/`Ppk` is the one side. Observed parts per million
-count the values strictly outside. The result sheet `CapabilityN` has one row per column (N, Mean, StdDev overall and
-within, Cp, CPL, CPU, Cpk, Pp, PPL, PPU, Ppk, observed and expected PPM, the two fitted parameters) and the graph data;
-a new graph per column draws a histogram (Sturges' bins over the data) with the fitted density scaled to counts and
-the limits as vertical lines.
+count the values strictly outside. The result sheet `CapabilityN` has one row per column of data. The first 34 columns are
+always there (N, Mean, StdDev overall and within, Cp to Ppk, observed and expected PPM, the two fitted parameters, Cpm,
+Box-Cox lambda and the interval ends); the further ones of T775 (StdDev between and between/within, CCpk, the P value, the Z
+values and the limits of the parts per million) only when some row has a value. With a between/within analysis "within" in
+a header means the between/within deviation, except in StdDev (within).
+A new graph per column draws a histogram (Sturges' bins over the data) with the fitted density scaled to counts, the
+limits and the target as vertical dotted lines and, for the normal model, a dotted curve of the within (or between/within)
+deviation.
 The curve (T760, own rule, not measured) is `n w f(x)` at 201 points, with `w` the bin width and `f` the analytic density
 of the model: for Box-Cox and Johnson the normal density of the transformed value (overall deviation) times the
 derivative of the transformation. Box-Cox is evaluated on `x` over the geometric mean `g` of the values, `f(x) =
@@ -2623,20 +3067,35 @@ phi((y - m) / s) / s (x / g)^(lambda - 1) / g` with `m` and `s` those of the val
 lambda` has no digits left for `lambda` of -3 and values near 50000. The curve is empty at X = 0 where the density is
 infinite there (a Weibull shape or a Box-Cox lambda between 0 and 1). Checked against mpmath
 (`tools/capability-density-ref.py`, `crates/calc/tests/it/capability_density_reference.rs`: lambda -20 to 20, values near
-1e-12 to 1e12) to 1e-9. The expected parts per million above the limit of the lognormal and Weibull models are the upper
-tail itself, not 1 minus the distribution function, so a very small one is not 0.
-The sheet ends with Cpm and Box-Cox lambda. Checked against numpy/scipy (`tools/capability-ref.py`,
-`crates/calc/tests/it/capability_reference.rs`; d2 integrated numerically there, so the within values agree to the six
-decimals of the d2 table) to 1e-9 (1e-6 for the within values, 1e-7 for the Weibull fit); Box-Cox and Cpm against
-scipy (`tools/capability-boxcox-ref.py`, `crates/calc/tests/it/capability_boxcox_reference.rs`: seven cases, fitted and
-given lambda, lambda above 1, a lower limit of 0, subgroups; scipy's bounded maximization of `boxcox_llf`, confirmed by
-`boxcox_normmax`): the fitted lambda to 1e-6 (the likelihood is flat at its top), and at the reference's lambda the
-indices to 1e-9 (within values and parts per million 1e-6); the intervals against scipy (`tools/capability-ci-ref.py`,
-`crates/calc/tests/it/capability_ci_reference.rs`: five cases, levels 90 to 99 %, one limit, eight values, Box-Cox; the
-script also simulates the Pp interval's coverage) to 1e-9. Johnson against numpy/scipy (`tools/capability-johnson-ref.py`, `crates/calc/tests/it/capability_johnson_reference.rs`:
-lognormal, bounded and heavy-tailed samples; the family and z exactly, parameters, p-value and indices to 1e-7; the
-script also asserts that each transformation makes its sample normal). Intervals of the within indices (Cp, Cpk) and
-of Cpm are not built.
+1e-12 to 1e12) to 1e-9. The tails are computed as logarithms, so a very small share still has its Z value.
+
+Checked:
+
+- Against numpy/scipy, coded a second time from the page (`tools/capability-definitions-ref.py`,
+  `crates/calc/tests/it/capability_definitions_reference.rs`): 26 normal cases with every option, to 1e-9; six Box-Cox cases
+  (lambda to 1e-6, the rest at that lambda to 1e-8); lognormal and Weibull by both methods to 1e-7; `d2`, `d3`, `d4` and
+  `c4'` by integration. Johnson as before (`tools/capability-johnson-ref.py`, 1e-7).
+- Against the numbers OriginLab prints in its tutorials, with the sample project of the tutorials read by Argos (the data
+  are not in this repository). Every printed digit agrees, except the parts per million of the Weibull fit:
+
+| Tutorial data | Printed there | Argos |
+|---|---|---|
+| Height of Pipe, n 150, 4.98/5/5.02 | Pp 1.655, Ppk 1.626, Z.Bench 4.81, PPM 0.754; Cp 1.745, Cpk 1.714, Z.Bench 5.084, PPM 0.185; P 0.2754 | 1.65540, 1.62560, 4.81028, 0.75360; 1.74530, 1.71388, 5.08353, 0.18524; 0.27536 |
+| Diameter, Machine 1, subgroups of 4 | Pp 0.309, PPL 0.328, PPU 0.291, Cpm 0.195; Cp 0.342, CPL 0.363, CPU 0.321, CCpk 0.228 | 0.30945, 0.32828, 0.29063, 0.19481; 0.34203, 0.36284, 0.32122, 0.22802 |
+| Diameter, Machine 2, subgroups of 4 | Pp 1.448, PPL 1.413, PPU 1.482, Cpm 1.449; Cp 1.576, CPL 1.538, CPU 1.614, CCpk 1.576 | 1.44754, 1.41280, 1.48228, 1.44873; 1.57589, 1.53806, 1.61371, 1.57589 |
+| Capsule Weight, subgroups of 8 | StDev 6.525, Pp 0.868, Ppk 0.789, Cpm 0.847, PPM 11174.615; StDev 6.153, Cp 0.921, Cpk 0.837, CCpk 0.921, PPM 7297.763 | 6.52539, 0.86840, 0.78946, 0.84731, 11174.6151; 6.15316, 0.92094, 0.83721, 0.92094, 7297.7627 |
+| Steel Sheet, between/within | deviations 0.032, 0.019, 0.021, 0.028; Pp 1.046, Ppk 0.962, Z.Bench 2.834, PPM 2298.399; Cp 1.188, Cpk 1.093, Z.Bench 3.248, PPM 580.9; P 0.0268 | 0.03186, 0.01877, 0.02085, 0.02805; 1.04614, 0.96206, 2.83401, 2298.399; 1.18827, 1.09277, 3.24810, 580.900; 0.02684 |
+| Weibull, upper limit 1 | shape 1.801, scale 0.352, Ppk 0.995, Z.Bench 2.986, PPM 1411.976 | 1.80064, 0.35173, 0.99547, 2.98640, 1411.44 |
+| API Response Time, Box-Cox | lambda -0.155, rounded 0; mean 3.008, sigma 0.794 | -0.15518, 0; 3.008, 0.7937 |
+
+  These rows settle the defaults that the page leaves open: pooled over c4 for subgroups, the mean moving range for single
+  values, and no c4 for the overall deviation.
+
+Not measured (only Origin can answer): whether the Z-score or the ISO method is the default (both round to the printed
+0.995), whether the capability window rounds lambda by default as the Data Transformation one does, `c4'`, the size taken
+for `f` and for the between deviation with unequal subgroups, and the one-sided bounds. OriginLab's Johnson choice (Chou,
+Polansky and Mason) is another search than Argos's. The "Boundary" boxes of the limits, given Weibull and lognormal
+parameters, and the binomial and Poisson capability analyses are not built.
 
 ## 37 Distribution Overview plot for right-censored data (T366, Origin 2026b; not measured)
 
@@ -2648,7 +3107,8 @@ masked censor cells and missing times leave the case out). The distribution is f
 censoring (a failure adds `ln f(t)`, a censored case `ln S(t)`): the exponential mean is `sum t / r` (`r` failures);
 the Weibull shape solves the profile equation `sum t^k ln t / sum t^k - 1/k - mean ln t over the failures = 0` (scale
 `(sum t^k / r)^(1/k)`); the normal and lognormal (on `ln t`) parameters come from Newton's method on the score. The
-exponential needs one failure, the others two with different times; times must be above 0 except for the normal.
+exponential needs one failure, the others two with different times (for the Weibull, T797, two failures at one time are
+enough when a case is censored later); times must be above 0 except for the normal.
 
 The result sheet `LifeDistN` has one row (N, Failures, Censored, Parameter 1 and 2 (Weibull shape and scale, log mean
 and log SD, the exponential mean, or mean and SD), Log-likelihood, AIC, Mean, Median) and the graph data. Four new
@@ -2728,19 +3188,51 @@ no Origin numbers). Statistics > Acceptance Sampling... (a window that needs no 
 - Not done: double, multiple and sequential plans, variables plans, hypergeometric (type A) curves, MIL-STD-105E /
   ISO 2859 tables, and Origin's own layout.
 
-## 40 Seasonal decomposition (T370, Origin 2024b Time Series Analysis app; not measured)
+## 40 Seasonal decomposition (T370, T776, Origin 2024b Time Series Analysis app; not measured)
 
-Origin's Time Series Analysis app (2024b Pro) is not part of Origin 2016, so this is Argos's own, with the classical
-method (statsmodels' `seasonal_decompose` without trend extrapolation). Statistics > Seasonal Decomposition...
-(`Tool::Decompose`, `argos analyze decompose --y COL[,COL..] [--period 12] [--model additive|multiplicative]
-[--stl [--stl-seasonal 7] [--robust]] [--no-graph]`): every chosen column is a series of its own, in row order, complete in the chosen rows (a missing value
-is refused), with at least two full periods; the multiplicative model needs values above 0. With period `m` the trend
+Origin's Time Series Analysis app (2024b Pro) is not part of Origin 2016. Statistics > Time Series Analysis > Seasonal
+Decomposition... (`Tool::Decompose`, `argos analyze decompose --y COL[,COL..] [--period 12] [--model
+additive|multiplicative] [--method line|classical] [--seasonal-only] [--horizon N] [--stl [--stl-seasonal 7]
+[--robust]] [--no-graph]`): every chosen column is a series of its own, in row order, complete in the chosen rows (a
+missing value is refused), with at least two full periods; the multiplicative model needs values above 0. Position 1 of
+the season is the first chosen row.
+
+**Trend line, medians per season** (T776, the default, `--method line`; `argos_calc::timeseries::decompose_line`).
+Follows OriginLab's published "Algorithm (Decomposition)" page of the app and reproduces the numbers printed in its
+tutorial (the airline passengers, period 12, multiplicative):
+
+- The centred moving average of one period (as below) is taken from the data (or divided out); the median of each season's
+  detrended values is its raw index, and the indices are adjusted to a mean of 0 (or divided by their mean).
+- The data without the season (`y - S`, or `y / S`) are the seasonally adjusted data. The trend `T` is the ordinary
+  least-squares line through them over `t = 1..n`, or with "Seasonal only" their mean.
+- The fit is `T + S` (or `T S`), the residual the data minus the fit, and "Detrended" the data without the line. The page
+  prints the residual with the other sign, but its tutorial and pictures show data minus fit, which Argos uses.
+- `h` forecasts continue the line, each with the index of its season.
+- **Accuracy measures**, here and in sections 42, 57 and 58, over the `n` values with a fit: MAPE `100 / n sum |e / y|` (in
+  percent, empty when a value is 0), MAD `sum |e| / n`, MSD `sum e^2 / n`.
+- Percent variation of a season: the standard deviation of its Detrended values as a percentage of the sum over all
+  seasons (read from the page's picture, where it agrees by eye; no page gives the formula).
+
+The result sheet `DecomposeN` has a table with Value, Standard Error, t-Value and Prob>|t|: the rows Intercept and Slope (or
+Mean), MAPE, MAD, MSD and the seasonal indices. Then per series the X, the data, Trend, Seasonal, Detrended, Seasonally
+adjusted, Fit and Residual, with forecasts the Forecast X (the last X step continued) and Forecast, and by season the
+Seasonal index and the Percent variation. Three graphs per series: the data with the fit, the trend and the forecasts;
+four panels with the data, the detrended data, the seasonally adjusted data and the residuals; two panels with bars of the
+seasonal indices (from 1 for the multiplicative model) and of the percent variation. The printed numbers are in
+`crates/calc/tests/it/origin_published_tsa.rs`; every variant is checked against numpy to 1e-10
+(`tools/timeseries-ref.py`, `crates/calc/tests/it/timeseries_reference.rs`).
+
+Not measured: the standard error of the mean with "Seasonal only" (Argos: standard deviation over `sqrt(n)`, `n - 1`
+degrees of freedom), and what the app does with missing values. Not built: its two box charts by season.
+
+**Moving average, means per season** (T370, `--method classical`): statsmodels' `seasonal_decompose` without trend
+extrapolation. With period `m` the trend
 is the centred moving average of `m` points (odd `m`) or of `m + 1` points with half weights at the ends (even `m`),
 empty for the first and last `floor(m / 2)` rows. The detrended values `y - trend` (or `y / trend`) are averaged per
-position in the period, and the indices adjusted to sum to 0 (or to average 1); position 1 is the first chosen row.
+position in the period, and the indices adjusted to sum to 0 (or to average 1).
 The residual is `y - trend - seasonal` (or `y / (trend seasonal)`).
 
-The result sheet `DecomposeN` has one row per series and position (Position, Seasonal index) and, per series, the X,
+Its result sheet has one row per series and position (Position, Seasonal index) and, per series, the X,
 the data, Trend, Seasonal and Residual columns; three new graphs per series draw the data with the trend, the seasonal
 part and the residuals. Checked against numpy (`tools/decompose-ref.py`, `crates/calc/tests/it/decompose_reference.rs`)
 to 1e-10.
@@ -2764,10 +3256,13 @@ one with two outliers robustly, seasonal and trend at five points each to 1e-9: 
 `re-workspace/scratch/t480/stl_ref.py`, local only). Not built: smoother degrees other than 1, jumps (every point is
 fitted), trend extrapolation of the classical method.
 
+With exact data, seasonal indices, additive residuals and detrended values that are only the rounding of the data
+(within 16 machine epsilons of the largest value) are shown as 0, for all three methods.
+
 ## 41 Stationarity tests, ADF and KPSS (T372, Origin 2024b Time Series Analysis app; not measured)
 
 Origin's Time Series Analysis app (2024b Pro) is not part of Origin 2016, so this is Argos's own, with the conventions
-of statsmodels' `adfuller` and `kpss` (nlags "legacy"). Statistics > Stationarity Tests (ADF, KPSS)...
+of statsmodels' `adfuller` and `kpss` (nlags "legacy"). Statistics > Time Series Analysis > Stationarity Tests (ADF, KPSS)...
 (`Tool::Stationarity`, `argos analyze stationarity --y COL[,COL..] [--adf-terms constant|trend|none] [--adf-lags P]
 [--kpss-null level|trend] [--kpss-lags L | --kpss-auto]`): every chosen column is a series of its own, in row order,
 complete in the chosen rows.
@@ -2797,12 +3292,14 @@ three term choices, to 1e-10), finite-sample critical values (to 1e-12), and the
 against statsmodels 0.15 on three series (`adf_p_values_critical_values_and_kpss_auto_lags_match_statsmodels`,
 `re-workspace/scratch/t480/stat_ref.py`, local only). The Phillips-Perron test is not built.
 
-## 42 Exponential smoothing forecast (T374, Origin 2024b Time Series Analysis app; not measured)
+## 42 Exponential smoothing forecast (T374, T776, Origin 2024b Time Series Analysis app; not measured)
 
-Origin's Time Series Analysis app (2024b Pro) is not part of Origin 2016, so this is Argos's own, with the classical
-recursions and statsmodels' "legacy-heuristic" initial states. Statistics > Exponential Smoothing Forecast...
-(`Tool::ExpSmooth`, `argos analyze forecast --y COL[,COL..] [--model simple|holt|additive|multiplicative|auto] [--period
-12] [--constants a[,b[,g]]] [--horizon 10] [--damped] [--phi P] [--confidence 95] [--no-graph]`): every chosen column is a series of its own, in row order,
+Origin's Time Series Analysis app (2024b Pro) is not part of Origin 2016. The recursions are the classical ones, with
+the options of the app's published pages (T776, below). Statistics > Time Series Analysis > Exponential Smoothing
+Forecast... (`Tool::ExpSmooth`, `argos analyze forecast --y COL[,COL..] [--model
+simple|holt|additive|multiplicative|auto] [--period 12] [--constants a[,b[,g]]] [--arima-constants] [--horizon 10]
+[--damped] [--phi P] [--confidence 95] [--initial heuristic|estimated|regression|detrended] [--init-points K]
+[--season-level new|old] [--plot-smoothed] [--no-graph]`): every chosen column is a series of its own, in row order,
 complete in the chosen rows (simple needs 2 values, Holt 3, Holt-Winters two periods; multiplicative needs values
 above 0).
 
@@ -2810,7 +3307,11 @@ above 0).
   period; trend `y_1 - y_0` (Holt) or the mean of `(y_{m+j} - y_j) / m`; seasonals `y_j - l_0` or `y_j / l_0`.
 - The one-step forecast of `y_t` is `l + b + s` (or `(l + b) s`) from the states before it; then `l' = a (y - s) + (1 -
   a)(l + b)` (or `a y / s + ...`; simple `a y + (1 - a) l`, Holt `a y + (1 - a)(l + b)`), `b' = beta (l' - l) + (1 -
-  beta) b`, `s' = gamma (y - l - b) + (1 - gamma) s` (or `gamma y / (l + b) + ...`).
+  beta) b`. The season takes the new level, `s' = gamma (y - l') + (1 - gamma) s` (or `gamma y / l' + ...`), as in the
+  app's page (T776, the default); with "Season updated against the level: before it" (`--season-level old`) `s' = gamma
+  (y - l - b) + (1 - gamma) s` (or `gamma y / (l + b) + ...`), as statsmodels, the only form before T776. For the
+  additive season the new form is the old one with `gamma (1 - a)` for `gamma`, so with `gamma` at most 1 it reaches fewer
+  models and its fitted SSE can be larger.
 - The forecast `h` steps on is `l + h b (+ s)` (or `(l + h b) s`) with the season of that step.
 - Without `--constants` the constants are fitted on `[0, 1]` by least squares of the one-step errors (Nelder-Mead
   kept inside the box, from a grid of starts and once more from the best).
@@ -2819,6 +3320,23 @@ above 0).
   b`, `s' = gamma (y - l - phi b) + (1 - gamma) s`, and `h` steps on `l + (phi + ... + phi^h) b (+ s)`. `phi` is given
   (`--phi`, in (0, 1]) or fitted with the free constants in [0.8, 0.98] (`--damped`); the sheet's Phi (damping)
   column shows it.
+- **Initial states of the app's pages** (T776; the window's "Regression on time" with "Number of points to initialize",
+  `--initial regression`, `--init-points K`; and "Detrended data", `--initial detrended`). From the first `K` values, or
+  all: their mean (simple), their least-squares line over `t = 1..K` (Holt), or that line with an intercept per season
+  (Holt-Winters: the level is the mean intercept, the seasonals the intercepts minus it, or over it). Detrended
+  (Holt-Winters): level and trend from a line through the first period (at least 4 values), the seasonals from the means
+  by season of the whole series without its own line. The heuristic above is the app's "Averaging First Period".
+- **Constants of the optimal ARIMA model** (T776; the window's box, `--arima-constants`; simple and Holt without damping):
+  simple smoothing forecasts like ARIMA(0,1,1) and Holt's like ARIMA(0,2,2), so `a = 1 - ma_1`, or `a = 1 + ma_2` and
+  `beta = (2 - a - ma_1) / a`, kept in `[0, 1]`. ARIMA(0,1,1) is fitted by unconditional least squares (the smallest `w'
+  V^-1 w` of the differences `w`, `V` their covariance over the error variance), ARIMA(0,2,2) by its exact likelihood
+  (section 43). The app's page names no criterion; these two are the ones that come close to the constants its tutorials
+  print (below). Without the option the constants are Argos's least-squares ones. Refused with a season, a damped trend
+  or the automatic model.
+- At most 100 000 steps can be forecast; more are refused, as in the other tools of this menu (T776).
+- **Smoothed values** (T776): the Smoothed column has the data after smoothing, `l'` (simple, Holt) or `l + s` (or `l s`)
+  with the level before the value for a season; "Draw the smoothed values" (`--plot-smoothed`) puts it in the graph
+  instead of the one-step forecasts.
 - **Automatic model** (T513; `--model auto`, the window's "Choose the model by AIC"): simple, Holt and damped Holt, and
   with a period of 2 or more additive, damped additive and (values above 0) multiplicative and (T529) damped
   multiplicative Holt-Winters are fitted
@@ -2845,19 +3363,41 @@ above 0).
 - **Prediction intervals** (T427; `--confidence`, 95 % by default): written as `l' = l + phi b + a e`, `b' = phi b + a
   beta e`, `s' = s + gamma e` (`e` the one-step error) the recursions are the additive-error state space models,
   whose `h`-step forecast variance is `sigma^2 (1 + sum_{j<h} c_j^2)`, `c_j = a (1 + beta (phi + ... + phi^j)) +
-  gamma [m divides j]`, with `sigma^2 = SSE / n`; the limits are the forecast `-+ z(1 - a/2) sigma_h`. The
-  multiplicative season has no closed form: its limit columns stay empty.
+  gamma [m divides j]`, with `sigma^2 = SSE / n`; the limits are the forecast `-+ z(1 - a/2) sigma_h`. With the season
+  updated from the new level `gamma` is `gamma (1 - a)` there. The multiplicative season has no closed form: its `c_j` are
+  taken times the seasonal of step `h` over that of step `h - j` (T776, the form of the app's page), which is approximate.
 
-The result sheet `ForecastN` has one row per column (Alpha, Beta, Gamma, SSE, RMSE, Final level, Final trend) and,
-per column, the X, the data, the one-step forecasts, the residuals, the forecast X (the last X step continued), the
+The result sheet `ForecastN` has one row per column (Alpha, Beta, Gamma, SSE, RMSE, Final level, Final trend, Phi
+(damping), and the MAPE, MAD and MSD of section 40) and,
+per column, the X, the data, the one-step forecasts, the residuals, the smoothed values, the forecast X (the last X step continued), the
 forecasts and the Lower and Upper limits (`Lower 95%`); a new graph per column draws the data, the one-step forecasts,
 the forecasts and the two limits. At fixed constants the
 fitted values, SSE, final states and forecasts are checked against numpy, and the fitted SSE against scipy's best
 (L-BFGS-B from many starts and Powell), in `tools/expsmooth-ref.py` and `crates/calc/tests/it/expsmooth_reference.rs`.
 Damping and intervals against numpy/scipy (`tools/expsmooth-pi-ref.py`, `crates/calc/tests/it/expsmooth_pi_reference.rs`:
 five cases at fixed constants to 1e-9, where the script confirms each interval variance by simulating the model
-forward 200 000 times; fitted damping no worse than scipy's L-BFGS-B best). The ETS likelihood,
-multiplicative-error models and intervals for the multiplicative season are not built (the automatic choice uses the
+forward 200 000 times; fitted damping no worse than scipy's L-BFGS-B best). The options of T776 against numpy and
+scipy (`tools/timeseries-ref.py`, `crates/calc/tests/it/timeseries_reference.rs`: every initial state, both
+season forms, the smoothed values and the limits to 1e-10, the ARIMA constants to 1e-5).
+
+Of the numbers printed in the app's tutorials (`crates/calc/tests/it/origin_published_tsa.rs`) simple smoothing of the Nile
+flow is reproduced (RMSD, MAD, MSD and MAPE to 14 digits) and the ARIMA constants of the double smoothing nearly (0.68122
+against 0.68127, and 0 against 3.3e-4). For simple smoothing of the Nile flow the app's window shows the constant
+0.245910047465792; Argos gives 0.245728, the true least squares. Gauss-Newton steps from `ma_1 = 0.1` on the residuals `e_0 ... e_n`, `e_0`
+estimated, give 0.245910039 at the 16th step, so the app's search probably ends before it has settled (a conclusion from one number). The exact
+likelihood gives 0.267057 there, so the two smoothings do not follow one criterion. **Not
+reproduced:** the accuracy measures printed for the double smoothing (its MSD of 12654.2 is below the smallest one that any
+initial states give these recursions, 12717.0, so the app's first fits must be formed in another way) and those of the
+multiplicative Winters example (the closest variants differ by 1e-3 relative or more).
+
+The limits in the picture of simple smoothing are much narrower than Argos's: about 25 to 29 units beside the forecasts,
+where Argos gives 285, 319 and 350. They agree with `1.96 sqrt(RMSD (1 + (f - 1) a^2))` (23.6, 26.4 and 29.0), so the app
+takes the root of the mean squared deviation where its formula needs the mean squared deviation itself. Argos uses
+the mean squared deviation, as the formula means it; the picture of double smoothing agrees with that. The window
+of simple smoothing opens with 6 as the number of points to initialize, and so does Argos's when the box is ticked. Not
+measured: that number for the double smoothing.
+
+The ETS likelihood and multiplicative-error models are not built (the automatic choice uses the
 SSE-based AIC above, not an ETS likelihood).
 
 ## 43 ARIMA forecast (T376, Origin 2024b Time Series Analysis app; not measured)
@@ -3290,7 +3830,8 @@ step until the likelihood rises; separated failures (above) are refused as not c
 probabilities, hazard ratios `exp(b)` with the interval `exp(b +- z SE)`. The likelihood-ratio, Wald and score tests
 of all coefficients = 0 use chi-square with one degree of freedom per covariate. The result sheet `CoxN` has one row
 per covariate with Coefficient, Standard error, z, Prob>|z|, Hazard ratio, HR lower and HR upper (the level in the
-name), then Time and Survival at the means: Breslow's baseline survival at the covariate means as steps, which the
+name), then the covariance and correlation matrices of the coefficients (T797, "Covariance <name>" and "Correlation
+<name>" columns), then Time and Survival at the means: Breslow's baseline survival at the covariate means as steps, which the
 graph plots. The notes give the cases, events, log-likelihoods and the three tests. At the maximum, checked against numpy/scipy
 (`tools/cox-ref.py`, `crates/calc/tests/it/cox_reference.rs`: 70 rows with ties, three covariates and one) to 1e-8.
 **Efron's ties** (T445; `--ties efron`, the window's "Tied times"): at a time with `d` tied failures the `l`-th of them
@@ -3469,6 +4010,67 @@ coherence of a signal at frequencies it does not hold, and ranks: numbers that d
 
 Tests: `crates/calc/tests/it/rounding_limits.rs`, `crates/fit/tests/it/exact_data.rs` (`tools/rounding-ref.py`).
 
+## 56 Discriminant analysis (T778, Origin's `discrim`; not measured in Origin 2016)
+
+Statistics > Multivariate Analysis > Discriminant Analysis; `argos analyze discriminant`; MCP `analyze` tool
+`discriminant`. Sources: OriginLab's help pages "Algorithms (Discriminant Analysis)", "The Discriminant Analysis
+Dialog Box", "Interpreting Results", the X-function `discrim` and the tutorial "Discriminant Analysis"; NAG `g03dc`
+for the places where the algorithm page has slips. Code: `calc/src/discriminant.rs`,
+`core/src/analysis/discriminant.rs`.
+
+**Input.** The chosen columns are the training variables, then the group column (text or numbers); the command line
+and MCP have no default columns. The window has Group for Training Data (at first the last chosen column that holds
+text, else the last chosen one; a choice made with "..." afterwards leaves the group as it is, ticked or not); every
+other chosen column is a variable. With nothing selected the window takes every Y, Label and text column. Numeric
+groups are told apart by their exact values (15 significant digits, whole numbers in full), so dates and lot numbers
+stay separate groups. A row with a missing group or value is left out (listwise). Groups are in the order they first
+appear (tutorial tables). Test data: one column per variable, their own rows (`--test`, `--test-rows`; the command
+line matches the columns in the order given, the window in sheet order); a row with a missing value gets empty
+results.
+
+**Options and defaults** are those of `discrim`: equal priors (or proportional to group size), linear function (or
+quadratic), canonical analysis on, cross-validation off; report tables off except descriptive statistics, posterior
+probabilities, canonical scores, classification summary and the canonical score plot. The command line turns the last
+four off with `--no-statistics`, `--no-scores`, `--no-posterior`, `--no-summary`; without the classification summary no
+count or error rate table is written (training, cross-validation, test) and the notes still give the error rates.
+
+**Formulas.** S_j within-group covariance, S pooled (divisor n - g). Linear: log q_j = -D2/2 + ln pi_j with the pooled
+S; quadratic: -D2/2 + ln pi_j - ln|S_j|/2 with S_j; the q_j are scaled to 1; ties go to the first group. Equal
+covariances: G = C((n - g) ln|S| - sum (n_j - 1) ln|S_j|), C = 1 - (2p^2+3p-1)/(6(p+1)(g-1)) (sum 1/(n_j-1) -
+1/(n-g)), chi-square with p(p+1)(g-1)/2 df. Canonical: eigenvalues of S^-1 H/(n - g) (H the between-group sum of
+squares), B'SB = I, the sign of each function such that its column of R B (R the upper Cholesky factor of S) sums to a
+positive number, constant -x_mean B, standardized coefficients diag(sqrt S) B, structure diag(1/sqrt S) S B. Wilks:
+Lambda_i = prod_{j>i} 1/(1+lambda_j), chi-square (n - 1 - (p+g)/2) sum ln(1+lambda_j), (p-i)(g-1-i) df. Linear
+discriminant functions: b_j = S^-1 x_j, constant -x_j b_j / 2. Error rate = sum of the group error rates times their
+priors. Atypicality index: lower tail of a beta distribution at z; linear: z = D2/(D2 + (n-g)(n_j+1)/n_j),
+Beta(p/2, (n-g-p+1)/2); quadratic: z = D2/(D2 + (n_j^2-1)/n_j), Beta(p/2, (n_j-p)/2). Cross-validation: each row
+classified by the means and covariances of the other rows.
+
+**Where the algorithm page was not followed** (slips): it prints the constant of a discriminant function without the
+factor -1/2, sample means without 1/n, and an atypicality index with an undefined d and, for equal covariances,
+(n_j - 1) where the predictive distribution has (n_j + 1); NAG's forms are used.
+
+**Output.** Sheet "Discrim" (report tables; the table name is the comment of its columns; plot data last), "Training
+Result" (Allocated to Group, `*` marking a misclassified row as Origin does, posterior probabilities, distances,
+atypicality, From Group, cross-validation columns), "Test Result", "Canonical Scores". Graphs: canonical score plot
+(groups in black, red, green, ...; group means as labelled crosses), classification summary plot.
+
+Group means that differ only by the rounding of the data give no canonical function.
+
+**Refusals:** fewer than two groups, more than 50 group values, a variable constant within every group, a singular
+pooled covariance matrix, and for the quadratic function a singular group covariance matrix (the group is named).
+Without a covariance matrix per group the equality test is left out with a note; a leave-one-out step that would be
+singular stops cross-validation with a note. The notes name the group and count rows as the worksheet does.
+
+**Checked.** The tutorial's printed iris numbers (coefficients, eigenvalues, Wilks' Lambda, chi-square, row 84's
+posteriors, classification counts 50/48/49) are reproduced; ANOVA, test of equal covariances, leave-one-out and the
+quadratic posteriors against numpy and scipy.
+
+**Not measured:** the layout of the sheets; whether Origin adds ln(prior) to the constants of the discriminant
+functions; the priors in cross-validation with proportional priors (here: of the whole data); the group distance
+matrix with the quadratic function (here: from group j's covariance); what Origin does when a matrix is singular.
+The Classification Fit Plot is not made.
+
 ## 5 Where results go (ADR 0005)
 
 Every run is one `Project::analyze` call and one undo step named after the test ("Two-sample t-test",
@@ -3477,11 +4079,136 @@ rank test", "Paired Wilcoxon signed rank test", "Kruskal-Wallis test", "Correlat
 sheet of the workbook of the input (`TTest1`, `ANOVA1`, `Histogram1`, `Normality1`, `ANOVA2Way1`, `MannWhitney1`,
 `SignedRank1`, `KruskalWallis1`, `Correlation1`); the histogram graph is a new graph window. The input
 columns must be in one sheet and are the Y columns chosen (for the two-sample and paired test exactly
-two, for ANOVA at least two; the two-way ANOVA takes three columns, factor A, factor B and data, which may be text
+two, for ANOVA at least two, or a factor and a data column; the two-way ANOVA takes three columns, factor A, factor B and data, which may be text
 columns, or any number of data columns with levels). The app's window for the two-way ANOVA lists every column of
 the sheet in its factor and data pickers, so text columns can be chosen even though the app passes only numeric
 columns on to analysis windows. The chosen row range applies to every column. Column names in the
 sentences and tables are the long name when set, otherwise the short name.
+
+## 57 Trend analysis of a series (T776, Origin 2024b Time Series Analysis app; not measured)
+
+Statistics > Time Series Analysis > Trend Analysis... (`Tool::TrendAnalysis`, `argos analyze trend-analysis --y COL[,COL..]
+[--model linear|quadratic|exponential|logistic] [--horizon N] [--no-graph]`). Every chosen column is a series of its own,
+complete in the chosen rows; time is the position `t = 1..n`, never the X. Follows OriginLab's published "Algorithm (Trend
+Analysis)" page:
+
+- Linear `y = Intercept + Slope t` and quadratic `y = Intercept + B1 t + B2 t^2`: ordinary least squares.
+- Exponential growth `y = B0 B1^t`: the line through `ln y`, taken back with `exp`; the standard errors are those of the
+  line times the coefficient, and `t` is the coefficient over its error. The values must be above 0. The accuracy
+  measures are those of `y`, not of `ln y`.
+- Logistic `y = 1 / (B0 + B1 B2^t)`: nonlinear least squares of `y`, standard errors from the Jacobian. Levenberg-Marquardt
+  goes on from the best slight, moderate and steep curve of a grid of rates, in both directions, and keeps the best
+  optimum. The exponential counts from the middle of the series, from the time of its sharpest step, or from a time near
+  the curve's own turn, so that a curve that turns fast in a long series is found. The exponent is never cut: the search
+  fits the curve that is reported, which has no lower level but 0. A slight bend is searched as `1 / (c + s (e^(r u) - 1) / r)`, `u` the
+  time from the middle, the same curve with parameters that stay finite when `r` goes to 0. A search ends when a full
+  step would take less than 1e-18 of the sum of squares off it, or the coefficients no longer move; one that has not
+  after 100 steps and is still within twice the best goes on with the exact second derivatives, for up to 400 more. A
+  search that does not end so runs towards the edge of what the model can be and does not count; nor does a jump of more
+  than e^9 from one value to the next, unless the curve goes through all values. Refused when none is left, or when the
+  best lies at the edge, as for a straight line. Where `B1 = b e^(-r mid)` leaves the range of numbers (a fast curve that
+  turns far from `t = 0`), `B1`, its error, t and probability are empty and the series' note says why; the fit and the
+  forecasts stand.
+
+The result sheet `TrendAnalysisN` has the coefficients with Standard Error, t-Value and Prob>|t| (`n` minus the number of
+coefficients degrees of freedom) and the rows MAPE, MAD and MSD (section 40), then per series the X, the data, Fit and
+Residual, and with forecasts the Forecast X and Forecast. One graph per series: the data, the trend and the forecasts.
+
+An exact fit (here and in the line of section 40) has standard errors of 0. As in the linear fits, `t` is then infinite and
+Prob 0, both empty for a coefficient of 0; the series' note says that the fit is exact and why these appear.
+
+The tutorial's exponential growth (the electricity sales of South Australia) is reproduced to all printed digits
+(`crates/calc/tests/it/origin_published_tsa.rs`); the other models are checked against numpy and scipy (coefficients and
+errors to 1e-8, logistic to 1e-5; `crates/calc/tests/it/timeseries_reference.rs`). Not measured: Origin's numbers for the
+linear, quadratic and logistic models, which its pages do not print.
+
+## 58 Moving average smoothing (T776, Origin 2024b Time Series Analysis app; not measured)
+
+Statistics > Time Series Analysis > Moving Average Smoothing... (`Tool::MovingAverage`, `argos analyze moving-average --y
+COL[,COL..] [--length 3] [--centre] [--horizon N] [--confidence 95] [--plot-fits] [--no-graph]`). Every chosen column is a
+series of its own, complete in the chosen rows, with more values than the length `m`. Follows OriginLab's published
+"Algorithm (Moving Average)" page:
+
+- Smoothed: the mean of the `m` values that end at each value. With "Centre" the mean of the `m` values around it; for an even
+  `m` the mean of the two averages next to it. Empty where the window leaves the series.
+- Fit: the mean of the `m` values before each value (its one-step forecast), with or without "Centre". The residuals and MAPE,
+  MAD and MSD (section 40) are those of the fit.
+- Every forecast is the mean of the last `m` values, with the limits `-+ z sqrt(MSD)`, the same for every step.
+
+The result sheet `MASmoothN` has one row per series (Length, MAPE, MAD, MSD), then per series the X, the data, Smoothed, Fit
+and Residual, and with forecasts the Forecast X, Forecast and the Lower and Upper limits. The graph draws the data with the
+averages, or with the fits, and the forecasts with their limits.
+
+The tutorial's measures for the Nile flow are reproduced to all printed digits
+(`crates/calc/tests/it/origin_published_tsa.rs`); the averages, forecasts and limits are checked against numpy to 1e-12. The
+limits agree by eye with the tutorial's picture. Not measured: whether "Centre" also changes the app's fits and measures;
+its page does not say.
+
+## 59 Control charts (T792, OriginLab's Statistical Process Control app; not measured)
+
+Statistics > Control Chart..., `argos analyze controlchart`, MCP `analyze` with tool `controlchart`. It follows
+OriginLab's published pages "Control Charts", "Tutorial for Control Charts" and "Algorithm for Control Charts"
+(docs.originlab.com/app/). The app is newer than Origin 2016. The X bar R plot of the Plot menu is a separate, measured
+thing (`graphing.md` section 33) and is unchanged.
+
+**Charts** (`--chart`): Xbar-R (`xbar-r`), Xbar-S (`xbar-s`), Xbar, R, S, I-MR (`i-mr`), Individuals (`i`), Moving
+Range (`mr`), P, Laney P' (`laney-p`), NP, U, Laney U' (`laney-u`), C, Moving Average (`ma`), EWMA, tabular CUSUM. Every
+chosen data column is a chart of its own.
+
+**Subgroups.** Measurements: a fixed size (the rows with a value are cut in order; a short last group stays), or a column
+of IDs (consecutive rows with the same ID are one subgroup, text or numbers). Attribute charts: one row is one subgroup,
+with a fixed size or a column of sizes; the C chart takes none. In the window the column is chosen in its own list; on
+the command line it is the last `--y` column, with `--subgroup-column`. I, MR and I-MR take single values only. A
+subgroup column that is also a data column is refused (Process Capability does the same).
+
+**Standard deviation** (`--method`). Automatic: R bar for Xbar-R and R, S bar for Xbar-S and S, the pooled deviation for
+the other subgroup charts, the mean moving range for single values. The formulas are those of section 36 (the same app),
+with the unbiasing constant c4 by default, and the same range constants (d2 = 1.128, d2(4) = 2.059). "Overall" is the
+sample standard deviation of all values, without c4. A historical sigma and a historical mean (proportion, rate, count)
+replace the estimates. A historical sigma is refused for attribute charts, and the window sends neither it to them nor
+the historical mean to CUSUM (which has its Target box).
+
+**Points and limits** as the algorithm page writes them, each point with its own limits for its subgroup size. K of test
+1 is the number of standard deviations of the limits, also when the test is off. Lower limits of ranges, deviations and
+counts stop at 0; proportions stop at 1 and NP at the subgroup size. A subgroup of one value has no point, centre or
+limits on an R or S chart. A moving range takes 2 to 25 values; the window shows its length for
+I-MR and MR and for every other measurement chart whose sigma can come from moving ranges (a moving range method, or
+Automatic on Individuals, a column of subgroups or a subgroup size of 1). CUSUM: upper and lower sums with slack k (0.5) and limits h (4), in standard deviations of each subgroup mean;
+optional fast initial response and reset after a signal. Without a target the historical mean, else the mean of the data,
+is used (our own rule; the app's dialog has a Target box).
+
+**Tests for special causes** (`--tests`, default test 1). The eight tests of the page with a K each (3, 9, 6, 14, 2, 4,
+15, 8). A point fails when it completes the pattern: of a run the points from the K-th on, for tests 5 and 6 a point that
+is itself beyond and has K such points among the last K+1. The tutorial's picture (points 16-20 fail test 6) shows this.
+"Same side", "more than" and "rising" are strict; differences within rounding count as equal (16 times the machine
+epsilon of the largest measurement, so tied ranges stay tied when the data lie far from 0; values of a range that are
+equal up to rounding give 0), and a point on the centre line ends a run. Means and individual values have all eight; R, S, moving ranges and counts tests 1
+to 4; moving average, EWMA and CUSUM test 1.
+
+**Output.** A sheet `ControlChartN`: per column the number of samples, mean, sigma within, sigma overall, Sigma Z and
+number of failed points; the failed points per chart and test, in Origin's wording with runs as "16-20"; then per plot
+the sample number, the point, centre line and limits, and the marked failed points. One graph per column, its plots above
+one another: blue points, green centre line, red limits (limits and centre line in steps when the subgroup sizes differ)
+with their values right of the frame (those of the last sample; three decimals, more for a narrow range, fewer for
+values of five digits or more: seven digits in all while the range stays visible), failed points red with the lowest
+number of the tests they fail above them. The frames are narrowed, all alike, until the longest of these texts fits on the
+page (its width estimated as 0.6 of the font size per character).
+One undo step "Control chart".
+
+**Checked.** `crates/calc/tests/it/controlchart_reference.rs` against `tools/controlchart-ref.py` (numpy, a separate reading
+of the page, tests by brute force; 24 cases; 1e-9). With the tutorial's sample project (kept outside the repository)
+Argos gives the printed results: Xbar-R with historical mean 21: limits 21.022/20.978 and 21.016/20.984, R bar 0.03 and
+0.021, R UCL 0.068 and 0.049, overall 0.016 and 0.012, within 0.015 and 0.01, test 1 point 18, test 6 points 16-20;
+I-MR: 5.011/4.988, MR bar 0.004, UCL 0.014, I test 1 point 76, MR test 1 points 82 and 133, MR test 2 point 105; Laney
+P': Sigma Z 0.31116, P bar 0.197, limits 0.223/0.170, no failures; CUSUM: limits 0.029 and 0.021, points 17-20.
+
+**Not built:** I-MR-R/S, Zone, Z-MR, the P and U diagnostic charts, the multivariate charts, the V-mask CUSUM, stages,
+data transformation, limits of one's own, estimating from a choice of subgroups.
+
+**Not measured** (only Origin can say): the app's defaults for the standard deviation of Xbar, Xbar-S, S, EWMA, moving
+average and CUSUM (ours: pooled for Xbar, EWMA, moving average and CUSUM, S bar for Xbar-S and S);
+how it flags runs of tests 2, 3, 4, 7 and 8 beyond the K-th point; which tests it offers on R, S and MR charts; the
+layout of its report sheet.
 
 ## 6 What was verified, and what was not
 
@@ -3506,14 +4233,13 @@ Not verified or not done:
 - The automatic bin size is a rule fitted to 600 measured cases (593 agree).
 - Origin's own sheet layout and graph (report sheets with several tables, histogram without gaps,
   distribution curve on the histogram, normal probability plot) are not copied.
-- No test of equal variance (Levene, F test) next to the two-sample t-test, no t-test from summary data, no row-wise t-tests.
+- No test of equal variance next to the two-sample t-test (the one-way ANOVA has them, section 2.1), no t-test from summary data (the t-tests on rows are section 21.6).
 - Power and sample size: only the t tests and the one-way ANOVA (section 12); no tests of proportions or variances, no power curve.
 - Means plots of the
   ANOVA (three-way and repeated measures ANOVA and partial correlation are sections 24 to 26), scatter matrices and confidence ellipses, outlier tests other than Grubbs and
   Dixon, Chen-Shapiro and Cramer-von Mises are not built (the Friedman, median, sign and two-sample
   Kolmogorov-Smirnov tests and the Grubbs and Dixon tests are in section 10).
-- Mann-Whitney and Kruskal-Wallis take one column per sample; Origin's indexed form (a group column and a
-  data column) is not offered. The correlation matrices of Origin's pwks/swks/kwks sheets are inside Argos's one
+- Indexed input and the pairwise comparisons of the rank tests (section 8.1) are not measured. The correlation matrices of Origin's pwks/swks/kwks sheets are inside Argos's one
   result sheet, not separate sheets.
 - Origin's empty-cell two-way table and its cell statistics for
   unsorted data differ from ours (see the sections) and were not copied.

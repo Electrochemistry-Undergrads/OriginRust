@@ -92,6 +92,17 @@ fn creating_a_column_named_like_the_long_name_of_another_does_not_overwrite_it()
 }
 
 #[test]
+fn set_column_values_takes_the_column_functions() {
+    let d = Dirs::new("columns");
+    let mut s = d.server();
+    import(&mut s, &d, "a.csv", "A,B\n0,1\n1,2\n2,3\n3,4\n");
+    let formula = "sumif(col(B), \">1\") + movavg(col(B), 1, 0)";
+    ok(&call(&mut s, "set_column_values", json!({"column": "C", "formula": formula, "create": {}})));
+    let got = ok(&call(&mut s, "read_columns", json!({"columns": ["C"]})));
+    assert!(got.to_string().contains("10.5") && got.to_string().contains("12.5"), "{got}");
+}
+
+#[test]
 fn a_notification_with_a_bad_envelope_gets_no_reply() {
     let d = Dirs::new("notify");
     let mut s = d.server();

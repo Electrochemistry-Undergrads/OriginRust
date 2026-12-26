@@ -150,6 +150,15 @@ fn lex_at(src: &str, base: usize, depth: usize) -> Result<Vec<Token>, ExprError>
                     break;
                 }
             }
+            // `stdev.s(` and `stdev.p(` are function names (T808).
+            if src[pos..end].eq_ignore_ascii_case("stdev")
+                && matches!(bytes.get(end..end + 2), Some([b'.', b's' | b'S' | b'p' | b'P']))
+                && !src[end + 2..].chars().next().is_some_and(is_ident_part)
+            {
+                chars.next();
+                chars.next();
+                end += 2;
+            }
             out.push(Token { tok: Tok::Ident(src[pos..end].to_string()), pos: base + pos });
             continue;
         }

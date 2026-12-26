@@ -15,7 +15,16 @@ pub fn named_columns(project: &Project, book: WindowId, sheet: usize, names: &[S
         .map(|n| {
             ws.column_by_name(n.trim()).map(|c| c.id).ok_or_else(|| {
                 let have: Vec<&str> = ws.columns.iter().map(|c| c.short_name.as_str()).collect();
-                anyhow!("column '{}' was not found in sheet '{}' (columns: {})", n, ws.name, have.join(", "))
+                // A header line with no data under it is imported as a row of text, so the name is a value there.
+                let read_as_data = ws.row_count() == 1
+                    && ws.columns.iter().any(|c| c.cell_text(0).trim().eq_ignore_ascii_case(n.trim()));
+                let hint = if read_as_data {
+                    ". The sheet's only row holds that name as data: a file with a header line and no data rows \
+                     is read this way"
+                } else {
+                    ""
+                };
+                anyhow!("column '{}' was not found in sheet '{}' (columns: {}){hint}", n, ws.name, have.join(", "))
             })
         })
         .collect()

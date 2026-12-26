@@ -658,9 +658,10 @@ pub(crate) fn rename_references(
     out
 }
 
-/// Spreadsheet function names that differ in Argos's cell formulas (T499; `AVERAGE` T492), any case. `INT` and
-/// `MOD` are left alone: Argos has functions of those names (`int` truncates, `mod` keeps the dividend's sign).
-const SPREADSHEET_NAMES: [(&str, &str); 8] = [
+/// Spreadsheet function names that differ in Argos's cell formulas (T499; `AVERAGE` T492), any case. `INT` is left
+/// alone: Argos has a function of that name (it truncates). `MOD` is `rmod2`, as in the Excel import (T785): Origin's
+/// `mod` takes whole numbers and keeps the dividend's sign.
+const SPREADSHEET_NAMES: [(&str, &str); 9] = [
     ("average", "mean"),
     ("stdev", "sd"),
     ("stdev.s", "sd"),
@@ -669,6 +670,7 @@ const SPREADSHEET_NAMES: [(&str, &str); 8] = [
     ("var.s", "var"),
     ("power", "pow"),
     ("trunc", "int"),
+    ("mod", "rmod2"),
 ];
 
 /// A spreadsheet formula in the spelling of Argos's cell formulas (T492, T499): the function names of
@@ -1368,7 +1370,11 @@ mod tests {
             spreadsheet_names("A1==2 + (A1<=1) + (A1>=1) + (A1!=1) + POWER(A1, 2)"),
             "A1==2 + (A1<=1) + (A1>=1) + (A1!=1) + pow(A1, 2)"
         );
-        assert_eq!(spreadsheet_names("\"a=b\" + MOD(A1, 2)"), "\"a=b\" + MOD(A1, 2)", "quotes and Argos's mod stay");
+        // T785: a spreadsheet's MOD is a remainder of real numbers with the divisor's sign, as in the Excel import.
+        assert_eq!(
+            spreadsheet_names("\"MOD(1=1)\" + MOD(A1, 2) + rmod(A1, 2) + mod2(A1, 2)"),
+            "\"MOD(1=1)\" + rmod2(A1, 2) + rmod(A1, 2) + mod2(A1, 2)"
+        );
         assert_eq!(
             spreadsheet_names("\"AVERAGE(x)\" + MYAVERAGE(A1) + SQRT(A1)"),
             "\"AVERAGE(x)\" + MYAVERAGE(A1) + SQRT(A1)"
@@ -1395,6 +1401,10 @@ mod tests {
         assert_eq!(p.cell_formula(c, 0), Some("IF(A1==1, sd(A1:A3), -1)"));
         assert_eq!(texts(&p, c)[0], "1");
         // A pasted formula reads the cells pasted with it.
+        p.paste_text(b, 0, 1, 0, "=MOD(7.5,2)\n=MOD(-7.5,2)\n=MOD(1.2,0.5)").unwrap();
+        let v = p.numeric(c).unwrap();
+        assert_eq!(v[..2], [1.5, 0.5], "as a spreadsheet gives it");
+        assert!((v[2] - 0.2).abs() < 1e-15, "{}", v[2]);
         p.paste_text(b, 0, 0, 0, "4\t=A1+1").unwrap();
         assert_eq!(texts(&p, c)[0], "5");
         assert_eq!(p.column(a).unwrap().numeric().unwrap()[0], 4.0);

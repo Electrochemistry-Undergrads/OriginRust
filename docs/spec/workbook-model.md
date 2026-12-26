@@ -2093,8 +2093,7 @@ Argos (`crates/core/src/pivot.rs`, `crates/app/src/dialogs/pivot.rs`), choices *
   data column's Long Name, or the method's name for Count), then Row Total (its name in the same
   position). The Column Total row has "Column Total" in the first label column; its Row Total cell
   is the grand total.
-- **Left out** (shown disabled): Combine Direction/Others, extra row and column values, the user
-  parameter position.
+- **Combine, extra values and the parameter row**: below (T811).
 
 **Measured in Origin 2016 (T276, 2026-11-21)**, `wpivot` on Region (A: East, West, East, North, West,
 East, North, East), Product (B: pen, pen, ink, pen, ink, pad, ink, pen) and Sales (C: 5, 3, 2, 7, 4, 1, 6,
@@ -2116,6 +2115,46 @@ East, North, East), Product (B: pen, pen, ink, pen, ink, pad, ink, pen) and Sale
 - **Sorting by totals** uses those totals: a Max table puts East (8) above North (7).
 - **Normalize** (percent, with totals): each column, the row-total column included, is divided by its
   own total (East's total 16 of 36 is 44.44 %), and the column-total row is 100.
+
+**Combine Smaller Values, extra values, user parameter position (T811, not measured)**, from
+OriginLab's wpivot reference, Pivot Table page and Pivot Table tutorial (dialog texts and result
+pictures; docs.originlab.com/x-function/ref/wpivot, origin-help/wks-pivot-table,
+tutorials/pivot-table):
+
+- *Combine Direction* None (default), Column or Row, one side only. *Mode*: By Percent of Grand Total
+  (a category whose total is less than the percent of the grand total is small), By Percent of
+  Reference Row/Col (its value in the reference row or column against that row's or column's total),
+  Top N of Grand Total or of Reference Row/Col (not among the N largest is small). Totals and values
+  apply the summarize method to the records (as T276 measured for totals), so a Mean table compares
+  means. The small categories are combined into one, computed from their records by the same method,
+  placed last whatever the sort, and labelled *Others* by default. With none small there is no such
+  column (the tutorial's one-category picture).
+- With the combine side as rows the label goes in the first row-label column; the others are missing.
+- *Row/Column Source Extra Values* (`A|B|C`, the dialog's text; several row sources joined by `_`):
+  categories the table has even without records. They take part in label and total sorts, one without
+  a total last. An extra value is never combined, and the Others column stays (empty) when only extra
+  values were small, as one tutorial picture shows. A combination of a category without any records is
+  0 (Count, Sum; missing with zeros off) or missing (Mean, Min, Max), as the Pivot Table page says.
+- *User Defined Parameters* (`pos` 3): value columns keep the method label as Long Name, have no
+  Comments, and hold the key in a user parameter row. *From Column* (`udlabel`) names the row: the
+  column source's Long Name (default), Short Name, Comments or Units, or a typed name.
+- A total exactly at the percent: the pages disagree. The wpivot reference merges totals "less than"
+  the percent, so an equal one stays; the Pivot Table page and the tutorial list those "exceeding" it,
+  which would merge an equal one. Argos follows the reference (rounding within 1e-12 of the percent
+  counts as equal).
+- Argos's own choices where the pages say nothing: ties at the Top N edge go by label, ascending; a
+  category without a value (Mean of nothing) is small in the percent modes and ranks last in Top N;
+  percent modes refuse when the total is zero or missing, or is a sum or mean whose values cancel to
+  rounding noise (measured against those values only); N must be a whole number of at least 1; a
+  reference that is not a category is refused. A label is matched as given, then without the blanks
+  around it.
+- The command line reads the whole sheet and refuses `--rows`, `--x-range` and `--y`. It also refuses
+  an option it would not use (MCP too): `--mode`, `--threshold`, `--reference` or `--label` without
+  `--combine column|row`, `--reference` with a mode that has none, `--param-from` without `--info param`.
+- CLI: `argos analyze pivot FILE --row A,B --column C --data D --method sum --combine column --mode
+  percent|ref-percent|top|ref-top --threshold 30 --reference R --label Others --extra-rows "a|b"
+  --extra-columns "c|d" --info param --param-from L` (and `--row-totals`, `--column-totals`,
+  `--sort-rows`, `--sort-columns`, `--normalize`, `--no-zeros`); MCP: `analyze` with `tool: "pivot"`.
 
 ## 13o. User workbook templates: Save Template As on a workbook (T160, 2026-11-19, not measured)
 
@@ -2380,9 +2419,10 @@ Formula Bar. Origin 2016 has neither.
   a deleted row's formula goes with it.
 - **Pasted formulas (T492, as a spreadsheet takes pasted text):** a pasted cell whose text starts with `=` becomes a
   cell formula when it can be read, with the spreadsheet names that differ replaced (`AVERAGE(` is `mean(`, `PI()` is
-  `pi`; T499: STDEV and STDEV.S `sd`, STDEVP and STDEV.P `stddevp`, VAR.S `var`, POWER `pow`, TRUNC `int`, and the
+  `pi`; T499: STDEV and STDEV.S `sd`, STDEVP and STDEV.P `stddevp`, VAR.S `var`, POWER `pow`, TRUNC `int`; T785: MOD
+  `rmod2`, a remainder of real numbers with the divisor's sign, as in the Excel import; and the
   comparisons `=` and `<>` written `==` and `!=`; IF, SUM, MIN, MAX, MEDIAN, VAR, SQRT ... are the same, any case;
-  INT and MOD keep Argos's meaning, truncation and the dividend's sign); one that cannot be read is pasted as its text,
+  INT keeps the meaning of Origin's function, truncation); one that cannot be read is pasted as its text,
   as if typed. Commas inside the parentheses of a field that starts with `=` do not split the pasted text (T499), so
   `=IF(A1>1, 2, 3)` pastes as one cell.
   The column's type is decided by the other pasted cells. Every pasted cell loses the formula it had, as a cell typed

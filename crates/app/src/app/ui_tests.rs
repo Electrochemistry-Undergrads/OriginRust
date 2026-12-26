@@ -21,8 +21,10 @@ mod cell_format_lifetime;
 mod cell_notes;
 mod cell_wrap;
 mod color_scale;
+mod column_functions;
 mod comparison_plot;
 mod cond_format;
+mod control_chart;
 mod custom_color_palette;
 mod custom_color_palette_act;
 mod custom_color_palette_export;
@@ -41,6 +43,9 @@ mod file_dialog;
 mod fill_inclusive;
 mod fill_sidelines;
 mod fit_datasets;
+mod fit_find_xy;
+mod fit_library;
+mod fit_residuals;
 mod format_bar_rest;
 mod format_clip;
 mod format_clip_apply_window;
@@ -56,6 +61,7 @@ mod grouped_indexed;
 mod hexbin;
 mod import_columns;
 mod import_themes;
+mod kde2d;
 mod label_frames;
 mod label_whiteout;
 mod layer_mouse;
@@ -82,13 +88,18 @@ mod object_rgb;
 mod offset_multipliers;
 mod open_project_windows;
 mod parallel;
+mod peak_baselines;
+mod peak_results;
 mod plot_hold;
+mod power;
 mod recent;
 mod recent_lists;
 mod redraw_only_changed;
+mod reduce_by_group;
 mod rm_anova_dialog;
 mod row_height_drag;
 mod rug;
+mod safety_nets;
 mod save_window;
 mod set_multiple;
 mod shape_clipboard;
@@ -1334,7 +1345,9 @@ fn the_fit_window_has_origins_tabs_pages_and_lower_panel() {
     for tab in ["Settings", "Code", "Parameters", "Bounds"] {
         h.get_by_label(tab);
     }
-    for page in ["Function Selection", "Data Selection", "Fitted Curves", "Find X/Y", "Advanced", "Output"] {
+    for page in
+        ["Function Selection", "Data Selection", "Fitted Curves", "Residual Plots", "Find X/Y", "Advanced", "Output"]
+    {
         h.get_by_label(page);
     }
     for tab in ["Fit Curve", "Residual", "Formula", "Messages"] {
@@ -2740,7 +2753,8 @@ fn peak_analyzer_fits_the_found_peaks_with_voigt() {
     for _ in 0..4 {
         click(&mut h, "Next");
     }
-    assert!(has_label(&h, "Voigt"), "the Fit Peaks page offers Voigt");
+    h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Function").click();
+    settle(&mut h);
     click(&mut h, "Voigt");
     // The first peak gets its own function, Gauss; the second keeps Voigt.
     click(&mut h, "Add Peak Function");
@@ -5661,9 +5675,10 @@ fn the_descriptive_menu_runs_a_cross_tabulation_of_text_columns() {
     show_window(&mut h, "Book1 - survey.csv");
     menu_path(&mut h, &["Statistics", "Descriptive Statistics", "Cross Tabulation..."]);
     assert!(h.state().analysis.is_some(), "the cross tabulation window is open");
-    for label in
-        ["Row variable", "Column variable", "Row percent", "Column percent", "Total percent", "Expected counts"]
-    {
+    assert!(has_label(&h, "Row variable") && has_label(&h, "Column variable"));
+    h.query_all_by_label("Statistics").last().expect("the Statistics tab").click();
+    settle(&mut h);
+    for label in ["Row percent", "Column percent", "Total percent", "Expected counts"] {
         assert!(has_label(&h, label), "{label} is missing");
     }
     click(&mut h, "OK");
@@ -5927,6 +5942,16 @@ fn the_descriptive_menu_fits_distributions() {
     assert!(sheet.starts_with("DistFit"), "{sheet}");
     assert_eq!(aic.len(), 10, "five families for each of the two columns (t is not chosen)");
     assert!(aic.iter().all(|v| v.is_finite()), "{aic:?}");
+    let (_, se) = result_column(&h, "SD of Estimate");
+    assert!(se.len() == 18 && se.iter().all(|v| *v > 0.0), "nine parameters for each column: {se:?}");
+    // Every test has a p-value (a number or a bound) and a decision: 3 of each family, 2 of the Weibull.
+    let b = project(&h).workbooks().next().unwrap();
+    let ws = b.sheets.iter().find(|s| s.name == sheet).unwrap();
+    for name in ["P-value", "Decision"] {
+        let c = ws.columns.iter().find(|c| c.long_name == name).unwrap();
+        let cells = c.text().unwrap();
+        assert!(cells.len() == 28 && cells.iter().all(|t| !t.is_empty() && t != "--"), "{name}: {cells:?}");
+    }
     assert_eq!(h.state().doc.undo_label(), Some("Distribution fit"));
 }
 
@@ -6476,7 +6501,7 @@ fn the_statistics_menu_computes_box_cox_capability() {
     show_window(&mut h, "Book1 - cap.csv");
     menu_path(&mut h, &["Statistics", "Process Capability..."]);
     click(&mut h, "Box-Cox");
-    assert!(has_label(&h, "Lambda (else maximum likelihood)") && has_label(&h, "Target (Cpm)"));
+    assert!(has_label(&h, "Lambda (else the best one)") && has_label(&h, "Target (Cpm, CCpk)"));
     click(&mut h, "Upper specification limit");
     click(&mut h, "OK");
     assert!(h.state().analysis.is_none(), "{:?}", h.state().analysis.as_ref().and_then(|a| a.problem()));
@@ -6490,6 +6515,71 @@ fn the_statistics_menu_computes_box_cox_capability() {
     let (_, cpk_low) = result_column(&h, "Cpk lower");
     assert!(cpk_low.iter().all(|v| v.is_finite()), "{cpk_low:?}");
     assert!(low[0] < ppk[0] && ppk[0] < high[0], "{low:?} {ppk:?} {high:?}");
+}
+
+/// Statistics > Process Capability... (T775): the within sigma list, the target, the rounding of lambda and the method
+/// of the Weibull model reach the sheet.
+#[test]
+fn the_process_capability_window_has_the_published_choices() {
+    let data = csv_file("capability_options", "cap", "i,v\n1,10\n2,12\n3,11\n4,13\n5,12\n6,14\n");
+    let open = || {
+        let mut h = start(vec![data.clone()]);
+        show_window(&mut h, "Book1 - cap.csv");
+        menu_path(&mut h, &["Statistics", "Process Capability..."]);
+        h
+    };
+    let ok = |h: &mut Harness<'static, ArgosApp>| {
+        click(h, "OK");
+        assert!(h.state().analysis.is_none(), "{:?}", h.state().analysis.as_ref().and_then(|a| a.problem()));
+    };
+    let mut h = open();
+    click(&mut h, "Lower specification limit");
+    click(&mut h, "Target (Cpm, CCpk)");
+    h.get(By::new().role(egui::accesskit::Role::ComboBox).value("Automatic (moving range)")).click();
+    settle(&mut h);
+    click(&mut h, "Mean squared successive difference");
+    click(&mut h, "Unbiasing constant within");
+    ok(&mut h);
+    // Differences 2, -1, 2, -1, 2: sum of squares 14 over 2 x 5.
+    let (_, within) = result_column(&h, "StdDev (within)");
+    assert!((within[0] - 1.4f64.sqrt()).abs() < 1e-12, "{within:?}");
+    // The lower limit and the target are 0.
+    assert_eq!(result_column(&h, "Cpm").1, [0.0]);
+    assert!((result_column(&h, "Z.Bench (within)").1[0] - 12.0 / within[0]).abs() < 1e-12);
+    // Subgroups have the between/within analysis in place of the moving range of the values.
+    let mut h = open();
+    assert!(!has_label(&h, "Between/within analysis") && has_label(&h, "Moving range length"));
+    click(&mut h, "Last column: subgroup IDs (consecutive equal IDs)");
+    assert!(!has_label(&h, "Moving range length"));
+    click(&mut h, "Between/within analysis");
+    assert!(has_label(&h, "Moving range of means") && has_label(&h, "Moving range length"));
+    // Both methods of the Weibull model.
+    let ppk = ["Z-score", "ISO (percentiles)"].map(|method| {
+        let mut h = open();
+        click(&mut h, "Weibull");
+        assert!(!has_label(&h, "Target (Cpm, CCpk)"));
+        click(&mut h, method);
+        click(&mut h, "Upper specification limit");
+        ok(&mut h);
+        result_column(&h, "Ppk").1[0]
+    });
+    assert!(ppk[0] < 0.0 && ppk[1] < 0.0 && ppk[0] != ppk[1], "USL 1 lies below every value: {ppk:?}");
+    // A known mean and deviation do not stay behind with another model, whose window has no boxes for them.
+    for model in ["Lognormal", "Weibull", "Box-Cox", "Johnson"] {
+        let mut h = open();
+        click(&mut h, "Upper specification limit");
+        click(&mut h, "Known mean");
+        click(&mut h, "Known within sigma");
+        click(&mut h, model);
+        assert!(!has_label(&h, "Known mean") && !has_label(&h, "Known within sigma"), "{model}");
+        if model == "Johnson" {
+            // Six values are too few for this model; only the boxes matter here.
+            click(&mut h, "Normal");
+            assert!(has_label(&h, "Known mean"));
+        }
+        ok(&mut h);
+        assert_ne!(result_column(&h, "Mean").1, [0.0], "{model}: the given mean was 0");
+    }
 }
 
 /// Statistics > Rare Event Chart (G/T)... (T364): a T chart with the exponential fit, one undo step and a graph.
@@ -6607,7 +6697,8 @@ fn the_statistics_menu_grows_a_random_forest() {
     assert_eq!(h.state().doc.undo_label(), Some("Random forest"));
 }
 
-/// Statistics > ARIMA Forecast... (T376): an AR(1) with mean, forecasts with bands, a graph, one undo step.
+/// Statistics > Time Series Analysis > ARIMA Forecast... (T376): an AR(1) with mean, forecasts with bands, a graph, one
+/// undo step.
 #[test]
 fn the_statistics_menu_makes_an_arima_forecast() {
     let mut text = String::from("t,v\n");
@@ -6620,7 +6711,7 @@ fn the_statistics_menu_makes_an_arima_forecast() {
     let mut h = start(vec![data]);
     show_window(&mut h, "Book1 - ts.csv");
     let graphs_before = project(&h).graphs().count();
-    menu_path(&mut h, &["Statistics", "ARIMA Forecast..."]);
+    menu_path(&mut h, &["Statistics", "Time Series Analysis", "ARIMA Forecast..."]);
     assert!(h.state().analysis.is_some() && has_label(&h, "AR order p") && has_label(&h, "Seasonal P"));
     click(&mut h, "OK");
     assert!(h.state().analysis.is_none(), "{:?}", h.state().status);
@@ -6636,8 +6727,8 @@ fn the_statistics_menu_makes_an_arima_forecast() {
     assert_eq!(h.state().doc.undo_label(), Some("ARIMA forecast"));
 }
 
-/// Statistics > Exponential Smoothing Forecast... (T374): fitted Holt smoothing, the forecasts and a graph, one undo
-/// step.
+/// Statistics > Time Series Analysis > Exponential Smoothing Forecast... (T374): fitted Holt smoothing, the forecasts
+/// and a graph, one undo step.
 #[test]
 fn the_statistics_menu_makes_an_exponential_smoothing_forecast() {
     let mut text = String::from("t,v\n");
@@ -6648,7 +6739,7 @@ fn the_statistics_menu_makes_an_exponential_smoothing_forecast() {
     let mut h = start(vec![data]);
     show_window(&mut h, "Book1 - ts.csv");
     let graphs_before = project(&h).graphs().count();
-    menu_path(&mut h, &["Statistics", "Exponential Smoothing Forecast..."]);
+    menu_path(&mut h, &["Statistics", "Time Series Analysis", "Exponential Smoothing Forecast..."]);
     assert!(h.state().analysis.is_some() && has_label(&h, "Steps to forecast"));
     click(&mut h, "OK");
     assert!(h.state().analysis.is_none(), "{:?}", h.state().status);
@@ -6663,7 +6754,8 @@ fn the_statistics_menu_makes_an_exponential_smoothing_forecast() {
     assert_eq!(h.state().doc.undo_label(), Some("Exponential smoothing forecast"));
 }
 
-/// Statistics > Stationarity Tests (ADF, KPSS)... (T372): an ADF and a KPSS row in a new sheet, one undo step.
+/// Statistics > Time Series Analysis > Stationarity Tests (ADF, KPSS)... (T372): an ADF and a KPSS row in a new sheet,
+/// one undo step.
 #[test]
 fn the_statistics_menu_runs_stationarity_tests() {
     let mut text = String::from("t,walk\n");
@@ -6676,7 +6768,7 @@ fn the_statistics_menu_runs_stationarity_tests() {
     let data = csv_file("stationarity", "ts", &text);
     let mut h = start(vec![data]);
     show_window(&mut h, "Book1 - ts.csv");
-    menu_path(&mut h, &["Statistics", "Stationarity Tests (ADF, KPSS)..."]);
+    menu_path(&mut h, &["Statistics", "Time Series Analysis", "Stationarity Tests (ADF, KPSS)..."]);
     assert!(h.state().analysis.is_some() && has_label(&h, "KPSS null hypothesis"));
     click(&mut h, "OK");
     assert!(h.state().analysis.is_none(), "{:?}", h.state().status);
@@ -6687,7 +6779,8 @@ fn the_statistics_menu_runs_stationarity_tests() {
     assert_eq!(h.state().doc.undo_label(), Some("Stationarity tests"));
 }
 
-/// Statistics > Seasonal Decomposition... (T370): the seasonal indices, three graphs, one undo step.
+/// Statistics > Time Series Analysis > Seasonal Decomposition... (T370): the seasonal indices, three graphs, one undo
+/// step.
 #[test]
 fn the_statistics_menu_decomposes_a_series() {
     let pattern = [1.0, -2.0, 0.5, 0.5];
@@ -6699,7 +6792,7 @@ fn the_statistics_menu_decomposes_a_series() {
     let mut h = start(vec![data]);
     show_window(&mut h, "Book1 - ts.csv");
     let graphs_before = project(&h).graphs().count();
-    menu_path(&mut h, &["Statistics", "Seasonal Decomposition..."]);
+    menu_path(&mut h, &["Statistics", "Time Series Analysis", "Seasonal Decomposition..."]);
     assert!(h.state().analysis.is_some() && has_label(&h, "Period (points per season)"));
     click(&mut h, "OK");
     assert!(h.state().analysis.is_some(), "16 points are too few for the default period 12");
@@ -6713,7 +6806,8 @@ fn the_statistics_menu_decomposes_a_series() {
     assert_eq!(h.state().doc.undo_label(), Some("Seasonal decomposition"));
 }
 
-/// Statistics > Autocorrelation... (T363): one row per lag in a new sheet, the ACF and PACF graphs, one undo step.
+/// Statistics > Time Series Analysis > Autocorrelation... (T363): one row per lag in a new sheet, the ACF and PACF
+/// graphs, one undo step.
 #[test]
 fn the_statistics_menu_computes_the_autocorrelation() {
     let mut text = String::from("t,v\n");
@@ -6724,7 +6818,7 @@ fn the_statistics_menu_computes_the_autocorrelation() {
     let mut h = start(vec![data]);
     show_window(&mut h, "Book1 - ts.csv");
     let graphs_before = project(&h).graphs().count();
-    menu_path(&mut h, &["Statistics", "Autocorrelation..."]);
+    menu_path(&mut h, &["Statistics", "Time Series Analysis", "Autocorrelation..."]);
     assert!(h.state().analysis.is_some() && has_label(&h, "ACF and PACF graphs"));
     click(&mut h, "OK");
     assert!(h.state().analysis.is_none(), "{:?}", h.state().status);
@@ -8265,6 +8359,7 @@ mod go_to_browser;
 mod go_to_picker;
 mod graph_paste_link;
 mod graph_walkthrough;
+mod iir_filter;
 mod insert_variable;
 mod integrate_2d_gadget;
 mod label_panels;
@@ -8627,7 +8722,7 @@ fn power_of_a_proportion_test_from_the_menu() {
     let mut h = start(vec![data_file("power_prop")]);
     show_window(&mut h, "Book1 - sample.csv");
     menu_path(&mut h, &["Statistics", "Power and Sample Size", "Two-Proportion Test..."]);
-    assert!(has_label(&h, "Proportion 2") && !has_label(&h, "Standard deviation"));
+    assert!(has_label(&h, "2nd Group Proportion(s)") && !has_label(&h, "Standard deviation"));
     let books = project(&h).workbooks().count();
     click(&mut h, "OK");
     assert!(h.state().power.is_none(), "OK runs and closes");
@@ -8637,7 +8732,7 @@ fn power_of_a_proportion_test_from_the_menu() {
     // 0.6 and 0.5 with 50, 100 and 200 per group: powers rise.
     assert!(p[0] < p[1] && p[1] < p[2] && p[2] < 1.0, "{p:?}");
     menu_path(&mut h, &["Statistics", "Power and Sample Size", "One-Sample Variance Test..."]);
-    assert!(has_label(&h, "Hypothesized variance"));
+    assert!(has_label(&h, "Null Variance"));
 }
 
 #[test]
@@ -11193,7 +11288,7 @@ fn the_survival_menu_runs_the_kaplan_meier_estimator() {
     let graphs_before = project(&h).graphs().count();
     menu_path(&mut h, &["Statistics", "Survival Analysis", "Kaplan-Meier Estimator..."]);
     assert!(h.state().analysis.is_some(), "the Kaplan-Meier window is open");
-    assert!(has_label(&h, "Censoring value"), "the censoring value box is missing");
+    assert!(has_label(&h, "Censoring value(s)"), "the censoring value box is missing");
     click(&mut h, "OK");
     assert!(h.state().analysis.is_none());
     let (sheet, events) = result_column(&h, "Events");
@@ -11276,6 +11371,7 @@ fn the_multivariate_menu_runs_a_k_means_cluster_analysis() {
     assert_eq!(h.state().doc.undo_label(), Some("K-means cluster analysis"));
 }
 
+mod anova_extras;
 mod audit_log;
 mod batch_peaks;
 mod batch_plot;
@@ -11284,9 +11380,11 @@ mod cluster_gadget;
 mod copy_columns;
 mod copy_variants;
 mod corner_menu;
+mod crosstab_options;
 mod data_markers;
 mod data_range;
 mod diff_interp_gadgets;
+mod discriminant;
 mod export_no_graph;
 mod favorites;
 mod fft_gadget;
@@ -11304,6 +11402,7 @@ mod new_from_template;
 mod options;
 mod qc_chart;
 mod quick_peaks;
+mod rank_comparisons;
 mod reimport;
 mod rise_time;
 mod sample_projects;
@@ -11317,8 +11416,10 @@ mod slide_show;
 mod stats3;
 mod stats_fit_gadgets;
 mod stock_plots;
+mod survival_roc;
 mod swap_transpose;
 mod system_templates;
+mod time_series;
 #[path = "ui_tests/trendline.rs"]
 mod trendline;
 mod user_templates;
@@ -11328,6 +11429,7 @@ mod view_windows;
 mod wks_image;
 
 mod multi_y_legend_position;
+mod xyz_gridding;
 
 #[test]
 fn the_step_and_spline_line_items_and_the_2d_toolbar_types_make_graphs() {
@@ -11570,4 +11672,37 @@ fn plot_statistics_grouped_histogram_makes_one_histogram_per_group() {
     assert_eq!(h.state().doc.undo_label(), Some("Grouped Histogram"));
     let g = project(&h).graphs().last().unwrap();
     assert_eq!(g.layers[0].plots.len(), 2, "a histogram per group");
+}
+
+/// Statistics > Hypothesis Testing > t-test on Rows (T790): the two ranges start as the halves of the columns,
+/// the ticked outputs become columns at the end of the sheet.
+#[test]
+fn the_hypothesis_menu_tests_every_row() {
+    let file = data_file("rowttest");
+    std::fs::write(&file, "a,b,c,d,e\n1,5.1,4.8,4.0,4.4\n2,3.2,3.4,5.0,5.3\n").unwrap();
+    let mut h = start(vec![file]);
+    show_window(&mut h, "Book1 - sample.csv");
+    let added = |h: &Harness<'static, ArgosApp>| -> Vec<String> {
+        let sheet = &project(h).workbooks().next().unwrap().sheets[0];
+        sheet.columns.iter().skip(5).map(|c| c.long_name.clone()).collect()
+    };
+    menu_path(&mut h, &["Statistics", "Hypothesis Testing", "Two-Sample t-test on Rows..."]);
+    assert!(h.state().analysis.is_some(), "the window is open");
+    click(&mut h, "Significant");
+    click(&mut h, "Welch t-statistic");
+    click(&mut h, "Mean1 - Mean2 > Test Mean");
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none());
+    assert_eq!(h.state().doc.undo_label(), Some("Two-sample t-test on rows"));
+    assert_eq!(added(&h), ["t-statistic", "P-Value", "Significant", "Welch P"]);
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::Undo, &ctx);
+    settle(&mut h);
+    assert!(added(&h).is_empty(), "one undo step");
+    show_window(&mut h, "Book1 - sample.csv");
+    menu_path(&mut h, &["Statistics", "Hypothesis Testing", "Pair-Sample t-test on Rows..."]);
+    click(&mut h, "Degrees of Freedom");
+    click(&mut h, "OK");
+    assert_eq!(h.state().doc.undo_label(), Some("Pair-sample t-test on rows"));
+    assert_eq!(added(&h), ["t-statistic", "DF", "P-Value"]);
 }

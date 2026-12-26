@@ -6,8 +6,9 @@
 //! edit) and a Manual link is marked pending until [`Project::recalculate_analysis`] is called. The
 //! results are replaced in place, so graphs and formulas that refer to the result columns keep working.
 //! Smooth, Integrate, Find Peaks, Average Multiple Curves, Intersect, Polygon Area, the data
-//! manipulation tools (T23), Simulate Curve (T47, which follows the column its X values come from) and
-//! the IIR and FIR filters (T55), FFT and IFFT (T765) can be linked; the other tools run once.
+//! manipulation tools (T23), Simulate Curve (T47, which follows the column its X values come from),
+//! the IIR and FIR filters (T55) and Apply IIR Filter (T802), FFT and IFFT (T765) and the sheets of Find X from Y and Find Y from X (T779) can be
+//! linked; the other tools run once.
 
 use std::collections::HashSet;
 
@@ -15,11 +16,12 @@ use argos_calc::{FirSpec, IirSpec, PeakOptions, ReduceOptions, SmoothOptions};
 use serde::{Deserialize, Serialize};
 
 use crate::analysis::{
-    AnalysisError, AverageSpec, FftSpec, FsdOptions, IfftSpec, IntegrateSpec, IntersectSpec, MedianFilterSpec,
-    OutputTarget, ReduceDupSpec, Report, Request, RowRange, SimulateCurveSpec, SimulateX, SubtractLineSpec, Tool,
-    TranslateSpec,
+    AnalysisError, AverageSpec, FftSpec, FsdOptions, IfftSpec, IirApplySpec, IntegrateSpec, IntersectSpec,
+    MedianFilterSpec, OutputTarget, ReduceByGroupSpec, ReduceDupSpec, Report, Request, RowRange, SimulateCurveSpec,
+    SimulateX, SubtractLineSpec, Tool, TranslateSpec,
 };
 use crate::column::{AnalysisMark, FormulaState, RecalcMode};
+use crate::fitting::find_xy::FindTable;
 use crate::{ColumnId, Project};
 
 /// The tools whose runs can be repeated, in a form that is saved with the project.
@@ -33,6 +35,7 @@ pub enum LinkTool {
     PolygonArea,
     SubtractLine(SubtractLineSpec),
     ReduceX(ReduceOptions),
+    ReduceByGroup(ReduceByGroupSpec),
     ReduceDup(ReduceDupSpec),
     Translate(TranslateSpec),
     MedianFilter(MedianFilterSpec),
@@ -40,6 +43,9 @@ pub enum LinkTool {
     SimulateCurve(SimulateCurveSpec),
     IirFilter(IirSpec),
     FirFilter(FirSpec),
+    IirApply(IirApplySpec),
+    /// A sheet of Find X from Y or Find Y from X after a fit (T779). Made by a fit, not by an analysis window.
+    FindXY(Box<FindTable>),
     Fft(FftSpec),
     Ifft(IfftSpec),
 }
@@ -55,6 +61,7 @@ impl LinkTool {
             Tool::PolygonArea => Some(LinkTool::PolygonArea),
             Tool::SubtractLine(s) => Some(LinkTool::SubtractLine(*s)),
             Tool::ReduceX(o) => Some(LinkTool::ReduceX(*o)),
+            Tool::ReduceByGroup(s) => Some(LinkTool::ReduceByGroup(s.clone())),
             Tool::ReduceDup(s) => Some(LinkTool::ReduceDup(*s)),
             Tool::Translate(s) => Some(LinkTool::Translate(*s)),
             Tool::MedianFilter(s) => Some(LinkTool::MedianFilter(*s)),
@@ -63,14 +70,16 @@ impl LinkTool {
             Tool::SimulateCurve(s) => Some(LinkTool::SimulateCurve(SimulateCurveSpec { plot: false, ..s.clone() })),
             Tool::IirFilter(s) => Some(LinkTool::IirFilter(*s)),
             Tool::FirFilter(s) => Some(LinkTool::FirFilter(*s)),
+            Tool::IirApply(s) => Some(LinkTool::IirApply(s.clone())),
             Tool::Fft(s) => Some(LinkTool::Fft(FftSpec { graphs: Vec::new(), ..s.clone() })),
             Tool::Ifft(s) => Some(LinkTool::Ifft(IfftSpec { graphs: Vec::new(), ..s.clone() })),
             _ => None,
         }
     }
 
-    pub fn tool(&self) -> Tool {
-        match self {
+    /// The analysis tool that repeats the run; `None` for a table of a fit.
+    pub fn tool(&self) -> Option<Tool> {
+        Some(match self {
             LinkTool::Smooth(o) => Tool::Smooth(*o),
             LinkTool::Integrate(s) => Tool::Integrate(*s),
             LinkTool::FindPeaks(o) => Tool::FindPeaks(*o),
@@ -79,6 +88,7 @@ impl LinkTool {
             LinkTool::PolygonArea => Tool::PolygonArea,
             LinkTool::SubtractLine(s) => Tool::SubtractLine(*s),
             LinkTool::ReduceX(o) => Tool::ReduceX(*o),
+            LinkTool::ReduceByGroup(s) => Tool::ReduceByGroup(s.clone()),
             LinkTool::ReduceDup(s) => Tool::ReduceDup(*s),
             LinkTool::Translate(s) => Tool::Translate(*s),
             LinkTool::MedianFilter(s) => Tool::MedianFilter(*s),
@@ -86,17 +96,23 @@ impl LinkTool {
             LinkTool::SimulateCurve(s) => Tool::SimulateCurve(s.clone()),
             LinkTool::IirFilter(s) => Tool::IirFilter(*s),
             LinkTool::FirFilter(s) => Tool::FirFilter(*s),
+            LinkTool::IirApply(s) => Tool::IirApply(s.clone()),
             LinkTool::Fft(s) => Tool::Fft(s.clone()),
             LinkTool::Ifft(s) => Tool::Ifft(s.clone()),
-        }
+            LinkTool::FindXY(_) => return None,
+        })
     }
 
-    /// The column that the options name, beside the input columns of the link.
-    pub(crate) fn column_mut(&mut self) -> Option<&mut ColumnId> {
+    /// The columns that the options name, beside the input columns of the link.
+    pub(crate) fn columns_mut(&mut self) -> Vec<&mut ColumnId> {
         match self {
-            LinkTool::Fft(FftSpec { imaginary, .. }) | LinkTool::Ifft(IfftSpec { imaginary, .. }) => imaginary.as_mut(),
-            LinkTool::SimulateCurve(SimulateCurveSpec { x: SimulateX::OfColumn(x), .. }) => Some(x),
-            _ => None,
+            LinkTool::Fft(FftSpec { imaginary, .. }) | LinkTool::Ifft(IfftSpec { imaginary, .. }) => {
+                imaginary.iter_mut().collect()
+            }
+            LinkTool::SimulateCurve(SimulateCurveSpec { x: SimulateX::OfColumn(x), .. }) => vec![x],
+            LinkTool::IirApply(s) => s.data.iter_mut().collect(),
+            LinkTool::ReduceByGroup(s) => s.reference.iter_mut().collect(),
+            _ => Vec::new(),
         }
     }
 }
@@ -115,14 +131,15 @@ pub struct AnalysisLink {
 }
 
 impl AnalysisLink {
-    pub fn request(&self) -> Request {
-        Request { columns: self.columns.clone(), rows: self.rows, tool: self.tool.tool() }
+    /// The run as a request; `None` for a table of a fit.
+    pub fn request(&self) -> Option<Request> {
+        Some(Request { columns: self.columns.clone(), rows: self.rows, tool: self.tool.tool()? })
     }
 
-    /// Every column the run reads itself: the inputs and the one its options name.
+    /// Every column the run reads itself: the inputs and those its options name.
     pub fn sources(&self) -> Vec<ColumnId> {
         let mut out = self.columns.clone();
-        out.extend(self.tool.clone().column_mut().map(|c| *c).filter(|c| !self.columns.contains(c)));
+        out.extend(self.tool.clone().columns_mut().into_iter().map(|c| *c).filter(|c| !self.columns.contains(c)));
         out
     }
 }
@@ -229,6 +246,12 @@ impl Project {
         Ok((report, outputs))
     }
 
+    /// Remembers a run that was made elsewhere and marks its result columns as following their input.
+    pub(crate) fn add_analysis_link(&mut self, link: AnalysisLink) {
+        self.analysis_links.push(link);
+        self.mark_link(self.analysis_links.len() - 1, FormulaState::Current);
+    }
+
     /// The link whose results include `column`.
     pub fn analysis_link_of(&self, column: ColumnId) -> Option<usize> {
         self.analysis_links.iter().position(|l| l.outputs.contains(&column))
@@ -245,6 +268,12 @@ impl Project {
     ) -> Result<(Report, Vec<ColumnId>), AnalysisError> {
         let mut report = self.analyze_to(request, output)?;
         let new_ids = report.new_columns.clone();
+        // An IIR filter has two kinds of results, the filtered columns and the sheets of the filter.
+        if matches!(request.tool, Tool::IirFilter(_))
+            && let Some(ids) = self.replace_iir_run(outputs, &mut report)
+        {
+            return Ok((report, ids));
+        }
         let usable = outputs.len() == new_ids.len() && outputs.iter().all(|c| self.column(*c).is_some());
         if !usable {
             self.retire_outputs(outputs, &new_ids, request, output, &mut report);
@@ -254,20 +283,7 @@ impl Project {
         let transplant: Vec<(ColumnId, ColumnId)> =
             outputs.iter().copied().zip(new_ids.iter().copied()).filter(|(old, new)| old != new).collect();
         for (old, new) in &transplant {
-            let (data, long_name, units, comments, designation) = {
-                let c = self.column(*new).expect("the run just wrote it");
-                (c.data.clone(), c.long_name.clone(), c.units.clone(), c.comments.clone(), c.designation)
-            };
-            let c = self.column_mut(*old).expect("checked above");
-            c.data = data;
-            // A numbered label (Normalized1, Intersection X1, ...) keeps its number: the run counted the
-            // old column itself and gave the next one (T322).
-            if !same_numbered_label(&c.long_name, &long_name) {
-                c.long_name = long_name;
-            }
-            c.units = units;
-            c.comments = comments;
-            c.designation = designation;
+            self.take_over(*old, *new);
         }
         let gone: HashSet<ColumnId> = transplant.iter().map(|(_, new)| *new).collect();
         let book = report.book;
@@ -276,17 +292,57 @@ impl Project {
             for s in &mut b.sheets {
                 s.columns.retain(|c| !gone.contains(&c.id));
             }
-            // The sheet the run added is empty now when its columns were all copied into old ones.
-            if let Some(i) = added_sheet.filter(|&i| i < b.sheets.len() && b.sheets[i].columns.is_empty()) {
-                b.sheets.remove(i);
+            // The sheets the run added are empty now when their columns were all copied into old ones.
+            let mut added: Vec<usize> = added_sheet.iter().chain(&report.more_sheets).copied().collect();
+            added.sort_unstable();
+            for i in added.into_iter().rev() {
+                if b.sheets.get(i).is_some_and(|s| s.columns.is_empty()) {
+                    b.sheets.remove(i);
+                }
             }
         }
         report.new_columns = outputs.to_vec();
-        report.new_sheet = added_sheet.and_then(|_| {
-            let last = *outputs.last()?;
-            self.workbook(book)?.sheets.iter().position(|s| s.column(last).is_some())
-        });
+        self.find_report_sheets(&mut report);
         Ok((report, outputs.to_vec()))
+    }
+
+    /// Gives the column `old` the values and labels that a run wrote into `new`.
+    pub(crate) fn take_over(&mut self, old: ColumnId, new: ColumnId) {
+        if old == new {
+            return;
+        }
+        let (data, long_name, units, comments, designation) = {
+            let c = self.column(new).expect("the run just wrote it");
+            (c.data.clone(), c.long_name.clone(), c.units.clone(), c.comments.clone(), c.designation)
+        };
+        let c = self.column_mut(old).expect("the caller looked it up");
+        c.data = data;
+        // A numbered label (Normalized1, Intersection X1, ...) keeps its number: the run counted the
+        // old column itself and gave the next one (T322).
+        if !same_numbered_label(&c.long_name, &long_name) {
+            c.long_name = long_name;
+        }
+        c.units = units;
+        c.comments = comments;
+        c.designation = designation;
+    }
+
+    /// The places of the result sheets of `report` after sheets were removed: those that hold its columns, without
+    /// the input's own sheet, in the order of the sheets.
+    pub(crate) fn find_report_sheets(&self, report: &mut Report) {
+        let Some(b) = self.workbook(report.book) else { return };
+        let input = report.sheet;
+        let mut at: Vec<usize> = report
+            .new_columns
+            .iter()
+            .filter_map(|c| b.sheets.iter().position(|s| s.column(*c).is_some()))
+            .filter(|i| *i != input)
+            .collect();
+        at.sort_unstable();
+        at.dedup();
+        let more = at.split_off(usize::from(report.new_sheet.is_some()).min(at.len()));
+        report.new_sheet = at.first().copied();
+        report.more_sheets = more;
     }
 
     /// The number of result columns changed, so the new columns stay and the old linked results
@@ -305,10 +361,26 @@ impl Project {
         report: &mut Report,
     ) {
         let own_sheet = matches!(request.tool, Tool::Crosstab(_) | Tool::Binning2D(_));
+        // The sheets of an IIR filter's forms are such sheets too: those away from the first result. When that
+        // was deleted: those away from the input that hold no filtered column.
+        let main = old.first().and_then(|c| self.locate(*c)).map(|(_, s, _)| s.name.clone());
+        let filter_sheet = |id: ColumnId| {
+            matches!(request.tool, Tool::IirFilter(_))
+                && self.locate(id).is_some_and(|(_, s, _)| match &main {
+                    Some(main) => s.name != *main,
+                    None => {
+                        !request.columns.iter().any(|c| s.column(*c).is_some())
+                            && !s.columns.iter().any(|c| c.long_name.ends_with(" IIR filtered"))
+                    }
+                })
+        };
         let stale: Vec<ColumnId> = old
             .iter()
             .copied()
-            .filter(|id| !new.contains(id) && self.column(*id).is_some_and(|c| own_sheet || c.analysis.is_some()))
+            .filter(|&id| {
+                !new.contains(&id)
+                    && self.column(id).is_some_and(|c| own_sheet || filter_sheet(id) || c.analysis.is_some())
+            })
             .collect();
         if stale.is_empty() {
             return;
@@ -342,16 +414,23 @@ impl Project {
         if let Some(i) = request.columns.first().and_then(|c| position_of(b, *c)) {
             report.sheet = i;
         }
-        if report.new_sheet.is_some() {
-            report.new_sheet = new.last().and_then(|c| position_of(b, *c));
-        }
+        report.new_columns = new.to_vec();
+        self.find_report_sheets(report);
     }
 
     /// Runs the link `index` again now (Manual links wait for this) and marks its columns current.
     pub fn recalculate_analysis(&mut self, index: usize) -> Result<(), AnalysisError> {
         let link = self.analysis_links.get(index).cloned().ok_or(AnalysisError::NoSuchSheet)?;
-        match self.analyze_into(&link.outputs, &link.request(), &link.output) {
-            Ok((_, outputs)) => {
+        let done = match (&link.tool, link.request()) {
+            (LinkTool::FindXY(table), _) => {
+                let input = *link.columns.first().ok_or(AnalysisError::NoColumns)?;
+                self.recompute_find_table(table, input, &link.outputs).map(|()| link.outputs.clone())
+            }
+            (_, Some(request)) => self.analyze_into(&link.outputs, &request, &link.output).map(|(_, outputs)| outputs),
+            (_, None) => return Err(AnalysisError::NoColumns),
+        };
+        match done {
+            Ok(outputs) => {
                 self.analysis_links[index].outputs = outputs;
                 self.mark_link(index, FormulaState::Current);
                 Ok(())

@@ -2,6 +2,7 @@
 //! disk space. A new file needs a `mod` line here. A file whose tests change something the whole process shares (the
 //! current folder, environment variables) belongs in `tests/` itself, where Cargo makes it a program of its own.
 
+mod documented_functions;
 mod exact_data;
 mod implicit_near_line;
 mod independent_fits;
@@ -22,6 +23,8 @@ mod origin_simplex;
 mod origin_simulate;
 mod origin_surface;
 mod origin_weights_t705;
+mod peak_shapes;
+mod residuals;
 mod rout_reference;
 mod start_choice;
 mod start_search;

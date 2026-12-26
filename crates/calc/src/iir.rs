@@ -1,8 +1,9 @@
 //! IIR filter design and application as Origin's Analysis > Signal Processing > IIR Filter
-//! (`dfilter`, OriginPro; `docs/spec/analysis-tools.md` 17). Nothing here is measured in Origin:
-//! the design chain follows Origin's documentation (an analog low pass prototype, the frequency
-//! transform to the response type, the bilinear transform) and the numbers are checked against
-//! `scipy.signal` (`crates/calc/tests/it/scipy_filters.rs`, made by `tools/iir-fir-ref.py`).
+//! (`dfilter`, OriginPro; `docs/spec/analysis-tools.md` 17). The design chain follows Origin's
+//! documentation (an analog low pass prototype, the frequency transform to the response type, the
+//! bilinear transform). The filtered signals agree with Origin's for the four methods and responses,
+//! one way and forward-backward (case file `dfilter`, order 4), and the designs with `scipy.signal`
+//! (`crates/calc/tests/it/scipy_filters.rs`, made by `tools/iir-fir-ref.py`).
 //!
 //! Documented by Origin: the four methods (Butterworth, Chebyshev I, Chebyshev II, elliptic), the
 //! four response types, the order (an integer, or the minimum that meets the pass and stop
@@ -11,16 +12,20 @@
 //! attenuation (default 80 dB), forward-backward filtering (off by default), and the outputs
 //! (SOS matrix, zeros, poles and gain, transfer function coefficients).
 //!
-//! Argos's choices (Origin's documentation does not say): the bilinear transform pre-warps the
-//! frequencies (`tan(pi f / fs)`, as scipy does) and one-way filtering is `sosfilt` with zero
-//! initial state; both give Origin's `dfilter` output for low and high pass of the four methods
-//! (case file `dfilter`, order 4). Forward-backward filtering is `sosfiltfilt` (odd extension of
-//! `3 * ntaps` points at both ends, initial state of the step response), which needs more than
-//! that many points; Origin treats the ends differently, and for band pass and band stop its
-//! order is the total number of poles (both kept differences). Not measured: the minimum order
-//! (scipy's `buttord`, `cheb1ord`, `cheb2ord`, `ellipord`). The pairing into second-order
-//! sections puts the closest pole to the unit circle last. Bessel is not offered: Origin's
-//! documentation lists four methods and no Bessel.
+//! Found from the case file (Origin's documentation does not say):
+//!
+//! * The bilinear transform pre-warps the frequencies (`tan(pi f / fs)`, as scipy does), and one-way
+//!   filtering starts from a zero state (`sosfilt`).
+//! * The order of a band pass or band stop filter is its number of poles, twice that of the prototype
+//!   ([`IirSpec::order`]; [`iir_filter`] and [`iir_order`] count the prototype, as scipy does).
+//! * Forward-backward filtering runs each second-order section forward and backward before the next one,
+//!   each time with an odd extension of 6 points at both ends ([`sosfiltfilt_sections`]). The result
+//!   depends on the sections: they are paired as scipy's `zpk2sos` does, the pole closest to the unit
+//!   circle last.
+//!
+//! Not measured: orders other than 4 forward-backward and the pairing of more than two sections; the minimum order (scipy's `buttord`, `cheb1ord`, `cheb2ord`, `ellipord`; it gives the
+//! orders 13 and 5 of OriginLab's pictures) and an odd order (one section of order 1).
+//! Bessel is not offered: Origin's documentation lists four methods and no Bessel.
 
 use std::f64::consts::PI;
 
@@ -115,14 +120,30 @@ impl IirMethod {
 /// The largest order Argos designs (the order of the low pass prototype).
 pub const MAX_ORDER: usize = 200;
 
-/// The options of the IIR Filter dialog, with Origin's defaults (`dfilter`: Butterworth, low
+/// The representations of the designed filter that are written to sheets of their own (the boxes of the
+/// dialog's Output Results).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct IirOutputs {
+    /// SOS Matrix.
+    pub sos: bool,
+    /// Zeros Poles and Gain.
+    pub zpk: bool,
+    /// State-Space Form.
+    pub state_space: bool,
+    /// Coefficients (numerator and denominator of the transfer function).
+    pub coefficients: bool,
+}
+
+/// The options of the IIR Filter dialog, with the defaults of Origin's `dfilter` (Butterworth, low
 /// pass, order 10, ripple 1 dB, attenuation 80 dB, no forward-backward filtering).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct IirSpec {
     pub response: FilterResponse,
     pub method: IirMethod,
-    /// The filter order; `None` is Origin's Minimum (from the pass and stop frequencies).
+    /// The filter order, the number of poles (even for the band responses); `None` is Origin's Minimum
+    /// (from the pass and stop frequencies).
     pub order: Option<usize>,
     pub unit: FreqUnit,
     /// Sample frequency in Hz (Hz unit only); `None` takes it from the X column.
@@ -132,7 +153,7 @@ pub struct IirSpec {
     pub cutoff: Option<f64>,
     /// The second cutoff of the band responses; `None` is three quarters of the Nyquist.
     pub cutoff2: Option<f64>,
-    /// Pass and stop frequencies, for the minimum order. `None` is Argos's default.
+    /// Pass and stop frequencies, for the minimum order. `None`: see [`default_pass_stop`].
     pub pass: Option<f64>,
     pub pass2: Option<f64>,
     pub stop: Option<f64>,
@@ -143,6 +164,17 @@ pub struct IirSpec {
     pub stopband_attenuation: f64,
     /// Forward-Backward Filtering.
     pub forward_backward: bool,
+    /// The sheets with the designed filter.
+    pub outputs: IirOutputs,
+    /// Origin's rules for the order of a band filter, the ends of forward-backward filtering and the automatic
+    /// pass and stop frequencies. Files saved before those were known do not name this field; their runs keep the
+    /// rules they were made with (the order of the prototype, `sosfiltfilt`, [`old_pass_stop`]).
+    #[serde(default = "no")]
+    pub origin_rules: bool,
+}
+
+fn no() -> bool {
+    false
 }
 
 impl Default for IirSpec {
@@ -162,6 +194,8 @@ impl Default for IirSpec {
             passband_ripple: 1.0,
             stopband_attenuation: 80.0,
             forward_backward: false,
+            outputs: IirOutputs::default(),
+            origin_rules: true,
         }
     }
 }
@@ -202,10 +236,58 @@ impl IirFilter {
         h.norm()
     }
 
-    /// Filters `y`: one way (`sosfilt`, zero initial state), or forward and backward
-    /// (`sosfiltfilt`, zero phase).
+    /// Filters `y`: one way (`sosfilt`, zero initial state), or forward and backward (zero phase) as Origin does.
     pub fn apply(&self, y: &[f64], forward_backward: bool) -> Result<Vec<f64>, FilterError> {
-        if forward_backward { sosfiltfilt(&self.sos, y) } else { Ok(sosfilt(&self.sos, y, None)) }
+        if forward_backward { sosfiltfilt_sections(&self.sos, y) } else { Ok(sosfilt(&self.sos, y, None)) }
+    }
+
+    /// The sections with `b0 = 1` in each, and the gain that belongs in front of them.
+    pub fn sections_and_gain(&self) -> (Vec<[f64; 6]>, f64) {
+        let mut sos = self.sos.clone();
+        if let Some(first) = sos.first_mut() {
+            for v in first.iter_mut().take(3) {
+                *v /= self.gain;
+            }
+        }
+        (sos, self.gain)
+    }
+
+    /// The state-space form `[A, B; C, D]`, `m + 1` rows and columns for a filter with `m` poles:
+    /// `x(n+1) = A x(n) + B u(n)`, `y(n) = C x(n) + D u(n)`. The form is not unique; this one chains the
+    /// second-order sections, each in controller form, which keeps the digits of a high order.
+    pub fn state_space(&self) -> Vec<Vec<f64>> {
+        // A state is a row over the states before it and the input; `y` is the output of the sections so far.
+        let two = |s: &[f64; 6]| !(s[2] == 0.0 && s[5] == 0.0);
+        let m = self.sos.iter().map(|s| 1 + usize::from(two(s))).sum::<usize>();
+        let mut rows: Vec<Vec<f64>> = Vec::with_capacity(m + 1);
+        let mut y = vec![0.0; m + 1];
+        y[m] = 1.0;
+        for s in &self.sos {
+            let (b0, b1, b2, a1, a2) = (s[0], s[1], s[2], s[4], s[5]);
+            // An odd order has one section of order 1, with one state.
+            let two = two(s);
+            let k = rows.len();
+            let mut next = y.clone();
+            next[k] -= a1;
+            if two {
+                next[k + 1] -= a2;
+            }
+            rows.push(next);
+            if two {
+                let mut shift = vec![0.0; m + 1];
+                shift[k] = 1.0;
+                rows.push(shift);
+            }
+            for v in y.iter_mut() {
+                *v *= b0;
+            }
+            y[k] += b1 - a1 * b0;
+            if two {
+                y[k + 1] += b2 - a2 * b0;
+            }
+        }
+        rows.push(y);
+        rows
     }
 }
 
@@ -556,28 +638,29 @@ fn cplx_real(v: &[C]) -> (Vec<C>, Vec<f64>) {
     (cplx, real)
 }
 
-fn nearest(list: &[C], to: C) -> usize {
-    let mut best = 0;
-    for (i, c) in list.iter().enumerate() {
-        if (c - to).norm() < (list[best] - to).norm() {
-            best = i;
-        }
-    }
-    best
+/// A root of [`zpk2sos`]'s lists: a real one, or the one with positive imaginary part of a conjugate pair.
+fn is_real(c: &C) -> bool {
+    c.im == 0.0
 }
 
-fn nearest_real(list: &[f64], to: f64) -> usize {
-    let mut best = 0;
-    for (i, c) in list.iter().enumerate() {
-        if (c - to).abs() < (list[best] - to).abs() {
-            best = i;
-        }
-    }
-    best
+/// The roots as scipy's `_cplxreal` lists them: one of each conjugate pair, then the real ones, each sorted.
+fn root_list(v: &[C]) -> Vec<C> {
+    let (mut cplx, mut real) = cplx_real(v);
+    cplx.sort_by(|a, b| a.re.total_cmp(&b.re).then(a.im.total_cmp(&b.im)));
+    real.sort_by(f64::total_cmp);
+    cplx.extend(real.into_iter().map(|r| C::new(r, 0.0)));
+    cplx
 }
 
-/// Pairs the zeros and poles into second-order sections `[b0 b1 b2 1 a1 a2]`: the pole closest
-/// to the unit circle goes last, each with the nearest zeros; the gain goes into the first.
+/// The first of the roots accepted by `which` with the smallest `cost`.
+fn best(list: &[C], which: impl Fn(&C) -> bool, cost: impl Fn(&C) -> f64) -> Option<usize> {
+    list.iter().enumerate().filter(|(_, c)| which(c)).min_by(|a, b| cost(a.1).total_cmp(&cost(b.1))).map(|(i, _)| i)
+}
+
+/// Pairs the zeros and poles into second-order sections `[b0 b1 b2 1 a1 a2]` as `scipy.signal.zpk2sos`
+/// (pairing "nearest" for an even number of roots, "keep_odd" for an odd one): the pole closest to the unit
+/// circle goes last, each with the nearest zeros; the gain goes into the first. An odd order leaves one section
+/// with a single pole and zero (`b2 = a2 = 0`).
 fn zpk2sos(z: &[C], p: &[C], k: f64) -> Vec<[f64; 6]> {
     let mut z = z.to_vec();
     let mut p = p.to_vec();
@@ -587,59 +670,39 @@ fn zpk2sos(z: &[C], p: &[C], k: f64) -> Vec<[f64; 6]> {
     while p.len() < z.len() {
         p.push(C::new(0.0, 0.0));
     }
-    if p.len() % 2 == 1 {
-        p.push(C::new(0.0, 0.0));
-        z.push(C::new(0.0, 0.0));
-    }
     if p.is_empty() {
         return vec![[k, 0.0, 0.0, 1.0, 0.0, 0.0]];
     }
-    let (mut pc, mut pr) = cplx_real(&p);
-    let (mut zc, mut zr) = cplx_real(&z);
+    let mut p = root_list(&p);
+    let mut z = root_list(&z);
+    let worst = |c: &C| (1.0 - c.norm()).abs();
     let mut sections: Vec<[f64; 6]> = Vec::new();
-    while !pc.is_empty() || !pr.is_empty() {
-        let dc = pc.iter().enumerate().map(|(i, c)| (i, (1.0 - c.norm()).abs())).min_by(|a, b| a.1.total_cmp(&b.1));
-        let dr = pr.iter().enumerate().map(|(i, c)| (i, (1.0 - c.abs()).abs())).min_by(|a, b| a.1.total_cmp(&b.1));
-        let use_complex = match (dc, dr) {
-            (Some(c), Some(r)) => c.1 <= r.1,
-            (Some(_), None) => true,
-            _ => false,
-        };
-        let (a1, a2, p_for_zero) = if use_complex {
-            let c = pc.remove(dc.unwrap().0);
-            (-2.0 * c.re, c.norm_sqr(), (c, c))
+    while let Some(i) = best(&p, |_| true, worst) {
+        let p1 = p.remove(i);
+        let near = |c: &C| (c - p1).norm();
+        let reals = |list: &[C]| list.iter().filter(|c| is_real(c)).count();
+        if is_real(&p1) && reals(&p) == 0 {
+            // The last real pole: a section of order 1.
+            let z1 = best(&z, is_real, near).map_or(0.0, |i| z.remove(i).re);
+            sections.push([1.0, -z1, 0.0, 1.0, -p1.re, 0.0]);
+            continue;
+        }
+        // With one real pole and one real zero left beside as many pairs, this pair must take complex zeros.
+        let must_be_complex = !is_real(&p1) && p.len() + 1 == z.len() && reals(&p) == 1 && reals(&z) == 1;
+        let (a1, a2) = if is_real(&p1) {
+            let p2 = best(&p, is_real, worst).map_or(0.0, |i| p.remove(i).re);
+            (-(p1.re + p2), p1.re * p2)
         } else {
-            let r1 = pr.remove(dr.unwrap().0);
-            // the other real pole: the next closest to the unit circle
-            let j = pr
-                .iter()
-                .enumerate()
-                .min_by(|a, b| (1.0 - a.1.abs()).abs().total_cmp(&(1.0 - b.1.abs()).abs()))
-                .map(|x| x.0)
-                .unwrap_or(0);
-            let r2 = if pr.is_empty() { 0.0 } else { pr.remove(j) };
-            (-(r1 + r2), r1 * r2, (C::new(r1, 0.0), C::new(r2, 0.0)))
+            (-2.0 * p1.re, p1.norm_sqr())
         };
-        let (b1, b2) = if use_complex {
-            if !zc.is_empty() {
-                let c = zc.remove(nearest(&zc, p_for_zero.0));
-                (-2.0 * c.re, c.norm_sqr())
-            } else {
-                let i = nearest_real(&zr, p_for_zero.0.re);
-                let z1 = zr.remove(i);
-                let j = nearest_real(&zr, p_for_zero.0.re);
-                let z2 = zr.remove(j);
-                (-(z1 + z2), z1 * z2)
+        let z1 = best(&z, |c| !(must_be_complex && is_real(c)), near).map(|i| z.remove(i));
+        let (b1, b2) = match z1 {
+            Some(c) if !is_real(&c) => (-2.0 * c.re, c.norm_sqr()),
+            Some(c) => {
+                let z2 = best(&z, is_real, near).map_or(0.0, |i| z.remove(i).re);
+                (-(c.re + z2), c.re * z2)
             }
-        } else if zr.len() >= 2 {
-            let i = nearest_real(&zr, p_for_zero.0.re);
-            let z1 = zr.remove(i);
-            let j = nearest_real(&zr, p_for_zero.1.re);
-            let z2 = zr.remove(j);
-            (-(z1 + z2), z1 * z2)
-        } else {
-            let c = zc.remove(nearest(&zc, p_for_zero.0));
-            (-2.0 * c.re, c.norm_sqr())
+            None => (0.0, 0.0),
         };
         sections.push([1.0, b1, b2, 1.0, a1, a2]);
     }
@@ -950,14 +1013,28 @@ impl Edges {
     }
 }
 
-/// Argos's default pass and stop frequencies (fractions of the Nyquist frequency) for the
-/// minimum order, and the default cutoffs. Unmeasured.
+/// The automatic cutoffs, as fractions of the Nyquist frequency (Argos's choice, not measured).
 pub(crate) fn default_cutoffs(response: FilterResponse) -> (f64, f64) {
     let _ = response;
     (0.25, 0.75)
 }
 
-pub(crate) fn default_pass_stop(response: FilterResponse) -> ([f64; 2], [f64; 2]) {
+/// The automatic pass and stop frequencies of the minimum order, as fractions of the Nyquist frequency. Low pass:
+/// 0.2 and 0.4 give the order 13 that Origin's window shows when it opens, and band pass: the bands 50, 100, 200
+/// and 300 Hz marked in OriginLab's picture of the Apply Filter preview at a Nyquist frequency of 500 Hz. The other two
+/// responses mirror these (not measured).
+pub fn default_pass_stop(response: FilterResponse) -> ([f64; 2], [f64; 2]) {
+    match response {
+        FilterResponse::LowPass => ([0.2, 0.0], [0.4, 0.0]),
+        FilterResponse::HighPass => ([0.4, 0.0], [0.2, 0.0]),
+        FilterResponse::BandPass => ([0.2, 0.4], [0.1, 0.6]),
+        FilterResponse::BandStop => ([0.1, 0.6], [0.2, 0.4]),
+    }
+}
+
+/// Argos's own automatic pass and stop frequencies: of the FIR filter, and of IIR runs saved before
+/// [`default_pass_stop`] was known.
+pub fn old_pass_stop(response: FilterResponse) -> ([f64; 2], [f64; 2]) {
     match response {
         FilterResponse::LowPass => ([0.2, 0.0], [0.3, 0.0]),
         FilterResponse::HighPass => ([0.3, 0.0], [0.2, 0.0]),
@@ -967,7 +1044,7 @@ pub(crate) fn default_pass_stop(response: FilterResponse) -> ([f64; 2], [f64; 2]
 }
 
 /// The normalized pass and stop frequency lists of a specification (`pass`, `pass2`, `stop`,
-/// `stop2`, with the defaults), shared with the FIR design.
+/// `stop2`, with the defaults `(pass, stop)`), shared with the FIR design.
 pub(crate) struct PassStop {
     pub wp: Vec<f64>,
     pub ws: Vec<f64>,
@@ -981,9 +1058,9 @@ pub(crate) fn pass_stop(
     auto_fs: Option<f64>,
     pass: [Option<f64>; 2],
     stop: [Option<f64>; 2],
+    (dp, ds): ([f64; 2], [f64; 2]),
 ) -> Result<PassStop, FilterError> {
     let e = Edges::new(unit, sample_frequency, auto_fs)?;
-    let (dp, ds) = default_pass_stop(response);
     let two = response.is_band();
     let mut wp = vec![e.norm(if two { "Pass Frequency 1" } else { "Pass Frequency" }, pass[0], dp[0])?];
     let mut ws = vec![e.norm(if two { "Stop Frequency 1" } else { "Stop Frequency" }, stop[0], ds[0])?];
@@ -1018,6 +1095,24 @@ impl IirSpec {
     pub fn design(&self, auto_fs: Option<f64>) -> Result<IirFilter, FilterError> {
         match self.order {
             Some(n) => {
+                let n = if self.origin_rules && self.response.is_band() {
+                    // The limit and the message are about the number that was given, not its half.
+                    if n == 0 || n > MAX_ORDER {
+                        return Err(FilterError::BadOrder(format!(
+                            "the order of a {} filter (its number of poles) must be even, from 2 to {MAX_ORDER}, not {n}",
+                            self.response.label()
+                        )));
+                    }
+                    if !n.is_multiple_of(2) {
+                        return Err(FilterError::BadOrder(format!(
+                            "a {} filter has an even order (its number of poles), not {n}",
+                            self.response.label()
+                        )));
+                    }
+                    n / 2
+                } else {
+                    n
+                };
                 let wn = cutoffs(self.response, self.unit, self.sample_frequency, auto_fs, self.cutoff, self.cutoff2)?;
                 iir_filter(n, &wn, self.response, self.method, self.passband_ripple, self.stopband_attenuation)
             }
@@ -1029,6 +1124,7 @@ impl IirSpec {
                     auto_fs,
                     [self.pass, self.pass2],
                     [self.stop, self.stop2],
+                    if self.origin_rules { default_pass_stop(self.response) } else { old_pass_stop(self.response) },
                 )?;
                 let (n, wn) = iir_order(
                     self.method,
@@ -1041,6 +1137,21 @@ impl IirSpec {
                 iir_filter(n, &wn, self.response, self.method, self.passband_ripple, self.stopband_attenuation)
             }
         }
+    }
+}
+
+impl IirSpec {
+    /// The order of a designed filter as this specification counts it: the number of poles.
+    pub fn shown_order(&self, filter: &IirFilter) -> usize {
+        if self.origin_rules { filter.poles.len() } else { filter.order }
+    }
+
+    /// Filters `y` with a filter of [`IirSpec::design`], one way or forward and backward as set here.
+    pub fn apply(&self, filter: &IirFilter, y: &[f64]) -> Result<Vec<f64>, FilterError> {
+        if self.forward_backward && !self.origin_rules {
+            return sosfiltfilt(&filter.sos, y);
+        }
+        filter.apply(y, self.forward_backward)
     }
 }
 
@@ -1119,6 +1230,45 @@ pub fn sosfiltfilt(sos: &[[f64; 6]], x: &[f64]) -> Result<Vec<f64>, FilterError>
     Ok(rev[edge..rev.len() - edge].to_vec())
 }
 
+/// Whether the forward-backward output `out` of `x` is mostly the start of the single sections at the ends: each
+/// section of [`sosfiltfilt_sections`] starts anew after 6 points, which many sections cannot bear. It is compared
+/// with the whole cascade run forward and backward ([`sosfiltfilt`]), where the signal is long enough for that,
+/// against the range of the input.
+pub fn ends_dominate(sos: &[[f64; 6]], x: &[f64], out: &[f64]) -> bool {
+    let largest = |v: &[f64]| v.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+    let (low, high) = x.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), v| (l.min(*v), h.max(*v)));
+    // A constant input has no range; its rounding is not a difference.
+    let range = (high - low).max(1e-6 * largest(x));
+    match sosfiltfilt(sos, x) {
+        Ok(cascade) => out.iter().zip(&cascade).any(|(a, b)| (a - b).abs() > range),
+        Err(_) => largest(out) > 2.0 * largest(x),
+    }
+}
+
+/// The points of the odd extension of [`sosfiltfilt_sections`]: `3 * (3 - 1)` for the three coefficients of a section.
+pub const SECTION_PAD: usize = 6;
+
+/// Zero-phase filtering as Origin's `dfilter` does it (found from the case file `dfilter`, which it reproduces for
+/// all four methods and responses): every section runs forward and backward over the signal before the next one, each
+/// time with an odd extension of 6 points at both ends and the state of the step response scaled by the first value.
+pub fn sosfiltfilt_sections(sos: &[[f64; 6]], x: &[f64]) -> Result<Vec<f64>, FilterError> {
+    if x.len() <= SECTION_PAD {
+        return Err(FilterError::TooShort { need: SECTION_PAD, got: x.len() });
+    }
+    let mut y = x.to_vec();
+    for s in sos {
+        let section = std::slice::from_ref(s);
+        let zi = sosfilt_zi(section)[0];
+        let run = |v: &[f64]| sosfilt(section, v, Some(&[[zi[0] * v[0], zi[1] * v[0]]]));
+        let mut there = run(&odd_ext(&y, SECTION_PAD));
+        there.reverse();
+        let mut back = run(&there);
+        back.reverse();
+        y.copy_from_slice(&back[SECTION_PAD..SECTION_PAD + x.len()]);
+    }
+    Ok(y)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1192,7 +1342,9 @@ mod tests {
     #[test]
     fn short_signals_and_bad_frequencies_are_errors() {
         let f = iir_filter(4, &[0.3], FilterResponse::LowPass, IirMethod::Butterworth, 1.0, 40.0).unwrap();
-        assert!(matches!(f.apply(&[1.0; 10], true), Err(FilterError::TooShort { .. })));
+        assert!(matches!(f.apply(&[1.0; 6], true), Err(FilterError::TooShort { need: 6, got: 6 })));
+        assert!(f.apply(&[1.0; 7], true).is_ok());
+        assert!(matches!(sosfiltfilt(&f.sos, &[1.0; 10]), Err(FilterError::TooShort { .. })));
         assert!(f.apply(&[1.0; 10], false).is_ok());
         assert!(iir_filter(4, &[1.0], FilterResponse::LowPass, IirMethod::Butterworth, 1.0, 40.0).is_err());
         assert!(iir_filter(4, &[0.5, 0.4], FilterResponse::BandPass, IirMethod::Butterworth, 1.0, 40.0).is_err());
@@ -1210,5 +1362,200 @@ mod tests {
         close(f.wn[0], 0.1);
         let auto = IirSpec { cutoff: Some(50.0), order: Some(4), ..IirSpec::default() }.design(Some(1000.0)).unwrap();
         assert_eq!(f, auto);
+    }
+
+    #[test]
+    fn the_automatic_edges_give_the_orders_of_originlabs_pictures() {
+        let spec = |response, method| IirSpec { response, method, order: None, ..IirSpec::default() };
+        // The window opens with "Butterworth, Low Pass, Minimum" and the order 13; the help's script with the pass
+        // and stop frequencies 200 and 400 at Fs = 2000 writes a state-space form of 14 columns.
+        let low = spec(FilterResponse::LowPass, IirMethod::Butterworth);
+        let f = low.design(Some(250.0)).unwrap();
+        assert_eq!((low.shown_order(&f), f.state_space().len()), (13, 14));
+        // The band pass of the pictures (Fs = 1000) has its zeros at 0, 42, 60, 284, 337 and 500 Hz: an elliptic filter
+        // of 10 poles (scipy.signal.ellipord gives 5 for the prototype).
+        let band = spec(FilterResponse::BandPass, IirMethod::Elliptic);
+        let f = band.design(Some(1000.0)).unwrap();
+        assert_eq!(band.shown_order(&f), 10);
+        let mut at: Vec<f64> = f.zeros.iter().filter(|z| z.im >= -1e-12).map(|z| z.arg().abs() * 500.0 / PI).collect();
+        at.sort_by(f64::total_cmp);
+        for (got, want) in at.iter().zip([0.0, 41.9, 60.0, 283.6, 337.4, 500.0]) {
+            assert!((got - want).abs() < 0.06, "{at:?}");
+        }
+    }
+
+    #[test]
+    fn the_order_of_a_band_filter_is_its_number_of_poles() {
+        let spec = IirSpec { response: FilterResponse::BandStop, order: Some(6), ..IirSpec::default() };
+        let f = spec.design(Some(100.0)).unwrap();
+        assert_eq!((f.order, f.poles.len(), spec.shown_order(&f)), (3, 6, 6));
+        let odd = IirSpec { order: Some(5), ..spec };
+        assert!(odd.design(Some(100.0)).unwrap_err().to_string().contains("even order"));
+    }
+
+    #[test]
+    fn a_run_saved_before_the_rules_were_known_keeps_its_filter() {
+        // The text of a file saved by an earlier version: the order counts the prototype, the ends are scipy's.
+        let old: IirSpec = serde_json::from_str(
+            r#"{"response":"BandPass","method":"Butterworth","order":3,"unit":"Hz","sample_frequency":null,
+                "cutoff":10.0,"cutoff2":20.0,"pass":null,"pass2":null,"stop":null,"stop2":null,
+                "passband_ripple":1.0,"stopband_attenuation":80.0,"forward_backward":true}"#,
+        )
+        .unwrap();
+        assert!(!old.origin_rules);
+        let f = old.design(Some(100.0)).unwrap();
+        assert_eq!((f.poles.len(), old.shown_order(&f)), (6, 3));
+        let x: Vec<f64> = (0..60).map(|i| (0.9 * i as f64).sin()).collect();
+        assert_eq!(old.apply(&f, &x).unwrap(), sosfiltfilt(&f.sos, &x).unwrap());
+        assert_eq!(IirSpec { order: None, ..old }.design(Some(100.0)).unwrap().order, {
+            let (p, s) = old_pass_stop(FilterResponse::BandPass);
+            iir_order(old.method, old.response, &p, &s, 1.0, 80.0).unwrap().0
+        });
+        // A new one says so in its text and reads back the same.
+        let new = IirSpec::default();
+        let back: IirSpec = serde_json::from_str(&serde_json::to_string(&new).unwrap()).unwrap();
+        assert!(back.origin_rules && back == new);
+    }
+
+    #[test]
+    fn an_odd_order_has_one_section_of_order_one() {
+        for method in [IirMethod::Butterworth, IirMethod::Chebyshev2, IirMethod::Elliptic] {
+            for response in [FilterResponse::LowPass, FilterResponse::HighPass] {
+                let f = iir_filter(5, &[0.3], response, method, 1.0, 40.0).unwrap();
+                assert_eq!(f.sos.len(), 3);
+                let single: Vec<_> = f.sos.iter().filter(|s| s[2] == 0.0 || s[5] == 0.0).collect();
+                assert!(single.len() == 1 && single[0][2] == 0.0 && single[0][5] == 0.0, "{method:?} {:?}", f.sos);
+            }
+        }
+    }
+
+    #[test]
+    fn a_band_with_an_odd_prototype_is_paired_as_scipy_does() {
+        // scipy 1.18.1: ellip(N, 1, 80, [9, 22], 'bandpass', fs=100, output='sos') and cheby2(N, 80, ...), then
+        // sosfiltfilt(section, y, padlen=6) section by section, y = sin(0.3 i), i < 60: rows 0 to 4, 30 and 59.
+        let y: Vec<f64> = (0..60).map(|i| (0.3 * i as f64).sin()).collect();
+        let cases: [(IirMethod, usize, [f64; 7]); 4] = [
+            (
+                IirMethod::Elliptic,
+                3,
+                [
+                    -0.0075301057513807255,
+                    0.026314984468702212,
+                    0.04331646823435704,
+                    0.02948519587868872,
+                    0.006793057905301658,
+                    0.005831608863698317,
+                    -0.02685436112789475,
+                ],
+            ),
+            (
+                IirMethod::Elliptic,
+                5,
+                [
+                    -0.020799366654114103,
+                    -0.009515526311301335,
+                    -0.008094215147155017,
+                    -0.014741548445071494,
+                    -0.009524535836120323,
+                    -0.0035792896726838377,
+                    -0.018016447133506128,
+                ],
+            ),
+            (
+                IirMethod::Chebyshev2,
+                3,
+                [
+                    0.0003448403386565293,
+                    -0.00044772571910644534,
+                    -0.0009428181817006526,
+                    -0.0007573763627358181,
+                    -2.768012599543487e-07,
+                    -0.0009867400046960995,
+                    -0.00013572990745033294,
+                ],
+            ),
+            (
+                IirMethod::Chebyshev2,
+                9,
+                [
+                    0.004427684130061126,
+                    0.007012749055563274,
+                    0.005431162330665011,
+                    0.00034700446867800395,
+                    -0.0049471143637196124,
+                    0.0035993814121311543,
+                    -0.008090537842389311,
+                ],
+            ),
+        ];
+        for (method, order, want) in cases {
+            let f = iir_filter(order, &[0.18, 0.44], FilterResponse::BandPass, method, 1.0, 80.0).unwrap();
+            let got = f.apply(&y, true).unwrap();
+            for (i, w) in [0, 1, 2, 3, 4, 30, 59].into_iter().zip(want) {
+                assert!((got[i] - w).abs() < 1e-11, "{method:?} {order} row {i}: {} vs {w}", got[i]);
+            }
+        }
+        // The middle section of the elliptic filter of order 6 takes the pair of real zeros.
+        let f = iir_filter(3, &[0.18, 0.44], FilterResponse::BandPass, IirMethod::Elliptic, 1.0, 80.0).unwrap();
+        close(f.sos[1][1], 0.0);
+        close(f.sos[1][2], -1.0);
+    }
+
+    #[test]
+    fn the_order_of_a_band_is_refused_as_it_was_typed() {
+        let spec = |order| IirSpec { response: FilterResponse::BandPass, order: Some(order), ..IirSpec::default() };
+        for order in [0, 202, 400, 500, 501] {
+            let e = spec(order).design(Some(100.0)).unwrap_err().to_string();
+            assert!(e.contains(&format!("from 2 to 200, not {order}")), "{e}");
+        }
+        assert!(spec(200).design(Some(100.0)).is_ok());
+    }
+
+    #[test]
+    fn ends_that_dominate_are_found() {
+        let x: Vec<f64> = (0..500).map(|i| (0.3 * i as f64).sin()).collect();
+        let dominate = |order, wn: &[f64], response| {
+            let f = iir_filter(order, wn, response, IirMethod::Butterworth, 1.0, 80.0).unwrap();
+            ends_dominate(&f.sos, &x, &f.apply(&x, true).unwrap())
+        };
+        assert!(dominate(20, &[0.18, 0.44], FilterResponse::BandPass));
+        assert!(dominate(40, &[0.24], FilterResponse::LowPass));
+        assert!(!dominate(2, &[0.18, 0.44], FilterResponse::BandPass));
+        assert!(!dominate(4, &[0.24], FilterResponse::LowPass));
+    }
+
+    #[test]
+    fn the_state_space_form_is_the_filter() {
+        for method in [IirMethod::Butterworth, IirMethod::Chebyshev1, IirMethod::Chebyshev2, IirMethod::Elliptic] {
+            for (order, wn, response) in [
+                (1, vec![0.3], FilterResponse::LowPass),
+                (13, vec![0.21], FilterResponse::LowPass),
+                (6, vec![0.4], FilterResponse::HighPass),
+                (3, vec![0.2, 0.5], FilterResponse::BandPass),
+                (4, vec![0.2, 0.5], FilterResponse::BandStop),
+            ] {
+                let f = iir_filter(order, &wn, response, method, 1.0, 40.0).unwrap();
+                let abcd = f.state_space();
+                let m = f.poles.len();
+                assert!(abcd.len() == m + 1 && abcd.iter().all(|r| r.len() == m + 1));
+                // x(n+1) = A x + B u, y = C x + D u, for an impulse
+                let mut x = vec![0.0; m];
+                let mut got = Vec::new();
+                for n in 0..200 {
+                    let u = if n == 0 { 1.0 } else { 0.0 };
+                    let mut out: Vec<f64> = abcd
+                        .iter()
+                        .map(|r| r[..m].iter().zip(&x).map(|(a, b)| a * b).sum::<f64>() + r[m] * u)
+                        .collect();
+                    got.push(out.pop().unwrap());
+                    x = out;
+                }
+                let mut u = vec![0.0; 200];
+                u[0] = 1.0;
+                for (g, w) in got.iter().zip(f.apply(&u, false).unwrap()) {
+                    assert!((g - w).abs() < 1e-12, "{method:?} {response:?} {order}: {g} vs {w}");
+                }
+            }
+        }
     }
 }

@@ -22,11 +22,25 @@ pub struct RocSpec {
     pub confidence: f64,
     /// Make a graph of the curves, with the diagonal.
     pub curve: bool,
+    /// Which point of each curve is the optimal cut-point (the table's "Best cut-off").
+    pub cut_rule: calc::CutRule,
+    /// Mark the optimal cut-points on the graph.
+    pub mark_cut_point: bool,
+    /// "Speed Mode": cut-offs at the bounds of 100 equal intervals.
+    pub speed: bool,
 }
 
 impl Default for RocSpec {
     fn default() -> Self {
-        RocSpec { positive: "1".into(), higher_is_positive: true, confidence: 95.0, curve: true }
+        RocSpec {
+            positive: "1".into(),
+            higher_is_positive: true,
+            confidence: 95.0,
+            curve: true,
+            cut_rule: calc::CutRule::EqualSensSpec,
+            mark_cut_point: false,
+            speed: false,
+        }
     }
 }
 
@@ -141,11 +155,20 @@ pub(super) fn run(
                 }
             }
         }
-        let options =
-            calc::RocOptions { higher_is_positive: spec.higher_is_positive, alpha: 1.0 - spec.confidence / 100.0 };
+        let options = calc::RocOptions {
+            higher_is_positive: spec.higher_is_positive,
+            alpha: 1.0 - spec.confidence / 100.0,
+            cut_rule: spec.cut_rule,
+            speed: spec.speed,
+        };
         let r =
             calc::roc(&v, &s, &options).map_err(|e| AnalysisError::BadOption(format!("{}: {e}", column_label(c))))?;
-        let best = r.points[r.best];
+        // With one distinct value the curve has its two ends only: no cut-off separates the cases.
+        let tied = r.points.len() == 2;
+        let mut best = r.points[r.best];
+        if tied {
+            best = calc::RocPoint { cutoff: f64::NAN, sensitivity: f64::NAN, specificity: f64::NAN };
+        }
         table.push_row(
             column_label(c),
             vec![
@@ -167,9 +190,19 @@ pub(super) fn run(
                 u
             },
         );
+        let cut_point = if tied {
+            "no best cut-off, because all test values are equal".to_string()
+        } else {
+            format!(
+                "best cut-off {} (sensitivity {}, specificity {})",
+                num(best.cutoff),
+                num(best.sensitivity),
+                num(best.specificity)
+            )
+        };
         notes.push(format!(
             "{}: area under the curve {} (standard error {}, {}% confidence interval {} to {}), {} positive and {} negative cases; \
-             best cut-off {} (sensitivity {}, specificity {}).",
+             {cut_point}.",
             column_label(c),
             num(r.auc),
             num(r.se),
@@ -178,17 +211,25 @@ pub(super) fn run(
             num(r.ucl),
             r.n_positive,
             r.n_negative,
-            num(best.cutoff),
-            num(best.sensitivity),
-            num(best.specificity),
         ));
         curves.push((column_label(c), r));
     }
     let direction = if spec.higher_is_positive { "higher" } else { "lower" };
+    let rule = match spec.cut_rule {
+        calc::CutRule::EqualSensSpec => "where sensitivity is closest to specificity (Origin's published rule)",
+        calc::CutRule::Youden => "with the largest sensitivity + specificity - 1 (Youden's index)",
+    };
     notes.push(format!(
         "Positive state: {positive}; {direction} test values point to it. Standard error, interval and p-value as Origin's; \
-         the best cut-off (Argos's own) has the largest sensitivity + specificity - 1."
+         the best cut-off is the one {rule}."
     ));
+    if spec.speed {
+        notes.push(
+            "Speed Mode: the cut-offs are the bounds of 100 equal intervals of the test variable; a value at a bound is \
+             positive. The area, standard error and p-value use all the values."
+                .into(),
+        );
+    }
 
     let mut on_sheet = vec![label_column("Data", table.rows.iter().map(|(l, _)| l.clone()).collect())];
     for (i, h) in table.headers.iter().enumerate() {
@@ -209,6 +250,27 @@ pub(super) fn run(
     on_sheet.push(number_column("Reference X", "Diagonal", Designation::X, vec![0.0, 1.0]));
     on_sheet.push(number_column("Reference Y", "Diagonal", Designation::Y, vec![0.0, 1.0]));
     plots.push(GraphPlot { x, y: x + 1, kind: PlotKind::Line, label: "Reference".into(), line_of: None });
+    let mut look = super::dist::Look::default();
+    if spec.mark_cut_point && curves.iter().any(|(_, r)| r.points.len() > 2) {
+        let best: Vec<calc::RocPoint> =
+            curves.iter().filter(|(_, r)| r.points.len() > 2).map(|(_, r)| r.points[r.best]).collect();
+        let x = on_sheet.len();
+        let fpr = best.iter().map(|p| 1.0 - p.specificity).collect();
+        let tpr = best.iter().map(|p| p.sensitivity).collect();
+        on_sheet.push(number_column("Cut-point 1 - Specificity", "Optimal cut-points", Designation::X, fpr));
+        on_sheet.push(number_column("Cut-point Sensitivity", "Optimal cut-points", Designation::Y, tpr));
+        let i = plots.len();
+        plots.push(GraphPlot {
+            x,
+            y: x + 1,
+            kind: PlotKind::Scatter,
+            label: "Optimal cut-point".into(),
+            line_of: None,
+        });
+        let red = crate::color::Color::rgb(214, 39, 40);
+        look.colors = vec![(i, red)];
+        look.symbols = vec![(i, crate::graph::SymbolShape::Circle, 8.0, Some(red))];
+    }
 
     let graph = spec.curve.then(|| XyGraph {
         plots,
@@ -216,7 +278,7 @@ pub(super) fn run(
         y_scale: ScaleKind::Linear,
         x_title: "1 - Specificity".into(),
         y_title: "Sensitivity".into(),
-        look: Default::default(),
+        look,
     });
     Ok(Output { table: Some(table), on_sheet, notes, graph, more_graphs: Vec::new() })
 }
@@ -256,8 +318,8 @@ mod tests {
         let (a, q1, q2) = (5.0 / 6.0, 61.0 / 81.0, 58.0 / 81.0);
         let se = ((a * (1.0 - a) + 2.0 * (q1 - a * a) + 2.0 * (q2 - a * a)) / 9.0f64).sqrt();
         assert!((v[3] - se).abs() < 1e-12, "{} against {se}", v[3]);
-        // Origin's interpolated cut-off: 3 and above positive is "above 2.5".
-        assert_eq!(v[8], 2.5, "best cut-off");
+        // Origin's interpolated cut-off and its published rule: 4 and above positive is "above 3.5" (2/3 and 2/3).
+        assert_eq!(v[8], 3.5, "best cut-off");
         let sheet = &p.workbook(r.book).unwrap().sheets[r.new_sheet.unwrap()];
         let long: Vec<&str> = sheet.columns.iter().map(|c| c.long_name.as_str()).collect();
         assert!(
@@ -266,6 +328,23 @@ mod tests {
         );
         let g = p.graph(r.new_graph.unwrap()).unwrap();
         assert_eq!(g.layers[0].plots.len(), 2, "the curve and the diagonal");
+    }
+
+    #[test]
+    fn equal_test_values_have_no_best_cut_off() {
+        let mut p = Project::new();
+        let book = p.add_workbook("roc");
+        let a = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0; 4])).unwrap();
+        let state = vec![1.0, 1.0, 0.0, 0.0];
+        let b = p.add_column(book, 0, Designation::Y, ColumnData::numeric(state)).unwrap();
+        for speed in [false, true] {
+            let spec = RocSpec { speed, mark_cut_point: true, ..Default::default() };
+            let r = p.analyze(&request(vec![a, b], spec)).unwrap();
+            let v = &r.table.unwrap().rows[0].1;
+            assert_eq!(v[2], 0.5);
+            assert!(v[8].is_nan() && v[9].is_nan() && v[10].is_nan(), "{v:?}");
+            assert!(r.notes.iter().any(|n| n.contains("all test values are equal")), "{:?}", r.notes);
+        }
     }
 
     #[test]
@@ -288,6 +367,26 @@ mod tests {
         );
         assert!(p.analyze(&request(ids[..1].to_vec(), RocSpec::default())).is_err());
         assert!(p.analyze(&request(ids[..2].to_vec(), RocSpec { confidence: 100.0, ..Default::default() })).is_err());
+    }
+
+    #[test]
+    fn youden_speed_mode_and_the_marked_cut_point() {
+        let (mut p, ids) = project();
+        let spec = RocSpec { cut_rule: calc::CutRule::Youden, ..Default::default() };
+        let r = p.analyze(&request(ids[..2].to_vec(), spec)).unwrap();
+        assert_eq!(r.table.unwrap().rows[0].1[8], 2.5);
+        assert!(r.notes.iter().any(|n| n.contains("Youden")), "{:?}", r.notes);
+        let spec = RocSpec { mark_cut_point: true, speed: true, ..Default::default() };
+        let r = p.analyze(&request(ids[..2].to_vec(), spec)).unwrap();
+        assert!(r.notes.iter().any(|n| n.starts_with("Speed Mode")), "{:?}", r.notes);
+        let layer = &p.graph(r.new_graph.unwrap()).unwrap().layers[0];
+        assert_eq!(layer.plots.len(), 3, "curve, diagonal, cut-point");
+        let sheet = &p.workbook(r.book).unwrap().sheets[r.new_sheet.unwrap()];
+        let col = |n: &str| sheet.columns.iter().find(|c| c.long_name == n).unwrap().numeric().unwrap().to_vec();
+        let at = |v: &[f64]| v.first().copied().unwrap();
+        // Sensitivity 2/3 and specificity 2/3: the point (1/3, 2/3).
+        assert!((at(&col("Cut-point 1 - Specificity")) - 1.0 / 3.0).abs() < 1e-12);
+        assert!((at(&col("Cut-point Sensitivity")) - 2.0 / 3.0).abs() < 1e-12);
     }
 
     #[test]

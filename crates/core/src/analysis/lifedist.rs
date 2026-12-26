@@ -980,6 +980,16 @@ pub(super) fn run_cox(
             names.join(", ")
         ));
     }
+    // The covariance and correlation matrices of the coefficients, one row and column per covariate, as Origin's report.
+    for (j, name) in cov_names.iter().enumerate() {
+        let column = fit.cov.iter().map(|row| row[j]).collect();
+        sheet_cols.push(column_of(&format!("Covariance {name}"), "Covariance matrix", Designation::Y, column));
+    }
+    for (j, name) in cov_names.iter().enumerate() {
+        let column = fit.cov.iter().enumerate().map(|(i, row)| row[j] / (fit.cov[i][i] * fit.cov[j][j]).sqrt());
+        let column = column.collect();
+        sheet_cols.push(column_of(&format!("Correlation {name}"), "Correlation matrix", Designation::Y, column));
+    }
     let shift = sheet_cols.len();
     // The survival at the covariate means as steps: flat until each failure time, then down; a curve per stratum.
     let mut plots = Vec::new();
@@ -1975,6 +1985,35 @@ mod tests {
         let values = |o: &Report| o.table.as_ref().unwrap().rows.iter().map(|r| r.1.clone()).collect::<Vec<_>>();
         assert_eq!(values(&a), values(&b));
         assert!(a.notes[0].contains("9 cases"), "{:?}", a.notes);
+    }
+
+    #[test]
+    fn a_cox_sheet_holds_the_covariance_and_correlation_matrices() {
+        let mut p = Project::new();
+        let book = p.add_workbook("cox");
+        let mut add = |v: Vec<f64>| p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap();
+        let a = add(vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]);
+        let b = add(vec![2.0, 1.0, 4.0, 3.0, 7.0, 5.0, 8.0, 6.0]);
+        let t = add(vec![4.0, 7.0, 2.0, 5.0, 8.0, 1.0, 9.0, 3.0]);
+        let c = add(vec![0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0]);
+        let spec = CoxSpec { graph: false, ..Default::default() };
+        let r = p.analyze(&Request { columns: vec![a, b, t, c], rows: RowRange::All, tool: Tool::Cox(spec) }).unwrap();
+        let sheet = &p.workbook(r.book).unwrap().sheets[r.new_sheet.unwrap()];
+        let col =
+            |n: &str| sheet.columns.iter().find(|c| c.long_name.starts_with(n)).unwrap().numeric().unwrap().to_vec();
+        let name = |id| {
+            let c = p.column(id).unwrap();
+            if c.long_name.is_empty() { c.short_name.clone() } else { c.long_name.clone() }
+        };
+        let se = col("Standard error");
+        let cov = [col(&format!("Covariance {}", name(a))), col(&format!("Covariance {}", name(b)))];
+        let corr = [col(&format!("Correlation {}", name(a))), col(&format!("Correlation {}", name(b)))];
+        for i in 0..2 {
+            assert!((cov[i][i] - se[i] * se[i]).abs() < 1e-12 * cov[i][i]);
+            assert!((corr[i][i] - 1.0).abs() < 1e-12);
+        }
+        assert!((cov[0][1] - cov[1][0]).abs() < 1e-12);
+        assert!((corr[0][1] - cov[0][1] / (se[0] * se[1])).abs() < 1e-12);
     }
 
     #[test]

@@ -125,7 +125,7 @@ owners finish their claimed work without waiting for these waves.
       Linear Fit dialog report could not be scripted; see `docs/spec/fitting-linear.md`)
 - [x] Nonlinear least squares (Levenberg-Marquardt) with bounds and fixed parameters (21 fits match
       Origin's NLFit to 5e-10 with the same iteration counts)
-- [x] Built-in function library covering Origin's common categories (206 functions; only Gauss,
+- [x] Built-in function library covering Origin's common categories (298 functions; only Gauss,
       Lorentz, ExpDec1, ExpDec2, Boltzmann and Line were compared with Origin)
 - [x] User-defined functions; import of `.FDF` fit definitions
 - [x] Fit report (parameters, standard errors, R², reduced chi-square, residuals); fitted curve on the

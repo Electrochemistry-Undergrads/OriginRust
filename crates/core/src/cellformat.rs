@@ -1573,7 +1573,7 @@ mod tests {
     #[test]
     fn sorting_a_striped_sheet_costs_its_rows_not_rows_times_records() {
         // A zebra table imported from Excel (T826): a record for every second row.
-        let n = 100_000usize;
+        let n = 200_000usize;
         let mut s = sheet();
         s.cell_formats = Arc::new(
             (0..n)
@@ -1588,7 +1588,7 @@ mod tests {
         let order: Vec<usize> = (0..n).rev().collect();
         let t = std::time::Instant::now();
         s.formats_reorder_rows(&|_| true, &order, n);
-        // A walk through the sheet for every record takes well over ten times as long.
+        // A walk through the sheet for every record takes many times the limit.
         assert!(t.elapsed().as_secs() < 3, "{:?}", t.elapsed());
         assert_eq!(s.cell_formats.len(), n / 2);
         let ix = s.format_index();

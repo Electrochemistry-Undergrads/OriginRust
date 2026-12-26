@@ -216,7 +216,7 @@ or stacked bars/areas.
 - **No co-author line:** never add `Co-Authored-By: Claude ...` or "Generated with Claude Code" to
   commits or PRs; say so in every subagent prompt.
 - **Committed text** says "Origin", not a version name, and names no personal accounts.
-- **Repository:** https://github.com/Electrochemistry-Undergrads/OriginRust (private). Nothing on the
+- **Repository:** https://github.com/Electrochemistry-Undergrads/OriginRust (public, open source). Nothing on the
   owner's personal account.
 - **Several sessions share this repo on one computer.** Inspect branches, worktrees, claims and the
   last 60 lines of the board before choosing work. Merge to local `main` one branch at a time, holding

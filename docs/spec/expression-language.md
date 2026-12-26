@@ -642,7 +642,9 @@ the ticks are closer than the format can show, the labels follow the rule of a b
 The column's own date is used as far as it names a day (`DMMM` and `DMMM HH:mm` do not; they give `11/1/2026 12:00`), and
 its time as far as it tells the ticks apart (`Tss` over four minutes gives `12:00`, `12:01`). Each set of labels is decided
 by its own step, as for a built-in column: the major ticks, the ticks after a break, labelled minor ticks, a special tick
-(by the step of the axis). On a discrete axis the step is the smallest gap of the data. Steps of a day or more
+(by the step of the axis). On a discrete axis the step is the smallest gap of the data. One difference: X values below 240 days in a custom
+time format with `H` are durations and keep all their hours (`36:00`), where the axis of a built-in Time column writes a date.
+Steps of a day or more
 keep the column's date as it is, so `DMMM` repeats the month, as a built-in month display does. A format that is typed for the
 axis itself stays as typed.
 Format Cells shows an imported cell's custom format as `Custom: ...`.

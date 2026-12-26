@@ -180,7 +180,7 @@ fn merge_custom_trace_and_b_spline_averages() {
     assert!(!log.contains("of the curve moved"), "{log}");
     let flat = file(&dir, "x,a,b\n,,\n0,0,0\n1,0,1\n2,1,2\n3,2,3\n");
     let (ok, stdout, stderr) = argos(&["analyze", "average", flat.to_str().unwrap(), "-y", "a,b", "--x", "trace"]);
-    assert!(ok && stdout.contains("a: the start of the curve moved"), "{stdout} {stderr}");
+    assert!(ok && stdout.contains("B: the start of the curve moved"), "{stdout} {stderr}");
 }
 
 #[test]

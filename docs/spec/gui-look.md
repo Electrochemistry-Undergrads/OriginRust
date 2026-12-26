@@ -2521,5 +2521,7 @@ Not an Origin behaviour and nothing here was measured in Origin. A graph window,
 cell, a graph sheet, an item of a layout page and a figure of a Notes preview are drawn again when something
 they show changed, not after every change of the project: their graph, the Master page, a workbook or matrix
 book they use (as a whole), a worksheet cell their labels, texts or tables name, the mask settings, or their
-size and view. Window > Refresh (F5) draws every graph window again. The list and the rules for each are in
+size and view. A figure of a Notes preview is drawn for its size in pixels, so a new interface scale draws it
+again, and a graph sheet keeps its picture and view by the graph it shows, not by its place among the sheets.
+Window > Refresh (F5) draws every graph window again. The list and the rules for each are in
 `docs/tasks/T827-redraw-only-changed.md`.

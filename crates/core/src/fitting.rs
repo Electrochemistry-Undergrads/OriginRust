@@ -32,6 +32,7 @@ use crate::worksheet::Worksheet;
 pub use argos_fit::FitReport as Report;
 pub use argos_fit::FitStatus;
 pub use argos_fit::compare::{Comparison, Ranked, Verdict};
+use argos_fit::xerr::XErrMethod;
 
 mod datasets;
 pub mod find_xy;
@@ -203,6 +204,8 @@ pub struct FitRequest {
     /// the last iteration, which the NLFit window hands on as long as nothing about the fit changes
     /// (`docs/spec/fitting.md` section 3). Not used with ROUT, the simplex algorithm or a closed-form fit.
     pub damping: Option<f64>,
+    /// Origin's computation method and its options for [`FitModel::LinearXError`] (T832). Other models ignore it.
+    pub xerr: XErrSettings,
 }
 
 impl FitRequest {
@@ -238,7 +241,26 @@ impl FitRequest {
             find_y: None,
             residuals: ResidualOptions::default(),
             damping: None,
+            xerr: XErrSettings::default(),
         }
+    }
+}
+
+/// Origin's options of Linear Fit with X Error beyond the error columns (T832): the computation method, the
+/// correlation of the x and y errors (York only), and the standard deviations of x and y (Deming only).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct XErrSettings {
+    pub method: XErrMethod,
+    /// Between -1 and 1; 0 for unrelated errors.
+    pub correlation: f64,
+    /// Deming's standard deviation of x and of y (only their ratio matters).
+    pub sd_x: f64,
+    pub sd_y: f64,
+}
+
+impl Default for XErrSettings {
+    fn default() -> Self {
+        XErrSettings { method: XErrMethod::York, correlation: 0.0, sd_x: 1.0, sd_y: 1.0 }
     }
 }
 
@@ -275,6 +297,8 @@ pub struct FitData {
     pub rout: Option<f64>,
     /// See [`FitRequest::damping`].
     pub damping: Option<f64>,
+    /// See [`FitRequest::xerr`].
+    pub xerr: XErrSettings,
 }
 
 /// Computes the bands of a fitted model at the given x values and confidence level.
@@ -620,6 +644,7 @@ impl Project {
             auto_init: request.auto_init,
             rout: request.rout,
             damping: request.damping,
+            xerr: request.xerr,
         };
         let x_error_label =
             self.x_error_column(request, sheet, index)?.map_or_else(|| "none (1 for every point)".into(), column_label);
@@ -759,6 +784,22 @@ impl Project {
         matrix_columns(self, &mut param_ws, &report, request);
 
         let mut rows = stats_rows(&report, &fitted.derived, &source_label, &rows_note);
+        if request.model == FitModel::LinearXError {
+            let xerr = request.xerr;
+            let mut extra =
+                vec![("Computation method".to_string(), f64::NAN, xerr_method_label(xerr.method).to_string())];
+            match xerr.method {
+                XErrMethod::York => {
+                    extra.push(("Correlation of X and Y errors".into(), xerr.correlation, String::new()))
+                }
+                XErrMethod::Deming => {
+                    extra.push(("Standard deviation of X".into(), xerr.sd_x, String::new()));
+                    extra.push(("Standard deviation of Y".into(), xerr.sd_y, String::new()));
+                }
+                XErrMethod::Fv => {}
+            }
+            rows.splice(4..4, extra);
+        }
         if fits_x_errors(request) {
             rows.insert(4, ("Iteration algorithm".into(), f64::NAN, request.algorithm.label().into()));
             rows.insert(5, ("X errors".into(), f64::NAN, x_error_label));
@@ -990,6 +1031,10 @@ impl Project {
         if request.model != FitModel::LinearXError && !fits_x_errors(request) {
             return Ok(None);
         }
+        // Deming's method uses no error columns (T832).
+        if request.model == FitModel::LinearXError && request.xerr.method == XErrMethod::Deming {
+            return Ok(None);
+        }
         let Some(err_col) = self.x_error_column(request, sheet, index)? else {
             return match request.model {
                 FitModel::LinearXError => Err(FitRequestError::NoXErrorColumn(column.short_name.clone())),
@@ -1046,6 +1091,7 @@ impl Project {
             auto_init: request.auto_init,
             rout: request.rout,
             damping: request.damping,
+            xerr: request.xerr,
         })
     }
 
@@ -1356,6 +1402,25 @@ pub fn own_x_error(sheet: &Worksheet, index: usize) -> Option<&Column> {
     sheet.x_error_for(index).or_else(of_x)
 }
 
+/// The scatter of the FV line about it, `sum W r^2 / (n - 2)` with `W = 1/(b^2 sx^2 + sy^2)`, over the points
+/// that have all four values (T832).
+fn fv_scatter(x: &[f64], y: &[f64], sx: &[f64], sy: &[f64], a: f64, b: f64, dof: usize) -> f64 {
+    let s: f64 = (0..x.len())
+        .filter(|&i| [x[i], y[i], sx[i], sy[i]].iter().all(|v| v.is_finite()))
+        .map(|i| (y[i] - a - b * x[i]).powi(2) / (b * b * sx[i] * sx[i] + sy[i] * sy[i]))
+        .sum();
+    s / dof as f64
+}
+
+/// The name of a computation method as Origin's dialog gives it.
+pub fn xerr_method_label(method: XErrMethod) -> &'static str {
+    match method {
+        XErrMethod::York => "York",
+        XErrMethod::Fv => "FV",
+        XErrMethod::Deming => "Deming",
+    }
+}
+
 /// Whether the request is a nonlinear fit by orthogonal distance regression.
 fn fits_x_errors(request: &FitRequest) -> bool {
     request.algorithm == Algorithm::OrthogonalDistance
@@ -1562,7 +1627,18 @@ fn run_engine(model: &FitModel, settings: &[ParamSetting], d: &FitData) -> Resul
                         .into(),
                 ));
             }
-            let sx = d.x_error.as_deref().ok_or_else(|| FitError::Failed("no X errors were given".into()))?;
+            let method = d.xerr.method;
+            let sx: Vec<f64> = match (&d.x_error, method) {
+                (Some(e), _) => e.clone(),
+                // Deming's method takes no X errors: the engine ignores this column (T832).
+                (None, XErrMethod::Deming) => vec![0.0; d.x.len()],
+                (None, _) => return Err(FitError::Failed("no X errors were given".into())),
+            };
+            if method == XErrMethod::Deming && d.weighting != FitWeighting::None {
+                return Err(FitError::Failed(
+                    "Deming's method takes no weighting: choose no weights, or the X error method York or FV".into(),
+                ));
+            }
             let sy: Vec<f64> = match (d.weighting, &d.y_error) {
                 (FitWeighting::None, _) => vec![1.0; d.x.len()],
                 (FitWeighting::Instrumental, Some(e)) => e.clone(),
@@ -1578,11 +1654,26 @@ fn run_engine(model: &FitModel, settings: &[ParamSetting], d: &FitData) -> Resul
                 // Origin's linear fit with X error has no "scale error" option: it scales the errors
                 // only when the reduced chi-square is above 1.
                 scale_errors: None,
+                method,
+                correlation: d.xerr.correlation,
+                sd_x: d.xerr.sd_x,
+                sd_y: d.xerr.sd_y,
             };
-            let report = argos_fit::xerr::fit_linear_xerr(&d.x, &d.y, sx, &sy, &opts)?;
+            let report = argos_fit::xerr::fit_linear_xerr(&d.x, &d.y, &sx, &sy, &opts)?;
             let (a, b) = (report.params[0].value, report.params[1].value);
             let cov = report.covariance.clone();
             let (dof, s2) = (report.stats.dof, report.stats.reduced_chi_sqr);
+            // The scatter of a new observation for the prediction bands: Origin's reduced chi-square for York;
+            // for Deming `L` times it (Argos's choice from the help's formulas, T832); for FV the residual
+            // sum of squares with the FV weights over n - 2, since FV reports no reduced chi-square.
+            let scatter = match method {
+                XErrMethod::York => s2,
+                XErrMethod::Deming => {
+                    let ratio = d.xerr.sd_y / d.xerr.sd_x;
+                    ratio * ratio * s2
+                }
+                XErrMethod::Fv => fv_scatter(&d.x, &d.y, &sx, &sy, a, b, dof),
+            };
             Ok(FittedModel {
                 points: None,
                 saved: Some(find_xy::SavedCurve::XErrorLine { intercept: a, slope: b }),
@@ -1593,7 +1684,7 @@ fn run_engine(model: &FitModel, settings: &[ParamSetting], d: &FitData) -> Resul
                 bands: Some(Box::new(move |xs, level| {
                     let fit: Vec<f64> = xs.iter().map(|x| a + b * x).collect();
                     let var: Vec<f64> = xs.iter().map(|x| cov[0] + 2.0 * x * cov[1] + x * x * cov[3]).collect();
-                    Ok(Bands::from_variances(xs, &fit, &var, s2, dof, level))
+                    Ok(Bands::from_variances(xs, &fit, &var, scatter, dof, level))
                 })),
                 derived: Vec::new(),
             })
@@ -1803,6 +1894,7 @@ mod tests {
             auto_init: true,
             rout: None,
             damping: None,
+            xerr: XErrSettings::default(),
         };
         let m = run_engine(&FitModel::Polynomial { order: 5 }, &[], &d).unwrap();
         let worst = x.iter().zip(&m.report.fitted).map(|(x, f)| ((m.curve)(*x) - f).abs()).fold(0.0, f64::max);
@@ -2579,6 +2671,7 @@ mod tests {
             auto_init: true,
             rout: None,
             damping: None,
+            xerr: XErrSettings::default(),
         }
     }
 
@@ -2666,6 +2759,47 @@ mod tests {
         unscaled.x_error = Some(vec![0.1; unscaled.x.len()]);
         let error = run_engine(&FitModel::LinearXError, &[], &unscaled).err().expect("refused").to_string();
         assert!(error.contains("no switch"), "{error}");
+    }
+
+    /// The T832 data through the engine with the request options: York with correlation 0.5, FV and Deming. The
+    /// expected slopes are from mpmath (the brief's table), not from this code.
+    #[test]
+    fn xerr_methods_take_the_options_of_the_request() {
+        use argos_fit::xerr::XErrMethod;
+        let slope = |r: &FitReport| r.params[1].value;
+        let close = |got: f64, want: f64| assert!((got - want).abs() <= 1e-8 * want.abs(), "{got} != {want}");
+        let base = |d: &mut FitData| {
+            d.x = (1..=8).map(f64::from).collect();
+            d.y = vec![2.3, 3.9, 6.4, 7.7, 10.6, 11.5, 14.4, 15.8];
+            d.x_error = Some(vec![0.1, 0.2, 0.15, 0.3, 0.25, 0.2, 0.1, 0.35]);
+            d.y_error = Some(vec![0.2, 0.3, 0.25, 0.4, 0.3, 0.2, 0.45, 0.3]);
+        };
+        let mut d = weighted_data(FitWeighting::Instrumental, true);
+        base(&mut d);
+        close(slope(&run_engine(&FitModel::LinearXError, &[], &d).unwrap().report), 1.960024452);
+        d.xerr.correlation = 0.5;
+        close(slope(&run_engine(&FitModel::LinearXError, &[], &d).unwrap().report), 1.960429865);
+        d.xerr.correlation = 0.0;
+        d.xerr.method = XErrMethod::Fv;
+        close(slope(&run_engine(&FitModel::LinearXError, &[], &d).unwrap().report), 1.960024452);
+        d.xerr.correlation = 0.5;
+        let e = run_engine(&FitModel::LinearXError, &[], &d).err().expect("refused").to_string();
+        assert!(e.contains("York"), "{e}");
+        // Deming: no weighting, and no X errors needed.
+        d.xerr = XErrSettings { method: XErrMethod::Deming, ..Default::default() };
+        let refused = run_engine(&FitModel::LinearXError, &[], &d).err().expect("refused").to_string();
+        assert!(refused.contains("no weighting"), "{refused}");
+        d.weighting = FitWeighting::None;
+        d.y_error = None;
+        d.x_error = None;
+        let deming = run_engine(&FitModel::LinearXError, &[], &d).unwrap();
+        close(slope(&deming.report), 1.976954455);
+        assert!(deming.report.stats.pearson_r.is_some());
+        let bands = deming.bands.as_ref().expect("bands")(&[1.0, 8.0], 0.95).unwrap();
+        assert!(bands.conf_lower.iter().chain(&bands.pred_upper).all(|v| v.is_finite()));
+        // FV's prediction bands use the FV scatter, which is finite.
+        d.xerr.method = XErrMethod::Fv;
+        assert!(run_engine(&FitModel::LinearXError, &[], &d).is_err(), "FV needs X errors");
     }
 
     #[test]

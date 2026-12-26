@@ -3042,6 +3042,8 @@ pub enum MatrixAction {
     Transform(TransformArgs),
     /// Apply one of Origin's special filters (3 x 3 average, Prewitt or Sobel) to a matrix.
     Filter(MatrixFilterArgs),
+    /// One level of a 2D wavelet transform (Origin's Wavelet > 2D Decompose, or 2D Reconstruction from the sheets ca, ch, cv, cd).
+    Wavelet2d(Wavelet2dArgs),
     /// Write a matrix as worksheet columns (direct, or three XYZ columns).
     ToSheet(ToSheetArgs),
     /// Statistics of the numbers in a matrix: n, missing, mean, sd, min, max, sum.
@@ -3339,6 +3341,31 @@ pub struct MatrixFilterArgs {
     /// Replace the values of the matrix instead of adding a new matrix window.
     #[arg(long)]
     pub in_place: bool,
+    /// Write the result here instead of back to the project.
+    #[arg(short, long)]
+    pub output: Option<PathBuf>,
+}
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum Wavelet2dOp {
+    /// The matrix (even rows and columns) into the sheets ca, ch, cv and cd of a new matrix book.
+    Decompose,
+    /// The matrix book's sheets ca, ch, cv and cd back into one matrix.
+    Reconstruct,
+}
+
+#[derive(Args, Debug)]
+pub struct Wavelet2dArgs {
+    /// A .argos project (or .opj) that has a matrix.
+    pub project: PathBuf,
+    /// Decompose a matrix, or reconstruct one from its four quarter sheets.
+    #[arg(value_enum)]
+    pub op: Wavelet2dOp,
+    /// The wavelet: haar, db2 to db10, b11, b13, b15, b22, b24, b26, b28, b31, b33, b35 or b37.
+    #[arg(long, default_value = "haar")]
+    pub wavelet: String,
+    #[command(flatten)]
+    pub target: MatrixTarget,
     /// Write the result here instead of back to the project.
     #[arg(short, long)]
     pub output: Option<PathBuf>,

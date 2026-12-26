@@ -2394,7 +2394,7 @@ samples, signals of 1, 2, 3, 17, 30, 31 samples, Morlet wave numbers 5 to 20, DG
 
 Argos: `argos_calc::cwt::cwt`, `Tool::ContinuousWavelet`, `argos analyze cwt --with <scale column> --wavelet morlet|dgauss|mexhat --param N`.
 Differences kept: the short names are A, B, ... (Origin's first column is named `Coefficient`), the coefficient matrix, the image
-plot and the pseudo-frequency are not made, and the scale column must be a Y column of the project.
+plot and the pseudo-frequency are not made by the script route (the window makes them, 19.9), and the scale column must be a Y column of the project.
 
 ### 19.7 The windows
 
@@ -2428,8 +2428,7 @@ value in the signal or in the scales (`re-workspace/scratch/t679`).
 
 The comment spelling for Haar in Decompose, what `Recalculate` does for these five, the preview pane's drawing, the Results Log
 lines, the menu itself, the
-image plot and the coefficient matrix of `cwt` (no script route; the window's "Coefficient Matrix" check and the plot made after
-OK), the pseudo-frequency output (19.9: calculation only), the windows of `mdwt`, `dwt2`, `idwt2` (19.9), missing values in the `cwt` signal, several signal columns in one `cwt` call, and the open
+image plot and the coefficient matrix of `cwt` (19.9: built in the window, not compared with Origin), the pseudo-frequency output (19.9: not compared with Origin), missing values in the `cwt` signal, several signal columns in one `cwt` call, and the open
 coverage gaps of 19.4 (additional denoise lengths, wavelets, boundaries and depth limits) and additional Zero-padded Smooth
 wavelets and lengths beyond the six DB2 fixtures in 19.5.
 
@@ -2443,13 +2442,14 @@ Built from OriginLab's published pages (not measured in Origin; the checks are n
   Morlet wave number 5 (test `morlet_centre_frequency_is_the_0_8125_printed_on_the_page`). The page's words "maximizing the FFT
   of the wavelet modulus" do not give that number (the modulus peaks at bin 1, 1/16), so the rule is the one that reproduces the
   page. Other wavelets and wave numbers follow the same rule and are not checked. `Delta` is the X step, `s` the scale cut to its
-  integer part. Not built: the Pseudo-Frequency column and the window's check box (19.8).
+  integer part. In the Continuous Wavelet window, "Use Pseudo-Frequency" adds a Pseudo-Frequency column to the end of the scale
+  column's sheet (`argos_core::cwt_outputs`; the sample period is the X step of the first signal's sheet, 1 without X).
 - **Multi-Scale DWT** (`mdwt`; Argos `Tool::WaveletMultiScale`, CLI `argos analyze wavelet-mdwt --level N`). The page says it is a
   series of 1D decompositions (`nag_dwt`), so it is the 1D `dwt` applied to the approximation of each level (`argos_calc::wavelet::
   decompose`). Output in a new sheet, in the order of Origin's sample report (`mdwt` help, Code Sample): the last approximation
   `CA<L>`, then the details `CD<L>` down to `CD1`. Test: CLI `wavelet_mdwt_writes_the_levels_coarsest_first` (Haar, two levels,
   by hand from the Haar formula); zero-padded levels against PyWavelets `wavedec(mode="zero")` in `wavelet_2d_pywt.rs`.
-  Not built: the window and menu item, the MCP tool (no neighbour has one for `dwt`), and the missing-value and length
+  The window and menu item are built (Analysis > Signal Processing > Wavelet > Multi-Scale DWT...). Not built: the MCP tool (no neighbour has one for `dwt`), and the missing-value and length
   limits of Origin's `mdwt` (not measured).
 - **2D Decompose** (`argos_calc::dwt2`, `Dwt2`; OriginLab's 2D Wavelet Decomposition page: separable 1D filtering, periodic extension
   always). Four quarter-size matrices: `ca` (low, low), `ch` (high along the row index, low along the column index: horizontal
@@ -2458,8 +2458,16 @@ Built from OriginLab's published pages (not measured in Origin; the checks are n
   implementation of the rule (the filters of PyWavelets with the index `2k+1-j` of 19.2, which differs from PyWavelets' own
   periodization of even-length filters by one sample, so `pywt.dwt2` does not agree there).
 - **2D Reconstruction** (`argos_calc::idwt2`): the inverse of `dwt2`; the round trip returns the matrix for all 21 wavelets.
-- **Not built:** the 2D windows, the matrix input and output, the menu items, the CLI and MCP routes of `dwt2` and `idwt2`. Origin's
-  2D window has no extension option (periodic is the only choice); the diagram's labels of ch and cv were not compared.
+- **2D Decompose and 2D Reconstruction** are items of a matrix window's Analysis > Signal Processing > Wavelet menu ("2D Decompose..."
+  and "2D Reconstruction..."; `Form::Wavelet2d`). OK makes a new matrix book (sheets `ca`, `ch`, `cv`, `cd`, or `Reconstructed`),
+  which becomes the active window, and is one undo step. Reconstruction takes the book's four sheets. Wavelet Type is the only
+  setting; the extension is periodic, as Origin's 2D window has no choice. Command line: `argos matrix wavelet2d FILE decompose|reconstruct
+  [--wavelet W] [--matrix BOOK]`. Not built: an MCP route (no neighbouring matrix tool has one). The diagram's labels of ch and cv
+  were not compared with Origin's diagram.
+- **Coefficient Matrix** (Continuous Wavelet window; `argos_core::cwt_outputs`): one matrix book with a sheet per signal, rows = scales
+  (or pseudo-frequencies, when the column is used), columns = samples, and a heat map of it, made in the same undo step as the
+  coefficients. A missing value in a signal is refused. Not built: a contour plot (the heat map is the image plot), and a command-line
+  or script route for either output (`argos analyze continuous-wavelet` has no option for them).
 
 ## 20. Deconvolution and STFT (`deconv`, `stft`; T57, 2026-11-19; measured against Origin 2016 in T292)
 

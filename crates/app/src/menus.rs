@@ -131,6 +131,9 @@ pub enum MatrixCmd {
     /// Analysis > Signal Processing > FFT > 2D FFT and 2D IFFT (T196).
     Fft2,
     Ifft2,
+    /// Analysis > Signal Processing > Wavelet > 2D Decompose and 2D Reconstruction (T803).
+    Dwt2,
+    Idwt2,
     /// Analysis > Fitting > Nonlinear Surface Fit on the active matrix (T221).
     SurfaceFit,
 }
@@ -1274,13 +1277,22 @@ fn base(kind: WindowKind) -> Vec<Menu> {
                     sub("Fi&tting", vec![item("&Nonlinear Surface Fit...", Cmd::Matrix(MatrixCmd::SurfaceFit))]),
                     sub(
                         "Si&gnal Processing",
-                        vec![sub(
-                            "&FFT",
-                            vec![
-                                item("2D FFT...", Cmd::Matrix(MatrixCmd::Fft2)),
-                                item("2D IFFT...", Cmd::Matrix(MatrixCmd::Ifft2)),
-                            ],
-                        )],
+                        vec![
+                            sub(
+                                "&FFT",
+                                vec![
+                                    item("2D FFT...", Cmd::Matrix(MatrixCmd::Fft2)),
+                                    item("2D IFFT...", Cmd::Matrix(MatrixCmd::Ifft2)),
+                                ],
+                            ),
+                            sub(
+                                "Wavelet",
+                                vec![
+                                    item("2D Decompose...", Cmd::Matrix(MatrixCmd::Dwt2)),
+                                    item("2D Reconstruction...", Cmd::Matrix(MatrixCmd::Idwt2)),
+                                ],
+                            ),
+                        ],
                     ),
                 ],
             ),

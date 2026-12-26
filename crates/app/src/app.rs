@@ -8620,6 +8620,8 @@ impl ArgosApp {
             M::Expand => Some(Form::Expand { cols: 2, rows: 2 }),
             M::Shrink => Some(Form::Shrink { cols: 2, rows: 2 }),
             M::SpecialFilter => Some(Form::special_filter()),
+            M::Dwt2 => Some(Form::Wavelet2d { wavelet: argos_core::analysis::Wavelet::Haar, inverse: false }),
+            M::Idwt2 => Some(Form::Wavelet2d { wavelet: argos_core::analysis::Wavelet::Haar, inverse: true }),
             _ => None,
         };
         if let Some(form) = form {
@@ -9750,7 +9752,14 @@ impl ArgosApp {
             use crate::dialogs::matrix_ops::Outcome;
             match d.show(ctx, &mut self.doc) {
                 Outcome::Open => {}
-                Outcome::Closed | Outcome::Done => self.matrix_dialog = None,
+                Outcome::Closed => self.matrix_dialog = None,
+                Outcome::Done => {
+                    let made = d.makes_window();
+                    self.matrix_dialog = None;
+                    if let Some(new) = made.then(|| self.doc.project().matrix_books().last().map(|b| b.id)).flatten() {
+                        self.focus(new);
+                    }
+                }
             }
         }
         if let Some(d) = &mut self.expand_to_matrix {

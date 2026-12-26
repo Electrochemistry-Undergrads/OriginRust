@@ -335,6 +335,50 @@ fn filter_writes_a_new_matrix_or_replaces_the_values() {
     assert_eq!(sheet0(&path).value(0, 0), 11.0, "-o leaves the project alone");
 }
 
+/// T803: Analysis > Signal Processing > Wavelet > 2D Decompose and 2D Reconstruction.
+#[test]
+fn wavelet2d_decomposes_into_four_sheets_and_reconstructs_the_matrix() {
+    let dir = scratch("wavelet2d");
+    let path = dir.join("w.argos");
+    // Value (r, c) = 10 (r + 1) + (c + 1), as in the filter test.
+    ok(&["matrix", "new", "-o", s(&path), "--cols", "6", "--rows", "4", "--formula", "i*10+j", "--long-name", "demo"]);
+    ok(&["matrix", "wavelet2d", s(&path), "decompose"]);
+    let p = load(&path);
+    let books: Vec<_> = p.matrix_books().collect();
+    assert_eq!(books.len(), 2, "a new matrix book");
+    let d = books[1];
+    let names: Vec<&str> = d.sheets.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(names, ["ca", "ch", "cv", "cd"]);
+    assert_eq!((d.sheets[0].rows, d.sheets[0].cols), (2, 3));
+    // Haar: the approximation is the sum of a 2 x 2 block over 2: (11 + 12 + 21 + 22) / 2 and (35 + 36 + 45 + 46) / 2.
+    assert!((d.sheets[0].value(0, 0) - 33.0).abs() < 1e-9 && (d.sheets[0].value(1, 2) - 81.0).abs() < 1e-9);
+    // Numbers that go up by the same step along both directions have no diagonal detail.
+    assert!(d.sheets[3].values().iter().all(|v| v.abs() < 1e-12));
+    // Reconstruction from the same book (Haar, the default) gives the input back.
+    let name = d.name.clone();
+    ok(&["matrix", "wavelet2d", s(&path), "reconstruct", "--matrix", name.as_str()]);
+    let p = load(&path);
+    let back = p.matrix_books().nth(2).expect("the reconstruction").sheets[0].clone();
+    for r in 0..4 {
+        for c in 0..6 {
+            let want = (10 * (r + 1) + (c + 1)) as f64;
+            assert!((back.value(r, c) - want).abs() < 1e-9, "({r}, {c}) = {}", back.value(r, c));
+        }
+    }
+}
+
+/// T803: 2D Decompose refuses an odd size and a wrong wavelet name, and changes nothing.
+#[test]
+fn wavelet2d_refuses_an_odd_size_and_an_unknown_wavelet() {
+    let dir = scratch("wavelet2d-bad");
+    let path = new_matrix(&dir);
+    let (good, _, err) = argos(&["matrix", "wavelet2d", s(&path), "decompose"]);
+    assert!(!good && err.contains("even"), "{err}");
+    let (good, _, err) = argos(&["matrix", "wavelet2d", s(&path), "decompose", "--wavelet", "bogus"]);
+    assert!(!good && err.contains("is not a wavelet"), "{err}");
+    assert_eq!(load(&path).matrix_books().count(), 1, "no new window");
+}
+
 /// T818: Convert to Matrix > Expand.
 #[test]
 fn convert_expand_joins_rows_or_columns_and_says_what_did_not_fit() {

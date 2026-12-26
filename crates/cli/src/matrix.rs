@@ -24,6 +24,7 @@ pub fn matrix(a: MatrixArgs) -> Result<()> {
         MatrixAction::Set(a) => set(a),
         MatrixAction::Transform(a) => transform(a),
         MatrixAction::Filter(a) => filter(a),
+        MatrixAction::Wavelet2d(a) => wavelet2d(a),
         MatrixAction::ToSheet(a) => to_sheet(a),
         MatrixAction::Stats(a) => stats(a),
         MatrixAction::Plot(a) => plot(*a),
@@ -352,6 +353,21 @@ fn filter(a: MatrixFilterArgs) -> Result<()> {
         project.matrix_special_filter(book, sheet, filter, padding)?
     };
     describe_sheet(&project, written);
+    save_project(&project, a.output.as_deref().unwrap_or(&a.project))
+}
+
+/// Analysis > Signal Processing > Wavelet > 2D Decompose (T803): a new matrix book, or 2D Reconstruction into a new one.
+fn wavelet2d(a: Wavelet2dArgs) -> Result<()> {
+    let mut project = load_project(&a.project)?;
+    let wavelet = argos_core::analysis::Wavelet::parse(&a.wavelet).ok_or_else(|| {
+        anyhow!("{:?} is not a wavelet: haar, db2 to db10, b11 to b37 (as in analyze wavelet-decompose)", a.wavelet)
+    })?;
+    let (book, sheet) = matrix_target(&project, &a.target)?;
+    let made = match a.op {
+        Wavelet2dOp::Decompose => project.matrix_dwt2(book, sheet, wavelet)?,
+        Wavelet2dOp::Reconstruct => project.matrix_idwt2(book, wavelet)?,
+    };
+    describe_sheet(&project, made);
     save_project(&project, a.output.as_deref().unwrap_or(&a.project))
 }
 

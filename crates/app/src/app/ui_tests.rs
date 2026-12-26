@@ -77,6 +77,7 @@ mod lollipop;
 mod matrix_columns;
 mod matrix_expand;
 mod matrix_special_filter;
+mod matrix_wavelet2d;
 mod matrix_window;
 mod multi_y;
 mod multipeak;

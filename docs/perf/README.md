@@ -62,7 +62,7 @@ What is open, with plans: [wip](wip/README.md).
 | **A** | 5 | Nothing tells an agent which tests a change needs | 43 s to rebuild all tests after a `core` edit, then all run | |
 | **A** | 6 | Default settings fill the disk | 52.5 GB for 211 test programs, then the build failed | |
 | **A** | 7 | Wide worksheets draw every column in every frame | 208 ms per frame at 500 columns | [app-wide-sheet](app-wide-sheet.svg) |
-| **A** | 8 | Any edit redraws every open graph | 32 ms with 6 small graphs, about 1 ms idle | [app-edit-redraws-graphs](app-edit-redraws-graphs.svg) |
+| done | 8 | Any edit redraws every open graph (fixed, T827) | was 32 ms with 6 small graphs; now 1.3 ms, about as idle | [app-edit-redraws-graphs](app-edit-redraws-graphs.svg) |
 | **B** | 9 | PNG export of long curves | 1.6 s | [app-export-png](app-export-png.svg) |
 | **B** | 10 | Drawing dense graphs blocks the window | 86 to 211 ms per redraw | [line](app-redraw-line.svg), [scatter](app-redraw-scatter.svg) |
 | **B** | 11 | 263 separate integration test programs | 83 in `cli`, 87 in `calc` | |
@@ -134,7 +134,7 @@ The same folder once it is warm, after a one-line edit:
 - The time goes to drawing whole application frames: the worksheet grid 31 %, toolbars 14 %, graph pictures 11 %.
 - The checklist in `HANDOFF.md` runs these tests in `cargo nextest run --workspace` and again in `cargo test -p argos-app`.
   The second run has a reason (shared state in one process, see `LESSONS.md`); running them twice is still 2 full runs.
-- Fixing 7 and 8 may speed these up too.
+- Fixing 7 may speed these up too (8 is done).
 - **Check:** `cargo test -p argos-app`. For time per test: `RUSTC_BOOTSTRAP=1 cargo test -p argos-app -- -Z unstable-options --report-time`.
 
 ### 5. No way to pick the tests a change needs (A)
@@ -172,13 +172,16 @@ The same folder once it is warm, after a one-line edit:
   text, also for columns far outside the window. Rows are already limited to those in view.
 - About a quarter of the 208 ms is `accesskit_consumer`, which belongs to the test harness and not to the program.
 
-### 8. Any edit redraws every open graph (A)
+### 8. Any edit redraws every open graph (done, T827)
 
-- Changing one cell in a workbook that no graph uses redrew all six graphs on screen. The cost grows with each open graph.
-- **Cause:** `graph_view::show` (`crates/app/src/graph_view.rs`, line 898) redraws when `doc.revision()` changed, and that
-  number changes with every edit anywhere in the project.
-- About half of each redraw is reading back SVG text: the scene is written as SVG and `raster::parse_tree`
-  (`crates/plot/src/raster.rs`) parses it again. Laying out the labels is a third of the redraw.
+- Changing one cell in a workbook that no graph uses redrew all six graphs on screen: `graph_view::show` redrew
+  whenever `doc.revision()` changed.
+- Now a picture is drawn again only when something it shows changed
+  ([docs/tasks/T827-redraw-only-changed.md](../tasks/T827-redraw-only-changed.md)).
+- `edit_unrelated_graphs`, release, medians of 3 runs on a loaded 4-core machine: **41.5 to 42.2 ms before, 1.23
+  to 1.31 ms after** (the first measurement above, on 2026-12-25, was 32 ms).
+- A redraw itself costs what it did: about half is reading back SVG text (`raster::parse_tree`), a third laying
+  out the labels. The [flame graph](app-edit-redraws-graphs.svg) is from before.
 
 ### 9. PNG export of long curves (B)
 
@@ -195,7 +198,7 @@ The same folder once it is warm, after a one-line edit:
 | Scatter, 4 × 10,000 points | 86 ms |
 | Scatter, 1 × 100,000 points | 211 ms |
 
-- This runs on the window's own thread, so the program does not respond meanwhile, and issue 8 triggers it often.
+- This runs on the window's own thread, so the program does not respond meanwhile, and every change of what such a graph shows triggers it.
 - Lines: 78 % is painting thin lines in `tiny_skia`. Points closer than 0.05 pt are already merged (`DECIMATE_PT` in
   `crates/plot/src/plots.rs`). Scatter: half is filling the symbols one by one.
 

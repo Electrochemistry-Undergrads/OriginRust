@@ -74,6 +74,10 @@ pub fn write_xlsx(sheets: &[&Worksheet], path: &Path, opts: &ExcelExportOptions)
     let mut warnings = Vec::new();
     let names = excel_names(sheets, &mut warnings);
     let mut book = XlsxBook::new();
+    // The workbook's default font is the one unformatted cells are written in, so that an import reads them
+    // as unformatted again. 16 pixels is Excel's row for Arial 9; 56 is the narrowest column it offers.
+    let base = Format::new().set_font_name("Arial").set_font_size(9);
+    book.set_default_format(&base, 16, 56).map_err(|e| fail(e.to_string()))?;
     for (sheet, name) in sheets.iter().zip(&names) {
         let target = book.add_worksheet();
         target.set_name(name).map_err(|e| fail(e.to_string()))?;
@@ -212,8 +216,8 @@ fn write_sheet(
     let mut notes = Notes::default();
     for (c, col) in cols.iter().enumerate() {
         let (format, width) = column_format(col);
-        if let Some(w) = width {
-            target.set_column_width(c as u16, w).map_err(err)?;
+        if let Some(w) = col.width.map(f64::from).or(width) {
+            target.set_column_width(c as u16, w.min(255.0)).map_err(err)?;
         }
         write_column(target, col, c as u16, top, format.as_ref(), &formats, &mut notes).map_err(err)?;
         for range in formats.blank_ranges(col.id) {
@@ -226,6 +230,11 @@ fn write_sheet(
                         .map_err(err)?;
                 }
             }
+        }
+    }
+    for r in 0..rows {
+        if let Some(pixels) = sheet.row_sizes.height(r) {
+            target.set_row_height_pixels(top + r as u32, u32::from(pixels.get())).map_err(err)?;
         }
     }
     let leading = (0..rows).take_while(|&r| row_is_blank(cols, r)).count();

@@ -478,7 +478,7 @@ fn duplicating_a_sheet_and_deleting_columns_keep_the_formats_on_the_right_column
     let b = project(&h).workbook(book).unwrap();
     let (orig, copy) = (&b.sheets[0], &b.sheets[1]);
     assert_eq!(copy.cell_formats.len(), orig.cell_formats.len());
-    for r in &copy.cell_formats {
+    for r in copy.cell_formats.iter() {
         for id in r.target.columns() {
             assert!(copy.column_index(*id).is_some() && orig.column_index(*id).is_none(), "the copy's own column");
         }

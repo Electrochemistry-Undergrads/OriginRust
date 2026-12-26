@@ -15,8 +15,8 @@ fn a_matrix_is_made_shown_and_a_typed_cell_is_one_undo_step() {
     let sheet = |h: &Harness<'static, ArgosApp>| project(h).matrix_sheet(id, 0).unwrap().clone();
     assert_eq!((sheet(&h).rows, sheet(&h).cols), (32, 32), "Origin's default size");
     settle(&mut h);
-    // The grid shows the column numbers and the missing values.
-    assert!(has_label(&h, "32") && has_label(&h, "--"), "column numbers and empty cells are drawn");
+    // The grid shows the column numbers and the missing values (only those in view are laid out).
+    assert!(has_label(&h, "3") && has_label(&h, "--"), "column numbers and empty cells are drawn");
     // A double click on the first cell edits it; Enter writes it.
     let cell = h.get_all_by_label("--").next().expect("a cell").rect().center();
     double_click_at(&mut h, cell);

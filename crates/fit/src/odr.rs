@@ -51,7 +51,10 @@ pub fn fit_odr(
         // There may be several minima, and the lowest one found wins. Other starts: the fit without x errors, and both
         // with every point held to the part of the curve next to it, so that no point changes sides early on.
         plain.max_iterations = opts.max_iterations;
-        let mut ordinary = Fitter::new(func, x, &y_used, &plain)?;
+        // From the same starting values, so that they are not searched twice.
+        let mut same = func.clone();
+        same.params.iter_mut().zip(&base.p).for_each(|(s, v)| s.initial = *v);
+        let mut ordinary = Fitter::new(&same, x, &y_used, &plain)?;
         for _ in 0..opts.max_iterations {
             if ordinary.step().converged {
                 break;
@@ -73,7 +76,7 @@ pub fn fit_odr(
     out.cost = best.cost;
     out.iterations = best.iterations;
     out.converged = best.converged;
-    let mut report = out.report(&jac, inverse, noise);
+    let mut report = out.report(&jac, inverse, noise, None);
     report.model = format!("{} (ODR)", report.model);
     report.damping = None; // ODR's iteration starts afresh every time
     Ok(report)

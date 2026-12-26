@@ -94,12 +94,6 @@ fn percent(v: f64, max: f64) -> f64 {
 }
 
 impl ViolinData {
-    /// The violin of `values` with the default settings.
-    #[cfg(test)]
-    pub fn new(values: &[f64]) -> ViolinData {
-        ViolinData::of(values, &ViolinStyle::default())
-    }
-
     /// The curve of `values`, its widest part [`VIOLIN_WIDTH`] times "Scale to Maximum";
     /// [`scale_layer`] then applies the "Scale" mode.
     fn of(values: &[f64], style: &ViolinStyle) -> ViolinData {

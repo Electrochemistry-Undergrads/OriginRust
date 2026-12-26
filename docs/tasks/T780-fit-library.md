@@ -78,6 +78,7 @@ NoncompetitivePartial and NoncompetitivePartial2, NormalCDF, PearsonIV, ThermDen
   that trade off on one curve; 2 need a constant (ChemDena, ThermDena); ExpGrow3Dec2 is the last. Their Vmax and Km start at 1.
   A guess needs the typed value passed into the starting values (`init_for` takes only the data), and then held-value cases
   as in `library_fits.rs`.
+- Square waves: the middle level that splits the two phases is (min + max) / 2 of the data, so one outlier at an extreme can move the split, and the zoomed grid then starts from the wrong phases. Not seen in the 80 random waves of the test.
 - ExpGrow3Dec2: six time constants on one curve. Its decay part could start from the two-decay guess; the growth part is
   not written.
 - TwoSiteTotal: its case was badly chosen (K1 = 2 and K2 = 1 cannot be told apart; scipy's minimum lay in a flat valley with K1 above 20). The case now has K1 = 0.3, K2 = 3, X from 0 to 15, Bmax 1 and 1.5 and NS 0.05; its reference is from scipy (`tools/start-values-ref.py`). With nearly equal constants the parameters depend on each other and the fit can stop about 1 % above the smallest sum of squares, from the true values too, so the start is not the cause.

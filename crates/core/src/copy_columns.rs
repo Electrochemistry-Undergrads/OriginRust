@@ -20,6 +20,7 @@ use crate::ids::{ColumnId, WindowId};
 use crate::project::{Project, ProjectError};
 use crate::worksheet::Worksheet;
 use std::collections::HashMap;
+use std::sync::Arc;
 
 /// Where Copy Columns to puts the copies.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -324,9 +325,11 @@ impl Project {
     }
 
     /// Fills every live mirror with its source's values (T639): a project file stores a mirror's values once,
-    /// in its source, and reading it calls this. Mirrors of mirrors settle over a few passes. Returns whether any
-    /// column changed.
+    /// in its source, and reading it calls this. A number in a masked row of the source is missing in the mirror,
+    /// as its formula reads it (T821). Mirrors of mirrors settle over a few passes. Returns whether any column changed.
     pub fn refill_mirrors(&mut self) -> bool {
+        // Loading calls this before the document gives the columns the project's masking switch.
+        self.apply_mask_switch();
         let mut changed = false;
         for _ in 0..8 {
             let jobs: Vec<(ColumnId, ColumnId)> = self
@@ -336,7 +339,7 @@ impl Project {
                 .collect();
             let mut pass = false;
             for (mirror, source) in jobs {
-                let Some(data) = self.column(source).map(|c| c.data.clone()) else { continue };
+                let Some(data) = self.column(source).map(mirrored_data) else { continue };
                 if let Some(c) = self.column_mut(mirror)
                     && c.data != data
                 {
@@ -361,6 +364,23 @@ impl Project {
             .filter(|&m| self.mirror_source(m) == Some(id))
             .collect()
     }
+}
+
+/// The values a mirror of `source` holds: its cells, the numbers in masked rows missing and the texts as they are.
+fn mirrored_data(source: &Column) -> ColumnData {
+    let mut data = source.data.clone();
+    let masked: Vec<usize> = source.masked_in_data().collect();
+    if !masked.is_empty()
+        && let ColumnData::Numeric(numbers) | ColumnData::Mixed { numbers, .. } = &mut data
+    {
+        let numbers = Arc::make_mut(numbers);
+        for row in masked {
+            if let Some(x) = numbers.get_mut(row) {
+                *x = f64::NAN;
+            }
+        }
+    }
+    data
 }
 
 /// Whether `formula` is a mirror's whole-column reference `["Book"]"Sheet"!col(A)`.

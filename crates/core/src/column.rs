@@ -428,6 +428,12 @@ impl Column {
         (!self.mask_disabled && !self.mask.is_empty()).then_some(&self.mask)
     }
 
+    /// The rows of the data that read as missing because they are masked. A mask below the data, and one that is
+    /// switched off, changes no value.
+    pub(crate) fn masked_in_data(&self) -> impl Iterator<Item = usize> + '_ {
+        self.active_mask().into_iter().flat_map(|m| m.range(..self.len())).copied()
+    }
+
     /// Puts the rows in the order `order` (new row i takes old row `order[i]`), data and mask
     /// together. `rows` is the length of the sheet the order was made for.
     pub fn reorder_rows(&mut self, order: &[usize], rows: usize) {

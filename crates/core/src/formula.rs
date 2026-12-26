@@ -1007,8 +1007,7 @@ impl Project {
                             old.get(&c.id).is_none_or(|o| {
                                 o.data != c.data
                                     // A formula reads a masked cell as missing, so the mask is part of the value.
-                                    || o.mask != c.mask
-                                    || o.mask_disabled != c.mask_disabled
+                                    || o.masked_in_data().ne(c.masked_in_data())
                                     || o.short_name != c.short_name
                                     || o.long_name != c.long_name
                                     || o.units != c.units

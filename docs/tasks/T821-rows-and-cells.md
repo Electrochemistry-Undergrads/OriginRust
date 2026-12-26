@@ -14,6 +14,8 @@ older faults of worksheet rows and cells, found by the review of the linked cell
 - In a Text & Numeric column a linked number written as text counts as that number (`5`, `2.50`), whatever the column's
   format, also one with an exponent (`1E15`, `1e5`); a text that looks like a code (`007`, `nan`) stays the same text.
   Turning such a column into a Numeric one reads its texts as numbers, as for a Text column.
+- Masking or unmasking a cell and Disable Masking reach calculated columns, mirrors and analyses at once, only where
+  a cell of the data changes between a value and missing. A saved mirror of a masked source opens with the same values.
 - Sorting or filtering a mirror away from its source is refused with a message that names the source sheet; so is sorting
   by a calculated column whose rows would stay.
 

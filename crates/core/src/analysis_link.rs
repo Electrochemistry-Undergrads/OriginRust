@@ -407,8 +407,7 @@ impl Project {
                 for c in &s.columns {
                     if before.locate(c.id).is_some_and(|(_, old_sheet, old)| {
                         old.data != c.data
-                            || old.mask != c.mask
-                            || old.mask_disabled != c.mask_disabled
+                            || old.masked_in_data().ne(c.masked_in_data())
                             || (old_sheet.view.ignore_hidden_rows != s.view.ignore_hidden_rows
                                 && (old_sheet.ignores_any_rows() || s.ignores_any_rows()))
                     }) {
@@ -508,6 +507,23 @@ mod tests {
         assert_eq!(p.numeric(out).unwrap(), vec![9.0; 20].as_slice(), "same column, new values");
         assert_eq!(p.workbook(book).unwrap().sheets[0].columns.len(), 3, "no column was added");
         assert_eq!(p.column(out).unwrap().analysis.unwrap().state, FormulaState::Current);
+    }
+
+    #[test]
+    fn a_mask_or_switch_that_hides_no_value_leaves_a_manual_link_current() {
+        let (mut p, _x, y, _book) = setup();
+        let report = p.analyze_linked(&smooth_request(y), &OutputTarget::NextToInput, RecalcMode::Manual).unwrap();
+        let out = report.new_columns[0];
+        let state = |p: &Project| p.column(out).unwrap().analysis.unwrap().state;
+        let before = p.clone();
+        p.set_masking_disabled(true);
+        p.column_mut(y).unwrap().mask.insert(40);
+        p.update_analysis_links(&before);
+        assert_eq!(state(&p), FormulaState::Current);
+        p.set_masking_disabled(false);
+        p.column_mut(y).unwrap().mask.insert(3);
+        p.update_analysis_links(&before);
+        assert_eq!(state(&p), FormulaState::Pending);
     }
 
     #[test]

@@ -22,6 +22,8 @@ impl Project {
     /// [`crate::Document`] does it for every edit; a program that changes a project without a document calls it
     /// itself. Returns how many cell links ended because their source is gone.
     pub fn follow_edit(&mut self, before: &Project) -> usize {
+        // Columns the edit added take the project's masking switch before anything reads them.
+        self.apply_mask_switch();
         // Mirrors (T615) follow renames and new columns of their sources.
         self.sync_mirrors();
         let moves = self.take_row_moves();

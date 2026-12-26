@@ -1250,6 +1250,45 @@ mod tests {
     }
 
     #[test]
+    fn a_mirror_of_a_masked_source_opens_with_the_values_it_was_saved_with() {
+        // T821: the masked number is missing in the mirror and its mirror, the text of a masked cell stays.
+        let dir = TempDir::new("mirror-masked");
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let data = ColumnData::mixed(vec![1.0, 900.0, f64::NAN, 3.0], [(2, "n/a".to_owned())].into());
+        let src = p.add_column(b, 0, Designation::Y, data).unwrap();
+        let numbers = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![1.0, 900.0])).unwrap();
+        let mirror = |p: &mut Project, of| {
+            p.mirror_columns_to(&[of], argos_core::copy_columns::CopyDestination::NewBook, Default::default())
+                .unwrap()
+                .1[0]
+        };
+        let first = mirror(&mut p, src);
+        let second = mirror(&mut p, first);
+        let third = mirror(&mut p, numbers);
+        for off in [false, true] {
+            let mut d = argos_core::Document::new(p.clone());
+            d.apply("Mask", |p| {
+                p.column_mut(src).unwrap().mask.extend([1, 2]);
+                p.column_mut(numbers).unwrap().mask.insert(1);
+                p.set_masking_disabled(off);
+            });
+            let shown = |p: &Project, c| {
+                let c = p.column(c).unwrap();
+                (0..c.len()).map(|r| c.cell_text(r)).collect::<Vec<_>>()
+            };
+            let file = dir.file("m.argos");
+            save(d.project(), &file).unwrap();
+            let back = load(&file).unwrap();
+            for c in [first, second, third] {
+                assert_eq!(shown(&back, c), shown(d.project(), c), "masking disabled: {off}");
+            }
+            assert_eq!(back.numeric(third).unwrap()[1].is_nan(), !off);
+            assert_eq!(shown(&back, second)[2], "n/a");
+        }
+    }
+
+    #[test]
     fn a_book_that_skips_its_data_is_saved_empty_and_read_again_on_open() {
         // T534: the data members are empty in the file; opening the project imports the source again.
         let dir = std::env::temp_dir().join(format!("argos-skip-data-{}", std::process::id()));

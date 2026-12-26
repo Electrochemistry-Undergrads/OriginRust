@@ -627,8 +627,11 @@ scientific form (measured). `DM` and what follows are degrees; `DMM-dd-yyyy` and
 separators in `text()` also where `.n` there turns to the `E` form. `#%` and the other percentages round the decimal
 number (0.285 is 29%), not its binary product with 100. A `2.n` or `L.n` mantissa is at least 1 at the places shown.
 
-The other users of a format: the value label of a straight line, the Rise Time gadget, the stability study
-and Data Manipulation > Reduce by Group take a `D` format for a date. Format Cells shows an imported cell's custom format as `Custom: ...`.
+The other users of a format: the value label of a straight line, the Rise Time gadget, the stability study,
+Data Manipulation > Reduce by Group and Insert Variables take a `D` format for a date, decided by the parsed form, not by
+a `D` in the string: `TDDD:HH` and `THH:mm "Day"` are times (an elapsed time counts days as a duration, as `T12` does).
+Insert Variables takes a custom time format as a time. The labels of an axis with a custom date or time format keep the
+full digits of a Julian day, so `THH:mm:ss.##` shows 15 seconds as `00:00:15.00`. Format Cells shows an imported cell's custom format as `Custom: ...`.
 Excel export writes a date or time format as `yyyy-mm-dd hh:mm:ss` or `[hh]:mm:ss`, `.n`, `.n,`, `#%`, `#.0%`, `S.n`,
 `###` and quoted text as Excel number formats, and the rest as plain numbers; the export names each column.
 

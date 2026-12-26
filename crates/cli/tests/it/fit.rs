@@ -302,6 +302,55 @@ fn linear_fit_with_x_error_takes_the_x_error_column() {
     assert!(err.contains("X-error"), "{err}");
 }
 
+/// The data of T832 (x = 1..8 with the errors of the brief). The numbers are from mpmath (the brief's
+/// table), not from this program: York (with and without the correlation 0.5), FV and Deming.
+#[test]
+fn linear_fit_with_x_error_takes_the_computation_method() {
+    let dir = scratch("xerr-methods");
+    let text = "x,y,sx,sy\n1,2.3,0.1,0.2\n2,3.9,0.2,0.3\n3,6.4,0.15,0.25\n4,7.7,0.3,0.4\n5,10.6,0.25,0.3\n6,11.5,0.2,0.2\n7,14.4,0.1,0.45\n8,15.8,0.35,0.3\n";
+    let path = dir.join("d1.csv");
+    std::fs::write(&path, text).unwrap();
+    let p = path.to_str().unwrap();
+    let york = ["fit", p, "--model", "linearx", "--y", "y", "--xerr", "sx", "--weight", "instrumental", "--yerr", "sy"];
+    let run = |more: &[&str]| argos(&[&york[..], more].concat());
+    let (ok, out, err) = run(&[]);
+    assert!(ok, "{err}");
+    for part in ["0.291932", "1.96002", "0.286031", "0.0685141", "0.69662"] {
+        assert!(out.contains(part), "York {part} missing in {out}");
+    }
+    let (ok, out, err) = run(&["--xy-corr", "0.5"]);
+    assert!(ok, "{err}");
+    for part in ["0.293527", "1.96043", "0.227567", "0.0573621", "1.22188"] {
+        assert!(out.contains(part), "York r=0.5 {part} missing in {out}");
+    }
+    let (ok, out, err) = run(&["--xerr-method", "fv"]);
+    assert!(ok, "{err}");
+    for part in ["0.291932", "1.96002", "0.237969", "0.0566378"] {
+        assert!(out.contains(part), "FV {part} missing in {out}");
+    }
+    // Deming needs no error column: the same numbers as Origin's help example of SDx = SDy = 1.
+    let deming = ["fit", p, "--model", "linearx", "--y", "y", "--xerr-method", "deming"];
+    let (ok, out, err) = argos(&deming);
+    assert!(ok, "{err}");
+    for part in ["0.178705", "1.97695", "0.33044", "0.0654862", "0.036427"] {
+        assert!(out.contains(part), "Deming {part} missing in {out}");
+    }
+    let (ok, out, err) = argos(&[&deming[..], &["--sd-y", "2"]].concat());
+    assert!(ok, "{err}");
+    for part in ["0.196341", "1.97304", "0.329908", "0.0653752", "0.022595"] {
+        assert!(out.contains(part), "Deming SDy=2 {part} missing in {out}");
+    }
+    // What the method does not take is refused.
+    let (ok, _, err) = argos(&[&york[..], &["--xerr-method", "fv", "--xy-corr", "0.5"]].concat());
+    assert!(!ok && err.contains("--xy-corr"), "{err}");
+    let (ok, _, err) = argos(&[&york[..], &["--sd-x", "2", "--xerr-method", "fv"]].concat());
+    assert!(!ok && err.contains("--sd-x"), "{err}");
+    let (ok, _, err) = argos(&["fit", p, "--model", "linear", "--y", "y", "--xerr-method", "deming"]);
+    assert!(!ok && err.contains("--model linearx"), "{err}");
+    let (ok, _, err) = argos(&[&york[..], &["--xerr-method", "newton"]].concat());
+    assert!(!ok && err.contains("york, fv or deming"), "{err}");
+}
+
 #[test]
 fn orthogonal_distance_regression_takes_both_error_columns() {
     let dir = scratch("odr");

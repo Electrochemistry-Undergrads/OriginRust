@@ -1,8 +1,0 @@
-Advice from the lead, based on a careful reading of the code by a senior reviewer. It replaces the search for causes in your job; the rules stay. Rebase first if your folder is old: the lead's branch HEAD is in /home/user/OriginRust (git -C YOURFOLDER fetch /home/user/OriginRust HEAD), only needed when a named file differs.
-CAUSE (sure): the whole argos clap command is rebuilt about 16,000 times, 8.5 ms each.
-1. crates/mcp/src/analysis_tools.rs, bridged(): inside .map(|c| ...) do not call bridge::subcommand again. Use bridge::schema(c, &filter). c is the same unbuilt command.
-2. crates/mcp/src/bridge.rs: add fn cli() -> &'static Command with a OnceLock round Cli::command(). subcommand() walks it by reference and clones only the found command. Keep a second OnceLock for without_delimiters(Cli::command()) and call .clone().try_get_matches_from(..) on it in the two parse functions (always parse on a clone).
-3. crates/mcp/src/schemas.rs: defs() is called twice for each tool call. Build it once (OnceLock<Vec<Def>>), callers borrow. If Def is not Sync, leave this out and say so.
-4. bridged(): keep the list once per process too if that is simple (OnceLock<Vec<Bridged>>, resolve() clones one).
-PROOF: the MCP tools/list and list_analysis_tools output must be byte-identical before and after (a small script that sends the JSON requests to both argos-mcp programs). Do not change the test file at all: the gain must come from the product code.
-Also: compare the error texts of a few wrong calls (unknown tool, missing option, bad number) old against new, not only the lists. No environment variables or computed defaults are in the command, so nothing can be frozen wrongly.

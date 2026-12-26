@@ -159,7 +159,13 @@ fn style_schema() -> Value {
     )
 }
 
-pub fn defs() -> Vec<Def> {
+/// Every tool, built once per process: the callers look tools up on each call.
+pub fn defs() -> &'static [Def] {
+    static DEFS: std::sync::OnceLock<Vec<Def>> = std::sync::OnceLock::new();
+    DEFS.get_or_init(build_defs)
+}
+
+fn build_defs() -> Vec<Def> {
     let n = |d: &str| t("number", d);
     let s = |d: &str| t("string", d);
     let b = |d: &str| t("boolean", d);

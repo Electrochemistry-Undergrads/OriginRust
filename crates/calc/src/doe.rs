@@ -12,7 +12,7 @@
 //! one (aliased). Least squares gives the coefficients; an effect is twice its coefficient. With residual degrees of
 //! freedom the effects get standard errors and t tests; without, Lenth's pseudo standard error `PSE = 1.5 median{|c|
 //! : |c| < 2.5 s0}` (`s0 = 1.5 median |c|`) of the effects and the margin of error `t(0.975, m/3) PSE` mark the active
-//! ones. Checked against numpy in `crates/calc/tests/doe_reference.rs` (made by `tools/doe-ref.py`).
+//! ones. Checked against numpy in `crates/calc/tests/it/doe_reference.rs` (made by `tools/doe-ref.py`).
 //!
 //! **Split-plot designs** (T382): the first `w` factors are hard to change. Each whole plot holds one combination of
 //! them (a full `2^w` design, replicated `r` times) and every combination of the `s` subplot factors. Randomizing

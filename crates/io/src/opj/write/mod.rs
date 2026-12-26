@@ -32,6 +32,7 @@ use crate::error::IoError;
 use argos_core::Project;
 use argos_core::column::{Column, ColumnData, Designation, FormulaState, RecalcMode};
 use argos_core::ids::{ColumnId, WindowId};
+use argos_core::layout_page::LayoutContent;
 use argos_core::project::{Folder, Window};
 use argos_core::worksheet::{Workbook, Worksheet};
 use layout::{ColumnSpec, DatasetSpec, LayerSpec, WindowSpec, framed};
@@ -211,6 +212,8 @@ struct Notes {
     params_dropped: usize,
     /// Columns with a display format other than General that is not stored.
     formats_dropped: usize,
+    /// Text & Numeric columns whose display is written but was never read back by Origin (T825).
+    formats_unchecked: usize,
     /// Hidden columns and columns with their own width: the file written here holds neither.
     hidden_dropped: usize,
     /// Columns with a sampling interval (Set Sampling Interval), which the file written here does
@@ -355,8 +358,14 @@ impl Writer {
             Window::Notes(n) => self.notes_window(n),
             Window::Layout(l) => {
                 // Layout pages are not written yet (the companion file keeps them).
+                let pictures = l.items.iter().filter(|i| matches!(i.content, LayoutContent::Image { .. })).count();
+                let with = match pictures {
+                    0 => String::new(),
+                    1 => " with its picture".to_string(),
+                    n => format!(" with its {n} pictures"),
+                };
                 self.notes.graph_notes.push(format!(
-                    "layout page '{}' is not written to the Origin project (the writer does not store layout pages yet)",
+                    "layout page '{}'{with} is not written to the Origin project (the writer does not store layout pages yet)",
                     l.name
                 ));
                 Ok(())
@@ -578,6 +587,9 @@ impl Writer {
             // format (8-byte cells, type word ..01) with the display in its column record.
             let display = stored_display(column, roles[i]);
             self.numeric_cells = display.is_some();
+            // T825: a Text & Numeric column keeps its own cells and type word; only the record names the display.
+            let text_display = mixed_display(column);
+            self.notes.formats_unchecked += usize::from(text_display.is_some());
             let (block, used) = self.dataset(
                 &dataset_name,
                 column,
@@ -601,14 +613,15 @@ impl Writer {
                 parent,
                 index: i,
                 width: column.width,
-                display,
+                display: display.or(text_display),
                 object_id: formulas.object_ids[i],
                 sampling: sampling.map(|s| (s.x0, s.inc, parent_of(&roles, i, first_dataset) != 0)),
             };
             records.extend(framed(&layout::column_record(&spec)));
             self.notes.params_dropped += usize::from(!column.params.is_empty());
-            self.notes.formats_dropped +=
-                usize::from(column.format != argos_core::format::NumberFormat::General && display.is_none());
+            self.notes.formats_dropped += usize::from(
+                column.format != argos_core::format::NumberFormat::General && display.or(text_display).is_none(),
+            );
             self.notes.hidden_dropped += usize::from(column.hidden);
             // T303: the interval is written; only its X name and units are not.
             self.notes.sampling_dropped +=
@@ -1033,6 +1046,12 @@ impl Writer {
                 n.formats_dropped
             ));
         }
+        if n.formats_unchecked > 0 {
+            warnings.push(format!(
+                "{} Text & Numeric column(s) have a number format. It is written to the project file, but how Origin shows it has not been checked.",
+                n.formats_unchecked
+            ));
+        }
         if n.scripts_dropped > 0 {
             warnings.push(format!(
                 "{} column formula(s) use Before Formula Scripts, which the project file written here does not hold; Origin keeps the values but its formula misses the script's names.",
@@ -1147,9 +1166,18 @@ fn stored_display(column: &Column, role: Designation) -> Option<(u8, u8)> {
         .filter(|_| matches!(column.data, ColumnData::Numeric(_)))
 }
 
+/// The display that is written for a Text & Numeric column (T825): the same high nibble and digits over
+/// the low nibble 9 of that column format, as the reader takes them (T744). A date, time, month or weekday
+/// display is a column format of its own in Origin: those are not written.
+fn mixed_display(column: &Column) -> Option<(u8, u8)> {
+    let written =
+        matches!(column.data, ColumnData::Mixed { .. }) && crate::opj::date_time_code(column.format).is_none();
+    numeric_display(column.format).filter(|_| written).map(|(value_type, digits)| (value_type | 9, digits))
+}
+
 /// Whether the file loses the display format of `column` when a cell of it gets a text (T820).
 pub fn text_drops_format(column: &Column) -> bool {
-    stored_display(column, column.designation).is_some()
+    stored_display(column, column.designation).is_some() && crate::opj::date_time_code(column.format).is_some()
 }
 
 /// Whether a cell can hold `text`. With a longer one the project is not written as .opj at all.

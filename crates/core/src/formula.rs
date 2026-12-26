@@ -424,22 +424,25 @@ fn fill_with_text(target: &Column, values: &[Value], range: Range<usize>) -> Col
             Value::Num(x) => numbers[r] = *x,
             Value::Text(t) => {
                 numbers[r] = f64::NAN;
-                texts.insert(r, t.clone());
+                // An empty result is a missing value, not an empty cell.
+                if !t.is_empty() {
+                    texts.insert(r, t.clone());
+                }
             }
         }
     }
-    ColumnData::mixed(numbers, texts)
+    ColumnData::mixed_with_blanks(numbers, texts)
 }
 
 /// The column after a fill: a Text & Numeric column stays one and keeps the text cells outside
-/// the filled rows (Origin's Set Column Values leaves the other cells alone); a Numeric column
-/// stays Numeric.
+/// the filled rows (Origin's Set Column Values leaves the other cells alone), empty cells stay empty
+/// (T825); a Numeric column stays Numeric.
 fn filled(target: &Column, values: Vec<f64>, range: Option<Range<usize>>) -> ColumnData {
     let ColumnData::Mixed { texts, .. } = &target.data else {
         return ColumnData::numeric(values);
     };
     let kept = texts.iter().filter(|(r, _)| range.as_ref().is_some_and(|g| !g.contains(*r)));
-    ColumnData::mixed(values, kept.map(|(r, t)| (*r, t.clone())).collect())
+    ColumnData::mixed_with_blanks(values, kept.map(|(r, t)| (*r, t.clone())).collect())
 }
 
 /// Looks for a chain of recalculating columns that leads from the columns `deps` back to
@@ -645,7 +648,7 @@ fn recalc_project(
                         ColumnData::Numeric(v) => data = ColumnData::numeric(v[..range_end].to_vec()),
                         ColumnData::Mixed { numbers, texts } => {
                             let texts = texts.iter().filter(|(r, _)| **r < range_end).map(|(r, t)| (*r, t.clone()));
-                            data = ColumnData::mixed(numbers[..range_end].to_vec(), texts.collect());
+                            data = ColumnData::mixed_with_blanks(numbers[..range_end].to_vec(), texts.collect());
                         }
                         ColumnData::Text(_) => {}
                     }
@@ -1238,6 +1241,19 @@ mod tests {
         let v = p.numeric(b).unwrap();
         assert_eq!((v.len(), v[5]), (6, 7.0));
         assert!(v[3].is_nan() && v[4].is_nan());
+    }
+
+    #[test]
+    fn a_fill_of_some_rows_keeps_the_empty_cells_of_the_others() {
+        // T825: with a number result and with a text result.
+        for (formula, filled) in [("col(A)*10", "40"), ("\"x\"", "x")] {
+            let (mut p, _, b, _) = sample();
+            p.column_mut(b).unwrap().data =
+                ColumnData::mixed_with_blanks(vec![1.0, f64::NAN, f64::NAN, 4.0], [(1, String::new())].into());
+            p.set_column_values(b, formula, Some(3..4)).unwrap();
+            let c = p.column(b).unwrap();
+            assert_eq!([0, 1, 2, 3].map(|r| c.cell_text(r)), ["1", "", "--", filled], "{formula}");
+        }
     }
 
     #[test]

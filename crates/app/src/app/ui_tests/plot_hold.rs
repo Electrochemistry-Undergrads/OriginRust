@@ -292,6 +292,7 @@ fn layout_pages_cell_graphs_and_graph_sheets_follow_while_the_window_waits() {
             y: 0.1,
             w: 0.8,
             h: 0.8,
+            holder: false,
         });
         layout = Some(id);
     });

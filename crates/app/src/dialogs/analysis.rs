@@ -4695,7 +4695,7 @@ impl AnalysisDialog {
         let a = x.iter().position(|v| v.is_finite())?;
         let b = x.iter().rposition(|v| v.is_finite())?;
         let step = (x[b] - x[a]) / (b.checked_sub(a).filter(|n| *n > 0)? as f64);
-        (step.is_finite() && step > 0.0).then(|| 1.0 / step).or(Some(1.0))
+        (step.is_finite() && step > 0.0).then_some(1.0 / step).or(Some(1.0))
     }
 
     /// The range of the input in Origin's text form: `[Book1]Sheet1!(A"t",B"up")`.

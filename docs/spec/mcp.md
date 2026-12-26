@@ -500,7 +500,7 @@ printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocol
 `tools/call` chain import, plot, analyze, fit, export, save on synthetic files (`gen_chi.js` or the
 fixtures). It compares the numbers with `argos-ops` called directly, which the CLI also calls. Unit
 tests cover the root check (`..`, links, companion and backup paths), paging of `read_columns`, and
-that every tool's schema accepts its documented example. `tests/analyze_bridge.rs` enumerates the subcommands of `argos analyze` from clap and checks that each is reachable by name through `analyze` and survives empty options, and compares the numbers of ten bridged tools with the CLI code run in-process. `tests/hardening.rs` covers links inside a root that point outside, shared long names and notifications. The tests of phase 2 are listed in section 11.15.
+that every tool's schema accepts its documented example. `tests/it/analyze_bridge.rs` enumerates the subcommands of `argos analyze` from clap and checks that each is reachable by name through `analyze` and survives empty options, and compares the numbers of ten bridged tools with the CLI code run in-process. `tests/hardening.rs` covers links inside a root that point outside, shared long names and notifications. The tests of phase 2 are listed in section 11.15.
 
 Phase 2 also changes the headless server (section 11.10): it runs its project in a `Document`, so a
 formula column follows `set_column_values`, `fit` is atomic (a failed plot write undoes the fit), and

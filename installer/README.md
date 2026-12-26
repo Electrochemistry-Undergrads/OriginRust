@@ -10,7 +10,7 @@ installed copy. No release has to be made, and no GitHub Actions minutes are use
 
 ## Install
 
-You need a GitHub account that can open the repository (it is private), an internet connection and about
+You need an internet connection (no GitHub account: the repository is public) and about
 5 GB of free disk space. The first install takes 10 to 40 minutes, depending on what the computer is
 missing. Later updates take a few minutes and run in the background.
 

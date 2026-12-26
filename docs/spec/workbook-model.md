@@ -294,7 +294,7 @@ Argos's rules (the `RecalcMode` and `FormulaState` of a column; `Project::set_co
 7. Setting a formula that would close a loop through other recalculating columns is refused with a message naming the chain (`B -> C -> B`) and changes nothing. A formula that reads its own column runs once and the column becomes mode None, as in Origin. A loop that arrives some other way (a project file edited by hand) marks the columns in it Broken.
 8. Cells of an Auto or Manual column are locked against hand edits in the app; the model itself does not forbid writing the data (analysis may), and such a write is overwritten at the next recalculation of that column.
 9. The worksheet header shows a small word for these columns: `auto` or `manual` (green) when current, `pending` (yellow), `broken` (red). Origin draws a lock icon in those colours; the words are a stand-in until the Origin-style grid exists. The Set Column Values window has a Recalculate choice (None, Auto, Manual; it opens on Manual for a column without a recalculating formula, as Origin does) and the column menu has Recalculate.
-10. Speed: a cell edit with two chained Auto columns of 1,000,000 rows each took about 0.13 seconds in a debug build (including the undo bookkeeping), measured in `crates/core/tests/recalc.rs`.
+10. Speed: a cell edit with two chained Auto columns of 1,000,000 rows each took about 0.13 seconds in a debug build (including the undo bookkeeping), measured in `crates/core/tests/it/recalc.rs`.
 
 Cross-sheet links and cycle checks, positional rebinding, removed sources, Undo/Redo and native/companion persistence have dedicated `cross_sheet_formulas` regressions. `.opj` recalculation records remain limited to same-sheet inputs; cross-sheet Auto/Manual mode survives in the companion, with the existing omission warning.
 
@@ -519,6 +519,14 @@ describes full-precision worksheet-to-worksheet copying even when external text 
 digits. The current
 [copying reference](https://docs.originlab.com/origin-help/copypaste-wks-data/)
 describes a newer label-selection default, which is not substituted for the measured 2016 result.
+
+**Empty cells of a Text & Numeric column (T825, Argos's choice; what Origin puts on the clipboard for them is not
+measured).** A cell that the sheet shows blank is copied as an empty field, with and without full precision, internally
+and for other programs; a missing number stays `--`. An empty (or blank) field pasted into a Text & Numeric column, new
+or holding numbers, gives an empty cell, and `--` a missing number. In the lossless text an empty cell copied from a
+single column is a quoted empty field, so that the paste does not lose it. A fill (the Fill commands, or Set Column Values on other
+rows) that leaves such a cell alone keeps it empty. Text export is not changed: it follows the measured Export ASCII rule, where a missing or empty cell inside a
+column is `--` unless "Missing values as --" is off (import-ascii.md); Excel export and printing leave the cell blank.
 
 ### 13.4b Windows worksheet clipboard formats (T07)
 
@@ -850,8 +858,8 @@ did not try it either. They give only the usual height of a row: 16 px in the wi
   let go, in one undo step ("Row height"). Escape, an undo or redo meanwhile, or another sheet in its place ends the
   drag without a change; other edits, such as a data file that is read again, do not. The editor of a cell stays open
   with its text and the keyboard, also when the drag or the wheel takes its row out of view; typing then brings the
-  row back, and the text is stored by whatever would have stored it in view. The wheel scrolls during a drag, as far
-  as the sheet goes. A release at the old
+  cell back (also after a sideways scroll, and while rows or columns are selected, T825), and the text is stored by
+  whatever would have stored it in view. The wheel scrolls during a drag, as far as the sheet goes. A release at the old
   height is no step, and neither is a press that never moves.
 - **Several rows.** When the row is one of several selected whole rows, or the whole sheet is selected, all of them get
   the height beside the pointer, from the border of any of them, not only the last one's, and also when the dragged row
@@ -1058,7 +1066,7 @@ Name) and `colshowx` (Clear Sampling Interval, default off). Measured from LabTa
 ## 13e. Swap Columns and Paste Transpose (T86, 2026-11-16)
 
 - **Swap Columns...** (the column header's menu) is Origin 2016's `colswap`, measured from LabTalk
-  (`re-workspace/scratch/t86/w1`, local only; `crates/core/tests/swap_transpose.rs`): with exactly two
+  (`re-workspace/scratch/t86/w1`, local only; `crates/core/tests/it/swap_transpose.rs`): with exactly two
   columns selected they exchange places, each taking everything of its own along (B and D of A..E give A,
   D, C, B, E; D keeps its long name, units, Y-error designation and width, B its width of 12). With one or
   three columns selected `colswap` fails and nothing changes; Argos says "Select exactly two columns to
@@ -1662,9 +1670,9 @@ file:
 
 - A cell holds at most 252 bytes of text in Windows-1252. With a longer one, for example a long comment, saving leaves
   the .opj as it is and writes the project only to the companion `.opj.argos`. The save says so too.
-- Argos writes a number, date or time format to the .opj only for an X or Y column of numbers alone. When such a column
-  gets a text, Origin shows its other numbers without the format, a date as its day number. The companion keeps the
-  format, and the save warns. Writing the format for Text & Numeric columns is a task of its own.
+- Argos writes a date, time, month or weekday format to the .opj only for an X or Y column of numbers alone. When such a
+  column gets a text, Origin shows its other numbers without the format, a date as its day number. The companion keeps
+  the format, and the save warns. A numeric display is written for a column with text too (opj-format.md 13.4).
 
 Project Path and File Path write a folder of this computer into the data, which goes along when the project is given to
 others.
@@ -2419,7 +2427,9 @@ Formula Bar. Origin 2016 has neither.
   formula of the project is worked out again; formulas that read formula cells settle however many there are in a row,
   and one that reads itself, also through others, leaves its cell as it is (T821, 13j0). `now()` and `rnd()` have one
   value in an edit, and each cell has random numbers of its own, so `=rnd()` in two cells or filled down gives different
-  ones (Argos's choice). A formula that fails leaves its cell empty.
+  ones (Argos's choice). A formula without a result leaves its cell
+  without a value: a missing number, copied as `--` and shown as `--` where the sheet shows missing values ("Missing
+  display (T59)"), also in a cell that was empty before, for example a pasted one (T825).
 - **Writing over (T821, Argos's choice, not measured):** whatever writes into a formula cell ends its formula and stays,
   also where it is the value the cell shows already: typing, Paste, Paste Link, Cut, Clear, Fill, Fill with row or random
   numbers and patterns, Flash Fill, Replace, Set Column Values, Clear Worksheet, Copy Columns to (with Copy Data off it
@@ -2569,3 +2579,11 @@ Empty cell and "missing" (NaN) should be distinct states, both displayed as blan
 - Units that bring their own brackets (`[g]`, `(g)`) get no second pair in an axis title.
 - The shown label rows, the active sheet, the looks of cell ranges and custom number formats of columns made by formulas come from the file like those of
   any other column (opj-format.md 14.7).
+
+## What goes with a project when another one is opened (T824, T825)
+
+New, Open, a sample project and Recover start with the Project Explorer at the root with nothing highlighted and an
+empty search box and nothing selected in the Object Manager. OriginLab documents that the Results Log is saved with the
+project; Argos saves it in no project file, and its reports stay until they are cleared or Argos is closed (saving it
+with the project, and then emptying it for the next one, is open). The Messages Log is the program's and stays. The
+explorer's sort order and its Subfolders tick stay (Argos's choice; Origin's behaviour is not measured).

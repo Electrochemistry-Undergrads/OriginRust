@@ -121,6 +121,7 @@ pub fn load(dir: &Path, entry: &str) -> Result<Themed> {
         read.excel_shared = Some(shared);
         read.hidden_sheets = false;
         read.skip_hidden_sheets = !x.options.include_hidden;
+        read.no_cell_formats = !x.options.cell_formats;
         read.excel_no_flag = no_flag(
             x.options.first_column_x,
             x.options.param_name_from_first_cell,
@@ -285,6 +286,7 @@ pub fn merge(themed: &ReadSettings, flags: &ReadSettings, explicit: &dyn Fn(&str
         keep_leading_zeros,
         comments_to,
         sheets,
+        no_cell_formats,
         pages,
     );
     if ["delimiter", "delimiter_chars", "combine_delimiters", "fixed_width"].iter().any(|id| explicit(id)) {

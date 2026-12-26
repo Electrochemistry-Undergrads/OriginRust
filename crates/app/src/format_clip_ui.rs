@@ -170,7 +170,7 @@ pub(crate) fn legend_top_left(project: &Project, graph: WindowId, layer: usize) 
     let scene = argos_plot::graph_scene(project, graph).ok()?;
     let mut objects = scene.layers.iter().flat_map(|l| &l.objects);
     let b = objects.find(|o| o.kind == ObjectKind::Legend && o.layer == layer)?.bounds;
-    (frame.w > 0.0 && frame.h > 0.0).then(|| ((b.x - frame.x) / frame.w, (b.y - frame.y) / frame.h))
+    (frame.w > 0.0 && frame.h > 0.0).then_some(((b.x - frame.x) / frame.w, (b.y - frame.y) / frame.h))
 }
 
 /// Paste Format To onto one legend (T179).

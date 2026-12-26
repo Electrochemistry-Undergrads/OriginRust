@@ -45,4 +45,4 @@ The import's header fact is the list of waves read.
 
 - `crates/io/src/igor.rs`: a wave as Origin read it, integer types and big-endian, a version 2 wave, a packed
   experiment with a 2-D wave left out, waves that are not read.
-- `crates/cli/tests/import_igor.rs`: `argos import` of a version 5 wave.
+- `crates/cli/tests/it/import_igor.rs`: `argos import` of a version 5 wave.

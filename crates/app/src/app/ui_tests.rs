@@ -34,6 +34,7 @@ mod descriptive_statistics;
 mod distribution_look;
 mod duplicate_entries;
 mod excel;
+mod excel_formats;
 mod export_themes;
 #[cfg(target_os = "linux")]
 mod file_dialog;
@@ -61,6 +62,7 @@ mod layer_mouse;
 mod layer_visibility;
 mod layers;
 mod layout_page;
+mod layout_paste;
 mod legend_position;
 mod legend_title;
 mod live;

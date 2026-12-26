@@ -103,6 +103,18 @@ fn plain_number(t: &str) -> Option<f64> {
     t.parse::<f64>().ok().filter(|x| x.is_finite())
 }
 
+/// [`write`] for the result of a cell formula. A result that is no value shows "--", also in a cell that shows
+/// nothing so far: an empty one of a Text & Numeric column (a pasted formula starts so) or one past the column's end.
+pub(crate) fn write_result(c: &mut Column, row: usize, value: &Value) -> bool {
+    let missing = matches!(value, Value::Number(x) if x.is_nan());
+    if missing && !matches!(c.data, ColumnData::Text(_)) && c.cell_text(row).is_empty() {
+        write_value(c, row, value);
+        // Still nothing to see: no change, or the passes would never settle.
+        return !c.cell_text(row).is_empty();
+    }
+    write(c, row, value)
+}
+
 fn write_value(c: &mut Column, row: usize, value: &Value) {
     match (&mut c.data, value) {
         (ColumnData::Numeric(v), Value::Number(x)) => {
@@ -327,9 +339,11 @@ impl Project {
         if of.is_empty() {
             return changed;
         }
+        let formulas: CellSet = self.sheets().flat_map(|s| &s.cell_formulas).map(|f| (f.column, f.row)).collect();
         for c in self.sheets_mut().flat_map(|s| &mut s.columns) {
             for (row, value) in of.remove(&c.id).unwrap_or_default() {
-                if write(c, row, &value) {
+                let put = if formulas.contains(&(c.id, row)) { write_result } else { write };
+                if put(c, row, &value) {
                     changed.insert((c.id, row));
                 }
             }

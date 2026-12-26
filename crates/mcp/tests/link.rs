@@ -739,6 +739,9 @@ fn a_cancelled_call_that_waited_behind_another_never_runs() {
     }
     who.send(json!({"jsonrpc": "2.0", "id": 4, "method": "ping"}));
     who.reply(4);
+    // The ping shows that the proxy has read the cancels, not that the app has: its link thread takes the
+    // cancel of call 2 off the socket in its own time, and a job started before that rightly runs.
+    eventually("the app to cancel call 2", || a.exec.held_queued() == 0);
     a.exec.pause(false);
     // Another call goes through, which shows that the queue behind the cancelled ones is free.
     assert_eq!(who.call(5, "list_contents", json!({}))["isError"], false);
@@ -818,9 +821,11 @@ fn turning_the_link_off_with_clients_connected_is_prompt_and_leaves_no_files() {
         let who = a.assistant();
         who.init();
         // A call is queued, a second client is connected and never reads, a third has not said hello.
+        // The call has to have reached the app before the link is turned off: one that the proxy had not yet
+        // written is rightly answered "no Argos is listening".
         a.exec.hold();
         who.request(2, "list_contents", json!({}));
-        eventually("call 2 to wait in Argos", || a.exec.held_queued() == 1);
+        eventually("the queued call", || a.exec.held_queued() == 1);
         let idle = raw(&dir, vec![]).unwrap();
         let info = discovery::probe(&dir, Duration::from_secs(1)).unwrap();
         let _half = Stream::connect(&info.endpoint).unwrap();

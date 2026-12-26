@@ -39,7 +39,7 @@
 //! deleted rows, its column and sheet renames and deleted columns (`#REF!`), and the book's own rename, as references
 //! inside a book follow its edits.
 
-use crate::cell_links::{CellSet, Value, write};
+use crate::cell_links::{CellSet, Value, write_result};
 use crate::column::ColumnData;
 use crate::formula::SheetHost;
 use crate::ids::{ColumnId, WindowId};
@@ -1282,7 +1282,7 @@ impl Project {
                 let value = expr.as_ref().and_then(|e| self.evaluate_cell((*column, *row), e, moment));
                 let value = value.unwrap_or(Value::Number(f64::NAN));
                 if let Some(c) = self.column_mut(*column)
-                    && write(c, *row, &value)
+                    && write_result(c, *row, &value)
                 {
                     settled = false;
                     changed.insert((*column, *row));
@@ -1450,6 +1450,29 @@ mod tests {
         p.paste_text(b, 0, 0, 0, "4\t=A1+1").unwrap();
         assert_eq!(texts(&p, c)[0], "5");
         assert_eq!(p.column(a).unwrap().numeric().unwrap()[0], 4.0);
+    }
+
+    #[test]
+    fn a_formula_without_a_result_shows_two_dashes_also_in_an_empty_cell() {
+        // T825: a pasted formula starts as an empty cell, which shows nothing.
+        let shown = |p: &Project, c: ColumnId| -> Vec<String> {
+            let c = p.column(c).unwrap();
+            (0..c.len()).map(|r| c.cell_text(r)).collect()
+        };
+        for data in [ColumnData::default(), ColumnData::mixed_numbers(Vec::new()), ColumnData::numeric(Vec::new())] {
+            let mut p = Project::new();
+            let b = p.add_workbook("");
+            let c = p.add_column(b, 0, Designation::Y, data).unwrap();
+            p.paste_text(b, 0, 0, 0, "=1/0\n=2+3\n=0/0\n5\n=1/0").unwrap();
+            assert_eq!(shown(&p, c), ["--", "5", "--", "5", "--"]);
+            assert!(!p.refresh_cell_formulas(), "nothing left to write");
+            // Typed into an empty cell and past the end.
+            p.column_mut(c).unwrap().set_empty_cell(1);
+            p.set_cell_formula(c, 1, "1/0").unwrap();
+            p.set_cell_formula(c, 6, "1/0").unwrap();
+            let got = shown(&p, c);
+            assert_eq!((got[1].as_str(), got[6].as_str()), ("--", "--"));
+        }
     }
 
     #[test]

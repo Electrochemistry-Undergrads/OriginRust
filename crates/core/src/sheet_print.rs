@@ -6,7 +6,7 @@
 //! See `docs/spec/graphing.md`, section "Printing", for what Origin does and what is Argos's rule.
 
 use crate::cell_text;
-use crate::cellformat::{FormatIndex, HAlign, LabelKind, ResolvedStyle};
+use crate::cellformat::{FormatIndex, HAlign, LabelKind, ResolvedStyle, VAlign};
 use crate::color::Color;
 use crate::column::{Column, DEFAULT_WIDTH, Designation};
 use crate::condformat::CellStyles;
@@ -761,7 +761,7 @@ impl<'a> SheetTable<'a> {
                 let default = if numeric { Align::Right } else { Align::Left };
                 let size = cell_size(&st);
                 // Text with a switch on is clipped to its cell when its type is higher than the row.
-                if st.rich_text || st.wrap || st.float {
+                if st.rich_text || st.wrap || st.float || st.v_align == Some(VAlign::Top) {
                     ops.push(PrintOp::CellText {
                         x: cx,
                         y: top,
@@ -891,6 +891,9 @@ pub struct TextFmt {
     pub family: Option<String>,
     /// `None` is black.
     pub color: Option<Color>,
+    pub strikeout: bool,
+    /// The text stands at the top of its cell instead of centred in it.
+    pub top: bool,
 }
 
 impl TextFmt {
@@ -900,6 +903,8 @@ impl TextFmt {
             underline: st.underline,
             family: st.font.map(str::to_string),
             color: st.text_color,
+            strikeout: st.strikeout,
+            top: st.v_align == Some(VAlign::Top),
         }
     }
 }
@@ -1380,6 +1385,8 @@ mod tests {
             read_only: None,
             ellipsis: None,
             number: None,
+            strikeout: None,
+            v_align: None,
         }
     }
 

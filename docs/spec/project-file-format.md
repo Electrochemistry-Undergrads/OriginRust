@@ -90,7 +90,7 @@ cuts the members, in order, into runs of about the same size, deflates each run 
 most 8, one per processor) into an archive in memory, and copies the compressed members into the file
 in the same order. The file is the same as one written member by member: the same members, order,
 compression and contents. On 8 books of 32 columns of 50 000 rows (24 numeric, 4 text, 4 Text &
-Numeric; a 76 MB file, `crates/io/tests/save_speed.rs`) a save went from 4.6 s to 1.15 s on the 8-core
+Numeric; a 76 MB file, `crates/io/tests/it/save_speed.rs`) a save went from 4.6 s to 1.15 s on the 8-core
 test machine; loading takes 0.6 to 0.7 s.
 
 ## Projects without data (T77)

@@ -90,7 +90,7 @@ fn power(a: AnalyzeTool) -> Result<()> {
 
 /// `analyze acceptance`: no data file; the plan and its numbers go to the terminal (T369).
 fn acceptance(a: AnalyzeTool) -> Result<()> {
-    let AnalyzeTool::Acceptance { aql, ltpd, alpha, beta, n, c, lot, export, save } = a else {
+    let AnalyzeTool::Acceptance(tool::Acceptance { aql, ltpd, alpha, beta, n, c, lot, export, save }) = a else {
         unreachable!("called for the acceptance tool only");
     };
     let spec = argos_core::analysis::AcceptanceSpec { aql, ltpd, alpha, beta, plan: n.zip(c), lot };
@@ -112,10 +112,10 @@ fn acceptance(a: AnalyzeTool) -> Result<()> {
 }
 
 pub fn analyze(a: AnalyzeArgs) -> Result<()> {
-    if matches!(a.tool, AnalyzeTool::Power { .. }) {
+    if matches!(a.tool, AnalyzeTool::Power(_)) {
         return power(a.tool);
     }
-    if matches!(a.tool, AnalyzeTool::Acceptance { .. }) {
+    if matches!(a.tool, AnalyzeTool::Acceptance(_)) {
         return acceptance(a.tool);
     }
     let plot = argos_ops::cli_analyze::comparison_plot_request(&a.tool)?;

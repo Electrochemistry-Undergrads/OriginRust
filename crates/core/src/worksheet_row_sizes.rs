@@ -22,7 +22,7 @@ impl RowSizes {
         &self.0
     }
 
-    pub(crate) fn height(&self, row: usize) -> Option<NonZeroU16> {
+    pub fn height(&self, row: usize) -> Option<NonZeroU16> {
         let i = self.0.partition_point(|run| run.rows.end <= row);
         self.0.get(i).filter(|run| run.rows.contains(&row)).map(|run| run.pixels)
     }
@@ -62,6 +62,13 @@ impl RowSizes {
         for run in next.into_iter().chain(old) {
             self.push(run.rows, run.pixels);
         }
+    }
+
+    /// Puts the heights of `top` over these, each `down` rows further down.
+    pub fn overlay(&mut self, top: &RowSizes, down: usize) {
+        let runs: Vec<_> =
+            top.0.iter().map(|run| (run.rows.start + down..run.rows.end + down, Some(run.pixels))).collect();
+        self.set_runs(&runs);
     }
 
     pub(crate) fn insert_rows(&mut self, at: usize, count: usize) {

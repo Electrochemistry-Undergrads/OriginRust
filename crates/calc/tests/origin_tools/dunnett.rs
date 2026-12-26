@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use argos_calc::*;
 use serde_json::Value;
 
-use crate::origin_common::*;
+use super::origin_common::*;
 
 pub fn run(tool: &str, book: &Book, args: &Value) -> Option<Result<Outputs, String>> {
     if tool != "dunnett_lib" {

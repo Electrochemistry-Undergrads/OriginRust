@@ -46,4 +46,4 @@ The `osc_data` blocks (raw oscillation data; the import warns), the other keys, 
 
 - `crates/io/src/ivium.rs`: impedance with NUL bytes; voltammetry with CRLF and the column order of other methods; two
   sets with one title; short sets and bad rows; large row counts, empty sets and other column counts; `osc_data`.
-- `crates/cli/tests/import_ivium.rs`: `argos import` of an `.ids` saved and loaded back; an `.idf` without data sets.
+- `crates/cli/tests/it/import_ivium.rs`: `argos import` of an `.ids` saved and loaded back; an `.idf` without data sets.

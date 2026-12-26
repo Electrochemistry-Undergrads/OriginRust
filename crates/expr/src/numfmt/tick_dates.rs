@@ -21,7 +21,8 @@ impl CustomFormat {
             _ => 1.0,
         };
         let per_day = (DAY / unit).round();
-        ticks.iter().map(|v| format.format((v * per_day).round() / per_day, Rules::Display)).collect()
+        let clean = |v: f64| Some((v * per_day).round() / per_day).filter(|c| c.is_finite()).unwrap_or(v);
+        ticks.iter().map(|v| format.format(clean(*v), Rules::Display)).collect()
     }
 
     /// The format for ticks from `first` to `last`, `step` days apart, when this one cannot tell them apart; `None` when

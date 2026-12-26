@@ -388,4 +388,6 @@ fn ticks_that_a_date_or_time_format_cannot_tell_apart_get_another() {
     let before = f64::from_bits((d + 1.0).to_bits() - 1);
     assert_eq!(labels("Dd HH:mm", &[d, before], 0.5)[1], "7 00:00");
     assert_eq!(labels("Dd", &[d, before], 1.0)[1], "7");
+    // A number too large to round is written as it is.
+    assert_eq!(labels("THH:mm", &[0.0, 1e304], 1e304)[1], "1E304");
 }

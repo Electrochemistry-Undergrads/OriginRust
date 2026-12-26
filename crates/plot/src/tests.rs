@@ -1632,6 +1632,49 @@ fn a_custom_date_column_as_x_gives_its_own_date_labels() {
     // The labels are the column's own format, not the default date pattern.
     assert!(all.iter().any(|t| t == "2026-11-06"), "{all:?}");
     assert!(all.iter().all(|t| !t.contains('/')), "the default pattern is shown: {all:?}");
+    // The format of the drawn axis stays out of the project, and out of a file.
+    use argos_core::graph::TickFormat;
+    let saved = serde_json::to_value(p.graph(g).unwrap()).unwrap();
+    assert_eq!(saved["layers"][0]["x_axis"]["tick_format"]["kind"], "auto");
+    let drawn = TickFormat::Column(FormatCode::new("Dyyyy-MM-dd").unwrap());
+    assert!(serde_json::to_string(&drawn).is_err(), "the drawing-only format cannot be written");
+}
+
+/// On a discrete axis the ticks are the data, so the labels show the time that the values have, whatever their gap.
+#[test]
+fn a_discrete_axis_over_dates_shows_the_time_of_its_values() {
+    use argos_core::datetime::{DatePattern, date_value};
+    use argos_core::format::{FormatCode, NumberFormat};
+    use argos_core::graph::ScaleKind;
+    let d0 = date_value(2026, 11, 1).unwrap();
+    let (m, s) = (1.0 / 1440.0, 1.0 / 86_400.0);
+    // (the first value in days after midnight, the gap, the labels of the first two values)
+    for (start, gap, want) in [
+        (432.0 * m, m, ["07:12", "07:13"]),
+        (432.0 * m + 30.0 * s, m, ["07:12:30", "07:13:30"]),
+        (432.0 * m, 2.0 * m, ["07:12", "07:14"]),
+        (432.0 * m + 30.0 * s, 2.0 * m, ["07:12:30", "07:14:30"]),
+        (432.0 * m + 30.25 * s, 2.0 * m, ["07:12:30", "07:14:30"]),
+        (432.0 * m, 60.0 * m, ["07:12", "08:12"]),
+        (0.0, 1.0, ["2026-11-01", "2026-11-02"]),
+        (0.5, 1.0, ["2026-11-01 12:00", "2026-11-02 12:00"]),
+        (0.5 + 5.0 * s, 1.0, ["2026-11-01 12:00:05", "2026-11-02 12:00:05"]),
+    ] {
+        let x: Vec<f64> = (0..6).map(|i| d0 + start + f64::from(i) * gap).collect();
+        let (mut p, g) = project(Template::Line, x.clone(), vec![(0..6).map(f64::from).collect()]);
+        let axis = &mut p.graph_mut(g).unwrap().layers[0].x_axis;
+        axis.scale = ScaleKind::Discrete;
+        // The limits of the data: no ordinary tick beside the values.
+        (axis.min, axis.max) = (Some(x[0]), Some(x[5]));
+        let xid = p.graph(g).unwrap().layers[0].plots[0].x.unwrap();
+        for format in
+            [NumberFormat::Date(DatePattern::Iso), NumberFormat::Custom(FormatCode::new("Dyyyy-MM-dd").unwrap())]
+        {
+            p.column_mut(xid).unwrap().format = format;
+            let all = texts(&doc(&svg_of(&p, g)));
+            assert_eq!(all[..2], want, "{format:?} from {start} days in steps of {gap}: {all:?}");
+        }
+    }
 }
 
 /// The tick labels of an X column in a custom date or time format are those of the built-in format of the same

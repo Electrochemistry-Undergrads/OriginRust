@@ -62,9 +62,10 @@ Before, only digit codes (`.2`, `*3`, `S.2`, `E*3`) were kept on import and `tex
   and the ticks after an axis break (one helper, `ticks::on_dates`, decides it for every tick set). An X column in a
   custom date format is drawn with that format; where the ticks are closer than it can show (`Dyyyy-MM-dd` over two
   days), the labels follow the rule of a built-in date column and show the time of day, with the date in front when
-  the ticks cover more than one day. The label writer gets the step of the axis, not differences of tick values
-  (a drawing-only `TickFormat::Column`). A format typed for the axis itself stays as typed. Format Cells shows an imported
-  cell's format as `Custom: ...`.
+  the ticks cover more than one day. The label writer gets the step of the axis, not differences of tick values (a
+  drawing-only `TickFormat::Column`). A discrete axis over dates, whose ticks are the data, shows the time that the
+  values have; this also changes a built-in label (daily points at noon read `2026-11-01 12:00`, before `2026-11-01`).
+  A format typed for the axis itself stays as typed. Format Cells shows an imported cell's format as `Custom: ...`.
 - Excel export writes dates and the simple forms as Excel number formats and names the columns it cannot write so.
 - The project stores the string. An `.opju` column keeps its custom format; an unreadable one gives General and a
   warning. An older Argos build cannot open a project that uses a custom format.

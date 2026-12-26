@@ -749,7 +749,7 @@ impl MultiOptions {
                     ui.horizontal(|ui| {
                         let mut on = s.target.is_some();
                         if ui.checkbox(&mut on, "Target (Cpm)").changed() {
-                            s.target = on.then(|| match (s.lsl, s.usl) {
+                            s.target = on.then_some(match (s.lsl, s.usl) {
                                 (Some(l), Some(u)) => (l + u) / 2.0,
                                 _ => 0.0,
                             });

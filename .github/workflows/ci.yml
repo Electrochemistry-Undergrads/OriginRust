@@ -35,7 +35,7 @@ jobs:
       - run: python3 tools/feature-sets.py
       - run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tools/tests -v
       - run: cargo fmt --all -- --check
-      - run: cargo clippy --workspace --exclude argos-app --all-targets # -D warnings is back after the measurement
+      - run: cargo clippy --workspace --exclude argos-app --all-targets -- -D warnings
       - run: cargo test --workspace --exclude argos-app
 
   app-linux:
@@ -53,6 +53,6 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           prefix-key: debug0-v1-rust-app
-      - run: cargo clippy -p argos-app --all-targets # -D warnings is back after the measurement
+      - run: cargo clippy -p argos-app --all-targets -- -D warnings
       - run: cargo build -p argos-app
       - run: cargo test -p argos-app

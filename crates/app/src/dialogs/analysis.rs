@@ -2745,7 +2745,7 @@ impl AnalysisDialog {
             AnalysisKind::Anova => Tool::Anova(AnovaSpec {
                 indexed: self.anova.indexed,
                 equal_variance: self.anova.equal_variance,
-                extras: self.anova.extras(!self.anova.equal_variance)?,
+                extras: self.anova.extras(!self.anova.equal_variance, self.stats.comparison)?,
                 alpha: self.stats.alpha,
                 comparison: self.stats.comparison,
                 control: self.stats.control,
@@ -2799,7 +2799,7 @@ impl AnalysisDialog {
                     interaction: self.stats.two_way_interaction,
                     comparison: self.stats.comparison,
                     alpha: self.stats.alpha,
-                    extras: self.anova.extras(false)?,
+                    extras: self.anova.extras(false, self.stats.comparison)?,
                 })
             }
             AnalysisKind::Anova3 => Tool::ThreeWayAnova(self.anova3.spec()?),
@@ -3651,6 +3651,7 @@ impl AnalysisDialog {
                     ui.label("Significance level");
                     ui.add(DragValue::new(&mut st.alpha).speed(0.001).range(0.0001..=0.5));
                 });
+                self.anova.letters_box(ui, self.anova.equal_variance, st.comparison);
                 self.anova.effect_size_box(ui, false);
             }
             AnalysisKind::Anova2 => {
@@ -3705,6 +3706,7 @@ impl AnalysisDialog {
                     ui.label("Means comparison");
                     comparison_combo(ui, "anova2_comparison", &mut st.comparison, &COMPARISONS_TWO_WAY);
                 });
+                self.anova.letters_box(ui, true, st.comparison);
                 ui.horizontal(|ui| {
                     ui.label("Significance level");
                     ui.add(DragValue::new(&mut st.alpha).speed(0.001).range(0.0001..=0.5));

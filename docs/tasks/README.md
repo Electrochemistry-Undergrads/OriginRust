@@ -435,6 +435,14 @@ These priority packages retain their individual brief statuses and explicit defe
 | T829 | Quicker builds and tests: the huge generated function of `argos-ops`, crates compiled again for another `-p`, full debug info by default (issues 2, 3 and 6 of [docs/perf](../perf/README.md)) | M | done 2026-12-26 |
 | T830 | Cox regression with nearly redundant covariates (year, its square and cube) stops far from the maximum and reports it without a warning; found with T822 | S | claimed 2026-12-25 (cloud session, `claude/admiring-cray-k6hgak`) |
 | [T831](T831-quicker-imports.md) | Quicker text import (issue 13 of [docs/perf](../perf/README.md)) and what T826 left open in Excel imports: Sort Columns on wide striped sheets, one bad style, zip entries with backslashes | S | done 2026-12-26 |
+| [T832](T832-linear-fit-x-error-methods.md) | Fit Linear with X Error: the FV and Deming methods and the correlation between X and Y errors | M | claimed 2026-12-26 (cloud session, `claude/sleepy-brown-d0b0im`) |
+| [T833](T833-grouping-letters.md) | Grouping Letters Table of the one-way and two-way ANOVA | M | done 2026-12-26 (statistics 2.5), Argos's own rule, not measured; left: repeated measures and three-way ANOVA, Means Plot |
+| [T834](T834-formula-densities.md) | Formula functions kernelwidth, ksdensity and ks2density; gamfit and wblfit in Before Formula Scripts | M | claimed 2026-12-26 (cloud session, `claude/sleepy-brown-d0b0im`) |
+| [T835](T835-matrix-tools.md) | Matrix tools: 2D Volume Integrate, Replace, 2D Interpolate/Extrapolate, export as ASCII | M | claimed 2026-12-26 (cloud session, `claude/sleepy-brown-d0b0im`) |
+| [T836](T836-concatenate-fit.md) | Multi-Data Fit Mode "Concatenate Fit" in Fit Linear, Polynomial Fit and NLFit | M | claimed 2026-12-26 (cloud session, `claude/sleepy-brown-d0b0im`) |
+| [T837](T837-pie-geometry.md) | Pie charts: starting azimuth, direction, view angle, thickness and exploded slices | M | claimed 2026-12-26 (cloud session, `claude/sleepy-brown-d0b0im`) |
+| [T838](T838-distfit-discrete.md) | Distribution Fit: Binomial and Poisson, Descriptive Statistics and Quantiles tables | M | claimed 2026-12-26 (cloud session, `claude/sleepy-brown-d0b0im`) |
+| [T839](T839-colstats-groups-extremes.md) | Statistics on Columns: Group, Combined, Extreme Values and the quantile rule; Statistics on Rows: limits and percentiles | M | claimed 2026-12-26 (cloud session, `claude/sleepy-brown-d0b0im`) |
 | [T750](T750-snap-objects-to-grid.md) | Format > Snap Objects to Grid: graph objects moved or resized with the mouse go to the object grid (B2 slice) | S | done 2026-12-22, not measured (graphing 22.16) |
 | [T751](T751-legend-title.md) | Graph > Legend > Add Legend Title (B3 slice) | S | done 2026-12-22, not measured (graphing "Legend title") |
 | [T752](T752-layer-mouse.md) | Layers moved and resized with the mouse, Format > Snap Layers to Grid (B2 slice) | M | done 2026-12-22, not measured (graphing 21.18) |

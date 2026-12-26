@@ -207,8 +207,8 @@ or stacked bars/areas.
 - **When unsure, copy Origin:** measure it through `tools/origin-ref/` (or read its docs for
   behaviour) and copy it; record the measurement in the spec. Don't ask the owner what Origin can
   answer. Clean-room: copy behaviour and layout, never code, icons, help text or files.
-- **Subagents:** Claude sessions use Sonnet for building, research and reviews, and Haiku for tests
-  and output checks. **Codex sessions use Terra instead of Sonnet and Luna instead of Haiku.**
+- **Subagents:** who does what is in AGENTS.md. In Claude sessions the builder is Haiku, the reviewer Sonnet, the strongest model Opus.
+  **Codex sessions use Luna as the builder and Terra as the reviewer.**
 - **Watch for overlap:** while work is in flight, check the board and `origin/main` for another
   session taking or overlapping the task; reconcile new work before merging and never overwrite
   another session's work.

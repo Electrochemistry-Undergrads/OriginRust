@@ -2318,6 +2318,18 @@ fn wavelet_denoise_and_smooth_open_from_signal_processing_and_write_their_sheets
 }
 
 #[test]
+fn multi_scale_dwt_opens_from_signal_processing_and_writes_the_approximation_and_details() {
+    // Level 1 on the four points of each input: one approximation and one detail column per input (T803).
+    let h = run_wavelet_item("Multi-Scale DWT...");
+    let b = project(&h).workbooks().next().unwrap();
+    let sheet = b.sheets.iter().find(|s| s.name.starts_with("MDWT")).expect("a result sheet");
+    assert_eq!(sheet.columns[0].long_name, "CA1");
+    assert_eq!(sheet.columns[1].long_name, "CD1");
+    assert!(sheet.columns.iter().all(|c| c.numeric().unwrap().len() == 2));
+    assert_eq!(h.state().doc.undo_label(), Some("Multi-scale wavelet decomposition"));
+}
+
+#[test]
 fn continuous_wavelet_opens_from_signal_processing_and_writes_its_coefficient_sheet() {
     // The first Y column of the sample sheet (2.5, 4.5, 6.5, 8.5; scales 2, 4, 6, 8) serves as the scales.
     let h = run_wavelet_item("Continuous Wavelet...");

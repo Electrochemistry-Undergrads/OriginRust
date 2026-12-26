@@ -88,6 +88,8 @@ pub enum AnalysisKind {
     Decimate,
     /// Signal Processing > Wavelet > Decompose (Origin's `dwt`; options in `wavelet.rs`).
     WaveletDecompose,
+    /// Signal Processing > Wavelet > Multi-Scale DWT (Origin's `mdwt`; options in `wavelet.rs`, 19.9).
+    MultiScaleDwt,
     /// Signal Processing > Wavelet > Reconstruction (Origin's `idwt`).
     WaveletReconstruct,
     /// Signal Processing > Wavelet > Denoise (Origin's `wtdenoise`).
@@ -262,7 +264,7 @@ pub enum AnalysisKind {
 }
 
 impl AnalysisKind {
-    pub const ALL: [AnalysisKind; 36] = [
+    pub const ALL: [AnalysisKind; 37] = [
         AnalysisKind::Integrate,
         AnalysisKind::IntegrateRanges,
         AnalysisKind::CvCharge,
@@ -289,6 +291,7 @@ impl AnalysisKind {
         AnalysisKind::Coherence,
         AnalysisKind::Decimate,
         AnalysisKind::WaveletDecompose,
+        AnalysisKind::MultiScaleDwt,
         AnalysisKind::WaveletReconstruct,
         AnalysisKind::WaveletDenoise,
         AnalysisKind::WaveletSmooth,
@@ -330,6 +333,7 @@ impl AnalysisKind {
             AnalysisKind::Coherence => "Coherence...",
             AnalysisKind::Decimate => "Decimation...",
             AnalysisKind::WaveletDecompose => "Decompose...",
+            AnalysisKind::MultiScaleDwt => "Multi-Scale DWT...",
             AnalysisKind::WaveletReconstruct => "Reconstruction...",
             AnalysisKind::WaveletDenoise => "Denoise...",
             AnalysisKind::WaveletSmooth => "Smooth...",
@@ -462,6 +466,7 @@ impl AnalysisKind {
             "coherence" => AnalysisKind::Coherence,
             "decimate" => AnalysisKind::Decimate,
             "wavelet-decompose" => AnalysisKind::WaveletDecompose,
+            "wavelet-mdwt" => AnalysisKind::MultiScaleDwt,
             "wavelet-reconstruct" => AnalysisKind::WaveletReconstruct,
             "wavelet-denoise" => AnalysisKind::WaveletDenoise,
             "wavelet-smooth" => AnalysisKind::WaveletSmooth,
@@ -2465,6 +2470,7 @@ impl AnalysisDialog {
             }
             AnalysisKind::Decimate => Tool::Decimate(self.decimate),
             AnalysisKind::WaveletDecompose => self.wavelet.decompose_tool(),
+            AnalysisKind::MultiScaleDwt => self.wavelet.multiscale_tool(),
             AnalysisKind::WaveletReconstruct => {
                 let detail = self
                     .reference_choices
@@ -3064,6 +3070,7 @@ impl AnalysisDialog {
             }
             AnalysisKind::Decimate => decimate_options(ui, &mut self.decimate),
             AnalysisKind::WaveletDecompose => super::wavelet::decompose_options(ui, &mut self.wavelet.decompose),
+            AnalysisKind::MultiScaleDwt => super::wavelet::multiscale_options(ui, &mut self.wavelet.multiscale),
             AnalysisKind::WaveletReconstruct => {
                 self.reference_options(ui);
                 super::wavelet::reconstruct_options(ui, &mut self.wavelet.reconstruct);
@@ -4130,6 +4137,7 @@ impl AnalysisDialog {
             AnalysisKind::Coherence => "cohere",
             AnalysisKind::Decimate => "decimate",
             AnalysisKind::WaveletDecompose => "dwt",
+            AnalysisKind::MultiScaleDwt => "mdwt",
             AnalysisKind::WaveletReconstruct => "idwt",
             AnalysisKind::WaveletDenoise => "wtdenoise",
             AnalysisKind::WaveletSmooth => "wtsmooth",
@@ -4268,6 +4276,7 @@ impl AnalysisDialog {
             AnalysisKind::Coherence => "The magnitude-squared coherence of the input signals with a second signal",
             AnalysisKind::Decimate => "Keep every n-th point of the input signals",
             AnalysisKind::WaveletDecompose => "One level of the discrete wavelet transform of the input signals",
+            AnalysisKind::MultiScaleDwt => "Several levels of the discrete wavelet transform of the input signals",
             AnalysisKind::WaveletReconstruct => "Rebuild a signal from approximation and detail coefficients",
             AnalysisKind::WaveletDenoise => "Remove noise from the input signals by thresholding wavelet coefficients",
             AnalysisKind::WaveletSmooth => "Smooth the input signals by dropping wavelet detail coefficients",
@@ -4447,6 +4456,7 @@ impl AnalysisDialog {
             AnalysisKind::Stft => "A frequency column and one spectrum column per segment in a new sheet",
             AnalysisKind::Decimate => "The kept points of each input, with their X, in a new sheet",
             AnalysisKind::WaveletDecompose => "The approximation and detail coefficients of each input in a new sheet",
+            AnalysisKind::MultiScaleDwt => "The last approximation and the details of each level in a new sheet",
             AnalysisKind::WaveletReconstruct => "The rebuilt signal in a new sheet",
             AnalysisKind::ContinuousWavelet => {
                 "One column of coefficients per scale (rows are the samples) in a new sheet"

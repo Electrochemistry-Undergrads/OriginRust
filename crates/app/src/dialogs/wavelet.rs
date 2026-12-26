@@ -5,7 +5,7 @@
 //! every Level (%) and Cutoff (%).
 
 use argos_core::analysis::{
-    CwtSpec, CwtWavelet, Tool, Wavelet, WaveletDecomposeSpec, WaveletDenoiseSpec, WaveletExtension,
+    CwtSpec, CwtWavelet, MultiScaleSpec, Tool, Wavelet, WaveletDecomposeSpec, WaveletDenoiseSpec, WaveletExtension,
     WaveletReconstructSpec, WaveletSmoothSpec, WaveletThresholdKind,
 };
 use argos_core::ids::ColumnId;
@@ -14,10 +14,14 @@ use eframe::egui::{self, DragValue};
 /// The most levels the Thresholding Level box offers (Origin: 1 to 7).
 const MAX_LEVEL: usize = 7;
 
+/// The most levels the Multi-Scale DWT box offers (the sheet grows by two columns a level).
+const MAX_MULTISCALE_LEVEL: usize = 10;
+
 /// The options of the four tools; the window uses the one of its kind.
 #[derive(Debug, Clone, Copy)]
 pub struct WaveletOptions {
     pub decompose: WaveletDecomposeSpec,
+    pub multiscale: MultiScaleSpec,
     /// Wavelet and boundary of Reconstruction; the detail column comes from the window.
     pub reconstruct: (Wavelet, WaveletExtension),
     pub denoise: WaveletDenoiseSpec,
@@ -30,6 +34,7 @@ impl Default for WaveletOptions {
     fn default() -> Self {
         WaveletOptions {
             decompose: WaveletDecomposeSpec::default(),
+            multiscale: MultiScaleSpec::default(),
             reconstruct: (Wavelet::Haar, WaveletExtension::Periodic),
             denoise: WaveletDenoiseSpec::default(),
             smooth: WaveletSmoothSpec::default(),
@@ -41,6 +46,10 @@ impl Default for WaveletOptions {
 impl WaveletOptions {
     pub fn decompose_tool(&self) -> Tool {
         Tool::WaveletDecompose(self.decompose)
+    }
+
+    pub fn multiscale_tool(&self) -> Tool {
+        Tool::WaveletMultiScale(self.multiscale)
     }
 
     pub fn reconstruct_tool(&self, detail: ColumnId) -> Tool {
@@ -98,6 +107,20 @@ pub fn decompose_options(ui: &mut egui::Ui, spec: &mut WaveletDecomposeSpec) {
     extension_combo(ui, "wt_decompose_ext", "Extension Mode", &mut spec.extension);
     ui.weak(
         "One level. A periodic transform needs an even number of points; zero-padded gives (n + L - 1) / 2 values.",
+    );
+}
+
+/// Multi-Scale DWT: Wavelet Type, Extension Mode and Decomposition Level (Origin's `mdwt` box, 19.9).
+pub fn multiscale_options(ui: &mut egui::Ui, spec: &mut MultiScaleSpec) {
+    wavelet_combo(ui, "wt_mdwt_type", "Wavelet Type", &mut spec.wavelet);
+    extension_combo(ui, "wt_mdwt_ext", "Extension Mode", &mut spec.extension);
+    ui.horizontal(|ui| {
+        ui.label("Decomposition Level");
+        ui.add(DragValue::new(&mut spec.level).range(1..=MAX_MULTISCALE_LEVEL));
+    });
+    ui.weak(
+        "Each level transforms the approximation of the level before. The sheet has the last approximation (CA) and \
+         the details from the coarsest to the finest (CD). Origin's Multiple Coeff Data option is not available.",
     );
 }
 

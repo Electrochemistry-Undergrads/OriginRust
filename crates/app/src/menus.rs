@@ -2266,6 +2266,7 @@ fn analysis_menu() -> Vec<Entry> {
                     "Wavelet",
                     vec![
                         item("Decompose...", Cmd::Analyze(AnalysisKind::WaveletDecompose)),
+                        item("Multi-Scale DWT...", Cmd::Analyze(AnalysisKind::MultiScaleDwt)),
                         item("Reconstruction...", Cmd::Analyze(AnalysisKind::WaveletReconstruct)),
                         item("Denoise...", Cmd::Analyze(AnalysisKind::WaveletDenoise)),
                         item("Smooth...", Cmd::Analyze(AnalysisKind::WaveletSmooth)),

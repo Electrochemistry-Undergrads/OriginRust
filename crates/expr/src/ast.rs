@@ -285,6 +285,20 @@ impl Node {
     }
 }
 
+/// Whether `name` is a variable name: a letter or `_`, then letters, digits or `_`.
+fn is_name(name: &str) -> bool {
+    name.chars().next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+/// The fit of a statement `gamfit(...)` or `wblfit(...)`, with the text inside the brackets.
+fn fit_call(statement: &str) -> Option<(&'static str, &str)> {
+    let open = statement.find('(')?;
+    let inner = statement[open + 1..].strip_suffix(')')?;
+    let name = statement[..open].trim();
+    ["gamfit", "wblfit"].into_iter().find(|f| name.eq_ignore_ascii_case(f)).map(|f| (f, inner))
+}
+
 /// Which columns a formula reads through `cell(row, column)`, whose column is a position.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CellReads {
@@ -331,6 +345,36 @@ impl Expr {
             if statement.is_empty() || statement.starts_with("//") {
                 continue;
             }
+            // `gamfit(data, a, b)` and `wblfit(data, a, b)` give two names, a and b (T834).
+            if let Some((fit, inner)) = fit_call(statement) {
+                let [b, a, data] = inner.rsplitn(3, ',').map(str::trim).collect::<Vec<_>>()[..] else {
+                    return Err(ExprError::general(format!(
+                        "{fit} in the before-formula script takes data and two names, as {fit}(col(A), a, b)"
+                    )));
+                };
+                for name in [a, b] {
+                    if !is_name(name) {
+                        return Err(ExprError::general(format!(
+                            "'{name}' in the before-formula script is not a variable name"
+                        )));
+                    }
+                }
+                if a.eq_ignore_ascii_case(b) {
+                    return Err(ExprError::general(format!("{fit} in the before-formula script needs two names")));
+                }
+                for (name, output) in [(a, "a"), (b, "b")] {
+                    let mut value = Expr::parse(&format!("_{fit}_{output}({data})")).map_err(|e| {
+                        ExprError::general(format!(
+                            "in the before-formula script, {name} = {fit}(...): {}",
+                            e.message()
+                        ))
+                    })?;
+                    value.root.substitute(&vars);
+                    vars.retain(|(n, _)| n != name);
+                    vars.push((name.to_string(), value.root));
+                }
+                continue;
+            }
             let body = ["double ", "int ", "const ", "range "]
                 .iter()
                 .find_map(|k| statement.strip_prefix(k))
@@ -343,14 +387,17 @@ impl Expr {
                     && (i == 0 || !matches!(bytes[i - 1], b'<' | b'>' | b'!' | b'='))
             });
             let Some(at) = at else {
+                // A declaration such as `double a, b;` names variables and holds no value.
+                let declared = statement.starts_with("double ") || statement.starts_with("int ");
+                if declared && body.split(',').all(|n| is_name(n.trim())) {
+                    continue;
+                }
                 return Err(ExprError::general(format!(
                     "the before-formula script line '{statement}' is not of the form name = expression"
                 )));
             };
             let name = body[..at].trim();
-            let valid = name.chars().next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
-                && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
-            if !valid {
+            if !is_name(name) {
                 return Err(ExprError::general(format!(
                     "'{name}' in the before-formula script is not a variable name"
                 )));

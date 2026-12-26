@@ -7,7 +7,7 @@ use crate::date_fn::{self, DateFn};
 use crate::decimal::{ceil_to, floor_to, round_digits};
 use crate::stats_fn::ColumnFn;
 use crate::text::StrFn;
-use crate::{convert, dist, logic, match_fn, math_ext, moving, special, stats_fn};
+use crate::{convert, density, dist, logic, match_fn, math_ext, moving, special, stats_fn};
 use std::f64::consts::PI;
 
 /// The missing value.
@@ -125,6 +125,7 @@ pub(crate) fn resolve(name: &str, argc: usize) -> Resolved {
         .chain(dist::TABLE)
         .chain(special::TABLE)
         .chain(stats_fn::TABLE)
+        .chain(density::TABLE)
         .chain(moving::TABLE)
         .chain(date_fn::TABLE)
         .chain(match_fn::TABLE)

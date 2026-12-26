@@ -4,6 +4,7 @@
 
 mod column_functions;
 mod cross_sheet;
+mod density_functions;
 mod dist_functions;
 mod dist_reference;
 mod format_defaults;

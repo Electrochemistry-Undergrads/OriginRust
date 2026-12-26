@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [main]
+    branches: [main, claude/funny-euler-qava36] # the second one only while CI is measured
   pull_request:
 
 concurrency:

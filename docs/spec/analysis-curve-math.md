@@ -28,7 +28,10 @@ Input: two or more curves. Output, as Origin's (section 4): a new sheet `Average
 Method (T804): **Average** (below) or Merge. Merge joins the points of all curves, one curve after the other,
 into "Merged X" and "Merged Y" (comment "Merge of B, D") on a new sheet `MergeResult1`, with Sort X None,
 **Ascending** or Descending; points with the same X keep that order. A point with a missing X or Y is left out,
-as everywhere in these tools. The sheet and column names are Argos's (Origin's were not measured).
+as everywhere in these tools. The sheet and column names are Argos's (Origin's were not measured). OriginLab's
+published avecurves page says the Long Name and Unit of the input plots are carried over when they all share them;
+the two Merged columns therefore take a unit only when every input has the same one, else none (test
+`merged_columns_keep_a_unit_only_when_every_input_has_it`). Not measured.
 
 Choices (defaults in bold, Origin's names):
 

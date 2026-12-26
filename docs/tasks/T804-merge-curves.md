@@ -18,7 +18,9 @@ The only measured B-Spline numbers of `avecurves` are 4.875 at X 0.5 and 17 at X
 ## How it was checked
 
 - B-Spline: reproduces the two measured numbers (test `b_spline_gives_the_values_measured_in_origin`).
-- Merge and Custom: worked by hand, repeated X and missing values included.
+- Merge and Custom: worked by hand, repeated X and missing values included. Merge's unit rule: test
+  `merged_columns_keep_a_unit_only_when_every_input_has_it`. Curves with their own X keep every X value
+  (test `same_x_of_curves_with_their_own_x_keeps_every_x_value`, from the T729 numbers 0..4 and 0.5..4.5).
 - Follow Curve Trace: two loops of radius 1.02 and 0.98 average to the loop; identical curves give trace interpolation's
   own result.
 - XYZ trace: constant Z equals the 2D tool; a straight line in space is divided into equal steps.
@@ -29,13 +31,15 @@ The only measured B-Spline numbers of `avecurves` are 4.875 at X 0.5 and 17 at X
 
 The menu item is "Average/Merge Multiple Curves...". The window has Method, Sort X, the two new Averaged X choices, X
 Minimum and Maximum, the tolerance, B-Spline and the two SD columns. Mathematics has "XYZ Trace Interpolation...". Level
-Crossing has "Deadtime Points". Command line: `analyze average --merge --sort` (`--sort` without `--merge` is refused), `--x custom --x-min --x-max`,
+Crossing has "Deadtime Points". Command line: `analyze average --merge --sort` (`--sort` without `--merge` is refused with
+"--sort needs --merge"), `--x custom --x-min --x-max`,
 `--x trace`, `--method bspline`, `--tolerance`, `--sd2 --sd3`; `analyze xyz-trace-interp`; `level-crossing --deadtime`
 MCP offers `average` and `xyz_trace_interp` through its `analyze` bridge, and `level_crossing` takes `deadtime`.
 
 Follow Curve Trace first merges neighbouring points with the same X or the same Y, as trace interpolation does, so
 a flat start or end is shortened; the window and `--x trace` say so, and a note names a curve whose end moved. At
-most 10,000,000 points can be asked for.
+most 10,000,000 points can be asked for. The Merged columns take the unit of the inputs only when all of them share it.
+`--x same` with curves of their own X keeps every X value of every curve, each averaged over the curves that have a point there.
 
 Choices of ours (spec `analysis-curve-math.md` 1, `analysis-tools.md` 14 and 16.1): the names `MergeResult`, `Merged X`,
 `Merged Y`; a deadtime replaces the pairs of `pts`; XYZ trace merges only identical neighbouring points and defaults to

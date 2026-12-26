@@ -37,10 +37,8 @@ redundant but for the rounding of their stored values were fitted with meaningle
   third covariate in tables below about 200 rows: the stored values really differ, so the test cannot see it.
 - The sentence of statistics 52 on 600 data sets with far-out values was measured before the second redundancy test. A new
   sweep of 12,000 sets found nothing against it.
-- Older than this task: with covariates that are nearly but not exactly redundant (a year, its square and its cube,
-  2000 to 2024), Newton's method can stop because no step raises the likelihood, far from the maximum, and the iterate
-  is reported without a warning (likelihood-ratio statistic near 0 or negative). A task of its own: refuse when the
-  iteration stalls with a large gradient, or fit on orthogonalized covariates (T830).
+- Older than this task, done in T830: with covariates nearly but not exactly redundant, Newton's method could stop far
+  from the maximum without a warning.
 
 ## Tests
 

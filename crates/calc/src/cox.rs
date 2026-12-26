@@ -791,8 +791,9 @@ struct Baseline {
 
 fn baseline(sets: &RiskSets, eta: &[f64], offsets: &[f64], sizes: &[f64], t: &[f64], ties: Ties) -> Baseline {
     let p = sets.p;
-    // A stratum far from the means of all cases has predictors whose exponential no double holds (T830). Its weights
-    // are taken about its largest predictor, `shift`, which only the survival at the means has to know.
+    // A stratum far from the means of all cases has predictors whose exponential no double holds (T830). Where all of
+    // a stratum's are so far, and close to each other, its weights are taken about its largest one, `shift`, which only
+    // the survival at the means has to know.
     let mut weight = vec![0.0; eta.len()];
     let mut shifts = Vec::with_capacity(sets.strata.len());
     for runs in &sets.strata {
@@ -802,7 +803,8 @@ fn baseline(sets: &RiskSets, eta: &[f64], offsets: &[f64], sizes: &[f64], t: &[f
         };
         let at = first.from..last.to;
         let top = eta[at.clone()].iter().copied().fold(f64::NEG_INFINITY, f64::max);
-        let shift = if top.abs() > 500.0 { top } else { 0.0 };
+        let low = eta[at.clone()].iter().copied().fold(f64::INFINITY, f64::min);
+        let shift = if (low > 500.0 || top < -500.0) && top - low < 500.0 { top } else { 0.0 };
         for k in at {
             weight[k] = (eta[k] - shift).exp();
         }
@@ -986,6 +988,9 @@ pub fn cox_to_tolerance(
         // Both at the same numbers: the plain iteration's, to the last digit.
         (Some(plain), Some(other)) => Ok(if basis::agree(&plain, &other) { plain } else { other }),
         (None, Some(other)) => Ok(other),
+        // No covariate is close to the others, so the stall is not redundancy's: the iterate stands as it is (values far
+        // from the rest, where Origin reports the same numbers).
+        (Some(plain), None) if !close => Ok(plain),
         _ if close => Err(CoxError::Redundant),
         _ => Err(CoxError::NoConvergence),
     }

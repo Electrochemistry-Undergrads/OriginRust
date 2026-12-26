@@ -3338,6 +3338,43 @@ information is all but singular (variances up to 4e16) the proportional-hazards 
 after: on such a set the earlier code, this one and residuals summed in twice the precision give three different
 statistics (0.319, 0.296 and 0.277).
 
+**Covariates close to redundant** (T830; Argos's own, nothing here is measured in Origin). A year, its square and its
+cube are no combination of each other, so the two checks above let them pass, but Newton's method on them loses its
+digits: it could stop because no step raised the likelihood, far from the maximum, and report that iterate. When is
+the second fit used: when, within the strata, less than 1e-2 of some covariate is left after the others (the
+Gram-Schmidt pass of the second check), or when the plain iteration does not end at the maximum (one more Newton step
+would still gain: `g' I^-1 g >= 1e-8`). The model is then fitted a second time on columns made orthogonal within the
+strata (combinations of the stored values, summed in twice the precision, about means kept in two parts), and
+coefficients, covariance, tests, baseline, residuals and the proportional-hazards test are turned back. Newton's method
+takes the same iterates on any basis, so Origin's stopping rule ends at the same one. Of the two fits:
+
+- they agree (to 1e-6: coefficients in standard errors, the others relative): the plain iteration's numbers, to the
+  last bit;
+- they differ, or only the second ends at the maximum: the second's;
+- the second does not end at the maximum: with a covariate close to the others the fit is refused ("... it is (very
+  nearly) a combination of the others: leave one out, or for large values such as years or dates subtract a constant
+  first and use powers of the centred values"); with none close, the plain iterate is reported as before (two measured
+  cases, `far_refused638` and `far_refused4371`, need this).
+
+Redundant covariates are refused with that same message (before: "did not converge"). The first check still refuses at
+`b = 0` what is left below about 1e-7 of a covariate, although some such data could be fitted. The measured cases of
+`cox` give the same results as before; none of them is reported from the second fit. Separately, where all predictors
+of a stratum are beyond 500 in size (strata at very different levels of a covariate), the baseline is now taken about
+the stratum's largest one; residuals and the proportional-hazards test were missing there before.
+
+Compared with 45-digit Newton fits of the same data, 300 sets of each kind, at Origin's stopping rule (none of the
+sets carries a warning; "wrong" is any of coefficient, error, likelihood, tests, survival, residuals or
+proportional-hazards test off by more than rounding allows, or missing):
+
+| Data | Before: right / refused / wrong | After: right / refused / wrong |
+|---|---|---|
+| year, square, cube (2000 to 2024, 100 cases) | 0 / 0 / 300 | 300 / 0 / 0 |
+| start and end in Unix microseconds and a third covariate | 218 / 0 / 82 | 300 / 0 / 0 |
+| two covariates 1e-12 to 1e-2 apart and a third | 75 / 27 / 198 | 273 / 27 / 0 |
+| three shares of 100, off by 1e-10 to 1e-2 | 41 / 173 / 86 | 127 / 173 / 0 |
+| seconds to microseconds, polynomials, strata that shift | 223 / 55 / 22 | 245 / 55 / 0 |
+| ordinary data (1 to 4 covariates, ties, strata) | 277 / 23 / 0 | 277 / 23 / 0, the same bits |
+
 ## 53 Turnbull nonparametric estimate with arbitrary censoring (T409, Origin 2026b; not measured)
 
 Origin 2026b's reliability tools estimate the failure distribution of arbitrarily censored data without a model; not

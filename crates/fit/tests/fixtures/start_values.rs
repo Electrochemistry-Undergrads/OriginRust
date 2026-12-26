@@ -240,6 +240,8 @@ pub const SMALLEST: &[(&str, f64)] = &[
     ("ExpAssoc2", 1.536787190e-01),
     ("ExpAssocDelay2", 1.302958678e-01),
     ("LogisticRichard5", 4.857774951e+02),
-    ("SquareWave", 3.011362573e-03),
-    ("SquareWaveMod", 3.012037517e-03),
+    ("SquareWave", 2.967296525e-03),
+    ("SquareWaveMod", 2.998636536e-03),
+    ("SubstrateActivationOrdered", 6.205906912e+00),
+    ("SubstrateActivationRandom", 5.828609007e+02),
 ];

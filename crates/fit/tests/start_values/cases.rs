@@ -263,6 +263,8 @@ pub const CASES: &[Case] = &[
     c("ExpAssoc2", &[1.0, 48.0, 64.0, 6.0, 9.0, 10.0, 53.0], 1.0, 300.0, "YO"),
     c("ExpAssocDelay2", &[1.0, 48.0, 64.0, 6.0, 9.0, 10.0, 53.0], -20.0, 300.0, "YO"),
     c("LogisticRichard5", &[100.0, 1000.0, 0.1, 0.5, 2.0], 0.0, 10.0, "YO"),
-    c("SquareWave", &[3.0, 1.0, 0.1, 2.0], -1.0, 5.0, "XYO"),
-    c("SquareWaveMod", &[3.0, 1.0, 0.1, 0.6, 2.0], -1.0, 5.0, "XYO"),
+    c("SquareWave", &[3.0, 1.0, 0.1, 1.5], -1.0, 5.0, "XYO"),
+    c("SquareWaveMod", &[3.0, 1.0, 0.1, 0.6, 1.5], -1.0, 5.0, "XYO"),
+    c("SubstrateActivationOrdered", &[100.0, 1.0, 0.8], 0.1, 10.0, "Y"),
+    c("SubstrateActivationRandom", &[1000.0, 0.5, 1.0], 0.1, 10.0, "Y"),
 ];

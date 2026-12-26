@@ -134,10 +134,13 @@ const NO_GUESS: &[(&str, &[&str])] = &[
             "Specific",
             "Specific2",
             "TightInhib",
-            "OperationalDepletion",
-            "OperationalDepletionLog",
             "OneSiteAlloModShift",
         ],
+    ),
+    (
+        "Em and Tau (or logTau) trade off on one curve: a grid over the data cannot tell the top from the depletion, so\
+         these start at 1 until the user types a concentration.",
+        &["OperationalDepletion", "OperationalDepletionLog"],
     ),
     (
         "a concentration of the ligand, the total binding or the volume of the experiment (Hotnm, Hot, SpAct, KdnM,\
@@ -154,8 +157,6 @@ const NO_GUESS: &[(&str, &[&str])] = &[
             "PingPongBiBiSequential2",
             "RandomBiBiSequential",
             "RandomBiBiSequential2",
-            "SubstrateActivationOrdered",
-            "SubstrateActivationRandom",
         ],
     ),
     (
@@ -357,6 +358,23 @@ const HARD: &[(&str, &[&str])] = &[
     ("the bound 0 of a place on the axis, which Origin's file sets as well", &["SLogistic4", "VFT"]),
 ];
 
+/// Misses that one change makes impossible, and only that change: why, the function, and the changes it covers. The
+/// fit cannot find a true value outside its bound, or a number that the computer cannot hold.
+const HARD_WHEN: &[(&str, &str, fn(&Change) -> bool)] = &[
+    ("a shift of X below 0 moves the true pKa below its bound 0", "BellShaped", |h| h.x0 < 0.0),
+    ("a shift of X below 0 moves the true pKa below its bound 0", "SinglepKaFalling", |h| h.x0 < 0.0),
+    ("a shift of X below 0 moves the true pKa below its bound 0", "SinglepKaRising", |h| h.x0 < 0.0),
+    ("a shift of X below 0 moves the true pKa below its bound 0", "SinglepKaOffset", |h| h.x0 < 0.0),
+    ("an offset of Y below 0 needs a level below its bound 0", "FirstOrderOffset", |h| h.y0 < 0.0),
+    ("an offset of Y below 0 needs a level below its bound 0", "SingleExpOffset", |h| h.y0 < 0.0),
+    ("an offset of Y below 0 needs a level below its bound 0", "SinglepKaOffset", |h| h.y0 < 0.0),
+    (
+        "X is a log10 concentration: shifted by 1000 the power 10^(x + 9) leaves the range of numbers",
+        "OneSiteHomologous",
+        |h| h.x0 >= 1000.0,
+    ),
+];
+
 /// The misses in `survey` whose only warning is about dependent parameters, or that have none: a side minimum, or one that
 /// is above the smallest sum of squares by a few parts in a thousand. The fit cannot know that a smaller one exists.
 /// In ExpAssoc and Asymptotic7 at X = 100 the two rates have used up the digits of `1 - exp(-k x)`: singular matrix or
@@ -414,7 +432,8 @@ fn survey() {
                 e
             }
         };
-        if !HARD.iter().any(|h| h.1.contains(&c.name)) {
+        let hard = HARD.iter().any(|h| h.1.contains(&c.name)) || HARD_WHEN.iter().any(|e| e.1 == c.name && (e.2)(&h));
+        if !hard {
             unexpected.push(format!("{} {h:?}: {line}", c.name));
         }
         whole.retain(|n| *n != c.name);
@@ -427,4 +446,61 @@ fn survey() {
         CASES.len()
     );
     assert!(unexpected.is_empty(), "{}", unexpected.join("\n"));
+}
+
+/// A reflection of X (X -> -X, with the EC50 of the curve negated) is the same curve. A fit of LogisticRichard5 on negative
+/// X from its automatic start reaches the sum of squares of the fit on the positive X.
+#[test]
+fn a_reflected_x_gives_the_same_curve() {
+    let c = CASES.iter().find(|c| c.name == "LogisticRichard5").unwrap();
+    let f = library::get(c.name).unwrap();
+    let o = FitOptions::default();
+    let (x, y) = data(c, NONE);
+    let (xr, yr) = data(c, Change { xu: -1.0, ..NONE });
+    let a = fit(&f, &x, &y, &o).unwrap().stats.rss;
+    let b = fit(&f, &xr, &yr, &o).unwrap().stats.rss;
+    assert!(b < a * 1.001 && a < b * 1.001, "positive X {a}, negative X {b}");
+}
+
+/// Square waves with random levels, phase, period (0.8 to 3) and duty: the fit from its own start reaches a
+/// sum of squares no more than 1 % above that of the true wave, with noise of 0.5 % of the range.
+#[test]
+fn random_square_waves_reach_their_true_wave() {
+    let mut seed = 12345u64;
+    let mut next = move || {
+        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        (seed >> 11) as f64 / (1u64 << 53) as f64
+    };
+    let x: Vec<f64> = (0..60).map(|i| -1.0 + 9.0 * i as f64 / 59.0).collect();
+    let mut bad = Vec::new();
+    for name in ["SquareWave", "SquareWaveMod"] {
+        let f = library::get(name).unwrap();
+        for trial in 0..40 {
+            let b = 0.5 + 2.0 * next();
+            let a = b + 1.0 + 3.0 * next();
+            let x0 = -1.0 + 2.0 * next();
+            let period = 0.8 + 2.2 * next();
+            let truth: Vec<f64> =
+                if name == "SquareWave" { vec![a, b, x0, period] } else { vec![a, b, x0, 0.2 + 0.6 * next(), period] };
+            let v: Vec<f64> = x.iter().map(|&x| f.eval(&truth, x)).collect();
+            let size = min_max(&v);
+            let size = size.1 - size.0;
+            let y: Vec<f64> =
+                v.iter().enumerate().map(|(i, v)| v + 0.005 * size * (37.0 * (i + 1) as f64).sin()).collect();
+            let rss_true: f64 = x.iter().zip(&y).map(|(&x, &y)| (f.eval(&truth, x) - y).powi(2)).sum();
+            let r = fit(&f, &x, &y, &FitOptions::default()).unwrap();
+            if r.stats.rss > 1.01 * rss_true {
+                let guess = (f.init.as_ref().unwrap())(&x, &y);
+                bad.push(format!(
+                    "{name} {trial}: {} against {rss_true} for the true wave {truth:?}, guess {guess:?}",
+                    r.stats.rss
+                ));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{} misses:\n{}", bad.len(), bad.join("\n"));
+}
+
+fn min_max(v: &[f64]) -> (f64, f64) {
+    v.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), &a| (lo.min(a), hi.max(a)))
 }

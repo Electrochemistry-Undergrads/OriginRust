@@ -429,6 +429,8 @@ fn grid_fit(
     if axes.iter().any(|a| a.is_empty()) {
         return None;
     }
+    // The window computes starts after every change: a grid looks at no more than POINTS points of the data.
+    let (x, y) = &thinned(x, y);
     let fit_at = |p: &[f64]| -> Option<(f64, Vec<f64>)> {
         if !once(p) {
             return None;
@@ -466,6 +468,16 @@ fn grid_fit(
     best.map(|b| (b.1, b.2))
 }
 
+/// At most `POINTS` of the data, evenly thinned in the order of X (`start.rs` thins the same way).
+fn thinned(x: &[f64], y: &[f64]) -> (Vec<f64>, Vec<f64>) {
+    if x.len() <= crate::start::POINTS {
+        return (x.to_vec(), y.to_vec());
+    }
+    let (x, y) = sorted(x, y);
+    let idx = crate::start::evenly(x.len(), crate::start::POINTS);
+    (idx.iter().map(|&i| x[i]).collect(), idx.iter().map(|&i| y[i]).collect())
+}
+
 /// `n` evenly spaced values from `lo` to `hi`.
 fn spaced(lo: f64, hi: f64, n: usize) -> Vec<f64> {
     (0..n).map(|k| lo + (hi - lo) * k as f64 / (n - 1).max(1) as f64).collect()
@@ -483,8 +495,9 @@ fn powers_of_two(from: i32, to: i32) -> Vec<f64> {
 
 /// A concentration scale for the half-way point: the half-way X when it is a positive number, else the largest X.
 fn ec_base(x: &[f64], y: &[f64]) -> f64 {
+    // Any finite half-way X but 0 is a base: with X negative the grid is negative too, and the terms are the same.
     let h = x_at_half(x, y);
-    if h.is_finite() && h > 0.0 { h } else { min_max(x).1.abs().max(1e-300) }
+    if h.is_finite() && h != 0.0 { h } else { min_max(x).1.abs().max(1e-300) }
 }
 
 /// Two exponential steps for the two-phase association (`delayed` false) and the delayed one (`delayed` true): the two
@@ -561,6 +574,69 @@ fn square_wave(x: &[f64], y: &[f64]) -> (f64, f64, f64, f64, f64) {
         None => (lx, 0.5),
     };
     (a, b, x0, duty, period)
+}
+
+/// The phase, period and duty of a square wave, searched by grids that are zoomed in on the best point: an edge moves by
+/// a whole point when x0 moves by a point, or when the period moves by a point over the periods of the data, and the fit
+/// has no gradient in these. The levels are by least squares for each grid point (the means of the two phases when the
+/// phases are exact). A square wave has duty 1/2 unless `free_duty`.
+fn refine_wave(x: &[f64], y: &[f64], start: (f64, f64, f64, f64, f64), free_duty: bool) -> (f64, f64, f64, f64, f64) {
+    let (_, _, x0, duty, period) = start;
+    let (lx, hx) = min_max(x);
+    let span = (hx - lx).max(1e-300);
+    let spacing = span / x.len().saturating_sub(1).max(1) as f64;
+    let periods = (span / period).max(2.0);
+    let mut center = [x0, period, if free_duty { duty } else { 0.5 }];
+    let mut width = [spacing, 6.0 * spacing / periods, if free_duty { 0.2 } else { 0.0 }];
+    let mut best = start;
+    for _ in 0..4 {
+        let axis = |j: usize| -> Vec<f64> {
+            if width[j] == 0.0 {
+                vec![center[j]]
+            } else {
+                (-8..=8).map(|k| center[j] + width[j] * k as f64 / 8.0).collect()
+            }
+        };
+        let fit = grid_fit(
+            x,
+            y,
+            &[axis(0), axis(1), axis(2).into_iter().map(|d| d.clamp(0.02, 0.98)).collect()],
+            |p, x| {
+                let frac = (x - p[0]) / p[1];
+                let high = if frac - frac.floor() <= p[2] { 1.0 } else { 0.0 };
+                vec![high, 1.0 - high]
+            },
+            |_| true,
+            |_| true,
+        );
+        let Some((p, c)) = fit else { break };
+        center = [p[0], p[1], p[2]];
+        best = (c[0], c[1], p[0].rem_euclid(p[1]), p[2], p[1]);
+        width = width.map(|w| 0.5 * w);
+    }
+    best
+}
+
+/// Michaelis-type activation `Vmax x^2 / (alpha Ks^2 + alpha Ks x + x^2)` (ordered) or `... + (alpha + 1) Ks x ...`
+/// (random): Vmax is linear, Ks and alpha are on a grid.
+fn substrate_activation(x: &[f64], y: &[f64], random: bool) -> Vec<f64> {
+    let base = ec_base(x, y);
+    let fit = grid_fit(
+        x,
+        y,
+        &[decades(base), powers_of_two(-4, 4)],
+        |p, x| {
+            let (ks, alpha) = (p[0], p[1]);
+            let mid = if random { alpha + 1.0 } else { alpha };
+            vec![x * x / (alpha * ks * ks + mid * ks * x + x * x)]
+        },
+        |c| c[0] > 0.0,
+        |_| true,
+    );
+    match fit {
+        Some((p, c)) => vec![c[0], p[0], p[1]],
+        None => vec![min_max(y).1, base, 1.0],
+    }
 }
 
 /// Starting values from the data. Values for quantities the user knows and holds (concentrations, a ratio, the percent
@@ -727,13 +803,15 @@ pub(super) fn init_for(name: &str) -> Option<InitFn> {
         "ExpAssoc2" => Arc::new(|x, y| two_steps(x, y, false)),
         "ExpAssocDelay2" => Arc::new(|x, y| two_steps(x, y, true)),
         "SquareWave" => Arc::new(|x, y| {
-            let (a, b, x0, _, period) = square_wave(x, y);
+            let (a, b, x0, _, period) = refine_wave(x, y, square_wave(x, y), false);
             vec![a, b, x0, period]
         }),
         "SquareWaveMod" => Arc::new(|x, y| {
-            let (a, b, x0, duty, period) = square_wave(x, y);
+            let (a, b, x0, duty, period) = refine_wave(x, y, square_wave(x, y), true);
             vec![a, b, x0, duty, period]
         }),
+        "SubstrateActivationOrdered" => Arc::new(|x, y| substrate_activation(x, y, false)),
+        "SubstrateActivationRandom" => Arc::new(|x, y| substrate_activation(x, y, true)),
         "OneSiteTotal" => Arc::new(|x, y| {
             let (bg, ns, bmax, k) = total_binding(x, y);
             vec![bg, ns, bmax, k]
@@ -810,10 +888,11 @@ pub(super) fn init_for(name: &str) -> Option<InitFn> {
         }),
         "ExpAssoc1" => Arc::new(|x, y| {
             // TD, Yb and A trade off against each other: TD is the first x, to be held.
-            let (p, a, m) = exponential_guess(x, y, true);
+            // The amplitude at TD: the fit on X - TD keeps the numbers in range, whatever TD is.
             let td = min_max(x).0;
-            let start = a * (m * td).exp();
-            vec![td, p + start, -start, -1.0 / m]
+            let shifted: Vec<f64> = x.iter().map(|v| v - td).collect();
+            let (p, a, m) = exponential_guess(&shifted, y, true);
+            vec![td, p + a, -a, -1.0 / m]
         }),
         "ExpAssocDelay1" => Arc::new(|x, y| {
             let (td, first, last, tau) = delayed(x, y);
@@ -921,4 +1000,33 @@ pub(super) fn init_for(name: &str) -> Option<InitFn> {
         _ => return None,
     };
     Some(f)
+}
+
+#[cfg(test)]
+mod grid_tests {
+    use super::*;
+
+    /// A grid of 6 points looks at the data through `columns` once per point and grid point: with 100 000 rows that
+    /// is at most POINTS times the grid, not all the rows times it.
+    #[test]
+    fn a_grid_looks_at_no_more_than_the_thinned_points() {
+        let n = 100_000;
+        let x: Vec<f64> = (0..n).map(|i| i as f64 * 1e-3).collect();
+        let y: Vec<f64> = x.iter().map(|v| v.sin() + 2.0).collect();
+        let calls = std::cell::Cell::new(0usize);
+        let axes = vec![vec![1.0, 2.0, 3.0], vec![0.5, 1.0]];
+        let fit = grid_fit(
+            &x,
+            &y,
+            &axes,
+            |p, x| {
+                calls.set(calls.get() + 1);
+                vec![1.0, x * p[0] + p[1]]
+            },
+            |_| true,
+            |_| true,
+        );
+        assert!(fit.is_some());
+        assert!(calls.get() <= crate::start::POINTS * 6, "{} calls", calls.get());
+    }
 }

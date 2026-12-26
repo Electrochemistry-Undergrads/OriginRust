@@ -140,6 +140,17 @@ class Merge(unittest.TestCase):
         self.assertEqual(self.again, [])
         self.assertEqual(run(self.origin, "show", "main:crates/b.rs") + run(self.origin, "show", "main:docs/tasks/T1-x.md"), "2a brief")
 
+    def test_a_branch_with_task_documents_only_needs_no_second_test(self):
+        run(self.work, "checkout", "-q", "-b", "claude/x", "origin/main")
+        sha = self.commit("claude/x", "docs/tasks/T2.md", "brief\n")
+        self.commit("main", "crates/c.rs", "3\n")
+        with mock.patch.object(merge, "lists_are_right", return_value=True):
+            good, text = self.job(sha)
+        self.assertTrue(good and text.startswith("merged"), text)
+        self.assertEqual(self.again, [])
+        self.assertIn("docs/tasks/T2.md", run(self.origin, "ls-tree", "-r", "--name-only", "main"))
+        self.assertIn("crates/c.rs", run(self.origin, "ls-tree", "-r", "--name-only", "main"))
+
     def test_a_conflict_names_the_files_and_leaves_main(self):
         run(self.work, "branch", "claude/x", "main")
         sha = self.commit("claude/x", "crates/a.rs", "mine\n")

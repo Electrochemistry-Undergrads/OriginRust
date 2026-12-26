@@ -59,7 +59,9 @@ def merge(branch: str, sha: str, asked: str, tries: int, target: str, start_agai
                 say(branch, asked, f"merged: {sha}")
                 return True
             continue  # somebody else was quicker
-        came = git("diff", "--name-only", git("merge-base", "refs/merge/target", sha), "refs/merge/target").splitlines()
+        base = git("merge-base", "refs/merge/target", sha)
+        came = git("diff", "--name-only", base, "refs/merge/target").splitlines()
+        mine = git("diff", "--name-only", base, sha).splitlines()
         git("checkout", "-q", "--detach", sha)
         if not works("merge", "-q", "--no-edit", "-m", f"Merge main into {branch}", "refs/merge/target"):
             files = git("diff", "--name-only", "--diff-filter=U").splitlines()
@@ -67,8 +69,8 @@ def merge(branch: str, sha: str, asked: str, tries: int, target: str, start_agai
             say(branch, asked, "failed: conflict with main in " + ", ".join(files) + ". Merge origin/main, correct it, then `check.py push` again")
             return False
         both = git("rev-parse", "HEAD")
-        if all(check.ONLY_READ_BY_PEOPLE.fullmatch(f) for f in came) and lists_are_right():
-            sha = both  # the same code as tested
+        if any(all(check.ONLY_READ_BY_PEOPLE.fullmatch(f) for f in files) for files in (came, mine)) and lists_are_right():
+            sha = both  # the code is that of the branch or that of main, and both were tested
             continue
         if tries >= TRIES:
             say(branch, asked, f"failed: main moved on {TRIES} times during the tests. Run `check.py push` again")

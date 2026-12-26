@@ -347,6 +347,7 @@ version = "0.1.0"
 dependencies = [
  "bitflags 2.13.2",
  "bytemuck",
+ "crc32fast",
  "flate2",
  "image",
  "libc",
@@ -355,7 +356,9 @@ dependencies = [
  "num-complex",
  "num-integer",
  "num-traits",
+ "rustix 1.1.6",
  "serde",
+ "simd-adler32",
  "smallvec",
  "syn 2.0.119",
  "syn 3.0.10",

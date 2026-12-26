@@ -18,6 +18,7 @@ license.workspace = true
 [dependencies]
 bitflags = { version = "2", features = ["std"] }
 bytemuck = { version = "1", features = ["aarch64_simd", "derive", "extern_crate_alloc", "min_const_generics"] }
+crc32fast = "1"
 flate2 = { version = "1", features = ["any_impl", "zlib-rs"] }
 log = { version = "0.4", features = ["std"] }
 memchr = "2"
@@ -25,14 +26,18 @@ num-complex = "0.4"
 num-integer = { version = "0.1", features = ["i128"] }
 num-traits = { version = "0.2", features = ["i128", "libm"] }
 serde = { workspace = true }
+simd-adler32 = "0.3"
 smallvec = { version = "1", features = ["const_generics", "const_new", "union"] }
 thiserror = "2"
-ttf-parser = { version = "0.25", features = ["core_maths", "gvar-alloc"] }
+ttf-parser = { version = "0.25", features = ["core_maths", "gvar-alloc", "no-std-float"] }
 
 [build-dependencies]
 memchr = "2"
 syn = { version = "2", features = ["extra-traits", "full", "visit", "visit-mut"] }
 syn3 = { package = "syn", version = "3", features = ["extra-traits", "fold", "full", "visit", "visit-mut"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+rustix = { version = "1", features = ["event", "fs", "net", "pipe", "process", "shm", "system", "time"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [

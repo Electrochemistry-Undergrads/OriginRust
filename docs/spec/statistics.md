@@ -177,8 +177,45 @@ the printed means and sums of squares (the data are an Origin sample file and ar
 
 **Not measured:** the titles and column order of Origin's Welch and Games-Howell tables, whether it prints q or t there, Cohen's f,
 the effect size and power tables of the two-way report, its size for A*B, and what Origin prints when a test does not exist.
-**Not built:** grouping letters, the summary and diagnostic graphs, the residual plots, the difference or sample size for a wanted
+**Not built:** the summary and diagnostic graphs, the residual plots, the difference or sample size for a wanted
 power, power curves.
+
+### 2.5 Grouping letters table (T833; OriginLab's published help, the rule is Argos's choice, not measured in Origin)
+
+The Means Comparison settings of the one-way ANOVA and of the two-way ANOVA have a box "Grouping Letters Table", off by
+default. OriginLab's help says it shows "difference of mean value with letters. Same letter means no significant difference,
+while different letter mean significant difference between two groups". The help does not say how the letters are made, so
+the rule below is Argos's choice (from Piepho 2004, "An algorithm for a letter-based representation of all-pairwise
+comparisons", insert and absorb). Nothing here was run in Origin.
+
+- The groups are sorted by mean, largest first; equal means keep their input order. A group without a finite mean is left out.
+- The significant pairs are those whose comparison's `significant` flag is set (for Games-Howell, the Welch comparison). Start
+  with one set of all groups. For each significant pair, every set that holds both groups is replaced by two sets, one
+  without each group. Then every set that lies inside another set is dropped (of equal sets one is kept).
+- The sets are sorted by their members' positions in the sorted list and named `A`, `B`, ..., `Z`, `a`, ..., `z`, `(53)`,
+  `(54)`, .... A group's letters are the names of the sets that hold it, in order (`AB`).
+- No sweeping is done: the sets are exactly the maximal groups with no significant pair. Above 200 sets no table is made,
+  and a note says so.
+- Dunnett compares only with the control, so letters would be wrong: no table, and the note "Grouping letters need all pairs of
+  means; Dunnett compares with the control only." Comparison none: no table and no error.
+
+**The table** is three columns on the report sheet after the comparison block: the label column ("Grouping Letters", in the
+two-way ANOVA "Grouping Letters: <factor name>" for factor A, factor B and the cells, named `A*B`), "Mean" (in the data's units),
+and a text column "Letters". Its note is the heading "Grouping Letters (<method>, <alpha> level):" with one line per group
+("  <name>: mean <m>, <letters>"). Welch's test uses the label "Games-Howell". The rows of the Multiple Comparisons Plot are
+unchanged.
+
+**Checked:** the one-way letters of the brief's cases (T833) in `crates/calc/tests/it/grouping_letters.rs`. Their Tukey
+p-values were checked with scipy, and the letters by a brute-force search over the maximal sets of groups with no significant
+pair (run outside the repository). The two-way expected numbers come from statsmodels (type III) and
+scipy, and their letters from the same search. The Welch letters (the P, Q, R data with Games-Howell p-values from
+scipy) agree with the Sig column (`crates/core/tests/it/anova_extras.rs`).
+
+**Command line:** `analyze anova` and `anova2` `--letters` (needs all pairs, so not Dunnett). **Window:** "Grouping Letters
+Table" in the Means Comparison settings of One-Way ANOVA and Two-Way ANOVA.
+
+**Not built:** the table in the one-way and two-way repeated measures ANOVA and in the three-way ANOVA; letters on a graph;
+the Means Plot.
 
 ## 3 Frequency counts and histogram
 

@@ -123,8 +123,8 @@ pub mod xps;
 pub mod xyzarea;
 
 pub use anova::{
-    Anova, AnovaError, AnovaRow, Comparison, MeansComparison, anova_one_way, compare_means, compare_to_control, ptukey,
-    ptukey_upper, qtukey,
+    Anova, AnovaError, AnovaRow, Comparison, MeansComparison, anova_one_way, compare_means, compare_to_control,
+    grouping_letters, ptukey, ptukey_upper, qtukey,
 };
 pub use anova2::{TwoWayAnova, TwoWayError, TwoWayRow, anova_two_way};
 pub use anova3::{

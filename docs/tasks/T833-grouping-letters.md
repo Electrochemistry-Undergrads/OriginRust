@@ -1,6 +1,6 @@
 # T833: Grouping Letters Table of the one-way and two-way ANOVA
 
-**Status:** claimed 2026-12-26 (cloud session, `claude/sleepy-brown-d0b0im`).
+**Status:** done 2026-12-26 (cloud session, `claude/sleepy-brown-d0b0im`): calc, core, CLI, MCP and window built with tests; the rule is Argos's choice, not measured in Origin (`statistics.md` 2.5).
 
 ## Goal
 

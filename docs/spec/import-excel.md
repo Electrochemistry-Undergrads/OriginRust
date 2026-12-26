@@ -364,7 +364,9 @@ Origin takes over and how each looks. Everything below is Argos's choice [S].
   file's fill the other rows. So a width or height that came from the file does not follow a later change
   of the file. Read again with the box off, the file's records go and the user's stay.
 - **Failures.** Formats never make an import fail. The workbook part is the one the package names, parts
-  are found whatever their letter case, and a workbook without a styles part simply has no formats. A styles
+  are found whatever their letter case and with a backslash in a zip entry's name read as a slash, and a
+  workbook without a styles part simply has no formats. A cell style that names a font or a fill that is not
+  there is read with an empty one in its place, with a warning that counts such styles (T831). A styles
   part that cannot be read loses the formats of the cells, and a theme part that cannot be read loses the
   theme colours; column widths and row heights are read in both cases, with a warning. A sheet part that
   cannot be read gives that sheet's values only, with a warning. If `styles.xml` is so damaged that the value

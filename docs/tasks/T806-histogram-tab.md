@@ -38,9 +38,12 @@ the dialog estimated from all rows of a plot that shows only some. The number bo
 far from zero read wrong and leaving a box stored the rounded number (now 15). A negative `--hist-bins`,
 `--hist-bandwidth` or `--hist-extend` given as its own word now reaches the range check. CLI refusals now name the cause: too many
 `--hist-params` values (with both counts), Binomial trials below the mean, and the log base by its scale name.
+A column without numbers is now refused as such, not as a case of the logarithmic bins.
 
 ## Left
 
+- A plain `argos plot -t histogram` of a column without numbers writes an empty plot and exits 0, as the scatter,
+  line, box and violin templates do; only the `--hist-*` options are refused there.
 - Scale to Maximum, the curve's line style and fill colour, Bin Worksheet, Hide Bins.
 - Data height and curves in the Grouped Histogram window (they are set afterwards in Plot Details).
 - The estimates of the dialog and the CLI do not follow a Graph Slicer or Browser Graph.

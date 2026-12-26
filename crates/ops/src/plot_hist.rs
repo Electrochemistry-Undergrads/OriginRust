@@ -164,6 +164,9 @@ fn check(project: &Project, plot: &Plot, s: &Style) -> Result<()> {
         (None, None) => BinSize::Auto,
     };
     let usable: Vec<f64> = values.iter().copied().filter(|v| h.scale.log_base().is_none() || *v > 0.0).collect();
+    if values.is_empty() {
+        bail!("the histogram has no values it can bin: the plotted data has no numbers");
+    }
     if usable.is_empty() {
         bail!("the histogram has no values it can bin (logarithmic bins need numbers above zero)");
     }

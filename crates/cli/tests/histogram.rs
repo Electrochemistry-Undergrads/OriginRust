@@ -120,3 +120,20 @@ fn every_curve_is_drawn_and_settings_that_cannot_work_say_why() {
     let (ok, e) = argos(&["plot", &data, "--y", "A", "--hist-height", "density", "-o", svg]);
     assert!(!ok && e.contains("need a graph with a histogram"), "{e}");
 }
+
+#[test]
+fn a_column_without_numbers_is_refused_without_blaming_a_logarithmic_scale() {
+    let dir = scratch("empty");
+    let data = dir.join("m.csv");
+    std::fs::write(&data, "A,B\n,1\nNA,2\n-,3\n").unwrap();
+    let svg = dir.join("o.svg");
+    let run = |more: &[&str]| {
+        let mut args = vec!["plot", data.to_str().unwrap(), "-t", "histogram", "--y", "A", "-o", svg.to_str().unwrap()];
+        args.extend_from_slice(more);
+        argos(&args)
+    };
+    for more in [["--hist-scale", "linear"], ["--hist-curve", "normal"], ["--hist-height", "density"]] {
+        let (ok, e) = run(&more);
+        assert!(!ok && e.contains("has no numbers") && !e.contains("logarithmic"), "{more:?}: {e}");
+    }
+}

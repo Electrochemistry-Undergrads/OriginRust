@@ -114,3 +114,15 @@ fn options_that_do_not_fit_are_refused_with_the_reason() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn data_with_no_usable_row_is_refused() {
+    let (dir, _) = data("unusable");
+    for (name, text) in [("text", "Direction,Speed\nN,1\nNE,3\n"), ("negative", "Direction,Speed\n0,-1\n90,-3\n")] {
+        let (csv, svg) = (dir.join(format!("{name}.csv")), dir.join(format!("{name}.svg")));
+        std::fs::write(&csv, text).unwrap();
+        let (ok, e) =
+            argos(&["plot", csv.to_str().unwrap(), "-t", "wind-rose-raw", "-y", "Speed", "-o", svg.to_str().unwrap()]);
+        assert!(!ok && e.contains("no row has a direction") && !svg.exists(), "{name}: {e}");
+    }
+}

@@ -175,6 +175,13 @@ impl WindRoseOptions {
                 }
             }
         }
+        // The labels round to 12 digits: edges that agree there make bands nobody can tell apart.
+        if !edges.windows(2).all(|w| tidy(w[0]) < tidy(w[1])) {
+            return Err(match self.bins {
+                WindBins::Increment(_) => "the increment is too small for these speeds".into(),
+                WindBins::Ends(_) => "the bin ends are too close to tell apart".into(),
+            });
+        }
         let mut bands: Vec<(f64, f64)> = edges.windows(2).map(|w| (w[0], w[1])).collect();
         bands.push((edges[edges.len() - 1], OPEN_TOP));
         Ok(bands)
@@ -283,6 +290,9 @@ pub fn table(directions: &[f64], speeds: &[f64], options: &WindRoseOptions) -> R
         out.values.push(band.values);
         (out.calms, out.total) = (band.calms, band.total);
     }
+    if out.total == 0 {
+        return Err("no row has a direction in degrees and a speed of 0 or more".into());
+    }
     Ok(out)
 }
 
@@ -336,14 +346,15 @@ pub fn sector_of(direction: f64, n: usize) -> Option<usize> {
 }
 
 impl Project {
-    /// The direction column (the X of the speed column) and the values of both, masked cells missing.
+    /// The direction column (the X of the speed column) and the values of both. Masked cells and the rows
+    /// that plotting ignores (the worksheet filter) are missing, as for the graph.
     pub fn wind_rose_columns(&self, speed: ColumnId) -> Result<(ColumnId, Vec<f64>, Vec<f64>), ProjectError> {
         let (_, sheet, _) = self.locate(speed).ok_or(ProjectError::NoSuchColumn(speed))?;
         let x = sheet.column_index(speed).and_then(|i| sheet.x_for(i));
         let Some(x) = x else {
             return Err(ProjectError::WindRoseColumns("a wind rose needs an X column of directions"));
         };
-        let numbers = |c: &Column| c.numeric_unmasked().map(std::borrow::Cow::into_owned).unwrap_or_default();
+        let numbers = |c: &Column| sheet.values_of(c).map(std::borrow::Cow::into_owned).unwrap_or_default();
         let speeds = self.column(speed).map(numbers).unwrap_or_default();
         Ok((x.id, numbers(x), speeds))
     }
@@ -531,6 +542,28 @@ mod tests {
             let e = o.bands(9.0).unwrap_err();
             assert!(e.contains(why), "{e}");
         }
+    }
+
+    #[test]
+    fn data_without_a_record_and_bands_of_no_width_are_refused() {
+        let d = WindRoseOptions::default();
+        for (dirs, speeds) in [(vec![f64::NAN; 3], vec![1.0, 3.0, 5.0]), (vec![0.0, 90.0], vec![-1.0, -3.0])] {
+            let e = table(&dirs, &speeds, &d).unwrap_err();
+            assert!(e.starts_with("no row has a direction"), "{e}");
+        }
+        // Calms alone are records.
+        assert_eq!(table(&[0.0, 90.0], &[0.0, 0.0], &d).unwrap().total, 2);
+        // 1000000 + k x 0.000001 is 1000000 at 12 digits.
+        let o = WindRoseOptions {
+            minimum: Some(1e6),
+            maximum: Some(1_000_000.000_004),
+            bins: WindBins::Increment(Some(1e-6)),
+            ..d.clone()
+        };
+        let e = o.bands(1_000_000.000_003_5).unwrap_err();
+        assert_eq!(e, "the increment is too small for these speeds");
+        let o = WindRoseOptions { bins: WindBins::Ends(vec![1e6, 1_000_000.000_001]), ..d };
+        assert_eq!(o.bands(9.0).unwrap_err(), "the bin ends are too close to tell apart");
     }
 
     /// Directions and speeds on sector and band edges; the numbers are numpy.histogram2d's (numpy 2, run by

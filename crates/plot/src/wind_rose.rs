@@ -9,8 +9,17 @@ use crate::scene::{self, Anchor, Item, Stroke};
 use crate::text::{self, ASCENT, DESCENT};
 use crate::{LayerGeometry, plots::line_stroke, polar};
 use argos_core::graph::{Font, Layer};
-use argos_core::windrose::{WindRoseSpec, bin_band, compass_names};
+use argos_core::windrose::{WindRoseSpec, bin_band, compass_names, records};
 use argos_core::{Column, Project};
+
+/// All the calms of a Raw Data wind rose.
+#[derive(Clone, Copy)]
+pub(crate) struct Calms {
+    pub count: usize,
+    /// The count, or with Percent Frequency the percent of all records.
+    pub value: f64,
+    pub percent: bool,
+}
 
 pub(crate) struct WindRoseData {
     /// The centre of each sector in degrees.
@@ -19,11 +28,11 @@ pub(crate) struct WindRoseData {
     pub values: Vec<f64>,
     /// The pile below the band in each sector (set by [`pile`]).
     pub base: Vec<f64>,
-    /// The angular width of a sector in degrees.
+    /// The angular width of a wedge in degrees.
     pub width: f64,
     pub paddle: bool,
-    /// Raw Data with calms apart: all the calms (a count, or percent), and whether that is a percent.
-    pub calms: Option<(f64, bool)>,
+    /// Raw Data with calms apart.
+    pub calms: Option<Calms>,
 }
 
 impl WindRoseData {
@@ -46,7 +55,9 @@ impl WindRoseData {
                 }
                 let band = bin_band(&directions, &speeds, &spec);
                 if spec.calms {
-                    calms = Some((band.calms.iter().sum(), spec.percent));
+                    let count =
+                        records(&directions, &speeds, spec.sectors.max(1), false).filter(|r| r.1 == 0.0).count();
+                    calms = Some(Calms { count, value: band.calms.iter().sum(), percent: spec.percent });
                 }
                 let n = band.values.len();
                 ((0..n).map(|k| k as f64 * 360.0 / n as f64).collect(), band.values)
@@ -68,13 +79,13 @@ impl WindRoseData {
                 (angles, values)
             }
         };
-        // Origin 2016 draws Binned Data wedges 22.5 degrees wide whatever the number of rows (measured on 8
-        // directions 45 degrees apart, T327); more than 16 rows share the circle evenly (Argos's choice).
-        let width = if spec.speed.is_some() {
-            360.0 / angles.len().max(1) as f64
-        } else {
-            (360.0 / angles.len().max(1) as f64).min(22.5)
+        // A wedge is half as wide as the spacing of the sectors: measured in Origin 2016 on eight directions 45
+        // degrees apart (22.5, T327), and so drawn in the pictures of OriginLab's pages for 16 sectors (11.25).
+        let spacing = match spec.speed {
+            Some(_) => 360.0 / angles.len().max(1) as f64,
+            None => spacing(&angles),
         };
+        let width = spacing / 2.0;
         let base = vec![0.0; values.len()];
         WindRoseData { angles, values, base, width, paddle: spec.paddle, calms }
     }
@@ -88,6 +99,18 @@ impl WindRoseData {
             (0.0, top)
         }
     }
+}
+
+/// The smallest angle between two different directions of a frequency table (Argos's choice for uneven
+/// ones); 45 degrees, which gives the measured 22.5 degree wedges, for a single direction.
+fn spacing(angles: &[f64]) -> f64 {
+    let mut sorted = angles.to_vec();
+    sorted.sort_by(f64::total_cmp);
+    let wrap = sorted.first().zip(sorted.last()).map(|(a, b)| a + 360.0 - b);
+    let gaps = sorted.windows(2).map(|w| w[1] - w[0]).chain(wrap);
+    // Equal directions, as 0 and 360, are no gap.
+    let least = gaps.filter(|g| *g > 1e-6).fold(360.0, f64::min);
+    if least > 360.0 - 1e-6 { 45.0 } else { least }
 }
 
 /// Piles the wind rose bands of a layer: each band starts, sector by sector, where the bands plotted
@@ -177,8 +200,9 @@ fn quantity(v: f64, percent: bool) -> String {
     }
 }
 
-/// The calms of a Raw Data wind rose: the calm circle with its number, and below the graph at the left
-/// "Calms: n" and the direction column's name (Origin's page, measured).
+/// The calms of a Raw Data wind rose: the calm circle with their number (or percent), and below the graph at
+/// the left "Calms: n", the count, and the direction column's name (Origin's page, measured; the pictures of
+/// OriginLab's pages write no percent sign there).
 pub(crate) fn draw_calms(
     out: &mut Vec<Item>,
     project: &Project,
@@ -196,17 +220,17 @@ pub(crate) fn draw_calms(
         polar::circle(&mut d, map.cx, map.cy, hole);
         out.push(Item::Path { d, fill: None, stroke: Some(Stroke::solid(font.color, layer.x_axis.line_width_pt)) });
     }
-    let Some(((n, percent), x)) = calms else { return };
+    let Some((calms, x)) = calms else { return };
     let line = (ASCENT + DESCENT) * font.size_pt;
     if hole > 0.0 {
         // Small enough to stand inside the circle.
         let size = font.size_pt.min(hole * 0.42);
-        for (text, dy) in [("Calms:".to_string(), -0.15), (quantity(n, percent), 0.95)] {
+        for (text, dy) in [("Calms:".to_string(), -0.15), (quantity(calms.value, calms.percent), 0.95)] {
             text::place(out, m, &text, font, size, (map.cx, map.cy + dy * size), Anchor::Middle, 0.0);
         }
     }
     let at = (map.cx - 1.55 * map.radius, map.cy + map.radius + 1.6 * line);
-    text::place_literal(out, m, &format!("Calms: {}", quantity(n, percent)), font, at);
+    text::place_literal(out, m, &format!("Calms: {}", calms.count), font, at);
     if let Some(name) = x.and_then(|id| project.column(id)).map(Column::display_name) {
         text::place_literal(out, m, name, font, (at.0, at.1 + line));
     }

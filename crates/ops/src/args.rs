@@ -999,6 +999,45 @@ pub struct StyleArgs {
     /// from it), from 2 to 1000 (default 20).
     #[arg(long, value_name = "N")]
     pub hex_bins: Option<usize>,
+    /// Histograms (-t histogram): what a bar's height stands for: count (default), relative (relative frequency,
+    /// the count divided by the number of values) or density (relative frequency divided by the bin width).
+    #[arg(long, value_name = "count|relative|density")]
+    pub hist_height: Option<String>,
+    /// Histograms: the number of bins (they divide the automatic range, or --hist-begin to --hist-end).
+    #[arg(long, value_name = "N", conflicts_with = "hist_bin_size", allow_hyphen_values = true)]
+    pub hist_bins: Option<u32>,
+    /// Histograms: the size of the bins (on a logarithmic --hist-scale, a step of the logarithm).
+    #[arg(long, value_name = "SIZE", allow_hyphen_values = true)]
+    pub hist_bin_size: Option<f64>,
+    /// Histograms: the start of the first bin.
+    #[arg(long, value_name = "X", allow_hyphen_values = true)]
+    pub hist_begin: Option<f64>,
+    /// Histograms: the end of the last bin.
+    #[arg(long, value_name = "X", allow_hyphen_values = true)]
+    pub hist_end: Option<f64>,
+    /// Histograms: bins equal on a linear (default) or logarithmic scale, which the X axis takes too.
+    #[arg(long, value_name = "linear|log10|log2|ln")]
+    pub hist_scale: Option<String>,
+    /// Histograms: the distribution curve over the bars: normal, lognormal, weibull, exponential, gamma, laplace,
+    /// lorentz, kernel, poisson or binomial; none takes it away. Its parameters are estimated from the values.
+    #[arg(long, value_name = "CURVE")]
+    pub hist_curve: Option<String>,
+    /// The curve's parameters instead of the estimates, in the order of Origin's Distribution tab (for example
+    /// mean,SD of normal, shape,scale of weibull, trials,p of binomial). A second value left out is estimated.
+    #[arg(long, value_delimiter = ',', value_name = "P1[,P2]", allow_hyphen_values = true)]
+    pub hist_params: Vec<f64>,
+    /// --hist-curve kernel: the bandwidth: scott (default), silverman, sd:K (K standard deviations) or a number.
+    #[arg(long, value_name = "RULE", allow_hyphen_values = true)]
+    pub hist_bandwidth: Option<String>,
+    /// --hist-curve kernel: how far the curve reaches past the values, in percent of the bandwidth (default 200).
+    #[arg(long, value_name = "PCT", allow_hyphen_values = true)]
+    pub hist_extend: Option<f64>,
+    /// Fill the area under the histogram's curve.
+    #[arg(long)]
+    pub hist_fill: bool,
+    /// Write the curve's parameters at the top left of the layer.
+    #[arg(long)]
+    pub hist_table: bool,
     /// 2D kernel density (-t kde-2d): the bandwidth method: bivariate (default, the Bivariate Kernel Density
     /// Estimator) or thumb (Rule of Thumb).
     #[arg(long, value_name = "METHOD")]

@@ -53,6 +53,7 @@ pub mod fsd;
 pub mod graph_summary;
 pub mod gridding;
 pub mod hexbin;
+pub mod histogram;
 pub mod homogeneity;
 pub mod hypothesis;
 pub mod iir;

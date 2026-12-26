@@ -3,6 +3,7 @@
 //! current folder, environment variables) belongs in `tests/` itself, where Cargo makes it a program of its own.
 
 mod constant_axes;
+mod drawn_from;
 mod label_links;
 mod origin_cases;
 mod picture;

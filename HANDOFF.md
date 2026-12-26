@@ -73,7 +73,7 @@ Merged into `main` on the owner's word. It had no access to the board or to Orig
 ## Cloud session of 2026-12-22 (third session, branch `claude/admiring-cray-k6hgak`)
 
 Unfinished items of the greyed menus. Merged into `main` on the owner's word (2026-12-22 and 2026-12-24): T750 to T756, T747,
-T818, T820 and the Apply Formats part of T72; T757 was examined and not built. T819 (row height with the mouse) and T816 (View > Actively Update Plots, project field `plots_wait`), both 2026-12-25, are done too. T824: the matrix window lays out only visible cells, and opening another project closes its windows; a new dialog field of the app must be added to `reset_views` and `dialog_open`, or to the lists in the test `every_window_of_the_app_is_closed_with_the_project`. T749: automatic starting values are chosen after trial fits (`crates/fit/src/choose.rs`), so they suit any unit and offset; fits with every value typed keep Origin's iteration. T823: layout pages take pictures from files, tables, Paste and Paste Link, picture holders and Copy Page. T816, T819, T824, T749, T822, T823, T825 and T826 are in `main` (full run of 2026-12-26: 7154 passed, 0 failed). T822: Cox regression takes one pass over the sorted cases. T826: Excel files bring their cell formats (`crates/io/src/excel/styles.rs`; `FormatRange::imported` marks the file's records for Re-Import); open: measure which formats Origin takes over. T825: small faults of Text & Numeric cells, cell editors out of view and matrix windows; open: show Origin an `.opj` with a formatted Text & Numeric column, and the Results Log is saved in no project file. In work: T821, T827, T830 and T831 (T827 and T831 are issues 8 and 13 of [docs/perf](docs/perf/README.md)); the other issues of that list, T828 and T829 among them, are in work on `claude/funny-euler-qava36`. The automatic checks (CI) use the newest Rust release: lint with that one before a push to `main` (`cargo +<version> clippy`), an older one misses its new lints. The session
+T818, T820 and the Apply Formats part of T72; T757 was examined and not built. T819 (row height with the mouse) and T816 (View > Actively Update Plots, project field `plots_wait`), both 2026-12-25, are done too. T824: the matrix window lays out only visible cells, and opening another project closes its windows; a new dialog field of the app must be added to `reset_views` and `dialog_open`, or to the lists in the test `every_window_of_the_app_is_closed_with_the_project`. T749: automatic starting values are chosen after trial fits (`crates/fit/src/choose.rs`), so they suit any unit and offset; fits with every value typed keep Origin's iteration. T823: layout pages take pictures from files, tables, Paste and Paste Link, picture holders and Copy Page. T816, T819, T824, T749, T822, T823, T825 and T826 are in `main` (full run of 2026-12-26: 7154 passed, 0 failed). T822: Cox regression takes one pass over the sorted cases. T826: Excel files bring their cell formats (`crates/io/src/excel/styles.rs`; `FormatRange::imported` marks the file's records for Re-Import); open: measure which formats Origin takes over. T825: small faults of Text & Numeric cells, cell editors out of view and matrix windows; open: show Origin an `.opj` with a formatted Text & Numeric column, and the Results Log is saved in no project file. T827: a cached picture (graph window, Full Screen, graph in a cell, layout item, Notes figure) is drawn again only when what it shows changed (`crates/core/src/drawn.rs`, `DrawnFrom`); a new field of `Project` must be sorted in `Project::drawn_settings`, and anything a drawing reads outside its graph and the books it names must be added to `DrawnFrom`. T831 (quicker text import: fields are borrowed from the file text; Sort Columns moves the cell formats of all columns in one pass, `Worksheet::formats_reorder_columns`) is done 2026-12-26. In work: T821 and T830. The automatic checks (CI) use the newest Rust release: lint with that one before a push to `main` (`cargo +<version> clippy`), an older one misses its new lints. The session
 had no access to the board or to Origin, so everything below follows Origin's public documentation and is
 **not measured**. The numbers T750 to T757 were free on GitHub: renumber them if
 the board already used them.
@@ -108,9 +108,9 @@ published formulas and worked examples and checked with independent maths. The l
 [task index](docs/tasks/README.md). T762 to T765 belong to `claude/admiring-keller-x39lkp`, T749 and T754 to T757 to
 `claude/admiring-cray-k6hgak`.
 
-State on 2026-12-26, with `main` of that day merged in: 31 of the 45 are done (T770 to T776, T778 to T792,
-T797, T799 to T802, T806, T808, T809 and T811). T804, T807 and T810 are built and in their last checks; T777, T793 to T796,
-T798, T803, T805 and T812 to T814 follow, and the start values of the T780 functions. The status of each is in the task index.
+State on 2026-12-26: 33 of the 45 are done (T770 to T776, T778 to T792, T797, T799 to T802, T804, T806 to T809 and T811). T803, T805
+and T810 are being built; T777, T793 to T796, T798 and T812 to T814 follow, and the start values of the T780 functions. The status
+of each is in the task index.
 
 ## Comparisons with Origin, 2026-12-23 and 2026-12-24 (branch `origin-pool`)
 
@@ -207,8 +207,8 @@ or stacked bars/areas.
 - **When unsure, copy Origin:** measure it through `tools/origin-ref/` (or read its docs for
   behaviour) and copy it; record the measurement in the spec. Don't ask the owner what Origin can
   answer. Clean-room: copy behaviour and layout, never code, icons, help text or files.
-- **Subagents:** Claude sessions use Sonnet for building, research and reviews, and Haiku for tests
-  and output checks. **Codex sessions use Terra instead of Sonnet and Luna instead of Haiku.**
+- **Subagents:** who does what is in AGENTS.md. In Claude sessions the builder is Haiku, the reviewer Sonnet, the strongest model Opus.
+  **Codex sessions use Luna as the builder and Terra as the reviewer.**
 - **Watch for overlap:** while work is in flight, check the board and `origin/main` for another
   session taking or overlapping the task; reconcile new work before merging and never overwrite
   another session's work.

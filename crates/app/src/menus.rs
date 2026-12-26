@@ -1097,7 +1097,7 @@ pub struct MenuContext<'a> {
     pub link_cells: bool,
     /// On a graph: the Y columns of the active layer's visible plots of numbers that sit in the same
     /// worksheet as `curve`, the active plot first, then the others in plot order. The tools that
-    /// compare curves (Average Multiple Curves, Intersect) start from these.
+    /// compare curves (Average/Merge Multiple Curves, Intersect) start from these.
     pub layer_curves: Vec<ColumnId>,
     /// The stack mode of the active layer of the active graph (the tick of Graph > Offset Grouped
     /// Data in Layer); `None` without a graph.
@@ -1951,7 +1951,7 @@ fn plot_menu() -> Vec<Entry> {
                     item("Polar theta(X) r(Y)", Cmd::Plot(Template::Polar)),
                     item("Polar r(X) theta(Y)", Cmd::Plot(Template::PolarRTheta)),
                     item("Wind Rose - Binned Data", Cmd::Plot(Template::WindRoseBinned)),
-                    item("Wind Rose - Raw Data", Cmd::Plot(Template::WindRoseRaw)),
+                    item("Wind Rose - Raw Data...", Cmd::Plot(Template::WindRoseRaw)),
                 ],
                 vec![item("Ternary", Cmd::Plot(Template::Ternary))],
                 vec![item("Piper", Cmd::Plot(Template::Piper))],
@@ -2182,6 +2182,7 @@ fn analysis_menu() -> Vec<Entry> {
                 item("Interpolate/Extrapolate...", Cmd::Analyze(AnalysisKind::Interpolate)),
                 item("Interpolate/Extrapolate Y from X...", Cmd::InterpolateFromColumn),
                 item("Trace Interpolation...", Cmd::Analyze(AnalysisKind::TraceInterp)),
+                item("XYZ Trace Interpolation...", Cmd::Analyze(AnalysisKind::XyzTrace)),
                 item("Linear Interpolation...", Cmd::InterpolateWith(argos_core::analysis::InterpMethod::Linear)),
                 item("Spline Interpolation...", Cmd::InterpolateWith(argos_core::analysis::InterpMethod::CubicSpline)),
                 item("B-Spline Interpolation...", Cmd::InterpolateWith(argos_core::analysis::InterpMethod::BSpline)),
@@ -2190,11 +2191,11 @@ fn analysis_menu() -> Vec<Entry> {
                 // Argos's own: Origin has the levelcrossing X-Function but no menu item for it.
                 item("Level Crossing...", Cmd::Analyze(AnalysisKind::LevelCrossing)),
                 item("Normalize Columns...", Cmd::Analyze(AnalysisKind::Normalize)),
-                item("Average M&ultiple Curves...", Cmd::Analyze(AnalysisKind::AverageCurves)),
+                item("Average/Merge M&ultiple Curves...", Cmd::Analyze(AnalysisKind::AverageCurves)),
                 item("Polygon Area...", Cmd::Analyze(AnalysisKind::PolygonArea)),
                 item("XYZ Surface Area...", Cmd::Analyze(AnalysisKind::XyzArea)),
                 item("Median Filter...", Cmd::Analyze(AnalysisKind::MedianFilter)),
-                // Marked, with the "u" of Average Multiple Curves: the automatic letters run out here.
+                // Marked, with the "u" of Average/Merge Multiple Curves: the automatic letters run out here.
                 item("Speci&al Filter...", Cmd::Matrix(MatrixCmd::SpecialFilter)),
                 item("In&verse...", Cmd::Matrix(MatrixCmd::Inverse)),
             ],

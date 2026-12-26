@@ -34,6 +34,10 @@ pub enum CommonX {
     /// Origin's Auto number of evenly spaced points (the default): five times the mean number of
     /// points per curve (rounded down), at most 1000 (measured).
     Auto,
+    /// Origin's Follow Curve Trace: every curve is resampled along its own path at this many points
+    /// (`None`: the Auto number) and X and Y are averaged point by point, for cyclic data. The range
+    /// is not used (see `curves_merge`).
+    Trace(Option<usize>),
 }
 
 /// The number of points of [`CommonX::Auto`] for curves with these numbers of points.
@@ -57,6 +61,9 @@ pub enum XRange {
     /// continued past its ends (a straight line through its end points for linear interpolation),
     /// so every curve counts everywhere (measured).
     Full,
+    /// Origin's Custom: from [`AverageOptions::x_min`] to [`AverageOptions::x_max`] (`None`: the end
+    /// of the full range), the curves continued past their ends as for [`XRange::Full`].
+    Custom,
 }
 
 /// The interpolation between the points of a curve.
@@ -66,6 +73,16 @@ pub enum AverageMethod {
     Linear,
     CubicSpline,
     Akima,
+    /// Origin's B-Spline: the cubic B-spline of Interpolate/Extrapolate with its automatic smoothing
+    /// factor, continued past the ends by a straight line.
+    BSpline,
+}
+
+/// Origin's default Tolerance for Common X Values.
+pub const AVERAGE_TOLERANCE: f64 = 1e-8;
+
+fn default_tolerance() -> f64 {
+    AVERAGE_TOLERANCE
 }
 
 /// Options of [`average_curves`].
@@ -74,12 +91,27 @@ pub struct AverageOptions {
     pub x: CommonX,
     pub range: XRange,
     pub method: AverageMethod,
+    /// The ends of [`XRange::Custom`]; `None` takes the end of the full range.
+    #[serde(default)]
+    pub x_min: Option<f64>,
+    #[serde(default)]
+    pub x_max: Option<f64>,
+    /// X values of [`CommonX::Points`] closer than this are one X (an absolute difference).
+    #[serde(default = "default_tolerance")]
+    pub tolerance: f64,
 }
 
 impl Default for AverageOptions {
     /// Origin's defaults: Full X Range, Auto points, linear interpolation.
     fn default() -> Self {
-        AverageOptions { x: CommonX::Auto, range: XRange::Full, method: AverageMethod::Linear }
+        AverageOptions {
+            x: CommonX::Auto,
+            range: XRange::Full,
+            method: AverageMethod::Linear,
+            x_min: None,
+            x_max: None,
+            tolerance: AVERAGE_TOLERANCE,
+        }
     }
 }
 
@@ -114,6 +146,16 @@ pub enum CurveError {
     NoReference(usize),
     /// Fewer than two points were asked for.
     TooFewPoints,
+    /// The custom X range is not a range: its start is not below its end.
+    BadCustomRange { from: f64, to: f64 },
+    /// The tolerance for common X values is negative or not a number.
+    BadTolerance(f64),
+    /// B-Spline needs four different X values; curve (0-based) has fewer.
+    BSplineTooShort(usize),
+    /// Follow Curve Trace: curve (0-based) has too few points along its path for the method.
+    TraceTooShort { curve: usize, need: usize },
+    /// Follow Curve Trace has no Akima spline.
+    TraceAkima,
 }
 
 impl fmt::Display for CurveError {
@@ -132,13 +174,31 @@ impl fmt::Display for CurveError {
             CurveError::NoCommonRange => write!(f, "the curves have no X range in common"),
             CurveError::NoReference(c) => write!(f, "there is no curve {} to take the X values from", c + 1),
             CurveError::TooFewPoints => write!(f, "at least two result points are needed"),
+            CurveError::BadCustomRange { from, to } => {
+                write!(f, "the custom X range from {from} to {to} is empty: X Minimum must be below X Maximum")
+            }
+            CurveError::BadTolerance(t) => {
+                write!(f, "{t} is not a usable tolerance: give 0 or a positive number")
+            }
+            CurveError::BSplineTooShort(c) => {
+                write!(f, "curve {} has fewer than four different X values, which B-Spline needs", c + 1)
+            }
+            CurveError::TraceTooShort { curve, need } => write!(
+                f,
+                "curve {} needs at least {need} points that differ in X and in Y next to each other (neighbouring \
+                 points with the same X or the same Y count once, so a flat curve leaves only one)",
+                curve + 1
+            ),
+            CurveError::TraceAkima => {
+                write!(f, "Follow Curve Trace offers Linear, Spline and B-Spline, not the Akima spline")
+            }
         }
     }
 }
 
 impl std::error::Error for CurveError {}
 
-fn finite_points(x: &[f64], y: &[f64]) -> Vec<(f64, f64)> {
+pub(crate) fn finite_points(x: &[f64], y: &[f64]) -> Vec<(f64, f64)> {
     x.iter().zip(y).filter(|(a, b)| a.is_finite() && b.is_finite()).map(|(&a, &b)| (a, b)).collect()
 }
 
@@ -218,8 +278,14 @@ pub fn average_curves(curves: &[(&[f64], &[f64])], options: &AverageOptions) -> 
     if curves.len() < 2 {
         return Err(CurveError::TooFewCurves);
     }
+    if !(options.tolerance.is_finite() && options.tolerance >= 0.0) {
+        return Err(CurveError::BadTolerance(options.tolerance));
+    }
     let raw: Vec<Vec<(f64, f64)>> = curves.iter().map(|(x, y)| finite_points(x, y)).collect();
 
+    if let CommonX::Trace(points) = options.x {
+        return crate::curves_merge::trace_average(curves, &raw, points, options.method);
+    }
     // The curves share one X column: average row by row.
     if options.x == CommonX::Points
         && let Some(r) = shared_x_average(curves, &raw)
@@ -230,20 +296,37 @@ pub fn average_curves(curves: &[(&[f64], &[f64])], options: &AverageOptions) -> 
     let ordered: Vec<Vec<(f64, f64)>> =
         raw.iter().enumerate().map(|(i, c)| monotonic_increasing(c, i)).collect::<Result<_, _>>()?;
     if options.x == CommonX::Points {
-        return Ok(pooled_points_average(&ordered));
+        return Ok(pooled_points_average(&ordered, options.tolerance));
+    }
+    if options.method == AverageMethod::BSpline
+        && let Some(short) = ordered.iter().position(|c| c.len() < 4)
+    {
+        return Err(CurveError::BSplineTooShort(short));
     }
     let starts = ordered.iter().map(|c| c[0].0);
     let ends = ordered.iter().map(|c| c[c.len() - 1].0);
     let (lo, hi) = match options.range {
         XRange::Intersection => (starts.fold(f64::NEG_INFINITY, f64::max), ends.fold(f64::INFINITY, f64::min)),
-        XRange::Union | XRange::Full => (starts.fold(f64::INFINITY, f64::min), ends.fold(f64::NEG_INFINITY, f64::max)),
+        XRange::Union | XRange::Full | XRange::Custom => {
+            (starts.fold(f64::INFINITY, f64::min), ends.fold(f64::NEG_INFINITY, f64::max))
+        }
+    };
+    let (lo, hi) = if options.range == XRange::Custom {
+        let (from, to) = (options.x_min.unwrap_or(lo), options.x_max.unwrap_or(hi));
+        let chosen = options.x_min.is_some() || options.x_max.is_some();
+        if chosen && !(from.is_finite() && to.is_finite() && from < to && (to - from).is_finite()) {
+            return Err(CurveError::BadCustomRange { from, to });
+        }
+        (from, to)
+    } else {
+        (lo, hi)
     };
     if lo > hi {
         return Err(CurveError::NoCommonRange);
     }
 
     let grid: Vec<f64> = match options.x {
-        CommonX::Points => unreachable!("Same as Source X is averaged above"),
+        CommonX::Points | CommonX::Trace(_) => unreachable!("averaged above"),
         CommonX::Evenly(_) | CommonX::Auto => {
             let n = match options.x {
                 CommonX::Evenly(n) => n,
@@ -272,14 +355,16 @@ pub fn average_curves(curves: &[(&[f64], &[f64])], options: &AverageOptions) -> 
         AverageMethod::Linear => InterpMethod::Linear,
         AverageMethod::CubicSpline => InterpMethod::CubicSpline,
         AverageMethod::Akima => InterpMethod::Akima,
+        AverageMethod::BSpline => InterpMethod::BSpline,
     };
     let span = (hi - lo).abs();
     let columns: Vec<Vec<f64>> = ordered
         .iter()
-        .map(|curve| {
+        .zip(&raw)
+        .map(|(curve, sheet_order)| {
             let (c_lo, c_hi) = (curve[0].0, curve[curve.len() - 1].0);
             let tol = 1e-12 * span.max(c_lo.abs()).max(c_hi.abs());
-            let full = options.range == XRange::Full;
+            let full = matches!(options.range, XRange::Full | XRange::Custom);
             let inside: Vec<usize> =
                 (0..grid.len()).filter(|&k| full || (grid[k] >= c_lo - tol && grid[k] <= c_hi + tol)).collect();
             let mut out = vec![f64::NAN; grid.len()];
@@ -294,8 +379,10 @@ pub fn average_curves(curves: &[(&[f64], &[f64])], options: &AverageOptions) -> 
             } else {
                 let at: Vec<f64> =
                     inside.iter().map(|&k| if full { grid[k] } else { grid[k].clamp(c_lo, c_hi) }).collect();
-                let xs: Vec<f64> = curve.iter().map(|p| p.0).collect();
-                let ys: Vec<f64> = curve.iter().map(|p| p.1).collect();
+                // B-Spline picks its smoothing factor from the rows in sheet order, as interp1 does.
+                let pts = if method == InterpMethod::BSpline { sheet_order } else { curve };
+                let xs: Vec<f64> = pts.iter().map(|p| p.0).collect();
+                let ys: Vec<f64> = pts.iter().map(|p| p.1).collect();
                 let extrapolation = if full { Extrapolation::Extrapolate } else { Extrapolation::Missing };
                 // Origin 2016's Spline is a natural cubic spline, continued past the ends by its end cubic (T729: y = x^2
                 // on 0..5 averaged with a line gave 0.342105 at 0.5 and 29.657895 at 5.5).
@@ -327,7 +414,7 @@ pub fn average_curves(curves: &[(&[f64], &[f64])], options: &AverageOptions) -> 
 }
 
 /// The smallest and largest finite value (NaN, NaN when there is none).
-fn min_max(values: impl Iterator<Item = f64>) -> (f64, f64) {
+pub(crate) fn min_max(values: impl Iterator<Item = f64>) -> (f64, f64) {
     values.filter(|v| v.is_finite()).fold((f64::NAN, f64::NAN), |(lo, hi), v| {
         (if lo.is_nan() { v } else { lo.min(v) }, if hi.is_nan() { v } else { hi.max(v) })
     })
@@ -350,15 +437,17 @@ fn linear_extended(pts: &[(f64, f64)], x: f64) -> f64 {
 /// every curve, over the whole range (not only where all curves have data), with no interpolation. At each X only the
 /// curves that have a point there count; X values closer than 1e-8 (Origin's Tolerance for Common X Values) are one
 /// X, the mean of those values (`3` and `3.0000000001` gave `3.00000000005`).
-fn pooled_points_average(curves: &[Vec<(f64, f64)>]) -> AverageResult {
-    const TOLERANCE: f64 = 1e-8;
+fn pooled_points_average(curves: &[Vec<(f64, f64)>], tolerance: f64) -> AverageResult {
     let mut all: Vec<(f64, f64)> = curves.iter().flatten().copied().collect();
     all.sort_by(|a, b| a.0.total_cmp(&b.0));
     let (mut xs, mut mean, mut sd, mut n, mut min, mut max) =
         (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
     let mut i = 0;
     while i < all.len() {
-        let j = all[i..].iter().position(|p| (p.0 - all[i].0).abs() >= TOLERANCE).map_or(all.len(), |k| i + k);
+        let j = all[i..]
+            .iter()
+            .position(|p| p.0 != all[i].0 && (p.0 - all[i].0).abs() >= tolerance)
+            .map_or(all.len(), |k| i + k);
         let group = &all[i..j];
         let (m, s, count) = mean_sd(group.iter().map(|p| p.1));
         let (lo, hi) = min_max(group.iter().map(|p| p.1));
@@ -421,7 +510,7 @@ fn shared_x_average(curves: &[(&[f64], &[f64])], raw: &[Vec<(f64, f64)>]) -> Opt
 }
 
 /// Mean, sample standard deviation and count of the finite values.
-fn mean_sd(values: impl Iterator<Item = f64> + Clone) -> (f64, f64, usize) {
+pub(crate) fn mean_sd(values: impl Iterator<Item = f64> + Clone) -> (f64, f64, usize) {
     let v: Vec<f64> = values.filter(|x| x.is_finite()).collect();
     let n = v.len();
     if n == 0 {
@@ -810,7 +899,7 @@ mod tests {
     /// Every X value (or row by row for a shared X) over the range covered by every curve: the
     /// choices the tests below exercise (Origin's defaults are tested in `average_matches_origin`).
     fn argos_points() -> AverageOptions {
-        AverageOptions { x: CommonX::Points, range: XRange::Intersection, method: AverageMethod::Linear }
+        AverageOptions { x: CommonX::Points, range: XRange::Intersection, ..AverageOptions::default() }
     }
 
     /// Numbers measured with Origin's `avecurves` (`re-workspace/scratch/curvemath2/cm*.out.txt`).
@@ -1101,7 +1190,12 @@ mod tests {
         let y1 = x1.map(|x: f64| x * x);
         let x2 = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0];
         let y2 = x2.map(|x: f64| 10.0 - x);
-        let o = AverageOptions { x: CommonX::Evenly(13), range: XRange::Full, method: AverageMethod::CubicSpline };
+        let o = AverageOptions {
+            x: CommonX::Evenly(13),
+            range: XRange::Full,
+            method: AverageMethod::CubicSpline,
+            ..AverageOptions::default()
+        };
         let r = average_curves(&[(&x1, &y1), (&x2, &y2)], &o).unwrap();
         let origin = [
             5.0,
@@ -1290,7 +1384,12 @@ mod tests {
         let xb: Vec<f64> = (2..=10).map(|k| f64::from(k) * 0.5).collect();
         let ya: Vec<f64> = xa.iter().map(|x| x * x * x).collect();
         let yb: Vec<f64> = xb.iter().map(|x| x * x * x + 10.0).collect();
-        let o = AverageOptions { x: CommonX::Evenly(6), range: XRange::Union, method: AverageMethod::CubicSpline };
+        let o = AverageOptions {
+            x: CommonX::Evenly(6),
+            range: XRange::Union,
+            method: AverageMethod::CubicSpline,
+            ..AverageOptions::default()
+        };
         let r = average_curves(&[(&xa, &ya), (&xb, &yb)], &o).unwrap();
         assert_eq!(r.x, [0.0, 1.0, 2.0, 3.0, 4.0, 5.0]);
         assert_eq!(r.n, [1, 2, 2, 2, 2, 1]);

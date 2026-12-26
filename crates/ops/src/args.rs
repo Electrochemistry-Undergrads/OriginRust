@@ -1094,6 +1094,39 @@ pub struct StyleArgs {
     /// 2D kernel density: also put the density into a new matrix book of the project (kept with --save).
     #[arg(long)]
     pub kde_matrix: bool,
+    /// Wind Rose - Raw Data (-t wind-rose-raw): the number of direction sectors, 2 to 360 (default 16).
+    #[arg(long, value_name = "N")]
+    pub wind_sectors: Option<usize>,
+    /// Wind Rose - Raw Data: the compass names round the circle: 4, 8 or 16 (default).
+    #[arg(long, value_name = "N")]
+    pub wind_labels: Option<u8>,
+    /// Wind Rose - Raw Data: the spoke style: sector (default) or paddle (bars of one width; lines without a calm circle).
+    #[arg(long, value_name = "STYLE")]
+    pub wind_spoke: Option<String>,
+    /// Wind Rose - Raw Data: the minimum speed, where the first band starts (default 0).
+    #[arg(long, value_name = "SPEED", allow_hyphen_values = true)]
+    pub wind_min: Option<f64>,
+    /// Wind Rose - Raw Data: the maximum speed, where the open band starts (default: the first band edge above the top speed).
+    #[arg(long, value_name = "SPEED", allow_hyphen_values = true)]
+    pub wind_max: Option<f64>,
+    /// Wind Rose - Raw Data: the width of the speed bands (default: the 1-2-5 step nearest a fifth of the range).
+    #[arg(long, value_name = "SPEED", allow_hyphen_values = true)]
+    pub wind_increment: Option<f64>,
+    /// Wind Rose - Raw Data: the upper ends of the speed bands instead of a width, such as "2 5 10".
+    #[arg(long, value_name = "ENDS", allow_hyphen_values = true)]
+    pub wind_ends: Option<String>,
+    /// Wind Rose - Raw Data: an empty circle in the middle (15 % of the radius) with the number of calms (speed 0).
+    #[arg(long)]
+    pub wind_calm_circle: bool,
+    /// Wind Rose - Raw Data: the directions are where the wind blows to (default: where it blows from).
+    #[arg(long)]
+    pub wind_to: bool,
+    /// Wind Rose - Raw Data: percent of all records, calms included, instead of counts.
+    #[arg(long)]
+    pub wind_percent: bool,
+    /// Wind Rose - Raw Data: also list each speed band's total in the WindRose sheet (kept with --save).
+    #[arg(long)]
+    pub wind_subtotal: bool,
     /// Treemaps (-t treemap): the layout of every level: squarified (default), squarified-plus, split, pivot-size,
     /// pivot-middle or pivot-split-size.
     #[arg(long, value_name = "LAYOUT")]
@@ -2286,11 +2319,11 @@ pub enum InterpKind {
     BSpline,
 }
 
-/// Origin's Averaged X choices of Average Multiple Curves, and Argos's `any`.
+/// Origin's Averaged X choices of Average/Merge Multiple Curves, and Argos's `any`.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
 pub enum AverageX {
     /// Same as Source X: curves that share an X column are averaged row by row (otherwise every X
-    /// value of the curves over the range they all cover).
+    /// value of every curve, each averaged over the curves that have a point there).
     Same,
     /// Common X Range: evenly spaced X over the range every curve covers.
     Common,
@@ -2299,6 +2332,12 @@ pub enum AverageX {
     Full,
     /// Evenly spaced X from the smallest to the largest X, each curve counted only where it has data.
     Any,
+    /// Origin's Custom: evenly spaced X from --x-min to --x-max, each curve continued past its ends.
+    Custom,
+    /// Origin's Follow Curve Trace, for cyclic data: each curve is resampled along its own path and X
+    /// and Y are averaged point by point. Neighbouring points with the same X or the same Y are first
+    /// replaced by their mean, so a flat start or end is shortened.
+    Trace,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
@@ -2306,6 +2345,17 @@ pub enum AverageInterp {
     Linear,
     Spline,
     Akima,
+    /// Origin's B-Spline.
+    #[value(name = "bspline")]
+    BSpline,
+}
+
+/// Origin's Sort X of the Merge method.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum MergeSortArg {
+    None,
+    Ascending,
+    Descending,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
@@ -2686,8 +2736,8 @@ pub enum AnalyzeTool {
     /// Interpolate each curve onto equally spaced X values; each result is a column at the end of the
     /// sheet, its X grid kept as the column's sampling interval (as Origin's interp1xy).
     Interpolate(tool::Interpolate),
-    /// Average the chosen curves on a common X: mean, standard deviation and count go to a new sheet.
-    /// Curves with the same X values are averaged row by row; otherwise each curve's X must rise or
+    /// Average or merge the chosen curves (Origin's Average/Merge Multiple Curves): the mean curve, or
+    /// with --merge all points joined into one curve, goes to a new sheet. When averaging on X, curves with the same X values are averaged row by row; otherwise each curve's X must rise or
     /// fall all the way (use --rows for one sweep of a cyclic voltammogram).
     Average(tool::Average),
     /// Find where two curves meet; X and Y of each point go to a new sheet. Needs exactly two curves.
@@ -2695,6 +2745,10 @@ pub enum AnalyzeTool {
     /// The area enclosed by each curve taken as a closed polygon (last point joined to the first):
     /// area, signed area, centroid, perimeter and whether it crosses itself.
     PolygonArea(tool::PolygonArea),
+    /// XYZ Trace Interpolation (Origin's interpxyz): three columns, named with --y X,Y,Z (or the sheet's
+    /// own), resampled at evenly spaced points along the path through them in space. The three result
+    /// columns go to the end of the sheet.
+    XyzTraceInterp(tool::XyzTraceInterp),
     /// The area of the surface through scattered X, Y, Z points (Delaunay triangulation of X and Y, sum of the 3D
     /// triangle areas; rows with the same X and Y are merged with the mean Z). Name the three columns with --y X,Y,Z
     /// in this order (default: the sheet's first Z column with its Y and X). One row: area, projected area, points,

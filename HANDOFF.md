@@ -1,9 +1,10 @@
 # Handoff
 
 Updated 2026-12-24.
-Start here, then read [the prioritized plan](docs/tasks/PLAN.md),
-[the task workflow/index](docs/tasks/README.md), and **one** task brief. Open only the spec sections
-that brief names.
+Start here, then read the first part of [the task workflow/index](docs/tasks/README.md) (`sed -n 1,56p`; the rest is a
+list of 700 tasks, 30,000 tokens long: look up yours with `grep '| \[*T123' docs/tasks/README.md`) and **one** task
+brief. Read [the prioritized plan](docs/tasks/PLAN.md) only to choose a task. Open only the spec sections that brief
+names, and of the large source files only the functions you need (`grep -n 'fn name'`, then that range).
 
 Read the rules and last 60 messages in the local agent board,
 `re-workspace/scratch/peer-notes.md`, before choosing work. It is the sole claims ledger;
@@ -246,29 +247,19 @@ any, and do not delete it without asking the owner.
 
 ## Verification and completion
 
-While working, start with the quickest check and widen it:
+One command runs the checks. It finds out what you changed, prints a line for each step and only the errors, and puts the
+full output into `check.log` in the build folder. Do not run the same checks by hand as well, and do not read whole logs.
 
 ```sh
-cargo check -p <crate>                      # after each edit: 5 to 15 times quicker than a build
-cargo test -p <crate> --lib -- <module>::   # the tests beside the change (app: --bin argos-app, cli: --bin argos)
-cargo test -p <crate>                       # the crate, when the change is done
-```
-
-Run the whole suite from the task worktree **once**, after merging `main` and before the merge:
-
-```sh
-cargo fmt --all -- --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace --no-fail-fast
-python3 tools/greyed-count.py --check
-python3 tools/feature-sets.py
-PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tools/tests
+python3 tools/check.py              # after each edit: format and `cargo check` of the crates you changed
+python3 tools/check.py test NAME    # the tests with NAME in their path, in those crates; without NAME all of them
+python3 tools/check.py all          # once, from the task worktree, after merging `main` and before the merge
 ```
 
 GitHub uses the newest stable Rust, whose Clippy knows more rules than an older one: run `rustup update stable` first, or
 the `check` job can fail on code that is clean here.
 
-`cargo test --workspace` runs the doc tests too, and the UI tests as CI does: all in one process, where shared state
+`all` runs format, Clippy, `cargo test --workspace` and the checks of the lists. That runs the doc tests too, and the UI tests as CI does: all in one process, where shared state
 shows (LESSONS.md). Do not add `cargo nextest run --workspace` or `cargo test -p argos-app`: that runs the same tests twice.
 To check that a test does not depend on others, run it alone.
 Use a distinct `CARGO_TARGET_DIR=target/wt-<worktree>` on C: (the NVMe drive); take the `workspace-test` lock for a

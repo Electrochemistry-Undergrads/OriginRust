@@ -1,0 +1,64 @@
+import importlib.util
+import json
+import unittest
+from pathlib import Path
+
+SPEC = importlib.util.spec_from_file_location("check", Path(__file__).resolve().parents[1] / "check.py")
+check = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(check)
+
+
+def message(level, text, spans=({},)):
+    return json.dumps({"reason": "compiler-message", "message": {"level": level, "message": text, "rendered": text, "spans": list(spans)}})
+
+
+class Check(unittest.TestCase):
+    def test_files_belong_to_crates(self):
+        self.assertEqual(check.crates_of(["crates/calc/src/fft.rs", "crates/app/Cargo.toml", "docs/a.md"]), ["-p", "argos-app", "-p", "argos-calc"])
+        self.assertEqual(check.crates_of(["docs/tasks/T1.md"]), [])
+        self.assertEqual(check.crates_of(["crates/calc/src/fft.rs", "Cargo.lock"]), ["--workspace"])
+        self.assertEqual(check.crates_of(["crates/gone/src/lib.rs"]), [])
+        self.assertEqual(check.crates_of(["third-party/no-such-library/src/lib.rs"]), [])
+
+    def test_only_documents_that_nothing_reads_skip_the_compiler(self):
+        skip = check.ONLY_READ_BY_PEOPLE.fullmatch
+        self.assertTrue(skip("docs/tasks/T1.md") and skip("HANDOFF.md"))
+        for name in ["docs/spec/ui-command-map.md", "crates/app/README.md", "installer/README.md", "tools/check.py", "docs/tasksx/a"]:
+            self.assertFalse(skip(name), name)
+
+    def test_no_code_reads_the_documents_that_skip_the_compiler(self):
+        root = check.ROOT
+        for path in (root / "crates").rglob("*.rs"):
+            for line in path.read_text(encoding="utf-8").splitlines():
+                code = line.split("//")[0]
+                if any(word in code for word in ("include_str!", "include_bytes!", "fs::read", "File::open")):
+                    for word in ("docs/tasks", "docs/archive", "docs/perf", "HANDOFF.md", "README.md", "CONTRIBUTING.md", "ATTRIBUTION.md"):
+                        self.assertNotIn(word, code, path)
+
+    def test_errors_of_the_compiler_once_and_without_warnings(self):
+        out = "\n".join([message("error", "E1"), message("error", "E1"), message("warning", "W"), message("error", "aborting", ()), "plain"])
+        errors, text = check.compiler_errors(out)
+        self.assertEqual(errors, ["E1"])
+        self.assertIn("W", text)
+        self.assertIn("plain", text)
+
+    def test_failed_tests_with_their_messages(self):
+        out = ("test a ... ok\ntest b::c ... FAILED\n\nfailures:\n\n---- b::c stdout ----\nthread panicked at x.rs:1:2:\nleft: 1\n\n"
+               "---- d stdout ----\nother\n\nfailures:\n    b::c\n    d\n\ntest result: FAILED. 3 passed; 2 failed; 0 ignored\n"
+               "test result: ok. 4 passed; 0 failed;\n")
+        failed, note = check.test_failures(out)
+        self.assertEqual(failed, ["b::c\nthread panicked at x.rs:1:2:\nleft: 1", "d\nother"])
+        self.assertEqual(note, "7 tests")
+
+    def test_a_program_that_crashed_is_reported(self):
+        failed, _ = check.test_failures("running 1 test\nerror: test failed, to rerun pass `-p x`\n\nCaused by:\n  process didn't exit successfully (signal: 11)\n")
+        self.assertIn("signal: 11", "\n".join(failed))
+
+    def test_long_reports_are_cut(self):
+        text = check.short(["\n".join(f"line {i}" for i in range(100))] * 20)
+        self.assertLess(len(text.splitlines()), check.SHOWN * (check.LINES + 1) + 2)
+        self.assertIn("12 more in the log", text)
+
+
+if __name__ == "__main__":
+    unittest.main()

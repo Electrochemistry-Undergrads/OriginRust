@@ -32,16 +32,9 @@ a brief names the exact spec section and audit letter to open only when you need
    tolerances, as in `crates/calc/tests/origin_*.rs`). App changes: a UI test in
    `crates/app/src/app/ui_tests.rs` and/or `cargo run -p argos-app -- FILE --show ITEM --screenshot
    out.png` (LESSONS "Look at the desktop app without a person").
-6. **Checks.** While editing, run `cargo check -p <crate>`, then the tests of the module and of the crate. Run the whole
-   suite once, before the merge and after merging `main` (step 7). All must pass, from the worktree:
-   ```
-   cargo fmt --all -- --check
-   cargo clippy --workspace --all-targets -- -D warnings
-   cargo test --workspace --no-fail-fast
-   python3 tools/greyed-count.py --check
-   python3 tools/feature-sets.py
-   PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tools/tests
-   ```
+6. **Checks.** `python3 tools/check.py` after an edit, `python3 tools/check.py test NAME` for the tests beside it, and
+   `python3 tools/check.py all` once, before the merge and after merging `main` (step 7), from the worktree. It prints only
+   the errors. HANDOFF "Verification and completion" has the details.
 7. **Merge** one branch at a time: `git fetch`, merge `main` into the branch, run the checks of step 6, then
    merge into `main` and push. Clean only your task's build folder: Windows Git Bash
    `tools/clean-target.sh wt-<branch>`; macOS/Linux `cargo clean --target-dir target/wt-<branch>`.

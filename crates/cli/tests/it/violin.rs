@@ -175,3 +175,52 @@ fn a_split_violin_takes_a_two_level_column_last_and_the_violin_options_check_the
     let err = plot_saved(&dir, &path, &["-t", "box", "-y", "alpha", "--violin-scale", "area"]).unwrap_err();
     assert!(err.contains("violin"), "{err}");
 }
+
+#[test]
+fn a_split_violin_template_takes_scale_within_without_the_split_option() {
+    let dir = scratch("split-scale-within");
+    let path = dir.join("s.csv");
+    let mut text = String::from("alpha,beta,side\n");
+    for i in 0..30 {
+        let side = if i % 2 == 0 { "left" } else { "right" };
+        text.push_str(&format!("{},{},{side}\n", 5.0 + (i % 7) as f64 * 0.5, 2.0 + (i * i % 11) as f64 * 0.4));
+    }
+    std::fs::write(&path, text).unwrap();
+    // The template already names the split column, so --violin-scale-within needs no --violin-split.
+    let project = plot_saved(
+        &dir,
+        &path,
+        &[
+            "-t",
+            "split-violin",
+            "-y",
+            "alpha",
+            "-y",
+            "beta",
+            "-y",
+            "side",
+            "--violin-scale-within",
+            "--violin-scale",
+            "area",
+        ],
+    )
+    .unwrap_or_else(|e| panic!("split violin with scale within: {e}"));
+    let layer = &project.graphs().next().unwrap().layers[0];
+    assert!(layer.plots.iter().all(|p| p.decor.violin.scale_within_plot && p.decor.violin.split_by.is_some()));
+}
+
+#[test]
+fn a_half_violin_refuses_the_split_and_scale_within_options() {
+    let dir = scratch("half-split");
+    let path = dir.join("s.csv");
+    let mut text = String::from("alpha,beta,side\n");
+    for i in 0..30 {
+        let side = if i % 2 == 0 { "left" } else { "right" };
+        text.push_str(&format!("{},{},{side}\n", 5.0 + (i % 7) as f64 * 0.5, 2.0 + (i * i % 11) as f64 * 0.4));
+    }
+    std::fs::write(&path, text).unwrap();
+    let err = plot_saved(&dir, &path, &["-t", "half-violin", "-y", "alpha", "--violin-split", "side"]).unwrap_err();
+    assert!(err.contains("two-sided violin"), "{err}");
+    let err = plot_saved(&dir, &path, &["-t", "half-violin", "-y", "alpha", "--violin-scale-within"]).unwrap_err();
+    assert!(err.contains("two-sided violin"), "{err}");
+}

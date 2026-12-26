@@ -48,12 +48,19 @@ pub(crate) fn restyle(project: &mut Project, graph: WindowId, s: &Style) -> Resu
         return Ok(());
     }
     let Some(g) = project.graph(graph) else { return Ok(()) };
-    let violins: Vec<(usize, usize, ColumnId)> = g
+    // Each violin: its layer, plot, Y column, whether it is a half violin, and the split column it already has
+    // (Split Violin sets one from its template).
+    let violins: Vec<(usize, usize, ColumnId, bool, Option<ColumnId>)> = g
         .layers
         .iter()
         .enumerate()
         .flat_map(|(l, layer)| {
-            layer.plots.iter().enumerate().filter(|(_, p)| p.kind.is_violin()).map(move |(p, plot)| (l, p, plot.y))
+            layer
+                .plots
+                .iter()
+                .enumerate()
+                .filter(|(_, p)| p.kind.is_violin())
+                .map(move |(p, plot)| (l, p, plot.y, plot.kind.is_half_violin(), plot.decor.violin.split_by))
         })
         .collect();
     if violins.is_empty() {
@@ -69,14 +76,14 @@ pub(crate) fn restyle(project: &mut Project, graph: WindowId, s: &Style) -> Resu
     {
         bail!("--violin-scale-max must be between 1 and {MAX_SCALE_PCT} (got {m})");
     }
-    if s.violin_scale_within == Some(true) && s.violin_split.is_none() {
-        bail!("--violin-scale-within needs --violin-split: it scales the two halves of a split violin");
-    }
     let rule = s.violin_bandwidth.as_deref().map(bandwidth).transpose()?;
     let scale = s.violin_scale.as_deref().map(scale).transpose()?;
     // The split column is named in the sheet of each violin's Y column; it must hold exactly two levels.
     let mut splits = Vec::with_capacity(violins.len());
-    for &(_, _, y) in &violins {
+    for &(_, _, y, half, _) in &violins {
+        if half && (s.violin_split.is_some() || s.violin_scale_within.is_some()) {
+            bail!("--violin-split and --violin-scale-within need a two-sided violin; a half violin has one side");
+        }
         let split = match &s.violin_split {
             None => None,
             Some(name) => {
@@ -93,8 +100,18 @@ pub(crate) fn restyle(project: &mut Project, graph: WindowId, s: &Style) -> Resu
         };
         splits.push(split);
     }
+    // Scale within plot scales the two halves of each violin, so each one needs a split column: the one given now,
+    // else the one its template set.
+    if s.violin_scale_within == Some(true) {
+        for (&(_, _, _, _, existing), split) in violins.iter().zip(&splits) {
+            let effective = if s.violin_split.is_some() { *split } else { existing };
+            if effective.is_none() {
+                bail!("--violin-scale-within needs a split violin: give --violin-split or use -t split-violin");
+            }
+        }
+    }
     let g = project.graph_mut(graph).expect("it is there");
-    for ((l, p, _), split) in violins.into_iter().zip(splits) {
+    for ((l, p, _, _, _), split) in violins.into_iter().zip(splits) {
         let plot = &mut g.layers[l].plots[p];
         let v = &mut plot.decor.violin;
         if let Some(rule) = rule {

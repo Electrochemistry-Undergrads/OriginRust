@@ -50,6 +50,34 @@ fn a_before_formula_script_defines_a_name_for_the_formula() {
     assert_eq!(b.before_formula.as_deref(), Some("double m = mean(col(C));"));
 }
 
+/// T834: `gamfit(col(A), a, b);` in the script gives a and b for the formula; the script is kept in the file.
+#[test]
+fn a_before_formula_script_with_gamfit_gives_two_names_and_survives_save() {
+    let dir = save_dir("gamfit-script");
+    let mut h = open_book("gamfit-script");
+    click_text(&mut h, "B(Y1)");
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Q);
+    settle(&mut h);
+    type_formula(&mut h, "a*b");
+    h.get_by_label("Before Formula Scripts box").focus();
+    settle(&mut h);
+    type_formula(&mut h, "gamfit(col(A), a, b);");
+    click(&mut h, "OK");
+    assert!(h.state().set_values.is_none(), "{:?}", h.state().status);
+    // The shape times the scale of the gamma fit is the mean of A (2.5).
+    assert_eq!(column(&h, "B"), [2.5, 2.5, 2.5, 2.5], "a*b is the mean of A");
+    let b = sheet(&h).column_by_name("B").unwrap().clone();
+    assert_eq!(b.before_formula.as_deref(), Some("gamfit(col(A), a, b);"));
+
+    let path = dir.join("gamfit.argos");
+    h.state_mut().path = Some(path.clone());
+    ctrl_s(&mut h);
+    let reopened = start(vec![path]);
+    let b = sheet(&reopened).column_by_name("B").unwrap().clone();
+    assert_eq!(b.before_formula.as_deref(), Some("gamfit(col(A), a, b);"));
+    assert_eq!(column(&reopened, "B"), [2.5, 2.5, 2.5, 2.5]);
+}
+
 #[test]
 fn ctrl_shift_q_with_b_to_d_selected_sets_all_three_columns_in_one_undo_step() {
     let mut h = open_book("multi-basic");

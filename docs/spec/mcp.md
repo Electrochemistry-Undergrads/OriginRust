@@ -559,6 +559,8 @@ The app side is off by default. The owner turns it on with Tools > `AI Assistant
   The client verifies the folder and discovery file without changing permissions and refuses
   other owners, reparse points, inherited DACLs or allow entries for other identities. Failure
   to establish private permissions refuses that candidate; it never publishes a weaker token.
+  When Argos runs as administrator, Windows gives what it creates to the group Administrators; the app then makes the
+  user the owner of its folder and lock, so the client's check needs no exception.
   Only the selected runtime folder/files are changed, not the profile or parent folder. Restart
   an older Windows listener with the updated app if its public/inherited descriptor is refused.
 - **Unix socket.** A `UnixListener` on `mcp.sock`, set to mode 0600. A path longer than 100 bytes is

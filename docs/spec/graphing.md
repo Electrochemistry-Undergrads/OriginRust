@@ -9137,6 +9137,9 @@ probes in `re-workspace/scratch/t324`):**
   names the minimum "Minimum Speed (Calm)"; its example with minimum 7.5 shows "Calms: 0". The page says
   "Calms: n", a count also with Percent Frequency (as in the pictures, which show 0), and the direction column's
   name at the bottom left. The calm circle has the percent with Percent Frequency.
+- **Window:** like the other dialogs it closes when a project is opened or File > New is used, and while it is open
+  the keys do not reach the sheet behind it (`reset_views` and `dialog_open` in `crates/app/src/app.rs`, checked by
+  `every_window_of_the_app_is_closed_with_the_project`).
 - **Refusals:** data with no record (no row with a direction in degrees and a speed of 0 or more, such as
   directions typed as text), and bands whose edges agree to 12 digits. The window says why and OK is grey.
 - **WindRose sheet:** a new sheet WindRose1 (2, ...) of the source book: Bin Centers, one Count or Percent

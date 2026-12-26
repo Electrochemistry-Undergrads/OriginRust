@@ -26,6 +26,9 @@ names and options window were missing.
   column's data range, are left out as the graph does).
 - Binned Data rows without a numeric direction do not narrow the wedges of the other rows.
 - Data with no usable row, and bands too narrow to tell apart, are refused.
+- The Wind Rose - Raw Data window closes with the project (New, Open) and counts as an open dialog, like the other
+  windows (round 2: it had been left out of `reset_views` and `dialog_open`).
+- The `--wind-*` help and the MCP `wind_*` texts say "Wind Rose - Raw Data", since they work only for that type.
 
 ## How it was checked
 

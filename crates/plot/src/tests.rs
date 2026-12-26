@@ -1743,6 +1743,7 @@ fn a_custom_date_column_as_x_has_the_labels_of_the_built_in_one_with_other_ticks
         ("minor labels", 5.0, Box::new(|a| a.minor_tick_labels = true), "2026-11-02", "2026-11-02 00:00"),
         ("a discrete axis", 5.0 * m, Box::new(|a| a.scale = ScaleKind::Discrete), "00:01", "00:01:00"),
     ];
+    let mut wrong = Vec::new();
     for (what, days, change, there, absent) in cases {
         let x: Vec<f64> = (0..=5).map(|i| d0 + f64::from(i) * days / 5.0).collect();
         let (mut p, g) = project(Template::Line, x, vec![(0..=5).map(f64::from).collect()]);
@@ -1754,9 +1755,11 @@ fn a_custom_date_column_as_x_has_the_labels_of_the_built_in_one_with_other_ticks
         };
         let want = labels(NumberFormat::Date(DatePattern::Iso));
         let got = labels(NumberFormat::Custom(FormatCode::new("Dyyyy-MM-dd").unwrap()));
-        assert_eq!(got, want, "{what}");
-        assert!(got.iter().any(|t| t == there) && got.iter().all(|t| t != absent), "{what}: {got:?}");
+        if got != want || got.iter().all(|t| t != there) || got.iter().any(|t| t == absent) {
+            wrong.push(format!("{what}: {got:?}, built-in {want:?}"));
+        }
     }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
 // ----- text tick labels and column charts (graphing spec section 14) --------

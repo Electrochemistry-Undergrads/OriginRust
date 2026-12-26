@@ -271,6 +271,40 @@ pub fn load_books(v: &Value) -> BTreeMap<String, Book> {
         .collect()
 }
 
+type Checked = (Vec<String>, Vec<String>, Vec<String>);
+
+/// Checks the cases of one file on scoped threads (at most `available_parallelism`), and returns the results in case
+/// order. Each case is independent of the others.
+fn check_all(cases: &[&Value], books: &BTreeMap<String, Book>, run_tool: RunTool) -> Vec<Checked> {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let next = AtomicUsize::new(0);
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).min(cases.len());
+    let mut done: Vec<(usize, Checked)> = std::thread::scope(|s| {
+        let workers: Vec<_> = (0..threads)
+            .map(|_| {
+                s.spawn(|| {
+                    let mut out = Vec::new();
+                    loop {
+                        let i = next.fetch_add(1, Ordering::Relaxed);
+                        let Some(case) = cases.get(i) else { break };
+                        out.push((i, check_case(case, books, run_tool)));
+                    }
+                    out
+                })
+            })
+            .collect();
+        workers
+            .into_iter()
+            .flat_map(|w| match w.join() {
+                Ok(v) => v,
+                Err(e) => std::panic::resume_unwind(e),
+            })
+            .collect()
+    });
+    done.sort_by_key(|(i, _)| *i);
+    done.into_iter().map(|(_, c)| c).collect()
+}
+
 /// Runs every fixture in `<manifest_dir>/tests/data/origin/` through `run_tool`, prints PASS, KNOWN or FAIL per case
 /// and panics if any case failed.
 pub fn run_fixtures(manifest_dir: &str, run_tool: RunTool) {
@@ -287,9 +321,9 @@ pub fn run_fixtures(manifest_dir: &str, run_tool: RunTool) {
         let fixture: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
         let suite = fixture["suite"].as_str().unwrap_or("?");
         let books = load_books(&fixture["books"]);
-        for case in fixture["cases"].as_array().into_iter().flatten() {
+        let cases: Vec<&Value> = fixture["cases"].as_array().into_iter().flatten().collect();
+        for (case, (bad, known, notes)) in cases.iter().zip(check_all(&cases, &books, run_tool)) {
             let id = format!("{suite}/{}", case["id"].as_str().unwrap_or("?"));
-            let (bad, known, notes) = check_case(case, &books, run_tool);
             let verdict = if !bad.is_empty() {
                 rep.failures += 1;
                 "FAIL"

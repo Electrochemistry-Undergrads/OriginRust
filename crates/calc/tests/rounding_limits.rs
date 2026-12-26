@@ -300,14 +300,22 @@ fn a_column_constant_but_for_rounding_in_descriptive_statistics_and_lines() {
 #[test]
 fn arima_of_a_series_that_follows_the_model_exactly() {
     let order = ArimaOrder { p: 1, constant: true, ..Default::default() };
-    for unit in UNITS {
-        // A constant, and one that jumps to and fro (AR 1 = -1).
-        let jumps: Vec<f64> = (0..30).map(|i| (0.1 + 0.7 * f64::from(i % 2)) * unit).collect();
-        for y in [near_constant(unit), jumps] {
-            for method in [Method::Css, Method::Ml] {
-                let Ok(a) = fit_with(&y, order, 2, method) else { continue };
-                assert!(a.sigma2 > 1e-20 * unit * unit || (a.ss == 0.0 && a.se.iter().all(|s| s.is_nan())), "{a:?}");
-            }
+    // The fits are independent: each unit runs on its own thread.
+    std::thread::scope(|s| {
+        for unit in UNITS {
+            s.spawn(move || {
+                // A constant, and one that jumps to and fro (AR 1 = -1).
+                let jumps: Vec<f64> = (0..30).map(|i| (0.1 + 0.7 * f64::from(i % 2)) * unit).collect();
+                for y in [near_constant(unit), jumps] {
+                    for method in [Method::Css, Method::Ml] {
+                        let Ok(a) = fit_with(&y, order, 2, method) else { continue };
+                        assert!(
+                            a.sigma2 > 1e-20 * unit * unit || (a.ss == 0.0 && a.se.iter().all(|s| s.is_nan())),
+                            "{a:?}"
+                        );
+                    }
+                }
+            });
         }
-    }
+    });
 }

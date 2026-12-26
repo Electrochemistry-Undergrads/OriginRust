@@ -90,8 +90,18 @@ pub fn dunnett_cdf(c: f64, loadings: &[f64], df: f64) -> f64 {
         let cs = c * s;
         let g = |x: f64| {
             let mut prod = phi(x);
+            // Treatments of equal size have equal loadings: the factor of the last pair is reused for the next.
+            let mut last: Option<(f64, f64, f64)> = None;
             for (l, r) in loadings.iter().zip(&rs) {
-                prod *= norm.cdf((cs - l * x) / r) - norm.cdf((-cs - l * x) / r);
+                let factor = match last {
+                    Some((pl, pr, f)) if pl == *l && pr == *r => f,
+                    _ => {
+                        let f = norm.cdf((cs - l * x) / r) - norm.cdf((-cs - l * x) / r);
+                        last = Some((*l, *r, f));
+                        f
+                    }
+                };
+                prod *= factor;
                 if prod == 0.0 {
                     break;
                 }

@@ -614,6 +614,19 @@ impl Column {
         }
     }
 
+    /// Makes a cell of a Text & Numeric column an empty one, which shows nothing (see
+    /// [`ColumnData::mixed_with_blanks`]); the column grows as needed. Other columns are not changed.
+    pub fn set_empty_cell(&mut self, row: usize) {
+        if let ColumnData::Mixed { numbers, texts } = &mut self.data {
+            let numbers = Arc::make_mut(numbers);
+            if row >= numbers.len() {
+                numbers.resize(row + 1, f64::NAN);
+            }
+            numbers[row] = f64::NAN;
+            Arc::make_mut(texts).insert(row, String::new());
+        }
+    }
+
     /// Sets one cell from typed text. Numeric columns grow with missing
     /// values as needed; text that is not a number becomes a missing value.
     /// A Text & Numeric column keeps such text as a text cell. Returns `false` when the text
@@ -714,6 +727,16 @@ pub fn default_short_name(index: usize) -> String {
     }
     out.reverse();
     String::from_utf8(out).expect("ASCII letters")
+}
+
+/// The place of a name in the sequence of [`default_short_name`], in any case; `None` for a name that is not in it (or
+/// too far on to count).
+pub(crate) fn default_short_name_index(name: &str) -> Option<usize> {
+    let place = name.bytes().try_fold(0usize, |n, b| {
+        let letter = b.is_ascii_alphabetic().then(|| b.to_ascii_uppercase() - b'A')?;
+        n.checked_mul(26)?.checked_add(usize::from(letter) + 1)
+    })?;
+    place.checked_sub(1)
 }
 
 #[cfg(test)]

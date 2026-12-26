@@ -45,7 +45,7 @@ GitHub: renumber them if the board already used them.
   NIST values, and the defects found were fixed. The tests are `crates/*/tests/independent_*.rs`. "Not measured" in a spec
   still means not compared with Origin: its conventions, windows and defaults stay open. See the
   [brief](docs/tasks/T748-independent-maths-check.md). The problems it left open are fixed
-  (T758 to T761), except the automatic starting values (T749). Stability studies now count dates in days from each
+  (T758 to T761), and so are the automatic starting values (T749). Stability studies now count dates in days from each
   batch's first date, and a circle or ellipse fit without a best curve gives no numbers but says why.
 - **No results made of rounding (T762):** a sum of squares that is only rounding counts as 0 in every test and fit. In new
   code take `util::spread`, `flat` and `rounding_at` (calc) or `rounding.rs` (fit), not a comparison with 0.
@@ -79,13 +79,12 @@ Merged into `main` on the owner's word. It had no access to the board or to Orig
 ## Cloud session of 2026-12-22 (third session, branch `claude/admiring-cray-k6hgak`)
 
 Unfinished items of the greyed menus. Merged into `main` on the owner's word (2026-12-22 and 2026-12-24): T750 to T756, T747,
-T818, T820 and the Apply Formats part of T72; T757 was examined and not built. In work: T749, T819 and T821. The session
+T818, T820 and the Apply Formats part of T72; T757 was examined and not built. T819 (row height with the mouse) and T816 (View > Actively Update Plots, project field `plots_wait`), both 2026-12-25, are done too. T824: the matrix window lays out only visible cells, and opening another project closes its windows; a new dialog field of the app must be added to `reset_views` and `dialog_open`, or to the lists in the test `every_window_of_the_app_is_closed_with_the_project`. T749: automatic starting values are chosen after trial fits (`crates/fit/src/choose.rs`), so they suit any unit and offset; fits with every value typed keep Origin's iteration. T823: layout pages take pictures from files, tables, Paste and Paste Link, picture holders and Copy Page. T816, T819, T824, T749, T822, T823 and T826 are in `main` (full run of 2026-12-26: 7145 passed, 0 failed). T822: Cox regression takes one pass over the sorted cases. T826: Excel files bring their cell formats (`crates/io/src/excel/styles.rs`; `FormatRange::imported` marks the file's records for Re-Import); open: measure which formats Origin takes over. T825: small faults of Text & Numeric cells, cell editors out of view and matrix windows; open: show Origin an `.opj` with a formatted Text & Numeric column, and the Results Log is saved in no project file. In work: T821, T827 to T831 (T827 to T829 are issues 8, 7 and 2, 3, 6 of [docs/perf](docs/perf/README.md)). The session
 had no access to the board or to Origin, so everything below follows Origin's public documentation and is
 **not measured**. The numbers T750 to T757 were free on GitHub: renumber them if
 the board already used them.
 
-- **For other sessions (2026-12-23).** This session also takes T819 (row height with the
-  mouse) and T821 (rows and cells of linked and calculated sheets). Draft plans for T813, T814 and T816 were written
+- **For other sessions (2026-12-23).** This session also takes T821 (rows and cells of linked and calculated sheets). Draft plans for T813, T814 and T816 were written
   before those claims were seen; they are in [docs/tasks/drafts](docs/tasks/drafts) for whoever takes them (T815 to T817 were released on 2026-12-23).
 - **Snap Objects to Grid (T750)** and **Snap Layers to Grid (T752).** Layers could not be moved with the mouse at all;
   T752 adds that too: a click on the empty part of the active layer, or Alt+click, shows eight handles.
@@ -143,8 +142,8 @@ their status. What is left is one list: [open points](docs/tasks/origin-comparis
   case entries there, not new one-off test files.
 - **Fitting functions keep 0^0 = 1** (measured: `nlf_Weibull3` at w2 = 1 gives exp(-x)), while a
   worksheet formula gives missing for 0^0 (T685). `Host::fitting_power` carries the difference.
-- Greyed inventory: 66 item locations (42 menu bar, 0 toolbar, 24 context menu): 11 not planned,
-  15 scripting (`B16`), 40 others. [Parity table](docs/spec/feature-parity.md): every row was
+- Greyed inventory: 52 item locations (38 menu bar, 0 toolbar, 14 context menu): 11 not planned,
+  15 scripting (`B16`), 26 others. [Parity table](docs/spec/feature-parity.md): every row was
   checked against the code on 2026-12-23 (not against Origin).
 - The brief for running the desktop app on Linux is now **T740** (it shared T526 with the finished
   numeric-factor task).

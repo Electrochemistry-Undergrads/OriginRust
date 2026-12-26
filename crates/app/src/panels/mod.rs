@@ -328,6 +328,15 @@ impl Panels {
         }
     }
 
+    /// A panel that is not drawn does not keep the keyboard: after the Project Explorer has slid away or
+    /// was hidden, Delete and the clipboard keys belong to the active window again. Call after `flyouts`;
+    /// `full_screen` draws no panel at all.
+    pub fn release_hidden_focus(&mut self, full_screen: bool) {
+        let id = PanelId::Explorer;
+        let drawn = !full_screen && self.is_shown(id) && (self.is_pinned(id) || self.flyout == Some(id));
+        self.explorer.focus &= drawn;
+    }
+
     /// Draws the panel that is slid out over the workspace and decides when it goes away again.
     /// Call after the central panel.
     pub fn flyouts(&mut self, ctx: &egui::Context, data: &PanelData, actions: &mut Vec<Action>) {

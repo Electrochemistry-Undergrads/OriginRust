@@ -1,12 +1,13 @@
 use crate::buttons::push;
+use crate::grid::row_fit::TextMeasure;
 use crate::grid::{self, Target};
 use argos_core::Worksheet;
-use argos_core::cellformat::{ResolvedStyle, clamp_cell_pt};
+use argos_core::cellformat::ResolvedStyle;
 use argos_core::column::DEFAULT_WIDTH;
 use argos_core::sheet_print::head_name;
 use argos_core::worksheet_row_sizes::{RowHeight, RowSizes};
-use eframe::egui::{self, Color32, FontId, Vec2};
-use std::{collections::HashMap, num::NonZeroU16};
+use eframe::egui;
+use std::num::NonZeroU16;
 
 struct Bound {
     enabled: bool,
@@ -208,41 +209,5 @@ impl ResizeCells {
         let mut sizes = sheet.row_sizes.clone();
         sizes.replace(rows, runs);
         Some(ResizePlan { widths, rows: sizes })
-    }
-}
-
-#[derive(Default)]
-struct TextMeasure<'a> {
-    fonts: HashMap<(Option<&'a str>, bool, bool), crate::worksheet_fonts::CellFont>,
-}
-
-impl<'a> TextMeasure<'a> {
-    fn size(&mut self, ctx: &egui::Context, text: &str, style: &ResolvedStyle<'a>) -> Vec2 {
-        if text.is_empty() {
-            return Vec2::ZERO;
-        }
-        if style.rich_text {
-            let job = grid::rich_cell_layout(ctx, text, Color32::BLACK, style);
-            return ctx.fonts_mut(|fonts| fonts.layout_job(job).size());
-        }
-        let face = self
-            .fonts
-            .entry((style.font, style.bold, style.italic))
-            .or_insert_with(|| crate::worksheet_fonts::cell_font(ctx, style));
-        let size = style.size_pt.map_or(12.0, |pt| clamp_cell_pt(pt) * 4.0 / 3.0);
-        let id = FontId::new(size, face.family.clone());
-        let mut dimensions = ctx.fonts_mut(|fonts| {
-            let line_height = fonts.row_height(&id);
-            // Keep only glyph metrics for plain text, even when every worksheet cell is unique.
-            text.split('\n').fold(Vec2::ZERO, |size, line| {
-                let line = line.strip_suffix('\r').unwrap_or(line);
-                let width = line.chars().map(|ch| fonts.glyph_width(&id, ch)).sum();
-                Vec2::new(size.x.max(width), size.y + line_height)
-            })
-        });
-        if face.synthetic_bold {
-            dimensions.x += 0.6;
-        }
-        dimensions
     }
 }

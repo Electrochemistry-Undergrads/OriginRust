@@ -105,6 +105,7 @@ use crate::dialogs::sort::{SortDialog, SortOutcome};
 use crate::dialogs::stack_panels::{Outcome as StackPanelsOutcome, StackPanelsDialog};
 use crate::dialogs::straight_line::StraightLineDialog;
 use crate::dialogs::subtract_pick::{SubtractPickDialog, SubtractPickOutcome};
+use crate::dialogs::table_editor::{TableEditor, TableTarget};
 use crate::dialogs::text_object::TextDialog;
 use crate::dialogs::trendline::{Outcome as TrendlineOutcome, TrendlineDialog};
 use crate::dialogs::worksheet_color::WorksheetColorDialog;
@@ -142,7 +143,9 @@ use std::path::{Path, PathBuf};
 
 mod graph_paste_link;
 mod insert_variable;
+mod layout_paste;
 mod no_data;
+mod row_height;
 mod select_columns;
 
 pub const APP_NAME: &str = "Argos";
@@ -254,6 +257,8 @@ pub struct ArgosApp {
     matrices: HashMap<WindowId, crate::matrix_view::MatrixUi>,
     /// Layout pages (T237).
     layouts: HashMap<WindowId, crate::layout_view::LayoutUi>,
+    /// Ctrl+V with a picture on the clipboard (T823).
+    paste_key: crate::layout_clip::PasteKey,
     /// Layout > Add Graph's window (T237).
     layout_add_graph: Option<crate::dialogs::layout_add_graph::LayoutAddGraph>,
     /// Layout > Page Setup's window (T237 slice 4).
@@ -459,6 +464,8 @@ pub struct ArgosApp {
     full_screen: Option<crate::view_modes::FullScreen>,
     /// The Full Screen reminder was switched off with its tick (kept for this run only).
     full_screen_reminder_off: bool,
+    /// Full Screen was ended where the window could not be told: the next frame tells it.
+    leave_full_screen: bool,
     /// The side panels: Project Explorer, Object Manager and the logs.
     panels: Panels,
     /// What the status bar and the message boxes said, and the reports of the tools.
@@ -487,7 +494,7 @@ pub struct ArgosApp {
     autosave: Autosave,
     autosave_dialog: Option<AutosaveDialog>,
     options: Option<crate::dialogs::options::OptionsDialog>,
-    table_editor: Option<crate::dialogs::table_editor::TableEditor>,
+    table_editor: Option<TableEditor>,
     /// Work that an earlier run left behind, offered at start-up.
     recovery_offer: Option<RecoveryOffer>,
     /// The file the recovered project belonged to: suggested by Save, since the project has no name.
@@ -524,6 +531,7 @@ impl ArgosApp {
             notes: HashMap::new(),
             matrices: HashMap::new(),
             layouts: HashMap::new(),
+            paste_key: Default::default(),
             layout_add_graph: None,
             layout_page_setup: None,
             layout_text: None,
@@ -675,6 +683,7 @@ impl ArgosApp {
             status_bar_hidden: false,
             full_screen: None,
             full_screen_reminder_off: false,
+            leave_full_screen: false,
             panels: Panels::default(),
             logs: Logs::default(),
             logged_message: None,
@@ -1231,6 +1240,8 @@ impl ArgosApp {
         self.insert_variable = None;
         // Its columns are those of the project that was open.
         crate::cell_link_clip::set(None);
+        crate::layout_clip::forget();
+        self.table_editor = None;
         self.find = None;
         self.row_filter = None;
         self.mask_condition = None;
@@ -1253,6 +1264,90 @@ impl ArgosApp {
         self.import = None;
         self.import_excel = None;
         self.import_wizard = None;
+        // T824: window ids and column ids start again in every project, so whatever holds one
+        // would act on the new project's data. What is left out is listed, with the reason, in
+        // the test `every_window_of_the_app_is_closed_with_the_project`.
+        self.notes.clear();
+        self.matrices.clear();
+        self.layouts.clear();
+        self.formula_bars.clear();
+        self.refresh_clock.clear();
+        self.layer_contents = None;
+        self.plot_setup = None;
+        self.text_dialog = None;
+        self.shape_dialog = None;
+        self.slope_dialog = None;
+        self.straight_line_dialog = None;
+        self.scale_title_dialog = None;
+        self.color_scale_control = None;
+        self.comparison_plot = None;
+        self.multi_y = None;
+        self.formula_pick = None;
+        self.cond_range_pick = None;
+        self.analysis = None;
+        self.fit = None;
+        self.fit_more = None;
+        self.filter = None;
+        self.column_across = None;
+        self.gadget_prefs = None;
+        self.anchor_graph = None;
+        self.template_prompt = None;
+        self.batch = None;
+        self.graph_sheet_picker = None;
+        self.send_ppt = None;
+        self.name_cell = None;
+        self.name_manager = None;
+        self.cell_sparkline_picker = None;
+        self.batch_peaks = None;
+        self.fill_pattern = None;
+        self.sampling = None;
+        self.copy_columns = None;
+        self.sheet_navigate = None;
+        self.find_project = None;
+        self.batch_plot = None;
+        self.graph_maker = None;
+        self.qc_chart = None;
+        self.grouped_hist = None;
+        self.run_chart = None;
+        self.function_graph = None;
+        self.graph_slicer = None;
+        self.browser_graph = None;
+        self.flash_fill = None;
+        self.flash_hint = None;
+        self.project_browser = None;
+        self.op_params = None;
+        self.data_set = None;
+        self.pdf_pages = None;
+        self.data_connector = None;
+        self.auto_refresh = None;
+        self.scatter_matrix = None;
+        self.folder_props = None;
+        self.save_theme = None;
+        self.theme_organizer = None;
+        self.system_templates = None;
+        self.show_x = None;
+        self.power = None;
+        self.acceptance = None;
+        self.table_editor = None;
+        self.switcher = None;
+        // A tool may hold column ids (the second signal of a correlation, for one).
+        self.last_analysis = None;
+        // The explorer's folder and highlighted windows: Delete would act on the new project's window
+        // of that id, and a folder at the same place would hide the other windows. The sort order
+        // stays.
+        self.panels.explorer.folder.clear();
+        self.panels.explorer.clear_selection();
+        self.panels.explorer.favorites = false;
+        self.panels.explorer.focus = false;
+        // T825: a search of the other project's names would hide windows of this one.
+        self.panels.explorer.search.clear();
+        self.panels.objects.selected = None;
+        self.last_folder.clear();
+        // Full Screen shows a graph by its id.
+        if let Some(fs) = self.full_screen.take() {
+            self.full_screen_reminder_off |= fs.never_remind;
+            self.leave_full_screen = true;
+        }
     }
 
     /// Saves to the current file, asking for a name when there is none or
@@ -1495,37 +1590,53 @@ impl ArgosApp {
         let layout = argos_plot::ExportLayout { margin: argos_plot::Margin::Auto, border_px: None };
         match argos_plot::export_raster(self.doc.project(), graph, DPI, size, layout) {
             Ok(r) => {
-                let px = [r.width as usize, r.height as usize];
                 let metafile = argos_plot::export_bytes_with(self.doc.project(), graph, "emf", DPI, size, layout);
-                // Under test the real clipboard is left alone.
-                let both = match &metafile {
-                    Ok(emf) if cfg!(windows) && !cfg!(test) => crate::winclip::put_bitmap_and_emf(
-                        &crate::winclip::dib_from_rgba(r.width, r.height, &r.rgba),
-                        emf,
-                    ),
-                    Ok(_) => Err("not on Windows".to_string()),
-                    Err(e) => Err(e.to_string()),
-                };
-                let with_emf = both.is_ok();
-                #[cfg(target_os = "linux")]
-                if !cfg!(test)
-                    && let Err(e) = crate::linuxclip::put_image(r.width, r.height, &r.rgba)
-                {
-                    self.warn(format!("Could not copy the page: {e}"));
-                    return;
+                match self.put_picture(&r, metafile.ok().as_deref(), ctx) {
+                    Ok(with_emf) => {
+                        // Paste Link on a layout page links to this graph (T823).
+                        crate::layout_clip::set_page(Some(graph));
+                        self.say_copied_page(&r, with_emf);
+                    }
+                    Err(e) => self.warn(format!("Could not copy the page: {e}")),
                 }
-                if !with_emf && (cfg!(test) || !cfg!(target_os = "linux")) {
-                    ctx.copy_image(egui::ColorImage::from_rgba_unmultiplied(px, &r.rgba));
-                }
-                self.copied_page = Some(px);
-                let form = if with_emf { " and a metafile" } else { "" };
-                self.say(format!(
-                    "Copied the page as a picture{form} of {} x {} pixels (300 dpi, 40 % size)",
-                    px[0], px[1]
-                ));
             }
             Err(e) => self.warn(format!("Could not copy the page: {e}")),
         }
+    }
+
+    fn say_copied_page(&mut self, r: &argos_plot::Raster, with_emf: bool) {
+        self.copied_page = Some([r.width as usize, r.height as usize]);
+        let form = if with_emf { " and a metafile" } else { "" };
+        self.say(format!(
+            "Copied the page as a picture{form} of {} x {} pixels (300 dpi, 40 % size)",
+            r.width, r.height
+        ));
+    }
+
+    /// Puts a picture on the system's clipboard, on Windows with the metafile `emf` of the same picture;
+    /// says whether the metafile went with it.
+    fn put_picture(&self, r: &argos_plot::Raster, emf: Option<&[u8]>, ctx: &egui::Context) -> Result<bool, String> {
+        // Under test the real clipboard is left alone.
+        #[cfg(test)]
+        crate::layout_clip::set_system(crate::layout_clip::SystemClip {
+            text: None,
+            picture: Some(crate::layout_clip::Pixels { width: r.width, height: r.height, rgba: r.rgba.clone() }),
+        });
+        let with_emf = cfg!(windows)
+            && !cfg!(test)
+            && emf.is_some_and(|emf| {
+                crate::winclip::put_bitmap_and_emf(&crate::winclip::dib_from_rgba(r.width, r.height, &r.rgba), emf)
+                    .is_ok()
+            });
+        #[cfg(target_os = "linux")]
+        if !cfg!(test) {
+            crate::linuxclip::put_image(r.width, r.height, &r.rgba)?;
+        }
+        if !with_emf && (cfg!(test) || !cfg!(target_os = "linux")) {
+            let px = [r.width as usize, r.height as usize];
+            ctx.copy_image(egui::ColorImage::from_rgba_unmultiplied(px, &r.rgba));
+        }
+        Ok(with_emf)
     }
 
     /// Format > Fit Page To Printer: the page gets the printable size of the default printer for
@@ -2564,11 +2675,26 @@ impl ArgosApp {
                 let label = match content {
                     LayoutContent::Sheet { .. } => "Add worksheet to layout",
                     LayoutContent::Text { .. } => "Add text to layout",
+                    LayoutContent::Table { .. } => "Add table to layout",
+                    LayoutContent::Image { .. } => "Insert Image",
                     _ => "Add graph to layout",
                 };
                 self.doc.apply(label, |p| {
                     if let Some(l) = p.layout_mut(layout) {
                         l.add_at(content, rect);
+                    }
+                });
+            }
+            Action::LayoutPaste { layout, at } => self.layout_paste(layout, at),
+            Action::LayoutPasteLink { layout, at, transpose } => self.layout_paste_link(layout, at, transpose),
+            Action::LayoutCopyItem { layout, index, cut } => self.layout_copy_item(layout, index, cut, ctx),
+            Action::LayoutPickImage { layout, at } => self.layout_pick_image(layout, at, ctx),
+            Action::LayoutInsertImage { layout, at, file } => self.layout_insert_image(layout, at, file),
+            Action::LayoutTable { layout, index, at } => self.open_layout_table(layout, index, at),
+            Action::LayoutHolder { layout, index, on } => {
+                self.doc.apply(if on { "Set Picture Holder" } else { "Clear Picture Holder" }, |p| {
+                    if let Some(it) = p.layout_mut(layout).and_then(|l| l.items.get_mut(index)) {
+                        it.holder = on;
                     }
                 });
             }
@@ -3733,6 +3859,9 @@ impl ArgosApp {
                     ctx.request_repaint();
                 }
             }
+            Action::SetRowSizes { book, sheet, sizes, font_sizes, label } => {
+                self.set_row_sizes(book, sheet, sizes, font_sizes, label);
+            }
             Action::FormatCellsDialog(book) => match self.format_target(book) {
                 Ok(target) => self.cell_format = CellFormatDialog::new(&self.doc, book, target),
                 Err(why) => self.warn(why),
@@ -4087,14 +4216,14 @@ impl ArgosApp {
                     .map(|l| l.cells());
                 match table {
                     Some(cells) => {
-                        self.table_editor =
-                            Some(crate::dialogs::table_editor::TableEditor::edit(graph, layer, label, cells));
+                        let target = TableTarget::Graph { graph, layer, label: Some(label) };
+                        self.table_editor = Some(TableEditor::edit(target, cells));
                     }
                     None => self.text_dialog = TextDialog::edit(&self.doc, graph, layer, label),
                 }
             }
             Action::NewTable { graph, layer } => {
-                self.table_editor = Some(crate::dialogs::table_editor::TableEditor::new_table(graph, layer));
+                self.table_editor = Some(TableEditor::new_table(TableTarget::Graph { graph, layer, label: None }));
             }
             Action::EditTitle { graph, layer, vertical } => {
                 self.text_dialog = TextDialog::axis_title(&self.doc, graph, layer, vertical);
@@ -4253,6 +4382,7 @@ impl ArgosApp {
                     }
                 });
             }
+            Action::CopyPage(id) if self.doc.project().layout(id).is_some() => self.copy_layout_page(id, ctx),
             Action::CopyPage(graph) => self.copy_page(graph, ctx),
             Action::CopyGraphFormat { graph, part } => {
                 if crate::format_clip_ui::copy_graph(&self.doc, graph, part) {
@@ -4888,6 +5018,13 @@ impl ArgosApp {
             }
             Action::ToggleStatusBar => self.status_bar_hidden = !self.status_bar_hidden,
             Action::ToggleFormulaBar => self.show_formula_bar = !self.show_formula_bar,
+            Action::ToggleActivePlots => {
+                let wait = !self.doc.project().plots_wait;
+                self.doc.apply("Actively Update Plots", |p| p.plots_wait = wait);
+                if wait {
+                    self.say(crate::plot_hold::TURNED_OFF);
+                }
+            }
             Action::FillFormulaDown { column, row } => {
                 let last = self.doc.project().locate(column).map_or(0, |(_, s, _)| s.row_count()).saturating_sub(1);
                 if last <= row {
@@ -7356,6 +7493,10 @@ impl ArgosApp {
 
     /// Window > Refresh: recalculates the columns of the active workbook that wait for it.
     fn refresh(&mut self, active: Option<WindowId>) {
+        // Pictures that wait (Actively Update Plots off, T816) are drawn now.
+        for state in self.graphs.values_mut() {
+            state.wait.redraw = true;
+        }
         let Some(book) = active.filter(|id| self.doc.project().workbook(*id).is_some()) else {
             self.say("Refreshed");
             return;
@@ -8661,6 +8802,7 @@ impl ArgosApp {
             curve: graph.and_then(|g| self.graph_curve(g)),
             graph_pick: graph.and_then(|g| self.graphs.get(&g)).and_then(|s| s.selected).map(|(_, k)| k),
             graph_paste: crate::shape_clip::has(),
+            layout: self.layout_menu(),
             link_cells: graph.and_then(|g| project.graph(g)).is_some_and(|g| !g.layers.is_empty())
                 && crate::cell_link_clip::available(project),
             layer_curves: graph.map(|g| self.graph_layer_curves(g)).unwrap_or_default(),
@@ -8702,6 +8844,7 @@ impl ArgosApp {
                 .map(|l| l.display.show_frame),
             show_data_info: self.data_info.enabled,
             lock_position: graph.and_then(|g| project.graph(g)).map(|g| g.page.style.lock_position).unwrap_or_default(),
+            active_plots: !project.plots_wait,
             page_breaks: book
                 .and_then(|b| project.workbook(b))
                 .and_then(|b| b.sheets.get(b.active_sheet))
@@ -8833,8 +8976,10 @@ impl ArgosApp {
         self.switcher_keys(ctx, actions);
         let grids: HashSet<egui::Id> = self.books.keys().map(|b| grid::grid_id(*b)).collect();
         let typing = ctx.memory(|m| m.focused()).is_some_and(|id| !grids.contains(&id));
-        // Delete on a graph removes its selected object (a legend, a title, a text label).
+        // Delete on a graph removes its selected object (a legend, a title, a text label). Not while the
+        // table window is open: it names its table by its index.
         if !typing
+            && self.table_editor.is_none()
             && let Some(graph) = self.active.filter(|id| self.doc.project().graph(*id).is_some())
             && let Some(state) = self.graphs.get_mut(&graph)
             && state.selected.is_some()
@@ -8845,8 +8990,11 @@ impl ArgosApp {
             }
             ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Delete));
         }
-        // Delete on a layout page removes its selected item (T237 slice 2).
+        // Delete on a layout page removes its selected item (T237 slice 2), unless a window works on the page
+        // or the Project Explorer has the keyboard.
         if !typing
+            && !self.dialog_open()
+            && !self.panels.explorer.focus
             && let Some(layout) = self.active.filter(|id| self.doc.project().layout(*id).is_some())
             && let Some(state) = self.layouts.get_mut(&layout)
             && let Some(index) = state.selected
@@ -8871,6 +9019,7 @@ impl ArgosApp {
                 }
             }
         }
+        self.layout_clipboard_keys(ctx, typing, actions);
         // F2, Delete and Ctrl+A belong to the Project Explorer while it has the keyboard.
         if !typing && !self.dialog_open() {
             explorer::handle_keys(ctx, &mut self.panels.explorer, self.doc.project(), actions);
@@ -8931,6 +9080,10 @@ impl ArgosApp {
                         | menus::Cmd::CopyPage
                         | menus::Cmd::Copy(crate::actions::CopyKind::Part(argos_core::clipboard::CopyPart::Formula))
                 );
+                // Behind the table window Undo and Redo would change what it works on.
+                if self.table_editor.is_some() && matches!(cmd, menus::Cmd::Undo | menus::Cmd::Redo) {
+                    continue;
+                }
                 let action = menus::resolve(&cmd, &menu_ctx);
                 if shared && action.is_err() {
                     continue;
@@ -8946,7 +9099,8 @@ impl ArgosApp {
 
     /// True while a dialog or a message box is open.
     fn dialog_open(&self) -> bool {
-        self.import.is_some()
+        self.table_editor.is_some()
+            || self.import.is_some()
             || self.import_excel.is_some()
             || self.import_wizard.is_some()
             || self.graph_props.is_some()
@@ -9038,6 +9192,35 @@ impl ArgosApp {
             || self.autosave_dialog.is_some()
             || self.recovery_offer.is_some()
             || self.switcher.is_some()
+            || self.name_cell.is_some()
+            || self.name_manager.is_some()
+            || self.find_files.is_some()
+            || self.column_across.is_some()
+            || self.gadget_prefs.is_some()
+            || self.batch.is_some()
+            || self.graph_sheet_picker.is_some()
+            || self.send_ppt.is_some()
+            || self.cell_sparkline_picker.is_some()
+            || self.batch_peaks.is_some()
+            || self.qc_chart.is_some()
+            || self.grouped_hist.is_some()
+            || self.run_chart.is_some()
+            || self.function_graph.is_some()
+            || self.graph_slicer.is_some()
+            || self.browser_graph.is_some()
+            || self.flash_fill.is_some()
+            || self.project_browser.is_some()
+            || self.op_params.is_some()
+            || self.data_set.is_some()
+            || self.pdf_pages.is_some()
+            || self.data_connector.is_some()
+            || self.auto_refresh.is_some()
+            || self.fit_builder.is_some()
+            || self.sample_projects.is_some()
+            || self.scatter_matrix.is_some()
+            || self.acceptance.is_some()
+            || self.options.is_some()
+            || self.table_editor.is_some()
     }
 
     fn show_import_menu(&mut self, ctx: &egui::Context) {
@@ -9125,7 +9308,13 @@ impl ArgosApp {
             if !reference.is_empty() {
                 boxed(ui, &reference, "The active sheet or graph layer");
             }
-            boxed(ui, "AU : ON", "Auto update: plots and automatic columns follow changes of their data");
+            let auto_update = if self.doc.project().plots_wait {
+                "Auto update: automatic columns follow changes of their data; graph windows that are not active \
+                 may wait (View > Actively Update Plots is off)"
+            } else {
+                "Auto update: plots and automatic columns follow changes of their data"
+            };
+            boxed(ui, "AU : ON", auto_update);
             if let Some(s) = stats {
                 let n = |v: f64| argos_core::format::format_general(v, 5);
                 let text = format!("Average={} Sum={} Count={}", n(s.average()), n(s.sum), s.count);
@@ -10425,7 +10614,11 @@ impl ArgosApp {
             match d.show(ctx) {
                 TableOutcome::Open => {}
                 TableOutcome::Closed => self.table_editor = None,
-                TableOutcome::Apply { graph, layer, label, cells } => {
+                TableOutcome::Apply { target: TableTarget::Layout { layout, index, at }, cells, opened } => {
+                    self.table_editor = None;
+                    self.set_layout_table(layout, index, at, &cells, &opened);
+                }
+                TableOutcome::Apply { target: TableTarget::Graph { graph, layer, label }, cells, .. } => {
                     self.table_editor = None;
                     let what = if label.is_some() { "Edit table" } else { "New table" };
                     let done = self.doc.edit(what, |p| {
@@ -11072,6 +11265,9 @@ impl eframe::App for ArgosApp {
                 self.warn(format!("Filter Manager skipped the dropped file {}", path.display()));
             }
         }
+        if std::mem::take(&mut self.leave_full_screen) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(false));
+        }
         // Closing the window with unsaved changes asks first.
         if ctx.input(|i| i.viewport().close_requested()) && self.doc.dirty && !self.quit_confirmed {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
@@ -11154,6 +11350,7 @@ impl eframe::App for ArgosApp {
                     self.welcome(ui, &mut actions);
                 } else {
                     let doc = &self.doc;
+                    crate::plot_hold::mark(doc.project(), self.workspace.active(), &mut self.graphs);
                     let books = &mut self.books;
                     let formula_bars = &mut self.formula_bars;
                     let show_formula_bar = self.show_formula_bar;
@@ -11229,6 +11426,7 @@ impl eframe::App for ArgosApp {
             let data = panel_data(&self.doc, &self.logs, self.active, &self.path, &self.graph_props);
             self.panels.flyouts(ctx, &data, &mut actions);
         }
+        self.panels.release_hidden_focus(full);
         self.dialogs(ctx);
         if let Some(s) = &mut self.switcher {
             match s.show(ctx) {

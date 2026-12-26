@@ -155,6 +155,11 @@ pub struct Project {
     /// project but setting it is never an undo step (see [`Project::set_view_mode`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub view_modes: Vec<(WindowId, ViewMode)>,
+    /// View > Actively Update Plots of a workbook window is off (T816): the picture in a graph window that is
+    /// not active may wait, and says so on itself. Data, results, exports, prints, copies and saved files are
+    /// always current.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub plots_wait: bool,
     /// The Project Explorer's Favorites folder (T130): shortcuts to windows, in the order they were
     /// added. A window stays in its own folder; deleting it removes its shortcut.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -550,6 +555,7 @@ impl Project {
             masking_off: false,
             hide_masked: false,
             view_modes: Vec::new(),
+            plots_wait: false,
             favorites: Vec::new(),
             audit: None,
             next_id: 1,
@@ -1247,6 +1253,20 @@ impl Project {
         y: ColumnId,
         y_error: Option<ColumnId>,
     ) -> Result<(), ProjectError> {
+        self.push_plot_xy(graph, layer, x, y, y_error)?.recolor_automatic();
+        Ok(())
+    }
+
+    /// [`Project::add_plot_xy`] without giving the plots their colours, which takes one step per plot of the layer:
+    /// a caller that adds thousands of plots does that once, on the layer this returns (T822).
+    pub(crate) fn push_plot_xy(
+        &mut self,
+        graph: WindowId,
+        layer: usize,
+        x: Option<ColumnId>,
+        y: ColumnId,
+        y_error: Option<ColumnId>,
+    ) -> Result<&mut crate::graph::Layer, ProjectError> {
         let g = self.graph_mut(graph).ok_or(ProjectError::NoSuchWindow(graph))?;
         let l = g.layers.get_mut(layer).ok_or(ProjectError::NoSuchLayer(layer))?;
         l.plots.push(Plot {
@@ -1277,8 +1297,7 @@ impl Project {
             color_from: None,
             decor: Default::default(),
         });
-        l.recolor_automatic();
-        Ok(())
+        Ok(l)
     }
 
     /// The legend text of a plot: its own label if set, otherwise the Y
@@ -2806,6 +2825,26 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn actively_update_plots_is_saved_only_when_off_and_stays_the_open_projects() {
+        // T816: a project without the key has the tick on; appending keeps the open project's setting.
+        let mut p = Project::new();
+        let json = serde_json::to_string(&p).unwrap();
+        assert!(!json.contains("plots_wait"), "on by default, no new key");
+        assert!(!serde_json::from_str::<Project>(&json).unwrap().plots_wait);
+        p.plots_wait = true;
+        let json = serde_json::to_string(&p).unwrap();
+        assert!(serde_json::from_str::<Project>(&json).unwrap().plots_wait);
+        let mut other = Project::new();
+        other.add_workbook("");
+        p.append(other.clone(), "Other");
+        assert!(p.plots_wait);
+        let mut on = Project::new();
+        other.plots_wait = true;
+        on.append(other, "Other");
+        assert!(!on.plots_wait);
+    }
 
     #[test]
     fn window_comments_are_kept_per_window_and_go_with_the_window() {

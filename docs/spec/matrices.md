@@ -351,6 +351,18 @@ when something is left out, such as those labels.
 - A double click on a cell edits its number. Enter or a click elsewhere writes it as one undo step
   ("Edit matrix cell"). Esc cancels. Empty text or `--` clears the cell. Text that is not a number
   changes nothing and says so on the status bar.
+- Only the columns and rows in view are laid out (T824, Argos's choice), so a frame costs the same
+  for 100 and for 10,000 columns. The scroll bars span the whole sheet, and the column and row numbers
+  stay at the edges. A column starts 72 points wide; dragging the line at its right sizes it (30 at
+  least), and a double click on that line fits it to its number and the cells in view. Sized widths are
+  kept per sheet while the window is open and are not saved. A cell being edited keeps the text and the
+  keyboard when it is scrolled out of view; typing brings the cell into view, clear of the numbers, and of a
+  cell wider than the window its right end, where the text is (T825). The last row and column scroll clear
+  of the scroll bars, which lie over the content (T825). A
+  matrix being edited is closed with its project, and another project's window starts at its first cell.
+- In a sheet of millions of rows or columns the scroll position is an `f32` and is rounded (at 4,000,000
+  rows to 8 points), so a small turn of the wheel may move by more or not at all; the rows and columns
+  shown are evenly spaced and the last ones are reached.
 - Not yet in the app: the Matrix menu (Set Values, Set Dimensions, Transpose, ...), X/Y coordinate
   headers, selection and copy, Plot > Contour/Heat Map from a matrix window, and Convert to Matrix in
   the Worksheet menu. The command line already has all of these (section 7).

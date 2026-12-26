@@ -16,6 +16,19 @@ fn one(v: f64) -> Vec<f64> {
     vec![crate::funcs::finite(v)]
 }
 
+/// Mean of values that are all present, without overflow for values near the largest double (T834): when the plain
+/// sum overflows, the values are divided by their largest magnitude first. Used here only, so other functions keep
+/// their own means.
+fn mean_scaled(v: &[f64]) -> f64 {
+    let plain = mean_of(v);
+    let big = v.iter().fold(0.0_f64, |m, x| m.max(x.abs()));
+    if plain.is_finite() || !(big > 0.0 && big.is_finite()) {
+        return plain;
+    }
+    let u: Vec<f64> = v.iter().map(|x| x / big).collect();
+    big * mean_of(&u)
+}
+
 /// Whether all values are the same (their spread is then 0, not rounding noise).
 fn constant(v: &[f64]) -> bool {
     v.windows(2).all(|w| w[0] == w[1])
@@ -34,12 +47,16 @@ fn kernel_width(x: &[f64]) -> f64 {
     if n < 2 || constant(&v) {
         return NA;
     }
-    let m = mean_of(&v);
-    let sd = (v.iter().map(|a| (a - m) * (a - m)).sum::<f64>() / (n - 1) as f64).sqrt();
-    let s = sorted(&v);
+    // Squares of values near 1e154 overflow and squares of values near 1e-154 underflow, so the spreads are taken of
+    // the values divided by their largest magnitude, and the width is multiplied back by that magnitude.
+    let big = v.iter().fold(0.0_f64, |m, a| m.max(a.abs()));
+    let u: Vec<f64> = v.iter().map(|a| a / big).collect();
+    let m = mean_of(&u);
+    let sd = (u.iter().map(|a| (a - m) * (a - m)).sum::<f64>() / (n - 1) as f64).sqrt();
+    let s = sorted(&u);
     let iqr = quantile(&s, 0.75, 0) - quantile(&s, 0.25, 0);
     let spread = if iqr > 0.0 { sd.min(iqr / 1.349) } else { sd };
-    0.9 * spread * (n as f64).powf(-0.2)
+    0.9 * big * spread * (n as f64).powf(-0.2)
 }
 
 /// `ksdensity(x, vX, w) = 1 / (n w) sum K((x - vX_i) / w)`; the number `x` is the first number, `w` the second.
@@ -138,7 +155,7 @@ fn positive_values(c: &[Vec<f64>]) -> Option<Vec<f64>> {
 /// `mean / k`. Missing when the statistic is not above 0.
 fn gamma_fit(c: &[Vec<f64>]) -> Option<(f64, f64)> {
     let v = positive_values(c)?;
-    let m = mean_of(&v);
+    let m = mean_scaled(&v);
     let s = m.ln() - mean_of(&v.iter().map(|x| x.ln()).collect::<Vec<_>>());
     if s.is_nan() || s <= 0.0 {
         return None;

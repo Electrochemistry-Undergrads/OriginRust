@@ -913,7 +913,8 @@ only):
 
 Set Column Values' Before Formula Scripts box takes statements `name = expression`, one per line or
 separated by `;`; a leading `double`, `int`, `const` or `range` is ignored and a line starting with `//` is
-a comment. Every use of a name in the formula, and in later statements, stands for its expression, as if
+a comment. A statement `gamfit(data, a, b)` or `wblfit(data, a, b)` sets the two names a and b to the two outputs of the
+fit (T834; `data` is one column expression, and a and b must differ; a `;`, comma or bracket inside a quoted name does not count); a declaration such as `double a, b;` with no `=` is ignored. Every use of a name in the formula, and in later statements, stands for its expression, as if
 it had been typed in place (`Expr::parse_with_script`): `double m = mean(col(B));` with the formula
 `col(A) - m` gives `col(A) - (mean(col(B)))`, so the column's sources, Auto/Manual recalculation and the
 cycle check see the columns the script reads. A name defined twice takes its last definition. Anything

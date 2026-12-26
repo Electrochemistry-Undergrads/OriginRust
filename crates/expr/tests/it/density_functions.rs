@@ -4,11 +4,11 @@
 //! `brentq`), not with this code. The Weibull and gamma estimates of `A_all` and `B_all` are the ones Origin's
 //! Distribution Fit gives (`crates/calc/tests/data/origin/distfit.json`).
 
-use argos_expr::{Expr, SimpleHost};
+use argos_expr::{ColumnRef, Expr, SimpleHost, WorksheetRef};
 
 const NA: f64 = f64::NAN;
 
-/// Our own data: `A` of 6 rows (Origin help example), `X` and `Y` of 5 rows.
+/// Our own data: `A` of 6 rows, `X` and `Y` of 5 rows.
 const A: [f64; 6] = [1.0, 2.0, 4.0, 8.0, 9.0, 12.0];
 const X: [f64; 5] = [1.2, 2.5, 3.1, 4.8, 2.2];
 const Y: [f64; 5] = [2.1, 3.4, 2.8, 5.2, 1.9];
@@ -63,7 +63,7 @@ fn refused(formula: &str, cols: &[(&str, &[f64])]) -> String {
 fn same(got: &[f64], want: &[f64], tol: f64) {
     assert_eq!(got.len(), want.len(), "{got:?}");
     for (g, w) in got.iter().zip(want) {
-        let ok = if w.is_nan() { g.is_nan() } else { (g - w).abs() <= tol * w.abs().max(1.0) };
+        let ok = if w.is_nan() { g.is_nan() } else { (g - w).abs() <= tol * w.abs() };
         assert!(ok, "{got:?}\nwant {want:?}");
     }
 }
@@ -128,6 +128,8 @@ fn ks2density_leaves_out_a_row_with_a_missing_value() {
 fn a_typed_width_not_above_zero_is_refused() {
     let msg = refused("ksdensity(0, col(A), 0)", &[("A", &A)]);
     assert!(msg.contains("ksdensity"), "{msg}");
+    let msg = refused("ks2density(3, 3, col(X), col(Y), 0, 0.7)", &[("X", &X), ("Y", &Y)]);
+    assert!(msg.contains("ks2density"), "{msg}");
     let msg = refused("ks2density(3, 3, col(X), col(Y), 0.5, -1)", &[("X", &X), ("Y", &Y)]);
     assert!(msg.contains("ks2density"), "{msg}");
     // A width from data is not refused; it is missing.
@@ -259,4 +261,187 @@ fn wblfit_with_a_huge_offset() {
     let w = "wblfit(col(A), a, b);";
     same(&script(w, "a", &[("A", &shifted)], 1), &[1000000007.9937514], TOL);
     same(&script(w, "b", &[("A", &shifted)], 1), &[274817968.18498096], TOL);
+}
+
+// Added by the tester (T834) after the check: the scale of the data must not change the width. Here the SD is the
+// spread (IQR/1.349 = 2/1.349 = 1.4826 is larger), so the width is 0.9 * SD * 3^(-1/5) with SD = scale, from the scale-free
+// formula 0.9 * 3^(-1/5) = 0.72246740558 (scipy's and numpy's values of the same formula on 1, 2, 3).
+
+#[test]
+fn kernelwidth_keeps_its_scale_for_huge_and_tiny_data() {
+    let big = |s: f64| -> Vec<f64> { [1.0, 2.0, 3.0].iter().map(|v| v * s).collect() };
+    same(&run("kernelwidth(col(A))", &[("A", &big(1e160))], 1), &[7.224674055842077e159], TOL);
+    same(&run("kernelwidth(col(A))", &[("A", &big(1e300))], 1), &[7.224674055842077e299], TOL);
+    same(&run("kernelwidth(col(A))", &[("A", &big(1e-200))], 1), &[7.224674055842076e-201], TOL);
+    same(&run("kernelwidth(col(A))", &[("A", &big(1e-160))], 1), &[7.224674055842077e-161], TOL);
+}
+
+#[test]
+fn a_density_at_a_tiny_scale_is_not_missing() {
+    // With the width of 1e-200 data, the density at the data value 1e-200 is the kernel peak over n w.
+    let a = [1e-200, 2e-200, 3e-200];
+    let w = run("kernelwidth(col(A))", &[("A", &a)], 1)[0];
+    let got = run("ksdensity(1e-200, col(A), kernelwidth(col(A)))", &[("A", &a)], 1);
+    assert!(w > 0.0 && got[0].is_finite() && got[0] > 0.0, "w {w}, density {got:?}");
+}
+
+#[test]
+fn a_fit_on_an_unknown_column_points_into_the_script() {
+    // The column Z starts at byte 7 of "gamfit(col(Z), a, b);", not at byte 10 of the generated text.
+    let mut host = SimpleHost::new();
+    host = host.short("A", &A);
+    let e = Expr::parse_with_script("gamfit(col(Z), a, b);", "a").unwrap();
+    let msg = e.eval_rows(&host, 1).unwrap_err().to_string();
+    assert!(msg.contains("unknown column col(Z) at position 7"), "{msg}");
+}
+
+#[test]
+fn a_name_equals_expression_points_into_the_script_too() {
+    // The column in "x = col(Z)" starts at byte 4 of the script.
+    let mut host = SimpleHost::new();
+    host = host.short("A", &A);
+    let e = Expr::parse_with_script("x = col(Z);", "x").unwrap();
+    let msg = e.eval_rows(&host, 1).unwrap_err().to_string();
+    assert!(msg.contains("unknown column col(Z) at position 4"), "{msg}");
+}
+
+#[test]
+fn a_fit_line_without_its_closing_bracket_says_so() {
+    let e = Expr::parse_with_script("gamfit(col(A), a, b;", "a").unwrap_err().to_string();
+    assert!(e.contains("gamfit") && e.contains("closing ')'"), "{e}");
+    let e = Expr::parse_with_script("wblfit(col(A), a, b", "a").unwrap_err().to_string();
+    assert!(e.contains("wblfit") && e.contains("closing ')'"), "{e}");
+}
+
+#[test]
+fn kernelwidth_takes_the_iqr_when_it_is_smaller() {
+    // Quartiles 2.5 and 6.5 (violin rule, n = 8), IQR 4 / 1.349 = 2.965 is below the SD 16.386: 0.9 * 2.965 * 8^(-1/5).
+    // scipy and numpy give the same value (percentile by the inverted CDF, ddof 1).
+    let a = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 50.0];
+    same(&run("kernelwidth(col(A))", &[("A", &a)], 1), &[1.7606480647822], TOL);
+}
+
+#[test]
+fn ksdensity_with_a_missing_value_leaves_it_out() {
+    // The values 1, 2, missing, 4, 8, 9, 12 are the values of A without the gap: the same density at 4 with width 1.5.
+    let a = [1.0, 2.0, NA, 4.0, 8.0, 9.0, 12.0];
+    same(&run("ksdensity(4, col(A), 1.5)", &[("A", &a)], 1), &[0.06998687247], TOL);
+}
+
+#[test]
+fn a_fit_reads_the_name_before_the_statement() {
+    // `a` is 2 when the data are read, so the data are 2 A values; the shape a is that of A, the scale b doubles.
+    same(&script("a = 2; gamfit(col(A)*a, a, b);", "a", &[("A", &A_ALL)], 1), &[106.5083875609], TOL);
+    same(&script("a = 2; gamfit(col(A)*a, a, b);", "b", &[("A", &A_ALL)], 1), &[0.1941944086], TOL);
+    // wblfit: a is the scale (doubles with the data, 2 x 10.8062220786), b the shape (unchanged, 10.84075315031).
+    same(&script("a = 2; wblfit(col(A)*a, a, b);", "b", &[("A", &A_ALL)], 1), &[10.84075315031], TOL);
+    same(&script("a = 2; wblfit(col(A)*a, a, b);", "a", &[("A", &A_ALL)], 1), &[21.6124441572], TOL);
+}
+
+#[test]
+fn a_fit_with_two_data_arguments_or_none_gives_the_script_message() {
+    let e = Expr::parse_with_script("gamfit(col(A), col(B), a, b);", "a").unwrap_err().to_string();
+    assert!(e.contains("takes data and two names"), "{e}");
+    let e = Expr::parse_with_script("gamfit(, a, b);", "a").unwrap_err().to_string();
+    assert!(e.contains("takes data and two names"), "{e}");
+    assert!(!e.contains("_gamfit"), "{e}");
+}
+
+/// The first value of `formula` after `text`, where `column` holds the 12 values of `A_ALL`.
+#[track_caller]
+fn quoted(text: &str, formula: &str, column: ColumnRef) -> f64 {
+    let host = SimpleHost::new().column(column, &A_ALL);
+    let e = Expr::parse_with_script(text, formula).unwrap_or_else(|e| panic!("{text}: {e}"));
+    e.eval_rows(&host, 1).unwrap_or_else(|e| panic!("{text}: {e}"))[0]
+}
+
+fn long(name: &str) -> ColumnRef {
+    ColumnRef::Long(name.into())
+}
+
+#[test]
+fn a_fit_takes_quoted_names_with_commas_and_brackets() {
+    // The data are always A_all, so a and b are those of Origin's Distribution Fit.
+    let scoped = ColumnRef::Scoped {
+        book: Some("Run 1, 2".into()),
+        sheet: WorksheetRef::Name("Raw".into()),
+        column: Box::new(ColumnRef::Short("A".into())),
+    };
+    for (text, column) in [
+        (r#"gamfit(["Run 1, 2"]"Raw"!col(A), a, b);"#, scoped),
+        (r#"gamfit(col("I) raw, mA"), a, b);"#, long("I) raw, mA")),
+        (r#"gamfit(col("x(y"), a, b);"#, long("x(y")),
+        ("gamfit(max(col(A), 1), a, b);", ColumnRef::Short("A".into())),
+        ("gamfit(col(A)[1:max(12, 3)], a, b);", ColumnRef::Short("A".into())),
+    ] {
+        same(&[quoted(text, "a", column.clone())], &[106.5083875609], TOL);
+        same(&[quoted(text, "b", column)], &[0.0970972043], TOL);
+    }
+}
+
+#[test]
+fn a_fit_with_two_data_arguments_is_refused_whatever_the_quoted_names_hold() {
+    for text in [
+        r#"gamfit(col("x(y"), col(B), a, b);"#,
+        r#"gamfit(col(A), col("x(y"), a, b);"#,
+        r#"gamfit(col("x)y"), col("x(y"), a, b);"#,
+        r#"gamfit(col(A), "a, b");"#,
+        "gamfit(col(A)), a, b);",
+        "gamfit(col(A, a, b);",
+    ] {
+        let e = Expr::parse_with_script(text, "a").unwrap_err().to_string();
+        assert!(e.contains("gamfit") && e.contains("takes data and two names"), "{text}: {e}");
+        assert!(!e.contains("_gamfit"), "{text}: {e}");
+    }
+}
+
+#[test]
+fn a_fit_with_a_fault_in_its_data_does_not_show_the_internal_name() {
+    let host = SimpleHost::new().short("A", &A_ALL);
+    for text in [
+        r#"gamfit(col("x), a, b);"#,
+        "gamfit(5, a, b);",
+        r#"gamfit("text", a, b);"#,
+        "gamfit(col(A) +, a, b);",
+        "gamfit(col(A)$, a, b);",
+        "gamfit(col(Z), a, b);",
+        "gamfit(k, a, b);",
+    ] {
+        let result = Expr::parse_with_script(text, "a").and_then(|e| e.eval_rows(&host, 1));
+        match result {
+            Ok(v) => panic!("{text} should be refused, gave {v:?}"),
+            Err(e) => assert!(!e.to_string().contains("_gamfit"), "{text}: {e}"),
+        }
+    }
+}
+
+#[test]
+fn a_semicolon_or_equals_sign_in_a_quoted_name_does_not_end_or_split_a_script_statement() {
+    let name = "I; raw=1";
+    let text = r#"gamfit(col("I; raw=1"), a, b); m = 2"#;
+    same(&[quoted(text, "a*m", long(name))], &[2.0 * 106.5083875609], TOL);
+    let text = r#"d = col("I; raw=1"); gamfit(d, a, b)"#;
+    same(&[quoted(text, "b", long(name))], &[0.0970972043], TOL);
+    // A quote that is never closed (an inch sign in a comment) ends with its line and hides no statement.
+    let text = "// 5\" tube\nk = 3; // 2\" tube; m = 2\ngamfit(col(A), a, b)";
+    same(&[quoted(text, "a*k*m", ColumnRef::Short("A".into()))], &[6.0 * 106.5083875609], TOL);
+    // Two quotes in a comment do not hide the statements between them: a comment ends at the next `;`.
+    let text = "m = 1\n// 5\" tube; m = mean(col(\"Long\"));";
+    let e = Expr::parse_with_script(text, "m").unwrap();
+    let old = Expr::parse_with_script("m = mean(col(\"Long\"))", "m").unwrap();
+    assert_eq!(e.columns(), old.columns(), "the second m counts");
+    let text = "k = 1\n// 5\" tube; k = 3; // 2\" tube; m = 2\ngamfit(col(A), a, b)";
+    same(&[quoted(text, "a*k*m", ColumnRef::Short("A".into()))], &[6.0 * 106.5083875609], TOL);
+    // A line without an assignment is named as such, although its quoted name holds a '='.
+    let e = Expr::parse_with_script(r#"mean(col("a=b"))"#, "x").unwrap_err().to_string();
+    assert!(e.contains("not of the form name = expression"), "{e}");
+}
+
+#[test]
+fn gamfit_of_values_near_the_largest_number() {
+    // The plain sum of the two values overflows. mpmath (40 digits): the root of ln k - digamma(k) = ln(mean) -
+    // mean(ln x) is 24.66211914055429, and mean / k is 5.068501992371389e306.
+    let g = "gamfit(col(A), a, b);";
+    same(&script(g, "a", &[("A", &[1e308, 1.5e308])], 1), &[24.66211914055429], TOL);
+    same(&script(g, "b", &[("A", &[1e308, 1.5e308])], 1), &[5.068501992371389e306], TOL);
 }

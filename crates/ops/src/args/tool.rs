@@ -709,8 +709,9 @@ pub struct Average {
     /// Join all points into one curve instead of averaging (Origin's Method Merge).
     #[arg(long, conflicts_with_all = ["x", "points", "reference_curve", "method", "sd", "se", "count", "min", "max", "sd2", "sd3", "x_min", "x_max", "tolerance"])]
     pub merge: bool,
-    /// With --merge: Origin's Sort X (default ascending).
-    #[arg(long, value_enum, requires = "merge")]
+    /// With --merge: Origin's Sort X (default ascending). Without --merge it is refused by Argos, so
+    /// the message names it (clap's `requires` would name --merge instead).
+    #[arg(long, value_enum)]
     pub sort: Option<MergeSortArg>,
     /// Add two standard deviations (Origin's SD times 2).
     #[arg(long)]

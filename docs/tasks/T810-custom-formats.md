@@ -36,8 +36,9 @@ Before, only digit codes (`.2`, `*3`, `S.2`, `E*3`) were kept on import and `tex
   number is not a month (`an_index_is_a_number_but_never_a_date_a_month_or_a_weekday`, `a_named_cell_of_a_custom_month_or_weekday_gives_its_name`).
   Every place that sorts columns by their format was looked through; all ask one function now
   (`the_meaning_of_a_format_is_that_of_its_form`). The labels of an axis over a custom column are those of the built-in
-  format of the same look for spans from a minute to 20 days
-  (`a_custom_date_column_as_x_has_the_labels_of_the_built_in_one_at_every_span`), and every changed format tells its ticks
+  format of the same look for spans from 4 seconds to 20 days
+  (`a_custom_date_column_as_x_has_the_labels_of_the_built_in_one_at_every_span`), also with special ticks, a step after a
+  break, labelled minor ticks and a discrete axis (`..._with_other_ticks`), and every changed format tells its ticks
   apart (`ticks_that_a_date_or_time_format_cannot_tell_apart_get_another`).
   Tried with the command line program: two days of data every two hours, the date column of the saved project set to
   `Dyyyy-MM-dd`, `D0`, `THH:mm` and `DMMM`; the axis shows `2026-11-01 12:00` and so on, no label twice.
@@ -61,7 +62,8 @@ Before, only digit codes (`.2`, `*3`, `S.2`, `E*3`) were kept on import and `tex
   and the ticks after an axis break (one helper, `ticks::on_dates`, decides it for every tick set). An X column in a
   custom date format is drawn with that format; where the ticks are closer than it can show (`Dyyyy-MM-dd` over two
   days), the labels follow the rule of a built-in date column and show the time of day, with the date in front when
-  the ticks cover more than one day. A format typed for the axis itself stays as typed. Format Cells shows an imported
+  the ticks cover more than one day. The label writer gets the step of the axis, not differences of tick values
+  (a drawing-only `TickFormat::Column`). A format typed for the axis itself stays as typed. Format Cells shows an imported
   cell's format as `Custom: ...`.
 - Excel export writes dates and the simple forms as Excel number formats and names the columns it cannot write so.
 - The project stores the string. An `.opju` column keeps its custom format; an unreadable one gives General and a

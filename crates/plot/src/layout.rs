@@ -27,7 +27,7 @@ use crate::{LayerGeometry, PlotError, Rect};
 use argos_core::Color;
 use argos_core::graph::{
     Axis, AxisSide, Font, Graph, Layer, LayerDrawingOrder, Legend, LegendPosition, LegendScope, LegendTranslation,
-    LineStyle, Page, Plot, PlotKind, ScaleKind, ScaleLink, StatPlot, TickDirection, TickFormat,
+    LineStyle, Page, Plot, PlotKind, ScaleKind, ScaleLink, StatPlot, TickDirection,
 };
 use argos_core::{Project, WindowId};
 use std::borrow::Cow;
@@ -448,25 +448,14 @@ pub(crate) fn resolve_dim(
             free = (false, false);
         }
         let drawn = drawn.as_ref().unwrap_or(axis);
-        let resolve = |drawn: &Axis| {
-            if discrete && let Some(pd) = first {
-                let values = pd.rows().map(|row| match dim {
-                    Dim::X => pd.x_at(row),
-                    Dim::Y => pd.y_at(row),
-                });
-                crate::ticks::resolve_discrete(drawn, range, free, values)
-            } else {
-                resolve_axis_edges(drawn, range, free)
-            }
-        };
-        let r = resolve(drawn);
-        // The format of the column, not one chosen for the axis.
-        match (axis.tick_format, drawn.tick_format) {
-            (TickFormat::Auto, TickFormat::Custom(code)) if linear => match crate::ticks::column_format(code, &r) {
-                Some(tick_format) => resolve(&Axis { tick_format, ..drawn.clone() }),
-                None => r,
-            },
-            _ => r,
+        if discrete && let Some(pd) = first {
+            let values = pd.rows().map(|row| match dim {
+                Dim::X => pd.x_at(row),
+                Dim::Y => pd.y_at(row),
+            });
+            crate::ticks::resolve_discrete(drawn, range, free, values)
+        } else {
+            resolve_axis_edges(drawn, range, free)
         }
     };
     if let Some(column) = data::label_column(project, axis, dim, first) {

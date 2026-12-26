@@ -1703,6 +1703,10 @@ pub enum TickFormat {
     DateTime(crate::datetime::DatePattern),
     /// A custom format string (Origin's Custom display of tick labels).
     Custom(crate::format::FormatCode),
+    /// An automatic axis over a column in this custom date or time format: labels follow the tick step as those of
+    /// `DateTime` do. Only the drawing sets it, on its own copy of the axis; it is never stored.
+    #[serde(skip)]
+    Column(crate::format::FormatCode),
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

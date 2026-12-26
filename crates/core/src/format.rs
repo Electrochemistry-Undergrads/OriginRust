@@ -97,11 +97,13 @@ impl FormatCode {
         numfmt::parse(self.0).is_ok_and(|f| f.is_whole_date())
     }
 
-    /// The format for axis ticks from `first` to `last`, `step` apart, when this one gives them the same label
-    /// (`CustomFormat::for_ticks`).
-    pub fn for_ticks(self, first: f64, last: f64, step: f64) -> Option<Result<FormatCode, String>> {
-        let code = numfmt::parse(self.0).ok()?.for_ticks(first, last, step)?;
-        Some(FormatCode::new(&code))
+    /// The labels of the ticks of an axis over a column in this date or time format, `step` days apart
+    /// (`CustomFormat::tick_labels`).
+    pub fn tick_labels(self, ticks: &[f64], step: f64) -> Vec<String> {
+        match numfmt::parse(self.0) {
+            Ok(f) => f.tick_labels(ticks, step),
+            Err(_) => ticks.iter().map(|v| self.format(*v)).collect(),
+        }
     }
 
     /// The value as this format shows it; a format of a newer build that cannot be read gives the

@@ -84,7 +84,7 @@ fn label_with(axis: &Axis, v: f64, auto: impl Fn(f64) -> String) -> String {
         TickFormat::ScientificAuto => scientific(v, None),
         TickFormat::Scientific(d) => scientific(v, Some(usize::from(d.min(15)))),
         TickFormat::Custom(code) => custom_label(code, v),
-        TickFormat::Auto | TickFormat::DateTime(_) => auto(v),
+        TickFormat::Auto | TickFormat::DateTime(_) | TickFormat::Column(_) => auto(v),
     }
 }
 

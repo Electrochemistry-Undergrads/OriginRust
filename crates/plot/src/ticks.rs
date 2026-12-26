@@ -322,24 +322,10 @@ fn clean_d(v: f64, date: bool) -> f64 {
 /// [`clean_d`]).
 pub(crate) fn on_dates(axis: &Axis) -> bool {
     match axis.tick_format {
-        TickFormat::DateTime(_) => true,
+        TickFormat::DateTime(_) | TickFormat::Column(_) => true,
         TickFormat::Custom(code) => code.is_date_time(),
         _ => false,
     }
-}
-
-/// The tick format of an axis over a column in the custom date or time format `code`, where that one gives several
-/// ticks of `r` the same label (a date for ticks 12 hours apart); `None` where it can stay.
-pub(crate) fn column_format(code: FormatCode, r: &ResolvedAxis) -> Option<TickFormat> {
-    let mut ticks = r.major.clone();
-    if !r.minor_labels.is_empty() {
-        ticks.extend(&r.minor);
-    }
-    ticks.sort_by(f64::total_cmp);
-    let step = ticks.windows(2).map(|p| p[1] - p[0]).filter(|s| *s > 0.0).fold(r.step.abs(), f64::min);
-    let new = code.for_ticks(*ticks.first()?, *ticks.last()?, step)?;
-    // A format that got too long gives way to the labels of a built-in date column.
-    Some(new.map_or(TickFormat::DateTime(DatePattern::default()), TickFormat::Custom))
 }
 
 /// Rounds to 12 significant digits to remove floating-point noise.
@@ -460,7 +446,12 @@ fn apply_discrete(axis: &Axis, r: &mut ResolvedAxis, values: Arc<[f64]>) {
         TickFormat::Auto => {
             selected.iter().map(|&v| auto_decimals(v)).max().map_or(r.step, |d| 10_f64.powi(-(d as i32)))
         }
-        TickFormat::DateTime(_) => selected.windows(2).map(|p| p[1] - p[0]).fold(r.step, f64::min),
+        TickFormat::DateTime(_) | TickFormat::Column(_) => {
+            // The difference of two day numbers is right to about 0.04 ms, so a minute can read as less than one.
+            let step = selected.windows(2).map(|p| p[1] - p[0]).fold(r.step, f64::min);
+            let ms = (step * 86_400_000.0).round() / 86_400_000.0;
+            if (ms - step).abs() < 1e-4 / 86_400.0 && ms > 0.0 { ms } else { step }
+        }
         _ => r.step,
     };
     let labels = linear_labels(axis, &selected, label_step);
@@ -1001,6 +992,9 @@ pub(crate) fn linear_labels(axis: &Axis, major: &[f64], step: f64) -> Vec<String
     if let TickFormat::DateTime(pat) = axis.tick_format {
         return date_labels(major, step, pat);
     }
+    if let TickFormat::Column(code) = axis.tick_format {
+        return code.tick_labels(major, step).into_iter().map(label_markup).collect();
+    }
     // A custom date or time format needs the full digits of a Julian day (about 2.4e6 days, so 12 significant
     // digits leave only milliseconds of a day short of the second).
     let vals: Vec<f64> = major.iter().map(|v| clean_d(v / div, on_dates(axis))).collect();
@@ -1022,15 +1016,19 @@ pub(crate) fn linear_labels(axis: &Axis, major: &[f64], step: f64) -> Vec<String
             vals.iter().map(|v| scientific(*v, Some(digits))).collect()
         }
         TickFormat::Custom(code) => vals.iter().map(|v| custom_label(code, *v)).collect(),
-        TickFormat::DateTime(_) => unreachable!("handled above"),
+        TickFormat::DateTime(_) | TickFormat::Column(_) => unreachable!("handled above"),
     }
 }
 
-/// A tick label in a custom format: the minus sign of the other labels, and raised exponents in
-/// the label's own markup, which every font can draw.
+/// A tick label in a custom format.
 pub(crate) fn custom_label(code: FormatCode, v: f64) -> String {
+    label_markup(code.format(v))
+}
+
+/// The text of a custom format as a label: the minus sign of the other labels, and raised exponents in the label's
+/// own markup, which every font can draw.
+fn label_markup(mut text: String) -> String {
     const RAISED: &str = "⁰¹²³⁴⁵⁶⁷⁸⁹";
-    let mut text = code.format(v);
     if let Some(rest) = text.strip_prefix('-') {
         text = format!("{MINUS}{rest}");
     }

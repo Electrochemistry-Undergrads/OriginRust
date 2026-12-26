@@ -639,7 +639,10 @@ the minor ticks and the ticks after an axis break, so `THH:mm:ss.##` shows 15 se
 custom date format gives the axis labels in that format (`Dyyyy-MM-dd` gives `2026-11-06`), not the default pattern. Where
 the ticks are closer than the format can show, the labels follow the rule of a built-in date column (workbook-model.md):
 `Dyyyy-MM-dd` over two days gives `2026-11-01 12:00`, over some hours `12:00`; `THH:mm` over some days gets the date in front.
-The column's own date is used as far as it names a day (`DMMM` does not; it gives `11/1/2026 12:00`). Steps of a day or more
+The column's own date is used as far as it names a day (`DMMM` and `DMMM HH:mm` do not; they give `11/1/2026 12:00`), and
+its time as far as it tells the ticks apart (`Tss` over four minutes gives `12:00`, `12:01`). Each set of labels is decided
+by its own step, as for a built-in column: the major ticks, the ticks after a break, labelled minor ticks, a special tick
+(by the step of the axis). On a discrete axis the step is the smallest gap of the data. Steps of a day or more
 keep the column's date as it is, so `DMMM` repeats the month, as a built-in month display does. A format that is typed for the
 axis itself stays as typed.
 Format Cells shows an imported cell's custom format as `Custom: ...`.
@@ -657,7 +660,8 @@ other page would give no seconds, as `DMF1` = `37 20.6` has none), and the forms
 show the whole number; `.n,` of a large number in `text()`; `##+##` pads the part before the sign to the number of `#` (42 is `00+42`);
 a fraction with no rest drops it and a whole part of 0 is left out (`-1/4`); a `pi` fraction is not reduced
 (`4π/4`) and a factor of 1 is left out; `* "pi"` of pi is `π`; the rounding of the geographic forms; `%x` of a
-negative or too large number (two's complement, held in 32 bits); `.n?,` (column alignment) is refused; typing
+negative or too large number (two's complement, held in 32 bits); the labels of an automatic axis whose ticks are closer
+than the column's custom date or time format shows (they follow Argos's rule for built-in date columns, see above); `.n?,` (column alignment) is refused; typing
 into a `pi` column takes the stored value, not a multiple of pi.
 
 ### Percent string-expression substitution

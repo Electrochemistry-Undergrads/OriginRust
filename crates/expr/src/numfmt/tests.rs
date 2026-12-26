@@ -317,31 +317,46 @@ fn the_meaning_of_a_format_is_that_of_its_form() {
 /// The format of an axis over a column, for ticks that the column's own format cannot tell apart.
 #[test]
 fn ticks_that_a_date_or_time_format_cannot_tell_apart_get_another() {
-    // Noon of a day; from there `span` days in steps of `step` days.
+    // From a midnight on `span` days in steps of `step` days.
     let d = 2_461_350.0;
     let (h, m, s) = (1.0 / 24.0, 1.0 / 1440.0, 1.0 / 86_400.0);
     for (code, first, span, step, want) in [
         ("Dyyyy-MM-dd", d, 20.0, 5.0, None),
         ("Dyyyy-MM-dd", d, 2.0, 12.0 * h, Some("Dyyyy-MM-dd HH:mm")),
         ("Dyyyy-MM-dd", d, 0.5, 3.0 * h, Some("THH:mm")),
+        ("Dyyyy-MM-dd", d, 4.0 * m, m, Some("THH:mm")),
         ("Dyyyy-MM-dd", d, 40.0 * s, 10.0 * s, Some("THH:mm:ss")),
+        ("Dyyyy-MM-dd", d, 4.0 * s, s, Some("THH:mm:ss")),
         ("Dyyyy-MM-dd", d, 1.0 * s, 0.2 * s, Some("THH:mm:ss.###")),
         ("Dyyyy-MM-dd HH:mm", d, 2.0, 12.0 * h, None),
         ("Dyyyy-MM-dd HH", d, 2.0, 30.0 * m, Some("Dyyyy-MM-dd HH:mm")),
         ("Dyyyy-MM-dd'T'HH", d, 2.0, 30.0 * m, Some("Dyyyy-MM-dd'T'HH:mm")),
         ("Dyyyy-MM-dd HH:mm", d, 1.0 * m, 15.0 * s, Some("THH:mm:ss")),
+        // An open quote does not take in the time.
+        ("Dyyyy-MM-dd'T", d, 2.0, 12.0 * h, Some("Dyyyy-MM-dd'T' HH:mm")),
+        // A month or a year does not name the day. Steps of days repeat it, as the built-in formats do.
         ("DMMM", d, 60.0, 10.0, None),
         ("DMMM", d, 2.0, 12.0 * h, Some("DM/d/yyyy HH:mm")),
+        ("DMMM HH:mm", d, 2.0, 12.0 * h, Some("DM/d/yyyy HH:mm")),
+        ("Dyyyy HH:mm", d, 2.0, 12.0 * h, Some("DM/d/yyyy HH:mm")),
+        ("DMMM yyyy HH:mm", d, 2.0, 12.0 * h, Some("DM/d/yyyy HH:mm")),
+        ("DMMM HH:mm", d, 0.5, 3.0 * h, None),
+        ("Dddd HH:mm", d, 2.0, 12.0 * h, None),
         ("D6", d, 2.0, 12.0 * h, Some("Ddddd HH:mm")),
         ("DHH yyyy", d, 2.0, 30.0 * m, Some("DM/d/yyyy HH:mm")),
-        ("\"on \"DMMM d \" !\"", d, 2.0, 12.0 * h, Some("\"on \"DMMM d HH:mm\"  !\"")),
         ("THH:mm", d, 0.5, 3.0 * h, None),
         ("THH:mm", d, 2.0, 12.0 * h, Some("DM/d/yyyy HH:mm")),
         ("Thh:mm tt", d, 2.0, 12.0 * h, Some("DM/d/yyyy hh:mm tt")),
         ("THH:mm", d, 5.0, 1.0, Some("DM/d/yyyy")),
         ("THH:mm", d, 1.0 * m, 15.0 * s, Some("THH:mm:ss")),
+        ("THH:mm:ss", d, 4.0 * s, s, None),
         ("Tmm:ss", d, 0.5, 3.0 * h, Some("THH:mm")),
         ("Tmm:ss", d, 30.0 * m, 5.0 * m, None),
+        ("Tss", d, 50.0 * s, 10.0 * s, None),
+        ("Tss", d, 4.0 * m, m, Some("THH:mm")),
+        ("Tss", d, 2.0 * m, 30.0 * s, Some("THH:mm:ss")),
+        ("THH ss", d, 2.0 * m, 30.0 * s, Some("THH:mm:ss")),
+        ("THH ss", d, 6.0 * h, h, None),
         // Numbers below 240 days are durations: `H` counts all their hours.
         ("THH:mm", 0.0, 5.0, 1.0, None),
         ("THH:mm", 0.0, 2.0, 12.0 * h, None),
@@ -351,17 +366,26 @@ fn ticks_that_a_date_or_time_format_cannot_tell_apart_get_another() {
         (".2", 0.0, 2.0, 0.5, None),
         ("CM0", 0.0, 2.0, 0.5, None),
     ] {
-        let got = parse(code).unwrap().for_ticks(first, first + span, step);
+        let own = parse(code).unwrap();
+        let new = own.for_ticks(first, first + span, step);
+        let got = new.as_ref().map(|f| match &f.kind {
+            Kind::DateTime { format, calendar } => format!("{}{format}", if *calendar { "D" } else { "T" }),
+            other => panic!("{other:?}"),
+        });
         assert_eq!(got.as_deref(), want, "{code} from {first}, {span} days in steps of {step}");
-        if let Some(new) = got {
-            // The new format can be read, tells the ticks apart and is not changed again.
-            let new = parse(&new).unwrap();
+        if let Some(new) = new {
+            // The new format tells the ticks apart and is not changed again.
             assert_eq!(new.for_ticks(first, first + span, step), None, "{code}");
             let n = (span / step).round() as i32;
-            // Whole milliseconds, without the rounding of the sum.
-            let label = |k: i32| new.format(((first + f64::from(k) * step) * 8.64e7).round() / 8.64e7, Rules::Display);
-            let labels: std::collections::BTreeSet<String> = (0..=n).map(label).collect();
-            assert_eq!(labels.len() as i32, n + 1, "{code}: {labels:?}");
+            let ticks: Vec<f64> = (0..=n).map(|k| first + f64::from(k) * step).collect();
+            let labels: std::collections::BTreeSet<String> = own.tick_labels(&ticks, step).into_iter().collect();
+            assert_eq!(labels.len(), ticks.len(), "{code}: {labels:?}");
         }
     }
+    // The text around the date stays, and noise in the last bits does not move midnight to the day before.
+    let labels = |code: &str, ticks: &[f64], step| parse(code).unwrap().tick_labels(ticks, step);
+    assert_eq!(labels("\"on \"Dd \" !\"", &[d, d + 0.5, d + 1.0], 0.5)[1..], ["on 6 12:00  !", "on 7 00:00  !"]);
+    let before = f64::from_bits((d + 1.0).to_bits() - 1);
+    assert_eq!(labels("Dd HH:mm", &[d, before], 0.5)[1], "7 00:00");
+    assert_eq!(labels("Dd", &[d, before], 1.0)[1], "7");
 }

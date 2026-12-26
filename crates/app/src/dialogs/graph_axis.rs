@@ -530,7 +530,7 @@ fn tick_labels_tab(ui: &mut egui::Ui, axis: &mut Axis, vertical: bool, columns: 
                             TickFormat::Scientific(_) => 2,
                             TickFormat::ScientificAuto => 3,
                             // Set automatically for a date column; the menu shows it as Automatic.
-                            TickFormat::DateTime(_) => 0,
+                            TickFormat::DateTime(_) | TickFormat::Column(_) => 0,
                             TickFormat::Custom(_) => 4,
                         };
                         let digits = match axis.tick_format {
@@ -538,6 +538,7 @@ fn tick_labels_tab(ui: &mut egui::Ui, axis: &mut Axis, vertical: bool, columns: 
                             TickFormat::Auto
                             | TickFormat::ScientificAuto
                             | TickFormat::DateTime(_)
+                            | TickFormat::Column(_)
                             | TickFormat::Custom(_) => 2,
                         };
                         let before = kind;

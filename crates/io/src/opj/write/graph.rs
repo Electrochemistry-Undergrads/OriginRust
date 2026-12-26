@@ -1585,7 +1585,7 @@ fn axis_spec(axis: &Axis, notes: &mut Vec<String>) -> AxisBlocks {
     }
     let (mut scientific, mut decimals, mut date_format) = (false, None, None);
     match axis.tick_format {
-        TickFormat::Auto => {}
+        TickFormat::Auto | TickFormat::Column(_) => {}
         TickFormat::Decimal(d) => decimals = Some(d.min(15)),
         TickFormat::ScientificAuto => scientific = true,
         TickFormat::Scientific(d) => (scientific, decimals) = (true, Some(d.min(15))),

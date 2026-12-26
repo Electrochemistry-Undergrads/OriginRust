@@ -699,8 +699,32 @@ struct Iterated {
     b: Vec<f64>,
     ll: f64,
     info: Vec<Vec<f64>>,
-    /// Whether the run ended at the maximum: what one more step could gain is next to nothing.
+    /// Whether the run ended at an answer: at the maximum (one more step promises next to nothing), or at the iterate the
+    /// stopping tolerance settled on (Origin's rule, which stops a little short of the maximum by design).
     reached: bool,
+}
+
+/// The pivot, in units of the diagonal, that the information of a fit must keep for the fit to be trusted (T830; Argos's
+/// choice, not measured). A pivot of 1e-9 leaves a covariate about 3e-5 of its length beyond the others. On 6000 random
+/// sets with far values beside near copies, run on to the maximum, the standard errors were right to 9 % or better down
+/// to it and up to 16 % off below it; a floor of 1e-6 refused 176 of these fits, 150 of them right to 1 %.
+const TRUSTED_PIVOT: f64 = 1e-9;
+
+/// Whether the iterate of a run is an answer (T830): the run ended at the maximum or where its stopping tolerance settled,
+/// and the information there is not singular. A run that stalls short of both, as a far value beside near copies can
+/// make Newton's method do, is not.
+fn trusted(at: &Iterated) -> bool {
+    at.reached && invert_information(&at.info, TRUSTED_PIVOT).is_some()
+}
+
+/// Twice the gain in likelihood that one more step promises, `g' I^-1 g`: the gradient in units of the information.
+/// Infinite where the information cannot be inverted.
+fn promised(info: &[Vec<f64>], g: &[f64]) -> f64 {
+    invert_information(info, 0.0).map_or(f64::INFINITY, |inv| {
+        let twice: f64 =
+            g.iter().zip(&inv).map(|(a, row)| row.iter().zip(g).map(|(v, b)| a * v * b).sum::<f64>()).sum();
+        twice.abs()
+    })
 }
 
 /// Newton's method from 0 with step halving, where the likelihood, its gradient and information are `start`. `None`
@@ -738,7 +762,11 @@ fn newton(sets: &RiskSets, ties: Ties, tolerance: f64, start: &(f64, Vec<f64>, V
             scale *= 0.5;
         }
         let small = step.iter().map(|v| v.abs()).fold(0.0, f64::max) < 1e-12;
-        if settled.is_none() && moved && 2.0 * (ll - last).abs() < tolerance * (1.0 - 2.0 * ll) {
+        // The rule sees only the step just taken, which may gain next to nothing far from the maximum, most of all when
+        // the halving cut it short: the next one must not promise more than the rule lets go either (T830; Argos's
+        // choice, not measured; at half of this limit a measured case would leave Origin's numbers).
+        let little = tolerance * (1.0 - 2.0 * ll);
+        if settled.is_none() && moved && 2.0 * (ll - last).abs() < little && promised(&info, &g) <= little {
             settled = Some((b.clone(), ll, info.clone()));
         }
         if !moved || small {
@@ -748,11 +776,7 @@ fn newton(sets: &RiskSets, ties: Ties, tolerance: f64, start: &(f64, Vec<f64>, V
     if b.iter().any(|v| !v.is_finite()) {
         return None;
     }
-    // Twice the gain one more step promises, `g' I^-1 g`: the gradient in units of the information.
-    let reached = invert_information(&info, 0.0).is_some_and(|inv| {
-        let gain: f64 = (0..p).map(|i| (0..p).map(|j| g[i] * inv[i][j] * g[j]).sum::<f64>()).sum();
-        gain.abs() < 1e-8
-    });
+    let reached = settled.is_some() || promised(&info, &g) < 1e-8;
     if let Some(at) = settled {
         (b, ll, info) = at;
     }
@@ -964,10 +988,15 @@ pub fn cox_to_tolerance(
     invert_information(&zero.2, 16.0 * f64::EPSILON * n as f64).ok_or(CoxError::Redundant)?;
     let (weights, least) = orthogonal_weights(x, &scaled, &sizes, &groups).ok_or(CoxError::Redundant)?;
     let at = newton(&sets, ties, tolerance, &zero);
-    let reached = at.as_ref().is_some_and(|a| a.reached);
+    // An iterate that is not trusted is no answer on its own (T830); the fit on orthogonal columns may still be.
+    let untrusted = at.as_ref().is_some_and(|a| !trusted(a));
     let plain = at.and_then(|at| {
         let (wald, score) = wald_and_score(&at, &zero)?;
         let cov = invert_information(&at.info, 0.0)?;
+        // A variance that is not positive gives no standard error (`max(0)` would print 0): no answer either.
+        if (0..p).any(|i| !(cov[i][i] > 0.0 && cov[i][i].is_finite())) {
+            return None;
+        }
         let eta = sets.predictors(&at.b);
         Some(Solution { b: at.b, cov, ll: at.ll, ll0: zero.0, wald, score, eta, offsets: Vec::new() })
     });
@@ -975,7 +1004,9 @@ pub fn cox_to_tolerance(
     // Close to redundant, Newton's method loses digits: fit again on orthogonal columns (T830).
     let close = p > 1 && least < basis::CLOSE;
     let plain = plain.map(|s| report(&s));
-    if !close && reached {
+    // No covariate is close to the others and there is an iterate to trust: it stands as it is (values far from the
+    // rest, where Origin reports the same numbers).
+    if !close && !untrusted && plain.is_some() {
         return plain.ok_or(CoxError::NoConvergence);
     }
     let other = basis::fit(x, &sizes, &weights, &groups, failed, ties, tolerance);
@@ -988,10 +1019,8 @@ pub fn cox_to_tolerance(
         // Both at the same numbers: the plain iteration's, to the last digit.
         (Some(plain), Some(other)) => Ok(if basis::agree(&plain, &other) { plain } else { other }),
         (None, Some(other)) => Ok(other),
-        // No covariate is close to the others, so the stall is not redundancy's: the iterate stands as it is (values far
-        // from the rest, where Origin reports the same numbers).
-        (Some(plain), None) if !close => Ok(plain),
-        _ if close => Err(CoxError::Redundant),
+        // An untrusted iterate, with covariates close to redundant, is refused as redundancy's (T830).
+        _ if close || untrusted => Err(CoxError::Redundant),
         _ => Err(CoxError::NoConvergence),
     }
 }

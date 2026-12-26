@@ -6,7 +6,7 @@
 //! terms that cancel; on orthogonal columns neither happens. The columns are combinations of the stored values summed
 //! in twice the precision, so what little is left of one covariate after the others keeps its digits.
 
-use super::{Cox, Iterated, RiskSets, Solution, Ties, baseline, invert_information, newton, wald_and_score};
+use super::{Cox, Iterated, RiskSets, Solution, Ties, baseline, invert_information, newton, trusted, wald_and_score};
 
 /// The share of a column left after the others below which the fit is checked on orthogonal columns. Above it the
 /// information matrix loses at most some 4 of its 16 digits.
@@ -77,7 +77,7 @@ fn exact_sum(terms: impl Iterator<Item = (f64, f64)>) -> (f64, f64) {
 }
 
 /// Fits on the orthogonal columns with the `weights` (on the covariates about their means over `sizes`): the solution in the
-/// units of the scaled covariates, what the proportional-hazards test needs, and whether the maximum was reached.
+/// units of the scaled covariates, what the proportional-hazards test needs, and whether the iterate is trusted (T830).
 #[allow(clippy::too_many_arguments)]
 pub(super) fn fit(
     x: &[Vec<f64>],
@@ -152,11 +152,14 @@ pub(super) fn fit(
     let b = u.iter().zip(sizes).map(|(r, s)| dot(r, &at.b) * s).collect();
     let half: Vec<Vec<f64>> =
         u.iter().map(|r| (0..p).map(|j| (0..p).map(|i| r[i] * cov[i][j]).sum()).collect()).collect();
-    let back = (0..p).map(|i| (0..p).map(|j| dot(&half[i], &u[j]) * sizes[i] * sizes[j]).collect()).collect();
+    let back: Vec<Vec<f64>> =
+        (0..p).map(|i| (0..p).map(|j| dot(&half[i], &u[j]) * sizes[i] * sizes[j]).collect()).collect();
+    // The variances back on the covariates must be positive too, as the plain fit's are (T830).
+    let ok = trusted(&at) && (0..p).all(|i| back[i][i] > 0.0 && back[i][i].is_finite());
     let solution = Solution { b, cov: back, ll: at.ll, ll0: zero.0, wald, score, eta, offsets };
     // Residuals do not see a shift within a stratum, and keep their digits on the columns about the stratum means.
     let rows = Columns { sets: about, failed: failed.to_vec(), groups: groups.to_vec() };
-    Some((solution, Orthogonal { u, cov, rows: Some(Box::new(rows)), residuals: Vec::new() }, at.reached))
+    Some((solution, Orthogonal { u, cov, rows: Some(Box::new(rows)), residuals: Vec::new() }, ok))
 }
 
 /// Whether two reports of one model show the same numbers, to far more digits than a standard error leaves meaningful.

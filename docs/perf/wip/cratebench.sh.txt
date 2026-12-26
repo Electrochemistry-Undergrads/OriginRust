@@ -1,0 +1,14 @@
+#!/bin/bash
+# cratebench.sh "CRATES" FOLDER...: inside a job. Compile time (wall and CPU seconds) and size of each library crate, alone,
+# with everything below it built. Folders take turns, twice. Example: cratebench.sh "ops calc" $S/wt/old2 $S/wt/clap
+S=$S; crates=$1; shift; set -o pipefail
+for round in 1 2; do for d in "$@"; do cd $d || exit 1
+  for c in $crates; do
+    [ -d crates/$c ] || { echo "BENCH round=$round $(basename $d) $c: no such crate here"; continue; }
+    cargo build -q -p argos-$c 2>&1 | tail -5 || { echo "BUILD FAILED $c in $d"; exit 1; }
+    f=src/lib.rs; [ $c = app ] && f=src/main.rs; touch crates/$c/$f
+    TIMEFORMAT="%R %U"; { time cargo build -q -p argos-$c 2>$S/meas/cb.err; } 2>$S/meas/cb.time || { cat $S/meas/cb.err; exit 1; }
+    r=$(ls -t $CARGO_TARGET_DIR/debug/build/argos-$c/*/out/libargos_$c-*.rlib $CARGO_TARGET_DIR/debug/deps/libargos_$c-*.rlib 2>/dev/null | head -1)
+    code=$( [ -n "$r" ] && nm --size-sort -S --radix=d "$r" 2>/dev/null | awk '$3 ~ /[tTwW]/{t+=$2;n++} END{printf "%.2f MB code, %d functions",t/1048576,n}')
+    echo "BENCH round=$round $(basename $d) $c: $(awk '{print $1" s wall, "$2" s CPU"}' $S/meas/cb.time), $code"
+  done; done; done

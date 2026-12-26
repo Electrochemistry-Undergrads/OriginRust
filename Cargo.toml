@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
-members = ["crates/core", "crates/expr", "crates/calc", "crates/fit", "crates/io", "crates/plot", "crates/ops", "crates/mcp", "crates/cli", "crates/app", "crates/launcher"]
+members = ["crates/fft", "crates/core", "crates/expr", "crates/calc", "crates/fit", "crates/io", "crates/plot", "crates/ops", "crates/mcp", "crates/cli", "crates/app", "crates/launcher", "crates/features"]
+exclude = ["third-party/clap_derive"]
 
 [workspace.package]
 version = "0.1.0"
@@ -11,7 +12,10 @@ license = "MIT OR Apache-2.0"
 
 [workspace.dependencies]
 argos-core = { path = "crates/core" }
+argos-features = { path = "crates/features" }
+argos-fft = { path = "crates/fft" }
 argos-calc = { path = "crates/calc" }
+argos-cli = { path = "crates/cli" }
 argos-expr = { path = "crates/expr" }
 argos-fit = { path = "crates/fit" }
 argos-io = { path = "crates/io" }
@@ -31,9 +35,17 @@ type_complexity = "allow"
 
 [profile.dev]
 opt-level = 1
+# No debug info: with it the 263 test programs take 52 GB instead of 5, every build is slower, and `cargo -p` selections share
+# fewer libraries. A panic still names its file and line. For a debugger or a backtrace with line numbers, set
+# CARGO_PROFILE_DEV_DEBUG=line-tables-only (or 2) and a build folder of its own.
+debug = 0
 
 [profile.dev.package."*"]
 opt-level = 3
 
 [profile.release]
 lto = "thin"
+
+# Argos patch: clap_derive without the update_from code nobody calls, see third-party/clap_derive/ARGOS-CHANGES.md
+[patch.crates-io]
+clap_derive = { path = "third-party/clap_derive" }

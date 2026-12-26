@@ -60,4 +60,4 @@ The import's header facts are the subfiles, the X and Y types and the header's c
 
 - `crates/io/src/spc.rs`: an even spectrum, integer Y with the file exponent, given X, several subfiles with Z and
   X per subfile, type names and refused files.
-- `crates/cli/tests/import_spc.rs`: `argos import` of the even spectrum.
+- `crates/cli/tests/it/import_spc.rs`: `argos import` of the even spectrum.

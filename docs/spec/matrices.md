@@ -737,7 +737,7 @@ Origin's `wexpand2m`: a matrix that was stored in a text file with fewer columns
 - The long name of the new book is the workbook's, as for Direct. Origin leaves it empty.
 
 **Direct and filters** (measured 2026-12-24 in ten sheets): Origin's `w2m` also skips the rows that a filter hides, and so
-does Argos (tests in `crates/core/tests/matrix_expand.rs`).
+does Argos (tests in `crates/core/tests/it/matrix_expand.rs`).
 
 - Coordinates that are counted run from 1 to the number of the last row shown: rows 2 and 4 of 5 give Y from 1 to 4.
 - Coordinates read from the first column are those of the rows shown, and must be evenly spaced among themselves.

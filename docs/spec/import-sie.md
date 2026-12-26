@@ -44,4 +44,4 @@ test order, channel order, tags, messages and padding below.
 
 - `crates/io/src/sie/tests.rs`: a time history over two blocks, messages with variable-length fields, a histogram with
   bin lookups, two tests, expressions, refusals.
-- `crates/cli/tests/import_sie.rs`: `argos import` of an SIE file.
+- `crates/cli/tests/it/import_sie.rs`: `argos import` of an SIE file.

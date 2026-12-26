@@ -1,22 +1,18 @@
 # Task briefs
 
-Read [HANDOFF](../../HANDOFF.md), then [PLAN](PLAN.md) for the current order: **T58/T59
+Start with [AGENTS.md](../../AGENTS.md). [PLAN](PLAN.md) has the current order: **T58/T59
 formatting**, **T60–T62 stacked figures/layers**, then later waves. [Greyed items](greyed-items.md)
 assigns every listed disabled entry to a package; `python3 tools/greyed-count.py --check` detects
 stale count tables. Writing a brief does not complete its feature.
 
-Each `Txx-*.md` file is one self-contained piece of work: read HANDOFF.md, this file and **one**
+Each `Txx-*.md` file is one self-contained piece of work: read AGENTS.md and **one**
 brief, then start. Do not read `docs/audit/origin-differences-2026-11-12.md` or whole specs up front;
 a brief names the exact spec section and audit letter to open only when you need detail.
 
 ## How to work a task (applies to every brief)
 
-1. **Claim it publicly before work.** Fetch remote `main`, inspect its "In flight" table and
-   `git branch -a`, and read the last 40 peer-note lines if present. Existing branches are leads:
-   check their brief, recent edits and claims rather than assuming every old branch is active.
-   Follow HANDOFF's 48-hour inactivity rule for takeovers. Publish task/group, branch, worktree,
-   session/date and owned files in HANDOFF on `main` (docs-only commit, push after syncing), and
-   in `re-workspace/scratch/peer-notes.md` (local only), before implementation docs/specs or code.
+1. **Claim it before work**, as AGENTS.md says under "Start a task". Existing branches are leads: check their brief, recent edits and
+   claims rather than assuming every old branch is active. HANDOFF has the 48-hour rule for takeovers.
 2. **Branch and worktree.** `git worktree add .claude/worktrees/<branch> -b <branch> main`. Build
    with your own folder: `CARGO_TARGET_DIR=target/wt-<branch> CARGO_PROFILE_DEV_DEBUG=0`. Check
    `df -h .` (macOS/Linux) or `df -h /c` (Windows Git Bash) first (LESSONS "Parallel build
@@ -29,23 +25,15 @@ a brief names the exact spec section and audit letter to open only when you need
    named spec section. Clean-room rule: copy behaviour and layout, never Origin's code, icons, help
    text or files. Origin outputs go in `re-workspace/scratch/<task>/` (local only).
 5. **Tests.** Add tests that guard the behaviour (numbers from Origin become fixtures with
-   tolerances, as in `crates/calc/tests/origin_*.rs`). App changes: a UI test in
+   tolerances, as in `crates/calc/tests/it/origin_*.rs`; name a new file in `main.rs`). App changes: a UI test in
    `crates/app/src/app/ui_tests.rs` and/or `cargo run -p argos-app -- FILE --show ITEM --screenshot
    out.png` (LESSONS "Look at the desktop app without a person").
-6. **Checks before merge** (all must pass, from the worktree):
-   ```
-   cargo fmt --all -- --check
-   cargo clippy --workspace --all-targets -- -D warnings
-   cargo test --workspace
-   python3 tools/greyed-count.py --check
-   ```
-7. **Merge** one branch at a time: `git fetch`, merge `main` into the branch, re-run the checks, then
-   merge into `main` and push. Clean only your task's build folder: Windows Git Bash
-   `tools/clean-target.sh wt-<branch>`; macOS/Linux `cargo clean --target-dir target/wt-<branch>`.
-   Tick `docs/ROADMAP.md` and the rows of `docs/spec/feature-parity.md` you closed (recount with
-   `python3 tools/parity-count.py`). Remove/retag inventory entries, run
-   `python3 tools/greyed-count.py --write`, update the brief/index **Status** and plan, and release
-   only your own HANDOFF claim. Preserve other sessions' claims and results.
+6. **Checks.** `python3 tools/check.py` after an edit, `python3 tools/check.py test NAME` for the tests beside it, and
+   `python3 tools/check.py all` once, before the merge and after merging `main` (step 7), from the worktree. It prints only
+   the errors. HANDOFF "Verification and completion" has the details.
+7. **Merge** as AGENTS.md says under "Merge", one branch at a time. Then clean only your task's build folder: Windows Git Bash
+   `tools/clean-target.sh wt-<branch>`; macOS/Linux `cargo clean --target-dir target/wt-<branch>`. Tick `docs/ROADMAP.md` and
+   recount the parity rows with `python3 tools/parity-count.py`. Release only your own claim; keep other sessions' claims and results.
 8. **Commits:** Conventional Commits subjects. **Never** add a `Co-Authored-By: Claude` or
    "Generated with Claude Code" line (owner rule); repeat this rule in every subagent prompt.
 9. **Subagents:** follow HANDOFF's session-specific rules (Claude: Sonnet/Haiku; Codex:
@@ -399,8 +387,8 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T825](T825-small-faults.md) | Small faults: empty Text & Numeric cells stay empty in Copy, Paste and Fill; `.opj` keeps the number format of such columns; the explorer's search is emptied with the project; typing brings an unseen cell editor back into view; three matrix window points of T824 | S | done 2026-12-26, not measured (workbook-model 13.4a, opj-format 13.4) |
 | [T826](T826-excel-cell-formats.md) | Excel files with cell formats: import fonts, fills, alignment, wrap text, simple number formats, column widths and row heights ("Import Cell Formats"); export writes widths and heights | M | done 2026-12-26 (import-excel.md 7b), not measured |
 | T827 | A graph is drawn again only when something it shows has changed, not after every edit (issue 8 of [docs/perf](../perf/README.md)) | M | claimed 2026-12-25 (cloud session, `claude/admiring-cray-k6hgak`) |
-| T828 | Worksheets with hundreds of columns draw only the columns in view (issue 7 of [docs/perf](../perf/README.md)) | S | claimed 2026-12-26 (another cloud session, `claude/funny-euler-qava36`; pushed there, not in `main` yet) |
-| T829 | Quicker builds and tests: the huge generated function of `argos-ops`, crates compiled again for another `-p`, full debug info by default (issues 2, 3 and 6 of [docs/perf](../perf/README.md)) | M | claimed 2026-12-26 (another cloud session, `claude/funny-euler-qava36`; pushed there, not in `main` yet) |
+| T828 | Worksheets with hundreds of columns draw only the columns in view (issue 7 of [docs/perf](../perf/README.md)) | S | done 2026-12-26 |
+| T829 | Quicker builds and tests: the huge generated function of `argos-ops`, crates compiled again for another `-p`, full debug info by default (issues 2, 3 and 6 of [docs/perf](../perf/README.md)) | M | done 2026-12-26 |
 | T830 | Cox regression with nearly redundant covariates (year, its square and cube) stops far from the maximum and reports it without a warning; found with T822 | S | claimed 2026-12-25 (cloud session, `claude/admiring-cray-k6hgak`) |
 | T831 | Quicker text import (issue 13 of [docs/perf](../perf/README.md)) and what T826 left open in Excel imports: Sort Columns on wide striped sheets, one bad style, zip entries with backslashes | S | claimed 2026-12-26 (cloud session, `claude/admiring-cray-k6hgak`) |
 | [T750](T750-snap-objects-to-grid.md) | Format > Snap Objects to Grid: graph objects moved or resized with the mouse go to the object grid (B2 slice) | S | done 2026-12-22, not measured (graphing 22.16) |

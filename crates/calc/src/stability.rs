@@ -10,7 +10,7 @@
 //! model's residual degrees of freedom: one-sided at the confidence level for one specification limit, two-sided
 //! for two. A batch's shelf life is the first time from 0 where a bound reaches a limit; the study's is the smallest.
 //! Time 0 is the start of storage: dates must be turned into ages first (`argos_core` does it).
-//! Checked against numpy/scipy in `crates/calc/tests/stability_reference.rs` (made by `tools/stability-ref.py`).
+//! Checked against numpy/scipy in `crates/calc/tests/it/stability_reference.rs` (made by `tools/stability-ref.py`).
 
 use statrs::distribution::{ContinuousCDF, StudentsT};
 

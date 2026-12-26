@@ -2,7 +2,7 @@
 //! Analysis).
 //!
 //! What Origin's `kmeans` X-Function does, measured on synthetic data (`docs/spec/statistics.md`, section 18;
-//! fixtures in `crates/calc/tests/origin_kmeans.rs`):
+//! fixtures in `crates/calc/tests/it/origin_kmeans.rs`):
 //!
 //! - **Initial centres** are `k` of the cases, chosen by a replacement rule over the cases in sheet order: the
 //!   first `k` cases are the centres; every later case `x` first looks at the distance `d1` to its nearest centre

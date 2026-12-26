@@ -1,6 +1,6 @@
 //! What the one-way and the two-way ANOVA add to their tables when asked for (T773): tests for equal variances, effect
-//! sizes and power; and of the one-way ANOVA the indexed input and Welch's ANOVA with the Games-Howell comparison. See
-//! `docs/spec/statistics.md`, sections 2.1 to 2.4.
+//! sizes and power; and of the one-way ANOVA the indexed input and Welch's ANOVA with the Games-Howell comparison; and
+//! the grouping letters of a means comparison (T833). See `docs/spec/statistics.md`, sections 2.1 to 2.5.
 
 use super::statistics::{Output, check_alpha, label_column, num, number_column, shown_level};
 use super::*;
@@ -18,6 +18,8 @@ pub struct AnovaExtras {
     /// Power for these hypothetical sample sizes, each the number of all observations together.
     pub power_sizes: Vec<f64>,
     pub power_alpha: f64,
+    /// The grouping letters table of the means comparison (needs all pairs: not Dunnett, not none).
+    pub letters: bool,
 }
 
 impl Default for AnovaExtras {
@@ -29,6 +31,7 @@ impl Default for AnovaExtras {
             power_actual: false,
             power_sizes: Vec::new(),
             power_alpha: 0.05,
+            letters: false,
         }
     }
 }
@@ -167,6 +170,42 @@ pub(super) fn add_blocks(
         on_sheet.push(number_column("Alpha", "", vec![extras.power_alpha; size.len()]));
         on_sheet.push(number_column("Sample Size", "", size));
         on_sheet.push(number_column("Power", "", power));
+    }
+}
+
+// ----- grouping letters ------------------------------------------------------------------------------
+
+/// The grouping letters table of a means comparison (T833): the groups sorted by mean, each with its letters, on three
+/// columns (`title`, "Mean", "Letters") and a heading note. `pairs` index `names` and `means`; `label` names the method
+/// in the heading. Dunnett and no comparison never get here. Without a table (more than 200 letter sets) only a note.
+pub(super) fn add_letters(
+    title: &str,
+    names: &[String],
+    means: &[f64],
+    units: &str,
+    pairs: &[calc::Comparison],
+    label: &str,
+    alpha: f64,
+    on_sheet: &mut Vec<SheetColumn>,
+    notes: &mut Vec<String>,
+) {
+    let Some(rows) = calc::grouping_letters(means, pairs) else {
+        notes.push(format!("{title}: more than 200 letter sets would be needed, so no table is made."));
+        return;
+    };
+    on_sheet.push(label_column(title, rows.iter().map(|(g, _)| names[*g].clone()).collect()));
+    on_sheet.push(number_column("Mean", units, rows.iter().map(|(g, _)| means[*g]).collect()));
+    // A text column of the sheet, not a label: a label would start a new block of the report.
+    on_sheet.push(SheetColumn {
+        designation: Designation::Y,
+        long_name: "Letters".to_string(),
+        units: String::new(),
+        comments: String::new(),
+        data: ColumnData::text(rows.iter().map(|(_, l)| l.clone()).collect()),
+    });
+    notes.push(format!("{title} ({label}, {} level):", num(alpha)));
+    for (g, letters) in &rows {
+        notes.push(format!("  {}: mean {}, {letters}", names[*g], num(means[*g])));
     }
 }
 
@@ -331,6 +370,22 @@ pub(super) fn welch(spec: &AnovaSpec, inputs: &[Input<'_>], units: &str) -> Resu
         notes.push(format!("Games-Howell means comparison at the {} level:", num(spec.alpha)));
         for g in &pairs {
             notes.push(super::statistics::pair_note(inputs, &g.pair));
+        }
+        if spec.extras.letters {
+            let names: Vec<String> = inputs.iter().map(|i| i.name.clone()).collect();
+            let means: Vec<f64> = r.groups.iter().map(|g| g.mean).collect();
+            let letter_pairs: Vec<calc::Comparison> = pairs.iter().map(|g| g.pair).collect();
+            add_letters(
+                "Grouping Letters",
+                &names,
+                &means,
+                units,
+                &letter_pairs,
+                "Games-Howell",
+                spec.alpha,
+                &mut on_sheet,
+                &mut notes,
+            );
         }
     }
     Ok(Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs })

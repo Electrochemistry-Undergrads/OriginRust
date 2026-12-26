@@ -150,15 +150,7 @@ impl Project {
     /// follow them. The copy is the user's: Re-Import does not fill it (T98).
     pub fn sheet_copy(&mut self, src: &Worksheet) -> Worksheet {
         let mut copy = src.clone();
-        let mut renamed = std::collections::HashMap::new();
-        for c in &mut copy.columns {
-            let new = self.new_column_id();
-            renamed.insert(c.id, new);
-            c.id = new;
-        }
-        copy.remap_cond_format_columns(&|c| renamed.get(&c).copied());
-        copy.remap_note_columns(&|c| renamed.get(&c).copied());
-        copy.remap_format_columns(&|c| renamed.get(&c).copied());
+        self.renumber_columns(std::slice::from_mut(&mut copy), true);
         copy.forget_import();
         copy
     }
@@ -235,7 +227,9 @@ impl Project {
             return Err(ProjectError::NoSuchLayer(sheets.first().copied().unwrap_or(0)));
         }
         let long = b.long_name.clone();
-        let copies: Vec<Worksheet> = sources.iter().map(|s| self.sheet_copy(s)).collect();
+        let mut copies = sources;
+        self.renumber_columns(&mut copies, true);
+        copies.iter_mut().for_each(Worksheet::forget_import);
         let new = self.add_workbook(&long);
         let nb = self.workbook_mut(new).expect("just added");
         nb.sheets = copies;

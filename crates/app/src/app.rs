@@ -3568,10 +3568,7 @@ impl ArgosApp {
             // A text starting with `=` makes a cell formula (T448).
             Action::SetCell { column, row, text } if text.trim_start().starts_with('=') && text.trim().len() > 1 => {
                 let formula = text.trim_start()[1..].to_string();
-                let done = self.doc.edit("Cell Formula", |p| {
-                    p.drop_cell_link(column, row);
-                    p.set_cell_formula(column, row, &formula)
-                });
+                let done = self.doc.edit("Cell Formula", |p| p.set_cell_formula(column, row, &formula));
                 if let Err(e) = done {
                     self.warn(format!("That cell formula cannot be read: {e}"));
                 }
@@ -3820,7 +3817,12 @@ impl ArgosApp {
                 if let Some(sheet) = self.doc.project().workbook(book).map(|b| b.active_sheet) {
                     let mut n = 0;
                     self.doc.apply("Clear worksheet", |p| n = p.clear_sheet(book, sheet));
-                    self.say(format!("Cleared {n} column(s); Edit > Undo brings the values back"));
+                    let columns = self.doc.project().workbook(book).map_or(0, |b| b.sheets[sheet].columns.len());
+                    if n < columns {
+                        self.warn(format!("{} calculated column(s) were left alone; {n} cleared", columns - n));
+                    } else {
+                        self.say(format!("Cleared {n} column(s); Edit > Undo brings the values back"));
+                    }
                 }
             }
             Action::ReverseColumns(columns) => {
@@ -5278,7 +5280,12 @@ impl ArgosApp {
                     for (j, src) in sources.iter().enumerate() {
                         let (dc, dr) = if transpose { (i, j) } else { (j, i) };
                         match sheet.columns.get(anchor_col + dc) {
-                            Some(c) if !c.is_locked() => links.push((c.id, anchor_row + dr, *src, src_row)),
+                            Some(c) if !c.is_locked() => links.push(argos_core::cell_links::CellLink {
+                                column: c.id,
+                                row: anchor_row + dr,
+                                source: *src,
+                                source_row: src_row,
+                            }),
                             _ => left_out += 1,
                         }
                     }
@@ -5287,9 +5294,7 @@ impl ArgosApp {
                 let n = links.len();
                 self.doc.apply(label, |p| {
                     if let Some(ws) = p.workbook_mut(book).and_then(|b| b.sheets.get_mut(sheet_index)) {
-                        for (column, row, source, source_row) in links {
-                            ws.set_cell_link(column, row, Some((source, source_row)));
-                        }
+                        ws.set_cell_links(links);
                     }
                 });
                 if left_out > 0 {
@@ -5325,9 +5330,9 @@ impl ArgosApp {
                                 not_understood += 1;
                             }
                         }
-                        // Also where the value is the one the link shows already.
+                        // Links and formulas end, also where the value is the one the cell shows already.
                         let id = column.id;
-                        ws.remove_cell_links(&[id], Some(t.rows.clone()));
+                        ws.cells_written(&[id], Some(t.rows.clone()));
                     }
                 });
                 if locked > 0 {
@@ -10456,13 +10461,7 @@ impl ArgosApp {
                             edits.into_iter().map(|(c, r, t)| (sheet.columns[c].id, r, t)).collect();
                         if !edits.is_empty() {
                             let label = if edits.len() == 1 { "Replace" } else { "Replace all" };
-                            self.doc.apply(label, |p| {
-                                for (id, row, text) in &edits {
-                                    if let Some(c) = p.column_mut(*id) {
-                                        c.set_cell_text(*row, text);
-                                    }
-                                }
-                            });
+                            self.doc.apply(label, |p| p.set_cell_texts(&edits));
                         }
                         if !locked.is_empty() {
                             self.warn(format!(
@@ -11848,6 +11847,9 @@ fn reimport_status(path: &Path, r: &argos_core::reimport::ReimportReport) -> Str
     }
     if !r.ignored_sheets.is_empty() {
         s.push_str(&format!("; sheet(s) {} of the file have no sheet to go into", r.ignored_sheets.join(", ")));
+    }
+    if r.ended > 0 {
+        s.push_str(&format!("; {} cell link(s) or formula(s) ended where the file has values", r.ended));
     }
     s
 }

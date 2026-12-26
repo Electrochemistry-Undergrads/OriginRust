@@ -117,9 +117,19 @@ impl Graph {
         out
     }
 
+    /// Renumbers the matrix books the graph draws (File > Append).
+    pub fn remap_windows(&mut self, f: &dyn Fn(WindowId) -> WindowId) {
+        for field in self.layers.iter_mut().filter_map(|l| l.field.as_mut()) {
+            if let FieldSource::Matrix { window, .. } = &mut field.source {
+                *window = f(*window);
+            }
+        }
+    }
+
     /// Renumbers every column id stored anywhere in this graph through `f`: the plots' X, Y, error,
     /// base, size and colour columns, label columns, treemap and sunburst categories, the treemap order column, the
-    /// parallel colour/group column, the plot offsets and their follows, the tick-label columns of
+    /// parallel colour/group column, the group columns of indexed data, the Sankey columns, the further columns of vector,
+    /// stock and Piper plots, the plot offsets and their follows, the tick-label columns of
     /// the axes, the plot choice of the rugs and the plot of the slope annotations. Every path that renumbers columns (File > Append,
     /// ...) goes through this; a new field that holds a [`ColumnId`] is added here.
     pub fn remap_columns(&mut self, f: &dyn Fn(ColumnId) -> ColumnId) {
@@ -145,6 +155,28 @@ impl Graph {
                     *column = f(*column);
                 }
                 p.parallel.color = p.parallel.color.map(f);
+                if let Some(i) = &mut p.indexed {
+                    i.group = f(i.group);
+                    if let Some((c, _)) = &mut i.subset {
+                        *c = f(*c);
+                    }
+                }
+                p.sankey.source = p.sankey.source.map(f);
+                p.sankey.target = p.sankey.target.map(f);
+                for c in &mut p.sankey.stages {
+                    *c = f(*c);
+                }
+                if let Some(v) = &mut p.decor.vector {
+                    (v.a, v.b, v.c) = (f(v.a), f(v.b), v.c.map(f));
+                }
+                if let Some(s) = &mut p.decor.stock {
+                    (s.open, s.high, s.low, s.close) = (s.open.map(f), f(s.high), f(s.low), f(s.close));
+                }
+                if let Some(q) = &mut p.decor.piper {
+                    for c in [&mut q.mg, &mut q.na_k, &mut q.cl, &mut q.so4, &mut q.hco3] {
+                        *c = f(*c);
+                    }
+                }
                 for c in &mut p.treemap.categories {
                     *c = f(*c);
                 }

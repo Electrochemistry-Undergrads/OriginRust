@@ -27,6 +27,7 @@ mod expsmooth_reference;
 mod fft_reference;
 mod forest_reference;
 mod gridding;
+mod grouping_letters;
 mod independent_offsets;
 mod independent_quality;
 mod independent_signal;

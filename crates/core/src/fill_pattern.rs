@@ -440,6 +440,7 @@ impl Project {
         col.data = ColumnData::numeric(kind.values(rows, seed));
         col.formula = None;
         col.before_formula = None;
+        self.cells_written(column, None);
         Ok(rows)
     }
 
@@ -479,6 +480,7 @@ impl Project {
             if texts.is_empty() { ColumnData::numeric(numbers) } else { ColumnData::mixed_with_blanks(numbers, texts) };
         col.formula = None;
         col.before_formula = None;
+        self.cells_written(column, Some(rows.clone()));
         Ok(rows.len())
     }
 
@@ -542,6 +544,7 @@ impl Project {
         col.data = data;
         col.formula = None;
         col.before_formula = None;
+        self.cells_written(column, Some(0..written));
         Ok(written)
     }
 }

@@ -12,7 +12,7 @@ use crate::column::{Column, ColumnData};
 use crate::history::Document;
 use crate::ids::ColumnId;
 use crate::project::Project;
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 
 /// One cell of a worksheet column: the point a plot draws at `row` of its Y (or X) column.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -84,15 +84,18 @@ impl Project {
         }
         let mut report = DataEditReport::default();
         let mut locked = BTreeSet::new();
+        let mut written = HashSet::new();
         for cell in cells {
             let Some(c) = self.column_mut(cell.column) else { continue };
             if c.is_locked() {
                 locked.insert(cell.column);
             } else if !is_blank(c, cell.row) {
                 c.set_cell_text(cell.row, "");
+                written.insert((cell.column, cell.row));
                 report.changed += 1;
             }
         }
+        self.cells_written_at(&written);
         report.locked = locked.len();
         Ok(report)
     }
@@ -122,15 +125,18 @@ impl Project {
         if report.locked > 0 {
             return Ok(report);
         }
+        let mut written = HashSet::new();
         for (cell, value) in values {
             if let Some(c) = self.column_mut(cell.column)
                 && !holds_number(c, cell.row, *value)
             {
                 // The shortest text that reads back as the same number.
                 c.set_cell_text(cell.row, &value.to_string());
+                written.insert((cell.column, cell.row));
                 report.changed += 1;
             }
         }
+        self.cells_written_at(&written);
         Ok(report)
     }
 }

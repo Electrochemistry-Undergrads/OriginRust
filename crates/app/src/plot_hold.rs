@@ -295,6 +295,15 @@ mod tests {
         assert!(after(p, g, |p| put(p, source, 5.0)));
     }
 
+    /// A linked cell takes its source's value inside the edit (T211, T821), so the picture of its column waits.
+    #[test]
+    fn a_change_that_arrives_through_a_link_makes_the_picture_wait() {
+        let (mut p, book, g, y) = sample();
+        let source = p.add_column(book, 0, Designation::Disregard, ColumnData::numeric(vec![4.0])).unwrap();
+        p.workbook_mut(book).unwrap().sheet_mut().set_cell_link(y, 0, Some((source, 0)));
+        assert!(after(p, g, |p| put(p, source, 7.0)));
+    }
+
     #[test]
     fn a_matrix_source_makes_the_picture_wait() {
         let mut p = Project::new();

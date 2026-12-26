@@ -291,3 +291,191 @@ fn the_two_way_report_tests_its_cells_and_rates_every_term() {
     assert_eq!(sheet.iter().find(|c| c.0 == "Effect Size").unwrap().1, ["dose", "site"]);
     assert_eq!(of(&sheet, bf, "DF"), [3.0, 9.0]);
 }
+
+/// The text of the column `name` of the block that starts with the label column `block`.
+fn text_of<'a>(sheet: &'a Sheet, block: &str, name: &str) -> &'a [String] {
+    let at = sheet.iter().position(|c| c.0 == block).unwrap_or_else(|| panic!("no block {block}"));
+    // The block's own label column comes first, so its name can be asked for too.
+    &sheet[at..].iter().find(|c| c.0 == name).unwrap_or_else(|| panic!("no {name} in {block}")).1
+}
+
+fn strings(v: &[&str]) -> Vec<String> {
+    v.iter().map(|s| s.to_string()).collect()
+}
+
+fn letters_on() -> AnovaExtras {
+    AnovaExtras { letters: true, ..Default::default() }
+}
+
+#[test]
+fn grouping_letters_of_the_one_way_tukey_follow_the_brief() {
+    // T833 brief, case 2: P, Q, R with Tukey p-values 0.1497, 0.00519 (R-P) and 0.1233 (R-Q).
+    let mut p = Project::new();
+    let book = p.add_workbook("pqr");
+    let ids = vec![
+        add(&mut p, book, "P", ColumnData::numeric(vec![10.0, 11.0, 12.0, 13.0])),
+        add(&mut p, book, "Q", ColumnData::numeric(vec![12.0, 13.0, 14.0, 15.0])),
+        add(&mut p, book, "R", ColumnData::numeric(vec![14.0, 15.0, 16.0, 17.5])),
+    ];
+    let spec = AnovaSpec { comparison: Some(MeansComparison::Tukey), extras: letters_on(), ..Default::default() };
+    let (sheet, notes) = run(&mut p, book, &ids, Tool::Anova(spec)).unwrap();
+    assert_eq!(text_of(&sheet, "Grouping Letters", "Grouping Letters"), strings(&["R", "Q", "P"]));
+    assert_eq!(of(&sheet, "Grouping Letters", "Mean"), [15.625, 13.5, 11.5]);
+    assert_eq!(text_of(&sheet, "Grouping Letters", "Letters"), strings(&["A", "AB", "B"]));
+    assert!(notes.iter().any(|n| n.starts_with("Grouping Letters (Tukey, 0.05 level):")), "{notes:?}");
+    assert!(notes.iter().any(|n| n.starts_with("  R: mean 15.62, A")), "{notes:?}");
+}
+
+#[test]
+fn grouping_letters_are_one_letter_when_no_pair_differs() {
+    let (mut p, book, ids) = raw();
+    let spec = AnovaSpec { comparison: Some(MeansComparison::Tukey), extras: letters_on(), ..Default::default() };
+    let (sheet, _) = run(&mut p, book, &ids, Tool::Anova(spec)).unwrap();
+    // The four groups of `raw` do not differ (Tukey p-values all above 0.28; see the test of the comparison block).
+    assert_eq!(text_of(&sheet, "Grouping Letters", "Letters"), strings(&["A", "A", "A", "A"]));
+    assert_eq!(text_of(&sheet, "Grouping Letters", "Grouping Letters"), strings(&["ash", "fir", "elm", "oak"]));
+}
+
+#[test]
+fn grouping_letters_are_off_by_default_and_leave_the_sheet_as_it_was() {
+    let (mut p, book, ids) = raw();
+    let spec = AnovaSpec { comparison: Some(MeansComparison::Tukey), ..Default::default() };
+    let (plain, plain_notes) = run(&mut p, book, &ids, Tool::Anova(spec.clone())).unwrap();
+    assert!(!plain.iter().any(|c| c.0.starts_with("Grouping Letters")));
+    let on = AnovaSpec { extras: letters_on(), ..spec.clone() };
+    let (sheet, notes) = run(&mut p, book, &ids, Tool::Anova(on)).unwrap();
+    assert_eq!(format!("{:?}", &sheet[..plain.len()]), format!("{plain:?}"), "the old columns stay as they are");
+    assert_eq!(&notes[..plain_notes.len()], &plain_notes[..]);
+    // With comparison none there is no table and no error.
+    let none = AnovaSpec { comparison: None, extras: letters_on(), ..Default::default() };
+    let (sheet, notes) = run(&mut p, book, &ids, Tool::Anova(none)).unwrap();
+    assert!(!sheet.iter().any(|c| c.0.starts_with("Grouping Letters")), "{notes:?}");
+}
+
+#[test]
+fn dunnett_gets_a_note_and_no_grouping_letters() {
+    let (mut p, book, ids) = raw();
+    let spec = AnovaSpec { comparison: Some(MeansComparison::Dunnett), extras: letters_on(), ..Default::default() };
+    let (sheet, notes) = run(&mut p, book, &ids, Tool::Anova(spec)).unwrap();
+    assert!(!sheet.iter().any(|c| c.0.starts_with("Grouping Letters")));
+    assert!(
+        notes.iter().any(|n| n == "Grouping letters need all pairs of means; Dunnett compares with the control only."),
+        "{notes:?}"
+    );
+}
+
+#[test]
+fn welch_letters_agree_with_its_sig_column() {
+    // P, Q, R of the brief (case 2). Games-Howell p-values (studentized range, Welch df, computed with scipy outside the
+    // repository): P-Q 0.1514, P-R 0.01431, Q-R 0.1604. Only P and R differ, so the letters are R "A", Q "AB", P "B".
+    let mut p = Project::new();
+    let book = p.add_workbook("pqr_welch");
+    let ids = vec![
+        add(&mut p, book, "P", ColumnData::numeric(vec![10.0, 11.0, 12.0, 13.0])),
+        add(&mut p, book, "Q", ColumnData::numeric(vec![12.0, 13.0, 14.0, 15.0])),
+        add(&mut p, book, "R", ColumnData::numeric(vec![14.0, 15.0, 16.0, 17.5])),
+    ];
+    let spec = AnovaSpec { equal_variance: false, extras: letters_on(), ..Default::default() };
+    let (sheet, notes) = run(&mut p, book, &ids, Tool::Anova(spec)).unwrap();
+    assert_eq!(text_of(&sheet, "Grouping Letters", "Grouping Letters"), strings(&["R", "Q", "P"]));
+    assert_eq!(text_of(&sheet, "Grouping Letters", "Letters"), strings(&["A", "AB", "B"]));
+    assert!(notes.iter().any(|n| n.starts_with("Grouping Letters (Games-Howell, 0.05 level):")), "{notes:?}");
+    let pairs = text_of(&sheet, "Games-Howell comparison", "Games-Howell comparison");
+    let sig = of(&sheet, "Games-Howell comparison", "Sig");
+    assert_eq!(pairs.len(), 3);
+    assert!(sig.contains(&0.0) && sig.contains(&1.0), "both outcomes present: {sig:?}");
+    let names = text_of(&sheet, "Grouping Letters", "Grouping Letters").to_vec();
+    let letters = text_of(&sheet, "Grouping Letters", "Letters").to_vec();
+    let of_name = |n: &str| letters[names.iter().position(|x| x == n).unwrap()].clone();
+    for (row, label) in pairs.iter().enumerate() {
+        let (a, b) = label.split_once(' ').unwrap();
+        let shared = of_name(a).chars().any(|c| of_name(b).contains(c));
+        assert_eq!(!shared, sig[row] == 1.0, "{label}: letters {} and {}", of_name(a), of_name(b));
+    }
+}
+
+#[test]
+fn two_way_grouping_letters_follow_the_brief() {
+    // T833 brief, case 4: A = x, y; B = p, q, r; Tukey, with interaction.
+    let mut p = Project::new();
+    let book = p.add_workbook("two_way_letters");
+    let a: Vec<&str> = std::iter::repeat_n("x", 9).chain(std::iter::repeat_n("y", 9)).collect();
+    let b: Vec<&str> = ["p", "p", "p", "q", "q", "q", "r", "r", "r"].repeat(2);
+    let y = vec![
+        10.0, 11.0, 12.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 11.0, 12.0, 13.5, 13.0, 15.0, 16.0, 20.0, 21.0, 22.5,
+    ];
+    let ids = vec![
+        add(&mut p, book, "A", ColumnData::text(a.iter().map(|s| s.to_string()).collect())),
+        add(&mut p, book, "B", ColumnData::text(b.iter().map(|s| s.to_string()).collect())),
+        add(&mut p, book, "y", ColumnData::numeric(y)),
+    ];
+    let spec = TwoWayAnovaSpec { comparison: Some(MeansComparison::Tukey), extras: letters_on(), ..Default::default() };
+    let (sheet, _) = run(&mut p, book, &ids, Tool::TwoWayAnova(spec)).unwrap();
+    assert_eq!(text_of(&sheet, "Grouping Letters: A", "Grouping Letters: A"), strings(&["y", "x"]));
+    assert_eq!(text_of(&sheet, "Grouping Letters: A", "Letters"), strings(&["A", "B"]));
+    assert_eq!(text_of(&sheet, "Grouping Letters: B", "Grouping Letters: B"), strings(&["r", "q", "p"]));
+    assert_eq!(text_of(&sheet, "Grouping Letters: B", "Letters"), strings(&["A", "B", "C"]));
+    assert_eq!(text_of(&sheet, "Grouping Letters: A*B", "Letters"), strings(&["A", "B", "BC", "BCD", "CD", "D"]));
+    close(of(&sheet, "Grouping Letters: A*B", "Mean")[5], 11.0);
+    // The Multiple Comparisons Plot still reads the report, with the letters after its comparison block.
+    let at = p.workbook(book).unwrap().sheets.len() - 1;
+    assert!(read_pairs(&p.workbook(book).unwrap().sheets[at]).is_ok());
+    p.comparison_plot(book, at, &ComparisonPlotOptions::default()).unwrap();
+}
+
+#[test]
+fn no_comparison_pairs_means_no_grouping_letters_table() {
+    // The mean of all numbers overflows, so there is no error mean square and nothing is compared; both group means are finite.
+    let mut p = Project::new();
+    let book = p.add_workbook("huge");
+    let ids = vec![
+        add(&mut p, book, "huge", ColumnData::numeric(vec![1.7e308, 1.7e308, 1.7e308])),
+        add(&mut p, book, "small", ColumnData::numeric(vec![1.0, 2.0, 3.0])),
+    ];
+    let spec = AnovaSpec { comparison: Some(MeansComparison::Tukey), extras: letters_on(), ..Default::default() };
+    let (sheet, _) = run(&mut p, book, &ids, Tool::Anova(spec.clone())).unwrap();
+    assert!(sheet.iter().all(|c| c.0 != "Tukey comparison" || c.1.is_empty()), "the comparison block has no rows");
+    assert!(!sheet.iter().any(|c| c.0.starts_with("Grouping Letters")), "no pair, no table");
+    let welch = AnovaSpec { equal_variance: false, ..spec };
+    // Welch's test refuses infinite numbers; where it runs, it must not make a table either.
+    if let Ok((sheet, _)) = run(&mut p, book, &ids, Tool::Anova(welch)) {
+        assert!(!sheet.iter().any(|c| c.0.starts_with("Grouping Letters")), "Welch: no pair, no table");
+    }
+}
+
+#[test]
+fn grouping_letters_of_a_design_with_many_cells_give_factor_tables_only() {
+    // 9 levels of A and of B, three numbers per cell: 81 cells, more than the cell comparison takes (64).
+    let mut p = Project::new();
+    let book = p.add_workbook("nine_by_nine");
+    let (mut a, mut b, mut y) = (Vec::new(), Vec::new(), Vec::new());
+    for i in 0..9 {
+        for j in 0..9 {
+            for r in 0..3 {
+                a.push(format!("a{i}"));
+                b.push(format!("b{j}"));
+                y.push((i * 3 + j * 5) as f64 + 0.1 * r as f64 + ((i + j * j + r) % 4) as f64);
+            }
+        }
+    }
+    let ids = vec![
+        add(&mut p, book, "A", ColumnData::text(a)),
+        add(&mut p, book, "B", ColumnData::text(b)),
+        add(&mut p, book, "y", ColumnData::numeric(y)),
+    ];
+    let spec = TwoWayAnovaSpec {
+        comparison: Some(MeansComparison::Tukey),
+        extras: letters_on(),
+        interaction: true,
+        ..Default::default()
+    };
+    let (sheet, _) = run(&mut p, book, &ids, Tool::TwoWayAnova(spec.clone())).unwrap();
+    assert_eq!(text_of(&sheet, "Grouping Letters: A", "Letters").len(), 9, "a table for A");
+    assert_eq!(text_of(&sheet, "Grouping Letters: B", "Letters").len(), 9, "a table for B");
+    assert!(!sheet.iter().any(|c| c.0 == "Grouping Letters: A*B"), "no table for the cells");
+    // Without the interaction there is no cells set at all.
+    let (sheet, _) =
+        run(&mut p, book, &ids, Tool::TwoWayAnova(TwoWayAnovaSpec { interaction: false, ..spec })).unwrap();
+    assert!(sheet.iter().any(|c| c.0 == "Grouping Letters: A"));
+    assert!(!sheet.iter().any(|c| c.0.starts_with("Grouping Letters: A*B")));
+}

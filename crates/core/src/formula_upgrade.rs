@@ -120,7 +120,7 @@ mod tests {
         sheet.cond_formats.push(CondFormat::new(sheet, range, rule));
         let count = |p: &crate::Project, s: &str| serde_json::to_string(p).unwrap().matches(s).count();
         let b = &mut p.workbook_mut(b).unwrap().sheets[0];
-        b.cell_formulas.push(crate::cell_formula::CellFormula { column: b.columns[0].id, row: 0, formula: old() });
+        b.cell_formulas.push(crate::cell_formula::CellFormula::new(b.columns[0].id, 0, old()));
         assert_eq!(count(&p, "\"mod(x, 2)"), 10);
         p.keep_old_remainders();
         assert_eq!((count(&p, "\"mod(x, 2)"), count(&p, "\"rmod(x, 2)")), (0, 10));

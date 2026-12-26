@@ -37,6 +37,8 @@ pub(crate) struct ColumnFn {
     pub checks: &'static [Check],
     /// Position of the quoted condition of `countif` and the like.
     pub condition: Option<usize>,
+    /// The rows of the result are not those of the columns (`sort`).
+    pub reorders: bool,
     /// `cols` are the column arguments' values, `s` the number arguments, both in argument order.
     pub run: fn(cols: &[Vec<f64>], s: &[f64]) -> Vec<f64>,
 }
@@ -60,6 +62,7 @@ impl ColumnFn {
             whole: false,
             checks: &[],
             condition: None,
+            reorders: false,
             run,
         }
     }
@@ -96,6 +99,11 @@ impl ColumnFn {
 
     const fn masks(mut self) -> Self {
         self.masks = true;
+        self
+    }
+
+    const fn reorders(mut self) -> Self {
+        self.reorders = true;
         self
     }
 
@@ -770,12 +778,12 @@ pub(crate) static TABLE: &[(&str, Func)] = &[
             "the order of derivative is a whole number from 0 to 100"
         )])
     ),
-    column_fn!("sort", ColumnFn::new(1, 1, &[0], |c, _| sorted(&c[0])).vector()),
-    column_fn!("reverse", ColumnFn::new(1, 1, &[0], |c, _| c[0].iter().rev().copied().collect()).vector()),
-    column_fn!("dropna", ColumnFn::new(1, 1, &[0], |c, _| present(&c[0])).vector()),
+    column_fn!("sort", ColumnFn::new(1, 1, &[0], |c, _| sorted(&c[0])).vector().reorders()),
+    column_fn!("reverse", ColumnFn::new(1, 1, &[0], |c, _| c[0].iter().rev().copied().collect()).vector().reorders()),
+    column_fn!("dropna", ColumnFn::new(1, 1, &[0], |c, _| present(&c[0])).vector().reorders()),
     column_fn!(
         "unique",
-        ColumnFn::new(1, 4, &[0], unique).vector().checks(&[
+        ColumnFn::new(1, 4, &[0], unique).vector().reorders().checks(&[
             (1, |v| whole_in(v, 0.0, 2.0), "the sort of unique is 0, 1 or 2"),
             (2, |v| whole_in(v, 0.0, 1.0), "the occurrence of unique is 0 or 1"),
             (3, |v| whole_in(v, 0.0, 2.0), "the sort2 of unique is 0, 1 or 2"),
@@ -783,7 +791,11 @@ pub(crate) static TABLE: &[(&str, Func)] = &[
     ),
     column_fn!(
         "peaks",
-        ColumnFn::new(3, 3, &[0], peaks).vector().checks(&[(1, |v| v >= 1.0, "the width of peaks is at least 1")])
+        ColumnFn::new(3, 3, &[0], peaks).vector().reorders().checks(&[(
+            1,
+            |v| v >= 1.0,
+            "the width of peaks is at least 1"
+        )])
     ),
     column_fn!(
         "treplace",

@@ -99,6 +99,7 @@ mod redraw_only_changed;
 mod reduce_by_group;
 mod rm_anova_dialog;
 mod row_height_drag;
+mod rows_and_cells;
 mod rug;
 mod safety_nets;
 mod save_window;

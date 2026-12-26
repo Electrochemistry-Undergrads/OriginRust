@@ -1612,6 +1612,9 @@ pub struct AnovaExtraArgs {
     /// Significance level of the power analysis.
     #[arg(long, default_value_t = 0.05)]
     pub power_alpha: f64,
+    /// Grouping letters table of the means comparison (needs all pairs, so not Dunnett).
+    #[arg(long)]
+    pub letters: bool,
 }
 
 /// The multiple comparisons plot (T64) that a one-way ANOVA with a means comparison, a two-sample t-test or a rank test

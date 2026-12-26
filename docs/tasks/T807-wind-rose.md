@@ -29,6 +29,12 @@ names and options window were missing.
 - The Wind Rose - Raw Data window closes with the project (New, Open) and counts as an open dialog, like the other
   windows (round 2: it had been left out of `reset_views` and `dialog_open`).
 - The `--wind-*` help and the MCP `wind_*` texts say "Wind Rose - Raw Data", since they work only for that type.
+- The radius axis of a wind rose without its own step takes the next 1-2-5 step when its labels would touch
+  (Argos's choice, spec 36; `wind_rose::radius_step`). Before, a pile of 37 printed 19 labels per half, unreadable.
+  The spacing is the one of `LayerGeometry::radius_unit` (radius less calm circle, times the step over the axis
+  maximum). Without user limits the maximum is rounded up to a whole new step, and the spacing is tested with
+  that maximum. With user limits the limits stay. A log or other non-linear radius axis is left alone. The step
+  grows only to a step below the axis maximum (a huge font would otherwise give steps beyond the pile).
 
 ## How it was checked
 
@@ -42,9 +48,15 @@ names and options window were missing.
 - The table against `numpy.histogram2d` on directions and speeds with values on sector and band edges.
 - Pictures from `argos plot` and the window (`argos-app FILE --show windrose:B`) looked at beside the published ones.
 - Core, plot, CLI, MCP and UI tests; a graph saved without the new fields still draws as before.
+- Radius labels: a reproduction test (plot, `the_radius_labels_of_a_pile_of_15_to_35_do_not_overlap`) fails before the
+  rule and passes after it; the wind rose tests, the CLI and MCP wind rose tests and the window's default test pass.
+  Piles of 4 and 6 in one sector (synthetic, no Origin data) give 0 to 5 with step 2 both before and after the rule:
+  the rule does not touch them. Origin's 0 to 4.5 and 0 to 6.5 (spec 36) were not reproduced from such piles.
 
 ## Left
 
+- The radius for the spacing is the one of the layer's frame, before the page fit makes the graph smaller. On a
+  page fitted smaller the labels can touch although the rule let them pass.
 - The options of an existing graph cannot be changed (plot again). The sheet is not recalculated with the data.
 - No Graph Template or row range in the window; the calm circle is 15 %.
 - Not measured in Origin: every option, what Origin counts as calm with a minimum above 0, the subtotal layout,

@@ -9047,11 +9047,16 @@ probes in `re-workspace/scratch/t324`):**
   - The X column holds the sector directions in degrees. A text X column, such as N, NNE, ..., spreads
     its rows evenly round the circle.
   - Each selected Y column is one band's frequencies, piled in selection order.
-  - Wedges are 22.5 degrees wide as Origin's (360 / rows when there are more than 16 rows, Argos's choice).
+  - A wedge is half as wide as the spacing of the directions: the measured 22.5 degrees for eight directions;
+    11.25 for directions 22.5 degrees apart, as the pictures of OriginLab's pages draw them. Uneven directions
+    take the smallest gap, and a single direction 22.5 degrees (Argos's choices).
 - **Raw Data:** the X column holds directions in degrees; the one selected Y column holds the speeds. The
   defaults are the measured ones above (16 sectors, 16 compass names, automatic bands, counts); a wedge is
-  the count of the rows in its sector and band. The graph is binned from the columns each time it is drawn
-  (masked and filtered rows left out); the bands themselves are fixed when it is made.
+  the count of the rows in its sector and band. A wedge is half a sector wide (11.25 degrees for 16 sectors, as
+  in the pictures of OriginLab's `plot_windrose` and "Windrose Graph" pages). The graph is binned from the
+  columns each time it is drawn; the bands themselves are fixed when it is made. Masked rows are no records,
+  nor are the rows of a worksheet filter while the sheet ignores hidden rows in plotting; the bands and the
+  sheet take the same rows as the graph.
 - **Argos internals:** plot kind `wind_rose` with `PlotDecor::wind_rose` (sectors, the band's speed range);
   templates `wind-rose-binned` and `wind-rose-raw`. The .opj writer saves the columns as scatter plots,
   with a warning.
@@ -9077,17 +9082,23 @@ probes in `re-workspace/scratch/t324`):**
   is a record with speed 0 (the help's Notes); it is in no band. Speeds above 0 and below the minimum speed are
   in no band and are no calms (the window says how many); they still count in the percent total. The help also
   names the minimum "Minimum Speed (Calm)"; its example with minimum 7.5 shows "Calms: 0". The page says
-  "Calms: n" and the direction column's name at the bottom left.
+  "Calms: n", a count also with Percent Frequency (as in the pictures, which show 0), and the direction column's
+  name at the bottom left. The calm circle has the percent with Percent Frequency.
+- **Refusals:** data with no record (no row with a direction in degrees and a speed of 0 or more, such as
+  directions typed as text), and bands whose edges agree to 12 digits. The window says why and OK is grey.
 - **WindRose sheet:** a new sheet WindRose1 (2, ...) of the source book: Bin Centers, one Count or Percent
   Frequency column per band with the band as its comment, then (with Subtotal; Argos's layout) Speed Interval
   and Subtotal columns, and Calm last. It holds the numbers at the time of plotting; it is not recalculated.
-- **Graphs saved before T807** open as they were (degrees round the circle, speed 0 in the first band).
+- **Graphs saved before T807** keep their counting (degrees round the circle, speed 0 in the first band); their
+  wedges are now drawn half a sector wide.
 - **Compass names of Binned Data:** 8 up to 8 rows, else 16 (Argos's choice).
 - **Argos's layout choices:** the circle a little left of the polar page's place, a 12 pt legend beside it, and
   with 16 names the radius axis 0.32 radii off the circle, so that nothing lies on the names.
 - **Not done:** changing the options of an existing graph; recalculating the sheet; Graph Template and a row range
   in the window; a calm circle size in the axis window. **Not measured:** all the options, calms with a minimum
-  above 0, the sheet with subtotals, more than six band colours.
+  above 0, the sheet with subtotals, more than six band colours, whether the note at the bottom left counts or
+  gives a percent (the pictures write "Calms: 0"), and their "Direction Wind" under it (Argos writes the
+  column's name, as measured earlier).
 
 ## 37. Smith chart: Plot > Specialized > Smith Chart (T115, 2026-11-16; measured by T385, 2026-11-22)
 

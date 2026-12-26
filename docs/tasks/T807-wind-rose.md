@@ -21,11 +21,19 @@ names and options window were missing.
 - A WindRose sheet, calms counted apart, compass names (also on Binned Data), "Calms: n", calm circle, paddles.
 - `argos plot --wind-*` and the MCP plot tool's `wind_*` style fields.
 - Changed for a new graph without any option: speed 0 is a calm and no longer in the first band.
+- Wedges are half a sector wide (they touched before), on old graphs too. Paddles follow that width.
+- The sheet and the bands take the same rows as the graph (masked and filtered rows left out as the graph does).
+- Data with no usable row, and bands too narrow to tell apart, are refused.
 
 ## How it was checked
 
 - The help's example (minimum 7.5, maximum 10.5, increment 0.6) gives the legend of its picture, letter for letter.
-  Its data file is not here, so counts were not compared.
+  Its data file is not here, so its counts were not compared.
+- The tutorial "Windrose Graph" prints its 32 raw rows, the dialog settings (16 sectors, 8 labels, increment 4,
+  percent, subtotals, no calm circle) and the finished graph. Argos on those rows in a scratch folder: bands
+  0 - 4 to >= 20, piles N 6.25 / 9.375 / 15.625 %, NE 6.25 / 9.375, SE 6.25 / 9.375, SSE 3.125 / 6.25 / 12.5,
+  W 3.125 / 6.25 / 9.375, "Calms: 0". The picture's wedges agree by eye, and `numpy.histogram2d` gives all 96
+  cells of the sheet. The data are not committed. The picture writes "Direction Wind", Argos "Direction".
 - The table against `numpy.histogram2d` on directions and speeds with values on sector and band edges.
 - Pictures from `argos plot` and the window (`argos-app FILE --show windrose:B`) looked at beside the published ones.
 - Core, plot, CLI, MCP and UI tests; a graph saved without the new fields still draws as before.
@@ -35,4 +43,4 @@ names and options window were missing.
 - The options of an existing graph cannot be changed (plot again). The sheet is not recalculated with the data.
 - No Graph Template or row range in the window; the calm circle is 15 %.
 - Not measured in Origin: every option, what Origin counts as calm with a minimum above 0, the subtotal layout,
-  colours after the sixth band.
+  colours after the sixth band, whether the bottom note is a count or a percent.

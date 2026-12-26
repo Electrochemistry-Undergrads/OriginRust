@@ -27,6 +27,7 @@ mod origin_vector_hist;
 mod parameter_labels;
 mod recalc;
 mod reciprocal_autorange;
+mod renumber;
 mod set_multiple;
 mod sort_selected_rows;
 mod string_substitution;

@@ -224,7 +224,8 @@ fn every_window_of_the_app_is_closed_with_the_project() {
         "copied_page",
         "full_screen",
     ];
-    let source = include_str!("../../app.rs");
+    // Git may check the file out with the line endings of Windows.
+    let source = &include_str!("../../app.rs").replace("\r\n", "\n");
     let fields = fields_that_may_hold_project_things(source);
     assert!(fields.contains(&"name_cell") && fields.contains(&"matrices") && fields.len() > 100, "{fields:?}");
     let (reset, dialog) = (method(source, "reset_views"), method(source, "dialog_open"));

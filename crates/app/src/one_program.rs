@@ -29,8 +29,10 @@ pub fn without_window() -> Option<ExitCode> {
             use_the_terminal();
             Some(argos_cli::run(std::iter::once(OsString::from("argos")).chain(args)))
         }
-        // The assistant that starts it gives it pipes, so no terminal is needed.
-        Mode::Mcp => Some(argos_mcp::stdio::run(args.skip(1).map(|a| a.to_string_lossy().into_owned()))),
+        Mode::Mcp => {
+            use_the_terminal(); // for `mcp --help`; an assistant gives it pipes, which stay
+            Some(argos_mcp::stdio::run(args.skip(1).map(|a| a.to_string_lossy().into_owned())))
+        }
     }
 }
 

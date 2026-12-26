@@ -6,7 +6,7 @@
 //! square of the Y unit. See `docs/spec/fitting.md`, section 5.
 
 #[path = "../start_values/cases.rs"]
-mod cases;
+pub mod cases;
 #[path = "../fixtures/start_values.rs"]
 mod fx;
 

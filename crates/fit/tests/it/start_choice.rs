@@ -4,15 +4,11 @@
 //! as close to the points as the true curve, so the sum of squares of the true curve is the limit. See
 //! `docs/spec/fitting.md`, section 5.
 
-#[path = "../start_values/cases.rs"]
-#[allow(dead_code)]
-mod cases;
-
+use super::start_values::cases::{CASES, Case};
 use argos_fit::global::{GlobalDataset, GlobalOptions, ParamOverride, fit_global};
 use argos_fit::library;
 use argos_fit::nlsf::{FitFunction, FitOptions, fit};
 use argos_fit::report::Weighting;
-use cases::{CASES, Case};
 
 /// Normal random numbers that are the same everywhere.
 struct Noise(u64);

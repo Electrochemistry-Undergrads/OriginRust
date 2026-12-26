@@ -7,10 +7,7 @@
 //! multiplied by `s`, the others stay. `Power` (`y = x^A`) has no prefactor, so y cannot be scaled
 //! through a parameter; instead its x range is scaled by `s^(1/A)`, which scales y by `s`.
 
-#[path = "../start_values/cases.rs"]
-#[allow(dead_code)]
-mod more;
-
+use super::start_values::cases as more;
 use argos_fit::library;
 use argos_fit::nlsf::{FitOptions, fit};
 use argos_fit::report::FitStatus;

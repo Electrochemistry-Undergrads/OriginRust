@@ -37,6 +37,8 @@ pub struct PolarMap {
     /// "Center at Zero", on by default for polar graphs, spec 14.18). A radar chart puts the lower
     /// limit at the centre.
     pub zero_centred: bool,
+    /// The part of the radius left empty in the middle, where radius 0 stands (a wind rose's calm circle).
+    pub hole: f64,
 }
 
 impl PolarMap {
@@ -57,6 +59,7 @@ impl PolarMap {
             radar: p.radar,
             circle: if p.radar { 360.0 } else { p.angle_unit.circle() },
             zero_centred: !p.radar,
+            hole: if p.hole.is_finite() && !p.radar { p.hole.clamp(0.0, 0.9) } else { 0.0 },
         }
     }
 
@@ -304,7 +307,7 @@ pub(crate) fn draw_angle_axis(
 }
 
 /// How far left of the circle's edge a polar layer's radius axis stands, in radii (measured, spec 14.18).
-const RADIUS_AXIS_OFFSET: f64 = 0.2;
+pub(crate) const RADIUS_AXIS_OFFSET: f64 = 0.2;
 
 /// Draws the radius axis. A polar layer has it twice, left of the circle (0.2 radii off its edge): the
 /// upper one runs from the circle's top down to the hole (the radius axis' lower limit) and the lower
@@ -316,12 +319,13 @@ pub(crate) fn draw_radius_axis(
     paint: &AxisPaint,
     geom: &LayerGeometry,
     m: &dyn TextMeasurer,
+    offset: f64,
 ) {
     let Some(map) = geom.polar else { return };
     if axis.side == AxisSide::Hidden {
         return;
     }
-    let ax = if map.radar { map.cx } else { map.cx - (1.0 + RADIUS_AXIS_OFFSET) * map.radius };
+    let ax = if map.radar { map.cx } else { map.cx - (1.0 + offset) * map.radius };
     let hole = if map.radar { 0.0 } else { geom.radius_unit(geom.y.min).clamp(0.0, 1.0) };
     let mut d = String::new();
     if map.radar {

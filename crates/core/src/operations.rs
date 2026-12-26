@@ -36,7 +36,7 @@ pub fn tool_name(tool: &LinkTool) -> &'static str {
         LinkTool::Smooth(_) => "Smooth",
         LinkTool::Integrate(_) => "Integrate",
         LinkTool::FindPeaks(_) => "Find Peaks",
-        LinkTool::AverageCurves(_) => "Average Multiple Curves",
+        LinkTool::AverageCurves(_) => "Average/Merge Multiple Curves",
         LinkTool::Intersect(_) => "Intersect",
         LinkTool::PolygonArea => "Polygon Area",
         LinkTool::SubtractLine(_) => "Subtract Straight Line",

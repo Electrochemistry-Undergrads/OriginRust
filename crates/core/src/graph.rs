@@ -1178,6 +1178,14 @@ pub struct PolarCoords {
     /// The unit the angle column is in (Origin's Units on the angular axis; degrees by default).
     #[serde(default, skip_serializing_if = "is_default_angle_unit")]
     pub angle_unit: AngleUnit,
+    /// The part of the circle's radius left empty in the middle, where the radius axis' 0 stands (a wind
+    /// rose's calm circle); 0 for none.
+    #[serde(default, skip_serializing_if = "is_no_hole")]
+    pub hole: f64,
+}
+
+fn is_no_hole(h: &f64) -> bool {
+    *h == 0.0
 }
 
 fn is_default_angle_unit(u: &AngleUnit) -> bool {
@@ -1192,6 +1200,7 @@ impl Default for PolarCoords {
             clockwise: false,
             radar: false,
             angle_unit: AngleUnit::Degrees,
+            hole: 0.0,
         }
     }
 }

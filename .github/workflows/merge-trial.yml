@@ -23,4 +23,6 @@ jobs:
       - run: echo "BENCH target $(git ls-remote origin refs/ci-test/main) want $(git rev-parse HEAD)"
       - run: python3 tools/merge.py
         env: {GH_TOKEN: "${{ github.token }}", BRANCH: trial/red, GOOD: "false", TARGET: refs/ci-test/main}
+      - run: gh workflow run ci.yml --ref "$GITHUB_REF_NAME" && echo "BENCH a job may start ci"
+        env: {GH_TOKEN: "${{ github.token }}"}
       - run: git push origin --delete refs/ci-test/main

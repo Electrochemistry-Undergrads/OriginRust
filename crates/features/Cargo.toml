@@ -1,0 +1,60 @@
+[package]
+name = "argos-features"
+description = "Turns on the same features of shared libraries for every `cargo -p` selection (no code)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+# Cargo turns on the features that the packages selected with `-p` need. The desktop app needs more of them than the
+# other crates, so `cargo build -p argos-app` followed by `cargo test -p argos-cli` compiled serde, calc, core, plot, io
+# and ops a second time. This package asks for the features of the whole workspace, so that every selection gets the same.
+# The library crates have it as a dev-dependency, the command line and the MCP server as a dependency.
+#
+# `python3 tools/feature-sets.py` checks this and names what is missing after a dependency has changed.
+# Remove this package when Cargo's `resolver.feature-unification = "workspace"` is stable.
+
+[dependencies]
+bitflags = { version = "2", features = ["std"] }
+bytemuck = { version = "1", features = ["aarch64_simd", "derive", "extern_crate_alloc", "min_const_generics"] }
+flate2 = { version = "1", features = ["any_impl", "zlib-rs"] }
+log = { version = "0.4", features = ["std"] }
+memchr = "2"
+num-complex = "0.4"
+num-integer = { version = "0.1", features = ["i128"] }
+num-traits = { version = "0.2", features = ["i128", "libm"] }
+serde = { workspace = true }
+smallvec = { version = "1", features = ["const_generics", "const_new", "union"] }
+thiserror = "2"
+ttf-parser = { version = "0.25", features = ["core_maths", "gvar-alloc"] }
+
+[build-dependencies]
+memchr = "2"
+syn = { version = "2", features = ["extra-traits", "full", "visit", "visit-mut"] }
+syn3 = { package = "syn", version = "3", features = ["extra-traits", "fold", "full", "visit", "visit-mut"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Graphics_Gdi",
+    "Win32_Graphics_Printing",
+    "Win32_Security_Authorization",
+    "Win32_Storage_FileSystem",
+    "Win32_Storage_Xps",
+    "Win32_System_Com",
+    "Win32_System_Console",
+    "Win32_System_DataExchange",
+    "Win32_System_Ole",
+    "Win32_System_Time",
+    "Win32_UI_Controls_Dialogs",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+image = { version = "0.25", default-features = false, features = ["tiff"] }
+libc = { version = "0.2", features = ["extra_traits"] }
+
+[lints]
+workspace = true

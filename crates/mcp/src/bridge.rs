@@ -444,7 +444,7 @@ pub fn parse(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use argos_ops::args::{AnalyzeTool, Command as Cmd};
+    use argos_ops::args::{AnalyzeTool, Command as Cmd, tool};
 
     fn no_paths(p: &str) -> Result<String> {
         Ok(p.to_string())
@@ -470,7 +470,7 @@ mod tests {
     fn negative_numbers_arrays_and_selection_reach_clap() {
         let cols = vec!["Current, mA".to_string(), "C".to_string()];
         let sel = Selection { columns: &cols, x_range: Some("-0.5:0.1"), ..Selection::default() };
-        let AnalyzeTool::Integrate { target, baseline, ranges, .. } =
+        let AnalyzeTool::Integrate(tool::Integrate { target, baseline, ranges, .. }) =
             analyze("integrate", &sel, json!({"ranges": ["-0.5:0.1", "0.2:0.4"], "baseline": true})).unwrap()
         else {
             panic!("integrate")
@@ -480,7 +480,7 @@ mod tests {
         assert_eq!(ranges, ["-0.5:0.1", "0.2:0.4"]);
         assert!(baseline);
         // A bare text for a list option splits on the delimiter, as on the command line.
-        let AnalyzeTool::Integrate { ranges, .. } =
+        let AnalyzeTool::Integrate(tool::Integrate { ranges, .. }) =
             analyze("integrate", &Selection::default(), json!({"ranges": "0.1:0.2,0.3:0.4"})).unwrap()
         else {
             panic!("integrate")
@@ -490,7 +490,7 @@ mod tests {
 
     #[test]
     fn whole_floats_are_integers_kebab_keys_work_and_negative_numbers_are_values() {
-        let AnalyzeTool::Decimate { factor, .. } =
+        let AnalyzeTool::Decimate(tool::Decimate { factor, .. }) =
             analyze("decimate", &Selection::default(), json!({"factor": 4.0})).unwrap()
         else {
             panic!("decimate")
@@ -573,7 +573,7 @@ mod tests {
         )
         .unwrap();
         let Cmd::Analyze(a) = cli.command else { panic!("analyze") };
-        let AnalyzeTool::Math { operand, .. } = a.tool else { panic!("math") };
+        let AnalyzeTool::Math(tool::Math { operand, .. }) = a.tool else { panic!("math") };
         assert_eq!(operand.ref_file.unwrap().to_str(), Some("/root/a.csv"));
         let outside = obj(json!({"ref": "B", "ref_file": "../a.csv"}));
         assert!(parse(&["analyze", "math"], &f, &Selection::default(), &outside, &mut resolve).is_err());

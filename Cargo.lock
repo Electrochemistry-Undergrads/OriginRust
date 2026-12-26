@@ -290,6 +290,7 @@ dependencies = [
 name = "argos-calc"
 version = "0.1.0"
 dependencies = [
+ "argos-features",
  "nalgebra",
  "num-bigint",
  "rustfft",
@@ -304,6 +305,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "argos-core",
+ "argos-features",
  "argos-io",
  "argos-ops",
  "argos-plot",
@@ -320,6 +322,7 @@ version = "0.1.0"
 dependencies = [
  "argos-calc",
  "argos-expr",
+ "argos-features",
  "argos-fit",
  "libc",
  "serde",
@@ -332,8 +335,32 @@ dependencies = [
 name = "argos-expr"
 version = "0.1.0"
 dependencies = [
+ "argos-features",
  "serde_json",
  "stacker",
+]
+
+[[package]]
+name = "argos-features"
+version = "0.1.0"
+dependencies = [
+ "bitflags 2.13.2",
+ "bytemuck",
+ "flate2",
+ "image",
+ "libc",
+ "log",
+ "memchr",
+ "num-complex",
+ "num-integer",
+ "num-traits",
+ "serde",
+ "smallvec",
+ "syn 2.0.119",
+ "syn 3.0.10",
+ "thiserror 2.0.21",
+ "ttf-parser",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -341,6 +368,7 @@ name = "argos-fit"
 version = "0.1.0"
 dependencies = [
  "argos-expr",
+ "argos-features",
  "nalgebra",
  "serde",
  "serde_json",
@@ -354,6 +382,7 @@ version = "0.1.0"
 dependencies = [
  "argos-core",
  "argos-expr",
+ "argos-features",
  "calamine",
  "flate2",
  "image",
@@ -379,6 +408,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "argos-core",
+ "argos-features",
  "argos-io",
  "argos-ops",
  "argos-plot",
@@ -395,6 +425,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "argos-core",
+ "argos-features",
  "argos-fit",
  "argos-io",
  "argos-plot",
@@ -409,6 +440,7 @@ version = "0.1.0"
 dependencies = [
  "argos-calc",
  "argos-core",
+ "argos-features",
  "color_quant",
  "fontdb",
  "gif 0.14.2",

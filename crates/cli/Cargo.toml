@@ -12,6 +12,7 @@ name = "argos"
 path = "src/main.rs"
 
 [dependencies]
+argos-features.workspace = true
 argos-core.workspace = true
 argos-io.workspace = true
 argos-plot.workspace = true

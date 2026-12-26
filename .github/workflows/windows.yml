@@ -36,5 +36,8 @@ jobs:
         if: steps.new.outputs.run
       - uses: Swatinem/rust-cache@v2
         if: steps.new.outputs.run
-      - run: cargo test --workspace --no-fail-fast
+      # Git Bash, as AGENTS.md asks. From an elevated PowerShell new folders belong to the group Administrators, and Argos refuses
+      # such a folder for its link to AI assistants ("belongs to another user"): 59 tests fail. An open fault of Argos.
+      - shell: bash
+        run: cargo test --workspace --no-fail-fast
         if: steps.new.outputs.run

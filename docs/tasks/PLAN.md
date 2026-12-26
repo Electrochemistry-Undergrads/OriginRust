@@ -29,8 +29,8 @@ Waves 1 and 2 are the owner's priorities. **Do not start new work from wave 4 or
    format of [README.md](README.md) "Brief format", with the next free `T` number; add it to the
    README index and replace the `B` tag in greyed-items.md and in this file with the new number.
    Split a large `B` package into several briefs when one would take more than a few days.
-4. **Claim** on `main` as HANDOFF "Standing rules" says (docs-only commit, pushed, before
-   implementation docs/specs or code). Preserve other sessions' claims and name any group/slice split.
+4. **Claim** as AGENTS.md says, before
+   implementation docs/specs or code. Preserve other sessions' claims and name any group/slice split.
 5. **Check the list.** Grep each item's label in `crates/app/src/menus.rs`, `toolbar.rs` and
    `panels/explorer.rs`. If an item is no longer grey, delete it from greyed-items.md and go on.
 6. **Build in this order**, one commit per slice, each with tests:
@@ -40,10 +40,9 @@ Waves 1 and 2 are the owner's priorities. **Do not start new work from wave 4 or
 7. **Enable the items.** Replace `grey(...)`/`greys`/`grey_sub`/`g(...)` with a live item, and
    delete the item from greyed-items.md in the same commit. Enable an item only when it does what
    Origin's item does; a partly built window stays grey or opens with the unbuilt controls disabled.
-8. **Verify and merge** as [README.md](README.md) steps 6 and 7 say (fmt, strict Clippy, workspace
-   tests; merge `main` in first). Then run `python3 tools/greyed-count.py --write`, update the counts in
+8. **Verify and merge** as [README.md](README.md) steps 6 and 7 say (`check.py push`). Before it, run `python3 tools/greyed-count.py --write`, update the counts in
    greyed-items.md, tick the package below, update the brief's Status and the README index, and
-   release the claim in the same push.
+   release the claim.
 9. **Go to step 1.** Leftovers that you did not build go into the brief's Status line, not into
    HANDOFF.
 

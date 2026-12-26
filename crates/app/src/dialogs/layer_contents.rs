@@ -372,6 +372,6 @@ fn new_plot(layer: &Layer, x: Option<ColumnId>, y: ColumnId, y_error: Option<Col
         sankey: Default::default(),
         size_from: None,
         color_from: None,
-        decor: Default::default(),
+        decor: argos_core::graph::PlotDecor { violin: layer.inherited_violin(), ..Default::default() },
     }
 }

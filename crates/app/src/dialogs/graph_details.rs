@@ -47,6 +47,8 @@ pub enum DetailTab {
     /// A ridgeline plot's Display and Distribution tabs (Origin's names; graphing spec 14.23).
     RidgeDisplay,
     RidgeDistribution,
+    /// A violin plot's Distribution tab (graphing spec 14.22).
+    ViolinDistribution,
     /// What the boxes of a box chart draw, and the curve over a histogram (graphing spec, "Imported graphs").
     Box,
     /// The symbols at percentiles, the outliers and the lines from box to box (graphing spec 14.36).
@@ -140,6 +142,9 @@ fn tabs_for(node: Node, graph: &Graph) -> Vec<(DetailTab, &'static str, bool)> {
             if plot.kind.is_ridgeline() {
                 tabs.push((DetailTab::RidgeDisplay, "Display", true));
                 tabs.push((DetailTab::RidgeDistribution, "Distribution", true));
+            }
+            if plot.kind.is_violin() {
+                tabs.push((DetailTab::ViolinDistribution, "Distribution", true));
             }
             if plot.kind == PlotKind::Box {
                 tabs.push((DetailTab::Box, "Box", true));
@@ -467,6 +472,9 @@ pub fn dialog_body(
                     }
                     Node::Plot(l, p) if *tab == DetailTab::HistogramCurve => {
                         super::details_hist::distribution_tab(ui, &mut graph.layers[l], p, project);
+                    }
+                    Node::Plot(l, p) if *tab == DetailTab::ViolinDistribution => {
+                        super::details_violin::distribution_tab(ui, &mut graph.layers[l], p, project);
                     }
                     Node::Plot(l, p) => plot_tab(ui, *tab, graph, l, p, labels, columns, numeric, node),
                 },
@@ -1695,7 +1703,7 @@ fn add_plot_ui(ui: &mut egui::Ui, layer: &mut Layer, sources: &[Source], from: &
                 sankey: Default::default(),
                 size_from: None,
                 color_from: None,
-                decor: Default::default(),
+                decor: argos_core::graph::PlotDecor { violin: layer.inherited_violin(), ..Default::default() },
             });
         }
         layer.recolor_automatic();

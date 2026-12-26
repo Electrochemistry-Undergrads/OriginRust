@@ -91,3 +91,36 @@ fn plot_details_has_the_ridgeline_display_and_distribution_controls_with_undo() 
     menu(&mut h, "Edit", "Undo Change graph settings");
     assert_eq!(ridge(&h, 0), argos_core::graph::RidgelineStyle::default());
 }
+
+#[test]
+fn plot_details_has_the_violin_distribution_settings_with_undo() {
+    use argos_core::graph_style::RidgeBandwidth;
+    use argos_core::violin_style::ViolinScale;
+    let mut h = start(vec![data_file("violin-distribution")]);
+    let (_, id) = window_ids(&h);
+    h.state_mut().doc.apply("Plot type", |p| {
+        for plot in &mut p.graph_mut(id).unwrap().layers[0].plots {
+            plot.kind = PlotKind::Violin;
+        }
+    });
+    open_props(&mut h, 0, PropsTab::Plots, Some(0));
+    click(&mut h, "Distribution");
+    assert!(has_label(&h, "Extend (%bandwidth)"));
+    assert!(has_label(&h, "Scale to Maximum(%)"));
+    h.get_by_value("Scott").click();
+    settle(&mut h);
+    click(&mut h, "Silverman");
+    h.get_by_value("Width").click();
+    settle(&mut h);
+    click(&mut h, "Area");
+    // The extension is the first number box of the tab, the amplitude the second.
+    let boxes: Vec<_> = h.get_all_by_role(egui::accesskit::Role::SpinButton).collect();
+    assert!(boxes.len() >= 2, "the extension and the amplitude are number boxes");
+    click(&mut h, "OK");
+    let v = graph(&h).layers[0].plots[0].decor.violin.clone();
+    assert_eq!(v.bandwidth, RidgeBandwidth::Silverman);
+    assert_eq!(v.scale, ViolinScale::Area);
+    assert!(graph(&h).layers[0].plots.iter().all(|p| p.decor.violin == v), "shared by the violins of the layer");
+    menu(&mut h, "Edit", "Undo Change graph settings");
+    assert!(graph(&h).layers[0].plots[0].decor.violin.is_default());
+}

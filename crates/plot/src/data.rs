@@ -936,6 +936,12 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
                 } else {
                     pd.visible_values()
                 };
+                // A split violin draws the rows that have one of the two values of its split column.
+                let halves = plot.kind.is_violin().then(|| crate::violin::halves(project, &pd)).flatten();
+                let values: Cow<[f64]> = match &halves {
+                    Some(h) => Cow::Owned(h.iter().flat_map(|h| h.1.iter().copied()).collect()),
+                    None => values,
+                };
                 let stats = if plot.kind == PlotKind::Box {
                     box_stats_with(&values, boxes as f64, label, &plot.decor.boxes.form)
                 } else {
@@ -943,7 +949,9 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
                 };
                 let Some(stats) = stats else { continue };
                 if plot.kind.is_violin() {
-                    pd.violin = Some(crate::violin::ViolinData::new(&values));
+                    let style = &plot.decor.violin;
+                    let v = crate::violin::ViolinData::of_plot(&values, halves, style, stats.pos, &stats.label);
+                    pd.violin = Some(v);
                 }
                 // The plot is the one point at the middle of its box.
                 pd.x = Some(Cow::Owned(vec![stats.pos]));
@@ -1087,6 +1095,8 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
     {
         grid.wrap_full_circle(polar.radius == argos_core::graph::RadiusColumn::Y);
     }
+    // The violins of a layer are scaled against each other.
+    crate::violin::scale_layer(&mut plots);
     LayerData { plots, members, bracket_step: std::cell::Cell::new(0.0), field }
 }
 
@@ -1438,8 +1448,10 @@ fn range_of(pds: &[&PlotData<'_>], dim: Dim, scale: ScaleKind, skip_zeros: bool)
         }
         if let (Some(b), Some(v)) = (&pd.boxed, &pd.violin) {
             if dim == Dim::X {
-                add(pd.display_x(b.pos - crate::violin::VIOLIN_WIDTH / 2.0));
-                add(pd.display_x(b.pos + crate::violin::VIOLIN_WIDTH / 2.0));
+                // "Scale to Maximum" above 100 reaches past the box width.
+                let half = (crate::violin::VIOLIN_WIDTH / 2.0).max(v.max_half_width());
+                add(pd.display_x(b.pos - half));
+                add(pd.display_x(b.pos + half));
             } else if let Some((lo, hi)) = v.y_extent() {
                 add(pd.display_y(lo));
                 add(pd.display_y(hi));

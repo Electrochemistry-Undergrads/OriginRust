@@ -2605,6 +2605,10 @@ fn draw_legend(
     if !lg.visible || entries.is_empty() || entries.iter().any(|pd| pd.plot.kind.is_parallel()) {
         return;
     }
+    // Split violins list the two values of the split column, not the violins.
+    if crate::violin::draw_split_legend(out, lg, entries, f, m) {
+        return;
+    }
     if let LegendPosition::ManualTopLeft { x, y } = lg.position {
         crate::legend_anchor::place(out, m, f, (x, y), |out, position| {
             let mut legend = lg.clone();
@@ -2941,7 +2945,7 @@ fn draw_legend(
                         fill::fill_rect(
                             out,
                             Rect { x: sx0, y: cy - fs / 2.0, w: sample, h: fs },
-                            crate::violin::violin_fill_color(plot),
+                            crate::violin::violin_fill_color(plot, plot.symbol.color),
                             &plot.decor.fill,
                             Some(Stroke::solid(plot.symbol.color, plot.line.width_pt.max(0.5))),
                         );

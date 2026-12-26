@@ -217,6 +217,8 @@ mod user_template_tests;
 #[cfg(test)]
 mod vector_plot_tests;
 #[cfg(test)]
+mod violin_scale_tests;
+#[cfg(test)]
 mod violin_tests;
 #[cfg(test)]
 mod wind_rose_tests;

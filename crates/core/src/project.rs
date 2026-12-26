@@ -406,6 +406,8 @@ pub enum ProjectError {
     LollipopNoRightAxis,
     #[error("a violin plot cannot have a right Y axis; use one Y axis or another template")]
     ViolinNoRightAxis,
+    #[error("a split violin needs at least two columns, the last one holding exactly two different values: {0}")]
+    SplitViolin(String),
     #[error("a ridgeline chart cannot have a right Y axis; use one Y axis or another template")]
     RidgelineNoRightAxis,
     #[error("a hexbin plot cannot have a right Y axis; use one Y axis or another template")]
@@ -1274,6 +1276,7 @@ impl Project {
     ) -> Result<&mut crate::graph::Layer, ProjectError> {
         let g = self.graph_mut(graph).ok_or(ProjectError::NoSuchWindow(graph))?;
         let l = g.layers.get_mut(layer).ok_or(ProjectError::NoSuchLayer(layer))?;
+        let violin = l.inherited_violin();
         l.plots.push(Plot {
             x,
             y,
@@ -1300,7 +1303,7 @@ impl Project {
             sankey: Default::default(),
             size_from: None,
             color_from: None,
-            decor: Default::default(),
+            decor: crate::graph::PlotDecor { violin, ..Default::default() },
         });
         Ok(l)
     }
@@ -1422,6 +1425,9 @@ impl Project {
         }
         for y in ys {
             self.column(*y).ok_or(ProjectError::NoSuchColumn(*y))?;
+        }
+        if template == Template::SplitViolin {
+            return self.plot_split_violin(ys);
         }
         if template == Template::StackedHistograms {
             return self.plot_stacked_histograms(ys);
@@ -2325,6 +2331,37 @@ impl Project {
         }
     }
 
+    /// Plot > Statistics > Split Violin: one violin for every column but the last, whose two values
+    /// give the left and the right half (T805).
+    fn plot_split_violin(&mut self, ys: &[ColumnId]) -> Result<WindowId, ProjectError> {
+        let Some((&by, data)) = ys.split_last().filter(|(_, data)| !data.is_empty()) else {
+            return Err(ProjectError::SplitViolin(format!("got {} column(s)", ys.len())));
+        };
+        let column = self.column(by).ok_or(ProjectError::NoSuchColumn(by))?;
+        if crate::violin_style::split_levels(column).is_none() {
+            let n = crate::indexed::levels(column).len();
+            return Err(ProjectError::SplitViolin(format!("column {} holds {n}", column.display_name())));
+        }
+        if let Some(&y) = data.iter().find(|y| self.numeric(**y).is_none()) {
+            let name = self.column(y).map_or_else(String::new, |c| c.display_name().to_string());
+            return Err(ProjectError::SplitViolin(format!("column {name} has no numbers")));
+        }
+        let long_name = self.locate(data[0]).map(|(b, _, _)| b.title_for_graph());
+        let graph = self.add_graph(Template::SplitViolin);
+        for y in data {
+            self.add_plot(graph, 0, *y)?;
+        }
+        if let Some(g) = self.graph_mut(graph) {
+            if let Some(name) = long_name {
+                g.long_name = name;
+            }
+            for p in &mut g.layers[0].plots {
+                p.decor.violin.split_by = Some(by);
+            }
+        }
+        Ok(graph)
+    }
+
     /// Creates a graph of `template` with the `left` columns on its left Y axis and the `right`
     /// columns on a right Y axis (added with [`Project::add_right_y_layer`] unless the template
     /// already has one), and returns its id. The long name comes from the first column's workbook.
@@ -2340,7 +2377,7 @@ impl Project {
         if template == Template::Lollipop {
             return Err(ProjectError::LollipopNoRightAxis);
         }
-        if template.is_violin() {
+        if template.is_violin() || template.is_split_violin() {
             return Err(ProjectError::ViolinNoRightAxis);
         }
         if template == Template::Ridgeline {

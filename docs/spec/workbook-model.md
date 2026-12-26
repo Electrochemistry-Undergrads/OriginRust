@@ -1286,6 +1286,13 @@ column or of a calculation over columns (`max(col(A))`, `total(col(A)*2)`), a `%
 what stands in its cells; sorting by it is then refused with a message, for the order would be one it does not show.
 Sort Columns, which gives each column an order of its own, leaves a calculated column to follow what it reads.
 
+**New ids (T821, Argos's choice, not measured).** File > Append, opening a window file, duplicating a window or a
+sheet and making a book from a template give columns and windows new ids. Whatever names one by id then names the
+copy: mirrors, linked cells, what stands in cells, named cells and graphs. References by name in the formulas and
+filters of appended workbooks follow a book's new name. A duplicated sheet or book goes on following a source that
+is not part of the copy; a book from a template forgets a source the template does not hold. Window comments and view
+modes come along when a project is appended.
+
 A single stored copy in the file (T639): a live mirror whose source is in the same file is written with no data
 (as a book that keeps its data out of the file, T534) and filled from its source when the file is read, also through
 a mirror of a mirror, with the numbers in the source's masked rows missing unless masking is disabled, as the

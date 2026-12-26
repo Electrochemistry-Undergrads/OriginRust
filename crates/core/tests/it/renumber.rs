@@ -7,6 +7,7 @@ use argos_core::column::{ColumnData, Designation, RecalcMode};
 use argos_core::copy_columns::{CopyDestination, CopyParts};
 use argos_core::graph::{FieldSource, Indexed};
 use argos_core::piper::PiperSpec;
+use argos_core::project::ViewMode;
 use argos_core::stock::StockSpec;
 use argos_core::template::Template;
 use argos_core::worksheet::CellSparkline;
@@ -67,6 +68,21 @@ fn appended_mirrors_and_names_keep_their_columns() {
         set(&mut d, y, 0, 50.0);
         assert_eq!(shown(d.project(), mirror), ["50", "4", "6"]);
     }
+}
+
+#[test]
+fn appended_windows_keep_their_comments_and_view_modes() {
+    let mut p = Project::new();
+    let b = p.add_workbook("");
+    let y = column(&mut p, b, 0, &[1.0, 2.0]);
+    let g = p.plot_columns(Template::Line, &[y]).unwrap();
+    p.set_window_comments(b, "raw data");
+    p.set_view_mode(g, ViewMode::Draft);
+    // The open project has windows with comments and a view of their own.
+    let mut open = p.clone();
+    let (w, _) = open.append(p, "f");
+    assert_eq!([open.window_comments(b), open.window_comments(w[0])], ["raw data"; 2]);
+    assert_eq!([open.view_mode(g), open.view_mode(w[1])], [ViewMode::Draft; 2]);
 }
 
 #[test]

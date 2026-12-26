@@ -1084,6 +1084,10 @@ impl Project {
             }
         }
         shift_folder(&mut other.root, &w);
+        // What a window has beside itself comes with it: its comments and its view.
+        self.window_comments
+            .extend(other.window_comments.drain(..).map(|c| WindowComment { window: w(c.window), ..c }));
+        self.view_modes.extend(other.view_modes.iter().map(|&(id, mode)| (w(id), mode)));
         self.next_id = shift + other.next_id;
         let first_new = self.windows.len();
         let mut renames: Vec<(String, String)> = Vec::new();

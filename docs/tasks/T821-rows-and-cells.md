@@ -16,6 +16,8 @@ older faults of worksheet rows and cells, found by the review of the linked cell
   Turning such a column into a Numeric one reads its texts as numbers, as for a Text column.
 - Masking or unmasking a cell and Disable Masking reach calculated columns, mirrors and analyses at once, only where
   a cell of the data changes between a value and missing. A saved mirror of a masked source opens with the same values.
+- Appended, duplicated and templated windows keep their mirrors, linked cells, named cells and graphs on their own
+  columns (13g-1, "New ids"); appended ones also their comments and view modes.
 - Sorting or filtering a mirror away from its source is refused with a message that names the source sheet; so is sorting
   by a calculated column whose rows would stay.
 
@@ -42,7 +44,7 @@ older faults of worksheet rows and cells, found by the review of the linked cell
 
 `cell_rows::tests`, `cell_writes::tests`, `settle::tests`, and some in `cell_formula`, `cell_links`, `column`,
 `copy_columns` and `reimport` (core); `rows` and `tests_in_turn` (expr); two in `project_file::tests` (io);
-`ui_tests::rows_and_cells` (app); `analyze_manip` (command line); `executor` (MCP server).
+`renumber` (core, `tests/it`); `ui_tests::rows_and_cells` (app); `analyze_manip` (command line); `executor` (MCP server).
 
 ## With the comparisons with Origin
 

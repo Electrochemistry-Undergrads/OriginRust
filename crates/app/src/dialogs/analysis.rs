@@ -3079,7 +3079,7 @@ impl AnalysisDialog {
             AnalysisKind::WaveletSmooth => super::wavelet::smooth_options(ui, &mut self.wavelet.smooth),
             AnalysisKind::ContinuousWavelet => {
                 self.reference_options(ui);
-                super::wavelet::cwt_options(ui, &mut self.wavelet.cwt);
+                super::wavelet::cwt_options(ui, &mut self.wavelet.cwt, &mut self.wavelet.cwt_outputs);
             }
             AnalysisKind::TraceInterp => trace_interp_options(
                 ui,
@@ -4911,8 +4911,19 @@ impl AnalysisDialog {
         };
         let key = (request.clone(), output.clone(), mode);
         let label = request.tool.name();
+        // Continuous Wavelet's pseudo-frequency column and coefficient matrix are made in the same undo step.
+        let extra = match &request.tool {
+            Tool::ContinuousWavelet(spec) if self.wavelet.cwt_outputs.any() => {
+                Some((request.columns.clone(), spec.scales, spec.wavelet, spec.param, self.wavelet.cwt_outputs))
+            }
+            _ => None,
+        };
         let result = doc.apply_merging(label, self.undo_token, |p| {
-            p.analyze_linked_into(previous.as_deref(), &request, &output, mode)
+            let made = p.analyze_linked_into(previous.as_deref(), &request, &output, mode)?;
+            if let Some((signals, scales, wavelet, param, outputs)) = &extra {
+                p.cwt_extra_outputs(signals, *scales, *wavelet, *param, *outputs)?;
+            }
+            Ok::<_, argos_core::analysis::AnalysisError>(made)
         });
         match result {
             Ok((report, outputs)) => {

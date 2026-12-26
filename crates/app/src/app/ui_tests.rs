@@ -2342,6 +2342,27 @@ fn continuous_wavelet_opens_from_signal_processing_and_writes_its_coefficient_sh
 }
 
 #[test]
+fn continuous_wavelet_pseudo_frequency_and_coefficient_matrix_write_their_outputs() {
+    // The two check boxes of Continuous Wavelet (T803): a Pseudo-Frequency column in the scale sheet and a
+    // matrix book with its heat map, in the same undo step as the coefficient sheet.
+    let mut h = start(vec![data_file("wavelet-cwt-outputs")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    menu_path(&mut h, &["Analysis", "Signal Processing", "Wavelet", "Continuous Wavelet..."]);
+    click(&mut h, "Use Pseudo-Frequency");
+    click(&mut h, "Coefficient Matrix");
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "Continuous Wavelet ran and closed its window");
+    let p = project(&h);
+    let b = p.workbooks().next().unwrap();
+    assert!(
+        b.sheets.iter().any(|s| s.columns.iter().any(|c| c.long_name == "Pseudo-Frequency")),
+        "the pseudo-frequency column is in the scale sheet"
+    );
+    assert_eq!(p.matrix_books().count(), 1, "one matrix book");
+    assert_eq!(h.state().doc.undo_label(), Some("Continuous wavelet transform"));
+}
+
+#[test]
 fn fft_filters_open_from_signal_processing_and_add_a_column_per_input() {
     let mut h = start(vec![data_file("fftfilter")]);
     show_window(&mut h, "Book1 - sample.csv");

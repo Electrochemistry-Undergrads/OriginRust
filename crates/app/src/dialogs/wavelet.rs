@@ -8,6 +8,7 @@ use argos_core::analysis::{
     CwtSpec, CwtWavelet, MultiScaleSpec, Tool, Wavelet, WaveletDecomposeSpec, WaveletDenoiseSpec, WaveletExtension,
     WaveletReconstructSpec, WaveletSmoothSpec, WaveletThresholdKind,
 };
+use argos_core::cwt_outputs::CwtOutputs;
 use argos_core::ids::ColumnId;
 use eframe::egui::{self, DragValue};
 
@@ -28,6 +29,8 @@ pub struct WaveletOptions {
     pub smooth: WaveletSmoothSpec,
     /// Mother wavelet and its wave number or order for Continuous Wavelet; the scale column comes from the window.
     pub cwt: (CwtWavelet, f64),
+    /// Use Pseudo-Frequency and Coefficient Matrix of Continuous Wavelet (`cwt_outputs.rs`).
+    pub cwt_outputs: CwtOutputs,
 }
 
 impl Default for WaveletOptions {
@@ -39,6 +42,7 @@ impl Default for WaveletOptions {
             denoise: WaveletDenoiseSpec::default(),
             smooth: WaveletSmoothSpec::default(),
             cwt: (CwtWavelet::Morlet, 5.0),
+            cwt_outputs: CwtOutputs::default(),
         }
     }
 }
@@ -170,7 +174,7 @@ pub fn smooth_options(ui: &mut egui::Ui, spec: &mut WaveletSmoothSpec) {
 
 /// Continuous Wavelet: Wavelet Type (Morlet, DGauss, MexHat) and Wave Number (Morlet 5 to 20, DGauss order 1 to
 /// 8; Origin's box is an editable list that starts at 5). The scale column is chosen above.
-pub fn cwt_options(ui: &mut egui::Ui, (wavelet, param): &mut (CwtWavelet, f64)) {
+pub fn cwt_options(ui: &mut egui::Ui, (wavelet, param): &mut (CwtWavelet, f64), outputs: &mut CwtOutputs) {
     ui.horizontal(|ui| {
         ui.label("Wavelet Type");
         egui::ComboBox::from_id_salt("cwt_type").selected_text(wavelet.name()).show_ui(ui, |ui| {
@@ -185,9 +189,11 @@ pub fn cwt_options(ui: &mut egui::Ui, (wavelet, param): &mut (CwtWavelet, f64)) 
             ui.add(DragValue::new(param).range(f64::from(lo)..=f64::from(hi)).speed(0.1));
         });
     }
+    ui.checkbox(&mut outputs.pseudo_frequency, "Use Pseudo-Frequency");
+    ui.checkbox(&mut outputs.coefficient_matrix, "Coefficient Matrix");
     ui.weak(
         "One column of coefficients per scale in a new sheet, one row per sample. Scales below 1 are refused and \
-         fractional scales count as their integer part, as in Origin. Origin's pseudo-frequency option, the \
-         coefficient matrix and the image plot are not available.",
+         fractional scales count as their integer part, as in Origin. Pseudo-Frequency adds a column to the scale \
+         sheet; Coefficient Matrix makes a matrix (rows: scales, columns: samples) and its heat map.",
     );
 }

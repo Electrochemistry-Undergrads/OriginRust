@@ -404,7 +404,7 @@ impl Proxy<'_> {
                 return Some(Err(RpcError::new(INVALID_PARAMS, "invalid params: \"arguments\" must be an object")));
             }
         };
-        let Some(def) = schemas::defs().into_iter().find(|d| d.name == name) else {
+        let Some(def) = schemas::defs().iter().find(|d| d.name == name) else {
             return Some(Err(RpcError::new(INVALID_PARAMS, format!("unknown tool: {name}"))));
         };
         if def.headless_only {

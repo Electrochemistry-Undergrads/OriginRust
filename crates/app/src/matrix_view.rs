@@ -201,10 +201,18 @@ fn grid(
     let format = NumberFormat::default();
     let (row_height, row_header) = (f64::from(ROW_HEIGHT), f64::from(ROW_HEADER));
     let (width, height) = (row_header + widths.left(cols), row_height * (rows + 1) as f64);
+    // The scroll bars lie over the content: room for them after the last row and column, so that those can be
+    // scrolled clear of them and take clicks.
+    let bar = f64::from(ui.spacing().scroll.bar_width);
+    let (seen_width, seen_height) = (f64::from(view.width()), f64::from(view.height()));
+    let beside = height > seen_height && width > seen_width - bar;
+    let room_x = if beside { width + bar } else { width };
+    let below = room_x > seen_width && height > seen_height - bar;
+    let room_y = if below { height + bar } else { height };
     let origin = ui.max_rect().min;
-    ui.allocate_rect(Rect::from_min_size(origin, vec2(width as f32, height as f32)), egui::Sense::hover());
-    let left = scrolled(view.left(), view.right(), width);
-    let top = scrolled(view.top(), view.bottom(), height);
+    ui.allocate_rect(Rect::from_min_size(origin, vec2(room_x as f32, room_y as f32)), egui::Sense::hover());
+    let left = scrolled(view.left(), view.right(), room_x);
+    let top = scrolled(view.top(), view.bottom(), room_y);
     let seen = Rect::from_min_size(corner, view.size());
     let clip = ui.clip_rect();
     let body = Rect::from_min_max(seen.min + vec2(ROW_HEADER, ROW_HEIGHT), seen.max).intersect(clip);
@@ -273,7 +281,9 @@ fn grid(
             // Into sight and clear of the row and column numbers, which lie over the cells.
             // The scroll area measures from its clip rectangle, which is a margin wider than what shows.
             let margin = egui::Vec2::splat(ui.visuals().clip_rect_margin);
-            let clear = Rect::from_min_max(rect.min - vec2(ROW_HEADER, ROW_HEIGHT) - margin, rect.max);
+            let mut clear = Rect::from_min_max(rect.min - vec2(ROW_HEADER, ROW_HEIGHT) - margin, rect.max);
+            // Of a cell wider than the window, the right end: the text is aligned there.
+            clear.min.x = clear.min.x.max(clear.max.x - view.width());
             ui.scroll_to_rect(clear, None);
         }
         if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
@@ -285,7 +295,8 @@ fn grid(
 
     for c in shown_cols.clone() {
         let cell = cell_rect(widths, 0, c);
-        let rect = Rect::from_min_size(pos2(cell.left(), seen.top()), cell.size());
+        // Not the cell's height: far down a matrix of millions of rows its two edges are rounded apart.
+        let rect = Rect::from_min_size(pos2(cell.left(), seen.top()), vec2(cell.width(), ROW_HEIGHT));
         header_label(ui, rect, head, ("matrix_column", c), c + 1);
     }
     for r in shown_rows.clone() {

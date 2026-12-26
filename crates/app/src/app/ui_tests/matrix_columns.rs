@@ -158,11 +158,45 @@ fn typing_brings_the_cell_clear_of_the_row_and_column_numbers() {
     assert!(at.top() >= header - 1.0 && at.bottom() < header + 100.0, "{at:?}");
 }
 
+/// T825: the editor's cell is wider than the window; typing shows its right end, where the text is.
+#[test]
+fn typing_in_a_column_wider_than_the_window_shows_where_the_text_is() {
+    let (mut h, id) = wide(3, 3);
+    let one = number(&h, 2).expect("a column number").center();
+    let line = egui::pos2(one.x - 36.0, one.y);
+    drag(&mut h, line, line + egui::vec2(3000.0, 0.0));
+    settle(&mut h);
+    let window = h.query_all(By::new().role(Role::Window)).next().expect("the matrix window").rect().right();
+    // The first row, under the column numbers.
+    double_click_at(&mut h, egui::pos2(one.x - 72.0, one.y + 20.0));
+    assert_eq!(h.state().matrices[&id].editing_cell(), Some((0, 0, 0)));
+    h.event(egui::Event::Text("7".into()));
+    h.run_steps(60);
+    let at = editor(&h, "7");
+    assert!(at.width() > 2000.0 && at.right() <= window, "{at:?}, window to {window}");
+}
+
+/// T825: the scroll bars lie over the content; the last row and column scroll clear of them.
+#[test]
+fn the_last_row_and_column_take_a_click_clear_of_the_scroll_bars() {
+    for (x, y) in [(0.0, 7.0), (29.0, 0.0)] {
+        let (mut h, id) = wide(100, 30);
+        wheel(&mut h, -1e7, -1e7);
+        let at = egui::pos2(number(&h, 30).unwrap().center().x, number(&h, 100).unwrap().center().y);
+        double_click_at(&mut h, at + egui::vec2(x, y));
+        assert_eq!(h.state().matrices[&id].editing_cell(), Some((0, 99, 29)), "{x} {y}");
+    }
+}
+
 #[test]
 fn the_rows_at_the_end_of_millions_stay_apart_and_the_last_one_is_edited() {
     let rows = 4_000_000;
     let (mut h, id) = wide(rows, 1);
+    let header = number(&h, 1).expect("the column number").center().y;
     wheel(&mut h, 0.0, -1e9);
+    // T825: the column number stays where it was.
+    let now = number(&h, 1).expect("the column number at the end").center().y;
+    assert!((now - header).abs() < 0.5, "{now} {header}");
     let ys: Vec<f32> =
         (rows - 9..=rows).map(|n| number(&h, n).unwrap_or_else(|| panic!("row {n}")).center().y).collect();
     assert!(ys.windows(2).all(|y| (y[1] - y[0] - 20.0).abs() < 0.5), "{ys:?}");

@@ -68,7 +68,7 @@ one.
 
 - `crates/io/src/netcdf.rs`: a coordinate and a data variable, records with dimensions, text and a skipped 3-D
   variable, unsigned bytes and fill values, the 64-bit forms with definition order, refused files.
-- `crates/cli/tests/import_netcdf.rs`: `argos import` of a two-variable file.
+- `crates/cli/tests/it/import_netcdf.rs`: `argos import` of a two-variable file.
 - `crates/io/src/netcdf4/tests.rs`: NetCDF-4 files with compact creation-ordered links and with dense links in a
   fractal heap (coordinate, a dimension without a variable, fill values, units and long names), groups and 2-D
   variables left out, a broken file; two files written by the netCDF library itself (`tests/fixtures/netcdf4_lib_*.nc`).

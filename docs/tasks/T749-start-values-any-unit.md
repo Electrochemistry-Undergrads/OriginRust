@@ -74,7 +74,7 @@ sum of squares found, "silent" is more than 1 % above it without a warning.
 | 18,141 fits (options and global fits), before T749 | 14,031 | 466 | 508 | |
 | the same, now | 17,217 | 39 | 302 | 14 |
 
-Tests: `crates/fit/tests/start_values.rs`, `start_choice.rs`, `start_search.rs`, unit tests in `choose.rs` and
+Tests: `crates/fit/tests/it/start_values.rs`, `start_choice.rs`, `start_search.rs`, unit tests in `choose.rs` and
 `library.rs`, tests of the messages and sheets in `dialogs/fit.rs` and `fitting/more.rs`.
 
 ## Left

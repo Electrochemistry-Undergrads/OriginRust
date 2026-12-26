@@ -1,6 +1,6 @@
 //! The windows Statistics > ANOVA > One-Way ANOVA... and Two-Way ANOVA... (T773): indexed input, Welch's test, the tabs
 //! Tests for Equal Variance and Power Analysis, and Effect Size. The numbers are those of
-//! `crates/calc/tests/anova_variance_reference.rs`.
+//! `crates/calc/tests/it/anova_variance_reference.rs`.
 
 use super::*;
 

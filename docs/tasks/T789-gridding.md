@@ -26,12 +26,12 @@ It now takes scattered points.
 
 ## How it was checked
 
-- `crates/core/tests/origin_cases.rs`: the Sparse, Shepard and Renka-Cline cases of `matrix_grid` are no longer
+- `crates/core/tests/it/origin_cases.rs`: the Sparse, Shepard and Renka-Cline cases of `matrix_grid` are no longer
   listed as known.
-- `crates/calc/tests/gridding.rs`: thin plate spline and Kriging against scipy and numpy solves, exactness,
+- `crates/calc/tests/it/gridding.rs`: thin plate spline and Kriging against scipy and numpy solves, exactness,
   planes and quadratics, limits.
 - `crates/core/src/matrix_grid.rs` tests: Automatic, duplicates, ranges, large offsets.
-- `crates/cli/tests/matrix.rs`, `crates/app/src/app/ui_tests/xyz_gridding.rs`.
+- `crates/cli/tests/it/matrix.rs`, `crates/app/src/app/ui_tests/xyz_gridding.rs`.
 
 ## What it does now
 

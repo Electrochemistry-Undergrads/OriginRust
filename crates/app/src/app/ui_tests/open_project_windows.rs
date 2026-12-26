@@ -105,9 +105,11 @@ fn the_explorer_of_the_next_project_starts_at_its_root_with_nothing_highlighted(
     let explorer = &mut h.state_mut().panels.explorer;
     assert!(explorer.focus && explorer.picked == [id], "the row is highlighted and the explorer has the keys");
     explorer.folder = vec![0];
+    explorer.search = "Book".to_string();
     open(&mut h, other);
     let explorer = &h.state().panels.explorer;
     assert!(explorer.folder.is_empty() && explorer.picked.is_empty() && explorer.selected.is_none());
+    assert_eq!(explorer.search, "", "the search box is empty, so the list shows every window");
     h.key_press(egui::Key::Delete);
     settle(&mut h);
     assert!(project(&h).workbook(id).is_some(), "Delete deletes nothing of the new project");
@@ -164,6 +166,8 @@ fn every_window_of_the_app_is_closed_with_the_project() {
         "path",
         "foreign_source",
         "recovered_from",
+        // Bound to the one project it was read for by the generation of the document.
+        "unsaved_source",
         // What is to be done with the project being opened, or after a question is answered.
         "jump_after_open",
         "jump_now",
@@ -209,6 +213,7 @@ fn every_window_of_the_app_is_closed_with_the_project() {
         "path",
         "foreign_source",
         "recovered_from",
+        "unsaved_source",
         "jump_after_open",
         "jump_now",
         "pending_path",
@@ -222,7 +227,8 @@ fn every_window_of_the_app_is_closed_with_the_project() {
         "copied_page",
         "full_screen",
     ];
-    let source = include_str!("../../app.rs");
+    // Git may check the file out with the line endings of Windows.
+    let source = &include_str!("../../app.rs").replace("\r\n", "\n");
     let fields = fields_that_may_hold_project_things(source);
     assert!(fields.contains(&"name_cell") && fields.contains(&"matrices") && fields.len() > 100, "{fields:?}");
     let (reset, dialog) = (method(source, "reset_views"), method(source, "dialog_open"));

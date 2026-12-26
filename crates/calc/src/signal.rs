@@ -40,7 +40,7 @@ pub fn convolve(signal: &[f64], response: &[f64], circular: bool, normalize: boo
 /// response is first divided by its Euclidean norm, as in [`convolve`]. Refused when the response
 /// is longer than the signal or its spectrum has a zero (nothing can be divided by it).
 pub fn deconvolve(signal: &[f64], response: &[f64], normalize: bool, circular: bool) -> Result<Vec<f64>, String> {
-    use rustfft::{FftPlanner, num_complex::Complex};
+    use argos_fft::num_complex::Complex;
     let (n, m) = (signal.len(), response.len());
     if n == 0 || m == 0 {
         return Ok(Vec::new());
@@ -52,8 +52,7 @@ pub fn deconvolve(signal: &[f64], response: &[f64], normalize: bool, circular: b
     // Circular: the FFT over the signal's N points, N values. Linear (Origin 2016's default, T292,
     // measured): both padded with zeros to 2N - 1 points, and the first N - m + 1 values kept.
     let (len, keep) = if circular { (n, n) } else { (2 * n - 1, n - m + 1) };
-    let mut planner = FftPlanner::<f64>::new();
-    let forward = planner.plan_fft_forward(len);
+    let forward = argos_fft::forward(len);
     let mut c: Vec<Complex<f64>> = (0..len).map(|i| Complex::new(signal.get(i).copied().unwrap_or(0.0), 0.0)).collect();
     let mut r: Vec<Complex<f64>> =
         (0..len).map(|i| Complex::new(response.get(i).map_or(0.0, |v| v / scale), 0.0)).collect();
@@ -66,7 +65,7 @@ pub fn deconvolve(signal: &[f64], response: &[f64], normalize: bool, circular: b
     for (a, b) in c.iter_mut().zip(&r) {
         *a /= *b;
     }
-    planner.plan_fft_inverse(len).process(&mut c);
+    argos_fft::inverse(len).process(&mut c);
     Ok(c.iter().take(keep).map(|z| z.re / len as f64).collect())
 }
 
@@ -103,14 +102,13 @@ pub fn correlate(a: &[f64], b: &[f64], circular: bool, normalize: bool) -> (Vec<
 /// frequencies doubled, the negative ones removed, the zero and, for an even length, the middle
 /// frequency kept).
 pub fn hilbert(y: &[f64]) -> Vec<f64> {
-    use rustfft::{FftPlanner, num_complex::Complex};
+    use argos_fft::num_complex::Complex;
     let n = y.len();
     if n == 0 {
         return Vec::new();
     }
     let mut buf: Vec<Complex<f64>> = y.iter().map(|&v| Complex::new(v, 0.0)).collect();
-    let mut planner = FftPlanner::<f64>::new();
-    planner.plan_fft_forward(n).process(&mut buf);
+    argos_fft::forward(n).process(&mut buf);
     for (k, c) in buf.iter_mut().enumerate() {
         let w = if k == 0 || (n.is_multiple_of(2) && k == n / 2) {
             1.0
@@ -121,7 +119,7 @@ pub fn hilbert(y: &[f64]) -> Vec<f64> {
         };
         *c *= w;
     }
-    planner.plan_fft_inverse(n).process(&mut buf);
+    argos_fft::inverse(n).process(&mut buf);
     buf.iter().map(|c| c.im / n as f64).collect()
 }
 

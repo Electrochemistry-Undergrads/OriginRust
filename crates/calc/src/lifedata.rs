@@ -17,7 +17,7 @@
 //! F(a))`. The likelihood is maximized by Nelder-Mead on `(ln shape, ln scale)`, `(mu, ln sigma)` or `ln theta`, from
 //! the right-censored fit of a pseudo sample (exact times, interval midpoints, left times halved, right times censored),
 //! restarted from its best point until it stops improving. Checked against scipy in
-//! `crates/calc/tests/lifedata_reference.rs` (made by `tools/lifedata-ref.py`).
+//! `crates/calc/tests/it/lifedata_reference.rs` (made by `tools/lifedata-ref.py`).
 
 use statrs::distribution::{Continuous, ContinuousCDF, Normal};
 use statrs::function::gamma::gamma;

@@ -636,7 +636,7 @@ fn a_written_workbook_reads_back_with_the_same_values_labels_and_types() {
     assert!(out.warnings.is_empty());
 
     // Cell formats now reach Excel without the old omission warning; independent output
-    // inspection lives in tests/xlsx_formats.rs.
+    // inspection lives in tests/it/xlsx_formats.rs.
     let mut formatted = a.clone();
     formatted.apply_cell_format(
         argos_core::cellformat::FormatTarget::whole_columns(vec![formatted.columns[0].id]),

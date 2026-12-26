@@ -71,7 +71,7 @@ has none). Command line: `argos fit FILE --find-x Y1,Y2 --find-y X1,X2 [--find-x
 ## Checked
 
 - Straight line: numpy with the formulas above and statsmodels `get_prediction`, for a rising and a falling line, within
-  and beyond the data (`crates/core/tests/find_xy.rs`).
+  and beyond the data (`crates/core/tests/it/find_xy.rs`).
 - Parabola and exponential decay, with and without weights: scipy `curve_fit`, and `brentq` on the curve and on the limits
   of its band.
 - The numbers printed in the picture of FAQ-691 (X 1 to 4 of a line) have squared half widths with a constant second

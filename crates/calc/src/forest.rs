@@ -16,7 +16,7 @@
 //! misclassified or the mean squared error over rows with at least one such tree. Importance is each feature's total
 //! impurity decrease over all trees, scaled to sum to 1.
 //!
-//! Checked against an independent Python implementation of the same rules in `crates/calc/tests/forest_reference.rs`
+//! Checked against an independent Python implementation of the same rules in `crates/calc/tests/it/forest_reference.rs`
 //! (made by `tools/forest-ref.py`): single trees and whole seeded forests agree exactly.
 
 /// What is predicted.

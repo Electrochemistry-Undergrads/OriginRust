@@ -40,10 +40,10 @@ The rules are in `docs/spec/analysis-tools.md`, section 12.4.
 
 ## How it was checked
 
-- `crates/calc/tests/reducegroup_reference.rs`: the printed numbers above, and six data sets in seven settings against
+- `crates/calc/tests/it/reducegroup_reference.rs`: the printed numbers above, and six data sets in seven settings against
   pandas and exact fractions (`tools/reducegroup-ref.py`).
 - `crates/core/src/analysis/reducegroup.rs`: columns, comments, reference values, recalculation, templates, date formats.
-- `crates/cli/tests/analyze_manip.rs` and `crates/mcp/tests/analyze_bridge.rs`: the printed example from the command line,
+- `crates/cli/tests/it/analyze_manip.rs` and `crates/mcp/tests/it/analyze_bridge.rs`: the printed example from the command line,
   refusals, MCP equal to the command line, dates and times listed as texts in MCP.
 - `crates/app/src/app/ui_tests/reduce_by_group.rs`: the printed example, a reference column with Auto recalculation and the
   number of groups and a run on a part of the rows, by clicking the window.

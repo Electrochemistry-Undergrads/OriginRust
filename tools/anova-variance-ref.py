@@ -1,4 +1,4 @@
-"""Reference numbers of crates/calc/tests/anova_variance_reference.rs (T773).
+"""Reference numbers of crates/calc/tests/it/anova_variance_reference.rs (T773).
 
 Needs mpmath, scipy, statsmodels and pingouin. The F tests are computed with mpmath from the exact values of the stored
 numbers and compared with scipy (levene), statsmodels (anova_oneway) and pingouin (welch_anova, pairwise_gameshowell).

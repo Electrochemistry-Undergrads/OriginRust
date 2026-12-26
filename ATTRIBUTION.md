@@ -15,6 +15,7 @@ when introducing an asset; do not assume the project license covers material fro
 | `crates/plot/assets/sRGB-v4.icc` | Compact sRGB v4 ICC profile, the same file svg2pdf 0.13 bundles as `src/icc/sRGB-v4.icc`; copied from that crate package | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (svg2pdf's NOTICE: the ICC profiles in `src/icc/*`) |
 | `crates/plot/tests/golden/*.svg` | Argos contributors; figures generated from synthetic test data | MIT OR Apache-2.0 |
 | `crates/io/tests/fixtures/argos-written.opj` | Argos contributors; project written by Argos, not an Origin-supplied sample | MIT OR Apache-2.0 |
+| `third-party/clap_derive/` | clap_derive 4.6.7 by the clap maintainers, patched by Argos (see `third-party/clap_derive/ARGOS-CHANGES.md`) | MIT OR Apache-2.0 ([LICENSE-MIT](third-party/clap_derive/LICENSE-MIT), [LICENSE-APACHE](third-party/clap_derive/LICENSE-APACHE)) |
 
 Numerical reference fixtures are documented in `tools/origin-ref/` and the relevant specifications.
 Those scripts are project-authored callers of Origin's scripting/automation interfaces. This

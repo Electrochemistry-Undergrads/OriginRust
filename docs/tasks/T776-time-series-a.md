@@ -50,10 +50,10 @@ at its limit of 1, and the RMSE is 12.44 instead of 12.03. The multiplicative on
 
 ## How it was checked
 
-- `crates/calc/tests/origin_published_tsa.rs`: the numbers printed in the tutorials, from three public series.
+- `crates/calc/tests/it/origin_published_tsa.rs`: the numbers printed in the tutorials, from three public series.
   Reproduced: the decomposition (coefficients and measures), exponential growth, the moving average, simple smoothing (14
   digits) and nearly the ARIMA constants of double smoothing (0.68122 and 0; printed 0.68127 and 3.3e-4).
-- `crates/calc/tests/timeseries_reference.rs`: every option against numpy, scipy and statsmodels
+- `crates/calc/tests/it/timeseries_reference.rs`: every option against numpy, scipy and statsmodels
   (`tools/timeseries-ref.py`), other units and offsets, exact data, refusals.
 - The older reference tests of both tools pass unchanged, for the forms they were written for.
 - The logistic search was compared with a multi-start scipy `least_squares` on 246 noisy series of 300 to 5000 values
@@ -62,7 +62,7 @@ at its limit of 1, and the RMSE is 12.44 instead of 12.03. The multiplicative on
 - A step from 0.2 to 1.2, its mirror image and a noisy one match scipy (`timeseries_reference.rs`). The search once cut
   the exponent at 300 and so fitted a curve with a second level.
 - Exact seasonal data give indices and residuals of exactly 0 where they are 0.
-- Tests of the sheets and graphs in `crates/core/src/analysis/`, of the command line in `crates/cli/tests/analyze.rs`, and
+- Tests of the sheets and graphs in `crates/core/src/analysis/`, of the command line in `crates/cli/tests/it/analyze.rs`, and
   of the windows in `crates/app/src/app/ui_tests/time_series.rs`.
 
 ## Left

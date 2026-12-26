@@ -319,7 +319,7 @@ fn weighted_poly_at_zero(xs: &[f64], ys: &[f64], ws: &[f64], deg: usize) -> Opti
 ///    (by 1 for `k = 1`). The mean is kept. The Nyquist bin of an even `n` is dropped.
 /// 4. After the inverse transform the baseline is added back.
 fn fft_filter(x: &[f64], y: &[f64], npts: usize) -> Vec<f64> {
-    use rustfft::{FftPlanner, num_complex::Complex};
+    use argos_fft::num_complex::Complex;
     let n = y.len();
     if n < 2 {
         return y.to_vec();
@@ -336,8 +336,7 @@ fn fft_filter(x: &[f64], y: &[f64], npts: usize) -> Vec<f64> {
     let b = y[n - w..].iter().sum::<f64>() / w as f64;
     let base: Vec<f64> = x.iter().map(|&xi| a + (b - a) * (xi - x[0]) / range).collect();
     let mut buf: Vec<Complex<f64>> = y.iter().zip(&base).map(|(yi, bi)| Complex::new(yi - bi, 0.0)).collect();
-    let mut planner = FftPlanner::<f64>::new();
-    planner.plan_fft_forward(n).process(&mut buf);
+    argos_fft::forward(n).process(&mut buf);
     let mut spec = vec![Complex::new(0.0, 0.0); n];
     spec[0] = buf[0];
     for k in 1..=(n - 1) / 2 {
@@ -354,7 +353,7 @@ fn fft_filter(x: &[f64], y: &[f64], npts: usize) -> Vec<f64> {
         spec[k] = Complex::new(re, im);
         spec[n - k] = Complex::new(re, -im);
     }
-    planner.plan_fft_inverse(n).process(&mut spec);
+    argos_fft::inverse(n).process(&mut spec);
     spec.iter().zip(&base).map(|(s, bi)| s.re / n as f64 + bi).collect()
 }
 

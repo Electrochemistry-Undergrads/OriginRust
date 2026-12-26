@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Reference numbers for a small spread on a high level (T762): crates/calc/tests/rounding_limits.rs and
-crates/fit/tests/exact_data.rs.
+"""Reference numbers for a small spread on a high level (T762): crates/calc/tests/it/rounding_limits.rs and
+crates/fit/tests/it/exact_data.rs.
 
 The tests add 1e9 (or 1e12) to the numbers below, which changes none of these results in exact arithmetic. Synthetic data.
 Needs numpy, scipy and statsmodels:  python tools/rounding-ref.py

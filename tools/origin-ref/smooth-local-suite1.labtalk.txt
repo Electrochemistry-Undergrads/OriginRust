@@ -1,4 +1,4 @@
-// Reference run for smooth, methods lw (Lowess), le (Loess) and bm (Binomial). Output columns in order C.. ; see crates/calc/tests/origin_smooth_local.rs.
+// Reference run for smooth, methods lw (Lowess), le (Loess) and bm (Binomial). Output columns in order C.. ; see crates/calc/tests/it/origin_smooth_local.rs.
 newbook;
 col(A) = data(0, 10, 0.1);
 col(B) = sin(col(A)) + 0.3*cos(7*col(A)) + 0.05*col(A)^2;

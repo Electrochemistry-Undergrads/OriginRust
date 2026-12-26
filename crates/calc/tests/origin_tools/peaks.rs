@@ -1,6 +1,6 @@
 //! Peak finding (`pkfind`, method `max`) and the peak chain (`integ1` over the rows the chain chose).
 
-use crate::origin_common::*;
+use super::origin_common::*;
 use argos_calc::*;
 use serde_json::Value;
 use std::collections::BTreeMap;

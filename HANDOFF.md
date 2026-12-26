@@ -113,9 +113,9 @@ published formulas and worked examples and checked with independent maths. The l
 [task index](docs/tasks/README.md). T762 to T765 belong to `claude/admiring-keller-x39lkp`, T749 and T754 to T757 to
 `claude/admiring-cray-k6hgak`.
 
-State on 2026-12-26: 29 of the 45 are merged into the branch (T770 to T776, T778 to T791, T797, T799 to T802, T808, T809 and T811).
-T792, T804, T806, T807 and T810 are built and in review or fixes; T777, T793 to T796, T798, T803, T805 and T812 to T814 follow. The
-status of each is in the task index.
+State on 2026-12-26, with `main` of that day merged in: 31 of the 45 are merged into the branch (T770 to T776, T778 to T792,
+T797, T799 to T802, T806, T808, T809 and T811). T804, T807 and T810 are built and in their last checks; T777, T793 to T796,
+T798, T803, T805 and T812 to T814 follow, and the start values of the T780 functions. The status of each is in the task index.
 
 ## Comparisons with Origin, 2026-12-23 and 2026-12-24 (branch `origin-pool`)
 
@@ -272,9 +272,8 @@ the `check` job can fail on code that is clean here.
 shows (LESSONS.md). Do not add `cargo nextest run --workspace` or `cargo test -p argos-app`: that runs the same tests twice.
 To check that a test does not depend on others, run it alone.
 Integration tests are one program per crate, `crates/<crate>/tests/it/`; a new file there needs a `mod` line in `main.rs`.
-Use a distinct `CARGO_TARGET_DIR=target/wt-<worktree>` on C: (the NVMe drive); take the `workspace-test` lock for a
-full run. Never let two worktrees use one build folder: cargo compares only file times and can take the program of the
-other worktree for up to date.
+Take the `workspace-test` lock for a full run on the owner's computer. `tools/worktree.py` gives each task its own build folder; never let two
+worktrees use one: cargo compares only file times and can take the program of the other worktree for up to date.
 Check free space first. App changes also need a focused UI regression and a screenshot/export check;
 numeric changes need reference fixtures (Origin case files where possible).
 

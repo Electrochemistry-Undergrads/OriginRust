@@ -2067,7 +2067,8 @@ Argos (`argos_calc::iir`: `IirSpec`, `IirFilter`, `iir_filter`, `iir_order`, `so
   comment of a sheet ends with the inputs whose filter it holds ("of B, D"), and a sheet is taken over only for the
   same inputs, so that nothing that reads it goes on with the filter of another input. An input is still the same after
   its short name changed or went to another input: the comments of the filtered columns say what the inputs were called
-  at the earlier run (such a comment that the user changed counts as the input's name of today). When the X steps change
+  at the earlier run (such a comment that the user changed counts as the input's name of today). Two inputs that exchange their short
+  names are not told apart when the output goes to existing columns. When the X steps change
   which inputs share a filter, or the comment of the sheet is gone, the sheet goes and another is made; whatever read the old one
   reports a missing column when it runs again. A deleted sheet or column is made
   again; an unticked one goes. A window that runs again with another number of inputs adds new filtered columns, and

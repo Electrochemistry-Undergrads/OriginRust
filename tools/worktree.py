@@ -91,10 +91,24 @@ def worktrees(here: Path) -> list[Path]:
     return [Path(line[9:]) for line in git("worktree", "list", "--porcelain", cwd=here).splitlines() if line.startswith("worktree ")]
 
 
+def compiler(tree: Path) -> str:
+    """The line that tells one Rust compiler from another."""
+    done = subprocess.run(["rustc", "-vV"], cwd=tree, capture_output=True, text=True, encoding="utf-8")
+    found = re.search(r"commit-hash: \w+", done.stdout)
+    return found[0] if found else "unknown compiler"
+
+
+def made_by(folder: Path, rust: str) -> bool:
+    """Whether the last build in a build folder used this compiler; cargo takes no library of another one."""
+    note = folder / ".rustc_info.json"
+    return note.is_file() and rust in note.read_text(encoding="utf-8", errors="replace")
+
+
 def fill(tree: Path, trees: list[Path]) -> int:
     """Gives a checkout the compiled libraries of the build folder that has the most of them; returns how many."""
     places = [STORE, *(f for t in trees if t != tree for f in [t / "target", *(t / "target").glob("wt-*")])]
-    folders = [f for f in places if (f / "debug/build").is_dir()]
+    rust = compiler(tree)
+    folders = [f for f in places if (f / "debug/build").is_dir() and made_by(f, rust)]
     if not folders:
         return 0
     names = shared_libraries((tree / "Cargo.lock").read_text(encoding="utf-8"))
@@ -118,6 +132,8 @@ def compile_libraries(tree: Path, limit: float | None) -> int:
     """Compiles all libraries into the store. After `limit` seconds it stops; what is finished stays and counts."""
     end = time.monotonic() + limit if limit else None
     env = {k: v for k, v in os.environ.items() if not k.startswith("CARGO_PROFILE_")} | {"CARGO_TARGET_DIR": str(STORE)}
+    if STORE.is_dir() and not made_by(STORE, compiler(tree)):
+        shutil.rmtree(STORE)  # of an older Rust
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         without_code(tree, Path(folder))
         for command in (["check", "--workspace", "--all-targets"], ["test", "--workspace", "--no-run"]):
@@ -172,7 +188,7 @@ def main() -> int:
         print("The build folders are from an older cargo, whose libraries cannot be taken over: run `rustup update stable`. "
               "The first build here takes minutes.")
     elif not taken:
-        print("No build folder has any yet: the first build here takes minutes. "
+        print("No build folder has any for this version of Rust: the first build here takes minutes. "
               "To save that next time, run `python3 tools/worktree.py --libraries` once.")
     return 0
 

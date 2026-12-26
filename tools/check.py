@@ -221,8 +221,9 @@ def main() -> int:
         if not crates:
             print(f"FAIL no test has {args.name} in its path, and no crate changed")
             return 1
+        where = " ".join(c.removeprefix("argos-") for c in crates if c.startswith("argos-")) or "all crates"
         good = (checks.step("build tests", ["cargo", "test", *crates, "--no-run", json_errors], "compiler")
-            and checks.step("run tests", ["cargo", "test", *crates, "--no-fail-fast", *only], "tests", some=bool(only)))
+            and checks.step(f"run tests of {where}", ["cargo", "test", *crates, "--no-fail-fast", *only], "tests", some=bool(only)))
     if not good:
         print(f"full output: {checks.log}")
     return 0 if good else 1

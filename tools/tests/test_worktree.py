@@ -2,6 +2,7 @@ import importlib.util
 import os
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 SPEC = importlib.util.spec_from_file_location("worktree", Path(__file__).resolve().parents[1] / "worktree.py")
@@ -83,6 +84,22 @@ class Worktree(unittest.TestCase):
             code = {p.read_text(encoding="utf-8") for p in Path(folder, "crates").rglob("*.rs")}
             self.assertEqual(code, {"fn main() {}\n"})
             self.assertTrue(Path(folder, "third-party/clap_derive/src/lib.rs").stat().st_size > 100)
+
+    def test_libraries_of_another_rust_are_not_taken(self):
+        with tempfile.TemporaryDirectory() as folder:
+            tree, other, store = Path(folder, "new"), Path(folder, "other"), Path(folder, "store")
+            tree.mkdir()
+            (tree / "Cargo.lock").write_text(LOCK)
+            for place, rust in [(store, "commit-hash: 0123"), (other / "target", worktree.compiler(tree))]:
+                notes = place / "debug/build/serde/1/fingerprint"
+                notes.mkdir(parents=True)
+                (notes / "lib-serde").write_text(rust)
+                (notes / "lib-serde.json").write_text("{}")
+                (place / ".rustc_info.json").write_text(f'{{"stdout":"rustc 1\\\\n{rust}\\\\nhost: x"}}')
+            with mock.patch.object(worktree, "STORE", store):
+                self.assertEqual(worktree.fill(tree, [other, tree]), 1)
+            taken = tree / "target/debug/build/serde/1/fingerprint/lib-serde"
+            self.assertEqual(taken.read_text(), worktree.compiler(tree))
 
 
 if __name__ == "__main__":

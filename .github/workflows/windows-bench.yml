@@ -1,0 +1,51 @@
+# Temporary: times on Windows as a developer has it (incremental). Runs only when this file changes on the branch below; remove it before a merge.
+name: windows-bench
+on:
+  push:
+    branches: [claude/funny-euler-qava36]
+    paths: [.github/workflows/windows-bench.yml]
+permissions:
+  contents: read
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: 1
+defaults:
+  run:
+    shell: bash
+jobs:
+  edits:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: |
+          timed() { local n=$1 t=$(date +%s.%N); shift; "$@" > out.txt 2>&1 || { tail -20 out.txt; echo "FAILED $n"; return; }; echo "BENCH $n $(echo "$t $(date +%s.%N)" | awk '{printf "%.1f",$2-$1}') s"; }
+          cargo fetch --locked
+          timed app-from-nothing cargo build -p argos-app
+          timed check-from-nothing cargo check -p argos-app
+          for c in core ops app; do
+            f=crates/$c/src/lib.rs; [ $c = app ] && f=crates/app/src/main.rs
+            printf '\n#[doc(hidden)]\n#[allow(dead_code)]\npub fn measured_edit(a: u64) -> u64 {\n    a.rotate_left(7) ^ 0x5a5a\n}\n' >> $f
+            timed "edit-$c-check-crate" cargo check -p argos-$c
+            timed "edit-$c-build-app" cargo build -p argos-app
+            sed -i 's/0x5a5a/0x5a5b/' $f
+            timed "edit-$c-build-app-again" cargo build -p argos-app
+            timed "edit-$c-check-app" cargo check -p argos-app
+            git checkout -q -- $f
+          done
+          du -sm target
+  suite:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: |
+          t=$(date +%s); cargo test --workspace --no-run > build.txt 2>&1 || tail -40 build.txt; echo "BENCH build-all-tests $(($(date +%s)-t)) s, $(grep -c Executable build.txt) programs"
+          t=$(date +%s); cargo test --workspace --no-fail-fast > run.txt 2>&1; echo "BENCH run-all-tests exit $? $(($(date +%s)-t)) s"
+          grep -E '^test result' run.txt | awk '{p+=$4;f+=$6} END{print "BENCH passed "p", failed "f}'
+          grep -E '^test .*FAILED' run.txt | sort | uniq | head -60 | sed 's/^/BENCH /'
+          grep -E 'Running|Doc-tests|finished in' run.txt | paste - - | sed -E 's/.*(Running|Doc-tests) ([^(]*).*finished in ([0-9.]+)s/BENCH \3 \2/' | sort -k2 -rn | head -20
+          echo x >> README.md; touch crates/cli/src/main.rs; t=$(date +%s); cargo test -p argos-cli --no-run 2>&1 | tail -1; echo "BENCH link-all-cli-tests $(($(date +%s)-t)) s"
+          du -sm target

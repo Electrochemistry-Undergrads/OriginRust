@@ -1,0 +1,18 @@
+name: admin-trial
+on:
+  push:
+    branches: ["claude/**"]
+env: {CARGO_INCREMENTAL: 0, CARGO_TERM_COLOR: never}
+jobs:
+  trial:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test -p argos-mcp --no-fail-fast 2>&1 | Tee-Object p.txt | Out-Null; cargo test -p argos-app live --no-fail-fast 2>&1 | Tee-Object -Append p.txt | Out-Null; exit 0
+      - shell: bash
+        run: |
+          cargo test -p argos-mcp --no-fail-fast > b.txt 2>&1
+          for f in p b; do iconv -f utf-16 -t utf-8 $f.txt > $f.u 2>/dev/null || cp $f.txt $f.u; echo "BENCH $f $(grep -c '^test .*ok$' $f.u) ok, $(grep -c '^test .*FAILED' $f.u) failed"; grep -E '^test .*(FAILED|hands_what)|^error|panicked' -A3 $f.u | head -40 | sed 's/^/BENCH /'; done

@@ -1,0 +1,236 @@
+diff --git a/crates/mcp/src/analysis_tools.rs b/crates/mcp/src/analysis_tools.rs
+index 2caf5b7c..709c73fe 100644
+--- a/crates/mcp/src/analysis_tools.rs
++++ b/crates/mcp/src/analysis_tools.rs
+@@ -7,6 +7,7 @@ use argos_core::analysis::{self, BaselineSpec, InterpSpec, Tool};
+ use argos_ops::analyze::{Job, OperandSpec, parse_pair};
+ use argos_ops::args::WeightMethodArg;
+ use serde_json::{Map, Value, json};
++use std::sync::OnceLock;
+ 
+ /// One option of a tool, as `list_analysis_tools` shows it.
+ pub struct OptionDesc {
+@@ -404,6 +405,7 @@ pub fn bridge_filter() -> Filter {
+ }
+ 
+ /// A tool of `argos analyze` that has no hand-mapped version: its options come from clap.
++#[derive(Clone)]
+ pub struct Bridged {
+     /// The name `analyze` takes: the command-line name with `_` for `-`.
+     pub name: String,
+@@ -419,8 +421,14 @@ fn hand_name_of(registry: &[ToolDesc], snake: &str) -> Option<&'static str> {
+     registry.iter().find(|t| t.name == snake).map(|t| t.name)
+ }
+ 
+-/// Every subcommand of `argos analyze` that is not hand-mapped, in the command line's order.
+-pub fn bridged() -> Vec<Bridged> {
++/// Every subcommand of `argos analyze` that is not hand-mapped, in the command line's order. Built
++/// once per process: each call of a tool needs the list, and the schemas come from clap.
++pub fn bridged() -> &'static [Bridged] {
++    static BRIDGED: OnceLock<Vec<Bridged>> = OnceLock::new();
++    BRIDGED.get_or_init(build_bridged)
++}
++
++fn build_bridged() -> Vec<Bridged> {
+     let reg = registry();
+     let analyze = bridge::subcommand(&["analyze"]).expect("the analyze command exists");
+     let filter = bridge_filter();
+@@ -429,8 +437,7 @@ pub fn bridged() -> Vec<Bridged> {
+         .filter(|c| c.get_name() != "help")
+         .filter(|c| hand_name_of(&reg, &c.get_name().replace('-', "_")).is_none())
+         .map(|c| {
+-            let cmd = bridge::subcommand(&["analyze", c.get_name()]).expect("listed above");
+-            let schema = bridge::schema(&cmd, &filter);
++            let schema = bridge::schema(c, &filter);
+             let about = c.get_about().map(|a| bridge::tool_text(&a.to_string())).unwrap_or_default();
+             let summary = about.split_once(". ").map_or(about.as_str(), |(a, _)| a).trim_end_matches('.').to_string();
+             let second_column =
+@@ -461,9 +468,9 @@ pub fn resolve(name: &str) -> Result<Which> {
+     if let Some(h) = hand_name_of(&reg, &snake) {
+         return Ok(Which::Hand(h));
+     }
+-    let mut all = bridged();
+-    if let Some(i) = all.iter().position(|b| b.name == snake) {
+-        return Ok(Which::Bridged(all.swap_remove(i)));
++    let all = bridged();
++    if let Some(b) = all.iter().find(|b| b.name == snake) {
++        return Ok(Which::Bridged(b.clone()));
+     }
+     let mut names: Vec<String> = reg.iter().map(|t| t.name.to_string()).collect();
+     names.extend(all.iter().map(|b| b.name.clone()));
+@@ -520,7 +527,7 @@ pub fn describe() -> Value {
+             json!({"name": t.name, "summary": t.summary, "options": options, "second_column": t.second_column})
+         })
+         .collect();
+-    tools.extend(bridged().into_iter().map(|b| {
++    tools.extend(bridged().iter().map(|b| {
+         json!({
+             "name": b.name, "summary": b.summary, "options": bridged_options(&b.schema),
+             "second_column": b.second_column, "bridged": true, "input_schema": b.schema,
+diff --git a/crates/mcp/src/bridge.rs b/crates/mcp/src/bridge.rs
+index 313c2331..8f113fcf 100644
+--- a/crates/mcp/src/bridge.rs
++++ b/crates/mcp/src/bridge.rs
+@@ -10,6 +10,7 @@ use serde_json::{Map, Value, json};
+ use std::any::TypeId;
+ use std::collections::HashSet;
+ use std::path::PathBuf;
++use std::sync::OnceLock;
+ 
+ /// The largest value of an integer option (points, window, order, bins): a bound against a request
+ /// that would allocate without limit.
+@@ -48,13 +49,27 @@ pub fn ids_of<A: clap::Args>() -> Vec<String> {
+     A::augment_args(Command::new("x")).get_arguments().map(|a| a.get_id().to_string()).collect()
+ }
+ 
++/// The `argos` command line, built once: building it takes milliseconds, and a tool call needs it
++/// several times.
++fn cli() -> &'static Command {
++    static CLI: OnceLock<Command> = OnceLock::new();
++    CLI.get_or_init(Cli::command)
++}
++
++/// The command line as the parsers use it: a JSON array element is one value, even with a comma.
++/// Clap consumes the command, so the parsers clone this one.
++fn parsing_cli() -> &'static Command {
++    static PARSING: OnceLock<Command> = OnceLock::new();
++    PARSING.get_or_init(|| without_delimiters(Cli::command()))
++}
++
+ /// The subcommand at `path` (for example `["analyze", "integrate"]`) of the `argos` command line.
+ pub fn subcommand(path: &[&str]) -> Result<Command> {
+-    let mut cmd = Cli::command();
++    let mut cmd = cli();
+     for name in path {
+-        cmd = cmd.find_subcommand(name).cloned().ok_or_else(|| anyhow!("there is no command '{}'", path.join(" ")))?;
++        cmd = cmd.find_subcommand(name).ok_or_else(|| anyhow!("there is no command '{}'", path.join(" ")))?;
+     }
+-    Ok(cmd)
++    Ok(cmd.clone())
+ }
+ 
+ fn is_type<T: 'static>(arg: &Arg) -> bool {
+@@ -374,8 +389,7 @@ pub fn parse_session(
+         argv.push("--output=@session.png".to_string());
+     }
+     argv.extend(to_argv(&cmd, &session_filter(command), options, resolve)?);
+-    let matches =
+-        without_delimiters(Cli::command()).try_get_matches_from(argv).map_err(|e| anyhow!("{}", clap_message(&e)))?;
++    let matches = parsing_cli().clone().try_get_matches_from(argv).map_err(|e| anyhow!("{}", clap_message(&e)))?;
+     Cli::from_arg_matches(&matches).map_err(|e| anyhow!("{}", clap_message(&e)))
+ }
+ 
+@@ -436,8 +450,7 @@ pub fn parse(
+     }
+     argv.extend(selection.argv());
+     argv.extend(to_argv(&cmd, filter, options, resolve)?);
+-    let matches =
+-        without_delimiters(Cli::command()).try_get_matches_from(argv).map_err(|e| anyhow!("{}", clap_message(&e)))?;
++    let matches = parsing_cli().clone().try_get_matches_from(argv).map_err(|e| anyhow!("{}", clap_message(&e)))?;
+     Cli::from_arg_matches(&matches).map_err(|e| anyhow!("{}", clap_message(&e)))
+ }
+ 
+diff --git a/crates/mcp/src/exec.rs b/crates/mcp/src/exec.rs
+index 1076b321..d7895eae 100644
+--- a/crates/mcp/src/exec.rs
++++ b/crates/mcp/src/exec.rs
+@@ -134,7 +134,7 @@ fn run_with(
+     args: &Value,
+     call: impl FnOnce(&mut Ctx, &str, &Value) -> Res,
+ ) -> Res {
+-    let Some(def) = schemas::defs().into_iter().find(|d| d.name == name) else {
++    let Some(def) = schemas::defs().iter().find(|d| d.name == name) else {
+         return Err(ToolError::new(format!("unknown tool: {name}")));
+     };
+     if policy.attached && def.headless_only {
+diff --git a/crates/mcp/src/link/host.rs b/crates/mcp/src/link/host.rs
+index de4a5b5d..c9eb167e 100644
+--- a/crates/mcp/src/link/host.rs
++++ b/crates/mcp/src/link/host.rs
+@@ -865,7 +865,7 @@ mod tests {
+     #[test]
+     fn the_tools_answered_by_the_reader_thread_read_no_project() {
+         for name in ["list_analysis_tools", "list_fit_models", "list_simulate_functions"] {
+-            let def = schemas::defs().into_iter().find(|d| d.name == name).unwrap();
++            let def = schemas::defs().iter().find(|d| d.name == name).unwrap();
+             assert!(def.read_only && !def.mutates && is_pure(name), "{name}");
+         }
+         assert!(!is_pure("list_contents") && !is_pure("export_data"));
+diff --git a/crates/mcp/src/prompts.rs b/crates/mcp/src/prompts.rs
+index 3858f7a7..b638fc95 100644
+--- a/crates/mcp/src/prompts.rs
++++ b/crates/mcp/src/prompts.rs
+@@ -174,7 +174,7 @@ mod tests {
+         assert!(text.contains("\"end_point_baseline\": true"));
+         // The call the prompt shows is accepted by the tool's schema.
+         let call = json!({"tool": "integrate", "columns": ["Current, mA"], "x_range": "-0.5:0.1", "options": {"end_point_baseline": true}});
+-        let def = crate::schemas::defs().into_iter().find(|d| d.name == "analyze").unwrap();
++        let def = crate::schemas::defs().iter().find(|d| d.name == "analyze").unwrap();
+         for key in call.as_object().unwrap().keys() {
+             assert!(def.schema["properties"].get(key).is_some(), "{key}");
+         }
+diff --git a/crates/mcp/src/proxy.rs b/crates/mcp/src/proxy.rs
+index 43c57260..69f008dc 100644
+--- a/crates/mcp/src/proxy.rs
++++ b/crates/mcp/src/proxy.rs
+@@ -404,7 +404,7 @@ impl Proxy<'_> {
+                 return Some(Err(RpcError::new(INVALID_PARAMS, "invalid params: \"arguments\" must be an object")));
+             }
+         };
+-        let Some(def) = schemas::defs().into_iter().find(|d| d.name == name) else {
++        let Some(def) = schemas::defs().iter().find(|d| d.name == name) else {
+             return Some(Err(RpcError::new(INVALID_PARAMS, format!("unknown tool: {name}"))));
+         };
+         if def.headless_only {
+diff --git a/crates/mcp/src/schemas.rs b/crates/mcp/src/schemas.rs
+index d0195096..0b2ddd15 100644
+--- a/crates/mcp/src/schemas.rs
++++ b/crates/mcp/src/schemas.rs
+@@ -159,7 +159,13 @@ fn style_schema() -> Value {
+     )
+ }
+ 
+-pub fn defs() -> Vec<Def> {
++/// Every tool, built once per process: the callers look tools up on each call.
++pub fn defs() -> &'static [Def] {
++    static DEFS: std::sync::OnceLock<Vec<Def>> = std::sync::OnceLock::new();
++    DEFS.get_or_init(build_defs)
++}
++
++fn build_defs() -> Vec<Def> {
+     let n = |d: &str| t("number", d);
+     let s = |d: &str| t("string", d);
+     let b = |d: &str| t("boolean", d);
+diff --git a/crates/mcp/src/tools.rs b/crates/mcp/src/tools.rs
+index 1a7545b9..f214928b 100644
+--- a/crates/mcp/src/tools.rs
++++ b/crates/mcp/src/tools.rs
+@@ -147,8 +147,8 @@ fn args<T: DeserializeOwned>(v: &Value) -> Result<T, ToolError> {
+ 
+ pub fn list() -> Vec<Value> {
+     schemas::defs()
+-        .into_iter()
+-        .map(|d: Def| {
++        .iter()
++        .map(|d: &Def| {
+             json!({
+                 "name": d.name,
+                 "description": d.description,
+@@ -161,7 +161,7 @@ pub fn list() -> Vec<Value> {
+ 
+ /// The tools a client of the desktop app sees: those that are not `headless_only`.
+ pub fn list_attached() -> Vec<Value> {
+-    let hidden: Vec<&str> = schemas::defs().into_iter().filter(|d| d.headless_only).map(|d| d.name).collect();
++    let hidden: Vec<&str> = schemas::defs().iter().filter(|d| d.headless_only).map(|d| d.name).collect();
+     list().into_iter().filter(|t| !t["name"].as_str().is_some_and(|n| hidden.contains(&n))).collect()
+ }
+ 
+@@ -2233,7 +2233,7 @@ mod tests {
+             schemas::check(&d.schema, &d.example, d.name).unwrap_or_else(|e| panic!("{e}"));
+         }
+         // The check itself rejects what it should.
+-        let d = schemas::defs().into_iter().find(|d| d.name == "set_column_values").unwrap();
++        let d = schemas::defs().iter().find(|d| d.name == "set_column_values").unwrap();
+         assert!(schemas::check(&d.schema, &json!({"column": "A"}), "x").is_err());
+         assert!(schemas::check(&d.schema, &json!({"column": "A", "formula": "1", "oops": 1}), "x").is_err());
+         assert!(schemas::check(&d.schema, &json!({"column": 1, "formula": "1"}), "x").is_err());

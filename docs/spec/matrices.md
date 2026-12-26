@@ -356,7 +356,9 @@ when something is left out, such as those labels.
   stay at the edges. A column starts 72 points wide; dragging the line at its right sizes it (30 at
   least), and a double click on that line fits it to its number and the cells in view. Sized widths are
   kept per sheet while the window is open and are not saved. A cell being edited keeps the text and the
-  keyboard when it is scrolled out of view; typing brings the cell into view, clear of the numbers. A
+  keyboard when it is scrolled out of view; typing brings the cell into view, clear of the numbers, and of a
+  cell wider than the window its right end, where the text is (T825). The last row and column scroll clear
+  of the scroll bars, which lie over the content (T825). A
   matrix being edited is closed with its project, and another project's window starts at its first cell.
 - In a sheet of millions of rows or columns the scroll position is an `f32` and is rounded (at 4,000,000
   rows to 8 points), so a small turn of the wheel may move by more or not at all; the rows and columns
@@ -735,7 +737,7 @@ Origin's `wexpand2m`: a matrix that was stored in a text file with fewer columns
 - The long name of the new book is the workbook's, as for Direct. Origin leaves it empty.
 
 **Direct and filters** (measured 2026-12-24 in ten sheets): Origin's `w2m` also skips the rows that a filter hides, and so
-does Argos (tests in `crates/core/tests/matrix_expand.rs`).
+does Argos (tests in `crates/core/tests/it/matrix_expand.rs`).
 
 - Coordinates that are counted run from 1 to the number of the last row shown: rows 2 and 4 of 5 give Y from 1 to 4.
 - Coordinates read from the first column are those of the rows shown, and must be evenly spaced among themselves.

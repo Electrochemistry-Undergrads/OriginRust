@@ -9,7 +9,7 @@
 //! tests of `b = 0` use the chi-square distribution on as many degrees of freedom as covariates. The baseline
 //! cumulative hazard is Breslow's `H0(t) = sum over failure times <= t of d / sum_{risk set} exp(x'b)`, and the survival
 //! at the covariate means is `exp(-H0(t) exp(mean x'b))`. Checked against an independent numpy/scipy fit in
-//! `crates/calc/tests/cox_reference.rs` (made by `tools/cox-ref.py`).
+//! `crates/calc/tests/it/cox_reference.rs` (made by `tools/cox-ref.py`).
 //!
 //! **Efron's ties** (T445): at a time with `d` tied failures `D` the risk-set sum `S` is replaced, for `l = 0..d-1`, by
 //! `S - (l/d) sum_{j in D} exp(x_j'b)` (and likewise in the gradient and information sums), so the tied failures leave

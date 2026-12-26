@@ -509,3 +509,71 @@ fn clicking_a_frozen_cell_while_scrolled_selects_it_and_not_the_cell_under_it() 
     assert_eq!(cells(&h), Sel::Columns);
     assert_eq!(book_ui(&h).selected, vec![column_id(&h, "B")]);
 }
+
+/// Only the columns in the window are laid out; the others are when they are scrolled to.
+#[test]
+fn columns_outside_the_window_are_drawn_when_they_are_scrolled_to() {
+    let mut h = start_wide("fp-columns");
+    let drawn = |h: &Harness<'static, ArgosApp>, r: usize| -> Vec<usize> {
+        (0..30).filter(|c| rect_opt(h, &cell_text(r, *c)).is_some()).collect()
+    };
+    // The numbers of a row are equally long, so the distance of two of them is the width of a column.
+    let left = |h: &Harness<'static, ArgosApp>, c: usize| rect_of(h, &cell_text(4, c)).min.x;
+    let width = left(&h, 2) - left(&h, 1);
+    assert_eq!(left(&h, 1) - left(&h, 0), width);
+    let at = rect_of(&h, &cell_text(4, 2)).center();
+    let start = drawn(&h, 4);
+    assert!(start[0] == 0 && start.len() < 15, "{start:?}");
+    // The last scroll goes to the end.
+    for lines in [0.6, 1.3, 200.0] {
+        wheel(&mut h, at, lines, 0.0);
+        let (columns, offset) = (drawn(&h, 4), offsets(&h).0);
+        // The column that the row numbers cut is drawn, and few of those left of it: up to two are under the row
+        // numbers, and the text of one more could run on.
+        let cut = (offset / width) as usize;
+        assert!(columns[0] <= cut && columns[0] + 3 >= cut, "{columns:?} at {offset}, {width} wide");
+        assert_eq!(columns, (columns[0]..columns[0] + columns.len()).collect::<Vec<_>>(), "no gap");
+        for r in 0..8 {
+            assert_eq!(drawn(&h, r), columns, "row {r}");
+        }
+    }
+    let end = drawn(&h, 4);
+    assert!(end.last() == Some(&29) && end.len() < 15, "{end:?}");
+    // So wide is the window at least; at the start it was full too.
+    let window = 30.0 * width - offsets(&h).0;
+    assert!(*start.last().unwrap() as f32 + 1.0 >= window / width, "{start:?} in a window of {window}, {width} wide");
+    click_text(&mut h, &cell_text(4, 28));
+    assert_eq!(cells(&h), Sel::Cells { anchor: (28, 4), end: (28, 4) });
+}
+
+/// Text runs on over empty cells, also from a column that is scrolled out of the window, in frozen rows as in others.
+#[test]
+fn text_runs_on_into_the_window_from_a_column_left_of_it() {
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-fp-runs-on-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("wide.csv");
+    let (long, cut) = ("runs on ".repeat(30), "is cut off ".repeat(30));
+    let (long, cut) = (long.trim(), cut.trim());
+    let empty = |n: usize| ",".repeat(n);
+    let head = (0..30).map(|c| format!("c{c}")).collect::<Vec<_>>().join(",");
+    std::fs::write(&path, format!("{head}\n{long}{}\n{cut},near{}\nx{}9\n", empty(29), empty(28), empty(29))).unwrap();
+    for freeze in [false, true] {
+        let mut h = start(vec![path.clone()]);
+        show_window(&mut h, "Book1 - wide.csv");
+        if freeze {
+            click_text(&mut h, "x");
+            freeze_shortcut(&mut h);
+            // The line of names is a row of its own, as the first values are texts.
+            assert_eq!(frozen(&h), Frozen { rows: 3, columns: 0 });
+        }
+        let shown = |h: &Harness<'static, ArgosApp>, text: &str| rect_opt(h, text).is_some();
+        assert!(shown(&h, long) && shown(&h, cut) && shown(&h, "near") && shown(&h, "x"));
+        let at = rect_of(&h, "near").center();
+        wheel(&mut h, at, 3.0, 0.0);
+        assert!(offsets(&h).0 > 170.0, "the columns A and B are out of the window: {:?}", offsets(&h));
+        assert!(shown(&h, long), "the text reaches into the window, frozen rows: {freeze}");
+        // Which cell ends the text is not known yet when the frozen rows are drawn: they draw all texts to the left.
+        assert!(freeze || !shown(&h, cut), "the cell right of it ends this text");
+    }
+}

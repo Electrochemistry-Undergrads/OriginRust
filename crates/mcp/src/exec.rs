@@ -134,7 +134,7 @@ fn run_with(
     args: &Value,
     call: impl FnOnce(&mut Ctx, &str, &Value) -> Res,
 ) -> Res {
-    let Some(def) = schemas::defs().into_iter().find(|d| d.name == name) else {
+    let Some(def) = schemas::defs().iter().find(|d| d.name == name) else {
         return Err(ToolError::new(format!("unknown tool: {name}")));
     };
     if policy.attached && def.headless_only {

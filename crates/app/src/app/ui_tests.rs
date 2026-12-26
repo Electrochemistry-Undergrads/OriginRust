@@ -34,6 +34,7 @@ mod descriptive_statistics;
 mod distribution_look;
 mod duplicate_entries;
 mod excel;
+mod excel_formats;
 mod export_themes;
 #[cfg(target_os = "linux")]
 mod file_dialog;

@@ -32,7 +32,7 @@
 //!   `Ppk` by Bissell's normal approximation, `Ppk -+ z(1 - a/2) sqrt(1 / 9n + Ppk^2 / 2(n - 1))`.
 //!
 //! Either specification limit may be missing; the indices that need it are then NaN. Checked against scipy in
-//! `crates/calc/tests/capability_reference.rs` (made by `tools/capability-ref.py`).
+//! `crates/calc/tests/it/capability_reference.rs` (made by `tools/capability-ref.py`).
 
 use crate::distfit::{Family, cdf, estimate, quantile, sf};
 use crate::qc;

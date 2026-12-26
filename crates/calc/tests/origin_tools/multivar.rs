@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use argos_calc::{KmeansOptions, PcaOptions, RankTest, kaplan_meier, kmeans, pca, rank_test};
 use serde_json::Value;
 
-use crate::origin_common::*;
+use super::origin_common::*;
 
 pub fn run(tool: &str, book: &Book, args: &Value) -> Option<Result<Outputs, String>> {
     Some(match tool {

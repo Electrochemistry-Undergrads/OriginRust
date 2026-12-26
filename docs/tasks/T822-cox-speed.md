@@ -42,10 +42,10 @@ redundant but for the rounding of their stored values were fitted with meaningle
 
 ## Tests
 
-- `crates/calc/tests/cox_large.rs`: 100,000 rows in one stratum and in 50,000 within two minutes each; survival,
+- `crates/calc/tests/it/cox_large.rs`: 100,000 rows in one stratum and in 50,000 within two minutes each; survival,
   residuals and the Kaplan-Meier estimate of 300 rows against every risk set summed anew.
 - `crates/calc/src/cox.rs`: a covariate typed again with an offset is refused beside a third one, also when the strata
   shift it.
-- `crates/calc/tests/cox_large.rs`: start and end times in Unix seconds beside age are fitted and agree with start and
+- `crates/calc/tests/it/cox_large.rs`: start and end times in Unix seconds beside age are fitted and agree with start and
   duration (1,000 and 100,000 rows); a shared placeholder value in two covariates of one row is fitted.
 - `crates/core/src/worksheet.rs`: the next free short name among other names and up to three letters.

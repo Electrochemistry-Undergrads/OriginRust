@@ -1,0 +1,19 @@
+#!/bin/bash
+# job.sh <unique-name> <dir> <command string>: queue a command; ONE job runs at a time on this machine. Returns at once.
+# Use wait.sh <name>. Old and new builds: 'cd OLD && cargo ...' and 'cd NEW && cargo ...' in one command are safe, the
+# crates are compiled again after each change of folder. Copy a built program elsewhere before you change the folder.
+S=$S; n=$1; d=$2; shift 2
+[ -e $S/jobs/$n.log ] && { echo "job name $n is taken"; exit 1; }
+echo "queued" > $S/jobs/$n.state; : > $S/jobs/$n.log
+CMD="$*" N=$n D=$d S=$S setsid nohup bash -c '
+exec 9>$S/build.lock; flock 9
+# nothing of an earlier, stopped job may still run
+for i in $(seq 300); do pgrep -x "rustc|cargo" >/dev/null || pgrep -f "^$S/(bin-|tgt-)" >/dev/null || break; sleep 2; done
+echo running > $S/jobs/$N.state
+[ $(df --output=avail -BG / | tail -1 | tr -dc 0-9) -lt 12 ] && bash $S/trim.sh; cd "$D"
+export PATH=$S/shim:$PATH CARGO_INCREMENTAL=${CARGO_INCREMENTAL:-0} CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$S/tgt-base} CARGO_PROFILE_DEV_DEBUG=${CARGO_PROFILE_DEV_DEBUG:-0} CARGO_TERM_COLOR=never
+echo "[load at start: $(cat /proc/loadavg)]" >> $S/jobs/$N.log
+t=$(date +%s.%N); timeout 5400 bash -c "$CMD" >> $S/jobs/$N.log 2>&1 9>&-; rc=$?
+echo "[load at end: $(cat /proc/loadavg)]" >> $S/jobs/$N.log
+printf "finished rc=%d seconds=%.1f\n" $rc $(echo "$(date +%s.%N)-$t"|bc) > $S/jobs/$N.state' >/dev/null 2>&1 </dev/null &
+echo "queued $n"

@@ -1,9 +1,8 @@
 # Handoff
 
 Updated 2026-12-24.
-Start here, then read [the prioritized plan](docs/tasks/PLAN.md),
-[the task workflow/index](docs/tasks/README.md), and **one** task brief. Open only the spec sections
-that brief names.
+**Agents start with [AGENTS.md](AGENTS.md)**, one page. This file keeps the decisions and the history: search it for your subject
+instead of reading it whole.
 
 Read the rules and last 60 messages in the local agent board,
 `re-workspace/scratch/peer-notes.md`, before choosing work. It is the sole claims ledger;
@@ -42,7 +41,7 @@ GitHub: renumber them if the board already used them.
 - **Button colours (T745):** the owner chose "Clear Sight". In new windows write `ui.push_button("OK")` or
   `push(Button::new(..))` from `crates/app/src/buttons.rs`, not `ui.button`; in menus `ui.button` stays right.
 - **Maths check without Origin (T748):** tools never measured in Origin were compared with scipy, statsmodels, mpmath and
-  NIST values, and the defects found were fixed. The tests are `crates/*/tests/independent_*.rs`. "Not measured" in a spec
+  NIST values, and the defects found were fixed. The tests are `crates/*/tests/it/independent_*.rs`. "Not measured" in a spec
   still means not compared with Origin: its conventions, windows and defaults stay open. See the
   [brief](docs/tasks/T748-independent-maths-check.md). The problems it left open are fixed
   (T758 to T761), and so are the automatic starting values (T749). Stability studies now count dates in days from each
@@ -79,7 +78,7 @@ Merged into `main` on the owner's word. It had no access to the board or to Orig
 ## Cloud session of 2026-12-22 (third session, branch `claude/admiring-cray-k6hgak`)
 
 Unfinished items of the greyed menus. Merged into `main` on the owner's word (2026-12-22 and 2026-12-24): T750 to T756, T747,
-T818, T820 and the Apply Formats part of T72; T757 was examined and not built. T819 (row height with the mouse) and T816 (View > Actively Update Plots, project field `plots_wait`), both 2026-12-25, are done too. T824: the matrix window lays out only visible cells, and opening another project closes its windows; a new dialog field of the app must be added to `reset_views` and `dialog_open`, or to the lists in the test `every_window_of_the_app_is_closed_with_the_project`. T749: automatic starting values are chosen after trial fits (`crates/fit/src/choose.rs`), so they suit any unit and offset; fits with every value typed keep Origin's iteration. T823: layout pages take pictures from files, tables, Paste and Paste Link, picture holders and Copy Page. T816, T819, T824 and T749 are in `main` since 2026-12-25 (full run 7087 passed, 0 failed). T822: Cox regression takes one pass over the sorted cases. In work: T821, T825 to T830 (T827 to T829 are issues 8, 7 and 2, 3, 6 of [docs/perf](docs/perf/README.md)). The session
+T818, T820 and the Apply Formats part of T72; T757 was examined and not built. T819 (row height with the mouse) and T816 (View > Actively Update Plots, project field `plots_wait`), both 2026-12-25, are done too. T824: the matrix window lays out only visible cells, and opening another project closes its windows; a new dialog field of the app must be added to `reset_views` and `dialog_open`, or to the lists in the test `every_window_of_the_app_is_closed_with_the_project`. T749: automatic starting values are chosen after trial fits (`crates/fit/src/choose.rs`), so they suit any unit and offset; fits with every value typed keep Origin's iteration. T823: layout pages take pictures from files, tables, Paste and Paste Link, picture holders and Copy Page. T816, T819, T824, T749, T822, T823, T825 and T826 are in `main` (full run of 2026-12-26: 7154 passed, 0 failed). T822: Cox regression takes one pass over the sorted cases. T826: Excel files bring their cell formats (`crates/io/src/excel/styles.rs`; `FormatRange::imported` marks the file's records for Re-Import); open: measure which formats Origin takes over. T825: small faults of Text & Numeric cells, cell editors out of view and matrix windows; open: show Origin an `.opj` with a formatted Text & Numeric column, and the Results Log is saved in no project file. Paused by the owner on 2026-12-26, with their branches saved in [docs/tasks/unfinished](docs/tasks/unfinished/README.md): T821, T827, T830 and T831 (T827 and T831 are issues 8 and 13 of [docs/perf](docs/perf/README.md)); the other issues of that list, T828 and T829 among them, are in work on `claude/funny-euler-qava36`. The automatic checks (CI) use the newest Rust release: lint with that one before a push to `main` (`cargo +<version> clippy`), an older one misses its new lints. The session
 had no access to the board or to Origin, so everything below follows Origin's public documentation and is
 **not measured**. The numbers T750 to T757 were free on GitHub: renumber them if
 the board already used them.
@@ -116,7 +115,7 @@ their status. What is left is one list: [open points](docs/tasks/origin-comparis
   scripts use it by themselves, so runs no longer wait for one Origin to start. `stop` it when you are done. Windows of Origin
   are still driven one at a time (`origin-dialog.ps1`, screen lock).
 - **Numbers:** peaks, curve fits (iterations, X errors), statistics, expression functions, matrices and plot numbers are case
-  files; `cargo nextest run --test origin_cases` replays all of them without Origin.
+  files; `cargo nextest run --test it origin_cases` replays all of them without Origin.
 - **Windows and menus compared:** Paste Format To, Merge Graph Windows, Format Cells, the Format toolbar, corner menu with Filter
   row, Re-Import, filter windows, layout page, printing, color scale, export of worksheets and graphs, Find in Project, NLFit iterations.
 - **Printed worksheets** look as in Origin: label rows and cells only, 9 pt, own margins and always portrait unless set.
@@ -137,7 +136,7 @@ their status. What is left is one list: [open points](docs/tasks/origin-comparis
 - **Origin comparison harness:** comparisons with Origin are data-driven case files in
   `tools/origin-ref/cases/`, one generator/parser (`origin_cases.py`), one command
   (`origin-cases.ps1`, `-NoOrigin` replays the stored fixtures) and one test per crate
-  (`crates/calc/tests/origin_cases.rs`, tool tables per area in `origin_tools/`). See
+  (`crates/calc/tests/it/origin_cases.rs`, tool tables per area in `origin_tools/`). See
   [tools/origin-ref/README.md](tools/origin-ref/README.md). New Origin measurements of numbers should be
   case entries there, not new one-off test files.
 - **Fitting functions keep 0^0 = 1** (measured: `nlf_Weibull3` at w2 = 1 gives exp(-x)), while a
@@ -216,7 +215,7 @@ or stacked bars/areas.
 - **No co-author line:** never add `Co-Authored-By: Claude ...` or "Generated with Claude Code" to
   commits or PRs; say so in every subagent prompt.
 - **Committed text** says "Origin", not a version name, and names no personal accounts.
-- **Repository:** https://github.com/Electrochemistry-Undergrads/OriginRust (private). Nothing on the
+- **Repository:** https://github.com/Electrochemistry-Undergrads/OriginRust (public, open source). Nothing on the
   owner's personal account.
 - **Several sessions share this repo on one computer.** Inspect branches, worktrees, claims and the
   last 60 lines of the board before choosing work. Merge to local `main` one branch at a time, holding
@@ -246,23 +245,25 @@ any, and do not delete it without asking the owner.
 
 ## Verification and completion
 
-For implementation work, run from the task worktree:
+One command runs the checks. It finds out what you changed, prints a line for each step and only the errors, and puts the
+full output into `check.log` in the build folder. Do not run the same checks by hand as well, and do not read whole logs.
 
 ```sh
-cargo fmt --all -- --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo nextest run --workspace --no-fail-fast
-cargo test --workspace --doc
-cargo test -p argos-app
-python3 tools/greyed-count.py --check
+python3 tools/check.py              # after each edit: formats the code, and `cargo check` of the crates you changed
+python3 tools/check.py test NAME    # the tests with NAME in their path, in those crates; without NAME all of them
+python3 tools/check.py all          # once, from the task worktree, after merging `main` and before the merge
 ```
 
 GitHub uses the newest stable Rust, whose Clippy knows more rules than an older one: run `rustup update stable` first, or
 the `check` job can fail on code that is clean here.
 
-`cargo test -p argos-app` is how CI runs the UI tests: all in one process, where shared state shows (LESSONS.md).
-Use a distinct `CARGO_TARGET_DIR=target/wt-<worktree>` on C: (the NVMe drive). While working, run only
-the crate you changed (`cargo nextest run -p <crate>`); take the `workspace-test` lock for a full run.
+`all` runs format, Clippy, `cargo test --workspace` and the checks of the lists. That runs the doc tests too, and the UI tests as CI does: all in one process, where shared state
+shows (LESSONS.md). Do not add `cargo nextest run --workspace` or `cargo test -p argos-app`: that runs the same tests twice.
+To check that a test does not depend on others, run it alone.
+Integration tests are one program per crate, `crates/<crate>/tests/it/`; a new file there needs a `mod` line in `main.rs`.
+Use a distinct `CARGO_TARGET_DIR=target/wt-<worktree>` on C: (the NVMe drive); take the `workspace-test` lock for a
+full run. Never let two worktrees use one build folder: cargo compares only file times and can take the program of the
+other worktree for up to date.
 Check free space first. App changes also need a focused UI regression and a screenshot/export check;
 numeric changes need reference fixtures (Origin case files where possible).
 

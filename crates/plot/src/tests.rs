@@ -1617,6 +1617,23 @@ fn a_date_column_as_x_gives_date_tick_labels() {
     assert!(all.iter().any(|t| t == "14:00"), "{all:?}");
 }
 
+#[test]
+fn a_custom_date_column_as_x_gives_its_own_date_labels() {
+    use argos_core::datetime::date_value;
+    use argos_core::format::{FormatCode, NumberFormat};
+    let d0 = date_value(2026, 11, 1).unwrap();
+    // Twenty days, one point a day.
+    let x: Vec<f64> = (0..20).map(|i| d0 + f64::from(i)).collect();
+    let y: Vec<f64> = (0..20).map(f64::from).collect();
+    let (mut p, g) = project(Template::Line, x, vec![y]);
+    let xid = p.graph(g).unwrap().layers[0].plots[0].x.unwrap();
+    p.column_mut(xid).unwrap().format = NumberFormat::Custom(FormatCode::new("Dyyyy-MM-dd").unwrap());
+    let all = texts(&doc(&svg_of(&p, g)));
+    // The labels are the column's own format, not the default date pattern.
+    assert!(all.iter().any(|t| t == "2026-11-06"), "{all:?}");
+    assert!(all.iter().all(|t| !t.contains('/')), "the default pattern is shown: {all:?}");
+}
+
 // ----- text tick labels and column charts (graphing spec section 14) --------
 
 /// A workbook "icp" with a text X column "Sample" holding `names`, and one plot per Y column in

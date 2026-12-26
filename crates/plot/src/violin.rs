@@ -434,11 +434,24 @@ pub(crate) fn draw_split_legend(
     f: Rect,
     m: &dyn TextMeasurer,
 ) -> bool {
-    if lg.text.is_some() {
+    // A legend text, a title or several columns are drawn by the usual legend, which lists the plots.
+    if lg.text.is_some() || lg.title.is_some() || lg.columns > 1 {
         return false;
     }
-    let split = entries.iter().find_map(|pd| Some((pd.violin.as_ref()?.split.as_deref()?, pd.plot)));
-    let Some((halves, plot)) = split else { return false };
+    // The levels replace the plots only when every plot of the legend is a split violin with the same two
+    // levels and colours; a scatter or an unsplit violin beside them keeps its entry.
+    let Some(first) = entries.first().and_then(|pd| Some((pd.violin.as_ref()?.split.as_deref()?, pd.plot))) else {
+        return false;
+    };
+    let levels = |halves: &[ViolinHalf]| halves.iter().map(|h| h.level.clone()).collect::<Vec<_>>();
+    let same = entries.iter().all(|pd| {
+        pd.plot.decor.violin.split_colors == first.1.decor.violin.split_colors
+            && pd.violin.as_ref().and_then(|v| v.split.as_deref()).is_some_and(|h| levels(h) == levels(first.0))
+    });
+    if !same {
+        return false;
+    }
+    let (halves, plot) = first;
     if let LegendPosition::ManualTopLeft { x, y } = lg.position {
         crate::legend_anchor::place(out, m, f, (x, y), |out, position| {
             let lg = Legend { position, ..lg.clone() };

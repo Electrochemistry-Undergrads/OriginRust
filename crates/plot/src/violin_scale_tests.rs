@@ -5,6 +5,7 @@
 use super::*;
 use crate::violin::{VIOLIN_WIDTH, ViolinData};
 use argos_calc::kde::{Bandwidth, kernel_density};
+use argos_core::graph::PlotKind;
 use argos_core::graph_style::RidgeBandwidth;
 use argos_core::template::Template;
 use argos_core::violin_style::{ViolinScale, ViolinStyle};
@@ -228,4 +229,54 @@ fn scale_within_plot_scales_the_halves_of_each_violin_between_themselves() {
     let (within_first, within_second) = build(true);
     assert_close(within_first, HALF, 1e-9, "the first violin scaled inside itself");
     assert_close(within_second, HALF, 1e-9, "the second violin scaled inside itself");
+}
+
+/// The texts of the legend of graph `g`'s layer 0 in its scene.
+fn legend_texts(p: &Project, g: WindowId) -> Vec<String> {
+    use crate::scene::{Item, ObjectKind};
+    let scene = crate::layout::build_scene(p, g, &crate::FixedMetrics).unwrap();
+    let layer = &scene.layers[0];
+    let obj = layer.objects.iter().find(|o| o.kind == ObjectKind::Legend).expect("a legend");
+    layer.overlay[obj.items.clone()]
+        .iter()
+        .filter_map(|i| if let Item::Text(t) = i { Some(t.text.clone()) } else { None })
+        .collect()
+}
+
+/// A split violin with two data columns named alpha and beta, split by a text column of levels L and R.
+fn split_project() -> (Project, WindowId) {
+    let mut p = Project::new();
+    let b = p.add_workbook("data");
+    let rows = 40;
+    p.add_column(b, 0, Designation::X, ColumnData::numeric((1..=rows).map(|i| i as f64).collect())).unwrap();
+    let alpha =
+        p.add_column(b, 0, Designation::Y, ColumnData::numeric((0..rows).map(|i| (i % 9) as f64).collect())).unwrap();
+    let beta =
+        p.add_column(b, 0, Designation::Y, ColumnData::numeric((0..rows).map(|i| (i % 5) as f64).collect())).unwrap();
+    p.column_mut(alpha).unwrap().long_name = "alpha".into();
+    p.column_mut(beta).unwrap().long_name = "beta".into();
+    let level: Vec<String> = (0..rows).map(|i| if i % 2 == 0 { "L" } else { "R" }.to_string()).collect();
+    let by = p.add_column(b, 0, Designation::Y, ColumnData::text(level)).unwrap();
+    let g = p.plot_columns(Template::SplitViolin, &[alpha, beta, by]).unwrap();
+    (p, g)
+}
+
+#[test]
+fn a_split_legend_lists_the_levels_only_for_split_violins_and_keeps_the_title_and_other_plots() {
+    // Only split violins: the legend lists the two levels, not the violins.
+    let (mut p, g) = split_project();
+    let texts = legend_texts(&p, g);
+    assert!(texts.iter().any(|t| t == "L") && texts.iter().any(|t| t == "R"), "{texts:?}");
+    assert!(!texts.iter().any(|t| t == "alpha"), "{texts:?}");
+
+    // A title is drawn: the legend is then the usual one, which lists the plots under the title.
+    p.graph_mut(g).unwrap().layers[0].legend.title = Some("My title".into());
+    let texts = legend_texts(&p, g);
+    assert!(texts.iter().any(|t| t == "My title"), "{texts:?}");
+
+    // A scatter beside the split violins keeps its own entry.
+    let (mut p, g) = split_project();
+    p.graph_mut(g).unwrap().layers[0].plots[1].kind = PlotKind::Scatter;
+    let texts = legend_texts(&p, g);
+    assert!(texts.iter().any(|t| t == "beta"), "the scatter keeps its entry: {texts:?}");
 }

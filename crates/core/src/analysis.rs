@@ -4822,10 +4822,10 @@ impl Project {
                 orders.push((c.id, order));
             }
         }
-        for (id, order) in orders {
-            ws.notes_reorder_rows(&|c| c == id, &order, n);
-            ws.formats_reorder_rows(&|c| c == id, &order, n);
+        for (id, order) in &orders {
+            ws.notes_reorder_rows(&|c| c == *id, order, n);
         }
+        ws.formats_reorder_columns(&orders, n);
         // The rows moved, so a filter is applied again to the new order.
         let _ = self.reapply_row_filter(book, sheet);
         Ok(())

@@ -985,11 +985,63 @@ impl Worksheet {
         if self.cell_formats.is_empty() {
             return;
         }
-        let mut places: Vec<(usize, usize)> =
-            order.iter().enumerate().filter(|(_, src)| **src < rows).map(|(to, &src)| (src, to)).collect();
-        places.sort_unstable();
+        let places = places(order, rows);
         self.map_format_rows(columns, &|span| span_reorder(span, &places, order.len(), rows));
     }
+
+    /// [`Self::formats_reorder_rows`] for several columns that each have an order of their own, in one
+    /// walk through the ranges: the same formats on the same cells, without joining the ranges again
+    /// after every column.
+    pub fn formats_reorder_columns(&mut self, orders: &[(ColumnId, Vec<usize>)], rows: usize) {
+        if self.cell_formats.is_empty() || orders.is_empty() {
+            return;
+        }
+        let at: HashMap<ColumnId, usize> = orders.iter().enumerate().map(|(k, (c, _))| (*c, k)).collect();
+        let places: Vec<Vec<(usize, usize)>> = orders.iter().map(|(_, order)| places(order, rows)).collect();
+        let old = Arc::unwrap_or_clone(std::mem::take(&mut self.cell_formats));
+        let mut out: Vec<FormatRange> = Vec::with_capacity(old.len());
+        // The ranges of each reordered column, in the order of the list, so that the later still wins.
+        let mut moved: Vec<Vec<FormatRange>> = vec![Vec::new(); orders.len()];
+        for r in old {
+            let FormatTarget::Cells { columns, rows: span } = &r.target else {
+                out.push(r);
+                continue;
+            };
+            let (hit, rest): (Vec<ColumnId>, Vec<ColumnId>) = columns.iter().partition(|c| at.contains_key(c));
+            if hit.is_empty() {
+                out.push(r);
+                continue;
+            }
+            if !rest.is_empty() {
+                out.push(FormatRange {
+                    target: FormatTarget::Cells { columns: rest, rows: *span },
+                    style: r.style.clone(),
+                    imported: r.imported,
+                });
+            }
+            for column in hit {
+                let k = at[&column];
+                for piece in span_reorder(*span, &places[k], orders[k].1.len(), rows) {
+                    moved[k].push(FormatRange {
+                        target: FormatTarget::Cells { columns: vec![column], rows: piece },
+                        style: r.style.clone(),
+                        imported: r.imported,
+                    });
+                }
+            }
+        }
+        out.extend(moved.into_iter().flatten());
+        self.cell_formats = Arc::new(out);
+        self.coalesce_formats();
+    }
+}
+
+/// Where `order` puts the old rows below `rows`: `(old row, new row)` by old row.
+fn places(order: &[usize], rows: usize) -> Vec<(usize, usize)> {
+    let mut places: Vec<(usize, usize)> =
+        order.iter().enumerate().filter(|(_, src)| **src < rows).map(|(to, &src)| (src, to)).collect();
+    places.sort_unstable();
+    places
 }
 
 /// True when every cell of `inner` is a cell of `outer`.
@@ -1595,6 +1647,74 @@ mod tests {
         assert!(
             (0..100).all(|r| ix.resolve(&s, A, r).bold == (r % 2 == 1) && ix.resolve(&s, B, r).bold == (r % 2 == 1))
         );
+    }
+
+    /// Columns of `n` rows with stripes over all of them, a range over some and label formats, and an
+    /// order of its own for each.
+    fn striped(columns: u64, n: usize) -> (Worksheet, Vec<(ColumnId, Vec<usize>)>) {
+        let ids: Vec<ColumnId> = (1..=columns).map(ColumnId).collect();
+        let mut s = sheet();
+        let stripe = |r| FormatRange {
+            target: FormatTarget::Cells { columns: ids.clone(), rows: Some((r, Some(r))) },
+            style: fill(1, 2, 3),
+            imported: true,
+        };
+        s.cell_formats = Arc::new((0..n).step_by(2).map(stripe).collect());
+        let mut x = 7u64;
+        let mut random = |below: usize| {
+            x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            (x >> 33) as usize % below
+        };
+        let orders = ids[1..]
+            .iter()
+            .map(|&id| {
+                let mut order: Vec<usize> = (0..n).collect();
+                for i in (1..n).rev() {
+                    order.swap(i, random(i + 1));
+                }
+                (id, order)
+            })
+            .collect();
+        (s, orders)
+    }
+
+    #[test]
+    fn reordering_columns_at_once_formats_the_cells_as_one_column_at_a_time_does() {
+        let n = 40;
+        for overlapping in [false, true] {
+            let (mut s, orders) = striped(4, n);
+            s.apply_cell_format(FormatTarget::whole_columns(vec![C]), bold());
+            s.apply_cell_format(FormatTarget::label_rows(vec![B], vec![LabelKind::Units]), bold());
+            if overlapping {
+                // Later ranges over the stripes, which win where they lie.
+                s.apply_cell_format(FormatTarget::cells(vec![A, B], 3, Some(20)), fill(9, 9, 9));
+                s.apply_cell_format(FormatTarget::cells(vec![B, C], 10, None), fill(8, 8, 8));
+            }
+            let mut one_by_one = s.clone();
+            for (id, order) in &orders {
+                one_by_one.formats_reorder_rows(&|c| c == *id, order, n);
+            }
+            s.formats_reorder_columns(&orders, n);
+            let (a, b) = (s.format_index(), one_by_one.format_index());
+            for c in (1..=4).map(ColumnId) {
+                for row in 0..n + 3 {
+                    assert_eq!(a.resolve(&s, c, row), b.resolve(&one_by_one, c, row), "{c:?} {row} {overlapping}");
+                }
+                assert_eq!(
+                    a.resolve_label(&s, c, &LabelKind::Units),
+                    b.resolve_label(&one_by_one, c, &LabelKind::Units)
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn reordering_the_columns_of_a_wide_striped_sheet_is_quick() {
+        let (mut s, orders) = striped(100, 10_000);
+        let t = std::time::Instant::now();
+        s.formats_reorder_columns(&orders, 10_000);
+        // Joining the ranges again after each column takes more than ten times as long (dev profile).
+        assert!(t.elapsed().as_secs() < 5, "{:?}", t.elapsed());
     }
 
     #[test]

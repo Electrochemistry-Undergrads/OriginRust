@@ -8,11 +8,15 @@ use std::num::NonZeroU16;
 
 /// 60 rows and 8 columns; the value at row r, column c (0-based) is (r + 1) * 100 + c + 1 and names its place.
 fn start_rows(tag: &str) -> Harness<'static, ArgosApp> {
+    start_table(tag, 8)
+}
+
+fn start_table(tag: &str, columns: usize) -> Harness<'static, ArgosApp> {
     let path = data_file(tag);
-    let mut text = (0..8).map(|c| format!("c{c}")).collect::<Vec<_>>().join(",");
+    let mut text = (0..columns).map(|c| format!("c{c}")).collect::<Vec<_>>().join(",");
     for r in 1..=60 {
         text.push('\n');
-        text.push_str(&(1..=8).map(|c| (r * 100 + c).to_string()).collect::<Vec<_>>().join(","));
+        text.push_str(&(1..=columns).map(|c| (r * 100 + c).to_string()).collect::<Vec<_>>().join(","));
     }
     std::fs::write(&path, text).unwrap();
     let mut h = start(vec![path]);
@@ -390,6 +394,66 @@ fn typing_shows_an_unseen_editor_again_while_rows_or_columns_are_selected() {
         assert!(shows(&h, &typed), "typing brings the cell into view, {what}");
         key(&mut h, egui::Key::Enter);
         assert_eq!(column(&h, "B")[4], typed.parse::<f64>().unwrap(), "{what}");
+    }
+}
+
+/// T825: the same after a sideways scroll, with rows, columns or nothing selected. The cell's column is then drawn
+/// outside the view, so what counts is the text inside its clip.
+#[test]
+fn typing_shows_an_editor_that_was_scrolled_away_sideways() {
+    fn visible(shape: &egui::Shape, clip: egui::Rect, text: &str) -> bool {
+        match shape {
+            egui::Shape::Text(t) => t.galley.text() == text && clip.intersects(t.visual_bounding_rect()),
+            egui::Shape::Vec(v) => v.iter().any(|s| visible(s, clip, text)),
+            _ => false,
+        }
+    }
+    let in_view = |h: &Harness<'static, ArgosApp>, text: &str| {
+        h.output().shapes.iter().any(|s| visible(&s.shape, s.clip_rect, text))
+    };
+    for (what, dy) in [("rows", -12.0), ("columns", -12.0), ("nothing", -12.0), ("nothing", 0.0)] {
+        let mut h = start_table("rh-unseen-sideways", 20);
+        let at = text_pos(&h, "502");
+        double_click_at(&mut h, at);
+        h.event(egui::Event::Text("7".into()));
+        settle(&mut h);
+        let mut typed = book_ui(&h).editing.clone().expect("the editor is open").2;
+        let at = text_pos(&h, "103");
+        move_to(&mut h, at);
+        let wheel = |h: &mut Harness<'static, ArgosApp>, delta: egui::Vec2| {
+            let unit = egui::MouseWheelUnit::Line;
+            h.event(egui::Event::MouseWheel { unit, delta, modifiers: egui::Modifiers::NONE });
+            h.run_steps(60);
+        };
+        wheel(&mut h, egui::vec2(0.0, dy));
+        // Before the sideways scroll: the row numbers scroll away with column A.
+        match what {
+            "rows" => {
+                let row = (6..60).find(|r| h.query_by_label(&(r * 100 + 1).to_string()).is_some()).unwrap() + 2;
+                let from = egui::pos2(text_pos(&h, "Long Name").x, middle(&h, row));
+                drag(&mut h, from, from + down(40.0));
+            }
+            "columns" => {
+                let (from, to) = (text_pos(&h, "C(Y1)"), text_pos(&h, "D(Y1)"));
+                drag(&mut h, from, to);
+            }
+            _ => {}
+        }
+        settle(&mut h);
+        wheel(&mut h, egui::vec2(-12.0, 0.0));
+        assert!(!in_view(&h, &typed), "out of view, {what} {dy}");
+        match &book_ui(&h).sel {
+            Sel::Rows { .. } => assert_eq!(what, "rows"),
+            Sel::Columns => assert_eq!(what, "columns"),
+            _ => assert_eq!(what, "nothing"),
+        }
+        h.event(egui::Event::Text("8".into()));
+        settle(&mut h);
+        typed.push('8');
+        h.run_steps(20);
+        assert!(in_view(&h, &typed), "typing brings the cell into view, {what} {dy}");
+        key(&mut h, egui::Key::Enter);
+        assert_eq!(column(&h, "B")[4], typed.parse::<f64>().unwrap(), "{what} {dy}");
     }
 }
 

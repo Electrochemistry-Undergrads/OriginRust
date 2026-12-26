@@ -158,6 +158,8 @@ fn the_number_format_of_a_text_and_numeric_column_is_written_and_read_back() {
         (F::Scientific(2), (0x19, 5)),
         (F::ScientificAuto, (0x19, 0)),
         (F::EngineeringSi(1), (0x29, 4)),
+        // The older name of the same display is read back as `EngineeringSi`.
+        (F::Engineering(2), (0x29, 5)),
         (F::EngineeringSig(3), (0x29, 0x83)),
         (F::EngineeringAuto, (0x29, 0)),
         (F::DecimalGrouped(2), (0x39, 5)),
@@ -174,18 +176,20 @@ fn the_number_format_of_a_text_and_numeric_column_is_written_and_read_back() {
             assert!(out.warnings[0].contains("has not been checked"), "{:?}", out.warnings);
             let back = read_back(&out.bytes);
             let got = &back.workbooks[0].sheets[0].columns[0];
-            assert_eq!(got.format, format, "{role:?}");
+            let expected = match format {
+                F::Engineering(d) => F::EngineeringSi(d),
+                other => other,
+            };
+            assert_eq!(got.format, expected, "{role:?}");
             assert!(got.data == data(), "{format:?}: {:?}", got.data);
         }
     }
-    // The other formats would be another column format in the file, or read back as another display.
-    for format in [F::Date(argos_core::datetime::DatePattern::default()), F::Engineering(2)] {
-        let mut a = column("A", Designation::Y, data());
-        a.format = format;
-        let out = written(&project_of(vec![book("B", "", vec![sheet("S", vec![a])])]));
-        assert!(out.warnings.iter().any(|w| w.contains("does not hold; Origin shows them")), "{:?}", out.warnings);
-        assert_eq!(read_back(&out.bytes).workbooks[0].sheets[0].columns[0].format, F::General, "{format:?}");
-    }
+    // A date is another column format in the file.
+    let mut a = column("A", Designation::Y, data());
+    a.format = F::Date(argos_core::datetime::DatePattern::default());
+    let out = written(&project_of(vec![book("B", "", vec![sheet("S", vec![a])])]));
+    assert!(out.warnings.iter().any(|w| w.contains("does not hold; Origin shows them")), "{:?}", out.warnings);
+    assert_eq!(read_back(&out.bytes).workbooks[0].sheets[0].columns[0].format, F::General);
 }
 
 #[test]

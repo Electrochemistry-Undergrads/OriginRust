@@ -360,11 +360,16 @@ fn the_window_says_what_an_opj_file_does_not_hold() {
     change_sheet(&mut h, |s| s.comments.push('x'));
     assert!(has_text(&h, long));
     h.state_mut().doc.apply("format", |p| {
-        // T825: a numeric display is written for a column with text too; engineering without a prefix is not.
-        p.column_mut(b).unwrap().format = argos_core::format::NumberFormat::Engineering(2);
+        // T825: a numeric display is written for a column with text too; a date is not.
+        p.column_mut(b).unwrap().format = argos_core::format::NumberFormat::Date(Default::default());
     });
     settle(&mut h);
     assert!(has_text(&h, format));
+    h.state_mut().doc.apply("format", |p| {
+        p.column_mut(b).unwrap().format = argos_core::format::NumberFormat::Engineering(2);
+    });
+    settle(&mut h);
+    assert!(has_text(&h, long) && !has_text(&h, format), "the file holds this one for text too");
     click(&mut h, "Column Index");
     assert!(!has_text(&h, long) && !has_text(&h, format), "a number changes nothing of it");
     choose(&mut h);

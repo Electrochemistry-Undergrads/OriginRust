@@ -7,14 +7,22 @@
 1. Copy, Paste and Fill keep an empty cell of a Text & Numeric column empty; it was copied as `--` and a fill could
    turn it into a missing number. Text export still writes `--` for it, by the measured Export ASCII rule.
 2. An `.opj` file keeps the number format of a Text & Numeric column (decimals, significant digits, scientific,
-   engineering with a prefix, thousands separator). The save says that Origin's reading of it has not been checked.
-   Date, time, month, weekday and prefix-less engineering displays are still not written, with a warning.
-3. Opening another project empties the Project Explorer's search box and the Results Log (OriginLab documents the log
-   as saved with the project; Argos does not save it). The explorer's folder and highlight were reset by T824.
-4. Typing into a cell editor whose row is out of view brings the cell into view also while rows or columns are
-   selected.
+   engineering, thousands separator). The save says that Origin's reading of it has not been checked.
+   Date, time, month and weekday displays are still not written, with a warning.
+3. Opening another project empties the Project Explorer's search box. The explorer's folder and highlight were reset
+   by T824.
+4. Typing into a cell editor that is out of view, scrolled away down or sideways, brings the cell into view, also while
+   rows or columns are selected.
+
+Fixed after review, with the above: a cell formula without a result shows `--` also in a cell that was empty (a pasted
+formula starts so), and Set Column Values keeps the empty cells outside its rows.
+
+Also from the "Left" list of T824: far down a matrix of millions of rows the column numbers stay in place; typing in a
+matrix column wider than the window shows the right end of the cell; the matrix window scrolls its last row and column
+clear of the scroll bars.
 
 ## Left
 
 - Show Origin an `.opj` file written by Argos with a formatted Text & Numeric column.
-- The Results Log is not saved in a project file.
+- The Results Log is not saved in a project file (OriginLab documents it as saved with the project), so the reports of
+  the project before stay in it when another one is opened.

@@ -1161,21 +1161,16 @@ fn stored_display(column: &Column, role: Designation) -> Option<(u8, u8)> {
 
 /// The display that is written for a Text & Numeric column (T825): the same high nibble and digits over
 /// the low nibble 9 of that column format, as the reader takes them (T744). A date, time, month or weekday
-/// display is a column format of its own in Origin, and Engineering without a prefix would read back with
-/// one: those are not written.
+/// display is a column format of its own in Origin: those are not written.
 fn mixed_display(column: &Column) -> Option<(u8, u8)> {
-    use argos_core::format::NumberFormat as F;
-    let written = matches!(column.data, ColumnData::Mixed { .. })
-        && crate::opj::date_time_code(column.format).is_none()
-        && !matches!(column.format, F::Engineering(_));
+    let written =
+        matches!(column.data, ColumnData::Mixed { .. }) && crate::opj::date_time_code(column.format).is_none();
     numeric_display(column.format).filter(|_| written).map(|(value_type, digits)| (value_type | 9, digits))
 }
 
 /// Whether the file loses the display format of `column` when a cell of it gets a text (T820).
 pub fn text_drops_format(column: &Column) -> bool {
-    stored_display(column, column.designation).is_some()
-        && (crate::opj::date_time_code(column.format).is_some()
-            || matches!(column.format, argos_core::format::NumberFormat::Engineering(_)))
+    stored_display(column, column.designation).is_some() && crate::opj::date_time_code(column.format).is_some()
 }
 
 /// Whether a cell can hold `text`. With a longer one the project is not written as .opj at all.

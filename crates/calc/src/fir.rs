@@ -1,7 +1,7 @@
 //! FIR filter design and application as Origin's FIR Filter app (OriginPro, Origin 2027, File
 //! Exchange; `docs/spec/analysis-tools.md` 17). Nothing here is measured in Origin: the app's page
 //! lists the controls and no formulas, so the numbers follow `scipy.signal` (`firwin`, `firls`,
-//! `kaiserord`, `get_window`; `crates/calc/tests/scipy_filters.rs`, made by `tools/iir-fir-ref.py`).
+//! `kaiserord`, `get_window`; `crates/calc/tests/it/scipy_filters.rs`, made by `tools/iir-fir-ref.py`).
 //!
 //! Documented by Origin: response types low pass, high pass, band pass and band stop; the methods
 //! Least Squares and Window; the filter order (an integer; for the Window method a Minimum that

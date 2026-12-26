@@ -294,7 +294,7 @@ Argos's rules (the `RecalcMode` and `FormulaState` of a column; `Project::set_co
 7. Setting a formula that would close a loop through other recalculating columns is refused with a message naming the chain (`B -> C -> B`) and changes nothing. A formula that reads its own column runs once and the column becomes mode None, as in Origin. A loop that arrives some other way (a project file edited by hand) marks the columns in it Broken.
 8. Cells of an Auto or Manual column are locked against hand edits in the app; the model itself does not forbid writing the data (analysis may), and such a write is overwritten at the next recalculation of that column.
 9. The worksheet header shows a small word for these columns: `auto` or `manual` (green) when current, `pending` (yellow), `broken` (red). Origin draws a lock icon in those colours; the words are a stand-in until the Origin-style grid exists. The Set Column Values window has a Recalculate choice (None, Auto, Manual; it opens on Manual for a column without a recalculating formula, as Origin does) and the column menu has Recalculate.
-10. Speed: a cell edit with two chained Auto columns of 1,000,000 rows each took about 0.13 seconds in a debug build (including the undo bookkeeping), measured in `crates/core/tests/recalc.rs`.
+10. Speed: a cell edit with two chained Auto columns of 1,000,000 rows each took about 0.13 seconds in a debug build (including the undo bookkeeping), measured in `crates/core/tests/it/recalc.rs`.
 
 Cross-sheet links and cycle checks, positional rebinding, removed sources, Undo/Redo and native/companion persistence have dedicated `cross_sheet_formulas` regressions. `.opj` recalculation records remain limited to same-sheet inputs; cross-sheet Auto/Manual mode survives in the companion, with the existing omission warning.
 
@@ -1066,7 +1066,7 @@ Name) and `colshowx` (Clear Sampling Interval, default off). Measured from LabTa
 ## 13e. Swap Columns and Paste Transpose (T86, 2026-11-16)
 
 - **Swap Columns...** (the column header's menu) is Origin 2016's `colswap`, measured from LabTalk
-  (`re-workspace/scratch/t86/w1`, local only; `crates/core/tests/swap_transpose.rs`): with exactly two
+  (`re-workspace/scratch/t86/w1`, local only; `crates/core/tests/it/swap_transpose.rs`): with exactly two
   columns selected they exchange places, each taking everything of its own along (B and D of A..E give A,
   D, C, B, E; D keeps its long name, units, Y-error designation and width, B its width of 12). With one or
   three columns selected `colswap` fails and nothing changes; Argos says "Select exactly two columns to

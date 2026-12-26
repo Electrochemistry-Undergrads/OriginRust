@@ -470,8 +470,8 @@ All 57 recorded ranges agree in increment and extent, including independent hold
 promotion boundaries: 1000..1001 gives 999.75..1001.25, inc 0.5; 2..16.9 gives 1..42, inc 2,
 whereas 2..17 gives 1..42.5, inc 5; 1..12.7 gives 1..200, inc 20, whereas 1..12.8 gives
 1..250, inc 50. Preserve floating-point comparisons before nice-step rounding at decade
-boundaries (1..12 promotes to 20). Fixtures: `crates/core/tests/reciprocal_autorange.rs`;
-`crates/plot/tests/reciprocal_autorange.rs` checks resolved ticks/labels and explicit-step override.
+boundaries (1..12 promotes to 20). Fixtures: `crates/core/tests/it/reciprocal_autorange.rs`;
+`crates/plot/tests/it/reciprocal_autorange.rs` checks resolved ticks/labels and explicit-step override.
 Raw scripts/results are local in `scratch/reciprocal-autorange` (`batch`, `settled`, `holdout`,
 `count`, `promotion`). One measured Origin case, 0.04..0.48, returned reversed limits 4..1;
 Argos keeps extent 1..4 and leaves direction to the explicit Reverse control. Constant data,
@@ -487,7 +487,7 @@ fixtures are the tests of those two files. Not measured: minor tick counts beyon
 
 **Observed:** rescale combines data min/max, the rescale margin percent, rounding to the tick increment and the minor tick count; the result is "approximately" min-margin..max+margin and lands on tick positions. With margin 0 and 0 minor ticks, Normal rescale gives exact data limits [W:axesref-scale]. The exact increment rule is not documented.
 
-**Measured in Origin (2026-11-12 and 2026-11-13).** Probes: `tools/origin-ref/autoscale*.lines.txt` (56 cases) and `autorange-*.lines.txt` (about 600 more); raw outputs are local, in `re-workspace/scratch/axis-range2/` (`lin*.out.txt`, `log*.out.txt`, `col*.out.txt`, `mar.out.txt`). The numbers are the fixture `crates/core/tests/data/origin_axis_range.json` (464 linear and 137 log cases), tested by `crates/core/tests/origin_axis_range.rs`; the rule is `crates/core/src/autorange.rs`, used by the plot crate and the `.opj` writer. For a new line graph (`plotxy`, the default template) with Y data from `lo` to `hi` (`span = hi - lo`) the Rescale Margin is 8 % (`layer.y.rescaleMargin`):
+**Measured in Origin (2026-11-12 and 2026-11-13).** Probes: `tools/origin-ref/autoscale*.lines.txt` (56 cases) and `autorange-*.lines.txt` (about 600 more); raw outputs are local, in `re-workspace/scratch/axis-range2/` (`lin*.out.txt`, `log*.out.txt`, `col*.out.txt`, `mar.out.txt`). The numbers are the fixture `crates/core/tests/data/origin_axis_range.json` (464 linear and 137 log cases), tested by `crates/core/tests/it/origin_axis_range.rs`; the rule is `crates/core/src/autorange.rs`, used by the plot crate and the `.opj` writer. For a new line graph (`plotxy`, the default template) with Y data from `lo` to `hi` (`span = hi - lo`) the Rescale Margin is 8 % (`layer.y.rescaleMargin`):
 
 **Linear axis.**
 - The minor tick count is 1 in every case, so `h = step / 2` is the minor spacing.
@@ -505,7 +505,7 @@ fixtures are the tests of those two files. Not measured: minor tick counts beyon
 - Fixed limits with less than a decade (`log10(max / min) <= 1`, the `@TL` rule of section 3.3) get linear ticks in Argos too, with `inc` from the same table for `E = max - min`; Origin's choice there was not measured.
 
 **Measured 2026-12-08** (`plotxy` + `layer -a`, 83 cases, `re-workspace/scratch/autorange-more`, local only; fixture
-`crates/core/tests/origin_axis_range_more.rs`):
+`crates/core/tests/it/origin_axis_range_more.rs`):
 - Margins above 16 %: the limits follow the margin as above and the step keeps the table, except in the window of 2
   (scaled spans 12 to 40): its step of 2 holds while the span padded by the margins, `span * (1 + 2 m)`, is at most
   40; beyond, the step is half the table's step for the padded span. 0..30 gives step 2 up to 16 %, 5 (-7.5..37.5) at
@@ -3142,7 +3142,7 @@ Every end of the 469 panels whose automatic bins Argos reproduces matches bit fo
 this step).
 
 Argos stores the step on each panel (`core::autorange::stacked_histogram_step`, tests
-`crates/core/tests/origin_vector_hist.rs`, the panel test through `plot_stacked_histograms`). **Known:** Origin's
+`crates/core/tests/it/origin_vector_hist.rs`, the panel test through `plot_stacked_histograms`). **Known:** Origin's
 axis From and To can differ from its bin ends in the last bit (-0.2 becomes -0.20000000000000004); that rounding is
 not found, and 4 of 94 panels near six steps take the other step in Argos for that reason. A rescale or a layer or
 label size change in Origin leaves the stored value alone. The single histogram (`worksheet -p 219`) is not this
@@ -3682,7 +3682,7 @@ Origin's documented facts (from its help, not measured; no Origin was at hand; [
   is the SD; missing and non-finite values are left out; the curve is evaluated on 128 even grid points, plus more points wherever those are more than a quarter of a bandwidth apart (far outliers stretch the range while the Scott bandwidth follows the bulk): within 3 bandwidths of every value the step is at most a quarter of a bandwidth, with at most 8192 added points, so the bulk of the data is always sampled and the widest point is at the mode (the density peak is within 1 % of the sampled maximum); the curve
   extends 200 % of a bandwidth past the smallest and largest value (documented as a setting, default unknown). Fewer than
   two values or no spread give no bandwidth: no silhouette is drawn, the marks inside still are.
-  Tested against scipy (`tools/kde-ref.py`, `crates/calc/tests/scipy_kde.rs`: `scipy.stats.gaussian_kde` with the factor
+  Tested against scipy (`tools/kde-ref.py`, `crates/calc/tests/it/scipy_kde.rs`: `scipy.stats.gaussian_kde` with the factor
   `w/SD`, 1e-12 relative; scipy's own Scott and Silverman factors as `k x SD`). None of the numbers is from Origin.
 - Scale: every violin is scaled to the same maximum width of 0.8 of the spacing (Origin's "Width" mode and the box
   width; Area and Count scaling and Scale to Maximum are not done).
@@ -3846,7 +3846,7 @@ Origin's documented facts (Origin 2027 help, not measured; no Origin was at hand
 - CLI `-t hexbin`, `--hex-bins N` (2 to 1000; both axes); MCP template text and `hex_bins`. No right Y axis and no panels
   (CLI, MCP, `plot_columns_double_y` refuse). `.opj`: written as a scatter plot of the data, the save warns ("hexbin plots
   were written as scatter plots of their data").
-- Tests: `crates/calc/tests/mpl_hexbin.rs` (counts cell by cell against matplotlib `Axes.hexbin`, fixture made by
+- Tests: `crates/calc/tests/it/mpl_hexbin.rs` (counts cell by cell against matplotlib `Axes.hexbin`, fixture made by
   `tools/hexbin-ref.py`, which also checks a numpy brute force; matplotlib 3.11.2, numpy 2.5.4; these are not Origin
   numbers) and hand cases in `hexbin.rs`; `hexbin_tests.rs` (regular hexagons on a square and a wide frame, colours,
   colour scale, autoscale, corners inside the clip over seeds and bin counts, log axis, shared colour scale); core template/serde test; CLI test; UI menu, Plot Details and derived-axis tests; `.opj` warning test.
@@ -3932,7 +3932,7 @@ Origin's documented facts (Origin 2019 help, not measured; no Origin was at hand
 - Tests: `crates/plot/src/parallel_tests.rs` (axis places, scaling on and off, breaks at missing and masked cells, colour by
   column and by group, titles, colour scale, legend, width and transparency; the legend and scale are hit-test objects
   that a Manual or corner position moves); core template/refusal/serde test; `.opj`
-  warning test; `crates/cli/tests/parallel.rs` (both kinds as SVG, `--group`, refusals, a text colour column);
+  warning test; `crates/cli/tests/it/parallel.rs` (both kinds as SVG, `--group`, refusals, a text colour column);
   `graph_details.rs` colour-column choices test; UI menu, group-from-text-column and
   Plot Details tests. The existing hexbin and golden tests pin that other kinds are unchanged.
 - Not done: Parallel Sets, a curvature setting, a custom colour map or By Points tab, log axes, dragging a column onto the
@@ -4016,7 +4016,7 @@ Origin's documented facts (Origin 2025b help, not measured; no Origin was at han
   input), `treemap_tree.rs` (aggregation, skipped values, duplicates, orders, depth, gap nesting, per-level),
   `crates/plot/src/treemap_tests.rs` (nesting inside parents by the gap, colours per top level and tints, labels hidden when they do
   not fit, depth, every layout with every order, other kinds unchanged), core template/refusal/serde test, `.opj` warning test,
-  `crates/cli/tests/treemap.rs` (SVG, defaults, every layout and option, refusals), UI menu and Layout tab tests with undo.
+  `crates/cli/tests/it/treemap.rs` (SVG, defaults, every layout and option, refusals), UI menu and Layout tab tests with undo.
 - File > Append renumbers the appended graphs' columns through `Graph::remap_columns` (core `graph.rs`): the plots' X, Y, error,
   base, size and colour columns, label columns, treemap and sunburst `categories`, the treemap `order_column`, the parallel `color` column, plot
   offsets, tick-label columns and the rug `plot` choice of each axis. A new field holding a column id goes there.
@@ -4084,7 +4084,7 @@ Origin's documented facts (Origin 2022 help, not measured; no Origin was at hand
   `crates/plot/src/sunburst_tests.rs` (angles drawn, start angle and direction, hole and ring radii with the gap, arcs of at most
   2 degrees inside a round circle on a wide frame, leaf and category colours, unfilled missing category, labels hidden when too
   small and upright, scale title and ticks, full-turn ring, other kinds unchanged), core template/refusal/serde and append tests,
-  `.opj` warning test, `crates/cli/tests/sunburst.rs` (SVG, defaults, options, refusals), UI menu and Pie Geometry tab tests with undo.
+  `.opj` warning test, `crates/cli/tests/it/sunburst.rs` (SVG, defaults, options, refusals), UI menu and Pie Geometry tab tests with undo.
 - Not done: Origin's real defaults, colours and labels, hover read-out and picking, Collapse/Expand drilling, a depth setting,
   the Radius/Center settings, tangential labels for thin rings, a colour-by-category-palette option, a label font setting, reading
   Origin's sunburst from .opj.
@@ -4143,7 +4143,7 @@ Origin's documented facts (documentation only, **not measured**; no Origin was a
   covers whiskers, outliers and error bar ends. No significance brackets on grouped boxes.
 - Tests: `crates/core/src/template.rs`, `crates/core/src/indexed.rs`, `crates/plot/src/grouped_tests.rs` (goldens
   `grouped-box.svg`, `grouped-columns.svg`), `crates/app/src/app/ui_tests/grouped_indexed.rs`,
-  `crates/cli/tests/grouped_indexed.rs`, `crates/io/src/opj/write/graph_feature_tests.rs`.
+  `crates/cli/tests/it/grouped_indexed.rs`, `crates/io/src/opj/write/graph_feature_tests.rs`.
 
 **Arrow at Begin / Arrow at End (T245, not measured: Origin 2016 has no LabTalk property for them, `layer.x.arrowEnd` reads 0 and setting it changes nothing, T266).** The Line and Ticks tab's **Arrow** row has
 **Arrow at Begin** and **Arrow at End** (`Axis::arrow_begin`, `arrow_end`). A filled arrowhead in
@@ -4231,7 +4231,7 @@ rows without a category or a count are left out; Combine Smaller Values is not b
   Origin 2016's (above). Argos adds no drop lines, count table, "Other" merge, binned-data input or groups.
 - Tests: `crates/core/src/template.rs`, `crates/plot/src/grouped_tests.rs` (hand-computed mean, SD, SE, t quantiles and
   Pareto percentages; goldens `interval-plot.svg`, `pareto.svg`), `crates/app/src/app/ui_tests/grouped_indexed.rs`,
-  `crates/cli/tests/interval_pareto.rs`, `crates/io/src/opj/write/graph_feature_tests.rs`.
+  `crates/cli/tests/it/interval_pareto.rs`, `crates/io/src/opj/write/graph_feature_tests.rs`.
 
 **Leftovers:** Origin's dialogs, measured defaults (error bar, symbol, colours, gaps), box-chart based interval themes and
 grouped intervals, Scatter Interval, Pareto binned data, groups, drop lines at 80, count table, combine small categories,
@@ -7930,7 +7930,7 @@ datasets are styled, the default folder and name).
   one undo step). Not done: Plot Setup..., user templates in the tree (Plot > User Templates has them).
 - Tests: `crates/core/src/user_template/tests.rs`, `crates/io/src/user_templates/tests.rs`,
   `crates/plot/src/user_template_tests.rs`, `crates/app/src/app/ui_tests/user_templates.rs`,
-  `crates/cli/tests/user_templates.rs`.
+  `crates/cli/tests/it/user_templates.rs`.
 
 ## 25. File > New > Graph and the Standard toolbar's New Graph (T77)
 
@@ -8648,7 +8648,7 @@ draw a black 0.5 pt shaft and a closed 30-degree head, 4.5 pt (XYAM) or 6.5 pt (
 - **Initial Magnitude Multiplier of XYAM** = `24 / (max + max(min, 0))`, `max` and `min` over every finite number
   of the magnitude column, rows without a point and rows beyond the X column included; 1 when no number is
   positive. Page size, layer size, X and Y spans and row count do not change it. Origin keeps it as a 32-bit
-  float. 249 cases are the fixture of `crates/core/tests/origin_vector_hist.rs` (tolerance 2.4e-7 relative, the
+  float. 249 cases are the fixture of `crates/core/tests/it/origin_vector_hist.rs` (tolerance 2.4e-7 relative, the
   float's precision). The two captures above are 24/(100 + 50) = 0.16 and 24/(2 + 0.5) = 9.6. Masked rows were
   not measured. XYXY has no multiplier.
 - **XYXY automatic ranges**, with all values present on linear axes, are those of a scatter plot of all start

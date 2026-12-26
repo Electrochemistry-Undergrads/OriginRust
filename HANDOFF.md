@@ -41,7 +41,7 @@ GitHub: renumber them if the board already used them.
 - **Button colours (T745):** the owner chose "Clear Sight". In new windows write `ui.push_button("OK")` or
   `push(Button::new(..))` from `crates/app/src/buttons.rs`, not `ui.button`; in menus `ui.button` stays right.
 - **Maths check without Origin (T748):** tools never measured in Origin were compared with scipy, statsmodels, mpmath and
-  NIST values, and the defects found were fixed. The tests are `crates/*/tests/independent_*.rs`. "Not measured" in a spec
+  NIST values, and the defects found were fixed. The tests are `crates/*/tests/it/independent_*.rs`. "Not measured" in a spec
   still means not compared with Origin: its conventions, windows and defaults stay open. See the
   [brief](docs/tasks/T748-independent-maths-check.md). The problems it left open are fixed
   (T758 to T761), and so are the automatic starting values (T749). Stability studies now count dates in days from each
@@ -115,7 +115,7 @@ their status. What is left is one list: [open points](docs/tasks/origin-comparis
   scripts use it by themselves, so runs no longer wait for one Origin to start. `stop` it when you are done. Windows of Origin
   are still driven one at a time (`origin-dialog.ps1`, screen lock).
 - **Numbers:** peaks, curve fits (iterations, X errors), statistics, expression functions, matrices and plot numbers are case
-  files; `cargo nextest run --test origin_cases` replays all of them without Origin.
+  files; `cargo nextest run --test it origin_cases` replays all of them without Origin.
 - **Windows and menus compared:** Paste Format To, Merge Graph Windows, Format Cells, the Format toolbar, corner menu with Filter
   row, Re-Import, filter windows, layout page, printing, color scale, export of worksheets and graphs, Find in Project, NLFit iterations.
 - **Printed worksheets** look as in Origin: label rows and cells only, 9 pt, own margins and always portrait unless set.
@@ -136,7 +136,7 @@ their status. What is left is one list: [open points](docs/tasks/origin-comparis
 - **Origin comparison harness:** comparisons with Origin are data-driven case files in
   `tools/origin-ref/cases/`, one generator/parser (`origin_cases.py`), one command
   (`origin-cases.ps1`, `-NoOrigin` replays the stored fixtures) and one test per crate
-  (`crates/calc/tests/origin_cases.rs`, tool tables per area in `origin_tools/`). See
+  (`crates/calc/tests/it/origin_cases.rs`, tool tables per area in `origin_tools/`). See
   [tools/origin-ref/README.md](tools/origin-ref/README.md). New Origin measurements of numbers should be
   case entries there, not new one-off test files.
 - **Fitting functions keep 0^0 = 1** (measured: `nlf_Weibull3` at w2 = 1 gives exp(-x)), while a
@@ -260,6 +260,7 @@ the `check` job can fail on code that is clean here.
 `all` runs format, Clippy, `cargo test --workspace` and the checks of the lists. That runs the doc tests too, and the UI tests as CI does: all in one process, where shared state
 shows (LESSONS.md). Do not add `cargo nextest run --workspace` or `cargo test -p argos-app`: that runs the same tests twice.
 To check that a test does not depend on others, run it alone.
+Integration tests are one program per crate, `crates/<crate>/tests/it/`; a new file there needs a `mod` line in `main.rs`.
 Use a distinct `CARGO_TARGET_DIR=target/wt-<worktree>` on C: (the NVMe drive); take the `workspace-test` lock for a
 full run. Never let two worktrees use one build folder: cargo compares only file times and can take the program of the
 other worktree for up to date.

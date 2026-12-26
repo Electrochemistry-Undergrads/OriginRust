@@ -8,7 +8,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::origin_common::*;
+use super::origin_common::*;
 use argos_calc::*;
 use serde_json::Value;
 

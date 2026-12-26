@@ -29,7 +29,7 @@ a brief names the exact spec section and audit letter to open only when you need
    named spec section. Clean-room rule: copy behaviour and layout, never Origin's code, icons, help
    text or files. Origin outputs go in `re-workspace/scratch/<task>/` (local only).
 5. **Tests.** Add tests that guard the behaviour (numbers from Origin become fixtures with
-   tolerances, as in `crates/calc/tests/origin_*.rs`). App changes: a UI test in
+   tolerances, as in `crates/calc/tests/it/origin_*.rs`; name a new file in `main.rs`). App changes: a UI test in
    `crates/app/src/app/ui_tests.rs` and/or `cargo run -p argos-app -- FILE --show ITEM --screenshot
    out.png` (LESSONS "Look at the desktop app without a person").
 6. **Checks.** `python3 tools/check.py` after an edit, `python3 tools/check.py test NAME` for the tests beside it, and

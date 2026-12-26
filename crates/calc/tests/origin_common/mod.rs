@@ -1,9 +1,9 @@
 //! The crate-independent part of the data-driven Origin comparisons (see `tools/origin-ref/README.md`,
 //! "Data-driven comparisons"): the input books, tolerances, the comparison of one case and the report. Each crate
-//! with case files has a `tests/origin_cases.rs` that includes this module and gives its own `run_tool`:
+//! with case files has a `tests/it/origin_cases.rs` that includes this module and gives its own `run_tool`:
 //!
 //! ```ignore
-//! #[path = "../../calc/tests/origin_common/mod.rs"]
+//! #[path = "../../../calc/tests/origin_common/mod.rs"]
 //! mod origin_common;
 //! ```
 #![allow(dead_code)]

@@ -111,7 +111,7 @@ A time less than half a millisecond before midnight counts as 0:00 for `hour`, `
 ### Measured sweep of the functions (T08, 2026-12-22 to 2026-12-24)
 
 3917 column formulas in nine files (`tools/origin-ref/cases/expr_*.json`, fixtures under
-`crates/expr/tests/data/origin/`, test `crates/expr/tests/origin_cases.rs`) compare the functions
+`crates/expr/tests/data/origin/`, test `crates/expr/tests/it/origin_cases.rs`) compare the functions
 above with Origin on ordinary, edge and missing arguments (371 of them are `known` differences). Each is a real column formula (`csetvalue`, the
 F(x) label row; a double quote is passed in with `%(q$)`). Assigning a column in script
 (`col(C) = ...;`) is a different evaluator, which joins text differently. Cases that still differ are marked
@@ -463,8 +463,8 @@ a numeric worksheet column is stored as a missing cell under the existing column
 Native saves and `.opj.argos` companions retain parameters and their formula links; the `.opj`
 writer still warns that user parameter rows themselves require the companion.
 
-Regressions: `crates/expr/tests/parameter_labels.rs`, `crates/core/tests/parameter_labels.rs`
-and `crates/io/tests/parameter_labels.rs`. These use only generated metadata and cell values.
+Regressions: `crates/expr/tests/it/parameter_labels.rs`, `crates/core/tests/it/parameter_labels.rs`
+and `crates/io/tests/it/parameter_labels.rs`. These use only generated metadata and cell values.
 
 ### Cross-sheet and cross-book columns
 

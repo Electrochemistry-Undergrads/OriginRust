@@ -55,4 +55,4 @@ Origin reads, Argos reads the same; the table below lists where they part.
 - `crates/io/src/jnb/tests.rs`: an old worksheet (numbers, empty cells, short and long texts, names, an empty column),
   SigmaPlot 11 worksheets in two sections (type 12 on the 4-byte stride, type 16), sections in the compound file's name
   order (T686), refusals.
-- `crates/cli/tests/import_jnb.rs`: `argos import` of a notebook.
+- `crates/cli/tests/it/import_jnb.rs`: `argos import` of a notebook.

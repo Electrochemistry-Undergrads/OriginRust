@@ -4,6 +4,14 @@ on:
   push:
     branches: [main, "claude/**"] # a session tests its branch here before it merges into main
   pull_request:
+  schedule:
+    - cron: "40 2 * * *" # on main, so that its cache of compiled libraries stays fresh: the job `merge` starts no run there
+  workflow_dispatch: # the job `merge` starts a run again when main has moved on
+    inputs:
+      asked:
+        description: the commit `check.py push` sent
+      tries:
+        default: "1"
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -72,3 +80,40 @@ jobs:
         run: cargo build -p argos-app --bins --examples --tests
       - if: ${{ !cancelled() && steps.rust.outcome == 'success' }}
         run: cargo test -p argos-app
+
+  # What Linux cannot see: code that does not compile on Windows. All tests run there at night (windows.yml).
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          prefix-key: debug0-v1-rust-clippy
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+
+  # Moves main to the commit that was tested, when `check.py push` asked for it. Never for a pull request.
+  merge:
+    needs: [check, app-linux, windows]
+    if: >-
+      ${{ !cancelled() && github.ref != 'refs/heads/main' && ((github.event_name == 'push' && contains(github.event.head_commit.message, 'Merge-When-Green: yes')) || (github.event_name == 'workflow_dispatch' && inputs.asked != '')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: python3 tools/merge.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+          ASKED: ${{ inputs.asked }}
+          TRIES: ${{ inputs.tries }}
+          GOOD: ${{ needs.check.result == 'success' && needs.app-linux.result == 'success' && needs.windows.result == 'success' }}

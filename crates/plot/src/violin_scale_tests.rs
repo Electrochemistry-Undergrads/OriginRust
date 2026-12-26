@@ -231,16 +231,36 @@ fn scale_within_plot_scales_the_halves_of_each_violin_between_themselves() {
     assert_close(within_second, HALF, 1e-9, "the second violin scaled inside itself");
 }
 
-/// The texts of the legend of graph `g`'s layer 0 in its scene.
-fn legend_texts(p: &Project, g: WindowId) -> Vec<String> {
+/// The rows of the legend of graph `g`'s layer 0 in drawing order: the outline or symbol colours of the sample in
+/// front of a text, the text, and its place.
+fn legend_rows(p: &Project, g: WindowId) -> Vec<(Vec<argos_core::Color>, String, (f64, f64))> {
     use crate::scene::{Item, ObjectKind};
     let scene = crate::layout::build_scene(p, g, &crate::FixedMetrics).unwrap();
     let layer = &scene.layers[0];
     let obj = layer.objects.iter().find(|o| o.kind == ObjectKind::Legend).expect("a legend");
-    layer.overlay[obj.items.clone()]
-        .iter()
-        .filter_map(|i| if let Item::Text(t) = i { Some(t.text.clone()) } else { None })
-        .collect()
+    let mut colors = Vec::new();
+    let mut rows = Vec::new();
+    for item in &layer.overlay[obj.items.clone()] {
+        match item {
+            Item::Text(t) => rows.push((std::mem::take(&mut colors), t.text.clone(), (t.x, t.y))),
+            Item::Rect { stroke: Some(s), .. } => colors.push(s.color),
+            Item::Path { fill, stroke, .. } => colors.extend(stroke.as_ref().map(|s| s.color).or(*fill)),
+            _ => {}
+        }
+    }
+    rows
+}
+
+/// The rows as colours and text.
+fn legend_list(p: &Project, g: WindowId) -> Vec<(Vec<argos_core::Color>, String)> {
+    legend_rows(p, g).into_iter().map(|(c, t, _)| (c, t)).collect()
+}
+
+/// The split colours of the tests: none of them is a colour of the plots (red, green) or a default.
+const SPLIT: [argos_core::Color; 2] = [argos_core::Color::rgb(200, 100, 0), argos_core::Color::rgb(0, 120, 130)];
+
+fn level_rows(names: [&str; 2]) -> Vec<(Vec<argos_core::Color>, String)> {
+    names.into_iter().zip(SPLIT).map(|(n, c)| (vec![c], n.to_string())).collect()
 }
 
 /// A split violin with two data columns named alpha and beta, split by a text column of levels L and R.
@@ -258,27 +278,103 @@ fn split_project() -> (Project, WindowId) {
     let level: Vec<String> = (0..rows).map(|i| if i % 2 == 0 { "L" } else { "R" }.to_string()).collect();
     let by = p.add_column(b, 0, Designation::Y, ColumnData::text(level)).unwrap();
     let g = p.plot_columns(Template::SplitViolin, &[alpha, beta, by]).unwrap();
+    let layer = &mut p.graph_mut(g).unwrap().layers[0];
+    for plot in &mut layer.plots {
+        plot.decor.violin.split_colors = SPLIT;
+    }
+    // Without its frame the legend draws only samples and texts.
+    layer.legend.frame = false;
     (p, g)
 }
 
 #[test]
-fn a_split_legend_lists_the_levels_only_for_split_violins_and_keeps_the_title_and_other_plots() {
-    // Only split violins: the legend lists the two levels, not the violins.
-    let (mut p, g) = split_project();
-    let texts = legend_texts(&p, g);
-    assert!(texts.iter().any(|t| t == "L") && texts.iter().any(|t| t == "R"), "{texts:?}");
-    assert!(!texts.iter().any(|t| t == "alpha"), "{texts:?}");
+fn a_legend_of_split_violins_lists_the_two_levels_in_the_split_colours() {
+    let (p, g) = split_project();
+    assert_eq!(legend_list(&p, g), level_rows(["L", "R"]));
+    assert_eq!(legend_automatic_text(&p, g, 0).unwrap(), "\\l(1,m1) %(1,m1)\n\\l(1,m2) %(1,m2)");
+}
 
-    // A title is drawn: the legend is then the usual one, which lists the plots under the title.
+#[test]
+fn a_titled_legend_of_split_violins_lists_the_levels_below_the_title() {
+    let (mut p, g) = split_project();
     p.graph_mut(g).unwrap().layers[0].legend.title = Some("My title".into());
-    let texts = legend_texts(&p, g);
-    assert!(texts.iter().any(|t| t == "My title"), "{texts:?}");
+    let mut want = vec![(vec![], "My title".to_string())];
+    want.extend(level_rows(["L", "R"]));
+    assert_eq!(legend_list(&p, g), want);
+}
 
-    // A scatter beside the split violins keeps its own entry.
+#[test]
+fn a_legend_of_split_violins_in_two_columns_puts_the_levels_side_by_side() {
     let (mut p, g) = split_project();
-    p.graph_mut(g).unwrap().layers[0].plots[1].kind = PlotKind::Scatter;
-    let texts = legend_texts(&p, g);
-    assert!(texts.iter().any(|t| t == "beta"), "the scatter keeps its entry: {texts:?}");
+    p.graph_mut(g).unwrap().layers[0].legend.columns = 2;
+    assert_eq!(legend_list(&p, g), level_rows(["L", "R"]));
+    let rows = legend_rows(&p, g);
+    let ((x1, y1), (x2, y2)) = (rows[0].2, rows[1].2);
+    assert!(x2 > x1 && y1 == y2, "one row of two columns: {x1},{y1} and {x2},{y2}");
+}
+
+#[test]
+fn a_legend_keeps_the_entry_of_a_scatter_or_an_unsplit_violin_beside_split_violins() {
+    use argos_core::Color;
+    for kind in [PlotKind::Scatter, PlotKind::Violin] {
+        let (mut p, g) = split_project();
+        let plots = &mut p.graph_mut(g).unwrap().layers[0].plots;
+        plots[1].kind = kind;
+        plots[1].symbol.color = Color::rgb(90, 0, 90);
+        plots[1].decor.violin = ViolinStyle::default();
+        let mut want = level_rows(["L", "R"]);
+        want.push((vec![Color::rgb(90, 0, 90)], "beta".to_string()));
+        assert_eq!(legend_list(&p, g), want, "{kind:?}");
+    }
+}
+
+#[test]
+fn split_violins_of_other_colours_or_levels_are_a_set_of_their_own_in_the_legend() {
+    let (mut p, g) = split_project();
+    let other = [argos_core::Color::rgb(1, 2, 3), argos_core::Color::rgb(4, 5, 6)];
+    p.graph_mut(g).unwrap().layers[0].plots[1].decor.violin.split_colors = other;
+    let mut want = level_rows(["L", "R"]);
+    want.extend([(vec![other[0]], "L".to_string()), (vec![other[1]], "R".to_string())]);
+    assert_eq!(legend_list(&p, g), want);
+}
+
+#[test]
+fn a_legend_text_that_names_a_whole_split_violin_shows_its_two_colours() {
+    let (mut p, g) = split_project();
+    let legend = &mut p.graph_mut(g).unwrap().layers[0].legend;
+    legend.text = Some("\\l(2) %(2)\n\\l(1,m2) right half".into());
+    let want = [(SPLIT.to_vec(), "beta".to_string()), (vec![SPLIT[1]], "right half".to_string())];
+    assert_eq!(legend_list(&p, g), want);
+}
+
+#[test]
+fn a_level_with_one_row_or_equal_values_shows_a_short_median_tick() {
+    for equal in [1, 5] {
+        // Rows of the level "R": one, or five equal ones; they have no density curve.
+        let mut p = Project::new();
+        let b = p.add_workbook("data");
+        let rows = 30 + equal;
+        let y = (0..rows).map(|i| if i < 30 { (i % 7) as f64 } else { 3.25 }).collect();
+        let y = p.add_column(b, 0, Designation::Y, ColumnData::numeric(y)).unwrap();
+        let level = (0..rows).map(|i| if i < 30 { "L" } else { "R" }.to_string()).collect();
+        let by = p.add_column(b, 0, Designation::Y, ColumnData::text(level)).unwrap();
+        let g = p.plot_columns(Template::SplitViolin, &[y, by]).unwrap();
+        p.graph_mut(g).unwrap().layers[0].plots[0].decor.violin.split_colors = SPLIT;
+        let scene = crate::layout::build_scene(&p, g, &crate::FixedMetrics).unwrap();
+        // The solid line at the median: "M x,y L x,y" in the colour of the level.
+        let widths: Vec<f64> = scene.layers[0]
+            .plots
+            .iter()
+            .filter_map(|i| match i {
+                crate::scene::Item::Path { d, stroke: Some(s), .. } if s.color == SPLIT[1] && s.dash.is_empty() => {
+                    let xs: Vec<f64> = crate::hit::path_points(d).iter().map(|p| p.0).collect();
+                    Some(xs.iter().copied().fold(f64::MIN, f64::max) - xs.iter().copied().fold(f64::MAX, f64::min))
+                }
+                _ => None,
+            })
+            .collect();
+        assert!(widths.iter().any(|w| *w > 2.0), "{equal} equal value(s): {widths:?}");
+    }
 }
 
 #[test]

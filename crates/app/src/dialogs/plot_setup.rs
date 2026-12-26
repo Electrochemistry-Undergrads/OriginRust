@@ -209,7 +209,7 @@ impl PlotSetupDialog {
                             if ui.add_enabled(!ys.is_empty(), push(egui::Button::new("Add"))).clicked() {
                                 let layer = &mut graph.layers[li];
                                 for y in ys {
-                                    let mut p = new_plot(layer, x, y, err);
+                                    let mut p = new_plot(doc.project(), layer, x, y, err);
                                     p.kind = self.kind;
                                     layer.plots.push(p);
                                 }
@@ -340,7 +340,7 @@ fn range_text(project: &Project, p: &Plot) -> String {
 }
 
 /// A plot of `y` with the layer's defaults.
-fn new_plot(layer: &Layer, x: Option<ColumnId>, y: ColumnId, y_error: Option<ColumnId>) -> Plot {
+fn new_plot(project: &Project, layer: &Layer, x: Option<ColumnId>, y: ColumnId, y_error: Option<ColumnId>) -> Plot {
     Plot {
         x,
         y,
@@ -367,6 +367,6 @@ fn new_plot(layer: &Layer, x: Option<ColumnId>, y: ColumnId, y_error: Option<Col
         sankey: Default::default(),
         size_from: None,
         color_from: None,
-        decor: argos_core::graph::PlotDecor { violin: layer.inherited_violin(), ..Default::default() },
+        decor: argos_core::graph::PlotDecor { violin: layer.inherited_violin(project, y), ..Default::default() },
     }
 }

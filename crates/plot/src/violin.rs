@@ -10,10 +10,10 @@
 use crate::data::{BoxStats, PlotData, box_stats};
 use crate::fill::{fill_polygon, fill_rect};
 use crate::plots::{symbol_item, symbol_path};
-use crate::scene::{Anchor, Item, Stroke, line_to, move_to};
-use crate::{LayerGeometry, Rect, TextMeasurer};
+use crate::scene::{Item, Stroke, line_to, move_to};
+use crate::{LayerGeometry, Rect};
 use argos_calc::kde::kernel_density;
-use argos_core::graph::{Font, Legend, LegendPosition, PlotKind, SymbolShape, SymbolStyle, ViolinInner};
+use argos_core::graph::{PlotKind, SymbolShape, SymbolStyle, ViolinInner};
 use argos_core::violin_style::{MAX_EXTEND_PCT, MAX_SCALE_PCT, ViolinScale, ViolinStyle};
 use argos_core::{Color, Project};
 
@@ -72,13 +72,8 @@ pub(crate) type Halves = [(String, Vec<f64>); 2];
 /// no split column, a half violin (it has no second side), or a column that no longer holds
 /// exactly two values. Masked rows are left out, and rows whose split cell is empty.
 pub(crate) fn halves(project: &Project, pd: &PlotData) -> Option<Halves> {
-    if pd.plot.kind == PlotKind::HalfViolin {
-        return None;
-    }
-    // The split column must be in the sheet of the violin's Y column: its rows are the rows of the halves.
-    let split = argos_core::violin_style::split_in_sheet(project, pd.plot.y, pd.plot.decor.violin.split_by);
-    let by = project.column(split?)?;
-    let levels = argos_core::violin_style::split_levels(by)?;
+    let levels = argos_core::violin_style::drawn_levels(project, pd.plot)?;
+    let by = project.column(pd.plot.decor.violin.split_by?)?;
     let mut out = levels.map(|l| (l, Vec::new()));
     for r in pd.rows().filter(|r| !pd.mask.is_some_and(|m| m.contains(r))) {
         let v = pd.y[r];
@@ -331,7 +326,8 @@ fn draw_side(
     }
 
     let line_at = |y: f64| {
-        let w = v.half_width_at(y);
+        // Without a silhouette (one value, or all equal) a short tick shows where the values are.
+        let w = if v.grid.is_empty() { VIOLIN_BOX_WIDTH / 2.0 } else { v.half_width_at(y) };
         (at(b.pos + lo * w, y), at(b.pos + hi * w, y))
     };
     let seg = |d: &mut String, p: Option<(f64, f64)>, q: Option<(f64, f64)>| {
@@ -426,77 +422,25 @@ fn draw_side(
     }
 }
 
-/// Draws the legend of split violins in frame `f`: the two values of the split column, each with a box
-/// of its colour, instead of one entry per violin. Returns false, drawing nothing, when the legend
-/// lists the plots as usual (no split violin, or a legend text of its own).
-pub(crate) fn draw_split_legend(
-    out: &mut Vec<Item>,
-    lg: &Legend,
-    entries: &[&PlotData],
-    f: Rect,
-    m: &dyn TextMeasurer,
-) -> bool {
-    // A legend text, a title or several columns are drawn by the usual legend, which lists the plots.
-    if lg.text.is_some() || lg.title.is_some() || lg.columns > 1 {
-        return false;
-    }
-    // The levels replace the plots only when every plot of the legend is a split violin with the same two
-    // levels and colours; a scatter or an unsplit violin beside them keeps its entry.
-    let Some(first) = entries.first().and_then(|pd| Some((pd.violin.as_ref()?.split.as_deref()?, pd.plot))) else {
-        return false;
+/// The legend sample of a violin: a small filled box like the silhouette, the tinted fill outlined in the plot
+/// colour. A split violin has its two colours: that of `half`, or both side by side for the whole violin.
+pub(crate) fn draw_legend_sample(out: &mut Vec<Item>, entry: &PlotData, half: Option<usize>, sample: Rect) {
+    let plot = entry.plot;
+    let mut draw = |rect, color| {
+        let outline = Stroke::solid(color, plot.line.width_pt.max(0.5));
+        fill_rect(out, rect, violin_fill_color(plot, color), &plot.decor.fill, Some(outline));
     };
-    let levels = |halves: &[ViolinHalf]| halves.iter().map(|h| h.level.clone()).collect::<Vec<_>>();
-    let same = entries.iter().all(|pd| {
-        pd.plot.decor.violin.split_colors == first.1.decor.violin.split_colors
-            && pd.violin.as_ref().and_then(|v| v.split.as_deref()).is_some_and(|h| levels(h) == levels(first.0))
-    });
-    if !same {
-        return false;
-    }
-    let (halves, plot) = first;
-    if let LegendPosition::ManualTopLeft { x, y } = lg.position {
-        crate::legend_anchor::place(out, m, f, (x, y), |out, position| {
-            let lg = Legend { position, ..lg.clone() };
-            draw_split_legend(out, &lg, entries, f, m);
-        });
-        return true;
-    }
-    let fs = lg.font.size_pt;
-    let (pad, row_h, sample) = (0.4 * fs, 1.3 * fs, 1.6 * fs);
-    let text = halves.iter().map(|h| crate::text::width(m, &h.level, &lg.font, fs)).fold(0.0, f64::max);
-    let (w, h) = (3.0 * pad + sample + text, 2.0 * pad + 2.0 * row_h);
-    let edge = 0.8 * fs;
-    let (x0, y0) = match lg.position {
-        LegendPosition::Automatic => {
-            let (x, y) = Legend::AUTOMATIC_ANCHOR;
-            (f.x + x * f.w, f.y + y * f.h)
+    let split = entry.violin.as_ref().is_some_and(|v| v.split.is_some());
+    let colors = plot.decor.violin.split_colors;
+    match half {
+        _ if !split => draw(sample, plot.symbol.color),
+        Some(half) => draw(sample, colors[half]),
+        None => {
+            let w = sample.w / 2.0;
+            draw(Rect { w, ..sample }, colors[0]);
+            draw(Rect { x: sample.x + w, w, ..sample }, colors[1]);
         }
-        LegendPosition::TopLeft => (f.x + edge, f.y + edge),
-        LegendPosition::TopRight => (f.x + f.w - edge - w, f.y + edge),
-        LegendPosition::BottomLeft => (f.x + edge, f.y + f.h - edge - h),
-        LegendPosition::BottomRight => (f.x + f.w - edge - w, f.y + f.h - edge - h),
-        LegendPosition::ManualTopLeft { x, y } => (f.x + x * f.w, f.y + y * f.h),
-        LegendPosition::Manual { x, y } => (f.x + x * f.w - w / 2.0, f.y + y * f.h - h / 2.0),
-    };
-    if lg.background.is_some() || lg.frame {
-        let (color, width) = lg.frame_line.unwrap_or((lg.font.color, 0.75));
-        let stroke = lg.frame.then(|| Stroke::solid(color, width));
-        out.push(Item::Rect { rect: Rect { x: x0, y: y0, w, h }, fill: lg.background, stroke });
     }
-    for (k, (half, color)) in halves.iter().zip(plot.decor.violin.split_colors).enumerate() {
-        let cy = y0 + pad + row_h * (k as f64 + 0.5);
-        fill_rect(
-            out,
-            Rect { x: x0 + pad, y: cy - fs / 2.0, w: sample, h: fs },
-            violin_fill_color(plot, color),
-            &plot.decor.fill,
-            Some(Stroke::solid(color, plot.line.width_pt.max(0.5))),
-        );
-        let baseline = cy + (crate::text::ASCENT - crate::text::DESCENT) / 2.0 * fs;
-        let font = if lg.text_color_follows_plot { Font { color, ..lg.font.clone() } } else { lg.font.clone() };
-        crate::text::place(out, m, &half.level, &font, fs, (x0 + 2.0 * pad + sample, baseline), Anchor::Start, 0.0);
-    }
-    true
 }
 
 /// The median marker: a white dot with an outline in the plot colour.

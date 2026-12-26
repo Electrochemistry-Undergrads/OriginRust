@@ -239,16 +239,32 @@ pub(crate) fn parse_line(line: &str) -> Vec<Part<'_>> {
     out
 }
 
+/// The number of the first argument `m3`.
+fn category_number(options: &str) -> Option<usize> {
+    options.split(',').next()?.trim().strip_prefix(['m', 'M'])?.parse().ok()
+}
+
+/// The half of a split violin that a symbol or a name with the first argument `m1` or `m2` stands for: 0 or 1
+/// (T805).
+pub(crate) fn split_half(entry: &PlotData, options: &str) -> Option<usize> {
+    entry.violin.as_ref()?.split.as_ref()?;
+    category_number(options)?.checked_sub(1).filter(|half| *half < 2)
+}
+
 /// The point that a symbol or a name with the first argument `m3` stands for: the first one with colour 3 of the
 /// colour list of the plot, as Origin's legend of a plot coloured by categories writes it.
 pub(crate) fn category_row(project: &Project, entry: &PlotData, options: &str) -> Option<usize> {
-    let number = options.split(',').next()?.trim().strip_prefix(['m', 'M'])?.parse::<usize>().ok()?;
+    let number = category_number(options)?;
     let colors = entry.plot.decor.colors.as_ref()?;
     colors.row_of(number.checked_sub(1)?, entry.y.len(), colors.by.and_then(|id| project.column(id)))
 }
 
-/// The name of that category: the text of the column that gives the colours.
+/// The name of that category: the text of the column that gives the colours, or the level of the half of a split
+/// violin.
 pub(crate) fn category_name(project: &Project, entry: &PlotData, options: &str) -> Option<String> {
+    if let Some(half) = split_half(entry, options) {
+        return Some(entry.violin.as_ref()?.split.as_ref()?[half].level.clone());
+    }
     let row = category_row(project, entry, options)?;
     Some(project.column(entry.plot.decor.colors.as_ref()?.by?)?.cell_text(row))
 }

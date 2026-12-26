@@ -2488,11 +2488,11 @@ fn centered_range(axis: &argos_plot::ticks::ResolvedAxis, u: f64) -> Option<(f64
 /// of the graph (its axes' ranges), used by the axis zoom.
 pub fn apply_op(project: &mut Project, graph: WindowId, op: GraphOp, resolved: Option<&[LayerGeometry]>) {
     if let GraphOp::UpdateLegend { layer } = op {
-        let Ok(auto) = argos_plot::legend_automatic_text(project, graph, layer) else { return };
+        let Ok((ids, auto)) = argos_plot::legend_ids_and_text(project, graph, layer) else { return };
         if let Some(l) = project.graph_mut(graph).and_then(|g| g.layers.get_mut(layer))
             && let Some(text) = &l.legend.text
         {
-            let updated = update_legend_text(text, &auto);
+            let updated = update_legend_text(text, &auto, &ids);
             if updated == auto {
                 l.legend.reconstruct();
             } else {
@@ -2800,14 +2800,13 @@ pub fn apply_op(project: &mut Project, graph: WindowId, op: GraphOp, resolved: O
 /// Update Legend for custom legend text: keeps every line that refers to a plot that still
 /// exists (or to none), drops the lines that refer only to plots that are gone, and appends the
 /// automatic line of each plot that no kept line mentions. `auto` is the automatic text.
-fn update_legend_text(custom: &str, auto: &str) -> String {
-    let valid: Vec<&str> = auto.lines().filter_map(|l| legend_plot_refs(l).first().copied()).collect();
+fn update_legend_text(custom: &str, auto: &str, ids: &[String]) -> String {
     let mut kept: Vec<&str> = Vec::new();
     let mut mentioned: Vec<&str> = Vec::new();
     // No text has no line to keep.
     for line in custom.split('\n').filter(|_| !custom.is_empty()) {
         let refs = legend_plot_refs(line);
-        if !refs.is_empty() && !refs.iter().any(|r| valid.contains(r)) {
+        if !refs.is_empty() && !refs.iter().any(|r| ids.iter().any(|id| id == r)) {
             continue;
         }
         mentioned.extend(refs);
@@ -2846,20 +2845,33 @@ fn set_limits(a: &mut argos_core::graph::Axis, lo: f64, hi: f64, drawn_reversed:
 mod legend_update_tests {
     use super::update_legend_text;
 
+    fn ids(n: usize) -> Vec<String> {
+        (1..=n).map(|i| i.to_string()).collect()
+    }
+
+    #[test]
+    fn split_violins_that_share_the_level_lines_keep_their_own_custom_lines() {
+        // Violins 1 and 2 are one set: the automatic text names only the first of them.
+        let auto = "\\l(1,m1) %(1,m1)\n\\l(1,m2) %(1,m2)";
+        let custom = "\\l(1) alpha\n\\l(2) beta";
+        assert_eq!(update_legend_text(custom, auto, &ids(2)), custom);
+        assert_eq!(update_legend_text("note\n\\l(3) gone", auto, &ids(2)), format!("note\n{auto}"));
+    }
+
     #[test]
     fn keeps_custom_lines_drops_gone_plots_and_adds_new_ones() {
         let auto = "\\l(1) %(1)\n\\l(2) %(2)\n\\l(3) %(3)";
         // Plot 4 is gone, plot 3 is new, plot 1 keeps its custom text.
         let custom = "\\l(1) T = 5 K\n\\l(4) %(4)\nnote\n\\l(2) %(2)";
-        assert_eq!(update_legend_text(custom, auto), "\\l(1) T = 5 K\nnote\n\\l(2) %(2)\n\\l(3) %(3)");
-        assert_eq!(update_legend_text("", auto), auto);
+        assert_eq!(update_legend_text(custom, auto, &ids(3)), "\\l(1) T = 5 K\nnote\n\\l(2) %(2)\n\\l(3) %(3)");
+        assert_eq!(update_legend_text("", auto, &ids(3)), auto);
     }
 
     #[test]
     fn keeps_a_line_with_a_percent_sign_and_one_with_sample_options() {
         let auto = "\\l(1) %(1)\n\\l(2) %(2)";
         let custom = "Water, 50 %(v/v)\n\\l(1, s:5) first\n\\l(2) %(2)";
-        assert_eq!(update_legend_text(custom, auto), custom);
+        assert_eq!(update_legend_text(custom, auto, &ids(2)), custom);
     }
 }
 

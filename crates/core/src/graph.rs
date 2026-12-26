@@ -1492,10 +1492,14 @@ impl Layer {
         self.plots.iter().find(|p| p.kind == PlotKind::Ridgeline).map(|p| p.ridge.clone()).unwrap_or_default()
     }
 
-    /// The violin settings a plot added to this layer starts with: those of its first violin, else the
-    /// defaults.
-    pub fn inherited_violin(&self) -> crate::violin_style::ViolinStyle {
-        self.plots.iter().find(|p| p.kind.is_violin()).map(|p| p.decor.violin.clone()).unwrap_or_default()
+    /// The violin settings a plot of `y` added to this layer starts with: those of its first violin, else the
+    /// defaults. The split column is the first one of the layer that is in the sheet of `y`: the rows of another
+    /// sheet say nothing about this one's.
+    pub fn inherited_violin(&self, project: &crate::Project, y: ColumnId) -> crate::violin_style::ViolinStyle {
+        let mut violins = self.plots.iter().filter(|p| p.kind.is_violin()).map(|p| &p.decor.violin).peekable();
+        let first = violins.peek().map(|v| (*v).clone()).unwrap_or_default();
+        let split_by = violins.find_map(|v| crate::violin_style::split_in_sheet(project, y, v.split_by));
+        crate::violin_style::ViolinStyle { split_by, ..first }
     }
 
     /// The hexbin settings a plot added to this layer starts with: those of its first hexbin plot, else the

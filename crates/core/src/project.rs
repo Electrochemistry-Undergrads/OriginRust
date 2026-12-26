@@ -1362,13 +1362,11 @@ impl Project {
         y: ColumnId,
         y_error: Option<ColumnId>,
     ) -> Result<&mut crate::graph::Layer, ProjectError> {
-        // A violin added from another sheet keeps no split column of the first one (its rows differ).
-        let inherited =
-            self.graph(graph).and_then(|g| g.layers.get(layer)).map(|l| l.inherited_violin()).unwrap_or_default();
-        let violin = crate::violin_style::ViolinStyle {
-            split_by: crate::violin_style::split_in_sheet(self, y, inherited.split_by),
-            ..inherited
-        };
+        let violin = self
+            .graph(graph)
+            .and_then(|g| g.layers.get(layer))
+            .map(|l| l.inherited_violin(self, y))
+            .unwrap_or_default();
         let g = self.graph_mut(graph).ok_or(ProjectError::NoSuchWindow(graph))?;
         let l = g.layers.get_mut(layer).ok_or(ProjectError::NoSuchLayer(layer))?;
         l.plots.push(Plot {
@@ -2433,8 +2431,8 @@ impl Project {
         };
         let column = self.column(by).ok_or(ProjectError::NoSuchColumn(by))?;
         if crate::violin_style::split_levels(column).is_none() {
-            let n = crate::indexed::levels(column).len();
-            return Err(ProjectError::SplitViolin(format!("column {} holds {n}", column.display_name())));
+            let held = crate::violin_style::levels_held(column);
+            return Err(ProjectError::SplitViolin(format!("column {} holds {held}", column.display_name())));
         }
         if let Some(&y) = data.iter().find(|y| self.numeric(**y).is_none()) {
             let name = self.column(y).map_or_else(String::new, |c| c.display_name().to_string());

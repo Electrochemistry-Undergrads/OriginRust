@@ -2536,6 +2536,8 @@ enum Cell {
     Sample {
         entry: usize,
         row: Option<usize>,
+        /// The half of a split violin (T805).
+        half: Option<usize>,
         size: Option<f64>,
         length: f64,
         line_width: Option<f64>,
@@ -2582,9 +2584,11 @@ fn measure_legend_cells(cells: &mut [Cell], sample: f64, gap: f64, tab_advance: 
     width
 }
 
-fn legend_sample_color(entry: &PlotData) -> Color {
+fn legend_sample_color(entry: &PlotData, half: Option<usize>) -> Color {
     let plot = entry.plot;
-    if entry.vector.is_some() {
+    if entry.violin.as_ref().is_some_and(|v| v.split.is_some()) {
+        plot.decor.violin.split_colors[half.unwrap_or(0)]
+    } else if entry.vector.is_some() {
         plot.line.color
     } else if plot.kind == PlotKind::Line {
         legend_line_sample_fill(plot).unwrap_or(plot.line.color)
@@ -2622,10 +2626,6 @@ fn draw_legend(
     if !lg.visible || entries.is_empty() || entries.iter().any(|pd| pd.plot.kind.is_parallel()) {
         return;
     }
-    // Split violins list the two values of the split column, not the violins.
-    if crate::violin::draw_split_legend(out, lg, entries, f, m) {
-        return;
-    }
     if let LegendPosition::ManualTopLeft { x, y } = lg.position {
         crate::legend_anchor::place(out, m, f, (x, y), |out, position| {
             let mut legend = lg.clone();
@@ -2654,8 +2654,10 @@ fn draw_legend(
     let text_width = |t: &str| text::segments_width(m, &segments(t), &lg.font, fs);
     let outer_space = |c: char| c != '\t' && c.is_whitespace();
 
-    let text = (lg.text.clone())
-        .unwrap_or_else(|| lg.drawn_text(owner_layer, &ids[..listed], entries.first().map(|pd| pd.plot)));
+    let text = lg.text.clone().unwrap_or_else(|| {
+        let plots: Vec<&Plot> = entries.iter().take(listed).map(|pd| pd.plot).collect();
+        lg.drawn_text(project, owner_layer, &ids[..listed], &plots)
+    });
     let title_lines = lg.shown_title().map(legend::lines).unwrap_or_default();
     // Below a title an empty text is no line.
     let entry_lines = if text.is_empty() && !title_lines.is_empty() { Vec::new() } else { legend::lines(&text) };
@@ -2726,6 +2728,7 @@ fn draw_legend(
                             entry,
                             row: legend::symbol_row(options)
                                 .or_else(|| legend::category_row(project, entries[entry], options)),
+                            half: legend::split_half(entries[entry], options),
                             size: legend::symbol_size(options, fs),
                             length,
                             line_width,
@@ -2845,7 +2848,7 @@ fn draw_legend(
         let stroke = lg.frame.then(|| Stroke::solid(color, width));
         out.push(Item::Rect { rect: Rect { x: x0, y: y0, w, h }, fill: lg.background, stroke });
     }
-    let row_color = if lg.text_color_follows_plot { legend_sample_color(entries[0]) } else { lg.font.color };
+    let row_color = if lg.text_color_follows_plot { legend_sample_color(entries[0], None) } else { lg.font.color };
     let mut marker_styles = vec![None; entries.len()];
     let mut font = lg.font.clone();
     for (r, row) in rows.iter().enumerate() {
@@ -2866,7 +2869,7 @@ fn draw_legend(
                     x += legend_sample_advance(*length, sample);
                     after_symbol = true;
                 }
-                &Cell::Sample { entry: k, row, size, length, line_width, style } => {
+                &Cell::Sample { entry: k, row, half, size, length, line_width, style } => {
                     let (sx0, sx1) = (x, x + length);
                     let entry = entries[k];
                     let plot = entry.plot;
@@ -2888,7 +2891,7 @@ fn draw_legend(
                         font.color = if style == LineSampleStyle::LineOnly {
                             plot.line.color
                         } else {
-                            symbol.as_ref().map_or_else(|| legend_sample_color(entry), |sym| sym.color)
+                            symbol.as_ref().map_or_else(|| legend_sample_color(entry, half), |sym| sym.color)
                         };
                     }
                     x += legend_sample_advance(length, sample);
@@ -2958,14 +2961,8 @@ fn draw_legend(
                             stroke: Some(Stroke::solid(plot.symbol.color, plot.line.width_pt.max(0.5))),
                         });
                     } else if plot.kind.is_violin() {
-                        // A small filled box like the silhouette: the tinted fill, outlined in the plot colour.
-                        fill::fill_rect(
-                            out,
-                            Rect { x: sx0, y: cy - fs / 2.0, w: sample, h: fs },
-                            crate::violin::violin_fill_color(plot, plot.symbol.color),
-                            &plot.decor.fill,
-                            Some(Stroke::solid(plot.symbol.color, plot.line.width_pt.max(0.5))),
-                        );
+                        let box_ = Rect { x: sx0, y: cy - fs / 2.0, w: sample, h: fs };
+                        crate::violin::draw_legend_sample(out, entry, half, box_);
                     } else if plot.kind.is_ridgeline() {
                         // A small box in the ridge's fill and outline.
                         fill::fill_rect(

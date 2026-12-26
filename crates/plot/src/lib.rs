@@ -617,16 +617,27 @@ pub fn legend_text(project: &Project, graph: WindowId, layer: usize) -> Result<S
 
 /// The automatic text of the legend of layer `layer`, which "Refresh legend" goes back to.
 pub fn legend_automatic_text(project: &Project, graph: WindowId, layer: usize) -> Result<String, PlotError> {
+    legend_ids_and_text(project, graph, layer).map(|(_, text)| text)
+}
+
+/// The ids of the plots that the legend of layer `layer` lists, as `\l(n)` names them, and its automatic text. Split
+/// violins share their two lines, so that not every id is in the text.
+pub fn legend_ids_and_text(
+    project: &Project,
+    graph: WindowId,
+    layer: usize,
+) -> Result<(Vec<String>, String), PlotError> {
     let g = project.graph(graph).ok_or(PlotError::NoSuchGraph(graph))?;
     let l = g.layers.get(layer).ok_or(PlotError::NoSuchLayer(layer))?;
-    let first = std::cell::Cell::new(None);
+    let plots = std::cell::RefCell::new(Vec::new());
     let ids = g.legend_ids_by_slot(layer, |j| {
         let member = &g.layers[j];
         let data = data::collect(project, member);
-        first.set(first.get().or(data.plots.first().map(|p| p.plot)));
+        plots.borrow_mut().extend(data.plots.iter().map(|p| p.plot));
         legend::plot_slots(member, &data.plots, l.legend.stock_multi_y)
     });
-    Ok(l.legend.drawn_text(layer, &ids, first.get()))
+    let text = l.legend.drawn_text(project, layer, &ids, &plots.into_inner());
+    Ok((ids, text))
 }
 
 /// The scene of a graph, with the pickable objects that [`hit::hit_test`] looks at, measured

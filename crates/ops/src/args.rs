@@ -1291,7 +1291,8 @@ pub struct PlotArgs {
     /// to the next column's at the same row with drop lines, X and Y exchanged; scatter-rug is a scatter
     /// with a rug (one short line per point) beside the bottom and left axes; violin draws each
     /// Y column as a mirrored kernel density silhouette, like box (also violin-box, violin-point,
-    /// violin-quartile, violin-stick and half-violin, which differ in the marks inside); ridgeline draws
+    /// violin-quartile, violin-stick and half-violin, which differ in the marks inside; split-violin takes two or
+    /// more Y columns, the last one with exactly two levels that give the halves of each violin); ridgeline draws
     /// each Y column as a density curve on its own baseline, the columns stacked up the page; hexbin bins
     /// the X column against the first Y column into hexagons coloured by their count (see --hex-bins);
     /// parallel (two or more Y columns) draws one vertical axis per column and one line per row, coloured by a

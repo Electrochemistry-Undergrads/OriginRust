@@ -1,6 +1,6 @@
 # T805: Violin settings of the Distribution tab
 
-**Status:** working 2026-12-26 (builder, round 3; not yet merged).
+**Status:** working 2026-12-26 (round 4; not yet merged).
 **Size:** M.
 
 ## Goal
@@ -23,7 +23,7 @@ From OriginLab's published help (not measured in Origin; the help gives no defau
   Maximum, Inner Split by (only columns of the sheet with exactly two levels), Scale within Plot/Panel and the two
   colours of the halves. The settings go to every violin of the layer; undo works.
 - Scale: Width (the default, as before), Count (the widest part in proportion to the number of values) and Area (every
-  curve with the area of the largest; the layer keeps the Width-mode widest part).
+  curve with the area of the largest; the layer keeps the Width-mode widest part, also with Scale within Plot/Panel).
 - Scale to Maximum sets the amplitude; Extend and the bandwidth rules are passed to the density of `argos-calc`.
 - Split Violin (template `split-violin`, Plot > Statistics > Split Violin): the last selected column must hold exactly
   two levels; the left half is the first level, the right half the second. Other numbers of levels are refused with
@@ -33,14 +33,17 @@ From OriginLab's published help (not measured in Origin; the help gives no defau
 - A default style is not written to the file, so old files and the golden violin drawing do not change.
 - Split Violin from the menu: the selected columns go to the project unfiltered, in selection order; a text column of
   two levels last makes the split. With no column selected or only data columns, the project refuses with the reason.
-- The legend of split violins lists the two levels only when every plot of the legend is a split violin with the same
-  levels and colours. A title, a legend text or several columns, or any other plot in the legend, give the usual legend
-  (which lists the plots, as a title and columns need it); the levels are not drawn with a title.
-- The split column belongs to one sheet. A violin added from another sheet keeps no split column of the first
-  violin's sheet; the dialog copies a changed split column only to violins of its own sheet.
+- The legend of split violins has a row for each of the two levels in the split colours, once for all violins with the
+  same levels and colours. Other plots keep their rows. The rows are lines of the automatic legend text
+  (`\l(1,m1) %(1,m1)`), so title, columns, position and editing work as in every legend.
+- The split column belongs to one sheet. An added violin takes the split column of a violin of its own sheet or none;
+  "Use this style for all plots" does not carry it to another sheet; the dialog changes it only for the violins of the
+  sheet of the plot being edited (None too).
+- A half with one value or equal values has no curve; it shows a short tick at the median (Quartile and Stick variants).
 - Deleting the split column clears it: the violin is drawn unsplit. A split column of another sheet (only by hand in a
   file) draws no halves, and the tab shows "(not in this sheet)".
-- The Inner Split test of a column scans it only until a third level is seen; a refusal says "three or more levels".
+- The Inner Split test of a column scans it only until a third level is seen; a refusal says "three or more levels", in the
+  command line and from the menu (a column of 100 000 different texts took 26 seconds before).
   The Distribution tab makes the list of columns only while the list is open.
 - CLI: `--violin-scale-within` works with a template that already splits (Split Violin); a half violin refuses
   `--violin-split` and `--violin-scale-within` with the reason.
@@ -54,14 +57,20 @@ From OriginLab's published help (not measured in Origin; the help gives no defau
   bandwidth, the bandwidth rules, split halves as separate densities, refusal of a column without two levels,
   Scale within Plot.
 - The density under all of this is the one of `argos-calc`, checked against scipy (`tools/kde-ref.py`,
-  `crates/calc/tests/it/scipy_kde.rs`).
+  `crates/calc/tests/it/scipy_kde.rs`). The drawn half widths of all three scales, with and without Scale within Plot, and
+  of all bandwidth rules were also recomputed with scipy from the SVG once; that comparison is not a committed test.
 - `crates/cli/tests/it/violin.rs`: the settings saved for every violin, Split Violin with its two-level rule, and the
   option checks.
 - `crates/app/src/app/ui_tests/violin.rs`: the Distribution tab controls with undo; Split Violin from the Plot menu (it
   clicks the menu item: data columns alone are refused, the text column of two levels last makes the split); deleting
   the split column.
-- `violin_scale_tests.rs`: the legend rule (split only when all plots are split alike; title and other plots kept), a
-  violin of another sheet keeps no split column, and draws no halves from a column of another sheet.
+- `violin_scale_tests.rs`: the legend rows and their colours for split violins alone, with a title, in two columns, with
+  a scatter or an unsplit violin, with two sets of colours, and in a text of one's own; the tick of a half with one
+  value; a violin of another sheet keeps no split column, and draws no halves from a column of another sheet.
+- `crates/core/src/violin_style.rs`: the level count stops at three; the split column a new violin starts with; the refusal
+  of a column of 200 000 different texts.
+- `crates/app/src/app/ui_tests/violin.rs`: every control of the tab in one undo step; violins of two sheets with the
+  Inner Split list; "Use this style for all plots" and Layer Contents with a second sheet.
 - `crates/cli/tests/it/violin.rs`: the refusal of a column with three or more levels; `--violin-scale-within` with
   `-t split-violin` alone; half violins refuse the split options.
 
@@ -69,6 +78,6 @@ From OriginLab's published help (not measured in Origin; the help gives no defau
 
 - Not measured: the default Scale, Extend and Scale to Maximum of Origin, whether Count uses the values of the whole
   violin or of each bin, and where Origin puts the colours of the halves when Fill is by point.
-- Not checked against scipy at plot level: the scaled half widths. Only the density under them is.
+- When a violin has no usable rows, the X axis is too short for the violins that follow. Older than this task.
 - The Fill of a violin in Plot Details (the fill colour is still Argos's), curve types other than kernel smooth, the
   curve next to a box, violins from binned data, grouped violins from indexed data.

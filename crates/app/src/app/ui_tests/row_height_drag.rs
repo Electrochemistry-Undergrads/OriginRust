@@ -576,7 +576,7 @@ fn a_fit_counts_one_line_for_a_cell_that_does_not_wrap() {
     let mut fitted = |text: &str, format: CellFormat| {
         change(&mut h, |s| {
             s.columns[1].data = ColumnData::text(vec![text.into()]);
-            s.cell_formats.clear();
+            s.cell_formats = Default::default();
             s.apply_cell_format(FormatTarget::cells(vec![b], 0, Some(0)), format);
             s.row_sizes.set_runs(&[(0..1, NonZeroU16::new(100))]);
         });

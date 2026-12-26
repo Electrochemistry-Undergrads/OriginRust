@@ -722,6 +722,11 @@ pub struct ReadOptions {
     /// Excel: leave hidden sheets out when --sheets is not given.
     #[arg(long)]
     pub skip_hidden_sheets: bool,
+    /// Excel (.xlsx, .xlsm): read the values only, not the cell formats (fonts, fill colours,
+    /// alignment, wrap text, simple number formats, column widths and row heights). They are read by
+    /// default, as Origin's Import Cell Formats; .xls files give values only.
+    #[arg(long)]
+    pub no_cell_formats: bool,
     /// PDF (File > Import > PDF Tables): the pages to read, for example "1-3,5,8-" (8- runs to the
     /// last page). Default: every page. Re-Import reads the same pages.
     #[arg(long, value_name = "LIST")]

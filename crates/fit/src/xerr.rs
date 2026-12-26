@@ -10,28 +10,65 @@
 //! the variances behind the standard errors are multiplied by the reduced chi-square only when it
 //! is above 1, the covariance matrix always is, and the correlation coefficient reported is the
 //! plain (unweighted) one of x and y.
+//!
+//! Origin's other two computation methods (help pages only, not measured; `docs/spec/fitting.md`,
+//! section 12) are here too: the FV method of Fasano and Vio (1988), with York's errors and the
+//! same line, and Deming's regression with the ratio of the standard deviations of y and x. York
+//! also takes a correlation between the x and y errors (York et al. 2004). The choices of Argos
+//! that the help does not give are written in `docs/spec/fitting.md` as well.
 
 use crate::dist::{f_upper_p, t_critical, t_two_sided_p};
 use crate::report::{Anova, FitError, FitReport, FitStatus, Parameter, Statistics};
 use crate::rounding::{above, coefficient, mean_and_spread, rounding_ss};
+
+/// The computation method of the straight line (Origin's "Computation Method").
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum XErrMethod {
+    /// York's iteration, the least-squares line of errors in both variables (the default).
+    #[default]
+    York,
+    /// Fasano and Vio (1988): the same line as York's, found by a quadratic in the slope.
+    Fv,
+    /// Deming's regression: x and y errors that are the same for all points, in the ratio of
+    /// `sd_y` to `sd_x`. It needs no error column.
+    Deming,
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct XErrOptions {
     pub confidence_level: f64,
     /// Multiply the variances of the standard errors and limits by the reduced chi-square:
     /// `Some(true)` always, `Some(false)` never. `None` (default) does what Origin does: only
-    /// when the reduced chi-square is above 1.
+    /// when the reduced chi-square is above 1. York only.
     pub scale_errors: Option<bool>,
+    /// The computation method. York by default.
+    pub method: XErrMethod,
+    /// The correlation between the x and y errors, the same for every point: between -1 and 1,
+    /// 0 for unrelated errors. York only; 0 for the other methods.
+    pub correlation: f64,
+    /// Deming: the standard deviation of x, the same for every point. Only the ratio with `sd_y`
+    /// matters. Must be above 0.
+    pub sd_x: f64,
+    /// Deming: the standard deviation of y, the same for every point. Must be above 0.
+    pub sd_y: f64,
 }
 
 impl Default for XErrOptions {
     fn default() -> Self {
-        XErrOptions { confidence_level: 0.95, scale_errors: None }
+        XErrOptions {
+            confidence_level: 0.95,
+            scale_errors: None,
+            method: XErrMethod::York,
+            correlation: 0.0,
+            sd_x: 1.0,
+            sd_y: 1.0,
+        }
     }
 }
 
 /// Fits `y = Intercept + Slope * x` to points with the standard errors `sx` of x and `sy` of y. A
-/// point with a missing x, y or error is left out.
+/// point with a missing x, y or error is left out. Deming's method ignores the error columns
+/// (`sx` and `sy` may be anything of the same length); only a missing x or y leaves a point out.
 pub fn fit_linear_xerr(
     x: &[f64],
     y: &[f64],
@@ -47,6 +84,20 @@ pub fn fit_linear_xerr(
         return Err(FitError::Failed(format!(
             "the confidence level must be strictly between 0 and 1, not {}",
             opts.confidence_level
+        )));
+    }
+    if opts.method != XErrMethod::York && opts.correlation != 0.0 {
+        return Err(FitError::Failed(
+            "a correlation between the x and y errors is used only with York's method".into(),
+        ));
+    }
+    if opts.method == XErrMethod::Deming {
+        return fit_deming(x, y, opts);
+    }
+    if !(opts.correlation.is_finite() && opts.correlation > -1.0 && opts.correlation < 1.0) {
+        return Err(FitError::Failed(format!(
+            "the correlation between the x and y errors must be between -1 and 1, not {}",
+            opts.correlation
         )));
     }
     let used: Vec<usize> = (0..n_all)
@@ -71,7 +122,12 @@ pub fn fit_linear_xerr(
     if px.iter().map(|v| (v - mx).powi(2)).sum::<f64>() == 0.0 {
         return Err(FitError::Failed("all x values are equal, so the slope is not determined".into()));
     }
-    let b = york_slope(&px, &py, &psx, &psy).ok_or_else(|| {
+    if opts.method == XErrMethod::Fv {
+        let report = fit_fv(&px, &py, &psx, &psy, opts.confidence_level)?;
+        return Ok(expand(report, x, y, &used));
+    }
+    let rho = opts.correlation;
+    let b = york_slope(&px, &py, &psx, &psy, rho).ok_or_else(|| {
         FitError::Failed(format!(
             "the iteration for the slope did not converge in {MAX_STEPS} steps, so there is no line to report \
              (Origin refuses this fit too); check the errors, or subtract a constant from x when its values are \
@@ -81,14 +137,22 @@ pub fn fit_linear_xerr(
     let (mut w, mut beta) = (vec![0.0; n], vec![0.0; n]);
     // Final weights and sums at the converged slope.
     for i in 0..n {
-        w[i] = 1.0 / (psy[i] * psy[i] + b * b * psx[i] * psx[i]);
+        w[i] = if rho == 0.0 {
+            1.0 / (psy[i] * psy[i] + b * b * psx[i] * psx[i])
+        } else {
+            1.0 / york_denominator(psx[i], psy[i], b, rho)
+        };
     }
     let sw: f64 = w.iter().sum();
     let xbar = (0..n).map(|i| w[i] * px[i]).sum::<f64>() / sw;
     let ybar = (0..n).map(|i| w[i] * py[i]).sum::<f64>() / sw;
     for i in 0..n {
         let (u, v) = (px[i] - xbar, py[i] - ybar);
-        beta[i] = w[i] * (u * psy[i] * psy[i] + b * v * psx[i] * psx[i]);
+        beta[i] = if rho == 0.0 {
+            w[i] * (u * psy[i] * psy[i] + b * v * psx[i] * psx[i])
+        } else {
+            w[i] * (u * psy[i] * psy[i] + b * v * psx[i] * psx[i] - (b * u + v) * rho * psx[i] * psy[i])
+        };
     }
     let a = ybar - b * xbar;
     // Once more on what this leaves: exact data then leave only the rounding of the data.
@@ -195,6 +259,236 @@ pub fn fit_linear_xerr(
     })
 }
 
+/// Stop of the FV iteration: `|b' - b| <= FV_TOL (|b'| + |b|)`.
+const FV_TOL: f64 = 1e-13;
+
+/// The FV method (Fasano and Vio 1988), on points that have x and y errors. The weights are
+/// `W = 1/(b^2 sx^2 + sy^2)`, the means are weighted, and the slope is the root with the `+` sign
+/// of `A b^2 + B b - C = 0` with `A = sum W^2 sx^2 U V`, `B = sum W^2 (sy^2 U^2 - sx^2 V^2)`,
+/// `C = sum W^2 sy^2 U V` (U, V: deviations from the weighted means). It starts from the unweighted
+/// slope. The standard errors are those of the weighted straight line with the final weights,
+/// scaled by `S / (n - 2)` always (Argos's choice; the help only says "see Linear Regression Model").
+/// Only the parameters, their standard errors and the covariance matrix are reported, as Origin
+/// does: t, probabilities, limits and the statistics are blank (NaN).
+fn fit_fv(x: &[f64], y: &[f64], sx: &[f64], sy: &[f64], level: f64) -> Result<FitReport, FitError> {
+    let n = x.len();
+    if n < 3 {
+        return Err(FitError::TooFewPoints { have: n, need: 3 });
+    }
+    let nf = n as f64;
+    let (mx, my) = (x.iter().sum::<f64>() / nf, y.iter().sum::<f64>() / nf);
+    let (mut xx, mut xy) = (0.0, 0.0);
+    for i in 0..n {
+        xx += (x[i] - mx) * (x[i] - mx);
+        xy += (x[i] - mx) * (y[i] - my);
+    }
+    let not_converged = || {
+        FitError::Failed(format!(
+            "the FV iteration for the slope did not converge in {MAX_STEPS} steps, so there is no line to report; \
+             check the errors"
+        ))
+    };
+    let weights = |b: f64| -> Vec<f64> { (0..n).map(|i| 1.0 / (b * b * sx[i] * sx[i] + sy[i] * sy[i])).collect() };
+    let means = |w: &[f64], sw: f64| -> (f64, f64) {
+        let xbar = (0..n).map(|i| w[i] * x[i]).sum::<f64>() / sw;
+        let ybar = (0..n).map(|i| w[i] * y[i]).sum::<f64>() / sw;
+        (xbar, ybar)
+    };
+    let mut b = xy / xx;
+    let mut steps_done = false;
+    for _ in 0..MAX_STEPS {
+        let w = weights(b);
+        let sw: f64 = w.iter().sum();
+        let (xbar, ybar) = means(&w, sw);
+        let (mut qa, mut qb, mut qc) = (0.0, 0.0, 0.0);
+        for i in 0..n {
+            let (u, v) = (x[i] - xbar, y[i] - ybar);
+            let w2 = w[i] * w[i];
+            qa += w2 * sx[i] * sx[i] * u * v;
+            qb += w2 * (sy[i] * sy[i] * u * u - sx[i] * sx[i] * v * v);
+            qc += w2 * sy[i] * sy[i] * u * v;
+        }
+        let root = (qb * qb + 4.0 * qa * qc).sqrt();
+        let next = if qb >= 0.0 { 2.0 * qc / (qb + root) } else { (root - qb) / (2.0 * qa) };
+        if !next.is_finite() {
+            break;
+        }
+        let done = (next - b).abs() <= FV_TOL * (next.abs() + b.abs());
+        b = next;
+        if done {
+            steps_done = true;
+            break;
+        }
+    }
+    if !steps_done {
+        return Err(not_converged());
+    }
+    let w = weights(b);
+    let sw: f64 = w.iter().sum();
+    let (xbar, ybar) = means(&w, sw);
+    let a = ybar - b * xbar;
+    let suu: f64 = (0..n).map(|i| w[i] * (x[i] - xbar).powi(2)).sum();
+    let s: f64 = (0..n).map(|i| w[i] * (y[i] - a - b * x[i]).powi(2)).sum();
+    let (_, tss) = mean_and_spread(y, &w);
+    // Points on the line but for the rounding of x and y have no residual sum of squares.
+    let noise = rounding_ss(&w, |i| y[i].abs() + (b * x[i]).abs(), tss);
+    let s = above(s, noise);
+    let dof = n - 2;
+    let s2 = s / dof as f64;
+    let var_b = s2 / suu;
+    let var_a = s2 * (1.0 / sw + xbar * xbar / suu);
+    let cov_ab = -s2 * xbar / suu;
+    let report = FitReport {
+        model: "Linear with X Error".into(),
+        equation: "y = Intercept + Slope*x".into(),
+        params: vec![fv_parameter("Intercept", a, var_a.sqrt()), fv_parameter("Slope", b, var_b.sqrt())],
+        stats: Statistics {
+            n_points: n,
+            dof,
+            rss: f64::NAN,
+            reduced_chi_sqr: f64::NAN,
+            r_squared: f64::NAN,
+            adj_r_squared: f64::NAN,
+            pearson_r: None,
+            iterations: None,
+        },
+        anova: None,
+        covariance: vec![var_a, cov_ab, cov_ab, var_b],
+        confidence_level: level,
+        fitted: vec![],
+        residuals: vec![],
+        status: FitStatus::Exact,
+        warnings: vec![],
+        damping: None,
+    };
+    Ok(report)
+}
+
+/// A parameter of a method that reports only value and standard error.
+fn fv_parameter(name: &str, value: f64, se: f64) -> Parameter {
+    Parameter {
+        name: name.into(),
+        value,
+        std_error: se,
+        fixed: false,
+        t_value: f64::NAN,
+        prob_t: f64::NAN,
+        lcl: f64::NAN,
+        ucl: f64::NAN,
+        dependency: f64::NAN,
+    }
+}
+
+/// Deming's regression on the points with a finite x and y (the error columns are not used).
+/// With `L = (sd_y / sd_x)^2`, unweighted means and sums of squares `SXX`, `SYY`, `SXY` about them,
+/// `b = (SYY - L SXX + sqrt((SYY - L SXX)^2 + 4 L SXY^2)) / (2 SXY)` and `a = ym - b xm`. The
+/// residual sum of squares is `RSS = sum (y - a - b x)^2 / (L + b^2)`, `s2 = RSS / (n - 2)`, and the
+/// standard errors follow Deming's error propagation as in `docs/spec/fitting.md` (section 12):
+/// with `k = L + b^2`, `z = (L u + b v) / k`, `T = sum (u v / b + 4 (z - zb)(z - u))` and
+/// `G = sum (L u^2 + v^2)`, `var b = s2 G / T^2`, `var a = s2 k / n + 2 (xm + 2 zb) zb Q + (xm + 2 zb)^2 var b`
+/// with `Q = s2 k / T`, and `cov(a, b) = -xm var b`.
+fn fit_deming(x: &[f64], y: &[f64], opts: &XErrOptions) -> Result<FitReport, FitError> {
+    let n_all = x.len();
+    let used: Vec<usize> = (0..n_all).filter(|&i| x[i].is_finite() && y[i].is_finite()).collect();
+    let n = used.len();
+    if !(opts.sd_x.is_finite() && opts.sd_x > 0.0 && opts.sd_y.is_finite() && opts.sd_y > 0.0) {
+        return Err(FitError::Failed("the standard deviations of x and of y must be finite and above 0".into()));
+    }
+    if n < 3 {
+        return Err(FitError::TooFewPoints { have: n, need: 3 });
+    }
+    let px: Vec<f64> = used.iter().map(|&i| x[i]).collect();
+    let py: Vec<f64> = used.iter().map(|&i| y[i]).collect();
+    let nf = n as f64;
+    let (xm, ym) = (px.iter().sum::<f64>() / nf, py.iter().sum::<f64>() / nf);
+    let (mut sxx, mut syy, mut sxy) = (0.0, 0.0, 0.0);
+    for i in 0..n {
+        let (u, v) = (px[i] - xm, py[i] - ym);
+        sxx += u * u;
+        syy += v * v;
+        sxy += u * v;
+    }
+    if sxx == 0.0 {
+        return Err(FitError::Failed("all x values are equal, so the slope is not determined".into()));
+    }
+    if sxy == 0.0 {
+        return Err(FitError::Failed(
+            "x and y are not correlated (SXY = 0), so Deming's slope is 0 or infinite and there is no line to report"
+                .into(),
+        ));
+    }
+    let l = (opts.sd_y / opts.sd_x).powi(2);
+    let d = syy - l * sxx;
+    let b = (d + (d * d + 4.0 * l * sxy * sxy).sqrt()) / (2.0 * sxy);
+    let a = ym - b * xm;
+    let k = l + b * b;
+    let ones = vec![1.0; n];
+    let (_, tss) = mean_and_spread(&py, &ones);
+    let w: Vec<f64> = vec![1.0 / k; n];
+    let raw_rss: f64 = (0..n).map(|i| (py[i] - a - b * px[i]).powi(2) / k).sum();
+    // Points on the line but for the rounding of x and y have no residual sum of squares.
+    let noise = rounding_ss(&w, |i| py[i].abs() + (b * px[i]).abs(), tss);
+    let rss = above(raw_rss, noise);
+    let dof = n - 2;
+    let s2 = rss / dof as f64;
+    let z: Vec<f64> = (0..n).map(|i| (l * (px[i] - xm) + b * (py[i] - ym)) / k).collect();
+    let zb = z.iter().sum::<f64>() / nf;
+    let (mut t_sum, mut g) = (0.0, 0.0);
+    for i in 0..n {
+        let (u, v) = (px[i] - xm, py[i] - ym);
+        t_sum += u * v / b + 4.0 * (z[i] - zb) * (z[i] - u);
+        g += l * u * u + v * v;
+    }
+    if t_sum == 0.0 || !t_sum.is_finite() {
+        return Err(FitError::Failed("the standard errors of Deming's line are not defined for these points".into()));
+    }
+    let var_b = s2 * g / (t_sum * t_sum);
+    let q = s2 * k / t_sum;
+    let var_a = s2 * k / nf + 2.0 * (xm + 2.0 * zb) * zb * q + (xm + 2.0 * zb).powi(2) * var_b;
+    let cov_ab = -xm * var_b;
+    let tcrit = t_critical(opts.confidence_level, dof);
+    let param = |name: &str, value: f64, var: f64| -> Parameter {
+        let se = var.sqrt();
+        let t = value / se;
+        Parameter {
+            name: name.into(),
+            value,
+            std_error: se,
+            fixed: false,
+            t_value: t,
+            prob_t: t_two_sided_p(t, dof),
+            lcl: value - tcrit * se,
+            ucl: value + tcrit * se,
+            dependency: f64::NAN,
+        }
+    };
+    let r2 = if tss > 0.0 { 1.0 - rss / tss } else { f64::NAN };
+    Ok(FitReport {
+        model: "Linear with X Error".into(),
+        equation: "y = Intercept + Slope*x".into(),
+        params: vec![param("Intercept", a, var_a), param("Slope", b, var_b)],
+        stats: Statistics {
+            n_points: n,
+            dof,
+            rss,
+            reduced_chi_sqr: s2,
+            r_squared: r2,
+            adj_r_squared: f64::NAN,
+            pearson_r: pearson(&px, &py),
+            iterations: None,
+        },
+        anova: None,
+        covariance: vec![var_a, cov_ab, cov_ab, var_b],
+        confidence_level: opts.confidence_level,
+        fitted: vec![],
+        residuals: vec![],
+        status: FitStatus::Exact,
+        warnings: vec![],
+        damping: None,
+    })
+    .map(|report| expand(report, x, y, &used))
+}
+
 /// Iteration limit of Origin's York routine.
 const MAX_STEPS: usize = 500;
 /// The iteration stops when `|b' - b| / (|b'| + |b|)` is below this.
@@ -234,7 +528,7 @@ fn start_slope(x: &[f64], y: &[f64], sx: &[f64], sy: &[f64]) -> f64 {
 /// York's iteration for the slope as Origin's routine runs it, or `None` when it has not stopped
 /// after 500 steps. The order of the arithmetic is Origin's on purpose: the stopping test is at the
 /// level of rounding, so another order would refuse other data.
-fn york_slope(x: &[f64], y: &[f64], sx: &[f64], sy: &[f64]) -> Option<f64> {
+fn york_slope(x: &[f64], y: &[f64], sx: &[f64], sy: &[f64], rho: f64) -> Option<f64> {
     let n = x.len();
     let wx: Vec<f64> = sx.iter().map(|e| 1.0 / (e * e)).collect();
     let wy: Vec<f64> = sy.iter().map(|e| 1.0 / (e * e)).collect();
@@ -242,7 +536,9 @@ fn york_slope(x: &[f64], y: &[f64], sx: &[f64], sy: &[f64]) -> Option<f64> {
     let mut w = vec![0.0; n];
     for _ in 0..MAX_STEPS {
         for i in 0..n {
-            w[i] = if sx[i] == 0.0 || sy[i] == 0.0 {
+            w[i] = if rho != 0.0 {
+                1.0 / york_denominator(sx[i], sy[i], b, rho)
+            } else if sx[i] == 0.0 || sy[i] == 0.0 {
                 1.0 / (sy[i] * sy[i] + b * b * sx[i] * sx[i])
             } else {
                 (wx[i] * wy[i]) / (wy[i] * (b * b) + wx[i])
@@ -258,7 +554,12 @@ fn york_slope(x: &[f64], y: &[f64], sx: &[f64], sy: &[f64]) -> Option<f64> {
         let (mut num, mut den) = (0.0, 0.0);
         for i in 0..n {
             let (u, v) = (x[i] - xbar, y[i] - ybar);
-            let wb = w[i] * (((v * b) / wx[i] + u / wy[i]) * w[i]);
+            let wb = if rho != 0.0 {
+                let bi = sy[i] * sy[i] * u + b * sx[i] * sx[i] * v - (b * u + v) * rho * sx[i] * sy[i];
+                w[i] * (bi * w[i])
+            } else {
+                w[i] * (((v * b) / wx[i] + u / wy[i]) * w[i])
+            };
             num += v * wb;
             den += wb * u;
         }
@@ -271,6 +572,28 @@ fn york_slope(x: &[f64], y: &[f64], sx: &[f64], sy: &[f64]) -> Option<f64> {
         }
     }
     None
+}
+
+/// York's `1/W = sy^2 + b^2 sx^2 - 2 b r sx sy` (York et al. 2004), the denominator of a weight.
+fn york_denominator(sx: f64, sy: f64, b: f64, rho: f64) -> f64 {
+    sy * sy + b * b * sx * sx - 2.0 * b * rho * sx * sy
+}
+
+/// Fills in the fitted values and residuals of every point from the points that were used, the
+/// missing ones being left out with a warning.
+fn expand(mut report: FitReport, x: &[f64], y: &[f64], used: &[usize]) -> FitReport {
+    let (a, b) =
+        (report.param("Intercept").map_or(f64::NAN, |p| p.value), report.param("Slope").map_or(f64::NAN, |p| p.value));
+    report.fitted = vec![f64::NAN; x.len()];
+    report.residuals = vec![f64::NAN; x.len()];
+    for &i in used {
+        report.fitted[i] = a + b * x[i];
+        report.residuals[i] = y[i] - report.fitted[i];
+    }
+    if used.len() < x.len() {
+        report.warnings.insert(0, format!("{} point(s) with a missing value were left out", x.len() - used.len()));
+    }
+    report
 }
 
 fn pearson(x: &[f64], y: &[f64]) -> Option<f64> {
@@ -297,7 +620,14 @@ mod tests {
         // Origin's ocmath_linear_fit_xyerror_york2003 gives these standard errors.
         let (x, y) = ([-4.834, -3.536], [5.5088, 3.6642]);
         let (sx, sy) = ([0.00377, 0.00329], [0.00781, 0.00489]);
-        let r = fit_linear_xerr(&x, &y, &sx, &sy, &XErrOptions { confidence_level: 0.95, scale_errors: None }).unwrap();
+        let r = fit_linear_xerr(
+            &x,
+            &y,
+            &sx,
+            &sy,
+            &XErrOptions { confidence_level: 0.95, scale_errors: None, ..Default::default() },
+        )
+        .unwrap();
         let (a, b) = (r.param("Intercept").unwrap(), r.param("Slope").unwrap());
         assert!((a.std_error - 0.036_062_722_358_8).abs() < 1e-8, "{}", a.std_error);
         assert!((b.std_error - 0.008_967_050_846_6).abs() < 1e-8, "{}", b.std_error);
@@ -367,5 +697,192 @@ mod tests {
     fn refuses_points_without_any_error() {
         let r = fit_linear_xerr(&[1.0, 2.0, 3.0], &[1.0, 2.0, 3.5], &[0.0; 3], &[0.0; 3], &XErrOptions::default());
         assert!(r.is_err());
+    }
+}
+
+/// The methods on the data of the brief (T832): x = 1..8, the errors given there. The expected numbers are
+/// from mpmath at 50 digits (York and FV by direct minimisation, Deming's standard errors by error propagation
+/// through the estimator), not from this code.
+#[cfg(test)]
+mod method_tests {
+    use super::*;
+
+    const X: [f64; 8] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0];
+    const Y: [f64; 8] = [2.3, 3.9, 6.4, 7.7, 10.6, 11.5, 14.4, 15.8];
+    const SX: [f64; 8] = [0.1, 0.2, 0.15, 0.3, 0.25, 0.2, 0.1, 0.35];
+    const SY: [f64; 8] = [0.2, 0.3, 0.25, 0.4, 0.3, 0.2, 0.45, 0.3];
+
+    fn close(got: f64, want: f64, what: &str) {
+        assert!((got - want).abs() <= 1e-8 * want.abs(), "{what}: got {got}, want {want}");
+    }
+
+    fn with(method: XErrMethod, correlation: f64) -> XErrOptions {
+        XErrOptions { method, correlation, ..Default::default() }
+    }
+
+    #[test]
+    fn york_without_correlation_matches_the_reference() {
+        let r = fit_linear_xerr(&X, &Y, &SX, &SY, &XErrOptions::default()).unwrap();
+        close(r.param("Intercept").unwrap().value, 0.2919324903, "intercept");
+        close(r.param("Slope").unwrap().value, 1.960024452, "slope");
+        close(r.param("Intercept").unwrap().std_error, 0.2860308219, "se intercept");
+        close(r.param("Slope").unwrap().std_error, 0.06851414294, "se slope");
+        close(r.stats.rss, 4.179720733, "S");
+        close(r.stats.reduced_chi_sqr, 0.6966201222, "reduced chi-square");
+        close(r.covariance[0], 0.05699302168, "cov aa");
+        close(r.covariance[1], -0.01135582548, "cov ab");
+        close(r.covariance[3], 0.003270065667, "cov bb");
+    }
+
+    #[test]
+    fn york_with_correlation_half_matches_the_reference() {
+        let r = fit_linear_xerr(&X, &Y, &SX, &SY, &with(XErrMethod::York, 0.5)).unwrap();
+        close(r.param("Intercept").unwrap().value, 0.2935273080, "intercept");
+        close(r.param("Slope").unwrap().value, 1.960429865, "slope");
+        close(r.param("Intercept").unwrap().std_error, 0.2275666565, "se intercept");
+        close(r.param("Slope").unwrap().std_error, 0.05736207067, "se slope");
+        close(r.stats.rss, 7.331264251, "S");
+        close(r.stats.reduced_chi_sqr, 1.221877375, "reduced chi-square");
+        close(r.covariance[0], 0.05178658315, "cov aa");
+        close(r.covariance[1], -0.01076900086, "cov ab");
+        close(r.covariance[3], 0.003290407152, "cov bb");
+    }
+
+    /// The reference of FV: the same line as York without correlation, its own standard errors (Argos's choice).
+    #[test]
+    fn fv_matches_the_reference_and_the_york_slope() {
+        let r = fit_linear_xerr(&X, &Y, &SX, &SY, &with(XErrMethod::Fv, 0.0)).unwrap();
+        let york = fit_linear_xerr(&X, &Y, &SX, &SY, &XErrOptions::default()).unwrap();
+        close(r.param("Intercept").unwrap().value, 0.2919324903, "intercept");
+        close(r.param("Slope").unwrap().value, 1.960024452, "slope");
+        assert!((r.param("Slope").unwrap().value - york.param("Slope").unwrap().value).abs() < 1e-10);
+        close(r.param("Intercept").unwrap().std_error, 0.2379693217, "se intercept");
+        close(r.param("Slope").unwrap().std_error, 0.05663782074, "se slope");
+        close(r.covariance[0], 0.05662939809, "cov aa");
+        close(r.covariance[1], -0.01119529226, "cov ab");
+        close(r.covariance[3], 0.003207842738, "cov bb");
+    }
+
+    #[test]
+    fn fv_reports_only_values_and_standard_errors() {
+        let r = fit_linear_xerr(&X, &Y, &SX, &SY, &with(XErrMethod::Fv, 0.0)).unwrap();
+        let slope = r.param("Slope").unwrap();
+        assert!(slope.t_value.is_nan() && slope.prob_t.is_nan() && slope.lcl.is_nan() && slope.ucl.is_nan());
+        assert!(r.stats.rss.is_nan() && r.stats.reduced_chi_sqr.is_nan() && r.stats.r_squared.is_nan());
+        assert!(r.stats.pearson_r.is_none() && r.anova.is_none());
+    }
+
+    #[test]
+    fn fv_needs_three_points() {
+        let e = fit_linear_xerr(&X[..2], &Y[..2], &SX[..2], &SY[..2], &with(XErrMethod::Fv, 0.0)).unwrap_err();
+        assert!(e.to_string().contains("2 usable points"), "{e}");
+    }
+
+    /// Deming with SDx = 1, SDy = 1 (L = 1): the reference values of the brief.
+    #[test]
+    fn deming_matches_the_reference_for_equal_standard_deviations() {
+        let r = fit_linear_xerr(&X, &Y, &SX, &SY, &with(XErrMethod::Deming, 0.0)).unwrap();
+        check_deming(&r, 0.1787049516, 1.976954455, 0.3304400526, 0.06548624402, 0.2185619996, 0.03642699993, 0.9986633520);
+        close(r.covariance[1], -0.01929801670, "cov ab");
+        close(r.stats.pearson_r.unwrap(), 0.9967278719, "pearson r");
+        close(r.param("Slope").unwrap().t_value, 30.18885083, "t slope");
+        let (lo, hi) = (r.param("Slope").unwrap().lcl, r.param("Slope").unwrap().ucl);
+        close(lo, 1.816715389, "lower limit slope");
+        close(hi, 2.137193522, "upper limit slope");
+        close(r.param("Intercept").unwrap().prob_t, 0.6081157582, "prob intercept");
+        close(r.param("Slope").unwrap().prob_t, 8.764817967e-8, "prob slope");
+        assert!(r.anova.is_none() && r.stats.adj_r_squared.is_nan());
+    }
+
+    /// Deming with SDx = 1, SDy = 2 (L = 4): the second column of the reference.
+    #[test]
+    fn deming_matches_the_reference_for_sd_y_twice_sd_x() {
+        let opts = XErrOptions { sd_y: 2.0, ..with(XErrMethod::Deming, 0.0) };
+        let r = fit_linear_xerr(&X, &Y, &SX, &SY, &opts).unwrap();
+        check_deming(&r, 0.1963409388, 1.973035347, 0.3299077532, 0.06537515333, 0.1355700858, 0.02259501430, 0.9991709012);
+        close(r.covariance[1], -0.01923259803, "cov ab");
+        close(r.param("Slope").unwrap().t_value, 30.18020221, "t slope");
+        close(r.param("Slope").unwrap().lcl, 1.813068109, "lower limit slope");
+        close(r.param("Slope").unwrap().ucl, 2.133002585, "upper limit slope");
+    }
+
+    fn check_deming(r: &FitReport, a: f64, b: f64, se_a: f64, se_b: f64, rss: f64, s2: f64, r2: f64) {
+        close(r.param("Intercept").unwrap().value, a, "intercept");
+        close(r.param("Slope").unwrap().value, b, "slope");
+        close(r.param("Intercept").unwrap().std_error, se_a, "se intercept");
+        close(r.param("Slope").unwrap().std_error, se_b, "se slope");
+        close(r.stats.rss, rss, "RSS");
+        close(r.stats.reduced_chi_sqr, s2, "reduced chi-square");
+        close(r.stats.r_squared, r2, "R^2");
+        assert_eq!(r.stats.dof, 6);
+    }
+
+    /// Deming's line does not depend on the error columns: they may be anything.
+    #[test]
+    fn deming_needs_no_error_columns() {
+        let with_cols = fit_linear_xerr(&X, &Y, &SX, &SY, &with(XErrMethod::Deming, 0.0)).unwrap();
+        let zeros = [0.0; 8];
+        let without = fit_linear_xerr(&X, &Y, &zeros, &zeros, &with(XErrMethod::Deming, 0.0)).unwrap();
+        assert_eq!(with_cols.param("Slope").unwrap().value, without.param("Slope").unwrap().value);
+    }
+
+    /// Swapping x and y and their standard deviations gives the inverse line (the slope is 1/b).
+    #[test]
+    fn deming_with_x_and_y_swapped_gives_the_inverse_slope() {
+        let opts = XErrOptions { sd_y: 2.0, ..with(XErrMethod::Deming, 0.0) };
+        let r = fit_linear_xerr(&X, &Y, &SX, &SY, &opts).unwrap();
+        let swapped = XErrOptions { sd_x: 2.0, sd_y: 1.0, ..with(XErrMethod::Deming, 0.0) };
+        let s = fit_linear_xerr(&Y, &X, &SY, &SX, &swapped).unwrap();
+        let (b, bs) = (r.param("Slope").unwrap().value, s.param("Slope").unwrap().value);
+        assert!((b * bs - 1.0).abs() < 1e-10, "{b} {bs}");
+    }
+
+    #[test]
+    fn deming_drops_only_rows_with_missing_x_or_y() {
+        let mut x = X.to_vec();
+        let mut y = Y.to_vec();
+        x[3] = f64::NAN;
+        y[5] = f64::NAN;
+        let r = fit_linear_xerr(&x, &y, &SX, &SY, &with(XErrMethod::Deming, 0.0)).unwrap();
+        assert_eq!(r.stats.n_points, 6);
+        assert!(r.fitted[3].is_nan() && r.fitted[5].is_nan() && r.fitted[0].is_finite());
+        assert!(r.warnings.iter().any(|w| w.contains("left out")));
+    }
+
+    #[test]
+    fn correlation_is_refused_for_fv_and_deming_and_outside_minus_one_and_one() {
+        for method in [XErrMethod::Fv, XErrMethod::Deming] {
+            let e = fit_linear_xerr(&X, &Y, &SX, &SY, &with(method, 0.5)).unwrap_err();
+            assert!(e.to_string().contains("York"), "{e}");
+        }
+        for rho in [1.0, -1.0, 1.5, f64::NAN] {
+            assert!(fit_linear_xerr(&X, &Y, &SX, &SY, &with(XErrMethod::York, rho)).is_err(), "{rho}");
+        }
+    }
+
+    #[test]
+    fn negative_correlation_is_accepted_for_york() {
+        let r = fit_linear_xerr(&X, &Y, &SX, &SY, &with(XErrMethod::York, -0.3)).unwrap();
+        assert!(r.param("Slope").unwrap().value.is_finite());
+    }
+
+    #[test]
+    fn deming_refuses_bad_standard_deviations_and_no_correlation() {
+        for (sdx, sdy) in [(0.0, 1.0), (1.0, -2.0), (f64::NAN, 1.0)] {
+            let opts = XErrOptions { sd_x: sdx, sd_y: sdy, ..with(XErrMethod::Deming, 0.0) };
+            assert!(fit_linear_xerr(&X, &Y, &SX, &SY, &opts).is_err(), "{sdx} {sdy}");
+        }
+        let flat = [3.0; 8];
+        let e = fit_linear_xerr(&X, &flat, &SX, &SY, &with(XErrMethod::Deming, 0.0)).unwrap_err();
+        assert!(e.to_string().contains("SXY = 0"), "{e}");
+    }
+
+    #[test]
+    fn deming_exact_line_has_no_residual() {
+        let x: Vec<f64> = (1..=6).map(f64::from).collect();
+        let y: Vec<f64> = x.iter().map(|v| 2.0 + 3.0 * v).collect();
+        let r = fit_linear_xerr(&x, &y, &[0.0; 6], &[0.0; 6], &with(XErrMethod::Deming, 0.0)).unwrap();
+        assert!((r.param("Slope").unwrap().value - 3.0).abs() < 1e-12);
+        assert_eq!(r.stats.rss, 0.0);
     }
 }

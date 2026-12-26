@@ -10,14 +10,21 @@ use argos_fit::multi::{MultiOptions, fit_multiple};
 use argos_fit::nlsf::{FitFunction, FitOptions, fit};
 use argos_fit::rout::rout;
 use argos_fit::subset::best_subsets;
-use argos_fit::xerr::{XErrOptions, fit_linear_xerr};
+use argos_fit::xerr::{XErrMethod, XErrOptions, fit_linear_xerr};
 use argos_fit::{FitReport, Parameter};
 
 const V: [f64; 10] = [3.0, 1.0, 4.0, 1.0, 5.0, 9.0, 2.0, 6.0, 5.0, 3.0];
 const W: [f64; 10] = [2.0, 7.0, 1.0, 8.0, 2.0, 8.0, 1.0, 8.0, 2.0, 8.0];
 const Z: [f64; 10] = [1.0, 2.0, 2.0, 5.0, 3.0, 7.0, 7.0, 8.0, 4.0, 6.0];
 /// The errors follow the scatter, so a perfect line has errors of 0 (Origin by default scales them only upward).
-const SCALED: XErrOptions = XErrOptions { confidence_level: 0.95, scale_errors: Some(true) };
+const SCALED: XErrOptions = XErrOptions {
+    confidence_level: 0.95,
+    scale_errors: Some(true),
+    method: XErrMethod::York,
+    correlation: 0.0,
+    sd_x: 1.0,
+    sd_y: 1.0,
+};
 const UNITS: [f64; 4] = [1e-12, 0.1, 1.0, 1e12];
 
 fn close(got: f64, want: f64, rel: f64, what: &str) {

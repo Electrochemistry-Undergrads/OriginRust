@@ -297,3 +297,17 @@ fn a_custom_date_format_of_the_axis_dates_the_value() {
     let label = straight_line::value_text(&StraightLine::new(true, start), axis, &resolved);
     assert_eq!(label, "2025-01-15");
 }
+
+#[test]
+fn a_custom_time_of_day_on_the_axis_keeps_the_seconds_of_a_line() {
+    let (mut p, g) = graph();
+    let axis = &mut p.graph_mut(g).unwrap().layers[0].x_axis;
+    let start = argos_core::datetime::date_value(2022, 10, 6).unwrap();
+    axis.min = Some(start);
+    axis.max = Some(start + 60.0 / 86_400.0);
+    axis.tick_format = TickFormat::Custom(argos_core::format::FormatCode::new("THH:mm:ss.##").unwrap());
+    let resolved = ticks::resolve_axis(axis, None);
+    // 15 s after the start is a day number of about 2.4e6: its label must still read 15 seconds.
+    let label = straight_line::value_text(&StraightLine::new(true, start + 15.0 / 86_400.0), axis, &resolved);
+    assert_eq!(label, "00:00:15.00");
+}

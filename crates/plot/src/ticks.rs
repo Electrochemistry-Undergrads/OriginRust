@@ -981,7 +981,10 @@ pub(crate) fn linear_labels(axis: &Axis, major: &[f64], step: f64) -> Vec<String
     if let TickFormat::DateTime(pat) = axis.tick_format {
         return date_labels(major, step, pat);
     }
-    let vals: Vec<f64> = major.iter().map(|v| clean(v / div)).collect();
+    // A custom date or time format needs the full digits of a Julian day (about 2.4e6 days, so 12 significant
+    // digits leave only milliseconds of a day short of the second).
+    let dated = matches!(axis.tick_format, TickFormat::Custom(code) if code.is_date_time());
+    let vals: Vec<f64> = major.iter().map(|v| clean_d(v / div, dated)).collect();
     match axis.tick_format {
         TickFormat::Auto => {
             let sd = (step / div).abs();
@@ -1418,6 +1421,33 @@ mod tests {
         assert!(r.labels[0].len() == 8, "{:?}", r.labels);
         // A plain axis is not affected.
         assert_eq!(resolve_axis(&axis(), Some((0.0, 1.0))).labels, vec!["0.0", "0.5", "1.0"]);
+    }
+
+    /// Seconds of day from a label such as `00:00:14.69`.
+    fn clock_seconds(label: &str) -> f64 {
+        let parts: Vec<f64> = label.split(':').map(|p| p.parse().unwrap()).collect();
+        parts[0] * 3600.0 + parts[1] * 60.0 + parts[2]
+    }
+
+    #[test]
+    fn a_custom_time_format_on_a_day_number_axis_keeps_the_fraction_of_a_second() {
+        use argos_core::datetime::date_value;
+        // The axis holds Julian days near 2.4e6, so a label must not be rounded to 12 significant digits.
+        let d0 = date_value(2022, 10, 6).unwrap();
+        // (format, the tick step in seconds, the rounding of the last shown digit in seconds)
+        for (format, step_s, half_unit) in [("THH:mm:ss.##", 15.0, 0.005), ("THH:mm:ss.###", 0.1, 0.0005)] {
+            let mut a = axis();
+            a.tick_format = TickFormat::Custom(FormatCode::new(format).unwrap());
+            a.min = Some(d0);
+            a.max = Some(d0 + step_s * 4.0 / 86_400.0);
+            a.major_step = Some(step_s / 86_400.0);
+            let r = resolve_axis(&a, None);
+            assert_eq!(r.labels.len(), 5, "{format}: {:?}", r.labels);
+            for (k, label) in r.labels.iter().enumerate() {
+                let want = k as f64 * step_s;
+                assert!((clock_seconds(label) - want).abs() <= half_unit, "{format}: {label} is not {want} s");
+            }
+        }
     }
 
     #[test]

@@ -234,6 +234,8 @@ fn bridged_tools_give_the_numbers_of_the_command_line() {
         json!({"brown_forsythe": true, "effect_size": true, "power": true, "power_sizes": [50, 100]}),
         &["anova", "--y", "B,C,D", "--brown-forsythe", "--effect-size", "--power", "--power-sizes", "50,100"],
     );
+    // T833: the grouping letters table of the one-way ANOVA.
+    parity(&dir, "anova", &["B", "C", "D"], json!({"letters": true}), &["anova", "--y", "B,C,D", "--letters"]);
     parity(
         &dir,
         "histogram",

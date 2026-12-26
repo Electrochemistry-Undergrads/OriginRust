@@ -12,9 +12,9 @@
 //! - `$A$1`, `A$1` and `$A1` are the same cell as `A1`; the `$` before the row keeps it when the formula is filled
 //!   down (T455: Fill Down copies a cell's formula to the rows below with its other row numbers shifted).
 //!
-//! Argos's choices (Origin 2019 not measured here): formulas that read other formula cells are worked out in up to
-//! ten passes, so chains settle; a formula that cannot be read or run leaves its cell empty; typing a value over the
-//! cell drops its formula. A formula cell moves with its row when rows are inserted, deleted or sorted (T462).
+//! Argos's choices (Origin 2019 not measured here): formulas that read other formula cells are worked out until they
+//! settle, and those that read themselves leave their cells as they are; a formula that cannot be read or run leaves
+//! its cell empty; whatever writes into the cell ends its formula (`cell_writes.rs`). A formula cell moves with its row when rows are inserted, deleted or sorted (T462).
 //! Its references to the sheet's own cells follow rows inserted or deleted there, as in a spreadsheet (T491): a
 //! reference below the change moves with its row, a range grows or shrinks, a reference to a deleted cell becomes
 //! `#REF!` (the formula then leaves its cell empty); `$` does not hold a reference still here, it only keeps its row in
@@ -39,8 +39,9 @@
 //! deleted rows, its column and sheet renames and deleted columns (`#REF!`), and the book's own rename, as references
 //! inside a book follow its edits.
 
-use crate::cell_links::{Value, write_result};
+use crate::cell_links::{CellSet, Value, write_result};
 use crate::column::ColumnData;
+use crate::formula::SheetHost;
 use crate::ids::{ColumnId, WindowId};
 use crate::project::{Project, ProjectError, Window};
 use serde::{Deserialize, Serialize};
@@ -51,6 +52,15 @@ pub struct CellFormula {
     pub column: ColumnId,
     pub row: usize,
     pub formula: String,
+    /// What the formula last put into the cell, to tell when something else wrote into it (T821).
+    #[serde(skip)]
+    pub(crate) shown: crate::cell_writes::Shown,
+}
+
+impl CellFormula {
+    pub fn new(column: ColumnId, row: usize, formula: impl Into<String>) -> Self {
+        CellFormula { column, row, formula: formula.into(), shown: Default::default() }
+    }
 }
 
 /// `formula` with its spreadsheet references written as column formula references. `has_column(sheet, name)` says
@@ -782,15 +792,15 @@ impl crate::worksheet::Worksheet {
             .collect();
     }
 
-    /// Moves the formula cells of these columns for `count` rows inserted before row `at` (T462), and their
-    /// references to the cells of these columns (T491).
-    pub(crate) fn formulas_insert_rows(&mut self, columns: &[ColumnId], at: usize, count: usize) {
-        for f in &mut self.cell_formulas {
-            if columns.contains(&f.column) && f.row >= at {
-                f.row += count;
-            }
-        }
+    /// The references of the sheet's formulas to the cells of these columns, for `count` rows inserted before row
+    /// `at` (T491). The formula cells themselves move with everything else in a cell (T462, T821).
+    pub(crate) fn formulas_follow_inserted_rows(&mut self, columns: &[ColumnId], at: usize, count: usize) {
         self.formulas_follow_rows(columns, &RowEdit::Insert { at, count });
+    }
+
+    /// The same for the deleted `rows`.
+    pub(crate) fn formulas_follow_deleted_rows(&mut self, columns: &[ColumnId], rows: std::ops::Range<usize>) {
+        self.formulas_follow_rows(columns, &RowEdit::Delete(rows));
     }
 
     /// Rewrites every formula's references to the cells of these columns of this sheet for `edit` (T491).
@@ -818,39 +828,6 @@ impl crate::worksheet::Worksheet {
         for f in &mut self.cell_formulas {
             f.formula = move_references(&f.formula, edit, &moved);
         }
-    }
-
-    /// Drops the formulas on the deleted `rows` of these columns and moves up those below (T462).
-    pub(crate) fn formulas_delete_rows(&mut self, columns: &[ColumnId], rows: std::ops::Range<usize>) {
-        self.cell_formulas.retain(|f| !(columns.contains(&f.column) && rows.contains(&f.row)));
-        for f in &mut self.cell_formulas {
-            if columns.contains(&f.column) && f.row >= rows.end {
-                f.row -= rows.len();
-            }
-        }
-        self.formulas_follow_rows(columns, &RowEdit::Delete(rows));
-    }
-
-    /// Puts the formula cells of these columns in the order `order` (new row i takes old row `order[i]`); formulas
-    /// on rows not in `order` are dropped (T462).
-    pub(crate) fn formulas_reorder_rows(&mut self, columns: &dyn Fn(ColumnId) -> bool, order: &[usize], rows: usize) {
-        if self.cell_formulas.is_empty() {
-            return;
-        }
-        let mut new_row = std::collections::HashMap::new();
-        for (i, src) in order.iter().enumerate() {
-            new_row.entry(*src).or_insert(i);
-        }
-        let old = std::mem::take(&mut self.cell_formulas);
-        self.cell_formulas = old
-            .into_iter()
-            .filter_map(|mut f| {
-                if columns(f.column) && f.row < rows {
-                    f.row = *new_row.get(&f.row)?;
-                }
-                Some(f)
-            })
-            .collect();
     }
 }
 
@@ -1072,8 +1049,8 @@ impl Project {
         let src = self.translated(column, formula).ok_or(ProjectError::NoSuchColumn(column))?;
         argos_expr::Expr::parse(&src).map_err(|e| ProjectError::CellFormula(e.to_string()))?;
         let sheet = self.sheet_of_mut(column).ok_or(ProjectError::NoSuchColumn(column))?;
-        sheet.cell_formulas.retain(|f| !(f.column == column && f.row == row));
-        sheet.cell_formulas.push(CellFormula { column, row, formula: formula.trim().to_string() });
+        sheet.cells_written(&[column], Some(row..row + 1));
+        sheet.cell_formulas.push(CellFormula::new(column, row, formula.trim()));
         self.refresh_cell_formulas();
         Ok(())
     }
@@ -1088,7 +1065,7 @@ impl Project {
             if let ColumnData::Mixed { texts, .. } = &c.data {
                 found.extend(texts.iter().filter_map(|(row, t)| {
                     let formula = t.trim().strip_prefix('=')?.trim().to_string();
-                    Some(CellFormula { column: c.id, row: *row, formula })
+                    Some(CellFormula::new(c.id, *row, formula))
                 }));
             }
         }
@@ -1116,11 +1093,11 @@ impl Project {
         let names: Vec<String> = sheet.columns.iter().map(|c| c.short_name.clone()).collect();
         let has = |n: &str| names.iter().any(|c| c == n);
         let filled: Vec<CellFormula> = (row + 1..=last)
-            .map(|r| CellFormula { column, row: r, formula: shift_rows(&formula, (r - row) as i64, &has) })
+            .map(|r| CellFormula::new(column, r, shift_rows(&formula, (r - row) as i64, &has)))
             .collect();
         let n = filled.len();
         let sheet = self.sheet_of_mut(column).ok_or(ProjectError::NoSuchColumn(column))?;
-        sheet.cell_formulas.retain(|f| !(f.column == column && f.row > row && f.row <= last));
+        sheet.cells_written(&[column], Some(row + 1..last + 1));
         sheet.cell_formulas.extend(filled);
         self.refresh_cell_formulas();
         Ok(n)
@@ -1145,11 +1122,11 @@ impl Project {
         let filled: Vec<CellFormula> = ids[at + 1..]
             .iter()
             .enumerate()
-            .map(|(k, c)| CellFormula { column: *c, row, formula: shift_columns(&formula, k as i64 + 1, &order) })
+            .map(|(k, c)| CellFormula::new(*c, row, shift_columns(&formula, k as i64 + 1, &order)))
             .collect();
         let n = filled.len();
         let sheet = self.sheet_of_mut(column).ok_or(ProjectError::NoSuchColumn(column))?;
-        sheet.cell_formulas.retain(|f| !(f.row == row && ids[at + 1..].contains(&f.column)));
+        sheet.cells_written(&ids[at + 1..], Some(row..row + 1));
         sheet.cell_formulas.extend(filled);
         self.refresh_cell_formulas();
         Ok(n)
@@ -1188,12 +1165,14 @@ impl Project {
                 }
                 let down = shift_rows(&formula, (r - row) as i64, &has);
                 let formula = shift_columns(&down, (dc - first) as i64, &order);
-                filled.push(CellFormula { column: *c, row: r, formula });
+                filled.push(CellFormula::new(*c, r, formula));
             }
         }
         let n = filled.len();
         let sheet = self.sheet_of_mut(column).ok_or(ProjectError::NoSuchColumn(column))?;
-        sheet.cell_formulas.retain(|f| !filled.iter().any(|g| g.column == f.column && g.row == f.row));
+        let own = sheet.cell_formulas.iter().find(|f| f.column == column && f.row == row).cloned();
+        sheet.cells_written(&ids[first..=last.max(first)], Some(row..last_row.max(row) + 1));
+        sheet.cell_formulas.extend(own);
         sheet.cell_formulas.extend(filled);
         self.refresh_cell_formulas();
         Ok(n)
@@ -1208,8 +1187,8 @@ impl Project {
             let formula = spreadsheet_names(&formula);
             let readable = self.translated(column, &formula).is_some_and(|src| argos_expr::Expr::parse(&src).is_ok());
             if readable && let Some(sheet) = self.sheet_of_mut(column) {
-                sheet.cell_formulas.retain(|f| !(f.column == column && f.row == row));
-                sheet.cell_formulas.push(CellFormula { column, row, formula });
+                sheet.cells_written(&[column], Some(row..row + 1));
+                sheet.cell_formulas.push(CellFormula::new(column, row, formula));
                 n += 1;
             } else if let Some(c) = self.column_mut(column) {
                 c.set_cell_text(row, &text);
@@ -1227,7 +1206,7 @@ impl Project {
         before != sheet.cell_formulas.len()
     }
 
-    fn sheet_of_mut(&mut self, column: ColumnId) -> Option<&mut crate::worksheet::Worksheet> {
+    pub(crate) fn sheet_of_mut(&mut self, column: ColumnId) -> Option<&mut crate::worksheet::Worksheet> {
         self.windows.iter_mut().find_map(|w| match w {
             Window::Workbook(b) => b.sheets.iter_mut().find(|s| s.column(column).is_some()),
             _ => None,
@@ -1253,41 +1232,114 @@ impl Project {
         Some(translate_with_books(formula, &book.name, &has, &other))
     }
 
-    /// Works out every cell formula of the project and writes the values; true when a cell changed. Formulas that
-    /// read formula cells settle over up to ten passes.
+    /// Works out every cell formula of the project and writes the values; true when a cell changed. A formula whose
+    /// cell something else wrote into since ends instead. Formulas that read formula cells settle in any order;
+    /// those that read themselves, also through others, linked cells and calculated columns, leave their cells as they
+    /// are (T821). Linked cells and calculated columns are not written here, [`Project::follow_edit`] does it.
     pub fn refresh_cell_formulas(&mut self) -> bool {
-        let all: Vec<CellFormula> =
-            self.workbooks().flat_map(|b| b.sheets.iter().flat_map(|s| s.cell_formulas.iter().cloned())).collect();
-        if all.is_empty() {
+        if !self.has_cell_formulas() {
             return false;
         }
-        let mut changed = false;
+        self.end_formulas_written_over();
+        let start = self.clone();
+        let (still, moment) = (CellSet::new(), Moment::now());
+        // What the formulas read can follow them itself, and then a first value must not start to count up.
+        let through = self.has_cell_links() || self.sheets().flat_map(|s| &s.columns).any(|c| c.is_locked());
+        let mut changed = CellSet::new();
+        let mut settled = false;
+        if !through && !self.columns_go_round(&still) {
+            (changed, settled) = self.refresh_formulas_except(&still, moment);
+        }
+        if !settled {
+            let formulas: CellSet = self.sheets().flat_map(|s| &s.cell_formulas).map(|f| (f.column, f.row)).collect();
+            let mut values = crate::solve::solve(self, &start, &still, moment, through).values;
+            values.retain(|(c, row, _)| formulas.contains(&(*c, *row)));
+            changed.extend(self.write_cells(values));
+        }
+        self.note_shown_values();
+        !changed.is_empty()
+    }
+
+    /// The cell formulas but those of the cells `still`, ready to run; one that cannot be read has none.
+    pub(crate) fn readable_formulas(&self, still: &CellSet) -> Vec<(ColumnId, usize, Option<argos_expr::Expr>)> {
+        let all = self.sheets().flat_map(|s| &s.cell_formulas).filter(|f| !still.contains(&(f.column, f.row)));
+        all.map(|f| {
+            let src = self.translated(f.column, &f.formula);
+            (f.column, f.row, src.and_then(|src| argos_expr::Expr::parse(&src).ok()))
+        })
+        .collect()
+    }
+
+    /// Works out the cell formulas but those of the cells `still`, in up to ten passes. Returns the cells that
+    /// changed and whether the last pass changed none.
+    pub(crate) fn refresh_formulas_except(&mut self, still: &CellSet, moment: Moment) -> (CellSet, bool) {
+        let mut changed = CellSet::new();
+        if !self.has_cell_formulas() {
+            return (changed, true);
+        }
+        let all = self.readable_formulas(still);
         for _ in 0..10 {
-            let mut pass = false;
-            for f in &all {
-                let value = self
-                    .translated(f.column, &f.formula)
-                    .and_then(|src| self.evaluate_cell(f.column, &src))
-                    .unwrap_or(Value::Number(f64::NAN));
-                if let Some(c) = self.column_mut(f.column) {
-                    pass |= write_result(c, f.row, &value);
+            let mut settled = true;
+            for (column, row, expr) in &all {
+                let value = expr.as_ref().and_then(|e| self.evaluate_cell((*column, *row), e, moment));
+                let value = value.unwrap_or(Value::Number(f64::NAN));
+                if let Some(c) = self.column_mut(*column)
+                    && write_result(c, *row, &value)
+                {
+                    settled = false;
+                    changed.insert((*column, *row));
                 }
             }
-            changed |= pass;
-            if !pass {
-                break;
+            if settled {
+                return (changed, true);
             }
         }
-        changed
+        (changed, false)
     }
 
     /// The value of a translated formula, read in `column`'s sheet.
-    fn evaluate_cell(&self, column: ColumnId, src: &str) -> Option<Value> {
-        let text = self.evaluate_in_sheet(column, src).ok()?;
-        Some(match text {
+    fn evaluate_cell(
+        &self,
+        (column, row): (ColumnId, usize),
+        expr: &argos_expr::Expr,
+        moment: Moment,
+    ) -> Option<Value> {
+        let host = SheetHost::of_cell(self, column, moment.now)?;
+        expr.eval_values_seeded(&host, 1, moment.seed_of(column, row)).ok()?.into_iter().next().map(Value::from)
+    }
+}
+
+/// The time and the random numbers of one calculation: a formula such as `now()` or `rnd()` has one value in it,
+/// however often it is worked out. Each cell has random numbers of its own.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Moment {
+    pub now: f64,
+    pub seed: u64,
+}
+
+impl Moment {
+    pub(crate) fn now() -> Self {
+        let now = crate::formula::local_now();
+        Moment { now, seed: now.to_bits() }
+    }
+
+    /// The seed of the random numbers of one cell.
+    pub(crate) fn seed_of(&self, column: ColumnId, row: usize) -> u64 {
+        [column.0, row as u64].into_iter().fold(self.seed, |seed, x| {
+            let z = (seed ^ x).wrapping_add(0x9E37_79B9_7F4A_7C15);
+            let z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+            let z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+            z ^ (z >> 31)
+        })
+    }
+}
+
+impl From<argos_expr::Value> for Value {
+    fn from(v: argos_expr::Value) -> Self {
+        match v {
             argos_expr::Value::Num(x) => Value::Number(x),
             argos_expr::Value::Text(t) => Value::Text(t),
-        })
+        }
     }
 }
 
@@ -1639,5 +1691,30 @@ mod tests {
         assert_eq!(p.cell_formula(c, 0), Some("#REF!*10"));
         assert_eq!(p.cell_formula(c, 1), Some("sum(A3:A5)"));
         assert_eq!(texts(&p, c)[..2], ["", "105"]);
+    }
+
+    /// Each cell has random numbers of its own, which stay the same within an edit.
+    #[test]
+    fn random_numbers_differ_from_cell_to_cell() {
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let mut add = || p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![0.0; 6])).unwrap();
+        let (a, c, d) = (add(), add(), add());
+        // A calculated column, so that the formulas are worked out cell by cell too.
+        p.set_column_values_with(d, "col(B)*2", None, crate::column::RecalcMode::Auto).unwrap();
+        let mut doc = crate::Document::new(p);
+        doc.edit("Paste", |p| p.paste_text(b, 0, 0, 0, "=rnd()\n=rnd()\n=rnd()+0\n=grnd()\n=A1\n=A1+rnd()")).unwrap();
+        doc.edit("Fill Down", |p| {
+            p.set_cell_formula(c, 0, "grnd()")?;
+            p.fill_cell_formula_down(c, 0, 5)
+        })
+        .unwrap();
+        let values = |c: ColumnId| doc.project().column(c).unwrap().numeric().unwrap().to_vec();
+        let distinct = |v: &[f64]| v.iter().map(|x| x.to_bits()).collect::<std::collections::HashSet<_>>().len();
+        let a = values(a);
+        assert_eq!((distinct(&a[..4]), a[4]), (4, a[0]), "{a:?}");
+        let c = values(c);
+        assert_eq!(distinct(&c), 6, "{c:?}");
+        assert_eq!(values(d), c.iter().map(|x| x * 2.0).collect::<Vec<_>>());
     }
 }

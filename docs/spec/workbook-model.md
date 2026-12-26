@@ -287,7 +287,7 @@ Argos's rules (the `RecalcMode` and `FormulaState` of a column; `Project::set_co
 
 1. A formula column stores its formula, its mode (None, Auto, Manual) and its row range (a column set on "all rows" has none and follows the length of its inputs). Projects without these keys load as mode None. The CH Instruments importer's `col*1000` formulas stay None: they are one-time values.
 2. Auto and Manual formulas read local columns or explicit cross-sheet/book references such as `[Book1]Sheet2!col(A)` and `2!wcol(1)` (expression-language.md, Cross-sheet and cross-book columns). Reads are matched by short name, quoted long name or column position within the selected sheet. Workbook short names (preferred), unique display titles and sheet names ignore ASCII case; sheet positions are 1-based. Ambiguous book titles are refused. This qualified formula syntax is Argos's extension of Origin's documented range notation; installed Origin 2016 requires range variables.
-3. Every change made through a `Document` edit (cell edit, import, analysis result, delete or rename of a column, set column values) is followed, inside the same undo step, by a project-wide pass over Auto and Manual columns. Data, names, label metadata, display formats and parameter edits invalidate readers. Structural edits re-resolve references and invalidate changed bindings; unrelated new books do not mark Manual formulas pending. Undo and redo restore whole snapshots, so remote sources and their dependents come back together.
+3. Every change made through a `Document` edit (cell edit, import, analysis result, delete or rename of a column, set column values) is followed, inside the same undo step, by a project-wide pass over Auto and Manual columns. Data, names, label metadata, display formats, parameter edits, masking or unmasking a cell and the Disable Masking switch invalidate readers when they change which cells of the column's data read as missing, not for a mask below the data or a switch in a project without masks (the two mask cases are T821; a mirror is such a reader). Columns an edit adds take the masking switch before anything is calculated from them. Structural edits re-resolve references and invalidate changed bindings; unrelated new books do not mark Manual formulas pending. Undo and redo restore whole snapshots, so remote sources and their dependents come back together.
 4. The pass runs formula columns in dependency order across books and sheets. An Auto column runs when one of its inputs changed or was itself just recalculated; a Manual column is marked Pending instead and keeps its values. The Recalculate command runs one column now, then local and remote columns that read it.
 5. Only the rows of the stored range are written (default: as many rows as the longest input). Rows outside it keep their values.
 6. A formula that cannot run is marked Broken and keeps its old values: an input column was deleted or renamed, the formula text does not parse, the row limit is exceeded, or text sits outside the rows. It runs again on the next pass once the problem is gone (renaming the column back repairs it).
@@ -1270,9 +1270,33 @@ source forgotten; one undo step ("Stop mirroring"). Deleting a mirror's source c
 mirror of it (T638, in the deletion's undo step): the mirrors keep their values as plain data rather than a formula
 that cannot run; undo brings the source and the relationship back.
 
+**Sorting and filtering a mirror (T821, Argos's choice, not measured).** A mirror has the rows of its source and no
+order of its own. Sort Worksheet, Sort Range, Sort Columns, the nested sort and Filter rows (in place) are refused
+when they would move the rows of a mirror and not those of its source, in the window, `argos analyze sort` / `filter`
+and the MCP tools alike; nothing changes and the message names the source sheet to sort instead, or Stop Mirroring. That
+holds for a whole mirror sheet and for one mirror column in a sheet of the user's own; the user's columns beside it can
+be sorted as a range without it, and the kept rows can be copied to a new sheet. A mirror in the same sheet as its
+source goes along with it. Before this the mirror stood in another order than its source until the source was next
+edited. Hiding rows with a column filter moves none and stays possible.
+
+Any other **calculated column** (Recalculate Auto or Manual) goes along when all the columns its formula reads row by row
+are sorted or filtered with it. A cell with a fixed row (`col(A)*[Book2]Sheet1!col(A)[1]`), a statistic of a whole
+column or of a calculation over columns (`max(col(A))`, `total(col(A)*2)`), a `%()` substitution and the table of
+`lookup` are the same for every row and do not count, so such a column goes along and can be sorted by. Else, for one that reads another sheet row by row, it stays as it is, as its formula says, and so does
+what stands in its cells; sorting by it is then refused with a message, for the order would be one it does not show.
+Sort Columns, which gives each column an order of its own, leaves a calculated column to follow what it reads.
+
+**New ids (T821, Argos's choice, not measured).** File > Append, opening a window file, duplicating a window or a
+sheet and making a book from a template give columns and windows new ids. Whatever names one by id then names the
+copy: mirrors, linked cells, what stands in cells, named cells and graphs. References by name in the formulas and
+filters of appended workbooks follow a book's new name. A duplicated sheet or book goes on following a source that
+is not part of the copy; a book from a template forgets a source the template does not hold. Window comments and view
+modes come along when a project is appended.
+
 A single stored copy in the file (T639): a live mirror whose source is in the same file is written with no data
 (as a book that keeps its data out of the file, T534) and filled from its source when the file is read, also through
-a mirror of a mirror; a mirror that stopped mirroring, or whose source is not in the file (a window file saved
+a mirror of a mirror, with the numbers in the source's masked rows missing unless masking is disabled, as the
+mirror formula reads them (T821, Argos's choice); a mirror that stopped mirroring, or whose source is not in the file (a window file saved
 alone), keeps its own values. In memory each mirror still holds a copy. Mirrors made by Copy Columns to do not take
 new source columns (only Mirror Sheet's sheets do).
 
@@ -1336,7 +1360,8 @@ Measured in Origin 2016 by right-clicking a sheet tab (`tools/origin-ref/origin-
     Duplicate Without Data adds T90's copies after the last sheet the same way (Sheet2 gave Sheet5 next
     to Sheet1 to Sheet4); the active sheet stays.
   - Clear All Data empties the sheets' columns at once, without a question, keeping columns, labels and
-    formulas ("Clear worksheet data").
+    formulas ("Clear worksheet data"). As Clear Worksheet, it leaves a column that recalculates by itself, a
+    mirror too, to its sources: emptied, it would stay empty until one of them changed (T821, Argos's choice).
   - Delete asks "Do you want to delete the selected worksheets?" (Yes, No; Escape is No), then removes
     the sheets and their columns from plots ("Delete sheets"). The active sheet stays active when it is
     kept. Origin 2016 then asks a second time ("Are you sure you want to delete the sheet?", OK and
@@ -1504,9 +1529,8 @@ picture of the graph fitted into it on white (drawn again whenever the project c
 opens the graph window instead of editing the cell. One graph per cell (inserting again replaces it); the
 cell's Remove Graph takes it out ("Remove Graph"). The graph follows its column when columns get new ids
 and goes with a deleted column; it is saved in `.argos` (the sheet's `cell_graphs`), dropped from workbook
-templates, not written to `.opj`, and not printed or exported with the sheet. Rows inserted or deleted
-above do not move it. The row number's Insert Graph... stays grey. Origin's sizing and embedding were not
-measured.
+templates, not written to `.opj`, and not printed or exported with the sheet. The row number's Insert Graph...:
+T205 below. Origin's sizing and embedding were not measured.
 
 **Sparklines in cells (T200, 2026-11-20, not measured).** A data cell's right-click Insert Sparklines...
 lists the numeric columns of the cell's sheet (the cell's own column first chosen); OK makes the cell draw
@@ -1533,6 +1557,15 @@ saved in `.argos` (the sheet's `cell_arrows`), not written to `.opj` and not pri
 right-click Insert Graph... puts the picked graph in that row's first visible cell (as a data cell's Insert
 Graph..., T194). Origin's arrow direction, style and row behaviour were not measured.
 
+**Rows that move (T821, 2026-12-24, Argos's choice, not measured).** Graphs, sparklines, pictures and arrows in cells
+move with their rows as notes, cell links and cell formulas do: when rows are inserted, deleted, sorted, reversed or
+filtered in place, and only in the columns whose rows move. What stood in a deleted or filtered-out cell goes with it.
+In a calculated column or a mirror they go where the value goes that they stand beside. Where a formula fills only some
+rows, what stands at the user's own values in the other rows stays with them, and what stood at a value that leaves the
+filled rows goes, as in a deleted row. One place moves them all
+(`cell_rows.rs`), and it is part of the edit's undo step. Before this they kept their row number and ended up beside
+other data.
+
 ## 13j0. Cell links: Paste Link, Paste Link Transpose, Remove Links (T211, 2026-11-20, not measured)
 
 Model and reasons: [ADR 0014](../adr/0014-cell-links.md). Origin's link storage and paste rules were not
@@ -1551,13 +1584,39 @@ column; a sheet copied on its own (Duplicate) loses them.
 filtering rows in place moves a linked cell together with its link, as it moves notes and cell formulas; the
 link of a deleted or filtered-out row goes. The link also stays with its source cell when the source's rows
 move, whatever sheet they are on. A source in a calculated column or a mirror has no rows of its own: it
-follows the columns its formula reads when they all moved in the same way, else it keeps its row number. For a
+follows the columns its formula reads row by row (13g-1) when they all moved in the same way, else it keeps its row
+number; so does the user's own value below the rows that a formula fills. For a
 formula with the row number `i` or the order of the whole column (`cumsum`, `diff`) that can be another value after
 a sort, as such a value belongs to its row number and not to its inputs. When
 the source cell or column is deleted, the link ends, the linked cell keeps its last value, and the status line
 says "n link(s) ended". Whatever writes into a linked cell ends its link and stays: typing, Paste, Cut,
-Clear, Fill, Replace, Clear Worksheet. (Replace and Set Column Values leave the link where the new value is the one
-it shows already.) A new type or format of the column is no writing. All of it is one undo step with the edit. Links in older files open unchanged.
+Clear, Fill, Replace, Set Column Values, Clear Worksheet, Re-Import (13l), moving a data point on a graph; also where
+the new value is the one the cell shows already (T821). A new type or format of the column is no writing. Clear Worksheet
+leaves calculated columns alone, with the links and formulas in them. All of it is one undo step with the edit. Links in
+older files open unchanged, except in a cell that has a formula too (Paste Link once left it there): the formula's value
+was the one shown, so the link goes on opening.
+
+**Texts** (T821, Argos's choice, not measured). A linked text arrives as the same text in a Text column. In a Text &
+Numeric column a number in its ordinary spelling is that number: a sign, digits and a decimal point, whatever the
+trailing zeros and the count of digits (`5`, `2.50`, `-.5`, `12.3333333333`), also every finite number with an exponent
+and without needless leading zeros, signed or not and in either letter case (`1e-05`, `1.5E7`, `1E15`, `1e5`), as when
+it is typed. A date column also reads a date or a time. Any other text stays the same text, also one that reads as a
+number or as nothing (`007`, `007e2`, ` 7`, `nan`, `inf`), and calculations read it as missing. How the column shows
+numbers has no part in this: General, decimals and Scientific give the same results. Only dates and times depend on the
+format, so a linked date written as text is a text again once its column shows no dates.
+A number shows as the column writes numbers (`2.50` as `2.5` in General). In a Numeric column a text is read as a number,
+as if typed.
+
+**Links to linked cells** (T821, Argos's choice, not measured). A chain of links is right after the same edit, however
+long it is and in whatever order its links were made, also where calculated columns, mirrors, cell formulas or
+recalculating analyses lie between, and a value takes the type of each column on the way. Linked cells that go round in a
+circle take nothing: they keep the values they had before the edit, so nothing counts up, and the cells that only
+read from the circle follow it. Where circles share cells, only as many cells keep their values as it takes to open
+all of them, and the others follow what they read. Writing into the circle opens it. The same holds for cell formulas that read themselves,
+also through calculated columns (A1 `=B1+1` where B is `col(A)*2`): A1 keeps the value it had when the formula was
+entered. A circle is one of cells, not of columns: a link in A5 to the running sum of A in row 4 is none. Only a circle
+through a recalculating analysis can be taken for one where there is none, for Argos takes each result cell of an
+analysis to need its whole source.
 
 They are saved in `.argos` (the sheet's
 `cell_links`); `.opj` and other exports write the values. A graph's Paste Link is a text or table
@@ -1952,6 +2011,13 @@ measured); CH Instruments files are read by `impASC` in Origin and follow them t
 (impHDF5, impNITDM, impMDF ...), re-reading the selected range. For a text or Excel book `reimport sel:=1`
 (no range, `orng:=col(2)`, `orng:=[a]1!(2)[1:2]`) did exactly what `reimport` does. No menu item sets it.
 Argos has no structure-only import, so it has nothing to match and no `sel`.
+
+Cell links and cell formulas (T821, Argos's choice, not measured): those in cells that the file fills end, for the
+file's values stay, and the status line says how many. The others keep working: a total below the file's last row, a
+column of the user's own beside the file's columns, and also those in a column that the file has lost, which is
+emptied around them. When the file has grown over such a total, the total ends too, and so does what stands in a
+column of the user's that a wider Excel file writes over (measured above). The masks of the columns that the file fills go.
+The formula of a column that does not recalculate stays, as in Origin (measured above).
 
 Since 2026-11-29, ASCII, CH Instruments and Excel imports save their reader options with
 the workbook source in `.argos`. Re-Import Directly and Auto Refresh reuse them, and older sources
@@ -2358,8 +2424,11 @@ Re-Import (13l, T98). Argos adds a timer to Re-Import Directly.
 Keep the data out of the project file (T534, Origin's Data Connector option, not measured): the Auto Refresh window
 has "Keep the data out of the project file" (`Workbook::skip_saving_data`, saved with the book). The project file
 then holds the book's columns, labels and link but empty data members; opening the project reads the source again
-with the saved importer settings (`argos_io::read_skipped_books`, as Re-Import Directly), keeping column ids so plots
-and formulas keep their data. A source that cannot be read leaves the book empty with a note in the opening
+with the saved importer settings (`argos_io::read_skipped_books`), keeping column ids so plots
+and formulas keep their data. Opening is no Re-Import (T821, Argos's choice): cell links, cell formulas, column formulas and
+masks of the book stay, and what they calculate, in the book and in cells that follow it, is worked out from the values
+just read. Analyses keep their saved results. Values that the user typed into such a book are not in the file and are
+lost, as before. A source that cannot be read leaves the book empty with a note in the opening
 messages. The option works with or without the timer; Stop Refreshing keeps it.
 
 ## 13t2. File > Import > Data Connector (T625, 2026-12-02; Origin 2019b Data Connectors, Argos's own window, not measured)
@@ -2397,12 +2466,24 @@ Formula Bar. Origin 2016 has neither.
   sheet of the workbook. A reference needs the sheet to have that column, is not inside quotes and is not followed by
   `(` (so `LOG10(x)` stays a call). `sum(...)` is the total of its range, as in a spreadsheet (`total`; in column
   formulas `sum` is Origin's running sum). The value is the first row's result of the formula read in the cell's
-  sheet; a text result makes a text cell.
-- **Recalculation:** inside every edit's undo step, right after the cell links, every cell formula of the project is
-  worked out again; formulas that read formula cells settle in up to ten passes. A formula without a result leaves its cell
+  sheet; a text result goes into the cell as a linked text does (13j0, Texts). So a number that a formula writes as
+  text with fixed decimals (`text(B1*1,".2")$`) shows as its column shows numbers (`2.50` as `2.5` in General); to see
+  fixed decimals, set the column's format or use a Text column.
+- **Recalculation:** inside every edit's undo step, with the cell links, calculated columns and mirrors, every cell
+  formula of the project is worked out again; formulas that read formula cells settle however many there are in a row,
+  and one that reads itself, also through others, leaves its cell as it is (T821, 13j0). `now()` and `rnd()` have one
+  value in an edit, and each cell has random numbers of its own, so `=rnd()` in two cells or filled down gives different
+  ones (Argos's choice). A formula without a result leaves its cell
   without a value: a missing number, copied as `--` and shown as `--` where the sheet shows missing values ("Missing
   display (T59)"), also in a cell that was empty before, for example a pasted one (T825).
-- **Typing over:** typing a value into a formula cell drops the formula; the value typed stays.
+- **Writing over (T821, Argos's choice, not measured):** whatever writes into a formula cell ends its formula and stays,
+  also where it is the value the cell shows already: typing, Paste, Paste Link, Cut, Clear, Fill, Fill with row or random
+  numbers and patterns, Flash Fill, Replace, Set Column Values, Clear Worksheet, Copy Columns to (with Copy Data off it
+  empties the column, as Origin does), Re-Import, moving or
+  deleting a data point on a graph. Moving rows, a new type and a new format are no writing. Re-Import ends
+  the formulas of the cells that the file fills (13l). Commands say what they wrote (`Worksheet::cells_written`), and after each edit
+  the document compares every formula cell with the value its formula had put there, so a command that says nothing
+  cannot leave a formula that writes over the user's value.
 - **`$` and Fill Down (T455):** `$A$1`, `A$1` and `$A1` name the same cell as `A1` (a `$` after `)`, before
   anything but a capital letter or digit, or in quotes is not a marker, so `col(A)$` and `$(...)` keep their
   meaning). The Formula Bar has Fill Down when the current cell has a formula: the formula goes to every cell below
@@ -2415,8 +2496,8 @@ Formula Bar. Origin 2016 has neither.
   cell's formula, or the cell as shown. Enter writes the text as if typed into the cell; leaving the box otherwise,
   or Esc, changes nothing.
 - **Saved:** the formulas are on the sheet (`Worksheet::cell_formulas`) in the `.argos` file.
-- **Moving rows (T462):** inserting, deleting and sorting rows move a formula cell with its row (as cell notes move);
-  a deleted row's formula goes with it.
+- **Moving rows (T462):** inserting, deleting, sorting, reversing and filtering rows move a formula cell with its row (as
+  cell notes move); a deleted row's formula goes with it.
 - **Pasted formulas (T492, as a spreadsheet takes pasted text):** a pasted cell whose text starts with `=` becomes a
   cell formula when it can be read, with the spreadsheet names that differ replaced (`AVERAGE(` is `mean(`, `PI()` is
   `pi`; T499: STDEV and STDEV.S `sd`, STDEVP and STDEV.P `stddevp`, VAR.S `var`, POWER `pow`, TRUNC `int`; T785: MOD

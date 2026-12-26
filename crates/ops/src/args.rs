@@ -1076,6 +1076,39 @@ pub struct StyleArgs {
     /// 2D kernel density: also put the density into a new matrix book of the project (kept with --save).
     #[arg(long)]
     pub kde_matrix: bool,
+    /// Wind Rose - Raw Data (-t wind-rose-raw): the number of direction sectors, 2 to 360 (default 16).
+    #[arg(long, value_name = "N")]
+    pub wind_sectors: Option<usize>,
+    /// Wind Rose - Raw Data: the compass names round the circle: 4, 8 or 16 (default).
+    #[arg(long, value_name = "N")]
+    pub wind_labels: Option<u8>,
+    /// Wind Rose - Raw Data: the spoke style: sector (default) or paddle (bars of one width; lines without a calm circle).
+    #[arg(long, value_name = "STYLE")]
+    pub wind_spoke: Option<String>,
+    /// Wind Rose - Raw Data: the minimum speed, where the first band starts (default 0).
+    #[arg(long, value_name = "SPEED", allow_hyphen_values = true)]
+    pub wind_min: Option<f64>,
+    /// Wind Rose - Raw Data: the maximum speed, where the open band starts (default: the first band edge above the top speed).
+    #[arg(long, value_name = "SPEED", allow_hyphen_values = true)]
+    pub wind_max: Option<f64>,
+    /// Wind Rose - Raw Data: the width of the speed bands (default: the 1-2-5 step nearest a fifth of the range).
+    #[arg(long, value_name = "SPEED", allow_hyphen_values = true)]
+    pub wind_increment: Option<f64>,
+    /// Wind Rose - Raw Data: the upper ends of the speed bands instead of a width, such as "2 5 10".
+    #[arg(long, value_name = "ENDS", allow_hyphen_values = true)]
+    pub wind_ends: Option<String>,
+    /// Wind Rose - Raw Data: an empty circle in the middle (15 % of the radius) with the number of calms (speed 0).
+    #[arg(long)]
+    pub wind_calm_circle: bool,
+    /// Wind Rose - Raw Data: the directions are where the wind blows to (default: where it blows from).
+    #[arg(long)]
+    pub wind_to: bool,
+    /// Wind Rose - Raw Data: percent of all records, calms included, instead of counts.
+    #[arg(long)]
+    pub wind_percent: bool,
+    /// Wind Rose - Raw Data: also list each speed band's total in the WindRose sheet (kept with --save).
+    #[arg(long)]
+    pub wind_subtotal: bool,
     /// Treemaps (-t treemap): the layout of every level: squarified (default), squarified-plus, split, pivot-size,
     /// pivot-middle or pivot-split-size.
     #[arg(long, value_name = "LAYOUT")]

@@ -128,6 +128,28 @@ pub struct Style {
     pub kde_y_max: Option<f64>,
     /// 2D kernel density: also put the density into a new matrix book.
     pub kde_matrix: bool,
+    /// Wind Rose - Raw Data: the number of direction sectors (default 16).
+    pub wind_sectors: Option<usize>,
+    /// Wind roses: 4, 8 or 16 compass names (default 16).
+    pub wind_labels: Option<u8>,
+    /// Wind roses: sector (default) or paddle.
+    pub wind_spoke: Option<String>,
+    /// Wind roses: the minimum speed (default 0).
+    pub wind_min: Option<f64>,
+    /// Wind roses: the maximum speed, where the open band starts.
+    pub wind_max: Option<f64>,
+    /// Wind roses: the width of the speed bands.
+    pub wind_increment: Option<f64>,
+    /// Wind roses: the upper ends of the speed bands, such as "2 5 10".
+    pub wind_ends: Option<String>,
+    /// Wind roses: the calm circle in the middle.
+    pub wind_calm_circle: Option<bool>,
+    /// Wind roses: the directions are where the wind blows to.
+    pub wind_to: Option<bool>,
+    /// Wind roses: percent of the records instead of counts.
+    pub wind_percent: Option<bool>,
+    /// Wind roses: list each speed band's total in the WindRose sheet.
+    pub wind_subtotal: Option<bool>,
     /// Treemaps: the layout (squarified, squarified-plus, split, pivot-size, pivot-middle, pivot-split-size).
     pub treemap_layout: Option<String>,
     /// Treemaps: the order of the rectangles (categorical, alphabetical, size, or column:NAME).
@@ -308,6 +330,7 @@ impl PlotSpec {
             }
         }
         crate::plot_kde2d::validate(self)?;
+        crate::plot_windrose::validate(self)?;
         crate::plot_box::validate(self)?;
         if self.template.as_deref().and_then(Template::from_name).is_some_and(|t| t.is_parallel()) {
             if !self.y2.is_empty() {
@@ -614,6 +637,8 @@ fn build_graph_inner(project: &mut Project, a: &PlotSpec, suggested: Template) -
             scatter_matrix_graph(project, &ys, &a.style)?
         } else if template == Template::Kde2d {
             crate::plot_kde2d::graph(project, &ys, &a.style)?
+        } else if template == Template::WindRoseRaw {
+            crate::plot_windrose::graph(project, &ys, &a.style)?
         } else if let Some(name) = a.group.as_deref() {
             // Plot by group (Origin's plotgroup, T224): one curve per value of the group column.
             if !a.y2.is_empty() || template == Template::DoubleY {

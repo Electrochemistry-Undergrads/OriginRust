@@ -15,3 +15,4 @@ mod session;
 mod simulate;
 mod simulate_surface;
 mod stdio;
+mod windrose;

@@ -9098,17 +9098,63 @@ probes in `re-workspace/scratch/t324`):**
   - The X column holds the sector directions in degrees. A text X column, such as N, NNE, ..., spreads
     its rows evenly round the circle.
   - Each selected Y column is one band's frequencies, piled in selection order.
-  - Wedges are 22.5 degrees wide as Origin's (360 / rows when there are more than 16 rows, Argos's choice).
-- **Raw Data:** the X column holds directions in degrees; the one selected Y column holds the speeds. 16
-  sectors and Origin's speed bands (above, `windrose::raw_bands`); a wedge is the count of the rows in its
-  sector and band.
+  - A wedge is half as wide as the spacing of the directions: the measured 22.5 degrees for eight directions;
+    11.25 for directions 22.5 degrees apart, as the pictures of OriginLab's pages draw them. Uneven directions
+    take the smallest gap, and a single direction 22.5 degrees (Argos's choices). Rows without a number as
+    direction (a total, a blank cell) do not enter the gap while any row has one.
+- **Raw Data:** the X column holds directions in degrees; the one selected Y column holds the speeds. The
+  defaults are the measured ones above (16 sectors, 16 compass names, automatic bands, counts); a wedge is
+  the count of the rows in its sector and band. A wedge is half a sector wide (11.25 degrees for 16 sectors, as
+  in the pictures of OriginLab's `plot_windrose` and "Windrose Graph" pages). The graph is binned from the
+  columns each time it is drawn; the bands themselves are fixed when it is made. Masked rows are no records,
+  nor are the rows of a worksheet filter while the sheet ignores hidden rows in plotting, nor the rows
+  outside the speed column's data range (Set As Begin / Set As End); the bands and the sheet take the same
+  rows as the graph.
 - **Argos internals:** plot kind `wind_rose` with `PlotDecor::wind_rose` (sectors, the band's speed range);
   templates `wind-rose-binned` and `wind-rose-raw`. The .opj writer saves the columns as scatter plots,
   with a warning.
 - **Legend:** the fastest band (the last plot) first, as Origin's: the legend text is `\l(n) %(n)` down to
   `\l(1) %(1)`.
-- **Left:** Origin's WindRose1 sheet, the Calm count and note, compass labels on the circle, and the options
-  window (sectors, Percent Frequency, Blowing To).
+- **Options (T807):** Plot > Specialized > Wind Rose - Raw Data... opens "Plotting: plot_windrose" (OriginLab's
+  published help of `plot_windrose`; not measured). `argos plot -t wind-rose-raw` and the MCP plot tool take
+  the same as `--wind-*` / `wind_*`.
+  - Number of Direction Sectors, 2 to 360. A direction on a boundary goes to the next sector.
+  - Direction Labels: 4, 8 or 16 compass names (default 16).
+  - Spoke Style: Sector, or Paddle: bars as wide as a sector's wedge at its start on the calm circle, so
+    without a calm circle they are lines.
+  - Minimum Speed (automatic: 0), Maximum Speed (where the open band starts) and Bins: Increment or Bin Ends.
+    Bands are `[lo, hi)`, then `>= maximum`. Argos's choices: the automatic increment is the 1-2-5 step nearest
+    a fifth of (maximum or top speed) - minimum; a maximum that is no whole number of steps shortens the last
+    closed band; Bin Ends are the upper ends counted from the minimum. Computed edges are rounded to 12
+    digits (7.5 + 4 x 0.6 is 9.9). The help's example (7.5, 10.5, 0.6) gives the legend of its picture.
+  - Show Calm Circle (default off): the middle 15 % of the radius is empty, the radius axis' 0 and the wedges
+    start on its rim, and it says "Calms: n".
+  - Orientation: Blowing To adds 180 degrees to every direction. Quantity: Count or Percent Frequency (percent
+    of all records, calms included; the radius axis takes the suffix %). Subtotal per speed interval (sheet).
+- **Calms (Argos's reading of the help):** a record is a row with a direction and a speed of 0 or more. A calm
+  is a record with speed 0 (the help's Notes); it is in no band. Speeds above 0 and below the minimum speed are
+  in no band and are no calms (the window says how many); they still count in the percent total. The help also
+  names the minimum "Minimum Speed (Calm)"; its example with minimum 7.5 shows "Calms: 0". The page says
+  "Calms: n", a count also with Percent Frequency (as in the pictures, which show 0), and the direction column's
+  name at the bottom left. The calm circle has the percent with Percent Frequency.
+- **Window:** like the other dialogs it closes when a project is opened or File > New is used, and while it is open
+  the keys do not reach the sheet behind it (`reset_views` and `dialog_open` in `crates/app/src/app.rs`, checked by
+  `every_window_of_the_app_is_closed_with_the_project`).
+- **Refusals:** data with no record (no row with a direction in degrees and a speed of 0 or more, such as
+  directions typed as text), and bands whose edges agree to 12 digits. The window says why and OK is grey.
+- **WindRose sheet:** a new sheet WindRose1 (2, ...) of the source book: Bin Centers, one Count or Percent
+  Frequency column per band with the band as its comment, then (with Subtotal; Argos's layout) Speed Interval
+  and Subtotal columns, and Calm last. It holds the numbers at the time of plotting; it is not recalculated.
+- **Graphs saved before T807** keep their counting (degrees round the circle, speed 0 in the first band); their
+  wedges are now drawn half a sector wide.
+- **Compass names of Binned Data:** 8 up to 8 rows, else 16 (Argos's choice).
+- **Argos's layout choices:** the circle a little left of the polar page's place, a 12 pt legend beside it, and
+  with 16 names the radius axis 0.32 radii off the circle, so that nothing lies on the names.
+- **Not done:** changing the options of an existing graph; recalculating the sheet; Graph Template and a row range
+  in the window; a calm circle size in the axis window. **Not measured:** all the options, calms with a minimum
+  above 0, the sheet with subtotals, more than six band colours, whether the note at the bottom left counts or
+  gives a percent (the pictures write "Calms: 0"), and their "Direction Wind" under it (Argos writes the
+  column's name, as measured earlier).
 
 ## 37. Smith chart: Plot > Specialized > Smith Chart (T115, 2026-11-16; measured by T385, 2026-11-22)
 

@@ -131,6 +131,7 @@ mod treemap;
 mod view_active_layer_only;
 mod view_modes;
 mod violin;
+mod wind_rose;
 mod window_dependents;
 mod wks_image_formats;
 mod worksheet_classic_colors;

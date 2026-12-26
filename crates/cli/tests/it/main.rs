@@ -88,3 +88,4 @@ mod treemap;
 mod user_templates;
 mod vector_export;
 mod violin;
+mod windrose;

@@ -19,6 +19,7 @@ pub mod plot;
 mod plot_box;
 mod plot_hist;
 pub mod plot_kde2d;
+pub mod plot_windrose;
 pub mod read;
 pub mod render;
 pub mod session;

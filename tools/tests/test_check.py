@@ -1,5 +1,9 @@
+import contextlib
 import importlib.util
+import io
 import json
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -13,6 +17,14 @@ def message(level, text, spans=({},)):
 
 
 class Check(unittest.TestCase):
+    def test_a_named_run_without_any_test_fails(self):
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()) as out:
+            checks = check.Checks(Path(folder, "check.log"))
+            said = [sys.executable, "-c", "print('test result: ok. 0 passed; 0 failed')"]
+            self.assertTrue(checks.step("run tests", said, "tests"))
+            self.assertFalse(checks.step("run tests", said, "tests", some=True))
+        self.assertIn("nothing was tested", out.getvalue())
+
     def test_a_named_test_needs_only_its_own_program(self):
         six = [a for n in ("app", "calc", "cli", "core", "io", "mcp") for a in ("-p", f"argos-{n}")]
         self.assertEqual(check.tests_named("sort_selected_rows", six), ["-p", "argos-core", "--test", "it"])

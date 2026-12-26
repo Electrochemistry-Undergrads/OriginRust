@@ -126,10 +126,15 @@ def compile_libraries(tree: Path, limit: float | None) -> int:
                                    stderr=subprocess.PIPE, start_new_session=os.name == "posix")
             try:
                 errors = run.communicate(timeout=max(1.0, end - start) if end else None)[1].decode("utf-8", "replace")
-            except subprocess.TimeoutExpired:
+            except BaseException as e:
                 # The compilers cargo has started too.
-                os.killpg(run.pid, signal.SIGKILL) if os.name == "posix" else run.kill()
+                if os.name == "posix":
+                    os.killpg(run.pid, signal.SIGKILL)
+                else:
+                    subprocess.run(["taskkill", "/F", "/T", "/PID", str(run.pid)], capture_output=True)
                 run.communicate()
+                if not isinstance(e, subprocess.TimeoutExpired):
+                    raise
                 print(f"cargo {command[0]}: stopped at the time limit; the libraries that are finished stay")
                 return 0
             if run.returncode:

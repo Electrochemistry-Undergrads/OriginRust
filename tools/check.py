@@ -139,7 +139,7 @@ class Checks:
         log.parent.mkdir(parents=True, exist_ok=True)
         log.write_text("", encoding="utf-8")
 
-    def step(self, name: str, command: list[str], kind: str = "plain") -> bool:
+    def step(self, name: str, command: list[str], kind: str = "plain", some: bool = False) -> bool:
         start = time.monotonic()
         env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "CARGO_TERM_COLOR": "never"}
         try:
@@ -152,6 +152,8 @@ class Checks:
             problems, output = compiler_errors(output)
         elif kind == "tests":
             problems, note = test_failures(output)
+            if some and code == 0 and note == "0 tests":
+                code, problems = 1, ["no test has this name in its path, so nothing was tested"]
         with self.log.open("a", encoding="utf-8") as f:
             f.write(f"\n===== {name}: {' '.join(command)}\n{output}\n")
         seconds = time.monotonic() - start
@@ -216,8 +218,11 @@ def main() -> int:
         only = [args.name] if args.name else []
         if args.name:
             crates = tests_named(args.name, crates)
+        if not crates:
+            print(f"FAIL no test has {args.name} in its path, and no crate changed")
+            return 1
         good = (checks.step("build tests", ["cargo", "test", *crates, "--no-run", json_errors], "compiler")
-            and checks.step("run tests", ["cargo", "test", *crates, "--no-fail-fast", *only], "tests"))
+            and checks.step("run tests", ["cargo", "test", *crates, "--no-fail-fast", *only], "tests", some=bool(only)))
     if not good:
         print(f"full output: {checks.log}")
     return 0 if good else 1

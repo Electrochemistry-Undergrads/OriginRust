@@ -20,7 +20,7 @@ change this page in the same merge.
 | When | Command |
 |---|---|
 | After an edit | `python3 tools/check.py` (formats, compiles the changed crates; their tests only if you changed a test: seconds) |
-| Tests of what you changed | `python3 tools/check.py test NAME` (NAME is a part of the test's path; always give it while you work: only the program with that test is compiled, not all tests of all changed crates) |
+| Tests of what you changed | `python3 tools/check.py test NAME` (NAME is a part of the test's path; always give it while you work: only the programs that can hold that test are compiled; examples in comments run only in `all`) |
 | Once, before the merge | `python3 tools/check.py all` (everything GitHub checks) |
 
 It prints one line for each step and only the errors. Do not run the same checks by hand as well, do not run all tests after each edit,

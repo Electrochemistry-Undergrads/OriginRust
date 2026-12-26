@@ -14,6 +14,7 @@ argos-core = { path = "crates/core" }
 argos-features = { path = "crates/features" }
 argos-fft = { path = "crates/fft" }
 argos-calc = { path = "crates/calc" }
+argos-cli = { path = "crates/cli" }
 argos-expr = { path = "crates/expr" }
 argos-fit = { path = "crates/fit" }
 argos-io = { path = "crates/io" }

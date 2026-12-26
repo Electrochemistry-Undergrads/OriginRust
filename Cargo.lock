@@ -263,6 +263,7 @@ version = "0.1.0"
 dependencies = [
  "arboard",
  "argos-calc",
+ "argos-cli",
  "argos-core",
  "argos-expr",
  "argos-fit",

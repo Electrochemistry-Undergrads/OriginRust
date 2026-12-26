@@ -1227,7 +1227,10 @@ fn analyze<'a>(text: &'a str, opts: &AsciiOptions) -> Analysis<'a> {
     for (i, line) in lines.iter().enumerate() {
         if !line.trim().is_empty() {
             split_into(line, &delimiter, &mut fields);
-            all.push((i, fields.drain(..).collect::<Vec<_>>()));
+            // A vector of just this size; `fields` keeps its room for the next line.
+            let mut record = Vec::with_capacity(fields.len());
+            record.append(&mut fields);
+            all.push((i, record));
         }
     }
     let (decimal_comma, thousands, thousands_found) = resolve_style(opts, &all, &delimiter);

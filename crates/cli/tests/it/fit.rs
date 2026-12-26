@@ -328,7 +328,7 @@ fn linear_fit_with_x_error_takes_the_computation_method() {
     for part in ["0.291932", "1.96002", "0.237969", "0.0566378"] {
         assert!(out.contains(part), "FV {part} missing in {out}");
     }
-    // Deming needs no error column: the same numbers as Origin's help example of SDx = SDy = 1.
+    // Deming needs no error column. The numbers are the brief's mpmath values for SDx = SDy = 1 (not from Origin).
     let deming = ["fit", p, "--model", "linearx", "--y", "y", "--xerr-method", "deming"];
     let (ok, out, err) = argos(&deming);
     assert!(ok, "{err}");

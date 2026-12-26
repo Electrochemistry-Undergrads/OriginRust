@@ -2785,6 +2785,12 @@ mod tests {
         d.xerr.correlation = 0.5;
         let e = run_engine(&FitModel::LinearXError, &[], &d).err().expect("refused").to_string();
         assert!(e.contains("York"), "{e}");
+        // FV's prediction bands use its own scatter, finite for these data.
+        d.xerr.correlation = 0.0;
+        d.xerr.method = XErrMethod::Fv;
+        let fv = run_engine(&FitModel::LinearXError, &[], &d).unwrap();
+        let bands = fv.bands.as_ref().expect("bands")(&[1.0, 8.0], 0.95).unwrap();
+        assert!(bands.pred_upper.iter().chain(&bands.conf_upper).all(|v| v.is_finite()), "{bands:?}");
         // Deming: no weighting, and no X errors needed.
         d.xerr = XErrSettings { method: XErrMethod::Deming, ..Default::default() };
         let refused = run_engine(&FitModel::LinearXError, &[], &d).err().expect("refused").to_string();
@@ -2800,6 +2806,72 @@ mod tests {
         // FV's prediction bands use the FV scatter, which is finite.
         d.xerr.method = XErrMethod::Fv;
         assert!(run_engine(&FitModel::LinearXError, &[], &d).is_err(), "FV needs X errors");
+    }
+
+    /// Prediction bands of Deming (scatter `L s2`) and of FV (scatter `S/(n-2)`) with the numbers of the brief (T832):
+    /// the half width is `t sqrt(var + scatter)` of the covariance, so a wrong scatter fails here.
+    #[test]
+    fn xerr_prediction_bands_use_the_scatter_of_each_method() {
+        use argos_fit::xerr::XErrMethod;
+        let x: Vec<f64> = (1..=8).map(f64::from).collect();
+        let y = vec![2.3, 3.9, 6.4, 7.7, 10.6, 11.5, 14.4, 15.8];
+        let check = |fitted: &FittedModel, scatter: f64| {
+            let r = &fitted.report;
+            let at = [1.0, 4.5, 8.0];
+            let bands = fitted.bands.as_ref().expect("bands")(&at, 0.95).unwrap();
+            let cov = &r.covariance;
+            for (i, &xv) in at.iter().enumerate() {
+                let var = cov[0] + 2.0 * xv * cov[1] + xv * xv * cov[3];
+                let conf = bands.t * var.sqrt();
+                let pred = bands.t * (var + scatter).sqrt();
+                let (got_c, got_p) = (bands.conf_upper[i] - bands.fit[i], bands.pred_upper[i] - bands.fit[i]);
+                assert!((got_c - conf).abs() <= 1e-9 * conf, "confidence at {xv}: {got_c} != {conf}");
+                assert!((got_p - pred).abs() <= 1e-9 * pred, "prediction at {xv}: {got_p} != {pred}");
+            }
+        };
+        // Deming with SDy = 2 (L = 4): reduced chi-square 0.02259501430 of the brief, scatter L s2.
+        let mut d = weighted_data(FitWeighting::None, true);
+        (d.x, d.y, d.x_error, d.y_error) = (x.clone(), y.clone(), None, None);
+        d.xerr = XErrSettings { method: XErrMethod::Deming, sd_y: 2.0, ..Default::default() };
+        let deming = run_engine(&FitModel::LinearXError, &[], &d).unwrap();
+        assert!((deming.report.stats.reduced_chi_sqr - 0.02259501430).abs() < 1e-10);
+        check(&deming, 4.0 * 0.02259501430);
+        // FV: scatter S/(n-2) with the York S of the brief (4.179720733, six degrees of freedom).
+        let mut d = weighted_data(FitWeighting::Instrumental, true);
+        (d.x, d.y) = (x, y);
+        d.x_error = Some(vec![0.1, 0.2, 0.15, 0.3, 0.25, 0.2, 0.1, 0.35]);
+        d.y_error = Some(vec![0.2, 0.3, 0.25, 0.4, 0.3, 0.2, 0.45, 0.3]);
+        d.xerr.method = XErrMethod::Fv;
+        let fv = run_engine(&FitModel::LinearXError, &[], &d).unwrap();
+        check(&fv, 4.179_720_733 / 6.0);
+    }
+
+    /// York with a correlation names it on the statistics sheet; the other methods do not (T832).
+    #[test]
+    fn york_with_a_correlation_names_it_on_the_statistics_sheet() {
+        let (mut p, [_, y, _, _]) = york_sheet();
+        let mut req = FitRequest::new(y, FitModel::LinearXError);
+        req.weighting = FitWeighting::Instrumental;
+        req.xerr.correlation = 0.5;
+        let out = p.fit(&req).unwrap();
+        let ws = &p.workbook(out.book).unwrap().sheets[out.stats_sheet];
+        let texts: Vec<String> = ws.columns.iter().flat_map(|c| (0..16).map(|i| c.cell_text(i))).collect();
+        assert!(texts.iter().any(|t| t == "Correlation of X and Y errors"), "{texts:?}");
+        assert!(texts.iter().any(|t| t == "York"), "{texts:?}");
+    }
+
+    /// The statistics sheet names the computation method and the setting of Deming's method (T832).
+    #[test]
+    fn the_statistics_sheet_names_the_computation_method() {
+        let (mut p, [_, y, _, _]) = york_sheet();
+        let mut req = FitRequest::new(y, FitModel::LinearXError);
+        req.xerr = XErrSettings { method: argos_fit::xerr::XErrMethod::Deming, sd_y: 2.0, ..Default::default() };
+        let out = p.fit(&req).unwrap();
+        let ws = &p.workbook(out.book).unwrap().sheets[out.stats_sheet];
+        let texts: Vec<String> = ws.columns.iter().flat_map(|c| (0..16).map(|i| c.cell_text(i))).collect();
+        assert!(texts.iter().any(|t| t == "Deming"), "{texts:?}");
+        assert!(texts.iter().any(|t| t == "Standard deviation of Y"), "{texts:?}");
+        assert!(!texts.iter().any(|t| t == "Correlation of X and Y errors"), "{texts:?}");
     }
 
     #[test]

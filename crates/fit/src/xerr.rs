@@ -118,8 +118,14 @@ pub fn fit_linear_xerr(
     let psx: Vec<f64> = used.iter().map(|&i| sx[i]).collect();
     let psy: Vec<f64> = used.iter().map(|&i| sy[i]).collect();
 
-    let mx = px.iter().sum::<f64>() / n as f64;
-    if px.iter().map(|v| (v - mx).powi(2)).sum::<f64>() == 0.0 {
+    // York keeps its exact check (its r = 0 path is measured); FV decides with the rounding-aware spread (T832).
+    let all_x_equal = if opts.method == XErrMethod::Fv {
+        mean_and_spread(&px, &vec![1.0; n]).1 == 0.0
+    } else {
+        let mx = px.iter().sum::<f64>() / n as f64;
+        px.iter().map(|v| (v - mx).powi(2)).sum::<f64>() == 0.0
+    };
+    if all_x_equal {
         return Err(FitError::Failed("all x values are equal, so the slope is not determined".into()));
     }
     if opts.method == XErrMethod::Fv {
@@ -333,6 +339,12 @@ fn fit_fv(x: &[f64], y: &[f64], sx: &[f64], sy: &[f64], level: f64) -> Result<Fi
     // Points on the line but for the rounding of x and y have no residual sum of squares.
     let noise = rounding_ss(&w, |i| y[i].abs() + (b * x[i]).abs(), tss);
     let s = above(s, noise);
+    // Exact data: a coefficient that is only rounding is 0 (T832, review).
+    let (a, b) = if s == 0.0 {
+        (coefficient(a, noise, 1.0 / sw + xbar * xbar / suu), coefficient(b, noise, 1.0 / suu))
+    } else {
+        (a, b)
+    };
     let dof = n - 2;
     let s2 = s / dof as f64;
     let var_b = s2 / suu;
@@ -401,17 +413,23 @@ fn fit_deming(x: &[f64], y: &[f64], opts: &XErrOptions) -> Result<FitReport, Fit
     let py: Vec<f64> = used.iter().map(|&i| y[i]).collect();
     let nf = n as f64;
     let (xm, ym) = (px.iter().sum::<f64>() / nf, py.iter().sum::<f64>() / nf);
-    let (mut sxx, mut syy, mut sxy) = (0.0, 0.0, 0.0);
+    let (mut sxx, mut syy, mut sxy, mut sxy_noise) = (0.0, 0.0, 0.0, 0.0);
     for i in 0..n {
         let (u, v) = (px[i] - xm, py[i] - ym);
         sxx += u * u;
         syy += v * v;
         sxy += u * v;
+        sxy_noise += px[i].abs() * v.abs() + py[i].abs() * u.abs();
     }
-    if sxx == 0.0 {
+    let ones = vec![1.0; n];
+    // Rounding-aware: equal values whose mean is rounded have a spread of 0 here (T832, review).
+    let (_, sxx_spread) = mean_and_spread(&px, &ones);
+    let (_, syy_spread) = mean_and_spread(&py, &ones);
+    if sxx_spread == 0.0 {
         return Err(FitError::Failed("all x values are equal, so the slope is not determined".into()));
     }
-    if sxy == 0.0 {
+    // An SXY that is only the rounding of the deviations counts as 0; the limit grows and shrinks with the data.
+    if sxy.abs() <= 4.0 * f64::EPSILON * sxy_noise || syy_spread == 0.0 {
         return Err(FitError::Failed(
             "x and y are not correlated (SXY = 0), so Deming's slope is 0 or infinite and there is no line to report"
                 .into(),
@@ -419,10 +437,12 @@ fn fit_deming(x: &[f64], y: &[f64], opts: &XErrOptions) -> Result<FitReport, Fit
     }
     let l = (opts.sd_y / opts.sd_x).powi(2);
     let d = syy - l * sxx;
-    let b = (d + (d * d + 4.0 * l * sxy * sxy).sqrt()) / (2.0 * sxy);
+    // s = sqrt(d^2 + 4 L sxy^2) without squares that overflow or underflow. For d < 0 the root (d + s)/(2 sxy)
+    // cancels, so it is written as 2 L sxy / (s - d), the same number (T832, review).
+    let s_root = d.hypot(2.0 * l.sqrt() * sxy);
+    let b = if d >= 0.0 { (d + s_root) / (2.0 * sxy) } else { 2.0 * l * sxy / (s_root - d) };
     let a = ym - b * xm;
     let k = l + b * b;
-    let ones = vec![1.0; n];
     let (_, tss) = mean_and_spread(&py, &ones);
     let w: Vec<f64> = vec![1.0 / k; n];
     let raw_rss: f64 = (0..n).map(|i| (py[i] - a - b * px[i]).powi(2) / k).sum();
@@ -446,6 +466,15 @@ fn fit_deming(x: &[f64], y: &[f64], opts: &XErrOptions) -> Result<FitReport, Fit
     let q = s2 * k / t_sum;
     let var_a = s2 * k / nf + 2.0 * (xm + 2.0 * zb) * zb * q + (xm + 2.0 * zb).powi(2) * var_b;
     let cov_ab = -xm * var_b;
+    // Exact data: a coefficient that is only rounding is 0, as in York's and the straight line (T762). The test uses
+    // the unscaled variances, the diagonal of the (unscaled) covariance.
+    let (a, b) = if rss == 0.0 {
+        let var_b_u = g / (t_sum * t_sum);
+        let var_a_u = k / nf + 2.0 * (xm + 2.0 * zb) * zb * (k / t_sum) + (xm + 2.0 * zb).powi(2) * var_b_u;
+        (coefficient(a, noise, var_a_u), coefficient(b, noise, var_b_u))
+    } else {
+        (a, b)
+    };
     let tcrit = t_critical(opts.confidence_level, dof);
     let param = |name: &str, value: f64, var: f64| -> Parameter {
         let se = var.sqrt();
@@ -893,6 +922,77 @@ mod method_tests {
         let flat = [3.0; 8];
         let e = fit_linear_xerr(&X, &flat, &SX, &SY, &with(XErrMethod::Deming, 0.0)).unwrap_err();
         assert!(e.to_string().contains("SXY = 0"), "{e}");
+    }
+
+    /// Deming's slope for y times 1e-8 and 1e-9 (L = 1): the exact values are 1.96666666666667 times the scale
+    /// (mpmath, 50 digits, the closed form of the help). The naive formula cancels here, so this checks the fix.
+    #[test]
+    fn deming_slope_survives_very_small_y() {
+        for (scale, want) in [(1e-8, 1.966_666_666_666_67e-8), (1e-9, 1.966_666_666_666_67e-9)] {
+            let ys: Vec<f64> = Y.iter().map(|v| v * scale).collect();
+            let r = fit_linear_xerr(&X, &ys, &SX, &SY, &with(XErrMethod::Deming, 0.0)).unwrap();
+            let b = r.param("Slope").unwrap().value;
+            assert!((b - want).abs() <= 1e-8 * want, "scale {scale}: {b} != {want}");
+        }
+    }
+
+    #[test]
+    fn deming_equal_x_with_a_rounded_mean_is_refused() {
+        let x = [0.1, 0.1, 0.1];
+        let y = [2.3, 3.9, 6.4];
+        let e = fit_linear_xerr(&x, &y, &[0.0; 3], &[0.0; 3], &with(XErrMethod::Deming, 0.0)).unwrap_err();
+        assert!(e.to_string().contains("all x values are equal"), "{e}");
+    }
+
+    #[test]
+    fn deming_constant_y_with_a_rounded_mean_is_refused() {
+        let x = [1.0, 2.5, 3.1];
+        let y = [0.1, 0.1, 0.1];
+        let e = fit_linear_xerr(&x, &y, &[0.0; 3], &[0.0; 3], &with(XErrMethod::Deming, 0.0)).unwrap_err();
+        assert!(e.to_string().contains("SXY = 0"), "{e}");
+    }
+
+    #[test]
+    fn deming_symmetric_points_have_no_line_when_sxy_is_only_rounding() {
+        // SXY is exactly 0 by symmetry, but about 1.4e-17 in floating point.
+        for (x, y) in [
+            (&[0.1, 0.2, 0.3][..], &[1.0, 2.0, 1.0][..]),
+            (&[0.1, 0.2, 0.3, 0.4][..], &[1.0, 2.0, 2.0, 1.0][..]),
+            (&[1000.1, 1000.2, 1000.3][..], &[1e-9, 2e-9, 1e-9][..]),
+        ] {
+            let zero = vec![0.0; x.len()];
+            let e = fit_linear_xerr(x, y, &zero, &zero, &with(XErrMethod::Deming, 0.0)).unwrap_err();
+            assert!(e.to_string().contains("SXY = 0"), "{x:?}: {e}");
+        }
+    }
+
+    #[test]
+    fn fv_equal_x_with_a_rounded_mean_is_refused() {
+        let x = [0.1, 0.1, 0.1];
+        let y = [2.3, 3.9, 6.4];
+        let e = fit_linear_xerr(&x, &y, &[0.1; 3], &[0.1; 3], &with(XErrMethod::Fv, 0.0)).unwrap_err();
+        assert!(e.to_string().contains("all x values are equal"), "{e}");
+    }
+
+    #[test]
+    fn deming_needs_three_points() {
+        let e = fit_linear_xerr(&X[..2], &Y[..2], &SX[..2], &SY[..2], &with(XErrMethod::Deming, 0.0)).unwrap_err();
+        assert!(e.to_string().contains("2 usable points"), "{e}");
+    }
+
+    /// Exact data on a line through the origin: the intercept is 0, as the coefficient rule gives, not rounding.
+    #[test]
+    fn exact_line_through_the_origin_has_intercept_0() {
+        let x: Vec<f64> = (1..=6).map(f64::from).collect();
+        let y: Vec<f64> = x.iter().map(|v| 0.1 * v).collect();
+        let zeros = [0.0; 6];
+        let d = fit_linear_xerr(&x, &y, &zeros, &zeros, &with(XErrMethod::Deming, 0.0)).unwrap();
+        assert_eq!(d.param("Intercept").unwrap().value, 0.0, "Deming");
+        assert!((d.param("Slope").unwrap().value - 0.1).abs() < 1e-14);
+        let e = [0.1; 6];
+        let f = fit_linear_xerr(&x, &y, &e, &e, &with(XErrMethod::Fv, 0.0)).unwrap();
+        assert_eq!(f.param("Intercept").unwrap().value, 0.0, "FV");
+        assert!((f.param("Slope").unwrap().value - 0.1).abs() < 1e-14);
     }
 
     #[test]

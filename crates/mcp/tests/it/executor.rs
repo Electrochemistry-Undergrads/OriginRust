@@ -373,7 +373,8 @@ fn the_fit_tool_takes_the_computation_method_of_the_straight_line_with_x_error()
     let mut s = Server::new(d.roots());
     ok(&headless(&mut s, "import_files", json!({"files": ["a.csv"]})));
     let fit = |s: &mut Server, more: Value| {
-        let mut args = json!({"model": "linearx", "y": ["y"], "xerr": "sx", "weighting": "instrumental", "yerr": ["sy"]});
+        let mut args =
+            json!({"model": "linearx", "y": ["y"], "xerr": "sx", "weighting": "instrumental", "yerr": ["sy"]});
         args.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
         headless(s, "fit", args)
     };
@@ -384,8 +385,9 @@ fn the_fit_tool_takes_the_computation_method_of_the_straight_line_with_x_error()
     let fv = ok(&fit(&mut s, json!({"xerr_method": "fv"}))).to_string();
     assert!(fv.contains("1.96002") && fv.contains("0.237969"), "{fv}");
     // Deming takes no error columns and no weighting.
-    let deming = ok(&headless(&mut s, "fit", json!({"model": "linearx", "y": ["y"], "xerr_method": "deming", "sd_y": 2.0})))
-        .to_string();
+    let deming =
+        ok(&headless(&mut s, "fit", json!({"model": "linearx", "y": ["y"], "xerr_method": "deming", "sd_y": 2.0})))
+            .to_string();
     assert!(deming.contains("1.9730353") && deming.contains("0.1963409"), "{deming}");
     let e = refused(&fit(&mut s, json!({"xerr_method": "fv", "xy_correlation": 0.5})));
     assert!(e.contains("york"), "{e}");

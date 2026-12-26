@@ -468,6 +468,13 @@ impl BookUi {
         }
     }
 
+    /// The cell the view is brought to (see `reveal`), and the frozen axes it never scrolls along.
+    fn reveal_cell(&mut self, rect: Rect, column: ColumnId, row: usize) {
+        self.reveal_rect = Some(rect);
+        self.reveal_frozen_x = self.frozen_cols.contains(&column);
+        self.reveal_frozen_y = self.frozen_rows.contains(&row);
+    }
+
     /// The pointer position used by drags: pulled into the cell area while a drag is going on.
     fn pointer(&self, ui: &egui::Ui) -> Option<Pos2> {
         self.drag_pointer.or_else(|| ui.input(|i| i.pointer.hover_pos()))
@@ -1643,12 +1650,16 @@ fn unseen_editor(
     if state.editor_drawn || state.focus_editor {
         return;
     }
-    let Some((.., before)) = state.editing.clone() else { return };
+    let Some((column, row, before)) = state.editing.clone() else { return };
     let mut unseen = ui.new_child(UiBuilder::new().max_rect(body).id_salt("unseen_editor"));
     unseen.set_clip_rect(Rect::NOTHING);
     edit_cell(&mut unseen, state, sheet, book_id, actions);
     if state.editing.as_ref().is_some_and(|(.., text)| *text != before) {
+        // The edited cell, not the selection: rows or columns selected since have no cell to go to.
+        state.navigation_target = sheet.column_index(column).map(|c| (c, row));
         state.reveal = 4;
+        // A rectangle of another cell drawn in this frame is not the one to go to.
+        state.reveal_rect = None;
     }
 }
 
@@ -2792,7 +2803,18 @@ fn body_cell(
 
     let is_editing = matches!(&state.editing, Some((c, er, _)) if *c == column.id && *er == r);
     if is_editing {
+        if state.reveal_target() == Some((position, r)) {
+            state.reveal_cell(rect, column.id, r);
+        }
+        let before = state.editing.as_ref().map(|(.., text)| text.clone());
         edit_cell(ui, state, sheet, book_id, actions);
+        // T825: typing into an editor that is wholly out of view (scrolled sideways) brings it back.
+        let typed = state.editing.as_ref().is_some_and(|(.., text)| Some(text) != before.as_ref());
+        if typed && !visible_part(ui, rect, overlay, state).is_positive() {
+            state.navigation_target = Some((position, r));
+            state.reveal = 4;
+            state.reveal_cell(rect, column.id, r);
+        }
         return;
     }
     // A cell outside the column's data range (Set As Begin / Set As End) shows blank, as in Origin.
@@ -2808,9 +2830,7 @@ fn body_cell(
     let pointer = state.pointer(ui);
     let shift = click_modifiers(ui).shift;
     if state.reveal_target() == Some((position, r)) {
-        state.reveal_rect = Some(rect);
-        state.reveal_frozen_x = state.frozen_cols.contains(&column.id);
-        state.reveal_frozen_y = state.frozen_rows.contains(&r);
+        state.reveal_cell(rect, column.id, r);
     }
     if pressed && response.hovered() {
         state.dragging = true;

@@ -105,9 +105,11 @@ fn the_explorer_of_the_next_project_starts_at_its_root_with_nothing_highlighted(
     let explorer = &mut h.state_mut().panels.explorer;
     assert!(explorer.focus && explorer.picked == [id], "the row is highlighted and the explorer has the keys");
     explorer.folder = vec![0];
+    explorer.search = "Book".to_string();
     open(&mut h, other);
     let explorer = &h.state().panels.explorer;
     assert!(explorer.folder.is_empty() && explorer.picked.is_empty() && explorer.selected.is_none());
+    assert_eq!(explorer.search, "", "the search box is empty, so the list shows every window");
     h.key_press(egui::Key::Delete);
     settle(&mut h);
     assert!(project(&h).workbook(id).is_some(), "Delete deletes nothing of the new project");

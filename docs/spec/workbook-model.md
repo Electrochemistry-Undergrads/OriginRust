@@ -520,6 +520,14 @@ digits. The current
 [copying reference](https://docs.originlab.com/origin-help/copypaste-wks-data/)
 describes a newer label-selection default, which is not substituted for the measured 2016 result.
 
+**Empty cells of a Text & Numeric column (T825, Argos's choice; what Origin puts on the clipboard for them is not
+measured).** A cell that the sheet shows blank is copied as an empty field, with and without full precision, internally
+and for other programs; a missing number stays `--`. An empty (or blank) field pasted into a Text & Numeric column, new
+or holding numbers, gives an empty cell, and `--` a missing number. In the lossless text an empty cell copied from a
+single column is a quoted empty field, so that the paste does not lose it. A fill (the Fill commands, or Set Column Values on other
+rows) that leaves such a cell alone keeps it empty. Text export is not changed: it follows the measured Export ASCII rule, where a missing or empty cell inside a
+column is `--` unless "Missing values as --" is off (import-ascii.md); Excel export and printing leave the cell blank.
+
 ### 13.4b Windows worksheet clipboard formats (T07)
 
 On Windows, worksheet Copy/Cut publish Unicode text using the current displayed number format;
@@ -850,8 +858,8 @@ did not try it either. They give only the usual height of a row: 16 px in the wi
   let go, in one undo step ("Row height"). Escape, an undo or redo meanwhile, or another sheet in its place ends the
   drag without a change; other edits, such as a data file that is read again, do not. The editor of a cell stays open
   with its text and the keyboard, also when the drag or the wheel takes its row out of view; typing then brings the
-  row back, and the text is stored by whatever would have stored it in view. The wheel scrolls during a drag, as far
-  as the sheet goes. A release at the old
+  cell back (also after a sideways scroll, and while rows or columns are selected, T825), and the text is stored by
+  whatever would have stored it in view. The wheel scrolls during a drag, as far as the sheet goes. A release at the old
   height is no step, and neither is a press that never moves.
 - **Several rows.** When the row is one of several selected whole rows, or the whole sheet is selected, all of them get
   the height beside the pointer, from the border of any of them, not only the last one's, and also when the dragged row
@@ -1610,9 +1618,9 @@ file:
 
 - A cell holds at most 252 bytes of text in Windows-1252. With a longer one, for example a long comment, saving leaves
   the .opj as it is and writes the project only to the companion `.opj.argos`. The save says so too.
-- Argos writes a number, date or time format to the .opj only for an X or Y column of numbers alone. When such a column
-  gets a text, Origin shows its other numbers without the format, a date as its day number. The companion keeps the
-  format, and the save warns. Writing the format for Text & Numeric columns is a task of its own.
+- Argos writes a date, time, month or weekday format to the .opj only for an X or Y column of numbers alone. When such a
+  column gets a text, Origin shows its other numbers without the format, a date as its day number. The companion keeps
+  the format, and the save warns. A numeric display is written for a column with text too (opj-format.md 13.4).
 
 Project Path and File Path write a folder of this computer into the data, which goes along when the project is given to
 others.
@@ -2352,8 +2360,9 @@ Formula Bar. Origin 2016 has neither.
   formulas `sum` is Origin's running sum). The value is the first row's result of the formula read in the cell's
   sheet; a text result makes a text cell.
 - **Recalculation:** inside every edit's undo step, right after the cell links, every cell formula of the project is
-  worked out again; formulas that read formula cells settle in up to ten passes. A formula that fails leaves its cell
-  empty.
+  worked out again; formulas that read formula cells settle in up to ten passes. A formula without a result leaves its cell
+  without a value: a missing number, copied as `--` and shown as `--` where the sheet shows missing values ("Missing
+  display (T59)"), also in a cell that was empty before, for example a pasted one (T825).
 - **Typing over:** typing a value into a formula cell drops the formula; the value typed stays.
 - **`$` and Fill Down (T455):** `$A$1`, `A$1` and `$A1` name the same cell as `A1` (a `$` after `)`, before
   anything but a capital letter or digit, or in quotes is not a marker, so `col(A)$` and `$(...)` keep their
@@ -2496,3 +2505,11 @@ Empty cell and "missing" (NaN) should be distinct states, both displayed as blan
 - Units that bring their own brackets (`[g]`, `(g)`) get no second pair in an axis title.
 - The shown label rows, the active sheet, the looks of cell ranges and custom number formats of columns made by formulas come from the file like those of
   any other column (opj-format.md 14.7).
+
+## What goes with a project when another one is opened (T824, T825)
+
+New, Open, a sample project and Recover start with the Project Explorer at the root with nothing highlighted and an
+empty search box and nothing selected in the Object Manager. OriginLab documents that the Results Log is saved with the
+project; Argos saves it in no project file, and its reports stay until they are cleared or Argos is closed (saving it
+with the project, and then emptying it for the next one, is open). The Messages Log is the program's and stays. The
+explorer's sort order and its Subfolders tick stay (Argos's choice; Origin's behaviour is not measured).

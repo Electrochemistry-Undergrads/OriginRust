@@ -475,8 +475,22 @@ the tail `tcdf(38.9036068506926,30,3)` 3.11181E-27 (printed 3.11045E-27), and th
 
 Not measured: every result for arguments outside the ranges; which of the two formulas `wblinv` follows; tail code 0;
 whole-number arguments with a fraction; the factor of `bessel_k_nu_scaled`; the parameters of `loglogisticpdf`. Not
-there: complex arguments (`erfi`, `besselj` and the like take them in Origin), the kernel densities `ksdensity`,
-`ks2density`, `ks2d`, and the estimates `gamfit`, `wblfit`.
+there: complex arguments (`erfi`, `besselj` and the like take them in Origin), `ks2d` and `kernel2width` (the
+two-dimensional kernel solver, a task of its own). The one-dimensional and two-dimensional densities and the fits
+of the next section are there (T834).
+
+**Kernel densities and fits (T834).** `kernelwidth(vX)`, `ksdensity(x, vX, w)` and `ks2density(x, y, vX, vY, wx, wy)`
+follow OriginLab's published pages (`labtalk/ref/<name>-func/`): the Gaussian kernel, `kernelwidth` = `0.9 s n^(-1/5)`
+with `s = min(SD, IQR/1.349)`, and the densities as sums over the values; the values of `crates/expr/tests/it/
+density_functions.rs` come from scipy, not from this code. Not measured in Origin. Argos's choices, which the page
+does not give: missing values are left out (a row of `ks2density` with either value missing is left out); the
+quartiles of `kernelwidth` are those of the violin plot (method 0 of `percentile`); when the IQR is 0, `s` is the SD;
+`kernelwidth` is missing for fewer than 2 values or a zero SD; a density is missing for no data or a width not
+above 0, and a width typed as a number not above 0 is refused with a message. `gamfit(vX, a, b)` and
+`wblfit(vX, a, b)` are statements of Before Formula Scripts (section 6.1), since a formula gives one value; the
+gamma estimates are the shape a and the scale b, the Weibull ones the scale a and the shape b, both by maximum
+likelihood (the same estimates as `calc`'s Distribution Fit, which Origin's Distribution Fit gives for the same
+data). Both are missing for fewer than 2 values, a value not above 0, or equal values.
 
 ### 3.3 Text, date and logical functions after OriginLab's function reference (T809)
 
@@ -907,6 +921,12 @@ else (LabTalk commands, loops, string variables, `if`) is refused with a message
 script is kept with the formula (`Column::before_formula`, saved in `.argos`) and runs whenever the
 formula runs; setting the formula without a script drops it. The `.opj` written here does not hold the
 script; the save names such columns. Origin's own script language is far wider; this is not measured.
+
+Two statements of the box are the fits of section 3.2 (T834): `gamfit(vX, a, b);` and `wblfit(vX, a, b);` name
+two outputs, `a` and `b`, which the formula then uses (the data may be any calculation over columns, and may use
+names defined earlier in the script). `a` and `b` must be two different names. A line `double a, b;` (a
+declaration without `=`) is ignored. A `gamfit` or `wblfit` in a formula, outside the box, is refused with a
+message saying so. Example: `gamfit(col(A), a, b);` with the formula `a*b` gives the mean of A.
 
 ## 7. Set Multiple Columns Values (T53)
 

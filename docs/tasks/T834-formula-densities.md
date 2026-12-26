@@ -1,7 +1,7 @@
 # T834: Formula functions kernelwidth, ksdensity, ks2density, and gamfit and wblfit in Before Formula Scripts
 
 
-**Status:** claimed 2026-12-26 (cloud session, `claude/sleepy-brown-d0b0im`).
+**Status:** done 2026-12-26 (cloud session, `claude/sleepy-brown-d0b0im`). Follows OriginLab's published pages; not measured in Origin. `ks2d` and `kernel2width` left.
 **Size:** M.
 
 ## Goal

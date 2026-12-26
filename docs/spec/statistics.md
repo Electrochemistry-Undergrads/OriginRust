@@ -3375,6 +3375,12 @@ proportional-hazards test off by more than rounding allows, or missing):
 | seconds to microseconds, polynomials, strata that shift | 223 / 55 / 22 | 245 / 55 / 0 |
 | ordinary data (1 to 4 covariates, ties, strata) | 277 / 23 / 0 | 277 / 23 / 0, the same bits |
 
+Found by a probe, not fixed here (Argos's own, not measured in Origin): the life regression (`argos_calc::lifereg`) has
+the same fault. With a year, its square and its cube (300 sets of 100 cases) against the fit in centred powers, the
+Weibull and exponential fits are wrong in 300 sets (log-likelihood off by up to 23) and the lognormal in 290 (up to
+1.0), none refused or warned. A year and its square, two times in microseconds and ordinary data were right. Argos
+has no logistic or probit regression. See the "Left" of `docs/tasks/T830-cox-stalled.md`.
+
 ## 53 Turnbull nonparametric estimate with arbitrary censoring (T409, Origin 2026b; not measured)
 
 Origin 2026b's reliability tools estimate the failure distribution of arbitrarily censored data without a model; not

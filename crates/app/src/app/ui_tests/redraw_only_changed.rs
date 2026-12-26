@@ -2,7 +2,7 @@
 //! texture, so the texture ids count the redraws. What draws a picture again is tested piece by piece in
 //! argos-core (`drawn`); here each cached picture of the app is checked to follow that.
 
-use argos_core::layout_page::{LayoutContent, LayoutItem};
+use argos_core::layout_page::LayoutContent;
 use argos_core::{ColumnData, ColumnId, Designation};
 use eframe::egui::TextureId;
 

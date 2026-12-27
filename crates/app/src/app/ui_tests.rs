@@ -23,6 +23,7 @@ mod cell_notes;
 mod cell_wrap;
 mod color_scale;
 mod column_functions;
+mod column_mask_bars;
 mod comparison_plot;
 mod cond_format;
 mod control_chart;
@@ -4412,7 +4413,7 @@ fn new_layout_is_live_and_enabled_toolbar_buttons_follow_the_selection() {
     click_text(&mut h, "C(Y1)");
     assert!(!bar_button!(h, "2D Graphs", "Line").accesskit_node().is_disabled());
     // Set as X is enabled only with columns selected; Pointer is on.
-    assert!(!bar_button!(h, "Standard", "Set as X").accesskit_node().is_disabled());
+    assert!(!bar_button!(h, "Column", "Set as X").accesskit_node().is_disabled());
     assert!(!bar_button!(h, "Tools", "Pointer").accesskit_node().is_disabled());
     assert!(bar_button!(h, "Tools", "Scale In").accesskit_node().is_disabled());
 }

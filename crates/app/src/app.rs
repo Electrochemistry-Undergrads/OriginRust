@@ -4089,6 +4089,8 @@ impl ArgosApp {
                     GraphTool::Data(t) => Some(t),
                     _ => None,
                 };
+                // Any tool starts with masking; Unmask Range sets its own choice after this (MaskTool).
+                state.set_mask_unmasking(false);
                 state.reader_point = None;
                 match tool {
                     GraphTool::Reader => {
@@ -4257,6 +4259,14 @@ impl ArgosApp {
                 let _ = self.doc.edit("Remove from Favorites", |p| Ok::<_, String>(p.remove_favorite(id)));
             }
             Action::DataEdit(edit) => self.data_edit(edit),
+            Action::MaskTool { graph, unmask } => {
+                self.apply(Action::GraphTool { graph, tool: GraphTool::Data(DataTool::Mask) }, ctx);
+                self.graphs.entry(graph).or_default().set_mask_unmasking(unmask);
+            }
+            Action::SwapPlotMask(column) => match self.doc.swap_plot_mask(column) {
+                Ok(report) => self.say(format!("{} cell(s) changed", report.changed)),
+                Err(e) => self.warn(e.to_string()),
+            },
             Action::AddText { graph, layer, at } => {
                 let state = self.graphs.entry(graph).or_default();
                 state.text_tool = false;
@@ -8983,6 +8993,7 @@ impl ArgosApp {
             ai_link: self.live.active(),
             layer,
             tool: graph.and_then(|g| self.graphs.get(&g)).map_or(GraphTool::Pointer, |s| s.tool()),
+            mask_unmasking: graph.and_then(|g| self.graphs.get(&g)).is_some_and(|s| s.mask_unmasking()),
             curve: graph.and_then(|g| self.graph_curve(g)),
             graph_pick: graph.and_then(|g| self.graphs.get(&g)).and_then(|s| s.selected).map(|(_, k)| k),
             graph_paste: crate::shape_clip::has(),
@@ -11652,10 +11663,11 @@ impl eframe::App for ArgosApp {
             if !self.status_bar_hidden {
                 egui::TopBottomPanel::bottom("status_bar").show(ctx, |ui| self.status_bar(ui));
             }
-            if tb.shown(Bar::Graphs2D) {
+            let bottom = [Bar::Graphs2D, Bar::Column, Bar::Mask];
+            if tb.any(&bottom) {
                 egui::TopBottomPanel::bottom("toolbar_2d_graphs")
                     .frame(bar_frame())
-                    .show(ctx, |ui| toolbar::show_row(ui, &[Bar::Graphs2D], tb, &c, &mut actions));
+                    .show(ctx, |ui| toolbar::show_row(ui, &bottom, tb, &c, &mut actions));
             }
         }
         if !full {

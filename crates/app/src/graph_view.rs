@@ -464,6 +464,16 @@ impl GraphUi {
         self.data.drag.is_some()
     }
 
+    /// True while the mask tool unmasks (the Mask toolbar's Unmask Range is pressed).
+    pub fn mask_unmasking(&self) -> bool {
+        self.data.unmask
+    }
+
+    /// Sets whether the mask tool unmasks; Mask Range sets it to false and Unmask Range to true.
+    pub fn set_mask_unmasking(&mut self, unmask: bool) {
+        self.data.unmask = unmask;
+    }
+
     /// The tool in use.
     pub fn tool(&self) -> GraphTool {
         if self.reader {
@@ -2219,6 +2229,7 @@ fn graph_context(graph_id: WindowId, layer: usize, tool: GraphTool) -> MenuConte
         ai_link: false,
         layer,
         tool,
+        mask_unmasking: false,
         curve: None,
         layout: menus::LayoutMenu::default(),
         graph_pick: None,

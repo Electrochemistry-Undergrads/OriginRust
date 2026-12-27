@@ -2527,3 +2527,21 @@ size and view. A figure of a Notes preview is drawn for its size in pixels, so a
 again, and a graph sheet keeps its picture and view by the graph it shows, not by its place among the sheets.
 Window > Refresh (F5) draws every graph window again. The list and the rules for each are in
 `docs/tasks/T827-redraw-only-changed.md`.
+
+## Column and Mask toolbars (T843, not measured)
+
+Facts (OriginLab's published help, not measured): the Column bar holds Set as X, Y, Z, Y Error Bars,
+Labels, Disregard, Grouping, Subject; Move to First, Move Left, Move Right, Move to Last; Swap Columns;
+Add Sparkline. The Mask bar holds Mask Range, Unmask Range, Change Mask Color, Hide/Show Masked Points,
+Swap Mask, Disable/Enable Masking. Buttons are dimmed when the object they act on is not active.
+
+Argos's choices:
+- Both bars stand at the bottom beside 2D Graphs and are shown at the start; View > Toolbars hides them.
+- The six Set as buttons of the Standard bar moved to the Column bar, with the same icons.
+- On a graph, Mask Range starts the Data > Mask Data Points tool and Unmask Range starts it unmasking. A
+  second click on the lit button ends the tool.
+- Swap Mask on a worksheet is Column > Mask > Swap. On a graph it swaps the mask of every cell of the active
+  data plot's column, one undo step "Swap mask".
+- Hide/Show Masked Points and Disable/Enable Masking are drawn pressed while the state is set; their
+  tooltips become "Show Masked Points" and "Enable Masking".
+

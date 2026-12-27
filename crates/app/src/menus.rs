@@ -73,7 +73,7 @@ const NO_TEMPLATE_FOLDER: &str = "There is no folder for user templates (the set
 const NO_UNDO: &str = "Nothing to undo";
 const NO_REDO: &str = "Nothing to redo";
 const NO_AI_UNDO: &str = "The latest change must be an AI change, with no edit or dialog open";
-const ANALYSIS_ON_BOOK: &str = "The active layer has no data plot to analyse: plot a worksheet column first";
+pub(crate) const ANALYSIS_ON_BOOK: &str = "The active layer has no data plot to analyse: plot a worksheet column first";
 
 /// Which menu bar is shown.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -512,6 +512,14 @@ pub enum Cmd {
     ToggleMasking,
     /// Column > Mask > Hide/Show Masked Points.
     ToggleHideMasked,
+    /// Mask toolbar: Mask Range (`unmask` false) and Unmask Range. A worksheet gets Apply or Remove on
+    /// the selected cells; a graph gets the mask tool (unmasking when `unmask`). Bar only, no menu entry.
+    MaskRange {
+        unmask: bool,
+    },
+    /// Mask toolbar: Swap Mask. A worksheet gets Column > Mask > Swap; a graph swaps the mask of the
+    /// active data plot's column. Bar only, no menu entry.
+    SwapMask,
     /// Column > Mask Cells by Condition...
     MaskByCondition,
     /// Column > Set as Categorical.
@@ -1093,6 +1101,8 @@ pub struct MenuContext<'a> {
     pub layer: usize,
     /// The active graph's tool (the Tools toolbar shows it pressed).
     pub tool: crate::actions::GraphTool,
+    /// The mask tool of the active graph unmasks (the Mask toolbar's Unmask Range is pressed).
+    pub mask_unmasking: bool,
     /// On a graph: the data the Analysis menu works on, as Origin's menu does on the active data
     /// plot: the workbook and Y column of the selected plot, or else of the active layer's first
     /// visible plot of numbers. `None` when the graph has no such plot.
@@ -3939,11 +3949,13 @@ pub fn set_masked_hidden(ctx: &egui::Context, hidden: bool) {
     ctx.data_mut(|d| d.insert_temp(egui::Id::new("masked_hidden"), hidden));
 }
 
-fn masked_hidden(ctx: &egui::Context) -> bool {
+/// True while masked points are hidden (the Hide/Show Masked Points button is pressed).
+pub fn masked_hidden(ctx: &egui::Context) -> bool {
     ctx.data(|d| d.get_temp(egui::Id::new("masked_hidden"))).unwrap_or(false)
 }
 
-fn masking_disabled(ctx: &egui::Context) -> bool {
+/// True while masking is disabled (the Disable/Enable Masking button is pressed).
+pub fn masking_disabled(ctx: &egui::Context) -> bool {
     ctx.data(|d| d.get_temp(egui::Id::new("masking_disabled"))).unwrap_or(false)
 }
 
@@ -4385,6 +4397,26 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
                 _ => CellOp::Clear,
             };
             Action::Cells { book, op }
+        }
+        Cmd::MaskRange { unmask } => {
+            if c.book.is_some() {
+                return resolve(&Cmd::Mask(if *unmask { MaskOp::Remove } else { MaskOp::Apply }), c);
+            }
+            let graph = c.graph.ok_or(NEED_BOOK)?;
+            // The pressed button ends the tool when clicked again; the other one switches to its choice.
+            if c.tool == GraphTool::Data(DataTool::Mask) && c.mask_unmasking == *unmask {
+                Action::GraphTool { graph, tool: GraphTool::Pointer }
+            } else {
+                Action::MaskTool { graph, unmask: *unmask }
+            }
+        }
+        Cmd::SwapMask => {
+            if c.book.is_some() {
+                return resolve(&Cmd::Mask(MaskOp::Swap), c);
+            }
+            c.graph.ok_or(NEED_BOOK)?;
+            let (_, column) = c.curve.ok_or(ANALYSIS_ON_BOOK)?;
+            Action::SwapPlotMask(column)
         }
         Cmd::MaskColor => Action::MaskColor,
         Cmd::ToggleMasking => Action::ToggleMasking,
@@ -5671,6 +5703,7 @@ mod tests {
             ai_link: false,
             layer: 0,
             tool: Default::default(),
+            mask_unmasking: false,
             curve: None,
             layout: LayoutMenu::default(),
             graph_pick: None,

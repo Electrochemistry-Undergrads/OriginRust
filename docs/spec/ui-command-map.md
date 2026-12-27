@@ -168,7 +168,8 @@ tooltips, with command text such as "@DoubleY"). Violin plots are newer than tho
 Origin help names a "Violin with Box" button on the 2D Graphs toolbar, but its internal name is UNKNOWN (not observed).
 
 **Column** (P0)
-- Set As: X, Y, Z, Label, Disregard, Y Error, X Error (plot designation of the selected columns).
+- Set As: X, Y, Z, Label, Disregard, Y Error, X Error (plot designation of the selected columns). The
+  Column toolbar has the buttons for these (T843).
   Set as Categorical.
 - Set Column Values... [Ctrl+Q]; Set Multiple Columns Values... [Ctrl+Shift+Q] (formula dialog, C4).
 - Fill Column With: Row Numbers; Uniform Random Numbers; Normal Random Numbers; A set of

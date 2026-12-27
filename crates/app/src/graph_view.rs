@@ -25,7 +25,7 @@ use crate::{data_tools, reader, view_modes};
 use argos_core::graph::LegendPosition;
 use argos_core::project::ViewMode;
 use argos_core::shape::{self, Shape, ShapeKind};
-use argos_core::{Document, Project, WindowId};
+use argos_core::{Document, DrawnFrom, Project, WindowId};
 use argos_plot::hit::{Hit, hit_test};
 use argos_plot::scene::{Item, ItemList, LayerScene, ObjectKind, Scene, SceneObject};
 use argos_plot::{LayerGeometry, legend_plot_refs};
@@ -194,7 +194,10 @@ fn draw_preview(painter: &egui::Painter, s: &Shape, to_screen: &dyn Fn((f64, f64
 
 /// The cached image of one graph.
 pub struct GraphTexture {
+    /// The document revision at which the picture was last known to be right.
     revision: u64,
+    /// The parts of the project it was drawn from (T827).
+    from: DrawnFrom,
     /// Raster pixels per page point, quantised, so tiny size changes do not re-render.
     scale_key: u32,
     texture: TextureHandle,
@@ -289,6 +292,8 @@ pub struct GraphUi {
     scale_drag: Option<ScaleDrag>,
     /// The layer selected to be moved or resized, and that drag (T752).
     pub layer_drag: crate::layer_drag::State,
+    /// View > Actively Update Plots off (T816): whether this window's picture waits.
+    pub wait: crate::plot_hold::State,
 }
 
 /// An object being drawn: its first point as fractions of the frame of `layer`, and the pointer
@@ -746,6 +751,12 @@ impl GraphUi {
         self.frame.map(|(window, _)| graph_zoom::content(window).center())
     }
 
+    /// The picture shown and the document revision it was drawn at.
+    #[cfg(test)]
+    pub fn picture(&self) -> Option<(egui::TextureId, u64)> {
+        self.texture.as_ref().map(|t| (t.texture.id(), t.revision))
+    }
+
     /// The screen point of a page point (points from the page's top left) in the last frame.
     #[cfg(test)]
     pub fn page_point(&self, x: f64, y: f64) -> Option<Pos2> {
@@ -892,11 +903,21 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
     }
     let scale_key = key.max(1.0) as u32;
     let view_key = view_modes::view_key(mode, page_size);
-    let stale = state
-        .texture
-        .as_ref()
-        .is_none_or(|t| t.revision != doc.revision() || t.scale_key != scale_key || t.view_key != view_key);
-    if stale {
+    // Actively Update Plots off (T816): a window that is not active may keep a picture of older data. A new
+    // size, zoom or view mode draws it again, from the current data. So does Window > Refresh.
+    let forced = std::mem::take(&mut state.wait.redraw);
+    // A change of the project draws the graph again only when it changed something the picture shows (T827).
+    // A graph that could not be drawn is tried again, as long as its message shows.
+    let stale = forced
+        || state.error.is_some()
+        || state.texture.as_mut().is_none_or(|t| {
+            !t.from.current(&mut t.revision, doc) || t.scale_key != scale_key || t.view_key != view_key
+        });
+    let held = stale
+        && !forced
+        && state.texture.as_ref().is_some_and(|t| t.scale_key == scale_key && t.view_key == view_key)
+        && state.wait.keeps(doc, graph_id);
+    if stale && !held {
         let scale = f64::from(scale_key) / 50.0;
         let stretched = mode.fills_window().then(|| view_modes::resized(doc.project(), graph_id, page_size));
         let project = stretched.as_ref().unwrap_or(doc.project());
@@ -911,9 +932,19 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
                     &raster.rgba,
                 );
                 let texture = ui.ctx().load_texture(format!("graph-{}", graph_id.0), image, TextureOptions::LINEAR);
-                state.texture =
-                    Some(GraphTexture { revision: doc.revision(), scale_key, texture, geometry, scene, view_key });
+                let from = DrawnFrom::graph(doc.project(), graph_id);
+                state.texture = Some(GraphTexture {
+                    revision: doc.revision(),
+                    from,
+                    scale_key,
+                    texture,
+                    geometry,
+                    scene,
+                    view_key,
+                });
                 state.error = None;
+                // From the project itself, not the stretched copy of Window and Draft View.
+                state.wait.drawn(doc.project(), graph_id);
             }
             Err(e) => state.error = Some(e.to_string()),
         }
@@ -926,7 +957,8 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
     if let Some(t) = &state.texture {
         let uv = Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
         painter.image(t.texture.id(), image_rect, uv, Color32::WHITE);
-        if graph.page.style.active_layer_indicator
+        if !held
+            && graph.page.style.active_layer_indicator
             && let Some(geometry) = t.geometry.get(state.active_layer)
         {
             view_modes::draw_active_axes(
@@ -949,6 +981,11 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
             egui::FontId::proportional(14.0),
             Color32::DARK_RED,
         );
+    }
+    // A waiting picture is old: nothing is read from it, selected on it or dragged on it.
+    if held {
+        crate::plot_hold::mark_waiting(ui, rect);
+        return;
     }
     let Some(t) = &state.texture else {
         return;
@@ -2176,12 +2213,14 @@ fn graph_context(graph_id: WindowId, layer: usize, tool: GraphTool) -> MenuConte
         user_templates: &[],
         user_book_templates: &[],
         templates: false,
+        safety_folders: false,
         recent_imports: &[],
         panels: [true; 4],
         ai_link: false,
         layer,
         tool,
         curve: None,
+        layout: menus::LayoutMenu::default(),
         graph_pick: None,
         graph_paste: false,
         link_cells: false,
@@ -2206,6 +2245,7 @@ fn graph_context(graph_id: WindowId, layer: usize, tool: GraphTool) -> MenuConte
         show_frame: None,
         show_data_info: false,
         lock_position: Default::default(),
+        active_plots: true,
         page_breaks: false,
         activate_by_icon_only: false,
         icon_double_click_plot_setup: false,

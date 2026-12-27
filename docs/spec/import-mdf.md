@@ -57,4 +57,4 @@ units, designations, text and values).
 - `crates/io/src/mdf/tests.rs`: channels laid out as Origin's sample, packed bits with a text table, a string and
   linear conversions, tabular, polynomial, rational and range conversions, unsorted records with IDs and an empty
   group, refusals.
-- `crates/cli/tests/import_mdf.rs`: `argos import` of an MDF file.
+- `crates/cli/tests/it/import_mdf.rs`: `argos import` of an MDF file.

@@ -101,7 +101,10 @@ pub(super) fn place(cell: &Cell<'_>, m: &dyn TextMeasurer, line_em: LineEm<'_>) 
     // higher than the cell starts at its top edge when it wraps.
     let middle = (cell.h - high) / 2.0;
     let mut y = if cell.wrap { middle.max(0.0) } else { middle } - 0.5;
-    if (near || cell.wrap)
+    if cell.fmt.top {
+        // The top of the letters at the top of the cell.
+        y = lines.first().map_or(y, |first| first.ink - first.up);
+    } else if (near || cell.wrap)
         && let Some(first) = lines.first()
     {
         // Letters begin no higher than the cell does.
@@ -136,7 +139,7 @@ pub(super) fn place(cell: &Cell<'_>, m: &dyn TextMeasurer, line_em: LineEm<'_>) 
             if cell.fmt.underline || s.run.underline {
                 rule(base + s.size * 0.12 + 0.6, (s.size / 16.0).max(0.4));
             }
-            if s.run.strikeout {
+            if cell.fmt.strikeout || s.run.strikeout {
                 let metrics = m.strikeout_metrics(&s.font);
                 rule(base + metrics.center * s.size, metrics.thickness * s.size);
             }

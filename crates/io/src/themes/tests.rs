@@ -59,6 +59,7 @@ fn busy_chi() -> ChiOptions {
 
 fn busy_excel() -> ExcelOptions {
     ExcelOptions {
+        cell_formats: false,
         sheets: vec![SheetRef::Name("Data".into()), SheetRef::Index(2), SheetRef::NameOrIndex("2023".into())],
         include_hidden: false,
         header_lines: Some(3),

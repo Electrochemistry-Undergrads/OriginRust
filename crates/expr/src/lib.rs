@@ -17,17 +17,35 @@
 //! The language itself is described in `docs/spec/expression-language.md`.
 
 mod ast;
+mod bessel;
+mod convert;
+mod date_fn;
+mod decimal;
+mod dist;
+mod dist_integral;
 mod error;
 mod eval;
 mod funcs;
 mod lexer;
+mod logic;
+mod match_fn;
+mod math_ext;
+mod moving;
+mod numeric;
 mod parser;
+mod rows;
+mod special;
+mod stats_fn;
 mod text;
 
 pub use ast::{CellReads, ColumnLabel, ColumnRef, Expr, WorksheetRef};
+pub use decimal::round_decimals;
 pub use error::ExprError;
-pub use eval::{Compiled, Host, SimpleHost};
+pub use eval::{Compiled, CompiledValues, Host, SimpleHost};
+pub use rows::RowReads;
 pub use text::{Value, token, tokens};
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_in_turn;

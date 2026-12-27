@@ -23,7 +23,8 @@ mod field;
 mod layout_render;
 pub use field::{contour_scale_range, field_cells};
 pub use layout_render::{
-    layout_item_aspect, layout_shape_svg, layout_text_svg, render_layout_emf, render_layout_image, render_layout_item,
+    layout_item_aspect, layout_picture_raster, layout_shape_svg, layout_shown_text, layout_table_svg, layout_text_svg,
+    picture_emf, render_layout_emf, render_layout_image, render_layout_item, render_layout_item_on_screen,
     render_layout_raster, render_layout_svg,
 };
 pub use plots::color_map_range;
@@ -31,6 +32,9 @@ mod color_scale;
 mod fill;
 mod fonts;
 mod hexbin;
+mod histogram;
+#[cfg(test)]
+mod histogram_tests;
 pub mod hit;
 pub mod latex;
 mod layer_scale;
@@ -59,6 +63,7 @@ pub use worksheet_font::{WorksheetFont, worksheet_font};
 mod slope;
 mod straight_line;
 pub use slope::{NOT_USABLE as SLOPE_NOT_USABLE, check_point as slope_check_point};
+mod box_plot;
 mod kde2d;
 mod marginal_plot;
 mod piper_plot;
@@ -97,6 +102,8 @@ mod axis_title_literal_tests;
 mod axis_title_qualified_auto_tests;
 #[cfg(test)]
 mod axis_title_qualified_tests;
+#[cfg(test)]
+mod box_form_tests;
 #[cfg(test)]
 mod column_scatter_tests;
 #[cfg(test)]
@@ -218,6 +225,7 @@ mod zoom_tests;
 
 pub use eps::EpsOutput;
 pub use fonts::{FALLBACK_FAMILIES, FixedMetrics, SystemFonts, TextLineMetrics, TextMeasurer};
+pub use kde2d::{EXACT_POINTS_MAX as KDE2D_EXACT_POINTS_MAX, kde2d_density, kde2d_matrix};
 pub use margin::{DEFAULT_BORDER_PT, ExportLayout, Margin, drawn_bounds};
 pub use raster::{ColorDepth, RasterOptions, TiffCompression};
 pub use sheet::{
@@ -423,7 +431,7 @@ impl LayerGeometry {
     pub(crate) fn radius_unit(&self, r: f64) -> f64 {
         match &self.polar {
             Some(map) if map.zero_centred && self.y.scale == ScaleKind::Linear && self.y.max > 0.0 => {
-                r.abs() / self.y.max
+                map.hole + (1.0 - map.hole) * r.abs() / self.y.max
             }
             _ => self.y.to_unit(r),
         }
@@ -449,7 +457,7 @@ impl LayerGeometry {
         if let Some(map) = &self.polar {
             let (theta, u) = map.angle_and_unit(px, py);
             let r = if map.zero_centred && self.y.scale == ScaleKind::Linear {
-                u * self.y.max
+                (u - map.hole).max(0.0) / (1.0 - map.hole) * self.y.max
             } else {
                 self.y.from_unit(u)
             };

@@ -706,7 +706,11 @@ impl Template {
             Template::Piper => piper(id, name),
             Template::Kde2d => {
                 let mut g = general(id, name, PlotKind::Kde2d);
-                g.layers[0].legend.visible = false;
+                let layer = &mut g.layers[0];
+                layer.legend.visible = false;
+                // The closed frame without ticks at the top and right of Origin's published picture (T782).
+                layer.x_axis.show_opposite = true;
+                layer.y_axis.show_opposite = true;
                 g
             }
             Template::CyclicVoltammetry => cyclic_voltammetry(id, name),
@@ -1680,6 +1684,11 @@ fn wind_rose(id: WindowId, name: &str) -> Graph {
     l.x_axis.min = Some(0.0);
     l.x_axis.max = Some(360.0);
     l.x_axis.major_step = Some(45.0);
+    // Argos's choice: the circle a little to the left and a smaller legend beside it, so that many speed bands
+    // leave the compass names free.
+    l.frame.left = 0.19;
+    l.legend.font.size_pt = 12.0;
+    l.legend.position = LegendPosition::ManualTopLeft { x: 1.12, y: -0.12 };
     g
 }
 
@@ -2859,6 +2868,7 @@ impl FieldTemplate {
             },
             above_color: None,
             table: None,
+            xyz: XyzContour::default(),
         });
         g
     }

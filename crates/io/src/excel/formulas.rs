@@ -32,7 +32,7 @@ const FUNCTIONS: [(&str, &str); 14] = [
 const AGGREGATES: [(&str, &str); 4] = [("SUM", "sum"), ("AVERAGE", "mean"), ("MIN", "min"), ("MAX", "max")];
 
 /// More Excel functions a cell formula reads (T499) and their Argos names: `IF`, the other range statistics (sample
-/// STDEV and VAR, population STDEVP), and `INT` (rounds down: Argos's `floor`), `MOD` (the divisor's sign: `rmod`),
+/// STDEV and VAR, population STDEVP), and `INT` (rounds down: Argos's `floor`), `MOD` (the divisor's sign: `rmod2`),
 /// `TRUNC` (`int`), `POWER`, `SIGN`.
 const CELL_FUNCTIONS: [(&str, &str); 13] = [
     ("IF", "if"),
@@ -47,7 +47,7 @@ const CELL_FUNCTIONS: [(&str, &str); 13] = [
     ("TRUNC", "int"),
     ("SIGN", "sign"),
     ("INT", "floor"),
-    ("MOD", "rmod"),
+    ("MOD", "rmod2"),
 ];
 
 /// The Argos cell formula (T448 syntax, without `=`) for the Excel formula `text` of a cell (T464): references name
@@ -332,7 +332,7 @@ mod tests {
         );
         assert_eq!(
             cell("=INT(A1)+MOD(A1,3)+TRUNC(B1)+SIGN(C1)").as_deref(),
-            Some("floor(A1)+rmod(A1,3)+int(B1)+sign(C1)")
+            Some("floor(A1)+rmod2(A1,3)+int(B1)+sign(C1)")
         );
         for text in ["=COUNT(A1:A3)", "=A1&\"x\"", "=VLOOKUP(A1,B1:C3,2)", "=TRUE"] {
             assert_eq!(cell(text), None, "{text}");

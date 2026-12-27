@@ -36,4 +36,4 @@ records, writing RPC III files; the DMD connector of the same release (Ivium is 
 ## 4. Tests
 
 - `crates/io/src/rpc3.rs`: two scaled integer channels across two groups; big-endian floats; a short file; refusals.
-- `crates/cli/tests/import_rpc3.rs`: `argos import` of an `.rsp` saved and loaded back.
+- `crates/cli/tests/it/import_rpc3.rs`: `argos import` of an `.rsp` saved and loaded back.

@@ -4,10 +4,13 @@
 //! Bonferroni, Sidak, Fisher's least significant difference, Scheffe) follow what Origin
 //! reports for "One-Way ANOVA" (see `docs/spec/statistics.md`).
 
+use crate::effectsize::{EffectSize, effect_size};
 use crate::hypothesis::{SampleStats, mean_rounding};
+use crate::power::anova_term_powers;
 use crate::util::{centred, largest, mean, rounding_at};
 use statrs::distribution::{ContinuousCDF, FisherSnedecor, Normal, StudentsT};
 use statrs::function::gamma::ln_gamma;
+use std::collections::BTreeSet;
 
 /// The rows of the ANOVA summary table.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -223,6 +226,19 @@ pub fn anova_one_way(groups: &[&[f64]]) -> Result<Anova, AnovaError> {
 }
 
 impl Anova {
+    /// Power of the F test at the level `alpha` for designs of `sizes` numbers in all groups together (see
+    /// [`crate::power::anova_term_powers`]).
+    pub fn powers(&self, alpha: f64, sizes: &[f64]) -> Vec<f64> {
+        let (n, groups) = (self.total.df + 1.0, self.groups.len() as f64);
+        anova_term_powers((self.model.sum_sq, self.model.df), self.error.mean_sq, n, groups, alpha, sizes)
+    }
+
+    /// The effect sizes of the factor.
+    pub fn effect_size(&self) -> EffectSize {
+        let part = |r: &AnovaRow| (r.sum_sq, r.df);
+        effect_size(part(&self.model), part(&self.error), self.total.sum_sq, self.total.df + 1.0)
+    }
+
     /// All pairwise comparisons of the group means with the given method, at significance level `alpha`
     /// (the confidence level of the intervals is `1 - alpha`). Pairs come in Origin's order: (1,2), (1,3), (2,3), (1,4), (2,4), (3,4), ...
     pub fn compare(&self, method: MeansComparison, alpha: f64) -> Vec<Comparison> {
@@ -536,7 +552,20 @@ pub fn ptukey_upper(q: f64, k: f64, df: f64) -> f64 {
     }
     let density = |s: f64| if s <= 0.0 { 0.0 } else { ln_density(s).exp() };
     let panels = ((hi - lo) * (2.0 * df).sqrt()).ceil().clamp(8.0, 400.0) as usize;
-    integrate(|s| density(s) * range_sf(q * s, k), lo, hi, panels).clamp(0.0, 1.0)
+    let f = |s: f64| density(s) * range_sf(q * s, k);
+    // With a fraction in `df` (Welch's degrees of freedom) the density has no Taylor series at 0, where the rule loses
+    // digits: the first panel is taken in ever smaller parts (T773).
+    if lo == 0.0 && df.fract() != 0.0 && df < 10.0 {
+        let first = (hi - lo) / panels as f64;
+        let mut sum = integrate(f, first, hi, panels - 1);
+        let mut end = first;
+        for _ in 0..16 {
+            sum += integrate(f, 0.25 * end, end, 1);
+            end *= 0.25;
+        }
+        return (sum + integrate(f, 0.0, end, 1)).clamp(0.0, 1.0);
+    }
+    integrate(f, lo, hi, panels).clamp(0.0, 1.0)
 }
 
 /// Distribution function of the studentized range with `k` means and `df` degrees of freedom.
@@ -590,6 +619,93 @@ pub fn qtukey(p: f64, k: f64, df: f64) -> f64 {
     0.5 * (lo + hi)
 }
 
+/// The largest number of letter columns [`grouping_letters`] builds before it gives up.
+const MAX_LETTER_COLUMNS: usize = 200;
+
+/// Letter of column `k` (from 0): `A` to `Z`, then `a` to `z`, then `(53)`, `(54)`, ...
+fn letter_name(k: usize) -> String {
+    match k {
+        0..=25 => char::from(b'A' + k as u8).to_string(),
+        26..=51 => char::from(b'a' + (k - 26) as u8).to_string(),
+        _ => format!("({})", k + 1),
+    }
+}
+
+/// Grouping letters of all pairwise comparisons of means (Argos's own rule, not measured in Origin).
+///
+/// The groups are sorted by mean, largest first; equal means keep their input order, and groups without a finite mean
+/// are left out. Two groups that share a letter are not significantly different, and two groups with no common letter
+/// are. The letters are the maximal sets of groups with no significant pair among them, built with Piepho's "insert
+/// and absorb" (2004): a set holding both groups of a significant pair is split into two sets, one without each group,
+/// and sets contained in another set are dropped. Sets are named `A`, `B`, ... in the order of their members' positions
+/// in the sorted list, and a group's letters are the names of the sets that hold it.
+///
+/// `pairs` gives the comparisons; only those with `significant` set count, and `i` and `j` index `means`. The result
+/// holds `(index into means, letters)` in the sorted order, or `None` when more than 200 sets would be needed.
+pub fn grouping_letters(means: &[f64], pairs: &[Comparison]) -> Option<Vec<(usize, String)>> {
+    let mut order: Vec<usize> = (0..means.len()).filter(|&g| means[g].is_finite()).collect();
+    order.sort_by(|&a, &b| means[b].total_cmp(&means[a]));
+    // Position in the sorted order of each group (None for a group without a finite mean).
+    let mut pos = vec![None; means.len()];
+    for (p, &g) in order.iter().enumerate() {
+        pos[g] = Some(p);
+    }
+    let mut sets: Vec<BTreeSet<usize>> = vec![(0..order.len()).collect()];
+    for c in pairs.iter().filter(|c| c.significant) {
+        let (Some(a), Some(b)) = (pos.get(c.i).copied().flatten(), pos.get(c.j).copied().flatten()) else {
+            continue;
+        };
+        let mut next = Vec::with_capacity(sets.len() + 1);
+        for set in sets {
+            if set.contains(&a) && set.contains(&b) {
+                let mut without_a = set.clone();
+                without_a.remove(&a);
+                let mut without_b = set;
+                without_b.remove(&b);
+                next.push(without_a);
+                next.push(without_b);
+            } else {
+                next.push(set);
+            }
+        }
+        sets = absorb(next);
+        if sets.len() > MAX_LETTER_COLUMNS {
+            return None;
+        }
+    }
+    // Sort the sets by their members' positions, compared as lists (lexicographically).
+    sets.sort_by(|x, y| x.iter().cmp(y.iter()));
+    let names: Vec<String> = (0..sets.len()).map(letter_name).collect();
+    Some(
+        order
+            .iter()
+            .enumerate()
+            .map(|(p, &g)| {
+                let letters: String = sets
+                    .iter()
+                    .zip(&names)
+                    .filter(|(set, _)| set.contains(&p))
+                    .map(|(_, name)| name.as_str())
+                    .collect();
+                (g, letters)
+            })
+            .collect(),
+    )
+}
+
+/// Drop every set that is contained in another set, keeping one of equal sets.
+fn absorb(mut sets: Vec<BTreeSet<usize>>) -> Vec<BTreeSet<usize>> {
+    let mut kept: Vec<BTreeSet<usize>> = Vec::with_capacity(sets.len());
+    // Largest first, so a set is only ever compared with the bigger (or equal, already kept) sets.
+    sets.sort_by_key(|s| std::cmp::Reverse(s.len()));
+    for set in sets {
+        if !kept.iter().any(|k| set.is_subset(k)) {
+            kept.push(set);
+        }
+    }
+    kept
+}
+
 #[cfg(test)]
 mod tukey_tail_tests {
     use super::ptukey_upper;
@@ -616,6 +732,22 @@ mod tukey_tail_tests {
         assert_eq!(ptukey_upper(0.0, 3.0, 10.0), 1.0);
         assert_eq!(ptukey_upper(f64::INFINITY, 3.0, 10.0), 0.0);
         assert!(ptukey_upper(1.0, 1.0, 10.0).is_nan());
+    }
+
+    /// Degrees of freedom with a fraction, as Welch's have them: scipy's `studentized_range.sf` and a quadrature in numpy.
+    #[test]
+    fn tukey_tails_with_a_fraction_of_a_degree_of_freedom() {
+        for (q, k, df, want) in [
+            (3.0, 3.0, 1.2, 0.3755541954334381),
+            (8.0, 4.0, 1.5, 0.11779686472385356),
+            (20.0, 5.0, 2.5, 0.00668183632147166),
+            (6.0, 3.0, 3.4, 0.03853914513813347),
+            (4.5, 8.0, 5.7, 0.1712665938836698),
+            (3.3, 4.0, 9.6, 0.15712729147745028),
+        ] {
+            let got = ptukey_upper(q, k, df);
+            assert!(((got - want) / want).abs() < 1e-9, "P(Q > {q}; {k}, {df}) = {got:e}, want {want:e}");
+        }
     }
 
     #[test]

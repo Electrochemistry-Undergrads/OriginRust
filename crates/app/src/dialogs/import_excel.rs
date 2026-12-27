@@ -78,11 +78,16 @@ struct FileEntry {
     sheets: Option<Result<Vec<Choice>, String>>,
     /// The sheet shown in the preview (an index into `sheets`).
     shown: usize,
+    /// A zip workbook (`.xlsx`, `.xlsm`), whose cell formats can be read; an `.xls` has none that are.
+    styled: bool,
 }
 
 impl FileEntry {
     fn new(path: PathBuf) -> Self {
-        FileEntry { path, sheets: None, shown: 0 }
+        let mut magic = [0u8; 2];
+        let styled = std::fs::File::open(&path).and_then(|mut f| std::io::Read::read_exact(&mut f, &mut magic)).is_ok()
+            && &magic == b"PK";
+        FileEntry { path, sheets: None, shown: 0, styled }
     }
 
     /// Lists the sheets once. Every worksheet is chosen, hidden ones too (Origin's `impExcel`
@@ -228,7 +233,8 @@ impl ExcelImportDialog {
     /// Reader options change which parsed positions a checkbox refers to. File and sheet
     /// navigation keep their choices; changing the reader starts every column checked again.
     fn sync_columns(&mut self) {
-        let options = (self.opts.clone(), self.partial_except_first);
+        // Cell formats do not change which columns there are.
+        let options = (ExcelOptions { cell_formats: true, ..self.opts.clone() }, self.partial_except_first);
         if self.column_options.as_ref().is_some_and(|old| old != &options) {
             self.columns.clear();
         }
@@ -628,6 +634,7 @@ impl ExcelImportDialog {
                 });
             }
             ExcelPage::Miscellaneous => {
+                let styled = self.files.iter().any(|f| f.styled);
                 egui::Grid::new("excel_misc").num_columns(2).spacing([12.0, 5.0]).show(ui, |ui| {
                     ui.label("Dates and times");
                     let mut as_text = self.opts.dates == argos_io::ascii::DateImport::AsText;
@@ -639,12 +646,21 @@ impl ExcelImportDialog {
                         };
                     }
                     ui.end_row();
+                    ui.label("Formats");
+                    ui.add_enabled(styled, egui::Checkbox::new(&mut self.opts.cell_formats, "Import Cell Formats"))
+                        .on_hover_text(
+                            "Fonts, fill colours, alignment, wrap text, simple number formats, column widths and row \
+                             heights",
+                        )
+                        .on_disabled_hover_text("Only .xlsx and .xlsm files carry formats that are read");
+                    ui.end_row();
                     ui.label("Naming");
                     ui.checkbox(&mut self.opts.rename_book, "Rename Book with the file name");
                     ui.end_row();
                 });
                 ui.add_space(6.0);
                 ui.weak("Booleans are read as 1 and 0, error cells as missing values, formulas as their stored value.");
+                ui.weak("Cell formats are read from .xlsx and .xlsm files only; an .xls file gives its values.");
             }
         }
     }

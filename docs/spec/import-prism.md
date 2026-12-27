@@ -36,4 +36,4 @@ user parameters (no separate structured-table model).
 
 - `crates/io/src/pzfx.rs`: two tables (XY with row titles, replicates, an excluded and an empty cell; a column table
   in SDN format), entities, broken and foreign XML.
-- `crates/cli/tests/import_prism.rs`: `argos import` of a `.pzfx` saved and loaded back.
+- `crates/cli/tests/it/import_prism.rs`: `argos import` of a `.pzfx` saved and loaded back.

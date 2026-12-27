@@ -117,9 +117,19 @@ impl Graph {
         out
     }
 
+    /// Renumbers the matrix books the graph draws (File > Append).
+    pub fn remap_windows(&mut self, f: &dyn Fn(WindowId) -> WindowId) {
+        for field in self.layers.iter_mut().filter_map(|l| l.field.as_mut()) {
+            if let FieldSource::Matrix { window, .. } = &mut field.source {
+                *window = f(*window);
+            }
+        }
+    }
+
     /// Renumbers every column id stored anywhere in this graph through `f`: the plots' X, Y, error,
     /// base, size and colour columns, label columns, treemap and sunburst categories, the treemap order column, the
-    /// parallel colour/group column, the plot offsets and their follows, the tick-label columns of
+    /// parallel colour/group column, the group columns of indexed data, the Sankey columns, the further columns of vector,
+    /// stock and Piper plots, the plot offsets and their follows, the tick-label columns of
     /// the axes, the plot choice of the rugs and the plot of the slope annotations. Every path that renumbers columns (File > Append,
     /// ...) goes through this; a new field that holds a [`ColumnId`] is added here.
     pub fn remap_columns(&mut self, f: &dyn Fn(ColumnId) -> ColumnId) {
@@ -145,6 +155,28 @@ impl Graph {
                     *column = f(*column);
                 }
                 p.parallel.color = p.parallel.color.map(f);
+                if let Some(i) = &mut p.indexed {
+                    i.group = f(i.group);
+                    if let Some((c, _)) = &mut i.subset {
+                        *c = f(*c);
+                    }
+                }
+                p.sankey.source = p.sankey.source.map(f);
+                p.sankey.target = p.sankey.target.map(f);
+                for c in &mut p.sankey.stages {
+                    *c = f(*c);
+                }
+                if let Some(v) = &mut p.decor.vector {
+                    (v.a, v.b, v.c) = (f(v.a), f(v.b), v.c.map(f));
+                }
+                if let Some(s) = &mut p.decor.stock {
+                    (s.open, s.high, s.low, s.close) = (s.open.map(f), f(s.high), f(s.low), f(s.close));
+                }
+                if let Some(q) = &mut p.decor.piper {
+                    for c in [&mut q.mg, &mut q.na_k, &mut q.cl, &mut q.so4, &mut q.hco3] {
+                        *c = f(*c);
+                    }
+                }
                 for c in &mut p.treemap.categories {
                     *c = f(*c);
                 }
@@ -156,6 +188,11 @@ impl Graph {
             if let Some(field) = &mut layer.field {
                 for c in field.source.columns_mut() {
                     *c = f(*c);
+                }
+                if let Some(b) = &mut field.xyz.boundary {
+                    for id in [&mut b.x, &mut b.y, &mut b.z] {
+                        *id = id.map(f);
+                    }
                 }
             }
             for sl in &mut layer.slopes {
@@ -598,8 +635,8 @@ pub struct Layer {
 pub enum FieldSource {
     /// One sheet of a matrix book.
     Matrix { window: WindowId, sheet: usize },
-    /// Three worksheet columns. XYZ values on a regular grid are used as the grid; scattered
-    /// points are triangulated (Delaunay) and the surface is read off a grid (a contour plot only).
+    /// Three worksheet columns. XYZ values that fill a regular grid are used as the grid; a contour plot
+    /// of other points is drawn on their Delaunay triangles ([`crate::contour_mesh`]).
     Xyz { x: ColumnId, y: ColumnId, z: ColumnId },
     /// Ternary Contour (T226): the compositions `a`, `b`, `c` (any common total; each point is
     /// normalized to fractions) and the value `z`, read like scattered XYZ points over the
@@ -703,6 +740,39 @@ pub enum ScaleLabels {
     Round,
 }
 
+/// What a contour plot of XYZ columns shows besides its bands and lines, and where it ends (Origin's Show Grid
+/// Lines, Show Data Points and Boundary). Nothing here applies to matrices and heat maps.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct XyzContour {
+    /// Show the triangles between neighbouring data points.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub show_triangles: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub show_points: bool,
+    /// Draw only what is inside this outline; `None` ends the plot at the hull of the data.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub boundary: Option<ContourBoundary>,
+}
+
+impl XyzContour {
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+/// The columns of a custom boundary, in the units of the plot's own columns: X and Y, angle and radius, or A, B
+/// and C. The rows in order are the corners of the outline. While a column is not chosen, the plot ends at the hull.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct ContourBoundary {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub x: Option<ColumnId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub y: Option<ColumnId>,
+    /// Only for a ternary contour.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub z: Option<ColumnId>,
+}
+
 /// How the cells of the field are drawn.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
@@ -780,17 +850,26 @@ pub struct FieldPlot {
     pub above_color: Option<Color>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub table: Option<LevelTable>,
+    #[serde(default, skip_serializing_if = "XyzContour::is_default")]
+    pub xyz: XyzContour,
 }
 
 impl FieldPlot {
     /// Every column this plot reads.
     pub fn referenced_columns(&self) -> Vec<ColumnId> {
-        match &self.source {
+        let mut out = match &self.source {
             FieldSource::Xyz { x, y, z } => vec![*x, *y, *z],
             FieldSource::Ternary { a, b, c, z } => vec![*a, *b, *c, *z],
             FieldSource::Cells { columns, .. } => columns.clone(),
             FieldSource::Matrix { .. } => Vec::new(),
-        }
+        };
+        out.extend(self.xyz.boundary.iter().flat_map(|b| [b.x, b.y, b.z]).flatten());
+        out
+    }
+
+    /// Whether this is a contour plot of XYZ or ternary worksheet columns, the kind [`XyzContour`] applies to.
+    pub fn is_xyz_contour(&self) -> bool {
+        self.kind == FieldKind::Contour && matches!(self.source, FieldSource::Xyz { .. } | FieldSource::Ternary { .. })
     }
 }
 
@@ -799,7 +878,7 @@ impl FieldPlot {
 /// scale: decades on a log axis). `None` when an input is not a positive finite number.
 pub fn xy_ratio_height(width: f64, span_x: f64, span_y: f64, ratio: f64) -> Option<f64> {
     let ok = |v: f64| v.is_finite() && v > 0.0;
-    (ok(width) && ok(span_x) && ok(span_y) && ok(ratio)).then(|| width * span_y / (span_x * ratio)).filter(|h| ok(*h))
+    (ok(width) && ok(span_x) && ok(span_y) && ok(ratio)).then_some(width * span_y / (span_x * ratio)).filter(|h| ok(*h))
 }
 
 impl Layer {
@@ -1205,6 +1284,14 @@ pub struct PolarCoords {
     /// The unit the angle column is in (Origin's Units on the angular axis; degrees by default).
     #[serde(default, skip_serializing_if = "is_default_angle_unit")]
     pub angle_unit: AngleUnit,
+    /// The part of the circle's radius left empty in the middle, where the radius axis' 0 stands (a wind
+    /// rose's calm circle); 0 for none.
+    #[serde(default, skip_serializing_if = "is_no_hole")]
+    pub hole: f64,
+}
+
+fn is_no_hole(h: &f64) -> bool {
+    *h == 0.0
 }
 
 fn is_default_angle_unit(u: &AngleUnit) -> bool {
@@ -1219,6 +1306,7 @@ impl Default for PolarCoords {
             clockwise: false,
             radar: false,
             angle_unit: AngleUnit::Degrees,
+            hole: 0.0,
         }
     }
 }
@@ -2478,7 +2566,8 @@ pub enum PlotKind {
     /// A Piper diagram (T117): each row's cation and anion triangles' points and its diamond point, from the
     /// plot's Y column (Ca) and the columns of [`PlotDecor::piper`].
     Piper,
-    /// A 2D kernel density (T116): the bivariate density of the plot's X and Y columns as a colour map.
+    /// A 2D kernel density (T116): the bivariate density of the plot's X and Y columns as a contour or image plot
+    /// ([`PlotDecor::kde2d`]).
     Kde2d,
     /// One speed band of a wind rose (T113): wedges per direction sector, piled on the bands before it in the
     /// layer ([`PlotDecor::wind_rose`]).
@@ -2673,6 +2762,15 @@ pub struct HistogramStyle {
     /// The gap between two bars in percent of a bin; without one they touch.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gap_pct: Option<f64>,
+    /// What the height of a bar stands for (T806).
+    #[serde(default, skip_serializing_if = "crate::distribution_look::HistHeight::is_default")]
+    pub height: crate::distribution_look::HistHeight,
+    /// The number of bins (Origin's "By Intervals"); it goes before `bin_size`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bins: Option<u32>,
+    /// The scale the bins are equal on.
+    #[serde(default, skip_serializing_if = "crate::distribution_look::HistScale::is_default")]
+    pub scale: crate::distribution_look::HistScale,
 }
 
 impl HistogramStyle {
@@ -2815,6 +2913,10 @@ pub struct PlotDecor {
     /// The other five columns of a Piper diagram (T117).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub piper: Option<crate::piper::PiperSpec>,
+    /// The settings of a 2D kernel density (T782). `None` in files saved before: the cells of the old colour map, with
+    /// the points in a plot of their own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kde2d: Option<crate::kde2d::Kde2dStyle>,
     /// Data > Mark Data Range (T118): the two marked rows, first <= last.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub markers: Option<(usize, usize)>,

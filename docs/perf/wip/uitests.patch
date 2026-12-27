@@ -1,0 +1,151 @@
+diff --git a/crates/app/src/app.rs b/crates/app/src/app.rs
+index 44457ed..87dfd48 100644
+--- a/crates/app/src/app.rs
++++ b/crates/app/src/app.rs
+@@ -8919,7 +8919,7 @@ impl ArgosApp {
+         }
+         ctx.input_mut(|i| {
+             for (keys, cmd) in menus::shortcuts() {
+-                if typing && !menus::works_while_typing(&cmd) {
++                if typing && !menus::works_while_typing(cmd) {
+                     continue;
+                 }
+                 // Ctrl+G is Go to in a workbook and Export Graphs in a graph, Ctrl+J Copy formula
+@@ -8931,12 +8931,11 @@ impl ArgosApp {
+                         | menus::Cmd::CopyPage
+                         | menus::Cmd::Copy(crate::actions::CopyKind::Part(argos_core::clipboard::CopyPart::Formula))
+                 );
+-                let action = menus::resolve(&cmd, &menu_ctx);
+-                if shared && action.is_err() {
++                if shared && menus::resolve(cmd, &menu_ctx).is_err() {
+                     continue;
+                 }
+-                if i.consume_shortcut(&keys)
+-                    && let Ok(action) = action
++                if i.consume_shortcut(keys)
++                    && let Ok(action) = menus::resolve(cmd, &menu_ctx)
+                 {
+                     actions.push(action);
+                 }
+diff --git a/crates/app/src/app/ui_tests.rs b/crates/app/src/app/ui_tests.rs
+index f0f7ca5..1f7a836 100644
+--- a/crates/app/src/app/ui_tests.rs
++++ b/crates/app/src/app/ui_tests.rs
+@@ -160,9 +160,28 @@ fn start_auto_hide(paths: Vec<PathBuf>) -> Harness<'static, ArgosApp> {
+     h
+ }
+ 
++/// Lets the time of `frames` frames pass, but draws only the frames the real window would draw: while the
++/// program asks for no repaint, the clock jumps to the last of these frames. That one is always drawn, so
++/// that the test sees the screen as it is at that time.
++fn run_frames(h: &mut Harness<'static, ArgosApp>, frames: usize) {
++    for left in (0..frames).rev() {
++        h.step();
++        let wait = h.output().viewport_output[&egui::ViewportId::ROOT].repaint_delay;
++        let skipped = left as f64 * f64::from(h.input().predicted_dt);
++        if left > 1 && wait.as_secs_f64() > skipped {
++            let now = h.ctx.input(|i| i.time);
++            h.input_mut().time = Some(now + skipped);
++            h.step();
++            // The clock runs frame by frame again.
++            h.input_mut().time = None;
++            return;
++        }
++    }
++}
++
+ /// Runs a few frames so that clicks are handled and the result is drawn.
+ fn settle(h: &mut Harness<'static, ArgosApp>) {
+-    h.run_steps(6);
++    run_frames(h, 6);
+ }
+ 
+ /// Shows and activates a window by a double click on its row in the project explorer (a single
+@@ -3362,7 +3381,7 @@ fn drag(h: &mut Harness<'static, ArgosApp>, from: egui::Pos2, to: egui::Pos2) {
+ /// Lets more than a double-click interval of simulated time pass, so that the next click is not
+ /// counted as the second click of a double click (egui counts clicks by time only).
+ fn pause(h: &mut Harness<'static, ArgosApp>) {
+-    h.run_steps(25);
++    run_frames(h, 25);
+ }
+ 
+ /// A click on the text drawn in the grid with Shift, Ctrl or both held.
+@@ -3383,7 +3402,7 @@ fn click_text_with(h: &mut Harness<'static, ArgosApp>, text: &str, modifiers: eg
+ /// Two quick clicks at one point (a double click).
+ fn double_click_at(h: &mut Harness<'static, ArgosApp>, at: egui::Pos2) {
+     // Long enough after the last click that this is not counted as part of it.
+-    h.run_steps(25);
++    run_frames(h, 25);
+     h.event(egui::Event::PointerMoved(at));
+     for pressed in [true, false, true, false] {
+         h.event(egui::Event::PointerButton {
+diff --git a/crates/app/src/app/ui_tests/new_graph.rs b/crates/app/src/app/ui_tests/new_graph.rs
+index e3e736f..7380c82 100644
+--- a/crates/app/src/app/ui_tests/new_graph.rs
++++ b/crates/app/src/app/ui_tests/new_graph.rs
+@@ -4,7 +4,7 @@
+ use super::*;
+ 
+ fn settle(h: &mut Harness<'static, ArgosApp>) {
+-    h.run_steps(30);
++    run_frames(h, 30);
+ }
+ 
+ fn scratch(tag: &str) -> PathBuf {
+diff --git a/crates/app/src/app/ui_tests/save_window.rs b/crates/app/src/app/ui_tests/save_window.rs
+index 0385741..1612e33 100644
+--- a/crates/app/src/app/ui_tests/save_window.rs
++++ b/crates/app/src/app/ui_tests/save_window.rs
+@@ -8,7 +8,7 @@ use argos_io::recent::RecentList;
+ /// More frames than the usual settle: a window that was just added needs them before the menu bar
+ /// of its kind is drawn.
+ fn settle(h: &mut Harness<'static, ArgosApp>) {
+-    h.run_steps(30);
++    run_frames(h, 30);
+ }
+ 
+ /// A fresh, empty folder for one test.
+diff --git a/crates/app/src/app/ui_tests/sheet_navigate.rs b/crates/app/src/app/ui_tests/sheet_navigate.rs
+index b47897f..04a5829 100644
+--- a/crates/app/src/app/ui_tests/sheet_navigate.rs
++++ b/crates/app/src/app/ui_tests/sheet_navigate.rs
+@@ -233,7 +233,7 @@ fn the_tab_duplicate_adds_the_copy_after_the_last_sheet_and_activates_it() {
+ 
+ /// A click with `modifiers` on the Navigate row named `name` (the window is drawn after the tabs).
+ fn click_row(h: &mut Harness<'static, ArgosApp>, name: &str, modifiers: egui::Modifiers) {
+-    h.run_steps(25);
++    run_frames(h, 25);
+     let at = h.query_all_by_label(name).last().expect("the row").rect().center();
+     h.event(egui::Event::PointerMoved(at));
+     h.step();
+diff --git a/crates/app/src/menus.rs b/crates/app/src/menus.rs
+index 10546b5..2dd0c66 100644
+--- a/crates/app/src/menus.rs
++++ b/crates/app/src/menus.rs
+@@ -4751,8 +4751,13 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
+ 
+ /// The keyboard shortcuts of all commands that Argos has, in all bars (so that, for example,
+ /// Undo still works when no window is open and the bar has no Edit menu), the more specific
+-/// key combinations first.
+-pub fn shortcuts() -> Vec<(KeyboardShortcut, Cmd)> {
++/// key combinations first. The list is made once: every frame asks for it.
++pub fn shortcuts() -> &'static [(KeyboardShortcut, Cmd)] {
++    static SHORTCUTS: OnceLock<Vec<(KeyboardShortcut, Cmd)>> = OnceLock::new();
++    SHORTCUTS.get_or_init(collect_shortcuts)
++}
++
++fn collect_shortcuts() -> Vec<(KeyboardShortcut, Cmd)> {
+     let mut out: Vec<(KeyboardShortcut, Cmd)> = Vec::new();
+     for kind in [WindowKind::Workbook, WindowKind::Graph, WindowKind::None] {
+         for m in bar(kind) {
+@@ -5436,8 +5441,8 @@ mod tests {
+     #[test]
+     fn no_key_combination_runs_two_commands_and_origins_keys_are_used() {
+         let keys = shortcuts();
+-        for (k, cmd) in &keys {
+-            for (k2, cmd2) in &keys {
++        for (k, cmd) in keys {
++            for (k2, cmd2) in keys {
+                 let formula = Cmd::Copy(CopyKind::Part(CopyPart::Formula));
+                 let shared =
+                     matches!((cmd, cmd2), (Cmd::GoToCell, Cmd::ExportGraph) | (Cmd::ExportGraph, Cmd::GoToCell))

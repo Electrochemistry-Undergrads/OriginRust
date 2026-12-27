@@ -1,7 +1,7 @@
 //! Which windows depend on a window and which a window reads (Window Properties' Dependents, T220).
 //!
 //! A workbook's dependents are the graphs that plot any of its columns or name its cells in a label
-//! (T756), the other workbooks whose column formulas name it (`[Book1]...`), and the other workbooks
+//! (T756), the layout pages that show its sheets or name its cells (T823), the other workbooks whose column formulas name it (`[Book1]...`), and the other workbooks
 //! that hold the results of an analysis run reading it (T03 links) or cells linked to it (T211). A
 //! graph depends on the workbooks it plots.
 
@@ -23,6 +23,14 @@ impl Project {
                         || self.label_linked_books(g.id).contains(&id)
                     {
                         out.insert(g.id);
+                    }
+                }
+                // A layout page shows its sheets, or names its cells in a text or a table (T823).
+                Window::Layout(l) => {
+                    if l.items.iter().any(|i| i.content.window() == Some(id))
+                        || self.label_linked_books(l.id).contains(&id)
+                    {
+                        out.insert(l.id);
                     }
                 }
                 Window::Workbook(b) if b.id != id => {

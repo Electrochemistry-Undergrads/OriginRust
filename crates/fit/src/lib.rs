@@ -11,11 +11,13 @@
 //! Missing values (NaN) in x, y or the weights drop that point from the fit.
 
 pub mod bands;
+mod choose;
 pub mod compare;
 pub mod compare_data;
 mod derivative;
 pub mod dist;
 pub mod fdf;
+pub mod find_xy;
 pub mod global;
 pub mod implicit;
 pub mod library;
@@ -24,11 +26,15 @@ pub mod multi;
 pub mod multipeak;
 pub mod nlsf;
 pub mod odr;
+pub mod peak_properties;
+pub mod peak_shapes;
 pub mod report;
+pub mod residuals;
 mod rounding;
 pub mod rout;
 pub mod simsurface;
 pub mod simulate;
+mod start;
 pub mod subset;
 pub mod surface;
 pub mod xerr;

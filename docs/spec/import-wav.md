@@ -37,4 +37,4 @@ The import's header facts are the channels, the sample rate and the sample form.
 
 - `crates/io/src/wav.rs`: 16-bit stereo as Origin read it, 8 and 32-bit with a LIST chunk, 24-bit, float and three
   channels, the extensible header, a trailing partial frame and refused forms.
-- `crates/cli/tests/import_wav.rs`: `argos import` of a stereo file.
+- `crates/cli/tests/it/import_wav.rs`: `argos import` of a stereo file.

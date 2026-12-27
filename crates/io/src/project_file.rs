@@ -37,7 +37,17 @@ struct Manifest {
     /// Set on a user graph template (File > Save Template As): `graph`. See `crate::user_templates`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     template: Option<String>,
+    /// Set on the copy of a project the user did not save: the file it belongs to, empty for none. See
+    /// `crate::safety_copies`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    unsaved: Option<String>,
+    /// Which meaning the functions of the formulas have: 1 since `mod` and `rmod` are Origin's (T785), 0 before.
+    #[serde(default)]
+    functions: u32,
 }
+
+/// The meaning of the functions this program writes (see `Manifest::functions`).
+const FUNCTIONS: u32 = 1;
 
 /// What a file says it is, besides a project.
 #[derive(Clone, Copy)]
@@ -46,6 +56,7 @@ enum Marker<'a> {
     Companion,
     Window(&'a str),
     Template(&'a str),
+    Unsaved(&'a str),
 }
 
 /// What a reader wants a file to be; anything else is refused before data is read.
@@ -121,6 +132,26 @@ pub(crate) fn template_marker(path: &Path) -> Option<String> {
     argos_manifest(path)?.template
 }
 
+/// The `unsaved` marker of the manifest of `path` (the file the project belongs to, empty for none): `None` for every
+/// file that is not an unsaved copy.
+pub(crate) fn unsaved_marker(path: &Path) -> Option<String> {
+    argos_manifest(path)?.unsaved
+}
+
+/// A project whose data is more than this many times the limit of [`save_unsaved`] is not compressed to find out how
+/// large its file would be: that takes long, and numbers seldom shrink that much.
+const UNSAVED_RAW_FACTOR: u64 = 10;
+
+/// Writes an unsaved copy of a project that belongs to the file `original` (empty for none), when the file is smaller
+/// than `limit` bytes. Returns false, and leaves `path` as it was, when it is not.
+pub(crate) fn save_unsaved(project: &Project, path: &Path, original: &str, limit: u64) -> Result<bool, IoError> {
+    let raw: usize = data_members(project).iter().map(DataMember::size).sum();
+    if raw as u64 > limit.saturating_mul(UNSAVED_RAW_FACTOR) {
+        return Ok(false);
+    }
+    save_checked(project, path, Marker::Unsaved(original), |size| size < limit)
+}
+
 /// True when `path` is a project file that Argos wrote as a companion of an `.opj`. False for any
 /// other file, including one that cannot be read.
 pub fn is_companion(path: &Path) -> bool {
@@ -131,12 +162,27 @@ pub fn is_companion(path: &Path) -> bool {
 }
 
 fn save_marked(project: &Project, path: &Path, marker: Marker<'_>) -> Result<(), IoError> {
+    save_checked(project, path, marker, |_| true).map(|_| ())
+}
+
+/// Writes the archive to a temporary file and, when `keep` accepts its size, renames it over `path`.
+fn save_checked(
+    project: &Project,
+    path: &Path,
+    marker: Marker<'_>,
+    keep: impl Fn(u64) -> bool,
+) -> Result<bool, IoError> {
     let parent = path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "project".to_string());
     let tmp: PathBuf = parent.join(format!(".{name}.{}.tmp", std::process::id()));
-    let result = write_archive(project, path, &tmp, marker)
-        .and_then(|()| std::fs::rename(&tmp, path).map_err(|e| IoError::io(path, e)));
-    if result.is_err() {
+    let result = write_archive(project, path, &tmp, marker).and_then(|()| {
+        let size = std::fs::metadata(&tmp).map_err(|e| IoError::io(&tmp, e))?.len();
+        if !keep(size) {
+            return Ok(false);
+        }
+        std::fs::rename(&tmp, path).map(|()| true).map_err(|e| IoError::io(path, e))
+    });
+    if !matches!(result, Ok(true)) {
         let _ = std::fs::remove_file(&tmp);
     }
     result
@@ -193,6 +239,11 @@ fn write_archive(project: &Project, path: &Path, tmp: &Path, marker: Marker<'_>)
             Marker::Template(t) => Some(t.to_string()),
             _ => None,
         },
+        unsaved: match marker {
+            Marker::Unsaved(original) => Some(original.to_string()),
+            _ => None,
+        },
+        functions: FUNCTIONS,
     };
     put(&mut zip, MANIFEST, &serde_json::to_vec_pretty(&manifest).map_err(|e| json_err(MANIFEST, e))?)?;
     put(&mut zip, PROJECT, &serde_json::to_vec_pretty(project).map_err(|e| json_err(PROJECT, e))?)?;
@@ -201,25 +252,7 @@ fn write_archive(project: &Project, path: &Path, tmp: &Path, marker: Marker<'_>)
     // the time of a save (T426), so large projects compress them on several threads, each into an
     // archive in memory, and copy the compressed members into the file in the same order: the
     // file is the same as one written member by member.
-    let mut jobs: Vec<DataMember<'_>> = Vec::new();
-    for w in &project.windows {
-        if let Window::Matrix(book) = w {
-            jobs.extend(book.sheets.iter().map(DataMember::Matrix));
-        }
-        if let Window::Workbook(book) = w {
-            // A book that keeps its data out of the file (T534) writes empty columns; opening reads its source.
-            let skip = book.skip_saving_data && book.source.is_some();
-            // A live mirror whose source is in this file (T639) is written empty too: its values are stored once,
-            // in the source, and reading the file fills the mirror again.
-            jobs.extend(book.sheets.iter().flat_map(|s| &s.columns).map(|c| {
-                if skip || project.mirror_source(c.id).is_some() {
-                    DataMember::Skipped(c)
-                } else {
-                    DataMember::Column(c)
-                }
-            }));
-        }
-    }
+    let jobs = data_members(project);
     let total: usize = jobs.iter().map(DataMember::size).sum();
     let threads = if total < PARALLEL_FROM {
         1
@@ -263,6 +296,30 @@ fn write_archive(project: &Project, path: &Path, tmp: &Path, marker: Marker<'_>)
     out.flush().map_err(io_err)?;
     let file = out.into_inner().map_err(|e| IoError::io(path, e.into_error()))?;
     file.sync_all().map_err(io_err)
+}
+
+/// The data members of `project`, in the order of the windows and their columns.
+fn data_members(project: &Project) -> Vec<DataMember<'_>> {
+    let mut jobs: Vec<DataMember<'_>> = Vec::new();
+    for w in &project.windows {
+        if let Window::Matrix(book) = w {
+            jobs.extend(book.sheets.iter().map(DataMember::Matrix));
+        }
+        if let Window::Workbook(book) = w {
+            // A book that keeps its data out of the file (T534) writes empty columns; opening reads its source.
+            let skip = book.skip_saving_data && book.source.is_some();
+            // A live mirror whose source is in this file (T639) is written empty too: its values are stored once,
+            // in the source, and reading the file fills the mirror again.
+            jobs.extend(book.sheets.iter().flat_map(|s| &s.columns).map(|c| {
+                if skip || project.mirror_source(c.id).is_some() {
+                    DataMember::Skipped(c)
+                } else {
+                    DataMember::Column(c)
+                }
+            }));
+        }
+    }
+    jobs
 }
 
 /// Below this many bytes of data a project is compressed on one thread (threads cost more than they
@@ -425,6 +482,11 @@ fn load_from<R: Read + std::io::Seek>(
         source,
     })?;
 
+    // Also in a companion: an older Argos calculated its formulas, whoever typed them.
+    if manifest.functions < 1 {
+        project.keep_old_remainders();
+    }
+
     for w in &mut project.windows {
         if let Window::Matrix(book) = w {
             if book.sheets.is_empty() {
@@ -511,6 +573,7 @@ fn load_from<R: Read + std::io::Seek>(
         }
     }
     project.repair_ids();
+    project.repair_cell_sources();
     // T639: mirrors are stored empty; their sources' values fill them.
     project.refill_mirrors();
     Ok((project, if want == Want::Template { manifest.template } else { manifest.window }))
@@ -745,17 +808,34 @@ mod tests {
         p.matrix_book_mut(m).unwrap().sheets[0].set_values("i+j").unwrap();
         let hm = p.plot_matrix(FieldTemplate::HeatMap, m, 0).unwrap();
         let book = p.workbooks().next().unwrap().id;
-        let cols: Vec<_> = p.workbooks().next().unwrap().sheets[0].columns.iter().map(|c| c.id).collect();
-        let _ = book;
-        let xyz = p.plot_xyz(FieldTemplate::ContourFill, cols[0], cols[1], cols[1]).unwrap();
-        p.graph_mut(xyz).unwrap().layers[0].field.as_mut().unwrap().levels.min = Some(-2.5);
+        // Four points that are no grid, and three corners of a boundary.
+        let mut add = |v: &[f64]| {
+            let data = argos_core::ColumnData::numeric(v.to_vec());
+            p.add_column(book, 0, argos_core::Designation::Y, data).unwrap()
+        };
+        let cols = [&[0.0, 1.0, 0.0, 1.5][..], &[0.0, 0.0, 1.0, 1.0], &[1.0, 2.0, 3.0, 5.0]].map(&mut add);
+        let ends = [&[0.0, 1.0, 1.0][..], &[0.0, 0.0, 1.0]].map(&mut add);
+        let xyz = p.plot_xyz(FieldTemplate::ContourFill, cols[0], cols[1], cols[2]).unwrap();
+        let plain = p.plot_xyz(FieldTemplate::ContourFill, cols[0], cols[1], cols[2]).unwrap();
+        let shown = argos_core::graph::XyzContour {
+            show_triangles: true,
+            show_points: true,
+            boundary: Some(argos_core::graph::ContourBoundary { x: Some(ends[0]), y: Some(ends[1]), z: None }),
+        };
+        let field = p.graph_mut(xyz).unwrap().layers[0].field.as_mut().unwrap();
+        field.levels.min = Some(-2.5);
+        field.xyz = shown;
         save(&p, &path).unwrap();
         let back = load(&path).unwrap();
         same_data(&p, &back);
         assert!(back.graph(hm).unwrap().layers[0].field.is_some());
         assert_eq!(back.graph(xyz).unwrap().layers[0].field.as_ref().unwrap().levels.min, Some(-2.5));
         // The XYZ graph's columns count as read by the graph.
-        assert_eq!(back.graph(xyz).unwrap().referenced_columns().len(), 3);
+        assert_eq!(back.graph(xyz).unwrap().referenced_columns().len(), 5);
+        assert_eq!(back.graph(xyz).unwrap().layers[0].field.as_ref().unwrap().xyz, shown);
+        // A graph without these settings writes nothing about them, as files from before T784.
+        let field = back.graph(plain).unwrap().layers[0].field.as_ref().unwrap();
+        assert!(field.xyz.is_default() && !serde_json::to_string(field).unwrap().contains("\"xyz\":{}"));
     }
 
     /// T744: what only imported graphs and tables have survives saving and opening.
@@ -1071,6 +1151,33 @@ mod tests {
         assert!(!back.column(c).unwrap().data.is_mixed());
     }
 
+    /// T823: a picture on a layout page comes back byte for byte, and the project file grows by about the size
+    /// of the picture file (base64 text is a third larger, which packing takes away again).
+    #[test]
+    fn a_picture_on_a_layout_page_costs_its_own_size() {
+        use argos_core::layout_page::{LayoutContent, LayoutPicture};
+        let dir = TempDir::new("layout-picture");
+        let (path, empty) = (dir.file("with.argos"), dir.file("without.argos"));
+        let mut p = sample();
+        let id = p.add_layout();
+        save(&p, &empty).unwrap();
+        // Bytes without a pattern, as in a JPEG.
+        let mut x = 1u32;
+        let file: Vec<u8> = (0..300_000)
+            .map(|_| {
+                x = x.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                (x >> 24) as u8
+            })
+            .collect();
+        let picture = LayoutPicture { file: std::sync::Arc::new(file), width_px: 4000, height_px: 3000 };
+        p.layout_mut(id).unwrap().add_at(LayoutContent::Image { picture }, (0.1, 0.1, 0.5, 0.5));
+        save(&p, &path).unwrap();
+        assert_eq!(load(&path).unwrap().layout(id), p.layout(id));
+        let size = |path: &std::path::Path| std::fs::metadata(path).unwrap().len();
+        let grown = size(&path) - size(&empty);
+        assert!((300_000..315_000).contains(&grown), "{grown} bytes for a picture of 300000");
+    }
+
     #[test]
     fn member_names_follow_the_spec() {
         let dir = TempDir::new("members");
@@ -1195,6 +1302,51 @@ mod tests {
         assert!(matches!(load(&path).unwrap_err(), IoError::Corrupt { .. }));
     }
 
+    /// T785: `mod` and `rmod` changed their meaning; a file from before keeps its results.
+    #[test]
+    fn remainders_of_an_older_file_keep_their_results() {
+        let dir = TempDir::new("remainders");
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let a = p.add_column(b, 0, Designation::X, ColumnData::numeric(vec![-4.5, 7.5])).unwrap();
+        let y = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![1.5, 1.5])).unwrap();
+        p.column_mut(y).unwrap().formula = Some("rmod(col(A), 2)".into());
+        p.column_mut(y).unwrap().recalc = argos_core::RecalcMode::Auto;
+        let json = serde_json::to_vec(&p).unwrap();
+        let value = |x: [f64; 2]| x.iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<_>>();
+        let write = |name: &str, manifest: &[u8]| {
+            let path = dir.file(name);
+            archive(
+                &path,
+                &[
+                    ("manifest.json", manifest),
+                    ("project.json", &json),
+                    (&format!("data/{}.f64", a.0), &value([-4.5, 7.5])),
+                    (&format!("data/{}.f64", y.0), &value([1.5, 1.5])),
+                ],
+            );
+            load(&path).unwrap()
+        };
+        let formula = |p: &Project| p.column(y).unwrap().formula.clone().unwrap();
+        // A companion of an `.opj` is a whole project of the older Argos too.
+        for (name, manifest) in [
+            ("old.argos", br#"{"format":"argos-project","version":1}"#.as_slice()),
+            ("a.opj.argos", br#"{"format":"argos-project","version":1,"companion":true}"#),
+        ] {
+            let mut old = write(name, manifest);
+            assert_eq!(formula(&old), "rmod2(col(A), 2)", "{name}");
+            old.set_column_values_with(y, &formula(&old), None, argos_core::RecalcMode::Auto).unwrap();
+            assert_eq!(old.numeric(y).unwrap(), [1.5, 1.5], "{name}: worked out again, the results are the same");
+        }
+        // A file written now keeps what was typed.
+        let path = dir.file("new.argos");
+        save(&p, &path).unwrap();
+        assert_eq!(formula(&load(&path).unwrap()), "rmod(col(A), 2)");
+        let path = dir.file("new.opj.argos");
+        save_companion(&p, &path).unwrap();
+        assert_eq!(formula(&load(&path).unwrap()), "rmod(col(A), 2)");
+    }
+
     #[test]
     fn a_workbook_without_sheets_gets_an_empty_first_sheet() {
         let dir = TempDir::new("nosheets");
@@ -1250,6 +1402,45 @@ mod tests {
     }
 
     #[test]
+    fn a_mirror_of_a_masked_source_opens_with_the_values_it_was_saved_with() {
+        // T821: the masked number is missing in the mirror and its mirror, the text of a masked cell stays.
+        let dir = TempDir::new("mirror-masked");
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let data = ColumnData::mixed(vec![1.0, 900.0, f64::NAN, 3.0], [(2, "n/a".to_owned())].into());
+        let src = p.add_column(b, 0, Designation::Y, data).unwrap();
+        let numbers = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![1.0, 900.0])).unwrap();
+        let mirror = |p: &mut Project, of| {
+            p.mirror_columns_to(&[of], argos_core::copy_columns::CopyDestination::NewBook, Default::default())
+                .unwrap()
+                .1[0]
+        };
+        let first = mirror(&mut p, src);
+        let second = mirror(&mut p, first);
+        let third = mirror(&mut p, numbers);
+        for off in [false, true] {
+            let mut d = argos_core::Document::new(p.clone());
+            d.apply("Mask", |p| {
+                p.column_mut(src).unwrap().mask.extend([1, 2]);
+                p.column_mut(numbers).unwrap().mask.insert(1);
+                p.set_masking_disabled(off);
+            });
+            let shown = |p: &Project, c| {
+                let c = p.column(c).unwrap();
+                (0..c.len()).map(|r| c.cell_text(r)).collect::<Vec<_>>()
+            };
+            let file = dir.file("m.argos");
+            save(d.project(), &file).unwrap();
+            let back = load(&file).unwrap();
+            for c in [first, second, third] {
+                assert_eq!(shown(&back, c), shown(d.project(), c), "masking disabled: {off}");
+            }
+            assert_eq!(back.numeric(third).unwrap()[1].is_nan(), !off);
+            assert_eq!(shown(&back, second)[2], "n/a");
+        }
+    }
+
+    #[test]
     fn a_book_that_skips_its_data_is_saved_empty_and_read_again_on_open() {
         // T534: the data members are empty in the file; opening the project imports the source again.
         let dir = std::env::temp_dir().join(format!("argos-skip-data-{}", std::process::id()));
@@ -1284,5 +1475,81 @@ mod tests {
             opened.warnings
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn opening_a_book_that_skips_its_data_keeps_what_the_user_made_beside_the_file() {
+        // T821: cell formulas, links, a calculated column and a mask in a book whose data is read again on opening.
+        let dir = TempDir::new("skip-data-kept");
+        let csv = dir.file("live.csv");
+        std::fs::write(&csv, "t,v\n1,10\n2,20\n3,30\n").unwrap();
+        let imported =
+            crate::import_file(&csv, crate::ImportKind::Ascii, &Default::default(), &Default::default()).unwrap();
+        let mut p = Project::new();
+        let id = p.adopt_workbook(imported.workbook);
+        p.workbook_mut(id).unwrap().skip_saving_data = true;
+        let v = p.workbook(id).unwrap().sheets[0].columns[1].id;
+        let own = p.add_column(id, 0, Designation::Y, ColumnData::numeric(vec![0.0; 2])).unwrap();
+        let doubled = p.add_column(id, 0, Designation::Y, ColumnData::numeric(vec![])).unwrap();
+        let elsewhere = p.add_workbook("");
+        let linked = p.add_column(elsewhere, 0, Designation::Y, ColumnData::numeric(vec![0.0])).unwrap();
+        let mut d = argos_core::Document::new(p);
+        d.edit("set up", |p| {
+            p.set_column_values_with(doubled, "col(B)*2", None, argos_core::column::RecalcMode::Auto).unwrap();
+            p.set_cell_formula(v, 4, "sum(B1:B3)")?;
+            p.set_cell_formula(v, 0, "5+6")?;
+            p.set_cell_formula(own, 0, "D5+1")?;
+            p.workbook_mut(id).unwrap().sheets[0].set_cell_link(own, 1, Some((v, 2)));
+            p.workbook_mut(elsewhere).unwrap().sheets[0].set_cell_link(linked, 0, Some((own, 0)));
+            p.column_mut(v).unwrap().mask.insert(1);
+            Ok::<_, argos_core::project::ProjectError>(())
+        })
+        .unwrap();
+        let shown = |p: &Project| {
+            [v, own, doubled, linked].map(|c| {
+                let c = p.column(c).unwrap();
+                (0..c.len()).map(|r| c.cell_text(r)).collect::<Vec<_>>().join(" ")
+            })
+        };
+        let want = ["11 20 30 -- 41", "83 30", "22 -- 60 -- 82", "83"];
+        assert_eq!(shown(d.project()), want);
+        // Saved, opened and edited twice over: nothing is lost on the way.
+        let file = dir.file("p.argos");
+        for round in 0..2 {
+            save(d.project(), &file).unwrap();
+            let opened = crate::open_project(&file).unwrap();
+            assert!(opened.warnings.is_empty(), "{:?}", opened.warnings);
+            assert_eq!(shown(&opened.project), want, "opened, {round}");
+            d.replace(opened.project);
+            d.apply("another edit", |p| p.workbook_mut(elsewhere).unwrap().long_name.push('x'));
+            assert_eq!(shown(d.project()), want, "and edited, {round}");
+            let sheet = &d.project().workbook(id).unwrap().sheets[0];
+            assert_eq!((sheet.cell_formulas.len(), sheet.cell_links.len()), (3, 1));
+            assert_eq!(sheet.columns[1].mask.len(), 1);
+        }
+        // The file has changed: what is calculated beside it follows on opening.
+        std::fs::write(&csv, "t,v\n1,10\n2,20\n3,31\n").unwrap();
+        let opened = crate::open_project(&file).unwrap();
+        assert_eq!(shown(&opened.project), ["11 20 31 -- 42", "85 31", "22 -- 62 -- 84", "85"]);
+    }
+
+    #[test]
+    fn an_old_cell_with_a_link_and_a_formula_is_opened_with_the_formula() {
+        // T821: before it, Paste Link over a formula cell left both, and the formula's value was shown.
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let a = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![1.0, 2.0, 3.0])).unwrap();
+        let c = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![0.0])).unwrap();
+        p.set_cell_formula(c, 0, "A3*10").unwrap();
+        let link = argos_core::cell_links::CellLink { column: c, row: 0, source: a, source_row: 1 };
+        p.workbook_mut(b).unwrap().sheets[0].cell_links.push(link);
+        let dir = TempDir::new("link-and-formula");
+        let file = dir.file("old.argos");
+        save(&p, &file).unwrap();
+        let mut back = load(&file).unwrap();
+        assert!(back.workbook(b).unwrap().sheets[0].cell_links.is_empty());
+        back.column_mut(a).unwrap().set_cell_text(2, "9");
+        back.refresh_cell_formulas();
+        assert_eq!(back.numeric(c).unwrap(), [90.0]);
     }
 }

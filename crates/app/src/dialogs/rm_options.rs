@@ -1,13 +1,13 @@
 //! The options of Statistics > ANOVA > One-Way Repeated Measures ANOVA and Two-Way Repeated Measures ANOVA (T81),
 //! laid out as Origin's dialogs (`docs/spec/statistics.md` 26): Input, [Descriptive Statistics (two-way)] and Means
-//! Comparison tabs. The Raw data layout, the Plots and Output tabs are not built (the results go to a new sheet),
-//! and the means comparisons of the two-way design are not built, so that tab only says so.
+//! Comparison tabs. The two-way window has a "Repeat" box per factor (one unticked gives the mixed design). The Raw
+//! data layout and the Plots and Output tabs are not built (the results go to a new sheet).
 
 use argos_core::ColumnId;
-use argos_core::analysis::{MeansComparison, RmAnovaSpec, RmTerm};
+use argos_core::analysis::{MeansComparison, RmAnovaSpec, RmCellComparison, RmTerm};
 use eframe::egui::{self, DragValue, Ui};
 
-/// The eight means comparison methods of the one-way dialog, in Origin's order, with its labels.
+/// The eight means comparison methods of the dialogs (the two-way one leaves Dunnett out), in Origin's order, with its labels.
 const METHODS: [(MeansComparison, &str); 8] = [
     (MeansComparison::Tukey, "Tukey"),
     (MeansComparison::Bonferroni, "Bonferroni"),
@@ -17,6 +17,13 @@ const METHODS: [(MeansComparison, &str); 8] = [
     (MeansComparison::Dunnett, "Dunnett"),
     (MeansComparison::HolmBonferroni, "Holm-Bonferroni"),
     (MeansComparison::HolmSidak, "Holm-Sidak"),
+];
+
+/// The choices of "Interaction Comparison Type", with Origin's wording.
+const CELLS: [(RmCellComparison, &str); 3] = [
+    (RmCellComparison::BWithinA, "Compare Factor B within Each Factor A"),
+    (RmCellComparison::AWithinB, "Compare Factor A within Each Factor B"),
+    (RmCellComparison::Both, "Compare Each Factor within the Other Factor"),
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,6 +43,9 @@ pub struct RmState {
     pub alpha: f64,
     /// The interaction of the two-way design (Origin's "Interactions" box, off by default).
     pub interaction: bool,
+    /// The "Repeat" boxes of factor A and factor B; at least one is ticked.
+    pub repeat: [bool; 2],
+    pub cell_comparison: RmCellComparison,
     /// Descriptive statistics of the levels of A, of B and of the A*B cells.
     pub descriptive: [bool; 3],
     pub methods: [bool; 8],
@@ -63,8 +73,11 @@ impl RmState {
             columns,
             alpha: 0.05,
             interaction: false,
+            repeat: [true, true],
+            cell_comparison: RmCellComparison::Both,
             descriptive: [true, two_way, false],
-            methods: [true, false, false, false, false, false, false, false],
+            // The two-way window starts without comparisons, as before they were offered.
+            methods: [!two_way, false, false, false, false, false, false, false],
             comparison_alpha: 0.05,
             control: 0,
             levels: Vec::new(),
@@ -95,11 +108,21 @@ impl RmState {
             .filter(|(t, on)| *on && (self.two_way || *t == RmTerm::A) && (*t != RmTerm::Ab || spec.interaction))
             .map(|(t, _)| t)
             .collect();
-        spec.comparisons = if self.two_way {
-            Vec::new()
-        } else {
-            METHODS.into_iter().zip(self.methods).filter_map(|((m, _), on)| on.then_some(m)).collect()
-        };
+        spec.comparisons = METHODS
+            .into_iter()
+            .zip(self.methods)
+            .filter(|((m, _), on)| *on && !(self.two_way && *m == MeansComparison::Dunnett))
+            .map(|((m, _), _)| m)
+            .collect();
+        if self.two_way {
+            spec.between = match self.repeat {
+                [true, true] => None,
+                [false, true] => Some(RmTerm::A),
+                [true, false] => Some(RmTerm::B),
+                [false, false] => return Err("tick Repeat for at least one factor".to_string()),
+            };
+            spec.cell_comparison = self.cell_comparison;
+        }
         spec.comparison_alpha = self.comparison_alpha;
         spec.control = self.control.min(self.levels.len().saturating_sub(1));
         spec.alpha = self.alpha;
@@ -155,9 +178,14 @@ impl RmState {
                 }
                 ui.weak(
                     "The factor and subject columns may hold text or numbers. Every subject needs one number in \
-                     every cell. The Raw data layout of Origin is not built.",
+                     every cell of the repeated factors. The Raw data layout of Origin is not built.",
                 );
                 if self.two_way {
+                    // The last ticked box stays ticked: a design needs a repeated factor.
+                    for (i, label) in ["Factor A: Repeat", "Factor B: Repeat"].into_iter().enumerate() {
+                        let other = self.repeat[1 - i];
+                        ui.add_enabled(other, egui::Checkbox::new(&mut self.repeat[i], label));
+                    }
                     ui.checkbox(&mut self.interaction, "Interactions");
                 } else {
                     ui.checkbox(&mut self.descriptive[0], "Descriptive Statistics");
@@ -176,38 +204,57 @@ impl RmState {
                 }
             }
             Tab::Means => {
+                ui.horizontal(|ui| {
+                    ui.label("Significance level");
+                    ui.add(DragValue::new(&mut self.comparison_alpha).speed(0.001).range(0.0001..=0.5));
+                });
                 if self.two_way {
-                    ui.weak(
-                        "Origin's two-way dialog has means comparisons; they \
-                         are not built.",
-                    );
-                } else {
+                    let shown = CELLS.iter().find(|c| c.0 == self.cell_comparison).map_or("", |c| c.1);
                     ui.horizontal(|ui| {
-                        ui.label("Significance level");
-                        ui.add(DragValue::new(&mut self.comparison_alpha).speed(0.001).range(0.0001..=0.5));
+                        ui.label("Interaction Comparison Type");
+                        ui.add_enabled_ui(self.interaction, |ui| {
+                            egui::ComboBox::from_id_salt("rm_cells").selected_text(shown).width(300.0).show_ui(
+                                ui,
+                                |ui| {
+                                    for (value, label) in CELLS {
+                                        ui.selectable_value(&mut self.cell_comparison, value, label);
+                                    }
+                                },
+                            );
+                        });
                     });
-                    for (on, (m, label)) in self.methods.iter_mut().zip(METHODS) {
-                        ui.checkbox(on, label);
-                        if m == MeansComparison::Dunnett && *on {
-                            ui.indent("rm_dunnett", |ui| {
-                                ui.horizontal(|ui| {
-                                    ui.label("Control Level");
-                                    self.control = self.control.min(self.levels.len().saturating_sub(1));
-                                    egui::ComboBox::from_id_salt("rm_control")
-                                        .selected_text(self.levels.get(self.control).map_or("", String::as_str))
-                                        .show_ui(ui, |ui| {
-                                            for (i, name) in self.levels.iter().enumerate() {
-                                                if ui.selectable_value(&mut self.control, i, name).clicked() {
-                                                    self.chosen = Some(name.clone());
-                                                }
-                                            }
-                                        });
-                                });
-                            });
-                        }
+                    if !self.interaction {
+                        ui.weak("The cells are compared when Interactions is ticked on the Input tab.");
                     }
-                    ui.weak("Pairs of the level means with the error mean square of the table.");
                 }
+                for (on, (m, label)) in self.methods.iter_mut().zip(METHODS) {
+                    if self.two_way && m == MeansComparison::Dunnett {
+                        continue;
+                    }
+                    ui.checkbox(on, label);
+                    if m == MeansComparison::Dunnett && *on {
+                        ui.indent("rm_dunnett", |ui| {
+                            ui.horizontal(|ui| {
+                                ui.label("Control Level");
+                                self.control = self.control.min(self.levels.len().saturating_sub(1));
+                                egui::ComboBox::from_id_salt("rm_control")
+                                    .selected_text(self.levels.get(self.control).map_or("", String::as_str))
+                                    .show_ui(ui, |ui| {
+                                        for (i, name) in self.levels.iter().enumerate() {
+                                            if ui.selectable_value(&mut self.control, i, name).clicked() {
+                                                self.chosen = Some(name.clone());
+                                            }
+                                        }
+                                    });
+                            });
+                        });
+                    }
+                }
+                ui.weak(if self.two_way {
+                    "Pairs of the level means of each factor and, with the interaction, of the cells."
+                } else {
+                    "Pairs of the level means with the error mean square of the table."
+                });
             }
         }
     }
@@ -255,6 +302,16 @@ mod tests {
         let spec = two.spec().unwrap();
         assert!(spec.two_way && !spec.interaction && spec.comparisons.is_empty());
         assert_eq!(spec.descriptive, vec![RmTerm::A, RmTerm::B]);
+        // Dunnett is not offered in two ways; the Repeat boxes pick the between-subjects factor.
+        two.methods = [true; 8];
+        assert_eq!(two.spec().unwrap().comparisons.len(), 7);
+        two.repeat = [false, true];
+        assert_eq!(two.spec().unwrap().between, Some(RmTerm::A));
+        two.repeat = [true, false];
+        assert_eq!(two.spec().unwrap().between, Some(RmTerm::B));
+        two.repeat = [false, false];
+        assert!(two.spec().is_err());
+        two.repeat = [true, true];
         two.interaction = true;
         two.descriptive[2] = true;
         let spec = two.spec().unwrap();

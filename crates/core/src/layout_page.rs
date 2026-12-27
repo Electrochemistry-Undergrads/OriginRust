@@ -9,6 +9,38 @@ use serde::{Deserialize, Serialize};
 /// The smallest side of a dragged object, as a fraction of the page.
 const MIN_SIDE: f64 = 0.005;
 
+/// A picture file on a layout page (T823): the bytes of a PNG or JPEG file, kept in the project as they
+/// are (written as base64 text), and its size in pixels.
+#[derive(Clone, Debug, Eq, Serialize, Deserialize)]
+pub struct LayoutPicture {
+    #[serde(with = "crate::worksheet::base64_bytes")]
+    pub file: std::sync::Arc<Vec<u8>>,
+    pub width_px: u32,
+    pub height_px: u32,
+}
+
+impl PartialEq for LayoutPicture {
+    /// The copies of one picture share their bytes, which then need no comparing.
+    fn eq(&self, other: &Self) -> bool {
+        (self.width_px, self.height_px) == (other.width_px, other.height_px)
+            && (std::sync::Arc::ptr_eq(&self.file, &other.file) || self.file == other.file)
+    }
+}
+
+impl std::hash::Hash for LayoutPicture {
+    /// Contents are hashed for every frame that is drawn, so a file of some megabytes is not read for it.
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        (self.width_px, self.height_px, self.file.len()).hash(state);
+    }
+}
+
+impl LayoutPicture {
+    /// The media type of the file: `image/jpeg` or `image/png`.
+    pub fn media_type(&self) -> &'static str {
+        if self.file.starts_with(&[0xff, 0xd8]) { "image/jpeg" } else { "image/png" }
+    }
+}
+
 /// What an item of a layout page shows.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "kind")]
@@ -17,8 +49,14 @@ pub enum LayoutContent {
     Graph { graph: WindowId },
     /// A live picture of sheet `sheet` (index) of workbook `book` (T237 slice 5).
     Sheet { book: WindowId, sheet: usize },
-    /// Text on the page (T237 slice 8): lines in Arial, black, `size` points.
+    /// Text on the page (T237 slice 8): lines in Arial, black, `size` points. A worksheet cell named in it
+    /// (`%([Book]Sheet,column,row)`) shows the cell's value, as in a graph's text (T823).
     Text { text: String, size: u16 },
+    /// A table (T823) in Arial, black, `size` points: the rows of `text` are its lines, tabs part the cells,
+    /// as in a graph's table; its cells can name worksheet cells too.
+    Table { text: String, size: u16 },
+    /// A picture file (T823).
+    Image { picture: LayoutPicture },
     /// A drawn object (T237 slice 11) filling the item's box: its line `color` and `width` in tenths
     /// of a point; a `fill` inside a rectangle or ellipse and an arrowhead at a line's end
     /// (slice 12).
@@ -78,12 +116,33 @@ impl LayoutShape {
 }
 
 impl LayoutContent {
+    /// Whether a picture holder can stand in for it on the screen (T823): a graph, a worksheet or a picture,
+    /// not text, a table or a drawn object.
+    pub fn is_picture(&self) -> bool {
+        matches!(self, LayoutContent::Graph { .. } | LayoutContent::Sheet { .. } | LayoutContent::Image { .. })
+    }
+
+    /// The text of a text or a table.
+    pub fn text(&self) -> Option<&String> {
+        match self {
+            LayoutContent::Text { text, .. } | LayoutContent::Table { text, .. } => Some(text),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn text_mut(&mut self) -> Option<&mut String> {
+        match self {
+            LayoutContent::Text { text, .. } | LayoutContent::Table { text, .. } => Some(text),
+            _ => None,
+        }
+    }
+
     /// The window the item shows; `None` for text.
     pub fn window(&self) -> Option<WindowId> {
         match *self {
             LayoutContent::Graph { graph } => Some(graph),
             LayoutContent::Sheet { book, .. } => Some(book),
-            LayoutContent::Text { .. } | LayoutContent::Shape { .. } => None,
+            _ => None,
         }
     }
 }
@@ -96,6 +155,10 @@ pub struct LayoutItem {
     pub y: f64,
     pub w: f64,
     pub h: f64,
+    /// Layout > Set Picture Holder (T823): the screen shows an empty frame in place of the picture; prints
+    /// and exports show the picture.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub holder: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -176,11 +239,20 @@ impl LayoutPage {
         }
     }
 
+    /// Where a picture of `w_pt` x `h_pt` points goes with its top left corner at `at` (fractions of the
+    /// page; T823): at its size, or made smaller with its shape kept to fit two thirds of the page.
+    /// Returns (x, y, w, h) in fractions of the page.
+    pub fn picture_rect(&self, at: (f64, f64), (w_pt, h_pt): (f64, f64)) -> (f64, f64, f64, f64) {
+        let (w, h) = (w_pt.max(0.75) / self.width_pt, h_pt.max(0.75) / self.height_pt);
+        let k = (2.0 / 3.0 / w).min(2.0 / 3.0 / h).min(1.0);
+        (at.0, at.1, w * k, h * k)
+    }
+
     /// Puts `content` on the page in the rectangle `rect` (x, y, w, h in fractions of the page),
     /// above what is there.
     pub fn add_at(&mut self, content: LayoutContent, rect: (f64, f64, f64, f64)) -> usize {
         let (x, y, w, h) = rect;
-        self.items.push(LayoutItem { content, x, y, w, h });
+        self.items.push(LayoutItem { content, x, y, w, h, holder: false });
         self.items.len() - 1
     }
 
@@ -188,13 +260,14 @@ impl LayoutPage {
     /// `arrow`) in the middle of the page, 30 % of its width and 20 % of its height.
     pub fn add_shape(&mut self, shape: LayoutShape, arrow: bool) -> usize {
         let content = LayoutContent::Shape { shape, color: Color::BLACK, width: 10, fill: None, arrow };
-        self.items.push(LayoutItem { content, x: 0.35, y: 0.4, w: 0.3, h: 0.2 });
+        self.items.push(LayoutItem { content, x: 0.35, y: 0.4, w: 0.3, h: 0.2, holder: false });
         self.items.len() - 1
     }
 
     /// Gives the page a new size, as OK in Format > Layout Page... does (measured): every object's
     /// top left corner keeps its place as fractions of the page; a graph, a worksheet and a text
-    /// keep their size in points; a drawn object is stretched with the page.
+    /// keep their size in points; a drawn object is stretched with the page. A picture and a table keep
+    /// their size too (not measured).
     pub fn resize(&mut self, width_pt: f64, height_pt: f64) {
         let (fw, fh) = (self.width_pt / width_pt, self.height_pt / height_pt);
         for it in &mut self.items {
@@ -208,25 +281,36 @@ impl LayoutPage {
     /// Rotate Page (measured): width and height change places and every object's top left corner
     /// keeps its place as fractions of the page. A graph keeps its shape and is scaled by the
     /// ratio of the new page width to the old; a worksheet and a drawn object are stretched with
-    /// the page (a worksheet then shows other cells); a text keeps its size in points.
+    /// the page (a worksheet then shows other cells); a text keeps its size in points. A picture is
+    /// turned as a graph and a table as a text (not measured).
     pub fn rotate(&mut self) {
         let (width, height) = (self.width_pt, self.height_pt);
         for it in &mut self.items {
             match it.content {
                 // The width stays the same fraction; the height follows it in points.
-                LayoutContent::Graph { .. } => it.h *= (height / width) * (height / width),
-                LayoutContent::Text { .. } => (it.w, it.h) = (it.w * width / height, it.h * height / width),
+                LayoutContent::Graph { .. } | LayoutContent::Image { .. } => {
+                    it.h *= (height / width) * (height / width);
+                }
+                LayoutContent::Text { .. } | LayoutContent::Table { .. } => {
+                    (it.w, it.h) = (it.w * width / height, it.h * height / width)
+                }
                 LayoutContent::Sheet { .. } | LayoutContent::Shape { .. } => {}
             }
         }
         (self.width_pt, self.height_pt) = (height, width);
     }
 
+    /// Item `index` when a picture holder can stand in for it, and whether one does (T823).
+    pub fn picture_at_index(&self, index: Option<usize>) -> Option<(usize, bool)> {
+        let index = index?;
+        self.items.get(index).filter(|i| i.content.is_picture()).map(|i| (index, i.holder))
+    }
+
     /// The graphs the page shows.
     pub fn graphs(&self) -> impl Iterator<Item = WindowId> + '_ {
         self.items.iter().filter_map(|i| match i.content {
             LayoutContent::Graph { graph } => Some(graph),
-            LayoutContent::Sheet { .. } | LayoutContent::Text { .. } | LayoutContent::Shape { .. } => None,
+            _ => None,
         })
     }
 
@@ -236,7 +320,7 @@ impl LayoutPage {
             match &mut it.content {
                 LayoutContent::Graph { graph } => *graph = map(*graph),
                 LayoutContent::Sheet { book, .. } => *book = map(*book),
-                LayoutContent::Text { .. } | LayoutContent::Shape { .. } => {}
+                _ => {}
             }
         }
     }
@@ -466,5 +550,43 @@ mod tests {
         assert_eq!(l.graphs().count(), 2);
         let back: Project = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
         assert_eq!(back.layout(id), p.layout(id));
+    }
+
+    /// T823: a picture keeps the bytes of its file, copies share them, and an item without a holder is
+    /// written as before.
+    #[test]
+    fn a_picture_a_table_and_a_holder_are_saved_and_turned_with_the_page() {
+        use super::{LayoutContent, LayoutPicture};
+        let mut p = Project::new();
+        let id = p.add_layout();
+        let l = p.layout_mut(id).unwrap();
+        let file = std::sync::Arc::new((0..=255u8).cycle().take(1000).collect::<Vec<u8>>());
+        let picture = LayoutPicture { file, width_px: 400, height_px: 200 };
+        assert_eq!(picture.media_type(), "image/png");
+        // 300 x 150 pt at 96 pixels to the inch fits; 3000 x 1500 pt is made two thirds of the page wide.
+        let (x, y, w, h) = l.picture_rect((0.1, 0.2), (300.0, 150.0));
+        assert_eq!((x, y), (0.1, 0.2));
+        assert!((w * 768.0 - 300.0).abs() < 1e-9 && (h * 576.0 - 150.0).abs() < 1e-9);
+        let (_, _, w, h) = l.picture_rect((0.1, 0.2), (3000.0, 1500.0));
+        assert!((w * 768.0 - 512.0).abs() < 1e-9 && (h * 576.0 - 256.0).abs() < 1e-9);
+        l.add_at(LayoutContent::Image { picture }, (0.1, 0.2, 300.0 / 768.0, 150.0 / 576.0));
+        l.add_at(LayoutContent::Table { text: "a\tb".into(), size: 12 }, (0.5, 0.5, 0.1, 0.1));
+        assert!(!serde_json::to_string(l).unwrap().contains("holder"));
+        l.items[0].holder = true;
+        let copy = p.duplicate_window(id).unwrap();
+        let file = |p: &Project, id| match &p.layout(id).unwrap().items[0].content {
+            LayoutContent::Image { picture } => picture.file.clone(),
+            other => panic!("{other:?}"),
+        };
+        assert!(std::sync::Arc::ptr_eq(&file(&p, id), &file(&p, copy)), "the copy does not double the bytes");
+        let back: Project = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
+        assert_eq!(back.layout(id), p.layout(id));
+        assert_eq!(file(&back, id), file(&p, id), "byte for byte");
+        // Rotate Page: the picture keeps its shape, scaled by the page widths; the table its size.
+        let l = p.layout_mut(id).unwrap();
+        l.rotate();
+        let size = |i: usize| (l.items[i].w * l.width_pt, l.items[i].h * l.height_pt);
+        assert!((size(0).0 - 225.0).abs() < 1e-9 && (size(0).1 - 112.5).abs() < 1e-9, "{:?}", size(0));
+        assert!((size(1).0 - 76.8).abs() < 1e-9 && (size(1).1 - 57.6).abs() < 1e-9, "{:?}", size(1));
     }
 }

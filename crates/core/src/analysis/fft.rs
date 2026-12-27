@@ -203,7 +203,7 @@ pub(super) fn run_fft(
 ) -> Result<FftOutput, AnalysisError> {
     let mut out = FftOutput::default();
     for inp in inputs {
-        let re = signal_values(inp.ys(), &inp.short)?;
+        let re = inp.signal()?;
         let imaginary = spec.imaginary.map(|id| imaginary_part(p, id, inp, rows, re.len())).transpose()?;
         let mut o = spec.options;
         o.interval = interval(spec.auto_interval, o.interval, inp)?;
@@ -249,7 +249,7 @@ pub(super) fn run_ifft(
     }
     let mut out = FftOutput::default();
     for inp in inputs {
-        let re = signal_values(inp.ys(), &inp.short)?;
+        let re = inp.signal()?;
         let imaginary = spec.imaginary.map(|id| imaginary_part(p, id, inp, rows, re.len())).transpose()?;
         let mut o = spec.options;
         o.interval = interval(spec.auto_interval, o.interval, inp)?;

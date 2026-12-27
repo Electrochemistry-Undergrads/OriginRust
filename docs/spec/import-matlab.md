@@ -69,4 +69,4 @@ first X; a char array its text, "abc"). Argos imports the data of a 7.3 file the
 
 - `crates/io/src/matlab.rs`: a row and a column as Origin laid them out, compressed integers, scalars, text and
   complex, big-endian with small elements, variables left out, refused files.
-- `crates/cli/tests/import_matlab.rs`: `argos import` of a 2 x 2 matrix.
+- `crates/cli/tests/it/import_matlab.rs`: `argos import` of a 2 x 2 matrix.

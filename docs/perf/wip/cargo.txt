@@ -1,0 +1,11 @@
+#!/bin/bash
+# Two folders with the same crates share one build folder. Cargo compares only file times, so without this it can take
+# the program of the other folder for up to date. After a change of folder every source file counts as new.
+real=/root/.cargo/bin/cargo; t=${CARGO_TARGET_DIR:-}
+root=$(git rev-parse --show-toplevel 2>/dev/null)
+if [ -n "$t" ] && [ -n "$root" ] && [ -d "$root/crates" ]; then
+  mkdir -p "$t"; if [ "$(cat "$t/.last-folder" 2>/dev/null)" != "$root" ]; then
+    find "$root/crates" "$root/third-party" "$root/docs" -type f -exec touch {} + 2>/dev/null; echo "$root" > "$t/.last-folder"; echo "[cargo shim] other folder than last time: all crates of $root are compiled again" >&2
+  fi
+fi
+exec $real "$@"

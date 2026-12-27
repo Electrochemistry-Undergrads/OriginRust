@@ -332,7 +332,7 @@ impl SimulateDialog {
         });
         let formula = self.functions.iter().find(|f| f.name == self.function).map(|f| match &f.formula {
             Some(text) => format!("y = {text}"),
-            None => "(computed in code)".to_string(),
+            None => argos_fit::library::equation(&f.name).unwrap_or_else(|| "(computed in code)".into()),
         });
         ui.add(egui::Label::new(egui::RichText::new(formula.unwrap_or_default()).monospace()).wrap());
     }
@@ -465,6 +465,11 @@ impl SimulateDialog {
     pub(crate) fn use_column_for_test(&mut self, id: ColumnId) {
         self.source = XSource::Column;
         self.x_column = Some(id);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn function_name_for_test(&self) -> String {
+        self.function.clone()
     }
 
     #[cfg(test)]

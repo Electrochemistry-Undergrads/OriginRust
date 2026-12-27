@@ -1,0 +1,88 @@
+diff --git a/crates/io/examples/zz_save.rs b/crates/io/examples/zz_save.rs
+new file mode 100644
+index 0000000..e297a34
+--- /dev/null
++++ b/crates/io/examples/zz_save.rs
+@@ -0,0 +1,68 @@
++//! Throwaway: whole saves, time and size, by kind of data.
++use argos_core::{ColumnData, Designation, Project};
++use std::time::Instant;
++fn rnd(s: &mut u64) -> f64 {
++    *s ^= *s << 13;
++    *s ^= *s >> 7;
++    *s ^= *s << 17;
++    (*s >> 11) as f64 / (1u64 << 53) as f64
++}
++fn gauss(s: &mut u64) -> f64 {
++    let (a, b) = (rnd(s).max(1e-300), rnd(s));
++    (-2.0 * a.ln()).sqrt() * (6.283185307179586 * b).cos()
++}
++fn col(kind: &str, c: usize, n: usize, r: &mut u64) -> ColumnData {
++    let num = |f: &mut dyn FnMut(usize) -> f64| ColumnData::numeric((0..n).map(f).collect::<Vec<f64>>());
++    let w = 1e-3 * (1.0 + c as f64 * 0.1);
++    match kind {
++        "smooth" => num(&mut |i| (i as f64 * w).sin()),
++        "noisy" => num(&mut |i| (i as f64 * w).sin() + 0.01 * gauss(r)),
++        "decimals" => num(&mut |i| (((i as f64 * w).sin() + 0.01 * gauss(r)) * 1e4).round() / 1e4),
++        "integer" => num(&mut |i| if c == 0 { i as f64 } else { (1000.0 + 31.0 * gauss(r)).round() }),
++        _ => ColumnData::text((0..n).map(|i| format!("sample {}-{i}", (i + c) % 7)).collect::<Vec<_>>()),
++    }
++}
++fn main() {
++    let path = std::env::temp_dir().join(format!("argos-zz-{}.argos", std::process::id()));
++    let mixed = ["smooth", "noisy", "decimals", "integer", "text"];
++    for (name, kinds, cols, n) in [
++        ("30 smooth x 100k", &["smooth"][..], 30, 100_000),
++        ("30 noisy x 100k", &["noisy"][..], 30, 100_000),
++        ("30 decimals x 100k", &["decimals"][..], 30, 100_000),
++        ("30 integer x 100k", &["integer"][..], 30, 100_000),
++        ("30 text x 100k", &["text"][..], 30, 100_000),
++        ("30 mixed x 100k", &mixed[..], 30, 100_000),
++        ("2 decimals x 1.5M", &["decimals"][..], 2, 1_500_000),
++        ("5 mixed x 600k", &mixed[..], 5, 600_000),
++        ("5 mixed x 2k", &mixed[..], 5, 2_000),
++    ] {
++        let mut s = 88172645463325252u64;
++        let mut p = Project::new();
++        let book = p.add_workbook("b");
++        for c in 0..cols {
++            p.add_column(book, 0, Designation::Y, col(kinds[c % kinds.len()], c, n, &mut s)).unwrap();
++        }
++        let mut t = Vec::new();
++        for _ in 0..11 {
++            let s = Instant::now();
++            argos_io::project_file::save(&p, &path).unwrap();
++            t.push(s.elapsed().as_secs_f64() * 1e3);
++        }
++        t.sort_by(f64::total_cmp);
++        println!("{name:20} median {:7.1} ms  min {:7.1} ms  size {}", t[5], t[0], std::fs::metadata(&path).unwrap().len());
++        assert!(argos_io::project_file::load(&path).unwrap() == p, "{name}");
++    }
++    // The part of a save that is not compression: write and sync 16 MB.
++    let mut t = Vec::new();
++    let b = vec![7u8; 16_000_000];
++    for _ in 0..11 {
++        let s = Instant::now();
++        let mut f = std::fs::File::create(&path).unwrap();
++        std::io::Write::write_all(&mut f, &b).unwrap();
++        f.sync_all().unwrap();
++        t.push(s.elapsed().as_secs_f64() * 1e3);
++    }
++    t.sort_by(f64::total_cmp);
++    println!("write+fsync 16 MB median {:.1} ms min {:.1}", t[5], t[0]);
++    let _ = std::fs::remove_file(&path);
++}
+diff --git a/crates/io/src/project_file.rs b/crates/io/src/project_file.rs
+index 76dff6a..c8d499d 100644
+--- a/crates/io/src/project_file.rs
++++ b/crates/io/src/project_file.rs
+@@ -173,7 +173,8 @@ fn write_archive(project: &Project, path: &Path, tmp: &Path, marker: Marker<'_>)
+ 
+     let file = File::create(tmp).map_err(|e| IoError::io(tmp, e))?;
+     let mut zip = ZipWriter::new(BufWriter::new(file));
+-    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
++    let zz: Option<i64> = std::env::var("ARGOS_ZZ_LEVEL").ok().and_then(|v| v.parse().ok());
++    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated).compression_level(zz);
+     let put = |zip: &mut ZipWriter<BufWriter<File>>, name: &str, bytes: &[u8]| -> Result<(), IoError> {
+         let opts = options.large_file(bytes.len() as u64 >= u64::from(u32::MAX));
+         zip.start_file(name, opts).map_err(zip_err)?;

@@ -10,6 +10,7 @@ use crate::panels::{PanelError, PanelLayout, PanelPage, panel_layers};
 use crate::template::{Template, right_y_layer};
 use crate::worksheet::{Workbook, Worksheet};
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 
 /// A window of the project.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -155,6 +156,11 @@ pub struct Project {
     /// project but setting it is never an undo step (see [`Project::set_view_mode`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub view_modes: Vec<(WindowId, ViewMode)>,
+    /// View > Actively Update Plots of a workbook window is off (T816): the picture in a graph window that is
+    /// not active may wait, and says so on itself. Data, results, exports, prints, copies and saved files are
+    /// always current.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub plots_wait: bool,
     /// The Project Explorer's Favorites folder (T130): shortcuts to windows, in the order they were
     /// added. A window stays in its own folder; deleting it removes its shortcut.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -164,6 +170,49 @@ pub struct Project {
     pub audit: Option<crate::audit::AuditLog>,
     /// The next unused identifier (shared by windows and columns).
     next_id: u64,
+}
+
+/// The settings of the whole project that a drawing reads (see [`crate::drawn`]).
+#[derive(Debug, PartialEq)]
+pub(crate) struct DrawnSettings {
+    hide_masked: bool,
+    mask_color: u8,
+    masking_off: bool,
+    /// Not seen in a picture, but drawing again when it changes lets a graph window note what it was drawn from
+    /// (View > Actively Update Plots, T816).
+    plots_wait: bool,
+}
+
+impl Project {
+    pub(crate) fn drawn_settings(&self) -> DrawnSettings {
+        // Every field is named, so that a new one has to be sorted into "drawn" or not.
+        let Project {
+            hide_masked,
+            mask_color,
+            masking_off,
+            // Each window a picture reads is compared by itself.
+            windows: _,
+            // Not read when a graph, a worksheet picture or a layout item is drawn. The view mode is part of the
+            // app's own key, and the page setup is read only for printing.
+            view_windows: _,
+            root: _,
+            window_places: _,
+            window_comments: _,
+            analysis_links: _,
+            page_setup: _,
+            view_modes: _,
+            favorites: _,
+            audit: _,
+            next_id: _,
+            plots_wait,
+        } = self;
+        DrawnSettings {
+            hide_masked: *hide_masked,
+            mask_color: *mask_color,
+            masking_off: *masking_off,
+            plots_wait: *plots_wait,
+        }
+    }
 }
 
 /// Origin's rule for the short name of a window (measured on workbooks in Origin 2016 with `win -r`,
@@ -215,13 +264,13 @@ fn replace_book_references(formula: &str, renames: &[(String, String)]) -> Strin
             out.push_str(&rest[open..]);
             return out;
         };
+        // `["Book1"]"Sheet1"!col(A)`, as a mirror is written, quotes the name.
         let name = &after[..close];
+        let bare = name.strip_prefix('"').and_then(|n| n.strip_suffix('"'));
+        let quote = if bare.is_some() { "\"" } else { "" };
+        let name = bare.unwrap_or(name);
         match renames.iter().find(|(old, _)| old.eq_ignore_ascii_case(name)) {
-            Some((_, new)) => {
-                out.push('[');
-                out.push_str(new);
-                out.push(']');
-            }
+            Some((_, new)) => out.extend(["[", quote, new, quote, "]"]),
             None => out.push_str(&rest[open..open + close + 2]),
         }
         rest = &after[close + 1..];
@@ -384,8 +433,15 @@ pub enum ProjectError {
     ZoomNeedsColumn,
     #[error("{0}")]
     WindRoseColumns(&'static str),
+    #[error("{0}")]
+    WindRose(String),
     #[error("a 2D kernel density needs one Y column with an X column")]
     Kde2dColumns,
+    #[error("{0}")]
+    Kde2d(String),
+    /// The grid range is far from the data, or the grid too coarse to meet a point; the text says where the data are.
+    #[error("the density is 0 at every grid point ({0}); change the grid range or take more grid points")]
+    Kde2dEmpty(String),
     #[error("the function graph cannot be made: {0}")]
     FunctionGraph(String),
     #[error("a Piper diagram needs six Y columns: Ca, Mg, Na+K, Cl, SO4, HCO3+CO3 (got {0})")]
@@ -550,6 +606,7 @@ impl Project {
             masking_off: false,
             hide_masked: false,
             view_modes: Vec::new(),
+            plots_wait: false,
             favorites: Vec::new(),
             audit: None,
             next_id: 1,
@@ -918,29 +975,58 @@ impl Project {
     }
 
     /// Like [`Project::adopt_workbook`], and also returns which new column id each old one got.
-    pub(crate) fn adopt_workbook_mapped(
-        &mut self,
-        mut book: Workbook,
-    ) -> (WindowId, std::collections::HashMap<ColumnId, ColumnId>) {
+    pub(crate) fn adopt_workbook_mapped(&mut self, book: Workbook) -> (WindowId, HashMap<ColumnId, ColumnId>) {
+        // The book comes from somewhere else: an id that names none of its columns names nothing here.
+        self.adopt_workbook_keeping(book, false)
+    }
+
+    /// Adds `book` under new ids. With `outside`, what follows a column of another book of this project
+    /// (a mirror, a link, a sparkline) goes on following it; see [`Project::renumber_columns`].
+    fn adopt_workbook_keeping(&mut self, mut book: Workbook, outside: bool) -> (WindowId, HashMap<ColumnId, ColumnId>) {
         let id = WindowId(self.fresh_id());
         book.id = id;
         book.name = self.unique_name("Book");
         book.record_imported();
-        let mut all = std::collections::HashMap::new();
-        for sheet in &mut book.sheets {
-            let mut renamed = std::collections::HashMap::new();
-            for col in &mut sheet.columns {
-                let new = ColumnId(self.fresh_id());
-                renamed.insert(col.id, new);
-                col.id = new;
-            }
-            sheet.remap_cond_format_columns(&|c| renamed.get(&c).copied());
-            sheet.remap_note_columns(&|c| renamed.get(&c).copied());
-            sheet.remap_format_columns(&|c| renamed.get(&c).copied());
-            all.extend(renamed);
-        }
+        let all = self.renumber_columns(&mut book.sheets, outside);
+        // The book's named cells (T400) follow their columns.
+        book.names.retain_mut(|n| {
+            let (first, last) = (all.get(&n.column), n.last_column.map(|c| all.get(&c)));
+            let (Some(&first), false) = (first, last == Some(None)) else { return false };
+            n.column = first;
+            n.last_column = last.flatten().copied();
+            true
+        });
         self.windows.push(Window::Workbook(book));
         (id, all)
+    }
+
+    /// Gives every column of `sheets`, copied together, a new id and returns which each old one got. All that
+    /// stands on the sheets follows: formats, notes, what stands in cells, links and mirrors, also between the
+    /// sheets. With `outside`, a link, sparkline or mirror whose source is not among `sheets` keeps it (the
+    /// source is in this project); without, it ends.
+    pub(crate) fn renumber_columns(&mut self, sheets: &mut [Worksheet], outside: bool) -> HashMap<ColumnId, ColumnId> {
+        let mut all = HashMap::new();
+        let renamed: Vec<HashMap<ColumnId, ColumnId>> = sheets
+            .iter_mut()
+            .map(|sheet| {
+                let columns = sheet.columns.iter_mut();
+                let renamed: HashMap<_, _> =
+                    columns.map(|c| (std::mem::replace(&mut c.id, ColumnId(self.fresh_id())), c.id)).collect();
+                all.extend(&renamed);
+                renamed
+            })
+            .collect();
+        for (sheet, own) in sheets.iter_mut().zip(&renamed) {
+            // The sheet's own first: an importer's sheets may number their columns alike.
+            let map = |c: ColumnId| own.get(&c).or_else(|| all.get(&c)).copied().or(outside.then_some(c));
+            sheet.remap_cond_format_columns(&map);
+            sheet.remap_note_columns(&map);
+            sheet.remap_format_columns(&map);
+            for c in &mut sheet.columns {
+                c.mirror_of = c.mirror_of.and_then(map);
+            }
+        }
+        all
     }
 
     /// Like [`Project::adopt_workbook`], but keeps the workbook's own short
@@ -1000,10 +1086,15 @@ impl Project {
             match window {
                 Window::Workbook(book) => {
                     book.id = w(book.id);
+                    for n in &mut book.names {
+                        n.column = c(n.column);
+                        n.last_column = n.last_column.map(c);
+                    }
                     for sheet in &mut book.sheets {
                         for col in &mut sheet.columns {
                             col.id = c(col.id);
                             col.analysis = None;
+                            col.mirror_of = col.mirror_of.map(c);
                         }
                         sheet.remap_cond_format_columns(&|id| Some(c(id)));
                         sheet.remap_note_columns(&|id| Some(c(id)));
@@ -1018,6 +1109,7 @@ impl Project {
                 Window::Graph(graph) => {
                     graph.id = w(graph.id);
                     graph.remap_columns(&c);
+                    graph.remap_windows(&w);
                 }
                 Window::Notes(notes) => notes.id = w(notes.id),
                 Window::Layout(l) => {
@@ -1042,6 +1134,10 @@ impl Project {
             }
         }
         shift_folder(&mut other.root, &w);
+        // What a window has beside itself comes with it: its comments and its view.
+        self.window_comments
+            .extend(other.window_comments.drain(..).map(|c| WindowComment { window: w(c.window), ..c }));
+        self.view_modes.extend(other.view_modes.iter().map(|&(id, mode)| (w(id), mode)));
         self.next_id = shift + other.next_id;
         let first_new = self.windows.len();
         let mut renames: Vec<(String, String)> = Vec::new();
@@ -1075,8 +1171,11 @@ impl Project {
         if !renames.is_empty() {
             for window in &mut self.windows[first_new..] {
                 let Window::Workbook(book) = window else { continue };
-                for col in book.sheets.iter_mut().flat_map(|s| &mut s.columns) {
-                    if let Some(f) = &mut col.formula {
+                for sheet in &mut book.sheets {
+                    let columns = sheet.columns.iter_mut().flat_map(|c| [&mut c.formula, &mut c.before_formula]);
+                    let cells = sheet.cell_formulas.iter_mut().map(|f| &mut f.formula);
+                    let filter = sheet.filter.iter_mut().map(|f| &mut f.condition);
+                    for f in columns.flatten().chain(cells).chain(filter) {
                         *f = replace_book_references(f, &renames);
                     }
                 }
@@ -1100,7 +1199,7 @@ impl Project {
                 for col in book.sheets.iter_mut().flat_map(|s| s.columns.iter_mut()) {
                     col.analysis = None;
                 }
-                Some(self.adopt_workbook(book))
+                Some(self.adopt_workbook_keeping(book, true).0)
             }
             Window::Graph(graph) => Some(self.adopt_graph(graph)),
             Window::Notes(mut notes) => {
@@ -1247,6 +1346,20 @@ impl Project {
         y: ColumnId,
         y_error: Option<ColumnId>,
     ) -> Result<(), ProjectError> {
+        self.push_plot_xy(graph, layer, x, y, y_error)?.recolor_automatic();
+        Ok(())
+    }
+
+    /// [`Project::add_plot_xy`] without giving the plots their colours, which takes one step per plot of the layer:
+    /// a caller that adds thousands of plots does that once, on the layer this returns (T822).
+    pub(crate) fn push_plot_xy(
+        &mut self,
+        graph: WindowId,
+        layer: usize,
+        x: Option<ColumnId>,
+        y: ColumnId,
+        y_error: Option<ColumnId>,
+    ) -> Result<&mut crate::graph::Layer, ProjectError> {
         let g = self.graph_mut(graph).ok_or(ProjectError::NoSuchWindow(graph))?;
         let l = g.layers.get_mut(layer).ok_or(ProjectError::NoSuchLayer(layer))?;
         l.plots.push(Plot {
@@ -1277,8 +1390,7 @@ impl Project {
             color_from: None,
             decor: Default::default(),
         });
-        l.recolor_automatic();
-        Ok(())
+        Ok(l)
     }
 
     /// The legend text of a plot: its own label if set, otherwise the Y
@@ -2534,6 +2646,7 @@ impl Project {
                         begin: Some(freq.bin_start),
                         end: Some(end),
                         gap_pct: None,
+                        ..Default::default()
                     }
                 })
             })
@@ -2604,6 +2717,7 @@ impl Project {
             begin: Some(freq.bin_start),
             end: Some(end),
             gap_pct: None,
+            ..Default::default()
         };
         let groups: Vec<Vec<ColumnId>> = columns.iter().map(|y| vec![*y]).collect();
         let mut layout = PanelLayout::stack(groups.len());
@@ -2806,6 +2920,26 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn actively_update_plots_is_saved_only_when_off_and_stays_the_open_projects() {
+        // T816: a project without the key has the tick on; appending keeps the open project's setting.
+        let mut p = Project::new();
+        let json = serde_json::to_string(&p).unwrap();
+        assert!(!json.contains("plots_wait"), "on by default, no new key");
+        assert!(!serde_json::from_str::<Project>(&json).unwrap().plots_wait);
+        p.plots_wait = true;
+        let json = serde_json::to_string(&p).unwrap();
+        assert!(serde_json::from_str::<Project>(&json).unwrap().plots_wait);
+        let mut other = Project::new();
+        other.add_workbook("");
+        p.append(other.clone(), "Other");
+        assert!(p.plots_wait);
+        let mut on = Project::new();
+        other.plots_wait = true;
+        on.append(other, "Other");
+        assert!(!on.plots_wait);
+    }
 
     #[test]
     fn window_comments_are_kept_per_window_and_go_with_the_window() {

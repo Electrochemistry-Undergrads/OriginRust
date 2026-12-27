@@ -14,9 +14,12 @@
 
 use crate::bands::Bands;
 use crate::dist::{f_upper_p, t_critical, t_two_sided_p};
+use crate::find_xy::{Line, SimpleLine};
 use crate::report::{Anova, FitError, FitReport, FitStatus, Parameter, Statistics, Weighting};
+use crate::residuals::{EXACT, FitPoints};
 use crate::rounding::{above, coefficient, mean_and_spread, rounding_ss};
 use nalgebra::{DMatrix, DVector};
+use serde::{Deserialize, Serialize};
 
 /// Options of [`fit_linear`]. The defaults are those of Origin's Linear Fit dialog.
 ///
@@ -205,11 +208,12 @@ pub fn fit_polynomial_with_curve(
 /// The fitted polynomial as a function of x, evaluated in the basis the fit was solved in
 /// (centred and scaled x), not from the coefficients in powers of x, which lose digits when x is
 /// far from zero relative to its spread.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FittedCurve {
     basis: Basis,
     dof: usize,
     /// Reduced chi-square: the weighted residual sum of squares over the degrees of freedom.
+    #[serde(with = "crate::bands::missing::one")]
     reduced_chi_sqr: f64,
 }
 
@@ -222,6 +226,33 @@ impl FittedCurve {
         self.basis.eval(x)
     }
 
+    /// The points of the fit with their leverages, for [`crate::residuals`]; `weights` holds NaN where a point was
+    /// left out.
+    pub fn points(&self, xs: &[f64], weights: Vec<f64>) -> FitPoints {
+        let columns = match &self.basis {
+            Basis::Centred { centre, spread, c, .. } => {
+                (0..c.len()).map(|k| xs.iter().map(|x| ((x - centre) / spread).powi(k as i32)).collect()).collect()
+            }
+            Basis::Scaled { scale, free, .. } => {
+                // The powers m, m + 1, ... of x span the same curves as x^m times the powers of the centred x, which
+                // stay apart when x is far from zero.
+                let used = |v: &(&f64, &f64)| v.1.is_finite();
+                let of_all: f64 = weights.iter().filter(|w| w.is_finite()).sum();
+                let mean = xs.iter().zip(&weights).filter(used).map(|(x, w)| x * w).sum::<f64>() / of_all;
+                let far = xs.iter().zip(&weights).filter(used).fold(0.0f64, |m, (x, _)| m.max((x - mean).abs()));
+                let spread = if far > 0.0 { far } else { 1.0 };
+                let first = free.first().copied().unwrap_or(0);
+                let apart = free.iter().enumerate().all(|(j, k)| *k == first + j);
+                let value = |x: f64, k: usize| match apart {
+                    true => (x / scale).powi(first as i32) * ((x - mean) / spread).powi((k - first) as i32),
+                    false => (x / scale).powi(k as i32),
+                };
+                free.iter().map(|&k| xs.iter().map(|&x| value(x, k)).collect()).collect::<Vec<Vec<f64>>>()
+            }
+        };
+        FitPoints::new(&columns, EXACT, weights)
+    }
+
     /// Confidence and prediction bands of the fitted line or polynomial at the given x values,
     /// at confidence `level` (0.95 for 95 %). See [`crate::bands`] for the formulas. The bands
     /// always use the covariance scaled by the reduced chi-square, whatever the option for the
@@ -232,10 +263,38 @@ impl FittedCurve {
         let var: Vec<f64> = xs.iter().map(|&x| self.basis.gradient_variance(x) * self.reduced_chi_sqr).collect();
         Ok(Bands::from_variances(xs, &mean, &var, self.reduced_chi_sqr, self.dof, level))
     }
+
+    /// The straight line of [`fit_linear`], for Find X from Y ([`crate::find_xy`]); `None` for a polynomial of
+    /// order 2 or more. `weighted` says whether the fit had weights: such a line, and one with a fixed parameter, has
+    /// no limits of X.
+    pub fn line(&self, weighted: bool, level: f64) -> Option<Line> {
+        match &self.basis {
+            Basis::Centred { centre, spread, c, .. } if c.len() == 2 => {
+                let n = self.dof + 2;
+                let simple = (!weighted).then(|| SimpleLine {
+                    n,
+                    s: self.reduced_chi_sqr.sqrt(),
+                    sxx: spread * spread * n as f64,
+                    t: t_critical(level, self.dof),
+                });
+                Some(Line { x_ref: *centre, y_ref: c[0], slope: c[1] / spread, simple })
+            }
+            Basis::Scaled { scale, free, c, fixed, .. }
+                if free.iter().all(|k| *k < 2) && fixed.iter().all(|f| f.0 < 2) =>
+            {
+                let of = |k: usize| {
+                    let free = free.iter().zip(c).find(|(p, _)| **p == k).map(|(_, c)| c / scale.powi(k as i32));
+                    free.or(fixed.iter().find(|f| f.0 == k).map(|f| f.1)).unwrap_or(0.0)
+                };
+                Some(Line { x_ref: 0.0, y_ref: of(0), slope: of(1), simple: None })
+            }
+            _ => None,
+        }
+    }
 }
 
 /// How the solved coefficients are turned back into curve values.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 enum Basis {
     /// `y = sum c_j u^j` with `u = (x - centre) / spread`; every coefficient was free.
     Centred { centre: f64, spread: f64, c: Vec<f64>, cov: Vec<f64> },
@@ -247,16 +306,8 @@ impl Basis {
     /// `g' C g` for the gradient `g` of the curve value with respect to the solved coefficients and
     /// their covariance `C` before any scaling by the reduced chi-square.
     fn gradient_variance(&self, x: f64) -> f64 {
-        let (g, cov): (Vec<f64>, &Vec<f64>) = match self {
-            Basis::Centred { centre, spread, c, cov } => {
-                let u = (x - centre) / spread;
-                (std::iter::successors(Some(1.0), |p| Some(p * u)).take(c.len()).collect(), cov)
-            }
-            Basis::Scaled { scale, free, cov, .. } => {
-                let t = x / scale;
-                (free.iter().map(|&k| t.powi(k as i32)).collect(), cov)
-            }
-        };
+        let (Basis::Centred { cov, .. } | Basis::Scaled { cov, .. }) = self;
+        let g = self.gradient(x);
         let m = g.len();
         let mut v = 0.0;
         for i in 0..m {
@@ -265,6 +316,20 @@ impl Basis {
             }
         }
         v
+    }
+
+    /// The derivatives of the curve value with respect to the solved coefficients.
+    fn gradient(&self, x: f64) -> Vec<f64> {
+        match self {
+            Basis::Centred { centre, spread, c, .. } => {
+                let u = (x - centre) / spread;
+                std::iter::successors(Some(1.0), |p| Some(p * u)).take(c.len()).collect()
+            }
+            Basis::Scaled { scale, free, .. } => {
+                let t = x / scale;
+                free.iter().map(|&k| t.powi(k as i32)).collect()
+            }
+        }
     }
 
     /// How far the curve value moves when x changes by its own size, at most: the rounding of x is this times that of

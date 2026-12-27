@@ -147,6 +147,52 @@ fn a_text_and_numeric_column_is_written_with_both_kinds_of_cell() {
 }
 
 #[test]
+fn the_number_format_of_a_text_and_numeric_column_is_written_and_read_back() {
+    // T825: the display goes to the high nibble of 0x1E over the 9 of Text & Numeric and the digits to 0x1F,
+    // as the reader takes them (T744). The warning stays: how Origin shows it has not been checked.
+    use argos_core::format::NumberFormat as F;
+    let data = || ColumnData::mixed(vec![1.5, f64::NAN, 1234.5], [(1, "<LOD".to_string())].into());
+    for (format, bytes) in [
+        (F::Decimal(3), (0x09, 6)),
+        (F::Significant(4), (0x09, 0x84)),
+        (F::Scientific(2), (0x19, 5)),
+        (F::ScientificAuto, (0x19, 0)),
+        (F::EngineeringSi(1), (0x29, 4)),
+        // The older name of the same display is read back as `EngineeringSi`.
+        (F::Engineering(2), (0x29, 5)),
+        (F::EngineeringSig(3), (0x29, 0x83)),
+        (F::EngineeringAuto, (0x29, 0)),
+        (F::DecimalGrouped(2), (0x39, 5)),
+    ] {
+        for role in [Designation::Y, Designation::Z] {
+            let mut a = column("A", role, data());
+            a.format = format;
+            let p = project_of(vec![book("B", "", vec![sheet("S", vec![a])])]);
+            let out = written(&p);
+            let at = out.bytes.windows(5).position(|w| w == [0x03, 0x02, 0, 0, b'\n']).unwrap() + 5;
+            let rec = &out.bytes[at..at + 515];
+            assert_eq!((rec[0x1E], rec[0x1F]), bytes, "{format:?}");
+            assert_eq!(out.warnings.len(), 1, "{:?}", out.warnings);
+            assert!(out.warnings[0].contains("has not been checked"), "{:?}", out.warnings);
+            let back = read_back(&out.bytes);
+            let got = &back.workbooks[0].sheets[0].columns[0];
+            let expected = match format {
+                F::Engineering(d) => F::EngineeringSi(d),
+                other => other,
+            };
+            assert_eq!(got.format, expected, "{role:?}");
+            assert!(got.data == data(), "{format:?}: {:?}", got.data);
+        }
+    }
+    // A date is another column format in the file.
+    let mut a = column("A", Designation::Y, data());
+    a.format = F::Date(argos_core::datetime::DatePattern::default());
+    let out = written(&project_of(vec![book("B", "", vec![sheet("S", vec![a])])]));
+    assert!(out.warnings.iter().any(|w| w.contains("does not hold; Origin shows them")), "{:?}", out.warnings);
+    assert_eq!(read_back(&out.bytes).workbooks[0].sheets[0].columns[0].format, F::General);
+}
+
+#[test]
 fn numbers_keep_every_bit_and_missing_values_stay_missing() {
     let values =
         [0.1, -0.0, f64::MIN_POSITIVE, 1.0 / 3.0, f64::MAX, f64::NAN, 1e-300, f64::INFINITY, f64::NEG_INFINITY];
@@ -541,7 +587,8 @@ fn the_limits_told_before_a_text_goes_into_a_cell_are_those_of_the_file() {
     }
     for (format, role, loses) in [
         (NumberFormat::General, Designation::Y, false),
-        (NumberFormat::Decimal(2), Designation::Y, true),
+        // T825: a Text & Numeric column holds a numeric display too.
+        (NumberFormat::Decimal(2), Designation::Y, false),
         (NumberFormat::Date(DatePattern::default()), Designation::X, true),
         (NumberFormat::Decimal(2), Designation::Z, false),
     ] {
@@ -554,6 +601,11 @@ fn the_limits_told_before_a_text_goes_into_a_cell_are_those_of_the_file() {
         assert_eq!(text_drops_format(a), loses, "{format:?} {role:?}");
         let id = a.id;
         p.insert_cell_value(id, 1, &argos_core::insert_variable::Inserted::Text("run 7".into())).unwrap();
-        assert_eq!(before != read(&p), loses, "{format:?} {role:?}");
+        let after = read(&p);
+        assert_eq!(before != NumberFormat::General && after != before, loses, "{format:?} {role:?}");
+        // T825: a Z column of numbers has no display in the file, but the Text & Numeric column it becomes does.
+        if role == Designation::Z {
+            assert_eq!((before, after), (NumberFormat::General, format));
+        }
     }
 }

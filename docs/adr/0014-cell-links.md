@@ -45,12 +45,29 @@ Facts from the code:
    whose cell the edit wrote, ends. Before this a link kept its row number and wrote over the value of
    whichever row came to stand there.
 
+6. (2026-12-24, T821) Everything that follows an edit runs in one place, `Project::follow_edit` (`settle.rs`): linked
+   cells, cell formulas, calculated columns, mirrors and recalculating analyses are worked out in turn until nothing
+   changes. The links of a chain are followed to their first source, so one round settles a chain of any length. When a few
+   rounds do not settle it (a chain that comes back to the same columns row after row, or a circle), `solve.rs` works out
+   the cells one by one, each after the cells it reads. The cells of a circle keep the values they had before
+   the edit and the rest goes on from them; where circles share cells, the first one found keeps its values and the
+   others are worked out from them. Where the columns read one another in a circle through a formula, the cells are
+   worked out that way even when the rounds agree, for they can agree on other values than the ones before the edit. A
+   formula names the first cell it lacks and runs again when that has its value, and the functions of a whole column
+   (running sums, statistics) go on where they stopped (`Host::in_turn` in `argos-expr`), so a long column is read
+   once and a circle that is found is one. The command line calls the same function after `analyze`.
+7. (2026-12-24, T821) A cell takes its value from one thing: a link ends the cell's formula, a formula ends its link, and
+   whatever else writes into the cell ends both. A project saved before that can have a cell with both; opening it drops
+   the link. Re-Import ends only what stands in cells the file fills; opening a book that keeps its data out of the
+   project file ends nothing.
+
 ## Consequences
 
-- No new value kinds or lazy evaluation: links cost one pass over the links per edit (nothing when a
-  project has none).
-- A chain of links settles in one or two passes per edit; a long chain may need more edits to settle,
-  and a cycle simply copies values around without looping (each pass is bounded).
+- No new value kinds or lazy evaluation: links cost two passes over the links per edit (nothing when a
+  project has none; about 0.1 s for 100,000 links; 0.5 s for 50,000 that form circles through a function of a calculated
+  column of 100,000 rows, timed in an optimized build on 2026-12-24).
+- A chain of links is right after the edit that changed its source, and a circle ends at once with its values kept
+  (until 2026-12-24 a long chain needed more edits, and a circle copied values around at each one).
 - Paste Link of the graph window (Origin's link of a picture) is not part of this and stays grey.
   (2026-12-22, T756: a graph's Paste Link now links text and tables to worksheet cells. It needs no record of
   this kind: the label's own text names the cell, graphing.md 17.11b. The linked picture is still not done.)

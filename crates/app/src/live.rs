@@ -14,7 +14,7 @@ use argos_mcp::link::host::{ConnInfo, Event, Job, LinkConfig, LinkServer, StartE
 use argos_mcp::link::proto::NoticeKind;
 use argos_mcp::link::sanitize;
 use eframe::egui;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 /// A queued call that has waited this long is answered with an error (the proxy's own limit, 50
@@ -98,14 +98,14 @@ impl Live {
     ///
     /// A call that changes the project waits while `blocked` (a dialog is open or a cell is being
     /// edited) and at most one runs per frame; the others run at once, in the order they came. Each
-    /// call runs through `Job::execute`, which sends the reply. `recovery_dir` is closed to new files,
-    /// as are the project's own files (`files`) and the run folder.
+    /// call runs through `Job::execute`, which sends the reply. The folders `closed` (recovery files,
+    /// backups, unsaved copies) take no new files, as do the project's own files (`files`) and the run folder.
     pub fn step(
         &mut self,
         doc: &mut Document,
         blocked: bool,
         files: &OpenFiles,
-        recovery_dir: Option<&Path>,
+        closed: &[PathBuf],
         now: Instant,
         app_context: &dyn Fn(&Document) -> serde_json::Value,
     ) -> Vec<Note> {
@@ -129,7 +129,7 @@ impl Live {
         }
         sweep(&mut self.pending, MAX_WAIT, now);
 
-        let mut folders: Vec<PathBuf> = recovery_dir.map(Path::to_path_buf).into_iter().collect();
+        let mut folders: Vec<PathBuf> = closed.to_vec();
         folders.push(server.dir().to_path_buf());
         let mut changed = false;
         let mut ran = false;

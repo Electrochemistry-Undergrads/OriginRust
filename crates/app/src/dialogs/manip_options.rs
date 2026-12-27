@@ -1,6 +1,6 @@
 //! Options of the Data Manipulation windows (Subtract Straight Line, Reduce Duplicate X Data, Reduce
-//! to Evenly Spaced X, Curve Translate X and Y) and of Mathematics > Median Filter, for the shared
-//! analysis window in `analysis.rs`. The tools themselves are `Tool::SubtractLine`, `ReduceDup`,
+//! to Evenly Spaced X, Curve Translate X and Y; Reduce by Group is in `reduce_group_options.rs`) and
+//! of Mathematics > Median Filter, for the shared analysis window in `analysis.rs`. The tools themselves are `Tool::SubtractLine`, `ReduceDup`,
 //! `ReduceX`, `Translate` and `MedianFilter` of `argos_core::analysis` (spec:
 //! `docs/spec/analysis-tools.md` section 12).
 
@@ -19,6 +19,7 @@ pub fn handles(kind: AnalysisKind) -> bool {
         AnalysisKind::SubtractLine
             | AnalysisKind::ReduceDup
             | AnalysisKind::ReduceX
+            | AnalysisKind::ReduceByGroup
             | AnalysisKind::TranslateX
             | AnalysisKind::TranslateY
             | AnalysisKind::MedianFilter
@@ -69,6 +70,8 @@ pub struct ManipOptions {
     tolerance_pct: f64,
     own_range: bool,
     range: (f64, f64),
+    /// Reduce by Group.
+    pub group: super::reduce_group_options::GroupOptions,
     /// Curve Translate: by a constant (false) or so that a point lands on a value (true).
     by_point: bool,
     by: f64,
@@ -98,6 +101,7 @@ impl ManipOptions {
             tolerance_pct: 5.0,
             own_range: false,
             range: (x_lo, x_hi),
+            group: Default::default(),
             by_point: false,
             by: 0.0,
             at: x_lo,
@@ -133,6 +137,7 @@ impl ManipOptions {
                 range: (self.own_range && self.subgroup != SubGroup::EveryN).then_some(self.range),
                 tolerance_pct: self.tolerance_pct,
             }),
+            AnalysisKind::ReduceByGroup => self.group.tool(),
             AnalysisKind::TranslateX | AnalysisKind::TranslateY => Tool::Translate(TranslateSpec {
                 axis: if kind == AnalysisKind::TranslateX { TranslateAxis::X } else { TranslateAxis::Y },
                 shift: if self.by_point { Shift::PointTo { at: self.at, to: self.to } } else { Shift::By(self.by) },
@@ -262,6 +267,7 @@ impl ManipOptions {
                     ui.weak("A point at X End or beyond is in no interval; an empty interval gives a missing value.");
                 }
             }
+            AnalysisKind::ReduceByGroup => self.group.show(ui),
             AnalysisKind::TranslateX | AnalysisKind::TranslateY => {
                 let x = kind == AnalysisKind::TranslateX;
                 ui.horizontal(|ui| {

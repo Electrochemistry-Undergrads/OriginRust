@@ -1,0 +1,64 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 7a3dae6d..6c2a7c76 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -30,6 +30,8 @@ anyhow = "1"
+ too_many_arguments = "allow"
+ type_complexity = "allow"
+ 
++# Dependencies not listed below and our own crates use opt-level 1. Procedural macros and build scripts keep the
++# default build-override (not optimised). The listed libraries run in the tests and the app, so they are optimised.
+ [profile.dev]
+ opt-level = 1
+ # No debug info: with it the 263 test programs take 52 GB instead of 5, every build is slower, and `cargo -p` selections share
+@@ -37,8 +39,48 @@ opt-level = 1
+ # CARGO_PROFILE_DEV_DEBUG=line-tables-only (or 2) and a build folder of its own.
+ debug = 0
+ 
+-[profile.dev.package."*"]
+-opt-level = 3
++[profile.dev.package]
++# Drawing the window, and finding its widgets in the UI tests.
++ab_glyph.opt-level = 3
++ab_glyph_rasterizer.opt-level = 3
++accesskit_consumer.opt-level = 3
++ecolor.opt-level = 3
++egui.opt-level = 3
++egui_extras.opt-level = 3
++egui_kittest.opt-level = 3
++emath.opt-level = 3
++epaint.opt-level = 3
++owned_ttf_parser.opt-level = 3
++# Drawing graphs.
++fontdb.opt-level = 3
++kurbo.opt-level = 3
++resvg.opt-level = 3
++roxmltree.opt-level = 3
++rustybuzz.opt-level = 3
++svgtypes.opt-level = 3
++tiny-skia.opt-level = 3
++tiny-skia-path.opt-level = 3
++ttf-parser.opt-level = 3
++usvg.opt-level = 3
++# Pictures, project files and Excel files.
++crc32fast.opt-level = 3
++fdeflate.opt-level = 3
++flate2.opt-level = 3
++miniz_oxide.opt-level = 3
++png.opt-level = 3
++quick-xml.opt-level = 3
++serde_json.opt-level = 3
++simd-adler32.opt-level = 3
++weezl.opt-level = 3
++zip.opt-level = 3
++zlib-rs.opt-level = 3
++# Numbers.
++libm.opt-level = 3
++matrixmultiply.opt-level = 3
++nalgebra.opt-level = 3
++num-bigint.opt-level = 3
++rustfft.opt-level = 3
++statrs.opt-level = 3
+ 
+ [profile.release]
+ lto = "thin"

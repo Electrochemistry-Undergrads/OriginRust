@@ -5,6 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::library;
 use crate::nlsf::FitFunction;
 use crate::report::FitError;
 
@@ -99,10 +100,18 @@ fn origin_sample(function: &FitFunction) -> Option<&'static (&'static str, &'sta
 }
 
 /// The X range a simulation of `function` starts from: Origin's for the functions it was measured on
-/// (Gauss -1 to 5, ExpDec1 -10 to 0, ...), otherwise Argos's 1 to 10 (valid for logarithmic spacing
+/// (Gauss -1 to 5, ExpDec1 -10 to 0, ...), one that shows the shape for the functions with a published
+/// sample curve ([`library::sample`]), otherwise Argos's 1 to 10 (valid for logarithmic spacing
 /// too); always [`ORIGIN_POINTS`] points.
 pub fn default_range(function: &FitFunction) -> (f64, f64, usize) {
-    origin_sample(function).map_or((1.0, 10.0, ORIGIN_POINTS), |&(_, _, from, to)| (from, to, ORIGIN_POINTS))
+    if let Some(&(_, _, from, to)) = origin_sample(function) {
+        return (from, to, ORIGIN_POINTS);
+    }
+    published_sample(function).map_or((1.0, 10.0, ORIGIN_POINTS), |s| (s.from, s.to, ORIGIN_POINTS))
+}
+
+fn published_sample(function: &FitFunction) -> Option<&'static library::Sample> {
+    library::sample(&function.name).filter(|s| s.params.len() == function.params.len())
 }
 
 /// Starting values that replace the default 1 where 1 makes the function degenerate (a division by
@@ -129,13 +138,17 @@ fn start_value(function: &FitFunction, param: &crate::nlsf::ParamSpec) -> f64 {
 }
 
 /// The parameter values a simulation starts from: the values of Origin's Simulate Curve window for
-/// the functions it was measured on (`ORIGIN_SAMPLES`, typed values, bounds not applied); otherwise
+/// the functions it was measured on (`ORIGIN_SAMPLES`, typed values, bounds not applied); those of the
+/// published sample curve for the functions of T780 ([`library::sample`]); otherwise
 /// the function's own initial value where it has one, otherwise 1 (what a fit starts from without a
 /// guess; a few functions that are degenerate at 1 have another value), moved into the bounds of the
 /// parameter if they exclude it. The values are in the order of `function.params`.
 pub fn initial_params(function: &FitFunction) -> Vec<f64> {
     if let Some((_, values, ..)) = origin_sample(function) {
         return values.to_vec();
+    }
+    if let Some(s) = published_sample(function) {
+        return s.params.clone();
     }
     function
         .params

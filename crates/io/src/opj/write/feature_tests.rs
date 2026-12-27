@@ -673,6 +673,20 @@ fn retained_font_row_heights_alone_have_a_legacy_opj_loss_warning() {
 }
 
 #[test]
+fn row_heights_alone_have_an_opj_loss_warning() {
+    use std::num::NonZeroU16;
+
+    let mut project = Project::new();
+    project.adopt_named_workbook(abcd("Book1"));
+    let told = |p: &Project| written(p).warnings.iter().filter(|w| w.contains("height of their own")).count();
+    assert_eq!(told(&project), 0);
+    let Window::Workbook(book) = &mut project.windows[0] else { unreachable!() };
+    book.sheets[0].row_sizes.set_runs(&[(1..2, NonZeroU16::new(40))]);
+    assert_eq!(told(&project), 1);
+    assert!(!written(&project).warnings.iter().any(|w| w.contains("retained font-grown")), "a sentence of its own");
+}
+
+#[test]
 fn masked_cells_are_written_in_origins_layout_and_read_back() {
     let mut p = Project::new();
     p.adopt_named_workbook(abcd("Book1"));
@@ -958,6 +972,18 @@ fn write_matrix_project_for_origin() {
 }
 
 #[test]
+fn actively_update_plots_off_is_named_in_the_warnings() {
+    let mut p = Project::new();
+    p.adopt_named_workbook(abcd("Book1"));
+    assert!(!written(&p).warnings.join(" | ").contains("Actively Update Plots"));
+    p.plots_wait = true;
+    let all = written(&p).warnings.join(" | ");
+    assert!(all.contains("Actively Update Plots is off"), "{all}");
+    // What Origin does with such a file is not measured: only its documented default is named.
+    assert!(all.contains("Origin's documented default") && !all.contains("so Origin updates"), "{all}");
+}
+
+#[test]
 fn a_notes_window_with_a_long_name_warns() {
     let mut p = Project::new();
     p.adopt_named_workbook(abcd("Book1"));
@@ -993,4 +1019,20 @@ fn folder_dates_read_back() {
     assert_eq!((q.root.created, q.root.modified), (p.root.created, p.root.modified));
     let dates = |p: &Project| (p.root.folders[2].created, p.root.folders[2].modified);
     assert_eq!(dates(&q), dates(&p));
+}
+
+/// T823: a picture on a layout page is not in an Origin project, and the warning says so.
+#[test]
+fn a_layout_page_with_a_picture_is_named_as_left_out() {
+    use argos_core::layout_page::{LayoutContent, LayoutPicture};
+    let mut p = Project::new();
+    p.adopt_named_workbook(abcd("Book1"));
+    let id = p.add_layout();
+    let warnings = |p: &Project| written(p).warnings.join(" | ");
+    assert!(warnings(&p).contains("layout page 'Layout1' is not written"), "{}", warnings(&p));
+    let picture = LayoutPicture { file: std::sync::Arc::new(vec![1]), width_px: 1, height_px: 1 };
+    for with in ["with its picture", "with its 2 pictures"] {
+        p.layout_mut(id).unwrap().add_at(LayoutContent::Image { picture: picture.clone() }, (0.0, 0.0, 0.1, 0.1));
+        assert!(warnings(&p).contains(&format!("layout page 'Layout1' {with} is not written")), "{}", warnings(&p));
+    }
 }

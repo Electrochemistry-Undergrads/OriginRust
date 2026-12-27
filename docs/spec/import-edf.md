@@ -41,4 +41,4 @@ The import's header facts are the patient, recording, start, data records, recor
 
 - `crates/io/src/edf.rs`: two signals as Origin read them, BDF and half-second records, EDF+ annotations left out,
   short files.
-- `crates/cli/tests/import_edf.rs`: `argos import` of a one-signal recording.
+- `crates/cli/tests/it/import_edf.rs`: `argos import` of a one-signal recording.

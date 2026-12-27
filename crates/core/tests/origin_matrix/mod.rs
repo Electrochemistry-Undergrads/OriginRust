@@ -1,12 +1,12 @@
 //! The matrix side of the Origin comparisons, shared by the test targets that include it by path
-//! (`crates/core/tests/origin_cases.rs` and `crates/plot/tests/origin_cases.rs`): the Origin command text of a case
+//! (`crates/core/tests/it/origin_cases.rs` and `crates/plot/tests/it/origin_cases.rs`): the Origin command text of a case
 //! (`w2m xy:=xcol ...`, `mshrink cols:=2 rows:=2`) is read here, so one string drives both Origin and Argos.
 //! The including test declares `mod origin_common;` (the shared comparison) next to `mod origin_matrix;`.
 #![allow(dead_code)]
 
 use std::collections::BTreeMap;
 
-use crate::origin_common::*;
+use super::origin_common::*;
 use argos_core::ColumnId;
 use argos_core::column::{Column, ColumnData, Designation};
 use argos_core::matrix::{FlipDirection, MatrixSheet, Rotation};

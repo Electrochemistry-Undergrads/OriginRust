@@ -38,4 +38,4 @@ The import's header facts are the preamble's items.
 
 - `crates/io/src/isf.rs`: a 16-bit big-endian waveform with Origin's layout, short keys, bytes, little-endian,
   unsigned, floats and ASCII curves, short curves and refused files.
-- `crates/cli/tests/import_isf.rs`: `argos import` of a three-point waveform.
+- `crates/cli/tests/it/import_isf.rs`: `argos import` of a three-point waveform.

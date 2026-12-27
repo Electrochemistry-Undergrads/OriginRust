@@ -78,7 +78,7 @@ impl TernaryMap {
 pub fn normalise(x: f64, y: f64, z: f64) -> Option<(f64, f64)> {
     let sum = x + y + z;
     (x.is_finite() && y.is_finite() && z.is_finite() && x >= 0.0 && y >= 0.0 && z >= 0.0 && sum > 0.0)
-        .then(|| (x / sum, y / sum))
+        .then_some((x / sum, y / sum))
 }
 
 /// Rewrites the columns of a plot of a ternary layer: `x` and `y` become the normalised fractions

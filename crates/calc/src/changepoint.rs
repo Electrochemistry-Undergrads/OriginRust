@@ -12,7 +12,7 @@
 //! - Mean and variance: both change; the same cost with `s2` about the segment's own mean.
 //!
 //! The answer equals that of exact optimal partitioning (checked against an O(n^2) dynamic programme in
-//! `crates/calc/tests/changepoint_exact.rs`, made by `tools/changepoint-ref.py`).
+//! `crates/calc/tests/it/changepoint_exact.rs`, made by `tools/changepoint-ref.py`).
 
 /// What may change between segments.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

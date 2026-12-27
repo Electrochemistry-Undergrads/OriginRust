@@ -1,0 +1,904 @@
+diff --git a/crates/core/examples/bench_expr.rs b/crates/core/examples/bench_expr.rs
+new file mode 100644
+index 0000000..367155d
+--- /dev/null
++++ b/crates/core/examples/bench_expr.rs
+@@ -0,0 +1,56 @@
++use argos_core::{ColumnData, Designation, Document, Project, column::RecalcMode};
++use argos_expr::{Expr, SimpleHost};
++use std::{hint::black_box, time::Instant};
++fn med(name: &str, reps: usize, digest: u64, mut f: impl FnMut()) {
++    f();
++    let mut t: Vec<f64> = (0..reps).map(|_| { let s = Instant::now(); f(); s.elapsed().as_secs_f64() * 1e6 }).collect();
++    t.sort_by(f64::total_cmp);
++    println!("{name:<44} median {:>10.2} us  min {:>10.2} us  n {reps}  bits {digest:016x}", t[reps / 2], t[0]);
++}
++fn hash(v: &[f64]) -> u64 { v.iter().fold(0xcbf29ce484222325, |h, x| (h ^ x.to_bits()).wrapping_mul(0x100000001b3)) }
++fn wave(rows: usize, c: usize) -> Vec<f64> {
++    (0..rows).map(|i| { let x = i as f64 / rows as f64 * 40.0; (x * (1.0 + c as f64 * 0.1)).sin() + 0.001 * ((i * 7919 + c * 104_729) % 1000) as f64 }).collect()
++}
++fn main() {
++    let rows = 50_000;
++    let book = |rows: usize, n: usize| {
++        let mut p = Project::new();
++        let id = p.add_workbook("Data");
++        let c: Vec<_> = (0..n).map(|c| p.add_column(id, 0, if c == 0 { Designation::X } else { Designation::Y },
++            ColumnData::numeric(if c == 0 { (0..rows).map(|i| i as f64 * 0.01).collect() } else { wave(rows, c) })).unwrap()).collect();
++        (p, c)
++    };
++    for (name, f) in [("chain sin(col)*2+col(A)", "sin(col({}))*2+col(A)"), ("chain col*2+col(A)", "col({})*2+col(A)")] {
++        let (mut p, c) = book(rows, 12);
++        for i in 2..12 {
++            let from = argos_core::column::default_short_name(i - 1);
++            p.set_column_values_with(c[i], &f.replace("{}", &from), None, RecalcMode::Auto).unwrap();
++        }
++        let d = hash(p.numeric(c[11]).unwrap());
++        let mut doc = Document::new(p);
++        let mut v = 0.0;
++        med(&format!("edit {name} 10x50k"), 100, d, || {
++            v += 1.0;
++            doc.apply("Edit cell", |p| if let ColumnData::Numeric(d) = &mut p.column_mut(c[1]).unwrap().data { std::sync::Arc::make_mut(d)[1] = v; });
++        });
++    }
++    {
++        let (mut p, c) = book(rows, 3);
++        p.column_mut(c[1]).unwrap().mask.extend([5, 700, 40_000]);
++        p.set_column_values(c[2], "col(A)+col(B)*2", None).unwrap();
++        let d = hash(p.numeric(c[2]).unwrap());
++        med("masked column col(A)+col(B)*2 50k", 40, d, || p.set_column_values(c[2], "col(A)+col(B)*2", None).unwrap());
++        med("cell formula mean(col(A)[1:3])*2, sheet 50k", 40, 0, || { black_box(p.evaluate_in_sheet(c[2], "mean(col(A)[1:3])*2").unwrap()); });
++    }
++    for n in [5usize, 50, 1000, 50_000, 1_000_000] {
++        let (mut a, b) = (wave(n, 1), wave(n, 2));
++        for i in (0..n).step_by(97) { a[i] = f64::NAN; }
++        let h = SimpleHost::new().short("A", &a).short("B", &b);
++        for f in ["col(A)*2+col(B)", "sin(col(A))*2+col(B)", "col(A)>0?col(A)^2:-col(B)", "exp(-col(A)^2/2)/sqrt(2*3.14159)",
++            "(col(A)+col(B))/(col(A)-col(B))*(i-1)+3", "mean(col(A)[i-5:i+5])", "col(A)+rnd()*0.1", "col(A)[i+1]-col(A)", "sum(col(A))"] {
++            let e = Expr::parse(f).unwrap();
++            let d = hash(&e.eval_rows_seeded(&h, n, 1).unwrap());
++            med(&format!("{n:>7} {f}"), if n <= 1000 { 2000 } else if n < 1_000_000 { 60 } else { 9 }, d, || { black_box(e.eval_rows_seeded(&h, n, 1).unwrap()); });
++        }
++    }
++}
+diff --git a/crates/core/src/formula.rs b/crates/core/src/formula.rs
+index 549b6e8..e9db3af 100644
+--- a/crates/core/src/formula.rs
++++ b/crates/core/src/formula.rs
+@@ -9,6 +9,7 @@ use crate::ids::ColumnId;
+ use crate::project::Project;
+ use crate::worksheet::{Workbook, Worksheet};
+ use argos_expr::{CellReads, ColumnLabel, ColumnRef, Expr, ExprError, Host, Value, WorksheetRef};
++use std::borrow::Cow;
+ use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+ use std::ops::Range;
+ 
+@@ -260,6 +261,14 @@ impl Host for SheetHost<'_> {
+         c.numeric()
+     }
+ 
++    fn column_values(&self, col: &ColumnRef) -> Option<Vec<f64>> {
++        let c = self.find(col)?;
++        let mut values = c.numeric_unmasked().map(Cow::into_owned).unwrap_or_default();
++        // Texts have no number: a text column, and the rows of a Text & Numeric column past its last number.
++        values.resize(c.len(), f64::NAN);
++        Some(values)
++    }
++
+     fn column_len(&self, col: &ColumnRef) -> usize {
+         self.find(col).map_or(0, Column::len)
+     }
+@@ -673,9 +682,8 @@ impl Project {
+     pub fn evaluate_in_sheet(&self, column: ColumnId, src: &str) -> Result<Value, FormulaError> {
+         let expr = Expr::parse(src)?;
+         let host = SheetHost::at(self, column).ok_or(FormulaError::NoSuchColumn(column))?;
+-        // Ranges are read as far as the sheet goes; the first row's value is the cell's.
+-        let rows = host.sheet.row_count().max(1);
+-        let values = expr.eval_values(&host, rows)?;
++        // The first row's value is the cell's. Ranges are read as far as their columns go, whatever is asked here.
++        let values = expr.eval_values(&host, 1)?;
+         Ok(values.into_iter().next().unwrap_or(Value::Num(f64::NAN)))
+     }
+ 
+@@ -1063,6 +1071,49 @@ mod tests {
+         assert_eq!(shown(e, &p), [Some(10.0), Some(80.0), None, Some(640.0), None, Some(2160.0)]);
+     }
+ 
++    #[test]
++    fn long_columns_without_a_slice_give_the_values_of_their_cells() {
++        // Masked, text and Text & Numeric columns are copied once for a long fill; every row must read as `cell`.
++        let mut p = Project::new();
++        let book = p.add_workbook("");
++        let rows = 3000;
++        let numbers: Vec<f64> = (0..rows).map(|i| if i % 11 == 0 { f64::NAN } else { i as f64 * 0.5 }).collect();
++        let texts = BTreeMap::from([(22, "x".to_string()), (rows + 40, "end".to_string())]);
++        let data = [
++            ColumnData::numeric(numbers.clone()),
++            ColumnData::mixed(numbers, texts),
++            ColumnData::text((0..rows).map(|i| i.to_string()).collect()),
++        ];
++        for data in data {
++            let a = p.add_column(book, 0, Designation::Y, data).unwrap();
++            p.column_mut(a).unwrap().mask.extend([0, 5, 1024, rows - 1, rows + 9]);
++            let c = p.add_column(book, 0, Designation::Y, ColumnData::numeric(Vec::new())).unwrap();
++            let name = p.column(a).unwrap().short_name.clone();
++            let formula = format!("col({name})*2 + 1 + 0*count(col({name})[1:i])");
++            p.set_column_values(c, &formula, None).unwrap();
++            let host = SheetHost::at(&p, c).unwrap();
++            let r = ColumnRef::Short(name.clone());
++            let want: Vec<u64> = (0..host.sheet.row_count())
++                .map(|i| host.cell(&r, i).unwrap_or(f64::NAN) * 2.0 + 1.0)
++                .map(|v| if v.is_nan() { u64::MAX } else { v.to_bits() })
++                .collect();
++            let got: Vec<u64> =
++                p.numeric(c).unwrap().iter().map(|v| if v.is_nan() { u64::MAX } else { v.to_bits() }).collect();
++            assert_eq!(got, want, "{name}");
++            let filled = |f: &str, p: &mut Project| {
++                p.set_column_values(c, f, Some(0..100)).unwrap();
++                p.numeric(c).unwrap()[99]
++            };
++            let len = p.column(a).unwrap().len() as f64;
++            let last = (0..len as usize)
++                .rev()
++                .find(|i| SheetHost::at(&p, c).unwrap().cell(&r, *i).is_some_and(|v| !v.is_nan()));
++            let counted = filled(&format!("count(col({name})[1:i*1000])"), &mut p);
++            assert_eq!(counted, last.map_or(0.0, |i| i as f64 + 1.0), "{name}");
++            p.column_mut(c).unwrap().data = ColumnData::numeric(Vec::new());
++        }
++    }
++
+     #[test]
+     fn whole_column_functions_on_a_masked_cell_as_origin() {
+         // T628, measured in Origin 2016 on 2026-12-02 (re-workspace/scratch/t628/m2): A = 1, 4, 9, 16, 25, 36
+diff --git a/crates/expr/src/eval.rs b/crates/expr/src/eval.rs
+index 05cfa3b..ccd8146 100644
+--- a/crates/expr/src/eval.rs
++++ b/crates/expr/src/eval.rs
+@@ -4,14 +4,18 @@
+ //! become constants, column references are resolved to a slice when the host can hand one out,
+ //! and constant sub-expressions are folded. The compiled tree is then run once per row without
+ //! any heap allocation (except for statistics over a moving row range on a host that cannot
+-//! lend column slices).
++//! lend column slices), or for a whole column in blocks of rows (see [`block`]).
++
++mod block;
+ 
+ use crate::ast::{ColumnLabel, ColumnRef, Expr, Kind, Node, UnOp};
+ use crate::error::ExprError;
+ use crate::funcs::{self, Agg, BinOp, F1, F2, FnN, Func, NA, VecFn, apply_bin, max2, min2, truthy};
+ use crate::parser::reads_whole_column;
+ use crate::text::{self, StrFn, Value};
++use std::borrow::Cow;
+ use std::cell::{Cell, OnceCell};
++use std::ops::Range;
+ 
+ /// Where an expression gets the values of variables and worksheet cells.
+ ///
+@@ -54,6 +58,14 @@ pub trait Host {
+         None
+     }
+ 
++    /// The values that [`cell`](Host::cell) gives for every row of the column (up to
++    /// [`column_len`](Host::column_len), missing cells as NaN), made in one go for a column that has no
++    /// [`column_data`](Host::column_data), such as one with masked cells. A formula over many rows asks once
++    /// instead of looking the column up in every row. The default, `None`, has `cell` called per value.
++    fn column_values(&self, _col: &ColumnRef) -> Option<Vec<f64>> {
++        None
++    }
++
+     /// Number of rows in the column. The default uses [`column_data`](Host::column_data) or
+     /// counts rows until [`cell`](Host::cell) returns `None`.
+     fn column_len(&self, col: &ColumnRef) -> usize {
+@@ -305,6 +317,11 @@ impl Col<'_> {
+         n
+     }
+ 
++    /// Where the rows of a statistic end.
++    fn rows_for(&self, kind: Agg, host: &dyn Host) -> usize {
++        if kind == Agg::Rows { self.used_len(host) } else { self.len(host) }
++    }
++
+     fn len(&self, host: &dyn Host) -> usize {
+         match self {
+             Col::Slice(s) => s.len(),
+@@ -431,8 +448,8 @@ impl Expr {
+     }
+ 
+     /// Evaluates the expression for rows `0..n` (the column-formula case) and returns the
+-    /// values in row order. The expression is compiled once; the loop does no parsing and no
+-    /// per-row allocation.
++    /// values in row order. The expression is compiled once and evaluated in blocks of rows, on
++    /// several threads when there is enough to do.
+     pub fn eval_rows(&self, host: &dyn Host, n: usize) -> Result<Vec<f64>, ExprError> {
+         self.eval_rows_seeded(host, n, funcs::system_seed())
+     }
+@@ -446,7 +463,7 @@ impl Expr {
+             return Ok(values.iter().map(Value::number).collect());
+         }
+         let c = self.compile_seeded(host, seed)?;
+-        Ok((0..n).map(|r| c.eval_row(r)).collect())
++        Ok(block::rows(host, &c.root, n))
+     }
+ 
+     /// Evaluates the expression for rows `0..n` like [`eval_rows`](Expr::eval_rows), but a row
+@@ -553,8 +570,7 @@ fn build_column_arg<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node) -> Resu
+         _ => match whole_column_rows(host, n) {
+             Some(rows) => {
+                 let c = build(host, seeds, n)?;
+-                let values = (0..rows).map(|row| ev(host, &c, row)).collect();
+-                Ok((Col::Owned(values), None))
++                Ok((Col::Owned(block::rows(host, &c, rows)), None))
+             }
+             None => Err(ExprError::at(
+                 n.pos(),
+@@ -786,6 +802,25 @@ fn ev(host: &dyn Host, c: &C<'_>, row: usize) -> f64 {
+     }
+ }
+ 
++/// The 0-based row that a subscript names; `None` when it is missing or no row.
++#[inline]
++fn cell_row(subscript: f64) -> Option<usize> {
++    let r = subscript.round();
++    (1.0..=4.0e15).contains(&r).then(|| r as usize - 1)
++}
++
++/// The rows of a column of `len` rows that a statistic over `[from:to]` (1-based) reads, 0-based; `None` when a bound
++/// is missing.
++#[inline]
++fn agg_rows(from: f64, to: f64, len: usize) -> Option<Range<usize>> {
++    if from.is_nan() || to.is_nan() {
++        return None;
++    }
++    let lo = from.round().clamp(1.0, 4.0e15) as usize;
++    let hi = to.round().clamp(0.0, len as f64) as usize;
++    Some(if lo > hi { 0..0 } else { lo - 1..hi })
++}
++
+ fn ev_inner(host: &dyn Host, c: &C<'_>, row: usize) -> f64 {
+     match c {
+         C::Num(v) => *v,
+@@ -793,17 +828,7 @@ fn ev_inner(host: &dyn Host, c: &C<'_>, row: usize) -> f64 {
+         C::Row => (row + 1) as f64,
+         C::Col(col) => col.get(host, row),
+         C::Once(a) => ev(host, a, 0),
+-        C::Index(col, idx) => {
+-            let v = ev(host, idx, row);
+-            if v.is_nan() {
+-                return NA;
+-            }
+-            let r = v.round();
+-            if !(1.0..=4.0e15).contains(&r) {
+-                return NA;
+-            }
+-            col.get(host, r as usize - 1)
+-        }
++        C::Index(col, idx) => cell_row(ev(host, idx, row)).map_or(NA, |row| col.get(host, row)),
+         C::Unary(op, a) => {
+             let v = ev(host, a, row);
+             match op {
+@@ -866,33 +891,24 @@ fn ev_inner(host: &dyn Host, c: &C<'_>, row: usize) -> f64 {
+         C::AggBlock { kind, cols, first, last } => {
+             let mut all = Vec::new();
+             for col in cols {
+-                let len = if *kind == Agg::Rows { col.used_len(host) } else { col.len(host) };
+-                all.extend(col.rows(host, *first, (*last).min(len)));
++                all.extend(col.rows(host, *first, (*last).min(col.rows_for(*kind, host))));
+             }
+             funcs::aggregate(*kind, &all)
+         }
+         C::Agg { kind, col, range } => {
+-            let len = if *kind == Agg::Rows { col.used_len(host) } else { col.len(host) };
+-            let (lo, hi) = match range {
+-                None => (1, len),
+-                Some((a, b)) => {
+-                    let (a, b) = (ev(host, a, row), ev(host, b, row));
+-                    if a.is_nan() || b.is_nan() {
+-                        return NA;
+-                    }
+-                    let a = a.round().clamp(1.0, 4.0e15) as usize;
+-                    let b = b.round().clamp(0.0, len as f64) as usize;
+-                    (a, b)
+-                }
++            let len = col.rows_for(*kind, host);
++            let rows = match range {
++                None => 0..len,
++                Some((a, b)) => match agg_rows(ev(host, a, row), ev(host, b, row), len) {
++                    Some(rows) => rows,
++                    None => return NA,
++                },
+             };
+-            if lo > hi {
+-                return funcs::aggregate(*kind, &[]);
+-            }
+             match col {
+-                Col::Slice(s) => funcs::aggregate(*kind, &s[lo - 1..hi]),
+-                Col::Owned(v) => funcs::aggregate(*kind, &v[lo - 1..hi]),
++                Col::Slice(s) => funcs::aggregate(*kind, &s[rows]),
++                Col::Owned(v) => funcs::aggregate(*kind, &v[rows]),
+                 Col::Cell(r) => {
+-                    let v: Vec<f64> = (lo - 1..hi).map(|k| host.cell(r, k).unwrap_or(NA)).collect();
++                    let v: Vec<f64> = rows.map(|k| host.cell(r, k).unwrap_or(NA)).collect();
+                     funcs::aggregate(*kind, &v)
+                 }
+             }
+@@ -1015,10 +1031,21 @@ fn date_argument<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node) -> Result<
+ 
+ /// The value of `sum` or `diff` (`c` is a `C::Vector`) in `row`; `None` past the last one.
+ fn vector_value(host: &dyn Host, c: &C<'_>, row: usize) -> Option<f64> {
+-    let C::Vector { kind, col, range, arg, cache } = c else { return None };
++    vector_values(host, c, row).get(row).copied()
++}
++
++/// Whether the result of a column function (`c` is a `C::Vector`) is the same in every row.
++fn vector_is_fixed(c: &C<'_>) -> bool {
++    let C::Vector { range, arg, .. } = c else { return false };
++    range.as_ref().is_none_or(|(a, b)| matches!((&**a, &**b), (C::Num(_), C::Num(_))))
++        && arg.as_ref().is_none_or(|a| matches!(**a, C::Num(_)))
++}
++
++/// All values of `sum` or `diff` (`c` is a `C::Vector`) as `row` sees them; borrowed when they are the same in
++/// every row.
++fn vector_values<'c>(host: &dyn Host, c: &'c C<'_>, row: usize) -> Cow<'c, [f64]> {
++    let C::Vector { kind, col, range, arg, cache } = c else { return Cow::Borrowed(&[]) };
+     let nv = arg.as_ref().map_or(0.0, |a| ev(host, a, row));
+-    let fixed = range.as_ref().is_none_or(|(a, b)| matches!((&**a, &**b), (C::Num(_), C::Num(_))))
+-        && arg.as_ref().is_none_or(|a| matches!(**a, C::Num(_)));
+     let compute = || {
+         let len = col.len(host);
+         let (lo, hi) = match range {
+@@ -1034,11 +1061,15 @@ fn vector_value(host: &dyn Host, c: &C<'_>, row: usize) -> Option<f64> {
+         funcs::vec_fn(*kind, &col.rows(host, lo, hi), nv)
+     };
+     // `diff` has one value less than the rows it reads.
+-    let value = |v: &[f64]| {
+-        let end = if *kind == VecFn::Diff { v.len().saturating_sub(1) } else { v.len() };
+-        v.get(..end).and_then(|v| v.get(row)).copied()
+-    };
+-    if fixed { value(cache.get_or_init(compute)) } else { value(&compute()) }
++    let end = |v: &[f64]| if *kind == VecFn::Diff { v.len().saturating_sub(1) } else { v.len() };
++    if vector_is_fixed(c) {
++        let v = cache.get_or_init(compute);
++        Cow::Borrowed(&v[..end(v)])
++    } else {
++        let mut v = compute();
++        v.truncate(end(&v));
++        Cow::Owned(v)
++    }
+ }
+ 
+ // ---------------------------------------------------------------------------------------------
+diff --git a/crates/expr/src/eval/block.rs b/crates/expr/src/eval/block.rs
+new file mode 100644
+index 0000000..e088882
+--- /dev/null
++++ b/crates/expr/src/eval/block.rs
+@@ -0,0 +1,337 @@
++//! Column formulas in blocks: every node of the compiled tree works on many rows at a time, so the walk through the
++//! tree is paid once per block and not once per row. Long columns are shared between threads.
++//!
++//! Each value is made by the same functions as in [`ev`], which stays the reference (see the tests).
++
++use super::{C, Col, agg_rows, cell_row, ev, grow_stack, vector_is_fixed, vector_values};
++use crate::ast::UnOp;
++use crate::funcs::{self, Agg, BinOp, F1, F2, FnN, NA, apply_bin, max2, min2, truthy};
++use std::borrow::Cow;
++use std::cell::Cell;
++use std::sync::OnceLock;
++
++#[cfg(test)]
++mod tests;
++
++/// Rows per block. The buffers of a formula of ordinary size then stay in the first-level cache.
++const BLOCK: usize = 1024;
++
++/// Below this many rows the preparation costs more than it saves.
++const FEW: usize = 64;
++
++/// The work (rows times [`Planner::weight`]) that is worth a thread of its own.
++const WORK_PER_THREAD: usize = 400_000;
++
++/// Weights: a simple operator on one row is 1 (under half a nanosecond).
++const CALL: usize = 20;
++const STATISTIC: usize = 100;
++
++/// The values of `c` for the rows `0..n`: the same as calling [`ev`] for each row in turn.
++pub(super) fn rows(host: &dyn super::Host, c: &C<'_>, n: usize) -> Vec<f64> {
++    let planner = Planner { host, n, weight: Cell::new(1) };
++    if n < FEW {
++        return planner.row_by_row(c);
++    }
++    let Some(p) = planner.try_plan(c, true) else {
++        return planner.row_by_row(c);
++    };
++    let mut out = vec![0.0; n];
++    let threads = (n.saturating_mul(planner.weight.get()) / WORK_PER_THREAD).clamp(1, cores());
++    let share = n.div_ceil(threads).next_multiple_of(BLOCK);
++    std::thread::scope(|scope| {
++        let mut parts = out.chunks_mut(share).enumerate();
++        let first = parts.next();
++        for (k, part) in parts {
++            let p = &p;
++            scope.spawn(move || fill(p, k * share, part));
++        }
++        if let Some((_, part)) = first {
++            fill(&p, 0, part);
++        }
++    });
++    out
++}
++
++/// The number of threads to use at most. Asking the system reads files on Linux, so it is asked once.
++fn cores() -> usize {
++    static CORES: OnceLock<usize> = OnceLock::new();
++    *CORES.get_or_init(|| std::thread::available_parallelism().map_or(1, std::num::NonZero::get).min(8))
++}
++
++/// A tree that needs neither the host nor any state, so that any thread can work on any block of it.
++enum P<'a> {
++    Num(f64),
++    Row,
++    Col(Cow<'a, [f64]>),
++    Index(Cow<'a, [f64]>, Box<P<'a>>),
++    Unary(UnOp, Box<P<'a>>),
++    Bin(BinOp, Box<P<'a>>, Box<P<'a>>),
++    Cond(Box<P<'a>>, Box<P<'a>>, Box<P<'a>>),
++    U(F1, Box<P<'a>>),
++    B(F2, Box<P<'a>>, Box<P<'a>>),
++    MinMax(bool, Vec<P<'a>>),
++    N(FnN, Vec<P<'a>>),
++    /// A statistic over the rows from the first to the second number of the data; `len` is where its rows end.
++    Agg {
++        kind: Agg,
++        data: Cow<'a, [f64]>,
++        len: usize,
++        from: Box<P<'a>>,
++        to: Box<P<'a>>,
++    },
++}
++
++struct Planner<'a> {
++    host: &'a dyn super::Host,
++    n: usize,
++    weight: Cell<usize>,
++}
++
++impl<'a> Planner<'a> {
++    fn row_by_row(&self, c: &C<'_>) -> Vec<f64> {
++        (0..self.n).map(|row| ev(self.host, c, row)).collect()
++    }
++
++    /// `every_row`: the node is evaluated in every row, once and in order. A node that cannot be planned (random
++    /// numbers, `lookup`, ...) is then evaluated here, row by row, and becomes a column. In a branch of `?:` it may
++    /// not be: there a random number is drawn only in the rows that take the branch, and the answer is `None`.
++    fn plan(&self, c: &'a C<'_>, every_row: bool) -> Option<P<'a>> {
++        match grow_stack(|| self.try_plan(c, every_row)) {
++            None if every_row => Some(P::Col(Cow::Owned(self.row_by_row(c)))),
++            p => p,
++        }
++    }
++
++    /// The plan of `c`, or `None` when it needs [`ev`]. Nothing may have been drawn when it returns `None`, so what
++    /// can fail comes before the children that are planned for every row.
++    fn try_plan(&self, c: &'a C<'_>, every_row: bool) -> Option<P<'a>> {
++        let sub = |c: &'a C<'_>| self.plan(c, every_row).map(Box::new);
++        let list = |args: &'a [C<'_>]| args.iter().map(|a| self.plan(a, every_row)).collect::<Option<Vec<_>>>();
++        let (p, weight) = match c {
++            C::Num(v) => (P::Num(*v), 0),
++            C::Row => (P::Row, 1),
++            C::Col(col) => (P::Col(self.data(col)?), 1),
++            C::Once(a) => (P::Num(at_first_row(&self.plan(a, false)?)), 0),
++            C::Index(col, idx) => (P::Index(self.data(col)?, sub(idx)?), 4),
++            C::Unary(op, a) => (P::Unary(*op, sub(a)?), 1),
++            C::Bin(op, a, b) => {
++                (P::Bin(*op, sub(a)?, sub(b)?), if matches!(op, BinOp::Pow | BinOp::Rem) { CALL } else { 1 })
++            }
++            C::Cond(t, a, b) => {
++                let (a, b) = (self.plan(a, false)?, self.plan(b, false)?);
++                (P::Cond(sub(t)?, Box::new(a), Box::new(b)), 4)
++            }
++            C::U(f, a) => (P::U(*f, sub(a)?), CALL),
++            C::B(f, a, b) => (P::B(*f, sub(a)?, sub(b)?), CALL),
++            C::MinMax(max, args) => (P::MinMax(*max, list(args)?), args.len()),
++            C::N(f, args) => (P::N(*f, list(args)?), CALL),
++            C::Agg { kind, col, range: Some((from, to)) } => {
++                let data = self.data(col)?;
++                let len = col.rows_for(*kind, self.host);
++                (P::Agg { kind: *kind, data, len, from: sub(from)?, to: sub(to)? }, STATISTIC)
++            }
++            C::Vector { .. } if vector_is_fixed(c) => match vector_values(self.host, c, 0) {
++                Cow::Borrowed(v) => (P::Col(Cow::Borrowed(v)), 1),
++                Cow::Owned(_) => return None,
++            },
++            _ => return None,
++        };
++        self.weight.set(self.weight.get().saturating_add(weight));
++        Some(if p.is_constant() { P::Num(at_first_row(&p)) } else { p })
++    }
++
++    fn data(&self, col: &'a Col<'_>) -> Option<Cow<'a, [f64]>> {
++        match col {
++            Col::Slice(s) => Some(Cow::Borrowed(*s)),
++            Col::Owned(v) => Some(Cow::Borrowed(v)),
++            Col::Cell(r) => self.host.column_values(r).map(Cow::Owned),
++        }
++    }
++}
++
++impl P<'_> {
++    /// Whether the value is the same in every row, seen from the direct children (they are folded already).
++    fn is_constant(&self) -> bool {
++        let num = |p: &P<'_>| matches!(p, P::Num(_));
++        match self {
++            P::Num(_) | P::Row | P::Col(_) => false,
++            P::Index(_, a) | P::Unary(_, a) | P::U(_, a) => num(a),
++            P::Bin(_, a, b) | P::B(_, a, b) | P::Agg { from: a, to: b, .. } => num(a) && num(b),
++            P::Cond(a, b, c) => num(a) && num(b) && num(c),
++            P::MinMax(_, args) | P::N(_, args) => args.iter().all(num),
++        }
++    }
++}
++
++fn at_first_row(p: &P<'_>) -> f64 {
++    let mut out = [0.0];
++    Scratch::default().eval(p, Rows::From(0), &mut out);
++    out[0]
++}
++
++/// The values of the rows from `start` on.
++fn fill(p: &P<'_>, start: usize, out: &mut [f64]) {
++    let mut scratch = Scratch::default();
++    for (k, block) in out.chunks_mut(BLOCK).enumerate() {
++        scratch.eval(p, Rows::From(start + k * BLOCK), block);
++    }
++}
++
++/// The rows of a block; how many is the length of the output.
++#[derive(Clone, Copy)]
++enum Rows<'r> {
++    From(usize),
++    /// The rows that take one branch of a `?:`.
++    Listed(&'r [usize]),
++}
++
++impl Rows<'_> {
++    fn at(self, k: usize) -> usize {
++        match self {
++            Rows::From(start) => start + k,
++            Rows::Listed(rows) => rows[k],
++        }
++    }
++}
++
++/// Buffers of [`BLOCK`] values that are free to use again.
++#[derive(Default)]
++struct Scratch(Vec<Vec<f64>>);
++
++impl Scratch {
++    /// Runs `f` on the values of `p`, which are in `p` itself when it is a column.
++    fn with(&mut self, p: &P<'_>, rows: Rows<'_>, len: usize, f: impl FnOnce(&mut Self, &[f64])) {
++        if let (P::Col(d), Rows::From(start)) = (p, rows)
++            && let Some(values) = d.get(start..start + len)
++        {
++            return f(self, values);
++        }
++        let mut buffer = self.0.pop().unwrap_or_else(|| vec![0.0; BLOCK]);
++        self.eval(p, rows, &mut buffer[..len]);
++        f(self, &buffer[..len]);
++        self.0.push(buffer);
++    }
++
++    fn eval(&mut self, p: &P<'_>, rows: Rows<'_>, out: &mut [f64]) {
++        match p {
++            P::Num(v) => out.fill(*v),
++            P::Row => {
++                for (k, x) in out.iter_mut().enumerate() {
++                    *x = (rows.at(k) + 1) as f64;
++                }
++            }
++            P::Col(d) => match rows {
++                Rows::From(start) => {
++                    let d = d.get(start..).unwrap_or_default();
++                    let have = d.len().min(out.len());
++                    out[..have].copy_from_slice(&d[..have]);
++                    out[have..].fill(NA);
++                }
++                Rows::Listed(rows) => {
++                    for (x, row) in out.iter_mut().zip(rows) {
++                        *x = d.get(*row).copied().unwrap_or(NA);
++                    }
++                }
++            },
++            _ => grow_stack(|| self.eval_inner(p, rows, out)),
++        }
++    }
++
++    fn eval_inner(&mut self, p: &P<'_>, rows: Rows<'_>, out: &mut [f64]) {
++        let len = out.len();
++        match p {
++            P::Num(_) | P::Row | P::Col(_) => self.eval(p, rows, out),
++            P::Index(d, idx) => {
++                self.eval(idx, rows, out);
++                for x in out {
++                    *x = cell_row(*x).and_then(|row| d.get(row)).copied().unwrap_or(NA);
++                }
++            }
++            P::Unary(op, a) => {
++                self.eval(a, rows, out);
++                match op {
++                    UnOp::Neg => out.iter_mut().for_each(|x| *x = -*x),
++                    UnOp::Plus => {}
++                    UnOp::Not => out.iter_mut().for_each(|x| *x = f64::from(!truthy(*x))),
++                }
++            }
++            P::Bin(op, a, b) => {
++                self.eval(a, rows, out);
++                self.with(b, rows, len, |_, b| apply_block(*op, out, b));
++            }
++            P::Cond(test, a, b) => self.with(test, rows, len, |scratch, test| {
++                let yes = test.iter().filter(|t| truthy(**t)).count();
++                if yes == len || yes == 0 {
++                    return scratch.eval(if yes == 0 { b } else { a }, rows, out);
++                }
++                // A branch may be expensive, so it is evaluated only for the rows that take it.
++                for (branch, taken) in [(a, true), (b, false)] {
++                    let places: Vec<usize> = (0..len).filter(|k| truthy(test[*k]) == taken).collect();
++                    let listed: Vec<usize> = places.iter().map(|k| rows.at(*k)).collect();
++                    scratch.with(branch, Rows::Listed(&listed), listed.len(), |_, values| {
++                        for (k, v) in places.iter().zip(values) {
++                            out[*k] = *v;
++                        }
++                    });
++                }
++            }),
++            P::U(f, a) => {
++                self.eval(a, rows, out);
++                for x in out {
++                    *x = funcs::finite(f(*x));
++                }
++            }
++            P::B(f, a, b) => {
++                self.eval(a, rows, out);
++                self.with(b, rows, len, |_, b| zip(out, b, |x, y| funcs::finite(f(x, y))));
++            }
++            P::MinMax(max, args) => {
++                let Some((first, rest)) = args.split_first() else { return out.fill(NA) };
++                self.eval(first, rows, out);
++                for a in rest {
++                    self.with(a, rows, len, |_, a| if *max { zip(out, a, max2) } else { zip(out, a, min2) });
++                }
++            }
++            P::N(f, args) => {
++                // As in `ev`, no function takes more than four numbers.
++                let args = &args[..args.len().min(4)];
++                let mut values = vec![[0.0; 4]; len];
++                for (j, a) in args.iter().enumerate() {
++                    self.eval(a, rows, out);
++                    values.iter_mut().zip(&*out).for_each(|(v, x)| v[j] = *x);
++                }
++                for (x, v) in out.iter_mut().zip(&values) {
++                    *x = funcs::finite(f(&v[..args.len()]));
++                }
++            }
++            P::Agg { kind, data, len: end, from, to } => {
++                self.eval(from, rows, out);
++                self.with(to, rows, len, |_, to| {
++                    zip(out, to, |from, to| match agg_rows(from, to, *end) {
++                        Some(rows) => funcs::aggregate(*kind, &data[rows]),
++                        None => NA,
++                    });
++                });
++            }
++        }
++    }
++}
++
++#[inline(always)]
++fn zip(out: &mut [f64], b: &[f64], f: impl Fn(f64, f64) -> f64) {
++    for (x, y) in out.iter_mut().zip(b) {
++        *x = f(*x, *y);
++    }
++}
++
++/// One loop per operator, so that the compiler can use vector instructions for each.
++fn apply_block(op: BinOp, out: &mut [f64], b: &[f64]) {
++    macro_rules! each {
++        ($($name:ident)*) => {
++            match op {
++                $(BinOp::$name => zip(out, b, |x, y| apply_bin(BinOp::$name, x, y)),)*
++            }
++        };
++    }
++    each!(Add Sub Mul Div Rem Pow Lt Le Gt Ge Eq Ne And Or);
++}
+diff --git a/crates/expr/src/eval/block/tests.rs b/crates/expr/src/eval/block/tests.rs
+new file mode 100644
+index 0000000..fbba339
+--- /dev/null
++++ b/crates/expr/src/eval/block/tests.rs
+@@ -0,0 +1,187 @@
++//! The block evaluator against the row-by-row one, on many made-up formulas.
++
++use super::{BLOCK, FEW};
++use crate::{ColumnRef, Expr, Host, SimpleHost};
++
++/// Two columns lent as slices (`A`, `B`), one copied in one go (`C`), one read cell by cell (`D`) and a variable
++/// that is read in every evaluation (`live`).
++struct Mixed<'a> {
++    slices: SimpleHost<'a>,
++    other: &'a [f64],
++}
++
++fn named(col: &ColumnRef, name: &str) -> bool {
++    matches!(col, ColumnRef::Short(n) if n == name)
++}
++
++impl Host for Mixed<'_> {
++    fn variable(&self, name: &str) -> Option<f64> {
++        if name == "live" { Some(2.5) } else { self.slices.variable(name) }
++    }
++    fn varies(&self, name: &str) -> bool {
++        name == "live"
++    }
++    fn cell(&self, col: &ColumnRef, row: usize) -> Option<f64> {
++        if named(col, "C") || named(col, "D") {
++            return self.other.get(row).copied();
++        }
++        self.slices.cell(col, row)
++    }
++    fn column_data(&self, col: &ColumnRef) -> Option<&[f64]> {
++        self.slices.column_data(col)
++    }
++    fn column_values(&self, col: &ColumnRef) -> Option<Vec<f64>> {
++        named(col, "C").then(|| self.other.to_vec())
++    }
++}
++
++/// A repeatable source of choices.
++struct Dice(u64);
++
++impl Dice {
++    fn below(&mut self, n: usize) -> usize {
++        self.0 ^= self.0 << 13;
++        self.0 ^= self.0 >> 7;
++        self.0 ^= self.0 << 17;
++        (self.0 >> 20) as usize % n
++    }
++
++    fn pick<'s>(&mut self, of: &[&'s str]) -> &'s str {
++        of[self.below(of.len())]
++    }
++
++    fn formula(&mut self, depth: usize) -> String {
++        if depth == 0 || self.below(8) == 0 {
++            let leaves = [
++                "col(A)",
++                "col(A)",
++                "col(B)",
++                "col(C)",
++                "col(D)",
++                "i",
++                "k",
++                "live",
++                "0",
++                "1",
++                "2.5",
++                "-3",
++                "1e300",
++                "na()",
++                "rnd()",
++                "grnd()",
++                "mean(col(A))",
++                "sum(col(B))",
++                "diff(col(C))",
++                "shift(col(A),2)",
++                "rank(col(B))",
++                "total(col(A)*2+col(C))",
++            ];
++            return self.pick(&leaves).to_string();
++        }
++        let d = depth - 1;
++        match self.below(15) {
++            0..=4 => {
++                let op =
++                    self.pick(&["+", "-", "*", "/", "+", "-", "*", "^", "<", "<=", ">", ">=", "==", "!=", "&&", "||"]);
++                format!("({}{op}{})", self.formula(d), self.formula(d))
++            }
++            5 => format!("({}{})", self.pick(&["-", "!"]), self.formula(d)),
++            6 | 7 => {
++                let f = self.pick(&["sin", "sqrt", "ln", "exp", "abs", "int", "nint", "round", "isna", "erf", "year"]);
++                format!("{f}({})", self.formula(d))
++            }
++            8 => format!("{}({},{})", self.pick(&["mod", "rmod", "atan2", "pow"]), self.formula(d), self.formula(d)),
++            9 => {
++                format!("{}({},{},{})", self.pick(&["min", "max"]), self.formula(d), self.formula(d), self.formula(d))
++            }
++            10 | 11 => format!("(({})?({}):({}))", self.formula(d), self.formula(d), self.formula(d)),
++            12 => format!("col({})[{}]", self.pick(&["A", "B", "C", "D"]), self.index(d)),
++            13 => {
++                let (f, c) =
++                    (self.pick(&["mean", "total", "median", "sd", "count", "first"]), self.pick(&["A", "C", "D"]));
++                let wide = self.below(5);
++                format!("{f}(col({c})[i-{wide}:i+{}])", self.below(5))
++            }
++            _ => format!("distance({},{},{},{})", self.formula(d), self.formula(d), self.formula(d), self.formula(d)),
++        }
++    }
++
++    fn index(&mut self, depth: usize) -> String {
++        match self.below(4) {
++            0 => "3".into(),
++            1 => "i-1".into(),
++            2 => "i+2".into(),
++            _ => self.formula(depth),
++        }
++    }
++}
++
++fn columns(rows: usize) -> [Vec<f64>; 3] {
++    let odd = [0.0, -0.0, f64::NAN, f64::INFINITY, f64::NEG_INFINITY, 1e308, -5e-324, 1.0, 2.0, -7.5];
++    let mut dice = Dice(0x5EED);
++    [rows, rows * 2 / 3, rows + 7].map(|n| {
++        (0..n)
++            .map(|i| match dice.below(4) {
++                0 => odd[dice.below(odd.len())],
++                1 => (i % 17) as f64,
++                _ => dice.below(1_000_000) as f64 / 1000.0 - 300.0,
++            })
++            .collect()
++    })
++}
++
++/// The first row that differs. Which of two missing values a sum keeps is up to the processor's instruction.
++fn difference(host: &dyn Host, source: &str, n: usize, seed: u64) -> Option<String> {
++    let e = Expr::parse(source).unwrap_or_else(|e| panic!("{source}: {e}"));
++    let blocks = e.eval_rows_seeded(host, n, seed).unwrap_or_else(|e| panic!("{source}: {e}"));
++    let one = e.compile_seeded(host, seed).unwrap();
++    assert_eq!(blocks.len(), n);
++    blocks.iter().enumerate().find_map(|(row, got)| {
++        let want = one.eval_row(row);
++        let same = got.to_bits() == want.to_bits() || (got.is_nan() && want.is_nan());
++        (!same).then(|| format!("{source}, row {row} of {n}: {got} in blocks, {want} alone"))
++    })
++}
++
++#[test]
++fn made_up_formulas_give_the_same_bits_in_blocks_and_row_by_row() {
++    let mut dice = Dice(0x00A2_605E);
++    for n in [0, 1, FEW - 1, FEW, BLOCK - 1, BLOCK, BLOCK + 1, 2 * BLOCK + 300] {
++        let [a, b, other] = columns(n);
++        let host = Mixed { slices: SimpleHost::new().short("A", &a).short("B", &b).var("k", 0.75), other: &other };
++        for _ in 0..250 {
++            let depth = 1 + dice.below(4);
++            let source = dice.formula(depth);
++            assert_eq!(difference(&host, &source, n, 42), None);
++        }
++    }
++}
++
++#[test]
++fn threads_give_the_same_bits() {
++    let n = 100_003;
++    let [a, b, other] = columns(n);
++    let host = Mixed { slices: SimpleHost::new().short("A", &a).short("B", &b).var("k", 0.75), other: &other };
++    for source in [
++        "sin(col(A))*2+col(B)",
++        "col(A)>0?sqrt(col(A)):exp(col(C)[i-1])+i",
++        "mean(col(A)[i-3:i+3])-col(C)+rnd()",
++        "sum(col(A))/i+grnd()*col(D)",
++        "col(B)>0?rnd():-grnd()",
++    ] {
++        assert_eq!(difference(&host, source, n, 7), None);
++    }
++}
++
++#[test]
++fn a_long_chain_of_operators_does_not_overflow_the_stack() {
++    // The work, not the rows alone, decides about threads: these few rows run on several.
++    let n = 5000;
++    let [a, ..] = columns(n);
++    let host = SimpleHost::new().short("A", &a);
++    let left = format!("col(A){}", "+i".repeat(900));
++    let right = format!("{}col(A){}", "sin(i+".repeat(40), ")".repeat(40));
++    for source in [left, right] {
++        assert!(difference(&host, &source, n, 1).is_none());
++    }
++}

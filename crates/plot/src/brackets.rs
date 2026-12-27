@@ -29,7 +29,7 @@ use crate::scene::{Anchor, Item};
 use crate::text::{ASCENT, DESCENT};
 use argos_core::Color;
 use argos_core::compplot::SignificanceBracket;
-use argos_core::graph::{Layer, LineStyle, ScaleKind};
+use argos_core::graph::{Layer, LineStyle, PlotKind, ScaleKind};
 
 /// One level step as a fraction of the data range: the minimum, when labels need no more.
 pub(crate) const STEP_FRACTION: f64 = 0.06;
@@ -106,6 +106,13 @@ fn tops(sources: &[&PlotData], scale: ScaleKind) -> (BTreeMap<i64, f64>, Option<
         }
     };
     for pd in sources {
+        if let Some(b) = pd.boxed.as_ref().filter(|_| pd.plot.kind == PlotKind::Box) {
+            crate::box_plot::extent(b, &pd.plot.decor.boxes).for_each(|v| add(b.pos, pd.display_y(v)));
+            if b.bar.is_some() {
+                add(b.pos, pd.display_y(0.0));
+            }
+            continue;
+        }
         if let Some(b) = &pd.boxed {
             add(b.pos, pd.display_y(b.whisker_high));
             add(b.pos, pd.display_y(b.q3));
@@ -133,7 +140,8 @@ fn tops(sources: &[&PlotData], scale: ScaleKind) -> (BTreeMap<i64, f64>, Option<
     }
     let range = crate::data::axis_range(sources.iter().copied(), Dim::Y, scale);
     let range = range.map(|(lo, hi)| {
-        let lo = if scale == ScaleKind::Linear && sources.iter().any(|pd| pd.bar.is_some()) { lo.min(0.0) } else { lo };
+        let bars = |pd: &&PlotData| pd.bar.is_some() || crate::box_plot::has_bars(pd);
+        let lo = if scale == ScaleKind::Linear && sources.iter().any(bars) { lo.min(0.0) } else { lo };
         (scale.forward(lo), scale.forward(hi))
     });
     (tops, range.filter(|(lo, hi)| lo.is_finite() && hi.is_finite()))
@@ -359,6 +367,38 @@ mod tests {
             assert!(plan.placed.iter().all(|q| q.level > tallest - 1e-12 || q.x1 - q.x0 < 2.0), "{kind:?}");
             let lowest = plan.placed.iter().map(|q| q.level).fold(f64::INFINITY, f64::min);
             assert!(lowest > tops[&1].min(tallest), "{kind:?}");
+        }
+    }
+
+    #[test]
+    fn brackets_clear_the_chosen_ranges_of_boxes_and_the_bars_in_their_place() {
+        use argos_core::box_form::{BarValue, BoxBar, BoxForm, ConnectLine, OutlierLook, RangeKind, set_form};
+        let bare = |range: argos_core::box_form::BoxRange| BoxForm {
+            range,
+            whisker: RangeKind::None.into(),
+            outliers: OutlierLook { show: false, ..Default::default() },
+            ..Default::default()
+        };
+        let wide = bare(argos_core::box_form::BoxRange { coef: 3.0, ..RangeKind::Sd.into() });
+        let mut bars = BoxForm { bar: Some(BoxBar::default()), ..Default::default() };
+        bars.bar.as_mut().unwrap().set_value(BarValue::Sum);
+        let mut joined = bare(RangeKind::Se.into());
+        joined.connect.percentiles = Some(ConnectLine::default());
+        joined.connect.at = vec![100.0];
+        let third = [5.0, 5.5, 6.1, 5.2];
+        let mean = third.iter().sum::<f64>() / 4.0;
+        let sd = (third.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / 3.0).sqrt();
+        let se = mean + sd / 2.0;
+        for (form, top) in [(wide, mean + 3.0 * sd), (bars, 21.8), (joined, 6.1), (bare(RangeKind::Se.into()), se)] {
+            let (p, g) = graph_with(ComparisonPlotType::Box, |l| set_form(l, &form));
+            let graph = p.graph(g).unwrap();
+            let data = crate::data::collect_graph(&p, graph);
+            let sources: Vec<&crate::data::PlotData> = data[0].plots.iter().collect();
+            let (tops, _) = super::tops(&sources, ScaleKind::Linear);
+            assert!((tops[&3] - top).abs() < 1e-9, "{} is not {top}", tops[&3]);
+            let plan = plan(&graph.layers[0].brackets, &sources, ScaleKind::Linear, 0.0).unwrap();
+            let over_third = plan.placed.iter().filter(|q| q.x1 == 3.0);
+            assert!(over_third.clone().count() > 0 && over_third.into_iter().all(|q| q.level > top));
         }
     }
 

@@ -115,10 +115,10 @@ fn a_modified_project_is_written_after_the_interval_and_not_before() {
     settle(&mut h);
     std::thread::sleep(Duration::from_millis(50));
     settle(&mut h);
-    assert_eq!(h.state().autosave.writes_started(), 0, "five minutes are not ten");
+    assert_eq!(h.state().autosave.writes_started(), 0, "five minutes are not twelve");
     assert!(h.state().autosave.idle());
-    assert!(!recovery_file(&h).exists(), "five minutes are not ten");
-    h.state_mut().autosave.advance(5 * MINUTE + Duration::from_secs(1));
+    assert!(!recovery_file(&h).exists(), "five minutes are not twelve");
+    h.state_mut().autosave.advance(7 * MINUTE + Duration::from_secs(1));
     wait_for_write(&mut h);
     assert_eq!(h.state().autosave.writes_started(), 1);
     let saved = recovery::load(&recovery::Recovery {
@@ -137,11 +137,11 @@ fn a_modified_project_is_written_after_the_interval_and_not_before() {
 fn a_project_that_did_not_change_is_not_written_again() {
     let dir = scratch("unchanged");
     let mut h = start_in(vec![data_file("autosave-unchanged")], &dir, None);
-    h.state_mut().autosave.advance(11 * MINUTE);
+    h.state_mut().autosave.advance(13 * MINUTE);
     wait_for_write(&mut h);
     let file = recovery_file(&h);
     std::fs::remove_file(&file).unwrap();
-    h.state_mut().autosave.advance(11 * MINUTE);
+    h.state_mut().autosave.advance(13 * MINUTE);
     settle(&mut h);
     std::thread::sleep(Duration::from_millis(50));
     settle(&mut h);
@@ -186,7 +186,7 @@ fn the_interval_comes_from_the_settings() {
 fn a_clean_exit_removes_the_recovery_file() {
     let dir = scratch("exit");
     let mut h = start_in(vec![data_file("autosave-exit")], &dir, None);
-    h.state_mut().autosave.advance(11 * MINUTE);
+    h.state_mut().autosave.advance(13 * MINUTE);
     wait_for_write(&mut h);
     assert_eq!(files_with_extension(&dir, "argos"), 1);
     menu(&mut h, "File", "Exit");
@@ -211,7 +211,7 @@ fn an_exit_nobody_was_asked_about_keeps_the_changes_for_the_next_start() {
 fn a_normal_save_clears_the_recovery_file() {
     let dir = scratch("save");
     let mut h = start_in(vec![data_file("autosave-save")], &dir, None);
-    h.state_mut().autosave.advance(11 * MINUTE);
+    h.state_mut().autosave.advance(13 * MINUTE);
     wait_for_write(&mut h);
     assert!(recovery_file(&h).exists());
     let target = scratch("save-target").join("lab.argos");
@@ -226,7 +226,7 @@ fn a_normal_save_clears_the_recovery_file() {
 fn a_new_project_clears_the_recovery_file() {
     let dir = scratch("new");
     let mut h = start_in(vec![data_file("autosave-new")], &dir, None);
-    h.state_mut().autosave.advance(11 * MINUTE);
+    h.state_mut().autosave.advance(13 * MINUTE);
     wait_for_write(&mut h);
     menu_path(&mut h, &["File", "New", "Project"]);
     click(&mut h, "Don't save");
@@ -242,7 +242,7 @@ fn a_failed_clear_is_retried_until_the_files_are_gone() {
     use std::os::unix::fs::PermissionsExt;
     let dir = scratch("clear-retry");
     let mut h = start_in(vec![data_file("autosave-clear-retry")], &dir, None);
-    h.state_mut().autosave.advance(11 * MINUTE);
+    h.state_mut().autosave.advance(13 * MINUTE);
     wait_for_write(&mut h);
     let file = recovery_file(&h);
     assert!(file.exists());
@@ -271,7 +271,7 @@ fn a_failing_write_is_reported_once() {
     let mut h = start_in(vec![data_file("autosave-failing")], &dir, None);
     std::fs::remove_dir_all(&dir).unwrap();
     for round in 1..=3 {
-        h.state_mut().autosave.advance(11 * MINUTE);
+        h.state_mut().autosave.advance(13 * MINUTE);
         // Run frames until this round's write has started and ended.
         let deadline = std::time::Instant::now() + WORKER_WAIT;
         while std::time::Instant::now() < deadline {
@@ -457,7 +457,7 @@ fn an_orphan_older_than_thirty_days_is_dropped_at_start_up() {
 fn our_own_session_is_never_offered_to_ourselves() {
     let dir = scratch("own");
     let mut h = start_in(vec![data_file("autosave-own")], &dir, None);
-    h.state_mut().autosave.advance(11 * MINUTE);
+    h.state_mut().autosave.advance(13 * MINUTE);
     wait_for_write(&mut h);
     assert_eq!(orphans(&dir), 0, "a running instance's files are not orphans");
     let second = start_in(Vec::new(), &dir, None);
@@ -518,7 +518,7 @@ fn undo_to_saved_clears_recovery_and_redo_writes_it_again() {
     let target = scratch("undo-saved-target").join("saved.argos");
     assert!(h.state_mut().save_to(target));
     h.state_mut().doc.apply("Edit", |p| p.add_workbook("after save"));
-    h.state_mut().autosave.advance(11 * MINUTE);
+    h.state_mut().autosave.advance(13 * MINUTE);
     wait_for_write(&mut h);
     assert!(recovery_file(&h).exists());
     let invalid_target = dir.join("missing-folder").join("cannot-save.argos");
@@ -531,7 +531,7 @@ fn undo_to_saved_clears_recovery_and_redo_writes_it_again() {
     h.state_mut().doc.redo();
     assert!(h.state().doc.dirty);
     settle(&mut h);
-    h.state_mut().autosave.advance(11 * MINUTE);
+    h.state_mut().autosave.advance(13 * MINUTE);
     wait_for_write(&mut h);
     assert!(recovery_file(&h).exists());
 }

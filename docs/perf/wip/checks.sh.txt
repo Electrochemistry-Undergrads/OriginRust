@@ -1,0 +1,21 @@
+# Time of each check of the checklist: from nothing, and after one edit in core, ops and app (incremental, as a developer has it).
+S=$S; cd $S/wt/now
+t() { local n=$1; shift; local a=$(date +%s.%N); "$@" > $S/meas/checks-$n.log 2>&1; local rc=$?; printf "STEP %-22s rc=%d %7.1f s\n" $n $rc $(echo "$(date +%s.%N)-$a" | bc); }
+t cold-clippy cargo clippy --workspace --all-targets -- -D warnings
+t cold-testbuild cargo test --workspace --no-run
+t fmt cargo fmt --all -- --check
+t features python3 tools/feature-sets.py
+t unittests env PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tools/tests
+t greyed python3 tools/greyed-count.py --check
+t nothing-clippy cargo clippy --workspace --all-targets -- -D warnings
+t nothing-testbuild cargo test --workspace --no-run
+for k in core ops app; do f=crates/$k/src/$([ $k = app ] && echo main || echo lib).rs
+  printf '\n#[doc(hidden)]\npub fn measured_edit_%s(a: u64) -> u64 {\n    a.rotate_left(7) ^ 0x5a5a\n}\n' $k >> $f; [ $k = app ] && sed -i 's/^pub fn measured_edit_app/#[allow(dead_code)]\npub fn measured_edit_app/' $f
+  t $k-check cargo check -p argos-$k
+  t $k-clippy cargo clippy --workspace --all-targets -- -D warnings
+  t $k-testbuild cargo test --workspace --no-run
+done
+t test-run cargo test --workspace --no-fail-fast
+git checkout -q -- crates/core/src/lib.rs crates/ops/src/lib.rs crates/app/src/main.rs
+grep -E 'Running|Doc-tests|finished in' $S/meas/checks-test-run.log | paste - - | sed -E 's/.*(Running|Doc-tests) ([^(]*).*finished in ([0-9.]+)s/\3 \2/' | sort -rn | head -25
+du -sm $CARGO_TARGET_DIR/debug/* | sort -rn | head -5

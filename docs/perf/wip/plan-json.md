@@ -1,0 +1,8 @@
+Advice from the lead, based on a careful reading of the code by a senior reviewer. It replaces the search for causes in your job; the rules stay. Rebase first if your folder is old: the lead's branch HEAD is in /home/user/OriginRust (git -C YOURFOLDER fetch /home/user/OriginRust HEAD), only needed when a named file differs.
+CAUSE (sure): the serde_json code that reads a whole Project is generated again in every crate and test program that uses it; crates/core/tests/recalc.rs and surface_fit.rs take 60 s each to compile for that reason, io has its own copy.
+1. Make serde_json a normal dependency of argos-core (it is a dev-dependency today) and add small NON-generic functions there, e.g. pub fn project_from_json(bytes: &[u8]) -> serde_json::Result<Project> and project_to_json. Use them in crates/io/src/project_file.rs (from_slice of a Project) and in the tests that read a whole Project (recalc.rs, surface_fit.rs, others: grep from_str::<Project>). Error texts must stay the same. Assertions of tests stay as they are.
+2. Measure in one job, old and new: compile time of core lib, io lib and these two test programs (cargo --timings or touch and time).
+Run python3 tools/feature-sets.py after changing a Cargo.toml.
+First step, before any change: the experiment that proves the cause. In a scratch copy compile crates/core/tests/surface_fit.rs once with and once without its serde_json::from_str::<Project> line (cargo test -p argos-core --test surface_fit --no-run, touch between). If it does not fall from about 56 s to under about 15 s, stop and report that. Also measure cargo test -p argos-core --lib --no-run old and new, because core gets one copy more.
+
+A "touch and time" step needs one untimed build in that folder first.

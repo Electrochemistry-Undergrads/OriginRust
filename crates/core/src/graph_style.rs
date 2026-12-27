@@ -566,82 +566,6 @@ impl PageStyle {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn defaults_write_nothing_new() {
-        assert_eq!(serde_json::to_string(&BackgroundStyle::default()).unwrap(), "{}");
-        assert_eq!(serde_json::to_string(&PageStyle::default()).unwrap(), "{}");
-    }
-
-    #[test]
-    fn group_steps_follow_the_subgrouping() {
-        let (none, color) = (Subgrouping::None, SubgroupOn::Color);
-        assert_eq!(group_steps(none, color, 3, 5), ((3, 5), 3, 3));
-        let sub = Subgrouping::BySize { size: 2 };
-        // Plots 0..5: subgroups {0,1} {2,3} {4}; the line style steps per subgroup, colours inside.
-        assert_eq!(group_steps(sub, SubgroupOn::LineStyle, 0, 5), ((0, 2), 0, 0));
-        assert_eq!(group_steps(sub, SubgroupOn::LineStyle, 3, 5), ((1, 2), 1, 1));
-        assert_eq!(group_steps(sub, SubgroupOn::LineStyle, 4, 5), ((0, 2), 2, 0));
-        assert_eq!(group_steps(sub, SubgroupOn::SymbolShape, 3, 5), ((1, 2), 1, 1));
-        assert_eq!(group_steps(sub, SubgroupOn::Color, 3, 5), ((1, 3), 1, 1));
-    }
-
-    #[test]
-    fn the_legacy_object_grid_flag_restores_the_page_grid() {
-        let shown: PageStyle = serde_json::from_str(r#"{"object_grid":true}"#).unwrap();
-        let hidden: PageStyle = serde_json::from_str(r#"{"object_grid":false}"#).unwrap();
-        assert_eq!(shown.grid, PageGrid::Object);
-        assert_eq!(hidden, PageStyle::default());
-    }
-
-    #[test]
-    fn a_page_saved_before_snap_objects_reads_as_off_and_off_is_not_written() {
-        let old: PageStyle = serde_json::from_str(r#"{"grid":"object"}"#).unwrap();
-        assert_eq!((old.grid, old.snap_objects), (PageGrid::Object, false));
-        assert!(!serde_json::to_string(&old).unwrap().contains("snap"));
-        let on = serde_json::to_string(&PageStyle { snap_objects: true, ..PageStyle::default() }).unwrap();
-        assert!(on.contains(r#""snap_objects":true"#), "{on}");
-    }
-
-    #[test]
-    fn the_new_page_and_fill_settings_round_trip() {
-        let page = PageStyle {
-            border: Some(BorderStyle::solid(Color::BLACK, 0.5)),
-            layer_icons: false,
-            active_layer_indicator: true,
-            axis_layer_icons: true,
-            grid: PageGrid::Layer,
-            snap_objects: true,
-            snap_layers: true,
-            use_master_items: false,
-            master_items_on_screen: true,
-            lock_position: LockPosition::LastPoint,
-            title_display: TitleDisplay::LongName,
-            comments: "notes".into(),
-            connect_across_breaks: true,
-            connect_across_missing: true,
-            keep_frames: true,
-            activate_by_icon_only: true,
-            icon_double_click_plot_setup: true,
-            layer_drawing_order: LayerDrawingOrder::Composite,
-            legend_translation: LegendTranslation {
-                mode: LegendTranslationMode::Custom,
-                custom_format: "Curve @LL".into(),
-            },
-        };
-        let json = serde_json::to_string(&page).unwrap();
-        assert_eq!(serde_json::from_str::<PageStyle>(&json).unwrap(), page);
-        let mut fill = FillStyle { transparency_pct: 25, pattern: FillPattern::Cross, ..FillStyle::default() };
-        fill.gradient = Some(Gradient { color: Color::RED, direction: GradientDirection::BottomToTop, middle: None });
-        let json = serde_json::to_string(&fill).unwrap();
-        assert_eq!(serde_json::from_str::<FillStyle>(&json).unwrap(), fill);
-        assert!(FillStyle::default().is_plain() && !fill.is_plain());
-    }
-}
-
 /// What a ridgeline plot draws for its Y column (Origin's Plot Details Display tab, Type; graphing
 /// spec 14.23).
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -1111,5 +1035,81 @@ impl Default for SunburstStyle {
 impl SunburstStyle {
     pub fn is_default(&self) -> bool {
         *self == SunburstStyle::default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn defaults_write_nothing_new() {
+        assert_eq!(serde_json::to_string(&BackgroundStyle::default()).unwrap(), "{}");
+        assert_eq!(serde_json::to_string(&PageStyle::default()).unwrap(), "{}");
+    }
+
+    #[test]
+    fn group_steps_follow_the_subgrouping() {
+        let (none, color) = (Subgrouping::None, SubgroupOn::Color);
+        assert_eq!(group_steps(none, color, 3, 5), ((3, 5), 3, 3));
+        let sub = Subgrouping::BySize { size: 2 };
+        // Plots 0..5: subgroups {0,1} {2,3} {4}; the line style steps per subgroup, colours inside.
+        assert_eq!(group_steps(sub, SubgroupOn::LineStyle, 0, 5), ((0, 2), 0, 0));
+        assert_eq!(group_steps(sub, SubgroupOn::LineStyle, 3, 5), ((1, 2), 1, 1));
+        assert_eq!(group_steps(sub, SubgroupOn::LineStyle, 4, 5), ((0, 2), 2, 0));
+        assert_eq!(group_steps(sub, SubgroupOn::SymbolShape, 3, 5), ((1, 2), 1, 1));
+        assert_eq!(group_steps(sub, SubgroupOn::Color, 3, 5), ((1, 3), 1, 1));
+    }
+
+    #[test]
+    fn the_legacy_object_grid_flag_restores_the_page_grid() {
+        let shown: PageStyle = serde_json::from_str(r#"{"object_grid":true}"#).unwrap();
+        let hidden: PageStyle = serde_json::from_str(r#"{"object_grid":false}"#).unwrap();
+        assert_eq!(shown.grid, PageGrid::Object);
+        assert_eq!(hidden, PageStyle::default());
+    }
+
+    #[test]
+    fn a_page_saved_before_snap_objects_reads_as_off_and_off_is_not_written() {
+        let old: PageStyle = serde_json::from_str(r#"{"grid":"object"}"#).unwrap();
+        assert_eq!((old.grid, old.snap_objects), (PageGrid::Object, false));
+        assert!(!serde_json::to_string(&old).unwrap().contains("snap"));
+        let on = serde_json::to_string(&PageStyle { snap_objects: true, ..PageStyle::default() }).unwrap();
+        assert!(on.contains(r#""snap_objects":true"#), "{on}");
+    }
+
+    #[test]
+    fn the_new_page_and_fill_settings_round_trip() {
+        let page = PageStyle {
+            border: Some(BorderStyle::solid(Color::BLACK, 0.5)),
+            layer_icons: false,
+            active_layer_indicator: true,
+            axis_layer_icons: true,
+            grid: PageGrid::Layer,
+            snap_objects: true,
+            snap_layers: true,
+            use_master_items: false,
+            master_items_on_screen: true,
+            lock_position: LockPosition::LastPoint,
+            title_display: TitleDisplay::LongName,
+            comments: "notes".into(),
+            connect_across_breaks: true,
+            connect_across_missing: true,
+            keep_frames: true,
+            activate_by_icon_only: true,
+            icon_double_click_plot_setup: true,
+            layer_drawing_order: LayerDrawingOrder::Composite,
+            legend_translation: LegendTranslation {
+                mode: LegendTranslationMode::Custom,
+                custom_format: "Curve @LL".into(),
+            },
+        };
+        let json = serde_json::to_string(&page).unwrap();
+        assert_eq!(serde_json::from_str::<PageStyle>(&json).unwrap(), page);
+        let mut fill = FillStyle { transparency_pct: 25, pattern: FillPattern::Cross, ..FillStyle::default() };
+        fill.gradient = Some(Gradient { color: Color::RED, direction: GradientDirection::BottomToTop, middle: None });
+        let json = serde_json::to_string(&fill).unwrap();
+        assert_eq!(serde_json::from_str::<FillStyle>(&json).unwrap(), fill);
+        assert!(FillStyle::default().is_plain() && !fill.is_plain());
     }
 }

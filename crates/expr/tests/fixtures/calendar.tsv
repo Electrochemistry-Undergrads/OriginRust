@@ -1,0 +1,3131 @@
+# made by calendar.py
+weeknum(2415381)	52
+weeknum(2415381, 2)	52
+weeknum(2415381, 1, 2)	52
+weeknum(2415381, 2, 2)	52
+datepart(ww, 2415381, 2)	52
+datepart(y, 2415381.25)	362
+quarter(2415381)	4
+weekday(2415381, 2)	4
+date("12/28/1900")	2415381
+date("28 December 1900", "dd MMMM yyyy")	2415381
+weeknum(2415382)	52
+weeknum(2415382, 2)	52
+weeknum(2415382, 1, 2)	52
+weeknum(2415382, 2, 2)	52
+datepart(ww, 2415382, 2)	52
+datepart(y, 2415382.25)	363
+quarter(2415382)	4
+weekday(2415382, 2)	5
+date("12/29/1900")	2415382
+date("29 December 1900", "dd MMMM yyyy")	2415382
+weeknum(2415383)	53
+weeknum(2415383, 2)	52
+weeknum(2415383, 1, 2)	1
+weeknum(2415383, 2, 2)	52
+datepart(ww, 2415383, 2)	52
+datepart(y, 2415383.25)	364
+quarter(2415383)	4
+weekday(2415383, 2)	6
+date("12/30/1900")	2415383
+date("30 December 1900", "dd MMMM yyyy")	2415383
+weeknum(2415384)	53
+weeknum(2415384, 2)	53
+weeknum(2415384, 1, 2)	1
+weeknum(2415384, 2, 2)	1
+datepart(ww, 2415384, 2)	53
+datepart(y, 2415384.25)	365
+quarter(2415384)	4
+weekday(2415384, 2)	0
+date("12/31/1900")	2415384
+date("31 December 1900", "dd MMMM yyyy")	2415384
+weeknum(2415385)	1
+weeknum(2415385, 2)	1
+weeknum(2415385, 1, 2)	1
+weeknum(2415385, 2, 2)	1
+datepart(ww, 2415385, 2)	1
+datepart(y, 2415385.25)	1
+quarter(2415385)	1
+weekday(2415385, 2)	1
+date("01/01/1901")	2415385
+date("01 January 1901", "dd MMMM yyyy")	2415385
+weeknum(2415386)	1
+weeknum(2415386, 2)	1
+weeknum(2415386, 1, 2)	1
+weeknum(2415386, 2, 2)	1
+datepart(ww, 2415386, 2)	1
+datepart(y, 2415386.25)	2
+quarter(2415386)	1
+weekday(2415386, 2)	2
+date("01/02/1901")	2415386
+date("02 January 1901", "dd MMMM yyyy")	2415386
+weeknum(2415387)	1
+weeknum(2415387, 2)	1
+weeknum(2415387, 1, 2)	1
+weeknum(2415387, 2, 2)	1
+datepart(ww, 2415387, 2)	1
+datepart(y, 2415387.25)	3
+quarter(2415387)	1
+weekday(2415387, 2)	3
+date("01/03/1901")	2415387
+date("03 January 1901", "dd MMMM yyyy")	2415387
+weeknum(2415388)	1
+weeknum(2415388, 2)	1
+weeknum(2415388, 1, 2)	1
+weeknum(2415388, 2, 2)	1
+datepart(ww, 2415388, 2)	1
+datepart(y, 2415388.25)	4
+quarter(2415388)	1
+weekday(2415388, 2)	4
+date("01/04/1901")	2415388
+date("04 January 1901", "dd MMMM yyyy")	2415388
+weeknum(2415389)	1
+weeknum(2415389, 2)	1
+weeknum(2415389, 1, 2)	1
+weeknum(2415389, 2, 2)	1
+datepart(ww, 2415389, 2)	1
+datepart(y, 2415389.25)	5
+quarter(2415389)	1
+weekday(2415389, 2)	5
+date("01/05/1901")	2415389
+date("05 January 1901", "dd MMMM yyyy")	2415389
+weeknum(2451175)	53
+weeknum(2451175, 2)	53
+weeknum(2451175, 1, 2)	52
+weeknum(2451175, 2, 2)	53
+datepart(ww, 2451175, 2)	53
+datepart(y, 2451175.25)	362
+quarter(2451175)	4
+weekday(2451175, 2)	0
+date("12/28/1998")	2451175
+date("28 December 1998", "dd MMMM yyyy")	2451175
+weeknum(2451176)	53
+weeknum(2451176, 2)	53
+weeknum(2451176, 1, 2)	52
+weeknum(2451176, 2, 2)	53
+datepart(ww, 2451176, 2)	53
+datepart(y, 2451176.25)	363
+quarter(2451176)	4
+weekday(2451176, 2)	1
+date("12/29/1998")	2451176
+date("29 December 1998", "dd MMMM yyyy")	2451176
+weeknum(2451177)	53
+weeknum(2451177, 2)	53
+weeknum(2451177, 1, 2)	52
+weeknum(2451177, 2, 2)	53
+datepart(ww, 2451177, 2)	53
+datepart(y, 2451177.25)	364
+quarter(2451177)	4
+weekday(2451177, 2)	2
+date("12/30/1998")	2451177
+date("30 December 1998", "dd MMMM yyyy")	2451177
+weeknum(2451178)	53
+weeknum(2451178, 2)	53
+weeknum(2451178, 1, 2)	52
+weeknum(2451178, 2, 2)	53
+datepart(ww, 2451178, 2)	53
+datepart(y, 2451178.25)	365
+quarter(2451178)	4
+weekday(2451178, 2)	3
+date("12/31/1998")	2451178
+date("31 December 1998", "dd MMMM yyyy")	2451178
+weeknum(2451179)	1
+weeknum(2451179, 2)	1
+weeknum(2451179, 1, 2)	52
+weeknum(2451179, 2, 2)	53
+datepart(ww, 2451179, 2)	1
+datepart(y, 2451179.25)	1
+quarter(2451179)	1
+weekday(2451179, 2)	4
+date("01/01/1999")	2451179
+date("01 January 1999", "dd MMMM yyyy")	2451179
+weeknum(2451180)	1
+weeknum(2451180, 2)	1
+weeknum(2451180, 1, 2)	52
+weeknum(2451180, 2, 2)	53
+datepart(ww, 2451180, 2)	1
+datepart(y, 2451180.25)	2
+quarter(2451180)	1
+weekday(2451180, 2)	5
+date("01/02/1999")	2451180
+date("02 January 1999", "dd MMMM yyyy")	2451180
+weeknum(2451181)	2
+weeknum(2451181, 2)	1
+weeknum(2451181, 1, 2)	1
+weeknum(2451181, 2, 2)	53
+datepart(ww, 2451181, 2)	1
+datepart(y, 2451181.25)	3
+quarter(2451181)	1
+weekday(2451181, 2)	6
+date("01/03/1999")	2451181
+date("03 January 1999", "dd MMMM yyyy")	2451181
+weeknum(2451182)	2
+weeknum(2451182, 2)	2
+weeknum(2451182, 1, 2)	1
+weeknum(2451182, 2, 2)	1
+datepart(ww, 2451182, 2)	2
+datepart(y, 2451182.25)	4
+quarter(2451182)	1
+weekday(2451182, 2)	0
+date("01/04/1999")	2451182
+date("04 January 1999", "dd MMMM yyyy")	2451182
+weeknum(2451183)	2
+weeknum(2451183, 2)	2
+weeknum(2451183, 1, 2)	1
+weeknum(2451183, 2, 2)	1
+datepart(ww, 2451183, 2)	2
+datepart(y, 2451183.25)	5
+quarter(2451183)	1
+weekday(2451183, 2)	1
+date("01/05/1999")	2451183
+date("05 January 1999", "dd MMMM yyyy")	2451183
+weeknum(2451540)	53
+weeknum(2451540, 2)	53
+weeknum(2451540, 1, 2)	52
+weeknum(2451540, 2, 2)	52
+datepart(ww, 2451540, 2)	53
+datepart(y, 2451540.25)	362
+quarter(2451540)	4
+weekday(2451540, 2)	1
+date("12/28/1999")	2451540
+date("28 December 1999", "dd MMMM yyyy")	2451540
+weeknum(2451541)	53
+weeknum(2451541, 2)	53
+weeknum(2451541, 1, 2)	52
+weeknum(2451541, 2, 2)	52
+datepart(ww, 2451541, 2)	53
+datepart(y, 2451541.25)	363
+quarter(2451541)	4
+weekday(2451541, 2)	2
+date("12/29/1999")	2451541
+date("29 December 1999", "dd MMMM yyyy")	2451541
+weeknum(2451542)	53
+weeknum(2451542, 2)	53
+weeknum(2451542, 1, 2)	52
+weeknum(2451542, 2, 2)	52
+datepart(ww, 2451542, 2)	53
+datepart(y, 2451542.25)	364
+quarter(2451542)	4
+weekday(2451542, 2)	3
+date("12/30/1999")	2451542
+date("30 December 1999", "dd MMMM yyyy")	2451542
+weeknum(2451543)	53
+weeknum(2451543, 2)	53
+weeknum(2451543, 1, 2)	52
+weeknum(2451543, 2, 2)	52
+datepart(ww, 2451543, 2)	53
+datepart(y, 2451543.25)	365
+quarter(2451543)	4
+weekday(2451543, 2)	4
+date("12/31/1999")	2451543
+date("31 December 1999", "dd MMMM yyyy")	2451543
+weeknum(2451544)	1
+weeknum(2451544, 2)	1
+weeknum(2451544, 1, 2)	52
+weeknum(2451544, 2, 2)	52
+datepart(ww, 2451544, 2)	1
+datepart(y, 2451544.25)	1
+quarter(2451544)	1
+weekday(2451544, 2)	5
+date("01/01/2000")	2451544
+date("01 January 2000", "dd MMMM yyyy")	2451544
+weeknum(2451545)	2
+weeknum(2451545, 2)	1
+weeknum(2451545, 1, 2)	1
+weeknum(2451545, 2, 2)	52
+datepart(ww, 2451545, 2)	1
+datepart(y, 2451545.25)	2
+quarter(2451545)	1
+weekday(2451545, 2)	6
+date("01/02/2000")	2451545
+date("02 January 2000", "dd MMMM yyyy")	2451545
+weeknum(2451546)	2
+weeknum(2451546, 2)	2
+weeknum(2451546, 1, 2)	1
+weeknum(2451546, 2, 2)	1
+datepart(ww, 2451546, 2)	2
+datepart(y, 2451546.25)	3
+quarter(2451546)	1
+weekday(2451546, 2)	0
+date("01/03/2000")	2451546
+date("03 January 2000", "dd MMMM yyyy")	2451546
+weeknum(2451547)	2
+weeknum(2451547, 2)	2
+weeknum(2451547, 1, 2)	1
+weeknum(2451547, 2, 2)	1
+datepart(ww, 2451547, 2)	2
+datepart(y, 2451547.25)	4
+quarter(2451547)	1
+weekday(2451547, 2)	1
+date("01/04/2000")	2451547
+date("04 January 2000", "dd MMMM yyyy")	2451547
+weeknum(2451548)	2
+weeknum(2451548, 2)	2
+weeknum(2451548, 1, 2)	1
+weeknum(2451548, 2, 2)	1
+datepart(ww, 2451548, 2)	2
+datepart(y, 2451548.25)	5
+quarter(2451548)	1
+weekday(2451548, 2)	2
+date("01/05/2000")	2451548
+date("05 January 2000", "dd MMMM yyyy")	2451548
+weeknum(2457019)	53
+weeknum(2457019, 2)	52
+weeknum(2457019, 1, 2)	53
+weeknum(2457019, 2, 2)	52
+datepart(ww, 2457019, 2)	52
+datepart(y, 2457019.25)	362
+quarter(2457019)	4
+weekday(2457019, 2)	6
+date("12/28/2014")	2457019
+date("28 December 2014", "dd MMMM yyyy")	2457019
+weeknum(2457020)	53
+weeknum(2457020, 2)	53
+weeknum(2457020, 1, 2)	53
+weeknum(2457020, 2, 2)	1
+datepart(ww, 2457020, 2)	53
+datepart(y, 2457020.25)	363
+quarter(2457020)	4
+weekday(2457020, 2)	0
+date("12/29/2014")	2457020
+date("29 December 2014", "dd MMMM yyyy")	2457020
+weeknum(2457021)	53
+weeknum(2457021, 2)	53
+weeknum(2457021, 1, 2)	53
+weeknum(2457021, 2, 2)	1
+datepart(ww, 2457021, 2)	53
+datepart(y, 2457021.25)	364
+quarter(2457021)	4
+weekday(2457021, 2)	1
+date("12/30/2014")	2457021
+date("30 December 2014", "dd MMMM yyyy")	2457021
+weeknum(2457022)	53
+weeknum(2457022, 2)	53
+weeknum(2457022, 1, 2)	53
+weeknum(2457022, 2, 2)	1
+datepart(ww, 2457022, 2)	53
+datepart(y, 2457022.25)	365
+quarter(2457022)	4
+weekday(2457022, 2)	2
+date("12/31/2014")	2457022
+date("31 December 2014", "dd MMMM yyyy")	2457022
+weeknum(2457023)	1
+weeknum(2457023, 2)	1
+weeknum(2457023, 1, 2)	53
+weeknum(2457023, 2, 2)	1
+datepart(ww, 2457023, 2)	1
+datepart(y, 2457023.25)	1
+quarter(2457023)	1
+weekday(2457023, 2)	3
+date("01/01/2015")	2457023
+date("01 January 2015", "dd MMMM yyyy")	2457023
+weeknum(2457024)	1
+weeknum(2457024, 2)	1
+weeknum(2457024, 1, 2)	53
+weeknum(2457024, 2, 2)	1
+datepart(ww, 2457024, 2)	1
+datepart(y, 2457024.25)	2
+quarter(2457024)	1
+weekday(2457024, 2)	4
+date("01/02/2015")	2457024
+date("02 January 2015", "dd MMMM yyyy")	2457024
+weeknum(2457025)	1
+weeknum(2457025, 2)	1
+weeknum(2457025, 1, 2)	53
+weeknum(2457025, 2, 2)	1
+datepart(ww, 2457025, 2)	1
+datepart(y, 2457025.25)	3
+quarter(2457025)	1
+weekday(2457025, 2)	5
+date("01/03/2015")	2457025
+date("03 January 2015", "dd MMMM yyyy")	2457025
+weeknum(2457026)	2
+weeknum(2457026, 2)	1
+weeknum(2457026, 1, 2)	1
+weeknum(2457026, 2, 2)	1
+datepart(ww, 2457026, 2)	1
+datepart(y, 2457026.25)	4
+quarter(2457026)	1
+weekday(2457026, 2)	6
+date("01/04/2015")	2457026
+date("04 January 2015", "dd MMMM yyyy")	2457026
+weeknum(2457027)	2
+weeknum(2457027, 2)	2
+weeknum(2457027, 1, 2)	1
+weeknum(2457027, 2, 2)	2
+datepart(ww, 2457027, 2)	2
+datepart(y, 2457027.25)	5
+quarter(2457027)	1
+weekday(2457027, 2)	0
+date("01/05/2015")	2457027
+date("05 January 2015", "dd MMMM yyyy")	2457027
+weeknum(2459211)	53
+weeknum(2459211, 2)	53
+weeknum(2459211, 1, 2)	53
+weeknum(2459211, 2, 2)	53
+datepart(ww, 2459211, 2)	53
+datepart(y, 2459211.25)	363
+quarter(2459211)	4
+weekday(2459211, 2)	0
+date("12/28/2020")	2459211
+date("28 December 2020", "dd MMMM yyyy")	2459211
+weeknum(2459212)	53
+weeknum(2459212, 2)	53
+weeknum(2459212, 1, 2)	53
+weeknum(2459212, 2, 2)	53
+datepart(ww, 2459212, 2)	53
+datepart(y, 2459212.25)	364
+quarter(2459212)	4
+weekday(2459212, 2)	1
+date("12/29/2020")	2459212
+date("29 December 2020", "dd MMMM yyyy")	2459212
+weeknum(2459213)	53
+weeknum(2459213, 2)	53
+weeknum(2459213, 1, 2)	53
+weeknum(2459213, 2, 2)	53
+datepart(ww, 2459213, 2)	53
+datepart(y, 2459213.25)	365
+quarter(2459213)	4
+weekday(2459213, 2)	2
+date("12/30/2020")	2459213
+date("30 December 2020", "dd MMMM yyyy")	2459213
+weeknum(2459214)	53
+weeknum(2459214, 2)	53
+weeknum(2459214, 1, 2)	53
+weeknum(2459214, 2, 2)	53
+datepart(ww, 2459214, 2)	53
+datepart(y, 2459214.25)	366
+quarter(2459214)	4
+weekday(2459214, 2)	3
+date("12/31/2020")	2459214
+date("31 December 2020", "dd MMMM yyyy")	2459214
+weeknum(2459215)	1
+weeknum(2459215, 2)	1
+weeknum(2459215, 1, 2)	53
+weeknum(2459215, 2, 2)	53
+datepart(ww, 2459215, 2)	1
+datepart(y, 2459215.25)	1
+quarter(2459215)	1
+weekday(2459215, 2)	4
+date("01/01/2021")	2459215
+date("01 January 2021", "dd MMMM yyyy")	2459215
+weeknum(2459216)	1
+weeknum(2459216, 2)	1
+weeknum(2459216, 1, 2)	53
+weeknum(2459216, 2, 2)	53
+datepart(ww, 2459216, 2)	1
+datepart(y, 2459216.25)	2
+quarter(2459216)	1
+weekday(2459216, 2)	5
+date("01/02/2021")	2459216
+date("02 January 2021", "dd MMMM yyyy")	2459216
+weeknum(2459217)	2
+weeknum(2459217, 2)	1
+weeknum(2459217, 1, 2)	1
+weeknum(2459217, 2, 2)	53
+datepart(ww, 2459217, 2)	1
+datepart(y, 2459217.25)	3
+quarter(2459217)	1
+weekday(2459217, 2)	6
+date("01/03/2021")	2459217
+date("03 January 2021", "dd MMMM yyyy")	2459217
+weeknum(2459218)	2
+weeknum(2459218, 2)	2
+weeknum(2459218, 1, 2)	1
+weeknum(2459218, 2, 2)	1
+datepart(ww, 2459218, 2)	2
+datepart(y, 2459218.25)	4
+quarter(2459218)	1
+weekday(2459218, 2)	0
+date("01/04/2021")	2459218
+date("04 January 2021", "dd MMMM yyyy")	2459218
+weeknum(2459219)	2
+weeknum(2459219, 2)	2
+weeknum(2459219, 1, 2)	1
+weeknum(2459219, 2, 2)	1
+datepart(ww, 2459219, 2)	2
+datepart(y, 2459219.25)	5
+quarter(2459219)	1
+weekday(2459219, 2)	1
+date("01/05/2021")	2459219
+date("05 January 2021", "dd MMMM yyyy")	2459219
+weeknum(2459576)	53
+weeknum(2459576, 2)	53
+weeknum(2459576, 1, 2)	52
+weeknum(2459576, 2, 2)	52
+datepart(ww, 2459576, 2)	53
+datepart(y, 2459576.25)	362
+quarter(2459576)	4
+weekday(2459576, 2)	1
+date("12/28/2021")	2459576
+date("28 December 2021", "dd MMMM yyyy")	2459576
+weeknum(2459577)	53
+weeknum(2459577, 2)	53
+weeknum(2459577, 1, 2)	52
+weeknum(2459577, 2, 2)	52
+datepart(ww, 2459577, 2)	53
+datepart(y, 2459577.25)	363
+quarter(2459577)	4
+weekday(2459577, 2)	2
+date("12/29/2021")	2459577
+date("29 December 2021", "dd MMMM yyyy")	2459577
+weeknum(2459578)	53
+weeknum(2459578, 2)	53
+weeknum(2459578, 1, 2)	52
+weeknum(2459578, 2, 2)	52
+datepart(ww, 2459578, 2)	53
+datepart(y, 2459578.25)	364
+quarter(2459578)	4
+weekday(2459578, 2)	3
+date("12/30/2021")	2459578
+date("30 December 2021", "dd MMMM yyyy")	2459578
+weeknum(2459579)	53
+weeknum(2459579, 2)	53
+weeknum(2459579, 1, 2)	52
+weeknum(2459579, 2, 2)	52
+datepart(ww, 2459579, 2)	53
+datepart(y, 2459579.25)	365
+quarter(2459579)	4
+weekday(2459579, 2)	4
+date("12/31/2021")	2459579
+date("31 December 2021", "dd MMMM yyyy")	2459579
+weeknum(2459580)	1
+weeknum(2459580, 2)	1
+weeknum(2459580, 1, 2)	52
+weeknum(2459580, 2, 2)	52
+datepart(ww, 2459580, 2)	1
+datepart(y, 2459580.25)	1
+quarter(2459580)	1
+weekday(2459580, 2)	5
+date("01/01/2022")	2459580
+date("01 January 2022", "dd MMMM yyyy")	2459580
+weeknum(2459581)	2
+weeknum(2459581, 2)	1
+weeknum(2459581, 1, 2)	1
+weeknum(2459581, 2, 2)	52
+datepart(ww, 2459581, 2)	1
+datepart(y, 2459581.25)	2
+quarter(2459581)	1
+weekday(2459581, 2)	6
+date("01/02/2022")	2459581
+date("02 January 2022", "dd MMMM yyyy")	2459581
+weeknum(2459582)	2
+weeknum(2459582, 2)	2
+weeknum(2459582, 1, 2)	1
+weeknum(2459582, 2, 2)	1
+datepart(ww, 2459582, 2)	2
+datepart(y, 2459582.25)	3
+quarter(2459582)	1
+weekday(2459582, 2)	0
+date("01/03/2022")	2459582
+date("03 January 2022", "dd MMMM yyyy")	2459582
+weeknum(2459583)	2
+weeknum(2459583, 2)	2
+weeknum(2459583, 1, 2)	1
+weeknum(2459583, 2, 2)	1
+datepart(ww, 2459583, 2)	2
+datepart(y, 2459583.25)	4
+quarter(2459583)	1
+weekday(2459583, 2)	1
+date("01/04/2022")	2459583
+date("04 January 2022", "dd MMMM yyyy")	2459583
+weeknum(2459584)	2
+weeknum(2459584, 2)	2
+weeknum(2459584, 1, 2)	1
+weeknum(2459584, 2, 2)	1
+datepart(ww, 2459584, 2)	2
+datepart(y, 2459584.25)	5
+quarter(2459584)	1
+weekday(2459584, 2)	2
+date("01/05/2022")	2459584
+date("05 January 2022", "dd MMMM yyyy")	2459584
+weeknum(2459941)	53
+weeknum(2459941, 2)	53
+weeknum(2459941, 1, 2)	52
+weeknum(2459941, 2, 2)	52
+datepart(ww, 2459941, 2)	53
+datepart(y, 2459941.25)	362
+quarter(2459941)	4
+weekday(2459941, 2)	2
+date("12/28/2022")	2459941
+date("28 December 2022", "dd MMMM yyyy")	2459941
+weeknum(2459942)	53
+weeknum(2459942, 2)	53
+weeknum(2459942, 1, 2)	52
+weeknum(2459942, 2, 2)	52
+datepart(ww, 2459942, 2)	53
+datepart(y, 2459942.25)	363
+quarter(2459942)	4
+weekday(2459942, 2)	3
+date("12/29/2022")	2459942
+date("29 December 2022", "dd MMMM yyyy")	2459942
+weeknum(2459943)	53
+weeknum(2459943, 2)	53
+weeknum(2459943, 1, 2)	52
+weeknum(2459943, 2, 2)	52
+datepart(ww, 2459943, 2)	53
+datepart(y, 2459943.25)	364
+quarter(2459943)	4
+weekday(2459943, 2)	4
+date("12/30/2022")	2459943
+date("30 December 2022", "dd MMMM yyyy")	2459943
+weeknum(2459944)	53
+weeknum(2459944, 2)	53
+weeknum(2459944, 1, 2)	52
+weeknum(2459944, 2, 2)	52
+datepart(ww, 2459944, 2)	53
+datepart(y, 2459944.25)	365
+quarter(2459944)	4
+weekday(2459944, 2)	5
+date("12/31/2022")	2459944
+date("31 December 2022", "dd MMMM yyyy")	2459944
+weeknum(2459945)	1
+weeknum(2459945, 2)	1
+weeknum(2459945, 1, 2)	1
+weeknum(2459945, 2, 2)	52
+datepart(ww, 2459945, 2)	1
+datepart(y, 2459945.25)	1
+quarter(2459945)	1
+weekday(2459945, 2)	6
+date("01/01/2023")	2459945
+date("01 January 2023", "dd MMMM yyyy")	2459945
+weeknum(2459946)	1
+weeknum(2459946, 2)	2
+weeknum(2459946, 1, 2)	1
+weeknum(2459946, 2, 2)	1
+datepart(ww, 2459946, 2)	2
+datepart(y, 2459946.25)	2
+quarter(2459946)	1
+weekday(2459946, 2)	0
+date("01/02/2023")	2459946
+date("02 January 2023", "dd MMMM yyyy")	2459946
+weeknum(2459947)	1
+weeknum(2459947, 2)	2
+weeknum(2459947, 1, 2)	1
+weeknum(2459947, 2, 2)	1
+datepart(ww, 2459947, 2)	2
+datepart(y, 2459947.25)	3
+quarter(2459947)	1
+weekday(2459947, 2)	1
+date("01/03/2023")	2459947
+date("03 January 2023", "dd MMMM yyyy")	2459947
+weeknum(2459948)	1
+weeknum(2459948, 2)	2
+weeknum(2459948, 1, 2)	1
+weeknum(2459948, 2, 2)	1
+datepart(ww, 2459948, 2)	2
+datepart(y, 2459948.25)	4
+quarter(2459948)	1
+weekday(2459948, 2)	2
+date("01/04/2023")	2459948
+date("04 January 2023", "dd MMMM yyyy")	2459948
+weeknum(2459949)	1
+weeknum(2459949, 2)	2
+weeknum(2459949, 1, 2)	1
+weeknum(2459949, 2, 2)	1
+datepart(ww, 2459949, 2)	2
+datepart(y, 2459949.25)	5
+quarter(2459949)	1
+weekday(2459949, 2)	3
+date("01/05/2023")	2459949
+date("05 January 2023", "dd MMMM yyyy")	2459949
+weeknum(2460306)	52
+weeknum(2460306, 2)	53
+weeknum(2460306, 1, 2)	52
+weeknum(2460306, 2, 2)	52
+datepart(ww, 2460306, 2)	53
+datepart(y, 2460306.25)	362
+quarter(2460306)	4
+weekday(2460306, 2)	3
+date("12/28/2023")	2460306
+date("28 December 2023", "dd MMMM yyyy")	2460306
+weeknum(2460307)	52
+weeknum(2460307, 2)	53
+weeknum(2460307, 1, 2)	52
+weeknum(2460307, 2, 2)	52
+datepart(ww, 2460307, 2)	53
+datepart(y, 2460307.25)	363
+quarter(2460307)	4
+weekday(2460307, 2)	4
+date("12/29/2023")	2460307
+date("29 December 2023", "dd MMMM yyyy")	2460307
+weeknum(2460308)	52
+weeknum(2460308, 2)	53
+weeknum(2460308, 1, 2)	52
+weeknum(2460308, 2, 2)	52
+datepart(ww, 2460308, 2)	53
+datepart(y, 2460308.25)	364
+quarter(2460308)	4
+weekday(2460308, 2)	5
+date("12/30/2023")	2460308
+date("30 December 2023", "dd MMMM yyyy")	2460308
+weeknum(2460309)	53
+weeknum(2460309, 2)	53
+weeknum(2460309, 1, 2)	1
+weeknum(2460309, 2, 2)	52
+datepart(ww, 2460309, 2)	53
+datepart(y, 2460309.25)	365
+quarter(2460309)	4
+weekday(2460309, 2)	6
+date("12/31/2023")	2460309
+date("31 December 2023", "dd MMMM yyyy")	2460309
+weeknum(2460310)	1
+weeknum(2460310, 2)	1
+weeknum(2460310, 1, 2)	1
+weeknum(2460310, 2, 2)	1
+datepart(ww, 2460310, 2)	1
+datepart(y, 2460310.25)	1
+quarter(2460310)	1
+weekday(2460310, 2)	0
+date("01/01/2024")	2460310
+date("01 January 2024", "dd MMMM yyyy")	2460310
+weeknum(2460311)	1
+weeknum(2460311, 2)	1
+weeknum(2460311, 1, 2)	1
+weeknum(2460311, 2, 2)	1
+datepart(ww, 2460311, 2)	1
+datepart(y, 2460311.25)	2
+quarter(2460311)	1
+weekday(2460311, 2)	1
+date("01/02/2024")	2460311
+date("02 January 2024", "dd MMMM yyyy")	2460311
+weeknum(2460312)	1
+weeknum(2460312, 2)	1
+weeknum(2460312, 1, 2)	1
+weeknum(2460312, 2, 2)	1
+datepart(ww, 2460312, 2)	1
+datepart(y, 2460312.25)	3
+quarter(2460312)	1
+weekday(2460312, 2)	2
+date("01/03/2024")	2460312
+date("03 January 2024", "dd MMMM yyyy")	2460312
+weeknum(2460313)	1
+weeknum(2460313, 2)	1
+weeknum(2460313, 1, 2)	1
+weeknum(2460313, 2, 2)	1
+datepart(ww, 2460313, 2)	1
+datepart(y, 2460313.25)	4
+quarter(2460313)	1
+weekday(2460313, 2)	3
+date("01/04/2024")	2460313
+date("04 January 2024", "dd MMMM yyyy")	2460313
+weeknum(2460314)	1
+weeknum(2460314, 2)	1
+weeknum(2460314, 1, 2)	1
+weeknum(2460314, 2, 2)	1
+datepart(ww, 2460314, 2)	1
+datepart(y, 2460314.25)	5
+quarter(2460314)	1
+weekday(2460314, 2)	4
+date("01/05/2024")	2460314
+date("05 January 2024", "dd MMMM yyyy")	2460314
+weeknum(2461402)	53
+weeknum(2461402, 2)	53
+weeknum(2461402, 1, 2)	52
+weeknum(2461402, 2, 2)	53
+datepart(ww, 2461402, 2)	53
+datepart(y, 2461402.25)	362
+quarter(2461402)	4
+weekday(2461402, 2)	0
+date("12/28/2026")	2461402
+date("28 December 2026", "dd MMMM yyyy")	2461402
+weeknum(2461403)	53
+weeknum(2461403, 2)	53
+weeknum(2461403, 1, 2)	52
+weeknum(2461403, 2, 2)	53
+datepart(ww, 2461403, 2)	53
+datepart(y, 2461403.25)	363
+quarter(2461403)	4
+weekday(2461403, 2)	1
+date("12/29/2026")	2461403
+date("29 December 2026", "dd MMMM yyyy")	2461403
+weeknum(2461404)	53
+weeknum(2461404, 2)	53
+weeknum(2461404, 1, 2)	52
+weeknum(2461404, 2, 2)	53
+datepart(ww, 2461404, 2)	53
+datepart(y, 2461404.25)	364
+quarter(2461404)	4
+weekday(2461404, 2)	2
+date("12/30/2026")	2461404
+date("30 December 2026", "dd MMMM yyyy")	2461404
+weeknum(2461405)	53
+weeknum(2461405, 2)	53
+weeknum(2461405, 1, 2)	52
+weeknum(2461405, 2, 2)	53
+datepart(ww, 2461405, 2)	53
+datepart(y, 2461405.25)	365
+quarter(2461405)	4
+weekday(2461405, 2)	3
+date("12/31/2026")	2461405
+date("31 December 2026", "dd MMMM yyyy")	2461405
+weeknum(2461406)	1
+weeknum(2461406, 2)	1
+weeknum(2461406, 1, 2)	52
+weeknum(2461406, 2, 2)	53
+datepart(ww, 2461406, 2)	1
+datepart(y, 2461406.25)	1
+quarter(2461406)	1
+weekday(2461406, 2)	4
+date("01/01/2027")	2461406
+date("01 January 2027", "dd MMMM yyyy")	2461406
+weeknum(2461407)	1
+weeknum(2461407, 2)	1
+weeknum(2461407, 1, 2)	52
+weeknum(2461407, 2, 2)	53
+datepart(ww, 2461407, 2)	1
+datepart(y, 2461407.25)	2
+quarter(2461407)	1
+weekday(2461407, 2)	5
+date("01/02/2027")	2461407
+date("02 January 2027", "dd MMMM yyyy")	2461407
+weeknum(2461408)	2
+weeknum(2461408, 2)	1
+weeknum(2461408, 1, 2)	1
+weeknum(2461408, 2, 2)	53
+datepart(ww, 2461408, 2)	1
+datepart(y, 2461408.25)	3
+quarter(2461408)	1
+weekday(2461408, 2)	6
+date("01/03/2027")	2461408
+date("03 January 2027", "dd MMMM yyyy")	2461408
+weeknum(2461409)	2
+weeknum(2461409, 2)	2
+weeknum(2461409, 1, 2)	1
+weeknum(2461409, 2, 2)	1
+datepart(ww, 2461409, 2)	2
+datepart(y, 2461409.25)	4
+quarter(2461409)	1
+weekday(2461409, 2)	0
+date("01/04/2027")	2461409
+date("04 January 2027", "dd MMMM yyyy")	2461409
+weeknum(2461410)	2
+weeknum(2461410, 2)	2
+weeknum(2461410, 1, 2)	1
+weeknum(2461410, 2, 2)	1
+datepart(ww, 2461410, 2)	2
+datepart(y, 2461410.25)	5
+quarter(2461410)	1
+weekday(2461410, 2)	1
+date("01/05/2027")	2461410
+date("05 January 2027", "dd MMMM yyyy")	2461410
+weeknum(2421612)	3
+weeknum(2421612, 2)	3
+weeknum(2421612, 1, 2)	3
+weeknum(2421612, 2, 2)	3
+datepart(ww, 2421612, 2)	3
+datepart(y, 2421612.25)	19
+quarter(2421612)	1
+weekday(2421612, 2)	5
+date("01/19/1918")	2421612
+date("19 January 1918", "dd MMMM yyyy")	2421612
+weeknum(2464851)	23
+weeknum(2464851, 2)	23
+weeknum(2464851, 1, 2)	23
+weeknum(2464851, 2, 2)	23
+datepart(ww, 2464851, 2)	23
+datepart(y, 2464851.25)	159
+quarter(2464851)	2
+weekday(2464851, 2)	5
+date("06/07/2036")	2464851
+date("07 June 2036", "dd MMMM yyyy")	2464851
+weeknum(2439478)	52
+weeknum(2439478, 2)	52
+weeknum(2439478, 1, 2)	51
+weeknum(2439478, 2, 2)	51
+datepart(ww, 2439478, 2)	52
+datepart(y, 2439478.25)	353
+quarter(2439478)	4
+weekday(2439478, 2)	0
+date("12/19/1966")	2439478
+date("19 December 1966", "dd MMMM yyyy")	2439478
+weeknum(2455083)	37
+weeknum(2455083, 2)	37
+weeknum(2455083, 1, 2)	36
+weeknum(2455083, 2, 2)	37
+datepart(ww, 2455083, 2)	37
+datepart(y, 2455083.25)	252
+quarter(2455083)	3
+weekday(2455083, 2)	2
+date("09/09/2009")	2455083
+date("09 September 2009", "dd MMMM yyyy")	2455083
+weeknum(2475536)	37
+weeknum(2475536, 2)	37
+weeknum(2475536, 1, 2)	36
+weeknum(2475536, 2, 2)	37
+datepart(ww, 2475536, 2)	37
+datepart(y, 2475536.25)	251
+quarter(2475536)	3
+weekday(2475536, 2)	1
+date("09/08/2065")	2475536
+date("08 September 2065", "dd MMMM yyyy")	2475536
+weeknum(2447291)	20
+weeknum(2447291, 2)	20
+weeknum(2447291, 1, 2)	19
+weeknum(2447291, 2, 2)	19
+datepart(ww, 2447291, 2)	20
+datepart(y, 2447291.25)	131
+quarter(2447291)	2
+weekday(2447291, 2)	1
+date("05/10/1988")	2447291
+date("10 May 1988", "dd MMMM yyyy")	2447291
+weeknum(2472801)	11
+weeknum(2472801, 2)	11
+weeknum(2472801, 1, 2)	11
+weeknum(2472801, 2, 2)	11
+datepart(ww, 2472801, 2)	11
+datepart(y, 2472801.25)	73
+quarter(2472801)	1
+weekday(2472801, 2)	3
+date("03/14/2058")	2472801
+date("14 March 2058", "dd MMMM yyyy")	2472801
+weeknum(2419779)	3
+weeknum(2419779, 2)	2
+weeknum(2419779, 1, 2)	3
+weeknum(2419779, 2, 2)	2
+datepart(ww, 2419779, 2)	2
+datepart(y, 2419779.25)	12
+quarter(2419779)	1
+weekday(2419779, 2)	6
+date("01/12/1913")	2419779
+date("12 January 1913", "dd MMMM yyyy")	2419779
+weeknum(2450769)	47
+weeknum(2450769, 2)	47
+weeknum(2450769, 1, 2)	47
+weeknum(2450769, 2, 2)	47
+datepart(ww, 2450769, 2)	47
+datepart(y, 2450769.25)	321
+quarter(2450769)	4
+weekday(2450769, 2)	0
+date("11/17/1997")	2450769
+date("17 November 1997", "dd MMMM yyyy")	2450769
+weeknum(2438102)	11
+weeknum(2438102, 2)	11
+weeknum(2438102, 1, 2)	11
+weeknum(2438102, 2, 2)	11
+datepart(ww, 2438102, 2)	11
+datepart(y, 2438102.25)	73
+quarter(2438102)	1
+weekday(2438102, 2)	3
+date("03/14/1963")	2438102
+date("14 March 1963", "dd MMMM yyyy")	2438102
+weeknum(2462800)	43
+weeknum(2462800, 2)	43
+weeknum(2462800, 1, 2)	43
+weeknum(2462800, 2, 2)	43
+datepart(ww, 2462800, 2)	43
+datepart(y, 2462800.25)	299
+quarter(2462800)	4
+weekday(2462800, 2)	5
+date("10/26/2030")	2462800
+date("26 October 2030", "dd MMMM yyyy")	2462800
+weeknum(2417517)	44
+weeknum(2417517, 2)	44
+weeknum(2417517, 1, 2)	44
+weeknum(2417517, 2, 2)	44
+datepart(ww, 2417517, 2)	44
+datepart(y, 2417517.25)	307
+quarter(2417517)	4
+weekday(2417517, 2)	5
+date("11/03/1906")	2417517
+date("03 November 1906", "dd MMMM yyyy")	2417517
+weeknum(2444635)	5
+weeknum(2444635, 2)	5
+weeknum(2444635, 1, 2)	4
+weeknum(2444635, 2, 2)	5
+datepart(ww, 2444635, 2)	5
+datepart(y, 2444635.25)	31
+quarter(2444635)	1
+weekday(2444635, 2)	5
+date("01/31/1981")	2444635
+date("31 January 1981", "dd MMMM yyyy")	2444635
+weeknum(2479689)	4
+weeknum(2479689, 2)	4
+weeknum(2479689, 1, 2)	3
+weeknum(2479689, 2, 2)	3
+datepart(ww, 2479689, 2)	4
+datepart(y, 2479689.25)	21
+quarter(2479689)	1
+weekday(2479689, 2)	3
+date("01/21/2077")	2479689
+date("21 January 2077", "dd MMMM yyyy")	2479689
+weeknum(2440025)	25
+weeknum(2440025, 2)	25
+weeknum(2440025, 1, 2)	25
+weeknum(2440025, 2, 2)	25
+datepart(ww, 2440025, 2)	25
+datepart(y, 2440025.25)	170
+quarter(2440025)	2
+weekday(2440025, 2)	1
+date("06/18/1968")	2440025
+date("18 June 1968", "dd MMMM yyyy")	2440025
+weeknum(2417074)	33
+weeknum(2417074, 2)	34
+weeknum(2417074, 1, 2)	33
+weeknum(2417074, 2, 2)	33
+datepart(ww, 2417074, 2)	34
+datepart(y, 2417074.25)	229
+quarter(2417074)	3
+weekday(2417074, 2)	3
+date("08/17/1905")	2417074
+date("17 August 1905", "dd MMMM yyyy")	2417074
+weeknum(2457270)	36
+weeknum(2457270, 2)	36
+weeknum(2457270, 1, 2)	35
+weeknum(2457270, 2, 2)	36
+datepart(ww, 2457270, 2)	36
+datepart(y, 2457270.25)	248
+quarter(2457270)	3
+weekday(2457270, 2)	5
+date("09/05/2015")	2457270
+date("05 September 2015", "dd MMMM yyyy")	2457270
+weeknum(2423703)	41
+weeknum(2423703, 2)	41
+weeknum(2423703, 1, 2)	41
+weeknum(2423703, 2, 2)	41
+datepart(ww, 2423703, 2)	41
+datepart(y, 2423703.25)	284
+quarter(2423703)	4
+weekday(2423703, 2)	3
+date("10/11/1923")	2423703
+date("11 October 1923", "dd MMMM yyyy")	2423703
+weeknum(2460017)	11
+weeknum(2460017, 2)	12
+weeknum(2460017, 1, 2)	11
+weeknum(2460017, 2, 2)	11
+datepart(ww, 2460017, 2)	12
+datepart(y, 2460017.25)	73
+quarter(2460017)	1
+weekday(2460017, 2)	1
+date("03/14/2023")	2460017
+date("14 March 2023", "dd MMMM yyyy")	2460017
+weeknum(2435832)	52
+weeknum(2435832, 2)	53
+weeknum(2435832, 1, 2)	52
+weeknum(2435832, 2, 2)	52
+datepart(ww, 2435832, 2)	53
+datepart(y, 2435832.25)	360
+quarter(2435832)	4
+weekday(2435832, 2)	1
+date("12/25/1956")	2435832
+date("25 December 1956", "dd MMMM yyyy")	2435832
+weeknum(2448451)	29
+weeknum(2448451, 2)	28
+weeknum(2448451, 1, 2)	29
+weeknum(2448451, 2, 2)	28
+datepart(ww, 2448451, 2)	28
+datepart(y, 2448451.25)	195
+quarter(2448451)	3
+weekday(2448451, 2)	6
+date("07/14/1991")	2448451
+date("14 July 1991", "dd MMMM yyyy")	2448451
+weeknum(2416448)	49
+weeknum(2416448, 2)	49
+weeknum(2416448, 1, 2)	48
+weeknum(2416448, 2, 2)	49
+datepart(ww, 2416448, 2)	49
+datepart(y, 2416448.25)	334
+quarter(2416448)	4
+weekday(2416448, 2)	0
+date("11/30/1903")	2416448
+date("30 November 1903", "dd MMMM yyyy")	2416448
+weeknum(2427352)	40
+weeknum(2427352, 2)	41
+weeknum(2427352, 1, 2)	40
+weeknum(2427352, 2, 2)	40
+datepart(ww, 2427352, 2)	41
+datepart(y, 2427352.25)	280
+quarter(2427352)	4
+weekday(2427352, 2)	5
+date("10/07/1933")	2427352
+date("07 October 1933", "dd MMMM yyyy")	2427352
+weeknum(2437234)	44
+weeknum(2437234, 2)	44
+weeknum(2437234, 1, 2)	43
+weeknum(2437234, 2, 2)	43
+datepart(ww, 2437234, 2)	44
+datepart(y, 2437234.25)	301
+quarter(2437234)	4
+weekday(2437234, 2)	3
+date("10/27/1960")	2437234
+date("27 October 1960", "dd MMMM yyyy")	2437234
+weeknum(2423112)	9
+weeknum(2423112, 2)	10
+weeknum(2423112, 1, 2)	9
+weeknum(2423112, 2, 2)	9
+datepart(ww, 2423112, 2)	10
+datepart(y, 2423112.25)	58
+quarter(2423112)	1
+weekday(2423112, 2)	0
+date("02/27/1922")	2423112
+date("27 February 1922", "dd MMMM yyyy")	2423112
+weeknum(2482295)	11
+weeknum(2482295, 2)	11
+weeknum(2482295, 1, 2)	10
+weeknum(2482295, 2, 2)	10
+datepart(ww, 2482295, 2)	11
+datepart(y, 2482295.25)	71
+quarter(2482295)	1
+weekday(2482295, 2)	5
+date("03/11/2084")	2482295
+date("11 March 2084", "dd MMMM yyyy")	2482295
+weeknum(2422405)	13
+weeknum(2422405, 2)	13
+weeknum(2422405, 1, 2)	12
+weeknum(2422405, 2, 2)	13
+datepart(ww, 2422405, 2)	13
+datepart(y, 2422405.25)	82
+quarter(2422405)	1
+weekday(2422405, 2)	0
+date("03/22/1920")	2422405
+date("22 March 1920", "dd MMMM yyyy")	2422405
+weeknum(2462229)	14
+weeknum(2462229, 2)	14
+weeknum(2462229, 1, 2)	14
+weeknum(2462229, 2, 2)	14
+datepart(ww, 2462229, 2)	14
+datepart(y, 2462229.25)	93
+quarter(2462229)	2
+weekday(2462229, 2)	1
+date("04/03/2029")	2462229
+date("03 April 2029", "dd MMMM yyyy")	2462229
+weeknum(2480930)	24
+weeknum(2480930, 2)	24
+weeknum(2480930, 1, 2)	24
+weeknum(2480930, 2, 2)	24
+datepart(ww, 2480930, 2)	24
+datepart(y, 2480930.25)	167
+quarter(2480930)	2
+weekday(2480930, 2)	5
+date("06/15/2080")	2480930
+date("15 June 2080", "dd MMMM yyyy")	2480930
+weeknum(2466961)	12
+weeknum(2466961, 2)	12
+weeknum(2466961, 1, 2)	12
+weeknum(2466961, 2, 2)	12
+datepart(ww, 2466961, 2)	12
+datepart(y, 2466961.25)	77
+quarter(2466961)	1
+weekday(2466961, 2)	1
+date("03/18/2042")	2466961
+date("18 March 2042", "dd MMMM yyyy")	2466961
+weeknum(2448555)	43
+weeknum(2448555, 2)	43
+weeknum(2448555, 1, 2)	43
+weeknum(2448555, 2, 2)	43
+datepart(ww, 2448555, 2)	43
+datepart(y, 2448555.25)	299
+quarter(2448555)	4
+weekday(2448555, 2)	5
+date("10/26/1991")	2448555
+date("26 October 1991", "dd MMMM yyyy")	2448555
+weeknum(2482331)	17
+weeknum(2482331, 2)	16
+weeknum(2482331, 1, 2)	16
+weeknum(2482331, 2, 2)	15
+datepart(ww, 2482331, 2)	16
+datepart(y, 2482331.25)	107
+quarter(2482331)	2
+weekday(2482331, 2)	6
+date("04/16/2084")	2482331
+date("16 April 2084", "dd MMMM yyyy")	2482331
+weeknum(2450264)	27
+weeknum(2450264, 2)	26
+weeknum(2450264, 1, 2)	27
+weeknum(2450264, 2, 2)	26
+datepart(ww, 2450264, 2)	26
+datepart(y, 2450264.25)	182
+quarter(2450264)	2
+weekday(2450264, 2)	6
+date("06/30/1996")	2450264
+date("30 June 1996", "dd MMMM yyyy")	2450264
+weeknum(2470051)	36
+weeknum(2470051, 2)	36
+weeknum(2470051, 1, 2)	35
+weeknum(2470051, 2, 2)	35
+datepart(ww, 2470051, 2)	36
+datepart(y, 2470051.25)	245
+quarter(2470051)	3
+weekday(2470051, 2)	4
+date("09/02/2050")	2470051
+date("02 September 2050", "dd MMMM yyyy")	2470051
+weeknum(2426072)	15
+weeknum(2426072, 2)	14
+weeknum(2426072, 1, 2)	15
+weeknum(2426072, 2, 2)	14
+datepart(ww, 2426072, 2)	14
+datepart(y, 2426072.25)	96
+quarter(2426072)	2
+weekday(2426072, 2)	6
+date("04/06/1930")	2426072
+date("06 April 1930", "dd MMMM yyyy")	2426072
+weeknum(2424681)	25
+weeknum(2424681, 2)	25
+weeknum(2424681, 1, 2)	24
+weeknum(2424681, 2, 2)	24
+datepart(ww, 2424681, 2)	25
+datepart(y, 2424681.25)	166
+quarter(2424681)	2
+weekday(2424681, 2)	1
+date("06/15/1926")	2424681
+date("15 June 1926", "dd MMMM yyyy")	2424681
+weeknum(2440133)	40
+weeknum(2440133, 2)	40
+weeknum(2440133, 1, 2)	40
+weeknum(2440133, 2, 2)	40
+datepart(ww, 2440133, 2)	40
+datepart(y, 2440133.25)	278
+quarter(2440133)	4
+weekday(2440133, 2)	4
+date("10/04/1968")	2440133
+date("04 October 1968", "dd MMMM yyyy")	2440133
+weeknum(2431522)	10
+weeknum(2431522, 2)	10
+weeknum(2431522, 1, 2)	10
+weeknum(2431522, 2, 2)	10
+datepart(ww, 2431522, 2)	10
+datepart(y, 2431522.25)	67
+quarter(2431522)	1
+weekday(2431522, 2)	3
+date("03/08/1945")	2431522
+date("08 March 1945", "dd MMMM yyyy")	2431522
+weeknum(2454917)	13
+weeknum(2454917, 2)	13
+weeknum(2454917, 1, 2)	12
+weeknum(2454917, 2, 2)	13
+datepart(ww, 2454917, 2)	13
+datepart(y, 2454917.25)	86
+quarter(2454917)	1
+weekday(2454917, 2)	4
+date("03/27/2009")	2454917
+date("27 March 2009", "dd MMMM yyyy")	2454917
+weeknum(2465545)	19
+weeknum(2465545, 2)	18
+weeknum(2465545, 1, 2)	18
+weeknum(2465545, 2, 2)	17
+datepart(ww, 2465545, 2)	18
+datepart(y, 2465545.25)	122
+quarter(2465545)	2
+weekday(2465545, 2)	6
+date("05/02/2038")	2465545
+date("02 May 2038", "dd MMMM yyyy")	2465545
+weeknum(2439991)	20
+weeknum(2439991, 2)	20
+weeknum(2439991, 1, 2)	20
+weeknum(2439991, 2, 2)	20
+datepart(ww, 2439991, 2)	20
+datepart(y, 2439991.25)	136
+quarter(2439991)	2
+weekday(2439991, 2)	2
+date("05/15/1968")	2439991
+date("15 May 1968", "dd MMMM yyyy")	2439991
+weeknum(2464501)	25
+weeknum(2464501, 2)	25
+weeknum(2464501, 1, 2)	25
+weeknum(2464501, 2, 2)	25
+datepart(ww, 2464501, 2)	25
+datepart(y, 2464501.25)	174
+quarter(2464501)	2
+weekday(2464501, 2)	5
+date("06/23/2035")	2464501
+date("23 June 2035", "dd MMMM yyyy")	2464501
+weeknum(2425694)	13
+weeknum(2425694, 2)	12
+weeknum(2425694, 1, 2)	13
+weeknum(2425694, 2, 2)	12
+datepart(ww, 2425694, 2)	12
+datepart(y, 2425694.25)	83
+quarter(2425694)	1
+weekday(2425694, 2)	6
+date("03/24/1929")	2425694
+date("24 March 1929", "dd MMMM yyyy")	2425694
+weeknum(2458630)	22
+weeknum(2458630, 2)	22
+weeknum(2458630, 1, 2)	22
+weeknum(2458630, 2, 2)	22
+datepart(ww, 2458630, 2)	22
+datepart(y, 2458630.25)	147
+quarter(2458630)	2
+weekday(2458630, 2)	0
+date("05/27/2019")	2458630
+date("27 May 2019", "dd MMMM yyyy")	2458630
+weeknum(2434477)	15
+weeknum(2434477, 2)	15
+weeknum(2434477, 1, 2)	14
+weeknum(2434477, 2, 2)	15
+datepart(ww, 2434477, 2)	15
+datepart(y, 2434477.25)	100
+quarter(2434477)	2
+weekday(2434477, 2)	4
+date("04/10/1953")	2434477
+date("10 April 1953", "dd MMMM yyyy")	2434477
+weeknum(2442480)	11
+weeknum(2442480, 2)	10
+weeknum(2442480, 1, 2)	11
+weeknum(2442480, 2, 2)	10
+datepart(ww, 2442480, 2)	10
+datepart(y, 2442480.25)	68
+quarter(2442480)	1
+weekday(2442480, 2)	6
+date("03/09/1975")	2442480
+date("09 March 1975", "dd MMMM yyyy")	2442480
+weeknum(2476645)	38
+weeknum(2476645, 2)	39
+weeknum(2476645, 1, 2)	38
+weeknum(2476645, 2, 2)	38
+datepart(ww, 2476645, 2)	39
+datepart(y, 2476645.25)	265
+quarter(2476645)	3
+weekday(2476645, 2)	4
+date("09/21/2068")	2476645
+date("21 September 2068", "dd MMMM yyyy")	2476645
+weeknum(2451937)	5
+weeknum(2451937, 2)	4
+weeknum(2451937, 1, 2)	5
+weeknum(2451937, 2, 2)	4
+datepart(ww, 2451937, 2)	4
+datepart(y, 2451937.25)	28
+quarter(2451937)	1
+weekday(2451937, 2)	6
+date("01/28/2001")	2451937
+date("28 January 2001", "dd MMMM yyyy")	2451937
+weeknum(2444340)	15
+weeknum(2444340, 2)	15
+weeknum(2444340, 1, 2)	15
+weeknum(2444340, 2, 2)	15
+datepart(ww, 2444340, 2)	15
+datepart(y, 2444340.25)	102
+quarter(2444340)	2
+weekday(2444340, 2)	4
+date("04/11/1980")	2444340
+date("11 April 1980", "dd MMMM yyyy")	2444340
+weeknum(2444203)	48
+weeknum(2444203, 2)	48
+weeknum(2444203, 1, 2)	48
+weeknum(2444203, 2, 2)	48
+datepart(ww, 2444203, 2)	48
+datepart(y, 2444203.25)	330
+quarter(2444203)	4
+weekday(2444203, 2)	0
+date("11/26/1979")	2444203
+date("26 November 1979", "dd MMMM yyyy")	2444203
+weeknum(2472010)	3
+weeknum(2472010, 2)	3
+weeknum(2472010, 1, 2)	2
+weeknum(2472010, 2, 2)	2
+datepart(ww, 2472010, 2)	3
+datepart(y, 2472010.25)	13
+quarter(2472010)	1
+weekday(2472010, 2)	3
+date("01/13/2056")	2472010
+date("13 January 2056", "dd MMMM yyyy")	2472010
+weeknum(2439442)	47
+weeknum(2439442, 2)	46
+weeknum(2439442, 1, 2)	46
+weeknum(2439442, 2, 2)	45
+datepart(ww, 2439442, 2)	46
+datepart(y, 2439442.25)	317
+quarter(2439442)	4
+weekday(2439442, 2)	6
+date("11/13/1966")	2439442
+date("13 November 1966", "dd MMMM yyyy")	2439442
+weeknum(2452461)	27
+weeknum(2452461, 2)	27
+weeknum(2452461, 1, 2)	27
+weeknum(2452461, 2, 2)	27
+datepart(ww, 2452461, 2)	27
+datepart(y, 2452461.25)	187
+quarter(2452461)	3
+weekday(2452461, 2)	5
+date("07/06/2002")	2452461
+date("06 July 2002", "dd MMMM yyyy")	2452461
+weeknum(2424731)	32
+weeknum(2424731, 2)	32
+weeknum(2424731, 1, 2)	31
+weeknum(2424731, 2, 2)	31
+datepart(ww, 2424731, 2)	32
+datepart(y, 2424731.25)	216
+quarter(2424731)	3
+weekday(2424731, 2)	2
+date("08/04/1926")	2424731
+date("04 August 1926", "dd MMMM yyyy")	2424731
+weeknum(2445636)	44
+weeknum(2445636, 2)	44
+weeknum(2445636, 1, 2)	43
+weeknum(2445636, 2, 2)	43
+datepart(ww, 2445636, 2)	44
+datepart(y, 2445636.25)	302
+quarter(2445636)	4
+weekday(2445636, 2)	5
+date("10/29/1983")	2445636
+date("29 October 1983", "dd MMMM yyyy")	2445636
+weeknum(2468348)	1
+weeknum(2468348, 2)	1
+weeknum(2468348, 1, 2)	1
+weeknum(2468348, 2, 2)	1
+datepart(ww, 2468348, 2)	1
+datepart(y, 2468348.25)	3
+quarter(2468348)	1
+weekday(2468348, 2)	2
+date("01/03/2046")	2468348
+date("03 January 2046", "dd MMMM yyyy")	2468348
+weeknum(2462449)	45
+weeknum(2462449, 2)	45
+weeknum(2462449, 1, 2)	45
+weeknum(2462449, 2, 2)	45
+datepart(ww, 2462449, 2)	45
+datepart(y, 2462449.25)	313
+quarter(2462449)	4
+weekday(2462449, 2)	4
+date("11/09/2029")	2462449
+date("09 November 2029", "dd MMMM yyyy")	2462449
+weeknum(2436410)	30
+weeknum(2436410, 2)	30
+weeknum(2436410, 1, 2)	30
+weeknum(2436410, 2, 2)	30
+datepart(ww, 2436410, 2)	30
+datepart(y, 2436410.25)	207
+quarter(2436410)	3
+weekday(2436410, 2)	5
+date("07/26/1958")	2436410
+date("26 July 1958", "dd MMMM yyyy")	2436410
+weeknum(2481371)	35
+weeknum(2481371, 2)	35
+weeknum(2481371, 1, 2)	35
+weeknum(2481371, 2, 2)	35
+datepart(ww, 2481371, 2)	35
+datepart(y, 2481371.25)	242
+quarter(2481371)	3
+weekday(2481371, 2)	5
+date("08/30/2081")	2481371
+date("30 August 2081", "dd MMMM yyyy")	2481371
+weeknum(2423811)	5
+weeknum(2423811, 2)	4
+weeknum(2423811, 1, 2)	5
+weeknum(2423811, 2, 2)	4
+datepart(ww, 2423811, 2)	4
+datepart(y, 2423811.25)	27
+quarter(2423811)	1
+weekday(2423811, 2)	6
+date("01/27/1924")	2423811
+date("27 January 1924", "dd MMMM yyyy")	2423811
+weeknum(2462155)	3
+weeknum(2462155, 2)	3
+weeknum(2462155, 1, 2)	3
+weeknum(2462155, 2, 2)	3
+datepart(ww, 2462155, 2)	3
+datepart(y, 2462155.25)	19
+quarter(2462155)	1
+weekday(2462155, 2)	4
+date("01/19/2029")	2462155
+date("19 January 2029", "dd MMMM yyyy")	2462155
+weeknum(2443866)	52
+weeknum(2443866, 2)	52
+weeknum(2443866, 1, 2)	52
+weeknum(2443866, 2, 2)	51
+datepart(ww, 2443866, 2)	52
+datepart(y, 2443866.25)	358
+quarter(2443866)	4
+weekday(2443866, 2)	6
+date("12/24/1978")	2443866
+date("24 December 1978", "dd MMMM yyyy")	2443866
+weeknum(2485322)	26
+weeknum(2485322, 2)	26
+weeknum(2485322, 1, 2)	26
+weeknum(2485322, 2, 2)	26
+datepart(ww, 2485322, 2)	26
+datepart(y, 2485322.25)	176
+quarter(2485322)	2
+weekday(2485322, 2)	1
+date("06/24/2092")	2485322
+date("24 June 2092", "dd MMMM yyyy")	2485322
+weeknum(2471696)	10
+weeknum(2471696, 2)	10
+weeknum(2471696, 1, 2)	9
+weeknum(2471696, 2, 2)	9
+datepart(ww, 2471696, 2)	10
+datepart(y, 2471696.25)	64
+quarter(2471696)	1
+weekday(2471696, 2)	4
+date("03/05/2055")	2471696
+date("05 March 2055", "dd MMMM yyyy")	2471696
+weeknum(2459260)	8
+weeknum(2459260, 2)	8
+weeknum(2459260, 1, 2)	7
+weeknum(2459260, 2, 2)	7
+datepart(ww, 2459260, 2)	8
+datepart(y, 2459260.25)	46
+quarter(2459260)	1
+weekday(2459260, 2)	0
+date("02/15/2021")	2459260
+date("15 February 2021", "dd MMMM yyyy")	2459260
+weeknum(2484183)	20
+weeknum(2484183, 2)	20
+weeknum(2484183, 1, 2)	19
+weeknum(2484183, 2, 2)	19
+datepart(ww, 2484183, 2)	20
+datepart(y, 2484183.25)	132
+quarter(2484183)	2
+weekday(2484183, 2)	3
+date("05/12/2089")	2484183
+date("12 May 2089", "dd MMMM yyyy")	2484183
+weeknum(2478181)	50
+weeknum(2478181, 2)	50
+weeknum(2478181, 1, 2)	49
+weeknum(2478181, 2, 2)	49
+datepart(ww, 2478181, 2)	50
+datepart(y, 2478181.25)	340
+quarter(2478181)	4
+weekday(2478181, 2)	0
+date("12/05/2072")	2478181
+date("05 December 2072", "dd MMMM yyyy")	2478181
+weeknum(2447679)	22
+weeknum(2447679, 2)	23
+weeknum(2447679, 1, 2)	22
+weeknum(2447679, 2, 2)	22
+datepart(ww, 2447679, 2)	23
+datepart(y, 2447679.25)	153
+quarter(2447679)	2
+weekday(2447679, 2)	4
+date("06/02/1989")	2447679
+date("02 June 1989", "dd MMMM yyyy")	2447679
+weeknum(2480132)	15
+weeknum(2480132, 2)	15
+weeknum(2480132, 1, 2)	14
+weeknum(2480132, 2, 2)	14
+datepart(ww, 2480132, 2)	15
+datepart(y, 2480132.25)	99
+quarter(2480132)	2
+weekday(2480132, 2)	5
+date("04/09/2078")	2480132
+date("09 April 2078", "dd MMMM yyyy")	2480132
+weeknum(2418530)	33
+weeknum(2418530, 2)	33
+weeknum(2418530, 1, 2)	32
+weeknum(2418530, 2, 2)	32
+datepart(ww, 2418530, 2)	33
+datepart(y, 2418530.25)	224
+quarter(2418530)	3
+weekday(2418530, 2)	3
+date("08/12/1909")	2418530
+date("12 August 1909", "dd MMMM yyyy")	2418530
+weeknum(2425794)	27
+weeknum(2425794, 2)	27
+weeknum(2425794, 1, 2)	27
+weeknum(2425794, 2, 2)	27
+datepart(ww, 2425794, 2)	27
+datepart(y, 2425794.25)	183
+quarter(2425794)	3
+weekday(2425794, 2)	1
+date("07/02/1929")	2425794
+date("02 July 1929", "dd MMMM yyyy")	2425794
+weeknum(2443215)	12
+weeknum(2443215, 2)	11
+weeknum(2443215, 1, 2)	11
+weeknum(2443215, 2, 2)	10
+datepart(ww, 2443215, 2)	11
+datepart(y, 2443215.25)	72
+quarter(2443215)	1
+weekday(2443215, 2)	6
+date("03/13/1977")	2443215
+date("13 March 1977", "dd MMMM yyyy")	2443215
+weeknum(2424320)	25
+weeknum(2424320, 2)	25
+weeknum(2424320, 1, 2)	24
+weeknum(2424320, 2, 2)	25
+datepart(ww, 2424320, 2)	25
+datepart(y, 2424320.25)	170
+quarter(2424320)	2
+weekday(2424320, 2)	4
+date("06/19/1925")	2424320
+date("19 June 1925", "dd MMMM yyyy")	2424320
+weeknum(2461165)	19
+weeknum(2461165, 2)	19
+weeknum(2461165, 1, 2)	18
+weeknum(2461165, 2, 2)	19
+datepart(ww, 2461165, 2)	19
+datepart(y, 2461165.25)	125
+quarter(2461165)	2
+weekday(2461165, 2)	1
+date("05/05/2026")	2461165
+date("05 May 2026", "dd MMMM yyyy")	2461165
+weeknum(2437158)	33
+weeknum(2437158, 2)	33
+weeknum(2437158, 1, 2)	32
+weeknum(2437158, 2, 2)	32
+datepart(ww, 2437158, 2)	33
+datepart(y, 2437158.25)	225
+quarter(2437158)	3
+weekday(2437158, 2)	4
+date("08/12/1960")	2437158
+date("12 August 1960", "dd MMMM yyyy")	2437158
+weeknum(2419357)	46
+weeknum(2419357, 2)	47
+weeknum(2419357, 1, 2)	46
+weeknum(2419357, 2, 2)	46
+datepart(ww, 2419357, 2)	47
+datepart(y, 2419357.25)	321
+quarter(2419357)	4
+weekday(2419357, 2)	4
+date("11/17/1911")	2419357
+date("17 November 1911", "dd MMMM yyyy")	2419357
+weeknum(2457044)	4
+weeknum(2457044, 2)	4
+weeknum(2457044, 1, 2)	3
+weeknum(2457044, 2, 2)	4
+datepart(ww, 2457044, 2)	4
+datepart(y, 2457044.25)	22
+quarter(2457044)	1
+weekday(2457044, 2)	3
+date("01/22/2015")	2457044
+date("22 January 2015", "dd MMMM yyyy")	2457044
+weeknum(2423438)	3
+weeknum(2423438, 2)	3
+weeknum(2423438, 1, 2)	3
+weeknum(2423438, 2, 2)	3
+datepart(ww, 2423438, 2)	3
+datepart(y, 2423438.25)	19
+quarter(2423438)	1
+weekday(2423438, 2)	4
+date("01/19/1923")	2423438
+date("19 January 1923", "dd MMMM yyyy")	2423438
+weeknum(2474956)	6
+weeknum(2474956, 2)	6
+weeknum(2474956, 1, 2)	6
+weeknum(2474956, 2, 2)	6
+datepart(ww, 2474956, 2)	6
+datepart(y, 2474956.25)	37
+quarter(2474956)	1
+weekday(2474956, 2)	2
+date("02/06/2064")	2474956
+date("06 February 2064", "dd MMMM yyyy")	2474956
+weeknum(2447338)	27
+weeknum(2447338, 2)	26
+weeknum(2447338, 1, 2)	26
+weeknum(2447338, 2, 2)	25
+datepart(ww, 2447338, 2)	26
+datepart(y, 2447338.25)	178
+quarter(2447338)	2
+weekday(2447338, 2)	6
+date("06/26/1988")	2447338
+date("26 June 1988", "dd MMMM yyyy")	2447338
+weeknum(2442193)	22
+weeknum(2442193, 2)	21
+weeknum(2442193, 1, 2)	22
+weeknum(2442193, 2, 2)	21
+datepart(ww, 2442193, 2)	21
+datepart(y, 2442193.25)	146
+quarter(2442193)	2
+weekday(2442193, 2)	6
+date("05/26/1974")	2442193
+date("26 May 1974", "dd MMMM yyyy")	2442193
+weeknum(2423048)	53
+weeknum(2423048, 2)	52
+weeknum(2423048, 1, 2)	52
+weeknum(2423048, 2, 2)	51
+datepart(ww, 2423048, 2)	52
+datepart(y, 2423048.25)	359
+quarter(2423048)	4
+weekday(2423048, 2)	6
+date("12/25/1921")	2423048
+date("25 December 1921", "dd MMMM yyyy")	2423048
+weeknum(2455396)	30
+weeknum(2455396, 2)	30
+weeknum(2455396, 1, 2)	29
+weeknum(2455396, 2, 2)	29
+datepart(ww, 2455396, 2)	30
+datepart(y, 2455396.25)	200
+quarter(2455396)	3
+weekday(2455396, 2)	0
+date("07/19/2010")	2455396
+date("19 July 2010", "dd MMMM yyyy")	2455396
+weeknum(2442907)	20
+weeknum(2442907, 2)	19
+weeknum(2442907, 1, 2)	19
+weeknum(2442907, 2, 2)	19
+datepart(ww, 2442907, 2)	19
+datepart(y, 2442907.25)	130
+quarter(2442907)	2
+weekday(2442907, 2)	6
+date("05/09/1976")	2442907
+date("09 May 1976", "dd MMMM yyyy")	2442907
+weeknum(2454844)	3
+weeknum(2454844, 2)	3
+weeknum(2454844, 1, 2)	2
+weeknum(2454844, 2, 2)	3
+datepart(ww, 2454844, 2)	3
+datepart(y, 2454844.25)	13
+quarter(2454844)	1
+weekday(2454844, 2)	1
+date("01/13/2009")	2454844
+date("13 January 2009", "dd MMMM yyyy")	2454844
+weeknum(2425460)	31
+weeknum(2425460, 2)	32
+weeknum(2425460, 1, 2)	31
+weeknum(2425460, 2, 2)	31
+datepart(ww, 2425460, 2)	32
+datepart(y, 2425460.25)	215
+quarter(2425460)	3
+weekday(2425460, 2)	3
+date("08/02/1928")	2425460
+date("02 August 1928", "dd MMMM yyyy")	2425460
+weeknum(2480292)	38
+weeknum(2480292, 2)	38
+weeknum(2480292, 1, 2)	37
+weeknum(2480292, 2, 2)	37
+datepart(ww, 2480292, 2)	38
+datepart(y, 2480292.25)	259
+quarter(2480292)	3
+weekday(2480292, 2)	4
+date("09/16/2078")	2480292
+date("16 September 2078", "dd MMMM yyyy")	2480292
+weeknum(2417799)	33
+weeknum(2417799, 2)	33
+weeknum(2417799, 1, 2)	33
+weeknum(2417799, 2, 2)	33
+datepart(ww, 2417799, 2)	33
+datepart(y, 2417799.25)	224
+quarter(2417799)	3
+weekday(2417799, 2)	0
+date("08/12/1907")	2417799
+date("12 August 1907", "dd MMMM yyyy")	2417799
+weeknum(2474404)	31
+weeknum(2474404, 2)	32
+weeknum(2474404, 1, 2)	31
+weeknum(2474404, 2, 2)	31
+datepart(ww, 2474404, 2)	32
+datepart(y, 2474404.25)	215
+quarter(2474404)	3
+weekday(2474404, 2)	3
+date("08/03/2062")	2474404
+date("03 August 2062", "dd MMMM yyyy")	2474404
+weeknum(2445787)	13
+weeknum(2445787, 2)	14
+weeknum(2445787, 1, 2)	13
+weeknum(2445787, 2, 2)	13
+datepart(ww, 2445787, 2)	14
+datepart(y, 2445787.25)	88
+quarter(2445787)	1
+weekday(2445787, 2)	2
+date("03/28/1984")	2445787
+date("28 March 1984", "dd MMMM yyyy")	2445787
+weeknum(2468630)	41
+weeknum(2468630, 2)	41
+weeknum(2468630, 1, 2)	41
+weeknum(2468630, 2, 2)	41
+datepart(ww, 2468630, 2)	41
+datepart(y, 2468630.25)	285
+quarter(2468630)	4
+weekday(2468630, 2)	4
+date("10/12/2046")	2468630
+date("12 October 2046", "dd MMMM yyyy")	2468630
+weeknum(2480341)	45
+weeknum(2480341, 2)	45
+weeknum(2480341, 1, 2)	44
+weeknum(2480341, 2, 2)	44
+datepart(ww, 2480341, 2)	45
+datepart(y, 2480341.25)	308
+quarter(2480341)	4
+weekday(2480341, 2)	4
+date("11/04/2078")	2480341
+date("04 November 2078", "dd MMMM yyyy")	2480341
+weeknum(2445056)	14
+weeknum(2445056, 2)	13
+weeknum(2445056, 1, 2)	13
+weeknum(2445056, 2, 2)	12
+datepart(ww, 2445056, 2)	13
+datepart(y, 2445056.25)	87
+quarter(2445056)	1
+weekday(2445056, 2)	6
+date("03/28/1982")	2445056
+date("28 March 1982", "dd MMMM yyyy")	2445056
+weeknum(2465189)	20
+weeknum(2465189, 2)	20
+weeknum(2465189, 1, 2)	19
+weeknum(2465189, 2, 2)	20
+datepart(ww, 2465189, 2)	20
+datepart(y, 2465189.25)	131
+quarter(2465189)	2
+weekday(2465189, 2)	0
+date("05/11/2037")	2465189
+date("11 May 2037", "dd MMMM yyyy")	2465189
+weeknum(2451935)	4
+weeknum(2451935, 2)	4
+weeknum(2451935, 1, 2)	4
+weeknum(2451935, 2, 2)	4
+datepart(ww, 2451935, 2)	4
+datepart(y, 2451935.25)	26
+quarter(2451935)	1
+weekday(2451935, 2)	4
+date("01/26/2001")	2451935
+date("26 January 2001", "dd MMMM yyyy")	2451935
+weeknum(2426611)	40
+weeknum(2426611, 2)	39
+weeknum(2426611, 1, 2)	39
+weeknum(2426611, 2, 2)	39
+datepart(ww, 2426611, 2)	39
+datepart(y, 2426611.25)	270
+quarter(2426611)	3
+weekday(2426611, 2)	6
+date("09/27/1931")	2426611
+date("27 September 1931", "dd MMMM yyyy")	2426611
+weeknum(2437800)	20
+weeknum(2437800, 2)	20
+weeknum(2437800, 1, 2)	20
+weeknum(2437800, 2, 2)	20
+datepart(ww, 2437800, 2)	20
+datepart(y, 2437800.25)	136
+quarter(2437800)	2
+weekday(2437800, 2)	2
+date("05/16/1962")	2437800
+date("16 May 1962", "dd MMMM yyyy")	2437800
+weeknum(2464320)	52
+weeknum(2464320, 2)	52
+weeknum(2464320, 1, 2)	52
+weeknum(2464320, 2, 2)	51
+datepart(ww, 2464320, 2)	52
+datepart(y, 2464320.25)	358
+quarter(2464320)	4
+weekday(2464320, 2)	6
+date("12/24/2034")	2464320
+date("24 December 2034", "dd MMMM yyyy")	2464320
+weeknum(2477917)	12
+weeknum(2477917, 2)	12
+weeknum(2477917, 1, 2)	11
+weeknum(2477917, 2, 2)	11
+datepart(ww, 2477917, 2)	12
+datepart(y, 2477917.25)	76
+quarter(2477917)	1
+weekday(2477917, 2)	2
+date("03/16/2072")	2477917
+date("16 March 2072", "dd MMMM yyyy")	2477917
+weeknum(2420375)	36
+weeknum(2420375, 2)	36
+weeknum(2420375, 1, 2)	35
+weeknum(2420375, 2, 2)	36
+datepart(ww, 2420375, 2)	36
+datepart(y, 2420375.25)	243
+quarter(2420375)	3
+weekday(2420375, 2)	0
+date("08/31/1914")	2420375
+date("31 August 1914", "dd MMMM yyyy")	2420375
+weeknum(2446852)	9
+weeknum(2446852, 2)	9
+weeknum(2446852, 1, 2)	8
+weeknum(2446852, 2, 2)	9
+datepart(ww, 2446852, 2)	9
+datepart(y, 2446852.25)	57
+quarter(2446852)	1
+weekday(2446852, 2)	3
+date("02/26/1987")	2446852
+date("26 February 1987", "dd MMMM yyyy")	2446852
+weeknum(2452818)	26
+weeknum(2452818, 2)	26
+weeknum(2452818, 1, 2)	26
+weeknum(2452818, 2, 2)	26
+datepart(ww, 2452818, 2)	26
+datepart(y, 2452818.25)	179
+quarter(2452818)	2
+weekday(2452818, 2)	5
+date("06/28/2003")	2452818
+date("28 June 2003", "dd MMMM yyyy")	2452818
+weeknum(2438821)	10
+weeknum(2438821, 2)	10
+weeknum(2438821, 1, 2)	9
+weeknum(2438821, 2, 2)	9
+datepart(ww, 2438821, 2)	10
+datepart(y, 2438821.25)	61
+quarter(2438821)	1
+weekday(2438821, 2)	1
+date("03/02/1965")	2438821
+date("02 March 1965", "dd MMMM yyyy")	2438821
+weeknum(2447655)	19
+weeknum(2447655, 2)	20
+weeknum(2447655, 1, 2)	19
+weeknum(2447655, 2, 2)	19
+datepart(ww, 2447655, 2)	20
+datepart(y, 2447655.25)	129
+quarter(2447655)	2
+weekday(2447655, 2)	1
+date("05/09/1989")	2447655
+date("09 May 1989", "dd MMMM yyyy")	2447655
+weeknum(2436760)	28
+weeknum(2436760, 2)	28
+weeknum(2436760, 1, 2)	27
+weeknum(2436760, 2, 2)	28
+datepart(ww, 2436760, 2)	28
+datepart(y, 2436760.25)	192
+quarter(2436760)	3
+weekday(2436760, 2)	5
+date("07/11/1959")	2436760
+date("11 July 1959", "dd MMMM yyyy")	2436760
+weeknum(2419438)	6
+weeknum(2419438, 2)	6
+weeknum(2419438, 1, 2)	6
+weeknum(2419438, 2, 2)	6
+datepart(ww, 2419438, 2)	6
+datepart(y, 2419438.25)	37
+quarter(2419438)	1
+weekday(2419438, 2)	1
+date("02/06/1912")	2419438
+date("06 February 1912", "dd MMMM yyyy")	2419438
+weeknum(2429741)	17
+weeknum(2429741, 2)	17
+weeknum(2429741, 1, 2)	17
+weeknum(2429741, 2, 2)	17
+datepart(ww, 2429741, 2)	17
+datepart(y, 2429741.25)	113
+quarter(2429741)	2
+weekday(2429741, 2)	0
+date("04/22/1940")	2429741
+date("22 April 1940", "dd MMMM yyyy")	2429741
+weeknum(2473677)	32
+weeknum(2473677, 2)	32
+weeknum(2473677, 1, 2)	31
+weeknum(2473677, 2, 2)	32
+datepart(ww, 2473677, 2)	32
+datepart(y, 2473677.25)	219
+quarter(2473677)	3
+weekday(2473677, 2)	4
+date("08/06/2060")	2473677
+date("06 August 2060", "dd MMMM yyyy")	2473677
+weeknum(2422788)	15
+weeknum(2422788, 2)	15
+weeknum(2422788, 1, 2)	14
+weeknum(2422788, 2, 2)	14
+datepart(ww, 2422788, 2)	15
+datepart(y, 2422788.25)	99
+quarter(2422788)	2
+weekday(2422788, 2)	5
+date("04/09/1921")	2422788
+date("09 April 1921", "dd MMMM yyyy")	2422788
+weeknum(2465190)	20
+weeknum(2465190, 2)	20
+weeknum(2465190, 1, 2)	19
+weeknum(2465190, 2, 2)	20
+datepart(ww, 2465190, 2)	20
+datepart(y, 2465190.25)	132
+quarter(2465190)	2
+weekday(2465190, 2)	1
+date("05/12/2037")	2465190
+date("12 May 2037", "dd MMMM yyyy")	2465190
+weeknum(2461703)	44
+weeknum(2461703, 2)	44
+weeknum(2461703, 1, 2)	43
+weeknum(2461703, 2, 2)	43
+datepart(ww, 2461703, 2)	44
+datepart(y, 2461703.25)	298
+quarter(2461703)	4
+weekday(2461703, 2)	0
+date("10/25/2027")	2461703
+date("25 October 2027", "dd MMMM yyyy")	2461703
+weeknum(2439623)	19
+weeknum(2439623, 2)	20
+weeknum(2439623, 1, 2)	19
+weeknum(2439623, 2, 2)	19
+datepart(ww, 2439623, 2)	20
+datepart(y, 2439623.25)	133
+quarter(2439623)	2
+weekday(2439623, 2)	5
+date("05/13/1967")	2439623
+date("13 May 1967", "dd MMMM yyyy")	2439623
+weeknum(2456146)	32
+weeknum(2456146, 2)	33
+weeknum(2456146, 1, 2)	32
+weeknum(2456146, 2, 2)	32
+datepart(ww, 2456146, 2)	33
+datepart(y, 2456146.25)	220
+quarter(2456146)	3
+weekday(2456146, 2)	1
+date("08/07/2012")	2456146
+date("07 August 2012", "dd MMMM yyyy")	2456146
+weeknum(2433628)	50
+weeknum(2433628, 2)	51
+weeknum(2433628, 1, 2)	50
+weeknum(2433628, 2, 2)	50
+datepart(ww, 2433628, 2)	51
+datepart(y, 2433628.25)	347
+quarter(2433628)	4
+weekday(2433628, 2)	2
+date("12/13/1950")	2433628
+date("13 December 1950", "dd MMMM yyyy")	2433628
+weeknum(2417736)	24
+weeknum(2417736, 2)	24
+weeknum(2417736, 1, 2)	24
+weeknum(2417736, 2, 2)	24
+datepart(ww, 2417736, 2)	24
+datepart(y, 2417736.25)	161
+quarter(2417736)	2
+weekday(2417736, 2)	0
+date("06/10/1907")	2417736
+date("10 June 1907", "dd MMMM yyyy")	2417736
+weeknum(2466888)	1
+weeknum(2466888, 2)	1
+weeknum(2466888, 1, 2)	1
+weeknum(2466888, 2, 2)	1
+datepart(ww, 2466888, 2)	1
+datepart(y, 2466888.25)	4
+quarter(2466888)	1
+weekday(2466888, 2)	5
+date("01/04/2042")	2466888
+date("04 January 2042", "dd MMMM yyyy")	2466888
+weeknum(2475241)	47
+weeknum(2475241, 2)	47
+weeknum(2475241, 1, 2)	47
+weeknum(2475241, 2, 2)	47
+datepart(ww, 2475241, 2)	47
+datepart(y, 2475241.25)	322
+quarter(2475241)	4
+weekday(2475241, 2)	0
+date("11/17/2064")	2475241
+date("17 November 2064", "dd MMMM yyyy")	2475241
+weeknum(2428566)	6
+weeknum(2428566, 2)	6
+weeknum(2428566, 1, 2)	5
+weeknum(2428566, 2, 2)	5
+datepart(ww, 2428566, 2)	6
+datepart(y, 2428566.25)	33
+quarter(2428566)	1
+weekday(2428566, 2)	1
+date("02/02/1937")	2428566
+date("02 February 1937", "dd MMMM yyyy")	2428566
+weeknum(2429160)	39
+weeknum(2429160, 2)	39
+weeknum(2429160, 1, 2)	38
+weeknum(2429160, 2, 2)	38
+datepart(ww, 2429160, 2)	39
+datepart(y, 2429160.25)	262
+quarter(2429160)	3
+weekday(2429160, 2)	0
+date("09/19/1938")	2429160
+date("19 September 1938", "dd MMMM yyyy")	2429160
+weeknum(2419439)	6
+weeknum(2419439, 2)	6
+weeknum(2419439, 1, 2)	6
+weeknum(2419439, 2, 2)	6
+datepart(ww, 2419439, 2)	6
+datepart(y, 2419439.25)	38
+quarter(2419439)	1
+weekday(2419439, 2)	2
+date("02/07/1912")	2419439
+date("07 February 1912", "dd MMMM yyyy")	2419439
+datedif(2459245, 2459274, "Y")	0
+datedif(2459245, 2459274, "M")	1
+datedif(2459245, 2459274, "D")	29
+datedif(2459245, 2459274, "YM")	1
+datedif(2459245, 2459274, "MD")	1
+datedif(2458908, 2459273, "Y")	0
+datedif(2458908, 2459273, "M")	11
+datedif(2458908, 2459273, "D")	365
+datedif(2458908, 2459273, "YM")	11
+datedif(2458908, 2459273, "MD")	30
+datedif(2451910, 2452640, "Y")	2
+datedif(2451910, 2452640, "M")	24
+datedif(2451910, 2452640, "D")	730
+datedif(2451910, 2452640, "YM")	0
+datedif(2451910, 2452640, "MD")	0
+datedif(2460435, 2460435, "Y")	0
+datedif(2460435, 2460435, "M")	0
+datedif(2460435, 2460435, "D")	0
+datedif(2460435, 2460435, "YM")	0
+datedif(2460435, 2460435, "MD")	0
+datedif(2431632, 2485424, "Y")	147
+datedif(2431632, 2485424, "M")	1767
+datedif(2431632, 2485424, "D")	53792
+datedif(2431632, 2485424, "YM")	3
+datedif(2431632, 2485424, "MD")	8
+datedif(2417093, 2440946, "Y")	65
+datedif(2417093, 2440946, "M")	783
+datedif(2417093, 2440946, "D")	23853
+datedif(2417093, 2440946, "YM")	3
+datedif(2417093, 2440946, "MD")	21
+datedif(2420229, 2429327, "Y")	24
+datedif(2420229, 2429327, "M")	298
+datedif(2420229, 2429327, "D")	9098
+datedif(2420229, 2429327, "YM")	10
+datedif(2420229, 2429327, "MD")	26
+datedif(2425216, 2471885, "Y")	127
+datedif(2425216, 2471885, "M")	1533
+datedif(2425216, 2471885, "D")	46669
+datedif(2425216, 2471885, "YM")	9
+datedif(2425216, 2471885, "MD")	8
+datedif(2415740, 2481848, "Y")	180
+datedif(2415740, 2481848, "M")	2171
+datedif(2415740, 2481848, "D")	66108
+datedif(2415740, 2481848, "YM")	11
+datedif(2415740, 2481848, "MD")	28
+datedif(2440603, 2440732, "Y")	0
+datedif(2440603, 2440732, "M")	4
+datedif(2440603, 2440732, "D")	129
+datedif(2440603, 2440732, "YM")	4
+datedif(2440603, 2440732, "MD")	9
+datedif(2426583, 2488331, "Y")	169
+datedif(2426583, 2488331, "M")	2028
+datedif(2426583, 2488331, "D")	61748
+datedif(2426583, 2488331, "YM")	0
+datedif(2426583, 2488331, "MD")	21
+datedif(2428432, 2451535, "Y")	63
+datedif(2428432, 2451535, "M")	759
+datedif(2428432, 2451535, "D")	23103
+datedif(2428432, 2451535, "YM")	3
+datedif(2428432, 2451535, "MD")	2
+datedif(2447529, 2484187, "Y")	100
+datedif(2447529, 2484187, "M")	1204
+datedif(2447529, 2484187, "D")	36658
+datedif(2447529, 2484187, "YM")	4
+datedif(2447529, 2484187, "MD")	13
+datedif(2440312, 2446969, "Y")	18
+datedif(2440312, 2446969, "M")	218
+datedif(2440312, 2446969, "D")	6657
+datedif(2440312, 2446969, "YM")	2
+datedif(2440312, 2446969, "MD")	22
+datedif(2429268, 2486890, "Y")	157
+datedif(2429268, 2486890, "M")	1893
+datedif(2429268, 2486890, "D")	57622
+datedif(2429268, 2486890, "YM")	9
+datedif(2429268, 2486890, "MD")	4
+datedif(2441972, 2483681, "Y")	114
+datedif(2441972, 2483681, "M")	1370
+datedif(2441972, 2483681, "D")	41709
+datedif(2441972, 2483681, "YM")	2
+datedif(2441972, 2483681, "MD")	10
+datedif(2450955, 2479949, "Y")	79
+datedif(2450955, 2479949, "M")	952
+datedif(2450955, 2479949, "D")	28994
+datedif(2450955, 2479949, "YM")	4
+datedif(2450955, 2479949, "MD")	16
+datedif(2421229, 2444597, "Y")	63
+datedif(2421229, 2444597, "M")	767
+datedif(2421229, 2444597, "D")	23368
+datedif(2421229, 2444597, "YM")	11
+datedif(2421229, 2444597, "MD")	23
+datedif(2439640, 2443777, "Y")	11
+datedif(2439640, 2443777, "M")	135
+datedif(2439640, 2443777, "D")	4137
+datedif(2439640, 2443777, "YM")	3
+datedif(2439640, 2443777, "MD")	27
+datedif(2465845, 2474649, "Y")	24
+datedif(2465845, 2474649, "M")	289
+datedif(2465845, 2474649, "D")	8804
+datedif(2465845, 2474649, "YM")	1
+datedif(2465845, 2474649, "MD")	10
+datedif(2463799, 2475719, "Y")	32
+datedif(2463799, 2475719, "M")	391
+datedif(2463799, 2475719, "D")	11920
+datedif(2463799, 2475719, "YM")	7
+datedif(2463799, 2475719, "MD")	17
+datedif(2443515, 2482635, "Y")	107
+datedif(2443515, 2482635, "M")	1285
+datedif(2443515, 2482635, "D")	39120
+datedif(2443515, 2482635, "YM")	1
+datedif(2443515, 2482635, "MD")	7
+datedif(2422321, 2462659, "Y")	110
+datedif(2422321, 2462659, "M")	1325
+datedif(2422321, 2462659, "D")	40338
+datedif(2422321, 2462659, "YM")	5
+datedif(2422321, 2462659, "MD")	9
+datedif(2463294, 2483034, "Y")	54
+datedif(2463294, 2483034, "M")	648
+datedif(2463294, 2483034, "D")	19740
+datedif(2463294, 2483034, "YM")	0
+datedif(2463294, 2483034, "MD")	17
+datedif(2457036, 2471122, "Y")	38
+datedif(2457036, 2471122, "M")	462
+datedif(2457036, 2471122, "D")	14086
+datedif(2457036, 2471122, "YM")	6
+datedif(2457036, 2471122, "MD")	25
+datedif(2420679, 2446798, "Y")	71
+datedif(2420679, 2446798, "M")	858
+datedif(2420679, 2446798, "D")	26119
+datedif(2420679, 2446798, "YM")	6
+datedif(2420679, 2446798, "MD")	2
+datedif(2454045, 2470172, "Y")	44
+datedif(2454045, 2470172, "M")	529
+datedif(2454045, 2470172, "D")	16127
+datedif(2454045, 2470172, "YM")	1
+datedif(2454045, 2470172, "MD")	26
+datedif(2453694, 2462262, "Y")	23
+datedif(2453694, 2462262, "M")	281
+datedif(2453694, 2462262, "D")	8568
+datedif(2453694, 2462262, "YM")	5
+datedif(2453694, 2462262, "MD")	16
+datedif(2428755, 2466118, "Y")	102
+datedif(2428755, 2466118, "M")	1227
+datedif(2428755, 2466118, "D")	37363
+datedif(2428755, 2466118, "YM")	3
+datedif(2428755, 2466118, "MD")	16
+datedif(2457406, 2485057, "Y")	75
+datedif(2457406, 2485057, "M")	908
+datedif(2457406, 2485057, "D")	27651
+datedif(2457406, 2485057, "YM")	8
+datedif(2457406, 2485057, "MD")	14
+datedif(2436803, 2459569, "Y")	62
+datedif(2436803, 2459569, "M")	747
+datedif(2436803, 2459569, "D")	22766
+datedif(2436803, 2459569, "YM")	3
+datedif(2436803, 2459569, "MD")	28
+datedif(2438327, 2487151, "Y")	133
+datedif(2438327, 2487151, "M")	1604
+datedif(2438327, 2487151, "D")	48824
+datedif(2438327, 2487151, "YM")	8
+datedif(2438327, 2487151, "MD")	2
+datedif(2461492, 2487617, "Y")	71
+datedif(2461492, 2487617, "M")	858
+datedif(2461492, 2487617, "D")	26125
+datedif(2461492, 2487617, "YM")	6
+datedif(2461492, 2487617, "MD")	8
+datedif(2470499, 2488156, "Y")	48
+datedif(2470499, 2488156, "M")	580
+datedif(2470499, 2488156, "D")	17657
+datedif(2470499, 2488156, "YM")	4
+datedif(2470499, 2488156, "MD")	5
+datedif(2441572, 2455858, "Y")	39
+datedif(2441572, 2455858, "M")	469
+datedif(2441572, 2455858, "D")	14286
+datedif(2441572, 2455858, "YM")	1
+datedif(2441572, 2455858, "MD")	12
+datedif(2434195, 2455048, "Y")	57
+datedif(2434195, 2455048, "M")	685
+datedif(2434195, 2455048, "D")	20853
+datedif(2434195, 2455048, "YM")	1
+datedif(2434195, 2455048, "MD")	3
+datedif(2422073, 2482268, "Y")	164
+datedif(2422073, 2482268, "M")	1977
+datedif(2422073, 2482268, "D")	60195
+datedif(2422073, 2482268, "YM")	9
+datedif(2422073, 2482268, "MD")	19
+datedif(2440292, 2451564, "Y")	30
+datedif(2440292, 2451564, "M")	370
+datedif(2440292, 2451564, "D")	11272
+datedif(2440292, 2451564, "YM")	10
+datedif(2440292, 2451564, "MD")	9
+datedif(2448569, 2481710, "Y")	90
+datedif(2448569, 2481710, "M")	1088
+datedif(2448569, 2481710, "D")	33141
+datedif(2448569, 2481710, "YM")	8
+datedif(2448569, 2481710, "MD")	26
+datedif(2460656, 2462835, "Y")	5
+datedif(2460656, 2462835, "M")	71
+datedif(2460656, 2462835, "D")	2179
+datedif(2460656, 2462835, "YM")	11
+datedif(2460656, 2462835, "MD")	18
+datedif(2428339, 2484142, "Y")	152
+datedif(2428339, 2484142, "M")	1833
+datedif(2428339, 2484142, "D")	55803
+datedif(2428339, 2484142, "YM")	9
+datedif(2428339, 2484142, "MD")	12
+datedif(2447783, 2469509, "Y")	59
+datedif(2447783, 2469509, "M")	713
+datedif(2447783, 2469509, "D")	21726
+datedif(2447783, 2469509, "YM")	5
+datedif(2447783, 2469509, "MD")	23
+datedif(2450971, 2451592, "Y")	1
+datedif(2450971, 2451592, "M")	20
+datedif(2450971, 2451592, "D")	621
+datedif(2450971, 2451592, "YM")	8
+datedif(2450971, 2451592, "MD")	11
+datedif(2425141, 2480944, "Y")	152
+datedif(2425141, 2480944, "M")	1833
+datedif(2425141, 2480944, "D")	55803
+datedif(2425141, 2480944, "YM")	9
+datedif(2425141, 2480944, "MD")	11
+datedif(2467212, 2476863, "Y")	26
+datedif(2467212, 2476863, "M")	317
+datedif(2467212, 2476863, "D")	9651
+datedif(2467212, 2476863, "YM")	5
+datedif(2467212, 2476863, "MD")	3
+datedif(2452501, 2464528, "Y")	32
+datedif(2452501, 2464528, "M")	395
+datedif(2452501, 2464528, "D")	12027
+datedif(2452501, 2464528, "YM")	11
+datedif(2452501, 2464528, "MD")	5
+datedif(2415539, 2487884, "Y")	198
+datedif(2415539, 2487884, "M")	2376
+datedif(2415539, 2487884, "D")	72345
+datedif(2415539, 2487884, "YM")	0
+datedif(2415539, 2487884, "MD")	26
+datedif(2463143, 2474307, "Y")	30
+datedif(2463143, 2474307, "M")	366
+datedif(2463143, 2474307, "D")	11164
+datedif(2463143, 2474307, "YM")	6
+datedif(2463143, 2474307, "MD")	24
+datedif(2460645, 2470375, "Y")	26
+datedif(2460645, 2470375, "M")	319
+datedif(2460645, 2470375, "D")	9730
+datedif(2460645, 2470375, "YM")	7
+datedif(2460645, 2470375, "MD")	22
+datedif(2436861, 2449728, "Y")	35
+datedif(2436861, 2449728, "M")	422
+datedif(2436861, 2449728, "D")	12867
+datedif(2436861, 2449728, "YM")	2
+datedif(2436861, 2449728, "MD")	22
+datedif(2469278, 2471330, "Y")	5
+datedif(2469278, 2471330, "M")	67
+datedif(2469278, 2471330, "D")	2052
+datedif(2469278, 2471330, "YM")	7
+datedif(2469278, 2471330, "MD")	11
+datedif(2439403, 2476179, "Y")	100
+datedif(2439403, 2476179, "M")	1208
+datedif(2439403, 2476179, "D")	36776
+datedif(2439403, 2476179, "YM")	8
+datedif(2439403, 2476179, "MD")	8
+datedif(2459080, 2461977, "Y")	7
+datedif(2459080, 2461977, "M")	95
+datedif(2459080, 2461977, "D")	2897
+datedif(2459080, 2461977, "YM")	11
+datedif(2459080, 2461977, "MD")	6
+datedif(2422822, 2486782, "Y")	175
+datedif(2422822, 2486782, "M")	2101
+datedif(2422822, 2486782, "D")	63960
+datedif(2422822, 2486782, "YM")	1
+datedif(2422822, 2486782, "MD")	10
+datedif(2423173, 2455885, "Y")	89
+datedif(2423173, 2455885, "M")	1074
+datedif(2423173, 2455885, "D")	32712
+datedif(2423173, 2455885, "YM")	6
+datedif(2423173, 2455885, "MD")	22
+datedif(2442391, 2474529, "Y")	87
+datedif(2442391, 2474529, "M")	1055
+datedif(2442391, 2474529, "D")	32138
+datedif(2442391, 2474529, "YM")	11
+datedif(2442391, 2474529, "MD")	26
+datedif(2420714, 2422178, "Y")	4
+datedif(2420714, 2422178, "M")	48
+datedif(2420714, 2422178, "D")	1464
+datedif(2420714, 2422178, "YM")	0
+datedif(2420714, 2422178, "MD")	3
+datedif(2432233, 2448606, "Y")	44
+datedif(2432233, 2448606, "M")	537
+datedif(2432233, 2448606, "D")	16373
+datedif(2432233, 2448606, "YM")	9
+datedif(2432233, 2448606, "MD")	29
+datedif(2416379, 2440834, "Y")	66
+datedif(2416379, 2440834, "M")	803
+datedif(2416379, 2440834, "D")	24455
+datedif(2416379, 2440834, "YM")	11
+datedif(2416379, 2440834, "MD")	14
+datedif(2458971, 2473602, "Y")	40
+datedif(2458971, 2473602, "M")	480
+datedif(2458971, 2473602, "D")	14631
+datedif(2458971, 2473602, "YM")	0
+datedif(2458971, 2473602, "MD")	21
+datedif(2436450, 2445994, "Y")	26
+datedif(2436450, 2445994, "M")	313
+datedif(2436450, 2445994, "D")	9544
+datedif(2436450, 2445994, "YM")	1
+datedif(2436450, 2445994, "MD")	17
+datedif(2423376, 2451192, "Y")	76
+datedif(2423376, 2451192, "M")	913
+datedif(2423376, 2451192, "D")	27816
+datedif(2423376, 2451192, "YM")	1
+datedif(2423376, 2451192, "MD")	27
+datedif(2425274, 2486836, "Y")	168
+datedif(2425274, 2486836, "M")	2022
+datedif(2425274, 2486836, "D")	61562
+datedif(2425274, 2486836, "YM")	6
+datedif(2425274, 2486836, "MD")	18
+datedif(2435801, 2463625, "Y")	76
+datedif(2435801, 2463625, "M")	914
+datedif(2435801, 2463625, "D")	27824
+datedif(2435801, 2463625, "YM")	2
+datedif(2435801, 2463625, "MD")	4
+datedif(2453410, 2469369, "Y")	43
+datedif(2453410, 2469369, "M")	524
+datedif(2453410, 2469369, "D")	15959
+datedif(2453410, 2469369, "YM")	8
+datedif(2453410, 2469369, "MD")	11
+datedif(2422484, 2468729, "Y")	126
+datedif(2422484, 2468729, "M")	1519
+datedif(2422484, 2468729, "D")	46245
+datedif(2422484, 2468729, "YM")	7
+datedif(2422484, 2468729, "MD")	10
+datedif(2441762, 2465035, "Y")	63
+datedif(2441762, 2465035, "M")	764
+datedif(2441762, 2465035, "D")	23273
+datedif(2441762, 2465035, "YM")	8
+datedif(2441762, 2465035, "MD")	17
+datedif(2440702, 2475634, "Y")	95
+datedif(2440702, 2475634, "M")	1147
+datedif(2440702, 2475634, "D")	34932
+datedif(2440702, 2475634, "YM")	7
+datedif(2440702, 2475634, "MD")	19
+datedif(2431858, 2485588, "Y")	147
+datedif(2431858, 2485588, "M")	1765
+datedif(2431858, 2485588, "D")	53730
+datedif(2431858, 2485588, "YM")	1
+datedif(2431858, 2485588, "MD")	10
+datedif(2415464, 2421746, "Y")	17
+datedif(2415464, 2421746, "M")	206
+datedif(2415464, 2421746, "D")	6282
+datedif(2415464, 2421746, "YM")	2
+datedif(2415464, 2421746, "MD")	12
+datedif(2419204, 2485477, "Y")	181
+datedif(2419204, 2485477, "M")	2177
+datedif(2419204, 2485477, "D")	66273
+datedif(2419204, 2485477, "YM")	5
+datedif(2419204, 2485477, "MD")	9
+datedif(2444578, 2481232, "Y")	100
+datedif(2444578, 2481232, "M")	1204
+datedif(2444578, 2481232, "D")	36654
+datedif(2444578, 2481232, "YM")	4
+datedif(2444578, 2481232, "MD")	8
+datedif(2416071, 2469258, "Y")	145
+datedif(2416071, 2469258, "M")	1747
+datedif(2416071, 2469258, "D")	53187
+datedif(2416071, 2469258, "YM")	7
+datedif(2416071, 2469258, "MD")	13
+datedif(2428956, 2461396, "Y")	88
+datedif(2428956, 2461396, "M")	1065
+datedif(2428956, 2461396, "D")	32440
+datedif(2428956, 2461396, "YM")	9
+datedif(2428956, 2461396, "MD")	25
+datedif(2432243, 2472419, "Y")	109
+datedif(2432243, 2472419, "M")	1319
+datedif(2432243, 2472419, "D")	40176
+datedif(2432243, 2472419, "YM")	11
+datedif(2432243, 2472419, "MD")	29
+datedif(2443541, 2485330, "Y")	114
+datedif(2443541, 2485330, "M")	1373
+datedif(2443541, 2485330, "D")	41789
+datedif(2443541, 2485330, "YM")	5
+datedif(2443541, 2485330, "MD")	0
+datedif(2431058, 2439678, "Y")	23
+datedif(2431058, 2439678, "M")	283
+datedif(2431058, 2439678, "D")	8620
+datedif(2431058, 2439678, "YM")	7
+datedif(2431058, 2439678, "MD")	7
+datedif(2433377, 2438834, "Y")	14
+datedif(2433377, 2438834, "M")	179
+datedif(2433377, 2438834, "D")	5457
+datedif(2433377, 2438834, "YM")	11
+datedif(2433377, 2438834, "MD")	9
+datedif(2449888, 2486953, "Y")	101
+datedif(2449888, 2486953, "M")	1217
+datedif(2449888, 2486953, "D")	37065
+datedif(2449888, 2486953, "YM")	5
+datedif(2449888, 2486953, "MD")	21
+datedif(2452120, 2468738, "Y")	45
+datedif(2452120, 2468738, "M")	545
+datedif(2452120, 2468738, "D")	16618
+datedif(2452120, 2468738, "YM")	5
+datedif(2452120, 2468738, "MD")	29
+datedif(2454153, 2485949, "Y")	87
+datedif(2454153, 2485949, "M")	1044
+datedif(2454153, 2485949, "D")	31796
+datedif(2454153, 2485949, "YM")	0
+datedif(2454153, 2485949, "MD")	19
+datedif(2438863, 2473493, "Y")	94
+datedif(2438863, 2473493, "M")	1137
+datedif(2438863, 2473493, "D")	34630
+datedif(2438863, 2473493, "YM")	9
+datedif(2438863, 2473493, "MD")	22
+datedif(2419639, 2476580, "Y")	155
+datedif(2419639, 2476580, "M")	1870
+datedif(2419639, 2476580, "D")	56941
+datedif(2419639, 2476580, "YM")	10
+datedif(2419639, 2476580, "MD")	23
+datedif(2424650, 2439499, "Y")	40
+datedif(2424650, 2439499, "M")	487
+datedif(2424650, 2439499, "D")	14849
+datedif(2424650, 2439499, "YM")	7
+datedif(2424650, 2439499, "MD")	25
+datedif(2419334, 2487499, "Y")	186
+datedif(2419334, 2487499, "M")	2239
+datedif(2419334, 2487499, "D")	68165
+datedif(2419334, 2487499, "YM")	7
+datedif(2419334, 2487499, "MD")	16
+datedif(2416583, 2421208, "Y")	12
+datedif(2416583, 2421208, "M")	151
+datedif(2416583, 2421208, "D")	4625
+datedif(2416583, 2421208, "YM")	7
+datedif(2416583, 2421208, "MD")	28
+datedif(2474149, 2488349, "Y")	38
+datedif(2474149, 2488349, "M")	466
+datedif(2474149, 2488349, "D")	14200
+datedif(2474149, 2488349, "YM")	10
+datedif(2474149, 2488349, "MD")	17
+datedif(2451000, 2468925, "Y")	49
+datedif(2451000, 2468925, "M")	588
+datedif(2451000, 2468925, "D")	17925
+datedif(2451000, 2468925, "YM")	0
+datedif(2451000, 2468925, "MD")	28
+datedif(2451969, 2452509, "Y")	1
+datedif(2451969, 2452509, "M")	17
+datedif(2451969, 2452509, "D")	540
+datedif(2451969, 2452509, "YM")	5
+datedif(2451969, 2452509, "MD")	22
+datedif(2436044, 2448026, "Y")	32
+datedif(2436044, 2448026, "M")	393
+datedif(2436044, 2448026, "D")	11982
+datedif(2436044, 2448026, "YM")	9
+datedif(2436044, 2448026, "MD")	20
+datedif(2427702, 2486962, "Y")	162
+datedif(2427702, 2486962, "M")	1946
+datedif(2427702, 2486962, "D")	59260
+datedif(2427702, 2486962, "YM")	2
+datedif(2427702, 2486962, "MD")	28
+datedif(2448460, 2464351, "Y")	43
+datedif(2448460, 2464351, "M")	522
+datedif(2448460, 2464351, "D")	15891
+datedif(2448460, 2464351, "YM")	6
+datedif(2448460, 2464351, "MD")	1
+datedif(2449190, 2472548, "Y")	63
+datedif(2449190, 2472548, "M")	767
+datedif(2449190, 2472548, "D")	23358
+datedif(2449190, 2472548, "YM")	11
+datedif(2449190, 2472548, "MD")	12
+datedif(2433724, 2451265, "Y")	48
+datedif(2433724, 2451265, "M")	576
+datedif(2433724, 2451265, "D")	17541
+datedif(2433724, 2451265, "YM")	0
+datedif(2433724, 2451265, "MD")	9
+datedif(2416458, 2460076, "Y")	119
+datedif(2416458, 2460076, "M")	1433
+datedif(2416458, 2460076, "D")	43618
+datedif(2416458, 2460076, "YM")	5
+datedif(2416458, 2460076, "MD")	2
+datedif(2419660, 2429575, "Y")	27
+datedif(2419660, 2429575, "M")	325
+datedif(2419660, 2429575, "D")	9915
+datedif(2419660, 2429575, "YM")	1
+datedif(2419660, 2429575, "MD")	24
+datedif(2448432, 2467141, "Y")	51
+datedif(2448432, 2467141, "M")	614
+datedif(2448432, 2467141, "D")	18709
+datedif(2448432, 2467141, "YM")	2
+datedif(2448432, 2467141, "MD")	20
+datedif(2417844, 2445787, "Y")	76
+datedif(2417844, 2445787, "M")	918
+datedif(2417844, 2445787, "D")	27943
+datedif(2417844, 2445787, "YM")	6
+datedif(2417844, 2445787, "MD")	2
+datedif(2430489, 2444770, "Y")	39
+datedif(2430489, 2444770, "M")	469
+datedif(2430489, 2444770, "D")	14281
+datedif(2430489, 2444770, "YM")	1
+datedif(2430489, 2444770, "MD")	5
+datedif(2423782, 2448265, "Y")	67
+datedif(2423782, 2448265, "M")	804
+datedif(2423782, 2448265, "D")	24483
+datedif(2423782, 2448265, "YM")	0
+datedif(2423782, 2448265, "MD")	11
+datedif(2444543, 2488130, "Y")	119
+datedif(2444543, 2488130, "M")	1432
+datedif(2444543, 2488130, "D")	43587
+datedif(2444543, 2488130, "YM")	4
+datedif(2444543, 2488130, "MD")	3
+datedif(2445261, 2458383, "Y")	35
+datedif(2445261, 2458383, "M")	431
+datedif(2445261, 2458383, "D")	13122
+datedif(2445261, 2458383, "YM")	11
+datedif(2445261, 2458383, "MD")	3
+datedif(2437593, 2473399, "Y")	98
+datedif(2437593, 2473399, "M")	1176
+datedif(2437593, 2473399, "D")	35806
+datedif(2437593, 2473399, "YM")	0
+datedif(2437593, 2473399, "MD")	12
+datedif(2418917, 2477686, "Y")	160
+datedif(2418917, 2477686, "M")	1930
+datedif(2418917, 2477686, "D")	58769
+datedif(2418917, 2477686, "YM")	10
+datedif(2418917, 2477686, "MD")	26
+datedif(2438638, 2481718, "Y")	117
+datedif(2438638, 2481718, "M")	1415
+datedif(2438638, 2481718, "D")	43080
+datedif(2438638, 2481718, "YM")	11
+datedif(2438638, 2481718, "MD")	12
+datedif(2435522, 2475957, "Y")	110
+datedif(2435522, 2475957, "M")	1328
+datedif(2435522, 2475957, "D")	40435
+datedif(2435522, 2475957, "YM")	8
+datedif(2435522, 2475957, "MD")	15
+datedif(2420802, 2473764, "Y")	145
+datedif(2420802, 2473764, "M")	1740
+datedif(2420802, 2473764, "D")	52962
+datedif(2420802, 2473764, "YM")	0
+datedif(2420802, 2473764, "MD")	0
+datedif(2421230, 2430278, "Y")	24
+datedif(2421230, 2430278, "M")	297
+datedif(2421230, 2430278, "D")	9048
+datedif(2421230, 2430278, "YM")	9
+datedif(2421230, 2430278, "MD")	9
+datedif(2425646, 2455909, "Y")	82
+datedif(2425646, 2455909, "M")	994
+datedif(2425646, 2455909, "D")	30263
+datedif(2425646, 2455909, "YM")	10
+datedif(2425646, 2455909, "MD")	10
+datedif(2450337, 2476526, "Y")	71
+datedif(2450337, 2476526, "M")	860
+datedif(2450337, 2476526, "D")	26189
+datedif(2450337, 2476526, "YM")	8
+datedif(2450337, 2476526, "MD")	14
+datedif(2433468, 2458346, "Y")	68
+datedif(2433468, 2458346, "M")	817
+datedif(2433468, 2458346, "D")	24878
+datedif(2433468, 2458346, "YM")	1
+datedif(2433468, 2458346, "MD")	10
+datedif(2455646, 2483696, "Y")	76
+datedif(2455646, 2483696, "M")	921
+datedif(2455646, 2483696, "D")	28050
+datedif(2455646, 2483696, "YM")	9
+datedif(2455646, 2483696, "MD")	16
+datedif(2452347, 2452431, "Y")	0
+datedif(2452347, 2452431, "M")	2
+datedif(2452347, 2452431, "D")	84
+datedif(2452347, 2452431, "YM")	2
+datedif(2452347, 2452431, "MD")	23
+datedif(2459631, 2467148, "Y")	20
+datedif(2459631, 2467148, "M")	247
+datedif(2459631, 2467148, "D")	7517
+datedif(2459631, 2467148, "YM")	7
+datedif(2459631, 2467148, "MD")	0
+datedif(2419325, 2435644, "Y")	44
+datedif(2419325, 2435644, "M")	536
+datedif(2419325, 2435644, "D")	16319
+datedif(2419325, 2435644, "YM")	8
+datedif(2419325, 2435644, "MD")	4
+datedif(2433764, 2442599, "Y")	24
+datedif(2433764, 2442599, "M")	290
+datedif(2433764, 2442599, "D")	8835
+datedif(2433764, 2442599, "YM")	2
+datedif(2433764, 2442599, "MD")	8
+datedif(2430668, 2455407, "Y")	67
+datedif(2430668, 2455407, "M")	812
+datedif(2430668, 2455407, "D")	24739
+datedif(2430668, 2455407, "YM")	8
+datedif(2430668, 2455407, "MD")	25
+datedif(2452345, 2482500, "Y")	82
+datedif(2452345, 2482500, "M")	990
+datedif(2452345, 2482500, "D")	30155
+datedif(2452345, 2482500, "YM")	6
+datedif(2452345, 2482500, "MD")	20
+datedif(2417639, 2466261, "Y")	133
+datedif(2417639, 2466261, "M")	1597
+datedif(2417639, 2466261, "D")	48622
+datedif(2417639, 2466261, "YM")	1
+datedif(2417639, 2466261, "MD")	12
+datedif(2433244, 2473868, "Y")	111
+datedif(2433244, 2473868, "M")	1334
+datedif(2433244, 2473868, "D")	40624
+datedif(2433244, 2473868, "YM")	2
+datedif(2433244, 2473868, "MD")	20
+datedif(2443307, 2485934, "Y")	116
+datedif(2443307, 2485934, "M")	1400
+datedif(2443307, 2485934, "D")	42627
+datedif(2443307, 2485934, "YM")	8
+datedif(2443307, 2485934, "MD")	13
+datedif(2443642, 2480657, "Y")	101
+datedif(2443642, 2480657, "M")	1216
+datedif(2443642, 2480657, "D")	37015
+datedif(2443642, 2480657, "YM")	4
+datedif(2443642, 2480657, "MD")	2
+datedif(2458384, 2476800, "Y")	50
+datedif(2458384, 2476800, "M")	605
+datedif(2458384, 2476800, "D")	18416
+datedif(2458384, 2476800, "YM")	5
+datedif(2458384, 2476800, "MD")	0
+datedif(2423274, 2484632, "Y")	167
+datedif(2423274, 2484632, "M")	2015
+datedif(2423274, 2484632, "D")	61358
+datedif(2423274, 2484632, "YM")	11
+datedif(2423274, 2484632, "MD")	27
+datedif(2476347, 2479293, "Y")	8
+datedif(2476347, 2479293, "M")	96
+datedif(2476347, 2479293, "D")	2946
+datedif(2476347, 2479293, "YM")	0
+datedif(2476347, 2479293, "MD")	24
+datedif(2421685, 2481865, "Y")	164
+datedif(2421685, 2481865, "M")	1977
+datedif(2421685, 2481865, "D")	60180
+datedif(2421685, 2481865, "YM")	9
+datedif(2421685, 2481865, "MD")	4
+datedif(2432355, 2463782, "Y")	86
+datedif(2432355, 2463782, "M")	1032
+datedif(2432355, 2463782, "D")	31427
+datedif(2432355, 2463782, "YM")	0
+datedif(2432355, 2463782, "MD")	15
+datedif(2442954, 2470341, "Y")	74
+datedif(2442954, 2470341, "M")	899
+datedif(2442954, 2470341, "D")	27387
+datedif(2442954, 2470341, "YM")	11
+datedif(2442954, 2470341, "MD")	25
+datedif(2436386, 2438957, "Y")	7
+datedif(2436386, 2438957, "M")	84
+datedif(2436386, 2438957, "D")	2571
+datedif(2436386, 2438957, "YM")	0
+datedif(2436386, 2438957, "MD")	14
+datedif(2419091, 2453307, "Y")	93
+datedif(2419091, 2453307, "M")	1124
+datedif(2419091, 2453307, "D")	34216
+datedif(2419091, 2453307, "YM")	8
+datedif(2419091, 2453307, "MD")	5
+datedif(2434533, 2434944, "Y")	1
+datedif(2434533, 2434944, "M")	13
+datedif(2434533, 2434944, "D")	411
+datedif(2434533, 2434944, "YM")	1
+datedif(2434533, 2434944, "MD")	16
+datedif(2468440, 2481517, "Y")	35
+datedif(2468440, 2481517, "M")	429
+datedif(2468440, 2481517, "D")	13077
+datedif(2468440, 2481517, "YM")	9
+datedif(2468440, 2481517, "MD")	18
+datedif(2459674, 2485273, "Y")	70
+datedif(2459674, 2485273, "M")	841
+datedif(2459674, 2485273, "D")	25599
+datedif(2459674, 2485273, "YM")	1
+datedif(2459674, 2485273, "MD")	1
+datedif(2440203, 2461226, "Y")	57
+datedif(2440203, 2461226, "M")	690
+datedif(2440203, 2461226, "D")	21023
+datedif(2440203, 2461226, "YM")	6
+datedif(2440203, 2461226, "MD")	22
+datedif(2435946, 2469092, "Y")	90
+datedif(2435946, 2469092, "M")	1088
+datedif(2435946, 2469092, "D")	33146
+datedif(2435946, 2469092, "YM")	8
+datedif(2435946, 2469092, "MD")	30
+datedif(2424692, 2452002, "Y")	74
+datedif(2424692, 2452002, "M")	897
+datedif(2424692, 2452002, "D")	27310
+datedif(2424692, 2452002, "YM")	9
+datedif(2424692, 2452002, "MD")	8
+datedif(2469025, 2475706, "Y")	18
+datedif(2469025, 2475706, "M")	219
+datedif(2469025, 2475706, "D")	6681
+datedif(2469025, 2475706, "YM")	3
+datedif(2469025, 2475706, "MD")	14
+datedif(2422981, 2453057, "Y")	82
+datedif(2422981, 2453057, "M")	988
+datedif(2422981, 2453057, "D")	30076
+datedif(2422981, 2453057, "YM")	4
+datedif(2422981, 2453057, "MD")	3
+datedif(2421456, 2459228, "Y")	103
+datedif(2421456, 2459228, "M")	1240
+datedif(2421456, 2459228, "D")	37772
+datedif(2421456, 2459228, "YM")	4
+datedif(2421456, 2459228, "MD")	29
+datedif(2424919, 2447914, "Y")	62
+datedif(2424919, 2447914, "M")	755
+datedif(2424919, 2447914, "D")	22995
+datedif(2424919, 2447914, "YM")	11
+datedif(2424919, 2447914, "MD")	15
+datedif(2415067, 2441897, "Y")	73
+datedif(2415067, 2441897, "M")	881
+datedif(2415067, 2441897, "D")	26830
+datedif(2415067, 2441897, "YM")	5
+datedif(2415067, 2441897, "MD")	17
+datedif(2447558, 2458280, "Y")	29
+datedif(2447558, 2458280, "M")	352
+datedif(2447558, 2458280, "D")	10722
+datedif(2447558, 2458280, "YM")	4
+datedif(2447558, 2458280, "MD")	10
+datedif(2428261, 2452317, "Y")	65
+datedif(2428261, 2452317, "M")	790
+datedif(2428261, 2452317, "D")	24056
+datedif(2428261, 2452317, "YM")	10
+datedif(2428261, 2452317, "MD")	9
+datedif(2431468, 2445787, "Y")	39
+datedif(2431468, 2445787, "M")	470
+datedif(2431468, 2445787, "D")	14319
+datedif(2431468, 2445787, "YM")	2
+datedif(2431468, 2445787, "MD")	15
+datedif(2449051, 2472486, "Y")	64
+datedif(2449051, 2472486, "M")	769
+datedif(2449051, 2472486, "D")	23435
+datedif(2449051, 2472486, "YM")	1
+datedif(2449051, 2472486, "MD")	28
+datedif(2484462, 2484650, "Y")	0
+datedif(2484462, 2484650, "M")	6
+datedif(2484462, 2484650, "D")	188
+datedif(2484462, 2484650, "YM")	6
+datedif(2484462, 2484650, "MD")	7
+datedif(2424895, 2466212, "Y")	113
+datedif(2424895, 2466212, "M")	1357
+datedif(2424895, 2466212, "D")	41317
+datedif(2424895, 2466212, "YM")	1
+datedif(2424895, 2466212, "MD")	13
+datedif(2417202, 2461125, "Y")	120
+datedif(2417202, 2461125, "M")	1443
+datedif(2417202, 2461125, "D")	43923
+datedif(2417202, 2461125, "YM")	3
+datedif(2417202, 2461125, "MD")	3
+datedif(2431505, 2443031, "Y")	31
+datedif(2431505, 2443031, "M")	378
+datedif(2431505, 2443031, "D")	11526
+datedif(2431505, 2443031, "YM")	6
+datedif(2431505, 2443031, "MD")	22
+datedif(2458829, 2473972, "Y")	41
+datedif(2458829, 2473972, "M")	497
+datedif(2458829, 2473972, "D")	15143
+datedif(2458829, 2473972, "YM")	5
+datedif(2458829, 2473972, "MD")	16
+datedif(2466158, 2469037, "Y")	7
+datedif(2466158, 2469037, "M")	94
+datedif(2466158, 2469037, "D")	2879
+datedif(2466158, 2469037, "YM")	10
+datedif(2466158, 2469037, "MD")	18
+datedif(2415752, 2481293, "Y")	179
+datedif(2415752, 2481293, "M")	2153
+datedif(2415752, 2481293, "D")	65541
+datedif(2415752, 2481293, "YM")	5
+datedif(2415752, 2481293, "MD")	10
+datedif(2427443, 2484967, "Y")	157
+datedif(2427443, 2484967, "M")	1889
+datedif(2427443, 2484967, "D")	57524
+datedif(2427443, 2484967, "YM")	5
+datedif(2427443, 2484967, "MD")	29
+datedif(2443774, 2462491, "Y")	51
+datedif(2443774, 2462491, "M")	614
+datedif(2443774, 2462491, "D")	18717
+datedif(2443774, 2462491, "YM")	2
+datedif(2443774, 2462491, "MD")	28
+datedif(2417647, 2471187, "Y")	146
+datedif(2417647, 2471187, "M")	1758
+datedif(2417647, 2471187, "D")	53540
+datedif(2417647, 2471187, "YM")	6
+datedif(2417647, 2471187, "MD")	29
+datedif(2426364, 2468442, "Y")	115
+datedif(2426364, 2468442, "M")	1382
+datedif(2426364, 2468442, "D")	42078
+datedif(2426364, 2468442, "YM")	2
+datedif(2426364, 2468442, "MD")	15
+datedif(2437245, 2478800, "Y")	113
+datedif(2437245, 2478800, "M")	1365
+datedif(2437245, 2478800, "D")	41555
+datedif(2437245, 2478800, "YM")	9
+datedif(2437245, 2478800, "MD")	9
+datedif(2431901, 2480988, "Y")	134
+datedif(2431901, 2480988, "M")	1612
+datedif(2431901, 2480988, "D")	49087
+datedif(2431901, 2480988, "YM")	4
+datedif(2431901, 2480988, "MD")	21
+datedif(2437457, 2474369, "Y")	101
+datedif(2437457, 2474369, "M")	1212
+datedif(2437457, 2474369, "D")	36912
+datedif(2437457, 2474369, "YM")	0
+datedif(2437457, 2474369, "MD")	22
+datedif(2430207, 2471830, "Y")	113
+datedif(2430207, 2471830, "M")	1367
+datedif(2430207, 2471830, "D")	41623
+datedif(2430207, 2471830, "YM")	11
+datedif(2430207, 2471830, "MD")	16
+datedif(2425016, 2442457, "Y")	47
+datedif(2425016, 2442457, "M")	572
+datedif(2425016, 2442457, "D")	17441
+datedif(2425016, 2442457, "YM")	8
+datedif(2425016, 2442457, "MD")	29
+datedif(2425093, 2435554, "Y")	28
+datedif(2425093, 2435554, "M")	343
+datedif(2425093, 2435554, "D")	10461
+datedif(2425093, 2435554, "YM")	7
+datedif(2425093, 2435554, "MD")	21
+datedif(2463007, 2468997, "Y")	16
+datedif(2463007, 2468997, "M")	196
+datedif(2463007, 2468997, "D")	5990
+datedif(2463007, 2468997, "YM")	4
+datedif(2463007, 2468997, "MD")	23
+datedif(2467886, 2486498, "Y")	50
+datedif(2467886, 2486498, "M")	611
+datedif(2467886, 2486498, "D")	18612
+datedif(2467886, 2486498, "YM")	11
+datedif(2467886, 2486498, "MD")	16
+datedif(2482144, 2484458, "Y")	6
+datedif(2482144, 2484458, "M")	75
+datedif(2482144, 2484458, "D")	2314
+datedif(2482144, 2484458, "YM")	3
+datedif(2482144, 2484458, "MD")	30
+datedif(2453232, 2483147, "Y")	81
+datedif(2453232, 2483147, "M")	982
+datedif(2453232, 2483147, "D")	29915
+datedif(2453232, 2483147, "YM")	10
+datedif(2453232, 2483147, "MD")	26
+datedif(2431111, 2461288, "Y")	82
+datedif(2431111, 2461288, "M")	991
+datedif(2431111, 2461288, "D")	30177
+datedif(2431111, 2461288, "YM")	7
+datedif(2431111, 2461288, "MD")	14
+datedif(2435311, 2476417, "Y")	112
+datedif(2435311, 2476417, "M")	1350
+datedif(2435311, 2476417, "D")	41106
+datedif(2435311, 2476417, "YM")	6
+datedif(2435311, 2476417, "MD")	14
+datedif(2442947, 2472343, "Y")	80
+datedif(2442947, 2472343, "M")	965
+datedif(2442947, 2472343, "D")	29396
+datedif(2442947, 2472343, "YM")	5
+datedif(2442947, 2472343, "MD")	23
+datedif(2439377, 2483546, "Y")	120
+datedif(2439377, 2483546, "M")	1451
+datedif(2439377, 2483546, "D")	44169
+datedif(2439377, 2483546, "YM")	11
+datedif(2439377, 2483546, "MD")	5
+datedif(2468028, 2472211, "Y")	11
+datedif(2468028, 2472211, "M")	137
+datedif(2468028, 2472211, "D")	4183
+datedif(2468028, 2472211, "YM")	5
+datedif(2468028, 2472211, "MD")	15
+datedif(2433867, 2436261, "Y")	6
+datedif(2433867, 2436261, "M")	78
+datedif(2433867, 2436261, "D")	2394
+datedif(2433867, 2436261, "YM")	6
+datedif(2433867, 2436261, "MD")	18
+datedif(2424239, 2433936, "Y")	26
+datedif(2424239, 2433936, "M")	318
+datedif(2424239, 2433936, "D")	9697
+datedif(2424239, 2433936, "YM")	6
+datedif(2424239, 2433936, "MD")	17
+datedif(2474021, 2475713, "Y")	4
+datedif(2474021, 2475713, "M")	55
+datedif(2474021, 2475713, "D")	1692
+datedif(2474021, 2475713, "YM")	7
+datedif(2474021, 2475713, "MD")	16
+datedif(2441071, 2452989, "Y")	32
+datedif(2441071, 2452989, "M")	391
+datedif(2441071, 2452989, "D")	11918
+datedif(2441071, 2452989, "YM")	7
+datedif(2441071, 2452989, "MD")	16
+datedif(2453483, 2459218, "Y")	15
+datedif(2453483, 2459218, "M")	188
+datedif(2453483, 2459218, "D")	5735
+datedif(2453483, 2459218, "YM")	8
+datedif(2453483, 2459218, "MD")	12
+datedif(2478255, 2479340, "Y")	2
+datedif(2478255, 2479340, "M")	35
+datedif(2478255, 2479340, "D")	1085
+datedif(2478255, 2479340, "YM")	11
+datedif(2478255, 2479340, "MD")	21
+datedif(2433014, 2463108, "Y")	82
+datedif(2433014, 2463108, "M")	988
+datedif(2433014, 2463108, "D")	30094
+datedif(2433014, 2463108, "YM")	4
+datedif(2433014, 2463108, "MD")	22
+datedif(2433136, 2455060, "Y")	60
+datedif(2433136, 2455060, "M")	720
+datedif(2433136, 2455060, "D")	21924
+datedif(2433136, 2455060, "YM")	0
+datedif(2433136, 2455060, "MD")	9
+datedif(2470441, 2487065, "Y")	45
+datedif(2470441, 2487065, "M")	546
+datedif(2470441, 2487065, "D")	16624
+datedif(2470441, 2487065, "YM")	6
+datedif(2470441, 2487065, "MD")	6
+datedif(2425925, 2427176, "Y")	3
+datedif(2425925, 2427176, "M")	41
+datedif(2425925, 2427176, "D")	1251
+datedif(2425925, 2427176, "YM")	5
+datedif(2425925, 2427176, "MD")	4
+datedif(2439171, 2470158, "Y")	84
+datedif(2439171, 2470158, "M")	1018
+datedif(2439171, 2470158, "D")	30987
+datedif(2439171, 2470158, "YM")	10
+datedif(2439171, 2470158, "MD")	3
+datedif(2444683, 2456410, "Y")	32
+datedif(2444683, 2456410, "M")	385
+datedif(2444683, 2456410, "D")	11727
+datedif(2444683, 2456410, "YM")	1
+datedif(2444683, 2456410, "MD")	8
+datedif(2462046, 2479144, "Y")	46
+datedif(2462046, 2479144, "M")	561
+datedif(2462046, 2479144, "D")	17098
+datedif(2462046, 2479144, "YM")	9
+datedif(2462046, 2479144, "MD")	24
+datedif(2434914, 2455095, "Y")	55
+datedif(2434914, 2455095, "M")	663
+datedif(2434914, 2455095, "D")	20181
+datedif(2434914, 2455095, "YM")	3
+datedif(2434914, 2455095, "MD")	0
+datedif(2415559, 2455864, "Y")	110
+datedif(2415559, 2455864, "M")	1324
+datedif(2415559, 2455864, "D")	40305
+datedif(2415559, 2455864, "YM")	4
+datedif(2415559, 2455864, "MD")	6
+datedif(2420136, 2480573, "Y")	165
+datedif(2420136, 2480573, "M")	1985
+datedif(2420136, 2480573, "D")	60437
+datedif(2420136, 2480573, "YM")	5
+datedif(2420136, 2480573, "MD")	20
+datedif(2471188, 2481334, "Y")	27
+datedif(2471188, 2481334, "M")	333
+datedif(2471188, 2481334, "D")	10146
+datedif(2471188, 2481334, "YM")	9
+datedif(2471188, 2481334, "MD")	11
+datedif(2485342, 2485985, "Y")	1
+datedif(2485342, 2485985, "M")	21
+datedif(2485342, 2485985, "D")	643
+datedif(2485342, 2485985, "YM")	9
+datedif(2485342, 2485985, "MD")	4
+datedif(2428530, 2433069, "Y")	12
+datedif(2428530, 2433069, "M")	149
+datedif(2428530, 2433069, "D")	4539
+datedif(2428530, 2433069, "YM")	5
+datedif(2428530, 2433069, "MD")	5
+datedif(2427911, 2464227, "Y")	99
+datedif(2427911, 2464227, "M")	1193
+datedif(2427911, 2464227, "D")	36316
+datedif(2427911, 2464227, "YM")	5
+datedif(2427911, 2464227, "MD")	3
+datedif(2444739, 2448592, "Y")	10
+datedif(2444739, 2448592, "M")	126
+datedif(2444739, 2448592, "D")	3853
+datedif(2444739, 2448592, "YM")	6
+datedif(2444739, 2448592, "MD")	17
+datedif(2449437, 2470128, "Y")	56
+datedif(2449437, 2470128, "M")	679
+datedif(2449437, 2470128, "D")	20691
+datedif(2449437, 2470128, "YM")	7
+datedif(2449437, 2470128, "MD")	23
+datedif(2474445, 2479627, "Y")	14
+datedif(2474445, 2479627, "M")	170
+datedif(2474445, 2479627, "D")	5182
+datedif(2474445, 2479627, "YM")	2
+datedif(2474445, 2479627, "MD")	7
+datedif(2420823, 2474028, "Y")	145
+datedif(2420823, 2474028, "M")	1748
+datedif(2420823, 2474028, "D")	53205
+datedif(2420823, 2474028, "YM")	8
+datedif(2420823, 2474028, "MD")	1
+datedif(2463313, 2469406, "Y")	16
+datedif(2463313, 2469406, "M")	200
+datedif(2463313, 2469406, "D")	6093
+datedif(2463313, 2469406, "YM")	8
+datedif(2463313, 2469406, "MD")	4
+datedif(2429079, 2464958, "Y")	98
+datedif(2429079, 2464958, "M")	1178
+datedif(2429079, 2464958, "D")	35879
+datedif(2429079, 2464958, "YM")	2
+datedif(2429079, 2464958, "MD")	23
+datedif(2419779, 2447606, "Y")	76
+datedif(2419779, 2447606, "M")	914
+datedif(2419779, 2447606, "D")	27827
+datedif(2419779, 2447606, "YM")	2
+datedif(2419779, 2447606, "MD")	9
+datedif(2444726, 2478156, "Y")	91
+datedif(2444726, 2478156, "M")	1098
+datedif(2444726, 2478156, "D")	33430
+datedif(2444726, 2478156, "YM")	6
+datedif(2444726, 2478156, "MD")	8
+datedif(2456229, 2457674, "Y")	3
+datedif(2456229, 2457674, "M")	47
+datedif(2456229, 2457674, "D")	1445
+datedif(2456229, 2457674, "YM")	11
+datedif(2456229, 2457674, "MD")	14
+datedif(2418098, 2481314, "Y")	173
+datedif(2418098, 2481314, "M")	2076
+datedif(2418098, 2481314, "D")	63216
+datedif(2418098, 2481314, "YM")	0
+datedif(2418098, 2481314, "MD")	28
+datedif(2471526, 2477047, "Y")	15
+datedif(2471526, 2477047, "M")	181
+datedif(2471526, 2477047, "D")	5521
+datedif(2471526, 2477047, "YM")	1
+datedif(2471526, 2477047, "MD")	12
+datedif(2461774, 2487734, "Y")	71
+datedif(2461774, 2487734, "M")	852
+datedif(2461774, 2487734, "D")	25960
+datedif(2461774, 2487734, "YM")	0
+datedif(2461774, 2487734, "MD")	27
+datedif(2471774, 2475018, "Y")	8
+datedif(2471774, 2475018, "M")	106
+datedif(2471774, 2475018, "D")	3244
+datedif(2471774, 2475018, "YM")	10
+datedif(2471774, 2475018, "MD")	17
+datedif(2418874, 2457200, "Y")	104
+datedif(2418874, 2457200, "M")	1259
+datedif(2418874, 2457200, "D")	38326
+datedif(2418874, 2457200, "YM")	11
+datedif(2418874, 2457200, "MD")	5
+datedif(2467151, 2482330, "Y")	41
+datedif(2467151, 2482330, "M")	498
+datedif(2467151, 2482330, "D")	15179
+datedif(2467151, 2482330, "YM")	6
+datedif(2467151, 2482330, "MD")	22
+datedif(2438380, 2445910, "Y")	20
+datedif(2438380, 2445910, "M")	247
+datedif(2438380, 2445910, "D")	7530
+datedif(2438380, 2445910, "YM")	7
+datedif(2438380, 2445910, "MD")	12
+datedif(2442023, 2467457, "Y")	69
+datedif(2442023, 2467457, "M")	835
+datedif(2442023, 2467457, "D")	25434
+datedif(2442023, 2467457, "YM")	7
+datedif(2442023, 2467457, "MD")	20
+datedif(2445632, 2464987, "Y")	52
+datedif(2445632, 2464987, "M")	635
+datedif(2445632, 2464987, "D")	19355
+datedif(2445632, 2464987, "YM")	11
+datedif(2445632, 2464987, "MD")	26
+datedif(2449793, 2486555, "Y")	100
+datedif(2449793, 2486555, "M")	1207
+datedif(2449793, 2486555, "D")	36762
+datedif(2449793, 2486555, "YM")	7
+datedif(2449793, 2486555, "MD")	23
+datedif(2440412, 2456667, "Y")	44
+datedif(2440412, 2456667, "M")	534
+datedif(2440412, 2456667, "D")	16255
+datedif(2440412, 2456667, "YM")	6
+datedif(2440412, 2456667, "MD")	0
+datedif(2456149, 2474924, "Y")	51
+datedif(2456149, 2474924, "M")	616
+datedif(2456149, 2474924, "D")	18775
+datedif(2456149, 2474924, "YM")	4
+datedif(2456149, 2474924, "MD")	26
+datedif(2417216, 2450171, "Y")	90
+datedif(2417216, 2450171, "M")	1082
+datedif(2417216, 2450171, "D")	32955
+datedif(2417216, 2450171, "YM")	2
+datedif(2417216, 2450171, "MD")	23
+datedif(2426880, 2440450, "Y")	37
+datedif(2426880, 2440450, "M")	445
+datedif(2426880, 2440450, "D")	13570
+datedif(2426880, 2440450, "YM")	1
+datedif(2426880, 2440450, "MD")	26
+datedif(2447763, 2473657, "Y")	70
+datedif(2447763, 2473657, "M")	850
+datedif(2447763, 2473657, "D")	25894
+datedif(2447763, 2473657, "YM")	10
+datedif(2447763, 2473657, "MD")	22
+datedif(2429296, 2445207, "Y")	43
+datedif(2429296, 2445207, "M")	522
+datedif(2429296, 2445207, "D")	15911
+datedif(2429296, 2445207, "YM")	6
+datedif(2429296, 2445207, "MD")	24
+datedif(2433568, 2463079, "Y")	80
+datedif(2433568, 2463079, "M")	969
+datedif(2433568, 2463079, "D")	29511
+datedif(2433568, 2463079, "YM")	9
+datedif(2433568, 2463079, "MD")	18
+datedif(2433648, 2454537, "Y")	57
+datedif(2433648, 2454537, "M")	686
+datedif(2433648, 2454537, "D")	20889
+datedif(2433648, 2454537, "YM")	2
+datedif(2433648, 2454537, "MD")	10
+datedif(2448396, 2475876, "Y")	75
+datedif(2448396, 2475876, "M")	902
+datedif(2448396, 2475876, "D")	27480
+datedif(2448396, 2475876, "YM")	2
+datedif(2448396, 2475876, "MD")	25
+datedif(2469761, 2488117, "Y")	50
+datedif(2469761, 2488117, "M")	603
+datedif(2469761, 2488117, "D")	18356
+datedif(2469761, 2488117, "YM")	3
+datedif(2469761, 2488117, "MD")	2
+datedif(2441344, 2458156, "Y")	46
+datedif(2441344, 2458156, "M")	552
+datedif(2441344, 2458156, "D")	16812
+datedif(2441344, 2458156, "YM")	0
+datedif(2441344, 2458156, "MD")	10
+datedif(2441560, 2471127, "Y")	80
+datedif(2441560, 2471127, "M")	971
+datedif(2441560, 2471127, "D")	29567
+datedif(2441560, 2471127, "YM")	11
+datedif(2441560, 2471127, "MD")	13
+datedif(2433555, 2454866, "Y")	58
+datedif(2433555, 2454866, "M")	700
+datedif(2433555, 2454866, "D")	21311
+datedif(2433555, 2454866, "YM")	4
+datedif(2433555, 2454866, "MD")	3
+datedif(2420589, 2446720, "Y")	71
+datedif(2420589, 2446720, "M")	858
+datedif(2420589, 2446720, "D")	26131
+datedif(2420589, 2446720, "YM")	6
+datedif(2420589, 2446720, "MD")	15

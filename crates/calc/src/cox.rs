@@ -9,7 +9,7 @@
 //! tests of `b = 0` use the chi-square distribution on as many degrees of freedom as covariates. The baseline
 //! cumulative hazard is Breslow's `H0(t) = sum over failure times <= t of d / sum_{risk set} exp(x'b)`, and the survival
 //! at the covariate means is `exp(-H0(t) exp(mean x'b))`. Checked against an independent numpy/scipy fit in
-//! `crates/calc/tests/cox_reference.rs` (made by `tools/cox-ref.py`).
+//! `crates/calc/tests/it/cox_reference.rs` (made by `tools/cox-ref.py`).
 //!
 //! **Efron's ties** (T445): at a time with `d` tied failures `D` the risk-set sum `S` is replaced, for `l = 0..d-1`, by
 //! `S - (l/d) sum_{j in D} exp(x_j'b)` (and likewise in the gradient and information sums), so the tied failures leave
@@ -32,6 +32,14 @@
 //! (V_jj S)` on 1 degree of freedom, all together `d U' V U / S` on `p`. Other time scales `g` (T503, R's `cox.zph`
 //! transforms): `km`, one minus the left-continuous Kaplan-Meier estimate of all the cases (strata pooled, no
 //! covariates) just before the failure time; `identity`, the time itself; `log`, its logarithm.
+//!
+//! **Covariates close to redundant** (T830): a year, its square and its cube are no combination of each other, but
+//! Newton's method on them loses its digits and can stop far from the maximum. Where one covariate is close to a
+//! combination of the others (or the iteration stalls), the model is fitted a second time on columns made orthogonal
+//! within the strata ([`basis`]), and that fit is reported when it differs from the first; where neither reaches the
+//! maximum the fit is refused. Every other fit is the plain iteration, digit for digit.
+
+mod basis;
 
 use num_bigint::{BigInt, Sign};
 use statrs::distribution::{ChiSquared, ContinuousCDF, Normal};
@@ -72,6 +80,8 @@ pub struct Cox {
     pub cov: Vec<Vec<f64>>,
     /// The Kaplan-Meier estimate of all the cases just before each Schoenfeld residual's failure time (T503).
     pub km_before: Vec<f64>,
+    /// Set for a fit on orthogonal columns (T830), for the proportional-hazards test.
+    orthogonal: Option<Box<basis::Orthogonal>>,
 }
 
 /// The time scale of the proportional-hazards test (T503).
@@ -142,7 +152,12 @@ impl Cox {
                 u[j] += (gk - mean) * r[j];
             }
         }
-        let vu: Vec<f64> = (0..p).map(|i| (0..p).map(|j| self.cov[i][j] * u[j]).sum()).collect();
+        let mut vu: Vec<f64> = (0..p).map(|i| (0..p).map(|j| self.cov[i][j] * u[j]).sum()).collect();
+        let mut uvu: f64 = u.iter().zip(&vu).map(|(a, b)| a * b).sum();
+        // With covariates close to redundant the two products cancel; on the orthogonal columns they do not.
+        if let Some(o) = &self.orthogonal {
+            (vu, uvu) = o.scores(&g, mean);
+        }
         let df = d as f64;
         let chi = |stat: f64, k: usize| ChiSquared::new(k as f64).map_or(f64::NAN, |c| c.sf(stat.max(0.0)));
         let per_covariate = (0..p)
@@ -151,7 +166,7 @@ impl Cox {
                 (stat, chi(stat, 1))
             })
             .collect();
-        let global = df * u.iter().zip(&vu).map(|(a, b)| a * b).sum::<f64>() / s;
+        let global = df * uvu / s;
         PhTest { per_covariate, global: (global, chi(global, p)) }
     }
 
@@ -175,6 +190,8 @@ pub enum CoxError {
     Constant(usize),
     BadLevel,
     NoConvergence,
+    /// The covariates are redundant, or so nearly that the fit cannot be trusted (T830).
+    Redundant,
 }
 
 impl std::fmt::Display for CoxError {
@@ -189,6 +206,11 @@ impl std::fmt::Display for CoxError {
             CoxError::NoConvergence => {
                 f.write_str("the fit did not converge (a covariate may separate the failures completely)")
             }
+            CoxError::Redundant => f.write_str(
+                "a covariate is constant among the cases at risk, or it is (very nearly) a combination of the others: \
+                 leave one out, or for large values such as years or dates subtract a constant first and use powers of \
+                 the centred values",
+            ),
         }
     }
 }
@@ -205,94 +227,161 @@ pub enum Ties {
     Efron,
 }
 
-/// The partial log-likelihood, its gradient and the information matrix at `b`; `order` sorts the cases by time and
-/// `start[k]` is the first sorted index whose time equals that of sorted case `k` (the start of its risk set).
-fn evaluate(
-    x: &[Vec<f64>],
-    failed: &[bool],
-    order: &[usize],
-    start: &[usize],
-    b: &[f64],
-    ties: Ties,
-) -> (f64, Vec<f64>, Vec<Vec<f64>>) {
-    let n = order.len();
-    let p = b.len();
-    let eta = |c: usize| x[c].iter().zip(b).map(|(a, cc)| a * cc).sum::<f64>();
-    // Of the sorted cases from k on: the sum of the weights, and the weighted mean and co-moment about it.
-    let mut suffix = vec![Moments::new(p); n + 1];
-    for k in (0..n).rev() {
-        let mut m = suffix[k + 1].clone();
-        m.add(eta(order[k]), &x[order[k]]);
-        suffix[k] = m;
-    }
-    let mut ll = 0.0;
-    let mut grad = vec![0.0; p];
-    let mut info = vec![vec![0.0; p]; p];
-    let mut k = 0;
-    while k < n {
-        // The cases tied at this time: k..end, the risk set from k on.
-        let mut end = k;
-        while end < n && start[end] == start[k] {
-            end += 1;
+/// The cases of the strata, one stratum after the other and each sorted by time, so that the risk set of a failure is
+/// the rest of its stratum from its run of equal times on.
+struct RiskSets {
+    p: usize,
+    /// The case at each sorted place.
+    cases: Vec<usize>,
+    /// The covariates at the sorted places, row after row.
+    rows: Vec<f64>,
+    failed: Vec<bool>,
+    /// The runs of equal times of each stratum.
+    strata: Vec<Vec<Run>>,
+}
+
+/// The sorted places `from..to` of the cases with one time in one stratum.
+struct Run {
+    from: usize,
+    to: usize,
+    failures: usize,
+}
+
+impl RiskSets {
+    /// From the sorted cases of each stratum with the start of each case's run (places within the stratum).
+    fn new(x: &[Vec<f64>], failed: &[bool], groups: &[(Vec<usize>, Vec<usize>)]) -> Self {
+        let cases: Vec<usize> = groups.iter().flat_map(|(order, _)| order).copied().collect();
+        let failed: Vec<bool> = cases.iter().map(|&c| failed[c]).collect();
+        let mut from = 0;
+        let mut strata = Vec::with_capacity(groups.len());
+        for (_, start) in groups {
+            let mut runs = Vec::new();
+            for run in start.chunk_by(|a, b| a == b) {
+                let to = from + run.len();
+                runs.push(Run { from, to, failures: failed[from..to].iter().filter(|f| **f).count() });
+                from = to;
+            }
+            strata.push(runs);
         }
-        let tied: Vec<usize> = order[k..end].iter().copied().filter(|&c| failed[c]).collect();
-        let d = tied.len();
-        if d > 0 {
-            // The failures' own moments, taken out of the risk set in steps of 1/d under Efron's rule.
-            let mut own = Moments::new(p);
-            for &c in &tied {
-                let row = &x[c];
-                ll += eta(c);
-                own.add(eta(c), row);
-                for i in 0..p {
-                    grad[i] += row[i];
+        RiskSets { p: x[0].len(), rows: cases.iter().flat_map(|&c| &x[c]).copied().collect(), cases, failed, strata }
+    }
+
+    fn row(&self, k: usize) -> &[f64] {
+        &self.rows[k * self.p..(k + 1) * self.p]
+    }
+
+    /// The linear predictor `x'b` at each sorted place.
+    fn predictors(&self, b: &[f64]) -> Vec<f64> {
+        self.rows.chunks_exact(self.p).map(|r| r.iter().zip(b).map(|(a, c)| a * c).sum()).collect()
+    }
+
+    /// The sorted places of the failures of a run.
+    fn failures<'a>(&'a self, run: &Run) -> impl Iterator<Item = usize> + 'a {
+        (run.from..run.to).filter(|&k| self.failed[k])
+    }
+
+    /// The partial log-likelihood, its gradient and the information matrix at `b`, summed over the strata. The moments
+    /// of the risk sets grow from the last time back, a case at a time, so the cost is one step per case and one per
+    /// failure. `kept` is room for them, used again from call to call.
+    fn evaluate(&self, b: &[f64], ties: Ties, kept: &mut Vec<f64>) -> (f64, Vec<f64>, Vec<Vec<f64>>) {
+        let p = self.p;
+        let eta = self.predictors(b);
+        let (mut ll, mut grad, mut info) = (0.0, vec![0.0; p], vec![vec![0.0; p]; p]);
+        // The sums of one stratum.
+        let (mut stratum_grad, mut stratum_info) = (vec![0.0; p], vec![0.0; p * p]);
+        let (mut all, mut own, mut apart) = (Moments::new(p), Moments::new(p), vec![0.0; p]);
+        for runs in &self.strata {
+            // The moments of the risk set of each run with a failure, the last run first.
+            kept.clear();
+            all.clear();
+            for run in runs.iter().rev() {
+                for k in (run.from..run.to).rev() {
+                    all.add(eta[k], self.row(k));
+                }
+                if run.failures > 0 {
+                    kept.extend([all.top, all.sum]);
+                    kept.extend(&all.mean);
+                    kept.extend(&all.co);
                 }
             }
-            let all = &suffix[k];
-            let apart: Vec<f64> = (0..p).map(|i| all.mean[i] - own.mean[i]).collect();
-            for l in 0..d {
-                let f = if ties == Ties::Efron { l as f64 / d as f64 } else { 0.0 };
-                let out = f * own.sum * (own.top - all.top).exp();
-                let den = all.sum - out;
-                ll -= all.top + den.ln();
-                for i in 0..p {
-                    grad[i] -= all.mean[i] + out / den * apart[i];
-                    for j in 0..p {
-                        let co = all.co[i][j]
-                            - f * own.co[i][j] * (own.top - all.top).exp()
-                            - out * all.sum / den * apart[i] * apart[j];
-                        info[i][j] += co / den;
+            let mut stratum_ll = 0.0;
+            stratum_grad.fill(0.0);
+            stratum_info.fill(0.0);
+            for (run, set) in runs.iter().filter(|r| r.failures > 0).zip(kept.chunks_exact(2 + p + p * p).rev()) {
+                let (top, sum, (mean, co)) = (set[0], set[1], set[2..].split_at(p));
+                // The failures' own moments, taken out of the risk set in steps of 1/d under Efron's rule.
+                own.clear();
+                for k in self.failures(run) {
+                    stratum_ll += eta[k];
+                    own.add(eta[k], self.row(k));
+                    for (g, v) in stratum_grad.iter_mut().zip(self.row(k)) {
+                        *g += v;
+                    }
+                }
+                for ((a, m), o) in apart.iter_mut().zip(mean).zip(&own.mean) {
+                    *a = m - o;
+                }
+                let unit = (own.top - top).exp();
+                let d = run.failures;
+                for l in 0..d {
+                    let f = if ties == Ties::Efron { l as f64 / d as f64 } else { 0.0 };
+                    let out = f * own.sum * unit;
+                    let den = sum - out;
+                    stratum_ll -= top + den.ln();
+                    for i in 0..p {
+                        stratum_grad[i] -= mean[i] + out / den * apart[i];
+                        for j in 0..p {
+                            let ij = i * p + j;
+                            let co = co[ij] - f * own.co[ij] * unit - out * sum / den * apart[i] * apart[j];
+                            stratum_info[ij] += co / den;
+                        }
                     }
                 }
             }
+            ll += stratum_ll;
+            for i in 0..p {
+                grad[i] += stratum_grad[i];
+                for j in 0..p {
+                    info[i][j] += stratum_info[i * p + j];
+                }
+            }
         }
-        k = end;
+        (ll, grad, info)
     }
-    (ll, grad, info)
 }
 
 /// The sum of weights `exp(x'b)` of some cases, their weighted mean and the co-moment `sum w (x - mean)(x - mean)'`,
 /// built a case at a time. The sums are kept in units of the largest weight, `exp(top)`, so that no linear predictor
 /// is too large or too small for them. The co-moment is a sum of squares, so it keeps its digits when one case carries almost all the
 /// weight (as when the failures are separated); a difference of `sum w x x'` and the squared mean does not.
-#[derive(Clone)]
 struct Moments {
     top: f64,
     sum: f64,
     mean: Vec<f64>,
-    co: Vec<Vec<f64>>,
+    /// Row after row.
+    co: Vec<f64>,
+    /// The case's distance from the mean, kept here so that a step needs no memory of its own.
+    apart: Vec<f64>,
 }
 
 impl Moments {
     fn new(p: usize) -> Self {
-        Moments { top: f64::NEG_INFINITY, sum: 0.0, mean: vec![0.0; p], co: vec![vec![0.0; p]; p] }
+        Moments { top: f64::NEG_INFINITY, sum: 0.0, mean: vec![0.0; p], co: vec![0.0; p * p], apart: vec![0.0; p] }
+    }
+
+    /// Back to no case.
+    fn clear(&mut self) {
+        self.top = f64::NEG_INFINITY;
+        self.sum = 0.0;
+        self.mean.fill(0.0);
+        self.co.fill(0.0);
     }
 
     fn add(&mut self, eta: f64, row: &[f64]) {
         if eta > self.top {
             let shrink = (self.top - eta).exp();
             self.sum *= shrink;
-            self.co.iter_mut().flatten().for_each(|v| *v *= shrink);
+            self.co.iter_mut().for_each(|v| *v *= shrink);
             self.top = eta;
         }
         let w = (eta - self.top).exp();
@@ -301,11 +390,13 @@ impl Moments {
             return;
         }
         let (part, keep) = (w / sum, self.sum / sum);
-        let apart: Vec<f64> = row.iter().zip(&self.mean).map(|(a, m)| a - m).collect();
-        for (i, di) in apart.iter().enumerate() {
-            self.mean[i] += part * di;
-            for (j, dj) in apart.iter().enumerate() {
-                self.co[i][j] += w * keep * di * dj;
+        for ((d, a), m) in self.apart.iter_mut().zip(row).zip(&mut self.mean) {
+            *d = a - *m;
+            *m += part * *d;
+        }
+        for (di, co) in self.apart.iter().zip(self.co.chunks_exact_mut(self.apart.len())) {
+            for (dj, v) in self.apart.iter().zip(co) {
+                *v += w * keep * di * dj;
             }
         }
         self.sum = sum;
@@ -320,29 +411,6 @@ pub fn cox(x: &[Vec<f64>], t: &[f64], failed: &[bool], confidence: f64) -> Resul
 /// [`cox`] with the tie rule `ties` (T445).
 pub fn cox_with(x: &[Vec<f64>], t: &[f64], failed: &[bool], confidence: f64, ties: Ties) -> Result<Cox, CoxError> {
     cox_stratified(x, t, failed, &vec![0; t.len()], confidence, ties)
-}
-
-/// The sums of [`evaluate`] over the strata.
-fn evaluate_all(
-    x: &[Vec<f64>],
-    failed: &[bool],
-    groups: &[(Vec<usize>, Vec<usize>)],
-    b: &[f64],
-    ties: Ties,
-) -> (f64, Vec<f64>, Vec<Vec<f64>>) {
-    let p = b.len();
-    let (mut ll, mut grad, mut info) = (0.0, vec![0.0; p], vec![vec![0.0; p]; p]);
-    for (order, start) in groups {
-        let (l, g, h) = evaluate(x, failed, order, start, b, ties);
-        ll += l;
-        for i in 0..p {
-            grad[i] += g[i];
-            for j in 0..p {
-                info[i][j] += h[i][j];
-            }
-        }
-    }
-    (ll, grad, info)
 }
 
 /// The inverse of an information matrix, solved in units of its own diagonal, so that a covariate with one value far
@@ -364,6 +432,85 @@ fn invert_information(info: &[Vec<f64>], floor: f64) -> Option<Vec<Vec<f64>>> {
         }
     }
     Some(inv)
+}
+
+/// The covariates made orthogonal within the strata, or `None` when one of them is a linear combination of the others
+/// as far as the stored values can tell: what is left of it, case by case, is no more than their rounding. [`invert_information`] alone lets such a remainder
+/// pass beside a third covariate, and a bound on the information matrix that would not also refuses covariates that are
+/// only close to each other (a start and an end time), the more so the more cases there are.
+///
+/// The combination is found by Gram-Schmidt on the columns `scaled` (values over `sizes`) about their stratum means,
+/// the column with the largest share left first; what is left is then worked out from the columns themselves.
+///
+/// The result is the weights of each orthogonal column (of unit length) on the scaled ones, and the smallest share
+/// left of any column, 1 for covariates that are orthogonal as they are.
+fn orthogonal_weights(
+    x: &[Vec<f64>],
+    scaled: &[Vec<f64>],
+    sizes: &[f64],
+    groups: &[(Vec<usize>, Vec<usize>)],
+) -> Option<(Vec<Vec<f64>>, f64)> {
+    let p = sizes.len();
+    let cases: Vec<usize> = groups.iter().flat_map(|(order, _)| order).copied().collect();
+    let dot = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(a, b)| a * b).sum::<f64>();
+    let take = |v: &mut [f64], f: f64, from: &[f64]| v.iter_mut().zip(from).for_each(|(v, q)| *v -= f * q);
+    // The combination of the columns with the weights `w`, about its stratum means (twice, for the digits).
+    let combine = |w: &[f64]| {
+        let mut v: Vec<f64> = cases.iter().map(|&c| dot(&scaled[c], w)).collect();
+        let mut rest = v.as_mut_slice();
+        for (order, _) in groups {
+            let (part, after) = rest.split_at_mut(order.len());
+            for _ in 0..2 {
+                let mean = part.iter().sum::<f64>() / part.len() as f64;
+                part.iter_mut().for_each(|v| *v -= mean);
+            }
+            rest = after;
+        }
+        v
+    };
+    // Each column as what is left of it and the weights that give that.
+    let mut left: Vec<(Vec<f64>, Vec<f64>, f64)> = (0..p)
+        .map(|j| {
+            let w: Vec<f64> = (0..p).map(|k| f64::from(u8::from(k == j))).collect();
+            let v = combine(&w);
+            let length = dot(&v, &v).sqrt();
+            (v, w, length)
+        })
+        .collect();
+    let mut basis: Vec<(Vec<f64>, Vec<f64>)> = Vec::with_capacity(p);
+    let share = |c: &(Vec<f64>, Vec<f64>, f64)| dot(&c.0, &c.0).sqrt() / c.2;
+    let mut least = 1.0f64;
+    while let Some(at) = (0..left.len()).max_by(|&a, &b| share(&left[a]).total_cmp(&share(&left[b]))) {
+        let (mut v, mut w, whole) = left.swap_remove(at);
+        for (q, of) in &basis {
+            let along = dot(&v, q);
+            take(&mut w, along, of);
+            take(&mut v, along, q);
+        }
+        let mut v = combine(&w);
+        // What rounding the stored values, and working with them, can leave.
+        let noise: f64 = cases
+            .iter()
+            .map(|&c| {
+                let size = (0..p).map(|k| w[k].abs() * (x[c][k].abs() / sizes[k] + scaled[c][k].abs())).sum::<f64>();
+                (f64::EPSILON * size).powi(2)
+            })
+            .sum::<f64>()
+            .sqrt();
+        let length = dot(&v, &v).sqrt();
+        if !(length > 4.0 * noise && length.is_finite()) {
+            return None;
+        }
+        least = least.min(length / whole);
+        v.iter_mut().chain(&mut w).for_each(|a| *a /= length);
+        for (other, weights, _) in &mut left {
+            let along = dot(other, &v);
+            take(other, along, &v);
+            take(weights, along, &w);
+        }
+        basis.push((v, w));
+    }
+    Some((basis.into_iter().map(|(_, w)| w).collect(), least))
 }
 
 /// The covariates as whole numbers, each column in units of the last decimal place any of its values needs. A value is
@@ -488,6 +635,21 @@ fn separated(x: &[Vec<f64>], failed: &[bool], groups: &[(Vec<usize>, Vec<usize>)
     }
 }
 
+/// The Kaplan-Meier estimate of all the cases just before each case's time (T503), in one pass over the sorted times.
+fn km_before_each(t: &[f64], failed: &[bool]) -> Vec<f64> {
+    let mut order: Vec<usize> = (0..t.len()).collect();
+    order.sort_by(|&a, &b| t[a].total_cmp(&t[b]));
+    let mut before = vec![1.0; t.len()];
+    let (mut survival, mut at_risk) = (1.0, t.len());
+    for run in order.chunk_by(|&a, &b| t[a] == t[b]) {
+        run.iter().for_each(|&c| before[c] = survival);
+        let died = run.iter().filter(|&&c| failed[c]).count();
+        survival *= 1.0 - died as f64 / at_risk as f64;
+        at_risk -= run.len();
+    }
+    before
+}
+
 /// [`eliminate`], then one step of refinement on what the solution leaves over: each component then has its own
 /// digits, also where the columns are of very different lengths.
 fn solve(a: &[Vec<f64>], b: &[f64], floor: f64) -> Option<Vec<f64>> {
@@ -530,6 +692,222 @@ fn eliminate(a: &[Vec<f64>], b: &[f64], floor: f64) -> Option<Vec<f64>> {
         }
     }
     Some(m.iter().map(|r| r[n]).collect())
+}
+
+/// What Newton's method ends with.
+struct Iterated {
+    b: Vec<f64>,
+    ll: f64,
+    info: Vec<Vec<f64>>,
+    /// Whether the run ended at an answer: at the maximum (one more step promises next to nothing), or at the iterate the
+    /// stopping tolerance settled on (Origin's rule, which stops a little short of the maximum by design).
+    reached: bool,
+}
+
+/// The pivot, in units of the diagonal, that the information of a fit must keep for the fit to be trusted (T830; Argos's
+/// choice, not measured). A pivot of 1e-9 leaves a covariate about 3e-5 of its length beyond the others. On 6000 random
+/// sets with far values beside near copies, run on to the maximum, the standard errors were right to 9 % or better down
+/// to it and up to 16 % off below it; a floor of 1e-6 refused 176 of these fits, 150 of them right to 1 %.
+const TRUSTED_PIVOT: f64 = 1e-9;
+
+/// Whether the iterate of a run is an answer (T830): the run ended at the maximum or where its stopping tolerance settled,
+/// and the information there is not singular. A run that stalls short of both, as a far value beside near copies can
+/// make Newton's method do, is not.
+fn trusted(at: &Iterated) -> bool {
+    at.reached && invert_information(&at.info, TRUSTED_PIVOT).is_some()
+}
+
+/// Twice the gain in likelihood that one more step promises, `g' I^-1 g`: the gradient in units of the information.
+/// Infinite where the information cannot be inverted.
+fn promised(info: &[Vec<f64>], g: &[f64]) -> f64 {
+    invert_information(info, 0.0).map_or(f64::INFINITY, |inv| {
+        let twice: f64 =
+            g.iter().zip(&inv).map(|(a, row)| row.iter().zip(g).map(|(v, b)| a * v * b).sum::<f64>()).sum();
+        twice.abs()
+    })
+}
+
+/// Newton's method from 0 with step halving, where the likelihood, its gradient and information are `start`. `None`
+/// when there is no iterate to report.
+fn newton(sets: &RiskSets, ties: Ties, tolerance: f64, start: &(f64, Vec<f64>, Vec<Vec<f64>>)) -> Option<Iterated> {
+    let p = sets.p;
+    let mut kept = Vec::new();
+    let mut b = vec![0.0; p];
+    let (mut ll, mut g, mut info) = start.clone();
+    // The iterate the stopping tolerance names; Newton still goes on, to tell a maximum from separated data.
+    let mut settled: Option<(Vec<f64>, f64, Vec<Vec<f64>>)> = None;
+    for _ in 0..100 {
+        // Past the iterate that is reported, a matrix too close to singular to step from only ends the iteration.
+        let Some(inv) = invert_information(&info, 0.0) else {
+            if settled.is_some() {
+                break;
+            }
+            return None;
+        };
+        let step: Vec<f64> = (0..p).map(|i| (0..p).map(|j| inv[i][j] * g[j]).sum()).collect();
+        let mut scale = 1.0;
+        let mut moved = false;
+        let last = ll;
+        for _ in 0..40 {
+            let cand: Vec<f64> = b.iter().zip(&step).map(|(a, d)| a + scale * d).collect();
+            let (lc, gc, ic) = sets.evaluate(&cand, ties, &mut kept);
+            if lc.is_finite() && lc >= ll - 1e-12 * ll.abs().max(1.0) {
+                moved = lc > ll + 1e-15 * ll.abs().max(1.0);
+                b = cand;
+                ll = lc;
+                g = gc;
+                info = ic;
+                break;
+            }
+            scale *= 0.5;
+        }
+        let small = step.iter().map(|v| v.abs()).fold(0.0, f64::max) < 1e-12;
+        // The rule sees only the step just taken, which may gain next to nothing far from the maximum, most of all when
+        // the halving cut it short: the next one must not promise more than the rule lets go either (T830; Argos's
+        // choice, not measured; at half of this limit a measured case would leave Origin's numbers).
+        let little = tolerance * (1.0 - 2.0 * ll);
+        if settled.is_none() && moved && 2.0 * (ll - last).abs() < little && promised(&info, &g) <= little {
+            settled = Some((b.clone(), ll, info.clone()));
+        }
+        if !moved || small {
+            break;
+        }
+    }
+    if b.iter().any(|v| !v.is_finite()) {
+        return None;
+    }
+    let reached = settled.is_some() || promised(&info, &g) < 1e-8;
+    if let Some(at) = settled {
+        (b, ll, info) = at;
+    }
+    Some(Iterated { b, ll, info, reached })
+}
+
+/// A fit in the units of the scaled covariates, from which the report is made.
+struct Solution {
+    b: Vec<f64>,
+    cov: Vec<Vec<f64>>,
+    ll: f64,
+    ll0: f64,
+    wald: f64,
+    score: f64,
+    /// The linear predictor `x'b` at each sorted place, 0 at the covariate means but for its stratum's `offsets`.
+    eta: Vec<f64>,
+    /// Per stratum, what `eta` leaves out of the predictor (empty: nothing).
+    offsets: Vec<f64>,
+}
+
+/// The Wald and score statistics of an iterate (both the same in any basis of the covariates).
+fn wald_and_score(at: &Iterated, start: &(f64, Vec<f64>, Vec<Vec<f64>>)) -> Option<(f64, f64)> {
+    let p = at.b.len();
+    let form = |a: &[f64], m: &[Vec<f64>]| (0..p).map(|i| (0..p).map(|j| a[i] * m[i][j] * a[j]).sum::<f64>()).sum();
+    Some((form(&at.b, &at.info), form(&start.1, &invert_information(&start.2, 0.0)?)))
+}
+
+/// The baseline of each stratum at the covariate means (Breslow's or Efron's increments), the martingale residuals in
+/// input order and the Schoenfeld residuals in units of the columns of `sets` times `sizes`, at the linear predictors
+/// `eta` of the sorted places, to which each stratum's `offsets` are still to be added (empty: nothing).
+struct Baseline {
+    curves: Vec<(Vec<f64>, Vec<f64>)>,
+    martingale: Vec<f64>,
+    schoenfeld: Vec<(usize, Vec<f64>)>,
+}
+
+fn baseline(sets: &RiskSets, eta: &[f64], offsets: &[f64], sizes: &[f64], t: &[f64], ties: Ties) -> Baseline {
+    let p = sets.p;
+    // A stratum far from the means of all cases has predictors whose exponential no double holds (T830). Where all of
+    // a stratum's are so far, and close to each other, its weights are taken about its largest one, `shift`, which only
+    // the survival at the means has to know.
+    let mut weight = vec![0.0; eta.len()];
+    let mut shifts = Vec::with_capacity(sets.strata.len());
+    for runs in &sets.strata {
+        let (Some(first), Some(last)) = (runs.first(), runs.last()) else {
+            shifts.push(0.0);
+            continue;
+        };
+        let at = first.from..last.to;
+        let top = eta[at.clone()].iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        let low = eta[at.clone()].iter().copied().fold(f64::INFINITY, f64::min);
+        let shift = if (low > 500.0 || top < -500.0) && top - low < 500.0 { top } else { 0.0 };
+        for k in at {
+            weight[k] = (eta[k] - shift).exp();
+        }
+        shifts.push(shift);
+    }
+    let mut curves = Vec::with_capacity(sets.strata.len());
+    let mut martingale = vec![0.0; t.len()];
+    let mut schoenfeld = Vec::new();
+    let mut kept = Vec::new();
+    let (mut tied_x, mut risk_x) = (vec![0.0; p], vec![0.0; p]);
+    for (s, (runs, shift)) in sets.strata.iter().zip(shifts).enumerate() {
+        // The baseline at `x = 0` of the weights used here, taken to the covariate means.
+        let to_means = (-(shift + offsets.get(s).copied().unwrap_or(0.0))).exp();
+        // The sums of `w` and `w x` over the risk set of each run with a failure, grown from the last time back.
+        kept.clear();
+        risk_x.fill(0.0);
+        let mut risk = 0.0;
+        for run in runs.iter().rev() {
+            for k in (run.from..run.to).rev() {
+                risk += weight[k];
+                for (a, v) in risk_x.iter_mut().zip(sets.row(k)) {
+                    *a += weight[k] * v;
+                }
+            }
+            if run.failures > 0 {
+                kept.push(risk);
+                kept.extend(&risk_x);
+            }
+        }
+        let mut risk_sets = kept.chunks_exact(1 + p).rev();
+        let (mut times, mut survival) = (Vec::new(), Vec::new());
+        let mut h0 = 0.0;
+        for run in runs {
+            let d = run.failures;
+            if d > 0 {
+                let set = risk_sets.next().expect("a risk set for each run with a failure");
+                let (risk, risk_x) = (set[0], &set[1..]);
+                let mut tied = 0.0;
+                tied_x.fill(0.0);
+                for k in sets.failures(run) {
+                    tied += weight[k];
+                    for (a, v) in tied_x.iter_mut().zip(sets.row(k)) {
+                        *a += weight[k] * v;
+                    }
+                }
+                h0 += match ties {
+                    Ties::Breslow => d as f64 / risk,
+                    Ties::Efron => (0..d).map(|l| 1.0 / (risk - l as f64 / d as f64 * tied)).sum(),
+                };
+                // The risk-set mean of x at this time (Efron: the mean of the stepped means).
+                let mean_x: Vec<f64> = (0..p)
+                    .map(|i| match ties {
+                        Ties::Breslow => risk_x[i] / risk,
+                        Ties::Efron => {
+                            (0..d)
+                                .map(|l| {
+                                    let f = l as f64 / d as f64;
+                                    (risk_x[i] - f * tied_x[i]) / (risk - f * tied)
+                                })
+                                .sum::<f64>()
+                                / d as f64
+                        }
+                    })
+                    .collect();
+                for k in sets.failures(run) {
+                    let row = sets.row(k);
+                    schoenfeld.push((sets.cases[k], (0..p).map(|i| (row[i] - mean_x[i]) * sizes[i]).collect()));
+                }
+                times.push(t[sets.cases[run.from]]);
+                survival.push((-h0 * to_means).exp());
+            }
+            // Every case at this time has the cumulative hazard up to and including it.
+            for k in run.from..run.to {
+                martingale[sets.cases[k]] = f64::from(u8::from(sets.failed[k])) - h0 * weight[k];
+            }
+        }
+        curves.push((times, survival));
+    }
+    Baseline { curves, martingale, schoenfeld }
 }
 
 /// Origin's stopping rule (measured with `phm_Cox`, case file `cox`): Newton's method ends at the first iterate
@@ -586,74 +964,83 @@ pub fn cox_to_tolerance(
     if let Some(j) = sizes.iter().position(|v| *v <= 0.0) {
         return Err(CoxError::Constant(j));
     }
-    let raw = x;
-    let x = &scaled[..];
     // The cases of each stratum sorted by time, and the start of each case's tie group within its stratum.
-    let count = strata.iter().copied().max().map_or(0, |m| m + 1);
-    let groups: Vec<(Vec<usize>, Vec<usize>)> = (0..count)
-        .map(|s| {
-            let mut order: Vec<usize> = (0..n).filter(|&c| strata[c] == s).collect();
-            order.sort_by(|&a, &b| t[a].total_cmp(&t[b]).then(a.cmp(&b)));
+    let mut order: Vec<usize> = (0..n).collect();
+    order.sort_by(|&a, &b| strata[a].cmp(&strata[b]).then(t[a].total_cmp(&t[b])).then(a.cmp(&b)));
+    let groups: Vec<(Vec<usize>, Vec<usize>)> = order
+        .chunk_by(|&a, &b| strata[a] == strata[b])
+        .map(|order| {
             let mut start = vec![0; order.len()];
             for k in 1..order.len() {
                 start[k] = if t[order[k]] == t[order[k - 1]] { start[k - 1] } else { k };
             }
-            (order, start)
+            (order.to_vec(), start)
         })
-        .filter(|(order, _)| !order.is_empty())
         .collect();
-    if separated(raw, failed, &groups) {
+    if separated(x, failed, &groups) {
         return Err(CoxError::NoConvergence);
     }
-    let zero = vec![0.0; p];
-    let (ll0, g0, i0) = evaluate_all(x, failed, &groups, &zero, ties);
-    let mut b = zero.clone();
-    let (mut ll, mut g, mut info) = (ll0, g0.clone(), i0.clone());
-    // The iterate the stopping tolerance names; Newton still goes on, to tell a maximum from separated data.
-    let mut settled: Option<(Vec<f64>, f64, Vec<Vec<f64>>)> = None;
+    let sets = RiskSets::new(&scaled, failed, &groups);
+    let mut kept = Vec::new();
+    let zero = sets.evaluate(&vec![0.0; p], ties, &mut kept);
     // Redundant covariates leave a pivot of rounding size at b = 0. Later an information matrix may come as close to
     // singular as a steep fit makes it.
-    invert_information(&i0, 16.0 * f64::EPSILON * n as f64).ok_or(CoxError::NoConvergence)?;
-    for _ in 0..100 {
-        // Past the iterate that is reported, a matrix too close to singular to step from only ends the iteration.
-        let Some(inv) = invert_information(&info, 0.0) else {
-            if settled.is_some() {
-                break;
-            }
-            return Err(CoxError::NoConvergence);
-        };
-        let step: Vec<f64> = (0..p).map(|i| (0..p).map(|j| inv[i][j] * g[j]).sum()).collect();
-        let mut scale = 1.0;
-        let mut moved = false;
-        let last = ll;
-        for _ in 0..40 {
-            let cand: Vec<f64> = b.iter().zip(&step).map(|(a, d)| a + scale * d).collect();
-            let (lc, gc, ic) = evaluate_all(x, failed, &groups, &cand, ties);
-            if lc.is_finite() && lc >= ll - 1e-12 * ll.abs().max(1.0) {
-                moved = lc > ll + 1e-15 * ll.abs().max(1.0);
-                b = cand;
-                ll = lc;
-                g = gc;
-                info = ic;
-                break;
-            }
-            scale *= 0.5;
+    invert_information(&zero.2, 16.0 * f64::EPSILON * n as f64).ok_or(CoxError::Redundant)?;
+    let (weights, least) = orthogonal_weights(x, &scaled, &sizes, &groups).ok_or(CoxError::Redundant)?;
+    let at = newton(&sets, ties, tolerance, &zero);
+    // An iterate that is not trusted is no answer on its own (T830); the fit on orthogonal columns may still be.
+    let untrusted = at.as_ref().is_some_and(|a| !trusted(a));
+    let plain = at.and_then(|at| {
+        let (wald, score) = wald_and_score(&at, &zero)?;
+        let cov = invert_information(&at.info, 0.0)?;
+        // A variance that is not positive gives no standard error (`max(0)` would print 0): no answer either.
+        if (0..p).any(|i| !(cov[i][i] > 0.0 && cov[i][i].is_finite())) {
+            return None;
         }
-        let small = step.iter().map(|v| v.abs()).fold(0.0, f64::max) < 1e-12;
-        if settled.is_none() && moved && 2.0 * (ll - last).abs() < tolerance * (1.0 - 2.0 * ll) {
-            settled = Some((b.clone(), ll, info.clone()));
-        }
-        if !moved || small {
-            break;
-        }
+        let eta = sets.predictors(&at.b);
+        Some(Solution { b: at.b, cov, ll: at.ll, ll0: zero.0, wald, score, eta, offsets: Vec::new() })
+    });
+    let report = |solution: &Solution| report(solution, &sets, x, t, failed, &means, &sizes, confidence, ties);
+    // Close to redundant, Newton's method loses digits: fit again on orthogonal columns (T830).
+    let close = p > 1 && least < basis::CLOSE;
+    let plain = plain.map(|s| report(&s));
+    // No covariate is close to the others and there is an iterate to trust: it stands as it is (values far from the
+    // rest, where Origin reports the same numbers).
+    if !close && !untrusted && plain.is_some() {
+        return plain.ok_or(CoxError::NoConvergence);
     }
-    if b.iter().any(|v| !v.is_finite()) {
-        return Err(CoxError::NoConvergence);
+    let other = basis::fit(x, &sizes, &weights, &groups, failed, ties, tolerance);
+    let other = other.filter(|o| o.2).map(|(solution, orthogonal, _)| {
+        let mut other = report(&solution);
+        other.orthogonal = Some(Box::new(orthogonal.with_residuals(&sets.cases, t, &solution.eta, ties)));
+        other
+    });
+    match (plain, other) {
+        // Both at the same numbers: the plain iteration's, to the last digit.
+        (Some(plain), Some(other)) => Ok(if basis::agree(&plain, &other) { plain } else { other }),
+        (None, Some(other)) => Ok(other),
+        // An untrusted iterate, with covariates close to redundant, is refused as redundancy's (T830).
+        _ if close || untrusted => Err(CoxError::Redundant),
+        _ => Err(CoxError::NoConvergence),
     }
-    if let Some(at) = settled {
-        (b, ll, info) = at;
-    }
-    let cov = invert_information(&info, 0.0).ok_or(CoxError::NoConvergence)?;
+}
+
+/// The fitted model of `solution`, in the covariates' own units.
+#[allow(clippy::too_many_arguments)]
+fn report(
+    solution: &Solution,
+    sets: &RiskSets,
+    x: &[Vec<f64>],
+    t: &[f64],
+    failed: &[bool],
+    means: &[f64],
+    sizes: &[f64],
+    confidence: f64,
+    ties: Ties,
+) -> Cox {
+    let (n, p) = (x.len(), sets.p);
+    let Solution { b, cov, ll, ll0, wald, score, eta, offsets } = solution;
+    let (ll, ll0, wald, score) = (*ll, *ll0, *wald, *score);
     let se: Vec<f64> = (0..p).map(|i| cov[i][i].max(0.0).sqrt()).collect();
     let nrm = Normal::new(0.0, 1.0).expect("the standard normal");
     let z: Vec<f64> = b.iter().zip(&se).map(|(c, s)| c / s).collect();
@@ -661,80 +1048,7 @@ pub fn cox_to_tolerance(
     let zq = nrm.inverse_cdf(0.5 + confidence / 2.0);
     let chi = |s: f64| ChiSquared::new(p as f64).map_or(f64::NAN, |d| d.sf(s.max(0.0)));
     let lr = 2.0 * (ll - ll0);
-    let wald: f64 = (0..p).map(|i| (0..p).map(|j| b[i] * info[i][j] * b[j]).sum::<f64>()).sum();
-    let inv0 = invert_information(&i0, 0.0).ok_or(CoxError::NoConvergence)?;
-    let score: f64 = (0..p).map(|i| (0..p).map(|j| g0[i] * inv0[i][j] * g0[j]).sum::<f64>()).sum();
-    // The baseline at the covariate means (Breslow's or Efron's increments), where the scaled covariates are 0.
-    let weight = |c: usize| x[c].iter().zip(&b).map(|(a, cc)| a * cc).sum::<f64>().exp();
-    let mut curves = Vec::new();
-    let mut martingale = vec![0.0; n];
-    let mut schoenfeld = Vec::new();
-    for (order, _) in &groups {
-        let m = order.len();
-        let (mut times, mut survival) = (Vec::new(), Vec::new());
-        let mut h0 = 0.0;
-        let mut k = 0;
-        while k < m {
-            let tk = t[order[k]];
-            let mut end = k;
-            let mut d = 0usize;
-            let mut tied = 0.0;
-            let mut tied_x = vec![0.0; p];
-            while end < m && t[order[end]] == tk {
-                if failed[order[end]] {
-                    d += 1;
-                    let w = weight(order[end]);
-                    tied += w;
-                    for (a, v) in tied_x.iter_mut().zip(&x[order[end]]) {
-                        *a += w * v;
-                    }
-                }
-                end += 1;
-            }
-            if d > 0 {
-                let risk: f64 = order[k..].iter().map(|&c| weight(c)).sum();
-                let mut risk_x = vec![0.0; p];
-                for &c in &order[k..] {
-                    let w = weight(c);
-                    for (a, v) in risk_x.iter_mut().zip(&x[c]) {
-                        *a += w * v;
-                    }
-                }
-                h0 += match ties {
-                    Ties::Breslow => d as f64 / risk,
-                    Ties::Efron => (0..d).map(|l| 1.0 / (risk - l as f64 / d as f64 * tied)).sum(),
-                };
-                // The risk-set mean of x at this time (Efron: the mean of the stepped means).
-                let mean_x: Vec<f64> = (0..p)
-                    .map(|i| match ties {
-                        Ties::Breslow => risk_x[i] / risk,
-                        Ties::Efron => {
-                            (0..d)
-                                .map(|l| {
-                                    let f = l as f64 / d as f64;
-                                    (risk_x[i] - f * tied_x[i]) / (risk - f * tied)
-                                })
-                                .sum::<f64>()
-                                / d as f64
-                        }
-                    })
-                    .collect();
-                for &c in &order[k..end] {
-                    if failed[c] {
-                        schoenfeld.push((c, (0..p).map(|i| (x[c][i] - mean_x[i]) * sizes[i]).collect()));
-                    }
-                }
-                times.push(tk);
-                survival.push((-h0).exp());
-            }
-            // Every case at this time has the cumulative hazard up to and including it.
-            for &c in &order[k..end] {
-                martingale[c] = f64::from(u8::from(failed[c])) - h0 * weight(c);
-            }
-            k = end;
-        }
-        curves.push((times, survival));
-    }
+    let Baseline { curves, martingale, schoenfeld } = baseline(sets, eta, offsets, sizes, t, ties);
     let deviance: Vec<f64> = martingale
         .iter()
         .zip(failed)
@@ -745,13 +1059,16 @@ pub fn cox_to_tolerance(
         })
         .collect();
     let (times, survival) = curves.first().cloned().unwrap_or_default();
+    let km = km_before_each(t, failed);
+    let km_before: Vec<f64> = schoenfeld.iter().map(|(c, _): &(usize, Vec<f64>)| km[*c]).collect();
+    let events = schoenfeld.len();
     // Back to the covariates' own units.
-    let b: Vec<f64> = b.iter().zip(&sizes).map(|(v, s)| v / s).collect();
-    let se: Vec<f64> = se.iter().zip(&sizes).map(|(v, s)| v / s).collect();
+    let b: Vec<f64> = b.iter().zip(sizes).map(|(v, s)| v / s).collect();
+    let se: Vec<f64> = se.iter().zip(sizes).map(|(v, s)| v / s).collect();
     let cov: Vec<Vec<f64>> = (0..p).map(|i| (0..p).map(|j| cov[i][j] / (sizes[i] * sizes[j])).collect()).collect();
     // A ratio beyond the largest double is missing, as in Origin's table (not infinite).
     let ratio = |v: f64| Some(v.exp()).filter(|r| r.is_finite()).unwrap_or(f64::NAN);
-    Ok(Cox {
+    Cox {
         hazard_ratio: b.iter().map(|v| ratio(*v)).collect(),
         hr_low: b.iter().zip(&se).map(|(c, s)| ratio(c - zq * s)).collect(),
         hr_high: b.iter().zip(&se).map(|(c, s)| ratio(c + zq * s)).collect(),
@@ -769,31 +1086,15 @@ pub fn cox_to_tolerance(
         times,
         survival,
         curves,
-        means,
+        means: means.to_vec(),
         martingale,
         deviance,
-        km_before: {
-            // T503: the Kaplan-Meier estimate of all the cases just before each failure's time.
-            let km = |at: f64| -> f64 {
-                let mut times: Vec<f64> =
-                    t.iter().zip(failed).filter(|(ti, f)| **f && **ti < at).map(|(ti, _)| *ti).collect();
-                times.sort_by(f64::total_cmp);
-                times.dedup();
-                times
-                    .iter()
-                    .map(|&tau| {
-                        let at_risk = t.iter().filter(|ti| **ti >= tau).count() as f64;
-                        let died = t.iter().zip(failed).filter(|(ti, f)| **f && **ti == tau).count() as f64;
-                        1.0 - died / at_risk
-                    })
-                    .product()
-            };
-            schoenfeld.iter().map(|(c, _)| km(t[*c])).collect()
-        },
+        km_before,
         schoenfeld_times: schoenfeld.iter().map(|(c, _)| t[*c]).collect(),
         schoenfeld,
         cov,
-    })
+        orthogonal: None,
+    }
 }
 
 #[cfg(test)]
@@ -933,7 +1234,7 @@ mod tests {
     fn bad_input_is_refused() {
         // Redundant covariates: the second is twice the first and three more.
         let twice: Vec<Vec<f64>> = [0.3, -1.1, 2.0, 0.8, -0.2, 1.4].iter().map(|v| vec![*v, 2.0 * v + 3.0]).collect();
-        assert_eq!(cox(&twice, &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0], &[true; 6], 0.95), Err(CoxError::NoConvergence));
+        assert_eq!(cox(&twice, &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0], &[true; 6], 0.95), Err(CoxError::Redundant));
         assert_eq!(cox(&[vec![1.0]], &[1.0, 2.0], &[true, true], 0.95), Err(CoxError::Ragged));
         assert_eq!(cox(&[vec![], vec![]], &[1.0, 2.0], &[true, true], 0.95), Err(CoxError::NoCovariates));
         assert_eq!(cox(&[vec![1.0], vec![0.0]], &[1.0, 2.0], &[false, false], 0.95), Err(CoxError::TooFewEvents(0)));
@@ -942,6 +1243,45 @@ mod tests {
         // Complete separation: every case with x = 1 fails before every case with x = 0.
         let x: Vec<Vec<f64>> = [1.0, 1.0, 1.0, 0.0, 0.0, 0.0].iter().map(|v| vec![*v]).collect();
         assert_eq!(cox(&x, &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0], &[true; 6], 0.95), Err(CoxError::NoConvergence));
+    }
+
+    #[test]
+    fn covariates_redundant_but_for_rounding_are_refused_beside_a_third() {
+        // SplitMix64 and, from two of its numbers, a normal one.
+        let mut state = 5u64;
+        let mut next = move || {
+            state = state.wrapping_add(0x9E3779B97F4A7C15);
+            let mut z = state;
+            z = (z ^ (z >> 30)).wrapping_mul(0xBF58476D1CE4E5B9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94D049BB133111EB);
+            z ^ (z >> 31)
+        };
+        let unit = |v: u64| (v >> 11) as f64 / (1u64 << 53) as f64;
+        for offset in [1_000_000, 2_450_000] {
+            // `a` and `offset + a` as typed, so that they differ by the rounding of the second, and a third covariate.
+            let x: Vec<Vec<f64>> = (0..60)
+                .map(|_| {
+                    let k = next() % 1000;
+                    let typed = |whole: u64| format!("{}.{}", whole + k / 10, k % 10).parse().unwrap();
+                    let radius = (-2.0 * (1.0 - unit(next())).ln()).sqrt();
+                    vec![typed(0), typed(offset), radius * (std::f64::consts::TAU * unit(next())).cos()]
+                })
+                .collect();
+            let t: Vec<f64> = (0..60).map(|_| -(1.0 - unit(next())).ln()).collect();
+            for tolerance in [0.0, ORIGIN_TOLERANCE] {
+                let r = cox_to_tolerance(&x, &t, &[true; 60], &[0; 60], 0.95, Ties::Breslow, tolerance);
+                assert_eq!(r.map(|c| (c.coefficients, c.se)), Err(CoxError::Redundant), "offset {offset}");
+            }
+            // Nor where the strata shift the copy.
+            let strata: Vec<usize> = (0..60).map(|i| i % 3).collect();
+            let shifted: Vec<Vec<f64>> =
+                x.iter().zip(&strata).map(|(r, s)| vec![r[0], r[1] + 1000.0 * *s as f64, r[2]]).collect();
+            let r = cox_stratified(&shifted, &t, &[true; 60], &strata, 0.95, Ties::Breslow);
+            assert_eq!(r.map(|c| c.coefficients), Err(CoxError::Redundant), "offset {offset}");
+            // Without the copy the other two are fitted.
+            let own: Vec<Vec<f64>> = x.iter().map(|r| vec![r[1], r[2]]).collect();
+            assert!(cox(&own, &t, &[true; 60], 0.95).is_ok(), "offset {offset}");
+        }
     }
 
     #[test]

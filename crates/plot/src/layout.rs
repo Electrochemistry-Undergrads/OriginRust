@@ -334,7 +334,17 @@ pub(crate) fn resolve_dim(
         let linear = matches!(axis.scale, ScaleKind::Linear | ScaleKind::CustomFormula | ScaleKind::Discrete);
         let mut free = (true, true);
         let bars: Vec<&data::PlotData> = sources.iter().copied().filter(|pd| pd.bar.is_some()).collect();
-        if linear && let (Some((lo, hi)), Some(pd)) = (range, bars.first()) {
+        // Logarithmic bins of a histogram: the range already reaches the outer edges, so there is no margin; the
+        // log scale still rounds out to whole powers of its base.
+        let binned = dim == Dim::X && bars.iter().any(|pd| pd.hist_edges.is_some());
+        if binned {
+            let base = drawn.as_ref().unwrap_or(axis);
+            drawn = Some(Axis { auto_range: argos_core::graph::AutoRange::Tight, ..base.clone() });
+        }
+        if linear
+            && !binned
+            && let (Some((lo, hi)), Some(pd)) = (range, bars.first())
+        {
             // The bar positions run along X, or along Y for horizontal bars.
             let position_dim = if pd.transposed() { Dim::Y } else { Dim::X };
             let dim_role = if dim == position_dim { Dim::X } else { Dim::Y };
@@ -398,6 +408,15 @@ pub(crate) fn resolve_dim(
             // The fill stands on Y = 0: the axis starts there exactly (measured).
             range = Some((0.0, hi));
             free.0 = false;
+        }
+        if dim == Dim::Y
+            && linear
+            && let Some((lo, hi)) = range
+            && sources.iter().any(|pd| crate::box_plot::has_bars(pd))
+        {
+            // The bars in place of the boxes stand on 0, where the axis ends when they are all on one side of it.
+            free = (free.0 && lo < 0.0, free.1 && hi > 0.0);
+            range = Some((lo.min(0.0), hi.max(0.0)));
         }
         if dim == Dim::Y
             && linear
@@ -494,7 +513,10 @@ fn group_geometry(
         Some(p) if p.radar => {
             polar::radar_axis(pds[i].plots.first().and_then(|pd| pd.spokes.as_deref()).unwrap_or(&[]))
         }
-        Some(p) => polar::angle_axis(axis, p.angle_unit),
+        Some(p) => match crate::wind_rose::compass(&g.layers[i]) {
+            Some(names) => polar::radar_axis(&names),
+            None => polar::angle_axis(axis, p.angle_unit),
+        },
         None => polar::angle_axis(axis, argos_core::graph::AngleUnit::Degrees),
     };
     // The scale of the three axes of a ternary layer.
@@ -513,8 +535,21 @@ fn group_geometry(
         // The rest of the range stays as the data made it (measured: -1 to 2 gave 0 to 2.25, steps of 0.5).
         own(i, Dim::Y, &Axis { min: Some(0.0), max: Some(y.max), major_step: Some(y.step), ..l.y_axis.clone() })
     };
+    // A wind rose's radius axis without a step of its own takes a larger one when its labels would overlap
+    // (wind_rose::radius_step, Argos's choice). Its range is then whole steps, unless the user set the limits.
+    let wind_rose_steps = |i: usize, y: ResolvedAxis| {
+        let l = &g.layers[i];
+        let f = data::page_frame(&l.frame, &g.page);
+        match crate::wind_rose::radius_step(l, f.w.min(f.h) / 2.0, &y) {
+            Some(step) => {
+                let (lo, hi) = crate::wind_rose::radius_range(l, &y, step);
+                own(i, Dim::Y, &Axis { min: Some(lo), max: Some(hi), major_step: Some(step), ..l.y_axis.clone() })
+            }
+            None => y,
+        }
+    };
     let (root_x, root_y) = if rl.coords.polar().is_some() {
-        (spoke_axis(root, &rl.x_axis), polar_floor(root, shared(Dim::Y, &rl.y_axis)))
+        (spoke_axis(root, &rl.x_axis), wind_rose_steps(root, polar_floor(root, shared(Dim::Y, &rl.y_axis))))
     } else if let Some((x, y)) = ternary_scale(root) {
         (x, y)
     } else {
@@ -781,6 +816,13 @@ fn label_edges(
     // The colour scale of a hexbin plot beside the frame.
     if layer.display.show_data && layer.plots.iter().any(|p| p.visible && p.kind.is_hexbin()) {
         e.right = e.right.max(f.x + f.w + crate::hexbin::scale_reserve(ya.tick_font.size_pt));
+    }
+    // The colour scale of a 2D kernel density beside the frame (T782).
+    if layer.display.show_data {
+        let room = crate::kde2d::scale_reserve(pds, f.w);
+        if room > 0.0 {
+            e.right = e.right.max(f.x + f.w + room);
+        }
     }
     // The colour scale of a sunburst plot beside the frame.
     if layer.display.show_data && layer.plots.iter().any(|p| p.visible && p.kind == PlotKind::Sunburst) {
@@ -1114,6 +1156,9 @@ fn layer_scene(
             }
         }
     }
+    if waterfall.is_none() {
+        crate::box_plot::draw_connect_lines(&mut scene.plots, drawn, geom);
+    }
     let trend_labels = if waterfall.is_none() {
         crate::trend::draw(
             &mut scene.plots,
@@ -1214,8 +1259,9 @@ fn layer_scene(
         polar::draw_angle_axis(out, xa, &xp, geom, m);
         rec(objects, out, start, ObjectKind::XAxis, &[]);
         let start = out.len();
-        polar::draw_radius_axis(out, ya, &yp, geom, m);
+        polar::draw_radius_axis(out, ya, &yp, geom, m, crate::wind_rose::axis_offset(layer));
         rec(objects, out, start, ObjectKind::YAxis, &[]);
+        crate::wind_rose::draw_calms(out, project, layer, pds, geom, &xp.labels, m);
         if layer.display.data_on_top {
             scene.underlay_len = out.len();
             scene.data_on_top = true;
@@ -1368,12 +1414,14 @@ fn layer_scene(
     }
     if layer.display.show_data {
         crate::hexbin::draw_scale(out, layer, pds, geom, m);
+        crate::kde2d::draw_scale(out, pds, geom, &g.page, m);
         crate::sunburst::draw_scale(out, layer, pds, geom, m);
         stack::draw_scale(out, layer, pds, geom, m);
     }
     if waterfall.is_none() && layer.display.show_data {
         crate::trend::draw_labels(out, objects, index, trend_labels, m);
         crate::slope::draw(out, objects, project, layer, index, pds, geom, m);
+        crate::histogram::draw_table(out, pds, geom, &layer.x_axis.tick_font.family);
         crate::brackets::draw(out, layer, pds, geom, (bracket_step, band_base(layer, &geom.x, geom.frame, m)), m);
     }
     if layer.display.show_data {
@@ -2263,7 +2311,7 @@ pub(crate) fn title_source<'a>(
     };
     if pd.plot.kind == PlotKind::Histogram {
         // The counts up the page, the binned column along it.
-        return if y_axis { text("Count") } else { column(pd.plot.y) };
+        return if y_axis { text(pd.plot.hist.height.label()) } else { column(pd.plot.y) };
     }
     if !y_axis && let Some(ix) = &pd.plot.indexed {
         // Indexed data: the X axis is named by the main group column.

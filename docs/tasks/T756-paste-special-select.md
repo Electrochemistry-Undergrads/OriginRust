@@ -43,5 +43,4 @@ with them Paste Link, could mean the new column. Ids that were given out are now
 
 ## Found on the way, not part of this task
 
-- Graphs, sparklines, pictures and arrows in cells do not move with inserted, deleted or sorted rows (read in the
-  code, not tried in the window).
+- Graphs, sparklines, pictures and arrows in cells did not move with inserted, deleted or sorted rows. Done in T821.

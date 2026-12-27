@@ -9,14 +9,17 @@ use crate::actions::{Action, CellOp, LabelRow, SheetOp};
 use crate::buttons::PushButton as _;
 use crate::menus::{self, MenuContext, WindowKind};
 use argos_core::cell_text::{self, wraps};
-use argos_core::cellformat::{Ellipsis, HAlign, ResolvedStyle};
+use argos_core::cellformat::{Ellipsis, HAlign, ResolvedStyle, VAlign};
 use argos_core::sheet_print::PageBreaks;
 use argos_core::sheet_view::{FittedCells, ViewSwitch};
-use argos_core::{Column, ColumnId, Document, FormulaState, RecalcMode, WindowId, Worksheet};
+use argos_core::{Column, ColumnId, Document, DrawnFrom, FormulaState, RecalcMode, WindowId, Worksheet};
 use eframe::egui::{self, Align, Color32, Layout, Pos2, Rect, RichText, Sense, Shape, Stroke, UiBuilder, vec2};
 use egui_extras::{Column as TableColumn, TableBuilder};
 use std::collections::HashMap;
 use std::ops::Range;
+
+pub(crate) mod row_fit;
+mod row_resize;
 
 /// Conditional-format styles with what they were evaluated for.
 struct CondCache {
@@ -129,10 +132,12 @@ pub struct BookUi {
     on_screen: (usize, std::collections::BTreeSet<usize>, std::collections::HashSet<ColumnId>),
     /// Textures of the pictures in cells (T202), by cell, with the address of the bytes they show.
     cell_image_pictures: std::collections::HashMap<(ColumnId, usize), (usize, egui::TextureHandle)>,
-    /// Pictures of the graphs shown in cells (T194): the document revision each was drawn at.
-    cell_graph_pictures: std::collections::HashMap<WindowId, (u64, egui::TextureHandle)>,
-    /// The graph views of the graph sheets (T190), by sheet index.
-    graph_sheets: std::collections::HashMap<usize, crate::graph_view::GraphUi>,
+    /// Pictures of the graphs shown in cells (T194): the document revision at which each was last known to be
+    /// right, and what it was drawn from (T827).
+    cell_graph_pictures: std::collections::HashMap<WindowId, (u64, DrawnFrom, egui::TextureHandle)>,
+    /// The graph views of the graph sheets (T190), by the graph shown, so that a sheet moved or deleted never
+    /// leaves another graph its picture, zoom or selection (T827).
+    graph_sheets: std::collections::HashMap<WindowId, crate::graph_view::GraphUi>,
     /// The columns the selection touches (the whole columns for a column selection, the columns
     /// of the block for a block of cells), in the order they were clicked. Plot, Set Column
     /// Values and the analysis tools act on these.
@@ -144,6 +149,10 @@ pub struct BookUi {
     editing_original: String,
     /// True right after editing started, to move keyboard focus into the cell once.
     focus_editor: bool,
+    /// Whether the cell editor was run with its cell in this frame.
+    editor_drawn: bool,
+    /// The cell or label editor that has the keyboard, see `left_editor`.
+    typing: Option<egui::Id>,
     /// A label cell being edited: column, which label, and the text typed so far.
     pub editing_label: Option<(ColumnId, LabelRow, String)>,
     editing_label_original: String,
@@ -154,6 +163,8 @@ pub struct BookUi {
     head_drag: Option<HeadDrag>,
     /// True while a drag that started on a row number is going on.
     row_drag: bool,
+    /// The border of a row number that is dragged or was double clicked (T819).
+    row_edge: row_resize::RowEdge,
     /// The active cell inside a block of several cells (where typing starts and Enter and Tab
     /// move within the block); `None` means the cell where the block started.
     active: Option<(usize, usize)>,
@@ -285,6 +296,7 @@ impl BookUi {
         self.dragging = false;
         self.head_drag = None;
         self.row_drag = false;
+        self.row_edge = Default::default();
         self.active = None;
         self.editing = None;
         self.editing_label = None;
@@ -458,6 +470,13 @@ impl BookUi {
         }
     }
 
+    /// The cell the view is brought to (see `reveal`), and the frozen axes it never scrolls along.
+    fn reveal_cell(&mut self, rect: Rect, column: ColumnId, row: usize) {
+        self.reveal_rect = Some(rect);
+        self.reveal_frozen_x = self.frozen_cols.contains(&column);
+        self.reveal_frozen_y = self.frozen_rows.contains(&row);
+    }
+
     /// The pointer position used by drags: pulled into the cell area while a drag is going on.
     fn pointer(&self, ui: &egui::Ui) -> Option<Pos2> {
         self.drag_pointer.or_else(|| ui.input(|i| i.pointer.hover_pos()))
@@ -540,6 +559,29 @@ impl BookUi {
     }
 }
 
+#[cfg(test)]
+impl BookUi {
+    /// The document revision the picture of `graph` in a cell was drawn at.
+    pub fn cell_graph_revision(&self, graph: WindowId) -> Option<u64> {
+        self.cell_graph_pictures.get(&graph).map(|(revision, ..)| *revision)
+    }
+
+    /// The picture of `graph` in a cell: another one each time it is drawn.
+    pub fn cell_graph_picture(&self, graph: WindowId) -> Option<egui::TextureId> {
+        self.cell_graph_pictures.get(&graph).map(|(.., texture)| texture.id())
+    }
+
+    /// The picture of the graph sheet that shows `graph`.
+    pub fn graph_sheet_picture(&self, graph: WindowId) -> Option<egui::TextureId> {
+        self.graph_sheets.get(&graph).and_then(|s| s.picture()).map(|(texture, _)| texture)
+    }
+
+    /// The revision the picture of the graph sheet that shows `graph` was drawn at.
+    pub fn graph_sheet_revision(&self, graph: WindowId) -> Option<u64> {
+        self.graph_sheets.get(&graph).and_then(|s| s.picture()).map(|(_, revision)| revision)
+    }
+}
+
 /// What the menus of the worksheet need to know: the book and what is selected right now.
 fn book_ctx(book: WindowId, state: &BookUi) -> MenuContext<'_> {
     MenuContext {
@@ -569,12 +611,14 @@ fn book_ctx(book: WindowId, state: &BookUi) -> MenuContext<'_> {
         user_templates: &[],
         user_book_templates: &[],
         templates: false,
+        safety_folders: false,
         recent_imports: &[],
         panels: [true; 4],
         ai_link: false,
         layer: 0,
         tool: Default::default(),
         curve: None,
+        layout: menus::LayoutMenu::default(),
         graph_pick: None,
         graph_paste: false,
         link_cells: false,
@@ -599,6 +643,7 @@ fn book_ctx(book: WindowId, state: &BookUi) -> MenuContext<'_> {
         show_frame: None,
         show_data_info: false,
         lock_position: Default::default(),
+        active_plots: true,
         page_breaks: false,
         activate_by_icon_only: false,
         icon_double_click_plot_setup: false,
@@ -868,6 +913,60 @@ fn visible_part(ui: &egui::Ui, rect: Rect, overlay: bool, state: &BookUi) -> Rec
     r
 }
 
+/// Where a cell of the table stands, seen along its row.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Side {
+    Left,
+    In,
+    Right,
+}
+
+/// Whether the cell that `ui` was made for is in the window. While the table measures its columns every
+/// cell counts as in it, because the widths come from what the cells hold.
+fn side_of_view(ui: &egui::Ui) -> Side {
+    // Room for what reaches over a cell's edge: the handle that resizes the column.
+    const MARGIN: f32 = 16.0;
+    // The clip of a cell's own ui is empty outside the window, but keeps the window's edge.
+    let (cell, clip) = (ui.max_rect(), ui.clip_rect());
+    if ui.is_sizing_pass() || clip.is_positive() {
+        Side::In
+    } else if cell.right() < clip.left() - MARGIN {
+        Side::Left
+    } else if cell.left() > clip.right() + MARGIN {
+        Side::Right
+    } else {
+        Side::In
+    }
+}
+
+/// The columns outside the window whose cell in row `r` is drawn all the same: the cell to scroll to
+/// (its place is measured), the one with the editor (which has the keyboard), and the cell left of
+/// `first_in_view` whose text may run on into the window: the nearest that is not empty.
+fn needed_cells(state: &BookUi, sheet: &Worksheet, r: usize, first_in_view: Option<usize>) -> [Option<usize>; 3] {
+    let reveal = state.reveal_target().filter(|(_, row)| *row == r).map(|(position, _)| position);
+    let edited =
+        state.editing.as_ref().filter(|(_, row, _)| *row == r).and_then(|(column, ..)| sheet.column_index(*column));
+    let runs_on = first_in_view.and_then(|first| {
+        let before = sheet.columns[..first].iter().enumerate().rev();
+        before.filter(|(_, c)| !c.hidden).find(|(_, c)| !c.shown_text(r).is_empty()).map(|(position, _)| position)
+    });
+    [reveal, edited, runs_on]
+}
+
+/// Whether the head of a column outside the window is drawn all the same: a label row is selected (its
+/// place is measured to scroll to it) or edited there, or its menu is held open.
+fn head_needed(state: &BookUi, column: &Column) -> bool {
+    matches!(&state.sel, Sel::Label { column: c, .. } if *c == column.id)
+        || matches!(&state.editing_label, Some((c, ..)) if *c == column.id)
+        || state.open_header_menu.as_deref() == Some(column.short_name.as_str())
+}
+
+/// Keeps the width this column has in the table, where a frozen column starts from.
+fn note_column_width(ui: &egui::Ui, state: &mut BookUi, column: &Column) {
+    state.col_px.insert(column.id, ui.max_rect().width() / state.width_scale());
+    state.frozen_widths.remove(&column.id);
+}
+
 /// A cell of the head or frozen block: a child ui bound to `rect` (clipped to it) with its own id.
 fn cell_scope(ui: &mut egui::Ui, rect: Rect, salt: impl std::hash::Hash, add: impl FnOnce(&mut egui::Ui)) {
     ui.scope_builder(
@@ -1110,9 +1209,9 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
         });
     }
 
-    // Graphs in cells (T194): their pictures are drawn again when the document changed.
+    // Graphs in cells (T194): their pictures are drawn again when what they show changed (T827).
     for cg in &sheet.cell_graphs {
-        let fresh = state.cell_graph_pictures.get(&cg.graph).is_some_and(|(rev, _)| *rev == doc.revision());
+        let fresh = state.cell_graph_pictures.get_mut(&cg.graph).is_some_and(|(rev, from, _)| from.current(rev, doc));
         if fresh {
             continue;
         }
@@ -1121,7 +1220,8 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
         if let Ok(r) = argos_plot::render_raster(doc.project(), cg.graph, ppp) {
             let image = egui::ColorImage::from_rgba_unmultiplied([r.width as usize, r.height as usize], &r.rgba);
             let tex = ui.ctx().load_texture(format!("cell_graph_{}", cg.graph.0), image, egui::TextureOptions::LINEAR);
-            state.cell_graph_pictures.insert(cg.graph, (doc.revision(), tex));
+            let from = DrawnFrom::graph(doc.project(), cg.graph);
+            state.cell_graph_pictures.insert(cg.graph, (doc.revision(), from, tex));
         }
     }
 
@@ -1148,7 +1248,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
     if let Some(graph) = sheet.graph_sheet {
         ui.scope_builder(UiBuilder::new().max_rect(body), |ui| {
             if doc.project().graph(graph).is_some() {
-                crate::graph_view::show(ui, doc, graph, state.graph_sheets.entry(sheet_index).or_default(), actions);
+                crate::graph_view::show(ui, doc, graph, state.graph_sheets.entry(graph).or_default(), actions);
             } else {
                 ui.centered_and_justified(|ui| ui.weak("The graph this sheet showed was deleted."));
             }
@@ -1285,6 +1385,18 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
         state.head_drag = None;
         state.row_drag = false;
     }
+    let edges = row_resize::Rows {
+        book: book_id,
+        index: sheet_index,
+        sheet,
+        shown: shown.as_deref(),
+        now: row_heights,
+        fonts: &layout.font_rows,
+        frozen: nf_rows,
+        body,
+        head: header_height,
+    };
+    row_resize::step(ui, doc, &edges, state, actions);
     // While dragging, the pointer counts as being in the cell area even when it is outside.
     let cells_area = Rect::from_min_max(
         Pos2::new(body.left() + 1.0, body.top() + header_height + 1.0),
@@ -1318,6 +1430,9 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
         }
     }
 
+    state.editor_drawn = false;
+    // The first column that scrolls and is in the window, known once the heads are drawn.
+    let mut first_in_view: Option<usize> = None;
     // Where the table drew the rows of the body this frame (row number, top y), for the overlay.
     let mut drawn_rows: Vec<(usize, f32, f32)> = Vec::new();
     let output = ui
@@ -1385,7 +1500,8 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
                             let offset = if top < state.v_offset {
                                 top
                             } else if bottom > state.v_offset + view {
-                                bottom - view
+                                // The top of a row higher than the view stays in view.
+                                (bottom - view).min(top)
                             } else {
                                 state.v_offset
                             };
@@ -1421,20 +1537,36 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
                                     if frozen_positions.contains(&position) {
                                         return;
                                     }
-                                    column_head(
-                                        ui,
-                                        sheet,
-                                        position,
-                                        column,
-                                        &label_rows,
-                                        false,
-                                        book_id,
-                                        state,
-                                        actions,
-                                    );
+                                    let side = side_of_view(ui);
+                                    if side == Side::In {
+                                        first_in_view = first_in_view.or(Some(position));
+                                    }
+                                    if side == Side::In || head_needed(state, column) {
+                                        column_head(
+                                            ui,
+                                            sheet,
+                                            position,
+                                            column,
+                                            &label_rows,
+                                            false,
+                                            book_id,
+                                            state,
+                                            actions,
+                                        );
+                                    } else {
+                                        note_column_width(ui, state, column);
+                                    }
                                     let rect = ui.max_rect();
                                     let band_top = rect.top() + header_height;
                                     for (i, r) in frozen_rows.iter().enumerate() {
+                                        // The first column in the window is not known yet: any text left of it may
+                                        // run on into the window.
+                                        let first = (side == Side::Left).then_some(position + 1);
+                                        if side != Side::In
+                                            && !needed_cells(state, sheet, *r, first).contains(&Some(position))
+                                        {
+                                            continue;
+                                        }
                                         let cell = Rect::from_min_size(
                                             Pos2::new(rect.left(), band_top + row_heights.offset(i) as f32),
                                             vec2(rect.width(), row_heights.height(i) as f32),
@@ -1483,12 +1615,22 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
                                         }
                                     });
                                 }
+                                // Cells outside the window are only laid out where something depends on them.
+                                let needed = needed_cells(state, sheet, r, first_in_view);
                                 for (position, column) in sheet.columns.iter().enumerate().filter(|(_, c)| !c.hidden) {
+                                    let mut side = Side::In;
                                     row.col(|ui| {
-                                        if !frozen_positions.contains(&position) {
+                                        side = side_of_view(ui);
+                                        if !frozen_positions.contains(&position)
+                                            && (side == Side::In || needed.contains(&Some(position)))
+                                        {
                                             body_cell(ui, sheet, position, column, r, false, book_id, state, actions);
                                         }
                                     });
+                                    // The table needs no placeholders behind the last cell of a row.
+                                    if side == Side::Right && needed.iter().flatten().all(|p| *p <= position) {
+                                        return;
+                                    }
                                 }
                                 row.col(|_ui| {});
                             });
@@ -1514,6 +1656,9 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
     if nf_rows > 0 || frozen_w > 0.0 {
         frozen_dividers(ui, output.inner_rect, frozen_w, if nf_rows > 0 { Some(header_total) } else { None });
     }
+    unseen_editor(ui, body, state, sheet, book_id, actions);
+    let scroll_end = (output.inner.content_size.y - output.inner.inner_rect.height()).max(0.0);
+    row_resize::finish(ui, &edges, scroll_end, state, actions);
     // The wheel over the head and the frozen rows scrolls the body (only the sideways part of it
     // belongs to the horizontal area that holds the head).
     if nf_rows > 0 && !fits_height {
@@ -1584,6 +1729,34 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
     }
     state.h_content = output.content_size.x;
     state.h_view = output.inner_rect.width();
+}
+
+/// Runs the open editor of a cell whose row is not drawn (the wheel or a higher row above took it out of view),
+/// where nothing of it shows. Without that it would lose the keyboard unnoticed, and nothing would store its text.
+/// Typing brings the cell back into view.
+fn unseen_editor(
+    ui: &mut egui::Ui,
+    body: Rect,
+    state: &mut BookUi,
+    sheet: &Worksheet,
+    book_id: WindowId,
+    actions: &mut Vec<Action>,
+) {
+    // A new editor takes the keyboard when its cell is first drawn.
+    if state.editor_drawn || state.focus_editor {
+        return;
+    }
+    let Some((column, row, before)) = state.editing.clone() else { return };
+    let mut unseen = ui.new_child(UiBuilder::new().max_rect(body).id_salt("unseen_editor"));
+    unseen.set_clip_rect(Rect::NOTHING);
+    edit_cell(&mut unseen, state, sheet, book_id, actions);
+    if state.editing.as_ref().is_some_and(|(.., text)| *text != before) {
+        // The edited cell, not the selection: rows or columns selected since have no cell to go to.
+        state.navigation_target = sheet.column_index(column).map(|c| (c, row));
+        state.reveal = 4;
+        // A rectangle of another cell drawn in this frame is not the one to go to.
+        state.reveal_rect = None;
+    }
 }
 
 /// TableBody's heterogeneous iterator walks every data row each frame. Compact geometry lets
@@ -2080,9 +2253,7 @@ fn column_head(
     let rect = ui.max_rect();
     let frozen = state.frozen_cols.contains(&column.id);
     if !overlay {
-        // The width this column has in the table, where a frozen column starts from.
-        state.col_px.insert(column.id, rect.width() / state.width_scale());
-        state.frozen_widths.remove(&column.id);
+        note_column_width(ui, state, column);
     }
     let selected = state.selected.contains(&column.id) && matches!(state.sel, Sel::Columns | Sel::All);
     let line = Stroke::new(1.0_f32, LINE_HEADER);
@@ -2209,7 +2380,7 @@ fn label_cell(
         let cancel = ui.input(|i| i.key_pressed(egui::Key::Escape));
         if cancel {
             state.editing_label = None;
-        } else if response.lost_focus() || step.is_some() {
+        } else if left_editor(&response, &mut state.typing) || step.is_some() {
             if *text != state.editing_label_original {
                 actions.push(Action::SetLabel { column: column.id, row: row.clone(), text: text.clone() });
             }
@@ -2277,7 +2448,7 @@ fn label_cell(
             wrapped_text(ui, inner, ("filter", column.id.0), &text, color, &look);
         }
     } else {
-        ui.scope_builder(UiBuilder::new().max_rect(inner).layout(aligned_layout(manual.h_align, false)), |ui| {
+        ui.scope_builder(UiBuilder::new().max_rect(inner).layout(aligned_layout(manual.h_align, false, false)), |ui| {
             // T485: LaTeX math in a label (Origin 2023b) shows as styled runs, like a Rich Text cell
             if has_math(&text) {
                 rich_cell_text(ui, &text, color, &manual);
@@ -2568,6 +2739,11 @@ fn row_header_cell(
     {
         state.select_rows(anchor, r);
     }
+    // The border at its bottom sets the row's height (T819), but not while all rows share the window's height.
+    let edge = (!state.fit_to_window).then(|| row_resize::edge(ui, rect, r, state));
+    // A click there on one of several selected rows leaves them selected, so that a double click fits them all.
+    let on_edge = edge.as_ref().is_some_and(egui::Response::clicked);
+    let response = edge.map_or(response.clone(), |edge| response | edge);
     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
         ui.add_space(5.0);
         header_text(ui, &(r + 1).to_string(), text_color, &style);
@@ -2579,6 +2755,7 @@ fn row_header_cell(
                 let anchor = *anchor;
                 state.select_rows(anchor, r);
             }
+            _ if on_edge && selected => {}
             _ => state.select_rows(r, r),
         }
         state.focus_grid = true;
@@ -2720,7 +2897,18 @@ fn body_cell(
 
     let is_editing = matches!(&state.editing, Some((c, er, _)) if *c == column.id && *er == r);
     if is_editing {
+        if state.reveal_target() == Some((position, r)) {
+            state.reveal_cell(rect, column.id, r);
+        }
+        let before = state.editing.as_ref().map(|(.., text)| text.clone());
         edit_cell(ui, state, sheet, book_id, actions);
+        // T825: typing into an editor that is wholly out of view (scrolled sideways) brings it back.
+        let typed = state.editing.as_ref().is_some_and(|(.., text)| Some(text) != before.as_ref());
+        if typed && !visible_part(ui, rect, overlay, state).is_positive() {
+            state.navigation_target = Some((position, r));
+            state.reveal = 4;
+            state.reveal_cell(rect, column.id, r);
+        }
         return;
     }
     // A cell outside the column's data range (Set As Begin / Set As End) shows blank, as in Origin.
@@ -2736,9 +2924,7 @@ fn body_cell(
     let pointer = state.pointer(ui);
     let shift = click_modifiers(ui).shift;
     if state.reveal_target() == Some((position, r)) {
-        state.reveal_rect = Some(rect);
-        state.reveal_frozen_x = state.frozen_cols.contains(&column.id);
-        state.reveal_frozen_y = state.frozen_rows.contains(&r);
+        state.reveal_cell(rect, column.id, r);
     }
     if pressed && response.hovered() {
         state.dragging = true;
@@ -2768,7 +2954,8 @@ fn body_cell(
         None => TEXT,
     };
     let color = if look == Look::Dark { Color32::WHITE } else { own_color };
-    let layout = aligned_layout(look_of_cell.h_align, numeric && !is_text_cell);
+    let top = look_of_cell.v_align == Some(VAlign::Top);
+    let layout = aligned_layout(look_of_cell.h_align, numeric && !is_text_cell, top);
     // Text that is too wide runs on over the empty cells to the right, and is then aligned in the
     // whole cells it takes (Origin, measured 2026-12-24; it never runs to the left).
     let align = match look_of_cell.h_align {
@@ -2845,7 +3032,8 @@ fn body_cell(
             HAlign::Right if !cut => (spare - CELL_TEXT_PAD / 2.0).max(left),
             _ => left,
         };
-        let at = Pos2::new(rect.left() + offset, rect.center().y - galley.size().y / 2.0);
+        let y = if top { rect.top() } else { rect.center().y - galley.size().y / 2.0 };
+        let at = Pos2::new(rect.left() + offset, y);
         let written = Rect::from_min_size(at, galley.size()).intersect(reach);
         let elided = galley.elided;
         let run = RunOn {
@@ -2894,7 +3082,7 @@ fn body_cell(
     }
     // A graph in the cell (T194): its picture over the cell; a double click opens the graph.
     let cell_graph = sheet.cell_graph(column.id, r);
-    if let Some((_, tex)) = cell_graph.and_then(|g| state.cell_graph_pictures.get(&g)) {
+    if let Some((.., tex)) = cell_graph.and_then(|g| state.cell_graph_pictures.get(&g)) {
         let size = tex.size_vec2();
         let room = rect.shrink(1.0);
         let k = (room.width() / size.x).min(room.height() / size.y);
@@ -3040,13 +3228,16 @@ fn paint_run_on(painter: &egui::Painter, rect: Rect, dark: bool, run: &RunOn) {
 }
 
 /// The layout of a cell's text: the manual alignment, or right for numbers and left otherwise.
-fn aligned_layout(h_align: Option<HAlign>, numeric: bool) -> Layout {
+/// `top` puts the text at the top of the cell (an imported vertical alignment) instead of centred in height.
+fn aligned_layout(h_align: Option<HAlign>, numeric: bool, top: bool) -> Layout {
+    let down = if top { Align::Min } else { Align::Center };
     match h_align {
-        Some(HAlign::Left) => Layout::left_to_right(Align::Center),
-        Some(HAlign::Right) => Layout::right_to_left(Align::Center),
+        Some(HAlign::Left) => Layout::left_to_right(down),
+        Some(HAlign::Right) => Layout::right_to_left(down),
+        Some(HAlign::Center) if top => Layout::top_down(Align::Center),
         Some(HAlign::Center) => Layout::centered_and_justified(egui::Direction::LeftToRight),
-        Some(HAlign::Auto) | None if numeric => Layout::right_to_left(Align::Center),
-        Some(HAlign::Auto) | None => Layout::left_to_right(Align::Center),
+        Some(HAlign::Auto) | None if numeric => Layout::right_to_left(down),
+        Some(HAlign::Auto) | None => Layout::left_to_right(down),
     }
 }
 
@@ -3106,6 +3297,7 @@ fn wrapped_cell_job(
         color,
         italics: face.synthetic_italic,
         underline: if f.underline { Stroke::new(1.0_f32, color) } else { Stroke::NONE },
+        strikethrough: if f.strikeout { Stroke::new(1.0_f32, color) } else { Stroke::NONE },
         ..Default::default()
     };
     (egui::text::LayoutJob::single_section(text.to_string(), format), face.synthetic_bold)
@@ -3144,9 +3336,12 @@ fn wrapped_galley(
         wrapped.halign = side;
         ctx.fonts_mut(|fonts| fonts.layout_job(wrapped))
     };
+    // egui rounds the height of a line to whole pixels of the screen, so it can be half of one lower.
+    let rounded = 0.5 / ctx.pixels_per_point();
     let lowest = ctx.fonts_mut(|fonts| {
-        job.sections.iter().map(|s| fonts.row_height(&s.format.font_id)).fold(f32::INFINITY, f32::min).max(1.0)
+        job.sections.iter().map(|s| fonts.row_height(&s.format.font_id)).fold(f32::INFINITY, f32::min) - rounded
     });
+    let lowest = lowest.max(1.0);
     let galley = cell_text::whole_lines(f64::from(room), f64::from(lowest), lay_out, |galley| {
         galley.rows.iter().map(|row| f64::from(row.rect().bottom() - galley.rect.top())).collect()
     });
@@ -3170,7 +3365,8 @@ fn wrapped_text(
     };
     let width = rect.width() - 2.0 * WRAP_MARGIN;
     let (galley, twice) = wrapped_galley(ui.ctx(), text, color, f, width, rect.height(), side);
-    let y = (rect.center().y - galley.size().y / 2.0).max(rect.top());
+    let centred = (rect.center().y - galley.size().y / 2.0).max(rect.top());
+    let y = if f.v_align == Some(VAlign::Top) { rect.top() } else { centred };
     let at = Pos2::new(x, y);
     // What a screen reader (and a test) finds is the whole text, not only the lines in view.
     let seen = galley.rect.translate(at.to_vec2()).intersect(rect);
@@ -3219,7 +3415,7 @@ pub(crate) fn rich_cell_layout(
             color: run_color,
             italics: face.synthetic_italic,
             underline: if f.underline || run.underline { line } else { egui::Stroke::NONE },
-            strikethrough: if run.strikeout { line } else { egui::Stroke::NONE },
+            strikethrough: if f.strikeout || run.strikeout { line } else { egui::Stroke::NONE },
             valign: if run.rise > 0.0 {
                 egui::Align::TOP
             } else if run.rise < 0.0 {
@@ -3258,6 +3454,9 @@ fn styled_text(ui: &egui::Ui, text: &str, color: Color32, f: &ResolvedStyle<'_>)
     }
     if f.underline {
         rich = rich.underline();
+    }
+    if f.strikeout {
+        rich = rich.strikethrough();
     }
     (rich, face.synthetic_bold)
 }
@@ -3414,6 +3613,20 @@ fn fresh_editor_state(ctx: &egui::Context, id: egui::Id, text: &str) {
     editor.store(ctx, id);
 }
 
+/// Whether an open editor no longer has the keyboard, which `typing` remembers it had. `lost_focus()` alone is not
+/// enough: a click on a cell drawn after the editor gives the keyboard to the grid once the editor has been drawn, and
+/// in the next frame egui no longer knows that it had it.
+fn left_editor(response: &egui::Response, typing: &mut Option<egui::Id>) -> bool {
+    let had = *typing == Some(response.id);
+    let has = response.has_focus();
+    if has {
+        *typing = Some(response.id);
+    } else if had {
+        *typing = None;
+    }
+    response.lost_focus() || had && !has
+}
+
 fn take_edit_step(ui: &mut egui::Ui) -> Option<(isize, isize)> {
     ui.input_mut(|i| {
         let mut step = None;
@@ -3453,7 +3666,10 @@ fn edit_cell(ui: &mut egui::Ui, state: &mut BookUi, sheet: &Worksheet, book_id: 
     let Some((column, row, text)) = &mut state.editing else {
         return;
     };
-    let editor = ui.id().with(("cell_editor", column.0, *row));
+    state.editor_drawn = true;
+    // Not from `ui.id()`: that changes when the first row gets a height of its own (`worksheet_rows`), and egui
+    // would then take the keyboard from the editor without telling it, so that nothing stored its text (T819).
+    let editor = egui::Id::new(("cell_editor", book_id, column.0, *row));
     if state.focus_editor {
         fresh_editor_state(ui.ctx(), editor, text);
     }
@@ -3477,7 +3693,7 @@ fn edit_cell(ui: &mut egui::Ui, state: &mut BookUi, sheet: &Worksheet, book_id: 
     } else if fill {
         actions.push(Action::Cells { book: book_id, op: CellOp::Fill(text.clone()) });
         state.editing = None;
-    } else if response.lost_focus() || step.is_some() {
+    } else if left_editor(&response, &mut state.typing) || step.is_some() {
         let (column, row) = (*column, *row);
         if *text != state.editing_original {
             actions.push(Action::SetCell { column, row, text: text.clone() });

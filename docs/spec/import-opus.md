@@ -53,4 +53,4 @@ the list of spectra read.
 
 - `crates/io/src/opus.rs`: an absorbance spectrum as Origin laid it out, two spectra scaled by CSF, padding, unknown
   units and trimmed names, refusals.
-- `crates/cli/tests/import_opus.rs`: `argos import` of an OPUS file.
+- `crates/cli/tests/it/import_opus.rs`: `argos import` of an OPUS file.

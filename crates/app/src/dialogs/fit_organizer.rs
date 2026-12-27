@@ -285,7 +285,13 @@ impl FitOrganizer {
                     row("Function Form", "Expression".into());
                     row(
                         "Function",
-                        f.formula.as_ref().map_or("(computed by Argos, no formula)".into(), |e| format!("y = {e}")),
+                        f.formula.as_ref().map_or_else(
+                            || {
+                                argos_fit::library::equation(&f.name)
+                                    .unwrap_or_else(|| "(computed by Argos, no formula)".into())
+                            },
+                            |e| format!("y = {e}"),
+                        ),
                     );
                     row("Peak Function", if f.category == "Peak Functions" { "Yes" } else { "No" }.into());
                     &f.derived

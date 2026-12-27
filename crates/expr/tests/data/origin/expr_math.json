@@ -5580,9 +5580,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -5741,9 +5738,6 @@
      "rel": 1e-14,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
    },
    "origin": {
     "status": "ok",
@@ -6168,9 +6162,6 @@
      "rel": 1e-14,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
    },
    "origin": {
     "status": "ok",
@@ -8390,9 +8381,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -8429,6 +8417,9 @@
       2.0
      ]
     }
+   },
+   "known": {
+    "r": "Origin cuts the arguments to 32-bit integers, where 1e15 becomes -2147483648; Argos gives the remainder of the number itself"
    }
   },
   {
@@ -8445,9 +8436,6 @@
      "rel": 1e-14,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
    },
    "origin": {
     "status": "ok",
@@ -8714,9 +8702,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -8982,9 +8967,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -9249,9 +9231,6 @@
      "rel": 1e-14,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
    },
    "origin": {
     "status": "ok",
@@ -9571,9 +9550,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -9626,9 +9602,6 @@
      "rel": 1e-14,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
    },
    "origin": {
     "status": "ok",
@@ -9789,9 +9762,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -9845,9 +9815,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -9900,9 +9867,6 @@
      "rel": 1e-14,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
    },
    "origin": {
     "status": "ok",
@@ -10009,9 +9973,6 @@
      "rel": 1e-14,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
    },
    "origin": {
     "status": "ok",
@@ -10225,9 +10186,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -10439,9 +10397,6 @@
      "rel": 1e-14,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
    },
    "origin": {
     "status": "ok",
@@ -11078,9 +11033,6 @@
      "rel": 1e-14,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
    },
    "origin": {
     "status": "ok",
@@ -14647,6 +14599,9 @@
       null
      ]
     }
+   },
+   "known": {
+    "r": "Origin 2016 has no second argument (a later Origin has); Argos takes it (T785)"
    }
   },
   {
@@ -14701,6 +14656,9 @@
       null
      ]
     }
+   },
+   "known": {
+    "r": "Origin 2016 has no second argument (a later Origin has); Argos takes it (T785)"
    }
   },
   {

@@ -1,4 +1,4 @@
-//! Comparing fitted models of one dataset: the corrected Akaike information criterion, the Bayesian
+//! Comparing fitted models of one dataset: the Akaike information criterion, the Bayesian
 //! information criterion and the F-test, as Origin's Compare Models report gives them
 //! (`docs/spec/fitting.md`, section 11).
 //!
@@ -91,7 +91,7 @@ const SMALL_SAMPLE: f64 = 40.0;
 /// Origin's "AIC" of one model: the corrected Akaike criterion while `n/(k+1) < 40`, the plain one from there on
 /// (measured for both sides of 40, `docs/spec/fitting.md` section 11). NaN when `n - k' - 1` is not positive, minus
 /// infinity for a residual sum of squares of 0.
-pub fn aicc(m: &ModelSummary) -> f64 {
+pub fn aic(m: &ModelSummary) -> f64 {
     let (n, k) = (m.n as f64, m.params as f64 + 1.0);
     if m.rss >= 0.0 && n - k - 1.0 > 0.0 {
         let small = if n / k < SMALL_SAMPLE { 2.0 * k * (k + 1.0) / (n - k - 1.0) } else { 0.0 };
@@ -121,7 +121,7 @@ pub fn compare(a: &ModelSummary, b: &ModelSummary) -> Comparison {
             a.n, b.n
         ));
     }
-    let aic = [aicc(a), aicc(b)];
+    let aic = [aic(a), aic(b)];
     let bic_v = [bic(a), bic(b)];
     if aic.iter().any(|v| v.is_nan()) {
         warnings.push("AIC is undefined for a model with too few points".into());
@@ -200,7 +200,7 @@ pub struct Ranked {
 /// Ranks models by BIC (smallest first, as Origin's Rank Models; models whose BIC is undefined go last, in input
 /// order) and gives each the AIC, its difference to the best, the Akaike weight and the BIC difference.
 pub fn rank(models: &[ModelSummary]) -> Vec<Ranked> {
-    let aic: Vec<f64> = models.iter().map(aicc).collect();
+    let aic: Vec<f64> = models.iter().map(aic).collect();
     let bics: Vec<f64> = models.iter().map(bic).collect();
     let best_aic = aic.iter().copied().filter(|v| !v.is_nan()).fold(f64::INFINITY, f64::min);
     let best_bic = bics.iter().copied().filter(|v| !v.is_nan()).fold(f64::INFINITY, f64::min);
@@ -258,7 +258,7 @@ mod tests {
             let plain = n as f64 * (2.0 / n as f64).ln() + 6.0;
             let term = 24.0 / (n as f64 - 4.0);
             let want = if corrected { plain + term } else { plain };
-            assert!((aicc(&m("a", 2.0, n, 2)) - want).abs() < 1e-12, "{n}");
+            assert!((aic(&m("a", 2.0, n, 2)) - want).abs() < 1e-12, "{n}");
         }
     }
 }

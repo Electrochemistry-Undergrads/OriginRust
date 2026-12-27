@@ -865,7 +865,7 @@ mod tests {
     #[test]
     fn the_tools_answered_by_the_reader_thread_read_no_project() {
         for name in ["list_analysis_tools", "list_fit_models", "list_simulate_functions"] {
-            let def = schemas::defs().into_iter().find(|d| d.name == name).unwrap();
+            let def = schemas::defs().iter().find(|d| d.name == name).unwrap();
             assert!(def.read_only && !def.mutates && is_pure(name), "{name}");
         }
         assert!(!is_pure("list_contents") && !is_pure("export_data"));

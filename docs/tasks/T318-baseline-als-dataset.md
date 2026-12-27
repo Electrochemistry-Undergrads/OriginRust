@@ -15,4 +15,4 @@ four settings) in every goal; the command line has `--baseline als` and the `--a
 
 ## Left
 
-- Compare ALS with Origin Pro; XPS, End Points Weighted, Local Baseline, Min&Max.
+- Compare ALS with Origin Pro; Local Baseline. (End Points Weighted: T328; XPS and Min&Max: T781.)

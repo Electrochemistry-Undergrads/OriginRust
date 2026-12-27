@@ -15,7 +15,9 @@
 //! underlined, and Alt plus the letter of a top-level menu opens that menu. Letters inside the
 //! open menus are not handled (egui has no way to pick an item by letter).
 
-use crate::actions::{Action, CellOp, CopyKind, DataTool, GraphOp, GraphTool, ImportPick, MarkerOp, SheetOp, ViewOp};
+use crate::actions::{
+    Action, CellOp, CopyKind, DataTool, GraphOp, GraphTool, ImportPick, MarkerOp, SafetyFolder, SheetOp, ViewOp,
+};
 use crate::app::APP_NAME;
 use crate::dialogs::analysis::AnalysisKind;
 use crate::dialogs::fill_pattern::FillKind;
@@ -146,6 +148,12 @@ pub enum GraphClip {
 pub const NEED_GRAPH_OBJECT: &str = "select a drawn object, a text label or an axis title first";
 /// Why Format > Object Properties... cannot run.
 pub const NEED_SELECTED_OBJECT: &str = "select an object of the graph first";
+/// Why Paste on a layout page cannot run.
+pub const CLIPBOARD_EMPTY: &str = "copy a text, a picture, worksheet cells or an object of a layout page first";
+/// Why Paste Link on a layout page cannot run.
+pub const NOTHING_TO_LINK: &str = "copy worksheet cells or a graph page first";
+const NEED_LAYOUT: &str = "Activate a layout page first";
+const NEED_LAYOUT_PICTURE: &str = "Select a graph, a worksheet or a picture on the page first";
 /// Why a graph's Paste Link cannot run.
 pub const NO_CELLS_COPIED: &str = "copy worksheet cells first";
 /// Why the graph Edit menu's Paste cannot run.
@@ -287,6 +295,18 @@ pub enum Cmd {
     LayoutAddShape(argos_core::layout_page::LayoutShape, bool),
     /// Layout > Export Page as Image... (T237 slice 3).
     LayoutExport,
+    /// Paste in a layout page's right-click menu (T823).
+    LayoutPaste,
+    /// Paste Link and Paste Link Transpose there: a graph page or worksheet cells copied before.
+    LayoutPasteLink {
+        transpose: bool,
+    },
+    /// Insert Images From Files... there.
+    LayoutInsertImage,
+    /// New Table... there and in the Layout menu.
+    LayoutNewTable,
+    /// Layout > Set Picture Holder (`true`) and Clear Picture Holder.
+    LayoutHolder(bool),
     /// Rotate Page in a layout page's right-click menu (T237).
     LayoutRotate,
     /// Format > Layout Page... [F2] (T237 slices 4 and 6).
@@ -312,8 +332,8 @@ pub enum Cmd {
     Matrix(MatrixCmd),
     /// The Image menu on the active matrix (T207).
     Image(ImageCmd),
-    /// Worksheet > Convert to Matrix > Direct (the selected columns, or the sheet) and XYZ Gridding
-    /// (three selected columns X, Y, Z on a regular grid), T192 slice 4.
+    /// Worksheet > Convert to Matrix > Direct (the selected columns, or the sheet; T192 slice 4) and XYZ
+    /// Gridding... (its window, T789).
     ConvertToMatrix {
         xyz: bool,
     },
@@ -380,6 +400,8 @@ pub enum Cmd {
     SelectColumns,
     /// Statistics > Power and Sample Size > one of the tests.
     Power(argos_core::analysis::PowerKind),
+    /// Statistics > Power and Sample Size > Sample Size for Estimation... (T770).
+    EstimationSize,
     /// Statistics > Acceptance Sampling... (T369).
     AcceptanceSampling,
     /// Edit > Find in Sheets... (Ctrl+F) in a workbook.
@@ -676,6 +698,8 @@ pub enum Cmd {
     NewTable,
     /// File > Open Sample Projects, Help > Open Sample Projects > Sample Projects (T133).
     SampleProjects,
+    /// Help > Open Folder: the folder in the system's file manager (T787).
+    OpenSafetyFolder(SafetyFolder),
     /// Help > Check for Updates...: update now through the installer (`update_check.rs`).
     CheckForUpdates,
     /// The Data menu's display range and data markers (T118).
@@ -902,6 +926,8 @@ pub enum Cmd {
     ToggleStatusBar,
     /// View > Formula Bar (T448).
     ToggleFormulaBar,
+    /// A workbook's View > Actively Update Plots: a tick item (T816).
+    ToggleActivePlots,
     /// Tools > AI Assistants (MCP): a tick item for the endpoint of `argos-mcp --attach`.
     ToggleAiLink,
     /// File > Close: close (hide) the active window, as its title bar's close button does.
@@ -981,9 +1007,29 @@ impl Menu {
     }
 }
 
+/// What a layout page's menus can work on (T823).
+#[derive(Copy, Clone, Debug, Default)]
+pub struct LayoutMenu {
+    /// The selected graph, worksheet or picture: its index and whether it shows a picture holder.
+    pub picture: Option<(usize, bool)>,
+    /// The clipboard holds something that Paste puts on a page. Read when the right-click menu opens.
+    pub paste: bool,
+    /// What Paste Link links to.
+    pub link: Option<crate::layout_clip::Link>,
+}
+
+impl MenuContext<'_> {
+    /// The active window when it is a layout page.
+    fn layout_page(&self) -> Option<WindowId> {
+        self.active.filter(|_| self.kind == WindowKind::Layout)
+    }
+}
+
 /// What the menus need to know about the program to enable items and name the windows.
 #[derive(Clone)]
 pub struct MenuContext<'a> {
+    /// What the menus of a layout page can work on (T823).
+    pub layout: LayoutMenu,
     pub kind: WindowKind,
     pub book: Option<WindowId>,
     pub graph: Option<WindowId>,
@@ -1029,6 +1075,8 @@ pub struct MenuContext<'a> {
     /// The saved user workbook templates (File > New > From Template, T160).
     pub user_book_templates: &'a [String],
     pub templates: bool,
+    /// This run keeps recovery files, backups and unsaved copies (Help > Open Folder).
+    pub safety_folders: bool,
     /// Which side panels are shown, in the order of `PanelId::ALL` (the ticks of the View menu).
     pub panels: [bool; 4],
     /// The AI link is on (the tick of Tools > AI Assistants (MCP)).
@@ -1049,7 +1097,7 @@ pub struct MenuContext<'a> {
     pub link_cells: bool,
     /// On a graph: the Y columns of the active layer's visible plots of numbers that sit in the same
     /// worksheet as `curve`, the active plot first, then the others in plot order. The tools that
-    /// compare curves (Average Multiple Curves, Intersect) start from these.
+    /// compare curves (Average/Merge Multiple Curves, Intersect) start from these.
     pub layer_curves: Vec<ColumnId>,
     /// The stack mode of the active layer of the active graph (the tick of Graph > Offset Grouped
     /// Data in Layer); `None` without a graph.
@@ -1092,6 +1140,8 @@ pub struct MenuContext<'a> {
     pub lock_position: argos_core::graph::LockPosition,
     /// The active sheet shows Page Break Preview Lines (the tick of the View menu's item, T185).
     pub page_breaks: bool,
+    /// Whether View > Actively Update Plots is ticked.
+    pub active_plots: bool,
     /// The active graph's page switches of the layer icon menu (T183), for their ticks.
     pub activate_by_icon_only: bool,
     pub icon_double_click_plot_setup: bool,
@@ -1183,10 +1233,10 @@ fn base(kind: WindowKind) -> Vec<Menu> {
                     item("Add &Graph...", Cmd::LayoutAddGraph),
                     item("Add &Worksheet...", Cmd::LayoutAddSheet),
                     sep(),
-                    grey("Set Picture Holder"),
-                    grey("Clear Picture Holder"),
+                    item("Set Picture Holder", Cmd::LayoutHolder(true)),
+                    item("Clear Picture Holder", Cmd::LayoutHolder(false)),
                     sep(),
-                    grey("New Table..."),
+                    item("New Table...", Cmd::LayoutNewTable),
                     sep(),
                     grey("Global Speed Control"),
                     sep(),
@@ -1623,7 +1673,7 @@ fn view_menu(kind: WindowKind) -> Vec<Entry> {
             v.push(sep());
             v.push(keyed("&Freeze/Unfreeze Panes", ctrl_shift(Key::F), Cmd::FreezePanes));
             v.push(item("For&mula Bar", Cmd::ToggleFormulaBar));
-            v.push(grey("Actively Update Plots"));
+            v.push(item("Actively Update Plots", Cmd::ToggleActivePlots));
             v.push(item(
                 "Page Break Preview Lines",
                 Cmd::Sheet(SheetOp::ToggleView(argos_core::sheet_view::ViewSwitch::PageBreaks)),
@@ -1900,7 +1950,7 @@ fn plot_menu() -> Vec<Entry> {
                     item("Polar theta(X) r(Y)", Cmd::Plot(Template::Polar)),
                     item("Polar r(X) theta(Y)", Cmd::Plot(Template::PolarRTheta)),
                     item("Wind Rose - Binned Data", Cmd::Plot(Template::WindRoseBinned)),
-                    item("Wind Rose - Raw Data", Cmd::Plot(Template::WindRoseRaw)),
+                    item("Wind Rose - Raw Data...", Cmd::Plot(Template::WindRoseRaw)),
                 ],
                 vec![item("Ternary", Cmd::Plot(Template::Ternary))],
                 vec![item("Piper", Cmd::Plot(Template::Piper))],
@@ -2093,6 +2143,7 @@ fn worksheet_menu() -> Vec<Entry> {
         item("Pivot Table...", Cmd::PivotTable),
         item("Time Series Pivot...", Cmd::Analyze(AnalysisKind::TimePivot)),
         item("Reduce Rows...", Cmd::Reshape(ReshapeKind::Reduce)),
+        item("Reduce by Group...", Cmd::Analyze(AnalysisKind::ReduceByGroup)),
         item("Transpose...", Cmd::Reshape(ReshapeKind::Transpose)),
         item("Stack Columns...", Cmd::Reshape(ReshapeKind::Stack)),
         item("Unstack Columns...", Cmd::Reshape(ReshapeKind::Unstack)),
@@ -2100,7 +2151,7 @@ fn worksheet_menu() -> Vec<Entry> {
             "Convert to Matrix",
             vec![
                 item("Direct", Cmd::ConvertToMatrix { xyz: false }),
-                item("XYZ Gridding", Cmd::ConvertToMatrix { xyz: true }),
+                item("XYZ Gridding...", Cmd::ConvertToMatrix { xyz: true }),
                 item("Expand...", Cmd::ExpandToMatrix),
             ],
         ),
@@ -2130,6 +2181,7 @@ fn analysis_menu() -> Vec<Entry> {
                 item("Interpolate/Extrapolate...", Cmd::Analyze(AnalysisKind::Interpolate)),
                 item("Interpolate/Extrapolate Y from X...", Cmd::InterpolateFromColumn),
                 item("Trace Interpolation...", Cmd::Analyze(AnalysisKind::TraceInterp)),
+                item("XYZ Trace Interpolation...", Cmd::Analyze(AnalysisKind::XyzTrace)),
                 item("Linear Interpolation...", Cmd::InterpolateWith(argos_core::analysis::InterpMethod::Linear)),
                 item("Spline Interpolation...", Cmd::InterpolateWith(argos_core::analysis::InterpMethod::CubicSpline)),
                 item("B-Spline Interpolation...", Cmd::InterpolateWith(argos_core::analysis::InterpMethod::BSpline)),
@@ -2138,11 +2190,11 @@ fn analysis_menu() -> Vec<Entry> {
                 // Argos's own: Origin has the levelcrossing X-Function but no menu item for it.
                 item("Level Crossing...", Cmd::Analyze(AnalysisKind::LevelCrossing)),
                 item("Normalize Columns...", Cmd::Analyze(AnalysisKind::Normalize)),
-                item("Average M&ultiple Curves...", Cmd::Analyze(AnalysisKind::AverageCurves)),
+                item("Average/Merge M&ultiple Curves...", Cmd::Analyze(AnalysisKind::AverageCurves)),
                 item("Polygon Area...", Cmd::Analyze(AnalysisKind::PolygonArea)),
                 item("XYZ Surface Area...", Cmd::Analyze(AnalysisKind::XyzArea)),
                 item("Median Filter...", Cmd::Analyze(AnalysisKind::MedianFilter)),
-                // Marked, with the "u" of Average Multiple Curves: the automatic letters run out here.
+                // Marked, with the "u" of Average/Merge Multiple Curves: the automatic letters run out here.
                 item("Speci&al Filter...", Cmd::Matrix(MatrixCmd::SpecialFilter)),
                 item("In&verse...", Cmd::Matrix(MatrixCmd::Inverse)),
             ],
@@ -2154,6 +2206,7 @@ fn analysis_menu() -> Vec<Entry> {
                 item("Subtract Straight Line...", Cmd::Analyze(AnalysisKind::SubtractLine)),
                 item("Reduce Duplicate X Data...", Cmd::Analyze(AnalysisKind::ReduceDup)),
                 item("Reduce to Evenly Spaced X...", Cmd::Analyze(AnalysisKind::ReduceX)),
+                item("Reduce by Group...", Cmd::Analyze(AnalysisKind::ReduceByGroup)),
                 item("Curve Translate X...", Cmd::Analyze(AnalysisKind::TranslateX)),
                 // Argos's own: the same window along Y.
                 item("Curve Translate Y...", Cmd::Analyze(AnalysisKind::TranslateY)),
@@ -2206,6 +2259,7 @@ fn analysis_menu() -> Vec<Entry> {
                 item("Envelope...", Cmd::Analyze(AnalysisKind::Envelope)),
                 item("Hilbert Transform...", Cmd::Analyze(AnalysisKind::Hilbert)),
                 item("IIR Filter...", Cmd::Analyze(AnalysisKind::IirFilter)),
+                item("Apply IIR Filter...", Cmd::Analyze(AnalysisKind::IirApply)),
                 item("FIR Filter...", Cmd::Analyze(AnalysisKind::FirFilter)),
                 item("&STFT...", Cmd::Analyze(AnalysisKind::Stft)),
                 sub(
@@ -2277,6 +2331,9 @@ fn statistics_menu() -> Vec<Entry> {
                 item("One-Sample Test for Variance...", Cmd::Analyze(AnalysisKind::VarTestOne)),
                 item("Two-Sample Test for Variance...", Cmd::Analyze(AnalysisKind::VarTestTwo)),
                 sep(),
+                item("Two-Sample t-test on Rows...", Cmd::Analyze(AnalysisKind::RowTTest)),
+                item("Pair-Sample t-test on Rows...", Cmd::Analyze(AnalysisKind::RowTTestPaired)),
+                sep(),
                 item("One-Sample Proportion Test...", Cmd::Analyze(AnalysisKind::PropTestOne)),
                 item("Two-Sample Proportion Test...", Cmd::Analyze(AnalysisKind::PropTestTwo)),
                 sep(),
@@ -2312,6 +2369,7 @@ fn statistics_menu() -> Vec<Entry> {
             "&Survival Analysis",
             vec![
                 item("Kaplan-Meier Estimator...", Cmd::Analyze(AnalysisKind::KaplanMeier)),
+                item("Weibull Fit...", Cmd::Analyze(AnalysisKind::WeibullFit)),
                 item("Distribution Overview Plot...", Cmd::Analyze(AnalysisKind::LifeDist)),
                 item("Distribution Analysis (Arbitrary Censoring)...", Cmd::Analyze(AnalysisKind::LifeDistArbitrary)),
                 item("Nonparametric Analysis (Arbitrary Censoring)...", Cmd::Analyze(AnalysisKind::Turnbull)),
@@ -2324,6 +2382,7 @@ fn statistics_menu() -> Vec<Entry> {
             vec![
                 item("Principal Component Analysis...", Cmd::Analyze(AnalysisKind::Pca)),
                 item("K-Means Cluster Analysis...", Cmd::Analyze(AnalysisKind::Kmeans)),
+                item("Discriminant Analysis...", Cmd::Analyze(AnalysisKind::Discriminant)),
             ],
         ),
         sub(
@@ -2337,6 +2396,9 @@ fn statistics_menu() -> Vec<Entry> {
                 item("Two-Proportion Test...", Cmd::Power(argos_core::analysis::PowerKind::TwoProportions)),
                 item("One-Sample Variance Test...", Cmd::Power(argos_core::analysis::PowerKind::OneVariance)),
                 item("Two-Sample Variance Test...", Cmd::Power(argos_core::analysis::PowerKind::TwoVariances)),
+                item("One-Sample Poisson Rate Test...", Cmd::Power(argos_core::analysis::PowerKind::OnePoissonRate)),
+                item("Two-Sample Poisson Rate Test...", Cmd::Power(argos_core::analysis::PowerKind::TwoPoissonRates)),
+                item("Sample Size for Estimation...", Cmd::EstimationSize),
             ],
         ),
         sep(),
@@ -2344,11 +2406,23 @@ fn statistics_menu() -> Vec<Entry> {
         item("&Quantile Regression...", Cmd::Analyze(AnalysisKind::QuantReg)),
         item("&Change Point Analysis...", Cmd::Analyze(AnalysisKind::ChangePoint)),
         item("M&anhattan Plot...", Cmd::Analyze(AnalysisKind::Manhattan)),
-        item("Au&tocorrelation...", Cmd::Analyze(AnalysisKind::Acf)),
-        item("Seasonal Decomposit&ion...", Cmd::Analyze(AnalysisKind::Decompose)),
-        item("Stationarity Tests (ADF, &KPSS)...", Cmd::Analyze(AnalysisKind::Stationarity)),
-        item("E&xponential Smoothing Forecast...", Cmd::Analyze(AnalysisKind::ExpSmooth)),
-        item("ARIMA &Forecast...", Cmd::Analyze(AnalysisKind::Arima)),
+        // T776: the tools of Origin's Time Series Analysis app, in its order: tests, transform and decompose, smooth,
+        // ARIMA.
+        sub(
+            "T&ime Series Analysis",
+            vec![
+                item("Autocorrelation...", Cmd::Analyze(AnalysisKind::Acf)),
+                item("Stationarity Tests (ADF, KPSS)...", Cmd::Analyze(AnalysisKind::Stationarity)),
+                sep(),
+                item("Trend Analysis...", Cmd::Analyze(AnalysisKind::TrendAnalysis)),
+                item("Seasonal Decomposition...", Cmd::Analyze(AnalysisKind::Decompose)),
+                sep(),
+                item("Moving Average Smoothing...", Cmd::Analyze(AnalysisKind::MovingAverage)),
+                item("Exponential Smoothing Forecast...", Cmd::Analyze(AnalysisKind::ExpSmooth)),
+                sep(),
+                item("ARIMA Forecast...", Cmd::Analyze(AnalysisKind::Arima)),
+            ],
+        ),
         item("Random Forest (Machine Learnin&g)...", Cmd::Analyze(AnalysisKind::RandomForest)),
         item("Monte Carlo Simulation (Randomi&ze Inputs)...", Cmd::Analyze(AnalysisKind::MonteCarlo)),
         // T584: the assay tools (Origin 2027's assay apps) share one submenu, as the Statistics menu has no free
@@ -2371,6 +2445,7 @@ fn statistics_menu() -> Vec<Entry> {
                 item("Split-Plot Effects...", Cmd::Analyze(AnalysisKind::SplitPlotEffects)),
             ],
         ),
+        item("Control Char&t...", Cmd::Analyze(AnalysisKind::ControlChart)),
         item("Rar&e Event Chart (G/T)...", Cmd::Analyze(AnalysisKind::RareChart)),
         item("Process Capabilit&y...", Cmd::Analyze(AnalysisKind::Capability)),
         item("Sta&bility Study...", Cmd::Analyze(AnalysisKind::Stability)),
@@ -2536,10 +2611,44 @@ fn gadgets_menu() -> Vec<Entry> {
     v
 }
 
-/// The right-click menu of the Integrate gadget.
-/// The right-click menu of the Rise Time gadget (T138).
-pub fn rise_time_gadget_menu() -> Vec<Entry> {
+/// The right-click menu of a gadget that only closes.
+pub fn plain_gadget_menu() -> Vec<Entry> {
     vec![keyed("Delete", plain_key(Key::Escape), Cmd::Gadget(GadgetOp::Close))]
+}
+
+/// The Rise Time gadget's menu (T788), Origin's published list; themes and the clipboard switch are not done yet.
+/// `plots` are the visible plots of the layer, `report` whether there is a report worksheet.
+pub fn rise_time_gadget_menu(plots: &[(usize, String)], current: usize, fixed: bool, report: bool) -> Vec<Entry> {
+    let tick = |on: bool, name: &str| if on { format!("\u{2713} {name}") } else { name.to_string() };
+    let data = plots
+        .iter()
+        .map(|(i, name)| {
+            let label = format!("Plot({}): {}", i + 1, name.replace('&', "&&"));
+            item(&tick(*i == current, &label), Cmd::Gadget(GadgetOp::ChangeData(*i)))
+        })
+        .collect();
+    vec![
+        item("New Output", Cmd::Gadget(GadgetOp::NewOutput)),
+        item("New Output for All Curves (N)", Cmd::Gadget(GadgetOp::NewOutputLayer)),
+        item("New Output for All Layers (L)", Cmd::Gadget(GadgetOp::NewOutputGraph)),
+        if report {
+            item("Go to Report Worksheet", Cmd::Gadget(GadgetOp::GoToReport))
+        } else {
+            grey("Go to Report Worksheet")
+        },
+        grey("Output to Clipboard"),
+        sep(),
+        sub("Change Data", data),
+        item("Expand to Full Plot(s) Range", Cmd::Gadget(GadgetOp::ExpandRange)),
+        item(&tick(fixed, "Fix ROI Position"), Cmd::Gadget(GadgetOp::ToggleFixed)),
+        sep(),
+        grey("Save Theme..."),
+        grey("Save as <default>"),
+        sub("Load Theme", vec![grey("Factory defaults")]),
+        item("Preferences...", Cmd::Gadget(GadgetOp::Preferences)),
+        sep(),
+        keyed("Delete", plain_key(Key::Escape), Cmd::Gadget(GadgetOp::Close)),
+    ]
 }
 
 /// The FFT gadget's menu (T142, measured): Origin's list; Expand and Preferences work, the rest is not done yet.
@@ -2625,6 +2734,7 @@ pub fn integrate_2d_gadget_menu(circle: bool, plane: bool) -> Vec<Entry> {
     ]
 }
 
+/// The right-click menu of the Integrate gadget.
 pub fn integrate_gadget_menu(end_point_baseline: bool) -> Vec<Entry> {
     let baseline = if end_point_baseline { "Baseline: Zero" } else { "Baseline: Line Through End Points" };
     vec![
@@ -2838,6 +2948,14 @@ fn window_menu(kind: WindowKind) -> Vec<Entry> {
 fn help_menu() -> Vec<Entry> {
     vec![
         sub("Open Sample Projects", vec![item("Sample Projects", Cmd::SampleProjects)]),
+        sub(
+            "Open Folder",
+            vec![
+                item("Autosave", Cmd::OpenSafetyFolder(SafetyFolder::Autosave)),
+                item("Project Backup", Cmd::OpenSafetyFolder(SafetyFolder::Backup)),
+                item("Unsaved Projects", Cmd::OpenSafetyFolder(SafetyFolder::Unsaved)),
+            ],
+        ),
         sep(),
         item("Check for &Updates...", Cmd::CheckForUpdates),
         item(&format!("&About {APP_NAME}..."), Cmd::About),
@@ -3672,22 +3790,22 @@ fn sheet_view_entry(sheet: &argos_core::Worksheet, switch: argos_core::sheet_vie
 /// The right-click menu of a layout page (`on_page`) or of the grey ground round it: Origin's
 /// lists (measured 2026-12-23, layout-page spec).
 pub fn layout_context_menu(on_page: bool) -> Vec<Entry> {
-    // Argos does not paste onto a layout page yet.
-    let mut v = vec![grey_keyed("Paste", ctrl(Key::V))];
-    v.push(grey_keyed("Paste Link", ctrl_alt(Key::V)));
-    v.push(grey("Paste Link Transpose"));
+    let mut v = vec![keyed("Paste", ctrl(Key::V), Cmd::LayoutPaste)];
+    v.push(keyed("Paste Link", ctrl_alt(Key::V), Cmd::LayoutPasteLink { transpose: false }));
+    v.push(item("Paste Link Transpose", Cmd::LayoutPasteLink { transpose: true }));
     v.push(item("Add Text...", Cmd::LayoutAddText));
-    v.extend(greys(&["Insert Images From Files...", "Insert OLE Object", "-", "Copy Format"]));
+    v.push(item("Insert Images From Files...", Cmd::LayoutInsertImage));
+    v.extend(greys(&["Insert OLE Object", "-", "Copy Format"]));
     v.push(grey("Save Format as Theme..."));
     v.push(sep());
     if on_page {
         v.push(item("Add Graph...", Cmd::LayoutAddGraph));
         v.push(item("Add Worksheet...", Cmd::LayoutAddSheet));
-        v.push(grey("New Table..."));
+        v.push(item("New Table...", Cmd::LayoutNewTable));
     } else {
         v.push(grey("Print View"));
         v.push(item("Rotate Page", Cmd::LayoutRotate));
-        v.push(grey_keyed("Copy Page", ctrl(Key::J)));
+        v.push(keyed("Copy Page", ctrl(Key::J), Cmd::CopyPage));
         v.extend(greys(&["-", "Global Speed Control", "-"]));
         v.push(keyed("Properties...", plain_key(Key::F2), Cmd::LayoutPageSetup));
     }
@@ -3904,6 +4022,36 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
             (WindowKind::Layout, Some(id)) => Action::LayoutRotate { layout: id },
             _ => return Err("Activate a layout page first"),
         },
+        Cmd::LayoutPaste => {
+            let layout = c.layout_page().ok_or(NEED_LAYOUT)?;
+            if !c.layout.paste {
+                return Err(CLIPBOARD_EMPTY);
+            }
+            Action::LayoutPaste { layout, at: None }
+        }
+        Cmd::LayoutPasteLink { transpose } => {
+            let layout = c.layout_page().ok_or(NEED_LAYOUT)?;
+            match c.layout.link {
+                None if *transpose => return Err(NO_CELLS_COPIED),
+                None => return Err(NOTHING_TO_LINK),
+                // A graph has no rows and columns to swap.
+                Some(crate::layout_clip::Link::Graph(_)) if *transpose => return Err(NO_CELLS_COPIED),
+                Some(_) => Action::LayoutPasteLink { layout, at: None, transpose: *transpose },
+            }
+        }
+        Cmd::LayoutInsertImage => Action::LayoutPickImage { layout: c.layout_page().ok_or(NEED_LAYOUT)?, at: None },
+        Cmd::LayoutNewTable => {
+            Action::LayoutTable { layout: c.layout_page().ok_or(NEED_LAYOUT)?, index: None, at: None }
+        }
+        Cmd::LayoutHolder(on) => {
+            let layout = c.layout_page().ok_or(NEED_LAYOUT)?;
+            let (index, holder) = c.layout.picture.ok_or(NEED_LAYOUT_PICTURE)?;
+            match (*on, holder) {
+                (true, true) => return Err("The selected picture shows a holder already"),
+                (false, false) => return Err("The selected picture shows no holder"),
+                _ => Action::LayoutHolder { layout, index, on: *on },
+            }
+        }
         Cmd::LayoutExport => match (c.kind, c.active) {
             (WindowKind::Layout, Some(id)) => Action::LayoutExport { layout: id },
             _ => return Err("Activate a layout page first"),
@@ -3948,10 +4096,8 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         }
         Cmd::ConvertToMatrix { xyz } => {
             let book = c.book.ok_or(NEED_BOOK)?;
-            if *xyz && c.selected.len() != 3 {
-                return Err("Select the X, Y and Z columns (three columns) first");
-            }
-            Action::ConvertToMatrix { book, columns: c.selected.to_vec(), xyz: *xyz }
+            let columns = c.selected.to_vec();
+            if *xyz { Action::XyzGridding { book, columns } } else { Action::ConvertToMatrix { book, columns } }
         }
         Cmd::ExpandToMatrix => Action::ExpandToMatrix { book: c.book.ok_or(NEED_BOOK)?, columns: c.selected.to_vec() },
         Cmd::Image(cmd) => match (c.kind, c.active) {
@@ -4097,6 +4243,7 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         Cmd::GoToCell => Action::GoToCell(book?),
         Cmd::SelectColumns => Action::SelectColumns(book?),
         Cmd::Power(kind) => Action::Power(*kind),
+        Cmd::EstimationSize => Action::EstimationSize,
         Cmd::AcceptanceSampling => Action::AcceptanceSampling,
         Cmd::FindInSheets => Action::FindInSheets(book?),
         Cmd::FindInProject => Action::FindInProject,
@@ -4505,6 +4652,12 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         Cmd::Options => Action::Options,
         Cmd::NewTable => Action::NewTable { graph: c.graph.ok_or(NEED_GRAPH)?, layer: c.layer },
         Cmd::SampleProjects => Action::SampleProjects,
+        Cmd::OpenSafetyFolder(which) => {
+            if !c.safety_folders {
+                return Err("This run keeps no recovery files");
+            }
+            Action::OpenSafetyFolder(*which)
+        }
         Cmd::CheckForUpdates => Action::CheckForUpdates,
         Cmd::DataMarkers(op) => Action::GraphEdit {
             graph: c.graph.ok_or(NEED_GRAPH)?,
@@ -4655,7 +4808,8 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
             let graph = c.graph.ok_or(NEED_GRAPH)?;
             Action::AddLegendTitle { graph, layer: layer.or(c.legend_layer).ok_or(NO_LEGEND)? }
         }
-        Cmd::CopyPage => Action::CopyPage(c.graph.ok_or(NEED_GRAPH)?),
+        // A layout page is copied as a graph page is (T823).
+        Cmd::CopyPage => Action::CopyPage(c.graph.or(c.layout_page()).ok_or(NEED_GRAPH)?),
         Cmd::CopyGraphFormat(part) => Action::CopyGraphFormat { graph: c.graph.ok_or(NEED_GRAPH)?, part: *part },
         Cmd::EditCopyFormat(part) => Action::EditCopyFormat { graph: c.graph.ok_or(NEED_GRAPH)?, part: *part },
         Cmd::CopyAxisFormat { layer, y, part } => {
@@ -4721,6 +4875,7 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         Cmd::Autosave => Action::Autosave,
         Cmd::ToggleStatusBar => Action::ToggleStatusBar,
         Cmd::ToggleFormulaBar => Action::ToggleFormulaBar,
+        Cmd::ToggleActivePlots => Action::ToggleActivePlots,
         Cmd::ToggleAiLink => Action::ToggleAiLink,
         Cmd::CloseWindow => Action::HideWindow(c.active.ok_or(NEED_WINDOW)?),
         Cmd::DuplicateWindow => Action::DuplicateWindow(c.active.ok_or(NEED_WINDOW)?),
@@ -5049,6 +5204,9 @@ fn show_entries(
                 {
                     tick(ui, &response);
                 }
+                if matches!(it.cmd, Some(Cmd::ToggleActivePlots)) && c.active_plots {
+                    tick(ui, &response);
+                }
                 if (matches!(it.cmd, Some(Cmd::ToggleActivateByIconOnly)) && c.activate_by_icon_only)
                     || (matches!(it.cmd, Some(Cmd::ToggleIconPlotSetup)) && c.icon_double_click_plot_setup)
                 {
@@ -5065,6 +5223,10 @@ fn show_entries(
                 if let Some(Cmd::SetViewMode(mode)) = &it.cmd
                     && *mode == c.view_mode
                 {
+                    tick(ui, &response);
+                }
+                // The selected picture of a layout page shows a holder (T823).
+                if it.cmd == Some(Cmd::LayoutHolder(true)) && c.layout.picture.is_some_and(|(_, holder)| holder) {
                     tick(ui, &response);
                 }
                 if let Some(Cmd::ViewWindows(mode)) = &it.cmd
@@ -5286,7 +5448,7 @@ mod tests {
                 _ => None,
             })
             .collect();
-        assert_eq!(labels, ["Open Sample Projects", "Check for Updates...", "About Argos..."]);
+        assert_eq!(labels, ["Open Sample Projects", "Open Folder", "Check for Updates...", "About Argos..."]);
         let update = entries.iter().find_map(|e| match e {
             Entry::Item(i) if plain(&i.label) == "Check for Updates..." => Some(i),
             _ => None,
@@ -5492,11 +5654,13 @@ mod tests {
             user_templates: &[],
             user_book_templates: &[],
             templates: false,
+            safety_folders: false,
             panels: [true; 4],
             ai_link: false,
             layer: 0,
             tool: Default::default(),
             curve: None,
+            layout: LayoutMenu::default(),
             graph_pick: None,
             graph_paste: false,
             link_cells: false,
@@ -5521,6 +5685,7 @@ mod tests {
             show_frame: None,
             show_data_info: false,
             lock_position: Default::default(),
+            active_plots: true,
             page_breaks: false,
             activate_by_icon_only: false,
             icon_double_click_plot_setup: false,

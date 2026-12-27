@@ -15,6 +15,17 @@ use argos_core::template::Template;
 use argos_core::{ColumnId, Designation, WindowId};
 use std::path::PathBuf;
 
+/// The folders of Help > Open Folder (T787): where Argos keeps copies of projects.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SafetyFolder {
+    /// The recovery files of the autosave.
+    Autosave,
+    /// The previous versions of saved projects.
+    Backup,
+    /// Projects whose changes were not saved.
+    Unsaved,
+}
+
 /// How Copy writes the cells (the Copy submenu of the Edit menu).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CopyKind {
@@ -374,6 +385,48 @@ pub enum Action {
     LayoutRotate {
         layout: WindowId,
     },
+    /// Paste on a layout page (T823): what the clipboard holds, at the page point `at`, or where the page was
+    /// clicked last.
+    LayoutPaste {
+        layout: WindowId,
+        at: Option<(f64, f64)>,
+    },
+    /// Paste Link and Paste Link Transpose on a layout page (T823).
+    LayoutPasteLink {
+        layout: WindowId,
+        at: Option<(f64, f64)>,
+        transpose: bool,
+    },
+    /// Ctrl+C and Ctrl+X with an item of a layout page selected (T823).
+    LayoutCopyItem {
+        layout: WindowId,
+        index: usize,
+        cut: bool,
+    },
+    /// Insert Images From Files... on a layout page (T823): the file picker.
+    LayoutPickImage {
+        layout: WindowId,
+        at: Option<(f64, f64)>,
+    },
+    /// Puts the bytes of a picture file on a layout page with its top left corner at `at`; without a point it
+    /// waits for a click (T823).
+    LayoutInsertImage {
+        layout: WindowId,
+        at: Option<(f64, f64)>,
+        file: Vec<u8>,
+    },
+    /// New Table... on a layout page (T823), or a double-click on table `index` there.
+    LayoutTable {
+        layout: WindowId,
+        index: Option<usize>,
+        at: Option<(f64, f64)>,
+    },
+    /// Layout > Set Picture Holder and Clear Picture Holder (T823): one undo step.
+    LayoutHolder {
+        layout: WindowId,
+        index: usize,
+        on: bool,
+    },
     /// Delete on a selected layout item (T237 slice 2): one undo step.
     LayoutDeleteItem {
         layout: WindowId,
@@ -447,12 +500,16 @@ pub enum Action {
         col: usize,
         value: Option<f64>,
     },
-    /// Worksheet > Convert to Matrix (T192 slice 4): Direct converts `columns` (all of the active
-    /// sheet when empty); XYZ Gridding takes the three columns as X, Y and Z. One undo step.
+    /// Worksheet > Convert to Matrix > Direct (T192 slice 4): converts `columns` (all of the active
+    /// sheet when empty). One undo step.
     ConvertToMatrix {
         book: WindowId,
         columns: Vec<argos_core::ColumnId>,
-        xyz: bool,
+    },
+    /// Worksheet > Convert to Matrix > XYZ Gridding...: opens its window, which starts with `columns` (T789).
+    XyzGridding {
+        book: WindowId,
+        columns: Vec<argos_core::ColumnId>,
     },
     /// Worksheet > Convert to Matrix > Expand...: opens its window for `columns` (all of the active sheet when
     /// empty), T818.
@@ -555,6 +612,15 @@ pub enum Action {
     DefineName {
         column: ColumnId,
         row: usize,
+    },
+    /// A drag or double click on the border of a row number (T819): the sheet's new row heights and the heights
+    /// kept after a smaller font, under this name in the undo list.
+    SetRowSizes {
+        book: WindowId,
+        sheet: usize,
+        sizes: argos_core::worksheet_row_sizes::RowSizes,
+        font_sizes: argos_core::worksheet_row_sizes::RowSizes,
+        label: &'static str,
     },
     /// A data cell's Insert Variables...: its window (T820).
     InsertVariable {
@@ -698,10 +764,12 @@ pub enum Action {
     GoToCell(WindowId),
     /// Edit > Select... in a workbook (T756).
     SelectColumns(WindowId),
-    /// Statistics > Power and Sample Size > a test.
     /// Statistics > Acceptance Sampling...: its window (T369).
     AcceptanceSampling,
+    /// Statistics > Power and Sample Size > a test.
     Power(argos_core::analysis::PowerKind),
+    /// Statistics > Power and Sample Size > Sample Size for Estimation... (T770).
+    EstimationSize,
     /// Edit > Find in Sheets... in this workbook.
     FindInSheets(WindowId),
     /// Edit > Replace... in this workbook.
@@ -1277,6 +1345,8 @@ pub enum Action {
     },
     /// File > Open Sample Projects (T133): the list of samples.
     SampleProjects,
+    /// Help > Open Folder (T787).
+    OpenSafetyFolder(SafetyFolder),
     /// Help > Check for Updates...: ask the installer to update now.
     CheckForUpdates,
     /// Open a sample project by name (it replaces the project, after asking about unsaved changes).
@@ -1748,6 +1818,9 @@ pub enum Action {
     },
     /// View > Formula Bar: show or hide the Formula Bar above the workbooks' grids (T448).
     ToggleFormulaBar,
+    /// A workbook's View > Actively Update Plots: whether graph windows that are not active follow data at
+    /// once (T816).
+    ToggleActivePlots,
     /// Tools > AI Assistants (MCP): turn the endpoint of `argos-mcp --attach` on or off.
     ToggleAiLink,
     Quit,

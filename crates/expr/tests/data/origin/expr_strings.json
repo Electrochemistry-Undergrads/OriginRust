@@ -13447,9 +13447,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "value reads a leading number from a text in Origin; T809 corrects value"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -13605,9 +13602,6 @@
      "rel": 1e-14,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "value reads a leading number from a text in Origin; T809 corrects value"
    },
    "origin": {
     "status": "ok",

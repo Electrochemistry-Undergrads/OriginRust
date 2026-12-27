@@ -50,4 +50,4 @@ where the table below says otherwise.
 
 - `crates/io/src/sas/tests.rs`: a 64-bit data set with a meta page and a data page, a 32-bit one on a mix page (numbers
   of 8 and 4 bytes, text, DATE and TIME formats, a label), refusals including a compressed set.
-- `crates/cli/tests/import_sas.rs`: `argos import` of a data set.
+- `crates/cli/tests/it/import_sas.rs`: `argos import` of a data set.

@@ -54,4 +54,4 @@ import facts are the format and the number of scans.
 
 - `crates/io/src/mzxml.rs`: mzXML scans as Origin laid them out, nested MS/MS scans and 32-bit peaks, indexed mzML
   spectra and a chromatogram, mzData spectra each with their own arrays, refusals.
-- `crates/cli/tests/import_mzxml.rs`: `argos import` of an mzXML file.
+- `crates/cli/tests/it/import_mzxml.rs`: `argos import` of an mzXML file.

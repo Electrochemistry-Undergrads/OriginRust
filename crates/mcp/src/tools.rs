@@ -11,8 +11,8 @@ use argos_core::project::Window;
 use argos_core::template::Template;
 use argos_core::{ColumnId, Project, WindowId};
 use argos_ops::analyze::{Job, Outcome, Target};
-use argos_ops::args::AnalyzeTool;
-use argos_ops::cli_analyze::{job_from, power_spec};
+use argos_ops::args::{AnalyzeTool, tool};
+use argos_ops::cli_analyze::{estimation_spec, job_from, power_spec};
 use argos_ops::fit::{AlgorithmKind, BandKind, FitRun, FitSpec, WeightKind};
 use argos_ops::import::{ImportLayout, ImportRequest};
 use argos_ops::pick::{named_columns, pick_book, pick_graph, pick_sheet};
@@ -147,8 +147,8 @@ fn args<T: DeserializeOwned>(v: &Value) -> Result<T, ToolError> {
 
 pub fn list() -> Vec<Value> {
     schemas::defs()
-        .into_iter()
-        .map(|d: Def| {
+        .iter()
+        .map(|d: &Def| {
             json!({
                 "name": d.name,
                 "description": d.description,
@@ -161,7 +161,7 @@ pub fn list() -> Vec<Value> {
 
 /// The tools a client of the desktop app sees: those that are not `headless_only`.
 pub fn list_attached() -> Vec<Value> {
-    let hidden: Vec<&str> = schemas::defs().into_iter().filter(|d| d.headless_only).map(|d| d.name).collect();
+    let hidden: Vec<&str> = schemas::defs().iter().filter(|d| d.headless_only).map(|d| d.name).collect();
     list().into_iter().filter(|t| !t["name"].as_str().is_some_and(|n| hidden.contains(&n))).collect()
 }
 
@@ -1558,6 +1558,7 @@ fn report_json(project: &Project, r: &argos_core::analysis::Report) -> Value {
         "sheet": sheet_name(project, r.book, r.sheet),
         "new_columns": r.new_columns.iter().map(|c| qualified(project, *c)).collect::<Vec<_>>(),
         "new_sheet": r.new_sheet.map(|i| sheet_name(project, r.book, i)),
+        "more_sheets": r.more_sheets.iter().map(|i| sheet_name(project, r.book, *i)).collect::<Vec<_>>(),
         "new_graph": r.new_graph.and_then(|g| project.graph(g)).map(|g| g.name.clone()),
         "table": table,
         "message": r.message,
@@ -1631,19 +1632,19 @@ fn analyze_bridged(
     let argos_ops::args::Command::Analyze(parsed) = cli.command else {
         return Err(ToolError::new("internal error: the options did not parse as an analysis"));
     };
-    if matches!(parsed.tool, AnalyzeTool::Power { .. }) {
-        let (spec, _) = power_spec(parsed.tool)?;
-        let (made, mut report) = argos_ops::analyze::run_power(&spec)?;
-        let wb = made.workbook(report.book).ok_or_else(|| ToolError::new("the power table is missing"))?.clone();
-        report.book = s.project.adopt_workbook(wb);
-        // The message named the workbook of the temporary project; name the adopted one.
-        if let Some((head, _)) = report.message.rsplit_once(" in workbook ") {
-            report.message = format!("{head} in workbook {}", book_title(s.project, report.book));
-        }
+    // Power and sample size need no data: the book and its graphs go into the session project.
+    if matches!(parsed.tool, AnalyzeTool::Power(_)) {
+        let spec = power_spec(parsed.tool)?;
+        let report = s.project.power_analysis(&spec).map_err(|e| ToolError::new(e.to_string()))?;
+        return Ok(ToolOut::json(report_json(s.project, &report)));
+    }
+    if matches!(parsed.tool, AnalyzeTool::EstimationSize(_)) {
+        let spec = estimation_spec(parsed.tool)?;
+        let report = s.project.sample_size_estimation(&spec).map_err(|e| ToolError::new(e.to_string()))?;
         return Ok(ToolOut::json(report_json(s.project, &report)));
     }
     // Acceptance sampling (T369) needs no data either: its book and OC graph go into the session project.
-    if let AnalyzeTool::Acceptance { aql, ltpd, alpha, beta, n, c, lot, .. } = parsed.tool {
+    if let AnalyzeTool::Acceptance(tool::Acceptance { aql, ltpd, alpha, beta, n, c, lot, .. }) = parsed.tool {
         let spec = argos_core::analysis::AcceptanceSpec { aql, ltpd, alpha, beta, plan: n.zip(c), lot };
         let report = s.project.acceptance_sampling(&spec).map_err(|e| ToolError::new(e.to_string()))?;
         return Ok(ToolOut::json(report_json(s.project, &report)));
@@ -1671,6 +1672,9 @@ fn analyze_bridged(
             json!({"sheet": sheet_name(s.project, run.book, run.sheet), "sorted_by": by, "rows": rows})
         }
         Outcome::Filtered { kept, before, sheet_name } => json!({"sheet": sheet_name, "rows": kept, "before": before}),
+        Outcome::Pivoted { sheet_name, rows, columns } => {
+            json!({"sheet": sheet_name, "rows": rows, "columns": columns})
+        }
     };
     if !run.load_warnings.is_empty() {
         out["warnings"] = json!(run.load_warnings);
@@ -1779,6 +1783,11 @@ struct FitArgs {
     scale_errors: Option<bool>,
     covariance_matrix: Option<bool>,
     correlation_matrix: Option<bool>,
+    find_x: Option<Vec<f64>>,
+    find_y: Option<Vec<f64>>,
+    find_x_columns: Option<usize>,
+    find_limits: Option<bool>,
+    residual_analysis: argos_ops::fit_residuals::ResidualSpec,
     compare_with: Option<String>,
     rank: Vec<String>,
     global: Option<GlobalArgs>,
@@ -1834,6 +1843,11 @@ fn fit_spec(a: &FitArgs, project: &Project, fdf: Option<PathBuf>) -> Result<FitS
     spec.no_scale_errors = a.scale_errors == Some(false);
     spec.covariance_matrix = a.covariance_matrix == Some(true);
     spec.correlation_matrix = a.correlation_matrix == Some(true);
+    spec.find_x = a.find_x.clone();
+    spec.find_y = a.find_y.clone();
+    spec.find_x_columns = a.find_x_columns.unwrap_or(1);
+    spec.find_limits = a.find_limits == Some(true);
+    spec.residuals = a.residual_analysis.clone();
     if let Some(g) = &a.global {
         spec.global = true;
         spec.share = g.share.clone();
@@ -1894,9 +1908,38 @@ fn fit_json(project: &Project, o: &argos_core::fitting::FitOutcome) -> Value {
             "iterations": r.stats.iterations,
         },
         "anova": r.anova,
+        "found": argos_ops::fit::find_tables(project, o)
+            .iter()
+            .map(|t| json!({"sheet": t.sheet, "columns": t.columns, "rows": t.rows}))
+            .collect::<Vec<_>>(),
+        "residual_analysis": o.residuals.as_ref().map(|r| residual_json(project, o.book, r)),
         "derived": o.derived.iter().map(|(n, v)| json!({"name": n, "value": v})).collect::<Vec<_>>(),
         "warnings": r.warnings,
         "message": o.message,
+    })
+}
+
+/// The residual analysis of a fit: the values themselves are in the columns and sheets it names.
+fn residual_json(project: &Project, book: WindowId, r: &argos_core::fitting::ResidualOutcome) -> Value {
+    let outliers = r.outliers.as_ref().map(|list| {
+        list.iter()
+            .map(|o| {
+                json!({"row": o.row, "x": o.x, "y": o.y, "fitted": o.fitted, "residual": o.regular,
+                    "standardized": o.standardized, "studentized": o.studentized})
+            })
+            .collect::<Vec<_>>()
+    });
+    json!({
+        "columns": r.columns.iter().map(|(_, id)| qualified(project, *id)).collect::<Vec<_>>(),
+        "outliers": outliers,
+        "outlier_sheet": r.outlier_sheet.map(|i| sheet_name(project, book, i)),
+        "lack_of_fit": r.lack_of_fit.map(|l| json!({
+            "lack_df": l.lack_df, "lack_ss": l.lack_ss, "lack_ms": l.lack_ms, "pure_df": l.pure_df,
+            "pure_ss": l.pure_ss, "pure_ms": l.pure_ms, "f": l.f_value, "prob": l.prob_f,
+        })),
+        "statistics": r.statistics.iter().map(|(n, v)| json!({"name": n, "value": v})).collect::<Vec<_>>(),
+        "plot_sheet": r.plot_sheet.map(|i| sheet_name(project, book, i)),
+        "graphs": r.graphs.iter().filter_map(|g| project.graph(*g)).map(|g| g.name.clone()).collect::<Vec<_>>(),
     })
 }
 
@@ -1956,6 +1999,7 @@ fn fit(s: &mut Ctx, a_raw: &Value) -> Res {
                 "statistics": {"n": r.stats.n_points, "dof": r.stats.dof, "rss": r.stats.rss,
                     "reduced_chi2": r.stats.reduced_chi_sqr, "r2": r.stats.r_squared,
                     "adj_r2": r.stats.adj_r_squared, "pearson_r": r.stats.pearson_r, "iterations": r.stats.iterations},
+                "residual_analysis": o.residuals.as_ref().map(|r| residual_json(project, o.book, r)),
                 "anova": r.anova, "warnings": r.warnings, "message": o.message,
             }]})
         }
@@ -2233,7 +2277,7 @@ mod tests {
             schemas::check(&d.schema, &d.example, d.name).unwrap_or_else(|e| panic!("{e}"));
         }
         // The check itself rejects what it should.
-        let d = schemas::defs().into_iter().find(|d| d.name == "set_column_values").unwrap();
+        let d = schemas::defs().iter().find(|d| d.name == "set_column_values").unwrap();
         assert!(schemas::check(&d.schema, &json!({"column": "A"}), "x").is_err());
         assert!(schemas::check(&d.schema, &json!({"column": "A", "formula": "1", "oops": 1}), "x").is_err());
         assert!(schemas::check(&d.schema, &json!({"column": 1, "formula": "1"}), "x").is_err());
@@ -2374,6 +2418,25 @@ mod tests {
         assert_eq!(ok["rows"], 4);
         let r = read_columns(&mut s.ctx(), &json!({"columns": ["C"]})).unwrap().value;
         assert_eq!(r["rows"], json!([[0.0], [20.0], [40.0], [60.0]]));
+        // T785: Origin's rmod has the sign of the dividend, rmod2 that of the divisor.
+        for (formula, want) in [("rmod(-i, 3)", [-1.0, -2.0, 0.0]), ("rmod2(-i, 3)", [2.0, 1.0, 0.0])] {
+            set_column_values(&mut s.ctx(), &json!({"column": "C", "formula": formula})).unwrap();
+            let r = read_columns(&mut s.ctx(), &json!({"columns": ["C"]})).unwrap().value;
+            assert_eq!(r["rows"].as_array().unwrap()[..3], want.map(|v| json!([v])), "{formula}");
+        }
+        // T786: a distribution with a tail code, and its inverse.
+        for (formula, want) in
+            [("expcdf(ln(i), 1, 1)", [1.0, 0.5, 1.0 / 3.0]), ("tinv(0.5 + 0.25*(i-1), 1)", [0.0, 1.0, f64::NAN])]
+        {
+            set_column_values(&mut s.ctx(), &json!({"column": "C", "formula": formula})).unwrap();
+            let r = read_columns(&mut s.ctx(), &json!({"columns": ["C"]})).unwrap().value;
+            for (row, want) in r["rows"].as_array().unwrap().iter().zip(want) {
+                match row[0].as_f64() {
+                    Some(got) => assert!((got - want).abs() < 1e-14, "{formula}: {r}"),
+                    None => assert!(want.is_nan(), "{formula}: {r}"),
+                }
+            }
+        }
         // A bad formula for a new column leaves no column behind.
         let before = contents(&s.project, None);
         assert!(
@@ -2488,6 +2551,19 @@ mod tests {
         assert!(e.message.contains("unknown analysis tool"));
         let e = analyze(&mut s.ctx(), &json!({"tool": "smooth", "options": {"pointz": 3}})).err().unwrap();
         assert!(e.message.contains("pointz"));
+    }
+
+    #[test]
+    fn analyze_makes_a_pivot_table_with_others() {
+        let mut s = sheet_with(4, &["A", "B"]);
+        for (i, values) in [[1.0, 1.0, 1.0, 2.0], [5.0, 5.0, 6.0, 7.0]].into_iter().enumerate() {
+            let id = s.project.workbooks().next().unwrap().sheets[0].columns[i].id;
+            *s.project.column_mut(id).unwrap().numeric_mut().unwrap() = values.to_vec();
+        }
+        let options = json!({"row": "A", "column": "B", "combine": "column", "mode": "top", "threshold": 1});
+        let out = analyze(&mut s.ctx(), &json!({"tool": "pivot", "options": options})).unwrap().value;
+        // One label column, the value 5 and Others.
+        assert_eq!(out, json!({"sheet": "Pivot1", "rows": 2, "columns": 3}));
     }
 
     #[test]

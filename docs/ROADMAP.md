@@ -110,7 +110,7 @@ owners finish their claimed work without waiting for these waves.
 - [x] Peak finding (local maximum method)
 - [x] Descriptive statistics
 - [x] Reference results from Origin for each tool, committed as fixtures with tolerances
-      (`crates/calc/tests/origin_*.rs`, scripts in `tools/origin-ref/`)
+      (`crates/calc/tests/it/origin_*.rs`, scripts in `tools/origin-ref/`)
 - [x] The tools in the desktop app (Analysis menu) and the command-line program (argos analyze),
       results as new columns or result sheets (ADR 0005)
 - [x] Independent review of the milestone by a fresh-context agent; findings fixed (16 confirmed
@@ -125,7 +125,7 @@ owners finish their claimed work without waiting for these waves.
       Linear Fit dialog report could not be scripted; see `docs/spec/fitting-linear.md`)
 - [x] Nonlinear least squares (Levenberg-Marquardt) with bounds and fixed parameters (21 fits match
       Origin's NLFit to 5e-10 with the same iteration counts)
-- [x] Built-in function library covering Origin's common categories (206 functions; only Gauss,
+- [x] Built-in function library covering Origin's common categories (298 functions; only Gauss,
       Lorentz, ExpDec1, ExpDec2, Boltzmann and Line were compared with Origin)
 - [x] User-defined functions; import of `.FDF` fit definitions
 - [x] Fit report (parameters, standard errors, R², reduced chi-square, residuals); fitted curve on the

@@ -1,19 +1,28 @@
 //! Options of Signal Processing > IIR Filter and > FIR Filter, for the shared analysis window in
 //! `analysis.rs`. The controls follow Origin's documented dialogs (Response Type, Method, Filter
 //! Order with Minimum, Frequency Specification with Unit and Sample Frequency, Magnitude
-//! Specification, Forward-Backward Filtering; for the FIR app also Window and Scale Passband);
+//! Specification, Forward-Backward Filtering, Output Results; for the FIR app also Window and Scale Passband);
 //! the preview panels of Origin's dialogs are not built. Spec: `docs/spec/analysis-tools.md` 17.
 
 use argos_core::analysis::{
-    FilterResponse, FirMethod, FirSpec, FirWindow, FreqUnit, IirMethod, IirSpec, MagnitudeUnit, Tool,
+    FilterResponse, FirMethod, FirSpec, FirWindow, FreqUnit, IirMethod, IirOutputs, IirSpec, MagnitudeUnit, Tool,
+    default_pass_stop, old_pass_stop,
 };
 use eframe::egui::{self, DragValue};
 
 /// The two filters' options; the window uses the one of its kind.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy)]
 pub struct FilterOptions {
     pub iir: IirSpec,
     pub fir: FirSpec,
+}
+
+impl Default for FilterOptions {
+    /// Origin's IIR Filter window opens with Minimum and SOS Matrix ticked; its X-Function has the order 10.
+    fn default() -> Self {
+        let outputs = IirOutputs { sos: true, ..IirOutputs::default() };
+        FilterOptions { iir: IirSpec { order: None, outputs, ..IirSpec::default() }, fir: FirSpec::default() }
+    }
 }
 
 impl FilterOptions {
@@ -82,6 +91,7 @@ fn order_row(ui: &mut egui::Ui, order: &mut Option<usize>, minimum_allowed: bool
 
 /// Frequency Specification: Unit, Sample Frequency and the pass, stop and cutoff frequencies.
 /// `use_edges`: pass and stop frequencies (minimum order, least squares) instead of cutoffs.
+/// `edges`: the automatic pass and stop frequencies as fractions of the Nyquist frequency.
 /// `auto_fs` is the sample frequency Auto gives (1 / the X step of the input), so that the start values of the
 /// frequencies stay below the Nyquist frequency of the data; `cutoff_note` says what the cutoff is.
 #[allow(clippy::too_many_arguments)]
@@ -96,6 +106,7 @@ fn frequency_section(
     pass: [&mut Option<f64>; 2],
     stop: [&mut Option<f64>; 2],
     use_edges: bool,
+    edges: ([f64; 2], [f64; 2]),
 ) {
     ui.separator();
     ui.label("Frequency Specification");
@@ -124,13 +135,13 @@ fn frequency_section(
     let band = response.is_band();
     let start = nyquist_start(*unit, *fs, auto_fs);
     if use_edges {
-        auto_value(ui, if band { "Pass Frequency 1" } else { "Pass Frequency" }, p1, start * 0.4);
+        auto_value(ui, if band { "Pass Frequency 1" } else { "Pass Frequency" }, p1, start * edges.0[0]);
         if band {
-            auto_value(ui, "Pass Frequency 2", p2, start * 0.6);
+            auto_value(ui, "Pass Frequency 2", p2, start * edges.0[1]);
         }
-        auto_value(ui, if band { "Stop Frequency 1" } else { "Stop Frequency" }, s1, start * 0.5);
+        auto_value(ui, if band { "Stop Frequency 1" } else { "Stop Frequency" }, s1, start * edges.1[0]);
         if band {
-            auto_value(ui, "Stop Frequency 2", s2, start * 0.7);
+            auto_value(ui, "Stop Frequency 2", s2, start * edges.1[1]);
         }
     } else {
         auto_value(ui, if band { "Cutoff Frequency 1 (Fc1)" } else { "Cutoff Frequency (Fc)" }, c1, start * 0.25);
@@ -138,7 +149,16 @@ fn frequency_section(
             auto_value(ui, "Cutoff Frequency 2 (Fc2)", c2, start * 0.75);
         }
     }
-    ui.weak("Auto: the sample frequency is 1 / the X step; cutoffs at a quarter (and three quarters) of the Nyquist frequency.");
+    if use_edges {
+        let part = |v: [f64; 2]| if band { format!("{} and {}", v[0], v[1]) } else { v[0].to_string() };
+        ui.weak(format!(
+            "Auto: the sample frequency is 1 / the X step; pass {}, stop {} of the Nyquist frequency.",
+            part(edges.0),
+            part(edges.1)
+        ));
+    } else {
+        ui.weak("Auto: the sample frequency is 1 / the X step; cutoffs at a quarter (and three quarters) of the Nyquist frequency.");
+    }
     if let Some(note) = cutoff_note.filter(|_| !use_edges) {
         ui.weak(note);
     }
@@ -177,6 +197,15 @@ pub fn iir_options(ui: &mut egui::Ui, spec: &mut IirSpec, auto_fs: Option<f64>) 
     });
     order_row(ui, &mut spec.order, true, argos_core::analysis::IIR_MAX_ORDER);
     let minimum = spec.order.is_none();
+    if minimum {
+        // The order that this specification gives, or why it gives none.
+        match spec.design(auto_fs.or(Some(1000.0))) {
+            Ok(f) => ui.weak(format!("The smallest order is {}.", spec.shown_order(&f))),
+            Err(e) => ui.colored_label(ui.visuals().warn_fg_color, e.to_string()),
+        };
+    } else if spec.response.is_band() && spec.order.is_some_and(|n| !n.is_multiple_of(2)) {
+        ui.colored_label(ui.visuals().warn_fg_color, "Band pass and band stop filters need an even order.");
+    }
     let note = iir_cutoff_note(spec.method);
     let IirSpec { response, unit, sample_frequency, cutoff, cutoff2, pass, pass2, stop, stop2, .. } = spec;
     frequency_section(
@@ -190,6 +219,7 @@ pub fn iir_options(ui: &mut egui::Ui, spec: &mut IirSpec, auto_fs: Option<f64>) 
         [pass, pass2],
         [stop, stop2],
         minimum,
+        default_pass_stop(*response),
     );
     ui.separator();
     ui.label("Magnitude Specification (dB)");
@@ -208,6 +238,16 @@ pub fn iir_options(ui: &mut egui::Ui, spec: &mut IirSpec, auto_fs: Option<f64>) 
     });
     ui.separator();
     ui.checkbox(&mut spec.forward_backward, "Forward-Backward Filtering");
+    ui.separator();
+    ui.label("Output Results");
+    let o = &mut spec.outputs;
+    ui.checkbox(&mut o.sos, "SOS Matrix");
+    ui.checkbox(&mut o.zpk, "Zeros Poles and Gain");
+    ui.checkbox(&mut o.state_space, "State-Space Form");
+    ui.checkbox(&mut o.coefficients, "Coefficients");
+    ui.weak(
+        "Each one goes to a new sheet of the input's book. Apply IIR Filter reads the SOS matrix or the coefficients.",
+    );
 }
 
 /// The options of Signal Processing > FIR Filter.
@@ -263,6 +303,7 @@ pub fn fir_options(ui: &mut egui::Ui, spec: &mut FirSpec, auto_fs: Option<f64>) 
         [pass, pass2],
         [stop, stop2],
         edges,
+        old_pass_stop(*response),
     );
     ui.separator();
     ui.label("Magnitude Specification");

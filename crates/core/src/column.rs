@@ -385,7 +385,19 @@ impl Column {
                             }
                         }
                     }
-                    _ => numbers.extend_from_slice(self.numeric().unwrap_or(&[])),
+                    data => {
+                        numbers.extend_from_slice(self.numeric().unwrap_or(&[]));
+                        // A text of a Text & Numeric column can read as a number too (007).
+                        if let ColumnData::Mixed { texts, .. } = data {
+                            for (r, t) in texts.iter() {
+                                if let (Some(n), Ok(x)) = (numbers.get_mut(*r), t.trim().parse::<f64>())
+                                    && x.is_finite()
+                                {
+                                    *n = x;
+                                }
+                            }
+                        }
+                    }
                 }
                 if to == Storage::Numeric { ColumnData::numeric(numbers) } else { ColumnData::mixed(numbers, texts) }
             }
@@ -414,6 +426,12 @@ impl Column {
     /// The masked rows that are in force: `None` when nothing is masked or masking is disabled.
     pub fn active_mask(&self) -> Option<&BTreeSet<usize>> {
         (!self.mask_disabled && !self.mask.is_empty()).then_some(&self.mask)
+    }
+
+    /// The rows of the data that read as missing because they are masked. A mask below the data, and one that is
+    /// switched off, changes no value.
+    pub(crate) fn masked_in_data(&self) -> impl Iterator<Item = usize> + '_ {
+        self.active_mask().into_iter().flat_map(|m| m.range(..self.len())).copied()
     }
 
     /// Puts the rows in the order `order` (new row i takes old row `order[i]`), data and mask
@@ -614,6 +632,19 @@ impl Column {
         }
     }
 
+    /// Makes a cell of a Text & Numeric column an empty one, which shows nothing (see
+    /// [`ColumnData::mixed_with_blanks`]); the column grows as needed. Other columns are not changed.
+    pub fn set_empty_cell(&mut self, row: usize) {
+        if let ColumnData::Mixed { numbers, texts } = &mut self.data {
+            let numbers = Arc::make_mut(numbers);
+            if row >= numbers.len() {
+                numbers.resize(row + 1, f64::NAN);
+            }
+            numbers[row] = f64::NAN;
+            Arc::make_mut(texts).insert(row, String::new());
+        }
+    }
+
     /// Sets one cell from typed text. Numeric columns grow with missing
     /// values as needed; text that is not a number becomes a missing value.
     /// A Text & Numeric column keeps such text as a text cell. Returns `false` when the text
@@ -716,6 +747,16 @@ pub fn default_short_name(index: usize) -> String {
     String::from_utf8(out).expect("ASCII letters")
 }
 
+/// The place of a name in the sequence of [`default_short_name`], in any case; `None` for a name that is not in it (or
+/// too far on to count).
+pub(crate) fn default_short_name_index(name: &str) -> Option<usize> {
+    let place = name.bytes().try_fold(0usize, |n, b| {
+        let letter = b.is_ascii_alphabetic().then(|| b.to_ascii_uppercase() - b'A')?;
+        n.checked_mul(26)?.checked_add(usize::from(letter) + 1)
+    })?;
+    place.checked_sub(1)
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -747,6 +788,12 @@ mod tests {
         c.convert_storage(Storage::Numeric);
         assert!(c.numeric().unwrap()[1].is_nan());
         assert_eq!(c.storage(), Storage::Numeric);
+        // T821: a text of a Text & Numeric column that reads as a number becomes it, as one of a Text column does.
+        let texts = [(1, "1009755".to_string()), (2, "007".to_string()), (3, "word".to_string())];
+        c.data = ColumnData::mixed(vec![1.0, f64::NAN, f64::NAN, f64::NAN], texts.into());
+        c.convert_storage(Storage::Numeric);
+        let v = c.numeric().unwrap();
+        assert!(v[..3] == [1.0, 1_009_755.0, 7.0] && v[3].is_nan(), "{v:?}");
     }
 
     use super::*;

@@ -44,4 +44,4 @@ Origin refuses files under 1000 bytes; Argos reads any file whose columns are co
 
 - `crates/io/src/kgraph.rs`: a version 12 file as Origin laid it out, a version 5 file with 2-byte counts, float
   days and the time bit, refusals.
-- `crates/cli/tests/import_kgraph.rs`: `argos import` of a `.qda` file.
+- `crates/cli/tests/it/import_kgraph.rs`: `argos import` of a `.qda` file.

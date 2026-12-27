@@ -1,6 +1,6 @@
 # Fit function catalog (Origin built-in library)
 
-Summary. This catalog covers 237 fit-function definitions, grouped by primary category. Formulas use plain mathematics; `x` is the independent variable, with `y` also used by surface functions. The machine-readable catalog is `data/fit-functions.json`. Priority: P0 = everyday fitting needs (peaks, exponentials, lines and sigmoids), P1 = common, P2 = later. Entries marked [inferred] still need verification.
+Summary. This catalog covers 237 fit-function definitions, grouped by primary category. Formulas use plain mathematics; `x` is the independent variable, with `y` also used by surface functions. The machine-readable catalog is `data/fit-functions.json`. Priority: P0 = everyday fitting needs (peaks, exponentials, lines and sigmoids), P1 = common, P2 = later. Entries marked [inferred] still need verification. The last section lists 101 more functions from OriginLab's published reference (T780); they are not in the JSON file.
 
 ## Counts
 
@@ -103,13 +103,13 @@ Single-peak shapes. Most have a centre, width and area/height parameter and carr
 | Gaussian | P0 | `y0 + A / (w * sqrt(pi / (4 * ln(2)))) * exp(-4 * ln(2) * (x - xc)^2 / w^2)` | `y0` (base), `xc` (center), `A` (area), `w` (fwhm) | yes | Gaussian peak parameterised by AREA (A) and the full width at half maximum w. Peak height = A*sqrt(4 ln 2 / pi)/w = 0.9394*A/w. |
 | GaussMod | P1 | `y = y0 + A/t0 * exp(0.5*(w/t0)^2 - (x-xc)/t0) * (erf(((x-xc)/w - w/t0)/sqrt(2)) + 1)/2` | `y0` (offset), `A` (area), `xc` (center), `w` (width), `t0` (unknown) | yes | Exponentially modified Gaussian (a Gaussian convolved with an exponential tail), the standard chromatography peak shape. Computed with the scaled function `exp(z^2) erfc(z)`, because the formula itself gives 0 or a wrong value for `t0` below about `w / 7` (T748). Code-based body. |
 | GCAS | P1 | `y0 + A / (w * sqrt(2 * pi)) * exp(-((x - xc) / w)^2 / 2) * (1 + abs(a3 / 6 * (((x - xc) / w)^3 - 3 * ((x - xc) / w)) + a4 / 24 * (((x - xc) / w)^4 - 6 * ((x - xc) / w)^3 + 3)))` | `y0` (offset), `xc` (center), `A` (area), `w` (half width), `a3` (unknown), `a4` (unknown) | yes |  |
-| Giddings | P1 | `y = y0 + (A/w)*sqrt(xc/x)*I1(2*sqrt(xc*x)/w)*exp(-(x+xc)/w), I1 = modified Bessel function of the first kind, order 1` | `y0` (offset), `xc` (center), `w` (width), `A` (area) | yes | Code-based body. |
+| Giddings | P1 | `y = y0 + (A/w)*sqrt(xc/x)*I1(2*sqrt(xc*x)/w)*exp(-(x+xc)/w), I1 = modified Bessel function of the first kind, order 1` | `y0` (offset), `xc` (center), `w` (width), `A` (area) | yes | Code-based body. In Argos since T780, see the last section. |
 | InvsPoly | P1 | `y0 + A / (1 + A1 * (2 * (x - xc) / w)^2 + A2 * (2 * (x - xc) / w)^4 + A3 * (2 * (x - xc) / w)^6)` | `y0` (offset), `xc` (center), `w` (width), `A` (amplitude), `A1` (coefficient), `A2` (coefficient), `A3` (coefficient) | yes |  |
 | Laplace | P1 | `y0 + exp(-abs(x - a) / b) / (2 * b)` | `y0` (offset), `a` (location), `b` (shape) | yes | Laplace (double-exponential) peak, centred at a with scale b. |
 | Logistpk | P1 | `y = y0 + 4*A*exp(-z)/(1+exp(-z))^2, z = (x-xc)/w` | `y0` (offset), `xc` (center), `w` (width), `A` (amplitude) | yes | Code-based body. |
 | LogNormal | P1 | `y0 + A / (sqrt(2 * pi) * w * x) * exp(-ln(x / xc)^2 / (2 * w^2))` | `y0` (offset), `xc` (center), `w` (log standard deviation), `A` (area) | yes | Log-normal distribution shape in x > 0; A is the area, xc the median, w the standard deviation of ln(x). |
 | Lorentz | P0 | `y0 + 2 * A / pi * (w / (4 * (x - xc)^2 + w^2))` | `y0` (offset), `xc` (center), `w` (fwhm), `A` (area) | yes | Lorentzian (Cauchy) peak parameterised by AREA (A) and the full width at half maximum w. Peak height = 2*A/(pi*w). |
-| PearsonIV | P1 | `y = y0 + A*k*(1+((x-lam)/alpha)^2)^(-m)*exp(-v*atan((x-lam)/alpha)); k is a normalising constant (see the file comment: k = Gamma(m)*\|Gamma(m + i*v/2)/Gamma(m)\|^2/(sqrt(pi)*Gamma(m-1/2))); evaluated by a native routine; the exact normalisation (e.g. a factor 1/alpha) is NOT confirmed` | `y0` (offset), `A` (area), `m` (m), `v` (v), `alpha` (x width), `lam` (x center) | yes | Code-based body. |
+| PearsonIV | P1 | `y = y0 + A*k*(1+((x-lam)/alpha)^2)^(-m)*exp(-v*atan((x-lam)/alpha)); k is a normalising constant (see the file comment: k = Gamma(m)*\|Gamma(m + i*v/2)/Gamma(m)\|^2/(sqrt(pi)*Gamma(m-1/2))); evaluated by a native routine` | `y0` (offset), `A` (area), `m` (m), `v` (v), `alpha` (x width), `lam` (x center) | yes | Code-based body. In Argos since T780, see the last section. |
 | PearsonVII | P1 | `y0 + A * 2 * gamma(m) * sqrt(2^(1 / m) - 1) / (sqrt(pi) * w * gamma(m - 0.5)) * (1 + 4 * (2^(1 / m) - 1) / w^2 * (x - xc)^2)^(-m)` | `y0` (baseline), `xc` (center), `A` (area), `w` (width), `m` (profile shape factor) | yes | Peak with Lorentzian-like tails whose sharpness is controlled by m (m = 1 gives a Lorentzian, large m approaches a Gaussian). A is the area and w the FWHM. |
 | PsdVoigt1 | P0 | `y0 + A * (mu * (2 / pi) * (w / (4 * (x - xc)^2 + w^2)) + (1 - mu) * (sqrt(4 * ln(2)) / (sqrt(pi) * w)) * exp(-(4 * ln(2) / w^2) * (x - xc)^2))` | `y0` (offset), `xc` (center), `A` (area), `w` (fwhm), `mu` (profile shape factor) | yes | Pseudo-Voigt: a weighted sum of a Lorentzian and a Gaussian of the SAME FWHM w and the same area A. mu = 1 is pure Lorentzian, mu = 0 pure Gaussian. |
 | PsdVoigt2 | P0 | `y0 + A * (mu * (2 / pi) * (wL / (4 * (x - xc)^2 + wL^2)) + (1 - mu) * (sqrt(4 * ln(2)) / (sqrt(pi) * wG)) * exp(-(4 * ln(2) / wG^2) * (x - xc)^2))` | `y0` (offset), `xc` (center), `A` (area), `wG` (gaussian fwhm), `wL` (lorentzian fwhm), `mu` (profile shape factor) | yes | Pseudo-Voigt with independent FWHM values: Lorentzian part uses wL, Gaussian part uses wG; mu is the Lorentzian fraction. Each component is area-normalised, so A is the total area. |
@@ -174,7 +174,7 @@ Single-peak shapes. Most have a centre, width and area/height parameter and carr
 | ExpGro3 | P1 | `A1 * exp(x / t1) + A2 * exp(x / t2) + A3 * exp(x / t3) + y0` | `y0` (offset), `A1` (amplitude), `t1` (time constant), `A2` (amplitude), `t2` (time constant), `A3` (amplitude), `t3` (time constant) |  |  |
 | ExpGrow1 | P0 | `y0 + A1 * exp((x - x0) / t1)` | `y0` (y offset), `x0` (x offset), `A1` (amplitude), `t1` (time constant) |  | Single exponential growth with a shift on x, so that the curve equals y0 + A1 at x = x0. |
 | ExpGrow2 | P1 | `y0 + A1 * exp((x - x0) / t1) + A2 * exp((x - x0) / t2)` | `y0` (y offset), `x0` (x offset), `A1` (amplitude), `t1` (time constant), `A2` (amplitude), `t2` (time constant) |  |  |
-| ExpGrow3Dec2 | P1 | `if x < xc: y = y0 + Ad1 + Ad2 - SUM_i[Ag_i*(1-exp(-xc/tg_i))] + SUM_i[Ag_i*(1-exp(-x/tg_i))] (i=1..3); otherwise y = y0 + Ad1*exp(-(x-xc)/td1) + Ad2*exp(-(x-xc)/td2)` | `y0` (offset), `xc` (center), `Ag1` (growth amplitude), `tg1` (growth time constant), `Ag2` (growth amplitude), `tg2` (growth time constant), `Ag3` (growth amplitude), `tg3` (growth time constant), `Ad1` (decay amplitude), `td1` (decay time constant), `Ad2` (decay amplitude), `td2` (decay time constant) |  | Code-based body. |
+| ExpGrow3Dec2 | P1 | `if x < xc: y = y0 + Ad1 + Ad2 - SUM_i[Ag_i*(1-exp(-xc/tg_i))] + SUM_i[Ag_i*(1-exp(-x/tg_i))] (i=1..3); otherwise y = y0 + Ad1*exp(-(x-xc)/td1) + Ad2*exp(-(x-xc)/td2)` | `y0` (offset), `xc` (center), `Ag1` (growth amplitude), `tg1` (growth time constant), `Ag2` (growth amplitude), `tg2` (growth time constant), `Ag3` (growth amplitude), `tg3` (growth time constant), `Ad1` (decay amplitude), `td1` (decay time constant), `Ad2` (decay amplitude), `td2` (decay time constant) |  | Code-based body. In Argos since T780, see the last section. |
 | ExpGrowDec | P1 | `if x < xc: y = y0 + Ad + Ag*(exp(-xc/tg) - exp(-x/tg)); otherwise y = y0 + Ad*exp(-(x-xc)/td)` | `y0` (offset), `xc` (center), `Ag` (growth amplitude), `tg` (growth time constant), `Ad` (decay amplitude), `td` (decay time constant) |  | Code-based body. |
 | ExpLinear | P1 | `p1 * exp(-x / p2) + p3 + p4 * x` | `p1` (coefficient), `p2` (unknown), `p3` (offset), `p4` (coefficient) |  |  |
 | Exponential | P1 | `y0 + A * exp(R0 * x)` | `y0` (offset), `A` (initial value), `R0` (rate) |  |  |
@@ -271,8 +271,8 @@ Single-peak shapes. Most have a centre, width and area/height parameter and carr
 | Sine | P0 | `y0 + A * sin(pi * (x - xc) / w)` | `y0` (offset), `xc` (phase shift), `w` (period), `A` (amplitude) | yes | Sine wave; w is HALF the period (period = 2*w), A the amplitude, xc a phase point where the wave crosses y0. |
 | SineDamp | P1 | `y0 + A * exp(-x / t0) * sin(pi * (x - xc) / w)` | `y0` (offset), `xc` (phase shift), `w` (period), `t0` (decay constant), `A` (amplitude) | yes | Exponentially damped sine; same conventions as Sine, decay time constant t0 (measured from x = 0, not from xc). |
 | SineSqr | P1 | `y0 + A * sin(pi * (x - xc) / w)^2` | `y0` (offset), `xc` (phase shift), `w` (period), `A` (amplitude) | yes |  |
-| SquareWave | P1 | `Alternates between level a and level b with period T starting at x0; implemented by a native routine (exact duty cycle and edge convention not stated in the file)` | `a` (high-level), `b` (low-level), `x0` (x start), `T` (period) |  | Code-based body. |
-| SquareWaveMod | P1 | `n = floor((x-x0)/T); t = x - n*T; y = a if t <= x0 + duty*T; otherwise y = b` | `a` (high-level), `b` (low-level), `x0` (x start), `duty` (duty ratio), `T` (period) |  | Code-based body. |
+| SquareWave | P1 | `Alternates between level a and level b with period T starting at x0; implemented by a native routine (exact duty cycle and edge convention not stated in the file)` | `a` (high-level), `b` (low-level), `x0` (x start), `T` (period) |  | Code-based body. In Argos since T780, see the last section. |
+| SquareWaveMod | P1 | `n = floor((x-x0)/T); t = x - n*T; y = a if t <= x0 + duty*T; otherwise y = b` | `a` (high-level), `b` (low-level), `x0` (x start), `duty` (duty ratio), `T` (period) |  | Code-based body. In Argos since T780, see the last section. |
 | Step | P1 | `y = A if x < x1; y = B if x >= x1` | `A` (level of the first piece), `B` (level of the second piece), `x1` (jump point) |  | Two-level step at x1 (A before, B from x1 on). Code-based body. |
 
 ## Piecewise (2)
@@ -409,7 +409,7 @@ Supported in Argos: all 22 fit `z = f(x, y)` to three worksheet columns (`crates
 | BWF | P2 | `y0 + H * (1 + (x - xc) / (q * w))^2 / (1 + ((x - xc) / w)^2)` | `y0` (base), `xc` (center), `H` (height), `w` (width), `q` (asym) | yes |  |
 | ConsGaussian | P2 | `y0 + A * exp(-0.5 * ((x - xc) / (xc * w2 + w1))^2) / sqrt(2 * pi) / (xc * w2 + w1)` | `y0` (baseline), `xc` (center), `A` (area), `w1` (width), `w2` (width) | yes |  |
 | DoniachSunjic | P2 | `y0 + H * cos(pi * a / 2 + (1 - a) * atan((x - xc) / w)) / (w^2 + (x - xc)^2)^((1 - a) / 2)` | `y0` (offset), `xc` (center), `H` (height), `w` (fwhm), `a` (asymmetry) | yes |  |
-| FraserSuzuki | P2 | `(native routine, no formula in file)` | `y0` (base), `xc` (center), `A` (area), `sig` (unknow) | yes | Source defect: source code is internally inconsistent (parameter A is used as both amplitude and asymmetry, and the branch tests x<0 instead of x<xc); do not implement from this file, use the published Fraser-Suzuki form instead. Code-based body. |
+| FraserSuzuki | P2 | `(native routine, no formula in file)` | `y0` (base), `xc` (center), `A` (area), `sig` (unknow) | yes | Source defect: source code is internally inconsistent (parameter A is used as both amplitude and asymmetry, and the branch tests x<0 instead of x<xc); do not implement from this file, use the published Fraser-Suzuki form instead. Code-based body. In Argos since T780, see the last section. |
 | Gaussian_LorenCross | P2 | `y0 + A / (1 + s * ((x - xc) / w)^2 * exp(0.5 * (1 - s) * ((x - xc) / w)^2))` | `y0` (base), `xc` (center), `A` (amplitude), `w` (width), `s` (shape) | yes |  |
 | HVL | P2 | `y0 + A * w * exp(-0.5 * ((x - xc) / w)^2) / (xc * d * sqrt(2 * pi)) / (1 / exp(xc * d / w / w - 1) + 0.5 * (1 + erf((x - xc) / w / sqrt(2))))` | `y0` (base), `xc` (center), `A` (area), `w` (width), `d` (distortion) | yes |  |
 | SchulzFlory | P2 | `y0 + A * exp((xc - x) / w) * (x / xc)^(xc / w)` | `y0` (base), `xc` (center), `w` (width), `A` (amplitude) | yes |  |
@@ -441,3 +441,194 @@ Supported in Argos: all 22 fit `z = f(x, y)` to three worksheet columns (`crates
 | Reich | P2 | `a1 * exp(-b1 * x) + a2 * exp(-b2 * x)` | `a1` (coefficient), `b1` (rate), `a2` (coefficient), `b2` (rate) |  |  |
 | SLogistic4 | P2 | `b + (a - b) / (1 + exp(-k * (x - xc)))` | `a` (amplitude), `b` (coefficient), `xc` (position), `k` (rate) |  |  |
 | TimePow | P2 | `a * x^b` | `a` (amplitude), `b` (width) |  |  |
+
+## Functions of OriginLab's published function reference (T780)
+
+101 functions with one independent and one dependent variable that newer versions of Origin have and the files of Origin
+2016 do not. Names, categories, parameter order, bounds and derived parameters follow the page of each function in
+OriginLab's fitting function reference (`docs.originlab.com/origin-help/<name>-fitfunc/`). None was measured in Origin.
+The data are in `crates/fit/data/documented_functions.json`, the functions computed by code in
+`crates/fit/src/library/documented.rs`.
+
+Conventions:
+
+- `log` in a derived parameter of the pages is the logarithm to base 10 and is written `log10` here.
+- Enzyme formulas are written without a division by the concentration on the X axis, so X = 0 gives the limit. The dose
+  response formulas with `x` in a denominator are computed by code, which gives the limit too.
+- `> 0` in the parameter lists is a lower bound that is switched on by default; the fit may end on the bound itself.
+- A name with a 2 at the end of a pair has the other concentration (inhibitor, activator, second substrate) on the X axis.
+- The parameters of the sample curves (Simulate Curve, Organizer) are the values printed on the pages. Argos's own values
+  are used where a page has none or where its values show nothing: BellPlateau, AllostericShiftLog, DoseRespShift,
+  GaddumSchildShiftLog, CompetitiveBinding, OrderedBiBi, PingPong and RandomBiBi (one of several curves),
+  NoncompetitiveInhibition (`Km`), OneSiteHomologous (`logKd`), OneSiteLigandDepletion (`NS`, `KdNM`),
+  OperationalDepletion and UncompetitivePartial2. The X ranges are Argos's choice.
+- Where a page contradicts itself or its picture, the note says what was changed and why. The sample curves of the
+  enzyme pages were read off the pictures and compared with the formula to decide.
+
+Six functions of the 2016 files that had no usable formula have one now:
+
+- ExpGrow3Dec2: the formula of its row above.
+- Giddings: with a scaled Bessel function, so large arguments do not overflow. y0 for x < 0. The area over x >= 0 is
+  `A*(1 - exp(-xc/w))`.
+- PearsonIV: `k = 2^(2m-2)*|Gamma(m + i*v/2)|^2/(pi*alpha*Gamma(2m-1))`, with the factor 1/alpha: A is the area for every
+  shape (checked by integration). The published page does not square `(x - lam)/alpha`; the file does.
+- SquareWave: a on the first half of each period from x0, b on the second. The value exactly on an edge is not known;
+  Argos takes a at both ends of the first half, as the file of SquareWaveMod does.
+- SquareWaveMod: `duty` is the part of the period with the level a. The bounds of the 2016 file are kept.
+- FraserSuzuki: the published formula `y0 + A*exp(-ln(2)*(ln(1 + 2*a3*(x - xc)/w)/a3)^2)`, y0 where the logarithm has no
+  value, with the parameters `y0, xc, A, w, a3` of the page instead of those of the defective file. a3 = 0 gives a
+  Gaussian. The bounds on the page belong to another function; only `w > 0` is used, from the picture.
+
+Not included: functions with two independent or two dependent variables (HillBurk, Helix, Line3, LineExp,
+GaussianLorentz) and implicit ones (ModDiode, SolarCellIV), which this library cannot hold.
+
+### Dose Response (15)
+
+| Function | Formula (y =) | Parameters | Derived | Notes |
+|---|---|---|---|---|
+| AbsoluteIC50 | `Bt + (Tp - Bt)/(1 + ((Tp - Bt)/((Tp + B)/2 - Bt) - 1)*(AbsIC50/x)^s)` | `B`, `Bt`, `Tp`, `AbsIC50`, `s` | `logAbsIC50 = log10(AbsIC50)` |  |
+| AllostericShift | `Bt + (Tp - Bt)/(1 + (EC50*(B + KB)/(alpha*B + KB)/x)^s)` | `B`, `KB`, `alpha`, `Bt`, `Tp`, `EC50`, `s` | `logKB = log10(KB)`, `logEC50 = log10(EC50)`, `logAlpha = log10(alpha)` |  |
+| AllostericShiftLog | `A1 + (A2 - A1)/(1 + 10^(p*(LogEC50 + log10((B/10^LogKb + 1)/(10^Logalpha*B/10^LogKb + 1)) - x)))` | `LogEC50`, `LogKb`, `Logalpha`, `B`, `A1`, `A2`, `p` | `Kb = 10^LogKb` | Corrected: the page sets the last "+ 1" inside the exponent. |
+| BiphasicConcentration | `Bt + (Tp - Bt)*p/(1 + (EC501/x)^s1) + (Tp - Bt)*(1 - p)/(1 + (EC502/x)^s2)` | `Bt`, `Tp`, `EC501`, `EC502`, `s1`, `s2`, `p` (0 to 1) |  |  |
+| DoseResp5P | `A1 + (A2 - A1)/(1 + 10^(p*(LogEC50 - x))*(2^(1/s) - 1))^s` | `A1`, `A2`, `LogEC50`, `p`, `s` (> 0) | `span = abs(A1-A2)`, `EC20 = 10^(LogEC50 + (log10(2^(1.0/s)-1.0) - log10(5^(1.0/s)-1.0))/p)`, `EC50 = 10^LogEC50`, `EC80 = 10^(LogEC50 + (log10(2^(1.0/s)-1.0) - log10(1.25^(1.0/s)-1.0))/p)`, `EC10 = 10^(LogEC50 + (log10(2^(1.0/s)-1.0) - log10(10^(1.0/s)-1.0))/p)`, `EC90 = 10^(LogEC50 + (log10(2^(1.0/s)-1.0) - log10((10.0/9)^(1.0/s)-1.0))/p)` |  |
+| DoseRespAbsIC50 | `A1 + (A2 - A1)/(1 + 10^(p*(LogIC50 - x) + log10((A2 - A1)/((B + A2)/2 - A1) - 1)))` | `A1`, `A2`, `LogIC50`, `p`, `B` | `IC50 = 10^LogIC50` |  |
+| DoseRespEC | `A1 + (A2 - A1)/(1 + 10^(p*(LogECF - x) - log10(F/(100 - F))))` | `LogECF`, `F` (0 to 100), `A1`, `A2`, `p` | `ECF = 10^LogECF`, `Span = A2 - A1` | Corrected: the page sets the last "+ 1" inside the exponent. |
+| DoseRespShift | `A1 + (A2 - A1)/(1 + 10^(p*(LogEC50 + log10(ratio) - x)))` | `LogEC50`, `ratio`, `A1`, `A2`, `p` | `EC50 = 10^LogEC50` | Corrected: the page repeats the formula of DoseRespEC. The LabTalk function list and the sample curve have the ratio. |
+| EC50Shift | `Bt + (Tp - Bt)/(1 + (EC50*r/x)^s)` | `Bt`, `Tp`, `EC50`, `r`, `s` | `logEC50 = log10(EC50)` |  |
+| ECanything | `Bt + (Tp - Bt)/(1 + (ECF/(F/(100 - F))^(1/s)/x)^s)` | `ECF`, `F` (0 to 100), `Bt`, `Tp`, `s` | `logECF = log10(ECF)`, `span = Tp-Bt` |  |
+| GaddumSchildShift | `Bt + (Tp - Bt)/(1 + (((B/10^(-p))^SS + 1)*EC50/x)^HS)` | `Bt`, `Tp`, `EC50`, `HS`, `SS`, `B`, `p` | `logEC50 = log10(EC50)`, `logA2 = -p` |  |
+| GaddumSchildShiftLog | `A1 + (A2 - A1)/(1 + 10^(p*(LogEC50 + log10((B/10^(-pA2))^SchildSlope + 1) - x)))` | `LogEC50`, `B`, `pA2`, `SchildSlope`, `A1`, `A2`, `p` | `EC50 = 10^(LogEC50)`, `Antag2 = 10^(-pA2)` |  |
+| LogisticRichard5 | `Bt + (Tp - Bt)/(1 + (2^(1/s) - 1)*(EC50/x)^HS)^s` | `Bt`, `Tp`, `EC50`, `HS`, `s` | `logEC50 = log10(EC50)` |  |
+| OperationalDepletion | `B + (Em - B)/(1 + ((Ka + x)/(Tau*x))^n)` | `Em`, `B`, `Ka`, `Tau`, `n` | `logTau = log10(Tau)`, `logKa = log10(Ka)` | The values on the sample curve (Tau 0.5, n 50) cannot give that curve. |
+| OperationalDepletionLog | `B + (Em - B)/(1 + ((10^logKa + 10^x)/10^(logtau + x))^n)` | `logKa`, `logtau`, `n`, `B`, `Em` | `Ka = 10^logKa`, `Tau = 10^logtau` |  |
+
+### Binding (13)
+
+| Function | Formula (y =) | Parameters | Derived | Notes |
+|---|---|---|---|---|
+| AllostericModulator | `y0*(RadioligandNM + HotKdNM)/(RadioligandNM + HotKdNM*(10^(x - logKb) + 1)/(10^(logAlpha + x - logKb) + 1))` | `logKb`, `logAlpha`, `y0`, `RadioligandNM`, `HotKdNM` | `Kb = 10^(logKb)`, `Alpha = 10^(logAlpha)` | The sample curve rises although its values (logAlpha -0.6) make the formula fall; the formula is kept. |
+| Assoc1conc | `Hotnm*1e-9*Bmax/(Hotnm*1e-9 + Koff/Kon)*(1 - exp(-(Hotnm*1e-9*Kon + Koff)*x))` | `Koff`, `Kon`, `Hotnm`, `Bmax` | `nM_to_M = 1e-09` |  |
+| AssocThenDissoc | `NS + Hotnm*1e-9*Bmax/(Hotnm*1e-9 + Koff/Kon)*(x <= Time0 ? 1 - exp(-(Hotnm*1e-9*Kon + Koff)*x) : (1 - exp(-(Hotnm*1e-9*Kon + Koff)*Time0))*exp(-Koff*(x - Time0)))` | `Hotnm`, `Kon` (> 0), `Koff` (> 0), `Bmax`, `Time0`, `NS` | `Kd = Koff/Kon` |  |
+| CompetitiveBinding | `1e-9*K1*L*Bmax/(KF - KS)*(K4*(KF - KS)/(KF*KS) + (K4 - KF)/KF*exp(-KF*x) - (K4 - KS)/KS*exp(-KS*x)), KF and KS = (KA + KB +- sqrt((KA - KB)^2 + 4e-18*K1*K3*L*I))/2, KA = K2 + 1e-9*K1*L, KB = K4 + 1e-9*K3*I` | `K1`, `L`, `K2`, `K3`, `I`, `K4` (> 0), `Bmax` (> 0) |  | The page says 6 parameters and lists 7. Concentrations L and I in nM. |
+| OneSiteAlloModShift | `Bmax*x/(x + KdHot*(10^logKb + Allo)/(10^logKb + 10^logalpha*Allo))` | `logalpha`, `logKb`, `KdHot`, `Allo`, `Bmax` | `alpha = 10^logalpha`, `Kb = 10^logKb` |  |
+| OneSiteBindHS | `Bmax*x^s/(k1^s + x^s)` | `Bmax`, `k1`, `s` |  |  |
+| OneSiteCompFitKi | `A2 + (A1 - A2)/(1 + 10^(x - logKi - log10(1 + H1/H2)))` | `A1`, `A2`, `logKi`, `H1`, `H2` | `Ki = 10^(logKi)`, `EC50 = 10^(logKi)*(1+H1/H2)` |  |
+| OneSiteHomologous | `NS*HotnM + Bmax*HotnM/(HotnM + 10^(x + 9) + 10^(logKd + 9))` | `logKd`, `Bmax`, `NS`, `HotnM` | `Kd = 10^(logKd)`, `Bottom = NS*HotnM` |  |
+| OneSiteLigandDepletion | `(b - sqrt(b^2 - 4*(NS + 1)*Hot*(Bmax + S*NS)))/(2*(NS + 1)), b = Bmax + NS*Hot + (NS + 1)*S, S = Hot + 1000*SpAct*Vol*KdNM*(10^(x - logKi) + 1)` | `logKi`, `Bmax`, `NS`, `Hot`, `KdNM`, `SpAct`, `Vol` | `Ki = 10^(logKi)` |  |
+| OneSiteTotal | `Bg + NS*x + Bmax*x/(K + x)` | `Bg`, `NS`, `Bmax`, `K` |  | The script line of the page belongs to another function. |
+| OneSiteTotalDepletion | `(b - sqrt(b^2 - 4*(NS + 1)*x*(Bmax + NS*K + NS*x)))/(2*(NS + 1)), b = K + Bmax + NS*K + x + 2*NS*x, K = 1000*V*KdnM*SA` | `V`, `SA`, `KdnM`, `NS` (> 0), `Bmax` |  |  |
+| TwoSiteCompFitKi | `A2 + (A1 - A2)*fraction/(1 + 10^(x - logKi_1 - log10(1 + H1/H2_1))) + (A1 - A2)*(1 - fraction)/(1 + 10^(x - logKi_2 - log10(1 + H1/H2_2)))` | `A1`, `A2`, `logKi_1`, `logKi_2`, `fraction`, `H1`, `H2_1`, `H2_2` | `Ki_1 = 10^(logKi_1)`, `Ki_2 = 10^(logKi_2)`, `EC50_1 = 10^(logKi_1)*(1+H1/H2_1)`, `EC50_2 = 10^(logKi_2)*(1+H1/H2_2)` |  |
+| TwoSiteTotal | `Bg + NS*x + Bmax1*x/(K1 + x) + Bmax2*x/(K2 + x)` | `Bg`, `NS`, `Bmax1`, `Bmax2`, `K1` (> 0), `K2` (> 0) | `AffinityRatio = K2/K1`, `PercentHighAffinity = 100*Bmax1/(Bmax1+Bmax2)` |  |
+
+### Enzyme Kinetics 2 (55)
+
+| Function | Formula (y =) | Parameters | Derived | Notes |
+|---|---|---|---|---|
+| BellPlateau | `Vmaxlim*(alpha + 10^(pKb - x))/(1 + 10^(pKa + pKb - 2*x) + 10^(pKb - x) + 10^(x - pKc))` | `Vmaxlim` (> 0), `pKa` (> 0), `pKb` (> 0), `pKc` (> 0), `alpha` (> 0) |  | The sample curve shows the values of another function. |
+| BellShaped | `Vmaxlim/(1 + 10^(pKa - x) + 10^(x - pKb))` | `Vmaxlim` (> 0), `pKa` (> 0), `pKb` (> 0) |  |  |
+| Catalytic | `Vmax*x/((Km + x)*(1 + Ka/A))` | `Vmax` (> 0), `Km` (> 0), `Ka` (> 0), `A` |  | Corrected: the page has `Km/A` in the last bracket; `Ka/A` as in Catalytic2, which also gives the sample curve. |
+| Catalytic2 | `Vmax*S*x/((Km + S)*(Ka + x))` | `Vmax` (> 0), `Km` (> 0), `Ka` (> 0), `S` |  |  |
+| ChemDena | `li + ls*x + (ui - li + (us - ls)*x)/(1 + exp(-(m*x + g)/(1.98*298)))` | `ui`, `us`, `li`, `ls`, `m`, `g` |  | The page uses a temperature T that is not a parameter. The sample curve is drawn with 298. |
+| CompetitiveFull | `Vmax*x/(x + Km*(1 + I/Ki))` | `Vmax` (> 0), `Km` (> 0), `Ki` (> 0), `I` (> 0) |  |  |
+| CompetitiveFull2 | `Vmax*S/(S + Km*(1 + x/Ki))` | `Vmax` (> 0), `Km` (> 0), `Ki` (> 0), `S` (> 0) |  |  |
+| CompetitiveInhibition | `V0/(2*E)*(E - x - Kap + sqrt((E - x - Kap)^2 + 4*E*Kap)), V0 = Vmax*S/(Km + S), Kap = Ki*(S/Km + 1)` | `Vmax` (> 0), `Km` (> 0), `Ki` (> 0), `E` (> 0), `S` |  |  |
+| CompetitiveInhibition2 | `V0/(2*E)*(E - I - Kap + sqrt((E - I - Kap)^2 + 4*E*Kap)), V0 = Vmax*x/(Km + x), Kap = Ki*(x/Km + 1)` | `Vmax` (> 0), `Km` (> 0), `Ki` (> 0), `E` (> 0), `I` |  |  |
+| CompetitivePartial | `Vmax*x*(1 + I/(alpha*Ki))/(x*(1 + I/(alpha*Ki)) + Km*(1 + I/Ki))` | `Vmax` (> 0), `Km` (> 0), `Ki` (> 0), `I`, `alpha` (> 0) |  | The page leaves the bound of Ki empty; `Ki > 0` as in CompetitivePartial2. |
+| CompetitivePartial2 | `Vmax*S*(1 + x/(alpha*Ki))/(S*(1 + x/(alpha*Ki)) + Km*(1 + x/Ki))` | `Vmax` (> 0), `Km` (> 0), `Ki` (> 0), `S`, `alpha` (> 0) |  | The sample curve rises although the formula falls; the formula agrees with the literature. |
+| DoubleExp | `ymax1*exp(-k1*x) + ymax2*exp(-k2*x)` | `ymax1` (> 0), `k1` (> 0), `ymax2`, `k2` (> 0) |  |  |
+| DoubleExpOffset | `y0 + ymax1*exp(-k1*x) + ymax2*exp(-k2*x)` | `y0`, `ymax1`, `ymax2`, `k1` (> 0), `k2` (> 0) |  |  |
+| FirstOrder | `lmt*(1 - exp(-k*x))` | `lmt` (> 0), `k` (> 0) |  |  |
+| FirstOrderOffset | `lmt*(1 - exp(-k*x)) + offset` | `lmt` (> 0), `k` (> 0), `offset` (> 0) |  |  |
+| Isoenzyme | `Vmax1*x/(Km1 + x) + Vmax2*x/(Km2 + x)` | `Vmax1` (> 0), `Vmax2` (> 0), `Km1`, `Km2` |  |  |
+| Mixed | `Vmax*x/(Km*(1 + Kas/A) + x*(1 + Kac/A))` | `Vmax` (> 0), `Km` (> 0), `Kas` (> 0), `Kac` (> 0), `A` |  |  |
+| Mixed2 | `Vmax*S*x/(Km*(x + Kas) + S*(x + Kac))` | `Vmax` (> 0), `Km` (> 0), `Kas` (> 0), `Kac` (> 0), `S` |  |  |
+| MixedFull | `Vmax*x/(Km*(1 + I/Ki) + x*(1 + I/(alpha*Ki)))` | `Vmax` (> 0), `Km` (> 0), `Ki` (> 0), `I` (> 0), `alpha` (> 0) |  |  |
+| MixedFull2 | `Vmax*S/(Km*(1 + x/Ki) + S*(1 + x/(alpha*Ki)))` | `Vmax` (> 0), `Km` (> 0), `Ki` (> 0), `S` (> 0), `alpha` (> 0) |  |  |
+| MixedInhibition | `V0/(2*E)*(E - x - Kap + sqrt((E - x - Kap)^2 + 4*E*Kap)), V0 = Vmax*S/(Km + S), Kap = Ki*(S/Km + 1)/(1 + S/(alpha*Km))` | `Vmax` (> 0), `Km` (> 0), `Ki` (> 0), `alpha` (> 0), `E` (> 0), `S` |  | The page leaves out the line for y; MixedInhibition2 has it. |
+| MixedInhibition2 | `V0/(2*E)*(E - I - Kap + sqrt((E - I - Kap)^2 + 4*E*Kap)), V0 = Vmax*x/(Km + x), Kap = Ki*(x/Km + 1)/(1 + x/(alpha*Km))` | `Vmax` (> 0), `Km` (> 0), `Ki` (> 0), `alpha` (> 0), `E` (> 0), `I` |  |  |
+| MixedPartial | `Vmax*x*(1 + beta*I/Ki)/(x*(1 + I/(alpha*Ki)) + Km*(1 + I/Ki))` | `Vmax` (> 0), `Km` (> 0), `Ki` (> 0), `I`, `beta` (> 0), `alpha` (> 0) |  | As the page: `beta*I/Ki`. Textbooks have `beta*I/(alpha*Ki)`. |
+| MixedPartial2 | `Vmax*S*(1 + beta*x/Ki)/(S*(1 + x/(alpha*Ki)) + Km*(1 + x/Ki))` | `Vmax` (> 0), `Km` (> 0), `Ki` (> 0), `S`, `beta` (> 0), `alpha` (> 0) |  | As the page: `beta*x/Ki` (see MixedPartial). The sample curve rises although the formula falls. |
+| NoncompetitiveFull | `Vmax*x/((1 + I/Ki)*(Km + x))` | `Vmax` (> 0), `Ki` (> 0), `Km` (> 0), `I` |  |  |
+| NoncompetitiveFull2 | `Vmax*S/((1 + x/Ki)*(Km + S))` | `Vmax` (> 0), `Ki` (> 0), `Km` (> 0), `S` |  |  |
+| NoncompetitiveInhibition | `V0/(2*E)*(E - x - Ki + sqrt((E - x - Ki)^2 + 4*E*Ki)), V0 = Vmax*S/(Km + S)` | `Vmax` (> 0), `Km` (> 0), `Ki` (> 0), `E` (> 0), `S` |  |  |
+| NoncompetitiveInhibition2 | `V0/(2*E)*(E - I - Ki + sqrt((E - I - Ki)^2 + 4*E*Ki)), V0 = Vmax*x/(Km + x)` | `Vmax` (> 0), `Km` (> 0), `Ki` (> 0), `E` (> 0), `I` |  |  |
+| NoncompetitivePartial | `Vmax*x*(1 + beta*I/Ki)/((Km + x)*(1 + I/Ki))` | `Vmax` (> 0), `Km` (> 0), `Ki` (> 0), `I` (> 0), `beta` (> 0) |  | Corrected: the text divides by the bracket with beta. The picture of the formula of NoncompetitivePartial2, the sample curve and the literature multiply. |
+| NoncompetitivePartial2 | `Vmax*S*(1 + beta*x/Ki)/((Km + S)*(1 + x/Ki))` | `Vmax` (> 0), `Km` (> 0), `Ki` (> 0), `S` (> 0), `beta` (> 0) |  | Corrected as NoncompetitivePartial. |
+| Nonessencial | `Vmax*x*(1 + beta*A/(alpha*Ka))/(Km*(1 + A/Ka) + x*(1 + A/(alpha*Ka)))` | `Vmax` (> 0), `Km` (> 0), `Ka` (> 0), `alpha` (> 0), `beta` (> 0), `A` |  | Origin's spelling. The page's list of names has Ki; formula, script line and sample curve have Ka. |
+| Nonessencial2 | `Vmax*S*(1 + beta*x/(alpha*Ka))/(Km*(1 + x/Ka) + S*(1 + x/(alpha*Ka)))` | `Vmax` (> 0), `Km` (> 0), `Ka` (> 0), `alpha` (> 0), `beta` (> 0), `S` |  | The page's list of names has Ki and A; the formula has Ka and S. |
+| OrderedBiBiSequential | `Vmax*x*B/(Ka*Kb + Kb*x + x*B)` | `Vmax` (> 0), `B` (> 0), `Ka` (> 0), `Kb` (> 0) |  |  |
+| OrderedBiBiSequential2 | `Vmax*A*x/(Ka*Kb + Kb*A + A*x)` | `Vmax` (> 0), `A` (> 0), `Ka` (> 0), `Kb` (> 0) |  |  |
+| PingPongBiBiSequential | `Vmax*x*B/(Kb*x + Ka*B + x*B)` | `B` (> 0), `Kb` (> 0), `Ka` (> 0), `Vmax` (> 0) |  | The picture of the formula names Ka as Kx. |
+| PingPongBiBiSequential2 | `Vmax*x*A/(Kb*A + Ka*x + x*A)` | `A` (> 0), `Kb` (> 0), `Ka` (> 0), `Vmax` (> 0) |  |  |
+| PlateauShaped | `(Vmaxpla + Vmaxlim*10^(x - pKb))/(1 + 10^(pKa - x) + 10^(x - pKb))` | `Vmaxpla` (> 0), `Vmaxlim` (> 0), `pKa` (> 0), `pKb` (> 0) |  |  |
+| RandomBiBiSequential | `Vmax*x*B/(alpha*Ka*Kb + Kb*x + Ka*B + x*B)` | `Vmax` (> 0), `B` (> 0), `Ka`, `Kb`, `alpha` |  | As the text of the page, which gives the sample curve; the textbook form differs. |
+| RandomBiBiSequential2 | `Vmax*A*x/(alpha*Ka*Kb + Kb*A + Ka*x + A*x)` | `Vmax` (> 0), `A` (> 0), `Ka`, `Kb`, `alpha` |  | As RandomBiBiSequential. |
+| SingleExp | `ymax*exp(-k*x)` | `ymax` (> 0), `k` (> 0) |  |  |
+| SingleExpOffset | `y0 + ymax*exp(-k*x)` | `ymax` (> 0), `y0` (> 0), `k` (> 0) |  |  |
+| SinglepKaFalling | `Vmaxlim/(1 + 10^(x - pKa))` | `Vmaxlim` (> 0), `pKa` (> 0) |  |  |
+| SinglepKaOffset | `(Vlim1 + Vlim2*10^(x - pKa))/(1 + 10^(x - pKa))` | `Vlim1` (> 0), `Vlim2` (> 0), `pKa` (> 0) |  |  |
+| SinglepKaRising | `Vmaxlim/(1 + 10^(pKa - x))` | `Vmaxlim` (> 0), `pKa` (> 0) |  |  |
+| Specific | `Vmax*x/(Km + x + Km*Ka/A)` | `Vmax` (> 0), `Km` (> 0), `Ka` (> 0), `A` |  |  |
+| Specific2 | `Vmax*S*x/((Km + S)*x + Km*Ka)` | `Vmax` (> 0), `Km` (> 0), `Ka` (> 0), `S` |  |  |
+| SubstrateActivationOrdered | `Vmax*x^2/(alpha*Ks^2 + alpha*Ks*x + x^2)` | `Vmax` (> 0), `Ks` (> 0), `alpha` (> 0) |  |  |
+| SubstrateActivationRandom | `Vmax*x^2/(alpha*Ks^2 + (alpha + 1)*Ks*x + x^2)` | `Vmax` (> 0), `Ks` (> 0), `alpha` (> 0) |  |  |
+| ThermDena | `(ri + rs*x - li - ls*x)/(1 + exp(dG/(1.98*(x + 273)))) + li + ls*x, dG = dh*(Tm - x)/(Tm + 273) - dcp*(Tm - x) + (x + 273)*dcp*ln((Tm + 273)/(x + 273))` | `ri`, `rs`, `li`, `ls`, `Tm` (> 0), `dh` (> 0), `dcp` (> 0) |  | Corrected: the page has `exp(+dG/(R T))`, which falls with these parameters. The minus sign and R = 1.98 cal/(mol K) give the sample curve. x in degrees C. |
+| UncompetitiveFull | `Vmax*x/(Km + x*(1 + I/Ki))` | `Vmax` (> 0), `Km` (> 0), `Ki` (> 0), `I` |  |  |
+| UncompetitiveFull2 | `Vmax*S/(Km + S*(1 + x/Ki))` | `Vmax` (> 0), `Km` (> 0), `Ki` (> 0), `S` |  |  |
+| UncompetitiveInhibition | `V0/(2*E)*(E - x - Kap + sqrt((E - x - Kap)^2 + 4*E*Kap)), V0 = Vmax*S/(Km + S), Kap = Ki*(Km/S + 1)` | `Vmax` (> 0), `Km` (> 0), `Ki` (> 0), `E` (> 0), `S` |  |  |
+| UncompetitiveInhibition2 | `V0/(2*E)*(E - I - Kap + sqrt((E - I - Kap)^2 + 4*E*Kap)), V0 = Vmax*x/(Km + x), Kap = Ki*(Km/x + 1)` | `Vmax` (> 0), `Km` (> 0), `Ki` (> 0), `E` (> 0), `I` |  | Corrected: the page repeats the formula of UncompetitiveInhibition with an S that is not a parameter. x is the substrate, as the page says; the sample curve falls and is not reproduced. |
+| UncompetitivePartial | `Vmax*x*(1 + beta*I/Ki)/(Km + x*(1 + I/Ki))` | `Vmax` (> 0), `Km` (> 0), `Ki` (> 0), `I` (> 0), `beta` (> 0) |  |  |
+| UncompetitivePartial2 | `Vmax*S*(1 + beta*x/Ki)/(Km + S*(1 + x/Ki))` | `Vmax` (> 0), `Km` (> 0), `Ki` (> 0), `S` (> 0), `beta` (> 0) |  |  |
+
+### Enzyme Kinetics (1)
+
+| Function | Formula (y =) | Parameters | Derived | Notes |
+|---|---|---|---|---|
+| TightInhib | `V*(1 - (Et + Kap + x - sqrt((Et + Kap + x)^2 - 4*Et*x))/(2*Et)), Kap = Ki*(S/Km + 1)` | `V`, `Et`, `Ki`, `S`, `Km` |  |  |
+
+### Growth (3)
+
+| Function | Formula (y =) | Parameters | Derived | Notes |
+|---|---|---|---|---|
+| BetaGrowthDecay | `ym*((Te - x)/(Te - Tm) + 1)*(x/Te)^(Te/(Te - Tm))` | `ym`, `Te`, `Tm` (> 0) |  | The label on the sample curve misses a factor of 2 (a value of 0.53 is drawn, the formula gives 0.516); the formula is right. |
+| GompertzGrowth | `ym*(y0/ym)^exp(-k*x)` | `ym`, `y0` (> 0), `k` (> 0) | `Tau = 1.0/k` |  |
+| LogisticGrowth | `ym*y0/(y0 + (ym - y0)*exp(-k*x))` | `ym`, `y0`, `k` | `Tau = 1.0/k` |  |
+
+### Expo (3)
+
+| Function | Formula (y =) | Parameters | Derived | Notes |
+|---|---|---|---|---|
+| ExpDecayDelay1 | `x < TD ? y0 : Plateau + (y0 - Plateau)*exp(-(x - TD)/Tau)` | `TD`, `y0`, `Plateau`, `Tau` (> 0) | `k = 1.0/Tau`, `HalfLife = ln(2)*Tau`, `Span = y0-Plateau` |  |
+| LinearQuadDeath | `y0*(1 - exp(-(a*x + b*x^2)))` | `y0`, `a`, `b` | `r = a/b` |  |
+| LinearQuadSurv | `y0*exp(-(a*x + b*x^2))` | `y0`, `a`, `b` | `r = a/b` |  |
+
+### Exponential (7)
+
+| Function | Formula (y =) | Parameters | Derived | Notes |
+|---|---|---|---|---|
+| ExpAssoc1 | `Yb + A*(1 - exp(-(x - TD)/Tau))` | `TD`, `Yb`, `A`, `Tau` |  |  |
+| ExpAssoc2 | `Yb + A1*(1 - exp(-(x - TD1)/Tau1)) + (x < TD2 ? 0 : A2*(1 - exp(-(x - TD2)/Tau2)))` | `TD1`, `TD2`, `Yb`, `A1`, `A2`, `Tau1`, `Tau2` |  |  |
+| ExpAssocDelay1 | `x < TD ? Yb : Yb + A*(1 - exp(-(x - TD)/Tau))` | `TD`, `Yb`, `A`, `Tau` |  |  |
+| ExpAssocDelay2 | `x < TD1 ? Yb : (x < TD2 ? Yb + A1*(1 - exp(-(x - TD1)/Tau1)) : Yb + A1*(1 - exp(-(x - TD1)/Tau1)) + A2*(1 - exp(-(x - TD2)/Tau2)))` | `TD1`, `TD2`, `Yb`, `A1`, `A2`, `Tau1`, `Tau2` |  |  |
+| PIPlatt | `Pm*tanh(alpha*x/Pm)` | `Pm` (> 0), `alpha` (> 0) | `Ik = atanh(0.5)*Pm/alpha` |  |
+| PIPlatt2 | `Ps*(1 - exp(-alpha*x/Ps))*exp(-beta*x/Ps)` | `Ps` (> 0), `alpha` (> 0), `beta` (> 0) |  |  |
+| PIWebb | `Pm*(1 - exp(-alpha*x/Pm))` | `Pm` (> 0), `alpha` (> 0) | `Ik = ln(2)*Pm/alpha` |  |
+
+### Poly (2)
+
+| Function | Formula (y =) | Parameters | Derived | Notes |
+|---|---|---|---|---|
+| LineCross | `yc + k*(x - xc)` | `xc`, `yc`, `k` |  |  |
+| PWL2Hinge | `a + k1*(x - x0) + s*(k2 - k1)*ln(1 + exp((x - x0)/s))` | `a`, `k1`, `x0`, `k2`, `s` (> 0) |  |  |
+
+### Periodic (1)
+
+| Function | Formula (y =) | Parameters | Derived | Notes |
+|---|---|---|---|---|
+| Sinc | `x == 0 ? A : A*sin(2*pi*x/w)/(2*pi*x/w)` | `A` (> 0), `w` (> 0) | `Frequency = 1/w` |  |
+
+### Statistics (1)
+
+| Function | Formula (y =) | Parameters | Derived | Notes |
+|---|---|---|---|---|
+| NormalCDF | `y0 + A/2*erfc((xc - x)/(w*sqrt(2)))` | `y0`, `A` (> 0), `xc`, `w` (> 0) |  | Corrected: the integral of the page starts at -x instead of minus infinity. |

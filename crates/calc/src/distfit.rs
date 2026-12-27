@@ -139,6 +139,9 @@ pub struct DistFit {
     /// pseudo-inverse, see `gamma_log_errors`).
     /// NaN where the formula has no value (`2n - 3 <= 0`, a singular information matrix).
     pub limits: Vec<(f64, f64)>,
+    /// The standard error of each parameter (Origin's `SD of Estimate`), in the order of `params`: the ones in the
+    /// formulas of `limits`. NaN where the limits are.
+    pub se: Vec<f64>,
     /// Origin's plain `K-S test` row: the distance and its p-value (the known-parameter p, as Origin prints it:
     /// `normality::origin_kolmogorov_smirnov_p`, not the exact `ks_p`). Normal,
     /// lognormal and exponential against the fitted distribution; the gamma against the method-of-moments gamma
@@ -158,7 +161,8 @@ pub struct DistFit {
     /// Kolmogorov-Smirnov distance between the sample and the fitted distribution function.
     pub ks_d: f64,
     /// P-value of that distance for a distribution known in advance (as `scipy.stats.kstest` gives it);
-    /// parameters estimated from the same data make the true p-value smaller. Exact up to 1000 numbers
+    /// parameters estimated from the same data make the true p-value smaller. Not in Origin's report, which has the
+    /// p of `ks_plain`. Exact up to 1000 numbers
     /// (the matrix method); above that, and for a p-value below 1e-7 from 141 numbers on, the asymptotic
     /// series is used (see `normality::kolmogorov_cdf`).
     pub ks_p: f64,
@@ -536,10 +540,11 @@ pub fn fit(family: Family, data: &[f64]) -> Result<DistFit, FitError> {
     let d_mod = ks_modified_distance(family, &params, &x);
     let ks_modified = Some((d_mod, ks_modified_p(family, n, d_mod)));
     let ad_p = Some(ad_p(family, n, ad, params[0]));
-    let limits = confidence_limits(family, &params, &x);
+    let (se, limits) = confidence_limits(family, &params, &x).into_iter().unzip();
     Ok(DistFit {
         family,
         n,
+        se,
         params,
         ml_params,
         limits,
@@ -650,7 +655,7 @@ fn fit_without_spread(family: Family, x: &[f64]) -> Option<DistFit> {
         Family::Exponential => {
             let p = vec![first];
             let d = ks_distance_to(family, &p, x);
-            let limits = confidence_limits(family, &p, x);
+            let (_, limits) = confidence_limits(family, &p, x).into_iter().unzip::<_, _, Vec<_>, _>();
             let plain = (n >= 3).then(|| (d, origin_kolmogorov_smirnov_p(n, d)));
             let stat = ks_modified_distance(family, &p, x);
             let ad = a_squared(family, &p, x);
@@ -660,9 +665,15 @@ fn fit_without_spread(family: Family, x: &[f64]) -> Option<DistFit> {
         Family::Gamma => (vec![nan; 2], vec![(nan, nan); 2], zero_row, 1.0, -(n as f64)),
         Family::Weibull => (weibull(), vec![(nan, nan); 2], None, nan, nan),
     };
+    // The standard errors belong to the limits: 0 for limits that are the estimate itself.
+    let se = match family {
+        Family::Exponential => confidence_limits(family, &params, x).into_iter().map(|(se, _)| se).collect(),
+        _ => limits.iter().map(|(lo, hi)| if lo == hi { 0.0 } else { nan }).collect(),
+    };
     Some(DistFit {
         family,
         n,
+        se,
         ml_params: params.clone(),
         limits,
         ks_plain,
@@ -712,13 +723,14 @@ fn gamma_log_errors(k: f64, th: f64, n: f64) -> (f64, f64) {
     ((u / len).abs() * th / (k * (n * big).sqrt()), (v / len).abs() / (n * big).sqrt())
 }
 
-/// The 95 % limits of every parameter, in the order of `p`, measured against Origin (see [`DistFit::limits`]).
-fn confidence_limits(family: Family, p: &[f64], x: &[f64]) -> Vec<(f64, f64)> {
+/// The standard error and the 95 % limits of every parameter, in the order of `p` (the limits measured against Origin,
+/// see [`DistFit::limits`]).
+fn confidence_limits(family: Family, p: &[f64], x: &[f64]) -> Vec<(f64, (f64, f64))> {
     let n = x.len() as f64;
     // z of a two-sided 95 % interval: the normal quantile, 1.959963984540054 (Origin's limits fit this, not 1.96).
     let z = 1.959_963_984_540_054;
-    let nan = (f64::NAN, f64::NAN);
-    let on_log = |est: f64, se_log: f64| (est * (-z * se_log).exp(), est * (z * se_log).exp());
+    let nan = (f64::NAN, (f64::NAN, f64::NAN));
+    let on_log = |est: f64, se_log: f64| (est * se_log, (est * (-z * se_log).exp(), est * (z * se_log).exp()));
     match family {
         Family::Normal | Family::Lognormal => {
             // Wald limits from the observed information of (mu, sigma) at the reported estimates. For numbers with
@@ -735,7 +747,7 @@ fn confidence_limits(family: Family, p: &[f64], x: &[f64]) -> Vec<(f64, f64)> {
             let (se_m, se_log_s) =
                 if det > 0.0 { (s * (iss / det).sqrt(), (imm / det).sqrt()) } else { (s / n.sqrt(), 0.0) };
             let sigma = if 2.0 * n - 3.0 > 0.0 { on_log(s, se_log_s) } else { nan };
-            vec![(m - z * se_m, m + z * se_m), sigma]
+            vec![(se_m, (m - z * se_m, m + z * se_m)), sigma]
         }
         Family::Exponential => vec![on_log(p[0], 1.0 / n.sqrt())],
         Family::Gamma => {
@@ -788,7 +800,7 @@ pub fn standard_quantile(family: Family, shape: f64, p: f64) -> f64 {
 /// Quantile of the standard gamma distribution (scale 1). statrs' `inverse_cdf` cannot go below about 9e-10, so
 /// for a small shape and a small `p` the answer is found here by bisection on `ln x`, with the lower-tail
 /// series `p ~ x^a / Gamma(a + 1)` as the starting bracket.
-fn gamma_quantile(shape: f64, p: f64) -> f64 {
+pub(crate) fn gamma_quantile(shape: f64, p: f64) -> f64 {
     if shape >= GAMMA_NORMAL_SHAPE && p > 0.0 && p < 1.0 {
         // The inverse of what `gamma_cdf_sf` does there; the search below would take seconds.
         let root = std_normal().inverse_cdf(p) / (3.0 * shape.sqrt()) - 1.0 / (9.0 * shape);

@@ -8,6 +8,7 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
+argos-calc.workspace = true
 argos-core.workspace = true
 argos-fit.workspace = true
 argos-io.workspace = true
@@ -16,6 +17,9 @@ serde.workspace = true
 serde_json.workspace = true
 anyhow.workspace = true
 clap = { version = "4.6", features = ["derive"] }
+
+[dev-dependencies]
+argos-features.workspace = true
 
 [lints]
 workspace = true

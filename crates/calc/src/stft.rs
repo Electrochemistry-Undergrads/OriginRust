@@ -3,7 +3,7 @@
 //! overlapping windowed segments of a signal.
 
 use crate::fft::{FftWindow, fft_window};
-use rustfft::{FftPlanner, num_complex::Complex};
+use argos_fft::num_complex::Complex;
 
 /// What each spectrum value is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -84,7 +84,7 @@ pub fn stft(y: &[f64], o: &StftOptions) -> Result<StftResult, String> {
     let sum: f64 = win.iter().sum();
     let sum = if sum > 0.0 { sum } else { 1.0 };
     let step = w - o.overlap;
-    let fft = FftPlanner::<f64>::new().plan_fft_forward(nfft);
+    let fft = argos_fft::forward(nfft);
     let half = nfft / 2;
     let mut r = StftResult {
         frequency: (0..=half).map(|k| k as f64 / (nfft as f64 * o.interval)).collect(),

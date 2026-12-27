@@ -9173,6 +9173,8 @@ impl ArgosApp {
 
     /// Menu shortcuts and contextual worksheet cell-format keys.
     fn shortcuts(&mut self, ctx: &egui::Context, actions: &mut Vec<Action>) {
+        // Alt with the letter of a menu of the bar opens that menu; its text is not typed (T844).
+        menus::take_alt_menu_text(ctx, self.menu_context().kind);
         // A widget with the keyboard is a text field, except the grid itself (it takes the
         // keyboard when a cell is clicked so that Tab and the arrows stay with it).
         self.switcher_keys(ctx, actions);

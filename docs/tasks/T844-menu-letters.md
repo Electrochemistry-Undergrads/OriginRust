@@ -1,6 +1,6 @@
 # T844: Letters in open menus: the underlined letter runs the entry or opens the submenu
 
-**Status:** claimed 2026-12-27 (cloud session, `claude/sleepy-brown-d0b0im`).
+**Status:** done 2026-12-27, not measured (tests in `crates/app/src/app/ui_tests/menu_letters.rs`).
 
 Size: S
 

@@ -4,7 +4,9 @@
 //! four edges (Bottom, Top, Left, Right) on the others. The Top and Right pages control line and
 //! tick visibility. Layer Management sets the facing edge's other display choices.
 
+use super::custom_format;
 use crate::buttons::PushButton as _;
+use argos_core::format::FormatCode;
 use argos_core::graph::*;
 use argos_core::{Color, ColumnId};
 use argos_plot::ticks::ResolvedAxis;
@@ -528,20 +530,28 @@ fn tick_labels_tab(ui: &mut egui::Ui, axis: &mut Axis, vertical: bool, columns: 
                             TickFormat::Scientific(_) => 2,
                             TickFormat::ScientificAuto => 3,
                             // Set automatically for a date column; the menu shows it as Automatic.
-                            TickFormat::DateTime(_) => 0,
+                            TickFormat::DateTime(_) | TickFormat::Column(_) => 0,
+                            TickFormat::Custom(_) => 4,
                         };
                         let digits = match axis.tick_format {
                             TickFormat::Decimal(d) | TickFormat::Scientific(d) => d,
-                            TickFormat::Auto | TickFormat::ScientificAuto | TickFormat::DateTime(_) => 2,
+                            TickFormat::Auto
+                            | TickFormat::ScientificAuto
+                            | TickFormat::DateTime(_)
+                            | TickFormat::Column(_)
+                            | TickFormat::Custom(_) => 2,
                         };
                         let before = kind;
                         egui::ComboBox::from_id_salt(format!("{id}_fmt"))
-                            .selected_text(["Automatic", "Decimal", "Scientific", "Scientific (automatic)"][kind])
+                            .selected_text(
+                                ["Automatic", "Decimal", "Scientific", "Scientific (automatic)", "Custom"][kind],
+                            )
                             .show_ui(ui, |ui| {
                                 ui.selectable_value(&mut kind, 0, "Automatic");
                                 ui.selectable_value(&mut kind, 1, "Decimal");
                                 ui.selectable_value(&mut kind, 2, "Scientific");
                                 ui.selectable_value(&mut kind, 3, "Scientific (automatic)");
+                                ui.selectable_value(&mut kind, 4, "Custom");
                             });
                         let mut d = digits;
                         if matches!(kind, 1 | 2) {
@@ -552,11 +562,15 @@ fn tick_labels_tab(ui: &mut egui::Ui, axis: &mut Axis, vertical: bool, columns: 
                                 1 => TickFormat::Decimal(d),
                                 2 => TickFormat::Scientific(d),
                                 3 => TickFormat::ScientificAuto,
+                                4 => FormatCode::new("*3").map_or(TickFormat::Auto, TickFormat::Custom),
                                 _ => TickFormat::Auto,
                             };
                         }
                     });
                     ui.end_row();
+                    if let TickFormat::Custom(code) = axis.tick_format {
+                        custom_format::axis_rows(ui, id, code, &mut axis.tick_format);
+                    }
                     ui.label("Divide by Factor");
                     ui.add(DragValue::new(&mut axis.tick_label_divisor).speed(0.1).max_decimals(9)).on_hover_text(
                         "Labels show the value divided by this factor, for example 0.001 to show A as mA",

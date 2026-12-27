@@ -31,6 +31,7 @@ mod custom_color_palette_act;
 mod custom_color_palette_export;
 mod custom_color_palette_riff;
 mod custom_color_wells;
+mod custom_formats;
 mod data_range_row_statistics;
 mod data_range_statistics;
 mod descriptive_statistics;

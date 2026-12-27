@@ -57,6 +57,7 @@ mod graph_data_tools;
 mod graph_font_hsl;
 mod graph_font_rgb;
 mod graph_scale;
+mod graph_summary_arrangements;
 mod graph_zoom;
 mod grouped_indexed;
 mod hexbin;

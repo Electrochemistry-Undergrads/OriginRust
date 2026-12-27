@@ -3794,24 +3794,18 @@ impl AnalysisDialog {
                         .selected_text(st.summary.arrangement.label())
                         .show_ui(ui, |ui| {
                             for a in GraphArrangement::ALL {
-                                let enabled = a.implemented();
-                                let r = ui.add_enabled(
-                                    enabled,
-                                    egui::Button::selectable(st.summary.arrangement == a, a.label()),
-                                );
-                                if enabled && r.clicked() {
+                                let chosen = egui::Button::selectable(st.summary.arrangement == a, a.label());
+                                if ui.add(chosen).clicked() {
                                     st.summary.arrangement = a;
-                                }
-                                if !enabled {
-                                    r.on_disabled_hover_text("Not available yet; Argos makes Separate Graphs only.");
                                 }
                             }
                         });
                 });
                 ui.weak(
-                    "For each variable and group: Description Statistics, confidence intervals of the mean, median and \
-                     standard deviation, and the Anderson-Darling normality test, with a graph of a histogram and \
-                     normal curve, an interval plot and a normal probability plot.",
+                    "Separate Graphs: for each variable and group, Description Statistics, confidence intervals of the \
+                     mean, median and standard deviation, and the Anderson-Darling normality test, with a histogram and \
+                     normal curve, an interval plot and a normal probability plot. The other arrangements put the \
+                     groups into panel rows, each with a histogram, a box chart and the intervals, and a table below.",
                 );
             }
             AnalysisKind::Crosstab => self.stats.cross.ui(ui, &self.sheet_columns, &mut self.stats.alpha),

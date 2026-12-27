@@ -14,6 +14,7 @@ mod fill_sidelines;
 mod find_xy;
 mod fit_residuals;
 mod formula_format_defaults;
+mod graph_summary_arrangements;
 mod implicit_compare;
 mod independent_formulas_matrices;
 mod label_frames;

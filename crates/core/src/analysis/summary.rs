@@ -13,6 +13,9 @@ use super::statistics::{cell_left_out, num};
 use super::*;
 use crate::graph::{AxisSide, DataLabels, Font, LabelForm, LabelPosition, PlotKind, ScaleKind, TextLabel};
 
+mod arrange;
+use arrange::{Plot, Subset};
+
 /// The most groups one run takes; a near-unique grouping column (an ID) is refused.
 const MAX_GROUPS: usize = 1000;
 
@@ -23,8 +26,11 @@ pub enum GraphArrangement {
     /// One graph (histogram, interval plot, probability plot) per variable and group.
     #[default]
     SeparateGraphs,
+    /// One graph per variable, a panel row per group.
     PerVariable,
+    /// One graph per group, a panel row per variable.
     PerGroup,
+    /// One graph with a panel row per variable and group.
     AllInOne,
 }
 
@@ -44,11 +50,6 @@ impl GraphArrangement {
             GraphArrangement::PerGroup => "Per Group",
             GraphArrangement::AllInOne => "All in One",
         }
-    }
-
-    /// Whether this arrangement is made.
-    pub fn implemented(self) -> bool {
-        self == GraphArrangement::SeparateGraphs
     }
 
     /// A command-line word: `separate`, `per-variable`, `per-group` or `all-in-one`.
@@ -80,8 +81,14 @@ impl Default for GraphSummarySpec {
     }
 }
 
-/// One graph to build: positions in the result sheet's columns.
-pub(super) struct SummaryGraph {
+/// One graph to build: a variable-group graph of Separate Graphs, or a page of another arrangement.
+pub(super) enum SummaryGraph {
+    Separate(SeparateGraph),
+    Page(arrange::Page),
+}
+
+/// A variable-group graph of Separate Graphs: positions in the result sheet's columns.
+pub(super) struct SeparateGraph {
     pub title: String,
     /// Histogram: (bin centre, count) and the normal curve (x, y), all on the count axis.
     pub bars: (usize, usize),
@@ -182,12 +189,6 @@ pub(super) fn run(
     columns: &[ColumnId],
     rows: RowRange,
 ) -> Result<SummaryOutput, AnalysisError> {
-    if !spec.arrangement.implemented() {
-        return Err(AnalysisError::BadOption(format!(
-            "the graph arrangement \"{}\" is not available yet; use Separate Graphs",
-            spec.arrangement.label()
-        )));
-    }
     if !(spec.level > 0.0 && spec.level < 100.0) {
         return Err(AnalysisError::BadOption("the confidence level must lie between 0 and 100 percent".into()));
     }
@@ -207,6 +208,7 @@ pub(super) fn run(
         .iter()
         .map(|id| sheet.column(*id).ok_or(AnalysisError::NoSuchColumn(*id)))
         .collect::<Result<_, _>>()?;
+    let group_names: Vec<String> = group_cols.iter().map(|c| c.display_name().to_string()).collect();
 
     let mut table = ResultTable::new(&[
         "N",
@@ -247,8 +249,12 @@ pub(super) fn run(
     }
     let mut pending: Vec<Pending> = Vec::new();
     let mut notes = Vec::new();
+    // The variable-groups of the other arrangements, in the order of the table.
+    let mut subsets: Vec<Subset> = Vec::new();
+    // The plots of each subset's panel, when it has one (aligned with `subsets`).
+    let mut panels: Vec<Option<Vec<Plot>>> = Vec::new();
 
-    for &vid in columns {
+    for (var_index, &vid) in columns.iter().enumerate() {
         let c = sheet.column(vid).ok_or(AnalysisError::NoSuchColumn(vid))?;
         let y = sheet.values_of(c).ok_or_else(|| AnalysisError::NotNumeric(c.short_name.clone()))?;
         if y.is_empty() {
@@ -282,7 +288,8 @@ pub(super) fn run(
         }
         keys.sort_by(|a, b| compare_keys(&a.0, &b.0));
         for (key, values) in keys {
-            let group = key.iter().map(GroupKey::label).collect::<Vec<_>>().join(", ");
+            let parts: Vec<String> = key.iter().map(GroupKey::label).collect();
+            let group = parts.join(", ");
             let title = if group.is_empty() { var_label.clone() } else { format!("{var_label} {group}") };
             let s = calc::graph_summary(&values, level);
             if s.stats.n < 2 {
@@ -291,6 +298,28 @@ pub(super) fn run(
             }
             let st = &s.stats;
             let (ad, ad_p) = s.anderson_darling.map_or((f64::NAN, f64::NAN), |t| (t.statistic, t.p));
+            panels.push(None);
+            subsets.push(Subset {
+                var: var_index,
+                var_label: var_label.clone(),
+                title: title.clone(),
+                group_names: group_names.clone(),
+                group_values: parts,
+                row: [
+                    st.n as f64,
+                    st.mean,
+                    s.mean_ci.1,
+                    s.mean_ci.0,
+                    st.sd,
+                    s.sd_ci.1,
+                    s.sd_ci.0,
+                    st.min,
+                    st.median,
+                    st.max,
+                    ad,
+                    ad_p,
+                ],
+            });
             let units = c.units.clone();
             let mut row_units = vec![String::new(); 21];
             for i in [2, 3, 4, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18] {
@@ -374,7 +403,31 @@ pub(super) fn run(
                 continue;
             }
 
+            if spec.arrangement != GraphArrangement::SeparateGraphs {
+                // The subset is finite with a spread above zero here: its panel is made of the same histogram
+                // columns and the box and interval columns of `arrange::push_band`.
+                let cols = histogram_and_curve(vid, &c.short_name, &title, &units, &values, st)?;
+                let mut sorted: Vec<f64> = values.iter().copied().filter(|v| !v.is_nan()).collect();
+                sorted.sort_by(f64::total_cmp);
+                let band = arrange::BandInput {
+                    title: &title,
+                    units: &units,
+                    sorted: &sorted,
+                    mean: st.mean,
+                    median: st.median,
+                    q1: st.q1,
+                    q3: st.q3,
+                    mean_ci: s.mean_ci,
+                    median_ci: s.median_ci,
+                };
+                let plots = arrange::push_band(&mut plot_columns, cols, &band);
+                if let Some(last) = panels.last_mut() {
+                    *last = Some(plots);
+                }
+                continue;
+            }
             // The graph: the histogram and the probability plot are the existing tools run on this group.
+            let cols = histogram_and_curve(vid, &c.short_name, &title, &units, &values, st)?;
             let inp = Input {
                 id: vid,
                 short: c.short_name.clone(),
@@ -389,31 +442,11 @@ pub(super) fn run(
                 first: 0,
                 last: values.len() - 1,
             };
-            let hist = statistics::histogram(
-                &HistogramSpec { freq: FreqOptions::default(), graph: true },
-                std::slice::from_ref(&inp),
-            )?;
             let prob = dist::prob_plot(&ProbPlotSpec::default(), std::slice::from_ref(&inp))?;
             let base = plot_columns.len();
-            let centers: Vec<f64> = numbers(&hist.on_sheet[0]);
-            let ends: Vec<f64> = numbers(&hist.on_sheet[1]);
-            let width = if centers.len() >= 2 { centers[1] - centers[0] } else { ends[0] - centers[0] };
-            let (lo, hi) = (centers[0] - width / 2.0, ends[ends.len() - 1]);
-            let (mut cx, mut cy) = (Vec::new(), Vec::new());
-            for i in 0..=100 {
-                let x = lo + (hi - lo) * f64::from(i) / 100.0;
-                let z = (x - st.mean) / st.sd;
-                cx.push(x);
-                cy.push(st.n as f64 * width * (-0.5_f64 * z * z).exp() / (st.sd * (2.0 * std::f64::consts::PI).sqrt()));
-            }
-            let mut hist_cols = hist.on_sheet;
-            for col in &mut hist_cols {
-                col.comments = title.clone();
-            }
-            plot_columns.extend(hist_cols);
-            let at = base + 5;
-            plot_columns.push(value_column("Normal curve X", &title, &units, Designation::X, cx));
-            plot_columns.push(value_column("Normal curve count", &title, "", Designation::Y, cy));
+            // The histogram's columns, then the curve's X and Y: the last two of `cols`.
+            let at = base + cols.len() - 2;
+            plot_columns.extend(cols);
             plot_columns.push(value_column(
                 "Mean interval X",
                 &title,
@@ -457,6 +490,10 @@ pub(super) fn run(
             notes.push(format!("{title}: {} values, Anderson-Darling A2 = {}, p = {}.", st.n, num(ad), num(ad_p)));
         }
     }
+    let arranged = spec.arrangement != GraphArrangement::SeparateGraphs;
+    if arranged {
+        table = arrange::origin_table(&subsets);
+    }
     if v_var.is_empty() {
         return Err(AnalysisError::BadOption(
             "no variable or group has two numbers; the graphical summary needs at least two numbers".into(),
@@ -473,31 +510,82 @@ pub(super) fn run(
     ];
     let shift = on_sheet.len();
     on_sheet.extend(plot_columns);
-    let graphs = pending
-        .into_iter()
-        .map(|p| {
-            let mut prob = p.prob;
-            for pl in &mut prob.plots {
-                pl.x += shift;
-                pl.y += shift;
-            }
-            let up = |t: (usize, usize)| (t.0 + shift, t.1 + shift);
-            SummaryGraph {
-                title: p.title,
-                bars: up(p.bars),
-                curve: up(p.curve),
-                mean_ci: up(p.mean_ci),
-                median_ci: up(p.median_ci),
-                estimates: (p.estimates.0 + shift, p.estimates.1 + shift, p.estimates.2 + shift),
-                prob,
-                x_title: p.x_title,
-            }
-        })
-        .collect();
+    let separate = |p: Pending| -> SeparateGraph {
+        let mut prob = p.prob;
+        for pl in &mut prob.plots {
+            pl.x += shift;
+            pl.y += shift;
+        }
+        let up = |t: (usize, usize)| (t.0 + shift, t.1 + shift);
+        SeparateGraph {
+            title: p.title,
+            bars: up(p.bars),
+            curve: up(p.curve),
+            mean_ci: up(p.mean_ci),
+            median_ci: up(p.median_ci),
+            estimates: (p.estimates.0 + shift, p.estimates.1 + shift, p.estimates.2 + shift),
+            prob,
+            x_title: p.x_title,
+        }
+    };
+    let graphs: Vec<SummaryGraph> = if arranged {
+        let mut pages = arrange::pages(spec.arrangement, &subsets, &panels, &level_pct, &mut notes);
+        for page in &mut pages {
+            page.shift(shift);
+        }
+        pages.into_iter().map(SummaryGraph::Page).collect()
+    } else {
+        pending.into_iter().map(|p| SummaryGraph::Separate(separate(p))).collect()
+    };
     notes.push(format!(
         "Confidence intervals at {level_pct}%: mean from Student's t, median from order statistics (exact binomial, ends are sample values), standard deviation from chi-square."
     ));
     Ok(SummaryOutput { table, on_sheet, notes, graphs })
+}
+
+/// The histogram of one subset (the Frequency Counts tool with automatic bins, the bin centres first) and the
+/// normal curve on the count axis, as the last two columns: X over the bin range, count `N * width * pdf`.
+fn histogram_and_curve(
+    vid: ColumnId,
+    short: &str,
+    title: &str,
+    units: &str,
+    values: &[f64],
+    st: &argos_calc::stats::Stats,
+) -> Result<Vec<SheetColumn>, AnalysisError> {
+    let inp = Input {
+        id: vid,
+        short: short.to_string(),
+        label: title.to_string(),
+        name: title.to_string(),
+        units: units.to_string(),
+        x_name: "Row".into(),
+        x_short: "Row".into(),
+        x_units: String::new(),
+        x: (1..=values.len()).map(|i| i as f64).collect(),
+        y: Cow::Owned(values.to_vec()),
+        first: 0,
+        last: values.len() - 1,
+    };
+    let hist = statistics::histogram(&HistogramSpec { freq: FreqOptions::default(), graph: true }, std::slice::from_ref(&inp))?;
+    let centers: Vec<f64> = numbers(&hist.on_sheet[0]);
+    let ends: Vec<f64> = numbers(&hist.on_sheet[1]);
+    let width = if centers.len() >= 2 { centers[1] - centers[0] } else { ends[0] - centers[0] };
+    let (lo, hi) = (centers[0] - width / 2.0, ends[ends.len() - 1]);
+    let (mut cx, mut cy) = (Vec::new(), Vec::new());
+    for i in 0..=100 {
+        let x = lo + (hi - lo) * f64::from(i) / 100.0;
+        let z = (x - st.mean) / st.sd;
+        cx.push(x);
+        cy.push(st.n as f64 * width * (-0.5_f64 * z * z).exp() / (st.sd * (2.0 * std::f64::consts::PI).sqrt()));
+    }
+    let mut cols = hist.on_sheet;
+    for col in &mut cols {
+        col.comments = title.to_string();
+    }
+    cols.push(value_column("Normal curve X", title, units, Designation::X, cx));
+    cols.push(value_column("Normal curve count", title, "", Designation::Y, cy));
+    Ok(cols)
 }
 
 const BLUE: crate::color::Color = crate::color::Color::rgb(70, 120, 190);
@@ -507,6 +595,14 @@ impl Project {
     /// The graph of one variable-group: histogram with normal curve (top left), interval plot (bottom left) and
     /// normal probability plot (right), three layers with frames of their own (Argos's layout).
     pub(super) fn summary_graph(&mut self, ids: &[ColumnId], g: &SummaryGraph) -> WindowId {
+        match g {
+            SummaryGraph::Separate(g) => self.separate_graph(ids, g),
+            SummaryGraph::Page(page) => self.arrangement_graph(ids, page),
+        }
+    }
+
+    /// The graph of one variable-group of Separate Graphs.
+    fn separate_graph(&mut self, ids: &[ColumnId], g: &SeparateGraph) -> WindowId {
         use crate::graph::Frame;
         let graph = self.add_graph(crate::template::Template::Scatter);
         let small = |size: f64| Font::new("Arial", size);
@@ -723,7 +819,8 @@ mod tests {
         let (mut p, ids) = project();
         for a in [GraphArrangement::PerVariable, GraphArrangement::PerGroup, GraphArrangement::AllInOne] {
             let spec = GraphSummarySpec { arrangement: a, ..Default::default() };
-            assert!(matches!(run_summary(&mut p, &ids[..1], spec), Err(AnalysisError::BadOption(_))));
+            let r = run_summary(&mut p, &ids[..1], spec).unwrap();
+            assert!(r.new_graph.is_some(), "{a:?} makes a graph");
         }
         for level in [0.0, 100.0, f64::NAN] {
             let spec = GraphSummarySpec { level, ..Default::default() };

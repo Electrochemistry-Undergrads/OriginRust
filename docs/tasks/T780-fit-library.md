@@ -58,7 +58,8 @@ NoncompetitivePartial and NoncompetitivePartial2, NormalCDF, PearsonIV, ThermDen
   SquareWave and SquareWaveMod start from their edges on all rows (`crates/fit/src/library/square_wave.rs`).
 - Square waves: random waves of 60, 500, 5000 and 100 000 rows, short pulses (duty 0.5 to 2 %) and noise of 20 % of the height
   come within 1 % of the sum of squares of the true wave (`random_square_waves_reach_their_true_wave`). A first version
-  searched on 200 thinned rows and missed nearly all waves of 500 rows and more. ExpAssoc2 with a first step that is over
+  searched on 200 thinned rows and missed nearly all waves of 500 rows and more. One bad row, or a gap of 30 % in X:
+  `a_bad_row_or_a_gap_does_not_hide_a_square_wave`. ExpAssoc2 with a first step that is over
   within a few of 1000 rows: `a_fast_first_step_is_found_on_many_rows`.
 - The survey (`start_values::survey`, ignored): 3639 fits, 3527 reach the smallest sum of squares, 13
   are refused, 5 miss without a warning, 196 of 244 functions reach it with every change; its assertion passes. Changes that cannot be followed (a true pKa or level below its
@@ -87,13 +88,18 @@ NoncompetitivePartial and NoncompetitivePartial2, NormalCDF, PearsonIV, ThermDen
   that trade off on one curve; 2 need a constant (ChemDena, ThermDena); ExpGrow3Dec2 is the last. Their Vmax and Km start at 1.
   A guess needs the typed value passed into the starting values (`init_for` takes only the data), and then held-value cases
   as in `library_fits.rs`.
-- Square waves: the first split into two levels is at (min + max) / 2, so one far outlier takes the place of the high or the low
-  level and the wave is not found. Pulses narrower than the distance between two rows, some of which no row shows, are
-  missed in about one of five random waves. With 20 % noise and many periods (100 to 400 on 5000 rows) about half of the starts
-  are 1 to 11 % above the true wave.
+- Square waves, starts that are more than 1 % above the true wave (random waves). The only message in these cases is the general
+  one that the covariance matrix is singular, which every square wave gives; a miss shows in R-Square and in the curve.
+  - Pulses 0.3 to 1 row wide, some of which no row shows: 19 of 40 (500 rows, 5 to 20 periods).
+  - One row far off, or on the wrong level (500 rows, 3 to 20 periods, 0.5 % noise): 0 to 3 of 40, because one edge is a row
+    off; 6 of 40 with a duty of 2 to 5 %. The rest of the wave is right. A row more than about ten times the height off is a
+    pulse of its own for SquareWaveMod: that is the smallest sum of squares.
+  - 20 % noise and many periods (100 to 400 on 5000 rows): about half of the starts are 1 to 11 % above.
 - ExpAssoc2 with a first step of 0.1 to 0.7 % of the X range on 1000 rows: 52 of 150 random curves still end more than 1 %
   above the fit from the true values (114 before the last change). Such data need a search that looks closely at the
   first rows.
+- ExpAssocDelay2: 11 of 60 random curves of 500 rows end more than 1 % above the best fit. The second look at more rows, which
+  helps ExpAssoc2, did not change this.
 - BellShaped, SinglepKaFalling, SinglepKaRising and SinglepKaOffset with the true pKa below its bound 0: the fit stops
   12 %, 10 %, 2 % and 21 % above the best value within the bounds. It warns. This is the fit with bounds, not the start.
 - ExpGrow3Dec2: six time constants on one curve. Its decay part could start from the two-decay guess; the growth part is

@@ -30,7 +30,7 @@ pub struct State {
     /// Mask: Tab limits the tool to the active plot (Origin's default is all plots of the layer).
     pub active_plot_only: bool,
     /// Mask: U switches the tool to unmasking (Origin has this only on the Tools toolbar's mask
-    /// flyout; Argos has no such button).
+    /// flyout; Argos also has it as Unmask Range on the Mask toolbar, T843).
     pub unmask: bool,
     /// Mask: Space switches the rectangle to a freehand closed path.
     pub freehand: bool,

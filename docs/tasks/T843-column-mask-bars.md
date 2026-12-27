@@ -1,6 +1,6 @@
 # T843: Column and Mask toolbars, also masking on a graph
 
-**Status:** claimed 2026-12-27 (cloud session, `claude/sleepy-brown-d0b0im`).
+**Status:** done 2026-12-27, not measured.
 
 Size: M
 

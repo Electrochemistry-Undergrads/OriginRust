@@ -3,6 +3,7 @@
 //! current folder, environment variables) belongs in `tests/` itself, where Cargo makes it a program of its own.
 
 mod cross_sheet_formulas;
+mod cwt_outputs;
 mod data_on_top;
 mod fill_sidelines;
 mod label_frames;

@@ -474,6 +474,22 @@ pub struct WaveletDecompose {
 
 #[derive(Args, Debug)]
 #[group(skip)]
+pub struct WaveletMultiScale {
+    #[command(flatten)]
+    pub target: TargetArgs,
+    /// haar, db2..db10, b11, b13, b15, b22, b24, b26, b28, b31, b33, b35, b37.
+    #[arg(long, default_value = "haar")]
+    pub wavelet: String,
+    #[arg(long, value_enum, default_value_t = WaveletExtArg::Periodic)]
+    pub ext: WaveletExtArg,
+    /// Number of levels, 1 or more. A level above the limit of the signal is refused with the limit: periodic, how
+    /// often its length halves evenly; zero-padded, until one point is left. Missing values count as 0.
+    #[arg(long, default_value_t = 1)]
+    pub level: usize,
+}
+
+#[derive(Args, Debug)]
+#[group(skip)]
 pub struct WaveletReconstruct {
     #[command(flatten)]
     pub target: TargetArgs,

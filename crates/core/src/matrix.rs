@@ -229,6 +229,16 @@ impl MatrixSheet {
         Ok(())
     }
 
+    /// Makes an X or Y range with an end that is not finite the column or row numbers (1 to n).
+    pub(crate) fn mend_ranges(&mut self) {
+        if !(self.x_from.is_finite() && self.x_to.is_finite()) {
+            (self.x_from, self.x_to) = (1.0, self.cols as f64);
+        }
+        if !(self.y_from.is_finite() && self.y_to.is_finite()) {
+            (self.y_from, self.y_to) = (1.0, self.rows as f64);
+        }
+    }
+
     /// The X coordinate of 0-based column `col`.
     pub fn x_at(&self, col: usize) -> f64 {
         spaced(self.x_from, self.x_to, col, self.cols)
@@ -253,7 +263,8 @@ impl MatrixSheet {
 
     /// Changes the number of columns and rows (Origin's `mdim`). The X and Y ranges stay as they
     /// are, so the spacing changes; cells that exist before and after keep their values and new
-    /// cells are missing. `ranges` sets the ranges too (`x_from, x_to, y_from, y_to`).
+    /// cells are missing. `ranges` sets the ranges too (`x_from, x_to, y_from, y_to`); one that is not finite is
+    /// refused, as the project file cannot hold it.
     pub fn set_dimensions(
         &mut self,
         rows: usize,
@@ -264,6 +275,9 @@ impl MatrixSheet {
             return Err(MatrixError::Invalid("a matrix needs at least one column and one row".into()));
         }
         check_size(rows, cols)?;
+        if ranges.is_some_and(|(x1, x2, y1, y2)| ![x1, x2, y1, y2].iter().all(|v| v.is_finite())) {
+            return Err(MatrixError::Invalid("the X and Y ranges must be finite numbers".into()));
+        }
         let mut out = vec![f64::NAN; rows * cols];
         for r in 0..rows.min(self.rows) {
             for c in 0..cols.min(self.cols) {

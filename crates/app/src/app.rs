@@ -8638,6 +8638,8 @@ impl ArgosApp {
             M::Expand => Some(Form::Expand { cols: 2, rows: 2 }),
             M::Shrink => Some(Form::Shrink { cols: 2, rows: 2 }),
             M::SpecialFilter => Some(Form::special_filter()),
+            M::Dwt2 => Some(Form::Wavelet2d { wavelet: argos_core::analysis::Wavelet::Haar, inverse: false }),
+            M::Idwt2 => Some(Form::Wavelet2d { wavelet: argos_core::analysis::Wavelet::Haar, inverse: true }),
             M::Replace => Some(Form::replace()),
             M::Interpolate => Some(Form::interpolate()),
             M::ExportAscii => Some(Form::export_ascii()),
@@ -9794,9 +9796,14 @@ impl ArgosApp {
                 Outcome::Open => {}
                 Outcome::Closed => self.matrix_dialog = None,
                 Outcome::Done => {
-                    let message = self.matrix_dialog.take().and_then(|d| d.message);
+                    let made = d.makes_window();
+                    let message = d.message.take();
+                    self.matrix_dialog = None;
                     if let Some(m) = message {
                         self.say(m);
+                    }
+                    if let Some(new) = made.then(|| self.doc.project().matrix_books().last().map(|b| b.id)).flatten() {
+                        self.focus(new);
                     }
                 }
             }

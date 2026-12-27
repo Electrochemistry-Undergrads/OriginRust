@@ -3,6 +3,7 @@
 //! as one undo step. The window stays open with the problem shown when the operation is refused.
 
 use crate::buttons::PushButton as _;
+use argos_core::analysis::Wavelet;
 use argos_core::matrix::{FlipDirection, Rotation};
 use argos_core::matrix_filter::{FilterPadding, SpecialFilter};
 use argos_core::matrix_image::{ImageOp, MathOp};
@@ -143,6 +144,8 @@ pub enum Form {
     /// Analysis > Mathematics > Special Filter (T755), into a new matrix book or, with `in_place`, over
     /// the sheet itself.
     SpecialFilter { filter: SpecialFilter, padding: FilterPadding, in_place: bool },
+    /// Analysis > Signal Processing > Wavelet > 2D Decompose (`inverse` false) or 2D Reconstruction (T803, 19.9).
+    Wavelet2d { wavelet: Wavelet, inverse: bool },
     /// Edit > Replace (T835). The values are as typed: `--` is a missing value.
     Replace {
         condition: ReplaceCondition,
@@ -270,6 +273,8 @@ impl Form {
             Form::Shrink { .. } => "Shrink Matrix",
             Form::Profile { .. } => "Profile",
             Form::SpecialFilter { .. } => "Special Filter",
+            Form::Wavelet2d { inverse: false, .. } => "2D Wavelet Decomposition",
+            Form::Wavelet2d { inverse: true, .. } => "2D Wavelet Reconstruction",
             Form::Replace { .. } => "Replace",
             Form::Interpolate { .. } => "2D Interpolate/Extrapolate",
             Form::ExportAscii { .. } => "Export Matrix as ASCII",
@@ -304,6 +309,7 @@ impl Form {
                 MatrixOp::SpecialFilter { filter: *filter, padding: *padding }
             }
             Form::Image(_) => unreachable!("an Image form runs through apply_image"),
+            Form::Wavelet2d { .. } => unreachable!("a 2D wavelet form runs through matrix_dwt2 or matrix_idwt2"),
             Form::Profile { .. } => unreachable!("a profile runs through matrix_profile"),
             Form::Replace { .. } | Form::Interpolate { .. } | Form::ExportAscii { .. } => {
                 unreachable!("this form runs through run")
@@ -325,6 +331,16 @@ impl Form {
                 None => Err("there is no other matrix book to subtract".to_string()),
             },
             Form::Image(f) => done(apply_image(doc, book, sheet, &f.op())),
+            Form::Wavelet2d { wavelet, inverse: false } => done(
+                doc.edit("2D Decompose", |p| p.matrix_dwt2(book, sheet, *wavelet))
+                    .map(|_| ())
+                    .map_err(|e| e.to_string()),
+            ),
+            Form::Wavelet2d { wavelet, inverse: true } => done(
+                doc.edit("2D Reconstruction", |p| p.matrix_idwt2(book, *wavelet))
+                    .map(|_| ())
+                    .map_err(|e| e.to_string()),
+            ),
             Form::SpecialFilter { filter, padding, in_place: false } => done(
                 doc.edit("Special Filter", |p| p.matrix_special_filter(book, sheet, *filter, *padding))
                     .map(|_| ())
@@ -406,6 +422,11 @@ pub fn apply(doc: &mut Document, book: WindowId, sheet: usize, op: &MatrixOp) ->
 }
 
 impl MatrixOpDialog {
+    /// Whether OK makes a new matrix window (2D Decompose and 2D Reconstruction, T803), which then becomes the active one.
+    pub fn makes_window(&self) -> bool {
+        matches!(self.form, Form::Wavelet2d { .. })
+    }
+
     /// The window for `form` on the active sheet of `book`, filled from that sheet. `None` when
     /// `book` is not a matrix book.
     pub fn new(doc: &Document, book: WindowId, form: Form) -> Option<Self> {
@@ -605,6 +626,21 @@ impl MatrixOpDialog {
                             ui.radio_value(in_place, false, "New matrix book");
                             ui.radio_value(in_place, true, "Input matrix");
                         });
+                        ui.end_row();
+                    }
+                    Form::Wavelet2d { wavelet, .. } => {
+                        ui.label("Wavelet Type");
+                        egui::ComboBox::from_id_salt("wavelet2d_type").selected_text(wavelet.name()).show_ui(
+                            ui,
+                            |ui| {
+                                for w in Wavelet::all() {
+                                    ui.selectable_value(wavelet, w, w.name());
+                                }
+                            },
+                        );
+                        ui.end_row();
+                        ui.label("Extension");
+                        ui.label("Periodic (one level)");
                         ui.end_row();
                     }
                     Form::Expand { cols, rows } | Form::Shrink { cols, rows } => {

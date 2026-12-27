@@ -728,3 +728,67 @@ fn an_extension_less_xlsx_export_reports_the_file_that_was_written() {
     }
     assert!(!d.root.join("head").exists() && !d.root.join("att").exists());
 }
+
+/// Concatenate Fit (T836) through the MCP fit tool: one outcome for several columns, and the refusals.
+#[test]
+fn the_fit_tool_fits_the_columns_as_one_when_concatenate_is_true() {
+    let d = Dirs::new("concat");
+    let rows: String = (0..10)
+        .map(|i| {
+            let x = f64::from(i);
+            format!("{x},{},{}\n", 2.0 * x + 1.0 + 0.1 * f64::from(i % 3), 2.0 * x + 3.0 - 0.1 * f64::from(i % 4))
+        })
+        .collect();
+    std::fs::write(d.root.join("two.csv"), format!("x,y,z\n{rows}")).unwrap();
+    let mut s = Server::new(d.roots());
+    ok(&headless(&mut s, "import_files", json!({"files": ["two.csv"]})));
+    let r = ok(&headless(&mut s, "fit", json!({"model": "linear", "y": ["B", "C"], "concatenate": true})));
+    let outcomes = r["outcomes"].as_array().unwrap();
+    assert_eq!(outcomes.len(), 1, "one fit of both columns: {r}");
+    let names: Vec<&str> =
+        outcomes[0]["parameters"].as_array().unwrap().iter().map(|p| p["name"].as_str().unwrap()).collect();
+    assert_eq!(names, ["Intercept", "Slope"]);
+    assert_eq!(outcomes[0]["statistics"]["n"], json!(20), "both columns' points: {r}");
+    // Refused: global, with a message (the MCP side can bypass the command line's own checks).
+    let e = refused(&headless(
+        &mut s,
+        "fit",
+        json!({"model": "linear", "y": ["B", "C"], "concatenate": true, "global": {}}),
+    ));
+    assert!(e.contains("does not work with global"), "{e}");
+}
+
+/// Concatenate Fit (T836) through MCP: `plot` shows every joined column; `concatenate` with `options` is still one
+/// fit; `compare_with` with `concatenate` is refused.
+#[test]
+fn the_fit_tool_plots_every_joined_column_and_takes_options_with_concatenate() {
+    let d = Dirs::new("concat-plot");
+    let rows: String = (0..10)
+        .map(|i| {
+            let x = f64::from(i);
+            format!("{x},{},{}\n", 2.0 * x + 1.0 + 0.1 * f64::from(i % 3), 2.0 * x + 3.0 - 0.1 * f64::from(i % 4))
+        })
+        .collect();
+    std::fs::write(d.root.join("joined.csv"), format!("x,y1,y2\n{rows}")).unwrap();
+    let mut s = Server::new(d.roots());
+    ok(&headless(&mut s, "import_files", json!({"files": ["joined.csv"]})));
+    ok(&headless(
+        &mut s,
+        "fit",
+        json!({"model": "linear", "y": ["B", "C"], "concatenate": true, "plot": "joined.svg"}),
+    ));
+    let svg = std::fs::read_to_string(d.root.join("joined.svg")).unwrap();
+    assert!(svg.contains("y2"), "the joined graph shows the second column too");
+    let r = ok(&headless(
+        &mut s,
+        "fit",
+        json!({"model": "linear", "y": ["B", "C"], "concatenate": true, "options": {"confidence": 0.9}}),
+    ));
+    assert_eq!(r["outcomes"].as_array().unwrap().len(), 1, "options and concatenate together: one fit: {r}");
+    let e = refused(&headless(
+        &mut s,
+        "fit",
+        json!({"model": "linear", "y": ["B", "C"], "concatenate": true, "compare_with": "poly:2"}),
+    ));
+    assert!(e.contains("does not work with compare"), "{e}");
+}

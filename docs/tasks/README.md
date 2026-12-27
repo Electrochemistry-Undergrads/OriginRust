@@ -439,7 +439,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T833](T833-grouping-letters.md) | Grouping Letters Table of the one-way and two-way ANOVA | M | done 2026-12-26 (statistics 2.5), Argos's own rule, not measured; left: repeated measures and three-way ANOVA, Means Plot |
 | [T834](T834-formula-densities.md) | Formula functions kernelwidth, ksdensity and ks2density; gamfit and wblfit in Before Formula Scripts | M | claimed 2026-12-26 (cloud session, `claude/sleepy-brown-d0b0im`) |
 | [T835](T835-matrix-tools.md) | Matrix tools: 2D Volume Integrate, Replace, 2D Interpolate/Extrapolate, export as ASCII | M | claimed 2026-12-26 (cloud session, `claude/sleepy-brown-d0b0im`) |
-| [T836](T836-concatenate-fit.md) | Multi-Data Fit Mode "Concatenate Fit" in Fit Linear, Polynomial Fit and NLFit | M | claimed 2026-12-26 (cloud session, `claude/sleepy-brown-d0b0im`) |
+| [T836](T836-concatenate-fit.md) | Multi-Data Fit Mode "Concatenate Fit" in Fit Linear, Polynomial Fit and NLFit | M | done 2026-12-27, not measured (joined fit follows OriginLab's help; report layout not measured) |
 | [T837](T837-pie-geometry.md) | Pie charts: starting azimuth, direction, view angle, thickness and exploded slices | M | claimed 2026-12-26 (cloud session, `claude/sleepy-brown-d0b0im`) |
 | [T838](T838-distfit-discrete.md) | Distribution Fit: Binomial and Poisson, Descriptive Statistics and Quantiles tables | M | claimed 2026-12-26 (cloud session, `claude/sleepy-brown-d0b0im`) |
 | [T839](T839-colstats-groups-extremes.md) | Statistics on Columns: Group, Combined, Extreme Values and the quantile rule; Statistics on Rows: limits and percentiles | M | claimed 2026-12-26 (cloud session, `claude/sleepy-brown-d0b0im`) |

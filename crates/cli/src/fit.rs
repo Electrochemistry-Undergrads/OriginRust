@@ -201,7 +201,8 @@ pub fn fit(a: FitArgs) -> Result<()> {
         && let Some(path) = &a.plot
     {
         crate::commands::require_positive("--dpi", Some(a.dpi))?;
-        let graph = argos_ops::fit::fit_graph(&mut project, &outcomes[0], columns[0])?;
+        let sources = argos_ops::fit::plot_sources(columns, outcomes.len());
+        let graph = argos_ops::fit::fit_graph_columns(&mut project, &outcomes[0], sources)?;
         if a.mark_ec50 {
             let m = project.mark_ec50(graph, &outcomes[0]).map_err(anyhow::Error::msg)?;
             println!(

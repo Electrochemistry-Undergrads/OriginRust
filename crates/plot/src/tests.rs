@@ -1677,6 +1677,26 @@ fn a_discrete_axis_over_dates_shows_the_time_of_its_values() {
     }
 }
 
+/// Zoomed in on one point of a discrete date axis, its label keeps the date: a time alone would not say which day.
+#[test]
+fn the_only_visible_value_of_a_discrete_date_axis_keeps_its_date() {
+    use argos_core::datetime::{DatePattern, date_value};
+    use argos_core::format::{FormatCode, NumberFormat};
+    let d = |y, m, day| date_value(y, m, day).unwrap();
+    let x = [d(2026, 11, 1) + 0.5, d(2026, 12, 21) + 0.5, d(2027, 2, 9) + 0.5];
+    let (mut p, g) = project(Template::Line, x.to_vec(), vec![vec![1.0, 2.0, 3.0]]);
+    let axis = &mut p.graph_mut(g).unwrap().layers[0].x_axis;
+    axis.scale = argos_core::graph::ScaleKind::Discrete;
+    (axis.min, axis.max) = (Some(d(2026, 12, 1)), Some(d(2027, 1, 10)));
+    let xid = p.graph(g).unwrap().layers[0].plots[0].x.unwrap();
+    for format in [NumberFormat::Date(DatePattern::Iso), NumberFormat::Custom(FormatCode::new("Dyyyy-MM-dd").unwrap())]
+    {
+        p.column_mut(xid).unwrap().format = format;
+        let all = texts(&doc(&svg_of(&p, g)));
+        assert!(all.iter().any(|t| t.starts_with("2026-12-21")), "{format:?}: {all:?}");
+    }
+}
+
 /// The tick labels of an X column in a custom date or time format are those of the built-in format of the same
 /// look, also where the ticks are closer than the format can show.
 #[test]

@@ -1,6 +1,6 @@
 # T810: Custom numeric formats
 
-**Status:** done 2026-12-26.
+**Status:** done 2026-12-27.
 **Size:** L.
 
 ## Goal

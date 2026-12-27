@@ -461,13 +461,14 @@ fn apply_discrete(axis: &Axis, r: &mut ResolvedAxis, values: Arc<[f64]>) {
 /// The step for the date labels of a discrete axis, whose ticks are the data themselves: the smallest gap, but no longer
 /// than the unit that every value is a whole number of. Points a minute apart from 07:12:30 need their seconds, and
 /// daily points at noon their time. Fractions of a second only count when the points are closer than one.
+/// A single value keeps the step of the axis: its time alone would not say which day it is.
 fn discrete_date_step(values: &[f64], step: f64) -> f64 {
     let step = values.windows(2).map(|p| p[1] - p[0]).fold(step, f64::min);
     // The difference of two day numbers is right to about 0.04 ms, so a minute can read as less than one.
     let ms = (step * 86_400_000.0).round() / 86_400_000.0;
     let step = if (ms - step).abs() < 1e-4 / 86_400.0 && ms > 0.0 { ms } else { step };
     let whole = |unit: f64| values.iter().all(|v| (v / unit - (v / unit).round()).abs() * unit < 1e-3 / 86_400.0);
-    if whole(1.0) {
+    if values.len() < 2 || whole(1.0) {
         return step;
     }
     let unit = [1.0 / 24.0, 1.0 / 1440.0].into_iter().find(|unit| whole(*unit)).unwrap_or(1.0 / 86_400.0);

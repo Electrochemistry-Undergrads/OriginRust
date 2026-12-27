@@ -7,7 +7,7 @@
 //! `docs/spec/statistics.md`, section 22.
 
 use crate::normality::{TestResult, anderson_darling};
-use crate::stats::{Stats, mean_confidence_limits, stats};
+use crate::stats::{Stats, mean_confidence_limits, mean_limits, stats};
 use statrs::distribution::{Binomial, ChiSquared, ContinuousCDF, DiscreteCDF};
 
 /// Everything the Graphical Summary reports for one sample.
@@ -76,21 +76,10 @@ fn sd_limits(n: usize, sd: f64, level: f64) -> (f64, f64) {
 /// formulas as [`mean_confidence_limits`] and [`sd_confidence_limits`]: `((mean lo, mean hi), (SD lo, SD hi))`.
 /// Used to check a printed report row. NaN where undefined.
 pub fn moment_limits(n: usize, mean: f64, sd: f64, level: f64) -> ((f64, f64), (f64, f64)) {
-    use statrs::distribution::{ContinuousCDF, StudentsT};
-    let undefined = ((f64::NAN, f64::NAN), (f64::NAN, f64::NAN));
-    if n < 2 || !(level > 0.0 && level < 1.0) || !sd.is_finite() || !mean.is_finite() {
-        return undefined;
+    if !mean.is_finite() {
+        return ((f64::NAN, f64::NAN), (f64::NAN, f64::NAN));
     }
-    let Ok(t) = StudentsT::new(0.0, 1.0, (n - 1) as f64) else { return undefined };
-    let half = t.inverse_cdf(1.0 - (1.0 - level) / 2.0) * (sd / (n as f64).sqrt());
-    ((mean - half, mean + half), sd_limits(n, sd, level))
-}
-
-/// The p-value of a published Anderson-Darling statistic A-squared for a sample of `n` numbers (the adjusted
-/// statistic `A2 (1 + 0.75/n + 2.25/n^2)` through the formulas of D'Agostino and Stephens, as [`anderson_darling`]).
-pub fn anderson_darling_p(a2: f64, n: usize) -> f64 {
-    let nf = n as f64;
-    crate::normality::ad_normal_p(a2 * (1.0 + 0.75 / nf + 2.25 / (nf * nf)))
+    (mean_limits(n, mean, sd, level), sd_limits(n, sd, level))
 }
 
 /// Summary of one sample (NaN entries count as missing) at confidence `level` (0.95 for 95 %).

@@ -3804,8 +3804,9 @@ impl AnalysisDialog {
                 ui.weak(
                     "Separate Graphs: for each variable and group, Description Statistics, confidence intervals of the \
                      mean, median and standard deviation, and the Anderson-Darling normality test, with a histogram and \
-                     normal curve, an interval plot and a normal probability plot. The other arrangements put the \
-                     groups into panel rows, each with a histogram, a box chart and the intervals, and a table below.",
+                     normal curve, an interval plot and a normal probability plot. The other arrangements draw the \
+                     groups as panel rows on one page, each with a histogram, a box chart and the intervals, and a \
+                     table below; a page holds 40 rows, more continue on further pages.",
                 );
             }
             AnalysisKind::Crosstab => self.stats.cross.ui(ui, &self.sheet_columns, &mut self.stats.alpha),

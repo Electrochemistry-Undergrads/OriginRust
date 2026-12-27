@@ -3,7 +3,8 @@
 //! A-squared to the printed digits. The expected digits are printed in the page; the interval formulas were
 //! checked with scipy (`scipy.stats.t.ppf`, `scipy.stats.chi2.ppf`) for the same numbers.
 
-use argos_calc::graph_summary::{anderson_darling_p, moment_limits};
+use argos_calc::graph_summary::moment_limits;
+use argos_calc::normality::anderson_darling_p;
 
 /// One printed row: N, Mean, Mean UCI, Mean LCI, SD, SD UCI, SD LCI, A-squared, P (as printed).
 struct Row {
@@ -82,4 +83,17 @@ fn the_moment_intervals_are_the_t_and_chi_square_intervals() {
     assert!(a.is_nan() && b.is_nan() && c.is_nan() && d.is_nan());
     let ((a, _), _) = moment_limits(10, 10.0, 1.0, 1.0);
     assert!(a.is_nan());
+}
+
+#[test]
+fn published_a_squared_values_give_their_printed_p_values() {
+    // Two more printed A-squared values (the reviewer's check of the formula away from the Luxury rows): a statistic
+    // of 4.4872 for 114 numbers prints P = 3.35764E-11, and 6.7941 for 226 numbers about 1.085E-16. The statistic is
+    // printed to four decimals, and P falls by about 5.7 times the adjusted statistic's relative change: a rounding of
+    // 0.00005 in A-squared moves P by about 3e-4 relative. So the first is compared to that, the second ("about")
+    // to 1e-3.
+    let p = anderson_darling_p(4.4872, 114);
+    assert!((p - 3.35764e-11).abs() <= 3e-4 * 3.35764e-11, "P {p:e} against 3.35764E-11");
+    let p = anderson_darling_p(6.7941, 226);
+    assert!((p - 1.085e-16).abs() <= 1e-3 * 1.085e-16, "P {p:e} against about 1.085E-16");
 }

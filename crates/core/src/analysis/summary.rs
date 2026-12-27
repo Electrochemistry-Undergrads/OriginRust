@@ -19,8 +19,24 @@ use arrange::{Plot, Subset};
 /// The most groups one run takes; a near-unique grouping column (an ID) is refused.
 const MAX_GROUPS: usize = 1000;
 
-/// Origin's "Graph Arrangement". Only [`GraphArrangement::SeparateGraphs`] is made so far; the other three are
-/// refused with a message.
+/// The normal curve of one subset's panel: its variable, the histogram's bin range and width, the numbers that
+/// make the curve, and the positions of the curve's X and Y columns on the result sheet.
+struct CurveSpan {
+    var: usize,
+    lo: f64,
+    hi: f64,
+    width: f64,
+    n: f64,
+    mean: f64,
+    sd: f64,
+    title: String,
+    units: String,
+    x: usize,
+    y: usize,
+}
+
+/// Origin's "Graph Arrangement": how the graphs of a summary are made. Each arrangement other than
+/// [`GraphArrangement::SeparateGraphs`] draws a panel row per variable-group on a page, with the table under it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum GraphArrangement {
     /// One graph (histogram, interval plot, probability plot) per variable and group.
@@ -253,6 +269,8 @@ pub(super) fn run(
     let mut subsets: Vec<Subset> = Vec::new();
     // The plots of each subset's panel, when it has one (aligned with `subsets`).
     let mut panels: Vec<Option<Vec<Plot>>> = Vec::new();
+    // The normal curve of each subset's panel (aligned with `subsets`), made again once every subset is known.
+    let mut curves: Vec<Option<CurveSpan>> = Vec::new();
 
     for (var_index, &vid) in columns.iter().enumerate() {
         let c = sheet.column(vid).ok_or(AnalysisError::NoSuchColumn(vid))?;
@@ -299,9 +317,11 @@ pub(super) fn run(
             let st = &s.stats;
             let (ad, ad_p) = s.anderson_darling.map_or((f64::NAN, f64::NAN), |t| (t.statistic, t.p));
             panels.push(None);
+            curves.push(None);
             subsets.push(Subset {
                 var: var_index,
                 var_label: var_label.clone(),
+                units: c.units.clone(),
                 title: title.clone(),
                 group_names: group_names.clone(),
                 group_values: parts,
@@ -394,19 +414,21 @@ pub(super) fn run(
             }
             if !(st.sd.is_finite() && st.mean.is_finite() && st.variance.is_finite()) {
                 notes.push(format!(
-                    "{title}: the mean or spread is too large to compute (not finite), no graph was made."
+                    "{title}: the mean or spread is too large to compute (not finite), so its panels are not drawn; its row is in the table."
                 ));
                 continue;
             }
             if st.sd <= 0.0 {
-                notes.push(format!("{title}: all numbers are equal, no graph was made."));
+                notes.push(format!(
+                    "{title}: all numbers are equal, so its panels are not drawn; its row is in the table."
+                ));
                 continue;
             }
 
             if spec.arrangement != GraphArrangement::SeparateGraphs {
                 // The subset is finite with a spread above zero here: its panel is made of the same histogram
                 // columns and the box and interval columns of `arrange::push_band`.
-                let cols = histogram_and_curve(vid, &c.short_name, &title, &units, &values, st)?;
+                let (cols, (lo, hi, width)) = histogram_and_curve(vid, &c.short_name, &title, &units, &values, st)?;
                 let mut sorted: Vec<f64> = values.iter().copied().filter(|v| !v.is_nan()).collect();
                 sorted.sort_by(f64::total_cmp);
                 let band = arrange::BandInput {
@@ -421,13 +443,28 @@ pub(super) fn run(
                     median_ci: s.median_ci,
                 };
                 let plots = arrange::push_band(&mut plot_columns, cols, &band);
+                if let Some(curve) = plots.iter().find(|p| p.role == arrange::Role::Curve) {
+                    *curves.last_mut().expect("a subset was pushed") = Some(CurveSpan {
+                        var: var_index,
+                        lo,
+                        hi,
+                        width,
+                        n: st.n as f64,
+                        mean: st.mean,
+                        sd: st.sd,
+                        title: title.clone(),
+                        units: units.clone(),
+                        x: curve.x,
+                        y: curve.y,
+                    });
+                }
                 if let Some(last) = panels.last_mut() {
                     *last = Some(plots);
                 }
                 continue;
             }
             // The graph: the histogram and the probability plot are the existing tools run on this group.
-            let cols = histogram_and_curve(vid, &c.short_name, &title, &units, &values, st)?;
+            let (cols, _) = histogram_and_curve(vid, &c.short_name, &title, &units, &values, st)?;
             let inp = Input {
                 id: vid,
                 short: c.short_name.clone(),
@@ -490,6 +527,18 @@ pub(super) fn run(
             notes.push(format!("{title}: {} values, Anderson-Darling A2 = {}, p = {}.", st.n, num(ad), num(ad_p)));
         }
     }
+    // The normal curves of one variable's panels span the whole X range of the variable: from the lowest bin edge to
+    // the highest over its groups, so that each curve covers its panel's full width on the shared X scale.
+    for var in 0..columns.len() {
+        let mine: Vec<&CurveSpan> = curves.iter().flatten().filter(|c| c.var == var).collect();
+        let lo = mine.iter().map(|c| c.lo).fold(f64::INFINITY, f64::min);
+        let hi = mine.iter().map(|c| c.hi).fold(f64::NEG_INFINITY, f64::max);
+        for c in mine {
+            let (cx, cy) = curve_points(lo, hi, c.n, c.mean, c.sd, c.width);
+            plot_columns[c.x] = value_column("Normal curve X", &c.title, &c.units, Designation::X, cx);
+            plot_columns[c.y] = value_column("Normal curve count", &c.title, "", Designation::Y, cy);
+        }
+    }
     let arranged = spec.arrangement != GraphArrangement::SeparateGraphs;
     if arranged {
         table = arrange::origin_table(&subsets);
@@ -545,6 +594,8 @@ pub(super) fn run(
 
 /// The histogram of one subset (the Frequency Counts tool with automatic bins, the bin centres first) and the
 /// normal curve on the count axis, as the last two columns: X over the bin range, count `N * width * pdf`.
+/// The histogram's columns and the normal curve's X and Y (the last two), with the bin range the histogram covers
+/// (`lo`, `hi`) and its bin width.
 fn histogram_and_curve(
     vid: ColumnId,
     short: &str,
@@ -552,7 +603,7 @@ fn histogram_and_curve(
     units: &str,
     values: &[f64],
     st: &argos_calc::stats::Stats,
-) -> Result<Vec<SheetColumn>, AnalysisError> {
+) -> Result<(Vec<SheetColumn>, (f64, f64, f64)), AnalysisError> {
     let inp = Input {
         id: vid,
         short: short.to_string(),
@@ -575,20 +626,27 @@ fn histogram_and_curve(
     let ends: Vec<f64> = numbers(&hist.on_sheet[1]);
     let width = if centers.len() >= 2 { centers[1] - centers[0] } else { ends[0] - centers[0] };
     let (lo, hi) = (centers[0] - width / 2.0, ends[ends.len() - 1]);
-    let (mut cx, mut cy) = (Vec::new(), Vec::new());
-    for i in 0..=100 {
-        let x = lo + (hi - lo) * f64::from(i) / 100.0;
-        let z = (x - st.mean) / st.sd;
-        cx.push(x);
-        cy.push(st.n as f64 * width * (-0.5_f64 * z * z).exp() / (st.sd * (2.0 * std::f64::consts::PI).sqrt()));
-    }
+    let (cx, cy) = curve_points(lo, hi, st.n as f64, st.mean, st.sd, width);
     let mut cols = hist.on_sheet;
     for col in &mut cols {
         col.comments = title.to_string();
     }
     cols.push(value_column("Normal curve X", title, units, Designation::X, cx));
     cols.push(value_column("Normal curve count", title, "", Designation::Y, cy));
-    Ok(cols)
+    Ok((cols, (lo, hi, width)))
+}
+
+/// The normal curve of a histogram with bins `width` wide, as counts per bin, at 101 points from `lo` to `hi`, for
+/// `n` numbers with the given mean and spread.
+fn curve_points(lo: f64, hi: f64, n: f64, mean: f64, sd: f64, width: f64) -> (Vec<f64>, Vec<f64>) {
+    let (mut cx, mut cy) = (Vec::new(), Vec::new());
+    for i in 0..=100 {
+        let x = lo + (hi - lo) * f64::from(i) / 100.0;
+        let z = (x - mean) / sd;
+        cx.push(x);
+        cy.push(n * width * (-0.5_f64 * z * z).exp() / (sd * (2.0 * std::f64::consts::PI).sqrt()));
+    }
+    (cx, cy)
 }
 
 const BLUE: crate::color::Color = crate::color::Color::rgb(70, 120, 190);

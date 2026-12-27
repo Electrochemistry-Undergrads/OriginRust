@@ -2953,8 +2953,9 @@ pub struct GraphSummary {
     pub level: f64,
     /// Graph arrangement: separate (one graph per variable and group, the default), per-variable (one graph per
     /// variable with a panel row per group), per-group (one graph per group with a row per variable) or all-in-one
-    /// (one graph with a row per variable and group). The panel rows and the table are described in
-    /// docs/spec/statistics.md section 22.
+    /// (one graph with a row per variable and group). Each panel row has a histogram with the normal curve, a box
+    /// chart and the intervals of the mean and median; the table under the panels has the numbers of the report.
+    /// A graph holds up to 40 rows; more rows continue on further graphs.
     #[arg(long, default_value = "separate")]
     pub arrangement: String,
 }

@@ -294,8 +294,10 @@ fn per_variable_draws_a_row_per_group_and_links_each_column_to_its_first_panel()
     assert_eq!(labels, ["Lot=a", "Lot=b", "Lot=c"], "band labels name the groups, in order");
     for band in 0..3 {
         assert_eq!(gr.layers[3 * band].plots.len(), 2, "histogram and normal curve");
-        assert_eq!(gr.layers[3 * band + 1].plots.len(), 5, "box, median, two whiskers and the mean mark");
-        assert_eq!(gr.layers[3 * band + 2].plots.len(), 4, "mean and median intervals and the two estimates");
+        // The box chart: box, median, two whiskers, the mean mark and the two whisker end caps (added with the caps).
+        assert_eq!(gr.layers[3 * band + 1].plots.len(), 7, "box, median, two whiskers, the mean mark and two caps");
+        // The intervals: the two lines, the two estimates and the four end caps.
+        assert_eq!(gr.layers[3 * band + 2].plots.len(), 8, "intervals, estimates and their four end caps");
         assert_eq!(gr.layers[3 * band].plots[0].kind, PlotKind::Column);
         for col in 0..3 {
             let layer = &gr.layers[3 * band + col];
@@ -479,13 +481,14 @@ fn a_group_of_one_row_is_left_out_and_a_group_of_two_is_drawn_with_a_note() {
     assert!(r.notes.iter().any(|n| n.contains("V two") && n.contains("cannot reach 95%")), "{:?}", r.notes);
     assert_eq!(graphs.len(), 1);
     let gr = p.graph(graphs[0]).unwrap();
-    // Only the group of two is drawn: one band; the flat group has no panel.
-    assert_eq!(gr.layers.len(), 4);
+    // Two bands: the flat group (first, no panels, its row in the table) and the group of two.
+    assert_eq!(gr.layers.len(), 7);
+    assert!(gr.layers[0].plots.is_empty() && gr.layers[1].plots.is_empty(), "the flat group has no panel");
     assert_fits(gr);
     let cells = table_of(gr);
-    assert_eq!(cells.len(), 2, "one header and the one drawn row");
-    // Two numbers: 1 and 2 give the median interval [1, 2] and the mean interval from t with one degree of freedom.
-    let (median, _) = xy(&p, gr, 2, 1);
+    assert_eq!(cells.len(), 3, "one header and the two rows");
+    // Two numbers: 1 and 2 give the median interval [1, 2] (the group of two is the second band).
+    let (median, _) = xy(&p, gr, 5, 1);
     assert_eq!(median, [1.0, 2.0]);
 }
 
@@ -537,30 +540,255 @@ fn without_a_group_column_each_variable_is_one_panel_row() {
     assert_eq!(p.graph(graphs[0]).unwrap().layers[0].labels[0].text, "Height");
 }
 
-#[test]
-fn thirty_groups_show_eight_rows_with_a_note_and_keep_every_row_in_the_table() {
+fn groups_of(k: usize, rows_per_group: impl Fn(usize) -> usize) -> (Vec<f64>, Vec<String>) {
     let mut y = Vec::new();
     let mut g: Vec<String> = Vec::new();
-    for k in 0..30 {
-        for j in 0..(3 + k % 4) {
-            y.push(10.0 + k as f64 * 0.5 + j as f64 * 0.7 + (j * j) as f64 * 0.01);
-            g.push(format!("g{k:02}"));
+    for j0 in 0..k {
+        for j in 0..rows_per_group(j0) {
+            y.push(10.0 + j0 as f64 * 0.5 + j as f64 * 0.7 + (j * j) as f64 * 0.01);
+            g.push(format!("g{j0:02}"));
         }
     }
+    (y, g)
+}
+
+fn one_variable_by(y: Vec<f64>, g: Vec<String>) -> (Project, ColumnId, ColumnId) {
     let mut p = Project::new();
-    let book = p.add_workbook("thirty");
+    let book = p.add_workbook("groups");
     let yid = p.add_column(book, 0, Designation::Y, ColumnData::numeric(y)).unwrap();
     p.column_mut(yid).unwrap().long_name = "V".into();
     let gid = p.add_column(book, 0, Designation::Y, ColumnData::text(g)).unwrap();
     p.column_mut(gid).unwrap().long_name = "G".into();
+    (p, yid, gid)
+}
+
+#[test]
+fn thirty_groups_are_all_drawn_in_one_graph() {
+    let (y, g) = groups_of(30, |k| 3 + k % 4);
+    let (mut p, yid, gid) = one_variable_by(y, g);
     for arrangement in [GraphArrangement::PerVariable, GraphArrangement::AllInOne] {
         let (r, graphs) = run_graphs(&mut p, &[yid], vec![gid], arrangement);
         assert_eq!(r.table.as_ref().unwrap().rows.len(), 30, "the table keeps every group");
-        assert!(r.notes.iter().any(|n| n.contains("shows 8 of its 30 rows")), "{:?}", r.notes);
-        assert_eq!(graphs.len(), 1);
+        assert!(r.notes.iter().all(|n| !n.contains("rows are drawn on")), "{:?}", r.notes);
+        assert_eq!(graphs.len(), 1, "{arrangement:?}: thirty rows fit one graph");
         let gr = p.graph(graphs[0]).unwrap();
-        assert_eq!(gr.layers.len(), 3 * 8 + 1, "eight panel rows");
+        assert_eq!(gr.layers.len(), 3 * 30 + 1, "thirty panel rows and the table");
         assert_fits(gr);
-        assert_eq!(table_of(gr).len(), 9, "the header and the eight drawn rows");
+        assert_eq!(table_of(gr).len(), 31, "the header and the thirty rows");
+    }
+}
+
+#[test]
+fn more_rows_than_one_graph_holds_continue_on_a_second_graph_with_every_row() {
+    let (y, g) = groups_of(45, |k| 2 + k % 3);
+    let (mut p, yid, gid) = one_variable_by(y, g);
+    let (r, graphs) = run_graphs(&mut p, &[yid], vec![gid], GraphArrangement::PerVariable);
+    assert_eq!(r.table.as_ref().unwrap().rows.len(), 45, "the table keeps every group");
+    assert_eq!(graphs.len(), 2, "forty rows on the first graph, five on the second");
+    assert!(r.notes.iter().any(|n| n.contains("45 rows are drawn on 2 graphs")), "{:?}", r.notes);
+    let (first, second) = (p.graph(graphs[0]).unwrap(), p.graph(graphs[1]).unwrap());
+    assert_eq!(first.layers.len(), 3 * 40 + 1);
+    assert_eq!(second.layers.len(), 3 * 5 + 1);
+    assert_eq!(table_of(first).len(), 41, "the header and forty rows");
+    assert_eq!(table_of(second).len(), 6, "the header and five rows");
+    assert_eq!(table_of(second)[1][0], "g40", "the second graph continues the table");
+    assert_eq!(second.long_name, format!("{} (2)", first.long_name));
+    assert_fits(first);
+    assert_fits(second);
+}
+
+#[test]
+fn a_constant_group_keeps_its_table_row_and_its_label_without_panels() {
+    let mut y = vec![5.0, 5.0, 5.0];
+    let mut g = vec!["flat".to_string(); 3];
+    for (i, v) in [1.0, 2.0, 4.0, 7.0].into_iter().enumerate() {
+        y.push(v + i as f64 * 0.1);
+        g.push("moving".into());
+    }
+    let (mut p, yid, gid) = one_variable_by(y, g);
+    let (r, graphs) = run_graphs(&mut p, &[yid], vec![gid], GraphArrangement::PerVariable);
+    let rows: Vec<&str> = r.table.as_ref().unwrap().rows.iter().map(|r| r.0.as_str()).collect();
+    assert_eq!(rows, ["V flat", "V moving"]);
+    assert!(r.notes.iter().any(|n| n.contains("V flat") && n.contains("panels are not drawn")), "{:?}", r.notes);
+    let gr = p.graph(graphs[0]).unwrap();
+    assert!(gr.layers[0].labels.iter().any(|l| l.text == "G=flat"), "its label stays above its panels");
+    assert_eq!(table_of(gr).len(), 3, "the header and both rows");
+    assert_eq!(gr.layers[1].plots.len(), 0, "no box chart for the constant group");
+    assert_fits(gr);
+}
+
+#[test]
+fn two_variables_with_the_same_name_do_not_share_an_x_scale() {
+    // Two columns both called "Weight": one near 1000, one near 3 (as in a file with two "Weight" columns).
+    let mut p = Project::new();
+    let book = p.add_workbook("dups");
+    let mut big = Vec::new();
+    let mut small = Vec::new();
+    let mut g = Vec::new();
+    for (i, grp) in ["a", "b"].iter().enumerate() {
+        for j in 0..6 {
+            big.push(1000.0 + (i * 6 + j) as f64 * 3.0);
+            small.push(3.0 + (i * 6 + j) as f64 * 0.01);
+            g.push(grp.to_string());
+        }
+    }
+    let first = p.add_column(book, 0, Designation::Y, ColumnData::numeric(big)).unwrap();
+    p.column_mut(first).unwrap().long_name = "Weight".into();
+    let second = p.add_column(book, 0, Designation::Y, ColumnData::numeric(small)).unwrap();
+    p.column_mut(second).unwrap().long_name = "Weight".into();
+    let gid = p.add_column(book, 0, Designation::Y, ColumnData::text(g)).unwrap();
+    p.column_mut(gid).unwrap().long_name = "G".into();
+    let (_r, graphs) = run_graphs(&mut p, &[first, second], vec![gid], GraphArrangement::AllInOne);
+    let gr = p.graph(graphs[0]).unwrap();
+    // Rows 0-1 are the first column's groups, rows 2-3 the second's. Row 2 starts its own X scale: no link to row 0.
+    assert!(gr.layers[6].link.is_none(), "the second variable's first panel is not linked to the first variable");
+    assert!(gr.layers[9].link.as_ref().is_some_and(|l| l.parent == 6), "its second group follows its own first panel");
+    assert!(
+        gr.layers[3].link.as_ref().is_some_and(|l| l.parent == 0),
+        "the first variable's second group follows its first"
+    );
+}
+
+#[test]
+fn the_title_axis_titles_and_labels_fit_their_space_even_with_long_names() {
+    let long = "Northern plant line number one measured in winter";
+    let mut p = Project::new();
+    let book = p.add_workbook("long");
+    let mut y = Vec::new();
+    let mut g = Vec::new();
+    for k in 0..4 {
+        for j in 0..4 {
+            y.push(1e6 + (k * 4 + j) as f64 * 1234.5);
+            g.push(format!("A very long group name number {k} with more text than fits"));
+        }
+    }
+    let yid = p.add_column(book, 0, Designation::Y, ColumnData::numeric(y)).unwrap();
+    p.column_mut(yid).unwrap().long_name = long.into();
+    p.column_mut(yid).unwrap().units = "mg/(L h) per square centimetre".into();
+    let gid = p.add_column(book, 0, Designation::Y, ColumnData::text(g)).unwrap();
+    p.column_mut(gid).unwrap().long_name = "Manufacturing site and production line identifier".into();
+    for arrangement in [GraphArrangement::PerVariable, GraphArrangement::PerGroup, GraphArrangement::AllInOne] {
+        let (_r, graphs) = run_graphs(&mut p, &[yid], vec![gid], arrangement);
+        for w in graphs {
+            let gr = p.graph(w).unwrap();
+            assert_fits(gr);
+            // Inches, with a generous 0.65 em per character (as the graph is laid out). Every text stays on the page
+            // (its start plus its width) and in its space: a band label or X title in its panel's width, a title in
+            // the page's text width.
+            let inches = |text: &str, pt: f64| text.chars().count() as f64 * pt * 0.65 / 72.0;
+            let panels = gr.layers.len() - 1;
+            for (k, layer) in gr.layers[..panels].iter().enumerate() {
+                let width = layer.frame.width * 11.0;
+                let left = layer.frame.left * 11.0;
+                for t in &layer.labels {
+                    let size = t.font.size_pt;
+                    let start = left + t.x * width;
+                    assert!(start + inches(&t.text, size) <= 10.95, "layer {k}: {:?} runs off the page", t.text);
+                    if size >= 14.0 {
+                        assert!(inches(&t.text, size) <= 9.8, "the title {:?} is wider than the text area", t.text);
+                    } else {
+                        assert!(
+                            inches(&t.text, size) <= width + 1e-9,
+                            "layer {k}: {:?} is wider than its panel",
+                            t.text
+                        );
+                    }
+                }
+                if let Some(title) = &layer.x_axis.title {
+                    assert!(inches(title, 9.0) <= width + 1e-9, "layer {k}: X title {title:?} is wider than its panel");
+                }
+            }
+            let table = gr.layers.last().unwrap().labels.iter().find(|t| t.table).unwrap();
+            let cells = table.cells();
+            let cols = cells.iter().map(Vec::len).max().unwrap();
+            let total: f64 = (0..cols)
+                .map(|c| cells.iter().map(|r| inches(r.get(c).map_or("", String::as_str), 8.0)).fold(0.0, f64::max))
+                .sum();
+            assert!(total <= 9.8, "the table is {total:.2} in wide, the page holds 9.8");
+        }
+    }
+}
+
+#[test]
+fn the_page_has_the_headings_the_legend_and_a_band_label_above_each_panel() {
+    let (mut p, _book, vars, g) = project();
+    p.column_mut(vars[0]).unwrap().units = "cm".into();
+    let (_r, graphs) = run_graphs(&mut p, &vars, vec![g], GraphArrangement::PerVariable);
+    let gr = p.graph(graphs[0]).unwrap();
+    let text =
+        |k: usize| -> Vec<&str> { gr.layers[k].labels.iter().filter(|l| !l.table).map(|l| l.text.as_str()).collect() };
+    // The headings of the three columns, above the first row.
+    assert!(text(0).contains(&"Distribution"), "{:?}", text(0));
+    assert!(text(1).contains(&"Detect Outliers"), "{:?}", text(1));
+    assert!(text(2).contains(&"95% CI"), "{:?}", text(2));
+    // The legend of the mean (blue) and the median (red) under the last heading.
+    let legend: Vec<(&str, _)> = gr.layers[2]
+        .labels
+        .iter()
+        .filter(|l| l.text == "Mean" || l.text == "Median")
+        .map(|l| (l.text.as_str(), l.font.color))
+        .collect();
+    assert_eq!(legend.len(), 2, "{legend:?}");
+    assert_eq!(legend[0].1, argos_core::color::Color::rgb(70, 120, 190), "the mean is blue");
+    assert_eq!(legend[1].1, argos_core::color::Color::rgb(200, 30, 30), "the median is red");
+    // The row's label above each of its three panels: "Lot=a" over the first row, "Lot=b" over the second.
+    for k in 0..3 {
+        assert!(text(k).contains(&"Lot=a"), "layer {k}: {:?}", text(k));
+        assert!(text(3 + k).contains(&"Lot=b"), "layer {}: {:?}", 3 + k, text(3 + k));
+    }
+    assert_eq!(gr.layers[0].labels.iter().find(|l| l.font.size_pt >= 14.0).unwrap().text, "Summary of Height");
+    // X tick labels and the X title only under the last row of the variable; the title carries the units.
+    assert!(!gr.layers[0].x_axis.show_tick_labels, "no tick labels above the last row");
+    assert_eq!(gr.layers[0].x_axis.title.as_deref(), Some(""), "no title above the last row");
+    assert!(gr.layers[6].x_axis.show_tick_labels, "tick labels under the last row");
+    assert_eq!(gr.layers[6].x_axis.title.as_deref(), Some("Height (cm)"));
+    assert_eq!(gr.layers[7].x_axis.title.as_deref(), Some("Height (cm)"), "the interval plot is titled as well");
+}
+
+#[test]
+fn the_histogram_counts_and_the_normal_curve_are_the_numbers_of_the_bins() {
+    let (mut p, _book, vars, g) = project();
+    let (_r, graphs) = run_graphs(&mut p, &vars[..1], vec![g], GraphArrangement::PerVariable);
+    let gr = p.graph(graphs[0]).unwrap();
+    // Group a of Height: seven numbers. The bars' centres and counts, and the curve's X and Y.
+    let (centres, counts) = xy(&p, gr, 0, 0);
+    let (curve_x, curve_y) = xy(&p, gr, 0, 1);
+    let w = centres[1] - centres[0];
+    let edges: Vec<f64> = centres.iter().map(|c| c - w / 2.0).chain([centres[centres.len() - 1] + w / 2.0]).collect();
+    // Counted again from the values, bin by bin (the last bin takes its upper edge too), as numpy.histogram does.
+    let values: Vec<f64> = (0..7).map(|i| HEIGHT[i]).collect();
+    let last = edges.len() - 2;
+    let mut want = vec![0.0; last + 1];
+    for v in &values {
+        let bin =
+            (0..=last).find(|&i| *v >= edges[i] && (*v < edges[i + 1] || (i == last && *v <= edges[i + 1]))).unwrap();
+        want[bin] += 1.0;
+    }
+    assert_eq!(counts, want, "the bars count the numbers of their bins");
+    assert_eq!(counts.iter().sum::<f64>(), 7.0, "every number is counted once");
+    assert_eq!(curve_x.len(), 101);
+    // The curve covers the panel's bins; it spans the variable's whole range (over its groups), so it may reach further.
+    assert!(curve_x[0] <= edges[0] + 1e-12 && curve_x[100] >= edges[last + 1] - 1e-12, "the curve covers the bins");
+    // The curve is the count per bin of the normal density with the group's mean and SD, times N and the bin width.
+    // Reference (scipy, `norm.pdf(x, mean, sd) * 7 * 1`, with the mean and SD of the seven numbers from numpy):
+    // the curve of the variable's whole range starts at 9.1 and ends at 18 (the groups' bins), with bin width 1.
+    assert!((w - 1.0).abs() < 1e-12, "bin width {w}");
+    let (mean, sd) = (13.285_714_285_714_288, 1.232_110_075_478_338_7);
+    let density =
+        |x: f64| 7.0 * w * (-0.5 * ((x - mean) / sd).powi(2)).exp() / (sd * (2.0 * std::f64::consts::PI).sqrt());
+    assert!((curve_x[0] - 9.1).abs() < 1e-9 && (curve_x[100] - 18.0).abs() < 1e-9, "the variable's range: 9.1 to 18");
+    for (i, want) in [(0, 0.007_067_752_322_778_366), (50, 2.214_969_454_226_894_3), (100, 0.001_501_010_423_106_204_5)]
+    {
+        assert!(
+            (curve_y[i] - want).abs() <= 1e-12 * want,
+            "curve count at {}: {} against scipy {want}",
+            curve_x[i],
+            curve_y[i]
+        );
+        assert!(
+            (density(curve_x[i]) - want).abs() <= 1e-12 * want,
+            "the closed form agrees with scipy at {}",
+            curve_x[i]
+        );
     }
 }

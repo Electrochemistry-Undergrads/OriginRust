@@ -298,7 +298,8 @@ fn trim_zeros(text: &str) -> String {
 
 /// The number as Origin's table prints it, readable at any size: N whole; the other numbers with four decimals
 /// (the A-Squared and the P-value with five) and below 0.1 with six significant digits ("0.000315233"), in exponent
-/// form below 0.0001 and from 10 million up. A P-value has five decimals as the page prints it ("0.00143") and the
+/// form below 0.0001 and from 1E10 up. From 10 million up ten significant digits, so that a small spread about a large
+/// mean still shows. A P-value has five decimals as the page prints it ("0.00143") and the
 /// exponent form below 0.001 ("8.68148E-4"). No zeros that add nothing ("746", "1270.5"). Empty for a missing number.
 fn cell(role: &str, v: f64) -> String {
     if v.is_nan() {
@@ -308,7 +309,7 @@ fn cell(role: &str, v: f64) -> String {
         return format!("{v:.0}");
     }
     let a = v.abs();
-    let exponent_form = (a != 0.0 && (a < 1e-4 || a >= 1e7)) || (role == "P" && a < 1e-3);
+    let exponent_form = (a != 0.0 && (a < 1e-4 || a >= 1e10)) || (role == "P" && a < 1e-3);
     if exponent_form {
         return trim_zeros(&format!("{v:.5E}"));
     }
@@ -317,6 +318,7 @@ fn cell(role: &str, v: f64) -> String {
         // The first digit stands at the decimal -log10(a) rounded up; five more follow it.
         _ if a != 0.0 && a < 0.1 => (-a.log10()).ceil() as usize + 5,
         "AD" => 5,
+        _ if a >= 1e7 => 9 - a.log10() as usize,
         _ => 4,
     };
     trim_zeros(&format!("{v:.decimals$}"))
@@ -757,7 +759,7 @@ mod tests {
     /// numbers and for a P-value below 0.001.
     #[test]
     fn cells_are_readable_at_any_size() {
-        let cases: [(&str, f64, &str); 21] = [
+        let cases: [(&str, f64, &str); 25] = [
             ("N", 226.0, "226"),
             ("Mean", 1339.6592, "1339.6592"),
             ("Median", 1270.5, "1270.5"),
@@ -773,8 +775,13 @@ mod tests {
             ("Mean", 0.123_456, "0.1235"),
             ("Mean", 0.001, "0.001"),
             ("SD", 1.5e-5, "1.5E-5"),
-            ("Mean", 1e7, "1E7"),
-            ("Mean", 12345678.0, "1.23457E7"),
+            ("Mean", 1e7, "10000000"),
+            ("Mean", 12_345_678.901, "12345678.9"),
+            // 38 about 123 million: the limits of the mean must differ from it.
+            ("Mean", 123_456_789.26, "123456789.3"),
+            ("Max", -9_999_999_999.0, "-9999999999"),
+            ("Mean", 1e10, "1E10"),
+            ("Mean", 12_345_678_901.0, "1.23457E10"),
             ("AD", 1.45853, "1.45853"),
             ("AD", 1.3753, "1.3753"),
             ("P", 0.00143, "0.00143"),

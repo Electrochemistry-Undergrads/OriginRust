@@ -2474,7 +2474,7 @@ the report are computed from the data (tests in `graph_summary_arrangements` in 
   box chart or an interval plot (more than about 6 and 4 labels), the step is a larger round one. Rows of different variables keep their own scales, even when their names
   are the same: the variable's position decides, not its name.
 - **Table numbers**: four decimals (A-squared and P five), no zeros that add nothing. Below 0.1 four decimals are too few
-  for a small unit: six significant digits (0.000315233), and exponent form below 0.0001 and from 10 million up. P keeps
+  for a small unit: six significant digits (0.000315233), ten significant digits from 10 million up, and exponent form below 0.0001 and from 1E10 up. P keeps
   its five decimals ("0.00143") and has the exponent form below 0.001, as the page prints it.
 - **Text fits**: titles, band labels, X titles and the table's first column are shortened with "..." to their space. The
   width is a sum over the characters, by kind, of at least their width in Arial Bold (one em for characters from U+2E80).

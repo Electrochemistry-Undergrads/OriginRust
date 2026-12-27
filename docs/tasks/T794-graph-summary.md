@@ -1,6 +1,6 @@
 # T794 Graphical Summary: Per Variable, Per Group and All in One
 
-Status: done on wip/T794-graph-summary, not merged. Review fixes made on the same branch (third round).
+Status: done 2026-12-27.
 Size: M.
 
 ## Goal
@@ -72,3 +72,5 @@ command line and the tool. Now each makes its graphs and one table, laid out lik
 - Separate Graphs replaces `%(1)` in a column's name or a group's value by a plot's name on the graph (older than this
   task; the new arrangements do not).
 - A group with fewer than two numbers is not a subset and has no row (as in the report table; a note says so).
+- X tick labels of large numbers with a small spread (123456789 +/- 30) run into each other. Long axis titles are cut at the
+  end, so a unit can be lost.

@@ -211,7 +211,7 @@ fn resolve_box_axis(a: &Axis, e: (f64, f64), c: &Space3dCoords, dim: usize, exac
     if exact && s.step.is_none() && r.max > r.min {
         // Origin's view: about eight steps, on the multiples of a round number inside the range.
         let step = ticks::nice_step((r.max - r.min) / 8.0);
-        let (major, step) = ticks::linear_major((r.min / step - 1e-9).ceil() * step, r.max, step, false);
+        let (major, step) = ticks::linear_major((r.min / step - 1e-9).ceil() * step, r.max, step, ticks::on_dates(&a));
         let labels = ticks::linear_labels(&a, &major, step);
         return ResolvedAxis { step, major, minor: Vec::new(), labels, ..r };
     }
@@ -221,7 +221,7 @@ fn resolve_box_axis(a: &Axis, e: (f64, f64), c: &Space3dCoords, dim: usize, exac
     let step = ticks::nice_step((r.max - r.min) / 5.0);
     let min = s.from.unwrap_or((r.min / step).floor() * step);
     let max = s.to.unwrap_or((r.max / step).ceil() * step);
-    let (major, step) = ticks::linear_major(min, max, step, false);
+    let (major, step) = ticks::linear_major(min, max, step, ticks::on_dates(&a));
     let labels = ticks::linear_labels(&a, &major, step);
     ResolvedAxis { min, max, step, major, minor: Vec::new(), labels, ..r }
 }

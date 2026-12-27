@@ -86,6 +86,12 @@ impl DatePattern {
         DatePattern::Quarter,
     ];
 
+    /// True for the patterns that tell the day, the month and the year.
+    pub fn is_whole(&self) -> bool {
+        use DatePattern::*;
+        matches!(self, Mdy | MdyDash | Dmy | DmyDash | DmyDot | Iso | DMonY | LongDate | Yymmdd)
+    }
+
     /// The pattern in the usual letters, for menus.
     pub fn label(&self) -> &'static str {
         match self {

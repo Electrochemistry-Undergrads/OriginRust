@@ -124,14 +124,16 @@ impl Legend {
         !self.stock_multi_y && first.is_some_and(reversed)
     }
 
-    /// The automatic text in the order it is drawn; `first` is the first plot it lists.
-    pub fn drawn_text(&self, owner: usize, ids: &[String], first: Option<&Plot>) -> String {
-        if self.lists_last_first(first) {
+    /// The automatic text in the order it is drawn; `ids` name the listed `plots`. Split violins list their two
+    /// levels (T805).
+    pub fn drawn_text(&self, project: &crate::Project, owner: usize, ids: &[String], plots: &[&Plot]) -> String {
+        let text = if self.lists_last_first(plots.first().copied()) {
             let reversed: Vec<&String> = ids.iter().rev().collect();
             Self::automatic_text(&reversed)
         } else {
             self.default_text(owner, ids)
-        }
+        };
+        crate::violin_style::legend_levels(project, text, ids, plots)
     }
 
     /// The reconstructible legend text, including each selected plot's symbol and label.

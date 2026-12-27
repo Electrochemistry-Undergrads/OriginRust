@@ -2,6 +2,7 @@
 
 use crate::error::ExprError;
 use crate::funcs::{BinOp, Func, VecFn};
+use crate::lexer::outside_quotes;
 use crate::parser;
 
 /// Deepest allowed nesting of the tree (keeps evaluation and drop from overflowing the stack).
@@ -247,6 +248,33 @@ impl Node {
         }
     }
 
+    /// Moves every position in the tree through `f`. A piece of a Before Formula Scripts box is parsed alone, so its
+    /// positions are moved to the place of the piece in the box (T834).
+    pub(crate) fn map_positions(&mut self, f: &impl Fn(usize) -> usize) {
+        self.pos = f(self.pos);
+        match &mut self.kind {
+            Kind::Num(_) | Kind::Str(_) | Kind::Label { .. } | Kind::Parameter { .. } => {}
+            Kind::Var { pos, .. } | Kind::Col { pos, .. } => *pos = f(*pos),
+            Kind::Unary(_, a) | Kind::Text(a) | Kind::Once(a) | Kind::Condition(a) => a.map_positions(f),
+            Kind::Binary(_, a, b) | Kind::Index { base: a, idx: b } => {
+                a.map_positions(f);
+                b.map_positions(f);
+            }
+            Kind::Cond(a, b, c) => {
+                a.map_positions(f);
+                b.map_positions(f);
+                c.map_positions(f);
+            }
+            Kind::Range { base, from, to, pos } => {
+                *pos = f(*pos);
+                base.map_positions(f);
+                from.map_positions(f);
+                to.map_positions(f);
+            }
+            Kind::Call { args, .. } => args.iter_mut().for_each(|a| a.map_positions(f)),
+        }
+    }
+
     fn resolve_parameters(&mut self, host: &dyn crate::Host) {
         crate::eval::grow_stack(|| self.resolve_parameters_inner(host));
     }
@@ -283,6 +311,54 @@ impl Node {
             self.kind = kind;
         }
     }
+}
+
+/// Whether `name` is a variable name: a letter or `_`, then letters, digits or `_`.
+fn is_name(name: &str) -> bool {
+    name.chars().next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+/// The fit of a statement `gamfit(...)` or `wblfit(...)`, with the text inside the brackets.
+fn fit_call(statement: &str) -> Option<(&'static str, &str)> {
+    let open = statement.find('(')?;
+    let inner = statement[open + 1..].strip_suffix(')')?;
+    let name = statement[..open].trim();
+    ["gamfit", "wblfit"].into_iter().find(|f| name.eq_ignore_ascii_case(f)).map(|f| (f, inner))
+}
+
+/// The statements of one line of a script. A `;` ends a statement, but not inside a quoted name. A comment ends at the
+/// next `;` whatever quotes it holds, as an inch sign there pairs with nothing.
+fn statements(line: &str) -> Vec<&str> {
+    let (mut parts, mut rest) = (Vec::new(), line);
+    loop {
+        let comment = rest.trim_start().starts_with("//");
+        let end = if comment { rest.find(';') } else { outside_quotes(rest).find(|&(_, c)| c == ';').map(|(i, _)| i) };
+        let Some(end) = end else {
+            parts.push(rest);
+            return parts;
+        };
+        parts.push(&rest[..end]);
+        rest = &rest[end + 1..];
+    }
+}
+
+/// Splits `text` at every comma outside quoted text and outside round and square brackets.
+fn split_arguments(text: &str) -> Vec<&str> {
+    let (mut parts, mut start, mut depth) = (Vec::new(), 0, 0i32);
+    for (at, c) in outside_quotes(text) {
+        match c {
+            ',' if depth == 0 => {
+                parts.push(&text[start..at]);
+                start = at + 1;
+            }
+            '(' | '[' => depth += 1,
+            ')' | ']' => depth -= 1,
+            _ => {}
+        }
+    }
+    parts.push(&text[start..]);
+    parts
 }
 
 /// Which columns a formula reads through `cell(row, column)`, whose column is a position.
@@ -327,9 +403,75 @@ impl Expr {
     /// `col(A) - m` is `col(A) - (mean(col(B)))`. An empty script parses the formula alone.
     pub fn parse_with_script(script: &str, formula: &str) -> Result<Expr, ExprError> {
         let mut vars: Vec<(String, Node)> = Vec::new();
-        for statement in script.split([';', '\n', '\r']).map(str::trim) {
+        // A `;` inside a quoted name does not end the statement; the end of the line always does.
+        let lines = script.split(['\n', '\r']);
+        for statement in lines.flat_map(statements).map(str::trim) {
             if statement.is_empty() || statement.starts_with("//") {
                 continue;
+            }
+            // `gamfit(data, a, b)` and `wblfit(data, a, b)` give two names, a and b (T834).
+            if let Some((fit, inner)) = fit_call(statement) {
+                let form = || {
+                    ExprError::general(format!(
+                        "{fit} in the before-formula script takes data and two names, as {fit}(col(A), a, b)"
+                    ))
+                };
+                // Exactly one data argument, which may hold commas inside brackets and quoted names, and two names.
+                let parts: Vec<&str> = split_arguments(inner).into_iter().map(str::trim).collect();
+                let &[data, a, b] = parts.as_slice() else {
+                    return Err(form());
+                };
+                if data.is_empty() {
+                    return Err(form());
+                }
+                for name in [a, b] {
+                    if !is_name(name) {
+                        return Err(ExprError::general(format!(
+                            "'{name}' in the before-formula script is not a variable name"
+                        )));
+                    }
+                }
+                if a.eq_ignore_ascii_case(b) {
+                    return Err(ExprError::general(format!("{fit} in the before-formula script needs two names")));
+                }
+                // A position in the generated text `_fit_a(data)` is moved to the same place in the script (T834).
+                let base = data.as_ptr() as usize - script.as_ptr() as usize;
+                // Both values are built from the names as they were before this statement, then both names are set.
+                let build = |output: &str| -> Result<Node, ExprError> {
+                    let prefix = format!("_{fit}_{output}(");
+                    let mut value = Expr::parse(&format!("{prefix}{data})")).map_err(|e| {
+                        // A message about the generated call names the function the user typed.
+                        let reason = e.message().replace(prefix.trim_end_matches('('), fit);
+                        let msg = format!("in the before-formula script, {a} = {fit}(...): {reason}");
+                        match e.position() {
+                            Some(p) if p >= prefix.len() && p - prefix.len() <= data.len() => {
+                                ExprError::at(base + p - prefix.len(), msg)
+                            }
+                            _ => ExprError::general(msg),
+                        }
+                    })?;
+                    let len = prefix.len();
+                    value.root.map_positions(&|p| if p >= len { base + p - len } else { base });
+                    value.root.substitute(&vars);
+                    Ok(value.root)
+                };
+                let value_a = build("a")?;
+                let value_b = build("b")?;
+                for (name, value) in [(a, value_a), (b, value_b)] {
+                    vars.retain(|(n, _)| n != name);
+                    vars.push((name.to_string(), value));
+                }
+                continue;
+            }
+            // `gamfit(data, a, b` without its closing bracket names the bracket, not the form `name = expression`.
+            if let Some(open) = statement.find('(')
+                && let Some(fit) =
+                    ["gamfit", "wblfit"].into_iter().find(|f| statement[..open].trim().eq_ignore_ascii_case(f))
+                && !statement.ends_with(')')
+            {
+                return Err(ExprError::general(format!(
+                    "{fit} in the before-formula script line '{statement}' does not end with its closing ')'"
+                )));
             }
             let body = ["double ", "int ", "const ", "range "]
                 .iter()
@@ -337,27 +479,38 @@ impl Expr {
                 .unwrap_or(statement)
                 .trim();
             let bytes = body.as_bytes();
-            let at = (0..bytes.len()).find(|&i| {
+            let at = outside_quotes(body).map(|(i, _)| i).find(|&i| {
                 bytes[i] == b'='
                     && bytes.get(i + 1) != Some(&b'=')
                     && (i == 0 || !matches!(bytes[i - 1], b'<' | b'>' | b'!' | b'='))
             });
             let Some(at) = at else {
+                // A declaration such as `double a, b;` names variables and holds no value.
+                let declared = statement.starts_with("double ") || statement.starts_with("int ");
+                if declared && body.split(',').all(|n| is_name(n.trim())) {
+                    continue;
+                }
                 return Err(ExprError::general(format!(
                     "the before-formula script line '{statement}' is not of the form name = expression"
                 )));
             };
             let name = body[..at].trim();
-            let valid = name.chars().next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
-                && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
-            if !valid {
+            if !is_name(name) {
                 return Err(ExprError::general(format!(
                     "'{name}' in the before-formula script is not a variable name"
                 )));
             }
-            let mut value = Expr::parse(&body[at + 1..]).map_err(|e| {
-                ExprError::general(format!("in the before-formula script, {name} = ...: {}", e.message()))
+            // The position in the expression after `=` is moved to the same place in the script (T834).
+            let expression = &body[at + 1..];
+            let base = expression.as_ptr() as usize - script.as_ptr() as usize;
+            let mut value = Expr::parse(expression).map_err(|e| {
+                let msg = format!("in the before-formula script, {name} = ...: {}", e.message());
+                match e.position() {
+                    Some(p) => ExprError::at(base + p, msg),
+                    None => ExprError::general(msg),
+                }
             })?;
+            value.root.map_positions(&|p| base + p);
             value.root.substitute(&vars);
             vars.retain(|(n, _)| n != name);
             vars.push((name.to_string(), value.root));

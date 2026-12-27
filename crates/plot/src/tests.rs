@@ -360,6 +360,31 @@ fn log_axis_places_decades_evenly() {
     assert!(t.contains(&"3".to_string()));
 }
 
+/// T810: tick labels in a custom format (percent, multiples of pi, raised exponents).
+#[test]
+fn tick_labels_follow_a_custom_format() {
+    use argos_core::format::FormatCode;
+    use argos_core::graph::TickFormat;
+    let pi = std::f64::consts::PI;
+    let (mut p, g) = project(Template::Line, vec![-pi, 0.0, pi], vec![vec![0.0, 0.5, 1.0]]);
+    let layer = |p: &mut Project, code: &str, step: f64, x: bool| {
+        let l = &mut p.graph_mut(g).unwrap().layers[0];
+        let axis = if x { &mut l.x_axis } else { &mut l.y_axis };
+        axis.tick_format = TickFormat::Custom(FormatCode::new(code).unwrap());
+        (axis.min, axis.major_step) = (if x { Some(-pi) } else { Some(0.0) }, Some(step));
+    };
+    layer(&mut p, "#/4 \"pi\"", pi / 2.0, true);
+    layer(&mut p, "#%", 0.25, false);
+    let t = texts(&doc(&svg_of(&p, g)));
+    for label in ["\u{2212}4π/4", "\u{2212}2π/4", "0", "2π/4", "25%", "50%", "100%"] {
+        assert!(t.iter().any(|s| s == label), "{label} in {t:?}");
+    }
+    // A raised exponent is drawn by the label's own superscript, not by a Unicode character.
+    layer(&mut p, "P*2", 0.25, false);
+    let svg = svg_of(&p, g);
+    assert!(svg.contains("×10") && !svg.contains('⁻') && !svg.contains('¹'), "{svg}");
+}
+
 #[test]
 fn every_scale_type_draws_with_its_own_ticks() {
     use argos_core::graph::ScaleKind::*;
@@ -1590,6 +1615,214 @@ fn a_date_column_as_x_gives_date_tick_labels() {
     let all = texts(&doc(&svg));
     assert!(all.iter().any(|t| t == "13:00"), "{all:?}");
     assert!(all.iter().any(|t| t == "14:00"), "{all:?}");
+}
+
+#[test]
+fn a_custom_date_column_as_x_gives_its_own_date_labels() {
+    use argos_core::datetime::date_value;
+    use argos_core::format::{FormatCode, NumberFormat};
+    let d0 = date_value(2026, 11, 1).unwrap();
+    // Twenty days, one point a day.
+    let x: Vec<f64> = (0..20).map(|i| d0 + f64::from(i)).collect();
+    let y: Vec<f64> = (0..20).map(f64::from).collect();
+    let (mut p, g) = project(Template::Line, x, vec![y]);
+    let xid = p.graph(g).unwrap().layers[0].plots[0].x.unwrap();
+    p.column_mut(xid).unwrap().format = NumberFormat::Custom(FormatCode::new("Dyyyy-MM-dd").unwrap());
+    let all = texts(&doc(&svg_of(&p, g)));
+    // The labels are the column's own format, not the default date pattern.
+    assert!(all.iter().any(|t| t == "2026-11-06"), "{all:?}");
+    assert!(all.iter().all(|t| !t.contains('/')), "the default pattern is shown: {all:?}");
+    // The format of the drawn axis stays out of the project, and out of a file.
+    use argos_core::graph::TickFormat;
+    let saved = serde_json::to_value(p.graph(g).unwrap()).unwrap();
+    assert_eq!(saved["layers"][0]["x_axis"]["tick_format"]["kind"], "auto");
+    let drawn = TickFormat::Column(FormatCode::new("Dyyyy-MM-dd").unwrap());
+    assert!(serde_json::to_string(&drawn).is_err(), "the drawing-only format cannot be written");
+}
+
+/// On a discrete axis the ticks are the data, so the labels show the time that the values have, whatever their gap.
+#[test]
+fn a_discrete_axis_over_dates_shows_the_time_of_its_values() {
+    use argos_core::datetime::{DatePattern, date_value};
+    use argos_core::format::{FormatCode, NumberFormat};
+    use argos_core::graph::ScaleKind;
+    let d0 = date_value(2026, 11, 1).unwrap();
+    let (m, s) = (1.0 / 1440.0, 1.0 / 86_400.0);
+    // (the first value in days after midnight, the gap, the labels of the first two values)
+    for (start, gap, want) in [
+        (432.0 * m, m, ["07:12", "07:13"]),
+        (432.0 * m + 30.0 * s, m, ["07:12:30", "07:13:30"]),
+        (432.0 * m, 2.0 * m, ["07:12", "07:14"]),
+        (432.0 * m + 30.0 * s, 2.0 * m, ["07:12:30", "07:14:30"]),
+        (432.0 * m + 30.25 * s, 2.0 * m, ["07:12:30", "07:14:30"]),
+        (432.0 * m, 60.0 * m, ["07:12", "08:12"]),
+        (0.0, 1.0, ["2026-11-01", "2026-11-02"]),
+        (0.5, 1.0, ["2026-11-01 12:00", "2026-11-02 12:00"]),
+        (0.5 + 5.0 * s, 1.0, ["2026-11-01 12:00:05", "2026-11-02 12:00:05"]),
+    ] {
+        let x: Vec<f64> = (0..6).map(|i| d0 + start + f64::from(i) * gap).collect();
+        let (mut p, g) = project(Template::Line, x.clone(), vec![(0..6).map(f64::from).collect()]);
+        let axis = &mut p.graph_mut(g).unwrap().layers[0].x_axis;
+        axis.scale = ScaleKind::Discrete;
+        // The limits of the data: no ordinary tick beside the values.
+        (axis.min, axis.max) = (Some(x[0]), Some(x[5]));
+        let xid = p.graph(g).unwrap().layers[0].plots[0].x.unwrap();
+        for format in
+            [NumberFormat::Date(DatePattern::Iso), NumberFormat::Custom(FormatCode::new("Dyyyy-MM-dd").unwrap())]
+        {
+            p.column_mut(xid).unwrap().format = format;
+            let all = texts(&doc(&svg_of(&p, g)));
+            assert_eq!(all[..2], want, "{format:?} from {start} days in steps of {gap}: {all:?}");
+        }
+    }
+}
+
+/// Zoomed in on one point of a discrete date axis, its label keeps the date: a time alone would not say which day.
+#[test]
+fn the_only_visible_value_of_a_discrete_date_axis_keeps_its_date() {
+    use argos_core::datetime::{DatePattern, date_value};
+    use argos_core::format::{FormatCode, NumberFormat};
+    let d = |y, m, day| date_value(y, m, day).unwrap();
+    let x = [d(2026, 11, 1) + 0.5, d(2026, 12, 21) + 0.5, d(2027, 2, 9) + 0.5];
+    let (mut p, g) = project(Template::Line, x.to_vec(), vec![vec![1.0, 2.0, 3.0]]);
+    let axis = &mut p.graph_mut(g).unwrap().layers[0].x_axis;
+    axis.scale = argos_core::graph::ScaleKind::Discrete;
+    (axis.min, axis.max) = (Some(d(2026, 12, 1)), Some(d(2027, 1, 10)));
+    let xid = p.graph(g).unwrap().layers[0].plots[0].x.unwrap();
+    for format in [NumberFormat::Date(DatePattern::Iso), NumberFormat::Custom(FormatCode::new("Dyyyy-MM-dd").unwrap())]
+    {
+        p.column_mut(xid).unwrap().format = format;
+        let all = texts(&doc(&svg_of(&p, g)));
+        assert!(all.iter().any(|t| t.starts_with("2026-12-21")), "{format:?}: {all:?}");
+    }
+}
+
+/// The tick labels of an X column in a custom date or time format are those of the built-in format of the same
+/// look, also where the ticks are closer than the format can show.
+#[test]
+fn a_custom_date_column_as_x_has_the_labels_of_the_built_in_one_at_every_span() {
+    use argos_core::datetime::{DatePattern, TimePattern, date_value};
+    use argos_core::format::{FormatCode, NumberFormat};
+    use argos_core::graph::TickFormat;
+    let d0 = date_value(2026, 11, 1).unwrap();
+    let labels = |p: &mut Project, g, format: NumberFormat| -> Vec<String> {
+        let x = p.graph(g).unwrap().layers[0].plots[0].x.unwrap();
+        p.column_mut(x).unwrap().format = format;
+        texts(&doc(&svg_of(p, g)))
+    };
+    let custom = |code: &str| NumberFormat::Custom(FormatCode::new(code).unwrap());
+    for (code, built_in, dates) in [
+        ("Dyyyy-MM-dd", NumberFormat::Date(DatePattern::Iso), true),
+        ("D0", NumberFormat::Date(DatePattern::Mdy), true),
+        ("D2", NumberFormat::Date(DatePattern::MonthDay), true),
+        ("D5", NumberFormat::Date(DatePattern::WeekdayShort), true),
+        ("T0", NumberFormat::Time(TimePattern::Hm), false),
+        ("THH:mm", NumberFormat::Time(TimePattern::Hm), false),
+    ] {
+        let s = 1.0 / 86_400.0;
+        // From 4 seconds (steps of a second) over 4 minutes (steps of a minute) to 20 days, also from a time of day on.
+        for (start, days) in [
+            (0.3, 4.0 * s),
+            (0.3, 20.0 * s),
+            (0.3, 60.0 * s),
+            (0.3, 240.0 * s),
+            (0.3, 0.02),
+            (0.3, 0.4),
+            (0.8, 0.4),
+            (0.0, 1.0),
+            (0.0, 2.0),
+            (0.3, 2.4),
+            (0.0, 20.0),
+        ] {
+            let x: Vec<f64> = (0..=20).map(|i| d0 + start + f64::from(i) * days / 20.0).collect();
+            let y: Vec<f64> = (0..=20).map(f64::from).collect();
+            let (mut p, g) = project(Template::Line, x, vec![y]);
+            let want = labels(&mut p, g, built_in);
+            let got = labels(&mut p, g, custom(code));
+            assert_eq!(got, want, "{code} over {days} days from {start}");
+            assert!(want.iter().any(|t| t.contains(':')) == (days < 5.0), "{want:?}");
+            assert!(days != 240.0 * s || want.iter().any(|t| t == "07:12"), "{want:?}");
+            assert!(days != 4.0 * s || want.iter().any(|t| t == "07:12:01"), "{want:?}");
+            if days == 2.0 && dates {
+                assert!(want.iter().filter(|t| t.contains(':')).count() >= 4, "{want:?}");
+            }
+        }
+    }
+    // Steps of a second in a format that shows seconds: it stays as it is.
+    let x: Vec<f64> = (0..=20).map(|i| d0 + 0.3 + f64::from(i) / 5.0 / 86_400.0).collect();
+    let (mut p, g) = project(Template::Line, x, vec![(0..=20).map(f64::from).collect()]);
+    let all = labels(&mut p, g, custom("THH:mm:ss"));
+    assert!(all.iter().any(|t| t == "07:12:01") && all.iter().all(|t| !t.contains('.')), "{all:?}");
+    // Two days in a date-only format: no label twice, and the date reads as in the column.
+    let x: Vec<f64> = (0..=20).map(|i| d0 + f64::from(i) / 10.0).collect();
+    let (mut p, g) = project(Template::Line, x, vec![(0..=20).map(f64::from).collect()]);
+    let all = labels(&mut p, g, custom("Dyyyy-MM-dd"));
+    assert!(all.iter().any(|t| t == "2026-11-01 12:00") && all.iter().any(|t| t == "2026-11-02 00:00"), "{all:?}");
+    // A format chosen for the axis itself stays as it was typed.
+    p.graph_mut(g).unwrap().layers[0].x_axis.tick_format = TickFormat::Custom(FormatCode::new("DMMM d").unwrap());
+    let all = labels(&mut p, g, custom("Dyyyy-MM-dd"));
+    assert!(all.iter().filter(|t| *t == "Nov 1").count() >= 2, "{all:?}");
+}
+
+/// Special ticks, the ticks after a break, labelled minor ticks and a discrete axis: the labels of a column in a custom
+/// date format are those of the built-in format of the same look, and the dates of the major ticks get no time.
+#[test]
+fn a_custom_date_column_as_x_has_the_labels_of_the_built_in_one_with_other_ticks() {
+    use argos_core::datetime::{DatePattern, date_value};
+    use argos_core::format::{FormatCode, NumberFormat};
+    use argos_core::graph::{Axis, AxisBreak, ScaleKind, SpecialTick};
+    let d0 = date_value(2026, 11, 1).unwrap();
+    let m = 1.0 / 1440.0;
+    let special = |at: f64, label: &str| SpecialTick { value: d0 + at, label: label.into() };
+    type Change<'a> = Box<dyn Fn(&mut Axis) + 'a>;
+    // (what, days, the axis, a label that is there, a label that is not)
+    let cases: [(&str, f64, Change, &str, &str); 5] = [
+        (
+            "a special tick",
+            20.0,
+            Box::new(|a| a.special_ticks = vec![special(5.52, "Event")]),
+            "2026-11-06",
+            "2026-11-06 00:00",
+        ),
+        (
+            "special ticks only",
+            20.0,
+            Box::new(|a| {
+                a.special_ticks_only = true;
+                a.special_ticks = vec![special(1.0, ""), special(1.5, "E")];
+            }),
+            "2026-11-02",
+            "00:00",
+        ),
+        (
+            "a step after a break",
+            20.0,
+            Box::new(|a| {
+                a.axis_breaks = vec![AxisBreak { step_after: Some(0.5), ..AxisBreak::new(d0 + 7.0, d0 + 17.0) }];
+            }),
+            "2026-11-01",
+            "2026-11-01 00:00",
+        ),
+        ("minor labels", 5.0, Box::new(|a| a.minor_tick_labels = true), "2026-11-02", "2026-11-02 00:00"),
+        ("a discrete axis", 5.0 * m, Box::new(|a| a.scale = ScaleKind::Discrete), "00:01", "00:01:00"),
+    ];
+    let mut wrong = Vec::new();
+    for (what, days, change, there, absent) in cases {
+        let x: Vec<f64> = (0..=5).map(|i| d0 + f64::from(i) * days / 5.0).collect();
+        let (mut p, g) = project(Template::Line, x, vec![(0..=5).map(f64::from).collect()]);
+        change(&mut p.graph_mut(g).unwrap().layers[0].x_axis);
+        let xid = p.graph(g).unwrap().layers[0].plots[0].x.unwrap();
+        let mut labels = |format: NumberFormat| -> Vec<String> {
+            p.column_mut(xid).unwrap().format = format;
+            texts(&doc(&svg_of(&p, g)))
+        };
+        let want = labels(NumberFormat::Date(DatePattern::Iso));
+        let got = labels(NumberFormat::Custom(FormatCode::new("Dyyyy-MM-dd").unwrap()));
+        if got != want || got.iter().all(|t| t != there) || got.iter().any(|t| t == absent) {
+            wrong.push(format!("{what}: {got:?}, built-in {want:?}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
 // ----- text tick labels and column charts (graphing spec section 14) --------

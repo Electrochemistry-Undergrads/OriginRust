@@ -430,6 +430,10 @@ at the same place, the look of the triangles and points, whether a line is drawn
 | `matrix set P [--formula F] [--cols N --rows N --x-range --y-range]` | Set Values and Set Dimensions |
 | `matrix transform P transpose|flip-horizontal|flip-vertical|rotate-cw|rotate-ccw|rotate-180|expand|shrink [--cols f --rows f] [--coordinates]` | structure operations |
 | `matrix filter P average|horizontal-prewitt|vertical-prewitt|horizontal-sobel|vertical-sobel [--padding zero|map|repeat] [--in-place]` | Special Filter (section 7m), into a new matrix window or over the values |
+| `matrix integrate P [--matrix --sheet]` | 2D Volume Integrate (section 7o): `volume` and `cells left out` |
+| `matrix replace P --condition eq\|lt\|le\|gt\|ge\|ne --find N\|-- --replace N\|-- [--tolerance 0.01] [--absolute] [--keep-sign] [--else-missing] [-o FILE]` | Replace (section 7o) in place, one undo step; reports the cells found |
+| `matrix interpolate P [--method nearest\|bilinear\|spline] [--cols N] [--rows N] [--x-range A:B] [--y-range A:B] [-o FILE]` | 2D Interpolate/Extrapolate (section 7o), into a new matrix book |
+| `matrix export P -o FILE [--separator tab\|comma\|space\|comma-tab\|comma-space\|semicolon] [--xy]` | Export ASCII (section 7o); a `.csv` file takes comma (default) or semicolon |
 | `matrix to-sheet P [--method direct|xyz] [--layout ...] [--y-const-first] [--skip-missing] [--export FILE]` | matrix to a new worksheet |
 | `matrix stats P` | n, missing, mean, sd, min, max, sum |
 | `matrix plot INPUT -o fig.png [-t contour|contour-lines|heatmap] [--xyz X,Y,Z] [--major N --minor N --z-min --z-max] [--lines|--no-lines] [--labels] [--show-triangles] [--show-points] [--boundary X,Y] [--no-scale] [--palette ...] [--save P]` | heat map or contour plot of a matrix or of XYZ columns |
@@ -847,6 +851,75 @@ does Argos (tests in `crates/core/tests/it/matrix_expand.rs`).
   that row stays among the data as well.
 - A filter that hides every row is refused.
 - Not measured: the conversion of XYZ columns with a filter (Argos uses all rows).
+
+## 7o. Matrix tools: 2D Volume Integrate, Replace, 2D Interpolate/Extrapolate, export as ASCII (T835, 2026-12-26, not measured)
+
+The facts come from OriginLab's published help: Analysis > Mathematics > 2D Volume Integrate (`integ2`), Edit >
+Replace (`mreplace`), Analysis > Mathematics > 2D Interpolate/Extrapolate (`minterp2`) and File > Export > ASCII
+(`expmatasc`). Nothing here was run in Origin: "not measured" in every part. The edge rules are Argos's choices.
+The code is `crates/core/src/matrix_tools.rs`; the file writer is `argos_ops::tabular::write_matrix_ascii`.
+
+**2D Volume Integrate** (menu Analysis > Mathematics, in the matrix window)
+
+- Documented: the volume between the plane Z = 0 and the matrix surface. For each cell between four neighbouring
+  points, the mean of the four values times `dx * dy`; the cells are summed. Z below 0 counts negative.
+- Documented option: "Interpolate for Missing Value" (default off) and one output, the integral, in the Results Log.
+- Argos's choices: `dx` and `dy` are the X and Y ranges divided by the number of gaps, taken as positive, so a
+  reversed range gives the same volume. A cell with a missing corner is left out, and the count is reported (no
+  "Interpolate for Missing Value" option; the help does not say how it works). Fewer than two rows or two columns,
+  or no complete cell, is an error.
+- Output: the status bar and the log read `Volume under MBook1: <value>` with 10 significant digits, and a note of
+  the cells left out when there are some. The matrix is not changed.
+
+**Replace** (menu Matrix > Replace..., in the matrix window; Origin has it under Edit)
+
+- Documented: the condition (`cond`, default equal): `=`, `<`, `<=`, `>`, `>=`, `<>`. "Find What (-- for Missing
+  Value)", "Replace With", "Absolute Error" (default 0.01; values closer than this are equal; not used for `>`,
+  `<` and `<>`), "Use Absolute Value in Condition", "Keep Sign if Condition True" and "Set as Missing if Condition
+  False" (all off by default). Output Matrix: the input itself.
+- Argos's choices: only the active sheet (no "Look In" scope). Equal means `|v - find| < tolerance`; a tolerance of 0
+  means `v == find`. `<=` means `v < find` or equal, and `>=` means `v > find` or equal, with the same tolerance.
+  `<>` means `v != find` exactly. With "absolute value", `|v|` is compared with `find` as typed. Keep sign: the new
+  value is `-replace` where the old value is negative, else `replace`. A missing cell matches only `=` with `find`
+  `--`. `<>` with `find` `--` matches every number. A missing cell that does not match stays missing. `Replace With`
+  may be `--`. The change is one undo step ("Replace Values"); the status bar says how many cells were found.
+
+**2D Interpolate/Extrapolate** (menu Analysis > Mathematics, in the matrix window)
+
+- Documented: the methods Nearest, Bilinear, Bicubic Convolution, Spline (the default; the help points to NAG
+  `e02dec`, a bicubic B-spline), Biquadratic and Bicubic Lagrange; Number of Cols and Rows, first and last X and Y
+  (automatic by default); "Missing Value Pretreatment" (Skip or Renka-Cline).
+- Implemented: Nearest, Bilinear and Spline. Spline is the tensor product of cubic splines with not-a-knot ends (3
+  points along a direction give a parabola, 2 a line, 1 a constant), computed with `argos_calc::interp1` first along
+  each row and then along each new column. Left out: Bicubic Convolution, Biquadratic, Bicubic Lagrange and
+  Renka-Cline (the help does not give their windows or edge rules).
+- Argos's choices: the default size and ranges are the input's. Outside the input range Bilinear and Spline continue
+  the end piece, and Nearest takes the edge. A tie in Nearest takes the higher index (y = 1.5 between rows at 1 and 2
+  takes the row at 2). Missing values: Spline refuses the input ("fill the missing ones first"); Nearest and Bilinear
+  give a missing result wherever one of the cells they use is missing (Bilinear: any of the four neighbours, also
+  with weight 0).
+- Output: a new matrix book, long name `Interpolation of MBook1` (the book's name), with the sheet's name and its
+  X, Y and Z labels copied. One undo step ("2D Interpolate/Extrapolate").
+- Checked: the numbers of a 4 x 5 input onto 4 x 3 for each method, against scipy (`RectBivariateSpline` with
+  `s = 0`, `RegularGridInterpolator`) in the tests; the same size and ranges give the input back.
+
+**Export as ASCII** (menu File > Export > Matrix as ASCII..., in the matrix window)
+
+- Documented: file types `.dat` (the default), `.txt` and `.csv`; separators Tab (default), comma, space, comma and
+  tab, comma and space; for `.csv` a comma (default) or a semicolon; "Full precision" (on); missing values as `--`
+  (on); "Export XY Coordinates" (off).
+- Argos's choices: one line per matrix row, the first row first, lines ending in CR LF as the other ASCII exports.
+  With XY coordinates, the first line is a missing value (`--`) and then the X values; every other line is the Y value
+  and then the values of that row. There are no label rows. A semicolon `.csv` writes decimal commas, as the
+  worksheet writer does. The file is written from a worksheet made for the export only; the project is not changed.
+
+**Command line** (section 7): `matrix integrate`, `matrix replace`, `matrix interpolate` and `matrix export`, with the
+options of the menus. `matrix interpolate` saves a new matrix book, as `matrix filter` does. There is no matrix tool
+in the MCP server.
+
+**Not measured**: every number and edge rule above, in particular the missing-value rules (Origin is known to treat
+a missing value as a number in some matrix tools; that is not copied), the reversed ranges, Origin's tie rules and
+spline details, and the exported file's XY layout. Which tolerance `<=` and `>=` use is Argos's choice.
 
 ## 8. What was not verified, and what is left
 

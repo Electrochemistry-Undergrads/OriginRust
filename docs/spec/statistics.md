@@ -1468,7 +1468,26 @@ puts three tables side by side, each in its own columns of different length like
 (`Data`, `Distribution` on the first row of each family, `Parameter`, `Estimate`, `Lower 95%`, `Upper 95%`, `SD of Estimate`), the goodness-of-fit table
 (`Data`, `Distribution`, `Test`, `Statistic`, `P-value` as text, `Decision`) and the Argos extras. Origin's report also
 has a title block and a descriptive-statistics table (N, Missing, mean, SD, SEM, the 95 % limits of the mean, minimum,
-quartiles, median, maximum), which Argos does not make (see 16.4).
+quartiles, median, maximum). Argos writes these two tables too, after its own columns, one row per input column (T838,
+not measured: the layout and the names are Argos's choice): `Data (statistics)`, `N total`, `Missing`, `Mean`,
+`Standard Deviation`, `SE of Mean`, `Lower 95% CI of Mean`, `Upper 95% CI of Mean`; and `Data (quantiles)`, `Minimum`,
+`1st Quartile`, `Median`, `3rd Quartile`, `Maximum`, `Interquartile Range`, `Range`. The quartiles follow Argos's Origin
+rule (`quantile_origin`), the limits of the mean use Student's t. Each run also writes one note per column with these
+numbers, so that the command line prints them. The report's title block is not made (see 16.4).
+
+**Discrete families (T838, not measured).** The window's Distribution type "Discrete" (`analyze distfit --family
+binomial,poisson`, MCP the same) fits Binomial and Poisson. Each value of a column is a count. The formulas follow
+OriginLab's published help "Algorithms (Distribution Fit)", not measured in Origin: Binomial `p` is the pooled
+proportion and its limits are Wilson's score interval; Poisson `lambda` is the mean and its limits follow the help's
+`lambda -/+ z sqrt(lambda)`. Argos's choices: each value of a column is a number of successes out of `N` trials (the
+sample size, default 10, one for the whole run); pooled over the `m` values the Wilson formula uses `n = m N`, and the
+Poisson limits are `lambda -/+ z sqrt(lambda / m)` (the help leaves out `/m`; with one value the two agree; the
+lower limit is not clipped at 0). `SD of Estimate` is `sqrt(p (1-p) / (m N))` and `sqrt(lambda / m)`. The parameters
+are named `Probability p` and `Mean lambda`. Values must be whole numbers from 0 (and at most `N` for the Binomial);
+otherwise the whole run is refused. The discrete and continuous families are not mixed in one run. The parameter table
+and the Argos extras (log-likelihood, AIC and BIC with k = 1 and n = m) are written; there are no goodness-of-fit rows,
+and the sheet says so in a note: "Goodness-of-fit tests are not made for discrete distributions." (the help does not
+say how Origin tests them).
 
 ### 16.2 Probability plot and Q-Q plot
 
@@ -1573,9 +1592,12 @@ Still unmeasured against Origin (the Distribution Fit):
   of the Distribution Fit window.
 - Where exactly the A-D p of the normal and lognormal turns into `<0.005`: between `z = 107.75` (a number) and 161.6
   (`<0.005`, case `distfit_sweep/z1_n`); Argos switches at 153.467 (16.1).
-- The descriptive-statistics, quantile and title tables of the report (measured as text in `facts.md` F2; not built); the
-  significance level option, grouping, discrete families (binomial, Poisson) and the other distributions of Origin's
-  list; the dialog screenshots (titles, option labels, menu order).
+- The title block of the report (measured as text in `facts.md` F2; not built; the descriptive-statistics and quantile
+  tables are built since T838, their layout not measured); the significance level option, grouping, the other
+  distributions of Origin's list; the dialog screenshots (titles, option labels, menu order).
+- The discrete families (Binomial, Poisson, T838): nothing measured. The layout, names, several values per column,
+  limits and the criteria are Argos's choices or the help's formulas; no goodness-of-fit test of them (unknown in
+  Origin). An Origin run of `distfit ... type:=1 dist.bino:=1 dist.poi:=1` would settle the rest.
 - The Weibull together with the plain K-S test (opens a dialog in script mode).
 - Fitting a threshold (Origin fits only these two-parameter forms), censored data.
 - The window titles, option labels and defaults of the three windows, the sheet and graph names (`DistFit1`,

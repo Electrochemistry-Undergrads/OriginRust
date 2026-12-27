@@ -728,9 +728,6 @@
      "text": true
     }
    },
-   "known": {
-    "r": "a custom display format or an invalid code; custom formats are T810's"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -793,9 +790,6 @@
     "r": {
      "text": true
     }
-   },
-   "known": {
-    "r": "a custom display format or an invalid code; custom formats are T810's"
    },
    "origin": {
     "status": "ok",
@@ -1238,9 +1232,6 @@
      "text": true
     }
    },
-   "known": {
-    "r": "Origin writes 17 significant digits and zeros for .15; Argos does not"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -1286,6 +1277,9 @@
       "5.000000000000000E-04"
      ]
     }
+   },
+   "known": {
+    "r": "of 38 values, Argos writes Origin's 17 significant digits except in a few whose 17th digit differs (123456.789 is ...020000 in Origin, the nearest double gives ...000000); how Origin converts is not known"
    }
   },
   {
@@ -1556,9 +1550,6 @@
      "text": true
     }
    },
-   "known": {
-    "r": "a custom display format or an invalid code; custom formats are T810's"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -1622,9 +1613,6 @@
      "text": true
     }
    },
-   "known": {
-    "r": "a custom display format or an invalid code; custom formats are T810's"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -1670,6 +1658,9 @@
       "\u0001"
      ]
     }
+   },
+   "known": {
+    "r": "Origin writes the control character 1 for D with letters that are no date format"
    }
   },
   {
@@ -1751,9 +1742,6 @@
      "text": true
     }
    },
-   "known": {
-    "r": "a custom display format or an invalid code; custom formats are T810's"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -1816,9 +1804,6 @@
     "r": {
      "text": true
     }
-   },
-   "known": {
-    "r": "a custom display format or an invalid code; custom formats are T810's"
    },
    "origin": {
     "status": "ok",
@@ -1883,9 +1868,6 @@
      "text": true
     }
    },
-   "known": {
-    "r": "a custom display format or an invalid code; custom formats are T810's"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -1948,9 +1930,6 @@
     "r": {
      "text": true
     }
-   },
-   "known": {
-    "r": "a custom display format or an invalid code; custom formats are T810's"
    },
    "origin": {
     "status": "ok",
@@ -2015,9 +1994,6 @@
      "text": true
     }
    },
-   "known": {
-    "r": "a custom display format or an invalid code; custom formats are T810's"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -2081,9 +2057,6 @@
      "text": true
     }
    },
-   "known": {
-    "r": "a custom display format or an invalid code; custom formats are T810's"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -2146,9 +2119,6 @@
     "r": {
      "text": true
     }
-   },
-   "known": {
-    "r": "a custom display format or an invalid code; custom formats are T810's"
    },
    "origin": {
     "status": "ok",
@@ -3095,9 +3065,6 @@
      "text": true
     }
    },
-   "known": {
-    "r": "a custom display format or an invalid code; custom formats are T810's"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -3160,9 +3127,6 @@
     "r": {
      "text": true
     }
-   },
-   "known": {
-    "r": "a custom display format or an invalid code; custom formats are T810's"
    },
    "origin": {
     "status": "ok",
@@ -3605,9 +3569,6 @@
      "text": true
     }
    },
-   "known": {
-    "r": "Origin writes 17 significant digits and zeros for .15; Argos does not"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -3653,6 +3614,9 @@
       "5.000000000000000E-04"
      ]
     }
+   },
+   "known": {
+    "r": "of 38 values, Argos writes Origin's 17 significant digits except in a few whose 17th digit differs (123456.789 is ...020000 in Origin, the nearest double gives ...000000); how Origin converts is not known"
    }
   },
   {
@@ -3923,9 +3887,6 @@
      "text": true
     }
    },
-   "known": {
-    "r": "a custom display format or an invalid code; custom formats are T810's"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -3989,9 +3950,6 @@
      "text": true
     }
    },
-   "known": {
-    "r": "a custom display format or an invalid code; custom formats are T810's"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -4037,6 +3995,9 @@
       "\u0001"
      ]
     }
+   },
+   "known": {
+    "r": "Origin writes the control character 1 for D with letters that are no date format"
    }
   },
   {
@@ -4118,9 +4079,6 @@
      "text": true
     }
    },
-   "known": {
-    "r": "a custom display format or an invalid code; custom formats are T810's"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -4183,9 +4141,6 @@
     "r": {
      "text": true
     }
-   },
-   "known": {
-    "r": "a custom display format or an invalid code; custom formats are T810's"
    },
    "origin": {
     "status": "ok",
@@ -4250,9 +4205,6 @@
      "text": true
     }
    },
-   "known": {
-    "r": "a custom display format or an invalid code; custom formats are T810's"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -4315,9 +4267,6 @@
     "r": {
      "text": true
     }
-   },
-   "known": {
-    "r": "a custom display format or an invalid code; custom formats are T810's"
    },
    "origin": {
     "status": "ok",
@@ -4382,9 +4331,6 @@
      "text": true
     }
    },
-   "known": {
-    "r": "a custom display format or an invalid code; custom formats are T810's"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -4448,9 +4394,6 @@
      "text": true
     }
    },
-   "known": {
-    "r": "a custom display format or an invalid code; custom formats are T810's"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -4513,9 +4456,6 @@
     "r": {
      "text": true
     }
-   },
-   "known": {
-    "r": "a custom display format or an invalid code; custom formats are T810's"
    },
    "origin": {
     "status": "ok",

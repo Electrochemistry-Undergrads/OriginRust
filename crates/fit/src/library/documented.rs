@@ -391,7 +391,7 @@ fn two_michaelis_vmax(x: &[f64], y: &[f64], ka: f64, kb: f64) -> Option<(f64, f6
         by += c2 * y;
     }
     let det = aa * bb - ab * ab;
-    if !(det.abs() > 1e-12 * aa * bb) {
+    if det.is_nan() || det.abs() <= 1e-12 * aa * bb {
         return None;
     }
     let v1 = (ay * bb - by * ab) / det;

@@ -177,7 +177,7 @@ fn slope(kinds: &[&Bounds]) -> Option<f64> {
             kx += (k - mean) * (0.5 * (l + h) - at);
         }
     }
-    (kk > 0.0).then(|| kx / kk)
+    (kk > 0.0).then_some(kx / kk)
 }
 
 /// The wave that passes the edges, numbered with `step`, with the most room, and that room.

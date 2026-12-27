@@ -510,7 +510,7 @@ fn random_square_waves_reach_their_true_wave() {
                 let from =
                     if n > 5000 { rss(&guess) } else { fit(&f, &x, &y, &FitOptions::default()).unwrap().stats.rss };
                 let part = from / rss(&truth);
-                if !(part <= 1.01) {
+                if part.is_nan() || part > 1.01 {
                     bad.push(format!(
                         "{name} {n} rows, noise {noise}: {part} times that of {truth:?}, guess {guess:?}"
                     ));
@@ -589,7 +589,8 @@ fn a_bad_row_or_a_gap_does_not_hide_a_square_wave() {
                 let guess = (f.init.as_ref().unwrap())(&x, &y);
                 // One or two edges can still be off by a row; each such row adds the squared height, 4. A lost wave has 300.
                 let limit = rss(&truth) + 2.5 * 4.0;
-                if !(rss(&guess) <= limit) {
+                let start = rss(&guess);
+                if start.is_nan() || start > limit {
                     bad.push(format!("{name} {at:?}: {} for {}, {truth:?}, guess {guess:?}", rss(&guess), rss(&truth)));
                 }
             }

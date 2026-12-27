@@ -403,15 +403,16 @@ pub(super) struct XRange {
 }
 
 /// The X coordinates for the rows of `x`: its own values when they are evenly spaced, that is when each finite X
-/// lies within half a step of its place on the line through the first and the last; a missing X at an end is
-/// filled in by the step. Otherwise (also with one X, or all the same) the row numbers of the worksheet: a matrix
+/// lies within half a step (with more than 500 rows: 0.1 % of the range, as the jitter of a clock adds up) of its
+/// place on the line through the first and the last; a missing X at an end is filled in by the step. Otherwise (also with one X, or all the same) the row numbers of the worksheet: a matrix
 /// has evenly spaced columns only, so any other X would stand at wrong places. `first` is the 0-based row of `x[0]`.
 fn x_range(x: &[f64], first: usize) -> XRange {
     let by_step = || {
         let step = signed_x_step(x)?;
         let a = x.iter().position(|v| v.is_finite())?;
         let b = x.iter().rposition(|v| v.is_finite())?;
-        let even = |(i, v): (usize, &f64)| (v - (x[a] + step * (i - a) as f64)).abs() <= 0.5 * step.abs();
+        let limit = f64::max(0.5, 0.001 * (b - a) as f64) * step.abs();
+        let even = |(i, v): (usize, &f64)| (v - (x[a] + step * (i - a) as f64)).abs() <= limit;
         if !x.iter().enumerate().filter(|(_, v)| v.is_finite()).all(even) {
             return None;
         }
@@ -816,6 +817,17 @@ mod tests {
             assert!((got.from - want.0).abs() < 1e-12 && (got.to - want.1).abs() < 1e-12, "{x:?}: {got:?}");
             assert_eq!(got.rows, rows, "{x:?}");
         }
+    }
+
+    #[test]
+    fn the_jitter_of_a_long_recording_keeps_the_x_axis() {
+        // 10 000 rows whose steps are 1 % longer in the first half: the middle is 25 steps from its place, a quarter
+        // of a percent; with 0.1 % it is 2.5 steps, which nobody sees on the map.
+        let x =
+            |longer: f64| -> Vec<f64> { (0..10_000).map(|i| f64::from(i) + longer * f64::from(i.min(5000))).collect() };
+        let got = x_range(&x(0.001), 0);
+        assert!(!got.rows && got.from == 0.0 && got.to == 10_004.0, "{got:?}");
+        assert!(x_range(&x(0.01), 0).rows);
     }
 
     /// [`cwt_sheet`] of 64 rows with scales 1, 2, 4 and the X `x`, run with the matrix.

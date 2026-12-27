@@ -2453,7 +2453,7 @@ Built from OriginLab's published pages (not measured in Origin; the checks are n
   column): rows are the scales, columns are the rows the run used (a masked cell or trailing blank stops the row count), X
   coordinates are that signal's own X values, and a heat map of the book.
   - **X range:** the columns of a matrix are evenly spaced, so the X of the first and last row used are the range only when X is
-    even: each X lies within half a step of its place (falling X and missing X are fine; a missing X at an end is filled in by
+    even: each X lies within half a step of its place, or 0.1 % of the range with more than 500 rows (falling X and missing X are fine; a missing X at an end is filled in by
     the mean step). Otherwise (logarithmic X, the sweeps of a CV, unsorted rows, one X) the range is the worksheet's row numbers, and a
     note in the results log says so. OriginLab's finished tutorial picture (SP_Tutorial_Wavelet_17) shows sample
     numbers, 0 to about 1000, for X = 0 to 1; Argos uses X when it is even. The range is always finite, as a project file

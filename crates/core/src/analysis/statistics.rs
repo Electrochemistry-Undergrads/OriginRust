@@ -1227,7 +1227,7 @@ fn normality(spec: &NormalitySpec, inputs: &[Input<'_>]) -> Result<Output, Analy
 
 // ----- two-way ANOVA ---------------------------------------------------------------------------------
 
-pub(super) use crate::indexed::level_text;
+use crate::indexed::factor_index;
 
 /// The level text of a factor cell as the ANOVAs read it (T254): `None` for a masked cell or an
 /// ignored row, as for the data values and in the categorical tools.
@@ -1235,20 +1235,12 @@ pub(super) fn shown_level(sheet: &Worksheet, c: &Column, row: usize) -> Option<S
     if cell_left_out(sheet, c, row) {
         return None;
     }
-    level_text(c, row)
+    crate::indexed::factor_text(c, row)
 }
 
 /// True for a masked cell or an ignored row (T254, T255).
 pub(super) fn cell_left_out(sheet: &Worksheet, c: &Column, row: usize) -> bool {
     !sheet.analysis_includes_row(row) || c.active_mask().is_some_and(|m| m.contains(&row))
-}
-
-/// The number of a level in `levels`, which grows by the levels in the order they first appear.
-fn level_index(levels: &mut Vec<String>, name: &str) -> usize {
-    levels.iter().position(|l| l == name).unwrap_or_else(|| {
-        levels.push(name.to_string());
-        levels.len() - 1
-    })
 }
 
 /// The two-way ANOVA's report, and with a means comparison the groups of each factor (and of the cells) for the
@@ -1311,8 +1303,8 @@ pub(super) fn two_way_anova(
                 let (la, lb) = (shown_level(sheet, ca, row), shown_level(sheet, cb, row));
                 match (&la, &lb) {
                     (Some(la), Some(lb)) if !value.is_nan() => {
-                        a.push(level_index(&mut levels_a, la));
-                        b.push(level_index(&mut levels_b, lb));
+                        a.push(factor_index(&mut levels_a, la));
+                        b.push(factor_index(&mut levels_b, lb));
                         y.push(value);
                     }
                     // Rows that are empty in all three columns are just the end of a shorter column.
@@ -1337,7 +1329,7 @@ pub(super) fn two_way_anova(
                     return Err(AnalysisError::Empty(c.short_name.clone()));
                 }
                 let (first, last) = row_limits(data.len(), &c.short_name)?;
-                let (ia, ib) = (level_index(&mut levels_a, la.trim()), level_index(&mut levels_b, lb.trim()));
+                let (ia, ib) = (factor_index(&mut levels_a, la.trim()), factor_index(&mut levels_b, lb.trim()));
                 for &v in &data[first..=last.min(data.len() - 1)] {
                     if v.is_nan() {
                         continue;

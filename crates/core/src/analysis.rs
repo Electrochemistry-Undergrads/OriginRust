@@ -2666,7 +2666,7 @@ fn statistics_table(
             })
             .collect();
         if !spec.more.is_empty() {
-            let mut m = calc::more_stats(data, w);
+            let mut m = calc::more_stats(data, w, spec.divisor);
             // The index counts in the data set; map it to the position in the input column (or appended list).
             let at = |index: f64| {
                 if index.is_nan() { index } else { (set.positions[index as usize - 1] + 1) as f64 }
@@ -2712,13 +2712,7 @@ fn statistics_table(
         ));
     }
     if !weighted.is_empty() {
-        let limits = if spec.confidence_limits {
-            " As Origin documents, the confidence limits of the mean use SD / sqrt(N) and not the SEM, \
-             SD / sqrt(sum of weights)."
-        } else {
-            ""
-        };
-        notes.push(format!("Weights: {}.{limits}", weighted.join(", ")));
+        notes.push(format!("Weights: {}.", weighted.join(", ")));
     }
     if spec.divisor != VarianceDivisor::Df {
         notes.push(format!("Variance divisor {}: {}.", spec.divisor.name(), spec.divisor.text()));
@@ -2918,8 +2912,8 @@ fn row_statistics(
     if !more.is_empty() {
         let mut columns = vec![Vec::with_capacity(rows); more.len()];
         for row in &cells {
-            let (s, m) =
-                (calc::stats_with_method(row, None, VarianceDivisor::Df, spec.quantile), calc::more_stats(row, None));
+            let s = calc::stats_with_method(row, None, VarianceDivisor::Df, spec.quantile);
+            let m = calc::more_stats(row, None, VarianceDivisor::Df);
             for (column, q) in columns.iter_mut().zip(&more) {
                 column.push(if s.n == 0 { f64::NAN } else { q.value(&s, &m) });
             }

@@ -173,6 +173,45 @@ fn indexed_data_give_the_report_of_the_same_groups_in_columns() {
     }
 }
 
+/// Levels that differ only in case are one level: from the fifth row on, some levels are written in capitals.
+#[test]
+fn indexed_levels_ignore_case_as_origin_reads_them() {
+    let (mut p, book, ids) = raw();
+    let (a, _) = run(&mut p, book, &ids, Tool::Anova(AnovaSpec::default())).unwrap();
+    let (mut level, y) = indexed_rows();
+    for (i, l) in level.iter_mut().enumerate() {
+        if i >= 4 && i % 2 == 1 {
+            *l = l.to_uppercase();
+        }
+    }
+    let mut q = Project::new();
+    let book2 = q.add_workbook("spelled");
+    let ids2 =
+        vec![add(&mut q, book2, "tree", ColumnData::text(level)), add(&mut q, book2, "height", ColumnData::numeric(y))];
+    let spec = AnovaSpec { indexed: true, ..Default::default() };
+    let (b, _) = run(&mut q, book2, &ids2, Tool::Anova(spec)).unwrap();
+    assert_eq!(b[0].1, NAMES, "one level per name, spelled as it first appears");
+    for (x, y) in a.iter().zip(&b).skip(1) {
+        assert_eq!(format!("{:?}", x.2), format!("{:?}", y.2), "{}", x.0);
+    }
+}
+
+/// Many different levels: the grouping looks each name up in a table, so 50,000 levels finish quickly.
+#[test]
+fn indexed_data_with_many_levels_group_quickly() {
+    let n = 50_000;
+    let level: Vec<String> = (0..2 * n).map(|i| format!("L{}", i / 2)).collect();
+    let y: Vec<f64> = (0..2 * n).map(|i| (i % 7) as f64).collect();
+    let mut p = Project::new();
+    let book = p.add_workbook("many");
+    let ids =
+        vec![add(&mut p, book, "tree", ColumnData::text(level)), add(&mut p, book, "height", ColumnData::numeric(y))];
+    let spec = AnovaSpec { indexed: true, comparison: None, ..Default::default() };
+    let (b, _) = run(&mut p, book, &ids, Tool::Anova(spec)).unwrap();
+    assert_eq!(b[0].1.len(), n, "one level per name");
+    assert_eq!(b[0].1[n - 1], format!("L{}", n - 1));
+}
+
 #[test]
 fn indexed_data_leave_out_masked_cells() {
     let (mut p, book, ids) = indexed();

@@ -2540,11 +2540,11 @@ mod tests {
             let i = out["table"]["headers"].as_array().unwrap().iter().position(|h| h == name).unwrap();
             out["table"]["rows"][0]["values"][i].as_f64().unwrap()
         };
-        assert_eq!(
-            (at("Mean"), at("Sum of Weights"), at("Corrected Sum of Squares"), at("Mode")),
-            (2.75, 4.0, 6.75, 1.0)
-        );
+        assert_eq!((at("Mean"), at("Sum of Weights"), at("Corrected Sum of Squares")), (2.75, 4.0, 6.75));
         assert!((at("SD") - (6.75f64 / 4.0).sqrt()).abs() < 1e-15);
+        // No value occurs twice, so there is no mode, as in Origin.
+        let i = out["table"]["headers"].as_array().unwrap().iter().position(|h| h == "Mode").unwrap();
+        assert_eq!(out["table"]["rows"][0]["values"][i], Value::Null);
         let request = json!({"tool": "statistics", "columns": ["A"], "options": {"divisor": "xx"}});
         assert!(analyze(&mut s.ctx(), &request).is_err());
     }

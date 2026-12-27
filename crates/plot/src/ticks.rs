@@ -11,8 +11,8 @@ use std::sync::Arc;
 
 /// The multiplication sign used in scientific tick labels.
 const TIMES: char = '\u{d7}';
-/// The real minus sign (U+2212) used for negative numbers.
-const MINUS: char = '\u{2212}';
+/// The sign of negative numbers: Origin writes its tick labels with a hyphen-minus, not U+2212.
+const MINUS: char = '-';
 
 /// An axis with everything decided: limits, ticks and label text.
 #[derive(Clone, Debug, PartialEq)]
@@ -1404,7 +1404,7 @@ mod tests {
         a.min = Some(-1.0);
         a.max = Some(1.0);
         let r = resolve_axis(&a, None);
-        assert_eq!(r.labels[0], "\u{2212}1.0");
+        assert_eq!(r.labels[0], "-1.0");
         assert_eq!(r.labels[r.labels.len() / 2], "0.0");
     }
 
@@ -1517,8 +1517,8 @@ mod tests {
         a.min = Some(-3e-5);
         a.max = Some(3e-5);
         let r = resolve_axis(&a, None);
-        assert!(r.labels.contains(&"\u{2212}2\u{d7}10\\+(\u{2212}5)".to_string()), "{:?}", r.labels);
-        assert_eq!(scientific(1.25e-7, None), "1.25\u{d7}10\\+(\u{2212}7)");
+        assert!(r.labels.contains(&"-2\u{d7}10\\+(-5)".to_string()), "{:?}", r.labels);
+        assert_eq!(scientific(1.25e-7, None), "1.25\u{d7}10\\+(-7)");
         assert_eq!(decimal(-0.0, 1), "0.0");
         assert_eq!(decimal(-0.04, 1), "0.0");
     }
@@ -1539,14 +1539,14 @@ mod tests {
         let r = resolve_axis(&a, Some((0.001, 1.0)));
         assert_eq!(r.labels[0], "0.001");
         // Beyond 0.001 and 1000000 Origin writes 1E-4 and 1E7.
-        assert_eq!(log_label(-4, TickFormat::Auto), "1E\u{2212}4");
+        assert_eq!(log_label(-4, TickFormat::Auto), "1E-4");
         assert_eq!(log_label(7, TickFormat::Auto), "1E7");
         assert_eq!(log_label(6, TickFormat::Auto), "1000000");
         assert_eq!(log_label(0, TickFormat::Decimal(2)), "1");
         // The scientific format keeps powers of ten.
         a.tick_format = TickFormat::Scientific(0);
         let r = resolve_axis(&a, Some((0.001, 1.0)));
-        assert_eq!(r.labels[0], "10\\+(\u{2212}3)");
+        assert_eq!(r.labels[0], "10\\+(-3)");
         a.tick_format = TickFormat::Auto;
         // Data on powers of ten are padded too (measured in Origin: 10..1000 gives 6..2000).
         let r = resolve_axis(&a, Some((10.0, 1000.0)));

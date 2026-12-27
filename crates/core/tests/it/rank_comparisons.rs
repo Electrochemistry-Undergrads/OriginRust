@@ -176,6 +176,29 @@ fn indexed_and_raw_friedman_agree_and_list_both_comparisons() {
     assert!((numbers(&long, "Z Value")[0] + 1.75).abs() < 1e-12);
 }
 
+/// The same numbers as `blocks_indexed`, with the spelling of the names varied: a level is `ctrl` or `CTRL` (one
+/// level, as Origin reads it), and a subject is `S1` or `S1 ` with a trailing blank (one subject).
+fn blocks_spelled() -> (Project, WindowId, Vec<ColumnId>) {
+    let (mut f, mut y, mut s) = (Vec::new(), Vec::new(), Vec::new());
+    for (subject, t) in (0..8).flat_map(|s| (0..3).map(move |t| (s, t))) {
+        let level = ["ctrl", "trt", "x"][t];
+        f.push(if subject % 2 == 0 { level.to_string() } else { level.to_uppercase() });
+        s.push(if t % 2 == 0 { format!("S{}", subject + 1) } else { format!("S{} ", subject + 1) });
+        y.push(BLOCKS[t][subject]);
+    }
+    project(vec![("drug", text(f)), ("score", ColumnData::numeric(y)), ("who", text(s))])
+}
+
+#[test]
+fn friedman_reads_levels_ignoring_case_and_subjects_ignoring_blanks() {
+    let (mut p, book, ids) = raw(&BLOCKS, &["ctrl", "trt", "x"]);
+    let wide = run(&mut p, book, &ids, friedman(false)).unwrap();
+    let (mut q, book2, ids2) = blocks_spelled();
+    let long = run(&mut q, book2, &ids2, friedman(true)).unwrap();
+    assert_eq!(texts(&long, "Treatment"), ["ctrl", "trt", "x"]);
+    assert_eq!(wide[1..], long[1..]);
+}
+
 #[test]
 fn an_unbalanced_indexed_design_is_refused_with_the_missing_cell() {
     let (mut p, book, ids) = blocks_indexed(Some(4));

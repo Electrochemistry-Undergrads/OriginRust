@@ -5,7 +5,7 @@
 //! percentiles are Origin's rule ([`quantile_origin`]) and the confidence interval of the mean is Student's
 //! ([`mean_confidence_limits`]).
 
-use crate::stats::{Stats, mean_confidence_limits, more_stats, quantile_origin, stats};
+use crate::stats::{Stats, mean_confidence_limits, quantile_origin, stats};
 
 /// How a box or a whisker finds its lower and upper end. The factors multiply the half length.
 #[derive(Copy, Clone, Debug, PartialEq)]
@@ -161,7 +161,8 @@ pub fn summary(sorted: &[f64], summary: Summary) -> Option<f64> {
         Summary::Sum => stats(sorted).sum,
         Summary::Sd => stats(sorted).sd,
         Summary::Se => stats(sorted).sem,
-        Summary::GeometricMean => more_stats(sorted, None).geometric_mean,
+        // only of positive values, as its spreads
+        Summary::GeometricMean => stats(&logarithms(sorted)?).mean.exp(),
     };
     v.is_finite().then_some(v)
 }

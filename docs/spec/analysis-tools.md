@@ -405,7 +405,7 @@ exact to 1e-13. The box itself cannot be reached from a script (no `percentile` 
 custom percents, `percentile()` and `prctile()` are not functions), so that the window uses method 0 by default
 rests on the quartiles of its report; its column names were not compared. A value outside 0 to 100 is refused.
 
-**The other quantities, weights and the variance divisor (T763, documented, not measured:
+**The other quantities, weights and the variance divisor (T763, built from the documentation and then measured:
 [The Statistics on Columns Dialog Box](https://docs.originlab.com/origin-help/descstats-dialog/)).** With `n` values
 `x`, weights `w` (1 without weights) and `W = sum w`:
 
@@ -414,9 +414,9 @@ rests on the quartiles of its report; its column names were not compared. A valu
 | Uncorrected, Corrected Sum of Squares (`uss`, `css`) | `sum w x^2`, `sum w (x - mean)^2` | squared |
 | Mean Absolute Deviation (`meanabsdev`) | `sum w abs(x - mean) / W` | data |
 | SD times 2, SD times 3 (`sd2`, `sd3`) | `2 s`, `3 s` | data |
-| Geometric Mean (`geomean`) | `exp(mean(ln x))`, without weights | data |
-| Geometric SD (`geosd`) | `exp(sd(ln x))`, divisor n - 1, without weights | none |
-| Mode (`mode`) | the most frequent value, the smallest on a tie (so the minimum when no value repeats) | data |
+| Geometric Mean (`geomean`) | `exp(mean(ln abs(x)))`, without weights; a single value is itself; 0 with a value of 0; missing when the number of negative values is odd | data |
+| Geometric SD (`geosd`) | `exp(sd(ln x))` over the values that are not 0, without weights; divisor n with N and WS, else n - 1; missing with a negative value | none |
+| Mode (`mode`) | the most frequent value, the smallest on a tie; missing when no value occurs twice | data |
 | Sum of Weights (`sumweights`) | `W` | of the weights |
 | Harmonic Mean (`harmonic`) | `W / sum(w / x)`; missing with a negative value, 0 with a value or a weight of 0 | data |
 | Index of Minimum, of Maximum (`indexmin`, `indexmax`) | position in the input data, from 1, missing values counted | none |
@@ -426,24 +426,41 @@ rests on the quartiles of its report; its column names were not compared. A valu
 
 - Weight methods: Direct (`w` = the weight column), Instrumental (`1/error^2`), Statistical (`1/x`). One weight column for
   every data column in the same order, or one for all.
-- Weighted moments: mean `sum w x / W`, sum `sum w x`, `s^2 = sum w (x - mean)^2 / d`, SE of mean `s / sqrt(W)`. The
-  confidence limits are documented with `s / sqrt(n)`, not with that standard error; Argos follows the page and a note under
-  the result says so.
+- Weighted moments: mean `sum w x / W`, sum `sum w x`, `s^2 = sum w (x - mean)^2 / d`, SE of mean `s / sqrt(W)`,
+  missing with the divisors N, WDF and WS. The confidence limits are `mean -/+ t(n - 1) SEM` (Origin's page says
+  `s / sqrt(n)`; its numbers use the SEM), so they are missing where the SEM is.
 - Variance divisor `d`: DF `n - 1` (default), N `n`, WDF `W - 1`, WS `W`, WVR `W - sum w^2 / W`.
 - Skewness, kurtosis: with DF `n/((n-1)(n-2)) sum w^1.5 z^3` and `n(n+1)/((n-1)(n-2)(n-3)) sum w^2 z^4 -
   3(n-1)^2/((n-2)(n-3))`, `z = (x - mean)/s`; with N and WVR `sum w^1.5 z^3 / d` and `sum w^2 z^4 / d - 3`; missing with
   WDF and WS.
-- With weights the percentiles (quartiles and any p) are those of the empirical distribution function with averaging: the
-  value where the running sum of the weights passes `p W`, the mean of two neighbours where it equals `p W`.
+- With weights the percentiles (quartiles and any p; `ocmath_percentiles`):
+  - weights that are all equal give the unweighted percentiles (ten weights of 0.1 too, and weights that
+    are all 0);
+  - else, with the values ascending, `c_i` the running sum of their weights and `T = p W / 100`: a bisection over
+    `lo = 0`, `hi = n`, `m = (lo + hi) / 2` looks for `c_m = T`, compared exactly (`c_m > T` moves `hi` to `m`, `c_m < T`
+    moves `lo` to `m`, until `m` no longer moves). Found, the percentile is `(x_m + x_(m+1)) / 2`; else it is the first
+    value whose `c` passes `T`. Values of weight 0 give several equal `c`, and the bisection decides which one is
+    taken: for 1, 2, 7, 20 the median is 4.5 with the weights 1, 0, 1, 0 and 13.5 with 1, 0, 0, 1.
+  - With no weight at all (all 0) the corrected sum of squares is 0 and the mean is missing (`allw0`).
+  - Measured on 19846 percentiles (p 0 to 99) of 1045 layouts of weights, 0 mismatches; the bisection was found on 360
+    of them and held on 450 more, the exact comparison and the case of equal weights were settled on the later ones.
 
 The page also gives the rule of the unweighted percentiles, "Empirical Distribution with Averaging". It is the rule
 measured above for the quartiles, and what Argos applies to any p. Until T763 a whole `n p` with a rounding error
 (100 values, P7: 7.000000000000001) lost its average.
 
-The page is silent on these; Argos's choices: the first row on a tie of the index; a geometric mean of 0 with a value of 0,
-missing with a negative one, and no geometric SD in either case; a row with a missing weight counts as missing; a weight of
-0 counts in N but not in the percentiles; a negative weight, an error of 0, and Statistical weighting of a value at or below
-0 are refused with the row; both medians of the MAD are weighted. The sums are taken about the mean of the differences, so
+**Measured** (suites `colstats_all`, 218 cases, and `rowstats_all`, 9 cases, `tools/origin-ref/colstats-ref.c`): Origin's
+public statistics functions (`ocmath_basic_summary_stats`, `ocmath_opt_summary_stats`, `ocmath_percentiles`,
+`ocmath_row_desc_stats_ex`), **not the dialog itself**. They have no harmonic mean, median absolute deviation or robust
+CV. Where Argos keeps its own number (`known` in the suites): Origin's t quantile of the confidence limits is up to 5e-4
+of the half width off; values near 1e9 cost it about 9 digits; equal values with WVR give it skewness and kurtosis 0.
+Not measured: weighted data with WVR (the functions change the weights they are given), the 100th percentile with
+weights (they return half the maximum), rows with a missing weight in the geometric SD, the index of minimum and maximum
+on a tie.
+
+Argos's choices: the first row on a tie of the index; a row with a missing weight counts as missing; a weight of 0
+counts in N; a negative weight, an error of 0, and Statistical weighting of a value at or below 0 are refused with the
+row; both medians of the MAD are weighted. The sums are taken about the mean of the differences, so
 a high level costs no digits. The unit of a square is `mA^2` or `(mA/cm2)^2`. With weights that carry a unit
 (Instrumental, Statistical, or a weight column with units) the columns whose size depends on the weights (SD, SEM, Sum,
 Variance, sums of squares, limits) show no unit; with the divisors WS and WVR the unit of the weights cancels, and SD, Variance

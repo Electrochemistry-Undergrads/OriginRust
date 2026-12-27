@@ -12,11 +12,11 @@
 <path d="M138.237 139.134L138.237 492.753" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="square"/>
 <path d="M138.237 492.753L138.237 501.753M274.882 492.753L274.882 501.753M411.528 492.753L411.528 501.753M548.174 492.753L548.174 501.753M206.559 492.753L206.559 497.253M343.205 492.753L343.205 497.253M479.851 492.753L479.851 497.253M616.497 492.753L616.497 497.253" fill="none" stroke="#000000" stroke-width="1.5"/>
 <path d="M138.237 433.816L129.237 433.816M138.237 315.943L129.237 315.943M138.237 198.07L129.237 198.07M138.237 492.753L133.737 492.753M138.237 374.88L133.737 374.88M138.237 257.007L133.737 257.007M138.237 139.134L133.737 139.134" fill="none" stroke="#000000" stroke-width="1.5"/>
-<text x="138.237" y="521.013" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="middle">−0.5</text>
+<text x="138.237" y="521.013" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="middle">-0.5</text>
 <text x="274.882" y="521.013" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="middle">0.0</text>
 <text x="411.528" y="521.013" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="middle">0.5</text>
 <text x="548.174" y="521.013" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="middle">1.0</text>
-<text x="122.937" y="438.406" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="end">−50</text>
+<text x="122.937" y="438.406" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="end">-50</text>
 <text x="122.937" y="320.533" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="end">0</text>
 <text x="122.937" y="202.66" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="18" fill="#000000" text-anchor="end">50</text>
 <text x="377.367" y="553.833" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="22" fill="#000000" text-anchor="middle">Potential (V)</text>

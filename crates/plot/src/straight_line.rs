@@ -50,7 +50,7 @@ fn automatic_number(value: f64, powers: bool) -> String {
     let magnitude = value.abs();
     if !powers && (0.001..=1e6).contains(&magnitude) {
         let rounded = (value * 100_000.0).round() / 100_000.0;
-        return decimal(rounded, 5).trim_end_matches('0').trim_end_matches('.').to_owned();
+        return decimal(rounded, 5).trim_end_matches('0').trim_end_matches('.').replace('-', "\u{2212}");
     }
 
     let notation = format!("{magnitude:.5E}");

@@ -9,6 +9,8 @@
 use super::details::{self, Tint, tint};
 use super::field;
 use super::objects::{self, Place};
+use super::space3d;
+use super::strings::field_text;
 use super::window::{WinAnnotation, WinColumn, WinLayer, Window};
 use argos_core::color::Color;
 use argos_core::column::Designation;
@@ -28,6 +30,9 @@ const CURVE_UNITS_PER_POINT: f64 = 500.0;
 // Window header.
 const PAGE_WIDTH_AT: usize = 0x23;
 const PAGE_HEIGHT_AT: usize = 0x25;
+/// The name of the template the graph was made from.
+const TEMPLATE_NAME_AT: usize = 0x45;
+const TEMPLATE_NAME_WIDTH: usize = 20;
 pub(super) const PAGE_GRID_AT: usize = 0x34;
 pub(super) const OBJECT_GRID_BIT: u8 = 0x02;
 pub(super) const LAYER_GRID_BIT: u8 = 0x04;
@@ -117,9 +122,9 @@ const AXIS_TICKS_AT: usize = 0x25;
 /// u16 in the axis line block: the major tick length in tenths of a point (opj-format.md 10.3).
 const AXIS_MAJOR_LEN_AT: usize = 0x4A;
 // Curve record.
-const CURVE_Y_AT: usize = 0x04;
+pub(super) const CURVE_Y_AT: usize = 0x04;
 /// Plot group bits of curve byte `0x06`: set on the first plot of a group and on the others.
-const CURVE_GROUP_AT: usize = 0x06;
+pub(super) const CURVE_GROUP_AT: usize = 0x06;
 const CURVE_GROUP_FIRST_BIT: u8 = 0x20;
 const CURVE_GROUP_MEMBER_BIT: u8 = 0x10;
 const CURVE_CONNECT_AT: usize = 0x11;
@@ -134,9 +139,9 @@ const CURVE_SIZE_AT: usize = 0x19;
 const CURVE_BAR_WIDTH_PER_PERCENT: f64 = 50.0;
 /// Origin's symbol interior number: 0 solid, 1 open, 2 to 11 the others (graphing 5.4, T323).
 const CURVE_SYMBOL_FILL_AT: usize = 0x18;
-const CURVE_X_AT: usize = 0x23;
-const CURVE_TYPE_AT: usize = 0x4C;
-const CURVE_FILL_AT: usize = 0xC2;
+pub(super) const CURVE_X_AT: usize = 0x23;
+pub(super) const CURVE_TYPE_AT: usize = 0x4C;
+pub(super) const CURVE_FILL_AT: usize = 0xC2;
 /// The colour of the symbols (and the outline of column bars): a list position, a free colour or
 /// "automatic" (spec 10.5).
 const CURVE_LINE_COLOR_AT: usize = 0x132;
@@ -303,14 +308,19 @@ pub(super) fn f64_at(b: &[u8], at: usize) -> f64 {
     }
 }
 
+/// The field plot of a matrix with Argos's usual settings.
+pub(super) fn field_plot(source: FieldSource) -> Option<FieldPlot> {
+    FieldTemplate::ContourFill.new_graph(WindowId(0), "", source).layers.remove(0).field
+}
+
 /// True for a window that holds a graph (spec section 10.0): its first layer header has the
-/// graph-layer bit set and the layer carries axis blocks. Origin 8.x and older projects write
+/// graph-layer bit set and the layer carries axis blocks (an OpenGL 3D layer has none). Origin 8.x and older projects write
 /// axis blocks for workbook and matrix layers too, so the blocks alone do not decide; the bit
 /// is clear in every workbook and matrix layer seen.
 pub(crate) fn is_graph(w: &Window) -> bool {
     w.layers.first().is_some_and(|l| {
         l.header.get(LAYER_KIND_AT).is_some_and(|b| b & LAYER_GRAPH_BIT != 0)
-            && l.axes.first().is_some_and(|g| g.len() >= 6)
+            && (l.axes.first().is_some_and(|g| g.len() >= 6) || space3d::is_3d(l))
     })
 }
 
@@ -366,8 +376,10 @@ pub(crate) fn build_from(w: &Window, columns: &Columns, warnings: &mut Vec<Strin
     // a file that marks no plot of the graph as shown is taken to not have the mark
     let marks = w.layers.iter().flat_map(|l| &l.columns).any(is_marked_shown);
     let mut numbers = Vec::new();
+    let template_name = field_text(&w.header, TEMPLATE_NAME_AT, TEMPLATE_NAME_WIDTH);
     for (k, layer) in w.layers.iter().enumerate() {
-        let (mut built, places) = build_layer(layer, k == 0, marks, &template, &graph.page, columns, &mut notes);
+        let (mut built, places) =
+            build_layer(layer, k == 0, marks, &template, &template_name, &graph.page, columns, &mut notes);
         numbers.push(places);
         let scale = f64_at(&layer.header, LAYER_SCALE_AT);
         if (scale - 1.0).abs() > 1e-6 && LayerElementScale::FIXED_RANGE.contains(&scale) {
@@ -395,6 +407,7 @@ fn build_layer(
     first: bool,
     marks_shown: bool,
     template: &Layer,
+    template_name: &str,
     page: &Page,
     columns: &Columns,
     notes: &mut Vec<String>,
@@ -519,6 +532,7 @@ fn build_layer(
     let mut text_frames = Vec::new();
     let frame_pt = (out.frame.left * page.width_pt, out.frame.top * page.height_pt);
     let frame_size = (out.frame.width * page.width_pt, out.frame.height * page.height_pt);
+    let anchored = titles_by_their_corner(&layer.annotations, frame_pt, frame_size);
     for a in &layer.annotations {
         let name = title_side(annotation_name(a), reversed);
         let text = a.text();
@@ -528,6 +542,8 @@ fn build_layer(
             size_pt /= layer_scale(h); // the layer draws its texts by its scale factor, which this one does not follow
         }
         match name.as_str() {
+            // a 3D layer titles its axes itself
+            "ZF" | "ZB" | "XT" | "YR" if space3d::is_3d(layer) => {}
             "XB" | "YL" | "XT" | "YR" => {
                 if text.trim().is_empty() || hidden(a) {
                     continue;
@@ -561,7 +577,8 @@ fn build_layer(
                 if (angle - default).abs() > 0.05 && angle < 360.0 {
                     axis.title_rotation_deg = Some(angle);
                 }
-                if let Some((along, away)) = moved_title(a, &name, frame_pt, frame_size) {
+                let page_pt = (page.width_pt, page.height_pt);
+                if let Some((along, away)) = moved_title(a, &name, anchored, frame_pt, frame_size, page_pt) {
                     axis.title_offset_pt = if name.starts_with('X') { (along, 0.0) } else { (0.0, along) };
                     axis.title_distance_pt = Some(away);
                 }
@@ -646,16 +663,38 @@ fn build_layer(
         out.shapes = lines.into_iter().chain(text_frames).chain(drawn).collect();
     }
 
+    if space3d::is_3d(layer) {
+        let first = space3d::build(&mut out, layer, template_name, page, columns, marks_shown, notes);
+        // the numbers of a legend count the plots that are drawn, as for the 2D curves below
+        let drawn = |p: usize| out.plots[..p].iter().filter(|q| q.visible).count();
+        let numbers = first.iter().map(|p| p.filter(|&p| out.plots[p].visible).map(drawn)).collect();
+        return (out, numbers);
+    }
+
     // Curves.
     let mut curves: Vec<Curve> = Vec::new();
     let mut run = GroupRun::default();
     for (i, rec) in layer.columns.iter().enumerate().filter(|(_, rec)| !is_error_plot(rec)) {
         let before = out.plots.len();
-        if out.field.is_none() && matches!(u8_at(&rec.record, CURVE_TYPE_AT), field::HEAT_MAP | field::XYZ_CONTOUR) {
+        let plot_type = u8_at(&rec.record, CURVE_TYPE_AT);
+        let of_matrix = usize::from(u16_at(&rec.record, CURVE_Y_AT))
+            .checked_sub(1)
+            .is_some_and(|set| columns.extras.matrices.contains_key(&set));
+        let is_field = matches!(plot_type, field::HEAT_MAP | field::XYZ_CONTOUR)
+            || (of_matrix && matches!(plot_type, field::MATRIX_MAP | field::MATRIX_IMAGE));
+        if out.field.is_none() && is_field {
             out.field = read_field(rec, layer, frame_size, columns, notes);
             if out.field.is_some() {
                 // a heat map or a contour closes the box of the layer
                 (out.x_axis.show_opposite, out.y_axis.show_opposite) = (true, true);
+                if of_matrix {
+                    // a matrix without names of its own for X and Y: Origin writes these
+                    for (axis, title) in [(&mut out.x_axis, "X Axis Title"), (&mut out.y_axis, "Y Axis Title")] {
+                        if axis.show_title && axis.title.is_none() {
+                            axis.title = Some(title.into());
+                        }
+                    }
+                }
                 let block = usize::from(u16_at(&rec.record, CURVE_Y_AT)).checked_sub(1);
                 if let Some(cells) = block.and_then(|set| columns.extras.blocks.get(&set)) {
                     let [x, y, _] = &cells.titles;
@@ -715,6 +754,9 @@ fn build_layer(
             out.plots[plot].decor.points.push(style);
         }
     }
+    let records: Vec<(usize, &WinColumn)> =
+        curves.iter().filter_map(|c| c.plot.map(|p| (p, &layer.columns[c.record]))).collect();
+    increment_groups(&mut out.plots, &records);
     // A group of one plot is no group.
     let sizes: Vec<u32> = out.plots.iter().filter_map(|p| p.group).collect();
     for p in &mut out.plots {
@@ -729,10 +771,123 @@ fn build_layer(
     } else {
         out.plot_offsets.clear();
     }
+    // A layer without data has nothing to name an automatic title after: Origin writes these words
+    // (the right axis of a double-Y graph whose second layer is empty). A layer whose curves could
+    // not be imported (3D) has data all the same.
+    if layer.columns.is_empty() {
+        for (axis, words) in [(&mut out.x_axis, "X Axis Title"), (&mut out.y_axis, "Y Axis Title")] {
+            if axis.show_title && axis.title.is_none() {
+                axis.title = Some(words.to_string());
+            }
+        }
+    }
     // the numbers of a legend count the plots that are drawn
     let drawn = |p: usize| out.plots[..p].iter().filter(|q| q.visible).count();
     let numbers = (0..layer.columns.len()).map(|i| plot_of(i).filter(|&p| out.plots[p].visible).map(drawn)).collect();
     (out, numbers)
+}
+
+/// Which of a plot group's lists step on from member to member, bits of the byte at 0x1B of the
+/// first curve's record: line colour, symbol shape (the fill colour of columns and bars) and symbol
+/// colour. Read off the graphs of one batch against Origin's pictures (opj-format.md 10.9).
+const CURVE_INCREMENT_AT: usize = 0x1B;
+const INCREMENT_LINE: u8 = 0x01;
+const INCREMENT_SHAPE: u8 = 0x04;
+const INCREMENT_SYMBOL: u8 = 0x40;
+
+/// Whether the members of a group hold colours of their own, which Origin draws (a file saved after
+/// the colours were set in Origin's window, or from a colour list of the group's own): a member after
+/// the first holds an RGB colour, or two or more members hold something else than the values a plot
+/// command leaves (`defaults`, list positions, or "automatic"). One member alone with a list colour
+/// is a `set` on that plot, which the group's list overrides (opj-format.md 10.9).
+fn own_colors(codes: &[Option<[u8; 4]>], defaults: &[u8]) -> bool {
+    let rgb = |c: &Option<[u8; 4]>| c.is_some_and(|c| c[3] == 1);
+    let own = |c: &Option<[u8; 4]>| rgb(c) || c.is_some_and(|c| c[3] == 0 && !defaults.contains(&c[0]));
+    codes.iter().skip(1).any(rgb) || codes.iter().filter(|c| own(c)).count() >= 2
+}
+
+/// What Origin draws for the members of a plot group where the records hold only what the group
+/// started from: a file saved by a script keeps the same values, or one changed value, in every
+/// record and Origin steps through its lists as it draws (opj-format.md 10.9). A list does not
+/// always start at the first member's value. Members with colours of their own keep them.
+fn increment_groups(plots: &mut [Plot], records: &[(usize, &WinColumn)]) {
+    let mut ids: Vec<u32> = plots.iter().filter_map(|p| p.group).collect();
+    ids.sort_unstable();
+    ids.dedup();
+    for id in ids {
+        let members: Vec<(usize, &WinColumn)> =
+            records.iter().copied().filter(|&(p, _)| plots[p].group == Some(id)).collect();
+        if members.len() < 2 {
+            continue;
+        }
+        let first = &members[0].1.record;
+        let flags = u8_at(first, CURVE_INCREMENT_AT);
+        // a high-low-close chart is one mark of three columns, not three plots that are coloured apart
+        if u8_at(first, CURVE_TYPE_AT) == 205 {
+            continue;
+        }
+        let shapes_step = flags & INCREMENT_SHAPE != 0;
+        let kind = plots[members[0].0].kind;
+        let barred = matches!(kind, PlotKind::Column | PlotKind::StackedColumn | PlotKind::Bar | PlotKind::StackedBar);
+        // columns and bars step their fill and keep their outline; areas are left as read
+        let slots: &[(usize, u8)] = if barred {
+            &[(CURVE_FILL_AT, INCREMENT_SHAPE)]
+        } else if has_fill(kind) {
+            &[]
+        } else {
+            &[(CURVE_LINE_COLOR_AT, INCREMENT_SYMBOL), (CURVE_PLOT_LINE_COLOR_AT, INCREMENT_LINE)]
+        };
+        let codes_at = |at: usize| -> Vec<Option<[u8; 4]>> {
+            members.iter().map(|(_, r)| r.record.get(at..at + 4).and_then(|c| c.try_into().ok())).collect()
+        };
+        // a column starts with red (list position 1) or black, a line or a symbol with black
+        let defaults: &[u8] = if barred { &[0, 1] } else { &[0] };
+        let own = slots.iter().any(|&(at, _)| own_colors(&codes_at(at), defaults));
+        // The multiple-Y templates (both colour lists, no shapes) keep list colours that differ from
+        // member to member and are not drawn: Origin steps from the first one.
+        let both = INCREMENT_LINE | INCREMENT_SYMBOL;
+        let template = kind == PlotKind::LineSymbol
+            && !shapes_step
+            && flags & both == both
+            && !slots.iter().any(|&(at, _)| codes_at(at).iter().skip(1).any(|c| c.is_some_and(|c| c[3] == 1)));
+        let keep = own && !template;
+        for &(at, bit) in slots {
+            let codes = codes_at(at);
+            let listed = |c: &Option<[u8; 4]>| c.filter(|c| c[3] == 0).map(|c| c[0]);
+            if flags & bit == 0 || keep {
+                continue;
+            }
+            // Where the list starts, or the one colour that every member takes. An RGB colour has no
+            // place in the list, so a list that would start at it starts at black.
+            let from_first = usize::from(listed(&codes[0]).unwrap_or(0));
+            let (start, same) = match at {
+                CURVE_FILL_AT => (from_first, None),
+                // with the symbol colours and no shapes, both lists start at the first member's colour
+                _ if !shapes_step && flags & INCREMENT_SYMBOL != 0 => (from_first, None),
+                // with the shapes stepping, a colour chosen for the first symbol is that of all of
+                // them where lines join the symbols; a scatter plot does not take it
+                CURVE_LINE_COLOR_AT if shapes_step && kind != PlotKind::Scatter => (0, color_code(first, at)),
+                _ => (0, None),
+            };
+            for (k, &(p, _)) in members.iter().enumerate() {
+                let color = same.unwrap_or_else(|| palette_color(start + k));
+                let plot = &mut plots[p];
+                if at != CURVE_PLOT_LINE_COLOR_AT {
+                    plot.symbol.color = Color { a: plot.symbol.color.a, ..color };
+                } else if plot.kind != PlotKind::Scatter {
+                    plot.line.color = Color { a: plot.line.color.a, ..color };
+                }
+            }
+        }
+        // The shapes step through the increment list from its start, whatever the first record holds,
+        // unless more than one member was given a shape (a plot command leaves squares, shape 1).
+        let own_shapes = members.iter().filter(|(_, r)| u8_at(&r.record, CURVE_SHAPE_AT) > 1).count() >= 2;
+        if !barred && shapes_step && !own_shapes && u8_at(first, CURVE_SHAPE_AT) > 0 {
+            for (k, &(p, _)) in members.iter().enumerate() {
+                plots[p].symbol.shape = SymbolShape::INCREMENT[k % SymbolShape::INCREMENT.len()];
+            }
+        }
+    }
 }
 
 /// A heat map or a contour: its cells or columns, its levels and colours, and the colour scale (T744).
@@ -746,7 +901,11 @@ fn read_field(
     let r = &rec.record;
     let set = |at: usize| usize::from(u16_at(r, at)).checked_sub(1);
     let of_set = |at: usize| set(at).and_then(|i| columns.of_set.get(&i)).copied();
-    let cells = u8_at(r, CURVE_TYPE_AT) == field::HEAT_MAP;
+    let plot_type = u8_at(r, CURVE_TYPE_AT);
+    if let Some(matrix) = set(CURVE_Y_AT).and_then(|s| columns.extras.matrices.get(&s)) {
+        return read_matrix_field(rec, layer, frame, matrix, notes);
+    }
+    let cells = plot_type == field::HEAT_MAP;
     let source = if cells {
         let block = columns.extras.blocks.get(&set(CURVE_Y_AT)?)?.clone();
         FieldSource::Cells {
@@ -761,9 +920,50 @@ fn read_field(
     };
     let template = if cells { FieldTemplate::HeatMap } else { FieldTemplate::ContourFill };
     let mut out = template.new_graph(WindowId(0), "", source).layers.remove(0).field?;
+    let set = set(CURVE_Y_AT);
+    let title = set.and_then(|s| columns.extras.blocks.get(&s)).map(|b| b.titles[2].clone());
+    read_levels(&mut out, rec, layer, frame, title, notes);
+    Some(out)
+}
+
+/// A colour map or an image of a matrix sheet.
+fn read_matrix_field(
+    rec: &WinColumn,
+    layer: &WinLayer,
+    frame: (f64, f64),
+    matrix: &field::MatrixData,
+    notes: &mut Vec<String>,
+) -> Option<FieldPlot> {
+    // The window id is the place of the book until the project numbers its windows.
+    let source = FieldSource::Matrix { window: WindowId(matrix.book as u64), sheet: matrix.sheet };
+    let image = u8_at(&rec.record, CURVE_TYPE_AT) == field::MATRIX_IMAGE;
+    let flags = u8_at(&rec.record, field::MAP_FLAGS_AT);
+    let cells = image || flags & field::MAP_CELLS != 0;
+    let template = if cells { FieldTemplate::HeatMap } else { FieldTemplate::ContourFill };
+    let mut out = template.new_graph(WindowId(0), "", source).layers.remove(0).field?;
+    if image {
+        out.scale.visible = false;
+        out.table = field::gray_levels(matrix.range);
+        return Some(out);
+    }
+    out.fill = flags & field::MAP_NO_FILL == 0;
+    let title = if matrix.title.is_empty() { "Color Scale Title".into() } else { matrix.title.clone() };
+    read_levels(&mut out, rec, layer, frame, Some(title), notes);
+    Some(out)
+}
+
+/// The levels, colours and colour scale of the plot; `title` is the one of the Z values.
+fn read_levels(
+    out: &mut FieldPlot,
+    rec: &WinColumn,
+    layer: &WinLayer,
+    frame: (f64, f64),
+    title: Option<String>,
+    notes: &mut Vec<String>,
+) {
     let Some(levels) = field::levels(rec) else {
         notes.push("the colours of a heat map or contour could not be read; usual ones are used".into());
-        return Some(out);
+        return;
     };
     out.lines = !levels.table.lines.is_empty();
     out.labels = false;
@@ -775,16 +975,22 @@ fn read_field(
         Some(a) => {
             let mut scale = field::color_scale(a, frame, levels.per_major, &out.scale);
             // the automatic title is the one of the Z values
-            if scale.title.as_ref().is_some_and(|t| t.starts_with("%(?")) {
-                let set = set(CURVE_Y_AT);
-                scale.title = set.and_then(|s| columns.extras.blocks.get(&s)).map(|b| b.titles[2].clone());
+            if levels.opj {
+                // an `.opj` does not keep these two where an `.opju` does
+                scale.title = title;
+                if let Some(place) = &mut scale.place
+                    && place.labels == ScaleLabels::Round
+                {
+                    place.labels = ScaleLabels::Every { step: levels.per_major };
+                }
+            } else if scale.title.as_ref().is_some_and(|t| t.starts_with("%(?")) {
+                scale.title = title;
             }
             scale
         }
-        None => ColorScale { visible: false, ..out.scale },
+        None => ColorScale { visible: false, ..out.scale.clone() },
     };
     out.table = Some(levels.table);
-    Some(out)
 }
 
 /// The cells beside a heat map name its columns and rows: the texts stand at 1, 2, 3, ... of the axis.
@@ -802,7 +1008,7 @@ fn apply_cell_labels(axis: &mut Axis, blocks: &[Vec<u8>], side: AxisSide, texts:
 }
 
 /// True for a plot whose record says that it is shown.
-fn is_marked_shown(rec: &WinColumn) -> bool {
+pub(super) fn is_marked_shown(rec: &WinColumn) -> bool {
     u8_at(&rec.record, CURVE_SHOWN_AT) & CURVE_SHOWN_BIT != 0
 }
 
@@ -848,7 +1054,7 @@ fn shown(blocks: &[Vec<u8>], k: usize) -> bool {
 
 /// True for an object that Origin keeps but does not draw. Every layer has all four axis titles; those that are
 /// not shown carry this flag (the pictures Origin stores with the windows of a `.opju` file show it).
-fn hidden(a: &WinAnnotation) -> bool {
+pub(super) fn hidden(a: &WinAnnotation) -> bool {
     u8_at(&a.header, ANN_FLAGS_AT) & ANN_HIDDEN_BIT != 0
 }
 
@@ -1265,24 +1471,59 @@ fn layer_scale(header: &[u8]) -> f64 {
     Some(f64_at(header, LAYER_SCALE_AT)).filter(|f| LayerElementScale::FIXED_RANGE.contains(f)).unwrap_or(1.0)
 }
 
+/// Whether the layer's titles are stored by the place Origin draws their middle: a graph that was
+/// saved before Origin had measured its titles keeps, as the top left corner of each rectangle, the
+/// point the title is centred on, and a size that is not the text's. Seen by an X title whose left
+/// edge, or a Y title whose top, is exactly the middle of its axis, which no measured box has.
+fn titles_by_their_corner(annotations: &[WinAnnotation], frame_pt: (f64, f64), frame_size: (f64, f64)) -> bool {
+    // two page units of 1/600 inch
+    const SAME_PT: f64 = 0.25;
+    annotations.iter().any(|a| {
+        let (l, t, _, _) = annotation_rect_pt(a);
+        match annotation_name(a).as_str() {
+            "XB" | "XT" => (l - frame_pt.0 - frame_size.0 / 2.0).abs() <= SAME_PT,
+            "YL" | "YR" => (t - frame_pt.1 - frame_size.1 / 2.0).abs() <= SAME_PT,
+            _ => false,
+        }
+    })
+}
+
 /// How far the title `name` of an axis is moved along the axis from its middle, and the distance of its own middle from
 /// the frame, in points. `None` for a title that keeps its automatic place; one that stands clearly beside the middle of
 /// its axis was moved, whatever its mark says.
-fn moved_title(a: &WinAnnotation, name: &str, frame_pt: (f64, f64), frame_size: (f64, f64)) -> Option<(f64, f64)> {
+fn moved_title(
+    a: &WinAnnotation,
+    name: &str,
+    by_corner: bool,
+    frame_pt: (f64, f64),
+    frame_size: (f64, f64),
+    page_pt: (f64, f64),
+) -> Option<(f64, f64)> {
     const BESIDE_PT: f64 = 20.0;
     let (l, t, r, b) = annotation_rect_pt(a);
     if r <= l || b <= t {
         return None;
     }
     let automatic = u8_at(&a.header, ANN_FLAGS_AT) & ANN_AUTO_PLACE != 0;
-    let (x, y) = ((l + r) / 2.0 - frame_pt.0, (t + b) / 2.0 - frame_pt.1);
+    let (cx, cy) = if by_corner { (l, t) } else { ((l + r) / 2.0, (t + b) / 2.0) };
+    // Origin draws the titles of a graph whose rectangles lie off the page at their usual places;
+    // a turned Y title that is wider than tall was not measured either.
+    if cx <= 0.0
+        || cy <= 0.0
+        || cx >= page_pt.0
+        || cy >= page_pt.1
+        || (by_corner && name.starts_with('Y') && r - l > b - t)
+    {
+        return None;
+    }
+    let (x, y) = (cx - frame_pt.0, cy - frame_pt.1);
     let (along, away) = match name {
         "XB" => (x - frame_size.0 / 2.0, y - frame_size.1),
         "XT" => (x - frame_size.0 / 2.0, -y),
         "YL" => (y - frame_size.1 / 2.0, -x),
         _ => (y - frame_size.1 / 2.0, x - frame_size.0),
     };
-    let moved = !automatic || along.abs() > BESIDE_PT;
+    let moved = by_corner || !automatic || along.abs() > BESIDE_PT;
     (moved && along.is_finite() && away.is_finite()).then_some((along, away))
 }
 
@@ -1366,7 +1607,7 @@ fn symbol_shape(code: u8, notes: &mut Vec<String>) -> SymbolShape {
 /// Where the curves of a layer are in a plot group while they are read: the group's number and
 /// how many members came before.
 #[derive(Default)]
-struct GroupRun {
+pub(super) struct GroupRun {
     last: u32,
     current: Option<u32>,
     members: usize,
@@ -1508,7 +1749,7 @@ fn data_labels(plot: &mut Plot, r: &[u8], barred: bool) {
     l.font.color = color_code(r, LABEL_COLOR_AT).unwrap_or(automatic);
 }
 
-fn is_error_plot(rec: &WinColumn) -> bool {
+pub(super) fn is_error_plot(rec: &WinColumn) -> bool {
     matches!(u8_at(&rec.record, CURVE_TYPE_AT), Y_ERROR_TYPE | X_ERROR_TYPE)
 }
 
@@ -1618,7 +1859,7 @@ fn attach_error(
     }
 }
 
-fn read_curve(
+pub(super) fn read_curve(
     layer: &mut Layer,
     run: &mut GroupRun,
     index: usize,
@@ -2294,6 +2535,125 @@ mod tests {
             "a second group starts at black again"
         );
         assert_eq!(plots[1].symbol.color, r);
+    }
+
+    /// A group saved by a script holds what it started from, not what Origin draws: the lists named by the
+    /// first curve's increment byte step on as Origin's pictures of these records show.
+    #[test]
+    fn a_group_steps_on_as_origin_draws_it() {
+        let list = |from: usize| [0, 1, 2].map(|k| palette_color(from + k));
+        let blue = [palette_color(3); 3];
+        let auto = [0xF7, 0xFF, 0xFF, 0xFF];
+        // (increment byte, plot type, symbol colour of the first record) -> line and symbol colours
+        for (flags, plot_type, first, lines, symbols) in [
+            (0x45, 202, auto, list(0), list(0)),
+            // a chosen symbol colour goes to all symbols, the lines still start at black
+            (0x45, 202, [3, 0, 0, 0], list(0), blue),
+            (0x45, 202, [200, 120, 40, 1], list(0), [Color::rgb(200, 120, 40); 3]),
+            // a scatter plot does not take it
+            (0x45, 201, [3, 0, 0, 0], list(0), list(0)),
+            // no shapes: both lists start at the first colour, at black for an RGB colour
+            (0x41, 202, [3, 0, 0, 0], list(3), list(3)),
+            (0x41, 202, [200, 120, 40, 1], list(0), list(0)),
+        ] {
+            let mut w = window();
+            let rec = |group: u8, y: u16| {
+                let mut c = curve(y, 1, plot_type, [3, 0, 0, 0]);
+                let chosen = if group == 0x29 { first } else { auto };
+                c.record[CURVE_GROUP_AT] = group;
+                c.record[CURVE_INCREMENT_AT] = flags;
+                // a shape chosen for the first member; the others hold the square of the plot command
+                c.record[CURVE_SHAPE_AT] = if group == 0x29 { 3 } else { 1 };
+                c.record[CURVE_LINE_COLOR_AT..CURVE_LINE_COLOR_AT + 4].copy_from_slice(&chosen);
+                // the line of a plot nobody coloured holds black, the first list position
+                let line = if chosen == auto { [0; 4] } else { chosen };
+                c.record[CURVE_PLOT_LINE_COLOR_AT..CURVE_PLOT_LINE_COLOR_AT + 4].copy_from_slice(&line);
+                c
+            };
+            w.layers[0].columns = vec![rec(0x29, 2), rec(0x19, 3), rec(0x19, 4)];
+            let g = build(&w, &ids(), &mut Vec::new());
+            let plots = &g.layers[0].plots;
+            if plot_type == 202 {
+                assert_eq!([0, 1, 2].map(|k| plots[k].line.color), lines, "{flags:02x} {first:?}");
+            }
+            assert_eq!([0, 1, 2].map(|k| plots[k].symbol.color), symbols, "{flags:02x} {first:?}");
+            let shapes = [0, 1, 2].map(|k| plots[k].symbol.shape);
+            if flags & INCREMENT_SHAPE != 0 {
+                assert_eq!(shapes, SymbolShape::INCREMENT[..3]);
+            } else {
+                assert_eq!(shapes, [SymbolShape::TriangleUp, SymbolShape::Square, SymbolShape::Square]);
+            }
+        }
+    }
+
+    /// A project saved after colours were set in Origin's window: the records hold what is drawn, and
+    /// the increment byte still names the lists (two columns of a CV figure: steel blue and grey).
+    #[test]
+    fn a_group_with_colours_of_its_own_keeps_them() {
+        let (blue, grey) = ([93, 130, 179, 1], [148, 149, 130, 1]);
+        let (red, green, navy) = ([1, 0, 0, 0], [2, 0, 0, 0], [9, 0, 0, 0]);
+        // (plot type, field, what the two or three records hold)
+        for (plot_type, at, codes) in [
+            (203, CURVE_FILL_AT, vec![blue, grey]),
+            (203, CURVE_FILL_AT, vec![blue, blue]),
+            (203, CURVE_FILL_AT, vec![red, green, navy]),
+            (201, CURVE_LINE_COLOR_AT, vec![red, navy, green]),
+            (202, CURVE_LINE_COLOR_AT, vec![blue, grey]),
+            (200, CURVE_PLOT_LINE_COLOR_AT, vec![navy, green, red]),
+        ] {
+            let mut w = window();
+            w.layers[0].columns = (0..codes.len())
+                .map(|k| {
+                    let mut c = curve(2, 1, plot_type, [0xF7, 0xFF, 0xFF, 0xFF]);
+                    c.record[CURVE_GROUP_AT] = if k == 0 { 0x29 } else { 0x19 };
+                    c.record[CURVE_INCREMENT_AT] = if plot_type == 201 { 0x40 } else { 0x45 };
+                    c.record[at..at + 4].copy_from_slice(&codes[k]);
+                    c
+                })
+                .collect();
+            let g = build(&w, &ids(), &mut Vec::new());
+            for (plot, code) in g.layers[0].plots.iter().zip(&codes) {
+                let drawn = match at {
+                    CURVE_PLOT_LINE_COLOR_AT => plot.line.color,
+                    _ => plot.symbol.color,
+                };
+                assert_eq!(Some(drawn), color_code(code, 0), "type {plot_type}");
+            }
+        }
+    }
+
+    /// Shapes given to the members one by one stay; the list would draw square, circle, triangle.
+    #[test]
+    fn a_group_with_shapes_of_its_own_keeps_them() {
+        let mut w = window();
+        let rec = |flags: u8, shape: u8| {
+            let mut c = curve(2, 1, 202, [0, 0, 0, 0]);
+            c.record[CURVE_GROUP_AT] = flags;
+            c.record[CURVE_INCREMENT_AT] = 0x06;
+            c.record[CURVE_SHAPE_AT] = shape;
+            c
+        };
+        w.layers[0].columns = vec![rec(0x29, 6), rec(0x19, 1), rec(0x19, 10)];
+        let g = build(&w, &ids(), &mut Vec::new());
+        let codes: Vec<u8> = g.layers[0].plots.iter().map(|p| p.symbol.shape.origin_code()).collect();
+        assert_eq!(codes, [6, 1, 10]);
+    }
+
+    /// The 17th member of a group is a square again: Origin's increment list has 16 shapes.
+    #[test]
+    fn the_shapes_of_a_long_group_follow_the_increment_list() {
+        let mut w = window();
+        let rec = |k: u16| {
+            let mut c = curve(2 + k % 3, 1, 202, [0, 0, 0, 0]);
+            c.record[CURVE_GROUP_AT] = if k == 0 { 0x29 } else { 0x19 };
+            c.record[CURVE_INCREMENT_AT] = 0x45;
+            c.record[CURVE_SHAPE_AT] = 1;
+            c
+        };
+        w.layers[0].columns = (0..17).map(rec).collect();
+        let g = build(&w, &ids(), &mut Vec::new());
+        let codes: Vec<u8> = g.layers[0].plots.iter().map(|p| p.symbol.shape.origin_code()).collect();
+        assert_eq!(codes, [1, 2, 3, 4, 5, 15, 16, 17, 18, 19, 20, 6, 7, 8, 9, 10, 1]);
     }
 
     #[test]

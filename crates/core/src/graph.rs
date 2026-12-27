@@ -680,6 +680,9 @@ pub struct LevelTable {
     pub below: Option<Color>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub above: Option<Color>,
+    /// The colour of the places without a number where the field is filled; `None` leaves them out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub missing: Option<Color>,
     /// The levels (by position) with a contour line.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lines: Vec<usize>,
@@ -988,6 +991,8 @@ impl LayerDisplay {
 }
 
 /// The coordinate system of a layer.
+// Coords is Copy, so the larger 3D settings cannot be boxed; a layer holds one of them.
+#[allow(clippy::large_enum_variant)]
 #[derive(Copy, Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case", tag = "kind")]
 pub enum Coords {
@@ -1026,6 +1031,12 @@ pub struct Space3dCoords {
     /// The scales of the X, Y and Z data axes (T164, the 3D Axis window); automatic when unset.
     #[serde(default, skip_serializing_if = "Space3dCoords::auto_scales")]
     pub scales: [Space3dScale; 3],
+    /// The scale types of X, Y and Z, as an imported graph has them; all linear otherwise.
+    #[serde(default, skip_serializing_if = "Space3dCoords::all_linear")]
+    pub kinds: [ScaleKind; 3],
+    /// The axes that run from their upper limit to their lower one (X, Y, Z).
+    #[serde(default, skip_serializing_if = "Space3dCoords::none_reversed")]
+    pub reversed: [bool; 3],
     /// 3D Surface (T166): each plot's points are joined into a surface of triangles over X and Y.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub surface: Option<Surface3d>,
@@ -1033,6 +1044,57 @@ pub struct Space3dCoords {
     /// the floor; the height is the plot's `color_from` column.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub ternary: bool,
+    /// Origin's own view of an imported 3D graph (opj-format.md 10.10): three turns and a perspective.
+    /// When set it replaces the azimuth and the elevation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub camera: Option<Camera3d>,
+    /// A 3D surface or 3D bars of a matrix, read from the layer's field plot.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grid: Option<Grid3d>,
+}
+
+/// The view of Origin's (not OpenGL) 3D graphs. The box is turned about the horizontal axis of the page,
+/// then about the axis to the viewer, then about its own vertical axis; the projected box fills the height
+/// of the layer's frame.
+#[derive(Copy, Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Camera3d {
+    /// Plot Details' X, Y and Z rotation, in degrees.
+    pub rotation_deg: [f64; 3],
+    /// The distance of the eye from the centre of the box in half box sides; `None` for no perspective.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub distance: Option<f64>,
+    /// The lengths of the X, Y and Z axes, 1 for 100 %.
+    pub lengths: [f64; 3],
+}
+
+/// How the grid of a matrix is drawn in a 3D layer.
+#[derive(Copy, Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Grid3d {
+    pub fill: GridFill,
+    /// The mesh lines.
+    pub line_color: Color,
+    pub line_width_pt: f64,
+    /// Lines along constant Y (they run in the X direction) and along constant X.
+    pub x_lines: bool,
+    pub y_lines: bool,
+    /// The colours of the side walls down to the floor: the one running along X, then along Y.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sides: Option<[Color; 2]>,
+    /// Bars instead of a surface: their widths along X and Y as fractions of the spacing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bars: Option<[f64; 2]>,
+}
+
+/// What fills the faces of a [`Grid3d`].
+#[derive(Copy, Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GridFill {
+    /// Lines only.
+    None,
+    /// One colour for the side seen from above and one for the other.
+    Color { top: Color, bottom: Color },
+    /// The levels of the field plot.
+    Levels,
 }
 
 /// How a 3D surface layer (T166) draws its triangles.
@@ -1060,6 +1122,14 @@ impl Space3dCoords {
     fn auto_scales(scales: &[Space3dScale; 3]) -> bool {
         scales.iter().all(|s| *s == Space3dScale::default())
     }
+
+    fn all_linear(kinds: &[ScaleKind; 3]) -> bool {
+        kinds.iter().all(|k| *k == ScaleKind::Linear)
+    }
+
+    fn none_reversed(reversed: &[bool; 3]) -> bool {
+        !reversed.contains(&true)
+    }
 }
 
 impl Default for Space3dCoords {
@@ -1070,8 +1140,12 @@ impl Default for Space3dCoords {
             xyy: false,
             ribbons: false,
             scales: Default::default(),
+            kinds: [ScaleKind::Linear; 3],
+            reversed: [false; 3],
             surface: None,
             ternary: false,
+            camera: None,
+            grid: None,
         }
     }
 }
@@ -1550,7 +1624,7 @@ impl Layer {
     pub fn apply_group_increments(&mut self) {
         let Some(first) = self.plots.first() else { return };
         let dash0 = Dash::ALL.iter().position(|d| *d == first.line.dash).unwrap_or(0);
-        let shape0 = SymbolShape::ALL.iter().position(|s| *s == first.symbol.shape).unwrap_or(0);
+        let shape0 = SymbolShape::INCREMENT.iter().position(|s| *s == first.symbol.shape).unwrap_or(0);
         let filled0 = first.symbol.filled;
         let first_shape = first.symbol.shape;
         let g = self.group_style;
@@ -1560,10 +1634,10 @@ impl Layer {
             if g.line_style == Increment::ByOne {
                 p.line.dash = Dash::ALL[(dash0 + line_step) % Dash::ALL.len()];
             }
-            // A shape outside the increment list (Origin's shapes 9-20) stays on the first plot
+            // A shape outside the increment list (the numbers and letters) stays on the first plot
             // and the others step from the start of the list.
-            if g.symbol_type == Increment::ByOne && (shape_step > 0 || SymbolShape::ALL.contains(&first_shape)) {
-                p.symbol.shape = SymbolShape::ALL[(shape0 + shape_step) % SymbolShape::ALL.len()];
+            if g.symbol_type == Increment::ByOne && (shape_step > 0 || SymbolShape::INCREMENT.contains(&first_shape)) {
+                p.symbol.shape = SymbolShape::INCREMENT[(shape0 + shape_step) % SymbolShape::INCREMENT.len()];
             }
             if g.symbol_interior == Increment::ByOne {
                 p.symbol.filled = if shape_step % 2 == 0 { filled0 } else { !filled0 };
@@ -2192,8 +2266,7 @@ pub enum SymbolShape {
 }
 
 impl SymbolShape {
-    /// The shapes the Symbol Type increment steps through, in Origin's order (the first 8 of the
-    /// default list; the rest are chosen one by one).
+    /// The first eight shapes of Origin's numbering, offered for one plot in Plot Details.
     pub const ALL: [SymbolShape; 8] = [
         SymbolShape::Square,
         SymbolShape::Circle,
@@ -2203,6 +2276,27 @@ impl SymbolShape {
         SymbolShape::Plus,
         SymbolShape::Cross,
         SymbolShape::Star,
+    ];
+
+    /// The list the Symbol Type increment steps through, in Origin's order (opj-format.md 10.9);
+    /// after its last shape it starts again.
+    pub const INCREMENT: [SymbolShape; 16] = [
+        SymbolShape::Square,
+        SymbolShape::Circle,
+        SymbolShape::TriangleUp,
+        SymbolShape::TriangleDown,
+        SymbolShape::Diamond,
+        SymbolShape::TriangleLeft,
+        SymbolShape::TriangleRight,
+        SymbolShape::Hexagon,
+        SymbolShape::FivePointStar,
+        SymbolShape::Pentagon,
+        SymbolShape::Sphere,
+        SymbolShape::Plus,
+        SymbolShape::Cross,
+        SymbolShape::Star,
+        SymbolShape::HBar,
+        SymbolShape::VBar,
     ];
 
     /// Every shape with Origin's number (`set -k`, the Plot Details list and the .opj curve byte
@@ -4019,12 +4113,17 @@ mod tests {
         layer.palette.mode = PaletteMode::Same;
         layer.apply_group_increments();
         assert!(layer.plots.iter().all(|q| q.line.color == Color::BLACK));
-        // A first shape outside the increment list (Origin's 9-20, T323) is kept; the others
-        // step from the start of the list.
-        layer.plots[0].symbol.shape = SymbolShape::Hexagon;
+        // The sixth shape of the list is the left triangle, not the plus sign.
+        layer.plots[0].symbol.shape = SymbolShape::Diamond;
         layer.apply_group_increments();
         let shapes: Vec<SymbolShape> = layer.plots.iter().map(|q| q.symbol.shape).collect();
-        assert_eq!(shapes, [SymbolShape::Hexagon, SymbolShape::ALL[1], SymbolShape::ALL[2]]);
+        assert_eq!(shapes, [SymbolShape::Diamond, SymbolShape::TriangleLeft, SymbolShape::TriangleRight]);
+        // A first shape outside the increment list (a number or letter) is kept; the others
+        // step from the start of the list.
+        layer.plots[0].symbol.shape = SymbolShape::Number;
+        layer.apply_group_increments();
+        let shapes: Vec<SymbolShape> = layer.plots.iter().map(|q| q.symbol.shape).collect();
+        assert_eq!(shapes, [SymbolShape::Number, SymbolShape::ALL[1], SymbolShape::ALL[2]]);
     }
 
     #[test]

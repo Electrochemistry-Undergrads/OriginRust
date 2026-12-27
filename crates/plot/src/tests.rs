@@ -376,7 +376,7 @@ fn tick_labels_follow_a_custom_format() {
     layer(&mut p, "#/4 \"pi\"", pi / 2.0, true);
     layer(&mut p, "#%", 0.25, false);
     let t = texts(&doc(&svg_of(&p, g)));
-    for label in ["\u{2212}4π/4", "\u{2212}2π/4", "0", "2π/4", "25%", "50%", "100%"] {
+    for label in ["-4π/4", "-2π/4", "0", "2π/4", "25%", "50%", "100%"] {
         assert!(t.iter().any(|s| s == label), "{label} in {t:?}");
     }
     // A raised exponent is drawn by the label's own superscript, not by a Unicode character.
@@ -2446,9 +2446,9 @@ fn a_cv_stack_hides_the_top_label_of_the_lower_panel_and_the_inner_x_axis_labels
     let scene = layout::build_scene(&p, g, &FixedMetrics).unwrap();
     let (lower, upper) = (left_labels(&scene, 0), left_labels(&scene, 1));
     assert_eq!(lower.len(), 6, "{lower:?}");
-    assert!(!lower.contains(&"1.2".to_string()) && lower.contains(&"\u{2212}1.2".to_string()), "{lower:?}");
+    assert!(!lower.contains(&"1.2".to_string()) && lower.contains(&"-1.2".to_string()), "{lower:?}");
     assert_eq!(upper.len(), 7, "{upper:?}");
-    assert!(upper.contains(&"1.2".to_string()) && upper.contains(&"\u{2212}1.2".to_string()), "{upper:?}");
+    assert!(upper.contains(&"1.2".to_string()) && upper.contains(&"-1.2".to_string()), "{upper:?}");
     // Only the bottom panel shows X tick labels and the X title.
     assert!(centred_texts(&scene, 1).is_empty(), "{:?}", centred_texts(&scene, 1));
     assert!(centred_texts(&scene, 0).contains(&"Potential (V)".to_string()));

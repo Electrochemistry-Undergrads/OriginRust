@@ -534,6 +534,82 @@ const AREAS: &[AreaTool] = &[
     peaks::run,
 ];
 
+/// Every quantity of Statistics on Columns in the order of `colstats-ref.c`. The column is A, the weights B.
+fn all_stats_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
+    let data = book.0.get("A").ok_or("column A")?;
+    let weights = (arg_f64(args, "weighted")? != 0.0).then(|| book.0.get("B").ok_or("column B")).transpose()?;
+    let weights = weights.map(Vec::as_slice);
+    let divisor = VarianceDivisor::ALL[arg_f64(args, "divisor")? as usize];
+    let (s, m) = (stats_with(data, weights, divisor), more_stats(data, weights, divisor));
+    let (lcl, ucl) = mean_confidence_limits(&s, 0.95);
+    let percents = [0.0, 1.0, 5.0, 7.0, 10.0, 25.0, 50.0, 75.0, 90.0, 95.0, 99.0];
+    let fractions: Vec<f64> = percents.iter().map(|p| p / 100.0).collect();
+    let mut out: Outputs = [
+        ("n", s.n as f64),
+        ("missing", s.missing as f64),
+        ("mean", s.mean),
+        ("sd", s.sd),
+        ("sem", s.sem),
+        ("variance", s.variance),
+        ("sum", s.sum),
+        ("skewness", s.skewness),
+        ("kurtosis", s.kurtosis),
+        ("uss", m.uncorrected_ss),
+        ("css", m.corrected_ss),
+        ("cov", s.cv),
+        ("mad", m.mean_abs_dev),
+        ("wsum", m.sum_weights),
+        ("gmean", m.geometric_mean),
+        ("gsd", m.geometric_sd),
+        ("mode", m.mode),
+        ("lcl", lcl),
+        ("ucl", ucl),
+        ("sd2", 2.0 * s.sd),
+        ("sd3", 3.0 * s.sd),
+    ]
+    .into_iter()
+    .map(|(k, v)| (k.to_string(), vec![v]))
+    .collect();
+    out.insert("pct".into(), quantiles_with(data, weights, &fractions));
+    Ok(out)
+}
+
+/// The same quantities for every row of the book, as Statistics on Rows computes them.
+fn all_row_stats_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
+    let cols = all_columns(book);
+    let divisor = VarianceDivisor::ALL[arg_f64(args, "divisor")? as usize];
+    let mut out = Outputs::new();
+    for r in 0..cols.first().map_or(0, Vec::len) {
+        let row: Vec<f64> = cols.iter().map(|c| c[r]).collect();
+        let (s, m) = (stats_with(&row, None, divisor), more_stats(&row, None, divisor));
+        for (k, v) in [
+            ("n", s.n as f64),
+            ("missing", s.missing as f64),
+            ("mean", s.mean),
+            ("sd", s.sd),
+            ("sem", s.sem),
+            ("variance", s.variance),
+            ("sum", s.sum),
+            ("skewness", s.skewness),
+            ("kurtosis", s.kurtosis),
+            ("uss", m.uncorrected_ss),
+            ("css", m.corrected_ss),
+            ("cov", s.cv),
+            ("mad", m.mean_abs_dev),
+            ("gmean", m.geometric_mean),
+            ("gsd", m.geometric_sd),
+            ("mode", m.mode),
+            ("sd2", 2.0 * s.sd),
+            ("sd3", 3.0 * s.sd),
+            ("min", s.min),
+            ("max", s.max),
+        ] {
+            out.entry(k.to_string()).or_default().push(v);
+        }
+    }
+    Ok(out)
+}
+
 fn run_tool(tool: &str, book: &Book, args: &Value) -> Result<Outputs, String> {
     match tool {
         "ttest_one" => ttest_outputs(ttest_one(
@@ -581,6 +657,8 @@ fn run_tool(tool: &str, book: &Book, args: &Value) -> Result<Outputs, String> {
         "grubbs" => grubbs_outputs(book, args),
         "dixon_q" => dixon_q_outputs(book, args),
         "row_stats" => row_stats_outputs(book),
+        "cs_all" => all_stats_outputs(book, args),
+        "rows_all" => all_row_stats_outputs(book, args),
         "holm" => holm_outputs(book, args),
         "oneway" => one_way_outputs(book, args),
         "pcorr" => partial_correlation_outputs(book, args),

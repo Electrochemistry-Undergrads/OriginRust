@@ -19,6 +19,7 @@ pub(crate) mod frame;
 mod graph;
 mod grid_style;
 mod objects;
+mod space3d;
 pub(crate) mod strings;
 #[cfg(test)]
 pub(crate) mod testutil;
@@ -110,6 +111,18 @@ impl OpjImport {
                 renumbered.extend(old.into_iter().zip(new));
             }
         }
+        // T471: matrix books keep their names, long names and sheets.
+        let mut matrix_ids = Vec::new();
+        for book in self.matrices {
+            let (name, active) = (book.name.clone(), book.active_sheet);
+            let id = project.adopt_matrix_book(&book.long_name, book.sheets);
+            if let Some(b) = project.matrix_book_mut(id) {
+                b.name = name.clone();
+                b.active_sheet = active.min(b.sheets.len().saturating_sub(1));
+            }
+            by_name.insert(name, id);
+            matrix_ids.push(id);
+        }
         for mut graph in self.graphs {
             // Columns that were not imported leave the graph; the others get their new numbers in `remap_columns`.
             let known = |id: &ColumnId| renumbered.contains_key(id);
@@ -133,6 +146,13 @@ impl OpjImport {
                 }
             }
             graph.remap_columns(&|id| renumbered.get(&id).copied().unwrap_or(id));
+            for field in graph.layers.iter_mut().filter_map(|l| l.field.as_mut()) {
+                if let argos_core::graph::FieldSource::Matrix { window, .. } = &mut field.source
+                    && let Some(&id) = matrix_ids.get(window.0 as usize)
+                {
+                    *window = id;
+                }
+            }
             let file_name = graph.name.clone();
             let id = project.adopt_graph(graph);
             by_name.insert(file_name, id);
@@ -140,16 +160,6 @@ impl OpjImport {
         // Origin leaves masked points out of the pictures it keeps of its graphs.
         let masked = project.workbooks().flat_map(|b| &b.sheets).flat_map(|s| &s.columns).any(|c| !c.mask.is_empty());
         project.hide_masked = masked;
-        // T471: matrix books keep their names, long names and sheets.
-        for book in self.matrices {
-            let (name, active) = (book.name.clone(), book.active_sheet);
-            let id = project.adopt_matrix_book(&book.long_name, book.sheets);
-            if let Some(b) = project.matrix_book_mut(id) {
-                b.name = name.clone();
-                b.active_sheet = active.min(b.sheets.len().saturating_sub(1));
-            }
-            by_name.insert(name, id);
-        }
         // T470: Notes windows keep their names and text.
         for (name, text) in self.notes {
             let id = project.add_notes();
@@ -504,7 +514,8 @@ pub(crate) fn build<V: Values>(
         sheet_of_id: HashMap::new(),
     };
     let mut workbooks = b.workbooks(&windows).map_err(from_frame)?;
-    let (matrices, matrix_sets) = b.matrices(&windows).map_err(from_frame)?;
+    let (matrices, matrix_data) = b.matrices(&windows).map_err(from_frame)?;
+    let matrix_sets = matrix_data.len();
     // Before the graphs, so that their plots find the columns.
     let nameless = workbooks.is_empty() && b.sets.len() > matrix_sets;
     let plotted = plotted_sets(&windows);
@@ -512,7 +523,8 @@ pub(crate) fn build<V: Values>(
     let named: HashMap<String, ColumnId> =
         b.column_of_set.iter().filter_map(|(set, id)| Some((b.sets.get(*set)?.name.clone(), *id))).collect();
     let cells: Vec<_> = b.sets.iter().enumerate().filter_map(|(i, s)| Some((i, b.f.cells_object(s)?))).collect();
-    let extras = field::Extras::new(&cells, &tail.ranges, &b.sheet_of_id, &workbooks);
+    let mut extras = field::Extras::new(&cells, &tail.ranges, &b.sheet_of_id, &workbooks);
+    extras.matrices = matrix_data;
     let columns = graph::Columns { of_set: &b.column_of_set, named: &named, extras: &extras };
     let mut graphs: Vec<argos_core::graph::Graph> = windows
         .iter()
@@ -648,16 +660,16 @@ impl<V: Values> Builder<V> {
     /// numbers row by row in the data set named after the window (`MBook1`, then `MBook1@2`, ...), the X
     /// and Y range in annotations named `X1`, `X2`, `Y1` and `Y2` (as text; Origin's 1 to 10 when there are
     /// none), and the Z labels in the note of the sheet's one column record (T473). Returns the books and
-    /// how many data sets they took.
+    /// the data sets they took.
     fn matrices(
         &mut self,
         windows: &[window::Window],
-    ) -> Result<(Vec<argos_core::matrix::MatrixBook>, usize), FrameError> {
+    ) -> Result<(Vec<argos_core::matrix::MatrixBook>, HashMap<usize, field::MatrixData>), FrameError> {
         use argos_core::matrix::{DEFAULT_RANGE, MAX_CELLS, MatrixBook, MatrixSheet};
         let by_name: HashMap<String, usize> =
             self.sets.iter().enumerate().map(|(i, s)| (s.name.to_lowercase(), i)).collect();
         let mut books = Vec::new();
-        let mut used = 0;
+        let mut used = HashMap::new();
         for w in windows.iter().filter(|w| is_matrix(w)) {
             let mut book = MatrixBook::new(WindowId(0), w.name.clone(), 0);
             book.long_name = w.label.clone();
@@ -687,8 +699,8 @@ impl<V: Values> Builder<V> {
                 let y = (coordinate("Y1").unwrap_or(DEFAULT_RANGE.0), coordinate("Y2").unwrap_or(DEFAULT_RANGE.1));
                 let set_name = if k == 0 { w.name.clone() } else { format!("{}@{}", w.name, k + 1) };
                 let mut values = vec![f64::NAN; rows * cols];
-                if let Some(&set) = by_name.get(&set_name.to_lowercase()) {
-                    used += 1;
+                let data_set = by_name.get(&set_name.to_lowercase()).copied();
+                if let Some(set) = data_set {
                     let info = self.sets[set].clone();
                     match self.f.values(&info)?.map(|d| d.data) {
                         Ok(argos_core::ColumnData::Numeric(v)) => {
@@ -724,6 +736,20 @@ impl<V: Values> Builder<V> {
                                 units,
                                 comments: comments.replace("\r\n", "\n"),
                             };
+                        }
+                        if let Some(set) = data_set {
+                            let range = sheet
+                                .values()
+                                .iter()
+                                .filter(|v| v.is_finite())
+                                .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), &v| (lo.min(v), hi.max(v)));
+                            let data = field::MatrixData {
+                                book: books.len(),
+                                sheet: book.sheets.len(),
+                                range,
+                                title: sheet.z.long_name.clone(),
+                            };
+                            used.insert(set, data);
                         }
                         book.sheets.push(sheet)
                     }

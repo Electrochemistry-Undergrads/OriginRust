@@ -330,8 +330,21 @@ impl Levels<'_> {
         self.table.map_or_else(|| band_color(palette, k, self.bands()), |t| t.colors[k])
     }
 
+    /// The colour of the filled places without a number. Origin's defaults for plots of a matrix (measured: contour
+    /// and gray map dark red, heat map royal blue); other sources have holes only, unless the table says otherwise.
+    fn color_missing(&self, field: &FieldPlot) -> Option<Color> {
+        let matrix = matches!(field.source, FieldSource::Matrix { .. });
+        match self.table {
+            Some(t) => t.missing.filter(|_| matrix || matches!(field.source, FieldSource::Cells { .. })),
+            None => matrix.then(|| match field.palette {
+                FieldPalette::BlueWhiteRed => Color::rgb(0, 0, 160),
+                _ => Color::rgb(128, 0, 0),
+            }),
+        }
+    }
+
     /// The colour of values beyond the scale, if they are drawn.
-    fn color_beyond(&self, field: &FieldPlot, above: bool) -> Option<Color> {
+    pub(crate) fn color_beyond(&self, field: &FieldPlot, above: bool) -> Option<Color> {
         match self.table {
             Some(t) => {
                 if above {
@@ -487,12 +500,12 @@ fn push_poly(d: &mut String, pts: &[P], geom: &LayerGeometry) {
 }
 
 /// The polygon of band `[a, b]` inside the cell with corners `c` (counter-clockwise: lower left,
-/// lower right, upper right, upper left) and values `v`: the corners that are in the band and, on
+/// lower right, upper right, upper left, or three of them) and values `v`: the corners that are in the band and, on
 /// every edge, the places where the edge reaches `a` or `b`, in order around the cell.
-fn band_polygon(c: [P; 4], v: [f64; 4], a: f64, b: f64) -> Vec<P> {
+pub(crate) fn band_polygon(c: &[P], v: &[f64], a: f64, b: f64) -> Vec<P> {
     let mut out: Vec<P> = Vec::with_capacity(8);
-    for i in 0..4 {
-        let j = (i + 1) % 4;
+    for i in 0..c.len() {
+        let j = (i + 1) % c.len();
         let (zi, zj) = (v[i], v[j]);
         if zi >= a && zi <= b {
             out.push(c[i]);
@@ -588,19 +601,17 @@ fn draw_cells(out: &mut Vec<Item>, field: &FieldPlot, grid: &FieldGrid, geom: &L
         let (top, bottom) = down(r);
         let mut i = 0;
         while i < cols.len() {
-            let v = grid.at(r, cols[i]);
-            if v.is_nan() {
-                i += 1;
-                continue;
-            }
-            let band = lv.band(v);
+            // the band of a cell; `None` without a number
+            let band_of = |c: usize| Some(grid.at(r, c)).filter(|v| !v.is_nan()).map(|v| lv.band(v));
+            let band = band_of(cols[i]);
             let mut end = i + 1;
-            while end < cols.len() && !grid.at(r, cols[end]).is_nan() && lv.band(grid.at(r, cols[end])) == band {
+            while end < cols.len() && band_of(cols[end]) == band {
                 end += 1;
             }
             let color = match band {
-                Ok(k) => Some(lv.color(field.palette, k)),
-                Err(above) => lv.color_beyond(field, above),
+                Some(Ok(k)) => Some(lv.color(field.palette, k)),
+                Some(Err(above)) => lv.color_beyond(field, above),
+                None => lv.color_missing(field),
             };
             let (left, right) = (across(cols[i]).0, across(cols[end - 1]).1);
             if color.is_some() && [left, right, top, bottom].iter().all(|v| v.is_finite()) {
@@ -614,48 +625,83 @@ fn draw_cells(out: &mut Vec<Item>, field: &FieldPlot, grid: &FieldGrid, geom: &L
 
 fn draw_bands(out: &mut Vec<Item>, field: &FieldPlot, grid: &FieldGrid, geom: &LayerGeometry, lv: &Levels) {
     let n = lv.bands();
+    let below = lv.color_beyond(field, false);
+    let above = lv.color_beyond(field, true);
     // Each band reaches a little into the next one, which is painted after it: no hairline of the
     // background shows between bands.
     let reach = |k: usize| (lv.boundary(k + 1) - lv.boundary(k)) * 0.05;
+    // The ends of the scale are sums of steps: a value beyond one by rounding only is on it.
+    let slack = (lv.hi - lv.lo) * 1e-11;
+    let on_end = |z: f64| {
+        if z < lv.lo && z >= lv.lo - slack {
+            lv.lo
+        } else if z > lv.hi && z <= lv.hi + slack {
+            lv.hi
+        } else {
+            z
+        }
+    };
+    let mut under = String::new();
     let mut paths: Vec<String> = vec![String::new(); n];
+    let mut over = String::new();
+    let mut holes = String::new();
     for r in 0..grid.rows.saturating_sub(1) {
         for c in 0..grid.cols.saturating_sub(1) {
-            let corners = [
+            let mut corners = vec![
                 (grid.x_at(c), grid.y_at(r)),
                 (grid.x_at(c + 1), grid.y_at(r)),
                 (grid.x_at(c + 1), grid.y_at(r + 1)),
                 (grid.x_at(c), grid.y_at(r + 1)),
             ];
-            let v = [grid.at(r, c), grid.at(r, c + 1), grid.at(r + 1, c + 1), grid.at(r + 1, c)];
-            if v.iter().any(|z| z.is_nan()) {
+            let mut v: Vec<f64> =
+                [grid.at(r, c), grid.at(r, c + 1), grid.at(r + 1, c + 1), grid.at(r + 1, c)].map(on_end).to_vec();
+            // One corner without a number: the triangle of the other three is drawn, the rest of the
+            // cell is a hole (measured). More: the whole cell is one.
+            let empty: Vec<usize> = (0..4).filter(|&i| v[i].is_nan()).collect();
+            if let [i] = empty[..] {
+                push_poly(&mut holes, &[corners[(i + 3) % 4], corners[i], corners[(i + 1) % 4]], geom);
+                corners.remove(i);
+                v.remove(i);
+            } else if !empty.is_empty() {
+                push_poly(&mut holes, &corners, geom);
                 continue;
             }
             let (zmin, zmax) = v.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), z| (a.min(*z), b.max(*z)));
-            let k_lo = match lv.band(zmin) {
-                Ok(k) => k,
-                Err(false) => 0,
-                Err(true) => continue,
-            };
-            let k_hi = match lv.band(zmax) {
-                Ok(k) => k,
-                Err(true) => n - 1,
-                Err(false) => continue,
-            };
-            for (k, path) in paths.iter_mut().enumerate().take(k_hi + 1).skip(k_lo) {
-                let a = lv.boundary(k);
-                let b = if k + 1 < n { lv.boundary(k + 1) + reach(k) } else { lv.hi };
-                let a = if k == 0 { f64::NEG_INFINITY } else { a };
-                let b = if k + 1 == n { f64::INFINITY } else { b };
-                let poly = band_polygon(corners, v, a, b);
+            let cut = |path: &mut String, a: f64, b: f64| {
+                let poly = band_polygon(&corners, &v, a, b);
                 if poly.len() >= 3 {
                     push_poly(path, &poly, geom);
                 }
+            };
+            if zmin < lv.lo && below.is_some() {
+                cut(&mut under, f64::NEG_INFINITY, lv.lo + reach(0));
+            }
+            if zmax > lv.hi && above.is_some() {
+                cut(&mut over, lv.hi, f64::INFINITY);
+            }
+            if zmin > lv.hi || zmax < lv.lo {
+                continue;
+            }
+            let k_lo = lv.band(zmin).unwrap_or(0);
+            let k_hi = lv.band(zmax).unwrap_or(n - 1);
+            for (k, path) in paths.iter_mut().enumerate().take(k_hi + 1).skip(k_lo) {
+                let a = lv.boundary(k);
+                let b = if k + 1 < n {
+                    lv.boundary(k + 1) + reach(k)
+                } else if above.is_some() {
+                    lv.hi + reach(k)
+                } else {
+                    lv.hi
+                };
+                cut(path, a, b);
             }
         }
     }
-    for (k, d) in paths.into_iter().enumerate() {
-        if !d.is_empty() {
-            out.push(Item::Path { d, fill: Some(lv.color(field.palette, k)), stroke: None });
+    let bands = paths.into_iter().enumerate().map(|(k, d)| (d, Some(lv.color(field.palette, k))));
+    let first = [(holes, lv.color_missing(field)), (under, below)];
+    for (d, fill) in first.into_iter().chain(bands).chain([(over, above)]) {
+        if !d.is_empty() && fill.is_some() {
+            out.push(Item::Path { d, fill, stroke: None });
         }
     }
 }
@@ -881,16 +927,24 @@ fn scale_labels(lv: &Levels, labels: Option<ScaleLabels>) -> Vec<(f64, f64)> {
 /// above the scale at its top and one for values below it at its bottom, a tick and a label at each
 /// major level, and a title above. Positions follow what Origin 2016 draws on a page of the same
 /// proportions: the bar starts 0.0875 of the page width right of the frame and is 0.04625 of it wide,
-/// each end cell is 2 % of the bar's height.
-fn draw_scale(out: &mut Vec<Item>, field: &FieldPlot, grid: &FieldGrid, geom: &LayerGeometry, lv: &Levels, env: &Env) {
+/// each end cell is as tall as one band (measured with 5, 15, 30 and 48 bands).
+pub(crate) fn draw_scale(
+    out: &mut Vec<Item>,
+    field: &FieldPlot,
+    grid: &FieldGrid,
+    geom: &LayerGeometry,
+    lv: &Levels,
+    env: &Env,
+) {
     let f = geom.frame;
     let place = field.scale.place;
     let (bar_x, bar_y) =
         place.map_or((f.x + f.w + 0.0875 * env.page.width_pt, f.y), |p| (f.x + p.x * f.w, f.y + p.y * f.h));
     let (bar_w, bar_h) = place.map_or((0.04625 * env.page.width_pt, f.h), |p| (p.width_pt, p.height * f.h));
-    let end = if place.is_none_or(|p| p.ends) { 0.02 * bar_h } else { 0.0 };
-    let (top, bottom) = (bar_y + end, bar_y + bar_h - end);
     let n = lv.bands();
+    // each cell beyond the scale is as tall as a band
+    let end = if place.is_none_or(|p| p.ends) { bar_h / (n + 2) as f64 } else { 0.0 };
+    let (top, bottom) = (bar_y + end, bar_y + bar_h - end);
     let black = Stroke::solid(Color::BLACK, 0.75);
     // The cells beyond the scale.
     if end > 0.0 {
@@ -1094,13 +1148,13 @@ mod tests {
     fn a_band_polygon_cuts_the_cell_along_the_levels() {
         let c = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)];
         // z grows with x from 0 to 1: the band 0.25..0.75 is the strip x in 0.25..0.75.
-        let poly = band_polygon(c, [0.0, 1.0, 1.0, 0.0], 0.25, 0.75);
+        let poly = band_polygon(&c, &[0.0, 1.0, 1.0, 0.0], 0.25, 0.75);
         assert_eq!(poly.len(), 4);
         assert!(poly.iter().all(|p| (p.0 - 0.25).abs() < 1e-12 || (p.0 - 0.75).abs() < 1e-12));
         // A cell wholly inside the band is the whole square.
-        assert_eq!(band_polygon(c, [0.5; 4], 0.0, 1.0).len(), 4);
+        assert_eq!(band_polygon(&c, &[0.5; 4], 0.0, 1.0).len(), 4);
         // A cell wholly outside gives nothing.
-        assert!(band_polygon(c, [0.5; 4], 2.0, 3.0).len() < 3);
+        assert!(band_polygon(&c, &[0.5; 4], 2.0, 3.0).len() < 3);
     }
 
     #[test]

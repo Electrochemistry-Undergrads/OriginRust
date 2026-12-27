@@ -104,7 +104,7 @@ fn missing_and_masked_weights_leave_the_row_out_and_units_follow_the_weights() {
     let value = |name: &str| t.rows[0].1[at(&t, name)];
     assert_eq!((value("N"), value("Missing"), value("Sum"), value("Maximum")), (3.0, 2.0, 7.0, 4.0));
     assert_eq!((t.unit(0, at(&t, "SD")), t.unit(0, at(&t, "Variance"))), ("V", "V^2"));
-    assert!(r.notes.iter().any(|n| n.contains("A by B") && n.contains("SD / sqrt(N)")), "{:?}", r.notes);
+    assert!(r.notes.iter().any(|n| n.contains("Weights: A by B.")), "{:?}", r.notes);
     // Weights with a unit: the numbers of their size have neither unit.
     p.column_mut(ids[1]).unwrap().units = "g".into();
     let t = run(&mut p, &ids[..1], spec.clone()).unwrap().table.unwrap();
@@ -133,7 +133,9 @@ fn the_divisor_and_the_quantities_that_cannot_be_computed_leave_a_note() {
     let t = r.table.unwrap();
     let value = |name: &str| t.rows[0].1[at(&t, name)];
     assert!((value("Variance") - 2.0 / 3.0).abs() < 1e-15);
-    assert!(value("Skewness").is_nan() && value("Kurtosis").is_nan() && value("Geometric SD").is_nan());
+    assert!(value("Skewness").is_nan() && value("Kurtosis").is_nan() && value("SEM").is_nan());
+    // Of 0, 2 and 1 the geometric SD takes 2 and 1, with the divisor n.
+    assert!((value("Geometric SD") - (2f64.ln() / 2.0).exp()).abs() < 1e-15);
     assert_eq!((value("Geometric Mean"), value("Harmonic Mean"), value("Index of Maximum")), (0.0, 0.0, 2.0));
     for part in ["index counts from row 2", "1 value(s) at or below 0", "divisor WS", "as in Origin"] {
         assert!(r.notes.iter().any(|n| n.contains(part)), "{part}: {:?}", r.notes);
@@ -160,7 +162,8 @@ fn rows_have_the_same_quantities() {
         }
     };
     near("Number of Missing Values", [0.0, 1.0, nan, 1.0]);
-    near("Mode", [4.0, 2.0, nan, -1.0]);
+    // No value twice in a row: no mode.
+    near("Mode", [4.0, nan, nan, nan]);
     near("Range", [3.0, 3.0, nan, 5.0]);
     // The place among the chosen columns.
     near("Index of Minimum", [1.0, 3.0, nan, 2.0]);

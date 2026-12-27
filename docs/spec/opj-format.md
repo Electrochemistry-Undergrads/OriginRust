@@ -433,8 +433,8 @@ same files; 14 projects with Origin's list, the five owner projects and nine sam
   (`Graph1U` of the sample "2D and Contour Graphs") has no axis blocks in its first layer but has
   them in layers 2 to 4. None is in the owner's projects. A rule that needs only the bit would
   find all of them, and no workbook or matrix: over the 531 windows, the bit is set on exactly the
-  205 windows Origin lists as graphs. But the reader has nothing to draw for 3D or radar layers, so
-  the rule keeps the axis-block test.
+  205 windows Origin lists as graphs. But the reader has nothing to draw for radar layers, so
+  the rule keeps the axis-block test; 3D layers are told apart and read (10.10).
 
 The bit's meaning ("this layer is a graph layer") is inferred from the correlation above; no second
 source states it [inf].
@@ -519,6 +519,19 @@ Only 0 and 90 degrees were seen; 180 and 270 are assumed to follow the same rule
 rectangle lies wholly outside the page is not drawn by Origin (the legends of that project sit right
 of the page), so the reader skips it.
 
+**Titles of a graph saved before Origin measured them [obs].** In projects saved by a script right after
+`plotxy` (87 graphs of one batch, drawn by Origin in the same session), the axis titles' rectangles are
+not the text's box: the size is that of another text, and the **top left corner is the point Origin centres the
+title on** (`XB` left edge = the middle of the X axis and top = 1 to 3 px from the drawn centre; the `YL` corner
+is the drawn centre of the Y title). Drawing the graph (`expGraph`, `doc -uw`) before saving left these bytes
+unchanged. The reader takes the corner as the centre when a layer has an X title whose left edge, or a Y title
+whose top, is exactly the middle of its axis (within 2 page units). A title whose place is off the page, and a
+Y title of such a layer that is wider than tall, are placed automatically (seen on `g23`, `g35`: Origin draws
+them at the usual place). What Origin itself does on opening such a file was not measured.
+
+**A layer without data** shows `Y Axis Title` (`X Axis Title`) for an automatic title (the right axis of a
+double-Y graph whose second layer is empty).
+
 ### 10.5 Curve records
 
 The column records of a graph layer are its curves (515 bytes, the same size as worksheet columns).
@@ -576,7 +589,10 @@ have `0x1A` and `0x2A` set to none, `0x32` = 0 and header byte `0x29` = 1: no fr
 legend without a frame (graph_tables `ANN_LEGEND_*` with the fields cleared as in `glayout.rs`) has the text object's
 colours. The reader takes `0x2A` = `FC FF FF FF` as "no frame" and anything else as a frame, which fits every case
 seen. The other frame kinds of the Frame tab (shadow, marble and so on) were not produced and their bytes are unknown,
-so they read as a plain frame and are written as one. **Background colour (T478, measured 2026-11-26):**
+so they read as a plain frame and are written as one.
+**Frame kinds (measured with `legend.background` 0 to 5 and a save after each):** header byte `0x29` is `00`
+(0, none), `80` (1, black line), `81` (2, shadow), `82` (3, dark marble), `83` (4, white out), `84` (5, black out);
+the shadow also has 9 at `0x3B` of the style block. Argos has no legend shadow yet, so 2 reads as a black line. **Background colour (T478, measured 2026-11-26):**
 `legend.fillcolor=color(yellow)` changed only `0x1A` of the style block (17 to 6), so `0x1A` is the legend's background colour
 (the code of 10.5, `FC FF FF FF` for none). The reader takes it (Origin's own white legends read as a white background); the
 writer writes Argos's background or none, framed or not. Origin read `legend.fillcolor` 7 (yellow), the RGB code of
@@ -605,9 +621,50 @@ for a record that says "automatic". (13.13: in a file Argos wrote, Origin ignore
 list; that is about what Origin draws from a file it did not write, not about what a saved file holds.) The model
 keeps the group as `Plot::group` (a number, equal for the members of one group in a layer), the reader sets
 the members' colours as just described, and the writer writes a run of neighbouring plots with the same group number as
-a group again. Increment settings other than the colour (line style, symbol shape, width), "independent" mode and
-the Group Members list live in places that were not found (13.13); the line style, width and symbol of every member
-are read as stored.
+a group again. **A file saved by a script keeps what the group started from** (batch of 87 graphs; this holds for
+script-saved files only, see "Colours of its own" below: every member
+of a line-and-symbol group holds black and the shape "square" while Origin draws black, red, green, blue and square,
+circle, up and down triangle; drawing before saving changed nothing). Which lists step on is in byte `0x1B` of the
+first member's record: `0x01` line colour, `0x40` symbol colour, `0x04` symbol shape (for columns and bars, whose byte
+`0x1A` was `0x0F` in these files, the fill colour). This reproduces the script-made grouped graphs looked at: templates line (`0x01`: colours on
+lines, black squares on a scatter), linesymb and scatter (`0x45`), origin, 3Ys and 4Ys (`0x41`: squares only),
+doubley (`0x00`: nothing steps), PAN4 (`0x01`: coloured lines, black squares), column, bar and stacked (`0x04`).
+**Where a list starts** is not the first member's value in every group (measured 2026-12-25 on graphs made with
+`plotxy` and `set <plot> -c`, `-cl`, `-cf`, `-pfb`, `-k`, `re-workspace/scratch/batch/looks/g`, `n01` to `n33`):
+
+| Byte `0x1B`, plots | line colours | symbol (column: fill) colours |
+| --- | --- | --- |
+| `0x45`, lines with symbols | from black | from black; a colour chosen for the first symbol (list or RGB) is that of all symbols |
+| `0x45`, scatter | | from black, whatever the first record holds |
+| `0x41` (3Ys, 4Ys, origin) | from the first record's colour | from the first record's colour |
+| `0x01`, lines only | from black | |
+| `0x04`, columns | | from the first record's fill |
+
+A list that would start at an RGB colour starts at black (3Ys and columns). A change of the second member, and `-c`,
+`-cf`, `-cl` on columns or scatter where the table starts from black or from the fill, changed nothing in Origin's
+picture. The shapes always start at the start of the increment list, also after `set -k` on the first member. The
+list has 16 shapes, after which it starts again (24 columns): Origin's numbers 1, 2, 3, 4, 5, 15, 16, 17, 18, 19,
+20, 6, 7, 8, 9, 10.
+
+**Colours of its own.** A project saved after colours were set in Origin's window holds in the member records what is
+drawn, although byte `0x1B` still names the lists: in a CV figure with `0x45`, two columns hold the RGB fills steel
+blue (93, 130, 179) and grey (148, 149, 130), and Origin draws these (not black and red). The reader therefore steps
+a group's colours only when the records look untouched: no member after the first holds an RGB colour, and at most
+one member holds a list position other than the plot command's (0; for columns and bars 0 or 1). One member alone is
+a `set` on that plot (the table above). If either colour field of a line or symbol plot is its own, both are kept.
+One case is excepted: lines with symbols with `0x41` and no RGB colour after the first member (the 3Ys and 4Ys
+templates) hold differing list positions that Origin does not draw. In the same way the shapes step only when at most
+one member holds a shape other than the square (1) or none (0). Areas, boxes and other filled plots outside columns
+and bars are not stepped. This rule is read from the values, not from a flag (none was found): a group given its own
+list colours in the window under `0x41` with symbols would still be stepped, and a script that `set`s two members
+separately is read as holding colours of their own (not measured). On the 19 sample `.opju` projects and the five
+owner `.opj` projects the stepping changes no plot; only the script-made graphs change.
+
+Areas are left as read (the area graph of the batch draws black, red, blue, a
+list that was not looked for), and so is a high-low-close chart (type 205), whose three columns are one mark. Why `0x45` and `0x41` differ, and where a list start or a list of the group's own is
+stored, was not found; a group edited in Plot Details was not measured. Increment settings other than these,
+"independent" mode and the Group Members list live in places that were not found (13.13); the line style and width of
+every member are read as stored.
 
 ### 10.7 What the reader does with it, and what it leaves out
 
@@ -629,21 +686,22 @@ Section 14 (T744) goes further than this list and the next one: what is named th
 
 Not read (the figure still draws, with the defaults of the template): the top axis title, and the
 right one except on a right-axis layer;
-the Z axis; other scale types (drawn linear, with a warning); tick label font, bold and colour;
+the Z axis of a 2D layer (3D layers: 10.10); other scale types (drawn linear, with a warning); tick label font, bold and colour;
 number formats; the colour and style of grids and of
 the frame; text colour; line and arrow objects; the legend's background colour and the kind of its frame
-(only whether it has one is read, 10.8); the increments of a plot group other than the colour (10.9).
+(only whether it has one is read, 10.8); the increments of a plot group other than the colour and the symbol shape (10.9).
 
 Known differences from Origin:
 
-- Plots in a *group* take their colour from Origin's colour list by their place in the group; the file keeps
-  the value that was set on each plot, and the reader replaces it by the list colour (10.9). Width and style
+- Plots in a *group* take their colour from Origin's colour list by their place in the group. In a script-saved
+  file the records hold what the group started from and the reader steps the lists; colours of their own are kept
+  (10.9). Width and style
   are read as stored: after `set` on the second plot only, Origin showed the group's value and the reader
   shows the stored one.
 - Column plots are drawn as bars from zero, 70 percent of the smallest X spacing wide, filled with the
   fill colour and outlined with the line colour. Origin's handling of bar border and fill colour was not
   decoded: a column plot whose `set -c` colour was changed is black in Origin and cyan outlined here.
-- Horizontal bars, stacked bars, area, 3D, contour, polar, pie and box plots are not read.
+- Horizontal bars, stacked bars, area, contour, polar, pie and box plots are not read; 3D: 10.10.
 - Layers that share one frame are linked only when the later one shows right-side tick labels
   (double Y). Other overlapping layers stay independent and draw over each other, as before. A
   right-axis layer that also shows its left axis has only the right side drawn (the import says so).
@@ -657,6 +715,89 @@ drawn by `argos export` look like Origin's PNG of the same graph except for the 
 The owner's figure project exports as a bar chart with error bars, a rotated axis title and the six
 station names under the axis; Origin's own PNG of it and ours were compared by eye and agree in bar
 colour, heights, error bars, axis range and tick marks inside.
+
+### 10.10 3D graphs that are not OpenGL [obs, measured in Origin]
+
+Graphs made in Origin from the 3D menu (scatter, matrix surfaces and bars, XYY walls, ribbons and bars), saved
+and compared with what Origin C's `GraphLayer.GetFormat` reports for them and with Origin's own PNG export
+(raw files: `re-workspace/scratch/three`). A layer is 3D when it has an annotation named `3D`; an OpenGL layer has
+one named `__O3DGL` and no axis blocks.
+
+**The annotation `3D`, block 2 (801 bytes).**
+
+| offset | type | meaning |
+|---|---|---|
+| 0, 8, 16 | f64 | Z axis from, to, increment (the increment is sometimes a code such as 20000: automatic) |
+| 78 | f32 | distance of the eye; half a side of the box is 1150 of these units (about 1e8 with perspective off) |
+| 90, 94, 98 | f32 | Plot Details' X, Y and Z rotation in degrees |
+
+X and Y ranges and increments are in the layer header as for a 2D layer (10.2). For XYY plots Origin's Y axis
+holds the values and its Z axis the plot number (0.5 to n + 0.5, the first plot at the low end).
+
+**The projection** (reproduces the matrices Origin stores behind the angles for both views seen, 12.1/-10.2/-38.9 of
+the matrix and XYZ templates and 67.5/21.3/138.7 of the XYY ones): a point of the box, (X, Y, Z) in -1..1, is placed
+at (x, z, -y) (x right, y up, z to the viewer), turned by the X angle about the horizontal, then by the Y angle about
+the line to the viewer, then by the Z angle about the vertical. With the eye at distance D (half sides) a point is
+drawn at (x, y) D / (D - z). The perspective fits six box corners of a surface graph to 0.5 px rms at D = 6.58
+(stored 6.50). **The place on the page:** the projected box fills the height of the layer's frame; across, it is
+centred (in eight pictures the box's centre was within 15 px of the frame's centre on an 800 px page, the reason for
+which was not found).
+
+**Plot types in a 3D layer:** 240 XYZ scatter (the Z data set at `0x04`, Y at `0x23`, X at `0x4D`), 242 matrix
+(surface, mesh, wire frame, wire surface, X constant, bars), 202/203/204 XYY ribbons, bars and walls. The kinds of a
+matrix plot are told apart by these fields of the curve record and, where no field was found, by the template name of
+the window header (`0x45`: `WIREFRM`, `XCONST`, `3DBARS`, `RIBBON`):
+
+| offset | meaning |
+|---|---|
+| `0x0B6` | colour of the surface (the front) |
+| `0x15A`, with bit `0x08` of `0x142` | colour of the back |
+| `0x17E` bit `0x01` | filled by the colour map |
+| `0x14C`, `0x14E` | width (u16, 1/500 pt) and colour of the mesh lines |
+| `0x15E`, `0x162` | colours of the side walls along X and along Y |
+| `0x11A`, `0x11C` | widths of 3D bars in hundredths of a percent of the spacing (5000 = 50 %) |
+
+**Which layers are 3D.** 2D layers keep an annotation `3D` as well (873 bytes of settings, camera distance 112960;
+801 bytes and 114120576 on a 2D waterfall), so its presence says nothing. A layer is read as 3D when it has
+`__O3DGL`, or `3D` and either a curve of type 240 or 242 or a camera distance below 100000. An XYY graph without
+perspective would be missed. Looked at in 87 graphs, 12 of them 3D.
+
+**The colour map** of a 3D plot is in the block behind the curve record, not laid out as a contour's (14.9): the
+lowest and highest value as f64 at 256 and 264, and from 528 records of 56 bytes, a colour code (10.5) and at 8 the
+level from which it holds. The levels rise; the colour of the last one is that of values above it. Values below the
+first level are black (Origin's `BelowColor` in the three colour maps looked at).
+
+**Scale types and direction.** X and Y have their scale type where a 2D layer has it (`0x38`, `0x63` of the
+header), Z at byte `0x29` of the `3D` block, all with the codes of 10.2 (1 log10, 3 ln, 8 log2 seen). An axis whose
+From is the larger number runs the other way (X, Y and Z measured). `layer.x.reverse=1` changes no 3D picture seen.
+A surface whose X or Y alone runs backwards still has its top colour on the side that faces up.
+
+**Bars and walls** (XYY 3D bars and walls, bars of a matrix) reach from zero to the value, upwards or downwards,
+also when zero lies outside the axis range: they are then drawn past the box. A plane's outline is drawn at zero.
+On a log value axis they stand on the lower limit.
+
+An area plot (204) is a wall also in the Ribbon template.
+
+**XYY colours.** A curve outside a group (flags `0x09` at `0x06`) has the fill colour of its record (`0x0C2`) and a
+black edge. A member of a group (`0x20` first, `0x10` following) has the fill colour of its record when bits `0x09`
+are clear (seen: black, red, blue, dark cyan, magenta in order, and red, green for an area plot made with the Ribbon
+template). When they are set the record is not what Origin draws (it holds black, red, red, or colours given to
+members by `set`): the curves take black, red, blue, ... (positions 0, 1, 3, 12, 5, 7, 14, 9 of the colour list) by
+their place in the group. A group whose colour list was edited and whose records are so marked was not made. Origin's
+legend lists all curves although the stored legend text can name fewer.
+
+**Ticks.** Z's increment at offset 16 is not the step Origin draws with when it is no round number (20000, 18000,
+0.83; bars store 1 and show 1.8), and X and Y store 0.666... where `layer.y.inc` reports 0. XYY graphs of X values
+10, 20, ... 80 store 1 and draw every 10. The reader takes a round step only, of at most 40 intervals, and Argos
+picks about eight steps otherwise, which is not Origin's count in every picture (wire frame 3.2, wire face 2.7,
+bars 1.8).
+
+**OpenGL.** A colormap surface of a matrix (curve type 103, `worksheet -p 103`) is drawn from the matrix with the
+colour map of its note; its view and Z range are not read, so Origin's usual view and an automatic range are used.
+
+Not read: axis lengths (XConst's Z axis of 50 % is taken from its template name), an OpenGL layer's view, lighting of
+bar faces, other 3D plot types (left out with a warning that names the type). Not matched: the colours of the colour
+map of matrix bars on a reversed Z axis, and Origin's minor ticks on a log 3D axis.
 
 ## 11. Unknowns
 
@@ -1635,7 +1776,7 @@ below 0.001 are shown in scientific notation.
 The mean difference of the 355 graphs to their previews is about 4 of 255 grey levels, most of it the scaling of the small pictures. Previews made
 before the data was last changed differ and say nothing.
 
-### 14.9 Heat maps and contours (only `.opju`)
+### 14.9 Heat maps and contours (`.opju`; `.opj` differences in 14.11)
 
 A heat map (type 105) plots a data set of "virtual matrix" cells. The pool entry `_virtual_series` of that set has the id of an object (u32 at 16), 4 bytes, and the
 titles of X, Y and Z (length and text each). **Attribute record 3** lists the objects: tag `28 11 11 11`, then for each `33 11 11 11`..., a first part with the id at 8 and the sheet ids from
@@ -1653,6 +1794,39 @@ levels, `04` at round values, `40` no cells beyond the ends), ticks `0x19` bit `
 (size times 20).
 
 These graphs always have the whole frame drawn.
+
+### 14.11 Plots of a matrix (`.opj`) [orig]
+
+Code: `field.rs` (`MatrixData`, `gray_levels`), `graph.rs` (`read_matrix_field`). Measured on graphs Origin made with the
+templates `contour`, `contline`, `contgray`, `heatmap` and `image` from two matrices (30 x 20 and 12 x 7), and on an `image`
+template graph plotted as type 226 (`re-workspace/scratch/matrix`, local only).
+
+- A curve record whose set at `0x04` is a matrix sheet's data set (13.16) plots that sheet. Its type (`0x4C`) is 226 for a
+  colour map and 220 for an image.
+- Byte `0x13` of a colour map: bit `02` blocks of cells instead of bands (heat map `42`, gray map `02`), bit `20` no fill
+  (lines only, `60`); colour fill contours have `C0`. Levels, colours, labels and the colour scale are those of 14.9.
+- The automatic title of the colour scale is the long name of the matrix sheet's Z values, else `Color Scale Title`.
+- An image shows 32 grays from black to white over the range of the numbers: a number `v` takes gray
+  `floor(32 (v - min) / (max - min))` (all 77 cells of the 12 x 7 image), gray `i` being `8i + i/4`. Its blocks stand around
+  the cells' X and Y like those of a heat map; the axes end at the first and last X and Y, so the outer blocks are cut in half.
+  When all numbers are equal they take gray 16 (132), whatever the number (5, 0, -3.5, 1e20, 1e-12); missing cells are
+  black, also when all are missing.
+
+In an `.opj` the level table differs from the one of 14.9: it starts 8 bytes after the "no value", with no count and no
+record length, and its records have 56 bytes (same places of colour, value and line flag). The 40 bytes in front hold the
+lowest and highest level (f64 at 0 and 8), the step between major levels (24) and the numbers of major (32) and minor (36)
+levels; 8 and 5 give 48 bands. The reader takes records from the first band on until the value is the highest level.
+This holds for the worksheet contours (type 243) too. Other differences from an `.opju`: the colour above the highest
+level is the one of that level's record, and record 2 is the colour of missing values (`MissingColor`; record 3 is
+the one below, as in an `.opju`); the line flag is `02` for none, `00` (contour, at the major
+levels) or `05` (contour lines) for a line. The colour scale's annotation is laid out differently: bit `04` of the options
+is set on scales that label the major levels, and no title was found, so the reader takes the automatic one.
+
+Not read from an `.opj` yet: the labels on contour lines (the tag of 14.9 does not occur there), the title and tick
+label fonts of the colour scale beyond what 14.9 reads, and the X and Y long names of a matrix.
+
+Not measured: the colour of missing values in an `.opju`, images with a changed display range or palette, RGB and integer image matrices, other colour map types of a
+matrix, and `.opju` files with matrix plots.
 
 ### 14.10 Not imported
 

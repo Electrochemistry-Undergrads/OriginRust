@@ -38,7 +38,9 @@ fn statistics_on_columns_adds_quantities_weights_and_a_divisor() {
     let mean = (2.5 * 30.5 + 4.5 * 20.5 + 6.5 * 10.5 + 8.5 * 0.5) / 62.0;
     let css: f64 =
         [(2.5, 30.5), (4.5, 20.5), (6.5, 10.5), (8.5, 0.5)].map(|(x, w)| w * f64::powi(x - mean, 2)).iter().sum();
-    assert_eq!((result("Sum of Weights"), result("Mode"), result("Index of Maximum")), (62.0, 2.5, 4.0));
+    assert_eq!((result("Sum of Weights"), result("Index of Maximum")), (62.0, 4.0));
+    // No value occurs twice, so there is no mode, as in Origin.
+    assert!(result("Mode").is_nan());
     assert!((result("Mean") - mean).abs() < 1e-12);
     assert!((result("Corrected Sum of Squares") - css).abs() < 1e-10);
     assert!((result("SD") - (css / 62.0).sqrt()).abs() < 1e-12);

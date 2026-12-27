@@ -97,7 +97,7 @@ Step 5, tick label text. The shown number is `value / tick_label_divisor`.
   label value is >= 1e6 or the step is < 1e-4, labels use scientific form `m×10^e`, written with a
   real multiplication sign and a superscript exponent, mantissa trimmed of trailing zeros.
 - `Decimal(d)`: fixed d decimals. `Scientific(d)`: `m×10^e` with d mantissa decimals.
-- Negative numbers use the real minus sign U+2212. Negative zero prints as `0`.
+- Negative numbers in tick labels use the hyphen-minus, as Origin's do (not U+2212). Negative zero prints as `0`.
 - Log axes label their powers of ten as Origin does (checked on two graphs exported from
   Origin): with the `Auto` format as plain numbers from `0.001` to `1000000`, and as `1E7`,
   `1E−4` beyond; with `Scientific(d)` as `10` with a superscript exponent.

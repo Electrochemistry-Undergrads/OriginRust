@@ -1,8 +1,9 @@
 //! The options of Continuous Wavelet that are not in its coefficient sheet (`docs/spec/analysis-tools.md` 19.9):
 //! Origin's "Use Pseudo-Frequency" (a Pseudo-Frequency column at the end of the scale column's sheet,
 //! `Fa = Fc / (s Delta)`) and "Coefficient Matrix" (a matrix book with one sheet per signal, rows = scales,
-//! columns = samples, and a heat map of it whose Y tick labels are the pseudo-frequencies or scales). Both are made by the run itself, from the rows the run used
-//! (`analysis/wavelet.rs`, `cwt_extras`), so they follow its row range, its blanks and its X column.
+//! columns = samples, and a heat map of it whose Y tick labels are the pseudo-frequencies or scales). Both are
+//! made by the run itself, from the rows the run used (`analysis/wavelet.rs`, `cwt_extras`), so they follow its
+//! row range, its blanks and its X column.
 
 use crate::analysis::AnalysisError;
 use crate::column::{ColumnData, Designation};

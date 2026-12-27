@@ -2447,25 +2447,31 @@ Built from OriginLab's published pages (not measured in Origin; the checks are n
 - **Continuous Wavelet outputs** (`argos_core::cwt_outputs`; the values are made by the run itself, `analysis/wavelet.rs`
   `cwt_extras`, from the rows the run used). *Use Pseudo-Frequency* adds a column "Pseudo-Frequency" at the end of the scale
   column's sheet, `Fa` per scale, missing below the last scale. The signals of one run share that column, so they must share
-  their X step; a run with two steps is refused. *Coefficient Matrix* adds a matrix book with one sheet per signal (named by its
+  their X step; a run with two steps is refused. `Delta` is the mean X step, also when X rises or falls unevenly (as FFT and the
+  filters take it); an X that turns back or is unsorted is refused, as its mean step means nothing (FFT and the filters do not
+  check this). *Coefficient Matrix* adds a matrix book with one sheet per signal (named by its
   column): rows are the scales, columns are the rows the run used (a masked cell or trailing blank stops the row count), X
   coordinates are that signal's own X values, and a heat map of the book.
-  - **X range:** the X of the first and last row used. Where that X is missing, the range goes on from the first or last X there
-    is by the mean step; without a step (one X, or all the same) it is the worksheet's row numbers. It is always finite, as a
-    project file with another range cannot be opened. `Project::adopt_matrix_book` makes any range that is not finite the
+  - **X range:** the columns of a matrix are evenly spaced, so the X of the first and last row used are the range only when X is
+    even: each X lies within half a step of its place (falling X and missing X are fine; a missing X at an end is filled in by
+    the mean step). Otherwise (logarithmic X, the sweeps of a CV, unsorted rows, one X) the range is the worksheet's row numbers, and a
+    note in the results log says so. OriginLab's finished tutorial picture (SP_Tutorial_Wavelet_17) shows sample
+    numbers, 0 to about 1000, for X = 0 to 1; Argos uses X when it is even. The range is always finite, as a project file
+    with another range cannot be opened. `Project::adopt_matrix_book` makes any range that is not finite the
     column or row numbers, so the 2D transforms below cannot pass one on either.
   - **Y range and tick labels:** the heat map takes its Y tick labels from the Pseudo-Frequency column when that box is ticked
     (OriginLab's FAQ 698 shows such labels), otherwise from the scale column when the scales are not evenly spaced (one scale and
     equal scales count as that). The rows then stand at Y = 1 to the number of scales and the tick at k shows row k (graphing spec 14.3).
     Evenly spaced scales without pseudo-frequency are the Y coordinates themselves, with ordinary labels. The Pseudo-Frequency
-    column has the format `*5*` (5 significant digits: 0.050781); its cells keep every digit.
+    column has the format `*5*` (5 significant digits: 0.050781); its cells keep every digit. The labels are read live from the
+    scale sheet, so sorting or editing that sheet changes the labels and not the matrix.
   - **Runs:** Auto Apply is not offered with these outputs, as each run makes a sheet, a column, a matrix and a graph. OK after Apply
     with the same options adds nothing; with other options it adds a second set, as FFT with result graphs, Histogram and
     the probability plots do.
   - Tests: core `pseudo_frequency_and_the_matrix_rows_are_placed...`, `the_rows_stand_at_the_scales_or_at_their_numbers...`,
-    `a_missing_x_at_an_end...`, `the_matrix_follows_the_rows_of_the_run...`, `each_signal_keeps_its_own_x...`; io `cwt_outputs.rs` (save and
-    open); plot `cwt_heat_map.rs` (a label in the SVG and its row); UI `continuous_wavelet_apply_then_ok...`,
-    `auto_apply_is_not_offered_while_continuous_wavelet...`.
+    `an_even_x_is_the_range...`, `an_uneven_x_makes_the_matrix_count_the_rows...`, `the_matrix_follows_the_rows_of_the_run...`,
+    `each_signal_keeps_its_own_x...`; io `cwt_outputs.rs` (save and open); plot `cwt_heat_map.rs` (a label in the SVG and its row);
+    UI `continuous_wavelet_apply_then_ok...`, `auto_apply_is_not_offered_while_continuous_wavelet...`.
 - **Multi-Scale DWT** (`mdwt`; Argos `Tool::WaveletMultiScale`, CLI `argos analyze wavelet-mdwt --level N`, MCP `wavelet_mdwt`
   through the analyze bridge). The page says it is a series of 1D decompositions (`nag_dwt`), so it is the 1D `dwt` applied to the
   approximation of each level (`argos_calc::wavelet::decompose`). Output in a new sheet, in the order of Origin's sample report

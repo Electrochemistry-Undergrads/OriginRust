@@ -107,13 +107,14 @@ pub struct CwtSpec {
 }
 
 /// One signal of a Continuous Wavelet run, as the run used it: its coefficients (one row per scale), the X
-/// coordinates of its first and last value ([`x_range`], always finite) and the X step (`None` without one).
+/// coordinates of its first and last value ([`x_range`]) and the size of the mean X step (`None` without one).
 pub(super) struct CwtRun {
     /// The short name of the signal's column.
     pub short: String,
-    pub x_from: f64,
-    pub x_to: f64,
+    pub x: XRange,
     pub step: Option<f64>,
+    /// X never turns back: from row to row it only rises or only falls. Otherwise the mean step has no meaning.
+    pub one_way: bool,
     pub coefficients: Vec<Vec<f64>>,
 }
 
@@ -131,6 +132,8 @@ pub(super) struct CwtExtras {
     /// The scales are not evenly spaced, so the rows of the matrix stand at their numbers and the heat map takes
     /// its Y tick labels from the scale column (from the pseudo-frequency column when there is one).
     pub uneven_scales: bool,
+    /// What the user has to know about the outputs, for the notes of the report.
+    pub note: Option<String>,
 }
 
 fn error(name: &str, e: wt::WaveletError) -> AnalysisError {
@@ -364,9 +367,13 @@ pub(super) fn run_cwt(
         }
         // The rows the run used: `first` and the values as far as the last one (trailing blanks left out).
         let used = &inp.xs()[..y.len()];
-        let (x_from, x_to) = x_range(used, inp.first);
-        let step = signed_x_step(used).map(f64::abs);
-        runs.push(CwtRun { short: inp.short.clone(), x_from, x_to, step, coefficients });
+        runs.push(CwtRun {
+            short: inp.short.clone(),
+            x: x_range(used, inp.first),
+            step: signed_x_step(used).map(f64::abs),
+            one_way: is_one_way(used),
+            coefficients,
+        });
     }
     Ok(CwtRuns { scales, runs })
 }
@@ -379,34 +386,62 @@ fn signed_x_step(x: &[f64]) -> Option<f64> {
     (step.is_finite() && step != 0.0).then_some(step)
 }
 
-/// The X coordinates of the first and last row of `x`. When the X of one of them is missing, the range goes on
-/// from the first or last finite X by the step. Without a step (one X, or all the same) the coordinates are the
-/// worksheet's row numbers; `first` is the 0-based row of `x[0]`. Both are always finite: a project with another
-/// matrix range could be saved but not opened.
-fn x_range(x: &[f64], first: usize) -> (f64, f64) {
+/// Whether the finite values of `x` only rise or only fall from row to row; equal neighbours do not matter.
+fn is_one_way(x: &[f64]) -> bool {
+    let x: Vec<f64> = x.iter().copied().filter(|v| v.is_finite()).collect();
+    x.windows(2).all(|w| w[0] <= w[1]) || x.windows(2).all(|w| w[0] >= w[1])
+}
+
+/// The X coordinates of the columns of a coefficient matrix, which are evenly spaced from `from` to `to`. Both are
+/// always finite: a project with another matrix range could be saved but not opened.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct XRange {
+    pub from: f64,
+    pub to: f64,
+    /// The coordinates are the worksheet's row numbers, as X is not evenly spaced.
+    pub rows: bool,
+}
+
+/// The X coordinates for the rows of `x`: its own values when they are evenly spaced, that is when each finite X
+/// lies within half a step of its place on the line through the first and the last; a missing X at an end is
+/// filled in by the step. Otherwise (also with one X, or all the same) the row numbers of the worksheet: a matrix
+/// has evenly spaced columns only, so any other X would stand at wrong places. `first` is the 0-based row of `x[0]`.
+fn x_range(x: &[f64], first: usize) -> XRange {
     let by_step = || {
         let step = signed_x_step(x)?;
         let a = x.iter().position(|v| v.is_finite())?;
         let b = x.iter().rposition(|v| v.is_finite())?;
+        let even = |(i, v): (usize, &f64)| (v - (x[a] + step * (i - a) as f64)).abs() <= 0.5 * step.abs();
+        if !x.iter().enumerate().filter(|(_, v)| v.is_finite()).all(even) {
+            return None;
+        }
         // An end that is only the rounding of the step is 0.
         let clean = |v: f64| if v.abs() <= 1e-9 * step.abs() { 0.0 } else { v };
         let from = if a == 0 { x[0] } else { clean(x[a] - step * a as f64) };
         let to = if b + 1 == x.len() { x[b] } else { clean(x[b] + step * (x.len() - 1 - b) as f64) };
-        (from.is_finite() && to.is_finite()).then_some((from, to))
+        (from.is_finite() && to.is_finite()).then_some(XRange { from, to, rows: false })
     };
-    by_step().unwrap_or(((first + 1) as f64, (first + x.len()) as f64))
+    by_step().unwrap_or(XRange { from: (first + 1) as f64, to: (first + x.len()) as f64, rows: true })
 }
 
 /// The Pseudo-Frequency values (`Fa = Fc / (floor(s) * Delta)`) and the coefficient matrix of a run. The pseudo-
-/// frequency column is one column for all signals, so they must share their X step. The matrix has the scales
+/// frequency column is one column for all signals, so they must share their X step, the mean one when X is uneven;
+/// an X that turns back (the sweeps of a CV, unsorted rows) is refused. The matrix has the scales
 /// as rows. Its Y coordinates are the scales themselves when they are evenly spaced and the pseudo-frequency is
 /// off, otherwise the row numbers 1 to the number of scales, as the tick labels from a column need them (the tick
-/// at k shows row k). Its X coordinates are the X values of each signal's rows.
+/// at k shows row k). Its X coordinates are [`x_range`] of each signal's rows.
 pub(super) fn cwt_extras(spec: &CwtSpec, runs: &CwtRuns) -> Result<CwtExtras, AnalysisError> {
     let out = spec.outputs;
     let pseudo = if out.pseudo_frequency {
         let mut dt: Option<f64> = None;
         for run in &runs.runs {
+            if !run.one_way {
+                return Err(AnalysisError::BadOption(format!(
+                    "column {}: X is not sorted, so it has no sample period for the pseudo-frequency; sort the rows along \
+                     X first, or run without Use Pseudo-Frequency",
+                    run.short
+                )));
+            }
             let step = run.step.ok_or_else(|| {
                 AnalysisError::BadOption("the X values have no step, so there is no sample period".into())
             })?;
@@ -444,8 +479,8 @@ pub(super) fn cwt_extras(spec: &CwtSpec, runs: &CwtRuns) -> Result<CwtExtras, An
             for (r, row) in run.coefficients.iter().enumerate() {
                 sheet.values_mut()[r * cols..(r + 1) * cols].copy_from_slice(row);
             }
-            sheet.x_from = run.x_from;
-            sheet.x_to = run.x_to;
+            sheet.x_from = run.x.from;
+            sheet.x_to = run.x.to;
             sheet.y_from = y_from;
             sheet.y_to = y_to;
             sheets.push(sheet);
@@ -454,7 +489,14 @@ pub(super) fn cwt_extras(spec: &CwtSpec, runs: &CwtRuns) -> Result<CwtExtras, An
     } else {
         None
     };
-    Ok(CwtExtras { pseudo, matrix, uneven_scales: !even })
+    let by_rows: Vec<&str> = runs.runs.iter().filter(|r| r.x.rows).map(|r| r.short.as_str()).collect();
+    let note = (out.coefficient_matrix && !by_rows.is_empty()).then(|| {
+        format!(
+            "The X axis of the coefficient matrix counts the rows, because X is not evenly spaced (column {}).",
+            by_rows.join(", ")
+        )
+    });
+    Ok(CwtExtras { pseudo, matrix, uneven_scales: !even, note })
 }
 
 #[cfg(test)]
@@ -747,27 +789,76 @@ mod tests {
     }
 
     #[test]
-    fn a_missing_x_at_an_end_is_filled_in_by_the_step() {
+    fn an_even_x_is_the_range_and_a_missing_x_at_an_end_is_filled_in_by_the_step() {
         const NAN: f64 = f64::NAN;
-        for (x, first, want) in [
-            (vec![NAN, 0.5, 1.0, 1.5], 0, (0.0, 1.5)),
-            (vec![2.0, 2.5, 3.0, NAN, NAN], 0, (2.0, 4.0)),
-            (vec![NAN, NAN, 7.0, 6.0, NAN], 0, (9.0, 5.0)),
+        // Each case: X, the first row, the range, and whether it counts the rows.
+        for (x, first, want, rows) in [
+            (vec![NAN, 0.5, 1.0, 1.5], 0, (0.0, 1.5), false),
+            (vec![2.0, 2.5, 3.0, NAN, NAN], 0, (2.0, 4.0), false),
+            (vec![NAN, NAN, 7.0, 6.0, NAN], 0, (9.0, 5.0), false),
             // 0.1 less the step of 0.1 with its rounding is 0.
-            (vec![NAN, 0.1, 0.2, 0.30000000000000004], 0, (0.0, 0.30000000000000004)),
+            (vec![NAN, 0.1, 0.2, 0.30000000000000004], 0, (0.0, 0.30000000000000004), false),
             // Missing inside: the ends are as they stand.
-            (vec![1.0, NAN, 3.0], 0, (1.0, 3.0)),
+            (vec![1.0, NAN, 3.0], 0, (1.0, 3.0), false),
+            // The jitter of a clock, with a step of 1: each X is near its place.
+            (vec![0.0, 1.2, 1.9, 3.1, 3.7, 5.0], 0, (0.0, 5.0), false),
+            // The third X is 0.6 steps from its place.
+            (vec![0.0, 1.0, 2.6, 3.0, 4.0], 9, (10.0, 14.0), true),
             // No step: the row numbers of the worksheet (rows 5 to 7).
-            (vec![NAN, 2.0, NAN], 4, (5.0, 7.0)),
-            (vec![NAN, NAN, NAN], 4, (5.0, 7.0)),
-            (vec![2.0, 2.0, 2.0], 0, (1.0, 3.0)),
+            (vec![NAN, 2.0, NAN], 4, (5.0, 7.0), true),
+            (vec![NAN, NAN, NAN], 4, (5.0, 7.0), true),
+            (vec![2.0, 2.0, 2.0], 0, (1.0, 3.0), true),
             // The step or an end is beyond the largest number.
-            (vec![-1.7e308, 1.7e308], 0, (1.0, 2.0)),
-            (vec![1.0e308, 1.7e308, NAN], 0, (1.0, 3.0)),
+            (vec![-1.7e308, 1.7e308], 0, (1.0, 2.0), true),
+            (vec![1.0e308, 1.7e308, NAN], 0, (1.0, 3.0), true),
         ] {
             let got = x_range(&x, first);
-            assert!((got.0 - want.0).abs() < 1e-12 && (got.1 - want.1).abs() < 1e-12, "{x:?}: {got:?}");
+            assert!((got.from - want.0).abs() < 1e-12 && (got.to - want.1).abs() < 1e-12, "{x:?}: {got:?}");
+            assert_eq!(got.rows, rows, "{x:?}");
         }
+    }
+
+    /// [`cwt_sheet`] of 64 rows with scales 1, 2, 4 and the X `x`, run with the matrix.
+    fn run_with_x(x: Vec<f64>, pseudo: bool) -> Result<(Project, Report), AnalysisError> {
+        let (mut p, book, y, s) = cwt_sheet(64, 0.0, &[1.0, 2.0, 4.0]);
+        let xc = p.workbook(book).unwrap().sheets[0].columns[0].id;
+        p.column_mut(xc).unwrap().data = ColumnData::numeric(x);
+        let tool = Tool::ContinuousWavelet(cwt_spec(s, CwtWavelet::Morlet, 5.0, pseudo, true));
+        let r = p.analyze(&request(&[y], tool))?;
+        Ok((p, r))
+    }
+
+    #[test]
+    fn an_uneven_x_makes_the_matrix_count_the_rows_and_the_report_says_so() {
+        let x = |f: fn(f64) -> f64| -> Vec<f64> { (0..64).map(|i| f(f64::from(i))).collect() };
+        let logarithmic = x(|i| 1000f64.powf(i / 63.0));
+        // Up to 31.5 and back, as the potential of a CV; and rows in no order (37 i modulo 64).
+        let sweep = x(|i| if i < 32.0 { i } else { 63.5 - i });
+        let unsorted = x(|i| (37.0 * i) % 64.0);
+        for x in [&logarithmic, &sweep, &unsorted] {
+            let (p, r) = run_with_x(x.clone(), false).unwrap();
+            let m = &p.matrix_books().next().unwrap().sheets[0];
+            assert_eq!((m.x_from, m.x_to), (1.0, 64.0), "{x:?}");
+            let short = &p.workbooks().next().unwrap().sheets[0].columns[1].short_name;
+            let note = "The X axis of the coefficient matrix counts the rows, because X is not evenly spaced (column ";
+            assert_eq!(r.notes, [format!("{note}{short}).")]);
+        }
+        // Even: rising, falling, and with a small jitter.
+        let jitter = x(|i| i + if i % 2.0 == 1.0 && i < 63.0 { 0.2 } else { 0.0 });
+        for (x, range) in [(x(|i| i), (0.0, 63.0)), (x(|i| 63.0 - i), (63.0, 0.0)), (jitter, (0.0, 63.0))] {
+            let (p, r) = run_with_x(x, true).unwrap();
+            let m = &p.matrix_books().next().unwrap().sheets[0];
+            assert_eq!((m.x_from, m.x_to), range);
+            assert!(r.notes.is_empty(), "{:?}", r.notes);
+        }
+        // Pseudo-frequency: X that turns back is refused and nothing is written; uneven X takes the mean step.
+        for x in [sweep, unsorted] {
+            let e = run_with_x(x, true).unwrap_err().to_string();
+            assert!(e.contains("X is not sorted") && e.contains("Use Pseudo-Frequency"), "{e}");
+        }
+        let (p, _) = run_with_x(logarithmic, true).unwrap();
+        let v = pseudo_column(&p, p.workbooks().next().unwrap().id, 0);
+        assert!((v[0] - 0.8125 / (999.0 / 63.0)).abs() < 1e-12, "{}", v[0]);
     }
 
     #[test]

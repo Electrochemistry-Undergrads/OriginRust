@@ -1,6 +1,6 @@
 # T803: Wavelets: pseudo-frequency, Multi-Scale DWT, 2D Decompose and Reconstruction
 
-**Status:** built on `wip/T803-wavelets-2d` (2026-12-26), review rounds 1 and 2 fixed, not yet merged: Continuous Wavelet's Use Pseudo-Frequency and Coefficient
+**Status:** built on `wip/T803-wavelets-2d` (2026-12-26), review rounds 1 to 3 fixed, not yet merged: Continuous Wavelet's Use Pseudo-Frequency and Coefficient
 Matrix (window, undo, heat map with the pseudo-frequencies or scales as Y labels); Multi-Scale DWT (window, menu, CLI); 2D Decompose and 2D Reconstruction (matrix window menu, undo,
 `argos matrix wavelet2d`). Left: see the end of this brief.
 **Size:** M. **Spec:** `docs/spec/analysis-tools.md` 19.9 (new), 19.8 (updated).
@@ -37,8 +37,9 @@ image plot, Multi-Scale DWT (`mdwt`), and 2D Decompose and Reconstruction (`dwt2
 - The same file, `the_rows_stand_at_the_scales_or_at_their_numbers_with_the_labels_of_a_column`: the Y range of the matrix and the
   label column of the heat map for even, falling, uneven, equal and single scales, with and without pseudo-frequency.
   `crates/plot/tests/it/cwt_heat_map.rs` reads the SVG: each label stands beside the row of its scale.
-- The same file, `a_missing_x_at_an_end_is_filled_in_by_the_step`: blank X at either end, falling X, no step, X near the largest
-  number. `crates/io/tests/it/cwt_outputs.rs` saves and opens the project for these and for coefficients that overflow or are all 0;
+- The same file, `an_even_x_is_the_range_and_a_missing_x_at_an_end_is_filled_in_by_the_step`: blank X at either end or inside,
+  falling X, jitter, no step, X near the largest number; `an_uneven_x_makes_the_matrix_count_the_rows_and_the_report_says_so`:
+  logarithmic X, a sweep and unsorted rows, and their pseudo-frequency. `crates/io/tests/it/cwt_outputs.rs` saves and opens the project for these and for coefficients that overflow or are all 0;
   `matrix_wavelet.rs` `a_range_that_is_not_finite_becomes_the_column_and_row_numbers` checks the 2D quarters and back.
 - UI: `auto_apply_is_not_offered_while_continuous_wavelet_makes_an_output` (the box is grey and an option change runs nothing).
 - Other core tests in `analysis/wavelet.rs`: `the_matrix_follows_the_rows_of_the_run_trailing_blanks_and_masked_cells`,
@@ -60,7 +61,10 @@ image plot, Multi-Scale DWT (`mdwt`), and 2D Decompose and Reconstruction (`dwt2
 - `argos_calc::wavelet2d::{dwt2, idwt2, Dwt2}`: one level of the periodic 2D transform; both sides even and at least 2; a
   missing value is refused.
 - Continuous Wavelet: the heat map's Y labels are the pseudo-frequencies when that box is ticked, otherwise the scales. The X range
-  of the matrix is always finite, so the project can always be opened again.
+  of the matrix is X when that is evenly spaced, otherwise the row numbers with a note; it is always finite, so the project can always
+  be opened again. The pseudo-frequency of an X that turns back is refused.
+- Set Dimensions and `argos matrix` refuse an X or Y range that is not finite (tests `set_dimensions_refuses_a_range...` in the app,
+  `a_matrix_range_that_is_not_finite_is_refused...` in the CLI).
 - `argos analyze wavelet-mdwt FILE --y COL --wavelet W --ext periodic|pad0 --level N`; a level above the limit of the signal is refused
   with the limit (test `wavelet_mdwt_refuses_a_level_above_the_limit_of_the_signal`): the approximation `CA<N>` and the details
   `CD<N>`..`CD1` in a new sheet.

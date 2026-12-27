@@ -5233,6 +5233,7 @@ impl Project {
         }
         let mut cwt_heat = None;
         if let (Tool::ContinuousWavelet(spec), Some(extra)) = (&request.tool, cwt_extra) {
+            notes.extend(extra.note);
             let mut labels = extra.uneven_scales.then_some(spec.scales);
             if let Some(values) = extra.pseudo {
                 labels = Some(self.add_pseudo_frequency(spec.scales, values)?);

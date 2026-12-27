@@ -288,7 +288,8 @@ fn a_held_value_beside_the_true_one() {
 }
 
 /// Random square waves with one or two true values held, with the higher level first or second: the fit has no gradient in
-/// the phase, the period and the duty, so the start must already be right.
+/// the phase, the period and the duty, so the start must already be right. More than 200 rows are thinned for a search, and
+/// waves that differ on the rows are equal on the thinned ones.
 #[test]
 fn random_square_waves_with_held_values() {
     let mut random = Noise(5);
@@ -311,7 +312,8 @@ fn random_square_waves_with_held_values() {
         for (p, (_, v)) in f.params.iter_mut().zip(own.iter().zip(&truth)).filter(|(_, (j, _))| held.contains(j)) {
             (p.initial, p.fixed) = (*v, true);
         }
-        let x: Vec<f64> = (0..40).map(|i| -1.0 + 6.0 * f64::from(i) / 39.0).collect();
+        let n = if noise.0 % 3 == 0 { 1000 } else { 40 };
+        let x: Vec<f64> = (0..n).map(|i| -1.0 + 6.0 * f64::from(i) / f64::from(n - 1)).collect();
         let y = x.iter().map(|x| f.eval(&truth, *x) + 0.05 * noise.normal()).collect();
         let d = Points { x, y, range: 2.0 };
         complaint(format!("{} {truth:?}, held {held:?}", f.name), against_truth(&f, &truth, &d, None))

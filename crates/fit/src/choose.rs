@@ -9,7 +9,7 @@
 use crate::library::min_max;
 use crate::library::other_guess;
 use crate::nlsf::{Algorithm, FitFunction, FitOptions, Fitter, InitFn, ParamSpec, SMALL_PIVOT};
-use crate::start::{Data, Frame, POINTS, WIDE, carry, free_offset, has_trials, origin, trials};
+use crate::start::{Data, Frame, POINTS, WIDE, carry, free_offset, has_trials, origin, square_wave_within, trials};
 
 /// Iterations of the short fits that sort the trials.
 const SHORT: usize = 10;
@@ -242,7 +242,8 @@ impl Starts {
     /// [`Starts::choose`]; without `moved` the data are taken where they are.
     pub(crate) fn pick(&self, func: &FitFunction, at: Points, opts: &FitOptions, moved: bool) -> Vec<f64> {
         let (x, y, sw) = at;
-        let usual = func.start_vector(&self.near(x, y));
+        let known = square_wave_within(&self.name, func, x, y);
+        let usual = func.start_vector(&known.unwrap_or_else(|| self.near(x, y)));
         let mut others: Vec<Vec<f64>> = other_guess(&self.name, x, y).into_iter().collect();
         let frame = carry(&self.name).filter(|_| moved).and_then(|c| Frame::new(c, x, y, self.name == "ExpAssoc"));
         let uneven = self.near.is_some() && sw.iter().any(|w| *w != sw[0]);

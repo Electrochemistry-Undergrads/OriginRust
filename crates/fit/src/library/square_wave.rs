@@ -413,7 +413,7 @@ impl Rows {
     }
 
     /// The levels from the mean: by least squares, within their limits.
-    fn from_mean(&self, n: f64, sum: f64) -> (f64, f64) {
+    fn best_levels(&self, n: f64, sum: f64) -> (f64, f64) {
         let all = self.x.len() as f64;
         (within(sum / n, self.limits[0]), within(-sum / (all - n), self.limits[1]))
     }
@@ -421,7 +421,7 @@ impl Rows {
     /// What the wave takes off the sum of squares about the mean, with its best levels.
     fn gain(&self, w: Wave) -> f64 {
         let Some((n, sum)) = self.high(w) else { return self.flat() };
-        let (a, b) = self.from_mean(n, sum);
+        let (a, b) = self.best_levels(n, sum);
         a * (2.0 * sum - a * n) - b * (2.0 * sum + b * (self.x.len() as f64 - n))
     }
 
@@ -433,7 +433,7 @@ impl Rows {
 
     fn levels(&self, w: Wave) -> Option<(f64, f64)> {
         let (n, sum) = self.high(w)?;
-        let (a, b) = self.from_mean(n, sum);
+        let (a, b) = self.best_levels(n, sum);
         Some((self.mean + a, self.mean + b))
     }
 
@@ -447,7 +447,7 @@ impl Rows {
         let open = [fixed.x0.is_none(), fixed.duty.is_none(), fixed.x0.is_some() && fixed.period.is_none()];
         let open = open.into_iter().filter(|o| *o).count().max(1);
         let periods = (self.x[self.x.len() - 1] / period).max(1.0);
-        let most = (0.2 * EDGES / periods).powf(1.0 / open as f64).clamp(4.0, 200.0) as usize;
+        let most = (0.2 * EDGES / periods).powf(1.0 / open as f64).clamp(8.0, 200.0) as usize;
         let few = |rising: bool| -> Vec<f64> {
             let all = places(edges, rising);
             crate::start::evenly(all.len(), most / 4).into_iter().map(|i| all[i]).collect()

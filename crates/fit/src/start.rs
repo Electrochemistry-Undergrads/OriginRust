@@ -948,7 +948,6 @@ fn plan(name: &str) -> Option<Plan> {
             // An eighth of a wave more at the largest X each time: a coarser grid passes the narrow minimum.
             (1..=100).map(|k| vec![NAN, d.big / (0.125 * f64::from(k))]).collect()
         })),
-        "SquareWave" | "SquareWaveMod" => Some(Plan::Own(square_waves)),
         "Reciprocal0" => grid(&[PerBetween(&[-0.5, 0.0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.4, 2.0])]),
         "Reciprocal1" => Some(Plan::Own(|_, d| {
             let mut a = middle(d, |x, y| 1.0 / y - x);
@@ -1205,24 +1204,31 @@ fn two_phases(func: &FitFunction, d: &Data) -> Vec<Vec<f64>> {
     out
 }
 
-/// The square wave with the values that are held or typed, and within the bounds. Without any of them the guess of the
-/// function has already found the best one.
-fn square_waves(func: &FitFunction, d: &Data) -> Vec<Vec<f64>> {
-    let half = func.params.len() == 4;
-    let place = |j: usize| if half && j == 3 { 4 } else { j };
+/// The guess of a square wave with the values that are held or typed, and within the bounds; `None` for another function,
+/// and without any of them. It is the usual start, not a trial: the waves are compared on all rows there, and the thinned
+/// points of a search do not tell two of them apart whose edges are off by a few rows.
+pub(crate) fn square_wave_within(name: &str, func: &FitFunction, x: &[f64], y: &[f64]) -> Option<Vec<f64>> {
+    let half = match name {
+        "SquareWave" => true,
+        "SquareWaveMod" => false,
+        _ => return None,
+    };
+    // Where the parameters are in `[a, b, x0, duty, T]`.
+    let places: &[usize] = if half { &[0, 1, 2, 4] } else { &[0, 1, 2, 3, 4] };
     let mut limits = square_wave::FREE;
-    for (j, p) in func.params.iter().enumerate() {
-        let l = &mut limits[place(j)];
-        *l = match d.known[j] {
-            Some(v) => (v, v),
-            None => (p.lower.map_or(l.0, |v| v.max(l.0)), p.upper.map_or(l.1, |v| v.min(l.1))),
+    for (p, &j) in func.params.iter().zip(places) {
+        let (lo, hi) = limits[j];
+        limits[j] = if p.initial.is_finite() {
+            (p.initial, p.initial)
+        } else {
+            (p.lower.map_or(lo, |v| v.max(lo)), p.upper.map_or(hi, |v| v.min(hi)))
         };
     }
     if limits == square_wave::FREE {
-        return Vec::new();
+        return None;
     }
-    let [a, b, x0, duty, period] = square_wave::guess_within(&d.x, &d.y, half, limits);
-    vec![if half { vec![a, b, x0, period] } else { vec![a, b, x0, duty, period] }]
+    let p = square_wave::guess_within(x, y, half, limits);
+    Some(places.iter().map(|&j| p[j]).collect())
 }
 
 /// Whether the function has trials.

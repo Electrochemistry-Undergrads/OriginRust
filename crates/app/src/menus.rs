@@ -133,6 +133,14 @@ pub enum MatrixCmd {
     Ifft2,
     /// Analysis > Fitting > Nonlinear Surface Fit on the active matrix (T221).
     SurfaceFit,
+    /// Analysis > Mathematics > 2D Volume Integrate (T835).
+    Integrate,
+    /// Edit > Replace, here in the Matrix menu (T835).
+    Replace,
+    /// Analysis > Mathematics > 2D Interpolate/Extrapolate (T835).
+    Interpolate,
+    /// File > Export > Matrix as ASCII (T835).
+    ExportAscii,
 }
 
 /// What the graph Edit menu's clipboard items do (T149).
@@ -1269,6 +1277,8 @@ fn base(kind: WindowKind) -> Vec<Menu> {
                         vec![
                             item("&Special Filter...", Cmd::Matrix(MatrixCmd::SpecialFilter)),
                             item("&Inverse...", Cmd::Matrix(MatrixCmd::Inverse)),
+                            item("2D &Volume Integrate", Cmd::Matrix(MatrixCmd::Integrate)),
+                            item("2D Inter&polate/Extrapolate...", Cmd::Matrix(MatrixCmd::Interpolate)),
                         ],
                     ),
                     sub("Fi&tting", vec![item("&Nonlinear Surface Fit...", Cmd::Matrix(MatrixCmd::SurfaceFit))]),
@@ -1334,6 +1344,7 @@ fn matrix_menu() -> Vec<Entry> {
     vec![
         item("Set Matrix &Values...", Cmd::Matrix(SetValues)),
         item("Set &Dimensions/Labels...", Cmd::Matrix(Dimensions)),
+        item("Re&place...", Cmd::Matrix(Replace)),
         sep(),
         item("&Transpose", Cmd::Matrix(Transpose)),
         sub(
@@ -1531,19 +1542,19 @@ fn file_menu(kind: WindowKind) -> Vec<Entry> {
         v.push(keyed("E&xport Graphs...", ctrl(Key::G), Cmd::ExportGraph));
         v.push(exports_submenu());
     } else {
-        v.push(sub(
-            "E&xport",
-            [vec![
-                item("&Graphs...", Cmd::ExportProjectGraphs(ProjectGraphsExport::Graphs)),
-                item("&Worksheet as ASCII...", Cmd::ExportWorksheet),
-                item("Worksheet as E&xcel...", Cmd::ExportExcel),
-                item("Graph as Image...", Cmd::ExportProjectGraphs(ProjectGraphsExport::Image)),
-                item("Worksheet as Image...", Cmd::ExportWorksheetImage),
-                item("Multi-Page PDF...", Cmd::ExportProjectGraphs(ProjectGraphsExport::MultiPagePdf)),
-                exports_submenu(),
-            ]]
-            .concat(),
-        ));
+        let mut export = vec![
+            item("&Graphs...", Cmd::ExportProjectGraphs(ProjectGraphsExport::Graphs)),
+            item("&Worksheet as ASCII...", Cmd::ExportWorksheet),
+            item("Worksheet as E&xcel...", Cmd::ExportExcel),
+            item("Graph as Image...", Cmd::ExportProjectGraphs(ProjectGraphsExport::Image)),
+            item("Worksheet as Image...", Cmd::ExportWorksheetImage),
+            item("Multi-Page PDF...", Cmd::ExportProjectGraphs(ProjectGraphsExport::MultiPagePdf)),
+        ];
+        if kind == WindowKind::Matrix {
+            export.push(item("&Matrix as ASCII...", Cmd::Matrix(MatrixCmd::ExportAscii)));
+        }
+        export.push(exports_submenu());
+        v.push(sub("E&xport", export));
     }
     v.push(sep());
     v.push(recent_submenu("Recent Books", RecentKind::Books));

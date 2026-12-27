@@ -21,6 +21,7 @@ mod bessel;
 mod convert;
 mod date_fn;
 mod decimal;
+mod density;
 pub mod digits;
 mod dist;
 mod dist_integral;

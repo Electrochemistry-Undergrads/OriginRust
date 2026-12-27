@@ -79,6 +79,7 @@ pub mod matrix_filter;
 pub mod matrix_grid;
 pub mod matrix_image;
 pub mod matrix_project;
+pub mod matrix_tools;
 pub mod merge;
 pub mod multi_y;
 pub mod named;

@@ -211,6 +211,23 @@ fn quoted_end(src: &str, start: usize, base: usize, depth: usize) -> Result<usiz
     Err(ExprError::at(base + start, "text string is missing its closing '\"'"))
 }
 
+/// The characters of `src` outside quoted text, with their byte positions: a quoted name may hold any separator or
+/// bracket (T834). A quote that is never closed counts as an ordinary character; the lexer reports it later.
+pub(crate) fn outside_quotes(src: &str) -> impl Iterator<Item = (usize, char)> + '_ {
+    let mut at = 0;
+    std::iter::from_fn(move || {
+        while src[at..].starts_with('"')
+            && let Ok(end) = quoted_end(src, at, 0, 0)
+        {
+            at = end;
+        }
+        let c = src[at..].chars().next()?;
+        let pos = at;
+        at += c.len_utf8();
+        Some((pos, c))
+    })
+}
+
 fn substitution_end(src: &str, start: usize, base: usize, depth: usize) -> Result<usize, ExprError> {
     if depth >= MAX_SUBSTITUTION_NESTING {
         return Err(ExprError::at(base + start, "string substitution is nested too deeply"));

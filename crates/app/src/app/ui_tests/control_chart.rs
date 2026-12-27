@@ -1,4 +1,5 @@
-//! Statistics > Control Chart... (T792): the window's chart list, subgroup column and test boxes.
+//! Statistics > Statistical Process Control > Control Chart... (T792): the window's chart list, subgroup column and
+//! test boxes.
 
 use super::*;
 use egui::accesskit::Role;
@@ -26,7 +27,7 @@ fn the_control_chart_window_makes_an_xbar_r_chart_from_a_subgroup_column() {
     let mut h = start(vec![diameters("control-chart")]);
     show_window(&mut h, "Book1 - nuts.csv");
     let graphs_before = project(&h).graphs().count();
-    menu_path(&mut h, &["Statistics", "Control Chart..."]);
+    menu_path(&mut h, &["Statistics", "Statistical Process Control", "Control Chart..."]);
     assert!(h.state().analysis.is_some() && has_label(&h, "Control chart graph"));
     combo(&mut h, "A fixed size", "A  Day");
     click(&mut h, "Perform All Tests");
@@ -54,7 +55,7 @@ fn the_control_chart_window_offers_the_options_of_the_chosen_chart() {
     let mut h =
         start(vec![csv_file("control-chart-imr", "one", "t,y\n1,1\n2,2\n3,1.5\n4,9\n5,1\n6,2\n7,1.4\n8,1.8\n")]);
     show_window(&mut h, "Book1 - one.csv");
-    menu_path(&mut h, &["Statistics", "Control Chart..."]);
+    menu_path(&mut h, &["Statistics", "Statistical Process Control", "Control Chart..."]);
     assert!(has_label(&h, "Subgroup size") && !has_label(&h, "Length of moving range"));
     combo(&mut h, "Xbar-R", "CUSUM");
     assert!(has_label(&h, "Decision interval h") && has_label(&h, "Point(s) beyond control limits"));
@@ -83,7 +84,7 @@ fn unequal(tag: &str) -> PathBuf {
 fn a_control_chart_graph_writes_three_decimals_and_steps_a_varying_centre() {
     let mut h = start(vec![unequal("control-chart-np")]);
     show_window(&mut h, "Book1 - np.csv");
-    menu_path(&mut h, &["Statistics", "Control Chart..."]);
+    menu_path(&mut h, &["Statistics", "Statistical Process Control", "Control Chart..."]);
     combo(&mut h, "Xbar-R", "NP");
     combo(&mut h, "A fixed size", "C  Size");
     click(&mut h, "OK");
@@ -102,7 +103,7 @@ fn a_control_chart_graph_writes_three_decimals_and_steps_a_varying_centre() {
 fn a_historical_value_that_the_window_no_longer_shows_is_not_used() {
     let mut h = start(vec![diameters("control-chart-hidden")]);
     show_window(&mut h, "Book1 - nuts.csv");
-    menu_path(&mut h, &["Statistics", "Control Chart..."]);
+    menu_path(&mut h, &["Statistics", "Statistical Process Control", "Control Chart..."]);
     // A mean set on the Xbar-R chart, then CUSUM, which shows no such box.
     click(&mut h, "Historical mean");
     combo(&mut h, "Xbar-R", "CUSUM");
@@ -117,7 +118,7 @@ fn a_historical_value_that_the_window_no_longer_shows_is_not_used() {
     h.state_mut().apply(Action::Undo, &ctx);
     settle(&mut h);
     show_window(&mut h, "Book1 - nuts.csv");
-    menu_path(&mut h, &["Statistics", "Control Chart..."]);
+    menu_path(&mut h, &["Statistics", "Statistical Process Control", "Control Chart..."]);
     click(&mut h, "Historical sigma");
     combo(&mut h, "Xbar-R", "C");
     click(&mut h, "OK");
@@ -143,7 +144,7 @@ fn the_length_of_moving_range_is_shown_wherever_it_is_used() {
     let mut h =
         start(vec![csv_file("control-chart-length", "one", "t,y\n1,1\n2,2\n3,1.5\n4,9\n5,1\n6,2\n7,1.4\n8,1.8\n")]);
     show_window(&mut h, "Book1 - one.csv");
-    menu_path(&mut h, &["Statistics", "Control Chart..."]);
+    menu_path(&mut h, &["Statistics", "Statistical Process Control", "Control Chart..."]);
     // Subgroups of five estimate from the subgroups; with a size of one the values are single.
     combo(&mut h, "Xbar-R", "EWMA");
     assert!(!has_label(&h, LENGTH));

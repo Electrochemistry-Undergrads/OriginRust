@@ -764,7 +764,7 @@ pub enum Action {
     GoToCell(WindowId),
     /// Edit > Select... in a workbook (T756).
     SelectColumns(WindowId),
-    /// Statistics > Acceptance Sampling...: its window (T369).
+    /// Statistics > Statistical Process Control > Acceptance Sampling...: its window (T369).
     AcceptanceSampling,
     /// Statistics > Power and Sample Size > a test.
     Power(argos_core::analysis::PowerKind),

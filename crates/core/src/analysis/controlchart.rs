@@ -1,5 +1,6 @@
-//! Statistics > Quality > Control Chart (T792) as a tool of `Project::analyze`. The numerics and the tests for special
-//! causes are in `argos_calc::controlchart`; `docs/spec/statistics.md` section 59 says what is computed and written.
+//! Statistics > Statistical Process Control > Control Chart (T792) as a tool of `Project::analyze`. The numerics and
+//! the tests for special causes are in `argos_calc::controlchart`; `docs/spec/statistics.md` section 59 says what is
+//! computed and written.
 //!
 //! Every chosen data column is a chart of its own: a result table, the failed points of the tests and, for each plot
 //! of the chart, the points with their centre line and limits, drawn as one graph with the plots above one another.

@@ -52,6 +52,7 @@ pub mod fir;
 pub mod forest;
 pub mod freq;
 pub mod fsd;
+pub mod gage;
 pub mod graph_summary;
 pub mod gridding;
 pub mod hexbin;

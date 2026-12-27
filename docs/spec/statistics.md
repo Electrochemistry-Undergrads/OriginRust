@@ -3081,10 +3081,10 @@ seasonal decomposition and ARIMA are not built.
 ## 35 Rare event charts, G and T (T364, Origin 2027 Quality apps; not measured)
 
 Origin's G and T control charts (2027 Pro Quality improvement apps) are not part of Origin 2016, so this is Argos's
-own. Statistics > Rare Event Chart (G/T)... (`Tool::RareChart`, `argos analyze rarechart --y COL[,COL..] [--chart
-g|t] [--limits probability|sigma] [--distribution weibull|exponential] [--sigma 3] [--no-graph]`): every chosen column
-is a chart of its own, in row order, missing values left out, at least 2 values. With `alpha` the normal upper tail
-beyond `sigma` (0.00135 for 3):
+own. Statistics > Statistical Process Control > Rare Event Chart (G/T)... (`Tool::RareChart`, `argos analyze rarechart
+--y COL[,COL..] [--chart g|t] [--limits probability|sigma] [--distribution weibull|exponential] [--sigma 3]
+[--no-graph]`): every chosen column is a chart of its own, in row order, missing values left out, at least 2 values.
+With `alpha` the normal upper tail beyond `sigma` (0.00135 for 3):
 
 - **G chart** (counts of opportunities between events, 0 or more, not all 0): geometric on 0, 1, 2, ... with `p = 1 /
   (gbar + 1)`. Probability limits (default) are the continuous geometric quantile `max(0, ln(1 - u) / ln(1 - p) - 1)`
@@ -3104,12 +3104,13 @@ Benneyan G chart variants, are not built.
 
 Origin 2016 has no capability window. The definitions follow the pages "Algorithm for Capability Analysis" and "Algorithm
 for Data Transformation" of OriginLab's Statistical Process Control app (docs.originlab.com/app/algorithm-ca and
-app/algorithm-dt; T775); the window, the sheet and the graph are Argos's own. Statistics > Process Capability...
-(`Tool::Capability`, `argos analyze capability --y COL[,COL..] [--lsl L] [--usl U] [--subgroup 1] [--subgroup-column]
-[--model normal|lognormal|weibull|boxcox|johnson] [--within auto|pooled|ranges|sbar|median|mssd] [--moving-range 2]
-[--between ranges|median|mssd] [--raw-within] [--unbias-overall] [--mean M] [--sigma S] [--tolerance 6] [--cpm-target T]
-[--lambda L] [--exact-lambda] [--nonnormal zscore|iso] [--confidence 95] [--one-sided] [--no-graph]`): every chosen
-column is a process of its own, in row order, missing values left out; at least one limit is needed, and LSL < USL.
+app/algorithm-dt; T775); the window, the sheet and the graph are Argos's own. Statistics > Statistical Process
+Control > Process Capability... (`Tool::Capability`, `argos analyze capability --y COL[,COL..] [--lsl L] [--usl U] [--subgroup
+1] [--subgroup-column] [--model normal|lognormal|weibull|boxcox|johnson] [--within auto|pooled|ranges|sbar|median|mssd]
+[--moving-range 2] [--between ranges|median|mssd] [--raw-within] [--unbias-overall] [--mean M] [--sigma S] [--tolerance
+6] [--cpm-target T] [--lambda L] [--exact-lambda] [--nonnormal zscore|iso] [--confidence 95] [--one-sided]
+[--no-graph]`): every chosen column is a process of its own, in row order, missing values left out; at least one limit
+is needed, and LSL < USL.
 
 - **Within deviation of subgroups** (the values cut into runs of the subgroup size in row order, a short last one kept,
   or the runs of equal IDs in the last chosen column, T587; rows without a number or an ID are left out):
@@ -3293,8 +3294,9 @@ estimates, transformed responses and extrapolation rules are not built.
 
 Origin 2026b's Acceptance Sampling app designs or evaluates lot-acceptance plans; Origin 2016 has nothing to copy,
 so this is Argos's own, checked against scipy (`tools/acceptance-ref.py`, `crates/calc/tests/it/acceptance_reference.rs`;
-no Origin numbers). Statistics > Acceptance Sampling... (a window that needs no worksheet data, one undo step
-"Acceptance sampling") and `argos analyze acceptance [--aql 0.01] [--ltpd 0.05] [--alpha 0.05] [--beta 0.10] [--n N
+no Origin numbers). Statistics > Statistical Process Control > Acceptance Sampling... (a window that needs no worksheet
+data, one undo step "Acceptance sampling") and `argos analyze acceptance [--aql 0.01] [--ltpd 0.05] [--alpha 0.05]
+[--beta 0.10] [--n N
 --c C] [--lot N] [--export oc.csv] [--save p.argos]` (`argos_calc::acceptance`, `Project::acceptance_sampling`):
 
 - **Single sampling plan by attributes**: take `n` items, accept the lot with at most `c` defective. The probability
@@ -4345,10 +4347,10 @@ its page does not say.
 
 ## 59 Control charts (T792, OriginLab's Statistical Process Control app; not measured)
 
-Statistics > Control Chart..., `argos analyze controlchart`, MCP `analyze` with tool `controlchart`. It follows
-OriginLab's published pages "Control Charts", "Tutorial for Control Charts" and "Algorithm for Control Charts"
-(docs.originlab.com/app/). The app is newer than Origin 2016. The X bar R plot of the Plot menu is a separate, measured
-thing (`graphing.md` section 33) and is unchanged.
+Statistics > Statistical Process Control > Control Chart..., `argos analyze controlchart`, MCP `analyze` with tool
+`controlchart`. It follows OriginLab's published pages "Control Charts", "Tutorial for Control Charts" and "Algorithm
+for Control Charts" (docs.originlab.com/app/). The app is newer than Origin 2016. The X bar R plot of the Plot menu is
+a separate, measured thing (`graphing.md` section 33) and is unchanged.
 
 **Charts** (`--chart`): Xbar-R (`xbar-r`), Xbar-S (`xbar-s`), Xbar, R, S, I-MR (`i-mr`), Individuals (`i`), Moving
 Range (`mr`), P, Laney P' (`laney-p`), NP, U, Laney U' (`laney-u`), C, Moving Average (`ma`), EWMA, tabular CUSUM. Every
@@ -4408,6 +4410,118 @@ data transformation, limits of one's own, estimating from a choice of subgroups.
 average and CUSUM (ours: pooled for Xbar, EWMA, moving average and CUSUM, S bar for Xbar-S and S);
 how it flags runs of tests 2, 3, 4, 7 and 8 beyond the K-th point; which tests it offers on R, S and MR charts; the
 layout of its report sheet.
+
+## 60 Gage study (T795, OriginLab's "Algorithm for Gage Study"; reproduces its printed numbers)
+
+Statistics > Statistical Process Control > Gage Study..., `argos analyze gage`, MCP `analyze` with tool `gage`. It
+follows OriginLab's published page "Algorithm for Gage Study" and reproduces the printed numbers of its tutorial. The
+window, the sheet layout and the graphs are Argos's own.
+
+**Types** (`--kind`): `crossed` (crossed gage R&R by ANOVA), `xbar-r` (crossed by Xbar and R), `nested`, `type1` (Type 1
+study) and `linearity` (linearity and bias). The columns are in this order: part, operator, measurement (crossed and
+nested); measurements (Type 1); part, reference, measurement (linearity).
+
+**Crossed, by ANOVA.** The model has part, operator, the interaction part*operator and the error. The interaction is
+tested first; when its p is at or above the level (`--alpha`, 0.05) it is left out, and the error is then the pooled
+repeatability and interaction. The variance components are negative-clipped each on its own (a negative one is set to
+zero and noted). Reproducibility is the operator plus the interaction, and the table lists Total Gage R&R, Repeatability,
+Reproducibility, the operator and the interaction (when kept), Part-To-Part, Part and Total Variation. The percent
+contributions, standard deviations, study variation (K x SD, K = 6 by default), %Study Var, and %Tolerance and %Process
+when given are as OriginLab's algorithm gives them. The number of distinct categories is floor(1.41 x SD part / SD gage).
+
+**Crossed, by Xbar and R.** The repeatability is R bar / d2* and the operator term uses the range of the operator means
+(Hartley's d2* with d3). d2* is computed by numerical integration of the range distribution, not from a printed table;
+it agrees with the control chart table (section 59) to six decimals for 2 to 10 measurements per cell.
+
+**Nested.** Each operator measures its own parts. The ANOVA is operator, part within operator and repeatability. A part
+label that appears under two operators is two parts.
+
+**Historical standard deviation** (`--historical-sd`). The total SD is the historical one, and the part SD is the square
+root of its square minus the gage SD squared. It is used only when it is larger than the gage SD.
+
+**Type 1** (`--kind type1 --reference R`). Bias = mean - R; the t test of the bias uses the sample SD. Cg = (K/100 x
+tolerance) / study variation and Cgk = (K/200 x tolerance - |bias|) / (study variation / 2). %Var (repeatability) =
+study variation / tolerance x 100 and %Var (repeatability and bias) = K / Cgk. A resolution (`--resolution`) is good
+below 5 % of the tolerance, bad above it. Cg and Cgk need a tolerance.
+
+**Linearity and bias** (`--kind linearity`). Bias = measurement - reference, per reference value, with the average. The
+line is the regression of the bias on the reference: slope, intercept, standard errors, t and p. Linearity = |slope| x
+process variation and %Linearity = Linearity / process variation x 100, when `--process-variation` is given.
+
+The test of the bias at one reference value, and of the average bias: T = bias / (s / sqrt(N)) with N the number of
+measurements it is the mean of. s is the repeatability SD:
+
+- By the sample SD (the default): the pooled SD of the parts at that reference (for the average: of all parts), with
+  sum(N_i - 1) degrees of freedom. For several parts the page prints s x sqrt(1/N_1 + ... + 1/N_r); its own printed table
+  contradicts that (the average T is 3.10778, the formula gives 0.31078), so Argos follows the table.
+- By the sample ranges (`--range-method`): the mean range of those parts over d2*(measurements per part, number of parts).
+  The degrees of freedom are `range_df`: solved from `d2 / d2* = c4(nu + 1)` and rounded to one decimal, which gives the
+  printed p values (4.7 for 6 measurements of one part, 31.5 for 6 of each of 7 parts).
+
+Rounding: a bias is a small difference of numbers that are rounded at the size of the measurements, so the spread of the
+biases, the slope, the intercept, the mean biases and the residual sum of squares count as 0 when they are not more than
+that rounding (`util::rounding_at`). A bias that is the same everywhere has slope 0; biases exactly on a line have S = 0.
+Without a residual or without a spread of the repeat measurements the tests are missing values, and a note says why.
+
+**Printed numbers reproduced** (`crates/calc/tests/it/gage_printed.rs`): every number of the report tables in the pictures
+of OriginLab's tutorials, to half a unit of the last printed place (p values also with the 2e-5 of section 6). Where a
+test starts from rounded printed sums of squares, three F values may also move by that rounding.
+
+| Report | Input of the test | Numbers met |
+|---|---|---|
+| Crossed, 10 parts x 3 operators x 3 trials, tolerance 20 | the printed sums of squares | both ANOVA tables, all seven rows of the Gage R&R table, 4 distinct categories |
+| Nested, 3 operators x 10 parts x 3 trials | data built to the printed sums of squares | the ANOVA, all seven rows of the Gage R&R table, 1 distinct category |
+| Type 1, 51 measurements, reference 5, tolerance 0.1 | data of our own with the printed mean and SD | mean 4.99951, SD, bias, T 1.05479 (without sign, as on the page), p 0.29659, Cg 1.00436, Cgk 0.95512, both %Var. The text of the tutorial prints p = 0.2969, its picture 0.29659 |
+| Linearity, SD method, 10 references, process variation 0.083 | own readings with the mean and the SD of each printed row | regression, S, R-square, Linearity, ten bias rows, the average, four fitted values |
+| Linearity, range method, 7 references, process variation 23 | data built to the printed biases, T values and S | regression, S, R-square, Linearity 2.67103, seven bias rows, the average |
+
+**Checks against independent references** (`crates/calc/tests/data/gage/`, made by `tools/gage-ref.py` from our own
+synthetic data, not OriginLab's): the crossed ANOVA with and without the interaction, the Xbar and R study, the nested
+study, the Type 1 study and the linearity, each to a relative 1e-8.
+
+**Refused, with the reason** (`crates/calc/tests/it/gage_edges.rs`): an unbalanced design, an empty cell, one operator,
+one trial per cell (the error term needs two), equal measurements (a sum of squares that is only rounding counts as
+zero), a Type 1 study with no spread, a part with two reference values, one reference value only, a reference whose parts
+have a single measurement each, and unequal numbers of measurements with the range method. The message names the part and
+the operator as they stand in the sheet. Rows with a missing value are left out before that, and a note counts them.
+
+**The sheets.** The main sheet is "GageRR" (Crossed, Xbar and R, Nested) or "GageType1" or "GageLinearity", with the
+table in the order above and the columns of the graphs after it. The ANOVA tables are "GageANOVAAll" (all terms, when
+the interaction was tested) and "GageANOVA" (the model used). The bias per reference is "GageBias". Infinite values are
+written as missing values. Notes say which column was taken as part, operator, reference and measurement, the number of
+rows left out, the distinct categories, the interaction decision, any clipped component and the resolution verdict.
+
+**Graphs.** Crossed and nested studies: the components of variation as grouped columns of four groups (Gage R&R,
+Repeat, Reprod, Part-to-Part) named on the axis, with %Contribution and %Study Var, and a third series %Tolerance when a
+tolerance is given; the measurements by part and by operator with their means; for a crossed study also the
+part-by-operator interaction, one line per operator over the parts. Groups are sorted (numbers by value, text
+alphabetically). An axis names every k-th group when the names would run into one another (at most 20); the sheet lists all
+names beside the group numbers. Type 1: a run chart of the measurements in row order, with the reference and the two lines
+at 10 % of the tolerance on either side (no lines without a tolerance). Linearity: the bias against the reference, with
+the regression line, the zero line and the mean bias of each reference. In every graph the vertical axis ends so far above
+the data that the legend in the top left corner covers none of them; more than four operators stand in columns.
+
+**Not built.** A one-sided tolerance (only an upper or only a lower limit): Origin's window offers it, but the page gives
+no formula for it, so none was guessed. The R chart and Xbar chart by operator, box plots by operator, the confidence
+band, the %Linearity and %Bias bars, the gage name, date and comment fields, the expanded study (a gage with several
+factors), the attribute study and the agreement study.
+
+**Own choices.**
+
+- Where the page's formula and its printed table differ, Argos follows the table. The degrees of freedom of the range
+  method are inferred from the printed p values. No printed example has several parts at one reference value.
+- The number of distinct categories is floor() of the ratio (the two printed reports agree with it), and uses the part SD
+  of the table, so a historical SD that is used changes it.
+- Unbalanced designs and studies with a single trial are refused.
+- Linearity refuses the whole study when a reference value has only parts with a single measurement, although the
+  regression could be done without its repeatability.
+- The range method needs the same number of measurements for every part of the study, at all references: the page does not
+  say what d2* is for unequal numbers.
+- The default repeatability method is the sample SD. In the window of Origin's tutorial Sample Range is selected.
+
+**Not measured.** The app is newer than Origin 2016: nothing here was compared with a run of Origin. Open are the test of
+several parts at one reference value, the degrees of freedom of the range method for other numbers of measurements than
+6, and what Origin does with unbalanced data.
 
 ## 6 What was verified, and what was not
 

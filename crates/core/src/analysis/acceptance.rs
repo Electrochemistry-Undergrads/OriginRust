@@ -1,8 +1,8 @@
-//! Statistics > Acceptance Sampling (T369, Origin 2026b's Acceptance Sampling app): an attribute single
-//! sampling plan designed from AQL, LTPD and the two risks, or a plan given by hand, with its operating
-//! characteristic and, with a lot size, the average outgoing quality and total inspection. Needs no
-//! worksheet data; the result is a new workbook and a graph of the OC curve. Rules:
-//! `docs/spec/statistics.md`, "Acceptance sampling"; the numbers are `argos_calc::acceptance`.
+//! Statistics > Statistical Process Control > Acceptance Sampling (T369, Origin 2026b's Acceptance Sampling app): an
+//! attribute single sampling plan designed from AQL, LTPD and the two risks, or a plan given by hand, with its
+//! operating characteristic and, with a lot size, the average outgoing quality and total inspection. Needs no
+//! worksheet data; the result is a new workbook and a graph of the OC curve. Rules: `docs/spec/statistics.md`,
+//! "Acceptance sampling"; the numbers are `argos_calc::acceptance`.
 
 use super::{AnalysisError, Report};
 use crate::template::Template;

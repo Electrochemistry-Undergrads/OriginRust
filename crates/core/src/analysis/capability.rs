@@ -1,6 +1,7 @@
-//! Statistics > Process Capability as a tool of `Project::analyze` (T365). The definitions are those OriginLab publishes
-//! for its Statistical Process Control app (T775); Origin 2016 has no such window, so the layout is Argos's own. The
-//! numerics are in `argos_calc::capability`; `docs/spec/statistics.md` section 36 says what is computed and written.
+//! Statistics > Statistical Process Control > Process Capability as a tool of `Project::analyze` (T365). The
+//! definitions are those OriginLab publishes for its Statistical Process Control app (T775); Origin 2016 has no such
+//! window, so the layout is Argos's own. The numerics are in `argos_calc::capability`; `docs/spec/statistics.md`
+//! section 36 says what is computed and written.
 //!
 //! Every chosen column is a process of its own, in row order with missing values left out.
 

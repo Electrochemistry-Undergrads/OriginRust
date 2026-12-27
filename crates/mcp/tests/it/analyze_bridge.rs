@@ -525,3 +525,33 @@ fn mcp_defaults_equal_the_command_line_defaults() {
         assert_eq!(c, m, "{sub} {extra:?}");
     }
 }
+
+/// T795: the gage study of the command line, through the bridge, gives the same report (4 parts, 2 operators, 3 trials).
+#[test]
+fn bridged_gage_study_gives_the_numbers_of_the_command_line() {
+    let dir = Dir::new("gage");
+    let mut s = String::from("part,operator,value\n");
+    for i in 0..4 {
+        for j in 0..2 {
+            for k in 0..3 {
+                let v = 10.0 + 1.5 * i as f64 + 0.3 * j as f64 + 0.2 * ((i + 2 * j + k) % 3) as f64;
+                s.push_str(&format!("P{},Op{},{v}\n", i + 1, j + 1));
+            }
+        }
+    }
+    std::fs::write(dir.0.join("data.csv"), s).unwrap();
+    parity(
+        &dir,
+        "gage",
+        &["part", "operator", "value"],
+        json!({"tolerance": 10.0}),
+        &["gage", "--y", "part,operator,value", "--tolerance", "10"],
+    );
+    parity(
+        &dir,
+        "gage",
+        &["part", "operator", "value"],
+        json!({"kind": "xbar-r"}),
+        &["gage", "--y", "part,operator,value", "--kind", "xbar-r"],
+    );
+}

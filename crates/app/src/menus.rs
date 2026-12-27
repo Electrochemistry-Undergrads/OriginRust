@@ -413,7 +413,7 @@ pub enum Cmd {
     Power(argos_core::analysis::PowerKind),
     /// Statistics > Power and Sample Size > Sample Size for Estimation... (T770).
     EstimationSize,
-    /// Statistics > Acceptance Sampling... (T369).
+    /// Statistics > Statistical Process Control > Acceptance Sampling... (T369).
     AcceptanceSampling,
     /// Edit > Find in Sheets... (Ctrl+F) in a workbook.
     FindInSheets,
@@ -2480,11 +2480,18 @@ fn statistics_menu() -> Vec<Entry> {
                 item("Split-Plot Effects...", Cmd::Analyze(AnalysisKind::SplitPlotEffects)),
             ],
         ),
-        item("Control Char&t...", Cmd::Analyze(AnalysisKind::ControlChart)),
-        item("Rar&e Event Chart (G/T)...", Cmd::Analyze(AnalysisKind::RareChart)),
-        item("Process Capabilit&y...", Cmd::Analyze(AnalysisKind::Capability)),
+        // The quality tools of Origin's Statistical Process Control app share one submenu; Stability Study stays here.
+        sub(
+            "Statistical Process Contro&l",
+            vec![
+                item("Control Char&t...", Cmd::Analyze(AnalysisKind::ControlChart)),
+                item("Rar&e Event Chart (G/T)...", Cmd::Analyze(AnalysisKind::RareChart)),
+                item("Process Capabilit&y...", Cmd::Analyze(AnalysisKind::Capability)),
+                item("&Gage Study...", Cmd::Analyze(AnalysisKind::Gage)),
+                item("Acceptance Samp&ling...", Cmd::AcceptanceSampling),
+            ],
+        ),
         item("Sta&bility Study...", Cmd::Analyze(AnalysisKind::Stability)),
-        item("Acceptance Samp&ling...", Cmd::AcceptanceSampling),
         sep(),
         mru_submenu("Most Recently Used Items", MruMenu::Statistics),
     ]

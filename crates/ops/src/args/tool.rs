@@ -2762,6 +2762,49 @@ pub struct Capability {
     pub no_graph: bool,
 }
 
+/// Gage Study (T795): crossed R&R by ANOVA or by Xbar and R, nested R&R, Type 1 study, or linearity and bias. The columns are
+/// the --y columns in order: part, operator, measurement (Type 1: the measurements; linearity: part, reference,
+/// measurement).
+#[derive(Args, Debug)]
+#[group(skip)]
+pub struct Gage {
+    #[command(flatten)]
+    pub target: TargetArgs,
+    /// crossed (ANOVA), xbar-r (crossed by Xbar and R), nested, type1 or linearity.
+    #[arg(long, default_value = "crossed")]
+    pub kind: String,
+    /// The number of standard deviations of the study variation (6).
+    #[arg(long, default_value_t = 6.0)]
+    pub study_k: f64,
+    /// The tolerance (USL - LSL); leaving it off leaves out %Tolerance, Cg and Cgk.
+    #[arg(long)]
+    pub tolerance: Option<f64>,
+    /// The historical standard deviation of the process (used when it is larger than the gage's).
+    #[arg(long)]
+    pub historical_sd: Option<f64>,
+    /// Level of the interaction test: an interaction with p at or above it is left out (crossed ANOVA).
+    #[arg(long, default_value_t = 0.05)]
+    pub alpha: f64,
+    /// Type 1 and the bias: the reference value (required for type1).
+    #[arg(long, allow_negative_numbers = true)]
+    pub reference: Option<f64>,
+    /// Type 1: K, the percent of the tolerance used for Cg and Cgk (20).
+    #[arg(long, default_value_t = 20.0)]
+    pub k_percent: f64,
+    /// Type 1: the gage resolution, compared with 5 % of the tolerance.
+    #[arg(long)]
+    pub resolution: Option<f64>,
+    /// Linearity: the process variation (6 SD); leaves out Linearity and %Linearity without it.
+    #[arg(long)]
+    pub process_variation: Option<f64>,
+    /// Linearity: the repeatability from the sample ranges (d2*) instead of the sample SD.
+    #[arg(long)]
+    pub range_method: bool,
+    /// Do not make the graphs.
+    #[arg(long)]
+    pub no_graph: bool,
+}
+
 #[derive(Args, Debug)]
 #[group(skip)]
 pub struct Controlchart {

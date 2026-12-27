@@ -3078,6 +3078,9 @@ pub enum AnalyzeTool {
     /// Process capability: Cp, Cpk, Pp, Ppk, Z.Bench and parts per million outside the limits of each --y column,
     /// normal, transformed or nonnormal (lognormal or Weibull), with a histogram and the fitted curve.
     Capability(tool::Capability),
+    /// Gage Study: gage R&R (crossed by ANOVA or Xbar and R, nested), Type 1 study, or linearity and bias of the
+    /// --y columns (part, operator, measurement; Type 1: measurements; linearity: part, reference, measurement).
+    Gage(tool::Gage),
     /// Control chart of each --y column: Xbar-R, Xbar-S, I-MR, P, Laney P', NP, U, Laney U', C, moving average, EWMA
     /// or CUSUM, with the tests for special causes; the failed points, the points with their limits and a graph.
     Controlchart(tool::Controlchart),

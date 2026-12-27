@@ -20,6 +20,7 @@ mod export_opj;
 mod fishbone;
 mod fit;
 mod fit_datasets;
+mod gage_study;
 mod grouped_indexed;
 mod hexbin;
 mod histogram;

@@ -2042,6 +2042,48 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 graph: !no_graph,
             })),
         ),
+        AnalyzeTool::Gage(tool::Gage {
+            target,
+            kind,
+            study_k,
+            tolerance,
+            historical_sd,
+            alpha,
+            reference,
+            k_percent,
+            resolution,
+            process_variation,
+            range_method,
+            no_graph,
+        }) => {
+            let kind = match kind.to_ascii_lowercase().as_str() {
+                "crossed" | "anova" => analysis::GageKind::Crossed,
+                "xbar-r" | "xbar_r" => analysis::GageKind::CrossedXbarR,
+                "nested" => analysis::GageKind::Nested,
+                "type1" | "type-1" => analysis::GageKind::Type1,
+                "linearity" => analysis::GageKind::Linearity,
+                other => bail!("--kind must be crossed, xbar-r, nested, type1 or linearity, not {other}"),
+            };
+            if kind == analysis::GageKind::Type1 && reference.is_none() {
+                bail!("--reference is needed for the Type 1 study");
+            }
+            (
+                target,
+                Job::Tool(Tool::Gage(analysis::GageSpec {
+                    kind,
+                    study_k,
+                    tolerance,
+                    historical_sd,
+                    alpha,
+                    reference: reference.unwrap_or(0.0),
+                    k_percent,
+                    resolution,
+                    process_variation,
+                    range_method,
+                    graph: !no_graph,
+                })),
+            )
+        }
         AnalyzeTool::Capability(tool::Capability {
             target,
             lsl,

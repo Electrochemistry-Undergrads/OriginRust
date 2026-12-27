@@ -6679,14 +6679,15 @@ fn the_statistics_menu_runs_a_stability_study() {
     assert_eq!(h.state().doc.undo_label(), Some("Stability study"));
 }
 
-/// Statistics > Process Capability... (T365): an upper limit only gives CPU = Cpk and no Cp; one undo step, a graph.
+/// Statistics > Statistical Process Control > Process Capability... (T365): an upper limit only gives CPU = Cpk and no
+/// Cp; one undo step, a graph.
 #[test]
 fn the_statistics_menu_computes_process_capability() {
     let data = csv_file("capability", "cap", "i,v\n1,10\n2,12\n3,11\n4,13\n5,12\n6,14\n");
     let mut h = start(vec![data]);
     show_window(&mut h, "Book1 - cap.csv");
     let graphs_before = project(&h).graphs().count();
-    menu_path(&mut h, &["Statistics", "Process Capability..."]);
+    menu_path(&mut h, &["Statistics", "Statistical Process Control", "Process Capability..."]);
     assert!(h.state().analysis.is_some() && has_label(&h, "Histogram with the fitted curve and the limits"));
     click(&mut h, "OK");
     assert!(h.state().analysis.is_some(), "no limit: the window stays");
@@ -6702,14 +6703,14 @@ fn the_statistics_menu_computes_process_capability() {
     assert_eq!(h.state().doc.undo_label(), Some("Process capability"));
 }
 
-/// Statistics > Process Capability... with the Box-Cox model (T419): the window shows the lambda and Cpm target
-/// boxes, and the sheet gets the fitted lambda.
+/// Statistics > Statistical Process Control > Process Capability... with the Box-Cox model (T419): the window shows
+/// the lambda and Cpm target boxes, and the sheet gets the fitted lambda.
 #[test]
 fn the_statistics_menu_computes_box_cox_capability() {
     let data = csv_file("capability_boxcox", "cap", "i,v\n1,10\n2,12\n3,11\n4,13\n5,12\n6,14\n");
     let mut h = start(vec![data]);
     show_window(&mut h, "Book1 - cap.csv");
-    menu_path(&mut h, &["Statistics", "Process Capability..."]);
+    menu_path(&mut h, &["Statistics", "Statistical Process Control", "Process Capability..."]);
     click(&mut h, "Box-Cox");
     assert!(has_label(&h, "Lambda (else the best one)") && has_label(&h, "Target (Cpm, CCpk)"));
     click(&mut h, "Upper specification limit");
@@ -6727,15 +6728,15 @@ fn the_statistics_menu_computes_box_cox_capability() {
     assert!(low[0] < ppk[0] && ppk[0] < high[0], "{low:?} {ppk:?} {high:?}");
 }
 
-/// Statistics > Process Capability... (T775): the within sigma list, the target, the rounding of lambda and the method
-/// of the Weibull model reach the sheet.
+/// Statistics > Statistical Process Control > Process Capability... (T775): the within sigma list, the target, the
+/// rounding of lambda and the method of the Weibull model reach the sheet.
 #[test]
 fn the_process_capability_window_has_the_published_choices() {
     let data = csv_file("capability_options", "cap", "i,v\n1,10\n2,12\n3,11\n4,13\n5,12\n6,14\n");
     let open = || {
         let mut h = start(vec![data.clone()]);
         show_window(&mut h, "Book1 - cap.csv");
-        menu_path(&mut h, &["Statistics", "Process Capability..."]);
+        menu_path(&mut h, &["Statistics", "Statistical Process Control", "Process Capability..."]);
         h
     };
     let ok = |h: &mut Harness<'static, ArgosApp>| {
@@ -6792,14 +6793,15 @@ fn the_process_capability_window_has_the_published_choices() {
     }
 }
 
-/// Statistics > Rare Event Chart (G/T)... (T364): a T chart with the exponential fit, one undo step and a graph.
+/// Statistics > Statistical Process Control > Rare Event Chart (G/T)... (T364): a T chart with the exponential fit,
+/// one undo step and a graph.
 #[test]
 fn the_statistics_menu_makes_a_rare_event_chart() {
     let data = csv_file("rarechart", "rare", "n,t\n1,2\n2,4\n3,6\n4,8\n");
     let mut h = start(vec![data]);
     show_window(&mut h, "Book1 - rare.csv");
     let graphs_before = project(&h).graphs().count();
-    menu_path(&mut h, &["Statistics", "Rare Event Chart (G/T)..."]);
+    menu_path(&mut h, &["Statistics", "Statistical Process Control", "Rare Event Chart (G/T)..."]);
     assert!(h.state().analysis.is_some() && has_label(&h, "Control chart per column"));
     click(&mut h, "T chart (time between events)");
     click(&mut h, "Exponential");
@@ -8964,7 +8966,7 @@ fn power_and_sample_size_menu_opens_a_dialog_that_makes_a_workbook() {
 fn acceptance_sampling_designs_a_plan_into_a_new_book_with_its_oc_graph() {
     let mut h = start(vec![data_file("acceptance")]);
     show_window(&mut h, "Book1 - sample.csv");
-    menu_path(&mut h, &["Statistics", "Acceptance Sampling..."]);
+    menu_path(&mut h, &["Statistics", "Statistical Process Control", "Acceptance Sampling..."]);
     assert!(h.state().acceptance.is_some(), "the window opened");
     click(&mut h, "Lot size (AOQ, ATI)");
     let (books, graphs) = (project(&h).workbooks().count(), project(&h).graphs().count());
@@ -11916,4 +11918,72 @@ fn the_hypothesis_menu_tests_every_row() {
     click(&mut h, "OK");
     assert_eq!(h.state().doc.undo_label(), Some("Pair-sample t-test on rows"));
     assert_eq!(added(&h), ["t-statistic", "DF", "P-Value"]);
+}
+
+/// Statistics > Statistical Process Control > Gage Study... (T795): the crossed study runs from the window with its
+/// report sheets and one undo step; the Type choice brings the boxes of the Type 1 study, which reads one column.
+#[test]
+fn the_gage_study_window_runs_the_crossed_study_and_the_type_choice() {
+    let mut text = String::from("part,operator,value\n");
+    for i in 0..4 {
+        for j in 0..2 {
+            for k in 0..3 {
+                let v = 10.0 + 1.5 * i as f64 + 0.3 * j as f64 + 0.2 * ((i + 2 * j + k) % 3) as f64;
+                text.push_str(&format!("P{},Op{},{v}\n", i + 1, j + 1));
+            }
+        }
+    }
+    let data = csv_file("gage_window", "gage", &text);
+    let mut h = start(vec![data]);
+    show_window(&mut h, "Book1 - gage.csv");
+    menu_path(&mut h, &["Statistics", "Statistical Process Control", "Gage Study..."]);
+    assert!(h.state().analysis.is_some(), "the gage study window is open");
+    let graphs_before = project(&h).graphs().count();
+    click(&mut h, "Tolerance");
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "{:?}", h.state().analysis.as_ref().and_then(|a| a.problem()));
+    let (sheet, var) = result_column(&h, "VarComp");
+    assert!(sheet.starts_with("GageRR"), "{sheet}");
+    assert!(var.iter().all(|v| !v.is_infinite()), "{var:?}");
+    // The components of variation, the measurements by part and by operator, and the part-by-operator interaction: four graphs.
+    assert_eq!(project(&h).graphs().count() - graphs_before, 4, "the study's graphs");
+    assert_eq!(h.state().doc.undo_label(), Some("Gage R&R (ANOVA)"));
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::Undo, &ctx);
+    settle(&mut h);
+    assert_eq!(project(&h).workbooks().next().unwrap().sheets.len(), 1);
+    assert_eq!(project(&h).graphs().count(), graphs_before, "one undo step removes the study and its graphs");
+
+    // The Type 1 study: one column, a reference value and K are asked for.
+    let one = csv_file("gage_type1", "t1", "v\n5.0\n5.1\n4.9\n5.0\n5.2\n4.8\n5.0\n5.1\n");
+    let mut h = start(vec![one]);
+    show_window(&mut h, "Book1 - t1.csv");
+    menu_path(&mut h, &["Statistics", "Statistical Process Control", "Gage Study..."]);
+    h.get(By::new().role(egui::accesskit::Role::ComboBox).value("Crossed, by ANOVA")).click();
+    settle(&mut h);
+    click(&mut h, "Type 1 (one reference, measurements only)");
+    assert!(has_label(&h, "Reference value") && has_label(&h, "Percent of the tolerance (K%)"));
+    assert!(has_label(&h, "Study variation multiplier (K)"), "the multiplier is the other K");
+    assert!(!has_label(&h, "Significance level of the interaction"));
+    assert!(!has_label(&h, "Historical standard deviation"), "the Type 1 study takes no historical SD");
+    assert!(has_label(&h, "Draw the graphs of the study"));
+    // The linearity study takes its process variation, not a multiplier, a tolerance or a historical SD.
+    h.get(By::new().role(egui::accesskit::Role::ComboBox).value("Type 1 (one reference, measurements only)")).click();
+    settle(&mut h);
+    click(&mut h, "Linearity and bias (part, reference, measurement)");
+    assert!(has_label(&h, "Process variation") && has_label(&h, "Repeatability from the sample ranges (d2*)"));
+    assert!(!has_label(&h, "Study variation multiplier (K)") && !has_label(&h, "Tolerance"));
+    assert!(!has_label(&h, "Historical standard deviation"));
+    h.get(By::new().role(egui::accesskit::Role::ComboBox).value("Linearity and bias (part, reference, measurement)"))
+        .click();
+    settle(&mut h);
+    click(&mut h, "Type 1 (one reference, measurements only)");
+    let graphs_type1_before = project(&h).graphs().count();
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "{:?}", h.state().analysis.as_ref().and_then(|a| a.problem()));
+    let (sheet, value) = result_column(&h, "Value");
+    assert!(sheet.starts_with("GageType1"), "{sheet}");
+    assert_eq!(value[0], 8.0, "{value:?}");
+    // The run chart of the measurements with the reference.
+    assert_eq!(project(&h).graphs().count(), graphs_type1_before + 1, "the run chart");
 }

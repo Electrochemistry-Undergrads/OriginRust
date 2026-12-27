@@ -1,10 +1,10 @@
 # T461: Process capability with a Johnson transformation
 
 **Status:** done 2026-11-28 (Claude Windows "claude:gmail", statistics 36). T365's "Left" (Origin 2027 Quality apps,
-nonnormal capability): Statistics > Process Capability... ("Johnson") and `argos analyze capability --model johnson`
-choose a Johnson SB, SL or SU transformation by Slifker and Shapiro's percentile fit over a grid of z, keeping the one
-that makes the values most normal by Anderson-Darling, and compute the normal indices on that scale. Not measured in
-Origin.
+nonnormal capability): Statistics > Statistical Process Control > Process Capability... ("Johnson") and `argos analyze
+capability --model johnson` choose a Johnson SB, SL or SU transformation by Slifker and Shapiro's percentile fit over a
+grid of z, keeping the one that makes the values most normal by Anderson-Darling, and compute the normal indices on
+that scale. Not measured in Origin.
 **Size:** S. **Spec:** statistics 36.
 
 ## Left

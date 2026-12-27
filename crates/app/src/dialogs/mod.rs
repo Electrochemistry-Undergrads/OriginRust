@@ -59,6 +59,7 @@ pub mod flash_fill;
 pub mod folder_props;
 pub mod frame;
 pub mod function_graph;
+mod gage_options;
 pub mod go_to;
 pub mod graph_axis;
 pub mod graph_details;

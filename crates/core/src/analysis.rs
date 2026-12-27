@@ -98,6 +98,7 @@ pub use expsmooth::{Damping, ExpSmoothSpec, SeasonUpdate, SmoothInit, SmoothMode
 pub use fft::{FftGraphKind, FftSpec, IfftSpec};
 pub use filters::{FilterStructure, IirApplySpec};
 pub use forest::{ForestTask, RandomForestSpec};
+pub use gage::{GageKind, GageSpec};
 pub use lifedist::{CoxSpec, LifeDist, LifeDistArbitrarySpec, LifeDistSpec, LifeRegressionSpec, TurnbullSpec};
 pub use manhattan::ManhattanSpec;
 pub use montecarlo::{MONTE_CARLO_MAX, MONTE_CARLO_MAX_CONTROLS, MONTE_CARLO_SEARCH_DRAWS, MonteCarloSpec};
@@ -1367,15 +1368,18 @@ pub enum Tool {
     /// Statistics > Time Series Analysis > Autocorrelation (T363, `docs/spec/statistics.md` section 34): ACF, PACF and
     /// Ljung-Box of every chosen column.
     Acf(AcfSpec),
-    /// Statistics > Quality > Control Chart (T792, `docs/spec/statistics.md` section 59): variables, attribute and
-    /// time-weighted control charts with the tests for special causes.
+    /// Statistics > Statistical Process Control > Control Chart (T792, `docs/spec/statistics.md` section 59):
+    /// variables, attribute and time-weighted control charts with the tests for special causes.
     ControlChart(ControlChartSpec),
-    /// Statistics > Quality > Rare Event Chart (T364, `docs/spec/statistics.md` section 35): a G or T chart of
-    /// every chosen column.
+    /// Statistics > Statistical Process Control > Rare Event Chart (T364, `docs/spec/statistics.md` section 35): a G
+    /// or T chart of every chosen column.
     RareChart(RareChartSpec),
-    /// Statistics > Process Capability (T365, `docs/spec/statistics.md` section 36): normal or nonnormal capability
-    /// of every chosen column.
+    /// Statistics > Statistical Process Control > Process Capability (T365, `docs/spec/statistics.md` section 36):
+    /// normal or nonnormal capability of every chosen column.
     Capability(CapabilitySpec),
+    /// Statistics > Statistical Process Control > Gage Study (T795, `docs/spec/statistics.md` section 60): gage R&R,
+    /// Type 1 and linearity and bias.
+    Gage(gage::GageSpec),
     /// Statistics > Survival Analysis > Distribution Overview Plot (T366, `docs/spec/statistics.md` section 37):
     /// time and censor columns.
     LifeDist(LifeDistSpec),
@@ -1592,6 +1596,7 @@ impl Tool {
             Tool::ControlChart(_) => "Control chart",
             Tool::RareChart(_) => "Rare event chart",
             Tool::Capability(_) => "Process capability",
+            Tool::Gage(s) => gage::tool_name(s),
             Tool::LifeDist(_) => "Distribution overview",
             Tool::LifeDistArbitrary(_) => "Distribution analysis (arbitrary censoring)",
             Tool::Turnbull(_) => "Nonparametric analysis (arbitrary censoring)",
@@ -1705,6 +1710,7 @@ impl Tool {
             Tool::ControlChart(_) => "ControlChart",
             Tool::RareChart(_) => "RareChart",
             Tool::Capability(_) => "Capability",
+            Tool::Gage(s) => gage::sheet_prefix(s),
             Tool::LifeDist(_) => "LifeDist",
             Tool::LifeDistArbitrary(_) => "LifeInterval",
             Tool::Turnbull(_) => "Turnbull",
@@ -3520,6 +3526,7 @@ mod expsmooth;
 mod fft;
 mod filters;
 mod forest;
+mod gage;
 mod lifedist;
 mod manhattan;
 mod manip;
@@ -3730,10 +3737,11 @@ impl Project {
         let sheet = &book.sheets[sheet_index];
 
         let mut inputs = Vec::with_capacity(request.columns.len());
-        // The two-way ANOVA reads its columns itself: the factor columns may hold text.
+        // The two-way ANOVA reads its columns itself: the factor columns may hold text (the gage study too).
         let own_columns = matches!(
             request.tool,
-            Tool::TwoWayAnova(_)
+            Tool::Gage(_)
+                | Tool::TwoWayAnova(_)
                 | Tool::ThreeWayAnova(_)
                 | Tool::RmAnova(_)
                 | Tool::PartialCorrelation(_)
@@ -4201,6 +4209,14 @@ impl Project {
                 let out = capability::run(spec, &inputs, capability_ids.as_deref())?;
                 table = out.table;
                 on_sheet = out.on_sheet;
+                notes = out.notes;
+                xy_graph = out.graph;
+                more_xy_graphs = out.more_graphs;
+            }
+            Tool::Gage(spec) => {
+                let out = gage::run(spec, sheet, &request.columns, request.rows)?;
+                on_sheet = out.main;
+                more_sheets = out.more;
                 notes = out.notes;
                 xy_graph = out.graph;
                 more_xy_graphs = out.more_graphs;

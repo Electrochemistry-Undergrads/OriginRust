@@ -5,12 +5,12 @@ use super::analysis::AnalysisKind;
 use argos_core::analysis::{
     AcfSpec, AdfTerms, ArimaSpec, BinRule, BinScatterSpec, CapabilitySpec, ChangeKind, ChangePenalty, ChangePointSpec,
     CoxSpec, CutRule, Damping, DecomposeModel, DecomposeSpec, DiscrimFunction, DiscrimPriors, DiscriminantSpec,
-    ExpSmoothSpec, FactorialDesignSpec, FactorialEffectsSpec, ForestTask, GLimits, KaplanMeierSpec, KmeansSpec,
-    KpssNull, LifeDist, LifeDistArbitrarySpec, LifeDistSpec, LifeRegressionSpec, ManhattanSpec, MixtureDesignSpec,
-    MixtureKind, MonteCarloSpec, MovingAverageSpec, PcaSpec, PivotBy, PivotPeriod, PivotStat, QpcrCurveSpec, QpcrSpec,
-    QuantRegSpec, RandomForestSpec, RareChartKind, RareChartSpec, RocSpec, SmoothModel, SplitPlotDesignSpec,
-    SplitPlotEffectsSpec, StabilitySpec, StationaritySpec, TDistribution, TimePivotSpec, Tool, TrendAnalysisSpec,
-    TrendModel, TurnbullSpec, WeibullFitSpec, WesternSpec,
+    ExpSmoothSpec, FactorialDesignSpec, FactorialEffectsSpec, ForestTask, GLimits, GageSpec, KaplanMeierSpec,
+    KmeansSpec, KpssNull, LifeDist, LifeDistArbitrarySpec, LifeDistSpec, LifeRegressionSpec, ManhattanSpec,
+    MixtureDesignSpec, MixtureKind, MonteCarloSpec, MovingAverageSpec, PcaSpec, PivotBy, PivotPeriod, PivotStat,
+    QpcrCurveSpec, QpcrSpec, QuantRegSpec, RandomForestSpec, RareChartKind, RareChartSpec, RocSpec, SmoothModel,
+    SplitPlotDesignSpec, SplitPlotEffectsSpec, StabilitySpec, StationaritySpec, TDistribution, TimePivotSpec, Tool,
+    TrendAnalysisSpec, TrendModel, TurnbullSpec, WeibullFitSpec, WesternSpec,
 };
 use eframe::egui;
 
@@ -78,6 +78,8 @@ pub struct MultiOptions {
     split_effects: SplitPlotEffectsSpec,
     rare: RareChartSpec,
     capability: CapabilitySpec,
+    /// Gage Study (T795): the study, its options and the columns it reads.
+    gage: GageSpec,
     stability: StabilitySpec,
     life: LifeDistSpec,
     life_any: LifeDistArbitrarySpec,
@@ -240,6 +242,12 @@ impl MultiOptions {
                     return Err("give a lower or an upper specification limit".to_string());
                 }
                 Ok(Tool::Capability(*c))
+            }
+            AnalysisKind::Gage => {
+                if self.gage.tolerance.is_some_and(|t| !(t.is_finite() && t > 0.0)) {
+                    return Err("the tolerance must be a positive number".to_string());
+                }
+                Ok(Tool::Gage(self.gage.clone()))
             }
             AnalysisKind::RareChart => {
                 if self.rare.sigma.is_nan() || self.rare.sigma <= 0.0 {
@@ -876,6 +884,10 @@ impl MultiOptions {
                 }
                 super::capability_options::options(ui, s);
                 ui.checkbox(&mut s.graph, "Histogram with the fitted curve and the limits");
+            }
+            AnalysisKind::Gage => {
+                ui.label("The columns are read in the order of the Type; missing values are left out.");
+                super::gage_options::options(ui, &mut self.gage);
             }
             AnalysisKind::RareChart => {
                 ui.label("Every chosen column is a chart of its own, in row order; missing values are left out.");

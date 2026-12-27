@@ -446,7 +446,7 @@ pub struct ArgosApp {
     power: Option<PowerDialog>,
     /// Statistics > Power and Sample Size > Sample Size for Estimation... (T770).
     estimation_size: Option<crate::dialogs::estimation_size::EstimationSizeDialog>,
-    /// Statistics > Acceptance Sampling... (T369).
+    /// Statistics > Statistical Process Control > Acceptance Sampling... (T369).
     acceptance: Option<crate::dialogs::acceptance::AcceptanceDialog>,
     find: Option<FindDialog>,
     sort: Option<SortDialog>,
@@ -7738,6 +7738,10 @@ impl ArgosApp {
                 // Categorical columns are not Y columns: start with the first two of the sheet.
                 let all = project.workbook(book).and_then(|b| b.sheets.get(sheet)).map(|s| &s.columns);
                 all.map(|c| c.iter().take(2).map(|c| c.id).collect()).unwrap_or_default()
+            } else if kind == AnalysisKind::Gage {
+                // Part, operator and measurement (T795): the first three columns of the sheet, which may be text.
+                let all = project.workbook(book).and_then(|b| b.sheets.get(sheet)).map(|s| &s.columns);
+                all.map(|c| c.iter().take(3).map(|c| c.id).collect()).unwrap_or_default()
             } else if matches!(
                 kind,
                 AnalysisKind::RandomForest | AnalysisKind::Qpcr | AnalysisKind::Western | AnalysisKind::Discriminant
@@ -7765,6 +7769,7 @@ impl ArgosApp {
                     | AnalysisKind::Qpcr
                     | AnalysisKind::Western
                     | AnalysisKind::Discriminant
+                    | AnalysisKind::Gage
             );
             // A text column and one of numbers are the factor and the data of an indexed one-way ANOVA (T773).
             let any_type = any_type

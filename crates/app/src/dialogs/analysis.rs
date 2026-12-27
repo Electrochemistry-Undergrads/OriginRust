@@ -204,12 +204,15 @@ pub enum AnalysisKind {
     SplitPlotDesign,
     /// Statistics > Two-Level Experiments > Split-Plot Effects (T382; options in `multivariate_options.rs`).
     SplitPlotEffects,
-    /// Statistics > Control Chart (T792; options in `control_chart_options.rs`).
+    /// Statistics > Statistical Process Control > Control Chart (T792; options in `control_chart_options.rs`).
     ControlChart,
-    /// Statistics > Rare Event Chart (G/T) (T364; options in `multivariate_options.rs`).
+    /// Statistics > Statistical Process Control > Rare Event Chart (G/T) (T364; options in `multivariate_options.rs`).
     RareChart,
-    /// Statistics > Process Capability (T365; options in `multivariate_options.rs`).
+    /// Statistics > Statistical Process Control > Process Capability (T365; options in `multivariate_options.rs`).
     Capability,
+    /// Statistics > Statistical Process Control > Gage Study (T795; options in `gage_options.rs`): gage R&R, Type 1,
+    /// linearity and bias.
+    Gage,
     /// Statistics > Stability Study (T368; options in `multivariate_options.rs`).
     Stability,
     /// Statistics > Survival Analysis > Distribution Overview Plot (T366; options in `multivariate_options.rs`).
@@ -402,6 +405,7 @@ impl AnalysisKind {
             AnalysisKind::ControlChart => "Control Chart...",
             AnalysisKind::RareChart => "Rare Event Chart (G/T)...",
             AnalysisKind::Capability => "Process Capability...",
+            AnalysisKind::Gage => "Gage Study...",
             AnalysisKind::Stability => "Stability Study...",
             AnalysisKind::LifeDist => "Distribution Overview Plot...",
             AnalysisKind::LifeDistArbitrary => "Distribution Analysis (Arbitrary Censoring)...",
@@ -535,6 +539,7 @@ impl AnalysisKind {
             "controlchart" => AnalysisKind::ControlChart,
             "rarechart" => AnalysisKind::RareChart,
             "capability" => AnalysisKind::Capability,
+            "gage" => AnalysisKind::Gage,
             "stability" => AnalysisKind::Stability,
             "lifedist" => AnalysisKind::LifeDist,
             "lifedistinterval" => AnalysisKind::LifeDistArbitrary,
@@ -2576,6 +2581,7 @@ impl AnalysisDialog {
             | AnalysisKind::KaplanMeier
             | AnalysisKind::WeibullFit
             | AnalysisKind::Kmeans
+            | AnalysisKind::Gage
             | AnalysisKind::Discriminant => self.multi.tool(self.kind)?,
             AnalysisKind::ControlChart => self.control.tool()?,
             AnalysisKind::AverageCurves => self.curves.average_tool()?,
@@ -4002,6 +4008,7 @@ impl AnalysisDialog {
             | AnalysisKind::Western
             | AnalysisKind::KaplanMeier
             | AnalysisKind::WeibullFit
+            | AnalysisKind::Gage
             | AnalysisKind::Kmeans => self.multi.options(ui, self.kind),
             AnalysisKind::Discriminant => self.multi.discriminant_options(ui, &self.sheet_columns),
             AnalysisKind::ControlChart => self.control.ui(ui, &self.sheet_columns),
@@ -4121,6 +4128,7 @@ impl AnalysisDialog {
     /// window is titled with the tool's name alone.
     fn xf_name(&self) -> &'static str {
         match self.kind {
+            AnalysisKind::Gage => "",
             AnalysisKind::Integrate | AnalysisKind::IntegrateRanges | AnalysisKind::CvCharge => "integ1",
             AnalysisKind::Differentiate => "differentiate",
             AnalysisKind::Smooth => "smooth",
@@ -4372,6 +4380,9 @@ impl AnalysisDialog {
                 "Fit a life distribution to failure times with right-censored cases and see it four ways"
             }
             AnalysisKind::Stability => "Estimate a shelf life from batches measured over time (ICH Q1E)",
+            AnalysisKind::Gage => {
+                "Gage R&R by ANOVA or by Xbar and R, nested gage R&R, the Type 1 study, or linearity and bias"
+            }
             AnalysisKind::Capability => {
                 "How well a process fits its specification limits: Cp, Cpk, Pp, Ppk, Z.Bench and parts per million outside"
             }
@@ -4586,6 +4597,9 @@ impl AnalysisDialog {
             }
             AnalysisKind::Stability => {
                 "One row per batch (line and shelf life) and one for all batches (poolability) in a new sheet, and a graph of the data, fits, bounds and limits"
+            }
+            AnalysisKind::Gage => {
+                "The Gage R&R table with its ANOVA tables in new sheets; the Type 1 statistics, or the regression and the bias per reference, in a new sheet"
             }
             AnalysisKind::Capability => {
                 "One row per column (indices, benchmark Z, observed and expected PPM, intervals) in a new sheet, and a histogram with the fitted curve and the limits"

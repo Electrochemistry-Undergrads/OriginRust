@@ -532,12 +532,15 @@ pub(super) fn run(
         }
     }
     // The normal curves of one variable's panels span the whole X range of the variable: from the lowest bin edge to
-    // the highest over its groups, so that each curve covers its panel's full width on the shared X scale. The points
-    // lie around the group's own mean, so that a narrow group beside a distant one keeps its curve.
+    // the highest over its groups and 3 % beyond, so that each curve covers its panel's full width on the shared X scale
+    // and a narrow group at the end of the range is not drawn on the Y axis. The points lie around the group's own mean,
+    // so that a narrow group beside a distant one keeps its curve.
     for var in 0..columns.len() {
         let mine: Vec<&CurveSpan> = curves.iter().flatten().filter(|c| c.var == var).collect();
         let lo = mine.iter().map(|c| c.lo).fold(f64::INFINITY, f64::min);
         let hi = mine.iter().map(|c| c.hi).fold(f64::NEG_INFINITY, f64::max);
+        let beyond = 0.03 * (hi - lo);
+        let (lo, hi) = (lo - beyond, hi + beyond);
         for c in mine {
             let (cx, cy) = normal_curve(&curve_grid(lo, hi, c.mean, c.sd), c.n, c.mean, c.sd, c.width);
             plot_columns[c.x] = value_column("Normal curve X", &c.title, &c.units, Designation::X, cx);

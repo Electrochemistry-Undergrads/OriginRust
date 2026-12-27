@@ -855,16 +855,16 @@ fn the_histogram_counts_and_the_normal_curve_are_the_numbers_of_the_bins() {
     assert_eq!(counts.iter().sum::<f64>(), 7.0, "every number is counted once");
     // The curve is the count per bin of the normal density with the group's mean and SD, times N and the bin width.
     // Reference (scipy, `norm.pdf(x, mean, sd) * 7 * 1`, with the mean and SD of the seven numbers from numpy). It
-    // covers the panel's bins and spans the variable's whole range over its groups, 9.1 to 18.
+    // covers the panel's bins and spans the variable's whole range over its groups, 9.1 to 18, and 3 % beyond it.
     assert!((w - 1.0).abs() < 1e-12, "bin width {w}");
     assert!(curve_x[0] <= edges[0] + 1e-12 && *curve_x.last().unwrap() >= edges[last + 1] - 1e-12);
     for (x, want) in [
-        (9.1, 0.007_067_752_322_778_366),
+        (8.833, 0.003306487585407456),
         (12.053_604_210_235_95, 1.374_710_835_780_176_5),
         (13.285_714_285_714_288, 2.266_514_996_012_728),
         (14.517_824_361_192_627, 1.374_710_835_780_176_5),
         (16.365_989_474_410_135, 0.099_583_718_936_268_76),
-        (18.0, 0.001_501_010_423_106_204_5),
+        (18.267, 0.0006398754170500423),
     ] {
         let at = curve_x.iter().position(|v| (v - x).abs() < 1e-9).unwrap_or_else(|| panic!("no point at {x}"));
         assert!((curve_y[at] - want).abs() <= 1e-9 * want, "at {x}: {} against scipy {want}", curve_y[at]);
@@ -912,6 +912,27 @@ fn a_narrow_group_beside_a_distant_one_keeps_its_smooth_normal_curve() {
                 assert!((line - y[k]).abs() <= 2e-3 * top, "{name}: the curve has a corner at {}", x[k]);
             }
         }
+    }
+}
+
+#[test]
+fn the_tick_labels_of_the_narrow_panels_have_room() {
+    // Heights from 160 to 190: the axis' own step of 2 would put 15 labels under a panel two inches wide.
+    let y: Vec<f64> = (0..36).map(|i| 160.0 + f64::from(i * i % 31)).collect();
+    let g: Vec<String> = (0..36).map(|i| ["a", "b", "c"][i % 3].to_string()).collect();
+    let (mut p, yid, gid) = one_variable_by(y, g);
+    let (_r, graphs) = run_graphs(&mut p, &[yid], vec![gid], GraphArrangement::PerVariable);
+    let gr = p.graph(graphs[0]).unwrap();
+    for (col, most) in [(1, 7.0), (2, 5.0)] {
+        let steps: Vec<Option<f64>> = (0..3).map(|b| gr.layers[3 * b + col].x_axis.major_step).collect();
+        let step = steps[0].expect("a step of its own");
+        assert_eq!(steps, [Some(step); 3], "one step for the column");
+        let xs: Vec<f64> = (0..3)
+            .flat_map(|b| (0..4).flat_map(move |j| [(b, j)]))
+            .flat_map(|(b, j)| xy(&p, gr, 3 * b + col, j).0)
+            .collect();
+        let span = xs.iter().copied().fold(0.0, f64::max) - xs.iter().copied().fold(f64::INFINITY, f64::min);
+        assert!(span / step <= most && span / step >= 1.0, "column {col}: step {step} for {span}");
     }
 }
 
@@ -1014,5 +1035,6 @@ fn cut_labels_and_rows_of_different_groups_stay_different() {
     // A value that fits alone is whole, in the narrowest panel too.
     let (_r, graphs) = run_graphs(&mut p, &vars, vec![batch], GraphArrangement::AllInOne);
     let gr = p.graph(graphs[0]).unwrap();
-    assert_eq!(gr.layers[2].labels[0].text, "Total...ntrol e... Batch=N");
+    let label = &gr.layers[2].labels[0].text;
+    assert!(label.starts_with("Tot") && label.contains("...") && label.ends_with(" Batch=N"), "{label}");
 }

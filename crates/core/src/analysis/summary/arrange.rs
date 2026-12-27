@@ -510,6 +510,21 @@ fn at_page(y_in: f64, band_top: f64) -> f64 {
     (y_in - (band_top + LABEL_IN)) / FRAME_IN
 }
 
+/// The most X tick labels under a box chart and under an interval plot ("1.2x10^-6" is about 0.45 in wide).
+const TICK_LABELS: [(usize, f64); 2] = [(1, 6.0), (2, 4.0)];
+
+/// An X tick step for the panels of one variable, whose numbers reach from `lo` to `hi`, when the axis' own step makes
+/// more than `most` labels: the least round one that does not.
+fn tick_step(lo: f64, hi: f64, most: f64, margin_pct: f64) -> Option<f64> {
+    let (min, max, step) = crate::autorange::linear_range_edges(lo, hi, margin_pct, true, true);
+    let least = (max - min) / most;
+    if !(least.is_finite() && step < least) {
+        return None;
+    }
+    let power = 10f64.powf(least.log10().floor());
+    [1.0, 2.0, 5.0, 10.0].into_iter().map(|m| m * power).find(|s| *s >= least)
+}
+
 /// Plot style of one role, as the existing summary graph uses it: blue for the mean, red for the median.
 fn style(plot: &mut crate::graph::Plot, role: Role, label: Option<ColumnId>, font: &Font) {
     use crate::color::Color;
@@ -711,6 +726,22 @@ impl Project {
                     && let Some(plot) = gr.layers[layer].plots.last_mut()
                 {
                     style(plot, p.role, label_col, &small(9.0));
+                }
+            }
+        }
+        // The X ticks of the box charts and the interval plots, whose panels are narrow: one step for a variable.
+        for b in (0..rows).filter(|b| drawn[*b] && root_row[*b] == *b) {
+            let rows_of: Vec<usize> = (0..rows).filter(|k| root_row[*k] == b).collect();
+            for (col, most) in TICK_LABELS {
+                let plots = rows_of.iter().flat_map(|k| &page.rows[*k].band.plots).filter(|p| p.role.column() == col);
+                let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
+                for v in plots.filter_map(|p| self.column(ids[p.x])?.numeric()).flatten() {
+                    (lo, hi) = (lo.min(*v), hi.max(*v));
+                }
+                let Some(gr) = self.graph_mut(graph) else { continue };
+                for k in &rows_of {
+                    let axis = &mut gr.layers[3 * k + col].x_axis;
+                    axis.major_step = tick_step(lo, hi, most, axis.rescale_margin_pct);
                 }
             }
         }

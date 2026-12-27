@@ -2463,14 +2463,15 @@ the report are computed from the data (tests in `graph_summary_arrangements` in 
   nothing else is drawn there, no axes either, and a note says so. The X scale, the X tick labels and the X title of the
   variable belong to its first and last row with panels. (In Separate Graphs the note says that no graph was made.)
 - **Row contents**: a band label above each panel. Three panels: the histogram with the normal curve (the curve spans the
-  whole X range of the variable's panels, from the lowest to the highest bin edge over its groups, with a point at each
+  whole X range of the variable's panels, from the lowest to the highest bin edge over its groups and 3 % beyond, with a point at each
   end and points a twentieth of an SD apart up to 5 SD from the group's mean, so that a narrow group beside a distant one
   has the right height); a horizontal box
   chart (box = first to third quartile, median line, whiskers to the most extreme numbers within 1.5 interquartile
   ranges, the numbers beyond drawn as outliers, a square at the mean); the interval plot with the mean interval (blue,
   height 2) and the median interval (red, height 1), each estimate marked and named, with an end cap on each end.
 - **X linked**: the panels of one variable in a column share its X scale (the layer link to the variable's first row,
-  units "Page" so each panel keeps its place). Rows of different variables keep their own scales, even when their names
+  units "Page" so each panel keeps its place). Where the axis' own tick step would leave no room for the labels under a
+  box chart or an interval plot (more than about 6 and 4 labels), the step is a larger round one. Rows of different variables keep their own scales, even when their names
   are the same: the variable's position decides, not its name.
 - **Table numbers**: four decimals (A-squared and P five), no zeros that add nothing. Below 0.1 four decimals are too few
   for a small unit: six significant digits (0.000315233), and exponent form below 0.0001 and from 10 million up. P keeps
@@ -2479,7 +2480,7 @@ the report are computed from the data (tests in `graph_summary_arrangements` in 
   width is a sum over the characters, by kind, of at least their width in Arial Bold (one em for characters from U+2E80).
   The variable's name is cut first, then the group columns' names (left out when they do not even fit as a letter and
   "..."), a group's value only when it is too long alone. Texts of different rows stay different: where the start of a
-  name is also the start of another one, the text goes on at the word where they differ ("Samp...with the number 7"), and
+  name is also the start of another one, the text goes on at the word where they differ ("Sample... with the number 7"), and
   where even that does not do, the texts end in a number ("#3"). The table's first column is at most 2.6 in wide, less
   when the numbers are long; the table then has smaller type, from 8 down to 6 points, rather than less than 1.6 in.
 - **Names with `%(1)` or `\l(1)`** are drawn as they are in the three arrangements (written as `\v(...)` in the label);

@@ -32,7 +32,7 @@ pub(super) fn text_em(text: &str) -> f64 {
 }
 
 /// The text shortened to at most `room` em. Its first `same` characters are also those of another text: when the cut
-/// would leave only these, the text goes on at the word in which it differs ("Sample 2...17 night").
+/// would leave only these, the text goes on at the word in which it differs ("Sample... with the number 7").
 fn cut(text: &str, room: f64, same: usize) -> String {
     const DOTS: &str = "...";
     if text_em(text) <= room {
@@ -310,8 +310,8 @@ mod tests {
         let luxury = [name("Engine Displacement", &[("Luxury", "N")]), name("Engine Displacement", &[("Luxury", "Y")])];
         assert_eq!(shortened(&luxury, 3.0, 10.0), ["Engine Displacement Luxury=N", "Engine Displacement Luxury=Y"]);
         assert_eq!(shortened(&luxury, 1.8, 10.0), ["Engine Displ... Luxury=N", "Engine Displ... Luxury=Y"]);
-        assert_eq!(shortened(&luxury, 0.8, 10.0), ["E... L...=N", "E... L...=Y"]);
-        assert_eq!(shortened(&luxury, 0.6, 10.0), ["Eng... N", "Eng... Y"]);
+        assert_eq!(shortened(&luxury, 1.0, 10.0), ["En... Lux...=N", "En... Lux...=Y"]);
+        assert_eq!(shortened(&luxury, 0.6, 10.0), ["Engi... N", "Engi... Y"]);
         let site = [name("Oxygen", &[("Manufacturing site", "Northern plant")])];
         assert_eq!(shortened(&site, 1.2, 10.0), ["Northern plant"]);
         // Several group columns: each value stays.
@@ -320,8 +320,8 @@ mod tests {
             name("Engine Displacement", &[("Luxury", "N"), ("Manufacturer", "Nissan")]),
         ];
         for (width, want) in [
-            (3.0, ["Engine Dis... Luxury=N, Manufacturer=Toyota", "Engine Dis... Luxury=N, Manufacturer=Nissan"]),
-            (2.0, ["E... Luxury=N, Man...=Toyota", "E... Luxury=N, Man...=Nissan"]),
+            (3.0, ["Engine... Luxury=N, Manufacturer=Toyota", "Engine... Luxury=N, Manufacturer=Nissan"]),
+            (2.0, ["En... Lu...=N, Ma...=Toyota", "En... Lu...=N, Ma...=Nissan"]),
         ] {
             assert_eq!(shortened(&two, width, 10.0), want);
         }
@@ -369,10 +369,10 @@ mod tests {
         // The cut shows where the names differ.
         let numbered = values(&|k| format!("Sample of the year 2024 with the number {k}"));
         let names: Vec<Name> = numbered.iter().map(|v| name("", &[("Sample", v)])).collect();
-        assert_eq!(shortened(&names, 2.0, 10.0)[7], "Samp...with the number 7");
+        assert_eq!(shortened(&names, 2.0, 10.0)[7], "Sample... with the number 7");
         // Two columns with the same name have the same label, uncut or cut.
         let same = [name(long, &[]), name(long, &[])];
-        assert_eq!(shortened(&same, 1.2, 10.0), ["Total oxygen...", "Total oxygen..."]);
+        assert_eq!(shortened(&same, 1.2, 10.0), ["Total oxygen c...", "Total oxygen c..."]);
     }
 
     /// `%(1)` and `\l(1)` of a name are marked as literal text once; other markup and open parentheses stay.

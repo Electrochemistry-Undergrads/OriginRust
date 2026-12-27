@@ -124,6 +124,7 @@ pub mod structured;
 pub mod template;
 pub mod user_template;
 pub mod vector;
+pub mod violin_style;
 pub mod windrose;
 pub mod without_data;
 pub mod worksheet;

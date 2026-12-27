@@ -1889,6 +1889,7 @@ fn plot_menu() -> Vec<Entry> {
                     item("Violin with Point", Cmd::Plot(Template::ViolinPoint)),
                     item("Violin with Quartile", Cmd::Plot(Template::ViolinQuartile)),
                     item("Violin with Stick", Cmd::Plot(Template::ViolinStick)),
+                    item("Split Violin", Cmd::Plot(Template::SplitViolin)),
                     item("Half Violin", Cmd::Plot(Template::HalfViolin)),
                 ],
                 vec![item("Ridgeline Chart", Cmd::Plot(Template::Ridgeline))],

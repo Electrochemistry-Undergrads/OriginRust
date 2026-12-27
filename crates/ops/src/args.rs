@@ -1053,6 +1053,24 @@ pub struct StyleArgs {
     /// Write the curve's parameters at the top left of the layer.
     #[arg(long)]
     pub hist_table: bool,
+    /// Violins: the kernel bandwidth: scott (default), silverman, sd:K (K standard deviations) or a number.
+    #[arg(long, value_name = "RULE", allow_hyphen_values = true)]
+    pub violin_bandwidth: Option<String>,
+    /// Violins: how far the curve reaches past the values, in percent of the bandwidth (default 200).
+    #[arg(long, value_name = "PCT", allow_hyphen_values = true)]
+    pub violin_extend: Option<f64>,
+    /// Violins: the widths scaled by count (of values), width (all the same, default) or area (all the same area).
+    #[arg(long, value_name = "MODE")]
+    pub violin_scale: Option<String>,
+    /// Violins: the amplitude of the curves in percent of the widest violin, 1 to 1000 (default 100).
+    #[arg(long, value_name = "PCT", allow_hyphen_values = true)]
+    pub violin_scale_max: Option<f64>,
+    /// Violins: the column with two levels whose values draw the left and the right half of each violin.
+    #[arg(long, value_name = "COLUMN")]
+    pub violin_split: Option<String>,
+    /// Violins: with --violin-split, scale the two halves between themselves, not across all violins.
+    #[arg(long)]
+    pub violin_scale_within: bool,
     /// 2D kernel density (-t kde-2d): the bandwidth method: bivariate (default, the Bivariate Kernel Density
     /// Estimator) or thumb (Rule of Thumb).
     #[arg(long, value_name = "METHOD")]
@@ -1286,7 +1304,8 @@ pub struct PlotArgs {
     /// to the next column's at the same row with drop lines, X and Y exchanged; scatter-rug is a scatter
     /// with a rug (one short line per point) beside the bottom and left axes; violin draws each
     /// Y column as a mirrored kernel density silhouette, like box (also violin-box, violin-point,
-    /// violin-quartile, violin-stick and half-violin, which differ in the marks inside); ridgeline draws
+    /// violin-quartile, violin-stick and half-violin, which differ in the marks inside; split-violin takes two or
+    /// more Y columns, the last one with exactly two levels that give the halves of each violin); ridgeline draws
     /// each Y column as a density curve on its own baseline, the columns stacked up the page; hexbin bins
     /// the X column against the first Y column into hexagons coloured by their count (see --hex-bins);
     /// parallel (two or more Y columns) draws one vertical axis per column and one line per row, coloured by a

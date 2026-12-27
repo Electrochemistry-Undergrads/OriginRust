@@ -936,6 +936,12 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
                 } else {
                     pd.visible_values()
                 };
+                // A split violin draws the rows that have one of the two values of its split column.
+                let halves = plot.kind.is_violin().then(|| crate::violin::halves(project, &pd)).flatten();
+                let values: Cow<[f64]> = match &halves {
+                    Some(h) => Cow::Owned(h.iter().flat_map(|h| h.1.iter().copied()).collect()),
+                    None => values,
+                };
                 let stats = if plot.kind == PlotKind::Box {
                     box_stats_with(&values, boxes as f64, label, &plot.decor.boxes.form)
                 } else {
@@ -943,7 +949,9 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
                 };
                 let Some(stats) = stats else { continue };
                 if plot.kind.is_violin() {
-                    pd.violin = Some(crate::violin::ViolinData::new(&values));
+                    let style = &plot.decor.violin;
+                    let v = crate::violin::ViolinData::of_plot(&values, halves, style, stats.pos, &stats.label);
+                    pd.violin = Some(v);
                 }
                 // The plot is the one point at the middle of its box.
                 pd.x = Some(Cow::Owned(vec![stats.pos]));
@@ -1087,6 +1095,8 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
     {
         grid.wrap_full_circle(polar.radius == argos_core::graph::RadiusColumn::Y);
     }
+    // The violins of a layer are scaled against each other.
+    crate::violin::scale_layer(&mut plots);
     LayerData { plots, members, bracket_step: std::cell::Cell::new(0.0), field }
 }
 
@@ -1438,8 +1448,10 @@ fn range_of(pds: &[&PlotData<'_>], dim: Dim, scale: ScaleKind, skip_zeros: bool)
         }
         if let (Some(b), Some(v)) = (&pd.boxed, &pd.violin) {
             if dim == Dim::X {
-                add(pd.display_x(b.pos - crate::violin::VIOLIN_WIDTH / 2.0));
-                add(pd.display_x(b.pos + crate::violin::VIOLIN_WIDTH / 2.0));
+                // "Scale to Maximum" above 100 reaches past the box width.
+                let half = (crate::violin::VIOLIN_WIDTH / 2.0).max(v.max_half_width());
+                add(pd.display_x(b.pos - half));
+                add(pd.display_x(b.pos + half));
             } else if let Some((lo, hi)) = v.y_extent() {
                 add(pd.display_y(lo));
                 add(pd.display_y(hi));
@@ -1600,17 +1612,20 @@ pub(crate) fn linked_frame(f: &Frame, parent: Rect) -> Rect {
 }
 
 /// The X axis as it is drawn when it differs from the stored one: an X column in a date, time or
-/// date-time format gives date tick labels, unless the axis has a tick format of its own.
+/// date-time format gives date tick labels, unless the axis has a tick format of its own. A custom
+/// date or time format is used as it is written, so the labels read as the column does; where it cannot tell the ticks
+/// apart, the labels show more (`TickFormat::Column`).
 pub(crate) fn date_axis<'p, 'a: 'p>(axis: &Axis, pds: impl IntoIterator<Item = &'p PlotData<'a>>) -> Option<Axis> {
     if axis.tick_format != TickFormat::Auto {
         return None;
     }
-    let pattern = pds.into_iter().find_map(|pd| match pd.x_format {
-        Some(NumberFormat::Date(d) | NumberFormat::DateTime(d, _)) => Some(d),
-        Some(NumberFormat::Time(_)) => Some(DatePattern::default()),
+    let format = pds.into_iter().find_map(|pd| match pd.x_format {
+        Some(NumberFormat::Date(d) | NumberFormat::DateTime(d, _)) => Some(TickFormat::DateTime(d)),
+        Some(NumberFormat::Time(_)) => Some(TickFormat::DateTime(DatePattern::default())),
+        Some(NumberFormat::Custom(code)) if code.is_date_time() => Some(TickFormat::Column(code)),
         _ => None,
     })?;
     let mut drawn = axis.clone();
-    drawn.tick_format = TickFormat::DateTime(pattern);
+    drawn.tick_format = format;
     Some(drawn)
 }

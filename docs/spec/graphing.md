@@ -295,7 +295,7 @@ Observed themes: "Ticks All In" sets major=minor=1; "Ticks All Out" 2; "Ticks YL
 |---|---|---|
 | show | per axis | bottom/left on |
 | type | numeric; text from dataset; time; date; month; day of week; column name or label; tick-indexed dataset; categorical; tick-indexed string | numeric |
-| numeric display | decimal (1000 or 1,000); scientific (10^3 or 1E3); engineering (k, M, G, T, m, u, n, p, f); custom format | decimal |
+| numeric display | decimal (1000 or 1,000); scientific (10^3 or 1E3); engineering (k, M, G, T, m, u, n, p, f); custom format (Argos: Display > Custom, T810, expression-language.md "Custom numeric formats"; also on log axes; a raised exponent is drawn as superscript text; a date format makes round time ticks) | decimal |
 | decimal places | integer, or auto | auto |
 | display units | one shared power-of-ten (10^2..10^6, 10^-2..10^-6, custom) | off |
 | divide by factor | all labels divided; expressions allowed | 1 |
@@ -3678,15 +3678,62 @@ Origin's documented facts (from its help, not measured; no Origin was at hand; [
   The box chart's own drawing and goldens are untouched. `plot_columns_double_y`, `--y2` and MCP refuse a violin
   (no right Y axis, like the lollipop). Origin's help has a "Violin with Box" button on the 2D Graphs toolbar ([W:origin-help/violin-plot]); Argos has not added it yet (see not done below).
 - Density (`crates/calc/src/kde.rs`, documented formulas): Gaussian kernel and the Scott bandwidth `0.9 A n^-1/5`,
-  `A = min(SD, IQR/1.349)`; Silverman, `k x SD` and a fixed width are in the library but not reachable from the
-  interface yet. Argos's choices: the IQR uses the quartiles of the box chart; with IQR 0 (many equal values) `A`
+  `A = min(SD, IQR/1.349)`; Silverman, `k x SD` and a fixed width are chosen on the Distribution tab, with
+  `--violin-bandwidth` or in MCP's style (see below). Argos's choices: the IQR uses the quartiles of the box chart; with IQR 0 (many equal values) `A`
   is the SD; missing and non-finite values are left out; the curve is evaluated on 128 even grid points, plus more points wherever those are more than a quarter of a bandwidth apart (far outliers stretch the range while the Scott bandwidth follows the bulk): within 3 bandwidths of every value the step is at most a quarter of a bandwidth, with at most 8192 added points, so the bulk of the data is always sampled and the widest point is at the mode (the density peak is within 1 % of the sampled maximum); the curve
   extends 200 % of a bandwidth past the smallest and largest value (documented as a setting, default unknown). Fewer than
   two values or no spread give no bandwidth: no silhouette is drawn, the marks inside still are.
   Tested against scipy (`tools/kde-ref.py`, `crates/calc/tests/it/scipy_kde.rs`: `scipy.stats.gaussian_kde` with the factor
   `w/SD`, 1e-12 relative; scipy's own Scott and Silverman factors as `k x SD`). None of the numbers is from Origin.
-- Scale: every violin is scaled to the same maximum width of 0.8 of the spacing (Origin's "Width" mode and the box
-  width; Area and Count scaling and Scale to Maximum are not done).
+- Distribution tab (T805, `ViolinStyle` in `crates/core/src/violin_style.rs`, kept per plot and copied to every violin of
+  the layer, like the ridgeline's; skipped in the file when default, so old files and the golden drawing are unchanged).
+  Origin's names, from the help page "The (Plot Details) Distribution Tab": Curve Type Kernel Smooth; Bandwidth Scott,
+  Silverman, k*SD or Custom (the formulas are the ones of the density above, the help's own); Extend (%bandwidth), default
+  200 (the help gives no default); Scale; Scale to Maximum(%), default 100; Inner Split by (2 Levels Only), with
+  "Scale within Plot/Panel"; the colours of the two halves (First and Second Level Color, Argos's names).
+  - Scale (help: Count "scaled by the number of observations", Width "the same width", Area "the same area"). Width is
+    the default: at its widest every violin reaches 0.4 of the spacing to each side (0.8 across, as wide as a box). Count: the
+    widest part of each violin is proportional to its number of values, the largest keeping the full width. Area: every
+    curve has the area of the largest one (trapezoid rule on its grid), then the layer is scaled so that its widest
+    part is as wide as in Width mode. The scale of the two halves of a split violin is computed across all the halves of
+    the layer, or inside each violin with Scale within Plot/Panel. In Area mode with Scale within Plot/Panel,
+    only the widest violin of the layer is as wide as in Width mode (kept on purpose). The picture of the help page (Violin_Plot_Scale_*)
+    agrees in shape: the Width widest parts are equal, the Area peaks follow the density; the Count picture was only
+    measured roughly (no sample sizes are given there), so Count is checked by its arithmetic only.
+  - Scale to Maximum(%): the amplitude; 200 doubles the widest part. The help says the curve "is normalized" when the
+    option is selected; Argos normalises every curve to its peak as before and only scales the amplitude. Whether the two
+    agree is not checked.
+  - Inner Split by: a column of the same sheet with exactly two levels; the rows with the first level draw the left
+    half and the rows with the second level the right half, each its own density, marks and colour. Not offered on
+    half violins (the help: available only with Show Symmetric Distribution Curve). Rows with another level, or an
+    empty split cell, are left out. The split column must be in the violin's own sheet: a column of another sheet
+    draws the violin unsplit, and deleting the split column clears it.
+  - Split Violin (template `split-violin`, Plot > Statistics > Split Violin): the last selected column holds exactly two
+    levels (help: "last column should contain 2 categories only"); the columns before it are the violins, each split
+    by its two levels. Other numbers of levels are refused with the reason. It draws as Violin with Quartile, with the
+    median marks in each half. A half without a curve (one value, or all equal) shows a short tick at the median;
+    so does an unsplit violin without a curve (Violin with Quartile and Violin with Stick).
+  - Legend of split violins: violins with the same two levels and colours are one set, which has one row for each
+    level in the colour of that half; every other plot (a scatter, an unsplit violin) keeps its own row. These rows are
+    part of the automatic legend text, `\l(1,m1) %(1,m1)` and `\l(1,m2) %(1,m2)` with the number of the first violin
+    of the set (the notation of the colour categories), so a title, several columns, the position and an edited text work
+    as in any legend. In a text of one's own, `\l(1)` shows the box of a split violin in both colours. When a violin is
+    no longer split, `%(1,m1)` in such a text shows the plot's name, and Update Legend drops these lines.
+  - Update Legend keeps a line of one's own for every plot that is drawn, however it is numbered: `\l(1)`, the full number
+    `\l(1.1)`, or a plot that a stock multi-Y legend does not list by itself.
+  - The split column belongs to one sheet. A violin added to the layer starts with the split column of a violin of its
+    own sheet, or with none; "Use this style for all plots" and a split column
+    changed on the Distribution tab (None too) change it for the violins of the same sheet only; those of other
+    sheets keep theirs. Half violins refuse `--violin-split` and
+    `--violin-scale-within` (CLI and MCP) with the reason; Scale within Plot/Panel needs a split, from the option or the
+    template.
+  - CLI `argos plot --violin-bandwidth RULE --violin-extend PCT --violin-scale MODE --violin-scale-max PCT
+    --violin-split COLUMN --violin-scale-within`, and the same keys in MCP's style (`violin_bandwidth` and so on): they
+    need a graph with a violin plot and refuse bad values with the reason.
+  - Not measured: the default Scale, Extend and Scale to Maximum of Origin; whether Count uses the number of values of
+    the whole violin or of each bin; how Origin places the two halves' colours when Fill is by point. The help's own
+    dialog picture of a violin shows Scale Count, Scale to Maximum 100 and Extend Auto: a hint about Origin's defaults,
+    not confirmed; Argos keeps Width, 100 and 200.
 - Drawing (`crates/plot/src/violin.rs`, constants `VIOLIN_*`): the silhouette is a closed polygon mirrored about the
   position, filled and outlined in the plot's colour (outline width = the line width, at least 0.5 pt). While the Fill
   settings are plain the fill is the plot colour 60 % toward white; once the plot has a transparency, pattern or
@@ -3712,10 +3759,9 @@ Origin's documented facts (from its help, not measured; no Origin was at hand; [
   the box chart's statistics, marks per variant, half violin side, missing/filtered/masked data, degenerate columns,
   legend, fill transparency, centring on the tick, outliers far from the bulk, log axis), `kde.rs` tests for the grid with far outliers, golden `violin.svg`, core template and serde tests, UI menu test, CLI test, `.opj` warning
   test.
-- Not done: the "Violin with Box" button of the 2D Graphs toolbar (and the buttons of the other variants, if Origin has them), Split Violin (needs the last-column-with-two-categories data layout and Inner Split by), grouped violins
-  from indexed data, Plot Details settings for the violin (bandwidth rule, extend, scale mode, scale to maximum, fill,
-  distribution curve types other than kernel smooth, curve next to box), binned data (Data tab bins), a violin tab, and
-  everything about Origin's real defaults. Measuring Origin's defaults (grid, extend, scale, width, colours, inner box)
+- Not done: the "Violin with Box" button of the 2D Graphs toolbar (and the buttons of the other variants, if Origin has them), grouped violins
+  from indexed data, the Fill of the violin in Plot Details (the fill colour is Argos's), distribution curve types other than kernel smooth, the
+  curve next to box, binned data (Data tab bins), and everything about Origin's real defaults. Measuring Origin's defaults (grid, extend, scale, width, colours, inner box)
   is left for a session with Origin.
 
 ### 14.11 Unknowns
@@ -7613,7 +7659,9 @@ values shared a position. An unsorted series fell back to linear spacing. The sa
 used OPJ scale byte 11 on both axes.
 
 Argos offers Discrete on independent Cartesian dimensions in Add and on the Axis Scale tab.
-The first plot supplies the positions. Each coordinate between its values is interpolated
+The first plot supplies the positions. Over a date or time column, built-in or custom, the ticks are the values themselves,
+so their labels show the time that the values have, to the second: points a minute apart from 07:12:30 read `07:12:30`,
+`07:13:30`, daily points at noon `2026-11-01 12:00` (T810; Argos's choice, not measured). Each coordinate between its values is interpolated
 linearly and either end uses the adjacent interval to extend the mapping. Limits and
 coordinate reading remain in data units. Argos labels the visible source values, thinning
 them above 200, and applies the major and minor tick settings to the range outside the first

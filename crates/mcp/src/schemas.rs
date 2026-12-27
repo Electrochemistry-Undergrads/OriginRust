@@ -142,6 +142,36 @@ fn style_schema() -> Value {
             ("hist_extend", n("Kernel curve: reach past the values in percent of the bandwidth (default 200).")),
             ("hist_fill", t("boolean", "Fill the area under the histogram's curve.")),
             ("hist_table", t("boolean", "Write the curve's parameters in the layer.")),
+            (
+                "violin_bandwidth",
+                t("string", "Violins: the kernel bandwidth, scott (default), silverman, sd:K or a number above zero."),
+            ),
+            (
+                "violin_extend",
+                n("Violins: how far the curve reaches past the values, in percent of the bandwidth (default 200)."),
+            ),
+            (
+                "violin_scale",
+                t(
+                    "string",
+                    "Violins: count (widths by the number of values), width (default, all the same) or area (all the same area).",
+                ),
+            ),
+            (
+                "violin_scale_max",
+                n("Violins: the amplitude of the curves in percent of the widest violin, 1 to 1000 (default 100)."),
+            ),
+            (
+                "violin_split",
+                t("string", "Violins: the column with exactly two levels whose values draw the left and right halves."),
+            ),
+            (
+                "violin_scale_within",
+                t(
+                    "boolean",
+                    "Violins with violin_split: scale the two halves between themselves, not across all violins.",
+                ),
+            ),
             ("kde_method", t("string", "2D kernel density: bandwidth method, bivariate (default) or thumb.")),
             ("kde_density", t("string", "2D kernel density: exact (default) or binned (faster for many points).")),
             ("kde_grid", n("2D kernel density: grid points along X and along Y, 4 to 512 (default 32).")),
@@ -519,7 +549,7 @@ fn build_defs() -> Vec<Def> {
                     (
                         "template",
                         s(
-                            "line, scatter, line+symbol, column, lollipop (needs two or more y columns), scatter-rug (scatter with rug marks beside the bottom and left axes), 3ys-y-yy, 3ys-y-y-y, 4ys-y-yyy, 4ys-yy-yy (three or four Y axes over one X axis, one layer each, the y columns dealt out one to a layer in turn; y2 is refused), violin (also violin-box, violin-point, violin-quartile, violin-stick, half-violin), ridgeline (one density curve per y column, stacked up the page), hexbin (x against the first y column, binned into hexagons coloured by count, with a colour scale; no right axis), parallel (one vertical axis per y column, one line per row coloured by the last column or by group, with a colour scale; two or more y columns, no right axis), parallel-index (like parallel, lines coloured by a text group column with a legend; three or more y columns plus group), treemap (nested rectangles, one level per category column given in group, default the text columns, with areas proportional to the last numeric y column; options treemap_layout, treemap_order, treemap_depth, treemap_gap; no right axis), sunburst (the same hierarchy as concentric rings, first category innermost, angles proportional to the last numeric y column, coloured by value with a colour scale; options sunburst_start, sunburst_hole, sunburst_gap, sunburst_labels, sunburst_order; no right axis), grouped-columns and grouped-box (indexed data: one numeric y column split by one or two group columns given in group, required; the first group along the X axis, the second one plot per level; the mean of each group as columns, see group_error, or a box per group; no right axis), interval-plot (the mean of each y column with an error bar, see interval_error and interval_level; no right axis), pareto (one y column, text or numbers: the count of each distinct value as columns, most frequent first, with the cumulative percent on a right axis of 0 to 100; no right axis of its own to add), scatter-matrix (every pair of 2 to 8 y columns in an n x n grid of layers, names on the diagonal; options matrix_display, matrix_diagonal, matrix_gap, matrix_names; no right axis), kde-2d (the 2D kernel density of one y column against its x column as filled contours with a colour scale; options kde_method, kde_density, kde_grid, kde_points, kde_interpolate, kde_type, kde_x_min, kde_x_max, kde_y_min, kde_y_max, kde_matrix; no right axis), ... (the names of argos plot --template). Default: what the data suggests.",
+                            "line, scatter, line+symbol, column, lollipop (needs two or more y columns), scatter-rug (scatter with rug marks beside the bottom and left axes), 3ys-y-yy, 3ys-y-y-y, 4ys-y-yyy, 4ys-yy-yy (three or four Y axes over one X axis, one layer each, the y columns dealt out one to a layer in turn; y2 is refused), violin (also violin-box, violin-point, violin-quartile, violin-stick, half-violin, and split-violin, which takes two or more columns, the last one holding exactly two levels; options violin_bandwidth, violin_extend, violin_scale, violin_scale_max, violin_split, violin_scale_within), ridgeline (one density curve per y column, stacked up the page), hexbin (x against the first y column, binned into hexagons coloured by count, with a colour scale; no right axis), parallel (one vertical axis per y column, one line per row coloured by the last column or by group, with a colour scale; two or more y columns, no right axis), parallel-index (like parallel, lines coloured by a text group column with a legend; three or more y columns plus group), treemap (nested rectangles, one level per category column given in group, default the text columns, with areas proportional to the last numeric y column; options treemap_layout, treemap_order, treemap_depth, treemap_gap; no right axis), sunburst (the same hierarchy as concentric rings, first category innermost, angles proportional to the last numeric y column, coloured by value with a colour scale; options sunburst_start, sunburst_hole, sunburst_gap, sunburst_labels, sunburst_order; no right axis), grouped-columns and grouped-box (indexed data: one numeric y column split by one or two group columns given in group, required; the first group along the X axis, the second one plot per level; the mean of each group as columns, see group_error, or a box per group; no right axis), interval-plot (the mean of each y column with an error bar, see interval_error and interval_level; no right axis), pareto (one y column, text or numbers: the count of each distinct value as columns, most frequent first, with the cumulative percent on a right axis of 0 to 100; no right axis of its own to add), scatter-matrix (every pair of 2 to 8 y columns in an n x n grid of layers, names on the diagonal; options matrix_display, matrix_diagonal, matrix_gap, matrix_names; no right axis), kde-2d (the 2D kernel density of one y column against its x column as filled contours with a colour scale; options kde_method, kde_density, kde_grid, kde_points, kde_interpolate, kde_type, kde_x_min, kde_x_max, kde_y_min, kde_y_max, kde_matrix; no right axis), ... (the names of argos plot --template). Default: what the data suggests.",
                         ),
                     ),
                     ("book", s(BOOK)),

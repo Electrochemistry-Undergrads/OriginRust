@@ -203,6 +203,9 @@ pub enum Template {
     ViolinQuartile,
     /// Origin's "Violin with Stick".
     ViolinStick,
+    /// Origin's "Split Violin": violins with quartile lines whose halves are the two values of the
+    /// last selected column (T805).
+    SplitViolin,
     /// Origin's "Half Violin".
     HalfViolin,
     /// Ridgeline chart (Origin's "Ridgeline Chart", 2022): every Y column a density curve on a
@@ -251,7 +254,7 @@ pub enum Template {
 }
 
 impl Template {
-    pub const ALL: [Template; 108] = [
+    pub const ALL: [Template; 109] = [
         Template::Line,
         Template::Scatter3d,
         Template::Trajectory3d,
@@ -302,6 +305,7 @@ impl Template {
         Template::ViolinPoint,
         Template::ViolinQuartile,
         Template::ViolinStick,
+        Template::SplitViolin,
         Template::HalfViolin,
         Template::Ridgeline,
         Template::Hexbin,
@@ -460,6 +464,7 @@ impl Template {
             Template::ViolinPoint => "violin-point",
             Template::ViolinQuartile => "violin-quartile",
             Template::ViolinStick => "violin-stick",
+            Template::SplitViolin => "split-violin",
             Template::HalfViolin => "half-violin",
             Template::Ridgeline => "ridgeline",
             Template::Hexbin => "hexbin",
@@ -573,6 +578,7 @@ impl Template {
             Template::ViolinPoint => "Violin with Point",
             Template::ViolinQuartile => "Violin with Quartile",
             Template::ViolinStick => "Violin with Stick",
+            Template::SplitViolin => "Split Violin",
             Template::HalfViolin => "Half Violin",
             Template::Ridgeline => "Ridgeline Chart",
             Template::Hexbin => "Hexbin",
@@ -606,7 +612,8 @@ impl Template {
         matches!(self, Template::Parallel | Template::ParallelIndex)
     }
 
-    /// True for the six violin templates.
+    /// True for the six violin templates with one violin per Y column (Split Violin is separate, see
+    /// [`Template::is_split_violin`]).
     pub fn is_violin(&self) -> bool {
         matches!(
             self,
@@ -617,6 +624,12 @@ impl Template {
                 | Template::ViolinStick
                 | Template::HalfViolin
         )
+    }
+
+    /// True for Split Violin (T805): one violin per column but the last, each split by the two values of the last
+    /// column.
+    pub fn is_split_violin(&self) -> bool {
+        *self == Template::SplitViolin
     }
 
     /// True for the 3D Surface templates (T166), which read X, Y and Z columns.
@@ -790,6 +803,7 @@ impl Template {
             Template::ViolinPoint => from_red(general(id, name, PlotKind::ViolinPoint)),
             Template::ViolinQuartile => from_red(general(id, name, PlotKind::ViolinQuartile)),
             Template::ViolinStick => from_red(general(id, name, PlotKind::ViolinStick)),
+            Template::SplitViolin => from_red(general(id, name, PlotKind::ViolinQuartile)),
             Template::HalfViolin => from_red(general(id, name, PlotKind::HalfViolin)),
             Template::Ridgeline => from_red(general(id, name, PlotKind::Ridgeline)),
             Template::Hexbin => {
@@ -2019,7 +2033,7 @@ mod tests {
         assert_eq!(Template::from_name("floating-column"), Some(Template::FloatingColumn));
         assert_eq!(Template::from_name("pie-3d"), Some(Template::Pie3D));
         assert_eq!(Template::from_name("pie-bw"), Some(Template::PieBw));
-        assert_eq!(Template::ALL.len(), 108);
+        assert_eq!(Template::ALL.len(), 109);
         assert_eq!(Template::from_name("time-series-explorer"), Some(Template::TimeSeriesExplorer));
         assert_eq!(Template::from_name("UpSet"), Some(Template::UpSet));
         assert_eq!(Template::from_name("chord"), Some(Template::Chord));

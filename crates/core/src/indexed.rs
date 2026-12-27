@@ -2,6 +2,7 @@
 //! The grouped column and grouped box plots read their levels from here.
 
 use crate::column::{Column, ColumnData};
+use std::collections::HashMap;
 
 /// A group cell as text: the cell itself, trimmed, or a number written without a trailing ".0". `None` when empty
 /// (the row is left out).
@@ -43,6 +44,26 @@ pub fn factor_index(levels: &mut Vec<String>, name: &str) -> usize {
         levels.push(name.to_string());
         levels.len() - 1
     })
+}
+
+/// The factor levels of a column in the order they first appear, each spelled as it first appears: names that differ
+/// only in case are one level, as [`factor_index`] reads them. A lookup is a hash lookup, so many levels stay quick.
+#[derive(Default)]
+pub struct FactorLevels {
+    pub names: Vec<String>,
+    at: HashMap<String, usize>,
+}
+
+impl FactorLevels {
+    /// The number of level `name`; a new name is added at the end.
+    pub fn index(&mut self, name: &str) -> usize {
+        if let Some(&i) = self.at.get(&name.to_lowercase()) {
+            return i;
+        }
+        self.names.push(name.to_string());
+        self.at.insert(name.to_lowercase(), self.names.len() - 1);
+        self.names.len() - 1
+    }
 }
 
 /// Orders two level names: numerically when `numeric` (every level is a number), else by plain string order

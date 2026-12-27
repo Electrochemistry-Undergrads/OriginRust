@@ -253,15 +253,15 @@ pub(super) fn indexed_groups<'a>(
             )));
         }
     };
-    // Levels that differ only in case are one level (`factor_index`), named as they first appear.
-    let mut names: Vec<String> = Vec::new();
+    // Levels that differ only in case are one level (`FactorLevels`), named as they first appear.
+    let mut levels = crate::indexed::FactorLevels::default();
     let mut groups: Vec<Vec<f64>> = Vec::new();
     let mut left_out = 0usize;
     for row in first..=last.min(len - 1) {
         let value = ys.get(row).copied().unwrap_or(f64::NAN);
         match shown_level(sheet, cf, row) {
             Some(level) if !value.is_nan() => {
-                let i = crate::indexed::factor_index(&mut names, &level);
+                let i = levels.index(&level);
                 if i == groups.len() {
                     groups.push(Vec::new());
                 }
@@ -274,7 +274,7 @@ pub(super) fn indexed_groups<'a>(
     if groups.is_empty() {
         return Err(AnalysisError::Empty(cy.short_name.clone()));
     }
-    let inputs = names.into_iter().zip(groups).map(|(level, y)| level_input(cy, level, y)).collect();
+    let inputs = levels.names.into_iter().zip(groups).map(|(level, y)| level_input(cy, level, y)).collect();
     Ok((inputs, left_out))
 }
 

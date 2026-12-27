@@ -29,8 +29,8 @@ impl DataBox {
 
     /// Where walls and bars stand, in the cube's units: the value zero, also when it lies outside the
     /// box (Origin draws them on to it); an axis without a zero (a log scale) stands them on its lower limit.
-    /// With a perspective camera the base is kept in front of the eye: its depth stays within half the
-    /// eye distance, so its points neither turn negative nor infinite.
+    /// With a perspective camera a base on the side of the eye is kept in front of it: its depth stays within
+    /// half the eye distance, so its points neither turn negative nor infinite. A base away from the eye stays.
     fn zero(&self, c: &Space3dCoords) -> f64 {
         let u = self.unit(2, 0.0);
         let u = if u.is_finite() { u.clamp(-100.0, 100.0) } else { self.unit(2, self.axes[2].min) };
@@ -40,9 +40,11 @@ impl DataBox {
                 let rows = camera_rows(camera, c.xyy);
                 // A base corner's depth is at most `across` plus `along` times its height.
                 let (across, along) = (rows[0][2].abs() + rows[1][2].abs(), rows[2][2].abs());
-                if along > 0.0 {
+                // the depth grows with `u * rows[2][2]` towards the eye
+                let towards_eye = u * rows[2][2] > 0.0;
+                if along > 0.0 && towards_eye {
                     let lim = ((d / 2.0 - across) / along).max(1.0);
-                    u.clamp(-lim, lim)
+                    u.signum() * u.abs().min(lim)
                 } else {
                     u
                 }
@@ -1794,22 +1796,31 @@ mod tests {
 
     #[test]
     fn a_base_behind_the_eye_is_pulled_in_front_of_it() {
+        use argos_core::graph::Camera3d;
+        // the usual view of an OpenGL graph; the zero of a Z axis from -70 to -60 lies at 13 in the cube, on the eye's side
         let mut c = Space3dCoords::default();
-        c.scales[2] = Space3dScale { from: Some(-14.0), to: Some(-4.0), step: None };
-        // the zero of the Z axis lies at 1.8 in the cube, behind an eye at 1.5 half sides
-        c.camera = Some(argos_core::graph::Camera3d {
-            rotation_deg: [90.0, 0.0, 0.0],
-            distance: Some(1.5),
-            lengths: [1.0; 3],
-        });
+        c.scales[2] = Space3dScale { from: Some(-70.0), to: Some(-60.0), step: None };
+        c.camera = Some(Camera3d { rotation_deg: [12.1, -10.2, -38.9], distance: Some(6.5), lengths: [1.0; 3] });
         let axis = plain_axis();
         let b = DataBox { axes: [0, 1, 2].map(|i| resolve_box_axis(&axis, (0.0, 1.0), &c, i, true)) };
         let z = b.zero(&c);
-        assert!((z.abs() - 1.0).abs() < 1e-9, "{z}");
+        assert!(z > 0.0 && z < 13.0, "{z}");
         for (x, y) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
             let (u, v) = view(&c, [x, y, z]);
             assert!(u.is_finite() && v.is_finite() && u.abs() < 10.0 && v.abs() < 10.0, "{u} {v}");
         }
+    }
+
+    #[test]
+    fn a_base_away_from_the_eye_stays_where_the_zero_is() {
+        use argos_core::graph::Camera3d;
+        // XYY walls, the Z axis from 5 to 10: the zero lies at -3 in the cube, on the far side of an eye at 3
+        let mut c = Space3dCoords { xyy: true, ..Default::default() };
+        c.scales[2] = Space3dScale { from: Some(5.0), to: Some(10.0), step: None };
+        c.camera = Some(Camera3d { rotation_deg: [67.5, 21.3, 138.7], distance: Some(3.0), lengths: [1.0; 3] });
+        let axis = plain_axis();
+        let b = DataBox { axes: [0, 1, 2].map(|i| resolve_box_axis(&axis, (0.0, 1.0), &c, i, true)) };
+        assert!((b.zero(&c) + 3.0).abs() < 1e-9, "{}", b.zero(&c));
     }
 
     #[test]

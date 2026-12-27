@@ -4404,7 +4404,8 @@ Eight rows in a Text column as the factor, one kind of difference per run. Raw: 
 
 - Argos follows this in the two-way, three-way and repeated measures ANOVA and the cross tabulation
   (`indexed::factor_text`, `factor_index`). The one-way ANOVA and the rank tests (Kruskal-Wallis, median, Friedman)
-  match names the same way with indexed data: `factor_index` for the levels, so `ctrl` and `Ctrl` are one level.
+  match names the same way with indexed data: `FactorLevels` (a hash lookup of the lower-case name) for the levels, so
+  `ctrl` and `Ctrl` are one level. The two-sample tests, Mann-Whitney and the two-sample Kolmogorov-Smirnov test, do the same.
   Their input with one column per group has no names to match. The Friedman subjects are trimmed, as the repeated
   measures ANOVA reads them, so `S1` and `S1 ` are one subject. Discrete Frequency and the plots keep their own trimmed names.
 - Subjects of the repeated measures ANOVA: how Origin matches them is not measured; Argos trims them and keeps case.

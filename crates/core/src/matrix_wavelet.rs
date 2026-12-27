@@ -26,9 +26,12 @@ impl Project {
         let name = self.matrix_book(book).map(|b| b.name.clone()).unwrap_or_default();
         let d = dwt2(src.values(), rows, cols, wavelet).map_err(|e| invalid(e.to_string()))?;
         let (hr, hc) = (d.half_rows(), d.half_cols());
+        // Each quarter covers the same X and Y range as the input (as Special Filter keeps it); Origin's
+        // 2D window is not known to do otherwise.
         let quarter = |name: &str, data: &[f64]| {
             let mut s = MatrixSheet::new(name, 0, hr, hc);
             s.values_mut().copy_from_slice(data);
+            (s.x_from, s.x_to, s.y_from, s.y_to) = (src.x_from, src.x_to, src.y_from, src.y_to);
             s
         };
         let sheets = vec![
@@ -66,6 +69,8 @@ impl Project {
         let out = idwt2(&d, wavelet).map_err(|e| invalid(e.to_string()))?;
         let mut s = MatrixSheet::new("Reconstructed", 0, 2 * hr, 2 * hc);
         s.values_mut().copy_from_slice(&out);
+        // The range of the quarters (all four share it), so the reconstruction covers the input's range.
+        (s.x_from, s.x_to, s.y_from, s.y_to) = (ca.x_from, ca.x_to, ca.y_from, ca.y_to);
         Ok(self.adopt_matrix_book("2D reconstruction", vec![s]))
     }
 }
@@ -122,6 +127,24 @@ mod tests {
         v[7] = f64::NAN;
         let holes = book(&mut p, &v, 4, 6);
         assert!(p.matrix_dwt2(holes, 0, Wavelet::Haar).is_err());
+    }
+
+    #[test]
+    fn the_x_and_y_range_goes_to_the_quarters_and_back() {
+        // A 4 x 6 matrix over X 10..24 and Y 100..150: each quarter covers the same range, and the
+        // reconstruction gets it back.
+        let mut p = Project::new();
+        let mut s = MatrixSheet::new("M", 0, 4, 6);
+        s.values_mut().copy_from_slice(&sample());
+        (s.x_from, s.x_to, s.y_from, s.y_to) = (10.0, 24.0, 100.0, 150.0);
+        let b = p.adopt_matrix_book("test", vec![s]);
+        let d = p.matrix_dwt2(b, 0, Wavelet::Db(2)).unwrap();
+        for q in &p.matrix_book(d).unwrap().sheets {
+            assert_eq!((q.x_from, q.x_to, q.y_from, q.y_to), (10.0, 24.0, 100.0, 150.0), "{}", q.name);
+        }
+        let r = p.matrix_idwt2(d, Wavelet::Db(2)).unwrap();
+        let back = &p.matrix_book(r).unwrap().sheets[0];
+        assert_eq!((back.x_from, back.x_to, back.y_from, back.y_to), (10.0, 24.0, 100.0, 150.0));
     }
 
     #[test]

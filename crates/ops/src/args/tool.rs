@@ -482,7 +482,8 @@ pub struct WaveletMultiScale {
     pub wavelet: String,
     #[arg(long, value_enum, default_value_t = WaveletExtArg::Periodic)]
     pub ext: WaveletExtArg,
-    /// Number of levels, 1 or more (the Origin limit of the signal applies).
+    /// Number of levels, 1 or more. A level above the limit of the signal is refused with the limit: periodic, how
+    /// often its length halves evenly; zero-padded, until one point is left. Missing values count as 0.
     #[arg(long, default_value_t = 1)]
     pub level: usize,
 }

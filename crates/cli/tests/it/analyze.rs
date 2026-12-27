@@ -3962,6 +3962,22 @@ fn wavelet_mdwt_writes_the_levels_coarsest_first() {
     assert!((rows[3][0] - 27.0).abs() < 1e-12, "{rows:?}");
 }
 
+/// T803: Multi-Scale DWT refuses a level above the limit of the signal before computing, and names the limit.
+#[test]
+fn wavelet_mdwt_refuses_a_level_above_the_limit_of_the_signal() {
+    // 16 points: periodic, the length halves evenly 4 times; zero-padded, until one point is left, also 4.
+    let dir = scratch("mdwt-limit");
+    let data = wavelet_file(&dir);
+    for ext in ["periodic", "pad0"] {
+        let (ok, _, stderr) =
+            argos(&["analyze", "wavelet-mdwt", data.to_str().unwrap(), "--y", "ramp", "--level", "5", "--ext", ext]);
+        assert!(!ok, "{ext}: a level of 5 is refused");
+        assert!(stderr.contains("level 5 is too high: 16 points allow 4 levels"), "{ext}: {stderr}");
+    }
+    let (ok, _, stderr) = argos(&["analyze", "wavelet-mdwt", data.to_str().unwrap(), "--y", "ramp", "--level", "40"]);
+    assert!(!ok && stderr.contains("allow 4 levels"), "{stderr}");
+}
+
 #[test]
 fn wavelet_decompose_writes_the_coefficients_and_reconstruct_gives_them_back() {
     let dir = scratch("wavelet");

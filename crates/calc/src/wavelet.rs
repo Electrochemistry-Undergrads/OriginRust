@@ -273,6 +273,8 @@ pub enum WaveletError {
     ZeroLevel,
     /// Haar with the zero-padded mode on a power-of-two length, which Origin refuses at every level.
     HaarZeroPaddedPowerOfTwo,
+    /// The four quarter matrices of a 2D reconstruction differ in size.
+    QuartersDiffer,
 }
 
 impl std::fmt::Display for WaveletError {
@@ -282,6 +284,7 @@ impl std::fmt::Display for WaveletError {
             WaveletError::OddLength(n) => write!(f, "the periodic transform needs an even length, got {n}"),
             WaveletError::MissingValue => write!(f, "the input has a missing value"),
             WaveletError::LevelTooHigh(a, m) => write!(f, "level {a} is more than the {m} this signal allows"),
+            WaveletError::QuartersDiffer => write!(f, "the four quarter matrices must have the same size"),
             WaveletError::ZeroLevel => write!(f, "the level must be at least 1"),
             WaveletError::HaarZeroPaddedPowerOfTwo => {
                 write!(f, "Origin does not run Haar with the zero-padded mode on a power-of-two length")
@@ -397,8 +400,28 @@ pub fn max_level(n: usize, ext: Extension) -> usize {
     }
 }
 
-/// `levels` levels of [`dwt`].
+/// The deepest level Multi-Scale DWT ([`decompose`]) allows for `n` points: periodic, the length must be even
+/// at every level, so how often it halves evenly (`n = 20` gives 2, `n = 32` gives 5); zero-padded, the length
+/// may be odd, so until one point is left, `ceil(log2 n)` (`n = 20` gives 5). Fewer than 2 points give none.
+pub fn decomposition_max_level(n: usize, ext: Extension) -> usize {
+    if n < 2 {
+        return 0;
+    }
+    match ext {
+        Extension::Periodic => n.trailing_zeros() as usize,
+        Extension::ZeroPadded => (usize::BITS - (n - 1).leading_zeros()) as usize,
+    }
+}
+
+/// `levels` levels of [`dwt`]. A level above [`decomposition_max_level`] is refused before anything is computed.
 pub fn decompose(x: &[f64], wavelet: Wavelet, ext: Extension, levels: usize) -> Result<Decomposition, WaveletError> {
+    if x.len() < 2 {
+        return Err(WaveletError::TooFewPoints);
+    }
+    let allowed = decomposition_max_level(x.len(), ext);
+    if levels > allowed {
+        return Err(WaveletError::LevelTooHigh(levels, allowed));
+    }
     decompose_with_padding(x, wavelet, ext, levels, x.len())
 }
 
@@ -607,6 +630,32 @@ mod tests {
         assert_eq!(Wavelet::parse("b13"), Some(Wavelet::Bior(1, 3)));
         assert_eq!(all[10].name(), "Bior1.1");
         assert_eq!(all[20].name(), "Bior3.7");
+    }
+
+    #[test]
+    fn multi_scale_levels_are_limited_as_the_lengths_allow() {
+        // Periodic: the length must be even at every level, so how often it halves evenly.
+        assert_eq!(decomposition_max_level(20, Extension::Periodic), 2);
+        assert_eq!(decomposition_max_level(32, Extension::Periodic), 5);
+        assert_eq!(decomposition_max_level(24, Extension::Periodic), 3);
+        // Zero-padded: until one point is left, ceil(log2 n).
+        assert_eq!(decomposition_max_level(20, Extension::ZeroPadded), 5);
+        assert_eq!(decomposition_max_level(32, Extension::ZeroPadded), 5);
+        assert_eq!(decomposition_max_level(33, Extension::ZeroPadded), 6);
+        assert_eq!(decomposition_max_level(1, Extension::ZeroPadded), 0);
+        // The refusal comes before anything is computed, and says the limit.
+        let x: Vec<f64> = (0..20).map(|i| (i as f64 * 0.3).sin()).collect();
+        assert_eq!(decompose(&x, Wavelet::Haar, Extension::Periodic, 3), Err(WaveletError::LevelTooHigh(3, 2)));
+        assert!(decompose(&x, Wavelet::Haar, Extension::Periodic, 2).is_ok());
+        assert_eq!(decompose(&x, Wavelet::Haar, Extension::ZeroPadded, 6), Err(WaveletError::LevelTooHigh(6, 5)));
+        // Every level the limit allows gives the levels down to the last one, zero-padded on odd lengths.
+        for level in 1..=5 {
+            let d = decompose(&x, Wavelet::Db(2), Extension::ZeroPadded, level).unwrap();
+            assert_eq!(d.details.len(), level, "level {level}");
+        }
+        let y: Vec<f64> = (0..32).map(|i| (i as f64 * 0.3).cos()).collect();
+        assert_eq!(decompose(&y, Wavelet::Haar, Extension::Periodic, 6), Err(WaveletError::LevelTooHigh(6, 5)));
+        assert_eq!(decompose(&y, Wavelet::Haar, Extension::Periodic, 5).unwrap().approx.len(), 1);
     }
 
     fn signal(n: usize) -> Vec<f64> {

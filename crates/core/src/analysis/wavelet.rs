@@ -5,6 +5,8 @@
 //! The columns go in the result sheet, as for the other signal tools.
 
 use super::*;
+use crate::cwt_outputs::CwtOutputs;
+use crate::matrix::MatrixSheet;
 use argos_calc::wavelet as wt;
 use argos_calc::{CwtWavelet, Wavelet, WaveletExtension};
 
@@ -99,6 +101,33 @@ pub struct CwtSpec {
     pub wavelet: CwtWavelet,
     /// The wave number (Morlet, 5 to 20) or the order (DGauss, 1 to 8); not used by the Mexican hat.
     pub param: f64,
+    /// Use Pseudo-Frequency (a column in the scale sheet) and Coefficient Matrix (a matrix book and its heat map),
+    /// made from the run's own rows (T803, `cwt_outputs`).
+    pub outputs: CwtOutputs,
+}
+
+/// One signal of a Continuous Wavelet run, as the run used it: its coefficients (one row per scale) and the X
+/// coordinates of its first and last value, and the X step of the sheet (`None` without one).
+pub(super) struct CwtRun {
+    /// The short name of the signal's column.
+    pub short: String,
+    pub x_from: f64,
+    pub x_to: f64,
+    pub step: Option<f64>,
+    pub coefficients: Vec<Vec<f64>>,
+}
+
+/// The scales of a run (each cut to its integer part) and the runs of its signals.
+pub(super) struct CwtRuns {
+    pub scales: Vec<f64>,
+    pub runs: Vec<CwtRun>,
+}
+
+/// What Continuous Wavelet makes beside its coefficient sheet (`cwt_outputs`): the Pseudo-Frequency values per
+/// scale, and the coefficient matrix with one sheet per signal.
+pub(super) struct CwtExtras {
+    pub pseudo: Option<Vec<f64>>,
+    pub matrix: Option<Vec<MatrixSheet>>,
 }
 
 fn error(name: &str, e: wt::WaveletError) -> AnalysisError {
@@ -182,8 +211,17 @@ pub(super) fn run_multiscale(
     out: &mut Vec<SheetColumn>,
 ) -> Result<(), AnalysisError> {
     for inp in inputs {
-        // As in Decompose (T676): a missing value is 0.
+        // As in Decompose (T676, measured): a missing value is 0; the window and the help say so.
         let y = signal_values_with(inp.ys(), &inp.short, Missing::Zero)?;
+        let allowed = wt::decomposition_max_level(y.len(), spec.extension);
+        if spec.level > allowed {
+            return Err(AnalysisError::BadOption(format!(
+                "level {} is too high: {} points allow {allowed} level{}",
+                spec.level,
+                y.len(),
+                if allowed == 1 { "" } else { "s" }
+            )));
+        }
         let d = wt::decompose(&y, spec.wavelet, spec.extension, spec.level).map_err(|e| error(&inp.short, e))?;
         let w = spec.wavelet.name();
         let last = spec.level;
@@ -308,20 +346,91 @@ pub(super) fn run_cwt(
     scales: &[f64],
     scales_short: &str,
     out: &mut Vec<SheetColumn>,
-) -> Result<(), AnalysisError> {
+) -> Result<CwtRuns, AnalysisError> {
     let scales = {
         let end = scales.iter().rposition(|x| !x.is_nan()).map_or(0, |i| i + 1);
         signal_values(&scales[..end], scales_short)?
     };
+    let mut runs = Vec::with_capacity(inputs.len());
     for inp in inputs {
         let y = inp.signal()?;
         let coefficients = argos_calc::cwt::cwt(&y, &scales, spec.wavelet, spec.param)
             .map_err(|e| AnalysisError::BadOption(format!("column {}: {e}", inp.short)))?;
-        for c in coefficients {
-            out.push(y_column(String::new(), format!("cwt of {}, {scales_short}", inp.short), c));
+        for c in &coefficients {
+            out.push(y_column(String::new(), format!("cwt of {}, {scales_short}", inp.short), c.clone()));
         }
+        // The rows the run used: `first` and the values as far as the last one (trailing blanks left out).
+        let used = &inp.xs()[..y.len()];
+        let x_from = used.first().copied().unwrap_or(f64::NAN);
+        let x_to = used.last().copied().unwrap_or(f64::NAN);
+        runs.push(CwtRun { short: inp.short.clone(), x_from, x_to, step: x_step(used), coefficients });
     }
-    Ok(())
+    Ok(CwtRuns { scales, runs })
+}
+
+/// The mean X step of the finite values of `x` (its first and last finite values), `None` without a step.
+fn x_step(x: &[f64]) -> Option<f64> {
+    let a = x.iter().position(|v| v.is_finite())?;
+    let b = x.iter().rposition(|v| v.is_finite())?;
+    let step = (x[b] - x[a]) / (b.checked_sub(a).filter(|n| *n > 0)? as f64);
+    (step.is_finite() && step != 0.0).then(|| step.abs())
+}
+
+/// The Pseudo-Frequency values (`Fa = Fc / (floor(s) * Delta)`) and the coefficient matrix of a run. The pseudo-
+/// frequency column is one column for all signals, so they must share their X step. The matrix has the scales
+/// as rows, evenly spaced: its Y coordinates are the scales themselves when they are evenly spaced, otherwise the
+/// row numbers (1 to the number of scales); its X coordinates are the X values of each signal's rows.
+pub(super) fn cwt_extras(spec: &CwtSpec, runs: &CwtRuns) -> Result<CwtExtras, AnalysisError> {
+    let out = spec.outputs;
+    let pseudo = if out.pseudo_frequency {
+        let mut dt: Option<f64> = None;
+        for run in &runs.runs {
+            let step = run.step.ok_or_else(|| {
+                AnalysisError::BadOption("the X values have no step, so there is no sample period".into())
+            })?;
+            match dt {
+                None => dt = Some(step),
+                Some(first) if (first - step).abs() > 1e-9 * first.abs() => {
+                    return Err(AnalysisError::BadOption(format!(
+                        "the signals have different X steps ({first} and {step}): one Pseudo-Frequency column needs one step, \
+                         so run Continuous Wavelet on signals with the same step"
+                    )));
+                }
+                Some(_) => {}
+            }
+        }
+        let dt = dt.unwrap_or(1.0);
+        Some(
+            argos_calc::cwt::pseudo_frequency(spec.wavelet, spec.param, &runs.scales, dt)
+                .map_err(|e| AnalysisError::BadOption(e.to_string()))?,
+        )
+    } else {
+        None
+    };
+    let matrix = if out.coefficient_matrix {
+        let rows = runs.scales.len();
+        let floors: Vec<f64> = runs.scales.iter().map(|a| a.floor()).collect();
+        let steps: Vec<f64> = floors.windows(2).map(|w| w[1] - w[0]).collect();
+        let even = steps.iter().all(|d| (d - steps[0]).abs() <= 1e-9 * steps[0].abs().max(1.0));
+        let (y_from, y_to) = if even && rows > 1 { (floors[0], floors[rows - 1]) } else { (1.0, rows as f64) };
+        let mut sheets = Vec::with_capacity(runs.runs.len());
+        for run in &runs.runs {
+            let cols = run.coefficients.first().map_or(0, Vec::len);
+            let mut sheet = MatrixSheet::new(run.short.clone(), 0, rows, cols);
+            for (r, row) in run.coefficients.iter().enumerate() {
+                sheet.values_mut()[r * cols..(r + 1) * cols].copy_from_slice(row);
+            }
+            sheet.x_from = run.x_from;
+            sheet.x_to = run.x_to;
+            sheet.y_from = y_from;
+            sheet.y_to = y_to;
+            sheets.push(sheet);
+        }
+        Some(sheets)
+    } else {
+        None
+    };
+    Ok(CwtExtras { pseudo, matrix })
 }
 
 #[cfg(test)]
@@ -491,7 +600,7 @@ mod tests {
         let (mut p, book, y) = project(40);
         let sc = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0, 2.0, 4.0])).unwrap();
         p.column_mut(sc).unwrap().short_name = "S".into();
-        let spec = CwtSpec { scales: sc, wavelet: CwtWavelet::MexHat, param: 5.0 };
+        let spec = CwtSpec { scales: sc, wavelet: CwtWavelet::MexHat, param: 5.0, outputs: Default::default() };
         let r = p.analyze(&request(&[y], Tool::ContinuousWavelet(spec))).unwrap();
         let rs = &p.workbook(book).unwrap().sheets[r.new_sheet.unwrap()];
         assert_eq!(rs.name, "CWTResults1");
@@ -508,11 +617,122 @@ mod tests {
     fn continuous_wavelet_refuses_a_scale_below_one_and_a_bad_wave_number() {
         let (mut p, book, y) = project(40);
         let sc = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![0.5, 2.0])).unwrap();
-        let spec = CwtSpec { scales: sc, wavelet: CwtWavelet::Morlet, param: 5.0 };
+        let spec = CwtSpec { scales: sc, wavelet: CwtWavelet::Morlet, param: 5.0, outputs: Default::default() };
         let e = p.analyze(&request(&[y], Tool::ContinuousWavelet(spec))).unwrap_err();
         assert!(e.to_string().contains("at least 1"), "{e}");
         let sc = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![2.0])).unwrap();
-        let spec = CwtSpec { scales: sc, wavelet: CwtWavelet::Morlet, param: 3.0 };
+        let spec = CwtSpec { scales: sc, wavelet: CwtWavelet::Morlet, param: 3.0, outputs: Default::default() };
         assert!(p.analyze(&request(&[y], Tool::ContinuousWavelet(spec))).is_err());
+    }
+
+    /// A sheet with X1 (step 0.5), Y1, scales (blank below them), `n` rows; `x0` is the first X value. Returns
+    /// the project, the book, the signal and the scale column.
+    fn cwt_sheet(n: usize, x0: f64, scales: &[f64]) -> (Project, WindowId, ColumnId, ColumnId) {
+        let mut p = Project::new();
+        let book = p.add_workbook("cwt");
+        let x: Vec<f64> = (0..n).map(|i| x0 + 0.5 * i as f64).collect();
+        let y: Vec<f64> = (0..n).map(|i| (i as f64 * 0.4).sin() + 0.1 * i as f64).collect();
+        let mut sc = scales.to_vec();
+        sc.resize(n, f64::NAN);
+        p.add_column(book, 0, Designation::X, ColumnData::numeric(x)).unwrap();
+        let y1 = p.add_column(book, 0, Designation::Y, ColumnData::numeric(y)).unwrap();
+        let s = p.add_column(book, 0, Designation::Y, ColumnData::numeric(sc)).unwrap();
+        (p, book, y1, s)
+    }
+
+    fn cwt_spec(scales: ColumnId, wavelet: CwtWavelet, param: f64, pseudo: bool, matrix: bool) -> CwtSpec {
+        CwtSpec { scales, wavelet, param, outputs: CwtOutputs { pseudo_frequency: pseudo, coefficient_matrix: matrix } }
+    }
+
+    fn pseudo_column(p: &Project, book: WindowId, sheet: usize) -> Vec<f64> {
+        let b = p.workbook(book).unwrap();
+        let c = b.sheets[sheet].columns.iter().find(|c| c.long_name == "Pseudo-Frequency").expect("the column");
+        c.numeric().unwrap().to_vec()
+    }
+
+    #[test]
+    fn pseudo_frequency_and_the_matrix_rows_are_placed_as_origin_places_them() {
+        // Uneven scales 1, 2, 4, 8, 16 at X step 0.5. Fc = 0.8125 for Morlet 5 (PyWavelets' 'morl'): Fa = Fc / (s 0.5).
+        let (mut p, book, y, s) = cwt_sheet(40, 0.0, &[1.0, 2.0, 4.0, 8.0, 16.0]);
+        let spec = cwt_spec(s, CwtWavelet::Morlet, 5.0, true, true);
+        let r = p.analyze(&request(&[y], Tool::ContinuousWavelet(spec))).unwrap();
+        let v = pseudo_column(&p, book, 0);
+        assert_eq!(v.len(), 40);
+        for (got, want) in v.iter().zip([1.625, 0.8125, 0.40625, 0.203125, 0.1015625]) {
+            assert!((got - want).abs() < 1e-12, "{got} vs {want}");
+        }
+        assert!(v[5..].iter().all(|x| x.is_nan()));
+        // Uneven scales: the rows are evenly spaced at their numbers 1 to 5, so the middle one is row 3.
+        let m = &p.matrix_books().next().unwrap().sheets[0];
+        assert_eq!((m.rows, m.cols), (5, 40));
+        assert_eq!((m.y_from, m.y_to), (1.0, 5.0));
+        assert_eq!((m.x_from, m.x_to), (0.0, 19.5));
+        // The row of scale 4 (row 3 of 5) holds the coefficients of the results sheet's third column.
+        let rs = &p.workbook(book).unwrap().sheets[r.new_sheet.unwrap()];
+        let want = rs.columns[2].numeric().unwrap();
+        for (c, w) in want.iter().enumerate() {
+            assert!((m.value(2, c) - w).abs() < 1e-12, "column {c}");
+        }
+    }
+
+    #[test]
+    fn even_scales_put_their_values_on_the_rows_and_other_wavelets_get_their_pywt_centre() {
+        // DGauss order 3 (PyWavelets 'gaus3', 0.4) at X from 100 with step 0.5: Fa = 0.4 / (s 0.5).
+        let (mut p, book, y, s) = cwt_sheet(40, 100.0, &[2.0, 4.0, 6.0]);
+        let spec = cwt_spec(s, CwtWavelet::DGauss, 3.0, true, true);
+        p.analyze(&request(&[y], Tool::ContinuousWavelet(spec))).unwrap();
+        let v = pseudo_column(&p, book, 0);
+        for (got, want) in v.iter().zip([0.4, 0.2, 0.4 / 3.0]) {
+            assert!((got - want).abs() < 1e-12, "{got} vs {want}");
+        }
+        let m = &p.matrix_books().next().unwrap().sheets[0];
+        assert_eq!((m.y_from, m.y_to), (2.0, 6.0));
+        assert_eq!((m.rows, m.x_from), (3, 100.0));
+        // Evenly spaced rows: the middle row is at 4, the scale of the middle row.
+        assert_eq!(m.y_from + (m.y_to - m.y_from) * 0.5, 4.0);
+    }
+
+    #[test]
+    fn the_matrix_follows_the_rows_of_the_run_trailing_blanks_and_masked_cells() {
+        let (mut p, book, y, s) = cwt_sheet(40, 0.0, &[1.0, 2.0]);
+        // The last row is masked: the analysis reads it as missing, so the matrix stops one row earlier.
+        p.column_mut(y).unwrap().mask.insert(39);
+        let spec = cwt_spec(s, CwtWavelet::Morlet, 5.0, false, true);
+        let rows5 = Request { columns: vec![y], rows: RowRange::Rows(5, 20), tool: Tool::ContinuousWavelet(spec) };
+        let r = p.analyze(&rows5).unwrap();
+        let m = &p.matrix_books().next().unwrap().sheets[0];
+        assert_eq!((m.rows, m.cols), (2, 16), "rows 5 to 20");
+        assert_eq!((m.x_from, m.x_to), (2.0, 9.5));
+        let rs = &p.workbook(book).unwrap().sheets[r.new_sheet.unwrap()];
+        for row in 0..2 {
+            let want = rs.columns[row].numeric().unwrap();
+            assert_eq!(want.len(), 16);
+            for (c, w) in want.iter().enumerate() {
+                assert!((m.value(row, c) - w).abs() < 1e-12);
+            }
+        }
+        // All rows: the masked last row is a trailing blank, so 39 columns.
+        let all = Request { columns: vec![y], rows: RowRange::All, tool: Tool::ContinuousWavelet(spec) };
+        p.analyze(&all).unwrap();
+        let widest = p.matrix_books().nth(1).unwrap().sheets[0].cols;
+        assert_eq!(widest, 39);
+    }
+
+    #[test]
+    fn each_signal_keeps_its_own_x_and_one_pseudo_column_needs_one_step() {
+        // X1 Y1 X2 Y2 S: Y2 has its own X2 at step 0.001, so its matrix range is X2's.
+        let (mut p, book, y1, s) = cwt_sheet(40, 0.0, &[1.0, 2.0]);
+        let x2: Vec<f64> = (0..40).map(|i| 0.001 * i as f64).collect();
+        let y2d: Vec<f64> = (0..40).map(|i| (i as f64 * 0.3).cos()).collect();
+        p.add_column(book, 0, Designation::X, ColumnData::numeric(x2)).unwrap();
+        let y2 = p.add_column(book, 0, Designation::Y, ColumnData::numeric(y2d)).unwrap();
+        let matrix_only = cwt_spec(s, CwtWavelet::Morlet, 5.0, false, true);
+        p.analyze(&request(&[y2], Tool::ContinuousWavelet(matrix_only))).unwrap();
+        let m = &p.matrix_books().next().unwrap().sheets[0];
+        assert_eq!((m.x_from, m.x_to), (0.0, 0.039), "its own X2, not X1");
+        // A pseudo-frequency column for both signals is refused: their steps differ (0.5 and 0.001).
+        let both = cwt_spec(s, CwtWavelet::Morlet, 5.0, true, false);
+        let e = p.analyze(&request(&[y1, y2], Tool::ContinuousWavelet(both))).unwrap_err();
+        assert!(e.to_string().contains("different X steps"), "{e}");
     }
 }

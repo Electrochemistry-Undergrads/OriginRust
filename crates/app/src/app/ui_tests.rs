@@ -2366,6 +2366,30 @@ fn continuous_wavelet_pseudo_frequency_and_coefficient_matrix_write_their_output
 }
 
 #[test]
+fn continuous_wavelet_apply_then_ok_makes_one_pseudo_column_one_matrix_and_one_graph() {
+    // T803: Apply runs the outputs once; OK after it with the same options adds nothing more.
+    let mut h = start(vec![data_file("wavelet-cwt-outputs")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    menu_path(&mut h, &["Analysis", "Signal Processing", "Wavelet", "Continuous Wavelet..."]);
+    click(&mut h, "Use Pseudo-Frequency");
+    click(&mut h, "Coefficient Matrix");
+    click(&mut h, "Apply");
+    assert!(h.state().analysis.is_some(), "Apply keeps the window open");
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "OK closes it");
+    let p = project(&h);
+    let pseudo = p
+        .workbooks()
+        .flat_map(|b| b.sheets.iter())
+        .flat_map(|s| s.columns.iter())
+        .filter(|c| c.long_name == "Pseudo-Frequency")
+        .count();
+    assert_eq!(pseudo, 1, "one pseudo-frequency column");
+    assert_eq!(p.matrix_books().count(), 1, "one matrix book");
+    assert_eq!(h.state().doc.undo_label(), Some("Continuous wavelet transform"));
+}
+
+#[test]
 fn fft_filters_open_from_signal_processing_and_add_a_column_per_input() {
     let mut h = start(vec![data_file("fftfilter")]);
     show_window(&mut h, "Book1 - sample.csv");

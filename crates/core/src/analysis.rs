@@ -3492,6 +3492,8 @@ impl Project {
         let mut summary_graphs: Vec<summary::SummaryGraph> = Vec::new();
         // The result graphs of an FFT or IFFT.
         let mut fft_graphs: Vec<fft::FftGraph> = Vec::new();
+        // Continuous Wavelet's scales and the rows of each signal it used (T803: its pseudo-frequency and matrix).
+        let mut cwt_runs: Option<wavelet::CwtRuns> = None;
 
         match &request.tool {
             Tool::TwoWayAnova(spec) => {
@@ -4520,7 +4522,7 @@ impl Project {
                 let (_, _, scol) = self.locate(spec.scales).ok_or(AnalysisError::NoSuchColumn(spec.scales))?;
                 let sshort = scol.short_name.clone();
                 let scales = scol.numeric().ok_or_else(|| AnalysisError::NotNumeric(sshort.clone()))?;
-                wavelet::run_cwt(spec, &inputs, scales, &sshort, &mut on_sheet)?
+                cwt_runs = Some(wavelet::run_cwt(spec, &inputs, scales, &sshort, &mut on_sheet)?);
             }
             Tool::TraceInterp(spec) => {
                 xyz_trace::check_points(spec.points)?;
@@ -5164,6 +5166,11 @@ impl Project {
             ws.columns.insert(at, column);
             new_columns.push(id);
         }
+        // T803: Continuous Wavelet's pseudo-frequency and coefficient matrix are worked out before anything is written.
+        let cwt_extra = match (&request.tool, cwt_runs.as_ref()) {
+            (Tool::ContinuousWavelet(spec), Some(runs)) if spec.outputs.any() => Some(wavelet::cwt_extras(spec, runs)?),
+            _ => None,
+        };
         let mut new_sheet = None;
         let mut new_graph = None;
         let mut sheet_name = String::new();
@@ -5223,6 +5230,18 @@ impl Project {
                 more_sheet_indices.push(b.sheets.len() - 1);
             }
         }
+        let mut cwt_heat = None;
+        if let (Tool::ContinuousWavelet(spec), Some(extra)) = (&request.tool, cwt_extra) {
+            if let Some(values) = extra.pseudo {
+                self.add_pseudo_frequency(spec.scales, values)?;
+            }
+            if let Some(sheets) = extra.matrix {
+                let names: Vec<&str> = sheets.iter().map(|s| s.name.as_str()).collect();
+                let label = format!("CWT coefficients of {}", names.join(", "));
+                let book = self.adopt_matrix_book(&label, sheets);
+                cwt_heat = Some(self.coefficient_heat_map(book)?);
+            }
+        }
         if !graph_plots.is_empty() {
             new_graph = Some(self.histogram_graph(&sheet_column_ids, &graph_plots));
         }
@@ -5241,6 +5260,9 @@ impl Project {
             } else {
                 more_graphs.push(id);
             }
+        }
+        if new_graph.is_none() {
+            new_graph = cwt_heat;
         }
         let columns = if count == 1 { "1 column".to_string() } else { format!("{count} columns") };
         // Name the added columns, so that the result can be found without opening the sheet.

@@ -2432,42 +2432,59 @@ image plot and the coefficient matrix of `cwt` (19.9: built in the window, not c
 coverage gaps of 19.4 (additional denoise lengths, wavelets, boundaries and depth limits) and additional Zero-padded Smooth
 wavelets and lengths beyond the six DB2 fixtures in 19.5.
 
-### 19.9 Added in T803 (2026-12-26): pseudo-frequency, Multi-Scale DWT, 2D transforms
+### 19.9 Added in T803 (2026-12-26): pseudo-frequency, CWT outputs, Multi-Scale DWT, 2D transforms
 
 Built from OriginLab's published pages (not measured in Origin; the checks are named in each item).
 
-- **Pseudo-frequency** (`argos_calc::cwt::pseudo_frequency`; OriginLab's CWT algorithm page: `Fa = Fc / (s Delta)`). `Fc` is
-  `centre_frequency`: the sampled wavelet at unit spacing over its support (16 points for Morlet and Mexican hat, 10 for DGauss),
-  and the DFT bin of largest magnitude (a tie goes to the higher bin). This reproduces the `fc=0.8125` printed on the page for the
-  Morlet wave number 5 (test `morlet_centre_frequency_is_the_0_8125_printed_on_the_page`). The page's words "maximizing the FFT
-  of the wavelet modulus" do not give that number (the modulus peaks at bin 1, 1/16), so the rule is the one that reproduces the
-  page. Other wavelets and wave numbers follow the same rule and are not checked. `Delta` is the X step, `s` the scale cut to its
-  integer part. In the Continuous Wavelet window, "Use Pseudo-Frequency" adds a Pseudo-Frequency column to the end of the scale
-  column's sheet (`argos_core::cwt_outputs`; the sample period is the X step of the first signal's sheet, 1 without X).
-- **Multi-Scale DWT** (`mdwt`; Argos `Tool::WaveletMultiScale`, CLI `argos analyze wavelet-mdwt --level N`). The page says it is a
-  series of 1D decompositions (`nag_dwt`), so it is the 1D `dwt` applied to the approximation of each level (`argos_calc::wavelet::
-  decompose`). Output in a new sheet, in the order of Origin's sample report (`mdwt` help, Code Sample): the last approximation
-  `CA<L>`, then the details `CD<L>` down to `CD1`. Test: CLI `wavelet_mdwt_writes_the_levels_coarsest_first` (Haar, two levels,
-  by hand from the Haar formula); zero-padded levels against PyWavelets `wavedec(mode="zero")` in `wavelet_2d_pywt.rs`.
-  The window and menu item are built (Analysis > Signal Processing > Wavelet > Multi-Scale DWT...). MCP reaches it as `wavelet_mdwt` through the analyze bridge, as every `argos analyze` tool. Not built: the missing-value and length
-  limits of Origin's `mdwt` (not measured).
-- **2D Decompose** (`argos_calc::dwt2`, `Dwt2`; OriginLab's 2D Wavelet Decomposition page: separable 1D filtering, periodic extension
-  always). Four quarter-size matrices: `ca` (low, low), `ch` (high along the row index, low along the column index: horizontal
-  details, PyWavelets' `cH`), `cv` (vertical details, `cV`), `cd` (diagonal, `cD`). Both sides must be even. Checked: Haar agrees
-  with `pywt.dwt2(mode="periodization")` exactly (orientation and sign); Haar 2 x 2 block by hand; DB2 and Bior2.2 against a numpy
-  implementation of the rule (the filters of PyWavelets with the index `2k+1-j` of 19.2, which differs from PyWavelets' own
-  periodization of even-length filters by one sample, so `pywt.dwt2` does not agree there).
-- **2D Reconstruction** (`argos_calc::idwt2`): the inverse of `dwt2`; the round trip returns the matrix for all 21 wavelets.
-- **2D Decompose and 2D Reconstruction** are items of a matrix window's Analysis > Signal Processing > Wavelet menu ("2D Decompose..."
-  and "2D Reconstruction..."; `Form::Wavelet2d`). OK makes a new matrix book (sheets `ca`, `ch`, `cv`, `cd`, or `Reconstructed`),
-  which becomes the active window, and is one undo step. Reconstruction takes the book's four sheets. Wavelet Type is the only
-  setting; the extension is periodic, as Origin's 2D window has no choice. Command line: `argos matrix wavelet2d FILE decompose|reconstruct
-  [--wavelet W] [--matrix BOOK]`. Not built: an MCP route (no neighbouring matrix tool has one). The diagram's labels of ch and cv
-  were not compared with Origin's diagram.
-- **Coefficient Matrix** (Continuous Wavelet window; `argos_core::cwt_outputs`): one matrix book with a sheet per signal, rows = scales
-  (or pseudo-frequencies, when the column is used), columns = samples, and a heat map of it, made in the same undo step as the
-  coefficients. A missing value in a signal is refused. Not built: a contour plot (the heat map is the image plot), and a command-line
-  or script route for either output (`argos analyze continuous-wavelet` has no option for them).
+- **Pseudo-frequency** (`argos_calc::cwt::centre_frequency`, `pseudo_frequency`; OriginLab's CWT algorithm page: `Fa = Fc / (s Delta)`,
+  and its picture prints `fc=0.8125` for Morlet wave number 5 on -8 to 8). `Fc` is the largest DFT bin of the lower half of the
+  wavelet sampled at 1024 points over its support `[-R, R)` (R = 8 for Morlet and Mexican hat, 5 for DGauss), divided by `2R`.
+  Checked: Morlet 5 gives 0.8125; the Mexican hat 0.25 and DGauss orders 1 to 8 (0.2 0.3 0.4 0.5 0.5 0.6 0.6 0.6) equal
+  PyWavelets' `central_frequency` (`mexh`, `gaus1` to `gaus8`); Morlet wave numbers 6 to 20 lie within 1/32 of `m / (2 pi)`
+  (test `centre_frequencies_are_the_pywt_values_and_the_morlet_peaks`). Sampling at unit spacing aliased above 0.5 and is not
+  used. The page's words "maximizing the FFT of the wavelet modulus" are not followed literally (the modulus peaks at bin 1).
+  Origin's values for other wavelets were not measured.
+- **Continuous Wavelet outputs** (`argos_core::cwt_outputs`; the values are made by the run itself, `analysis/wavelet.rs`
+  `cwt_extras`, from the rows the run used). *Use Pseudo-Frequency* adds a column "Pseudo-Frequency" at the end of the scale
+  column's sheet, `Fa` per scale, missing below the last scale. The signals of one run share that column, so they must share
+  their X step; a run with two steps is refused. *Coefficient Matrix* adds a matrix book with one sheet per signal (named by its
+  column): rows are the scales, columns are the rows the run used (a masked cell or trailing blank stops the row count), X
+  coordinates are that signal's own X values, and a heat map of the book. Y coordinates: the scales themselves when they are
+  evenly spaced, otherwise the row numbers 1 to the number of scales. The tick labels that Origin takes from the scale or
+  pseudo-frequency column are not drawn (Left). Auto Apply is not offered with these outputs (each run makes new sheets, a
+  matrix and a graph); OK after Apply with the same options adds nothing. Tests: `pseudo_frequency_and_the_matrix_rows_are_placed...`,
+  `even_scales_put_their_values...`, `the_matrix_follows_the_rows_of_the_run...`, `each_signal_keeps_its_own_x...`; UI
+  `continuous_wavelet_apply_then_ok_makes_one_pseudo_column_one_matrix_and_one_graph`.
+- **Multi-Scale DWT** (`mdwt`; Argos `Tool::WaveletMultiScale`, CLI `argos analyze wavelet-mdwt --level N`, MCP `wavelet_mdwt`
+  through the analyze bridge). The page says it is a series of 1D decompositions (`nag_dwt`), so it is the 1D `dwt` applied to the
+  approximation of each level (`argos_calc::wavelet::decompose`). Output in a new sheet, in the order of Origin's sample report
+  (`mdwt` help, Code Sample): the last approximation `CA<L>`, then the details `CD<L>` down to `CD1`. Test: CLI
+  `wavelet_mdwt_writes_the_levels_coarsest_first` (Haar, two levels, by hand); zero-padded levels against PyWavelets
+  `wavedec(mode="zero")` in `wavelet_2d_pywt.rs`.
+  - **Level limit** (`decomposition_max_level`): periodic, how often the length halves evenly (20 points allow 2 levels, 32 allow 5);
+    zero-padded, until one point is left, `ceil(log2 n)` (20 points allow 5). A larger level is refused before anything is
+    computed, and the message gives the limit: "level 5 is too high: 16 points allow 4 levels". Same in the window and the CLI.
+    Tests: calc `multi_scale_levels_are_limited_as_the_lengths_allow`, CLI `wavelet_mdwt_refuses_a_level_above_the_limit_of_the_signal`.
+  - **Missing values** are 0, as in Decompose (measured in T676); the window's note and the CLI help say so.
+  - Not measured: Origin's `mdwt` limits on other lengths and its treatment of missing values.
+- **2D Decompose** (`argos_calc::wavelet2d::dwt2`; OriginLab's 2D Wavelet Decomposition page: separable 1D filtering, periodic
+  extension always). Four quarter-size matrices: `ca` (low along the row index, low along the column index), `ch` (high along the
+  row index, low along the column index; PyWavelets' `cH`), `cv` (low along rows, high along columns; `cV`), `cd` (`cD`). Both sides
+  must be even and no value missing. The direction follows OriginLab's DWT2 algorithm diagram (Algorithm_DWT2.webp, fetched and
+  read: the first stage is a pass on "rows", the second on "columns"; `ch` is low then high, `cv` high then low), and PyWavelets
+  `dwt2(mode="periodization")` for a matrix that varies down the rows only (`cH` = -1, `cV` = 0; test
+  `the_quarters_are_named_as_pywavelets_and_the_diagram_name_them`). Haar agrees with `pywt.dwt2` exactly; DB2 and Bior2.2 against a
+  numpy implementation of the rule (the filters of PyWavelets with the index `2k+1-j` of 19.2, which differs from PyWavelets' own
+  periodization of even-length filters by one sample). Each quarter covers the same X and Y range as the input (test
+  `the_x_and_y_range_goes_to_the_quarters_and_back`). Origin's behaviour for the range is not known and was not measured.
+- **2D Reconstruction** (`argos_calc::wavelet2d::idwt2`): the inverse of `dwt2`; the round trip returns the matrix for all 21
+  wavelets. The four quarters must have the same size and no missing value; otherwise it is refused (`QuartersDiffer`).
+- **Matrix window**: Analysis > Signal Processing > Wavelet > "2D Decompose..." and "2D Reconstruction..." (matrix windows only).
+  OK makes a new matrix book (`ca`, `ch`, `cv`, `cd`, or `Reconstructed`), which becomes the active window, as one undo step.
+  Reconstruction takes the book's four quarter sheets. Wavelet Type is the only setting; the extension is periodic (Origin's 2D
+  window has no choice). Command line: `argos matrix wavelet2d FILE decompose|reconstruct [--wavelet W] [--matrix BOOK]`.
+  No MCP route (no matrix tool has one). Tests: UI `two_d_decompose_and_reconstruction_open_from_the_menu...`, CLI
+  `wavelet2d_decomposes_into_four_sheets_and_reconstructs_the_matrix`, `wavelet2d_refuses_an_odd_size_and_an_unknown_wavelet`.
 
 ## 20. Deconvolution and STFT (`deconv`, `stft`; T57, 2026-11-19; measured against Origin 2016 in T292)
 

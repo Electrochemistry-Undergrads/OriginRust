@@ -4805,6 +4805,11 @@ impl AnalysisDialog {
     }
 
     /// True when FFT or IFFT makes a result graph, so that every run writes a new sheet and new graphs.
+    /// Continuous Wavelet with Use Pseudo-Frequency or Coefficient Matrix ticked (T803).
+    fn cwt_outputs_on(&self) -> bool {
+        self.kind == AnalysisKind::ContinuousWavelet && self.wavelet.cwt_outputs.any()
+    }
+
     fn makes_fft_graphs(&self) -> bool {
         match self.kind {
             AnalysisKind::Fft => !self.fft.graphs.is_empty(),
@@ -4902,10 +4907,12 @@ impl AnalysisDialog {
         let output = self.output_target()?;
         let mode = if Project::can_link(&request.tool) { self.recalc } else { RecalcMode::None };
         // A histogram makes a graph that plots the new columns, which must stay; so do the FFT graphs.
+        // Continuous Wavelet with its pseudo-frequency or matrix makes new columns, a matrix and a graph on each run.
         let previous = if matches!(
             self.kind,
             AnalysisKind::Histogram | AnalysisKind::ProbPlot | AnalysisKind::QQPlot | AnalysisKind::GraphSummary
         ) || self.makes_fft_graphs()
+            || self.cwt_outputs_on()
         {
             None
         } else {
@@ -4913,19 +4920,8 @@ impl AnalysisDialog {
         };
         let key = (request.clone(), output.clone(), mode);
         let label = request.tool.name();
-        // Continuous Wavelet's pseudo-frequency column and coefficient matrix are made in the same undo step.
-        let extra = match &request.tool {
-            Tool::ContinuousWavelet(spec) if self.wavelet.cwt_outputs.any() => {
-                Some((request.columns.clone(), spec.scales, spec.wavelet, spec.param, self.wavelet.cwt_outputs))
-            }
-            _ => None,
-        };
         let result = doc.apply_merging(label, self.undo_token, |p| {
-            let made = p.analyze_linked_into(previous.as_deref(), &request, &output, mode)?;
-            if let Some((signals, scales, wavelet, param, outputs)) = &extra {
-                p.cwt_extra_outputs(signals, *scales, *wavelet, *param, *outputs)?;
-            }
-            Ok::<_, argos_core::analysis::AnalysisError>(made)
+            p.analyze_linked_into(previous.as_deref(), &request, &output, mode)
         });
         match result {
             Ok((report, outputs)) => {
@@ -5229,7 +5225,8 @@ impl AnalysisDialog {
                     let allowed = !matches!(
                         self.kind,
                         AnalysisKind::ProbPlot | AnalysisKind::QQPlot | AnalysisKind::GraphSummary
-                    ) && !self.makes_fft_graphs();
+                    ) && !self.makes_fft_graphs()
+                        && !self.cwt_outputs_on();
                     if !allowed {
                         self.auto_apply = false;
                     }
@@ -5264,7 +5261,7 @@ impl AnalysisDialog {
         if matches!(pressed, Some(DialogButton::Ok | DialogButton::Apply)) {
             // OK right after an Auto Apply run with the same options: the results are in place.
             if pressed == Some(DialogButton::Ok)
-                && self.auto_apply
+                && (self.auto_apply || self.cwt_outputs_on())
                 && current_key.is_some()
                 && current_key == self.applied_key
                 && let Some(report) = self.applied_report.clone()

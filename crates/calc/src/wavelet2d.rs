@@ -13,9 +13,11 @@
 //! * `cv`: low along the row index, high along the column index (vertical details; PyWavelets' `cV`);
 //! * `cd`: high in both (diagonal details; PyWavelets' `cD`).
 //!
-//! The direction of each output is named by this rule and checked against PyWavelets; the picture
-//! of OriginLab's algorithm page was not compared, so Origin's own labelling of `ch` and `cv` is not
-//! measured here.
+//! The direction of each output is checked against PyWavelets (`cH` of a matrix that varies down the
+//! rows only, `cV` of one that varies along the columns only: `wavelet2d` tests). OriginLab's
+//! DWT2 algorithm diagram (Algorithm_DWT2.webp) agrees: its first stage is a low or high pass on
+//! "rows", the second on "columns", and `ch` is the low pass then the high pass (low along the column
+//! index, high along the row index), `cv` the high pass then the low pass.
 
 use crate::wavelet::{Extension, Wavelet, WaveletError, dwt, idwt};
 
@@ -100,11 +102,19 @@ pub fn dwt2(m: &[f64], rows: usize, cols: usize, wavelet: Wavelet) -> Result<Dwt
     Ok(Dwt2 { rows, cols, ca, ch, cv, cd })
 }
 
-/// The inverse of [`dwt2`]: the `rows x cols` matrix the four quarter matrices came from.
+/// The inverse of [`dwt2`]: the `rows x cols` matrix the four quarter matrices came from. The four quarters
+/// must have the same size (`half_rows x half_cols`) and no missing value.
 pub fn idwt2(d: &Dwt2, wavelet: Wavelet) -> Result<Vec<f64>, WaveletError> {
     let (half_rows, half_cols) = (d.half_rows(), d.half_cols());
-    if half_rows < 1 || half_cols < 1 || d.ca.len() != half_rows * half_cols {
+    if half_rows < 1 || half_cols < 1 {
         return Err(WaveletError::TooFewPoints);
+    }
+    let n = half_rows * half_cols;
+    if [&d.ca, &d.ch, &d.cv, &d.cd].iter().any(|q| q.len() != n) {
+        return Err(WaveletError::QuartersDiffer);
+    }
+    if [&d.ca, &d.ch, &d.cv, &d.cd].iter().any(|q| q.iter().any(|v| !v.is_finite())) {
+        return Err(WaveletError::MissingValue);
     }
     // Each row of the approximation and vertical details gives one row of the low-row matrix; the
     // high-row matrix comes from the horizontal details and diagonal details.
@@ -202,6 +212,38 @@ mod tests {
         assert!(d.ch.iter().any(|v| v.abs() > 0.5));
         assert!(d.cv.iter().all(|v| v.abs() < 1e-12));
         assert!(d.cd.iter().all(|v| v.abs() < 1e-12));
+    }
+
+    #[test]
+    fn the_quarters_are_named_as_pywavelets_and_the_diagram_name_them() {
+        // PyWavelets' dwt2 (haar, periodization) of f(i, j) = i, which varies down the rows only:
+        // PyWavelets 1.x `dwt2(m, 'haar', mode='periodization')` with m[i, j] = i: cA = 1, 1, 1, 5, 5, 5 (the
+        // block rows 0-1 and 2-3), cH = -1 everywhere, cV = cD = 0.
+        let down: Vec<f64> = (0..24).map(|k| (k / 6) as f64).collect();
+        let d = dwt2(&down, 4, 6, Wavelet::Haar).unwrap();
+        let want_ca = [1.0, 1.0, 1.0, 5.0, 5.0, 5.0];
+        assert!(d.ca.iter().zip(want_ca).all(|(v, w)| (v - w).abs() < 1e-12), "{:?}", d.ca);
+        assert!(d.ch.iter().all(|v| (v + 1.0).abs() < 1e-12), "{:?}", d.ch);
+        assert!(d.cv.iter().all(|v| v.abs() < 1e-12) && d.cd.iter().all(|v| v.abs() < 1e-12));
+        // f(i, j) = j, which varies along the columns only: cV = -1, cH = cD = 0.
+        let along: Vec<f64> = (0..24).map(|k| (k % 6) as f64).collect();
+        let d = dwt2(&along, 4, 6, Wavelet::Haar).unwrap();
+        assert!(d.cv.iter().all(|v| (v + 1.0).abs() < 1e-12), "{:?}", d.cv);
+        assert!(d.ch.iter().all(|v| v.abs() < 1e-12) && d.cd.iter().all(|v| v.abs() < 1e-12));
+    }
+
+    #[test]
+    fn reconstruction_refuses_quarters_of_other_sizes_and_missing_values() {
+        let d = dwt2(&matrix(4, 6), 4, 6, Wavelet::Haar).unwrap();
+        let mut short = d.clone();
+        short.ch.pop();
+        assert_eq!(idwt2(&short, Wavelet::Haar), Err(WaveletError::QuartersDiffer));
+        let mut short_cv = d.clone();
+        short_cv.cv.truncate(1);
+        assert_eq!(idwt2(&short_cv, Wavelet::Haar), Err(WaveletError::QuartersDiffer));
+        let mut holes = d.clone();
+        holes.cd[2] = f64::NAN;
+        assert_eq!(idwt2(&holes, Wavelet::Haar), Err(WaveletError::MissingValue));
     }
 
     #[test]

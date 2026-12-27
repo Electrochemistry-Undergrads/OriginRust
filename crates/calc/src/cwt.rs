@@ -19,12 +19,14 @@
 //!   the physicists' Hermite polynomial.
 //!
 //! The pseudo-frequency (`docs/spec/analysis-tools.md` 19.9, OriginLab's CWT algorithm page: `Fa = Fc / (s Delta)`):
-//! [`centre_frequency`] is the frequency bin of the sampled wavelet that has the largest DFT magnitude,
-//! and [`pseudo_frequency`] divides it by each scale and the sampling period. The page's Morlet example
-//! (wave number 5, support -8 to 8) gives `Fc = 0.8125`, which this rule reproduces; the other wavelets
-//! and wave numbers follow the same rule and are not checked against Origin.
+//! [`centre_frequency`] is the bin of a 1024-point DFT of the sampled wavelet (over its support, `2R` long) that
+//! has the largest magnitude in the lower half, divided by `2R`, and [`pseudo_frequency`] divides it by each
+//! scale and the sampling period. The page's Morlet example (wave number 5, support -8 to 8) gives
+//! `Fc = 0.8125`; the same rule gives the Mexican hat 0.25 and the DGauss orders 1 to 8 the values of
+//! PyWavelets' `central_frequency` (`gaus1` to `gaus8`), and Morlet wave numbers 6 to 20 lie within half a
+//! bin (1/32) of `m / (2 pi)`. Origin's own values for other wavelets were not measured.
 //!
-//! Not reproduced: the coefficient matrix and the image plot (windows, not yet built).
+//! The coefficient matrix and the image plot are made by `argos_core::cwt_outputs`, not here.
 
 use std::f64::consts::PI;
 
@@ -242,32 +244,33 @@ pub fn cwt(signal: &[f64], scales: &[f64], wavelet: CwtWavelet, param: f64) -> R
         .collect())
 }
 
-/// The centre frequency `Fc` of the wavelet in cycles per sample: the sampled wavelet at unit spacing
-/// over its support (`2R` points, `R` as in the sampled rule), and the DFT bin with the largest magnitude
-/// (a tie goes to the higher bin, so Morlet with wave number 5 gives 13/16 = 0.8125 as OriginLab's
-/// page prints). Not the magnitude of the wavelet: the modulus of Morlet peaks at bin 1.
+/// Points of the wavelet sampled for [`centre_frequency`]: the bins of its DFT are `1 / (2R)` apart.
+const CENTRE_GRID: usize = 1024;
+
+/// The centre frequency `Fc` of the wavelet in cycles per sample: the wavelet sampled at [`CENTRE_GRID`]
+/// points over its support `[-R, R)`, the bin of its DFT with the largest magnitude in the lower half
+/// (the first one if two tie), divided by the support length `2R`. Not the magnitude of the wavelet: the
+/// modulus of Morlet peaks at bin 1. Sampling at unit spacing would alias everything above 0.5.
 pub fn centre_frequency(wavelet: CwtWavelet, param: f64) -> Result<f64, CwtError> {
     let m = whole_param(wavelet, param)?;
     let norm = if wavelet == CwtWavelet::DGauss { dgauss_norm(m) } else { 1.0 };
     let r = wavelet.half_support();
-    let n = (2.0 * r) as usize;
-    let x: Vec<f64> = (0..n).map(|i| -r + i as f64).collect();
-    let y: Vec<f64> = x.iter().map(|&t| psi(wavelet, m, norm, t)).collect();
-    let mags: Vec<f64> = (0..n)
-        .map(|k| {
-            let (mut re, mut im) = (0.0, 0.0);
-            for (j, v) in y.iter().enumerate() {
-                let phase = -2.0 * PI * (k * j) as f64 / n as f64;
-                re += v * phase.cos();
-                im += v * phase.sin();
-            }
-            (re * re + im * im).sqrt()
-        })
-        .collect();
-    let top = mags.iter().copied().fold(0.0, f64::max);
-    // The highest bin within a relative 1e-9 of the top magnitude.
-    let k = (0..n).rev().find(|&k| mags[k] >= top * (1.0 - 1e-9)).unwrap_or(0);
-    Ok(k as f64 / n as f64)
+    let step = 2.0 * r / CENTRE_GRID as f64;
+    let y: Vec<f64> = (0..CENTRE_GRID).map(|i| psi(wavelet, m, norm, -r + i as f64 * step)).collect();
+    let (mut best_bin, mut best_mag) = (0usize, -1.0f64);
+    for k in 0..CENTRE_GRID / 2 {
+        let (mut re, mut im) = (0.0, 0.0);
+        for (j, v) in y.iter().enumerate() {
+            let phase = -2.0 * PI * ((k * j) % CENTRE_GRID) as f64 / CENTRE_GRID as f64;
+            re += v * phase.cos();
+            im += v * phase.sin();
+        }
+        let mag = re.hypot(im);
+        if mag > best_mag {
+            (best_bin, best_mag) = (k, mag);
+        }
+    }
+    Ok(best_bin as f64 / (2.0 * r))
 }
 
 /// The pseudo-frequency of each scale: `Fa = Fc / (a Delta)`, with `Fc` from [`centre_frequency`],
@@ -302,6 +305,26 @@ mod tests {
         // OriginLab's CWT algorithm page prints fc=0.8125 for the Morlet wave number 5 on -8 to 8.
         assert_eq!(centre_frequency(CwtWavelet::Morlet, 5.0), Ok(0.8125));
         assert_eq!(centre_frequency(CwtWavelet::Morlet, 5.9), Ok(0.8125));
+    }
+
+    #[test]
+    fn centre_frequencies_are_the_pywt_values_and_the_morlet_peaks() {
+        // PyWavelets' central_frequency: 'morl' 0.8125, 'mexh' 0.25, 'gaus1' .. 'gaus8' 0.2 0.3 0.4 0.5 0.5 0.6 0.6 0.6.
+        assert_eq!(centre_frequency(CwtWavelet::Morlet, 5.0), Ok(0.8125));
+        assert_eq!(centre_frequency(CwtWavelet::MexHat, 0.0), Ok(0.25));
+        let gaus = [0.2, 0.3, 0.4, 0.5, 0.5, 0.6, 0.6, 0.6];
+        for (m, want) in (1..=8).zip(gaus) {
+            let got = centre_frequency(CwtWavelet::DGauss, f64::from(m)).unwrap();
+            assert!((got - want).abs() < 1e-12, "gaus{m}: {got}");
+        }
+        // The DFT bins are 1/16 apart, so the peak of a Morlet with wave number m, at m / (2 pi), is within 1/32.
+        for m in 5..=20 {
+            let got = centre_frequency(CwtWavelet::Morlet, f64::from(m)).unwrap();
+            let peak = f64::from(m) / (2.0 * PI);
+            assert!((got - peak).abs() <= 1.0 / 32.0, "morlet {m}: {got} against {peak}");
+        }
+        assert_eq!(centre_frequency(CwtWavelet::Morlet, 6.0), Ok(0.9375));
+        assert_eq!(centre_frequency(CwtWavelet::Morlet, 20.0), Ok(3.1875));
     }
 
     #[test]

@@ -73,7 +73,7 @@ impl WaveletOptions {
     }
 
     pub fn cwt_tool(&self, scales: ColumnId) -> Tool {
-        Tool::ContinuousWavelet(CwtSpec { scales, wavelet: self.cwt.0, param: self.cwt.1 })
+        Tool::ContinuousWavelet(CwtSpec { scales, wavelet: self.cwt.0, param: self.cwt.1, outputs: self.cwt_outputs })
     }
 }
 
@@ -124,7 +124,9 @@ pub fn multiscale_options(ui: &mut egui::Ui, spec: &mut MultiScaleSpec) {
     });
     ui.weak(
         "Each level transforms the approximation of the level before. The sheet has the last approximation (CA) and \
-         the details from the coarsest to the finest (CD). Origin's Multiple Coeff Data option is not available.",
+         the details from the coarsest to the finest (CD). Missing values count as 0, as in Decompose. A level above \
+         the limit of the signal is refused with the limit: periodic, how often its length halves evenly; zero-padded, \
+         until one point is left. Origin's Multiple Coeff Data option is not available.",
     );
 }
 

@@ -100,7 +100,8 @@ fn search(x: &[f64], y: &[f64], half: bool, limits: [Limits; 5]) -> (f64, [f64; 
         let (low, high) = (ordered[cut], ordered[y.len() - 1 - cut]);
         let clipped: Vec<f64> = y.iter().map(|v| v.clamp(low, high)).collect();
         let edges = edges(&rows.x, &clipped, part);
-        for step in steps(&edges, half) {
+        let steps = fixed.period.map_or_else(|| steps(&edges, half), |t| vec![f64::INFINITY, t]);
+        for step in steps {
             let (mut wave, room) = through(&edges, step, span, &fixed);
             let exact = room > 0.0 && step.is_infinite();
             if !exact && !fixed.nothing() {
@@ -114,9 +115,8 @@ fn search(x: &[f64], y: &[f64], half: bool, limits: [Limits; 5]) -> (f64, [f64; 
             if best.is_none_or(|b| gain > b.0 + 1e-9 * b.0.abs()) {
                 best = Some((gain, wave));
             }
-            if exact || fixed.period.is_some() {
-                // The wave passes all edges: no other numbering is better for this split into two levels. And with a
-                // held period there is nothing to number.
+            if exact {
+                // The wave passes all edges: no other numbering is better for this split into two levels.
                 break;
             }
         }
@@ -124,6 +124,7 @@ fn search(x: &[f64], y: &[f64], half: bool, limits: [Limits; 5]) -> (f64, [f64; 
     match best.and_then(|(gain, w)| rows.levels(w).map(|l| (gain, w, l))) {
         Some((gain, w, (a, b))) => {
             // The held numbers themselves, not after a sum and a difference.
+            let (a, b) = (within(a, limits[0]), within(b, limits[1]));
             let x0 = held(limits[2]).unwrap_or_else(|| (from + w.x0).rem_euclid(w.period));
             (gain, [a, b, x0, w.duty, w.period])
         }
@@ -343,19 +344,21 @@ fn through(edges: &[Edge], step: f64, span: f64, fixed: &Fixed) -> (Wave, f64) {
         // No wave passes all: least squares, in which one bad edge counts for less.
         period = fixed.period.or_else(|| slope(&[&rises, &falls]).filter(|t| *t > 0.0)).unwrap_or(period);
     }
-    let place = |b: &Bounds| if free(period) > 0.0 { phase(b, period).0 } else { middle(b, period).1 };
-    let (mut r, f) = (place(&rises), place(&falls));
-    if let Some(x0) = fixed.x0.filter(|_| !rises.is_empty()) {
+    let place = |b: &Bounds, t: f64| if free(t) > 0.0 { phase(b, t).0 } else { middle(b, t).1 };
+    let mut r = place(&rises, period);
+    if let Some(x0) = fixed.x0 {
         // The held place is a whole number of periods before the first edge.
         let before = ((r - x0) / period).round();
         let held = |t: f64| room_at(&rises, x0, before, t).min(room_of(&falls, t));
         let t = search(&held);
-        room = held(t);
+        // Without a rising edge the place says nothing here.
+        room = if rises.is_empty() { 0.0 } else { held(t) };
         if room > 0.0 {
             period = t;
             r = x0;
         }
     }
+    let f = place(&falls, period);
     let wave = match (fixed.duty, rises.is_empty(), falls.is_empty()) {
         (Some(duty), ..) => Wave { x0: r, duty, period },
         (_, true, _) => Wave { x0: f - 0.5 * period, duty: 0.5, period },
@@ -434,42 +437,53 @@ impl Rows {
         Some((self.mean + a, self.mean + b))
     }
 
-    /// The best start for a wave with held values: its edges are where the data have them, and the period leads from the
-    /// held `x0` to one of them. A held period that is not that of the data passes some edges only, and which ones the
-    /// small steps would not find.
+    /// The best start for a wave with held values that do not pass all edges, as a period that is not quite that of the
+    /// data. Which edges it passes best the small steps would not find: places, widths and periods from the edges are
+    /// tried, and some evenly spread ones.
     fn with_fixed(&self, free: Wave, edges: &[Edge], fixed: &Fixed) -> Wave {
         let period = fixed.period.unwrap_or(free.period);
         let duty = fixed.duty.unwrap_or(free.duty);
+        // Tried: periods with a held place, places without one, and widths, half of them from the edges.
         let open = [fixed.x0.is_none(), fixed.duty.is_none(), fixed.x0.is_some() && fixed.period.is_none()];
         let open = open.into_iter().filter(|o| *o).count().max(1);
         let periods = (self.x[self.x.len() - 1] / period).max(1.0);
-        let most = (0.1 * EDGES / periods).powf(1.0 / open as f64).clamp(2.0, 100.0) as usize;
-        let few = |v: Vec<f64>| crate::start::evenly(v.len(), most).into_iter().map(|i| v[i]).collect::<Vec<f64>>();
-        let (rises, falls) = (few(places(edges, true)), few(places(edges, false)));
+        let most = (0.2 * EDGES / periods).powf(1.0 / open as f64).clamp(4.0, 200.0) as usize;
+        let few = |rising: bool| -> Vec<f64> {
+            let all = places(edges, rising);
+            crate::start::evenly(all.len(), most / 4).into_iter().map(|i| all[i]).collect()
+        };
+        let (rises, falls) = (few(true), few(false));
+        let even = |k: usize| (k as f64 + 0.5) / (most / 2) as f64;
         let mut all = vec![period];
         if let (Some(x0), None) = (fixed.x0, fixed.period) {
-            for e in &rises {
+            // An edge is a whole number of periods from the held place: by the free period, and the next one or two.
+            let from_edge = |e: f64| {
                 let k = ((e - x0) / period).round();
-                all.extend(
-                    [k - 1.0, k, k + 1.0].map(|k| (e - x0) / k).into_iter().filter(|t| *t > 0.0 && t.is_finite()),
-                );
-            }
+                [(e - x0) / k, (e - x0).abs(), 0.5 * (e - x0).abs()]
+            };
+            all.extend(rises.iter().flat_map(|e| from_edge(*e)));
+            all.extend((0..most / 2).map(|k| period * 4f64.powf(even(k) - 0.5)));
+            all.retain(|t| *t > 0.0 && t.is_finite());
         }
         let mut best = Wave { x0: fixed.x0.unwrap_or(free.x0), duty, period };
-        let mut most = self.gain(best);
+        let mut gain = self.gain(best);
         for period in all {
-            let first = match fixed.x0 {
+            let first: Vec<f64> = match fixed.x0 {
                 Some(x0) => vec![x0],
-                None => rises.iter().copied().chain(falls.iter().map(|f| f - duty * period)).collect(),
+                None => {
+                    let ends = falls.iter().map(|f| f - duty * period);
+                    rises.iter().copied().chain(ends).chain((0..most / 2).map(|k| even(k) * period)).collect()
+                }
             };
             for x0 in first {
                 let own = falls.iter().map(|f| ((f - x0) / period).rem_euclid(1.0)).filter(|d| *d > 0.0);
-                let duties = if fixed.duty.is_none() { own.chain([duty]).collect() } else { vec![duty] };
+                let duties =
+                    fixed.duty.map_or_else(|| own.chain((0..most / 2).map(even)).chain([duty]).collect(), |d| vec![d]);
                 for duty in duties {
                     let w = Wave { x0, duty, period };
-                    let gain = self.gain(w);
-                    if gain > most {
-                        (most, best) = (gain, w);
+                    let g = self.gain(w);
+                    if g > gain {
+                        (gain, best) = (g, w);
                     }
                 }
             }
@@ -482,10 +496,14 @@ impl Rows {
     fn improved(&self, start: Wave, fixed: &Fixed) -> Wave {
         let span = self.x[self.x.len() - 1];
         let row = span / self.x.len() as f64;
-        let periods = (span / start.period).round().max(1.0);
+        let mut periods = (span / start.period).round().max(1.0);
         let first = start.x0.rem_euclid(start.period);
         // Periods from the held place to the first edge.
         let before = ((first - start.x0) / start.period).round();
+        if before + periods == 0.0 {
+            // The last edge would be the held place itself, which gives no period.
+            periods += 1.0;
+        }
         let wave = |p: [f64; 3]| {
             let period = match (fixed.period, fixed.x0) {
                 (Some(period), _) => period,

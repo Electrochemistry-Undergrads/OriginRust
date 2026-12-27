@@ -12,7 +12,7 @@
 use crate::buttons::{PushButton as _, push};
 use argos_core::graph::*;
 use argos_core::vector::{VectorAngleConvention, VectorPosition, VectorSpec};
-use argos_core::violin_style::split_in_sheet;
+use argos_core::violin_style::same_sheet;
 use argos_core::{Color, Column, ColumnId, Project};
 use eframe::egui::{self, DragValue};
 
@@ -1356,10 +1356,13 @@ fn group_tab(
             q.kind = src.kind;
             q.line = LineStyle { color, ..src.line.clone() };
             q.symbol = SymbolStyle { color, ..src.symbol.clone() };
+            // The split column belongs to a sheet: a violin of another sheet keeps its own (T805).
+            let own_split = q.decor.violin.split_by;
             // The look settings of the other tabs go too; the fill under the curve keeps its own colour.
             q.decor = PlotDecor { fill_under: src.decor.fill_under.map(|_| color), ..src.decor.clone() };
-            // The split column stays in its sheet: a violin of another sheet is not split by it (T805).
-            q.decor.violin.split_by = split_in_sheet(project, q.y, src.decor.violin.split_by);
+            if !same_sheet(project, src.y, q.y) {
+                q.decor.violin.split_by = own_split;
+            }
         }
     }
     if move_by != 0 {

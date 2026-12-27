@@ -225,15 +225,18 @@ fn the_split_column_of_one_sheet_does_not_change_the_violins_of_another_sheet() 
 
 #[test]
 fn a_style_for_all_plots_and_an_added_column_keep_the_split_column_in_its_sheet() {
-    let (mut h, id, side, _) = violins_of_two_sheets("style-all");
+    let (mut h, id, side, group) = violins_of_two_sheets("style-all");
     let splits = |h: &Harness<'static, ArgosApp>| -> Vec<Option<ColumnId>> {
         project(h).graph(id).unwrap().layers[0].plots.iter().map(|p| p.decor.violin.split_by).collect()
     };
+    h.state_mut().doc.apply("Unsplit beta", |p| {
+        p.graph_mut(id).unwrap().layers[0].plots[1].decor.violin.split_by = None;
+    });
     open_distribution(&mut h, id, 0);
     click(&mut h, "Group");
     click(&mut h, "Use this style for all plots");
     click(&mut h, "OK");
-    assert_eq!(splits(&h), [Some(side), Some(side), None], "a violin of the other sheet is not split by this one");
+    assert_eq!(splits(&h), [Some(side), Some(side), Some(group)], "a violin of the other sheet keeps its own split");
 
     // Graph > Layer Contents: a column of the second sheet added beside the split violins.
     h.state_mut().active = Some(id);
@@ -244,7 +247,8 @@ fn a_style_for_all_plots_and_an_added_column_keep_the_split_column_in_its_sheet(
     click(&mut h, "E(Y)");
     click(&mut h, "=>");
     click(&mut h, "Close");
-    assert_eq!(splits(&h), [Some(side), Some(side), None, None], "the new plot has no split column of the first sheet");
+    let after = splits(&h);
+    assert_eq!(after, [Some(side), Some(side), Some(group), Some(group)], "the new plot takes that of its own sheet");
 }
 
 /// The name a column head shows, as in the grey row of the sheet ("A(Y1)", "C(L)"...).

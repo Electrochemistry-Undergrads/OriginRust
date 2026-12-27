@@ -65,11 +65,58 @@ pub(crate) fn has_plot_refs(text: &str) -> bool {
 
 /// The plot ids that a legend line refers to with `\l(n)` and `%(n)`, in order and without their options.
 pub fn legend_plot_refs(line: &str) -> Vec<&str> {
-    let id = |part| match part {
-        Part::Symbol(id, _) | Part::Name(id, _) => Some(id),
+    legend_refs(line).into_iter().map(|(id, _)| id).collect()
+}
+
+/// The plot ids of [`legend_plot_refs`], each with the options after its comma.
+pub fn legend_refs(line: &str) -> Vec<(&str, &str)> {
+    let reference = |part| match part {
+        Part::Symbol(id, options) | Part::Name(id, options) => Some((id, options)),
         Part::Text(_) | Part::Wrap(_) | Part::Line(_) => None,
     };
-    parse_line(line).into_iter().filter_map(id).collect()
+    parse_line(line).into_iter().filter_map(reference).collect()
+}
+
+/// The plots that the lines of a legend can name, as Update Legend asks for them.
+pub struct LegendPlots<'a> {
+    /// The legend's own layer.
+    owner: usize,
+    /// The ids of the plots that the legend lists by itself.
+    listed: Vec<String>,
+    /// The drawn plots of every layer with the full number of each, `2.1`.
+    plots: Vec<(String, PlotData<'a>)>,
+}
+
+impl<'a> LegendPlots<'a> {
+    /// `None` when graph `graph` or its layer `owner` does not exist.
+    pub fn new(project: &'a Project, graph: argos_core::WindowId, owner: usize) -> Option<LegendPlots<'a>> {
+        let g = project.graph(graph)?;
+        let stock = g.layers.get(owner)?.legend.stock_multi_y;
+        let mut plots = Vec::new();
+        let mut slots = Vec::new();
+        for (j, layer) in g.layers.iter().enumerate() {
+            let data = crate::data::collect(project, layer).plots;
+            let of_layer = plot_slots(layer, &data, stock);
+            plots.extend(of_layer.iter().map(|slot| format!("{}.{}", j + 1, slot + 1)).zip(data));
+            slots.push(of_layer);
+        }
+        let listed = g.legend_ids_by_slot(owner, |j| slots[j].clone());
+        Some(LegendPlots { owner, listed, plots })
+    }
+
+    /// The full number of the plot that `\l(id, options)` or `%(id, options)` stands for, whichever way `id` names it:
+    /// `1`, or `1.1` in the legend of the first layer. `None` when the plot is gone, or when `m1` names a category that
+    /// it does not have (any more).
+    pub fn full_id(&self, id: &str, options: &str) -> Option<String> {
+        let listed = resolve(&self.listed, id).map(|k| self.listed[k].clone());
+        let full = match listed {
+            Some(id) if !id.contains('.') => format!("{}.{id}", self.owner + 1),
+            Some(id) => id,
+            None => id.to_string(),
+        };
+        let (_, plot) = self.plots.iter().find(|(n, _)| *n == full)?;
+        (!lost_category(plot, options)).then_some(full)
+    }
 }
 
 /// The first line of a legend text as it is written, up to its line end or its `%(CRLF)`, `%(CR)` or
@@ -249,6 +296,12 @@ fn category_number(options: &str) -> Option<usize> {
 pub(crate) fn split_half(entry: &PlotData, options: &str) -> Option<usize> {
     entry.violin.as_ref()?.split.as_ref()?;
     category_number(options)?.checked_sub(1).filter(|half| *half < 2)
+}
+
+/// Whether the first argument is `m1` (or another number) and the plot has neither halves nor a colour list that it
+/// could stand for: a violin that is no longer split.
+pub(crate) fn lost_category(entry: &PlotData, options: &str) -> bool {
+    category_number(options).is_some() && split_half(entry, options).is_none() && entry.plot.decor.colors.is_none()
 }
 
 /// The point that a symbol or a name with the first argument `m3` stands for: the first one with colour 3 of the

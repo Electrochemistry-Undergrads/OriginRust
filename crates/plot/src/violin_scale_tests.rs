@@ -348,6 +348,21 @@ fn a_legend_text_that_names_a_whole_split_violin_shows_its_two_colours() {
 }
 
 #[test]
+fn the_lines_of_halves_name_the_plot_once_the_violin_is_no_longer_split() {
+    let (mut p, g) = split_project();
+    p.graph_mut(g).unwrap().layers[0].legend.text = Some("\\l(1,m1) %(1,m1)\n\\l(1,m2) %(1,m2)".into());
+    assert_eq!(legend_list(&p, g), level_rows(["L", "R"]));
+    // A third level in the split column, then no split column at all.
+    let by = p.graph(g).unwrap().layers[0].plots[0].decor.violin.split_by.unwrap();
+    let three = (0..40).map(|i| ["L", "R", "M"][i % 3].to_string()).collect();
+    p.column_mut(by).unwrap().data = ColumnData::text(three);
+    let names = |p: &Project| legend_list(p, g).into_iter().map(|(_, text)| text).collect::<Vec<_>>();
+    assert_eq!(names(&p), ["alpha", "alpha"], "three levels");
+    p.graph_mut(g).unwrap().layers[0].plots[0].decor.violin.split_by = None;
+    assert_eq!(names(&p), ["alpha", "alpha"], "no split column");
+}
+
+#[test]
 fn a_level_with_one_row_or_equal_values_shows_a_short_median_tick() {
     for equal in [1, 5] {
         // Rows of the level "R": one, or five equal ones; they have no density curve.

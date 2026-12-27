@@ -28,7 +28,7 @@ use argos_core::shape::{self, Shape, ShapeKind};
 use argos_core::{Document, DrawnFrom, Project, WindowId};
 use argos_plot::hit::{Hit, hit_test};
 use argos_plot::scene::{Item, ItemList, LayerScene, ObjectKind, Scene, SceneObject};
-use argos_plot::{LayerGeometry, legend_plot_refs};
+use argos_plot::{LayerGeometry, legend_refs};
 use eframe::egui::{self, Color32, Pos2, Rect, Sense, Stroke, TextureHandle, TextureOptions, Vec2, vec2};
 
 mod trend_toolbar;
@@ -2488,11 +2488,14 @@ fn centered_range(axis: &argos_plot::ticks::ResolvedAxis, u: f64) -> Option<(f64
 /// of the graph (its axes' ranges), used by the axis zoom.
 pub fn apply_op(project: &mut Project, graph: WindowId, op: GraphOp, resolved: Option<&[LayerGeometry]>) {
     if let GraphOp::UpdateLegend { layer } = op {
-        let Ok((ids, auto)) = argos_plot::legend_ids_and_text(project, graph, layer) else { return };
-        if let Some(l) = project.graph_mut(graph).and_then(|g| g.layers.get_mut(layer))
-            && let Some(text) = &l.legend.text
+        let Ok(auto) = argos_plot::legend_automatic_text(project, graph, layer) else { return };
+        let updated = argos_plot::LegendPlots::new(project, graph, layer).and_then(|plots| {
+            let text = project.graph(graph)?.layers[layer].legend.text.as_deref()?;
+            Some(update_legend_text(text, &auto, |id, options| plots.full_id(id, options)))
+        });
+        if let Some(updated) = updated
+            && let Some(l) = project.graph_mut(graph).and_then(|g| g.layers.get_mut(layer))
         {
-            let updated = update_legend_text(text, &auto, &ids);
             if updated == auto {
                 l.legend.reconstruct();
             } else {
@@ -2799,23 +2802,25 @@ pub fn apply_op(project: &mut Project, graph: WindowId, op: GraphOp, resolved: O
 
 /// Update Legend for custom legend text: keeps every line that refers to a plot that still
 /// exists (or to none), drops the lines that refer only to plots that are gone, and appends the
-/// automatic line of each plot that no kept line mentions. `auto` is the automatic text, `ids` name the plots
-/// that exist: split violins share their lines, so not every one is in `auto`.
-fn update_legend_text(custom: &str, auto: &str, ids: &[String]) -> String {
+/// automatic line of each plot that no kept line mentions. `auto` is the automatic text; `plot` gives one name for
+/// the plot of an id with its options, or `None` when it is gone (see [`argos_plot::LegendPlots::full_id`]).
+fn update_legend_text(custom: &str, auto: &str, plot: impl Fn(&str, &str) -> Option<String>) -> String {
     let mut kept: Vec<&str> = Vec::new();
-    let mut mentioned: Vec<&str> = Vec::new();
+    let mut mentioned: Vec<String> = Vec::new();
     // No text has no line to keep.
     for line in custom.split('\n').filter(|_| !custom.is_empty()) {
-        let refs = legend_plot_refs(line);
-        if !refs.is_empty() && !refs.iter().any(|r| ids.iter().any(|id| id == r)) {
+        let refs = legend_refs(line);
+        let found: Vec<String> = refs.iter().filter_map(|(id, options)| plot(id, options)).collect();
+        if !refs.is_empty() && found.is_empty() {
             continue;
         }
-        mentioned.extend(refs);
+        mentioned.extend(found);
         kept.push(line);
     }
     let mut out: Vec<&str> = kept;
     for line in auto.lines() {
-        if legend_plot_refs(line).first().is_some_and(|id| !mentioned.contains(id)) {
+        let named = legend_refs(line).first().and_then(|(id, options)| plot(id, options));
+        if named.is_some_and(|id| !mentioned.contains(&id)) {
             out.push(line);
         }
     }
@@ -2844,10 +2849,66 @@ fn set_limits(a: &mut argos_core::graph::Axis, lo: f64, hi: f64, drawn_reversed:
 
 #[cfg(test)]
 mod legend_update_tests {
-    use super::update_legend_text;
+    use super::{GraphOp, apply_op, update_legend_text};
+    use argos_core::template::Template;
+    use argos_core::{ColumnData, Designation, Project, WindowId};
 
-    fn ids(n: usize) -> Vec<String> {
-        (1..=n).map(|i| i.to_string()).collect()
+    /// The plots 1 to `n` of one layer.
+    fn plots(n: usize) -> impl Fn(&str, &str) -> Option<String> {
+        move |id, _| id.parse().is_ok_and(|i: usize| (1..=n).contains(&i)).then(|| id.to_string())
+    }
+
+    /// Update Legend on the own text `text` of the legend of layer 1; returns the text afterwards.
+    fn update(p: &mut Project, g: WindowId, text: &str) -> Option<String> {
+        p.graph_mut(g).unwrap().layers[0].legend.text = Some(text.to_string());
+        apply_op(p, g, GraphOp::UpdateLegend { layer: 0 }, None);
+        p.graph(g).unwrap().layers[0].legend.text.clone()
+    }
+
+    /// A graph of `template` with `n` columns of numbers and, for a split violin, a last column of two levels.
+    fn graph(template: Template, n: usize) -> (Project, WindowId) {
+        let mut p = Project::new();
+        let book = p.add_workbook("data");
+        let mut ys = Vec::new();
+        for k in 0..n {
+            let v = (0..12).map(|i| (i % 5 + k) as f64).collect();
+            ys.push(p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap());
+        }
+        if template == Template::SplitViolin {
+            let sides = (0..12).map(|i| if i % 2 == 0 { "L" } else { "R" }.to_string()).collect();
+            ys.push(p.add_column(book, 0, Designation::Y, ColumnData::text(sides)).unwrap());
+        }
+        let g = p.plot_columns(template, &ys).unwrap();
+        (p, g)
+    }
+
+    #[test]
+    fn lines_of_halves_go_when_the_violin_is_no_longer_split() {
+        let halves = "\\l(1,m1) low\n\\l(1,m2) high";
+        let (mut p, g) = graph(Template::SplitViolin, 1);
+        assert_eq!(update(&mut p, g, halves).as_deref(), Some(halves), "the halves are there");
+        p.graph_mut(g).unwrap().layers[0].plots[0].decor.violin.split_by = None;
+        let updated = update(&mut p, g, &format!("note\n{halves}"));
+        assert_eq!(updated.as_deref(), Some("note\n\\l(1) %(1)"));
+    }
+
+    #[test]
+    fn a_stock_multi_y_legend_keeps_the_own_line_of_a_plot_it_does_not_list() {
+        // Five columns on three axes: 1.1, 2.1, 3.1, 1.2 and 2.2, which the stock legend leaves out.
+        let (mut p, g) = graph(Template::Multi3YYy, 5);
+        let auto = argos_plot::legend_automatic_text(&p, g, 0).unwrap();
+        assert!(!auto.contains("2.2"), "{auto}");
+        let own = format!("{auto}\n\\l(2.2) Extra");
+        assert_eq!(update(&mut p, g, &own), Some(own));
+        assert_eq!(update(&mut p, g, &format!("{auto}\n\\l(2.3) gone")), None, "the automatic text again");
+    }
+
+    #[test]
+    fn an_ordinary_legend_keeps_a_line_with_the_full_number_of_a_plot() {
+        let (mut p, g) = graph(Template::Line, 2);
+        // Plot 1 is mentioned as 1.1, so its automatic line is not added a second time.
+        let updated = update(&mut p, g, "\\l(1.1) mine\n\\l(1.3) gone");
+        assert_eq!(updated.as_deref(), Some("\\l(1.1) mine\n\\l(2) %(2)"));
     }
 
     #[test]
@@ -2855,8 +2916,8 @@ mod legend_update_tests {
         // Violins 1 and 2 are one set: the automatic text names only the first of them.
         let auto = "\\l(1,m1) %(1,m1)\n\\l(1,m2) %(1,m2)";
         let custom = "\\l(1) alpha\n\\l(2) beta";
-        assert_eq!(update_legend_text(custom, auto, &ids(2)), custom);
-        assert_eq!(update_legend_text("note\n\\l(3) gone", auto, &ids(2)), format!("note\n{auto}"));
+        assert_eq!(update_legend_text(custom, auto, plots(2)), custom);
+        assert_eq!(update_legend_text("note\n\\l(3) gone", auto, plots(2)), format!("note\n{auto}"));
     }
 
     #[test]
@@ -2864,15 +2925,15 @@ mod legend_update_tests {
         let auto = "\\l(1) %(1)\n\\l(2) %(2)\n\\l(3) %(3)";
         // Plot 4 is gone, plot 3 is new, plot 1 keeps its custom text.
         let custom = "\\l(1) T = 5 K\n\\l(4) %(4)\nnote\n\\l(2) %(2)";
-        assert_eq!(update_legend_text(custom, auto, &ids(3)), "\\l(1) T = 5 K\nnote\n\\l(2) %(2)\n\\l(3) %(3)");
-        assert_eq!(update_legend_text("", auto, &ids(3)), auto);
+        assert_eq!(update_legend_text(custom, auto, plots(3)), "\\l(1) T = 5 K\nnote\n\\l(2) %(2)\n\\l(3) %(3)");
+        assert_eq!(update_legend_text("", auto, plots(3)), auto);
     }
 
     #[test]
     fn keeps_a_line_with_a_percent_sign_and_one_with_sample_options() {
         let auto = "\\l(1) %(1)\n\\l(2) %(2)";
         let custom = "Water, 50 %(v/v)\n\\l(1, s:5) first\n\\l(2) %(2)";
-        assert_eq!(update_legend_text(custom, auto, &ids(2)), custom);
+        assert_eq!(update_legend_text(custom, auto, plots(2)), custom);
     }
 }
 

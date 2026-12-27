@@ -3711,15 +3711,20 @@ Origin's documented facts (from its help, not measured; no Origin was at hand; [
   - Split Violin (template `split-violin`, Plot > Statistics > Split Violin): the last selected column holds exactly two
     levels (help: "last column should contain 2 categories only"); the columns before it are the violins, each split
     by its two levels. Other numbers of levels are refused with the reason. It draws as Violin with Quartile, with the
-    median marks in each half. A half without a curve (one value, or all equal) shows a short tick at the median.
+    median marks in each half. A half without a curve (one value, or all equal) shows a short tick at the median;
+    so does an unsplit violin without a curve (Violin with Quartile and Violin with Stick).
   - Legend of split violins: violins with the same two levels and colours are one set, which has one row for each
     level in the colour of that half; every other plot (a scatter, an unsplit violin) keeps its own row. These rows are
     part of the automatic legend text, `\l(1,m1) %(1,m1)` and `\l(1,m2) %(1,m2)` with the number of the first violin
     of the set (the notation of the colour categories), so a title, several columns, the position and an edited text work
-    as in any legend. In a text of one's own, `\l(1)` shows the box of a split violin in both colours.
+    as in any legend. In a text of one's own, `\l(1)` shows the box of a split violin in both colours. When a violin is
+    no longer split, `%(1,m1)` in such a text shows the plot's name, and Update Legend drops these lines.
+  - Update Legend keeps a line of one's own for every plot that is drawn, however it is numbered: `\l(1)`, the full number
+    `\l(1.1)`, or a plot that a stock multi-Y legend does not list by itself.
   - The split column belongs to one sheet. A violin added to the layer starts with the split column of a violin of its
-    own sheet, or with none; "Use this style for all plots" leaves violins of other sheets unsplit; a split column
-    changed on the Distribution tab (None too) goes to the violins of the same sheet, those of other sheets keep theirs. Half violins refuse `--violin-split` and
+    own sheet, or with none; "Use this style for all plots" and a split column
+    changed on the Distribution tab (None too) change it for the violins of the same sheet only; those of other
+    sheets keep theirs. Half violins refuse `--violin-split` and
     `--violin-scale-within` (CLI and MCP) with the reason; Scale within Plot/Panel needs a split, from the option or the
     template.
   - CLI `argos plot --violin-bandwidth RULE --violin-extend PCT --violin-scale MODE --violin-scale-max PCT

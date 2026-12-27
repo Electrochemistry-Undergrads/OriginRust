@@ -2686,6 +2686,7 @@ fn draw_legend(
                 legend::Part::Text(t) => pending.push_str(t),
                 legend::Part::Name(id, option) => {
                     if let Some(k) = legend::resolve(ids, id) {
+                        let option = if legend::lost_category(entries[k], option) { "" } else { option };
                         pending.push_str(&legend::category_name(project, entries[k], option).unwrap_or_else(|| {
                             crate::legend_translation::name(project, entries[k].plot, option, translation)
                         }));

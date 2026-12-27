@@ -37,9 +37,12 @@ From OriginLab's published help (not measured in Origin; the help gives no defau
   same levels and colours. Other plots keep their rows. The rows are lines of the automatic legend text
   (`\l(1,m1) %(1,m1)`), so title, columns, position and editing work as in every legend.
 - The split column belongs to one sheet. An added violin takes the split column of a violin of its own sheet or none;
-  "Use this style for all plots" does not carry it to another sheet; the dialog changes it only for the violins of the
-  sheet of the plot being edited (None too).
-- A half with one value or equal values has no curve; it shows a short tick at the median (Quartile and Stick variants).
+  "Use this style for all plots" and the dialog change it only for the violins of the sheet of the plot being edited
+  (None too); violins of other sheets keep theirs.
+- A half, or an unsplit violin, with one value or equal values has no curve; it shows a short tick at the median (Quartile and Stick variants).
+- An own legend text with the two level lines shows the plot's name when the violin is no longer split; Update Legend
+  drops these lines. Update Legend keeps own lines with a full number (`\l(1.1)`) and of plots that a stock multi-Y legend
+  does not list.
 - Deleting the split column clears it: the violin is drawn unsplit. A split column of another sheet (only by hand in a
   file) draws no halves, and the tab shows "(not in this sheet)".
 - The Inner Split test of a column scans it only until a third level is seen; a refusal says "three or more levels", in the

@@ -4236,7 +4236,7 @@ impl AnalysisDialog {
     }
 
     /// One line for the Description row of the window.
-    fn description(&self) -> &'static str {
+    pub(crate) fn description(&self) -> &'static str {
         match self.kind {
             AnalysisKind::Integrate => "Integrate the input curves by the trapezoidal rule",
             AnalysisKind::IntegrateRanges => "Integrate the input curves over several X ranges",
@@ -4314,7 +4314,9 @@ impl AnalysisDialog {
             AnalysisKind::KsTwoSample => "Compare two samples by their distribution functions",
             AnalysisKind::MedianTest => "Compare the medians of several samples (Mood's median test)",
             AnalysisKind::Friedman => "Compare treatments in repeated blocks by ranks within each row",
-            AnalysisKind::DistFit => "Fit distributions to the input columns by maximum likelihood and test the fit",
+            AnalysisKind::DistFit => {
+                "Fit distributions to the input columns by maximum likelihood, and test the continuous fits"
+            }
             AnalysisKind::ProbPlot => "Plot the data against the plotting positions on a probability axis",
             AnalysisKind::QQPlot => "Plot the quantiles of a distribution against the ordered data",
             AnalysisKind::KaplanMeier => {
@@ -4417,7 +4419,7 @@ impl AnalysisDialog {
     }
 
     /// Where the results go, for the Output group.
-    fn output_text(&self) -> &'static str {
+    pub(crate) fn output_text(&self) -> &'static str {
         match self.kind {
             AnalysisKind::Integrate => "Area, peak position, height and width in a new sheet",
             AnalysisKind::IntegrateRanges => {
@@ -4517,7 +4519,7 @@ impl AnalysisDialog {
                 "Mean ranks, the chi-square statistic and its p-value, with the ticked comparisons, in a new sheet"
             }
             AnalysisKind::DistFit => {
-                "Parameters, log-likelihood, AIC, BIC and the Kolmogorov-Smirnov and Anderson-Darling statistics in a new sheet"
+                "Parameters, log-likelihood, AIC and BIC in a new sheet; for the continuous families also the Kolmogorov-Smirnov and Anderson-Darling tests; the Descriptive Statistics and Quantiles tables of each column"
             }
             AnalysisKind::ProbPlot | AnalysisKind::QQPlot => {
                 "The plotted points and the reference line in a new sheet, and a graph"

@@ -1853,9 +1853,13 @@ pub struct Stemleaf {
 pub struct Distfit {
     #[command(flatten)]
     pub target: TargetArgs,
-    /// The families to fit, comma separated (default: all five).
+    /// The families to fit, comma separated (default: the five continuous ones). binomial and poisson are discrete:
+    /// they cannot be mixed with the others in one run.
     #[arg(long, value_enum, value_delimiter = ',')]
-    pub family: Vec<FamilyArg>,
+    pub family: Vec<DistfitFamilyArg>,
+    /// Sample size N of the Binomial: each value is a count out of N trials (default 10). Not used by the Poisson.
+    #[arg(long, default_value_t = 10, value_parser = clap::value_parser!(u32).range(1..))]
+    pub sample_size: u32,
 }
 
 #[derive(Args, Debug)]

@@ -1,6 +1,6 @@
 # T838: Distribution Fit: Binomial and Poisson, Descriptive Statistics and Quantiles tables
 
-**Status:** claimed 2026-12-26 (cloud session, `claude/sleepy-brown-d0b0im`).
+**Status:** done 2026-12-27 (cloud session, `claude/sleepy-brown-d0b0im`), not measured in Origin.
 **Size:** M.
 
 ## Goal

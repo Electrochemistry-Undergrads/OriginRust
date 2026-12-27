@@ -6,7 +6,7 @@ use super::statistics::num;
 use super::*;
 use crate::format::format_origin_digits;
 use crate::graph::{PlotKind, ScaleKind};
-use calc::Family;
+use calc::{DiscreteFamily, Family};
 
 /// What a tool of this module produces.
 pub(super) struct Output {
@@ -168,14 +168,19 @@ fn number_column(name: &str, units: &str, designation: Designation, values: Vec<
 /// does (estimates with 95 % limits, K-S, K-S modified and Anderson-Darling tests; spec section 16.1).
 #[derive(Debug, Clone, PartialEq)]
 pub struct DistFitSpec {
-    /// The families to fit, in the order of the result rows. Origin refuses the whole run when one of them cannot
-    /// take the data (a lognormal for a number that is not above zero), and so does Argos.
+    /// The continuous families to fit, in the order of the result rows. Origin refuses the whole run when one of them
+    /// cannot take the data (a lognormal for a number that is not above zero), and so does Argos.
     pub families: Vec<Family>,
+    /// The discrete families (Binomial, Poisson). Not empty: a discrete run, and `families` is not used. Each value
+    /// of a column is then a count (Origin's "Discrete" distribution type; spec section 16.1).
+    pub discrete: Vec<DiscreteFamily>,
+    /// The sample size `N` of a Binomial: the trials of each value (at least 1). Not used by the Poisson.
+    pub sample_size: u32,
 }
 
 impl Default for DistFitSpec {
     fn default() -> Self {
-        DistFitSpec { families: Family::ALL.to_vec() }
+        DistFitSpec { families: Family::ALL.to_vec(), discrete: Vec::new(), sample_size: 10 }
     }
 }
 
@@ -220,6 +225,16 @@ fn decision(family: Family, p: Option<f64>) -> String {
 }
 
 fn dist_fit(spec: &DistFitSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError> {
+    let mut out =
+        if spec.discrete.is_empty() { fit_continuous(spec, inputs)? } else { fit_discrete_run(spec, inputs)? };
+    // Every run writes the descriptive statistics and the quantiles of each input column, after its own columns.
+    let (columns, notes) = descriptive_tables(inputs);
+    out.on_sheet.extend(columns);
+    out.notes.extend(notes);
+    Ok(out)
+}
+
+fn fit_continuous(spec: &DistFitSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError> {
     if spec.families.is_empty() {
         return Err(AnalysisError::BadOption("choose at least one distribution to fit".into()));
     }
@@ -382,6 +397,173 @@ fn dist_fit(spec: &DistFitSpec, inputs: &[Input<'_>]) -> Result<Output, Analysis
         extra(number_column("BIC", "", Designation::Y, x_bic)),
     ];
     Ok(Output { table: Some(table), on_sheet, notes, graph: None, more_graphs: Vec::new() })
+}
+
+/// The discrete run of Distribution Fit: Binomial and Poisson fits of each column (values are counts). The sheet has
+/// the parameter table and the criteria, and no goodness-of-fit columns: Origin's help does not say how it tests
+/// discrete fits, so Argos makes none (a note says so).
+fn fit_discrete_run(spec: &DistFitSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError> {
+    let mut families: Vec<DiscreteFamily> = Vec::new();
+    for f in &spec.discrete {
+        if !families.contains(f) {
+            families.push(*f);
+        }
+    }
+    let mut table = ResultTable::new(&["Estimate", "Lower 95%", "Upper 95%", "SD of Estimate"]);
+    let mut notes = Vec::new();
+    let (mut p_data, mut p_dist, mut p_name) = (vec![], vec![], vec![]);
+    let (mut p_est, mut p_lo, mut p_hi, mut p_se) = (vec![], vec![], vec![], vec![]);
+    let (mut x_data, mut x_dist) = (vec![], vec![]);
+    let (mut x_n, mut x_ll, mut x_aic, mut x_bic) = (vec![], vec![], vec![], vec![]);
+    for inp in inputs {
+        let mut best: Option<(f64, DiscreteFamily)> = None;
+        for &family in &families {
+            let r = calc::fit_discrete(family, inp.ys(), spec.sample_size).map_err(|e| {
+                AnalysisError::BadOption(format!(
+                    "{}: the {} distribution cannot be fitted: {e}",
+                    inp.label,
+                    family.name()
+                ))
+            })?;
+            table.push_row(
+                format!("{} - {} - {}", inp.label, family.name(), family.param_name()),
+                vec![r.estimate, r.lower, r.upper, r.se],
+                vec![String::new(); 4],
+            );
+            p_data.push(inp.label.clone());
+            p_dist.push(family.name().to_string());
+            p_name.push(family.param_name().to_string());
+            p_est.push(r.estimate);
+            p_lo.push(r.lower);
+            p_hi.push(r.upper);
+            p_se.push(r.se);
+            x_data.push(inp.label.clone());
+            x_dist.push(family.name().to_string());
+            x_n.push(r.n as f64);
+            x_ll.push(r.log_likelihood);
+            x_aic.push(r.aic);
+            x_bic.push(r.bic);
+            let (basis, sizes) = match family {
+                DiscreteFamily::Binomial => (
+                    "Wilson score limits for m N trials",
+                    format!("sample size {} trials for each of the {} values", r.trials, r.n),
+                ),
+                DiscreteFamily::Poisson => {
+                    ("limits lambda -/+ z sqrt(lambda / m), Argos's choice", format!("{} values", r.n))
+                }
+            };
+            notes.push(format!(
+                "{}, {}: {} = {} (95% limits {} to {}; SD of estimate {}; {basis}; {sizes}). Argos extras: log-likelihood {}, AIC {}, BIC {} (at the estimate).",
+                inp.label,
+                family.name(),
+                family.param_name(),
+                num(r.estimate),
+                num(r.lower),
+                num(r.upper),
+                num(r.se),
+                num(r.log_likelihood),
+                num(r.aic),
+                num(r.bic),
+            ));
+            if !r.aic.is_nan() && best.is_none_or(|(a, _)| r.aic < a) {
+                best = Some((r.aic, family));
+            }
+        }
+        if let (Some((_, f)), true) = (best, families.len() > 1) {
+            notes.push(format!("{}: the lowest AIC is that of the {} distribution.", inp.label, f.name()));
+        }
+    }
+    notes.push("Goodness-of-fit tests are not made for discrete distributions.".to_string());
+    let extra = |mut c: SheetColumn| {
+        c.comments = "Argos extra, not an Origin output".to_string();
+        c
+    };
+    let on_sheet = vec![
+        label_column("Data", p_data),
+        label_column("Distribution", p_dist),
+        label_column("Parameter", p_name),
+        number_column("Estimate", "", Designation::Y, p_est),
+        number_column("Lower 95%", "", Designation::Y, p_lo),
+        number_column("Upper 95%", "", Designation::Y, p_hi),
+        number_column("SD of Estimate", "", Designation::Y, p_se),
+        extra(label_column("Data (criteria)", x_data)),
+        extra(label_column("Distribution (criteria)", x_dist)),
+        extra(number_column("N", "", Designation::Y, x_n)),
+        extra(number_column("Log-likelihood", "", Designation::Y, x_ll)),
+        extra(number_column("AIC", "", Designation::Y, x_aic)),
+        extra(number_column("BIC", "", Designation::Y, x_bic)),
+    ];
+    Ok(Output { table: Some(table), on_sheet, notes, graph: None, more_graphs: Vec::new() })
+}
+
+/// The Descriptive Statistics and Quantiles tables of Distribution Fit, one row per input column (spec section 16.1).
+/// Origin's Basic Statistics: N, missing, mean, SD, SE of the mean and the 95 % limits of the mean; minimum, quartiles,
+/// median, maximum, interquartile range and range. The quartiles follow Origin's rule (`calc::quantile_origin`).
+fn descriptive_tables(inputs: &[Input<'_>]) -> (Vec<SheetColumn>, Vec<String>) {
+    let mut notes = Vec::new();
+    let (mut s_data, mut s_n, mut s_miss, mut s_mean, mut s_sd, mut s_sem) =
+        (vec![], vec![], vec![], vec![], vec![], vec![]);
+    let (mut s_lo, mut s_hi) = (vec![], vec![]);
+    let (mut q_data, mut q_min, mut q_q1, mut q_med, mut q_q3, mut q_max, mut q_iqr, mut q_range) =
+        (vec![], vec![], vec![], vec![], vec![], vec![], vec![], vec![]);
+    for inp in inputs {
+        let st = calc::stats(inp.ys());
+        let (lo, hi) = calc::mean_confidence_limits(&st, 0.95);
+        let range = st.max - st.min;
+        s_data.push(inp.label.clone());
+        s_n.push(st.n as f64);
+        s_miss.push(st.missing as f64);
+        s_mean.push(st.mean);
+        s_sd.push(st.sd);
+        s_sem.push(st.sem);
+        s_lo.push(lo);
+        s_hi.push(hi);
+        q_data.push(inp.label.clone());
+        q_min.push(st.min);
+        q_q1.push(st.q1);
+        q_med.push(st.median);
+        q_q3.push(st.q3);
+        q_max.push(st.max);
+        q_iqr.push(st.iqr);
+        q_range.push(range);
+        notes.push(format!(
+            "{}, descriptive statistics: N {}, missing {}, mean {}, SD {}, SE of mean {}, 95% limits of the mean {} to {}; minimum {}, 1st quartile {}, median {}, 3rd quartile {}, maximum {}, interquartile range {}, range {}.",
+            inp.label,
+            st.n,
+            st.missing,
+            num(st.mean),
+            num(st.sd),
+            num(st.sem),
+            num(lo),
+            num(hi),
+            num(st.min),
+            num(st.q1),
+            num(st.median),
+            num(st.q3),
+            num(st.max),
+            num(st.iqr),
+            num(range),
+        ));
+    }
+    let columns = vec![
+        label_column("Data (statistics)", s_data),
+        number_column("N total", "", Designation::Y, s_n),
+        number_column("Missing", "", Designation::Y, s_miss),
+        number_column("Mean", "", Designation::Y, s_mean),
+        number_column("Standard Deviation", "", Designation::Y, s_sd),
+        number_column("SE of Mean", "", Designation::Y, s_sem),
+        number_column("Lower 95% CI of Mean", "", Designation::Y, s_lo),
+        number_column("Upper 95% CI of Mean", "", Designation::Y, s_hi),
+        label_column("Data (quantiles)", q_data),
+        number_column("Minimum", "", Designation::Y, q_min),
+        number_column("1st Quartile", "", Designation::Y, q_q1),
+        number_column("Median", "", Designation::Y, q_med),
+        number_column("3rd Quartile", "", Designation::Y, q_q3),
+        number_column("Maximum", "", Designation::Y, q_max),
+        number_column("Interquartile Range", "", Designation::Y, q_iqr),
+        number_column("Range", "", Designation::Y, q_range),
+    ];
+    (columns, notes)
 }
 
 // ----- probability plot and Q-Q plot -----------------------------------------------------------------------
@@ -796,7 +978,7 @@ mod tests {
         assert_eq!(texts(&p, &r, "Decision")[12..], ["Can't reject Weibull", "Reject Weibull"]);
         assert!(!r.notes.iter().any(|n| n.contains("equal to 0")), "{:?}", r.notes);
         assert!(r.notes.iter().any(|n| n.contains("go by the A-D test")), "{:?}", r.notes);
-        let exponential = || Tool::DistFit(DistFitSpec { families: vec![Family::Exponential] });
+        let exponential = || Tool::DistFit(DistFitSpec { families: vec![Family::Exponential], ..Default::default() });
         let r = run(&mut p, &[zero], exponential());
         assert_eq!(texts(&p, &r, "P-value"), ["8.23731E-4", "<=0.01", "3.87854E-4"]);
         assert!(r.notes.iter().any(|n| n.contains("leaves out the number equal to 0")), "{:?}", r.notes);
@@ -848,17 +1030,17 @@ mod tests {
         let Err(AnalysisError::BadOption(m)) = e else { panic!("{e:?}") };
         assert!(m.contains("Lognormal distribution cannot be fitted"), "{m}");
         // The normal alone takes negative numbers.
-        let normal = DistFitSpec { families: vec![Family::Normal] };
+        let normal = DistFitSpec { families: vec![Family::Normal], ..Default::default() };
         let r = run(&mut p, &ids[2..3], Tool::DistFit(normal));
         assert_eq!(texts(&p, &r, "Distribution")[0], "Normal");
-        let only_gamma = DistFitSpec { families: vec![Family::Gamma] };
+        let only_gamma = DistFitSpec { families: vec![Family::Gamma], ..Default::default() };
         let e = p.analyze(&Request { columns: vec![ids[2]], rows: RowRange::All, tool: Tool::DistFit(only_gamma) });
         assert!(matches!(e, Err(AnalysisError::BadOption(_))), "{e:?}");
         // A refusal does not tell a CLI or MCP caller to clear something in a list that only the app has.
         let Err(AnalysisError::BadOption(m)) = p.analyze(&Request {
             columns: vec![ids[2]],
             rows: RowRange::All,
-            tool: Tool::DistFit(DistFitSpec { families: vec![Family::Normal, Family::Gamma] }),
+            tool: Tool::DistFit(DistFitSpec { families: vec![Family::Normal, Family::Gamma], ..Default::default() }),
         }) else {
             panic!("the gamma cannot take a negative number")
         };
@@ -871,11 +1053,11 @@ mod tests {
         let e = flat.analyze(&Request {
             columns: vec![id],
             rows: RowRange::All,
-            tool: Tool::DistFit(DistFitSpec { families: vec![Family::Lognormal, Family::Gamma] }),
+            tool: Tool::DistFit(DistFitSpec { families: vec![Family::Lognormal, Family::Gamma], ..Default::default() }),
         });
         let Err(AnalysisError::BadOption(m)) = e else { panic!("{e:?}") };
         assert!(m.contains("no distribution can be fitted") && m.contains("that the distributions take"), "{m}");
-        let none = DistFitSpec { families: vec![] };
+        let none = DistFitSpec { families: vec![], ..Default::default() };
         assert!(p.analyze(&Request { columns: vec![ids[0]], rows: RowRange::All, tool: Tool::DistFit(none) }).is_err());
     }
 
@@ -1035,5 +1217,171 @@ mod tests {
         // A family the data cannot take.
         let bad = ProbPlotSpec { family: Family::Lognormal, ..Default::default() };
         assert!(p.analyze(&Request { columns: vec![ids[2]], rows: RowRange::All, tool: Tool::ProbPlot(bad) }).is_err());
+    }
+
+    /// The counts of data A of T838 (each out of N = 10 trials; the Binomial fit by hand: p = 0.4) and data B (Poisson,
+    /// lambda = 3). Reference numbers from scipy, see `crates/calc/tests/it/distfit_discrete.rs`.
+    fn counts() -> (Project, ColumnId, ColumnId) {
+        let mut p = Project::new();
+        let book = p.add_workbook("counts");
+        let a = p
+            .add_column(
+                book,
+                0,
+                Designation::Y,
+                ColumnData::numeric(vec![3.0, 5.0, 2.0, 4.0, 6.0, 3.0, 4.0, 5.0, 2.0, 6.0]),
+            )
+            .unwrap();
+        let b = p
+            .add_column(
+                book,
+                0,
+                Designation::Y,
+                ColumnData::numeric(vec![2.0, 4.0, 3.0, 5.0, 1.0, 0.0, 3.0, 2.0, 6.0, 4.0, 3.0, 3.0]),
+            )
+            .unwrap();
+        (p, a, b)
+    }
+
+    fn discrete(families: Vec<DiscreteFamily>, sample_size: u32) -> Tool {
+        Tool::DistFit(DistFitSpec { discrete: families, sample_size, ..Default::default() })
+    }
+
+    #[test]
+    fn discrete_fit_writes_binomial_and_poisson_and_no_goodness_of_fit() {
+        let (mut p, a, _) = counts();
+        let r = run(&mut p, &[a], discrete(vec![DiscreteFamily::Binomial, DiscreteFamily::Poisson], 10));
+        assert_eq!(texts(&p, &r, "Distribution"), ["Binomial", "Poisson"]);
+        assert_eq!(texts(&p, &r, "Parameter"), ["Probability p", "Mean lambda"]);
+        let (est, lo, hi, se) = (
+            cell(&p, &r, "Estimate"),
+            cell(&p, &r, "Lower 95%"),
+            cell(&p, &r, "Upper 95%"),
+            cell(&p, &r, "SD of Estimate"),
+        );
+        assert!((est[0] - 0.4).abs() < 1e-12 && (est[1] - 4.0).abs() < 1e-12);
+        assert!((lo[0] - 0.3094012864).abs() < 1e-9 && (hi[0] - 0.4979974132).abs() < 1e-9);
+        assert!((se[0] - 0.04898979486).abs() < 1e-9);
+        // Argos's choice for the Poisson: lambda -/+ z sqrt(lambda / m) with m = 10 values.
+        let z = 1.959_963_984_540_054_f64;
+        assert!(
+            (lo[1] - (4.0 - z * (0.4_f64).sqrt())).abs() < 1e-9 && (hi[1] - (4.0 + z * (0.4_f64).sqrt())).abs() < 1e-9
+        );
+        // No goodness-of-fit columns in a discrete run.
+        let ws = &p.workbook(r.book).unwrap().sheets[r.new_sheet.unwrap()];
+        assert!(
+            ws.columns.iter().all(|c| c.long_name != "Test" && c.long_name != "P-value" && c.long_name != "Decision")
+        );
+        let table = r.table.as_ref().unwrap();
+        assert_eq!(table.rows[0].0, "A - Binomial - Probability p");
+        assert_eq!(table.rows[1].0, "A - Poisson - Mean lambda");
+        assert!(
+            r.notes.iter().any(|n| n == "Goodness-of-fit tests are not made for discrete distributions."),
+            "{:?}",
+            r.notes
+        );
+        assert!(r.notes.iter().any(|n| n.contains("lowest AIC")), "{:?}", r.notes);
+        // Argos's extras: the criteria with k = 1 and n = m.
+        let (ll, aic, bic) = (cell(&p, &r, "Log-likelihood"), cell(&p, &r, "AIC"), cell(&p, &r, "BIC"));
+        assert!(
+            (ll[0] + 17.66556994).abs() < 1e-7
+                && (aic[0] - 37.33113988).abs() < 1e-7
+                && (bic[0] - 37.63372497).abs() < 1e-7
+        );
+        assert_eq!(cell(&p, &r, "N"), [10.0, 10.0]);
+    }
+
+    #[test]
+    fn discrete_poisson_only_takes_the_counts_of_data_b() {
+        let (mut p, _, b) = counts();
+        let r = run(&mut p, &[b], discrete(vec![DiscreteFamily::Poisson], 10));
+        let (est, lo, hi) = (cell(&p, &r, "Estimate"), cell(&p, &r, "Lower 95%"), cell(&p, &r, "Upper 95%"));
+        assert!((est[0] - 3.0).abs() < 1e-12);
+        assert!((lo[0] - 2.020018008).abs() < 1e-9 && (hi[0] - 3.979981992).abs() < 1e-9);
+        assert!((cell(&p, &r, "Log-likelihood")[0] + 22.72614046).abs() < 1e-7);
+    }
+
+    #[test]
+    fn discrete_run_refuses_values_that_are_not_counts() {
+        let mut p = Project::new();
+        let book = p.add_workbook("bad");
+        let frac = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0, 2.5])).unwrap();
+        let neg = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0, -1.0])).unwrap();
+        let big = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0, 11.0])).unwrap();
+        let none = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![f64::NAN, f64::NAN])).unwrap();
+        let msg = |p: &mut Project, c: ColumnId, tool: Tool| match p.analyze(&Request {
+            columns: vec![c],
+            rows: RowRange::All,
+            tool,
+        }) {
+            Err(AnalysisError::BadOption(m)) => m,
+            other => panic!("expected a refusal, got {:?}", other.map(|r| r.message)),
+        };
+        let m = msg(&mut p, frac, discrete(vec![DiscreteFamily::Poisson], 10));
+        assert!(m.contains("2.5") && m.contains("not a whole number"), "{m}");
+        let m = msg(&mut p, neg, discrete(vec![DiscreteFamily::Poisson], 10));
+        assert!(m.contains("below zero"), "{m}");
+        let m = msg(&mut p, big, discrete(vec![DiscreteFamily::Binomial], 10));
+        assert!(m.contains("above the sample size 10"), "{m}");
+        let m = msg(&mut p, none, discrete(vec![DiscreteFamily::Poisson], 10));
+        assert!(m.contains("no numbers"), "{m}");
+        // A Binomial with 0 trials is refused too: a column of valid counts, so that only the sample size is wrong.
+        let counts = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0, 2.0])).unwrap();
+        let m = msg(&mut p, counts, discrete(vec![DiscreteFamily::Binomial], 0));
+        assert!(m.contains("at least 1"), "{m}");
+    }
+
+    #[test]
+    fn every_run_writes_the_descriptive_statistics_and_quantiles_tables() {
+        let (mut p, a, _) = counts();
+        let r = run(&mut p, &[a], discrete(vec![DiscreteFamily::Poisson], 10));
+        assert_eq!(texts(&p, &r, "Data (statistics)"), ["A"]);
+        assert_eq!(cell(&p, &r, "N total"), [10.0]);
+        assert_eq!(cell(&p, &r, "Missing"), [0.0]);
+        assert!((cell(&p, &r, "Mean")[0] - 4.0).abs() < 1e-12);
+        assert!((cell(&p, &r, "Standard Deviation")[0] - 1.490711985).abs() < 1e-9);
+        assert!((cell(&p, &r, "SE of Mean")[0] - 0.4714045208).abs() < 1e-9);
+        assert!((cell(&p, &r, "Lower 95% CI of Mean")[0] - 2.933608887).abs() < 1e-9);
+        assert!((cell(&p, &r, "Upper 95% CI of Mean")[0] - 5.066391113).abs() < 1e-9);
+        assert_eq!(texts(&p, &r, "Data (quantiles)"), ["A"]);
+        assert_eq!(cell(&p, &r, "Minimum"), [2.0]);
+        assert_eq!(cell(&p, &r, "1st Quartile"), [3.0]);
+        assert_eq!(cell(&p, &r, "Median"), [4.0]);
+        assert_eq!(cell(&p, &r, "3rd Quartile"), [5.0]);
+        assert_eq!(cell(&p, &r, "Maximum"), [6.0]);
+        assert_eq!(cell(&p, &r, "Interquartile Range"), [2.0]);
+        assert_eq!(cell(&p, &r, "Range"), [4.0]);
+        assert!(
+            r.notes.iter().any(|n| n.starts_with("A, descriptive statistics: N 10, missing 0, mean 4")),
+            "{:?}",
+            r.notes
+        );
+    }
+
+    #[test]
+    fn a_continuous_run_has_the_new_tables_after_its_own_columns() {
+        let (mut p, ids) = project();
+        let r = run(&mut p, &ids[1..2], Tool::DistFit(DistFitSpec::default()));
+        let ws = &p.workbook(r.book).unwrap().sheets[r.new_sheet.unwrap()];
+        let names: Vec<&str> = ws.columns.iter().map(|c| c.long_name.as_str()).collect();
+        assert_eq!(&names[..3], ["Data", "Distribution", "Parameter"]);
+        let stats_at = names.iter().position(|n| *n == "Data (statistics)").expect("the descriptive table");
+        let criteria_at = names.iter().position(|n| *n == "BIC").unwrap();
+        assert!(stats_at > criteria_at, "{names:?}");
+        assert_eq!(texts(&p, &r, "Data (quantiles)"), ["B"]);
+        // Column B has 20 numbers and no missing one.
+        assert_eq!(cell(&p, &r, "N total"), [20.0]);
+    }
+
+    #[test]
+    fn a_missing_value_is_counted_in_missing_and_left_out_of_the_statistics() {
+        let mut p = Project::new();
+        let book = p.add_workbook("gaps");
+        let a = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![3.0, f64::NAN, 5.0, 4.0])).unwrap();
+        let r = run(&mut p, &[a], discrete(vec![DiscreteFamily::Poisson], 10));
+        assert_eq!(cell(&p, &r, "N total"), [3.0]);
+        assert_eq!(cell(&p, &r, "Missing"), [1.0]);
+        assert!((cell(&p, &r, "Mean")[0] - 4.0).abs() < 1e-12);
+        assert_eq!(cell(&p, &r, "N"), [3.0]);
     }
 }

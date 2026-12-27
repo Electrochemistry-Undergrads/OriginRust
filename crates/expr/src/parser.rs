@@ -548,6 +548,13 @@ impl Parser {
                 }
                 Node::new(Kind::Call { func, args }, pos)
             }
+            // The fits give two outputs, so they are statements of Before Formula Scripts only (T834).
+            Resolved::Unknown if ["gamfit", "wblfit"].iter().any(|f| name.eq_ignore_ascii_case(f)) => {
+                Err(ExprError::at(
+                    pos,
+                    format!("{name} gives two outputs: put {name}(col(A), a, b); in the Before Formula Scripts box"),
+                ))
+            }
             Resolved::Unknown => Err(ExprError::at(pos, format!("unknown function '{name}'"))),
             Resolved::BadArity { name, expected } => Err(ExprError::at(
                 pos,

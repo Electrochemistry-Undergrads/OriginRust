@@ -100,7 +100,7 @@ impl Default for GraphSummarySpec {
 
 /// One graph to build: a variable-group graph of Separate Graphs, or a page of another arrangement.
 pub(super) enum SummaryGraph {
-    Separate(SeparateGraph),
+    Separate(Box<SeparateGraph>),
     Page(arrange::Page),
 }
 
@@ -592,7 +592,7 @@ pub(super) fn run(
         }
         pages.into_iter().map(SummaryGraph::Page).collect()
     } else {
-        pending.into_iter().map(|p| SummaryGraph::Separate(separate(p))).collect()
+        pending.into_iter().map(|p| SummaryGraph::Separate(Box::new(separate(p)))).collect()
     };
     notes.push(format!(
         "Confidence intervals at {level_pct}%: mean from Student's t, median from order statistics (exact binomial, ends are sample values), standard deviation from chi-square."

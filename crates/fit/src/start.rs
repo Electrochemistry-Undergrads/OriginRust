@@ -1205,7 +1205,8 @@ fn two_phases(func: &FitFunction, d: &Data) -> Vec<Vec<f64>> {
 }
 
 /// The guess of a square wave with the values that are held or typed, and within the bounds; `None` for another function,
-/// and without any of them. It is the usual start, not a trial: the waves are compared on all rows there, and the thinned
+/// and without any of them. A level that is typed but not held is left to the fit, which finds it: the phase, the period
+/// and the duty, which the fit cannot move, must not suffer from a poor one. It is the usual start, not a trial: the waves are compared on all rows there, and the thinned
 /// points of a search do not tell two of them apart whose edges are off by a few rows.
 pub(crate) fn square_wave_within(name: &str, func: &FitFunction, x: &[f64], y: &[f64]) -> Option<Vec<f64>> {
     let half = match name {
@@ -1218,7 +1219,7 @@ pub(crate) fn square_wave_within(name: &str, func: &FitFunction, x: &[f64], y: &
     let mut limits = square_wave::FREE;
     for (p, &j) in func.params.iter().zip(places) {
         let (lo, hi) = limits[j];
-        limits[j] = if p.initial.is_finite() {
+        limits[j] = if p.initial.is_finite() && (p.fixed || j >= 2) {
             (p.initial, p.initial)
         } else {
             (p.lower.map_or(lo, |v| v.max(lo)), p.upper.map_or(hi, |v| v.min(hi)))

@@ -319,3 +319,50 @@ fn random_square_waves_with_held_values() {
         complaint(format!("{} {truth:?}, held {held:?}", f.name), against_truth(&f, &truth, &d, None))
     });
 }
+
+/// A random square wave of 40 or 1000 rows with the levels 3 and 1: the parameters and the data.
+fn square_wave(f: &FitFunction, random: &mut Noise, period: f64, n: u32) -> (Vec<f64>, Points) {
+    let mut truth = vec![3.0, 1.0, period * random.uniform(), period];
+    if f.params.len() == 5 {
+        truth.insert(3, 0.25 + 0.5 * random.uniform());
+    }
+    let x: Vec<f64> = (0..n).map(|i| 10.0 * f64::from(i) / f64::from(n - 1)).collect();
+    let y = x.iter().map(|x| f.eval(&truth, *x) + 0.05 * random.normal()).collect();
+    (truth, Points { x, y, range: 2.0 })
+}
+
+/// A level that is typed and not held is only a start, which the fit moves: a poor one must not spoil the phase, the
+/// period and the duty, which the fit cannot move.
+#[test]
+fn a_typed_level_does_not_spoil_a_square_wave() {
+    let jobs: Vec<u64> = (0..80).collect();
+    all(&jobs, |&k| {
+        let mut f = library::get(if k % 2 == 0 { "SquareWave" } else { "SquareWaveMod" }).unwrap();
+        let mut random = Noise(k);
+        let period = 1.5 + 4.0 * random.uniform();
+        let (truth, d) = square_wave(&f, &mut random, period, if k % 4 < 2 { 40 } else { 1000 });
+        // 3 times the step above the lower level, or on its other side.
+        f.params[0].initial = if k % 8 < 4 { 7.0 } else { -1.0 };
+        complaint(format!("{} {truth:?}, a typed", f.name), against_truth(&f, &truth, &d, None))
+    });
+}
+
+/// Two sets with one period that is held: each phase must fit it, also with more rows than a search looks at.
+#[test]
+fn a_global_fit_of_square_waves_with_a_held_period() {
+    let jobs: Vec<u64> = (0..24).collect();
+    all(&jobs, |&k| {
+        let f = library::get(if k % 2 == 0 { "SquareWave" } else { "SquareWaveMod" }).unwrap();
+        let mut random = Noise(k);
+        let (period, at) = (1.5 + 4.0 * random.uniform(), f.params.len() - 1);
+        let sets: Vec<(Vec<f64>, Points)> = (0..2).map(|_| square_wave(&f, &mut random, period, 1000)).collect();
+        let mut opts = GlobalOptions::new((0..=at).map(|j| j == at).collect());
+        opts.overrides = vec![ParamOverride { dataset: 0, param: at, initial: Some(period), fixed: Some(true) }];
+        let of_truth: f64 =
+            sets.iter().flat_map(|(t, d)| d.x.iter().zip(&d.y).map(|(x, y)| (y - f.eval(t, *x)).powi(2))).sum();
+        let data: Vec<GlobalDataset> =
+            sets.iter().map(|(_, d)| GlobalDataset { x: d.x.clone(), y: d.y.clone() }).collect();
+        let q = fit_global(&f, &data, &opts).unwrap().combined.stats.rss / of_truth;
+        (q > 1.0 + 1e-6).then(|| format!("{} {period}: {q} times the true curves", f.name))
+    });
+}

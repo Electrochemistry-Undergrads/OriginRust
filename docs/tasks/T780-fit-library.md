@@ -111,6 +111,8 @@ NoncompetitivePartial and NoncompetitivePartial2, NormalCDF, PearsonIV, ThermDen
 - Square waves with a held value that is not the true one: a start can be above the best wave, for a period or a place that is
   10 % off by up to twice its sum of squares. A duty held 10 % off can be worse (6 of 150 waves of 15 to 60 rows, one of them
   45 times).
+- Square waves in a global fit with one shared period that is not held: about half of the fits of two sets miss, as before
+  T780B. Type the period from a fit of one set, or hold it.
 - BellShaped, SinglepKaFalling, SinglepKaRising and SinglepKaOffset with the true pKa below its bound 0: the fit stops
   12 %, 10 %, 2 % and 21 % above the best value within the bounds. It warns. This is the fit with bounds, not the start.
 - ExpGrow3Dec2: six time constants on one curve. Its decay part could start from the two-decay guess; the growth part is

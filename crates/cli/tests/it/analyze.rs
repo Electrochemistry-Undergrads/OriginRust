@@ -3434,11 +3434,64 @@ fn graphsummary_runs_from_the_command_line() {
         assert!(exported.contains(needle), "{needle} missing in {exported}");
     }
     let (ok, _, err) = argos(&["analyze", "graphsummary", file, "--y", "value", "--arrangement", "per-group"]);
-    assert!(!ok && err.contains("not available yet"), "{err}");
+    assert!(ok, "{err}");
     let (ok, _, err) = argos(&["analyze", "graphsummary", file, "--y", "value", "--arrangement", "nonsense"]);
     assert!(!ok && err.contains("--arrangement"), "{err}");
     let (ok, _, err) = argos(&["analyze", "graphsummary", file, "--y", "value", "--level", "120"]);
     assert!(!ok && err.contains("between 0 and 100"), "{err}");
+}
+
+/// T794: the three arrangements from the command line. Two variables and three groups of unequal size make the
+/// graphs; each arrangement is saved to a project and `info` lists its graphs by name.
+#[test]
+fn graphsummary_arrangements_make_their_graphs_from_the_command_line() {
+    let dir = scratch("gsum_arr");
+    let path = dir.join("grid.csv");
+    let mut text = String::from("Height,Mass,Lot\n");
+    let height: [&[f64]; 3] = [
+        &[12.1, 14.3, 11.8, 13.0, 15.2, 12.7, 13.9],
+        &[10.4, 9.8, 11.1, 10.9],
+        &[16.0, 15.2, 14.8, 17.1, 15.9, 16.4, 14.1],
+    ];
+    let mass: [&[f64]; 3] =
+        [&[3.1, 2.8, 3.5, 3.0, 2.9, 3.3, 3.2], &[4.4, 4.1, 3.9, 4.6], &[5.2, 5.0, 4.8, 5.6, 5.1, 4.9, 5.4]];
+    for (g, lot) in ["a", "b", "c"].iter().enumerate() {
+        for (h, m) in height[g].iter().zip(mass[g].iter()) {
+            text.push_str(&format!("{h},{m},{lot}\n"));
+        }
+    }
+    std::fs::write(&path, text).unwrap();
+    let file = path.to_str().unwrap();
+    let cases = [
+        ("per-variable", vec!["Height", "Mass"]),
+        ("per-group", vec!["Lot=a", "Lot=b", "Lot=c"]),
+        ("all-in-one", vec!["Graphical Summary"]),
+    ];
+    for (word, names) in cases {
+        let project = dir.join(format!("{word}.argos"));
+        let (ok, _, err) = argos(&[
+            "analyze",
+            "graphsummary",
+            file,
+            "--y",
+            "Height,Mass",
+            "--groups",
+            "Lot",
+            "--arrangement",
+            word,
+            "--save",
+            project.to_str().unwrap(),
+        ]);
+        assert!(ok, "{word}: {err}");
+        let (ok, info, err) = argos(&["info", project.to_str().unwrap()]);
+        assert!(ok, "{err}");
+        for name in names {
+            assert!(info.contains(name), "{word}: graph {name} missing in {info}");
+        }
+    }
+    // A wrong option is refused with the words it takes.
+    let (ok, _, err) = argos(&["analyze", "graphsummary", file, "--y", "Height", "--arrangement", "per-row"]);
+    assert!(!ok && err.contains("--arrangement") && err.contains("all-in-one"), "{err}");
 }
 
 /// K-means cluster analysis (spec `statistics.md` section 18): Origin's measured 12-case example in two variables.
@@ -3954,6 +4007,59 @@ fn wavelet_file(dir: &Path) -> PathBuf {
     let path = dir.join("wavelet.csv");
     std::fs::write(&path, text).unwrap();
     path
+}
+
+#[test]
+fn wavelet_mdwt_writes_the_levels_coarsest_first() {
+    // Haar, periodic, two levels of the ramp 0..15 (the file of the test below). By hand: ca1[k] = (4k+1)/sqrt2,
+    // cd1[k] = -1/sqrt2, so ca2[k] = 8k+3 for k = 0..3 and cd2[k] = -2. The report order is CA2, CD2, CD1.
+    let dir = scratch("mdwt");
+    let data = wavelet_file(&dir);
+    let out = dir.join("mdwt.csv");
+    let (ok, stdout, stderr) = argos(&[
+        "analyze",
+        "wavelet-mdwt",
+        data.to_str().unwrap(),
+        "--y",
+        "ramp",
+        "--wavelet",
+        "haar",
+        "--level",
+        "2",
+        "--export",
+        out.to_str().unwrap(),
+    ]);
+    assert!(ok, "stderr: {stderr}");
+    assert!(stdout.contains("Multi-scale wavelet decomposition"), "{stdout}");
+    let text = std::fs::read_to_string(&out).unwrap();
+    let header = text.lines().nth(1).unwrap();
+    assert!(
+        header.contains("Approx Coeff of Haar mdwt on") && header.contains("Detail Coeff of Haar mdwt on"),
+        "{text}"
+    );
+    let rows: Vec<Vec<f64>> = numeric_rows(&text);
+    assert_eq!(rows.len(), 4, "{text}");
+    let s = 2f64.sqrt();
+    assert!((rows[0][0] - 3.0).abs() < 1e-12, "{rows:?}");
+    assert!((rows[0][1] + 2.0).abs() < 1e-12, "{rows:?}");
+    assert!((rows[0][2] + 1.0 / s).abs() < 1e-12, "{rows:?}");
+    assert!((rows[3][0] - 27.0).abs() < 1e-12, "{rows:?}");
+}
+
+/// T803: Multi-Scale DWT refuses a level above the limit of the signal before computing, and names the limit.
+#[test]
+fn wavelet_mdwt_refuses_a_level_above_the_limit_of_the_signal() {
+    // 16 points: periodic, the length halves evenly 4 times; zero-padded, until one point is left, also 4.
+    let dir = scratch("mdwt-limit");
+    let data = wavelet_file(&dir);
+    for ext in ["periodic", "pad0"] {
+        let (ok, _, stderr) =
+            argos(&["analyze", "wavelet-mdwt", data.to_str().unwrap(), "--y", "ramp", "--level", "5", "--ext", ext]);
+        assert!(!ok, "{ext}: a level of 5 is refused");
+        assert!(stderr.contains("level 5 is too high: 16 points allow 4 levels"), "{ext}: {stderr}");
+    }
+    let (ok, _, stderr) = argos(&["analyze", "wavelet-mdwt", data.to_str().unwrap(), "--y", "ramp", "--level", "40"]);
+    assert!(!ok && stderr.contains("allow 4 levels"), "{stderr}");
 }
 
 #[test]

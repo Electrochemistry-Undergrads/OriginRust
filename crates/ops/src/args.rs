@@ -2754,6 +2754,10 @@ pub enum AnalyzeTool {
     /// One level of the discrete wavelet transform of each column (Origin's Signal Processing >
     /// Wavelet > Decompose, `dwt`): approximation and detail coefficients in a new sheet.
     WaveletDecompose(tool::WaveletDecompose),
+    /// Several levels of the discrete wavelet transform (Origin's Wavelet > Multi-Scale DWT, `mdwt`): the approximation
+    /// of the last level and the details, coarsest first, in a new sheet.
+    #[command(name = "wavelet-mdwt")]
+    WaveletMultiScale(tool::WaveletMultiScale),
     /// Rebuild a signal from approximation coefficients (the column) and detail coefficients
     /// (Origin's Wavelet > Reconstruction, `idwt`).
     WaveletReconstruct(tool::WaveletReconstruct),
@@ -3078,7 +3082,8 @@ pub enum AnalyzeTool {
     /// Graphical summary (Statistics > Descriptive Statistics > Graphical Summary): for each --y column (and each
     /// group of the --groups columns) a report of descriptive statistics, confidence intervals of the mean, median
     /// and standard deviation and the Anderson-Darling normality test, and a graph with a histogram and normal
-    /// curve, an interval plot and a normal probability plot.
+    /// curve, an interval plot and a normal probability plot. --arrangement puts the groups into panel rows on
+    /// one graph per variable, per group or in all (see --arrangement for what each draws).
     #[command(name = "graphsummary", alias = "graph-summary")]
     GraphSummary(tool::GraphSummary),
     /// Sort the rows of the sheet by one column.
@@ -3108,6 +3113,8 @@ pub enum MatrixAction {
     Transform(TransformArgs),
     /// Apply one of Origin's special filters (3 x 3 average, Prewitt or Sobel) to a matrix.
     Filter(MatrixFilterArgs),
+    /// One level of a 2D wavelet transform (Origin's Wavelet > 2D Decompose, or 2D Reconstruction from the sheets ca, ch, cv, cd).
+    Wavelet2d(Wavelet2dArgs),
     /// Volume between the plane Z = 0 and the matrix surface (2D Volume Integrate, T835).
     Integrate(MatrixTargetArgs),
     /// Replace the cells that meet a condition (Edit > Replace, T835).
@@ -3538,6 +3545,31 @@ pub struct MatrixExportArgs {
     /// Write the X and Y coordinates too.
     #[arg(long)]
     pub xy: bool,
+}
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum Wavelet2dOp {
+    /// The matrix (even rows and columns) into the sheets ca, ch, cv and cd of a new matrix book.
+    Decompose,
+    /// The matrix book's sheets ca, ch, cv and cd back into one matrix.
+    Reconstruct,
+}
+
+#[derive(Args, Debug)]
+pub struct Wavelet2dArgs {
+    /// A .argos project (or .opj) that has a matrix.
+    pub project: PathBuf,
+    /// Decompose a matrix, or reconstruct one from its four quarter sheets.
+    #[arg(value_enum)]
+    pub op: Wavelet2dOp,
+    /// The wavelet: haar, db2 to db10, b11, b13, b15, b22, b24, b26, b28, b31, b33, b35 or b37.
+    #[arg(long, default_value = "haar")]
+    pub wavelet: String,
+    #[command(flatten)]
+    pub target: MatrixTarget,
+    /// Write the result here instead of back to the project.
+    #[arg(short, long)]
+    pub output: Option<PathBuf>,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]

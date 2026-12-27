@@ -20,6 +20,7 @@ use crate::report::Parameter;
 use crate::start;
 
 mod documented;
+pub(crate) mod square_wave;
 
 #[derive(Debug, Clone, Deserialize)]
 struct RawParam {

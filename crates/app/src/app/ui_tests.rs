@@ -58,6 +58,7 @@ mod graph_data_tools;
 mod graph_font_hsl;
 mod graph_font_rgb;
 mod graph_scale;
+mod graph_summary_arrangements;
 mod graph_zoom;
 mod grouped_indexed;
 mod hexbin;
@@ -79,6 +80,7 @@ mod matrix_columns;
 mod matrix_expand;
 mod matrix_special_filter;
 mod matrix_tools;
+mod matrix_wavelet2d;
 mod matrix_window;
 mod multi_y;
 mod multipeak;
@@ -2350,6 +2352,18 @@ fn wavelet_denoise_and_smooth_open_from_signal_processing_and_write_their_sheets
 }
 
 #[test]
+fn multi_scale_dwt_opens_from_signal_processing_and_writes_the_approximation_and_details() {
+    // Level 1 on the four points of each input: one approximation and one detail column per input (T803).
+    let h = run_wavelet_item("Multi-Scale DWT...");
+    let b = project(&h).workbooks().next().unwrap();
+    let sheet = b.sheets.iter().find(|s| s.name.starts_with("MDWT")).expect("a result sheet");
+    assert_eq!(sheet.columns[0].long_name, "CA1");
+    assert_eq!(sheet.columns[1].long_name, "CD1");
+    assert!(sheet.columns.iter().all(|c| c.numeric().unwrap().len() == 2));
+    assert_eq!(h.state().doc.undo_label(), Some("Multi-scale wavelet decomposition"));
+}
+
+#[test]
 fn continuous_wavelet_opens_from_signal_processing_and_writes_its_coefficient_sheet() {
     // The first Y column of the sample sheet (2.5, 4.5, 6.5, 8.5; scales 2, 4, 6, 8) serves as the scales.
     let h = run_wavelet_item("Continuous Wavelet...");
@@ -2359,6 +2373,78 @@ fn continuous_wavelet_opens_from_signal_processing_and_writes_its_coefficient_sh
     assert!(sheet.columns.iter().all(|c| c.numeric().unwrap().len() == 4));
     assert!(sheet.columns[0].comments.starts_with("cwt of "), "{}", sheet.columns[0].comments);
     assert_eq!(h.state().doc.undo_label(), Some("Continuous wavelet transform"));
+}
+
+#[test]
+fn continuous_wavelet_pseudo_frequency_and_coefficient_matrix_write_their_outputs() {
+    // The two check boxes of Continuous Wavelet (T803): a Pseudo-Frequency column in the scale sheet and a
+    // matrix book with its heat map, in the same undo step as the coefficient sheet.
+    let mut h = start(vec![data_file("wavelet-cwt-outputs")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    menu_path(&mut h, &["Analysis", "Signal Processing", "Wavelet", "Continuous Wavelet..."]);
+    click(&mut h, "Use Pseudo-Frequency");
+    click(&mut h, "Coefficient Matrix");
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "Continuous Wavelet ran and closed its window");
+    let p = project(&h);
+    let b = p.workbooks().next().unwrap();
+    assert!(
+        b.sheets.iter().any(|s| s.columns.iter().any(|c| c.long_name == "Pseudo-Frequency")),
+        "the pseudo-frequency column is in the scale sheet"
+    );
+    assert_eq!(p.matrix_books().count(), 1, "one matrix book");
+    assert_eq!(h.state().doc.undo_label(), Some("Continuous wavelet transform"));
+}
+
+#[test]
+fn continuous_wavelet_apply_then_ok_makes_one_pseudo_column_one_matrix_and_one_graph() {
+    // T803: Apply runs the outputs once; OK after it with the same options adds nothing more.
+    let mut h = start(vec![data_file("wavelet-cwt-outputs")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    menu_path(&mut h, &["Analysis", "Signal Processing", "Wavelet", "Continuous Wavelet..."]);
+    click(&mut h, "Use Pseudo-Frequency");
+    click(&mut h, "Coefficient Matrix");
+    click(&mut h, "Apply");
+    assert!(h.state().analysis.is_some(), "Apply keeps the window open");
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "OK closes it");
+    let p = project(&h);
+    let pseudo = p
+        .workbooks()
+        .flat_map(|b| b.sheets.iter())
+        .flat_map(|s| s.columns.iter())
+        .filter(|c| c.long_name == "Pseudo-Frequency")
+        .count();
+    assert_eq!(pseudo, 1, "one pseudo-frequency column");
+    assert_eq!(p.matrix_books().count(), 1, "one matrix book");
+    assert_eq!(h.state().doc.undo_label(), Some("Continuous wavelet transform"));
+}
+
+#[test]
+fn auto_apply_is_not_offered_while_continuous_wavelet_makes_an_output() {
+    // T803: each run adds a column, or a matrix and a graph, so an option change must not run it.
+    for output in ["Use Pseudo-Frequency", "Coefficient Matrix"] {
+        let mut h = start(vec![data_file("wavelet-cwt-auto")]);
+        show_window(&mut h, "Book1 - sample.csv");
+        menu_path(&mut h, &["Analysis", "Signal Processing", "Wavelet", "Continuous Wavelet..."]);
+        assert!(!is_disabled(&h, "Auto Apply"));
+        click(&mut h, "Auto Apply");
+        settle(&mut h);
+        let sheets = |h: &Harness<'static, ArgosApp>| project(h).workbooks().next().unwrap().sheets.len();
+        assert_eq!(sheets(&h), 2, "Auto Apply ran it without an output");
+        let before = project(&h).clone();
+        click(&mut h, output);
+        settle(&mut h);
+        assert!(is_disabled(&h, "Auto Apply"), "{output}");
+        h.get(By::new().role(egui::accesskit::Role::ComboBox).value("Morlet")).click();
+        settle(&mut h);
+        click(&mut h, "MexHat");
+        settle(&mut h);
+        assert!(project(&h) == &before, "{output}: ticking it and changing an option run nothing");
+        click(&mut h, output);
+        settle(&mut h);
+        assert!(!is_disabled(&h, "Auto Apply"), "{output}: offered again without it");
+    }
 }
 
 #[test]

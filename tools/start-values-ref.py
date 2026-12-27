@@ -61,7 +61,7 @@ def translate(text):
 NAMES = {
     "exp": np.exp, "ln": np.log, "sqrt": np.sqrt, "abs": np.abs, "sin": np.sin, "cos": np.cos, "sinh": np.sinh,
     "cosh": np.cosh, "tanh": np.tanh, "atan": np.arctan, "floor": np.floor, "erf": special.erf,
-    "gamma": special.gamma, "pi": np.pi, "where": np.where, "na": lambda: np.nan,
+    "gamma": special.gamma, "pi": np.pi, "log10": np.log10, "log": np.log10, "erfc": special.erfc, "where": np.where, "na": lambda: np.nan,
 }  # fmt: skip
 
 
@@ -74,10 +74,26 @@ def voigt(x, y0, xc, area, wg, wl):
     return y0 + area * special.voigt_profile(x - xc, wg / np.sqrt(8 * np.log(2)), wl / 2)
 
 
+def giddings(x, y0, xc, w, A):
+    # The modified Bessel function I1 scaled by exp(-z) (i1e), so that large arguments stay finite.
+    z = 2 * np.sqrt(xc * np.abs(x)) / w
+    body = A / w * np.sqrt(xc / np.abs(x)) * special.i1e(z) * np.exp(z - (np.abs(x) + xc) / w)
+    at_zero = A * xc / w**2 * np.exp(-xc / w)
+    return y0 + np.where(x > 0, body, np.where(x == 0, at_zero, 0.0))
+
+
+def pearson_iv(x, y0, A, m, v, alpha, lam):
+    t = (x - lam) / alpha
+    k = 2 ** (2 * m - 2) * np.abs(special.gamma(m + 1j * v / 2)) ** 2 / (np.pi * alpha * special.gamma(2 * m - 1))
+    return y0 + A * k * (1 + t * t) ** (-m) * np.exp(-v * np.arctan(t))
+
+
 CODE = {
     "GaussMod": gauss_mod,
     "Voigt": voigt,
     "GammaCDF": lambda x, y0, a1, a, b: y0 + a1 * special.gammainc(a, x / b),
+    "Giddings": giddings,
+    "PearsonIV": pearson_iv,
 }
 
 
@@ -109,13 +125,16 @@ def smallest(f, x, y, truth):
 
 def main():
     table = {e["name"]: e for e in json.loads((ROOT / "crates/fit/data/functions.json").read_text())}
+    # The functions of the published reference (T780) are written in the page's form.
+    for e in json.loads((ROOT / "crates/fit/data/documented_functions.json").read_text()):
+        table[e["name"]] = e
     cases = (ROOT / "crates/fit/tests/start_values/cases.rs").read_text()
     rows = []
     for name, truth, x0, x1 in re.findall(r'c\("(\w+)", &\[([^\]]*)\], ([-\d.]+), ([-\d.]+),', cases):
         truth = np.array([float(v) for v in truth.split(",")])
         n = 13 if name == "Poisson" else 60
         x = float(x0) + (float(x1) - float(x0)) * np.arange(n) / (n - 1)
-        f = model(table[name])
+        f = model(table.get(name, {"name": name}))
         v = f(x, *truth)
         size = np.ptp(v) if np.ptp(v) > 0 else np.max(np.abs(v))
         y = v + 0.005 * size * np.sin(37.0 * np.arange(1, n + 1))

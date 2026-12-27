@@ -121,3 +121,32 @@ fn matrix_as_ascii_is_in_the_export_menu_of_a_matrix_window() {
     menu_path(&mut h, &["File", "Export"]);
     h.get_by_label("Matrix as ASCII...");
 }
+
+#[test]
+fn set_dimensions_refuses_a_range_that_is_not_finite() {
+    // A number box takes "nan" and "inf"; the project file cannot hold them.
+    let mut h = start(Vec::new());
+    menu_path(&mut h, &["File", "New", "Matrix..."]);
+    let before = project(&h).clone();
+    for (row, text) in [("X from / to", "nan"), ("Y from / to", "inf")] {
+        menu_path(&mut h, &["Matrix", "Set Dimensions/Labels..."]);
+        let line = h.get_by_label(row).rect();
+        let first = h
+            .query_all_by_role(egui::accesskit::Role::SpinButton)
+            .map(|n| n.rect())
+            .filter(|r| r.left() > line.right() && (r.center().y - line.center().y).abs() < 6.0)
+            .min_by(|a, b| a.left().total_cmp(&b.left()))
+            .expect("the box of the first end");
+        double_click_at(&mut h, first.center());
+        ctrl(&mut h, egui::Key::A);
+        h.event(egui::Event::Text(text.to_string()));
+        settle(&mut h);
+        h.key_press(egui::Key::Tab);
+        settle(&mut h);
+        click(&mut h, "OK");
+        assert!(h.state().matrix_dialog.is_some(), "{row} {text}: the window stays open");
+        assert!(has_label(&h, "the X and Y ranges must be finite numbers"), "{row} {text}: it says why");
+        assert!(project(&h) == &before, "{row} {text}: the matrix is as it was");
+        click(&mut h, "Cancel");
+    }
+}

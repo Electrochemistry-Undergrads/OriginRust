@@ -148,6 +148,23 @@ mod tests {
     }
 
     #[test]
+    fn a_range_that_is_not_finite_becomes_the_column_and_row_numbers() {
+        // A project with such a range can be saved but not opened, so neither tool passes it on.
+        let mut p = Project::new();
+        let b = book(&mut p, &sample(), 4, 6);
+        let s = p.matrix_sheet_mut(b, 0).unwrap();
+        (s.x_from, s.y_to) = (f64::NAN, f64::INFINITY);
+        let d = p.matrix_dwt2(b, 0, Wavelet::Haar).unwrap();
+        for q in &p.matrix_book(d).unwrap().sheets {
+            assert_eq!((q.x_from, q.x_to, q.y_from, q.y_to), (1.0, 3.0, 1.0, 2.0), "{}", q.name);
+        }
+        p.matrix_sheet_mut(d, 0).unwrap().x_to = f64::NAN;
+        let r = p.matrix_idwt2(d, Wavelet::Haar).unwrap();
+        let back = &p.matrix_book(r).unwrap().sheets[0];
+        assert_eq!((back.x_from, back.x_to, back.y_from, back.y_to), (1.0, 6.0, 1.0, 2.0));
+    }
+
+    #[test]
     fn reconstruction_needs_the_four_sheets() {
         let mut p = Project::new();
         let b = book(&mut p, &sample(), 4, 6);

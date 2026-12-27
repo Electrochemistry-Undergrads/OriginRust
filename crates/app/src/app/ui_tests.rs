@@ -2419,6 +2419,33 @@ fn continuous_wavelet_apply_then_ok_makes_one_pseudo_column_one_matrix_and_one_g
 }
 
 #[test]
+fn auto_apply_is_not_offered_while_continuous_wavelet_makes_an_output() {
+    // T803: each run adds a column, or a matrix and a graph, so an option change must not run it.
+    for output in ["Use Pseudo-Frequency", "Coefficient Matrix"] {
+        let mut h = start(vec![data_file("wavelet-cwt-auto")]);
+        show_window(&mut h, "Book1 - sample.csv");
+        menu_path(&mut h, &["Analysis", "Signal Processing", "Wavelet", "Continuous Wavelet..."]);
+        assert!(!is_disabled(&h, "Auto Apply"));
+        click(&mut h, "Auto Apply");
+        settle(&mut h);
+        let sheets = |h: &Harness<'static, ArgosApp>| project(h).workbooks().next().unwrap().sheets.len();
+        assert_eq!(sheets(&h), 2, "Auto Apply ran it without an output");
+        let before = project(&h).clone();
+        click(&mut h, output);
+        settle(&mut h);
+        assert!(is_disabled(&h, "Auto Apply"), "{output}");
+        h.get(By::new().role(egui::accesskit::Role::ComboBox).value("Morlet")).click();
+        settle(&mut h);
+        click(&mut h, "MexHat");
+        settle(&mut h);
+        assert!(project(&h) == &before, "{output}: ticking it and changing an option run nothing");
+        click(&mut h, output);
+        settle(&mut h);
+        assert!(!is_disabled(&h, "Auto Apply"), "{output}: offered again without it");
+    }
+}
+
+#[test]
 fn fft_filters_open_from_signal_processing_and_add_a_column_per_input() {
     let mut h = start(vec![data_file("fftfilter")]);
     show_window(&mut h, "Book1 - sample.csv");

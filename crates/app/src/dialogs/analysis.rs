@@ -4804,12 +4804,13 @@ impl AnalysisDialog {
         )
     }
 
-    /// True when FFT or IFFT makes a result graph, so that every run writes a new sheet and new graphs.
-    /// Continuous Wavelet with Use Pseudo-Frequency or Coefficient Matrix ticked (T803).
+    /// True for Continuous Wavelet with Use Pseudo-Frequency or Coefficient Matrix ticked (T803): every run adds a
+    /// column, or a matrix and a graph.
     fn cwt_outputs_on(&self) -> bool {
         self.kind == AnalysisKind::ContinuousWavelet && self.wavelet.cwt_outputs.any()
     }
 
+    /// True when FFT or IFFT makes a result graph, so that every run writes a new sheet and new graphs.
     fn makes_fft_graphs(&self) -> bool {
         match self.kind {
             AnalysisKind::Fft => !self.fft.graphs.is_empty(),

@@ -5232,14 +5232,15 @@ impl Project {
         }
         let mut cwt_heat = None;
         if let (Tool::ContinuousWavelet(spec), Some(extra)) = (&request.tool, cwt_extra) {
+            let mut labels = extra.uneven_scales.then_some(spec.scales);
             if let Some(values) = extra.pseudo {
-                self.add_pseudo_frequency(spec.scales, values)?;
+                labels = Some(self.add_pseudo_frequency(spec.scales, values)?);
             }
             if let Some(sheets) = extra.matrix {
                 let names: Vec<&str> = sheets.iter().map(|s| s.name.as_str()).collect();
                 let label = format!("CWT coefficients of {}", names.join(", "));
                 let book = self.adopt_matrix_book(&label, sheets);
-                cwt_heat = Some(self.coefficient_heat_map(book)?);
+                cwt_heat = Some(self.coefficient_heat_map(book, labels)?);
             }
         }
         if !graph_plots.is_empty() {

@@ -229,6 +229,16 @@ impl MatrixSheet {
         Ok(())
     }
 
+    /// Makes an X or Y range with an end that is not finite the column or row numbers (1 to n).
+    pub(crate) fn mend_ranges(&mut self) {
+        if !(self.x_from.is_finite() && self.x_to.is_finite()) {
+            (self.x_from, self.x_to) = (1.0, self.cols as f64);
+        }
+        if !(self.y_from.is_finite() && self.y_to.is_finite()) {
+            (self.y_from, self.y_to) = (1.0, self.rows as f64);
+        }
+    }
+
     /// The X coordinate of 0-based column `col`.
     pub fn x_at(&self, col: usize) -> f64 {
         spaced(self.x_from, self.x_to, col, self.cols)

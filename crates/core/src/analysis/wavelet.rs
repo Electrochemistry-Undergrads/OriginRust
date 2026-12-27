@@ -106,8 +106,8 @@ pub struct CwtSpec {
     pub outputs: CwtOutputs,
 }
 
-/// One signal of a Continuous Wavelet run, as the run used it: its coefficients (one row per scale) and the X
-/// coordinates of its first and last value, and the X step of the sheet (`None` without one).
+/// One signal of a Continuous Wavelet run, as the run used it: its coefficients (one row per scale), the X
+/// coordinates of its first and last value ([`x_range`], always finite) and the X step (`None` without one).
 pub(super) struct CwtRun {
     /// The short name of the signal's column.
     pub short: String,
@@ -128,6 +128,9 @@ pub(super) struct CwtRuns {
 pub(super) struct CwtExtras {
     pub pseudo: Option<Vec<f64>>,
     pub matrix: Option<Vec<MatrixSheet>>,
+    /// The scales are not evenly spaced, so the rows of the matrix stand at their numbers and the heat map takes
+    /// its Y tick labels from the scale column (from the pseudo-frequency column when there is one).
+    pub uneven_scales: bool,
 }
 
 fn error(name: &str, e: wt::WaveletError) -> AnalysisError {
@@ -361,25 +364,44 @@ pub(super) fn run_cwt(
         }
         // The rows the run used: `first` and the values as far as the last one (trailing blanks left out).
         let used = &inp.xs()[..y.len()];
-        let x_from = used.first().copied().unwrap_or(f64::NAN);
-        let x_to = used.last().copied().unwrap_or(f64::NAN);
-        runs.push(CwtRun { short: inp.short.clone(), x_from, x_to, step: x_step(used), coefficients });
+        let (x_from, x_to) = x_range(used, inp.first);
+        let step = signed_x_step(used).map(f64::abs);
+        runs.push(CwtRun { short: inp.short.clone(), x_from, x_to, step, coefficients });
     }
     Ok(CwtRuns { scales, runs })
 }
 
-/// The mean X step of the finite values of `x` (its first and last finite values), `None` without a step.
-fn x_step(x: &[f64]) -> Option<f64> {
+/// The mean X step from the first to the last finite value of `x`, negative when X falls, `None` without a step.
+fn signed_x_step(x: &[f64]) -> Option<f64> {
     let a = x.iter().position(|v| v.is_finite())?;
     let b = x.iter().rposition(|v| v.is_finite())?;
     let step = (x[b] - x[a]) / (b.checked_sub(a).filter(|n| *n > 0)? as f64);
-    (step.is_finite() && step != 0.0).then(|| step.abs())
+    (step.is_finite() && step != 0.0).then_some(step)
+}
+
+/// The X coordinates of the first and last row of `x`. When the X of one of them is missing, the range goes on
+/// from the first or last finite X by the step. Without a step (one X, or all the same) the coordinates are the
+/// worksheet's row numbers; `first` is the 0-based row of `x[0]`. Both are always finite: a project with another
+/// matrix range could be saved but not opened.
+fn x_range(x: &[f64], first: usize) -> (f64, f64) {
+    let by_step = || {
+        let step = signed_x_step(x)?;
+        let a = x.iter().position(|v| v.is_finite())?;
+        let b = x.iter().rposition(|v| v.is_finite())?;
+        // An end that is only the rounding of the step is 0.
+        let clean = |v: f64| if v.abs() <= 1e-9 * step.abs() { 0.0 } else { v };
+        let from = if a == 0 { x[0] } else { clean(x[a] - step * a as f64) };
+        let to = if b + 1 == x.len() { x[b] } else { clean(x[b] + step * (x.len() - 1 - b) as f64) };
+        (from.is_finite() && to.is_finite()).then_some((from, to))
+    };
+    by_step().unwrap_or(((first + 1) as f64, (first + x.len()) as f64))
 }
 
 /// The Pseudo-Frequency values (`Fa = Fc / (floor(s) * Delta)`) and the coefficient matrix of a run. The pseudo-
 /// frequency column is one column for all signals, so they must share their X step. The matrix has the scales
-/// as rows, evenly spaced: its Y coordinates are the scales themselves when they are evenly spaced, otherwise the
-/// row numbers (1 to the number of scales); its X coordinates are the X values of each signal's rows.
+/// as rows. Its Y coordinates are the scales themselves when they are evenly spaced and the pseudo-frequency is
+/// off, otherwise the row numbers 1 to the number of scales, as the tick labels from a column need them (the tick
+/// at k shows row k). Its X coordinates are the X values of each signal's rows.
 pub(super) fn cwt_extras(spec: &CwtSpec, runs: &CwtRuns) -> Result<CwtExtras, AnalysisError> {
     let out = spec.outputs;
     let pseudo = if out.pseudo_frequency {
@@ -407,12 +429,14 @@ pub(super) fn cwt_extras(spec: &CwtSpec, runs: &CwtRuns) -> Result<CwtExtras, An
     } else {
         None
     };
+    let rows = runs.scales.len();
+    let floors: Vec<f64> = runs.scales.iter().map(|a| a.floor()).collect();
+    // Whole numbers, so the steps are exact. One scale, or the same scale in every row, has no step.
+    let steps: Vec<f64> = floors.windows(2).map(|w| w[1] - w[0]).collect();
+    let even = steps.first().is_some_and(|first| *first != 0.0 && steps.iter().all(|d| d == first));
     let matrix = if out.coefficient_matrix {
-        let rows = runs.scales.len();
-        let floors: Vec<f64> = runs.scales.iter().map(|a| a.floor()).collect();
-        let steps: Vec<f64> = floors.windows(2).map(|w| w[1] - w[0]).collect();
-        let even = steps.iter().all(|d| (d - steps[0]).abs() <= 1e-9 * steps[0].abs().max(1.0));
-        let (y_from, y_to) = if even && rows > 1 { (floors[0], floors[rows - 1]) } else { (1.0, rows as f64) };
+        let (y_from, y_to) =
+            if even && !out.pseudo_frequency { (floors[0], floors[rows - 1]) } else { (1.0, rows as f64) };
         let mut sheets = Vec::with_capacity(runs.runs.len());
         for run in &runs.runs {
             let cols = run.coefficients.first().map_or(0, Vec::len);
@@ -430,7 +454,7 @@ pub(super) fn cwt_extras(spec: &CwtSpec, runs: &CwtRuns) -> Result<CwtExtras, An
     } else {
         None
     };
-    Ok(CwtExtras { pseudo, matrix })
+    Ok(CwtExtras { pseudo, matrix, uneven_scales: !even })
 }
 
 #[cfg(test)]
@@ -676,20 +700,74 @@ mod tests {
     }
 
     #[test]
-    fn even_scales_put_their_values_on_the_rows_and_other_wavelets_get_their_pywt_centre() {
+    fn other_wavelets_get_their_pywt_centre() {
         // DGauss order 3 (PyWavelets 'gaus3', 0.4) at X from 100 with step 0.5: Fa = 0.4 / (s 0.5).
         let (mut p, book, y, s) = cwt_sheet(40, 100.0, &[2.0, 4.0, 6.0]);
-        let spec = cwt_spec(s, CwtWavelet::DGauss, 3.0, true, true);
+        let spec = cwt_spec(s, CwtWavelet::DGauss, 3.0, true, false);
         p.analyze(&request(&[y], Tool::ContinuousWavelet(spec))).unwrap();
         let v = pseudo_column(&p, book, 0);
         for (got, want) in v.iter().zip([0.4, 0.2, 0.4 / 3.0]) {
             assert!((got - want).abs() < 1e-12, "{got} vs {want}");
         }
-        let m = &p.matrix_books().next().unwrap().sheets[0];
-        assert_eq!((m.y_from, m.y_to), (2.0, 6.0));
-        assert_eq!((m.rows, m.x_from), (3, 100.0));
-        // Evenly spaced rows: the middle row is at 4, the scale of the middle row.
-        assert_eq!(m.y_from + (m.y_to - m.y_from) * 0.5, 4.0);
+        // The column shows 5 significant digits, as text of cells and tick labels; the cells keep all.
+        let b = p.workbook(book).unwrap();
+        let c = b.sheets[0].columns.iter().find(|c| c.long_name == "Pseudo-Frequency").unwrap();
+        assert_eq!((c.cell_text(1).as_str(), c.cell_text(2).as_str()), ("0.2", "0.13333"));
+    }
+
+    #[test]
+    fn the_rows_stand_at_the_scales_or_at_their_numbers_with_the_labels_of_a_column() {
+        // Scales, Use Pseudo-Frequency, the Y range of the matrix, and the long name of the label column.
+        type Case<'a> = (&'a [f64], bool, (f64, f64), Option<&'a str>);
+        let cases: [Case; 8] = [
+            (&[2.0, 4.0, 6.0], false, (2.0, 6.0), None),
+            (&[6.0, 4.0, 2.0], false, (6.0, 2.0), None),
+            (&[2.0, 4.0, 6.0], true, (1.0, 3.0), Some("Pseudo-Frequency")),
+            (&[1.0, 2.0, 4.0, 8.0, 16.0], false, (1.0, 5.0), Some("Scale")),
+            (&[1.0, 2.0, 4.0, 8.0, 16.0], true, (1.0, 5.0), Some("Pseudo-Frequency")),
+            // No step: both rows would stand at Y = 3.
+            (&[3.0, 3.0], false, (1.0, 2.0), Some("Scale")),
+            (&[3.0, 3.0], true, (1.0, 2.0), Some("Pseudo-Frequency")),
+            (&[4.0], false, (1.0, 1.0), Some("Scale")),
+        ];
+        for (scales, pseudo, y_range, label) in cases {
+            let (mut p, _, y, s) = cwt_sheet(40, 0.0, scales);
+            p.column_mut(s).unwrap().long_name = "Scale".into();
+            let spec = cwt_spec(s, CwtWavelet::Morlet, 5.0, pseudo, true);
+            let r = p.analyze(&request(&[y], Tool::ContinuousWavelet(spec))).unwrap();
+            let m = &p.matrix_books().next().unwrap().sheets[0];
+            assert_eq!((m.y_from, m.y_to), y_range, "{scales:?} {pseudo}");
+            let axis = &p.graph(r.new_graph.unwrap()).unwrap().layers[0].y_axis;
+            let got = match axis.tick_label_source {
+                crate::graph::TickLabelSource::Column { column } => Some(p.column(column).unwrap().long_name.as_str()),
+                _ => None,
+            };
+            assert_eq!(got, label, "{scales:?} {pseudo}");
+        }
+    }
+
+    #[test]
+    fn a_missing_x_at_an_end_is_filled_in_by_the_step() {
+        const NAN: f64 = f64::NAN;
+        for (x, first, want) in [
+            (vec![NAN, 0.5, 1.0, 1.5], 0, (0.0, 1.5)),
+            (vec![2.0, 2.5, 3.0, NAN, NAN], 0, (2.0, 4.0)),
+            (vec![NAN, NAN, 7.0, 6.0, NAN], 0, (9.0, 5.0)),
+            // 0.1 less the step of 0.1 with its rounding is 0.
+            (vec![NAN, 0.1, 0.2, 0.30000000000000004], 0, (0.0, 0.30000000000000004)),
+            // Missing inside: the ends are as they stand.
+            (vec![1.0, NAN, 3.0], 0, (1.0, 3.0)),
+            // No step: the row numbers of the worksheet (rows 5 to 7).
+            (vec![NAN, 2.0, NAN], 4, (5.0, 7.0)),
+            (vec![NAN, NAN, NAN], 4, (5.0, 7.0)),
+            (vec![2.0, 2.0, 2.0], 0, (1.0, 3.0)),
+            // The step or an end is beyond the largest number.
+            (vec![-1.7e308, 1.7e308], 0, (1.0, 2.0)),
+            (vec![1.0e308, 1.7e308, NAN], 0, (1.0, 3.0)),
+        ] {
+            let got = x_range(&x, first);
+            assert!((got.0 - want.0).abs() < 1e-12 && (got.1 - want.1).abs() < 1e-12, "{x:?}: {got:?}");
+        }
     }
 
     #[test]

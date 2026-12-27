@@ -2336,7 +2336,9 @@ Documentation facts only, nothing measured: Origin 2026 is not available to the 
   group or variable and one summary table; All in One puts all subsets in one graph. [same]
 - The table shows mean and median with their confidence intervals; the summary includes the Anderson-Darling normality
   test (2026 release). [W:blog; press release]
-- Not stated by Origin: the full statistic list, the default level, the destination of the outputs, the curve, the
+- The default level is 95 and the dialog also has "Output Plot Data" and "Output Graphs" (the page's pictures of the
+  dialog). [W:origin-help/graphical-summary]
+- Not stated by Origin: the full statistic list, the destination of the outputs, the curve, the
   p-value method of the test, the interval formulas.
 
 ### 22.2 What Argos does (Argos's choices)
@@ -2401,7 +2403,6 @@ a method; Argos's comes from the existing implementation, section 4).
 - **Origin's median interval** for the arrangements: the help page draws it without a number, so its formula is not
   known. Argos draws the exact binomial interval of 22.2 for the median, which may differ from Origin's. The mean
   interval (Student t) and the SD interval (chi-square) are known: the printed rows of the page match them (22.3).
-- **Origin's default level**: 95 is kept, and the page shows the level in its headings ("95% CI").
 - **Origin's box chart whisker and outlier rule**: Argos uses Tukey's 1.5 interquartile ranges (our choice; not measured).
 - **Origin's drawing**: the marks, colours (mean blue, median red, box black), fonts, sizes and the page geometry are
   Argos's own (22.5). The table under the panels is a text table, not Origin's table object; its numbers are the same
@@ -2415,13 +2416,14 @@ and the mean and median intervals in three columns under the headings "Distribut
 and one table below.
 
 **What follows the page:** the three columns and their headings; the legend of the mean and the median under the last
-heading; the band label above each panel of a row ("Luxury=N", "Height Luxury=N" in All in One); the X title (name and
+heading, each with its mark before it; the title "Summary of" the variable; the band label above each panel of a row ("Luxury=N", "Height Luxury=N" in All in One); the X title (name and
 units) and the X tick labels under the last row of each variable only; the whiskers and the intervals with end caps;
 the table under the panels, with Origin's columns in Origin's order (N, Mean, 95% UCI, 95% LCI, SD, 95% UCI, 95% LCI,
 Min, Median, Max, AD, P; upper limit before lower).
 
-**What does not follow the page:** the marks, colours, fonts and sizes, the page's geometry (Argos's inch sizes), the
-table as a text table rather than Origin's table object, and the text of the titles ("Summary of ...").
+**What does not follow the page:** the marks, colours, fonts and sizes, the page's geometry (Argos's inch sizes) and the
+table as a text table rather than Origin's table object. The page has no picture of All in One: its title "Summary of all
+variables and groups" is Argos's.
 
 **Checked against the printed rows** (N 226 and N 114, Luxury, level 95; test `graph_summary_origin` in calc, to the
 printed digits): the mean interval and the SD interval are computed from the printed N, mean and SD, and the P-value
@@ -2433,20 +2435,33 @@ the report are computed from the data (tests in `graph_summary_arrangements` in 
   each variable is one subset. A group with fewer than two numbers is not a subset (a note says so, as in the report).
 - **Graphs and rows**: a graph holds at most 40 rows, panel rows and table rows alike. A variable-group beyond that
   goes on a further graph, named "(2)", "(3)" and so on, with its own table; a note says how many graphs were made. No
-  row is left out. Per Variable: a graph per variable, a row per group. Per Group: a graph per group, a row per variable.
+  row is left out. Panels share an X scale only within one graph, so a "(2)" graph has its own X scale. Per Variable: a graph per variable, a row per group. Per Group: a graph per group, a row per variable.
   All in One: a graph with a row per subset.
-- **A subset without panels**: a constant group (all numbers equal) keeps its label and its row in the table; its
-  panels are not drawn, and a note says so.
+- **A subset without panels**: a constant group (all numbers equal) keeps its label, its place and its row in the table;
+  nothing else is drawn there, no axes either, and a note says so. The X scale, the X tick labels and the X title of the
+  variable belong to its first and last row with panels. (In Separate Graphs the note says that no graph was made.)
 - **Row contents**: a band label above each panel. Three panels: the histogram with the normal curve (the curve spans the
-  whole X range of the variable's panels, from the lowest to the highest bin edge over its groups); a horizontal box
+  whole X range of the variable's panels, from the lowest to the highest bin edge over its groups, with a point at each
+  end and points a twentieth of an SD apart up to 5 SD from the group's mean, so that a narrow group beside a distant one
+  has the right height); a horizontal box
   chart (box = first to third quartile, median line, whiskers to the most extreme numbers within 1.5 interquartile
   ranges, the numbers beyond drawn as outliers, a square at the mean); the interval plot with the mean interval (blue,
   height 2) and the median interval (red, height 1), each estimate marked and named, with an end cap on each end.
 - **X linked**: the panels of one variable in a column share its X scale (the layer link to the variable's first row,
   units "Page" so each panel keeps its place). Rows of different variables keep their own scales, even when their names
   are the same: the variable's position decides, not its name.
-- **Text fits**: titles, band labels, X titles and table cells are shortened with "..." to the width of their space
-  (estimated at 0.65 em per character); the table's first column is at most 2.6 in wide.
+- **Table numbers**: four decimals (A-squared and P five), no zeros that add nothing. Below 0.1 four decimals are too few
+  for a small unit: six significant digits (0.000315233), and exponent form below 0.0001 and from 10 million up. P keeps
+  its five decimals ("0.00143") and has the exponent form below 0.001, as the page prints it.
+- **Text fits**: titles, band labels, X titles and the table's first column are shortened with "..." to their space. The
+  width is a sum over the characters, by kind, of at least their width in Arial Bold (one em for characters from U+2E80).
+  The variable's name is cut first, then the group columns' names (left out when they do not even fit as a letter and
+  "..."), a group's value only when it is too long alone. Texts of different rows stay different: where the start of a
+  name is also the start of another one, the text goes on at the word where they differ ("Samp...with the number 7"), and
+  where even that does not do, the texts end in a number ("#3"). The table's first column is at most 2.6 in wide, less
+  when the numbers are long; the table then has smaller type, from 8 down to 6 points, rather than less than 1.6 in.
+- **Names with `%(1)` or `\l(1)`** are drawn as they are in the three arrangements (written as `\v(...)` in the label);
+  other markup works as in every title. Separate Graphs still puts the plot's name there.
 - **Result sheet**: the report table (`Report.table`) has one row per subset, named "variable group", with the columns
   N, Mean, Mean upper, Mean lower, SD, SD upper, SD lower, Minimum, Median, Maximum, A-Squared, P-Value. The long-form
   tables and the graph data are on the same sheet as for Separate Graphs.

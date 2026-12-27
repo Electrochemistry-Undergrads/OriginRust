@@ -14,6 +14,7 @@ use super::*;
 use crate::graph::{AxisSide, DataLabels, Font, LabelForm, LabelPosition, PlotKind, ScaleKind, TextLabel};
 
 mod arrange;
+mod labels;
 use arrange::{Plot, Subset};
 
 /// The most groups one run takes; a near-unique grouping column (an ID) is refused.
@@ -272,6 +273,13 @@ pub(super) fn run(
     // The normal curve of each subset's panel (aligned with `subsets`), made again once every subset is known.
     let mut curves: Vec<Option<CurveSpan>> = Vec::new();
 
+    // What becomes of a variable-group whose graph cannot be drawn: in the other arrangements it has a row in the table.
+    let not_drawn = if spec.arrangement == GraphArrangement::SeparateGraphs {
+        "no graph was made"
+    } else {
+        "so its panels are not drawn; its row is in the table"
+    };
+
     for (var_index, &vid) in columns.iter().enumerate() {
         let c = sheet.column(vid).ok_or(AnalysisError::NoSuchColumn(vid))?;
         let y = sheet.values_of(c).ok_or_else(|| AnalysisError::NotNumeric(c.short_name.clone()))?;
@@ -413,15 +421,11 @@ pub(super) fn run(
                 notes.push(format!("{title}: the Anderson-Darling test needs at least 8 numbers with some spread."));
             }
             if !(st.sd.is_finite() && st.mean.is_finite() && st.variance.is_finite()) {
-                notes.push(format!(
-                    "{title}: the mean or spread is too large to compute (not finite), so its panels are not drawn; its row is in the table."
-                ));
+                notes.push(format!("{title}: the mean or spread is too large to compute (not finite), {not_drawn}."));
                 continue;
             }
             if st.sd <= 0.0 {
-                notes.push(format!(
-                    "{title}: all numbers are equal, so its panels are not drawn; its row is in the table."
-                ));
+                notes.push(format!("{title}: all numbers are equal, {not_drawn}."));
                 continue;
             }
 
@@ -528,13 +532,14 @@ pub(super) fn run(
         }
     }
     // The normal curves of one variable's panels span the whole X range of the variable: from the lowest bin edge to
-    // the highest over its groups, so that each curve covers its panel's full width on the shared X scale.
+    // the highest over its groups, so that each curve covers its panel's full width on the shared X scale. The points
+    // lie around the group's own mean, so that a narrow group beside a distant one keeps its curve.
     for var in 0..columns.len() {
         let mine: Vec<&CurveSpan> = curves.iter().flatten().filter(|c| c.var == var).collect();
         let lo = mine.iter().map(|c| c.lo).fold(f64::INFINITY, f64::min);
         let hi = mine.iter().map(|c| c.hi).fold(f64::NEG_INFINITY, f64::max);
         for c in mine {
-            let (cx, cy) = curve_points(lo, hi, c.n, c.mean, c.sd, c.width);
+            let (cx, cy) = normal_curve(&curve_grid(lo, hi, c.mean, c.sd), c.n, c.mean, c.sd, c.width);
             plot_columns[c.x] = value_column("Normal curve X", &c.title, &c.units, Designation::X, cx);
             plot_columns[c.y] = value_column("Normal curve count", &c.title, "", Designation::Y, cy);
         }
@@ -639,14 +644,25 @@ fn histogram_and_curve(
 /// The normal curve of a histogram with bins `width` wide, as counts per bin, at 101 points from `lo` to `hi`, for
 /// `n` numbers with the given mean and spread.
 fn curve_points(lo: f64, hi: f64, n: f64, mean: f64, sd: f64, width: f64) -> (Vec<f64>, Vec<f64>) {
-    let (mut cx, mut cy) = (Vec::new(), Vec::new());
-    for i in 0..=100 {
-        let x = lo + (hi - lo) * f64::from(i) / 100.0;
+    let xs: Vec<f64> = (0..=100).map(|i| lo + (hi - lo) * f64::from(i) / 100.0).collect();
+    normal_curve(&xs, n, mean, sd, width)
+}
+
+/// X values for the normal curve of a group whose panel spans `lo` to `hi`, however narrow the group is in it: the two
+/// ends, and between them the mean and the points up to 5 spreads from it, a twentieth of a spread apart. Beyond them
+/// the curve is less than 4e-6 of its height.
+fn curve_grid(lo: f64, hi: f64, mean: f64, sd: f64) -> Vec<f64> {
+    let near = (-100..=100).map(|i| mean + sd * f64::from(i) / 20.0).filter(|x| *x > lo && *x < hi);
+    std::iter::once(lo).chain(near).chain([hi]).collect()
+}
+
+/// The normal curve as counts per bin of `width` at these X values.
+fn normal_curve(xs: &[f64], n: f64, mean: f64, sd: f64, width: f64) -> (Vec<f64>, Vec<f64>) {
+    let height = |x: &f64| {
         let z = (x - mean) / sd;
-        cx.push(x);
-        cy.push(n * width * (-0.5_f64 * z * z).exp() / (sd * (2.0 * std::f64::consts::PI).sqrt()));
-    }
-    (cx, cy)
+        n * width * (-0.5_f64 * z * z).exp() / (sd * (2.0 * std::f64::consts::PI).sqrt())
+    };
+    (xs.to_vec(), xs.iter().map(height).collect())
 }
 
 const BLUE: crate::color::Color = crate::color::Color::rgb(70, 120, 190);

@@ -4,6 +4,7 @@
 
 mod constant_axes;
 mod drawn_from;
+mod graph_summary;
 mod label_links;
 mod origin_cases;
 mod picture;

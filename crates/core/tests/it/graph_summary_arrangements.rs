@@ -609,12 +609,75 @@ fn a_constant_group_keeps_its_table_row_and_its_label_without_panels() {
     let (r, graphs) = run_graphs(&mut p, &[yid], vec![gid], GraphArrangement::PerVariable);
     let rows: Vec<&str> = r.table.as_ref().unwrap().rows.iter().map(|r| r.0.as_str()).collect();
     assert_eq!(rows, ["V flat", "V moving"]);
-    assert!(r.notes.iter().any(|n| n.contains("V flat") && n.contains("panels are not drawn")), "{:?}", r.notes);
+    let flat = |r: &argos_core::analysis::Report| r.notes.iter().find(|n| n.contains("V flat: all numbers")).cloned();
+    assert_eq!(
+        flat(&r).as_deref(),
+        Some("V flat: all numbers are equal, so its panels are not drawn; its row is in the table.")
+    );
     let gr = p.graph(graphs[0]).unwrap();
     assert!(gr.layers[0].labels.iter().any(|l| l.text == "G=flat"), "its label stays above its panels");
     assert_eq!(table_of(gr).len(), 3, "the header and both rows");
     assert_eq!(gr.layers[1].plots.len(), 0, "no box chart for the constant group");
     assert_fits(gr);
+    // Separate Graphs has no panels and no row under a graph: there the note says that no graph was made.
+    let (r, graphs) = run_graphs(&mut p, &[yid], vec![gid], GraphArrangement::SeparateGraphs);
+    assert_eq!(graphs.len(), 1);
+    assert_eq!(flat(&r).as_deref(), Some("V flat: all numbers are equal, no graph was made."));
+}
+
+#[test]
+fn a_constant_group_has_no_axes_and_leaves_the_scale_to_the_other_groups() {
+    use argos_core::graph::AxisSide;
+    // Constant groups before, between and after two groups with spread, and a variable that is constant throughout.
+    let mut y = Vec::new();
+    let mut g = Vec::new();
+    for (group, values) in [
+        ("a", [700.0, 700.0, 700.0]),
+        ("b", [1.0, 2.0, 4.0]),
+        ("c", [5.0, 5.0, 5.0]),
+        ("d", [3.0, 6.0, 7.0]),
+        ("e", [0.0, 0.0, 0.0]),
+    ] {
+        for v in values {
+            y.push(v);
+            g.push(group.to_string());
+        }
+    }
+    let n = y.len();
+    let (mut p, yid, gid) = one_variable_by(y, g);
+    let book = p.workbooks().next().unwrap().id;
+    let still = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![9.0; n])).unwrap();
+    let (_r, graphs) = run_graphs(&mut p, &[yid, still], vec![gid], GraphArrangement::AllInOne);
+    let gr = p.graph(graphs[0]).unwrap();
+    assert_fits(gr);
+    for band in 0..10 {
+        for layer in &gr.layers[3 * band..3 * band + 3] {
+            let drawn = band == 1 || band == 3;
+            let shown = [&layer.x_axis, &layer.y_axis].map(|a| a.side != AxisSide::Hidden);
+            assert_eq!(shown, [drawn; 2], "the axes of row {band}");
+            assert_eq!(layer.plots.is_empty(), !drawn, "the plots of row {band}");
+            // The second group follows the first one that is drawn, not the constant one above it.
+            assert_eq!(layer.link.is_some(), band == 3, "the link of row {band}");
+            assert_eq!(layer.x_axis.show_tick_labels, !drawn || band == 3, "the tick labels of row {band}");
+        }
+    }
+    assert_eq!(gr.layers[9].link.as_ref().unwrap().parent, 3);
+    assert_eq!(gr.layers[9].x_axis.title.as_deref(), Some("V"), "the X title is under the last row that is drawn");
+    // The legend is with the first row that is drawn (its marks are that row's), above the panels all the same.
+    let legend: Vec<_> = gr.layers[5].labels.iter().filter(|l| l.text.starts_with(r"\l(")).collect();
+    assert_eq!(legend.len(), 2);
+    let top = |k: usize, y: f64| gr.layers[k].frame.top + y * gr.layers[k].frame.height;
+    let heading = gr.layers[2].labels.iter().find(|l| l.text == "95% CI").unwrap();
+    let (heading, first) = (top(2, heading.y), top(2, gr.layers[2].labels[0].y));
+    for l in legend {
+        assert!(top(5, l.y) > heading && top(5, l.y) < first, "the legend is between the heading and the first row");
+    }
+    // Nothing but constant groups: the labels and the table, no axes and no legend.
+    let (_r, graphs) = run_graphs(&mut p, &[still], vec![gid], GraphArrangement::PerVariable);
+    let gr = p.graph(graphs[0]).unwrap();
+    assert_eq!(table_of(gr).len(), 6);
+    assert!(gr.layers.iter().all(|l| l.x_axis.side == AxisSide::Hidden && l.y_axis.side == AxisSide::Hidden));
+    assert!(gr.layers.iter().flat_map(|l| &l.labels).all(|l| !l.text.contains(r"\l(")));
 }
 
 #[test]
@@ -649,6 +712,27 @@ fn two_variables_with_the_same_name_do_not_share_an_x_scale() {
     );
 }
 
+/// Advance widths of Arial Bold in em, from the font's own table.
+fn arial_bold(text: &str) -> f64 {
+    let one = |c: char| match c {
+        ' ' | '.' | ',' | '/' | '\\' | 'i' | 'j' | 'l' | 'I' => 0.278,
+        '(' | ')' | '-' | 'f' | 't' => 0.333,
+        '*' | 'r' => 0.389,
+        'z' => 0.5,
+        '0'..='9' | 'a' | 'c' | 'e' | 'k' | 's' | 'v' | 'x' | 'y' | 'J' => 0.556,
+        '=' => 0.584,
+        'b' | 'd' | 'g' | 'h' | 'n'..='q' | 'u' | 'F' | 'L' | 'T' | 'Z' => 0.611,
+        'E' | 'P' | 'S' | 'V' | 'X' | 'Y' => 0.667,
+        'A'..='D' | 'H' | 'K' | 'N' | 'R' | 'U' => 0.722,
+        'G' | 'O' | 'Q' | 'w' => 0.778,
+        'M' => 0.833,
+        'm' | '%' => 0.889,
+        'W' => 0.944,
+        _ => panic!("no width for {c:?}"),
+    };
+    text.chars().map(one).sum()
+}
+
 #[test]
 fn the_title_axis_titles_and_labels_fit_their_space_even_with_long_names() {
     let long = "Northern plant line number one measured in winter";
@@ -672,10 +756,9 @@ fn the_title_axis_titles_and_labels_fit_their_space_even_with_long_names() {
         for w in graphs {
             let gr = p.graph(w).unwrap();
             assert_fits(gr);
-            // Inches, with a generous 0.65 em per character (as the graph is laid out). Every text stays on the page
-            // (its start plus its width) and in its space: a band label or X title in its panel's width, a title in
-            // the page's text width.
-            let inches = |text: &str, pt: f64| text.chars().count() as f64 * pt * 0.65 / 72.0;
+            // Inches in Arial Bold. Every text stays on the page (its start plus its width) and in its space: a band
+            // label or X title in its panel's width, a title in the page's text width.
+            let inches = |text: &str, pt: f64| arial_bold(text) * pt / 72.0;
             let panels = gr.layers.len() - 1;
             for (k, layer) in gr.layers[..panels].iter().enumerate() {
                 let width = layer.frame.width * 11.0;
@@ -699,10 +782,15 @@ fn the_title_axis_titles_and_labels_fit_their_space_even_with_long_names() {
                 }
             }
             let table = gr.layers.last().unwrap().labels.iter().find(|t| t.table).unwrap();
-            let cells = table.cells();
+            let (cells, pt) = (table.cells(), table.font.size_pt);
             let cols = cells.iter().map(Vec::len).max().unwrap();
             let total: f64 = (0..cols)
-                .map(|c| cells.iter().map(|r| inches(r.get(c).map_or("", String::as_str), 8.0)).fold(0.0, f64::max))
+                .map(|c| {
+                    let widest =
+                        cells.iter().map(|r| inches(r.get(c).map_or("", String::as_str), pt)).fold(0.0, f64::max);
+                    // As the plot crate draws a table: 0.4 em on each side of a cell.
+                    widest.max(2.5 * pt / 72.0) + 0.8 * pt / 72.0
+                })
                 .sum();
             assert!(total <= 9.8, "the table is {total:.2} in wide, the page holds 9.8");
         }
@@ -721,16 +809,15 @@ fn the_page_has_the_headings_the_legend_and_a_band_label_above_each_panel() {
     assert!(text(0).contains(&"Distribution"), "{:?}", text(0));
     assert!(text(1).contains(&"Detect Outliers"), "{:?}", text(1));
     assert!(text(2).contains(&"95% CI"), "{:?}", text(2));
-    // The legend of the mean (blue) and the median (red) under the last heading.
-    let legend: Vec<(&str, _)> = gr.layers[2]
-        .labels
-        .iter()
-        .filter(|l| l.text == "Mean" || l.text == "Median")
-        .map(|l| (l.text.as_str(), l.font.color))
-        .collect();
-    assert_eq!(legend.len(), 2, "{legend:?}");
-    assert_eq!(legend[0].1, argos_core::color::Color::rgb(70, 120, 190), "the mean is blue");
-    assert_eq!(legend[1].1, argos_core::color::Color::rgb(200, 30, 30), "the median is red");
+    // The legend under the last heading: before each word the mark of that estimate's plot, the mean's blue and the
+    // median's red.
+    let legend: Vec<&str> = text(2).into_iter().filter(|t| t.ends_with("Mean") || t.ends_with("Median")).collect();
+    assert_eq!(legend, [r"\l(3) Mean", r"\l(4) Median"]);
+    for (k, name, color) in [(2, "Mean", (70, 120, 190)), (3, "Median", (200, 30, 30))] {
+        let plot = &gr.layers[2].plots[k];
+        assert_eq!((plot.label.as_deref(), plot.kind), (Some(name), PlotKind::Scatter));
+        assert_eq!(plot.symbol.color, argos_core::color::Color::rgb(color.0, color.1, color.2), "{name}");
+    }
     // The row's label above each of its three panels: "Lot=a" over the first row, "Lot=b" over the second.
     for k in 0..3 {
         assert!(text(k).contains(&"Lot=a"), "layer {k}: {:?}", text(k));
@@ -766,29 +853,166 @@ fn the_histogram_counts_and_the_normal_curve_are_the_numbers_of_the_bins() {
     }
     assert_eq!(counts, want, "the bars count the numbers of their bins");
     assert_eq!(counts.iter().sum::<f64>(), 7.0, "every number is counted once");
-    assert_eq!(curve_x.len(), 101);
-    // The curve covers the panel's bins; it spans the variable's whole range (over its groups), so it may reach further.
-    assert!(curve_x[0] <= edges[0] + 1e-12 && curve_x[100] >= edges[last + 1] - 1e-12, "the curve covers the bins");
     // The curve is the count per bin of the normal density with the group's mean and SD, times N and the bin width.
-    // Reference (scipy, `norm.pdf(x, mean, sd) * 7 * 1`, with the mean and SD of the seven numbers from numpy):
-    // the curve of the variable's whole range starts at 9.1 and ends at 18 (the groups' bins), with bin width 1.
+    // Reference (scipy, `norm.pdf(x, mean, sd) * 7 * 1`, with the mean and SD of the seven numbers from numpy). It
+    // covers the panel's bins and spans the variable's whole range over its groups, 9.1 to 18.
     assert!((w - 1.0).abs() < 1e-12, "bin width {w}");
-    let (mean, sd) = (13.285_714_285_714_288, 1.232_110_075_478_338_7);
-    let density =
-        |x: f64| 7.0 * w * (-0.5 * ((x - mean) / sd).powi(2)).exp() / (sd * (2.0 * std::f64::consts::PI).sqrt());
-    assert!((curve_x[0] - 9.1).abs() < 1e-9 && (curve_x[100] - 18.0).abs() < 1e-9, "the variable's range: 9.1 to 18");
-    for (i, want) in [(0, 0.007_067_752_322_778_366), (50, 2.214_969_454_226_894_3), (100, 0.001_501_010_423_106_204_5)]
-    {
-        assert!(
-            (curve_y[i] - want).abs() <= 1e-12 * want,
-            "curve count at {}: {} against scipy {want}",
-            curve_x[i],
-            curve_y[i]
-        );
-        assert!(
-            (density(curve_x[i]) - want).abs() <= 1e-12 * want,
-            "the closed form agrees with scipy at {}",
-            curve_x[i]
-        );
+    assert!(curve_x[0] <= edges[0] + 1e-12 && *curve_x.last().unwrap() >= edges[last + 1] - 1e-12);
+    for (x, want) in [
+        (9.1, 0.007_067_752_322_778_366),
+        (12.053_604_210_235_95, 1.374_710_835_780_176_5),
+        (13.285_714_285_714_288, 2.266_514_996_012_728),
+        (14.517_824_361_192_627, 1.374_710_835_780_176_5),
+        (16.365_989_474_410_135, 0.099_583_718_936_268_76),
+        (18.0, 0.001_501_010_423_106_204_5),
+    ] {
+        let at = curve_x.iter().position(|v| (v - x).abs() < 1e-9).unwrap_or_else(|| panic!("no point at {x}"));
+        assert!((curve_y[at] - want).abs() <= 1e-9 * want, "at {x}: {} against scipy {want}", curve_y[at]);
     }
+}
+
+#[test]
+fn a_narrow_group_beside_a_distant_one_keeps_its_smooth_normal_curve() {
+    // Ten numbers near 10, ten near 12 with a hundredth of a spread, thirty-one near 1000 with one far from the others.
+    let mut y = Vec::new();
+    let mut g = Vec::new();
+    for j in 0..10 {
+        for (group, v) in [("a", 10.0 + 0.5 * f64::from(j * j % 7)), ("b", 12.0 + 0.01 * f64::from(j * j % 7))] {
+            y.push(v);
+            g.push(group.to_string());
+        }
+        y.extend([1000.0 + f64::from(j), 1003.0 - f64::from(j), 1001.0]);
+        g.extend(["c", "c", "c"].map(String::from));
+    }
+    y.push(1200.0);
+    g.push("c".into());
+    let (mut p, yid, gid) = one_variable_by(y, g);
+    let (r, graphs) = run_graphs(&mut p, &[yid], vec![gid], GraphArrangement::PerVariable);
+    let gr = p.graph(graphs[0]).unwrap();
+    let table = r.table.unwrap();
+    let ends: Vec<(f64, f64)> = (0..3).map(|b| xy(&p, gr, 3 * b, 1).0).map(|x| (x[0], x[x.len() - 1])).collect();
+    assert!(ends[0].0 <= 10.0 && ends[0].1 >= 1200.0, "the whole range: {ends:?}");
+    for (band, (name, row)) in table.rows.iter().enumerate() {
+        assert_eq!(ends[band], ends[0], "{name}: every curve spans the variable's range");
+        let (centres, _) = xy(&p, gr, 3 * band, 0);
+        let (x, y) = xy(&p, gr, 3 * band, 1);
+        let (n, mean, sd, width) = (row[0], row[1], row[4], centres[1] - centres[0]);
+        let top = n * width / (sd * std::f64::consts::TAU.sqrt());
+        let highest = y.iter().copied().fold(0.0, f64::max);
+        assert!((highest - top).abs() <= 1e-3 * top, "{name}: the highest point {highest}, the density {top}");
+        assert!(x.windows(2).all(|w| w[0] < w[1]), "{name}: X ascends");
+        // Smooth: a line through the neighbours of a point passes it by, and the curve is drawn right between points.
+        let density = |x: f64| top * (-0.5 * ((x - mean) / sd).powi(2)).exp();
+        for k in 1..x.len() {
+            let middle = (x[k - 1] + x[k]) / 2.0;
+            let drawn = (y[k - 1] + y[k]) / 2.0;
+            assert!((drawn - density(middle)).abs() <= 1e-3 * top, "{name}: {drawn} at {middle}");
+            if k + 1 < x.len() {
+                let line = y[k - 1] + (y[k + 1] - y[k - 1]) * (x[k] - x[k - 1]) / (x[k + 1] - x[k - 1]);
+                assert!((line - y[k]).abs() <= 2e-3 * top, "{name}: the curve has a corner at {}", x[k]);
+            }
+        }
+    }
+}
+
+#[test]
+fn small_numbers_keep_their_digits_in_the_table_under_the_panels() {
+    let y = [3.269e-4, 3.232e-4, 3.312e-4, 2.95e-4, 3.0e-4, 0.0123, 0.0456, 0.0789, 0.0987, 0.0511];
+    let g = ["a", "a", "a", "a", "a", "b", "b", "b", "b", "b"].map(String::from).to_vec();
+    let (mut p, yid, gid) = one_variable_by(y.to_vec(), g);
+    let (_r, graphs) = run_graphs(&mut p, &[yid], vec![gid], GraphArrangement::PerVariable);
+    let cells = table_of(p.graph(graphs[0]).unwrap());
+    // numpy and scipy: np.mean, np.std(ddof=1), scipy.stats.t.interval, chi2.ppf; six significant digits.
+    let want = [
+        [
+            "a",
+            "5",
+            "0.00031526",
+            "0.000335813",
+            "0.000294707",
+            "1.65526E-5",
+            "4.75648E-5",
+            "9.9172E-6",
+            "0.000295",
+            "0.0003232",
+            "0.0003312",
+            "",
+            "",
+        ],
+        [
+            "b",
+            "5",
+            "0.05732",
+            "0.0984116",
+            "0.0162284",
+            "0.033094",
+            "0.0950974",
+            "0.0198277",
+            "0.0123",
+            "0.0511",
+            "0.0987",
+            "",
+            "",
+        ],
+    ];
+    assert_eq!(cells[1..], want);
+}
+
+#[test]
+fn cut_labels_and_rows_of_different_groups_stay_different() {
+    // Two variables and two group columns, all with names far longer than their space.
+    let mut p = Project::new();
+    let book = p.add_workbook("long");
+    let sites = [
+        "Northern plant line number one (night shift)",
+        "Northern plant line number one (day shift)",
+        "Northern plant line number two (day shift)",
+        "Short",
+    ];
+    let (mut y, mut site, mut batch) = (Vec::new(), Vec::new(), Vec::new());
+    for (k, s) in sites.iter().enumerate() {
+        for b in ["N", "The batch of the third week of the year"] {
+            for j in 0..4 {
+                y.push(1e6 + (k * 7 + j * j) as f64 * 1234.5);
+                site.push(s.to_string());
+                batch.push(b.to_string());
+            }
+        }
+    }
+    let mut column = |name: &str, data| {
+        let id = p.add_column(book, 0, Designation::Y, data).unwrap();
+        p.column_mut(id).unwrap().long_name = name.into();
+        id
+    };
+    let small = y.iter().map(|v| v * 1e-9).collect();
+    let vars = [
+        column("Total oxygen consumption of the control electrode after conditioning", ColumnData::numeric(y)),
+        column("Total oxygen consumption of the counter electrode", ColumnData::numeric(small)),
+    ];
+    let site = column("Manufacturing site and production line identifier", ColumnData::text(site));
+    let batch = column("Batch", ColumnData::text(batch));
+    for groups in [vec![site], vec![site, batch], vec![batch, site]] {
+        for arrangement in [GraphArrangement::PerVariable, GraphArrangement::PerGroup, GraphArrangement::AllInOne] {
+            let (_r, graphs) = run_graphs(&mut p, &vars, groups.clone(), arrangement);
+            let mut titles = std::collections::BTreeSet::new();
+            for w in &graphs {
+                let gr = p.graph(*w).unwrap();
+                let rows = (gr.layers.len() - 1) / 3;
+                for col in 0..3 {
+                    let labels: std::collections::BTreeSet<&str> =
+                        (0..rows).map(|b| gr.layers[3 * b + col].labels[0].text.as_str()).collect();
+                    assert_eq!(labels.len(), rows, "{arrangement:?} column {col}: {labels:#?}");
+                }
+                let cells = table_of(gr);
+                let first: std::collections::BTreeSet<&str> = cells.iter().map(|r| r[0].as_str()).collect();
+                assert_eq!(first.len(), rows + 1, "{arrangement:?}: {first:#?}");
+                titles.insert(gr.layers[0].labels.iter().find(|l| l.font.size_pt >= 14.0).unwrap().text.clone());
+            }
+            assert_eq!(titles.len(), graphs.len(), "{arrangement:?}: {titles:#?}");
+        }
+    }
+    // A value that fits alone is whole, in the narrowest panel too.
+    let (_r, graphs) = run_graphs(&mut p, &vars, vec![batch], GraphArrangement::AllInOne);
+    let gr = p.graph(graphs[0]).unwrap();
+    assert_eq!(gr.layers[2].labels[0].text, "Total...ntrol e... Batch=N");
 }

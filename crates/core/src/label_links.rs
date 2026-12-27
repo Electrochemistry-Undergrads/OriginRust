@@ -97,7 +97,7 @@ impl LabelLink {
 
 /// The length of `text`'s parenthesis up to its end, `text` starting after the opening one; those in
 /// quotes do not count when `quotes`.
-fn closing(text: &str, quotes: bool) -> Option<usize> {
+pub(crate) fn closing(text: &str, quotes: bool) -> Option<usize> {
     let (mut depth, mut quoted) = (1usize, false);
     for (i, b) in text.bytes().enumerate() {
         match b {

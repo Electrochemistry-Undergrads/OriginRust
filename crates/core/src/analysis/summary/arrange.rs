@@ -6,6 +6,7 @@
 //! at most [`MAX_ROWS`] rows; more rows continue on further graphs. The arrangements are described in
 //! `docs/spec/statistics.md`, section 22.
 
+use super::labels::{Name, fit, literal, shortened, text_em};
 use super::*;
 use crate::graph::{
     AxisSide, DataLabels, Font, Frame, LabelForm, LabelPosition, LayerLink, LinkUnit, PlotKind, ScaleLink, SymbolShape,
@@ -28,11 +29,11 @@ const ROW_IN: f64 = 0.26;
 const TICKS_IN: f64 = 0.4;
 /// Left edge and width of the histogram, box chart and interval plot columns.
 const COLUMNS_IN: [(f64, f64); 3] = [(1.0, 3.8), (5.3, 3.0), (8.8, 2.0)];
-/// The width of the table's first column, in inches (its other columns are as wide as their numbers).
+/// The width of the table, and the most its first column takes of it (its other columns are as wide as their numbers).
+const TABLE_IN: f64 = 9.8;
 const TABLE_LABEL_IN: f64 = 2.6;
-/// Average width of a character as a fraction of the font size: a generous estimate for Arial, so that a text
-/// shortened to its estimated width fits its space.
-const CHAR_EM: f64 = 0.65;
+/// The size of the page title in points.
+const TITLE_PT: f64 = 14.0;
 
 /// The numbers of one subset that the arrangements' table shows, in Origin's order: N, Mean, Mean upper, Mean
 /// lower, SD, SD upper, SD lower, Minimum, Median, Maximum, A-Squared, P-Value. Upper before lower, as Origin.
@@ -70,15 +71,19 @@ pub(super) struct Subset {
 }
 
 impl Subset {
-    /// "Luxury=N" (or "Luxury=N, Sex=M"): the text that names the group. Empty without groups.
-    pub fn band(&self) -> String {
-        self.group_names.iter().zip(&self.group_values).map(|(n, v)| format!("{n}={v}")).collect::<Vec<_>>().join(", ")
+    /// "Weight Luxury=N" (or "Weight Luxury=N, Sex=M"): the variable and its group.
+    fn name(&self) -> Name {
+        Name { var: self.var_label.clone(), ..self.band() }
     }
 
-    /// "Weight Luxury=N": the variable and its group, the name of a panel row of All in One and of the table row.
-    pub fn subset_label(&self) -> String {
-        let band = self.band();
-        if band.is_empty() { self.var_label.clone() } else { format!("{} {band}", self.var_label) }
+    /// "Luxury=N": the group alone. Empty without groups.
+    fn band(&self) -> Name {
+        Name { var: String::new(), group_names: self.group_names.clone(), values: self.group_values.clone() }
+    }
+
+    /// "Weight": the variable alone.
+    fn variable(&self) -> Name {
+        Name { var: self.var_label.clone(), ..Name::default() }
     }
 }
 
@@ -157,13 +162,14 @@ pub(in crate::analysis) struct Band {
     pub plots: Vec<Plot>,
 }
 
-/// One panel row of a graph: the text of its label, the X title of its columns, the variable it belongs to (rows
+/// One panel row of a graph: its label as it fits above each of the three panels, the X title of its columns, the variable it belongs to (rows
 /// of one variable share an X scale) and its plots.
 #[derive(Clone, Debug)]
 pub(in crate::analysis) struct PanelRow {
-    pub label: String,
+    pub labels: [String; 3],
     pub x_title: String,
     pub var: usize,
+    /// No plots for a subset without panels (a constant group): its place stays empty but for the label.
     pub band: Band,
 }
 
@@ -179,6 +185,8 @@ pub(in crate::analysis) struct Page {
     pub rows: Vec<PanelRow>,
     /// The table under the panels: the header row, then one row per subset.
     pub table: Vec<Vec<String>>,
+    /// The font size of the table, in points.
+    pub table_pt: f64,
 }
 
 impl Page {
@@ -289,8 +297,9 @@ fn trim_zeros(text: &str) -> String {
 }
 
 /// The number as Origin's table prints it, readable at any size: N whole; the other numbers with four decimals
-/// (the A-Squared and the P-value with five), and in exponent form below 0.0001, from 10 million up, and for a
-/// P-value below 0.001 ("8.68148E-4"). No zeros that add nothing ("746", "1270.5"). Empty for a missing number.
+/// (the A-Squared and the P-value with five) and below 0.1 with six significant digits ("0.000315233"), in exponent
+/// form below 0.0001 and from 10 million up. A P-value has five decimals as the page prints it ("0.00143") and the
+/// exponent form below 0.001 ("8.68148E-4"). No zeros that add nothing ("746", "1270.5"). Empty for a missing number.
 fn cell(role: &str, v: f64) -> String {
     if v.is_nan() {
         return String::new();
@@ -303,18 +312,14 @@ fn cell(role: &str, v: f64) -> String {
     if exponent_form {
         return trim_zeros(&format!("{v:.5E}"));
     }
-    let decimals = if matches!(role, "P" | "AD") { 5 } else { 4 };
+    let decimals = match role {
+        "P" => 5,
+        // The first digit stands at the decimal -log10(a) rounded up; five more follow it.
+        _ if a != 0.0 && a < 0.1 => (-a.log10()).ceil() as usize + 5,
+        "AD" => 5,
+        _ => 4,
+    };
     trim_zeros(&format!("{v:.decimals$}"))
-}
-
-/// The text shortened with "..." so that, at `pt` points, it is about `width_in` inches wide.
-pub(super) fn fit(text: &str, width_in: f64, pt: f64) -> String {
-    let max = ((width_in * 72.0 / (pt * CHAR_EM)).floor() as usize).max(4);
-    if text.chars().count() <= max {
-        text.to_string()
-    } else {
-        format!("{}...", text.chars().take(max - 3).collect::<String>())
-    }
 }
 
 /// The cells of one table row: the row label and the twelve numbers.
@@ -323,11 +328,27 @@ fn table_row(label: String, row: &[f64; 12]) -> Vec<String> {
     std::iter::once(label).chain(row.iter().zip(names).map(|(v, n)| cell(n, *v))).collect()
 }
 
+/// The table's font size in points and the width of its first column in inches: `cells` are its rows and `names` the
+/// uncut texts of the first column. The table stays in its width: long numbers leave the names less room, and when it
+/// is short the type is smaller.
+fn table_size(cells: &[Vec<String>], names: &[Name]) -> (f64, f64) {
+    const SIZES: [f64; 5] = [8.0, 7.5, 7.0, 6.5, 6.0];
+    // As the plot crate draws a table: a column is at least 2.5 em wide, with 0.4 em on each side.
+    const PAD_EM: f64 = 0.8;
+    let numbers_em: f64 =
+        (1..ROW_HEADERS.len() + 1).map(|c| cells.iter().map(|r| text_em(&r[c])).fold(2.5, f64::max) + PAD_EM).sum();
+    let longest_em = names.iter().map(|n| text_em(&n.full())).fold(0.0, f64::max);
+    let room = |pt: f64| (TABLE_IN - (numbers_em + PAD_EM) * pt / 72.0).min(TABLE_LABEL_IN);
+    let pt = SIZES.into_iter().find(|pt| room(*pt) >= (longest_em * pt / 72.0).min(1.6));
+    let pt = pt.unwrap_or(SIZES[SIZES.len() - 1]);
+    (pt, room(pt))
+}
+
 /// The table's header row, with the interval headers named by level as Origin names them.
 fn table_header(first: &str, level_pct: &str) -> Vec<String> {
     let ci = |name: &str| format!("{level_pct}% {name}");
     vec![
-        fit(first, TABLE_LABEL_IN, 8.0),
+        first.to_string(),
         "N".into(),
         "Mean".into(),
         ci("UCI"),
@@ -343,11 +364,10 @@ fn table_header(first: &str, level_pct: &str) -> Vec<String> {
     ]
 }
 
-/// One row of a graph before it is cut into graphs: the subset, its panel label and the table's label.
+/// One row of a graph before it is cut into graphs: the subset, and its name above the panels and in the table.
 struct Entry {
-    label: String,
-    x_title: String,
-    table_label: String,
+    label: Name,
+    table_label: Name,
     subset: usize,
 }
 
@@ -361,85 +381,62 @@ pub(super) fn pages(
     level_pct: &str,
     notes: &mut Vec<String>,
 ) -> Vec<Page> {
-    let entry = |i: usize, label: String, table_label: String| Entry {
-        label,
-        x_title: axis_title(&subsets[i]),
-        table_label,
-        subset: i,
-    };
-    let mut out = Vec::new();
+    // Each graph's name, the subsets it shows, and the name of the table's first column.
+    let mut graphs: Vec<(Name, Vec<usize>, String)> = Vec::new();
+    let all = 0..subsets.len();
     match arrangement {
         GraphArrangement::PerVariable => {
             let mut vars: Vec<usize> = subsets.iter().map(|s| s.var).collect();
             vars.dedup();
             for v in vars {
-                let members: Vec<usize> = (0..subsets.len()).filter(|i| subsets[*i].var == v).collect();
-                let name = subsets[members[0]].var_label.clone();
-                let first = if subsets[members[0]].group_names.is_empty() {
-                    "Variable".to_string()
-                } else {
-                    subsets[members[0]].group_names.join(", ")
-                };
-                let entries: Vec<Entry> = members
-                    .iter()
-                    .map(|&i| {
-                        let s = &subsets[i];
-                        if s.group_values.is_empty() {
-                            entry(i, s.var_label.clone(), s.var_label.clone())
-                        } else {
-                            entry(i, s.band(), s.group_values.join(", "))
-                        }
-                    })
-                    .collect();
-                out.extend(paged(
-                    &name,
-                    &format!("Summary of {name}"),
-                    &first,
-                    level_pct,
-                    &entries,
-                    subsets,
-                    panels,
-                    notes,
-                ));
+                let members: Vec<usize> = all.clone().filter(|i| subsets[*i].var == v).collect();
+                let s = &subsets[members[0]];
+                let first = if s.group_names.is_empty() { "Variable".into() } else { s.group_names.join(", ") };
+                graphs.push((s.variable(), members, first));
             }
         }
         GraphArrangement::PerGroup => {
-            let mut keys: Vec<Vec<String>> = Vec::new();
+            let mut keys: Vec<&Vec<String>> = Vec::new();
             for s in subsets {
-                if !keys.contains(&s.group_values) {
-                    keys.push(s.group_values.clone());
+                if !keys.contains(&&s.group_values) {
+                    keys.push(&s.group_values);
                 }
             }
             for key in keys {
-                let members: Vec<usize> = (0..subsets.len()).filter(|i| subsets[*i].group_values == key).collect();
-                let band = subsets[members[0]].band();
-                let name = if band.is_empty() { "Summary".to_string() } else { band };
-                let entries: Vec<Entry> = members
-                    .iter()
-                    .map(|&i| entry(i, subsets[i].var_label.clone(), subsets[i].var_label.clone()))
-                    .collect();
-                out.extend(paged(
-                    &name,
-                    &format!("Summary of {name}"),
-                    "Variable",
-                    level_pct,
-                    &entries,
-                    subsets,
-                    panels,
-                    notes,
-                ));
+                let members: Vec<usize> = all.clone().filter(|i| subsets[*i].group_values == *key).collect();
+                graphs.push((subsets[members[0]].band(), members, "Variable".into()));
             }
         }
-        GraphArrangement::AllInOne => {
-            if !subsets.is_empty() {
-                let entries: Vec<Entry> = (0..subsets.len())
-                    .map(|i| entry(i, subsets[i].subset_label(), subsets[i].subset_label()))
-                    .collect();
-                let title = "Summary of all variables and groups";
-                out.extend(paged("Graphical Summary", title, "Subset", level_pct, &entries, subsets, panels, notes));
-            }
+        GraphArrangement::AllInOne if !subsets.is_empty() => {
+            graphs.push((Name::default(), all.collect(), "Subset".into()));
         }
-        GraphArrangement::SeparateGraphs => {}
+        GraphArrangement::AllInOne | GraphArrangement::SeparateGraphs => {}
+    }
+    // Room for "Summary of " before the name and " (12)" after it.
+    let names: Vec<Name> = graphs.iter().map(|g| g.0.clone()).collect();
+    let titles = shortened(&names, 9.8 - text_em("Summary of  (12)") * TITLE_PT / 72.0, TITLE_PT);
+    let mut out = Vec::new();
+    for ((name, members, first), title) in graphs.into_iter().zip(titles) {
+        let entries: Vec<Entry> = members
+            .iter()
+            .map(|&subset| {
+                let s = &subsets[subset];
+                let (label, table_label) = match arrangement {
+                    GraphArrangement::PerVariable if !s.group_values.is_empty() => {
+                        (s.band(), Name { group_names: Vec::new(), ..s.band() })
+                    }
+                    GraphArrangement::AllInOne => (s.name(), s.name()),
+                    _ => (s.variable(), s.variable()),
+                };
+                Entry { label, table_label, subset }
+            })
+            .collect();
+        let (name, title) = match arrangement {
+            GraphArrangement::AllInOne => ("Graphical Summary".into(), "Summary of all variables and groups".into()),
+            _ if name.full().is_empty() => ("Summary".into(), "Summary of Summary".into()),
+            _ => (name.full(), format!("Summary of {title}")),
+        };
+        out.extend(paged(&name, &title, &first, level_pct, &entries, subsets, panels, notes));
     }
     out
 }
@@ -457,39 +454,46 @@ fn paged(
     panels: &[Option<Vec<Plot>>],
     notes: &mut Vec<String>,
 ) -> Vec<Page> {
-    let chunks: Vec<&[Entry]> = entries.chunks(MAX_ROWS).collect();
-    if chunks.len() > 1 {
+    let graphs = entries.len().div_ceil(MAX_ROWS);
+    if graphs > 1 {
         notes.push(format!(
-            "{base}: its {} rows are drawn on {} graphs of at most {MAX_ROWS} rows each; each graph's table has its own rows.",
+            "{base}: its {} rows are drawn on {graphs} graphs of at most {MAX_ROWS} rows each; each graph's table has its own rows.",
             entries.len(),
-            chunks.len()
         ));
     }
-    chunks
+    // The names are shortened together, so that no two rows look the same, on whichever graph they are.
+    let names: Vec<Name> = entries.iter().map(|e| e.label.clone()).collect();
+    let labels = COLUMNS_IN.map(|(_, width)| shortened(&names, width, 10.0));
+    let names: Vec<Name> = entries.iter().map(|e| e.table_label.clone()).collect();
+    let mut table = vec![table_header(first, level_pct)];
+    table.extend(entries.iter().map(|e| table_row(String::new(), &subsets[e.subset].row)));
+    let (table_pt, width) = table_size(&table, &names);
+    table[0][0] = literal(&fit(first, width, table_pt));
+    for (row, name) in table[1..].iter_mut().zip(shortened(&names, width, table_pt)) {
+        row[0] = literal(&name);
+    }
+    let rows: Vec<PanelRow> = entries
         .iter()
         .enumerate()
-        .map(|(k, chunk)| {
+        .map(|(k, e)| PanelRow {
+            labels: std::array::from_fn(|col| labels[col][k].clone()),
+            x_title: axis_title(&subsets[e.subset]),
+            var: subsets[e.subset].var,
+            band: Band { plots: panels[e.subset].clone().unwrap_or_default() },
+        })
+        .collect();
+    rows.chunks(MAX_ROWS)
+        .zip(table[1..].chunks(MAX_ROWS))
+        .enumerate()
+        .map(|(k, (rows, cells))| {
             let suffix = if k == 0 { String::new() } else { format!(" ({})", k + 1) };
-            let rows = chunk
-                .iter()
-                .map(|e| PanelRow {
-                    label: e.label.clone(),
-                    x_title: e.x_title.clone(),
-                    var: subsets[e.subset].var,
-                    band: Band { plots: panels[e.subset].clone().unwrap_or_default() },
-                })
-                .collect();
-            let table = std::iter::once(table_header(first, level_pct))
-                .chain(
-                    chunk.iter().map(|e| table_row(fit(&e.table_label, TABLE_LABEL_IN, 8.0), &subsets[e.subset].row)),
-                )
-                .collect();
             Page {
                 name: format!("{base}{suffix}"),
                 title: format!("{title}{suffix}"),
                 level_pct: level_pct.to_string(),
-                rows,
-                table,
+                rows: rows.to_vec(),
+                table: table[..1].iter().chain(cells).cloned().collect(),
+                table_pt,
             }
         })
         .collect()
@@ -500,10 +504,10 @@ fn axis_title(s: &Subset) -> String {
     if s.units.is_empty() { s.var_label.clone() } else { format!("{} ({})", s.var_label, s.units) }
 }
 
-/// The height of a text's top edge above the panels' frames, in fractions of the frame height: `y_in` is the
-/// text's top on the page, in inches.
-fn at_page(y_in: f64) -> f64 {
-    (y_in - (TOP_IN + LABEL_IN)) / FRAME_IN
+/// The place of a text on the page, `y_in` inches from its top, in the coordinates of the panels of a row whose band
+/// starts at `band_top` inches: fractions of the frame height from the frame's top edge.
+fn at_page(y_in: f64, band_top: f64) -> f64 {
+    (y_in - (band_top + LABEL_IN)) / FRAME_IN
 }
 
 /// Plot style of one role, as the existing summary graph uses it: blue for the mean, red for the median.
@@ -562,10 +566,13 @@ impl Project {
     pub(super) fn arrangement_graph(&mut self, ids: &[ColumnId], page: &Page) -> WindowId {
         let rows = page.rows.len();
         let table_layer = 3 * rows;
-        // The row whose X scale each row follows: see below. The last row of each variable names its X axis and shows
-        // the X tick labels; the rows above it do not.
-        let last_of_var: Vec<bool> =
-            (0..rows).map(|b| b + 1 == rows || page.rows[b + 1].var != page.rows[b].var).collect();
+        // The rows with panels: a constant group has none, and nothing but its label is drawn in its place.
+        let drawn: Vec<bool> = page.rows.iter().map(|r| !r.band.plots.is_empty()).collect();
+        // The last row with panels of each variable names its X axis and shows the X tick labels; the rows above it
+        // do not.
+        let last_of_var: Vec<bool> = (0..rows)
+            .map(|b| drawn[b] && !(b + 1..rows).any(|k| drawn[k] && page.rows[k].var == page.rows[b].var))
+            .collect();
         // The top of each row's band: a row starts a band after the last one, and after the last row of a variable
         // it starts a little lower, for the X tick labels and X title.
         let mut tops = vec![TOP_IN];
@@ -575,10 +582,11 @@ impl Project {
         }
         // The table starts below the last panel's tick labels and X title (about 0.75 in under its frame).
         let table_top = tops[rows - 1] + LABEL_IN + FRAME_IN + 0.8;
-        // The row whose X scale each row follows: the first row of the same variable (rows of one variable share
-        // the units of their X axis; rows of different variables do not, even when their names are the same).
-        let root_row: Vec<usize> =
-            (0..rows).map(|b| page.rows.iter().position(|r| r.var == page.rows[b].var).unwrap_or(b)).collect();
+        // The row whose X scale each row follows: the first row with panels of the same variable (rows of one variable
+        // share the units of their X axis; rows of different variables do not, even when their names are the same).
+        let root_row: Vec<usize> = (0..rows)
+            .map(|b| (0..b).find(|&k| drawn[b] && drawn[k] && page.rows[k].var == page.rows[b].var).unwrap_or(b))
+            .collect();
         let table_h = page.table.len() as f64 * ROW_IN + 0.05;
         let height = table_top + table_h + 0.4;
         let (w, h) = (PAGE_W_IN, height);
@@ -592,7 +600,7 @@ impl Project {
             for (k, layer) in gr.layers.iter_mut().enumerate() {
                 layer.legend.visible = false;
                 if k == table_layer {
-                    layer.frame = Frame { left: 1.0 / w, top: table_top / h, width: 9.8 / w, height: table_h / h };
+                    layer.frame = Frame { left: 1.0 / w, top: table_top / h, width: TABLE_IN / w, height: table_h / h };
                     layer.x_axis.side = AxisSide::Hidden;
                     layer.y_axis.side = AxisSide::Hidden;
                     continue;
@@ -601,6 +609,11 @@ impl Project {
                 let (left, width) = COLUMNS_IN[col];
                 let top = tops[band] + LABEL_IN;
                 layer.frame = Frame { left: left / w, top: top / h, width: width / w, height: FRAME_IN / h };
+                if !drawn[band] {
+                    layer.x_axis.side = AxisSide::Hidden;
+                    layer.y_axis.side = AxisSide::Hidden;
+                    continue;
+                }
                 if root_row[band] != band {
                     // Units "Page": the panel keeps its own place on the page and only its X scale follows the
                     // first panel of its variable in the column (the default, "% of Linked Layer", would put it
@@ -616,8 +629,11 @@ impl Project {
                 // The X title and its tick labels only under the last row of a variable. An empty title (not none,
                 // which would show the column's name); the title is shortened to the column's width.
                 layer.x_axis.show_tick_labels = last_of_var[band];
-                layer.x_axis.title =
-                    Some(if last_of_var[band] { fit(&page.rows[band].x_title, width, 9.0) } else { String::new() });
+                layer.x_axis.title = Some(if last_of_var[band] {
+                    literal(&fit(&page.rows[band].x_title, width, 9.0))
+                } else {
+                    String::new()
+                });
                 match col {
                     0 => {
                         layer.y_axis.title = Some("Count".into());
@@ -640,12 +656,11 @@ impl Project {
                 f.bold = true;
                 f
             };
-            // Each row's label above each of its three panels, shortened to the panel's width.
+            // Each row's label above each of its three panels.
             for (band, row) in page.rows.iter().enumerate() {
-                for col in 0..3 {
-                    let text = fit(&row.label, COLUMNS_IN[col].1, 10.0);
+                for (col, text) in row.labels.iter().enumerate() {
                     gr.layers[3 * band + col].labels.push(TextLabel::new(
-                        text,
+                        literal(text),
                         0.0,
                         -(LABEL_IN - 0.05) / FRAME_IN,
                         bold.clone(),
@@ -661,21 +676,29 @@ impl Project {
             };
             let headings = ["Distribution", "Detect Outliers", &format!("{}% CI", page.level_pct)];
             for (col, text) in headings.iter().enumerate() {
-                gr.layers[col].labels.push(TextLabel::new(*text, 0.0, at_page(0.7), heading.clone()));
+                gr.layers[col].labels.push(TextLabel::new(*text, 0.0, at_page(0.7, TOP_IN), heading.clone()));
             }
-            let legend = |text: &str, color| {
-                let mut f = small(8.0);
-                f.color = color;
-                TextLabel::new(text, 0.0, at_page(0.9), f)
-            };
-            gr.layers[2].labels.push(legend("Mean", super::BLUE));
-            let mut median = legend("Median", super::RED);
-            median.x = 0.5;
-            gr.layers[2].labels.push(median);
-            let mut title = TextLabel::new(fit(&page.title, 9.8, 14.0), 0.0, at_page(0.35), bold.clone());
-            title.font.size_pt = 14.0;
+            // The legend has the marks of the two estimates before their names: it belongs to the first row with
+            // panels, whose third panel has these plots (none is needed when no row has panels).
+            if let Some(first) = drawn.iter().position(|d| *d) {
+                let mark = |role| {
+                    page.rows[first].band.plots.iter().filter(|p| p.role.column() == 2).position(|p| p.role == role)
+                };
+                for (role, text, x) in [(Role::MeanEstimate, "Mean", 0.0), (Role::MedianEstimate, "Median", 0.45)] {
+                    let Some(k) = mark(role) else { continue };
+                    let text = format!(r"\l({}) {text}", k + 1);
+                    gr.layers[3 * first + 2].labels.push(TextLabel::new(
+                        text,
+                        x,
+                        at_page(0.9, tops[first]),
+                        small(8.0),
+                    ));
+                }
+            }
+            let mut title = TextLabel::new(literal(&page.title), 0.0, at_page(0.35, TOP_IN), bold.clone());
+            title.font.size_pt = TITLE_PT;
             gr.layers[0].labels.push(title);
-            let table_font = small(8.0);
+            let table_font = small(page.table_pt);
             gr.layers[table_layer].labels.push(TextLabel::table(&page.table, 0.0, 0.0, table_font));
         }
         for (band, row) in page.rows.iter().enumerate() {
@@ -703,13 +726,21 @@ mod tests {
     /// numbers and for a P-value below 0.001.
     #[test]
     fn cells_are_readable_at_any_size() {
-        let cases: [(&str, f64, &str); 14] = [
+        let cases: [(&str, f64, &str); 21] = [
             ("N", 226.0, "226"),
             ("Mean", 1339.6592, "1339.6592"),
             ("Median", 1270.5, "1270.5"),
             ("Min", 746.0, "746"),
             ("SD", 3e-6, "3E-6"),
-            ("SD", 0.00012345, "0.0001"),
+            // Below 0.1 four decimals would leave too few digits: six significant digits instead.
+            ("SD", 0.00012345, "0.00012345"),
+            ("Mean", 3.15233e-4, "0.000315233"),
+            ("Mean UCI", 3.182_456_7e-4, "0.000318246"),
+            ("Min", -0.012_345_678, "-0.0123457"),
+            ("AD", 0.098_765_432, "0.0987654"),
+            ("Mean", 0.1, "0.1"),
+            ("Mean", 0.123_456, "0.1235"),
+            ("Mean", 0.001, "0.001"),
             ("SD", 1.5e-5, "1.5E-5"),
             ("Mean", 1e7, "1E7"),
             ("Mean", 12345678.0, "1.23457E7"),
@@ -724,16 +755,5 @@ mod tests {
         }
         assert_eq!(cell("SD", f64::NAN), "");
         assert_eq!(cell("SD", 0.0), "0");
-    }
-
-    /// A text shortened to its width keeps its start and ends with "...", and a short one stays as it is.
-    #[test]
-    fn long_texts_are_shortened_to_their_width() {
-        assert_eq!(fit("Height Lot=a", 3.0, 10.0), "Height Lot=a");
-        let long = "Northern plant line number one (night shift) Height";
-        let short = fit(long, 2.0, 10.0);
-        assert!(short.ends_with("..."), "{short}");
-        assert!(short.starts_with("Northern plant"), "{short}");
-        assert!(short.chars().count() as f64 * 10.0 * CHAR_EM / 72.0 <= 2.0 + 1e-9, "{short}");
     }
 }
